@@ -24,7 +24,7 @@ import type {
   ChatSendRequest,
   SerializedMessage,
   ToolPermission,
-} from '../../../../shared/types'
+} from '@velaros/core/types'
 
 type SoloRunParams = Parameters<SoloExecutionService['run']>[0]
 

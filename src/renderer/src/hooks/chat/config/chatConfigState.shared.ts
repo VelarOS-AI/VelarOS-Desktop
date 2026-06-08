@@ -1,5 +1,5 @@
-import { type Result } from '@shared/result'
-import type { AgentProviderRuntimeConfig, ChatConfig, OpenRouterRoutingConfig } from '@shared/types'
+import { type Result } from '@velaros/core/result'
+import type { AgentProviderRuntimeConfig, ChatConfig, OpenRouterRoutingConfig } from '@velaros/core/types'
 import type { MessageKey } from '@/i18n'
 
 import type { PersistStrategy } from './chatConfig.shared'

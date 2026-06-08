@@ -1,6 +1,6 @@
 import { memo, type ReactElement, useState } from 'react'
 
-import type { AppLocale, ChatMessage } from '@shared/types'
+import type { AppLocale, ChatMessage } from '@velaros/core/types'
 import { ChatBranchNameDialog } from '@components/chat/ChatBranchNameDialog'
 import {
   MessageCopyButton,

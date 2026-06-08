@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
-import { Result } from '@shared/result'
+import { Result } from '@velaros/core/result'
 import { useInterval, useMonotonicAsyncRequest } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'
 

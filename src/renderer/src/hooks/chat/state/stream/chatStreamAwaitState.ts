@@ -1,7 +1,7 @@
 import type {
   StreamAwaitingConfirmationPayload,
   StreamAwaitingInputPayload,
-} from '@shared/types'
+} from '@velaros/core/types'
 import type { ChatSession } from '@hooks/chat'
 
 import { appendAssistantFeedbackMessage, genId } from '../session/chatSessionState'

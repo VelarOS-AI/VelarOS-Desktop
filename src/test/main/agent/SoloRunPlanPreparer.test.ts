@@ -33,6 +33,35 @@ function user(content: string): ModelMessage {
   return { role: 'user', content }
 }
 
+type CountedArrayMethod = 'map' | 'filter' | 'flatMap'
+
+function countArrayHelperCalls<T>(
+  array: T[],
+  methods: readonly CountedArrayMethod[]
+): Record<CountedArrayMethod, number> {
+  const counters: Record<CountedArrayMethod, number> = {
+    map: 0,
+    filter: 0,
+    flatMap: 0,
+  }
+
+  for (const method of methods) {
+    const original = Array.prototype[method] as unknown as (
+      this: T[],
+      ...args: unknown[]
+    ) => unknown
+    Object.defineProperty(array, method, {
+      configurable: true,
+      value: function countedArrayHelper(this: T[], ...args: unknown[]) {
+        counters[method] += 1
+        return original.apply(this, args)
+      },
+    })
+  }
+
+  return counters
+}
+
 test('prepareSoloRunPlanForTurn applies run profile and capability page-in side effects', async () => {
   const runtimeToolCategories = [
     {
@@ -182,6 +211,14 @@ test('prepareSoloRunPlanForTurn applies run profile and capability page-in side 
   assert.deepEqual(
     result.enabledToolDescriptors.map((tool) => tool.name),
     ['tool_map', 'tool_find', WorkspaceKernelToolNames.read]
+  )
+  assert.deepEqual(
+    result.promptToolCategories.enabled.map((entry) => entry.category.id),
+    ['general', 'workspace-inspect']
+  )
+  assert.deepEqual(
+    result.promptToolCategories.all.map((entry) => entry.category.id),
+    ['general', 'workspace-inspect', 'web', 'knowledge']
   )
   assert.ok(bootstrapState && typeof bootstrapState === 'object')
   assert.equal(logged.at(-1)?.message, 'tool-space bootstrap forced discovery')
@@ -632,7 +669,7 @@ test('prepareSoloRunPlanForTurn logs tool allocator advisor fallback errors', as
 
   const result = await prepareSoloRunPlanForTurn({
     turn: 1,
-    history: [user('继续')],
+    history: [user('查一下最新资料')],
     configuredTools: ['tool_request', 'tool_list_names'],
     roleAllowedTools: ['tool_request', 'tool_list_names'],
     roleRuntime: {
@@ -663,5 +700,297 @@ test('prepareSoloRunPlanForTurn logs tool allocator advisor fallback errors', as
   assert.equal(result.toolAllocatorPlan?.advisor.error, 'advisor unavailable')
   assert.ok(
     logged.some((entry) => entry.message === 'tool allocator advisor fallback')
+  )
+})
+
+test('prepareSoloRunPlanForTurn skips allocator catalog and advisor for low-signal turns without requests', async () => {
+  const runtimeToolCategories = [
+    {
+      category: { id: 'general' as ToolCategoryId },
+      tools: [
+        descriptor('tool_request', 'general'),
+        descriptor('tool_list_names', 'general'),
+      ],
+    },
+  ]
+  let categoryListCalls = 0
+  const telemetry: unknown[] = []
+  const codingSession = {
+    getRunProfile: (): RunProfileSelectionId => 'balanced',
+    enableToolCategories: (categories: ToolCategoryId[]): ToolCategoryId[] => categories,
+    enableToolNames: (toolNames: string[]) => toolNames,
+    getEnabledToolCategories: () => ['general' as ToolCategoryId],
+    setThinkingDepth: (thinkingDepth: ThinkingDepth) => thinkingDepth,
+    setToolSurfaceProfile: (profile: ToolSurfaceProfileId) => profile,
+    getBudgetOverrideToolCategories: () => [],
+    getBudgetOverrideToolNames: () => [],
+    isToolCategoryAllowed: () => true,
+    getToolUsageScores: () => ({}),
+    setUsableContextWindowTokens: () => undefined,
+    collectNewlyEvictedPagedInTools: (evictedToolNames: readonly string[]) => [
+      ...evictedToolNames,
+    ],
+    getSnapshot: () => ({ hasWorkspaceInspection: false, needsChangeInspection: false }),
+    pruneExpiredToolNameLeases: () => [],
+    recordTurnPlanningTelemetry: (entry: unknown) => {
+      telemetry.push(entry)
+    },
+  }
+  const toolContext = {
+    codingSession,
+    hasWorkspaceRoot: () => true,
+    getCurrentVisibleToolNames: () => ['tool_request', 'tool_list_names'],
+    setCurrentVisibleToolNames: () => undefined,
+    listToolCategories: (scope?: 'enabled' | 'all' | 'system-enabled' | 'catalog') => {
+      categoryListCalls += 1
+      if (scope === 'catalog') {
+        throw new Error('low-signal turns should not read allocator catalog')
+      }
+      return runtimeToolCategories
+    },
+  }
+
+  const result = await prepareSoloRunPlanForTurn({
+    turn: 1,
+    history: [user('继续')],
+    configuredTools: ['tool_request', 'tool_list_names'],
+    roleAllowedTools: ['tool_request', 'tool_list_names'],
+    roleRuntime: {
+      providerId: 'openai',
+      model: 'gpt-test',
+      contextWindow: 500_000,
+    },
+    toolContext,
+    toolRegistry: {
+      estimateToolSerializedCharsByName: (_context, tools) =>
+        Object.fromEntries(tools.map((toolName) => [toolName, 100])),
+    },
+    bootstrapState: {},
+    setBootstrapState: () => undefined,
+    log: {
+      info: () => undefined,
+    },
+    toolAllocator: new SessionToolAllocator({
+      advisor: () => {
+        throw new Error('low-signal turns should not call allocator advisor')
+      },
+    }),
+  })
+
+  assert.equal(result.toolAllocatorPlan, null)
+  assert.equal(categoryListCalls, 2)
+  assert.equal((telemetry[0] as { categoryListCalls?: number }).categoryListCalls, 2)
+  assert.equal(
+    (telemetry[0] as { allocatorCatalogCategoryCount?: number }).allocatorCatalogCategoryCount,
+    1
+  )
+})
+
+test('prepareSoloRunPlanForTurn derives runtime category artifacts without repeated array helpers', async () => {
+  const runtimeToolCategories = [
+    {
+      category: { id: 'general' as ToolCategoryId },
+      tools: [
+        descriptor('tool_request', 'general'),
+        descriptor('tool_list_names', 'general'),
+      ],
+    },
+    {
+      category: { id: 'web' as ToolCategoryId },
+      tools: [descriptor('web_search', 'web')],
+    },
+  ]
+  const visibleEnabledToolCategories = [
+    {
+      category: runtimeToolCategories[0].category,
+      tools: [...runtimeToolCategories[0].tools],
+    },
+  ]
+  const runtimeCategoryHelperCalls = countArrayHelperCalls(runtimeToolCategories, [
+    'map',
+    'filter',
+    'flatMap',
+  ])
+  const runtimeToolHelperCalls: Array<Record<CountedArrayMethod, number>> = []
+  for (const entry of runtimeToolCategories) {
+    runtimeToolHelperCalls.push(countArrayHelperCalls(entry.tools, ['map']))
+  }
+  const codingSession = {
+    getRunProfile: (): RunProfileSelectionId => 'balanced',
+    enableToolCategories: (categories: ToolCategoryId[]): ToolCategoryId[] => categories,
+    enableToolNames: (toolNames: string[]) => toolNames,
+    getEnabledToolCategories: () => ['general' as ToolCategoryId],
+    setThinkingDepth: (thinkingDepth: ThinkingDepth) => thinkingDepth,
+    setToolSurfaceProfile: (profile: ToolSurfaceProfileId) => profile,
+    getBudgetOverrideToolCategories: () => [],
+    getBudgetOverrideToolNames: () => [],
+    isToolCategoryAllowed: () => true,
+    getToolUsageScores: () => ({}),
+    setUsableContextWindowTokens: () => undefined,
+    collectNewlyEvictedPagedInTools: (evictedToolNames: readonly string[]) => [
+      ...evictedToolNames,
+    ],
+    getSnapshot: () => ({ hasWorkspaceInspection: false, needsChangeInspection: false }),
+  }
+  const toolContext = {
+    codingSession,
+    hasWorkspaceRoot: () => true,
+    getCurrentVisibleToolNames: () => ['tool_request', 'tool_list_names'],
+    setCurrentVisibleToolNames: () => undefined,
+    listToolCategories: (scope?: 'enabled' | 'all' | 'system-enabled' | 'catalog') => {
+      if (scope === 'enabled') return visibleEnabledToolCategories
+      return runtimeToolCategories
+    },
+  }
+
+  const result = await prepareSoloRunPlanForTurn({
+    turn: 1,
+    history: [user('继续')],
+    configuredTools: ['tool_request', 'tool_list_names', 'web_search'],
+    roleAllowedTools: ['tool_request', 'tool_list_names', 'web_search'],
+    roleRuntime: {
+      providerId: 'openai',
+      model: 'gpt-test',
+      contextWindow: 500_000,
+    },
+    toolContext,
+    toolRegistry: {
+      estimateToolSerializedCharsByName: (_context, tools) =>
+        Object.fromEntries(tools.map((toolName) => [toolName, 100])),
+    },
+    bootstrapState: {},
+    setBootstrapState: () => undefined,
+    log: {
+      info: () => undefined,
+    },
+  })
+
+  assert.deepEqual(
+    result.enabledToolDescriptors.map((tool) => tool.name),
+    ['tool_request', 'tool_list_names']
+  )
+  assert.deepEqual(
+    result.promptToolCategories.enabled.map((entry) => entry.category.id),
+    ['general']
+  )
+  assert.deepEqual(runtimeCategoryHelperCalls, {
+    map: 0,
+    filter: 0,
+    flatMap: 0,
+  })
+  assert.equal(
+    runtimeToolHelperCalls.reduce((sum, counters) => sum + counters.map, 0),
+    0
+  )
+})
+
+test('prepareSoloRunPlanForTurn reuses stable planning snapshots across turns', async () => {
+  const runtimeToolCategories = [
+    {
+      category: { id: 'general' as ToolCategoryId },
+      tools: [
+        descriptor('tool_request', 'general'),
+        descriptor('tool_list_names', 'general'),
+      ],
+    },
+  ]
+  const snapshots = new Map<string, unknown>()
+  const telemetry: unknown[] = []
+  let listCalls = 0
+  let schemaEstimateCalls = 0
+  const codingSession = {
+    getRunProfile: (): RunProfileSelectionId => 'balanced',
+    enableToolCategories: (categories: ToolCategoryId[]): ToolCategoryId[] => categories,
+    enableToolNames: (toolNames: string[]) => toolNames,
+    getEnabledToolCategories: () => ['general' as ToolCategoryId],
+    setThinkingDepth: (thinkingDepth: ThinkingDepth) => thinkingDepth,
+    setToolSurfaceProfile: (profile: ToolSurfaceProfileId) => profile,
+    getBudgetOverrideToolCategories: () => [],
+    getBudgetOverrideToolNames: () => [],
+    isToolCategoryAllowed: () => true,
+    getToolUsageScores: () => ({}),
+    setUsableContextWindowTokens: () => undefined,
+    collectNewlyEvictedPagedInTools: (evictedToolNames: readonly string[]) => [
+      ...evictedToolNames,
+    ],
+    getSnapshot: () => ({ hasWorkspaceInspection: false, needsChangeInspection: false }),
+    pruneExpiredToolNameLeases: () => [],
+    getTurnPlanningSnapshot: <TSnapshot = unknown>(signature: string) =>
+      (snapshots.get(signature) as TSnapshot | undefined) ?? null,
+    setTurnPlanningSnapshot: (signature: string, snapshot: unknown) => {
+      snapshots.set(signature, snapshot)
+    },
+    getToolSchemaBudgetScale: () => 0.5,
+    recordTurnPlanningTelemetry: (entry: unknown) => {
+      telemetry.push(entry)
+    },
+  }
+  const toolContext = {
+    codingSession,
+    hasWorkspaceRoot: () => true,
+    getCurrentVisibleToolNames: () => ['tool_request', 'tool_list_names'],
+    setCurrentVisibleToolNames: () => undefined,
+    listToolCategories: () => {
+      listCalls += 1
+      return runtimeToolCategories
+    },
+  }
+  const input = {
+    history: [user('继续')],
+    configuredTools: ['tool_request', 'tool_list_names'],
+    roleAllowedTools: ['tool_request', 'tool_list_names'],
+    roleRuntime: {
+      providerId: 'openai',
+      model: 'gpt-test',
+      contextWindow: 500_000,
+    },
+    toolContext,
+    toolRegistry: {
+      estimateToolSerializedCharsByName: (_context: unknown, tools: string[]) => {
+        schemaEstimateCalls += 1
+        return Object.fromEntries(tools.map((toolName) => [toolName, 100]))
+      },
+    },
+    bootstrapState: {},
+    setBootstrapState: () => undefined,
+    log: {
+      info: () => undefined,
+    },
+  } satisfies Omit<Parameters<typeof prepareSoloRunPlanForTurn>[0], 'turn'>
+
+  const first = await prepareSoloRunPlanForTurn({
+    ...input,
+    turn: 1,
+  })
+  const firstListCalls = listCalls
+  const firstSchemaEstimateCalls = schemaEstimateCalls
+
+  const second = await prepareSoloRunPlanForTurn({
+    ...input,
+    turn: 2,
+  })
+
+  assert.deepEqual(second.allowedTools, first.allowedTools)
+  assert.equal(first.runPlan.context.toolSchemaBudgetScale, 0.5)
+  assert.equal(listCalls, firstListCalls)
+  assert.equal(schemaEstimateCalls, firstSchemaEstimateCalls)
+  const cachedTelemetry = telemetry.find(
+    (entry) =>
+      entry &&
+      typeof entry === 'object' &&
+      (entry as { cacheHit?: boolean }).cacheHit === true
+  ) as { categorySummary?: Array<{ toolCount?: number; tools?: string[] }> } | undefined
+  assert.equal(cachedTelemetry?.categorySummary?.[0]?.toolCount, 2)
+  assert.equal(cachedTelemetry?.categorySummary?.[0]?.tools, undefined)
+  const telemetrySignature = (cachedTelemetry as { signature?: string } | undefined)?.signature ?? ''
+  assert.match(telemetrySignature, /^turn-plan:fnv1a32:[0-9a-f]{8}$/)
+  assert.doesNotMatch(telemetrySignature, /tool_request|configuredTools|roleAllowedTools/)
+  assert.ok(
+    telemetry.some(
+      (entry) =>
+        entry &&
+        typeof entry === 'object' &&
+        (entry as { cacheHit?: boolean }).cacheHit === true
+    )
   )
 })

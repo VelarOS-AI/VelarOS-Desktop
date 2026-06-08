@@ -1,6 +1,6 @@
 import { airJellyGatewayClient } from '@velaros/model-runtime'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 
 import { env } from '../../../EnvSchema'
 

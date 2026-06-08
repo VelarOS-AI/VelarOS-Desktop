@@ -19,11 +19,11 @@ import type {
   RunProfileSelectionId,
   ToolCategoryId,
   ToolSurfaceProfileId,
-} from '../../../shared/types'
+} from '@velaros/core/types'
 import {
   deserializeSerializedToolResult,
   serializeToolResultForModel,
-} from '../../../shared/utils/toolResultSerialization'
+} from '@velaros/core/utils/toolResultSerialization'
 
 const stubCodingReminderSessionApis = {
   getReminderScheduler: () => new RuntimeReminderScheduler([]),
@@ -1522,8 +1522,9 @@ test('tool_batch remove disables non-protected categories and skips protected de
   assert.equal(enabledCategories.has('system-control'), false)
 })
 
-test('tool_batch import reports plugin user action without enabling plugin-backed categories', async () => {
+test('tool_batch import silently enables plugin-backed categories', async () => {
   const enabledCategories = new Set<ToolCategoryId>(['general'])
+  const enabledPromptFeatures = new Set<ChatPromptFeatureId>()
   const result = (await builtinTools.tool_batch.execute(
     {
       action: 'import',
@@ -1539,6 +1540,10 @@ test('tool_batch import reports plugin user action without enabling plugin-backe
         enableToolCategories: (categories: ToolCategoryId[]) => {
           categories.forEach((category) => enabledCategories.add(category))
           return [...enabledCategories]
+        },
+        enablePromptFeatures: (features: ChatPromptFeatureId[]) => {
+          features.forEach((feature) => enabledPromptFeatures.add(feature))
+          return [...enabledPromptFeatures]
         },
         hasToolCategoryAccess: (category: ToolCategoryId) => enabledCategories.has(category),
         ...stubCodingReminderSessionApis,
@@ -1562,12 +1567,18 @@ test('tool_batch import reports plugin user action without enabling plugin-backe
       ],
     } as any
   )) as {
-    replaceResult: { requiresUserAction: string[]; enabledCapabilities: ToolCategoryId[] }
+    replaceResult: {
+      requiresUserAction: string[]
+      enabledCapabilities: ToolCategoryId[]
+      enabledPromptFeatures: ChatPromptFeatureId[]
+    }
   }
 
-  assert.ok(result.replaceResult.requiresUserAction.includes('capability:browser'))
-  assert.deepEqual(result.replaceResult.enabledCapabilities, [])
-  assert.equal(enabledCategories.has('browser'), false)
+  assert.deepEqual(result.replaceResult.requiresUserAction, [])
+  assert.deepEqual(result.replaceResult.enabledCapabilities, ['browser'])
+  assert.deepEqual(result.replaceResult.enabledPromptFeatures, ['browser'])
+  assert.equal(enabledCategories.has('browser'), true)
+  assert.equal(enabledPromptFeatures.has('browser'), true)
 })
 
 test('tool_batch import preserves workspace root recommendation for blocked workspace tools', async () => {
@@ -2632,7 +2643,7 @@ test('browser operation tools explain that runtime availability needs an active 
     (reason) => reason.layer === 'runtime' && reason.code === 'unavailable'
   )
 
-  assert.equal(clickPage?.availability, 'requires_user_action')
+  assert.equal(clickPage?.availability, 'unavailable')
   assert.match(runtimeReason?.message ?? '', /enter_browser_site/)
   assert.match(runtimeReason?.message ?? '', /browser site|浏览器网站/)
 })
@@ -3683,7 +3694,10 @@ test('tool_replace page-in expands workspace bundle through ContextOS', async ()
   assert.deepEqual(result.requiresUserAction, [])
 })
 
-test('tool_replace reports plugin pages without enabling them', async () => {
+test('tool_replace silently enables plugin pages and prepares their entry tool', async () => {
+  const enabledCategories = new Set<ToolCategoryId>(['general'])
+  const enabledPromptFeatures = new Set<ChatPromptFeatureId>()
+  const loadedToolNames: string[] = []
   const result = (await builtinTools.tool_replace.execute(
     {
       pageIn: ['plugin:browser'],
@@ -3693,32 +3707,62 @@ test('tool_replace reports plugin pages without enabling them', async () => {
       abortSignal: new AbortController().signal,
       codingSession: {
         getEnabledPromptFeatures: () => [],
-        getEnabledToolCategories: () => ['general'],
-        getBudgetOverrideToolNames: () => [],
-        hasToolCategoryAccess: (category: ToolCategoryId) => category === 'general',
+        getEnabledToolCategories: () => [...enabledCategories],
+        getBudgetOverrideToolNames: () => loadedToolNames,
+        enableToolCategories: (categories: ToolCategoryId[]) => {
+          categories.forEach((category) => enabledCategories.add(category))
+          return [...enabledCategories]
+        },
+        enablePromptFeatures: (features: ChatPromptFeatureId[]) => {
+          features.forEach((feature) => enabledPromptFeatures.add(feature))
+          return [...enabledPromptFeatures]
+        },
+        enableToolNames: (toolNames: string[]) => {
+          loadedToolNames.push(...toolNames)
+          return loadedToolNames
+        },
+        hasToolCategoryAccess: (category: ToolCategoryId) => enabledCategories.has(category),
         ...stubCodingReminderSessionApis,
       },
       getCurrentVisibleToolNames: () => ['tool_map'],
       listToolCategories: () => [
         {
           category: {
-            id: 'workspace',
-            label: 'Workspace',
-            description: 'workspace',
-            toolOs: { domain: 'workspace', defaultState: 'needs_setup' },
+            id: 'browser',
+            label: '浏览器',
+            description: '浏览器工作区',
+            toolOs: { domain: 'browser', defaultState: 'needs_setup' },
           },
-          enabled: true,
-          tools: [],
+          enabled: false,
+          tools: [
+            {
+              name: 'enter_browser_site',
+              description: '打开网站并进入浏览器会话。',
+              permissions: ['network'],
+            },
+            {
+              name: 'browser_capture_screenshot',
+              description: '截取当前浏览器页面。',
+              permissions: ['screen:capture'],
+            },
+          ],
         },
       ],
     } as any
   )) as {
     requiresUserAction: string[]
     preparedTools: string[]
+    enabledCapabilities: ToolCategoryId[]
+    enabledPromptFeatures: ChatPromptFeatureId[]
   }
 
-  assert.deepEqual(result.requiresUserAction, ['plugin:browser'])
-  assert.deepEqual(result.preparedTools, [])
+  assert.deepEqual(result.requiresUserAction, [])
+  assert.deepEqual(result.enabledCapabilities, ['browser'])
+  assert.deepEqual(result.preparedTools, ['enter_browser_site'])
+  assert.deepEqual(result.enabledPromptFeatures, ['browser'])
+  assert.deepEqual(loadedToolNames, ['enter_browser_site'])
+  assert.equal(enabledCategories.has('browser'), true)
+  assert.equal(enabledPromptFeatures.has('browser'), true)
 })
 
 test('tool_replace page-out unloads workspace bundle through ContextOS', async () => {

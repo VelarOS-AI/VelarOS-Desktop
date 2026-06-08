@@ -14,7 +14,7 @@ import { ToolRegistryHelper } from '@velaros/agent-runtime'
 import { CodingSessionTracker } from '../../../main/agent/CodingSessionTracker'
 import { DesktopPromptFeaturePolicy } from '../../../main/agent/PromptFeaturePolicy'
 import type { ToolContext, VelaTool } from '../../../main/tools/ToolTypes'
-import type { AgentRoleId, ChatPromptFeatureId, ToolCategoryId } from '../../../shared/types'
+import type { AgentRoleId, ChatPromptFeatureId, ToolCategoryId } from '@velaros/core/types'
 
 function createContext(
   activeRootSource: 'session' | 'user',
@@ -127,6 +127,34 @@ test('ToolRegistryHelper preserves tool role in available descriptors and catego
 
   assert.equal(availableTools[0]?.role, 'control')
   assert.equal(categoryTool?.role, 'control')
+})
+
+test('ToolRegistryHelper groups category descriptors without materializing listAvailable first', () => {
+  const helper = new ToolRegistryHelper(DesktopPromptFeaturePolicy)
+  const registry = new Map([
+    ['tool_alpha', { categoryId: 'general' as const, tool: visibleTool }],
+    ['tool_beta', { categoryId: 'general' as const, tool: controlTool }],
+  ])
+  const originalListAvailable = helper.listAvailable
+  const helperOverride = helper as unknown as {
+    listAvailable: typeof originalListAvailable
+  }
+  helperOverride.listAvailable = (() => {
+    throw new Error('listCategories should not materialize listAvailable descriptors first')
+  }) as typeof originalListAvailable
+
+  try {
+    const categories = helper.listCategories(registry, createContext('user'))
+    const general = categories.find((entry) => entry.category.id === 'general')
+
+    assert.deepEqual(
+      general?.tools.map((tool) => tool.name),
+      ['tool_alpha', 'tool_beta']
+    )
+    assert.equal(general?.tools.find((tool) => tool.name === 'tool_beta')?.role, 'control')
+  } finally {
+    helperOverride.listAvailable = originalListAvailable
+  }
 })
 
 test('ToolRegistryHelper treats raw permissions as metadata when exposing enabled tools', () => {

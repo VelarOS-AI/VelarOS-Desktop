@@ -3,12 +3,12 @@ import { stat } from 'node:fs/promises'
 
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 import type {
   WorkbenchRunCommandOutputEvent,
   WorkbenchRunCommandRequest,
   WorkbenchRunCommandResult,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import type { CommandHelper } from '../storage/commands/Helpers'
 

@@ -5,7 +5,7 @@ import type {
   ChatProviderId,
   UserActionCardResult,
   WorkspaceRootEntry,
-} from '@shared/types'
+} from '@velaros/core/types'
 import { AssistantMessageBubble } from '@components/chat/conversation/bubbles/AssistantMessageBubble'
 import { UserMessageBubble } from '@components/chat/conversation/bubbles/UserMessageBubble'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'

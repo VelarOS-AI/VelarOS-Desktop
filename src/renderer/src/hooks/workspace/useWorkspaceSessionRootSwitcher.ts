@@ -1,4 +1,4 @@
-import type { BrowserSiteContext } from '@shared/types'
+import type { BrowserSiteContext } from '@velaros/core/types'
 import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
 
 export interface UseWorkspaceSessionRootSwitcherOptions {

@@ -59,7 +59,7 @@ import {
   normalizeMemoryCurationInput,
 } from '@velaros/memory-knowledge'
 
-import { MemoryKinds } from '@shared/constants/storage'
+import { MemoryKinds } from '@velaros/core/constants/storage'
 
 test('deterministic memory curation redacts obvious secrets', () => {
   const input = normalizeMemoryCurationInput({
@@ -766,7 +766,7 @@ import {
   normalizeMemoryCurationInput,
   type MemoryMergeCandidate,
 } from '@velaros/memory-knowledge'
-import type { MemoryRecord, MemoryUpsertInput } from '@shared/types'
+import type { MemoryRecord, MemoryUpsertInput } from '@velaros/core/types'
 ```
 
 Then append this test to the file:
@@ -1139,9 +1139,9 @@ import {
 } from '@velaros/memory-knowledge'
 import { AgentModelResolver } from '@velaros/model-runtime'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 import type { MemoryDomain } from '@velaros/memory-knowledge'
-import type { MemoryUpsertInput } from '@shared/types'
+import type { MemoryUpsertInput } from '@velaros/core/types'
 
 import type { ConfigService } from '../config/Service'
 

@@ -9,7 +9,7 @@ import {
   SystemDefaultEditorLightId,
   SystemDefaultEditorSystemId,
 } from '@shared/constants/defaultEditor'
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 import type {
   SystemIntegrationDescriptor,
   SystemOpenApplicationOptions,
@@ -17,8 +17,8 @@ import type {
   SystemOpenPathOptions,
   SystemOpenPathResult,
   SystemRevealPathResult,
-} from '@shared/types'
-import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+} from '@velaros/core/types'
+import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
 import { shellEnvService } from '../../../storage/core/ShellEnv'
 import type { SystemPaths } from '../Path'

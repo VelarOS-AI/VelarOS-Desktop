@@ -55,9 +55,9 @@ function resolveCapabilityDiscoveryAvailability(
   if (!input.categoryAllowed) return 'unavailable'
   if (!input.categoryAccessAllowed) return blockedCategoryAvailability(input.categoryUnavailableReason)
   if (input.categoryEnabled) return 'visible'
-  if (input.pluginBacked) return 'requires_user_action'
   if (!input.hasRuntimeAvailableTool && input.categoryId !== 'workspace') return 'unavailable'
   if (categoryIsLoadable(input.categoryId)) return input.requiresApproval ? 'requires_approval' : 'loadable'
+  if (input.pluginBacked) return input.requiresApproval ? 'requires_approval' : 'loadable'
   return 'unavailable'
 }
 
@@ -68,8 +68,8 @@ function resolveToolDiscoveryAvailability(
   if (!input.categoryAccessAllowed) return blockedCategoryAvailability(input.categoryUnavailableReason)
   if (input.visible) return 'visible'
   if (input.categoryEnabled && input.runtimeAvailable) return 'loadable'
-  if (input.pluginBacked) return 'requires_user_action'
   if (categoryIsLoadable(input.categoryId) && input.runtimeAvailable) return input.requiresApproval ? 'requires_approval' : 'loadable'
+  if (input.pluginBacked && input.runtimeAvailable) return input.requiresApproval ? 'requires_approval' : 'loadable'
   return 'unavailable'
 }
 

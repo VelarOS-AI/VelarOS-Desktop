@@ -6,7 +6,7 @@ import React, { memo } from 'react'
 import { CheckCircleIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils/style/style.utils'
 
-import type { ToolCallBlock as ToolCallBlockType } from '@shared/types'
+import type { ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
 import {
   getToolDescription,
   getToolDetailSummary,

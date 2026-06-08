@@ -6,7 +6,7 @@ import type {
   ChatSessionContextView,
   RunProfileSelectionId,
   StreamExecutionGraphPayload,
-} from '@shared/types'
+} from '@velaros/core/types'
 import type { ChatDebugPaneState } from '@components/chat/panes/ChatDebugPane'
 import type {
   ChatRuntimeContextUsageEstimate,

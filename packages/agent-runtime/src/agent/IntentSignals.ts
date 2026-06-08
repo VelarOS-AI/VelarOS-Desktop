@@ -4,6 +4,8 @@ import type { ToolCategoryId } from '@velaros/core/types'
 
 const GreetingOnlyPattern =
   /^(你好|您好|嗨|哈喽|hello|hi|hey|早上好|晚上好|下午好)[!！。.\s]*$/i
+const ContinuationOnlyPattern =
+  /^(继续|继续吧|继续一下|接着|接着来|往下|往下做|go on|continue|keep going)[!！。.\s]*$/i
 const WorkspaceInspectPattern =
   /(读代码|看代码|去读|源码|当前实现|系统实现|代码|文件|仓库|repo|repository|source|implementation|read\s+code|inspect\s+code)/i
 const WorkspaceEditPattern =
@@ -82,7 +84,11 @@ function extractLatestUserTextFromMessages(
 
 function isLowSignalIntentText(text: string): boolean {
   const normalized = normalizeIntentText(text)
-  return !normalized || GreetingOnlyPattern.test(normalized)
+  return (
+    !normalized ||
+    GreetingOnlyPattern.test(normalized) ||
+    ContinuationOnlyPattern.test(normalized)
+  )
 }
 
 function hasCategoryAccess(

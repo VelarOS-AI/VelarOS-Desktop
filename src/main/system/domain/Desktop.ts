@@ -1,4 +1,4 @@
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 import type {
   SystemDefaultEditorOption,
   SystemIntegrationDescriptor,
@@ -7,7 +7,7 @@ import type {
   SystemOpenPathOptions,
   SystemOpenPathResult,
   SystemRevealPathResult,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import type { ConfigStore } from '../../config/Store'
 import type { DefaultEditorStore } from '../storage/integrations/DefaultEditor'

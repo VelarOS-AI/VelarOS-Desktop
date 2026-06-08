@@ -5,8 +5,8 @@ import { DatabaseIcon, EyeIcon, SpinnerGapIcon, TrashIcon } from '@phosphor-icon
 
 import { ActionCardIconButton, InteractionSuggestionCard } from '@components/business/chat'
 
-import { isMemoryKind } from '@shared/constants/storage'
-import { type ContentBlock } from '@shared/types'
+import { isMemoryKind } from '@velaros/core/constants/storage'
+import { type ContentBlock } from '@velaros/core/types'
 import { formatDateTime, KIND_KEYS } from '@components/business/memory'
 import { useMemorySaveCardViewModel } from '@hooks/chat/messages/useMemorySaveCardViewModel'
 import { useI18n } from '@/i18n'

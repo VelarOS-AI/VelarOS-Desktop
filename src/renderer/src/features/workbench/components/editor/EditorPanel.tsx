@@ -84,6 +84,8 @@ export interface WorkbenchEditorPanelDiffProps {
     item: WorkbenchLightEditorTab
     onClose: () => void
     onSelect: () => void
+    onContentChange: (content: string) => void
+    onSave: () => void
   }>
   onCloseDiffTab?: () => void
 }
@@ -466,7 +468,12 @@ export function EditorPanel({
           />
         )
       ) : lightTab ? (
-        <WorkbenchLightFilePanel tab={lightTab.item} />
+        <WorkbenchLightFilePanel
+          tab={lightTab.item}
+          workbenchTheme={workbenchTheme}
+          onContentChange={lightTab.onContentChange}
+          onSave={lightTab.onSave}
+        />
       ) : (
         <>
           {isFindOpen && selectedFile ? (

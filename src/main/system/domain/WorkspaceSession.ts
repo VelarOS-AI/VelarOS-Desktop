@@ -3,7 +3,7 @@ import type {
   SystemOverview,
   SystemWorkspaceRootScope,
   WorkspaceRootEntry,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import { env } from '../../EnvSchema'
 import type { WorkspaceRootService } from '../../workspace/domain'

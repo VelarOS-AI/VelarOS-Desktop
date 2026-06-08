@@ -10,7 +10,7 @@ import type {
   SystemProjectContextSummary,
   SystemRecentLogEntry,
   SystemRecentLogQueryOptions,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import type { LogStore } from '../storage/Logs'
 import type { ProcessMetrics } from '../storage/process/Metrics'

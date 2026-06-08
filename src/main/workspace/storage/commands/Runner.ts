@@ -3,12 +3,12 @@ import { mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 import type {
   WorkspaceBackgroundProcessInfo,
   WorkspaceCommandResult,
   WorkspaceRunCommandOptions,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import { shellEnvService } from '../../../storage/core/ShellEnv'
 import { systemBackgroundTaskStore } from '../../../system/storage/commands/BackgroundTasks'

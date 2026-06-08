@@ -23,8 +23,8 @@ import { isRecord } from '@velaros/core/utils/unknownJsonRecord'
 import type { MemoryDomain, MemoryVectors } from '@velaros/memory-knowledge'
 import { AgentModelResolver } from '@velaros/model-runtime'
 
-import { MemoryKinds } from '@shared/constants/storage'
-import { AppError } from '@shared/error'
+import { MemoryKinds } from '@velaros/core/constants/storage'
+import { AppError } from '@velaros/core/error'
 import {
   type JsonObject,
   type MemoryCreateFromChatQaInput,
@@ -40,7 +40,7 @@ import {
   type MemorySearchOptions,
   type MemorySearchResult,
   type MemoryUpsertInput,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import type { ConfigService } from '../config/Service'
 import { databaseManager } from '../storage/core/Database'

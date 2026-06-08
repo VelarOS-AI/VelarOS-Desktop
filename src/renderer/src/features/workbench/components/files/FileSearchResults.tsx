@@ -6,7 +6,7 @@ import { FolderIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils/style/style.utils'
 import type { MouseEvent, ReactElement } from 'react'
 
-import { type WorkbenchDirectoryEntry, type WorkbenchSearchEntriesResult } from '@shared/types'
+import { type WorkbenchDirectoryEntry, type WorkbenchSearchEntriesResult } from '@velaros/core/types'
 import type { WorkbenchContentSearchMatch } from '@/features/workbench/models/files/workbenchContentSearchModel'
 import type { WorkbenchGitDecorationMap } from '@/features/workbench/models/git/workbenchGitModel'
 import { useI18n } from '@/i18n'

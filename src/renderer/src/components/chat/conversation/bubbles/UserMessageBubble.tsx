@@ -3,14 +3,9 @@ import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { ImagePreviewDialog } from '@velaros/ui/primitives/overlays/ImagePreviewDialog'
 import { memo, type ReactElement, useEffect, useMemo, useState } from 'react'
-import {
-  ArrowBendDownRightIcon,
-  CheckCircleIcon,
-  CursorClickIcon,
-  PlayCircleIcon,
-} from '@phosphor-icons/react'
+import { CursorClickIcon, PlayCircleIcon, SignpostIcon } from '@phosphor-icons/react'
 
-import type { ChatAttachmentMeta, ChatMessage, SerializedImageAttachment } from '@shared/types'
+import type { ChatAttachmentMeta, ChatMessage, SerializedImageAttachment } from '@velaros/core/types'
 import {
   MessageCopyButton,
   MessageRewindButton,
@@ -99,8 +94,6 @@ function UserMessageBubbleInner({
       : guidanceStatus === 'sent'
         ? t('chat.guidedConversation')
         : null
-  const GuidanceStatusIcon = guidanceStatus === 'pending' ? ArrowBendDownRightIcon : CheckCircleIcon
-
   return (
     <div
       className={cx('root', 'user')}
@@ -109,49 +102,59 @@ function UserMessageBubbleInner({
       data-guided-input={optionalWhenLazy(isGuidedInput, () => 'true')}
     >
       <div className={styles.userRow}>
-        {hasUserActions && (
-          <div className={styles.userCopySlot}>
-            {dvdAction && (
-              <IconButton
-                label={dvdAction.label}
-                variant="ghost"
-                size="icon-sm"
-                shape="round"
-                className={styles.messageRewindButton}
-                disabled={dvdAction.disabled}
-                onClick={() => {
-                  void dvdAction.onPlay(message.id)
-                }}
-              >
-                <PlayCircleIcon size={14} />
-              </IconButton>
+        {(hasUserActions || guidanceLabel) && (
+          <div
+            className={cx(
+              'userLeftMeta',
+              optionalWhenLazy(guidanceLabel, () => 'userLeftMetaWithGuidance')
             )}
-            {canShowRewindAction && (
-              <MessageRewindButton
-                messageId={message.id}
-                disabled={!canRewindToMessage}
-                onRewind={onRewindToMessage}
-              />
+          >
+            {hasUserActions && (
+              <div className={styles.userCopySlot}>
+                {dvdAction && (
+                  <IconButton
+                    label={dvdAction.label}
+                    variant="ghost"
+                    size="icon-sm"
+                    shape="round"
+                    className={styles.messageRewindButton}
+                    disabled={dvdAction.disabled}
+                    onClick={() => {
+                      void dvdAction.onPlay(message.id)
+                    }}
+                  >
+                    <PlayCircleIcon size={14} />
+                  </IconButton>
+                )}
+                {canShowRewindAction && (
+                  <MessageRewindButton
+                    messageId={message.id}
+                    disabled={!canRewindToMessage}
+                    onRewind={onRewindToMessage}
+                  />
+                )}
+                {!copyText.isBlank && (
+                  <MessageCopyButton
+                    text={copyText}
+                    label={t('chat.copyPrompt')}
+                    copiedLabel={t('chat.codeBlockCopied')}
+                  />
+                )}
+              </div>
             )}
-            {!copyText.isBlank && (
-              <MessageCopyButton
-                text={copyText}
-                label={t('chat.copyPrompt')}
-                copiedLabel={t('chat.codeBlockCopied')}
-              />
+            {guidanceLabel && (
+              <div className={styles.guidedInputLabel} title={guidanceLabel}>
+                <SignpostIcon
+                  size={11}
+                  weight={guidanceStatus === 'sent' ? 'fill' : 'regular'}
+                  className={styles.guidedInputLabelIcon}
+                />
+                <Text>{guidanceLabel}</Text>
+              </div>
             )}
           </div>
         )}
         <div className={styles.userBubble}>
-          {guidanceLabel && (
-            <div className={styles.guidedInputLabel} title={guidanceLabel}>
-              <GuidanceStatusIcon
-                size={12}
-                weight={guidanceStatus === 'sent' ? 'fill' : 'regular'}
-              />
-              <Text>{guidanceLabel}</Text>
-            </div>
-          )}
           <div className={styles.userBubbleInner}>
             <UserAttachmentGallery
               attachments={attachments}

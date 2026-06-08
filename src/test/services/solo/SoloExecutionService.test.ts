@@ -11,7 +11,7 @@ import { test } from 'bun:test'
 
 import { ExecutionEventBus } from '../../../main/execution/Events'
 import { SoloExecutionService } from '../../../main/execution/Solo'
-import type { AgentConfig, ExecutionRecord, ToolExecutionApi } from '../../../shared/types'
+import type { AgentConfig, ExecutionRecord, ToolExecutionApi } from '@velaros/core/types'
 
 function setTestLogger(): void {
   Reflect.set(globalThis, 'Log', {

@@ -10,10 +10,10 @@ import {
   isLocalBrowserUrl,
 } from '@velaros/core/utils/BrowserAddressHelper'
 
-import { StoragePaths } from '@shared/constants/storage'
-import { WorkspaceInternalDirectoryNames } from '@shared/constants/workspaceVisibility'
-import { AppError } from '@shared/error'
-import { logRuntime } from '@shared/logger'
+import { StoragePaths } from '@velaros/core/constants/storage'
+import { WorkspaceInternalDirectoryNames } from '@velaros/core/constants/workspaceVisibility'
+import { AppError } from '@velaros/core/error'
+import { logRuntime } from '@velaros/core/logger'
 
 import { env } from '../../EnvSchema'
 

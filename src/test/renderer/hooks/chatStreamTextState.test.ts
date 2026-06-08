@@ -16,7 +16,7 @@ import {
   applyDeltaToSession,
   applyReasoningDeltaToSession,
 } from '../../../renderer/src/hooks/chat/state/stream/chatStreamTextState'
-import type { ThinkingBlock } from '../../../shared/types'
+import type { ThinkingBlock } from '@velaros/core/types'
 
 function getThinkingBlocks(session: ReturnType<typeof createSession>): ThinkingBlock[] {
   return session.messages

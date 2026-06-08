@@ -2,10 +2,10 @@ import type {
   ChatExecutionDvdEntry,
   ChatExecutionDvdInteraction,
   ChatExecutionDvdRecording,
-} from '@shared/chat-stream'
-import { AppError } from '@shared/error'
-import type { ChatMessage, SerializedMessage } from '@shared/types'
-import { markUserActionCardConsumed } from '@components/chat/conversation/tools/userActionCardConsumption.pure'
+} from '@velaros/core/chat-stream'
+import { AppError } from '@velaros/core/error'
+import type { ChatMessage, SerializedMessage } from '@velaros/core/types'
+import { markUserActionCardConsumed } from '@utils/chat/userActionCard.utils'
 
 import type { ChatSession } from '../runtime/models/chatTypes'
 import {

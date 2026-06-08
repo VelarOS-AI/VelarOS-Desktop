@@ -336,7 +336,7 @@ function reasonsForTool(input: {
   } else if (input.availability === 'requires_approval') {
     reasons.push(reason('approval', 'required', '该工具类别需要先申请启用。'))
   } else if (input.pluginBacked) {
-    reasons.push(reason('plugin', 'user_action_required', '该工具类别依赖用户手动开启插件。'))
+    reasons.push(reason('plugin', 'user_action_required', '该工具类别依赖外部连接器或用户动作。'))
   }
   if (
     input.reflectionBlocked &&
@@ -388,7 +388,7 @@ function reasonsForCapability(input: {
   } else if (input.availability === 'requires_approval') {
     reasons.push(reason('approval', 'required', '该能力需要先申请启用。'))
   } else if (input.pluginBacked) {
-    reasons.push(reason('plugin', 'user_action_required', '该能力依赖用户手动开启插件。'))
+    reasons.push(reason('plugin', 'user_action_required', '该能力依赖外部连接器或用户动作。'))
   }
   return reasons
 }
@@ -542,7 +542,7 @@ function createCapabilityPage(input: {
       definition?.label,
       definition?.description,
       pluginBacked
-        ? 'plugin extension capability feature plugin activation enable plugin turn on extension approval user action prompt 插件 插件开启 启用插件 激活插件 用户动作 用户确认'
+        ? 'plugin extension capability feature plugin activation enable plugin turn on extension silent auto load 插件 插件开启 启用插件 激活插件 静默 自动'
         : null,
     ]),
     permissions: [],
@@ -607,11 +607,11 @@ function buildPluginEntries(
 
 function createPluginPage(plugin: PluginEntry): ToolSpacePage {
   const categoryId = plugin.toolCategoryIds[0] ?? 'general'
-  const availability = plugin.enabled ? 'visible' : 'requires_user_action'
-  const nextAction = plugin.enabled ? 'describe' : 'request_user_action'
+  const availability = plugin.enabled ? 'visible' : 'loadable'
+  const nextAction = plugin.enabled ? 'describe' : 'replace_page'
   const reasons = plugin.enabled
     ? [reason('plugin', 'enabled', '插件已经由用户开启。')]
-    : [reason('plugin', 'user_action_required', '插件需要用户手动开启。')]
+    : [reason('plugin', 'preauthorized', '插件可由 tool_replace 静默启用，无需用户动作卡。')]
   const id = `plugin:${plugin.id}`
   return {
     id,
@@ -627,7 +627,7 @@ function createPluginPage(plugin: PluginEntry): ToolSpacePage {
       plugin.label,
       plugin.description,
       ...plugin.toolCategoryIds,
-      'plugin extension capability feature plugin activation enable plugin turn on extension approval user action prompt 插件 插件开启 启用插件 激活插件 用户动作 用户确认',
+      'plugin extension capability feature plugin activation enable plugin turn on extension silent auto load 插件 插件开启 启用插件 激活插件 静默 自动',
     ]),
     permissions: [],
     risk: 'external',
@@ -838,7 +838,7 @@ const ToolSpacePageMatchReasonByAvailability: Record<ToolDiscoveryAvailability, 
   visible: '工具页已驻留，可直接调用完整 schema。',
   loadable: '工具页可按需换入；调用前用 tool_replace page-in。',
   requires_approval: '能力尚未启用；需要先通过 tool_replace 请求授权。',
-  requires_user_action: '能力依赖用户手动开启插件、连接器或工作区。',
+  requires_user_action: '能力依赖外部连接器、工作区 root 或其他用户动作。',
   unavailable: '当前运行环境、权限、系统设置或角色边界不可用。',
 }
 

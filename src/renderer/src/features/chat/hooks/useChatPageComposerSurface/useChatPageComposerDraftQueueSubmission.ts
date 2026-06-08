@@ -2,14 +2,14 @@
  * 草稿状态、进程通信与组件桥接、草稿队列、发送交互和恢复消息接线。
  * 这里集中组装组合器提交路径的各个子钩子，避免页面表面层直接感知细节。
  */
-import { normalizePromptFeatures } from '@shared/constants/promptFeatures'
+import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
 import type {
   ChatMessage,
   ChatPromptFeatureId,
   ChatProviderId,
   UserActionCard,
   UserActionCardResult,
-} from '@shared/types'
+} from '@velaros/core/types'
 import { usePromptFeaturesEnabledBridge } from '@hooks/chat/bridges/usePromptFeaturesEnabledBridge'
 import { useWidgetPromptBridge } from '@hooks/chat/bridges/useWidgetPromptBridge'
 import { useChatComposerDraftState } from '@hooks/chat/composer/useChatComposerDraftState'

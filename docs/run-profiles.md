@@ -67,15 +67,29 @@ SoloStreamLoop turn start
   -> resolveRoleRuntime() 得到实际 provider/model/contextWindow
   -> model resolver refreshes run profile policy before provider request options
   -> prepareSoloRunPlanForTurn consumes the resolved policy
+  -> prune expired exact-tool leases and reuse stable planning snapshots when possible
+  -> compute adaptive tool schema budget scale from recent planning telemetry
   -> apply profile defaults / auto-enabled non-plugin categories
   -> resolveSoloLoopTools()
-  -> applyRunProfileToolExposure(schema memory budget + soft tool count)
+  -> applyRunProfileToolExposure(adaptive schema memory budget + soft tool count)
   -> build system prompt with promptBudget
   -> emit turn context telemetry
   -> stream model with filtered tools
 ```
 
-运行档位不授予权限、不启用插件、不绕过工具可用性。它只决定本轮 AI SDK tools 的可见工作集：以预估 schema 字符数为主预算，`maxToolCount` 只是软护栏；用户显式 page-in、热工具和常用控制工具会获得更高驻留优先级，但不能无限绕过固定内存空间。
+运行档位不授予权限、不自动启用插件、不绕过工具可用性。它只决定本轮 AI SDK tools 的可见工作集：以预估 schema 字符数为主预算，`maxToolCount` 只是软护栏；用户或模型通过 `tool_replace` / `tool_batch` 显式 page-in 的插件页会静默启用对应能力，显式 page-in 的热工具和常用控制工具会获得更高驻留优先级，但不能无限绕过固定内存空间。
+
+Capability planner 在同一轮内会复用已解析的 enabled category 集合；保护工具、workspace 核心工具和预算覆盖工具从这份集合单 pass 收集，避免在工具裁剪前为同一批 enabled tools 反复构造 `flatMap/map/some` 中间数组。
+
+连续稳定轮次会复用会话内 `TurnPlanningSnapshot`，只缓存工具目录、可见分类、schema 字节估算等昂贵中间态，不缓存最终 `AgentRunPlan`。最终意图、恢复策略、证据状态、bootstrap reminder 和验证 gate 每轮仍重新计算。snapshot 签名包含 provider/model/window/profile、角色工具、当前可见工具、启用分类、budget override 工具和 workspace root 状态；有新的工具分配器请求时直接走全量规划，避免 advisor 或权限状态被旧快照短路。
+
+具体工具 page-in 现在是带 TTL 的 lease，而不是永久预算覆盖。`enableToolNames()` 会把工具加入 exact-tool lease，成功调用会续期；每轮规划入口会清理连续多轮未使用的 exact-tool lease。分类级启用、审批、profile 自动分类和 workspace/browser 域切换仍按原有类别状态管理，不受 exact-tool lease TTL 影响。
+
+会话还会把最近几轮 turn planning telemetry 反馈给 ContextOS 的工具 schema 预算。连续多轮出现 schema 预算裁剪时，下一轮会降低 `toolSchemaBudgetScale`，只影响本轮可驻留工具的 schema 字符预算；模型物理上下文窗口、权限、分类启用和最终 `AgentRunPlan` 的其它决策仍每轮重新计算。压力消失后 scale 回到 `1`，避免长期惩罚偶发的大工具调用。
+
+主 Agent 本轮工具 schema 字符数在 `prepareSoloRunPlanForTurn` 阶段按工具名测一次，随后复用于 `LoopHistory` 的上下文 reserve、tool schema telemetry、`StreamTurn` 的 provider request compiler 和 Anthropic 工具前缀 cache breakpoint 判断。`building-prompt` 也复用同一阶段整理出的 prepared tool categories，只按最终 `allowedTools` 再过滤，不重新扫描 `listToolCategories('enabled'/'all')`；requestable/loadable 目录只保留分类和 hidden count，不压缩未驻留工具 description。子 Agent 路径由 `QueryLoop` 在每轮 query turn 前测一次，并把同一份 map 传给 `LoopHistory` 和 `QueryTurn`。这样避免同一 turn 在 planning、building-prompt、provider compile 三段重复调用 schema/目录估算接口；降级收窄工具集时仍按当前 allowed tools 从同一 map 求和。
+
+工具分配器 advisor 仍会在有明确工具申请或最新用户意图带有能力需求时主动运行；但对 `继续` / `continue` / 纯寒暄等低信号轮次，如果没有显式 allocator request，`prepareSoloRunPlanForTurn` 会跳过 allocator catalog 读取和 advisor 模型调用，只保留确定性的 run-plan 计算。
 
 Workspace 与 Browser 是互斥运行域：进入 browser site 后，browser 分类会自动挂载，本地 workspace/system/office/code-intelligence 分类会从当前会话工作集卸载；切回项目 root 或退出 browser 后，系统按当前项目 root 状态恢复项目工具分类。
 
@@ -140,6 +154,8 @@ Workspace 与 Browser 是互斥运行域：进入 browser site 后，browser 分
 - `promptTrimmedSegmentCount`
 
 调试面板用这份遥测判断本轮到底省掉了什么，而不是靠猜。
+
+后端会话还记录轻量的 turn planning telemetry：`cacheHit`、`categoryListCalls`、`schemaEstimateCalls`、`estimatedToolSchemaChars`、`toolSchemaBudgetScale`、`residentToolCount`、`droppedToolCount`、`expiredToolNameLeases` 等。分类摘要只保留 category id 和工具数量，不携带工具名数组；snapshot signature 对外只暴露短 hash，不发送内部完整 JSON cache key，避免 turn-context/debug snapshot 因诊断明细继续膨胀。它用于优化 `preparing-tools` / `building-prompt` 热路径，并驱动保守的工具 schema 自适应预算；这些诊断留在 runtime/debug 侧，不作为模型稳定上下文常驻内容。
 
 ## 后续
 

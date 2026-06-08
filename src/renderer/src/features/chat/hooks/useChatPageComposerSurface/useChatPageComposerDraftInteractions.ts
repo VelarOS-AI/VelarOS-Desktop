@@ -6,7 +6,7 @@ import type {
   ChatPromptFeatureId,
   CodingOrchestratorMode,
   RunProfileSelectionId,
-} from '@shared/types'
+} from '@velaros/core/types'
 import type { QueuedComposerDraft } from '@hooks/chat/composer/useQueuedComposerDrafts'
 import { useMemoizedFn } from '@hooks/generic'
 

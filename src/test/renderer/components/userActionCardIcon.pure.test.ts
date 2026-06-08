@@ -11,8 +11,8 @@ import { test } from 'bun:test'
 import {
   resolveUserActionCardVisualIcon,
   userActionCardVisualIconClassName,
-} from '../../../renderer/src/components/chat/conversation/tools/userActionCardIcon.pure'
-import type { UserActionCard } from '../../../shared/types'
+} from '../../../renderer/src/utils/chat/userActionCard.utils'
+import type { UserActionCard } from '@velaros/core/types'
 
 function createCard(overrides: Partial<UserActionCard> = {}): UserActionCard {
   return {

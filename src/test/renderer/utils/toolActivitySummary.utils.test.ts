@@ -11,7 +11,7 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import { getToolActivityGroupSummary } from '../../../renderer/src/utils/tool/toolActivitySummary.utils'
-import type { ToolCallBlock } from '../../../shared/types'
+import type { ToolCallBlock } from '@velaros/core/types'
 
 function createToolBlock(
   input: Partial<ToolCallBlock> & Pick<ToolCallBlock, 'toolName'>

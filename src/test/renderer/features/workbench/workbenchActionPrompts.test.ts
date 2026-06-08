@@ -13,7 +13,7 @@ import {
   type BuildWorkbenchActionPromptsInput,
 } from '../../../../renderer/src/features/workbench/models/actions/workbenchActionPrompts'
 import type { WorkbenchProjectContextIndex } from '../../../../renderer/src/features/workbench/models/project/workbenchProjectContextIndex'
-import type { AppLocale, WorkbenchDirectoryEntry } from '../../../../shared/types'
+import type { AppLocale, WorkbenchDirectoryEntry } from '@velaros/core/types'
 
 const selectedEntry: WorkbenchDirectoryEntry = {
   name: 'ActionPanel.tsx',

@@ -12,8 +12,8 @@ import { test } from 'bun:test'
 
 import { memoryQueryHelper } from '@velaros/memory-knowledge'
 
-import { MemoryKinds } from '@shared/constants/storage'
-import type { MemoryRecord } from '@shared/types'
+import { MemoryKinds } from '@velaros/core/constants/storage'
+import type { MemoryRecord } from '@velaros/core/types'
 
 function createMemoryRecord(overrides: Partial<MemoryRecord> = {}): MemoryRecord {
   const now = Date.now()

@@ -20,7 +20,7 @@ import {
 } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils/style/style.utils'
 
-import type { ChatProviderId } from '@shared/types'
+import type { ChatProviderId } from '@velaros/core/types'
 
 import styles from '@/styles/components/business/model/ModelProviderConfigCard.module.css'
 

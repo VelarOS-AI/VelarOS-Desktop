@@ -6,7 +6,7 @@ import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@velaros/ui/primitives/overlays/Dialog'
 import { type ReactElement } from 'react'
 
-import type { WorkbenchProjectAiIndexStatus } from '@shared/types'
+import type { WorkbenchProjectAiIndexStatus } from '@velaros/core/types'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'

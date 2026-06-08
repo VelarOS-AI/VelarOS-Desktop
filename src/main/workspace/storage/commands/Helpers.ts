@@ -8,8 +8,8 @@ import {
   tokenizeShellCommand,
 } from '@velaros/core/utils/CommandParsingHelper'
 
-import { AppError } from '@shared/error'
-import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+import { AppError } from '@velaros/core/error'
+import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
 const DEFAULT_COMMAND_TIMEOUT_MS = 60_000
 const DEFAULT_COMMAND_OUTPUT_CHARS = 20_000

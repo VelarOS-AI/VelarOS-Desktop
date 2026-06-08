@@ -1,7 +1,7 @@
 import type {
   ChatContextRetrievalQueryKind,
   ChatContextRetrievalQueryTraceEntry,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import { chatSearchRanking } from '../search/Ranking'
 import { ContextRetrievalBoundedCounter } from './BoundedRecentMap'

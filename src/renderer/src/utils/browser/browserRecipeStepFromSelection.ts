@@ -3,7 +3,7 @@ import type {
   BrowserRecipeSkeleton,
   BrowserRecipeSkeletonStep,
   BrowserRecipeSkeletonStepKind,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 const DefaultPickerRecipePath = 'recipes/picker-steps.json'
 

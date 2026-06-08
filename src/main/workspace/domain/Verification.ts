@@ -4,7 +4,7 @@ import type {
   WorkspaceVerificationRunResult,
   WorkspaceVerificationStatus,
   WorkspaceVerificationSuggestion,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import type { CommandRunner } from '../storage/commands/Runner'
 

@@ -1,8 +1,8 @@
-import { Result } from '@shared/result'
+import { Result } from '@velaros/core/result'
 import type {
   SystemEnsureSessionBranchWorktreeResult,
   SystemWorkspaceRootScope,
-} from '@shared/types'
+} from '@velaros/core/types'
 import { persistSessionWorkspaceOverview } from '@hooks/workspace/sessionWorkspace/sessionSync'
 import { rendererIpc } from '@/ipc'
 

@@ -2,7 +2,7 @@ import type {
   SerializedMessage,
   StreamAssistantRawPayload,
   StreamTurnContextPayload,
-} from '@shared/types'
+} from '@velaros/core/types'
 import type { ChatTraceEvent, ChatTraceEventKind, ChatTurnContextSnapshot } from '@hooks/chat'
 
 import { genTraceId } from './chatSessionFactories'
@@ -77,6 +77,8 @@ export function appendAssistantRaw(
         enabledToolCategories: [],
         toolSchemaTelemetry: null,
         runProfileTelemetry: null,
+        toolAllocatorTelemetry: null,
+        turnPlanningTelemetry: null,
         clientRequest: null,
         assistantResponse: payload.content,
       },

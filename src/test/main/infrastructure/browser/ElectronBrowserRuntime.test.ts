@@ -12,7 +12,7 @@ import type { WebContents } from 'electron'
 
 import { ElectronBrowserRuntime } from '@velaros/browser-runtime'
 
-import type { BrowserSiteContext } from '../../../../shared/types'
+import type { BrowserSiteContext } from '@velaros/core/types'
 
 Reflect.set(globalThis, 'Log', {
   tag: () => ({

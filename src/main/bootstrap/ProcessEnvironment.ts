@@ -4,7 +4,7 @@ import { app, session, shell } from 'electron'
 import { IpcChannel } from '@velaros/ipc'
 import { airJellyGatewayClient } from '@velaros/model-runtime'
 
-import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
 import { typedIpc } from '../ipc/TypedIpc'
 import {

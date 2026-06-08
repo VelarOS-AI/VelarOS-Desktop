@@ -1,4 +1,4 @@
-import type { AgentDeveloperContext, AgentSurfaceId, WorkspaceRootEntry } from '@shared/types'
+import type { AgentDeveloperContext, AgentSurfaceId, WorkspaceRootEntry } from '@velaros/core/types'
 import { type useChat } from '@hooks/chat'
 import { useChatConversationViewModel } from '@hooks/chat/conversation/useChatConversationViewModel'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'

@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
 
-import { AppError } from '@shared/error'
-import { Result } from '@shared/result'
+import { AppError } from '@velaros/core/error'
+import { Result } from '@velaros/core/result'
 import type {
-  WorkbenchDirectoryEntry, WorkbenchListDirectoryResult, WorkbenchReadFileResult, } from '@shared/types'
+  WorkbenchDirectoryEntry, WorkbenchListDirectoryResult, WorkbenchReadFileResult, } from '@velaros/core/types'
 import { useLatest, useMemoizedFn } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { getWorkbenchPathAncestorDirectories } from '@/features/workbench/models/files/workbenchPathModel'

@@ -3,7 +3,7 @@ import { CompactToolRow } from '@velaros/ui/product/layout/CompactToolRow'
 import { CheckCircleIcon, ClockIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
-import { type ToolCallBlock as ToolCallBlockType } from '@shared/types'
+import { type ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
 import { ToolCallBlock } from '@components/debug'
 import type { DisclosureItem } from '@components/debug/panel/ChatDebug.shared'
 import { ChatDebugTimeline } from '@components/debug/panel/ChatDebugTimeline'

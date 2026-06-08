@@ -3,7 +3,7 @@ import { type ReactElement } from 'react'
 import { PlayIcon, SpinnerGapIcon, StopCircleIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils/style/style.utils'
 
-import { resolveClosedLoopToolbarState } from './composerClosedLoopToolbarState.pure'
+import { resolveClosedLoopToolbarState } from '@utils/devWorkbench/composerClosedLoopToolbar.utils'
 
 import styles from '@/styles/features/devWorkbench/DevWorkbenchPage.module.css'
 

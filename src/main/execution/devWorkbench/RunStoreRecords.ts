@@ -1,4 +1,4 @@
-import type { DevWorkbenchEventRecord, DevWorkbenchRunRecord, DevWorkbenchRunStatus } from '@shared/types'
+import type { DevWorkbenchEventRecord, DevWorkbenchRunRecord, DevWorkbenchRunStatus } from '@velaros/core/types'
 
 function buildDevWorkbenchResumeBrief(
   run: DevWorkbenchRunRecord,

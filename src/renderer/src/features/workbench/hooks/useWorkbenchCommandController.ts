@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react'
 
-import { AppError } from '@shared/error'
-import { Result } from '@shared/result'
-import type { WorkbenchDirectoryEntry, WorkbenchRunCommandResult } from '@shared/types'
+import { AppError } from '@velaros/core/error'
+import { Result } from '@velaros/core/result'
+import type { WorkbenchDirectoryEntry, WorkbenchRunCommandResult } from '@velaros/core/types'
 import {
   useLatest, useMemoizedFn, useUnmount } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'

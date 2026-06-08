@@ -1,16 +1,16 @@
-import { type AppError } from '@shared/error'
+import { type AppError } from '@velaros/core/error'
 import type {
   AppLocale,
   ChatMessage,
   SerializedMessage,
   TextBlock,
   ToolCallBlock,
-} from '@shared/types'
+} from '@velaros/core/types'
 import {
   compactToolInputForModel,
   extractSerializationHintsFromToolInput,
   serializeToolResultForModel,
-} from '@shared/utils/toolResultSerialization'
+} from '@velaros/core/utils/toolResultSerialization'
 import { translateMessage } from '@/i18n'
 
 import type { ChatSession } from '../../runtime/models/chatTypes'

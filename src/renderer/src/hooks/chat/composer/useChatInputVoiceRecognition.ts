@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { MutableRefObject, RefObject } from 'react'
 
-import { type AppLocale } from '@shared/types'
+import { type AppLocale } from '@velaros/core/types'
 import { focusComposerTextareaNextFrame } from '@components/chat/composer/chatInputComposerFocus.utils'
 import {
   type BrowserSpeechRecognition,

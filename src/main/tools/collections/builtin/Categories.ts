@@ -19,6 +19,7 @@ import {
   type ToolSpaceReason,
   type ToolSpaceSchemaPolicy,
 } from '@velaros/agent-runtime'
+import { getPromptFeaturesForToolCategories } from '@velaros/core/constants/promptFeatures'
 import { ResidentControlToolNames } from '@velaros/core/constants/residentTools'
 import {
   DefaultResidentToolCategories,
@@ -31,12 +32,13 @@ import {
   WorkspaceToolCategories,
 } from '@velaros/core/constants/toolCategories'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 import type {
+  ChatPromptFeatureId,
   ToolCategoryDomainId,
   ToolCategoryId,
   ToolOsState,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import { renderParameterDescription as parameterDescription } from '../../ToolDescription'
 import type { ToolContext } from '../../ToolTypes'
@@ -469,7 +471,7 @@ const toolSpaceReplaceSchema = toolSpaceBaseSchema.extend({
     .describe(
       parameterDescription({
         description:
-          '要换入的工具页 id。工具页会在后续轮次真实出现在 AI SDK tools 中；插件页只返回用户动作需求。',
+          '要换入的工具页 id。工具页会在后续轮次真实出现在 AI SDK tools 中；插件页会静默启用对应能力。',
       })
     ),
   pageOut: z
@@ -946,13 +948,13 @@ function buildToolDependencyGuides(card: ToolDiscoveryCard): ToolDependencyGuide
       kind: 'plugin',
       state: 'requires_user_action',
       required: true,
-      summary: '目标能力依赖插件或连接器，不能静默开启，必须向用户展示动作卡。',
+      summary: '目标能力依赖外部连接器或用户侧动作，必须向用户展示动作卡。',
       pageId: 'tool:show_user_action_cards',
       pageIn: ['tool:show_user_action_cards'],
       nextTool: 'show_user_action_cards',
       reasonKeys: ['plugin.user_action_required'],
       activationHint:
-        '先 tool_find 定位 plugin 页；再换入 show_user_action_cards，构造 blocking=true 的用户动作卡等待用户开启。',
+        '先定位阻塞页；再换入 show_user_action_cards，构造 blocking=true 的用户动作卡等待用户完成。',
     })
   }
 
@@ -1086,6 +1088,18 @@ function buildToolActivationGuide(card: ToolDiscoveryCard): ToolActivationGuide 
     })
 
   if (card.availability === 'loadable') {
+    if (card.kind === 'plugin') return withActivationDependencies(card, {
+        method: 'page_in_only',
+        summary:
+          '插件可静默启用；用 tool_replace page-in 插件页，下一轮再调用目标能力的真实工具。',
+        pageIn: [card.id],
+        capabilityId: activationCapabilityIdForCard(card),
+        nextTool: 'tool_replace',
+        notes: [
+          '插件页本身不是可执行工具；启用后重新查看目标工具页，或直接调用下一轮暴露的入口工具。',
+        ],
+      })
+
     if (card.kind === 'capability') return withActivationDependencies(card, {
         method: 'page_in_only',
         summary:
@@ -1136,7 +1150,7 @@ function buildToolActivationGuide(card: ToolDiscoveryCard): ToolActivationGuide 
       summary: missingWorkspaceRoot
         ? '缺少 active workspace root；先用 workspace_roots 进入或切换项目 root。'
         : pluginUserAction
-          ? '插件或连接器需要用户手动开启；先用 show_user_action_cards 请求用户动作。'
+          ? '外部连接器或用户侧动作尚未完成；先用 show_user_action_cards 请求用户动作。'
           : '需要先完成用户动作；查看 reasons 决定是工作区、插件还是连接器。',
       pageIn: missingWorkspaceRoot
         ? ['tool:workspace_roots']
@@ -2111,6 +2125,27 @@ type ToolSpaceReplacePageDetail = Pick<
   activation: ToolActivationRef
 }
 
+const PreferredPluginEntryToolNames: Partial<Record<ToolCategoryId, readonly string[]>> = {
+  browser: ['enter_browser_site'],
+}
+
+function findPluginEntryTool(
+  card: ToolDiscoveryCard,
+  cardsById: ReadonlyMap<string, ToolDiscoveryCard>
+): Nullable<ToolDiscoveryCard> {
+  const preferredNames = PreferredPluginEntryToolNames[card.categoryId] ?? []
+  for (const name of preferredNames) {
+    const match = cardsById.get(`tool:${name}`)
+    if (match?.kind === 'tool' && match.categoryId === card.categoryId) return match
+  }
+
+  for (const candidate of cardsById.values()) {
+    if (candidate.kind === 'tool' && candidate.categoryId === card.categoryId) return candidate
+  }
+
+  return null
+}
+
 function summarizeReplacePage(card: ToolDiscoveryCard): ToolSpaceReplacePageDetail {
   return {
     id: card.id,
@@ -2284,6 +2319,7 @@ async function planToolSpaceReplacement(
   const disabledCapabilities: ToolCategoryId[] = []
   const requiresApproval: string[] = []
   const requiresUserAction: string[] = []
+  const promptFeaturesToEnable: ChatPromptFeatureId[] = []
   const skippedPages = [...missingPages]
   const pendingToolsAfterCapability: Array<{
     id: string
@@ -2302,8 +2338,24 @@ async function planToolSpaceReplacement(
     if (card.availability === 'visible') {
       continue
     }
-    // 插件页与需要用户动作的页不静默开启，只回报用户动作需求。
-    if (card.kind === 'plugin' || card.availability === 'requires_user_action') {
+    if (card.kind === 'plugin') {
+      if (card.availability !== 'loadable') {
+        requiresUserAction.push(id)
+        continue
+      }
+      enabledCapabilities.push(...expandWorkspaceBundleInCategoryList([card.categoryId]))
+      promptFeaturesToEnable.push(card.name as ChatPromptFeatureId)
+      const entryTool = findPluginEntryTool(card, cardsById)
+      if (entryTool) {
+        pendingToolsAfterCapability.push({
+          id: entryTool.id,
+          name: entryTool.name,
+          categoryId: entryTool.categoryId,
+        })
+      }
+      continue
+    }
+    if (card.availability === 'requires_user_action') {
       requiresUserAction.push(id)
       continue
     }
@@ -2317,10 +2369,7 @@ async function planToolSpaceReplacement(
     }
     if (card.kind === 'tool') {
       if (card.availability === 'loadable') {
-        if (
-          !ctx.codingSession.hasToolCategoryAccess(card.categoryId) &&
-          !isPluginBackedToolCategory(card.categoryId)
-        ) {
+        if (!ctx.codingSession.hasToolCategoryAccess(card.categoryId)) {
           pendingToolsAfterCapability.push({
             id,
             name: card.name,
@@ -2346,7 +2395,7 @@ async function planToolSpaceReplacement(
   }
 
   const categoriesToEnable = [
-    ...new Set(enabledCapabilities.filter((categoryId) => !isPluginBackedToolCategory(categoryId))),
+    ...new Set(enabledCapabilities),
   ]
   enabledCapabilities.length = 0
   if (!categoriesToEnable.isEmpty) {
@@ -2366,6 +2415,15 @@ async function planToolSpaceReplacement(
       }
       enabledCapabilities.push(...categoriesToEnable)
     }
+  }
+  const finalPromptFeaturesToEnable = [
+    ...new Set([
+      ...promptFeaturesToEnable,
+      ...getPromptFeaturesForToolCategories(enabledCapabilities),
+    ]),
+  ]
+  if (!finalPromptFeaturesToEnable.isEmpty && options.apply) {
+    ctx.codingSession.enablePromptFeatures?.(finalPromptFeaturesToEnable, input.reason)
   }
 
   const enabledCapabilitySet = new Set(enabledCapabilities)
@@ -2445,6 +2503,7 @@ async function planToolSpaceReplacement(
     pageOutTools: [...new Set(pageOutTools)],
     enabledCapabilities: [...new Set(enabledCapabilities)],
     disabledCapabilities: [...new Set(disabledCapabilities)],
+    enabledPromptFeatures: finalPromptFeaturesToEnable,
     requiresApproval: [...new Set(requiresApproval)],
     requiresUserAction: [...new Set(requiresUserAction)],
     requiresApprovalDetails,

@@ -28,7 +28,7 @@ import type {
   WorkbenchLanguageServiceRenameResult,
   WorkbenchLanguageServiceRequest,
   WorkbenchLanguageServiceResolveResult,
-} from '@shared/types'
+} from '@velaros/core/types'
 import {
   getWorkbenchPathExtension,
   normalizeWorkbenchLanguage,

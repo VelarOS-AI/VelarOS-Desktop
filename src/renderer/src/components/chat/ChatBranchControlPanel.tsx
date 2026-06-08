@@ -36,7 +36,7 @@ import { StyleUtils } from '@utils/style/style.utils'
 import { StructureTreeView } from '@/components/tree/StructureTreeView'
 import { useI18n } from '@/i18n'
 
-import { mapBranchTimelineLatestFirst, shouldShowBranchControl } from './ChatBranchControl.pure'
+import { mapBranchTimelineLatestFirst, shouldShowBranchControl } from '@utils/chat/chatBranchControl.utils'
 
 import styles from '@/styles/components/chat/ChatBranchControl.module.css'
 

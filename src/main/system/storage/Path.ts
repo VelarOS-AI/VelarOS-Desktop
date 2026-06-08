@@ -1,6 +1,6 @@
 import { isAbsolute, resolve } from 'node:path'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 
 import { type WorkspaceRootService } from '../../workspace/domain'
 

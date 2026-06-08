@@ -5,8 +5,8 @@ import { knowledgeTools, memoryRecallTools, memoryTools } from '@velaros/memory-
 import { officeTools } from '@velaros/office-tools'
 import { systemTools } from '@velaros/system-tools'
 
-import { AppError } from '@shared/error'
-import type { ToolCategoryId } from '@shared/types'
+import { AppError } from '@velaros/core/error'
+import type { ToolCategoryId } from '@velaros/core/types'
 
 import { builtinTools } from './collections/builtin/Collection'
 import { richOutputTools, webTools } from './collections/richOutput/Collection'

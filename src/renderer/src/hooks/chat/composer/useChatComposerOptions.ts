@@ -6,7 +6,7 @@ import type {
   ChatConfig,
   ChatProviderId,
   SessionPermissionApprovalMode,
-} from '@shared/types'
+} from '@velaros/core/types'
 import type { ChatComposerModelSelectorControl } from '@components/chat/composer/ChatComposer'
 import type { ChatInputExecutionControl } from '@components/chat/composer/ChatInput'
 import type { ChatInputSkillOption } from '@components/chat/composer/chatInputTypes'

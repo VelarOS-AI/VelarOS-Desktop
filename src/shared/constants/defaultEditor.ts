@@ -1,4 +1,4 @@
-import type { SystemDefaultEditorId } from '@shared/types'
+import type { SystemDefaultEditorId } from '@velaros/core/types'
 
 export interface SystemDefaultEditorDefinition {
   id: SystemDefaultEditorId

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 
-import { type ChatExecutionDvdRecording, isChatExecutionDvdRecording } from '@shared/chat-stream'
-import { AppError } from '@shared/error'
-import type { ChatMessage } from '@shared/types'
+import { type ChatExecutionDvdRecording, isChatExecutionDvdRecording } from '@velaros/core/chat-stream'
+import { AppError } from '@velaros/core/error'
+import type { ChatMessage } from '@velaros/core/types'
 import { useTimerScope } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'
 

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { resolveQueuedDraftDragMoves } from '../../../renderer/src/components/chat/composer/chatInputQueueReorder.pure'
+import { resolveQueuedDraftDragMoves } from '../../../renderer/src/utils/chat/chatInputQueueReorder.utils'
 
 test('dragging a queued draft after a later item resolves repeated down moves', () => {
   assert.deepEqual(resolveQueuedDraftDragMoves(['a', 'b', 'c', 'd'], 'a', 'c', 'after'), [

@@ -2,7 +2,7 @@ import type {
   WorkspaceVerificationKind,
   WorkspaceVerificationStatus,
   WorkspaceVerificationSummary,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 // 验证输出里只摘取前几条疑似问题，避免把完整日志塞回模型上下文。
 const MAX_VERIFICATION_ISSUES = 8

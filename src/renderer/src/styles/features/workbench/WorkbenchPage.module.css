@@ -2613,63 +2613,15 @@ button.statusBarItem:hover {
 
 .lightEditorPanel {
   @apply flex min-h-0 flex-1 flex-col;
-  background: var(--card);
-}
-
-.lightEditorHeader {
-  @apply flex shrink-0 items-center justify-between gap-3 border-b;
-  min-height: 38px;
-  padding-inline: 10px;
-  border-color: var(--workbench-border);
-  background: var(--workbench-bg);
-}
-
-.lightEditorTitleGroup {
-  @apply flex min-w-0 flex-1 items-center gap-1.5;
-}
-
-.lightEditorTitle {
-  @apply min-w-0 font-medium text-foreground;
-  font-size: 12px;
-}
-
-.lightEditorPath {
-  @apply min-w-0;
-}
-
-.lightEditorMeta {
-  @apply flex shrink-0 items-center gap-1 text-muted-foreground;
-  max-width: min(36vw, 300px);
+  background: var(--workbench-editor-bg, var(--card));
 }
 
 .lightEditorScroll {
-  @apply min-h-0 flex-1;
+  @apply flex min-h-0 flex-1 flex-col;
 }
 
-.lightEditorCodeGrid {
-  @apply grid min-h-full min-w-max font-mono;
-  grid-template-columns: 52px minmax(720px, 1fr);
-  color: var(--foreground);
-  font-size: 12px;
-  line-height: 21px;
-}
-
-.lightEditorLineNumbers,
-.lightEditorCode {
-  @apply m-0 whitespace-pre;
-  padding-block: 8px;
-  tab-size: 2;
-}
-
-.lightEditorLineNumbers {
-  @apply select-none border-r text-right text-muted-foreground;
-  padding-inline: 8px;
-  border-color: var(--workbench-border);
-  background: var(--background-panel);
-}
-
-.lightEditorCode {
-  padding-inline: 10px;
+.lightEditorLoading {
+  padding: 12px;
 }
 
 .lightEditorTruncated {
@@ -2686,6 +2638,18 @@ button.statusBarItem:hover {
   --workbench-border: var(--border);
   --workbench-hover: var(--surface-subtle);
   --workbench-text: var(--foreground);
+  --workbench-editor-bg: var(--card);
+  --workbench-editor-fg: var(--foreground);
+  --workbench-editor-muted: var(--foreground-tertiary);
+  --workbench-editor-gutter-bg: var(--control-gray-bg);
+  --workbench-editor-gutter-border: var(--border-strong);
+  --workbench-editor-active-line: rgba(var(--status-blue-rgb), 0.055);
+  --workbench-editor-active-gutter: rgba(var(--status-blue-rgb), 0.09);
+  --workbench-editor-selection: rgba(var(--status-blue-rgb), 0.28);
+  --workbench-editor-caret: var(--primary);
+  --workbench-editor-tooltip-bg: var(--card);
+  --workbench-editor-font-size: 12.5px;
+  --workbench-editor-line-height: 20.25px;
 }
 
 .lightWindowHeader {

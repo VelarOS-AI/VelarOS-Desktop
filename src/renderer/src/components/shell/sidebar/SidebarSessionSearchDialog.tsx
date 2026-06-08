@@ -4,7 +4,7 @@ import { StyleUtils } from '@utils/style/style.utils'
 
 import {
   extractSessionSearchTerms,
-} from '@shared/utils/sessionSearchText'
+} from '@velaros/core/utils/sessionSearchText'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Input } from '@velaros/ui/primitives/forms/Input'

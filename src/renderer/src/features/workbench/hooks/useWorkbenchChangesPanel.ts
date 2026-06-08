@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 
-import { Result } from '@shared/result'
-import type { SystemWorkspaceGitLogResult } from '@shared/types'
+import { Result } from '@velaros/core/result'
+import type { SystemWorkspaceGitLogResult } from '@velaros/core/types'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import type { WorkbenchChangesPanelGitProps } from '@/features/workbench/components/git/workbenchGitPanelProps'

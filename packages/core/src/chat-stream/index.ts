@@ -18,6 +18,7 @@ export type {
   AgentBridgeOutput,
   ChatStreamLifecyclePhase,
   ChatStreamLogEntry,
+  ChatStreamTerminationReason,
   StreamObservabilityEntry,
   TerminalRuntimeExecutionAction,
 } from './types'

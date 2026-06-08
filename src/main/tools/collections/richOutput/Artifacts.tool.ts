@@ -3,7 +3,7 @@ import { basename, join } from 'node:path'
 
 import { z } from 'zod'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 
 import {
   renderParameterDescription as parameterDescription,

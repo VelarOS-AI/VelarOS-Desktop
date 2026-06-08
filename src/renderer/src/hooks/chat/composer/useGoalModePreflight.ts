@@ -4,7 +4,7 @@ import type {
   AppLocale,
   UserActionCard,
   UserActionCardResult,
-} from '@shared/types'
+} from '@velaros/core/types'
 import { useMemoizedFn } from '@hooks/generic'
 import { shouldRequestGoalModePreflight } from '@utils/chat/planModePromptIntent.utils'
 import { translateMessage } from '@/i18n'

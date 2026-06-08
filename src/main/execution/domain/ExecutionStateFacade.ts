@@ -1,7 +1,7 @@
 import type { ExecutionInteractions, ExecutionRecords } from '@velaros/agent-runtime'
 
-import type { ExecutionRecord, StreamStatePayload } from '@shared/types'
-import { ChatRuntimeEvents } from '@shared/types'
+import type { ExecutionRecord, StreamStatePayload } from '@velaros/core/types'
+import { ChatRuntimeEvents } from '@velaros/core/types'
 
 interface ExecutionAbortOptions {
   emitStreamState?: boolean

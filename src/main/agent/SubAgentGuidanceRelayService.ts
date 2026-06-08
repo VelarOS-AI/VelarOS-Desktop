@@ -12,7 +12,7 @@ import {
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 import { AgentModelResolver } from '@velaros/model-runtime'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 
 import type { ConfigService } from '../config/Service'
 

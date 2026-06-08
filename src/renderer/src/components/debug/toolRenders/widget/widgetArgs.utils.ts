@@ -4,7 +4,7 @@ import {
   readStringScalar as readString,
 } from '@utils'
 
-import type { AppLocale } from '@shared/types'
+import type { AppLocale } from '@velaros/core/types'
 
 import { MAX_WIDGET_HEIGHT, MIN_WIDGET_HEIGHT } from './widgetToolConstants'
 

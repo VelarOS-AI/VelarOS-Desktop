@@ -1,8 +1,8 @@
 import { useEffect } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 
-import { getModelProviderManifest, getVisibleProviderModels } from '@shared/constants/chat'
-import type { ChatProviderId } from '@shared/types'
+import { getModelProviderManifest, getVisibleProviderModels } from '@velaros/core/constants/chat'
+import type { ChatProviderId } from '@velaros/core/types'
 import type { ChatState } from '@hooks/chat/runtime/models/chatTypes'
 
 export function useChatSupportedModelsGateEffect(params: {

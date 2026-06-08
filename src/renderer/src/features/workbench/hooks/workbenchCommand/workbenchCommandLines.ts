@@ -1,7 +1,7 @@
 import type {
   WorkbenchRunCommandOutputEvent,
   WorkbenchTerminalOutputEvent,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 export interface WorkbenchTerminalLine {
   id: string

@@ -20,7 +20,7 @@
 
 - [x] Write failing tests for schema validation, append ordering, interaction entries, and trigger-message capture.
 - [x] Implement `ChatExecutionDvdRecording`, validator helpers, and an in-memory recorder.
-- [x] Export the model from `@velaros/core/chat-stream` and `@shared/chat-stream`.
+- [x] Export the model from `@velaros/core/chat-stream` and `@velaros/core/chat-stream`.
 - [x] Run `bun test src/test/shared/chatExecutionDvd.test.ts`.
 
 ### Task 2: Main Storage And Bridge Recording

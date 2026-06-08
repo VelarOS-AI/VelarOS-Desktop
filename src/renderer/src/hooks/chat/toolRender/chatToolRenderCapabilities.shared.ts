@@ -1,5 +1,5 @@
-import type { Result } from '@shared/result'
-import type { SystemBackgroundTaskTerminateResult, SystemFileChangePreviewResult } from '@shared/types'
+import type { Result } from '@velaros/core/result'
+import type { SystemBackgroundTaskTerminateResult, SystemFileChangePreviewResult } from '@velaros/core/types'
 
 export interface LocalAttachmentReadRequest {
   sessionId: string

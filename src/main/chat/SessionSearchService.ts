@@ -6,7 +6,7 @@ import type {
   ChatSessionSearchResultGroup,
   StoredChatSession,
 } from '@velaros/core/types'
-import { normalizeSessionSearchText } from '@shared/utils/sessionSearchText'
+import { normalizeSessionSearchText } from '@velaros/core/utils/sessionSearchText'
 
 import type { ChatStateStore } from '../storage/chat/StateStore'
 

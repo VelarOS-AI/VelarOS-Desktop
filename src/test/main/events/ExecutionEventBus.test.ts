@@ -11,7 +11,7 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import { ExecutionEventBus } from '../../../main/execution/Events'
-import type { AgentEvent, StreamStatePayload } from '../../../shared/types'
+import type { AgentEvent, StreamStatePayload } from '@velaros/core/types'
 
 test('ExecutionEventBus withAgentTap forwards agent events after tapping them', () => {
   const calls: string[] = []

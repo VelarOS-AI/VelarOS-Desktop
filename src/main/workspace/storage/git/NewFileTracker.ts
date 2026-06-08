@@ -6,7 +6,7 @@ import { execa } from 'execa'
 import {
   getRelativePathInsideRoot,
   toPortableRelativePath,
-} from '@shared/utils/PathContainmentHelper'
+} from '@velaros/core/utils/PathContainmentHelper'
 
 import { shellEnvService } from '../../../storage/core/ShellEnv'
 

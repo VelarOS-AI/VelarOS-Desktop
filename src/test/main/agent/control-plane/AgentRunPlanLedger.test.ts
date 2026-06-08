@@ -43,6 +43,7 @@ test('buildAgentRunPlanLedger records context capability and recovery decisions'
       usableContextWindow: 180_000,
       zoneAllocation: {} as any,
       toolSchemaCharBudget: 24_000,
+      toolSchemaBudgetScale: 1,
       payloadPolicy: 'dedupe-and-reference',
       pressure: 'none',
     },
@@ -82,6 +83,10 @@ test('buildAgentRunPlanLedger records context capability and recovery decisions'
 
   assert.ok(ledger.some((entry) => entry.source === 'intent'))
   assert.equal(ledger.find((entry) => entry.source === 'context')?.action, 'allocate-zones')
+  assert.equal(
+    ledger.find((entry) => entry.source === 'context')?.details?.toolSchemaBudgetScale,
+    1
+  )
   assert.equal(ledger.find((entry) => entry.source === 'capability')?.action, 'force-discovery')
   assert.equal(
     ledger.find((entry) => entry.action === 'missing-capability-discover')?.source,

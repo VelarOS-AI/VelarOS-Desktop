@@ -1,4 +1,4 @@
-import type { AgentRoleId, AgentSkillDescriptor, AgentSkillSourceKind } from '@shared/types'
+import type { AgentRoleId, AgentSkillDescriptor, AgentSkillSourceKind } from '@velaros/core/types'
 
 /**
  * 智能体技能定义。

@@ -6,7 +6,7 @@ import type {
 import type { SubAgentTypeId } from '@velaros/core/constants/subAgent'
 import type { WorkspaceKernel } from '@velaros/workspace'
 
-import type { Logger } from '@shared/logger'
+import type { Logger } from '@velaros/core/logger'
 import type {
   AgentDelegationContract,
   AgentDeveloperContext,
@@ -42,7 +42,7 @@ import type {
   WorkspaceAutoApprovalNotice,
   WorkspaceVerificationRunResult,
   WorkspaceSwitchSuggestion,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import type { ExecutionEventBus } from '../execution/Events'
 import type { HostExecutionSandbox } from '../execution/sandbox'
@@ -91,7 +91,7 @@ export type {
   ToolDescriptor,
   ToolExecutionApi,
   ToolPermission,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 /** 工具访问工作区文件、代码索引、Git 和命令执行的 API。 */
 export interface ToolWorkspaceApi {

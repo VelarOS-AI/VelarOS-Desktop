@@ -20,7 +20,7 @@ import type {
   CodingOrchestratorMode,
   RunProfileSelectionId,
   SessionPermissionApprovalMode,
-} from '@shared/types'
+} from '@velaros/core/types'
 import { buildChatInputComposerAddMenuProps } from '@hooks/chat/composer/buildChatInputComposerAddMenuProps'
 import { resolveComposerRunProfileDefaults } from '@hooks/chat/composer/runProfileComposerDefaults'
 import {

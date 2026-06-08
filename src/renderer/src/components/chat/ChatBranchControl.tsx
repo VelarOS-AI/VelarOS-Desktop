@@ -10,7 +10,7 @@ import { useChat } from '@hooks/chat/runtime/hooks/useChat'
 import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
-import { shouldShowBranchControl } from './ChatBranchControl.pure'
+import { shouldShowBranchControl } from '@utils/chat/chatBranchControl.utils'
 
 import styles from '@/styles/components/chat/ChatBranchControl.module.css'
 

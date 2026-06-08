@@ -1,5 +1,5 @@
 
-import { RunProfileDefinitions } from '@shared/constants/runProfiles'
+import { RunProfileDefinitions } from '@velaros/core/constants/runProfiles'
 
 import { defineVelaTool } from '../../ToolTypes'
 

@@ -5,14 +5,14 @@ import { join } from 'node:path'
 import { writeJsonFileAtomically } from '@velaros/core/utils/FilePersistence'
 import { asRecord } from '@velaros/core/utils/unknownJsonRecord'
 
-import { WorkspaceInternalEntryNames } from '../../../shared/constants/workspaceVisibility'
+import { WorkspaceInternalEntryNames } from '@velaros/core/constants/workspaceVisibility'
 import type {
   ChatContextEvidenceRecord,
   ChatContextRetrievalIndexDiagnostics,
   ChatContextRetrievalIndexSourceFingerprint,
   ChatMessage,
   SerializedMessage,
-} from '../../../shared/types'
+} from '@velaros/core/types'
 import { storagePathService } from '../core/PathService'
 
 import { PayloadRootDirectoryName } from './PayloadStore'

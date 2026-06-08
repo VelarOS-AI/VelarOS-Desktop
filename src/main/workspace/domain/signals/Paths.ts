@@ -1,7 +1,7 @@
 import {
   shouldSkipWorkspaceToolDirectory,
   WorkspaceInternalEntryNameSet,
-} from '@shared/constants/workspaceVisibility'
+} from '@velaros/core/constants/workspaceVisibility'
 
 /**
  * 归一化用于智能体信号记录的工作区相对路径。

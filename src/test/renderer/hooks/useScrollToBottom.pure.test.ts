@@ -12,7 +12,7 @@ import {
   resolveAutoScrollPinnedAfterReset,
   resolveAutoScrollPinnedAfterScroll,
   shouldAutoScrollAfterContentResize,
-} from '../../../renderer/src/hooks/ui/useScrollToBottom.pure'
+} from '../../../renderer/src/utils/dom/scrollBehavior.utils'
 
 test('auto-scroll starts pinned even when the newly mounted container is at the top', () => {
   assert.equal(

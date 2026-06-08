@@ -13,12 +13,12 @@ import {
   getModelProviderManifest,
   getResolvedProviderModel,
   resolveChatBaseURL,
-} from '@shared/constants/chat'
-import { type ConfigKey, DefaultSystemConfig } from '@shared/constants/config'
+} from '@velaros/core/constants/chat'
+import { type ConfigKey, DefaultSystemConfig } from '@velaros/core/constants/config'
 import {
   assertAutoVerificationMode,
   assertThinkingDepth,
-} from '@shared/constants/typedFieldAsserts'
+} from '@velaros/core/constants/typedFieldAsserts'
 import {
   isSystemDefaultEditorId,
   SystemDefaultEditorSystemId,
@@ -27,12 +27,12 @@ import {
   AgentSkillRoleIds,
   DefaultAgentSkillPriority,
   DefaultAgentSkillRoleId,
-} from '@shared/constants/skills'
+} from '@velaros/core/constants/skills'
 import {
   createDefaultTeamModelMatrix,
   TeamWorkerOrder,
   ThinkingDepthOrder,
-} from '@shared/constants/team'
+} from '@velaros/core/constants/team'
 import type {
   AgentProviderAdapterConfig,
   AgentProviderRuntimeConfig,
@@ -44,7 +44,7 @@ import type {
   TeamModelMatrix,
   TeamModelProviderTarget,
   TeamWorkerModelConfig,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import { type PersistedConfigStoreInput, PersistedConfigStoreSchema } from './Schema'
 

@@ -1,5 +1,5 @@
-import { getRunProfileSelectionDefaults } from '@shared/constants/runProfiles'
-import type { AppLocale, ChatMessage, ChatProviderId, ChatSendContextView } from '@shared/types'
+import { getRunProfileSelectionDefaults } from '@velaros/core/constants/runProfiles'
+import type { AppLocale, ChatMessage, ChatProviderId, ChatSendContextView } from '@velaros/core/types'
 import { useMemoizedFn } from '@hooks/ahooks'
 import {
   captureWorkspaceCheckpoint,
@@ -14,12 +14,12 @@ import { triggerInitSessionBranch } from '@hooks/chat/runtime/ipc/chatSessionIpc
 import {
   ACTIVE_CHAT_RUN_STATUSES,
   clearInactiveStreamingFlag,
-  hasStaleLocalInterruptForFreshSend,
+  hasStaleUserAbortForFreshSend,
   hasStaleStreamClaim,
   isAwaitingInputRunStatus,
   repairOrphanStreamingClaim,
 } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
-import { chatStreamingStore, isChatStreamActive } from '@hooks/chat/runtime/models/chatStreamingStore'
+import { chatStreamingStore, getChatStreamConsumer, isChatStreamActive, wasChatStreamUserAborted } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type {
   ChatComposerSubmission,
   ChatSession,
@@ -192,12 +192,12 @@ export function useChatExecutionSendMessage({
     }
 
     if (
-      hasStaleLocalInterruptForFreshSend(
+      hasStaleUserAbortForFreshSend(
         sessionForStreamingChecks,
-        chatStreamingStore.locallyInterruptedSessionIds.has(sessionId)
+        wasChatStreamUserAborted(sessionId)
       )
     ) {
-      chatStreamingStore.locallyInterruptedSessionIds.delete(sessionId)
+      getChatStreamConsumer(sessionId).resetToIdle()
     }
 
     const hasActiveStream = streamingRef.current && !streamClaimIsStale
@@ -291,7 +291,7 @@ export function useChatExecutionSendMessage({
     )
     const checkpointBoundaryCount = currentSession.messages.length
     // 排队式锁：若此刻仍有 travel / branch 的 git 操作在跑，等其完成再捕获，避免并发改工作树。
-    // 检查点阶段不标记 streaming/running，避免 Stop 在 IPC 真正发出前可点并写入 locallyInterrupted。
+    // 检查点阶段不标记 streaming/running，避免 Stop 在 IPC 真正发出前可点并写入 user_abort。
     let checkpointCapture: Awaited<ReturnType<typeof captureWorkspaceCheckpoint>>
     try {
       checkpointCapture = await runWorkspaceMutationQueued(() =>
@@ -306,7 +306,7 @@ export function useChatExecutionSendMessage({
       return
     }
 
-    if (chatStreamingStore.locallyInterruptedSessionIds.has(sessionId)) {
+    if (wasChatStreamUserAborted(sessionId)) {
       void deleteWorkspaceCheckpoints(sessionId, [
         { checkpointId, snapshot: checkpointCapture.snapshot },
       ])

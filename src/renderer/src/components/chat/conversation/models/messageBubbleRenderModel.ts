@@ -7,7 +7,7 @@ import type {
   ContentBlock,
   SerializedImageAttachment,
   ToolCallBlock as ToolCallBlockType,
-} from '@shared/types'
+} from '@velaros/core/types'
 import type { ChatMessageRunMarker } from '@hooks/chat'
 import type { ChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
 import { formatMessageCostEstimate } from '@utils/chat/messageCostEstimate.utils'
@@ -17,7 +17,7 @@ import {
   type ToolActivitySummaryExclusionPredicate,
   type ToolRenderSegment,
 } from '@utils/tool/toolCallRenderGrouping.utils'
-import { formatToolDurationMs, getToolGroupStatusLabel } from '@utils/tool/toolCallSummary.utils'
+import { formatToolDurationMs } from '@utils/tool/toolCallSummary.utils'
 import { translateMessage } from '@/i18n'
 
 const HiddenToolCallNames = new Set(['visualize_read_me'])
@@ -49,6 +49,35 @@ export interface GoalCompletionActivitySummary {
 
 export interface ProcessedActivityDisclosureLabelOptions {
   goalCompletionSummary?: LooseOptional<GoalCompletionActivitySummary>
+  responseDurationMs?: LooseOptional<number>
+  isRunning?: boolean
+}
+
+function isResponseDurationTimestamp(value: LooseOptional<number>): value is number {
+  return isFiniteNumber(value) && value >= 0
+}
+
+export function getAssistantResponseDurationMs(options: {
+  questionMessage?: LooseOptional<Pick<ChatMessage, 'timestamp'>>
+  runMarker?: LooseOptional<Pick<ChatMessageRunMarker, 'status' | 'timestamp'>>
+  isStreaming?: boolean
+}): Nullable<number> {
+  if (options.isStreaming) return null
+
+  const startedAt = options.questionMessage?.timestamp
+  if (!isResponseDurationTimestamp(startedAt)) return null
+
+  const runMarker = options.runMarker
+  if (!runMarker) return null
+
+  if (runMarker.status === 'awaiting-input' || runMarker.status === 'awaiting-confirmation') {
+    return null
+  }
+
+  const finishedAt = runMarker.timestamp
+  if (!isResponseDurationTimestamp(finishedAt)) return null
+
+  return Math.max(0, finishedAt - startedAt)
 }
 
 function readWorkspaceEditTransactionId(block: ToolCallBlockType): Nullable<string> {
@@ -466,21 +495,23 @@ function formatGoalCompletionActivityLabel(
 }
 
 export function getProcessedActivityDisclosureLabel(
-  blocks: Array<Pick<ToolCallBlockType, 'isRunning' | 'startedAt' | 'finishedAt' | 'result'>>,
+  blocks: Array<Pick<ToolCallBlockType, 'isRunning'>>,
   locale: AppLocale,
   options: ProcessedActivityDisclosureLabelOptions = {}
 ): string {
   if (options.goalCompletionSummary) return formatGoalCompletionActivityLabel(options.goalCompletionSummary, locale)
 
-  const durationLabel = blocks.some((block) => block.isRunning)
-    ? null
-    : getToolGroupStatusLabel(blocks, locale)
+  const isRunning = options.isRunning || blocks.some((block) => block.isRunning)
+  if (isRunning) return translateMessage(locale, 'chat.processedActivity')
 
-  return durationLabel
-    ? translateMessage(locale, 'chat.processedActivityWithDuration', {
-        duration: durationLabel,
-      })
-    : translateMessage(locale, 'chat.processedActivity')
+  const responseDurationMs = options.responseDurationMs
+  if (isPresent(responseDurationMs) && Math.max(0, Math.round(responseDurationMs)) > 0) {
+    return translateMessage(locale, 'chat.processedActivityWithDuration', {
+      duration: formatToolDurationMs(responseDurationMs, locale),
+    })
+  }
+
+  return translateMessage(locale, 'chat.processedActivity')
 }
 
 export function areRunMarkersEqual(

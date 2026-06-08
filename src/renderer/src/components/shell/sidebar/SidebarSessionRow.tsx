@@ -12,7 +12,7 @@ import {
   TrashIcon,
 } from '@phosphor-icons/react'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 import { useLatest, useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { useSidebarSessionRowWorktree } from '@hooks/shell/useSidebarSessionRowWorktree'
 import { SidebarSessionMenuRootAttribute } from '@hooks/useSidebarSessionState'

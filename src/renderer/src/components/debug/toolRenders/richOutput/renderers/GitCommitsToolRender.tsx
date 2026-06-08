@@ -2,7 +2,7 @@ import { Text } from '@velaros/ui/primitives/display/Text'
 import React, { memo, useMemo } from 'react'
 import { GitCommitIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 
-import type { ToolCallBlock } from '@shared/types'
+import type { ToolCallBlock } from '@velaros/core/types'
 import {
   RichOutputRunningPlaceholder,
   RichOutputToolErrorCard,

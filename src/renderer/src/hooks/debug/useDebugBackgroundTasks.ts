@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import type { SystemBackgroundTaskRecord } from '@shared/types'
+import type { SystemBackgroundTaskRecord } from '@velaros/core/types'
 import { rendererIpc } from '@/ipc'
 
 const BACKGROUND_TASK_POLL_MS = 4_000

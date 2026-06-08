@@ -19,7 +19,7 @@ import type {
   ChatMessage,
   SystemFileChangePreviewResult,
   ToolCallBlock,
-} from '../../../shared/types'
+} from '@velaros/core/types'
 
 function createMessage(blocks: ToolCallBlock[]): ChatMessage {
   return {

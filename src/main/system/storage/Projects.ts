@@ -4,7 +4,7 @@ import { basename, join, resolve } from 'node:path'
 import {
   shouldSkipProjectDiscoveryDirectory,
   WorkspaceHiddenDirectoryAllowlist,
-} from '@shared/constants/workspaceVisibility'
+} from '@velaros/core/constants/workspaceVisibility'
 
 // 默认扫描深度和数量要保守，避免从 home 目录开始时遍历过多内容。
 const DEFAULT_MAX_DEPTH = 5

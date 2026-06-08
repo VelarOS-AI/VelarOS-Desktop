@@ -62,6 +62,7 @@ import {
 } from './SoloLoopTelemetryBuilder'
 import { prepareSoloPromptHistory } from './SoloPromptHistoryPreparer'
 import { prepareSoloRunPlanForTurn } from './SoloRunPlanPreparer'
+import type { PromptStatePreparedToolCategories } from './PromptState'
 import { consumeSoloRuntimeGuidance } from './SoloRuntimeGuidance'
 import { runSoloToolSpaceBootstrapFallback } from './SoloToolSpaceBootstrapFallback'
 import { runSoloToolUseContinuation } from './SoloToolUseContinuation'
@@ -123,6 +124,7 @@ type SoloLoopToolContext = StreamTurnToolContext &
       isToolCategoryAllowed: (category: ToolCategoryId) => boolean
       getToolUsageScores?: () => Readonly<Record<string, number>>
       setUsableContextWindowTokens?: (tokens: Nullable<number>) => void
+      getLastTurnPlanningTelemetry?: () => StreamTurnContextPayload['turnPlanningTelemetry']
       collectNewlyEvictedPagedInTools?: (evictedToolNames: readonly string[]) => string[]
     }
     hasWorkspaceRoot: () => boolean
@@ -175,6 +177,7 @@ interface SoloLoopRunContext<TContext extends SoloLoopToolContext> {
     codingSignals?: LooseOptional<CodingContextSignals>
     thinkingDepth?: LooseOptional<SystemConfig['thinkingDepth']>
     promptFeatures?: AgentConfig['promptFeatures']
+    preparedToolCategories?: PromptStatePreparedToolCategories
     goalMode?: AgentConfig['goalMode']
     runProfile?: RunProfileId
     promptBudget?: LooseOptional<{
@@ -216,6 +219,8 @@ interface SoloLoopRunContext<TContext extends SoloLoopToolContext> {
     allowedTools: string[]
     toolSchemaTelemetry?: StreamTurnContextPayload['toolSchemaTelemetry']
     runProfileTelemetry?: StreamTurnContextPayload['runProfileTelemetry']
+    toolAllocatorTelemetry?: StreamTurnContextPayload['toolAllocatorTelemetry']
+    turnPlanningTelemetry?: StreamTurnContextPayload['turnPlanningTelemetry']
   }): StreamTurnContextPayload
 }
 
@@ -353,6 +358,18 @@ class SoloStreamLoop<
     return created
   }
 
+  private sumPreparedToolSchemaChars(
+    allowedTools: readonly string[],
+    toolSchemaChars?: Readonly<Record<string, number>>
+  ): Nullable<number> {
+    if (!toolSchemaChars) return null
+
+    return allowedTools.reduce(
+      (sum, toolName) => sum + Math.max(0, toolSchemaChars[toolName] ?? 0),
+      0
+    )
+  }
+
   /** 清理指定会话在 loop 生命周期内缓存的工具空间和分配器状态。 */
   public clearSession(sessionId: string): void {
     const key = this.getSessionStateKey(sessionId)
@@ -447,6 +464,8 @@ class SoloStreamLoop<
         toolExposure,
         promptBudget,
         toolAllocatorPlan,
+        toolSchemaChars,
+        promptToolCategories,
       } = preparedRunPlan
       // 工具列表在缺页降级（narrow-tools 档）时可能被收窄，故用 let。
       let allowedTools = preparedRunPlan.allowedTools
@@ -482,6 +501,7 @@ class SoloStreamLoop<
         codingSignals,
         thinkingDepth: activeThinkingDepth,
         promptFeatures: args.config.promptFeatures,
+        preparedToolCategories: promptToolCategories,
         goalMode: args.config.goalMode,
         runProfile,
         promptBudget,
@@ -490,7 +510,8 @@ class SoloStreamLoop<
         roleRuntime.model,
         args.toolContext,
         allowedTools,
-        activeContextWindow
+        activeContextWindow,
+        toolSchemaChars
       )
 
       // 语义摘要器：默认复用主对话模型；设置页指定了可用的摘要模型时改用之，否则自动 fallback。
@@ -559,8 +580,8 @@ class SoloStreamLoop<
         toolSchemaTelemetry: buildSoloToolSchemaTelemetry({
           toolContext: args.toolContext,
           allowedTools,
-          estimateCurrentSerializedChars: (toolContext, tools) =>
-            this.toolRegistry.estimateToolsSerializedChars?.(toolContext, tools),
+          estimateCurrentSerializedChars: (_toolContext, tools) =>
+            this.sumPreparedToolSchemaChars(tools, toolSchemaChars),
           estimateBaselineSerializedChars: (toolContext, profile, tools) =>
             this.toolRegistry.estimateToolsSerializedCharsForProfile?.(toolContext, profile, tools),
         }),
@@ -576,10 +597,12 @@ class SoloStreamLoop<
           systemPromptChars: systemPrompt.length,
           skippedPromptSegments,
         }),
+        toolAllocatorTelemetry: buildSoloToolAllocatorTelemetry(toolAllocatorPlan),
+        turnPlanningTelemetry:
+          args.toolContext.codingSession.getLastTurnPlanningTelemetry?.() ?? null,
       })
       args.events.emitTurnContext({
         ...turnContextPayload,
-        toolAllocatorTelemetry: buildSoloToolAllocatorTelemetry(toolAllocatorPlan),
         controlPlaneLedger: runPlan.ledger,
       })
       args.events.emitRuntime(ChatRuntimeEvents.turnStart(turn))
@@ -609,6 +632,7 @@ class SoloStreamLoop<
               contextUsageOptions,
               toolContext: args.toolContext,
               allowTools: allowedTools,
+              toolSchemaChars,
               toolChoice: toOptional(bootstrapToolChoice),
               executor: turnExecutor,
               events: args.events,

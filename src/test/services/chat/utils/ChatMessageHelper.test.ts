@@ -10,9 +10,9 @@ import { test } from 'bun:test'
 
 import { ChatMessageHelper } from '@velaros/agent-runtime'
 
-import type { SerializedMessage } from '@shared/types'
+import type { SerializedMessage } from '@velaros/core/types'
 
-import { AppError } from '../../../../shared/error'
+import { AppError } from '@velaros/core/error'
 
 test('toModelMessages reuses serialized tool results from transport payload', () => {
   const helper = new ChatMessageHelper()

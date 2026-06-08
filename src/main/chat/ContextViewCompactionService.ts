@@ -19,7 +19,7 @@ import {
 } from '@velaros/core/utils/contextUsage'
 import { AgentModelResolver } from '@velaros/model-runtime'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 import type {
   ChatCompactContextRequest,
   ChatCompactContextResponse,
@@ -28,7 +28,7 @@ import type {
   ChatContextOSSourceGraphSnapshot,
   ChatSessionContextView,
   DebugModelMessage,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import type { ConfigService } from '../config/Service'
 

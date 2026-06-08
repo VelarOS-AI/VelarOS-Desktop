@@ -24,7 +24,7 @@ import {
 } from '@phosphor-icons/react'
 import { type Components as StreamdownComponents, Streamdown } from 'streamdown'
 
-import type { TextBlock, ThinkingBlock as ThinkingContentBlock } from '@shared/types'
+import type { TextBlock, ThinkingBlock as ThinkingContentBlock } from '@velaros/core/types'
 import type { ChatMessageRunMarker } from '@hooks/chat'
 import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
 import {
@@ -45,7 +45,7 @@ import {
   getNextVisibleCodeBlockLines,
   shouldCollapseCodeBlock,
   shouldShowCodeBlockCollapseButton,
-} from './expandableCodeBlock.pure'
+} from '@utils/markdown/expandableCodeBlock.utils'
 import {
   resolveStreamdownMarkdownMode,
   STREAMDOWN_MARKDOWN_CONTROLS,

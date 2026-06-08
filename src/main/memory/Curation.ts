@@ -12,8 +12,8 @@ import {
 } from '@velaros/memory-knowledge'
 import { AgentModelResolver } from '@velaros/model-runtime'
 
-import { AppError } from '@shared/error'
-import type { MemoryUpsertInput } from '@shared/types'
+import { AppError } from '@velaros/core/error'
+import type { MemoryUpsertInput } from '@velaros/core/types'
 
 import type { ConfigService } from '../config/Service'
 

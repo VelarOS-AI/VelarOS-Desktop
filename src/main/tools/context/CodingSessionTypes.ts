@@ -14,7 +14,7 @@ import type {
   ToolSurfaceProfileId,
   WorkspaceVerificationRunResult,
   WorkspaceVerificationStatus,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 /** 记录验证失败的命令、状态和问题摘要。 */
 export interface CodingVerificationFailure {

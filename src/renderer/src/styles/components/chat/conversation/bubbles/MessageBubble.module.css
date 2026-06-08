@@ -23,9 +23,16 @@
   max-width: min(820px, 92%);
 }
 
+.userLeftMeta {
+  @apply flex shrink-0 flex-col items-end justify-end;
+}
+
+.userLeftMetaWithGuidance {
+  @apply gap-1;
+}
+
 .userCopySlot {
-  @apply flex items-end gap-1.5 opacity-0 transition-all duration-150;
-  padding-bottom: 2px;
+  @apply flex items-center gap-1.5 opacity-0 transition-all duration-150;
   pointer-events: none;
   transform: translateY(4px);
   z-index: 1;
@@ -36,19 +43,40 @@
     pointer-events: auto;
     transform: translateY(0);
   }
+
+  & :global(.velar-copy-button),
+  & .messageRewindButton {
+    flex-shrink: 0;
+  }
+}
+
+.userLeftMetaWithGuidance .userCopySlot {
+  padding-bottom: 0;
+}
+
+.userLeftMeta:not(.userLeftMetaWithGuidance) .userCopySlot {
+  padding-bottom: 2px;
 }
 
 .userBubble {
-  @apply relative flex min-w-0 flex-col items-end gap-1.5;
+  @apply relative flex min-w-0 flex-col items-end;
   max-width: 100%;
 }
 
 .guidedInputLabel {
-  @apply pointer-events-none inline-flex max-w-full items-center gap-1 overflow-hidden text-ellipsis whitespace-nowrap;
-  color: color-mix(in srgb, var(--foreground-secondary) 82%, transparent);
+  @apply pointer-events-none inline-flex shrink-0 items-center gap-1 overflow-hidden text-ellipsis whitespace-nowrap;
+  color: var(--foreground-tertiary);
   font-size: 11px;
-  font-weight: 500;
+  font-weight: 400;
   line-height: 14px;
+}
+
+.userLeftMetaWithGuidance .guidedInputLabel {
+  padding-bottom: 2px;
+}
+
+.guidedInputLabelIcon {
+  @apply shrink-0;
 }
 
 .userBubbleInner {
@@ -532,7 +560,7 @@
 }
 
 .assistantCopyFooter {
-  @apply flex min-h-[30px] items-end gap-1.5;
+  @apply flex min-h-[30px] items-center gap-1.5;
   width: 100%;
   margin-top: 4px;
   opacity: 0;
@@ -543,6 +571,12 @@
   .assistantRow:focus-within & {
     opacity: 1;
     pointer-events: auto;
+  }
+
+  & :global(.velar-copy-button),
+  & .assistantMemoryButton,
+  & .assistantBranchButton {
+    flex-shrink: 0;
   }
 }
 
@@ -593,8 +627,6 @@
 .assistantMemoryButton,
 .assistantBranchButton {
   @apply inline-flex items-center justify-center p-0 transition-colors;
-  width: var(--ui-icon-button-sm);
-  height: var(--ui-icon-button-sm);
   border: 0;
   background: transparent;
   color: var(--foreground-tertiary);
@@ -604,8 +636,6 @@
 
 .messageRewindButton {
   @apply inline-flex items-center justify-center p-0 transition-colors;
-  width: var(--ui-icon-button-sm);
-  height: var(--ui-icon-button-sm);
   border: 0;
   background: transparent;
   color: var(--foreground-tertiary);
@@ -660,6 +690,9 @@
 .markdownContent {
   @apply prose prose-sm prose-neutral max-w-none overflow-hidden break-words text-[15px] leading-[1.7] text-foreground/85 prose-headings:text-foreground/90 prose-strong:text-foreground prose-code:text-foreground/80 prose-p:my-1.5 prose-headings:mt-4 prose-headings:mb-1.5 prose-pre:my-3 prose-li:my-0.5 prose-ul:my-1.5 prose-ol:my-1.5 prose-hr:my-4;
   --markdown-content-shadow-gutter: 16px;
+  --chat-markdown-file-link-rgb: 80, 126, 175;
+  --chat-markdown-file-link: rgb(var(--chat-markdown-file-link-rgb));
+  --chat-markdown-file-link-strong: #426a94;
 
   margin-inline: calc(var(--markdown-content-shadow-gutter) * -1);
   padding-inline: var(--markdown-content-shadow-gutter);
@@ -788,6 +821,8 @@
     border: 0;
     background: transparent;
     box-shadow: none;
+    overflow-x: auto;
+    white-space: pre;
   }
 
   & :where(pre code) {
@@ -796,6 +831,7 @@
     background: transparent;
     color: inherit;
     font-size: 0.94em;
+    white-space: inherit;
   }
 
   & :where(table) {
@@ -893,6 +929,17 @@
     text-underline-offset: 2px;
   }
 
+  & [data-streamdown='link'].markdownFileLink {
+    color: var(--chat-markdown-file-link);
+    text-decoration-color: rgba(var(--chat-markdown-file-link-rgb), 0.28);
+  }
+
+  & [data-streamdown='link'].markdownFileLink:hover,
+  & [data-streamdown='link'].markdownFileLink:focus-visible {
+    color: var(--chat-markdown-file-link-strong);
+    text-decoration-color: rgba(var(--chat-markdown-file-link-rgb), 0.4);
+  }
+
   & [data-streamdown='inline-code'] {
     padding: 0.08rem 0.28rem;
     border: 1px solid var(--input);
@@ -939,22 +986,16 @@
   }
 
   & [data-streamdown='code-block-header'] > span {
-    display: inline-flex;
+    display: inline-block;
     min-width: 0;
-    height: 22px;
     max-width: 100%;
-    align-items: center;
     overflow: hidden;
-    padding: 0 8px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--card) 74%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border) 61%, transparent);
-    color: color-mix(in srgb, var(--foreground) 74%, transparent);
+    color: inherit;
     font-family:
       ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
-    font-size: 0.68rem;
+    font-size: inherit;
     font-weight: 600;
-    line-height: 1;
+    line-height: 1.2;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -1028,20 +1069,41 @@
     border-radius: 0 !important;
     background: color-mix(in srgb, var(--card) 86%, transparent) !important;
     color: var(--foreground);
+    font-family:
+      ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
     font-size: 0.78rem;
     line-height: 1.62;
     scrollbar-width: thin;
+    white-space: pre;
   }
 
   & [data-streamdown='code-block-body'] pre {
     margin: 0;
     overflow-x: auto;
     background: transparent !important;
+    color: var(--foreground);
     white-space: pre;
+  }
+
+  & [data-streamdown='code-block-body'] pre > code {
+    color: var(--foreground);
+    white-space: inherit;
   }
 
   & [data-streamdown='code-block-body'] pre > code > span {
     display: block;
+  }
+
+  /*
+   * Streamdown/Shiki token colors use Tailwind `dark:` (OS prefers-color-scheme), but VelarOS
+   * themes use `data-theme` on <html>. Force readable syntax colors per app theme.
+   */
+  :global(html[data-theme='light']) & [data-streamdown='code-block-body'] pre > code > span > span {
+    color: var(--sdm-c, var(--foreground)) !important;
+  }
+
+  :global(html[data-theme='dark']) & [data-streamdown='code-block-body'] pre > code > span > span {
+    color: var(--shiki-dark, var(--sdm-c, var(--foreground))) !important;
   }
 
   & .expandableCodeBlock[data-collapsed='true'] [data-streamdown='code-block-body'] {
@@ -1429,32 +1491,29 @@
   vertical-align: baseline;
 }
 
-.markdownWebLink,
-.markdownFileLink {
+.markdownWebLink {
   color: var(--status-blue);
+  text-decoration: underline;
   text-decoration-color: rgba(var(--status-blue-rgb), 0.28);
+  text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
+  cursor: pointer;
 }
 
 .markdownFileLink {
-  display: inline-flex;
-  max-width: 100%;
-  align-items: center;
-  padding: 0.08rem 0.32rem;
-  border: 1px solid color-mix(in srgb, var(--border) 67%, transparent);
-  border-radius: var(--ui-radius-control-sm);
-  background: var(--background-muted);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
-  font-size: 0.92em;
-  line-height: 1.35;
+  color: var(--chat-markdown-file-link);
+  text-decoration: underline;
+  text-decoration-color: rgba(var(--chat-markdown-file-link-rgb), 0.28);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
   overflow-wrap: anywhere;
-  text-decoration: none;
 }
 
 .markdownFileLink:hover,
 .markdownFileLink:focus-visible {
-  background: rgba(var(--status-blue-rgb), 0.1);
-  color: var(--status-blue-strong);
+  color: var(--chat-markdown-file-link-strong);
+  text-decoration-color: rgba(var(--chat-markdown-file-link-rgb), 0.4);
 }
 
 .markdownExternalOpenButton {
@@ -1588,16 +1647,6 @@
 
   .userMessageTimestamp {
     height: 12px;
-  }
-
-  .assistantMemoryButton {
-    width: 28px;
-    height: 28px;
-  }
-
-  .messageRewindButton {
-    width: 28px;
-    height: 28px;
   }
 
   .markdownContent {

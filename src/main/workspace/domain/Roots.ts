@@ -6,10 +6,10 @@ import { isAbsolute, resolve, sep } from 'node:path'
 import {
   WorkspaceInternalDirectoryNameSet,
   WorkspaceInternalEntryNameSet,
-} from '@shared/constants/workspaceVisibility'
-import { AppError } from '@shared/error'
-import type { BrowserSiteContext, WorkspaceRootEntry } from '@shared/types'
-import { getRelativePathInsideRoot, isPathInsideRoot } from '@shared/utils/PathContainmentHelper'
+} from '@velaros/core/constants/workspaceVisibility'
+import { AppError } from '@velaros/core/error'
+import type { BrowserSiteContext, WorkspaceRootEntry } from '@velaros/core/types'
+import { getRelativePathInsideRoot, isPathInsideRoot } from '@velaros/core/utils/PathContainmentHelper'
 
 import { storagePathService } from '../../storage/core/PathService'
 

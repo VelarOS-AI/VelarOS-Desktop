@@ -1,4 +1,4 @@
-import type { AppLocale } from '@shared/types'
+import type { AppLocale } from '@velaros/core/types'
 import { useEventListener, useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
 import { buildComposerMessage } from '@utils/chat/chatComposer.utils'
 

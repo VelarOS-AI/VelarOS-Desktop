@@ -1,4 +1,4 @@
-import type { AppLocale, ChatMessage, ToolCallBlock } from '@shared/types'
+import type { AppLocale, ChatMessage, ToolCallBlock } from '@velaros/core/types'
 import { type ChatTraceEvent } from '@hooks/chat'
 import { getToolActivityGroupSummary } from '@utils/tool/toolActivitySummary.utils'
 import { getToolActivitySummary, getToolDisplayName } from '@utils/tool/toolCallSummary.utils'

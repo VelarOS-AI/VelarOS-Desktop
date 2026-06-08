@@ -170,7 +170,7 @@ export { fooTools }
 
 test('tool file boundary check accepts package tool factory calls without flagging factories', async () => {
   const result = await runToolFileBoundaryCheck({
-    'packages/browser-tools/src/Types.ts': `import type { VelaTool } from '@shared/types'
+    'packages/browser-tools/src/Types.ts': `import type { VelaTool } from '@velaros/core/types'
 
 export function defineBrowserTool<TInput>(tool: VelaTool<TInput>): VelaTool<TInput> {
   return tool

@@ -1,10 +1,10 @@
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 import type {
   WorkspaceGitFileAction,
   WorkspaceGitFileActionResult,
   WorkspaceGitFileStatusEntry,
   WorkspaceGitStatusResult,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import type { WorkspacePaths } from '../../Paths'
 

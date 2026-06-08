@@ -11,7 +11,7 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import { hasActiveStreamingThinkingBlock } from '../../../renderer/src/hooks/chat/conversation/useChatConversationViewModel'
-import type { ChatMessage } from '../../../shared/types'
+import type { ChatMessage } from '@velaros/core/types'
 
 function assistantMessage(blocks: ChatMessage['blocks']): ChatMessage {
   return {

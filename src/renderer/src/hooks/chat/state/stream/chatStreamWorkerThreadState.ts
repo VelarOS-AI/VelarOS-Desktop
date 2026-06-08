@@ -11,11 +11,11 @@ import type {
   UserActionCard,
   WorkspaceAutoApprovalNotice,
   WorkspaceSwitchSuggestion,
-} from '@shared/types'
+} from '@velaros/core/types'
 import {
   extractSerializationHintsFromToolInput,
   serializeToolResultForModel,
-} from '@shared/utils/toolResultSerialization'
+} from '@velaros/core/utils/toolResultSerialization'
 import type { ChatSession, ChatWorkerThread } from '@hooks/chat'
 
 const WorkerThreadOutputMaxChars = 8000

@@ -22,16 +22,16 @@ export function hasStaleStreamClaim(
 
 export function shouldStartPreparedChatExecution(
   session: Nullable<Pick<ChatSession, 'isStreaming' | 'runtime'>>,
-  isLocallyInterrupted: boolean
+  wasUserAborted: boolean
 ): boolean {
-  return !!session && !isLocallyInterrupted && !hasStaleStreamClaim(session)
+  return !!session && !wasUserAborted && !hasStaleStreamClaim(session)
 }
 
-export function hasStaleLocalInterruptForFreshSend(
+export function hasStaleUserAbortForFreshSend(
   session: Pick<ChatSession, 'isStreaming' | 'runtime'>,
-  isLocallyInterrupted: boolean
+  wasUserAborted: boolean
 ): boolean {
-  return isLocallyInterrupted && hasStaleStreamClaim(session)
+  return wasUserAborted && hasStaleStreamClaim(session)
 }
 
 export function clearInactiveStreamingFlag(session: ChatSession): ChatSession {

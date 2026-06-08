@@ -16,9 +16,47 @@ const MessageBubbleStylesPath = resolve(
   TestDir,
   '../../../renderer/src/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 )
+const MessageBubbleActionsPath = resolve(
+  TestDir,
+  '../../../renderer/src/components/chat/conversation/actions/MessageBubbleActions.tsx'
+)
+const ProductStylesPath = resolve(
+  TestDir,
+  '../../../../packages/ui/src/styles/components/product.css'
+)
 
 function readMessageBubbleStyles(): string {
   return readFileSync(MessageBubbleStylesPath, 'utf8')
+}
+
+function readMessageBubbleActionsSource(): string {
+  return readFileSync(MessageBubbleActionsPath, 'utf8')
+}
+
+function readProductStyles(): string {
+  return readFileSync(ProductStylesPath, 'utf8')
+}
+
+function extractCssRuleBlock(styles: string, selector: string): string {
+  const start = styles.indexOf(selector)
+  assert.notEqual(start, -1, `expected ${selector} rule block`)
+
+  const braceStart = styles.indexOf('{', start)
+  assert.notEqual(braceStart, -1, `expected ${selector} opening brace`)
+
+  let depth = 0
+  for (let index = braceStart; index < styles.length; index += 1) {
+    const char = styles[index]
+    if (char === '{') depth += 1
+    if (char === '}') {
+      depth -= 1
+      if (depth === 0) {
+        return styles.slice(start, index + 1)
+      }
+    }
+  }
+
+  throw new Error(`unterminated ${selector} rule block`)
 }
 
 function assertHasStreamdownRule(styles: string, nodeName: string): void {
@@ -28,6 +66,45 @@ function assertHasStreamdownRule(styles: string, nodeName: string): void {
     `expected Streamdown ${nodeName} node to be styled`
   )
 }
+
+test('user message hover actions align copy and rewind controls', () => {
+  const styles = readMessageBubbleStyles()
+  const actions = readMessageBubbleActionsSource()
+  const userCopySlot = extractCssRuleBlock(styles, '.userCopySlot')
+  const userActionButtons = extractCssRuleBlock(userCopySlot, '& :global(.velar-copy-button)')
+
+  assert.match(userCopySlot, /items-center/u)
+  assert.match(userActionButtons, /flex-shrink\s*:\s*0/u)
+  assert.doesNotMatch(userActionButtons, /width\s*:/u)
+  assert.doesNotMatch(userActionButtons, /height\s*:/u)
+  assert.match(actions, /MESSAGE_ACTION_ICON_SIZE\s*=\s*'icon-sm'/u)
+  assert.match(actions, /MessageCopyButton[\s\S]*size=\{MESSAGE_ACTION_ICON_SIZE\}/u)
+  assert.match(actions, /MessageRewindButton[\s\S]*size=\{MESSAGE_ACTION_ICON_SIZE\}/u)
+})
+
+test('assistant message footer actions align copy, memory, and branch controls', () => {
+  const styles = readMessageBubbleStyles()
+  const actions = readMessageBubbleActionsSource()
+  const assistantCopyFooter = extractCssRuleBlock(styles, '.assistantCopyFooter')
+  const assistantActionButtons = extractCssRuleBlock(
+    assistantCopyFooter,
+    '& :global(.velar-copy-button)'
+  )
+
+  assert.match(assistantCopyFooter, /items-center/u)
+  assert.match(assistantActionButtons, /flex-shrink\s*:\s*0/u)
+  assert.doesNotMatch(assistantActionButtons, /width\s*:/u)
+  assert.doesNotMatch(assistantActionButtons, /height\s*:/u)
+  assert.match(actions, /MessageMemoryButton[\s\S]*size=\{MESSAGE_ACTION_ICON_SIZE\}/u)
+  assert.match(actions, /MessageCreateBranchButton[\s\S]*size=\{MESSAGE_ACTION_ICON_SIZE\}/u)
+})
+
+test('copy button sizing defers to icon-sm instead of hard-coded dimensions', () => {
+  const productStyles = readProductStyles()
+
+  assert.doesNotMatch(productStyles, /\.velar-copy-button\s*\{[^}]*width\s*:/u)
+  assert.doesNotMatch(productStyles, /\.velar-copy-button\s*\{[^}]*height\s*:/u)
+})
 
 test('chat markdown overrides Streamdown block nodes with compact local styling', () => {
   const styles = readMessageBubbleStyles()
@@ -54,12 +131,33 @@ test('chat markdown overrides Streamdown block nodes with compact local styling'
   assert.match(styles, /data-streamdown=['"]code-block['"][\s\S]*padding\s*:\s*0\s*!important/u)
   assert.match(styles, /data-streamdown=['"]code-block['"][\s\S]*gap\s*:\s*0\s*!important/u)
   assert.match(styles, /data-streamdown=['"]code-block-header['"][\s\S]*height\s*:\s*[\d.]+rem/u)
+  assert.doesNotMatch(
+    styles,
+    /data-streamdown=['"]code-block-header['"]\]\s*>\s*span\s*\{[^}]*background\s*:/u
+  )
+  assert.doesNotMatch(
+    styles,
+    /data-streamdown=['"]code-block-header['"]\]\s*>\s*span\s*\{[^}]*border-radius\s*:\s*999px/u
+  )
   assert.match(
     styles,
     /data-streamdown=['"]code-block-actions['"][\s\S]*background\s*:\s*transparent/u
   )
   assert.match(styles, /data-streamdown=['"]code-block-copy-button['"][\s\S]*svg/u)
   assert.match(styles, /pre\s*>\s*code\s*>\s*span[\s\S]*display\s*:\s*block/u)
+  assert.match(styles, /:where\(pre\)[\s\S]*white-space\s*:\s*pre/u)
+  assert.match(
+    styles,
+    /data-streamdown=['"]code-block-body['"][\s\S]*white-space\s*:\s*pre/u
+  )
+  assert.match(
+    styles,
+    /html\[data-theme=['"]light['"]\][\s\S]*data-streamdown=['"]code-block-body['"][\s\S]*--sdm-c/u
+  )
+  assert.match(
+    styles,
+    /html\[data-theme=['"]dark['"]\][\s\S]*data-streamdown=['"]code-block-body['"][\s\S]*--shiki-dark/u
+  )
   assert.match(
     styles,
     /data-streamdown=['"]table-wrapper['"][\s\S]*border-radius\s*:\s*var\(--ui-radius-control\)\s*!important/u
@@ -108,8 +206,40 @@ test('chat markdown exposes file and web link affordance styles', () => {
   const styles = readMessageBubbleStyles()
 
   assert.match(styles, /\.markdownFileLink/u)
-  assert.match(styles, /\.markdownFileLink[\s\S]*color\s*:\s*var\(--status-blue\)/u)
+  assert.match(
+    styles,
+    /\.markdownContent\s*\{[\s\S]*--chat-markdown-file-link\s*:\s*rgb\(var\(--chat-markdown-file-link-rgb\)\)/u
+  )
+  assert.match(
+    styles,
+    /\.markdownWebLink[\s\S]*color\s*:\s*var\(--status-blue\)/u
+  )
+  assert.match(
+    styles,
+    /\.markdownFileLink[\s\S]*color\s*:\s*var\(--chat-markdown-file-link\)/u
+  )
+  assert.match(
+    styles,
+    /\.markdownFileLink[\s\S]*text-decoration\s*:\s*underline/u
+  )
+  assert.doesNotMatch(
+    styles,
+    /\.markdownFileLink\s*\{[^}]*background\s*:\s*var\(--background-muted\)/u
+  )
   assert.match(styles, /\.markdownWebLinkGroup/u)
   assert.match(styles, /\.markdownExternalOpenButton/u)
   assert.match(styles, /\.markdownExternalOpenIcon/u)
+})
+
+test('chat markdown customizes Streamdown inline code without replacing block code renderer', () => {
+  const source = readFileSync(
+    resolve(
+      TestDir,
+      '../../../renderer/src/hooks/chat/messages/useMessageMarkdownComponents.tsx'
+    ),
+    'utf8'
+  )
+
+  assert.match(source, /baseMarkdownComponents\.inlineCode\s*=/u)
+  assert.doesNotMatch(source, /baseMarkdownComponents\.code\s*=/u)
 })

@@ -3,12 +3,12 @@ import { app, BrowserWindow, dialog, type IpcMainInvokeEvent,shell } from 'elect
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 import { readStringScalar } from '@velaros/core/utils/unknownJsonRecord'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 import type {
   SystemBrowserScreenshotRequest,
   SystemRelaunchAppRequest,
   SystemWindowScreenshotResult,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import { env } from '../EnvSchema'
 

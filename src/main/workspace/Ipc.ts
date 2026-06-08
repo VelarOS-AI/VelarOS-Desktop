@@ -45,7 +45,7 @@ import type {
   WorkbenchTerminalStartRequest,
   WorkbenchTerminalStartResult,
   WorkbenchTerminalStopRequest,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import { IpcEndpoint } from '../ipc/Base'
 import { typedIpc } from '../ipc/TypedIpc'

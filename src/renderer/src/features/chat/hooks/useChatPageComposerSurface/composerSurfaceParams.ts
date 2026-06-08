@@ -13,7 +13,7 @@ import type {
   ChatMessage,
   ChatPromptFeatureId,
   ChatProviderId,
-} from '@shared/types'
+} from '@velaros/core/types'
 import type { ChatInputManualTestPromptOption } from '@components/chat/composer/chatInputTypes'
 import type {
   ChatComposerSubmission,

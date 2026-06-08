@@ -1,5 +1,5 @@
-import { Result } from '@shared/result'
-import type { ChatAttachmentMeta } from '@shared/types'
+import { Result } from '@velaros/core/result'
+import type { ChatAttachmentMeta } from '@velaros/core/types'
 
 import { rendererIpc } from '@/ipc'
 

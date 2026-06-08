@@ -58,7 +58,7 @@ import {
   FileChangeToolNames,
   ToolRenderToolNames,
 } from '../../shared/constants/toolRendering'
-import type { ToolCategoryId } from '../../shared/types'
+import type { ToolCategoryId } from '@velaros/core/types'
 
 test('ToolCollections derives category name catalog from registered collections', () => {
   for (const [fallbackCategoryId, tools] of Object.entries(ToolCollectionsByCategory)) {

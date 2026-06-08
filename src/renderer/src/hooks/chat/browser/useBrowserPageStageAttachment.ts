@@ -2,9 +2,9 @@ import { type MutableRefObject, type RefObject, useCallback, useRef } from 'reac
 
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
 
-import { AppError } from '@shared/error'
-import { Result } from '@shared/result'
-import type { BrowserNavigationHistoryRestore } from '@shared/types'
+import { AppError } from '@velaros/core/error'
+import { Result } from '@velaros/core/result'
+import type { BrowserNavigationHistoryRestore } from '@velaros/core/types'
 import type {
   BrowserPageDisplayState,
   BrowserWebviewElement,

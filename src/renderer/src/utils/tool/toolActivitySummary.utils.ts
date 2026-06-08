@@ -18,7 +18,7 @@ import {
   isUserInputActivityToolName,
   isVerificationCommandActivityToolName,
 } from '@shared/constants/toolRendering'
-import type { AppLocale, ToolCallBlock } from '@shared/types'
+import type { AppLocale, ToolCallBlock } from '@velaros/core/types'
 import { translateMessage } from '@/i18n'
 
 interface ToolActivityCounts {

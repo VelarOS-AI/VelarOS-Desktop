@@ -6,7 +6,7 @@ import type {
   ChatSessionWorkspacePayloadSnapshot,
   ChatSessionWorkspaceToolResultPayload,
   SerializedMessage,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import type { ChatPayloadStore } from '../../storage/chat/PayloadStore'
 import type { ChatStateStore } from '../../storage/chat/StateStore'

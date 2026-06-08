@@ -5,9 +5,9 @@ import {
   getDefaultProviderRuntimeConfig,
   getModelProviderManifest,
   getResolvedProviderModel,
-} from '@shared/constants/chat'
-import type { Result } from '@shared/result'
-import type { AgentProviderRuntimeConfig, ChatProviderId } from '@shared/types'
+} from '@velaros/core/constants/chat'
+import type { Result } from '@velaros/core/result'
+import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros/core/types'
 import {
   type ProviderValidationState,
   useProviderValidation,

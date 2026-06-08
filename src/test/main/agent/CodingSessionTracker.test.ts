@@ -12,7 +12,7 @@ import { test } from 'bun:test'
 
 import { CodingSessionTracker } from '../../../main/agent/CodingSessionTracker'
 import type { CodingSessionSnapshot } from '../../../main/tools/ToolTypes'
-import type { AutoVerificationMode, WorkspaceCommandResult } from '../../../shared/types'
+import type { AutoVerificationMode, WorkspaceCommandResult } from '@velaros/core/types'
 
 function consumeFinishingReminder(
   tracker: CodingSessionTracker,
@@ -643,6 +643,63 @@ test('CodingSessionTracker reports each tool-space page-in eviction once until i
   assert.deepEqual(tracker.collectNewlyEvictedPagedInTools(['big_tool']), ['big_tool'])
 })
 
+test('CodingSessionTracker expires unused exact tool leases after their turn ttl', () => {
+  const tracker = new CodingSessionTracker(['general'], [], [], [], {
+    toolNameLeaseTurns: 2,
+  } as any)
+
+  tracker.pruneExpiredToolNameLeases(10)
+  tracker.enableToolNames(['large_schema_tool'])
+
+  assert.deepEqual(tracker.getBudgetOverrideToolNames(), ['large_schema_tool'])
+  assert.deepEqual(tracker.pruneExpiredToolNameLeases(11), [])
+  assert.deepEqual(tracker.getBudgetOverrideToolNames(), ['large_schema_tool'])
+
+  assert.deepEqual(tracker.pruneExpiredToolNameLeases(12), ['large_schema_tool'])
+  assert.deepEqual(tracker.getBudgetOverrideToolNames(), [])
+})
+
+test('CodingSessionTracker refreshes exact tool leases when the tool is used', () => {
+  const tracker = new CodingSessionTracker(['general'], [], [], [], {
+    toolNameLeaseTurns: 2,
+  } as any)
+
+  tracker.pruneExpiredToolNameLeases(1)
+  tracker.enableToolNames(['large_schema_tool'])
+  tracker.pruneExpiredToolNameLeases(2)
+  tracker.recordToolResult('large_schema_tool', { ok: true })
+
+  assert.deepEqual(tracker.pruneExpiredToolNameLeases(3), [])
+  assert.deepEqual(tracker.getBudgetOverrideToolNames(), ['large_schema_tool'])
+  assert.deepEqual(tracker.pruneExpiredToolNameLeases(4), ['large_schema_tool'])
+  assert.deepEqual(tracker.getBudgetOverrideToolNames(), [])
+})
+
+test('CodingSessionTracker lowers tool schema budget scale after repeated planning drops', () => {
+  const tracker = new CodingSessionTracker(['general'])
+
+  assert.equal(tracker.getToolSchemaBudgetScale(), 1)
+
+  tracker.recordTurnPlanningTelemetry(createTurnPlanningTelemetry({ turn: 1, droppedToolCount: 3 }))
+
+  assert.equal(tracker.getToolSchemaBudgetScale(), 1)
+
+  tracker.recordTurnPlanningTelemetry(createTurnPlanningTelemetry({ turn: 2, droppedToolCount: 2 }))
+
+  assert.equal(tracker.getToolSchemaBudgetScale(), 0.85)
+
+  tracker.recordTurnPlanningTelemetry(
+    createTurnPlanningTelemetry({
+      turn: 3,
+      cacheHit: true,
+      droppedToolCount: 0,
+      estimatedToolSchemaChars: 100,
+    })
+  )
+
+  assert.equal(tracker.getToolSchemaBudgetScale(), 1)
+})
+
 function createCommandResult(command: string): WorkspaceCommandResult {
   return {
     command,
@@ -661,5 +718,28 @@ function createCommandResult(command: string): WorkspaceCommandResult {
       status: 'passed',
       issues: [],
     },
+  }
+}
+
+function createTurnPlanningTelemetry(overrides: Record<string, unknown> = {}): any {
+  return {
+    turn: 1,
+    runProfile: 'balanced',
+    cacheHit: false,
+    signature: 'test-signature',
+    durationMs: 10,
+    categoryListCalls: 1,
+    schemaEstimateCalls: 1,
+    runtimeToolCategoryCount: 1,
+    allocatorCatalogCategoryCount: 1,
+    visibleEnabledCategoryCount: 1,
+    toolSchemaCandidateCount: 8,
+    estimatedToolSchemaChars: 120_000,
+    toolSchemaBudgetScale: 1,
+    residentToolCount: 4,
+    droppedToolCount: 0,
+    expiredToolNameLeases: [],
+    categorySummary: [],
+    ...overrides,
   }
 }

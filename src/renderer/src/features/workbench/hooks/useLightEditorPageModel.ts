@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
-import { AppError } from '@shared/error'
-import { Result } from '@shared/result'
+import { AppError } from '@velaros/core/error'
+import { Result } from '@velaros/core/result'
 import { useLatest } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import {
   buildLightEditorTab,
   LIGHT_EDITOR_SESSION_ID,
+  saveLightEditorTab,
 } from '@/features/workbench/models/lightEditorModel'
 import type { WorkbenchLightEditorTab } from '@/features/workbench/types/workbenchTypes'
 import { useI18n } from '@/i18n'
@@ -16,9 +17,12 @@ export interface LightEditorPageModel {
   tabs: WorkbenchLightEditorTab[]
   activeTab: Nullable<WorkbenchLightEditorTab>
   loadingPaths: ReadonlySet<string>
+  isSaving: boolean
   t: ReturnType<typeof useI18n>['t']
   setActiveTabId: (tabId: string) => void
   closeTab: (tabId: string) => void
+  updateActiveTabContent: (content: string) => void
+  saveActiveTab: () => Promise<void>
 }
 
 export function useLightEditorPageModel(): LightEditorPageModel {
@@ -27,6 +31,7 @@ export function useLightEditorPageModel(): LightEditorPageModel {
   const [tabs, setTabs] = useState<WorkbenchLightEditorTab[]>([])
   const [activeTabId, setActiveTabId] = useState<Nullable<string>>(null)
   const [loadingPaths, setLoadingPaths] = useState<ReadonlySet<string>>(() => new Set())
+  const [isSaving, setIsSaving] = useState(false)
   const tabsLatest = useLatest(tabs)
 
   const activeTab = useMemo(
@@ -121,12 +126,59 @@ export function useLightEditorPageModel(): LightEditorPageModel {
     [tabs]
   )
 
+  const updateActiveTabContent = useCallback((content: string): void => {
+    setTabs((current) => {
+      const targetId = activeTabId ?? current.at(-1)?.id
+      if (!targetId) return current
+
+      return current.map((tab) => (tab.id === targetId ? { ...tab, content } : tab))
+    })
+  }, [activeTabId])
+
+  const saveActiveTab = useCallback(async (): Promise<void> => {
+    const tab = tabsLatest.current.find((entry) => entry.id === activeTabId) ?? tabsLatest.current.at(-1)
+    if (!tab || tab.truncated || isSaving) return
+
+    try {
+      setIsSaving(true)
+      const saved = await saveLightEditorTab(tab, {
+        saveWorkbenchFile: (request) => rendererIpc.workbench.saveWorkbenchFile(request),
+        writeLocalAttachmentFile: (request) => rendererIpc.chat.writeLocalAttachmentFile(request),
+      })
+      setTabs((current) =>
+        current.map((entry) =>
+          entry.id === tab.id
+            ? {
+                ...entry,
+                size: saved.size,
+                modifiedAt: saved.modifiedAt,
+              }
+            : entry
+        )
+      )
+      messageLatest.current.success({
+        title: tLatest.current('workbench.saveSucceeded'),
+      })
+    } catch (error) {
+      const appError = AppError.from(error)
+      messageLatest.current.error({
+        title: tLatest.current('workbench.saveFileFailed'),
+        description: appError.message,
+      })
+    } finally {
+      setIsSaving(false)
+    }
+  }, [activeTabId, isSaving, messageLatest, tLatest, tabsLatest])
+
   return {
     tabs,
     activeTab,
     loadingPaths,
+    isSaving,
     t,
     setActiveTabId,
     closeTab,
+    updateActiveTabContent,
+    saveActiveTab,
   }
 }

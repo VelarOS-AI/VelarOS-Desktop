@@ -5,7 +5,7 @@ import type {
   ActiveContextGovernanceReport,
   ActiveContextGovernanceSuggestion,
   ChatContextRetrievalIndexDiagnostics,
-} from '@shared/types'
+} from '@velaros/core/types'
 import {
   applyActiveContextGovernance,
   assessActiveContextGovernance,

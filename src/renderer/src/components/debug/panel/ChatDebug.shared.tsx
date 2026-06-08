@@ -2,7 +2,7 @@ import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
 import { Children, type ReactNode } from 'react'
 
-import type { AppLocale, StreamExecutionGraphPayload } from '@shared/types'
+import type { AppLocale, StreamExecutionGraphPayload } from '@velaros/core/types'
 import type { ChatTraceTone } from '@utils/chat/chatTrace.utils'
 import { translateMessage } from '@/i18n'
 

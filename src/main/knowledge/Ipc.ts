@@ -9,7 +9,7 @@ import type {
   KnowledgeReindexResult,
   KnowledgeWorkspaceSyncOptions,
   KnowledgeWorkspaceSyncResult,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import { IpcEndpoint } from '../ipc/Base'
 import { embeddingChatProviderContext } from '../memory/EmbeddingChatProviderContext'

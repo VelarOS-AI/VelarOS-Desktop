@@ -8,7 +8,7 @@ import { useCallback } from 'react'
 import {
   getModelProviderManifest,
   getResolvedProviderModel,
-} from '@shared/constants/chat'
+} from '@velaros/core/constants/chat'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { useChat } from '@hooks/chat/runtime/hooks/useChat'

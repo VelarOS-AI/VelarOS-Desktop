@@ -24,8 +24,8 @@ import {
   type PromptFeatureIconId,
   PromptFeatureManifests,
   PromptFeatureOrder,
-} from '@shared/constants/promptFeatures'
-import type { ChatPromptFeatureId } from '@shared/types'
+} from '@velaros/core/constants/promptFeatures'
+import type { ChatPromptFeatureId } from '@velaros/core/types'
 
 import type {
   BrowserSpeechRecognitionConstructor,

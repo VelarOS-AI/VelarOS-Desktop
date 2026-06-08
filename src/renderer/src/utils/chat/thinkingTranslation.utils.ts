@@ -1,4 +1,4 @@
-import type { AppLocale, ThinkingBlock } from '@shared/types'
+import type { AppLocale, ThinkingBlock } from '@velaros/core/types'
 
 export type ThinkingTextLanguage = 'english' | 'chinese' | 'mixed' | 'neutral'
 

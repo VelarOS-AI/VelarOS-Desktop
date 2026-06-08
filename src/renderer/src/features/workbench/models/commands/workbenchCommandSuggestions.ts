@@ -1,4 +1,4 @@
-import type { WorkbenchDirectoryEntry } from '@shared/types'
+import type { WorkbenchDirectoryEntry } from '@velaros/core/types'
 
 const COMMON_SCRIPT_PRIORITY = ['check', 'typecheck', 'test', 'lint', 'build', 'dev']
 const log = Log.tag('workbench-command-suggestions')

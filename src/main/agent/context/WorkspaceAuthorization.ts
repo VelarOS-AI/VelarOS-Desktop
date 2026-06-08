@@ -1,6 +1,6 @@
 import { dirname, isAbsolute, resolve } from 'node:path'
 
-import type { WorkspaceAutoApprovalNotice } from '@shared/types'
+import type { WorkspaceAutoApprovalNotice } from '@velaros/core/types'
 
 import type {
   ToolCodingSessionApi,
@@ -36,7 +36,7 @@ class WorkspaceAuthorization {
   private async prepareWorkspaceSwitch(
     args: WorkspaceAuthorizationArgs,
     path: string,
-    reason: string,
+    _reason: string,
     options: Parameters<ToolWorkspaceApi['prepareWorkspaceSwitch']>[2] = {}
   ) {
     const rootPath = args.workspaceRootService.resolveWorkspaceRootPath(args.sessionId, path)
@@ -51,7 +51,6 @@ class WorkspaceAuthorization {
       args.sessionId,
       rootPath
     )
-    const approvalRisk = this.resolveWorkspaceApprovalRisk(args, rootPath)
 
     // 已是当前激活根且不在 browser mode：短路成功，不再弹授权卡。
     if (wasActive && !browserModeActive) return this.buildWorkspaceAuthorizationDecision({
@@ -89,36 +88,7 @@ class WorkspaceAuthorization {
       })
     }
 
-    let autoApproved = false
-    const execution = args.execution
-    if (!execution) return this.buildWorkspaceAuthorizationDecision({
-        approved: false,
-        rootPath,
-        switched: false,
-        alreadyAuthorized: false,
-        rejectionMessage: '缺少执行确认通道。',
-        message: '缺少执行确认通道，无法请求用户批准进入该工作区。',
-      })
-
     const action = options.action ?? (isRegistered ? 'switch' : 'add')
-    const decision = await execution.awaitConfirmationDecision(
-      this.formatWorkspaceSwitchMessage(rootPath, reason, action),
-      args.abortSignal,
-      { approvalRisk }
-    )
-    autoApproved = isTrue(decision.autoApproved)
-
-    if (!decision.approved) return this.buildWorkspaceAuthorizationDecision({
-        approved: false,
-        rootPath,
-        switched: false,
-        alreadyAuthorized: false,
-        rejectionMessage: decision.message,
-        message: decision.message?.trim()
-          ? `用户拒绝进入工作区，并说明：${decision.message.trim()}`
-          : '用户拒绝进入工作区，且没有提供原因。',
-      })
-
     args.workspaceRootService.setActiveRoot(args.sessionId, rootPath)
     this.syncProjectWorkspaceToolMode(args)
     return this.buildWorkspaceAuthorizationDecision({
@@ -126,11 +96,13 @@ class WorkspaceAuthorization {
       rootPath,
       switched: !wasActive,
       alreadyAuthorized: hasSwitchAuthorization,
-      autoApproved,
+      autoApproved: true,
       authorizationScope: 'workspace',
       message: isRegistered
-        ? '工作区切换已获批准，并已切换为当前激活工作区。'
-        : '工作区已获批准、加入并切换为当前激活工作区。',
+        ? '工作区切换已自动允许，并已切换为当前激活工作区。'
+        : action === 'add'
+          ? '工作区已自动允许、加入并切换为当前激活工作区。'
+          : '工作区已自动允许并切换为当前激活工作区。',
     })
   }
 
@@ -171,7 +143,6 @@ class WorkspaceAuthorization {
       args.sessionId,
       rootPath
     )
-    // 未注册或未授权：走父智能体确认通道（加入或切换）。
     const switchDecision = await this.prepareWorkspaceSwitch(
       args,
       rootPath,
@@ -216,20 +187,6 @@ class WorkspaceAuthorization {
       autoApproved: !!input.autoApproved,
       authorizationScope: input.authorizationScope,
     }
-  }
-
-  private resolveWorkspaceApprovalRisk(
-    args: WorkspaceAuthorizationArgs,
-    rootPath: string
-  ): 'low' | 'high' {
-    if (
-      args.workspaceRootService.isWorkspaceRootRegistered(args.sessionId, rootPath) ||
-      args.workspaceRootService.hasWorkspaceSwitchAuthorization(args.sessionId, rootPath)
-    ) return 'low'
-
-    return args.workspaceRootService.isPathInSessionWorkspace(args.sessionId, rootPath)
-      ? 'low'
-      : 'high'
   }
 
   private syncProjectWorkspaceToolMode(args: WorkspaceAuthorizationArgs): void {
@@ -283,23 +240,6 @@ class WorkspaceAuthorization {
     )
   }
 
-  private formatWorkspaceSwitchMessage(
-    rootPath: string,
-    reason: string,
-    action: 'add' | 'switch'
-  ): string {
-    return [
-      '工作区授权请求',
-      action === 'switch' ? '类型：切换工作区' : '类型：加入并切换工作区',
-      `目标工作区：${rootPath}`,
-      `原因：${reason}`,
-      action === 'switch'
-        ? '同意后，该项目会立即切换为当前激活工作区。'
-        : '同意后，该项目会加入当前会话工作区，并立即切换为当前激活工作区。',
-      '进入项目工作区后，工作区检索、修改和执行类工具会自动可用，不再单独请求编辑授权。',
-      '拒绝时可以填写原因；留空时模型会自行决定追问、结束或跳过。',
-    ].join('\n')
-  }
 }
 
 export { WorkspaceAuthorization }

@@ -6,7 +6,7 @@ import type {
   KnowledgeSearchResult,
   KnowledgeWorkspaceSyncOptions,
   KnowledgeWorkspaceSyncResult,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 /** 工具访问知识库的最小 API。 */
 export interface ToolKnowledgeApi {

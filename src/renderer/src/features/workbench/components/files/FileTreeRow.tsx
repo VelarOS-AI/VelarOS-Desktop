@@ -15,7 +15,7 @@ import { CaretDownIcon, CaretRightIcon, FolderIcon, FolderOpenIcon } from '@phos
 import { StyleUtils } from '@utils/style/style.utils'
 import type { NodeRendererProps } from 'react-arborist'
 
-import type { WorkbenchDirectoryEntry } from '@shared/types'
+import type { WorkbenchDirectoryEntry } from '@velaros/core/types'
 import { type FileTreeNodeData } from '@/features/workbench/models/files/fileTree.model'
 import type { WorkbenchGitDecorationMap } from '@/features/workbench/models/git/workbenchGitModel'
 import { isWorkbenchTreeRoot } from '@/features/workbench/models/shared/workbenchUtils'

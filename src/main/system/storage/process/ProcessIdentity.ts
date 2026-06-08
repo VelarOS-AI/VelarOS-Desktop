@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 
-import type { SystemBackgroundTaskStatus } from '@shared/types'
-import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+import type { SystemBackgroundTaskStatus } from '@velaros/core/types'
+import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
 const MAX_PROCESS_START_TIME_BUFFER = 32 * 1024
 const log = Log.tag('ProcessIdentityStore')

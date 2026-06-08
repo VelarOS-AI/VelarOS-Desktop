@@ -12,7 +12,7 @@ import { test } from 'bun:test'
 
 import { shouldRecoverEmptyStreamAsContextPressure, TurnRunner } from '@velaros/agent-runtime'
 
-import { AppError } from '../../../../shared/error'
+import { AppError } from '@velaros/core/error'
 
 interface AgentTurnHelperInspection {
   consumeAssistantStream(

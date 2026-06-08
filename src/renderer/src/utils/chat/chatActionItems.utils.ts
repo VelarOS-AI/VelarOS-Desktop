@@ -1,6 +1,6 @@
 import { isCommandToolName, isFileChangeToolName } from '@shared/constants/toolRendering'
-import type { ChatMessage, ToolCallBlock } from '@shared/types'
-import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+import type { ChatMessage, ToolCallBlock } from '@velaros/core/types'
+import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
 export interface ChatActionItem {
   key: string

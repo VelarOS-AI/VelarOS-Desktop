@@ -1,5 +1,19 @@
-import type { ChatMessage } from '@shared/types'
+import type { ChatMessage } from '@velaros/core/types'
 import type { ChatTurnContextSnapshot } from '@hooks/chat'
+
+export interface OlderMessageSentinelState {
+  hasOlderMessages: boolean
+  hasLoadHandler: boolean
+  initialBottomScrollSettled: boolean
+}
+
+export function shouldObserveOlderMessageSentinel({
+  hasOlderMessages,
+  hasLoadHandler,
+  initialBottomScrollSettled,
+}: OlderMessageSentinelState): boolean {
+  return hasOlderMessages && hasLoadHandler && initialBottomScrollSettled
+}
 
 export function findLatestAssistantConversationMessage(
   messages: readonly ChatMessage[]

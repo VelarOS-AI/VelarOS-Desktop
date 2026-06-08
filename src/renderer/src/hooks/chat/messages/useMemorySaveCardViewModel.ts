@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
-import { AppError } from '@shared/error'
-import { Result } from '@shared/result'
+import { AppError } from '@velaros/core/error'
+import { Result } from '@velaros/core/result'
 import { useLatest, useLockFn } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { rendererIpc } from '@/ipc'

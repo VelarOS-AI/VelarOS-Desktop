@@ -1,5 +1,5 @@
-import { MemoryIndexStatuses, MemoryKinds } from '@shared/constants/storage'
-import type { MemoryRecord } from '@shared/types'
+import { MemoryIndexStatuses, MemoryKinds } from '@velaros/core/constants/storage'
+import type { MemoryRecord } from '@velaros/core/types'
 import {
   getMemoryTaskOrBranchKey,
   getMemoryWorkspaceRoot,

@@ -2,7 +2,7 @@ import { Select } from '@velaros/ui/primitives/forms/Select'
 import { SettingsRow } from '@velaros/ui/product/layout/Settings'
 import { memo, type ReactElement } from 'react'
 
-import type { SystemDefaultEditorId } from '@shared/types'
+import type { SystemDefaultEditorId } from '@velaros/core/types'
 
 import styles from '@/styles/components/business/system/DefaultEditorSelectRow.module.css'
 

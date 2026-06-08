@@ -23,7 +23,7 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 
-import type { WorkbenchDirectoryEntry, WorkbenchSearchEntriesResult } from '@shared/types'
+import type { WorkbenchDirectoryEntry, WorkbenchSearchEntriesResult } from '@velaros/core/types'
 import {
   WorkspaceGitCommitControl,
   type WorkspaceGitCommitControlVariant,

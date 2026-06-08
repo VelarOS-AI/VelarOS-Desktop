@@ -1,6 +1,6 @@
 import { type RefObject, useMemo } from 'react'
 
-import type { AppLocale, ChatMessage, ChatProviderId, WorkspaceRootEntry } from '@shared/types'
+import type { AppLocale, ChatMessage, ChatProviderId, WorkspaceRootEntry } from '@velaros/core/types'
 import type { ChatConversationState } from '@components/chat/conversation/layout/ChatConversationPane'
 import { useScrollToBottom } from '@hooks/ui/useScrollToBottom'
 import { getLiveTraceSummary } from '@utils/chat/chatTrace.utils'

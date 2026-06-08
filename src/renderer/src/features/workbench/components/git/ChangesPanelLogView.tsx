@@ -6,7 +6,7 @@ import { Input } from '@velaros/ui/primitives/forms/Input'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 import { memo, type ReactElement } from 'react'
 
-import type { WorkspaceGitBranch, WorkspaceGitLogEntry } from '@shared/types'
+import type { WorkspaceGitBranch, WorkspaceGitLogEntry } from '@velaros/core/types'
 import { ChangesPanelBranchList } from '@/features/workbench/components/git/ChangesPanelBranchList'
 import { WorkbenchUnifiedDiffRows } from '@/features/workbench/components/git/WorkbenchUnifiedDiffRows'
 import { formatWorkbenchGitCommitDate } from '@/features/workbench/models/git/changesPanel.model'

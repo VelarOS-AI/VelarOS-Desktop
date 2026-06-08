@@ -1,4 +1,4 @@
-import type { SystemOverview } from '@shared/types'
+import type { SystemOverview } from '@velaros/core/types'
 
 export function getActiveProjectWorkspaceRootPath(overview: SystemOverview): Nullable<string> {
   const activeRoot =

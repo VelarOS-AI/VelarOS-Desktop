@@ -4,12 +4,12 @@ import React, { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { FloppyDiskIcon, NotePencilIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 import { asRecord, readFirstString, readStringPreserveOuterWhitespace } from '@utils'
 
-import { Result } from '@shared/result'
+import { Result } from '@velaros/core/result'
 import type {
   SystemFileChangePreviewResult,
   ToolCallBlock,
   WorkspaceFileChangeDescriptor,
-} from '@shared/types'
+} from '@velaros/core/types'
 import {
   FileChangeSummaryList,
   type FileChangeSummaryListEntry,

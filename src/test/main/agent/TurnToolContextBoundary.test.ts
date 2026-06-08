@@ -22,3 +22,17 @@ test('turn helpers keep toolContext typed in tool registry contracts', () => {
   assert.doesNotMatch(streamTurnSource, /toolContext:\s*any/)
   assert.doesNotMatch(queryTurnSource, /toolContext:\s*any/)
 })
+
+test('turn helpers pass prepared tool schema chars into toAiTools', () => {
+  const streamTurnSource = readFileSync(StreamTurnPath, 'utf-8')
+  const queryTurnSource = readFileSync(QueryTurnPath, 'utf-8')
+
+  assert.match(
+    streamTurnSource,
+    /toAiTools\(\s*args\.toolContext,\s*args\.allowTools,\s*\{\s*toolSchemaChars:\s*args\.toolSchemaChars,?\s*\}/s
+  )
+  assert.match(
+    queryTurnSource,
+    /toAiTools\(\s*args\.toolContext,\s*args\.allowedTools,\s*\{\s*toolSchemaChars:\s*args\.toolSchemaChars,?\s*\}/s
+  )
+})

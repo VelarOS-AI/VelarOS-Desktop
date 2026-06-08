@@ -12,8 +12,8 @@ import { test } from 'bun:test'
 
 import { AutoMergeCandidateLimit, memoryTools } from '@velaros/memory-knowledge'
 
-import { MemoryKinds, MemoryMatchTypes } from '@shared/constants/storage'
-import type { MemoryRecord, MemorySearchResult, MemoryUpsertInput } from '@shared/types'
+import { MemoryKinds, MemoryMatchTypes } from '@velaros/core/constants/storage'
+import type { MemoryRecord, MemorySearchResult, MemoryUpsertInput } from '@velaros/core/types'
 
 function createMemoryRecord(overrides: Partial<MemoryRecord> = {}): MemoryRecord {
   const now = Date.now()

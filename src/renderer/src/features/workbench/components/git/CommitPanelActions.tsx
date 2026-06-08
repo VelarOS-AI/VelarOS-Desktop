@@ -9,7 +9,7 @@ import {
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
 
-import type { SystemWorkspaceGitSummary } from '@shared/types'
+import type { SystemWorkspaceGitSummary } from '@velaros/core/types'
 import type { CommitPanelPrimaryAction } from '@/features/workbench/models/git/commitPanel.model'
 import type { I18nContextValue } from '@/i18n'
 

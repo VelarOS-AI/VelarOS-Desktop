@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import type { ActiveContextArtifact } from '@shared/types'
+import type { ActiveContextArtifact } from '@velaros/core/types'
 
 const directiveTypeSchema = z.enum([
   'prohibition',

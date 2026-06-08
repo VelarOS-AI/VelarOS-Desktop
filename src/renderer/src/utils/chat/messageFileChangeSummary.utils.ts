@@ -1,6 +1,6 @@
 import { asRecord } from '@utils'
 
-import type { ChatMessage, SystemFileChangePreviewResult, ToolCallBlock } from '@shared/types'
+import type { ChatMessage, SystemFileChangePreviewResult, ToolCallBlock } from '@velaros/core/types'
 import { buildFileDiffSummary, type FileDiffSummary } from '@utils/workspace/fileChangeDiff.utils'
 
 export interface MessageFileChangeDescriptor {

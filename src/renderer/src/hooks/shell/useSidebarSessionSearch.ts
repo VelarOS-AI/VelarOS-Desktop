@@ -5,7 +5,7 @@ import type { ChatSessionSearchResultGroup } from '@velaros/core/types'
 import {
   extractSessionSearchTerms,
   normalizeSessionSearchText,
-} from '@shared/utils/sessionSearchText'
+} from '@velaros/core/utils/sessionSearchText'
 
 import type { ChatSession } from '@hooks/chat'
 import { useTimerScope } from '@hooks/generic'

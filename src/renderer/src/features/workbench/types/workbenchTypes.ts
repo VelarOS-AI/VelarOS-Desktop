@@ -1,5 +1,5 @@
-import type { WorkbenchDirectoryEntry } from '@shared/types'
-import type { WorkbenchReadFileResult } from '@shared/types'
+import type { WorkbenchDirectoryEntry } from '@velaros/core/types'
+import type { WorkbenchReadFileResult } from '@velaros/core/types'
 
 export type TreeActionKind = 'create-file' | 'create-directory' | 'rename'
 

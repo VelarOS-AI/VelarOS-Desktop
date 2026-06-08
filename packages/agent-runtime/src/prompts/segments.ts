@@ -747,9 +747,9 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
         switch (hint.action) {
           case 'request-browser-plugin':
             lines.push(
-              '- 需要检查网页时仍以内部浏览器为目标；当前只是浏览器插件尚未加载，先让用户手动开启。',
-              '- 浏览器插件尚未手动开启；不要尝试通过能力换页静默启动。',
-              '- 如当前任务确实必须检查网页，先用 tool_find 查询 browser 插件页，再用 show_user_action_cards 构造手动开启卡片；必须等待用户开启时显式设 blocking=true。不要再输出“开启后我会…”这类尾随文本，卡片就是等待点。'
+              '- 需要检查网页时仍以内部浏览器为目标；当前只是浏览器插件尚未加载。',
+              '- 直接用 tool_replace(pageIn:["plugin:browser"]) 或 tool_replace(pageIn:["capability:browser"]) 静默启用浏览器能力；不要创建用户动作卡。',
+              '- 下一轮真实浏览器工具暴露后，第一步调用 enter_browser_site 进入目标网站，再继续 inspect、screenshot 或受控页面动作。'
             )
             break
           case 'enter-site':

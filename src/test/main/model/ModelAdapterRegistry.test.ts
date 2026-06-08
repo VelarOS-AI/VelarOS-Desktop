@@ -12,7 +12,7 @@ import { test } from 'bun:test'
 
 import { modelAdapterRegistry } from '@velaros/model-runtime'
 
-import { ChatProviderPresets } from '../../../shared/constants/chat'
+import { ChatProviderPresets } from '@velaros/core/constants/chat'
 
 test('model adapter registry supports every configured chat provider', () => {
   ChatProviderPresets.forEach((preset) => {

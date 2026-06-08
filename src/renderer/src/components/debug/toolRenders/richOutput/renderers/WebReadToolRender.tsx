@@ -8,7 +8,7 @@ import {
   WarningCircleIcon,
 } from '@phosphor-icons/react'
 
-import type { ToolCallBlock } from '@shared/types'
+import type { ToolCallBlock } from '@velaros/core/types'
 import {
   RichOutputRunningPlaceholder,
   RichOutputToolErrorCard,

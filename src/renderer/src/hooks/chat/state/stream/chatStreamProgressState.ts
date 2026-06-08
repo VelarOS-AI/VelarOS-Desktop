@@ -9,7 +9,7 @@ import type {
   StreamTurnEndPayload,
   StreamTurnStartPayload,
   StreamUsageTelemetryPayload,
-} from '@shared/types'
+} from '@velaros/core/types'
 import type { ChatSession, ChatTraceEvent } from '@hooks/chat'
 
 import { advanceLatestCheckpointToMessageBoundary } from '../session/conversationCheckpoints.pure'

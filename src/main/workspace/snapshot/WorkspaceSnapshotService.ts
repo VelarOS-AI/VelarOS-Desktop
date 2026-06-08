@@ -1,4 +1,4 @@
-import type { WorkspaceCheckpointSnapshot } from '@shared/types'
+import type { WorkspaceCheckpointSnapshot } from '@velaros/core/types'
 
 import { GitShadowSnapshotEngine } from './GitShadowSnapshotEngine'
 

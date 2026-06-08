@@ -3,7 +3,7 @@ import { Disclosure } from '@velaros/ui/primitives/layout/Disclosure'
 import { memo, type ReactElement } from 'react'
 import { DatabaseIcon } from '@phosphor-icons/react'
 
-import type { RecalledMemoryTrace } from '@shared/types'
+import type { RecalledMemoryTrace } from '@velaros/core/types'
 import { formatDateTime } from '@components/business/memory'
 import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'

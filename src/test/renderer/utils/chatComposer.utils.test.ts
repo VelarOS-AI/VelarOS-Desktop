@@ -20,7 +20,7 @@ import {
   ChatComposerImageMaxBytesTotal,
   getChatComposerDraftLimitViolation,
 } from '../../../renderer/src/utils/chat/chatComposerLimits'
-import type { ChatMessage } from '../../../shared/types'
+import type { ChatMessage } from '@velaros/core/types'
 
 function createMessage(role: ChatMessage['role'], blocks: ChatMessage['blocks']): ChatMessage {
   return {

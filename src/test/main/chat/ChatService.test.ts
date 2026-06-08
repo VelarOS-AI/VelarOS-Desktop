@@ -10,10 +10,10 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { DefaultChatConfig } from '../../../shared/constants/chat'
-import { DefaultSystemConfig } from '../../../shared/constants/config'
+import { DefaultChatConfig } from '@velaros/core/constants/chat'
+import { DefaultSystemConfig } from '@velaros/core/constants/config'
 import { ChatService } from '../../../main/chat/Service'
-import type { ChatSessionWorkspacePayloadSnapshot } from '../../../shared/types'
+import type { ChatSessionWorkspacePayloadSnapshot } from '@velaros/core/types'
 
 type Deferred<T = void> = {
   promise: Promise<T>

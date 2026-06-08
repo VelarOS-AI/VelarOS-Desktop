@@ -21,7 +21,7 @@ import {
   TOOL_ACTIVITY_SUMMARY_PENDING_INTERACTION_TOOL_NAMES,
   TOOL_GROUP_COLLAPSE_MIN,
 } from '../../../renderer/src/utils/tool/toolCallRenderGrouping.utils'
-import type { ContentBlock, ToolCallBlock } from '../../../shared/types'
+import type { ContentBlock, ToolCallBlock } from '@velaros/core/types'
 
 const TestDir = dirname(fileURLToPath(import.meta.url))
 const ToolRenderGroupingSourcePath = resolve(

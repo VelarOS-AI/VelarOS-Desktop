@@ -33,14 +33,14 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 
-import { AppError } from '@shared/error'
-import { Result } from '@shared/result'
+import { AppError } from '@velaros/core/error'
+import { Result } from '@velaros/core/result'
 import type {
   AppLocale,
   WorkbenchProjectAiCodeIndexDiagnostics,
   WorkbenchProjectAiRuleFile,
   WorkbenchProjectAiRulesResult,
-} from '@shared/types'
+} from '@velaros/core/types'
 import { useTimerScope } from '@hooks/generic'
 import type { WorkbenchKeymapConflict } from '@/features/workbench/hooks/useWorkbenchKeymapController'
 import {

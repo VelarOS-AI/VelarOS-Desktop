@@ -1,7 +1,7 @@
 import { type Dispatch, type SetStateAction, useCallback, useState } from 'react'
 
-import { AppError } from '@shared/error'
-import type { AppLocale, ChatProviderId } from '@shared/types'
+import { AppError } from '@velaros/core/error'
+import type { AppLocale, ChatProviderId } from '@velaros/core/types'
 import { deleteWorkspaceCheckpoints } from '@hooks/chat/runtime/effects/chatExecutionCheckpointEffects'
 import { normalizeManualSessionTitle } from '@hooks/chat/runtime/hooks/useChat/pure'
 import { deletePersistedChatSession } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
@@ -13,7 +13,7 @@ import { readMessage } from '@/i18n'
 import {
   pickNextActiveSessionIdAfterDelete,
   shouldCreateSessionAfterDelete,
-} from '../../state/session/chatSessionDeleteActive.pure'
+} from '@utils/chat/chatSessionDelete.utils'
 import {
   createFreshSession,
   getActiveSession,

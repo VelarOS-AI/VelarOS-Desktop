@@ -1,5 +1,5 @@
-import { MemoryIndexStatuses, MemoryKinds, MemoryMatchTypes } from '@shared/constants/storage'
-import type { MemoryKind, MemoryRecord, MemorySearchResult } from '@shared/types'
+import { MemoryIndexStatuses, MemoryKinds, MemoryMatchTypes } from '@velaros/core/constants/storage'
+import type { MemoryKind, MemoryRecord, MemorySearchResult } from '@velaros/core/types'
 import type { MessageKey } from '@/i18n'
 
 const log = Log.tag('memory-view-models')

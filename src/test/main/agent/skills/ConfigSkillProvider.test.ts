@@ -9,8 +9,8 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import { ConfigSkillProvider } from '../../../../main/agent/skills'
-import { DefaultSystemConfig } from '../../../../shared/constants/config'
-import type { SystemConfig } from '../../../../shared/types'
+import { DefaultSystemConfig } from '@velaros/core/constants/config'
+import type { SystemConfig } from '@velaros/core/types'
 
 function createProvider(systemConfig: SystemConfig): ConfigSkillProvider {
   return new ConfigSkillProvider({

@@ -120,6 +120,10 @@ button.navItem.collapsed {
   background: var(--shell-sidebar-active-bg);
 }
 
+.navItem.inactive {
+  color: var(--foreground-secondary);
+}
+
 .navItem.inactive:hover {
   @apply text-foreground;
   border-radius: var(--shell-sidebar-item-radius);
@@ -185,7 +189,8 @@ button.navItem.collapsed {
 }
 
 .sessionHeaderLabel {
-  @apply text-[11px] font-medium text-muted-foreground;
+  @apply text-[11px] font-medium;
+  color: var(--foreground-secondary);
 }
 
 .sessionHeaderActions {
@@ -243,7 +248,8 @@ button.navItem.collapsed {
 }
 
 .sessionFolderHeader {
-  @apply flex w-full max-w-full min-w-0 items-center gap-1 border-transparent py-0 text-left text-muted-foreground shadow-none transition-colors;
+  @apply flex w-full max-w-full min-w-0 items-center gap-1 border-transparent py-0 text-left shadow-none transition-colors;
+  color: var(--foreground-secondary);
   height: var(--shell-sidebar-item-height);
   padding-inline: 0 var(--shell-sidebar-row-action-padding-end);
   border-radius: var(--shell-sidebar-item-radius);
@@ -258,7 +264,7 @@ button.navItem.collapsed {
 }
 
 .sessionFolderHeader:focus-within:not(:hover) {
-  @apply text-muted-foreground;
+  color: var(--foreground-secondary);
   background: transparent;
 }
 
@@ -342,7 +348,7 @@ button.sessionFolderMain {
 }
 
 .sessionItemInactive {
-  @apply text-muted-foreground;
+  color: var(--foreground-secondary);
 }
 
 .sessionItemInactive:hover {
@@ -351,9 +357,9 @@ button.sessionFolderMain {
   background: var(--shell-sidebar-hover-bg);
 }
 
-/* Text uses explicit foreground tone; align with inactive nav (ghost) for non-active rows */
+/* Text uses explicit foreground tone; align with inactive nav for non-active rows */
 .sessionItemInactive .sessionTitle {
-  @apply text-muted-foreground;
+  color: var(--foreground-secondary);
 }
 
 .sessionItemInactive:hover .sessionTitle {

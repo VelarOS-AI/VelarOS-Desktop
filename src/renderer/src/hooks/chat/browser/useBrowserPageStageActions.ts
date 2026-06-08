@@ -10,14 +10,14 @@ import {
 
 import { buildBrowserScreenshotOptions } from '@velaros/core/utils/BrowserScreenshotPolicy'
 
-import { AppError } from '@shared/error'
-import { Result } from '@shared/result'
+import { AppError } from '@velaros/core/error'
+import { Result } from '@velaros/core/result'
 import type {
   BrowserElementSelection,
   BrowserPageNavigationAction,
   BrowserPageZoomOptions,
   BrowserSiteContext,
-} from '@shared/types'
+} from '@velaros/core/types'
 import {
   BrowserElementPickerConsolePrefix,
   BrowserPageZoomDefaultFactor,

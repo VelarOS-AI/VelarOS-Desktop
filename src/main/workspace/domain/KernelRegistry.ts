@@ -18,8 +18,8 @@ import { treeSitterPlugin } from '@velaros/workspace/plugins/tree-sitter'
 import type { VelarosWorkspaceBridge } from '@velaros/workspace/velaros'
 import { installApprovalProvider } from '@velaros/workspace/velaros'
 
-import { AppError } from '@shared/error'
-import type { Logger } from '@shared/logger'
+import { AppError } from '@velaros/core/error'
+import type { Logger } from '@velaros/core/logger'
 
 import type { CodeIntelligenceService } from '../../codeIntelligence/Service'
 import type { CommandRunner } from '../storage/commands/Runner'

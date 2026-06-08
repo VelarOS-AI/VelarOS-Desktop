@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
-import { Result } from '@shared/result'
-import type { SystemFileChangePreviewResult } from '@shared/types'
+import { Result } from '@velaros/core/result'
+import type { SystemFileChangePreviewResult } from '@velaros/core/types'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { useChatToolRenderCapabilities } from '@hooks/chat/toolRender/chatToolRenderCapabilitiesContext'
 import { useMonotonicAsyncRequest } from '@hooks/generic'

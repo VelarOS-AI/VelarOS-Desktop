@@ -19,7 +19,7 @@ import {
   normalizeMemoryTemplateEvidence,
 } from '@velaros/core/memory/memoryTemplateContract'
 
-import { MemoryKinds } from '@shared/constants/storage'
+import { MemoryKinds } from '@velaros/core/constants/storage'
 
 test('buildMemoryTemplateMetadata infers qa template fields and evidence', () => {
   const metadata = buildMemoryTemplateMetadata({

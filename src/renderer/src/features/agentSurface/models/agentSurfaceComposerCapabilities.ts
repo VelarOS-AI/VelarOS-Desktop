@@ -1,4 +1,4 @@
-import type { AgentSurfaceId } from '@shared/types'
+import type { AgentSurfaceId } from '@velaros/core/types'
 import {
   type ChatComposerCapabilities,
   FullChatComposerCapabilities,

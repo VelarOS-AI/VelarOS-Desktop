@@ -19,6 +19,8 @@ export function LightEditorPagePresentation({
   t,
   setActiveTabId,
   closeTab,
+  updateActiveTabContent,
+  saveActiveTab,
 }: LightEditorPageModel): ReactElement {
   return (
     <main className={styles.lightWindowRoot}>
@@ -77,7 +79,11 @@ export function LightEditorPagePresentation({
         ))}
       </div>
       {activeTab ? (
-        <WorkbenchLightFilePanel tab={activeTab} />
+        <WorkbenchLightFilePanel
+          tab={activeTab}
+          onContentChange={updateActiveTabContent}
+          onSave={() => void saveActiveTab()}
+        />
       ) : (
         <section className={styles.lightWindowEmpty}>
           <FileIcon size={30} />

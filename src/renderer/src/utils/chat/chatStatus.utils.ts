@@ -1,4 +1,4 @@
-import type { TeamExecutionPhase } from '@shared/types'
+import type { TeamExecutionPhase } from '@velaros/core/types'
 import { type ChatRunStatus, type ChatRuntimeState } from '@hooks/chat'
 import type { MessageKey } from '@/i18n'
 

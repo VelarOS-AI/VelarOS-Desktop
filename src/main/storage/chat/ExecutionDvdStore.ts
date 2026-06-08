@@ -8,10 +8,10 @@ import {
   ChatExecutionDvdRecorder,
   type ChatExecutionDvdRecording,
   isChatExecutionDvdRecording,
-} from '@shared/chat-stream'
-import { AppError } from '@shared/error'
-import type { ChatStreamEvent, UserActionCardResult } from '@shared/types'
-import type { SerializedMessage } from '@shared/types'
+} from '@velaros/core/chat-stream'
+import { AppError } from '@velaros/core/error'
+import type { ChatStreamEvent, UserActionCardResult } from '@velaros/core/types'
+import type { SerializedMessage } from '@velaros/core/types'
 
 import { storagePathService } from '../core/PathService'
 

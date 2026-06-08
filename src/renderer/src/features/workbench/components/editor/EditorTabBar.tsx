@@ -13,7 +13,7 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 
-import type { WorkbenchReadFileResult } from '@shared/types'
+import type { WorkbenchReadFileResult } from '@velaros/core/types'
 import { useDismissOnWindowInteract } from '@hooks/ui/useDismissOnWindowInteract'
 import {
   getWorkbenchGitChangeDisplayPath,

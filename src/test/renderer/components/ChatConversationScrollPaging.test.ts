@@ -8,7 +8,7 @@ import { test } from 'bun:test'
 import {
   findNextSectionTop,
   findPreviousSectionTop,
-} from '../../../renderer/src/components/chat/conversation/layout/chatScrollNavigator.pure'
+} from '../../../renderer/src/utils/dom/scrollBehavior.utils'
 
 const TestDir = dirname(fileURLToPath(import.meta.url))
 const ChatScrollNavigatorSourcePath = resolve(
@@ -18,7 +18,7 @@ const ChatScrollNavigatorSourcePath = resolve(
 
 test('chat conversation older-message sentinel waits until initial bottom scroll settles', async () => {
   const module = await import(
-    '../../../renderer/src/components/chat/conversation/layout/chatConversationScroll.pure'
+    '../../../renderer/src/utils/chat/chatConversationScroll.utils'
   ).catch(() => ({}))
   const shouldObserveOlderMessageSentinel = (
     module as {

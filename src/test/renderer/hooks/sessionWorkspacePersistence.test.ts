@@ -15,8 +15,8 @@ import {
   persistSessionWorkspace,
   toPersistedSessionWorkspace,
 } from '../../../renderer/src/hooks/workspace/sessionWorkspacePersistence'
-import { Result } from '../../../shared/result'
-import type { SystemOverview, WorkspaceRootEntry } from '../../../shared/types'
+import { Result } from '@velaros/core/result'
+import type { SystemOverview, WorkspaceRootEntry } from '@velaros/core/types'
 
 // ─── localStorage fake ───────────────────────────────────────────────────────
 // sessionWorkspacePersistence 通过 window.localStorage 读写持久化数据。

@@ -31,7 +31,7 @@ import type {
   BrowserUploadFileOptions,
   BrowserViewportOptions,
   BrowserWaitForSelectorOptions,
-} from '../../../shared/types'
+} from '@velaros/core/types'
 
 function createBrowserHarness(active = true): {
   ctx: ToolContext

@@ -4,7 +4,7 @@ import type {
   MemorySearchOptions,
   MemorySearchResult,
   MemoryUpsertInput,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 /** 工具访问记忆系统的最小 API。 */
 export interface ToolMemoryApi {

@@ -23,7 +23,7 @@ import {
   getNextVisibleCodeBlockLines,
   shouldCollapseCodeBlock,
   shouldShowCodeBlockCollapseButton,
-} from '@components/chat/conversation/markdown/expandableCodeBlock.pure'
+} from '@utils/markdown/expandableCodeBlock.utils'
 
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
@@ -262,7 +262,7 @@ function useBaseMarkdownComponents({
   return useMemo(() => {
     const baseMarkdownComponents: StreamdownComponents = {}
     baseMarkdownComponents.pre = MarkdownPreWithExpandableCode as StreamdownComponents['pre']
-    baseMarkdownComponents.code = (({
+    baseMarkdownComponents.inlineCode = (({
       children,
       className,
       ...props
@@ -282,6 +282,7 @@ function useBaseMarkdownComponents({
         <Link
           href={filePath}
           className={styles.markdownFileLink}
+          data-streamdown="link"
           onClick={(event) => {
             if (!isPrimaryPointerClick(event)) return
 
@@ -292,7 +293,7 @@ function useBaseMarkdownComponents({
           {children}
         </Link>
       )
-    }) as StreamdownComponents['code']
+    }) as StreamdownComponents['inlineCode']
 
     if (onOpenBrowserLink || onOpenWorkspacePath) {
       baseMarkdownComponents.a = (({
@@ -311,6 +312,7 @@ function useBaseMarkdownComponents({
             <Link
               href={href}
               className={styles.markdownFileLink}
+              data-streamdown="link"
               {...props}
               onClick={(event) => {
                 onClick?.(event)

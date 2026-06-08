@@ -2,9 +2,9 @@ import {
   getDefaultProviderRuntimeConfig,
   getModelProviderManifest,
   getResolvedProviderModel,
-} from '@shared/constants/chat'
-import { AppError } from '@shared/error'
-import type { ChatConfig, ChatProviderId, SystemConfig } from '@shared/types'
+} from '@velaros/core/constants/chat'
+import { AppError } from '@velaros/core/error'
+import type { ChatConfig, ChatProviderId, SystemConfig } from '@velaros/core/types'
 import { isProviderRuntimeConfigured } from '@velaros/core/utils/ProviderRuntimeAvailability'
 
 interface ExecutionModelSelection {

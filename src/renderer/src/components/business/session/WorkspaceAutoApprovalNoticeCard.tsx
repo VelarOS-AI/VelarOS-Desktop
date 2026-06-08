@@ -6,7 +6,7 @@ import {
   InteractionSuggestionCard,
   PermissionsSettingsActionButton,
 } from '@components/business/chat'
-import type { WorkspaceAutoApprovalNotice } from '@shared/types'
+import type { WorkspaceAutoApprovalNotice } from '@velaros/core/types'
 import { useI18n } from '@/i18n'
 
 export interface WorkspaceAutoApprovalNoticeCardProps {

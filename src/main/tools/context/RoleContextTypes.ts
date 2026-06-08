@@ -1,4 +1,4 @@
-import type { AgentRoleId } from '@shared/types'
+import type { AgentRoleId } from '@velaros/core/types'
 
 /** 当前 Agent 角色状态，工具可据此了解身份和可委派方向。 */
 export interface ToolRoleApi {

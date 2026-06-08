@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
-import type { WorkbenchCodeGraphEdge, WorkbenchCodeGraphNode } from '@shared/types'
+import type { WorkbenchCodeGraphEdge, WorkbenchCodeGraphNode } from '@velaros/core/types'
 import { useTimerScope } from '@hooks/generic'
 
 import styles from '@/styles/features/workbench/CodeGraph.module.css'

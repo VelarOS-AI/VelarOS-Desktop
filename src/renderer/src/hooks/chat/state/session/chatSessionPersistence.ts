@@ -13,7 +13,7 @@
 
 import { resolveStoredChatSessionFields } from '@velaros/core/utils/resolveStoredChatSession'
 
-import { DefaultSystemConfig } from '@shared/constants/config'
+import { DefaultSystemConfig } from '@velaros/core/constants/config'
 import type {
   ChatMessage,
   ChatProviderId,
@@ -22,7 +22,7 @@ import type {
   UserActionCard,
   WorkspaceAutoApprovalNotice,
   WorkspaceCheckpointSnapshot,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import type {
   ChatMessagePaging,

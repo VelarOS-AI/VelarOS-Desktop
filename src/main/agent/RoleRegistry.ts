@@ -1,8 +1,8 @@
 import type { AgentRoleDefinition } from '@velaros/agent-runtime'
 import { BuiltInPromptCatalog } from '@velaros/agent-runtime'
 
-import { BuiltInRoleRouteGraph } from '@shared/constants/agentRoles'
-import type { AgentRoleId, ToolCategoryId } from '@shared/types'
+import { BuiltInRoleRouteGraph } from '@velaros/core/constants/agentRoles'
+import type { AgentRoleId, ToolCategoryId } from '@velaros/core/types'
 
 import { builtinTools } from '../tools/collections/builtin/Collection'
 import { getToolNamesForCategories } from '../tools/ToolCollections'

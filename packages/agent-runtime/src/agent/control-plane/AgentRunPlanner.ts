@@ -23,6 +23,7 @@ export interface BuildAgentRunPlanInput
   roleRuntime: AgentRuntimePlan
   requestedRunProfile: RunProfileSelectionId
   workspaceEvidenceSnapshot?: WorkspaceEvidenceSnapshot
+  toolSchemaBudgetScale?: number
 }
 
 class AgentRunPlanComposer {
@@ -51,6 +52,7 @@ class AgentRunPlanComposer {
       model: input.roleRuntime.model,
       contextWindow: input.roleRuntime.contextWindow,
       toolSchemaChars: input.toolSchemaChars,
+      toolSchemaBudgetScale: input.toolSchemaBudgetScale,
     })
     const capabilities = capabilityRunPlanner.plan({
       ...input,

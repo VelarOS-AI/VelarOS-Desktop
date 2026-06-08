@@ -3,12 +3,12 @@ import { SettingsPanelDialog } from '@velaros/ui/primitives/overlays/SettingsPan
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ArrowsClockwiseIcon } from '@phosphor-icons/react'
 
-import { Result } from '@shared/result'
+import { Result } from '@velaros/core/result'
 import type {
   WorkbenchCodeGraphMode,
   WorkbenchCodeGraphNode,
   WorkbenchGetCodeGraphResult,
-} from '@shared/types'
+} from '@velaros/core/types'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 

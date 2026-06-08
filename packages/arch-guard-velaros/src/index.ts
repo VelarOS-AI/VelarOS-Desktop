@@ -239,6 +239,7 @@ export {
   VelarosLayers,
   VelarosNoTailwindMarker,
   VelarosPackageReadmeRequiredSections,
+  VelarosAppSharedImportAllowlist,
+  VelarosCanonicalCoreDirectImports,
   VelarosResponsibilityCommentDriftRules,
-  VelarosSharedCoreCompatibilityReexports,
 } from './policies'

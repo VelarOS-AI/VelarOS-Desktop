@@ -10,7 +10,7 @@ import type {
   BrowserNavigationHistoryEntry,
   BrowserNavigationHistoryRestore,
   SystemOverview,
-} from '@shared/types'
+} from '@velaros/core/types'
 import { getBrowserSiteKey, normalizeBrowserDisplayUrl } from '@utils/browser/browserAddress.utils'
 import { createLocalStorageJsonStore } from '@utils/storage'
 

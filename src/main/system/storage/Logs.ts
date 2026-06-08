@@ -5,7 +5,7 @@ import type {
   SystemRecentLogEntry,
   SystemRecentLogLevel,
   SystemRecentLogQueryOptions,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import { storagePathService } from '../../storage/core/PathService'
 

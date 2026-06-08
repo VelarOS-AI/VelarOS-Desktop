@@ -17,7 +17,7 @@ import {
   getChatInlineNoticeMeta,
   getChatNoticeMeta,
 } from '../../../renderer/src/utils/chat/chatStatus.utils'
-import type { TeamExecutionPhase } from '../../../shared/types'
+import type { TeamExecutionPhase } from '@velaros/core/types'
 
 const baseStartedAt = 1_000
 const now = 14_000

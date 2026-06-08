@@ -28,6 +28,8 @@ import type {
   SystemFileChangeRequest,
   SystemLocalAttachmentFileRequest,
   SystemLocalAttachmentFileResult,
+  SystemLocalAttachmentFileWriteRequest,
+  SystemLocalAttachmentFileWriteResult,
   SystemOpenPathResult,
   SystemOverview,
   SystemPathActionRequest,
@@ -66,7 +68,7 @@ import type {
   SystemWorkspaceGitSwitchBranchRequest,
   SystemWorkspaceGitSwitchBranchResult,
   SystemWorkspaceRootMutationRequest,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import { IpcEndpoint } from '../ipc/Base'
 
@@ -262,6 +264,15 @@ class SystemIpc extends IpcEndpoint {
         request: SystemLocalAttachmentFileRequest
       ): Promise<SystemLocalAttachmentFileResult> =>
         this.systemService.readLocalAttachmentFile(withResolvedSystemSession(event, request))
+    )
+
+    this.handleResult(
+      IpcChannel.System_WriteLocalAttachmentFile,
+      (
+        event,
+        request: SystemLocalAttachmentFileWriteRequest
+      ): Promise<SystemLocalAttachmentFileWriteResult> =>
+        this.systemService.writeLocalAttachmentFile(withResolvedSystemSession(event, request))
     )
 
     this.handleResult(

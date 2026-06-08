@@ -18,10 +18,84 @@ const VelarosBarrelImports: Readonly<Record<string, string>> = {
   '@/i18n/messages': '@/i18n',
 }
 
-const VelarosCanonicalCoreDirectImports: Readonly<Record<string, string>> = {
-  '@shared/memory/memoryMetadataContract': '@velaros/core/memory/memoryMetadataContract',
-  '@shared/utils/CommandParsingHelper': '@velaros/core/utils/CommandParsingHelper',
+/** App-only `@shared/*` import paths that must not be replaced with `@velaros/core/*`. */
+const VelarosAppSharedImportAllowlist: ReadonlySet<string> = new Set([
+  '@shared/constants/brandIcon',
+  '@shared/constants/defaultEditor',
+  '@shared/constants/defaultEditorIcons',
+  '@shared/constants/toolRendering',
+  '@shared/constants/windows',
+  '@shared/constants/workspaceAgentSignals',
+  '@shared/extensions',
+  '@shared/workbenchLanguageServices',
+] as const)
+
+function buildSharedCoreDirectImportMap(): Readonly<Record<string, string>> {
+  const relativePaths = [
+    'assert',
+    'chat-stream',
+    'constants/agentRoles',
+    'constants/chat',
+    'constants/config',
+    'constants/modelCatalog',
+    'constants/modelProviderManifest',
+    'constants/promptFeatures',
+    'constants/runProfiles',
+    'constants/skills',
+    'constants/steps',
+    'constants/storage',
+    'constants/team',
+    'constants/teamModelScores',
+    'constants/toolSurfaceProfiles',
+    'constants/typedFieldAsserts',
+    'constants/workspaceVisibility',
+    'error',
+    'logger',
+    'memory/memoryMetadataContract',
+    'result',
+    'types',
+    'types/agent',
+    'types/chatRuntime',
+    'types/devWorkbench',
+    'types/execution',
+    'types/knowledge',
+    'types/skill',
+    'types/storage',
+    'types/system',
+    'types/systemTool',
+    'types/team',
+    'types/tool',
+    'types/workbench',
+    'types/workspace',
+    'utils/CommandParsingHelper',
+    'utils/PathContainmentHelper',
+    'utils/PlatformCompatibilityHelper',
+    'utils/contextUsage',
+    'utils/sessionSearchText',
+    'utils/toolResultSerialization',
+  ] as const
+
+  const entries: Record<string, string> = {}
+  for (const relativePath of relativePaths) {
+    const sharedSpecifier = `@shared/${relativePath}`
+    if (VelarosAppSharedImportAllowlist.has(sharedSpecifier)) continue
+
+    const modulePath = relativePath.replace(/\/index$/, '')
+    const coreSpecifier =
+      modulePath === 'logger'
+        ? '@velaros/core/logger'
+        : modulePath === 'types'
+          ? '@velaros/core/types'
+          : `@velaros/core/${modulePath}`
+
+    entries[sharedSpecifier] = coreSpecifier
+  }
+
+  return entries
 }
+
+const VelarosCanonicalCoreDirectImports: Readonly<Record<string, string>> =
+  buildSharedCoreDirectImportMap()
 
 const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
   'bun-test.d.ts',
@@ -31,74 +105,11 @@ const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
   'constants/toolRendering.ts',
   'constants/workspaceAgentSignals.ts',
   'constants/windows.ts',
+  'extensions.ts',
   'types/globals.d.ts',
   'types/velaros-globals.d.ts',
   'workbenchLanguageServices.ts',
 ] as const)
-
-const VelarosSharedCoreCompatibilityReexports: ReadonlyMap<string, string> = new Map(
-  [
-    'assert.ts',
-    'chat-stream/index.ts',
-    'constants/agentRoles.ts',
-    'constants/chat.ts',
-    'constants/config.ts',
-    'constants/modelCatalog.ts',
-    'constants/modelProviderManifest.ts',
-    'constants/promptFeatures.ts',
-    'constants/runProfiles.ts',
-    'constants/skills.ts',
-    'constants/steps.ts',
-    'constants/storage.ts',
-    'constants/team.ts',
-    'constants/teamModelScores.ts',
-    'constants/toolSurfaceProfiles.ts',
-    'constants/typedFieldAsserts.ts',
-    'constants/workspaceVisibility.ts',
-    'error.ts',
-    'extensions.ts',
-    'logger/Logger.ts',
-    'logger/errors.ts',
-    'logger/helpers.ts',
-    'logger/index.ts',
-    'logger/manager.ts',
-    'logger/runtime.ts',
-    'logger/transports.ts',
-    'logger/types.ts',
-    'memory/memoryMetadataContract.ts',
-    'result.ts',
-    'types/agent.ts',
-    'types/chatRuntime.ts',
-    'types/execution.ts',
-    'types/index.ts',
-    'types/knowledge.ts',
-    'types/devWorkbench.ts',
-    'types/skill.ts',
-    'types/storage.ts',
-    'types/system.ts',
-    'types/systemTool.ts',
-    'types/team.ts',
-    'types/tool.ts',
-    'types/workbench.ts',
-    'types/workspace.ts',
-    'utils/CommandParsingHelper.ts',
-    'utils/PathContainmentHelper.ts',
-    'utils/PlatformCompatibilityHelper.ts',
-    'utils/contextUsage.ts',
-    'utils/sessionSearchText.ts',
-    'utils/toolResultSerialization.ts',
-  ].map((relativePath) => {
-    const modulePath = relativePath.replace(/\/index\.tsx?$/, '').replace(/\.tsx?$/, '')
-    const specifier =
-      modulePath === 'logger'
-        ? '@velaros/core/logger'
-        : modulePath === 'types'
-          ? '@velaros/core/types'
-          : `@velaros/core/${modulePath}`
-
-    return [relativePath, specifier] as const
-  })
-)
 
 const VelarosPackageReadmeRequiredSections: readonly string[] = [
   '## Responsibility',
@@ -214,6 +225,7 @@ const VelarosResponsibilityCommentDriftRules = [
 export {
   VelarosAliases,
   VelarosAppSharedImplementationAllowlist,
+  VelarosAppSharedImportAllowlist,
   VelarosBarrelImports,
   VelarosCanonicalCoreDirectImports,
   VelarosForbiddenImports,
@@ -222,5 +234,4 @@ export {
   VelarosNoTailwindMarker,
   VelarosPackageReadmeRequiredSections,
   VelarosResponsibilityCommentDriftRules,
-  VelarosSharedCoreCompatibilityReexports,
 }

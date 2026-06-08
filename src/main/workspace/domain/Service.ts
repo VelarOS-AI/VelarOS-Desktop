@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import type { FileListEntry, ReadResult, SearchHit, WorkspaceKernel } from '@velaros/workspace'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 import type {
   SystemFileChangePreviewResult,
   SystemRestoreFileChangeResult,
@@ -36,13 +36,13 @@ import type {
   WorkspaceVerificationPlan,
   WorkspaceVerificationRunResult,
   WorkspaceWriteFileOptions,
-} from '@shared/types'
+} from '@velaros/core/types'
 import type {
   SystemCaptureWorkspaceCheckpointResult,
   SystemEnsureSessionBranchWorktreeResult,
   SystemRestoreWorkspaceCheckpointResult,
   WorkspaceCheckpointSnapshot,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import type { SessionBranchWorktreeService } from '../snapshot/SessionBranchWorktreeService'
 import type { WorkspaceSnapshotService } from '../snapshot/WorkspaceSnapshotService'

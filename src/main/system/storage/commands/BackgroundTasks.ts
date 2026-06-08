@@ -2,7 +2,7 @@ import { open } from 'node:fs/promises'
 
 import type BetterSqlite3 from 'better-sqlite3'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 import type {
   SystemBackgroundTaskQueryOptions,
   SystemBackgroundTaskRecord,
@@ -13,7 +13,7 @@ import type {
   SystemCommandScope,
   SystemSessionBackgroundTasksTerminateRequest,
   SystemSessionBackgroundTasksTerminateResult,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import { databaseManager } from '../../../storage/core/Database'
 import {

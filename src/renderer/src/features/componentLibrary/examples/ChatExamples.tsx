@@ -3,7 +3,7 @@ import { Inline } from '@velaros/ui/primitives/layout/Inline'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
 import { type ReactElement, useState } from 'react'
 
-import type { ChatMessage } from '@shared/types'
+import type { ChatMessage } from '@velaros/core/types'
 import {
   BrowserLinkedChatPane,
   ChatConversationSkeleton,

@@ -12,7 +12,7 @@ import {
   buildWorkbenchVisibleTreeNodes,
   getWorkbenchTreeKeyboardAction,
 } from '../../../../renderer/src/features/workbench/models/files/workbenchTreeNavigationModel'
-import type { WorkbenchDirectoryEntry } from '../../../../shared/types'
+import type { WorkbenchDirectoryEntry } from '@velaros/core/types'
 
 function entry(
   path: string,

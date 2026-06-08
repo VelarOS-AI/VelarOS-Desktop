@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
 import {
   formatWorkspacePathForDisplay,

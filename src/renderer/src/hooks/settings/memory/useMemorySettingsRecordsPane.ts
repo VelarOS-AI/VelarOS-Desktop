@@ -3,7 +3,7 @@ import { type SelectOption } from '@velaros/ui/primitives/forms/Select'
 import { type DataTablePaginationConfig, type DataTableSelectionHeaderApi } from '@velaros/ui/primitives/layout/DataTable'
 import { createElement, useMemo } from 'react'
 
-import type { AppLocale } from '@shared/types'
+import type { AppLocale } from '@velaros/core/types'
 import type {
   MemoryArchiveVisibilityFilter,
   MemoryFilterKind,

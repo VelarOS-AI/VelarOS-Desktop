@@ -13,7 +13,7 @@ import {
   getNextVisibleCodeBlockLines,
   shouldCollapseCodeBlock,
   shouldShowCodeBlockCollapseButton,
-} from '../../../renderer/src/components/chat/conversation/markdown/expandableCodeBlock.pure'
+} from '../../../renderer/src/utils/markdown/expandableCodeBlock.utils'
 
 test('code block line counting ignores trailing fence newline', () => {
   assert.equal(countCodeBlockLines('const a = 1\nconst b = 2\n'), 2)

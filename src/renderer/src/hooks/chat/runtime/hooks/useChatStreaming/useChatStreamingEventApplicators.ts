@@ -1,14 +1,14 @@
 import { useMemo } from 'react'
 
-import type { ChatStreamSnapshot } from '@shared/types'
+import type { ChatStreamSnapshot } from '@velaros/core/types'
 import { useMemoizedFn } from '@hooks/ahooks'
 import {
+  shouldDropLateStreamInput,
   shouldRecoverStreamSnapshot,
-  shouldReleaseLocalInterruptForStreamEvent,
 } from '@hooks/chat/runtime/models/chatStreamingEventModel'
 import {
-  chatStreamingStore,
   getChatStreamConsumer,
+  wasChatStreamUserAborted,
 } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 
@@ -35,8 +35,6 @@ export function useChatStreamingEventApplicators({
   typing,
   updateSession,
 }: UseChatStreamingEventApplicatorsParams) {
-  const s = chatStreamingStore
-
   const applicator = useMemo(
     () =>
       new ChatStreamEventApplicator({
@@ -83,19 +81,16 @@ export function useChatStreamingEventApplicators({
 
   const applyStreamSnapshot = useMemoizedFn((snapshot: ChatStreamSnapshot): void => {
     const sessionId = snapshot.sourceSessionId
-    const isLocallyInterrupted = s.locallyInterruptedSessionIds.has(sessionId)
+    const consumer = getChatStreamConsumer(sessionId)
 
-    if (isLocallyInterrupted) {
+    if (shouldDropLateStreamInput(consumer)) {
       for (const item of snapshot.items) {
-        getChatStreamConsumer(sessionId).acceptAppliedSequence(item.sequence)
-        if (item.kind === 'event' && shouldReleaseLocalInterruptForStreamEvent(item.event)) {
-          s.locallyInterruptedSessionIds.delete(sessionId)
-        }
+        consumer.acceptAppliedSequence(item.sequence)
       }
       return
     }
 
-    if (shouldRecoverStreamSnapshot(snapshot, false)) {
+    if (shouldRecoverStreamSnapshot(snapshot, wasChatStreamUserAborted(sessionId))) {
       registry.markSessionRecoveredStreaming(sessionId)
     }
 

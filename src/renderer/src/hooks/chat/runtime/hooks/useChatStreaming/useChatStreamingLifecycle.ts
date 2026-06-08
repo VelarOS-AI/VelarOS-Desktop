@@ -1,5 +1,6 @@
 import { useMemoizedFn } from '@hooks/ahooks'
 import { abortChatStream } from '@hooks/chat/runtime/ipc/chatStreamingIpcEffects'
+import { ACTIVE_CHAT_RUN_STATUSES } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 import {
   chatStreamingStore,
   getChatStreamConsumer,
@@ -20,8 +21,6 @@ import { markRunningToolCallsFinishedOnInterrupt } from '../../../state/stream/c
 import type { ChatStreamingSessionRegistry } from './types'
 import type { ChatStreamingDisplayQueueApi } from './useChatStreamingDisplayQueue'
 import type { ChatStreamingTypingFlushApi } from './useChatStreamingTypingFlush'
-
-const s = chatStreamingStore
 
 interface UseChatStreamingLifecycleOptions {
   stateRef: { current: ChatState }
@@ -50,7 +49,12 @@ export function useChatStreamingLifecycle({
 
   const interruptActiveStream = useMemoizedFn((summary: string): void => {
     const activeSessionId = getActiveSessionId()
-    if (!isSessionStreaming(activeSessionId)) return
+    const session = stateRef.current.sessions.find((entry) => entry.id === activeSessionId)
+    const hasActiveSessionRun =
+      !!session &&
+      (session.isStreaming || ACTIVE_CHAT_RUN_STATUSES.has(session.runtime.status))
+
+    if (!isSessionStreaming(activeSessionId) && !hasActiveSessionRun) return
 
     flushPendingTextDelta(activeSessionId, true)
     displayQueue.clearSession(activeSessionId)
@@ -100,7 +104,7 @@ export function useChatStreamingLifecycle({
       )
     })
 
-    s.locallyInterruptedSessionIds.add(activeSessionId)
+    getChatStreamConsumer(activeSessionId).markUserAborted()
     markSessionStreaming(activeSessionId, false)
     abortChatStream(activeSessionId)
   })
@@ -110,7 +114,6 @@ export function useChatStreamingLifecycle({
     clearPendingStreamState(sessionId)
     setPendingClientRequest(sessionId, null)
     getChatStreamConsumer(sessionId).resetToIdle()
-    s.locallyInterruptedSessionIds.delete(sessionId)
     markSessionStreaming(sessionId, false)
   })
 
@@ -118,11 +121,10 @@ export function useChatStreamingLifecycle({
     displayQueue.clearSession(sessionId)
     clearPendingStreamState(sessionId)
     getChatStreamConsumer(sessionId).prepareForStreamStart()
-    s.locallyInterruptedSessionIds.delete(sessionId)
   })
 
   const flushAllPendingText = useMemoizedFn((): void => {
-    for (const [sessionId, pending] of s.streamSessions) {
+    for (const [sessionId, pending] of chatStreamingStore.streamSessions) {
       const remainingText =
         (pending.pendingTextDelta ?? '') + (pending.pendingMarkdownBlock?.text ?? '')
       if (!remainingText) {

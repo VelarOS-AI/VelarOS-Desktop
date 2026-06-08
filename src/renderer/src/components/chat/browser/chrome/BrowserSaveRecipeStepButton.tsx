@@ -2,7 +2,7 @@ import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { FloppyDiskIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
-import type { BrowserElementSelection } from '@shared/types'
+import type { BrowserElementSelection } from '@velaros/core/types'
 import { useMemoizedFn } from '@hooks/generic'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'

@@ -36,6 +36,36 @@ function user(content: string): ModelMessage {
   return { role: 'user', content }
 }
 
+type CountedArrayMethod = 'map' | 'filter' | 'flatMap' | 'some'
+
+function countArrayHelperCalls<T>(
+  array: T[],
+  methods: readonly CountedArrayMethod[]
+): Record<CountedArrayMethod, number> {
+  const counters: Record<CountedArrayMethod, number> = {
+    map: 0,
+    filter: 0,
+    flatMap: 0,
+    some: 0,
+  }
+
+  for (const method of methods) {
+    const original = Array.prototype[method] as unknown as (
+      this: T[],
+      ...args: unknown[]
+    ) => unknown
+    Object.defineProperty(array, method, {
+      configurable: true,
+      value: function countedArrayHelper(this: T[], ...args: unknown[]) {
+        counters[method] += 1
+        return original.apply(this, args)
+      },
+    })
+  }
+
+  return counters
+}
+
 test('planCapabilityRun preloads workspace inspection and forces tool_find', () => {
   const categories = [
     {
@@ -208,4 +238,128 @@ test('planCapabilityRun clears page-in eviction reports when no page-in tools ar
 
   assert.deepEqual(collectorInputs, [[]])
   assert.deepEqual(plan.pageFaults, [])
+})
+
+test('resolveProtectedTools collects workspace and budget protection without repeated array helpers', () => {
+  const enabledToolCategories = [
+    {
+      category: { id: 'workspace-inspect' as ToolCategoryId },
+      tools: [
+        descriptor(WorkspaceKernelToolNames.read, 'workspace-inspect'),
+        descriptor('workspace_other', 'workspace-inspect'),
+      ],
+    },
+    {
+      category: { id: 'custom' as ToolCategoryId },
+      tools: [descriptor('custom_budget_tool', 'custom' as ToolCategoryId)],
+    },
+  ]
+  const categoryHelperCalls = countArrayHelperCalls(enabledToolCategories, [
+    'flatMap',
+    'some',
+  ])
+  const toolHelperCalls: Array<Record<CountedArrayMethod, number>> = []
+  for (const entry of enabledToolCategories) {
+    toolHelperCalls.push(countArrayHelperCalls(entry.tools, ['map']))
+  }
+
+  const protectedTools = capabilityRunPlanner.resolveProtectedTools({
+    enabledToolCategories,
+    budgetOverrideToolCategoryIds: ['custom' as ToolCategoryId],
+    budgetOverrideToolNames: ['manual_budget_tool'],
+  })
+
+  assert.ok(protectedTools.includes(WorkspaceKernelToolNames.read))
+  assert.ok(protectedTools.includes('custom_budget_tool'))
+  assert.ok(protectedTools.includes('manual_budget_tool'))
+  assert.deepEqual(categoryHelperCalls, {
+    map: 0,
+    filter: 0,
+    flatMap: 0,
+    some: 0,
+  })
+  assert.equal(
+    toolHelperCalls.reduce((sum, counters) => sum + counters.map, 0),
+    0
+  )
+})
+
+test('planCapabilityRun derives enabled tool artifacts without repeated array helpers', () => {
+  const enabledToolCategories = [
+    {
+      category: { id: 'general' as ToolCategoryId },
+      tools: [
+        descriptor('tool_request', 'general'),
+        descriptor('tool_list_names', 'general'),
+      ],
+    },
+    {
+      category: { id: 'workspace-inspect' as ToolCategoryId },
+      tools: [descriptor(WorkspaceKernelToolNames.read, 'workspace-inspect')],
+    },
+  ]
+  const categoryHelperCalls = countArrayHelperCalls(enabledToolCategories, [
+    'flatMap',
+    'some',
+  ])
+  const toolHelperCalls: Array<Record<CountedArrayMethod, number>> = []
+  for (const entry of enabledToolCategories) {
+    toolHelperCalls.push(countArrayHelperCalls(entry.tools, ['map']))
+  }
+  const originalResolveToolCategoriesForExposure =
+    capabilityRunPlanner.resolveToolCategoriesForExposure
+  const plannerOverride = capabilityRunPlanner as unknown as {
+    resolveToolCategoriesForExposure: typeof originalResolveToolCategoriesForExposure
+  }
+  plannerOverride.resolveToolCategoriesForExposure = (() =>
+    enabledToolCategories) as typeof originalResolveToolCategoriesForExposure
+
+  try {
+    const plan = capabilityRunPlanner.plan({
+      messages: [user('继续')],
+      runProfile: 'balanced',
+      configuredTools: [
+        'tool_request',
+        'tool_list_names',
+        WorkspaceKernelToolNames.read,
+      ],
+      roleAllowedTools: [
+        'tool_request',
+        'tool_list_names',
+        WorkspaceKernelToolNames.read,
+      ],
+      currentVisibleToolNames: ['tool_request', 'tool_list_names'],
+      enabledToolCategoryIds: ['general', 'workspace-inspect'],
+      budgetOverrideToolCategoryIds: [],
+      budgetOverrideToolNames: [],
+      visibleEnabledToolCategories: [],
+      runtimeToolCategories: [],
+      allowedToolCategoryIds: ['general', 'workspace-inspect'],
+      hasWorkspaceRoot: true,
+      turn: 1,
+      toolSchemaChars: {
+        tool_request: 100,
+        tool_list_names: 100,
+        [WorkspaceKernelToolNames.read]: 100,
+      },
+      toolSchemaCharBudget: 100_000,
+      toolUsageScores: {},
+    })
+
+    assert.ok(plan.baseAllowedToolNames.includes(WorkspaceKernelToolNames.read))
+  } finally {
+    plannerOverride.resolveToolCategoriesForExposure =
+      originalResolveToolCategoriesForExposure
+  }
+
+  assert.deepEqual(categoryHelperCalls, {
+    map: 0,
+    filter: 0,
+    flatMap: 0,
+    some: 0,
+  })
+  assert.equal(
+    toolHelperCalls.reduce((sum, counters) => sum + counters.map, 0),
+    0
+  )
 })

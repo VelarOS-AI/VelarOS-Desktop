@@ -2,7 +2,7 @@ import { BrowserWindow } from 'electron'
 
 import { IpcChannel } from '@velaros/ipc'
 
-import type { SystemWorkspaceFilesChangedEvent } from '@shared/types'
+import type { SystemWorkspaceFilesChangedEvent } from '@velaros/core/types'
 
 import type { WorkspaceRuntime } from '../bootstrap/RuntimeTypes'
 import { codeIntelligenceService } from '../codeIntelligence/Runtime'

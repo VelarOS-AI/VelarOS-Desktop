@@ -3,7 +3,7 @@
  */
 import { useEffect, useMemo, useRef } from 'react'
 
-import type { ChatPromptFeatureId } from '@shared/types'
+import type { ChatPromptFeatureId } from '@velaros/core/types'
 import { useRendererPreferences, useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { useChat } from '@hooks/chat/runtime/hooks/useChat'

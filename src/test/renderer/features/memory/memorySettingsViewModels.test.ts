@@ -15,8 +15,8 @@ import {
   createMemoryRecordListView,
 } from '../../../../renderer/src/hooks/settings/memory/memorySettingsViewModels'
 import type { MessageKey } from '../../../../renderer/src/i18n/messages'
-import { MemoryKinds } from '../../../../shared/constants/storage'
-import type { MemoryRecord } from '../../../../shared/types'
+import { MemoryKinds } from '@velaros/core/constants/storage'
+import type { MemoryRecord } from '@velaros/core/types'
 
 function t(key: MessageKey, params?: Record<string, string | number>): string {
   if (params?.value) return `${key}:${params.value}`

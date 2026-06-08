@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { Result } from '@shared/result'
+import { Result } from '@velaros/core/result'
 import type {
   DevWorkbenchAbortRunRequest,
   DevWorkbenchAbortRunResult,
@@ -11,7 +11,7 @@ import type {
   DevWorkbenchRunStatus,
   DevWorkbenchSnapshot,
   DevWorkbenchSnapshotRequest,
-} from '@shared/types'
+} from '@velaros/core/types'
 import { useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'
 

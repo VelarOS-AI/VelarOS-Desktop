@@ -140,20 +140,9 @@ class ToolRegistry {
     allowList?: string[],
     scope: ToolAvailabilityScope = 'enabled'
   ): ToolDescriptor[] {
-    return this.listAvailableEntries(registry, ctx, allowList, scope).map(([name, entry]) => ({
-      descriptorId: entry.descriptorId ?? name,
-      name,
-      description: entry.tool.description,
-      role: entry.tool.role,
-      permissions: entry.tool.permissions,
-      capabilities: entry.tool.capabilities,
-      exposure: entry.tool.exposure,
-      categoryId: entry.categoryId,
-      systemEnabled: true,
-      providerId: entry.providerId,
-      providerKind: entry.providerKind,
-      registrationStatus: 'active',
-    }))
+    return this.listAvailableEntries(registry, ctx, allowList, scope).map(([name, entry]) =>
+      this.createActiveDescriptor(name, entry)
+    )
   }
 
   /** 按类别聚合当前可见工具。 */
@@ -165,12 +154,12 @@ class ToolRegistry {
   ): ToolCategoryOverview[] {
     const grouped = new Map<ToolCategoryId, ToolDescriptor[]>()
 
-    // 先复用 listAvailable 的过滤逻辑，再做分组，避免两套规则分叉。
-    this.listAvailable(registry, ctx, allowList, scope).forEach((tool) => {
-      const existing = grouped.get(tool.categoryId) ?? []
-      existing.push(tool)
-      grouped.set(tool.categoryId, existing)
-    })
+    // 复用 listAvailableEntries 的过滤逻辑，但直接分组，避免先构造一整份 flat descriptors。
+    for (const [name, entry] of this.listAvailableEntries(registry, ctx, allowList, scope)) {
+      const bucket = grouped.get(entry.categoryId) ?? []
+      bucket.push(this.createActiveDescriptor(name, entry))
+      grouped.set(entry.categoryId, bucket)
+    }
 
     // 按 ToolCategoryDefinitions 顺序输出，让 UI 类别顺序稳定。
     return Object.values(ToolCategoryDefinitions)
@@ -185,6 +174,26 @@ class ToolRegistry {
         }
       })
       .filter((entry) => !entry.tools.isEmpty)
+  }
+
+  private createActiveDescriptor<TTool extends RegistryTool<any>>(
+    name: string,
+    entry: RegisteredTool<TTool>
+  ): ToolDescriptor {
+    return {
+      descriptorId: entry.descriptorId ?? name,
+      name,
+      description: entry.tool.description,
+      role: entry.tool.role,
+      permissions: entry.tool.permissions,
+      capabilities: entry.tool.capabilities,
+      exposure: entry.tool.exposure,
+      categoryId: entry.categoryId,
+      systemEnabled: true,
+      providerId: entry.providerId,
+      providerKind: entry.providerKind,
+      registrationStatus: 'active',
+    }
   }
 
   /**

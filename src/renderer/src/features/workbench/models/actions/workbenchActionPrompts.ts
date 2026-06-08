@@ -1,4 +1,4 @@
-import type { AppLocale, WorkbenchDirectoryEntry, WorkbenchRunCommandResult } from '@shared/types'
+import type { AppLocale, WorkbenchDirectoryEntry, WorkbenchRunCommandResult } from '@velaros/core/types'
 import {
   buildDevWorkbenchProjectGuidancePrompt,
   DEV_WORKBENCH_ARCHITECTURE_CHECK_COMMAND,

@@ -1,6 +1,6 @@
 import { type Dispatch, type SetStateAction, useCallback, useState } from 'react'
 
-import type { MemoryRecord, MemoryUpsertInput } from '@shared/types'
+import type { MemoryRecord, MemoryUpsertInput } from '@velaros/core/types'
 import type { MemoryDraft, MemoryFeedback } from '@components/business/memory'
 import {
   createDraft,

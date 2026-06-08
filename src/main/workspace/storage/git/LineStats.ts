@@ -1,6 +1,6 @@
 import { readFile, stat } from 'node:fs/promises'
 
-import type { WorkspaceGitLineStats } from '@shared/types'
+import type { WorkspaceGitLineStats } from '@velaros/core/types'
 
 import type { WorkspacePaths } from '../../Paths'
 

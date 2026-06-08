@@ -14,7 +14,7 @@ import { test } from 'bun:test'
 import { ExecutionStore } from '@velaros/agent-runtime'
 import { AppError } from '@velaros/core/error'
 
-import type { ExecutionRecord } from '../../../shared/types'
+import type { ExecutionRecord } from '@velaros/core/types'
 
 type Deferred<T = void> = {
   promise: Promise<T>

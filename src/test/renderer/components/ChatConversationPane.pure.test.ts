@@ -13,9 +13,9 @@ import { test } from 'bun:test'
 import {
   findLatestAssistantConversationMessage,
   findLatestConversationRecalledMemories,
-} from '../../../renderer/src/components/chat/conversation/layout/ChatConversationPane.pure'
+} from '../../../renderer/src/utils/chat/chatConversationScroll.utils'
 import type { ChatTurnContextSnapshot } from '../../../renderer/src/hooks/chat'
-import type { ChatMessage } from '../../../shared/types'
+import type { ChatMessage } from '@velaros/core/types'
 
 function createMessage(id: string, role: ChatMessage['role']): ChatMessage {
   return {

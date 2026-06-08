@@ -17,7 +17,7 @@ import {
   withMemoryPromotionMetadata,
 } from '@velaros/core/memory/memoryMetadataContract'
 
-import { MemoryPromotionStates } from '@shared/constants/storage'
+import { MemoryPromotionStates } from '@velaros/core/constants/storage'
 
 test('parseMemoryPromotionMeta returns null for missing or invalid blocks', () => {
   assert.equal(parseMemoryPromotionMeta(undefined), null)

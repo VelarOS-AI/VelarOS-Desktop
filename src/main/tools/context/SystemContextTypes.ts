@@ -38,7 +38,7 @@ import type {
   SystemToolInstallSuggestion,
   SystemToolPromptHint,
   WorkspaceRootEntry,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 /** 工具访问系统层能力的 API。 */
 export interface ToolSystemApi {

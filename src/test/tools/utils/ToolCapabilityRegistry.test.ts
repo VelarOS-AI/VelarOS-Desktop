@@ -21,7 +21,7 @@ import { ToolCategoryDefinitions } from '@velaros/core/constants/toolCategories'
 
 import { DesktopPromptFeaturePolicy } from '../../../main/agent/PromptFeaturePolicy'
 import type { ToolContext, VelaTool } from '../../../main/tools/ToolTypes'
-import type { ChatPromptFeatureId, ToolCategoryId, ToolPermission } from '../../../shared/types'
+import type { ChatPromptFeatureId, ToolCategoryId, ToolPermission } from '@velaros/core/types'
 
 const readableTool: VelaTool<Record<string, never>> = {
   description: 'readable test tool',

@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import { resolveExecutionChatConfig } from '../../../main/model/ExecutionChatConfig'
-import type { ChatConfig, SystemConfig } from '../../../shared/types'
+import type { ChatConfig, SystemConfig } from '@velaros/core/types'
 
 const openRouterChatConfig: ChatConfig = {
   provider: 'openrouter',

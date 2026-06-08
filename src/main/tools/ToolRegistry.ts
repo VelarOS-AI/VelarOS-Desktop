@@ -9,13 +9,13 @@ import {
 } from '@velaros/agent-runtime'
 import type { ToolSurfaceProfileId } from '@velaros/core/types'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 import type {
   ToolAvailabilityScope,
   ToolCategoryOverview,
   ToolDescriptor,
   ToolProviderDescriptor,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import { DesktopPromptFeaturePolicy } from '../agent/PromptFeaturePolicy'
 
@@ -29,6 +29,10 @@ type AnyVelaTool = VelaTool<any>
 type ToolRegistryEntry = RegisteredTool<AnyVelaTool>
 interface ToolRegistrationOptions {
   override?: boolean
+}
+
+interface ToAiToolsOptions {
+  toolSchemaChars?: Readonly<Record<string, number>>
 }
 
 /**
@@ -209,7 +213,11 @@ class ToolRegistry {
    *      没有通过权限检查的工具不会出现在模型工具列表里，而不是运行时报错。
    *      这是"工具即能力边界"原则的执行点。
    */
-  public toAiTools(ctx: ToolContext, allowList?: string[]): ToolSet {
+  public toAiTools(
+    ctx: ToolContext,
+    allowList?: string[],
+    options: ToAiToolsOptions = {}
+  ): ToolSet {
     const result: ToolSet = {}
     const visibleSurfaceProfiles: Record<string, ToolSurfaceProfileId | 'base'> = {}
     const orderedToolNames: string[] = []
@@ -228,7 +236,13 @@ class ToolRegistry {
       orderedToolNames.push(name)
     }
     ctx.setCurrentVisibleToolSurfaceProfiles(visibleSurfaceProfiles)
-    this.applyToolPrefixCacheBreakpoint(result, orderedToolNames, ctx, allowList)
+    this.applyToolPrefixCacheBreakpoint(
+      result,
+      orderedToolNames,
+      ctx,
+      allowList,
+      options.toolSchemaChars
+    )
 
     return result
   }
@@ -249,11 +263,17 @@ class ToolRegistry {
     tools: ToolSet,
     orderedToolNames: string[],
     ctx: ToolContext,
-    allowList?: string[]
+    allowList?: string[],
+    toolSchemaChars?: Readonly<Record<string, number>>
   ): void {
     const lastToolName = orderedToolNames.at(-1)
     if (!isPresent(lastToolName)) return
-    if (this.estimateToolsSerializedChars(ctx, allowList) < PromptCacheMinToolSchemaChars) return
+    const estimatedSchemaChars =
+      this.sumPreparedToolSchemaChars(orderedToolNames, toolSchemaChars) ??
+      this.estimateToolsSerializedChars(ctx, allowList)
+    if (estimatedSchemaChars < PromptCacheMinToolSchemaChars) {
+      return
+    }
     const lastTool = tools[lastToolName]
     if (!lastTool) return
     tools[lastToolName] = {
@@ -266,6 +286,21 @@ class ToolRegistry {
         },
       },
     }
+  }
+
+  private sumPreparedToolSchemaChars(
+    toolNames: readonly string[],
+    toolSchemaChars?: Readonly<Record<string, number>>
+  ): Nullable<number> {
+    if (!toolSchemaChars) return null
+
+    let total = 0
+    for (const toolName of toolNames) {
+      if (!Object.prototype.hasOwnProperty.call(toolSchemaChars, toolName)) return null
+      total += Math.max(0, toolSchemaChars[toolName] ?? 0)
+    }
+
+    return total
   }
 
   /** 列出当前上下文可见的工具描述，供模型入口和设置页复用。 */
@@ -307,14 +342,23 @@ class ToolRegistry {
     allowList?: string[]
   ): Record<string, number> {
     const activeProfile = ctx.codingSession.getToolSurfaceProfile()
-    return Object.fromEntries(
-      this.helper
-        .listAvailableEntries(this.registry, ctx, allowList, 'enabled')
-        .map(([name, entry]) => [
-          name,
-          this.surfaceCatalog.estimateForContext(name, entry.tool, ctx, activeProfile),
-        ])
-    )
+    const charsByName: Record<string, number> = {}
+
+    for (const [name, entry] of this.helper.listAvailableEntries(
+      this.registry,
+      ctx,
+      allowList,
+      'enabled'
+    )) {
+      charsByName[name] = this.surfaceCatalog.estimateForContext(
+        name,
+        entry.tool,
+        ctx,
+        activeProfile
+      )
+    }
+
+    return charsByName
   }
 
   /**

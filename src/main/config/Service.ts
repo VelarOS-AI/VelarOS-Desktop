@@ -1,6 +1,6 @@
-import { type AppConfigMap, ConfigKey, type ConfigKeyValue } from '@shared/constants/config'
-import { AppError } from '@shared/error'
-import type { ChatConfig, SystemConfig } from '@shared/types'
+import { type AppConfigMap, ConfigKey, type ConfigKeyValue } from '@velaros/core/constants/config'
+import { AppError } from '@velaros/core/error'
+import type { ChatConfig, SystemConfig } from '@velaros/core/types'
 
 import type { ConfigStore } from './Store'
 

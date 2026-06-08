@@ -1,6 +1,6 @@
 import { resolve } from 'node:path'
 
-import type { WorkbenchReportAgentWorkspaceSignalsRequest } from '@shared/types'
+import type { WorkbenchReportAgentWorkspaceSignalsRequest } from '@velaros/core/types'
 
 import type { WorkspaceRootService } from '../Roots'
 

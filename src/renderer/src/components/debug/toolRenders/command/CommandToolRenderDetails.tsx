@@ -10,7 +10,7 @@ import {
   type ToolCallBlock,
   type WorkspaceBackgroundProcessInfo,
   type WorkspaceCommandResult,
-} from '@shared/types'
+} from '@velaros/core/types'
 import { formatUnknownPayload, truncateLocalizedCommandOutput } from '@utils/tool/toolDisplay.utils'
 import type { MessageKey } from '@/i18n'
 import { translateMessage } from '@/i18n'

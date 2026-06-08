@@ -1,4 +1,4 @@
-import type { ChatProviderId } from '@shared/types'
+import type { ChatProviderId } from '@velaros/core/types'
 
 /** 本次 Agent 执行使用的模型运行时快照。 */
 export interface ToolRuntimeApi {

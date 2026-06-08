@@ -1,4 +1,4 @@
-import type { UserActionForm } from '@shared/types'
+import type { UserActionForm } from '@velaros/core/types'
 
 export const UserActionFormPresetIds = [
   'general_requirements',

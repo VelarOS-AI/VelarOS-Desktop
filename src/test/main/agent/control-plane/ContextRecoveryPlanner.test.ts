@@ -41,6 +41,25 @@ test('planContextRun accounts tool schema chars as ContextOS pressure', () => {
   assert.ok(context.zoneAllocation.zones['tool-schemas'].overBudgetTokens > 0)
 })
 
+test('planContextRun applies adaptive tool schema budget scale without changing the window', () => {
+  const baseline = contextRunPlanner.plan({
+    model: 'gpt-test',
+    contextWindow: 200_000,
+    toolSchemaChars: {},
+  })
+  const scaled = contextRunPlanner.plan({
+    model: 'gpt-test',
+    contextWindow: 200_000,
+    toolSchemaChars: {},
+    toolSchemaBudgetScale: 0.5,
+  })
+
+  assert.equal(scaled.contextWindow, baseline.contextWindow)
+  assert.equal(scaled.usableContextWindow, baseline.usableContextWindow)
+  assert.equal(scaled.toolSchemaBudgetScale, 0.5)
+  assert.equal(scaled.toolSchemaCharBudget, Math.floor(baseline.toolSchemaCharBudget * 0.5))
+})
+
 test('planRecoveryRun gives solo context overflow a deterministic ladder', () => {
   const recovery = recoveryRunPlanner.plan({ forcedToolChoice: { type: 'tool', toolName: 'tool_find' } })
 

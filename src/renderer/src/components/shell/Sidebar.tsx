@@ -26,7 +26,7 @@ import { SidebarHeader } from './sidebar/SidebarHeader'
 import { SidebarNavigation } from './sidebar/SidebarNavigation'
 import { SidebarSessionList } from './sidebar/SidebarSessionList'
 import type { SidebarControl } from './sidebar/sidebarSessionList.shared'
-import { resolveSidebarSessionPane } from './sidebar/sidebarSessionPane.pure'
+import { resolveSidebarSessionPane } from '@utils/app/sidebarSessionPane.utils'
 
 import styles from '@/styles/components/shell/Sidebar.module.css'
 

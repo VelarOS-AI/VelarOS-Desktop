@@ -1,12 +1,12 @@
 import { useCallback } from 'react'
 
-import { getDefaultProviderRuntimeConfig } from '@shared/constants/chat'
+import { getDefaultProviderRuntimeConfig } from '@velaros/core/constants/chat'
 import {
   AgentSkillRoleIds,
   DefaultAgentSkillPriority,
   DefaultAgentSkillRoleId,
-} from '@shared/constants/skills'
-import type { Result } from '@shared/result'
+} from '@velaros/core/constants/skills'
+import type { Result } from '@velaros/core/result'
 import type {
   AgentProviderRuntimeConfig,
   AgentRoleId,
@@ -23,7 +23,7 @@ import type {
   TeamWorkerModelConfig,
   TeamWorkerType,
   ThinkingDepth,
-} from '@shared/types'
+} from '@velaros/core/types'
 import type { SystemConfigUpdater } from '@hooks/app/provider/appConfig.shared'
 
 interface UseSystemConfigActionsOptions {

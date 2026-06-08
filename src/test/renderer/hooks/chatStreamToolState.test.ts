@@ -16,7 +16,7 @@ import {
   applyToolCallToSession,
   applyToolResultToSession,
 } from '../../../renderer/src/hooks/chat/state/stream/chatStreamToolState'
-import type { ChatContextEvidenceRecord, ContentBlock, ToolCallBlock } from '../../../shared/types'
+import type { ChatContextEvidenceRecord, ContentBlock, ToolCallBlock } from '@velaros/core/types'
 
 const LS_SUPPRESS_CAPABILITY = 'velaros-desktop.chat.suppress-capability-auto-approval-notice.v1'
 

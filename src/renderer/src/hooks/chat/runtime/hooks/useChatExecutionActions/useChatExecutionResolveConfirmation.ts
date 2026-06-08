@@ -1,4 +1,4 @@
-import type { AppLocale, UserActionCardResult } from '@shared/types'
+import type { AppLocale, UserActionCardResult } from '@velaros/core/types'
 import { useMemoizedFn } from '@hooks/ahooks'
 import { resolveChatExecutionConfirmation } from '@hooks/chat/runtime/ipc/chatExecutionIpcEffects'
 import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'

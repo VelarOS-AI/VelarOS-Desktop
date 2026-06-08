@@ -7,7 +7,7 @@ import React, { memo } from 'react'
 import { CheckCircleIcon, WarningCircleIcon, WrenchIcon, XCircleIcon } from '@phosphor-icons/react'
 import { peekLooseBoolean, peekLooseString, readRecord } from '@utils'
 
-import type { ToolCallBlock, WorkspaceCommandResult } from '@shared/types'
+import type { ToolCallBlock, WorkspaceCommandResult } from '@velaros/core/types'
 import { StyleUtils } from '@utils/style/style.utils'
 import { getToolStatusLabel } from '@utils/tool/toolCallSummary.utils'
 import { formatUnknownPayload, truncateLocalizedCommandOutput } from '@utils/tool/toolDisplay.utils'

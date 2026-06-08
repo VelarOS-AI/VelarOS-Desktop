@@ -6,8 +6,8 @@ import { type AgentPermissionPolicy } from '@velaros/agent-runtime'
 import { resolveRunProfilePolicyForRuntime } from '@velaros/core/constants/runProfiles'
 import { resolveChatSendRequestOptions } from '@velaros/core/utils/resolveChatSendRequest'
 
-import { chatStreamProtocol } from '@shared/chat-stream'
-import { AppError } from '@shared/error'
+import { chatStreamProtocol } from '@velaros/core/chat-stream'
+import { AppError } from '@velaros/core/error'
 import type {
   ChatCompactContextRequest,
   ChatCompactContextResponse,
@@ -15,8 +15,8 @@ import type {
   ChatSendRequest,
   CodingOrchestratorMode,
   SerializedMessage,
-} from '@shared/types'
-import { ChatRuntimeEvents } from '@shared/types'
+} from '@velaros/core/types'
+import { ChatRuntimeEvents } from '@velaros/core/types'
 
 import { AgentSurfaceRegistry } from '../agent/AgentSurfaceProfile'
 import type { ConfigService } from '../config/Service'

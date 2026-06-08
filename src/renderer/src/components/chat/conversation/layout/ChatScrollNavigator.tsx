@@ -15,7 +15,7 @@ import {
   findNextSectionTop,
   findPreviousSectionTop,
   type SectionMetric,
-} from './chatScrollNavigator.pure'
+} from '@utils/dom/scrollBehavior.utils'
 
 import styles from '@/styles/components/chat/conversation/layout/ChatScrollNavigator.module.css'
 

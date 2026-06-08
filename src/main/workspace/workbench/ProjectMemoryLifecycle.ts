@@ -7,7 +7,7 @@ import { AgentMemoryHelper } from '@velaros/agent-runtime'
 import { readStringScalar } from '@velaros/core/utils/unknownJsonRecord'
 import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
 
-import { MemoryKinds } from '@shared/constants/storage'
+import { MemoryKinds } from '@velaros/core/constants/storage'
 import type {
   JsonObject,
   MemoryRecord,
@@ -19,7 +19,7 @@ import type {
   WorkbenchProjectAiCodeIndexDiagnostics,
   WorkbenchProjectAiIndexPhase,
   WorkbenchProjectAiIndexStatus,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import type { CodeIntelligenceService } from '../../codeIntelligence/Service'
 import type { ConfigService } from '../../config/Service'

@@ -13,7 +13,7 @@ import { test } from 'bun:test'
 import { BackgroundTasks } from '../../../main/system/storage/commands/BackgroundTasks'
 import { ProcessIdentityStore } from '../../../main/system/storage/process/ProcessIdentity'
 import { StorageMigrations } from '../../../main/storage/migrations'
-import type { SystemCommandResult } from '../../../shared/types'
+import type { SystemCommandResult } from '@velaros/core/types'
 
 interface SQLiteStatement {
   run: (...params: any[]) => unknown

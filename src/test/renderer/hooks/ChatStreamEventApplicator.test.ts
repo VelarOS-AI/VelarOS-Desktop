@@ -14,7 +14,7 @@ import { ChatStreamEventApplicator } from '../../../renderer/src/hooks/chat/runt
 import { createPendingStreamSessionState } from '../../../renderer/src/hooks/chat/runtime/models/chatStreamingPendingState'
 import type { ChatSession } from '../../../renderer/src/hooks/chat/runtime/models/chatTypes'
 import { createSession } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
-import type { ChatStreamEvent, StreamDonePayload } from '../../../shared/types'
+import type { ChatStreamEvent, StreamDonePayload } from '@velaros/core/types'
 
 function createToolEvent(toolCallId: string): ChatStreamEvent {
   return {

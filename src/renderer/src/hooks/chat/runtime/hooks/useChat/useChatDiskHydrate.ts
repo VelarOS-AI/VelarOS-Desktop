@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 
-import type { ThinkingDepth } from '@shared/types'
+import type { ThinkingDepth } from '@velaros/core/types'
 import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
 

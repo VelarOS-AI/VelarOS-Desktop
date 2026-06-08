@@ -7,7 +7,7 @@ import type {
   ExecutionTaskRecord,
   ToolExecutionPlanUpdate,
   WorkflowType,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 interface ExecutionTaskCreateInput {
   kind?: 'delegated'

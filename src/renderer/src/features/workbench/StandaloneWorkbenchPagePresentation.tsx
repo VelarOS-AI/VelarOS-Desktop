@@ -354,6 +354,8 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
                       item: editorNavigation.lightTab,
                       onClose: editorNavigation.closeLightTab,
                       onSelect: () => undefined,
+                      onContentChange: editorNavigation.updateLightTabContent,
+                      onSave: () => void actions.saveEmbeddedLightTab(),
                     }
                   : null,
                 onCloseDiffTab: editorNavigation.closeDiff,

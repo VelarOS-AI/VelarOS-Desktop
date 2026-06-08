@@ -3,6 +3,7 @@ import type { ModelMessage } from 'ai'
 import type {
   CodingContextOptions,
   ContextBuilder,
+  PromptStatePreparedToolCategories,
   PromptStateToolContext,
 } from '@velaros/agent-runtime'
 import {
@@ -27,7 +28,7 @@ import type {
   RunProfileId,
   SkippedPromptSegmentTrace,
   SystemConfig,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import type { ToolContext } from '../../tools/ToolTypes'
 import type { WorkspaceAgentSignalsCoordinator } from '../../workspace/domain/signals'
@@ -56,6 +57,7 @@ interface BuildSystemPromptArgs {
   codingSignals: Nullable<CodingContextSignals>
   /** 用户选择的提示词特性。 */
   promptFeatures?: ChatPromptFeatureId[]
+  preparedToolCategories?: PromptStatePreparedToolCategories
   goalMode?: boolean
   /** 本次请求使用的运行策略。 */
   thinkingDepth?: LooseOptional<SystemConfig['thinkingDepth']>
@@ -105,6 +107,7 @@ class RunContext {
     identity,
     codingSignals,
     promptFeatures,
+    preparedToolCategories,
     goalMode,
     thinkingDepth,
     runProfile,
@@ -128,6 +131,7 @@ class RunContext {
       roleResolution,
       messages,
       selectedPromptFeatures: promptFeatures,
+      preparedToolCategories,
       goalMode,
       thinkingDepth: thinkingDepth ?? systemConfig.thinkingDepth,
       runProfile,
@@ -237,6 +241,7 @@ class RunContext {
     toolContext,
     codingSignals,
     promptFeatures,
+    preparedToolCategories,
     goalMode,
     thinkingDepth,
     runProfile,
@@ -250,6 +255,7 @@ class RunContext {
     codingSignals?: LooseOptional<CodingContextSignals>
     thinkingDepth?: LooseOptional<SystemConfig['thinkingDepth']>
     promptFeatures?: ChatPromptFeatureId[]
+    preparedToolCategories?: PromptStatePreparedToolCategories
     goalMode?: boolean
     runProfile?: LooseOptional<RunProfileId>
     promptBudget?: LooseOptional<{
@@ -274,6 +280,7 @@ class RunContext {
       roleResolution,
       messages,
       selectedPromptFeatures: promptFeatures,
+      preparedToolCategories,
       goalMode,
       thinkingDepth: thinkingDepth ?? systemConfig.thinkingDepth,
       runProfile,

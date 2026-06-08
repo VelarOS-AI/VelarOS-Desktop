@@ -11,7 +11,7 @@ import {
 } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils/style/style.utils'
 
-import type { ToolCallBlock } from '@shared/types'
+import type { ToolCallBlock } from '@velaros/core/types'
 import {
   arePlanToolStepsCompleted,
   getPlanToolBlockExplanation,

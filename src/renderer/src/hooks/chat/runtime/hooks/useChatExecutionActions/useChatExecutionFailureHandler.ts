@@ -1,5 +1,5 @@
-import { AppError } from '@shared/error'
-import type { AppLocale } from '@shared/types'
+import { AppError } from '@velaros/core/error'
+import type { AppLocale } from '@velaros/core/types'
 import { useMemoizedFn } from '@hooks/ahooks'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 

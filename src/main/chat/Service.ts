@@ -1,11 +1,13 @@
 import { streamText } from 'ai'
-import { type BrowserWindow } from 'electron'
+import { BrowserWindow } from 'electron'
 
+import { chatStreamProtocol } from '@velaros/core/chat-stream'
 import { resolveThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 import { AgentModelResolver } from '@velaros/model-runtime'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
+import type { SerializedError } from '@velaros/core/error'
 import type {
   ActiveContextArtifact,
   ActiveContextGovernanceApplyResult,
@@ -40,8 +42,13 @@ import type {
   ExecutionProvideGuidanceRequest,
   ExecutionProvideInputRequest,
   ExecutionResolveConfirmationRequest,
-} from '@shared/types'
-import type { ChatStreamSnapshotRequest } from '@shared/types'
+} from '@velaros/core/types'
+import { ChatRuntimeEvents } from '@velaros/core/types'
+import type { ChatStreamSnapshotRequest } from '@velaros/core/types'
+
+import { IpcChannel } from '@velaros/ipc'
+
+import { typedIpc } from '../ipc/TypedIpc'
 
 import type { ConfigService } from '../config/Service'
 import { type ExecutionService } from '../execution/domain/ExecutionService'
@@ -198,13 +205,41 @@ class ChatService {
 
   /**
    * 中止 session 级活跃执行；同 session 同时只允许一个 run。
-   * winId 仅用于日志，可为 null。
+   * 若存在活跃执行，立即向发起 abort 的窗口推送 aborted/end 流事件，避免 renderer 仅依赖 agent 收尾。
    */
-  public handleAbort(winId: Nullable<number>, payload: ChatAbortRequest): void {
+  public handleAbort(window: Nullable<BrowserWindow>, payload: ChatAbortRequest): void {
     if (!payload?.sessionId) return
-    this.executionService.abortSourceSession(payload.sessionId)
-    if (isPresent(winId)) {
-      this.log.info('stream abort requested', { winId, sessionId: payload.sessionId })
+
+    const abortedExecutionId = this.executionService.abortSourceSession(payload.sessionId)
+    if (abortedExecutionId && window && !window.isDestroyed()) {
+      this.emitSourceSessionStreamAborted(window, payload.sessionId, '用户停止了运行。')
+    }
+
+    if (window && isPresent(window.id)) {
+      this.log.info('stream abort requested', { winId: window.id, sessionId: payload.sessionId })
+    }
+  }
+
+  private emitSourceSessionStreamAborted(
+    window: BrowserWindow,
+    sourceSessionId: string,
+    message: string
+  ): void {
+    const serializeError = (payload: { message: string; code?: string }): SerializedError => ({
+      code: payload.code ?? 'UNKNOWN',
+      message: payload.message,
+    })
+    const streamEvents = chatStreamProtocol.materializeRuntimeEvents(
+      ChatRuntimeEvents.aborted(message, undefined, 'EXECUTION_ABORTED'),
+      serializeError
+    )
+
+    for (const event of streamEvents) {
+      typedIpc.renderer.send(
+        window.webContents,
+        IpcChannel.Chat_StreamEvent,
+        chatStreamSnapshotStore.recordEvent(sourceSessionId, event)
+      )
     }
   }
 

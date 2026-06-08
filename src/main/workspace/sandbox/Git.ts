@@ -1,6 +1,6 @@
 import { execa } from 'execa'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 
 import { shellEnvService } from '../../storage/core/ShellEnv'
 

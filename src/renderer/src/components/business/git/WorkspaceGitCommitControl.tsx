@@ -12,7 +12,7 @@ import {
 } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils/style/style.utils'
 
-import type { SystemWorkspaceGitActionRequest, WorkspaceGitBranch } from '@shared/types'
+import type { SystemWorkspaceGitActionRequest, WorkspaceGitBranch } from '@velaros/core/types'
 import { useWorkspaceGitSummaries } from '@hooks/workspace/useWorkspaceGitSummaries'
 import { useI18n } from '@/i18n'
 

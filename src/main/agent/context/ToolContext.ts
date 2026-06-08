@@ -2,11 +2,11 @@ import type { ToolOrchestratorApi } from '@velaros/agent-runtime'
 import { WorkspaceToolCategories } from '@velaros/core/constants/toolCategories'
 import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
 
-import { DefaultSessionPermissionApprovalMode } from '@shared/constants/config'
+import { DefaultSessionPermissionApprovalMode } from '@velaros/core/constants/config'
 import {
   resolveBrowserControlMode,
   resolveSessionPermissionApprovalMode,
-} from '@shared/constants/typedFieldAsserts'
+} from '@velaros/core/constants/typedFieldAsserts'
 import type {
   MemoryRecord,
   MemorySearchResult,
@@ -16,9 +16,9 @@ import type {
   ToolConfirmationDecisionOptions,
   ToolSurfaceProfileId,
   WorkspaceVerificationPlan,
-} from '@shared/types'
-import type { ToolAvailabilityScope } from '@shared/types'
-import type { KnowledgeSearchResult } from '@shared/types'
+} from '@velaros/core/types'
+import type { ToolAvailabilityScope } from '@velaros/core/types'
+import type { KnowledgeSearchResult } from '@velaros/core/types'
 
 import type { ChatContextRetrievalService } from '../../chat/ContextRetrievalService'
 import type { DevWorkbenchDomainService } from '../../execution/devWorkbench/Domain'

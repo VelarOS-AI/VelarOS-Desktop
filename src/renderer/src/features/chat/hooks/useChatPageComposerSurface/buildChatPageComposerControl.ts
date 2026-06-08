@@ -3,7 +3,7 @@
  *
  * 依赖聊天组合器组件和草稿队列提交钩子。
  */
-import type { ChatPromptFeatureId } from '@shared/types'
+import type { ChatPromptFeatureId } from '@velaros/core/types'
 import type { ChatComposerControl } from '@components/chat/composer/ChatComposer'
 import type { ChatInputManualTestPromptOption } from '@components/chat/composer/chatInputTypes'
 import type { ChatRuntimeState } from '@hooks/chat/runtime/models/chatTypes'

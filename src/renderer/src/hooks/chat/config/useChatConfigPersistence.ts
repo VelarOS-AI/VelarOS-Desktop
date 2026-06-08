@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 
-import { AppError } from '@shared/error'
-import type { ChatConfig } from '@shared/types'
+import { AppError } from '@velaros/core/error'
+import type { ChatConfig } from '@velaros/core/types'
 import { useDebounceFn, useLatest, useMemoizedFn, useMonotonicAsyncRequest, useUnmount } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'
 

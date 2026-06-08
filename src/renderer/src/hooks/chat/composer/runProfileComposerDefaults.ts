@@ -1,10 +1,10 @@
-import { getRunProfileSelectionDefaults } from '@shared/constants/runProfiles'
+import { getRunProfileSelectionDefaults } from '@velaros/core/constants/runProfiles'
 import type {
   CodingOrchestratorMode,
   RunProfileSelectionId,
   ThinkingDepth,
   ToolSurfaceProfileId,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 interface ResolveComposerRunProfileDefaultsInput {
   profile: RunProfileSelectionId

@@ -6,7 +6,7 @@ import type {
   ThinkingDepth,
   ToolCategoryId,
   ToolSurfaceProfileId,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import { ToolCategoryToolNames } from '../tools/ToolCollections'
 import {
@@ -23,6 +23,8 @@ interface DesktopCodingSessionTrackerOptions {
   toolSurfaceProfile?: ToolSurfaceProfileId
   runProfile?: RunProfileSelectionId
   activeToolCategories?: ToolCategoryId[]
+  toolNameLeaseTurns?: number
+  maxTurnPlanningSnapshots?: number
 }
 
 /** 桌面端编码会话追踪器：在 agent-runtime 基类之上注入桌面策略与工具分类映射。 */
@@ -49,6 +51,8 @@ class CodingSessionTracker extends RuntimeCodingSessionTracker {
         toolSurfaceProfile: options.toolSurfaceProfile,
         runProfile: options.runProfile,
         activeToolCategories: options.activeToolCategories,
+        toolNameLeaseTurns: options.toolNameLeaseTurns,
+        maxTurnPlanningSnapshots: options.maxTurnPlanningSnapshots,
         workspaceKernelExternalTouchCooldownMs: WorkspaceKernelExternalTouchCooldownMs,
         normalizeWorkspaceRelativePath,
       }

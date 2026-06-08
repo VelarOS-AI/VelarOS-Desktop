@@ -6,7 +6,7 @@ import type {
   SystemCommandRunRecord,
   SystemCommandRunStatus,
   SystemCommandScope,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import { databaseManager } from '../../../storage/core/Database'
 import { Singleton } from '../../../storage/core/Singleton'

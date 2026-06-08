@@ -1,6 +1,6 @@
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
-import { shouldObserveOlderMessageSentinel } from '@components/chat/conversation/layout/chatConversationScroll.pure'
+import { shouldObserveOlderMessageSentinel } from '@utils/chat/chatConversationScroll.utils'
 import { useLatest, useTimerScope } from '@hooks/generic'
 
 interface UseChatConversationScrollOptions {

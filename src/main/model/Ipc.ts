@@ -7,7 +7,7 @@ import type {
   ListProviderModelsRequest,
   ProviderModelCatalog,
   ValidateProviderRuntimeRequest,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import { IpcEndpoint } from '../ipc/Base'
 

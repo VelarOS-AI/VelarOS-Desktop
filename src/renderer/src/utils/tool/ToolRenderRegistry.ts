@@ -1,6 +1,6 @@
 import type React from 'react'
 
-import type { ToolCallBlock } from '@shared/types'
+import type { ToolCallBlock } from '@velaros/core/types'
 
 /**
  * ToolRenderRegistry — 工具渲染注册中心（渲染层）

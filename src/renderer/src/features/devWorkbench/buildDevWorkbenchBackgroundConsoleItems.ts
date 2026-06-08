@@ -1,4 +1,4 @@
-import type { DevWorkbenchEventRecord } from '@shared/types'
+import type { DevWorkbenchEventRecord } from '@velaros/core/types'
 import type { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import type { ChatTraceTone, TraceTurnActivitySummary } from '@utils/chat/chatTrace.utils'
 import type {

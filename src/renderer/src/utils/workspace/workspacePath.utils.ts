@@ -1,5 +1,5 @@
-import type { WorkspaceRootEntry } from '@shared/types'
-import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+import type { WorkspaceRootEntry } from '@velaros/core/types'
+import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
 function normalizePathForMatch(path: string): string {
   return platformCompatibility.normalizePathTextForComparison(path)

@@ -12,7 +12,7 @@ import type { ChatSession } from '../../../renderer/src/hooks/chat/runtime/model
 import {
   pickNextActiveSessionIdAfterDelete,
   shouldCreateSessionAfterDelete,
-} from '../../../renderer/src/hooks/chat/state/session/chatSessionDeleteActive.pure'
+} from '../../../renderer/src/utils/chat/chatSessionDelete.utils'
 
 function session(id: string, kind: ChatSession['kind']): Pick<ChatSession, 'id' | 'kind'> {
   return { id, kind }

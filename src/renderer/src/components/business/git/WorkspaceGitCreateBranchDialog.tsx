@@ -5,7 +5,7 @@ import { DialogFooter, Dialog, DialogContent, DialogHeader, DialogTitle } from '
 import { StyleUtils } from '@utils/style/style.utils'
 import type { ReactElement } from 'react'
 
-import { type SystemWorkspaceGitSummary, type WorkspaceGitBranch } from '@shared/types'
+import { type SystemWorkspaceGitSummary, type WorkspaceGitBranch } from '@velaros/core/types'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/business/git/WorkspaceGitControl.module.css'

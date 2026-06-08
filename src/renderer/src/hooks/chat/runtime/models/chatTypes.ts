@@ -27,8 +27,8 @@ import type {
   UserActionCard,
   WorkspaceAutoApprovalNotice,
   WorkspaceCheckpointSnapshot,
-} from '@shared/types'
-import type { TeamExecutionPhase, ThinkingDepth } from '@shared/types'
+} from '@velaros/core/types'
+import type { TeamExecutionPhase, ThinkingDepth } from '@velaros/core/types'
 
 export type ChatRunStatus =
   | 'idle'
@@ -197,6 +197,8 @@ export interface ChatTurnContextSnapshot {
   enabledToolCategories: StreamTurnContextPayload['enabledToolCategories']
   toolSchemaTelemetry?: StreamTurnContextPayload['toolSchemaTelemetry']
   runProfileTelemetry?: StreamTurnContextPayload['runProfileTelemetry']
+  toolAllocatorTelemetry?: StreamTurnContextPayload['toolAllocatorTelemetry']
+  turnPlanningTelemetry?: StreamTurnContextPayload['turnPlanningTelemetry']
   clientRequest: Nullable<SerializedMessage[]>
   assistantResponse: Nullable<StreamAssistantRawPayload['content']>
 }

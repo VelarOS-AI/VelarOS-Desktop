@@ -4,7 +4,7 @@ import { Input } from '@velaros/ui/primitives/forms/Input'
 import { DialogFooter, Dialog, DialogContent, DialogHeader, DialogTitle } from '@velaros/ui/primitives/overlays/Dialog'
 import { type FormEvent, type ReactElement, useEffect, useId, useState } from 'react'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/ChatBranchNameDialog.module.css'

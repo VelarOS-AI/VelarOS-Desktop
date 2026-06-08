@@ -1,4 +1,4 @@
-import type { ChatContextEvidenceRecord } from '@shared/types'
+import type { ChatContextEvidenceRecord } from '@velaros/core/types'
 
 import {
   type ChatContextRetrievalIndexSnapshot,

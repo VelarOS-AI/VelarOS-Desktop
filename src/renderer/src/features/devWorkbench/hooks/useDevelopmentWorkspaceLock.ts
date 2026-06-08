@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 
-import type { SystemOverview } from '@shared/types'
+import type { SystemOverview } from '@velaros/core/types'
 import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
 import { useSessionWorkspace } from '@hooks/workspace/useSessionWorkspace'
 

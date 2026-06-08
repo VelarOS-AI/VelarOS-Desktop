@@ -6,7 +6,7 @@ import { type ReactElement } from 'react'
 import { ArrowsClockwiseIcon, CheckCircleIcon, XCircleIcon, XIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils/style/style.utils'
 
-import type { DevWorkbenchEventRecord, DevWorkbenchRunRecord } from '@shared/types'
+import type { DevWorkbenchEventRecord, DevWorkbenchRunRecord } from '@velaros/core/types'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 
 import styles from '@/styles/features/devWorkbench/DevWorkbenchPage.module.css'

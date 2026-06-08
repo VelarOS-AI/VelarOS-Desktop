@@ -84,7 +84,11 @@ type StreamTurnToolContext = AgentHistoryToolContext & {
 interface StreamTurnToolRegistry<
   TToolContext extends StreamTurnToolContext = StreamTurnToolContext,
 > extends ToolExecutionPolicyRegistry {
-  toAiTools(toolContext: TToolContext, allowList?: string[]): ToolSet
+  toAiTools(
+    toolContext: TToolContext,
+    allowList?: string[],
+    options?: { toolSchemaChars?: Readonly<Record<string, number>> }
+  ): ToolSet
   estimateToolSerializedCharsByName?: (
     toolContext: TToolContext,
     allowedTools?: string[]
@@ -122,6 +126,8 @@ export interface ExecuteStreamTurnArgs<
   toolContext: TToolContext
   /** 本轮允许暴露给模型的工具名。 */
   allowTools?: string[]
+  /** 本轮 run planner 已经测得的工具 schema 字符数，避免 provider request 阶段重复估算。 */
+  toolSchemaChars?: Readonly<Record<string, number>>
   /** 本轮工具选择策略；缺省时由模型自动决定是否调用工具。 */
   toolChoice?: ToolChoice<ToolSet>
   /** 本轮工具执行器。 */
@@ -199,13 +205,20 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
               buildModelHistorySanitizeOptions(args.toolContext)
             ),
           ]
-          const aiTools = this.toolRegistry.toAiTools(args.toolContext, args.allowTools)
+          const aiTools = this.toolRegistry.toAiTools(args.toolContext, args.allowTools, {
+            toolSchemaChars: args.toolSchemaChars,
+          })
           const toolPayloadRefsByToolCallId = await this.buildToolPayloadRefs(args.toolContext, providerMessages)
           const compiledRequest = this.requestCompiler.compile({
             model: args.model,
             systemPrompt: providerSystem,
             messages: providerMessages,
-            toolSchemaChars: this.resolveToolSchemaChars(args.toolContext, args.allowTools, aiTools),
+            toolSchemaChars: this.resolveToolSchemaChars(
+              args.toolContext,
+              args.allowTools,
+              aiTools,
+              args.toolSchemaChars
+            ),
             toolPayloadRefsByToolCallId,
             toolPayloadReferenceBudgetChars: 8_000,
             contextWindow: args.contextWindow ?? args.contextUsageOptions?.contextWindow,
@@ -319,9 +332,20 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
   private resolveToolSchemaChars(
     toolContext: TToolContext,
     allowTools: string[] | undefined,
-    tools: ToolSet
+    tools: ToolSet,
+    preparedToolSchemaChars?: Readonly<Record<string, number>>
   ): Record<string, number> {
     const toolNames = allowTools ?? Object.keys(tools)
+    if (
+      preparedToolSchemaChars &&
+      toolNames.every((toolName) =>
+        Object.prototype.hasOwnProperty.call(preparedToolSchemaChars, toolName)
+      )
+    ) {
+      return Object.fromEntries(
+        toolNames.map((toolName) => [toolName, Math.max(0, preparedToolSchemaChars[toolName] ?? 0)])
+      )
+    }
     const measured = this.toolRegistry.estimateToolSerializedCharsByName?.(toolContext, toolNames)
 
     if (measured) return measured

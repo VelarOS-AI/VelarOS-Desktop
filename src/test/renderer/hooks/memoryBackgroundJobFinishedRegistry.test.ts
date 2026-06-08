@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import { createMemoryBackgroundJobFinishedRegistry } from '../../../renderer/src/hooks/chat/messages/memoryBackgroundJobFinishedRegistry'
-import type { MemoryBackgroundJobFinishedEvent } from '../../../shared/types'
+import type { MemoryBackgroundJobFinishedEvent } from '@velaros/core/types'
 
 function createFinishedEvent(jobId: string): MemoryBackgroundJobFinishedEvent {
   return {

@@ -2,15 +2,15 @@ import type { BrowserWindow } from 'electron'
 
 import { IpcChannel, type IpcEventChannel, type IpcEventPayload } from '@velaros/ipc'
 
-import { type ChatExecutionDvdMetadata, chatStreamProtocol } from '@shared/chat-stream'
-import type { SerializedError } from '@shared/error'
+import { type ChatExecutionDvdMetadata, chatStreamProtocol } from '@velaros/core/chat-stream'
+import type { SerializedError } from '@velaros/core/error'
 import type {
   AgentEvent,
   ChatStreamEvent,
   SerializedMessage,
   StreamDebugPayload,
   StreamStatePayload,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import { typedIpc } from '../ipc/TypedIpc'
 

@@ -10,7 +10,7 @@ import type {
   AgentSurfaceId,
   ChatPromptFeatureId,
   ToolCategoryId,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 /**
  * 智能体场景（Surface）配置与运行期策略。

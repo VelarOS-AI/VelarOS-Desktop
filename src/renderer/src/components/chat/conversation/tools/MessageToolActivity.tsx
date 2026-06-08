@@ -11,7 +11,7 @@ import {
 } from 'react'
 import { CaretRightIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 
-import type { ToolCallBlock as ToolCallBlockType } from '@shared/types'
+import type { ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
 import { ToolResultSummaryList } from '@components/business/tool-result'
 import {
   getMergedCommandCopyValue,

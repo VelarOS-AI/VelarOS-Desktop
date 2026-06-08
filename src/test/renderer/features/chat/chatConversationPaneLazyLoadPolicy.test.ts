@@ -12,7 +12,7 @@ import {
   resolveChatConversationPanePreloadTiming,
   shouldMountChatConversationPaneLoader,
   shouldScheduleChatConversationPanePreload,
-} from '../../../../renderer/src/features/chat/hooks/chatConversationPaneLazyLoadPolicy.pure'
+} from '../../../../renderer/src/utils/chat/chatConversationPaneLazyLoad.utils'
 
 test('landing startup schedules conversation pane preload without mounting the heavy loader', () => {
   const input = { isLanding: true, hasPreflightUserActionCard: false }

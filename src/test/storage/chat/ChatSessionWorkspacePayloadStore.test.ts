@@ -15,7 +15,7 @@ import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
-import type { ChatSessionWorkspacePayloadSnapshot } from '@shared/types'
+import type { ChatSessionWorkspacePayloadSnapshot } from '@velaros/core/types'
 
 import {
   ChatPayloadStore,

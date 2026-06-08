@@ -16,7 +16,7 @@ import {
   validateModelHistoryForProvider,
 } from '@velaros/agent-runtime'
 
-import { AppError } from '../../../../shared/error'
+import { AppError } from '@velaros/core/error'
 
 test('validateModelHistoryForProvider accepts paired assistant tool calls and tool results', () => {
   const history: ModelMessage[] = [

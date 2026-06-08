@@ -22,7 +22,7 @@ import {
   getToolStatusLabel,
   isFileChangeToolName,
 } from '../../../renderer/src/utils/tool/toolCallSummary.utils'
-import type { ToolCallBlock } from '../../../shared/types'
+import type { ToolCallBlock } from '@velaros/core/types'
 
 function createToolBlock(
   input: Partial<ToolCallBlock> & Pick<ToolCallBlock, 'toolName'>

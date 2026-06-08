@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react'
 
-import type { CodingOrchestratorMode } from '@shared/types'
+import type { CodingOrchestratorMode } from '@velaros/core/types'
 
 interface UseComposerOrchestratorModeOptions {
   orchestratorMode: CodingOrchestratorMode

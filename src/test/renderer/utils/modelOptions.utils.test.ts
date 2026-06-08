@@ -19,7 +19,7 @@ import {
   getProviderValidationSignature,
   rememberProviderValidation,
 } from '../../../renderer/src/utils/model/providerValidation.utils'
-import type { AgentProviderRuntimeConfig, ChatConfig } from '../../../shared/types'
+import type { AgentProviderRuntimeConfig, ChatConfig } from '@velaros/core/types'
 
 const fakeStorage = new Map<string, string>()
 const fakeLocalStorage = {

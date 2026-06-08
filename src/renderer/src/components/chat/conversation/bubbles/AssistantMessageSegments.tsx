@@ -1,12 +1,14 @@
 import React, { memo, type ReactElement, type ReactNode, useMemo } from 'react'
 
 import type {
+  ChatMessage,
   ContentBlock,
   ToolCallBlock as ToolCallBlockType,
   UserActionCardResult,
-} from '@shared/types'
+} from '@velaros/core/types'
 import { MessageContentBlock } from '@components/chat/conversation/markdown/MessageContentBlock'
 import {
+  getAssistantResponseDurationMs,
   getProcessedActivityDisclosureLabel,
   getProcessedActivitySummaryBoundaryIndex,
   type GoalCompletionActivitySummary,
@@ -136,6 +138,7 @@ function AssistantMessageSegmentsInner({
   onTranslateThinkingBlock,
   activityTrailingElement = null,
   goalCompletionSummary = null,
+  questionMessage = null,
 }: {
   messageRenderSegments: MessageRenderSegment[]
   isStreaming: boolean
@@ -144,6 +147,7 @@ function AssistantMessageSegmentsInner({
   streamingTextSegmentKey?: LooseOptional<string>
   sessionId: string
   runMarker?: LooseOptional<ChatMessageRunMarker>
+  questionMessage?: LooseOptional<ChatMessage>
   planUpdateIndexByToolCallId?: ReadonlyMap<string, number>
   latestPlanUpdateToolCallId?: LooseOptional<string>
   getBlockIndex?: (block: ContentBlock) => number | undefined
@@ -161,6 +165,15 @@ function AssistantMessageSegmentsInner({
   goalCompletionSummary?: LooseOptional<GoalCompletionActivitySummary>
 }): ReactElement {
   const { locale } = useI18n()
+  const responseDurationMs = useMemo(
+    () =>
+      getAssistantResponseDurationMs({
+        questionMessage,
+        runMarker,
+        isStreaming,
+      }),
+    [isStreaming, questionMessage, runMarker]
+  )
   const processedActivitySummaryBoundaryIndex = useMemo(
     () => getProcessedActivitySummaryBoundaryIndex(messageRenderSegments),
     [messageRenderSegments]
@@ -345,6 +358,8 @@ function AssistantMessageSegmentsInner({
             blocks={blocks}
             label={getProcessedActivityDisclosureLabel(blocks, locale, {
               goalCompletionSummary,
+              responseDurationMs,
+              isRunning: isStreaming,
             })}
           >
             {() => renderSegments()}
@@ -414,6 +429,8 @@ function AssistantMessageSegmentsInner({
               blocks={blocks}
               label={getProcessedActivityDisclosureLabel(blocks, locale, {
                 goalCompletionSummary,
+                responseDurationMs,
+                isRunning: isStreaming,
               })}
             >
               {() => renderProcessedActivitySegments()}

@@ -20,7 +20,7 @@ import type {
   ChatContextRetrievalIndexSnapshot,
   ChatContextRetrievalIndexStore,
 } from '../../../main/storage/chat/ContextRetrievalIndexStore'
-import type { ChatContextEvidenceRecord, ChatMessage } from '../../../shared/types'
+import type { ChatContextEvidenceRecord, ChatMessage } from '@velaros/core/types'
 
 function createEmptyRetrievalIndex(sessionId: string): ChatContextRetrievalIndexSnapshot {
   return {

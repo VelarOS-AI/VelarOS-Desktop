@@ -4,7 +4,7 @@ import type {
   DevWorkbenchRunRecord,
   DevWorkbenchRunStatus,
   TeamExecutionPhase,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 export interface TraceEventLike {
   id: string

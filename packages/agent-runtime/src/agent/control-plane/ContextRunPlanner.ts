@@ -13,6 +13,7 @@ export interface PlanContextRunInput {
   model: string
   contextWindow?: number
   toolSchemaChars?: Readonly<Record<string, number>>
+  toolSchemaBudgetScale?: number
 }
 
 class ContextRunPlanner {
@@ -22,15 +23,18 @@ class ContextRunPlanner {
       contextWindow,
       ledger: this.buildContextLedger(input),
     })
+    const toolSchemaBudgetScale = this.resolveToolSchemaBudgetScale(input.toolSchemaBudgetScale)
+    const baseToolSchemaCharBudget = ContextMemoryBudgetGovernor.resolveZoneCharBudget(
+      zoneAllocation,
+      'tool-schemas'
+    )
 
     return {
       contextWindow,
       usableContextWindow: zoneAllocation.usableContextWindow,
       zoneAllocation,
-      toolSchemaCharBudget: ContextMemoryBudgetGovernor.resolveZoneCharBudget(
-        zoneAllocation,
-        'tool-schemas'
-      ),
+      toolSchemaCharBudget: Math.floor(baseToolSchemaCharBudget * toolSchemaBudgetScale),
+      toolSchemaBudgetScale,
       payloadPolicy: 'dedupe-and-reference',
       pressure: this.resolvePlanPressure(zoneAllocation),
     }
@@ -56,6 +60,11 @@ class ContextRunPlanner {
     }
 
     return total
+  }
+
+  private resolveToolSchemaBudgetScale(value: unknown): number {
+    if (typeof value !== 'number' || !Number.isFinite(value)) return 1
+    return Math.min(1, Math.max(0.25, value))
   }
 
   private resolvePlanPressure(

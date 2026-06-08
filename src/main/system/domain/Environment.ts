@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { homedir, release } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 import type {
   SystemEnvironmentCommandAvailability,
   SystemEnvironmentInspection,
@@ -11,8 +11,8 @@ import type {
   SystemToolInstallResult,
   SystemToolInstallSuggestion,
   SystemToolPromptHint,
-} from '@shared/types'
-import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+} from '@velaros/core/types'
+import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
 import type { ShellEnvService } from '../../storage/core/ShellEnv'
 import type { WorkspaceRootService } from '../../workspace/domain'

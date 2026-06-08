@@ -9,7 +9,7 @@ import type {
   StreamToolResultPayload,
   StreamTurnContextPayload,
   StreamWorkerThreadPayload,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 interface ExecutionEventBusHandlers {
   /** Agent 文本、工具、runtime、turn context 等流式事件。 */

@@ -1,5 +1,5 @@
-import { Result } from '@shared/result'
-import type { SystemCaptureWorkspaceCheckpointResult, WorkspaceCheckpointSnapshot } from '@shared/types'
+import { Result } from '@velaros/core/result'
+import type { SystemCaptureWorkspaceCheckpointResult, WorkspaceCheckpointSnapshot } from '@velaros/core/types'
 import { rendererIpc } from '@/ipc'
 
 /**

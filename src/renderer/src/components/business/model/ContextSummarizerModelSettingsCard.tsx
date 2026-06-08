@@ -5,7 +5,7 @@ import { SettingsCard, SettingsRow } from '@velaros/ui/product/layout/Settings'
 import { type ChangeEvent, memo, type ReactElement, useCallback } from 'react'
 import { StyleUtils } from '@utils/style/style.utils'
 
-import type { ContextSummarizerProviderTarget } from '@shared/types'
+import type { ContextSummarizerProviderTarget } from '@velaros/core/types'
 
 import styles from '@/styles/components/business/model/EmbeddingModelSettingsCard.module.css'
 

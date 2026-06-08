@@ -155,6 +155,10 @@ interface QueryLoopToolRegistry<
   TContext extends QueryLoopToolContext,
 > extends AgentLoopToolRegistry<TContext> {
   names: string[]
+  estimateToolSerializedCharsByName?: (
+    toolContext: TContext,
+    allowedTools?: string[]
+  ) => Record<string, number>
   getDescriptor(toolName: string): LooseOptional<{ categoryId?: LooseOptional<ToolCategoryId> }>
 }
 
@@ -335,6 +339,7 @@ class QueryLoop<
 
     for (let turn = 1; ; turn++) {
       const allowedToolsForTurn = childCtx.getCurrentVisibleToolNames()
+      const toolSchemaChars = this.prepareToolSchemaChars(childCtx, allowedToolsForTurn)
       if (args.parentCtx.abortSignal.aborted) {
         throw new AppError('EXECUTION_ABORTED', '子 Agent 运行被终止。')
       }
@@ -374,7 +379,8 @@ class QueryLoop<
         roleRuntime.model,
         childCtx,
         allowedToolsForTurn,
-        roleRuntime.contextWindow
+        roleRuntime.contextWindow,
+        toolSchemaChars
       )
 
       // 语义摘要器：默认复用子 Agent 模型；设置页指定可用摘要模型时改用之，否则自动 fallback。
@@ -451,6 +457,7 @@ class QueryLoop<
             history,
             contextWindow: roleRuntime.contextWindow,
             contextUsageOptions,
+            toolSchemaChars,
             toolContext: childCtx,
             allowedTools: allowedToolsForTurn,
             events: args.opts.events,
@@ -591,6 +598,29 @@ class QueryLoop<
         history.push(createInternalFollowUpMessage(reminder))
       }
     }
+  }
+
+  private prepareToolSchemaChars(
+    toolContext: TContext,
+    allowedTools: string[]
+  ): Readonly<Record<string, number>> | undefined {
+    const measured = this.toolRegistry.estimateToolSerializedCharsByName?.(
+      toolContext,
+      allowedTools
+    )
+    if (!measured) return undefined
+
+    if (
+      !allowedTools.every((toolName) =>
+        Object.prototype.hasOwnProperty.call(measured, toolName)
+      )
+    ) {
+      return undefined
+    }
+
+    return Object.fromEntries(
+      allowedTools.map((toolName) => [toolName, Math.max(0, measured[toolName] ?? 0)])
+    )
   }
 }
 

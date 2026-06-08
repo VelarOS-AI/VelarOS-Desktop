@@ -15,7 +15,7 @@ import { createSession } from '../../../renderer/src/hooks/chat/state/session/ch
 import {
   clearRestoredPendingInteraction,
   sessionNeedsPendingInteractionReconcile,
-} from '../../../renderer/src/hooks/chat/state/session/chatSessionPendingInteraction.pure'
+} from '../../../renderer/src/utils/chat/chatSessionPendingInteraction.utils'
 
 function createSessionWithStatus(
   status: ReturnType<typeof createRuntimeState>['status']

@@ -26,6 +26,7 @@ import type {
   ThinkingDepth,
   ToolCategoryId,
   ToolSurfaceProfileId,
+  TurnPlanningTelemetryPayload,
   WorkspaceVerificationRunResult,
   WorkspaceVerificationStatus,
 } from '@velaros/core/types'
@@ -72,6 +73,8 @@ interface CodingSessionTrackerOptions {
   toolSurfaceProfile?: ToolSurfaceProfileId
   runProfile?: RunProfileSelectionId
   activeToolCategories?: ToolCategoryId[]
+  toolNameLeaseTurns?: number
+  maxTurnPlanningSnapshots?: number
 }
 
 function normalizeWorkspaceRelativePathForTracker(raw: string): LooseOptional<string> {
@@ -98,6 +101,10 @@ function normalizeWorkspaceRelativePathForTracker(raw: string): LooseOptional<st
  * AgentRunner.sessionApprovalRegistry 在外层负责恢复/保存。
  */
 class CodingSessionTracker {
+  private static readonly DefaultToolNameLeaseTurns = 4
+  private static readonly DefaultMaxTurnPlanningSnapshots = 8
+  private static readonly MaxTurnPlanningTelemetryEntries = 8
+
   /** 当前编辑批次版本号；每次成功的 workspace-edit 工具结果 +1。 */
   private editVersion = 0
   /** 已检查（read/list/diff 等）至的编辑版本；用于判断是否需要 inspection reminder。 */
@@ -138,6 +145,13 @@ class CodingSessionTracker {
   private readonly activeToolCategories: Set<ToolCategoryId>
   private readonly budgetOverrideToolCategories = new Set<ToolCategoryId>()
   private readonly budgetOverrideToolNames = new Set<string>()
+  private readonly budgetOverrideToolNameTouchedAtTurn = new Map<string, number>()
+  private readonly toolNameLeaseTurns: number
+  private currentToolLeaseTurn = 0
+  private readonly turnPlanningSnapshots = new Map<string, unknown>()
+  private readonly maxTurnPlanningSnapshots: number
+  private lastTurnPlanningTelemetry: LooseOptional<TurnPlanningTelemetryPayload> = null
+  private readonly recentTurnPlanningTelemetry: TurnPlanningTelemetryPayload[] = []
   private readonly browserModeSuspendedToolCategories = new Set<ToolCategoryId>()
   private readonly pendingToolAllocatorRequests: ToolAllocatorRequest[] = []
   private readonly allowedToolCategories: LooseOptional<Set<ToolCategoryId>>
@@ -198,6 +212,17 @@ class CodingSessionTracker {
       'CodingSessionTracker.runProfile'
     )
     this.memoryAutonomyEnabled = !!options.memoryAutonomyEnabled
+    this.toolNameLeaseTurns = Math.max(
+      1,
+      Math.floor(options.toolNameLeaseTurns ?? CodingSessionTracker.DefaultToolNameLeaseTurns)
+    )
+    this.maxTurnPlanningSnapshots = Math.max(
+      1,
+      Math.floor(
+        options.maxTurnPlanningSnapshots ??
+          CodingSessionTracker.DefaultMaxTurnPlanningSnapshots
+      )
+    )
     this.allowedToolCategories = options.allowedToolCategories
       ? new Set(options.allowedToolCategories)
       : null
@@ -500,6 +525,9 @@ class CodingSessionTracker {
   public recordToolResult(toolName: string, result: unknown): void {
     // 工作集计数：无论结果是否“有效编辑”，工具被实际调用就记一次热度。
     this.toolUsageCounts.set(toolName, (this.toolUsageCounts.get(toolName) ?? 0) + 1)
+    if (this.budgetOverrideToolNames.has(toolName)) {
+      this.budgetOverrideToolNameTouchedAtTurn.set(toolName, this.currentToolLeaseTurn)
+    }
 
     if (this.editResultHelper.isSkippedOrUnchangedResult(result)) return
 
@@ -834,6 +862,7 @@ class CodingSessionTracker {
       this.budgetOverrideToolCategories.delete(categoryId)
       this.toolCategoryToolNames[categoryId]?.forEach((toolName) => {
         this.budgetOverrideToolNames.delete(toolName)
+        this.budgetOverrideToolNameTouchedAtTurn.delete(toolName)
       })
     }
 
@@ -845,6 +874,7 @@ class CodingSessionTracker {
       const normalized = toolName.trim()
       if (normalized) {
         this.budgetOverrideToolNames.add(normalized)
+        this.budgetOverrideToolNameTouchedAtTurn.set(normalized, this.currentToolLeaseTurn)
       }
     })
 
@@ -856,11 +886,105 @@ class CodingSessionTracker {
       const normalized = toolName.trim()
       if (normalized) {
         this.budgetOverrideToolNames.delete(normalized)
+        this.budgetOverrideToolNameTouchedAtTurn.delete(normalized)
         this.reportedEvictedPageInTools.delete(normalized)
       }
     })
 
     return this.getBudgetOverrideToolNames()
+  }
+
+  public pruneExpiredToolNameLeases(turn: number): string[] {
+    const normalizedTurn = isFiniteNumber(turn) ? Math.max(0, Math.floor(turn)) : 0
+    this.currentToolLeaseTurn = normalizedTurn
+    const expired: string[] = []
+
+    for (const toolName of [...this.budgetOverrideToolNames]) {
+      const touchedTurn = this.budgetOverrideToolNameTouchedAtTurn.get(toolName)
+      if (!isFiniteNumber(touchedTurn)) {
+        this.budgetOverrideToolNameTouchedAtTurn.set(toolName, normalizedTurn)
+        continue
+      }
+
+      if (normalizedTurn - touchedTurn < this.toolNameLeaseTurns) {
+        continue
+      }
+
+      this.budgetOverrideToolNames.delete(toolName)
+      this.budgetOverrideToolNameTouchedAtTurn.delete(toolName)
+      this.reportedEvictedPageInTools.delete(toolName)
+      expired.push(toolName)
+    }
+
+    return expired
+  }
+
+  public getTurnPlanningSnapshot<TSnapshot = unknown>(signature: string): Nullable<TSnapshot> {
+    if (!signature) return null
+    if (!this.turnPlanningSnapshots.has(signature)) return null
+    const snapshot = this.turnPlanningSnapshots.get(signature) as TSnapshot
+    this.turnPlanningSnapshots.delete(signature)
+    this.turnPlanningSnapshots.set(signature, snapshot)
+    return snapshot
+  }
+
+  public setTurnPlanningSnapshot(signature: string, snapshot: unknown): void {
+    if (!signature) return
+    if (this.turnPlanningSnapshots.has(signature)) {
+      this.turnPlanningSnapshots.delete(signature)
+    }
+    this.turnPlanningSnapshots.set(signature, snapshot)
+    while (this.turnPlanningSnapshots.size > this.maxTurnPlanningSnapshots) {
+      const oldest = this.turnPlanningSnapshots.keys().next().value
+      if (!isString(oldest)) break
+      this.turnPlanningSnapshots.delete(oldest)
+    }
+  }
+
+  public recordTurnPlanningTelemetry(entry: TurnPlanningTelemetryPayload): void {
+    const snapshot = {
+      ...entry,
+      expiredToolNameLeases: [...entry.expiredToolNameLeases],
+      categorySummary: entry.categorySummary.map((category) => ({
+        id: category.id,
+        toolCount: category.toolCount,
+      })),
+    }
+    this.lastTurnPlanningTelemetry = snapshot
+    this.recentTurnPlanningTelemetry.push(snapshot)
+    while (
+      this.recentTurnPlanningTelemetry.length >
+      CodingSessionTracker.MaxTurnPlanningTelemetryEntries
+    ) {
+      this.recentTurnPlanningTelemetry.shift()
+    }
+  }
+
+  public getLastTurnPlanningTelemetry(): Nullable<TurnPlanningTelemetryPayload> {
+    return this.lastTurnPlanningTelemetry
+      ? {
+          ...this.lastTurnPlanningTelemetry,
+          expiredToolNameLeases: [...this.lastTurnPlanningTelemetry.expiredToolNameLeases],
+          categorySummary: this.lastTurnPlanningTelemetry.categorySummary.map((category) => ({
+            id: category.id,
+            toolCount: category.toolCount,
+          })),
+        }
+      : null
+  }
+
+  public getToolSchemaBudgetScale(): number {
+    let consecutivePressureTurns = 0
+
+    for (let index = this.recentTurnPlanningTelemetry.length - 1; index >= 0; index -= 1) {
+      const entry = this.recentTurnPlanningTelemetry[index]
+      if (!entry || entry.droppedToolCount <= 0) break
+      consecutivePressureTurns += 1
+    }
+
+    if (consecutivePressureTurns >= 4) return 0.7
+    if (consecutivePressureTurns >= 2) return 0.85
+    return 1
   }
 
   public enqueueToolAllocatorRequest(request: ToolAllocatorRequest): number {

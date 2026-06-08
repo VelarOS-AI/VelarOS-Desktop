@@ -2,9 +2,9 @@ import {
   DefaultSessionAutoMemoryEnabled,
   DefaultSessionPermissionApprovalMode,
   DefaultSystemConfig,
-} from '@shared/constants/config'
-import { DefaultRunProfileSelectionId } from '@shared/constants/runProfiles'
-import { DefaultToolSurfaceProfileId } from '@shared/constants/toolSurfaceProfiles'
+} from '@velaros/core/constants/config'
+import { DefaultRunProfileSelectionId } from '@velaros/core/constants/runProfiles'
+import { DefaultToolSurfaceProfileId } from '@velaros/core/constants/toolSurfaceProfiles'
 import type {
   ChatMessage,
   ChatProviderId,
@@ -14,7 +14,7 @@ import type {
   ThinkingBlock,
   ThinkingDepth,
   ToolSurfaceProfileId,
-} from '@shared/types'
+} from '@velaros/core/types'
 import type { ChatRuntimeState, ChatSession, ChatSessionKind } from '@hooks/chat'
 
 import { createCheckpointTimeline } from './conversationCheckpoints.pure'

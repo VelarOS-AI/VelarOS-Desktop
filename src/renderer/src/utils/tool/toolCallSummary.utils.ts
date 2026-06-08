@@ -5,8 +5,8 @@ import {
   readStringArray,
 } from '@utils'
 
-import type { AppLocale, ToolCallBlock, ToolCategoryId } from '@shared/types'
-import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+import type { AppLocale, ToolCallBlock, ToolCategoryId } from '@velaros/core/types'
+import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 import { translateMessage } from '@/i18n'
 
 import {

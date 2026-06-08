@@ -2,15 +2,15 @@ import type { ModelMessage } from 'ai'
 
 import type { ExecutionRecords, ExecutionStore, SourceSessionGuard } from '@velaros/agent-runtime'
 
-import { AppError } from '@shared/error'
-import type { Logger } from '@shared/logger'
+import { AppError } from '@velaros/core/error'
+import type { Logger } from '@velaros/core/logger'
 import type {
   AgentEvent,
   ExecutionRecord,
   StreamStatePayload,
   ToolExecutionApi,
-} from '@shared/types'
-import { ChatRuntimeEvents } from '@shared/types'
+} from '@velaros/core/types'
+import { ChatRuntimeEvents } from '@velaros/core/types'
 
 import type { WorkspaceAgentSignalsCoordinator } from '../../workspace/domain'
 import type { ExecutionEventBus } from '../Events'

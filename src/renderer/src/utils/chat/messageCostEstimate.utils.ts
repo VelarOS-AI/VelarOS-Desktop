@@ -5,8 +5,8 @@ import type {
   ChatMessage,
   ChatProviderId,
   StreamUsageTelemetryPayload,
-} from '@shared/types'
-import { estimateContextUsage } from '@shared/utils/contextUsage'
+} from '@velaros/core/types'
+import { estimateContextUsage } from '@velaros/core/utils/contextUsage'
 import type { ChatTurnContextSnapshot } from '@hooks/chat'
 
 interface ModelTokenPrice {

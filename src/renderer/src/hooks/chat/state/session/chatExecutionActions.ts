@@ -1,9 +1,9 @@
-import type { ChatMessage } from '@shared/types'
+import type { ChatMessage } from '@velaros/core/types'
 import type { ChatSession } from '@hooks/chat'
 
 import { getRunMarkerTurnMeta } from '../stream/chatStreamRuntime.shared'
 
-import { clearRestoredPendingInteraction } from './chatSessionPendingInteraction.pure'
+import { clearRestoredPendingInteraction } from '@utils/chat/chatSessionPendingInteraction.utils'
 import {
   appendAssistantFeedbackMessage,
   appendTraceEvent,

@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react'
 
-import type { WorkspaceRootEntry } from '@shared/types'
+import type { WorkspaceRootEntry } from '@velaros/core/types'
 import type { ChatWorkerThread } from '@hooks/chat'
 import { ChatTranscript } from '@components/chat/conversation/layout/ChatTranscript'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'

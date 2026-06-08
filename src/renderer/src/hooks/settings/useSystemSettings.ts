@@ -5,14 +5,14 @@ import {
   SystemDefaultEditorSystemId,
 } from '@shared/constants/defaultEditor'
 import { getSystemDefaultEditorIconDataUrl } from '@shared/constants/defaultEditorIcons'
-import { AppError } from '@shared/error'
-import { Result } from '@shared/result'
+import { AppError } from '@velaros/core/error'
+import { Result } from '@velaros/core/result'
 import type {
   AppLocale,
   AutoVerificationMode,
   SystemDefaultEditorId,
   SystemDefaultEditorOption,
-} from '@shared/types'
+} from '@velaros/core/types'
 import type {
   DefaultEditorSelectOption,
   ProjectDiscoveryRootItem,

@@ -47,7 +47,7 @@ import type {
   WorkspaceReadFileResult,
   WorkspaceWriteFileOptions,
   WorkspaceWriteFileResult,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 /**
  * 工具侧看到的浏览器能力。

@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { mapBranchTimelineLatestFirst } from '../../../renderer/src/components/chat/ChatBranchControl.pure'
+import { mapBranchTimelineLatestFirst } from '../../../renderer/src/utils/chat/chatBranchControl.utils'
 
 test('branch timeline maps checkpoints latest-first without mutating source order', () => {
   const checkpoints = [{ id: 'old' }, { id: 'middle' }, { id: 'latest' }]

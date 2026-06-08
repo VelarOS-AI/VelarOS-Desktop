@@ -1,6 +1,6 @@
 import type { ModelMessage } from 'ai'
 
-import type { AgentConfig, ExecutionRecord } from '@shared/types'
+import type { AgentConfig, ExecutionRecord } from '@velaros/core/types'
 
 import type { AgentRunner } from '../agent/AgentRunner'
 

@@ -3,7 +3,7 @@ import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
 import { QuestionMarkIcon } from '@phosphor-icons/react'
 import type { ReactElement, ReactNode } from 'react'
 
-import type { BrowserControlMode } from '@shared/types'
+import type { BrowserControlMode } from '@velaros/core/types'
 import type { MessageKey } from '@/i18n'
 
 import styles from '@/styles/components/chat/composer/ChatInput.module.css'

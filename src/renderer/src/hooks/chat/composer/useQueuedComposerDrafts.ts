@@ -8,7 +8,7 @@ import type {
   ChatPromptFeatureId,
   CodingOrchestratorMode,
   RunProfileSelectionId,
-} from '@shared/types'
+} from '@velaros/core/types'
 import type { ChatInputQueuedDraft } from '@components/chat/composer/chatInputTypes'
 import { useLatest } from '@hooks/generic'
 import { clampChatComposerInput } from '@utils/chat/chatComposerLimits'

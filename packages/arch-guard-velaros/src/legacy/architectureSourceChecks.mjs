@@ -39,7 +39,6 @@ import {
   ALLOWED_NON_INDEX_REEXPORT_SHIMS,
   CANONICAL_CORE_DIRECT_IMPORTS,
   FORBIDDEN_EXTERNAL_IMPORTS,
-  SHARED_CORE_COMPATIBILITY_REEXPORTS,
   STABLE_MESSAGING_HOOK_PATTERN,
 } from './architecturePolicies.mjs'
 
@@ -134,11 +133,6 @@ function checkNonIndexReExportShims(file, source, report) {
 
   const relativeFile = normalizePathSeparators(relative(ROOT_DIR, file))
   if (ALLOWED_NON_INDEX_REEXPORT_SHIMS.has(relativeFile)) return
-
-  if (
-    relativeFile.startsWith('src/shared/') &&
-    SHARED_CORE_COMPATIBILITY_REEXPORTS.has(relativeFile.slice('src/shared/'.length))
-  ) return
 
   if (!isPureReExportSource(source)) return
 

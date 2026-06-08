@@ -5,7 +5,7 @@ import type {
   WorkspaceGitLineStats,
   WorkspaceGitLogEntry,
   WorkspaceGitStatusResult,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 // diff 默认只返回前 20k 字符，防止大型变更把响应撑得过长。
 const DEFAULT_GIT_DIFF_MAX_CHARS = 20_000

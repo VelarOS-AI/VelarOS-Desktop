@@ -1,9 +1,9 @@
-import { readFile, stat } from 'node:fs/promises'
+import { readFile, stat, writeFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 
 import type { ElectronBrowserRuntime } from '@velaros/browser-runtime'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 import {
   type AppLocale,
   type BrowserPageNavigationResult,
@@ -32,6 +32,8 @@ import {
   type SystemFileChangeRequest,
   type SystemLocalAttachmentFileRequest,
   type SystemLocalAttachmentFileResult,
+  type SystemLocalAttachmentFileWriteRequest,
+  type SystemLocalAttachmentFileWriteResult,
   type SystemOpenPathResult,
   type SystemOverview,
   type SystemPathActionRequest,
@@ -65,7 +67,7 @@ import {
   type SystemWorkspaceRootMutationRequest,
   type WorkspaceGitRemoteAction,
   type WorkspaceGitRemoteActionOptions,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import type { ConfigService } from '../../config/Service'
 import { type WorkspaceDomainService, type WorkspaceRootService } from '../../workspace/domain'
@@ -301,6 +303,53 @@ class SystemService {
       size: stats.size,
       lastModified: stats.mtimeMs,
       data: new Uint8Array(data),
+    }
+  }
+
+  public async writeLocalAttachmentFile(
+    request: SystemLocalAttachmentFileWriteRequest
+  ): Promise<SystemLocalAttachmentFileWriteResult> {
+    const filePath = request.path.trim()
+
+    if (!filePath) {
+      throw new AppError('VALIDATION', '附件文件路径不能为空。')
+    }
+
+    const stats = await stat(filePath).catch((error: any) => {
+      throw new AppError('NOT_FOUND', '找不到目标文件。', error, { path: filePath })
+    })
+
+    if (!stats.isFile()) {
+      throw new AppError('VALIDATION', '附件路径必须指向文件。', undefined, { path: filePath })
+    }
+
+    if (Number.isFinite(request.expectedSize) && request.expectedSize !== stats.size) {
+      throw new AppError('VALIDATION', '文件大小已变化，无法保存。', undefined, {
+        path: filePath,
+        expectedSize: request.expectedSize,
+        actualSize: stats.size,
+      })
+    }
+
+    if (
+      Number.isFinite(request.expectedLastModified) &&
+      Math.abs((request.expectedLastModified as number) - stats.mtimeMs) >
+        LocalAttachmentMtimeToleranceMs
+    ) {
+      throw new AppError('VALIDATION', '文件修改时间已变化，无法保存。', undefined, {
+        path: filePath,
+        expectedLastModified: request.expectedLastModified,
+        actualLastModified: stats.mtimeMs,
+      })
+    }
+
+    await writeFile(filePath, request.content, 'utf8')
+    const nextStats = await stat(filePath)
+
+    return {
+      path: filePath,
+      size: nextStats.size,
+      lastModified: nextStats.mtimeMs,
     }
   }
 

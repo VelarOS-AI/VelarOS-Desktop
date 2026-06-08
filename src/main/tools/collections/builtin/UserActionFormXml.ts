@@ -7,7 +7,7 @@ import type {
   UserActionFormFieldType,
   UserActionFormOption,
   UserActionFormValue,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 type ParseUserActionFormXmlResult =
   | {

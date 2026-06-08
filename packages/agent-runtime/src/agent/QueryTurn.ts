@@ -52,7 +52,11 @@ type QueryTurnToolContext = ToolExecutionPolicyContext &
 interface QueryTurnToolRegistry<
   TToolContext extends QueryTurnToolContext = QueryTurnToolContext,
 > extends ToolExecutionPolicyRegistry {
-  toAiTools(toolContext: TToolContext, allowList: string[]): ToolSet
+  toAiTools(
+    toolContext: TToolContext,
+    allowList: string[],
+    options?: { toolSchemaChars?: Readonly<Record<string, number>> }
+  ): ToolSet
   estimateToolSerializedCharsByName?: (
     toolContext: TToolContext,
     allowedTools?: string[]
@@ -84,6 +88,7 @@ export interface ExecuteQueryTurnArgs<
   history: ModelMessage[]
   contextWindow?: LooseOptional<number>
   contextUsageOptions?: EstimateContextUsageOptions
+  toolSchemaChars?: Readonly<Record<string, number>>
   toolContext: TToolContext
   allowedTools: string[]
   events?: QueryTurnEvents
@@ -169,13 +174,20 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
         null,
         buildModelHistorySanitizeOptions(args.toolContext)
       )
-      const aiTools = this.toolRegistry.toAiTools(args.toolContext, args.allowedTools)
+      const aiTools = this.toolRegistry.toAiTools(args.toolContext, args.allowedTools, {
+        toolSchemaChars: args.toolSchemaChars,
+      })
       const toolPayloadRefsByToolCallId = await this.buildToolPayloadRefs(args.toolContext, providerMessages)
       const compiledRequest = this.requestCompiler.compile({
         model: args.model,
         systemPrompt: args.systemPrompt,
         messages: providerMessages,
-        toolSchemaChars: this.resolveToolSchemaChars(args.toolContext, args.allowedTools, aiTools),
+        toolSchemaChars: this.resolveToolSchemaChars(
+          args.toolContext,
+          args.allowedTools,
+          aiTools,
+          args.toolSchemaChars
+        ),
         toolPayloadRefsByToolCallId,
         toolPayloadReferenceBudgetChars: 8_000,
         contextWindow: args.contextWindow ?? args.contextUsageOptions?.contextWindow,
@@ -452,8 +464,23 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
   private resolveToolSchemaChars(
     toolContext: TToolContext,
     allowedTools: string[],
-    tools: ToolSet
+    tools: ToolSet,
+    preparedToolSchemaChars?: Readonly<Record<string, number>>
   ): Record<string, number> {
+    if (
+      preparedToolSchemaChars &&
+      allowedTools.every((toolName) =>
+        Object.prototype.hasOwnProperty.call(preparedToolSchemaChars, toolName)
+      )
+    ) {
+      return Object.fromEntries(
+        allowedTools.map((toolName) => [
+          toolName,
+          Math.max(0, preparedToolSchemaChars[toolName] ?? 0),
+        ])
+      )
+    }
+
     const measured = this.toolRegistry.estimateToolSerializedCharsByName?.(toolContext, allowedTools)
 
     if (measured) return measured

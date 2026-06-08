@@ -5,7 +5,7 @@ import type {
   DevWorkbenchRunRecord,
   DevWorkbenchRunStatus,
   DevWorkbenchSnapshot,
-} from '@shared/types'
+} from '@velaros/core/types'
 import { rendererIpc } from '@/ipc'
 
 import {

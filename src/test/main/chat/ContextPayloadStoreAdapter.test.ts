@@ -11,7 +11,7 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import { ChatContextPayloadStoreAdapter } from '../../../main/storage/chat/ContextPayloadStoreAdapter'
-import type { ChatSessionWorkspacePayloadSnapshot } from '../../../shared/types'
+import type { ChatSessionWorkspacePayloadSnapshot } from '@velaros/core/types'
 
 type BatchContextPayloadStore = ChatContextPayloadStoreAdapter & {
   findManyByHash?: (

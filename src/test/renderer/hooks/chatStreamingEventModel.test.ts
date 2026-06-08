@@ -10,16 +10,18 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import { ChatStreamConsumer } from '@velaros/core/chat-stream'
 import {
   isTerminalStreamEvent,
   readEnabledPromptFeatures,
+  shouldDropLateStreamInput,
   shouldRecoverStoppedSessionForStreamEvent,
   shouldRecoverStreamSnapshot,
-  shouldReleaseLocalInterruptForStreamEvent,
+  shouldRecoverStreamingAfterDisconnect,
   shouldSyncRuntimeModelToSession,
 } from '../../../renderer/src/hooks/chat/runtime/models/chatStreamingEventModel'
-import { AirJellyAutoModelId } from '../../../shared/constants/modelCatalog'
-import type { ChatStreamEvent, StreamTurnContextPayload } from '../../../shared/types'
+import { AirJellyAutoModelId } from '@velaros/core/constants/modelCatalog'
+import type { ChatStreamEvent, StreamTurnContextPayload } from '@velaros/core/types'
 
 type RuntimeModel = NonNullable<StreamTurnContextPayload['roleRuntimeModel']>
 
@@ -128,26 +130,28 @@ test('stream event model does not recover stopped sessions for terminal events',
   )
 })
 
-test('stream event model keeps local stop protection until the stream end marker', () => {
-  assert.equal(
-    shouldReleaseLocalInterruptForStreamEvent({
-      type: 'state',
-      payload: {
-        kind: 'aborted',
-        message: '用户停止了运行。',
-        code: 'EXECUTION_ABORTED',
-      },
-    }),
-    false
-  )
-  assert.equal(
-    shouldReleaseLocalInterruptForStreamEvent({
-      type: 'error',
-      payload: { code: 'UNKNOWN', message: 'failed' },
-    }),
-    false
-  )
-  assert.equal(shouldReleaseLocalInterruptForStreamEvent({ type: 'end' }), true)
+test('stream event model drops late input after user abort', () => {
+  const consumer = new ChatStreamConsumer('session-user-abort')
+  consumer.markUserAborted()
+
+  assert.equal(shouldDropLateStreamInput(consumer), true)
+  assert.equal(shouldRecoverStreamingAfterDisconnect(consumer), false)
+})
+
+test('stream event model allows disconnect recovery for active consumers', () => {
+  const consumer = new ChatStreamConsumer('session-reconnect')
+  consumer.prepareForStreamStart()
+
+  assert.equal(shouldDropLateStreamInput(consumer), false)
+  assert.equal(shouldRecoverStreamingAfterDisconnect(consumer), true)
+})
+
+test('stream event model blocks disconnect recovery after normal completion', () => {
+  const consumer = new ChatStreamConsumer('session-completed')
+  consumer.markTerminal('completed')
+
+  assert.equal(shouldDropLateStreamInput(consumer), false)
+  assert.equal(shouldRecoverStreamingAfterDisconnect(consumer), false)
 })
 
 test('stream event model still recovers active snapshots for reconnects', () => {
@@ -196,6 +200,26 @@ test('stream event model still recovers active snapshots for reconnects', () => 
         ],
       },
       false
+    ),
+    false
+  )
+})
+
+test('user abort blocks snapshot recovery even when snapshot includes stream end marker', () => {
+  assert.equal(
+    shouldRecoverStreamSnapshot(
+      {
+        isStreaming: true,
+        items: [
+          {
+            kind: 'event',
+            sequence: 1,
+            event: { type: 'state', payload: { kind: 'reconnecting', attempt: 1 } },
+          },
+          { kind: 'event', sequence: 2, event: { type: 'end' } },
+        ],
+      },
+      true
     ),
     false
   )

@@ -1,4 +1,4 @@
-import type { AppLocale, WorkspaceGitFileStatusEntry } from '@shared/types'
+import type { AppLocale, WorkspaceGitFileStatusEntry } from '@velaros/core/types'
 
 export type WorkbenchGitChangeGroupId = 'staged' | 'unstaged' | 'untracked'
 export type WorkbenchGitDecorationTone = 'added' | 'modified' | 'untracked'

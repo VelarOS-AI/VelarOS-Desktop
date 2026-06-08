@@ -6,8 +6,8 @@ import type {
   SystemEnvironmentCommandAvailability,
   SystemToolInstallSuggestion,
   SystemToolPromptHint,
-} from '@shared/types'
-import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+} from '@velaros/core/types'
+import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
 import { storagePathService } from '../../../storage/core/PathService'
 import { Singleton } from '../../../storage/core/Singleton'

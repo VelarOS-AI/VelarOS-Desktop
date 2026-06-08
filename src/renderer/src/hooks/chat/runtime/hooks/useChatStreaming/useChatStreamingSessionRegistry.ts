@@ -1,4 +1,4 @@
-import type { SerializedMessage } from '@shared/types'
+import type { SerializedMessage } from '@velaros/core/types'
 import { useMemoizedFn } from '@hooks/ahooks'
 import { isAwaitingInteractionRunStatus } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 import {
@@ -72,15 +72,17 @@ export function useChatStreamingSessionRegistry({
     const consumer = getChatStreamConsumer(sessionId)
 
     if (streaming) {
-      s.locallyInterruptedSessionIds.delete(sessionId)
       consumer.activate()
       return
     }
 
-    consumer.markTerminal()
+    consumer.markTerminal('completed')
   })
 
   const markSessionRecoveredStreaming = useMemoizedFn((sessionId: string): void => {
+    const consumer = getChatStreamConsumer(sessionId)
+    if (!consumer.mayRecoverFromDisconnect) return
+
     markSessionStreaming(sessionId, true)
     updateSession(sessionId, (session) => {
       if (session.isStreaming && session.runtime.status !== 'idle') return session

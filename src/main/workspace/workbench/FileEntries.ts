@@ -5,8 +5,8 @@ import {
   shouldSkipWorkspaceToolDirectory,
   WorkspaceInternalDirectoryNameSet,
   WorkspaceInternalEntryNameSet,
-} from '@shared/constants/workspaceVisibility'
-import type { WorkbenchDirectoryEntry } from '@shared/types'
+} from '@velaros/core/constants/workspaceVisibility'
+import type { WorkbenchDirectoryEntry } from '@velaros/core/types'
 
 import type { PathResolver } from './PathResolver'
 

@@ -3,8 +3,8 @@ import { join } from 'node:path'
 
 import { execa } from 'execa'
 
-import { AppError } from '@shared/error'
-import type { WorkspaceGitRemoteActionOptions } from '@shared/types'
+import { AppError } from '@velaros/core/error'
+import type { WorkspaceGitRemoteActionOptions } from '@velaros/core/types'
 
 import { shellEnvService } from '../../../storage/core/ShellEnv'
 import type { WorkspacePaths } from '../../Paths'

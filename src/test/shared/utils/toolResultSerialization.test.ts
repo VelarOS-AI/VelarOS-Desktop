@@ -15,7 +15,7 @@ import {
   extractSerializationHintsFromToolInput,
   ModelToolResultMaxSerializedLength,
   serializeToolResultForModel,
-} from '../../../shared/utils/toolResultSerialization'
+} from '@velaros/core/utils/toolResultSerialization'
 
 test('serializeToolResultForModel caps large model payloads when no hints provided', () => {
   const serialized = serializeToolResultForModel({

@@ -15,7 +15,7 @@ import { ToolExecutionPolicy } from '@velaros/agent-runtime'
 import { structureToolDescriptionForModel as toolDescription } from '../../../main/tools/ToolDescription'
 import { ToolRegistry } from '../../../main/tools/ToolRegistry'
 import type { ToolContext, VelaTool } from '../../../main/tools/ToolTypes'
-import type { ToolCategoryId, ToolSurfaceProfileId } from '../../../shared/types'
+import type { ToolCategoryId, ToolSurfaceProfileId } from '@velaros/core/types'
 
 Reflect.set(globalThis, 'Log', {
   tag: (scope: string) => ({

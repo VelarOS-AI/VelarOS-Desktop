@@ -4,11 +4,11 @@ import {
   createContextPayloadRef,
 } from '@velaros/agent-runtime'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 import type {
   ChatSessionWorkspacePayloadSnapshot,
   ChatSessionWorkspaceToolResultPayload,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import type { ChatPayloadStore } from './PayloadStore'
 

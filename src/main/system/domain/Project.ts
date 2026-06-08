@@ -20,7 +20,7 @@ import type {
   SystemRecentProjectEntry,
   WorkspaceGitFileStatusEntry,
   WorkspaceGitStatusResult,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import type { ConfigStore } from '../../config/Store'
 import type { WorkspaceDomainService, WorkspaceRootService } from '../../workspace/domain'

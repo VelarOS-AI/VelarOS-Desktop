@@ -1,6 +1,6 @@
 import type { CodeIntelligenceErrorCode } from '@velaros/core/types/codeIntelligence'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 
 export function codeIntelligenceError(
   code: CodeIntelligenceErrorCode,

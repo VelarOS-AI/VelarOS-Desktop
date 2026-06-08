@@ -13,7 +13,7 @@ import {
 } from '@hooks/chat/state/session/sessionBranchTree.pure'
 import { buildStructureTreeLayout } from '@/components/tree/structureTreeLayout.pure'
 
-import { shouldShowBranchControl } from '@/components/chat/ChatBranchControl.pure'
+import { shouldShowBranchControl } from '@utils/chat/chatBranchControl.utils'
 
 export type NamePromptState =
   | { kind: 'create'; sourceBranchId: string }

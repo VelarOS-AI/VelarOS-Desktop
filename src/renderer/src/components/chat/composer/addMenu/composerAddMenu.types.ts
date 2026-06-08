@@ -3,7 +3,7 @@ import type {
   ChatPromptFeatureId,
   RunProfileSelectionId,
   SessionPermissionApprovalMode,
-} from '@shared/types'
+} from '@velaros/core/types'
 import type { MessageKey } from '@/i18n'
 
 import type {

@@ -1,4 +1,4 @@
-import type { AppLocale } from '@shared/types'
+import type { AppLocale } from '@velaros/core/types'
 import type { ComponentLibraryEntry, ComponentLibrarySection } from '@/features/componentLibrary/models/componentLibraryTypes'
 import type { ComponentLibraryTranslate } from '@/features/componentLibrary/page/componentLibraryPageTypes'
 import type { MessageKey } from '@/i18n'

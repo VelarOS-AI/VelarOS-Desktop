@@ -21,6 +21,35 @@ function descriptor(name: string, categoryId: ToolCategoryId): ToolDescriptor {
   }
 }
 
+type CountedArrayMethod = 'map' | 'filter' | 'flatMap'
+
+function countArrayHelperCalls<T>(
+  array: T[],
+  methods: readonly CountedArrayMethod[]
+): Record<CountedArrayMethod, number> {
+  const counters: Record<CountedArrayMethod, number> = {
+    map: 0,
+    filter: 0,
+    flatMap: 0,
+  }
+
+  for (const method of methods) {
+    const original = Array.prototype[method] as unknown as (
+      this: T[],
+      ...args: unknown[]
+    ) => unknown
+    Object.defineProperty(array, method, {
+      configurable: true,
+      value: function countedArrayHelper(this: T[], ...args: unknown[]) {
+        counters[method] += 1
+        return original.apply(this, args)
+      },
+    })
+  }
+
+  return counters
+}
+
 const runtimeToolCategories = [
   {
     category: { id: 'general' as ToolCategoryId },
@@ -263,6 +292,174 @@ test('allocator filters hidden tool-space methods out of custom baselines', asyn
 
   assert.deepEqual(plan.baselineToolNames, ['tool_request'])
   assert.deepEqual(plan.grantedToolNames, ['tool_request'])
+})
+
+test('allocator skips advisor catalog construction when no advisor is configured', async () => {
+  const allocator = new SessionToolAllocator()
+  const catalogOnlyCategories = [
+    {
+      category: { id: 'browser' as ToolCategoryId },
+      get tools(): ToolDescriptor[] {
+        throw new Error('catalog-only tools should not be read without an advisor')
+      },
+    },
+  ]
+
+  const plan = await allocator.plan({
+    turn: 1,
+    latestUserText: '读取工作区文件',
+    requests: [
+      {
+        intent: 'Need workspace inspection',
+        operations: ['read'],
+        reason: 'User asked to inspect code',
+      },
+    ],
+    runtimeToolCategories,
+    catalogToolCategories: catalogOnlyCategories,
+    enabledToolCategoryIds: ['general'],
+    allowedToolCategoryIds: ['general', 'workspace-inspect', 'workspace-edit', 'web'],
+    hasWorkspaceRoot: true,
+  })
+
+  assert.deepEqual(plan.grantedCategoryIds, ['workspace-inspect'])
+  assert.ok(plan.grantedToolNames.includes('velaros_workspace_read'))
+  assert.deepEqual(plan.advisor, { called: false })
+})
+
+test('allocator derives runtime indexes without repeated array helpers', async () => {
+  const allocator = new SessionToolAllocator()
+  const countedRuntimeToolCategories = [
+    {
+      category: { id: 'general' as ToolCategoryId },
+      tools: [
+        descriptor('tool_request', 'general'),
+        descriptor('tool_list_names', 'general'),
+        descriptor('tool_read', 'general'),
+      ],
+    },
+    {
+      category: { id: 'workspace-inspect' as ToolCategoryId },
+      tools: [descriptor('velaros_workspace_read', 'workspace-inspect')],
+    },
+    {
+      category: { id: 'workspace-edit' as ToolCategoryId },
+      tools: [descriptor('velaros_workspace_apply_edit', 'workspace-edit')],
+    },
+  ]
+  const runtimeCategoryHelperCalls = countArrayHelperCalls(countedRuntimeToolCategories, [
+    'map',
+    'filter',
+    'flatMap',
+  ])
+  const runtimeToolHelperCalls: Array<Record<CountedArrayMethod, number>> = []
+  for (const entry of countedRuntimeToolCategories) {
+    runtimeToolHelperCalls.push(countArrayHelperCalls(entry.tools, ['map', 'filter']))
+  }
+
+  const plan = await allocator.plan({
+    turn: 1,
+    latestUserText: '读取并修改工作区文件',
+    requests: [
+      {
+        intent: 'Need to inspect and edit workspace files',
+        operations: ['read', 'edit'],
+        reason: 'User asked for a code change',
+      },
+    ],
+    runtimeToolCategories: countedRuntimeToolCategories,
+    enabledToolCategoryIds: ['general'],
+    allowedToolCategoryIds: ['general', 'workspace-inspect', 'workspace-edit'],
+    hasWorkspaceRoot: true,
+  })
+
+  assert.deepEqual(plan.grantedCategoryIds, ['workspace-inspect', 'workspace-edit'])
+  assert.ok(plan.grantedToolNames.includes('velaros_workspace_read'))
+  assert.ok(plan.grantedToolNames.includes('velaros_workspace_apply_edit'))
+  assert.deepEqual(runtimeCategoryHelperCalls, {
+    map: 0,
+    filter: 0,
+    flatMap: 0,
+  })
+  assert.equal(
+    runtimeToolHelperCalls.reduce(
+      (sum, counters) => sum + counters.map + counters.filter,
+      0
+    ),
+    0
+  )
+})
+
+test('allocator builds advisor catalog indexes without repeated array helpers', async () => {
+  const countedCatalogCategories = [
+    {
+      category: { id: 'general' as ToolCategoryId },
+      tools: [
+        descriptor('tool_request', 'general'),
+        descriptor('tool_read', 'general'),
+        descriptor('tool_reflect', 'general'),
+      ],
+    },
+    {
+      category: { id: 'web' as ToolCategoryId },
+      tools: [descriptor('web_search', 'web')],
+    },
+  ]
+  const catalogCategoryHelperCalls = countArrayHelperCalls(countedCatalogCategories, [
+    'map',
+    'filter',
+    'flatMap',
+  ])
+  const catalogToolHelperCalls: Array<Record<CountedArrayMethod, number>> = []
+  for (const entry of countedCatalogCategories) {
+    catalogToolHelperCalls.push(countArrayHelperCalls(entry.tools, ['map', 'filter']))
+  }
+  const allocator = new SessionToolAllocator({
+    advisor: (input) => {
+      assert.deepEqual(
+        input.catalog.categories.map((category) => category.id),
+        ['general', 'web']
+      )
+      assert.deepEqual(
+        input.catalog.categories[0].toolNames,
+        ['tool_request']
+      )
+      assert.deepEqual(
+        input.catalog.tools.map((tool) => tool.name),
+        ['tool_request', 'web_search']
+      )
+      return {
+        grantedCategoryIds: ['web'],
+        grantedToolNames: ['web_search'],
+        message: 'advisor granted web',
+      }
+    },
+  })
+
+  const plan = await allocator.plan({
+    turn: 1,
+    latestUserText: '查一下资料',
+    requests: [],
+    runtimeToolCategories: countedCatalogCategories,
+    enabledToolCategoryIds: ['general'],
+    allowedToolCategoryIds: ['general', 'web'],
+    hasWorkspaceRoot: true,
+  })
+
+  assert.deepEqual(plan.grantedCategoryIds, ['web'])
+  assert.ok(plan.grantedToolNames.includes('web_search'))
+  assert.deepEqual(catalogCategoryHelperCalls, {
+    map: 0,
+    filter: 0,
+    flatMap: 0,
+  })
+  assert.equal(
+    catalogToolHelperCalls.reduce(
+      (sum, counters) => sum + counters.map + counters.filter,
+      0
+    ),
+    0
+  )
 })
 
 test('allocator records advisor fallback message for structured non-Error throws', async () => {

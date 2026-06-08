@@ -1,6 +1,6 @@
 import { app } from 'electron'
 
-import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
 interface MainProcessLifecycleOptions {
   /** 退出前释放业务资源（服务、会话等）。 */

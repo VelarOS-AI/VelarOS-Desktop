@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 
-import type { WorkbenchRunCommandResult } from '@shared/types'
+import type { WorkbenchRunCommandResult } from '@velaros/core/types'
 import type {
   WorkbenchRunOutputLine,
   WorkbenchTerminalSessionView,

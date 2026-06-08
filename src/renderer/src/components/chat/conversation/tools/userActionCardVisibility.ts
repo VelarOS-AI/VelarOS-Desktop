@@ -1,7 +1,7 @@
-import type { UserActionCard } from '@shared/types'
+import type { UserActionCard } from '@velaros/core/types'
 
-import { shouldHideConsumedUserActionCard } from './userActionCardConsumedDisplay.pure'
-import { isUserActionCardConsumed } from './userActionCardConsumption.pure'
+import { shouldHideConsumedUserActionCard } from '@utils/chat/userActionCard.utils'
+import { isUserActionCardConsumed } from '@utils/chat/userActionCard.utils'
 
 function shouldRenderUserActionCard(
   card: UserActionCard,

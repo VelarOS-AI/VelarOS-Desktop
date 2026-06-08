@@ -8,12 +8,12 @@ import {
   shouldSkipWorkspaceToolDirectory,
   WorkspaceInternalDirectoryNameSet,
   WorkspaceInternalEntryNameSet,
-} from '@shared/constants/workspaceVisibility'
-import { AppError } from '@shared/error'
+} from '@velaros/core/constants/workspaceVisibility'
+import { AppError } from '@velaros/core/error'
 import {
   getRelativePathInsideRoot,
   toPortableRelativePath,
-} from '@shared/utils/PathContainmentHelper'
+} from '@velaros/core/utils/PathContainmentHelper'
 
 interface ResolvedPath {
   requestedPath: string

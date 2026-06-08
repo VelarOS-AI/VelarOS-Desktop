@@ -1,5 +1,5 @@
-import { AppError } from '@shared/error'
-import type { AppLocale, ChatMessage } from '@shared/types'
+import { AppError } from '@velaros/core/error'
+import type { AppLocale, ChatMessage } from '@velaros/core/types'
 import { useMemoizedFn } from '@hooks/ahooks'
 import {
   deleteMemoriesAfterCheckpoint,

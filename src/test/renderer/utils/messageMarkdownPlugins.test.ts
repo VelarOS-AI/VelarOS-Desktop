@@ -88,6 +88,33 @@ test('renderer markdown guards currency dollars without disabling inline formula
   )
 })
 
+test('renderer markdown auto-fences unfenced directory tree blocks', async () => {
+  const module =
+    (await import('../../../renderer/src/utils/markdown/streamdownMarkdownSource.utils')) as Record<
+      string,
+      unknown
+    >
+  const prepareText = module.prepareStreamdownMarkdownText as
+    | ((markdown: string) => string)
+    | undefined
+
+  assert.equal(typeof prepareText, 'function')
+  assert.equal(
+    prepareText?.(
+      '三、Monorepo 包结构\n\nVelarOS-Desktop/\n├── apps/\n│   └── desktop/\n├── packages/\n│   └── core/'
+    ),
+    '三、Monorepo 包结构\n\n```\nVelarOS-Desktop/\n├── apps/\n│   └── desktop/\n├── packages/\n│   └── core/\n```'
+  )
+  assert.equal(
+    prepareText?.('```\nVelarOS-Desktop/\n├── apps/\n```'),
+    '```\nVelarOS-Desktop/\n├── apps/\n```'
+  )
+  assert.equal(
+    prepareText?.('docs/\n\nMore paragraph text'),
+    'docs/\n\nMore paragraph text'
+  )
+})
+
 test('renderer markdown migration removes obsolete direct renderer dependencies', () => {
   const packageJson = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')) as {
     dependencies?: Record<string, string>

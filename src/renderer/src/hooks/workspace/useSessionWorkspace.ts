@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 
-import { AppError } from '@shared/error'
-import { Result } from '@shared/result'
-import type { SystemOverview } from '@shared/types'
+import { AppError } from '@velaros/core/error'
+import { Result } from '@velaros/core/result'
+import type { SystemOverview } from '@velaros/core/types'
 import {
   useEventListener,
   useLatest,

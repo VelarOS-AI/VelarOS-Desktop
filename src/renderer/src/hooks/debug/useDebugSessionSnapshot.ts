@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 
-import type { RunProfileSelectionId, StreamExecutionGraphPayload } from '@shared/types'
+import type { RunProfileSelectionId, StreamExecutionGraphPayload } from '@velaros/core/types'
 import type {
   ChatRuntimeState,
   ChatTraceEvent,

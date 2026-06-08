@@ -2,7 +2,7 @@ import type {
   WorkbenchDirectoryEntry,
   WorkbenchReadFileResult,
   WorkbenchRunCommandResult,
-} from '@shared/types'
+} from '@velaros/core/types'
 import type {
   WorkbenchRunOutputLine,
   WorkbenchTerminalSessionView,

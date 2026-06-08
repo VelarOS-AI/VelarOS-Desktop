@@ -1,9 +1,9 @@
-import { getModelProviderManifest } from '@shared/constants/chat'
+import { getModelProviderManifest } from '@velaros/core/constants/chat'
 import type {
   AgentProviderAdapterConfig,
   AgentProviderRuntimeConfig,
   ChatProviderId,
-} from '@shared/types'
+} from '@velaros/core/types'
 import { createLocalStorageJsonStore } from '@utils/storage'
 
 export type CachedProviderValidation = {

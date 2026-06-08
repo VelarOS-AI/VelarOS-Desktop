@@ -1,9 +1,9 @@
 import { type DataTablePaginationConfig } from '@velaros/ui/primitives/layout/DataTable'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
-import { AgentSkillRoleIds } from '@shared/constants/skills'
-import { AppError } from '@shared/error'
-import type { AgentRoleId, AgentSkillConfig } from '@shared/types'
+import { AgentSkillRoleIds } from '@velaros/core/constants/skills'
+import { AppError } from '@velaros/core/error'
+import type { AgentRoleId, AgentSkillConfig } from '@velaros/core/types'
 import type { SkillManagementPanelProps } from '@components/business/skill'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useLatest, useLockFn } from '@hooks/generic'

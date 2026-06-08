@@ -125,7 +125,7 @@ function reasonsForToolPage(input: {
   } else if (input.availability === 'requires_approval') {
     reasons.push(reason('approval', 'required', '该工具类别需要先申请启用。'))
   } else if (input.pluginBacked) {
-    reasons.push(reason('plugin', 'user_action_required', '该工具类别依赖用户手动开启插件。'))
+    reasons.push(reason('plugin', 'user_action_required', '该工具类别依赖外部连接器或用户动作。'))
   }
 
   return reasons

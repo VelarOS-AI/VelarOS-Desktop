@@ -6,7 +6,7 @@ import {
   PermissionsSettingsActionButton,
 } from '@components/business/chat'
 
-import { type ContentBlock } from '@shared/types'
+import { type ContentBlock } from '@velaros/core/types'
 import { useI18n } from '@/i18n'
 
 function CapabilityAutoApprovalNoticeCardInner(_props: {

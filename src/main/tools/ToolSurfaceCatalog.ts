@@ -5,8 +5,8 @@ import { getToolSurfaceFallbackChain } from '@velaros/core/constants/toolSurface
 import { schemaToInputSchema } from '@velaros/core/tool-contract'
 import type { ToolSurfaceProfileId } from '@velaros/core/types'
 
-import { AppError } from '@shared/error'
-import type { Logger } from '@shared/logger'
+import { AppError } from '@velaros/core/error'
+import type { Logger } from '@velaros/core/logger'
 
 import type { ToolContext, VelaTool } from './ToolTypes'
 
@@ -38,6 +38,13 @@ class ToolSurfaceCatalog {
    * `${toolName}:${surfaceProfile}` 到面向模型发送的结构数据，已应用只读边界改写。
    */
   private readonly schemaJsonCache = new Map<string, unknown>()
+  /**
+   * `${toolName}:${surfaceProfile}` 到 AI SDK input schema wrapper。
+   *
+   * JSON schema 本体已经缓存；这个 wrapper 也稳定，缓存后每轮暴露工具时不用为每个工具
+   * 重建 getter/validate 闭包。
+   */
+  private readonly inputSchemaCache = new Map<string, ReturnType<typeof jsonSchema>>
 
   constructor(private readonly log: Pick<Logger, 'warn'> = Log.tag('ToolSurfaceCatalog')) {}
 
@@ -51,8 +58,12 @@ class ToolSurfaceCatalog {
   }
 
   public createInputSchema(name: string, selectedSurface: SelectedToolSurface) {
+    const cacheKey = `${name}:${selectedSurface.profileId}`
+    const cached = this.inputSchemaCache.get(cacheKey)
+    if (cached) return cached
+
     const schema = selectedSurface.schema
-    return jsonSchema(
+    const inputSchema = jsonSchema(
       () => this.schemaJsonForSurface(name, selectedSurface) as any,
       {
         validate: async (value) => {
@@ -63,6 +74,8 @@ class ToolSurfaceCatalog {
         },
       }
     )
+    this.inputSchemaCache.set(cacheKey, inputSchema)
+    return inputSchema
   }
 
   public estimateForContext(
@@ -106,6 +119,7 @@ class ToolSurfaceCatalog {
   public clearTool(name: string): void {
     this.serializedCharsCache.delete(name)
     this.schemaJsonCache.delete(name)
+    this.inputSchemaCache.delete(name)
     for (const key of [...this.serializedCharsCache.keys()]) {
       if (key.startsWith(`${name}:`)) {
         this.serializedCharsCache.delete(key)
@@ -114,6 +128,11 @@ class ToolSurfaceCatalog {
     for (const key of [...this.schemaJsonCache.keys()]) {
       if (key.startsWith(`${name}:`)) {
         this.schemaJsonCache.delete(key)
+      }
+    }
+    for (const key of [...this.inputSchemaCache.keys()]) {
+      if (key.startsWith(`${name}:`)) {
+        this.inputSchemaCache.delete(key)
       }
     }
   }

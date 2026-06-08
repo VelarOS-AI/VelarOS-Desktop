@@ -11,7 +11,7 @@ import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
-import { AppError } from '../../../shared/error'
+import { AppError } from '@velaros/core/error'
 
 function createEventsStub(
   onToolDone?: (event: {

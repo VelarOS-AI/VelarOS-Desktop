@@ -1,11 +1,11 @@
 import { useCallback, useRef, useState } from 'react'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 import type {
   SystemWorkspaceGitActionRequest,
   SystemWorkspaceGitSummary,
   WorkspaceGitBranch,
-} from '@shared/types'
+} from '@velaros/core/types'
 import { useLatest, useTimerScope } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { useWorkspaceGitActions } from '@hooks/workspace/useWorkspaceGitActions'

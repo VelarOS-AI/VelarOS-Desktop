@@ -1,5 +1,5 @@
-import type { ChatContextRetrievalScoreStats } from '@shared/types'
-import { extractSessionSearchTerms } from '@shared/utils/sessionSearchText'
+import type { ChatContextRetrievalScoreStats } from '@velaros/core/types'
+import { extractSessionSearchTerms } from '@velaros/core/utils/sessionSearchText'
 
 import { chatSearchText } from './Text'
 
@@ -137,7 +137,7 @@ class ChatSearchRanking {
 
   /**
    * 从用户 query 提取归一化检索词项（小写、去标点、拆词/ CJK 等）。
-   * 实现委托 `@shared/utils/sessionSearchText.extractSessionSearchTerms`。
+   * 实现委托 `@velaros/core/utils/sessionSearchText.extractSessionSearchTerms`。
    */
   public normalizeSearchTerms(query: string): string[] {
     return extractSessionSearchTerms(query)

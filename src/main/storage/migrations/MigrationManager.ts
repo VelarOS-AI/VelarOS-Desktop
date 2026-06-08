@@ -1,6 +1,6 @@
 import type BetterSqlite3 from 'better-sqlite3'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 
 import type { StorageMigration } from './MigrationTypes'
 

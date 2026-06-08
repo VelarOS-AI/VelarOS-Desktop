@@ -11,7 +11,7 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import { buildToolCatalogCategories } from '../../../renderer/src/hooks/settings/toolSettingsViewModel'
-import type { ToolOverview } from '../../../shared/types'
+import type { ToolOverview } from '@velaros/core/types'
 
 const makeTool = (name: string, description = `${name} description`) => ({
   name,

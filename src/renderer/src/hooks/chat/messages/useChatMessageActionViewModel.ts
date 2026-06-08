@@ -1,8 +1,8 @@
 import { useCallback, useMemo } from 'react'
 
 import { SystemDefaultEditorLightId } from '@shared/constants/defaultEditor'
-import { Result } from '@shared/result'
-import type { ChatMessage, WorkspaceRootEntry } from '@shared/types'
+import { Result } from '@velaros/core/result'
+import type { ChatMessage, WorkspaceRootEntry } from '@velaros/core/types'
 import {
   type ChatActionItem,
   extractChatActionItems,

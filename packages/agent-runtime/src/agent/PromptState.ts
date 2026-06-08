@@ -136,9 +136,15 @@ interface BuildRuntimePromptStateArgs {
   roleResolution: PromptStateRoleResolution
   messages: ModelMessage[]
   selectedPromptFeatures?: ChatPromptFeatureId[]
+  preparedToolCategories?: PromptStatePreparedToolCategories
   goalMode?: boolean
   thinkingDepth?: LooseOptional<ThinkingDepth>
   runProfile?: LooseOptional<RunProfileId>
+}
+
+interface PromptStatePreparedToolCategories {
+  enabled: ToolCategoryOverview[]
+  all: ToolCategoryOverview[]
 }
 
 interface RuntimeStateContextResult {
@@ -168,6 +174,7 @@ class PromptStateBuilder {
     roleResolution,
     messages,
     selectedPromptFeatures,
+    preparedToolCategories,
     goalMode,
     thinkingDepth,
     runProfile,
@@ -229,21 +236,17 @@ class PromptStateBuilder {
     const systemToolHints: SystemToolPromptHint[] = []
     const recentToolFailures = this.collectRecentToolFailures(messages)
     const allowedToolNames = new Set(roleResolution.allowedTools)
+    const toolCategoryOverviews = this.resolveToolCategoryOverviews(
+      toolContext,
+      preparedToolCategories
+    )
     const enabledToolCategoryOverviews = this.filterToolCategoryOverviewsByAllowedTools(
-      toolContext.listToolCategories('enabled'),
+      toolCategoryOverviews.enabled,
       allowedToolNames
     )
-    const allToolCategoryOverviews = toolContext.listToolCategories('all')
-    const enabledToolNames = new Set(
-      enabledToolCategoryOverviews.flatMap((category) => category.tools.map((tool) => tool.name))
-    )
+    const allToolCategoryOverviews = toolCategoryOverviews.all
+    const enabledToolNames = this.collectToolNames(enabledToolCategoryOverviews)
     const canUpdatePlan = enabledToolNames.has('update_plan')
-    const requestableToolCategoryOverviews = allToolCategoryOverviews
-      .map((entry) => ({
-        ...entry,
-        tools: entry.tools.filter((tool) => !enabledToolNames.has(tool.name)),
-      }))
-      .filter((entry) => entry.category.toolOs.defaultState !== 'resident' && !entry.tools.isEmpty)
     const autoPromptFeatures: ChatPromptFeatureId[] = []
     const hasInternalImplementationAccess = toolContext.developerContext === 'dev-workbench'
     const projectAiRulesContext =
@@ -290,8 +293,9 @@ class PromptStateBuilder {
       runProfile:
         runProfile ?? this.resolveSnapshotRunProfile(toolContext.codingSession.getRunProfile()),
       toolCapabilityCategories: this.summarizeToolCategories(enabledToolCategoryOverviews),
-      requestableToolCapabilityCategories: this.summarizeToolCategories(
-        requestableToolCategoryOverviews
+      requestableToolCapabilityCategories: this.summarizeRequestableToolCategories(
+        allToolCategoryOverviews,
+        enabledToolNames
       ),
       systemToolHints,
       canRefreshShellEnvironment: toolContext.system.canRefreshShellEnvironment(),
@@ -390,6 +394,67 @@ class PromptStateBuilder {
     }))
   }
 
+  private collectToolNames(categories: ToolCategoryOverview[]): Set<string> {
+    const toolNames = new Set<string>()
+
+    for (const category of categories) {
+      for (const tool of category.tools) {
+        toolNames.add(tool.name)
+      }
+    }
+
+    return toolNames
+  }
+
+  private summarizeRequestableToolCategories(
+    categories: ToolCategoryOverview[],
+    enabledToolNames: ReadonlySet<string>
+  ): RuntimePromptToolCategorySummary[] {
+    const summaries: RuntimePromptToolCategorySummary[] = []
+
+    for (const entry of categories) {
+      if (entry.category.toolOs.defaultState === 'resident') {
+        continue
+      }
+
+      let hiddenToolCount = 0
+      for (const tool of entry.tools) {
+        if (!enabledToolNames.has(tool.name)) {
+          hiddenToolCount += 1
+        }
+      }
+      if (hiddenToolCount <= 0) {
+        continue
+      }
+
+      summaries.push({
+        id: entry.category.id,
+        label: entry.category.label,
+        description: entry.category.description,
+        enabled: entry.enabled,
+        toolOsDefaultState: entry.category.toolOs.defaultState,
+        tools: [],
+        hiddenToolCount,
+      })
+    }
+
+    return summaries
+  }
+
+  private resolveToolCategoryOverviews(
+    toolContext: PromptStateToolContext,
+    preparedToolCategories?: PromptStatePreparedToolCategories
+  ): PromptStatePreparedToolCategories {
+    if (preparedToolCategories) {
+      return preparedToolCategories
+    }
+
+    return {
+      enabled: toolContext.listToolCategories('enabled'),
+      all: toolContext.listToolCategories('all'),
+    }
+  }
+
   private summarizeTool(tool: ToolDescriptor): { name: string; description: string } {
     return {
       name: tool.name,
@@ -405,12 +470,39 @@ class PromptStateBuilder {
     categories: ToolCategoryOverview[],
     allowedToolNames: ReadonlySet<string>
   ): ToolCategoryOverview[] {
-    return categories
-      .map((entry) => ({
-        ...entry,
-        tools: entry.tools.filter((tool) => allowedToolNames.has(tool.name)),
-      }))
-      .filter((entry) => !entry.tools.isEmpty)
+    const filteredCategories: ToolCategoryOverview[] = []
+
+    for (const entry of categories) {
+      let filteredTools: ToolDescriptor[] | null = null
+
+      for (let index = 0; index < entry.tools.length; index += 1) {
+        const tool = entry.tools[index]
+        if (allowedToolNames.has(tool.name)) {
+          filteredTools?.push(tool)
+          continue
+        }
+
+        if (!filteredTools) {
+          filteredTools = entry.tools.slice(0, index)
+        }
+      }
+
+      if (filteredTools) {
+        if (!filteredTools.isEmpty) {
+          filteredCategories.push({
+            ...entry,
+            tools: filteredTools,
+          })
+        }
+        continue
+      }
+
+      if (!entry.tools.isEmpty) {
+        filteredCategories.push(entry)
+      }
+    }
+
+    return filteredCategories
   }
 
   private formatExecutionPlanPreview(plan: ExecutionTaskPlanStep[]): Nullable<string> {
@@ -584,6 +676,7 @@ export type {
   PromptStateBrowserApi,
   PromptStateCodingSession,
   PromptStateExecutionApi,
+  PromptStatePreparedToolCategories,
   PromptStateRoleResolution,
   PromptStateSystemApi,
   PromptStateToolContext,

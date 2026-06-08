@@ -1,4 +1,4 @@
-import type { ChatMessage } from '@shared/types'
+import type { ChatMessage } from '@velaros/core/types'
 import type { ChatTurnContextSnapshot } from '@hooks/chat'
 import type { ChatWorkerThread } from '@hooks/chat'
 import type { MessageKey } from '@/i18n'

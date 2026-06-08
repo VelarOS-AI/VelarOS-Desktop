@@ -11,7 +11,7 @@ import type {
   ChatContextSearchTerminalOutputItem,
   ChatContextSearchTerminalOutputRequest,
   ChatContextSearchTerminalOutputResult,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import {
   type ChatContextRetrievalIndexDiagnostics,

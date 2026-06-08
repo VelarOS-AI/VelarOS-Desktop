@@ -11,7 +11,7 @@ import type {
   ChatContextPipelineStageRun,
   ChatContextRetrievalIndexDiagnostics,
   ChatSessionContextView,
-} from '@shared/types'
+} from '@velaros/core/types'
 import { formatDebugValue } from '@utils/chat/chatTrace.utils'
 import { formatExactNumber } from '@utils/format/numberFormat.utils'
 import { translateMessage } from '@/i18n'

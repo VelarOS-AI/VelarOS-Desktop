@@ -1,15 +1,15 @@
 import { lstat, mkdir, readdir, readFile, realpath, stat, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, resolve } from 'node:path'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 import type {
   WorkspaceFileEntry,
   WorkspaceListOptions,
   WorkspaceReadFileResult,
   WorkspaceWriteFileOptions,
   WorkspaceWriteFileResult,
-} from '@shared/types'
-import { getRelativePathInsideRoot } from '@shared/utils/PathContainmentHelper'
+} from '@velaros/core/types'
+import { getRelativePathInsideRoot } from '@velaros/core/utils/PathContainmentHelper'
 
 const DefaultListLimit = 200
 const DefaultListMaxDepth = 4

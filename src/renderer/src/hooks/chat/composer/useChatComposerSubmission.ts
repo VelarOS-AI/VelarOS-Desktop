@@ -10,7 +10,7 @@ import type {
   ChatPromptFeatureId,
   CodingOrchestratorMode,
   RunProfileSelectionId,
-} from '@shared/types'
+} from '@velaros/core/types'
 import { useLatest } from '@hooks/generic'
 import { buildComposerMessage } from '@utils/chat/chatComposer.utils'
 import {

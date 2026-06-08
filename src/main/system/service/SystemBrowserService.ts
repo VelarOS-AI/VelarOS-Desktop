@@ -6,7 +6,7 @@ import {
   BrowserWorkspaceArtifactManager,
 } from '@velaros/browser-runtime'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 import type {
   BrowserElementSelection,
   BrowserPageNavigationResult,
@@ -26,11 +26,11 @@ import type {
   SystemBrowserScreenshotRequest,
   SystemBrowserSiteRequest,
   SystemOverview,
-} from '@shared/types'
+} from '@velaros/core/types'
 import {
   getRelativePathInsideRoot,
   toPortableRelativePath,
-} from '@shared/utils/PathContainmentHelper'
+} from '@velaros/core/utils/PathContainmentHelper'
 
 import { createBrowserWorkspaceFileAccess } from '../../BrowserWorkspaceFileAccess'
 import { type WorkspaceRootService } from '../../workspace/domain'

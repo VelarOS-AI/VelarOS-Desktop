@@ -1,7 +1,11 @@
 import type { ChatStreamEvent } from '../types'
 
 import { chatStreamProtocol, type ChatStreamProtocol } from './ChatStreamProtocol'
-import type { ChatStreamLifecyclePhase, ChatStreamLogEntry } from './types'
+import type {
+  ChatStreamLifecyclePhase,
+  ChatStreamLogEntry,
+  ChatStreamTerminationReason,
+} from './types'
 
 /**
  * 渲染进程消费侧：IPC 流生命周期、`applied sequence` 去重、后台待处理队列。
@@ -11,6 +15,7 @@ export class ChatStreamConsumer {
   readonly sessionId: string
 
   private phase: ChatStreamLifecyclePhase
+  private terminationReason: Nullable<ChatStreamTerminationReason> = null
   private appliedSequence = 0
   private pendingEntries: ChatStreamLogEntry[] = []
   private readonly protocol: ChatStreamProtocol
@@ -32,11 +37,22 @@ export class ChatStreamConsumer {
     return this.phase === 'streaming'
   }
 
+  get wasUserAborted(): boolean {
+    return this.terminationReason === 'user_abort'
+  }
+
+  /** True when a disconnect/reconnect may revive streaming UI for this session. */
+  get mayRecoverFromDisconnect(): boolean {
+    return !this.wasUserAborted && this.phase !== 'terminal'
+  }
+
   get latestAppliedSequence(): number {
     return this.appliedSequence
   }
 
   activate(): void {
+    if (this.wasUserAborted) return
+
     this.phase = 'streaming'
   }
 
@@ -44,15 +60,25 @@ export class ChatStreamConsumer {
     this.pendingEntries = []
     this.appliedSequence = 0
     this.phase = 'streaming'
+    this.terminationReason = null
   }
 
-  markTerminal(): void {
+  markUserAborted(): void {
     this.phase = 'terminal'
+    this.terminationReason = 'user_abort'
+  }
+
+  markTerminal(reason: Exclude<ChatStreamTerminationReason, 'user_abort'> = 'completed'): void {
+    if (this.wasUserAborted) return
+
+    this.phase = 'terminal'
+    this.terminationReason = reason
   }
 
   resetToIdle(): void {
     this.phase = 'idle'
     this.pendingEntries = []
+    this.terminationReason = null
   }
 
   acceptAppliedSequence(sequence?: number): boolean {
@@ -72,7 +98,7 @@ export class ChatStreamConsumer {
   enqueuePendingEvent(sequence: number, event: ChatStreamEvent): void {
     this.pendingEntries.push({ kind: 'event', sequence, event })
     if (this.protocol.isTerminalEvent(event)) {
-      this.markTerminal()
+      this.markTerminal(event.type === 'error' ? 'failed' : 'completed')
     }
   }
 

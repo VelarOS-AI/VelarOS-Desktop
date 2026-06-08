@@ -42,7 +42,7 @@ import type {
   ExecutionProvideGuidanceRequest,
   ExecutionProvideInputRequest,
   ExecutionResolveConfirmationRequest,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import { IpcEndpoint } from '../ipc/Base'
 
@@ -90,7 +90,7 @@ class ChatIpc extends IpcEndpoint {
 
     this.handleRaw(IpcChannel.Chat_Abort, (event, payload: ChatAbortRequest): void => {
       const win = BrowserWindow.fromWebContents(event.sender)
-      this.chatService.handleAbort(toNullable(win?.id), payload)
+      this.chatService.handleAbort(toNullable(win), payload)
     })
 
     this.handleResult(

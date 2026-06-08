@@ -12,7 +12,7 @@ import {
   consumedUserActionCardDisplayMode,
   shouldForceDisableConsumedUserActionCard,
   shouldHideConsumedUserActionCard,
-} from '../../../renderer/src/components/chat/conversation/tools/userActionCardConsumedDisplay.pure'
+} from '../../../renderer/src/utils/chat/userActionCard.utils'
 
 test('consumedUserActionCardDisplayMode defaults to hide', () => {
   assert.equal(consumedUserActionCardDisplayMode, 'hide')

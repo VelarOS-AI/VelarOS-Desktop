@@ -1,8 +1,8 @@
 import { type SelectOption } from '@velaros/ui/primitives/forms/Select'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
-import { ChatProviderPresets } from '@shared/constants/chat'
-import type { EmbeddingProviderTarget } from '@shared/types'
+import { ChatProviderPresets } from '@velaros/core/constants/chat'
+import type { EmbeddingProviderTarget } from '@velaros/core/types'
 import type { EmbeddingModelSettingsCardProps } from '@components/business/model/EmbeddingModelSettingsCard'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useI18n } from '@/i18n'

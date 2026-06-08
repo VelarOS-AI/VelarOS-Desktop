@@ -59,16 +59,20 @@ interface SoloToolAllocatorTelemetryPlan {
 function buildSoloToolSchemaTelemetry<TContext extends SoloToolSchemaTelemetryContext>(
   input: BuildSoloToolSchemaTelemetryInput<TContext>
 ): Nullable<ToolSchemaTelemetryPayload> {
+  const currentProfile = input.toolContext.codingSession.getToolSurfaceProfile?.() ?? 'direct'
   const currentSerializedChars = input.estimateCurrentSerializedChars?.(
     input.toolContext,
     input.allowedTools
   )
   const baselineProfile: ToolSurfaceProfileId = 'direct'
-  const baselineSerializedChars = input.estimateBaselineSerializedChars?.(
-    input.toolContext,
-    baselineProfile,
-    input.allowedTools
-  )
+  const baselineSerializedChars =
+    currentProfile === baselineProfile
+      ? currentSerializedChars
+      : input.estimateBaselineSerializedChars?.(
+          input.toolContext,
+          baselineProfile,
+          input.allowedTools
+        )
 
   if (!isNumber(currentSerializedChars) || !isNumber(baselineSerializedChars)) return null
 
@@ -78,7 +82,7 @@ function buildSoloToolSchemaTelemetry<TContext extends SoloToolSchemaTelemetryCo
   const baselineEstimatedTokens = Math.ceil(baselineSerializedChars / 4)
 
   return {
-    currentProfile: input.toolContext.codingSession.getToolSurfaceProfile(),
+    currentProfile,
     baselineProfile,
     currentSerializedChars,
     baselineSerializedChars,

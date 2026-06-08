@@ -5,7 +5,7 @@ import type {
   ChatProviderId,
   UserActionCardResult,
   WorkspaceRootEntry,
-} from '@shared/types'
+} from '@velaros/core/types'
 import { MessageBubble } from '@components/chat/conversation/bubbles/MessageBubble'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import type { GoalCompletionActivitySummary } from '@components/chat/conversation/models/messageBubbleRenderModel'

@@ -4,7 +4,7 @@ import type {
   ExecutionTaskRecord,
   ToolExecutionApi,
   ToolExecutionPlanUpdate,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 interface ToolExecutionApiHost {
   awaitConfirmation: (

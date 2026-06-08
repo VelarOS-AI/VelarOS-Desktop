@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import type { SessionPermissionApprovalMode } from '@shared/types'
+import type { SessionPermissionApprovalMode } from '@velaros/core/types'
 import type { MessageKey } from '@/i18n'
 
 export interface ComposerAddMenuPermissionOption {

@@ -4,7 +4,7 @@ import { type ReactElement } from 'react'
 import { CheckCircleIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils/style/style.utils'
 
-import type { MemoryRecord } from '@shared/types'
+import type { MemoryRecord } from '@velaros/core/types'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/memory/MemoryPage.module.css'

@@ -4,7 +4,7 @@ import {
   TimedToolCallToolName,
 } from '@velaros/agent-runtime'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 
 import { defineVelaTool } from '../../ToolTypes'
 

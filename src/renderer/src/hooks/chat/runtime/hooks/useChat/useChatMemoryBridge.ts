@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 
-import type { MemoryBackgroundJobFinishedEvent } from '@shared/types'
+import type { MemoryBackgroundJobFinishedEvent } from '@velaros/core/types'
 
 export function useMemoryBackgroundJobSubscription(
   appendMemorySaveCard: (event: MemoryBackgroundJobFinishedEvent) => void

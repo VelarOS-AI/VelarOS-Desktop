@@ -10,7 +10,7 @@ import { test } from 'bun:test'
 
 import { resolveSubAgentTypeConfig, SubAgentGuidanceRelayRegistry } from '@velaros/agent-runtime'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 
 import { CodingSessionTracker } from '../../../main/agent/CodingSessionTracker'
 import { SubAgentDispatcher } from '../../../main/agent/SubAgentDispatcher'

@@ -1,4 +1,4 @@
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 import type {
   WorkspaceGitBranch,
   WorkspaceGitCommitResult,
@@ -14,7 +14,7 @@ import type {
   WorkspaceGitRemoteActionResult,
   WorkspaceGitRestoreResult,
   WorkspaceGitStatusResult,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import type { WorkspacePaths } from '../../Paths'
 

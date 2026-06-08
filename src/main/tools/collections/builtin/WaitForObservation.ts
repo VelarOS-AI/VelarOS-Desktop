@@ -6,12 +6,12 @@ import { z } from 'zod'
 import { isPathInsideRoot } from '@velaros/core/utils/PathContainmentHelper'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 import type {
   SystemBackgroundTaskRecord,
   SystemCommandRunRecord,
   SystemOpenPortInfo,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import {
   renderParameterDescription as parameterDescription,

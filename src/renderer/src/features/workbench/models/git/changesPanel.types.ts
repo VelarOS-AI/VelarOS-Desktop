@@ -1,4 +1,4 @@
-import type { SystemWorkspaceGitDiffResult } from '@shared/types'
+import type { SystemWorkspaceGitDiffResult } from '@velaros/core/types'
 
 export interface WorkbenchGitDiffPreview {
   path: string

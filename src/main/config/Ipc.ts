@@ -3,7 +3,7 @@
  */
 import { IpcChannel } from '@velaros/ipc'
 
-import type { AppConfigMap, ConfigKeyValue } from '@shared/constants/config'
+import type { AppConfigMap, ConfigKeyValue } from '@velaros/core/constants/config'
 
 import { IpcEndpoint } from '../ipc/Base'
 

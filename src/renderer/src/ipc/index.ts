@@ -186,6 +186,8 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.Memory_DeleteAfterCheckpoint, input),
     readLocalAttachmentFile: (request) =>
       invokeIpc(IpcChannel.System_ReadLocalAttachmentFile, request),
+    writeLocalAttachmentFile: (request) =>
+      invokeIpc(IpcChannel.System_WriteLocalAttachmentFile, request),
     deleteSession: (sessionId) => invokeIpc(IpcChannel.System_DeleteSession, { sessionId }),
     listBackgroundTasks: (sessionId, options?) =>
       invokeIpc(IpcChannel.System_ListBackgroundTasks, { sessionId, ...options }),

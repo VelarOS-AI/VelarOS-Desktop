@@ -12,8 +12,8 @@ import { join } from 'node:path'
 import { test } from 'bun:test'
 
 import { storagePathService } from '../../../main/storage/core/PathService'
-import { StoragePaths } from '../../../shared/constants/storage'
-import { WorkspaceInternalDirectoryNames } from '../../../shared/constants/workspaceVisibility'
+import { StoragePaths } from '@velaros/core/constants/storage'
+import { WorkspaceInternalDirectoryNames } from '@velaros/core/constants/workspaceVisibility'
 
 test('StoragePathService keeps development Electron data under .data', () => {
   const originalNodeEnv = process.env.NODE_ENV

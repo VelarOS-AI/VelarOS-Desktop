@@ -1,4 +1,4 @@
-import type { WorkbenchDirectoryEntry } from '@shared/types'
+import type { WorkbenchDirectoryEntry } from '@velaros/core/types'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
 
 export const ROOT_PATH = '.'

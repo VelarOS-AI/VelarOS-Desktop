@@ -1,5 +1,5 @@
-import type { AppLocale } from '@shared/types'
-import type { ChatMessage, SerializedMessage, UserActionCardResult } from '@shared/types'
+import type { AppLocale } from '@velaros/core/types'
+import type { ChatMessage, SerializedMessage, UserActionCardResult } from '@velaros/core/types'
 import type {
   ChatComposerSubmission,
   ChatSession,

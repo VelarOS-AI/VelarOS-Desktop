@@ -14,7 +14,7 @@ import {
   isPathInsideRoot,
   type PathContainmentPlatform,
   toPortableRelativePath,
-} from '../../../shared/utils/PathContainmentHelper'
+} from '@velaros/core/utils/PathContainmentHelper'
 
 const win32Platform: PathContainmentPlatform = {
   isAbsolute: win32.isAbsolute,

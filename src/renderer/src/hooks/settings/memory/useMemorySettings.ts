@@ -1,8 +1,8 @@
 import { type SelectOption } from '@velaros/ui/primitives/forms/Select'
 import { useEffect, useMemo, useState } from 'react'
 
-import { MemoryKinds } from '@shared/constants/storage'
-import type { MemoryRecord } from '@shared/types'
+import { MemoryKinds } from '@velaros/core/constants/storage'
+import type { MemoryRecord } from '@velaros/core/types'
 import type {
   MemoryArchiveVisibilityFilter,
   MemoryDraft,

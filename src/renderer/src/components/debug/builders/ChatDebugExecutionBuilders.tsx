@@ -7,7 +7,7 @@ import {
   type ExecutionEventRecord,
   type ExecutionPlanView,
   type StreamExecutionGraphPayload,
-} from '@shared/types'
+} from '@velaros/core/types'
 import { type ChatTraceTone, formatDebugValue } from '@utils/chat/chatTrace.utils'
 import { translateMessage } from '@/i18n'
 

@@ -21,7 +21,7 @@ import {
 
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
 
-import type { SystemFileChangePreviewResult } from '@shared/types'
+import type { SystemFileChangePreviewResult } from '@velaros/core/types'
 import { useEventListener, useTimerScope } from '@hooks/generic'
 import { StyleUtils } from '@utils/style/style.utils'
 import type { FileDiffRow, FileDiffSummary } from '@utils/workspace/fileChangeDiff.utils'

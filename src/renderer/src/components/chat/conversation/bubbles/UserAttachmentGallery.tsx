@@ -3,7 +3,7 @@ import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { memo, type ReactElement, useMemo } from 'react'
 
-import type { ChatAttachmentMeta, SerializedImageAttachment } from '@shared/types'
+import type { ChatAttachmentMeta, SerializedImageAttachment } from '@velaros/core/types'
 import {
   buildImageAttachmentSrc,
   formatAttachmentSize,

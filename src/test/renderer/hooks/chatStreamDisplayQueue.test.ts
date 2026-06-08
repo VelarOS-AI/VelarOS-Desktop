@@ -16,7 +16,7 @@ import {
   ChatStreamDisplayQueue,
   shouldApplyStreamEventImmediately,
 } from '../../../renderer/src/hooks/chat/runtime/models/chatStreamDisplayQueue'
-import type { ChatStreamEvent } from '../../../shared/types'
+import type { ChatStreamEvent } from '@velaros/core/types'
 
 class ManualFrameHost {
   private nextHandle = 1

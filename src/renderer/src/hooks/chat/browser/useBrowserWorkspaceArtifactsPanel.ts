@@ -5,7 +5,7 @@ import type {
   BrowserWorkspaceArtifactKind,
   BrowserWorkspaceArtifactListItem,
   BrowserWorkspaceArtifactsOverview,
-} from '@shared/types'
+} from '@velaros/core/types'
 import { rendererIpc } from '@/ipc'
 
 interface UseBrowserWorkspaceArtifactsPanelOptions {

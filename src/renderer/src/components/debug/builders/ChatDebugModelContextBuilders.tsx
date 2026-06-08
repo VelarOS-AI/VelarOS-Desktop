@@ -2,7 +2,7 @@ import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import type { ReactElement, ReactNode } from 'react'
 
-import { type AppLocale } from '@shared/types'
+import { type AppLocale } from '@velaros/core/types'
 import { type ChatRuntimeContextUsageEstimate, type ChatTurnContextSnapshot } from '@hooks/chat'
 import { formatDebugValue } from '@utils/chat/chatTrace.utils'
 import { formatExactNumber } from '@utils/format/numberFormat.utils'
@@ -268,6 +268,8 @@ function buildSnapshotDownloadText(
       toolSchemaReserveChars: size.toolSchemaReserve,
       toolSchemaTelemetry: buildToolSchemaTelemetryDetails(snapshot),
       runProfileTelemetry: snapshot.runProfileTelemetry,
+      toolAllocatorTelemetry: snapshot.toolAllocatorTelemetry,
+      turnPlanningTelemetry: snapshot.turnPlanningTelemetry,
     }),
     providerRequestEstimate?.ledger?.length
       ? formatDownloadSection(
@@ -415,6 +417,8 @@ function buildModelContextContent(
           toolSchemaReserveChars: size.toolSchemaReserve,
           toolSchemaTelemetry: buildToolSchemaTelemetryDetails(snapshot),
           runProfileTelemetry: snapshot.runProfileTelemetry,
+          toolAllocatorTelemetry: snapshot.toolAllocatorTelemetry,
+          turnPlanningTelemetry: snapshot.turnPlanningTelemetry,
         }),
         `${snapshot.id}-model-context-size`
       )}

@@ -43,7 +43,7 @@ import type {
   WorkbenchTerminalStartRequest,
   WorkbenchTerminalStartResult,
   WorkbenchTerminalStopRequest,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import type { WorkspaceAgentSignalsCoordinator } from '../domain/signals'
 

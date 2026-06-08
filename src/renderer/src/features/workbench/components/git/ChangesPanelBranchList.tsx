@@ -4,7 +4,7 @@ import { Text } from '@velaros/ui/primitives/display/Text'
 import { memo, type ReactElement } from 'react'
 import { GitBranchIcon } from '@phosphor-icons/react'
 
-import type { WorkspaceGitBranch } from '@shared/types'
+import type { WorkspaceGitBranch } from '@velaros/core/types'
 import type { I18nContextValue } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'

@@ -15,8 +15,8 @@ import { ToolBootstrap } from '../../main/tools/ToolBootstrap'
 import { structureToolDescriptionForModel as toolDescription } from '../../main/tools/ToolDescription'
 import { ToolRegistry } from '../../main/tools/ToolRegistry'
 import type { ToolContext, VelaTool } from '../../main/tools/ToolTypes'
-import { AppError } from '../../shared/error'
-import type { ToolSurfaceProfileId } from '../../shared/types'
+import { AppError } from '@velaros/core/error'
+import type { ToolSurfaceProfileId } from '@velaros/core/types'
 
 const debugLogEntries: Array<{ message: string; args: unknown[] }> = []
 
@@ -318,6 +318,57 @@ test('ToolRegistry exposes the active tool surface schema to the model', () => {
   assert.ok(JSON.stringify(expertFallbackTool?.inputSchema).includes('baseValue'))
 })
 
+test('ToolRegistry reuses model input schema wrappers for the same tool surface', () => {
+  const registry = new ToolRegistry()
+  const surfaceTool: VelaTool<{ baseValue: string }> = {
+    description: createToolDescription('base description'),
+    schema: z.object({ baseValue: z.string() }),
+    surfaces: {
+      preset: {
+        description: createToolDescription('preset description'),
+        schema: z.object({ presetValue: z.string() }),
+        normalize: (input) => ({ baseValue: input.presetValue }),
+      },
+    },
+    permissions: [],
+    execute: async () => null,
+  }
+
+  registry.register('surface_tool', surfaceTool, 'general')
+
+  const firstTool = registry.toAiTools(createToolContext('preset')).surface_tool
+  const secondTool = registry.toAiTools(createToolContext('preset')).surface_tool
+
+  assert.ok(firstTool?.inputSchema)
+  assert.strictEqual(firstTool?.inputSchema, secondTool?.inputSchema)
+})
+
+test('ToolRegistry invalidates cached input schema wrappers when a tool is overridden', () => {
+  const registry = new ToolRegistry()
+  const firstTool: VelaTool<{ value: string }> = {
+    description: createToolDescription('first version'),
+    schema: z.object({ value: z.string() }),
+    permissions: [],
+    execute: async () => null,
+  }
+  const secondTool: VelaTool<{ replacement: string }> = {
+    description: createToolDescription('second version'),
+    schema: z.object({ replacement: z.string() }),
+    permissions: [],
+    execute: async () => null,
+  }
+
+  registry.register('changing_tool', firstTool, 'general')
+  const firstInputSchema = registry.toAiTools(createToolContext()).changing_tool?.inputSchema
+  registry.register('changing_tool', secondTool, 'general', undefined, { override: true })
+  const replacementInputSchema = registry.toAiTools(createToolContext()).changing_tool?.inputSchema
+
+  assert.ok(firstInputSchema)
+  assert.ok(replacementInputSchema)
+  assert.notStrictEqual(firstInputSchema, replacementInputSchema)
+  assert.ok(JSON.stringify(replacementInputSchema).includes('replacement'))
+})
+
 test('ToolRegistry preserves record schemas when exposing tools to the model', async () => {
   const registry = new ToolRegistry()
   const recordTool: VelaTool<{ baseRevisions: Record<string, string> }> = {
@@ -475,6 +526,41 @@ test('ToolRegistry estimates serialized schema bytes for an explicit profile', (
   assert.ok(currentChars < directChars)
 })
 
+test('ToolRegistry estimates serialized schema bytes by name without mapping visible entries', () => {
+  const registry = new ToolRegistry()
+  registry.register('visible_tool', visibleTool, 'general')
+  const helper = (registry as unknown as {
+    helper: {
+      listAvailableEntries: (...args: unknown[]) => Array<[string, unknown]>
+    }
+  }).helper
+  const originalListAvailableEntries = helper.listAvailableEntries
+  let entriesMapCalls = 0
+  helper.listAvailableEntries = function countedListAvailableEntries(...args: unknown[]) {
+    const entries = originalListAvailableEntries.apply(this, args)
+    Object.defineProperty(entries, 'map', {
+      configurable: true,
+      value: () => {
+        entriesMapCalls += 1
+        throw new Error('schema byte estimation should build the result without Array.map')
+      },
+    })
+    return entries
+  }
+
+  try {
+    const charsByName = registry.estimateToolSerializedCharsByName(createToolContext(), [
+      'visible_tool',
+    ])
+
+    assert.equal((charsByName.visible_tool ?? 0) > 0, true)
+  } finally {
+    helper.listAvailableEntries = originalListAvailableEntries
+  }
+
+  assert.equal(entriesMapCalls, 0)
+})
+
 test('ToolRegistry demotes large direct schemas until exact tools are loaded', () => {
   const registry = new ToolRegistry()
   const largeShape = Object.fromEntries(
@@ -579,6 +665,19 @@ test('ToolRegistry skips the prompt-cache breakpoint when the tools block is bel
   const tools = registry.toAiTools(createToolContext())
 
   assert.equal(readAnthropicCacheControl(tools.small_tool), undefined)
+})
+
+test('ToolRegistry uses prepared schema chars for prompt-cache breakpoint sizing', () => {
+  const registry = new ToolRegistry()
+  registry.register('small_tool', visibleTool, 'general')
+
+  const tools = registry.toAiTools(createToolContext(), ['small_tool'], {
+    toolSchemaChars: {
+      small_tool: 9000,
+    },
+  })
+
+  assert.deepEqual(readAnthropicCacheControl(tools.small_tool), { type: 'ephemeral' })
 })
 
 test('ToolBootstrap registers configured providers only once', () => {

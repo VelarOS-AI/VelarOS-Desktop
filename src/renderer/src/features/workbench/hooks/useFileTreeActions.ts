@@ -1,7 +1,7 @@
 import { type MouseEvent,type MutableRefObject, useCallback, useEffect, useState,  } from 'react'
 import type { NodeApi, TreeApi } from 'react-arborist'
 
-import type { WorkbenchDirectoryEntry } from '@shared/types'
+import type { WorkbenchDirectoryEntry } from '@velaros/core/types'
 import { useLatest, useMemoizedFn } from '@hooks/generic'
 import {
   DEFAULT_TREE_WIDTH,

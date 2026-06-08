@@ -3,8 +3,8 @@ import { createHash } from 'node:crypto'
 import { existsSync, lstatSync, mkdirSync, realpathSync, statSync, symlinkSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 
-import { AppError } from '@shared/error'
-import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+import { AppError } from '@velaros/core/error'
+import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
 import { shellEnvService } from '../../storage/core/ShellEnv'
 

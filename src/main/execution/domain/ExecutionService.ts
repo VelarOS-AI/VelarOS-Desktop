@@ -13,7 +13,7 @@ import {
   SubAgentGuidanceRelayRegistry,
 } from '@velaros/agent-runtime'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 import type {
   AgentConfig,
   AgentRoleId,
@@ -25,7 +25,7 @@ import type {
   StreamTurnContextPayload,
   ToolConfirmationDecisionOptions,
   ToolExecutionPlanUpdate,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import type { AgentRunner } from '../../agent/AgentRunner'
 import type { SubAgentGuidanceRelayService } from '../../agent/SubAgentGuidanceRelayService'

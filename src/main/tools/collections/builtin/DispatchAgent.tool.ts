@@ -1,5 +1,5 @@
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 
 import { defineVelaTool } from '../../ToolTypes'
 

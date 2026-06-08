@@ -7,13 +7,13 @@ import {
   WorkspaceInternalDirectoryNameSet,
   WorkspaceInternalEntryNameList,
   WorkspaceInternalEntryNameSet,
-} from '@shared/constants/workspaceVisibility'
-import { AppError } from '@shared/error'
+} from '@velaros/core/constants/workspaceVisibility'
+import { AppError } from '@velaros/core/error'
 import {
   getRelativePathInsideRoot,
   toPortableRelativePath,
-} from '@shared/utils/PathContainmentHelper'
-import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+} from '@velaros/core/utils/PathContainmentHelper'
+import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
 import type { WorkspaceRootService } from './domain'
 

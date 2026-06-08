@@ -15,9 +15,9 @@ import {
   SystemDefaultEditorSystemId,
 } from '@shared/constants/defaultEditor'
 import { getSystemDefaultEditorIconDataUrl } from '@shared/constants/defaultEditorIcons'
-import { AppError } from '@shared/error'
-import type { SystemDefaultEditorOption } from '@shared/types'
-import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+import { AppError } from '@velaros/core/error'
+import type { SystemDefaultEditorOption } from '@velaros/core/types'
+import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
 import { storagePathService } from '../../../storage/core/PathService'
 import type { ShellEnvService } from '../../../storage/core/ShellEnv'

@@ -2,8 +2,8 @@ import { Text } from '@velaros/ui/primitives/display/Text'
 import { ChatsCircleIcon, FileCodeIcon } from '@phosphor-icons/react'
 import type { ComponentType, ReactElement } from 'react'
 
-import { RunProfileSelectionIds } from '@shared/constants/runProfiles'
-import type { ChatPromptFeatureId, SessionPermissionApprovalMode } from '@shared/types'
+import { RunProfileSelectionIds } from '@velaros/core/constants/runProfiles'
+import type { ChatPromptFeatureId, SessionPermissionApprovalMode } from '@velaros/core/types'
 import type { ComposerAddMenuPermissionOption } from '@hooks/chat/composer/useComposerAddMenuViewModel'
 import {
   BusinessCascadingMenuItem,

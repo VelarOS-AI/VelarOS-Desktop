@@ -1,5 +1,5 @@
-import { type ChatStreamLogEntry, chatStreamProtocol } from '@shared/chat-stream'
-import { AppError } from '@shared/error'
+import { type ChatStreamLogEntry, chatStreamProtocol } from '@velaros/core/chat-stream'
+import { AppError } from '@velaros/core/error'
 import type {
   AppLocale,
   ChatPromptFeatureId,
@@ -7,7 +7,7 @@ import type {
   SerializedMessage,
   StreamStatePayload,
   StreamTurnContextPayload,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import { formatChatErrorMessage } from '../../state/session/chatSessionState'
 import {

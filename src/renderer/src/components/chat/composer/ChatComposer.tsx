@@ -1,6 +1,6 @@
 import { type ReactElement } from 'react'
 
-import type { ChatProviderId } from '@shared/types'
+import type { ChatProviderId } from '@velaros/core/types'
 import { ProviderModelSelectionControl } from '@components/business/model/ProviderModelSelectionControl'
 import type { ProviderModelSelectOption } from '@utils/model/modelOptions.utils'
 

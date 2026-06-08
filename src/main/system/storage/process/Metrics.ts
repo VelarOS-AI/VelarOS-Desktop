@@ -2,8 +2,8 @@ import { execFile } from 'node:child_process'
 import { cpus, freemem, loadavg, totalmem } from 'node:os'
 import { promisify } from 'node:util'
 
-import type { SystemMetricLevel, SystemMetricsSnapshot } from '@shared/types'
-import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+import type { SystemMetricLevel, SystemMetricsSnapshot } from '@velaros/core/types'
+import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
 import { shellEnvService } from '../../../storage/core/ShellEnv'
 

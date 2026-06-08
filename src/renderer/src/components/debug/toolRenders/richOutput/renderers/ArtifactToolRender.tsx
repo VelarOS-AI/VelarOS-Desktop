@@ -8,8 +8,8 @@ import {
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
 
-import { Result } from '@shared/result'
-import type { ToolCallBlock } from '@shared/types'
+import { Result } from '@velaros/core/result'
+import type { ToolCallBlock } from '@velaros/core/types'
 import {
   RichOutputRunningPlaceholder,
   RichOutputToolErrorCard,

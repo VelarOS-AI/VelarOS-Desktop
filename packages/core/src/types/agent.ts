@@ -160,6 +160,29 @@ export interface RunProfileTelemetryPayload {
   promptTrimmedSegmentCount: number
 }
 
+export interface TurnPlanningTelemetryPayload {
+  turn: number
+  runProfile: RunProfileId
+  cacheHit: boolean
+  signature: string
+  durationMs: number
+  categoryListCalls: number
+  schemaEstimateCalls: number
+  runtimeToolCategoryCount: number
+  allocatorCatalogCategoryCount: number
+  visibleEnabledCategoryCount: number
+  toolSchemaCandidateCount: number
+  estimatedToolSchemaChars: number
+  toolSchemaBudgetScale: number
+  residentToolCount: number
+  droppedToolCount: number
+  expiredToolNameLeases: string[]
+  categorySummary: Array<{
+    id: ToolCategoryId
+    toolCount: number
+  }>
+}
+
 export interface ToolAllocatorTelemetryPayload {
   advisorCalled: boolean
   advisorMessage: Nullable<string>
@@ -227,6 +250,7 @@ export interface StreamTurnContextPayload {
   toolSchemaTelemetry?: LooseOptional<ToolSchemaTelemetryPayload>
   runProfileTelemetry?: LooseOptional<RunProfileTelemetryPayload>
   toolAllocatorTelemetry?: LooseOptional<ToolAllocatorTelemetryPayload>
+  turnPlanningTelemetry?: LooseOptional<TurnPlanningTelemetryPayload>
   controlPlaneLedger?: ControlPlaneLedgerEntry[]
 }
 

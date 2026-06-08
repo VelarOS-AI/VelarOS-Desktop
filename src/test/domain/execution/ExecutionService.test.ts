@@ -27,7 +27,7 @@ import {
   ChatRuntimeEvents,
   type StreamStatePayload,
   type StreamTurnContextPayload,
-} from '../../../shared/types'
+} from '@velaros/core/types'
 
 function setTestLogger(): void {
   Reflect.set(globalThis, 'Log', {

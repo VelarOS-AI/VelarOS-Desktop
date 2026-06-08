@@ -12,7 +12,7 @@ import {
   WarningCircleIcon,
 } from '@phosphor-icons/react'
 
-import type { ToolCallBlock } from '@shared/types'
+import type { ToolCallBlock } from '@velaros/core/types'
 import { useBatchEditPreviews } from '@hooks/chat/toolRender/useBatchEditPreviews'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { getToolDisplayName, getToolStatusLabel } from '@utils/tool/toolCallSummary.utils'

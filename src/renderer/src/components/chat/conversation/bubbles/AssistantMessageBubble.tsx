@@ -6,7 +6,7 @@ import type {
   ContentBlock,
   UserActionCardResult,
   WorkspaceRootEntry,
-} from '@shared/types'
+} from '@velaros/core/types'
 import { MessageActionList } from '@components/chat/conversation/actions/MessageActionList'
 import { AssistantMessageFooter } from '@components/chat/conversation/bubbles/AssistantMessageFooter'
 import { AssistantMessageSegments } from '@components/chat/conversation/bubbles/AssistantMessageSegments'
@@ -253,6 +253,7 @@ export function AssistantMessageBubble({
             onResolveUserActionCard={onResolveUserActionCard}
             onTranslateThinkingBlock={onTranslateThinkingBlock}
             goalCompletionSummary={goalCompletionSummary}
+            questionMessage={questionMessage}
             activityTrailingElement={activityTrailingElement}
           />
 

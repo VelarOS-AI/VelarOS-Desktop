@@ -1,4 +1,4 @@
-import type { WorkbenchDirectoryEntry } from '@shared/types'
+import type { WorkbenchDirectoryEntry } from '@velaros/core/types'
 import { ROOT_PATH } from '@/features/workbench/models/shared/workbenchUtils'
 
 export interface FileTreeNodeData {

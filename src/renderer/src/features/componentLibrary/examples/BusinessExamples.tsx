@@ -5,7 +5,7 @@ import { Stack } from '@velaros/ui/primitives/layout/Stack'
 import { ActionCardIconButton } from '@velaros/ui/product/layout/ActionCard'
 import { CheckIcon, GearIcon, WrenchIcon, XCircleIcon } from '@phosphor-icons/react'
 
-import type { ToolCallBlock as ToolCallBlockType } from '@shared/types'
+import type { ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
 import {
   ChatInteractionNotice,
   InteractionSuggestionCard,
@@ -251,7 +251,7 @@ import {
   type SessionStickyDockItem,
 } from '@components/business'
 import { ToolCallBlock } from '@components/debug'
-import type { ToolCallBlock as ToolCallBlockType } from '@shared/types'
+import type { ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
 
 const planToolBlock: ToolCallBlockType = {
   type: 'tool-call',

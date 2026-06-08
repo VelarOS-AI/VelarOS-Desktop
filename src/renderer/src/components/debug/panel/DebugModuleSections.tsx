@@ -9,7 +9,7 @@ import type {
   ActiveContextGovernanceSuggestion,
   ChatContextRetrievalIndexDiagnostics,
   ChatSessionContextView,
-} from '@shared/types'
+} from '@velaros/core/types'
 import type { ChatRuntimeContextUsageEstimate, ChatTurnContextSnapshot } from '@hooks/chat'
 import {
   useDebugBackgroundTasks,

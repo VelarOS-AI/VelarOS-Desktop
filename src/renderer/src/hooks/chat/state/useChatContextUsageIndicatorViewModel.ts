@@ -1,6 +1,6 @@
 import { type CSSProperties, useMemo, useState } from 'react'
 
-import { ContextUsageManualCompactionPercent } from '@shared/utils/contextUsage'
+import { ContextUsageManualCompactionPercent } from '@velaros/core/utils/contextUsage'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { useChat } from '@hooks/chat/runtime/hooks/useChat'
 import { useTimeout } from '@hooks/generic'

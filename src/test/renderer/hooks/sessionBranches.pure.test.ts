@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import type { WorkspaceCheckpointSnapshot } from '@shared/types'
+import type { WorkspaceCheckpointSnapshot } from '@velaros/core/types'
 
 import type {
   ChatSession,

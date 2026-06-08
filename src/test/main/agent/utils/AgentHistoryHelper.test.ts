@@ -15,7 +15,7 @@ import {
   buildInternalFollowUpContent,
 } from '@velaros/agent-runtime'
 
-import { serializeToolResultForModel } from '../../../../shared/utils/toolResultSerialization'
+import { serializeToolResultForModel } from '@velaros/core/utils/toolResultSerialization'
 
 const helper = new AgentHistoryHelper()
 const model = 'unknown-model'
@@ -35,6 +35,45 @@ function createLoopHistoryManager(): AgentLoopHistoryManager<any, any> {
     }
   )
 }
+
+test('buildContextUsageOptions falls back when prepared tool schema chars are incomplete', () => {
+  let estimateCalls = 0
+  const manager = new AgentLoopHistoryManager(
+    new AgentHistoryHelper(),
+    { emitContextCompaction: () => undefined },
+    {
+      listAvailable: (_toolContext: unknown, allowedTools: string[]) =>
+        allowedTools.map((name) => ({
+          name,
+          description: `${name} description`,
+        })),
+      estimateToolsSerializedChars: () => {
+        estimateCalls += 1
+        return 900
+      },
+    },
+    {
+      info: () => undefined,
+      warn: () => undefined,
+    }
+  )
+
+  const options = manager.buildContextUsageOptions(
+    model,
+    {
+      codingSession: {
+        getWorkspaceRevisionHints: () => ({}),
+        getWorkspaceExternallyTouchedPaths: () => [],
+      },
+    },
+    ['known_tool', 'missing_tool'],
+    100_000,
+    { known_tool: 100 }
+  )
+
+  assert.equal(estimateCalls, 1)
+  assert.equal(options.extraEstimatedChars, 900)
+})
 
 function createLargeUserTurn(turnId: string, size: number): ModelMessage[] {
   return [

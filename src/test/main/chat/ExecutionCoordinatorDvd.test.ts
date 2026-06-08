@@ -11,7 +11,7 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import { resolveExecutionDvdTriggerMessage } from '../../../main/chat/ExecutionCoordinator'
-import type { ChatSendRequest } from '../../../shared/types'
+import type { ChatSendRequest } from '@velaros/core/types'
 
 function request(messages: ChatSendRequest['messages']): ChatSendRequest {
   return {

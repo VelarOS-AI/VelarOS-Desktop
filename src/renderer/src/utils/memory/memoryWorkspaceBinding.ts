@@ -1,6 +1,6 @@
 import { readStringScalar } from '@utils'
 
-import type { MemoryRecord } from '@shared/types'
+import type { MemoryRecord } from '@velaros/core/types'
 
 export function readMemoryMetaString(value: any): Nullable<string> {
   return readStringScalar(value)

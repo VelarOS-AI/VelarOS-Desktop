@@ -15,7 +15,7 @@ import { test } from 'bun:test'
 
 import type { MessageKey } from '../../../renderer/src/i18n'
 import { readMessage } from '../../../renderer/src/i18n/core/i18n.shared'
-import type { AppLocale } from '../../../shared/types'
+import type { AppLocale } from '@velaros/core/types'
 
 const TestDir = dirname(fileURLToPath(import.meta.url))
 const ComposerAddMenuPath = resolve(

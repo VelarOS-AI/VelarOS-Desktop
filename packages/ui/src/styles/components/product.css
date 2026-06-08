@@ -7,8 +7,6 @@
   justify-content: center;
   padding: 0;
   transition: color var(--ui-transition-fast), background-color var(--ui-transition-fast), border-color var(--ui-transition-fast), opacity var(--ui-transition-fast);
-  width: var(--ui-icon-button-sm);
-  height: var(--ui-icon-button-sm);
   border-radius: var(--ui-radius-round);
   border: 0;
   background: transparent;
@@ -34,11 +32,6 @@
   color: var(--status-green);
   box-shadow: none;
 }
-
-  .velar-copy-button {
-    width: 28px;
-    height: 28px;
-  }
 
 .velar-action-card {
   --action-card-accent: var(--foreground-tertiary);

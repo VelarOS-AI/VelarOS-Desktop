@@ -16,7 +16,7 @@ import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
   EmbeddingProviderTarget,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 const providerRuntimeConfigs: AgentProviderRuntimeConfig[] = [
   {

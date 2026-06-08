@@ -6,8 +6,8 @@ import {
 import { getBrowserUrlCandidate, isLocalBrowserUrl } from '@velaros/core/utils/BrowserAddressHelper'
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
-import { AppError } from '@shared/error'
-import type { BrowserInspectPageOptions, BrowserSiteContext } from '@shared/types'
+import { AppError } from '@velaros/core/error'
+import type { BrowserInspectPageOptions, BrowserSiteContext } from '@velaros/core/types'
 
 import { createBrowserWorkspaceFileAccess } from './BrowserWorkspaceFileAccess'
 import type { ToolBrowserRuntimeApi } from './tools/ToolTypes'

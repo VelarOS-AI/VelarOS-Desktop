@@ -15,6 +15,7 @@ import { test } from 'bun:test'
 
 import {
   buildMessageRenderSegments,
+  getAssistantResponseDurationMs,
   getProcessedActivityDisclosureLabel,
   getProcessedActivitySummaryBoundaryIndex,
   getStreamingTextSegmentKey,
@@ -33,7 +34,7 @@ import {
   isToolActivitySummaryExcludedToolCall,
   type ToolActivitySummaryExclusionPredicate,
 } from '../../../renderer/src/utils/tool/toolCallRenderGrouping.utils'
-import type { ChatMessage, ContentBlock, ToolCallBlock } from '../../../shared/types'
+import type { ChatMessage, ContentBlock, ToolCallBlock } from '@velaros/core/types'
 
 const TestDir = dirname(fileURLToPath(import.meta.url))
 const MessageBubbleRenderModelSourcePath = resolve(
@@ -241,16 +242,51 @@ test('single current tool activity stays inline while streaming', () => {
   assert.equal(shouldCollapseActivityGroupSegment(messageSegments, 1, true), false)
 })
 
-test('processed activity disclosure label uses completed tool duration when available', () => {
+test('assistant response duration spans user send to run completion', () => {
+  assert.equal(
+    getAssistantResponseDurationMs({
+      questionMessage: { timestamp: 1_000 },
+      runMarker: { status: 'completed', timestamp: 24_500 },
+    }),
+    23_500
+  )
+  assert.equal(
+    getAssistantResponseDurationMs({
+      questionMessage: { timestamp: 1_000 },
+      runMarker: { status: 'awaiting-input', timestamp: 24_500 },
+    }),
+    null
+  )
+  assert.equal(
+    getAssistantResponseDurationMs({
+      questionMessage: { timestamp: 1_000 },
+      runMarker: { status: 'completed', timestamp: 24_500 },
+      isStreaming: true,
+    }),
+    null
+  )
+})
+
+test('processed activity disclosure label uses response duration when available', () => {
   const blocks = [
     createToolBlock('read_file', 'read-1', {
       startedAt: 1000,
-      finishedAt: 2500,
+      finishedAt: 1023,
     }),
   ]
 
-  assert.equal(getProcessedActivityDisclosureLabel(blocks, 'zh-CN'), '已处理 2秒')
+  assert.equal(
+    getProcessedActivityDisclosureLabel(blocks, 'zh-CN', {
+      responseDurationMs: 23_500,
+    }),
+    '已处理 24秒'
+  )
+  assert.equal(getProcessedActivityDisclosureLabel(blocks, 'zh-CN'), '已处理')
   assert.equal(getProcessedActivityDisclosureLabel([], 'zh-CN'), '已处理')
+  assert.equal(
+    getProcessedActivityDisclosureLabel([createToolBlock('read_file', 'read-1', { isRunning: true })], 'zh-CN'),
+    '已处理'
+  )
 })
 
 test('processed activity disclosure label uses goal completion summary when present', () => {

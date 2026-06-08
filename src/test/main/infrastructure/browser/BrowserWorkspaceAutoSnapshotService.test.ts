@@ -12,7 +12,7 @@ import { join } from 'node:path'
 import { test } from 'bun:test'
 
 import { BrowserAutoSnapshotService } from '../../../../main/BrowserSnapshot'
-import { AppError } from '../../../../shared/error'
+import { AppError } from '@velaros/core/error'
 
 Reflect.set(globalThis, 'Log', {
   tag: () => ({

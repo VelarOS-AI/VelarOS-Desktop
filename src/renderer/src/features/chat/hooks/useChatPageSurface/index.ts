@@ -5,7 +5,7 @@
  * 对外按浏览器、组合器、会话区、会话、执行和调试分组，让页面只做布局拼装。
  */
 
-import type { AgentDeveloperContext, AgentSurfaceId } from '@shared/types'
+import type { AgentDeveloperContext, AgentSurfaceId } from '@velaros/core/types'
 import { type useChat } from '@hooks/chat'
 import type { ChatBrowserWorkspaceSurfaceModel } from '@hooks/chat/browser/useChatBrowserWorkspaceSurface'
 import { type useChatPageChromeState } from '@hooks/chat/browser/useChatPageChromeState'

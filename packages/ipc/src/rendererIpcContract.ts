@@ -98,6 +98,8 @@ import type {
   SystemFileChangePreviewResult,
   SystemLocalAttachmentFileRequest,
   SystemLocalAttachmentFileResult,
+  SystemLocalAttachmentFileWriteRequest,
+  SystemLocalAttachmentFileWriteResult,
   SystemOpenPathOptions,
   SystemOpenPathResult,
   SystemOverview,
@@ -430,6 +432,9 @@ export interface RendererIpcMethodTable {
   readLocalAttachmentFile: (
     request: SystemLocalAttachmentFileRequest
   ) => Promise<Result<SystemLocalAttachmentFileResult>>
+  writeLocalAttachmentFile: (
+    request: SystemLocalAttachmentFileWriteRequest
+  ) => Promise<Result<SystemLocalAttachmentFileWriteResult>>
   deleteSession: (sessionId: string) => Promise<Result<void>>
   listBackgroundTasks: (
     sessionId: string,
@@ -582,6 +587,7 @@ export interface RendererIpcApi {
     | 'createMemoryFromChatQaBackground'
     | 'deleteMemoriesAfterCheckpoint'
     | 'readLocalAttachmentFile'
+    | 'writeLocalAttachmentFile'
     | 'deleteSession'
     | 'listBackgroundTasks'
     | 'terminateBackgroundTask'

@@ -12,9 +12,9 @@ import { test } from 'bun:test'
 
 import { MemoryChunkBuilder, MemoryMutation, memoryMutationHelper } from '@velaros/memory-knowledge'
 
-import { MemoryKinds } from '@shared/constants/storage'
-import { AppError } from '@shared/error'
-import type { MemoryRecord } from '@shared/types'
+import { MemoryKinds } from '@velaros/core/constants/storage'
+import { AppError } from '@velaros/core/error'
+import type { MemoryRecord } from '@velaros/core/types'
 
 function createMemoryRecord(overrides: Partial<MemoryRecord> = {}): MemoryRecord {
   const now = Date.now()

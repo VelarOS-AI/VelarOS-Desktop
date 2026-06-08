@@ -3,7 +3,7 @@ import { closeSync, openSync } from 'node:fs'
 
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 
 import type { CommandHelper } from '../../../workspace/storage/commands/Helpers'
 

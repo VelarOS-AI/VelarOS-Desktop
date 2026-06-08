@@ -87,6 +87,14 @@ export function useWorkbenchEditorNavigationState({
     setLightTab(tab)
   }
 
+  function updateLightTabContent(content: string): void {
+    setLightTab((current) => (current ? { ...current, content } : null))
+  }
+
+  function patchLightTabMetadata(metadata: { size: number; modifiedAt: number }): void {
+    setLightTab((current) => (current ? { ...current, ...metadata } : null))
+  }
+
   return {
     cursorPosition,
     diffItem,
@@ -95,6 +103,8 @@ export function useWorkbenchEditorNavigationState({
     navigationRequest,
     openDiff,
     openLightTab,
+    updateLightTabContent,
+    patchLightTabMetadata,
     selectFile,
     setCursorPosition,
     closeDiff: () => setDiffItem(null),

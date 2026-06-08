@@ -17,7 +17,7 @@ import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { AppShell } from '@velaros/ui/product/layout/AppShell'
 
-import type { ChatMessage } from '@shared/types'
+import type { ChatMessage } from '@velaros/core/types'
 import { Sidebar, TopBar } from '@components/shell'
 import { getPageIdFromPath, getPagePath } from '@utils/app/layout.utils'
 import {

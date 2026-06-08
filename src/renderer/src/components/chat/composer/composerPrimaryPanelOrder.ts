@@ -7,7 +7,7 @@
  * **调整主面板 / 芯片相对顺序时只改本数组**，避免两处漂移。
  *
  * 「插件」子菜单**内部**条目顺序仍由 {@link import('./chatInputUtils.tsx').ChatPromptFeatureOptions}
- * 与 {@link import('@shared/constants/promptFeatures.ts').PromptFeatureOrder} 决定（`activePluginOptions` 排序等同理）。
+ * 与 {@link import('@velaros/core/constants/promptFeatures.ts').PromptFeatureOrder} 决定（`activePluginOptions` 排序等同理）。
  */
 export const COMPOSER_PRIMARY_PANEL_SLOT_ORDER = [
   'quick-prompts',

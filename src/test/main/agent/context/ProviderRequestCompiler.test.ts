@@ -11,7 +11,7 @@ import { test } from 'bun:test'
 
 import { ProviderRequestCompiler } from '@velaros/agent-runtime'
 
-import { AppError } from '../../../../shared/error'
+import { AppError } from '@velaros/core/error'
 
 test('ProviderRequestCompiler measures final messages and tool schema blocks by zone', () => {
   const compiler = new ProviderRequestCompiler()

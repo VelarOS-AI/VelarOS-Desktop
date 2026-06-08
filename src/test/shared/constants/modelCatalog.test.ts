@@ -17,7 +17,7 @@ import {
   getModelProviderIdsByAdapterKind,
   getModelProviderManifest,
   ModelProviderManifests,
-} from '../../../shared/constants/chat'
+} from '@velaros/core/constants/chat'
 import {
   AirJellyAutoFallbackContextWindow,
   AirJellyAutoModelId,
@@ -34,7 +34,7 @@ import {
   resolveModelContextWindow,
   resolveOpenRouterCompatibleModelContextWindow,
   resolveProviderModelSelection,
-} from '../../../shared/constants/modelCatalog'
+} from '@velaros/core/constants/modelCatalog'
 
 test('model catalog hides OpenAI-only model aliases outside the OpenAI provider', () => {
   const models = ['deepseek/deepseek-v3.2', 'gpt-4o-mini', 'openai/gpt-4o-mini']

@@ -6,7 +6,7 @@ import type {
   BrowserElementSelection,
   BrowserElementSelectionStep,
   BrowserPageZoomOptions,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 export const BrowserPageZoomDefaultFactor = 1
 export const BrowserPageZoomDefaultStep = 0.1

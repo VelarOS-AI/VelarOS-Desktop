@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { ChatExecutionDvdRecorder, isChatExecutionDvdRecording } from '../../shared/chat-stream'
+import { ChatExecutionDvdRecorder, isChatExecutionDvdRecording } from '@velaros/core/chat-stream'
 
 test('dvd recorder appends delta event and interaction entries in sequence order', () => {
   const recorder = new ChatExecutionDvdRecorder({

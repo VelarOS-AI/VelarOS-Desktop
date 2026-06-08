@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
-import { RunProfileSelectionIds } from '@shared/constants/runProfiles'
-import type { RunProfileSelectionId } from '@shared/types'
+import { RunProfileSelectionIds } from '@velaros/core/constants/runProfiles'
+import type { RunProfileSelectionId } from '@velaros/core/types'
 
 import {
   renderParameterDescription as parameterDescription,

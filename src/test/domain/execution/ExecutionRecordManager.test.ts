@@ -23,7 +23,7 @@ import { AppError } from '@velaros/core/error'
 
 import { storagePathService } from '../../../main/storage/core/PathService'
 import { WorkspaceRootService } from '../../../main/workspace/domain/Roots'
-import type { StreamExecutionGraphPayload } from '../../../shared/types'
+import type { StreamExecutionGraphPayload } from '@velaros/core/types'
 
 function setTestLogger(): void {
   Reflect.set(globalThis, 'Log', {

@@ -1,4 +1,4 @@
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 
 /**
  * 进程内单例基类。

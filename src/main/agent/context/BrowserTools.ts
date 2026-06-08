@@ -1,4 +1,4 @@
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 
 import { createBrowserWorkspaceFileAccess } from '../../BrowserWorkspaceFileAccess'
 import type {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import type { RendererPreferences } from '@shared/types'
+import type { RendererPreferences } from '@velaros/core/types'
 import {
   loadRendererPreferences,
   RENDERER_PREFERENCES_CHANGED_EVENT,

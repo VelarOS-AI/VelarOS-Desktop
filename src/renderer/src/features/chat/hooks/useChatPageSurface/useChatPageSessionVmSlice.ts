@@ -9,7 +9,7 @@
 
 import { useEffect, useRef } from 'react'
 
-import type { AgentDeveloperContext, AgentSurfaceId, ChatPromptFeatureId } from '@shared/types'
+import type { AgentDeveloperContext, AgentSurfaceId, ChatPromptFeatureId } from '@velaros/core/types'
 import { useChatPageChromeState } from '@hooks/chat/browser/useChatPageChromeState'
 import { useChatConversationViewModel } from '@hooks/chat/conversation/useChatConversationViewModel'
 import { useChatPageComposerSurface } from '@/features/chat/hooks/useChatPageComposerSurface'

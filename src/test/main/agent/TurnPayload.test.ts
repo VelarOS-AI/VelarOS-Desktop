@@ -94,3 +94,69 @@ test('TurnPayload elides old long user prompts on repeated debug payloads', () =
   assert.match(String(payload.messages[0]?.content), /已从重复调试载荷中省略/)
   assert.doesNotMatch(String(payload.messages[0]?.content), /x{200}/)
 })
+
+test('TurnPayload preserves tool allocator and turn planning telemetry', () => {
+  const payload = new TurnPayload().build({
+    turn: 3,
+    roleResolution: {
+      id: 'coder',
+      label: 'Coder',
+      description: '',
+      workflowType: 'coding-task',
+      contract: { expectedOutputKind: 'implementation' },
+      skillMarkdown: '',
+      routeNote: '',
+    } as any,
+    roleRuntimeModel: null,
+    systemPrompt: 'system',
+    devEnvironmentContext: null,
+    stableCutoff: 0,
+    promptSegments: [],
+    skippedPromptSegments: [],
+    history: [{ role: 'user', content: '继续' }],
+    allowedTools: ['tool_request'],
+    toolAllocatorTelemetry: {
+      advisorCalled: true,
+      advisorMessage: 'granted',
+      advisorError: null,
+      fuseTripped: false,
+      fuseMessage: null,
+      grantedCategoryIds: ['workspace-inspect'],
+      grantedToolCount: 1,
+      deniedRequests: [],
+    },
+    turnPlanningTelemetry: {
+      turn: 3,
+      runProfile: 'balanced',
+      cacheHit: true,
+      signature: 'stable-signature',
+      durationMs: 2,
+      categoryListCalls: 0,
+      schemaEstimateCalls: 0,
+      runtimeToolCategoryCount: 1,
+      allocatorCatalogCategoryCount: 1,
+      visibleEnabledCategoryCount: 1,
+      toolSchemaCandidateCount: 1,
+      estimatedToolSchemaChars: 100,
+      toolSchemaBudgetScale: 0.85,
+      residentToolCount: 1,
+      droppedToolCount: 0,
+      expiredToolNameLeases: [],
+      categorySummary: [{ id: 'general', toolCount: 1 }],
+    },
+    toolContext: {
+      listTools: () => [{ name: 'tool_request' }, { name: 'tool_find' }],
+      isBrowserModeActive: () => false,
+      hasWorkspaceRoot: () => true,
+      codingSession: {
+        getActiveToolCategories: () => ['general'],
+      },
+    } as any,
+  })
+
+  assert.deepEqual(payload.allowedTools, ['tool_request'])
+  assert.equal(payload.toolAllocatorTelemetry?.advisorCalled, true)
+  assert.equal(payload.turnPlanningTelemetry?.cacheHit, true)
+  assert.equal(payload.turnPlanningTelemetry?.estimatedToolSchemaChars, 100)
+  assert.equal(payload.turnPlanningTelemetry?.categorySummary[0]?.toolCount, 1)
+})

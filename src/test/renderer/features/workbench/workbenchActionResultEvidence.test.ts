@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import { buildWorkbenchActionRunResultEvidence } from '../../../../renderer/src/features/workbench/models/actions/workbenchActionResultEvidence'
-import type { ChatMessage } from '../../../../shared/types'
+import type { ChatMessage } from '@velaros/core/types'
 
 function assistantMessage(blocks: ChatMessage['blocks']): ChatMessage {
   return {

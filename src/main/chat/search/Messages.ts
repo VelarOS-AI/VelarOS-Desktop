@@ -1,4 +1,4 @@
-import type { ChatMessage, TextBlock, ToolCallBlock } from '@shared/types'
+import type { ChatMessage, TextBlock, ToolCallBlock } from '@velaros/core/types'
 
 import { chatSearchText } from './Text'
 

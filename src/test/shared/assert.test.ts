@@ -8,8 +8,8 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { assertInvariant, assertPresent, required } from '../../shared/assert'
-import { AppError } from '../../shared/error'
+import { assertInvariant, assertPresent, required } from '@velaros/core/assert'
+import { AppError } from '@velaros/core/error'
 
 test('assertPresent throws assertion AppError for nullish values', () => {
   assert.throws(

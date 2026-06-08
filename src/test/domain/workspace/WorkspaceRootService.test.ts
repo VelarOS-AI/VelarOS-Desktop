@@ -16,8 +16,8 @@ import { test } from 'bun:test'
 
 import { storagePathService } from '../../../main/storage/core/PathService'
 import { WorkspaceRootService } from '../../../main/workspace/domain/Roots'
-import { WorkspaceInternalDirectoryNames } from '../../../shared/constants/workspaceVisibility'
-import { AppError } from '../../../shared/error'
+import { WorkspaceInternalDirectoryNames } from '@velaros/core/constants/workspaceVisibility'
+import { AppError } from '@velaros/core/error'
 
 test('WorkspaceRootService blocks internal browser directories from normal workspace selection', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))

@@ -1,7 +1,7 @@
 import { readdir, readFile, realpath, stat } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 import type {
   WorkbenchDirectoryEntry,
   WorkbenchIndexedTextFile,
@@ -9,7 +9,7 @@ import type {
   WorkbenchIndexProjectResult,
   WorkbenchSearchEntriesRequest,
   WorkbenchSearchEntriesResult,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import type { DirectoryEntries } from './FileEntries'
 import type { PathResolver } from './PathResolver'

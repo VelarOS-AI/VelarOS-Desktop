@@ -1,6 +1,6 @@
 import BetterSqlite3 from 'better-sqlite3'
 
-import { MemoryConfig } from '@shared/constants/storage'
+import { MemoryConfig } from '@velaros/core/constants/storage'
 
 import { StorageMigrations } from '../migrations'
 import { MigrationManager, type MigrationStatus } from '../migrations/MigrationManager'

@@ -1,4 +1,4 @@
-import type { AgentRoleId, AgentSkillDescriptor } from '@shared/types'
+import type { AgentRoleId, AgentSkillDescriptor } from '@velaros/core/types'
 
 import type { AgentSkillDefinition, AgentSkillProvider } from './AgentSkillProvider'
 

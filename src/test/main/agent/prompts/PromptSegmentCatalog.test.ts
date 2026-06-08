@@ -692,7 +692,7 @@ test('createRuntimePromptSegments injects browser intent guidance before browser
 // 历史上还存在 'open-external' 意图，对应在外部系统浏览器打开 URL；
 // 该能力已下线（统一走内部浏览器或 request-browser-plugin），相关测试随之移除。
 
-test('createRuntimePromptSegments asks to load browser capability before internal site entry', () => {
+test('createRuntimePromptSegments requests silent browser plugin activation before site entry', () => {
   const registry = new PromptRegistry(
     createRuntimePromptSegments(
       createSnapshot({
@@ -710,11 +710,13 @@ test('createRuntimePromptSegments asks to load browser capability before interna
     .dynamicParts.find((part) => part.id === 'runtime.browser-intent')
 
   assert.ok(browserIntent)
-  assert.match(browserIntent.text, /手动开启/)
-  assert.match(browserIntent.text, /tool_find 查询/)
+  assert.match(browserIntent.text, /tool_replace/)
+  assert.match(browserIntent.text, /plugin:browser|capability:browser/)
+  assert.match(browserIntent.text, /enter_browser_site/)
   assert.doesNotMatch(browserIntent.text, /tool_read/)
   assert.match(browserIntent.text, /内部浏览器/)
-  assert.match(browserIntent.text, /不要尝试.*静默启动/)
+  assert.doesNotMatch(browserIntent.text, /手动开启/)
+  assert.doesNotMatch(browserIntent.text, /不要尝试.*静默启动/)
 })
 
 test('createRuntimePromptSegments injects current browser workspace assets', () => {

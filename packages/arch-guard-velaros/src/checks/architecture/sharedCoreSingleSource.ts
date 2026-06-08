@@ -2,28 +2,21 @@ import { existsSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
 
 import { defineCheck } from '@velaros/arch-guard/core'
-import {
-  collectFiles,
-  escapeRegExp,
-  normalizePathSeparators,
-  stripCodeComments,
-} from '@velaros/arch-guard/utils'
+import { collectFiles, normalizePathSeparators } from '@velaros/arch-guard/utils'
 
 import { VelarosPaths } from '../../paths'
-import {
-  VelarosAppSharedImplementationAllowlist,
-  VelarosSharedCoreCompatibilityReexports,
-} from '../../policies'
+import { VelarosAppSharedImplementationAllowlist } from '../../policies'
 
 const SourceExtensions = new Set(['.ts', '.tsx'])
 
 const sharedCoreSingleSource = defineCheck({
   id: 'velaros/shared-core-single-source',
   title: 'Shared/Core Single Source',
-  description: '通用核心实现以 @velaros/core 为源，src/shared 只保留兼容转发或 app 私有协议。',
+  description:
+    'src/shared 只保留 app 私有协议；核心符号从 @velaros/core/* 直接导入，不再经 @shared 兼容层。',
   verifies: [
-    'shared 兼容文件是否只 re-export 对应 @velaros/core public import。',
-    '新增 src/shared 文件是否属于 app-only allowlist，避免通用实现继续沉积在 app shared。',
+    'src/shared 内文件是否属于 app-only allowlist（含 extensions 副作用入口）。',
+    '新增 src/shared 文件是否被登记为 app-only 契约，避免通用实现继续沉积在 app shared。',
   ],
   tags: ['velaros', 'shared'],
   defaultSeverity: 'error',
@@ -31,31 +24,16 @@ const sharedCoreSingleSource = defineCheck({
     const sharedSection = report.section('Shared/core single source')
     const sharedDir = resolve(context.rootDir, VelarosPaths.sharedAliasDir)
 
-    for (const [relativePath, specifier] of VelarosSharedCoreCompatibilityReexports) {
-      const sharedFile = resolve(sharedDir, relativePath)
-      const sharedSource = existsSync(sharedFile)
-        ? stripCodeComments(context.cache.readSource(sharedFile)).trim()
-        : ''
-      const expectedReexportPattern = new RegExp(
-        `^export\\s+\\*\\s+from\\s+['"]${escapeRegExp(specifier)}['"];?$`
-      )
-
-      if (!expectedReexportPattern.test(sharedSource)) {
-        sharedSection.add(`src/shared/${relativePath} must only re-export from ${specifier}.`)
-      }
-    }
+    if (!existsSync(sharedDir)) return
 
     for (const sharedFile of collectFiles(sharedDir, SourceExtensions)) {
       const relativePath = normalizePathSeparators(relative(sharedDir, sharedFile))
-      if (
-        VelarosSharedCoreCompatibilityReexports.has(relativePath) ||
-        VelarosAppSharedImplementationAllowlist.has(relativePath)
-      ) {
+      if (VelarosAppSharedImplementationAllowlist.has(relativePath)) {
         continue
       }
 
       sharedSection.add(
-        `src/shared/${relativePath} must either re-export @velaros/core or be listed as an app-only shared contract.`
+        `src/shared/${relativePath} is not an app-only shared contract. Import core symbols from @velaros/core/* directly and remove the shim, or add it to VelarosAppSharedImplementationAllowlist with justification.`
       )
     }
   },

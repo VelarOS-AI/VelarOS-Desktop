@@ -1,6 +1,6 @@
 import { asRecord, readFirstString, readString } from '@utils'
 
-import type { ToolCallBlock } from '@shared/types'
+import type { ToolCallBlock } from '@velaros/core/types'
 
 export interface PlanToolStepPreview {
   id: Nullable<string>

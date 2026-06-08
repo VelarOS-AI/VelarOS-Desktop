@@ -4,8 +4,8 @@ import {
   type ExecutionStore,
 } from '@velaros/agent-runtime'
 
-import { chatStreamProtocol } from '@shared/chat-stream'
-import type { AgentEvent, ExecutionRecord, StreamTurnContextPayload } from '@shared/types'
+import { chatStreamProtocol } from '@velaros/core/chat-stream'
+import type { AgentEvent, ExecutionRecord, StreamTurnContextPayload } from '@velaros/core/types'
 
 import type { ExecutionAbortOptions } from './ExecutionStateFacade'
 

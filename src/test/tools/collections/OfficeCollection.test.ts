@@ -23,7 +23,7 @@ import type {
   SystemCommandResult,
   ToolCategoryId,
   ToolSurfaceProfileId,
-} from '../../../shared/types'
+} from '@velaros/core/types'
 
 const stubCodingReminderSessionApis = {
   getReminderScheduler: () => new RuntimeReminderScheduler([]),

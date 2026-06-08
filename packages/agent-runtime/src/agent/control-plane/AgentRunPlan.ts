@@ -70,6 +70,7 @@ export interface ContextRunPlan {
   usableContextWindow: number
   zoneAllocation: ContextMemoryBudgetAllocation
   toolSchemaCharBudget: number
+  toolSchemaBudgetScale: number
   expectedInputTokens?: number
   payloadPolicy: 'inline' | 'reference-large' | 'dedupe-and-reference'
   pressure: ProviderRequestPressureKind

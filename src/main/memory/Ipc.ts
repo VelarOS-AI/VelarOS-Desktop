@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 import { IpcChannel } from '@velaros/ipc'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 import type {
   MemoryBackgroundJobFinishedEvent,
   MemoryCreateFromChatQaBackgroundResult,
@@ -23,7 +23,7 @@ import type {
   MemorySearchOptions,
   MemorySearchResult,
   MemoryUpsertInput,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import { IpcEndpoint } from '../ipc/Base'
 import { typedIpc } from '../ipc/TypedIpc'

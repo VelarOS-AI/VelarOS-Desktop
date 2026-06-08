@@ -1,6 +1,6 @@
 import { resolve } from 'node:path'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 import type {
   DevWorkbenchAbortRunRequest,
   DevWorkbenchAbortRunResult,
@@ -11,7 +11,7 @@ import type {
   DevWorkbenchSnapshot,
   DevWorkbenchSnapshotRequest,
   DevWorkbenchUpdateRunRequest,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import { env } from '../../EnvSchema'
 

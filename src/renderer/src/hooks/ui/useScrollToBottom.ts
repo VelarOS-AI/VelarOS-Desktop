@@ -7,7 +7,7 @@ import {
   resolveAutoScrollPinnedAfterReset,
   resolveAutoScrollPinnedAfterScroll,
   shouldAutoScrollAfterContentResize,
-} from './useScrollToBottom.pure'
+} from '@utils/dom/scrollBehavior.utils'
 
 const AutoScrollThresholdPx = 24
 const UpwardScrollTolerancePx = 1

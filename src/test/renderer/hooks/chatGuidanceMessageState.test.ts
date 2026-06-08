@@ -16,7 +16,7 @@ import {
   createFreshSession,
   makeTextBlock,
 } from '../../../renderer/src/hooks/chat/state/session/chatSessionState'
-import type { ChatMessage } from '../../../shared/types'
+import type { ChatMessage } from '@velaros/core/types'
 
 function createPendingGuidanceMessage(id: string): ChatMessage {
   return {

@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { AppError as CoreAppError } from '../../shared/error'
+import { AppError as CoreAppError } from '@velaros/core/error'
 
 test('semantic prototype extensions stay non-enumerable', () => {
   assert.equal(Object.prototype.propertyIsEnumerable.call(Array.prototype, 'unique'), false)

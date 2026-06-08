@@ -10,7 +10,7 @@ import type {
   DevWorkbenchSnapshot,
   DevWorkbenchSnapshotRequest,
   DevWorkbenchUpdateRunRequest,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import type { DevWorkbenchDomainService } from './Domain'
 

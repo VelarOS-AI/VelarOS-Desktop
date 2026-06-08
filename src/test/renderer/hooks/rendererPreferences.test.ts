@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 
 import { test } from 'bun:test'
 
-import { DefaultRendererPreferences } from '@shared/constants/config'
+import { DefaultRendererPreferences } from '@velaros/core/constants/config'
 
 import {
   loadRendererPreferences,

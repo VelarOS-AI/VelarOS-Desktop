@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { resolveSidebarSessionPane } from '../../../renderer/src/components/shell/sidebar/sidebarSessionPane.pure'
+import { resolveSidebarSessionPane } from '../../../renderer/src/utils/app/sidebarSessionPane.utils'
 
 const sessions = [
   { id: 'chat-1', kind: 'chat' as const },

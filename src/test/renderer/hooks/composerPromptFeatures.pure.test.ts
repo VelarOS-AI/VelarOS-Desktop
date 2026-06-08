@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import { buildActivePluginOptions } from '../../../renderer/src/hooks/chat/composer/useComposerPromptFeatures.pure'
-import type { ChatPromptFeatureId } from '../../../shared/types'
+import type { ChatPromptFeatureId } from '@velaros/core/types'
 
 function activePluginIds(features: ChatPromptFeatureId[]): string[] {
   return buildActivePluginOptions(new Set(features)).map((option) => option.id)

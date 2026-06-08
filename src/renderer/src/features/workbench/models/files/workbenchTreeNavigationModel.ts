@@ -1,4 +1,4 @@
-import type { WorkbenchDirectoryEntry } from '@shared/types'
+import type { WorkbenchDirectoryEntry } from '@velaros/core/types'
 
 export interface WorkbenchVisibleTreeNode {
   depth: number

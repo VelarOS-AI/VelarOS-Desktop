@@ -12,13 +12,13 @@ import {
   type ModelProviderValidationKind,
   resolveChatBaseURL,
   resolveModelContextWindow,
-} from '@shared/constants/chat'
-import { AirJellyAutoModelId, getAirJellyModelLabel } from '@shared/constants/modelCatalog'
+} from '@velaros/core/constants/chat'
+import { AirJellyAutoModelId, getAirJellyModelLabel } from '@velaros/core/constants/modelCatalog'
 import type {
   ChatProviderId,
   ProviderModelCatalog,
   ValidateProviderRuntimeRequest,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 interface ModelServiceOptions {
   providerValidationTimeoutMs?: number

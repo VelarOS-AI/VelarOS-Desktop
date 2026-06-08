@@ -8,7 +8,7 @@ import {
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
 
-import type { ChatMessage } from '@shared/types'
+import type { ChatMessage } from '@velaros/core/types'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { FileChangeSummaryList } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { useMessageFileChangeSummaryViewModel } from '@hooks/chat/messages/useMessageFileChangeSummaryViewModel'

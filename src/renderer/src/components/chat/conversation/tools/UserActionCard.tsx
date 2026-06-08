@@ -28,7 +28,7 @@ import type {
   UserActionCardAction,
   UserActionForm,
   UserActionFormField,
-} from '@shared/types'
+} from '@velaros/core/types'
 import {
   fieldHtmlId,
   getDefaultActionIcon,
@@ -43,12 +43,12 @@ import {
   useUserActionCardViewModel,
   type UserActionResolution,
 } from '@hooks/chat/messages/useUserActionCardViewModel'
-import { shouldForceDisableConsumedUserActionCard } from './userActionCardConsumedDisplay.pure'
+import { shouldForceDisableConsumedUserActionCard } from '@utils/chat/userActionCard.utils'
 import {
   resolveUserActionCardVisualIcon,
   type UserActionCardVisualIcon,
   userActionCardVisualIconClassName,
-} from './userActionCardIcon.pure'
+} from '@utils/chat/userActionCard.utils'
 import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 

@@ -15,13 +15,15 @@ function user(content: string): ModelMessage {
   return { role: 'user', content }
 }
 
-test('planAgentIntent treats greetings as low complexity', () => {
-  const intent = agentIntentPlanner.plan({ messages: [user('你好')] })
+test('planAgentIntent treats greetings and continuations as low complexity', () => {
+  for (const text of ['你好', '继续', 'continue']) {
+    const intent = agentIntentPlanner.plan({ messages: [user(text)] })
 
-  assert.equal(intent.complexity, 'low')
-  assert.equal(intent.confidence, 'low')
-  assert.deepEqual(intent.domains, [])
-  assert.equal(intent.requiresToolDiscovery, false)
+    assert.equal(intent.complexity, 'low')
+    assert.equal(intent.confidence, 'low')
+    assert.deepEqual(intent.domains, [])
+    assert.equal(intent.requiresToolDiscovery, false)
+  }
 })
 
 test('planAgentIntent requires workspace evidence for code reading', () => {

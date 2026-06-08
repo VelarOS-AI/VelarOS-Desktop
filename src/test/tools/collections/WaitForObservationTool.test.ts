@@ -10,7 +10,7 @@ import { test } from 'bun:test'
 
 import { builtinTools } from '../../../main/tools/collections/builtin/Collection'
 import { waitForObservationTools } from '../../../main/tools/collections/builtin/WaitForObservation.tool'
-import type { SystemBackgroundTaskRecord } from '../../../shared/types'
+import type { SystemBackgroundTaskRecord } from '@velaros/core/types'
 
 const waitForObservation = waitForObservationTools.wait_for_observation
 

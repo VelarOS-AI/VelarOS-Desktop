@@ -16,7 +16,7 @@ import {
   useState,
 } from 'react'
 
-import type { ChatMessage, UserActionCard, UserActionCardResult } from '@shared/types'
+import type { ChatMessage, UserActionCard, UserActionCardResult } from '@velaros/core/types'
 import type { ChatComposerControl } from '@components/chat/composer/ChatComposer'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import type {

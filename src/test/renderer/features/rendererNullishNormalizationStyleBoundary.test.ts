@@ -18,7 +18,7 @@ const NullishNormalizationBoundaryFiles = [
   'components/chat/conversation/layout/ChatConversationPane.tsx',
   'components/debug/builders/ChatDebugModelContextBuilders.tsx',
   'features/workbench/models/actions/workbenchChatDraftHandoff.ts',
-  'hooks/chat/state/session/chatSessionDeleteActive.pure.ts',
+  'utils/chat/chatSessionDelete.utils.ts',
   'hooks/chat/state/session/chatSessionPersistence.ts',
   'hooks/chat/state/session/chatSessionPersistencePolicy.pure.ts',
   'hooks/chat/state/session/chatSessionTimeTravel.pure.ts',

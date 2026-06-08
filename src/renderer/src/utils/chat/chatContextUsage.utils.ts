@@ -1,10 +1,10 @@
-import type { ChatMessage } from '@shared/types'
+import type { ChatMessage } from '@velaros/core/types'
 import {
   ContextUsageCompactionPercent,
   type ContextUsageEstimate,
   ContextUsageHighWatermarkPercent,
   estimateContextUsage,
-} from '@shared/utils/contextUsage'
+} from '@velaros/core/utils/contextUsage'
 import type {
   ChatRuntimeContextUsageEstimate,
   ChatTurnContextSnapshot,

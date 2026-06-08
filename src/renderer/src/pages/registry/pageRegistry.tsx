@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react'
 import { Navigate } from 'react-router-dom'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 
 import { PageDefinitionList } from './pageDefinitions'
 import {

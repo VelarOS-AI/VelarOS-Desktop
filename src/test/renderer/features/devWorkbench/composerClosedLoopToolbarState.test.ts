@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { resolveClosedLoopToolbarState } from '../../../../renderer/src/features/devWorkbench/components/composerClosedLoopToolbarState.pure'
+import { resolveClosedLoopToolbarState } from '../../../../renderer/src/utils/devWorkbench/composerClosedLoopToolbar.utils'
 
 test('closed loop toolbar disables stop while a stop request is pending', () => {
   const state = resolveClosedLoopToolbarState({

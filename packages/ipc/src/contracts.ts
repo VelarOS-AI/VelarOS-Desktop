@@ -111,6 +111,8 @@ import type {
   SystemFileChangeRequest,
   SystemLocalAttachmentFileRequest,
   SystemLocalAttachmentFileResult,
+  SystemLocalAttachmentFileWriteRequest,
+  SystemLocalAttachmentFileWriteResult,
   SystemOpenPathResult,
   SystemOverview,
   SystemPathActionRequest,
@@ -557,6 +559,10 @@ export type IpcRequestContracts = {
   [IpcChannel.System_ReadLocalAttachmentFile]: IpcRequestContract<
     SystemLocalAttachmentFileRequest,
     Result<SystemLocalAttachmentFileResult>
+  >
+  [IpcChannel.System_WriteLocalAttachmentFile]: IpcRequestContract<
+    SystemLocalAttachmentFileWriteRequest,
+    Result<SystemLocalAttachmentFileWriteResult>
   >
   [IpcChannel.System_OpenPath]: IpcRequestContract<
     SystemPathActionRequest,

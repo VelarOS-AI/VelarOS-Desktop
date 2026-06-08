@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 import {
   deleteSessionWorktree,
   getWorktreeStatus,

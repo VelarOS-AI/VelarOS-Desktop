@@ -5,13 +5,13 @@ import type {
   SourceSessionGuard,
 } from '@velaros/agent-runtime'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 import type {
   ExecutionProvideInputRequest,
   ExecutionRecord,
   ExecutionResolveConfirmationRequest,
   ToolConfirmationDecisionOptions,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 /** 聚合用户确认、追问输入与 sourceSession 级 IPC 解析。 */
 class ExecutionInteractionFacade {

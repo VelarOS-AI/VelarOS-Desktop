@@ -6,7 +6,7 @@ import type {
   PromptSegmentTrace,
   SkippedPromptSegmentTrace,
   StreamTurnContextPayload,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import type { ToolContext } from '../../tools/ToolTypes'
 import type { AgentRoleResolution } from '../AgentRoleEngine'
@@ -29,6 +29,8 @@ interface BuildTurnContextPayloadArgs {
   allowedTools?: string[]
   toolSchemaTelemetry?: StreamTurnContextPayload['toolSchemaTelemetry']
   runProfileTelemetry?: StreamTurnContextPayload['runProfileTelemetry']
+  toolAllocatorTelemetry?: StreamTurnContextPayload['toolAllocatorTelemetry']
+  turnPlanningTelemetry?: StreamTurnContextPayload['turnPlanningTelemetry']
 }
 
 /**
@@ -53,6 +55,8 @@ class TurnPayload {
     allowedTools,
     toolSchemaTelemetry,
     runProfileTelemetry,
+    toolAllocatorTelemetry,
+    turnPlanningTelemetry,
   }: BuildTurnContextPayloadArgs): StreamTurnContextPayload {
     const availableTools = toolContext.listTools().map((tool) => tool.name)
     const visibleTools = allowedTools
@@ -90,6 +94,8 @@ class TurnPayload {
       enabledToolCategories: visibleCategories,
       toolSchemaTelemetry: toNullable(toolSchemaTelemetry),
       runProfileTelemetry: toNullable(runProfileTelemetry),
+      toolAllocatorTelemetry: toNullable(toolAllocatorTelemetry),
+      turnPlanningTelemetry: toNullable(turnPlanningTelemetry),
     }
   }
 

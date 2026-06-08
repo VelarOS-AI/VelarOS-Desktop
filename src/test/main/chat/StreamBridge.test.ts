@@ -13,7 +13,7 @@ import { test } from 'bun:test'
 import { IpcChannel } from '@velaros/ipc'
 
 import { ChatStreamBridge } from '../../../main/chat/StreamBridge'
-import type { ChatStreamEventEnvelope } from '../../../shared/types'
+import type { ChatStreamEventEnvelope } from '@velaros/core/types'
 
 Reflect.set(globalThis, 'Log', {
   tag: () => ({

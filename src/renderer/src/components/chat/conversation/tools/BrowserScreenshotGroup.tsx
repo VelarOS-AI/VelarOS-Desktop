@@ -3,8 +3,8 @@ import { memo, type ReactElement, useEffect, useMemo, useRef, useState } from 'r
 import { CaretRightIcon } from '@phosphor-icons/react'
 import { readStringScalar } from '@utils'
 
-import { Result } from '@shared/result'
-import type { ContentBlock, ToolCallBlock as ToolCallBlockType } from '@shared/types'
+import { Result } from '@velaros/core/result'
+import type { ContentBlock, ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
 import { useChatToolRenderCapabilities } from '@hooks/chat/toolRender/chatToolRenderCapabilitiesContext'
 import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
 import { useImagePreviewDialogMessages } from '@hooks/ui/useImagePreviewDialogMessages'

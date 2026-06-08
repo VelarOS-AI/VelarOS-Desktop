@@ -12,7 +12,7 @@ import {
 
 import { ActionCardIconButton, InteractionSuggestionCard } from '@components/business/chat'
 
-import type { ContentBlock } from '@shared/types'
+import type { ContentBlock } from '@velaros/core/types'
 import { useSuggestionCardRejection } from '@hooks/chat/messages/useSuggestionCardRejection'
 import { useSystemToolInstallSuggestionViewModel } from '@hooks/chat/messages/useSystemToolInstallSuggestionViewModel'
 import { useI18n } from '@/i18n'

@@ -1,4 +1,4 @@
-import type { MemoryBackgroundJobFinishedEvent } from '@shared/types'
+import type { MemoryBackgroundJobFinishedEvent } from '@velaros/core/types'
 import { rendererIpc } from '@/ipc'
 
 export type MemoryBackgroundJobFinishedHandler = (

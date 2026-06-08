@@ -19,8 +19,8 @@ import {
   buildChatContextUsageDisplayMetrics,
   buildChatContextUsageSnapshot,
 } from '../../../renderer/src/utils/chat/chatContextUsage.utils'
-import type { ChatMessage, DebugModelMessage } from '../../../shared/types'
-import { estimateContextUsage } from '../../../shared/utils/contextUsage'
+import type { ChatMessage, DebugModelMessage } from '@velaros/core/types'
+import { estimateContextUsage } from '@velaros/core/utils/contextUsage'
 
 function createChatMessage(role: ChatMessage['role'], text: string, index: number): ChatMessage {
   return {

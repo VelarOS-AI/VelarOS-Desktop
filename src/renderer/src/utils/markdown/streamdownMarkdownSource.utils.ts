@@ -7,9 +7,12 @@ const SingleIdentifierPattern = /^[A-Za-z\u0370-\u03ff]$/
 const FunctionLikeMathPattern = /^[A-Za-z][A-Za-z0-9]*\s*\([^)]{1,120}\)$/
 const PlainCurrencyAmountPattern =
   /^[+-]?(?:\d[\d,]*(?:\.\d+)?|\.\d+)\s*(?:usd|dollars?|rmb|cny|元|人民币|k|m|bn|万|亿)?$/i
+const DirectoryTreeMarkerPattern = /[│├└─┬┴┼]/
+const DirectoryTreeRootLinePattern = /^[^\n│├└─┬┴┼]+[/\\]\s*$/u
 
 export function prepareStreamdownMarkdownText(markdown: string): string {
-  const lines = markdown.split(/(\n)/)
+  const normalizedMarkdown = wrapUnfencedDirectoryTreeBlocks(markdown)
+  const lines = normalizedMarkdown.split(/(\n)/)
   let fenceDelimiter: Nullable<string> = null
 
   return lines
@@ -32,6 +35,67 @@ export function prepareStreamdownMarkdownText(markdown: string): string {
       return prepareInlineMarkdownText(part)
     })
     .join('')
+}
+
+function isDirectoryTreeLine(line: string): boolean {
+  if (DirectoryTreeMarkerPattern.test(line)) return true
+
+  return DirectoryTreeRootLinePattern.test(line.trim())
+}
+
+function wrapUnfencedDirectoryTreeBlocks(markdown: string): string {
+  const lines = markdown.split('\n')
+  let inFence = false
+  let fenceDelimiter = ''
+  const output: string[] = []
+  let treeRun: string[] = []
+
+  const flushTreeRun = (): void => {
+    if (
+      treeRun.length >= 2 &&
+      treeRun.some((line) => DirectoryTreeMarkerPattern.test(line))
+    ) {
+      output.push('```', ...treeRun, '```')
+    } else {
+      output.push(...treeRun)
+    }
+
+    treeRun = []
+  }
+
+  for (const line of lines) {
+    const fenceMatch = line.match(FenceLinePattern)
+    if (fenceMatch) {
+      flushTreeRun()
+      const delimiter = fenceMatch[1][0]
+      if (!inFence) {
+        inFence = true
+        fenceDelimiter = delimiter
+      } else if (delimiter === fenceDelimiter) {
+        inFence = false
+        fenceDelimiter = ''
+      }
+      output.push(line)
+      continue
+    }
+
+    if (inFence) {
+      output.push(line)
+      continue
+    }
+
+    if (isDirectoryTreeLine(line) || (treeRun.length > 0 && line.trim().isEmpty)) {
+      treeRun.push(line)
+      continue
+    }
+
+    flushTreeRun()
+    output.push(line)
+  }
+
+  flushTreeRun()
+
+  return output.join('\n')
 }
 
 function prepareInlineMarkdownText(markdown: string): string {

@@ -1,10 +1,10 @@
 import { useMemo } from 'react'
 
-import type { ChatMessage, ChatProviderId } from '@shared/types'
+import type { ChatMessage, ChatProviderId } from '@velaros/core/types'
 import {
   findLatestAssistantConversationMessage,
   findLatestConversationRecalledMemories,
-} from '@components/chat/conversation/layout/ChatConversationPane.pure'
+} from '@utils/chat/chatConversationScroll.utils'
 import type { GoalCompletionActivitySummary } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import type { ChatMessageRunMarker, ChatRuntimeState, ChatTurnContextSnapshot } from '@hooks/chat'
 import { estimateSessionCost } from '@utils/chat/messageCostEstimate.utils'

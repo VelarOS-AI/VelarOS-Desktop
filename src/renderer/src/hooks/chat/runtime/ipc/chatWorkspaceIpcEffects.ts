@@ -1,4 +1,4 @@
-import { Result } from '@shared/result'
+import { Result } from '@velaros/core/result'
 import { rendererIpc } from '@/ipc'
 
 export async function loadChatSessionWorkspacePayloadSnapshot(sessionId: string) {

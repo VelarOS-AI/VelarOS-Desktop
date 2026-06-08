@@ -12,7 +12,7 @@ import {
 } from 'node:fs/promises'
 import { basename, dirname } from 'node:path'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 import type {
   WorkbenchCreateEntryRequest,
   WorkbenchDeleteEntryRequest,
@@ -25,7 +25,7 @@ import type {
   WorkbenchRenameEntryRequest,
   WorkbenchSaveFileRequest,
   WorkbenchSaveFileResult,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import type { GitNewFileTracker } from '../storage/git/NewFileTracker'
 

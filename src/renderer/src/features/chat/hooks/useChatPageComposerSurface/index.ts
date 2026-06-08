@@ -6,7 +6,7 @@
  *   └─ buildChatPageComposerControl             → 将接线映射为组合器控制对象
  */
 
-import type { BrowserElementSelection, ChatMessage, UserActionCardResult } from '@shared/types'
+import type { BrowserElementSelection, ChatMessage, UserActionCardResult } from '@velaros/core/types'
 import type { ChatComposerControl } from '@components/chat/composer/ChatComposer'
 import type { QueuedComposerDraft } from '@hooks/chat/composer/useQueuedComposerDrafts'
 

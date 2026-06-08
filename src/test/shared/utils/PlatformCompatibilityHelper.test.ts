@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { PlatformCompatibility } from '../../../shared/utils/PlatformCompatibilityHelper'
+import { PlatformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
 const win32Platform = new PlatformCompatibility({ platform: 'win32', env: {} })
 const darwinPlatform = new PlatformCompatibility({ platform: 'darwin', env: {} })

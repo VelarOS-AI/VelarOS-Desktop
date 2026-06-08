@@ -12,7 +12,7 @@ import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 import type { ChatConversationPane } from '@components/chat/conversation/layout/ChatConversationPane'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
 
-import { resolveChatConversationPanePreloadTiming } from './chatConversationPaneLazyLoadPolicy.pure'
+import { resolveChatConversationPanePreloadTiming } from '@utils/chat/chatConversationPaneLazyLoad.utils'
 
 type ChatConversationPaneComponent = typeof ChatConversationPane
 

@@ -21,7 +21,7 @@ import { useI18n } from '@/i18n'
 import {
   type QueuedDraftDropPlacement,
   resolveQueuedDraftDragMoves,
-} from './chatInputQueueReorder.pure'
+} from '@utils/chat/chatInputQueueReorder.utils'
 import type { ChatInputQueuedDraft } from './chatInputTypes'
 
 import styles from '@/styles/components/chat/composer/ChatInput.module.css'

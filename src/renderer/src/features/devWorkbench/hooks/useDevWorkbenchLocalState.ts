@@ -3,7 +3,7 @@ import { type MutableRefObject, useCallback, useMemo, useRef, useState } from 'r
 import type {
   ChatPromptFeatureId,
   CodingOrchestratorMode,
-} from '@shared/types'
+} from '@velaros/core/types'
 import type { ChatInputSelectionRange } from '@components/chat/composer/chatInputTypes'
 import { clampChatComposerInput } from '@utils/chat/chatComposerLimits'
 import type { DevWorkbenchTab } from '@/features/devWorkbench/models/devWorkbenchPageState.types'

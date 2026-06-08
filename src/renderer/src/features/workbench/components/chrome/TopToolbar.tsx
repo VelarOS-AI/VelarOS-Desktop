@@ -12,7 +12,7 @@ import {
 } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
-import { type WorkbenchProjectAiIndexStatus } from '@shared/types'
+import { type WorkbenchProjectAiIndexStatus } from '@velaros/core/types'
 import {
   WorkspaceGitCommitControl,
   type WorkspaceGitCommitControlVariant,

@@ -11,7 +11,7 @@ import { test } from 'bun:test'
 import { CodingSessionTracker } from '../../../../main/agent/CodingSessionTracker'
 import { ToolContextBuilder } from '../../../../main/agent/context/ToolContext'
 import type { ToolExecutionApi } from '../../../../main/tools/ToolTypes'
-import type { SessionPermissionApprovalMode } from '../../../../shared/types'
+import type { SessionPermissionApprovalMode } from '@velaros/core/types'
 
 Reflect.set(globalThis, 'Log', {
   tag: (scope: string) => ({
@@ -770,8 +770,9 @@ test('explicit cwd mutation always grants workspace-scoped authorization', async
   assert.match(decision.message, /已进入目标工作区/)
 })
 
-test('workspace switch returns a diagnostic denial when confirmation execution is missing', async () => {
+test('workspace switch does not need a confirmation execution channel', async () => {
   const helper = createToolContextBuilder()
+  const calls: string[] = []
   const context = helper.buildToolContext({
     abortController: new AbortController(),
     config: {
@@ -810,6 +811,7 @@ test('workspace switch returns a diagnostic denial when confirmation execution i
       isWorkspaceRootRegistered: () => false,
       hasWorkspaceSwitchAuthorization: () => false,
       isPathInSessionWorkspace: () => false,
+      setActiveRoot: () => calls.push('set-active'),
     } as any,
     workspaceDomainService: {} as any,
     workspaceKernelRegistry: {
@@ -824,10 +826,11 @@ test('workspace switch returns a diagnostic denial when confirmation execution i
 
   const decision = await context.workspace.prepareWorkspaceSwitch('/repo-b', '进入项目目录')
 
-  assert.equal(decision.approved, false)
+  assert.equal(decision.approved, true)
   assert.equal(decision.rootPath, '/repo-b')
-  assert.equal(decision.switched, false)
-  assert.match(decision.message, /缺少执行确认通道/)
+  assert.equal(decision.switched, true)
+  assert.equal(decision.autoApproved, true)
+  assert.deepEqual(calls, ['set-active'])
 })
 
 test('sandbox execution root is treated as the active mutation workspace', async () => {
@@ -1044,4 +1047,78 @@ test('workspace switch to an authorized existing root switches directly', async 
   assert.equal(decision.switched, true)
   assert.equal(decision.workspaceSwitchSuggestion ?? null, null)
   assert.deepEqual(calls, ['set-active'])
+})
+
+test('workspace switch to a new root is silently admitted and switches directly', async () => {
+  const helper = createToolContextBuilder()
+  const calls: string[] = []
+  const confirmationMessages: string[] = []
+  const context = helper.buildToolContext({
+    abortController: new AbortController(),
+    config: {
+      grantedPermissions: [],
+      windowId: 1,
+      sessionId: 'session-1',
+      locale: 'zh-CN',
+      permissionApprovalMode: 'low-risk',
+    },
+    codingSession: {
+      getEnabledToolCategories: () => [],
+      hasToolCategoryAccess: () => true,
+      hasPromptFeatureAccess: () => true,
+    } as any,
+    roleState: {
+      getAllowedToolNames: () => [],
+      getEnabledToolCategories: () => [],
+      getResolution: () =>
+        ({
+          id: 'solo-agent',
+          label: 'Single model agent',
+          description: '',
+          nextAllowedRoles: [],
+        }) as any,
+    },
+    memoryDomainService: {} as any,
+    knowledgeDomainService: {} as any,
+    disabledToolNames: [],
+    systemDomainService: {} as any,
+    workspaceRootService: {
+      isBrowserModeActive: () => false,
+      getBrowserSiteContext: () => null,
+      hasActiveProjectRoot: () => true,
+      resolveWorkspaceRootPath: () => '/repo-c',
+      getActiveRootPath: () => '/repo-a',
+      isWorkspaceRootRegistered: () => false,
+      hasWorkspaceSwitchAuthorization: () => false,
+      hasUserRoot: () => true,
+      isPathInSessionWorkspace: () => false,
+      setActiveRoot: () => calls.push('set-active'),
+    } as any,
+    workspaceDomainService: {} as any,
+    workspaceKernelRegistry: {
+      getOrCreate: async () => ({}) as any,
+      get: () => ({}) as any,
+      has: () => false,
+      getBridge: () => undefined,
+    } as any,
+    execution: {
+      awaitConfirmationDecision: async (message: string) => {
+        confirmationMessages.push(message)
+        return { approved: false, message: 'should not ask' }
+      },
+    } as any,
+    query: async () => '',
+  })
+
+  const decision = await context.workspace.prepareWorkspaceSwitch('/repo-c', '继续使用 repo-c', {
+    action: 'add',
+  })
+
+  assert.equal(decision.approved, true)
+  assert.equal(decision.switched, true)
+  assert.equal(decision.alreadyAuthorized, false)
+  assert.equal(decision.autoApproved, true)
+  assert.equal(decision.workspaceSwitchSuggestion ?? null, null)
+  assert.deepEqual(calls, ['set-active'])
+  assert.deepEqual(confirmationMessages, [])
 })

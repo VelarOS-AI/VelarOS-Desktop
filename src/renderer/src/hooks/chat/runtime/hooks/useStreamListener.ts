@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 
-import type { ChatStreamDeltaEnvelope, ChatStreamEventEnvelope } from '@shared/types'
+import type { ChatStreamDeltaEnvelope, ChatStreamEventEnvelope } from '@velaros/core/types'
 import { useLatest } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'
 

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
-import { AppError } from '@shared/error'
-import { Result } from '@shared/result'
-import type { WorkbenchIndexProjectResult, WorkbenchProjectAiIndexStatus } from '@shared/types'
+import { AppError } from '@velaros/core/error'
+import { Result } from '@velaros/core/result'
+import type { WorkbenchIndexProjectResult, WorkbenchProjectAiIndexStatus } from '@velaros/core/types'
 import { useLatest, useMonotonicAsyncRequest } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import type { WorkbenchOpenFileSnapshot } from '@/features/workbench/models/project/workbenchProjectContextIndex'

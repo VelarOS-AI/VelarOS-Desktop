@@ -1,4 +1,4 @@
-import { normalizePromptFeatures as normalizeKnownPromptFeatures } from '@shared/constants/promptFeatures'
+import { normalizePromptFeatures as normalizeKnownPromptFeatures } from '@velaros/core/constants/promptFeatures'
 import type {
   ChatPromptFeatureId,
   ContentBlock,
@@ -11,12 +11,12 @@ import type {
   UserActionFormField,
   UserActionFormFieldType,
   UserActionFormValue,
-} from '@shared/types'
+} from '@velaros/core/types'
 import {
   buildActionCompletionKey,
   isActionCompleted,
   shouldDisableAfterCompletion,
-} from '@components/chat/conversation/tools/userActionCardConsumption.pure'
+} from '@utils/chat/userActionCard.utils'
 import type { MessageKey, TranslateParams } from '@/i18n'
 
 export const PromptFeaturesEnabledEventName = 'velaros:prompt-features-enabled'

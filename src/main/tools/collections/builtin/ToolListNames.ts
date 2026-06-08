@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { isHiddenToolSpaceToolName } from '@velaros/core/constants/residentTools'
 import { ToolCategoryDefinitions } from '@velaros/core/constants/toolCategories'
 
-import type { ToolAvailabilityScope, ToolCategoryId, ToolDescriptor } from '@shared/types'
+import type { ToolAvailabilityScope, ToolCategoryId, ToolDescriptor } from '@velaros/core/types'
 
 const toolListNameCategorySchema = z.enum(
   Object.keys(ToolCategoryDefinitions).sort() as [ToolCategoryId, ...ToolCategoryId[]]

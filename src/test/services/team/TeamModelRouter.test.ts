@@ -10,14 +10,14 @@ import { test } from 'bun:test'
 
 import { TeamModelRouter } from '@velaros/agent-runtime'
 
-import { DefaultChatConfig, getModelProviderManifest } from '../../../shared/constants/chat'
-import { DefaultSystemConfig } from '../../../shared/constants/config'
+import { DefaultChatConfig, getModelProviderManifest } from '@velaros/core/constants/chat'
+import { DefaultSystemConfig } from '@velaros/core/constants/config'
 import {
   OpenRouterAutoModelId,
   OpenRouterFreeModelId,
-} from '../../../shared/constants/modelCatalog'
-import { DefaultOpenRouterAllowedModelsByWorker } from '../../../shared/constants/team'
-import type { ChatConfig, SystemConfig } from '../../../shared/types'
+} from '@velaros/core/constants/modelCatalog'
+import { DefaultOpenRouterAllowedModelsByWorker } from '@velaros/core/constants/team'
+import type { ChatConfig, SystemConfig } from '@velaros/core/types'
 
 const OpenRouterChatConfig = {
   ...DefaultChatConfig,

@@ -26,7 +26,7 @@ import type {
   ToolCategoryId,
   WorkspaceVerificationRunResult,
   WorkspaceVerificationStatus,
-} from '../../../../shared/types'
+} from '@velaros/core/types'
 
 function createSnapshot(overrides: Partial<CodingSessionSnapshot> = {}): CodingSessionSnapshot {
   return {

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 
-import type { AppLocale } from '@shared/types'
+import type { AppLocale } from '@velaros/core/types'
 import type { DebugNetworkEntry } from '@hooks/debug/useDebugNetworkTrace'
 import { formatTraceTimestamp } from '@utils/chat/chatTrace.utils'
 import { useI18n } from '@/i18n'

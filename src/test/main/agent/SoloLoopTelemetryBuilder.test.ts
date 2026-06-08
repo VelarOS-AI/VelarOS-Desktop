@@ -8,7 +8,10 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { buildSoloToolAllocatorTelemetry } from '@velaros/agent-runtime'
+import {
+  buildSoloToolAllocatorTelemetry,
+  buildSoloToolSchemaTelemetry,
+} from '@velaros/agent-runtime'
 
 test('buildSoloToolAllocatorTelemetry normalizes missing allocator messages to null', () => {
   const telemetry = buildSoloToolAllocatorTelemetry({
@@ -53,4 +56,36 @@ test('buildSoloToolAllocatorTelemetry normalizes missing allocator messages to n
 
 test('buildSoloToolAllocatorTelemetry returns null without an allocator plan', () => {
   assert.equal(buildSoloToolAllocatorTelemetry(null), null)
+})
+
+test('buildSoloToolSchemaTelemetry reuses current chars when current profile is direct', () => {
+  let baselineEstimateCalls = 0
+
+  const telemetry = buildSoloToolSchemaTelemetry({
+    toolContext: {
+      codingSession: {
+        getToolSurfaceProfile: () => 'direct',
+      },
+    },
+    allowedTools: ['tool_read'],
+    estimateCurrentSerializedChars: () => 1200,
+    estimateBaselineSerializedChars: () => {
+      baselineEstimateCalls += 1
+      return 9999
+    },
+  })
+
+  assert.equal(baselineEstimateCalls, 0)
+  assert.deepEqual(telemetry, {
+    currentProfile: 'direct',
+    baselineProfile: 'direct',
+    currentSerializedChars: 1200,
+    baselineSerializedChars: 1200,
+    savedChars: 0,
+    overheadChars: 0,
+    savedPercent: 0,
+    currentEstimatedTokens: 300,
+    baselineEstimatedTokens: 300,
+    savedTokens: 0,
+  })
 })

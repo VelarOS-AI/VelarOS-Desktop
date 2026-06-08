@@ -2,7 +2,7 @@ import { join } from 'node:path'
 
 import { execa } from 'execa'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 
 import { shellEnvService } from '../../storage/core/ShellEnv'
 import { withTempScratchDir } from '../../storage/core/TempScratch'

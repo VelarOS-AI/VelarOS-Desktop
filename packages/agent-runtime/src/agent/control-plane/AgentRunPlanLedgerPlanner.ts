@@ -29,6 +29,7 @@ class AgentRunPlanLedgerComposer {
           contextWindow: input.context.contextWindow,
           usableContextWindow: input.context.usableContextWindow,
           toolSchemaCharBudget: input.context.toolSchemaCharBudget,
+          toolSchemaBudgetScale: input.context.toolSchemaBudgetScale,
         },
       }),
       agentRunPlanLedgerFactory.createEntry({

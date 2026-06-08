@@ -1,6 +1,6 @@
 import { lazy, memo, Suspense, type ReactElement, useEffect, useState } from 'react'
 
-import type { ContentBlock, TextBlock, UserActionCardResult } from '@shared/types'
+import type { ContentBlock, TextBlock, UserActionCardResult } from '@velaros/core/types'
 import { areRunMarkersEqual } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import { shouldRenderToolBlockCompact } from '@components/chat/conversation/models/messageBubbleToolModel'
 import { CapabilityAutoApprovalNoticeCard } from '@components/chat/conversation/tools/CapabilityAutoApprovalNoticeCard'

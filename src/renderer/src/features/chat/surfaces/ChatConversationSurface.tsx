@@ -16,7 +16,7 @@ import {
   useEffect,
 } from 'react'
 
-import type { UserActionCard, UserActionCardResult } from '@shared/types'
+import type { UserActionCard, UserActionCardResult } from '@velaros/core/types'
 import { ChatConversationSkeleton } from '@components/chat/conversation/cards/ChatConversationSkeleton'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import type {
@@ -28,7 +28,7 @@ import { ChatLandingPane } from '@components/chat/panes/ChatLandingPane'
 import {
   shouldMountChatConversationPaneLoader,
   shouldScheduleChatConversationPanePreload,
-} from '@/features/chat/hooks/chatConversationPaneLazyLoadPolicy.pure'
+} from '@utils/chat/chatConversationPaneLazyLoad.utils'
 import {
   scheduleChatConversationPanePreload,
   useChatConversationPaneLazyLoad,

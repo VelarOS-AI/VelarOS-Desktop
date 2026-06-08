@@ -1,4 +1,4 @@
-import type { WorkbenchRunCommandResult } from '@shared/types'
+import type { WorkbenchRunCommandResult } from '@velaros/core/types'
 import {
   buildWorkbenchEditorProblems,
   type WorkbenchEditorProblemKind,

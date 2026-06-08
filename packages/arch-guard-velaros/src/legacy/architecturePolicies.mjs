@@ -12,10 +12,82 @@ const FORBIDDEN_EXTERNAL_IMPORTS = new Map([
   ],
 ])
 
-const CANONICAL_CORE_DIRECT_IMPORTS = new Map([
-  ['@shared/memory/memoryMetadataContract', '@velaros/core/memory/memoryMetadataContract'],
-  ['@shared/utils/CommandParsingHelper', '@velaros/core/utils/CommandParsingHelper'],
+const APP_SHARED_IMPORT_ALLOWLIST = new Set([
+  '@shared/constants/brandIcon',
+  '@shared/constants/defaultEditor',
+  '@shared/constants/defaultEditorIcons',
+  '@shared/constants/toolRendering',
+  '@shared/constants/windows',
+  '@shared/constants/workspaceAgentSignals',
+  '@shared/extensions',
+  '@shared/workbenchLanguageServices',
 ])
+
+function buildSharedCoreDirectImportMap() {
+  const relativePaths = [
+    'assert',
+    'chat-stream',
+    'constants/agentRoles',
+    'constants/chat',
+    'constants/config',
+    'constants/modelCatalog',
+    'constants/modelProviderManifest',
+    'constants/promptFeatures',
+    'constants/runProfiles',
+    'constants/skills',
+    'constants/steps',
+    'constants/storage',
+    'constants/team',
+    'constants/teamModelScores',
+    'constants/toolSurfaceProfiles',
+    'constants/typedFieldAsserts',
+    'constants/workspaceVisibility',
+    'error',
+    'logger',
+    'memory/memoryMetadataContract',
+    'result',
+    'types',
+    'types/agent',
+    'types/chatRuntime',
+    'types/devWorkbench',
+    'types/execution',
+    'types/knowledge',
+    'types/skill',
+    'types/storage',
+    'types/system',
+    'types/systemTool',
+    'types/team',
+    'types/tool',
+    'types/workbench',
+    'types/workspace',
+    'utils/CommandParsingHelper',
+    'utils/PathContainmentHelper',
+    'utils/PlatformCompatibilityHelper',
+    'utils/contextUsage',
+    'utils/sessionSearchText',
+    'utils/toolResultSerialization',
+  ]
+
+  const entries = new Map()
+  for (const relativePath of relativePaths) {
+    const sharedSpecifier = `@shared/${relativePath}`
+    if (APP_SHARED_IMPORT_ALLOWLIST.has(sharedSpecifier)) continue
+
+    const modulePath = relativePath.replace(/\/index$/, '')
+    const coreSpecifier =
+      modulePath === 'logger'
+        ? '@velaros/core/logger'
+        : modulePath === 'types'
+          ? '@velaros/core/types'
+          : `@velaros/core/${modulePath}`
+
+    entries.set(sharedSpecifier, coreSpecifier)
+  }
+
+  return entries
+}
+
+const CANONICAL_CORE_DIRECT_IMPORTS = buildSharedCoreDirectImportMap()
 
 const APP_SHARED_IMPLEMENTATION_ALLOWLIST = new Set([
   'bun-test.d.ts',
@@ -25,7 +97,9 @@ const APP_SHARED_IMPLEMENTATION_ALLOWLIST = new Set([
   'constants/toolRendering.ts',
   'constants/workspaceAgentSignals.ts',
   'constants/windows.ts',
+  'extensions.ts',
   'types/globals.d.ts',
+  'types/velaros-globals.d.ts',
   'workbenchLanguageServices.ts',
 ])
 
@@ -44,70 +118,8 @@ const ALLOWED_NON_INDEX_REEXPORT_SHIMS = new Set([
   'src/renderer/src/hooks/chat/state/stream/chatStreamState.ts',
   'src/renderer/src/hooks/settings/memory/useMemoryTableViewportLayout.ts',
   'src/renderer/src/hooks/workspace/sessionWorkspacePersistence.ts',
+  'src/shared/extensions.ts',
 ])
-
-const SHARED_CORE_COMPATIBILITY_REEXPORTS = new Map(
-  [
-    'assert.ts',
-    'constants/agentRoles.ts',
-    'constants/chat.ts',
-    'constants/config.ts',
-    'constants/modelCatalog.ts',
-    'constants/modelProviderManifest.ts',
-    'constants/promptFeatures.ts',
-    'constants/runProfiles.ts',
-    'constants/skills.ts',
-    'constants/steps.ts',
-    'constants/storage.ts',
-    'constants/team.ts',
-    'constants/teamModelScores.ts',
-    'constants/toolSurfaceProfiles.ts',
-    'constants/typedFieldAsserts.ts',
-    'constants/workspaceVisibility.ts',
-    'error.ts',
-    'extensions.ts',
-    'logger/Logger.ts',
-    'logger/errors.ts',
-    'logger/helpers.ts',
-    'logger/index.ts',
-    'logger/manager.ts',
-    'logger/runtime.ts',
-    'logger/transports.ts',
-    'logger/types.ts',
-    'memory/memoryMetadataContract.ts',
-    'result.ts',
-    'types/agent.ts',
-    'types/chatRuntime.ts',
-    'types/execution.ts',
-    'types/index.ts',
-    'types/knowledge.ts',
-    'types/devWorkbench.ts',
-    'types/skill.ts',
-    'types/storage.ts',
-    'types/system.ts',
-    'types/systemTool.ts',
-    'types/team.ts',
-    'types/tool.ts',
-    'types/workbench.ts',
-    'types/workspace.ts',
-    'utils/CommandParsingHelper.ts',
-    'utils/PathContainmentHelper.ts',
-    'utils/PlatformCompatibilityHelper.ts',
-    'utils/contextUsage.ts',
-    'utils/sessionSearchText.ts',
-    'utils/toolResultSerialization.ts',
-  ].map((relativePath) => {
-    const modulePath = relativePath.replace(/\/index\.tsx?$/, '').replace(/\.tsx?$/, '')
-    const specifier =
-      modulePath === 'logger'
-        ? '@velaros/core/logger'
-        : modulePath === 'types'
-          ? '@velaros/core/types'
-          : `@velaros/core/${modulePath}`
-
-    return [relativePath, specifier]
-  })
-)
 
 const STABLE_MESSAGING_HOOK_NAMES = [
   'useStableTranslate',
@@ -120,10 +132,10 @@ export {
   ALLOWED_NON_INDEX_REEXPORT_SHIMS,
   ALLOWED_NON_IPC_HANDLER_FILES,
   APP_SHARED_IMPLEMENTATION_ALLOWLIST,
+  APP_SHARED_IMPORT_ALLOWLIST,
   CANONICAL_CORE_DIRECT_IMPORTS,
   FORBIDDEN_EXTERNAL_IMPORTS,
   NO_TAILWIND_MARKER,
   PACKAGE_README_REQUIRED_SECTIONS,
-  SHARED_CORE_COMPATIBILITY_REEXPORTS,
   STABLE_MESSAGING_HOOK_PATTERN,
 }

@@ -11,7 +11,7 @@ import type {
   UserActionCardResult,
   UserActionForm,
   UserActionFormValue,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import { renderParameterDescription as parameterDescription } from '../../ToolDescription'
 import type { ToolContext } from '../../ToolTypes'

@@ -3,7 +3,7 @@ import {
   WorkspaceBundleMemberIds,
 } from '@velaros/core/constants/toolCategories'
 
-import type { AppLocale, ToolOverview } from '@shared/types'
+import type { AppLocale, ToolOverview } from '@velaros/core/types'
 import type { ToolCatalogCategory } from '@components/business/tool'
 import {
   getToolCategoryDescription,

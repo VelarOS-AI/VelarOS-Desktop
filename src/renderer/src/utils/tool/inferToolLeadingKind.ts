@@ -1,4 +1,4 @@
-import type { ToolRenderKind } from '@shared/types'
+import type { ToolRenderKind } from '@velaros/core/types'
 export { inferToolRenderKind as inferToolLeadingKind } from '@velaros/core/constants/toolMetadataCatalog'
 
 /**

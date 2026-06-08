@@ -12,7 +12,7 @@ import { test } from 'bun:test'
 
 import { KnowledgeQuery } from '@velaros/memory-knowledge'
 
-import type { KnowledgeRecord } from '@shared/types'
+import type { KnowledgeRecord } from '@velaros/core/types'
 
 function createKnowledgeRecord(overrides: Partial<KnowledgeRecord> = {}): KnowledgeRecord {
   const now = Date.now()

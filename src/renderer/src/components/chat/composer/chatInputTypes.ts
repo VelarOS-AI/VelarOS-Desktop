@@ -1,8 +1,8 @@
 import type { IconWeight } from '@phosphor-icons/react'
 import type React from 'react'
 
-import type { PromptFeatureLabelKey } from '@shared/constants/promptFeatures'
-import type { ChatPromptFeatureId } from '@shared/types'
+import type { PromptFeatureLabelKey } from '@velaros/core/constants/promptFeatures'
+import type { ChatPromptFeatureId } from '@velaros/core/types'
 
 export interface ChatInputSendDraft {
   value?: string

@@ -1,13 +1,11 @@
-import type { ChatStreamDeltaEnvelope, ChatStreamEventEnvelope } from '@shared/types'
+import type { ChatStreamDeltaEnvelope, ChatStreamEventEnvelope } from '@velaros/core/types'
 import { useStreamListener } from '@hooks/chat/runtime/hooks/useStreamListener'
 import {
+  shouldDropLateStreamInput,
   shouldRecoverStoppedSessionForStreamEvent,
-  shouldReleaseLocalInterruptForStreamEvent,
+  shouldRecoverStreamingAfterDisconnect,
 } from '@hooks/chat/runtime/models/chatStreamingEventModel'
-import {
-  chatStreamingStore,
-  getChatStreamConsumer,
-} from '@hooks/chat/runtime/models/chatStreamingStore'
+import { getChatStreamConsumer } from '@hooks/chat/runtime/models/chatStreamingStore'
 
 import type { ChatStreamEventApplicator } from '../../effects/ChatStreamEventApplicator'
 
@@ -28,7 +26,6 @@ export function useChatStreamingListen({
   applicator,
   displayQueue,
 }: UseChatStreamingListenOptions): void {
-  const s = chatStreamingStore
   const {
     getActiveSessionId,
     isSessionStreaming,
@@ -50,10 +47,7 @@ export function useChatStreamingListen({
         return
       }
 
-      if (
-        s.locallyInterruptedSessionIds.has(sourceSessionId) &&
-        !isSessionStreaming(sourceSessionId)
-      ) {
+      if (shouldDropLateStreamInput(consumer)) {
         consumer.acceptAppliedSequence(sequence)
         return
       }
@@ -64,6 +58,11 @@ export function useChatStreamingListen({
 
           getPendingStreamState(sourceSessionId).pendingTextDelta += text
           flushPendingTextDelta(sourceSessionId, true)
+          return
+        }
+
+        if (!shouldRecoverStreamingAfterDisconnect(consumer)) {
+          consumer.acceptAppliedSequence(sequence)
           return
         }
 
@@ -85,16 +84,8 @@ export function useChatStreamingListen({
         return
       }
 
-      if (
-        s.locallyInterruptedSessionIds.has(sourceSessionId) &&
-        !isSessionStreaming(sourceSessionId)
-      ) {
-        if (
-          consumer.acceptAppliedSequence(sequence) &&
-          shouldReleaseLocalInterruptForStreamEvent(event)
-        ) {
-          s.locallyInterruptedSessionIds.delete(sourceSessionId)
-        }
+      if (shouldDropLateStreamInput(consumer)) {
+        consumer.acceptAppliedSequence(sequence)
         return
       }
 
@@ -110,6 +101,11 @@ export function useChatStreamingListen({
           if (!consumer.acceptAppliedSequence(sequence)) return
 
           applicator.applyCached(sourceSessionId, event)
+          return
+        }
+
+        if (!shouldRecoverStreamingAfterDisconnect(consumer)) {
+          consumer.acceptAppliedSequence(sequence)
           return
         }
 

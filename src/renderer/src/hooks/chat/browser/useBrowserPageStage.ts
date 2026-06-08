@@ -6,7 +6,7 @@ import type {
   BrowserPageNavigationAction,
   BrowserPageZoomOptions,
   BrowserSiteContext,
-} from '@shared/types'
+} from '@velaros/core/types'
 import {
   type BrowserPageDisplayState,
   type BrowserWebviewElement,

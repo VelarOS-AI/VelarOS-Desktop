@@ -1,5 +1,5 @@
 import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { IconButton, type IconButtonPresetSize } from '@velaros/ui/primitives/buttons/IconButton'
 import { DialogDescription, DialogFooter, Dialog, DialogContent, DialogHeader, DialogTitle } from '@velaros/ui/primitives/overlays/Dialog'
 import { CopyButton } from '@velaros/ui/product/buttons/CopyButton'
 import { type ReactElement, useState } from 'react'
@@ -11,8 +11,8 @@ import {
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
 
-import { AppError } from '@shared/error'
-import type { AppLocale } from '@shared/types'
+import { AppError } from '@velaros/core/error'
+import type { AppLocale } from '@velaros/core/types'
 import {
   formatMessageDateTime,
   formatMessageTime,
@@ -31,6 +31,8 @@ import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.
 
 const cx = StyleUtils.bindCx(styles)
 
+const MESSAGE_ACTION_ICON_SIZE = 'icon-sm' satisfies IconButtonPresetSize
+
 export function MessageCopyButton({
   text,
   label,
@@ -42,7 +44,14 @@ export function MessageCopyButton({
 }): Nullable<ReactElement> {
   if (text.isBlank) return null
 
-  return <CopyButton value={text} label={label} copiedLabel={copiedLabel} />
+  return (
+    <CopyButton
+      value={text}
+      label={label}
+      copiedLabel={copiedLabel}
+      size={MESSAGE_ACTION_ICON_SIZE}
+    />
+  )
 }
 
 export function MessageRewindButton({
@@ -93,7 +102,7 @@ export function MessageRewindButton({
       <IconButton
         label={t('chat.rewindToBeforeMessage')}
         variant="ghost"
-        size="icon-sm"
+        size={MESSAGE_ACTION_ICON_SIZE}
         shape="round"
         className={styles.messageRewindButton}
         disabled={isRewinding}
@@ -222,7 +231,7 @@ export function MessageMemoryButton({
     <IconButton
       label={memoryAction.label}
       variant="ghost"
-      size="icon-sm"
+      size={MESSAGE_ACTION_ICON_SIZE}
       shape="round"
       className={cx(
         'assistantMemoryButton',
@@ -259,7 +268,7 @@ export function MessageCreateBranchButton({
     <IconButton
       label={label}
       variant="ghost"
-      size="icon-sm"
+      size={MESSAGE_ACTION_ICON_SIZE}
       shape="round"
       className={styles.assistantBranchButton}
       disabled={disabled}

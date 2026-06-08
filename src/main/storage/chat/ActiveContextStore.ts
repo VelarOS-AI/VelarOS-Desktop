@@ -7,7 +7,7 @@ import {
   writeJsonFileAtomicallySync,
 } from '@velaros/core/utils/FilePersistence'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 import type {
   ActiveContextApplyGovernanceDecisionInput,
   ActiveContextArchiveFilter,
@@ -24,7 +24,7 @@ import type {
   ActiveContextGovernanceSuggestion,
   ActiveContextListOptions,
   ActiveContextUpsertInput,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import { AppRuntimeConfig } from '../../config/AppRuntimeConfig'
 import { storagePathService } from '../core/PathService'

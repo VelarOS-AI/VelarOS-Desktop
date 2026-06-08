@@ -1,4 +1,4 @@
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 import type {
   AppLocale,
   SystemOverview,
@@ -19,7 +19,7 @@ import type {
   WorkspaceGitRemoteAction,
   WorkspaceGitRemoteActionOptions,
   WorkspaceRootEntry,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import type { ConfigService } from '../../config/Service'
 import { type WorkspaceDomainService, type WorkspaceRootService } from '../../workspace/domain'

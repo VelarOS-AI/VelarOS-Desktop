@@ -111,6 +111,17 @@ interface SessionToolAllocatorPlan {
   message: string
 }
 
+interface ToolAllocatorRuntimeIndex<TTool extends { name: string }> {
+  categoryMap: Map<ToolCategoryId, TTool[]>
+  toolCategoryMap: Map<string, ToolCategoryId>
+  toolNames: Set<string>
+}
+
+interface ToolAllocatorAdvisorCatalogIndex {
+  catalog: ToolAllocatorCatalog
+  toolCategoryMap: Map<string, ToolCategoryId>
+}
+
 interface SessionToolAllocatorOptions {
   baselineToolNames?: readonly string[]
   unresolvedRequestFuseThreshold?: number
@@ -179,12 +190,6 @@ function categoriesForOperation(operation: ToolAllocatorOperation): readonly Too
   return OperationCategoryMap[operation] as readonly ToolCategoryId[]
 }
 
-function filterMainModelToolSpaceTools<TTool extends { name: string }>(
-  tools: readonly TTool[]
-): TTool[] {
-  return tools.filter((tool) => !isHiddenToolSpaceToolName(tool.name))
-}
-
 class SessionToolAllocator {
   private readonly baselineToolNames: readonly string[]
   private readonly unresolvedRequestFuseThreshold: number
@@ -203,13 +208,10 @@ class SessionToolAllocator {
   public async plan<TTool extends { name: string } = ToolDescriptor>(
     input: SessionToolAllocatorPlanInput<TTool>
   ): Promise<SessionToolAllocatorPlan> {
-    const runtimeCategoryMap = this.buildRuntimeCategoryMap(input.runtimeToolCategories)
-    const runtimeToolCategoryMap = this.buildRuntimeToolCategoryMap(input.runtimeToolCategories)
-    const advisorCatalogCategories = input.catalogToolCategories ?? input.runtimeToolCategories
-    const catalogToolCategoryMap = this.buildRuntimeToolCategoryMap(advisorCatalogCategories)
-    const runtimeToolNames = new Set(
-      input.runtimeToolCategories.flatMap((category) => category.tools.map((tool) => tool.name))
-    )
+    const runtimeIndex = this.buildRuntimeToolIndex(input.runtimeToolCategories)
+    const runtimeCategoryMap = runtimeIndex.categoryMap
+    const runtimeToolCategoryMap = runtimeIndex.toolCategoryMap
+    const runtimeToolNames = runtimeIndex.toolNames
     const baselineToolNames = this.baselineToolNames.filter(
       (toolName) =>
         runtimeToolNames.has(toolName) && !isHiddenToolSpaceToolName(toolName)
@@ -220,16 +222,26 @@ class SessionToolAllocator {
     const advisorGrantedToolNames: string[] = []
     const deniedRequests: ToolAllocatorDeniedRequest[] = []
     let fuse: ToolAllocatorFuseState = { tripped: false }
-    const catalog = this.buildCatalog(advisorCatalogCategories)
-    const { result: advisorResult, state: advisorState } = await this.invokeAdvisor({
-      turn: input.turn,
-      latestUserText: input.latestUserText,
-      requests: input.requests,
-      catalog,
-      enabledToolCategoryIds: input.enabledToolCategoryIds,
-      allowedToolCategoryIds: input.allowedToolCategoryIds,
-      hasWorkspaceRoot: input.hasWorkspaceRoot,
-    })
+    let catalogToolCategoryMap: ReadonlyMap<string, ToolCategoryId> = new Map()
+    let advisorResult: Nullable<ToolAllocatorAdvisorResult> = null
+    let advisorState: ToolAllocatorAdvisorState = { called: false }
+
+    if (this.advisor) {
+      const advisorCatalogCategories = input.catalogToolCategories ?? input.runtimeToolCategories
+      const advisorCatalogIndex = this.buildAdvisorCatalogIndex(advisorCatalogCategories)
+      catalogToolCategoryMap = advisorCatalogIndex.toolCategoryMap
+      const advisor = await this.invokeAdvisor({
+        turn: input.turn,
+        latestUserText: input.latestUserText,
+        requests: input.requests,
+        catalog: advisorCatalogIndex.catalog,
+        enabledToolCategoryIds: input.enabledToolCategoryIds,
+        allowedToolCategoryIds: input.allowedToolCategoryIds,
+        hasWorkspaceRoot: input.hasWorkspaceRoot,
+      })
+      advisorResult = advisor.result
+      advisorState = advisor.state
+    }
 
     for (const request of input.requests) {
       const requestedCategories = this.resolveRequestedCategories(request)
@@ -331,13 +343,14 @@ class SessionToolAllocator {
     }
 
     const uniqueDeniedRequests = this.dedupeDeniedRequests(deniedRequests)
-    const grantedToolNames = uniqueStrings([
-      ...baselineToolNames,
-      ...grantedCategoryIds.flatMap((categoryId) =>
-        (runtimeCategoryMap.get(categoryId) ?? []).map((tool) => tool.name)
-      ),
-      ...advisorGrantedToolNames,
-    ])
+    const grantedToolNameCandidates = [...baselineToolNames]
+    for (const categoryId of grantedCategoryIds) {
+      for (const tool of runtimeCategoryMap.get(categoryId) ?? []) {
+        grantedToolNameCandidates.push(tool.name)
+      }
+    }
+    grantedToolNameCandidates.push(...advisorGrantedToolNames)
+    const grantedToolNames = uniqueStrings(grantedToolNameCandidates)
 
     return {
       baselineToolNames,
@@ -354,47 +367,63 @@ class SessionToolAllocator {
     }
   }
 
-  private buildRuntimeCategoryMap<TTool extends { name: string }>(
+  private buildRuntimeToolIndex<TTool extends { name: string }>(
     categories: ReadonlyArray<ToolAllocatorCategory<TTool>>
-  ): Map<ToolCategoryId, TTool[]> {
-    const result = new Map<ToolCategoryId, TTool[]>()
-    for (const category of categories) {
-      result.set(category.category.id, filterMainModelToolSpaceTools(category.tools))
-    }
-    return result
-  }
+  ): ToolAllocatorRuntimeIndex<TTool> {
+    const categoryMap = new Map<ToolCategoryId, TTool[]>()
+    const toolCategoryMap = new Map<string, ToolCategoryId>()
+    const toolNames = new Set<string>()
 
-  private buildRuntimeToolCategoryMap<TTool extends { name: string }>(
-    categories: ReadonlyArray<ToolAllocatorCategory<TTool>>
-  ): Map<string, ToolCategoryId> {
-    const result = new Map<string, ToolCategoryId>()
     for (const category of categories) {
+      const visibleTools: TTool[] = []
       for (const tool of category.tools) {
-        if (isHiddenToolSpaceToolName(tool.name)) continue
-        result.set(tool.name, category.category.id)
+        if (isHiddenToolSpaceToolName(tool.name)) {
+          continue
+        }
+        visibleTools.push(tool)
+        toolCategoryMap.set(tool.name, category.category.id)
+        toolNames.add(tool.name)
       }
+      categoryMap.set(category.category.id, visibleTools)
     }
-    return result
+
+    return { categoryMap, toolCategoryMap, toolNames }
   }
 
-  private buildCatalog<TTool extends { name: string }>(
+  private buildAdvisorCatalogIndex<TTool extends { name: string }>(
     categories: ReadonlyArray<ToolAllocatorCategory<TTool>>
-  ): ToolAllocatorCatalog {
-    return {
-      categories: categories.map((entry) => ({
-        id: entry.category.id,
-        toolNames: filterMainModelToolSpaceTools(entry.tools).map((tool) => tool.name),
-      })),
-      tools: categories.flatMap((entry) =>
-        filterMainModelToolSpaceTools(entry.tools).map((tool) => {
-          const descriptor = tool as Partial<ToolDescriptor> & { name: string }
-          return {
-            name: descriptor.name,
-            categoryId: entry.category.id,
-            usage: this.describeToolUsage(descriptor),
-          }
+  ): ToolAllocatorAdvisorCatalogIndex {
+    const catalogCategories: ToolAllocatorCatalogCategory[] = []
+    const catalogTools: ToolAllocatorCatalogTool[] = []
+    const toolCategoryMap = new Map<string, ToolCategoryId>()
+
+    for (const entry of categories) {
+      const toolNames: string[] = []
+      for (const tool of entry.tools) {
+        if (isHiddenToolSpaceToolName(tool.name)) {
+          continue
+        }
+        const descriptor = tool as Partial<ToolDescriptor> & { name: string }
+        toolNames.push(descriptor.name)
+        toolCategoryMap.set(descriptor.name, entry.category.id)
+        catalogTools.push({
+          name: descriptor.name,
+          categoryId: entry.category.id,
+          usage: this.describeToolUsage(descriptor),
         })
-      ),
+      }
+      catalogCategories.push({
+        id: entry.category.id,
+        toolNames,
+      })
+    }
+
+    return {
+      catalog: {
+        categories: catalogCategories,
+        tools: catalogTools,
+      },
+      toolCategoryMap,
     }
   }
 

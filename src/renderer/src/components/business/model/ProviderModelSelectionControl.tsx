@@ -3,7 +3,7 @@ import { Text } from '@velaros/ui/primitives/display/Text'
 import { memo, type ReactElement, useMemo, useState } from 'react'
 import { CaretDownIcon, CaretRightIcon } from '@phosphor-icons/react'
 
-import type { ChatProviderId } from '@shared/types'
+import type { ChatProviderId } from '@velaros/core/types'
 import type { ModelSelectOption, ProviderModelSelectOption } from '@utils/model/modelOptions.utils'
 
 import {

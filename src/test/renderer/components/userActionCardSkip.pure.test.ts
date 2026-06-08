@@ -8,8 +8,8 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { cardHasRejectAction } from '../../../renderer/src/components/chat/conversation/tools/userActionCardSkip.pure'
-import type { UserActionCardAction } from '../../../shared/types'
+import { cardHasRejectAction } from '../../../renderer/src/utils/chat/userActionCard.utils'
+import type { UserActionCardAction } from '@velaros/core/types'
 
 function entry(kind: UserActionCardAction['kind']): { action: UserActionCardAction; key: string } {
   return {

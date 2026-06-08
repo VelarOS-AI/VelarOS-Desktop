@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { AppError } from '@shared/error'
-import { Result } from '@shared/result'
-import type { ChatMessage, SystemFileChangePreviewResult } from '@shared/types'
+import { AppError } from '@velaros/core/error'
+import { Result } from '@velaros/core/result'
+import type { ChatMessage, SystemFileChangePreviewResult } from '@velaros/core/types'
 import { useChatToolRenderCapabilities } from '@hooks/chat/toolRender/chatToolRenderCapabilitiesContext'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'

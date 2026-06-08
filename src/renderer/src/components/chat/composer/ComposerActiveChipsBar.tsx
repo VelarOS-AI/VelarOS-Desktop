@@ -12,15 +12,15 @@ import {
   TreeStructureIcon,
 } from '@phosphor-icons/react'
 
-import { DefaultSessionAutoMemoryEnabled } from '@shared/constants/config'
-import { DefaultRunProfileSelectionId } from '@shared/constants/runProfiles'
+import { DefaultSessionAutoMemoryEnabled } from '@velaros/core/constants/config'
+import { DefaultRunProfileSelectionId } from '@velaros/core/constants/runProfiles'
 import type {
   BrowserControlMode,
   BrowserElementSelection,
   ChatPromptFeatureId,
   RunProfileSelectionId,
   SessionPermissionApprovalMode,
-} from '@shared/types'
+} from '@velaros/core/types'
 import { StyleUtils } from '@utils/style/style.utils'
 import type { MessageKey } from '@/i18n'
 

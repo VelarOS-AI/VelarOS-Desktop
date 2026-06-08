@@ -1190,6 +1190,19 @@ export interface SystemLocalAttachmentFileResult {
   data: Uint8Array
 }
 
+export interface SystemLocalAttachmentFileWriteRequest extends SystemSessionRequest {
+  path: string
+  content: string
+  expectedSize?: number
+  expectedLastModified?: number
+}
+
+export interface SystemLocalAttachmentFileWriteResult {
+  path: string
+  size: number
+  lastModified: number
+}
+
 export interface SystemOpenPathOptions {
   editor?: SystemDefaultEditorId
 }

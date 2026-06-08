@@ -3,7 +3,7 @@
  */
 import { IpcChannel } from '@velaros/ipc'
 
-import type { ToolOverview } from '@shared/types'
+import type { ToolOverview } from '@velaros/core/types'
 
 import { IpcEndpoint } from '../ipc/Base'
 

@@ -5,7 +5,7 @@ import React, { memo, useMemo, useState } from 'react'
 import { WarningCircleIcon } from '@phosphor-icons/react'
 import { Streamdown } from 'streamdown'
 
-import type { ToolCallBlock } from '@shared/types'
+import type { ToolCallBlock } from '@velaros/core/types'
 import {
   buildStreamdownCodeFence,
   resolveStreamdownMarkdownMode,

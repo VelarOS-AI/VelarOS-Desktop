@@ -11,8 +11,10 @@ import type {
   ToolCategoryId,
   ToolDescriptor,
   ToolSurfaceProfileId,
+  TurnPlanningTelemetryPayload,
 } from '@velaros/core/types'
 
+import type { PromptStatePreparedToolCategories } from './PromptState'
 import {
   type AgentRunPlan,
   agentRunPlanComposer,
@@ -21,7 +23,7 @@ import {
   type ToolAllocatorRequest,
 } from './control-plane'
 import { createInternalFollowUpMessage } from './history'
-import { extractLatestUserTextFromMessages } from './IntentSignals'
+import { extractLatestUserTextFromMessages, isLowSignalIntentText } from './IntentSignals'
 import { resolveSoloLoopTools } from './LoopRuntime'
 import { resolveRunProfilePolicyForRuntime, RunProfileDefinitions } from './RunProfile'
 import type { ToolSpaceBootstrapState } from './ToolSpaceBootstrapPlanner'
@@ -43,7 +45,12 @@ interface SoloRunPlanCodingSession {
   setThinkingDepth?(thinkingDepth: ThinkingDepth): ThinkingDepth
   setToolSurfaceProfile?(profile: ToolSurfaceProfileId, reason?: string): ToolSurfaceProfileId
   getToolUsageScores?: () => Readonly<Record<string, number>>
+  getToolSchemaBudgetScale?: () => number
   setUsableContextWindowTokens?: (tokens: Nullable<number>) => void
+  pruneExpiredToolNameLeases?: (turn: number) => string[]
+  getTurnPlanningSnapshot?: <TSnapshot = unknown>(signature: string) => Nullable<TSnapshot>
+  setTurnPlanningSnapshot?: (signature: string, snapshot: unknown) => void
+  recordTurnPlanningTelemetry?: (entry: TurnPlanningTelemetryPayload) => void
   collectNewlyEvictedPagedInTools?: (evictedToolNames: readonly string[]) => string[]
   getSnapshot(): BuildAgentRunPlanInput['workspaceEvidenceSnapshot']
 }
@@ -108,6 +115,7 @@ interface PrepareSoloRunPlanForTurnResult {
   runPlan: AgentRunPlan
   zoneAllocation: AgentRunPlan['context']['zoneAllocation']
   allowedTools: string[]
+  toolSchemaChars?: Readonly<Record<string, number>>
   bootstrapToolChoice: Nullable<AgentRunPlan['capabilities']['forcedToolChoice']>
   enabledToolDescriptors: ToolDescriptor[]
   baseAllowedTools: string[]
@@ -117,8 +125,18 @@ interface PrepareSoloRunPlanForTurnResult {
     droppedTools: string[]
     maxToolCount: Nullable<number>
   }
+  promptToolCategories: PromptStatePreparedToolCategories
   promptBudget: Nullable<AgentRunPlan['prompt']['promptBudget']>
   toolAllocatorPlan: Nullable<SessionToolAllocatorPlan>
+}
+
+interface SoloTurnPlanningSnapshot {
+  runtimeToolCategories: Array<SoloRunPlanToolCategory<ToolDescriptor>>
+  allocatorCatalogToolCategories: Array<SoloRunPlanToolCategory<ToolDescriptor>>
+  allowedToolCategoryIds: ToolCategoryId[]
+  visibleEnabledToolCategories: Array<SoloRunPlanToolCategory<ToolDescriptor>>
+  toolSchemaCandidateTools: string[]
+  toolSchemaChars?: Readonly<Record<string, number>>
 }
 
 function mergeToolCategoryCatalog(
@@ -150,6 +168,129 @@ function mergeToolCategoryCatalog(
   return [...merged.values()]
 }
 
+function sortedStrings(values: Iterable<string>): string[] {
+  return [...new Set([...values].map((value) => value.trim()).filter(Boolean))].sort()
+}
+
+function collectAllowedToolCategoryIds(
+  categories: ReadonlyArray<SoloRunPlanToolCategory<ToolDescriptor>>,
+  isAllowed: (categoryId: ToolCategoryId) => boolean
+): ToolCategoryId[] {
+  const categoryIds: ToolCategoryId[] = []
+
+  for (const entry of categories) {
+    if (isAllowed(entry.category.id)) {
+      categoryIds.push(entry.category.id)
+    }
+  }
+
+  return categoryIds
+}
+
+function collectToolNamesFromCategories(
+  categories: ReadonlyArray<SoloRunPlanToolCategory<ToolDescriptor>>
+): string[] {
+  const toolNames: string[] = []
+
+  for (const entry of categories) {
+    for (const tool of entry.tools) {
+      toolNames.push(tool.name)
+    }
+  }
+
+  return toolNames
+}
+
+function collectEnabledRuntimeCategoryArtifacts(
+  categories: ReadonlyArray<SoloRunPlanToolCategory<ToolDescriptor>>,
+  enabledCategoryIds: readonly ToolCategoryId[]
+): {
+  enabledToolDescriptors: ToolDescriptor[]
+  enabledToolCategories: Array<SoloRunPlanToolCategory<ToolDescriptor>>
+} {
+  const enabledCategorySet = new Set(enabledCategoryIds)
+  const enabledToolDescriptors: ToolDescriptor[] = []
+  const enabledToolCategories: Array<SoloRunPlanToolCategory<ToolDescriptor>> = []
+
+  for (const entry of categories) {
+    if (!enabledCategorySet.has(entry.category.id)) {
+      continue
+    }
+    enabledToolCategories.push(entry)
+    for (const tool of entry.tools) {
+      enabledToolDescriptors.push(tool)
+    }
+  }
+
+  return { enabledToolDescriptors, enabledToolCategories }
+}
+
+function toolCategorySummary(
+  categories: ReadonlyArray<SoloRunPlanToolCategory<ToolDescriptor>>
+): Array<{ id: ToolCategoryId; toolCount: number }> {
+  const summary: Array<{ id: ToolCategoryId; toolCount: number }> = []
+
+  for (const entry of categories) {
+    const toolNames = new Set<string>()
+    for (const tool of entry.tools) {
+      if (tool.name) {
+        toolNames.add(tool.name)
+      }
+    }
+    summary.push({
+      id: entry.category.id,
+      toolCount: toolNames.size,
+    })
+  }
+
+  return summary.sort((left, right) => left.id.localeCompare(right.id))
+}
+
+function sumPositiveRecordValues(values?: Nullable<Readonly<Record<string, number>>>): number {
+  return Object.values(values ?? {}).reduce((sum, value) => sum + Math.max(0, value), 0)
+}
+
+function buildTurnPlanningTelemetrySignature(signature: string): string {
+  let hash = 0x811c9dc5
+
+  for (let index = 0; index < signature.length; index += 1) {
+    hash ^= signature.charCodeAt(index)
+    hash = Math.imul(hash, 0x01000193)
+  }
+
+  return `turn-plan:fnv1a32:${(hash >>> 0).toString(16).padStart(8, '0')}`
+}
+
+function buildTurnPlanningSnapshotSignature(input: {
+  providerId: ChatProviderId
+  model: string
+  contextWindow: number
+  requestedRunProfile: RunProfileSelectionId
+  runProfile: RunProfileId
+  roleAllowedTools: readonly string[]
+  configuredTools?: readonly string[]
+  currentVisibleToolNames: readonly string[]
+  enabledToolCategoryIds: readonly ToolCategoryId[]
+  budgetOverrideToolCategoryIds: readonly ToolCategoryId[]
+  budgetOverrideToolNames: readonly string[]
+  hasWorkspaceRoot: boolean
+}): string {
+  return JSON.stringify({
+    providerId: input.providerId,
+    model: input.model,
+    contextWindow: input.contextWindow,
+    requestedRunProfile: input.requestedRunProfile,
+    runProfile: input.runProfile,
+    configuredTools: sortedStrings(input.configuredTools ?? []),
+    roleAllowedTools: sortedStrings(input.roleAllowedTools),
+    currentVisibleToolNames: sortedStrings(input.currentVisibleToolNames),
+    enabledToolCategoryIds: sortedStrings(input.enabledToolCategoryIds),
+    budgetOverrideToolCategoryIds: sortedStrings(input.budgetOverrideToolCategoryIds),
+    budgetOverrideToolNames: sortedStrings(input.budgetOverrideToolNames),
+    hasWorkspaceRoot: input.hasWorkspaceRoot,
+  })
+}
+
 async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext>(
   input: PrepareSoloRunPlanForTurnInput<TContext>
 ): Promise<PrepareSoloRunPlanForTurnResult> {
@@ -165,6 +306,9 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
   const runProfileDefinition = RunProfileDefinitions[runProfile]
   const effectiveContextWindow =
     input.roleRuntime.contextWindow ?? resolvedRunProfile.contextWindow
+  const planningStartedAt = Date.now()
+  const expiredToolNameLeases =
+    input.toolContext.codingSession.pruneExpiredToolNameLeases?.(input.turn) ?? []
   input.toolContext.codingSession.setThinkingDepth?.(runProfileDefinition.defaults.thinkingDepth)
   input.toolContext.codingSession.setToolSurfaceProfile?.(
     runProfileDefinition.defaults.toolSurfaceProfile,
@@ -177,57 +321,132 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
     )
   }
 
-  const runtimeToolCategories = input.toolContext.listToolCategories('all')
-  const allocatorCatalogToolCategories = mergeToolCategoryCatalog([
-    ...runtimeToolCategories,
-    ...input.toolContext.listToolCategories('catalog'),
-  ])
-  const allowedToolCategoryIds = allocatorCatalogToolCategories
-    .map((entry) => entry.category.id)
-    .filter((categoryId) => input.toolContext.codingSession.isToolCategoryAllowed(categoryId))
   const toolAllocatorRequests = input.toolAllocatorRequests
     ? [...input.toolAllocatorRequests]
     : input.toolContext.codingSession.drainToolAllocatorRequests?.() ?? []
-  const toolAllocatorPlan = input.toolAllocator
-    ? await input.toolAllocator.plan({
-        turn: input.turn,
-        latestUserText: extractLatestUserTextFromMessages(input.history) ?? '',
-        requests: toolAllocatorRequests,
-        runtimeToolCategories,
-        catalogToolCategories: allocatorCatalogToolCategories,
-        enabledToolCategoryIds: input.toolContext.codingSession.getEnabledToolCategories(),
-        allowedToolCategoryIds,
-        hasWorkspaceRoot: input.toolContext.hasWorkspaceRoot(),
-      })
-    : null
-  if (toolAllocatorPlan) {
-    if (toolAllocatorPlan.advisor.error) {
-      input.log.info('tool allocator advisor fallback', {
-        turn: input.turn,
-        message: toolAllocatorPlan.advisor.message,
-        error: toolAllocatorPlan.advisor.error,
-      })
-    }
-    if (!toolAllocatorPlan.grantedCategoryIds.isEmpty) {
-      input.toolContext.codingSession.enableToolCategories(
-        toolAllocatorPlan.grantedCategoryIds,
-        'tool allocator lease'
-      )
-    }
-    if (!toolAllocatorPlan.grantedToolNames.isEmpty) {
-      input.toolContext.codingSession.enableToolNames?.(
-        toolAllocatorPlan.grantedToolNames,
-        'tool allocator lease'
-      )
-    }
-  }
-  const toolSchemaCandidateTools = resolveSoloLoopTools({
+  const latestUserText = extractLatestUserTextFromMessages(input.history) ?? ''
+  const toolAllocator = input.toolAllocator
+  const shouldRunToolAllocator =
+    !!toolAllocator &&
+    (!toolAllocatorRequests.isEmpty || !isLowSignalIntentText(latestUserText))
+  const currentVisibleToolNames = input.toolContext.getCurrentVisibleToolNames()
+  const enabledToolCategoryIds = input.toolContext.codingSession.getEnabledToolCategories()
+  const budgetOverrideToolCategoryIds =
+    input.toolContext.codingSession.getBudgetOverrideToolCategories()
+  const budgetOverrideToolNames = input.toolContext.codingSession.getBudgetOverrideToolNames()
+  const hasWorkspaceRoot = input.toolContext.hasWorkspaceRoot()
+  const planningSnapshotSignature = buildTurnPlanningSnapshotSignature({
+    providerId: input.roleRuntime.providerId,
+    model: input.roleRuntime.model,
+    contextWindow: effectiveContextWindow,
+    requestedRunProfile,
+    runProfile,
     configuredTools: input.configuredTools,
     roleAllowedTools: input.roleAllowedTools,
-    enabledToolNames: runtimeToolCategories.flatMap((entry) =>
-      entry.tools.map((tool) => tool.name)
-    ),
+    currentVisibleToolNames,
+    enabledToolCategoryIds,
+    budgetOverrideToolCategoryIds,
+    budgetOverrideToolNames,
+    hasWorkspaceRoot,
   })
+  const canReusePlanningSnapshot = toolAllocatorRequests.isEmpty
+  const cachedPlanningSnapshot = canReusePlanningSnapshot
+    ? input.toolContext.codingSession.getTurnPlanningSnapshot?.<SoloTurnPlanningSnapshot>(
+        planningSnapshotSignature
+      )
+    : null
+  let categoryListCalls = 0
+  let schemaEstimateCalls = 0
+  let runtimeToolCategories: Array<SoloRunPlanToolCategory<ToolDescriptor>>
+  let allocatorCatalogToolCategories: Array<SoloRunPlanToolCategory<ToolDescriptor>>
+  let allowedToolCategoryIds: ToolCategoryId[]
+  let visibleEnabledToolCategories: Array<SoloRunPlanToolCategory<ToolDescriptor>>
+  let toolSchemaCandidateTools: string[]
+  let toolSchemaChars: Readonly<Record<string, number>> | undefined
+  let toolAllocatorPlan: Nullable<SessionToolAllocatorPlan> = null
+
+  if (cachedPlanningSnapshot) {
+    runtimeToolCategories = cachedPlanningSnapshot.runtimeToolCategories
+    allocatorCatalogToolCategories = cachedPlanningSnapshot.allocatorCatalogToolCategories
+    allowedToolCategoryIds = cachedPlanningSnapshot.allowedToolCategoryIds
+    visibleEnabledToolCategories = cachedPlanningSnapshot.visibleEnabledToolCategories
+    toolSchemaCandidateTools = cachedPlanningSnapshot.toolSchemaCandidateTools
+    toolSchemaChars = cachedPlanningSnapshot.toolSchemaChars
+  } else {
+    runtimeToolCategories = input.toolContext.listToolCategories('all')
+    categoryListCalls += 1
+    if (shouldRunToolAllocator) {
+      allocatorCatalogToolCategories = mergeToolCategoryCatalog([
+        ...runtimeToolCategories,
+        ...input.toolContext.listToolCategories('catalog'),
+      ])
+      categoryListCalls += 1
+    } else {
+      allocatorCatalogToolCategories = runtimeToolCategories
+    }
+    allowedToolCategoryIds = collectAllowedToolCategoryIds(
+      allocatorCatalogToolCategories,
+      (categoryId) => input.toolContext.codingSession.isToolCategoryAllowed(categoryId)
+    )
+
+    toolAllocatorPlan = shouldRunToolAllocator && toolAllocator
+      ? await toolAllocator.plan({
+          turn: input.turn,
+          latestUserText,
+          requests: toolAllocatorRequests,
+          runtimeToolCategories,
+          catalogToolCategories: allocatorCatalogToolCategories,
+          enabledToolCategoryIds,
+          allowedToolCategoryIds,
+          hasWorkspaceRoot,
+        })
+      : null
+    if (toolAllocatorPlan) {
+      if (toolAllocatorPlan.advisor.error) {
+        input.log.info('tool allocator advisor fallback', {
+          turn: input.turn,
+          message: toolAllocatorPlan.advisor.message,
+          error: toolAllocatorPlan.advisor.error,
+        })
+      }
+      if (!toolAllocatorPlan.grantedCategoryIds.isEmpty) {
+        input.toolContext.codingSession.enableToolCategories(
+          toolAllocatorPlan.grantedCategoryIds,
+          'tool allocator lease'
+        )
+      }
+      if (!toolAllocatorPlan.grantedToolNames.isEmpty) {
+        input.toolContext.codingSession.enableToolNames?.(
+          toolAllocatorPlan.grantedToolNames,
+          'tool allocator lease'
+        )
+      }
+    }
+    toolSchemaCandidateTools = resolveSoloLoopTools({
+      configuredTools: input.configuredTools,
+      roleAllowedTools: input.roleAllowedTools,
+      enabledToolNames: collectToolNamesFromCategories(runtimeToolCategories),
+    })
+    visibleEnabledToolCategories = input.toolContext.listToolCategories('enabled')
+    categoryListCalls += 1
+    toolSchemaChars = input.toolRegistry.estimateToolSerializedCharsByName?.(
+      input.toolContext,
+      toolSchemaCandidateTools
+    )
+    if (input.toolRegistry.estimateToolSerializedCharsByName) {
+      schemaEstimateCalls += 1
+    }
+    if (canReusePlanningSnapshot) {
+      input.toolContext.codingSession.setTurnPlanningSnapshot?.(planningSnapshotSignature, {
+        runtimeToolCategories,
+        allocatorCatalogToolCategories,
+        allowedToolCategoryIds,
+        visibleEnabledToolCategories,
+        toolSchemaCandidateTools,
+        toolSchemaChars,
+      } satisfies SoloTurnPlanningSnapshot)
+    }
+  }
   const runPlanTurnInput = {
     turn: input.turn,
     history: input.history,
@@ -246,19 +465,16 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
   const runPlanToolInput = {
     configuredTools: input.configuredTools ? [...input.configuredTools] : undefined,
     roleAllowedTools: [...input.roleAllowedTools],
-    currentVisibleToolNames: input.toolContext.getCurrentVisibleToolNames(),
-    enabledToolCategoryIds: input.toolContext.codingSession.getEnabledToolCategories(),
-    budgetOverrideToolCategoryIds:
-      input.toolContext.codingSession.getBudgetOverrideToolCategories(),
-    budgetOverrideToolNames: input.toolContext.codingSession.getBudgetOverrideToolNames(),
-    visibleEnabledToolCategories: input.toolContext.listToolCategories('enabled'),
+    currentVisibleToolNames,
+    enabledToolCategoryIds,
+    budgetOverrideToolCategoryIds,
+    budgetOverrideToolNames,
+    visibleEnabledToolCategories,
     runtimeToolCategories,
     allowedToolCategoryIds,
-    hasWorkspaceRoot: input.toolContext.hasWorkspaceRoot(),
-    toolSchemaChars: input.toolRegistry.estimateToolSerializedCharsByName?.(
-      input.toolContext,
-      toolSchemaCandidateTools
-    ),
+    hasWorkspaceRoot,
+    toolSchemaChars,
+    toolSchemaBudgetScale: input.toolContext.codingSession.getToolSchemaBudgetScale?.() ?? 1,
     toolUsageScores: input.toolContext.codingSession.getToolUsageScores?.(),
   } satisfies Pick<
     BuildAgentRunPlanInput,
@@ -273,6 +489,7 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
     | 'allowedToolCategoryIds'
     | 'hasWorkspaceRoot'
     | 'toolSchemaChars'
+    | 'toolSchemaBudgetScale'
     | 'toolUsageScores'
   >
   const runPlanRecoveryInput = {
@@ -323,9 +540,11 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
     })
   }
 
-  const enabledToolDescriptors = runtimeToolCategories
-    .filter((entry) => runPlan.capabilities.enabledCategories.includes(entry.category.id))
-    .flatMap((entry) => entry.tools)
+  const enabledRuntimeCategoryArtifacts = collectEnabledRuntimeCategoryArtifacts(
+    runtimeToolCategories,
+    runPlan.capabilities.enabledCategories
+  )
+  const enabledToolDescriptors = enabledRuntimeCategoryArtifacts.enabledToolDescriptors
   const baseAllowedTools = runPlan.capabilities.baseAllowedToolNames
   const protectedTools = runPlan.capabilities.protectedToolNames
   const toolExposure = {
@@ -333,6 +552,30 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
     droppedTools: runPlan.capabilities.droppedToolNames,
     maxToolCount: runProfileDefinition.budget.maxToolCount,
   }
+  const promptToolCategories = {
+    enabled:
+      enabledRuntimeCategoryArtifacts.enabledToolCategories as unknown as PromptStatePreparedToolCategories['enabled'],
+    all: runtimeToolCategories as unknown as PromptStatePreparedToolCategories['all'],
+  } satisfies PromptStatePreparedToolCategories
+  input.toolContext.codingSession.recordTurnPlanningTelemetry?.({
+    turn: input.turn,
+    runProfile,
+    cacheHit: !!cachedPlanningSnapshot,
+    signature: buildTurnPlanningTelemetrySignature(planningSnapshotSignature),
+    durationMs: Date.now() - planningStartedAt,
+    categoryListCalls,
+    schemaEstimateCalls,
+    runtimeToolCategoryCount: runtimeToolCategories.length,
+    allocatorCatalogCategoryCount: allocatorCatalogToolCategories.length,
+    visibleEnabledCategoryCount: visibleEnabledToolCategories.length,
+    toolSchemaCandidateCount: toolSchemaCandidateTools.length,
+    estimatedToolSchemaChars: sumPositiveRecordValues(toolSchemaChars),
+    toolSchemaBudgetScale: runPlan.context.toolSchemaBudgetScale,
+    residentToolCount: allowedTools.length,
+    droppedToolCount: runPlan.capabilities.droppedToolNames.length,
+    expiredToolNameLeases,
+    categorySummary: toolCategorySummary(visibleEnabledToolCategories),
+  })
 
   return {
     resolvedRunProfile,
@@ -341,11 +584,13 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
     runPlan,
     zoneAllocation,
     allowedTools,
+    toolSchemaChars,
     bootstrapToolChoice,
     enabledToolDescriptors,
     baseAllowedTools,
     protectedTools,
     toolExposure,
+    promptToolCategories,
     promptBudget: toNullable(runPlan.prompt.promptBudget),
     toolAllocatorPlan,
   }

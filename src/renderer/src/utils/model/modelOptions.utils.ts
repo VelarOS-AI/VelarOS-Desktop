@@ -10,7 +10,7 @@ import {
   getModelProviderManifest,
   getResolvedProviderModel,
   getVisibleProviderModels,
-} from '@shared/constants/chat'
+} from '@velaros/core/constants/chat'
 import {
   AirJellyAutoModelId,
   CustomModelProviderIds,
@@ -18,8 +18,8 @@ import {
   isAirJellyModelTierId,
   isOpenRouterCompatibleProvider,
   OpenRouterFreeModelId,
-} from '@shared/constants/modelCatalog'
-import type { AgentProviderRuntimeConfig, ChatConfig, ChatProviderId } from '@shared/types'
+} from '@velaros/core/constants/modelCatalog'
+import type { AgentProviderRuntimeConfig, ChatConfig, ChatProviderId } from '@velaros/core/types'
 import type { MessageKey } from '@/i18n'
 
 import {

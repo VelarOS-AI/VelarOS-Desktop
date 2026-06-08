@@ -10,11 +10,11 @@ import type {
   UserActionCard,
   WorkspaceAutoApprovalNotice,
   WorkspaceSwitchSuggestion,
-} from '@shared/types'
+} from '@velaros/core/types'
 import {
   extractSerializationHintsFromToolInput,
   serializeToolResultForModel,
-} from '@shared/utils/toolResultSerialization'
+} from '@velaros/core/utils/toolResultSerialization'
 import type { ChatSession } from '@hooks/chat'
 import { createLocalStorageJsonStore, normalizeLocalStorageBooleanFlag } from '@utils/storage'
 

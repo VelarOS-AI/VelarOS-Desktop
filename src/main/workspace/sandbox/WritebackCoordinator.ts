@@ -1,6 +1,6 @@
 import { join, resolve } from 'node:path'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 
 import { storagePathExistsSync, writeStorageTextFile } from '../../storage/core/FileSystem'
 import { withTempScratchDir } from '../../storage/core/TempScratch'

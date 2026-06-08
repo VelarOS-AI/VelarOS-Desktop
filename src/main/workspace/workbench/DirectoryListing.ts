@@ -3,13 +3,13 @@ import { resolve } from 'node:path'
 
 import { execa } from 'execa'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 import type {
   WorkbenchDirectoryEntry,
   WorkbenchListDirectoryRequest,
   WorkbenchListDirectoryResult,
-} from '@shared/types'
-import { toPortableRelativePath } from '@shared/utils/PathContainmentHelper'
+} from '@velaros/core/types'
+import { toPortableRelativePath } from '@velaros/core/utils/PathContainmentHelper'
 
 import type { DirectoryEntries } from './FileEntries'
 import type { PathResolver } from './PathResolver'

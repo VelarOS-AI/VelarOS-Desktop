@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import type { ChatMessage } from '@shared/types'
+import type { ChatMessage } from '@velaros/core/types'
 
 import { resolveLatestRunCompactionBoundary } from '../../../renderer/src/hooks/chat/runtime/hooks/useChat/pure'
 import { makeTextBlock } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'

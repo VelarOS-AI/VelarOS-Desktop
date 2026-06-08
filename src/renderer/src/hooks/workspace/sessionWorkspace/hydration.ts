@@ -9,8 +9,8 @@
  *
  * 对齐结束后写回本地存储并通知订阅方。
  */
-import { Result, type Result as ResultValue } from '@shared/result'
-import type { SystemOverview, SystemWorkspaceRootScope } from '@shared/types'
+import { Result, type Result as ResultValue } from '@velaros/core/result'
+import type { SystemOverview, SystemWorkspaceRootScope } from '@velaros/core/types'
 
 import { loadPersistedSessionWorkspace, type PersistedSessionWorkspace } from './persistedWorkspace'
 import { persistSessionWorkspaceOverview } from './sessionSync'

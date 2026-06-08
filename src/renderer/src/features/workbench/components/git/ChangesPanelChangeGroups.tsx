@@ -11,7 +11,7 @@ import {
   WarningCircleIcon,
 } from '@phosphor-icons/react'
 
-import type { WorkspaceGitFileAction } from '@shared/types'
+import type { WorkspaceGitFileAction } from '@velaros/core/types'
 import {
   WORKBENCH_GIT_CHANGE_GROUPS,
   workbenchGitChangeGroupLabel,

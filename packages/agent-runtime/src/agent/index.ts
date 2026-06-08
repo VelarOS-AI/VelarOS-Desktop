@@ -134,6 +134,7 @@ export type {
   PromptStateBrowserApi,
   PromptStateCodingSession,
   PromptStateExecutionApi,
+  PromptStatePreparedToolCategories,
   PromptStateRoleResolution,
   PromptStateSystemApi,
   PromptStateToolContext,

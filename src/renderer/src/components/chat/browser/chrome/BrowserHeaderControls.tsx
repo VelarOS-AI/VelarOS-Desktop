@@ -25,7 +25,7 @@ import {
   SignOutIcon,
 } from '@phosphor-icons/react'
 
-import type { BrowserPageNavigationAction } from '@shared/types'
+import type { BrowserPageNavigationAction } from '@velaros/core/types'
 import type { BrowserPageStageController } from '@hooks/chat/browser/useBrowserPageStage'
 import { useTimerScope } from '@hooks/generic'
 import {

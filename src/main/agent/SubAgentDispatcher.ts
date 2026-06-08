@@ -19,14 +19,14 @@ import {
 } from '@velaros/core/constants/subAgent'
 import { expandWorkspaceBundleInCategoryList } from '@velaros/core/constants/toolCategories'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 import type {
   ExecutionTaskStatus,
   SystemConfig,
   TeamExecutionPhase,
   ToolCategoryId,
   ToolConfirmationDecisionOptions,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import type { ConfigService } from '../config/Service'
 import type { ExecutionEventBus } from '../execution/Events'

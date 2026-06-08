@@ -11,7 +11,7 @@ import { test } from 'bun:test'
 import {
   ContextUsageCompactionPercent,
   estimateContextUsage,
-} from '../../../shared/utils/contextUsage'
+} from '@velaros/core/utils/contextUsage'
 
 function estimateWithOldHeuristic(systemPrompt: string, history: unknown): number {
   return Math.ceil(

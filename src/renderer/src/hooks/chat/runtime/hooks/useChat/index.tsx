@@ -3,7 +3,7 @@
  */
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react'
 
-import { getRunProfileSelectionDefaults } from '@shared/constants/runProfiles'
+import { getRunProfileSelectionDefaults } from '@velaros/core/constants/runProfiles'
 import type {
   ChatContextCompactionTrigger,
   ChatDevSessionUpsertEvent,
@@ -13,8 +13,8 @@ import type {
   StreamContextUsagePressureKind,
   ThinkingBlock,
   ThinkingDepth,
-} from '@shared/types'
-import { ContextUsageCompactionPercent } from '@shared/utils/contextUsage'
+} from '@velaros/core/types'
+import { ContextUsageCompactionPercent } from '@velaros/core/utils/contextUsage'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { useChatExecutionActions } from '@hooks/chat/runtime/hooks/useChatExecutionActions'

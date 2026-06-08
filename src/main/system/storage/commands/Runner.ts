@@ -3,8 +3,8 @@ import { mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { AppError } from '@shared/error'
-import type { SystemCommandResult, SystemRunCommandOptions } from '@shared/types'
+import { AppError } from '@velaros/core/error'
+import type { SystemCommandResult, SystemRunCommandOptions } from '@velaros/core/types'
 
 import { storagePathService } from '../../../storage/core/PathService'
 import { shellEnvService } from '../../../storage/core/ShellEnv'

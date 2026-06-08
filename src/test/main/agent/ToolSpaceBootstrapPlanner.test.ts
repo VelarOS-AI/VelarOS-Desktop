@@ -45,11 +45,13 @@ function plannerInput(
 }
 
 test('planToolSpaceBootstrap ignores greetings and low-signal chat', () => {
-  const result = planToolSpaceBootstrap(plannerInput('你好'))
+  for (const text of ['你好', '继续', 'continue']) {
+    const result = planToolSpaceBootstrap(plannerInput(text))
 
-  assert.equal(result.decision.kind, 'none')
-  assert.deepEqual(result.pageInCategories, [])
-  assert.equal(result.forcedToolChoice, null)
+    assert.equal(result.decision.kind, 'none')
+    assert.deepEqual(result.pageInCategories, [])
+    assert.equal(result.forcedToolChoice, null)
+  }
 })
 
 test('planToolSpaceBootstrap preloads workspace inspection for code-reading requests', () => {

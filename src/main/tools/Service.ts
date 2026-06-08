@@ -1,6 +1,6 @@
 import { AllToolCategories } from '@velaros/core/constants/toolCategories'
 
-import type { ToolOverview } from '@shared/types'
+import type { ToolOverview } from '@velaros/core/types'
 
 import type { ConfigService } from '../config/Service'
 

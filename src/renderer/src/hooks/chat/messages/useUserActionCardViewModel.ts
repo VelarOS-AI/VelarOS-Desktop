@@ -1,17 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import type { ContentBlock } from '@shared/types'
+import type { ContentBlock } from '@velaros/core/types'
 import {
   shouldForceDisableConsumedUserActionCard,
   shouldHideConsumedUserActionCard,
-} from '@components/chat/conversation/tools/userActionCardConsumedDisplay.pure'
+} from '@utils/chat/userActionCard.utils'
 import {
   isUserActionCardConsumed,
   markActionCompleted,
   markUserActionCardConsumed,
   shouldDisableAfterCompletion,
-} from '@components/chat/conversation/tools/userActionCardConsumption.pure'
-import { cardHasRejectAction as hasRejectActionEntry } from '@components/chat/conversation/tools/userActionCardSkip.pure'
+} from '@utils/chat/userActionCard.utils'
+import { cardHasRejectAction as hasRejectActionEntry } from '@utils/chat/userActionCard.utils'
 import { useTimerScope } from '@hooks/generic'
 import { useI18n } from '@/i18n'
 

@@ -1,4 +1,4 @@
-import type { ContentBlock, StreamReasoningPayload, TextBlock, ThinkingBlock } from '@shared/types'
+import type { ContentBlock, StreamReasoningPayload, TextBlock, ThinkingBlock } from '@velaros/core/types'
 import type { ChatSession } from '@hooks/chat'
 
 import { makeTextBlock, makeThinkingBlock } from '../session/chatSessionState'

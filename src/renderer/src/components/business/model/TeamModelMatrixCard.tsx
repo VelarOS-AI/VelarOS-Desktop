@@ -7,7 +7,7 @@ import { SettingsCard } from '@velaros/ui/product/layout/Settings'
 import { memo, type ReactElement } from 'react'
 import { StyleUtils } from '@utils/style/style.utils'
 
-import type { TeamModelProviderTarget, ThinkingDepth } from '@shared/types'
+import type { TeamModelProviderTarget, ThinkingDepth } from '@velaros/core/types'
 
 import styles from '@/styles/components/business/model/TeamModelMatrixCard.module.css'
 

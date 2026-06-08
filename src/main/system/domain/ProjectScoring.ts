@@ -10,7 +10,7 @@ import type {
   SystemProcessProjectAssociation,
   SystemRecentProjectEntry,
   WorkspaceGitStatusResult,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 /** 创建最近项目条目时需要的系统信号。 */
 interface CreateSystemRecentProjectEntryInput {

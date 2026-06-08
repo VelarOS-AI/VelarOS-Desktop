@@ -3,7 +3,7 @@ import { CheckIcon, FolderOpenIcon, SpinnerGapIcon, XIcon } from '@phosphor-icon
 
 import { ActionCardIconButton, InteractionSuggestionCard } from '@components/business/chat'
 
-import { type ContentBlock } from '@shared/types'
+import { type ContentBlock } from '@velaros/core/types'
 import { useWorkspaceSwitchSuggestionViewModel } from '@hooks/chat/messages/useWorkspaceSwitchSuggestionViewModel'
 import { useI18n } from '@/i18n'
 

@@ -1,4 +1,4 @@
-import type { ChatMessage } from '@shared/types'
+import type { ChatMessage } from '@velaros/core/types'
 import type { ChatSession } from '@hooks/chat'
 
 import { genId } from '../session/chatSessionState'

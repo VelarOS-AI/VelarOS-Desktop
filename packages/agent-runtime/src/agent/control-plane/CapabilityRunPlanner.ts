@@ -87,16 +87,17 @@ class CapabilityRunPlanner {
       enabledToolCategoryIds: nextEnabledCategoryIds,
       budgetOverrideToolCategoryIds: nextBudgetOverrideCategoryIds,
     })
-    const protectedToolNames = this.resolveProtectedTools({
+    const toolArtifacts = this.collectCapabilityToolArtifacts({
       enabledToolCategories,
       budgetOverrideToolCategoryIds: nextBudgetOverrideCategoryIds,
       budgetOverrideToolNames: input.budgetOverrideToolNames,
     })
-    const enabledToolDescriptors = enabledToolCategories.flatMap((entry) => entry.tools)
+    const protectedToolNames = toolArtifacts.protectedToolNames
+    const enabledToolDescriptors = toolArtifacts.enabledToolDescriptors
     const baseAllowedToolNames = resolveSoloLoopTools({
       configuredTools: input.configuredTools,
       roleAllowedTools: input.roleAllowedTools,
-      enabledToolNames: enabledToolDescriptors.map((tool) => tool.name),
+      enabledToolNames: toolArtifacts.enabledToolNames,
     })
     const exposure = applyRunProfileToolExposure(baseAllowedToolNames, input.runProfile, {
       protectedTools: protectedToolNames,
@@ -170,27 +171,42 @@ class CapabilityRunPlanner {
     budgetOverrideToolCategoryIds: readonly ToolCategoryId[]
     budgetOverrideToolNames: readonly string[]
   }): string[] {
+    return this.collectCapabilityToolArtifacts(input).protectedToolNames
+  }
+
+  private collectCapabilityToolArtifacts<TTool extends { name: string }>(input: {
+    enabledToolCategories: Array<ToolCategory<TTool>>
+    budgetOverrideToolCategoryIds: readonly ToolCategoryId[]
+    budgetOverrideToolNames: readonly string[]
+  }): {
+    enabledToolDescriptors: TTool[]
+    enabledToolNames: string[]
+    protectedToolNames: string[]
+  } {
     const protectedTools = new Set<string>()
     const budgetOverrideCategorySet = new Set(input.budgetOverrideToolCategoryIds)
-    const enabledToolNames = new Set(
-      input.enabledToolCategories.flatMap((entry) => entry.tools.map((tool) => tool.name))
-    )
-    const workspaceEnabled = input.enabledToolCategories.some((entry) =>
-      entry.category.id.startsWith('workspace-')
-    )
+    const enabledToolDescriptors: TTool[] = []
+    const enabledToolNames: string[] = []
+    const enabledToolNameSet = new Set<string>()
+    let workspaceEnabled = false
 
     for (const entry of input.enabledToolCategories) {
-      if (!budgetOverrideCategorySet.has(entry.category.id)) {
-        continue
+      if (entry.category.id.startsWith('workspace-')) {
+        workspaceEnabled = true
       }
       for (const tool of entry.tools) {
-        protectedTools.add(tool.name)
+        enabledToolDescriptors.push(tool)
+        enabledToolNames.push(tool.name)
+        enabledToolNameSet.add(tool.name)
+        if (budgetOverrideCategorySet.has(entry.category.id)) {
+          protectedTools.add(tool.name)
+        }
       }
     }
 
     if (workspaceEnabled) {
       for (const toolName of this.workspaceCoreProtectedToolNames) {
-        if (enabledToolNames.has(toolName)) {
+        if (enabledToolNameSet.has(toolName)) {
           protectedTools.add(toolName)
         }
       }
@@ -200,7 +216,11 @@ class CapabilityRunPlanner {
       protectedTools.add(toolName)
     }
 
-    return [...protectedTools]
+    return {
+      enabledToolDescriptors,
+      enabledToolNames,
+      protectedToolNames: [...protectedTools],
+    }
   }
 
   public resolvePageFaults(input: ResolveCapabilityPageFaultsInput): ToolPageFault[] {

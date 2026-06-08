@@ -1,8 +1,16 @@
-import type { SystemLocalAttachmentFileResult } from '@shared/types'
+import type { SystemLocalAttachmentFileResult } from '@velaros/core/types'
+import { Result } from '@velaros/core/result'
 import type { WorkbenchLightEditorTab } from '@/features/workbench/types/workbenchTypes'
 
 export const LIGHT_EDITOR_SESSION_ID = 'light-window'
 export const LIGHT_EDITOR_MAX_CHARS = 300_000
+
+export const EMPTY_LIGHT_EDITOR_PROJECT_CONTEXT_INDEX = {
+  files: [],
+  symbols: [],
+  loadedDirectoryCount: 0,
+  indexedFileCount: 0,
+} as const
 
 export function fileNameFromPath(path: string): string {
   return path.split(/[\\/]/).findLast((value) => !!value) ?? path
@@ -12,6 +20,34 @@ export function parentPathFromPath(path: string): string {
   const normalized = path.replace(/[\\/]+$/, '')
   const index = Math.max(normalized.lastIndexOf('/'), normalized.lastIndexOf('\\'))
   return index > 0 ? normalized.slice(0, index) : ''
+}
+
+export function isWorkbenchEmbeddedLightTab(tab: WorkbenchLightEditorTab): boolean {
+  return tab.id.includes('\0')
+}
+
+export function resolveLightEditorLanguagePath(tab: WorkbenchLightEditorTab): string {
+  return tab.sourceLabel ?? tab.path
+}
+
+export function resolveLightEditorSaveTarget(tab: WorkbenchLightEditorTab): {
+  mode: 'workbench' | 'absolute'
+  projectRoot: string
+  path: string
+} {
+  if (isWorkbenchEmbeddedLightTab(tab)) {
+    return {
+      mode: 'workbench',
+      projectRoot: tab.projectRoot,
+      path: tab.path,
+    }
+  }
+
+  return {
+    mode: 'absolute',
+    projectRoot: tab.projectRoot,
+    path: tab.sourceLabel ?? tab.id,
+  }
 }
 
 function countLines(content: string): number {
@@ -47,5 +83,59 @@ export function buildLightEditorTab(file: SystemLocalAttachmentFileResult): Work
     totalLines: decoded.totalLines,
     truncated: decoded.truncated,
     sourceLabel: file.path,
+  }
+}
+
+export async function saveLightEditorTab(
+  tab: WorkbenchLightEditorTab,
+  invoke: {
+    saveWorkbenchFile: (request: {
+      projectRoot: string
+      path: string
+      content: string
+      expectedModifiedAt?: number
+      expectedSize?: number
+    }) => Promise<{ ok: true; data: { size: number; modifiedAt: number } } | { ok: false }>
+    writeLocalAttachmentFile: (request: {
+      sessionId: string
+      path: string
+      content: string
+      expectedLastModified?: number
+      expectedSize?: number
+    }) => Promise<{ ok: true; data: { size: number; lastModified: number } } | { ok: false }>
+  }
+): Promise<{ size: number; modifiedAt: number }> {
+  const target = resolveLightEditorSaveTarget(tab)
+
+  if (target.mode === 'workbench') {
+    const saved = Result.unwrap(
+      await invoke.saveWorkbenchFile({
+        projectRoot: target.projectRoot,
+        path: target.path,
+        content: tab.content,
+        expectedModifiedAt: tab.modifiedAt ?? undefined,
+        expectedSize: tab.size,
+      })
+    )
+
+    return {
+      size: saved.size,
+      modifiedAt: saved.modifiedAt,
+    }
+  }
+
+  const saved = Result.unwrap(
+    await invoke.writeLocalAttachmentFile({
+      sessionId: LIGHT_EDITOR_SESSION_ID,
+      path: target.path,
+      content: tab.content,
+      expectedLastModified: tab.modifiedAt ?? undefined,
+      expectedSize: tab.size,
+    })
+  )
+
+  return {
+    size: saved.size,
+    modifiedAt: saved.lastModified,
   }
 }

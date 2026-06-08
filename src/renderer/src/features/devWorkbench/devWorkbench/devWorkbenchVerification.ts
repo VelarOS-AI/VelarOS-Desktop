@@ -5,7 +5,7 @@ import {
   readStringScalar as readString,
 } from '@utils'
 
-import type { WorkspaceVerificationKind, WorkspaceVerificationStatus } from '@shared/types'
+import type { WorkspaceVerificationKind, WorkspaceVerificationStatus } from '@velaros/core/types'
 import type { ChatTraceEvent } from '@hooks/chat'
 
 export interface DevWorkbenchVerificationEvidence {

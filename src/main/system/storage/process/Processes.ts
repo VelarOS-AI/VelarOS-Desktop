@@ -2,9 +2,9 @@ import { execFile } from 'node:child_process'
 import { userInfo } from 'node:os'
 import { promisify } from 'node:util'
 
-import { AppError } from '@shared/error'
-import type { SystemProcessInfo, SystemProcessQueryOptions } from '@shared/types'
-import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+import { AppError } from '@velaros/core/error'
+import type { SystemProcessInfo, SystemProcessQueryOptions } from '@velaros/core/types'
+import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
 import { shellEnvService } from '../../../storage/core/ShellEnv'
 

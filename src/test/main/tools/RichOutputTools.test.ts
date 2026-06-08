@@ -24,7 +24,7 @@ import {
   MemoryIndexStatuses,
   MemoryKinds,
   MemoryMatchTypes,
-} from '../../../shared/constants/storage'
+} from '@velaros/core/constants/storage'
 
 function createAbortSignal(): AbortSignal {
   return new AbortController().signal

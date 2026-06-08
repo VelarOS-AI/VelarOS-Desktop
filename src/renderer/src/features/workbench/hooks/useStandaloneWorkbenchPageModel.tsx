@@ -6,10 +6,10 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { SystemDefaultEditorLightId } from '@shared/constants/defaultEditor'
-import { AppError } from '@shared/error'
-import { Result } from '@shared/result'
-import type { SystemFileChangePreviewResult, WorkbenchReadFileResult } from '@shared/types'
-import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+import { AppError } from '@velaros/core/error'
+import { Result } from '@velaros/core/result'
+import type { SystemFileChangePreviewResult, WorkbenchReadFileResult } from '@velaros/core/types'
+import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChat } from '@hooks/chat/runtime/hooks/useChat'
@@ -37,6 +37,7 @@ import {
   getWorkbenchProjectAiIndexDecision,
   setWorkbenchProjectAiIndexDecision,
 } from '@/features/workbench/models/project/workbenchProjectAiIndexDecision'
+import { saveLightEditorTab } from '@/features/workbench/models/lightEditorModel'
 import type { WorkbenchLightEditorTab } from '@/features/workbench/types/workbenchTypes'
 import { rendererIpc } from '@/ipc'
 
@@ -302,6 +303,28 @@ export function useStandaloneWorkbenchPageModel(lockedProjectId: LooseOptional<s
     await refreshProjectAndGit()
   }
 
+  async function saveEmbeddedLightTab(): Promise<void> {
+    const tab = editorNavigation.lightTab
+    if (!tab || tab.truncated) return
+
+    try {
+      const saved = await saveLightEditorTab(tab, {
+        saveWorkbenchFile: (request) => rendererIpc.workbench.saveWorkbenchFile(request),
+        writeLocalAttachmentFile: (request) => rendererIpc.chat.writeLocalAttachmentFile(request),
+      })
+      editorNavigation.patchLightTabMetadata(saved)
+      translate.messageLatest.current.success({
+        title: translate.tLatest.current('workbench.saveSucceeded'),
+      })
+    } catch (error) {
+      const appError = AppError.from(error)
+      translate.messageLatest.current.error({
+        title: translate.tLatest.current('workbench.saveFileFailed'),
+        description: appError.message,
+      })
+    }
+  }
+
   async function handleWorkbenchChatFileChangeOpen(
     entry: FileChangeSummaryListEntry
   ): Promise<void> {
@@ -561,6 +584,7 @@ export function useStandaloneWorkbenchPageModel(lockedProjectId: LooseOptional<s
       handleRepositoryChanged,
       handleWorkbenchChatFileChangeOpen,
       handleWorkbenchChatFileChangesReview,
+      saveEmbeddedLightTab,
       toggleBottomTool,
       skipProjectAiIndex,
       startProjectAiIndex,

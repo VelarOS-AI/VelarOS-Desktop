@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
-import type { MemoryRecord } from '@shared/types'
+import type { MemoryRecord } from '@velaros/core/types'
 import { useMemorySettings } from '@hooks/settings/memory/useMemorySettings'
 import {
   getMemoryWorkspaceRoot,

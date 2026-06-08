@@ -79,7 +79,7 @@
 当前实现位置：
 
 - [AgentRoleEngine.ts](../src/main/agent/AgentRoleEngine.ts)
-- [system.ts](../src/shared/types/system.ts)
+- [system.ts](../packages/core/src/types/system.ts)
 
 ## 路由层
 
@@ -194,7 +194,7 @@ execution domain 现在还会为每个任务节点产出一份 `execution plan`�
 
 - [ExecutionService.ts](../src/main/execution/domain/ExecutionService.ts)
 - [routing.ts](../packages/agent-runtime/src/execution/routing.ts)
-- [execution.ts](../src/shared/types/execution.ts)
+- [execution.ts](../packages/core/src/types/execution.ts)
 
 ## 执行层
 

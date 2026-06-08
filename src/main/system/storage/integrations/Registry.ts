@@ -6,7 +6,7 @@ import type {
   SystemOpenPathOptions,
   SystemOpenPathResult,
   SystemRevealPathResult,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 interface SystemIntegration {
   readonly descriptor: SystemIntegrationDescriptor

@@ -27,7 +27,8 @@
   --chat-input-send-idle: var(--status-blue-muted);
   --chat-input-send-hover: var(--status-blue);
   --chat-input-send-disabled: var(--status-blue-selection-bg);
-  --chat-input-stop-bg: var(--foreground);
+  --chat-input-stop-bg: var(--background-muted);
+  --chat-input-stop-surface-hover: color-mix(in srgb, var(--background-muted) 72%, var(--foreground) 8%);
   --chat-input-stop-hover: color-mix(in srgb, var(--foreground) 84%, var(--card));
   border-radius: var(--chat-input-radius);
   border-color: var(--border);
@@ -1127,26 +1128,26 @@
   @apply flex items-center justify-center shadow-none transition-all;
   width: var(--chat-input-toolbar-button-size);
   height: var(--chat-input-toolbar-button-size);
-  border-radius: var(--ui-radius-control-sm);
+  border-radius: var(--ui-radius-round);
   background: var(--chat-input-stop-bg);
   border: 1px solid transparent;
-  color: var(--primary-foreground);
+  color: var(--foreground);
 }
 
 .toolbarRight .stopButton:global(.velar-button-size-icon),
 .toolbarRight .stopButton:global(.velar-button-size-icon-sm) {
-  border-radius: var(--ui-radius-control-sm);
+  border-radius: var(--ui-radius-round);
   background: var(--chat-input-stop-bg);
   border-color: transparent;
-  color: var(--primary-foreground);
+  color: var(--foreground);
 }
 
 .toolbarRight .stopButton:hover:not(:disabled),
 .toolbarRight .stopButton:global(.velar-button-size-icon:hover:not(:disabled)),
 .toolbarRight .stopButton:global(.velar-button-size-icon-sm:hover:not(:disabled)) {
-  background: var(--chat-input-stop-hover);
+  background: var(--chat-input-stop-surface-hover);
   border-color: transparent;
-  color: var(--primary-foreground);
+  color: var(--foreground);
   transform: none;
 }
 
@@ -1156,10 +1157,10 @@
 
 .stopButtonIcon {
   @apply block shrink-0;
-  width: 8px;
-  height: 8px;
-  border-radius: 1px;
-  background: var(--primary-foreground);
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--foreground);
 }
 
 .fileInputHidden {

@@ -9,7 +9,7 @@ import {
 } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
-import { type SystemWorkspaceGitSummary } from '@shared/types'
+import { type SystemWorkspaceGitSummary } from '@velaros/core/types'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { StyleUtils } from '@utils/style/style.utils'
 

@@ -14,7 +14,7 @@ import {
   applyNextExecutionDvdReplayEntry,
   createExecutionDvdReplayState,
 } from '../../../renderer/src/hooks/chat/replay/chatExecutionDvdReplayState'
-import type { ChatExecutionDvdRecording } from '../../../shared/chat-stream'
+import type { ChatExecutionDvdRecording } from '@velaros/core/chat-stream'
 
 const recording: ChatExecutionDvdRecording = {
   schemaVersion: 1,

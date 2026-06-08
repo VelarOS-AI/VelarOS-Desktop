@@ -1,4 +1,4 @@
-import type { AppLocale } from '@shared/types'
+import type { AppLocale } from '@velaros/core/types'
 
 import { type MessageKey,messages } from '../messages'
 

@@ -1,4 +1,4 @@
-import type { StreamStatePayload } from '@shared/types'
+import type { StreamStatePayload } from '@velaros/core/types'
 import type { ChatSession } from '@hooks/chat'
 
 import { applyAwaitingConfirmationState, applyAwaitingInputState } from './chatStreamAwaitState'

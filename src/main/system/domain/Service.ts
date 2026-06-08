@@ -46,7 +46,7 @@ import type {
   SystemToolPromptHint,
   SystemWorkspaceRootScope,
   WorkspaceRootEntry,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 import type { ConfigStore } from '../../config/Store'
 import type { ShellEnvService } from '../../storage/core/ShellEnv'

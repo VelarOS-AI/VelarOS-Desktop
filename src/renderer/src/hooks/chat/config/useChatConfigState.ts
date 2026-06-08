@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import {
-  DefaultChatConfig, getModelProviderManifest, getVisibleProviderModels, } from '@shared/constants/chat'
+  DefaultChatConfig, getModelProviderManifest, getVisibleProviderModels, } from '@velaros/core/constants/chat'
 import {
   CustomModelProviderIds,
   isOpenRouterCompatibleProvider,
   OpenRouterFreeModelId,
-} from '@shared/constants/modelCatalog'
-import { AppError } from '@shared/error'
-import { Result } from '@shared/result'
-import type { ChatConfig } from '@shared/types'
+} from '@velaros/core/constants/modelCatalog'
+import { AppError } from '@velaros/core/error'
+import { Result } from '@velaros/core/result'
+import type { ChatConfig } from '@velaros/core/types'
 import { useChatConfigPersistence } from '@hooks/chat/config/useChatConfigPersistence'
 import { useChatConfigProviderSync } from '@hooks/chat/config/useChatConfigProviderSync'
 import { useMonotonicAsyncRequest } from '@hooks/generic'

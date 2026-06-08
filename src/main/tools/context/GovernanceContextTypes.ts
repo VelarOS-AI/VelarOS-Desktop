@@ -1,4 +1,4 @@
-import type { AgentRoleId, ToolCategoryId } from '@shared/types'
+import type { AgentRoleId, ToolCategoryId } from '@velaros/core/types'
 
 /** 委派前的治理检查输入。 */
 export interface DelegationInspectionInput {

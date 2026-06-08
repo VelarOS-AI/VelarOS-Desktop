@@ -25,10 +25,10 @@ function createToolCategoryOverview(
       name,
       description: `${name} description`,
       permissions: [],
-      capabilities: {},
+      capabilities: { effectKind: 'plan' as const },
       categoryId,
       systemEnabled: true,
-      registrationStatus: 'active',
+      registrationStatus: 'active' as const,
     })),
   }
 }
@@ -124,6 +124,453 @@ test('PromptStateBuilder filters prompts through exposed tools and keeps tiny mi
   assert.equal(ids.includes('runtime.tool-capability-map'), false)
   assert.equal(ids.includes('runtime.memory-autonomy'), false)
   assert.equal(ids.includes('runtime.memory-manual-only'), false)
+})
+
+test('PromptStateBuilder reuses prepared tool categories when building runtime prompt state', async () => {
+  const builder = new PromptStateBuilder(fakeWorkspaceAgentSignals)
+  let categoryListCalls = 0
+
+  const result = await builder.build({
+    messages: [],
+    roleResolution: {
+      id: 'chat',
+      label: 'Chat',
+      workflowType: 'chat',
+      allowedTools: ['tool_map'],
+    },
+    toolContext: {
+      locale: 'zh-CN',
+      sessionId: 'session-test',
+      browserControlMode: 'code-first',
+      getEnabledToolCategories: () => ['general'],
+      listToolCategories: () => {
+        categoryListCalls += 1
+        return [createToolCategoryOverview('memory', ['search_memories'])]
+      },
+      isBrowserModeActive: () => false,
+      codingSession: {
+        getSnapshot: () => ({
+          latestVerificationStatus: null,
+          modifiedPaths: [],
+          reminderIssuedForCurrentEdits: false,
+        }),
+        hasToolCategoryAccess: () => true,
+        isMemoryAutonomyEnabled: () => true,
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => ['general'],
+        getToolSurfaceProfile: () => 'guided',
+        getRunProfile: () => 'balanced',
+      },
+      system: {
+        getOverview: () => ({
+          activeWorkspaceRoot: '/tmp/session',
+          workspaceRoots: [{ path: '/tmp/session', source: 'session', active: true }],
+        }),
+        canRefreshShellEnvironment: () => true,
+        canStartBackgroundCommands: () => true,
+      },
+      browser: {
+        getContext: () => null,
+        listFiles: async () => [],
+      },
+      execution: {
+        getCurrentPlan: () => [],
+        getCurrentExecutionAdvice: () => null,
+      },
+      activeContext: {
+        listActiveContextArtifacts: async () => [],
+        assessActiveContextGovernance: async () => ({
+          sessionId: 'session-test',
+          generatedAt: 0,
+          activeCount: 0,
+          completedCount: 0,
+          archivedCount: 0,
+          maxActiveArtifacts: 0,
+          suggestions: [],
+          summary: null,
+        }),
+      },
+    } as any,
+    preparedToolCategories: {
+      enabled: [createToolCategoryOverview('general', ['tool_map', 'tool_reflect'])],
+      all: [
+        createToolCategoryOverview('general', ['tool_map', 'tool_reflect']),
+        createToolCategoryOverview('office', ['create_word_document']),
+      ],
+    },
+    runProfile: 'balanced',
+  })
+
+  const composition = new PromptRegistry(result.segments).compose()
+  const ids = composition.dynamicParts.map((part) => part.id)
+
+  assert.equal(categoryListCalls, 0)
+  assert.equal(ids.includes('runtime.tool-capability-map'), true)
+  assert.equal(ids.includes('runtime.memory-autonomy'), false)
+})
+
+test('PromptStateBuilder avoids filtering enabled categories when every tool is allowed', async () => {
+  const builder = new PromptStateBuilder(fakeWorkspaceAgentSignals)
+  const enabledGeneralCategory = createToolCategoryOverview('general', ['tool_map', 'tool_find'])
+  let enabledFilterCalls = 0
+
+  Object.defineProperty(enabledGeneralCategory.tools, 'filter', {
+    value: () => {
+      enabledFilterCalls += 1
+      throw new Error('fully allowed enabled tool arrays should not be filtered')
+    },
+  })
+
+  const result = await builder.build({
+    messages: [],
+    roleResolution: {
+      id: 'chat',
+      label: 'Chat',
+      workflowType: 'chat',
+      allowedTools: ['tool_map', 'tool_find'],
+    },
+    toolContext: {
+      locale: 'zh-CN',
+      sessionId: 'session-test',
+      browserControlMode: 'code-first',
+      getEnabledToolCategories: () => ['general'],
+      listToolCategories: () => {
+        throw new Error('prepared tool categories should avoid registry scans')
+      },
+      isBrowserModeActive: () => false,
+      codingSession: {
+        getSnapshot: () => ({
+          latestVerificationStatus: null,
+          modifiedPaths: [],
+          reminderIssuedForCurrentEdits: false,
+        }),
+        hasToolCategoryAccess: () => true,
+        isMemoryAutonomyEnabled: () => true,
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => ['general'],
+        getToolSurfaceProfile: () => 'guided',
+        getRunProfile: () => 'balanced',
+      },
+      system: {
+        getOverview: () => ({
+          activeWorkspaceRoot: '/tmp/session',
+          workspaceRoots: [{ path: '/tmp/session', source: 'session', active: true }],
+        }),
+        canRefreshShellEnvironment: () => true,
+        canStartBackgroundCommands: () => true,
+      },
+      browser: {
+        getContext: () => null,
+        listFiles: async () => [],
+      },
+      execution: {
+        getCurrentPlan: () => [],
+        getCurrentExecutionAdvice: () => null,
+      },
+      activeContext: {
+        listActiveContextArtifacts: async () => [],
+        assessActiveContextGovernance: async () => ({
+          sessionId: 'session-test',
+          generatedAt: 0,
+          activeCount: 0,
+          completedCount: 0,
+          archivedCount: 0,
+          maxActiveArtifacts: 0,
+          suggestions: [],
+          summary: null,
+        }),
+      },
+    } as any,
+    preparedToolCategories: {
+      enabled: [enabledGeneralCategory],
+      all: [enabledGeneralCategory],
+    },
+    runProfile: 'balanced',
+  })
+
+  const composition = new PromptRegistry(result.segments).compose()
+
+  assert.equal(enabledFilterCalls, 0)
+  assert.ok(composition.dynamicParts.find((part) => part.id === 'runtime.tool-capability-map'))
+})
+
+test('PromptStateBuilder derives enabled tool names without flatMap materialization', async () => {
+  const builder = new PromptStateBuilder(fakeWorkspaceAgentSignals)
+  const originalFilter =
+    (builder as unknown as {
+      filterToolCategoryOverviewsByAllowedTools: (
+        categories: unknown[],
+        allowedToolNames: ReadonlySet<string>
+      ) => unknown[]
+    }).filterToolCategoryOverviewsByAllowedTools
+  let flatMapCalls = 0
+
+  ;(builder as unknown as {
+    filterToolCategoryOverviewsByAllowedTools: (
+      categories: unknown[],
+      allowedToolNames: ReadonlySet<string>
+    ) => unknown[]
+  }).filterToolCategoryOverviewsByAllowedTools = function countedFilter(
+    categories,
+    allowedToolNames
+  ) {
+    const filtered = originalFilter.call(this, categories, allowedToolNames)
+    Object.defineProperty(filtered, 'flatMap', {
+      configurable: true,
+      value: () => {
+        flatMapCalls += 1
+        throw new Error('enabled tool names should be collected without flatMap')
+      },
+    })
+    return filtered
+  }
+
+  try {
+    const result = await builder.build({
+      messages: [],
+      roleResolution: {
+        id: 'chat',
+        label: 'Chat',
+        workflowType: 'chat',
+        allowedTools: ['tool_map', 'tool_find'],
+      },
+      toolContext: {
+        locale: 'zh-CN',
+        sessionId: 'session-test',
+        browserControlMode: 'code-first',
+        getEnabledToolCategories: () => ['general'],
+        listToolCategories: () => {
+          throw new Error('prepared tool categories should avoid registry scans')
+        },
+        isBrowserModeActive: () => false,
+        codingSession: {
+          getSnapshot: () => ({
+            latestVerificationStatus: null,
+            modifiedPaths: [],
+            reminderIssuedForCurrentEdits: false,
+          }),
+          hasToolCategoryAccess: () => true,
+          isMemoryAutonomyEnabled: () => true,
+          getEnabledPromptFeatures: () => [],
+          getEnabledToolCategories: () => ['general'],
+          getToolSurfaceProfile: () => 'guided',
+          getRunProfile: () => 'balanced',
+        },
+        system: {
+          getOverview: () => ({
+            activeWorkspaceRoot: '/tmp/session',
+            workspaceRoots: [{ path: '/tmp/session', source: 'session', active: true }],
+          }),
+          canRefreshShellEnvironment: () => true,
+          canStartBackgroundCommands: () => true,
+        },
+        browser: {
+          getContext: () => null,
+          listFiles: async () => [],
+        },
+        execution: {
+          getCurrentPlan: () => [],
+          getCurrentExecutionAdvice: () => null,
+        },
+        activeContext: {
+          listActiveContextArtifacts: async () => [],
+          assessActiveContextGovernance: async () => ({
+            sessionId: 'session-test',
+            generatedAt: 0,
+            activeCount: 0,
+            completedCount: 0,
+            archivedCount: 0,
+            maxActiveArtifacts: 0,
+            suggestions: [],
+            summary: null,
+          }),
+        },
+      } as any,
+      preparedToolCategories: {
+        enabled: [createToolCategoryOverview('general', ['tool_map', 'tool_find'])],
+        all: [createToolCategoryOverview('general', ['tool_map', 'tool_find'])],
+      },
+      runProfile: 'balanced',
+    })
+
+    const composition = new PromptRegistry(result.segments).compose()
+    assert.ok(composition.dynamicParts.find((part) => part.id === 'runtime.tool-capability-map'))
+  } finally {
+    ;(builder as unknown as {
+      filterToolCategoryOverviewsByAllowedTools: typeof originalFilter
+    }).filterToolCategoryOverviewsByAllowedTools = originalFilter
+  }
+
+  assert.equal(flatMapCalls, 0)
+})
+
+test('PromptStateBuilder skips unused requestable tool descriptions', async () => {
+  const builder = new PromptStateBuilder(fakeWorkspaceAgentSignals)
+  const enabledGeneralCategory = createToolCategoryOverview('general', ['tool_map'])
+  const requestableOfficeCategory = createToolCategoryOverview('office', ['create_word_document'])
+  let requestableDescriptionReads = 0
+
+  Object.defineProperty(requestableOfficeCategory.tools[0], 'description', {
+    get: () => {
+      requestableDescriptionReads += 1
+      throw new Error('requestable tool description should not be compacted for prompt state')
+    },
+  })
+
+  await builder.build({
+    messages: [],
+    roleResolution: {
+      id: 'chat',
+      label: 'Chat',
+      workflowType: 'chat',
+      allowedTools: ['tool_map'],
+    },
+    toolContext: {
+      locale: 'zh-CN',
+      sessionId: 'session-test',
+      browserControlMode: 'code-first',
+      getEnabledToolCategories: () => ['general'],
+      listToolCategories: () => {
+        throw new Error('prepared tool categories should avoid registry scans')
+      },
+      isBrowserModeActive: () => false,
+      codingSession: {
+        getSnapshot: () => ({
+          latestVerificationStatus: null,
+          modifiedPaths: [],
+          reminderIssuedForCurrentEdits: false,
+        }),
+        hasToolCategoryAccess: () => true,
+        isMemoryAutonomyEnabled: () => true,
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => ['general'],
+        getToolSurfaceProfile: () => 'guided',
+        getRunProfile: () => 'balanced',
+      },
+      system: {
+        getOverview: () => ({
+          activeWorkspaceRoot: '/tmp/session',
+          workspaceRoots: [{ path: '/tmp/session', source: 'session', active: true }],
+        }),
+        canRefreshShellEnvironment: () => true,
+        canStartBackgroundCommands: () => true,
+      },
+      browser: {
+        getContext: () => null,
+        listFiles: async () => [],
+      },
+      execution: {
+        getCurrentPlan: () => [],
+        getCurrentExecutionAdvice: () => null,
+      },
+      activeContext: {
+        listActiveContextArtifacts: async () => [],
+        assessActiveContextGovernance: async () => ({
+          sessionId: 'session-test',
+          generatedAt: 0,
+          activeCount: 0,
+          completedCount: 0,
+          archivedCount: 0,
+          maxActiveArtifacts: 0,
+          suggestions: [],
+          summary: null,
+        }),
+      },
+    } as any,
+    preparedToolCategories: {
+      enabled: [enabledGeneralCategory],
+      all: [enabledGeneralCategory, requestableOfficeCategory],
+    },
+    runProfile: 'balanced',
+  })
+
+  assert.equal(requestableDescriptionReads, 0)
+})
+
+test('PromptStateBuilder counts requestable tools without filtering tool arrays', async () => {
+  const builder = new PromptStateBuilder(fakeWorkspaceAgentSignals)
+  const enabledGeneralCategory = createToolCategoryOverview('general', ['tool_map'])
+  const requestableOfficeCategory = createToolCategoryOverview('office', [
+    'create_word_document',
+    'edit_pdf_document',
+  ])
+  let requestableFilterCalls = 0
+
+  Object.defineProperty(requestableOfficeCategory.tools, 'filter', {
+    value: () => {
+      requestableFilterCalls += 1
+      throw new Error('requestable tool arrays should not be filtered for prompt state')
+    },
+  })
+
+  await builder.build({
+    messages: [],
+    roleResolution: {
+      id: 'chat',
+      label: 'Chat',
+      workflowType: 'chat',
+      allowedTools: ['tool_map'],
+    },
+    toolContext: {
+      locale: 'zh-CN',
+      sessionId: 'session-test',
+      browserControlMode: 'code-first',
+      getEnabledToolCategories: () => ['general'],
+      listToolCategories: () => {
+        throw new Error('prepared tool categories should avoid registry scans')
+      },
+      isBrowserModeActive: () => false,
+      codingSession: {
+        getSnapshot: () => ({
+          latestVerificationStatus: null,
+          modifiedPaths: [],
+          reminderIssuedForCurrentEdits: false,
+        }),
+        hasToolCategoryAccess: () => true,
+        isMemoryAutonomyEnabled: () => true,
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => ['general'],
+        getToolSurfaceProfile: () => 'guided',
+        getRunProfile: () => 'balanced',
+      },
+      system: {
+        getOverview: () => ({
+          activeWorkspaceRoot: '/tmp/session',
+          workspaceRoots: [{ path: '/tmp/session', source: 'session', active: true }],
+        }),
+        canRefreshShellEnvironment: () => true,
+        canStartBackgroundCommands: () => true,
+      },
+      browser: {
+        getContext: () => null,
+        listFiles: async () => [],
+      },
+      execution: {
+        getCurrentPlan: () => [],
+        getCurrentExecutionAdvice: () => null,
+      },
+      activeContext: {
+        listActiveContextArtifacts: async () => [],
+        assessActiveContextGovernance: async () => ({
+          sessionId: 'session-test',
+          generatedAt: 0,
+          activeCount: 0,
+          completedCount: 0,
+          archivedCount: 0,
+          maxActiveArtifacts: 0,
+          suggestions: [],
+          summary: null,
+        }),
+      },
+    } as any,
+    preparedToolCategories: {
+      enabled: [enabledGeneralCategory],
+      all: [enabledGeneralCategory, requestableOfficeCategory],
+    },
+    runProfile: 'balanced',
+  })
+
+  assert.equal(requestableFilterCalls, 0)
 })
 
 test('PromptStateBuilder treats truncated tool results as recent evidence gaps', async () => {

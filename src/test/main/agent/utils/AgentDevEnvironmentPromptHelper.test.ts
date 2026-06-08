@@ -11,7 +11,7 @@ import { test } from 'bun:test'
 import { AgentDevEnvironmentPromptHelper } from '@velaros/agent-runtime'
 
 import type { AgentRoleResolution } from '../../../../main/agent/AgentRoleEngine'
-import type { SystemDevEnvironmentSummary } from '../../../../shared/types'
+import type { SystemDevEnvironmentSummary } from '@velaros/core/types'
 
 Reflect.set(globalThis, 'Log', {
   tag: () => ({

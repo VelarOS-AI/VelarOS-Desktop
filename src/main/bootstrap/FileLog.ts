@@ -1,8 +1,8 @@
 import { appendFile, mkdir } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
-import type { LogLevel, LogRecord, LogTransport } from '@shared/logger'
-import type { BackendLogNotificationEvent } from '@shared/types'
+import type { LogLevel, LogRecord, LogTransport } from '@velaros/core/logger'
+import type { BackendLogNotificationEvent } from '@velaros/core/types'
 
 import { BrowserWindow } from 'electron'
 

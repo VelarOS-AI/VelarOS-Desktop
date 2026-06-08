@@ -20,7 +20,7 @@ import {
   MessageChunkDirectoryName,
 } from '../../../main/storage/chat/StateStore'
 import { storagePathService } from '../../../main/storage/core/PathService'
-import type { ChatMessage, ChatSessionStateSaveSnapshot } from '../../../shared/types'
+import type { ChatMessage, ChatSessionStateSaveSnapshot } from '@velaros/core/types'
 
 function sessionDir(rootDir: string, sessionId: string): string {
   return join(rootDir, 'sessions', sessionId)

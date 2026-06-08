@@ -1,8 +1,8 @@
 import { type FormEvent,useState } from 'react'
 
-import { AppError } from '@shared/error'
-import { Result } from '@shared/result'
-import type { AppLocale, SystemWorkspaceGitSummary, WorkspaceGitFileAction } from '@shared/types'
+import { AppError } from '@velaros/core/error'
+import { Result } from '@velaros/core/result'
+import type { AppLocale, SystemWorkspaceGitSummary, WorkspaceGitFileAction } from '@velaros/core/types'
 import { useLatest } from '@hooks/generic'
 import { type useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import type { WorkbenchGitChangeItem } from '@/features/workbench/models/git/workbenchGitModel'

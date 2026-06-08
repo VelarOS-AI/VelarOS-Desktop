@@ -14,13 +14,13 @@ import {
   ChatStreamConsumer,
   chatStreamProtocol,
   ChatStreamSessionLog,
-} from '../../shared/chat-stream'
+} from '@velaros/core/chat-stream'
 import {
   ALL_STREAM_RUNTIME_STATE_KINDS,
   ChatRuntimeEvents,
   TERMINAL_STREAM_RUNTIME_STATE_KINDS,
-} from '../../shared/types/chatRuntime'
-import type { ChatStreamEvent, StreamStatePayload } from '../../shared/types'
+} from '@velaros/core/types/chatRuntime'
+import type { ChatStreamEvent, StreamStatePayload } from '@velaros/core/types'
 
 const serializeError = (payload: Extract<StreamStatePayload, { kind: 'error' }>) => ({
   code: payload.code ?? 'UNKNOWN',
@@ -84,6 +84,34 @@ test('consumer activate resumes without clearing sequence cursor', () => {
 
   assert.equal(consumer.isActive, true)
   assert.equal(consumer.latestAppliedSequence, 5)
+})
+
+test('consumer marks user abort as terminal and blocks recovery', () => {
+  const consumer = new ChatStreamConsumer('session-1', { initialPhase: 'streaming' })
+  consumer.markUserAborted()
+
+  assert.equal(consumer.isActive, false)
+  assert.equal(consumer.wasUserAborted, true)
+  assert.equal(consumer.mayRecoverFromDisconnect, false)
+})
+
+test('consumer preserves user abort when markTerminal is called afterward', () => {
+  const consumer = new ChatStreamConsumer('session-1', { initialPhase: 'streaming' })
+  consumer.markUserAborted()
+  consumer.markTerminal('completed')
+
+  assert.equal(consumer.wasUserAborted, true)
+  assert.equal(consumer.mayRecoverFromDisconnect, false)
+})
+
+test('consumer clears user abort on prepareForStreamStart', () => {
+  const consumer = new ChatStreamConsumer('session-1')
+  consumer.markUserAborted()
+  consumer.prepareForStreamStart()
+
+  assert.equal(consumer.wasUserAborted, false)
+  assert.equal(consumer.isActive, true)
+  assert.equal(consumer.mayRecoverFromDisconnect, true)
 })
 
 test('consumer marks terminal when enqueueing terminal pending event', () => {

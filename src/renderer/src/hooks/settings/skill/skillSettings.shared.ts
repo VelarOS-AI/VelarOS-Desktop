@@ -1,5 +1,5 @@
-import { DefaultAgentSkillPriority } from '@shared/constants/skills'
-import type { AgentRoleId, AgentSkillConfig } from '@shared/types'
+import { DefaultAgentSkillPriority } from '@velaros/core/constants/skills'
+import type { AgentRoleId, AgentSkillConfig } from '@velaros/core/types'
 import type { I18nContextValue } from '@/i18n'
 
 export function createSkillId(): string {

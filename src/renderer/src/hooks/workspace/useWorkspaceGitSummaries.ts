@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 
-import { Result } from '@shared/result'
-import type { SystemWorkspaceGitSummariesResult, SystemWorkspaceGitSummary } from '@shared/types'
+import { Result } from '@velaros/core/result'
+import type { SystemWorkspaceGitSummariesResult, SystemWorkspaceGitSummary } from '@velaros/core/types'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'
 

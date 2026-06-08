@@ -1,4 +1,4 @@
-import type { ContentBlock, ToolCallBlock as ToolCallBlockType } from '@shared/types'
+import type { ContentBlock, ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
 
 import { isFileChangeToolName } from './toolCallSummary.utils'
 

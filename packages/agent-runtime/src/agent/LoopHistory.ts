@@ -526,7 +526,8 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
     model: string,
     toolContext: TToolContext,
     allowedTools: string[],
-    contextWindow?: number
+    contextWindow?: number,
+    toolSchemaChars?: Readonly<Record<string, number>>
   ): EstimateContextUsageOptions {
     const tools = this.toolRegistry.listAvailable(toolContext, allowedTools).map((tool) => ({
       name: tool.name,
@@ -536,6 +537,7 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
     // 优先用 registry 提供的精确测量（按 zod -> JSON Schema 实测，结果带缓存）；
     // 缺省时回落到旧版 `工具数 × 800` 平均估算，保持兼容。
     const schemaReserveChars =
+      this.sumToolSchemaChars(allowedTools, toolSchemaChars) ??
       this.toolRegistry.estimateToolsSerializedChars?.(toolContext, allowedTools) ??
       tools.length * 800
     // 输出预留按“有效窗口”推导：优先用 runtime 解析出的 contextWindow，否则回落模型目录值。
@@ -555,6 +557,21 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
       safetyMarginPercent: DefaultContextSafetyMarginPercent,
       calibrationFactor: this.calibrator.getFactor(model),
     }
+  }
+
+  private sumToolSchemaChars(
+    allowedTools: readonly string[],
+    toolSchemaChars?: Readonly<Record<string, number>>
+  ): Nullable<number> {
+    if (!toolSchemaChars) return null
+
+    let total = 0
+    for (const toolName of allowedTools) {
+      if (!Object.prototype.hasOwnProperty.call(toolSchemaChars, toolName)) return null
+      total += Math.max(0, toolSchemaChars[toolName] ?? 0)
+    }
+
+    return total
   }
 
   /**

@@ -5,7 +5,7 @@ import type {
   ActiveContextGovernanceReport,
   ActiveContextListOptions,
   ActiveContextUpsertInput,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 /** 工具访问活跃上下文的 API。 */
 export interface ToolActiveContextApi {

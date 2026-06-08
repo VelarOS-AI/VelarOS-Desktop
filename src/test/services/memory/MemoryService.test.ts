@@ -15,9 +15,9 @@ import type { LanguageModelV3GenerateResult } from '@ai-sdk/provider'
 import { MockLanguageModelV3 } from 'ai/test'
 import { test } from 'bun:test'
 
-import { MemoryKinds } from '@shared/constants/storage'
-import { AppError } from '@shared/error'
-import type { MemoryRecord, MemoryUpsertInput } from '@shared/types'
+import { MemoryKinds } from '@velaros/core/constants/storage'
+import { AppError } from '@velaros/core/error'
+import type { MemoryRecord, MemoryUpsertInput } from '@velaros/core/types'
 
 import { MemoryService } from '../../../main/memory/Service'
 

@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 
-import { AppError } from '@shared/error'
-import type { WorkbenchDirectoryEntry } from '@shared/types'
+import { AppError } from '@velaros/core/error'
+import type { WorkbenchDirectoryEntry } from '@velaros/core/types'
 import { useMemoizedFn } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { useWorkbenchCommandController } from '@/features/workbench/hooks/useWorkbenchCommandController'

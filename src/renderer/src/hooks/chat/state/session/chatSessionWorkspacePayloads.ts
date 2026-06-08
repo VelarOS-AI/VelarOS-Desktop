@@ -6,13 +6,13 @@ import type {
   SerializedMessage,
   TextBlock,
   ToolCallBlock,
-} from '@shared/types'
+} from '@velaros/core/types'
 import {
   compactToolInputForModel,
   compactToolResultForDisplay,
   extractSerializationHintsFromToolInput,
   serializeToolResultForModel,
-} from '@shared/utils/toolResultSerialization'
+} from '@velaros/core/utils/toolResultSerialization'
 
 import type {
   ChatSession,

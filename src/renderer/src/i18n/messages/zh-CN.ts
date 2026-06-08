@@ -667,7 +667,7 @@ export const zhCNMessages = {
     richMemoryRunning: '正在读取记忆…',
     richGitTitle: 'Git 提交',
     richGitRunning: '正在读取提交…',
-    guidedConversation: '已完成引导',
+    guidedConversation: '已引导',
     guidingConversation: '正在引导',
     copyPrompt: '复制问题',
     copyAnswer: '复制回答',

@@ -7,7 +7,7 @@ import { IpcChannel } from '@velaros/ipc'
 import { optionalWhen, optionalWhenLazy } from '@velaros/core/utils/optionalWhen'
 
 import { BrowserChatPopoutWindowFrameName } from '@shared/constants/windows'
-import type { AppOpenWorkbenchWindowRequest } from '@shared/types'
+import type { AppOpenWorkbenchWindowRequest } from '@velaros/core/types'
 
 import appIconPath from '../../renderer/public/velaros-icon.png?asset'
 import { typedIpc } from '../ipc/TypedIpc'

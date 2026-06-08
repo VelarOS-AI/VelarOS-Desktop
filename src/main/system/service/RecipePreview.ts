@@ -1,10 +1,10 @@
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 import type {
   BrowserRecipeSkeleton,
   BrowserRecipeSkeletonPreview,
   BrowserRecipeSkeletonStepInput,
-} from '@shared/types'
-import { platformCompatibility } from '@shared/utils/PlatformCompatibilityHelper'
+} from '@velaros/core/types'
+import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
 const log = Log.tag('RecipePreview')
 

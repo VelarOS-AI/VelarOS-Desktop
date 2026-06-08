@@ -11,7 +11,7 @@ import type {
   UserActionCard as UserActionCardType,
   UserActionCardResult,
   WorkspaceRootEntry,
-} from '@shared/types'
+} from '@velaros/core/types'
 import {
   SessionStickyDock,
   type SessionStickyDockItem,

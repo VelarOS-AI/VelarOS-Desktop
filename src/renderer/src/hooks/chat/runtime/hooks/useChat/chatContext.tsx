@@ -11,7 +11,7 @@ import type {
   MemoryBackgroundJobFinishedEvent,
   StreamExecutionGraphPayload,
   UserActionCardResult,
-} from '@shared/types'
+} from '@velaros/core/types'
 import type {
   ChatComposerSubmission,
   ChatRuntimeState,

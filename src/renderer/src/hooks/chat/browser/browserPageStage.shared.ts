@@ -1,4 +1,4 @@
-import type { BrowserPageWindowState } from '@shared/types'
+import type { BrowserPageWindowState } from '@velaros/core/types'
 
 export type BrowserPageDisplayState = Pick<
   BrowserPageWindowState,

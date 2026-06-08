@@ -2,14 +2,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import {
   DefaultRunProfileSelectionId,
-} from '@shared/constants/runProfiles'
+} from '@velaros/core/constants/runProfiles'
 import type {
   BrowserControlMode,
   BrowserElementSelection,
   ChatPromptFeatureId,
   CodingOrchestratorMode,
   RunProfileSelectionId,
-} from '@shared/types'
+} from '@velaros/core/types'
 import type { ChatInputSelectionRange } from '@components/chat/composer/chatInputTypes'
 import { clampChatComposerInput } from '@utils/chat/chatComposerLimits'
 

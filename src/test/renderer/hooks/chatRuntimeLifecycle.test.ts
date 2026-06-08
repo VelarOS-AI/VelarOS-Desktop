@@ -12,7 +12,7 @@ import type { ChatSession } from '../../../renderer/src/hooks/chat'
 import {
   ACTIVE_CHAT_RUN_STATUSES,
   clearInactiveStreamingFlag,
-  hasStaleLocalInterruptForFreshSend,
+  hasStaleUserAbortForFreshSend,
   hasStaleStreamClaim,
   isAwaitingInteractionRunStatus,
   shouldStartPreparedChatExecution,
@@ -133,7 +133,7 @@ test('clearing inactive streaming flag preserves active sessions', () => {
   assert.equal(clearInactiveStreamingFlag(runningSession), runningSession)
 })
 
-test('prepared chat execution does not start after a local stop', () => {
+test('prepared chat execution does not start after a user abort', () => {
   const runningSession = createSession('running', true)
 
   assert.equal(shouldStartPreparedChatExecution(runningSession, false), true)
@@ -142,9 +142,9 @@ test('prepared chat execution does not start after a local stop', () => {
   assert.equal(shouldStartPreparedChatExecution(null, false), false)
 })
 
-test('stale local interrupt is cleared only for inactive fresh sends', () => {
-  assert.equal(hasStaleLocalInterruptForFreshSend(createSession('aborted', false), true), true)
-  assert.equal(hasStaleLocalInterruptForFreshSend(createSession('failed', false), true), true)
-  assert.equal(hasStaleLocalInterruptForFreshSend(createSession('running', true), true), false)
-  assert.equal(hasStaleLocalInterruptForFreshSend(createSession('running', true), false), false)
+test('stale user abort is cleared only for inactive fresh sends', () => {
+  assert.equal(hasStaleUserAbortForFreshSend(createSession('aborted', false), true), true)
+  assert.equal(hasStaleUserAbortForFreshSend(createSession('failed', false), true), true)
+  assert.equal(hasStaleUserAbortForFreshSend(createSession('running', true), true), false)
+  assert.equal(hasStaleUserAbortForFreshSend(createSession('running', true), false), false)
 })

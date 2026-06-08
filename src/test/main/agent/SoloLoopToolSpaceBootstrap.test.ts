@@ -38,6 +38,7 @@ function createToolContext() {
   const budgetOverrideCategories = new Set<ToolCategoryId>()
   const budgetOverrideToolNames = new Set<string>()
   let currentVisibleToolNames: string[] = []
+  let lastTurnPlanningTelemetry: any = null
   const allCategories = [
     {
       category: { id: 'general' as ToolCategoryId },
@@ -97,6 +98,11 @@ function createToolContext() {
       getWorkspaceExternallyTouchedPaths: () => [],
       setUsableContextWindowTokens: () => undefined,
       collectNewlyEvictedPagedInTools: () => [],
+      pruneExpiredToolNameLeases: () => [],
+      recordTurnPlanningTelemetry: (entry: any) => {
+        lastTurnPlanningTelemetry = entry
+      },
+      getLastTurnPlanningTelemetry: () => lastTurnPlanningTelemetry,
       recordToolResult: () => undefined,
       recordToolCallResult: () => undefined,
       recordToolCallFailure: () => undefined,
@@ -150,11 +156,16 @@ function createRunContextHelper() {
       turn: args.turn,
       roleResolution: args.roleResolution,
       allowedTools: args.allowedTools,
+      toolAllocatorTelemetry: args.toolAllocatorTelemetry,
+      turnPlanningTelemetry: args.turnPlanningTelemetry,
     }),
   } as any
 }
 
-function createToolRegistry() {
+function createToolRegistry(counters: {
+  estimateTotalCalls?: string[][]
+  estimateByNameCalls?: string[][]
+} = {}) {
   return {
     listAvailable: (_toolContext: any, allowedTools: string[]) =>
       allowedTools.map((name) => ({
@@ -162,10 +173,14 @@ function createToolRegistry() {
         description: `${name} description`,
         categoryId: name.startsWith('velaros_workspace') ? 'workspace-inspect' : 'general',
       })),
-    estimateToolsSerializedChars: (_toolContext: any, allowedTools: string[]) =>
-      allowedTools.length * 100,
-    estimateToolSerializedCharsByName: (_toolContext: any, allowedTools: string[]) =>
-      Object.fromEntries(allowedTools.map((name) => [name, 100])),
+    estimateToolsSerializedChars: (_toolContext: any, allowedTools: string[]) => {
+      counters.estimateTotalCalls?.push([...allowedTools])
+      return allowedTools.length * 100
+    },
+    estimateToolSerializedCharsByName: (_toolContext: any, allowedTools: string[]) => {
+      counters.estimateByNameCalls?.push([...allowedTools])
+      return Object.fromEntries(allowedTools.map((name) => [name, 100]))
+    },
     getDescriptor: (toolName: string) => ({
       categoryId: toolName.startsWith('velaros_workspace') ? 'workspace-inspect' : 'general',
     }),
@@ -200,13 +215,17 @@ function createNoopToolAllocatorAdvisor() {
   }
 }
 
-function createLoop(turnRunner: any, createToolAllocatorAdvisor: any = createNoopToolAllocatorAdvisor) {
+function createLoop(
+  turnRunner: any,
+  createToolAllocatorAdvisor: any = createNoopToolAllocatorAdvisor,
+  toolRegistry: any = createToolRegistry()
+) {
   return new SoloStreamLoop(
     createRuntimeHelper(),
     turnRunner,
     new AgentHistoryHelper(),
     createRunContextHelper(),
-    createToolRegistry(),
+    toolRegistry,
     createToolAllocatorAdvisor
   )
 }
@@ -291,6 +310,34 @@ test('SoloStreamLoop preloads workspace inspection and forces tool_find discover
   )
 })
 
+test('SoloStreamLoop reuses prepared tool schema chars after run planning', async () => {
+  const streamTurnCalls: any[] = []
+  const estimateByNameCalls: string[][] = []
+  const estimateTotalCalls: string[][] = []
+  const turnRunner = {
+    executeStreamTurn: async (args: any) => {
+      streamTurnCalls.push(args)
+      return { hasToolUse: false }
+    },
+    appendToolResultsToHistory: async () => undefined,
+  }
+  const loop = createLoop(
+    turnRunner,
+    createNoopToolAllocatorAdvisor,
+    createToolRegistry({ estimateByNameCalls, estimateTotalCalls })
+  )
+
+  const result = await loop.execute(
+    createExecuteArgs([{ role: 'user', content: '继续' }])
+  )
+
+  assert.deepEqual(result, { status: 'completed' })
+  assert.equal(streamTurnCalls.length, 1)
+  assert.equal(estimateByNameCalls.length, 1)
+  assert.equal(estimateTotalCalls.length, 0)
+  assert.equal(streamTurnCalls[0]?.toolSchemaChars?.tool_map, 100)
+})
+
 test('SoloStreamLoop retries forced discovery once when the model ignores toolChoice', async () => {
   const streamTurnCalls: any[] = []
   const turnRunner = {
@@ -367,6 +414,14 @@ test('SoloStreamLoop invokes the isolated tool allocator advisor before the main
   assert.equal(
     Object.prototype.hasOwnProperty.call(turnContexts[0]?.toolAllocatorTelemetry ?? {}, 'catalog'),
     false
+  )
+  assert.equal(turnContexts[0]?.turnPlanningTelemetry?.cacheHit, false)
+  assert.equal(
+    turnContexts[0]?.turnPlanningTelemetry?.schemaEstimateCalls,
+    1
+  )
+  assert.ok(
+    (turnContexts[0]?.turnPlanningTelemetry?.estimatedToolSchemaChars ?? 0) > 0
   )
   const emittedPhases = runtimeEvents
     .filter((event) => event.kind === 'phase')

@@ -40,7 +40,7 @@ import {
   DefaultCodeIntelligenceConfig,
 } from '@velaros/core/types'
 
-import { AppError } from '@shared/error'
+import { AppError } from '@velaros/core/error'
 
 import type { CodeGraphLaunchSpec } from './CodeGraphBinaryResolver'
 import { codeGraphBinaryResolver } from './CodeGraphBinaryResolver'

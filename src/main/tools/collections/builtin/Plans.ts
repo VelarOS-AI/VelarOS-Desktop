@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import type { ExecutionTaskPlanStep, ToolExecutionPlanItemStatus } from '@shared/types'
+import type { ExecutionTaskPlanStep, ToolExecutionPlanItemStatus } from '@velaros/core/types'
 
 
 export type UserPlanStatus = Extract<

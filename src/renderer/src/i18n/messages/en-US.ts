@@ -687,7 +687,7 @@ export const enUSMessages = {
     richMemoryRunning: 'Reading memories…',
     richGitTitle: 'Git commits',
     richGitRunning: 'Reading commits…',
-    guidedConversation: 'Guidance sent',
+    guidedConversation: 'Guided',
     guidingConversation: 'Guiding',
     copyPrompt: 'Copy prompt',
     copyAnswer: 'Copy answer',

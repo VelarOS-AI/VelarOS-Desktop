@@ -1,4 +1,4 @@
-import { DefaultSystemConfig } from '@shared/constants/config'
+import { DefaultSystemConfig } from '@velaros/core/constants/config'
 import { rendererIpc } from '@/ipc'
 
 import { reconcileSessionsPendingInteractionWithMain } from '../../runtime/ipc/chatSessionPendingInteractionEffects'

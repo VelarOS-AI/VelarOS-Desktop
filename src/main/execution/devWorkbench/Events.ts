@@ -1,5 +1,5 @@
-import { logRuntime } from '@shared/logger'
-import type { DevWorkbenchLedgerChangedEvent } from '@shared/types'
+import { logRuntime } from '@velaros/core/logger'
+import type { DevWorkbenchLedgerChangedEvent } from '@velaros/core/types'
 
 type DevWorkbenchLedgerChangedListener = (event: DevWorkbenchLedgerChangedEvent) => void
 

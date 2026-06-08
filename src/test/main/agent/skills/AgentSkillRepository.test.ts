@@ -14,7 +14,7 @@ import {
   BuiltinRoleProvider,
   createSkillDefinition,
 } from '../../../../main/agent/skills'
-import type { AgentRoleId } from '../../../../shared/types'
+import type { AgentRoleId } from '@velaros/core/types'
 
 function createProvider(
   id: string,

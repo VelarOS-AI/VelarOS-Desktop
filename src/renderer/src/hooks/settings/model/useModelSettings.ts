@@ -1,9 +1,9 @@
 import {
   getModelProviderIdsByAdapterKind,
   getModelProviderManifest,
-} from '@shared/constants/chat'
-import { isOpenRouterCompatibleProvider } from '@shared/constants/modelCatalog'
-import type { AgentProviderAdapterConfig } from '@shared/types'
+} from '@velaros/core/constants/chat'
+import { isOpenRouterCompatibleProvider } from '@velaros/core/constants/modelCatalog'
+import type { AgentProviderAdapterConfig } from '@velaros/core/types'
 import type {
   ContextSummarizerModelSettingsCardProps,
   EmbeddingModelSettingsCardProps,

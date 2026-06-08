@@ -1,12 +1,13 @@
-import { AirJellyAutoModelId } from '@shared/constants/modelCatalog'
-import { PluginPromptFeatures } from '@shared/constants/promptFeatures'
-import { chatStreamProtocol } from '@shared/chat-stream'
+import { AirJellyAutoModelId } from '@velaros/core/constants/modelCatalog'
+import { PluginPromptFeatures } from '@velaros/core/constants/promptFeatures'
+import type { ChatStreamConsumer } from '@velaros/core/chat-stream'
+import { chatStreamProtocol } from '@velaros/core/chat-stream'
 import type {
   ChatPromptFeatureId,
   ChatStreamEvent,
   ChatStreamSnapshot,
   StreamTurnContextPayload,
-} from '@shared/types'
+} from '@velaros/core/types'
 
 const PluginPromptFeatureIds = new Set<ChatPromptFeatureId>(PluginPromptFeatures)
 
@@ -38,19 +39,27 @@ export function isTerminalStreamEvent(event: ChatStreamEvent): boolean {
   return chatStreamProtocol.isTerminalEvent(event)
 }
 
-export function shouldReleaseLocalInterruptForStreamEvent(event: ChatStreamEvent): boolean {
-  return chatStreamProtocol.isCloseMarkerEvent(event)
-}
-
 export function shouldRecoverStoppedSessionForStreamEvent(event: ChatStreamEvent): boolean {
   return !chatStreamProtocol.isTerminalEvent(event)
 }
 
+export function shouldDropLateStreamInput(
+  consumer: Pick<ChatStreamConsumer, 'wasUserAborted'>
+): boolean {
+  return consumer.wasUserAborted
+}
+
+export function shouldRecoverStreamingAfterDisconnect(
+  consumer: Pick<ChatStreamConsumer, 'mayRecoverFromDisconnect'>
+): boolean {
+  return consumer.mayRecoverFromDisconnect
+}
+
 export function shouldRecoverStreamSnapshot(
   snapshot: Pick<ChatStreamSnapshot, 'isStreaming' | 'items'>,
-  isLocallyInterrupted: boolean
+  wasUserAborted: boolean
 ): boolean {
-  if (!snapshot.isStreaming || isLocallyInterrupted) return false
+  if (!snapshot.isStreaming || wasUserAborted) return false
 
   return !snapshot.items.some(
     (item) => item.kind === 'event' && chatStreamProtocol.isTerminalEvent(item.event)
