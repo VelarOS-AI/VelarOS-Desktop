@@ -60,15 +60,14 @@ afterEach(() => {
 
 function createRoot(
   path: string,
-  source: WorkspaceRootEntry['source'],
   activeWorkspaceRoot: Nullable<string>
 ): WorkspaceRootEntry {
   return {
     path,
-    source,
+    source: 'project',
     active: activeWorkspaceRoot === path,
     exists: true,
-    removable: source === 'user',
+    removable: true,
   }
 }
 
@@ -76,8 +75,7 @@ function createOverview(activeWorkspaceRoot: Nullable<string>): SystemOverview {
   return {
     providers: [],
     workspaceRoots: [
-      createRoot('/session-workspace', 'session', activeWorkspaceRoot),
-      createRoot('/project-workspace', 'user', activeWorkspaceRoot),
+      createRoot('/project-workspace', activeWorkspaceRoot),
     ],
     activeWorkspaceRoot,
     browserSiteContext: null,
@@ -86,14 +84,14 @@ function createOverview(activeWorkspaceRoot: Nullable<string>): SystemOverview {
 
 // ─── tests ────────────────────────────────────────────────────────────────────
 
-test('toPersistedSessionWorkspace keeps an active session workspace root', () => {
-  const workspace = toPersistedSessionWorkspace(createOverview('/session-workspace'))
+test('toPersistedSessionWorkspace does not persist the hidden shared system root', () => {
+  const workspace = toPersistedSessionWorkspace(createOverview('/system-workspace'))
 
-  assert.equal(workspace.activeRoot, '/session-workspace')
+  assert.equal(workspace.activeRoot, null)
   assert.deepEqual(workspace.roots, ['/project-workspace'])
 })
 
-test('ensureSessionWorkspaceHydrated respects a persisted session root selection', async () => {
+test('ensureSessionWorkspaceHydrated ignores a persisted hidden system root selection', async () => {
   const overviewRef = {
     current: createOverview('/project-workspace'),
     selectedRoots: [] as string[],
@@ -113,7 +111,7 @@ test('ensureSessionWorkspaceHydrated respects a persisted session root selection
 
   persistSessionWorkspace('session-1', {
     roots: ['/project-workspace'],
-    activeRoot: '/session-workspace',
+    activeRoot: '/system-workspace',
     browserSiteUrl: null,
     browserSiteUrls: [],
     browserNavigationHistory: [],
@@ -122,18 +120,17 @@ test('ensureSessionWorkspaceHydrated respects a persisted session root selection
 
   const overview = await ensureSessionWorkspaceHydrated('session-1', mockApi)
 
-  assert.deepEqual(overviewRef.selectedRoots, ['/session-workspace'])
-  assert.equal(overview.activeWorkspaceRoot, '/session-workspace')
+  assert.deepEqual(overviewRef.selectedRoots, [])
+  assert.equal(overview.activeWorkspaceRoot, '/project-workspace')
 })
 
-test('ensureSessionWorkspaceHydrated does not revert to session root when main picks a newly added user root', async () => {
+test('ensureSessionWorkspaceHydrated does not revert to system root when main picks a newly added project root', async () => {
   const overviewRef = {
     current: {
       providers: [],
       workspaceRoots: [
-        createRoot('/session-workspace', 'session', '/brand-new-project'),
-        createRoot('/old-project', 'user', '/brand-new-project'),
-        createRoot('/brand-new-project', 'user', '/brand-new-project'),
+        createRoot('/old-project', '/brand-new-project'),
+        createRoot('/brand-new-project', '/brand-new-project'),
       ],
       activeWorkspaceRoot: '/brand-new-project',
       browserSiteContext: null,
@@ -161,7 +158,7 @@ test('ensureSessionWorkspaceHydrated does not revert to session root when main p
 
   persistSessionWorkspace('session-2', {
     roots: ['/old-project'],
-    activeRoot: '/session-workspace',
+    activeRoot: '/system-workspace',
     browserSiteUrl: null,
     browserSiteUrls: [],
     browserNavigationHistory: [],

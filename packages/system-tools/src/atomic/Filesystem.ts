@@ -77,7 +77,9 @@ export function truncateToChars(
     const nextChars = usedChars + separatorChars + line.length
 
     if (nextChars > maxChars) {
-      if (outputLines.isEmpty) return { content: line.slice(0, maxChars), lineCount: 1, firstLineTruncated: true }
+      if (outputLines.isEmpty) {
+        return { content: line.slice(0, maxChars), lineCount: 1, firstLineTruncated: true }
+      }
       return {
         content: outputLines.join('\n'),
         lineCount: outputLines.length,

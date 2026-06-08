@@ -25,7 +25,7 @@ function buildToolSpaceRecoveryGuide(input: {
 
   if (input.unavailableReason === 'missing-workspace') {
     nextActions.push(
-      '如果 reasons 包含 workspace.missing_root，先用外层预驻留的 workspace_roots(action:list/add/switch) 进入用户项目 root；不要重复调用原工具。'
+      '如果 reasons 包含 workspace.missing_root，先用外层预驻留的 workspace_roots(action:list/add/switch) 进入项目工作区 root；不要重复调用原工具。'
     )
   } else if (input.unavailableReason === 'browser-mode-isolation') {
     nextActions.push(

@@ -80,6 +80,7 @@ export function useChatPageSessionVmSlice({
     setSessionAutoMemoryEnabled: chat.chatRuntime.setSessionAutoMemoryEnabled,
     setSessionGoalMode: chat.chatRuntime.setSessionGoalMode,
     setSessionPureChatMode: chat.chatRuntime.setSessionPureChatMode,
+    setSessionWebSearchEnabled: chat.chatRuntime.setSessionWebSearchEnabled,
     setSessionWorkspaceSandboxEnabled: chat.chatRuntime.setSessionWorkspaceSandboxEnabled,
     setSessionRunProfile: chat.chatRuntime.setSessionRunProfile,
     skills: chat.system.skillsEntries,

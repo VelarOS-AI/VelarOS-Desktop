@@ -25,6 +25,10 @@ import type {
   WorkflowType,
   WorkspaceVerificationStatus,
 } from '@velaros/core/types'
+import {
+  isProjectWorkspaceRootSource,
+  WorkspaceRootSource,
+} from '@velaros/core/constants/workspaceSpaces'
 
 import {
   createRuntimePromptSegments,
@@ -190,9 +194,10 @@ class PromptStateBuilder {
     )
     const workspaceFilesystemTouchHint = hints.workspaceFilesystemTouchHint
     const workspaceActiveEditorHint = hints.workspaceActiveEditorHint
-    const sessionRoot = toNullable(roots.find((entry) => entry.source === 'session')?.path)
     const activeRootEntry = toNullable(roots.find((entry) => entry.active))
-    const hasUserWorkspace = roots.some((entry) => entry.source === 'user')
+    const activeWorkspaceRootSource = activeRootEntry?.source
+      ?? (overview.activeWorkspaceRoot ? WorkspaceRootSource.Project : null)
+    const hasProjectWorkspace = roots.some((entry) => isProjectWorkspaceRootSource(entry.source))
     const visibleRoots = roots.slice(0, 4).map((entry) => `[${entry.source}] ${entry.path}`)
     const snapshot = toolContext.codingSession.getSnapshot()
     const verificationStatus = this.formatVerificationStatus(snapshot.latestVerificationStatus)
@@ -250,7 +255,7 @@ class PromptStateBuilder {
     const autoPromptFeatures: ChatPromptFeatureId[] = []
     const hasInternalImplementationAccess = toolContext.developerContext === 'dev-workbench'
     const projectAiRulesContext =
-      activeRootEntry?.source === 'user'
+      activeWorkspaceRootSource && isProjectWorkspaceRootSource(activeWorkspaceRootSource)
         ? await this.projectAiRulesPrompt.getProjectAiRulesContext(overview.activeWorkspaceRoot)
         : null
     const projectAiRulesPrompt =
@@ -283,9 +288,8 @@ class PromptStateBuilder {
       browserWorkspaceRoot: toNullable(browserContext?.workspaceRoot),
       browserIntentHint,
       browserAssetSummary,
-      sessionRoot,
       activeWorkspaceRoot: overview.activeWorkspaceRoot,
-      activeWorkspaceRootSource: toNullable(activeRootEntry?.source),
+      activeWorkspaceRootSource,
       visibleRoots,
       hiddenRootCount: Math.max(roots.length - visibleRoots.length, 0),
       toolCategories: enabledToolCategoryOverviews.map((entry) => entry.category.id),
@@ -345,7 +349,7 @@ class PromptStateBuilder {
         hasBrowserAssets: !!browserAssetSummary,
         browserIntentTargetUrl: toNullable(browserIntentHint?.targetUrl),
         toolSurfaceProfile: runtimeSnapshot.toolSurfaceProfile,
-        hasUserWorkspace,
+        hasProjectWorkspace,
         hasActiveWorkspace: !!overview.activeWorkspaceRoot,
         activeWorkspaceRootSource: runtimeSnapshot.activeWorkspaceRootSource,
         canRefreshShellEnvironment: runtimeSnapshot.canRefreshShellEnvironment,

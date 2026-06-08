@@ -22,7 +22,6 @@ const enterBrowserSite = defineBrowserTool<{ url: string }>({
     ],
   forbidden: [
       '不要在没有目标网站时调用。',
-      '不要用它访问本地项目文件；项目文件使用 workspace 工具。',
     ],
   protocol: [
       '先进入目标网站，再使用 inspect、query、click、screenshot 等浏览器工具。',

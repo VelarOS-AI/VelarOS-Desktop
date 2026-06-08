@@ -97,46 +97,39 @@
   line-height: 1.35;
   font-weight: 600;
   letter-spacing: 0.01em;
+  color: var(--tinted-surface-fg);
 }
 
 .badgeWrap .memoryTag.memoryTagKindSession {
   background: var(--memory-accent-soft);
-  color: var(--memory-accent-contrast);
 }
 
 .badgeWrap .memoryTag.memoryTagKindUser {
   background: var(--status-violet-soft);
-  color: var(--ui-metric-kind-user);
 }
 
 .badgeWrap .memoryTag.memoryTagKindProject {
   background: var(--status-teal-soft);
-  color: var(--ui-metric-kind-project);
 }
 
 .badgeWrap .memoryTag.memoryTagKindTask {
   background: color-mix(in srgb, var(--ui-metric-kind-task) 18%, transparent);
-  color: color-mix(in srgb, var(--ui-metric-kind-task) 92%, var(--foreground));
 }
 
 .badgeWrap .memoryTag.memoryTagIndexPending {
   background: color-mix(in srgb, var(--ui-metric-warn) 22%, transparent);
-  color: color-mix(in srgb, var(--ui-metric-warn) 92%, var(--foreground));
 }
 
 .badgeWrap .memoryTag.memoryTagIndexPartial {
   background: color-mix(in srgb, var(--status-amber) 22%, transparent);
-  color: color-mix(in srgb, var(--status-amber) 88%, var(--foreground));
 }
 
 .badgeWrap .memoryTag.memoryTagIndexFailed {
   background: var(--status-red-soft);
-  color: var(--status-red);
 }
 
 .badgeWrap .memoryTag.memoryTagArchived {
   background: color-mix(in srgb, var(--foreground-tertiary) 20%, transparent);
-  color: var(--foreground-secondary);
 }
 
 .footerStack {

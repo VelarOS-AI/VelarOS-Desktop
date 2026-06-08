@@ -425,19 +425,19 @@ class CommandRunner {
   /**
    * 返回命令日志应写入的目录。
    *
-   * 优先用 session 工区下的 logs/ 子目录，这样模型可以通过工作区 read_file 直接读到日志。
+   * 优先用隐藏系统工作区下的 logs/ 子目录，这样系统工具可以继续读取后台日志。
    * session root 不存在时回退到系统临时目录。
    */
   private async resolveCommandLogDir(): Promise<string | undefined> {
-    const sessionRoot = this.workspacePaths.getSessionRootPath()
-    if (!sessionRoot) return undefined
+    const systemWorkspaceRoot = this.workspacePaths.getSystemWorkspaceRootPath()
+    if (!systemWorkspaceRoot) return undefined
 
-    const logsDir = join(sessionRoot, 'logs')
+    const logsDir = join(systemWorkspaceRoot, 'logs')
     try {
       await mkdir(logsDir, { recursive: true })
       return logsDir
     } catch (error) {
-      log.warn('failed to create session logs directory, falling back to tmpdir', error)
+      log.warn('failed to create system workspace logs directory, falling back to tmpdir', error)
       return undefined
     }
   }

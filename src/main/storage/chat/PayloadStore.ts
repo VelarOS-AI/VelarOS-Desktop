@@ -16,7 +16,7 @@ import { compactToolResultForDisplay } from '@velaros/core/utils/toolResultSeria
 
 import { storagePathService } from '../core/PathService'
 
-/** session workspace 下 payload 根目录名。 */
+/** 隐藏系统工作区下 payload 根目录名。 */
 const PayloadRootDirectoryName = 'payloads'
 /** user 侧 serialized message blob 子目录。 */
 const UserMessagePayloadDirectoryName = 'messages/user'
@@ -447,7 +447,7 @@ class ChatPayloadStore {
     return createHash('sha256').update(key).digest('hex')
   }
 
-  /** session workspace 下 payloads/ 根路径。 */
+  /** 隐藏系统工作区下 payloads/ 根路径。 */
   private getPayloadRootPath(sessionId: string): string {
     return join(storagePathService.getSessionWorkspaceDir(sessionId), PayloadRootDirectoryName)
   }

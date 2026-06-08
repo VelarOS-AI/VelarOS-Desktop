@@ -339,10 +339,28 @@ const DefaultToolMetadataByName = Object.fromEntries([
       activityKinds: ['multi-file-read'],
     },
   }),
-  metadataEntry('read_any_file', {
-    render: { leadingKind: 'read-local' },
+  metadataEntry('atomic_read', {
+    render: {
+      leadingKind: 'read-local',
+      activityKinds: ['direct-file-read'],
+    },
   }),
-  metadataEntry('edit_any_file', {
+  metadataEntry('atomic_grep', {
+    render: {
+      leadingKind: 'search',
+      activityKinds: ['search'],
+    },
+  }),
+  metadataEntry('atomic_list_dir', {
+    render: { leadingKind: 'search' },
+  }),
+  metadataEntry('atomic_edit', {
+    render: {
+      leadingKind: 'file-change',
+      activityKinds: ['file-change'],
+    },
+  }),
+  metadataEntry('atomic_write', {
     render: {
       leadingKind: 'file-change',
       activityKinds: ['file-change'],

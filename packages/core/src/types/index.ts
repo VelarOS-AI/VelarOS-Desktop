@@ -89,7 +89,7 @@ export interface ToolCallBlock {
   result?: unknown
   /** 发送给模型前裁剪过的工具结果 */
   serializedResult?: string
-  /** 工具结果已移到 session workspace 文件中 */
+  /** 工具结果已移到隐藏系统工作区文件中 */
   resultStoredInWorkspace?: boolean
   /** 工具执行出错时的错误信息 */
   error?: string
@@ -148,7 +148,7 @@ export interface ChatMessage {
   /** 用户在浏览器拾取模式中选择的页面元素，仅用于前端展示与会话恢复。 */
   browserElementSelections?: BrowserElementSelection[]
   serialized?: SerializedMessage
-  /** 用户原始 serialized payload 已移到 session workspace 文件中 */
+  /** 用户原始 serialized payload 已移到隐藏系统工作区文件中 */
   serializedStoredInWorkspace?: boolean
   /** 用户在运行中补充给下一轮的引导消息状态。 */
   guidanceStatus?: 'pending' | 'sent'
@@ -199,6 +199,7 @@ export interface ChatSendRequest {
   model?: string
   promptFeatures?: ChatPromptFeatureId[]
   workspaceSandboxEnabled?: boolean
+  webSearchEnabled?: boolean
   goalMode?: boolean
   pureChatMode?: boolean
   browserControlMode?: BrowserControlMode
@@ -827,6 +828,7 @@ export interface StoredChatSession {
   goalMode?: boolean
   pureChatMode?: boolean
   workspaceSandboxEnabled?: boolean
+  webSearchEnabled?: boolean
   toolSurfaceProfile?: ToolSurfaceProfileId
   runProfile?: RunProfileSelectionId
   permissionApprovalMode?: SessionPermissionApprovalMode

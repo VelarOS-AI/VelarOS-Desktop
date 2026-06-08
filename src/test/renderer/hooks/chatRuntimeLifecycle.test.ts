@@ -32,6 +32,7 @@ function createSession(
     autoMemoryEnabled: true,
     goalMode: false,
     pureChatMode: false,
+    webSearchEnabled: true,
     workspaceSandboxEnabled: false,
     runProfile: 'balanced',
     permissionApprovalMode: 'low-risk',

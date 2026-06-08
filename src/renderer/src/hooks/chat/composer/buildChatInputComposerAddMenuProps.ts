@@ -25,10 +25,12 @@ export interface ChatInputComposerAddMenuBridgeInput {
   hasOrchestratorControl: boolean
   hasAutoMemoryControl: boolean
   hasGoalModeControl: boolean
+  hasWebSearchControl: boolean
   hasWorkspaceSandboxControl: boolean
   hasPermissionControl: boolean
   autoMemoryEnabled: boolean
   goalMode: boolean
+  webSearchEnabled: boolean
   workspaceSandboxEnabled: boolean
   permissionApprovalMode: SessionPermissionApprovalMode
   canChooseRunProfile: boolean
@@ -51,6 +53,7 @@ export interface ChatInputComposerAddMenuBridgeInput {
   updateRunProfile: ComposerAddMenuProps['runProfile']['updateRunProfile']
   updateAutoMemoryEnabled: ComposerAddMenuProps['execution']['updateAutoMemoryEnabled']
   updateGoalMode: ComposerAddMenuProps['execution']['updateGoalMode']
+  updateWebSearchEnabled: ComposerAddMenuProps['execution']['updateWebSearchEnabled']
   updateWorkspaceSandboxEnabled: ComposerAddMenuProps['execution']['updateWorkspaceSandboxEnabled']
   updateBrowserControlMode: ComposerAddMenuProps['features']['updateBrowserControlMode']
   updatePromptFeature: ComposerAddMenuProps['features']['updatePromptFeature']
@@ -88,6 +91,7 @@ export function buildChatInputComposerAddMenuProps(
       ...input,
       showAutoMemoryControl: input.hasAutoMemoryControl,
       showGoalModeControl: input.hasGoalModeControl,
+      showWebSearchControl: input.hasWebSearchControl,
       showWorkspaceSandboxControl: input.hasWorkspaceSandboxControl,
       showPermissionControl: input.hasPermissionControl,
     },

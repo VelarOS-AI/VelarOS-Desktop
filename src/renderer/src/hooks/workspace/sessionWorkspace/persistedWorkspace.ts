@@ -1,5 +1,5 @@
 /**
- * 会话工作区 — 持久化层（renderer localStorage）
+ * 工作区状态 — 持久化层（renderer localStorage）
  *
  * 只负责：规范化后的 {@link PersistedSessionWorkspace} 读写、与 {@link SystemOverview} 的投影（toPersisted）。
  * 不涉及主进程 IPC、也不派发 UI 事件；调用方在需要时自行组合 sessionSync / hydration。
@@ -11,6 +11,7 @@ import type {
   BrowserNavigationHistoryRestore,
   SystemOverview,
 } from '@velaros/core/types'
+import { isProjectWorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
 import { getBrowserSiteKey, normalizeBrowserDisplayUrl } from '@utils/browser/browserAddress.utils'
 import { createLocalStorageJsonStore } from '@utils/storage'
 
@@ -45,8 +46,8 @@ const persistedWorkspaceMapStore = createLocalStorageJsonStore<
   normalize: (value) =>
     value && isObject(value) ? (value as Record<string, Partial<PersistedSessionWorkspace>>) : {},
   log,
-  readErrorMessage: '会话工作区快照读取失败',
-  writeErrorMessage: '会话工作区快照写入失败',
+  readErrorMessage: '工作区快照读取失败',
+  writeErrorMessage: '工作区快照写入失败',
 })
 
 function normalizeWorkspaceRoots(roots: string[]): string[] {
@@ -222,7 +223,7 @@ function loadPersistedWorkspaceMap(): Record<string, PersistedSessionWorkspace> 
 
     return Object.fromEntries(entries)
   } catch (error) {
-    log.warn('会话工作区快照读取失败', { error })
+    log.warn('工作区快照读取失败', { error })
     return {}
   }
 }
@@ -261,11 +262,12 @@ export function toPersistedSessionWorkspace(
   navigationHistory?: LooseOptional<BrowserNavigationHistoryRestore>
 ): PersistedSessionWorkspace {
   const roots = normalizeWorkspaceRoots(
-    overview.workspaceRoots.filter((root) => root.source === 'user').map((root) => root.path)
+    overview.workspaceRoots
+      .filter((root) => isProjectWorkspaceRootSource(root.source))
+      .map((root) => root.path)
   )
-  const selectableRoots = normalizeWorkspaceRoots(overview.workspaceRoots.map((root) => root.path))
   const activeRoot =
-    overview.activeWorkspaceRoot && selectableRoots.includes(overview.activeWorkspaceRoot)
+    overview.activeWorkspaceRoot && roots.includes(overview.activeWorkspaceRoot)
       ? overview.activeWorkspaceRoot
       : null
 

@@ -14,24 +14,21 @@
   line-height: 1.35;
   font-weight: 600;
   letter-spacing: 0.01em;
+  color: var(--tinted-surface-fg);
 }
 
 .headerStatusBadge.headerStatusIndexPending {
   background: color-mix(in srgb, var(--ui-metric-warn) 22%, transparent);
-  color: color-mix(in srgb, var(--ui-metric-warn) 92%, var(--foreground));
 }
 
 .headerStatusBadge.headerStatusIndexPartial {
   background: color-mix(in srgb, var(--status-amber) 22%, transparent);
-  color: color-mix(in srgb, var(--status-amber) 88%, var(--foreground));
 }
 
 .headerStatusBadge.headerStatusIndexFailed {
   background: var(--status-red-soft);
-  color: var(--status-red);
 }
 
 .headerStatusBadge.headerStatusArchived {
   background: color-mix(in srgb, var(--foreground-tertiary) 20%, transparent);
-  color: var(--foreground-secondary);
 }

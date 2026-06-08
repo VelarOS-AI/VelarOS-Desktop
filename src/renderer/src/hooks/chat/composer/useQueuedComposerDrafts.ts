@@ -21,6 +21,7 @@ export interface QueuedComposerDraft extends ChatInputQueuedDraft {
   runProfile: RunProfileSelectionId
   goalMode: boolean
   pureChatMode: boolean
+  webSearchEnabled: boolean
   workspaceSandboxEnabled: boolean
   selectedSkillIds: string[]
   workbenchActionRunId: Nullable<string>
@@ -39,6 +40,7 @@ interface EnqueueQueuedComposerDraftInput {
   runProfile: RunProfileSelectionId
   goalMode: boolean
   pureChatMode: boolean
+  webSearchEnabled: boolean
   workspaceSandboxEnabled: boolean
   selectedSkillIds: readonly string[]
   workbenchActionRunId: Nullable<string>

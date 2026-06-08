@@ -1,5 +1,5 @@
 /**
- * 会话工作区 — 同步层（renderer 内跨组件通知 + overview → 持久化）
+ * 工作区状态 — 同步层（renderer 内跨组件通知 + overview → 持久化）
  *
  * 在「主进程已是真源」的前提下，把最新 overview 投影回 localStorage，并通过 CustomEvent
  * 让 UI 与其它 hook 订阅同一事实；不包含与主进程对齐的 IPC 逻辑。

@@ -46,7 +46,7 @@ import { ToolResultSummaryList } from '@/components/business/tool-result'
 
 ## Current Domains
 
-- `workspace`: session workspace display, add-root flow and workspace switching.
+- `workspace`: system/project/browser workspace display, add-root flow and workspace switching.
 - `git`: shared branch, commit, update and upload affordance.
 - `memory`: memory overview panels, record lists, detail panes and future memory affordances.
 - `model`: model selection surfaces for chat, dev console and settings.

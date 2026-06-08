@@ -12,29 +12,22 @@ const workspaceRoots = defineSystemTool<{
 }>({
   name: 'workspace_roots',
   role: 'control',
-  summary: '查看、加入、移除或切换当前会话的工作区 root。',
+  summary: '查看、加入、移除或切换当前会话的工作空间 root。',
   suitable: [
-      '需要查看当前 session root、用户项目 root 和 active root 状态。',
-      '需要加入、移除或切换项目工作区，以便后续 workspace 工具绑定正确项目。',
-    ],
-  forbidden: [
-      '不要为了读取或写入 session 工区临时文件而切换 active 项目 root；session 工区可直接用系统文件工具访问。',
-      '不要把浏览器工作区当作普通项目 root 加入；浏览器工作区由浏览器工具单独管理。',
-    ],
+    '需要查看当前可切换 root 和 active root 状态。',
+    '需要把工作重心切换到某个项目 root。',
+  ],
+  forbidden: ['不要在没有目标 path 时执行 add、remove 或 switch。'],
   protocol: [
-      '修改项目文件前先确认目标项目 root；不是当前 active root 时先 add 或 switch。',
-      'add 和 switch 可能改变后续 workspace 工具的执行根，调用后读取返回的 activeRoot 确认。',
-    ],
+    '修改项目文件前先确认目标项目 root；不是当前 active root 时先 add 或 switch。',
+    'add 和 switch 会改变 activeRoot，调用后读取返回值确认。',
+  ],
   usage: [
-      'action=list 不传 path，只查看 root 列表。',
-      'action=add、remove、switch 必须传 path；path 支持绝对路径或相对于当前工作区的路径。',
-    ],
+    'action=list 不传 path，只查看 root 列表。',
+    'action=add、remove、switch 必须传 path；path 支持绝对路径或相对于当前工作区的路径。',
+  ],
   examples: [{ action: "list" }, { action: "switch", path: "/Users/mac/project" }],
-  notes: [
-      'workspace 工具始终绑定当前 active 项目 root。',
-      'session root 会出现在 root 列表中但不可移除；用户项目 root 才可 remove。',
-      '进入项目工作区后会自动启用 workspace inspect/edit/execute 类工具。',
-    ],
+  notes: ['list 返回当前 roots、activeRoot 和每个 root 的 source。'],
   schema: z
     .object({
       action: z
@@ -45,11 +38,11 @@ const workspaceRoots = defineSystemTool<{
             values: [
               'list：列出 roots；不需要 path。',
               'add：加入项目 root 并切换过去；必须提供 path。',
-              'remove：移除用户项目 root；必须提供 path。',
+              'remove：移除已加入的项目工作区 root；必须提供 path。',
               'switch：切换到已授权 root；必须提供 path。',
             ],
             usage: ['根据动作选择是否传 path；除 list 外都必须提供 path。'],
-            notes: ['add 和 switch 会影响后续 workspace 工具绑定的 active root。'],
+            notes: ['add 和 switch 会影响 active root。'],
           })
         ),
       path: z
@@ -119,7 +112,7 @@ const workspaceRoots = defineSystemTool<{
       authorization?.approved && ctx.hasWorkspaceRoot?.()
         ? (ctx.codingSession?.enableToolCategories?.(
             [...WorkspaceBundleMemberIds],
-            '已进入项目工作区，自动启用工作区工具'
+            '已进入项目工作区'
           ) ?? [])
         : []
 
@@ -165,7 +158,7 @@ const openPath = defineSystemTool<{ path: string }>({
       '生成文档、图片或导出产物后需要直接展示结果。',
     ],
   forbidden: [
-      '不要用它读取文件内容；读取内容用 read_any_file 或 workspace inspect。',
+      '不要用它读取文件内容；读取内容用 atomic_read 或 workspace inspect。',
       '不要用它执行命令或打开需要额外安全确认的脚本。',
     ],
   usage: ['传 path 指向要打开的文件或目录。'],

@@ -21,6 +21,7 @@ import type {
   WorkspaceGitFileStatusEntry,
   WorkspaceGitStatusResult,
 } from '@velaros/core/types'
+import { isProjectWorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
 
 import type { ConfigStore } from '../../config/Store'
 import type { WorkspaceDomainService, WorkspaceRootService } from '../../workspace/domain'
@@ -408,7 +409,7 @@ class ProjectAnalyzer {
     return isSystemPathWithinProject(projectPath, candidatePath)
   }
 
-  /** 合并用户选项、系统配置和 session 工作区 root，形成项目扫描参数。 */
+  /** 合并用户选项、系统配置和已加入项目工作区 root，形成项目扫描参数。 */
   private resolveDiscoveryOptions(
     sessionId: string,
     options?: SystemProjectDiscoveryOptions
@@ -416,7 +417,7 @@ class ProjectAnalyzer {
     const projectDiscoveryConfig = this.getProjectDiscoveryConfig()
     const workspaceRoots = this.workspaceRootService
       .listRoots(sessionId)
-      .filter((entry) => entry.source === 'user')
+      .filter((entry) => isProjectWorkspaceRootSource(entry.source))
       .map((entry) => entry.path)
 
     return {

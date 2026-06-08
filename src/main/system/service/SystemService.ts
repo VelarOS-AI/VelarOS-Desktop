@@ -415,7 +415,7 @@ class SystemService {
     this.systemDomainService.setActiveWorkspaceRoot(
       request.sessionId,
       request.path,
-      request.scope ?? 'user'
+      request.scope ?? 'project'
     )
     return this.systemDomainService.getOverview(request.sessionId)
   }

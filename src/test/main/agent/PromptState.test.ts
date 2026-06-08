@@ -87,8 +87,8 @@ test('PromptStateBuilder filters prompts through exposed tools and keeps tiny mi
       },
       system: {
         getOverview: () => ({
-          activeWorkspaceRoot: '/tmp/session',
-          workspaceRoots: [{ path: '/tmp/session', source: 'session', active: true }],
+          activeWorkspaceRoot: null,
+workspaceRoots: [],
         }),
         canRefreshShellEnvironment: () => true,
         canStartBackgroundCommands: () => true,
@@ -163,8 +163,8 @@ test('PromptStateBuilder reuses prepared tool categories when building runtime p
       },
       system: {
         getOverview: () => ({
-          activeWorkspaceRoot: '/tmp/session',
-          workspaceRoots: [{ path: '/tmp/session', source: 'session', active: true }],
+          activeWorkspaceRoot: null,
+workspaceRoots: [],
         }),
         canRefreshShellEnvironment: () => true,
         canStartBackgroundCommands: () => true,
@@ -253,8 +253,8 @@ test('PromptStateBuilder avoids filtering enabled categories when every tool is 
       },
       system: {
         getOverview: () => ({
-          activeWorkspaceRoot: '/tmp/session',
-          workspaceRoots: [{ path: '/tmp/session', source: 'session', active: true }],
+          activeWorkspaceRoot: null,
+workspaceRoots: [],
         }),
         canRefreshShellEnvironment: () => true,
         canStartBackgroundCommands: () => true,
@@ -358,8 +358,8 @@ test('PromptStateBuilder derives enabled tool names without flatMap materializat
         },
         system: {
           getOverview: () => ({
-            activeWorkspaceRoot: '/tmp/session',
-            workspaceRoots: [{ path: '/tmp/session', source: 'session', active: true }],
+            activeWorkspaceRoot: null,
+workspaceRoots: [],
           }),
           canRefreshShellEnvironment: () => true,
           canStartBackgroundCommands: () => true,
@@ -449,8 +449,8 @@ test('PromptStateBuilder skips unused requestable tool descriptions', async () =
       },
       system: {
         getOverview: () => ({
-          activeWorkspaceRoot: '/tmp/session',
-          workspaceRoots: [{ path: '/tmp/session', source: 'session', active: true }],
+          activeWorkspaceRoot: null,
+workspaceRoots: [],
         }),
         canRefreshShellEnvironment: () => true,
         canStartBackgroundCommands: () => true,
@@ -535,8 +535,8 @@ test('PromptStateBuilder counts requestable tools without filtering tool arrays'
       },
       system: {
         getOverview: () => ({
-          activeWorkspaceRoot: '/tmp/session',
-          workspaceRoots: [{ path: '/tmp/session', source: 'session', active: true }],
+          activeWorkspaceRoot: null,
+workspaceRoots: [],
         }),
         canRefreshShellEnvironment: () => true,
         canStartBackgroundCommands: () => true,
@@ -644,7 +644,7 @@ test('PromptStateBuilder treats truncated tool results as recent evidence gaps',
       system: {
         getOverview: () => ({
           activeWorkspaceRoot: '/tmp/project',
-          workspaceRoots: [{ path: '/tmp/project', source: 'user', active: true }],
+          workspaceRoots: [{ path: '/tmp/project', source: 'project', active: true }],
         }),
         canRefreshShellEnvironment: () => true,
         canStartBackgroundCommands: () => true,

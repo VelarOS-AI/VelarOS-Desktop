@@ -31,9 +31,9 @@ class WorkspacePaths {
     return this.workspaceRootService.getExecutionRootPath()
   }
 
-  /** 当前 session 的工区根目录，用于存放 session 级临时产物（如命令日志）。 */
-  public getSessionRootPath(): Nullable<string> {
-    return this.workspaceRootService.getSessionRootPath()
+  /** 当前会话隐藏系统工作区根目录，用于存放系统级临时产物（如命令日志）。 */
+  public getSystemWorkspaceRootPath(): Nullable<string> {
+    return this.workspaceRootService.getSystemWorkspaceRootPath()
   }
 
   /**
@@ -151,10 +151,10 @@ class WorkspacePaths {
    * 这种情况下访问当前根目录本身是合法的，否则所有内部目录都要对模型隐藏。
    */
   private isBrowserWorkspaceRootActive(): boolean {
-    const sessionRoot = this.workspaceRootService.getSessionRootPath()
-    if (!sessionRoot) return false
+    const systemWorkspaceRoot = this.workspaceRootService.getSystemWorkspaceRootPath()
+    if (!systemWorkspaceRoot) return false
 
-    const relativePath = getRelativePathInsideRoot(sessionRoot, this.getRootPath())
+    const relativePath = getRelativePathInsideRoot(systemWorkspaceRoot, this.getRootPath())
     if (!relativePath || relativePath === '.') return false
 
     return platformCompatibility

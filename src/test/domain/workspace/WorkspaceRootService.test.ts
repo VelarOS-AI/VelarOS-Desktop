@@ -16,6 +16,7 @@ import { test } from 'bun:test'
 
 import { storagePathService } from '../../../main/storage/core/PathService'
 import { WorkspaceRootService } from '../../../main/workspace/domain/Roots'
+import { WorkspaceSessions } from '../../../main/system/domain/WorkspaceSession'
 import { WorkspaceInternalDirectoryNames } from '@velaros/core/constants/workspaceVisibility'
 import { AppError } from '@velaros/core/error'
 
@@ -81,7 +82,8 @@ test('WorkspaceRootService can temporarily execute inside a per-site browser wor
     )
 
     assert.equal(activeRootInsideBrowserWorkspace, expectedBrowserRoot)
-    assert.equal(service.getActiveRootPath('session-1'), join(rootDir, 'session-1'))
+    assert.equal(service.getActiveRootPath('session-1'), null)
+    assert.equal(service.getSystemWorkspaceRootPath('session-1'), join(rootDir, 'session-1'))
   } finally {
     storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
     storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
@@ -101,7 +103,7 @@ test('WorkspaceRootService enters and leaves browser mode without changing the s
     storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
 
     const service = new WorkspaceRootService()
-    const sessionRoot = join(rootDir, 'session-1')
+    const systemWorkspaceRoot = join(rootDir, 'session-1')
     const browserContext = service.enterBrowserSiteContext(
       'session-1',
       'https://docs.openai.com/guides'
@@ -109,14 +111,15 @@ test('WorkspaceRootService enters and leaves browser mode without changing the s
 
     assert.equal(service.isBrowserModeActive('session-1'), true)
     assert.deepEqual(service.getBrowserSiteContext('session-1'), browserContext)
-    assert.equal(service.getActiveRootPath('session-1'), sessionRoot)
-    assert.equal(service.getExecutionRootPath('session-1'), sessionRoot)
+    assert.equal(service.getActiveRootPath('session-1'), null)
+    assert.equal(service.getExecutionRootPath('session-1'), systemWorkspaceRoot)
 
     service.clearBrowserSiteContext('session-1')
 
     assert.equal(service.isBrowserModeActive('session-1'), false)
     assert.equal(service.getBrowserSiteContext('session-1'), null)
-    assert.equal(service.getExecutionRootPath('session-1'), sessionRoot)
+    assert.equal(service.getActiveRootPath('session-1'), null)
+    assert.equal(service.getExecutionRootPath('session-1'), systemWorkspaceRoot)
   } finally {
     storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
     storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
@@ -167,19 +170,19 @@ test('WorkspaceRootService switches browser site workspaces without changing the
     storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
 
     const service = new WorkspaceRootService()
-    const sessionRoot = join(rootDir, 'session-1')
+    const systemWorkspaceRoot = join(rootDir, 'session-1')
     const firstSite = service.enterBrowserSiteContext('session-1', 'https://docs.openai.com/guides')
     const secondSite = service.enterBrowserSiteContext('session-1', 'https://example.org/docs')
 
     assert.notEqual(firstSite.workspaceRoot, secondSite.workspaceRoot)
     assert.equal(service.getBrowserSiteContext('session-1')?.url, 'https://example.org/docs')
-    assert.equal(service.getExecutionRootPath('session-1'), sessionRoot)
-    assert.equal(service.getActiveRootPath('session-1'), sessionRoot)
+    assert.equal(service.getExecutionRootPath('session-1'), systemWorkspaceRoot)
+    assert.equal(service.getActiveRootPath('session-1'), null)
 
     service.clearBrowserSiteContext('session-1')
 
-    assert.equal(service.getExecutionRootPath('session-1'), sessionRoot)
-    assert.equal(service.getActiveRootPath('session-1'), sessionRoot)
+    assert.equal(service.getExecutionRootPath('session-1'), systemWorkspaceRoot)
+    assert.equal(service.getActiveRootPath('session-1'), null)
   } finally {
     storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
     storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
@@ -354,7 +357,7 @@ test('WorkspaceRootService can bind forked workers to an override root', async (
   }
 })
 
-test('WorkspaceRootService deletes forked worker session workspaces with the parent session', async () => {
+test('WorkspaceRootService deletes forked worker hidden system workspaces with the parent session', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
   const originalGetSessionWorkspacePath =
     storagePathService.getSessionWorkspacePath.bind(storagePathService)
@@ -369,29 +372,29 @@ test('WorkspaceRootService deletes forked worker session workspaces with the par
     service.forkSessionContext('session-1', 'session-1::team-worker::mutate')
     service.forkSessionContext('session-1::team-worker::mutate', 'session-1::team-worker::verify')
 
-    const parentWorkspace = storagePathService.getSessionWorkspacePath('session-1')
-    const mutateWorkspace = storagePathService.getSessionWorkspacePath(
+    const parentSystemWorkspace = storagePathService.getSessionWorkspacePath('session-1')
+    const mutateSystemWorkspace = storagePathService.getSessionWorkspacePath(
       'session-1::team-worker::mutate'
     )
-    const verifyWorkspace = storagePathService.getSessionWorkspacePath(
+    const verifySystemWorkspace = storagePathService.getSessionWorkspacePath(
       'session-1::team-worker::verify'
     )
 
     await Promise.all(
-      [parentWorkspace, mutateWorkspace, verifyWorkspace].map((path) =>
+      [parentSystemWorkspace, mutateSystemWorkspace, verifySystemWorkspace].map((path) =>
         mkdir(path, { recursive: true })
       )
     )
 
-    assert.equal(existsSync(parentWorkspace), true)
-    assert.equal(existsSync(mutateWorkspace), true)
-    assert.equal(existsSync(verifyWorkspace), true)
+    assert.equal(existsSync(parentSystemWorkspace), true)
+    assert.equal(existsSync(mutateSystemWorkspace), true)
+    assert.equal(existsSync(verifySystemWorkspace), true)
 
     await service.deleteSession('session-1')
 
-    assert.equal(existsSync(parentWorkspace), false)
-    assert.equal(existsSync(mutateWorkspace), false)
-    assert.equal(existsSync(verifyWorkspace), false)
+    assert.equal(existsSync(parentSystemWorkspace), false)
+    assert.equal(existsSync(mutateSystemWorkspace), false)
+    assert.equal(existsSync(verifySystemWorkspace), false)
   } finally {
     storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
     storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
@@ -399,7 +402,7 @@ test('WorkspaceRootService deletes forked worker session workspaces with the par
   }
 })
 
-test('WorkspaceRootService treats the session workspace as pre-authorized for switch and mutation', async () => {
+test('WorkspaceRootService treats the hidden system workspace as mutation-only authorization', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
   const originalGetSessionWorkspacePath =
     storagePathService.getSessionWorkspacePath.bind(storagePathService)
@@ -411,16 +414,93 @@ test('WorkspaceRootService treats the session workspace as pre-authorized for sw
     storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
 
     const service = new WorkspaceRootService()
-    const sessionRoot = join(rootDir, 'session-1')
-    const sessionChild = join(sessionRoot, 'drafts')
+    const systemWorkspaceRoot = join(rootDir, 'session-1')
+    const systemWorkspaceChild = join(systemWorkspaceRoot, 'drafts')
     const projectRoot = join(rootDir, 'project')
 
-    assert.equal(service.hasWorkspaceSwitchAuthorization('session-1', sessionRoot), true)
-    assert.equal(service.hasWorkspaceMutationAuthorization('session-1', sessionRoot), true)
-    assert.equal(service.hasWorkspaceSwitchAuthorization('session-1', sessionChild), true)
-    assert.equal(service.hasWorkspaceMutationAuthorization('session-1', sessionChild), true)
+    assert.equal(service.hasWorkspaceSwitchAuthorization('session-1', systemWorkspaceRoot), false)
+    assert.equal(service.hasWorkspaceMutationAuthorization('session-1', systemWorkspaceRoot), true)
+    assert.equal(service.hasWorkspaceSwitchAuthorization('session-1', systemWorkspaceChild), false)
+    assert.equal(service.hasWorkspaceMutationAuthorization('session-1', systemWorkspaceChild), true)
     assert.equal(service.hasWorkspaceSwitchAuthorization('session-1', projectRoot), false)
     assert.equal(service.hasWorkspaceMutationAuthorization('session-1', projectRoot), false)
+  } finally {
+    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('WorkspaceRootService keeps hidden system workspace separate from active project roots', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetSessionWorkspacePath =
+    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+
+    const service = new WorkspaceRootService()
+    const systemWorkspaceRoot = join(rootDir, 'session-1')
+    const projectRoot = join(rootDir, 'project')
+    await mkdir(projectRoot, { recursive: true })
+
+    assert.deepEqual(service.listRoots('session-1'), [])
+    assert.equal(service.getSystemWorkspaceRootPath('session-1'), systemWorkspaceRoot)
+    assert.equal(service.getActiveRootPath('session-1'), null)
+    assert.equal(service.getActiveRootKind('session-1'), 'detached')
+    assert.equal(service.getExecutionRootPath('session-1'), systemWorkspaceRoot)
+
+    const roots = service.addRoot('session-1', projectRoot)
+
+    assert.deepEqual(roots.map((root) => root.source), ['project'])
+    assert.equal(roots[0].path, projectRoot)
+    assert.equal(service.getActiveRootPath('session-1'), projectRoot)
+
+    service.removeRoot('session-1', projectRoot)
+
+    assert.deepEqual(service.listRoots('session-1'), [])
+    assert.equal(service.getActiveRootPath('session-1'), null)
+    assert.equal(service.getExecutionRootPath('session-1'), systemWorkspaceRoot)
+  } finally {
+    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('WorkspaceSessions overview does not expose hidden shared space as active root', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetSessionWorkspacePath =
+    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+
+    const rootService = new WorkspaceRootService()
+    const sessions = new WorkspaceSessions(rootService)
+    const projectRoot = join(rootDir, 'project')
+    const branchRoot = join(rootDir, 'project-worktree-feature')
+    await mkdir(projectRoot, { recursive: true })
+    await mkdir(branchRoot, { recursive: true })
+
+    assert.deepEqual(sessions.getOverview('session-1', []).workspaceRoots, [])
+    assert.equal(sessions.getOverview('session-1', []).activeWorkspaceRoot, null)
+
+    rootService.addRoot('session-1', projectRoot)
+
+    assert.equal(sessions.getOverview('session-1', []).activeWorkspaceRoot, projectRoot)
+
+    rootService.setBranchManagedActiveRoot('session-1', branchRoot)
+
+    const branchOverview = sessions.getOverview('session-1', [])
+    assert.equal(branchOverview.activeWorkspaceRoot, branchRoot)
+    assert.deepEqual(branchOverview.workspaceRoots.map((root) => root.path), [projectRoot])
   } finally {
     storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
     storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
@@ -513,8 +593,6 @@ test('WorkspaceRootService revokes user root authorization when the root is remo
     const service = new WorkspaceRootService()
     const projectRoot = join(rootDir, 'project')
     const projectChild = join(projectRoot, 'src')
-    const sessionRoot = join(rootDir, 'session-1')
-
     service.addRoot('session-1', projectRoot)
 
     assert.equal(service.hasWorkspaceSwitchAuthorization('session-1', projectChild), true)
@@ -525,7 +603,7 @@ test('WorkspaceRootService revokes user root authorization when the root is remo
     assert.equal(service.isWorkspaceRootRegistered('session-1', projectRoot), false)
     assert.equal(service.hasWorkspaceSwitchAuthorization('session-1', projectChild), false)
     assert.equal(service.hasWorkspaceMutationAuthorization('session-1', projectChild), false)
-    assert.equal(service.getActiveRootPath('session-1'), sessionRoot)
+    assert.equal(service.getActiveRootPath('session-1'), null)
   } finally {
     storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
     storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
@@ -533,7 +611,7 @@ test('WorkspaceRootService revokes user root authorization when the root is remo
   }
 })
 
-test('WorkspaceRootService resolves session roots as active and execution fallbacks', async () => {
+test('WorkspaceRootService resolves hidden system roots as execution-only fallbacks', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
   const originalGetSessionWorkspacePath =
     storagePathService.getSessionWorkspacePath.bind(storagePathService)
@@ -545,25 +623,25 @@ test('WorkspaceRootService resolves session roots as active and execution fallba
     storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
 
     const service = new WorkspaceRootService()
-    const sessionRoot = join(rootDir, 'session-1')
+    const systemWorkspaceRoot = join(rootDir, 'session-1')
 
     assert.deepEqual(service.resolveWorkspaceRootState('session-1'), {
       activeRoot: {
-        path: sessionRoot,
-        kind: 'session',
-        source: 'session-root',
-        reason: 'session-root-fallback',
+        path: null,
+        kind: 'detached',
+        source: 'none',
+        reason: 'root-unavailable',
       },
       executionRoot: {
-        path: sessionRoot,
-        kind: 'session',
-        source: 'session-root',
-        reason: 'session-root-fallback',
+        path: systemWorkspaceRoot,
+        kind: 'system',
+        source: 'system-workspace',
+        reason: 'system-workspace-fallback',
       },
     })
-    assert.equal(service.getActiveRootPath('session-1'), sessionRoot)
-    assert.equal(service.getActiveRootKind('session-1'), 'session')
-    assert.equal(service.getExecutionRootPath('session-1'), sessionRoot)
+    assert.equal(service.getActiveRootPath('session-1'), null)
+    assert.equal(service.getActiveRootKind('session-1'), 'detached')
+    assert.equal(service.getExecutionRootPath('session-1'), systemWorkspaceRoot)
   } finally {
     storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
     storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
@@ -571,7 +649,7 @@ test('WorkspaceRootService resolves session roots as active and execution fallba
   }
 })
 
-test('WorkspaceRootService resolves user project roots as active and execution roots', async () => {
+test('WorkspaceRootService resolves project roots as active and execution roots', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
   const originalGetSessionWorkspacePath =
     storagePathService.getSessionWorkspacePath.bind(storagePathService)
@@ -654,7 +732,7 @@ test('WorkspaceRootService resolves browser workspace overrides only for executi
   }
 })
 
-test('WorkspaceRootService resolves branch-managed roots ahead of user project roots', async () => {
+test('WorkspaceRootService resolves branch-managed roots ahead of project roots', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
   const originalGetSessionWorkspacePath =
     storagePathService.getSessionWorkspacePath.bind(storagePathService)

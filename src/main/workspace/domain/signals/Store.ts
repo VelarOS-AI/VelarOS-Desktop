@@ -22,7 +22,7 @@ export interface WorkbenchAgentEditorSnapshotInput {
  * 按执行会话和工作区根记录文件触碰信息，并保存最近的编辑器焦点快照；编排逻辑留在协调器中。
  */
 class WorkspaceAgentSignalsStore {
-  private readonly touchesBySessionRoot = new Map<string, Set<string>>()
+  private readonly touchesByWorkspaceSignalKey = new Map<string, Set<string>>()
   private readonly editorSnapshots = new Map<
     string,
     {
@@ -36,7 +36,7 @@ class WorkspaceAgentSignalsStore {
     return resolve(rootPath.trim())
   }
 
-  private sessionRootKey(chatSessionId: string, rootResolved: string): string {
+  private workspaceSignalKey(chatSessionId: string, rootResolved: string): string {
     return `${chatSessionId.trim()}\0${rootResolved}`
   }
 
@@ -55,11 +55,11 @@ class WorkspaceAgentSignalsStore {
     if (!sid) return
 
     const root = this.normalizeRoot(rootPath)
-    const key = this.sessionRootKey(sid, root)
-    let bucket = this.touchesBySessionRoot.get(key)
+    const key = this.workspaceSignalKey(sid, root)
+    let bucket = this.touchesByWorkspaceSignalKey.get(key)
     if (!bucket) {
       bucket = new Set()
-      this.touchesBySessionRoot.set(key, bucket)
+      this.touchesByWorkspaceSignalKey.set(key, bucket)
     }
     for (const raw of relativePaths) {
       const rel = normalizeWorkspaceRelativePath(raw)
@@ -77,11 +77,11 @@ class WorkspaceAgentSignalsStore {
     if (!sid) return []
 
     const root = this.normalizeRoot(rootPath)
-    const key = this.sessionRootKey(sid, root)
-    const bucket = this.touchesBySessionRoot.get(key)
+    const key = this.workspaceSignalKey(sid, root)
+    const bucket = this.touchesByWorkspaceSignalKey.get(key)
     if (!bucket?.size) return []
     const list = [...bucket].sort()
-    this.touchesBySessionRoot.delete(key)
+    this.touchesByWorkspaceSignalKey.delete(key)
     return list
   }
 
@@ -142,7 +142,7 @@ class WorkspaceAgentSignalsStore {
 
   /** 清空所有会话触碰记录和编辑器快照。 */
   public clear(): void {
-    this.touchesBySessionRoot.clear()
+    this.touchesByWorkspaceSignalKey.clear()
     this.editorSnapshots.clear()
   }
 }

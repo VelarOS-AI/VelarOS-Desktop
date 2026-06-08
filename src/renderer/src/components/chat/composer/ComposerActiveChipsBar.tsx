@@ -5,6 +5,7 @@ import {
   DatabaseIcon,
   FileCodeIcon,
   FlowArrowIcon,
+  GlobeIcon,
   ListChecksIcon,
   PackageIcon,
   ShieldCheckIcon,
@@ -73,6 +74,10 @@ export interface ComposerActiveChipsBarProps {
   canToggleGoalMode: boolean
   goalModeActive: boolean
   onClearGoalMode: () => void
+  canToggleWebSearch: boolean
+  pureChatMode: boolean
+  webSearchEnabled: boolean
+  onClearWebSearch: () => void
   isOrchestratorModeActive: boolean
   showAutoMemoryChip: boolean
   autoMemoryEnabled: boolean
@@ -106,6 +111,10 @@ function ComposerActiveChipsBarInner({
   canToggleGoalMode,
   goalModeActive,
   onClearGoalMode,
+  canToggleWebSearch,
+  pureChatMode,
+  webSearchEnabled,
+  onClearWebSearch,
   isOrchestratorModeActive,
   showAutoMemoryChip,
   autoMemoryEnabled,
@@ -129,6 +138,7 @@ function ComposerActiveChipsBarInner({
   const showAutoMemoryDisabledChip =
     showAutoMemoryChip && autoMemoryEnabled !== DefaultSessionAutoMemoryEnabled
   const autoMemoryChipTitle = `${t('memory.autoMemoryLabel')}: ${t('memory.autoMemoryDisabledShort')}`
+  const showWebSearchChip = canToggleWebSearch && !pureChatMode && webSearchEnabled
   const showFullAccessPermissionChip =
     hasPermissionControl && permissionApprovalMode === 'full-access'
   const permissionChipTitle = `${t('chat.composerPermissions')}: ${t('chat.composerPermissionFullAccess')}`
@@ -220,6 +230,21 @@ function ComposerActiveChipsBarInner({
               ]
             : []),
         ]
+      case 'web-search':
+        return showWebSearchChip
+          ? [
+              <ComposerActiveChip
+                key={slot}
+                chipDataPluginId="web-search"
+                title={t('chat.composerWebSearch')}
+                label={t('chat.composerWebSearch')}
+                icon={<GlobeIcon size={12} weight="bold" />}
+                disabled={disabled}
+                onRemove={onClearWebSearch}
+                removeAriaLabel={t('chat.composerWebSearch')}
+              />,
+            ]
+          : []
       case 'auto-memory':
         return showAutoMemoryDisabledChip
           ? [

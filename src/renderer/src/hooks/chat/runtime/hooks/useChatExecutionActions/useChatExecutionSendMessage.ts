@@ -381,6 +381,7 @@ export function useChatExecutionSendMessage({
       autoMemoryEnabled: pureChatMode ? false : currentSession.autoMemoryEnabled,
       goalMode: pureChatMode ? false : submission.goalMode ?? currentSession.goalMode,
       pureChatMode,
+      webSearchEnabled: pureChatMode ? false : submission.webSearchEnabled ?? currentSession.webSearchEnabled,
       workspaceSandboxEnabled:
         submission.workspaceSandboxEnabled ?? currentSession.workspaceSandboxEnabled,
       permissionApprovalMode: currentSession.permissionApprovalMode,

@@ -323,19 +323,19 @@ test('WorkspaceAgentSignalsCoordinator ignores session-only workspace roots', as
 
     const rootService = new WorkspaceRootService()
     coordinator = createWorkspaceAgentSignalsCoordinator(rootService)
-    const sessionRoot = rootService.getSessionRootPath(sessionId)
-    assert.ok(sessionRoot)
+    const systemWorkspaceRoot = rootService.getSystemWorkspaceRootPath(sessionId)
+    assert.ok(systemWorkspaceRoot)
 
-    await mkdir(sessionRoot, { recursive: true })
+    await mkdir(systemWorkspaceRoot, { recursive: true })
     coordinator.start()
     release = coordinator.beginExecutionSession(sessionId)
 
-    await writeFile(join(sessionRoot, 'session-only.txt'), 'session')
+    await writeFile(join(systemWorkspaceRoot, 'system-only.txt'), 'system')
     await delay(WorkspaceFilesystemWatcherDebounceMs + 120)
 
     const hints = coordinator.consumeHintsForAgentTurn(
       { notifyExternalFilesystemTouches: () => undefined },
-      sessionRoot,
+      systemWorkspaceRoot,
       sessionId,
     )
     assert.equal(hints.workspaceFilesystemTouchHint, null)

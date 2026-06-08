@@ -292,7 +292,7 @@ test('compactHistory emits structured summary sections for key decisions and ver
   const history = [
     ...createAnnotatedTurn(
       'older-1',
-      'Move tool results out of localStorage into session workspace payload files.',
+      'Move tool results out of localStorage into hidden system workspace payload files.',
       'Decided to store payloads in `.velaros-chat-payloads.json` and only persist `serializedResult` plus `displayResult`.'
     ),
     ...createAnnotatedTurn(
@@ -340,7 +340,7 @@ test('compactHistory preserves structured carryover across later compaction pass
   const firstHistory = [
     ...createAnnotatedTurn(
       'older-1',
-      'Move tool results out of localStorage into session workspace payload files.',
+      'Move tool results out of localStorage into hidden system workspace payload files.',
       'Decided to store payloads in `.velaros-chat-payloads.json` and only persist `serializedResult` plus `displayResult`.'
     ),
     ...createAnnotatedTurn(

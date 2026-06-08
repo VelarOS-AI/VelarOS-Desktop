@@ -25,6 +25,7 @@ type ChatSessionAutoMemoryEnabled = ChatSession['autoMemoryEnabled']
 type ChatSessionGoalMode = ChatSession['goalMode']
 type ChatSessionPureChatMode = ChatSession['pureChatMode']
 type ChatSessionWorkspaceSandboxEnabled = ChatSession['workspaceSandboxEnabled']
+type ChatSessionWebSearchEnabled = ChatSession['webSearchEnabled']
 type ChatSessionPermissionApprovalMode = ChatSession['permissionApprovalMode']
 type ChatSessionRunProfile = ChatSession['runProfile']
 
@@ -49,6 +50,7 @@ export interface UseChatSessionActionsReturn {
   setSessionGoalMode: (enabled: ChatSessionGoalMode) => void
   setSessionPureChatMode: (enabled: ChatSessionPureChatMode) => void
   setSessionWorkspaceSandboxEnabled: (enabled: ChatSessionWorkspaceSandboxEnabled) => void
+  setSessionWebSearchEnabled: (enabled: ChatSessionWebSearchEnabled) => void
   setSessionPermissionApprovalMode: (mode: ChatSessionPermissionApprovalMode) => void
   setSessionRunProfile: (profile: ChatSessionRunProfile) => void
   setSessionModel: (model: string, defaultModel: string) => void
@@ -235,6 +237,24 @@ export function useChatSessionActions({
             ? {
                 ...session,
                 workspaceSandboxEnabled,
+                updatedAt: Date.now(),
+              }
+            : session
+        ),
+      }))
+    },
+    [setState]
+  )
+
+  const setSessionWebSearchEnabled = useCallback(
+    (webSearchEnabled: ChatSessionWebSearchEnabled): void => {
+      setState((prev) => ({
+        ...prev,
+        sessions: prev.sessions.map((session) =>
+          session.id === prev.activeSessionId && session.webSearchEnabled !== webSearchEnabled
+            ? {
+                ...session,
+                webSearchEnabled,
                 updatedAt: Date.now(),
               }
             : session
@@ -443,6 +463,7 @@ export function useChatSessionActions({
     setSessionGoalMode,
     setSessionPureChatMode,
     setSessionWorkspaceSandboxEnabled,
+    setSessionWebSearchEnabled,
     setSessionPermissionApprovalMode,
     setSessionRunProfile,
     setSessionModel,

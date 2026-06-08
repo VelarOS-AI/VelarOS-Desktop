@@ -415,77 +415,68 @@
   padding-block: 2px;
   border-radius: var(--ui-radius-chip);
   border: 0;
-  color: var(--composer-plugin-fg, var(--chat-input-chip-fg));
+  color: var(--tinted-surface-fg, var(--composer-plugin-fg, var(--chat-input-chip-fg)));
   background: var(--composer-plugin-bg, var(--chat-input-chip-bg));
   font-size: var(--ui-font-caption);
   cursor: default;
 }
 
 .activePluginChip[data-plugin-id='plan'] {
-  --composer-plugin-fg: var(--chat-input-accent-blue);
   --composer-plugin-bg: var(--chat-input-accent-blue-soft);
 }
 
 .activePluginChip[data-plugin-id='goal-mode'] {
-  --composer-plugin-fg: var(--status-emerald);
   --composer-plugin-bg: var(--status-emerald-soft);
 }
 
+.activePluginChip[data-plugin-id='web-search'] {
+  --composer-plugin-bg: var(--status-slate-soft);
+}
+
 .activePluginChip[data-plugin-id='browser'] {
-  --composer-plugin-fg: var(--brand-chrome-fg);
   --composer-plugin-bg: var(--brand-chrome-soft-gradient);
   box-shadow: inset 0 0 0 1px var(--brand-chrome-blue-ring);
 }
 
 .activePluginChip[data-tone='experimental'] {
-  --composer-plugin-fg: var(--status-red);
   --composer-plugin-bg: var(--status-red-soft);
 }
 
 .activePluginChip[data-plugin-id='run-profile'],
 .activePluginChip[data-plugin-id='office-latex-pdf'] {
-  --composer-plugin-fg: var(--status-violet);
   --composer-plugin-bg: var(--status-violet-soft);
 }
 
 .activePluginChip[data-plugin-id='widget'] {
-  --composer-plugin-fg: var(--status-violet);
   --composer-plugin-bg: var(--status-violet-soft);
 }
 
 .activePluginChip[data-plugin-id='office-spreadsheet'] {
-  --composer-plugin-fg: var(--status-green);
   --composer-plugin-bg: var(--status-green-soft);
 }
 
 .activePluginChip[data-plugin-id='permissions'] {
-  --composer-plugin-fg: var(--status-red);
   --composer-plugin-bg: var(--status-red-soft);
 }
 
 .activePluginChip[data-plugin-id='office-presentation'] {
-  --composer-plugin-fg: var(--status-amber);
   --composer-plugin-bg: var(--status-amber-soft);
 }
 
 .activePluginChip[data-plugin-id='office'],
 .activePluginChip[data-plugin-id='office-pdf'] {
-  --composer-plugin-fg: var(--status-red);
   --composer-plugin-bg: var(--status-red-soft);
 }
 
 .activePluginChip[data-plugin-id='office-document'] {
-  --composer-plugin-fg: var(--status-blue);
   --composer-plugin-bg: var(--status-blue-soft);
 }
 
 .activePluginChip[data-plugin-id='browser-element'] {
-  --composer-plugin-fg: var(--chat-input-accent-blue);
   --composer-plugin-bg: var(--chat-input-accent-blue-soft);
 }
 
 .activeSkillChip {
-  --composer-plugin-fg: var(--status-teal);
   --composer-plugin-bg: var(--status-teal-soft);
 }
 
@@ -524,7 +515,7 @@
 .activePluginRemoveButton:focus-visible {
   background: color-mix(
     in srgb,
-    var(--composer-plugin-fg, var(--chat-input-chip-fg)) 12%,
+    var(--tinted-surface-fg, var(--composer-plugin-fg, var(--chat-input-chip-fg))) 12%,
     transparent
   );
 }

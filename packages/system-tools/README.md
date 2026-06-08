@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-`@velaros/system-tools` owns agent-facing tools for system overview, filesystem reads outside the workspace, project discovery, project runtime diagnosis, system command execution, open ports, workspace roots, shell environment refresh, local app/path opening, and dev-workbench controls.
+`@velaros/system-tools` owns agent-facing tools for system overview, **atomic filesystem operations outside the workspace**, project discovery, project runtime diagnosis, system command execution, open ports, workspace roots, shell environment refresh, local app/path opening, and dev-workbench controls.
 
 ## Public Imports
 

@@ -1,6 +1,6 @@
 import { structureToolDescriptionsForCategory } from '@velaros/core/utils/ToolDescription'
 
-import { systemFileTools } from './Files.tool'
+import { atomicTools } from './Atomic.tool'
 import { systemOverviewTools } from './Overview.tool'
 import { systemProjectDiscoveryTools } from './ProjectDiscovery.tool'
 import { systemProjectRuntimeTools } from './ProjectRuntime.tool'
@@ -27,8 +27,8 @@ const systemProjectTools = {
  * 注意：system-control 保留系统运行环境的 run_command；workspace-execute 另有项目工作区命令。
  */
 const rawSystemTools = {
-  /** 系统级文件工具。 */
-  ...systemFileTools,
+  /** 系统级 Atomic 原子文件工具（工作区外读写/搜索）。 */
+  ...atomicTools,
   /** 系统总览相关能力。 */
   ...systemOverviewTools,
   /** 系统项目相关能力。 */

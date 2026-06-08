@@ -105,8 +105,8 @@ function isWorkspaceTargetObjective(objective: Nullable<string>): boolean {
   if (!normalized) return false
 
   return (
-    /^(写入|保存|输出|生成到).*(session|会话).*(工区|工作区)$/.test(normalized) ||
-    /^(write|save|output|export).*\b(session workspace|session work area)\b/.test(normalized)
+    /^(写入|保存|输出|生成到).*(system|系统|session|会话).*(工区|工作区)$/.test(normalized) ||
+    /^(write|save|output|export).*\b(system workspace|system work area)\b/.test(normalized)
   )
 }
 

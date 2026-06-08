@@ -33,6 +33,7 @@ interface SubmitComposerDraftInput {
   runProfile: RunProfileSelectionId
   goalMode: boolean
   pureChatMode: boolean
+  webSearchEnabled: boolean
   workspaceSandboxEnabled: boolean
   selectedSkillIds: readonly string[]
   workbenchActionRunId: Nullable<string>
@@ -167,6 +168,7 @@ export function useChatComposerSubmission({
       runProfile,
       goalMode,
       pureChatMode,
+      webSearchEnabled,
       workspaceSandboxEnabled,
       selectedSkillIds,
       workbenchActionRunId,
@@ -206,6 +208,7 @@ export function useChatComposerSubmission({
         runProfile,
         goalMode,
         pureChatMode,
+        webSearchEnabled: pureChatMode ? false : webSearchEnabled,
         workspaceSandboxEnabled,
         selectedSkillIds: [...selectedSkillIds],
         agentSurfaceId: toNullable(agentSurfaceId),

@@ -73,6 +73,7 @@ interface CodingSessionTrackerOptions {
   toolSurfaceProfile?: ToolSurfaceProfileId
   runProfile?: RunProfileSelectionId
   activeToolCategories?: ToolCategoryId[]
+  deniedToolCategories?: readonly ToolCategoryId[]
   toolNameLeaseTurns?: number
   maxTurnPlanningSnapshots?: number
 }
@@ -155,6 +156,7 @@ class CodingSessionTracker {
   private readonly browserModeSuspendedToolCategories = new Set<ToolCategoryId>()
   private readonly pendingToolAllocatorRequests: ToolAllocatorRequest[] = []
   private readonly allowedToolCategories: LooseOptional<Set<ToolCategoryId>>
+  private readonly deniedToolCategories: ReadonlySet<ToolCategoryId>
   private readonly enabledPromptFeatures: Set<ChatPromptFeatureId>
   private readonly sessionApprovedToolCategories = new Set<ToolCategoryId>()
   private readonly toolCategoryToolNames: CodingSessionToolCategoryToolNames
@@ -226,6 +228,7 @@ class CodingSessionTracker {
     this.allowedToolCategories = options.allowedToolCategories
       ? new Set(options.allowedToolCategories)
       : null
+    this.deniedToolCategories = new Set(options.deniedToolCategories ?? [])
     this.inspectionTools = new Set(this.toolCategoryToolNames['workspace-inspect'] ?? [])
     this.verificationTools = new Set([
       ...(this.toolCategoryToolNames['workspace-execute'] ?? []),
@@ -282,8 +285,8 @@ class CodingSessionTracker {
         id: `session-auto-approval:global:${approvedAt}`,
         categories: freshAutoApprovedCategories,
         promptFeatures: [],
-        reason: '会话风险确认已自动批准',
-        message: '当前会话风险确认模式已允许本次能力请求。',
+        reason: '会话权限已自动批准',
+        message: '当前会话权限模式已允许本次能力请求。',
         approvedAt,
       }
     }
@@ -1047,6 +1050,7 @@ class CodingSessionTracker {
   }
 
   public isToolCategoryAllowed(category: ToolCategoryId): boolean {
+    if (this.deniedToolCategories.has(category)) return false
     return !(this.allowedToolCategories && !this.allowedToolCategories.has(category))
   }
 

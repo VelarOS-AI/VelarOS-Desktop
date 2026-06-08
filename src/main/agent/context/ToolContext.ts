@@ -157,7 +157,7 @@ class ToolContextBuilder {
     private readonly toolRegistry: ToolRegistry,
     /** 活跃上下文存储，用于跨轮次保留计划/决策/约束。 */
     private readonly activeContextStore: ActiveContextStore,
-    /** 会话工作区载荷存储，用于上下文内容寻址与换出。 */
+    /** 隐藏系统工作区载荷存储，用于上下文内容寻址与换出。 */
     chatPayloadStore: ChatPayloadStore,
     /** 历史会话/工具载荷的按需检索服务。 */
     private readonly contextRetrievalService: ChatContextRetrievalService,

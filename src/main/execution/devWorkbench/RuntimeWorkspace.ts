@@ -41,7 +41,7 @@ interface RuntimeWorkspaceStoreOptions {
 }
 
 /**
- * 会话工作区存储。
+ * 隐藏系统工作区存储。
  * 同一 session 共用一个 worktree 目录，目录名由 session 主分支决定。
  */
 class RuntimeWorkspaceStore {

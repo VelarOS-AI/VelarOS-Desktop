@@ -1,6 +1,6 @@
 # Workspace Business Components
 
-Workspace components expose the session workspace picker and add-root flow as a reusable business component.
+Workspace components expose the system workspace picker and add-root flow as a reusable business component.
 
 ## Public Imports
 
@@ -17,7 +17,7 @@ Feature and page code should not import from legacy `components/chat/workspace` 
 
 - A surface needs to show the active workspace for a session.
 - A surface needs the standard add workspace action.
-- A surface needs the same project/browser/session workspace switching behavior as chat.
+- A surface needs the same project/browser/system workspace switching behavior as chat.
 
 ## When Not To Use
 

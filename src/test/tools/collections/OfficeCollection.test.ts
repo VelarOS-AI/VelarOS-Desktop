@@ -172,7 +172,7 @@ function createToolContext(rootPath: string, options: ToolContextOptions = {}): 
           pathEntries: [],
         },
         workspace: {
-          sessionRoot: rootPath,
+          systemWorkspaceRoot: rootPath,
           activeRoot: activeRootPath,
           configuredRoots: [],
           activeConfiguredRoot: null,

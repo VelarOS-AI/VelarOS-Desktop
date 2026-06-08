@@ -29,10 +29,7 @@ const browserListFiles = defineBrowserTool<{
   role: 'inspect',
   summary: '列出当前网站浏览器工作区中的文件。',
   suitable: ['需要查看当前站点目录里的页面快照、recipe、提取结果或调试产物。'],
-  forbidden: [
-      '不要用它读取普通 session 工区或项目工作区文件。',
-      '不要期待它跨站点访问其他浏览器工作区。',
-    ],
+  forbidden: ['不要期待它跨站点访问其他浏览器工作区。'],
   usage: ['传 path 缩小子目录；recursive=true 时传 maxDepth。'],
   examples: [{ path: "recipes", recursive: true, maxDepth: 2, limit: 50 }],
   notes: ['访问范围由当前激活网站决定。'],
@@ -87,10 +84,7 @@ const browserReadFile = defineBrowserTool<{
   role: 'inspect',
   summary: '读取当前网站浏览器工作区中的文件。',
   suitable: ['需要读取当前站点保存的页面快照、recipe、提取结果或调试产物。'],
-  forbidden: [
-      '不要用它读取普通 session 工区或项目工作区文件。',
-      '不要无边界读取大文件。',
-    ],
+  forbidden: ['不要无边界读取大文件。'],
   usage: ['传 path，并用 endLine 或 maxChars 限制读取范围。'],
   examples: [{ path: "recipes/login.json", maxChars: 12000 }],
   notes: ['只能读取当前激活网站的浏览器工作区。'],
@@ -126,7 +120,6 @@ const browserWriteFile = defineBrowserTool<{ path: string; content: string; over
   summary: '写入当前网站浏览器工作区中的文件。',
   suitable: ['需要保存当前站点的页面结构、自动化 recipe、提取结果或调试产物。'],
   forbidden: [
-      '不要把普通 session 临时文件写到浏览器工作区。',
       '不要在未确认内容时覆盖已有文件。',
     ],
   usage: ['传 path 和 content；覆盖已有文件时显式传 overwrite=true。'],

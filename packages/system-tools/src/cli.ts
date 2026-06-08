@@ -8,6 +8,7 @@ import {
   type VelarosCliRunOptions,
   type VelarosCliRunResult,
 } from '@velaros/core/cli'
+import { WorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
 
 import { systemTools } from './Collection'
 import type { SystemToolContext } from './Types'
@@ -62,7 +63,7 @@ function createLocalSystemToolContext(cwd: string): SystemToolContext {
             capabilities: ['run-command'],
           },
         ],
-        workspaceRoots: [{ path: cwd, active: true, source: 'session' }],
+        workspaceRoots: [{ path: cwd, active: true, exists: true, removable: false, source: WorkspaceRootSource.Project }],
       }) as any,
       inspectEnvironment: async (commands = []) => ({
         cwd,
@@ -86,8 +87,12 @@ function createLocalSystemToolContext(cwd: string): SystemToolContext {
       diagnoseDevRuntime: hostCapabilityRequired('system.diagnoseDevRuntime'),
       listOpenPorts: hostCapabilityRequired('system.listOpenPorts'),
       listBackgroundTasks: hostCapabilityRequired('system.listBackgroundTasks'),
-      listWorkspaceRoots: () => [{ path: cwd, active: true, source: 'session' }] as any,
-      removeWorkspaceRoot: () => [{ path: cwd, active: true, source: 'session' }] as any,
+      listWorkspaceRoots: () => [
+        { path: cwd, active: true, exists: true, removable: false, source: WorkspaceRootSource.Project },
+      ],
+      removeWorkspaceRoot: () => [
+        { path: cwd, active: true, exists: true, removable: false, source: WorkspaceRootSource.Project },
+      ],
       refreshShellEnvironment: hostCapabilityRequired('system.refreshShellEnvironment'),
       openPath: hostCapabilityRequired('system.openPath'),
       revealPath: hostCapabilityRequired('system.revealPath'),

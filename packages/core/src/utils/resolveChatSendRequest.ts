@@ -18,6 +18,7 @@ interface ResolvedChatSendRequestOptions {
   requestedOrchestratorMode: NonNullable<ChatSendRequest['orchestratorMode']>
   promptFeatures: NonNullable<ChatSendRequest['promptFeatures']>
   workspaceSandboxEnabled: boolean
+  webSearchEnabled: boolean
   goalMode: boolean
   pureChatMode: boolean
 }
@@ -50,6 +51,7 @@ function resolveChatSendRequestOptions(request: ChatSendRequest): ResolvedChatSe
       'ChatSendRequest.promptFeatures'
     ),
     workspaceSandboxEnabled: isTrue(request.workspaceSandboxEnabled),
+    webSearchEnabled: request.webSearchEnabled !== false,
     goalMode: isTrue(request.goalMode),
     pureChatMode: isTrue(request.pureChatMode),
   }

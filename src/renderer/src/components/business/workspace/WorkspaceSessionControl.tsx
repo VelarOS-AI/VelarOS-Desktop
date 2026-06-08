@@ -23,7 +23,7 @@ const cx = StyleUtils.bindCx(styles)
 
 export interface WorkspaceSessionControlPreviewProps {
   activeLabel?: string
-  source?: 'project' | 'session' | 'browser'
+  source?: 'project' | 'browser'
   variant?: WorkspaceSessionControlProps['variant']
   showAddButton?: boolean
   readOnly?: boolean
@@ -40,15 +40,11 @@ export function WorkspaceSessionControlPreview({
   const sourceLabel =
     source === 'browser'
       ? t('workspace.browserSite')
-      : source === 'session'
-        ? t('workspace.sessionRoot')
-        : t('workspace.projectRoot')
+      : t('workspace.projectRoot')
   const sourceClassName =
     source === 'browser'
       ? styles.sourceTagBrowser
-      : source === 'session'
-        ? styles.sourceTagSession
-        : styles.sourceTagProject
+      : styles.sourceTagProject
 
   return (
     <div className={styles.root}>

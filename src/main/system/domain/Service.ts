@@ -193,7 +193,7 @@ class SystemDomainService {
   public setActiveWorkspaceRoot(
     sessionId: string,
     path: string,
-    scope: SystemWorkspaceRootScope = 'user'
+    scope: SystemWorkspaceRootScope = 'project'
   ): WorkspaceRootEntry[] {
     return this.workspaceSessions.setActiveWorkspaceRoot(sessionId, path, scope)
   }

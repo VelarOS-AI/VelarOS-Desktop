@@ -6,6 +6,7 @@ import {
   DatabaseIcon,
   FileCodeIcon,
   FlaskIcon,
+  GlobeIcon,
   ListChecksIcon,
   PaperclipIcon,
   PuzzlePieceIcon,
@@ -54,12 +55,15 @@ export function ComposerAddMenuPrimaryPanel({
   execution: {
     showAutoMemoryControl,
     showGoalModeControl,
+    showWebSearchControl,
     showWorkspaceSandboxControl,
     showPermissionControl,
     autoMemoryEnabled,
     goalMode,
+    webSearchEnabled,
     updateAutoMemoryEnabled,
     updateGoalMode,
+    updateWebSearchEnabled,
   },
   runProfile: { showRunProfileControl },
   orchestrator: { showOrchestratorToggle, canUseExperimentalFeatures },
@@ -195,6 +199,30 @@ export function ComposerAddMenuPrimaryPanel({
               checked={autoMemoryEnabled}
               disabled={disabled}
               onCheckedChange={updateAutoMemoryEnabled}
+              className={styles.composerMenuSwitch}
+            />
+          </div>
+        ) : null
+      case 'web-search':
+        return showWebSearchControl ? (
+          <div
+            {...menu.getLeafItemProps<HTMLDivElement>({
+              className: menu.classes.item,
+            })}
+            data-plugin-id="web-search"
+            data-selected={optionalWhenLazy(webSearchEnabled, () => 'true')}
+          >
+            <GlobeIcon size={14} />
+            <ComposerMenuItemBody
+              label={t('chat.composerWebSearch')}
+              help={t('chat.composerWebSearchHint')}
+            />
+            <Switch
+              size="sm"
+              tone="neutral"
+              checked={webSearchEnabled}
+              disabled={disabled}
+              onCheckedChange={(checked) => updateWebSearchEnabled(checked)}
               className={styles.composerMenuSwitch}
             />
           </div>

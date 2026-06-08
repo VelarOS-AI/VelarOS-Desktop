@@ -27,10 +27,8 @@ import { useI18n } from '@/i18n'
 import { buildContextItems } from '../builders/ChatDebugContextBuilders'
 import { buildExecutionItems } from '../builders/ChatDebugExecutionBuilders'
 import { buildModelContextItems } from '../builders/ChatDebugModelContextBuilders'
-import {
-  buildContextOSDiagnosticsItem,
-  buildContextViewItem,
-} from '../builders/ChatDebugContextViewBuilders'
+import { buildContextViewItem } from '../builders/ChatDebugContextViewBuilders'
+import { ContextOSTabPanel } from '../context/ContextOSTabPanel'
 import { buildToolItems } from '../builders/ChatDebugToolBuilders'
 
 import { isToolRelatedIpcChannel } from '@hooks/debug/debugIpcChannels.utils'
@@ -78,16 +76,12 @@ interface DebugModuleSectionsProps {
   collectorsEnabled: boolean
 }
 
-function buildContextOsItems(
+function buildContextOsTimelineItems(
   turnContexts: ChatTurnContextSnapshot[],
   locale: ReturnType<typeof useI18n>['locale'],
   lastContextUsageEstimate: LooseOptional<ChatRuntimeContextUsageEstimate>,
   contextView: LooseOptional<ChatSessionContextView>,
   contextViews: ChatSessionContextView[],
-  retrievalIndexDiagnostics: LooseOptional<ChatContextRetrievalIndexDiagnostics>,
-  activeContextGovernanceReport: LooseOptional<ActiveContextGovernanceReport>,
-  pendingGovernanceSuggestionIds: string[],
-  onApplyGovernanceDecision?: DebugModuleSectionsProps['onApplyGovernanceDecision'],
   onRestoreContextView?: DebugModuleSectionsProps['onRestoreContextView']
 ) {
   return [
@@ -97,29 +91,37 @@ function buildContextOsItems(
             contextView,
             locale,
             contextViews,
-            retrievalIndexDiagnostics,
-            activeContextGovernanceReport,
-            pendingGovernanceSuggestionIds,
-            onApplyGovernanceDecision,
             onRestoreContextView,
             contextView.id
-          ),
-        ]
-      : []),
-    ...(!contextView && (retrievalIndexDiagnostics || activeContextGovernanceReport)
-      ? [
-          buildContextOSDiagnosticsItem(
-            locale,
-            retrievalIndexDiagnostics,
-            activeContextGovernanceReport,
-            pendingGovernanceSuggestionIds,
-            onApplyGovernanceDecision
           ),
         ]
       : []),
     ...buildContextItems(turnContexts, locale),
     ...buildModelContextItems(turnContexts, locale, lastContextUsageEstimate),
   ]
+}
+
+function countContextOsTabItems(
+  turnContexts: ChatTurnContextSnapshot[],
+  locale: ReturnType<typeof useI18n>['locale'],
+  lastContextUsageEstimate: LooseOptional<ChatRuntimeContextUsageEstimate>,
+  contextView: LooseOptional<ChatSessionContextView>,
+  contextViews: ChatSessionContextView[],
+  retrievalIndexDiagnostics: LooseOptional<ChatContextRetrievalIndexDiagnostics>,
+  activeContextGovernanceReport: LooseOptional<ActiveContextGovernanceReport>,
+  onRestoreContextView?: DebugModuleSectionsProps['onRestoreContextView']
+): number {
+  const timelineCount = buildContextOsTimelineItems(
+    turnContexts,
+    locale,
+    lastContextUsageEstimate,
+    contextView,
+    contextViews,
+    onRestoreContextView
+  ).length
+
+  const hasLiveState = !!retrievalIndexDiagnostics || !!activeContextGovernanceReport
+  return timelineCount + (hasLiveState ? 1 : 0)
 }
 
 function DebugEmptyLine(): ReactElement {
@@ -180,33 +182,25 @@ export function DebugModuleSections({
     [activeModule, locale, snapshot.trace]
   )
 
-  const contextOsItems = useMemo(
+  const contextOsTimelineItems = useMemo(
     () =>
       activeModule === 'context'
-        ? buildContextOsItems(
+        ? buildContextOsTimelineItems(
             snapshot.turnContexts,
             locale,
             lastContextUsageEstimate,
             contextView,
             contextViews,
-            retrievalIndexDiagnostics,
-            activeContextGovernanceReport,
-            pendingGovernanceSuggestionIds,
-            onApplyGovernanceDecision,
             onRestoreContextView
           )
         : [],
     [
       activeModule,
-      activeContextGovernanceReport,
       contextView,
       contextViews,
       lastContextUsageEstimate,
       locale,
-      onApplyGovernanceDecision,
       onRestoreContextView,
-      pendingGovernanceSuggestionIds,
-      retrievalIndexDiagnostics,
       snapshot.turnContexts,
     ]
   )
@@ -358,7 +352,7 @@ export function DebugModuleSections({
       runtime: snapshot.isStreaming ? 1 : 0,
       prompt: snapshot.latestTurnContext?.systemPrompt ? 1 : 0,
       execution: snapshot.executionTaskCount,
-      context: buildContextOsItems(
+      context: countContextOsTabItems(
         snapshot.turnContexts,
         locale,
         lastContextUsageEstimate,
@@ -366,10 +360,8 @@ export function DebugModuleSections({
         contextViews,
         retrievalIndexDiagnostics,
         activeContextGovernanceReport,
-        pendingGovernanceSuggestionIds,
-        onApplyGovernanceDecision,
         onRestoreContextView
-      ).length,
+      ),
       tools: buildToolItems(snapshot.trace, locale).length,
       trace: Math.min(snapshot.trace.length, MAX_DEBUG_LIST_ITEMS),
       ipc: ipcEvents.length,
@@ -411,7 +403,15 @@ export function DebugModuleSections({
       case 'execution':
         return <ChatDebugTimeline items={executionItems} />
       case 'context':
-        return <ChatDebugTimeline items={contextOsItems} />
+        return (
+          <ContextOSTabPanel
+            timelineItems={contextOsTimelineItems}
+            retrievalIndexDiagnostics={retrievalIndexDiagnostics}
+            activeContextGovernanceReport={activeContextGovernanceReport}
+            pendingGovernanceSuggestionIds={pendingGovernanceSuggestionIds}
+            onApplyGovernanceDecision={onApplyGovernanceDecision}
+          />
+        )
       case 'tools':
         return <ChatDebugTimeline items={toolItems} />
       case 'trace':
@@ -505,7 +505,11 @@ export function DebugModuleSections({
   }, [
     activeModule,
     consoleEntriesVisible,
-    contextOsItems,
+    contextOsTimelineItems,
+    activeContextGovernanceReport,
+    onApplyGovernanceDecision,
+    pendingGovernanceSuggestionIds,
+    retrievalIndexDiagnostics,
     executionItems,
     generalIpcEvents,
     ipcEvents.length,

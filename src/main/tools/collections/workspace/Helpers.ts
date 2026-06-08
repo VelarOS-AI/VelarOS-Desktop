@@ -1,5 +1,7 @@
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 
+import { isProjectWorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
+
 import type { VelaTool, WorkspaceAuthorizationDecision } from './Types'
 
 /** coding 工具 execute 函数使用的上下文类型。 */
@@ -87,12 +89,14 @@ function isSameOrChild(rootPath: string, targetPath: string): boolean {
   )
 }
 
-/** 判断当前 active root 是否是临时 session 工作区。 */
-function isSessionWorkspaceActive(ctx: CodingToolContext): boolean {
-  return ctx.system.listWorkspaceRoots().some((entry) => entry.active && entry.source === 'session')
+/** 判断当前是否有活动项目工作区。 */
+function hasActiveProjectWorkspace(ctx: CodingToolContext): boolean {
+  return ctx.system.listWorkspaceRoots().some((entry) =>
+    entry.active && isProjectWorkspaceRootSource(entry.source)
+  )
 }
 
-/** session 临时工作区通常没有 Git 边界，因此隐藏 Git 类工具。 */
+/** 没有活动项目工作区时隐藏 Git 类工具。 */
 export function isGitToolAvailable(ctx: CodingToolContext): boolean {
-  return !isSessionWorkspaceActive(ctx)
+  return hasActiveProjectWorkspace(ctx)
 }

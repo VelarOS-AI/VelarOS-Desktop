@@ -3,6 +3,7 @@ import { homedir, release } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 
 import { AppError } from '@velaros/core/error'
+import { isProjectWorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
 import type {
   SystemEnvironmentCommandAvailability,
   SystemEnvironmentInspection,
@@ -131,7 +132,7 @@ class EnvironmentAnalyzer {
   /**
    * 检查当前系统环境。
    *
-   * 返回 OS、shell PATH、session 工作区以及指定命令/默认命令的可用性。
+   * 返回 OS、shell PATH、系统/项目工作区以及指定命令/默认命令的可用性。
    */
   public async inspectEnvironment(
     sessionId: string,
@@ -142,9 +143,9 @@ class EnvironmentAnalyzer {
     const pathEntries = this.resolvePathEntries(shellEnv)
     const commandTargets = this.resolveInspectableCommands(commands)
     const roots = this.workspaceRootService.listRoots(sessionId)
-    const configuredRoots = roots.filter((root) => root.source === 'user')
+    const configuredRoots = roots.filter((root) => isProjectWorkspaceRootSource(root.source))
     const activeRoot = this.workspaceRootService.getActiveRootPath(sessionId)
-    const sessionRoot = this.workspaceRootService.getSessionRootPath(sessionId)
+    const systemWorkspaceRoot = this.workspaceRootService.getSystemWorkspaceRootPath(sessionId)
     const commandAvailability = commandTargets.map((commandName) =>
       this.inspectCommand(commandName, pathEntries, shellEnv.PATHEXT)
     )
@@ -181,7 +182,7 @@ class EnvironmentAnalyzer {
         pathEntries,
       },
       workspace: {
-        sessionRoot,
+        systemWorkspaceRoot,
         activeRoot,
         configuredRoots,
         activeConfiguredRoot:

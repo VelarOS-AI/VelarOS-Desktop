@@ -50,7 +50,7 @@ const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = 
   browser: {
     id: 'browser',
     label: '浏览器工作区',
-    description: '用于切换当前网站工作区，并通过受控 browser 工具读写该网站的私有产物。',
+    description: '三套并列工作空间之一；用于绑定当前网站，并通过受控浏览器工具读写该站点产物。',
     toolOs: {
       domain: 'browser',
       defaultState: 'needs_setup',
@@ -86,9 +86,9 @@ const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = 
   },
   'system-control': {
     id: 'system-control',
-    label: '系统控制',
+    label: '系统工作区',
     description:
-      '用于检查系统环境、统一管理工作区、刷新 shell 环境、打开路径或应用，以及执行系统级命令。',
+      '三套并列工作空间之一；系统工具默认作用于系统工作区，可检查环境、打开路径或应用、刷新 shell，并执行系统命令。',
     toolOs: {
       domain: 'system',
       defaultState: 'needs_setup',
@@ -100,8 +100,8 @@ const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = 
    */
   workspace: {
     id: 'workspace',
-    label: '工作区（全部）',
-    description: '同时启用工作区检索、修改与验证/执行能力。',
+    label: '项目工作区（全部）',
+    description: '三套并列工作空间之一；同时启用项目工作区检索、修改与验证/执行能力。',
     toolOs: {
       domain: 'workspace',
       defaultState: 'needs_setup',
@@ -174,7 +174,7 @@ const WorkspaceToolCategories: ToolCategoryId[] = [
   'code-intelligence',
 ]
 
-/** Browser site 模式下默认隔离的类别，避免网页任务顺手改本地文件或系统。 */
+/** Browser site 模式下默认隔离的类别，保持 Workspace、Browser、System 三域互斥。 */
 const BrowserRestrictedToolCategories: ToolCategoryId[] = [
   'system-control',
   ...WorkspaceToolCategories,

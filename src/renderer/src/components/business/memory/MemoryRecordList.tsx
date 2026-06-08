@@ -2,11 +2,16 @@ import { type BadgeProps } from '@velaros/ui/primitives/display/Badge'
 import { Badge } from '@velaros/ui/primitives/display/Badge'
 import { type DataTableColumn, type DataTablePaginationConfig, type DataTableRowSelection } from '@velaros/ui/primitives/layout/DataTable'
 import { BusinessDataTable } from '@velaros/ui/product/layout/BusinessDataTable'
-import { type CSSProperties, memo, type ReactElement, type ReactNode, useMemo } from 'react'
+import { memo, type CSSProperties, type ReactElement, type ReactNode, useMemo } from 'react'
 import { DatabaseIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils/style/style.utils'
 
 import { useI18n } from '@/i18n'
+import { useIsDarkMode } from '@/hooks/style/useIsDarkMode'
+import {
+  resolveMemoryPillTintedForegroundStyle,
+  type MemoryRecordListPillTone,
+} from '@/utils/style/tintedSurfacePresets'
 
 import { MemoryRecordListEmptyState } from './MemoryRecordListEmptyState'
 
@@ -14,15 +19,7 @@ import styles from '@/styles/components/business/memory/MemoryRecordList.module.
 
 const cx = StyleUtils.bindCx(styles)
 
-export type MemoryRecordListPillTone =
-  | 'kind-session'
-  | 'kind-user'
-  | 'kind-project'
-  | 'kind-task'
-  | 'index-pending'
-  | 'index-partial'
-  | 'index-failed'
-  | 'archived'
+export type { MemoryRecordListPillTone }
 
 export interface MemoryRecordListBadge {
   id: string
@@ -100,6 +97,32 @@ function memoryPillClass(tone: MemoryRecordListPillTone | undefined): string | u
       return undefined
   }
 }
+
+function MemoryRecordListBadge({
+  badge,
+}: {
+  badge: MemoryRecordListBadge
+}): ReactElement {
+  const isDarkMode = useIsDarkMode()
+  const foregroundStyle = useMemo(
+    () =>
+      badge.pillTone
+        ? resolveMemoryPillTintedForegroundStyle(badge.pillTone, isDarkMode)
+        : undefined,
+    [badge.pillTone, isDarkMode]
+  )
+
+  return (
+    <Badge
+      variant={badge.variant ?? 'secondary'}
+      className={StyleUtils.cn(cx('memoryTag'), memoryPillClass(badge.pillTone))}
+      style={foregroundStyle}
+    >
+      {badge.label}
+    </Badge>
+  )
+}
+
 function MemoryRecordListImpl({
   items,
   selectedId,
@@ -147,13 +170,7 @@ function MemoryRecordListImpl({
         item.badges && !item.badges.isEmpty ? (
           <div className={styles.badgeWrap}>
             {item.badges.map((badge) => (
-              <Badge
-                key={badge.id}
-                variant={badge.variant ?? 'secondary'}
-                className={StyleUtils.cn(cx("memoryTag"), memoryPillClass(badge.pillTone))}
-              >
-                {badge.label}
-              </Badge>
+              <MemoryRecordListBadge key={badge.id} badge={badge} />
             ))}
           </div>
         ) : (

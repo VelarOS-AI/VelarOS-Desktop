@@ -54,12 +54,12 @@ test('SystemCommands writes background command logs under managed app logs', asy
   }
 })
 
-test('Workspace CommandRunner writes background command logs under the session workspace', async () => {
+test('Workspace CommandRunner writes background command logs under the hidden system workspace', async () => {
   if (process.platform === 'win32') return
 
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-runner-log-'))
   const projectRoot = join(rootDir, 'project')
-  const sessionRoot = join(rootDir, 'session-root')
+  const systemWorkspaceRoot = join(rootDir, 'system-root')
 
   try {
     await mkdir(projectRoot, { recursive: true })
@@ -70,7 +70,7 @@ test('Workspace CommandRunner writes background command logs under the session w
         resolveWithinRoot: () => '.',
         assertPathIsModelVisible: () => undefined,
         toAbsolutePath: () => projectRoot,
-        getSessionRootPath: () => sessionRoot,
+        getSystemWorkspaceRootPath: () => systemWorkspaceRoot,
       } as any,
       new CommandVerification()
     )
@@ -84,8 +84,8 @@ test('Workspace CommandRunner writes background command logs under the session w
     const logPath = result.backgroundProcess?.logPath
     assert.ok(logPath)
     assert.ok(
-      logPath.startsWith(`${join(sessionRoot, 'logs')}${sep}`),
-      `expected session workspace command log path, got ${logPath}`
+      logPath.startsWith(`${join(systemWorkspaceRoot, 'logs')}${sep}`),
+      `expected system workspace command log path, got ${logPath}`
     )
   } finally {
     await rm(rootDir, { recursive: true, force: true })

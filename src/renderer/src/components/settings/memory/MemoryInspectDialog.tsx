@@ -1,7 +1,7 @@
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Badge } from '@velaros/ui/primitives/display/Badge'
 import { SettingsPanelDialog } from '@velaros/ui/primitives/overlays/SettingsPanelDialog'
-import { cloneElement, isValidElement, type ReactElement } from 'react'
+import { cloneElement, isValidElement, type ReactElement, useMemo } from 'react'
 import { StyleUtils } from '@utils/style/style.utils'
 
 import {
@@ -11,6 +11,9 @@ import {
   type MemoryRecordDetailProps,
   type MemoryRecordDetailValue,
 } from '@components/business/memory'
+
+import { useIsDarkMode } from '@/hooks/style/useIsDarkMode'
+import { resolveMemoryPillTintedForegroundStyle } from '@/utils/style/tintedSurfacePresets'
 
 import inspectStyles from '@/styles/components/settings/memory/MemoryInspectDialog.module.css'
 
@@ -53,6 +56,32 @@ function headerStatusBadgeToneClass(tone: MemoryRecordDetailBadge['pillTone']): 
   }
 }
 
+function MemoryInspectHeaderStatusBadge({
+  badge,
+}: {
+  badge: MemoryRecordDetailBadge
+}): ReactElement {
+  const isDarkMode = useIsDarkMode()
+  const pillTone = badge.pillTone ?? 'index-pending'
+  const foregroundStyle = useMemo(
+    () => resolveMemoryPillTintedForegroundStyle(pillTone, isDarkMode),
+    [isDarkMode, pillTone]
+  )
+
+  return (
+    <Badge
+      variant="secondary"
+      className={StyleUtils.cn(
+        cx('headerStatusBadge'),
+        headerStatusBadgeToneClass(badge.pillTone)
+      )}
+      style={foregroundStyle}
+    >
+      {badge.label}
+    </Badge>
+  )
+}
+
 interface MemoryInspectDialogProps {
   open: boolean
   detail: MemoryRecordDetailProps
@@ -84,13 +113,7 @@ export function MemoryInspectDialog({
         optionalWhen((indexStatusBadges.length > 0), ((
           <>
             {indexStatusBadges.map((b) => (
-              <Badge
-                key={b.id}
-                variant="secondary"
-                className={StyleUtils.cn(cx("headerStatusBadge"), headerStatusBadgeToneClass(b.pillTone))}
-              >
-                {b.label}
-              </Badge>
+              <MemoryInspectHeaderStatusBadge key={b.id} badge={b} />
             ))}
           </>
         )))

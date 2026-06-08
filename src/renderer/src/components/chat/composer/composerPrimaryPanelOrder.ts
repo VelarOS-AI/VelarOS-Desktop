@@ -20,6 +20,7 @@ export const COMPOSER_PRIMARY_PANEL_SLOT_ORDER = [
   'plan',
   'experimental',
   'auto-memory',
+  'web-search',
   'permissions',
   'browser-elements',
   'plugins',

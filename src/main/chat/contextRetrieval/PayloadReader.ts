@@ -33,7 +33,7 @@ interface DirectToolPayloadLookupResult {
 }
 
 /**
- * 按 **`handle`** 从会话工作区解析并展开 `payload` 正文。
+ * 按 **`handle`** 从隐藏系统工作区解析并展开 `payload` 正文。
  *
  * ## `Handle` 路由（{@link ChatContextRetrievalService.retrieveContextPayload}）
  * | 前缀 | 方法 | 数据来源 |
@@ -113,7 +113,7 @@ class ContextRetrievalPayloadReader {
         content: null,
         repeated: input.repeated,
         retrievalCount: input.retrievalCount,
-        warning: '未在会话工作区 payload 存储中找到工具 payload。',
+        warning: '未在隐藏系统工作区 payload 存储中找到工具 payload。',
         metadata: this.buildMissingToolPayloadMetadata(input.handleId),
       }
     const { payload, toolCallId, payloadRef, storageKey } = resolved

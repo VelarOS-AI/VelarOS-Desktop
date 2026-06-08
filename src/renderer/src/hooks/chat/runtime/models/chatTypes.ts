@@ -325,6 +325,7 @@ export interface ChatSession {
   autoMemoryEnabled: boolean
   goalMode: boolean
   pureChatMode: boolean
+  webSearchEnabled: boolean
   workspaceSandboxEnabled: boolean
   runProfile: RunProfileSelectionId
   permissionApprovalMode: SessionPermissionApprovalMode
@@ -381,6 +382,7 @@ export interface ChatComposerSubmission {
   runProfile?: RunProfileSelectionId
   goalMode?: boolean
   pureChatMode?: boolean
+  webSearchEnabled?: boolean
   workspaceSandboxEnabled?: boolean
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>

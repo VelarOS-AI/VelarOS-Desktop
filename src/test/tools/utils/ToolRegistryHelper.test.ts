@@ -17,7 +17,7 @@ import type { ToolContext, VelaTool } from '../../../main/tools/ToolTypes'
 import type { AgentRoleId, ChatPromptFeatureId, ToolCategoryId } from '@velaros/core/types'
 
 function createContext(
-  activeRootSource: 'session' | 'user',
+  workspaceMode: 'none' | 'project',
   browserModeActive = false,
   roleId: AgentRoleId = 'coder',
   enabledPromptFeatures: ChatPromptFeatureId[] = ['office', 'browser', 'widget'],
@@ -57,15 +57,18 @@ function createContext(
           : null,
     } as any,
     system: {
-      listWorkspaceRoots: () => [
-        {
-          path: '/tmp/workspace',
-          active: true,
-          exists: true,
-          removable: activeRootSource === 'user',
-          source: activeRootSource,
-        },
-      ],
+      listWorkspaceRoots: () =>
+        workspaceMode === 'project'
+          ? [
+              {
+                path: '/tmp/workspace',
+                active: true,
+                exists: true,
+                removable: true,
+                source: 'project',
+              },
+            ]
+          : [],
     } as any,
     governance: {} as any,
     activeContext: {} as any,
@@ -108,7 +111,7 @@ const sessionHiddenGitTool: VelaTool<Record<string, never>> = {
   schema: z.object({}),
   permissions: ['process:exec'],
   isAvailable: (ctx) =>
-    !ctx.system.listWorkspaceRoots().some((entry) => entry.active && entry.source === 'session'),
+    ctx.system.listWorkspaceRoots().some((entry) => entry.active && entry.source === 'project'),
   execute: async () => null,
 }
 
@@ -118,7 +121,7 @@ test('ToolRegistryHelper preserves tool role in available descriptors and catego
     ['workspace_roots', { categoryId: 'general' as const, tool: controlTool }],
   ])
 
-  const context = createContext('user')
+  const context = createContext('project')
   const availableTools = helper.listAvailable(registry, context)
   const categories = helper.listCategories(registry, context)
   const categoryTool = categories
@@ -144,7 +147,7 @@ test('ToolRegistryHelper groups category descriptors without materializing listA
   }) as typeof originalListAvailable
 
   try {
-    const categories = helper.listCategories(registry, createContext('user'))
+    const categories = helper.listCategories(registry, createContext('project'))
     const general = categories.find((entry) => entry.category.id === 'general')
 
     assert.deepEqual(
@@ -162,7 +165,7 @@ test('ToolRegistryHelper treats raw permissions as metadata when exposing enable
   const registry = new Map([
     ['read_file', { categoryId: 'workspace-inspect' as const, tool: visibleTool }],
   ])
-  const context = createContext('user')
+  const context = createContext('project')
   context.grantedPermissions = new Set()
 
   const availableTools = helper.listAvailable(registry, context)
@@ -174,20 +177,20 @@ test('ToolRegistryHelper treats raw permissions as metadata when exposing enable
   assert.deepEqual(availableTools[0]?.permissions, ['fs:read'])
 })
 
-test('ToolRegistryHelper hides session-scoped git tools without affecting file tools', () => {
+test('ToolRegistryHelper hides project git tools without an active project root', () => {
   const helper = new ToolRegistryHelper(DesktopPromptFeaturePolicy)
   const registry = new Map([
     ['git_diff', { categoryId: 'workspace-inspect' as const, tool: sessionHiddenGitTool }],
     ['velaros_workspace_apply_edit', { categoryId: 'workspace-edit' as const, tool: visibleTool }],
   ])
 
-  const sessionTools = helper.listAvailable(registry, createContext('session'))
+  const sessionTools = helper.listAvailable(registry, createContext('none'))
   assert.deepEqual(
     sessionTools.map((tool) => tool.name),
     ['velaros_workspace_apply_edit']
   )
 
-  const userTools = helper.listAvailable(registry, createContext('user'))
+  const userTools = helper.listAvailable(registry, createContext('project'))
   assert.deepEqual(
     userTools.map((tool) => tool.name),
     ['git_diff', 'velaros_workspace_apply_edit']
@@ -203,7 +206,7 @@ test('ToolRegistryHelper hides restricted workspace tools in browser mode but ke
     ['inspect_system_environment', { categoryId: 'system-control' as const, tool: visibleTool }],
   ])
 
-  const visibleTools = helper.listAvailable(registry, createContext('user', true))
+  const visibleTools = helper.listAvailable(registry, createContext('project', true))
   assert.deepEqual([...visibleTools.map((tool) => tool.name)].sort(), [
     'browser_read_file',
     'enter_browser_site',
@@ -219,7 +222,7 @@ test('ToolRegistryHelper isolates restricted tools for solo browser sessions', (
     ['inspect_system_environment', { categoryId: 'system-control' as const, tool: visibleTool }],
   ])
 
-  const visibleTools = helper.listAvailable(registry, createContext('user', true, 'solo-agent'))
+  const visibleTools = helper.listAvailable(registry, createContext('project', true, 'solo-agent'))
 
   assert.deepEqual([...visibleTools.map((tool) => tool.name)].sort(), ['enter_browser_site'])
 })
@@ -237,7 +240,7 @@ test('ToolRegistryHelper injects only active categories for the current turn', (
 
   const visibleTools = helper.listAvailable(
     registry,
-    createContext('user', false, 'coder', ['office', 'browser', 'widget'], ['workspace-inspect'])
+    createContext('project', false, 'coder', ['office', 'browser', 'widget'], ['workspace-inspect'])
   )
 
   assert.deepEqual(
@@ -299,7 +302,7 @@ test('ToolRegistryHelper exposes widget tools by default while gating inactive p
     ['enter_browser_site', { categoryId: 'browser' as const, tool: visibleTool }],
   ])
 
-  const withoutPlugins = helper.listAvailable(registry, createContext('user', false, 'coder', []))
+  const withoutPlugins = helper.listAvailable(registry, createContext('project', false, 'coder', []))
   assert.deepEqual(
     withoutPlugins.map((tool) => tool.name),
     ['show_widget']
@@ -307,7 +310,7 @@ test('ToolRegistryHelper exposes widget tools by default while gating inactive p
 
   const withDocumentAndWidget = helper.listAvailable(
     registry,
-    createContext('user', false, 'coder', ['office-document'])
+    createContext('project', false, 'coder', ['office-document'])
   )
   assert.deepEqual([...withDocumentAndWidget.map((tool) => tool.name)].sort(), [
     'create_word_document',
@@ -316,7 +319,7 @@ test('ToolRegistryHelper exposes widget tools by default while gating inactive p
 
   const withPdfConvert = helper.listAvailable(
     registry,
-    createContext('user', false, 'coder', ['office-pdf-convert'])
+    createContext('project', false, 'coder', ['office-pdf-convert'])
   )
   assert.deepEqual([...withPdfConvert.map((tool) => tool.name)].sort(), [
     'convert_pdf_to_word',
@@ -326,7 +329,7 @@ test('ToolRegistryHelper exposes widget tools by default while gating inactive p
 
   const withFullOffice = helper.listAvailable(
     registry,
-    createContext('user', false, 'coder', ['office'])
+    createContext('project', false, 'coder', ['office'])
   )
   assert.deepEqual([...withFullOffice.map((tool) => tool.name)].sort(), [
     'convert_pdf_to_word',
@@ -341,7 +344,7 @@ test('ToolRegistryHelper exposes widget tools by default while gating inactive p
 
   const allScopeTools = helper.listAvailable(
     registry,
-    createContext('user', false, 'coder', []),
+    createContext('project', false, 'coder', []),
     undefined,
     'all'
   )
@@ -361,7 +364,7 @@ test('ToolRegistryHelper exposes widget tools by default while gating inactive p
 test('ToolRegistryHelper exposes widget tools without a prompt feature gate', () => {
   const helper = new ToolRegistryHelper(DesktopPromptFeaturePolicy)
   const registry = new Map([['show_widget', { categoryId: 'general' as const, tool: visibleTool }]])
-  const context = createContext('user', false, 'coder', [])
+  const context = createContext('project', false, 'coder', [])
   context.codingSession = new CodingSessionTracker(undefined, [])
 
   const visibleTools = helper.listAvailable(registry, context)

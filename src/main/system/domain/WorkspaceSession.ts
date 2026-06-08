@@ -19,10 +19,16 @@ class WorkspaceSessions {
 
   /** 构造系统 overview 中和 workspace/session 相关的部分。 */
   public getOverview(sessionId: string, providers: SystemIntegrationDescriptor[]): SystemOverview {
+    const workspaceRoots = this.workspaceRootService.listRoots(sessionId)
+    const activeRoot = this.workspaceRootService.getActiveRootPath(sessionId)
+    const activeProjectRoot = this.workspaceRootService.getActiveRootKind(sessionId) === 'project'
+      ? activeRoot
+      : null
+
     return {
       providers,
-      workspaceRoots: this.workspaceRootService.listRoots(sessionId),
-      activeWorkspaceRoot: this.workspaceRootService.getActiveRootPath(sessionId),
+      workspaceRoots,
+      activeWorkspaceRoot: activeProjectRoot,
       browserSiteContext: this.workspaceRootService.getBrowserSiteContext(sessionId),
     }
   }
@@ -51,7 +57,7 @@ class WorkspaceSessions {
   public setActiveWorkspaceRoot(
     sessionId: string,
     path: string,
-    scope: SystemWorkspaceRootScope = 'user'
+    scope: SystemWorkspaceRootScope = 'project'
   ): WorkspaceRootEntry[] {
     return scope === 'branch-managed'
       ? this.workspaceRootService.setBranchManagedActiveRoot(sessionId, path)
@@ -64,4 +70,4 @@ class WorkspaceSessions {
   }
 }
 
-export { WorkspaceSessions as SystemWorkspaceSessionFacade,WorkspaceSessions }
+export { WorkspaceSessions as SystemWorkspaceSessionFacade, WorkspaceSessions }

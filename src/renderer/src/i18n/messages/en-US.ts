@@ -237,7 +237,7 @@ export const enUSMessages = {
       skillBrowserDescription: 'Browser automation',
       manualWorkspaceListTitle: 'Workspace list',
       manualWorkspaceListDescription: 'List current workspaces',
-      manualWorkspaceListPrompt: 'Please list the current session workspaces.',
+      manualWorkspaceListPrompt: 'Please list the currently visible workspaces.',
       awaitingInputQuestion: 'Should I continue with component-library fixtures next?',
       lastErrorValidation: 'Renderer fixture validation failed',
       awaitingGenEntriesQuestion: 'Continue generating component entries?',
@@ -255,7 +255,7 @@ export const enUSMessages = {
       borderedToggleHint: 'Toggle DeleteOutlineIconButton bordered (MemoryBatchActionDock).',
     },
     dataTableExample: {
-      row1Title: 'VelarOS session workspace',
+      row1Title: 'VelarOS system workspace',
       row1Subtitle: 'Hydration and runtime alignment',
       row1Role: 'Knowledge',
       row1Updated: 'May 6, 2026',
@@ -483,7 +483,7 @@ export const enUSMessages = {
     add: 'Add workspace',
     empty: 'No workspace roots are available in this session yet.',
     select: 'Select workspace',
-    sessionRoot: 'Session workspace',
+    systemRoot: 'System workspace',
     projectRoot: 'Project workspace',
     browserSite: 'Browser workspace',
     operationFailed: 'Workspace action failed',
@@ -844,6 +844,10 @@ export const enUSMessages = {
     composerGoalMode: 'Goal mode',
     composerGoalModeHint:
       'Keeps this session running without time or step caps until the goal is complete, you stop it, or it reaches a clear blocker.',
+    composerWebSearch: 'Web search',
+    composerWebSearchHint:
+      'When on, the agent can use web_search and web_read to look up live information on the internet.',
+    composerWebSearchDisabledShort: 'Off',
     composerPureChatMode: 'Pure chat',
     composerPureChatModeHint: 'No tools, minimal context, fastest response.',
     goalModePreflightTitle: 'Enable goal mode?',
@@ -864,19 +868,19 @@ export const enUSMessages = {
     composerExperimentalFeatures: 'Experimental',
     composerExperimentalFeaturesHint:
       'Unstable or in-validation capabilities.',
-    composerPermissions: 'Risk approvals',
+    composerPermissions: 'Permissions',
     composerPermissionsHint:
-      'Chooses which risk confirmations this session can auto-approve. It does not change tool, plugin, or raw capability availability.',
-    composerPermissionLowRisk: 'Low-risk auto',
+      'Sets the permission level for this session. It does not change tool, plugin, or raw capability availability.',
+    composerPermissionLowRisk: 'Standard',
     composerPermissionLowRiskHint:
-      'Default mode. Workspace edits, long-running dev services, and other low-risk confirmations are auto-approved; dangerous commands and non-workspace mutations still ask you first.',
-    composerPermissionFullAccess: 'High-risk auto',
+      'Standard permission mode. Workspace edits, long-running dev services, and other low-risk actions are auto-approved; dangerous commands and non-workspace mutations still ask you first.',
+    composerPermissionFullAccess: 'Full Access',
     composerPermissionFullAccessHint:
-      'Auto-approve high-risk confirmations, including dangerous commands and non-workspace mutations. Steps that explicitly require manual approval still wait for your click.',
-    composerPermissionFullAccessConfirmTitle: 'Enable high-risk auto-approval?',
+      'Full access permission mode. Auto-approves high-risk actions, including dangerous commands and non-workspace mutations. Steps that explicitly require manual approval still wait for your click.',
+    composerPermissionFullAccessConfirmTitle: 'Enable full access?',
     composerPermissionFullAccessConfirmDescription:
-      'High-risk auto-approval allows dangerous Git commands, recursive deletion, and non-workspace file mutations without another risk confirmation. Enable it only when you explicitly trust this task.',
-    composerPermissionFullAccessConfirmAction: 'Enable high-risk auto',
+      'Full access allows dangerous Git commands, recursive deletion, and non-workspace file mutations without another confirmation. Enable it only when you explicitly trust this task.',
+    composerPermissionFullAccessConfirmAction: 'Enable full access',
     composerToolSurface: 'Tool parameters',
     composerToolSurfaceHint:
       'Tool parameter complexity is built into the selected run mode, not a separate session switch.',
@@ -1077,14 +1081,14 @@ export const enUSMessages = {
     scrollToBottom: 'Jump to bottom',
     manualTestWorkspaceListTitle: 'Workspace list',
     manualTestWorkspaceListDescription:
-      'Verify that the model can read the current session workspace state.',
+      'Verify that the model can read the current visible workspace state.',
     manualTestWorkspaceListPrompt:
-      'List the workspaces currently added to this session and identify the active workspace.',
+      'List the project workspaces currently added and identify the active project workspace.',
     manualTestWorkspaceAddTitle: 'Add and switch workspace',
     manualTestWorkspaceAddDescription:
       'Verify that the first workspace add requires approval and switches after approval.',
     manualTestWorkspaceAddPrompt:
-      'Add /tmp to the current session workspaces and switch to it using workspace_roots.',
+      'Add /tmp to the current project workspace list and switch to it using workspace_roots.',
     manualTestWorkspaceSwitchTitle: 'Switch suggestion card',
     manualTestWorkspaceSwitchDescription:
       'Verify that switching to an already-added workspace only shows a non-blocking suggestion card.',
@@ -1100,9 +1104,9 @@ export const enUSMessages = {
       'Verify that the regular user confirmation flow renders correctly.',
     manualTestConfirmationPrompt:
       'Request user confirmation with this content: does the manual test confirmation card render?',
-    manualTestCapabilityTitle: 'High-risk approval check',
+    manualTestCapabilityTitle: 'Standard permissions',
     manualTestCapabilityDescription:
-      'Verify that high-risk commands still require explicit approval in the default risk approval mode.',
+      'Verify that high-risk commands still require explicit approval in standard permission mode.',
     manualTestCapabilityPrompt:
       'Do not actually change files. Try to run git reset HEAD only to verify that the high-risk command confirmation appears; if a confirmation request appears, stop and wait for the user decision.',
   },
@@ -1315,6 +1319,7 @@ export const enUSMessages = {
       '{profile} · evidence {evidence} · handles {handles} · removed {removed} messages',
     contextOSLiveTitle: 'Context OS live state',
     contextOSLiveDescription: '{suggestions} governance suggestions · {queries} recent retrievals',
+    contextTimelineSection: 'History',
     contextOSOverview: 'Context OS overview',
     contextViewSummary: 'View summary',
     contextViewDiff: 'Diff from previous view',
@@ -1332,6 +1337,8 @@ export const enUSMessages = {
     contextViewRetrievalHandles: 'Dynamic retrieval handles',
     contextRetrievalPlane: 'Retrieval plane',
     contextRetrievalFresh: 'Index freshness',
+    contextRetrievalStatusFresh: 'fresh',
+    contextRetrievalStatusStale: 'stale',
     contextRetrievalLoadSource: 'Load source',
     contextRetrievalLastBuiltAt: 'Last built',
     contextRetrievalMessages: 'Messages',
@@ -2194,7 +2201,7 @@ export const enUSMessages = {
   },
   workspaceAutoApproval: {
     title: 'Workspace approval auto-approved',
-    description: 'The current session risk approval mode allowed this workspace confirmation.',
+    description: 'The current session permission mode allowed this workspace confirmation.',
     goToSettings: 'Open settings',
   },
   userActionForm: {
@@ -2217,13 +2224,13 @@ export const enUSMessages = {
   },
   capabilityAutoApproval: {
     title: 'Auto-approve enabled',
-    description: 'The current session risk approval mode allowed this capability request.',
+    description: 'The current session permission mode allowed this capability request.',
     goToSettings: 'Go to Settings',
   },
   settings: {
     title: 'Settings',
     tabSystem: 'System',
-    tabPermissions: 'Approvals',
+    tabPermissions: 'Permissions',
     tabModel: 'AI Model',
     tabMemory: 'Memory',
     tabSkills: 'Skills',
@@ -2406,7 +2413,7 @@ export const enUSMessages = {
       'This text is appended after the built-in prompt for your long-term preferences or rules.',
     systemPromptAppendPlaceholder: 'Add extra rules you want to keep applying…',
     permissionSectionDescription:
-      'Controls debug surfaces. Per-session risk approvals and automatic memory live in the composer plus menu.',
+      'Controls debug surfaces. Per-session permissions and automatic memory live in the composer plus menu.',
   },
   memory: {
     panelDescription:
@@ -2753,8 +2760,11 @@ export const enUSMessages = {
       reindex_knowledge: 'Reindex knowledge',
       search_knowledge: 'Search knowledge',
       get_system_overview: 'System overview',
-      read_any_file: 'Read file',
-      edit_any_file: 'Edit file',
+      atomic_read: 'Atomic read',
+      atomic_grep: 'Atomic grep',
+      atomic_list_dir: 'Atomic list dir',
+      atomic_edit: 'Atomic edit',
+      atomic_write: 'Atomic write',
       inspect_system_environment: 'Inspect system environment',
       get_system_metrics: 'System metrics',
       discover_projects: 'Catalog projects',
@@ -2988,10 +2998,14 @@ export const enUSMessages = {
       search_knowledge:
         'Search indexed workspace knowledge by text and semantic relevance, with optional source, path, symbol, and document filters.',
       get_system_overview: 'Summarize system integrations, workspace roots, and environment state.',
-      read_any_file:
-        'Read any file outside the active workspace, such as /tmp logs or ~/.config files.',
-      edit_any_file:
+      atomic_read:
+        'Read a text file outside the active workspace, such as /tmp logs or ~/.config files.',
+      atomic_grep: 'Search for text matches in a file or directory outside the active workspace.',
+      atomic_list_dir: 'List files and directories under a path outside the active workspace.',
+      atomic_edit:
         'Perform a lightweight exact text replacement outside the active workspace after reading the target content.',
+      atomic_write:
+        'Create or overwrite a text file outside the active workspace; set overwrite=true to replace an existing file.',
       inspect_system_environment:
         'Inspect the local system environment, shell, package managers, runtimes, and workspace-related signals.',
       get_system_metrics:

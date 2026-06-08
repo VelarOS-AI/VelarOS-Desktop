@@ -65,7 +65,6 @@ interface RuntimePromptSnapshot {
   browserWorkspaceRoot: Nullable<string>
   browserIntentHint: Nullable<BrowserIntentHint>
   browserAssetSummary: Nullable<BrowserWorkspaceAssetSummary>
-  sessionRoot: Nullable<string>
   activeWorkspaceRoot: Nullable<string>
   activeWorkspaceRootSource: Nullable<string>
   visibleRoots: string[]
@@ -207,7 +206,7 @@ function buildRuntimeToolCapabilityMap(snapshot: RuntimePromptSnapshot): string 
     hasRuntimeToolCategory(snapshot, 'system-control')
   ) {
     lines.push(
-      '4) system command：先确认执行环境；未传 cwd 时默认在本次执行的 host sandbox 根目录运行，不代表项目根；项目内命令优先用 workspace run_command 或显式 cwd。设置 cwd、timeout、maxOutputChars 等预算；长输出先摘要/分页，退出码、stderr 和验证目标要写入证据，再决定重试或修复。'
+      '4) system workspace：System 与 Workspace、Browser 是并列工作空间；未传 cwd 时默认在系统工作区/host sandbox 根目录运行。只有工作重心切到项目时才切换 Workspace；需要跨区执行时优先派发子 Agent，或先切换工作重心。设置 cwd、timeout、maxOutputChars 等预算；长输出先摘要/分页，退出码、stderr 和验证目标要写入证据，再决定重试或修复。'
     )
   }
 
@@ -301,7 +300,7 @@ function buildWorkspaceToolProtocol(snapshot: RuntimePromptSnapshot): string {
 
   if (hasRuntimeTool(snapshot, 'run_command') && hasWorkspaceToolProtocol(snapshot)) {
     lines.push(
-      '- 当前已有工作区工具时，项目文件读写、diff、编辑和项目内命令优先使用 workspace 工具；run_command 只用于系统级诊断、跨工作区探测或 workspace 工具明确不可用的兜底。'
+      '- Workspace 与 System、Browser 是并列工作空间；当前工作重心在项目时，文件读写、diff、编辑和项目内验证都留在 Workspace。需要跨区使用其它空间能力时优先派发子 Agent，或先切换工作重心。'
     )
   }
 
@@ -327,12 +326,12 @@ function buildWorkspaceToolProtocol(snapshot: RuntimePromptSnapshot): string {
 }
 
 /**
- * 判断当前是否在实际项目工作区中（非纯 session 临时目录）。
+ * 判断当前是否在实际项目工作区中。
  * 编码流程、单轮吸吐策略等内容在用户打开项目时就应该可用，而不是等文件修改后才提示。
- * source === 'user' 是用户主动添加项目的明确信号；'session' 是自动创建的临时目录。
+ * source === 'project' 是用户主动添加项目的明确信号；系统工作区是隐藏共享空间，不进入 roots。
  */
 function hasActiveProject(snapshot: RuntimePromptSnapshot): boolean {
-  return snapshot.activeWorkspaceRootSource === 'user'
+  return snapshot.activeWorkspaceRootSource === 'project'
 }
 
 function buildDevWorkbenchWorkflow(): string {
@@ -673,11 +672,10 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       stability: 'dynamic',
       source: 'runtime',
       priority: PromptSegmentPriority.runtime + 1,
-      // 只有用户选择了实际项目（不是纯 session）时才展示工作区信息。
+      // 只有用户选择了实际项目时才展示工作区信息；系统工作区是隐藏共享空间。
       when: () =>
         hasActionCapabilities(snapshot) &&
-        !!snapshot.activeWorkspaceRoot &&
-        snapshot.activeWorkspaceRoot !== snapshot.sessionRoot,
+        hasActiveProject(snapshot),
       render: () =>
         [
           `- 激活工作区：${snapshot.activeWorkspaceRoot} (${snapshot.activeWorkspaceRootSource ?? 'unknown'})`,
@@ -859,9 +857,9 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       priority: PromptSegmentPriority.runtime + 20,
       when: () => hasActionCapabilities(snapshot),
       text: [
-        '文件放置：临时文件、导出稿、一次性脚本和测试产物放 session 工区；项目代码、配置和仓库资产放项目工作区。',
-        'session 工区可直接读写；读取工作区外文件用 read_any_file，普通 workspace 工具必须先进入对应项目工作区。',
-        'workspace 工具绑定当前 active 项目 root；不能在 A 工作区上下文里调用 B 工作区的 workspace 工具，也不能让一次 workspace 编辑事务横跨多个项目 root。',
+        '文件放置：临时文件、导出稿、一次性脚本和测试产物放系统工作区；项目代码、配置和仓库资产放项目工作区。',
+        '工作空间分为项目工作区、浏览器工作区、系统工作区三套并列空间，三者互斥；隐藏共享空间只承载会话载荷、日志和内部工具文件，不作为前端可选工作区呈现。',
+        '系统工具默认在系统工作区运行；需要跨区使用其他空间的工具时，优先派遣子 Agent 到对应空间执行，或在工作重心转移时先切换到目标工作区。',
         '需要读取、执行或修改另一个项目时，先用 workspace_roots 请求进入/切换目标工作区；支持 cwd 的工具也会先触发目标工作区授权/切换，再在该 root 内运行。',
         '跨项目改动按项目分开处理：切到目标 root 后重新读取目标文件，再 prepare/apply；回到另一个项目时再次切换并重新读取。',
         '用户拒绝授权时，追问、跳过该改动或说明无法继续。',

@@ -24,6 +24,7 @@ export interface ChatComposerCapabilities {
   runProfile: boolean
   goalMode: boolean
   pureChat: boolean
+  webSearch: boolean
   workspaceSandbox: boolean
   orchestrator: boolean
   permissions: boolean
@@ -39,6 +40,7 @@ export const FullChatComposerCapabilities: ChatComposerCapabilities = {
   runProfile: true,
   goalMode: true,
   pureChat: true,
+  webSearch: true,
   workspaceSandbox: true,
   orchestrator: true,
   permissions: true,
@@ -149,9 +151,14 @@ export function buildChatPageComposerControl({
         ),
         goalMode: draft.goalMode,
         pureChatMode: draft.pureChatMode,
+        webSearchEnabled: draft.webSearchEnabled,
         workspaceSandboxEnabled: draft.workspaceSandboxEnabled,
         onGoalModeChange: optionalWhen(capabilities.goalMode, composerDraft.setGoalMode),
         onPureChatModeChange: optionalWhen(capabilities.pureChat, composerDraft.setPureChatMode),
+        onWebSearchEnabledChange: optionalWhen(
+          capabilities.webSearch,
+          composerDraft.setWebSearchEnabled
+        ),
         onWorkspaceSandboxEnabledChange: optionalWhen(
           capabilities.workspaceSandbox,
           composerDraft.setWorkspaceSandboxEnabled

@@ -79,10 +79,9 @@ function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): Runtime
     browserWorkspaceRoot: null,
     browserIntentHint: null,
     browserAssetSummary: null,
-    sessionRoot: '/tmp/session',
-    activeWorkspaceRoot: '/tmp/session',
-    activeWorkspaceRootSource: 'session',
-    visibleRoots: ['[session] /tmp/session'],
+    activeWorkspaceRoot: null,
+    activeWorkspaceRootSource: null,
+    visibleRoots: [],
     hiddenRootCount: 0,
     toolCategories: ['general', 'browser'],
     toolSurfaceProfile: 'guided',
@@ -830,9 +829,8 @@ test('createRuntimePromptSegments encourages batched work and final-only validat
     createRuntimePromptSegments(
       createSnapshot({
         toolCategories: ['general', 'workspace-inspect', 'workspace-edit'],
-        sessionRoot: '/tmp/session',
         activeWorkspaceRoot: '/tmp/project',
-        activeWorkspaceRootSource: 'user',
+        activeWorkspaceRootSource: 'project',
         toolCapabilityCategories: [defaultGeneralToolCategory, ...workspaceToolCategories],
         modifiedCount: 2,
         modifiedCountIsAcknowledged: true,
@@ -859,9 +857,8 @@ test('createRuntimePromptSegments keeps low-depth coding status free of verifica
       createSnapshot({
         thinkingDepth: 'fast',
         toolCategories: ['general', 'workspace-inspect', 'workspace-edit'],
-        sessionRoot: '/tmp/session',
         activeWorkspaceRoot: '/tmp/project',
-        activeWorkspaceRootSource: 'user',
+        activeWorkspaceRootSource: 'project',
         modifiedCount: 2,
         verificationStatus: '通过',
       })
@@ -883,9 +880,8 @@ test('createRuntimePromptSegments injects a general execution workflow for codin
       createSnapshot({
         workflowType: 'coding-task',
         toolCategories: ['general', 'workspace-inspect', 'workspace-edit'],
-        sessionRoot: '/tmp/session',
         activeWorkspaceRoot: '/tmp/project',
-        activeWorkspaceRootSource: 'user',
+        activeWorkspaceRootSource: 'project',
         toolCapabilityCategories: [defaultGeneralToolCategory, ...workspaceToolCategories],
       })
     )
@@ -987,9 +983,8 @@ test('createRuntimePromptSegments injects workspace context when a user project 
     createRuntimePromptSegments(
       createSnapshot({
         toolCategories: ['general', 'workspace-inspect', 'workspace-edit'],
-        sessionRoot: '/tmp/session',
         activeWorkspaceRoot: '/tmp/project',
-        activeWorkspaceRootSource: 'user',
+        activeWorkspaceRootSource: 'project',
         modifiedCount: 1,
       })
     )
@@ -1008,9 +1003,8 @@ test('createRuntimePromptSegments omits workspace-roots when active workspace is
     createRuntimePromptSegments(
       createSnapshot({
         toolCategories: ['general', 'workspace-inspect', 'workspace-edit'],
-        sessionRoot: '/tmp/session',
-        activeWorkspaceRoot: '/tmp/session',
-        activeWorkspaceRootSource: 'session',
+        activeWorkspaceRoot: null,
+        activeWorkspaceRootSource: null,
       })
     )
   )
@@ -1026,10 +1020,9 @@ test('createRuntimePromptSegments workspace-roots includes active workspace path
     createRuntimePromptSegments(
       createSnapshot({
         toolCategories: ['general', 'workspace-inspect'],
-        sessionRoot: '/tmp/session',
         activeWorkspaceRoot: '/Users/mac/projects/my-app',
-        activeWorkspaceRootSource: 'user',
-        visibleRoots: ['[user] /Users/mac/projects/my-app', '[session] /tmp/session'],
+        activeWorkspaceRootSource: 'project',
+        visibleRoots: ['[project] /Users/mac/projects/my-app'],
       })
     )
   )
@@ -1039,7 +1032,7 @@ test('createRuntimePromptSegments workspace-roots includes active workspace path
 
   assert.ok(workspaceRoots)
   assert.match(workspaceRoots.text, /\/Users\/mac\/projects\/my-app/)
-  assert.match(workspaceRoots.text, /user/)
+  assert.match(workspaceRoots.text, /project/)
   // session 工区路径不应重复呈现
   assert.doesNotMatch(workspaceRoots.text, /session 工区可通过/)
 })

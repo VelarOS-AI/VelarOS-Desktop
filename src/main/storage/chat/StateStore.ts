@@ -22,13 +22,13 @@ import { asRecord, readStringScalar } from '@velaros/core/utils/unknownJsonRecor
 
 import { storagePathService } from '../core/PathService'
 
-/** v3 会话状态 manifest 文件名（位于 session workspace 根目录）。 */
+/** v3 会话状态 manifest 文件名（位于隐藏系统工作区根目录）。 */
 const ChatSessionStateFileName = 'manifest-v3.json'
 /** manifest  schema 版本；与 renderer 保存的 ChatSessionStateSaveSnapshot.version 对齐。 */
 const SessionStateSchemaVersion = 3
 /** 单 chunk 最多消息条数；影响随机读放大与 manifest.chunks 数量。 */
 const MessageChunkSize = 64
-/** message chunk 文件目录名（相对 session workspace）。 */
+/** message chunk 文件目录名（相对隐藏系统工作区）。 */
 const MessageChunkDirectoryName = 'messages'
 /** 单个 message chunk 文件 schema 版本。 */
 const MessageChunkSchemaVersion = 1
@@ -131,7 +131,7 @@ interface EvidenceLedgerCandidate {
 /**
  * 会话**完整状态**磁盘存储（`schema v3`）。
  *
- * ## 布局（每个 `session workspace`）
+ * ## 布局（每个隐藏系统/共享工作区）
  * ```
  * manifest-v3.json          ← 轻量元数据 + `timeline`/`chunk` 索引
  * messages/{hash(timelineKey)}/
@@ -255,7 +255,7 @@ class ChatStateStore {
   }
 
   /**
-   * 启动/搜索用：扫描所有 session workspace，rehydrate 为 StoredChatSession JSON 字符串。
+   * 启动/搜索用：扫描所有隐藏系统工作区，rehydrate 为 StoredChatSession JSON 字符串。
    * 每条 entry：最近窗口 messages（≤80 条全量，否则尾部 60 条 + messagePaging）。
    */
   public async loadAllSessions(): Promise<ChatSessionStateDiskEntry[]> {
@@ -322,7 +322,7 @@ class ChatStateStore {
     return { activeEntry: null, sessionCount: manifests.length }
   }
 
-  /** 删除整个 session workspace 目录。 */
+  /** 删除整个隐藏系统工作区目录。 */
   public async deleteSession(sessionId: string): Promise<void> {
     await rm(storagePathService.getSessionWorkspaceDir(sessionId), { recursive: true, force: true })
   }
@@ -988,7 +988,7 @@ class ChatStateStore {
     return this.loadManifestFromPath(this.getManifestPath(sessionId))
   }
 
-  /** 从 session workspace 目录读取 manifest（loadAllSessions 扫描用）。 */
+  /** 从隐藏系统工作区目录读取 manifest（loadAllSessions 扫描用）。 */
   private async loadManifestFromDir(sessionDir: string): Promise<Nullable<SessionManifestV3>> {
     return this.loadManifestFromPath(join(sessionDir, ChatSessionStateFileName))
   }
@@ -1307,7 +1307,7 @@ class ChatStateStore {
     return join(storagePathService.getSessionWorkspaceDir(sessionId), ChatSessionStateFileName)
   }
 
-  /** session workspace 下 messages/ chunk 根目录。 */
+  /** 隐藏系统工作区下 messages/ chunk 根目录。 */
   private getMessageChunkDir(sessionDir: string): string {
     return join(sessionDir, MessageChunkDirectoryName)
   }
@@ -1322,7 +1322,7 @@ class ChatStateStore {
     return join(this.getTimelineChunkDir(sessionDir, timelineKey), `${chunkId}.json`)
   }
 
-  /** 所有 session workspace 的父目录（loadAllSessions 扫描用）。 */
+  /** 所有隐藏系统工作区的父目录（loadAllSessions 扫描用）。 */
   private getSessionsBaseDir(): string {
     return join(storagePathService.getRootDir(), StoragePaths.SESSION_WORKSPACE_DIR)
   }

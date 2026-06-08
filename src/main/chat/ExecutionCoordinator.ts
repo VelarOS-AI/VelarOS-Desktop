@@ -173,6 +173,7 @@ class ChatExecutionCoordinator {
           windowId: window.id,
           promptFeatures: resolved.promptFeatures,
           workspaceSandboxEnabled: resolved.workspaceSandboxEnabled,
+          webSearchEnabled: resolved.webSearchEnabled,
           goalMode: resolved.goalMode,
           orchestratorMode,
           thinkingDepth: runProfilePolicy.defaults.thinkingDepth,

@@ -1,7 +1,10 @@
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { XIcon } from '@phosphor-icons/react'
-import type { ReactElement, ReactNode } from 'react'
+import { type ReactElement, type ReactNode, useMemo } from 'react'
+
+import { useIsDarkMode } from '@/hooks/style/useIsDarkMode'
+import { resolveComposerChipTintedForegroundStyle } from '@/utils/style/tintedSurfacePresets'
 
 import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 
@@ -34,6 +37,15 @@ export function ComposerActiveChip({
   showRemoveButton,
 }: ComposerActiveChipProps): ReactElement {
   const canShowRemoveButton = (showRemoveButton ?? !!onRemove) && !!onRemove
+  const isDarkMode = useIsDarkMode()
+  const foregroundStyle = useMemo(
+    () =>
+      resolveComposerChipTintedForegroundStyle(
+        { chipDataPluginId, chipDataSkillId, tone },
+        isDarkMode
+      ),
+    [chipDataPluginId, chipDataSkillId, isDarkMode, tone]
+  )
 
   return (
     <div
@@ -43,6 +55,7 @@ export function ComposerActiveChip({
       data-tone={tone}
       data-removable={canShowRemoveButton ? 'true' : 'false'}
       title={title}
+      style={foregroundStyle}
     >
       <span className={styles.activePluginIcon}>{icon}</span>
       <Text className={styles.activePluginLabel}>{label}</Text>

@@ -23,6 +23,7 @@ interface ComposerDraftState {
   runProfile: RunProfileSelectionId
   goalMode: boolean
   pureChatMode: boolean
+  webSearchEnabled: boolean
   workspaceSandboxEnabled: boolean
   selection: Nullable<ChatInputSelectionRange>
   selectedSkillIds: string[]
@@ -37,6 +38,7 @@ interface ComposerQueuedDraftLike {
   runProfile: RunProfileSelectionId
   goalMode: boolean
   pureChatMode: boolean
+  webSearchEnabled: boolean
   workspaceSandboxEnabled: boolean
   selectedSkillIds: string[]
   value: string
@@ -46,6 +48,7 @@ interface UseChatComposerDraftStateOptions {
   defaultRunProfile: RunProfileSelectionId
   defaultGoalMode: boolean
   defaultPureChatMode: boolean
+  defaultWebSearchEnabled: boolean
   defaultWorkspaceSandboxEnabled: boolean
   enabledSkillIds: string[]
   isAwaitingInput: boolean
@@ -70,6 +73,7 @@ export interface UseChatComposerDraftStateReturn {
   setRunProfile: (profile: RunProfileSelectionId) => void
   setGoalMode: (enabled: boolean) => void
   setPureChatMode: (enabled: boolean) => void
+  setWebSearchEnabled: (enabled: boolean) => void
   setWorkspaceSandboxEnabled: (enabled: boolean) => void
   setSelection: (selection: ChatInputSelectionRange) => void
   setSelectedSkillIds: (selectedSkillIds: string[]) => void
@@ -109,7 +113,7 @@ function normalizeBrowserElementSelections(
 
 function createPureChatExclusiveDraftPatch(): Pick<
   ComposerDraftState,
-  'pureChatMode' | 'orchestratorMode' | 'goalMode' | 'promptFeatures' | 'selectedSkillIds'
+  'pureChatMode' | 'orchestratorMode' | 'goalMode' | 'promptFeatures' | 'selectedSkillIds' | 'webSearchEnabled'
 > {
   return {
     pureChatMode: true,
@@ -117,6 +121,7 @@ function createPureChatExclusiveDraftPatch(): Pick<
     goalMode: false,
     promptFeatures: [],
     selectedSkillIds: [],
+    webSearchEnabled: false,
   }
 }
 
@@ -124,6 +129,7 @@ function createEmptyComposerDraftState(input: {
   runProfile?: RunProfileSelectionId
   goalMode?: boolean
   pureChatMode?: boolean
+  webSearchEnabled?: boolean
   workspaceSandboxEnabled?: boolean
 } = {}): ComposerDraftState {
   const pureChatMode = isTrue(input.pureChatMode)
@@ -138,6 +144,7 @@ function createEmptyComposerDraftState(input: {
     runProfile: input.runProfile ?? DefaultRunProfileSelectionId,
     goalMode: pureChatMode ? false : isTrue(input.goalMode),
     pureChatMode,
+    webSearchEnabled: pureChatMode ? false : input.webSearchEnabled !== false,
     workspaceSandboxEnabled: isTrue(input.workspaceSandboxEnabled),
     selection: null,
     selectedSkillIds: [],
@@ -171,6 +178,7 @@ export function useChatComposerDraftState({
   defaultRunProfile,
   defaultGoalMode,
   defaultPureChatMode,
+  defaultWebSearchEnabled,
   defaultWorkspaceSandboxEnabled,
   enabledSkillIds,
   isAwaitingInput,
@@ -186,11 +194,13 @@ export function useChatComposerDraftState({
         runProfile: defaultRunProfile,
         goalMode: defaultGoalMode,
         pureChatMode: defaultPureChatMode,
+        webSearchEnabled: defaultWebSearchEnabled,
         workspaceSandboxEnabled: defaultWorkspaceSandboxEnabled,
       }),
     [
       defaultGoalMode,
       defaultPureChatMode,
+      defaultWebSearchEnabled,
       defaultRunProfile,
       defaultWorkspaceSandboxEnabled,
       draftsBySession,
@@ -227,7 +237,7 @@ export function useChatComposerDraftState({
         return nextDraftsBySession
       })
     },
-    [defaultGoalMode, defaultRunProfile, defaultWorkspaceSandboxEnabled, sessionId]
+    [defaultGoalMode, defaultRunProfile, defaultWebSearchEnabled, defaultWorkspaceSandboxEnabled, sessionId]
   )
 
   const appendPrompt = useCallback(
@@ -325,6 +335,7 @@ export function useChatComposerDraftState({
           runProfile: item.runProfile,
           goalMode: previous.goalMode || item.goalMode,
           pureChatMode: previous.pureChatMode || item.pureChatMode,
+          webSearchEnabled: previous.webSearchEnabled && item.webSearchEnabled,
           workspaceSandboxEnabled:
             previous.workspaceSandboxEnabled || item.workspaceSandboxEnabled,
           selection: {
@@ -399,6 +410,12 @@ export function useChatComposerDraftState({
     },
     [setDraft]
   )
+  const setWebSearchEnabled = useCallback(
+    (webSearchEnabled: boolean): void => {
+      setDraft(webSearchEnabled ? { webSearchEnabled, pureChatMode: false } : { webSearchEnabled })
+    },
+    [setDraft]
+  )
   const setSelection = useCallback(
     (selection: ChatInputSelectionRange): void => {
       setDraft({ selection })
@@ -465,6 +482,7 @@ export function useChatComposerDraftState({
     setRunProfile,
     setGoalMode,
     setPureChatMode,
+    setWebSearchEnabled,
     setWorkspaceSandboxEnabled,
     setSelection,
     setSelectedSkillIds,

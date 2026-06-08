@@ -76,6 +76,7 @@ export function useDevWorkbenchPageModel({
     setSessionAutoMemoryEnabled,
     setSessionGoalMode,
     setSessionPureChatMode,
+    setSessionWebSearchEnabled,
     setSessionWorkspaceSandboxEnabled,
     setSessionRunProfile,
   } = chatRuntime
@@ -154,6 +155,7 @@ export function useDevWorkbenchPageModel({
     setSessionAutoMemoryEnabled,
     setSessionGoalMode,
     setSessionPureChatMode,
+    setSessionWebSearchEnabled,
     setSessionWorkspaceSandboxEnabled,
     setSessionRunProfile,
     skills: skills.config.entries,

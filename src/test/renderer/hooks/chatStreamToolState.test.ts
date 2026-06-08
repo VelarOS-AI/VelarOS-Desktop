@@ -50,7 +50,7 @@ test('duplicate tool-call starts do not append duplicate blocks', () => {
   assert.equal(secondSession.trace.filter((event) => event.kind === 'tool-start').length, 1)
 })
 
-test('browser context mutation tools refresh session workspace state', () => {
+test('browser context mutation tools refresh workspace state', () => {
   const session = applyToolCallToSession(createSession('session-browser', 1), {
     toolCallId: 'tool-1',
     toolName: 'enter_browser_site',
@@ -66,7 +66,7 @@ test('browser context mutation tools refresh session workspace state', () => {
   assert.equal(nextSession.workspaceVersion, session.workspaceVersion + 1)
 })
 
-test('browser read-only tools do not refresh session workspace state', () => {
+test('browser read-only tools do not refresh workspace state', () => {
   const session = applyToolCallToSession(createSession('session-browser-read', 1), {
     toolCallId: 'tool-1',
     toolName: 'browser_read_file',
@@ -118,7 +118,7 @@ test('tool result evidence is appended to the runtime ledger and trace', () => {
   assert.deepEqual(toolFinish?.evidence, evidence)
 })
 
-test('browser artifact writing tools refresh session workspace state', () => {
+test('browser artifact writing tools refresh workspace state', () => {
   const session = applyToolCallToSession(createSession('session-browser-artifacts', 1), {
     toolCallId: 'tool-1',
     toolName: 'browser_save_page_snapshot',
@@ -134,7 +134,7 @@ test('browser artifact writing tools refresh session workspace state', () => {
   assert.equal(nextSession.workspaceVersion, session.workspaceVersion + 1)
 })
 
-test('workspace file mutation tools refresh session workspace state after changes', () => {
+test('workspace file mutation tools refresh workspace state after changes', () => {
   const session = applyToolCallToSession(createSession('session-workspace-write', 1), {
     toolCallId: 'tool-1',
     toolName: 'velaros_workspace_apply_edit',
@@ -156,7 +156,7 @@ test('workspace file mutation tools refresh session workspace state after change
   assert.equal(nextSession.workspaceVersion, session.workspaceVersion + 1)
 })
 
-test('workspace file dry runs do not refresh session workspace state', () => {
+test('workspace file dry runs do not refresh workspace state', () => {
   const session = applyToolCallToSession(createSession('session-workspace-dry-run', 1), {
     toolCallId: 'tool-1',
     toolName: 'velaros_workspace_prepare_edit',
@@ -205,7 +205,7 @@ test('workspace file mutation tools skip refresh when result is unchanged', () =
   assert.equal(nextSession.workspaceVersion, session.workspaceVersion)
 })
 
-test('successful workspace file moves refresh session workspace state', () => {
+test('successful workspace file moves refresh workspace state', () => {
   const session = applyToolCallToSession(createSession('session-workspace-move', 1), {
     toolCallId: 'tool-1',
     toolName: 'move_file',
@@ -221,7 +221,7 @@ test('successful workspace file moves refresh session workspace state', () => {
   assert.equal(nextSession.workspaceVersion, session.workspaceVersion + 1)
 })
 
-test('office document creation does not refresh session workspace state', () => {
+test('office document creation does not refresh workspace state', () => {
   const session = applyToolCallToSession(createSession('session-office-output', 1), {
     toolCallId: 'tool-1',
     toolName: 'create_word_document',

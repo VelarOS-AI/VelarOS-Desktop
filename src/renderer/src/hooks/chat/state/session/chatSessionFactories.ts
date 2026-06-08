@@ -1,6 +1,7 @@
 import {
   DefaultSessionAutoMemoryEnabled,
   DefaultSessionPermissionApprovalMode,
+  DefaultSessionWebSearchEnabled,
   DefaultSystemConfig,
 } from '@velaros/core/constants/config'
 import { DefaultRunProfileSelectionId } from '@velaros/core/constants/runProfiles'
@@ -151,6 +152,7 @@ export function createSession(
   autoMemoryEnabled: boolean = DefaultSessionAutoMemoryEnabled,
   goalMode: boolean = false,
   workspaceSandboxEnabled: boolean = false,
+  webSearchEnabled: boolean = DefaultSessionWebSearchEnabled,
   pureChatMode: boolean = false
 ): ChatSession {
   const sessionIdentity = {
@@ -165,6 +167,7 @@ export function createSession(
     autoMemoryEnabled,
     goalMode,
     pureChatMode,
+    webSearchEnabled,
     workspaceSandboxEnabled,
     runProfile,
     permissionApprovalMode,
@@ -221,6 +224,7 @@ export interface CreateFreshSessionOptions {
   autoMemoryEnabled?: boolean
   goalMode?: boolean
   pureChatMode?: boolean
+  webSearchEnabled?: boolean
   workspaceSandboxEnabled?: boolean
 }
 
@@ -232,6 +236,7 @@ export function createFreshSession({
   autoMemoryEnabled = DefaultSessionAutoMemoryEnabled,
   goalMode = false,
   pureChatMode = false,
+  webSearchEnabled = DefaultSessionWebSearchEnabled,
   workspaceSandboxEnabled = false,
 }: CreateFreshSessionOptions = {}): ChatSession {
   return createSession(
@@ -247,6 +252,7 @@ export function createFreshSession({
     autoMemoryEnabled,
     goalMode,
     workspaceSandboxEnabled,
+    webSearchEnabled,
     pureChatMode
   )
 }

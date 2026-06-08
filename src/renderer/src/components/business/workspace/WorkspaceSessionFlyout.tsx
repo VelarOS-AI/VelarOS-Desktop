@@ -5,6 +5,7 @@ import { Stack } from '@velaros/ui/primitives/layout/Stack'
 import { type ComponentPropsWithoutRef, type ReactElement, type ReactNode, useState } from 'react'
 import { CaretDownIcon, CaretRightIcon, CheckIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils/style/style.utils'
+import { isProjectWorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
 
 import { areBrowserSiteUrlsEquivalent } from '@utils/browser/browserAddress.utils'
 import { useI18n } from '@/i18n'
@@ -64,19 +65,16 @@ export function WorkspaceSessionFlyout({
     isMutating,
     workspaceRoots,
   } = workspace
-  const projectRoots = workspaceRoots.filter((root) => root.source === 'user')
-  const sessionRoots = workspaceRoots.filter((root) => root.source === 'session')
-  const activeSessionRoot = toNullable(sessionRoots.find((root) => root.active) ?? sessionRoots[0])
+  const projectRoots = workspaceRoots.filter((root) => isProjectWorkspaceRootSource(root.source))
   const hasProjectRoots = !projectRoots.isEmpty
   const hasBrowserSiteUrls = !browserSiteUrls.isEmpty
-  const shouldShowEmptyState = !activeSessionRoot && !hasProjectRoots && !hasBrowserSiteUrls
+  const shouldShowEmptyState = !hasProjectRoots && !hasBrowserSiteUrls
   const isBrowserModeActive = !!activeBrowserSiteContext
-  const workspaceItemCount =
-    (activeSessionRoot ? 1 : 0) + projectRoots.length + browserSiteUrls.length
+  const workspaceItemCount = projectRoots.length + browserSiteUrls.length
   const shouldUseGroupedLayout = workspaceItemCount > FlatWorkspaceMenuMaxItems
   const activeDetailKind: Nullable<WorkspaceDetailKind> = activeBrowserSiteContext
     ? 'browser'
-    : activeRootEntry?.source === 'user'
+    : activeRootEntry
       ? 'project'
       : null
   const selectedDetailItems =
@@ -97,10 +95,7 @@ export function WorkspaceSessionFlyout({
     setOpen(nextOpen)
     setSelectedDetailKind(nextOpen && shouldUseGroupedLayout ? activeDetailKind : null)
   }
-  const shouldShowTriggerLabel =
-    !!activeBrowserSiteContext || activeRootEntry?.source !== 'session'
-  const activeSessionRootSelected =
-    !!activeSessionRoot && !isBrowserModeActive && activeSessionRoot.active
+  const shouldShowTriggerLabel = !!activeBrowserSiteContext || !!activeRootEntry
   const triggerDisplayLabel = activeRootLabel
 
   const trigger = (anchorProps?: ComponentPropsWithoutRef<'button'>): ReactElement => (
@@ -123,7 +118,7 @@ export function WorkspaceSessionFlyout({
       )}
       {!activeBrowserSiteContext && !!activeRootEntry && (
         <span
-          className={`${styles.sourceTag} ${activeRootEntry.source === 'session' ? styles.sourceTagSession : styles.sourceTagProject}`}
+          className={`${styles.sourceTag} ${styles.sourceTagProject}`}
         >
           {getWorkspaceSourceLabel(activeRootEntry, t)}
         </span>
@@ -160,62 +155,8 @@ export function WorkspaceSessionFlyout({
     )
   }
 
-  const renderSessionRootItem = (
-    menu: BusinessCascadingMenuRenderProps
-  ): Nullable<ReactElement> => {
-    if (!activeSessionRoot) return null
-
-    const label = t('workspace.sessionRoot')
-
-    return (
-      <HoverRevealRow<HTMLButtonElement>
-        disabled={isMutating}
-        revealClassName={styles.workspaceHoverPreview}
-        reveal={renderWorkspaceRevealContent({
-          label,
-          selected: activeSessionRootSelected,
-        })}
-      >
-        {(hoverRevealProps) => (
-          <Button
-            {...hoverRevealProps}
-            variant="ghost"
-            size="sm"
-            className={`${menu.classes.item} ${styles.menuItemButton}`}
-            data-selected={optionalWhenLazy(activeSessionRootSelected, () => 'true')}
-            role="menuitem"
-            aria-current={optionalWhenLazy(activeSessionRootSelected, () => 'true')}
-            aria-disabled={activeSessionRootSelected}
-            disabled={isMutating}
-            title={activeSessionRoot.path}
-            onPointerEnter={() => menu.openSubmenu(null)}
-            onFocus={(event) => {
-              hoverRevealProps.onFocus(event)
-              menu.openSubmenu(null)
-            }}
-            onClick={() => {
-              if (activeSessionRootSelected) return
-
-              menu.close()
-              onSelectRoot(activeSessionRoot.path)
-            }}
-          >
-            <span className={`${menu.classes.itemLabel} ${styles.menuItemLabel}`}>
-              {label}
-            </span>
-            {activeSessionRootSelected && (
-              <BusinessCascadingMenuSelectedIndicator menu={menu} size={12} />
-            )}
-          </Button>
-        )}
-      </HoverRevealRow>
-    )
-  }
-
   const renderFlatWorkspaceItems = (menu: BusinessCascadingMenuRenderProps): ReactNode => (
     <>
-      {renderSessionRootItem(menu)}
-
       {projectRoots.map((root) => {
         const selected = !isBrowserModeActive && root.active
         const label = getWorkspaceRootDisplayName(root)
@@ -386,8 +327,6 @@ export function WorkspaceSessionFlyout({
       {(menu) => (
         <>
           <div {...menu.getPrimaryPanelProps({ role: 'menu' })}>
-            {renderSessionRootItem(menu)}
-
             {hasProjectRoots && (
               <Button
                 variant="ghost"

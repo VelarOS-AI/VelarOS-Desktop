@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { isProjectWorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
 
 import { useSessionWorkspace } from '@hooks/workspace/useSessionWorkspace'
 import { useWorkspaceSessionRootSwitcher } from '@hooks/workspace/useWorkspaceSessionRootSwitcher'
@@ -50,7 +51,9 @@ export function useWorkspaceSessionControlViewModel({
     leaveBrowserSite,
   } = useSessionWorkspace(sessionId, refreshKey)
   const allWorkspaceRoots = sortWorkspaceRoots(overview?.workspaceRoots ?? [])
-  const userWorkspaceRoots = allWorkspaceRoots.filter((root) => root.source === 'user')
+  const projectWorkspaceRoots = allWorkspaceRoots.filter((root) =>
+    isProjectWorkspaceRootSource(root.source)
+  )
   const workspaceRoots = allWorkspaceRoots
   const browserSiteContext = toNullable(overview?.browserSiteContext)
   const browserSiteUrls = normalizeBrowserWorkspaceUrls([
@@ -95,7 +98,7 @@ export function useWorkspaceSessionControlViewModel({
   const shouldRenderAddOnly =
     !readOnly &&
     mode === 'add-only' &&
-    userWorkspaceRoots.isEmpty &&
+    projectWorkspaceRoots.isEmpty &&
     !browserSiteContext &&
     browserSiteUrls.length === 0
 

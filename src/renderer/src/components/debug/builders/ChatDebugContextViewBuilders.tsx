@@ -8,7 +8,6 @@ import type {
   ActiveContextGovernanceReport,
   ActiveContextGovernanceSuggestion,
   AppLocale,
-  ChatContextPipelineStageRun,
   ChatContextRetrievalIndexDiagnostics,
   ChatSessionContextView,
 } from '@velaros/core/types'
@@ -16,21 +15,22 @@ import { formatDebugValue } from '@utils/chat/chatTrace.utils'
 import { formatExactNumber } from '@utils/format/numberFormat.utils'
 import { translateMessage } from '@/i18n'
 
+import {
+  ContextOSMetricGrid,
+  type ContextOSMetricItem,
+} from '../context/ContextOSMetricGrid'
+import {
+  formatContextDebugTimestamp,
+  ContextOSPipelineStages,
+} from '../context/ContextOSPipelineStages'
+import { ContextOSRecordCard } from '../context/ContextOSRecordCard'
 import { type DisclosureItem, renderBlocks, renderSection } from '../panel/ChatDebug.shared'
 
+import contextStyles from '@/styles/components/debug/panel/ContextOSPanel.module.css'
 import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
 
 function renderValueBlock(value: any): ReactNode {
-  return <pre className={styles.code}>{formatDebugValue(value)}</pre>
-}
-
-interface ActiveContextGovernanceControls {
-  report?: LooseOptional<ActiveContextGovernanceReport>
-  pendingSuggestionIds?: string[]
-  onDecision?: (
-    suggestion: ActiveContextGovernanceSuggestion,
-    decision: ActiveContextGovernanceDecision
-  ) => void | Promise<any>
+  return <pre className={contextStyles.code}>{formatDebugValue(value)}</pre>
 }
 
 interface ContextViewRestoreControls {
@@ -38,212 +38,54 @@ interface ContextViewRestoreControls {
   onRestore?: (viewId: string) => void | Promise<any>
 }
 
-function formatDebugTimestamp(locale: AppLocale, timestamp: LooseOptional<number>): string {
-  return isFiniteNumber(timestamp)
-    ? new Date(timestamp).toLocaleString(locale)
-    : '-'
-}
-
-function formatScore(value: LooseOptional<number>): string {
-  return isFiniteNumber(value) ? value.toFixed(3) : '-'
-}
-
-function renderMetricGrid(
-  items: Array<{ label: string; value: ReactNode; detail?: LooseOptional<string> }>
-): ReactNode {
-  return (
-    <div className={styles.contextMetricGrid}>
-      {items.map((item) => (
-        <div key={item.label} className={styles.contextMetricCard}>
-          <Text className={styles.contextMetricLabel}>{item.label}</Text>
-          <Text className={styles.contextMetricValue}>{item.value}</Text>
-          {item.detail ? <Text className={styles.contextMetricDetail}>{item.detail}</Text> : null}
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function renderRetrievalScoreStats(
-  scoreStats: ChatContextRetrievalIndexDiagnostics['recentQueries'][number]['scoreStats']
-): ReactNode {
-  const total = scoreStats.buckets.reduce((count, bucket) => count + bucket.count, 0)
-
-  return (
-    <div className={styles.contextScoreBars}>
-      {scoreStats.buckets.map((bucket) => {
-        const percent = total > 0 ? Math.round((bucket.count / total) * 100) : 0
-        return (
-          <div key={bucket.label} className={styles.contextScoreBarRow}>
-            <Text className={styles.contextScoreBarLabel}>{bucket.label}</Text>
-            <div className={styles.contextScoreTrack} aria-hidden>
-              <div className={styles.contextScoreFill} style={{ width: `${percent}%` }} />
-            </div>
-            <Text className={styles.contextScoreBarCount}>{bucket.count}</Text>
-          </div>
-        )
-      })}
-    </div>
-  )
-}
-
-function renderPipelineStageList(stages: ChatContextPipelineStageRun[]): ReactNode {
-  return (
-    <div className={styles.contextStageList}>
-      {stages.map((stage) => {
-        const statusClassName =
-          stage.status === 'completed'
-            ? styles.contextStageCompleted
-            : stage.status === 'skipped'
-              ? styles.contextStageSkipped
-              : styles.contextStagePending
-
-        return (
-          <div key={stage.id} className={`${styles.contextStageRow} ${statusClassName}`}>
-            <span className={styles.contextStageDot} aria-hidden />
-            <div className={styles.contextStageBody}>
-              <Text className={styles.contextStageTitle}>{stage.id}</Text>
-              <Text className={styles.contextStageMeta}>
-                {stage.status}
-                {stage.required ? ' · required' : ' · optional'}
-                {stage.reason ? ` · ${stage.reason}` : ''}
-              </Text>
-            </div>
-          </div>
-        )
-      })}
-    </div>
-  )
-}
-
-function renderRetrievalDiagnostics(
-  retrievalIndexDiagnostics: Nullable<ChatContextRetrievalIndexDiagnostics>,
+function renderRetrievalHandles(
+  contextView: ChatSessionContextView,
   locale: AppLocale
 ): ReactNode {
-  if (!retrievalIndexDiagnostics) return null
-
-  const recentQueries = [...retrievalIndexDiagnostics.recentQueries].slice(-6).reverse()
+  if (contextView.retrievalHandles.isEmpty) {
+    return (
+      <Paragraph spacing="none" className={contextStyles.empty}>
+        {translateMessage(locale, 'debug.noData')}
+      </Paragraph>
+    )
+  }
 
   return (
-    <div className={styles.contextSectionStack}>
-      {renderMetricGrid([
-        {
-          label: translateMessage(locale, 'debug.contextRetrievalFresh'),
-          value: retrievalIndexDiagnostics.fresh ? 'fresh' : 'stale',
-          detail: retrievalIndexDiagnostics.staleReason,
-        },
-        {
-          label: translateMessage(locale, 'debug.contextRetrievalLoadSource'),
-          value: retrievalIndexDiagnostics.lastLoadSource ?? '-',
-          detail:
-            !isPresent(retrievalIndexDiagnostics.lastBuildDurationMs)
-              ? null
-              : `${retrievalIndexDiagnostics.lastBuildDurationMs} ms`,
-        },
-        {
-          label: translateMessage(locale, 'debug.contextRetrievalMessages'),
-          value: retrievalIndexDiagnostics.messageCount,
-        },
-        {
-          label: translateMessage(locale, 'debug.contextRetrievalPayloads'),
-          value: retrievalIndexDiagnostics.toolPayloadCount,
-        },
-        {
-          label: translateMessage(locale, 'debug.contextRetrievalRecentQueries'),
-          value: retrievalIndexDiagnostics.recentQueries.length,
-        },
-        {
-          label: translateMessage(locale, 'debug.contextRetrievalLastBuiltAt'),
-          value: formatDebugTimestamp(locale, retrievalIndexDiagnostics.lastBuiltAt),
-        },
-      ])}
-
-      {recentQueries.length ? (
-        <div className={styles.contextRecordList}>
-          {recentQueries.map((trace) => (
-            <div key={trace.id} className={styles.contextRecordCard}>
-              <div className={styles.contextRecordHeader}>
-                <Text className={styles.contextRecordTitle}>{trace.normalizedQuery}</Text>
-                <Text className={styles.contextRecordBadge}>{trace.kind}</Text>
-              </div>
-              <Text className={styles.contextRecordMeta}>
-                {formatDebugTimestamp(locale, trace.requestedAt)} · matched {trace.matchedCount} ·
-                returned {trace.returnedCount} · top {formatScore(trace.topScore)}
-              </Text>
-              <Text className={styles.contextRecordSummary}>
-                {!trace.matchReasons.isEmpty ? trace.matchReasons.join(', ') : trace.query}
-              </Text>
-              {trace.warning ? (
-                <Text className={styles.contextRecordSummary}>{trace.warning}</Text>
-              ) : null}
-              {renderRetrievalScoreStats(trace.scoreStats)}
-            </div>
-          ))}
-        </div>
-      ) : null}
+    <div className={contextStyles.recordList}>
+      {contextView.retrievalHandles.slice(0, 12).map((handle) => (
+        <ContextOSRecordCard
+          key={handle.id}
+          title={handle.label}
+          badge={handle.kind}
+          meta={`priority ${handle.priority.toFixed(2)} · ${formatExactNumber(locale, handle.estimatedChars)} chars`}
+          summary={handle.summary}
+        />
+      ))}
     </div>
   )
 }
 
 function renderEvidenceCards(contextView: ChatSessionContextView, locale: AppLocale): ReactNode {
-  if (contextView.evidenceLedger.isEmpty) return (
-      <Paragraph spacing="none" className={styles.empty}>
+  if (contextView.evidenceLedger.isEmpty) {
+    return (
+      <Paragraph spacing="none" className={contextStyles.empty}>
         {translateMessage(locale, 'debug.noData')}
       </Paragraph>
     )
+  }
 
   return (
-    <div className={styles.contextRecordList}>
+    <div className={contextStyles.recordList}>
       {contextView.evidenceLedger.slice(0, 12).map((record) => (
-        <div key={record.id} className={styles.contextRecordCard}>
-          <div className={styles.contextRecordHeader}>
-            <Text className={styles.contextRecordTitle}>{record.summary}</Text>
-            <Text className={styles.contextRecordBadge}>{record.importance}</Text>
-          </div>
-          <Text className={styles.contextRecordMeta}>
-            {record.kind} · {record.lifecycle} · {record.freshness ?? 'unknown'}
-          </Text>
-          {record.path ? <Text className={styles.contextRecordPath}>{record.path}</Text> : null}
-          {record.excerpt ? (
-            <pre className={styles.contextRecordExcerpt}>{record.excerpt.truncate(520)}</pre>
-          ) : null}
-        </div>
+        <ContextOSRecordCard
+          key={record.id}
+          title={record.summary}
+          badge={record.importance}
+          meta={`${record.kind} · ${record.lifecycle} · ${record.freshness ?? 'unknown'}`}
+          path={record.path}
+          excerpt={record.excerpt ? record.excerpt.truncate(520) : undefined}
+        />
       ))}
-    </div>
-  )
-}
-
-function renderRetrievalCards(
-  contextView: ChatSessionContextView,
-  locale: AppLocale,
-  retrievalIndexDiagnostics: Nullable<ChatContextRetrievalIndexDiagnostics>
-): ReactNode {
-  const handles = !contextView.retrievalHandles.isEmpty ? (
-    <div className={styles.contextRecordList}>
-      {contextView.retrievalHandles.slice(0, 12).map((handle) => (
-        <div key={handle.id} className={styles.contextRecordCard}>
-          <div className={styles.contextRecordHeader}>
-            <Text className={styles.contextRecordTitle}>{handle.label}</Text>
-            <Text className={styles.contextRecordBadge}>{handle.kind}</Text>
-          </div>
-          <Text className={styles.contextRecordMeta}>
-            priority {handle.priority.toFixed(2)} ·{' '}
-            {formatExactNumber(locale, handle.estimatedChars)} chars
-          </Text>
-          <Text className={styles.contextRecordSummary}>{handle.summary}</Text>
-        </div>
-      ))}
-    </div>
-  ) : (
-    <Paragraph spacing="none" className={styles.empty}>
-      {translateMessage(locale, 'debug.noData')}
-    </Paragraph>
-  )
-
-  return (
-    <div className={styles.contextSectionStack}>
-      {renderRetrievalDiagnostics(retrievalIndexDiagnostics, locale)}
-      {handles}
     </div>
   )
 }
@@ -254,173 +96,57 @@ function renderContextViewVersions(
   locale: AppLocale,
   restoreControls: ContextViewRestoreControls = {}
 ): ReactNode {
-  if (contextViews.isEmpty) return (
-      <Paragraph spacing="none" className={styles.empty}>
+  if (contextViews.isEmpty) {
+    return (
+      <Paragraph spacing="none" className={contextStyles.empty}>
         {translateMessage(locale, 'debug.noData')}
       </Paragraph>
     )
+  }
 
   const activeViewId = restoreControls.activeViewId ?? contextView.id
   const versions = [...contextViews].sort((left, right) => right.createdAt - left.createdAt)
 
   return (
-    <div className={styles.contextRecordList}>
+    <div className={contextStyles.recordList}>
       {versions.map((view) => {
         const isActive = view.id === activeViewId
         const canRestore = !isActive && !!restoreControls.onRestore
         return (
-          <div key={view.id} className={styles.contextRecordCard}>
-            <div className={styles.contextRecordHeader}>
-              <Text className={styles.contextRecordTitle}>{view.id}</Text>
-              <Text className={styles.contextRecordBadge}>
-                {isActive ? translateMessage(locale, 'debug.contextViewActive') : view.trigger}
-              </Text>
-            </div>
-            <Text className={styles.contextRecordMeta}>
-              {formatDebugTimestamp(locale, view.createdAt)} · {view.pipeline.profile} · after{' '}
-              {view.estimatedAfter.percent.toFixed(1)}%
-            </Text>
-            <Text className={styles.contextRecordSummary}>
-              evidence {view.evidenceLedger.length} · handles {view.retrievalHandles.length} ·
-              removed {view.removedMessages} · source {view.sourceMessageCount}
-            </Text>
-            <div className={styles.contextActionRow}>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={!canRestore}
-                onClick={() => {
-                  void restoreControls.onRestore?.(view.id)
-                }}
-              >
-                {isActive
-                  ? translateMessage(locale, 'debug.contextViewActive')
-                  : translateMessage(locale, 'debug.contextViewRestore')}
-              </Button>
-              {!canRestore && !isActive ? (
-                <Text className={styles.contextRecordMeta}>
-                  {translateMessage(locale, 'debug.contextViewRestoreUnavailable')}
-                </Text>
-              ) : null}
-            </div>
-          </div>
+          <ContextOSRecordCard
+            key={view.id}
+            title={view.id}
+            badge={
+              isActive
+                ? translateMessage(locale, 'debug.contextViewActive')
+                : view.trigger
+            }
+            meta={`${formatContextDebugTimestamp(locale, view.createdAt)} · ${view.pipeline.profile} · after ${view.estimatedAfter.percent.toFixed(1)}%`}
+            summary={`evidence ${view.evidenceLedger.length} · handles ${view.retrievalHandles.length} · removed ${view.removedMessages} · source ${view.sourceMessageCount}`}
+            actions={
+              <>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={!canRestore}
+                  onClick={() => {
+                    void restoreControls.onRestore?.(view.id)
+                  }}
+                >
+                  {isActive
+                    ? translateMessage(locale, 'debug.contextViewActive')
+                    : translateMessage(locale, 'debug.contextViewRestore')}
+                </Button>
+                {!canRestore && !isActive ? (
+                  <Text className={contextStyles.recordMeta}>
+                    {translateMessage(locale, 'debug.contextViewRestoreUnavailable')}
+                  </Text>
+                ) : null}
+              </>
+            }
+          />
         )
       })}
-    </div>
-  )
-}
-
-function getGovernanceAcceptLabel(
-  suggestion: ActiveContextGovernanceSuggestion,
-  locale: AppLocale
-): string {
-  switch (suggestion.action) {
-    case 'suggest-archive': {
-      return translateMessage(locale, 'debug.contextGovernanceArchiveSuggestion')
-    }
-    case 'suggest-complete': {
-      return translateMessage(locale, 'debug.contextGovernanceCompleteSuggestion')
-    }
-    default: {
-      return translateMessage(locale, 'debug.contextGovernanceAccept')
-    }
-  }
-}
-
-function renderGovernanceSuggestions(
-  controls: ActiveContextGovernanceControls,
-  locale: AppLocale
-): ReactNode {
-  const report = controls.report
-  if (!report) return (
-      <Paragraph spacing="none" className={styles.empty}>
-        {translateMessage(locale, 'debug.noData')}
-      </Paragraph>
-    )
-
-  const pendingIds = new Set(controls.pendingSuggestionIds ?? [])
-  const actionableSuggestions = report.suggestions.filter(
-    (suggestion) => suggestion.action !== 'keep'
-  )
-
-  return (
-    <div className={styles.contextSectionStack}>
-      {renderMetricGrid([
-        {
-          label: translateMessage(locale, 'debug.contextGovernanceActive'),
-          value: report.activeCount,
-          detail: `${translateMessage(locale, 'debug.contextGovernanceBudget')} ${report.maxActiveArtifacts}`,
-        },
-        {
-          label: translateMessage(locale, 'debug.contextGovernanceCompleted'),
-          value: report.completedCount,
-        },
-        {
-          label: translateMessage(locale, 'debug.contextGovernanceArchived'),
-          value: report.archivedCount,
-        },
-        {
-          label: translateMessage(locale, 'debug.contextGovernanceSuggestions'),
-          value: actionableSuggestions.length,
-          detail: report.summary,
-        },
-      ])}
-
-      {!actionableSuggestions.isEmpty ? (
-        <div className={styles.contextRecordList}>
-          {actionableSuggestions.map((suggestion) => {
-            const isPending = pendingIds.has(suggestion.id)
-            return (
-              <div key={suggestion.id} className={styles.contextRecordCard}>
-                <div className={styles.contextRecordHeader}>
-                  <Text className={styles.contextRecordTitle}>{suggestion.title}</Text>
-                  <Text className={styles.contextRecordBadge}>{suggestion.action}</Text>
-                </div>
-                <Text className={styles.contextRecordMeta}>
-                  {suggestion.kind} · {suggestion.severity} · score {suggestion.score.toFixed(2)}
-                </Text>
-                <Text className={styles.contextRecordSummary}>{suggestion.reason}</Text>
-                <div className={styles.contextActionRow}>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={isPending || !controls.onDecision}
-                    onClick={() => {
-                      void controls.onDecision?.(suggestion, 'accept')
-                    }}
-                  >
-                    {getGovernanceAcceptLabel(suggestion, locale)}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={isPending || !controls.onDecision}
-                    onClick={() => {
-                      void controls.onDecision?.(suggestion, 'ignore')
-                    }}
-                  >
-                    {translateMessage(locale, 'debug.contextGovernanceIgnore')}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={isPending || !controls.onDecision}
-                    onClick={() => {
-                      void controls.onDecision?.(suggestion, 'reject')
-                    }}
-                  >
-                    {translateMessage(locale, 'debug.contextGovernanceReject')}
-                  </Button>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      ) : (
-        <Paragraph spacing="none" className={styles.empty}>
-          {translateMessage(locale, 'debug.contextGovernanceNoSuggestions')}
-        </Paragraph>
-      )}
     </div>
   )
 }
@@ -462,11 +188,13 @@ function buildContextViewDiff(
       .filter((view) => view.id !== contextView.id && view.createdAt < contextView.createdAt)
       .sort((left, right) => right.createdAt - left.createdAt)[0])
 
-  if (!previousView) return {
+  if (!previousView) {
+    return {
       currentViewId: contextView.id,
       previousViewId: null,
       status: 'no-previous-view',
     }
+  }
 
   const currentEvidence = new Set(contextView.evidenceLedger.map((record) => record.id))
   const previousEvidence = new Set(previousView.evidenceLedger.map((record) => record.id))
@@ -496,37 +224,42 @@ function buildContextViewDiff(
   }
 }
 
+function buildOverviewMetrics(
+  contextView: ChatSessionContextView,
+  locale: AppLocale
+): ContextOSMetricItem[] {
+  return [
+    {
+      label: translateMessage(locale, 'debug.contextViewPipeline'),
+      value: contextView.pipeline.profile,
+      detail: `${contextView.pipeline.stages.length} stages`,
+    },
+    {
+      label: translateMessage(locale, 'debug.contextViewEvidenceLedger'),
+      value: contextView.evidenceLedger.length,
+      detail: `${contextView.protectedEvidenceIds.length} pinned`,
+    },
+    {
+      label: translateMessage(locale, 'debug.contextViewRetrievalHandles'),
+      value: contextView.retrievalHandles.length,
+    },
+    {
+      label: translateMessage(locale, 'debug.contextViewDroppedRanges'),
+      value: contextView.droppedRanges.length,
+    },
+  ]
+}
+
 function buildContextViewContent(
   contextView: ChatSessionContextView,
   locale: AppLocale,
   contextViews: ChatSessionContextView[],
-  retrievalIndexDiagnostics: Nullable<ChatContextRetrievalIndexDiagnostics>,
-  governanceControls: ActiveContextGovernanceControls = {},
   restoreControls: ContextViewRestoreControls = {}
 ): ReactNode {
   const blocks = [
     renderSection(
       translateMessage(locale, 'debug.contextOSOverview'),
-      renderMetricGrid([
-        {
-          label: translateMessage(locale, 'debug.contextViewPipeline'),
-          value: contextView.pipeline.profile,
-          detail: `${contextView.pipeline.stages.length} stages`,
-        },
-        {
-          label: translateMessage(locale, 'debug.contextViewEvidenceLedger'),
-          value: contextView.evidenceLedger.length,
-          detail: `${contextView.protectedEvidenceIds.length} pinned`,
-        },
-        {
-          label: translateMessage(locale, 'debug.contextViewRetrievalHandles'),
-          value: contextView.retrievalHandles.length,
-        },
-        {
-          label: translateMessage(locale, 'debug.contextViewDroppedRanges'),
-          value: contextView.droppedRanges.length,
-        },
-      ]),
+      <ContextOSMetricGrid items={buildOverviewMetrics(contextView, locale)} />,
       `${contextView.id}-os-overview`
     ),
     renderSection(
@@ -547,7 +280,7 @@ function buildContextViewContent(
     renderSection(
       translateMessage(locale, 'debug.contextViewPipeline'),
       <div className={styles.contextSectionStack}>
-        {renderPipelineStageList(contextView.pipeline.stages)}
+        <ContextOSPipelineStages stages={contextView.pipeline.stages} />
         {renderValueBlock(contextView.pipeline)}
       </div>,
       `${contextView.id}-pipeline`
@@ -572,7 +305,7 @@ function buildContextViewContent(
       !contextView.droppedRanges.isEmpty ? (
         renderValueBlock(contextView.droppedRanges)
       ) : (
-        <Paragraph spacing="none" className={styles.empty}>
+        <Paragraph spacing="none" className={contextStyles.empty}>
           {translateMessage(locale, 'debug.noData')}
         </Paragraph>
       ),
@@ -583,7 +316,7 @@ function buildContextViewContent(
       !contextView.debugTrace.isEmpty ? (
         renderValueBlock(contextView.debugTrace)
       ) : (
-        <Paragraph spacing="none" className={styles.empty}>
+        <Paragraph spacing="none" className={contextStyles.empty}>
           {translateMessage(locale, 'debug.noData')}
         </Paragraph>
       ),
@@ -595,14 +328,9 @@ function buildContextViewContent(
       `${contextView.id}-evidence`
     ),
     renderSection(
-      translateMessage(locale, 'debug.contextRetrievalPlane'),
-      renderRetrievalCards(contextView, locale, retrievalIndexDiagnostics),
+      translateMessage(locale, 'debug.contextViewRetrievalHandles'),
+      renderRetrievalHandles(contextView, locale),
       `${contextView.id}-handles`
-    ),
-    renderSection(
-      translateMessage(locale, 'debug.contextGovernancePlane'),
-      renderGovernanceSuggestions(governanceControls, locale),
-      `${contextView.id}-governance`
     ),
     renderSection(
       translateMessage(locale, 'debug.contextViewCompactedMessages'),
@@ -658,13 +386,6 @@ function buildContextViewItem(
   contextView: ChatSessionContextView,
   locale: AppLocale,
   contextViews: ChatSessionContextView[] = [],
-  retrievalIndexDiagnostics: Nullable<ChatContextRetrievalIndexDiagnostics> = null,
-  activeContextGovernanceReport: Nullable<ActiveContextGovernanceReport> = null,
-  pendingGovernanceSuggestionIds: string[] = [],
-  onApplyGovernanceDecision?: (
-    suggestion: ActiveContextGovernanceSuggestion,
-    decision: ActiveContextGovernanceDecision
-  ) => void | Promise<any>,
   onRestoreContextView?: (viewId: string) => void | Promise<any>,
   activeContextViewId?: LooseOptional<string>
 ): DisclosureItem {
@@ -674,75 +395,11 @@ function buildContextViewItem(
     tone: 'success',
     title: translateMessage(locale, 'debug.contextViewTitle'),
     description: buildContextViewDescription(contextView, locale),
-    content: buildContextViewContent(
-      contextView,
-      locale,
-      contextViews,
-      retrievalIndexDiagnostics,
-      {
-        report: activeContextGovernanceReport,
-        pendingSuggestionIds: pendingGovernanceSuggestionIds,
-        onDecision: onApplyGovernanceDecision,
-      },
-      {
-        activeViewId: activeContextViewId,
-        onRestore: onRestoreContextView,
-      }
-    ),
-  }
-}
-
-function buildContextOSDiagnosticsItem(
-  locale: AppLocale,
-  retrievalIndexDiagnostics: Nullable<ChatContextRetrievalIndexDiagnostics> = null,
-  activeContextGovernanceReport: Nullable<ActiveContextGovernanceReport> = null,
-  pendingGovernanceSuggestionIds: string[] = [],
-  onApplyGovernanceDecision?: (
-    suggestion: ActiveContextGovernanceSuggestion,
-    decision: ActiveContextGovernanceDecision
-  ) => void | Promise<any>
-): DisclosureItem {
-  const timestamp =
-    activeContextGovernanceReport?.generatedAt ?? retrievalIndexDiagnostics?.builtAt ?? Date.now()
-
-  return {
-    id: `context-os-live-${timestamp}`,
-    timestamp,
-    tone: !activeContextGovernanceReport?.suggestions.isEmpty ? 'warning' : 'neutral',
-    title: translateMessage(locale, 'debug.contextOSLiveTitle'),
-    description: translateMessage(locale, 'debug.contextOSLiveDescription', {
-      suggestions: activeContextGovernanceReport?.suggestions.length ?? 0,
-      queries: retrievalIndexDiagnostics?.recentQueries.length ?? 0,
+    content: buildContextViewContent(contextView, locale, contextViews, {
+      activeViewId: activeContextViewId,
+      onRestore: onRestoreContextView,
     }),
-    content: renderBlocks(
-      [
-        renderSection(
-          translateMessage(locale, 'debug.contextGovernancePlane'),
-          renderGovernanceSuggestions(
-            {
-              report: activeContextGovernanceReport,
-              pendingSuggestionIds: pendingGovernanceSuggestionIds,
-              onDecision: onApplyGovernanceDecision,
-            },
-            locale
-          ),
-          'context-os-live-governance'
-        ),
-        renderSection(
-          translateMessage(locale, 'debug.contextRetrievalIndexDiagnostics'),
-          retrievalIndexDiagnostics ? (
-            renderRetrievalDiagnostics(retrievalIndexDiagnostics, locale)
-          ) : (
-            <Paragraph spacing="none" className={styles.empty}>
-              {translateMessage(locale, 'debug.noData')}
-            </Paragraph>
-          ),
-          'context-os-live-retrieval'
-        ),
-      ],
-      locale
-    ),
   }
 }
 
-export { buildContextOSDiagnosticsItem, buildContextViewDownloadText, buildContextViewItem }
+export { buildContextViewDownloadText, buildContextViewItem }

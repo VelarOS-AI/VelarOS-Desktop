@@ -1,3 +1,4 @@
+import { WorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
 import type { WorkspaceRootEntry } from '@velaros/core/types'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
@@ -58,7 +59,9 @@ function resolveCompactPathFromRoot(path: string, workspaceRoot?: string): Nulla
   const suffix = readCompactPathSuffix(path)
   const normalizedRoot = workspaceRoot?.trim()
 
-  if (!suffix || !normalizedRoot || !platformCompatibility.isAbsolutePathText(normalizedRoot)) return null
+  if (!suffix || !normalizedRoot || !platformCompatibility.isAbsolutePathText(normalizedRoot)) {
+    return null
+  }
 
   const rootSegments = normalizePathForMatch(normalizedRoot).split('/').filter((value) => !!value)
   const suffixSegments = normalizePathForMatch(suffix).split('/').filter((value) => !!value)
@@ -138,7 +141,7 @@ function getRelativePath(path: string, root: string): string {
 }
 
 function getWorkspaceRootName(root: WorkspaceRootEntry): string {
-  return root.source === 'session' ? 'session' : platformCompatibility.getPathTextBaseName(root.path)
+  return platformCompatibility.getPathTextBaseName(root.path)
 }
 
 function formatWorkspacePath(path: string, root: WorkspaceRootEntry): string {
@@ -198,10 +201,14 @@ function formatEmbeddedWorkspacePathsForDisplay(
   text: string,
   workspaceRoots: readonly WorkspaceRootEntry[]
 ): string {
-  const formattedText = getSortedWorkspaceRoots(workspaceRoots).reduce((currentText, root) => getRootTextCandidates(root).reduce(
-      (nextText, rootText) => replaceEmbeddedRoot(nextText, root, rootText),
-      currentText
-    ), text)
+  const formattedText = getSortedWorkspaceRoots(workspaceRoots).reduce(
+    (currentText, root) =>
+      getRootTextCandidates(root).reduce(
+        (nextText, rootText) => replaceEmbeddedRoot(nextText, root, rootText),
+        currentText
+      ),
+    text
+  )
 
   return looksLikeShellCommandText(text)
     ? normalizeShellCommandForDisplay(formattedText)
@@ -226,14 +233,8 @@ export function formatWorkspacePathForDisplay(
     !platformCompatibility.isAbsolutePathText(normalizedPath)
   ) return formatEmbeddedWorkspacePathsForDisplay(normalizedPath, workspaceRoots)
 
-  const sessionRoot = getSortedWorkspaceRoots(workspaceRoots, 'session').find((root) =>
-    isPathInsideRoot(normalizedPath, root.path)
-  )
-
-  if (sessionRoot) return formatWorkspacePath(normalizedPath, sessionRoot)
-
-  const projectRoot = getSortedWorkspaceRoots(workspaceRoots, 'user').find((root) =>
-    isPathInsideRoot(normalizedPath, root.path)
+  const projectRoot = getSortedWorkspaceRoots(workspaceRoots, WorkspaceRootSource.Project).find(
+    (root) => isPathInsideRoot(normalizedPath, root.path)
   )
 
   if (projectRoot) return formatWorkspacePath(normalizedPath, projectRoot)

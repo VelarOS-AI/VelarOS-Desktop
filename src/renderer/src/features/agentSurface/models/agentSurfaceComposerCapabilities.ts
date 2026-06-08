@@ -19,6 +19,7 @@ const MemoryManagerComposerCapabilities: ChatComposerCapabilities = {
   runProfile: false,
   goalMode: false,
   pureChat: false,
+  webSearch: false,
   workspaceSandbox: false,
   orchestrator: false,
   permissions: true,

@@ -35,7 +35,7 @@ interface ResolvedStoredContextPayload {
  *
  * ## 为何存在
  * `Context OS` 内容寻址 `payload`（按 `hash` 去重）在 `runtime` 侧是通用抽象；
- * 桌面端实际落盘在各 `session workspace` 的 `payloads/tools/` `blob` 目录。
+ * 桌面端实际落盘在各隐藏系统/共享工作区的 `payloads/tools/` `blob` 目录。
  * 本适配器做 **`hash` ↔ `ctx-payload:sessionId:hash`** 的双向映射。
  *
  * ## 调用链

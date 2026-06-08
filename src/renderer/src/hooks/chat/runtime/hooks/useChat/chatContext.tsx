@@ -63,6 +63,7 @@ export interface UseChatReturn {
   setSessionGoalMode: (enabled: ChatSession['goalMode']) => void
   setSessionPureChatMode: (enabled: ChatSession['pureChatMode']) => void
   setSessionWorkspaceSandboxEnabled: (enabled: ChatSession['workspaceSandboxEnabled']) => void
+  setSessionWebSearchEnabled: (enabled: ChatSession['webSearchEnabled']) => void
   setSessionPermissionApprovalMode: (mode: ChatSession['permissionApprovalMode']) => void
   setSessionRunProfile: (profile: ChatSession['runProfile']) => void
   setSessionModel: (model: string, defaultModel: string) => void
@@ -126,6 +127,7 @@ type ChatContextSessionSlice = Pick<
   | 'setSessionGoalMode'
   | 'setSessionPureChatMode'
   | 'setSessionWorkspaceSandboxEnabled'
+  | 'setSessionWebSearchEnabled'
   | 'setSessionPermissionApprovalMode'
   | 'setSessionRunProfile'
   | 'setSessionModel'

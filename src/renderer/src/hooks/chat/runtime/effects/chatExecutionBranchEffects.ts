@@ -64,20 +64,20 @@ export async function removeBranchWorktree(input: {
 /**
  * 切换会话活动工作区根。
  *
- * `user` scope（回 `main` 源根）会持久化工作区概览，使 `activeRoot` 写入 `localStorage`；
+ * `project` scope（回 `main` 源根）会持久化工作区概览，使 `activeRoot` 写入 `localStorage`；
  * `branch-managed`（分支 `worktree`）**不**持久化——`worktree` 不在可选 `roots` 内，投影会把 `activeRoot`
  * 写成 `null` 反而清掉 `main` 记录。分支活动根在会话激活时由 `reconcileBranchActiveRoot` 根据 `activeBranchId` 重建。
  */
 export async function setActiveWorkspaceRoot(
   sessionId: string,
   path: string,
-  scope: SystemWorkspaceRootScope = 'user'
+  scope: SystemWorkspaceRootScope = 'project'
 ): Promise<void> {
   try {
     const overview = Result.unwrap(
       await rendererIpc.workspace.setActiveWorkspaceRoot(sessionId, path, scope)
     )
-    if (scope === 'user') {
+    if (scope === 'project') {
       persistSessionWorkspaceOverview(sessionId, overview)
     }
   } catch (error) {

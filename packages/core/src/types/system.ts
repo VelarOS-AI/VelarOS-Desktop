@@ -1,3 +1,4 @@
+import type { WorkspaceRootSource } from '../constants/workspaceSpaces'
 import type { SystemSkillsConfig } from './skill'
 import type { AutoVerificationMode, TeamModelMatrix, ThinkingDepth } from './team'
 import type { ToolCategoryId } from './tool'
@@ -1072,7 +1073,7 @@ export interface WorkspaceRootEntry {
   active: boolean
   exists: boolean
   removable: boolean
-  source: 'user' | 'session'
+  source: WorkspaceRootSource
 }
 
 export interface SystemIntegrationDescriptor {
@@ -1173,8 +1174,8 @@ export interface SystemBrowserSiteRequest extends SystemSessionRequest {
 export interface SystemBrowserScreenshotRequest
   extends SystemSessionRequest, BrowserCaptureScreenshotOptions {}
 
-/** 活动根切换语义：`user` 写入用户 roots；`branch-managed` 仅切 agent 活动根，不污染 roots 列表。 */
-export type SystemWorkspaceRootScope = 'user' | 'branch-managed'
+/** 活动根切换语义：`project` 写入项目 roots；`branch-managed` 仅切 agent 活动根，不污染 roots 列表。 */
+export type SystemWorkspaceRootScope = 'project' | 'branch-managed'
 
 export interface SystemWorkspaceRootMutationRequest extends SystemSessionRequest {
   path: string
@@ -1823,7 +1824,7 @@ export interface SystemEnvironmentInspection {
     pathEntries: string[]
   }
   workspace: {
-    sessionRoot: Nullable<string>
+    systemWorkspaceRoot: Nullable<string>
     activeRoot: Nullable<string>
     configuredRoots: WorkspaceRootEntry[]
     activeConfiguredRoot: Nullable<string>

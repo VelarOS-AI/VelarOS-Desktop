@@ -225,11 +225,11 @@ class WorkspaceAuthorization {
 
     if (isAbsolute(targetPath)) {
       const resolvedTargetPath = resolve(targetPath)
-      const userRoot = args.workspaceRootService.findUserRootForPath(
+      const projectRoot = args.workspaceRootService.findProjectRootForPath(
         args.sessionId,
         resolvedTargetPath
       )
-      return userRoot ?? dirname(resolvedTargetPath)
+      return projectRoot ?? dirname(resolvedTargetPath)
     }
 
     if (!cwd) return targetPath

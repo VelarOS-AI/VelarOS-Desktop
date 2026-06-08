@@ -161,11 +161,10 @@ const globalSearch = defineSystemTool<{
   role: 'inspect',
   summary: '在系统磁盘上搜索路径或文件内容。',
   suitable: [
-      '需要跨工作区、跨用户目录或在未知项目位置搜索文件路径或文本内容。',
-      '需要搜索当前 workspace 工具不可访问的系统路径。',
+      '需要跨目录、跨用户目录或在未知项目位置搜索文件路径或文本内容。',
+      '需要搜索系统路径上的文件或正文。',
     ],
   forbidden: [
-      '不要在当前项目内替代 workspace list/search；已挂载仓库优先用 workspace inspect。',
       '不要省略 rootPath 从用户主目录做大范围搜索，除非用户明确要求。',
     ],
   protocol: [
@@ -231,11 +230,10 @@ const runCommand = defineSystemTool<{
   role: 'execute',
   summary: '在系统 shell 中执行命令。',
   suitable: [
-      '执行系统诊断、跨目录探测、工具安装后检查或不属于当前项目的命令。',
-      '需要在 session 工区或任意绝对 cwd 下运行一次性脚本或查看系统状态。',
+      '执行系统诊断、跨目录探测、工具安装后检查或系统环境命令。',
+      '需要在系统工作区或任意绝对 cwd 下运行一次性脚本或查看系统状态。',
     ],
   forbidden: [
-      '不要用它替代当前项目的构建、测试、lint 或 git 操作；项目内命令优先用 workspace run_command。',
       '不要执行危险写命令、长期服务或重复命令，除非已有用户意图或确认。',
     ],
   protocol: [
@@ -248,7 +246,7 @@ const runCommand = defineSystemTool<{
       '短命令等待返回；长期服务传 background=true 或由策略自动转后台。',
     ],
   examples: [{ command: "git --version", maxOutputChars: 2000 }],
-  notes: ['本工具不会切换 active workspace；cwd 指向其它项目也只是系统命令工作目录。'],
+  notes: ['cwd 只影响本次系统命令，不改变当前工作重心。'],
   schema: z.object({
     command: z.string().min(1).describe(
       parameterDescription({
@@ -263,7 +261,7 @@ const runCommand = defineSystemTool<{
         parameterDescription({
           description: '可选系统工作目录。',
           usage: ['需要指定执行目录时传入。'],
-          notes: ['不会切换 active workspace。'],
+          notes: ['不传时由系统工作区运行时决定默认目录。'],
         })
       ),
     timeoutMs: z

@@ -296,7 +296,7 @@ const browserPaginateExtract = defineBrowserTool<{
   },
 })
 
-/** 页面结构化抽取工具出口。 */
+/** 提取页面可见正文为 plain/markdown/html。 */
 const browserExtractPageContent = defineBrowserTool<{
   format?: 'plain' | 'markdown' | 'html'
   selector?: string

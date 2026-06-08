@@ -69,15 +69,19 @@ test('zh-CN run profile labels use short menu copy', () => {
   assert.equal(readMessage('zh-CN', 'chat.composerRunProfile_expanded'), '实验')
 })
 
-test('composer approval mode copy avoids permission wording', () => {
-  assert.equal(readMessage('zh-CN', 'chat.composerPermissions'), '风险确认')
-  assert.equal(readMessage('en-US', 'chat.composerPermissions'), 'Risk approvals')
-  assert.equal(readMessage('zh-CN', 'chat.composerPermissionLowRisk'), '低风险自动')
-  assert.equal(readMessage('zh-CN', 'chat.composerPermissionFullAccess'), '高风险自动')
+test('composer permission mode copy uses standard permission wording', () => {
+  assert.equal(readMessage('zh-CN', 'chat.composerPermissions'), '权限')
+  assert.equal(readMessage('en-US', 'chat.composerPermissions'), 'Permissions')
+  assert.equal(readMessage('zh-CN', 'chat.composerPermissionLowRisk'), '标准')
+  assert.equal(readMessage('en-US', 'chat.composerPermissionLowRisk'), 'Standard')
+  assert.equal(readMessage('zh-CN', 'chat.composerPermissionFullAccess'), '完全访问')
+  assert.equal(readMessage('en-US', 'chat.composerPermissionFullAccess'), 'Full Access')
   assert.equal(readMessage('zh-CN', 'tools.permissionLabel'), '底层能力')
   assert.equal(readMessage('en-US', 'tools.permissionLabel'), 'Raw capabilities')
-  assert.equal(readMessage('zh-CN', 'chat.manualTestCapabilityTitle'), '高风险确认')
-  assert.equal(readMessage('en-US', 'chat.manualTestCapabilityTitle'), 'High-risk approval check')
+  assert.equal(readMessage('zh-CN', 'chat.manualTestCapabilityTitle'), '标准权限')
+  assert.equal(readMessage('en-US', 'chat.manualTestCapabilityTitle'), 'Standard permissions')
+  assert.equal(readMessage('zh-CN', 'settings.tabPermissions'), '权限')
+  assert.equal(readMessage('en-US', 'settings.tabPermissions'), 'Permissions')
 
   for (const key of [
     'chat.composerPermissions',
@@ -89,7 +93,12 @@ test('composer approval mode copy avoids permission wording', () => {
     'chat.manualTestCapabilityDescription',
     'settings.permissionSectionDescription',
   ] as const satisfies MessageKey[]) {
-    assert.doesNotMatch(readMessage('zh-CN', key), /权限/u)
-    assert.doesNotMatch(readMessage('en-US', key), /permission/i)
+    assert.match(readMessage('zh-CN', key), /权限/u)
+    assert.match(readMessage('en-US', key), /permission/i)
   }
+})
+
+test('workspace source copy names the hidden root as the system workspace', () => {
+  assert.equal(readMessage('zh-CN', 'workspace.systemRoot'), '系统工作区')
+  assert.equal(readMessage('en-US', 'workspace.systemRoot'), 'System workspace')
 })

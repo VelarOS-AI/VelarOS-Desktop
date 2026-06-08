@@ -1,5 +1,5 @@
 /**
- * 聊天页表面：会话工作区载荷和浏览器网页视图表面。
+ * 聊天页表面：系统共享载荷和浏览器网页视图表面。
  *
  *   useChatPageWorkspaceBrowserSlice
  *   ├─ useSessionWorkspace

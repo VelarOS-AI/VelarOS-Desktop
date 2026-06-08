@@ -3,6 +3,7 @@
  * 收敛到少数入口，避免 useChat / sendMessage 各自拼一套顺序。
  */
 import type { SystemOverview } from '@velaros/core/types'
+import { isProjectWorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
 import { rescanChatSessionProjectDiscovery } from '@hooks/chat/runtime/ipc/chatWorkspaceIpcEffects'
 
 import { ensureSessionWorkspaceHydratedWithIpc } from './hydrationIpc'
@@ -19,16 +20,16 @@ export type ActiveChatSessionWorkspaceSyncInput = ChatOutboundWorkspaceDeps
 const projectDiscoveryPreheatKeys = new Map<string, string>()
 
 function buildProjectDiscoveryPreheatKey(overview: SystemOverview): Nullable<string> {
-  const userRoots = overview.workspaceRoots
-    .filter((root) => root.source === 'user' && root.exists)
+  const projectRoots = overview.workspaceRoots
+    .filter((root) => isProjectWorkspaceRootSource(root.source) && root.exists)
     .map((root) => root.path)
     .sort((left, right) => left.localeCompare(right, 'en'))
 
-  if (userRoots.isEmpty) return null
+  if (projectRoots.isEmpty) return null
 
   return JSON.stringify({
     activeRoot: overview.activeWorkspaceRoot,
-    userRoots,
+    projectRoots,
   })
 }
 
@@ -76,7 +77,7 @@ export async function syncWorkspaceForActiveChatSession(
     await input.ensureWorkspacePayloadsHydrated(sessionId)
     await ensureSessionWorkspaceHydratedWithIpc(sessionId)
   } catch (error) {
-    log.debug('同步活动聊天会话工作区失败，保持会话切换流程继续', {
+    log.debug('同步活动聊天工作区失败，保持会话切换流程继续', {
       sessionId,
       error: String(error),
     })

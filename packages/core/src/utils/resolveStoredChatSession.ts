@@ -1,6 +1,7 @@
 import {
   DefaultSessionAutoMemoryEnabled,
   DefaultSessionPermissionApprovalMode,
+  DefaultSessionWebSearchEnabled,
 } from '../constants/config'
 import { DefaultRunProfileSelectionId } from '../constants/runProfiles'
 import {
@@ -54,6 +55,16 @@ function resolveStoredWorkspaceSandboxEnabled(value: unknown): boolean {
   return value
 }
 
+function resolveStoredWebSearchEnabled(value: unknown): boolean {
+  if (!isPresent(value)) return DefaultSessionWebSearchEnabled
+
+  if (!isBoolean(value)) {
+    throw new AppError('VALIDATION', `无效的 StoredChatSession.webSearchEnabled：${String(value)}`)
+  }
+
+  return value
+}
+
 /** 从磁盘 JSON 恢复 session 级强类型字段：缺省用默认，存在但非法则抛 VALIDATION。 */
 function resolveStoredChatSessionFields(stored: Partial<StoredChatSession>) {
   return {
@@ -62,6 +73,7 @@ function resolveStoredChatSessionFields(stored: Partial<StoredChatSession>) {
     goalMode: resolveStoredGoalMode(stored.goalMode),
     pureChatMode: resolveStoredPureChatMode(stored.pureChatMode),
     workspaceSandboxEnabled: resolveStoredWorkspaceSandboxEnabled(stored.workspaceSandboxEnabled),
+    webSearchEnabled: resolveStoredWebSearchEnabled(stored.webSearchEnabled),
     runProfile: resolveRunProfileSelectionId(
       stored.runProfile,
       DefaultRunProfileSelectionId,

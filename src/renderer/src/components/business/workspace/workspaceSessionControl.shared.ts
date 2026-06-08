@@ -31,7 +31,7 @@ export function getWorkspaceLabel(path: string): string {
 }
 
 export function getWorkspaceRootDisplayName(root: WorkspaceRootEntry): string {
-  return root.source === 'session' ? 'session' : getWorkspaceLabel(root.path)
+  return getWorkspaceLabel(root.path)
 }
 
 export function getBrowserWorkspaceLabel(url: string): string {
@@ -42,7 +42,7 @@ export function getWorkspaceSourceLabel(
   root: WorkspaceRootEntry,
   t: (key: MessageKey) => string
 ): string {
-  return root.source === 'session' ? t('workspace.sessionRoot') : t('workspace.projectRoot')
+  return t('workspace.projectRoot')
 }
 
 export function sortWorkspaceRoots(roots: WorkspaceRootEntry[]): WorkspaceRootEntry[] {

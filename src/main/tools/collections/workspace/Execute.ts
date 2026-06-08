@@ -1,5 +1,7 @@
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 
+import { isProjectWorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
+
 import {
   type prepareWorkspaceMutation,
 } from './Helpers'
@@ -26,7 +28,7 @@ export async function shouldPrepareExternalProjectMutation(
   if (isSameOrChild(currentRoot, targetPath)) return false
 
   return (
-    isKnownUserWorkspacePath(ctx, targetPath) || (await isLikelyProjectDirectory(ctx, targetPath))
+    isKnownProjectWorkspacePath(ctx, targetPath) || (await isLikelyProjectDirectory(ctx, targetPath))
   )
 }
 
@@ -34,12 +36,17 @@ export function resolveCommandCwd(ctx: WorkspaceToolContext, cwd: string): strin
   return isAbsolute(cwd) ? resolve(cwd) : resolve(ctx.workspace.getRootPath(), cwd)
 }
 
-export function isKnownUserWorkspacePath(ctx: WorkspaceToolContext, targetPath: string): boolean {
+export function isKnownProjectWorkspacePath(
+  ctx: WorkspaceToolContext,
+  targetPath: string
+): boolean {
   return ctx.system
     .listWorkspaceRoots()
     .some(
       (entry) =>
-        entry.source === 'user' && isString(entry.path) && isSameOrChild(entry.path, targetPath)
+        isProjectWorkspaceRootSource(entry.source) &&
+        isString(entry.path) &&
+        isSameOrChild(entry.path, targetPath)
     )
 }
 

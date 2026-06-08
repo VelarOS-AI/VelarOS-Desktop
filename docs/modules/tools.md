@@ -134,7 +134,7 @@ ToolOS v2 把“能力域”和“权限/审批/插件动作”拆开。核心�
 
 如果最近几轮 planning telemetry 持续出现 schema 预算裁剪，会话级 adaptive governor 会降低下一轮 `toolSchemaBudgetScale`，让工具驻留集更保守。这个 scale 只收缩 ContextOS 分配给工具 schema 的字符预算，不改变 ToolOS 分类状态、权限审批、插件安装状态或 catalog/runtime grant 边界；压力解除后恢复到 `1`。
 
-Workspace 与 Browser 属于互斥运行域。进入 browser site 时，`browser` 分类会自动挂载，并挂起 workspace/system/office/code-intelligence 等本地分类；通过 `workspace_roots` 或其它工作区授权路径切回项目 root 时，会清理 active browser context，卸载 `browser` 分类，并按当前项目 root 恢复 workspace bundle 与进入 browser 前被自动挂起的本地分类。
+Workspace、Browser、System 是三套并列且互斥的运行域。进入 browser site 时，`browser` 分类会自动挂载，并挂起 workspace/system/office/code-intelligence 等本地分类；通过 `workspace_roots` 或其它工作区授权路径切回项目 root 时，会清理 active browser context，卸载 `browser` 分类，并按当前项目 root 恢复 workspace bundle 与进入 browser 前被自动挂起的本地分类。System 工具默认作用于当前系统工作区；需要跨区使用其它空间能力时，优先派发子 Agent，或先切换工作重心。
 
 ### `ToolExecutionPolicy` 单实例化
 

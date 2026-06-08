@@ -15,7 +15,7 @@ export interface SessionWorkspaceChangedRefreshOptions {
   refresh: () => void | Promise<void>
 }
 
-/** 订阅会话工作区水合广播，并触发当前作用域刷新。 */
+/** 订阅工作区水合广播，并触发当前作用域刷新。 */
 export function useSessionWorkspaceChangedRefresh(
   options: SessionWorkspaceChangedRefreshOptions,
 ): void {

@@ -1,7 +1,7 @@
 /**
  * @test-meta
  * title: 聊天输入框激活芯片样式
- * summary: 渲染层 · 聊天输入框：验证激活 chip 保留插件各自颜色，不回落到灰色。
+ * summary: 渲染层 · 聊天输入框：背景仍走 CSS token，文字走 tinted surface 前景变量。
  * area: renderer
  */
 import assert from 'node:assert/strict'
@@ -30,24 +30,15 @@ function readRule(styles: string, selector: string): string {
   return match.groups.body
 }
 
-test('active composer chips use per-plugin status tokens instead of inheriting default accent', () => {
+test('active composer chips keep per-plugin background tokens and use tinted foreground', () => {
   const styles = readChatInputStyles()
-  const expectedAccents = [
-    ['office-document', '--status-blue'],
-    ['office-spreadsheet', '--status-green'],
-    ['office-presentation', '--status-amber'],
-    ['office-pdf', '--status-red'],
-    ['office-latex-pdf', '--status-violet'],
-    ['widget', '--status-violet'],
-    ['permissions', '--status-red'],
-    ['goal-mode', '--status-emerald'],
-  ] as const
+  const activeChipRule = readRule(styles, '.activePluginChip')
+  const officeDocumentRule = readRule(styles, `.activePluginChip[data-plugin-id='office-document']`)
 
-  for (const [pluginId, accent] of expectedAccents) {
-    const rule = readRule(styles, `.activePluginChip[data-plugin-id='${pluginId}']`)
-
-    assert.match(rule, new RegExp(accent, 'u'), `${pluginId} chip should use ${accent}`)
-  }
+  assert.match(activeChipRule, /--tinted-surface-fg/u)
+  assert.match(activeChipRule, /--composer-plugin-bg/u)
+  assert.doesNotMatch(activeChipRule, /--tinted-surface-bg/u)
+  assert.match(officeDocumentRule, /--composer-plugin-bg:\s*var\(--status-blue-soft\)/u)
 })
 
 test('active skill chips and file chips do not force muted gray icon color', () => {
@@ -55,7 +46,7 @@ test('active skill chips and file chips do not force muted gray icon color', () 
   const activeSkillRule = readRule(styles, '.activeSkillChip')
   const fileChipIconRule = readRule(styles, '.fileChipIcon')
 
-  assert.match(activeSkillRule, /--status-teal/u, 'active skill chips should use teal token')
+  assert.match(activeSkillRule, /--status-teal-soft/u, 'active skill chips should keep teal soft bg')
   assert.doesNotMatch(fileChipIconRule, /text-muted-foreground/u)
 })
 

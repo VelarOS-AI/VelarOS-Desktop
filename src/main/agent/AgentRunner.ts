@@ -240,14 +240,14 @@ class AgentRunner {
       // 编码会话追踪器记录本次执行中启用过的工具类别和编码上下文信号。
       // 恢复跨轮次的工具类别授权状态，避免用户每次发消息都要重新批准。
       const approvalRegistryKey = `${surfaceProfile.id}:${sessionId}`
+      const webSearchEnabled = config.webSearchEnabled !== false
       const previousApprovedCategories = this.sessionApprovalRegistry.get(approvalRegistryKey)
       const surfaceRunPolicy = AgentSurfaceRegistry.deriveRunPolicy({
         profile: surfaceProfile,
         hasProjectWorkspace,
         promptFeatures: requestedPromptFeatures,
-        previousApprovedCategories: previousApprovedCategories
-          ? [...previousApprovedCategories]
-          : [],
+        previousApprovedCategories: (previousApprovedCategories ? [...previousApprovedCategories] : [])
+          .filter((categoryId) => webSearchEnabled || categoryId !== 'web'),
         autoMemoryEnabled: config.autoMemoryEnabled ?? true,
       })
       const latestUserText = extractLatestUserTextFromMessages(messages) ?? ''
@@ -263,6 +263,7 @@ class AgentRunner {
         undefined,
         {
           allowedToolCategories: surfaceRunPolicy.allowedToolCategories,
+          deniedToolCategories: webSearchEnabled ? undefined : (['web'] as const),
           memoryAutonomyEnabled: surfaceRunPolicy.memoryAutonomyEnabled,
           thinkingDepth,
           toolSurfaceProfile: loopConfig.toolSurfaceProfile,

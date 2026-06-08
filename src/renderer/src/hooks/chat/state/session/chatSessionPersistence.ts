@@ -842,6 +842,7 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
         goalMode: stored.goalMode,
         pureChatMode: stored.pureChatMode,
         workspaceSandboxEnabled: stored.workspaceSandboxEnabled,
+        webSearchEnabled: stored.webSearchEnabled,
         runProfile: stored.runProfile,
         permissionApprovalMode: stored.permissionApprovalMode,
       }),

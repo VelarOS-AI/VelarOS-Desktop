@@ -236,9 +236,9 @@ test('structured parameter descriptions support enum value explanations', () => 
   const description = renderParameterDescription({
     description: '要执行的工作区 root 管理动作。',
     values: [
-      'list：列出当前会话的 session root 和用户项目 root；不需要 path。',
+      'list：列出当前可见的项目 root；不需要 path。',
       'add：加入一个新的项目 root 并切换过去；必须提供 path。',
-      'remove：移除一个已加入的用户项目 root；必须提供 path。',
+      'remove：移除一个已加入的项目工作区 root；必须提供 path。',
       'switch：切换到已授权或已加入的 root；必须提供 path。',
     ],
     usage: ['根据动作选择是否提供 path。'],
@@ -617,11 +617,13 @@ test('workspace build evidence description owns the forced progressive evidence 
   assert.match(description, /revision/)
 })
 
-test('workspace_roots describes session workspace access without requiring a switch', () => {
+test('workspace_roots leaves cross-space boundary guidance out of the single tool description', () => {
   const description = systemTools.workspace_roots.description
 
-  assert.doesNotMatch(description, /切回 session 工区/)
-  assert.match(description, /session 工区可直接/)
+  assert.doesNotMatch(description, /session 工区|会话工区|系统工作区/u)
+  assert.doesNotMatch(description, /浏览器工作区/u)
+  assert.doesNotMatch(description, /workspace 工具始终绑定/u)
+  assert.doesNotMatch(description, /自动启用工作区工具/u)
 })
 
 test('workspace_roots documents every action enum value on the action parameter', () => {
@@ -1136,14 +1138,14 @@ test('system overview tools include environment inspection and metrics delegates
   assert.equal(metricsCalled, true)
 })
 
-test('edit_any_file performs lightweight exact replacement outside workspace', async () => {
+test('atomic_edit performs lightweight exact replacement outside workspace', async () => {
   const root = await mkdtemp(join(tmpdir(), 'velaros-system-edit-'))
 
   try {
     const targetPath = join(root, 'note.txt')
     await writeFile(targetPath, 'alpha\nbeta\nalpha\n', 'utf8')
 
-    const parsed = systemTools.edit_any_file.schema.safeParse({
+    const parsed = systemTools.atomic_edit.schema.safeParse({
       path: targetPath,
       oldText: 'beta',
       newText: 'gamma',
@@ -1151,7 +1153,7 @@ test('edit_any_file performs lightweight exact replacement outside workspace', a
 
     assert.equal(parsed.success, true)
     assert.equal(
-      systemTools.edit_any_file.schema.safeParse({
+      systemTools.atomic_edit.schema.safeParse({
         path: targetPath,
         oldText: '',
         newText: 'gamma',
@@ -1159,7 +1161,7 @@ test('edit_any_file performs lightweight exact replacement outside workspace', a
       false
     )
     assert.equal(
-      systemTools.edit_any_file.isConcurrencySafe?.({
+      systemTools.atomic_edit.isConcurrencySafe?.({
         path: targetPath,
         oldText: 'beta',
         newText: 'gamma',
@@ -1167,7 +1169,20 @@ test('edit_any_file performs lightweight exact replacement outside workspace', a
       false
     )
 
-    const result = (await systemTools.edit_any_file.execute(parsed.data, null as any)) as {
+    const result = (await systemTools.atomic_edit.execute(parsed.data, {
+      abortSignal: new AbortController().signal,
+      system: {
+        getOverview: () => ({
+          activeWorkspaceRoot: null,
+          workspaceRoots: [],
+          providers: [],
+          browserSiteContext: null,
+        }),
+        listWorkspaceRoots: () => [],
+      },
+      workspace: {},
+      execution: null,
+    } as any)) as {
       path: string
       replacements: number
       beforeBytes: number
@@ -1276,7 +1291,7 @@ test('workspace_roots auto-enables workspace categories after entering a project
         }),
       },
       system: {
-        listWorkspaceRoots: () => [{ path: '/repo', active: true, source: 'user' }],
+        listWorkspaceRoots: () => [{ path: '/repo', active: true, source: 'project' }],
         removeWorkspaceRoot: () => [],
         getOverview: () => ({ activeWorkspaceRoot: '/repo' }),
       },

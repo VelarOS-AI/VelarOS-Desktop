@@ -54,6 +54,7 @@ export interface UseChatPageComposerSurfaceParams {
   setSessionGoalMode: (enabled: ChatSession['goalMode']) => void
   setSessionPureChatMode: (enabled: ChatSession['pureChatMode']) => void
   setSessionWorkspaceSandboxEnabled: (enabled: ChatSession['workspaceSandboxEnabled']) => void
+  setSessionWebSearchEnabled: (enabled: ChatSession['webSearchEnabled']) => void
   setSessionRunProfile: (profile: ChatSession['runProfile']) => void
   skills: AgentSkillConfig[]
   stopStreaming: () => void

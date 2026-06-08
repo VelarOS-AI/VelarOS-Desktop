@@ -118,7 +118,7 @@ test('applyRunProfileToolExposure gives tiny models the kernel and workspace boo
       'velaros_workspace_prepare_edit',
       'velaros_workspace_apply_edit',
       'run_command',
-      'read_any_file',
+      'atomic_read',
     ],
     'tiny',
     {
@@ -145,7 +145,7 @@ test('applyRunProfileToolExposure gives tiny models the kernel and workspace boo
       'browser_click_coordinates',
       'create_word_document',
       'get_plan',
-      'read_any_file',
+      'atomic_read',
       'run_command',
       'show_user_action_cards',
       'switch_run_profile',

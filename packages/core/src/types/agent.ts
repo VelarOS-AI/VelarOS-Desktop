@@ -410,6 +410,8 @@ export interface AgentConfig {
   promptFeatures?: ChatPromptFeatureId[]
   /** 实验能力：主 Agent 在独立 Git worktree 中执行并将变更写回工作区。 */
   workspaceSandboxEnabled?: boolean
+  /** 关闭时禁止启用 web 分类工具（web_search / web_read）。 */
+  webSearchEnabled?: boolean
   goalMode?: boolean
   browserControlMode?: BrowserControlMode
   toolSurfaceProfile?: ToolSurfaceProfileId

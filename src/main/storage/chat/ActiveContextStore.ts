@@ -801,7 +801,7 @@ class ActiveContextStore {
     return `${input.kind}:${scope}:${scope === 'workspace' ? workspaceKey : sessionId}`
   }
 
-  /** session workspace 下 active-context 文件绝对路径。 */
+  /** 隐藏系统工作区下 active-context 文件绝对路径。 */
   private getFilePath(sessionId: string): string {
     return join(
       storagePathService.getSessionWorkspaceDir(sessionId.trim()),

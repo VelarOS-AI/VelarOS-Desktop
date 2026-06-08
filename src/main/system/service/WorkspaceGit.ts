@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs'
+
 import { AppError } from '@velaros/core/error'
 import type {
   AppLocale,
@@ -20,6 +22,10 @@ import type {
   WorkspaceGitRemoteActionOptions,
   WorkspaceRootEntry,
 } from '@velaros/core/types'
+import {
+  isProjectWorkspaceRootSource,
+  WorkspaceRootSource,
+} from '@velaros/core/constants/workspaceSpaces'
 
 import type { ConfigService } from '../../config/Service'
 import { type WorkspaceDomainService, type WorkspaceRootService } from '../../workspace/domain'
@@ -61,7 +67,7 @@ class WorkspaceGitService {
   }
 
   /**
-   * 并行查询当前会话所有已注册用户根目录的版本控制摘要。
+   * 并行查询当前会话所有已注册项目根目录的版本控制摘要。
    * 每个根目录单独兜底，部分失败不影响其他根目录。
    * 活跃摘要从摘要列表中派生，避免重复进程通信。
    */
@@ -69,18 +75,25 @@ class WorkspaceGitService {
     sessionId: string
   ): Promise<SystemWorkspaceGitSummariesResult> {
     const overview = this.systemDomainService.getOverview(sessionId)
-    const userRoots = overview.workspaceRoots.filter((r) => r.source === 'user' && r.exists)
+    const projectRoots = overview.workspaceRoots.filter((r) =>
+      isProjectWorkspaceRootSource(r.source) && r.exists
+    )
+    const activeProjectRoot = this.getActiveExistingProjectWorkspaceRoot(overview)
+    const rootsForSummaries =
+      activeProjectRoot && !projectRoots.some((root) => root.path === activeProjectRoot.path)
+        ? [activeProjectRoot, ...projectRoots]
+        : projectRoots
 
-    if (userRoots.isEmpty) return { summaries: [], activeSummary: null }
+    if (rootsForSummaries.isEmpty) return { summaries: [], activeSummary: null }
 
     const summaries = await Promise.all(
-      userRoots.map((root) => this.getWorkspaceGitSummaryForRoot(sessionId, root.path))
+      rootsForSummaries.map((root) => this.getWorkspaceGitSummaryForRoot(sessionId, root.path))
     )
 
-    const activeUserRootPath = toNullable(this.getActiveExistingUserWorkspaceRoot(overview)?.path)
+    const activeProjectRootPath = toNullable(activeProjectRoot?.path)
 
-    const activeSummary = activeUserRootPath
-      ? toNullable(summaries.find((s) => s.rootPath === activeUserRootPath))
+    const activeSummary = activeProjectRootPath
+      ? toNullable(summaries.find((s) => s.rootPath === activeProjectRootPath))
       : null
 
     return { summaries, activeSummary }
@@ -152,11 +165,11 @@ class WorkspaceGitService {
   /**
    * 获取当前活动工作区 Git 摘要。
    *
-   * 非用户 root、不存在 root 或非 Git 仓库都会返回 repository=false，而不是抛给 UI。
+   * 非项目 root、不存在 root 或非 Git 仓库都会返回 repository=false，而不是抛给 UI。
    */
   public async getWorkspaceGitSummary(sessionId: string): Promise<SystemWorkspaceGitSummary> {
     const overview = this.systemDomainService.getOverview(sessionId)
-    const activeRoot = this.getActiveExistingUserWorkspaceRoot(overview)
+    const activeRoot = this.getActiveExistingProjectWorkspaceRoot(overview)
     const emptyLineStats = {
       additions: 0,
       deletions: 0,
@@ -212,7 +225,7 @@ class WorkspaceGitService {
   public async getWorkspaceGitDiff(
     request: SystemWorkspaceGitDiffRequest
   ): Promise<SystemWorkspaceGitDiffResult> {
-    const activeRoot = this.getActiveUserWorkspaceRoot(
+    const activeRoot = this.getActiveProjectWorkspaceRoot(
       request.sessionId,
       '当前没有可查看 Diff 的 Git 工作区。'
     )
@@ -237,7 +250,7 @@ class WorkspaceGitService {
   public async getWorkspaceGitLog(
     request: SystemWorkspaceGitLogRequest
   ): Promise<SystemWorkspaceGitLogResult> {
-    const activeRoot = this.getActiveUserWorkspaceRoot(
+    const activeRoot = this.getActiveProjectWorkspaceRoot(
       request.sessionId,
       '当前没有可查看日志的 Git 工作区。'
     )
@@ -267,7 +280,7 @@ class WorkspaceGitService {
     message?: string,
     paths?: readonly string[]
   ): Promise<SystemWorkspaceGitCommitResult> {
-    const activeRoot = this.getActiveUserWorkspaceRoot(sessionId, '当前没有可提交的 Git 工作区。')
+    const activeRoot = this.getActiveProjectWorkspaceRoot(sessionId, '当前没有可提交的 Git 工作区。')
     const commitMessage =
       message?.trim() || (await this.commitMessageGenerator.generate(sessionId, locale, paths))
     const commit = await this.workspaceRootService.runWithSessionContext(sessionId, () =>
@@ -285,7 +298,7 @@ class WorkspaceGitService {
   public async getWorkspaceGitCommitMessage(
     request: SystemWorkspaceGitCommitMessageRequest
   ): Promise<SystemWorkspaceGitCommitMessageResult> {
-    const activeRoot = this.getActiveUserWorkspaceRoot(
+    const activeRoot = this.getActiveProjectWorkspaceRoot(
       request.sessionId,
       '当前没有可生成提交信息的 Git 工作区。'
     )
@@ -304,7 +317,7 @@ class WorkspaceGitService {
   public async performWorkspaceGitFileAction(
     request: SystemWorkspaceGitFileActionRequest
   ): Promise<SystemWorkspaceGitFileActionResult> {
-    const activeRoot = this.getActiveUserWorkspaceRoot(
+    const activeRoot = this.getActiveProjectWorkspaceRoot(
       request.sessionId,
       '当前没有可执行文件操作的 Git 工作区。'
     )
@@ -328,7 +341,7 @@ class WorkspaceGitService {
     createBranch = false,
     locale: AppLocale = 'zh-CN'
   ): Promise<SystemWorkspaceGitSwitchBranchResult> {
-    const activeRoot = this.getActiveUserWorkspaceRoot(
+    const activeRoot = this.getActiveProjectWorkspaceRoot(
       sessionId,
       '当前没有可切换分支的 Git 工作区。'
     )
@@ -346,7 +359,7 @@ class WorkspaceGitService {
     sessionId: string,
     branch: string
   ): Promise<SystemWorkspaceGitCreateBranchResult> {
-    const activeRoot = this.getActiveUserWorkspaceRoot(
+    const activeRoot = this.getActiveProjectWorkspaceRoot(
       sessionId,
       '当前没有可创建分支的 Git 工作区。'
     )
@@ -359,7 +372,7 @@ class WorkspaceGitService {
     action: WorkspaceGitRemoteAction,
     options: WorkspaceGitRemoteActionOptions = {}
   ): Promise<SystemWorkspaceGitActionResult> {
-    const activeRoot = this.getActiveUserWorkspaceRoot(
+    const activeRoot = this.getActiveProjectWorkspaceRoot(
       sessionId,
       '当前没有可执行 Git 操作的工作区。'
     )
@@ -390,10 +403,10 @@ class WorkspaceGitService {
     return sshKeyPath ? { sshKeyPath } : {}
   }
 
-  /** 获取当前活动用户工作区；系统/浏览器 root 不能执行普通 Git UI 操作。 */
-  private getActiveUserWorkspaceRoot(sessionId: string, validationMessage: string) {
+  /** 获取当前活动项目工作区；系统/浏览器 root 不能执行普通 Git UI 操作。 */
+  private getActiveProjectWorkspaceRoot(sessionId: string, validationMessage: string) {
     const overview = this.systemDomainService.getOverview(sessionId)
-    const activeRoot = this.getActiveExistingUserWorkspaceRoot(overview)
+    const activeRoot = this.getActiveExistingProjectWorkspaceRoot(overview)
 
     if (!activeRoot) {
       throw new AppError('VALIDATION', validationMessage)
@@ -402,13 +415,27 @@ class WorkspaceGitService {
     return activeRoot
   }
 
-  private getActiveExistingUserWorkspaceRoot(
+  private getActiveExistingProjectWorkspaceRoot(
     overview: SystemOverview
   ): Nullable<WorkspaceRootEntry> {
     const activeRoot =
       overview.workspaceRoots.find((root) => root.path === overview.activeWorkspaceRoot) || null
 
-    return activeRoot?.source === 'user' && activeRoot.exists ? activeRoot : null
+    return activeRoot && isProjectWorkspaceRootSource(activeRoot.source) && activeRoot.exists
+      ? activeRoot
+      : this.createActiveProjectRootEntry(overview.activeWorkspaceRoot)
+  }
+
+  private createActiveProjectRootEntry(path: Nullable<string>): Nullable<WorkspaceRootEntry> {
+    if (!path || !existsSync(path)) return null
+
+    return {
+      path,
+      active: true,
+      exists: true,
+      removable: false,
+      source: WorkspaceRootSource.Project,
+    }
   }
 }
 

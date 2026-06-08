@@ -76,6 +76,7 @@ export function useChatPageComposerDraftQueueSubmission({
   setSessionAutoMemoryEnabled,
   setSessionGoalMode,
   setSessionPureChatMode,
+  setSessionWebSearchEnabled,
   setSessionWorkspaceSandboxEnabled,
   setSessionModelSelection,
   setSessionPermissionApprovalMode,
@@ -122,6 +123,7 @@ export function useChatPageComposerDraftQueueSubmission({
   const composerDraft = useChatComposerDraftState({
     defaultGoalMode: currentSession.goalMode,
     defaultPureChatMode: currentSession.pureChatMode,
+    defaultWebSearchEnabled: currentSession.webSearchEnabled,
     defaultWorkspaceSandboxEnabled: currentSession.workspaceSandboxEnabled,
     defaultRunProfile: currentSession.runProfile,
     enabledSkillIds: composerOptions.enabledSkillIds,
@@ -159,6 +161,12 @@ export function useChatPageComposerDraftQueueSubmission({
     (enabled: typeof draft.workspaceSandboxEnabled) => {
       setSessionWorkspaceSandboxEnabled(enabled)
       composerDraft.setWorkspaceSandboxEnabled(enabled)
+    }
+  )
+  const setComposerWebSearchEnabled = useMemoizedFn(
+    (enabled: typeof draft.webSearchEnabled) => {
+      setSessionWebSearchEnabled(enabled)
+      composerDraft.setWebSearchEnabled(enabled)
     }
   )
 
@@ -248,6 +256,7 @@ export function useChatPageComposerDraftQueueSubmission({
         runProfile: item.runProfile,
         goalMode: item.goalMode,
         pureChatMode: item.pureChatMode,
+        webSearchEnabled: item.pureChatMode ? false : item.webSearchEnabled,
         workspaceSandboxEnabled: canUseExperimentalFeatures ? item.workspaceSandboxEnabled : false,
         selectedSkillIds: item.selectedSkillIds,
         workbenchActionRunId: item.workbenchActionRunId,
@@ -296,6 +305,7 @@ export function useChatPageComposerDraftQueueSubmission({
       setRunProfile: setComposerRunProfile,
       setGoalMode: setComposerGoalMode,
       setPureChatMode: setComposerPureChatMode,
+      setWebSearchEnabled: setComposerWebSearchEnabled,
       setWorkspaceSandboxEnabled: setComposerWorkspaceSandboxEnabled,
     },
     composerOptions,

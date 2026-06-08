@@ -7,6 +7,7 @@ import {
   WorkspaceInternalDirectoryNameSet,
   WorkspaceInternalEntryNameSet,
 } from '@velaros/core/constants/workspaceVisibility'
+import { WorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import type { BrowserSiteContext, WorkspaceRootEntry } from '@velaros/core/types'
 import { getRelativePathInsideRoot, isPathInsideRoot } from '@velaros/core/utils/PathContainmentHelper'
@@ -18,15 +19,15 @@ const log = Log.tag('WorkspaceRootService')
 interface WorkspaceSessionState {
   /** renderer/source 会话 id。 */
   sessionId: string
-  /** 每个会话固定拥有的临时工作区根目录。 */
-  sessionRoot: Nullable<string>
+  /** 每个会话固定拥有的隐藏系统工作区根目录。 */
+  systemWorkspaceRoot: Nullable<string>
   /** 用户显式添加的项目根目录。 */
   roots: string[]
   /** 当前默认项目根，工具和 Workbench 默认从这里解析相对路径。 */
   activeRoot: Nullable<string>
   /**
    * 会话分支 worktree 受管活动根：切非 main 分支时指向独立 worktree，不写入 `roots` 列表，
-   * 避免污染用户工作区根枚举；回到 main 或显式 `setActiveRoot` 时清空。
+   * 避免污染公开项目根枚举；回到 main 或显式 `setActiveRoot` 时清空。
    */
   branchManagedRoot: Nullable<string>
   /** 单次执行临时覆盖的根目录，例如 browser workspace 或显式 root override。 */
@@ -52,7 +53,7 @@ interface ForkWorkspaceSessionContextOptions {
   sandboxRootOverride?: LooseOptional<string>
 }
 
-type WorkspaceRootKind = 'project' | 'session' | 'browser' | 'sandbox' | 'detached'
+type WorkspaceRootKind = 'project' | 'system' | 'browser' | 'sandbox' | 'detached'
 type WorkspaceRootResolutionSource =
   | 'active-root'
   | 'branch-managed-root'
@@ -60,7 +61,7 @@ type WorkspaceRootResolutionSource =
   | 'execution-root-override'
   | 'none'
   | 'sandbox-root'
-  | 'session-root'
+  | 'system-workspace'
 type WorkspaceRootResolutionReason =
   | 'active-root-selected'
   | 'branch-managed-root-selected'
@@ -68,7 +69,7 @@ type WorkspaceRootResolutionReason =
   | 'execution-root-override'
   | 'root-unavailable'
   | 'sandbox-root-override'
-  | 'session-root-fallback'
+  | 'system-workspace-fallback'
 
 interface WorkspaceResolvedRoot {
   path: Nullable<string>
@@ -86,8 +87,8 @@ interface WorkspaceRootResolution {
  * 工作区根上下文服务。
  *
  * 这个类负责会话到工作区根的状态：
- * - 普通聊天有一个会话临时工作区。
- * - 用户可以添加多个项目根目录，并选择活动根目录。
+ * - 每个 session 有一个隐藏系统/共享工作区，用于内部载荷、日志和工具产物。
+ * - 用户可以添加多个项目工作区，并选择活动项目根。
  * - 浏览器模式会把网页相关制品放到独立浏览器工作区。
  * - 异步本地存储让深层存储和辅助器不必层层传会话标识。
  */
@@ -109,7 +110,7 @@ class WorkspaceRootService {
     return this.contextStorage.run(state, callback)
   }
 
-  /** 列出仍有状态的会话 id（含仅有 session workspace 的会话）。 */
+  /** 列出仍有状态的会话 id（含仅有隐藏系统工作区的会话）。 */
   public listSessionIds(): string[] {
     return [...this.sessionStates.keys()]
   }
@@ -181,7 +182,7 @@ class WorkspaceRootService {
     this.notifyWorkspaceRootsChanged()
 
     if (options.activeRootOverride?.trim()) {
-      // 显式 override：作为用户根加入 roots，并清掉继承来的受管根，避免 branchManagedRoot 盖过 override。
+      // 显式 override：作为项目根加入 roots，并清掉继承来的受管根，避免 branchManagedRoot 盖过 override。
       const activeRootOverride = resolve(options.activeRootOverride)
       targetState.branchManagedRoot = null
       targetState.roots = this.mergeRoots(targetState.roots, activeRootOverride)
@@ -258,7 +259,7 @@ class WorkspaceRootService {
     return this.resolveWorkspaceRootStateFromState(this.getCurrentState(sessionId))
   }
 
-  /** 读取 active root；没有 active root 时回退到 session 临时根。 */
+  /** 读取当前公开活动项目 root；没有项目 root 时返回 null。 */
   public getActiveRootPath(sessionId?: string): Nullable<string> {
     return this.resolveWorkspaceRootState(sessionId).activeRoot.path
   }
@@ -268,7 +269,7 @@ class WorkspaceRootService {
     return this.resolveWorkspaceRootState(sessionId).activeRoot.kind
   }
 
-  /** 当前 active root 是否是用户项目 root（不含 session/browser 临时工作区）。 */
+  /** 当前 active root 是否是公开项目 root（不含系统/浏览器/沙箱工作区）。 */
   public hasActiveProjectRoot(sessionId?: string): boolean {
     return this.getActiveRootKind(sessionId) === 'project'
   }
@@ -306,9 +307,9 @@ class WorkspaceRootService {
     return executionRoot
   }
 
-  /** 读取 session 自带的临时工作区根目录。 */
-  public getSessionRootPath(sessionId?: string): Nullable<string> {
-    return this.getCurrentState(sessionId).sessionRoot
+  /** 读取当前会话隐藏系统工作区根目录。 */
+  public getSystemWorkspaceRootPath(sessionId?: string): Nullable<string> {
+    return this.getCurrentState(sessionId).systemWorkspaceRoot
   }
 
   /** 将用户传入的 workspace root/path 解析为绝对路径。 */
@@ -325,7 +326,7 @@ class WorkspaceRootService {
     const state = this.getCurrentState(sessionId)
     const resolvedPath = this.resolveWorkspaceRootPath(sessionId, path)
     const candidates = [
-      ...this.listWorkspaceAuthorizationRoots(state),
+      ...this.listMutationWorkspaceAuthorizationRoots(state),
       ...state.switchAuthorizedRoots,
       ...state.mutationAuthorizedRoots,
     ]
@@ -339,14 +340,14 @@ class WorkspaceRootService {
     return candidates[0] ?? resolvedPath
   }
 
-  /** 判断路径是否位于 session 临时工作区内。 */
-  public isPathInSessionWorkspace(sessionId: string, path: string): boolean {
-    const sessionRoot = this.ensureSessionState(sessionId).sessionRoot
-    return !!sessionRoot && this.isSameOrChild(sessionRoot, resolve(path))
+  /** 判断路径是否位于隐藏系统工作区内。 */
+  public isPathInSystemWorkspace(sessionId: string, path: string): boolean {
+    const systemWorkspaceRoot = this.ensureSessionState(sessionId).systemWorkspaceRoot
+    return !!systemWorkspaceRoot && this.isSameOrChild(systemWorkspaceRoot, resolve(path))
   }
 
-  /** 找到覆盖某路径的最具体用户项目 root。 */
-  public findUserRootForPath(sessionId: string, path: string): Nullable<string> {
+  /** 找到覆盖某路径的最具体项目 root。 */
+  public findProjectRootForPath(sessionId: string, path: string): Nullable<string> {
     const state = this.ensureSessionState(sessionId)
     const resolvedPath = resolve(path)
     return (
@@ -358,24 +359,21 @@ class WorkspaceRootService {
     )
   }
 
-  /** 判断路径是否位于用户项目 root 内。 */
-  public isPathInUserWorkspace(sessionId: string, path: string): boolean {
-    return !!this.findUserRootForPath(sessionId, path)
+  /** 判断路径是否位于项目工作区内。 */
+  public isPathInProjectWorkspace(sessionId: string, path: string): boolean {
+    return !!this.findProjectRootForPath(sessionId, path)
   }
 
-  /** 判断当前 session 是否已有用户添加的 root（不含 session root）。 */
-  public hasUserRoot(sessionId: string): boolean {
+  /** 判断当前 session 是否已有项目 root。 */
+  public hasProjectRoot(sessionId: string): boolean {
     return !this.ensureSessionState(sessionId).roots.isEmpty
   }
 
-  /** 判断路径是否已经作为当前 session 的工作区 root 加入。 */
+  /** 判断路径是否已经作为当前 session 的公开项目工作区 root 加入。 */
   public isWorkspaceRootRegistered(sessionId: string, path: string): boolean {
     const state = this.ensureSessionState(sessionId)
     const resolvedPath = resolve(path)
-    return (
-      (!!state.sessionRoot && resolve(state.sessionRoot) === resolvedPath) ||
-      state.roots.some((rootPath) => resolve(rootPath) === resolvedPath)
-    )
+    return state.roots.some((rootPath) => resolve(rootPath) === resolvedPath)
   }
 
   /** 判断是否允许切换到某个路径。 */
@@ -383,7 +381,10 @@ class WorkspaceRootService {
     const state = this.ensureSessionState(sessionId)
     const resolvedPath = resolve(path)
     return (
-      this.hasWorkspaceAuthorizationInRoots(state, resolvedPath) ||
+      this.hasWorkspaceAuthorizationInRoots(
+        this.listProjectWorkspaceAuthorizationRoots(state),
+        resolvedPath
+      ) ||
       state.switchAuthorizedRoots.some((rootPath) => this.isSameOrChild(rootPath, resolvedPath))
     )
   }
@@ -399,7 +400,10 @@ class WorkspaceRootService {
     const state = this.ensureSessionState(sessionId)
     const resolvedPath = resolve(path)
     return (
-      this.hasWorkspaceAuthorizationInRoots(state, resolvedPath) ||
+      this.hasWorkspaceAuthorizationInRoots(
+        this.listMutationWorkspaceAuthorizationRoots(state),
+        resolvedPath
+      ) ||
       state.mutationAuthorizedRoots.some((rootPath) => this.isSameOrChild(rootPath, resolvedPath))
     )
   }
@@ -416,35 +420,19 @@ class WorkspaceRootService {
     return false
   }
 
-  /** 列出 session root 和用户添加的 roots，并标注 active/removable/existence。 */
+  /** 列出公开项目 roots，并标注 active/removable/existence。隐藏 shared space 不在此公开。 */
   public listRoots(sessionId?: string): WorkspaceRootEntry[] {
     const state = this.getCurrentState(sessionId)
     const explicitRoots = state.roots.map((path) => resolve(path))
-    const sessionRoot = state.sessionRoot ? resolve(state.sessionRoot) : null
-    const activeRoot = state.activeRoot ?? sessionRoot
-    const entries: WorkspaceRootEntry[] = []
+    const activeRoot = state.activeRoot ? resolve(state.activeRoot) : null
 
-    if (sessionRoot) {
-      entries.push({
-        path: sessionRoot,
-        active: sessionRoot === activeRoot,
-        exists: existsSync(sessionRoot),
-        removable: false,
-        source: 'session' as const,
-      })
-    }
-
-    entries.push(
-      ...explicitRoots.map((path) => ({
-        path,
-        active: path === activeRoot,
-        exists: existsSync(path),
-        removable: true,
-        source: 'user' as const,
-      }))
-    )
-
-    return entries
+    return explicitRoots.map((path) => ({
+      path,
+      active: path === activeRoot,
+      exists: existsSync(path),
+      removable: true,
+      source: WorkspaceRootSource.Project,
+    }))
   }
 
   /** 添加 root 并设为 active，同时写入切换/修改授权。 */
@@ -460,7 +448,7 @@ class WorkspaceRootService {
     return roots
   }
 
-  /** 移除用户添加的 root；如果它正处于 active，则回退到下一个 root 或 session root。 */
+  /** 移除公开项目 root；如果它正处于 active，则回退到下一个项目 root。 */
   public removeRoot(sessionId: string, path: string): WorkspaceRootEntry[] {
     const state = this.ensureSessionState(sessionId)
     const resolvedPath = resolve(path)
@@ -468,7 +456,7 @@ class WorkspaceRootService {
     this.revokeWorkspaceAuthorizationScope(state, resolvedPath)
 
     if (state.activeRoot === resolvedPath) {
-      state.activeRoot = state.roots[0] ?? state.sessionRoot
+      state.activeRoot = state.roots[0] ?? null
       state.browserSiteContext = null
     }
 
@@ -505,14 +493,6 @@ class WorkspaceRootService {
       this.revokeManagedRootAuthorization(state, resolve(state.branchManagedRoot))
       state.branchManagedRoot = null
     }
-    if (state.sessionRoot && resolvedPath === state.sessionRoot) {
-      state.activeRoot = state.sessionRoot
-      state.browserSiteContext = null
-      const roots = this.listRoots(sessionId)
-      this.notifyWorkspaceRootsChanged()
-      return roots
-    }
-
     this.assertRootPathIsSelectable(state, resolvedPath)
     state.roots = this.mergeRoots(state.roots, resolvedPath)
     state.activeRoot = resolvedPath
@@ -565,14 +545,14 @@ class WorkspaceRootService {
     return this.createDetachedState()
   }
 
-  /** 确保 session 状态存在；普通 session 只默认拥有应用管理的临时工作区。 */
+  /** 确保 session 状态存在；普通 session 只默认拥有应用管理的隐藏系统工作区。 */
   private ensureSessionState(sessionId: string): WorkspaceSessionState {
     const existingState = this.sessionStates.get(sessionId)
     if (existingState) return existingState
 
     const nextState: WorkspaceSessionState = {
       sessionId,
-      sessionRoot: storagePathService.getSessionWorkspaceDir(sessionId),
+      systemWorkspaceRoot: storagePathService.getSessionWorkspaceDir(sessionId),
       roots: [],
       activeRoot: null,
       branchManagedRoot: null,
@@ -582,7 +562,7 @@ class WorkspaceRootService {
       switchAuthorizedRoots: [],
       mutationAuthorizedRoots: [],
     }
-    // sessionRoot 是本应用管理的临时工作区，适合存放浏览器/工具生成的文件。
+    // systemWorkspaceRoot 复用旧会话目录，作为隐藏 shared space 存放载荷、日志和内部工具文件。
     this.sessionStates.set(sessionId, nextState)
     return nextState
   }
@@ -591,7 +571,7 @@ class WorkspaceRootService {
   private createDetachedState(): WorkspaceSessionState {
     return {
       sessionId: 'detached',
-      sessionRoot: null,
+      systemWorkspaceRoot: null,
       roots: [],
       activeRoot: null,
       branchManagedRoot: null,
@@ -615,9 +595,8 @@ class WorkspaceRootService {
    * 注册 root 与执行期 root 是授权事实来源，`switch/mutationAuthorizedRoots`
    * 只保存额外授权范围，避免 removeRoot 后残留重复状态。
    */
-  private listWorkspaceAuthorizationRoots(state: WorkspaceSessionState): string[] {
+  private listProjectWorkspaceAuthorizationRoots(state: WorkspaceSessionState): string[] {
     return [
-      state.sessionRoot,
       ...state.roots,
       state.branchManagedRoot,
       state.executionRootOverride,
@@ -628,11 +607,21 @@ class WorkspaceRootService {
       .filter((rootPath, index, allRoots) => allRoots.indexOf(rootPath) === index)
   }
 
+  private listMutationWorkspaceAuthorizationRoots(state: WorkspaceSessionState): string[] {
+    return [
+      state.systemWorkspaceRoot,
+      ...this.listProjectWorkspaceAuthorizationRoots(state),
+    ]
+      .filter((rootPath): rootPath is string => !!rootPath)
+      .map((rootPath) => resolve(rootPath))
+      .filter((rootPath, index, allRoots) => allRoots.indexOf(rootPath) === index)
+  }
+
   private hasWorkspaceAuthorizationInRoots(
-    state: WorkspaceSessionState,
+    rootPaths: string[],
     resolvedPath: string
   ): boolean {
-    return this.listWorkspaceAuthorizationRoots(state).some((rootPath) =>
+    return rootPaths.some((rootPath) =>
       this.isSameOrChild(rootPath, resolvedPath)
     )
   }
@@ -670,12 +659,16 @@ class WorkspaceRootService {
     )
   }
 
-  /** 防止用户把 session 内部隐藏目录当作普通项目 root 选择。 */
+  /** 防止用户把隐藏系统工作区或其内部目录当作普通项目 root 选择。 */
   private assertRootPathIsSelectable(state: WorkspaceSessionState, resolvedPath: string): void {
-    if (!state.sessionRoot) return
+    if (!state.systemWorkspaceRoot) return
 
-    const relativePath = getRelativePathInsideRoot(state.sessionRoot, resolvedPath)
-    if (!relativePath || relativePath === '.') return
+    const relativePath = getRelativePathInsideRoot(state.systemWorkspaceRoot, resolvedPath)
+    if (!relativePath) return
+
+    if (relativePath === '.') {
+      throw new AppError('PERMISSION', '隐藏系统工作区不能作为项目工作区加入。')
+    }
 
     const segments = relativePath.split(sep).filter(Boolean)
     if (
@@ -693,7 +686,7 @@ class WorkspaceRootService {
     return isPathInsideRoot(parentPath, childPath)
   }
 
-  /** 按持久状态判断 root 来源，避免把 session/browser 临时目录当成项目。 */
+  /** 按持久状态判断 root 来源，避免把系统/浏览器/沙箱目录当成项目。 */
   private classifyRootKind(state: WorkspaceSessionState, path: Nullable<string>): WorkspaceRootKind {
     if (!path) return 'detached'
 
@@ -715,7 +708,10 @@ class WorkspaceRootService {
       this.isSameOrChild(state.branchManagedRoot, resolvedPath)
     ) return 'project'
 
-    if (state.sessionRoot && this.isSameOrChild(state.sessionRoot, resolvedPath)) return 'session'
+    if (
+      state.systemWorkspaceRoot &&
+      this.isSameOrChild(state.systemWorkspaceRoot, resolvedPath)
+    ) return 'system'
 
     return 'detached'
   }
@@ -742,13 +738,6 @@ class WorkspaceRootService {
         state.activeRoot,
         'active-root',
         'active-root-selected'
-      )
-
-    if (state.sessionRoot) return this.createResolvedRoot(
-        state,
-        state.sessionRoot,
-        'session-root',
-        'session-root-fallback'
       )
 
     return this.createResolvedRoot(state, null, 'none', 'root-unavailable')
@@ -778,7 +767,17 @@ class WorkspaceRootService {
       )
     }
 
-    return this.resolveActiveWorkspaceRoot(state)
+    const activeRoot = this.resolveActiveWorkspaceRoot(state)
+    if (activeRoot.path) return activeRoot
+
+    if (state.systemWorkspaceRoot) return this.createResolvedRoot(
+        state,
+        state.systemWorkspaceRoot,
+        'system-workspace',
+        'system-workspace-fallback'
+      )
+
+    return activeRoot
   }
 
   private createResolvedRoot(

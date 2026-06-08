@@ -20,6 +20,7 @@ interface ComposerDraftSlice {
   runProfile: RunProfileSelectionId
   goalMode: boolean
   pureChatMode: boolean
+  webSearchEnabled: boolean
   workspaceSandboxEnabled: boolean
   selectedSkillIds: readonly string[]
 }
@@ -44,6 +45,7 @@ interface QueuedComposerDraftsLike {
     runProfile: RunProfileSelectionId
     goalMode: boolean
     pureChatMode: boolean
+    webSearchEnabled: boolean
     workspaceSandboxEnabled: boolean
     selectedSkillIds: readonly string[]
     workbenchActionRunId: Nullable<string>
@@ -70,6 +72,7 @@ interface SubmitComposerDraftFn {
     runProfile: RunProfileSelectionId
     goalMode: boolean
     pureChatMode: boolean
+    webSearchEnabled: boolean
     workspaceSandboxEnabled: boolean
     selectedSkillIds: readonly string[]
     workbenchActionRunId: Nullable<string>
@@ -126,6 +129,7 @@ export function useChatPageComposerDraftInteractions({
           runProfile: draft.runProfile,
           goalMode: draft.goalMode,
           pureChatMode: draft.pureChatMode,
+          webSearchEnabled: draft.pureChatMode ? false : draft.webSearchEnabled,
           workspaceSandboxEnabled: canUseExperimentalFeatures ? draft.workspaceSandboxEnabled : false,
           selectedSkillIds: draft.selectedSkillIds,
           workbenchActionRunId: workbenchActionBridge.pendingActionRunId,
@@ -151,6 +155,7 @@ export function useChatPageComposerDraftInteractions({
         runProfile: draft.runProfile,
         goalMode: draft.goalMode,
         pureChatMode: draft.pureChatMode,
+        webSearchEnabled: draft.pureChatMode ? false : draft.webSearchEnabled,
         workspaceSandboxEnabled: canUseExperimentalFeatures ? draft.workspaceSandboxEnabled : false,
         selectedSkillIds: draft.selectedSkillIds,
         workbenchActionRunId: workbenchActionBridge.pendingActionRunId,
@@ -201,6 +206,7 @@ export function useChatPageComposerDraftInteractions({
       runProfile: item.runProfile,
       goalMode: item.goalMode,
       pureChatMode: item.pureChatMode,
+      webSearchEnabled: item.pureChatMode ? false : item.webSearchEnabled,
       workspaceSandboxEnabled: canUseExperimentalFeatures ? item.workspaceSandboxEnabled : false,
       selectedSkillIds: item.selectedSkillIds,
       workbenchActionRunId: item.workbenchActionRunId,
@@ -220,6 +226,7 @@ export function useChatPageComposerDraftInteractions({
       runProfile: item.runProfile,
       goalMode: item.goalMode,
       pureChatMode: item.pureChatMode,
+      webSearchEnabled: item.webSearchEnabled,
       workspaceSandboxEnabled: item.workspaceSandboxEnabled,
       selectedSkillIds: item.selectedSkillIds,
       workbenchActionRunId: item.workbenchActionRunId,

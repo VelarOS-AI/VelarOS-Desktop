@@ -275,11 +275,33 @@ function subscribe(listener: () => void): () => void {
   }
 }
 
+type FilteredSnapshotCache = {
+  sessionId: string
+  sourceEntries: DebugNetworkEntry[]
+  filtered: DebugNetworkEntry[]
+}
+
+let filteredSnapshotCache: FilteredSnapshotCache | null = null
+
 function getSnapshot(sessionId?: LooseOptional<string>): DebugNetworkEntry[] {
   const normalizedSessionId = trimmedStringOrEmpty(sessionId)
   if (!normalizedSessionId) return entries
 
-  return entries.filter((entry) => entry.sessionId === normalizedSessionId)
+  if (
+    filteredSnapshotCache &&
+    filteredSnapshotCache.sessionId === normalizedSessionId &&
+    filteredSnapshotCache.sourceEntries === entries
+  ) {
+    return filteredSnapshotCache.filtered
+  }
+
+  const filtered = entries.filter((entry) => entry.sessionId === normalizedSessionId)
+  filteredSnapshotCache = {
+    sessionId: normalizedSessionId,
+    sourceEntries: entries,
+    filtered,
+  }
+  return filtered
 }
 
 export function useDebugNetworkTrace(

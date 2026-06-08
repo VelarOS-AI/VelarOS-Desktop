@@ -24,7 +24,7 @@ const { app } = electron
 /**
  * 存储路径服务。
  *
- * 集中生成配置、数据库、日志、向量库、执行记录、session workspace 和浏览器 workspace 路径。
+ * 集中生成配置、数据库、日志、向量库、执行记录、隐藏系统工作区和浏览器工作区路径。
  *
  * 路径方法命名约定（请保持一致，新增方法时遵循）：
  *  - getXxxPath() —— 仅拼接路径，不触发任何文件系统操作；
@@ -164,13 +164,13 @@ class StoragePathService extends Singleton {
     )
   }
 
-  /** session workspace 基础路径；sessionId 会哈希，避免泄露原始 id 或生成非法路径。 */
+  /** 隐藏系统工作区基础路径；sessionId 会哈希，避免泄露原始 id 或生成非法路径。 */
   public getSessionWorkspacePath(sessionId: string): string {
     const digest = createHash('sha1').update(sessionId).digest('hex').slice(0, 12)
     return join(this.getRootDir(), StoragePaths.SESSION_WORKSPACE_DIR, `session-${digest}`)
   }
 
-  /** 确保并返回 session workspace 目录。 */
+  /** 确保并返回隐藏系统工作区目录。 */
   public getSessionWorkspaceDir(sessionId: string): string {
     return this.ensureDir(this.getSessionWorkspacePath(sessionId))
   }

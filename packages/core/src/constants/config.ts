@@ -10,6 +10,7 @@ import type {
 
 export const DefaultSessionPermissionApprovalMode: SessionPermissionApprovalMode = 'low-risk'
 export const DefaultSessionAutoMemoryEnabled = true
+export const DefaultSessionWebSearchEnabled = true
 
 export const DefaultSystemConfig: SystemConfig = {
   thinkingDepth: 'balanced',

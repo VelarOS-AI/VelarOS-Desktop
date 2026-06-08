@@ -1,0 +1,91 @@
+/**
+ * @test-meta
+ * title: 编排模式 Composer UX
+ * summary: 验证编排菜单项使用 FlowArrow 图标、实验样式与气泡说明，hint 不含重复实验前缀
+ * area: renderer
+ */
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { test } from 'bun:test'
+
+const TestDir = dirname(fileURLToPath(import.meta.url))
+const ComposerAddMenuSubmenuSectionsPath = resolve(
+  TestDir,
+  '../../../renderer/src/components/chat/composer/addMenu/ComposerAddMenuSubmenuSections.tsx'
+)
+const ComposerAddMenuPrimaryPanelPath = resolve(
+  TestDir,
+  '../../../renderer/src/components/chat/composer/addMenu/ComposerAddMenuPrimaryPanel.tsx'
+)
+const ComposerActiveChipsBarPath = resolve(
+  TestDir,
+  '../../../renderer/src/components/chat/composer/ComposerActiveChipsBar.tsx'
+)
+const ComposerPrimaryPanelOrderPath = resolve(
+  TestDir,
+  '../../../renderer/src/components/chat/composer/composerPrimaryPanelOrder.ts'
+)
+const ZhCnMessagesPath = resolve(TestDir, '../../../renderer/src/i18n/messages/zh-CN.ts')
+const EnUsMessagesPath = resolve(TestDir, '../../../renderer/src/i18n/messages/en-US.ts')
+
+test('experimental submenu trigger lives in primary panel instead of orchestrator switch row', () => {
+  const primaryPanel = readFileSync(ComposerAddMenuPrimaryPanelPath, 'utf8')
+  const panelOrder = readFileSync(ComposerPrimaryPanelOrderPath, 'utf8')
+
+  assert.match(primaryPanel, /case 'experimental':[\s\S]*?getSubmenuTriggerProps<HTMLButtonElement>\('experimental'/u)
+  assert.doesNotMatch(primaryPanel, /case 'orchestrator':/u)
+  assert.match(panelOrder, /'experimental'/u)
+  assert.doesNotMatch(panelOrder, /'orchestrator'/u)
+})
+
+test('experimental submenu trigger disables outside expanded run profile', () => {
+  const primaryPanel = readFileSync(ComposerAddMenuPrimaryPanelPath, 'utf8')
+
+  assert.match(primaryPanel, /disabled=\{disabled \|\| !canUseExperimentalFeatures\}/u)
+  assert.match(primaryPanel, /composerExperimentalExpandedOnly/u)
+})
+
+test('orchestrator menu row uses flow arrow icon and experimental styling without badge', () => {
+  const source = readFileSync(ComposerAddMenuSubmenuSectionsPath, 'utf8')
+
+  assert.match(source, /activeSubmenuId === 'experimental'/u)
+  assert.match(source, /ComposerMenuItemIcon icon=\{FlowArrowIcon\} experimental/u)
+  assert.match(
+    source,
+    /data-plugin-id="orchestrator"[\s\S]*?experimentalLabel=\{t\('chat\.composerExperimentalBadge'\)\}/u
+  )
+  assert.match(source, /disabled=\{disabled \|\| !canUseExperimentalFeatures\}/u)
+  assert.doesNotMatch(source, /composerMenuExperimentalBadge/u)
+})
+
+test('orchestrator active chip uses flow arrow icon and experimental tooltip', () => {
+  const source = readFileSync(ComposerActiveChipsBarPath, 'utf8')
+
+  assert.match(source, /FlowArrowIcon size=\{12\} weight="bold"/u)
+  assert.match(source, /formatComposerMenuItemHelp\(t\('chat\.composerOrchestratorModeHint'\)/u)
+  assert.match(source, /chipDataPluginId="orchestrator"[\s\S]*?tone="experimental"/u)
+})
+
+test('orchestrator i18n labels drop redundant experimental prefix from main label and hint', () => {
+  const zhCn = readFileSync(ZhCnMessagesPath, 'utf8')
+  const enUs = readFileSync(EnUsMessagesPath, 'utf8')
+
+  assert.match(zhCn, /composerOrchestratorMode: '编排模式'/u)
+  assert.doesNotMatch(zhCn, /composerOrchestratorMode: '多 Agent 编排'/u)
+  assert.match(
+    zhCn,
+    /composerOrchestratorModeHint:\s*\n\s*'开启后主 Agent 执行 Discovery→Mutate→Verify 等编排阶段，而非单轮直接改代码。'/u
+  )
+  assert.doesNotMatch(zhCn, /composerOrchestratorModeHint:[^\n]*仅在「实验」运行档位下可用/u)
+
+  assert.match(enUs, /composerOrchestratorMode: 'Orchestration'/u)
+  assert.doesNotMatch(enUs, /composerOrchestratorMode: 'Multi-agent orchestration'/u)
+  assert.match(
+    enUs,
+    /composerOrchestratorModeHint:\s*\n\s*'When on, the primary agent runs through Discovery→Mutate→Verify orchestration phases instead of a single direct edit loop.'/u
+  )
+  assert.doesNotMatch(enUs, /composerOrchestratorModeHint:[^\n]*Available only in Experimental run mode/u)
+})

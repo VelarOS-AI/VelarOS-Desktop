@@ -21,6 +21,7 @@ import type {
   RunProfileSelectionId,
   SessionPermissionApprovalMode,
 } from '@velaros/core/types'
+import { DefaultSessionWebSearchEnabled } from '@velaros/core/constants/config'
 import { buildChatInputComposerAddMenuProps } from '@hooks/chat/composer/buildChatInputComposerAddMenuProps'
 import {
   resolveCanUseExperimentalFeatures,
@@ -113,12 +114,14 @@ export interface ChatInputExecutionControl {
   autoMemoryEnabled?: boolean
   goalMode?: boolean
   pureChatMode?: boolean
+  webSearchEnabled?: boolean
   workspaceSandboxEnabled?: boolean
   permissionApprovalMode?: SessionPermissionApprovalMode
   onPermissionApprovalModeChange?: (mode: SessionPermissionApprovalMode) => void
   onAutoMemoryEnabledChange?: (enabled: boolean) => void
   onGoalModeChange?: (enabled: boolean) => void
   onPureChatModeChange?: (enabled: boolean) => void
+  onWebSearchEnabledChange?: (enabled: boolean) => void
   onWorkspaceSandboxEnabledChange?: (enabled: boolean) => void
 }
 
@@ -253,12 +256,14 @@ export function ChatInput({
     autoMemoryEnabled = true,
     goalMode = false,
     pureChatMode = false,
+    webSearchEnabled = DefaultSessionWebSearchEnabled,
     workspaceSandboxEnabled = false,
     permissionApprovalMode = 'low-risk',
     onPermissionApprovalModeChange,
     onAutoMemoryEnabledChange,
     onGoalModeChange,
     onPureChatModeChange,
+    onWebSearchEnabledChange,
     onWorkspaceSandboxEnabledChange,
   } = control.execution ?? {}
   const {
@@ -508,6 +513,9 @@ export function ChatInput({
   const handleEnableAutoMemory = useCallback((): void => {
     onAutoMemoryEnabledChange?.(true)
   }, [onAutoMemoryEnabledChange])
+  const handleClearWebSearch = useCallback((): void => {
+    onWebSearchEnabledChange?.(false)
+  }, [onWebSearchEnabledChange])
   const handleResetPermissionToLowRisk = useCallback((): void => {
     onPermissionApprovalModeChange?.('low-risk')
   }, [onPermissionApprovalModeChange])
@@ -756,10 +764,12 @@ export function ChatInput({
   const composerAddMenuExecutionInput = {
     hasAutoMemoryControl: !!onAutoMemoryEnabledChange,
     hasGoalModeControl: !!onGoalModeChange,
+    hasWebSearchControl: !!onWebSearchEnabledChange,
     hasWorkspaceSandboxControl: !!onWorkspaceSandboxEnabledChange,
     hasPermissionControl: !!onPermissionApprovalModeChange,
     autoMemoryEnabled,
     goalMode,
+    webSearchEnabled,
     workspaceSandboxEnabled,
     permissionApprovalMode,
     updateAutoMemoryEnabled: (enabled: boolean) => {
@@ -767,6 +777,9 @@ export function ChatInput({
     },
     updateGoalMode: (enabled: boolean) => {
       onGoalModeChange?.(enabled)
+    },
+    updateWebSearchEnabled: (enabled: boolean) => {
+      onWebSearchEnabledChange?.(enabled)
     },
     updateWorkspaceSandboxEnabled: (enabled: boolean) => {
       onWorkspaceSandboxEnabledChange?.(enabled)
@@ -906,6 +919,10 @@ export function ChatInput({
           canToggleGoalMode={!!onGoalModeChange}
           goalModeActive={goalMode}
           onClearGoalMode={handleClearGoalMode}
+          canToggleWebSearch={!!onWebSearchEnabledChange}
+          pureChatMode={pureChatMode}
+          webSearchEnabled={webSearchEnabled}
+          onClearWebSearch={handleClearWebSearch}
           isOrchestratorModeActive={isOrchestratorModeActive}
           showAutoMemoryChip={!!onAutoMemoryEnabledChange}
           autoMemoryEnabled={autoMemoryEnabled}

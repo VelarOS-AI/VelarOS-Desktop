@@ -82,32 +82,21 @@ test('formatWorkspacePathForDisplay shows project workspace paths with workspace
         active: true,
         exists: true,
         removable: true,
-        source: 'user',
+        source: 'project',
       },
     ]),
     'project/src/App.tsx'
   )
 })
 
-test('formatWorkspacePathForDisplay shows session workspace paths without the session hash', () => {
+test('formatWorkspacePathForDisplay leaves hidden system paths unchanged when they are not public roots', () => {
   const path =
     '/Users/mac/Library/Application Support/VelarOS-Desktop/storage/sessions/session-bf873a49ec3e/love_confession.mp4'
 
-  assert.equal(
-    formatWorkspacePathForDisplay(path, [
-      {
-        path: '/Users/mac/Library/Application Support/VelarOS-Desktop/storage/sessions/session-bf873a49ec3e',
-        active: true,
-        exists: true,
-        removable: false,
-        source: 'session',
-      },
-    ]),
-    'session/love_confession.mp4'
-  )
+  assert.equal(formatWorkspacePathForDisplay(path, []), path)
 })
 
-test('formatWorkspacePathForDisplay lets session roots win over broader project roots', () => {
+test('formatWorkspacePathForDisplay only uses public project roots for internal-looking paths', () => {
   const path = '/Users/mac/project/.velaros/session/file.txt'
 
   assert.equal(
@@ -117,17 +106,10 @@ test('formatWorkspacePathForDisplay lets session roots win over broader project 
         active: false,
         exists: true,
         removable: true,
-        source: 'user',
-      },
-      {
-        path: '/Users/mac/project/.velaros/session',
-        active: true,
-        exists: true,
-        removable: false,
-        source: 'session',
+        source: 'project',
       },
     ]),
-    'session/file.txt'
+    'project/.velaros/session/file.txt'
   )
 })
 
@@ -139,14 +121,14 @@ test('formatWorkspacePathForDisplay prefixes the longest matching project root',
         active: false,
         exists: true,
         removable: true,
-        source: 'user',
+        source: 'project',
       },
       {
         path: '/Users/mac/project/packages/app',
         active: true,
         exists: true,
         removable: true,
-        source: 'user',
+        source: 'project',
       },
     ]),
     'app/src/main.ts'
@@ -161,14 +143,14 @@ test('formatWorkspacePathForDisplay prefixes inactive project workspace paths wi
         active: false,
         exists: true,
         removable: true,
-        source: 'user',
+        source: 'project',
       },
       {
         path: '/Users/mac/other-project',
         active: true,
         exists: true,
         removable: true,
-        source: 'user',
+        source: 'project',
       },
     ]),
     'project/src/App.tsx'
@@ -183,14 +165,14 @@ test('formatWorkspacePathForDisplay prefixes inactive workspace root paths with 
         active: false,
         exists: true,
         removable: true,
-        source: 'user',
+        source: 'project',
       },
       {
         path: '/Users/mac/other-project',
         active: true,
         exists: true,
         removable: true,
-        source: 'user',
+        source: 'project',
       },
     ]),
     'project'
@@ -205,14 +187,14 @@ test('formatWorkspacePathForDisplay uses the most specific workspace name for ne
         active: true,
         exists: true,
         removable: true,
-        source: 'user',
+        source: 'project',
       },
       {
         path: '/Users/mac/project/packages/app',
         active: false,
         exists: true,
         removable: true,
-        source: 'user',
+        source: 'project',
       },
     ]),
     'app/src/main.ts'
@@ -223,72 +205,72 @@ test('formatWorkspacePathForDisplay replaces workspace roots embedded in command
   assert.equal(
     formatWorkspacePathForDisplay(
       resolveWorkspacePath(
-        'cd /Users/mac/VelarOS-Desktop/.data/storage/sessions/session-bf873a49ec3e && node recorder.js',
-        '/Users/mac/VelarOS-Desktop/.data/storage/sessions/session-bf873a49ec3e'
+        'cd /Users/mac/project && node recorder.js',
+        '/Users/mac/project'
       ),
       [
         {
-          path: '/Users/mac/VelarOS-Desktop/.data/storage/sessions/session-bf873a49ec3e',
+          path: '/Users/mac/project',
           active: true,
           exists: true,
-          removable: false,
-          source: 'session',
+          removable: true,
+          source: 'project',
         },
       ]
     ),
-    'cd session && node recorder.js'
+    'cd project && node recorder.js'
   )
 })
 
 test('formatWorkspacePathForDisplay removes shell line-continuation slashes after formatting command text', () => {
   assert.equal(
     formatWorkspacePathForDisplay(
-      'cd /Users/mac/VelarOS-Desktop/.data/storage/sessions/session-bf873a49ec3e && \\\nnode recorder.js',
+      'cd /Users/mac/project && \\\nnode recorder.js',
       [
         {
-          path: '/Users/mac/VelarOS-Desktop/.data/storage/sessions/session-bf873a49ec3e',
+          path: '/Users/mac/project',
           active: true,
           exists: true,
-          removable: false,
-          source: 'session',
+          removable: true,
+          source: 'project',
         },
       ]
     ),
-    'cd session && node recorder.js'
+    'cd project && node recorder.js'
   )
 
   assert.equal(
     formatWorkspacePathForDisplay(
-      'cd /Users/mac/VelarOS-Desktop/.data/storage/sessions/session-bf873a49ec3e && \\ node recorder.js',
+      'cd /Users/mac/project && \\ node recorder.js',
       [
         {
-          path: '/Users/mac/VelarOS-Desktop/.data/storage/sessions/session-bf873a49ec3e',
+          path: '/Users/mac/project',
           active: true,
           exists: true,
-          removable: false,
-          source: 'session',
+          removable: true,
+          source: 'project',
         },
       ]
     ),
-    'cd session && node recorder.js'
+    'cd project && node recorder.js'
   )
 })
 
 test('formatWorkspacePathForDisplay formats commands that begin with absolute workspace paths as command text', () => {
   assert.equal(
     formatWorkspacePathForDisplay(
-      '/Users/mac/VelarOS-Desktop/.data/storage/sessions/session-bf873a49ec3e/record.sh && echo ok',
+      '/Users/mac/project/record.sh && echo ok',
       [
         {
-          path: '/Users/mac/VelarOS-Desktop/.data/storage/sessions/session-bf873a49ec3e',
+          path: '/Users/mac/project',
           active: true,
           exists: true,
-          removable: false,
-          source: 'session',
+          removable: true,
+          source: 'project',
         },
       ]
     ),
-    'session/record.sh && echo ok'
+    'project/record.sh && echo ok'
   )
 })
 
@@ -302,7 +284,7 @@ test('formatWorkspacePathForDisplay replaces project paths embedded in command t
           active: true,
           exists: true,
           removable: true,
-          source: 'user',
+          source: 'project',
         },
       ]
     ),
@@ -313,17 +295,17 @@ test('formatWorkspacePathForDisplay replaces project paths embedded in command t
 test('formatWorkspacePathForDisplay replaces shell-escaped workspace roots in command text', () => {
   assert.equal(
     formatWorkspacePathForDisplay(
-      'cat /Users/mac/Library/Application\\ Support/VelarOS-Desktop/storage/sessions/session-bf873a49ec3e/file.txt',
+      'cat /Users/mac/Project\\ Root/file.txt',
       [
         {
-          path: '/Users/mac/Library/Application Support/VelarOS-Desktop/storage/sessions/session-bf873a49ec3e',
+          path: '/Users/mac/Project Root',
           active: true,
           exists: true,
-          removable: false,
-          source: 'session',
+          removable: true,
+          source: 'project',
         },
       ]
     ),
-    'cat session/file.txt'
+    'cat Project Root/file.txt'
   )
 })
