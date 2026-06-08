@@ -55,6 +55,11 @@ export type {
   ContextPipelineStageId,
 } from './ContextPipelineFactory'
 export { ContextPipelineFactory, contextPipelineFactory } from './ContextPipelineFactory'
+export {
+  resolveAutoCompactionPercent,
+  resolveContextPipelineThresholds,
+  resolveSemanticPreSummaryPercent,
+} from './ContextPipelineThresholds'
 export type { BuildContextRetrievalHandlesInput } from './ContextRetrievalPlanner'
 export { ContextRetrievalPlanner, contextRetrievalPlanner } from './ContextRetrievalPlanner'
 export type {

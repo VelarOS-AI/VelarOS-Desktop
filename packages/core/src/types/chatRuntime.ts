@@ -92,6 +92,14 @@ export type StreamContextUsagePressureKind =
   | 'tool-schema'
   | 'mixed'
 
+export interface StreamContextUsageZoneDiagnostic {
+  zone: string
+  usedTokens: number
+  effectiveLimitTokens: number
+  overBudgetTokens: number
+  reclaimOrder: string[]
+}
+
 export interface StreamContextUsageLedgerEntry {
   id: string
   zone: string
@@ -117,6 +125,8 @@ export interface StreamContextUsageEstimatePayload extends ContextUsageEstimate 
   source: StreamContextUsageEstimateSource
   pressureKind: StreamContextUsagePressureKind
   ledger: StreamContextUsageLedgerEntry[]
+  zoneDiagnostics?: StreamContextUsageZoneDiagnostic[]
+  reclaimAttempts?: number
   timestamp: number
 }
 

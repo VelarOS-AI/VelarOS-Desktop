@@ -24,6 +24,7 @@ import type { ToolCategoryId } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
 
 import type { ConfigService } from '../config/Service'
+import type { ChatStateStore } from '../storage/chat/StateStore'
 import type { DevWorkbenchDomainService } from '../execution/devWorkbench/Domain'
 import type { ExecutionEventBus } from '../execution/Events'
 import {
@@ -135,6 +136,8 @@ class AgentRunner {
   private readonly configService: ConfigService
   /** 生成 AI SDK 工具、查询工具描述和权限。 */
   private readonly toolRegistry: ToolRegistry
+  /** 会话 manifest / evidence ledger 读取。 */
+  private readonly chatStateStore: ChatStateStore
 
   constructor(
     components: AgentRunnerComponents,
@@ -161,6 +164,7 @@ class AgentRunner {
     this.browserRuntime = infrastructure.browserRuntime
     this.configService = infrastructure.configService
     this.toolRegistry = infrastructure.toolRegistry
+    this.chatStateStore = infrastructure.chatStateStore
   }
 
   // ─── 主智能体：流式模式 ──────────────────────────────────────────────────
@@ -306,10 +310,15 @@ class AgentRunner {
         const workspaceSandboxApi = workspaceSandbox
           ? this.createWorkspaceSandboxApi(workspaceSandbox, 'primary')
           : undefined
+        const sessionContextSnapshot = await this.chatStateStore.loadSessionContextSnapshot(sessionId)
         const toolContext = this.contextHelper.buildToolContext({
           abortController,
           config: loopConfig,
           codingSession,
+          sessionContext: {
+            evidenceLedger: sessionContextSnapshot.evidenceLedger,
+            contextViewActive: sessionContextSnapshot.contextView != null,
+          },
           roleState: {
             getAllowedToolNames: () => resolution.allowedTools,
             getEnabledToolCategories: () => resolution.enabledToolCategories,
@@ -378,7 +387,7 @@ class AgentRunner {
           },
           { label: 'execution-wall-clock-deadline', unref: true }
         )
-        // TODO[主链路-25]: loop.execute 内部每一次 for turn 都代表「一轮模型调用」：构提示词 -> 调 streamText -> 消费文本/工具 -> 写回 history。
+        // TODO[主链路-25]: loop.execute 内部每一次 for turn 都代表「一轮模型调用」：构提示词 -> 经统一请求层发起流式请求 -> 消费文本/工具 -> 写回 history。
         const executeLoop = () =>
           this.primaryAgentStreamLoop.execute({
             history,

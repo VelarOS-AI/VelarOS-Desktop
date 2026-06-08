@@ -56,6 +56,18 @@ export {
   workspaceSanitizeOptions,
 } from './request'
 export {
+  enforceConversationScopedToolResultBudget,
+  enforceOversizedUserTextSafetyValve,
+  MaxUserMessageInlineChars,
+  MinRecentToolResultsPerConversation,
+  OversizedUserTextSafetyValveChars,
+} from './microCompaction'
+export type { UserTextPayloadReference } from './microCompaction'
+export type {
+  ConversationScopedToolCompactionResult,
+  OversizedUserTextCompactionResult,
+} from './microCompaction'
+export {
   isReplayUnsafeAssistantMessage,
   sanitizeModelHistory,
   sanitizeModelHistoryForProvider,
@@ -81,6 +93,7 @@ export {
   AgentTurnHistoryHelper,
   AgentTurnHistoryHelper as TurnHistory,
 } from './turn'
+export { SemanticPreSummaryCache } from './SemanticPreSummaryCache'
 export type {
   AssertValidModelHistoryOptions,
   ModelHistoryValidationIssue,

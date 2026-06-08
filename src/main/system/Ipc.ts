@@ -1,4 +1,4 @@
-import { IpcChannel } from '@velaros/ipc'
+import { BrowserWindow } from 'electron'
 
 import type {
   BrowserPageNavigationResult,
@@ -6,6 +6,10 @@ import type {
   BrowserRecipeSkeletonPreview,
   BrowserScreenshotArtifact,
   BrowserWorkspaceArtifactsOverview,
+  SystemBackgroundTaskQueryOptions,
+  SystemBackgroundTaskRecord,
+  SystemBackgroundTaskTerminateRequest,
+  SystemBackgroundTaskTerminateResult,
   SystemBrowserPageNavigationRequest,
   SystemBrowserPagePresentationRequest,
   SystemBrowserRecipeSkeletonPreviewRequest,
@@ -14,10 +18,6 @@ import type {
   SystemBrowserScreenshotRequest,
   SystemBrowserSiteRequest,
   SystemBrowserWorkspaceArtifactsRequest,
-  SystemBackgroundTaskQueryOptions,
-  SystemBackgroundTaskRecord,
-  SystemBackgroundTaskTerminateRequest,
-  SystemBackgroundTaskTerminateResult,
   SystemCaptureWorkspaceCheckpointRequest,
   SystemCaptureWorkspaceCheckpointResult,
   SystemDefaultEditorOption,
@@ -69,8 +69,10 @@ import type {
   SystemWorkspaceGitSwitchBranchResult,
   SystemWorkspaceRootMutationRequest,
 } from '@velaros/core/types'
+import { IpcChannel } from '@velaros/ipc'
 
 import { IpcEndpoint } from '../ipc/Base'
+import { typedIpc } from '../ipc/TypedIpc'
 
 import type { SystemService } from './service/SystemService'
 import {
@@ -88,12 +90,22 @@ class SystemIpc extends IpcEndpoint {
   }
 
   protected registerHandlers(): void {
+    this.registerBackgroundTaskPushEvents()
     this.registerOverviewIpc()
     this.registerBrowserIpc()
     this.registerFileIpc()
     this.registerAppIpc()
     this.registerWorkspaceIpc()
     this.registerGitIpc()
+  }
+
+  private registerBackgroundTaskPushEvents(): void {
+    this.systemService.subscribeBackgroundTaskChanges((payload) => {
+      for (const window of BrowserWindow.getAllWindows()) {
+        if (window.isDestroyed() || window.webContents.isDestroyed()) continue
+        typedIpc.renderer.send(window.webContents, IpcChannel.System_BackgroundTasksChanged, payload)
+      }
+    })
   }
 
   private registerOverviewIpc(): void {
@@ -128,7 +140,9 @@ class SystemIpc extends IpcEndpoint {
         event,
         request?: SystemBackgroundTaskQueryOptions
       ): Promise<SystemBackgroundTaskRecord[]> => {
-        const normalized = withResolvedSystemSession(event, request || undefined)
+        const normalized = request?.sessionIds?.length
+          ? request
+          : withResolvedSystemSession(event, request || undefined)
         return this.systemService.listBackgroundTasks(normalized)
       }
     )

@@ -40,7 +40,8 @@ function createComposerWiring(): any {
   }
 
   return {
-    canUseOrchestrator: true,
+    canUseExperimentalFeatures: false,
+    canUseOrchestrator: false,
     composerDraft,
     composerOptions: {
       availableSkillOptions: [],

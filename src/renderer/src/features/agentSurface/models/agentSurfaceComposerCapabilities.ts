@@ -18,6 +18,7 @@ const MemoryManagerComposerCapabilities: ChatComposerCapabilities = {
   manualTests: false,
   runProfile: false,
   goalMode: false,
+  pureChat: false,
   workspaceSandbox: false,
   orchestrator: false,
   permissions: true,
@@ -34,7 +35,17 @@ const AgentSurfaceComposerCapabilityOverrides: Partial<
 export function resolveAgentSurfaceComposerCapabilities(
   agentSurfaceId: LooseOptional<AgentSurfaceId>
 ): ChatComposerCapabilities {
-  if (!agentSurfaceId) return FullChatComposerCapabilities
+  const base = !agentSurfaceId
+    ? FullChatComposerCapabilities
+    : {
+        ...FullChatComposerCapabilities,
+        ...(AgentSurfaceComposerCapabilityOverrides[agentSurfaceId] ?? {}),
+      }
 
-  return AgentSurfaceComposerCapabilityOverrides[agentSurfaceId] ?? FullChatComposerCapabilities
+  // 纯净聊天仅主聊天页可用；ExecutionCoordinator 亦只在该 surface 生效。
+  if (agentSurfaceId && agentSurfaceId !== 'chat') {
+    return { ...base, pureChat: false }
+  }
+
+  return base
 }

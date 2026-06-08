@@ -1,18 +1,15 @@
-import { generateText, Output as AiOutput } from 'ai'
-
 import {
   buildGuidanceRelayPrompt,
-  filterValidGuidanceRelays,
+  type GuidanceRelayPlan,
   GuidanceRelayPlanSchema,
+  normalizeGuidanceRelayPlan,
   parseGuidanceRelayPlan,
   resolveMainAgentGuidanceMessage,
-  type GuidanceRelayPlan,
   type SubAgentGuidanceRelayWorkerSnapshot,
 } from '@velaros/agent-runtime'
-import { TimerScope } from '@velaros/core/utils/TimerScope'
-import { AgentModelResolver } from '@velaros/model-runtime'
-
 import { AppError } from '@velaros/core/error'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
+import { AgentModelResolver, ModelRequestService } from '@velaros/model-runtime'
 
 import type { ConfigService } from '../config/Service'
 
@@ -38,7 +35,10 @@ class SubAgentGuidanceRelayService {
   private readonly log = Log.tag('SubAgentGuidanceRelayService')
   private readonly modelResolver = new AgentModelResolver()
 
-  constructor(private readonly configService: ConfigService) {}
+  constructor(
+    private readonly configService: ConfigService,
+    private readonly modelRequestService: ModelRequestService = new ModelRequestService()
+  ) {}
 
   public async planRelay(
     input: PlanSubAgentGuidanceRelayInput
@@ -56,15 +56,11 @@ class SubAgentGuidanceRelayService {
         }
       )
       const plan = parseGuidanceRelayPlan(rawPlan)
-      const relays = filterValidGuidanceRelays(plan, input.workers)
-      const normalizedPlan: GuidanceRelayPlan = {
-        ...plan,
-        relays,
-      }
+      const normalizedPlan = normalizeGuidanceRelayPlan(plan, input.workers)
 
       return {
         plan: normalizedPlan,
-        relays,
+        relays: normalizedPlan.relays,
         mainAgentMessage: resolveMainAgentGuidanceMessage(normalizedPlan),
       }
     } catch (error) {
@@ -85,35 +81,19 @@ class SubAgentGuidanceRelayService {
     const chatConfig = this.configService.chatConfig
     const systemConfig = this.configService.systemConfig
     const runtime = await this.modelResolver.resolve(chatConfig, systemConfig)
-    const result = await generateText({
+    return this.modelRequestService.planSubAgentGuidanceRelay<unknown>({
       model: runtime.provider(runtime.model, runtime.modelRequestOptions),
-      system: [
-        'You are the coordinating main agent in a multi-threaded desktop coding assistant.',
-        'The user appended non-blocking guidance while sub-agents are still running.',
-        'Interpret the guidance, then produce relay messages for only the relevant active sub-agents.',
-        'Never copy the user guidance verbatim into relay messages.',
-        'Return structured JSON only.',
-      ].join('\n'),
-      messages: [
-        {
-          role: 'user',
-          content: buildGuidanceRelayPrompt({
-            userGuidance: input.userGuidance,
-            workers: input.workers,
-          }),
-        },
-      ],
-      output: AiOutput.object({
-        schema: GuidanceRelayPlanSchema,
-        name: 'sub_agent_guidance_relay_plan',
-        description:
-          'Main-agent interpretation of user guidance and relay messages for active sub-agents.',
+      prompt: buildGuidanceRelayPrompt({
+        userGuidance: input.userGuidance,
+        workers: input.workers,
       }),
+      schema: GuidanceRelayPlanSchema,
+      schemaName: 'sub_agent_guidance_relay_plan',
+      schemaDescription:
+        'Main-agent interpretation of user guidance and relay messages for active sub-agents.',
       maxRetries: AiSdkMaxRetries,
       abortSignal,
     })
-
-    return result.output
   }
 }
 

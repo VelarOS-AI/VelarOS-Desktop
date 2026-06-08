@@ -117,7 +117,6 @@ button.navItem.collapsed {
 .navItem.active {
   @apply font-medium text-foreground;
   border-radius: var(--shell-sidebar-item-radius);
-  background: var(--shell-sidebar-active-bg);
 }
 
 .navItem.inactive {
@@ -344,7 +343,6 @@ button.sessionFolderMain {
 .sessionItemActive {
   @apply text-foreground;
   border-radius: var(--shell-sidebar-item-radius);
-  background: var(--shell-sidebar-active-bg);
 }
 
 .sessionItemInactive {

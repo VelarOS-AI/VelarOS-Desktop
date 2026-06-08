@@ -38,6 +38,15 @@ export interface ChatContextUsageIndicatorViewModel {
     tokenPercentLabel: string
     usedTokenLabel: string
     totalTokenLabel: string
+    zoneBreakdownLabel: Nullable<string>
+    zoneRows: Array<{
+      zone: string
+      usedTokens: number
+      limitTokens: number
+      overBudgetTokens: number
+      usagePercent: number
+      pressureLabel: string
+    }>
     sessionCostLabel: Nullable<string>
     sessionCostTitle: string
   }
@@ -124,9 +133,15 @@ export function useChatContextUsageIndicatorViewModel(
     !isCompacting &&
     !isPendingAfterRun &&
     !isAutoArmed
-  const { tokenPercentLabel, usedTokenLabel, totalTokenLabel } = usage
-    ? buildChatContextUsageDisplayMetrics(usage, locale)
-    : { tokenPercentLabel: '', usedTokenLabel: '', totalTokenLabel: '' }
+  const { tokenPercentLabel, usedTokenLabel, totalTokenLabel, zoneBreakdownLabel, zoneRows } = usage
+    ? buildChatContextUsageDisplayMetrics(usage, locale, currentSession.runtime.lastContextUsageEstimate)
+    : {
+        tokenPercentLabel: '',
+        usedTokenLabel: '',
+        totalTokenLabel: '',
+        zoneBreakdownLabel: null,
+        zoneRows: [],
+      }
   const sessionCostLabel = sessionCostEstimate
     ? formatMessageCostEstimate(locale, sessionCostEstimate.usd)
     : null
@@ -175,6 +190,8 @@ export function useChatContextUsageIndicatorViewModel(
       tokenPercentLabel,
       usedTokenLabel,
       totalTokenLabel,
+      zoneBreakdownLabel,
+      zoneRows,
       sessionCostLabel,
       sessionCostTitle,
     },

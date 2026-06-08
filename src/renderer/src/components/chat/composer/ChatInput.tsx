@@ -22,7 +22,10 @@ import type {
   SessionPermissionApprovalMode,
 } from '@velaros/core/types'
 import { buildChatInputComposerAddMenuProps } from '@hooks/chat/composer/buildChatInputComposerAddMenuProps'
-import { resolveComposerRunProfileDefaults } from '@hooks/chat/composer/runProfileComposerDefaults'
+import {
+  resolveCanUseExperimentalFeatures,
+  resolveComposerRunProfileDefaults,
+} from '@hooks/chat/composer/runProfileComposerDefaults'
 import {
   type ChatInputVoiceInsertBridge,
   useChatInputDraftActions,
@@ -101,6 +104,7 @@ export interface ChatInputQueueControl {
 
 export interface ChatInputOrchestratorControl {
   orchestratorMode?: CodingOrchestratorMode
+  canUseExperimentalFeatures?: boolean
   canUseOrchestrator?: boolean
   onOrchestratorModeChange?: (mode: CodingOrchestratorMode) => void
 }
@@ -108,11 +112,13 @@ export interface ChatInputOrchestratorControl {
 export interface ChatInputExecutionControl {
   autoMemoryEnabled?: boolean
   goalMode?: boolean
+  pureChatMode?: boolean
   workspaceSandboxEnabled?: boolean
   permissionApprovalMode?: SessionPermissionApprovalMode
   onPermissionApprovalModeChange?: (mode: SessionPermissionApprovalMode) => void
   onAutoMemoryEnabledChange?: (enabled: boolean) => void
   onGoalModeChange?: (enabled: boolean) => void
+  onPureChatModeChange?: (enabled: boolean) => void
   onWorkspaceSandboxEnabledChange?: (enabled: boolean) => void
 }
 
@@ -239,23 +245,27 @@ export function ChatInput({
   } = control.queue ?? {}
   const {
     orchestratorMode = 'off',
+    canUseExperimentalFeatures = false,
     canUseOrchestrator = false,
     onOrchestratorModeChange,
   } = control.orchestrator ?? {}
   const {
     autoMemoryEnabled = true,
     goalMode = false,
+    pureChatMode = false,
     workspaceSandboxEnabled = false,
     permissionApprovalMode = 'low-risk',
     onPermissionApprovalModeChange,
     onAutoMemoryEnabledChange,
     onGoalModeChange,
+    onPureChatModeChange,
     onWorkspaceSandboxEnabledChange,
   } = control.execution ?? {}
   const {
     runProfile = 'auto',
     onRunProfileChange,
   } = control.runProfile ?? {}
+  const effectiveCanUseExperimentalFeatures = canUseExperimentalFeatures
   const effectiveCanUseOrchestrator = canUseOrchestrator
   // 按「数据 vs 回调」拆成两组取用：features 域字段较多，混取会把状态与动作摊平成一大坨局部变量。
   const {
@@ -492,6 +502,9 @@ export function ChatInput({
   const handleClearGoalMode = useCallback((): void => {
     onGoalModeChange?.(false)
   }, [onGoalModeChange])
+  const handleTogglePureChatMode = useCallback((): void => {
+    onPureChatModeChange?.(!pureChatMode)
+  }, [onPureChatModeChange, pureChatMode])
   const handleEnableAutoMemory = useCallback((): void => {
     onAutoMemoryEnabledChange?.(true)
   }, [onAutoMemoryEnabledChange])
@@ -716,8 +729,17 @@ export function ChatInput({
     [imagePreviewUrls, imageSourceFiles]
   )
 
+  const composerAddMenuDisabled = composerDisabled || pureChatMode
+
+  useEffect(() => {
+    if (!pureChatMode) return
+
+    setComposerMenuOpenState(false)
+    closeComposerSubmenus()
+  }, [pureChatMode, closeComposerSubmenus])
+
   const composerAddMenuChromeInput = {
-    disabled: composerDisabled,
+    disabled: composerAddMenuDisabled,
     t,
   }
   const composerAddMenuNavigationInput = {
@@ -760,7 +782,7 @@ export function ChatInput({
       onRunProfileChange?.(profile)
       const runProfileDefaults = resolveComposerRunProfileDefaults({
         profile,
-        canUseOrchestrator,
+        canUseExperimentalFeatures: resolveCanUseExperimentalFeatures(profile),
       })
       if (!runProfileDefaults) return
 
@@ -769,6 +791,7 @@ export function ChatInput({
   }
   const composerAddMenuOrchestratorInput = {
     hasOrchestratorControl,
+    canUseExperimentalFeatures: effectiveCanUseExperimentalFeatures,
     canUseOrchestrator: effectiveCanUseOrchestrator,
     isOrchestratorModeActive,
     updateOrchestratorMode,
@@ -979,6 +1002,17 @@ export function ChatInput({
           addMenuProps={composerAddMenuProps}
           attachFileLabel={t('chat.attachFile')}
           onFallbackAttachClick={handleSelectFiles}
+          pureChatToggle={
+            onPureChatModeChange
+              ? {
+                  disabled: composerDisabled,
+                  active: pureChatMode,
+                  label: t('chat.composerPureChatMode'),
+                  hint: t('chat.composerPureChatModeHint'),
+                  onToggle: handleTogglePureChatMode,
+                }
+              : null
+          }
           leftActions={leftActions}
           bottomSlot={bottomSlot}
         />

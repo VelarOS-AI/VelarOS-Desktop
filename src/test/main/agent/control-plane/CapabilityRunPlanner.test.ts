@@ -290,7 +290,7 @@ test('planCapabilityRun derives enabled tool artifacts without repeated array he
       category: { id: 'general' as ToolCategoryId },
       tools: [
         descriptor('tool_request', 'general'),
-        descriptor('tool_list_names', 'general'),
+        descriptor('tool_map', 'general'),
       ],
     },
     {
@@ -320,15 +320,15 @@ test('planCapabilityRun derives enabled tool artifacts without repeated array he
       runProfile: 'balanced',
       configuredTools: [
         'tool_request',
-        'tool_list_names',
+        'tool_map',
         WorkspaceKernelToolNames.read,
       ],
       roleAllowedTools: [
         'tool_request',
-        'tool_list_names',
+        'tool_map',
         WorkspaceKernelToolNames.read,
       ],
-      currentVisibleToolNames: ['tool_request', 'tool_list_names'],
+      currentVisibleToolNames: ['tool_request', 'tool_map'],
       enabledToolCategoryIds: ['general', 'workspace-inspect'],
       budgetOverrideToolCategoryIds: [],
       budgetOverrideToolNames: [],
@@ -339,7 +339,7 @@ test('planCapabilityRun derives enabled tool artifacts without repeated array he
       turn: 1,
       toolSchemaChars: {
         tool_request: 100,
-        tool_list_names: 100,
+        tool_map: 100,
         [WorkspaceKernelToolNames.read]: 100,
       },
       toolSchemaCharBudget: 100_000,

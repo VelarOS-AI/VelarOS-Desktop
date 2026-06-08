@@ -17,8 +17,6 @@ import type {
   BrowserScreenshotArtifact,
   BrowserWorkspaceArtifactKind,
   BrowserWorkspaceArtifactsOverview,
-  SystemBrowserSaveRecipeStepRequest,
-  SystemBrowserSaveRecipeStepResult,
   ChatApplyActiveContextGovernanceRequest,
   ChatArchiveActiveContextRequest,
   ChatAssessActiveContextGovernanceRequest,
@@ -37,8 +35,8 @@ import type {
   ChatSessionSearchRequest,
   ChatSessionSearchResponse,
   ChatSessionStateDiskEntry,
-  ChatStartupSessionStateResponse,
   ChatSessionWorkspacePayloadSnapshot,
+  ChatStartupSessionStateResponse,
   ChatStreamDeltaEnvelope,
   ChatStreamEventEnvelope,
   ChatStreamSnapshot,
@@ -85,8 +83,10 @@ import type {
   ProviderModelCatalog,
   SystemBackgroundTaskQueryOptions,
   SystemBackgroundTaskRecord,
+  SystemBackgroundTasksChangedEvent,
   SystemBackgroundTaskTerminateResult,
-  SystemSessionBackgroundTasksTerminateResult,
+  SystemBrowserSaveRecipeStepRequest,
+  SystemBrowserSaveRecipeStepResult,
   SystemBrowserSiteChangedEvent,
   SystemCaptureWorkspaceCheckpointRequest,
   SystemCaptureWorkspaceCheckpointResult,
@@ -111,6 +111,7 @@ import type {
   SystemRestoreWorkspaceCheckpointResult,
   SystemRevealPathResult,
   SystemRollbackFileChangeResult,
+  SystemSessionBackgroundTasksTerminateResult,
   SystemShellEnvironmentRefreshResult,
   SystemToolInstallRequest,
   SystemToolInstallResult,
@@ -437,9 +438,10 @@ export interface RendererIpcMethodTable {
   ) => Promise<Result<SystemLocalAttachmentFileWriteResult>>
   deleteSession: (sessionId: string) => Promise<Result<void>>
   listBackgroundTasks: (
-    sessionId: string,
-    options?: Omit<SystemBackgroundTaskQueryOptions, 'sessionId'>
+    sessionIdOrSessionIds: string | string[],
+    options?: Omit<SystemBackgroundTaskQueryOptions, 'sessionId' | 'sessionIds'>
   ) => Promise<Result<SystemBackgroundTaskRecord[]>>
+  onBackgroundTasksChanged: (cb: (event: SystemBackgroundTasksChangedEvent) => void) => () => void
   terminateBackgroundTask: (
     sessionId: string,
     taskId: string,
@@ -590,6 +592,7 @@ export interface RendererIpcApi {
     | 'writeLocalAttachmentFile'
     | 'deleteSession'
     | 'listBackgroundTasks'
+    | 'onBackgroundTasksChanged'
     | 'terminateBackgroundTask'
     | 'terminateSessionBackgroundTasks'
   >

@@ -130,7 +130,6 @@ interface SessionToolAllocatorOptions {
 
 const DefaultToolAllocatorBaselineToolNames = [
   'tool_request',
-  'tool_list_names',
   'workspace_roots',
   'show_user_action_cards',
   'switch_run_profile',

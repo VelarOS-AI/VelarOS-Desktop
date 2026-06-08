@@ -10,6 +10,12 @@ import {
 } from '@velaros/core/utils/toolResultSerialization'
 import { isRecord } from '@velaros/core/utils/unknownJsonRecord'
 
+import {
+  enforceConversationScopedToolResultBudget,
+  enforceOversizedUserTextSafetyValve,
+  type UserTextPayloadReference,
+} from './microCompaction'
+
 const sanitizeLog = logRuntime.tag('HistorySanitize')
 
 interface ModelHistorySanitizationResult {
@@ -64,6 +70,12 @@ export interface SanitizeModelHistoryOptions {
    * 编码编排器用它避免原始发现阶段输出流入变更、验证和综合阶段。
    */
   orchestratorRedactedToolCallIds?: readonly string[]
+  /** 跳过 conversation 级 micro-compact（例如 compiler reclaim 已处理时）。 */
+  skipConversationScopedToolCompaction?: boolean
+  /** 跳过超大 user 正文安全阀。 */
+  skipOversizedUserTextSafetyValve?: boolean
+  /** 已持久化的超大 user 正文 payload 引用，按 messageIndex 索引。 */
+  userTextPayloadRefs?: readonly UserTextPayloadReference[]
 }
 
 /**
@@ -953,6 +965,46 @@ export function sanitizeModelHistory(
     )
     workingHistory = redaction.history
     changedMessages += redaction.changedMessages
+  }
+
+  if (!options?.skipOversizedUserTextSafetyValve) {
+    const payloadRefsByMessageIndex = optionalWhenLazy(
+      options?.userTextPayloadRefs && !(options.userTextPayloadRefs as UserTextPayloadReference[]).isEmpty,
+      () =>
+        new Map(
+          (options?.userTextPayloadRefs ?? []).map((reference) => [
+            reference.messageIndex,
+            reference,
+          ])
+        )
+    )
+    const userTextSafety = enforceOversizedUserTextSafetyValve(
+      workingHistory,
+      undefined,
+      payloadRefsByMessageIndex
+    )
+    if (userTextSafety.changedMessages > 0) {
+      workingHistory = userTextSafety.history
+      changedMessages += userTextSafety.changedMessages
+      if (userTextSafety.truncatedCount > 0) {
+        sanitizeLog.warn('超大 user 正文已截断', {
+          truncatedCount: userTextSafety.truncatedCount,
+        })
+      }
+    }
+  }
+
+  if (!options?.skipConversationScopedToolCompaction) {
+    const microCompact = enforceConversationScopedToolResultBudget(workingHistory)
+    if (microCompact.changedMessages > 0) {
+      workingHistory = microCompact.history
+      changedMessages += microCompact.changedMessages
+      if (microCompact.compactedCount > 0) {
+        sanitizeLog.info('conversation 级 tool-result micro-compact 已应用', {
+          compactedCount: microCompact.compactedCount,
+        })
+      }
+    }
   }
 
   const aggregateBudget = enforceAggregateToolResultBudget(

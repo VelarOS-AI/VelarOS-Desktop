@@ -25,3 +25,9 @@ test('inferToolLeadingKind maps prefix families after exact helpers', () => {
   assert.equal(inferToolLeadingKind('get_system_logs'), 'system-tools')
   assert.equal(inferToolLeadingKind('Web_Read'), 'browse-remote')
 })
+
+test('inferToolLeadingKind maps tool space kernel tools to distinct render kinds', () => {
+  assert.equal(inferToolLeadingKind('tool_request'), 'tool-request')
+  assert.equal(inferToolLeadingKind('tool_batch'), 'tool-batch')
+  assert.equal(inferToolLeadingKind('tool_map'), 'tool-map')
+})

@@ -417,11 +417,88 @@ const browserGetElementBounds = defineBrowserTool<{
   },
 })
 
+/** 截取页面指定区域（selector 或 page-css 矩形）并保存 PNG。 */
+const browserCaptureRegion = defineBrowserTool<{
+  selector?: string
+  x?: number
+  y?: number
+  width?: number
+  height?: number
+  path?: string
+}>({
+  name: 'browser_capture_region',
+  role: 'inspect',
+  summary: '截取页面指定区域的 PNG 截图。',
+  suitable: [
+    '需要保存某个 DOM 区块、卡片或图表的所见即所得截图。',
+    'browser_capture_screenshot 全页/视口过大时使用。',
+  ],
+  forbidden: ['跨域 iframe 内区域无法截取。'],
+  usage: ['传 selector；或传 x/y/width/height（page CSS 坐标）。'],
+  examples: [{ selector: 'article.main', path: 'artifacts/screenshots/article.png' }],
+  notes: ['坐标系为 page-css-px（含 scroll）。'],
+  schema: z.object({
+    selector: z.string().optional().describe(
+      parameterDescription({
+        description: '要截取区域的 CSS selector。',
+        usage: ['与 x/y/width/height 二选一，优先 selector。'],
+      })
+    ),
+    x: z.number().optional().describe(
+      parameterDescription({
+        description: '区域左上角 page CSS x 坐标。',
+      })
+    ),
+    y: z.number().optional().describe(
+      parameterDescription({
+        description: '区域左上角 page CSS y 坐标。',
+      })
+    ),
+    width: z.number().positive().optional().describe(
+      parameterDescription({
+        description: '区域宽度（page CSS px）。',
+      })
+    ),
+    height: z.number().positive().optional().describe(
+      parameterDescription({
+        description: '区域高度（page CSS px）。',
+      })
+    ),
+    path: z.string().optional().describe(
+      parameterDescription({
+        description: '保存相对路径。',
+        notes: ['默认 artifacts/screenshots/region-<timestamp>.png。'],
+      })
+    ),
+  }),
+  permissions: ['screen:capture', 'fs:write'],
+  capabilities: BrowserArtifactWriteCapability,
+  isAvailable: (ctx) => ctx.browser.isActive(),
+  isConcurrencySafe: () => false,
+  execute: async ({ selector, x, y, width, height, path }, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+    requireActiveBrowserSite(ctx)
+
+    if (!selector?.trim() && !(Number.isFinite(x) && Number.isFinite(y) && width && height)) {
+      throw new Error('browser_capture_region 需要 selector 或完整的 x/y/width/height。')
+    }
+
+    return ctx.browser.captureScreenshot(
+      buildBrowserScreenshotOptions({
+        path: path ?? `artifacts/screenshots/region-${Date.now()}.png`,
+        region: { selector, x, y, width, height },
+        modelFacing: true,
+      })
+    )
+  },
+})
+
 /** 页面检查类工具出口。 */
 const browserInspectionTools = {
   browser_get_page_state: browserGetPageState,
   browser_inspect_page: browserInspectPage,
   browser_capture_screenshot: browserCaptureScreenshot,
+  browser_capture_region: browserCaptureRegion,
   browser_query_elements: browserQueryElements,
   browser_get_page_diagnostics: browserGetPageDiagnostics,
   browser_get_element_bounds: browserGetElementBounds,

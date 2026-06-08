@@ -19,6 +19,7 @@ import type {
   StreamContextUsageEstimateSource,
   StreamContextUsageLedgerEntry,
   StreamContextUsagePressureKind,
+  StreamContextUsageZoneDiagnostic,
   StreamExecutionGraphPayload,
   StreamTurnContextPayload,
   StreamUsageTelemetryPayload,
@@ -70,6 +71,8 @@ export interface ChatRuntimeContextUsageEstimate {
   source: ChatRuntimeContextUsageEstimateSource
   pressureKind: StreamContextUsagePressureKind
   ledger: StreamContextUsageLedgerEntry[]
+  zoneDiagnostics?: StreamContextUsageZoneDiagnostic[]
+  reclaimAttempts?: number
   timestamp: number
 }
 
@@ -321,6 +324,7 @@ export interface ChatSession {
   updatedAt: number
   autoMemoryEnabled: boolean
   goalMode: boolean
+  pureChatMode: boolean
   workspaceSandboxEnabled: boolean
   runProfile: RunProfileSelectionId
   permissionApprovalMode: SessionPermissionApprovalMode
@@ -376,6 +380,7 @@ export interface ChatComposerSubmission {
   selectedSkillIds?: string[]
   runProfile?: RunProfileSelectionId
   goalMode?: boolean
+  pureChatMode?: boolean
   workspaceSandboxEnabled?: boolean
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>
@@ -403,6 +408,7 @@ export type StoredChatSession = Omit<
   | 'workerThreads'
   | 'runProfile'
   | 'goalMode'
+  | 'pureChatMode'
 > & {
   kind?: ChatSessionKind
   titleManuallyEdited?: boolean
@@ -412,6 +418,7 @@ export type StoredChatSession = Omit<
   toolSurfaceProfile?: ToolSurfaceProfileId
   runProfile?: RunProfileSelectionId
   goalMode?: boolean
+  pureChatMode?: boolean
   turnContexts?: ChatTurnContextSnapshot[]
   workerThreads?: ChatWorkerThread[]
 }

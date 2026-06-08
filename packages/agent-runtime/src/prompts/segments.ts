@@ -811,6 +811,9 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
               '- 请直接理解截图内容，不要依赖自动元素识别。',
               '- 如果自动截图高置信检测到登录、验证码或会话过期页面，系统会先弹出阻塞操作卡让用户在浏览器内完成登录；用户确认后会重新等待页面稳定并截图，再继续给模型下一步。',
               '- 下载、新窗口、权限请求和 JS 弹窗会进入 browser_get_page_diagnostics 事件流；看到 pending 事件时先用 browser_list_pending_events，再用 browser_handle_dialog / browser_handle_download / browser_handle_permission 处理，然后继续页面操作。',
+              '- 直接保存页面图片/视频：browser_list_media_sources（或 browser_evaluate_script preset=media_sources）找 http(s) URL，再 browser_fetch_resource 写入 downloads/；仅页面主动触发的下载才走 browser_handle_download。',
+              '- WYSIWYG 提取：browser_export_page 统一路由（content/screenshot/region/pdf/media/resources/table/snapshot）；正文用 browser_extract_page_content；区域截图 browser_capture_region；资源清单 browser_list_page_resources。',
+              '- 限制：blob:/DRM/m3u8/canvas/跨域 iframe 不可直接提取；懒加载内容先 browser_scroll_page。',
               '- selector 未命中时优先 browser_query_elements 刷新 target；click 可自动尝试坐标恢复，仍失败则截图标注后 browser_click_coordinates。',
               '- 只有需要归档、对比或用户明确要截图文件时，才额外调用 browser_capture_screenshot。',
             ].join('\n')
@@ -820,6 +823,8 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
               '- 此模式不会在每次浏览器操作后自动截图；只有明确需要视觉判断、用户要求截图或结构化方式失败时，才调用截图/屏幕工具。',
               '- 当 DOM/selector/target 不可靠、页面遮挡、canvas/自定义控件、拖拽/hover 等结构化方式处理不了时，再切到截图、鼠标、键盘和视觉操作。',
               '- 阻塞事件（dialog/download/permission）pending 时用 browser_list_pending_events + browser_handle_*；selector 未命中时先 browser_query_elements，click 可走坐标恢复链。',
+              '- 保存页面媒体：browser_list_media_sources → browser_fetch_resource（downloads/）；被动下载事件仍用 browser_handle_download。',
+              '- WYSIWYG 提取：browser_export_page 或 browser_extract_page_content / browser_capture_region / browser_list_page_resources；blob/DRM/m3u8/跨域 iframe 除外。',
             ].join('\n'),
     },
     {

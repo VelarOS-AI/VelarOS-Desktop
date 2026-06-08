@@ -16,6 +16,8 @@ interface SoloPromptHistoryHelper<TEvents, TToolContext extends AgentHistoryTool
     input: PrepareAgentLoopHistoryArgs<TEvents, TToolContext>
   ): PrepareAgentLoopHistoryResult
   shouldAttemptSemanticCompaction(currentPercent: number, historyLength: number): boolean
+  hasSemanticPreSummaryCache(history: ModelMessage[]): boolean
+  warmSemanticPreSummary(input: SemanticCompactArgs<TEvents>): Promise<void>
   semanticCompact(input: SemanticCompactArgs<TEvents>): Promise<SemanticCompactResult>
 }
 
@@ -58,6 +60,22 @@ async function prepareSoloPromptHistory<
   })
 
   let predictedInputTokens = preparedHistory.estimate.estimatedTokens
+
+  if (preparedHistory.semanticPreSummaryArmed && !input.loopHistory.hasSemanticPreSummaryCache(input.history)) {
+    void input.loopHistory
+      .warmSemanticPreSummary({
+        mode: 'solo',
+        model: input.model,
+        systemPrompt: input.systemPrompt,
+        history: input.history,
+        turn: input.turn,
+        contextUsageOptions: input.contextUsageOptions,
+        summarize: input.summarize,
+        signal: input.signal,
+      })
+      .catch(() => undefined)
+  }
+
   if (
     input.loopHistory.shouldAttemptSemanticCompaction(
       preparedHistory.estimate.percent,

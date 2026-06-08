@@ -37,7 +37,8 @@ export function useComposerAddMenuState(): UseComposerAddMenuStateResult {
       submenuId === 'skills' ||
       submenuId === 'run-profile' ||
       submenuId === 'permissions' ||
-      submenuId === 'tests'
+      submenuId === 'tests' ||
+      submenuId === 'experimental'
         ? submenuId
         : null
 

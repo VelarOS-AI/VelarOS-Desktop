@@ -619,7 +619,7 @@ class SoloStreamLoop<
           initialExecutor: executor,
           createExecutor: () => new ToolExecutor(args.toolContext, args.events, this.executionPolicy),
           executeStreamTurn: ({ executor: turnExecutor }) =>
-            // TODO[主链路-30]: 进入单轮流式调用；executeStreamTurn 内部会调用 AI SDK streamText。
+            // TODO[主链路-30]: 进入单轮流式调用；executeStreamTurn 内部会通过统一请求层发起请求。
             // 缺页兜底由 executeSoloStreamTurnWithContextRecovery 负责，不计入对外步数。
             this.turnHelper.executeStreamTurn({
               provider: roleRuntime.provider,

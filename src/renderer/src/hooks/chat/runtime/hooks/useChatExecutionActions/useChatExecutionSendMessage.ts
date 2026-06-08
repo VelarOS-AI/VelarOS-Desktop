@@ -367,6 +367,7 @@ export function useChatExecutionSendMessage({
       }
     }
 
+    const pureChatMode = isTrue(submission.pureChatMode ?? currentSession.pureChatMode)
     const requestedRunProfile = submission.runProfile ?? currentSession.runProfile
     const runProfileDefaults = getRunProfileSelectionDefaults(requestedRunProfile)
 
@@ -376,17 +377,18 @@ export function useChatExecutionSendMessage({
       modelContextView: buildModelContextViewPayload(currentSession, nextMessages),
       locale,
       provider: toOptionalProvider(currentSession.selectedProvider),
-      thinkingDepth: runProfileDefaults?.thinkingDepth,
-      autoMemoryEnabled: currentSession.autoMemoryEnabled,
-      goalMode: submission.goalMode ?? currentSession.goalMode,
+      thinkingDepth: pureChatMode ? 'fast' : runProfileDefaults?.thinkingDepth,
+      autoMemoryEnabled: pureChatMode ? false : currentSession.autoMemoryEnabled,
+      goalMode: pureChatMode ? false : submission.goalMode ?? currentSession.goalMode,
+      pureChatMode,
       workspaceSandboxEnabled:
         submission.workspaceSandboxEnabled ?? currentSession.workspaceSandboxEnabled,
       permissionApprovalMode: currentSession.permissionApprovalMode,
       model: currentSession.selectedModel || undefined,
-      promptFeatures: submission.promptFeatures,
+      promptFeatures: pureChatMode ? [] : submission.promptFeatures,
       browserControlMode: submission.browserControlMode,
-      orchestratorMode: submission.orchestratorMode,
-      selectedSkillIds: submission.selectedSkillIds,
+      orchestratorMode: pureChatMode ? 'off' : submission.orchestratorMode,
+      selectedSkillIds: pureChatMode ? [] : submission.selectedSkillIds,
       toolSurfaceProfile: runProfileDefaults?.toolSurfaceProfile,
       runProfile: requestedRunProfile,
       agentSurfaceId: toNullable(submission.agentSurfaceId),

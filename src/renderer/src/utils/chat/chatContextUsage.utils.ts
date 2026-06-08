@@ -26,6 +26,17 @@ export interface ChatContextUsageDisplayMetrics {
   tokenPercentLabel: string
   usedTokenLabel: string
   totalTokenLabel: string
+  zoneBreakdownLabel: Nullable<string>
+  zoneRows: ChatContextUsageZoneRow[]
+}
+
+export interface ChatContextUsageZoneRow {
+  zone: string
+  usedTokens: number
+  limitTokens: number
+  overBudgetTokens: number
+  usagePercent: number
+  pressureLabel: string
 }
 
 interface BuildChatContextUsageArgs {
@@ -137,12 +148,66 @@ export function buildChatContextUsageDisplayMetrics(
     ContextUsageEstimate,
     'contextWindow' | 'estimatedTokens' | 'percent' | 'tokenPercent'
   >,
-  locale: string
+  locale: string,
+  runtimeEstimate?: LooseOptional<
+    Pick<ChatRuntimeContextUsageEstimate, 'zoneDiagnostics' | 'pressureKind'>
+  >
 ): ChatContextUsageDisplayMetrics {
+  const zoneRows = buildZoneDisplayRows(runtimeEstimate?.zoneDiagnostics, locale)
   return {
     pressurePercentLabel: formatChatContextUsagePercent(usage.percent),
     tokenPercentLabel: formatChatContextUsagePercent(usage.tokenPercent),
     usedTokenLabel: formatRoundedKNumber(locale, usage.estimatedTokens),
     totalTokenLabel: formatRoundedKNumber(locale, usage.contextWindow),
+    zoneBreakdownLabel: buildZoneBreakdownLabel(runtimeEstimate?.zoneDiagnostics, locale),
+    zoneRows,
   }
+}
+
+export function buildZoneDisplayRows(
+  zoneDiagnostics: ChatRuntimeContextUsageEstimate['zoneDiagnostics'],
+  locale: string
+): ChatContextUsageZoneRow[] {
+  if (!zoneDiagnostics?.length) return []
+
+  return zoneDiagnostics
+    .slice()
+    .sort((left, right) => right.usedTokens - left.usedTokens)
+    .slice(0, 5)
+    .map((zone) => {
+      const limitTokens = Math.max(zone.effectiveLimitTokens, 1)
+      const usagePercent = (zone.usedTokens / limitTokens) * 100
+      const pressureLabel =
+        zone.overBudgetTokens > 0
+          ? locale.startsWith('zh')
+            ? `超预算 +${zone.overBudgetTokens}`
+            : `Over +${zone.overBudgetTokens}`
+          : formatChatContextUsagePercent(usagePercent)
+
+      return {
+        zone: zone.zone,
+        usedTokens: zone.usedTokens,
+        limitTokens,
+        overBudgetTokens: zone.overBudgetTokens,
+        usagePercent,
+        pressureLabel,
+      }
+    })
+}
+
+function buildZoneBreakdownLabel(
+  zoneDiagnostics: ChatRuntimeContextUsageEstimate['zoneDiagnostics'],
+  locale: string
+): Nullable<string> {
+  if (!zoneDiagnostics?.length) return null
+
+  const topZones = zoneDiagnostics
+    .filter((zone) => zone.overBudgetTokens > 0)
+    .slice(0, 3)
+    .map((zone) => `${zone.zone} +${zone.overBudgetTokens}`)
+  if (!topZones.length) return null
+
+  return locale.startsWith('zh')
+    ? `分区压力：${topZones.join(' · ')}`
+    : `Zone pressure: ${topZones.join(' · ')}`
 }

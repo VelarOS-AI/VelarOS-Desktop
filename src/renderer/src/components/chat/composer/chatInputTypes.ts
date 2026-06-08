@@ -23,6 +23,7 @@ export type ComposerSubmenuId =
   | 'run-profile'
   | 'tests'
   | 'quick-prompts'
+  | 'experimental'
 
 // ─── Prompt feature label keys ───────────────────────────────────────────────
 

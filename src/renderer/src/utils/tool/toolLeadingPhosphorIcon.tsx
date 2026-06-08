@@ -18,6 +18,7 @@ import {
   GlobeIcon,
   InfoIcon,
   LayoutIcon,
+  ListBulletsIcon,
   ListChecksIcon,
   MagnifyingGlassIcon,
   MapTrifoldIcon,
@@ -31,7 +32,8 @@ import {
   StackIcon,
   TargetIcon,
   TerminalWindowIcon,
-  TreeStructureIcon,
+  TrayArrowUpIcon,
+  TreeEvergreenIcon,
   WrenchIcon,
 } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
@@ -98,7 +100,11 @@ export function toolLeadingPhosphorIcon(
     case 'system-tools':
       return <WrenchIcon size={s} weight="regular" className={cn} />
     case 'tool-catalog':
-      return <TreeStructureIcon size={s} weight="regular" className={cn} />
+      return <ListBulletsIcon size={s} weight="regular" className={cn} />
+    case 'tool-request':
+      return <TrayArrowUpIcon size={s} weight="regular" className={cn} />
+    case 'tool-batch':
+      return <StackIcon size={s} weight="regular" className={cn} />
     case 'tool-map':
       return <MapTrifoldIcon size={s} weight="regular" className={cn} />
     case 'tool-find':
@@ -124,7 +130,7 @@ export function toolLeadingPhosphorIcon(
     case 'project-metadata':
       return <InfoIcon size={s} weight="regular" className={cn} />
     case 'workspace-draft':
-      return <TreeStructureIcon size={s} weight="regular" className={cn} />
+      return <TreeEvergreenIcon size={s} weight="regular" className={cn} />
     case 'target-resolve':
       return <TargetIcon size={s} weight="regular" className={cn} />
     case 'evidence':

@@ -2,7 +2,6 @@ import { readFile, stat, writeFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 
 import type { ElectronBrowserRuntime } from '@velaros/browser-runtime'
-
 import { AppError } from '@velaros/core/error'
 import {
   type AppLocale,
@@ -14,6 +13,7 @@ import {
   type BrowserWorkspaceArtifactsOverview,
   type SystemBackgroundTaskQueryOptions,
   type SystemBackgroundTaskRecord,
+  type SystemBackgroundTasksChangedEvent,
   type SystemBackgroundTaskTerminateRequest,
   type SystemBackgroundTaskTerminateResult,
   type SystemBrowserPageNavigationRequest,
@@ -369,6 +369,12 @@ class SystemService {
     request: SystemBackgroundTaskQueryOptions = {}
   ): Promise<SystemBackgroundTaskRecord[]> {
     return this.systemDomainService.listBackgroundTasks(request)
+  }
+
+  public subscribeBackgroundTaskChanges(
+    listener: (event: SystemBackgroundTasksChangedEvent) => void
+  ): () => void {
+    return this.systemDomainService.subscribeBackgroundTaskChanges(listener)
   }
 
   public terminateBackgroundTask(

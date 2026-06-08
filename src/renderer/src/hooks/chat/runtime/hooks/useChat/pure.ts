@@ -1,5 +1,4 @@
 import {
-  analyzeAutoMemorySafety,
   AutoMemoryExtractionWindowTurnCount,
   shouldTriggerAutoMemoryExtractionWindow,
 } from '@velaros/core/memory/autoMemoryHeuristics'
@@ -107,6 +106,9 @@ export function buildAutoMemoryRequestPlan(session: ChatSession): Nullable<AutoM
 
   if (session.runtime.status !== 'completed' || session.isStreaming) return null
 
+  const workspaceRoot = session.workspaceSourceRoot?.trim() ?? ''
+  if (workspaceRoot.isBlank) return null
+
   const markerByMessageId = new Map(
     session.messageRunMarkers.map((marker) => [marker.messageId, marker])
   )
@@ -121,16 +123,6 @@ export function buildAutoMemoryRequestPlan(session: ChatSession): Nullable<AutoM
   const lastTurn = windowTurns.last
   if (!firstTurn || !lastTurn) return null
 
-  const rawQuestion = formatAutoMemoryWindowText(
-    windowTurns,
-    (turn) => `第 ${turn.index + 1} 轮用户：\n${turn.value.question}`
-  )
-  const rawAnswer = formatAutoMemoryWindowText(
-    windowTurns,
-    (turn) => `第 ${turn.index + 1} 轮助手：\n${turn.value.answer}`
-  )
-  const safetyAnalysis = analyzeAutoMemorySafety(rawQuestion, rawAnswer)
-  if (!safetyAnalysis.safeToAttempt) return null
   const question = formatAutoMemoryWindowText(
     windowTurns,
     (turn) =>
@@ -160,6 +152,8 @@ export function buildAutoMemoryRequestPlan(session: ChatSession): Nullable<AutoM
       ]),
       question,
       answer,
+      targetKind: 'project',
+      workspaceRoot,
       trigger: 'model',
       conversationMessageCount: session.messages.length,
       conversationTurnCount,

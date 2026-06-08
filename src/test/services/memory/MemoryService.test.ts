@@ -494,6 +494,214 @@ test('createMemoryFromChatQa describes automatic windows and preserves all sourc
   ])
 })
 
+test('createMemoryFromChatQa stores automatic project windows into the scoped project memory without merge search', async () => {
+  const captured: { input?: MemoryUpsertInput } = {}
+  let searchCalls = 0
+  const memoryDomainService = {
+    getMemory: async (id: string) => {
+      if (id.startsWith('project:')) return createMemoryRecord({
+          id,
+          kind: MemoryKinds.PROJECT,
+          title: '项目：velaros',
+          summary: '已有项目索引',
+          content: '项目初始索引\n\n工作区\n/work/velaros',
+          source: 'agent:project-memory',
+          tags: ['coding', 'project-memory', 'velaros'],
+          metadata: {
+            workspaceRoot: '/work/velaros',
+            projectName: 'velaros',
+            projectInitialIndex: { fingerprint: 'initial' },
+          },
+        })
+      throw new AppError('NOT_FOUND', 'memory not found')
+    },
+    searchMemories: async () => {
+      searchCalls += 1
+      return []
+    },
+    upsertMemory: async (input: MemoryUpsertInput) => {
+      captured.input = input
+      return createMemoryRecord(input)
+    },
+  }
+  const generatedJson = JSON.stringify({
+    shouldRemember: true,
+    projectRelevant: true,
+    projectRelevanceReason: '内容讨论 VelarOS 当前工作区的项目记忆触发策略。',
+    title: '项目记忆按工作区写入',
+    summary: '自动项目记忆应写入当前工作区对应的 project memory。',
+    content: '项目记忆触发不再依赖内容启发式，而由当前项目工作区决定。',
+    tags: ['project-memory', 'workspace'],
+    memoryCategory: 'semantic',
+    memorySubtype: 'project_decision',
+    confidence: 0.9,
+    sensitivity: 'internal',
+  })
+  const model = new MockLanguageModelV3({
+    doGenerate: async () => createMockGenerateResult(generatedJson),
+    doStream: async () => {
+      throw new Error('streaming generation should not be used')
+    },
+  })
+  const service = new MemoryService(
+    memoryDomainService as any,
+    {} as any,
+    {
+      get chatConfig() {
+        return {
+          provider: 'openai',
+          model: 'gpt-4o-mini',
+          apiKey: '',
+          baseURL: '',
+        }
+      },
+      get systemConfig() {
+        return {
+          providerRuntimeConfigs: [],
+          openRouter: {
+            useFreeModelsForDebug: false,
+            allowedModels: [],
+          },
+        }
+      },
+    } as any
+  )
+
+  ;(service as any).modelResolver = {
+    resolve: async () => ({
+      provider: () => model,
+      providerId: 'openai',
+      model: 'mock-model',
+      resolutionSource: 'chat-config',
+      resolutionTrace: [],
+    }),
+  }
+
+  await service.createMemoryFromChatQa({
+    sessionId: 'session-1',
+    userMessageId: 'user-1',
+    assistantMessageId: 'assistant-4',
+    question: '第 1 轮用户：\n项目记忆触发怎么改？',
+    answer: '第 1 轮助手：\n通过当前项目工作区决定，并直接写入 project memory。',
+    trigger: 'model',
+    targetKind: MemoryKinds.PROJECT,
+    workspaceRoot: '/work/velaros',
+    conversationTurnCount: 4,
+  })
+
+  assert.equal(model.doGenerateCalls.length, 1)
+  assert.match(JSON.stringify(model.doGenerateCalls[0]), /projectRelevant/)
+  assert.match(JSON.stringify(model.doGenerateCalls[0]), /workspaceRoot：\/work\/velaros/)
+  assert.equal(searchCalls, 0)
+  assert.ok(captured.input)
+  assert.match(captured.input.id ?? '', /^project:/)
+  assert.equal(captured.input.kind, MemoryKinds.PROJECT)
+  assert.equal(captured.input.source, 'agent:project-memory')
+  assert.equal(captured.input.metadata?.workspaceRoot, '/work/velaros')
+  assert.equal(captured.input.metadata?.projectName, 'velaros')
+  assert.deepEqual(captured.input.metadata?.projectInitialIndex, { fingerprint: 'initial' })
+  assert.deepEqual(captured.input.metadata?.projectRelevance, {
+    related: true,
+    reason: '内容讨论 VelarOS 当前工作区的项目记忆触发策略。',
+    checkedAt: captured.input.metadata?.generatedAt,
+  })
+  assert.match(captured.input.content, /项目初始索引/)
+  assert.match(captured.input.content, /项目记忆触发不再依赖内容启发式/)
+})
+
+test('createMemoryFromChatQa skips automatic project memory when the draft is unrelated to the current workspace', async () => {
+  let getMemoryCalled = false
+  let upsertCalled = false
+  let searchCalled = false
+  const memoryDomainService = {
+    getMemory: async () => {
+      getMemoryCalled = true
+      throw new AppError('NOT_FOUND', 'memory not found')
+    },
+    searchMemories: async () => {
+      searchCalled = true
+      return []
+    },
+    upsertMemory: async (input: MemoryUpsertInput) => {
+      upsertCalled = true
+      return createMemoryRecord(input)
+    },
+  }
+  const generatedJson = JSON.stringify({
+    shouldRemember: true,
+    projectRelevant: false,
+    projectRelevanceReason: '这轮内容讨论 AirJelly，与当前 VelarOS 工作区无关。',
+    title: '其它项目偏好',
+    summary: '其它项目的偏好不应写入当前项目记忆。',
+    content: 'AirJelly 的列表滚动偏好不能沉淀到 VelarOS 项目记忆。',
+    tags: ['other-project'],
+    memoryCategory: 'semantic',
+    memorySubtype: 'preference',
+    confidence: 0.88,
+    sensitivity: 'internal',
+  })
+  const model = new MockLanguageModelV3({
+    doGenerate: async () => createMockGenerateResult(generatedJson),
+    doStream: async () => {
+      throw new Error('streaming generation should not be used')
+    },
+  })
+  const service = new MemoryService(
+    memoryDomainService as any,
+    {} as any,
+    {
+      get chatConfig() {
+        return {
+          provider: 'openai',
+          model: 'gpt-4o-mini',
+          apiKey: '',
+          baseURL: '',
+        }
+      },
+      get systemConfig() {
+        return {
+          providerRuntimeConfigs: [],
+          openRouter: {
+            useFreeModelsForDebug: false,
+            allowedModels: [],
+          },
+        }
+      },
+    } as any
+  )
+
+  ;(service as any).modelResolver = {
+    resolve: async () => ({
+      provider: () => model,
+      providerId: 'openai',
+      model: 'mock-model',
+      resolutionSource: 'chat-config',
+      resolutionTrace: [],
+    }),
+  }
+
+  const result = await service.createMemoryFromChatQa({
+    sessionId: 'session-1',
+    userMessageId: 'user-1',
+    assistantMessageId: 'assistant-4',
+    question: '第 1 轮用户：\nAirJelly 这边不要滚动动画。',
+    answer: '第 1 轮助手：\n这属于 AirJelly 交互偏好，不应写入 VelarOS 项目记忆。',
+    trigger: 'model',
+    targetKind: MemoryKinds.PROJECT,
+    workspaceRoot: '/work/velaros',
+    conversationTurnCount: 4,
+  })
+
+  assert.equal(model.doGenerateCalls.length, 1)
+  assert.match(JSON.stringify(model.doGenerateCalls[0]), /projectRelevant/)
+  assert.match(JSON.stringify(model.doGenerateCalls[0]), /workspaceRoot：\/work\/velaros/)
+  assert.equal(getMemoryCalled, false)
+  assert.equal(searchCalled, false)
+  assert.equal(upsertCalled, false)
+  assert.equal(result.skipped, true)
+  assert.equal(result.skipReason, '这轮内容讨论 AirJelly，与当前 VelarOS 工作区无关。')
+})
+
 test('createMemoryFromChatQa skips automatic memory when the model rejects the turn', async () => {
   let upsertCalled = false
   const memoryDomainService = {

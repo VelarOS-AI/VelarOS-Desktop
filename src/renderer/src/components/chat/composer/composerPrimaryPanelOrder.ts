@@ -8,6 +8,9 @@
  *
  * 「插件」子菜单**内部**条目顺序仍由 {@link import('./chatInputUtils.tsx').ChatPromptFeatureOptions}
  * 与 {@link import('@velaros/core/constants/promptFeatures.ts').PromptFeatureOrder} 决定（`activePluginOptions` 排序等同理）。
+ *
+ * 「实验功能」子菜单内编排 / 工作区沙箱开关顺序由
+ * {@link import('./addMenu/ComposerAddMenuSubmenuSections.tsx').ComposerAddMenuSubmenuSections} 决定。
  */
 export const COMPOSER_PRIMARY_PANEL_SLOT_ORDER = [
   'quick-prompts',
@@ -15,8 +18,7 @@ export const COMPOSER_PRIMARY_PANEL_SLOT_ORDER = [
   'run-profile',
   'goal-mode',
   'plan',
-  'orchestrator',
-  'workspace-sandbox',
+  'experimental',
   'auto-memory',
   'permissions',
   'browser-elements',

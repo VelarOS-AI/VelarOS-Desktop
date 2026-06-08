@@ -244,6 +244,34 @@
   color: var(--foreground-tertiary);
 }
 
+.tooltipZoneList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding-top: 4px;
+}
+
+.tooltipZoneRow {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: 100%;
+}
+
+.tooltipZoneName {
+  font-size: 11px;
+  line-height: 1.2;
+  font-weight: 600;
+  color: var(--foreground-secondary);
+}
+
+.tooltipZoneMeta {
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--foreground-tertiary);
+}
+
 .contextViewSummary {
   display: flex;
   flex-direction: column;

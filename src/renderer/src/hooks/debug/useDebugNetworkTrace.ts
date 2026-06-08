@@ -1,5 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 
+import { AppError } from '@velaros/core/error'
+
 import { createRafNotifier } from './debugStoreNotify.utils'
 import {
   headersToRecord,
@@ -8,9 +10,11 @@ import {
   readInitBodyPreview,
   readTextBodyPreview,
 } from './debugNetworkBody.utils'
+import { getActiveDebugChatRequestSessionId } from './debugChatRequestScope'
 
 export interface DebugNetworkEntry {
   id: string
+  sessionId: string
   method: string
   url: string
   pathname: string
@@ -33,11 +37,12 @@ export interface DebugNetworkEntry {
 }
 
 const MAX_NETWORK_ENTRIES = 120
+const log = Log.tag('debug-network-trace')
 
 let entries: DebugNetworkEntry[] = []
 let installed = false
 let activeSubscriptions = 0
-let originalFetch: typeof window.fetch | null = null
+let originalFetch: Nullable<typeof window.fetch> = null
 const listeners = new Set<() => void>()
 
 const scheduleEmit = createRafNotifier(() => {
@@ -63,7 +68,7 @@ function summarizeRequestInput(input: RequestInfo | URL, init?: RequestInit): {
   method: string
   url: string
 } {
-  if (typeof input === 'string') {
+  if (isString(input)) {
     return {
       method: init?.method ?? 'GET',
       url: input,
@@ -117,7 +122,8 @@ async function collectRequestDetails(
       requestBody: initBody.text,
       requestBodyTruncated: initBody.truncated,
     }
-  } catch {
+  } catch (error) {
+    log.debug('读取调试网络请求预览失败', { error })
     return {
       requestHeaders: {},
       requestBody: null,
@@ -133,6 +139,9 @@ function installNetworkTrace(): void {
   originalFetch = window.fetch.bind(window)
 
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const sessionId = getActiveDebugChatRequestSessionId()
+    if (!sessionId) return originalFetch!(input, init)
+
     const startedAt = Date.now()
     const { method, url } = summarizeRequestInput(input, init)
     const { pathname, searchParams } = parseUrlParts(url)
@@ -146,6 +155,7 @@ function installNetworkTrace(): void {
         url,
         pathname,
         searchParams,
+        sessionId,
         startedAt,
         response,
       })
@@ -158,6 +168,7 @@ function installNetworkTrace(): void {
         url,
         pathname,
         searchParams,
+        sessionId,
         startedAt,
         error,
       })
@@ -174,6 +185,7 @@ async function recordNetworkSuccess(input: {
   url: string
   pathname: string
   searchParams: Record<string, string>
+  sessionId: string
   startedAt: number
   response: Response
 }): Promise<void> {
@@ -182,6 +194,7 @@ async function recordNetworkSuccess(input: {
   const responsePreview = await readTextBodyPreview(input.response.clone())
 
   appendEntry({
+    sessionId: input.sessionId,
     method: input.method,
     url: input.url,
     pathname: input.pathname,
@@ -211,6 +224,7 @@ async function recordNetworkFailure(input: {
   url: string
   pathname: string
   searchParams: Record<string, string>
+  sessionId: string
   startedAt: number
   error: unknown
 }): Promise<void> {
@@ -218,6 +232,7 @@ async function recordNetworkFailure(input: {
   const requestDetails = await collectRequestDetails(input.input, input.init)
 
   appendEntry({
+    sessionId: input.sessionId,
     method: input.method,
     url: input.url,
     pathname: input.pathname,
@@ -228,7 +243,7 @@ async function recordNetworkFailure(input: {
     startedAt: input.startedAt,
     finishedAt,
     timestamp: input.startedAt,
-    error: input.error instanceof Error ? input.error.message : String(input.error),
+    error: AppError.getMessage(input.error),
     requestHeaders: requestDetails.requestHeaders,
     requestBody: requestDetails.requestBody,
     requestBodyTruncated: requestDetails.requestBodyTruncated,
@@ -260,11 +275,17 @@ function subscribe(listener: () => void): () => void {
   }
 }
 
-function getSnapshot(): DebugNetworkEntry[] {
-  return entries
+function getSnapshot(sessionId?: LooseOptional<string>): DebugNetworkEntry[] {
+  const normalizedSessionId = trimmedStringOrEmpty(sessionId)
+  if (!normalizedSessionId) return entries
+
+  return entries.filter((entry) => entry.sessionId === normalizedSessionId)
 }
 
-export function useDebugNetworkTrace(enabled: boolean): DebugNetworkEntry[] {
+export function useDebugNetworkTrace(
+  enabled: boolean,
+  sessionId?: LooseOptional<string>
+): DebugNetworkEntry[] {
   useEffect(() => {
     if (!enabled) return
 
@@ -277,5 +298,9 @@ export function useDebugNetworkTrace(enabled: boolean): DebugNetworkEntry[] {
     }
   }, [enabled])
 
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+  return useSyncExternalStore(
+    subscribe,
+    () => getSnapshot(sessionId),
+    () => getSnapshot(sessionId)
+  )
 }

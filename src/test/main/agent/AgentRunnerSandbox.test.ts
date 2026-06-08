@@ -187,6 +187,12 @@ test('AgentRunner routes mutation-capable primary execution through a workspace 
           chatConfig: {},
         },
         toolRegistry: { names: [] },
+        chatStateStore: {
+          loadSessionContextSnapshot: async () => ({
+            contextView: null,
+            evidenceLedger: [],
+          }),
+        },
       } as any
     )
 
@@ -323,6 +329,12 @@ test('AgentRunner blocks workspace sandbox writeback when latest edits are not v
           chatConfig: {},
         },
         toolRegistry: { names: [] },
+        chatStateStore: {
+          loadSessionContextSnapshot: async () => ({
+            contextView: null,
+            evidenceLedger: [],
+          }),
+        },
       } as any
     )
 
@@ -419,6 +431,12 @@ test('AgentRunner cleans up a primary workspace sandbox when setup fails after c
           chatConfig: {},
         },
         toolRegistry: { names: [] },
+        chatStateStore: {
+          loadSessionContextSnapshot: async () => ({
+            contextView: null,
+            evidenceLedger: [],
+          }),
+        },
       } as any
     )
 
@@ -538,6 +556,12 @@ test('AgentRunner leaves primary execution in the project workspace unless the w
           chatConfig: {},
         },
         toolRegistry: { names: [] },
+        chatStateStore: {
+          loadSessionContextSnapshot: async () => ({
+            contextView: null,
+            evidenceLedger: [],
+          }),
+        },
       } as any
     )
 
@@ -651,6 +675,12 @@ test('AgentRunner provides an independent host sandbox for primary execution and
           chatConfig: {},
         },
         toolRegistry: { names: [] },
+        chatStateStore: {
+          loadSessionContextSnapshot: async () => ({
+            contextView: null,
+            evidenceLedger: [],
+          }),
+        },
       } as any
     )
 
@@ -758,6 +788,12 @@ test('AgentRunner gives query sub-agents a child host sandbox and cleans it up',
         chatConfig: {},
       },
       toolRegistry: { names: [] },
+      chatStateStore: {
+        loadSessionContextSnapshot: async () => ({
+          contextView: null,
+          evidenceLedger: [],
+        }),
+      },
     } as any
   )
 

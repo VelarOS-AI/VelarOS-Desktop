@@ -1,5 +1,4 @@
 import type { LanguageModel, ModelMessage, ToolSet } from 'ai'
-import { streamText } from 'ai'
 
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
@@ -13,6 +12,10 @@ import type {
 } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
 import type { EstimateContextUsageOptions } from '@velaros/core/utils/contextUsage'
+import {
+  ModelRequestService,
+  type ModelRequestStreamTextInput,
+} from '@velaros/model-runtime'
 
 import {
   ToolExecutionPolicy,
@@ -24,6 +27,7 @@ import { ToolExecutor, type ToolExecutorEvents } from '../tools'
 import {
   buildToolPayloadRefsForProviderMessages,
   type CompiledProviderRequest,
+  compileProviderSendRequest,
   type ContextPayloadStore,
   ProviderRequestCompiler,
 } from './context'
@@ -32,7 +36,6 @@ import {
   type AgentTurnHistoryHelper,
   type AssistantContentPart,
 } from './history'
-import { buildModelHistorySanitizeOptions, sanitizeHistoryForProvider } from './history'
 import { AgentConnectionRetryHelper, AiSdkMaxRetries, MaxConnectionRetryAttempts } from './retry'
 import {
   AgentStreamDiagnosticHelper,
@@ -122,7 +125,8 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
 
   constructor(
     private readonly toolRegistry: QueryTurnToolRegistry<TToolContext>,
-    private readonly turnHistoryHelper: AgentTurnHistoryHelper
+    private readonly turnHistoryHelper: AgentTurnHistoryHelper,
+    private readonly modelRequestService: ModelRequestService = new ModelRequestService()
   ) {
     this.executionPolicy = new ToolExecutionPolicy(toolRegistry)
   }
@@ -168,40 +172,42 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
     })
 
     try {
-      const providerMessages = sanitizeHistoryForProvider(
-        args.history,
-        'query',
-        null,
-        buildModelHistorySanitizeOptions(args.toolContext)
-      )
       const aiTools = this.toolRegistry.toAiTools(args.toolContext, args.allowedTools, {
         toolSchemaChars: args.toolSchemaChars,
       })
-      const toolPayloadRefsByToolCallId = await this.buildToolPayloadRefs(args.toolContext, providerMessages)
-      const compiledRequest = this.requestCompiler.compile({
-        model: args.model,
-        systemPrompt: args.systemPrompt,
-        messages: providerMessages,
-        toolSchemaChars: this.resolveToolSchemaChars(
-          args.toolContext,
-          args.allowedTools,
-          aiTools,
-          args.toolSchemaChars
-        ),
-        toolPayloadRefsByToolCallId,
-        toolPayloadReferenceBudgetChars: 8_000,
-        contextWindow: args.contextWindow ?? args.contextUsageOptions?.contextWindow,
-        contextUsageOptions: args.contextUsageOptions,
-      })
+      const compiledRequest = await compileProviderSendRequest(
+        {
+          sessionId: args.toolContext.sessionId?.trim() || 'unknown-session',
+          rawHistoryMessages: args.history,
+          phase: 'query',
+          turn: null,
+          payloadStore: args.toolContext.contextPayloadStore,
+          toolContext: args.toolContext,
+          model: args.model,
+          systemPrompt: args.systemPrompt,
+          toolSchemaChars: this.resolveToolSchemaChars(
+            args.toolContext,
+            args.allowedTools,
+            aiTools,
+            args.toolSchemaChars
+          ),
+          toolPayloadReferenceBudgetChars: 8_000,
+          contextWindow: args.contextWindow ?? args.contextUsageOptions?.contextWindow,
+          contextUsageOptions: args.contextUsageOptions,
+          buildToolPayloadRefs: (providerMessages) =>
+            this.buildToolPayloadRefs(args.toolContext, providerMessages),
+        },
+        this.requestCompiler
+      )
       this.emitContextUsageEstimate(compiledRequest, args)
       this.assertProviderRequestAllowed(compiledRequest, args.turn)
-      const stream = streamText<ToolSet>({
+      const stream = this.modelRequestService.openAgentQueryTurn<ToolSet>({
         model: args.provider(args.model, args.modelRequestOptions),
         system: compiledRequest.system,
         messages: compiledRequest.messages,
         tools: aiTools,
         providerOptions: args.modelRequestOptions
-          ?.providerOptions as Parameters<typeof streamText>[0]['providerOptions'],
+          ?.providerOptions as ModelRequestStreamTextInput<ToolSet>['providerOptions'],
         abortSignal: args.toolContext.abortSignal,
         maxRetries: AiSdkMaxRetries,
         includeRawChunks: true,
@@ -543,6 +549,8 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
         source: 'provider-request-compiler',
         pressureKind: compiledRequest.decision.pressureKind,
         ledger: compiledRequest.ledger,
+        zoneDiagnostics: compiledRequest.decision.zoneDiagnostics,
+        reclaimAttempts: compiledRequest.reclaimAttempts ?? 0,
       })
     )
   }

@@ -31,6 +31,30 @@ export { GoogleModelAdapter } from './GoogleModelAdapter'
 export type { EmbeddingRequest, LanguageModelFactory, ModelAdapterConfig } from './ModelAdapter'
 export type { ModelAdapterRegistry } from './ModelAdapterRegistry'
 export { modelAdapterRegistry } from './ModelAdapterRegistry'
+export {
+  AiSdkModelRequestTransport,
+  type AiSdkModelRequestTransportOptions,
+} from './AiSdkModelRequestTransport'
+export {
+  ModelRequestService,
+  type ModelRequestServiceOptions,
+} from './ModelRequestService'
+export type {
+  ModelRequestEndpoint,
+  ModelRequestGenerateText,
+  ModelRequestGenerateTextInput,
+  ModelRequestObjectInput,
+  ModelRequestObjectOutputInput,
+  ModelRequestOpenStreamInput,
+  ModelRequestLanguageModel,
+  ModelRequestMessages,
+  ModelRequestStreamText,
+  ModelRequestStreamTextInput,
+  ModelRequestStreamTextInputToString,
+  ModelRequestStreamTextResult,
+  ModelRequestTextInput,
+  ModelRequestTransport,
+} from './ModelRequestTypes'
 export { OpenAICompatibleModelAdapter } from './OpenAICompatibleModelAdapter'
 export { OpenAIModelAdapter } from './OpenAIModelAdapter'
 export {

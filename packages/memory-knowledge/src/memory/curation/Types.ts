@@ -25,6 +25,7 @@ interface MemoryCurationWriteOptions {
   allowSplit?: boolean
   curationSource?: string
   useModelCuration?: boolean
+  autoMerge?: boolean
 }
 
 interface MemoryCurationWriteResult {

@@ -319,6 +319,7 @@ test('tool space protocol replaces retired discovery tools', () => {
   assert.ok(builtinTools.tool_page)
   assert.ok(builtinTools.tool_read)
   assert.ok(builtinTools.tool_replace)
+  assert.equal('tool_list_names' in builtinTools, false)
   assert.equal('tool_search' in builtinTools, false)
   assert.equal('tool_describe' in builtinTools, false)
   assert.equal('tool_prepare' in builtinTools, false)
@@ -452,32 +453,77 @@ test('tool_request queues an allocator request for next-turn tool leasing', asyn
   ])
 })
 
-test('tool_list_names returns catalog tool names without schema payloads', async () => {
-  assert.ok(builtinTools.tool_list_names)
-
-  const result = (await builtinTools.tool_list_names.execute(
+test('tool_map returns full category toolNames index without schema payloads', async () => {
+  const result = (await builtinTools.tool_map.execute(
     {
-      scope: 'catalog',
+      kind: 'tool',
       categoryIds: ['general', 'workspace-inspect'],
+      categoryLimit: 4,
+      maxToolsPerCategory: 1,
     },
     {
-      listTools: (_scope: string) => [
-        { name: 'tool_request', categoryId: 'general', description: 'Request tools' },
+      codingSession: {
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => ['general', 'workspace-inspect', 'web'],
+        getBudgetOverrideToolNames: () => [],
+        hasToolCategoryAccess: (category: ToolCategoryId) =>
+          ['general', 'workspace-inspect', 'web'].includes(category),
+        ...stubCodingReminderSessionApis,
+      },
+      role: { id: 'solo-agent' },
+      hasWorkspaceRoot: () => true,
+      isBrowserModeActive: () => false,
+      getCurrentVisibleToolNames: () => ['tool_map'],
+      listToolCategories: () => [
         {
-          name: 'velaros_workspace_read',
-          categoryId: 'workspace-inspect',
-          description: 'Read files',
+          category: { id: 'general', label: 'General', description: 'General tools' },
+          enabled: true,
+          tools: [
+            { name: 'tool_request', description: 'Request tools', permissions: [] },
+            { name: 'tool_map', description: 'Tool map', permissions: [] },
+          ],
         },
-        { name: 'web_search', categoryId: 'web', description: 'Search web' },
+        {
+          category: { id: 'workspace-inspect', label: 'Workspace inspect', description: 'Read' },
+          enabled: true,
+          tools: [
+            {
+              name: 'velaros_workspace_read',
+              description: 'Read files',
+              permissions: [],
+            },
+          ],
+        },
+        {
+          category: { id: 'web', label: 'Web', description: 'Web tools' },
+          enabled: true,
+          tools: [{ name: 'web_search', description: 'Search web', permissions: [] }],
+        },
       ],
-      listToolCategories: () => [],
     } as any
-  )) as { scope: string; toolNames: string[]; total: number }
+  )) as {
+    categories: Array<{
+      categoryId: string
+      toolNames: string[]
+      totalToolNameCount: number
+      toolsReturnedCount: number
+      hasMoreTools: boolean
+    }>
+  }
 
-  assert.equal(result.scope, 'catalog')
-  assert.deepEqual(result.toolNames, ['tool_request', 'velaros_workspace_read'])
-  assert.equal(result.total, 2)
-  assert.equal(JSON.stringify(result).includes('description'), false)
+  const general = result.categories.find((category) => category.categoryId === 'general')
+  const workspaceInspect = result.categories.find(
+    (category) => category.categoryId === 'workspace-inspect'
+  )
+
+  assert.ok(general)
+  assert.deepEqual(general.toolNames, ['tool_map', 'tool_request'])
+  assert.equal(general.totalToolNameCount, 2)
+  assert.equal(general.toolsReturnedCount, 1)
+  assert.equal(general.hasMoreTools, true)
+  assert.ok(workspaceInspect)
+  assert.deepEqual(workspaceInspect.toolNames, ['velaros_workspace_read'])
+  assert.equal(JSON.stringify(result).includes('inputSchema'), false)
 })
 
 test('tool_find query accepts only Chinese or English search text', () => {

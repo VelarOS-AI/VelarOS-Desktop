@@ -1,5 +1,6 @@
 import { Text } from '@velaros/ui/primitives/display/Text'
-import { ChatsCircleIcon, FileCodeIcon } from '@phosphor-icons/react'
+import { Switch } from '@velaros/ui/primitives/forms/Switch'
+import { ChatsCircleIcon, FileCodeIcon, FlowArrowIcon, PackageIcon } from '@phosphor-icons/react'
 import type { ComponentType, ReactElement } from 'react'
 
 import { RunProfileSelectionIds } from '@velaros/core/constants/runProfiles'
@@ -22,8 +23,12 @@ import { BrowserControlModeOptions } from './ComposerMenuItemChrome'
 import type {
   ComposerAddMenuExecutionProps,
   ComposerAddMenuFeaturesProps,
+  ComposerAddMenuOrchestratorProps,
   ComposerAddMenuRunProfileProps,
 } from './composerAddMenu.types'
+import { ComposerMenuItemBody, ComposerMenuItemIcon } from './ComposerMenuItemChrome'
+
+import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 
 export interface ComposerAddMenuSubmenuSectionsProps {
   menu: BusinessCascadingMenuRenderProps
@@ -31,7 +36,15 @@ export interface ComposerAddMenuSubmenuSectionsProps {
   t: (key: MessageKey, params?: Record<string, string | number>) => string
   SubmenuDisclosureIcon: ComponentType<{ size?: number; className?: string }>
   activeSubmenuId: Nullable<ComposerSubmenuId>
-  execution: Pick<ComposerAddMenuExecutionProps, 'showPermissionControl' | 'permissionApprovalMode'>
+  execution: Pick<
+    ComposerAddMenuExecutionProps,
+    | 'showPermissionControl'
+    | 'permissionApprovalMode'
+    | 'showWorkspaceSandboxControl'
+    | 'workspaceSandboxEnabled'
+    | 'updateWorkspaceSandboxEnabled'
+  >
+  orchestrator: ComposerAddMenuOrchestratorProps
   runProfile: ComposerAddMenuRunProfileProps
   features: ComposerAddMenuFeaturesProps
   permissionOptions: ComposerAddMenuPermissionOption[]
@@ -46,7 +59,19 @@ export function ComposerAddMenuSubmenuSections({
   t,
   SubmenuDisclosureIcon,
   activeSubmenuId,
-  execution: { showPermissionControl, permissionApprovalMode },
+  execution: {
+    showPermissionControl,
+    permissionApprovalMode,
+    showWorkspaceSandboxControl,
+    workspaceSandboxEnabled,
+    updateWorkspaceSandboxEnabled,
+  },
+  orchestrator: {
+    showOrchestratorToggle,
+    canUseExperimentalFeatures,
+    isOrchestratorModeActive,
+    updateOrchestratorMode,
+  },
   runProfile: { showRunProfileControl, runProfile, updateRunProfile },
   features: {
     showPromptFeatureToggles,
@@ -75,6 +100,8 @@ export function ComposerAddMenuSubmenuSections({
   browserControlDetailOpen,
   setBrowserControlDetailOpen,
 }: ComposerAddMenuSubmenuSectionsProps): ReactElement {
+  const showExperimentalSubmenu = showOrchestratorToggle || showWorkspaceSandboxControl
+
   return (
     <>
       {showQuickPromptsSubmenu && activeSubmenuId === 'quick-prompts' && (
@@ -152,6 +179,71 @@ export function ComposerAddMenuSubmenuSections({
               </BusinessCascadingMenuItem>
             )
           })}
+        </BusinessCascadingSubmenuSection>
+      )}
+
+      {showExperimentalSubmenu && activeSubmenuId === 'experimental' && (
+        <BusinessCascadingSubmenuSection
+          menu={menu}
+          submenuWidth="18rem"
+          header={t('chat.composerExperimentalFeatures')}
+        >
+          {showOrchestratorToggle ? (
+            <div
+              className={menu.classes.item}
+              title={
+                canUseExperimentalFeatures
+                  ? t('chat.composerOrchestratorMode')
+                  : t('chat.composerOrchestratorSoloOnly')
+              }
+              aria-disabled={!canUseExperimentalFeatures}
+              data-plugin-id="orchestrator"
+              data-selected={optionalWhenLazy(isOrchestratorModeActive, () => 'true')}
+            >
+              <ComposerMenuItemIcon icon={FlowArrowIcon} experimental />
+              <ComposerMenuItemBody
+                label={t('chat.composerOrchestratorMode')}
+                help={t('chat.composerOrchestratorModeHint')}
+                experimental
+                experimentalLabel={t('chat.composerExperimentalBadge')}
+              />
+              <Switch
+                size="sm"
+                tone="neutral"
+                checked={isOrchestratorModeActive}
+                disabled={disabled || !canUseExperimentalFeatures}
+                onCheckedChange={updateOrchestratorMode}
+                className={styles.composerMenuSwitch}
+              />
+            </div>
+          ) : null}
+          {showWorkspaceSandboxControl ? (
+            <div
+              className={menu.classes.item}
+              title={optionalWhenLazy(!canUseExperimentalFeatures, () =>
+                t('chat.composerExperimentalExpandedOnly')
+              )}
+              aria-disabled={!canUseExperimentalFeatures}
+              data-plugin-id="workspace-sandbox"
+              data-selected={optionalWhenLazy(workspaceSandboxEnabled, () => 'true')}
+            >
+              <ComposerMenuItemIcon icon={PackageIcon} experimental />
+              <ComposerMenuItemBody
+                label={t('chat.composerWorkspaceSandbox')}
+                help={t('chat.composerWorkspaceSandboxHint')}
+                experimental
+                experimentalLabel={t('chat.composerExperimentalBadge')}
+              />
+              <Switch
+                size="sm"
+                tone="neutral"
+                checked={workspaceSandboxEnabled}
+                disabled={disabled || !canUseExperimentalFeatures}
+                onCheckedChange={(checked) => updateWorkspaceSandboxEnabled(checked)}
+                className={styles.composerMenuSwitch}
+              />
+            </div>
+          ) : null}
         </BusinessCascadingSubmenuSection>
       )}
 

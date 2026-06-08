@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
-import {
-  DefaultRunProfileSelectionId,
-} from '@velaros/core/constants/runProfiles'
+import { DefaultRunProfileSelectionId } from '@velaros/core/constants/runProfiles'
+
+import { resolveCanUseExperimentalFeatures } from './runProfileComposerDefaults'
 import type {
   BrowserControlMode,
   BrowserElementSelection,
@@ -22,6 +22,7 @@ interface ComposerDraftState {
   promptFeatures: ChatPromptFeatureId[]
   runProfile: RunProfileSelectionId
   goalMode: boolean
+  pureChatMode: boolean
   workspaceSandboxEnabled: boolean
   selection: Nullable<ChatInputSelectionRange>
   selectedSkillIds: string[]
@@ -35,15 +36,16 @@ interface ComposerQueuedDraftLike {
   promptFeatures: ChatPromptFeatureId[]
   runProfile: RunProfileSelectionId
   goalMode: boolean
+  pureChatMode: boolean
   workspaceSandboxEnabled: boolean
   selectedSkillIds: string[]
   value: string
 }
 
 interface UseChatComposerDraftStateOptions {
-  canUseOrchestrator: boolean
   defaultRunProfile: RunProfileSelectionId
   defaultGoalMode: boolean
+  defaultPureChatMode: boolean
   defaultWorkspaceSandboxEnabled: boolean
   enabledSkillIds: string[]
   isAwaitingInput: boolean
@@ -67,6 +69,7 @@ export interface UseChatComposerDraftStateReturn {
   setPromptFeatures: (promptFeatures: ChatPromptFeatureId[]) => void
   setRunProfile: (profile: RunProfileSelectionId) => void
   setGoalMode: (enabled: boolean) => void
+  setPureChatMode: (enabled: boolean) => void
   setWorkspaceSandboxEnabled: (enabled: boolean) => void
   setSelection: (selection: ChatInputSelectionRange) => void
   setSelectedSkillIds: (selectedSkillIds: string[]) => void
@@ -104,11 +107,27 @@ function normalizeBrowserElementSelections(
   return [...latestByKey.values()].slice(-BrowserElementSelectionLimit)
 }
 
+function createPureChatExclusiveDraftPatch(): Pick<
+  ComposerDraftState,
+  'pureChatMode' | 'orchestratorMode' | 'goalMode' | 'promptFeatures' | 'selectedSkillIds'
+> {
+  return {
+    pureChatMode: true,
+    orchestratorMode: 'off',
+    goalMode: false,
+    promptFeatures: [],
+    selectedSkillIds: [],
+  }
+}
+
 function createEmptyComposerDraftState(input: {
   runProfile?: RunProfileSelectionId
   goalMode?: boolean
+  pureChatMode?: boolean
   workspaceSandboxEnabled?: boolean
 } = {}): ComposerDraftState {
+  const pureChatMode = isTrue(input.pureChatMode)
+
   return {
     input: '',
     files: [],
@@ -117,7 +136,8 @@ function createEmptyComposerDraftState(input: {
     orchestratorMode: 'off',
     promptFeatures: [],
     runProfile: input.runProfile ?? DefaultRunProfileSelectionId,
-    goalMode: isTrue(input.goalMode),
+    goalMode: pureChatMode ? false : isTrue(input.goalMode),
+    pureChatMode,
     workspaceSandboxEnabled: isTrue(input.workspaceSandboxEnabled),
     selection: null,
     selectedSkillIds: [],
@@ -148,9 +168,9 @@ function normalizeComposerDraftState(draft: ComposerDraftState): ComposerDraftSt
 }
 
 export function useChatComposerDraftState({
-  canUseOrchestrator,
   defaultRunProfile,
   defaultGoalMode,
+  defaultPureChatMode,
   defaultWorkspaceSandboxEnabled,
   enabledSkillIds,
   isAwaitingInput,
@@ -165,9 +185,17 @@ export function useChatComposerDraftState({
       createEmptyComposerDraftState({
         runProfile: defaultRunProfile,
         goalMode: defaultGoalMode,
+        pureChatMode: defaultPureChatMode,
         workspaceSandboxEnabled: defaultWorkspaceSandboxEnabled,
       }),
-    [defaultGoalMode, defaultRunProfile, defaultWorkspaceSandboxEnabled, draftsBySession, sessionId]
+    [
+      defaultGoalMode,
+      defaultPureChatMode,
+      defaultRunProfile,
+      defaultWorkspaceSandboxEnabled,
+      draftsBySession,
+      sessionId,
+    ]
   )
 
   const setDraft = useCallback(
@@ -182,6 +210,7 @@ export function useChatComposerDraftState({
           createEmptyComposerDraftState({
             runProfile: defaultRunProfile,
             goalMode: defaultGoalMode,
+            pureChatMode: defaultPureChatMode,
             workspaceSandboxEnabled: defaultWorkspaceSandboxEnabled,
           })
         const nextPatch = isFunction(updater) ? updater(previousDraft) : updater
@@ -269,6 +298,7 @@ export function useChatComposerDraftState({
     (promptFeatures: ChatPromptFeatureId[]): void => {
       setDraft((previous) => ({
         promptFeatures: uniqueValues([...previous.promptFeatures, ...promptFeatures]),
+        pureChatMode: false,
       }))
     },
     [setDraft]
@@ -294,6 +324,7 @@ export function useChatComposerDraftState({
           promptFeatures: uniqueValues([...previous.promptFeatures, ...item.promptFeatures]),
           runProfile: item.runProfile,
           goalMode: previous.goalMode || item.goalMode,
+          pureChatMode: previous.pureChatMode || item.pureChatMode,
           workspaceSandboxEnabled:
             previous.workspaceSandboxEnabled || item.workspaceSandboxEnabled,
           selection: {
@@ -326,13 +357,21 @@ export function useChatComposerDraftState({
   )
   const setOrchestratorMode = useCallback(
     (orchestratorMode: CodingOrchestratorMode): void => {
-      setDraft({ orchestratorMode })
+      setDraft(
+        orchestratorMode === 'on'
+          ? { orchestratorMode, pureChatMode: false }
+          : { orchestratorMode }
+      )
     },
     [setDraft]
   )
   const setPromptFeatures = useCallback(
     (promptFeatures: ChatPromptFeatureId[]): void => {
-      setDraft({ promptFeatures })
+      setDraft(
+        promptFeatures.isEmpty
+          ? { promptFeatures }
+          : { promptFeatures, pureChatMode: false }
+      )
     },
     [setDraft]
   )
@@ -344,7 +383,13 @@ export function useChatComposerDraftState({
   )
   const setGoalMode = useCallback(
     (goalMode: boolean): void => {
-      setDraft({ goalMode })
+      setDraft(goalMode ? { goalMode, pureChatMode: false } : { goalMode })
+    },
+    [setDraft]
+  )
+  const setPureChatMode = useCallback(
+    (pureChatMode: boolean): void => {
+      setDraft(pureChatMode ? createPureChatExclusiveDraftPatch() : { pureChatMode: false })
     },
     [setDraft]
   )
@@ -362,7 +407,11 @@ export function useChatComposerDraftState({
   )
   const setSelectedSkillIds = useCallback(
     (selectedSkillIds: string[]): void => {
-      setDraft({ selectedSkillIds })
+      setDraft(
+        selectedSkillIds.isEmpty
+          ? { selectedSkillIds }
+          : { selectedSkillIds, pureChatMode: false }
+      )
     },
     [setDraft]
   )
@@ -375,11 +424,22 @@ export function useChatComposerDraftState({
     }
   }, [draft.selectedSkillIds, enabledSkillIds, setDraft])
 
+  const canUseExperimentalFeatures = useMemo(
+    () => resolveCanUseExperimentalFeatures(draft.runProfile),
+    [draft.runProfile]
+  )
+
   useEffect(() => {
-    if (canUseOrchestrator || draft.orchestratorMode === 'off') return
+    if (canUseExperimentalFeatures || draft.orchestratorMode === 'off') return
 
     setDraft({ orchestratorMode: 'off' })
-  }, [canUseOrchestrator, draft.orchestratorMode, setDraft])
+  }, [canUseExperimentalFeatures, draft.orchestratorMode, setDraft])
+
+  useEffect(() => {
+    if (canUseExperimentalFeatures || !draft.workspaceSandboxEnabled) return
+
+    setDraft({ workspaceSandboxEnabled: false })
+  }, [canUseExperimentalFeatures, draft.workspaceSandboxEnabled, setDraft])
 
   useEffect(() => {
     if (!isAwaitingInput || draft.files.isEmpty) return
@@ -404,6 +464,7 @@ export function useChatComposerDraftState({
     setPromptFeatures,
     setRunProfile,
     setGoalMode,
+    setPureChatMode,
     setWorkspaceSandboxEnabled,
     setSelection,
     setSelectedSkillIds,

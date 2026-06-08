@@ -380,7 +380,7 @@ export const enUSMessages = {
     contextUsageEstimate: 'Current context usage (estimate)',
     contextUsagePressure: 'Compaction pressure',
     contextTokenEstimate: 'Tokens',
-    contextPayloadEstimate: 'Request chars',
+    contextPayloadEstimate: 'Payload',
     sessionCostEstimate: 'Session cost (estimate)',
     sessionCostProviderUsageEstimate: 'Session cost (actual token estimate)',
     sessionCostGatewayActual: 'Session cost (provider reported)',
@@ -465,7 +465,7 @@ export const enUSMessages = {
     contextUsageManualReady: 'Click to schedule context compaction',
     contextUsageManualUnavailable: 'Manual compaction is available above 50%',
     contextUsagePendingAfterRun: 'Compaction will run after this task finishes',
-    contextUsageAutoArmed: 'Automatic 90% compaction is armed',
+    contextUsageAutoArmed: 'Automatic 80% compaction is armed',
     contextUsageRetry: 'Click to retry context compaction',
     contextUsageManualFailed: 'Context compaction failed',
     contextUsageCostMeta: 'Source: {source} · confidence: {confidence}',
@@ -844,6 +844,8 @@ export const enUSMessages = {
     composerGoalMode: 'Goal mode',
     composerGoalModeHint:
       'Keeps this session running without time or step caps until the goal is complete, you stop it, or it reaches a clear blocker.',
+    composerPureChatMode: 'Pure chat',
+    composerPureChatModeHint: 'No tools, minimal context, fastest response.',
     goalModePreflightTitle: 'Enable goal mode?',
     goalModePreflightDescription:
       'This message looks like a goal that should keep running until completion. Goal mode removes time and step caps, so it may run for a long time and consume significant tokens and cost. Confirm before using it.',
@@ -852,13 +854,16 @@ export const enUSMessages = {
     goalModePreflightEnabledDescription:
       'Goal mode is enabled for this task and will keep going until completion, a manual stop, or a clear blocker.',
     goalModePreflightCancel: 'Send normally',
-    composerOrchestratorMode: 'Experimental orchestration',
+    composerOrchestratorMode: 'Orchestration',
     composerOrchestratorModeHint:
-      'Experimental: available only in Experimental run mode. When on, the primary agent runs through Discovery→Mutate→Verify orchestration phases instead of a single direct edit loop.',
+      'When on, the primary agent runs through Discovery→Mutate→Verify orchestration phases instead of a single direct edit loop.',
     composerOrchestratorSoloOnly:
-      'Experimental orchestration is available only with Experimental mode',
+      'Orchestration is available only with Experimental run mode',
     composerExperimentalExpandedOnly:
-      'Experimental capabilities are available only in Experimental mode.',
+      'Experimental capabilities are available only in Experimental run mode.',
+    composerExperimentalFeatures: 'Experimental',
+    composerExperimentalFeaturesHint:
+      'Unstable or in-validation capabilities.',
     composerPermissions: 'Risk approvals',
     composerPermissionsHint:
       'Chooses which risk confirmations this session can auto-approve. It does not change tool, plugin, or raw capability availability.',
@@ -938,7 +943,7 @@ export const enUSMessages = {
       'After each browser operation, wait for the page to settle and automatically send a screenshot to the next model step.',
     composerWorkspaceSandbox: 'Workspace Sandbox',
     composerWorkspaceSandboxHint:
-      'Experimental: runs the primary agent in an isolated Git worktree and writes changes back to the workspace when done.',
+      'Runs the primary agent in an isolated Git worktree and writes changes back to the workspace when done.',
     composerExperimentalBadge: 'Experimental',
     composerPluginWidget: 'Widget',
     composerQueueTitle: 'Guidance queue',
@@ -1226,6 +1231,7 @@ export const enUSMessages = {
     expandPanel: 'Expand panel',
     collapsePanel: 'Collapse panel',
     resizePanel: 'Drag to resize debug panel',
+    tabBarAriaLabel: 'Debug panel sections',
     showFullJson: 'Show full',
     showPreviewJson: 'Show preview',
     networkEmpty: 'No network requests captured yet.',
@@ -1261,7 +1267,8 @@ export const enUSMessages = {
       context: 'Context OS',
       tools: 'Tool OS',
       trace: 'Execution trace',
-      network: 'Network',
+      ipc: 'IPC',
+      requests: 'Backend requests',
       memory: 'Memory',
       console: 'Console',
       logs: 'Structured logs',
@@ -2650,7 +2657,6 @@ export const enUSMessages = {
     toolNames: {
       dispatch_agent: 'Dispatch agent',
       tool_request: 'Request tools',
-      tool_list_names: 'List tool names',
       tool_batch: 'Batch tools',
       tool_map: 'Tool map',
       tool_find: 'Find tools',
@@ -2830,11 +2836,10 @@ export const enUSMessages = {
     toolDescriptions: {
       dispatch_agent: 'Dispatch independent sub-agents in parallel and return their summaries.',
       tool_request: 'Ask the session tool allocator for capabilities needed on the next turn.',
-      tool_list_names: 'List tool names and category scopes without schemas or long descriptions.',
       tool_batch:
         'Batch discover, read, import, replace, or remove ContextOS tool pages while preserving ToolOS approval and next-turn rules.',
       tool_map:
-        'Show the ContextOS tool map with tool states, dependencies, summaries, and activation paths.',
+        'Show the ContextOS tool map with full categories, all tool names, states, dependencies, summaries, and activation paths.',
       tool_find: 'Search ContextOS tool pages by task intent, tool name, capability, or plugin.',
       tool_page: 'Read a paginated ContextOS tool table by kind, ToolOS state, and category.',
       tool_read:

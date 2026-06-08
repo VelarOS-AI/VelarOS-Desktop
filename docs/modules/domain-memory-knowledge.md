@@ -24,6 +24,14 @@
 
 `src/main/memory/Curation.ts` 只负责注入 desktop model adapter、配置和日志，不再承载业务算法。Memory tools 和 main service 共享同一套 merge policy。
 
+## Project Memory Autonomy
+
+- 项目记忆的自动触发不再靠 renderer 对消息内容做“像不像项目更新”的启发式判断；renderer 只有在当前会话绑定了 `workspaceSourceRoot` 时才计划自动项目记忆，并把 `targetKind=project`、`workspaceRoot` 传给主进程。
+- `MemoryService.generateChatQaMemoryDraft()` 用一次结构化模型请求同时产出标题、摘要、记忆正文、模板字段和 `projectRelevant/projectRelevanceReason`。项目自动记忆必须显式确认内容属于当前 `workspaceRoot/projectName`，否则 `createMemoryFromChatQa()` 直接返回 skipped，不写入当前项目记忆。
+- `MemoryService.createMemoryFromChatQa()` 对 `targetKind=project` 使用 `project:<hash(workspaceRoot)>` 稳定 id，读取现有 project memory 后做确定性有界追加，保留已有 `projectInitialIndex` 等项目索引 metadata。
+- 自动项目记忆直接绕过同步 auto-merge 搜索，避免后台每次保存都立即查找并合并候选；这类沉淀通过稳定 project id 更新同一条项目记忆，后续批量整理/人工工具保存再使用 shared merge policy。`MemoryCurationPipeline` 仍提供 `autoMerge=false`，供其它后台批处理显式延迟合并。
+- Agent runtime 的项目记忆召回按当前工作区 id 固定尝试读取。轻量任务、寒暄和 fast 策略只关闭 session/knowledge 等重召回，不再阻止 project memory 进入上下文。
+
 ## 查询与索引性能
 
 - Memory / Knowledge 查询命中会更新访问时间，但 `MemoryQueryService` / `KnowledgeQueryService` 对同一实例内同一条记录做 60 秒触碰节流，避免高频 recall/search 把读路径放大成重复 SQLite 写入。

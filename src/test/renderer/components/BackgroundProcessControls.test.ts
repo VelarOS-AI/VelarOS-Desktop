@@ -44,3 +44,26 @@ test('sidebar session rows expose one-click termination for the session backgrou
   assert.match(row, /onTerminateSessionBackgroundTasks/u)
   assert.match(row, /sidebar\.terminateBackgroundTasks/u)
 })
+
+test('background task indicators refresh from IPC change events instead of polling', () => {
+  const sidebarHook = readRendererFile('hooks/shell/useSidebarSessionBackgroundTasks.ts')
+  const debugHook = readRendererFile('hooks/debug/useDebugBackgroundTasks.ts')
+  const rendererIpc = readRendererFile('ipc/index.ts')
+
+  assert.doesNotMatch(sidebarHook, /setInterval|useInterval/u)
+  assert.doesNotMatch(debugHook, /setInterval|useInterval/u)
+  assert.match(sidebarHook, /onBackgroundTasksChanged/u)
+  assert.match(debugHook, /onBackgroundTasksChanged/u)
+  assert.match(rendererIpc, /onBackgroundTasksChanged/u)
+})
+
+test('sidebar background task indicators use one batched IPC request for visible sessions', () => {
+  const sidebarHook = readRendererFile('hooks/shell/useSidebarSessionBackgroundTasks.ts')
+  const debugSections = readRendererFile('components/debug/panel/DebugModuleSections.tsx')
+  const rendererIpc = readRendererFile('ipc/index.ts')
+
+  assert.match(rendererIpc, /isArray\(sessionIdOrSessionIds\)/u)
+  assert.match(sidebarHook, /listBackgroundTasks\(normalizedSessionIds/u)
+  assert.doesNotMatch(sidebarHook, /Promise\.all\(\s*normalizedSessionIds\.map/u)
+  assert.doesNotMatch(debugSections, /useDebugBackgroundTasks/u)
+})

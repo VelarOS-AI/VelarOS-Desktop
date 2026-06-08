@@ -44,6 +44,9 @@ function createCoordinator(input: {
     {
       run: input.soloRun ?? (async () => ({}) as any),
     } as any,
+    {
+      run: async () => ({}) as any,
+    } as any,
     new ChatMessageHelper(),
     {
       resolveGrantedPermissions: () => input.permissions ?? [],
@@ -129,6 +132,9 @@ test('ChatExecutionCoordinator.compactContextView 用 workspaceTruth 把已过�
     {
       run: async () => ({}) as any,
     } as any,
+    {
+      run: async () => ({}) as any,
+    } as any,
     new ChatMessageHelper(),
     { resolveGrantedPermissions: () => [] } as any,
     {
@@ -206,6 +212,9 @@ test('ChatExecutionCoordinator keeps pinned evidence inline when compacting cont
     {
       run: async () => ({}) as any,
     } as any,
+    {
+      run: async () => ({}) as any,
+    } as any,
     new ChatMessageHelper(),
     { resolveGrantedPermissions: () => [] } as any,
     {
@@ -280,6 +289,9 @@ test('ChatExecutionCoordinator uses semantic summarizer for persisted context vi
     {
       run: async () => ({}) as any,
     } as any,
+    {
+      run: async () => ({}) as any,
+    } as any,
     new ChatMessageHelper(),
     { resolveGrantedPermissions: () => [] } as any,
     {
@@ -334,6 +346,9 @@ test('ChatExecutionCoordinator falls back to local compaction when semantic summ
     {
       run: async () => ({}) as any,
     } as any,
+    {
+      run: async () => ({}) as any,
+    } as any,
     new ChatMessageHelper(),
     { resolveGrantedPermissions: () => [] } as any,
     {
@@ -381,6 +396,9 @@ test('ChatExecutionCoordinator falls back to local compaction when semantic summ
   setTestLogger()
   let summarizeCalls = 0
   const coordinator = new ChatExecutionCoordinator(
+    {
+      run: async () => ({}) as any,
+    } as any,
     {
       run: async () => ({}) as any,
     } as any,
@@ -442,6 +460,9 @@ test('ChatExecutionCoordinator falls back to local compaction when semantic summ
 test('ChatExecutionCoordinator stores generated context title separately from semantic summary text', async () => {
   setTestLogger()
   const coordinator = new ChatExecutionCoordinator(
+    {
+      run: async () => ({}) as any,
+    } as any,
     {
       run: async () => ({}) as any,
     } as any,
@@ -509,6 +530,9 @@ test('ChatExecutionCoordinator routes chat requests into SoloExecutionService', 
         return {} as any
       },
     } as any,
+    {
+      run: async () => ({}) as any,
+    } as any,
     new ChatMessageHelper(),
     {
       resolveGrantedPermissions: () => ['fs:read' as ToolPermission],
@@ -565,6 +589,9 @@ test('ChatExecutionCoordinator uses session context view and appends newer messa
         captured.soloParams = params
         return {} as any
       },
+    } as any,
+    {
+      run: async () => ({}) as any,
     } as any,
     new ChatMessageHelper(),
     { resolveGrantedPermissions: () => [] } as any,
@@ -676,6 +703,9 @@ test('ChatExecutionCoordinator ignores stale context view when covered boundary 
         captured.soloParams = params
         return {} as any
       },
+    } as any,
+    {
+      run: async () => ({}) as any,
     } as any,
     new ChatMessageHelper(),
     { resolveGrantedPermissions: () => [] } as any,
@@ -952,6 +982,9 @@ test('ChatExecutionCoordinator emits unknown execution errors into the stream', 
       run: async () => {
         throw new Error('unexpected model runtime failure')
       },
+    } as any,
+    {
+      run: async () => ({}) as any,
     } as any,
     new ChatMessageHelper(),
     { resolveGrantedPermissions: () => [] } as any,

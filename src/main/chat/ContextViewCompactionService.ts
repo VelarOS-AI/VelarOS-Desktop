@@ -406,11 +406,12 @@ class ContextViewCompactionService {
         },
       }
 
-    const plan = this.historyHelper.buildSemanticCompactionPlan(
+    const plan = this.historyHelper.resolveSemanticCompactionPlan(
       input.model,
       input.systemPrompt,
       input.history,
-      input.contextUsageOptions
+      input.contextUsageOptions,
+      input.triggerPercent,
     )
     if (!plan) return {
         result: null,

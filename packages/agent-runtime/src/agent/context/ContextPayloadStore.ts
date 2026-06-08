@@ -9,6 +9,16 @@ export interface ContextPayloadRecord {
   createdAt: number
 }
 
+export interface ContextUserTextRecord {
+  sessionId: string
+  hash: string
+  payloadRef: string
+  messageKey: string
+  text: string
+  chars: number
+  createdAt: number
+}
+
 export interface ContextPayloadStore {
   findByHash(sessionId: string, hash: string): Promise<Nullable<ContextPayloadRecord>>
   findManyByHash?(
@@ -18,6 +28,12 @@ export interface ContextPayloadStore {
   put(record: ContextPayloadRecord): Promise<ContextPayloadRecord>
   putMany?(records: readonly ContextPayloadRecord[]): Promise<ContextPayloadRecord[]>
   listForSession(sessionId: string): Promise<ContextPayloadRecord[]>
+  findUserTextByHash?(
+    sessionId: string,
+    hash: string
+  ): Promise<Nullable<ContextUserTextRecord>>
+  putUserText?(record: ContextUserTextRecord): Promise<ContextUserTextRecord>
+  putUserTextMany?(records: readonly ContextUserTextRecord[]): Promise<ContextUserTextRecord[]>
 }
 
 function createStoreKey(sessionId: string, hash: string): string {
@@ -28,8 +44,15 @@ export function createContextPayloadRef(sessionId: string, hash: string): string
   return `ctx-payload:${encodeURIComponent(sessionId)}:${hash}`
 }
 
+export function createContextUserTextRef(sessionId: string, hash: string): string {
+  return `ctx-user-payload:${encodeURIComponent(sessionId)}:${hash}`
+}
+
+const ContextUserTextToolName = '__context_user_text__'
+
 export class InMemoryContextPayloadStore implements ContextPayloadStore {
   private readonly recordsByKey = new Map<string, ContextPayloadRecord>()
+  private readonly userTextByKey = new Map<string, ContextUserTextRecord>()
 
   public async findByHash(
     sessionId: string,
@@ -76,5 +99,41 @@ export class InMemoryContextPayloadStore implements ContextPayloadStore {
     return Array.from(this.recordsByKey.values()).filter(
       (record) => record.sessionId === sessionId,
     )
+  }
+
+  public async findUserTextByHash(
+    sessionId: string,
+    hash: string
+  ): Promise<Nullable<ContextUserTextRecord>> {
+    return toNullable(this.userTextByKey.get(createStoreKey(sessionId, hash)))
+  }
+
+  public async putUserText(record: ContextUserTextRecord): Promise<ContextUserTextRecord> {
+    const key = createStoreKey(record.sessionId, record.hash)
+    const existing = this.userTextByKey.get(key)
+    if (existing) return existing
+
+    this.userTextByKey.set(key, record)
+    await this.put({
+      sessionId: record.sessionId,
+      hash: record.hash,
+      payloadRef: record.payloadRef,
+      toolCallId: record.messageKey,
+      toolName: ContextUserTextToolName,
+      serializedResult: record.text,
+      chars: record.chars,
+      createdAt: record.createdAt,
+    })
+    return record
+  }
+
+  public async putUserTextMany(
+    records: readonly ContextUserTextRecord[]
+  ): Promise<ContextUserTextRecord[]> {
+    const stored: ContextUserTextRecord[] = []
+    for (const record of records) {
+      stored.push(await this.putUserText(record))
+    }
+    return stored
   }
 }

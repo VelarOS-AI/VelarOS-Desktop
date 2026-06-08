@@ -126,6 +126,7 @@ export const browserEvaluateScriptPresetSchema = z
         'selector_count',
         'selector_visible',
         'json_ld',
+        'media_sources',
       ])
       .describe(
         parameterDescription({
@@ -139,6 +140,7 @@ export const browserEvaluateScriptPresetSchema = z
             'selector_count：统计 selector 匹配数量。',
             'selector_visible：判断第一个匹配元素是否可见。',
             'json_ld：读取 JSON-LD 脚本内容。',
+            'media_sources：枚举页面图片/视频/音频 URL（含 fetchable 标记）。',
           ],
           notes: ['需要任意 JS 时切到 direct/expert。'],
         })
@@ -231,6 +233,31 @@ export function normalizeBrowserEvaluateScriptPreset(
       '  try { return { index, ok: true, value: JSON.parse(node.textContent || "null") }; }',
       '  catch (error) { return { index, ok: false, error: String(error) }; }',
       '});',
+    ].join('\n'),
+    media_sources: [
+      'const resolveUrl = (raw) => {',
+      '  if (!raw || typeof raw !== "string") return null;',
+      '  try { return new URL(raw.trim(), location.href).href; } catch { return null; }',
+      '};',
+      'const isFetchable = (url) => /^https?:/i.test(url);',
+      'const seen = new Set();',
+      'const items = [];',
+      'const add = (entry) => { if (!entry?.url || seen.has(entry.url)) return; seen.add(entry.url); items.push(entry); };',
+      'const push = (kind, url, extra = {}) => {',
+      '  const resolved = resolveUrl(url);',
+      '  if (!resolved || resolved.startsWith("data:") || resolved.startsWith("blob:")) return;',
+      '  add({ kind, url: resolved, fetchable: isFetchable(resolved), ...extra });',
+      '};',
+      'for (const img of Array.from(document.querySelectorAll("img"))) {',
+      '  push("image", img.currentSrc || img.src, { tagName: "img", attribute: "src", alt: img.alt || null });',
+      '}',
+      'for (const video of Array.from(document.querySelectorAll("video"))) {',
+      '  push("video", video.currentSrc || video.src, { tagName: "video", attribute: "src" });',
+      '  for (const source of Array.from(video.querySelectorAll("source"))) {',
+      '    push("video", source.src || source.getAttribute("src"), { tagName: "source", attribute: "src" });',
+      '  }',
+      '}',
+      `return { items: items.slice(0, ${limit}), truncated: items.length > ${limit} };`,
     ].join('\n'),
   }
 

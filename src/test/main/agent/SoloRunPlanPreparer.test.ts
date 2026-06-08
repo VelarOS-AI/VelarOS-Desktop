@@ -317,7 +317,7 @@ test('prepareSoloRunPlanForTurn applies tool allocator leases before exposure bu
       category: { id: 'general' as ToolCategoryId },
       tools: [
         descriptor('tool_request', 'general'),
-        descriptor('tool_list_names', 'general'),
+        descriptor('tool_map', 'general'),
         descriptor('workspace_roots', 'general'),
         descriptor('show_user_action_cards', 'general'),
         descriptor('switch_run_profile', 'general'),
@@ -365,7 +365,7 @@ test('prepareSoloRunPlanForTurn applies tool allocator leases before exposure bu
   const toolContext = {
     codingSession,
     hasWorkspaceRoot: () => true,
-    getCurrentVisibleToolNames: () => ['tool_request', 'tool_list_names'],
+    getCurrentVisibleToolNames: () => ['tool_request', 'tool_map'],
     setCurrentVisibleToolNames: () => undefined,
     listToolCategories: (scope?: 'enabled' | 'all' | 'system-enabled') => {
       if (scope === 'all') return runtimeToolCategories
@@ -439,7 +439,7 @@ test('prepareSoloRunPlanForTurn keeps tool allocator advisor on lightweight cata
       category: { id: 'general' as ToolCategoryId },
       tools: [
         descriptor('tool_request', 'general'),
-        descriptor('tool_list_names', 'general'),
+        descriptor('tool_map', 'general'),
         descriptor('tool_read', 'general'),
         descriptor('tool_reflect', 'general'),
       ],
@@ -476,7 +476,7 @@ test('prepareSoloRunPlanForTurn keeps tool allocator advisor on lightweight cata
   const toolContext = {
     codingSession,
     hasWorkspaceRoot: () => true,
-    getCurrentVisibleToolNames: () => ['tool_request', 'tool_list_names'],
+    getCurrentVisibleToolNames: () => ['tool_request', 'tool_map'],
     setCurrentVisibleToolNames: () => undefined,
     listToolCategories: (scope?: 'enabled' | 'all' | 'system-enabled') => {
       if (scope === 'all') return runtimeToolCategories
@@ -489,8 +489,8 @@ test('prepareSoloRunPlanForTurn keeps tool allocator advisor on lightweight cata
   const result = await prepareSoloRunPlanForTurn({
     turn: 1,
     history: [user('查一下最新资料')],
-    configuredTools: ['tool_request', 'tool_list_names', 'web_search'],
-    roleAllowedTools: ['tool_request', 'tool_list_names', 'web_search'],
+    configuredTools: ['tool_request', 'tool_map', 'web_search'],
+    roleAllowedTools: ['tool_request', 'tool_map', 'web_search'],
     roleRuntime: {
       providerId: 'openai',
       model: 'gpt-test',
@@ -536,7 +536,7 @@ test('prepareSoloRunPlanForTurn gives tool allocator advisor catalog tools while
       category: { id: 'general' as ToolCategoryId },
       tools: [
         descriptor('tool_request', 'general'),
-        descriptor('tool_list_names', 'general'),
+        descriptor('tool_map', 'general'),
       ],
     },
   ]
@@ -574,7 +574,7 @@ test('prepareSoloRunPlanForTurn gives tool allocator advisor catalog tools while
   const toolContext = {
     codingSession,
     hasWorkspaceRoot: () => true,
-    getCurrentVisibleToolNames: () => ['tool_request', 'tool_list_names'],
+    getCurrentVisibleToolNames: () => ['tool_request', 'tool_map'],
     setCurrentVisibleToolNames: () => undefined,
     listToolCategories: (scope?: 'enabled' | 'all' | 'system-enabled' | 'catalog') => {
       if (scope === 'catalog') return catalogToolCategories
@@ -588,8 +588,8 @@ test('prepareSoloRunPlanForTurn gives tool allocator advisor catalog tools while
   const result = await prepareSoloRunPlanForTurn({
     turn: 1,
     history: [user('控制浏览器截图')],
-    configuredTools: ['tool_request', 'tool_list_names'],
-    roleAllowedTools: ['tool_request', 'tool_list_names'],
+    configuredTools: ['tool_request', 'tool_map'],
+    roleAllowedTools: ['tool_request', 'tool_map'],
     roleRuntime: {
       providerId: 'openai',
       model: 'gpt-test',
@@ -637,7 +637,7 @@ test('prepareSoloRunPlanForTurn logs tool allocator advisor fallback errors', as
       category: { id: 'general' as ToolCategoryId },
       tools: [
         descriptor('tool_request', 'general'),
-        descriptor('tool_list_names', 'general'),
+        descriptor('tool_map', 'general'),
       ],
     },
   ]
@@ -662,7 +662,7 @@ test('prepareSoloRunPlanForTurn logs tool allocator advisor fallback errors', as
   const toolContext = {
     codingSession,
     hasWorkspaceRoot: () => true,
-    getCurrentVisibleToolNames: () => ['tool_request', 'tool_list_names'],
+    getCurrentVisibleToolNames: () => ['tool_request', 'tool_map'],
     setCurrentVisibleToolNames: () => undefined,
     listToolCategories: () => runtimeToolCategories,
   }
@@ -670,8 +670,8 @@ test('prepareSoloRunPlanForTurn logs tool allocator advisor fallback errors', as
   const result = await prepareSoloRunPlanForTurn({
     turn: 1,
     history: [user('查一下最新资料')],
-    configuredTools: ['tool_request', 'tool_list_names'],
-    roleAllowedTools: ['tool_request', 'tool_list_names'],
+    configuredTools: ['tool_request', 'tool_map'],
+    roleAllowedTools: ['tool_request', 'tool_map'],
     roleRuntime: {
       providerId: 'openai',
       model: 'gpt-test',
@@ -709,7 +709,7 @@ test('prepareSoloRunPlanForTurn skips allocator catalog and advisor for low-sign
       category: { id: 'general' as ToolCategoryId },
       tools: [
         descriptor('tool_request', 'general'),
-        descriptor('tool_list_names', 'general'),
+        descriptor('tool_map', 'general'),
       ],
     },
   ]
@@ -739,7 +739,7 @@ test('prepareSoloRunPlanForTurn skips allocator catalog and advisor for low-sign
   const toolContext = {
     codingSession,
     hasWorkspaceRoot: () => true,
-    getCurrentVisibleToolNames: () => ['tool_request', 'tool_list_names'],
+    getCurrentVisibleToolNames: () => ['tool_request', 'tool_map'],
     setCurrentVisibleToolNames: () => undefined,
     listToolCategories: (scope?: 'enabled' | 'all' | 'system-enabled' | 'catalog') => {
       categoryListCalls += 1
@@ -753,8 +753,8 @@ test('prepareSoloRunPlanForTurn skips allocator catalog and advisor for low-sign
   const result = await prepareSoloRunPlanForTurn({
     turn: 1,
     history: [user('继续')],
-    configuredTools: ['tool_request', 'tool_list_names'],
-    roleAllowedTools: ['tool_request', 'tool_list_names'],
+    configuredTools: ['tool_request', 'tool_map'],
+    roleAllowedTools: ['tool_request', 'tool_map'],
     roleRuntime: {
       providerId: 'openai',
       model: 'gpt-test',
@@ -792,7 +792,7 @@ test('prepareSoloRunPlanForTurn derives runtime category artifacts without repea
       category: { id: 'general' as ToolCategoryId },
       tools: [
         descriptor('tool_request', 'general'),
-        descriptor('tool_list_names', 'general'),
+        descriptor('tool_map', 'general'),
       ],
     },
     {
@@ -835,7 +835,7 @@ test('prepareSoloRunPlanForTurn derives runtime category artifacts without repea
   const toolContext = {
     codingSession,
     hasWorkspaceRoot: () => true,
-    getCurrentVisibleToolNames: () => ['tool_request', 'tool_list_names'],
+    getCurrentVisibleToolNames: () => ['tool_request', 'tool_map'],
     setCurrentVisibleToolNames: () => undefined,
     listToolCategories: (scope?: 'enabled' | 'all' | 'system-enabled' | 'catalog') => {
       if (scope === 'enabled') return visibleEnabledToolCategories
@@ -846,8 +846,8 @@ test('prepareSoloRunPlanForTurn derives runtime category artifacts without repea
   const result = await prepareSoloRunPlanForTurn({
     turn: 1,
     history: [user('继续')],
-    configuredTools: ['tool_request', 'tool_list_names', 'web_search'],
-    roleAllowedTools: ['tool_request', 'tool_list_names', 'web_search'],
+    configuredTools: ['tool_request', 'tool_map', 'web_search'],
+    roleAllowedTools: ['tool_request', 'tool_map', 'web_search'],
     roleRuntime: {
       providerId: 'openai',
       model: 'gpt-test',
@@ -867,7 +867,7 @@ test('prepareSoloRunPlanForTurn derives runtime category artifacts without repea
 
   assert.deepEqual(
     result.enabledToolDescriptors.map((tool) => tool.name),
-    ['tool_request', 'tool_list_names']
+    ['tool_request', 'tool_map']
   )
   assert.deepEqual(
     result.promptToolCategories.enabled.map((entry) => entry.category.id),
@@ -890,7 +890,7 @@ test('prepareSoloRunPlanForTurn reuses stable planning snapshots across turns', 
       category: { id: 'general' as ToolCategoryId },
       tools: [
         descriptor('tool_request', 'general'),
-        descriptor('tool_list_names', 'general'),
+        descriptor('tool_map', 'general'),
       ],
     },
   ]
@@ -928,7 +928,7 @@ test('prepareSoloRunPlanForTurn reuses stable planning snapshots across turns', 
   const toolContext = {
     codingSession,
     hasWorkspaceRoot: () => true,
-    getCurrentVisibleToolNames: () => ['tool_request', 'tool_list_names'],
+    getCurrentVisibleToolNames: () => ['tool_request', 'tool_map'],
     setCurrentVisibleToolNames: () => undefined,
     listToolCategories: () => {
       listCalls += 1
@@ -937,8 +937,8 @@ test('prepareSoloRunPlanForTurn reuses stable planning snapshots across turns', 
   }
   const input = {
     history: [user('继续')],
-    configuredTools: ['tool_request', 'tool_list_names'],
-    roleAllowedTools: ['tool_request', 'tool_list_names'],
+    configuredTools: ['tool_request', 'tool_map'],
+    roleAllowedTools: ['tool_request', 'tool_map'],
     roleRuntime: {
       providerId: 'openai',
       model: 'gpt-test',

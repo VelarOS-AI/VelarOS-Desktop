@@ -10,10 +10,11 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import type { SystemCommandResult } from '@velaros/core/types'
+
+import { StorageMigrations } from '../../../main/storage/migrations'
 import { BackgroundTasks } from '../../../main/system/storage/commands/BackgroundTasks'
 import { ProcessIdentityStore } from '../../../main/system/storage/process/ProcessIdentity'
-import { StorageMigrations } from '../../../main/storage/migrations'
-import type { SystemCommandResult } from '@velaros/core/types'
 
 interface SQLiteStatement {
   run: (...params: any[]) => unknown
@@ -32,10 +33,10 @@ const ORIGINAL_PROCESS_START = 'Mon Jun  1 10:00:00 2026'
 const REUSED_PROCESS_START = 'Mon Jun  1 10:05:00 2026'
 
 async function loadSqliteDatabase(): Promise<SqliteDatabaseConstructor> {
-  const importRuntimeModule = new Function('specifier', 'return import(specifier)') as (
-    specifier: string
-  ) => Promise<{ Database: SqliteDatabaseConstructor }>
-  const sqlite = await importRuntimeModule('bun:sqlite')
+  const runtimeModuleSpecifier = 'bun:sqlite'
+  const sqlite = (await import(runtimeModuleSpecifier)) as unknown as {
+    Database: SqliteDatabaseConstructor
+  }
   return sqlite.Database
 }
 
@@ -90,7 +91,11 @@ function insertCommandRun(db: SQLiteDatabase, runId: string): void {
   ).run(runId, Date.now())
 }
 
-function createBackgroundResult(runId: string, pid: number): SystemCommandResult {
+function createBackgroundResult(
+  runId: string,
+  pid: number,
+  sessionId = 'session-a'
+): SystemCommandResult {
   return {
     command: 'bun run dev',
     cwd: '/project',
@@ -105,7 +110,7 @@ function createBackgroundResult(runId: string, pid: number): SystemCommandResult
     success: true,
     backgroundProcess: {
       taskId: runId,
-      sessionId: 'session-a',
+      sessionId,
       pid,
       logPath: null,
       ports: [],
@@ -166,6 +171,94 @@ test('BackgroundTasks stores process identity and does not treat a reused pid as
 
     const runningTasks = await store.listBackgroundTasks({ onlyRunning: true, limit: 10 })
     assert.equal(runningTasks.length, 0)
+  } finally {
+    db.close()
+  }
+})
+
+test('BackgroundTasks can filter running tasks for multiple sessions in one query', async () => {
+  const db = await createMigratedDatabase()
+  const store = new BackgroundTasks({
+    databaseProvider: () => db as any,
+    processController: {
+      captureProcessStartedAt: () => ORIGINAL_PROCESS_START,
+      resolveStatus: () => 'running',
+    },
+  })
+
+  try {
+    insertCommandRun(db, 'run-session-a')
+    insertCommandRun(db, 'run-session-b')
+    insertCommandRun(db, 'run-session-c')
+    store.recordBackgroundTask({
+      runId: 'run-session-a',
+      scope: 'system',
+      startedAt: Date.now(),
+      result: createBackgroundResult('run-session-a', 7001, 'session-a'),
+    })
+    store.recordBackgroundTask({
+      runId: 'run-session-b',
+      scope: 'system',
+      startedAt: Date.now(),
+      result: createBackgroundResult('run-session-b', 7002, 'session-b'),
+    })
+    store.recordBackgroundTask({
+      runId: 'run-session-c',
+      scope: 'system',
+      startedAt: Date.now(),
+      result: createBackgroundResult('run-session-c', 7003, 'session-c'),
+    })
+
+    const tasks = await store.listBackgroundTasks({
+      sessionIds: ['session-a', 'session-c'],
+      onlyRunning: true,
+      limit: 10,
+    })
+
+    assert.deepEqual(
+      tasks.map((task) => task.sessionId).sort(),
+      ['session-a', 'session-c']
+    )
+  } finally {
+    db.close()
+  }
+})
+
+test('BackgroundTasks publishes change events when tasks are recorded and terminated', async () => {
+  const db = await createMigratedDatabase()
+  const events: Array<{ sessionId: Nullable<string>; taskIds: string[]; changeKind: string }> = []
+  const store = new BackgroundTasks({
+    databaseProvider: () => db as any,
+    processController: {
+      captureProcessStartedAt: () => ORIGINAL_PROCESS_START,
+      resolveStatus: () => 'running',
+      terminate: () => {},
+    },
+  })
+
+  try {
+    const unsubscribe = store.subscribeChanges((event) => {
+      events.push({
+        sessionId: event.sessionId,
+        taskIds: event.taskIds,
+        changeKind: event.changeKind,
+      })
+    })
+
+    insertCommandRun(db, 'run-events')
+    store.recordBackgroundTask({
+      runId: 'run-events',
+      scope: 'system',
+      startedAt: Date.now(),
+      result: createBackgroundResult('run-events', 6161),
+    })
+    store.terminateBackgroundTask({ taskId: 'run-events', sessionId: 'session-a' })
+    unsubscribe()
+
+    assert.deepEqual(events, [
+      { sessionId: 'session-a', taskIds: ['run-events'], changeKind: 'recorded' },
+      { sessionId: 'session-a', taskIds: ['run-events'], changeKind: 'terminated' },
+    ])
   } finally {
     db.close()
   }

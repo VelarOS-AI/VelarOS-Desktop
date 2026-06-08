@@ -6,10 +6,10 @@ import {
   FileCodeIcon,
   FlowArrowIcon,
   ListChecksIcon,
+  PackageIcon,
   ShieldCheckIcon,
   SlidersHorizontalIcon,
   TargetIcon,
-  TreeStructureIcon,
 } from '@phosphor-icons/react'
 
 import { DefaultSessionAutoMemoryEnabled } from '@velaros/core/constants/config'
@@ -26,6 +26,7 @@ import type { MessageKey } from '@/i18n'
 
 import type { ChatInputPromptFeatureGroupOption, ChatInputSkillOption } from './chatInputTypes'
 import { ChromeBrowserIcon } from './chatInputUtils'
+import { formatComposerMenuItemHelp } from './addMenu/ComposerMenuItemChrome'
 import { ComposerActiveChip } from './ComposerActiveChip'
 import {
   COMPOSER_PRIMARY_PANEL_SLOT_ORDER,
@@ -180,38 +181,45 @@ function ComposerActiveChipsBarInner({
               />,
             ]
           : []
-      case 'orchestrator':
-        return isOrchestratorModeActive
-          ? [
-              <ComposerActiveChip
-                key={slot}
-                chipDataPluginId="orchestrator"
-                title={t('chat.composerOrchestratorMode')}
-                label={t('chat.composerOrchestratorMode')}
-                icon={<FlowArrowIcon size={12} />}
-                tone="experimental"
-                disabled={disabled}
-                onRemove={() => updateOrchestratorMode(false)}
-                removeAriaLabel={t('chat.composerOrchestratorMode')}
-              />,
-            ]
-          : []
-      case 'workspace-sandbox':
-        return canToggleWorkspaceSandbox && workspaceSandboxActive
-          ? [
-              <ComposerActiveChip
-                key={slot}
-                chipDataPluginId="workspace-sandbox"
-                title={t('chat.composerWorkspaceSandbox')}
-                label={t('chat.composerWorkspaceSandbox')}
-                icon={<TreeStructureIcon size={12} weight="bold" />}
-                tone="experimental"
-                disabled={disabled}
-                onRemove={onClearWorkspaceSandbox}
-                removeAriaLabel={t('chat.composerWorkspaceSandbox')}
-              />,
-            ]
-          : []
+      case 'experimental':
+        return [
+          ...(isOrchestratorModeActive
+            ? [
+                <ComposerActiveChip
+                  key="experimental-orchestrator"
+                  chipDataPluginId="orchestrator"
+                  title={formatComposerMenuItemHelp(t('chat.composerOrchestratorModeHint'), {
+                    experimental: true,
+                    experimentalLabel: t('chat.composerExperimentalBadge'),
+                  })}
+                  label={t('chat.composerOrchestratorMode')}
+                  icon={<FlowArrowIcon size={12} weight="bold" />}
+                  tone="experimental"
+                  disabled={disabled}
+                  onRemove={() => updateOrchestratorMode(false)}
+                  removeAriaLabel={t('chat.composerOrchestratorMode')}
+                />,
+              ]
+            : []),
+          ...(canToggleWorkspaceSandbox && workspaceSandboxActive
+            ? [
+                <ComposerActiveChip
+                  key="experimental-workspace-sandbox"
+                  chipDataPluginId="workspace-sandbox"
+                  title={formatComposerMenuItemHelp(t('chat.composerWorkspaceSandboxHint'), {
+                    experimental: true,
+                    experimentalLabel: t('chat.composerExperimentalBadge'),
+                  })}
+                  label={t('chat.composerWorkspaceSandbox')}
+                  icon={<PackageIcon size={12} weight="bold" />}
+                  tone="experimental"
+                  disabled={disabled}
+                  onRemove={onClearWorkspaceSandbox}
+                  removeAriaLabel={t('chat.composerWorkspaceSandbox')}
+                />,
+              ]
+            : []),
+        ]
       case 'auto-memory':
         return showAutoMemoryDisabledChip
           ? [

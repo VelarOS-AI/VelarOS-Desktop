@@ -6,6 +6,10 @@ import { PlusIcon } from '@phosphor-icons/react'
 import type { ChangeEvent, ReactElement, ReactNode, RefObject } from 'react'
 
 import { ComposerAddMenu, type ComposerAddMenuProps } from './ComposerAddMenu'
+import {
+  ComposerPureChatToggle,
+  type ComposerPureChatToggleProps,
+} from './ComposerPureChatToggle'
 
 import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 
@@ -18,6 +22,7 @@ export interface ComposerToolbarLeadingProps {
   addMenuProps: Nullable<ComposerAddMenuProps>
   attachFileLabel: string
   onFallbackAttachClick: () => void
+  pureChatToggle?: Nullable<ComposerPureChatToggleProps>
   leftActions?: ReactNode
   bottomSlot?: ReactNode
 }
@@ -31,6 +36,7 @@ function ComposerToolbarLeadingInner({
   addMenuProps,
   attachFileLabel,
   onFallbackAttachClick,
+  pureChatToggle,
   leftActions,
   bottomSlot,
 }: ComposerToolbarLeadingProps): ReactElement {
@@ -63,6 +69,7 @@ function ComposerToolbarLeadingInner({
           <PlusIcon size={16} weight="bold" />
         </IconButton>
       ) : null}
+      {pureChatToggle ? <ComposerPureChatToggle {...pureChatToggle} /> : null}
       {leftActions}
       {bottomSlot}
     </Inline>

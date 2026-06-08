@@ -4,6 +4,8 @@
 
 - 可独立包：`packages/model-runtime/src/**`
 - Main façade：`src/main/model/Service.ts`、`src/main/model/Ipc.ts`
+- Backend auxiliary request boundary：`packages/model-runtime/src/ModelRequestService.ts`
+- AI SDK transport：`packages/model-runtime/src/AiSdkModelRequestTransport.ts`
 - Main bridge：`src/main/agent/ModelRuntime.ts`
 - 上游：`AgentRunner`、`TeamModelRouter`、memory/system 等需要模型能力的服务
 - 下游：AI SDK provider、AirJelly gateway、第三方模型 API
@@ -15,6 +17,8 @@
 - 适配 OpenAI、Anthropic、Google、DeepSeek、AirJelly、OpenAI-compatible provider。
 - 提供 embedding 请求能力。
 - 解析 agent runtime 使用的 provider/model。
+- 统一后端辅助模型请求的接口方法、prompt 组织、发送和响应收集。
+- 将 AI SDK 传输适配限制在 transport 层。
 
 ## 不负责
 
@@ -31,6 +35,8 @@
 - `packages/model-runtime/src/AirJellyGatewayClient.ts`
 - `packages/model-runtime/src/AirJellyGatewaySigner.ts`
 - `packages/model-runtime/src/AirJellyGatewaySessionStore.ts`
+- `packages/model-runtime/src/ModelRequestService.ts`：后端辅助模型请求的服务层入口。外部只能调用具体方法，例如 `translateThinkingText`、`generateGitCommitMessage`、`createChatQaMemoryDraft`、`curateMemoryDrafts`、`planSubAgentGuidanceRelay`、`requestToolAllocatorAdvice`、`summarizeContextSemantics`、`openAgentStreamTurn`、`openAgentQueryTurn`。
+- `packages/model-runtime/src/AiSdkModelRequestTransport.ts`：唯一直接适配 AI SDK `generateText` / `streamText` / structured output 的传输层。
 - `packages/model-runtime/src/*ModelAdapter.ts`
 - `src/main/model/Service.ts`：配置校验和 IPC 调用 façade。
 
@@ -41,8 +47,21 @@ AgentRunner / TeamModelRouter / MemoryService
   -> AgentModelResolver / modelAdapterRegistry        packages/model-runtime
   -> provider adapter
   -> AI SDK model factory / embedding request
-  -> streamText / generateText / embeddings
+  -> ModelRequestService named methods / embeddings
 ```
+
+所有后端辅助模型请求（主 agent turn、子 agent query turn、语义摘要、工具分配顾问，以及 main 侧记忆提炼、记忆清洗、thinking 翻译、Git 提交标题、sub-agent guidance relay）必须经过：
+
+```text
+业务服务
+  -> AgentModelResolver 解析模型
+  -> packages/model-runtime/src/ModelRequestService.ts 具体接口方法
+  -> packages/model-runtime/src/AiSdkModelRequestTransport.ts
+  -> AI SDK generateText / streamText
+  -> 原始 stream、结构化对象或完整文本返回业务服务
+```
+
+业务/runtime 模块不得调用 `requestObject`、`requestText`、`requestStreamText`、`openStream` 这类泛用 helper；这些只属于 `ModelRequestService` 内部实现。新增辅助请求时先在 `ModelRequestService` 增加一个命名方法，再由业务层调用该方法。
 
 ## 配置校验
 
@@ -56,6 +75,8 @@ AgentRunner / TeamModelRouter / MemoryService
 - `src/test/main/model/ModelAdapterRegistry.test.ts`
 - `src/test/main/model/AirJellyModelAdapter.test.ts`
 - `src/test/main/model/ModelService.test.ts`
+- `src/test/main/model/ModelRequestService.test.ts`
+- `src/test/quality/BackendModelRequestBoundary.test.ts`
 - `src/test/renderer/utils/modelOptions.utils.test.ts`
 - `src/test/shared/constants/modelCatalog.test.ts`
 

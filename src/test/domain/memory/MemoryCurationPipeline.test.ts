@@ -224,6 +224,44 @@ test('memory curation pipeline accepts structured model draft objects', async ()
   assert.equal(savedInputs[0]?.metadata?.['mergeKey'], 'project:/repo/app:structured-curation')
 })
 
+test('memory curation pipeline can defer automatic merge searches', async () => {
+  const savedInputs: MemoryUpsertInput[] = []
+  let searchCalls = 0
+  const pipeline = new MemoryCurationPipeline(
+    {
+      searchMemories: async () => {
+        searchCalls += 1
+        return [createMergeCandidate()]
+      },
+      upsertMemory: async (input: MemoryUpsertInput) => {
+        savedInputs.push(input)
+        return createMemoryRecord(input)
+      },
+    } as any,
+    {
+      now: () => 123,
+    }
+  )
+
+  await pipeline.upsertCuratedMemory(
+    {
+      kind: MemoryKinds.USER,
+      title: '用户编辑器偏好',
+      content: '用户偏好使用 Cursor，并希望相关说明简洁。',
+      tags: ['preference', 'editor'],
+    },
+    {
+      autoMerge: false,
+      useModelCuration: false,
+      curationSource: 'test',
+    }
+  )
+
+  assert.equal(searchCalls, 0)
+  assert.equal(savedInputs.length, 1)
+  assert.equal(savedInputs[0]?.id, undefined)
+})
+
 function createMemoryRecord(
   input: MemoryUpsertInput,
   id = input.id ?? 'memory-id'

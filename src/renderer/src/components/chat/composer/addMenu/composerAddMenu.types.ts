@@ -34,6 +34,7 @@ export interface ComposerAddMenuAttachmentsProps {
 
 export interface ComposerAddMenuOrchestratorProps {
   showOrchestratorToggle: boolean
+  canUseExperimentalFeatures: boolean
   canUseOrchestrator: boolean
   isOrchestratorModeActive: boolean
   updateOrchestratorMode: (enabled: boolean) => void

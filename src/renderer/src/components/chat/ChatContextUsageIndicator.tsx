@@ -5,6 +5,7 @@ import { GaugeIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils/style/style.utils'
 
 import { useChatContextUsageIndicatorViewModel } from '@hooks/chat/state/useChatContextUsageIndicatorViewModel'
+import { formatRoundedKNumber } from '@utils/format/numberFormat.utils'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/ChatContextUsageIndicator.module.css'
@@ -18,7 +19,7 @@ interface ChatContextUsageIndicatorProps {
 export function ChatContextUsageIndicator({
   variant = 'badge',
 }: ChatContextUsageIndicatorProps): Nullable<ReactElement> {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const vm = useChatContextUsageIndicatorViewModel(variant)
 
   if (vm.hidden) return null
@@ -48,6 +49,24 @@ export function ChatContextUsageIndicator({
             {t('topBar.contextTokenEstimate')}: {vm.tooltip.tokenPercentLabel} ·{' '}
             {vm.tooltip.usedTokenLabel} / {vm.tooltip.totalTokenLabel} tokens
           </Text>
+          {vm.tooltip.zoneRows.length > 0 ? (
+            <div className={styles.tooltipZoneList}>
+              <Text className={styles.tooltipTitle}>
+                {locale.startsWith('zh') ? '分区用量' : 'Zone usage'}
+              </Text>
+              {vm.tooltip.zoneRows.map((row) => (
+                <div key={row.zone} className={styles.tooltipZoneRow}>
+                  <Text className={styles.tooltipZoneName}>{row.zone}</Text>
+                  <Text className={styles.tooltipZoneMeta}>
+                    {formatRoundedKNumber(locale, row.usedTokens)} /{' '}
+                    {formatRoundedKNumber(locale, row.limitTokens)} · {row.pressureLabel}
+                  </Text>
+                </div>
+              ))}
+            </div>
+          ) : vm.tooltip.zoneBreakdownLabel ? (
+            <Text className={styles.tooltipMeta}>{vm.tooltip.zoneBreakdownLabel}</Text>
+          ) : null}
           {vm.tooltip.sessionCostLabel ? (
             <Text className={styles.tooltipMeta}>
               {vm.tooltip.sessionCostTitle}: {vm.tooltip.sessionCostLabel}

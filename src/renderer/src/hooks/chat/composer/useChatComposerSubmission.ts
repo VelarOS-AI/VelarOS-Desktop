@@ -32,6 +32,7 @@ interface SubmitComposerDraftInput {
   promptFeatures: ChatPromptFeatureId[]
   runProfile: RunProfileSelectionId
   goalMode: boolean
+  pureChatMode: boolean
   workspaceSandboxEnabled: boolean
   selectedSkillIds: readonly string[]
   workbenchActionRunId: Nullable<string>
@@ -165,6 +166,7 @@ export function useChatComposerSubmission({
       promptFeatures,
       runProfile,
       goalMode,
+      pureChatMode,
       workspaceSandboxEnabled,
       selectedSkillIds,
       workbenchActionRunId,
@@ -203,6 +205,7 @@ export function useChatComposerSubmission({
         promptFeatures,
         runProfile,
         goalMode,
+        pureChatMode,
         workspaceSandboxEnabled,
         selectedSkillIds: [...selectedSkillIds],
         agentSurfaceId: toNullable(agentSurfaceId),

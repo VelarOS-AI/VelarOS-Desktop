@@ -2,6 +2,7 @@ import { AgentPermissionPolicy, ChatMessageHelper } from '@velaros/agent-runtime
 
 import { ChatContextRetrievalService } from '../chat/ContextRetrievalService'
 import { ChatExecutionCoordinator } from '../chat/ExecutionCoordinator'
+import { PureChatExecutionService } from '../chat/PureChatExecutionService'
 import { ChatService } from '../chat/Service'
 import { SessionSearchService } from '../chat/SessionSearchService'
 import { codeIntelligenceService } from '../codeIntelligence/Runtime'
@@ -91,7 +92,8 @@ class MainComposition {
       toolRegistry,
       activeContextStore,
       chatPayloadStore,
-      contextRetrievalService
+      contextRetrievalService,
+      chatStateStore
     )
 
     // Service 层只拿自己需要的领域对象；IPC 适配器会在 MainServices 中注册。
@@ -102,6 +104,7 @@ class MainComposition {
         executionRuntime.executionService,
         new ChatExecutionCoordinator(
           executionRuntime.soloExecutionService,
+          new PureChatExecutionService(executionRuntime.executionService, configService),
           new ChatMessageHelper(),
           new AgentPermissionPolicy(),
           configService

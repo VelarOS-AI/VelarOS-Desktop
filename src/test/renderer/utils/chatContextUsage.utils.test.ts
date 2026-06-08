@@ -354,6 +354,7 @@ test('chat context usage display uses one token occupancy percent', () => {
       estimatedTokens: 72_000,
       contextWindow: 200_000,
       tokenPercent: 36,
+      payloadPercent: 12,
       percent: 36,
     },
     'en-US'
@@ -361,8 +362,47 @@ test('chat context usage display uses one token occupancy percent', () => {
 
   assert.equal(metrics.pressurePercentLabel, '36%')
   assert.equal(metrics.tokenPercentLabel, '36%')
+  assert.equal('payloadPercentLabel' in metrics, false)
   assert.equal(metrics.usedTokenLabel, '72k')
   assert.equal(metrics.totalTokenLabel, '200k')
+  assert.equal(metrics.zoneBreakdownLabel, null)
+  assert.deepEqual(metrics.zoneRows, [])
+})
+
+test('chat context usage display builds categorized zone rows', () => {
+  const metrics = buildChatContextUsageDisplayMetrics(
+    {
+      estimatedTokens: 72_000,
+      contextWindow: 200_000,
+      tokenPercent: 36,
+      payloadPercent: 12,
+      percent: 36,
+    },
+    'zh-CN',
+    {
+      zoneDiagnostics: [
+        {
+          zone: 'recentTurns',
+          usedTokens: 40_000,
+          effectiveLimitTokens: 30_000,
+          overBudgetTokens: 10_000,
+          reclaimOrder: ['micro-compact'],
+        },
+        {
+          zone: 'toolSchemas',
+          usedTokens: 5_000,
+          effectiveLimitTokens: 8_000,
+          overBudgetTokens: 0,
+          reclaimOrder: [],
+        },
+      ],
+    }
+  )
+
+  assert.equal(metrics.zoneRows.length, 2)
+  assert.equal(metrics.zoneRows[0]?.zone, 'recentTurns')
+  assert.equal(metrics.zoneRows[0]?.pressureLabel, '超预算 +10000')
+  assert.match(metrics.zoneBreakdownLabel ?? '', /recentTurns/)
 })
 
 test('serializeMessages omits display-only assistant error text from model history', () => {

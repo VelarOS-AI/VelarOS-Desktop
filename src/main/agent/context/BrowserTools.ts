@@ -241,6 +241,42 @@ class BrowserToolContext {
             args.abortSignal
           )
         ),
+      fetchResource: (options) =>
+        this.runWithActiveBrowserRuntime(args, (browserContext) =>
+          args.browserRuntime!.fetchResource(
+            args.browserSessionId,
+            browserContext,
+            options,
+            args.abortSignal
+          )
+        ),
+      listMediaSources: (options) =>
+        this.runWithActiveBrowserRuntime(args, (browserContext) =>
+          args.browserRuntime!.listMediaSources(
+            args.browserSessionId,
+            browserContext,
+            options,
+            args.abortSignal
+          )
+        ),
+      listPageResources: (options) =>
+        this.runWithActiveBrowserRuntime(args, (browserContext) =>
+          args.browserRuntime!.listPageResources(
+            args.browserSessionId,
+            browserContext,
+            options,
+            args.abortSignal
+          )
+        ),
+      exportPagePdf: (options) =>
+        this.runWithActiveBrowserRuntime(args, (browserContext) =>
+          args.browserRuntime!.exportPagePdf(
+            args.browserSessionId,
+            browserContext,
+            options,
+            args.abortSignal
+          )
+        ),
       readPageStorage: (options) =>
         this.runWithActiveBrowserRuntime(args, (browserContext) =>
           args.browserRuntime!.readPageStorage(

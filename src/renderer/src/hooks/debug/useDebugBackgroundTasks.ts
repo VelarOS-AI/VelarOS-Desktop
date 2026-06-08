@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
 
 import type { SystemBackgroundTaskRecord } from '@velaros/core/types'
-import { rendererIpc } from '@/ipc'
 
-const BACKGROUND_TASK_POLL_MS = 4_000
+import { rendererIpc } from '@/ipc'
 
 export function useDebugBackgroundTasks(
   enabled: boolean,
@@ -27,11 +26,14 @@ export function useDebugBackgroundTasks(
     }
 
     refreshBackgroundTasks()
-    const timer = window.setInterval(refreshBackgroundTasks, BACKGROUND_TASK_POLL_MS)
+    const unsubscribe = rendererIpc.chat.onBackgroundTasksChanged((event) => {
+      if (event.sessionId !== sessionId) return
+      refreshBackgroundTasks()
+    })
 
     return () => {
       active = false
-      window.clearInterval(timer)
+      unsubscribe()
     }
   }, [enabled, sessionId])
 

@@ -68,7 +68,7 @@ class TurnRunner<TToolContext extends TurnRunnerToolContext = TurnRunnerToolCont
   public async executeStreamTurn(
     args: ExecuteStreamTurnArgs<TToolContext>
   ): Promise<StreamTurnResult> {
-    // TODO[主链路-38]: turn 门面把“一轮流式模型调用”交给 StreamTurn，后者负责 streamText 和 assistant/tool 历史拼接。
+    // TODO[主链路-38]: turn 门面把“一轮流式模型调用”交给 StreamTurn，后者负责统一请求层调用和 assistant/tool 历史拼接。
     return this.streamTurnHelper.executeStreamTurn(args)
   }
 

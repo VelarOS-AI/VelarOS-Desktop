@@ -1,4 +1,7 @@
-import { getRunProfileSelectionDefaults } from '@velaros/core/constants/runProfiles'
+import {
+  getRunProfileSelectionDefaults,
+  isRunProfileExperimentalFeatureAllowed,
+} from '@velaros/core/constants/runProfiles'
 import type {
   CodingOrchestratorMode,
   RunProfileSelectionId,
@@ -6,9 +9,13 @@ import type {
   ToolSurfaceProfileId,
 } from '@velaros/core/types'
 
+function resolveCanUseExperimentalFeatures(profile: RunProfileSelectionId): boolean {
+  return isRunProfileExperimentalFeatureAllowed(profile, 'orchestrator')
+}
+
 interface ResolveComposerRunProfileDefaultsInput {
   profile: RunProfileSelectionId
-  canUseOrchestrator: boolean
+  canUseExperimentalFeatures: boolean
 }
 
 interface ComposerRunProfileDefaults {
@@ -29,9 +36,9 @@ function resolveComposerRunProfileDefaults(
     thinkingDepth: defaults.thinkingDepth,
     toolSurfaceProfile: defaults.toolSurfaceProfile,
     orchestratorMode:
-      defaults.orchestratorMode === 'on' && input.canUseOrchestrator ? 'on' : 'off',
+      defaults.orchestratorMode === 'on' && input.canUseExperimentalFeatures ? 'on' : 'off',
   }
 }
 
-export { resolveComposerRunProfileDefaults }
+export { resolveCanUseExperimentalFeatures, resolveComposerRunProfileDefaults }
 export type { ComposerRunProfileDefaults, ResolveComposerRunProfileDefaultsInput }

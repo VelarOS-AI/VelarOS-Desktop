@@ -103,6 +103,7 @@ export function ComposerAddMenu({
               SubmenuDisclosureIcon={SubmenuDisclosureIcon}
               activeSubmenuId={activeSubmenuId}
               execution={execution}
+              orchestrator={orchestrator}
               runProfile={runProfile}
               features={features}
               permissionOptions={permissionOptions}

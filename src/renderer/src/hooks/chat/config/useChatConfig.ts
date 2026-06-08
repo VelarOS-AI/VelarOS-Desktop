@@ -6,7 +6,18 @@ import { useI18n } from '@/i18n'
 
 import { type UseChatConfigReturn } from './chatConfig.shared'
 
-const ChatConfigContext = createContext<Nullable<UseChatConfigReturn>>(null)
+const chatConfigContextHotData = import.meta.hot?.data as LooseOptional<{
+  chatConfigContext?: React.Context<Nullable<UseChatConfigReturn>>
+}>
+
+/** 热更新时复用同一 Context，避免 Provider 与 useChatConfig 指向不同实例。 */
+const ChatConfigContext =
+  chatConfigContextHotData?.chatConfigContext ??
+  createContext<Nullable<UseChatConfigReturn>>(null)
+
+if (import.meta.hot) {
+  import.meta.hot.data.chatConfigContext = ChatConfigContext
+}
 
 function ChatConfigProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const { t } = useI18n()

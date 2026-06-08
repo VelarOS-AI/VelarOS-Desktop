@@ -19,6 +19,7 @@ interface ResolvedChatSendRequestOptions {
   promptFeatures: NonNullable<ChatSendRequest['promptFeatures']>
   workspaceSandboxEnabled: boolean
   goalMode: boolean
+  pureChatMode: boolean
 }
 
 /** 解析 chat:send 可选强类型字段：缺省走默认，存在但非法则抛 VALIDATION。 */
@@ -50,6 +51,7 @@ function resolveChatSendRequestOptions(request: ChatSendRequest): ResolvedChatSe
     ),
     workspaceSandboxEnabled: isTrue(request.workspaceSandboxEnabled),
     goalMode: isTrue(request.goalMode),
+    pureChatMode: isTrue(request.pureChatMode),
   }
 }
 

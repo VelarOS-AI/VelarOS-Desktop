@@ -1,6 +1,7 @@
 import type {
   SystemBackgroundTaskQueryOptions,
   SystemBackgroundTaskRecord,
+  SystemBackgroundTasksChangedEvent,
   SystemBackgroundTaskTerminateRequest,
   SystemBackgroundTaskTerminateResult,
   SystemCommandResult,
@@ -74,6 +75,13 @@ class RuntimeResources {
     options?: SystemBackgroundTaskQueryOptions
   ): Promise<SystemBackgroundTaskRecord[]> {
     return this.systemBackgroundTaskStore.listBackgroundTasks(options)
+  }
+
+  /** 订阅后台任务记录/终止变更。 */
+  public subscribeBackgroundTaskChanges(
+    listener: (event: SystemBackgroundTasksChangedEvent) => void
+  ): () => void {
+    return this.systemBackgroundTaskStore.subscribeChanges(listener)
   }
 
   /** 终止单个受管后台任务。 */

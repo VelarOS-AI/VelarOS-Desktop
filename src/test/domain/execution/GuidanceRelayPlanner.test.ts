@@ -11,6 +11,7 @@ import { test } from 'bun:test'
 import {
   extractGuidanceUserText,
   filterValidGuidanceRelays,
+  normalizeGuidanceRelayPlan,
   parseGuidanceRelayPlan,
   resolveMainAgentGuidanceMessage,
 } from '@velaros/agent-runtime'
@@ -60,4 +61,52 @@ test('resolveMainAgentGuidanceMessage skips main queue when relays exist and not
   })
 
   assert.equal(message, null)
+})
+
+test('normalizeGuidanceRelayPlan keeps deferred follow-up guidance for the main agent', () => {
+  const plan = parseGuidanceRelayPlan({
+    understanding: 'The user wants a follow-up task after the auth scan finishes.',
+    relays: [],
+    mainAgent: {
+      mode: 'deferred',
+      message: 'After the auth scan completes, compare its result with the API gateway path.',
+      dependsOnThreadIds: ['thread-1', 'missing-thread'],
+      reason: 'The follow-up needs the auth scan result first.',
+    },
+  })
+
+  const normalized = normalizeGuidanceRelayPlan(plan, [
+    {
+      threadId: 'thread-1',
+      title: 'Scan auth',
+      description: null,
+      prompt: 'Inspect src/auth',
+      agentName: 'Scout',
+      subagentType: 'explore',
+    },
+  ])
+  const message = resolveMainAgentGuidanceMessage(normalized)
+
+  assert.deepEqual(normalized.mainAgent?.dependsOnThreadIds, ['thread-1'])
+  assert.match(message ?? '', /主控搁置补充/)
+  assert.match(message ?? '', /After the auth scan completes/)
+  assert.match(message ?? '', /依赖子任务：thread-1/)
+  assert.doesNotMatch(message ?? '', /missing-thread/)
+})
+
+test('resolveMainAgentGuidanceMessage supports relay plus deferred main-agent work', () => {
+  const message = resolveMainAgentGuidanceMessage({
+    understanding: 'Tell the active worker about edge cases and keep verification for later.',
+    relays: [{ threadId: 'thread-1', message: 'Include empty-token edge cases in the scan.' }],
+    mainAgent: {
+      mode: 'deferred',
+      message: 'After the scan result returns, decide whether to add a verification task.',
+      dependsOnThreadIds: ['thread-1'],
+    },
+    notifyMainAgent: false,
+  })
+
+  assert.match(message ?? '', /主控搁置补充/)
+  assert.match(message ?? '', /已向 1 个子任务 relay/)
+  assert.match(message ?? '', /After the scan result returns/)
 })

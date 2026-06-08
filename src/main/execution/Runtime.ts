@@ -45,6 +45,7 @@ import {
 } from '../security/DefaultSessionPermissionPolicy'
 import type { ActiveContextStore } from '../storage/chat/ActiveContextStore'
 import type { ChatPayloadStore } from '../storage/chat/PayloadStore'
+import type { ChatStateStore } from '../storage/chat/StateStore'
 import { getToolCategoryId, getToolNamesForCategories } from '../tools/ToolCollections'
 import type { ToolRegistry } from '../tools/ToolRegistry'
 import type { ToolContext } from '../tools/ToolTypes'
@@ -90,7 +91,8 @@ function createExecutionRuntime(
   toolRegistry: ToolRegistry,
   activeContextStore: ActiveContextStore,
   chatPayloadStore: ChatPayloadStore,
-  contextRetrievalService: ChatContextRetrievalService
+  contextRetrievalService: ChatContextRetrievalService,
+  chatStateStore: ChatStateStore
 ): ExecutionRuntime {
   const contextBuilder = new ContextBuilder()
   const contextHelper = new ToolContextBuilder(
@@ -203,6 +205,7 @@ function createExecutionRuntime(
       browserRuntime,
       configService,
       toolRegistry,
+      chatStateStore,
     }
   )
   subAgentDispatcher.bindAgentRunner(agentRunner)

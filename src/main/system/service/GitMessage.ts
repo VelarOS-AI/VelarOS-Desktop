@@ -1,6 +1,8 @@
-import { streamText } from 'ai'
-
-import { AgentModelResolver } from '@velaros/model-runtime'
+import {
+  AgentModelResolver,
+  ModelRequestService,
+  type ModelRequestLanguageModel,
+} from '@velaros/model-runtime'
 
 import { AppError } from '@velaros/core/error'
 import type { AppLocale, WorkspaceGitLineStats, WorkspaceGitStatusResult } from '@velaros/core/types'
@@ -26,7 +28,8 @@ class GitMessageGenerator {
   constructor(
     private readonly workspaceRootService: WorkspaceRootService,
     private readonly workspaceDomainService: WorkspaceDomainService,
-    private readonly configService: ConfigService
+    private readonly configService: ConfigService,
+    private readonly modelRequestService: ModelRequestService = new ModelRequestService()
   ) {}
 
   /**
@@ -76,42 +79,20 @@ class GitMessageGenerator {
     }
   }
 
-  /** 调用 AI SDK 流式生成提交信息文本。 */
+  /** 通过模型请求服务生成提交信息文本。 */
   private async generateCommitMessageText(args: {
-    model: Parameters<typeof streamText>[0]['model']
+    model: ModelRequestLanguageModel
     prompt: string
     locale: AppLocale
   }): Promise<string> {
-    const stream = streamText({
+    return this.modelRequestService.generateGitCommitMessage({
       model: args.model,
-      system: [
-        'You write concise Git commit subject lines.',
-        'Return exactly one line. Do not wrap it in quotes. Do not output markdown.',
-        'Use imperative mood when writing English. Keep it under 72 characters.',
-        args.locale === 'zh-CN'
-          ? 'Prefer concise Simplified Chinese unless the changed files are clearly English-only.'
-          : 'Prefer concise English unless the changed files are clearly Chinese-only.',
-      ].join('\n'),
-      messages: [
-        {
-          role: 'user',
-          content: args.prompt,
-        },
-      ],
+      prompt: args.prompt,
+      locale: args.locale,
       maxRetries: AiSdkMaxRetries,
       onError: () => undefined,
+      stopWhen: (text) => text.length > CommitSubjectMaxChars * 3,
     })
-
-    let text = ''
-    for await (const chunk of stream.textStream) {
-      text += chunk
-      // 过长输出没有继续读取价值，提前停止并交给 normalize 截断。
-      if (text.length > CommitSubjectMaxChars * 3) {
-        break
-      }
-    }
-
-    return text
   }
 
   /**

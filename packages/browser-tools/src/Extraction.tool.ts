@@ -297,9 +297,109 @@ const browserPaginateExtract = defineBrowserTool<{
 })
 
 /** 页面结构化抽取工具出口。 */
+const browserExtractPageContent = defineBrowserTool<{
+  format?: 'plain' | 'markdown' | 'html'
+  selector?: string
+  maxChars?: number
+  save?: boolean
+  name?: string
+}>({
+  name: 'browser_extract_page_content',
+  role: 'inspect',
+  summary: '提取当前页面可见正文并保存为 plain/markdown/html。',
+  suitable: [
+    '需要把文章、详情页或选中区块导出为可读文本。',
+    '用户要求保存页面文字内容而非截图。',
+  ],
+  forbidden: [
+    '不要用于表格结构化数据；表格用 browser_extract_table。',
+    '跨域 iframe、canvas 渲染内容无法提取。',
+  ],
+  usage: [
+    '默认提取 main/article 区域；传 selector 限定 DOM 子树。',
+    'format 选 plain/markdown/html；save=true 写入 extracts/。',
+  ],
+  examples: [{ format: 'markdown', save: true }],
+  notes: ['懒加载内容需先 browser_scroll_page 滚到可见区域。'],
+  schema: z.object({
+    format: z.enum(['plain', 'markdown', 'html']).optional().describe(
+      parameterDescription({
+        description: '输出格式。',
+        notes: ['默认 markdown。'],
+      })
+    ),
+    selector: z.string().optional().describe(
+      parameterDescription({
+        description: '限定提取范围的 CSS selector。',
+        notes: ['省略时自动选择 main/article 或 body。'],
+      })
+    ),
+    maxChars: z.number().int().positive().max(200000).optional().describe(
+      parameterDescription({
+        description: '最多返回多少字符。',
+        notes: ['默认 50000。'],
+      })
+    ),
+    save: z.boolean().optional().describe(
+      parameterDescription({
+        description: '是否保存到 extracts/ 目录。',
+        notes: ['默认 false。'],
+      })
+    ),
+    name: z.string().min(1).max(120).optional().describe(
+      parameterDescription({
+        description: '保存时的产物名称。',
+        usage: ['仅 save=true 时使用。'],
+      })
+    ),
+  }),
+  permissions: ['network', 'fs:read', 'fs:write'],
+  capabilities: BrowserArtifactWriteCapability,
+  isAvailable: (ctx) => ctx.browser.isActive(),
+  isConcurrencySafe: () => true,
+  execute: async ({ format = 'markdown', selector, maxChars = 50_000, save, name }, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+    requireActiveBrowserSite(ctx)
+
+    const scripts = new BrowserPageScriptBuilder()
+    const result = await ctx.browser.evaluateScript({
+      script: scripts.buildPageContentExtractionScript({ format, selector, maxChars }),
+      mode: 'expression',
+      timeoutMs: 15000,
+    }) as {
+      ok?: boolean
+      format?: string
+      selector?: string | null
+      content?: string
+      truncated?: boolean
+      url?: string
+      capturedAt?: number
+    }
+
+    const artifactFormat =
+      format === 'html' ? 'html' : format === 'markdown' ? 'markdown' : 'text'
+
+    if (save && result.content) {
+      const context = ctx.browser.getContext()!
+      const saved = await createArtifactManager(ctx).writeArtifact({
+        context,
+        kind: 'extract',
+        format: artifactFormat,
+        content: result.content,
+        name,
+      })
+      return { ...result, savedPath: saved.path, savedRelativePath: saved.relativePath }
+    }
+
+    return result
+  },
+})
+
+/** 页面结构化抽取工具出口。 */
 const browserExtractionTools = {
   browser_extract_table: browserExtractTable,
   browser_extract_list: browserExtractList,
   browser_paginate_extract: browserPaginateExtract,
+  browser_extract_page_content: browserExtractPageContent,
 }
 export { browserExtractionTools }

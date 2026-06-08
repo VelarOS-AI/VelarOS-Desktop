@@ -99,7 +99,7 @@ The landed slices provide the view contract and the first runtime signals:
 - The composer context button only schedules one compaction at a time.
 - If clicked while a run is active, the request becomes `pending-after-run` and executes only after the task finishes.
 - Manual compaction is allowed above `50%`.
-- Automatic compaction arms at `90%`, waits for a safe run boundary, and blocks queued submissions until the derived view is finished.
+- Automatic compaction arms at `80%`, waits for a safe run boundary, and blocks queued submissions until the derived view is finished.
 - Stream diagnostics emit `usage-telemetry` when the provider reports token usage.
 - The top bar cost display prefers provider token usage and labels the remaining price math as an estimate.
 - Tool-result serialization now honors the original tool-call output budget (`maxChars`, `maxBytes`, `maxOutputChars`) so current-run evidence is not silently collapsed to the default 8k cap.

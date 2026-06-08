@@ -45,6 +45,7 @@ test('resolveCodingContextCollectionPolicy disables recall for internal lightwei
 
   assert.equal(policy.memoryMode, 'off')
   assert.equal(policy.reason, 'internal-light-task')
+  assert.equal(policy.projectMemory, true)
   assert.equal(policy.sessionMemory, false)
   assert.equal(policy.knowledge, false)
   assert.equal(policy.codeKnowledge, false)

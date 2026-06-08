@@ -41,8 +41,8 @@ import type {
   ChatSessionSearchRequest,
   ChatSessionSearchResponse,
   ChatSessionStateDiskEntry,
-  ChatStartupSessionStateResponse,
   ChatSessionWorkspacePayloadSnapshot,
+  ChatStartupSessionStateResponse,
   ChatStreamDeltaEnvelope,
   ChatStreamEventEnvelope,
   ChatStreamSnapshot,
@@ -88,6 +88,11 @@ import type {
   MemorySearchResult,
   MemoryUpsertInput,
   ProviderModelCatalog,
+  SystemBackgroundTaskQueryOptions,
+  SystemBackgroundTaskRecord,
+  SystemBackgroundTasksChangedEvent,
+  SystemBackgroundTaskTerminateRequest,
+  SystemBackgroundTaskTerminateResult,
   SystemBrowserPageNavigationRequest,
   SystemBrowserPagePresentationRequest,
   SystemBrowserRecipeSkeletonPreviewRequest,
@@ -97,10 +102,6 @@ import type {
   SystemBrowserSiteChangedEvent,
   SystemBrowserSiteRequest,
   SystemBrowserWorkspaceArtifactsRequest,
-  SystemBackgroundTaskQueryOptions,
-  SystemBackgroundTaskRecord,
-  SystemBackgroundTaskTerminateRequest,
-  SystemBackgroundTaskTerminateResult,
   SystemCaptureWorkspaceCheckpointRequest,
   SystemCaptureWorkspaceCheckpointResult,
   SystemDefaultEditorOption,
@@ -706,6 +707,7 @@ export type IpcEventContracts = {
   [IpcChannel.Workbench_ProjectAiIndexStatusChanged]: IpcEventContract<WorkbenchProjectAiIndexStatusChangedEvent>
   [IpcChannel.System_BrowserSiteChanged]: IpcEventContract<SystemBrowserSiteChangedEvent>
   [IpcChannel.System_WorkspaceFilesChanged]: IpcEventContract<SystemWorkspaceFilesChangedEvent>
+  [IpcChannel.System_BackgroundTasksChanged]: IpcEventContract<SystemBackgroundTasksChangedEvent>
 }
 
 export type IpcChannelContracts = IpcRequestContracts & IpcEventContracts

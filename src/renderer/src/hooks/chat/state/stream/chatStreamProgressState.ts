@@ -136,6 +136,8 @@ export function applyContextUsageEstimateState(
     source,
     pressureKind,
     ledger,
+    zoneDiagnostics,
+    reclaimAttempts,
     timestamp,
   } = payload
 
@@ -155,6 +157,8 @@ export function applyContextUsageEstimateState(
         source,
         pressureKind,
         ledger,
+        zoneDiagnostics,
+        reclaimAttempts,
         timestamp,
       },
     }),

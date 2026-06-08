@@ -1,3 +1,4 @@
+export * from './debugChatRequestScope'
 export * from './debugIpcChannels.utils'
 export * from './debugIpcTap'
 export * from './debugPreview.utils'

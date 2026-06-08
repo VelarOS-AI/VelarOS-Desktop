@@ -16,6 +16,7 @@ import type {
   ToolConfirmationDecisionOptions,
   ToolSurfaceProfileId,
   WorkspaceVerificationPlan,
+  ChatContextEvidenceRecord,
 } from '@velaros/core/types'
 import type { ToolAvailabilityScope } from '@velaros/core/types'
 import type { KnowledgeSearchResult } from '@velaros/core/types'
@@ -137,6 +138,11 @@ interface BuildToolContextArgs {
   dispatchSubAgent?: (input: SubAgentDispatchInput) => Promise<string>
   /** 已压缩会话上下文的按需检索服务。 */
   contextRetrievalService?: ChatContextRetrievalService
+  /** Context OS runtime evidence ledger，供 LoopHistory rehydration。 */
+  sessionContext?: {
+    evidenceLedger?: readonly ChatContextEvidenceRecord[]
+    contextViewActive?: boolean
+  }
 }
 
 /**
@@ -415,6 +421,8 @@ class ToolContextBuilder {
       role,
       orchestrator: args.orchestrator,
       execution,
+      evidenceLedger: args.sessionContext?.evidenceLedger,
+      contextViewActive: args.sessionContext?.contextViewActive,
       listTools,
       listToolCategories,
       ...optionalApis,

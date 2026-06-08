@@ -328,7 +328,8 @@ test('tool metadata catalog drives render, prompt feature and orchestration sema
 })
 
 test('tool space methods use semantic render kinds with generic wrench fallback', () => {
-  assert.equal(inferToolRenderKind('tool_batch'), 'tool-catalog')
+  assert.equal(inferToolRenderKind('tool_request'), 'tool-request')
+  assert.equal(inferToolRenderKind('tool_batch'), 'tool-batch')
   assert.equal(inferToolRenderKind('tool_map'), 'tool-map')
   assert.equal(inferToolRenderKind('tool_find'), 'tool-find')
   assert.equal(inferToolRenderKind('tool_page'), 'tool-page')

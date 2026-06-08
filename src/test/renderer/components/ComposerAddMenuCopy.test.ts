@@ -18,13 +18,13 @@ import { readMessage } from '../../../renderer/src/i18n/core/i18n.shared'
 import type { AppLocale } from '@velaros/core/types'
 
 const TestDir = dirname(fileURLToPath(import.meta.url))
-const ComposerAddMenuPath = resolve(
+const ComposerAddMenuPrimaryPanelPath = resolve(
   TestDir,
-  '../../../renderer/src/components/chat/composer/ComposerAddMenu.tsx'
+  '../../../renderer/src/components/chat/composer/addMenu/ComposerAddMenuPrimaryPanel.tsx'
 )
 
-function readComposerAddMenuSource(): string {
-  return readFileSync(ComposerAddMenuPath, 'utf8')
+function readComposerAddMenuPrimaryPanelSource(): string {
+  return readFileSync(ComposerAddMenuPrimaryPanelPath, 'utf8')
 }
 
 const HelpHintKeys = [
@@ -36,7 +36,7 @@ const HelpHintKeys = [
 ] as const satisfies MessageKey[]
 
 test('composer add menu wires help hints for the top-level capability rows', () => {
-  const source = readComposerAddMenuSource()
+  const source = readComposerAddMenuPrimaryPanelSource()
 
   for (const key of HelpHintKeys) {
     assert.match(source, new RegExp(`help=\\{t\\('${key}'\\)\\}`, 'u'))
@@ -44,7 +44,7 @@ test('composer add menu wires help hints for the top-level capability rows', () 
 })
 
 test('composer add menu exposes goal mode as a top-level switch', () => {
-  const source = readComposerAddMenuSource()
+  const source = readComposerAddMenuPrimaryPanelSource()
 
   assert.match(source, /case 'goal-mode':/u)
   assert.match(source, /label=\{t\('chat\.composerGoalMode'\)\}/u)

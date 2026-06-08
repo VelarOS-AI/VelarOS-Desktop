@@ -3,7 +3,7 @@ export interface BrowserSiteContext {
   workspaceRoot: string
 }
 
-export type BrowserWorkspaceArtifactKind = 'page' | 'recipe' | 'extract' | 'note' | 'run'
+export type BrowserWorkspaceArtifactKind = 'page' | 'recipe' | 'extract' | 'note' | 'run' | 'download'
 export type BrowserWorkspaceArtifactFormat = 'json' | 'text' | 'markdown' | 'html'
 
 export interface BrowserWorkspaceManifest {

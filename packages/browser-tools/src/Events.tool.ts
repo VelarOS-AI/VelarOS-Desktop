@@ -83,7 +83,7 @@ const browserHandleDownload = defineBrowserTool<{
   suitable: ['页面触发文件下载并阻塞后续操作时。'],
   forbidden: ['accept 时不要省略 savePath。'],
   usage: ['action=accept 时传 savePath（浏览器工作区相对路径）；action=cancel 取消下载。'],
-  examples: [{ action: 'accept', savePath: 'artifacts/downloads/report.pdf' }],
+  examples: [{ action: 'accept', savePath: 'downloads/report.pdf' }],
   notes: ['savePath 必须位于当前 browser workspace 内。'],
   schema: z
     .object({

@@ -3,6 +3,7 @@ import { BrowserEvaluateScriptBuilder } from './BrowserEvaluateScriptBuilder'
 import { BrowserExtractionScriptBuilder } from './BrowserExtractionScriptBuilder'
 import { BrowserFileUploadScriptBuilder } from './BrowserFileUploadScriptBuilder'
 import { BrowserInspectionScriptBuilder } from './BrowserInspectionScriptBuilder'
+import { BrowserMediaSourcesScriptBuilder } from './BrowserMediaSourcesScriptBuilder'
 import { BrowserPageScrollScriptBuilder } from './BrowserPageScrollScriptBuilder'
 import { BrowserPageStorageScriptBuilder } from './BrowserPageStorageScriptBuilder'
 import { BrowserTargetActionScriptBuilder } from './BrowserTargetActionScriptBuilder'
@@ -34,6 +35,7 @@ class BrowserPageScriptBuilder {
   private readonly targetHighlightScriptBuilder = new BrowserTargetHighlightScriptBuilder()
   private readonly fileUploadScriptBuilder = new BrowserFileUploadScriptBuilder()
   private readonly waitForSelectorScriptBuilder = new BrowserWaitForSelectorScriptBuilder()
+  private readonly mediaSourcesScriptBuilder = new BrowserMediaSourcesScriptBuilder()
 
   public buildInspectionScript(args: {
     includeHtml: boolean
@@ -99,6 +101,26 @@ class BrowserPageScriptBuilder {
   /** D2: 列表提取脚本 — 提取列表项（标题 + 链接 + 描述），支持 CSS selector */
   public buildListExtractionScript(args: { selector?: string; maxItems: number }): string {
     return this.extractionScriptBuilder.buildListExtractionScript(args)
+  }
+
+  public buildListMediaSourcesScript(args: {
+    limit: number
+    includeDataUrls: boolean
+    includeBlobUrls: boolean
+  }): string {
+    return this.mediaSourcesScriptBuilder.buildListMediaSourcesScript(args)
+  }
+
+  public buildPageContentExtractionScript(args: {
+    format: 'plain' | 'markdown' | 'html'
+    selector?: string
+    maxChars: number
+  }): string {
+    return this.extractionScriptBuilder.buildPageContentExtractionScript(args)
+  }
+
+  public buildPageResourcesScript(args: { limit: number; includeIframes: boolean }): string {
+    return this.extractionScriptBuilder.buildPageResourcesScript(args)
   }
 }
 

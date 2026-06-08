@@ -2,6 +2,7 @@ import type {
   SystemActiveProjectInference,
   SystemBackgroundTaskQueryOptions,
   SystemBackgroundTaskRecord,
+  SystemBackgroundTasksChangedEvent,
   SystemBackgroundTaskTerminateRequest,
   SystemBackgroundTaskTerminateResult,
   SystemCommandResult,
@@ -327,6 +328,13 @@ class SystemDomainService {
     options?: SystemBackgroundTaskQueryOptions
   ): Promise<SystemBackgroundTaskRecord[]> {
     return this.runtimeResources.listBackgroundTasks(options)
+  }
+
+  /** 订阅后台任务记录/终止变更。 */
+  public subscribeBackgroundTaskChanges(
+    listener: (event: SystemBackgroundTasksChangedEvent) => void
+  ): () => void {
+    return this.runtimeResources.subscribeBackgroundTaskChanges(listener)
   }
 
   /** 终止单个受管后台任务。 */

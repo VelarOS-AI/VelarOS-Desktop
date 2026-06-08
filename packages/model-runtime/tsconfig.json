@@ -14,6 +14,9 @@
     "noEmit": true,
     "baseUrl": "../..",
     "paths": {
+      "@velaros/core": [
+        "./packages/core/src/index.ts"
+      ],
       "@velaros/core/*": [
         "./packages/core/src/*"
       ]

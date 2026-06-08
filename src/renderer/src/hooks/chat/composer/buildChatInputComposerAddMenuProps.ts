@@ -33,6 +33,7 @@ export interface ChatInputComposerAddMenuBridgeInput {
   permissionApprovalMode: SessionPermissionApprovalMode
   canChooseRunProfile: boolean
   runProfile: RunProfileSelectionId
+  canUseExperimentalFeatures: boolean
   canUseOrchestrator: boolean
   canAttachFiles: boolean
   canTogglePromptFeatures: boolean
@@ -97,6 +98,7 @@ export function buildChatInputComposerAddMenuProps(
     },
     orchestrator: {
       showOrchestratorToggle: input.hasOrchestratorControl,
+      canUseExperimentalFeatures: input.canUseExperimentalFeatures,
       canUseOrchestrator: input.canUseOrchestrator,
       isOrchestratorModeActive: input.isOrchestratorModeActive,
       updateOrchestratorMode: input.updateOrchestratorMode,

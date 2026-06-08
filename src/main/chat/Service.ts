@@ -1,10 +1,14 @@
-import { streamText } from 'ai'
 import { BrowserWindow } from 'electron'
 
 import { chatStreamProtocol } from '@velaros/core/chat-stream'
 import { resolveThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
-import { AgentModelResolver } from '@velaros/model-runtime'
+import {
+  AgentModelResolver,
+  ModelRequestService,
+  type ModelRequestLanguageModel,
+  type ModelRequestStreamText,
+} from '@velaros/model-runtime'
 
 import { AppError } from '@velaros/core/error'
 import type { SerializedError } from '@velaros/core/error'
@@ -63,18 +67,17 @@ import { type ChatExecutionCoordinator } from './ExecutionCoordinator'
 import type { SessionSearchService } from './SessionSearchService'
 import { chatStreamSnapshotStore } from './StreamSnapshots'
 
-/** streamText 调用不重试，失败由上层 AppError 处理。 */
+/** 统一请求层的流式调用不重试，失败由上层 AppError 处理。 */
 const AiSdkMaxRetries = 0
 
 /** 思考过程翻译输入的最大字符数，防止超大 thinking block 打爆模型。 */
 const ThinkingTranslationMaxChars = 120_000
 const ThinkingTranslationTimeoutMs = 30_000
 
-type StreamTextFunction = typeof streamText
-
 interface ChatServiceOptions {
   thinkingTranslationTimeoutMs?: number
-  streamText?: StreamTextFunction
+  modelRequestService?: ModelRequestService
+  streamText?: ModelRequestStreamText
 }
 
 /**
@@ -96,14 +99,14 @@ interface ChatServiceOptions {
  * | 持久化 | `handleSave*` / `handlePersist*` / `flushPendingWrites` | `StateStore` / `PayloadStore` |
  * | 检索 | `handleGetContextRetrieval*`, `handleSearchSessions` | `ContextRetrieval` / `SessionSearch` |
  * | 活动上下文 | `handleList`/`Assess`/`Apply`/`Archive*` | `ActiveContextStore` |
- * | 辅助 | `handleTranslateThinking` | 独立 `streamText` |
+ * | 辅助 | `handleTranslateThinking` | 独立流式模型请求 |
  */
 class ChatService {
   private readonly log = Log.tag('ChatService')
   private readonly modelResolver = new AgentModelResolver()
   private readonly pendingWrites = new Set<Promise<void>>()
   private readonly thinkingTranslationTimeoutMs: number
-  private readonly streamText: StreamTextFunction
+  private readonly modelRequestService: ModelRequestService
 
   constructor(
     /** 执行生命周期：abort、provideInput、confirmation、pending 检测。 */
@@ -128,7 +131,8 @@ class ChatService {
       1,
       options.thinkingTranslationTimeoutMs ?? ThinkingTranslationTimeoutMs
     )
-    this.streamText = options.streamText ?? streamText
+    this.modelRequestService =
+      options.modelRequestService ?? new ModelRequestService({ streamText: options.streamText })
   }
 
   /**
@@ -245,7 +249,7 @@ class ChatService {
 
   /**
    * 将模型 thinking 原文翻译为界面语言（zh-CN → 简体中文，否则 English）。
-   * 使用与聊天相同的 provider/model 解析，独立 streamText 调用。
+   * 使用与聊天相同的 provider/model 解析，独立流式模型请求。
    */
   public async handleTranslateThinking(
     payload: ChatTranslateThinkingRequest
@@ -288,9 +292,9 @@ class ChatService {
     }
   }
 
-  /** 内部：streamText 收集全文，system prompt 约束仅翻译、不改代码字面量。 */
+  /** 内部：通过统一请求层收集全文，system prompt 约束仅翻译、不改代码字面量。 */
   private async generateThinkingTranslationText(args: {
-    model: Parameters<typeof streamText>[0]['model']
+    model: ModelRequestLanguageModel
     sourceText: string
     targetLanguage: string
   }): Promise<string> {
@@ -299,33 +303,15 @@ class ChatService {
     try {
       return await timers.withTimeout(
         this.thinkingTranslationTimeoutMs,
-        async (abortSignal) => {
-          const stream = this.streamText({
+        async (abortSignal) =>
+          this.modelRequestService.translateThinkingText({
             model: args.model,
-            system: [
-              'You translate model reasoning text for display in a desktop chat UI.',
-              `Translate the input into ${args.targetLanguage}.`,
-              'Return only the translated text. Do not summarize, explain, redact, add markdown fences, or change code/path/API literals.',
-              'Preserve line breaks and list structure as much as possible.',
-            ].join('\n'),
-            messages: [
-              {
-                role: 'user',
-                content: args.sourceText,
-              },
-            ],
+            sourceText: args.sourceText,
+            targetLanguage: args.targetLanguage,
             maxRetries: AiSdkMaxRetries,
             abortSignal,
             onError: () => undefined,
-          })
-
-          let text = ''
-          for await (const chunk of stream.textStream) {
-            text += chunk
-          }
-
-          return text
-        },
+          }),
         {
           label: 'chat.thinkingTranslation',
           timeoutMessage: '思考过程翻译请求超时。',

@@ -113,6 +113,12 @@ test('AgentRunner clears loop session cache and deletes stale approval registry 
         chatConfig: {},
       },
       toolRegistry: { names: [] },
+      chatStateStore: {
+        loadSessionContextSnapshot: async () => ({
+          contextView: null,
+          evidenceLedger: [],
+        }),
+      },
     } as any
   )
   const approvalRegistry = (runner as any).sessionApprovalRegistry as Map<string, Set<string>>
@@ -214,6 +220,12 @@ test('AgentRunner passes runtime browser prompt feature into SoloLoop config', a
         chatConfig: {},
       },
       toolRegistry: { names: [] },
+      chatStateStore: {
+        loadSessionContextSnapshot: async () => ({
+          contextView: null,
+          evidenceLedger: [],
+        }),
+      },
     } as any
   )
 
@@ -321,6 +333,12 @@ test('AgentRunner passes coding signal refresher into SoloLoop for project execu
         chatConfig: {},
       },
       toolRegistry: { names: [] },
+      chatStateStore: {
+        loadSessionContextSnapshot: async () => ({
+          contextView: null,
+          evidenceLedger: [],
+        }),
+      },
     } as any
   )
 

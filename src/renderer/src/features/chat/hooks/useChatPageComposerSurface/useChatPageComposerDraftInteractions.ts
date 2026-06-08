@@ -19,6 +19,7 @@ interface ComposerDraftSlice {
   promptFeatures: ChatPromptFeatureId[]
   runProfile: RunProfileSelectionId
   goalMode: boolean
+  pureChatMode: boolean
   workspaceSandboxEnabled: boolean
   selectedSkillIds: readonly string[]
 }
@@ -42,6 +43,7 @@ interface QueuedComposerDraftsLike {
     promptFeatures: ChatPromptFeatureId[]
     runProfile: RunProfileSelectionId
     goalMode: boolean
+    pureChatMode: boolean
     workspaceSandboxEnabled: boolean
     selectedSkillIds: readonly string[]
     workbenchActionRunId: Nullable<string>
@@ -67,6 +69,7 @@ interface SubmitComposerDraftFn {
     promptFeatures: ChatPromptFeatureId[]
     runProfile: RunProfileSelectionId
     goalMode: boolean
+    pureChatMode: boolean
     workspaceSandboxEnabled: boolean
     selectedSkillIds: readonly string[]
     workbenchActionRunId: Nullable<string>
@@ -78,7 +81,7 @@ interface SubmitComposerDraftFn {
 interface UseChatPageComposerDraftInteractionsParams {
   draft: ComposerDraftSlice
   canQueueComposerDraft: boolean
-  canUseOrchestrator: boolean
+  canUseExperimentalFeatures: boolean
   composerDraftLatest: { current: ComposerDraftMutableLike }
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>
@@ -91,7 +94,7 @@ interface UseChatPageComposerDraftInteractionsParams {
 export function useChatPageComposerDraftInteractions({
   draft,
   canQueueComposerDraft,
-  canUseOrchestrator,
+  canUseExperimentalFeatures,
   composerDraftLatest,
   agentSurfaceId = null,
   developerContext = null,
@@ -118,11 +121,12 @@ export function useChatPageComposerDraftInteractions({
           files: [...files],
           browserControlMode: draft.browserControlMode,
           browserElementSelections,
-          orchestratorMode: canUseOrchestrator ? draft.orchestratorMode : 'off',
+          orchestratorMode: canUseExperimentalFeatures ? draft.orchestratorMode : 'off',
           promptFeatures: resolvePromptFeatures(draft.promptFeatures),
           runProfile: draft.runProfile,
           goalMode: draft.goalMode,
-          workspaceSandboxEnabled: draft.workspaceSandboxEnabled,
+          pureChatMode: draft.pureChatMode,
+          workspaceSandboxEnabled: canUseExperimentalFeatures ? draft.workspaceSandboxEnabled : false,
           selectedSkillIds: draft.selectedSkillIds,
           workbenchActionRunId: workbenchActionBridge.pendingActionRunId,
           agentSurfaceId: workbenchActionBridge.pendingAgentSurfaceId ?? toNullable(agentSurfaceId),
@@ -142,11 +146,12 @@ export function useChatPageComposerDraftInteractions({
         files,
         browserControlMode: draft.browserControlMode,
         browserElementSelections,
-        orchestratorMode: canUseOrchestrator ? draft.orchestratorMode : 'off',
+        orchestratorMode: canUseExperimentalFeatures ? draft.orchestratorMode : 'off',
         promptFeatures: resolvePromptFeatures(draft.promptFeatures),
         runProfile: draft.runProfile,
         goalMode: draft.goalMode,
-        workspaceSandboxEnabled: draft.workspaceSandboxEnabled,
+        pureChatMode: draft.pureChatMode,
+        workspaceSandboxEnabled: canUseExperimentalFeatures ? draft.workspaceSandboxEnabled : false,
         selectedSkillIds: draft.selectedSkillIds,
         workbenchActionRunId: workbenchActionBridge.pendingActionRunId,
         agentSurfaceId: workbenchActionBridge.pendingAgentSurfaceId ?? toNullable(agentSurfaceId),
@@ -170,7 +175,9 @@ export function useChatPageComposerDraftInteractions({
       promptFeatures: resolvePromptFeatures(item.promptFeatures),
     }
     composerDraftLatest.current.mergeQueuedDraftToInput(
-      canUseOrchestrator ? resolvedItem : { ...resolvedItem, orchestratorMode: 'off' }
+      canUseExperimentalFeatures
+        ? resolvedItem
+        : { ...resolvedItem, orchestratorMode: 'off', workspaceSandboxEnabled: false }
     )
     if (item.workbenchActionRunId) {
       workbenchActionBridge.setPendingActionRunId(item.workbenchActionRunId)
@@ -189,11 +196,12 @@ export function useChatPageComposerDraftInteractions({
       browserControlMode: item.browserControlMode,
       browserElementSelections: item.browserElementSelections,
       isGuidance: true,
-      orchestratorMode: canUseOrchestrator ? item.orchestratorMode : 'off',
+      orchestratorMode: canUseExperimentalFeatures ? item.orchestratorMode : 'off',
       promptFeatures: resolvePromptFeatures(item.promptFeatures),
       runProfile: item.runProfile,
       goalMode: item.goalMode,
-      workspaceSandboxEnabled: item.workspaceSandboxEnabled,
+      pureChatMode: item.pureChatMode,
+      workspaceSandboxEnabled: canUseExperimentalFeatures ? item.workspaceSandboxEnabled : false,
       selectedSkillIds: item.selectedSkillIds,
       workbenchActionRunId: item.workbenchActionRunId,
       agentSurfaceId: item.agentSurfaceId,
@@ -211,6 +219,7 @@ export function useChatPageComposerDraftInteractions({
       promptFeatures: resolvePromptFeatures(item.promptFeatures),
       runProfile: item.runProfile,
       goalMode: item.goalMode,
+      pureChatMode: item.pureChatMode,
       workspaceSandboxEnabled: item.workspaceSandboxEnabled,
       selectedSkillIds: item.selectedSkillIds,
       workbenchActionRunId: item.workbenchActionRunId,

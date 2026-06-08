@@ -13,6 +13,7 @@ import type { AgentDeveloperContext, AgentSurfaceId, ChatPromptFeatureId } from 
 import { useChatPageChromeState } from '@hooks/chat/browser/useChatPageChromeState'
 import { useChatConversationViewModel } from '@hooks/chat/conversation/useChatConversationViewModel'
 import { useChatPageComposerSurface } from '@/features/chat/hooks/useChatPageComposerSurface'
+import { resolveAgentSurfaceComposerCapabilities } from '@/features/agentSurface/models/agentSurfaceComposerCapabilities'
 import { buildChatManualTestPrompts } from '@/features/chat/models/chatManualTestPrompts'
 
 import type { UseChatPageChatContextSliceResult } from './useChatPageChatContextSlice'
@@ -57,6 +58,7 @@ export function useChatPageSessionVmSlice({
   })
 
   const composer = useChatPageComposerSurface({
+    composerCapabilities: resolveAgentSurfaceComposerCapabilities(agentSurfaceId),
     clearPreflightNotice: chat.preflight.clearPreflightNotice,
     config: chat.chatConfig.config,
     currentSession: chat.chatRuntime.currentSession,
@@ -77,6 +79,7 @@ export function useChatPageSessionVmSlice({
     setSessionPermissionApprovalMode: chat.chatRuntime.setSessionPermissionApprovalMode,
     setSessionAutoMemoryEnabled: chat.chatRuntime.setSessionAutoMemoryEnabled,
     setSessionGoalMode: chat.chatRuntime.setSessionGoalMode,
+    setSessionPureChatMode: chat.chatRuntime.setSessionPureChatMode,
     setSessionWorkspaceSandboxEnabled: chat.chatRuntime.setSessionWorkspaceSandboxEnabled,
     setSessionRunProfile: chat.chatRuntime.setSessionRunProfile,
     skills: chat.system.skillsEntries,

@@ -1,5 +1,7 @@
 import type { ModelMessage } from 'ai'
 
+import type { ChatContextEvidenceRecord } from '@velaros/core/types'
+
 import { mapInternalFollowUpsForProvider } from './internalMessages'
 import {
   sanitizeModelHistory,
@@ -33,6 +35,10 @@ interface AgentHistoryOrchestrator {
 interface AgentHistoryToolContext {
   codingSession: AgentHistoryCodingSession
   orchestrator?: LooseOptional<AgentHistoryOrchestrator>
+  sessionId?: string
+  evidenceLedger?: readonly ChatContextEvidenceRecord[]
+  /** Context OS 派生视图已激活时，跳过 conversation 级 fold，避免与 view compaction 重复。 */
+  contextViewActive?: boolean
 }
 
 function sanitizeHistoryForProvider(

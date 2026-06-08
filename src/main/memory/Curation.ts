@@ -1,4 +1,3 @@
-import { generateText, Output as AiOutput } from 'ai'
 import { z } from 'zod'
 
 import { TimerScope } from '@velaros/core/utils/TimerScope'
@@ -10,7 +9,7 @@ import {
   type MemoryCurationWriteResult,
   type MemoryDomain,
 } from '@velaros/memory-knowledge'
-import { AgentModelResolver } from '@velaros/model-runtime'
+import { AgentModelResolver, ModelRequestService } from '@velaros/model-runtime'
 
 import { AppError } from '@velaros/core/error'
 import type { MemoryUpsertInput } from '@velaros/core/types'
@@ -61,7 +60,8 @@ class MemoryCurationService {
 
   constructor(
     memoryDomainService: MemoryDomain,
-    private readonly configService: ConfigService
+    private readonly configService: ConfigService,
+    private readonly modelRequestService: ModelRequestService = new ModelRequestService()
   ) {
     this.pipeline = new MemoryCurationPipeline(memoryDomainService, {
       modelAdapter: async ({ prompt }) => this.generateCurationDraftObject(prompt),
@@ -85,31 +85,16 @@ class MemoryCurationService {
           const chatConfig = this.configService.chatConfig
           const systemConfig = this.configService.systemConfig
           const runtime = await this.modelResolver.resolve(chatConfig, systemConfig)
-          const result = await generateText({
+          return this.modelRequestService.curateMemoryDrafts<MemoryCurationModelOutput>({
             model: runtime.provider(runtime.model, runtime.modelRequestOptions),
-            system: [
-              '你是生产环境的记忆清洗助手，负责把原始输入整理成边界清晰、可长期复用的记忆记录。',
-              '只保留稳定事实、偏好、决策、约束、纠错、项目/任务上下文和未来可复用步骤；删除寒暄、重复、临时过程、猜测、密钥凭据和敏感原文。',
-              '同一主题合并压缩成一条；不同主题拆成多条。每条记忆必须有单一主题和清楚边界。',
-              '分层：session=本会话/短期过程，task=具体任务，project=项目范围事实与约定，user=跨项目偏好；禁止输出 knowledge 等非列枚举值。',
-              '使用原输入的主要语言输出。按结构化 schema 返回对象，不要输出 Markdown 代码块或额外解释。',
-            ].join('\n'),
-            messages: [
-              {
-                role: 'user',
-                content: prompt,
-              },
-            ],
-            output: AiOutput.object({
-              schema: CurationMemoryDraftOutputSchema,
-              name: 'memory_curation_drafts',
-              description: 'Structured cleaned long-term memory drafts extracted from raw memory input.',
-            }),
+            prompt,
+            schema: CurationMemoryDraftOutputSchema,
+            schemaName: 'memory_curation_drafts',
+            schemaDescription: 'Structured cleaned long-term memory drafts extracted from raw memory input.',
             maxRetries: AiSdkMaxRetries,
             abortSignal,
+            mapOutput: (output) => output as MemoryCurationModelOutput,
           })
-
-          return result.output as MemoryCurationModelOutput
         },
         { timeoutMessage: '记忆清洗模型调用超时。' }
       )

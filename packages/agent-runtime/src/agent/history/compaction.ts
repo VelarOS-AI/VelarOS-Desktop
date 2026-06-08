@@ -67,6 +67,10 @@ interface HistoryCompactionPolicy {
   triggerPercent?: LooseOptional<number>
   /** 兼容缺页降级调用的策略字段；最大回收算法不会以该值作为停止条件。 */
   targetPercent?: LooseOptional<number>
+  /**
+   * 至少保留的最近外部 conversation 数。默认 2；缺页/仅 1–2 轮且仍超阈值时可放宽至 1 或 0。
+   */
+  minRecentConversationsToKeep?: LooseOptional<number>
 }
 
 interface SemanticCompactionPlan {
@@ -124,7 +128,8 @@ const CommandAnchorStopWords = new Set([
  *   以及超长二进制内容；这一步是请求模型前的强制前置。
  * - 当估算的上下文使用率超过 `ContextUsageCompactionPercent` 时，
  *   触发历史压缩：将较老 conversation 折叠成压缩摘要系统消息，
- *   保留最近两个外部用户 conversation 原文，并选择可产生最大回收的确定性候选。
+ *   默认保留最近两个外部用户 conversation 原文；仅 1–2 轮且仍超阈值时可放宽至 1 或 0，
+ *   并在空间允许时优先保留更多最近轮次。
  *
  * 整轮流程：
  *   清洗历史 → 估算上下文用量 → 若超阈值则一次性压缩到固定保留下限
@@ -306,12 +311,14 @@ class HistoryHelper {
         targetPercent,
       }
 
-    const candidate = this.buildCompactionCandidate(
+    const candidate = this.resolveCompactionCandidate(
       model,
       systemPrompt,
       history,
       estimatedBefore,
       options,
+      policy,
+      triggerPercent,
     )
 
     if (!candidate) return {
@@ -347,16 +354,18 @@ class HistoryHelper {
     systemPrompt: string,
     history: ModelMessage[],
     options: EstimateContextUsageOptions = {},
+    policy: Pick<HistoryCompactionPolicy, 'minRecentConversationsToKeep'> = {},
   ): Nullable<SemanticCompactionPlan> {
+    const minKeep = this.resolveMinRecentConversationsToKeep(policy)
     const existingSummarySections =
       this.summaryHelper.extractExistingCompactionSummarySections(history)
     const turns = this.splitHistoryIntoConversations(
       history.filter((message) => !this.summaryHelper.isCompactionSummaryMessage(message)),
     )
-    if (turns.length <= this.minRecentConversationsToKeep) return null
+    if (turns.length <= minKeep) return null
 
-    const olderTurns = turns.slice(0, turns.length - this.minRecentConversationsToKeep)
-    const recentTurns = turns.slice(-this.minRecentConversationsToKeep)
+    const olderTurns = turns.slice(0, Math.max(turns.length - minKeep, 0))
+    const recentTurns = minKeep === 0 ? [] : turns.slice(-minKeep)
     const olderMessages = olderTurns.flatMap((turn) => turn.messages)
     if (olderMessages.isEmpty) return null
 
@@ -364,9 +373,33 @@ class HistoryHelper {
       olderMessages,
       recentMessages: recentTurns.flatMap((turn) => turn.messages),
       ruleSummary: this.summaryHelper.buildCompactionSummary(existingSummarySections, olderTurns),
-      keptRecentTurns: this.minRecentConversationsToKeep,
+      keptRecentTurns: minKeep,
       estimatedBefore: this.estimateContextUsage(model, systemPrompt, history, options),
     }
+  }
+
+  /**
+   * 语义压缩计划：先按默认下限（2）尝试，仍无计划且用量超阈值时逐级放宽至 1、0。
+   */
+  public resolveSemanticCompactionPlan(
+    model: string,
+    systemPrompt: string,
+    history: ModelMessage[],
+    options: EstimateContextUsageOptions = {},
+    triggerPercent: number = this.compactionPercent,
+    policy: Pick<HistoryCompactionPolicy, 'minRecentConversationsToKeep'> = {},
+  ): Nullable<SemanticCompactionPlan> {
+    const estimatedBefore = this.estimateContextUsage(model, systemPrompt, history, options)
+    if (triggerPercent > 0 && estimatedBefore.percent < triggerPercent) return null
+
+    for (const minKeep of this.resolveCompactionMinKeepAttempts(policy)) {
+      const plan = this.buildSemanticCompactionPlan(model, systemPrompt, history, options, {
+        minRecentConversationsToKeep: minKeep,
+      })
+      if (plan) return plan
+    }
+
+    return null
   }
 
   /** 把语义摘要正文包裹成可被后续压缩流程识别的压缩摘要消息文本。 */
@@ -464,13 +497,74 @@ class HistoryHelper {
     return message.role === 'user' && !isInternalFollowUpMessage(message)
   }
 
+  private resolveCompactionCandidate(
+    model: string,
+    systemPrompt: string,
+    history: ModelMessage[],
+    estimatedBefore: ContextUsageEstimate,
+    options: EstimateContextUsageOptions,
+    policy: HistoryCompactionPolicy,
+    triggerPercent: number,
+  ): Nullable<HistoryCompactionCandidate> {
+    for (const minKeep of this.resolveCompactionMinKeepAttempts(policy, estimatedBefore, triggerPercent)) {
+      const candidate = this.buildCompactionCandidate(
+        model,
+        systemPrompt,
+        history,
+        estimatedBefore,
+        options,
+        { ...policy, minRecentConversationsToKeep: minKeep },
+        triggerPercent,
+      )
+      if (candidate) return candidate
+    }
+
+    return null
+  }
+
+  private resolveCompactionMinKeepAttempts(
+    policy: Pick<HistoryCompactionPolicy, 'minRecentConversationsToKeep'>,
+    estimatedBefore?: ContextUsageEstimate,
+    triggerPercent?: number,
+  ): number[] {
+    const requestedMin = this.resolveMinRecentConversationsToKeep(policy)
+    const attempts = [requestedMin]
+    const shouldRelax =
+      !isFiniteNumber(policy.minRecentConversationsToKeep)
+      && (
+        !estimatedBefore
+        || !isFiniteNumber(triggerPercent)
+        || estimatedBefore.percent >= triggerPercent
+      )
+
+    if (shouldRelax) {
+      if (requestedMin > 1) attempts.push(1)
+      if (requestedMin > 0) attempts.push(0)
+    }
+
+    return attempts.filter((value, index, values) => values.indexOf(value) === index)
+  }
+
+  private resolveMinRecentConversationsToKeep(
+    policy: Pick<HistoryCompactionPolicy, 'minRecentConversationsToKeep'>,
+  ): number {
+    if (isFiniteNumber(policy.minRecentConversationsToKeep)) {
+      return Math.max(0, Math.floor(policy.minRecentConversationsToKeep))
+    }
+
+    return this.minRecentConversationsToKeep
+  }
+
   private buildCompactionCandidate(
     model: string,
     systemPrompt: string,
     history: ModelMessage[],
     estimatedBefore: ContextUsageEstimate,
     options: EstimateContextUsageOptions,
+    policy: Pick<HistoryCompactionPolicy, 'minRecentConversationsToKeep'>,
+    triggerPercent: number,
   ): Nullable<HistoryCompactionCandidate> {
+    const minKeep = this.resolveMinRecentConversationsToKeep(policy)
     const existingSummarySections =
       this.summaryHelper.extractExistingCompactionSummarySections(history)
     const turns = this.splitHistoryIntoConversations(
@@ -481,21 +575,18 @@ class HistoryHelper {
     const maxKeepRecentTurns = this.summaryHelper.hasSummarySections(existingSummarySections)
       ? turns.length
       : turns.length - 1
-    if (maxKeepRecentTurns < this.minRecentConversationsToKeep) return null
+    if (maxKeepRecentTurns < minKeep) return null
 
+    let bestBelowThreshold: Nullable<HistoryCompactionCandidate> = null
     let strongestReduction: Nullable<HistoryCompactionCandidate> = null
 
-    for (
-      let keepRecentTurns = maxKeepRecentTurns;
-      keepRecentTurns >= this.minRecentConversationsToKeep;
-      keepRecentTurns -= 1
-    ) {
+    for (let keepRecentTurns = maxKeepRecentTurns; keepRecentTurns >= minKeep; keepRecentTurns -= 1) {
       const olderTurns = turns.slice(0, Math.max(turns.length - keepRecentTurns, 0))
       if (olderTurns.isEmpty && !this.summaryHelper.hasSummarySections(existingSummarySections)) {
         continue
       }
 
-      const recentTurns = turns.slice(-keepRecentTurns)
+      const recentTurns = keepRecentTurns === 0 ? [] : turns.slice(-keepRecentTurns)
       const summary = this.summaryHelper.buildCompactionSummary(
         existingSummarySections,
         olderTurns,
@@ -523,17 +614,31 @@ class HistoryHelper {
         keptRecentTurns: keepRecentTurns,
       }
 
+      if (candidate.estimatedAfter.percent < triggerPercent) {
+        if (
+          !bestBelowThreshold
+          || candidate.keptRecentTurns > bestBelowThreshold.keptRecentTurns
+          || (
+            candidate.keptRecentTurns === bestBelowThreshold.keptRecentTurns
+            && this.isStrongerReductionCandidate(candidate, bestBelowThreshold)
+          )
+        ) {
+          bestBelowThreshold = candidate
+        }
+      }
+
       if (!strongestReduction || this.isStrongerReductionCandidate(candidate, strongestReduction)) {
         strongestReduction = candidate
       }
     }
 
-    if (!strongestReduction) return null
+    const selected = bestBelowThreshold ?? strongestReduction
+    if (!selected) return null
 
     const madeProgress =
-      strongestReduction.estimatedAfter.estimatedTokens < estimatedBefore.estimatedTokens
-      || strongestReduction.history.length < history.length
-    return madeProgress ? strongestReduction : null
+      selected.estimatedAfter.estimatedTokens < estimatedBefore.estimatedTokens
+      || selected.history.length < history.length
+    return madeProgress ? selected : null
   }
 
   private isStrongerReductionCandidate(

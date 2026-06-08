@@ -7,11 +7,16 @@ import {
   DefaultContextSafetyMarginPercent,
   resolveReservedOutputTokens,
 } from '@velaros/core/utils/contextBudget'
+import type { ChatContextEvidenceRecord } from '@velaros/core/types'
 import {
   ContextUsageCompactionPercent,
+  ContextUsageSemanticPreSummaryPercent,
   type ContextUsageEstimate,
   type EstimateContextUsageOptions,
 } from '@velaros/core/utils/contextUsage'
+
+import { contextEvidenceLedger } from './ContextEvidenceLedger'
+import { contextRetrievalPlanner } from './ContextRetrievalPlanner'
 
 import { ContextUsageCalibrator } from './ContextUsageCalibrator'
 import {
@@ -19,6 +24,7 @@ import {
   type AgentHistoryToolContext,
   buildModelHistorySanitizeOptions,
 } from './history'
+import { SemanticPreSummaryCache } from './history/SemanticPreSummaryCache'
 
 /**
  * 语义级压缩触发水位：本地最大回收后仍达到发送门槛，才花一次模型请求升级为语义摘要。
@@ -99,6 +105,8 @@ interface PrepareAgentLoopHistoryResult {
    * 调用方在拿到供应方真实用量后用它喂给校准器（MMU 反馈）。
    */
   estimate: ContextUsageEstimate
+  /** 75% 语义预摘要提示：本地规则压缩尚未触发，但已接近 80% 自动压缩阈值。 */
+  semanticPreSummaryArmed?: boolean
 }
 
 interface EmergencyCompactArgs<TEvents> {
@@ -151,6 +159,8 @@ interface SemanticCompactArgs<TEvents> {
   contextUsageOptions: EstimateContextUsageOptions
   summarize: SemanticHistorySummarizeFn
   signal?: LooseOptional<AbortSignal>
+  /** 仅写入预摘要缓存，不修改 history、不 emit compaction。 */
+  cacheOnly?: boolean
 }
 
 interface SemanticCompactResult {
@@ -187,6 +197,8 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
    */
   /** 语义压缩上次"无进展"时的历史长度；非 null 表示处于冷却,直到历史增长足够才解冻。 */
   private semanticStallAtHistoryLength: Nullable<number> = null
+  private readonly semanticPreSummaryCache = new SemanticPreSummaryCache()
+  private semanticPreSummaryInFlightHash: Nullable<string> = null
   private lastUsagePercent: Nullable<number> = null
   private usageGrowthEma = 0
 
@@ -222,25 +234,48 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
 
     this.ensureNonEmptyHistory(args.history, originalHistory, args.mode, args.turn)
 
-    const proactiveSoloCompaction = this.shouldProactivelyCompactLongSoloTaskAnchor(args)
-    const predictiveTrigger = this.resolvePredictiveCompactionTrigger()
-    const compaction = this.historyHelper.compactHistory(
-      args.model,
-      args.systemPrompt,
-      args.history,
-      args.contextUsageOptions,
-      proactiveSoloCompaction
-        ? {
-            triggerPercent: 0,
-            targetPercent: SoloLongTaskAnchorTargetPercent,
-          }
-        : isNumber(predictiveTrigger)
-          ? { triggerPercent: predictiveTrigger }
-          : {}
-    )
+    const skipConversationCompaction = args.toolContext.contextViewActive === true
+    const proactiveSoloCompaction = !skipConversationCompaction && this.shouldProactivelyCompactLongSoloTaskAnchor(args)
+    const predictiveTrigger = skipConversationCompaction ? null : this.resolvePredictiveCompactionTrigger()
+    const compaction = skipConversationCompaction
+      ? {
+          compacted: false,
+          history: args.history,
+          estimatedBefore: this.historyHelper.estimateContextUsage(
+            args.model,
+            args.systemPrompt,
+            args.history,
+            args.contextUsageOptions
+          ),
+          estimatedAfter: this.historyHelper.estimateContextUsage(
+            args.model,
+            args.systemPrompt,
+            args.history,
+            args.contextUsageOptions
+          ),
+          removedMessages: 0,
+          passes: 0,
+          keptRecentTurns: 0,
+          targetPercent: ContextUsageCompactionPercent,
+        }
+      : this.historyHelper.compactHistory(
+          args.model,
+          args.systemPrompt,
+          args.history,
+          args.contextUsageOptions,
+          proactiveSoloCompaction
+            ? {
+                triggerPercent: 0,
+                targetPercent: SoloLongTaskAnchorTargetPercent,
+              }
+            : isNumber(predictiveTrigger)
+              ? { triggerPercent: predictiveTrigger }
+              : {}
+        )
     this.updateUsageGrowthTracker(compaction.estimatedBefore.percent)
     if (compaction.compacted) {
       args.history.splice(0, args.history.length, ...compaction.history)
+      this.rehydrateCompactedHistory(args)
       if (args.events) {
         this.runtimeHelper.emitContextCompaction(
           {
@@ -269,7 +304,10 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
         targetPercent: compaction.targetPercent,
       })
       this.ensureNonEmptyHistory(args.history, originalHistory, args.mode, args.turn)
-      return { estimate: compaction.estimatedAfter }
+      return {
+        estimate: compaction.estimatedAfter,
+        semanticPreSummaryArmed: this.shouldArmSemanticPreSummary(compaction.estimatedAfter.percent),
+      }
     }
 
     if (compaction.estimatedBefore.percent >= this.historyHelper.getHighWatermarkPercent()) {
@@ -288,7 +326,144 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
       })
     }
 
-    return { estimate: compaction.estimatedBefore }
+    return {
+      estimate: compaction.estimatedBefore,
+      semanticPreSummaryArmed: this.shouldArmSemanticPreSummary(compaction.estimatedBefore.percent),
+    }
+  }
+
+  /** 75% 异步语义预摘要提示：尚未到 80% 同步压缩，但已接近阈值。 */
+  public shouldArmSemanticPreSummary(currentPercent: number): boolean {
+    return (
+      isNumber(currentPercent) &&
+      currentPercent >= ContextUsageSemanticPreSummaryPercent &&
+      currentPercent < ContextUsageCompactionPercent
+    )
+  }
+
+  public hasSemanticPreSummaryCache(history: readonly ModelMessage[]): boolean {
+    const hash = this.semanticPreSummaryCache.buildHistoryHash(history)
+    return !!this.semanticPreSummaryCache.get(hash)
+  }
+
+  /**
+   * 75% 异步预摘要：后台跑 semanticCompact 并写入跨轮缓存，供 80% 同步路径复用。
+   */
+  public async warmSemanticPreSummary(args: SemanticCompactArgs<TEvents>): Promise<void> {
+    const historyHash = this.semanticPreSummaryCache.buildHistoryHash(args.history)
+    if (
+      this.semanticPreSummaryCache.get(historyHash) ||
+      this.semanticPreSummaryInFlightHash === historyHash
+    ) {
+      return
+    }
+
+    this.semanticPreSummaryInFlightHash = historyHash
+    try {
+      await this.semanticCompact({
+        ...args,
+        cacheOnly: true,
+        events: undefined,
+      })
+    } finally {
+      if (this.semanticPreSummaryInFlightHash === historyHash) {
+        this.semanticPreSummaryInFlightHash = null
+      }
+    }
+  }
+
+  private tryApplyCachedSemanticCompaction(
+    args: SemanticCompactArgs<TEvents>,
+    plan: NonNullable<ReturnType<AgentHistoryHelper['resolveSemanticCompactionPlan']>>
+  ): Nullable<SemanticCompactResult> {
+    const historyHash = this.semanticPreSummaryCache.buildHistoryHash(args.history)
+    const cachedHistory = this.semanticPreSummaryCache.get(historyHash)
+    if (!cachedHistory) return null
+
+    const estimatedAfter = this.historyHelper.estimateContextUsage(
+      args.model,
+      args.systemPrompt,
+      cachedHistory,
+      args.contextUsageOptions
+    )
+    if (estimatedAfter.estimatedTokens >= plan.estimatedBefore.estimatedTokens) {
+      this.semanticPreSummaryCache.clear()
+      return null
+    }
+
+    if (args.cacheOnly) {
+      return {
+        compacted: true,
+        estimatedTokensBefore: plan.estimatedBefore.estimatedTokens,
+        estimatedTokensAfter: estimatedAfter.estimatedTokens,
+        percentBefore: plan.estimatedBefore.percent,
+        percentAfter: estimatedAfter.percent,
+        removedMessages: Math.max(args.history.length - cachedHistory.length, 0),
+      }
+    }
+
+    this.semanticStallAtHistoryLength = null
+    const originalHistory = [...args.history]
+    args.history.splice(0, args.history.length, ...cachedHistory)
+    this.ensureNonEmptyHistory(args.history, originalHistory, args.mode, args.turn)
+    if (args.events) {
+      this.runtimeHelper.emitContextCompaction(
+        {
+          turn: args.turn,
+          estimatedTokensBefore: plan.estimatedBefore.estimatedTokens,
+          estimatedTokensAfter: estimatedAfter.estimatedTokens,
+          percentBefore: plan.estimatedBefore.percent,
+          percentAfter: estimatedAfter.percent,
+          removedMessages: Math.max(originalHistory.length - args.history.length, 0),
+          passes: 1,
+          targetPercent: estimatedAfter.percent,
+        },
+        args.events
+      )
+    }
+    this.log.info('semantic compaction applied from pre-summary cache', {
+      mode: args.mode,
+      turn: args.turn,
+      removedMessages: Math.max(originalHistory.length - args.history.length, 0),
+    })
+
+    return {
+      compacted: true,
+      estimatedTokensBefore: plan.estimatedBefore.estimatedTokens,
+      estimatedTokensAfter: estimatedAfter.estimatedTokens,
+      percentBefore: plan.estimatedBefore.percent,
+      percentAfter: estimatedAfter.percent,
+      removedMessages: Math.max(originalHistory.length - args.history.length, 0),
+    }
+  }
+
+  private rehydrateCompactedHistory(
+    args: PrepareAgentLoopHistoryArgs<TEvents, TToolContext>
+  ): void {
+    const evidenceRecords = args.toolContext.evidenceLedger
+    if (evidenceRecords && !evidenceRecords.isEmpty) {
+      const selected = contextEvidenceLedger.selectCompactionEvidence([...evidenceRecords])
+      const reconciled = contextEvidenceLedger.reconcileEvidenceFreshness(
+        selected,
+        {
+          workspaceRevisionByPath: args.toolContext.codingSession.getWorkspaceRevisionHints(),
+          workspaceExternallyTouchedPaths:
+            args.toolContext.codingSession.getWorkspaceExternallyTouchedPaths(),
+        }
+      )
+      const rehydrated = contextEvidenceLedger.injectPinnedEvidenceMessage(args.history, reconciled)
+      args.history.splice(0, args.history.length, ...rehydrated)
+    }
+
+    const sessionId = args.toolContext.sessionId?.trim()
+    if (sessionId) {
+      const handles = contextRetrievalPlanner.buildHandlesFromModelHistory({
+        sessionId,
+        messages: args.history,
+      })
+      const withHandles = contextRetrievalPlanner.injectRetrievalIndex(args.history, handles)
+      args.history.splice(0, args.history.length, ...withHandles)
+    }
   }
 
   /**
@@ -311,6 +486,7 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
         targetPercent: isNumber(args.targetPercent)
           ? args.targetPercent
           : ContextOverflowRecoveryTargetPercent,
+        minRecentConversationsToKeep: 0,
       }
     )
 
@@ -409,11 +585,12 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
   public async semanticCompact(
     args: SemanticCompactArgs<TEvents>
   ): Promise<SemanticCompactResult> {
-    const plan = this.historyHelper.buildSemanticCompactionPlan(
+    const plan = this.historyHelper.resolveSemanticCompactionPlan(
       args.model,
       args.systemPrompt,
       args.history,
-      args.contextUsageOptions
+      args.contextUsageOptions,
+      0,
     )
     const noop = (): SemanticCompactResult => ({
       compacted: false,
@@ -428,6 +605,9 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
       this.semanticStallAtHistoryLength = args.history.length
       return noop()
     }
+
+    const cachedResult = this.tryApplyCachedSemanticCompaction(args, plan)
+    if (cachedResult) return cachedResult
 
     // 语义摘要正文目标长度：对齐规则摘要的体量（~3200 字符）。
     const summaryBody = await args.summarize({
@@ -474,6 +654,21 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
     // 有进展:解除冷却。
     this.semanticStallAtHistoryLength = null
     const originalHistory = [...args.history]
+    this.semanticPreSummaryCache.set(
+      this.semanticPreSummaryCache.buildHistoryHash(originalHistory),
+      nextHistory
+    )
+    if (args.cacheOnly) {
+      return {
+        compacted: true,
+        estimatedTokensBefore: plan.estimatedBefore.estimatedTokens,
+        estimatedTokensAfter: estimatedAfter.estimatedTokens,
+        percentBefore: plan.estimatedBefore.percent,
+        percentAfter: estimatedAfter.percent,
+        removedMessages: Math.max(originalHistory.length - nextHistory.length, 0),
+      }
+    }
+
     args.history.splice(0, args.history.length, ...nextHistory)
     this.ensureNonEmptyHistory(args.history, originalHistory, args.mode, args.turn)
     if (args.events) {

@@ -156,6 +156,7 @@ export enum IpcChannel {
   System_RescanProjectDiscovery = 'system:rescan-project-discovery',
   System_DeleteSession = 'system:delete-session',
   System_ListBackgroundTasks = 'system:list-background-tasks',
+  System_BackgroundTasksChanged = 'system:background-tasks-changed',
   System_TerminateBackgroundTask = 'system:terminate-background-task',
   System_TerminateSessionBackgroundTasks = 'system:terminate-session-background-tasks',
   System_GetWorktreeStatus = 'system:get-worktree-status',

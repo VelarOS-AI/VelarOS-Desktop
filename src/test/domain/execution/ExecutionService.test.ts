@@ -287,6 +287,49 @@ test('ExecutionService does not duplicate state aborts for runtime abort events'
   }
 })
 
+test('ExecutionService reports whether a source session abort found an active execution', async () => {
+  setTestLogger()
+  const workspaceRootService = new WorkspaceRootService()
+  const workspaceAgentSignals = new WorkspaceAgentSignalsCoordinator(
+    workspaceRootService,
+    async () => undefined,
+    () => undefined
+  )
+  const store = new ExecutionStore({ persist: false })
+  const service = new ExecutionService(
+    {} as AgentRunner,
+    workspaceRootService,
+    workspaceAgentSignals,
+    { store }
+  )
+  let runStarted!: () => void
+  const runReady = new Promise<void>((resolve) => {
+    runStarted = resolve
+  })
+
+  try {
+    const runPromise = service.runManagedExecution({
+      sourceSessionId: 'session-abort-report',
+      messages: [{ role: 'user', content: '停止当前运行' }] as ModelMessage[],
+      events: new ExecutionEventBus(),
+      run: async ({ abortController }) => {
+        runStarted()
+        await new Promise<void>((resolve) => {
+          abortController.signal.addEventListener('abort', () => resolve(), { once: true })
+        })
+      },
+    })
+
+    await runReady
+
+    assert.equal(service.abortSourceSession('session-abort-report'), true)
+    await runPromise
+    assert.equal(service.abortSourceSession('session-abort-report'), false)
+  } finally {
+    await service.disposeAsync()
+  }
+})
+
 test('ExecutionService records the supersede abort reason when a newer session run replaces it', async () => {
   setTestLogger()
   const workspaceRootService = new WorkspaceRootService()

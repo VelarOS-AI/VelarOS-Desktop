@@ -106,15 +106,14 @@ const nonTransactionalWorkspaceWriteOrchestration = {
 } satisfies ToolOrchestrationMetadata
 
 const DefaultToolMetadataByName = Object.fromEntries([
-  metadataEntry('tool_request', toolSpaceMethodMetadata(0, 'tool-catalog')),
-  metadataEntry('tool_list_names', toolSpaceMethodMetadata(1, 'tool-catalog')),
+  metadataEntry('tool_request', toolSpaceMethodMetadata(0, 'tool-request')),
   metadataEntry('tool_reflect', hiddenToolSpaceMethodMetadata(1, 'tool-reflect')),
-  metadataEntry('tool_batch', toolSpaceMethodMetadata(2, 'tool-catalog')),
-  metadataEntry('tool_map', toolSpaceMethodMetadata(3, 'tool-map')),
-  metadataEntry('tool_find', toolSpaceMethodMetadata(4, 'tool-find')),
-  metadataEntry('tool_page', toolSpaceMethodMetadata(5, 'tool-page')),
-  metadataEntry('tool_read', hiddenToolSpaceMethodMetadata(6, 'tool-read')),
-  metadataEntry('tool_replace', toolSpaceMethodMetadata(7, 'tool-replace')),
+  metadataEntry('tool_batch', toolSpaceMethodMetadata(1, 'tool-batch')),
+  metadataEntry('tool_map', toolSpaceMethodMetadata(2, 'tool-map')),
+  metadataEntry('tool_find', toolSpaceMethodMetadata(3, 'tool-find')),
+  metadataEntry('tool_page', toolSpaceMethodMetadata(4, 'tool-page')),
+  metadataEntry('tool_read', hiddenToolSpaceMethodMetadata(5, 'tool-read')),
+  metadataEntry('tool_replace', toolSpaceMethodMetadata(6, 'tool-replace')),
   metadataEntry('show_user_action_cards', {
     exposure: residentToolExposure(10, CompactAndLargerExposureProfiles),
     render: {

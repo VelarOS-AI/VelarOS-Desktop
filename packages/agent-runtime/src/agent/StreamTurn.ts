@@ -1,5 +1,4 @@
 import type { LanguageModel, ModelMessage, TextStreamPart, ToolChoice, ToolSet } from 'ai'
-import { streamText } from 'ai'
 
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
@@ -11,11 +10,16 @@ import type {
 } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
 import type { EstimateContextUsageOptions } from '@velaros/core/utils/contextUsage'
+import {
+  ModelRequestService,
+  type ModelRequestStreamTextInput,
+} from '@velaros/model-runtime'
 
 import type { ToolExecutionPolicyRegistry } from '../tools'
 
 import {
   buildToolPayloadRefsForProviderMessages,
+  compileProviderSendRequest,
   type CompiledProviderRequest,
   type ContextPayloadStore,
   ProviderRequestCompiler,
@@ -25,7 +29,6 @@ import {
   type AgentTurnHistoryHelper,
   type AssistantContentPart,
 } from './history'
-import { buildModelHistorySanitizeOptions, sanitizeHistoryForProvider } from './history'
 import {
   type AgentConnectionRetryHelper,
   AiSdkMaxRetries,
@@ -150,7 +153,7 @@ export interface StreamTurnResult {
 /**
  * 单轮流式模型调用 helper。
  *
- * 它负责调用 AI SDK streamText、处理连接重试、消费 fullStream、
+ * 它负责通过 ModelRequestService 接口发起流式请求、处理连接重试、消费 fullStream、
  * 追加 assistant 消息，并把原始 assistant 内容发到 debug stream。
  */
 class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolContext> {
@@ -165,7 +168,9 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
     /** 网络/供应商瞬断重试策略。 */
     private readonly connectionRetryHelper: AgentConnectionRetryHelper,
     /** assistant/tool 历史拼接工具。 */
-    private readonly turnHistoryHelper: AgentTurnHistoryHelper
+    private readonly turnHistoryHelper: AgentTurnHistoryHelper,
+    /** 后端统一模型请求层。 */
+    private readonly modelRequestService: ModelRequestService = new ModelRequestService()
   ) {
     this.streamConsumerHelper = new StreamConsumer(toolRegistry)
   }
@@ -187,7 +192,7 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
       const assistantContent = await this.connectionRetryHelper.runWithConnectionRetry(
         async () => {
           this.resetTurnState(turnState)
-          // TODO[主链路-41]: 本轮真正发起 LLM streamText 请求；system/history/tools/model 都在这里交给 AI SDK，重试边界由 AgentConnectionRetryHelper 控制。
+          // TODO[主链路-41]: 本轮真正发起 LLM 流式请求；system/history/tools/model 都在这里交给统一请求层，重试边界由 AgentConnectionRetryHelper 控制。
           args.events.emitRuntime(ChatRuntimeEvents.phase('requesting-model'))
           this.log.info('model request start', {
             turn: args.turn,
@@ -196,45 +201,44 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
           })
           const systemDelivery = buildSystemPromptDelivery(args.systemPrompt, args.stableCutoff)
           const providerSystem = systemDelivery.system ?? ''
-          const providerMessages = [
-            ...systemDelivery.leadingMessages,
-            ...sanitizeHistoryForProvider(
-              args.history,
-              'stream',
-              args.turn,
-              buildModelHistorySanitizeOptions(args.toolContext)
-            ),
-          ]
           const aiTools = this.toolRegistry.toAiTools(args.toolContext, args.allowTools, {
             toolSchemaChars: args.toolSchemaChars,
           })
-          const toolPayloadRefsByToolCallId = await this.buildToolPayloadRefs(args.toolContext, providerMessages)
-          const compiledRequest = this.requestCompiler.compile({
-            model: args.model,
-            systemPrompt: providerSystem,
-            messages: providerMessages,
-            toolSchemaChars: this.resolveToolSchemaChars(
-              args.toolContext,
-              args.allowTools,
-              aiTools,
-              args.toolSchemaChars
-            ),
-            toolPayloadRefsByToolCallId,
-            toolPayloadReferenceBudgetChars: 8_000,
-            contextWindow: args.contextWindow ?? args.contextUsageOptions?.contextWindow,
-            contextUsageOptions: args.contextUsageOptions,
-          })
+          const compiledRequest = await compileProviderSendRequest(
+            {
+              sessionId: args.toolContext.sessionId?.trim() || 'unknown-session',
+              rawHistoryMessages: args.history,
+              leadingMessages: systemDelivery.leadingMessages,
+              phase: 'stream',
+              turn: args.turn,
+              payloadStore: args.toolContext.contextPayloadStore,
+              toolContext: args.toolContext,
+              model: args.model,
+              systemPrompt: providerSystem,
+              toolSchemaChars: this.resolveToolSchemaChars(
+                args.toolContext,
+                args.allowTools,
+                aiTools,
+                args.toolSchemaChars
+              ),
+              toolPayloadReferenceBudgetChars: 8_000,
+              contextWindow: args.contextWindow ?? args.contextUsageOptions?.contextWindow,
+              contextUsageOptions: args.contextUsageOptions,
+              buildToolPayloadRefs: (providerMessages) =>
+                this.buildToolPayloadRefs(args.toolContext, providerMessages),
+            },
+            this.requestCompiler
+          )
           this.emitContextUsageEstimate(compiledRequest, args)
           this.assertProviderRequestAllowed(compiledRequest, args.turn)
-          const stream = streamText<ToolSet>({
+          const stream = this.modelRequestService.openAgentStreamTurn<ToolSet>({
             model: args.provider(args.model, args.modelRequestOptions),
             system: compiledRequest.system,
             messages: compiledRequest.messages,
             tools: aiTools,
             toolChoice: args.toolChoice,
-            providerOptions: args.modelRequestOptions?.providerOptions as Parameters<
-              typeof streamText
-            >[0]['providerOptions'],
+            providerOptions: args.modelRequestOptions
+              ?.providerOptions as ModelRequestStreamTextInput<ToolSet>['providerOptions'],
             abortSignal: args.abortSignal,
             maxRetries: AiSdkMaxRetries,
             includeRawChunks: true,
@@ -423,6 +427,8 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
         source: 'provider-request-compiler',
         pressureKind: compiledRequest.decision.pressureKind,
         ledger: compiledRequest.ledger,
+        zoneDiagnostics: compiledRequest.decision.zoneDiagnostics,
+        reclaimAttempts: compiledRequest.reclaimAttempts ?? 0,
       })
     )
   }

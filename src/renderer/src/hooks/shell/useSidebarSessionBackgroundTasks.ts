@@ -1,10 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
-import { Result } from '@velaros/core/result'
-import { useInterval, useMonotonicAsyncRequest } from '@hooks/generic'
+import { useMonotonicAsyncRequest } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'
-
-const SidebarBackgroundTasksPollIntervalMs = 2000
 
 interface UseSidebarSessionBackgroundTasksOptions {
   enabled?: boolean
@@ -26,7 +23,11 @@ export function useSidebarSessionBackgroundTasks(
   const [runningSessionIds, setRunningSessionIds] = useState<ReadonlySet<string>>(() => new Set())
 
   const normalizedSessionIds = useMemo(
-    () => [...new Set(sessionIds.map((sessionId) => sessionId.trim()).filter(Boolean))],
+    () => [
+      ...new Set(
+        sessionIds.map((sessionId) => sessionId.trim()).filter((sessionId) => !sessionId.isBlank)
+      ),
+    ],
     [sessionIds]
   )
 
@@ -40,26 +41,19 @@ export function useSidebarSessionBackgroundTasks(
     const generation = start()
 
     try {
-      const results = await Promise.all(
-        normalizedSessionIds.map(async (sessionId) => {
-          try {
-            const tasks = Result.unwrap(
-              await rendererIpc.chat.listBackgroundTasks(sessionId, {
-                onlyRunning: true,
-                limit: 1,
-              })
-            )
-            return { sessionId, hasRunning: tasks.length > 0 }
-          } catch {
-            return { sessionId, hasRunning: false }
-          }
-        })
-      )
+      const result = await rendererIpc.chat.listBackgroundTasks(normalizedSessionIds, {
+        onlyRunning: true,
+        limit: Math.min(100, Math.max(1, normalizedSessionIds.length * 5)),
+      })
 
       if (!isActive(generation)) return
 
       setRunningSessionIds(
-        new Set(results.filter((result) => result.hasRunning).map((result) => result.sessionId))
+        new Set(
+          result.ok
+            ? result.data.flatMap((task) => (task.sessionId ? [task.sessionId] : []))
+            : []
+        )
       )
     } finally {
       completeIfActive(generation, () => {})
@@ -73,17 +67,18 @@ export function useSidebarSessionBackgroundTasks(
     start,
   ])
 
-  useInterval(
-    () => {
-      void refresh()
-    },
-    enabled && !normalizedSessionIds.isEmpty ? SidebarBackgroundTasksPollIntervalMs : undefined,
-    { immediate: true }
-  )
-
   useEffect(() => {
     void refresh()
   }, [refresh, refreshKey])
+
+  useEffect(() => {
+    if (!enabled || normalizedSessionIds.isEmpty) return undefined
+
+    return rendererIpc.chat.onBackgroundTasksChanged((event) => {
+      if (!event.sessionId || !normalizedSessionIds.includes(event.sessionId)) return
+      void refresh()
+    })
+  }, [enabled, normalizedSessionIds, refresh])
 
   return { runningSessionIds, refresh }
 }

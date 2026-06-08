@@ -296,6 +296,7 @@ export const ComposerSubmenuIds: ComposerSubmenuId[] = [
   'run-profile',
   'permissions',
   'tests',
+  'experimental',
 ]
 
 // ─── Skill helpers ────────────────────────────────────────────────────────────

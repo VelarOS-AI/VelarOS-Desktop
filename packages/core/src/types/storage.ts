@@ -89,6 +89,8 @@ export interface MemoryCreateFromChatQaInput {
   sourceMessageIds?: string[]
   question: string
   answer: string
+  targetKind?: MemoryKind
+  workspaceRoot?: string
   trigger?: 'manual' | 'model'
   conversationMessageCount?: number
   conversationTurnCount?: number

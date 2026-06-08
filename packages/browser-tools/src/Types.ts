@@ -48,6 +48,14 @@ import type {
   BrowserHandlePermissionResult,
   BrowserUploadFileOptions,
   BrowserUploadFileResult,
+  BrowserFetchResourceOptions,
+  BrowserFetchResourceResult,
+  BrowserListMediaSourcesOptions,
+  BrowserListMediaSourcesResult,
+  BrowserListPageResourcesOptions,
+  BrowserListPageResourcesResult,
+  BrowserExportPagePdfOptions,
+  BrowserExportPagePdfResult,
   ToolPermission,
   WorkspaceFileEntry,
   WorkspaceListOptions,
@@ -96,6 +104,14 @@ export interface ToolBrowserApi {
   handleDownload: (options: BrowserHandleDownloadOptions) => Promise<BrowserHandleDownloadResult>
   handlePermission: (options: BrowserHandlePermissionOptions) => Promise<BrowserHandlePermissionResult>
   uploadFile: (options: BrowserUploadFileOptions) => Promise<BrowserUploadFileResult>
+  fetchResource: (options: BrowserFetchResourceOptions) => Promise<BrowserFetchResourceResult>
+  listMediaSources: (
+    options?: BrowserListMediaSourcesOptions
+  ) => Promise<BrowserListMediaSourcesResult>
+  listPageResources: (
+    options?: BrowserListPageResourcesOptions
+  ) => Promise<BrowserListPageResourcesResult>
+  exportPagePdf: (options?: BrowserExportPagePdfOptions) => Promise<BrowserExportPagePdfResult>
   readPageStorage: (options?: BrowserPageStorageOptions) => Promise<BrowserPageStorageResult>
   evaluateScript: (options: BrowserEvaluateScriptOptions) => Promise<BrowserEvaluateScriptResult>
   getPageState: () => Promise<BrowserPageState>

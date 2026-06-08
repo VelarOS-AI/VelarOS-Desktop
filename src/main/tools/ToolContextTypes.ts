@@ -15,6 +15,7 @@ import type {
   AgentSurfaceId,
   AppLocale,
   BrowserControlMode,
+  ChatContextEvidenceRecord,
   ChatProviderId,
   ModelRequestOptions,
   ThinkingDepth,
@@ -297,6 +298,10 @@ export interface ToolContext {
   conversation: ToolConversationContextApi
   /** 内容寻址上下文 payload 存储；Agent runtime 用于把大工具结果 page-out 为 payloadRef。 */
   contextPayloadStore?: ContextPayloadStore
+  /** Context OS evidence ledger；compact 后 rehydration 注入 pinned evidence。 */
+  evidenceLedger?: readonly ChatContextEvidenceRecord[]
+  /** Context OS 派生视图已激活；为 true 时跳过 conversation 级 fold。 */
+  contextViewActive?: boolean
   /** 当前角色信息。 */
   role: ToolRoleApi
   /** Solo coding workflow orchestrator；未启用时为空。 */

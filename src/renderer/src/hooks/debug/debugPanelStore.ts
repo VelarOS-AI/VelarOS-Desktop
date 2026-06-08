@@ -15,10 +15,34 @@ export type DebugModuleId =
   | 'context'
   | 'tools'
   | 'trace'
-  | 'network'
+  | 'ipc'
+  | 'requests'
   | 'memory'
   | 'console'
   | 'logs'
+
+const DEBUG_MODULE_IDS: DebugModuleId[] = [
+  'runtime',
+  'prompt',
+  'execution',
+  'context',
+  'tools',
+  'trace',
+  'ipc',
+  'requests',
+  'memory',
+  'console',
+  'logs',
+]
+
+function isDebugModuleId(value: unknown): value is DebugModuleId {
+  return typeof value === 'string' && DEBUG_MODULE_IDS.includes(value as DebugModuleId)
+}
+
+/** @deprecated Legacy tab id before IPC / backend requests split. */
+const LEGACY_DEBUG_MODULE_ALIASES: Record<string, DebugModuleId> = {
+  network: 'requests',
+}
 
 export type DebugModuleFilter = 'all' | DebugModuleId
 
@@ -35,7 +59,7 @@ const defaultState: DebugPanelStoreState = {
   widthMode: 'normal',
   panelWidthPx: DEBUG_PANEL_DEFAULT_WIDTH_PX,
   collapsedSections: {},
-  moduleFilter: 'all',
+  moduleFilter: 'runtime',
 }
 
 function resolvePanelWidthPx(parsed: Partial<DebugPanelStoreState>): number {
@@ -57,7 +81,7 @@ function readStoredState(): DebugPanelStoreState {
       widthMode: panelWidthPx >= DEBUG_PANEL_EXPANDED_THRESHOLD_PX ? 'expanded' : 'normal',
       panelWidthPx,
       collapsedSections: parsed.collapsedSections ?? {},
-      moduleFilter: parsed.moduleFilter ?? 'all',
+      moduleFilter: normalizeDebugModuleFilter(parsed.moduleFilter ?? 'runtime'),
     }
   } catch {
     return { ...defaultState }
@@ -129,9 +153,26 @@ export function toggleDebugSectionCollapsed(sectionId: DebugModuleId): void {
   })
 }
 
+export function normalizeDebugModuleFilter(moduleFilter: unknown): DebugModuleFilter {
+  if (moduleFilter === 'all') return 'all'
+  if (typeof moduleFilter === 'string' && moduleFilter in LEGACY_DEBUG_MODULE_ALIASES) {
+    return LEGACY_DEBUG_MODULE_ALIASES[moduleFilter]!
+  }
+  if (isDebugModuleId(moduleFilter)) return moduleFilter
+  return 'runtime'
+}
+
+export function resolveDebugActiveModule(moduleFilter: DebugModuleFilter): DebugModuleId {
+  return moduleFilter === 'all' ? 'runtime' : moduleFilter
+}
+
+export function setDebugActiveModule(moduleId: DebugModuleId): void {
+  if (state.moduleFilter === moduleId) return
+  setState({ moduleFilter: moduleId })
+}
+
 export function setDebugModuleFilter(moduleFilter: DebugModuleFilter): void {
-  if (state.moduleFilter === moduleFilter) return
-  setState({ moduleFilter })
+  setDebugActiveModule(resolveDebugActiveModule(normalizeDebugModuleFilter(moduleFilter)))
 }
 
 export function resetDebugPanelStore(): void {
@@ -155,6 +196,7 @@ export function useDebugPanelStore(): {
   widthMode: DebugPanelWidthMode
   panelWidthPx: number
   moduleFilter: DebugModuleFilter
+  activeModule: DebugModuleId
   toggleWidthMode: () => void
   setWidthMode: (widthMode: DebugPanelWidthMode) => void
   setPanelWidthPx: (panelWidthPx: number) => void
@@ -162,20 +204,23 @@ export function useDebugPanelStore(): {
   isSectionCollapsed: (sectionId: DebugModuleId) => boolean
   toggleSectionCollapsed: (sectionId: DebugModuleId) => void
   setModuleFilter: (moduleFilter: DebugModuleFilter) => void
+  setActiveModule: (moduleId: DebugModuleId) => void
   isModuleVisible: (sectionId: DebugModuleId) => boolean
 } {
   const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 
+  const activeModule = resolveDebugActiveModule(snapshot.moduleFilter)
+
   const isModuleVisible = useCallback(
-    (sectionId: DebugModuleId): boolean =>
-      snapshot.moduleFilter === 'all' || snapshot.moduleFilter === sectionId,
-    [snapshot.moduleFilter]
+    (sectionId: DebugModuleId): boolean => activeModule === sectionId,
+    [activeModule]
   )
 
   return {
     widthMode: snapshot.widthMode,
     panelWidthPx: snapshot.panelWidthPx,
     moduleFilter: snapshot.moduleFilter,
+    activeModule,
     toggleWidthMode: toggleDebugPanelWidthMode,
     setWidthMode: setDebugPanelWidthMode,
     setPanelWidthPx: setDebugPanelWidthPx,
@@ -183,6 +228,7 @@ export function useDebugPanelStore(): {
     isSectionCollapsed: isDebugSectionCollapsed,
     toggleSectionCollapsed: toggleDebugSectionCollapsed,
     setModuleFilter: setDebugModuleFilter,
+    setActiveModule: setDebugActiveModule,
     isModuleVisible,
   }
 }

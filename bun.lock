@@ -120,6 +120,7 @@
       "version": "0.1.0",
       "dependencies": {
         "@velaros/core": "workspace:*",
+        "@velaros/model-runtime": "workspace:*",
         "ai": "^6.0.168",
         "zod": "^4.3.6",
       },

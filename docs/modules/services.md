@@ -8,7 +8,7 @@
 - Config：`src/main/config/Service.ts`
 - Knowledge：`src/main/knowledge/Service.ts`
 - Memory：`src/main/memory/Service.ts`、`Curation.ts`
-- Model：`src/main/model/Service.ts`
+- Model：`src/main/model/Service.ts`、`packages/model-runtime/src/ModelRequestService.ts`、`packages/model-runtime/src/AiSdkModelRequestTransport.ts`
 - Self iteration：`src/main/execution/devWorkbench/Service.ts`
 - System：`src/main/system/service/**`
 - Tools：`src/main/tools/Service.ts`
@@ -21,6 +21,7 @@
 - 做请求级编排、配置读取、事件桥接。
 - 暴露可单测方法。
 - 聚合多个 domain/runtime 能力，但不拥有底层状态。
+- 需要发起辅助模型请求时，只能调用 `packages/model-runtime/src/ModelRequestService.ts` 暴露的具体接口方法，业务 service 不直接调用 AI SDK，也不调用底层 transport。
 
 ## 不负责
 

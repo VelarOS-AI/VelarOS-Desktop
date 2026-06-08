@@ -31,6 +31,7 @@ const BrowserWorkspaceArtifactDirectoryMap: Record<BrowserWorkspaceArtifactKind,
   extract: 'extracts',
   note: 'notes',
   run: 'runs',
+  download: 'downloads',
 }
 
 /** artifact 格式到文件扩展名的映射。 */

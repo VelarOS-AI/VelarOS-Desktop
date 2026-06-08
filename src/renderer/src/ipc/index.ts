@@ -14,6 +14,7 @@ import {
   type IpcToolkitRendererEvents,
   type RendererIpcApi,
 } from '@velaros/ipc'
+
 import { installDebugIpcInvokeTap } from '@hooks/debug/debugIpcTap'
 
 const rendererGlobalWindow = (globalThis as { window?: Window & { electron?: unknown } }).window
@@ -189,8 +190,15 @@ export const rendererIpc = {
     writeLocalAttachmentFile: (request) =>
       invokeIpc(IpcChannel.System_WriteLocalAttachmentFile, request),
     deleteSession: (sessionId) => invokeIpc(IpcChannel.System_DeleteSession, { sessionId }),
-    listBackgroundTasks: (sessionId, options?) =>
-      invokeIpc(IpcChannel.System_ListBackgroundTasks, { sessionId, ...options }),
+    listBackgroundTasks: (sessionIdOrSessionIds, options?) =>
+      invokeIpc(
+        IpcChannel.System_ListBackgroundTasks,
+        isArray(sessionIdOrSessionIds)
+          ? { sessionIds: sessionIdOrSessionIds, ...options }
+          : { sessionId: sessionIdOrSessionIds, ...options }
+      ),
+    onBackgroundTasksChanged: (listener) =>
+      onIpc(IpcChannel.System_BackgroundTasksChanged, listener),
     terminateBackgroundTask: (sessionId, taskId, options?) =>
       invokeIpc(IpcChannel.System_TerminateBackgroundTask, {
         sessionId,

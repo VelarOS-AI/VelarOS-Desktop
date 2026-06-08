@@ -135,11 +135,74 @@ test('compactHistory aggressively compresses to the fixed recent conversation fl
 
   assert.equal(compaction.compacted, true)
   assert.equal(compaction.passes, 1)
-  assert.equal(compaction.keptRecentTurns, 2)
+  assert.ok(compaction.keptRecentTurns >= 2)
+  assert.ok(compaction.estimatedAfter.percent < 80)
   assert.ok(compaction.estimatedBefore.percent >= 90)
   assert.equal(compaction.targetPercent, compaction.estimatedAfter.percent)
-  assert.equal(compaction.history.length, 3)
   assert.equal(compaction.history[0]?.role, 'assistant')
+  assert.deepEqual(
+    compaction.history.slice(-2).map((message) => extractTurnId(message)),
+    ['turn-4', 'turn-5']
+  )
+})
+
+test('compactHistory compresses two oversized conversations when usage exceeds 80%', () => {
+  const history = [
+    ...createLargeUserTurn('turn-1', 120_000),
+    { role: 'assistant', content: `turn-1-response ${'a'.repeat(120_000)}` },
+    ...createLargeUserTurn('turn-2', 120_000),
+    { role: 'assistant', content: `turn-2-response ${'b'.repeat(120_000)}` },
+  ]
+
+  const compaction = helper.compactHistory(model, systemPrompt, history, { contextWindow: 50_000 })
+
+  assert.equal(compaction.compacted, true)
+  assert.equal(compaction.keptRecentTurns, 1)
+  assert.ok(compaction.estimatedBefore.percent >= 80)
+  assert.ok(compaction.estimatedAfter.percent < compaction.estimatedBefore.percent)
+  assert.equal(compaction.history[0]?.role, 'assistant')
+  assert.match(extractText(compaction.history[0] as ModelMessage), /更早的对话已被压缩/)
+  assert.match(
+    compaction.history.slice(1).map((message) => extractText(message)).join('\n'),
+    /turn-2/
+  )
+  assert.doesNotMatch(
+    compaction.history.slice(1).map((message) => extractText(message)).join('\n'),
+    /turn-1-request/
+  )
+})
+
+test('compactHistory folds a single oversized conversation into a summary when usage exceeds 80%', () => {
+  const history = [
+    ...createLargeUserTurn('solo', 250_000),
+    { role: 'assistant', content: `solo-response ${'a'.repeat(250_000)}` },
+  ]
+
+  const compaction = helper.compactHistory(model, systemPrompt, history, { contextWindow: 50_000 })
+
+  assert.equal(compaction.compacted, true)
+  assert.equal(compaction.keptRecentTurns, 0)
+  assert.ok(compaction.estimatedBefore.percent >= 80)
+  assert.ok(compaction.estimatedAfter.estimatedTokens < compaction.estimatedBefore.estimatedTokens)
+  assert.equal(compaction.history.length, 1)
+  assert.equal(compaction.history[0]?.role, 'assistant')
+  assert.match(extractText(compaction.history[0] as ModelMessage), /更早的对话已被压缩/)
+})
+
+test('compactHistory prefers keeping two recent conversations when that already clears the threshold', () => {
+  const history = [
+    ...createLargeUserTurn('turn-1', 42_000),
+    ...createLargeUserTurn('turn-2', 42_000),
+    ...createLargeUserTurn('turn-3', 42_000),
+    ...createLargeUserTurn('turn-4', 42_000),
+    ...createLargeUserTurn('turn-5', 42_000),
+  ]
+
+  const compaction = helper.compactHistory(model, systemPrompt, history, { contextWindow: 39_000 })
+
+  assert.equal(compaction.compacted, true)
+  assert.equal(compaction.keptRecentTurns, 2)
+  assert.ok(compaction.estimatedAfter.percent < 80)
   assert.deepEqual(
     compaction.history.slice(1).map((message) => extractTurnId(message)),
     ['turn-4', 'turn-5']
@@ -680,8 +743,12 @@ test('sanitizeHistory enforces an aggregate model tool-result budget', () => {
   // 总大小应小于预算上限（切片大小 + 保护条目的实际内容）
   assert.ok(total < 320_000, `实际总长度 ${total} 应小于 320_000`)
   assert.ok(
-    values.some((value) => value.includes('"__truncated":true')),
-    '应有结果被截断成摘要'
+    values.some(
+      (value) =>
+        value.includes('"__truncated":true') ||
+        value.includes('"__contextRef":"micro-compacted-tool-result"')
+    ),
+    '应有结果被截断成摘要或 micro-compact 引用'
   )
 })
 

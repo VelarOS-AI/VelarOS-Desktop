@@ -1,13 +1,16 @@
 import {
   type ContextPayloadRecord,
   type ContextPayloadStore,
+  type ContextUserTextRecord,
   createContextPayloadRef,
+  createContextUserTextRef,
 } from '@velaros/agent-runtime'
 
 import { AppError } from '@velaros/core/error'
 import type {
   ChatSessionWorkspacePayloadSnapshot,
   ChatSessionWorkspaceToolResultPayload,
+  SerializedMessage,
 } from '@velaros/core/types'
 
 import type { ChatPayloadStore } from './PayloadStore'
@@ -184,6 +187,138 @@ class ChatContextPayloadStoreAdapter implements ContextPayloadStore {
       .map(([key, payload]) =>
         this.toContextPayloadRecord(snapshot.sessionId, { key, payload })
       )
+  }
+
+  public async findUserTextByHash(
+    sessionId: string,
+    hash: string
+  ): Promise<Nullable<ContextUserTextRecord>> {
+    const snapshot = await this.payloadStore.loadSessionPayloads(sessionId)
+    const payloadRef = createContextUserTextRef(sessionId, hash)
+    const direct = snapshot.userMessages[payloadRef]
+    if (direct) {
+      return this.toContextUserTextRecord(sessionId, payloadRef, hash, direct)
+    }
+
+    for (const [key, message] of Object.entries(snapshot.userMessages)) {
+      if (key.includes(hash)) {
+        return this.toContextUserTextRecord(sessionId, key, hash, message)
+      }
+    }
+
+    const toolPayload = this.findStoredPayloadByHash(snapshot, hash)
+    if (toolPayload?.payload.toolName === '__context_user_text__') {
+      return {
+        sessionId,
+        hash,
+        payloadRef: toolPayload.payload.payloadRef || toolPayload.key,
+        messageKey: toolPayload.payload.toolCallId || toolPayload.key,
+        text: toolPayload.payload.serializedResult,
+        chars: toolPayload.payload.serializedResult.length,
+        createdAt: 0,
+      }
+    }
+
+    return null
+  }
+
+  public async putUserText(record: ContextUserTextRecord): Promise<ContextUserTextRecord> {
+    const [stored] = await this.putUserTextMany([record])
+    if (!stored) {
+      throw new AppError('INVARIANT', 'ChatContextPayloadStoreAdapter.putUserText expected one record')
+    }
+    return stored
+  }
+
+  public async putUserTextMany(
+    records: readonly ContextUserTextRecord[]
+  ): Promise<ContextUserTextRecord[]> {
+    const results: Array<Nullable<ContextUserTextRecord>> = Array.from(
+      { length: records.length },
+      () => null
+    )
+    const indicesBySessionId = new Map<string, number[]>()
+
+    records.forEach((record, index) => {
+      const indices = indicesBySessionId.get(record.sessionId) ?? []
+      indices.push(index)
+      indicesBySessionId.set(record.sessionId, indices)
+    })
+
+    for (const [sessionId, indices] of indicesBySessionId) {
+      const snapshot = await this.payloadStore.loadSessionPayloads(sessionId)
+      let userMessages = snapshot.userMessages
+      let toolResults = snapshot.toolResults
+      let hasChanges = false
+
+      for (const index of indices) {
+        const record = records[index]
+        if (!record) continue
+
+        const existing = await this.findUserTextByHash(sessionId, record.hash)
+        if (existing) {
+          results[index] = existing
+          continue
+        }
+
+        if (!hasChanges) {
+          userMessages = { ...snapshot.userMessages }
+          toolResults = { ...snapshot.toolResults }
+          hasChanges = true
+        }
+
+        userMessages[record.payloadRef] = {
+          role: 'user',
+          textBlocks: [record.text],
+          toolCalls: [],
+        }
+        toolResults[record.payloadRef] = {
+          serializedResult: record.text,
+          displayResult: record.text,
+          toolCallId: record.messageKey,
+          toolName: '__context_user_text__',
+          payloadRef: record.payloadRef,
+          hash: record.hash,
+        }
+        results[index] = record
+      }
+
+      if (hasChanges) {
+        await this.payloadStore.saveSessionPayloads({
+          ...snapshot,
+          sessionId,
+          userMessages,
+          toolResults,
+        })
+      }
+    }
+
+    return results.map((record) => {
+      if (!record) {
+        throw new AppError(
+          'INVARIANT',
+          'ChatContextPayloadStoreAdapter.putUserTextMany missed a record'
+        )
+      }
+      return record
+    })
+  }
+
+  private toContextUserTextRecord(
+    sessionId: string,
+    payloadRef: string,
+    hash: string,
+    message: SerializedMessage
+  ): ContextUserTextRecord {
+    return {
+      sessionId,
+      hash,
+      payloadRef,
+      messageKey: payloadRef,
+      text: message.textBlocks.join('\n'),
+      chars: message.textBlocks.join('\n').length,
+      createdAt: 0,
+    }
   }
 
   /** 在 snapshot.toolResults 中按 hash 解析存储条目。 */

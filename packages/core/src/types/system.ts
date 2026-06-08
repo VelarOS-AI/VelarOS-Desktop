@@ -232,7 +232,7 @@ export interface BrowserNavigationHistoryRestore {
   index?: number
 }
 
-export type BrowserWorkspaceArtifactKind = 'page' | 'recipe' | 'extract' | 'note' | 'run'
+export type BrowserWorkspaceArtifactKind = 'page' | 'recipe' | 'extract' | 'note' | 'run' | 'download'
 export type BrowserWorkspaceArtifactFormat = 'json' | 'text' | 'markdown' | 'html'
 
 export interface BrowserWorkspaceManifest {
@@ -415,6 +415,16 @@ export interface BrowserPageInspection {
   capturedAt: number
 }
 
+export interface BrowserScreenshotRegionOptions {
+  /** CSS selector；与 x/y/width/height 二选一，优先 selector。 */
+  selector?: string
+  /** 页面 CSS 坐标（含 scroll）。 */
+  x?: number
+  y?: number
+  width?: number
+  height?: number
+}
+
 export interface BrowserCaptureScreenshotOptions {
   path?: string
   width?: number
@@ -422,6 +432,8 @@ export interface BrowserCaptureScreenshotOptions {
   waitForNetworkIdle?: boolean | number
   waitForDomStable?: boolean | BrowserDomStabilityOptions
   fullPage?: boolean | BrowserScreenshotFullPageOptions
+  /** 截取页面指定区域（selector 或 page-css 矩形）；与 fullPage 互斥，region 优先。 */
+  region?: BrowserScreenshotRegionOptions
   includeModelImage?: boolean | BrowserScreenshotModelImageOptions
   annotateElements?: boolean | BrowserScreenshotElementLabelOptions
   compareWithPrevious?: boolean
@@ -535,7 +547,7 @@ export interface BrowserScreenshotRect {
 }
 
 export interface BrowserScreenshotCaptureRegion extends BrowserScreenshotRect {
-  mode: 'viewport' | 'full-page'
+  mode: 'viewport' | 'full-page' | 'region'
   coordinateSpace: 'page-css-px'
   documentWidth: number
   documentHeight: number
@@ -751,6 +763,108 @@ export interface BrowserUploadFileResult {
   matched: boolean
   selector: Nullable<string>
   files: string[]
+  capturedAt: number
+}
+
+export interface BrowserFetchResourceOptions {
+  url: string
+  savePath: string
+  referer?: string
+}
+
+export interface BrowserFetchResourceResult {
+  url: string
+  path: string
+  relativePath: string
+  mimeType: Nullable<string>
+  bytes: number
+  status: number
+  capturedAt: number
+}
+
+export type BrowserMediaSourceKind = 'image' | 'video' | 'audio' | 'other'
+
+export interface BrowserMediaSourceItem {
+  kind: BrowserMediaSourceKind
+  url: string
+  fetchable: boolean
+  tagName: Nullable<string>
+  attribute: Nullable<string>
+  alt: Nullable<string>
+  width: Nullable<number>
+  height: Nullable<number>
+}
+
+export interface BrowserListMediaSourcesOptions {
+  limit?: number
+  includeDataUrls?: boolean
+  includeBlobUrls?: boolean
+}
+
+export interface BrowserListMediaSourcesResult {
+  url: string
+  items: BrowserMediaSourceItem[]
+  truncated: boolean
+  capturedAt: number
+}
+
+export type BrowserPageContentFormat = 'plain' | 'markdown' | 'html'
+
+export interface BrowserExtractPageContentOptions {
+  format?: BrowserPageContentFormat
+  selector?: string
+  maxChars?: number
+  save?: boolean
+  name?: string
+}
+
+export interface BrowserExtractPageContentResult {
+  ok: boolean
+  format: BrowserPageContentFormat
+  selector: Nullable<string>
+  content: string
+  truncated: boolean
+  url: string
+  capturedAt: number
+  savedPath?: string
+  savedRelativePath?: string
+}
+
+export interface BrowserListPageResourcesOptions {
+  limit?: number
+  includeIframes?: boolean
+}
+
+export interface BrowserPageResourceLink {
+  text: Nullable<string>
+  href: string
+}
+
+export interface BrowserPageResourceIframe {
+  src: Nullable<string>
+  title: Nullable<string>
+  sandbox: Nullable<string>
+}
+
+export interface BrowserListPageResourcesResult {
+  url: string
+  links: BrowserPageResourceLink[]
+  iframes: BrowserPageResourceIframe[]
+  mediaCount: number
+  truncated: boolean
+  capturedAt: number
+}
+
+export interface BrowserExportPagePdfOptions {
+  savePath?: string
+  printBackground?: boolean
+}
+
+export interface BrowserExportPagePdfResult {
+  url: string
+  path: string
+  relativePath: string
+  bytes: number
   capturedAt: number
 }
 
@@ -995,6 +1109,16 @@ export interface SystemWorkspaceFilesChangedEvent {
   rootPath: string
   paths: string[]
   sessionIds: string[]
+  changedAt: number
+}
+
+export type SystemBackgroundTasksChangedKind = 'recorded' | 'terminated'
+
+export interface SystemBackgroundTasksChangedEvent {
+  kind: 'velaros.systemBackgroundTasksChanged'
+  changeKind: SystemBackgroundTasksChangedKind
+  sessionId: Nullable<string>
+  taskIds: string[]
   changedAt: number
 }
 
@@ -1641,6 +1765,7 @@ export interface SystemBackgroundTaskRecord {
 export interface SystemBackgroundTaskQueryOptions {
   limit?: number
   sessionId?: string
+  sessionIds?: string[]
   onlyRunning?: boolean
 }
 

@@ -13,6 +13,7 @@ import type {
 import { usePromptFeaturesEnabledBridge } from '@hooks/chat/bridges/usePromptFeaturesEnabledBridge'
 import { useWidgetPromptBridge } from '@hooks/chat/bridges/useWidgetPromptBridge'
 import { useChatComposerDraftState } from '@hooks/chat/composer/useChatComposerDraftState'
+import { resolveCanUseExperimentalFeatures } from '@hooks/chat/composer/runProfileComposerDefaults'
 import { useChatComposerOptions } from '@hooks/chat/composer/useChatComposerOptions'
 import { useChatComposerSubmission } from '@hooks/chat/composer/useChatComposerSubmission'
 import { useGoalModePreflight } from '@hooks/chat/composer/useGoalModePreflight'
@@ -31,6 +32,7 @@ import { useChatPageComposerMonotonicSessionSync } from './useChatPageComposerMo
 import { useChatPageComposerRestoreMessage } from './useChatPageComposerRestoreMessage'
 
 export interface UseChatPageComposerDraftQueueSubmissionReturn {
+  canUseExperimentalFeatures: boolean
   canUseOrchestrator: boolean
   composerDraft: ReturnType<typeof useChatComposerDraftState>
   composerOptions: ReturnType<typeof useChatComposerOptions>
@@ -73,6 +75,7 @@ export function useChatPageComposerDraftQueueSubmission({
   developerContext = null,
   setSessionAutoMemoryEnabled,
   setSessionGoalMode,
+  setSessionPureChatMode,
   setSessionWorkspaceSandboxEnabled,
   setSessionModelSelection,
   setSessionPermissionApprovalMode,
@@ -90,7 +93,6 @@ export function useChatPageComposerDraftQueueSubmission({
   const hasActiveRun = isStreaming || runtime.status === 'running'
   const hasDeferredQueuedMessages = queuedMessages.length > 0
   const canQueueComposerDraft = hasActiveRun && !isAwaitingInteraction
-  const canUseOrchestrator = true
 
   const handleComposerModelSelectionChange = useMemoizedFn(
     (provider: ChatProviderId, model: string): void => {
@@ -118,8 +120,8 @@ export function useChatPageComposerDraftQueueSubmission({
   })
 
   const composerDraft = useChatComposerDraftState({
-    canUseOrchestrator,
     defaultGoalMode: currentSession.goalMode,
+    defaultPureChatMode: currentSession.pureChatMode,
     defaultWorkspaceSandboxEnabled: currentSession.workspaceSandboxEnabled,
     defaultRunProfile: currentSession.runProfile,
     enabledSkillIds: composerOptions.enabledSkillIds,
@@ -128,6 +130,8 @@ export function useChatPageComposerDraftQueueSubmission({
   })
   const composerDraftLatest = useLatest(composerDraft)
   const { draft } = composerDraft
+  const canUseExperimentalFeatures = resolveCanUseExperimentalFeatures(draft.runProfile)
+  const canUseOrchestrator = canUseExperimentalFeatures
   const resolveLockedPromptFeatures = useMemoizedFn(
     (promptFeatures: readonly ChatPromptFeatureId[]): ChatPromptFeatureId[] =>
       mergeLockedPromptFeatures(promptFeatures, lockedPromptFeatures)
@@ -143,6 +147,12 @@ export function useChatPageComposerDraftQueueSubmission({
     (enabled: typeof draft.goalMode) => {
       setSessionGoalMode(enabled)
       composerDraft.setGoalMode(enabled)
+    }
+  )
+  const setComposerPureChatMode = useMemoizedFn(
+    (enabled: typeof draft.pureChatMode) => {
+      setSessionPureChatMode(enabled)
+      composerDraft.setPureChatMode(enabled)
     }
   )
   const setComposerWorkspaceSandboxEnabled = useMemoizedFn(
@@ -233,11 +243,12 @@ export function useChatPageComposerDraftQueueSubmission({
         browserControlMode: item.browserControlMode,
         browserElementSelections: item.browserElementSelections,
         isGuidance: true,
-        orchestratorMode: canUseOrchestrator ? item.orchestratorMode : 'off',
+        orchestratorMode: canUseExperimentalFeatures ? item.orchestratorMode : 'off',
         promptFeatures: resolveLockedPromptFeatures(item.promptFeatures),
         runProfile: item.runProfile,
         goalMode: item.goalMode,
-        workspaceSandboxEnabled: item.workspaceSandboxEnabled,
+        pureChatMode: item.pureChatMode,
+        workspaceSandboxEnabled: canUseExperimentalFeatures ? item.workspaceSandboxEnabled : false,
         selectedSkillIds: item.selectedSkillIds,
         workbenchActionRunId: item.workbenchActionRunId,
         agentSurfaceId: item.agentSurfaceId,
@@ -256,7 +267,7 @@ export function useChatPageComposerDraftQueueSubmission({
     useChatPageComposerDraftInteractions({
       draft,
       canQueueComposerDraft,
-      canUseOrchestrator,
+      canUseExperimentalFeatures,
       composerDraftLatest,
       developerContext,
       agentSurfaceId,
@@ -278,11 +289,13 @@ export function useChatPageComposerDraftQueueSubmission({
   })
 
   return {
+    canUseExperimentalFeatures,
     canUseOrchestrator,
     composerDraft: {
       ...composerDraft,
       setRunProfile: setComposerRunProfile,
       setGoalMode: setComposerGoalMode,
+      setPureChatMode: setComposerPureChatMode,
       setWorkspaceSandboxEnabled: setComposerWorkspaceSandboxEnabled,
     },
     composerOptions,

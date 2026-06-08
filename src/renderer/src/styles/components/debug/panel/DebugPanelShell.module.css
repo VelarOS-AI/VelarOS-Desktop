@@ -61,6 +61,83 @@
   @apply min-h-0 flex-1;
 }
 
+.body {
+  @apply flex min-h-0 min-w-0 flex-1 flex-col;
+}
+
+.tabLayout {
+  @apply flex min-h-0 min-w-0 flex-1 flex-col;
+}
+
+.tabBar {
+  @apply min-w-0 shrink-0 overflow-hidden border-b;
+  border-color: color-mix(in srgb, var(--border) 67%, transparent);
+  background: color-mix(in srgb, var(--foreground) 1.5%, transparent);
+}
+
+.tabBarScroll {
+  @apply flex min-w-0 flex-nowrap overflow-x-auto overflow-y-hidden;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  cursor: grab;
+}
+
+.tabBarScrollDragging {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.tabBarScrollDragging .tabButton {
+  cursor: grabbing;
+}
+
+.tabBarScroll::-webkit-scrollbar {
+  display: none;
+}
+
+.tabButton {
+  @apply inline-flex shrink-0 items-center gap-1 border-0 bg-transparent px-2.5 py-1.5 text-left;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  color: var(--muted-foreground);
+  transition:
+    color 150ms ease,
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+
+.tabButton:hover {
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--foreground) 3%, transparent);
+}
+
+.tabButton[data-active='true'] {
+  color: var(--foreground);
+  border-bottom-color: rgba(var(--status-blue-rgb), 0.72);
+  background: var(--color-white);
+}
+
+.tabLabel {
+  @apply truncate text-[11px] font-semibold uppercase tracking-wide;
+}
+
+.tabBadge {
+  @apply shrink-0 px-1 text-[10px] font-medium tabular-nums text-muted-foreground;
+}
+
+.tabContentScroll {
+  @apply min-h-0 flex-1;
+}
+
+.tabContent {
+  @apply min-w-0 px-0 py-1;
+}
+
+.tabPanel {
+  @apply min-w-0 outline-none;
+}
+
 .sections {
   @apply min-w-0 py-1;
 }

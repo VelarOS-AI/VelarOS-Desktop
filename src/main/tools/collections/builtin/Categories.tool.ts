@@ -13,7 +13,6 @@ import {
   toolSpaceReplaceMethodSchema,
   toolSpaceSchema,
 } from './Categories'
-import { runToolListNames, toolListNamesSchema } from './ToolListNames'
 
 const toolAllocatorOperationSchema = z.enum([
   'read',
@@ -96,26 +95,6 @@ const toolRequest = defineVelaTool<z.input<typeof toolRequestSchema>>({
   },
 })
 
-const toolListNames = defineVelaTool<z.input<typeof toolListNamesSchema>>({
-  name: 'tool_list_names',
-  role: 'control',
-  category: 'general',
-  summary: '列出工具名和分类范围，不返回工具 schema 或长描述。',
-  suitable: [
-    '只需要确认系统有哪些工具名。',
-    '需要低成本查看 catalog/all/enabled 范围而不读取完整工具说明。',
-  ],
-  forbidden: ['不要用它确认参数 schema；需要参数契约时应向工具分配器申请能力或读取工具内容。'],
-  protocol: ['返回 toolNames，不包含 inputSchema、description 或 examples。'],
-  usage: ['传 scope；可选 categoryIds 过滤。'],
-  examples: [{ scope: 'catalog', categoryIds: ['workspace-inspect'] }],
-  notes: ['该工具只给主模型一个名字索引，避免重新引入大工具描述上下文。'],
-  schema: toolListNamesSchema,
-  permissions: [],
-  isConcurrencySafe: () => true,
-  execute: async (input, ctx) => runToolListNames(ctx, toolListNamesSchema.parse(input)),
-})
-
 const toolBatch = defineVelaTool<z.input<typeof toolBatchMethodSchema>>({
   name: 'tool_batch',
   role: 'control',
@@ -162,15 +141,17 @@ const toolSpaceMap = defineVelaTool<z.input<typeof toolSpaceMapMethodSchema>>({
   name: 'tool_map',
   role: 'control',
   category: 'general',
-  summary: '结构化展开 ContextOS 系统工具地图：按分类返回状态、功能摘要和一类激活方法。',
+  summary:
+    '结构化展开 ContextOS 系统工具地图：按分类返回完整 toolNames 索引、状态、功能摘要和一类激活方法。',
   suitable: [
-    '需要查看系统所有工具/能力的状态清单。',
+    '需要查看系统所有工具/能力的状态清单和完整工具名索引。',
     '需要知道某一类能力如何激活，而不是逐个猜工具。',
     '工具找不到或被拦截后，需要先建立全局工具地图。',
   ],
   forbidden: ['不要用它执行目标工具；它只返回工具地图和激活路径。'],
   protocol: [
     '地图按分类分页；page.nextCursor 非空时继续调用 tool_map(cursor: nextCursor)。',
+    '每个 category 返回完整 toolNames；详细状态页仍按 maxToolsPerCategory 展开。',
     '每个 category 头部包含 capability 页，可用 tool_replace 一类激活。',
     '每个 tool 页包含 toolOsState 与 activation：resident 可直接调用，loadable 按 activation.method 换入，needs_setup 先处理 dependencies。',
   ],
@@ -305,7 +286,6 @@ const toolSpaceReplace = defineVelaTool<z.input<typeof toolSpaceReplaceMethodSch
 
 const categoriesTools = {
   tool_request: toolRequest,
-  tool_list_names: toolListNames,
   tool_batch: toolBatch,
   tool_map: toolSpaceMap,
   tool_find: toolSpaceFind,

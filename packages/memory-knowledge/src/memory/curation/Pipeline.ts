@@ -173,12 +173,13 @@ class MemoryCurationPipeline {
         splitGroupId,
         curationSource: options.curationSource,
       })
-      const writeInput = upsertInput.id
-        ? upsertInput
-        : await this.resolveMergedMemoryInput(
-            upsertInput,
-            new Set(savedRecords.map((record) => record.id))
-          )
+      let writeInput = upsertInput
+      if (!upsertInput.id && options.autoMerge !== false) {
+        writeInput = await this.resolveMergedMemoryInput(
+          upsertInput,
+          new Set(savedRecords.map((record) => record.id))
+        )
+      }
       const record = await this.memoryDomainService.upsertMemory(writeInput)
       savedRecords.push(record)
     }

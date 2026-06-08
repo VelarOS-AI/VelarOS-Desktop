@@ -30,6 +30,7 @@ import {
   ContextViewCompactionService,
   type ContextViewSemanticSummarizeFn,
 } from './ContextViewCompactionService'
+import { type PureChatExecutionService } from './PureChatExecutionService'
 import { ChatStreamBridge } from './StreamBridge'
 
 /**
@@ -55,6 +56,7 @@ class ChatExecutionCoordinator {
 
   constructor(
     private readonly soloExecutionService: SoloExecutionService,
+    private readonly pureChatExecutionService: PureChatExecutionService,
     private readonly messageHelper: ChatMessageHelper,
     private readonly permissionPolicy: AgentPermissionPolicy,
     private readonly configService: ConfigService,
@@ -121,9 +123,46 @@ class ChatExecutionCoordinator {
           ? 'on'
           : 'off'
 
+      const modelMessages = this.buildRequestModelMessages(request)
+      const canUsePureChat =
+        resolved.pureChatMode &&
+        surfaceProfile.id === 'chat' &&
+        !isPresent(request.developerContext)
+
+      if (resolved.pureChatMode && !canUsePureChat) {
+        this.log.warn('忽略非 chat surface 的纯净聊天模式请求，回退 Agent 路径', {
+          sessionId: request.sessionId,
+          agentSurfaceId: surfaceProfile.id,
+          developerContext: request.developerContext,
+        })
+      }
+
+      if (canUsePureChat) {
+        await embeddingChatProviderContext.runWithAnswerProvider(
+          effectiveChatConfig.provider,
+          async () => {
+            await this.pureChatExecutionService.run({
+              sourceSessionId: request.sessionId,
+              messages: modelMessages,
+              config: {
+                provider: effectiveChatConfig.provider,
+                model: effectiveChatConfig.model,
+                apiKey: effectiveChatConfig.apiKey,
+                baseURL: effectiveChatConfig.baseURL,
+                locale: request.locale,
+                sessionId: request.sessionId,
+                windowId: window.id,
+              },
+              events,
+            })
+          }
+        )
+        return
+      }
+
       const executionParams = {
         sourceSessionId: request.sessionId,
-        messages: this.buildRequestModelMessages(request),
+        messages: modelMessages,
         config: {
           provider: effectiveChatConfig.provider,
           model: effectiveChatConfig.model,

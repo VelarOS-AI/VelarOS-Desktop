@@ -200,6 +200,7 @@ export interface ChatSendRequest {
   promptFeatures?: ChatPromptFeatureId[]
   workspaceSandboxEnabled?: boolean
   goalMode?: boolean
+  pureChatMode?: boolean
   browserControlMode?: BrowserControlMode
   orchestratorMode?: CodingOrchestratorMode
   selectedSkillIds?: string[]
@@ -824,6 +825,7 @@ export interface StoredChatSession {
   thinkingDepth?: ThinkingDepth
   autoMemoryEnabled?: boolean
   goalMode?: boolean
+  pureChatMode?: boolean
   workspaceSandboxEnabled?: boolean
   toolSurfaceProfile?: ToolSurfaceProfileId
   runProfile?: RunProfileSelectionId

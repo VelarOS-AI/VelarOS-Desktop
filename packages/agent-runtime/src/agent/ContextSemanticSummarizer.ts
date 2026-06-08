@@ -8,12 +8,12 @@
  * 成本纪律：这一级**只在规则压缩仍压不到目标、或缺页降级到该档时**才触发，
  * 不是每轮都调；且喂给摘要模型的输入本身做了字节上限截断，避免“为压缩反而又超限”。
  *
- * 解耦：本模块只依赖 AI SDK 的 generateText 与一个已解析好的 LanguageModel，
- * 不感知 provider 解析 / 角色 / 工具——由调用方（SoloLoop/QueryLoop）用其已解析的
+ * 解耦：本模块只依赖统一模型请求层与一个已解析好的 LanguageModel，
+ * 不感知 provider 解析 / 角色 / 工具，由调用方（SoloLoop/QueryLoop）用其已解析的
  * provider 现场构造 LanguageModel 后注入。
  */
 
-import { generateText, type LanguageModel, type ModelMessage } from 'ai'
+import type { LanguageModel, ModelMessage } from 'ai'
 
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
@@ -27,8 +27,10 @@ import {
   findProviderRuntimeConfig,
   isProviderRuntimeConfigured,
 } from '@velaros/core/utils/ProviderRuntimeAvailability'
+import { ModelRequestService } from '@velaros/model-runtime'
 
 const log = logRuntime.tag('ContextSemanticSummarizer')
+const defaultModelRequestService = new ModelRequestService()
 
 /** 喂给摘要模型的历史输入字节上限，避免摘要请求本身过大。 */
 const MaxSummarizerInputChars = 48_000
@@ -44,6 +46,7 @@ interface SemanticSummaryRequest {
   /** 期望摘要正文字符上限（用于约束输出长度）。 */
   targetChars: number
   signal?: LooseOptional<AbortSignal>
+  modelRequestService?: ModelRequestService
 }
 
 interface SemanticSummaryResult {
@@ -158,14 +161,14 @@ async function summarizeOlderHistoryWithTitle(
   if (request.olderMessages.isEmpty) return null
 
   try {
-    const result = await generateText({
+    const text = await (request.modelRequestService ?? defaultModelRequestService).summarizeContextSemantics({
       model: request.model,
       system: SummarizerSystemPrompt,
       prompt: buildSummarizerInput(request.olderMessages, request.ruleSummary),
       abortSignal: toOptional(request.signal),
       maxOutputTokens: Math.max(256, Math.ceil(request.targetChars / 3)),
     })
-    const parsed = parseSemanticSummaryResult(result.text)
+    const parsed = parseSemanticSummaryResult(text)
     if (!parsed || parsed.summary.isBlank) return null
 
     return {

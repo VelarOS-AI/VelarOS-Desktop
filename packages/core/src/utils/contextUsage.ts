@@ -38,6 +38,7 @@ export interface EstimateContextUsageOptions {
 
 export const ContextUsageManualCompactionPercent = 50
 export const ContextUsageHighWatermarkPercent = ContextUsageManualCompactionPercent
+export const ContextUsageSemanticPreSummaryPercent = 75
 export const ContextUsageCompactionPercent = 80
 export const ContextUsagePayloadCompactionChars = 400_000
 

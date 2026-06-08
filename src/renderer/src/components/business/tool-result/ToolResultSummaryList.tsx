@@ -36,9 +36,11 @@ import {
   PlugIcon,
   ShieldCheckIcon,
   SquaresFourIcon,
+  StackIcon,
   SwapIcon,
   TargetIcon,
   TerminalIcon,
+  TrayArrowUpIcon,
   TreeEvergreenIcon,
   WrenchIcon,
 } from '@phosphor-icons/react'
@@ -122,6 +124,10 @@ function getToolResultIcon(kind: ToolResultSummaryKind): ReactElement {
       return <CpuIcon size={s} />
     case 'tool-catalog':
       return <ListBulletsIcon size={s} />
+    case 'tool-request':
+      return <TrayArrowUpIcon size={s} />
+    case 'tool-batch':
+      return <StackIcon size={s} />
     case 'tool-map':
       return <MapTrifoldIcon size={s} />
     case 'tool-find':

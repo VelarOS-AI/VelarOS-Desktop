@@ -20,6 +20,7 @@ import {
   useAgentSurfacePreflight,
   useAgentSurfaceWorkspaceBrowser,
 } from '@/features/agentSurface'
+import { resolveAgentSurfaceComposerCapabilities } from '@/features/agentSurface/models/agentSurfaceComposerCapabilities'
 import { buildChatManualTestPrompts } from '@/features/chat/models/chatManualTestPrompts'
 import { buildDevWorkbenchBackgroundConsoleItems } from '@/features/devWorkbench/buildDevWorkbenchBackgroundConsoleItems'
 import {
@@ -74,6 +75,7 @@ export function useDevWorkbenchPageModel({
     setSessionPermissionApprovalMode,
     setSessionAutoMemoryEnabled,
     setSessionGoalMode,
+    setSessionPureChatMode,
     setSessionWorkspaceSandboxEnabled,
     setSessionRunProfile,
   } = chatRuntime
@@ -130,6 +132,7 @@ export function useDevWorkbenchPageModel({
     [debugFeaturesEnabled, t]
   )
   const composerSurface = useAgentSurfaceComposer({
+    composerCapabilities: resolveAgentSurfaceComposerCapabilities('dev-workbench'),
     clearPreflightNotice,
     config,
     currentSession,
@@ -150,6 +153,7 @@ export function useDevWorkbenchPageModel({
     setSessionPermissionApprovalMode,
     setSessionAutoMemoryEnabled,
     setSessionGoalMode,
+    setSessionPureChatMode,
     setSessionWorkspaceSandboxEnabled,
     setSessionRunProfile,
     skills: skills.config.entries,
@@ -183,6 +187,13 @@ export function useDevWorkbenchPageModel({
 
     wasBrowserLayoutActiveRef.current = false
   }, [composerPromptFeatures, isBrowserLayoutActive, setComposerPromptFeatures])
+
+  useEffect(() => {
+    if (isBrowserLayoutActive) return
+
+    composerSurface.clearBrowserElementSelections()
+  }, [composerSurface.clearBrowserElementSelections, isBrowserLayoutActive])
+
   const conversation = useChatConversationViewModel({
     activeWorkspaceRoot: toNullable(workspaceBrowser.workspaceOverview?.activeWorkspaceRoot),
     billingModel: {

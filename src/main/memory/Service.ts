@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto'
 import { basename } from 'node:path'
 
-import { generateText, Output as AiOutput } from 'ai'
 import { z } from 'zod'
 
 import { analyzeAutoMemorySafety } from '@velaros/core/memory/autoMemoryHeuristics'
@@ -21,12 +20,17 @@ import {
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 import { isRecord } from '@velaros/core/utils/unknownJsonRecord'
 import type { MemoryDomain, MemoryVectors } from '@velaros/memory-knowledge'
-import { AgentModelResolver } from '@velaros/model-runtime'
+import {
+  AgentModelResolver,
+  ModelRequestService,
+  type ModelRequestLanguageModel,
+} from '@velaros/model-runtime'
 
 import { MemoryKinds } from '@velaros/core/constants/storage'
 import { AppError } from '@velaros/core/error'
 import {
   type JsonObject,
+  type MemoryKind,
   type MemoryCreateFromChatQaInput,
   type MemoryCreateFromChatQaResult,
   type MemoryDeleteAfterCheckpointInput,
@@ -57,6 +61,9 @@ const ApprovedCodingPathLimit = 12
 const ApprovedCodingCommandLimit = 8
 const ApprovedCodingSymbolLimit = 8
 const ApprovedCodingOutcomeLimit = 6
+const ProjectChatQaMemoryContentMaxChars = 10_000
+const ProjectChatQaMemoryPreservedContentMaxChars = 6_000
+const ProjectChatQaMemoryLatestUpdateMaxChars = 3_600
 
 const ChatQaMemoryDraftOutputSchema = z
   .object({
@@ -70,6 +77,8 @@ const ChatQaMemoryDraftOutputSchema = z
     memorySubtype: z.string().optional(),
     confidence: z.number().optional(),
     sensitivity: z.string().optional(),
+    projectRelevant: z.boolean().optional(),
+    projectRelevanceReason: z.string().optional(),
     metadataPatch: z.record(z.string(), z.unknown()).optional(),
   })
   .passthrough()
@@ -85,7 +94,14 @@ interface ChatQaMemoryDraft {
   memorySubtype?: MemoryTemplateSubtype
   confidence?: number
   sensitivity?: MemoryTemplateSensitivity
+  projectRelevant?: boolean
+  projectRelevanceReason?: string
   metadataPatch?: JsonObject
+}
+
+interface ChatQaProjectContext {
+  workspaceRoot: string
+  projectName: string
 }
 
 interface ApprovedCodingCandidateSnapshot {
@@ -117,6 +133,17 @@ interface ApprovedCodingSharedFields {
   approvedSessionIds: string[]
 }
 
+interface ChatQaMemoryTarget {
+  id?: string
+  kind: MemoryKind
+  source: string
+  tags: string[]
+  metadata: JsonObject
+  existingMemory: Nullable<MemoryRecord>
+  curationSource: string
+  autoMerge: boolean
+}
+
 /**
  * 记忆应用服务。
  *
@@ -131,9 +158,14 @@ class MemoryService {
   constructor(
     private readonly memoryDomainService: MemoryDomain,
     private readonly memoryVectors: MemoryVectors,
-    private readonly configService: ConfigService
+    private readonly configService: ConfigService,
+    private readonly modelRequestService: ModelRequestService = new ModelRequestService()
   ) {
-    this.memoryCurationService = new MemoryCurationService(memoryDomainService, configService)
+    this.memoryCurationService = new MemoryCurationService(
+      memoryDomainService,
+      configService,
+      modelRequestService
+    )
   }
 
   /**
@@ -251,7 +283,11 @@ class MemoryService {
         skipReason: cheapSkipReason,
       }
 
-    const draft = await this.generateChatQaMemoryDraft(question, answer, { allowSkip })
+    const projectContext = this.resolveChatQaProjectContext(input)
+    const draft = await this.generateChatQaMemoryDraft(question, answer, {
+      allowSkip,
+      projectContext,
+    })
     if (!draft.shouldRemember) return {
         skipped: true,
         skipReason: draft.skipReason ?? '这轮对话没有稳定可复用的记忆。',
@@ -268,57 +304,102 @@ class MemoryService {
         skipReason: '这轮问答可能包含敏感凭据或未脱敏信息，已跳过自动记忆。',
       }
 
-    // 问答提炼属于「会话/过程层」捕获，不应直接写入 knowledge。
-    // 知识沉淀走工作区文档 + 知识库索引；记忆层可再由用户或策略上移到 project/user。
-    const source = `chat:${input.sessionId.trim() || 'unknown'}`
-    const tags = this.normalizeTags(['chat', 'qa', 'chat-qa-summary', ...draft.tags])
     const generatedAt = Date.now()
+    const projectRelevanceSkipReason =
+      allowSkip && projectContext
+        ? this.getProjectRelevanceSkipReason(draft, projectContext)
+        : null
+    if (projectRelevanceSkipReason) return {
+        skipped: true,
+        skipReason: projectRelevanceSkipReason,
+      }
+
+    const target = await this.resolveChatQaMemoryTarget(input, generatedAt)
+    const source = target.source
+    const tags = this.normalizeTags([...target.tags, ...draft.tags])
+    const content =
+      target.kind === MemoryKinds.PROJECT
+        ? this.mergeProjectChatQaMemoryContent(target.existingMemory?.content, draft.content)
+        : draft.content
     const evidenceMessageIds = this.normalizeEvidenceMessageIds(input)
-    const result = await this.memoryCurationService.upsertCuratedMemory(
-      {
-        kind: MemoryKinds.SESSION,
+    const memoryInput = {
+      id: target.id,
+      kind: target.kind,
+      title: draft.title,
+      summary: draft.summary,
+      content,
+      source,
+      tags,
+      metadata: buildMemoryTemplateMetadata({
+        metadata: {
+          ...(draft.metadataPatch ?? {}),
+          ...target.metadata,
+          ...(target.kind === MemoryKinds.PROJECT
+            ? {
+                projectRelevance: {
+                  related: true,
+                  reason: draft.projectRelevanceReason ?? '',
+                  checkedAt: generatedAt,
+                },
+              }
+            : {}),
+          sourceKind: 'chat-qa-summary',
+          sessionId: input.sessionId,
+          userMessageId: input.userMessageId,
+          assistantMessageId: input.assistantMessageId,
+          trigger,
+          questionPreview: this.truncateText(question, 360),
+          answerPreview: this.truncateText(answer, 360),
+          generatedAt,
+        },
+        kind: target.kind,
         title: draft.title,
-        summary: draft.summary,
-        content: draft.content,
+        content,
         source,
         tags,
-        metadata: buildMemoryTemplateMetadata({
-          metadata: {
-            ...(draft.metadataPatch ?? {}),
-            sourceKind: 'chat-qa-summary',
-            sessionId: input.sessionId,
-            userMessageId: input.userMessageId,
-            assistantMessageId: input.assistantMessageId,
-            trigger,
-            questionPreview: this.truncateText(question, 360),
-            answerPreview: this.truncateText(answer, 360),
-            generatedAt,
-          },
-          kind: MemoryKinds.SESSION,
-          title: draft.title,
-          content: draft.content,
-          source,
-          tags,
-          category: draft.memoryCategory,
-          subtype: draft.memorySubtype,
-          confidence: normalizedConfidence,
-          sensitivity: draft.sensitivity,
-          evidence: this.buildChatQaMemoryEvidence(
-            input.sessionId,
-            evidenceMessageIds,
-            draft.metadataPatch?.evidence
-          ),
-          mergeKey: draft.metadataPatch?.mergeKey,
-        }),
-      },
-      {
-        allowSplit: false,
-        curationSource: 'chat-qa-summary',
-        useModelCuration: false,
+        category: draft.memoryCategory,
+        subtype: draft.memorySubtype,
+        confidence: normalizedConfidence,
+        sensitivity: draft.sensitivity,
+        evidence: this.buildChatQaMemoryEvidence(
+          input.sessionId,
+          evidenceMessageIds,
+          draft.metadataPatch?.evidence
+        ),
+        mergeKey: draft.metadataPatch?.mergeKey,
+      }),
+    } satisfies MemoryUpsertInput
+
+    if (target.kind === MemoryKinds.PROJECT) {
+      return {
+        memory: await this.memoryDomainService.upsertMemory(memoryInput),
       }
-    )
+    }
+
+    const result = await this.memoryCurationService.upsertCuratedMemory(memoryInput, {
+      allowSplit: false,
+      curationSource: target.curationSource,
+      useModelCuration: false,
+      autoMerge: target.autoMerge,
+    })
 
     return { memory: result.primary }
+  }
+
+  private resolveChatQaProjectContext(
+    input: MemoryCreateFromChatQaInput
+  ): Nullable<ChatQaProjectContext> {
+    if ((input.targetKind ?? MemoryKinds.SESSION) !== MemoryKinds.PROJECT) return null
+
+    const workspaceRoot = input.workspaceRoot?.trim() ?? ''
+    if (workspaceRoot.isBlank) {
+      throw new AppError('VALIDATION', '项目记忆写入需要当前项目工作区。')
+    }
+
+    return {
+      workspaceRoot,
+      projectName: basename(workspaceRoot) || workspaceRoot,
+    }
   }
 
   /** 读取记忆。 */
@@ -371,11 +452,106 @@ class MemoryService {
     return this.memoryDomainService.optimizeVectorStore()
   }
 
+  private async resolveChatQaMemoryTarget(
+    input: MemoryCreateFromChatQaInput,
+    generatedAt: number
+  ): Promise<ChatQaMemoryTarget> {
+    const targetKind = input.targetKind ?? MemoryKinds.SESSION
+    if (targetKind === MemoryKinds.PROJECT) {
+      const workspaceRoot = input.workspaceRoot?.trim() ?? ''
+      if (workspaceRoot.isBlank) {
+        throw new AppError('VALIDATION', '项目记忆写入需要当前项目工作区。')
+      }
+
+      const projectId = this.getProjectMemoryId(workspaceRoot)
+      const existingMemory = await this.getMemoryOrNull(projectId)
+      if (existingMemory && existingMemory.kind !== MemoryKinds.PROJECT) {
+        throw new AppError('VALIDATION', '当前项目记忆 ID 已被非项目记忆占用。')
+      }
+
+      const projectName = basename(workspaceRoot) || workspaceRoot
+      return {
+        id: projectId,
+        kind: MemoryKinds.PROJECT,
+        source: 'agent:project-memory',
+        tags: [
+          ...(existingMemory?.tags ?? []),
+          'chat',
+          'qa',
+          'chat-qa-summary',
+          'project-memory',
+          projectName,
+        ],
+        metadata: {
+          ...(existingMemory?.metadata ?? {}),
+          workspaceRoot,
+          projectName,
+          projectAutoMemory: {
+            schemaVersion: 1,
+            strategy: 'workspace-root-direct-upsert',
+            autoMerge: 'deferred',
+            updatedAt: generatedAt,
+          },
+        },
+        existingMemory,
+        curationSource: 'chat-qa-project-summary',
+        autoMerge: false,
+      }
+    }
+
+    if (targetKind !== MemoryKinds.SESSION) {
+      throw new AppError('VALIDATION', '聊天问答记忆只支持写入 session 或 project。')
+    }
+
+    return {
+      kind: MemoryKinds.SESSION,
+      source: `chat:${input.sessionId.trim() || 'unknown'}`,
+      tags: ['chat', 'qa', 'chat-qa-summary'],
+      metadata: {},
+      existingMemory: null,
+      curationSource: 'chat-qa-summary',
+      autoMerge: true,
+    }
+  }
+
+  private mergeProjectChatQaMemoryContent(
+    existingContent: LooseOptional<string>,
+    incomingContent: string
+  ): string {
+    const incoming = incomingContent.trim()
+    const latestUpdate = ['自动项目记忆更新', incoming].filter((line) => !line.isBlank).join('\n')
+    const existing = existingContent?.trim() ?? ''
+    if (existing.isBlank) return latestUpdate
+    if (!incoming.isBlank && existing.includes(incoming)) return existing
+
+    const merged = [existing, latestUpdate].filter((part) => !part.isBlank).join('\n\n')
+    if (merged.length <= ProjectChatQaMemoryContentMaxChars) return merged
+
+    return [
+      this.truncateText(existing, ProjectChatQaMemoryPreservedContentMaxChars),
+      this.truncateText(latestUpdate, ProjectChatQaMemoryLatestUpdateMaxChars),
+    ]
+      .filter((part) => !part.isBlank)
+      .join('\n\n')
+  }
+
+  private getProjectRelevanceSkipReason(
+    draft: ChatQaMemoryDraft,
+    projectContext: ChatQaProjectContext
+  ): Nullable<string> {
+    if (draft.projectRelevant === true) return null
+
+    return (
+      draft.projectRelevanceReason?.trim() ||
+      `模型未确认这轮内容与当前项目 ${projectContext.projectName} 有关，已跳过项目记忆。`
+    )
+  }
+
   /** 使用模型生成聊天问答或自动记忆窗口草稿，失败时回退本地摘要。 */
   private async generateChatQaMemoryDraft(
     question: string,
     answer: string,
-    options: { allowSkip: boolean }
+    options: { allowSkip: boolean; projectContext?: Nullable<ChatQaProjectContext> }
   ): Promise<ChatQaMemoryDraft> {
     const timers = new TimerScope({ name: 'MemoryService.chatQaDraft' })
     try {
@@ -388,7 +564,12 @@ class MemoryService {
 
           return this.generateChatQaMemoryDraftObject({
             model: runtime.provider(runtime.model, runtime.modelRequestOptions),
-            prompt: this.buildChatQaSummaryPrompt(question, answer, options.allowSkip),
+            prompt: this.buildChatQaSummaryPrompt(
+              question,
+              answer,
+              options.allowSkip,
+              options.projectContext
+            ),
             abortSignal,
           })
         },
@@ -461,38 +642,30 @@ class MemoryService {
 
   /** 调用模型生成结构化 JSON 草稿。 */
   private async generateChatQaMemoryDraftObject(args: {
-    model: Parameters<typeof generateText>[0]['model']
+    model: ModelRequestLanguageModel
     prompt: string
     abortSignal: AbortSignal
   }): Promise<Record<string, unknown>> {
-    const result = await generateText({
+    return this.modelRequestService.createChatQaMemoryDraft<Record<string, unknown>>({
       model: args.model,
-      system: [
-        '你是一个记忆整理助手，负责把聊天问答或连续多轮对话窗口提炼成可长期复用的记忆。',
-        '只保留将来有用的事实、偏好、决策、步骤、命令、约束或结论；不要记录寒暄和一次性过程噪声。',
-        '使用原始对话的主要语言输出。',
-      ].join('\n'),
-      messages: [
-        {
-          role: 'user',
-          content: args.prompt,
-        },
-      ],
-      output: AiOutput.object({
-        schema: ChatQaMemoryDraftOutputSchema,
-        name: 'chat_qa_memory_draft',
-        description:
-          'A structured long-term memory draft extracted from a chat QA turn or multi-turn automatic memory window.',
-      }),
+      prompt: args.prompt,
+      schema: ChatQaMemoryDraftOutputSchema,
+      schemaName: 'chat_qa_memory_draft',
+      schemaDescription:
+        'A structured long-term memory draft extracted from a chat QA turn or multi-turn automatic memory window.',
       maxRetries: AiSdkMaxRetries,
       abortSignal: args.abortSignal,
+      mapOutput: (output) => output as Record<string, unknown>,
     })
-
-    return result.output as Record<string, unknown>
   }
 
   /** 构造问答记忆提炼提示词。 */
-  private buildChatQaSummaryPrompt(question: string, answer: string, allowSkip: boolean): string {
+  private buildChatQaSummaryPrompt(
+    question: string,
+    answer: string,
+    allowSkip: boolean,
+    projectContext?: Nullable<ChatQaProjectContext>
+  ): string {
     return [
       allowSkip
         ? '请先判断下面这段聊天问答或连续多轮对话窗口是否值得写入长期记忆；只有稳定、可复用的信息才写入。'
@@ -513,9 +686,28 @@ class MemoryService {
       '- memorySubtype：preference、stable_fact、project_decision、task_state、procedure、correction、entity_profile、qa_summary、coding_session 之一。',
       '- confidence：0 到 1，表示稳定性、可复用性和来源明确性。',
       '- sensitivity：public、internal、personal、secret_candidate 之一；含密钥/凭据迹象时必须 secret_candidate，并移除敏感原文。',
+      projectContext
+        ? '- projectRelevant：boolean；只有内容明确属于当前项目工作区时才为 true。'
+        : '- projectRelevant：可省略。',
+      projectContext
+        ? '- projectRelevanceReason：一句话说明内容为什么属于或不属于当前项目。'
+        : '- projectRelevanceReason：可省略。',
       '- metadataPatch：可选对象，只放 evidence、mergeKey、expiresAt、reviewAfter 等追溯/生命周期字段，不要放大段原文。',
       '',
-      '返回格式：{"shouldRemember":true,"skipReason":"","title":"...","summary":"...","content":"...","tags":["..."],"memoryCategory":"semantic","memorySubtype":"qa_summary","confidence":0.82,"sensitivity":"internal","metadataPatch":{"evidence":[{"type":"chat-message"}],"mergeKey":"..."}}',
+      projectContext
+        ? [
+            '当前项目工作区：',
+            `- workspaceRoot：${projectContext.workspaceRoot}`,
+            `- projectName：${projectContext.projectName}`,
+            '',
+            '项目记忆相关性要求：',
+            '- 这次输出会写入当前项目记忆，必须先判断内容是否明确属于当前项目。',
+            '- 只有涉及当前项目的代码、架构、文档、配置、验证结果、任务状态、项目决策、或用户对本项目的偏好/约束时，projectRelevant 才能为 true。',
+            '- 讨论其它项目、跨项目泛泛偏好、寒暄、一次性上下文、或无法确认与当前项目有关时，projectRelevant 必须为 false；自动触发时 shouldRemember 也应为 false。',
+            '',
+          ].join('\n')
+        : '',
+      '返回格式：{"shouldRemember":true,"skipReason":"","title":"...","summary":"...","content":"...","tags":["..."],"memoryCategory":"semantic","memorySubtype":"qa_summary","confidence":0.82,"sensitivity":"internal","projectRelevant":true,"projectRelevanceReason":"...","metadataPatch":{"evidence":[{"type":"chat-message"}],"mergeKey":"..."}}',
       '',
       '用户消息或窗口用户侧内容：',
       this.truncateText(question, ChatQaSummaryMaxQuestionChars),
@@ -541,6 +733,11 @@ class MemoryService {
     const summary = this.normalizeGeneratedText(parsed.summary, fallback.summary, 180)
     const content = this.normalizeGeneratedText(parsed.content, fallback.content, 1_600)
     const metadataPatch = this.normalizeJsonObject(parsed.metadataPatch)
+    const projectRelevanceReason = this.normalizeGeneratedText(
+      parsed.projectRelevanceReason,
+      '',
+      180
+    )
     const tags = isArray(parsed.tags)
       ? parsed.tags
           .filter((tag: unknown): tag is string => isString(tag))
@@ -568,6 +765,8 @@ class MemoryService {
         parsed.sensitivity,
         fallback.sensitivity ?? MemoryTemplateSensitivityLevels.INTERNAL
       ),
+      projectRelevant: isBoolean(parsed.projectRelevant) ? parsed.projectRelevant : undefined,
+      projectRelevanceReason: projectRelevanceReason || undefined,
       metadataPatch,
     }
   }

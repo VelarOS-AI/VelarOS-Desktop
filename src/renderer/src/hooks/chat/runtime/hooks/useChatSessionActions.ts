@@ -23,6 +23,7 @@ import {
 
 type ChatSessionAutoMemoryEnabled = ChatSession['autoMemoryEnabled']
 type ChatSessionGoalMode = ChatSession['goalMode']
+type ChatSessionPureChatMode = ChatSession['pureChatMode']
 type ChatSessionWorkspaceSandboxEnabled = ChatSession['workspaceSandboxEnabled']
 type ChatSessionPermissionApprovalMode = ChatSession['permissionApprovalMode']
 type ChatSessionRunProfile = ChatSession['runProfile']
@@ -46,6 +47,7 @@ export interface UseChatSessionActionsReturn {
   selectSession: (sessionId: string) => void
   setSessionAutoMemoryEnabled: (enabled: ChatSessionAutoMemoryEnabled) => void
   setSessionGoalMode: (enabled: ChatSessionGoalMode) => void
+  setSessionPureChatMode: (enabled: ChatSessionPureChatMode) => void
   setSessionWorkspaceSandboxEnabled: (enabled: ChatSessionWorkspaceSandboxEnabled) => void
   setSessionPermissionApprovalMode: (mode: ChatSessionPermissionApprovalMode) => void
   setSessionRunProfile: (profile: ChatSessionRunProfile) => void
@@ -196,6 +198,24 @@ export function useChatSessionActions({
             ? {
                 ...session,
                 goalMode,
+                updatedAt: Date.now(),
+              }
+            : session
+        ),
+      }))
+    },
+    [setState]
+  )
+
+  const setSessionPureChatMode = useCallback(
+    (pureChatMode: ChatSessionPureChatMode): void => {
+      setState((prev) => ({
+        ...prev,
+        sessions: prev.sessions.map((session) =>
+          session.id === prev.activeSessionId && session.pureChatMode !== pureChatMode
+            ? {
+                ...session,
+                pureChatMode,
                 updatedAt: Date.now(),
               }
             : session
@@ -421,6 +441,7 @@ export function useChatSessionActions({
     selectSession,
     setSessionAutoMemoryEnabled,
     setSessionGoalMode,
+    setSessionPureChatMode,
     setSessionWorkspaceSandboxEnabled,
     setSessionPermissionApprovalMode,
     setSessionRunProfile,

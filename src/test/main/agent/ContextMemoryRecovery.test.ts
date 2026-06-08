@@ -87,7 +87,7 @@ test('emergencyCompact reports no recovery when history cannot be compacted furt
     { info: () => {}, warn: () => {} }
   )
 
-  // 仅一轮，无法折叠出更老的轮次。
+  // 仅一轮且体量过小，折叠后无法产生可观测进展。
   const history: ModelMessage[] = [...createLargeUserTurn('only', 50)]
   const result = manager.emergencyCompact({
     mode: 'solo',
@@ -101,6 +101,36 @@ test('emergencyCompact reports no recovery when history cannot be compacted furt
 
   assert.equal(result.recovered, false)
   assert.equal(history.length, 1)
+})
+
+test('emergencyCompact folds a single oversized conversation when overflow recovery is required', () => {
+  const helper = new AgentHistoryHelper()
+  const manager = new AgentLoopHistoryManager(
+    helper,
+    { emitContextCompaction: () => {} },
+    { listAvailable: () => [] },
+    { info: () => {}, warn: () => {} }
+  )
+
+  const history: ModelMessage[] = [
+    ...createLargeUserTurn('only', 250_000),
+    { role: 'assistant', content: `only-response ${'a'.repeat(250_000)}` },
+  ]
+
+  const result = manager.emergencyCompact({
+    mode: 'solo',
+    model: 'unknown-model',
+    systemPrompt: 'system',
+    history,
+    turn: 1,
+    events: {},
+    contextUsageOptions: { contextWindow: 50_000 },
+  })
+
+  assert.equal(result.recovered, true)
+  assert.ok(result.estimatedTokensAfter < result.estimatedTokensBefore)
+  assert.equal(history.length, 1)
+  assert.equal(history[0]?.role, 'assistant')
 })
 
 test('resolveContextDegradeAction prioritizes semantic compaction before destructive fallbacks', () => {

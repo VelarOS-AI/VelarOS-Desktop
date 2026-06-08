@@ -3,11 +3,13 @@ import { structureToolDescriptionsForCategory } from '@velaros/core/utils/ToolDe
 import { browserArtifactTools } from './Artifacts.tool'
 import { browserEventTools } from './Events.tool'
 import { browserExtractionTools } from './Extraction.tool'
+import { browserExportTools } from './Export.tool'
 import { browserInspectionTools } from './Inspection.tool'
 import { browserInteractionTools } from './Interaction.tool'
 import { browserPageDataTools } from './PageData.tool'
 import { browserRecipeTools } from './Recipe.tool'
 import { browserSessionTools } from './Sessions.tool'
+import { browserFetchTools } from './Fetch.tool'
 import { browserUploadTools } from './Upload.tool'
 
 /**
@@ -48,12 +50,17 @@ const rawBrowserTools = {
   /** 阻塞事件处理与文件上传。 */
   ...browserEventTools,
   ...browserUploadTools,
+  ...browserFetchTools,
   /** 页面存储读取、脚本评估和结构化抽取。 */
   browser_read_page_storage: browserPageDataTools.browser_read_page_storage,
   browser_evaluate_script: browserPageDataTools.browser_evaluate_script,
   browser_extract_table: browserExtractionTools.browser_extract_table,
   browser_extract_list: browserExtractionTools.browser_extract_list,
   browser_paginate_extract: browserExtractionTools.browser_paginate_extract,
+  browser_extract_page_content: browserExtractionTools.browser_extract_page_content,
+  /** WYSIWYG 统一导出入口。 */
+  browser_export_page: browserExportTools.browser_export_page,
+  browser_capture_region: browserInspectionTools.browser_capture_region,
   /** 展开 artifact/recipe 工具，保持公开工具名由子模块定义。 */
   ...browserArtifactTools,
   ...browserRecipeTools,

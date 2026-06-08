@@ -29,6 +29,8 @@ import type {
   BrowserPressKeyOptions,
   BrowserTargetActionOptions,
   BrowserUploadFileOptions,
+  BrowserFetchResourceOptions,
+  BrowserListMediaSourcesOptions,
   BrowserViewportOptions,
   BrowserWaitForSelectorOptions,
 } from '@velaros/core/types'
@@ -49,6 +51,8 @@ function createBrowserHarness(active = true): {
   pageZoomChanges: BrowserPageZoomOptions[]
   storageReads: BrowserPageStorageOptions[]
   evaluatedScripts: BrowserEvaluateScriptOptions[]
+  fetchedResources: BrowserFetchResourceOptions[]
+  listedMediaSources: BrowserListMediaSourcesOptions[]
   pageVisibilityEvents: string[]
 } {
   const files = new Map<string, string>()
@@ -65,6 +69,8 @@ function createBrowserHarness(active = true): {
   const pageZoomChanges: BrowserPageZoomOptions[] = []
   const storageReads: BrowserPageStorageOptions[] = []
   const evaluatedScripts: BrowserEvaluateScriptOptions[] = []
+  const fetchedResources: BrowserFetchResourceOptions[] = []
+  const listedMediaSources: BrowserListMediaSourcesOptions[] = []
   const pageVisibilityEvents: string[] = []
   let isActive = active
   let isVisible = false
@@ -493,6 +499,38 @@ function createBrowserHarness(active = true): {
         files: [options.filePath],
         capturedAt: Date.now(),
       }),
+      fetchResource: async (options: BrowserFetchResourceOptions) => {
+        fetchedResources.push(options)
+        return {
+          url: options.url,
+          path: `/tmp/browser-workspace/${options.savePath}`,
+          relativePath: options.savePath,
+          mimeType: 'image/jpeg',
+          bytes: 128,
+          status: 200,
+          capturedAt: Date.now(),
+        }
+      },
+      listMediaSources: async (options: BrowserListMediaSourcesOptions = {}) => {
+        listedMediaSources.push(options)
+        return {
+          url: browserContext?.url ?? 'https://example.com',
+          items: [
+            {
+              kind: 'image',
+              url: 'https://example.com/hero.jpg',
+              fetchable: true,
+              tagName: 'img',
+              attribute: 'src',
+              alt: 'Hero',
+              width: 640,
+              height: 360,
+            },
+          ],
+          truncated: false,
+          capturedAt: Date.now(),
+        }
+      },
       listFiles: async (options?: { path?: string; limit?: number }) =>
         [...files.keys()]
           .filter((path) => {
@@ -556,6 +594,8 @@ function createBrowserHarness(active = true): {
     pageZoomChanges,
     storageReads,
     evaluatedScripts,
+    fetchedResources,
+    listedMediaSources,
     pageVisibilityEvents,
   }
 }
@@ -1466,4 +1506,53 @@ test('browser artifact tools save structured page and recipe outputs into standa
       '/tmp/browser-workspace/recipes/login-flow.json',
     ]
   )
+})
+
+test('browser_list_media_sources returns page media URLs', async () => {
+  const harness = createBrowserHarness()
+  const result = await browserTools.browser_list_media_sources.execute({ limit: 10 }, harness.ctx)
+
+  assert.equal(harness.listedMediaSources.length, 1)
+  assert.equal(harness.listedMediaSources[0]?.limit, 10)
+  assert.equal((result as { items: Array<{ fetchable: boolean }> }).items[0]?.fetchable, true)
+})
+
+test('browser_fetch_resource downloads into browser workspace path', async () => {
+  const harness = createBrowserHarness()
+  const result = await browserTools.browser_fetch_resource.execute(
+    {
+      url: 'https://example.com/hero.jpg',
+      savePath: 'downloads/hero.jpg',
+    },
+    harness.ctx
+  )
+
+  assert.deepEqual(harness.fetchedResources[0], {
+    url: 'https://example.com/hero.jpg',
+    savePath: 'downloads/hero.jpg',
+  })
+  assert.equal((result as { relativePath: string; status: number }).relativePath, 'downloads/hero.jpg')
+  assert.equal((result as { relativePath: string; status: number }).status, 200)
+})
+
+test('media_sources evaluate preset builds media enumeration script', () => {
+  const parsed = browserTools.browser_evaluate_script.surfaces?.preset?.schema.safeParse({
+    preset: 'media_sources',
+    limit: 5,
+  })
+  if (!parsed?.success) throw new Error('expected media_sources preset to parse')
+
+  const normalized = browserTools.browser_evaluate_script.surfaces?.preset?.normalize?.(
+    parsed.data
+  )
+  if (!normalized) throw new Error('expected media_sources preset normalize')
+
+  assert.equal(normalized.mode, 'function-body')
+  assert.match(normalized.script, /querySelectorAll\("img"\)/)
+  assert.match(normalized.script, /items\.slice\(0, 5\)/)
+})
+
+test('browser fetch tools are registered in collection', () => {
+  assert.equal(typeof browserTools.browser_fetch_resource.execute, 'function')
+  assert.equal(typeof browserTools.browser_list_media_sources.execute, 'function')
 })

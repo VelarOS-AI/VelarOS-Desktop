@@ -31,6 +31,16 @@ function resolveStoredGoalMode(value: unknown): boolean {
   return value
 }
 
+function resolveStoredPureChatMode(value: unknown): boolean {
+  if (!isPresent(value)) return false
+
+  if (!isBoolean(value)) {
+    throw new AppError('VALIDATION', `无效的 StoredChatSession.pureChatMode：${String(value)}`)
+  }
+
+  return value
+}
+
 function resolveStoredWorkspaceSandboxEnabled(value: unknown): boolean {
   if (!isPresent(value)) return false
 
@@ -50,6 +60,7 @@ function resolveStoredChatSessionFields(stored: Partial<StoredChatSession>) {
     kind: resolveStoredChatSessionKind(stored.kind, 'chat', 'StoredChatSession.kind'),
     autoMemoryEnabled: resolveStoredAutoMemoryEnabled(stored.autoMemoryEnabled),
     goalMode: resolveStoredGoalMode(stored.goalMode),
+    pureChatMode: resolveStoredPureChatMode(stored.pureChatMode),
     workspaceSandboxEnabled: resolveStoredWorkspaceSandboxEnabled(stored.workspaceSandboxEnabled),
     runProfile: resolveRunProfileSelectionId(
       stored.runProfile,

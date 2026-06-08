@@ -36,7 +36,10 @@ function assistantMessage(id: string, text: string): ChatMessage {
   }
 }
 
-function completedSessionWithTurns(turns: Array<[string, string]>) {
+function completedSessionWithTurns(
+  turns: Array<[string, string]>,
+  workspaceSourceRoot: Nullable<string> = null
+) {
   const session = createSession('session-auto-memory', 1)
   const messages: ChatMessage[] = []
   const messageRunMarkers: ReturnType<typeof createSession>['messageRunMarkers'] = []
@@ -65,11 +68,16 @@ function completedSessionWithTurns(turns: Array<[string, string]>) {
       status: 'completed' as const,
       lastRunFinishedAt: 4,
     },
+    workspaceSourceRoot,
   }
 }
 
 function completedSession(question: string, answer: string) {
   return completedSessionWithTurns([[question, answer]])
+}
+
+function completedProjectSessionWithTurns(turns: Array<[string, string]>) {
+  return completedSessionWithTurns(turns, '/work/velaros')
 }
 
 test('buildAutoMemoryRequestPlan skips before the automatic memory window is full', () => {
@@ -91,35 +99,37 @@ test('buildAutoMemoryRequestPlan skips when session auto memory is disabled', ()
   assert.equal(plan, null)
 })
 
-test('buildAutoMemoryRequestPlan skips explicit no-memory requests', () => {
+test('buildAutoMemoryRequestPlan skips when no project workspace is active', () => {
   const plan = buildAutoMemoryRequestPlan(
     completedSessionWithTurns([
       ['记录项目背景', '当前项目是 VelarOS。'],
       ['记录任务状态', '自动记忆正在重构。'],
       ['记录验证方式', '后续会运行 targeted tests。'],
-      ['不要把这个临时测试写入记忆', '好的，不会保存这次临时测试。'],
+      ['记录实现结论', '项目记忆应按工作区写入。'],
     ])
   )
 
   assert.equal(plan, null)
 })
 
-test('buildAutoMemoryRequestPlan skips sensitive windows before model calls', () => {
+test('buildAutoMemoryRequestPlan no longer uses content heuristics when a project workspace is active', () => {
   const plan = buildAutoMemoryRequestPlan(
-    completedSessionWithTurns([
+    completedProjectSessionWithTurns([
       ['记录项目背景', '当前项目是 VelarOS。'],
       ['记录任务状态', '自动记忆正在重构。'],
       ['记录验证方式', '后续会运行 targeted tests。'],
-      ['临时 token 是 api_key: sk-abcdefghijklmnop', '这看起来像敏感凭据。'],
+      ['不要把这个临时测试写入记忆', '好的，服务层会做最终安全判定。'],
     ])
   )
 
-  assert.equal(plan, null)
+  assert.ok(plan)
+  assert.equal(plan.input.targetKind, 'project')
+  assert.equal(plan.input.workspaceRoot, '/work/velaros')
 })
 
 test('buildAutoMemoryRequestPlan skips project updates before extraction window', () => {
   const plan = buildAutoMemoryRequestPlan(
-    completedSessionWithTurns([
+    completedProjectSessionWithTurns([
       ['修复登录异常，检查 src/auth/session.ts', '定位到 session 初始化问题，执行 bun test 通过。'],
       ['修复设置页异常，检查 src/settings/page.tsx', '根因是状态未同步，已修复并验证通过。'],
       ['修复记忆页异常，检查 src/memory/page.tsx', '根因是空数组处理不完整，已补测试。'],
@@ -131,7 +141,7 @@ test('buildAutoMemoryRequestPlan skips project updates before extraction window'
 
 test('buildAutoMemoryRequestPlan builds a compact four-turn extraction window', () => {
   const plan = buildAutoMemoryRequestPlan(
-    completedSessionWithTurns([
+    completedProjectSessionWithTurns([
       ['修复登录异常，检查 src/auth/session.ts', '定位到 session 初始化问题，执行 bun test 通过。'],
       ['修复设置页异常，检查 src/settings/page.tsx', '根因是状态未同步，已修复并验证通过。'],
       ['修复记忆页异常，检查 src/memory/page.tsx', '根因是空数组处理不完整，已补测试。'],
@@ -145,6 +155,8 @@ test('buildAutoMemoryRequestPlan builds a compact four-turn extraction window', 
   assert.ok(plan)
   assert.equal(plan.key, 'session-auto-memory:user-1:assistant-4')
   assert.equal(plan.input.trigger, 'model')
+  assert.equal(plan.input.targetKind, 'project')
+  assert.equal(plan.input.workspaceRoot, '/work/velaros')
   assert.equal(plan.input.conversationTurnCount, 4)
   assert.equal(plan.input.userMessageId, 'user-1')
   assert.equal(plan.input.assistantMessageId, 'assistant-4')
@@ -168,7 +180,7 @@ test('buildAutoMemoryRequestPlan truncates long window turns before model reques
   const longQuestion = `${'用户上下文'.repeat(300)}QUESTION_TAIL`
   const longAnswer = `${'助手回答'.repeat(500)}ANSWER_TAIL`
   const plan = buildAutoMemoryRequestPlan(
-    completedSessionWithTurns([
+    completedProjectSessionWithTurns([
       [longQuestion, longAnswer],
       [longQuestion, longAnswer],
       [longQuestion, longAnswer],

@@ -611,6 +611,7 @@
 
 .attachButton,
 .browserElementPickerButton,
+.pureChatToggleButton,
 .voiceButton {
   @apply flex items-center justify-center text-muted-foreground shadow-none transition-all;
   width: var(--chat-input-toolbar-button-size);
@@ -630,6 +631,7 @@
 
 .attachButton:hover:not(:disabled),
 .browserElementPickerButton:hover:not(:disabled),
+.pureChatToggleButton:hover:not(:disabled),
 .voiceButton:hover:not(:disabled) {
   @apply text-foreground;
   background: var(--background-muted);
@@ -642,8 +644,18 @@
   background: var(--status-blue-soft);
 }
 
+.pureChatToggleButton[aria-pressed='true'] {
+  color: var(--status-blue);
+  background: transparent;
+}
+
+.pureChatToggleButton[aria-pressed='true']:hover:not(:disabled) {
+  background: transparent;
+}
+
 .attachButton:disabled,
 .browserElementPickerButton:disabled,
+.pureChatToggleButton:disabled,
 .voiceButton:disabled {
   @apply opacity-45;
 }
@@ -759,11 +771,9 @@
   margin-left: var(--ui-space-control-x-sm);
 }
 
-.composerMenuExperimentalBadge {
+.composerMenuItemExperimentalIcon {
   @apply shrink-0;
   color: var(--status-red);
-  font-size: 10px;
-  line-height: var(--ui-line-compact);
 }
 
 .composerMenuItemBody {

@@ -1,6 +1,7 @@
-import { generateText, type LanguageModel, type ModelMessage } from 'ai'
+import type { LanguageModel, ModelMessage } from 'ai'
 
 import { isHiddenToolSpaceToolName } from '@velaros/core/constants/residentTools'
+import { ModelRequestService } from '@velaros/model-runtime'
 
 import type {
   ToolAllocatorAdvisorInput,
@@ -26,6 +27,7 @@ type ModelToolAllocatorGenerateText = (
 
 interface ModelToolAllocatorAdvisorOptions {
   generateText?: ModelToolAllocatorGenerateText
+  modelRequestService?: ModelRequestService
   maxOutputTokens?: number
   maxHistoryTurns?: number
 }
@@ -127,13 +129,19 @@ class ModelToolAllocatorAdvisor {
   private runtime: Nullable<ModelToolAllocatorRuntime> = null
   private readonly history: ModelMessage[] = []
   private readonly generateText: ModelToolAllocatorGenerateText
+  private readonly modelRequestService: ModelRequestService
   private readonly maxOutputTokens: number
   private readonly maxHistoryMessages: number
 
   constructor(options: ModelToolAllocatorAdvisorOptions = {}) {
+    this.modelRequestService = options.modelRequestService ?? new ModelRequestService()
     this.generateText =
       options.generateText ??
-      ((input) => generateText(input as Parameters<typeof generateText>[0]))
+      (async (input) => ({
+        text: await this.modelRequestService.requestToolAllocatorAdvice({
+          ...input,
+        }),
+      }))
     this.maxOutputTokens = options.maxOutputTokens ?? 512
     this.maxHistoryMessages = Math.max(
       0,

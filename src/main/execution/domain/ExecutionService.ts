@@ -355,14 +355,15 @@ class ExecutionService {
   }
 
   /** 用户点击停止时按 source session 中断当前活跃执行。 */
-  public abortSourceSession(sourceSessionId: string): void {
+  public abortSourceSession(sourceSessionId: string): boolean {
     const executionId = this.sourceSessionGuard.abort(sourceSessionId, '用户停止了运行。')
-    if (!executionId) return
+    if (!executionId) return false
 
     this.log.info('source session execution abort requested', {
       sourceSessionId,
       executionId,
     })
+    return true
   }
 
   /** 读取指定执行记录。 */

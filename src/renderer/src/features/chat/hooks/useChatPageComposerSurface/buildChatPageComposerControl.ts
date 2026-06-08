@@ -23,6 +23,7 @@ export interface ChatComposerCapabilities {
   manualTests: boolean
   runProfile: boolean
   goalMode: boolean
+  pureChat: boolean
   workspaceSandbox: boolean
   orchestrator: boolean
   permissions: boolean
@@ -37,6 +38,7 @@ export const FullChatComposerCapabilities: ChatComposerCapabilities = {
   manualTests: true,
   runProfile: true,
   goalMode: true,
+  pureChat: true,
   workspaceSandbox: true,
   orchestrator: true,
   permissions: true,
@@ -52,6 +54,7 @@ export interface BuildChatPageComposerControlArgs {
   stopStreaming: () => void
   wiring: Pick<
     UseChatPageComposerDraftQueueSubmissionReturn,
+    | 'canUseExperimentalFeatures'
     | 'canUseOrchestrator'
     | 'composerDraft'
     | 'composerOptions'
@@ -90,6 +93,7 @@ export function buildChatPageComposerControl({
   wiring,
 }: BuildChatPageComposerControlArgs): ChatComposerControl {
   const {
+    canUseExperimentalFeatures,
     canUseOrchestrator,
     composerDraft,
     composerOptions,
@@ -144,8 +148,10 @@ export function buildChatPageComposerControl({
           composerOptions.execution.onPermissionApprovalModeChange
         ),
         goalMode: draft.goalMode,
+        pureChatMode: draft.pureChatMode,
         workspaceSandboxEnabled: draft.workspaceSandboxEnabled,
         onGoalModeChange: optionalWhen(capabilities.goalMode, composerDraft.setGoalMode),
+        onPureChatModeChange: optionalWhen(capabilities.pureChat, composerDraft.setPureChatMode),
         onWorkspaceSandboxEnabledChange: optionalWhen(
           capabilities.workspaceSandbox,
           composerDraft.setWorkspaceSandboxEnabled
@@ -153,6 +159,7 @@ export function buildChatPageComposerControl({
       },
       orchestrator: {
         orchestratorMode: draft.orchestratorMode,
+        canUseExperimentalFeatures,
         canUseOrchestrator,
         onOrchestratorModeChange: optionalWhen(
           capabilities.orchestrator,

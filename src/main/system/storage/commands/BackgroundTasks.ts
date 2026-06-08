@@ -6,6 +6,7 @@ import { AppError } from '@velaros/core/error'
 import type {
   SystemBackgroundTaskQueryOptions,
   SystemBackgroundTaskRecord,
+  SystemBackgroundTasksChangedEvent,
   SystemBackgroundTaskStatus,
   SystemBackgroundTaskTerminateRequest,
   SystemBackgroundTaskTerminateResult,
@@ -17,8 +18,8 @@ import type {
 
 import { databaseManager } from '../../../storage/core/Database'
 import {
-  processIdentityStore,
   type BackgroundTaskProcessController,
+  processIdentityStore,
 } from '../process/ProcessIdentity'
 
 const DEFAULT_LIST_LIMIT = 20
@@ -56,6 +57,8 @@ interface BackgroundTasksOptions {
   processController?: Partial<BackgroundTaskProcessController>
 }
 
+type BackgroundTasksChangeListener = (event: SystemBackgroundTasksChangedEvent) => void
+
 /**
  * 系统后台任务存储。
  *
@@ -65,6 +68,7 @@ interface BackgroundTasksOptions {
 class BackgroundTasks {
   private readonly databaseProvider: () => SQLiteDatabase
   private readonly processController: BackgroundTaskProcessController
+  private readonly changeListeners = new Set<BackgroundTasksChangeListener>()
 
   constructor(options: BackgroundTasksOptions = {}) {
     this.databaseProvider = options.databaseProvider ?? (() => databaseManager.getInstance())
@@ -152,6 +156,19 @@ class BackgroundTasks {
         input.startedAt,
         Date.now()
       )
+
+    this.publishChange({
+      changeKind: 'recorded',
+      sessionId: toNullable(processInfo.sessionId),
+      taskIds: [input.runId],
+    })
+  }
+
+  public subscribeChanges(listener: BackgroundTasksChangeListener): () => void {
+    this.changeListeners.add(listener)
+    return () => {
+      this.changeListeners.delete(listener)
+    }
   }
 
   /**
@@ -166,10 +183,18 @@ class BackgroundTasks {
     const candidateLimit = Math.min(limit * 5, MAX_LIST_LIMIT)
     const whereParts: string[] = []
     const params: Array<string | number> = []
+    const sessionIds = this.normalizeSessionIds(options.sessionIds)
+
+    if (options.sessionIds && sessionIds.isEmpty) return []
 
     if (options.sessionId) {
       whereParts.push('session_id = ?')
       params.push(options.sessionId)
+    }
+
+    if (!sessionIds.isEmpty) {
+      whereParts.push(`session_id IN (${sessionIds.map(() => '?').join(', ')})`)
+      params.push(...sessionIds)
     }
 
     const whereClause = !whereParts.isEmpty ? `WHERE ${whereParts.join(' AND ')}` : ''
@@ -245,6 +270,11 @@ class BackgroundTasks {
       .run(Date.now(), row.id)
 
     const statusAfter = this.resolveStatus(row)
+    this.publishChange({
+      changeKind: 'terminated',
+      sessionId: row.session_id,
+      taskIds: [row.id],
+    })
 
     return {
       taskId: row.id,
@@ -384,6 +414,30 @@ class BackgroundTasks {
   /** 限制后台任务列表长度。 */
   private normalizeLimit(limit?: number): number {
     return Math.max(1, Math.min(limit ?? DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT))
+  }
+
+  private normalizeSessionIds(sessionIds?: string[]): string[] {
+    if (!sessionIds) return []
+
+    return [...new Set(sessionIds.map((sessionId) => sessionId.trim()).filter(Boolean))]
+  }
+
+  private publishChange(input: Omit<SystemBackgroundTasksChangedEvent, 'kind' | 'changedAt'>): void {
+    if (this.changeListeners.size === 0) return
+
+    const event: SystemBackgroundTasksChangedEvent = {
+      kind: 'velaros.systemBackgroundTasksChanged',
+      changedAt: Date.now(),
+      ...input,
+    }
+
+    for (const listener of this.changeListeners) {
+      try {
+        listener(event)
+      } catch (error) {
+        log.warn('failed to publish background task change event', error)
+      }
+    }
   }
 }
 

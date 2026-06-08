@@ -21,6 +21,12 @@ import type {
   ContextMemoryReclaimAction,
   ContextMemoryZoneId,
 } from './ContextMemoryZones'
+import {
+  applyProviderRequestReclaimState,
+  buildInitialReclaimState,
+  type ProviderRequestReclaimState,
+  resolveNextReclaimState,
+} from './ProviderRequestReclaim'
 
 export interface CompileProviderRequestInput {
   model: string
@@ -65,6 +71,7 @@ export interface CompiledProviderRequest {
   ledger: ContextLedgerEntry[]
   estimate: ContextUsageEstimate
   decision: ProviderRequestCompileDecision
+  reclaimAttempts?: number
 }
 
 interface ToolResultPayloadIdentity {
@@ -323,11 +330,62 @@ export class ProviderRequestCompiler {
   private readonly memoryOS = new ContextMemoryOS()
 
   public compile(input: CompileProviderRequestInput): CompiledProviderRequest {
+    return this.compileInternal(input, buildInitialReclaimState(input.toolPayloadReferenceBudgetChars))
+  }
+
+  /**
+   * 编译并在 okToSend=false 时按 zone reclaimOrder 迭代回收，直到可发送或耗尽阶梯。
+   */
+  public compileWithReclaim(input: CompileProviderRequestInput): CompiledProviderRequest {
+    let reclaimState = buildInitialReclaimState(input.toolPayloadReferenceBudgetChars)
+    let reclaimAttempts = 0
+    const maxReclaimAttempts = 8
+    let workingMessages = input.messages
+    let result = this.compileInternal(
+      {
+        ...input,
+        messages: workingMessages,
+        toolPayloadReferenceBudgetChars: reclaimState.referenceBudgetChars,
+      },
+      reclaimState
+    )
+
+    while (!result.decision.okToSend && reclaimAttempts < maxReclaimAttempts) {
+      const nextState = resolveNextReclaimState(reclaimState, result.decision.zoneDiagnostics)
+      if (!nextState) break
+
+      reclaimState = nextState
+      reclaimAttempts += 1
+      workingMessages = applyProviderRequestReclaimState(input.messages, reclaimState)
+      result = this.compileInternal(
+        {
+          ...input,
+          messages: workingMessages,
+          toolPayloadReferenceBudgetChars: reclaimState.referenceBudgetChars,
+        },
+        reclaimState
+      )
+    }
+
+    return {
+      ...result,
+      reclaimAttempts,
+    }
+  }
+
+  private compileInternal(
+    input: CompileProviderRequestInput,
+    reclaimState: ProviderRequestReclaimState
+  ): CompiledProviderRequest {
     const toolResultDedupe = dedupeToolResultMessages(input.messages, {
       payloadRefsByToolCallId: input.toolPayloadRefsByToolCallId,
       referenceBudgetChars: Math.max(
         0,
-        Math.floor(input.toolPayloadReferenceBudgetChars ?? Number.POSITIVE_INFINITY)
+        Math.floor(
+          input.toolPayloadReferenceBudgetChars ??
+            reclaimState.referenceBudgetChars ??
+            Number.POSITIVE_INFINITY
+        )
       ),
     })
     assertValidModelHistory(toolResultDedupe.messages, { phase: 'compile', turn: null })

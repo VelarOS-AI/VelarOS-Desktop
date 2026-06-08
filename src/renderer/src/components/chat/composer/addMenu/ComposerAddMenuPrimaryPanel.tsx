@@ -6,14 +6,13 @@ import {
   DatabaseIcon,
   FileCodeIcon,
   FlaskIcon,
-  FlowArrowIcon,
   ListChecksIcon,
   PaperclipIcon,
   PuzzlePieceIcon,
   ShieldCheckIcon,
   SlidersHorizontalIcon,
   TargetIcon,
-  TreeStructureIcon,
+  TestTubeIcon,
 } from '@phosphor-icons/react'
 import { Fragment, type ComponentType, type ReactElement, type ReactNode } from 'react'
 
@@ -59,18 +58,11 @@ export function ComposerAddMenuPrimaryPanel({
     showPermissionControl,
     autoMemoryEnabled,
     goalMode,
-    workspaceSandboxEnabled,
     updateAutoMemoryEnabled,
     updateGoalMode,
-    updateWorkspaceSandboxEnabled,
   },
   runProfile: { showRunProfileControl },
-  orchestrator: {
-    showOrchestratorToggle,
-    canUseOrchestrator,
-    isOrchestratorModeActive,
-    updateOrchestratorMode,
-  },
+  orchestrator: { showOrchestratorToggle, canUseExperimentalFeatures },
   features: {
     showPromptFeatureToggles,
     showPluginsSubmenu,
@@ -81,6 +73,8 @@ export function ComposerAddMenuPrimaryPanel({
     updatePromptFeature,
   },
 }: ComposerAddMenuPrimaryPanelProps): ReactElement {
+  const showExperimentalSubmenu = showOrchestratorToggle || showWorkspaceSandboxControl
+
   function primaryPanelSlotNode(slot: ComposerPrimaryPanelSlotId): ReactNode {
     switch (slot) {
       case 'quick-prompts':
@@ -160,59 +154,27 @@ export function ComposerAddMenuPrimaryPanel({
             />
           </div>
         ) : null
-      case 'orchestrator':
-        return showOrchestratorToggle ? (
-          <div
-            {...menu.getLeafItemProps<HTMLDivElement>({
-              className: menu.classes.item,
-              title: canUseOrchestrator
-                ? t('chat.composerOrchestratorMode')
-                : t('chat.composerOrchestratorSoloOnly'),
-            })}
-            aria-disabled={!canUseOrchestrator}
-            data-plugin-id="orchestrator"
-            data-selected={optionalWhenLazy(isOrchestratorModeActive, () => 'true')}
-          >
-            <FlowArrowIcon size={14} />
-            <ComposerMenuItemBody
-              label={t('chat.composerOrchestratorMode')}
-              help={t('chat.composerOrchestratorModeHint')}
-            />
-            <Switch
-              size="sm"
-              tone="neutral"
-              checked={isOrchestratorModeActive}
-              disabled={disabled || !canUseOrchestrator}
-              onCheckedChange={updateOrchestratorMode}
-              className={styles.composerMenuSwitch}
-            />
-          </div>
-        ) : null
-      case 'workspace-sandbox':
-        return showWorkspaceSandboxControl ? (
-          <div
-            {...menu.getLeafItemProps<HTMLDivElement>({
+      case 'experimental':
+        return showExperimentalSubmenu ? (
+          <Button
+            variant="ghost"
+            size="block"
+            {...menu.getSubmenuTriggerProps<HTMLButtonElement>('experimental', {
               className: menu.classes.item,
             })}
-            data-selected={optionalWhenLazy(workspaceSandboxEnabled, () => 'true')}
+            disabled={disabled || !canUseExperimentalFeatures}
+            title={optionalWhenLazy(!canUseExperimentalFeatures, () =>
+              t('chat.composerExperimentalExpandedOnly')
+            )}
+            aria-disabled={!canUseExperimentalFeatures}
           >
-            <TreeStructureIcon size={14} />
+            <TestTubeIcon size={14} />
             <ComposerMenuItemBody
-              label={t('chat.composerWorkspaceSandbox')}
-              help={t('chat.composerWorkspaceSandboxHint')}
+              label={t('chat.composerExperimentalFeatures')}
+              help={t('chat.composerExperimentalFeaturesHint')}
             />
-            <Text className={styles.composerMenuExperimentalBadge}>
-              {t('chat.composerExperimentalBadge')}
-            </Text>
-            <Switch
-              size="sm"
-              tone="neutral"
-              checked={workspaceSandboxEnabled}
-              disabled={disabled}
-              onCheckedChange={(checked) => updateWorkspaceSandboxEnabled(checked)}
-              className={styles.composerMenuSwitch}
-            />
-          </div>
+            <SubmenuDisclosureIcon size={12} className={menu.classes.disclosure} />
+          </Button>
         ) : null
       case 'auto-memory':
         return showAutoMemoryControl ? (

@@ -81,19 +81,23 @@ function resolveCodingContextCollectionPolicy(
       reason,
       resolveRecallBudget(promptText, memoryMode, wantsMemory, wantsBroadContext)
     )
+  const createProjectOnlyPolicy = (reason: string) => ({
+    ...createPolicy('off', reason),
+    projectMemory: true,
+  })
 
   switch (thinkingDepthPolicy) {
     case 'off':
-      return createPolicy('off', 'run-strategy-fast')
+      return createProjectOnlyPolicy('run-strategy-fast')
     case 'deep':
       return createPolicy('deep', 'run-strategy-deep')
     default:
       break
   }
 
-  if (!wantsMemory && !wantsBroadContext && isTrivialInput) return createPolicy('off', 'trivial-input')
+  if (!wantsMemory && !wantsBroadContext && isTrivialInput) return createProjectOnlyPolicy('trivial-input')
 
-  if (!wantsMemory && !wantsBroadContext && isInternalWorkbench && isLightTask) return createPolicy('off', 'internal-light-task')
+  if (!wantsMemory && !wantsBroadContext && isInternalWorkbench && isLightTask) return createProjectOnlyPolicy('internal-light-task')
 
   if (!wantsMemory && !wantsBroadContext && hasTaskHints && isLightTask) return createPolicy('scoped', 'path-scoped-task')
 

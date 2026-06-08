@@ -52,6 +52,16 @@ import type {
   BrowserTypeTextResult,
   BrowserUploadFileOptions,
   BrowserUploadFileResult,
+  BrowserFetchResourceOptions,
+  BrowserFetchResourceResult,
+  BrowserListMediaSourcesOptions,
+  BrowserListMediaSourcesResult,
+  BrowserListPageResourcesOptions,
+  BrowserListPageResourcesResult,
+  BrowserExportPagePdfOptions,
+  BrowserExportPagePdfResult,
+  BrowserScreenshotRegionOptions,
+  BrowserMediaSourceItem,
   BrowserHandleDialogOptions,
   BrowserHandleDialogResult,
   BrowserHandleDownloadOptions,
@@ -103,6 +113,8 @@ const DefaultScreenshotModelImageQuality = 72
 const DefaultScreenshotFullPageMaxWidth = 10_000
 const DefaultScreenshotFullPageMaxHeight = 16_000
 const DefaultScreenshotElementLabelLimit = 40
+const DefaultFetchResourceMaxBytes = 50 * 1024 * 1024
+const DefaultListMediaSourcesLimit = 80
 
 /**
  * Electron 内嵌浏览器运行时。
@@ -592,7 +604,7 @@ class ElectronBrowserRuntime {
   /** 接受或取消待处理下载。 */
   public async handleDownload(
     sessionId: string,
-    _context: BrowserSiteContext,
+    context: BrowserSiteContext,
     options: BrowserHandleDownloadOptions,
     abortSignal?: AbortSignal
   ): Promise<BrowserHandleDownloadResult> {
@@ -600,12 +612,187 @@ class ElectronBrowserRuntime {
       abortSignal?.throwIfAborted()
       await this.getLivePageSessionUnlocked(sessionId, abortSignal)
 
+      const savePath =
+        options.action === 'accept' && options.savePath
+          ? this.resolveWorkspaceFilePath(context.workspaceRoot, options.savePath).path
+          : options.savePath
+
       return this.sessionManager.getPendingEventsBroker().resolveDownload({
         sessionId,
         eventId: options.eventId,
         action: options.action,
-        savePath: options.savePath,
+        savePath,
       })
+    })
+  }
+
+  /** 使用当前浏览器会话抓取远程资源并写入工作区。 */
+  public async fetchResource(
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserFetchResourceOptions,
+    abortSignal?: AbortSignal
+  ): Promise<BrowserFetchResourceResult> {
+    return this.actionQueue.run(sessionId, async () => {
+      abortSignal?.throwIfAborted()
+      const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
+      const targetUrl = this.normalizeFetchResourceUrl(options.url)
+      const artifactPath = this.resolveWorkspaceFilePath(context.workspaceRoot, options.savePath)
+      const referer =
+        options.referer?.trim() ||
+        this.resolveCurrentPageUrl(session, context.url) ||
+        context.url
+
+      const response = await electron.net.fetch(targetUrl, {
+        session: session.webContents.session,
+        headers: {
+          Referer: referer,
+        },
+      })
+
+      const status = response.status
+      if (!response.ok) {
+        throw new AppError(
+          'VALIDATION',
+          `资源下载失败：HTTP ${status}`,
+          undefined,
+          { url: targetUrl, status }
+        )
+      }
+
+      const contentLengthHeader = response.headers.get('content-length')
+      if (contentLengthHeader) {
+        const contentLength = Number(contentLengthHeader)
+        if (Number.isFinite(contentLength) && contentLength > DefaultFetchResourceMaxBytes) {
+          throw new AppError(
+            'VALIDATION',
+            `资源过大（${contentLength} 字节），超过 ${DefaultFetchResourceMaxBytes} 字节上限。`,
+            undefined,
+            { url: targetUrl, bytes: contentLength }
+          )
+        }
+      }
+
+      const bytes = Buffer.from(await response.arrayBuffer())
+      if (bytes.byteLength > DefaultFetchResourceMaxBytes) {
+        throw new AppError(
+          'VALIDATION',
+          `资源过大（${bytes.byteLength} 字节），超过 ${DefaultFetchResourceMaxBytes} 字节上限。`,
+          undefined,
+          { url: targetUrl, bytes: bytes.byteLength }
+        )
+      }
+
+      await mkdir(dirname(artifactPath.path), { recursive: true })
+      await writeFile(artifactPath.path, bytes)
+
+      return {
+        url: targetUrl,
+        path: artifactPath.path,
+        relativePath: artifactPath.relativePath,
+        mimeType: response.headers.get('content-type'),
+        bytes: bytes.byteLength,
+        status,
+        capturedAt: Date.now(),
+      }
+    })
+  }
+
+  /** 枚举当前页面可下载的图片/视频/音频 URL。 */
+  public async listMediaSources(
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserListMediaSourcesOptions = {},
+    abortSignal?: AbortSignal
+  ): Promise<BrowserListMediaSourcesResult> {
+    return this.actionQueue.runReadOnly(sessionId, async () => {
+      abortSignal?.throwIfAborted()
+      const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
+      const limit = this.clampInteger(options.limit, 1, 200, DefaultListMediaSourcesLimit)
+      const includeDataUrls = !!options.includeDataUrls
+      const includeBlobUrls = !!options.includeBlobUrls
+
+      const result = (await session.webContents.executeJavaScript(
+        this.scripts.buildListMediaSourcesScript({
+          limit,
+          includeDataUrls,
+          includeBlobUrls,
+        }),
+        true
+      )) as { items?: unknown; truncated?: boolean }
+
+      return {
+        url: this.resolveCurrentPageUrl(session, context.url),
+        items: this.normalizeMediaSourceItems(result.items),
+        truncated: !!result.truncated,
+        capturedAt: Date.now(),
+      }
+    })
+  }
+
+  /** 枚举页面链接、iframe 与媒体数量概览。 */
+  public async listPageResources(
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserListPageResourcesOptions = {},
+    abortSignal?: AbortSignal
+  ): Promise<BrowserListPageResourcesResult> {
+    return this.actionQueue.runReadOnly(sessionId, async () => {
+      abortSignal?.throwIfAborted()
+      const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
+      const limit = this.clampInteger(options.limit, 1, 500, 120)
+      const includeIframes = options.includeIframes !== false
+
+      const result = (await session.webContents.executeJavaScript(
+        this.scripts.buildPageResourcesScript({ limit, includeIframes }),
+        true
+      )) as {
+        links?: unknown
+        iframes?: unknown
+        mediaCount?: unknown
+        truncated?: boolean
+      }
+
+      return {
+        url: this.resolveCurrentPageUrl(session, context.url),
+        links: this.normalizePageResourceLinks(result.links),
+        iframes: this.normalizePageResourceIframes(result.iframes),
+        mediaCount: this.clampInteger(this.readFiniteNumber(result.mediaCount), 0, 100_000, 0),
+        truncated: !!result.truncated,
+        capturedAt: Date.now(),
+      }
+    })
+  }
+
+  /** 将当前页面导出为 PDF 并写入工作区。 */
+  public async exportPagePdf(
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserExportPagePdfOptions = {},
+    abortSignal?: AbortSignal
+  ): Promise<BrowserExportPagePdfResult> {
+    return this.actionQueue.run(sessionId, async () => {
+      abortSignal?.throwIfAborted()
+      const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
+      const pdfBuffer = await session.webContents.printToPDF({
+        printBackground: options.printBackground !== false,
+      })
+      const defaultPath = `artifacts/exports/page-${new Date().toISOString().replace(/[:.]/g, '-')}.pdf`
+      const artifactPath = this.resolveWorkspaceFilePath(
+        context.workspaceRoot,
+        options.savePath ?? defaultPath
+      )
+
+      await mkdir(dirname(artifactPath.path), { recursive: true })
+      await writeFile(artifactPath.path, pdfBuffer)
+
+      return {
+        url: this.resolveCurrentPageUrl(session, context.url),
+        path: artifactPath.path,
+        relativePath: artifactPath.relativePath,
+        bytes: pdfBuffer.byteLength,
+        capturedAt: Date.now(),
+      }
     })
   }
 
@@ -729,19 +916,122 @@ class ElectronBrowserRuntime {
   }
 
   private resolveUploadFilePath(workspaceRoot: string, requestedPath: string): string {
+    return this.resolveWorkspaceFilePath(workspaceRoot, requestedPath).path
+  }
+
+  private resolveWorkspaceFilePath(
+    workspaceRoot: string,
+    requestedPath: string
+  ): {
+    path: string
+    relativePath: string
+  } {
     const trimmed = requestedPath.trim()
     if (!trimmed) {
-      throw new AppError('VALIDATION', 'filePath 不能为空。')
+      throw new AppError('VALIDATION', 'savePath 不能为空。')
+    }
+
+    if (isAbsolute(trimmed)) {
+      throw new AppError('VALIDATION', '路径必须是当前浏览器工作区内的相对路径。')
     }
 
     const resolvedRoot = resolve(workspaceRoot)
-    const resolvedPath = isAbsolute(trimmed) ? resolve(trimmed) : resolve(resolvedRoot, trimmed)
+    const resolvedPath = resolve(resolvedRoot, trimmed)
     const pathFromRoot = getRelativePathInsideRoot(resolvedRoot, resolvedPath)
     if (!pathFromRoot) {
-      throw new AppError('PERMISSION', '上传文件路径不能离开当前浏览器工作区。')
+      throw new AppError('PERMISSION', '路径不能离开当前浏览器工作区。')
     }
 
-    return resolvedPath
+    return {
+      path: resolvedPath,
+      relativePath: toPortableRelativePath(pathFromRoot),
+    }
+  }
+
+  private normalizeFetchResourceUrl(rawUrl: string): string {
+    const trimmed = rawUrl.trim()
+    if (!trimmed) {
+      throw new AppError('VALIDATION', 'url 不能为空。')
+    }
+
+    let parsed: URL
+    try {
+      parsed = new URL(trimmed)
+    } catch (error) {
+      throw new AppError('VALIDATION', `无效的资源 URL：${rawUrl}`, error)
+    }
+
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      throw new AppError('VALIDATION', '仅支持 http(s) 资源 URL。', undefined, {
+        protocol: parsed.protocol,
+      })
+    }
+
+    return parsed.toString()
+  }
+
+  private normalizeMediaSourceItems(value: unknown): BrowserMediaSourceItem[] {
+    if (!isArray(value)) return []
+
+    return value
+      .map((item): Nullable<BrowserMediaSourceItem> => {
+        if (!isPlainObject(item) || !isString(item.url)) return null
+
+        const kind = item.kind
+        const normalizedKind =
+          kind === 'image' || kind === 'video' || kind === 'audio' || kind === 'other'
+            ? kind
+            : 'other'
+
+        return {
+          kind: normalizedKind,
+          url: item.url,
+          fetchable: isTrue(item.fetchable),
+          tagName: this.readBoundedString(item.tagName, 32),
+          attribute: this.readBoundedString(item.attribute, 32),
+          alt: this.readBoundedString(item.alt, 240),
+          width: optionalWhen(isFiniteNumber, item.width)
+            ? Math.round(item.width as number)
+            : null,
+          height: optionalWhen(isFiniteNumber, item.height)
+            ? Math.round(item.height as number)
+            : null,
+        }
+      })
+      .filter((entry): entry is BrowserMediaSourceItem => !!entry)
+  }
+
+  private normalizePageResourceLinks(
+    value: unknown
+  ): BrowserListPageResourcesResult['links'] {
+    if (!isArray(value)) return []
+
+    return value
+      .map((item): Nullable<BrowserListPageResourcesResult['links'][number]> => {
+        if (!isPlainObject(item) || !isString(item.href)) return null
+        return {
+          text: this.readBoundedString(item.text, 240),
+          href: item.href,
+        }
+      })
+      .filter((entry): entry is BrowserListPageResourcesResult['links'][number] => !!entry)
+  }
+
+  private normalizePageResourceIframes(
+    value: unknown
+  ): BrowserListPageResourcesResult['iframes'] {
+    if (!isArray(value)) return []
+
+    return value
+      .map((item): Nullable<BrowserListPageResourcesResult['iframes'][number]> => {
+        if (!isPlainObject(item)) return null
+        return {
+          src: this.readBoundedString(item.src, 4096),
+          title: this.readBoundedString(item.title, 240),
+          sandbox: this.readBoundedString(item.sandbox, 240),
+        }
+      })
+      .filter((entry): entry is BrowserListPageResourcesResult['iframes'][number] => !!entry)
   }
 
   /** 读取页面诊断记录。 */
@@ -1088,6 +1378,15 @@ class ElectronBrowserRuntime {
     metadata: BrowserScreenshotMetadata,
     options: BrowserCaptureScreenshotOptions
   ): Promise<BrowserScreenshotImageCapture> {
+    if (options.region) {
+      const regionCapture = await this.tryCaptureRegionScreenshot(
+        session,
+        metadata,
+        options.region
+      )
+      if (regionCapture) return regionCapture
+    }
+
     const fullPageOptions = this.resolveScreenshotFullPageOptions(options.fullPage)
     if (fullPageOptions) {
       const fullPageCapture = await this.tryCaptureFullPageScreenshot(
@@ -1214,6 +1513,132 @@ class ElectronBrowserRuntime {
         }
       }
     }
+  }
+
+  private async tryCaptureRegionScreenshot(
+    session: BrowserSession,
+    metadata: BrowserScreenshotMetadata,
+    region: BrowserScreenshotRegionOptions
+  ): Promise<Nullable<BrowserScreenshotImageCapture>> {
+    const rect = await this.resolveScreenshotRegionRect(session, region)
+    if (!rect || rect.width <= 0 || rect.height <= 0) return null
+
+    const webContents = session.webContents
+    if (webContents.isDestroyed()) return null
+
+    const wasAttached = webContents.debugger.isAttached()
+    try {
+      if (!wasAttached) {
+        webContents.debugger.attach('1.3')
+      }
+
+      const captureWidth = Math.min(Math.max(1, Math.round(rect.width)), 32_000)
+      const captureHeight = Math.min(Math.max(1, Math.round(rect.height)), 32_000)
+      const captured = (await webContents.debugger.sendCommand('Page.captureScreenshot', {
+        format: 'png',
+        fromSurface: true,
+        captureBeyondViewport: true,
+        clip: {
+          x: Math.max(0, Math.round(rect.x)),
+          y: Math.max(0, Math.round(rect.y)),
+          width: captureWidth,
+          height: captureHeight,
+          scale: 1,
+        },
+      })) as { data?: string }
+      if (!isString(captured.data) || captured.data.isBlank) return null
+
+      const image = electron.nativeImage.createFromBuffer(Buffer.from(captured.data, 'base64'))
+      if (image.isEmpty()) return null
+
+      return {
+        image,
+        capture: {
+          mode: 'region',
+          coordinateSpace: 'page-css-px',
+          x: Math.round(rect.x),
+          y: Math.round(rect.y),
+          width: captureWidth,
+          height: captureHeight,
+          documentWidth: metadata.documentWidth,
+          documentHeight: metadata.documentHeight,
+          viewport: {
+            x: metadata.scrollX,
+            y: metadata.scrollY,
+            width: metadata.viewportWidth,
+            height: metadata.viewportHeight,
+          },
+          clipped: captureWidth < rect.width || captureHeight < rect.height,
+        },
+      }
+    } catch (error) {
+      this.log.debug('截取浏览器区域截图失败，回退当前可视区域截图', {
+        error: AppError.from(error).message,
+      })
+      return null
+    } finally {
+      if (!wasAttached && webContents.debugger.isAttached()) {
+        try {
+          webContents.debugger.detach()
+        } catch (error) {
+          this.log.debug('断开浏览器截图调试器失败', { error: AppError.from(error).message })
+        }
+      }
+    }
+  }
+
+  private async resolveScreenshotRegionRect(
+    session: BrowserSession,
+    region: BrowserScreenshotRegionOptions
+  ): Promise<Nullable<{ x: number; y: number; width: number; height: number }>> {
+    if (region.selector?.trim()) {
+      const selectorLiteral = JSON.stringify(region.selector.trim())
+      const resolved = (await session.webContents.executeJavaScript(
+        `(() => {
+          const el = document.querySelector(${selectorLiteral});
+          if (!el) return null;
+          const r = el.getBoundingClientRect();
+          return {
+            x: Math.round(window.scrollX + r.x),
+            y: Math.round(window.scrollY + r.y),
+            width: Math.round(r.width),
+            height: Math.round(r.height),
+          };
+        })()`,
+        true
+      )) as Nullable<{ x?: number; y?: number; width?: number; height?: number }>
+      if (
+        resolved &&
+        Number.isFinite(resolved.x) &&
+        Number.isFinite(resolved.y) &&
+        Number.isFinite(resolved.width) &&
+        Number.isFinite(resolved.height)
+      ) {
+        return {
+          x: resolved.x!,
+          y: resolved.y!,
+          width: resolved.width!,
+          height: resolved.height!,
+        }
+      }
+      return null
+    }
+
+    if (
+      Number.isFinite(region.x) &&
+      Number.isFinite(region.y) &&
+      Number.isFinite(region.width) &&
+      Number.isFinite(region.height)
+    ) {
+      return {
+        x: region.x!,
+        y: region.y!,
+        width: region.width!,
+        height: region.height!,
+      }
+    }
+
+    return null
   }
 
   private async buildScreenshotModelImage(

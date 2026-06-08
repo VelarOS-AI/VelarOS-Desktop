@@ -42,6 +42,14 @@ import type {
   BrowserHandlePermissionResult,
   BrowserUploadFileOptions,
   BrowserUploadFileResult,
+  BrowserFetchResourceOptions,
+  BrowserFetchResourceResult,
+  BrowserListMediaSourcesOptions,
+  BrowserListMediaSourcesResult,
+  BrowserListPageResourcesOptions,
+  BrowserListPageResourcesResult,
+  BrowserExportPagePdfOptions,
+  BrowserExportPagePdfResult,
   WorkspaceFileEntry,
   WorkspaceListOptions,
   WorkspaceReadFileResult,
@@ -110,6 +118,18 @@ export interface ToolBrowserApi {
   handlePermission: (options: BrowserHandlePermissionOptions) => Promise<BrowserHandlePermissionResult>
   /** 向 file input 上传文件。 */
   uploadFile: (options: BrowserUploadFileOptions) => Promise<BrowserUploadFileResult>
+  /** 用当前会话 cookie 下载远程资源到浏览器工作区。 */
+  fetchResource: (options: BrowserFetchResourceOptions) => Promise<BrowserFetchResourceResult>
+  /** 枚举当前页面媒体 URL。 */
+  listMediaSources: (
+    options?: BrowserListMediaSourcesOptions
+  ) => Promise<BrowserListMediaSourcesResult>
+  /** 枚举页面链接、iframe 与媒体概览。 */
+  listPageResources: (
+    options?: BrowserListPageResourcesOptions
+  ) => Promise<BrowserListPageResourcesResult>
+  /** 将当前页面导出为 PDF。 */
+  exportPagePdf: (options?: BrowserExportPagePdfOptions) => Promise<BrowserExportPagePdfResult>
   /** 读取 localStorage/sessionStorage/cookie 等页面存储。 */
   readPageStorage: (options?: BrowserPageStorageOptions) => Promise<BrowserPageStorageResult>
   /** 在页面上下文执行受控脚本，适合读取复杂 DOM 状态。 */
@@ -269,6 +289,30 @@ export interface ToolBrowserRuntimeApi {
     options: BrowserUploadFileOptions,
     abortSignal?: AbortSignal
   ) => Promise<BrowserUploadFileResult>
+  fetchResource: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserFetchResourceOptions,
+    abortSignal?: AbortSignal
+  ) => Promise<BrowserFetchResourceResult>
+  listMediaSources: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    options?: BrowserListMediaSourcesOptions,
+    abortSignal?: AbortSignal
+  ) => Promise<BrowserListMediaSourcesResult>
+  listPageResources: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    options?: BrowserListPageResourcesOptions,
+    abortSignal?: AbortSignal
+  ) => Promise<BrowserListPageResourcesResult>
+  exportPagePdf: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    options?: BrowserExportPagePdfOptions,
+    abortSignal?: AbortSignal
+  ) => Promise<BrowserExportPagePdfResult>
   /** 设置页面 viewport。 */
   setViewport: (
     sessionId: string,

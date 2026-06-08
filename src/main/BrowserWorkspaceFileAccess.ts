@@ -155,6 +155,31 @@ class BrowserWorkspaceFileAccess {
     }
   }
 
+  public async writeBinaryFile(
+    path: string,
+    content: Buffer,
+    options?: WorkspaceWriteFileOptions
+  ): Promise<WorkspaceWriteFileResult> {
+    const target = await this.resolveWritablePath(path)
+    const existing = await lstat(target.path).catch((error: any) => {
+      if (isMissingFileError(error)) return null
+      throw error
+    })
+
+    if (isNotNull(existing) && !options?.overwrite) {
+      throw new AppError('VALIDATION', '浏览器工作区文件已存在。', undefined, { path })
+    }
+
+    await writeFile(target.path, content)
+
+    return {
+      path: target.path,
+      bytes: content.byteLength,
+      created: isNull(existing),
+      changed: true,
+    }
+  }
+
   public async writeFile(
     path: string,
     content: string,

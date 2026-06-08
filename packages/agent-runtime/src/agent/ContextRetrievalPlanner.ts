@@ -23,6 +23,11 @@ interface BuildContextRetrievalHandlesInput {
   messages: SerializedMessage[]
 }
 
+interface BuildModelHistoryRetrievalHandlesInput {
+  sessionId: string
+  messages: ModelMessage[]
+}
+
 function truncate(value: string, maxChars: number): string {
   const trimmed = value.trim()
   return trimmed.length > maxChars ? `${trimmed.slice(0, maxChars).trimEnd()}...` : trimmed
@@ -96,6 +101,61 @@ class ContextRetrievalPlanner {
           priority: messageIndex * 10 + toolIndex,
           metadata: {
             hasSerializedResult:isString(toolCall.serializedResult),
+          },
+        })
+      })
+    })
+
+    return this.prioritizeHandles(handles)
+  }
+
+  /** 从 provider 回放历史构建检索句柄（runtime compact 后自动注入 manifest 时使用）。 */
+  public buildHandlesFromModelHistory(
+    input: BuildModelHistoryRetrievalHandlesInput
+  ): ChatContextRetrievalHandle[] {
+    const handles: ChatContextRetrievalHandle[] = []
+
+    input.messages.forEach((message, messageIndex) => {
+      if (isString(message.content) && message.content.trim()) {
+        handles.push({
+          id: `message:${messageIndex}`,
+          kind: 'message',
+          sessionId: input.sessionId,
+          sourceMessageIndex: messageIndex,
+          role: message.role,
+          label: `${message.role} message #${messageIndex + 1}`,
+          summary: truncate(message.content, MaxSummaryChars),
+          estimatedChars: message.content.length,
+          priority: messageIndex,
+        })
+      }
+
+      if (!isArray(message.content)) return
+
+      message.content.forEach((part, partIndex) => {
+        if (!isRecord(part) || part.type !== 'tool-result') return
+
+        const toolCallId = part.toolCallId
+        const toolName = part.toolName
+        const output = part.output
+        if (!isString(toolCallId) || !isString(toolName) || !isRecord(output)) return
+
+        const outputValue = output.value
+        const estimatedChars = isString(outputValue) ? outputValue.length : 0
+        handles.push({
+          id: `tool:${toolCallId}`,
+          kind: 'tool-result',
+          sessionId: input.sessionId,
+          sourceMessageIndex: messageIndex,
+          role: message.role,
+          toolCallId,
+          toolName,
+          label: `${toolName} result`,
+          summary: truncate(`${toolName} result from message #${messageIndex + 1}`, MaxSummaryChars),
+          estimatedChars,
+          priority: messageIndex * 10 + partIndex,
+          metadata: {
+            hasSerializedResult: isString(outputValue),
           },
         })
       })

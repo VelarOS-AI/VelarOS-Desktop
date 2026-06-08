@@ -1,6 +1,5 @@
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
-import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactElement, ReactNode } from 'react'
 import { useCallback } from 'react'
 import { DownloadSimpleIcon, XIcon } from '@phosphor-icons/react'
@@ -111,7 +110,7 @@ export function DebugPanelShell({
           </div>
         </div>
 
-        <ScrollArea className={styles.scroll}>{children}</ScrollArea>
+        <div className={styles.body}>{children}</div>
       </aside>
     </div>
   )

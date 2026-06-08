@@ -208,7 +208,7 @@ const toolSpaceBaseSchema = z.object({
       values: [
         'find：按意图查找工具页。',
         'page：分页读取工具页表。',
-        'map：按工具类别结构化展开系统工具地图、状态和激活方法。',
+        'map：按工具类别结构化展开系统工具地图、完整 toolNames 索引、状态和激活方法。',
         'read：读取指定工具页元数据。',
         'replace：换入/换出工具页，影响后续 AI SDK 暴露的 tools。',
       ],
@@ -1936,6 +1936,7 @@ export function mapToolDiscoveryCards(
     const tools = cards.filter((card) => card.kind === 'tool')
     const plugins = cards.filter((card) => card.kind === 'plugin')
     const visibleTools = tools.slice(0, effectiveMaxToolsPerCategory)
+    const toolNames = tools.map((card) => card.name).sort((left, right) => left.localeCompare(right))
     const definition = ToolCategoryDefinitions[categoryId]
     const subCategoryIds = subCategoryIdsForCategory(categoryId)
     const childCards = subCategoryIds.flatMap((subCategoryId) => grouped.get(subCategoryId) ?? [])
@@ -1961,9 +1962,11 @@ export function mapToolDiscoveryCards(
             nextTool: 'tool_map',
             dependencies: [],
           },
+      toolNames,
       tools: visibleTools.map(summarizeToolSpaceMapPage),
       plugins: plugins.map(summarizeToolSpaceMapPage),
       totalToolCount: tools.length,
+      totalToolNameCount: toolNames.length,
       childToolCount: childTools.length,
       toolsReturnedCount: visibleTools.length,
       hasMoreTools: visibleTools.length < tools.length,
@@ -2013,7 +2016,7 @@ export function mapToolDiscoveryCards(
     guide: buildToolSpaceMapGuide(ctx, allCards),
     categories,
     message:
-      '这是分页工具页索引；保留一句摘要，需要执行 loadable 工具时用 tool_replace 换入，下一轮通过真实 schema 调用；需要更多分类时用 page.nextCursor 继续。',
+      '这是分页工具页索引；每个分类附带完整 toolNames，详细状态页仍按 maxToolsPerCategory 展开；需要执行 loadable 工具时用 tool_replace 换入，下一轮通过真实 schema 调用；需要更多分类时用 page.nextCursor 继续。',
   }
 }
 

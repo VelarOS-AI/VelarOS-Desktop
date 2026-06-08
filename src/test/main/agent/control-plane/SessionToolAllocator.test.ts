@@ -55,7 +55,7 @@ const runtimeToolCategories = [
     category: { id: 'general' as ToolCategoryId },
     tools: [
       descriptor('tool_request', 'general'),
-      descriptor('tool_list_names', 'general'),
+      descriptor('tool_map', 'general'),
       descriptor('tool_read', 'general'),
       descriptor('tool_reflect', 'general'),
       descriptor('workspace_roots', 'general'),
@@ -93,7 +93,6 @@ test('allocator keeps baseline tools resident before task-specific grants', asyn
 
   assert.deepEqual(plan.baselineToolNames, [
     'tool_request',
-    'tool_list_names',
     'workspace_roots',
     'show_user_action_cards',
     'switch_run_profile',
@@ -334,7 +333,7 @@ test('allocator derives runtime indexes without repeated array helpers', async (
       category: { id: 'general' as ToolCategoryId },
       tools: [
         descriptor('tool_request', 'general'),
-        descriptor('tool_list_names', 'general'),
+        descriptor('tool_map', 'general'),
         descriptor('tool_read', 'general'),
       ],
     },

@@ -167,11 +167,11 @@ const DefaultProfileDefinitions: ContextPipelineProfileDefinition[] = [
   {
     id: 'auto-conservative',
     label: '自动保守',
-    description: '90% 自动护栏：先保护当前执行的证据，再裁剪历史。',
+    description: '80% 自动护栏：先保护当前执行的证据，再裁剪历史。',
     budgetLaneOverrides: {
       'pinned-evidence': { minPercent: 12, maxPercent: 30 },
     },
-    notes: ['自动压缩从大约 90% 开始触发，证据安全优先于历史广度。'],
+    notes: ['自动压缩从大约 80% 开始触发，证据安全优先于历史广度。'],
   },
   {
     id: 'team-worker-minimal',
