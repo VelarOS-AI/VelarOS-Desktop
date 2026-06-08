@@ -36,6 +36,7 @@ export function useChatStreamingDisplayQueue({
         flushPendingTextDelta: typing.flushPendingTextDelta,
         applyDeferredLiveEvent: applicator.applyDeferredLive.bind(applicator),
         applyImmediateLiveEvent: applicator.applyLive.bind(applicator),
+        applyCachedEvent: applicator.applyCached.bind(applicator),
         isSessionStreaming: registry.isSessionStreaming,
       }),
     [

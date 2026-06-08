@@ -851,6 +851,8 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
       selectedProvider: normalizeStoredChatProvider(stored.selectedProvider),
       selectedModel: (stored.selectedModel ?? '').trim(),
       turnContexts: stored.turnContexts ?? [],
+      debugNetworkTrace: isArray(stored.debugNetworkTrace) ? stored.debugNetworkTrace : [],
+      debugIpcTrace: isArray(stored.debugIpcTrace) ? stored.debugIpcTrace : [],
       executionGraph: null,
       workerThreads: normalizeStoredWorkerThreads(stored.workerThreads),
       checkpoints,

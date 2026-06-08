@@ -25,6 +25,7 @@ interface ChatStreamDisplayQueueOptions {
   flushPendingTextDelta: (sessionId: string, immediate?: boolean) => void
   applyDeferredLiveEvent: (sessionId: string, event: ChatStreamEvent) => void
   applyImmediateLiveEvent: (sessionId: string, event: ChatStreamEvent) => void
+  applyCachedEvent: (sessionId: string, event: ChatStreamEvent) => void
   isSessionStreaming: (sessionId: string) => boolean
   maxEventsPerFrame?: number
 }
@@ -34,6 +35,8 @@ export function shouldApplyStreamEventImmediately(event: ChatStreamEvent): boole
     case 'end':
     case 'error':
       return true
+    case 'debug':
+      return event.payload.kind === 'turn-context'
     case 'state':
       return ImmediateStreamStateKinds.has(event.payload.kind)
     case 'notice':
@@ -86,15 +89,23 @@ export class ChatStreamDisplayQueue {
     this.clearSession(sessionId)
   }
 
-  private drainDeferredEvents(sessionId: string): void {
+  private drainDeferredEvents(
+    sessionId: string,
+    options: { useCachedFallback?: boolean } = {}
+  ): void {
     const state = this.sessions.get(sessionId)
     if (!state) return
 
     while (!state.events.isEmpty) {
       const event = state.events.shift()
-      if (event) {
-        this.options.applyDeferredLiveEvent(sessionId, event)
+      if (!event) continue
+
+      if (options.useCachedFallback && !this.options.isSessionStreaming(sessionId)) {
+        this.options.applyCachedEvent(sessionId, event)
+        continue
       }
+
+      this.options.applyDeferredLiveEvent(sessionId, event)
     }
   }
 
@@ -104,6 +115,7 @@ export class ChatStreamDisplayQueue {
 
     state.frame = null
     if (!this.options.isSessionStreaming(sessionId)) {
+      this.drainDeferredEvents(sessionId, { useCachedFallback: true })
       this.clearSession(sessionId)
       return
     }

@@ -279,8 +279,15 @@ test('AgentModelResolver reuses AirJelly Gateway config for the resolved runtime
     )
 
     assert.equal(runtime.providerId, 'airjelly')
-    assert.equal(runtime.model, 'pro')
+    assert.equal(runtime.model, 'unstable-runtime-model')
     assert.equal(runtime.contextWindow, 123_456)
+    assert.deepEqual(runtime.resolutionTrace, [
+      {
+        provider: 'airjelly',
+        model: 'unstable-runtime-model',
+        status: 'selected',
+      },
+    ])
 
     const model = runtime.provider(runtime.model) as unknown as {
       doGenerate: (options: unknown) => Promise<unknown>

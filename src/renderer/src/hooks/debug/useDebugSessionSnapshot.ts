@@ -25,9 +25,20 @@ export interface DebugSessionSnapshot extends DebugSessionSnapshotInput {
   executionTaskCount: number
 }
 
+function resolveLatestTurnContextForPrompt(
+  turnContexts: ChatTurnContextSnapshot[]
+): Nullable<ChatTurnContextSnapshot> {
+  for (let index = turnContexts.length - 1; index >= 0; index -= 1) {
+    const snapshot = turnContexts[index]
+    if (snapshot.systemPrompt?.trim()) return snapshot
+  }
+
+  return turnContexts.last ?? null
+}
+
 export function useDebugSessionSnapshot(input: DebugSessionSnapshotInput): DebugSessionSnapshot {
   return useMemo(() => {
-    const latestTurnContext = input.turnContexts.last ?? null
+    const latestTurnContext = resolveLatestTurnContextForPrompt(input.turnContexts)
 
     return {
       ...input,

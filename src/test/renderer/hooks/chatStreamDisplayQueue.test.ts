@@ -109,6 +109,7 @@ test('display queue holds ordered events behind pending text without forcing a f
     },
     applyDeferredLiveEvent: (_sessionId, event) => applied.push(readEventLabel(event)),
     applyImmediateLiveEvent: (_sessionId, event) => applied.push(readEventLabel(event)),
+    applyCachedEvent: (_sessionId, event) => applied.push(`cached:${readEventLabel(event)}`),
     isSessionStreaming: () => true,
   })
 
@@ -150,6 +151,7 @@ test('display queue drains older deferred events before applying an immediate te
     },
     applyDeferredLiveEvent: (_sessionId, event) => applied.push(readEventLabel(event)),
     applyImmediateLiveEvent: (_sessionId, event) => applied.push(readEventLabel(event)),
+    applyCachedEvent: (_sessionId, event) => applied.push(`cached:${readEventLabel(event)}`),
     isSessionStreaming: () => true,
   })
 
@@ -176,6 +178,7 @@ test('display queue applies only a bounded number of events per frame', () => {
     flushPendingTextDelta: () => {},
     applyDeferredLiveEvent: (_sessionId, event) => applied.push(readEventLabel(event)),
     applyImmediateLiveEvent: (_sessionId, event) => applied.push(readEventLabel(event)),
+    applyCachedEvent: (_sessionId, event) => applied.push(`cached:${readEventLabel(event)}`),
     isSessionStreaming: () => true,
   })
 
@@ -200,6 +203,33 @@ test('display queue classifies terminal stream events as immediate', () => {
   assert.equal(shouldApplyStreamEventImmediately({ type: 'end' }), true)
   assert.equal(
     shouldApplyStreamEventImmediately({
+      type: 'debug',
+      payload: {
+        kind: 'turn-context',
+        turn: 1,
+        roleId: 'chat',
+        roleLabel: 'Chat',
+        roleDescription: '',
+        workflowType: 'chat',
+        roleExpectedOutput: 'conversation',
+        roleSkillMarkdown: '',
+        roleRouteNote: '',
+        roleRuntimeModel: null,
+        systemPrompt: 'system',
+        devEnvironmentContext: null,
+        stableCutoff: 0,
+        promptSegments: [],
+        skippedPromptSegments: [],
+        recalledMemories: [],
+        messages: [],
+        allowedTools: [],
+        enabledToolCategories: [],
+      },
+    }),
+    true
+  )
+  assert.equal(
+    shouldApplyStreamEventImmediately({
       type: 'state',
       payload: {
         kind: 'awaiting-input',
@@ -209,4 +239,30 @@ test('display queue classifies terminal stream events as immediate', () => {
     }),
     true
   )
+})
+
+test('display queue applies cached fallback for deferred events after streaming stops', () => {
+  const host = new ManualFrameHost()
+  const timers = new TimerScope({
+    host,
+    name: 'chatStreamDisplayQueue.cached-fallback.test',
+  })
+  const applied: string[] = []
+  let isStreaming = true
+  const queue = new ChatStreamDisplayQueue({
+    timers,
+    hasPendingText: () => false,
+    schedulePendingTextFlush: () => {},
+    flushPendingTextDelta: () => {},
+    applyDeferredLiveEvent: (_sessionId, event) => applied.push(readEventLabel(event)),
+    applyImmediateLiveEvent: (_sessionId, event) => applied.push(readEventLabel(event)),
+    applyCachedEvent: (_sessionId, event) => applied.push(`cached:${readEventLabel(event)}`),
+    isSessionStreaming: () => isStreaming,
+  })
+
+  queue.enqueueLiveEvent('session-a', createToolEvent('tool-1'))
+  isStreaming = false
+  host.runFrame()
+
+  assert.deepEqual(applied, ['cached:tool:tool-1'])
 })

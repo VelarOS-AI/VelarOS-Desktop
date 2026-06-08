@@ -140,7 +140,9 @@ class ChatService {
    * 不 await 模型细节——Coordinator 内部 Solo run + stream 异步完成。
    */
   public async handleSend(win: BrowserWindow, payload: ChatSendRequest): Promise<void> {
-    await this.executionCoordinator.run(win, payload)
+    void this.executionCoordinator.run(win, payload).catch((error) => {
+      this.log.error('聊天执行异步失败', AppError.from(error))
+    })
   }
 
   /**

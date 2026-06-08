@@ -10,6 +10,7 @@ import {
   loadStartupSessionFromDisk,
 } from '../../../state/session/chatSessionDiskIO'
 import { sortSessions } from '../../../state/session/chatSessionPersistence'
+import { hydrateDebugTraceStoreFromSessions } from '@hooks/debug/debugTraceSessionStore'
 
 interface UseChatDiskHydrateOptions {
   initiallyHydrated?: boolean
@@ -96,6 +97,7 @@ export function useChatDiskHydrateEffect(
       if (startupState) {
         setState((prev) => {
           const merged = mergeDiskSessionsPreservingInMemory(prev, [startupState.session])
+          hydrateDebugTraceStoreFromSessions(merged)
           return {
             sessions: merged,
             activeSessionId: selectMergedActiveSessionId(
@@ -118,6 +120,7 @@ export function useChatDiskHydrateEffect(
 
       setState((prev) => {
         const merged = mergeDiskSessionsPreservingInMemory(prev, diskState.sessions)
+        hydrateDebugTraceStoreFromSessions(merged)
         return {
           sessions: merged,
           activeSessionId: selectMergedActiveSessionId(prev, merged, prev.activeSessionId),

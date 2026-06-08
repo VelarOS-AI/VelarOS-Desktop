@@ -1,0 +1,72 @@
+import type { ModelMessage } from 'ai'
+
+import type {
+  ChatProviderId,
+  StreamTurnContextPayload,
+} from '@velaros/core/types'
+
+function serializePureChatDebugMessages(
+  messages: ModelMessage[]
+): StreamTurnContextPayload['messages'] {
+  return messages.flatMap((message) => {
+    if (message.role !== 'user' && message.role !== 'assistant' && message.role !== 'system') {
+      return []
+    }
+
+    return [
+      {
+        role: message.role,
+        content: isString(message.content) ? message.content : JSON.stringify(message.content),
+      },
+    ]
+  })
+}
+
+function resolvePureChatTurn(messages: ModelMessage[]): number {
+  const completedAssistantTurns = messages.filter((message) => message.role === 'assistant').length
+  return Math.max(1, completedAssistantTurns + 1)
+}
+
+function buildPureChatTurnContextPayload(input: {
+  systemPrompt: string
+  messages: ModelMessage[]
+  provider: ChatProviderId
+  model: string
+  contextWindow?: LooseOptional<number>
+}): StreamTurnContextPayload {
+  return {
+    kind: 'turn-context',
+    turn: resolvePureChatTurn(input.messages),
+    roleId: 'chat',
+    roleLabel: 'Chat',
+    roleDescription: '纯净聊天模式',
+    workflowType: 'chat',
+    roleExpectedOutput: 'conversation',
+    roleSkillMarkdown: '',
+    roleRouteNote: 'pure-chat',
+    roleRuntimeModel: {
+      provider: input.provider,
+      model: input.model,
+      contextWindow: input.contextWindow,
+      resolutionSource: 'chat-config',
+      resolutionTrace: [
+        {
+          provider: input.provider,
+          model: input.model,
+          status: 'selected',
+        },
+      ],
+    },
+    systemPrompt: input.systemPrompt,
+    devEnvironmentContext: null,
+    stableCutoff: input.systemPrompt.length,
+    promptSegments: [],
+    skippedPromptSegments: [],
+    recalledMemories: [],
+    messages: serializePureChatDebugMessages(input.messages),
+    allowedTools: [],
+    enabledToolCategories: [],
+  }
+}
+
+export { buildPureChatTurnContextPayload, resolvePureChatTurn, serializePureChatDebugMessages }

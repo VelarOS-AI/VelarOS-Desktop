@@ -1,25 +1,16 @@
 import { AppError } from '@velaros/core/error'
 import { IpcChannel } from '@velaros/ipc'
 
-import { createRafNotifier } from './debugStoreNotify.utils'
+import type { DebugIpcTapEvent } from './debugTraceTypes'
 import { serializeDebugPreview, serializeDebugPreviewArgs } from './debugPreview.utils'
+import {
+  appendDebugIpcEntry,
+  getDebugIpcEntries,
+  subscribeDebugTraceStore,
+} from './debugTraceSessionStore'
 
-export interface DebugIpcTapEvent {
-  id: string
-  channel: string
-  sessionId: string
-  startedAt: number
-  finishedAt: number
-  durationMs: number
-  ok: boolean
-  error?: string
-  argsPreview?: string
-  argsTruncated?: boolean
-  resultPreview?: string
-  resultTruncated?: boolean
-}
+export type { DebugIpcTapEvent } from './debugTraceTypes'
 
-const MAX_IPC_EVENTS = 200
 const ChatExecutionDebugIpcChannels = new Set<string>([
   IpcChannel.Chat_Send,
   IpcChannel.Chat_Abort,
@@ -30,18 +21,12 @@ const ChatExecutionDebugIpcChannels = new Set<string>([
 
 type DebugIpcTapListener = (events: DebugIpcTapEvent[]) => void
 
-let events: DebugIpcTapEvent[] = []
-const listeners = new Set<DebugIpcTapListener>()
 let tapInstalled = false
+const listeners = new Set<DebugIpcTapListener>()
 
-const notify = createRafNotifier(() => {
-  const snapshot = [...events]
+function notifyListeners(): void {
+  const snapshot = getDebugIpcEntries()
   listeners.forEach((listener) => listener(snapshot))
-})
-
-function appendEvent(event: DebugIpcTapEvent): void {
-  events = [...events.slice(-(MAX_IPC_EVENTS - 1)), event]
-  notify()
 }
 
 export function extractDebugIpcSessionId(args: readonly unknown[]): Nullable<string> {
@@ -61,22 +46,13 @@ export function shouldRecordDebugIpcEvent(channel: string, args: readonly unknow
   return ChatExecutionDebugIpcChannels.has(channel) && !!extractDebugIpcSessionId(args)
 }
 
-function filterDebugIpcEventsBySession(
-  sourceEvents: DebugIpcTapEvent[],
-  sessionId?: LooseOptional<string>
-): DebugIpcTapEvent[] {
-  const normalizedSessionId = trimmedStringOrEmpty(sessionId)
-  if (!normalizedSessionId) return [...sourceEvents]
-
-  return sourceEvents.filter((event) => event.sessionId === normalizedSessionId)
-}
-
 export function installDebugIpcInvokeTap(
   invoke: (channel: string, ...args: unknown[]) => Promise<unknown>
 ): (channel: string, ...args: unknown[]) => Promise<unknown> {
   if (tapInstalled) return invoke
 
   tapInstalled = true
+  subscribeDebugTraceStore(notifyListeners)
 
   return (channel: string, ...args: unknown[]): Promise<unknown> => {
     const startedAt = Date.now()
@@ -90,7 +66,7 @@ export function installDebugIpcInvokeTap(
         if (!shouldRecord) return result
 
         const resultPreview = serializeDebugPreview(result)
-        appendEvent({
+        appendDebugIpcEntry({
           id,
           channel,
           sessionId,
@@ -103,11 +79,12 @@ export function installDebugIpcInvokeTap(
           resultPreview: toOptional(resultPreview.text),
           resultTruncated: resultPreview.truncated,
         })
+        notifyListeners()
         return result
       })
       .catch((error: unknown) => {
         if (shouldRecord) {
-          appendEvent({
+          appendDebugIpcEntry({
             id,
             channel,
             sessionId,
@@ -119,6 +96,7 @@ export function installDebugIpcInvokeTap(
             argsPreview: toOptional(argsPreview.text),
             argsTruncated: argsPreview.truncated,
           })
+          notifyListeners()
         }
         throw error
       })
@@ -126,12 +104,12 @@ export function installDebugIpcInvokeTap(
 }
 
 export function getDebugIpcEvents(sessionId?: LooseOptional<string>): DebugIpcTapEvent[] {
-  return filterDebugIpcEventsBySession(events, sessionId)
+  return getDebugIpcEntries(sessionId)
 }
 
 export function subscribeDebugIpcEvents(listener: DebugIpcTapListener): () => void {
   listeners.add(listener)
-  listener([...events])
+  listener(getDebugIpcEvents())
   return () => {
     listeners.delete(listener)
   }

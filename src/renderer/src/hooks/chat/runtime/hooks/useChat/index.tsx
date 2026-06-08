@@ -34,6 +34,10 @@ import { resolveThinkingTranslationClick } from '@utils/chat/thinkingTranslation
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
+import {
+  registerDebugTracePersistenceSink,
+} from '@hooks/debug/debugTracePersistence'
+import { shouldPersistChatSessionToDisk } from '../../../state/session/chatSessionPersistencePolicy.pure'
 import { saveSessionToDisk } from '../../../state/session/chatSessionDiskIO'
 import {
   appendTraceEvent,
@@ -541,6 +545,23 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   useChatPersistence(state, stateRef, flushAllPendingText, {
     immediatePersistenceReady: isDiskSessionHydrated,
   })
+
+  useEffect(() => {
+    return registerDebugTracePersistenceSink((sessionId, snapshot) => {
+      updateSession(sessionId, (session) => {
+        const nextSession: ChatSession = {
+          ...session,
+          debugNetworkTrace: snapshot.debugNetworkTrace,
+          debugIpcTrace: snapshot.debugIpcTrace,
+          updatedAt: Date.now(),
+        }
+        if (shouldPersistChatSessionToDisk(nextSession)) {
+          saveSessionToDisk(nextSession)
+        }
+        return nextSession
+      })
+    })
+  }, [updateSession])
 
   const {
     sendMessage,

@@ -1,3 +1,5 @@
+import type { DebugIpcTapEvent, DebugNetworkEntry } from '@hooks/debug/debugTraceTypes'
+
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
@@ -340,6 +342,8 @@ export interface ChatSession {
   contextViewStore: ChatSessionContextViewStore
   trace: ChatTraceEvent[]
   turnContexts: ChatTurnContextSnapshot[]
+  debugNetworkTrace: DebugNetworkEntry[]
+  debugIpcTrace: DebugIpcTapEvent[]
   executionGraph: Nullable<StreamExecutionGraphPayload>
   workerThreads: ChatWorkerThread[]
   /** 会话级时间旅行：检查点时间线（非破坏式前进/后退）。属于当前活动分支。 */
@@ -422,5 +426,7 @@ export type StoredChatSession = Omit<
   goalMode?: boolean
   pureChatMode?: boolean
   turnContexts?: ChatTurnContextSnapshot[]
+  debugNetworkTrace?: DebugNetworkEntry[]
+  debugIpcTrace?: DebugIpcTapEvent[]
   workerThreads?: ChatWorkerThread[]
 }

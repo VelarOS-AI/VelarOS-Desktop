@@ -4,6 +4,7 @@ import { resolveThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
 import { AppError } from '@velaros/core/error'
 import type { AppLocale, ChatProviderId, ExecutionRecord } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
 import {
   AgentModelResolver,
   ModelRequestService,
@@ -16,8 +17,10 @@ import type { ExecutionEventBus } from '../execution/Events'
 import { resolveExecutionChatConfig } from '../model/ExecutionChatConfig'
 
 import { buildPureChatSystemPrompt } from './pureChatSystemPrompt'
+import { buildPureChatTurnContextPayload } from './pureChatTurnContext'
 
 const AiSdkMaxRetries = 0
+const DefaultPureChatTimeoutMs = 30_000
 
 interface RunPureChatExecutionParams {
   sourceSessionId: string
@@ -37,6 +40,7 @@ interface RunPureChatExecutionParams {
 interface PureChatExecutionServiceOptions {
   modelRequestService?: ModelRequestService
   modelResolver?: AgentModelResolver
+  pureChatTimeoutMs?: number
 }
 
 /**
@@ -46,6 +50,7 @@ class PureChatExecutionService {
   private readonly log = Log.tag('PureChatExecutionService')
   private readonly modelResolver: AgentModelResolver
   private readonly modelRequestService: ModelRequestService
+  private readonly pureChatTimeoutMs: number
 
   constructor(
     private readonly executionService: ExecutionService,
@@ -54,6 +59,7 @@ class PureChatExecutionService {
   ) {
     this.modelResolver = options.modelResolver ?? new AgentModelResolver()
     this.modelRequestService = options.modelRequestService ?? new ModelRequestService()
+    this.pureChatTimeoutMs = Math.max(1, options.pureChatTimeoutMs ?? DefaultPureChatTimeoutMs)
   }
 
   public async run(params: RunPureChatExecutionParams): Promise<ExecutionRecord> {
@@ -81,6 +87,16 @@ class PureChatExecutionService {
         )
         const systemPrompt = buildPureChatSystemPrompt(params.config.locale)
 
+        events.emitTurnContext(
+          buildPureChatTurnContextPayload({
+            systemPrompt,
+            messages: params.messages,
+            provider: params.config.provider,
+            model: runtime.model,
+            contextWindow: runtime.contextWindow,
+          })
+        )
+
         events.emitRuntime(ChatRuntimeEvents.phase('requesting-model'))
         this.log.info('pure chat model request start', {
           sessionId: params.config.sessionId,
@@ -88,34 +104,58 @@ class PureChatExecutionService {
           messageCount: params.messages.length,
         })
 
+        const timers = new TimerScope({ name: 'PureChatExecutionService.run' })
+
         try {
-          const stream = this.modelRequestService.openPureChatStream({
-            model: runtime.provider(runtime.model, runtime.modelRequestOptions),
-            system: systemPrompt,
-            messages: params.messages,
-            abortSignal: abortController.signal,
-            maxRetries: AiSdkMaxRetries,
-            onError: () => undefined,
-          })
+          await timers.withTimeout(
+            this.pureChatTimeoutMs,
+            async (requestSignal) => {
+              const stream = this.modelRequestService.openPureChatStream({
+                model: runtime.provider(runtime.model, runtime.modelRequestOptions),
+                system: systemPrompt,
+                messages: params.messages,
+                abortSignal: requestSignal,
+                maxRetries: AiSdkMaxRetries,
+                onError: () => undefined,
+              })
 
-          for await (const chunk of stream.textStream) {
-            if (abortController.signal.aborted) break
-            if (!chunk) continue
+              for await (const chunk of stream.textStream) {
+                if (requestSignal.aborted) break
+                if (!chunk) continue
 
-            events.emitTextDelta(chunk)
-          }
+                events.emitTextDelta(chunk)
+              }
 
+              if (requestSignal.aborted) return
+
+              events.emitRuntime(ChatRuntimeEvents.done())
+            },
+            {
+              label: 'chat.pureTurn',
+              signal: abortController.signal,
+              timeoutMessage: '纯净聊天请求超时。',
+            }
+          )
+        } catch (error) {
           if (abortController.signal.aborted) return
 
-          events.emitRuntime(ChatRuntimeEvents.done())
-        } catch (error) {
-          const appError = AppError.from(error)
+          const appError = this.toPureChatAppError(error)
           this.log.error('pure chat stream failed', appError)
           events.emitRuntime(ChatRuntimeEvents.error(appError.message, appError.code))
           throw appError
+        } finally {
+          timers.dispose()
         }
       },
     })
+  }
+
+  private toPureChatAppError(error: unknown): AppError {
+    if (error instanceof Error && error.name === 'TimeoutError') {
+      return new AppError('TIMEOUT', error.message || '纯净聊天请求超时。', error)
+    }
+
+    return AppError.from(error)
   }
 }
 

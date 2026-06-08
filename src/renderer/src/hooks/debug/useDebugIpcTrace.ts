@@ -1,23 +1,23 @@
-import { useEffect, useState } from 'react'
+import { useSyncExternalStore } from 'react'
 
-import { getDebugIpcEvents, subscribeDebugIpcEvents, type DebugIpcTapEvent } from './debugIpcTap'
+import { getDebugIpcEvents, subscribeDebugTraceStore } from './debugTraceSessionStore'
+import type { DebugIpcTapEvent } from './debugIpcTap'
+
+function subscribe(listener: () => void): () => void {
+  return subscribeDebugTraceStore(listener)
+}
+
+function getSnapshot(sessionId?: LooseOptional<string>): DebugIpcTapEvent[] {
+  return getDebugIpcEvents(sessionId)
+}
 
 export function useDebugIpcTrace(
-  enabled: boolean,
+  _enabled: boolean,
   sessionId?: LooseOptional<string>
 ): DebugIpcTapEvent[] {
-  const [ipcEvents, setIpcEvents] = useState<DebugIpcTapEvent[]>(() =>
-    getDebugIpcEvents(sessionId)
+  return useSyncExternalStore(
+    subscribe,
+    () => getSnapshot(sessionId),
+    () => getSnapshot(sessionId)
   )
-
-  useEffect(() => {
-    if (!enabled) return undefined
-
-    setIpcEvents(getDebugIpcEvents(sessionId))
-    return subscribeDebugIpcEvents(() => {
-      setIpcEvents(getDebugIpcEvents(sessionId))
-    })
-  }, [enabled, sessionId])
-
-  return ipcEvents
 }

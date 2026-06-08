@@ -190,6 +190,8 @@ export function createSession(
     },
     trace: [],
     turnContexts: [],
+    debugNetworkTrace: [],
+    debugIpcTrace: [],
     executionGraph: null,
     workerThreads: [],
     checkpoints: createCheckpointTimeline(),

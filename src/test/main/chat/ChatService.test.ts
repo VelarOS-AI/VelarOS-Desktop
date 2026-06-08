@@ -61,6 +61,7 @@ function createWorkspacePayloadSnapshot(
 }
 
 function createChatService(overrides: {
+  executionCoordinator?: unknown
   workspacePayloadStore?: unknown
   sessionStateStore?: unknown
   configService?: unknown
@@ -68,7 +69,7 @@ function createChatService(overrides: {
 }): ChatService {
   return new ChatService(
     {} as any,
-    {} as any,
+    (overrides.executionCoordinator ?? {}) as any,
     {
       saveSessionPayloads: async () => undefined,
       saveSessionPayloadsSync: () => undefined,
@@ -90,6 +91,28 @@ function createChatService(overrides: {
     (overrides.serviceOptions ?? {}) as any
   )
 }
+
+test('handleSend starts chat execution without waiting for model stream completion', async () => {
+  const coordinatorStarted = createDeferred()
+  const releaseCoordinator = createDeferred()
+  const service = createChatService({
+    executionCoordinator: {
+      run: async () => {
+        coordinatorStarted.resolve()
+        await releaseCoordinator.promise
+      },
+    },
+  })
+
+  const sendPromise = service.handleSend({} as any, {} as any)
+  await coordinatorStarted.promise
+
+  const sendStateBeforeCoordinatorRelease = await observeFlushState(sendPromise)
+  releaseCoordinator.resolve()
+  await sendPromise
+
+  assert.equal(sendStateBeforeCoordinatorRelease, 'resolved')
+})
 
 test('flushPendingWrites waits for an in-flight workspace payload save', async () => {
   const started = createDeferred()

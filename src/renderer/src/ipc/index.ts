@@ -16,6 +16,7 @@ import {
 } from '@velaros/ipc'
 
 import { installDebugIpcInvokeTap } from '@hooks/debug/debugIpcTap'
+import { installDebugNetworkTrace } from '@hooks/debug/installDebugNetworkTrace'
 
 const rendererGlobalWindow = (globalThis as { window?: Window & { electron?: unknown } }).window
 
@@ -26,6 +27,7 @@ const rendererEvents = new IpcListener<IpcToolkitRendererEvents>()
 const packageInvoke = installDebugIpcInvokeTap(
   mainIpc.invoke.bind(mainIpc) as (channel: string, ...args: unknown[]) => Promise<unknown>
 )
+installDebugNetworkTrace()
 const packageOn = rendererEvents.on.bind(rendererEvents) as (
   channel: string,
   listener: (event: any, ...args: any[]) => void

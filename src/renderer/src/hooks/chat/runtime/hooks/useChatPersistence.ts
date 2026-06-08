@@ -29,6 +29,7 @@ import {
   buildPersistableSessionWorkspacePayloads,
   buildSessionWorkspacePayloadStateFingerprint,
 } from '../../state/session/chatSessionState'
+import { flushDebugTracePersistenceNow } from '@hooks/debug/debugTracePersistence'
 
 interface ChatStateRef {
   current: ChatState
@@ -105,6 +106,7 @@ export function useChatPersistence(
   // ── 组件 unmount 兜底 ────────────────────────────────────────────────────
   useEffect(
     () => () => {
+      flushDebugTracePersistenceNow()
       const current = stateRef.current
       const sessions = getPersistableChatSessionsForDisk(current.sessions)
       for (const session of sessions) {
@@ -124,6 +126,7 @@ export function useChatPersistence(
 
   const handleBeforeUnload = useMemoizedFn((): void => {
     flushPendingStreamTextLatest.current?.()
+    flushDebugTracePersistenceNow()
     const current = stateRef.current
     const sessions = getPersistableChatSessionsForDisk(current.sessions)
     for (const session of sessions) {

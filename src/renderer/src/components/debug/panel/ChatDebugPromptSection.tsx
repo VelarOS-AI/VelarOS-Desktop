@@ -14,14 +14,28 @@ interface ChatDebugPromptSectionProps {
   snapshot: Nullable<ChatTurnContextSnapshot>
 }
 
+function hasPromptPreviewContent(snapshot: ChatTurnContextSnapshot): boolean {
+  return (
+    !!snapshot.systemPrompt?.trim() ||
+    !!snapshot.roleLabel ||
+    !!snapshot.roleDescription ||
+    !!snapshot.roleSkillMarkdown ||
+    !!snapshot.devEnvironmentContext ||
+    !snapshot.promptSegments.isEmpty ||
+    !snapshot.skippedPromptSegments.isEmpty
+  )
+}
+
 export function ChatDebugPromptSection({ snapshot }: ChatDebugPromptSectionProps): ReactElement {
   const { t, locale } = useI18n()
 
-  if (!snapshot?.systemPrompt) return (
+  if (!snapshot || !hasPromptPreviewContent(snapshot)) {
+    return (
       <Paragraph spacing="none" className={styles.empty}>
-        —
+        {t('debug.noPromptPreview')}
       </Paragraph>
     )
+  }
 
   return (
     <section className={styles.systemPromptSection}>
@@ -119,7 +133,14 @@ export function ChatDebugPromptSection({ snapshot }: ChatDebugPromptSectionProps
         </section>
       )}
 
-      <pre className={styles.code}>{snapshot.systemPrompt}</pre>
+      {!!snapshot.systemPrompt?.trim() && (
+        <section className={styles.block}>
+          <Paragraph spacing="none" className={styles.blockTitle}>
+            {t('debug.sections.prompt')}
+          </Paragraph>
+          <pre className={styles.code}>{snapshot.systemPrompt}</pre>
+        </section>
+      )}
     </section>
   )
 }

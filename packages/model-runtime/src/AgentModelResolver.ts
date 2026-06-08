@@ -7,7 +7,6 @@ import { OllamaProviderId, resolveOllamaContextWindow } from '@velaros/core/cons
 import {
   AirJellyAutoFallbackContextWindow,
   AirJellyAutoModelId,
-  isAirJellyModelTierId,
   isOpenRouterCompatibleProvider,
   OpenRouterAutoModelId,
   OpenRouterFreeModelId,
@@ -300,10 +299,7 @@ class AgentModelResolver {
       fallbackModel,
       baseURL
     )
-    const runtimeModel =
-      providerId === 'airjelly' && isAirJellyModelTierId(fallbackModel)
-        ? fallbackModel
-        : (airJellyMetadata?.model ?? fallbackModel)
+    const runtimeModel = airJellyMetadata?.model ?? fallbackModel
     const contextWindow = airJellyMetadata?.contextWindow ?? this.resolveContextWindow(providerId)
     const runProfilePolicy = resolveRunProfilePolicyForRuntime({
       requested: runProfile ?? DefaultRunProfileSelectionId,
