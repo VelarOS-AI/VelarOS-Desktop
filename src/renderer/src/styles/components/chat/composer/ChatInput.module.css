@@ -430,7 +430,7 @@
 }
 
 .activePluginChip[data-plugin-id='web-search'] {
-  --composer-plugin-bg: var(--status-slate-soft);
+  --composer-plugin-bg: var(--chat-input-accent-blue-soft);
 }
 
 .activePluginChip[data-plugin-id='browser'] {

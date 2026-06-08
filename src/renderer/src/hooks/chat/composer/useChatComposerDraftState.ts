@@ -144,7 +144,7 @@ function createEmptyComposerDraftState(input: {
     runProfile: input.runProfile ?? DefaultRunProfileSelectionId,
     goalMode: pureChatMode ? false : isTrue(input.goalMode),
     pureChatMode,
-    webSearchEnabled: pureChatMode ? false : input.webSearchEnabled !== false,
+    webSearchEnabled: pureChatMode ? false : isTrue(input.webSearchEnabled),
     workspaceSandboxEnabled: isTrue(input.workspaceSandboxEnabled),
     selection: null,
     selectedSkillIds: [],

@@ -29,6 +29,10 @@ const ChatInputPath = resolve(
   TestDir,
   '../../../renderer/src/components/chat/composer/ChatInput.tsx'
 )
+const ChatInputStylesPath = resolve(
+  TestDir,
+  '../../../renderer/src/styles/components/chat/composer/ChatInput.module.css'
+)
 const BuildChatPageComposerControlPath = resolve(
   TestDir,
   '../../../renderer/src/features/chat/hooks/useChatPageComposerSurface/buildChatPageComposerControl.ts'
@@ -94,4 +98,22 @@ test('web search copy resolves in supported locales', () => {
       assert.notEqual(message.trim(), '')
     }
   }
+})
+
+test('session web search defaults to off', async () => {
+  const { DefaultSessionWebSearchEnabled } = await import(
+    '../../../../packages/core/src/constants/config'
+  )
+
+  assert.equal(DefaultSessionWebSearchEnabled, false)
+})
+
+test('web search chip uses blue composer accent token', () => {
+  const styles = readFileSync(ChatInputStylesPath, 'utf8')
+
+  assert.match(
+    styles,
+    /\.activePluginChip\[data-plugin-id='web-search'\][\s\S]*--composer-plugin-bg:\s*var\(--chat-input-accent-blue-soft\)/u
+  )
+  assert.doesNotMatch(styles, /data-plugin-id='web-search'[\s\S]*status-slate-soft/u)
 })

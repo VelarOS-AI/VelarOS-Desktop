@@ -51,7 +51,7 @@ function resolveChatSendRequestOptions(request: ChatSendRequest): ResolvedChatSe
       'ChatSendRequest.promptFeatures'
     ),
     workspaceSandboxEnabled: isTrue(request.workspaceSandboxEnabled),
-    webSearchEnabled: request.webSearchEnabled !== false,
+    webSearchEnabled: isTrue(request.webSearchEnabled),
     goalMode: isTrue(request.goalMode),
     pureChatMode: isTrue(request.pureChatMode),
   }

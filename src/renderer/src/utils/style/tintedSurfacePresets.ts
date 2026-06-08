@@ -86,8 +86,8 @@ export function resolveComposerChipTintedPreset(input: {
       }
     case 'web-search':
       return {
-        accent: TintedSurfaceAccentHex.slate,
-        background: TintedSurfaceBackgroundHex.slateSoft,
+        accent: TintedSurfaceAccentHex.blue,
+        background: TintedSurfaceBackgroundHex.blueSoft,
       }
     case 'browser':
       return {

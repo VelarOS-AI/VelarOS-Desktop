@@ -77,6 +77,13 @@ test('app sidebar colors stay close to the light Codex sidebar treatment', () =>
   assert.match(tokens, /--shell-sidebar-backdrop-filter\s*:\s*blur\(26px\)\s*saturate\(1\.12\)\s*;/u)
 })
 
+test('active sidebar session row uses shared active background token', () => {
+  const sidebarStyles = readCss(SidebarStylesPath)
+  const sessionItemActiveBlock = sliceCssBlock(sidebarStyles, '.sessionItemActive')
+
+  assert.match(sessionItemActiveBlock, /background:\s*var\(--shell-sidebar-active-bg\)/u)
+})
+
 test('narrow app shell overlays the sidebar instead of reserving layout space', () => {
   const appShellStyles = readCss(AppShellStylesPath)
   const narrowShellRules = sliceCssBlock(appShellStyles, '@media (max-width: 900px)')

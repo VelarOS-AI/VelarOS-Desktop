@@ -30,3 +30,22 @@ test('resolveChatSendRequestOptions preserves explicit goal mode', () => {
 
   assert.equal(resolved.goalMode, true)
 })
+
+test('resolveChatSendRequestOptions defaults web search off', () => {
+  const resolved = resolveChatSendRequestOptions({
+    sessionId: 'session-default-web-search',
+    messages: [],
+  })
+
+  assert.equal(resolved.webSearchEnabled, false)
+})
+
+test('resolveChatSendRequestOptions preserves explicit web search', () => {
+  const resolved = resolveChatSendRequestOptions({
+    sessionId: 'session-web-search',
+    messages: [],
+    webSearchEnabled: true,
+  })
+
+  assert.equal(resolved.webSearchEnabled, true)
+})
