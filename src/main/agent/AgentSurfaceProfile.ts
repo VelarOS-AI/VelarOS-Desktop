@@ -1,16 +1,18 @@
 import { getToolCategoriesForPromptFeatures } from '@velaros/core/constants/promptFeatures'
 import {
+  BrowserWorkspaceToolCategories,
   DefaultResidentToolCategories,
+  ProjectWorkspaceToolCategories,
+  SystemWorkspaceToolCategories,
   WorkspaceBundleMemberIds,
 } from '@velaros/core/constants/toolCategories'
-import { optionalWhenLazy } from '@velaros/core/utils/optionalWhen'
-
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
   ChatPromptFeatureId,
   ToolCategoryId,
 } from '@velaros/core/types'
+import { optionalWhenLazy } from '@velaros/core/utils/optionalWhen'
 
 /**
  * 智能体场景（Surface）配置与运行期策略。
@@ -83,6 +85,7 @@ interface ResolveAgentSurfaceInput {
 interface DeriveSurfaceRunPolicyInput {
   profile: AgentSurfaceProfile
   hasProjectWorkspace: boolean
+  browserModeActive?: boolean
   promptFeatures: readonly ChatPromptFeatureId[]
   previousApprovedCategories: readonly ToolCategoryId[]
   autoMemoryEnabled: boolean
@@ -105,7 +108,7 @@ interface ActivateToolCategoriesForTurnIntentInput {
 }
 
 const ChatLikeToolPolicy: AgentSurfaceToolPolicy = {
-  baseCategories: [...DefaultResidentToolCategories, 'system-control'],
+  baseCategories: [...DefaultResidentToolCategories],
   includeWorkspaceBundleWhenActive: true,
   includeMemoryWhenAutoEnabled: true,
   includePromptFeatureCategories: true,
@@ -303,6 +306,25 @@ function addActiveCategoryIfEnabled(
   }
 }
 
+function resolveActiveWorkspaceSpaceCategories(input: {
+  browserModeActive: boolean
+  hasProjectWorkspace: boolean
+  includeWorkspaceBundleWhenActive: boolean
+}): readonly ToolCategoryId[] {
+  if (!input.includeWorkspaceBundleWhenActive) return []
+  if (input.browserModeActive) return BrowserWorkspaceToolCategories
+  if (input.hasProjectWorkspace) return ProjectWorkspaceToolCategories
+
+  return SystemWorkspaceToolCategories
+}
+
+function filterPromptFeatureCategoriesForWorkspaceSpace(
+  categories: readonly ToolCategoryId[],
+  browserModeActive: boolean
+): ToolCategoryId[] {
+  return categories.filter((categoryId) => browserModeActive || categoryId !== 'browser')
+}
+
 function activateToolCategoriesForTurnIntent({
   activeCategories,
   enabledCategories,
@@ -329,6 +351,7 @@ function activateToolCategoriesForTurnIntent({
 function deriveAgentSurfaceRunPolicy({
   profile,
   hasProjectWorkspace,
+  browserModeActive = false,
   promptFeatures,
   previousApprovedCategories,
   autoMemoryEnabled,
@@ -338,6 +361,17 @@ function deriveAgentSurfaceRunPolicy({
     profile.memoryPolicy.allowAutoWrite && autoMemoryEnabled
   const initialPromptFeatures = profile.toolPolicy.includePromptFeatureCategories
     ? [...promptFeatures]
+    : []
+  const activeWorkspaceSpaceCategories = resolveActiveWorkspaceSpaceCategories({
+    browserModeActive,
+    hasProjectWorkspace,
+    includeWorkspaceBundleWhenActive: profile.toolPolicy.includeWorkspaceBundleWhenActive,
+  })
+  const promptFeatureCategories = profile.toolPolicy.includePromptFeatureCategories
+    ? filterPromptFeatureCategoriesForWorkspaceSpace(
+        getToolCategoriesForPromptFeatures(initialPromptFeatures),
+        browserModeActive
+      )
     : []
   // 跨轮次恢复用户已批准的工具类别（例如 office），但仍在场景白名单内。
   const restoredApprovedCategories = profile.toolPolicy.restoreApprovedCategories
@@ -349,15 +383,11 @@ function deriveAgentSurfaceRunPolicy({
   const initialToolCategories = uniqueToolCategories(
     [
       ...profile.toolPolicy.baseCategories,
-      ...(profile.toolPolicy.includeWorkspaceBundleWhenActive && hasProjectWorkspace
-        ? WorkspaceBundleMemberIds
-        : []),
+      ...activeWorkspaceSpaceCategories,
       ...(profile.toolPolicy.includeMemoryWhenAutoEnabled && memoryAutonomyEnabled
         ? (['memory'] as const)
         : []),
-      ...(profile.toolPolicy.includePromptFeatureCategories
-        ? getToolCategoriesForPromptFeatures(initialPromptFeatures)
-        : []),
+      ...promptFeatureCategories,
       ...restoredApprovedCategories,
     ].filter((categoryId) => isCategoryAllowed(categoryId, allowedCategories))
   )
@@ -365,17 +395,11 @@ function deriveAgentSurfaceRunPolicy({
   const initialActiveToolCategories = uniqueToolCategories(
     [
       ...profile.toolPolicy.baseCategories.filter(filterActiveWorkspaceCategories),
-      ...(profile.toolPolicy.includeWorkspaceBundleWhenActive && hasProjectWorkspace
-        ? (['workspace-inspect'] as const)
-        : []),
+      ...activeWorkspaceSpaceCategories.filter(filterActiveWorkspaceCategories),
       ...(profile.toolPolicy.includeMemoryWhenAutoEnabled && memoryAutonomyEnabled
         ? (['memory'] as const)
         : []),
-      ...(profile.toolPolicy.includePromptFeatureCategories
-        ? getToolCategoriesForPromptFeatures(initialPromptFeatures).filter(
-            filterActiveWorkspaceCategories
-          )
-        : []),
+      ...promptFeatureCategories.filter(filterActiveWorkspaceCategories),
     ].filter(
       (categoryId) =>
         isCategoryAllowed(categoryId, allowedCategories) &&
@@ -393,7 +417,8 @@ function deriveAgentSurfaceRunPolicy({
     shouldCollectCodingContext:
       profile.contextPolicy.includeCodingSignals &&
       profile.contextPolicy.includeWorkspaceSignals &&
-      hasProjectWorkspace,
+      hasProjectWorkspace &&
+      !browserModeActive,
   }
 }
 

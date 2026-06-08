@@ -1,5 +1,6 @@
 import type { BrowserSiteContext, WorkspaceRootEntry } from '@velaros/core/types'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
+
 import { formatBrowserAddressLabel } from '@utils/browser/browserAddress.utils'
 import type { MessageKey } from '@/i18n'
 
@@ -20,6 +21,7 @@ export interface WorkspaceSessionFlyoutWorkspaceState {
   activeRootEntry: Nullable<WorkspaceRootEntry>
   activeRootLabel: string
   activeBrowserSiteContext: Nullable<BrowserSiteContext>
+  isSystemWorkspaceActive: boolean
   browserSiteUrls: string[]
   error?: LooseOptional<string>
   isMutating: boolean

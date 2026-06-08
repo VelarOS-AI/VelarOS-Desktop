@@ -1,5 +1,4 @@
 import { CodingSessionTracker as RuntimeCodingSessionTracker } from '@velaros/agent-runtime'
-
 import type {
   ChatPromptFeatureId,
   RunProfileSelectionId,
@@ -25,6 +24,7 @@ interface DesktopCodingSessionTrackerOptions {
   activeToolCategories?: ToolCategoryId[]
   toolNameLeaseTurns?: number
   maxTurnPlanningSnapshots?: number
+  deniedToolCategories?: readonly ToolCategoryId[]
 }
 
 /** 桌面端编码会话追踪器：在 agent-runtime 基类之上注入桌面策略与工具分类映射。 */
@@ -48,6 +48,7 @@ class CodingSessionTracker extends RuntimeCodingSessionTracker {
         memoryAutonomyEnabled: options.memoryAutonomyEnabled,
         thinkingDepth: options.thinkingDepth,
         allowedToolCategories: options.allowedToolCategories,
+        deniedToolCategories: options.deniedToolCategories,
         toolSurfaceProfile: options.toolSurfaceProfile,
         runProfile: options.runProfile,
         activeToolCategories: options.activeToolCategories,

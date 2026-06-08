@@ -1,13 +1,17 @@
 import {
   BrowserRestrictedToolCategories,
+  BrowserWorkspaceToolCategories,
   isWorkspaceCategory,
+  ProjectWorkspaceToolCategories,
+  SystemWorkspaceToolCategories,
   WorkspaceBundleMemberIds,
+  WorkspaceToolCategories,
 } from '@velaros/core/constants/toolCategories'
 import type { ToolCategoryId } from '@velaros/core/types'
 
 import type { ToolCodingSessionApi } from '../../tools/ToolTypes'
 
-const BrowserToolCategoryId: ToolCategoryId = 'browser'
+const BrowserToolCategoryId: ToolCategoryId = BrowserWorkspaceToolCategories[0]!
 
 interface ToolCategoryModeSyncResult {
   enabledCategories: ToolCategoryId[]
@@ -40,9 +44,34 @@ function restoreProjectWorkspaceToolMode(
   ) return codingSession.enterProjectWorkspaceToolMode(reason)
   if (!canMutateToolCategories(codingSession)) return EmptyToolCategoryModeSyncResult
 
-  const disabledCategories = codingSession.disableToolCategories([BrowserToolCategoryId], reason)
+  const disabledCategories = codingSession.disableToolCategories(
+    [...BrowserWorkspaceToolCategories, ...SystemWorkspaceToolCategories],
+    reason
+  )
   const enabledCategories = codingSession.enableToolCategories(
     [...new Set(categoriesToEnable)],
+    reason
+  )
+
+  return {
+    enabledCategories,
+    disabledCategories,
+  }
+}
+
+function enterSystemWorkspaceToolMode(
+  codingSession: Partial<ToolCodingSessionApi>,
+  reason: string
+): ToolCategoryModeSyncResult {
+  if (codingSession.enterSystemWorkspaceToolMode) return codingSession.enterSystemWorkspaceToolMode(reason)
+  if (!canMutateToolCategories(codingSession)) return EmptyToolCategoryModeSyncResult
+
+  const disabledCategories = codingSession.disableToolCategories(
+    [...BrowserWorkspaceToolCategories, ...WorkspaceToolCategories],
+    reason
+  )
+  const enabledCategories = codingSession.enableToolCategories(
+    [...SystemWorkspaceToolCategories],
     reason
   )
 
@@ -84,8 +113,13 @@ function leaveBrowserToolMode(
   if (!canMutateToolCategories(codingSession)) return EmptyToolCategoryModeSyncResult
 
   const categoriesToEnable = input.hasProjectWorkspace
-    ? [...WorkspaceBundleMemberIds, ...(input.suspendedCategories ?? [])]
-    : (input.suspendedCategories ?? []).filter((categoryId) => !isWorkspaceCategory(categoryId))
+    ? [
+        ...ProjectWorkspaceToolCategories,
+        ...(input.suspendedCategories ?? []).filter((categoryId) => isWorkspaceCategory(categoryId)),
+      ]
+    : []
+
+  if (!input.hasProjectWorkspace) return enterSystemWorkspaceToolMode(codingSession, input.reason)
 
   return restoreProjectWorkspaceToolMode(
     codingSession,
@@ -97,6 +131,7 @@ function leaveBrowserToolMode(
 export {
   BrowserToolCategoryId,
   enterBrowserToolMode,
+  enterSystemWorkspaceToolMode,
   leaveBrowserToolMode,
   restoreProjectWorkspaceToolMode,
 }

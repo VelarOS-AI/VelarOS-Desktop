@@ -4,7 +4,6 @@ import type {
   RuntimeReminderScheduler,
   ToolAllocatorRequest,
 } from '@velaros/agent-runtime'
-
 import type {
   AutoVerificationMode,
   CapabilityAutoApprovalNotice,
@@ -125,6 +124,11 @@ export interface ToolCodingSessionApi {
   }
   /** 切回项目工作区：卸载 browser 分类并挂载 workspace bundle。 */
   enterProjectWorkspaceToolMode?: (reason?: string) => {
+    enabledCategories: ToolCategoryId[]
+    disabledCategories: ToolCategoryId[]
+  }
+  /** 切回系统工作区：卸载 browser/project 分类并挂载 system-control。 */
+  enterSystemWorkspaceToolMode?: (reason?: string) => {
     enabledCategories: ToolCategoryId[]
     disabledCategories: ToolCategoryId[]
   }

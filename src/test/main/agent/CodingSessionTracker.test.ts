@@ -10,9 +10,10 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import type { AutoVerificationMode, WorkspaceCommandResult } from '@velaros/core/types'
+
 import { CodingSessionTracker } from '../../../main/agent/CodingSessionTracker'
 import type { CodingSessionSnapshot } from '../../../main/tools/ToolTypes'
-import type { AutoVerificationMode, WorkspaceCommandResult } from '@velaros/core/types'
 
 function consumeFinishingReminder(
   tracker: CodingSessionTracker,
@@ -122,6 +123,38 @@ test('CodingSessionTracker tracks session-level tool category approvals', () => 
   assert.deepEqual(tracker.getSessionApprovedToolCategories?.(), ['office'])
 })
 
+test('CodingSessionTracker switches exclusively between system, project, and browser tool spaces', () => {
+  const tracker = new CodingSessionTracker(['general', 'system-control'])
+
+  assert.equal(tracker.hasToolCategoryAccess('system-control'), true)
+  assert.equal(tracker.hasToolCategoryAccess('workspace-inspect'), false)
+  assert.equal(tracker.hasToolCategoryAccess('browser'), false)
+
+  tracker.enterProjectWorkspaceToolMode('enter project workspace')
+
+  assert.equal(tracker.hasToolCategoryAccess('system-control'), false)
+  assert.equal(tracker.hasToolCategoryAccess('workspace-inspect'), true)
+  assert.equal(tracker.hasToolCategoryAccess('workspace-edit'), true)
+  assert.equal(tracker.hasToolCategoryAccess('workspace-execute'), true)
+  assert.equal(tracker.hasToolCategoryAccess('browser'), false)
+
+  tracker.enterBrowserToolMode('enter browser workspace')
+
+  assert.equal(tracker.hasToolCategoryAccess('system-control'), false)
+  assert.equal(tracker.hasToolCategoryAccess('workspace-inspect'), false)
+  assert.equal(tracker.hasToolCategoryAccess('workspace-edit'), false)
+  assert.equal(tracker.hasToolCategoryAccess('workspace-execute'), false)
+  assert.equal(tracker.hasToolCategoryAccess('browser'), true)
+
+  tracker.enterSystemWorkspaceToolMode('enter system workspace')
+
+  assert.equal(tracker.hasToolCategoryAccess('system-control'), true)
+  assert.equal(tracker.hasToolCategoryAccess('workspace-inspect'), false)
+  assert.equal(tracker.hasToolCategoryAccess('workspace-edit'), false)
+  assert.equal(tracker.hasToolCategoryAccess('workspace-execute'), false)
+  assert.equal(tracker.hasToolCategoryAccess('browser'), false)
+})
+
 test('CodingSessionTracker suspends local workspace categories while browser mode is active', () => {
   const tracker = new CodingSessionTracker([
     'general',
@@ -145,11 +178,11 @@ test('CodingSessionTracker suspends local workspace categories while browser mod
   assert.equal(tracker.hasToolCategoryAccess('workspace-inspect'), true)
   assert.equal(tracker.hasToolCategoryAccess('workspace-edit'), true)
   assert.equal(tracker.hasToolCategoryAccess('workspace-execute'), true)
-  assert.equal(tracker.hasToolCategoryAccess('system-control'), true)
+  assert.equal(tracker.hasToolCategoryAccess('system-control'), false)
   assert.equal(tracker.hasToolCategoryAccess('office'), true)
 })
 
-test('CodingSessionTracker does not restore workspace categories after browser mode when no project root exists', () => {
+test('CodingSessionTracker restores system workspace mode after browser mode when no project root exists', () => {
   const tracker = new CodingSessionTracker([
     'general',
     'system-control',

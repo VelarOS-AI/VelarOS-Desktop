@@ -8,10 +8,11 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import type { SessionPermissionApprovalMode } from '@velaros/core/types'
+
 import { CodingSessionTracker } from '../../../../main/agent/CodingSessionTracker'
 import { ToolContextBuilder } from '../../../../main/agent/context/ToolContext'
 import type { ToolExecutionApi } from '../../../../main/tools/ToolTypes'
-import type { SessionPermissionApprovalMode } from '@velaros/core/types'
 
 Reflect.set(globalThis, 'Log', {
   tag: (scope: string) => ({
@@ -204,7 +205,7 @@ test('browser context switches tool categories into and out of browser mode', as
   assert.equal(tracker.hasToolCategoryAccess('workspace-inspect'), true)
   assert.equal(tracker.hasToolCategoryAccess('workspace-edit'), true)
   assert.equal(tracker.hasToolCategoryAccess('workspace-execute'), true)
-  assert.equal(tracker.hasToolCategoryAccess('system-control'), true)
+  assert.equal(tracker.hasToolCategoryAccess('system-control'), false)
 })
 
 test('session full access auto-approves high-risk confirmations', async () => {

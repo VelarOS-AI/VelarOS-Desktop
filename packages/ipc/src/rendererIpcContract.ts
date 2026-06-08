@@ -495,6 +495,7 @@ export interface RendererIpcMethodTable {
     path: string,
     scope?: SystemWorkspaceRootScope
   ) => Promise<Result<SystemOverview>>
+  setSystemWorkspaceActive: (sessionId: string) => Promise<Result<SystemOverview>>
   getWorkspaceGitSummary: (sessionId: string) => Promise<Result<SystemWorkspaceGitSummary>>
   getWorkspaceGitSummaryAtPath: (
     sessionId: string,
@@ -631,6 +632,7 @@ export interface RendererIpcApi {
     | 'addWorkspaceRoot'
     | 'removeWorkspaceRoot'
     | 'setActiveWorkspaceRoot'
+    | 'setSystemWorkspaceActive'
     | 'enterBrowserSite'
     | 'leaveBrowserSite'
     | 'onBrowserSiteChanged'

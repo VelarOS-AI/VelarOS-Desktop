@@ -64,6 +64,11 @@ class WorkspaceSessions {
       : this.workspaceRootService.setActiveRoot(sessionId, path)
   }
 
+  /** 切回系统工作区；系统根保持隐藏，不写入 workspaceRoots。 */
+  public setSystemWorkspaceActive(sessionId: string): WorkspaceRootEntry[] {
+    return this.workspaceRootService.setSystemWorkspaceActive(sessionId)
+  }
+
   /** 删除 session 关联的 root 和浏览器站点上下文。 */
   public async deleteSession(sessionId: string): Promise<void> {
     await this.workspaceRootService.deleteSession(sessionId)

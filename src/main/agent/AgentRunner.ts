@@ -15,22 +15,21 @@ import {
   DefaultExecutionWallClockDeadlineMs,
   GoalExecutionWallClockDeadlineMs,
 } from '@velaros/core/constants/subAgent'
+import { AppError } from '@velaros/core/error'
 import type { ChatPromptFeatureId } from '@velaros/core/types'
+import type { ToolCategoryId } from '@velaros/core/types'
+import { ChatRuntimeEvents } from '@velaros/core/types'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
 
-import { AppError } from '@velaros/core/error'
-import type { ToolCategoryId } from '@velaros/core/types'
-import { ChatRuntimeEvents } from '@velaros/core/types'
-
 import type { ConfigService } from '../config/Service'
-import type { ChatStateStore } from '../storage/chat/StateStore'
 import type { DevWorkbenchDomainService } from '../execution/devWorkbench/Domain'
 import type { ExecutionEventBus } from '../execution/Events'
 import {
   type HostExecutionSandbox,
   HostExecutionSandboxService,
 } from '../execution/sandbox'
+import type { ChatStateStore } from '../storage/chat/StateStore'
 import type { SystemDomainService } from '../system/domain/Service'
 import type { ToolRegistry } from '../tools/ToolRegistry'
 import type {
@@ -245,6 +244,7 @@ class AgentRunner {
       const surfaceRunPolicy = AgentSurfaceRegistry.deriveRunPolicy({
         profile: surfaceProfile,
         hasProjectWorkspace,
+        browserModeActive,
         promptFeatures: requestedPromptFeatures,
         previousApprovedCategories: (previousApprovedCategories ? [...previousApprovedCategories] : [])
           .filter((categoryId) => webSearchEnabled || categoryId !== 'web'),
@@ -608,11 +608,14 @@ class AgentRunner {
     promptFeatures?: readonly ChatPromptFeatureId[]
     browserModeActive: boolean
   }): ChatPromptFeatureId[] {
+    const requestedPromptFeatures = args.browserModeActive
+      ? (args.promptFeatures ?? [])
+      : (args.promptFeatures ?? []).filter((featureId) => featureId !== BrowserPromptFeatureId)
     const runtimePromptFeatures: ChatPromptFeatureId[] = args.browserModeActive
       ? [BrowserPromptFeatureId]
       : []
 
-    return normalizePromptFeatures([...(args.promptFeatures ?? []), ...runtimePromptFeatures])
+    return normalizePromptFeatures([...requestedPromptFeatures, ...runtimePromptFeatures])
   }
 
   // ─── 子智能体：query 模式（ctx.query 调用） ─────────────────────────────────

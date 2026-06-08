@@ -1,9 +1,6 @@
 import { useMemo } from 'react'
-import { isProjectWorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
 
-import { useSessionWorkspace } from '@hooks/workspace/useSessionWorkspace'
-import { useWorkspaceSessionRootSwitcher } from '@hooks/workspace/useWorkspaceSessionRootSwitcher'
-import { useI18n } from '@/i18n'
+import { isProjectWorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
 
 import {
   getBrowserWorkspaceLabel,
@@ -13,6 +10,9 @@ import {
   type WorkspaceSessionControlProps,
   type WorkspaceSessionFlyoutWorkspaceState,
 } from '@components/business/workspace/workspaceSessionControl.shared'
+import { useSessionWorkspace } from '@hooks/workspace/useSessionWorkspace'
+import { useWorkspaceSessionRootSwitcher } from '@hooks/workspace/useWorkspaceSessionRootSwitcher'
+import { useI18n } from '@/i18n'
 
 export interface UseWorkspaceSessionControlViewModelOptions {
   sessionId: string
@@ -29,6 +29,7 @@ export interface UseWorkspaceSessionControlViewModelResult {
   shouldRenderAddOnly: boolean
   pickAndAddRoot: () => Promise<void>
   enterBrowserSite: (url: string) => Promise<void>
+  setSystemWorkspaceActive: () => Promise<void>
   selectWorkspaceRootAndLeaveBrowserSite: (path: string) => Promise<void>
 }
 
@@ -47,6 +48,7 @@ export function useWorkspaceSessionControlViewModel({
     error,
     pickAndAddRoot,
     setActiveRoot,
+    setSystemWorkspaceActive,
     enterBrowserSite,
     leaveBrowserSite,
   } = useSessionWorkspace(sessionId, refreshKey)
@@ -62,15 +64,17 @@ export function useWorkspaceSessionControlViewModel({
   ])
 
   const activeRootEntry = toNullable(workspaceRoots.find((root) => root.active))
+  const isSystemWorkspaceActive = !browserSiteContext && !activeRootEntry
   const activeRootLabel = browserSiteContext
     ? getBrowserWorkspaceLabel(browserSiteContext.url)
     : activeRootEntry
       ? getWorkspaceRootDisplayName(activeRootEntry)
-      : t('workspace.select')
+      : t('workspace.systemRoot')
   const flyoutWorkspace = useMemo<WorkspaceSessionFlyoutWorkspaceState>(
     () => ({
       activeRootEntry,
       activeBrowserSiteContext: browserSiteContext,
+      isSystemWorkspaceActive,
       activeRootLabel,
       browserSiteUrls,
       error,
@@ -81,6 +85,7 @@ export function useWorkspaceSessionControlViewModel({
       activeRootEntry,
       activeRootLabel,
       browserSiteContext,
+      isSystemWorkspaceActive,
       browserSiteUrls,
       error,
       isMutating,
@@ -110,6 +115,7 @@ export function useWorkspaceSessionControlViewModel({
     shouldRenderAddOnly,
     pickAndAddRoot,
     enterBrowserSite,
+    setSystemWorkspaceActive,
     selectWorkspaceRootAndLeaveBrowserSite,
   }
 }

@@ -1,9 +1,10 @@
-import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { CaretDownIcon } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils/style/style.utils'
 import type { ReactElement } from 'react'
 
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+
 import { useWorkspaceSessionControlViewModel } from '@hooks/workspace/useWorkspaceSessionControlViewModel'
+import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
 import {
@@ -95,6 +96,7 @@ export function WorkspaceSessionControl({
     shouldRenderAddOnly,
     pickAndAddRoot,
     enterBrowserSite,
+    setSystemWorkspaceActive,
     selectWorkspaceRootAndLeaveBrowserSite,
   } = useWorkspaceSessionControlViewModel({
     sessionId,
@@ -130,6 +132,10 @@ export function WorkspaceSessionControl({
           onSelectBrowserSite={(url) => {
             if (readOnly) return
             void enterBrowserSite(url)
+          }}
+          onSelectSystemWorkspace={() => {
+            if (readOnly) return
+            void setSystemWorkspaceActive()
           }}
         />
 

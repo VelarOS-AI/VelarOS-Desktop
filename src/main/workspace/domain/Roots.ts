@@ -3,11 +3,11 @@ import { existsSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { isAbsolute, resolve, sep } from 'node:path'
 
+import { WorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
 import {
   WorkspaceInternalDirectoryNameSet,
   WorkspaceInternalEntryNameSet,
 } from '@velaros/core/constants/workspaceVisibility'
-import { WorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import type { BrowserSiteContext, WorkspaceRootEntry } from '@velaros/core/types'
 import { getRelativePathInsideRoot, isPathInsideRoot } from '@velaros/core/utils/PathContainmentHelper'
@@ -496,6 +496,20 @@ class WorkspaceRootService {
     this.assertRootPathIsSelectable(state, resolvedPath)
     state.roots = this.mergeRoots(state.roots, resolvedPath)
     state.activeRoot = resolvedPath
+    state.browserSiteContext = null
+    const roots = this.listRoots(sessionId)
+    this.notifyWorkspaceRootsChanged()
+    return roots
+  }
+
+  /** 切回系统工作区：系统工作区是隐藏 shared space，不进入公开 roots 列表。 */
+  public setSystemWorkspaceActive(sessionId: string): WorkspaceRootEntry[] {
+    const state = this.ensureSessionState(sessionId)
+    if (isPresent(state.branchManagedRoot)) {
+      this.revokeManagedRootAuthorization(state, resolve(state.branchManagedRoot))
+    }
+    state.branchManagedRoot = null
+    state.activeRoot = null
     state.browserSiteContext = null
     const roots = this.listRoots(sessionId)
     this.notifyWorkspaceRootsChanged()

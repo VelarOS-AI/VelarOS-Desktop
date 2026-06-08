@@ -198,6 +198,11 @@ class SystemDomainService {
     return this.workspaceSessions.setActiveWorkspaceRoot(sessionId, path, scope)
   }
 
+  /** 切回系统工作区；隐藏系统根只作为当前空间，不暴露为项目 root。 */
+  public setSystemWorkspaceActive(sessionId: string): WorkspaceRootEntry[] {
+    return this.workspaceSessions.setSystemWorkspaceActive(sessionId)
+  }
+
   /** 删除 session 相关的工作区状态。 */
   public async deleteSession(sessionId: string): Promise<void> {
     await this.workspaceSessions.deleteSession(sessionId)

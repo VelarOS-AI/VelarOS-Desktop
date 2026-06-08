@@ -420,6 +420,14 @@ class SystemService {
     return this.systemDomainService.getOverview(request.sessionId)
   }
 
+  public async setSystemWorkspaceActive(sessionId: string): Promise<SystemOverview> {
+    if (this.workspaceRootService.isBrowserModeActive(sessionId)) {
+      await this.browserService.leaveBrowserSite(sessionId)
+    }
+    this.systemDomainService.setSystemWorkspaceActive(sessionId)
+    return this.systemDomainService.getOverview(sessionId)
+  }
+
   public async getWorkspaceGitSummary(sessionId: string): Promise<SystemWorkspaceGitSummary> {
     // Git 相关逻辑下沉到 workspaceGitService，SystemService 保持薄门面。
     return this.workspaceGitService.getWorkspaceGitSummary(sessionId)

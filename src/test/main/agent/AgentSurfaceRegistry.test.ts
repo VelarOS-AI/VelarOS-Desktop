@@ -50,25 +50,24 @@ test('chat surface preserves aggregate default behavior', () => {
   const runPolicy = AgentSurfaceRegistry.deriveRunPolicy({
     profile,
     hasProjectWorkspace: true,
+    browserModeActive: false,
     promptFeatures: ['browser'],
     previousApprovedCategories: ['office'],
     autoMemoryEnabled: true,
   })
 
   assert.ok(runPolicy.initialToolCategories.includes('general'))
-  assert.ok(runPolicy.initialToolCategories.includes('system-control'))
+  assert.equal(runPolicy.initialToolCategories.includes('system-control'), false)
   assert.ok(runPolicy.initialToolCategories.includes('workspace-inspect'))
   assert.ok(runPolicy.initialToolCategories.includes('workspace-edit'))
   assert.ok(runPolicy.initialToolCategories.includes('workspace-execute'))
   assert.ok(runPolicy.initialToolCategories.includes('memory'))
-  assert.ok(runPolicy.initialToolCategories.includes('browser'))
+  assert.equal(runPolicy.initialToolCategories.includes('browser'), false)
   assert.ok(runPolicy.initialToolCategories.includes('office'))
   assert.deepEqual(runPolicy.initialActiveToolCategories, [
     'general',
-    'system-control',
     'workspace-inspect',
     'memory',
-    'browser',
   ])
   assert.deepEqual(runPolicy.initialPromptFeatures, ['browser'])
   assert.deepEqual(runPolicy.restoredApprovedCategories, ['office'])
@@ -76,16 +75,50 @@ test('chat surface preserves aggregate default behavior', () => {
   assert.equal(runPolicy.shouldCollectCodingContext, true)
 })
 
+test('chat surface defaults to the system workspace when no project workspace is active', () => {
+  const profile = AgentSurfaceRegistry.resolve({ agentSurfaceId: 'chat' })
+  const runPolicy = AgentSurfaceRegistry.deriveRunPolicy({
+    profile,
+    hasProjectWorkspace: false,
+    browserModeActive: false,
+    promptFeatures: ['browser'],
+    previousApprovedCategories: [],
+    autoMemoryEnabled: false,
+  })
+
+  assert.deepEqual(runPolicy.initialToolCategories, ['general', 'system-control'])
+  assert.deepEqual(runPolicy.initialActiveToolCategories, ['general', 'system-control'])
+  assert.equal(runPolicy.shouldCollectCodingContext, false)
+})
+
+test('chat surface opens browser tools only while browser workspace is active', () => {
+  const profile = AgentSurfaceRegistry.resolve({ agentSurfaceId: 'chat' })
+  const runPolicy = AgentSurfaceRegistry.deriveRunPolicy({
+    profile,
+    hasProjectWorkspace: false,
+    browserModeActive: true,
+    promptFeatures: ['browser'],
+    previousApprovedCategories: [],
+    autoMemoryEnabled: false,
+  })
+
+  assert.deepEqual(runPolicy.initialToolCategories, ['general', 'browser'])
+  assert.deepEqual(runPolicy.initialActiveToolCategories, ['general', 'browser'])
+  assert.equal(runPolicy.shouldCollectCodingContext, false)
+})
+
 test('chat and dev workbench surfaces derive identical initial tool policy', () => {
   const cases = [
     {
       hasProjectWorkspace: false,
+      browserModeActive: false,
       promptFeatures: [],
       previousApprovedCategories: [],
       autoMemoryEnabled: false,
     },
     {
       hasProjectWorkspace: true,
+      browserModeActive: false,
       promptFeatures: ['browser'],
       previousApprovedCategories: ['office'],
       autoMemoryEnabled: true,
@@ -107,8 +140,14 @@ test('chat and dev workbench surfaces derive identical initial tool policy', () 
       devRunPolicy.initialActiveToolCategories,
       chatRunPolicy.initialActiveToolCategories
     )
-    assert.ok(devRunPolicy.initialToolCategories.includes('system-control'))
-    assert.ok(devRunPolicy.initialActiveToolCategories.includes('system-control'))
+    assert.equal(
+      devRunPolicy.initialToolCategories.includes('system-control'),
+      !input.hasProjectWorkspace && !input.browserModeActive
+    )
+    assert.equal(
+      devRunPolicy.initialActiveToolCategories.includes('system-control'),
+      !input.hasProjectWorkspace && !input.browserModeActive
+    )
   }
 })
 

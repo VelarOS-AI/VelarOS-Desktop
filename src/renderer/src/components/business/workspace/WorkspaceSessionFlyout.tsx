@@ -1,13 +1,14 @@
+import { type ComponentPropsWithoutRef, type ReactElement, type ReactNode, useState } from 'react'
+import { CaretDownIcon, CaretRightIcon, CheckIcon } from '@phosphor-icons/react'
+
+import { isProjectWorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { HoverRevealRow } from '@velaros/ui/primitives/layout/HoverRevealRow'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
-import { type ComponentPropsWithoutRef, type ReactElement, type ReactNode, useState } from 'react'
-import { CaretDownIcon, CaretRightIcon, CheckIcon } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils/style/style.utils'
-import { isProjectWorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
 
 import { areBrowserSiteUrlsEquivalent } from '@utils/browser/browserAddress.utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
 import {
@@ -42,6 +43,7 @@ interface WorkspaceSessionFlyoutProps {
   readOnly?: boolean
   variant?: WorkspaceSessionControlVariant
   workspace: WorkspaceSessionFlyoutWorkspaceState
+  onSelectSystemWorkspace: () => void
   onSelectRoot: (path: string) => void
   onSelectBrowserSite: (url: string) => void
 }
@@ -50,6 +52,7 @@ export function WorkspaceSessionFlyout({
   readOnly = false,
   variant = 'default',
   workspace,
+  onSelectSystemWorkspace,
   onSelectRoot,
   onSelectBrowserSite,
 }: WorkspaceSessionFlyoutProps): ReactElement {
@@ -62,15 +65,16 @@ export function WorkspaceSessionFlyout({
     activeRootLabel,
     browserSiteUrls,
     error,
+    isSystemWorkspaceActive,
     isMutating,
     workspaceRoots,
   } = workspace
   const projectRoots = workspaceRoots.filter((root) => isProjectWorkspaceRootSource(root.source))
   const hasProjectRoots = !projectRoots.isEmpty
   const hasBrowserSiteUrls = !browserSiteUrls.isEmpty
-  const shouldShowEmptyState = !hasProjectRoots && !hasBrowserSiteUrls
+  const shouldShowEmptyState = false
   const isBrowserModeActive = !!activeBrowserSiteContext
-  const workspaceItemCount = projectRoots.length + browserSiteUrls.length
+  const workspaceItemCount = 1 + projectRoots.length + browserSiteUrls.length
   const shouldUseGroupedLayout = workspaceItemCount > FlatWorkspaceMenuMaxItems
   const activeDetailKind: Nullable<WorkspaceDetailKind> = activeBrowserSiteContext
     ? 'browser'
@@ -95,7 +99,7 @@ export function WorkspaceSessionFlyout({
     setOpen(nextOpen)
     setSelectedDetailKind(nextOpen && shouldUseGroupedLayout ? activeDetailKind : null)
   }
-  const shouldShowTriggerLabel = !!activeBrowserSiteContext || !!activeRootEntry
+  const shouldShowTriggerLabel = !!activeBrowserSiteContext || !!activeRootEntry || isSystemWorkspaceActive
   const triggerDisplayLabel = activeRootLabel
 
   const trigger = (anchorProps?: ComponentPropsWithoutRef<'button'>): ReactElement => (
@@ -114,6 +118,11 @@ export function WorkspaceSessionFlyout({
       {!!activeBrowserSiteContext && (
         <span className={`${styles.sourceTag} ${styles.sourceTagBrowser}`}>
           {t('workspace.browserSite')}
+        </span>
+      )}
+      {isSystemWorkspaceActive && (
+        <span className={`${styles.sourceTag} ${styles.sourceTagSession}`}>
+          {t('workspace.systemRoot')}
         </span>
       )}
       {!activeBrowserSiteContext && !!activeRootEntry && (
@@ -157,6 +166,52 @@ export function WorkspaceSessionFlyout({
 
   const renderFlatWorkspaceItems = (menu: BusinessCascadingMenuRenderProps): ReactNode => (
     <>
+      <HoverRevealRow<HTMLButtonElement>
+        disabled={isMutating}
+        revealClassName={styles.workspaceHoverPreview}
+        reveal={renderWorkspaceRevealContent({
+          label: t('workspace.systemRoot'),
+          selected: isSystemWorkspaceActive,
+          sourceClassName: styles.sourceTagSession,
+          sourceLabel: t('workspace.systemRoot'),
+        })}
+      >
+        {(hoverRevealProps) => (
+          <Button
+            {...menu.getLeafItemProps<HTMLButtonElement>({
+              className: `${menu.classes.item} ${styles.menuItemButton}`,
+              role: 'menuitem',
+            })}
+            {...hoverRevealProps}
+            variant="ghost"
+            size="sm"
+            data-selected={optionalWhenLazy(isSystemWorkspaceActive, () => 'true')}
+            aria-current={optionalWhenLazy(isSystemWorkspaceActive, () => 'true')}
+            aria-disabled={isSystemWorkspaceActive}
+            disabled={isMutating}
+            title={t('workspace.systemRoot')}
+            onClick={() => {
+              if (isSystemWorkspaceActive) return
+
+              menu.close()
+              onSelectSystemWorkspace()
+            }}
+          >
+            <span className={`${menu.classes.itemLabel} ${styles.menuItemLabel}`}>
+              {t('workspace.systemRoot')}
+            </span>
+            <span
+              className={`${styles.sourceTag} ${styles.sourceTagSession} ${styles.menuSourceTag}`}
+            >
+              {t('workspace.systemRoot')}
+            </span>
+            {isSystemWorkspaceActive && (
+              <BusinessCascadingMenuSelectedIndicator menu={menu} size={12} />
+            )}
+          </Button>
+        )}
+      </HoverRevealRow>
+
       {projectRoots.map((root) => {
         const selected = !isBrowserModeActive && root.active
         const label = getWorkspaceRootDisplayName(root)
@@ -327,6 +382,30 @@ export function WorkspaceSessionFlyout({
       {(menu) => (
         <>
           <div {...menu.getPrimaryPanelProps({ role: 'menu' })}>
+            <Button
+              variant="ghost"
+              size="sm"
+              {...menu.getLeafItemProps<HTMLButtonElement>({
+                className: `${menu.classes.item} ${styles.menuItemButton}`,
+                role: 'menuitem',
+              })}
+              data-selected={optionalWhenLazy(isSystemWorkspaceActive, () => 'true')}
+              aria-current={optionalWhenLazy(isSystemWorkspaceActive, () => 'true')}
+              aria-disabled={isSystemWorkspaceActive}
+              disabled={isMutating}
+              onClick={() => {
+                if (isSystemWorkspaceActive) return
+
+                menu.close()
+                onSelectSystemWorkspace()
+              }}
+            >
+              <span className={menu.classes.itemLabel}>{t('workspace.systemRoot')}</span>
+              {isSystemWorkspaceActive && (
+                <BusinessCascadingMenuSelectedIndicator menu={menu} size={12} />
+              )}
+            </Button>
+
             {hasProjectRoots && (
               <Button
                 variant="ghost"

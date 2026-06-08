@@ -40,7 +40,7 @@ class SoloProfile {
       workflowTypes: ['system-task'],
       responsibilities: [
         '直接使用当前系统已开放的工具能力完成任务；复杂独立子任务可通过 dispatch_agent 按需派发。',
-        '进入 browser mode 后只保留 browser 与安全的 system 能力；项目工作区读写执行需要退出 browser mode 或交给项目线程。',
+        '系统、项目与浏览器工作空间互斥；进入 browser mode 后只保留 browser 能力，跨空间任务应先切换重心或派发子 Agent。',
         '在无法执行时明确说明真实限制，并给出最直接的下一步方案。',
       ],
       expectedOutputKind: 'task-result',

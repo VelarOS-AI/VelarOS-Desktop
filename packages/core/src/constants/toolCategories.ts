@@ -174,9 +174,14 @@ const WorkspaceToolCategories: ToolCategoryId[] = [
   'code-intelligence',
 ]
 
+/** 三套并列工作空间的默认工具类别。 */
+const SystemWorkspaceToolCategories: ToolCategoryId[] = ['system-control']
+const BrowserWorkspaceToolCategories: ToolCategoryId[] = ['browser']
+const ProjectWorkspaceToolCategories: ToolCategoryId[] = [...WorkspaceBundleMemberIds]
+
 /** Browser site 模式下默认隔离的类别，保持 Workspace、Browser、System 三域互斥。 */
 const BrowserRestrictedToolCategories: ToolCategoryId[] = [
-  'system-control',
+  ...SystemWorkspaceToolCategories,
   ...WorkspaceToolCategories,
 ]
 
@@ -254,6 +259,7 @@ function isBrowserRestrictedCategory(categoryId: ToolCategoryId): boolean {
 export {
   AllToolCategories,
   BrowserRestrictedToolCategories,
+  BrowserWorkspaceToolCategories,
   collapseWorkspaceBundleInCategoryList,
   DefaultLoadableToolCategories,
   DefaultOpenToolCategories,
@@ -262,6 +268,8 @@ export {
   isBrowserRestrictedCategory,
   isWorkspaceBundleMemberCategory,
   isWorkspaceCategory,
+  ProjectWorkspaceToolCategories,
+  SystemWorkspaceToolCategories,
   ToolCategoryDefinitions,
   ToolCategoryDomainValues,
   ToolOsStateValues,

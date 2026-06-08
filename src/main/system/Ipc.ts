@@ -395,6 +395,14 @@ class SystemIpc extends IpcEndpoint {
       (event, request: SystemWorkspaceRootMutationRequest): SystemOverview =>
         this.systemService.setActiveWorkspaceRoot(withResolvedSystemSession(event, request))
     )
+
+    this.handleResult(
+      IpcChannel.System_SetSystemWorkspaceActive,
+      (event, request?: SystemSessionRequest): Promise<SystemOverview> =>
+        this.systemService.setSystemWorkspaceActive(
+          withResolvedSystemSession(event, request).sessionId
+        )
+    )
   }
 
   private registerGitIpc(): void {

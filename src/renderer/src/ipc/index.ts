@@ -302,6 +302,8 @@ export const rendererIpc = {
         path,
         scope: toOptional(scope),
       }),
+    setSystemWorkspaceActive: (sessionId) =>
+      invokeIpc(IpcChannel.System_SetSystemWorkspaceActive, { sessionId }),
     enterBrowserSite: (sessionId, url) =>
       invokeIpc(IpcChannel.System_EnterBrowserSite, { sessionId, url }),
     leaveBrowserSite: (sessionId) => invokeIpc(IpcChannel.System_LeaveBrowserSite, { sessionId }),

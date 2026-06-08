@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type { SystemOverview } from '@velaros/core/types'
+
 import {
   useEventListener,
   useLatest,
@@ -31,6 +32,7 @@ interface UseSessionWorkspaceResult {
   addRoot: (path: string) => Promise<void>
   pickAndAddRoot: () => Promise<void>
   setActiveRoot: (path: string) => Promise<void>
+  setSystemWorkspaceActive: () => Promise<void>
   enterBrowserSite: (url: string) => Promise<void>
   leaveBrowserSite: () => Promise<void>
 }
@@ -164,6 +166,21 @@ export function useSessionWorkspace(
     [mutateWorkspaceOverview, sessionId]
   )
 
+  const setSystemWorkspaceActive = useCallback(async (): Promise<void> => {
+    await mutateWorkspaceOverview(async (): Promise<void> => {
+      const owningSessionId = sessionId
+
+      const nextOverview = Result.unwrap(
+        await rendererIpc.workspace.setSystemWorkspaceActive(owningSessionId)
+      )
+
+      if (sessionIdRef.current !== owningSessionId) return
+
+      setPersistedWorkspace(persistSessionWorkspaceOverview(owningSessionId, nextOverview))
+      setOverview(nextOverview)
+    })
+  }, [mutateWorkspaceOverview, sessionId])
+
   const leaveBrowserSite = useCallback(async (): Promise<void> => {
     await mutateWorkspaceOverview(
       async (): Promise<void> => {
@@ -215,6 +232,7 @@ export function useSessionWorkspace(
     addRoot,
     pickAndAddRoot,
     setActiveRoot,
+    setSystemWorkspaceActive,
     enterBrowserSite,
     leaveBrowserSite,
   }

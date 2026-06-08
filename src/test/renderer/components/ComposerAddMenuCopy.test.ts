@@ -13,18 +13,31 @@ import { fileURLToPath } from 'node:url'
 
 import { test } from 'bun:test'
 
+import type { AppLocale } from '@velaros/core/types'
+
 import type { MessageKey } from '../../../renderer/src/i18n'
 import { readMessage } from '../../../renderer/src/i18n/core/i18n.shared'
-import type { AppLocale } from '@velaros/core/types'
 
 const TestDir = dirname(fileURLToPath(import.meta.url))
 const ComposerAddMenuPrimaryPanelPath = resolve(
   TestDir,
   '../../../renderer/src/components/chat/composer/addMenu/ComposerAddMenuPrimaryPanel.tsx'
 )
+const WorkspaceSessionControlViewModelPath = resolve(
+  TestDir,
+  '../../../renderer/src/hooks/workspace/useWorkspaceSessionControlViewModel.ts'
+)
+const WorkspaceSessionFlyoutPath = resolve(
+  TestDir,
+  '../../../renderer/src/components/business/workspace/WorkspaceSessionFlyout.tsx'
+)
 
 function readComposerAddMenuPrimaryPanelSource(): string {
   return readFileSync(ComposerAddMenuPrimaryPanelPath, 'utf8')
+}
+
+function readRendererSource(path: string): string {
+  return readFileSync(path, 'utf8')
 }
 
 const HelpHintKeys = [
@@ -101,4 +114,16 @@ test('composer permission mode copy uses standard permission wording', () => {
 test('workspace source copy names the hidden root as the system workspace', () => {
   assert.equal(readMessage('zh-CN', 'workspace.systemRoot'), '系统工作区')
   assert.equal(readMessage('en-US', 'workspace.systemRoot'), 'System workspace')
+})
+
+test('workspace session control presents the system workspace instead of an empty state by default', () => {
+  const viewModelSource = readRendererSource(WorkspaceSessionControlViewModelPath)
+  const flyoutSource = readRendererSource(WorkspaceSessionFlyoutPath)
+
+  assert.match(viewModelSource, /t\('workspace\.systemRoot'\)/u)
+  assert.match(flyoutSource, /systemRoot/u)
+  assert.doesNotMatch(
+    flyoutSource,
+    /const shouldShowEmptyState = !hasProjectRoots && !hasBrowserSiteUrls/u
+  )
 })

@@ -648,6 +648,10 @@ export type IpcRequestContracts = {
     SystemWorkspaceRootMutationRequest,
     Result<SystemOverview>
   >
+  [IpcChannel.System_SetSystemWorkspaceActive]: IpcRequestContract<
+    SystemSessionRequest,
+    Result<SystemOverview>
+  >
   [IpcChannel.System_GetWorkspaceGitSummary]: IpcRequestContract<
     SystemSessionRequest,
     Result<SystemWorkspaceGitSummary>
