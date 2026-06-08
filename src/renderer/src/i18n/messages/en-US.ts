@@ -2714,6 +2714,12 @@ export const enUSMessages = {
       browser_extract_table: 'Extract table',
       browser_extract_list: 'Extract list',
       browser_paginate_extract: 'Paginated extract',
+      browser_extract_page_content: 'Extract page content',
+      browser_export_page: 'Export page content',
+      browser_capture_region: 'Capture region',
+      browser_fetch_resource: 'Fetch page resource',
+      browser_list_media_sources: 'List media sources',
+      browser_list_page_resources: 'List page resources',
       browser_list_files: 'Browser files',
       browser_list_artifacts: 'Browser artifacts',
       browser_read_file: 'Read browser file',
@@ -2924,6 +2930,15 @@ export const enUSMessages = {
       browser_extract_list: 'Extract list data from the current page.',
       browser_paginate_extract:
         'Page through repeated structured data and extract it from the current page.',
+      browser_extract_page_content:
+        'Extract visible page text and save as plain, markdown, or HTML.',
+      browser_export_page:
+        'Unified export: text, screenshot, region, PDF, media list, table, or snapshot.',
+      browser_capture_region: 'Capture a PNG screenshot of a DOM region or page rectangle.',
+      browser_fetch_resource:
+        'Download an http(s) media resource into the browser workspace downloads/ folder.',
+      browser_list_media_sources: 'List image, video, and audio URLs on the current page.',
+      browser_list_page_resources: 'Enumerate links, iframes, and media resource overview.',
       browser_list_files: 'List files in the current site browser workspace.',
       browser_list_artifacts: 'List artifacts in the current site browser workspace.',
       browser_read_file: 'Read a file from the current site browser workspace.',
