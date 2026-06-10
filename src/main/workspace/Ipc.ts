@@ -14,11 +14,17 @@ import type {
   WorkbenchLanguageServiceCompletionResult,
   WorkbenchLanguageServiceDefinitionResult,
   WorkbenchLanguageServiceDiagnosticsResult,
+  WorkbenchLanguageServiceDocumentHighlightsResult,
+  WorkbenchLanguageServiceDocumentSymbolsResult,
+  WorkbenchLanguageServiceFormatResult,
+  WorkbenchLanguageServiceHoverQueryResult,
   WorkbenchLanguageServicePositionRequest,
+  WorkbenchLanguageServiceReferencesResult,
   WorkbenchLanguageServiceRenameRequest,
   WorkbenchLanguageServiceRenameResult,
   WorkbenchLanguageServiceRequest,
   WorkbenchLanguageServiceResolveResult,
+  WorkbenchLanguageServiceSignatureHelpQueryResult,
   WorkbenchListDirectoryRequest,
   WorkbenchListDirectoryResult,
   WorkbenchMoveEntryRequest,
@@ -38,6 +44,8 @@ import type {
   WorkbenchSaveFileResult,
   WorkbenchSearchEntriesRequest,
   WorkbenchSearchEntriesResult,
+  WorkbenchSearchContentRequest,
+  WorkbenchSearchContentResult,
   WorkbenchStartProjectAiIndexRequest,
   WorkbenchStartProjectAiIndexResult,
   WorkbenchTerminalInputRequest,
@@ -174,6 +182,12 @@ class WorkbenchIpc extends IpcEndpoint {
     )
 
     this.handleResult(
+      IpcChannel.Workbench_SearchContent,
+      (_event, request: WorkbenchSearchContentRequest): Promise<WorkbenchSearchContentResult> =>
+        this.workbenchService.searchContent(request)
+    )
+
+    this.handleResult(
       IpcChannel.Workbench_ResolveLanguageService,
       (
         _event,
@@ -216,6 +230,60 @@ class WorkbenchIpc extends IpcEndpoint {
         request: WorkbenchLanguageServiceRenameRequest
       ): Promise<WorkbenchLanguageServiceRenameResult> =>
         this.workbenchService.getLanguageServiceRename(request)
+    )
+
+    this.handleResult(
+      IpcChannel.Workbench_GetLanguageServiceHover,
+      (
+        _event,
+        request: WorkbenchLanguageServicePositionRequest
+      ): Promise<WorkbenchLanguageServiceHoverQueryResult> =>
+        this.workbenchService.getLanguageServiceHover(request)
+    )
+
+    this.handleResult(
+      IpcChannel.Workbench_GetLanguageServiceReferences,
+      (
+        _event,
+        request: WorkbenchLanguageServicePositionRequest
+      ): Promise<WorkbenchLanguageServiceReferencesResult> =>
+        this.workbenchService.getLanguageServiceReferences(request)
+    )
+
+    this.handleResult(
+      IpcChannel.Workbench_GetLanguageServiceSignatureHelp,
+      (
+        _event,
+        request: WorkbenchLanguageServicePositionRequest
+      ): Promise<WorkbenchLanguageServiceSignatureHelpQueryResult> =>
+        this.workbenchService.getLanguageServiceSignatureHelp(request)
+    )
+
+    this.handleResult(
+      IpcChannel.Workbench_GetLanguageServiceFormat,
+      (
+        _event,
+        request: WorkbenchLanguageServiceRequest
+      ): Promise<WorkbenchLanguageServiceFormatResult> =>
+        this.workbenchService.getLanguageServiceFormat(request)
+    )
+
+    this.handleResult(
+      IpcChannel.Workbench_GetLanguageServiceDocumentSymbols,
+      (
+        _event,
+        request: WorkbenchLanguageServiceRequest
+      ): Promise<WorkbenchLanguageServiceDocumentSymbolsResult> =>
+        this.workbenchService.getLanguageServiceDocumentSymbols(request)
+    )
+
+    this.handleResult(
+      IpcChannel.Workbench_GetLanguageServiceDocumentHighlights,
+      (
+        _event,
+        request: WorkbenchLanguageServicePositionRequest
+      ): Promise<WorkbenchLanguageServiceDocumentHighlightsResult> =>
+        this.workbenchService.getLanguageServiceDocumentHighlights(request)
     )
 
     // ─── 命令运行 ────────────────────────────────────────────────────────

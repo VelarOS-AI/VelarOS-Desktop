@@ -256,6 +256,7 @@ export const rendererIpc = {
     moveWorkbenchEntry: (request) => invokeIpc(IpcChannel.Workbench_MoveEntry, request),
     deleteWorkbenchEntry: (request) => invokeIpc(IpcChannel.Workbench_DeleteEntry, request),
     searchWorkbenchEntries: (request) => invokeIpc(IpcChannel.Workbench_SearchEntries, request),
+    searchWorkbenchContent: (request) => invokeIpc(IpcChannel.Workbench_SearchContent, request),
     resolveWorkbenchLanguageService: (request) =>
       invokeIpc(IpcChannel.Workbench_ResolveLanguageService, request),
     getWorkbenchLanguageServiceDefinition: (request) =>
@@ -266,6 +267,18 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.Workbench_GetLanguageServiceDiagnostics, request),
     getWorkbenchLanguageServiceRename: (request) =>
       invokeIpc(IpcChannel.Workbench_GetLanguageServiceRename, request),
+    getWorkbenchLanguageServiceHover: (request) =>
+      invokeIpc(IpcChannel.Workbench_GetLanguageServiceHover, request),
+    getWorkbenchLanguageServiceReferences: (request) =>
+      invokeIpc(IpcChannel.Workbench_GetLanguageServiceReferences, request),
+    getWorkbenchLanguageServiceSignatureHelp: (request) =>
+      invokeIpc(IpcChannel.Workbench_GetLanguageServiceSignatureHelp, request),
+    getWorkbenchLanguageServiceFormat: (request) =>
+      invokeIpc(IpcChannel.Workbench_GetLanguageServiceFormat, request),
+    getWorkbenchLanguageServiceDocumentSymbols: (request) =>
+      invokeIpc(IpcChannel.Workbench_GetLanguageServiceDocumentSymbols, request),
+    getWorkbenchLanguageServiceDocumentHighlights: (request) =>
+      invokeIpc(IpcChannel.Workbench_GetLanguageServiceDocumentHighlights, request),
     runWorkbenchCommand: (request) => invokeIpc(IpcChannel.Workbench_RunCommand, request),
     startWorkbenchTerminalSession: (request) =>
       invokeIpc(IpcChannel.Workbench_StartTerminalSession, request),

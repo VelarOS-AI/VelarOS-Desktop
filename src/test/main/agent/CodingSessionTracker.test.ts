@@ -161,6 +161,8 @@ test('CodingSessionTracker suspends local workspace categories while browser mod
     'system-control',
     'workspace-inspect',
     'workspace-edit',
+    'code-intelligence',
+    'web',
     'office',
   ])
 
@@ -169,8 +171,10 @@ test('CodingSessionTracker suspends local workspace categories while browser mod
   assert.equal(tracker.hasToolCategoryAccess('browser'), true)
   assert.equal(tracker.hasToolCategoryAccess('workspace-inspect'), false)
   assert.equal(tracker.hasToolCategoryAccess('workspace-edit'), false)
+  assert.equal(tracker.hasToolCategoryAccess('code-intelligence'), false)
   assert.equal(tracker.hasToolCategoryAccess('system-control'), false)
   assert.equal(tracker.hasToolCategoryAccess('office'), false)
+  assert.equal(tracker.hasToolCategoryAccess('web'), false)
 
   tracker.leaveBrowserToolMode(true, 'leave browser')
 
@@ -178,8 +182,10 @@ test('CodingSessionTracker suspends local workspace categories while browser mod
   assert.equal(tracker.hasToolCategoryAccess('workspace-inspect'), true)
   assert.equal(tracker.hasToolCategoryAccess('workspace-edit'), true)
   assert.equal(tracker.hasToolCategoryAccess('workspace-execute'), true)
+  assert.equal(tracker.hasToolCategoryAccess('code-intelligence'), true)
   assert.equal(tracker.hasToolCategoryAccess('system-control'), false)
-  assert.equal(tracker.hasToolCategoryAccess('office'), true)
+  assert.equal(tracker.hasToolCategoryAccess('office'), false)
+  assert.equal(tracker.hasToolCategoryAccess('web'), true)
 })
 
 test('CodingSessionTracker restores system workspace mode after browser mode when no project root exists', () => {
@@ -197,7 +203,7 @@ test('CodingSessionTracker restores system workspace mode after browser mode whe
   assert.equal(tracker.hasToolCategoryAccess('system-control'), true)
   assert.equal(tracker.hasToolCategoryAccess('workspace-inspect'), false)
   assert.equal(tracker.hasToolCategoryAccess('workspace-edit'), false)
-  assert.equal(tracker.hasToolCategoryAccess('office'), false)
+  assert.equal(tracker.hasToolCategoryAccess('office'), true)
 })
 
 test('CodingSessionTracker does not mark skipped office tools as edits', () => {

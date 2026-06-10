@@ -32,7 +32,6 @@ import {
   ToolCategoryDefinitions,
   ToolCategoryDomainValues,
   ToolOsStateValues,
-  WorkspaceBundleMemberIds,
 } from '@velaros/core/constants/toolCategories'
 import {
   DefaultToolExposureByName,
@@ -42,7 +41,9 @@ import {
   getToolPromptFeatureGate,
   inferToolRenderKind,
 } from '@velaros/core/constants/toolMetadataCatalog'
+import { WorkspaceBundleMemberIds } from '@velaros/core/constants/toolSpacePolicy'
 import type { ChatPromptFeatureId } from '@velaros/core/types'
+import type { ToolCategoryId } from '@velaros/core/types'
 
 import { AgentRoleRegistry } from '../../main/agent/RoleRegistry'
 import { AgentSkillRepository, BuiltinRoleProvider } from '../../main/agent/skills'
@@ -58,7 +59,6 @@ import {
   FileChangeToolNames,
   ToolRenderToolNames,
 } from '../../shared/constants/toolRendering'
-import type { ToolCategoryId } from '@velaros/core/types'
 
 test('ToolCollections derives category name catalog from registered collections', () => {
   for (const [fallbackCategoryId, tools] of Object.entries(ToolCollectionsByCategory)) {

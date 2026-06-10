@@ -4,31 +4,33 @@ import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Title } from '@velaros/ui/primitives/display/Title'
 import { Input } from '@velaros/ui/primitives/forms/Input'
-import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactElement, useEffect, useRef, useState } from 'react'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react'
 
 import { useTimerScope } from '@hooks/generic'
-import { buildQuickOpenItems } from '@/features/workbench/models/layout/workbenchQuickOpenModel'
-import type { WorkbenchProjectContextFile } from '@/features/workbench/models/project/workbenchProjectContextIndex'
+import { useWorkbenchContentSearchController } from '@/features/workbench/hooks/useWorkbenchContentSearchController'
+import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
 import type { WorkbenchOpenEditorTab } from '@/features/workbench/types/workbenchTypes'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
+const QUICK_OPEN_CONTENT_SEARCH_LIMIT = 60
+
 interface QuickOpenProps {
   isOpen: boolean
-  files: WorkbenchProjectContextFile[]
+  activeProject: Nullable<WorkbenchProject>
   openTabs: WorkbenchOpenEditorTab[]
   onClose: () => void
-  onOpenFile: (path: string) => void
+  onOpenLocation: (path: string, line: number, column: number) => void
 }
 
 export function QuickOpen({
   isOpen,
-  files,
+  activeProject,
   openTabs,
   onClose,
-  onOpenFile,
+  onOpenLocation,
 }: QuickOpenProps): Nullable<ReactElement> {
   const { t } = useI18n()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -37,10 +39,14 @@ export function QuickOpen({
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
   const shortcutModifier = /Mac|iPhone|iPad/.test(navigator.platform) ? 'Cmd' : 'Ctrl'
-  const items = useMemo(
-    () => buildQuickOpenItems({ files, openTabs, query }),
-    [files, openTabs, query]
-  )
+  const normalizedQuery = query.trim()
+  const { contentSearchMatches, isSearchingContent } = useWorkbenchContentSearchController({
+    activeProject,
+    openTabs,
+    query,
+    enabled: isOpen,
+    limit: QUICK_OPEN_CONTENT_SEARCH_LIMIT,
+  })
 
   useEffect(() => {
     if (!isOpen) return
@@ -56,10 +62,10 @@ export function QuickOpen({
   }, [isOpen, timers])
 
   useEffect(() => {
-    if (activeIndex >= items.length) {
-      setActiveIndex(Math.max(0, items.length - 1))
+    if (activeIndex >= contentSearchMatches.length) {
+      setActiveIndex(Math.max(0, contentSearchMatches.length - 1))
     }
-  }, [activeIndex, items.length])
+  }, [activeIndex, contentSearchMatches.length])
 
   useEffect(() => {
     const row = listRef.current?.querySelector<HTMLButtonElement>(
@@ -70,9 +76,21 @@ export function QuickOpen({
 
   if (!isOpen) return null
 
-  function selectItem(path: string): void {
+  function selectMatch(path: string, line: number, column: number): void {
     onClose()
-    onOpenFile(path)
+    onOpenLocation(path, line, column)
+  }
+
+  function emptyMessage(): string {
+    if (!normalizedQuery) {
+      return t('workbench.quickOpenContentHint')
+    }
+
+    if (isSearchingContent) {
+      return t('workbench.searching')
+    }
+
+    return t('workbench.quickOpenEmpty')
   }
 
   return (
@@ -115,14 +133,18 @@ export function QuickOpen({
 
               if (event.key === 'ArrowDown') {
                 event.preventDefault()
-                setActiveIndex((index) => (items.length ? (index + 1) % items.length : 0))
+                setActiveIndex((index) =>
+                  contentSearchMatches.length ? (index + 1) % contentSearchMatches.length : 0
+                )
                 return
               }
 
               if (event.key === 'ArrowUp') {
                 event.preventDefault()
                 setActiveIndex((index) =>
-                  items.length ? (index + items.length - 1) % items.length : 0
+                  contentSearchMatches.length
+                    ? (index + contentSearchMatches.length - 1) % contentSearchMatches.length
+                    : 0
                 )
                 return
               }
@@ -135,15 +157,15 @@ export function QuickOpen({
 
               if (event.key === 'End') {
                 event.preventDefault()
-                setActiveIndex(Math.max(0, items.length - 1))
+                setActiveIndex(Math.max(0, contentSearchMatches.length - 1))
                 return
               }
 
               if (event.key === 'Enter') {
                 event.preventDefault()
-                const item = items[activeIndex]
-                if (item) {
-                  selectItem(item.path)
+                const match = contentSearchMatches[activeIndex]
+                if (match) {
+                  selectMatch(match.path, match.line, match.column)
                 }
               }
             }}
@@ -151,40 +173,49 @@ export function QuickOpen({
         </div>
 
         <div ref={listRef} className={styles.quickOpenList} role="listbox">
-          {items.length ? (
-            items.map((item, index) => (
+          {contentSearchMatches.length ? (
+            contentSearchMatches.map((match, index) => (
               <Button
-                key={item.path}
+                key={match.id}
                 variant="ghost"
                 size="block"
                 className={styles.quickOpenItem}
                 data-active={index === activeIndex ? 'true' : 'false'}
-                data-open={item.isOpen ? 'true' : 'false'}
+                data-open={match.isOpen ? 'true' : 'false'}
                 data-quick-open-index={index}
                 role="option"
                 aria-selected={index === activeIndex}
                 onMouseEnter={() => setActiveIndex(index)}
-                onClick={() => selectItem(item.path)}
+                onClick={() => selectMatch(match.path, match.line, match.column)}
               >
                 <span className={styles.treeFileIcon}>
-                  <FileTypeIcon fileName={item.name} size={15} />
+                  <FileTypeIcon fileName={match.fileName} size={15} />
                 </span>
                 <span className={styles.quickOpenItemCopy}>
                   <Text truncate className={styles.quickOpenItemName}>
-                    {item.name}
+                    {match.fileName}
                   </Text>
                   <Text truncate tone="caption" className={styles.quickOpenItemPath}>
-                    {item.path}
+                    {match.path}:{match.line}
+                  </Text>
+                  <Text truncate className={styles.searchContentExcerpt}>
+                    {match.excerpt}
                   </Text>
                 </span>
-                <Text truncate tone="caption" className={styles.quickOpenItemMeta}>
-                  {item.isOpen ? t('workbench.quickOpenAlreadyOpen') : item.language}
-                </Text>
+                {match.isOpen ? (
+                  <Text truncate tone="caption" className={styles.quickOpenItemMeta}>
+                    {t('workbench.quickOpenAlreadyOpen')}
+                  </Text>
+                ) : (
+                  <Text truncate tone="caption" className={styles.quickOpenItemMeta}>
+                    {match.line}
+                  </Text>
+                )}
               </Button>
             ))
           ) : (
             <Paragraph tone="muted" spacing="none" className={styles.quickOpenEmpty}>
-              {t('workbench.quickOpenEmpty')}
+              {emptyMessage()}
             </Paragraph>
           )}
         </div>

@@ -1,16 +1,17 @@
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Select } from '@velaros/ui/primitives/forms/Select'
+import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
 import {
   ArchiveBoxIcon,
   BrainIcon,
   GearSixIcon,
   GraphIcon,
-  MagnifyingGlassIcon,
   PlayIcon,
   SpinnerGapIcon,
   WarningCircleIcon,
 } from '@phosphor-icons/react'
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 
 import { type WorkbenchProjectAiIndexStatus } from '@velaros/core/types'
 import {
@@ -35,6 +36,7 @@ export interface TopToolbarProps {
   onOpenSettings: () => void
   topRun: WorkbenchTopRunControl
   isRunningCommand: boolean
+  hasActiveRunCommand: boolean
   projectAiIndexStatus: Nullable<WorkbenchProjectAiIndexStatus>
   projectAiIndexSkipped: boolean
   isStartingProjectAiIndex: boolean
@@ -95,10 +97,10 @@ export function WorkbenchTopLeading({
 }
 
 export function WorkbenchTopTrailing({
-  onOpenQuickOpen,
   onOpenSettings,
   topRun,
   isRunningCommand,
+  hasActiveRunCommand,
   projectAiIndexStatus,
   projectAiIndexSkipped,
   isStartingProjectAiIndex,
@@ -108,10 +110,10 @@ export function WorkbenchTopTrailing({
   onOpenCodeGraph,
 }: Pick<
   TopToolbarProps,
-  | 'onOpenQuickOpen'
   | 'onOpenSettings'
   | 'topRun'
   | 'isRunningCommand'
+  | 'hasActiveRunCommand'
   | 'projectAiIndexStatus'
   | 'projectAiIndexSkipped'
   | 'isStartingProjectAiIndex'
@@ -122,92 +124,71 @@ export function WorkbenchTopTrailing({
 >): ReactElement {
   const { t } = useI18n()
   const aiIndexRunning = isStartingProjectAiIndex || projectAiIndexStatus?.status === 'indexing'
-  const aiIndexActionLabel = getProjectAiIndexActionLabel({
-    status: projectAiIndexStatus,
-    skipped: projectAiIndexSkipped,
-    running: aiIndexRunning,
-    t,
-  })
+  const projectMemoryLabel = t('workbench.openProjectMemoryTitle')
+  const aiIndexTooltip = aiIndexRunning
+    ? getProjectAiIndexActionLabel({
+        status: projectAiIndexStatus,
+        skipped: projectAiIndexSkipped,
+        running: aiIndexRunning,
+        t,
+      })
+    : getProjectAiIndexActionTitle({
+        status: projectAiIndexStatus,
+        skipped: projectAiIndexSkipped,
+        t,
+      })
+  const codeGraphLabel = canOpenCodeGraph
+    ? t('workbench.codeGraphOpenTitle')
+    : t('workbench.codeGraphDisabledTitle')
+  const runCommandLabel = t('workbench.runCommand')
+  const settingsLabel = t('workbench.settingsTitle')
 
   return (
     <>
-      <IconButton
-        variant="ghost"
-        size="icon-sm"
+      <WorkbenchTopIconAction
+        tooltip={projectMemoryLabel}
+        label={projectMemoryLabel}
         className={styles.topToolbarIconButton}
-        title={t('workbench.quickOpenTitle')}
-        label={t('workbench.quickOpenTitle')}
-        onClick={onOpenQuickOpen}
-      >
-        <MagnifyingGlassIcon size={17} />
-      </IconButton>
-      <IconButton
-        variant="ghost"
-        size="icon-sm"
-        className={styles.topToolbarIconButton}
-        title={t('workbench.openProjectMemoryTitle')}
-        label={t('workbench.openProjectMemoryTitle')}
         onClick={onOpenProjectMemory}
       >
         <ArchiveBoxIcon size={17} />
-      </IconButton>
-      <Button
-        variant="ghost"
-        size="sm"
-        className={styles.topAiIndexButton}
-        title={getProjectAiIndexActionTitle({
-          status: projectAiIndexStatus,
-          skipped: projectAiIndexSkipped,
-          t,
-        })}
+      </WorkbenchTopIconAction>
+      <WorkbenchTopIconAction
+        tooltip={aiIndexTooltip}
+        label={aiIndexTooltip}
+        className={styles.topToolbarIconButton}
         disabled={aiIndexRunning}
         onClick={onStartProjectAiIndex}
       >
         {aiIndexRunning ? (
-          <SpinnerGapIcon size={15} className={styles.spinIcon} />
+          <SpinnerGapIcon size={17} className={styles.spinIcon} />
         ) : (
-          <BrainIcon size={15} />
+          <BrainIcon size={17} />
         )}
-        {aiIndexActionLabel}
-      </Button>
-      <IconButton
-        variant="ghost"
-        size="icon-sm"
+      </WorkbenchTopIconAction>
+      <WorkbenchTopIconAction
+        tooltip={codeGraphLabel}
+        label={codeGraphLabel}
         className={styles.topToolbarIconButton}
-        title={
-          canOpenCodeGraph
-            ? t('workbench.codeGraphOpenTitle')
-            : t('workbench.codeGraphDisabledTitle')
-        }
-        label={t('workbench.codeGraphOpenTitle')}
         disabled={!canOpenCodeGraph}
         onClick={onOpenCodeGraph}
       >
         <GraphIcon size={17} />
-      </IconButton>
-      <select
+      </WorkbenchTopIconAction>
+      <Select
         className={styles.topRunSelect}
-        value={topRun.activeCommand}
-        disabled={topRun.options.isEmpty || isRunningCommand}
-        aria-label={t('workbench.runConfigurationPlaceholder')}
-        onChange={(event) => topRun.setSelectedCommand(event.currentTarget.value)}
-      >
-        {topRun.options.isEmpty ? (
-          <option value="">{t('workbench.runConfigurationPlaceholder')}</option>
-        ) : null}
-        {topRun.options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-      <IconButton
-        variant="ghost"
-        size="icon-sm"
+        size="sm"
+        value={topRun.activeCommand || undefined}
+        options={topRun.options}
+        placeholder={t('workbench.runConfigurationPlaceholder')}
+        disabled={topRun.options.isEmpty || isRunningCommand || hasActiveRunCommand}
+        onChange={(value) => topRun.setSelectedCommand(value)}
+      />
+      <WorkbenchTopIconAction
+        tooltip={runCommandLabel}
+        label={runCommandLabel}
         className={styles.topRunButton}
-        title={t('workbench.runCommand')}
-        label={t('workbench.runCommand')}
-        disabled={!topRun.activeCommand || isRunningCommand}
+        disabled={!topRun.activeCommand || isRunningCommand || hasActiveRunCommand}
         onClick={topRun.run}
       >
         {isRunningCommand ? (
@@ -215,18 +196,47 @@ export function WorkbenchTopTrailing({
         ) : (
           <PlayIcon size={17} weight="regular" />
         )}
-      </IconButton>
-      <IconButton
-        variant="ghost"
-        size="icon-sm"
+      </WorkbenchTopIconAction>
+      <WorkbenchTopIconAction
+        tooltip={settingsLabel}
+        label={settingsLabel}
         className={styles.topToolbarIconButton}
-        title={t('workbench.settingsTitle')}
-        label={t('workbench.settingsTitle')}
         onClick={onOpenSettings}
       >
         <GearSixIcon size={17} />
-      </IconButton>
+      </WorkbenchTopIconAction>
     </>
+  )
+}
+
+function WorkbenchTopIconAction({
+  tooltip,
+  label,
+  className,
+  disabled,
+  onClick,
+  children,
+}: {
+  tooltip: string
+  label: string
+  className?: string
+  disabled?: boolean
+  onClick?: () => void
+  children: ReactNode
+}): ReactElement {
+  return (
+    <BubbleTooltip content={tooltip} ariaLabel={tooltip} delayDuration={80} sideOffset={6}>
+      <IconButton
+        variant="ghost"
+        size="icon-sm"
+        className={className}
+        label={label}
+        disabled={disabled}
+        onClick={onClick}
+      >
+        {children}
+      </IconButton>
+    </BubbleTooltip>
   )
 }
 

@@ -3,10 +3,13 @@ import { resolve } from 'node:path'
 
 import { AppError } from '@velaros/core/error'
 import type {
+  WorkbenchContentSearchMatchResult,
   WorkbenchDirectoryEntry,
   WorkbenchIndexedTextFile,
   WorkbenchIndexProjectRequest,
   WorkbenchIndexProjectResult,
+  WorkbenchSearchContentRequest,
+  WorkbenchSearchContentResult,
   WorkbenchSearchEntriesRequest,
   WorkbenchSearchEntriesResult,
 } from '@velaros/core/types'
@@ -38,6 +41,10 @@ const DEFAULT_INDEX_MAX_FILE_BYTES = 160_000
 const MAX_INDEX_MAX_FILE_BYTES = 500_000
 const DEFAULT_INDEX_MAX_CHARS_PER_FILE = 24_000
 const MAX_INDEX_MAX_CHARS_PER_FILE = 80_000
+
+const DEFAULT_CONTENT_SEARCH_MAX_DEPTH = 8
+const DEFAULT_CONTENT_SEARCH_MAX_RESULTS_PER_FILE = 3
+const MAX_CONTENT_SEARCH_MAX_RESULTS_PER_FILE = 20
 
 interface WorkbenchSearchCandidate {
   entry: WorkbenchDirectoryEntry
@@ -171,6 +178,219 @@ class SearchIndex {
       entries,
       truncated: state.truncated || candidates.length > limit,
     }
+  }
+
+  public async searchContent(
+    request: WorkbenchSearchContentRequest
+  ): Promise<WorkbenchSearchContentResult> {
+    const projectRoot = await this.pathResolver.resolveProjectRoot(request.projectRoot)
+    const searchRoot = await this.pathResolver.resolveInsideProject(projectRoot, request.path ?? '.')
+    const searchRootStats = await stat(searchRoot.realPath)
+
+    if (!searchRootStats.isDirectory()) {
+      throw new AppError('VALIDATION', '工作台内容搜索目标必须是目录。')
+    }
+
+    const query = this.normalizeSearchQuery(request.query)
+    if (!query) {
+      return {
+        projectRoot,
+        query: '',
+        matches: [],
+        truncated: false,
+      }
+    }
+
+    const state: WorkbenchContentSearchCollectionState = {
+      matches: [],
+      truncated: false,
+      visitedRealPaths: new Set<string>(),
+    }
+
+    await this.collectContentMatches({
+      projectRoot,
+      requestedPath: searchRoot.requestedPath,
+      realPath: searchRoot.realPath,
+      includeHidden: !!request.includeHidden,
+      normalizedQuery: query.toLocaleLowerCase(),
+      limit: this.normalizeSearchLimit(request.limit),
+      maxDepth: this.normalizeSearchDepth(request.maxDepth ?? DEFAULT_CONTENT_SEARCH_MAX_DEPTH),
+      maxResultsPerFile: this.normalizeContentSearchPerFileLimit(request.maxResultsPerFile),
+      maxFileBytes: this.normalizeIndexFileBytes(undefined),
+      depth: 0,
+      state,
+    })
+
+    return {
+      projectRoot,
+      query,
+      matches: state.matches,
+      truncated: state.truncated,
+    }
+  }
+
+  private normalizeContentSearchPerFileLimit(value: number | undefined): number {
+    if (!value || !Number.isFinite(value)) return DEFAULT_CONTENT_SEARCH_MAX_RESULTS_PER_FILE
+
+    return Math.min(
+      MAX_CONTENT_SEARCH_MAX_RESULTS_PER_FILE,
+      Math.max(1, Math.round(value))
+    )
+  }
+
+  private async collectContentMatches(options: {
+    projectRoot: string
+    requestedPath: string
+    realPath: string
+    includeHidden: boolean
+    normalizedQuery: string
+    limit: number
+    maxDepth: number
+    maxResultsPerFile: number
+    maxFileBytes: number
+    depth: number
+    state: WorkbenchContentSearchCollectionState
+  }): Promise<void> {
+    if (options.state.matches.length >= options.limit) {
+      options.state.truncated = true
+      return
+    }
+
+    if (options.depth > options.maxDepth) {
+      options.state.truncated = true
+      return
+    }
+
+    if (options.state.visitedRealPaths.has(options.realPath)) return
+    options.state.visitedRealPaths.add(options.realPath)
+
+    const entries = await readdir(options.realPath, { withFileTypes: true }).catch(() => [])
+    const visibleEntries = entries
+      .filter((entry) =>
+        this.entryHelper.shouldIncludeEntry(entry.name, entry.isDirectory(), options.includeHidden)
+      )
+      .sort((left, right) => {
+        if (left.isDirectory() !== right.isDirectory()) return left.isDirectory() ? -1 : 1
+
+        return left.name.localeCompare(right.name, 'en')
+      })
+
+    for (const entry of visibleEntries) {
+      if (options.state.matches.length >= options.limit) {
+        options.state.truncated = true
+        return
+      }
+
+      const requestedEntryPath = resolve(options.requestedPath, entry.name)
+      const realEntryPath = await realpath(requestedEntryPath).catch(() => null)
+      if (!realEntryPath) {
+        continue
+      }
+
+      if (
+        !this.pathResolver.isAllowedProjectPath(options.projectRoot, requestedEntryPath) ||
+        !this.pathResolver.isAllowedProjectPath(options.projectRoot, realEntryPath)
+      ) {
+        continue
+      }
+
+      const entryStats = await stat(realEntryPath).catch(() => null)
+      if (!entryStats) {
+        continue
+      }
+
+      if (entryStats.isDirectory()) {
+        await this.collectContentMatches({
+          ...options,
+          requestedPath: requestedEntryPath,
+          realPath: realEntryPath,
+          depth: options.depth + 1,
+        })
+        continue
+      }
+
+      if (!entryStats.isFile() || entryStats.size > options.maxFileBytes) {
+        continue
+      }
+
+      await this.searchIndexedTextFileContent({
+        projectRoot: options.projectRoot,
+        requestedPath: requestedEntryPath,
+        realPath: realEntryPath,
+        size: entryStats.size,
+        modifiedAt: entryStats.mtimeMs,
+        normalizedQuery: options.normalizedQuery,
+        limit: options.limit,
+        maxResultsPerFile: options.maxResultsPerFile,
+        maxFileBytes: options.maxFileBytes,
+        state: options.state,
+      })
+    }
+  }
+
+  private async searchIndexedTextFileContent(options: {
+    projectRoot: string
+    requestedPath: string
+    realPath: string
+    size: number
+    modifiedAt: number
+    normalizedQuery: string
+    limit: number
+    maxResultsPerFile: number
+    maxFileBytes: number
+    state: WorkbenchContentSearchCollectionState
+  }): Promise<void> {
+    if (options.state.matches.length >= options.limit) {
+      options.state.truncated = true
+      return
+    }
+
+    const indexedFile = await this.readIndexedTextFile({
+      projectRoot: options.projectRoot,
+      requestedPath: options.requestedPath,
+      realPath: options.realPath,
+      size: options.size,
+      modifiedAt: options.modifiedAt,
+      maxCharsPerFile: options.maxFileBytes,
+    })
+
+    if (!indexedFile) return
+
+    const lines = indexedFile.content.split('\n')
+    let fileResultCount = 0
+
+    for (let index = 0; index < lines.length; index += 1) {
+      if (options.state.matches.length >= options.limit || fileResultCount >= options.maxResultsPerFile) {
+        if (options.state.matches.length >= options.limit) {
+          options.state.truncated = true
+        }
+        return
+      }
+
+      const line = lines[index]
+      const matchIndex = line.toLocaleLowerCase().indexOf(options.normalizedQuery)
+      if (matchIndex === -1) {
+        continue
+      }
+
+      options.state.matches.push({
+        path: indexedFile.path,
+        line: index + 1,
+        column: matchIndex + 1,
+        excerpt: this.compactContentExcerpt(line, matchIndex, options.normalizedQuery.length),
+      })
+      fileResultCount += 1
+    }
+  }
+
+  private compactContentExcerpt(line: string, matchIndex: number, queryLength: number): string {
+    const compactLine = line.replace(/\s+/g, ' ').trim()
+    if (compactLine.length <= 140) return compactLine
+
+    const start = Math.max(0, matchIndex - 46)
+    const end = Math.min(line.length, matchIndex + queryLength + 78)
+    const excerpt = line.slice(start, end).replace(/\s+/g, ' ').trim()
+    return `${start > 0 ? '...' : ''}${excerpt}${end < line.length ? '...' : ''}`
   }
 
   private normalizeSearchQuery(query: string): string {

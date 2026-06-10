@@ -15,6 +15,7 @@ interface WorkbenchCommandHistoryLike {
 
 interface UseWorkbenchTopRunControlOptions {
   commandHistory: WorkbenchCommandHistoryLike[]
+  hasActiveRunCommand: boolean
   isRunningCommand: boolean
   runConfigurations: WorkbenchRunConfigurationLike[]
   onOpenRunTool: () => void
@@ -30,6 +31,7 @@ export interface WorkbenchTopRunControl {
 
 export function useWorkbenchTopRunControl({
   commandHistory,
+  hasActiveRunCommand,
   isRunningCommand,
   runConfigurations,
   onOpenRunTool,
@@ -63,6 +65,10 @@ export function useWorkbenchTopRunControl({
 
   const activeCommand =
     options.find((option) => option.value === selectedCommand)?.value ?? options[0]?.value ?? ''
+  const optionValuesKey = useMemo(
+    () => options.map((option) => option.value).join('\n'),
+    [options]
+  )
 
   useEffect(() => {
     if (!selectedCommand && options[0]) {
@@ -77,14 +83,14 @@ export function useWorkbenchTopRunControl({
     ) {
       setSelectedCommand(options[0]?.value ?? '')
     }
-  }, [selectedCommand, options])
+  }, [optionValuesKey, selectedCommand])
 
   const run = useCallback((): void => {
-    if (!activeCommand || isRunningCommand) return
+    if (!activeCommand || isRunningCommand || hasActiveRunCommand) return
 
     onOpenRunToolLatest.current()
     void onRunCommandLatest.current(activeCommand)
-  }, [activeCommand, isRunningCommand])
+  }, [activeCommand, hasActiveRunCommand, isRunningCommand])
 
   return {
     activeCommand,

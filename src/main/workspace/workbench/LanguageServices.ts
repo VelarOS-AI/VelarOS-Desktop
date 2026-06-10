@@ -1,4 +1,3 @@
-import { type Dirent,existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 import * as ts from 'typescript'
@@ -19,15 +18,21 @@ import type {
   WorkbenchLanguageServiceDescriptorSnapshot,
   WorkbenchLanguageServiceDiagnostic,
   WorkbenchLanguageServiceDiagnosticsResult,
+  WorkbenchLanguageServiceDocumentHighlightsResult,
+  WorkbenchLanguageServiceDocumentSymbolsResult,
   WorkbenchLanguageServiceFileEdit,
+  WorkbenchLanguageServiceFormatResult,
+  WorkbenchLanguageServiceHoverResult,
   WorkbenchLanguageServiceLocation,
   WorkbenchLanguageServicePosition,
   WorkbenchLanguageServicePositionRequest,
   WorkbenchLanguageServiceRange,
+  WorkbenchLanguageServiceReferencesResult,
   WorkbenchLanguageServiceRenameRequest,
   WorkbenchLanguageServiceRenameResult,
   WorkbenchLanguageServiceRequest,
   WorkbenchLanguageServiceResolveResult,
+  WorkbenchLanguageServiceSignatureHelpResult,
 } from '@velaros/core/types'
 import {
   getWorkbenchPathExtension,
@@ -41,20 +46,48 @@ import { extractIdentifierAtPosition } from '../../codeIntelligence/codegraph/sy
 import { codeIntelligenceService } from '../../codeIntelligence/Runtime'
 
 import type { PathResolver } from './PathResolver'
+import { buildTypeScriptCompletionItems } from './TypeScriptCompletions'
+import {
+  buildTypeScriptDocumentHighlights,
+  buildTypeScriptDocumentSymbols,
+  buildTypeScriptFormatEdits,
+  buildTypeScriptHoverResult,
+  buildTypeScriptReferences,
+  buildTypeScriptSignatureHelp,
+} from './TypeScriptLanguageFeatures'
+import {
+  acquireTypeScriptLanguageService,
+  safeReadFile,
+  TypeScriptExtensions,
+} from './TypeScriptProjectHost'
 
-const TypeScriptExtensions = new Set(['.ts', '.tsx', '.js', '.jsx', '.cts', '.mts', '.cjs', '.mjs'])
-const MaxTypeScriptProjectFiles = 800
-const SkippedDirectoryNames = new Set([
-  '.data',
-  '.git',
-  '.idea',
-  '.velaros',
-  'build',
-  'coverage',
-  'dist',
-  'node_modules',
-  'out',
-])
+function mapHtmlCompletionKind(kind: number | undefined): string {
+  switch (kind) {
+    case 10:
+      return 'property'
+    case 12:
+      return 'constant'
+    case 14:
+      return 'keyword'
+    default:
+      return 'tag'
+  }
+}
+
+function mapCssCompletionKind(kind: number | undefined): string {
+  switch (kind) {
+    case 10:
+      return 'property'
+    case 12:
+      return 'constant'
+    case 14:
+      return 'keyword'
+    case 16:
+      return 'constant'
+    default:
+      return 'property'
+  }
+}
 
 interface TypeScriptProjectSnapshot {
   projectRoot: string
@@ -148,26 +181,17 @@ class WorkbenchLanguageServices {
       snapshot.files.get(snapshot.requestAbsolutePath) ?? '',
       request.position
     )
-    const completions = snapshot.service.getCompletionsAtPosition(
-      snapshot.requestAbsolutePath,
-      offset,
-      {
-        includeCompletionsForModuleExports: true,
-        includeCompletionsWithInsertText: true,
-        includeAutomaticOptionalChainCompletions: true,
-      }
-    )
 
     return {
       projectRoot: snapshot.projectRoot,
       path: snapshot.requestPath,
-      items:
-        completions?.entries.slice(0, 120).map((entry) => ({
-          label: entry.name,
-          kind: entry.kind,
-          detail: entry.sourceDisplay?.map((part) => part.text).join('') ?? entry.source,
-          insertText: entry.insertText,
-        })) ?? [],
+      items: buildTypeScriptCompletionItems({
+        service: snapshot.service,
+        fileName: snapshot.requestAbsolutePath,
+        offset,
+        files: snapshot.files,
+        toRelativePath: (absolutePath) => this.relativePathFor(snapshot.projectRoot, absolutePath),
+      }),
     }
   }
 
@@ -244,6 +268,148 @@ class WorkbenchLanguageServices {
     }
   }
 
+  public async getHover(request: WorkbenchLanguageServicePositionRequest): Promise<{
+    projectRoot: string
+    path: string
+    hover: Nullable<WorkbenchLanguageServiceHoverResult>
+  }> {
+    const resolved = await this.resolveLanguageService(request)
+    if (resolved.service?.runtime !== 'typescript-language-service') {
+      return { projectRoot: resolved.projectRoot, path: request.path, hover: null }
+    }
+
+    const snapshot = await this.createTypeScriptProjectSnapshot(request)
+    const content = snapshot.files.get(snapshot.requestAbsolutePath) ?? ''
+    return {
+      projectRoot: snapshot.projectRoot,
+      path: snapshot.requestPath,
+      hover: buildTypeScriptHoverResult({
+        service: snapshot.service,
+        fileName: snapshot.requestAbsolutePath,
+        content,
+        position: request.position,
+      }),
+    }
+  }
+
+  public async getReferences(
+    request: WorkbenchLanguageServicePositionRequest
+  ): Promise<WorkbenchLanguageServiceReferencesResult> {
+    const resolved = await this.resolveLanguageService(request)
+    if (resolved.service?.runtime !== 'typescript-language-service') {
+      return { projectRoot: resolved.projectRoot, path: request.path, locations: [] }
+    }
+
+    const snapshot = await this.createTypeScriptProjectSnapshot(request)
+    const content = snapshot.files.get(snapshot.requestAbsolutePath) ?? ''
+    const locations = buildTypeScriptReferences({
+      service: snapshot.service,
+      fileName: snapshot.requestAbsolutePath,
+      content,
+      position: request.position,
+      files: snapshot.files,
+      toRelativePath: (absolutePath) => this.relativePathFor(snapshot.projectRoot, absolutePath),
+    })
+
+    return {
+      projectRoot: snapshot.projectRoot,
+      path: snapshot.requestPath,
+      locations,
+    }
+  }
+
+  public async getSignatureHelp(request: WorkbenchLanguageServicePositionRequest): Promise<{
+    projectRoot: string
+    path: string
+    signatureHelp: Nullable<WorkbenchLanguageServiceSignatureHelpResult>
+  }> {
+    const resolved = await this.resolveLanguageService(request)
+    if (resolved.service?.runtime !== 'typescript-language-service') {
+      return { projectRoot: resolved.projectRoot, path: request.path, signatureHelp: null }
+    }
+
+    const snapshot = await this.createTypeScriptProjectSnapshot(request)
+    const content = snapshot.files.get(snapshot.requestAbsolutePath) ?? ''
+    return {
+      projectRoot: snapshot.projectRoot,
+      path: snapshot.requestPath,
+      signatureHelp: buildTypeScriptSignatureHelp({
+        service: snapshot.service,
+        fileName: snapshot.requestAbsolutePath,
+        content,
+        position: request.position,
+      }),
+    }
+  }
+
+  public async getFormat(
+    request: WorkbenchLanguageServiceRequest
+  ): Promise<WorkbenchLanguageServiceFormatResult> {
+    const resolved = await this.resolveLanguageService(request)
+    if (resolved.service?.runtime !== 'typescript-language-service') {
+      return { projectRoot: resolved.projectRoot, path: request.path, changes: [] }
+    }
+
+    const snapshot = await this.createTypeScriptProjectSnapshot(request)
+    const content = snapshot.files.get(snapshot.requestAbsolutePath) ?? ''
+    const edits = buildTypeScriptFormatEdits({
+      service: snapshot.service,
+      fileName: snapshot.requestAbsolutePath,
+      content,
+    })
+
+    return {
+      projectRoot: snapshot.projectRoot,
+      path: snapshot.requestPath,
+      changes: edits.length
+        ? [{ path: snapshot.requestPath, edits }]
+        : [],
+    }
+  }
+
+  public async getDocumentSymbols(
+    request: WorkbenchLanguageServiceRequest
+  ): Promise<WorkbenchLanguageServiceDocumentSymbolsResult> {
+    const resolved = await this.resolveLanguageService(request)
+    if (resolved.service?.runtime !== 'typescript-language-service') {
+      return { projectRoot: resolved.projectRoot, path: request.path, symbols: [] }
+    }
+
+    const snapshot = await this.createTypeScriptProjectSnapshot(request)
+    const content = snapshot.files.get(snapshot.requestAbsolutePath) ?? ''
+    return {
+      projectRoot: snapshot.projectRoot,
+      path: snapshot.requestPath,
+      symbols: buildTypeScriptDocumentSymbols({
+        service: snapshot.service,
+        fileName: snapshot.requestAbsolutePath,
+        content,
+      }),
+    }
+  }
+
+  public async getDocumentHighlights(
+    request: WorkbenchLanguageServicePositionRequest
+  ): Promise<WorkbenchLanguageServiceDocumentHighlightsResult> {
+    const resolved = await this.resolveLanguageService(request)
+    if (resolved.service?.runtime !== 'typescript-language-service') {
+      return { projectRoot: resolved.projectRoot, path: request.path, highlights: [] }
+    }
+
+    const snapshot = await this.createTypeScriptProjectSnapshot(request)
+    const content = snapshot.files.get(snapshot.requestAbsolutePath) ?? ''
+    return {
+      projectRoot: snapshot.projectRoot,
+      path: snapshot.requestPath,
+      highlights: buildTypeScriptDocumentHighlights({
+        service: snapshot.service,
+        fileName: snapshot.requestAbsolutePath,
+        content,
+        position: request.position,
+      }),
+    }
+  }
+
   private resolveToken(request: WorkbenchLanguageServiceRequest): string {
     return (
       getWorkbenchPathExtension(request.path) || normalizeWorkbenchLanguage(request.language ?? '')
@@ -267,7 +433,20 @@ class WorkbenchLanguageServices {
   private capabilitiesForBuiltinService(
     service: WorkbenchLanguageServiceDescriptor
   ): WorkbenchLanguageServiceCapability[] {
-    if (service.runtime === 'typescript-language-service') return ['completion', 'definition', 'diagnostics', 'rename']
+    if (service.runtime === 'typescript-language-service') {
+      return [
+        'completion',
+        'definition',
+        'diagnostics',
+        'rename',
+        'hover',
+        'references',
+        'signature-help',
+        'format',
+        'document-symbols',
+        'document-highlights',
+      ]
+    }
 
     return ['completion', 'diagnostics']
   }
@@ -287,7 +466,7 @@ class WorkbenchLanguageServices {
       )
       return completions.items.slice(0, 120).map((item) => ({
         label: item.label,
-        kind: mapDefined(item.kind, String),
+        kind: mapHtmlCompletionKind(item.kind),
         detail: item.detail,
         insertText: item.textEdit ? item.textEdit.newText : item.insertText,
       }))
@@ -304,7 +483,7 @@ class WorkbenchLanguageServices {
       )
       return completions.items.slice(0, 120).map((item) => ({
         label: item.label,
-        kind: mapDefined(item.kind, String),
+        kind: mapCssCompletionKind(item.kind),
         detail: item.detail,
         insertText: item.textEdit ? item.textEdit.newText : item.insertText,
       }))
@@ -400,19 +579,23 @@ class WorkbenchLanguageServices {
   ): Promise<TypeScriptProjectSnapshot> {
     const projectRoot = await this.pathResolver.resolveProjectRoot(request.projectRoot)
     const requestAbsolutePath = this.resolveAbsoluteProjectPath(projectRoot, request.path)
-    const files = this.collectTypeScriptFiles(projectRoot)
-    const requestContent = request.content ?? this.safeReadFile(requestAbsolutePath) ?? ''
+    const requestContent = request.content ?? safeReadFile(requestAbsolutePath) ?? ''
+    const overlayFiles = new Map<string, string>([[requestAbsolutePath, requestContent]])
+    const priorityPaths: string[] = [requestAbsolutePath]
 
-    files.set(requestAbsolutePath, requestContent)
     for (const openFile of request.openFiles ?? []) {
       const absolutePath = this.resolveAbsoluteProjectPath(projectRoot, openFile.path)
       if (TypeScriptExtensions.has(this.extensionWithDot(absolutePath))) {
-        files.set(absolutePath, openFile.content)
+        overlayFiles.set(absolutePath, openFile.content)
+        priorityPaths.push(absolutePath)
       }
     }
 
-    const service = ts.createLanguageService(
-      this.createTypeScriptLanguageServiceHost(projectRoot, files)
+    const { service, files } = acquireTypeScriptLanguageService(
+      projectRoot,
+      requestAbsolutePath,
+      priorityPaths,
+      overlayFiles
     )
 
     return {
@@ -424,86 +607,6 @@ class WorkbenchLanguageServices {
     }
   }
 
-  private createTypeScriptLanguageServiceHost(
-    projectRoot: string,
-    files: Map<string, string>
-  ): ts.LanguageServiceHost {
-    const compilerOptions: ts.CompilerOptions = {
-      allowJs: true,
-      allowSyntheticDefaultImports: true,
-      checkJs: false,
-      esModuleInterop: true,
-      jsx: ts.JsxEmit.ReactJSX,
-      module: ts.ModuleKind.ESNext,
-      moduleResolution: ts.ModuleResolutionKind.Bundler,
-      noEmit: true,
-      skipLibCheck: true,
-      target: ts.ScriptTarget.ES2022,
-    }
-
-    return {
-      getCompilationSettings: () => compilerOptions,
-      getScriptFileNames: () => [...files.keys()],
-      getScriptVersion: () => '0',
-      getScriptSnapshot: (fileName) => {
-        const content = files.get(fileName) ?? this.safeReadFile(fileName)
-        return optionalWhenLazy(isPresent(content), () => ts.ScriptSnapshot.fromString(content!))
-      },
-      getCurrentDirectory: () => projectRoot,
-      getDefaultLibFileName: (options) => ts.getDefaultLibFilePath(options),
-      fileExists: (fileName) => files.has(fileName) || ts.sys.fileExists(fileName),
-      readFile: (fileName) => files.get(fileName) ?? ts.sys.readFile(fileName),
-      readDirectory: ts.sys.readDirectory,
-      directoryExists: ts.sys.directoryExists,
-      getDirectories: ts.sys.getDirectories,
-      useCaseSensitiveFileNames: () => ts.sys.useCaseSensitiveFileNames,
-      getNewLine: () => ts.sys.newLine,
-    }
-  }
-
-  private collectTypeScriptFiles(projectRoot: string): Map<string, string> {
-    const files = new Map<string, string>()
-    const visit = (directory: string): void => {
-      if (files.size >= MaxTypeScriptProjectFiles) return
-
-      let entries: Dirent[]
-      try {
-        entries = readdirSync(directory, { withFileTypes: true })
-      } catch (error) {
-        this.log.debug('读取 TypeScript 项目目录失败', { directory, error })
-        return
-      }
-
-      for (const entry of entries) {
-        if (files.size >= MaxTypeScriptProjectFiles) return
-
-        if (entry.isDirectory()) {
-          if (!SkippedDirectoryNames.has(entry.name)) {
-            visit(resolve(directory, entry.name))
-          }
-          continue
-        }
-
-        if (!entry.isFile()) {
-          continue
-        }
-
-        const absolutePath = resolve(directory, entry.name)
-        if (!TypeScriptExtensions.has(this.extensionWithDot(absolutePath))) {
-          continue
-        }
-
-        const content = this.safeReadFile(absolutePath)
-        if (isPresent(content)) {
-          files.set(absolutePath, content)
-        }
-      }
-    }
-
-    visit(projectRoot)
-    return files
-  }
-
   private resolveAbsoluteProjectPath(projectRoot: string, path: string): string {
     const absolutePath = resolve(projectRoot, path)
     this.pathResolver.assertAllowedProjectPath(projectRoot, absolutePath, path)
@@ -513,16 +616,6 @@ class WorkbenchLanguageServices {
   private extensionWithDot(path: string): string {
     const index = path.lastIndexOf('.')
     return index === -1 ? '' : path.slice(index).toLowerCase()
-  }
-
-  private safeReadFile(path: string): Nullable<string> {
-    try {
-      if (!existsSync(path) || !statSync(path).isFile()) return null
-      return readFileSync(path, 'utf8')
-    } catch (error) {
-      this.log.debug('读取语言服务文件失败', { path, error })
-      return null
-    }
   }
 
   private offsetFromPosition(content: string, position: WorkbenchLanguageServicePosition): number {
@@ -539,7 +632,7 @@ class WorkbenchLanguageServices {
     fileName: string,
     textSpan: ts.TextSpan
   ): Nullable<WorkbenchLanguageServiceRange> {
-    const content = snapshot.files.get(fileName) ?? this.safeReadFile(fileName)
+    const content = snapshot.files.get(fileName) ?? safeReadFile(fileName)
     if (!isPresent(content)) return null
 
     const sourceFile = ts.createSourceFile(fileName, content, ts.ScriptTarget.Latest, true)

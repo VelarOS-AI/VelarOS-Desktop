@@ -2,13 +2,18 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
-import type { SystemWorkspaceFilesChangedEvent, WorkbenchReadFileResult } from '@velaros/core/types'
+import type {
+  SystemWorkspaceFilesChangedEvent,
+  WorkbenchLanguageServiceFileEdit,
+  WorkbenchReadFileResult,
+} from '@velaros/core/types'
 import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { useWorkspaceFilesChangedRefresh } from '@hooks/workspace/useWorkspaceFilesChangedRefresh'
 import { useWorkbenchEditorAutosave } from '@/features/workbench/hooks/useWorkbenchEditorAutosave'
 import type { WorkbenchOpenFileSnapshot } from '@/features/workbench/models/project/workbenchProjectContextIndex'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
+import { applyWorkbenchLanguageServiceEditsToContent } from '@/features/workbench/models/editor/workbenchCodeMirrorLanguageService'
 import { fileLanguage, isSameOrChildPath } from '@/features/workbench/models/shared/workbenchUtils'
 import type {
   WorkbenchOpenEditorExternalChange,
@@ -102,6 +107,23 @@ export function useWorkbenchEditorController({
       rememberOpenFile(selectedFile, content)
     }
   })
+
+  const applyLanguageServiceFileChanges = useMemoizedFn(
+    (changes: readonly WorkbenchLanguageServiceFileEdit[]): void => {
+      if (changes.isEmpty) return
+
+      for (const change of changes) {
+        const tab = openTabsByPathLatest.current.get(change.path)
+        if (!tab || change.edits.isEmpty) continue
+
+        const nextContent = applyWorkbenchLanguageServiceEditsToContent(tab.content, change.edits)
+        rememberOpenFile(tab.file, nextContent)
+        if (selectedFilePathRef.current === change.path) {
+          setEditorContent(nextContent)
+        }
+      }
+    }
+  )
 
   function warnUnsavedChanges(): void {
     messageLatest.current.warning({
@@ -878,6 +900,7 @@ export function useWorkbenchEditorController({
     isSavingFile,
     saveRevision,
     setEditorContent: updateEditorContent,
+    applyLanguageServiceFileChanges,
     ensureNoUnsavedChanges,
     ensureNoUnsavedFilesInPath,
     resetSelectedFile,

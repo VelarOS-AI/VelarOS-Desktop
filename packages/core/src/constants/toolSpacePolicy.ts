@@ -1,0 +1,284 @@
+import type { ToolCategoryId } from '../types/tool'
+
+import { WorkspaceSpaceKind } from './workspaceSpaces'
+
+type ToolSpaceCategoryScope = 'shared' | 'system' | 'project' | 'browser' | 'virtual'
+type ToolSpaceCategoryTier = 'resident' | 'space-base' | 'space-extension' | 'on-demand'
+type ToolSpaceCategoryDenyReason =
+  | 'space-mismatch'
+  | 'space-denied'
+  | 'missing-project-workspace'
+  | 'virtual-category'
+
+interface ToolSpaceCategoryRule {
+  categoryId: ToolCategoryId
+  scope: ToolSpaceCategoryScope
+  tier: ToolSpaceCategoryTier
+  deniedIn?: readonly WorkspaceSpaceKind[]
+  expandsTo?: readonly ToolCategoryId[]
+  requiresProjectRoot?: boolean
+  parentCategoryId?: ToolCategoryId
+}
+
+interface ToolSpaceRuntimeState {
+  activeSpace: WorkspaceSpaceKind
+  hasProjectWorkspace: boolean
+}
+
+interface ToolSpaceCategoryDecision {
+  allowed: boolean
+  reason: Nullable<ToolSpaceCategoryDenyReason>
+}
+
+interface GetDefaultToolCategoriesForSpaceOptions {
+  includeShared?: boolean
+}
+
+const WorkspaceBundleMemberIds: ToolCategoryId[] = [
+  'workspace-inspect',
+  'workspace-edit',
+  'workspace-execute',
+]
+const WorkspaceBundleMemberIdSet = new Set<ToolCategoryId>(WorkspaceBundleMemberIds)
+
+const ToolSpaceConcreteCategoryOrder: ToolCategoryId[] = [
+  'general',
+  'web',
+  'browser',
+  'memory',
+  'knowledge',
+  'office',
+  'system-control',
+  ...WorkspaceBundleMemberIds,
+  'code-intelligence',
+]
+
+const ToolSpaceCategoryRules = {
+  general: {
+    categoryId: 'general',
+    scope: 'shared',
+    tier: 'resident',
+  },
+  web: {
+    categoryId: 'web',
+    scope: 'shared',
+    tier: 'on-demand',
+    deniedIn: [WorkspaceSpaceKind.Browser],
+  },
+  browser: {
+    categoryId: 'browser',
+    scope: 'browser',
+    tier: 'space-base',
+  },
+  memory: {
+    categoryId: 'memory',
+    scope: 'shared',
+    tier: 'on-demand',
+  },
+  knowledge: {
+    categoryId: 'knowledge',
+    scope: 'shared',
+    tier: 'on-demand',
+  },
+  office: {
+    categoryId: 'office',
+    scope: 'system',
+    tier: 'space-extension',
+    parentCategoryId: 'system-control',
+  },
+  'system-control': {
+    categoryId: 'system-control',
+    scope: 'system',
+    tier: 'space-base',
+  },
+  workspace: {
+    categoryId: 'workspace',
+    scope: 'virtual',
+    tier: 'space-base',
+    expandsTo: WorkspaceBundleMemberIds,
+    requiresProjectRoot: true,
+  },
+  'workspace-inspect': {
+    categoryId: 'workspace-inspect',
+    scope: 'project',
+    tier: 'space-base',
+    requiresProjectRoot: true,
+    parentCategoryId: 'workspace',
+  },
+  'workspace-edit': {
+    categoryId: 'workspace-edit',
+    scope: 'project',
+    tier: 'space-base',
+    requiresProjectRoot: true,
+    parentCategoryId: 'workspace',
+  },
+  'workspace-execute': {
+    categoryId: 'workspace-execute',
+    scope: 'project',
+    tier: 'space-base',
+    requiresProjectRoot: true,
+    parentCategoryId: 'workspace',
+  },
+  'code-intelligence': {
+    categoryId: 'code-intelligence',
+    scope: 'project',
+    tier: 'space-extension',
+    requiresProjectRoot: true,
+    parentCategoryId: 'workspace',
+  },
+} as const satisfies Record<ToolCategoryId, ToolSpaceCategoryRule>
+
+function getToolSpaceCategoryRule(categoryId: ToolCategoryId): ToolSpaceCategoryRule {
+  return ToolSpaceCategoryRules[categoryId]
+}
+
+function categoryScopeToWorkspaceSpace(
+  scope: ToolSpaceCategoryScope
+): Nullable<WorkspaceSpaceKind> {
+  switch (scope) {
+    case 'system':
+      return WorkspaceSpaceKind.System
+    case 'project':
+      return WorkspaceSpaceKind.Project
+    case 'browser':
+      return WorkspaceSpaceKind.Browser
+    default:
+      return null
+  }
+}
+
+function uniqueToolCategories(categories: readonly ToolCategoryId[]): ToolCategoryId[] {
+  return [...new Set(categories)]
+}
+
+function expandToolSpaceCategoryList(categories: readonly ToolCategoryId[]): ToolCategoryId[] {
+  const result: ToolCategoryId[] = []
+  const seen = new Set<ToolCategoryId>()
+
+  for (const categoryId of categories) {
+    const rule = getToolSpaceCategoryRule(categoryId)
+    const expandedCategories = rule.expandsTo ?? [categoryId]
+    for (const expandedCategoryId of expandedCategories) {
+      if (!seen.has(expandedCategoryId)) {
+        seen.add(expandedCategoryId)
+        result.push(expandedCategoryId)
+      }
+    }
+  }
+
+  return result
+}
+
+function isWorkspaceBundleMemberCategory(categoryId: ToolCategoryId): boolean {
+  return WorkspaceBundleMemberIdSet.has(categoryId)
+}
+
+function collapseToolSpaceCategoryList(categories: readonly ToolCategoryId[]): ToolCategoryId[] {
+  const result: ToolCategoryId[] = []
+  const seen = new Set<ToolCategoryId>()
+
+  for (const categoryId of categories) {
+    const collapsedCategoryId = isWorkspaceBundleMemberCategory(categoryId)
+      ? 'workspace'
+      : categoryId
+    if (!seen.has(collapsedCategoryId)) {
+      seen.add(collapsedCategoryId)
+      result.push(collapsedCategoryId)
+    }
+  }
+
+  return result
+}
+
+function canUseToolCategoryInSpace(
+  categoryId: ToolCategoryId,
+  state: ToolSpaceRuntimeState
+): ToolSpaceCategoryDecision {
+  const rule = getToolSpaceCategoryRule(categoryId)
+
+  if (rule.deniedIn?.includes(state.activeSpace)) return { allowed: false, reason: 'space-denied' }
+
+  if (rule.requiresProjectRoot && !state.hasProjectWorkspace) return { allowed: false, reason: 'missing-project-workspace' }
+
+  if (rule.scope === 'virtual') return { allowed: false, reason: 'virtual-category' }
+
+  const owningSpace = categoryScopeToWorkspaceSpace(rule.scope)
+  if (owningSpace && owningSpace !== state.activeSpace) return { allowed: false, reason: 'space-mismatch' }
+
+  return { allowed: true, reason: null }
+}
+
+function filterToolCategoriesForSpace(
+  categories: readonly ToolCategoryId[],
+  state: ToolSpaceRuntimeState
+): ToolCategoryId[] {
+  return expandToolSpaceCategoryList(categories).filter(
+    (categoryId) => canUseToolCategoryInSpace(categoryId, state).allowed
+  )
+}
+
+function getToolSpaceCategoriesByScope(scope: ToolSpaceCategoryScope): ToolCategoryId[] {
+  return ToolSpaceConcreteCategoryOrder.filter(
+    (categoryId) => getToolSpaceCategoryRule(categoryId).scope === scope
+  )
+}
+
+function getDefaultToolCategoriesForSpace(
+  space: WorkspaceSpaceKind,
+  options: GetDefaultToolCategoriesForSpaceOptions = {}
+): ToolCategoryId[] {
+  const includeShared = options.includeShared ?? true
+  const categories = ToolSpaceConcreteCategoryOrder.filter((categoryId) => {
+    const rule = getToolSpaceCategoryRule(categoryId)
+    if (includeShared && rule.scope === 'shared' && rule.tier === 'resident') return !rule.deniedIn?.includes(space)
+    return categoryScopeToWorkspaceSpace(rule.scope) === space && rule.tier === 'space-base'
+  })
+
+  return uniqueToolCategories(categories)
+}
+
+function getToolCategoriesDisabledBySpaceSwitch(space: WorkspaceSpaceKind): ToolCategoryId[] {
+  return ToolSpaceConcreteCategoryOrder.filter(
+    (categoryId) =>
+      !canUseToolCategoryInSpace(categoryId, {
+        activeSpace: space,
+        hasProjectWorkspace: space === WorkspaceSpaceKind.Project,
+      }).allowed
+  )
+}
+
+function isToolCategoryOwnedBySpace(
+  categoryId: ToolCategoryId,
+  space: WorkspaceSpaceKind
+): boolean {
+  return categoryScopeToWorkspaceSpace(getToolSpaceCategoryRule(categoryId).scope) === space
+}
+
+function toolCategoryRequiresProjectRoot(categoryId: ToolCategoryId): boolean {
+  return !!getToolSpaceCategoryRule(categoryId).requiresProjectRoot
+}
+
+export {
+  canUseToolCategoryInSpace,
+  collapseToolSpaceCategoryList,
+  expandToolSpaceCategoryList,
+  filterToolCategoriesForSpace,
+  getDefaultToolCategoriesForSpace,
+  getToolCategoriesDisabledBySpaceSwitch,
+  getToolSpaceCategoriesByScope,
+  getToolSpaceCategoryRule,
+  isToolCategoryOwnedBySpace,
+  isWorkspaceBundleMemberCategory,
+  toolCategoryRequiresProjectRoot,
+  ToolSpaceCategoryRules,
+  WorkspaceBundleMemberIds,
+}
+export type {
+  GetDefaultToolCategoriesForSpaceOptions,
+  ToolSpaceCategoryDecision,
+  ToolSpaceCategoryDenyReason,
+  ToolSpaceCategoryRule,
+  ToolSpaceCategoryScope,
+  ToolSpaceCategoryTier,
+  ToolSpaceRuntimeState,
+}

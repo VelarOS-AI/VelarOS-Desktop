@@ -1,12 +1,11 @@
 import { browserTools } from '@velaros/browser-tools'
-import { expandWorkspaceBundleInCategoryList } from '@velaros/core/constants/toolCategories'
 import { getToolMetadataCategoryId } from '@velaros/core/constants/toolMetadataCatalog'
+import { expandToolSpaceCategoryList } from '@velaros/core/constants/toolSpacePolicy'
+import { AppError } from '@velaros/core/error'
+import type { ToolCategoryId } from '@velaros/core/types'
 import { knowledgeTools, memoryRecallTools, memoryTools } from '@velaros/memory-knowledge'
 import { officeTools } from '@velaros/office-tools'
 import { systemTools } from '@velaros/system-tools'
-
-import { AppError } from '@velaros/core/error'
-import type { ToolCategoryId } from '@velaros/core/types'
 
 import { builtinTools } from './collections/builtin/Collection'
 import { richOutputTools, webTools } from './collections/richOutput/Collection'
@@ -43,7 +42,7 @@ const ToolCollectionsByCategory = {
   knowledge: knowledgeTools,
   office: officeTools,
   'system-control': systemTools,
-  /** 虚拟 bundle：无直接挂载工具，由 expandWorkspaceBundleInCategoryList 映射到三个子类。 */
+  /** 虚拟 bundle：无直接挂载工具，由 expandToolSpaceCategoryList 映射到三个子类。 */
   workspace: {},
   'workspace-inspect': workspaceInspectTools,
   'workspace-edit': workspaceEditTools,
@@ -111,7 +110,7 @@ function getToolCategoryId(toolName: string): ToolCategoryId {
 function getToolNamesForCategories(categories: ToolCategoryId[]): string[] {
   const toolNames = new Set<string>()
 
-  expandWorkspaceBundleInCategoryList(categories).forEach((categoryId) => {
+  expandToolSpaceCategoryList(categories).forEach((categoryId) => {
     ToolCategoryToolNames[categoryId].forEach((toolName) => {
       toolNames.add(toolName)
     })

@@ -166,9 +166,15 @@ import type {
   WorkbenchLanguageServiceCompletionResult,
   WorkbenchLanguageServiceDefinitionResult,
   WorkbenchLanguageServiceDiagnosticsResult,
+  WorkbenchLanguageServiceDocumentHighlightsResult,
+  WorkbenchLanguageServiceDocumentSymbolsResult,
+  WorkbenchLanguageServiceFormatResult,
+  WorkbenchLanguageServiceHoverQueryResult,
   WorkbenchLanguageServicePositionRequest,
+  WorkbenchLanguageServiceReferencesResult,
   WorkbenchLanguageServiceRenameRequest,
   WorkbenchLanguageServiceRenameResult,
+  WorkbenchLanguageServiceSignatureHelpQueryResult,
   WorkbenchLanguageServiceRequest,
   WorkbenchLanguageServiceResolveResult,
   WorkbenchListDirectoryRequest,
@@ -191,6 +197,8 @@ import type {
   WorkbenchSaveFileResult,
   WorkbenchSearchEntriesRequest,
   WorkbenchSearchEntriesResult,
+  WorkbenchSearchContentRequest,
+  WorkbenchSearchContentResult,
   WorkbenchStartProjectAiIndexRequest,
   WorkbenchStartProjectAiIndexResult,
   WorkbenchTerminalInputRequest,
@@ -465,6 +473,10 @@ export type IpcRequestContracts = {
     WorkbenchSearchEntriesRequest,
     Result<WorkbenchSearchEntriesResult>
   >
+  [IpcChannel.Workbench_SearchContent]: IpcRequestContract<
+    WorkbenchSearchContentRequest,
+    Result<WorkbenchSearchContentResult>
+  >
   [IpcChannel.Workbench_ResolveLanguageService]: IpcRequestContract<
     WorkbenchLanguageServiceRequest,
     Result<WorkbenchLanguageServiceResolveResult>
@@ -484,6 +496,30 @@ export type IpcRequestContracts = {
   [IpcChannel.Workbench_GetLanguageServiceRename]: IpcRequestContract<
     WorkbenchLanguageServiceRenameRequest,
     Result<WorkbenchLanguageServiceRenameResult>
+  >
+  [IpcChannel.Workbench_GetLanguageServiceHover]: IpcRequestContract<
+    WorkbenchLanguageServicePositionRequest,
+    Result<WorkbenchLanguageServiceHoverQueryResult>
+  >
+  [IpcChannel.Workbench_GetLanguageServiceReferences]: IpcRequestContract<
+    WorkbenchLanguageServicePositionRequest,
+    Result<WorkbenchLanguageServiceReferencesResult>
+  >
+  [IpcChannel.Workbench_GetLanguageServiceSignatureHelp]: IpcRequestContract<
+    WorkbenchLanguageServicePositionRequest,
+    Result<WorkbenchLanguageServiceSignatureHelpQueryResult>
+  >
+  [IpcChannel.Workbench_GetLanguageServiceFormat]: IpcRequestContract<
+    WorkbenchLanguageServiceRequest,
+    Result<WorkbenchLanguageServiceFormatResult>
+  >
+  [IpcChannel.Workbench_GetLanguageServiceDocumentSymbols]: IpcRequestContract<
+    WorkbenchLanguageServiceRequest,
+    Result<WorkbenchLanguageServiceDocumentSymbolsResult>
+  >
+  [IpcChannel.Workbench_GetLanguageServiceDocumentHighlights]: IpcRequestContract<
+    WorkbenchLanguageServicePositionRequest,
+    Result<WorkbenchLanguageServiceDocumentHighlightsResult>
   >
   [IpcChannel.Workbench_RunCommand]: IpcRequestContract<
     WorkbenchRunCommandRequest,

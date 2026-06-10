@@ -122,12 +122,16 @@ export function useWorkbenchProjectIndexController({
       completeIfActive(generation, () => setIsIndexingProject(false))
     }
   }, [
-    activeProject,
+    activeProject?.id,
+    activeProject?.rootPath,
+    activeProjectRef,
     completeIfActive,
     isActive,
+    messageLatest,
     refreshProjectAiIndexStatus,
     resetProjectIndex,
     start,
+    tLatest,
   ])
 
   const startProjectAiIndex = useCallback(

@@ -22,7 +22,7 @@ export function useWorkbenchStandaloneProjectSync({
   const { abandonInFlightRequests, completeIfActive, start } = useMonotonicAsyncRequest()
 
   useEffect(() => {
-    if (!standalone || !lockedProjectId || activeProject?.id === lockedProjectId) {
+    if (!standalone || !lockedProjectId) {
       abandonInFlightRequests()
       lockedProjectOpenAttemptRef.current = null
       return
@@ -42,7 +42,6 @@ export function useWorkbenchStandaloneProjectSync({
     }
   }, [
     abandonInFlightRequests,
-    activeProject?.id,
     completeIfActive,
     lockedProjectId,
     onOpenProject,

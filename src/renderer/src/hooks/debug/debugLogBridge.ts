@@ -12,11 +12,15 @@ export interface DebugLogPanelRecord {
 
 const MAX_LOG_RECORDS = 240
 
-type DebugLogListener = (records: DebugLogPanelRecord[]) => void
+type DebugLogListener = () => void
 
 let records: DebugLogPanelRecord[] = []
+let publishedLogSnapshot: DebugLogPanelRecord[] = []
+let logStoreRevision = 0
 const listeners = new Set<DebugLogListener>()
 let transportInstalled = false
+let notifyScheduled = false
+let isNotifyingListeners = false
 
 function safeStringify(value: unknown): string {
   if (isString(value)) return value
@@ -56,14 +60,36 @@ function formatLogRecord(record: LogRecord, index: number): DebugLogPanelRecord 
   }
 }
 
-function notify(): void {
-  const snapshot = [...records]
-  listeners.forEach((listener) => listener(snapshot))
+function publishLogSnapshot(): void {
+  publishedLogSnapshot = [...records]
+  logStoreRevision += 1
+}
+
+function dispatchSnapshot(): void {
+  if (isNotifyingListeners) return
+
+  isNotifyingListeners = true
+  try {
+    listeners.forEach((listener) => listener())
+  } finally {
+    isNotifyingListeners = false
+  }
+}
+
+/** 在当前调用栈之后派发快照，避免渲染或日志写入时出现嵌套更新。 */
+function scheduleNotify(): void {
+  if (notifyScheduled) return
+  notifyScheduled = true
+  queueMicrotask(() => {
+    notifyScheduled = false
+    publishLogSnapshot()
+    dispatchSnapshot()
+  })
 }
 
 function appendRecord(record: LogRecord): void {
   records = [...records.slice(-(MAX_LOG_RECORDS - 1)), formatLogRecord(record, records.length)]
-  notify()
+  scheduleNotify()
 }
 
 export function ensureDebugLogBridgeInstalled(): void {
@@ -78,14 +104,17 @@ export function ensureDebugLogBridgeInstalled(): void {
   transportInstalled = true
 }
 
+export function getDebugLogStoreRevision(): number {
+  return logStoreRevision
+}
+
 export function getDebugLogRecords(): DebugLogPanelRecord[] {
-  return [...records]
+  return publishedLogSnapshot
 }
 
 export function subscribeDebugLogRecords(listener: DebugLogListener): () => void {
   ensureDebugLogBridgeInstalled()
   listeners.add(listener)
-  listener([...records])
   return () => {
     listeners.delete(listener)
   }

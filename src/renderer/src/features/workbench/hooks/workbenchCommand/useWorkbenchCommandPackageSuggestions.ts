@@ -36,7 +36,7 @@ export function useWorkbenchCommandPackageSuggestions({
         !activeProject ||
         !rootEntries.some((entry) => entry.type === 'file' && entry.name === 'package.json')
       ) {
-        setCommandSuggestions([])
+        setCommandSuggestions((current) => (current.length === 0 ? current : []))
         return
       }
 
@@ -68,7 +68,7 @@ export function useWorkbenchCommandPackageSuggestions({
         })
         if (activeProjectRef.current?.id !== owningProjectId) return
 
-        setCommandSuggestions([])
+        setCommandSuggestions((current) => (current.length === 0 ? current : []))
       }
     }
 
@@ -77,7 +77,6 @@ export function useWorkbenchCommandPackageSuggestions({
     activeProject?.id,
     activeProject?.rootPath,
     activeProjectRef,
-    rootEntries,
     rootEntrySignature,
     setCommandInput,
     setCommandSuggestions,

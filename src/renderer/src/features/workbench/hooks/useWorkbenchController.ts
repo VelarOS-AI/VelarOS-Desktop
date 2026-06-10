@@ -10,13 +10,21 @@ import { useWorkbenchMutationController } from '@/features/workbench/hooks/useWo
 import { useWorkbenchProjectController } from '@/features/workbench/hooks/useWorkbenchProjectController'
 import { useWorkbenchProjectIndexController } from '@/features/workbench/hooks/useWorkbenchProjectIndexController'
 import { useWorkbenchSearchController } from '@/features/workbench/hooks/useWorkbenchSearchController'
+import { useWorkbenchLanguageServiceInsights } from '@/features/workbench/hooks/useWorkbenchLanguageServiceInsights'
 import { useWorkbenchTreeController } from '@/features/workbench/hooks/useWorkbenchTreeController'
 import { buildWorkbenchProjectContextIndex } from '@/features/workbench/models/project/workbenchProjectContextIndex'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
-export function useWorkbenchController() {
+
+interface UseWorkbenchControllerOptions {
+  lockedProjectId?: LooseOptional<string>
+}
+
+export function useWorkbenchController(options: UseWorkbenchControllerOptions = {}) {
   const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
 
-  const project = useWorkbenchProjectController()
+  const project = useWorkbenchProjectController({
+    bootstrapActiveProjectId: options.lockedProjectId,
+  })
   const tree = useWorkbenchTreeController({ activeProject: project.activeProject })
   const search = useWorkbenchSearchController({ activeProject: project.activeProject })
   const command = useWorkbenchCommandController({
@@ -72,15 +80,23 @@ export function useWorkbenchController() {
       }),
     [tree.childrenByPath, editor.openedFileSnapshots, projectIndex.indexedFileSnapshots]
   )
+  const languageServiceInsights = useWorkbenchLanguageServiceInsights({
+    projectRoot: project.activeProject?.rootPath ?? null,
+    openTabs: editor.openTabs,
+    selectedFilePath: editor.selectedFilePath,
+    editorContent: editor.editorContent,
+  })
   const openProject = useMemoizedFn(
     async (
       nextProject: WorkbenchProject,
       sourceProjects: WorkbenchProject[] = project.projects
     ): Promise<void> => {
+      const previousActiveProjectId = project.activeProjectId
+
       try {
+        project.activateProject(nextProject.id)
         await project.bindProjectWorkspace(nextProject)
         project.markProjectOpened(nextProject.id, sourceProjects)
-        project.activateProject(nextProject.id)
         tree.resetTree()
         editor.resetSelectedFile()
         projectIndex.resetProjectIndex()
@@ -88,6 +104,16 @@ export function useWorkbenchController() {
         mutation.resetTreeAction()
         await tree.loadRootDirectory(nextProject)
       } catch (error) {
+        if (
+          previousActiveProjectId &&
+          previousActiveProjectId !== nextProject.id &&
+          sourceProjects.some((item) => item.id === previousActiveProjectId)
+        ) {
+          project.activateProject(previousActiveProjectId)
+        } else {
+          project.clearActiveProject()
+        }
+
         const appError = AppError.from(error)
         messageLatest.current.error({
           title: tLatest.current('workbench.openProjectFailed'),
@@ -172,6 +198,7 @@ export function useWorkbenchController() {
     isIndexingProject: projectIndex.isIndexingProject,
     isStartingProjectAiIndex: projectIndex.isStartingProjectAiIndex,
     isRunningCommand: command.isRunningCommand,
+    hasActiveRunCommand: command.hasActiveRunCommand,
     isValidationStale: command.isValidationStale,
     commandInput: command.commandInput,
     commandResult: command.commandResult,
@@ -184,6 +211,8 @@ export function useWorkbenchController() {
     projectIndexResult: projectIndex.projectIndexResult,
     projectAiIndexStatus: projectIndex.projectAiIndexStatus,
     projectContextIndex,
+    languageServiceInsights,
+    applyLanguageServiceFileChanges: editor.applyLanguageServiceFileChanges,
     setEditorContent: editor.setEditorContent,
     setTreeActionName: mutation.setTreeActionName,
     setSearchQuery: search.setSearchQuery,

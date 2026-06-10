@@ -1,23 +1,43 @@
-import { useSyncExternalStore } from 'react'
+import { useCallback, useSyncExternalStore } from 'react'
 
-import { getDebugIpcEntries, subscribeDebugTraceStore } from './debugTraceSessionStore'
+import {
+  readStableDebugTraceSnapshot,
+  subscribeDebugTraceExternalStore,
+} from './debugTraceExternalStore'
+import { getDebugIpcEntries } from './debugTraceSessionStore'
 import type { DebugIpcTapEvent } from './debugTraceTypes'
 
-function subscribe(listener: () => void): () => void {
-  return subscribeDebugTraceStore(listener)
-}
+const EMPTY_IPC_EVENTS: DebugIpcTapEvent[] = []
 
-function getSnapshot(sessionId?: LooseOptional<string>): DebugIpcTapEvent[] {
-  return getDebugIpcEntries(sessionId)
+const ipcSnapshotCache: {
+  current: {
+    sessionId: string
+    storeRevision: number
+    snapshot: DebugIpcTapEvent[]
+  } | null
+} = { current: null }
+
+function getStableIpcSnapshot(sessionId?: LooseOptional<string>): DebugIpcTapEvent[] {
+  return readStableDebugTraceSnapshot(sessionId, getDebugIpcEntries, ipcSnapshotCache)
 }
 
 export function useDebugIpcTrace(
-  _enabled: boolean,
+  enabled: boolean,
   sessionId?: LooseOptional<string>
 ): DebugIpcTapEvent[] {
-  return useSyncExternalStore(
-    subscribe,
-    () => getSnapshot(sessionId),
-    () => getSnapshot(sessionId)
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      if (!enabled) return () => {}
+
+      return subscribeDebugTraceExternalStore(listener)
+    },
+    [enabled]
   )
+
+  const getSnapshot = useCallback(
+    () => (enabled ? getStableIpcSnapshot(sessionId) : EMPTY_IPC_EVENTS),
+    [enabled, sessionId]
+  )
+
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 }

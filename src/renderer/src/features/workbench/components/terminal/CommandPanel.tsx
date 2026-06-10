@@ -1,22 +1,18 @@
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
-import { Text } from '@velaros/ui/primitives/display/Text'
-import { Input } from '@velaros/ui/primitives/forms/Input'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
-import { type ReactElement, useEffect, useRef, useState } from 'react'
+import { type ReactElement, useEffect, useRef } from 'react'
 import {
   CaretDownIcon,
   CaretUpIcon,
   GitBranchIcon,
-  PlayIcon,
-  PlusIcon,
-  StopIcon,
-  TerminalWindowIcon,
-  XIcon,
 } from '@phosphor-icons/react'
 
 import { useTimerScope } from '@hooks/generic'
-import { useWorkbenchTerminalCompletionInteractions } from '@/features/workbench/components/terminal/useWorkbenchTerminalCompletionInteractions'
+import {
+  WorkbenchTerminalToolHeader,
+  WorkbenchTerminalToolPane,
+} from '@/features/workbench/components/terminal/WorkbenchTerminalToolChrome'
 import type {
   WorkbenchRunToolBundle,
   WorkbenchTerminalToolBundle,
@@ -62,22 +58,9 @@ export function CommandPanel({
   const timers = useTimerScope('CommandPanel')
   const runOutputRef = useRef<HTMLDivElement>(null)
   const terminalOutputRef = useRef<HTMLDivElement>(null)
-  const [terminalInputFocused, setTerminalInputFocused] = useState(false)
-  const {
-    activeTerminalSession,
-    terminalSuggestions,
-    activeSuggestionIndex,
-    chooseTerminalSuggestion,
-    handleTerminalKeyDown,
-  } = useWorkbenchTerminalCompletionInteractions({
-      terminalSessions,
-      activeTerminalSessionId,
-      commandHistory,
-      projectFiles,
-      runConfigurations,
-      onTerminalInputChange,
-      onRunTerminalInput,
-    })
+  const activeTerminalSession =
+    terminalSessions.find((session) => session.id === activeTerminalSessionId) ??
+    terminalSessions[0]
 
   useEffect(() => {
     if (activeTool !== 'run') return
@@ -119,94 +102,56 @@ export function CommandPanel({
   return (
     <section className={styles.commandPanel} data-collapsed={isCollapsed ? 'true' : 'false'}>
       <div className={styles.bottomToolMain}>
-        <div className={styles.bottomToolHeader}>
-          <div className={styles.bottomToolTitleGroup}>
-            <span className={styles.bottomToolTitle}>{activeToolTitle}</span>
-            {activeTool === 'terminal' ? (
-              <button
-                type="button"
-                className={styles.bottomToolTitleIconButton}
-                title={t('workbench.terminalNew')}
-                aria-label={t('workbench.terminalNew')}
-                onClick={onCreateTerminalSession}
-              >
-                <PlusIcon size={13} />
-              </button>
-            ) : null}
-            {activeTool === 'terminal' ? (
-              <div className={styles.bottomToolSessionTabs} role="tablist">
-                {terminalSessions.map((session) => (
+        {activeTool === 'terminal' ? (
+          <WorkbenchTerminalToolHeader
+            terminalSessions={terminalSessions}
+            activeTerminalSessionId={activeTerminalSessionId}
+            isCollapsed={isCollapsed}
+            onCreateTerminalSession={onCreateTerminalSession}
+            onActiveTerminalSessionChange={onActiveTerminalSessionChange}
+            onCloseTerminalSession={onCloseTerminalSession}
+            onStopTerminalSession={onStopTerminalSession}
+            onToggleCollapsed={onToggleCollapsed}
+          />
+        ) : (
+          <div className={styles.bottomToolHeader}>
+            <div className={styles.bottomToolTitleGroup}>
+              <span className={styles.bottomToolTitle}>{activeToolTitle}</span>
+              {activeTool === 'git' ? (
+                <div className={styles.bottomToolSessionTabs} role="tablist">
                   <Button
-                    key={session.id}
                     variant="ghost"
                     size="block"
                     className={styles.bottomToolSessionTab}
-                    data-active={session.id === activeTerminalSession?.id ? 'true' : 'false'}
-                    title={session.title}
+                    data-active="true"
+                    title={t('workbench.gitLog')}
                     role="tab"
-                    aria-selected={session.id === activeTerminalSession?.id}
-                    onClick={() => onActiveTerminalSessionChange(session.id)}
+                    aria-selected
                   >
-                    <TerminalWindowIcon size={13} />
-                    <span>{session.title}</span>
-                    {!session.isRunning ? <small>{t('workbench.terminalExited')}</small> : null}
-                    <span
-                      className={styles.bottomToolSessionClose}
-                      onClick={(event) => {
-                        event.stopPropagation()
-                        onCloseTerminalSession(session.id)
-                      }}
-                    >
-                      <XIcon size={12} />
-                    </span>
+                    <GitBranchIcon size={13} />
+                    <span>{t('workbench.gitLog')}</span>
                   </Button>
-                ))}
-              </div>
-            ) : activeTool === 'git' ? (
-              <div className={styles.bottomToolSessionTabs} role="tablist">
-                <Button
-                  variant="ghost"
-                  size="block"
-                  className={styles.bottomToolSessionTab}
-                  data-active="true"
-                  title={t('workbench.gitLog')}
-                  role="tab"
-                  aria-selected
-                >
-                  <GitBranchIcon size={13} />
-                  <span>{t('workbench.gitLog')}</span>
-                </Button>
-              </div>
-            ) : null}
-          </div>
-          <div className={styles.bottomToolActions}>
-            {activeTool === 'terminal' && activeTerminalSession?.isRunning ? (
+                </div>
+              ) : null}
+            </div>
+            <div className={styles.bottomToolActions}>
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
-                onClick={() => onStopTerminalSession(activeTerminalSession.id)}
+                size="icon-sm"
+                title={
+                  isCollapsed ? t('workbench.expandToolWindow') : t('workbench.collapseToolWindow')
+                }
+                aria-label={
+                  isCollapsed ? t('workbench.expandToolWindow') : t('workbench.collapseToolWindow')
+                }
+                onClick={onToggleCollapsed}
               >
-                <StopIcon size={14} />
-                {t('workbench.terminalStop')}
+                {isCollapsed ? <CaretUpIcon size={14} /> : <CaretDownIcon size={14} />}
               </Button>
-            ) : null}
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              title={
-                isCollapsed ? t('workbench.expandToolWindow') : t('workbench.collapseToolWindow')
-              }
-              aria-label={
-                isCollapsed ? t('workbench.expandToolWindow') : t('workbench.collapseToolWindow')
-              }
-              onClick={onToggleCollapsed}
-            >
-              {isCollapsed ? <CaretUpIcon size={14} /> : <CaretDownIcon size={14} />}
-            </Button>
+            </div>
           </div>
-        </div>
+        )}
 
         {isCollapsed ? null : (
           <>
@@ -245,76 +190,16 @@ export function CommandPanel({
               ) : null}
 
               {activeTool === 'terminal' ? (
-                <div className={styles.terminalToolPane}>
-                  {activeTerminalSession ? (
-                    <>
-                      <ScrollArea ref={terminalOutputRef} className={styles.terminalOutputScroll}>
-                        <div className={styles.terminalOutput}>
-                          {activeTerminalSession.lines.map((line) => (
-                            <pre key={line.id} data-stream={line.stream}>
-                              {line.text}
-                            </pre>
-                          ))}
-                        </div>
-                      </ScrollArea>
-                      <form
-                        className={styles.terminalInputForm}
-                        onSubmit={(event) => {
-                          event.preventDefault()
-                          onRunTerminalInput(activeTerminalSession.id)
-                        }}
-                      >
-                        <span className={styles.commandPromptMark} aria-hidden="true">
-                          $
-                        </span>
-                        <Input
-                          variant="ghost"
-                          size="sm"
-                          value={activeTerminalSession.input}
-                          disabled={!activeTerminalSession.isRunning}
-                          placeholder={t('workbench.terminalPlaceholder')}
-                          onBlur={() => setTerminalInputFocused(false)}
-                          onFocus={() => setTerminalInputFocused(true)}
-                          onChange={(event) =>
-                            onTerminalInputChange(activeTerminalSession.id, event.target.value)
-                          }
-                          onKeyDown={handleTerminalKeyDown}
-                        />
-                        <Button
-                          type="submit"
-                          variant="ghost"
-                          size="icon-sm"
-                          disabled={
-                            !activeTerminalSession.isRunning || !activeTerminalSession.input.trim()
-                          }
-                        >
-                          <PlayIcon size={13} weight="regular" />
-                        </Button>
-                        {terminalInputFocused && terminalSuggestions.length ? (
-                          <div className={styles.terminalSuggestionMenu}>
-                            {terminalSuggestions.map((suggestion, index: number) => (
-                              <Button
-                                key={`${suggestion.replacementStart}:${suggestion.value}`}
-                                variant="ghost"
-                                size="block"
-                                data-active={index === activeSuggestionIndex ? 'true' : 'false'}
-                                onMouseDown={(event) => event.preventDefault()}
-                                onClick={() => chooseTerminalSuggestion(index)}
-                              >
-                                <Text truncate>{suggestion.label}</Text>
-                                <small>{suggestion.detail}</small>
-                              </Button>
-                            ))}
-                          </div>
-                        ) : null}
-                      </form>
-                    </>
-                  ) : (
-                    <Paragraph spacing="none" className={styles.commandEmpty}>
-                      {t('workbench.terminalEmpty')}
-                    </Paragraph>
-                  )}
-                </div>
+                <WorkbenchTerminalToolPane
+                  terminalSessions={terminalSessions}
+                  activeTerminalSessionId={activeTerminalSessionId}
+                  commandHistory={commandHistory}
+                  projectFiles={projectFiles}
+                  runConfigurations={runConfigurations}
+                  outputRef={terminalOutputRef}
+                  onTerminalInputChange={onTerminalInputChange}
+                  onRunTerminalInput={onRunTerminalInput}
+                />
               ) : null}
 
               {activeTool === 'git' ? <div className={styles.gitBottomPane}>{gitPanel}</div> : null}

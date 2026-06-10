@@ -2,7 +2,7 @@ import type { ModelMessage } from 'ai'
 
 import { ResidentControlToolNames } from '@velaros/core/constants/residentTools'
 import { SubAgentBlockedToolCategories } from '@velaros/core/constants/subAgent'
-import { expandWorkspaceBundleInCategoryList } from '@velaros/core/constants/toolCategories'
+import { expandToolSpaceCategoryList } from '@velaros/core/constants/toolSpacePolicy'
 import { AppError } from '@velaros/core/error'
 import type {
   AgentDelegationContract,
@@ -227,7 +227,7 @@ function createSubAgentContext<TContext extends SubAgentContextBase>(
   ): Promise<SubAgentToolCategoryRequestResult> => {
     const expandedCategories = [
       ...new Set(
-        expandWorkspaceBundleInCategoryList(categories).filter((categoryId) => !!categoryId)
+        expandToolSpaceCategoryList(categories).filter((categoryId) => !!categoryId)
       ),
     ]
     const blockedCategories = expandedCategories.filter(isBlockedSubAgentToolCategory)

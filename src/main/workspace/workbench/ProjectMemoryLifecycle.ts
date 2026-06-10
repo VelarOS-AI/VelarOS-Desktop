@@ -755,7 +755,10 @@ class ProjectMemoryLifecycle {
     try {
       return await this.memoryDomainService.getMemory(id)
     } catch (error) {
-      log.debug('读取已有项目记忆失败', { id, error })
+      const code = AppError.from(error).code
+      if (code !== 'NOT_FOUND') {
+        log.debug('读取已有项目记忆失败', { id, code })
+      }
       return null
     }
   }

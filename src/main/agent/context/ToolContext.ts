@@ -1,13 +1,12 @@
 import type { ToolOrchestratorApi } from '@velaros/agent-runtime'
-import { WorkspaceToolCategories } from '@velaros/core/constants/toolCategories'
-import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
-
 import { DefaultSessionPermissionApprovalMode } from '@velaros/core/constants/config'
+import { getToolSpaceCategoriesByScope } from '@velaros/core/constants/toolSpacePolicy'
 import {
   resolveBrowserControlMode,
   resolveSessionPermissionApprovalMode,
 } from '@velaros/core/constants/typedFieldAsserts'
 import type {
+  ChatContextEvidenceRecord,
   MemoryRecord,
   MemorySearchResult,
   SessionPermissionApprovalMode,
@@ -16,10 +15,10 @@ import type {
   ToolConfirmationDecisionOptions,
   ToolSurfaceProfileId,
   WorkspaceVerificationPlan,
-  ChatContextEvidenceRecord,
 } from '@velaros/core/types'
 import type { ToolAvailabilityScope } from '@velaros/core/types'
 import type { KnowledgeSearchResult } from '@velaros/core/types'
+import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
 
 import type { ChatContextRetrievalService } from '../../chat/ContextRetrievalService'
 import type { DevWorkbenchDomainService } from '../../execution/devWorkbench/Domain'
@@ -51,6 +50,8 @@ import type { AgentRoleResolution } from '../AgentRoleEngine'
 import { BrowserToolContext } from './BrowserTools'
 import { SystemToolContext } from './SystemTools'
 import { WorkspaceToolContext } from './WorkspaceTools'
+
+const ProjectToolCategoryIds = getToolSpaceCategoriesByScope('project')
 
 interface CodingContextSignals {
   /** 当前工作区根路径。 */
@@ -489,7 +490,7 @@ class ToolContextBuilder {
 
   /** 当前编码会话是否拥有任一工作区类工具能力。 */
   public hasWorkspaceCategoryAccess(codingSession: ToolCodingSessionApi): boolean {
-    return WorkspaceToolCategories.some((categoryId) =>
+    return ProjectToolCategoryIds.some((categoryId) =>
       codingSession.hasToolCategoryAccess(categoryId)
     )
   }

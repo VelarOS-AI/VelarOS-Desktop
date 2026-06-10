@@ -55,7 +55,6 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
     actions,
   } = useWorkbenchPageContext()
   const {
-    lockedProjectId,
     translate,
     locale,
     t,
@@ -92,23 +91,15 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
   } = actions
 
   if (!workbench.activeProject) {
-    const lockedProjectExists =
-      !!lockedProjectId &&
-      workbench.sortedProjects.some((project) => project.id === lockedProjectId)
-
     return (
       <main className={styles.root}>
         <div className={styles.managerShell}>
           <section className={styles.emptyManager}>
             <Title level={4} className={styles.emptyTitle}>
-              {lockedProjectExists
-                ? t('workbench.openingProject')
-                : t('workbench.projectUnavailableTitle')}
+              {t('workbench.projectUnavailableTitle')}
             </Title>
             <Paragraph tone="secondary" spacing="none" className={styles.emptyDescription}>
-              {lockedProjectExists
-                ? t('workbench.openingProjectDescription')
-                : t('workbench.projectUnavailableDescription')}
+              {t('workbench.projectUnavailableDescription')}
             </Paragraph>
           </section>
         </div>
@@ -149,10 +140,12 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
         className={styles.workbenchShell}
         data-standalone="true"
         data-mac-title-inset={macTitleInset ? 'true' : 'false'}
+        data-right-tool-open={surface.isRightToolOpen ? 'true' : 'false'}
         data-command-panel-open={surface.isCommandPanelCollapsed ? 'false' : 'true'}
         data-workbench-theme={workbenchPreferences.preferences.theme}
         data-workbench-density={workbenchPreferences.preferences.density}
         data-workbench-accent={workbenchPreferences.preferences.accent}
+        data-workbench-viewport={layout.viewportProfile}
         style={shellStyle}
       >
         <section
@@ -239,6 +232,7 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
                     hasRepository: !!gitState.summary?.repository,
                     hasUnsavedOpenTabs: workbench.hasUnsavedOpenTabs,
                     variant: 'branch-menu-actions',
+                    layout: 'pill',
                     onRepositoryChanged: handleRepositoryChanged,
                   }}
                   handlers={{
@@ -304,6 +298,7 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
                 onOpenSettings: () => setSettingsOpen(true),
                 topRun: topRunControl,
                 isRunningCommand: workbench.isRunningCommand,
+                hasActiveRunCommand: workbench.hasActiveRunCommand,
                 projectAiIndexStatus: workbench.projectAiIndexStatus,
                 projectAiIndexSkipped,
                 isStartingProjectAiIndex: workbench.isStartingProjectAiIndex,
@@ -375,6 +370,7 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
                 },
                 onGoToDefinition: (path, line, column) =>
                   void editorNavigation.goToLocation(path, line, column),
+                onApplyLanguageServiceFileChanges: workbench.applyLanguageServiceFileChanges,
                 onOpenQuickOpen: surface.openQuickOpen,
                 onToggleGitTool: () => surface.openBottomTool('git'),
                 onToggleProblems: () => surface.openBottomTool('problems'),
@@ -392,40 +388,43 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
             onPointerDown={(event) => layout.beginResizePane('right', event)}
             onDoubleClick={() => layout.resetPaneSize('right')}
           />
-          <aside
-            className={styles.ideRightPane}
+          <div
+            className={styles.rightToolPanel}
             data-open={surface.isRightToolOpen ? 'true' : 'false'}
           >
-            {surface.isRightToolOpen ? (
-              <div className={styles.rightToolContent}>
-                {surface.activeRightTool === 'chat' ? (
-                  <WorkbenchChatPanel
-                    projectRoot={workbench.activeProject.rootPath}
-                    onOpenFileChange={(entry) => void handleWorkbenchChatFileChangeOpen(entry)}
-                    onReviewFileChanges={(entries) =>
-                      void handleWorkbenchChatFileChangesReview(entries)
-                    }
-                  />
-                ) : surface.activeRightTool === 'outline' ? (
-                  <CodeInsightPanel
-                    mode="outline"
-                    workbenchSelection={{
-                      selectedEntry: workbench.selectedEntry,
-                      selectedFilePath: workbench.selectedFilePath,
-                      selectedFile: workbench.selectedFile,
-                    }}
-                    workbenchEditor={{
-                      editorContent: workbench.editorContent,
-                      openTabs: workbench.openTabs,
-                    }}
-                    workbenchCommand={{ commandResult: workbench.commandResult }}
-                    onGoToLocation={(path, line, column) =>
-                      void editorNavigation.goToLocation(path, line, column)
-                    }
-                  />
-                ) : null}
+            {surface.activeRightTool === 'chat' && surface.isRightToolOpen ? (
+              <div className={styles.rightToolContent} data-tool-window="chat">
+                <WorkbenchChatPanel
+                  projectRoot={workbench.activeProject.rootPath}
+                  onOpenFileChange={(entry) => void handleWorkbenchChatFileChangeOpen(entry)}
+                  onReviewFileChanges={(entries) =>
+                    void handleWorkbenchChatFileChangesReview(entries)
+                  }
+                />
+              </div>
+            ) : surface.activeRightTool === 'outline' && surface.isRightToolOpen ? (
+              <div className={styles.rightToolContent} data-tool-window="outline">
+                <CodeInsightPanel
+                  mode="outline"
+                  workbenchSelection={{
+                    selectedEntry: workbench.selectedEntry,
+                    selectedFilePath: workbench.selectedFilePath,
+                    selectedFile: workbench.selectedFile,
+                  }}
+                  workbenchEditor={{
+                    editorContent: workbench.editorContent,
+                    openTabs: workbench.openTabs,
+                  }}
+                  workbenchCommand={{ commandResult: workbench.commandResult }}
+                  languageServiceInsights={workbench.languageServiceInsights}
+                  onGoToLocation={(path, line, column) =>
+                    void editorNavigation.goToLocation(path, line, column)
+                  }
+                />
               </div>
             ) : null}
+          </div>
+          <aside className={styles.rightToolRail} aria-label={t('workbench.rightToolWindows')}>
             <RightToolStrip
               activeTool={surface.activeRightTool}
               onToggleTool={surface.toggleRightTool}
@@ -486,6 +485,7 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
                     openTabs: workbench.openTabs,
                   }}
                   workbenchCommand={{ commandResult: workbench.commandResult }}
+                  languageServiceInsights={workbench.languageServiceInsights}
                   onGoToLocation={(path, line, column) =>
                     void editorNavigation.goToLocation(path, line, column)
                   }
@@ -606,10 +606,12 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
       </div>
       <QuickOpen
         isOpen={surface.isQuickOpenOpen}
-        files={workbench.projectContextIndex.files}
+        activeProject={workbench.activeProject}
         openTabs={workbench.openTabs}
         onClose={surface.closeQuickOpen}
-        onOpenFile={(path) => void editorNavigation.selectFile(path)}
+        onOpenLocation={(path, line, column) =>
+          void editorNavigation.goToLocation(path, line, column)
+        }
       />
     </main>
   )

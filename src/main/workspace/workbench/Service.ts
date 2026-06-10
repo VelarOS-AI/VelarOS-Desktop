@@ -12,11 +12,17 @@ import type {
   WorkbenchLanguageServiceCompletionResult,
   WorkbenchLanguageServiceDefinitionResult,
   WorkbenchLanguageServiceDiagnosticsResult,
+  WorkbenchLanguageServiceDocumentHighlightsResult,
+  WorkbenchLanguageServiceDocumentSymbolsResult,
+  WorkbenchLanguageServiceFormatResult,
+  WorkbenchLanguageServiceHoverQueryResult,
   WorkbenchLanguageServicePositionRequest,
+  WorkbenchLanguageServiceReferencesResult,
   WorkbenchLanguageServiceRenameRequest,
   WorkbenchLanguageServiceRenameResult,
   WorkbenchLanguageServiceRequest,
   WorkbenchLanguageServiceResolveResult,
+  WorkbenchLanguageServiceSignatureHelpQueryResult,
   WorkbenchListDirectoryRequest,
   WorkbenchListDirectoryResult,
   WorkbenchMoveEntryRequest,
@@ -36,6 +42,8 @@ import type {
   WorkbenchSaveFileResult,
   WorkbenchSearchEntriesRequest,
   WorkbenchSearchEntriesResult,
+  WorkbenchSearchContentRequest,
+  WorkbenchSearchContentResult,
   WorkbenchStartProjectAiIndexRequest,
   WorkbenchStartProjectAiIndexResult,
   WorkbenchTerminalInputRequest,
@@ -176,6 +184,12 @@ class WorkbenchService {
     return this.parts.search.searchEntries(request)
   }
 
+  public async searchContent(
+    request: WorkbenchSearchContentRequest
+  ): Promise<WorkbenchSearchContentResult> {
+    return this.parts.search.searchContent(request)
+  }
+
   public async resolveLanguageService(
     request: WorkbenchLanguageServiceRequest
   ): Promise<WorkbenchLanguageServiceResolveResult> {
@@ -204,6 +218,42 @@ class WorkbenchService {
     request: WorkbenchLanguageServiceRenameRequest
   ): Promise<WorkbenchLanguageServiceRenameResult> {
     return this.parts.languageServices.getRename(request)
+  }
+
+  public async getLanguageServiceHover(
+    request: WorkbenchLanguageServicePositionRequest
+  ): Promise<WorkbenchLanguageServiceHoverQueryResult> {
+    return this.parts.languageServices.getHover(request)
+  }
+
+  public async getLanguageServiceReferences(
+    request: WorkbenchLanguageServicePositionRequest
+  ): Promise<WorkbenchLanguageServiceReferencesResult> {
+    return this.parts.languageServices.getReferences(request)
+  }
+
+  public async getLanguageServiceSignatureHelp(
+    request: WorkbenchLanguageServicePositionRequest
+  ): Promise<WorkbenchLanguageServiceSignatureHelpQueryResult> {
+    return this.parts.languageServices.getSignatureHelp(request)
+  }
+
+  public async getLanguageServiceFormat(
+    request: WorkbenchLanguageServiceRequest
+  ): Promise<WorkbenchLanguageServiceFormatResult> {
+    return this.parts.languageServices.getFormat(request)
+  }
+
+  public async getLanguageServiceDocumentSymbols(
+    request: WorkbenchLanguageServiceRequest
+  ): Promise<WorkbenchLanguageServiceDocumentSymbolsResult> {
+    return this.parts.languageServices.getDocumentSymbols(request)
+  }
+
+  public async getLanguageServiceDocumentHighlights(
+    request: WorkbenchLanguageServicePositionRequest
+  ): Promise<WorkbenchLanguageServiceDocumentHighlightsResult> {
+    return this.parts.languageServices.getDocumentHighlights(request)
   }
 
   public async runCommand(

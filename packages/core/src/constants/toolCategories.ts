@@ -78,7 +78,7 @@ const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = 
     id: 'office',
     label: '办公文档',
     description:
-      '用于在工作区内生成 Word、PowerPoint、Excel、LaTeX/PDF 文件产物，以及转换或编辑 PDF。',
+      '系统工具扩展；用于生成 Word、PowerPoint、Excel、LaTeX/PDF 文件产物，以及转换或编辑 PDF。',
     toolOs: {
       domain: 'artifacts',
       defaultState: 'needs_setup',
@@ -156,123 +156,17 @@ const DefaultOpenToolCategories: ToolCategoryId[] = [
   ...DefaultLoadableToolCategories,
 ]
 
-/** 工作区虚拟类别展开后的具体工具类别；main 和工具包共享同一份事实来源。 */
-const WorkspaceBundleMemberIds: ToolCategoryId[] = [
-  'workspace-inspect',
-  'workspace-edit',
-  'workspace-execute',
-]
-
-const WorkspaceBundleMemberIdSet = new Set<ToolCategoryId>(WorkspaceBundleMemberIds)
-
-/** 需要工作区 root 才能安全运行的工具类别。 */
-const WorkspaceToolCategories: ToolCategoryId[] = [
-  'office',
-  'workspace-inspect',
-  'workspace-edit',
-  'workspace-execute',
-  'code-intelligence',
-]
-
-/** 三套并列工作空间的默认工具类别。 */
-const SystemWorkspaceToolCategories: ToolCategoryId[] = ['system-control']
-const BrowserWorkspaceToolCategories: ToolCategoryId[] = ['browser']
-const ProjectWorkspaceToolCategories: ToolCategoryId[] = [...WorkspaceBundleMemberIds]
-
-/** Browser site 模式下默认隔离的类别，保持 Workspace、Browser、System 三域互斥。 */
-const BrowserRestrictedToolCategories: ToolCategoryId[] = [
-  ...SystemWorkspaceToolCategories,
-  ...WorkspaceToolCategories,
-]
-
-/**
- * 将虚拟 `workspace` 类别展开为三个具体工作区类别；其它 id 原样保留并去重。
- */
-function expandWorkspaceBundleInCategoryList(
-  categories: readonly ToolCategoryId[]
-): ToolCategoryId[] {
-  const result: ToolCategoryId[] = []
-  const seen = new Set<ToolCategoryId>()
-  let includeBundle = false
-
-  for (const id of categories) {
-    if (id === 'workspace') {
-      includeBundle = true
-      continue
-    }
-    if (!seen.has(id)) {
-      seen.add(id)
-      result.push(id)
-    }
-  }
-
-  if (includeBundle) {
-    for (const id of WorkspaceBundleMemberIds) {
-      if (!seen.has(id)) {
-        seen.add(id)
-        result.push(id)
-      }
-    }
-  }
-
-  return result
-}
-
-/** 判断某个类别是否是 workspace 虚拟总开关的内部子能力。 */
-function isWorkspaceBundleMemberCategory(categoryId: ToolCategoryId): boolean {
-  return WorkspaceBundleMemberIdSet.has(categoryId)
-}
-
-/** 将 workspace 内部子能力折叠成模型/用户侧可申请的 `workspace` 总入口。 */
-function collapseWorkspaceBundleInCategoryList(
-  categories: readonly ToolCategoryId[]
-): ToolCategoryId[] {
-  const result: ToolCategoryId[] = []
-  const seen = new Set<ToolCategoryId>()
-
-  for (const id of categories) {
-    const collapsedId = isWorkspaceBundleMemberCategory(id) ? 'workspace' : id
-    if (!seen.has(collapsedId)) {
-      seen.add(collapsedId)
-      result.push(collapsedId)
-    }
-  }
-
-  return result
-}
-
 /** 所有「挂载工具」的类别 id；虚拟 workspace 不包含在内，避免自动批准等逻辑误写入会话。 */
 const AllToolCategories: ToolCategoryId[] = Object.values(ToolCategoryDefinitions)
   .map((category) => category.id)
   .filter((id) => id !== 'workspace')
 
-/** 判断某个类别是否依赖工作区 root。 */
-function isWorkspaceCategory(categoryId: ToolCategoryId): boolean {
-  return WorkspaceToolCategories.includes(categoryId)
-}
-
-/** 判断某个类别是否在 browser 隔离模式中被限制。 */
-function isBrowserRestrictedCategory(categoryId: ToolCategoryId): boolean {
-  return BrowserRestrictedToolCategories.includes(categoryId)
-}
-
 export {
   AllToolCategories,
-  BrowserRestrictedToolCategories,
-  BrowserWorkspaceToolCategories,
-  collapseWorkspaceBundleInCategoryList,
   DefaultLoadableToolCategories,
   DefaultOpenToolCategories,
   DefaultResidentToolCategories,
-  expandWorkspaceBundleInCategoryList,
-  isBrowserRestrictedCategory,
-  isWorkspaceBundleMemberCategory,
-  isWorkspaceCategory,
-  ProjectWorkspaceToolCategories,
-  SystemWorkspaceToolCategories,
   ToolCategoryDefinitions,
   ToolCategoryDomainValues,
   ToolOsStateValues,
-  WorkspaceBundleMemberIds,
-  WorkspaceToolCategories,
 }

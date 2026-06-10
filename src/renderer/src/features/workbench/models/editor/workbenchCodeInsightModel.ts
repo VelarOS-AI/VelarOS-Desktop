@@ -1,11 +1,14 @@
-import type { WorkbenchRunCommandResult } from '@velaros/core/types'
+import type {
+  WorkbenchLanguageServiceDiagnostic,
+  WorkbenchRunCommandResult,
+} from '@velaros/core/types'
 import {
   buildWorkbenchEditorProblems,
   type WorkbenchEditorProblemKind,
 } from '@/features/workbench/models/editor/workbenchEditorModel'
 import type { WorkbenchOpenEditorTab } from '@/features/workbench/types/workbenchTypes'
 
-export type WorkbenchProblemLocationKind = WorkbenchEditorProblemKind | 'command'
+export type WorkbenchProblemLocationKind = WorkbenchEditorProblemKind | 'command' | 'diagnostic'
 export type WorkbenchProblemLocationSeverity = 'error' | 'hint' | 'warning'
 export type WorkbenchProblemLocationSource = 'command' | 'editor'
 
@@ -152,15 +155,58 @@ function severityRank(severity: WorkbenchProblemLocationSeverity): number {
   }
 }
 
+function mapLanguageServiceDiagnosticSeverity(
+  severity: WorkbenchLanguageServiceDiagnostic['severity']
+): WorkbenchProblemLocationSeverity {
+  if (severity === 'error') return 'error'
+  if (severity === 'warning') return 'warning'
+  return 'hint'
+}
+
+function buildLanguageServiceProblemLocations({
+  diagnosticsByPath,
+  selectedFilePath,
+}: {
+  diagnosticsByPath: ReadonlyMap<string, readonly WorkbenchLanguageServiceDiagnostic[]>
+  selectedFilePath: Nullable<string>
+}): WorkbenchProblemLocation[] {
+  const locations: WorkbenchProblemLocation[] = []
+
+  for (const [path, diagnostics] of diagnosticsByPath) {
+    for (const diagnostic of diagnostics) {
+      locations.push({
+        id: `diagnostic:${path}:${diagnostic.range.startLine}:${diagnostic.range.startColumn}:${diagnostic.message}`,
+        kind: 'diagnostic',
+        severity: mapLanguageServiceDiagnosticSeverity(diagnostic.severity),
+        path,
+        fileName: fileNameFromPath(path),
+        isActiveFile: path === selectedFilePath,
+        line: diagnostic.range.startLine,
+        column: diagnostic.range.startColumn,
+        excerpt: truncate(diagnostic.message, COMMAND_MESSAGE_LIMIT),
+        source: 'editor',
+      })
+    }
+  }
+
+  return locations
+}
+
 export function buildWorkbenchProblemLocations({
   commandResult = null,
   openTabs,
   selectedFilePath,
+  diagnosticsByPath = new Map(),
 }: {
   commandResult?: LooseOptional<WorkbenchRunCommandResult>
   openTabs: WorkbenchOpenEditorTab[]
   selectedFilePath: Nullable<string>
+  diagnosticsByPath?: ReadonlyMap<string, readonly WorkbenchLanguageServiceDiagnostic[]>
 }): WorkbenchProblemLocation[] {
+  const languageServiceProblems = buildLanguageServiceProblemLocations({
+    diagnosticsByPath,
+    selectedFilePath,
+  })
   const editorProblems = openTabs.flatMap((tab) =>
     buildWorkbenchEditorProblems(tab.content).map((problem) => ({
       ...problem,
@@ -173,7 +219,7 @@ export function buildWorkbenchProblemLocations({
   )
   const commandProblems = buildCommandProblemLocations({ commandResult, selectedFilePath })
 
-  return [...commandProblems, ...editorProblems]
+  return [...commandProblems, ...languageServiceProblems, ...editorProblems]
     .sort((left, right) => {
       if (left.isActiveFile !== right.isActiveFile) return left.isActiveFile ? -1 : 1
 

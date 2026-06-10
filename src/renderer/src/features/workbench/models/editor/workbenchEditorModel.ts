@@ -50,6 +50,7 @@ export interface WorkbenchEditorOutlineItem {
   kind: WorkbenchEditorOutlineKind
   line: number
   column: number
+  depth?: number
 }
 
 export type WorkbenchEditorProblemKind = 'console' | 'debugger' | 'todo' | 'trailing-whitespace'
@@ -302,10 +303,57 @@ function matchCodeSymbol(
   return null
 }
 
+function mapLanguageServiceSymbolKind(
+  kind: string
+): WorkbenchEditorOutlineKind {
+  switch (kind) {
+    case 'class':
+    case 'constant':
+    case 'enum':
+    case 'function':
+    case 'interface':
+    case 'method':
+      return kind
+    default:
+      return 'type'
+  }
+}
+
+export function buildWorkbenchEditorOutlineFromLanguageService(
+  symbols: ReadonlyArray<{
+    name: string
+    kind: string
+    depth: number
+    line: number
+    column: number
+  }>
+): WorkbenchEditorOutlineItem[] {
+  return symbols
+    .map((symbol) => ({
+      id: `${symbol.line}:${symbol.kind}:${symbol.name}`,
+      label: symbol.name,
+      kind: mapLanguageServiceSymbolKind(symbol.kind),
+      line: symbol.line,
+      column: symbol.column,
+      depth: symbol.depth,
+    }))
+    .slice(0, MAX_EDITOR_OUTLINE_ITEMS)
+}
+
 export function buildWorkbenchEditorOutline(
   content: string,
-  path: string
+  path: string,
+  languageServiceSymbols?: ReadonlyArray<{
+    name: string
+    kind: string
+    depth: number
+    line: number
+    column: number
+  }>
 ): WorkbenchEditorOutlineItem[] {
+  if (languageServiceSymbols && languageServiceSymbols.length > 0) {
+    return buildWorkbenchEditorOutlineFromLanguageService(languageServiceSymbols)
+  }
   const isMarkdown = /\.(md|mdx)$/i.test(path)
   const items: WorkbenchEditorOutlineItem[] = []
 

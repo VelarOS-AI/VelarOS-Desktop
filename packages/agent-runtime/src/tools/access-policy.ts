@@ -1,11 +1,12 @@
-import {
-  isBrowserRestrictedCategory,
-  isWorkspaceCategory,
-} from '@velaros/core/constants/toolCategories'
+import { canUseToolCategoryInSpace } from '@velaros/core/constants/toolSpacePolicy'
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { AgentRoleId, ToolCategoryId } from '@velaros/core/types'
 
 /** 类别不可用的业务原因，供 UI/日志解释为什么工具被隐藏。 */
-type ToolCategoryUnavailableReason = 'browser-mode-isolation' | 'missing-workspace'
+type ToolCategoryUnavailableReason =
+  | 'browser-mode-isolation'
+  | 'missing-workspace'
+  | 'workspace-space-isolation'
 
 /** 进行类别可用性判断所需的最小运行时状态。 */
 interface ToolAccessRuntimeState {
@@ -28,38 +29,46 @@ function shouldIsolateBrowserMode(_roleId: AgentRoleId): boolean {
   return true
 }
 
+function resolveActiveWorkspaceSpace(state: ToolAccessRuntimeState): WorkspaceSpaceKind {
+  if (state.browserModeActive) return WorkspaceSpaceKind.Browser
+  if (state.hasWorkspaceRoot) return WorkspaceSpaceKind.Project
+
+  return WorkspaceSpaceKind.System
+}
+
 /**
  * 判断工具类别当前是否可用。
  *
- * 顺序很重要：先做 browser 隔离，再处理工作区 root 缺失。
+ * 顺序很重要：先由统一空间策略判断，再映射成运行时/UI 可解释的原因。
  */
 function decideToolCategoryAccess(
   categoryId: ToolCategoryId,
   state: ToolAccessRuntimeState
 ): ToolCategoryAccessDecision {
-  const isWorkspaceRuntimeCategory = categoryId === 'workspace' || isWorkspaceCategory(categoryId)
-  const isBrowserRestrictedRuntimeCategory =
-    categoryId === 'workspace' || isBrowserRestrictedCategory(categoryId)
+  const decision = canUseToolCategoryInSpace(categoryId, {
+    activeSpace: resolveActiveWorkspaceSpace(state),
+    hasProjectWorkspace: state.hasWorkspaceRoot,
+  })
 
-  // Browser site 模式只允许网页相关能力，降低网页任务误触本地工作区的风险。
-  if (
-    state.browserModeActive &&
-    shouldIsolateBrowserMode(state.roleId) &&
-    isBrowserRestrictedRuntimeCategory
-  ) return {
+  if (decision.allowed) return {
+      allowed: true,
+      reason: null,
+    }
+
+  // Browser site 模式只允许浏览器空间能力，降低网页任务误触本地能力的风险。
+  if (state.browserModeActive && shouldIsolateBrowserMode(state.roleId)) return {
       allowed: false,
       reason: 'browser-mode-isolation',
     }
 
-  // 没有工作区 root 时，工作区读写/执行类工具没有安全边界，直接隐藏。
-  if (!state.hasWorkspaceRoot && isWorkspaceRuntimeCategory) return {
+  if (decision.reason === 'missing-project-workspace') return {
       allowed: false,
       reason: 'missing-workspace',
     }
 
   return {
-    allowed: true,
-    reason: null,
+    allowed: false,
+    reason: 'workspace-space-isolation',
   }
 }
 

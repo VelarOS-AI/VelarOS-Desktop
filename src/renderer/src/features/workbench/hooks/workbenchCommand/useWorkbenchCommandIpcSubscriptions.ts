@@ -12,12 +12,21 @@ import { rendererIpc } from '@/ipc'
 export function useWorkbenchCommandIpcSubscriptions(
   activeRunIdRef: MutableRefObject<Nullable<string>>,
   setRunOutputLines: Dispatch<SetStateAction<WorkbenchRunOutputLine[]>>,
-  setTerminalSessions: Dispatch<SetStateAction<WorkbenchTerminalSessionView[]>>
+  setTerminalSessions: Dispatch<SetStateAction<WorkbenchTerminalSessionView[]>>,
+  setIsRunningCommand: Dispatch<SetStateAction<boolean>>
 ): void {
   useEffect(() => {
     const unsubscribeRunOutput = rendererIpc.workbench.onWorkbenchRunCommandOutput((event) => {
-      if (event.runId !== activeRunIdRef.current || !event.chunk) return
+      if (event.runId !== activeRunIdRef.current) return
 
+      if (event.closed) {
+        setIsRunningCommand(false)
+        return
+      }
+
+      if (!event.chunk) return
+
+      setIsRunningCommand(false)
       setRunOutputLines((current) =>
         [...current, createRunOutputLine(event.runId, event.stream, event.chunk)].slice(-800)
       )
@@ -41,5 +50,5 @@ export function useWorkbenchCommandIpcSubscriptions(
       unsubscribeRunOutput()
       unsubscribe()
     }
-  }, [activeRunIdRef, setRunOutputLines, setTerminalSessions])
+  }, [activeRunIdRef, setIsRunningCommand, setRunOutputLines, setTerminalSessions])
 }

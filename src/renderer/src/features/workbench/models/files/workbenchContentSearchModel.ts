@@ -32,6 +32,51 @@ function compactExcerpt(line: string, matchIndex: number, queryLength: number): 
   return `${start > 0 ? '...' : ''}${excerpt}${end < line.length ? '...' : ''}`
 }
 
+export function mapWorkbenchContentSearchMatchResult(
+  match: {
+    path: string
+    line: number
+    column: number
+    excerpt: string
+  },
+  options: { isOpen: boolean }
+): WorkbenchContentSearchMatch {
+  return {
+    id: `${match.path}:${match.line}:${match.column}`,
+    path: match.path,
+    fileName: fileNameFromPath(match.path),
+    line: match.line,
+    column: match.column,
+    excerpt: match.excerpt,
+    isOpen: options.isOpen,
+  }
+}
+
+export function mergeWorkbenchContentSearchMatches(
+  openTabMatches: WorkbenchContentSearchMatch[],
+  diskMatches: WorkbenchContentSearchMatch[],
+  limit = DEFAULT_CONTENT_SEARCH_LIMIT
+): WorkbenchContentSearchMatch[] {
+  const openPaths = new Set(openTabMatches.map((match) => match.path))
+  const merged = [
+    ...openTabMatches,
+    ...diskMatches.filter((match) => !openPaths.has(match.path)),
+  ]
+  const seen = new Set<string>()
+  const normalizedLimit = Math.max(1, Math.min(200, Math.round(limit)))
+  const unique: WorkbenchContentSearchMatch[] = []
+
+  for (const match of merged) {
+    if (seen.has(match.id)) continue
+
+    seen.add(match.id)
+    unique.push(match)
+    if (unique.length >= normalizedLimit) break
+  }
+
+  return unique
+}
+
 export function buildWorkbenchContentSearchMatches({
   indexedFiles,
   openTabs,
@@ -44,7 +89,7 @@ export function buildWorkbenchContentSearchMatches({
   limit?: number
 }): WorkbenchContentSearchMatch[] {
   const normalizedQuery = normalizeQuery(query)
-  if (normalizedQuery.length < 2) return []
+  if (!normalizedQuery) return []
 
   const filesByPath = new Map<
     string,

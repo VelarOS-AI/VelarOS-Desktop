@@ -1,19 +1,27 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useSyncExternalStore } from 'react'
 
 import {
-  getDebugLogRecords,
-  subscribeDebugLogRecords,
-  type DebugLogPanelRecord,
-} from './debugLogBridge'
+  readStableDebugLogSnapshot,
+  subscribeDebugLogExternalStore,
+} from './debugLogExternalStore'
+import type { DebugLogPanelRecord } from './debugLogBridge'
+
+const EMPTY_LOG_RECORDS: DebugLogPanelRecord[] = []
 
 export function useDebugLogRecords(enabled: boolean): DebugLogPanelRecord[] {
-  const [records, setRecords] = useState<DebugLogPanelRecord[]>(() => getDebugLogRecords())
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => {
+      if (!enabled) return () => {}
 
-  useEffect(() => {
-    if (!enabled) return undefined
+      return subscribeDebugLogExternalStore(onStoreChange)
+    },
+    [enabled]
+  )
 
-    return subscribeDebugLogRecords(setRecords)
-  }, [enabled])
+  const getSnapshot = useCallback(
+    () => (enabled ? readStableDebugLogSnapshot() : EMPTY_LOG_RECORDS),
+    [enabled]
+  )
 
-  return records
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 }

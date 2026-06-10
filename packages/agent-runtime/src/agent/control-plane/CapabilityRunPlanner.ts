@@ -1,4 +1,4 @@
-import { expandWorkspaceBundleInCategoryList } from '@velaros/core/constants/toolCategories'
+import { expandToolSpaceCategoryList } from '@velaros/core/constants/toolSpacePolicy'
 import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
 import type { RunProfileId, ToolCategoryId, ToolDescriptor } from '@velaros/core/types'
 
@@ -148,7 +148,7 @@ class CapabilityRunPlanner {
   }): Array<ToolCategory<TTool>> {
     const merged = new Map<ToolCategoryId, ToolCategory<TTool>>()
     const recoverableCategoryIds = new Set(
-      expandWorkspaceBundleInCategoryList([
+      expandToolSpaceCategoryList([
         ...input.enabledToolCategoryIds,
         ...input.budgetOverrideToolCategoryIds,
       ])
@@ -351,4 +351,4 @@ class CapabilityRunPlanner {
 
 const capabilityRunPlanner = new CapabilityRunPlanner()
 
-export { capabilityRunPlanner, CapabilityRunPlanner }
+export { CapabilityRunPlanner,capabilityRunPlanner }

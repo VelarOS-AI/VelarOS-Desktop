@@ -1815,7 +1815,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "ScrollArea.axis",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"x\" | \"y\" | \"both\" | null",
+      "type": "\"y\" | \"x\" | \"both\" | null",
       "defaultValue": "'y'"
     }
   ],
@@ -2221,11 +2221,6 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "type": "boolean"
     },
     {
-      "name": "ToolDisclosureCard.onOpenChange",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "((open: boolean) => void)"
-    },
-    {
       "name": "ToolDisclosureCard.open",
       "description": "Auto-generated from TypeScript props.",
       "type": "boolean"
@@ -2235,6 +2230,11 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "description": "Auto-generated from TypeScript props.",
       "type": "boolean",
       "defaultValue": "false"
+    },
+    {
+      "name": "ToolDisclosureCard.onOpenChange",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "((open: boolean) => void)"
     },
     {
       "name": "ToolDisclosureCard.contentMaxHeight",

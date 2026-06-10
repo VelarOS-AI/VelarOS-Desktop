@@ -17,8 +17,7 @@ import {
   resolveSubAgentTypeId,
   SubAgentBlockedToolCategories,
 } from '@velaros/core/constants/subAgent'
-import { expandWorkspaceBundleInCategoryList } from '@velaros/core/constants/toolCategories'
-
+import { expandToolSpaceCategoryList } from '@velaros/core/constants/toolSpacePolicy'
 import { AppError } from '@velaros/core/error'
 import type {
   ExecutionTaskStatus,
@@ -784,7 +783,7 @@ class SubAgentDispatcher {
   }
 
   private expandAndDedupeToolCategories(categories: readonly ToolCategoryId[]): ToolCategoryId[] {
-    return [...new Set<ToolCategoryId>(expandWorkspaceBundleInCategoryList([...categories]))]
+    return [...new Set<ToolCategoryId>(expandToolSpaceCategoryList([...categories]))]
   }
 
   private isBlockedToolCategory(categoryId: ToolCategoryId): boolean {

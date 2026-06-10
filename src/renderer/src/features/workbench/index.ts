@@ -2,6 +2,7 @@
 export { ActionPanel } from '@/features/workbench/components/actions/ActionPanel'
 export { RightToolStrip } from '@/features/workbench/components/chrome/RightToolStrip'
 export { StatusBar } from '@/features/workbench/components/chrome/StatusBar'
+export { WorkbenchTopBar } from '@/features/workbench/components/chrome/WorkbenchTopBar'
 export {
   TopToolbar,
   type TopToolbarProps,

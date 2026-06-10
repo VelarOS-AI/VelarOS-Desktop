@@ -11,8 +11,14 @@ export interface SessionDebugTraces {
 
 const sessions = new Map<string, SessionDebugTraces>()
 const listeners = new Set<() => void>()
+let storeRevision = 0
+
+export function getDebugTraceStoreRevision(): number {
+  return storeRevision
+}
 
 function emit(): void {
+  storeRevision += 1
   listeners.forEach((listener) => listener())
 }
 
@@ -26,11 +32,14 @@ function getOrCreateSessionTraces(sessionId: string): SessionDebugTraces {
   return traces
 }
 
-export function hydrateDebugTraceStoreFromSession(input: {
-  id: string
-  debugNetworkTrace?: DebugNetworkEntry[]
-  debugIpcTrace?: DebugIpcTapEvent[]
-}): void {
+export function hydrateDebugTraceStoreFromSession(
+  input: {
+    id: string
+    debugNetworkTrace?: DebugNetworkEntry[]
+    debugIpcTrace?: DebugIpcTapEvent[]
+  },
+  options: { emit?: boolean } = {}
+): void {
   const normalizedSessionId = input.id.trim()
   if (!normalizedSessionId) return
 
@@ -38,7 +47,9 @@ export function hydrateDebugTraceStoreFromSession(input: {
     network: [...(input.debugNetworkTrace ?? [])],
     ipc: [...(input.debugIpcTrace ?? [])],
   })
-  emit()
+  if (options.emit !== false) {
+    emit()
+  }
 }
 
 export function hydrateDebugTraceStoreFromSessions(
@@ -49,8 +60,9 @@ export function hydrateDebugTraceStoreFromSessions(
   }>
 ): void {
   for (const session of sessionList) {
-    hydrateDebugTraceStoreFromSession(session)
+    hydrateDebugTraceStoreFromSession(session, { emit: false })
   }
+  emit()
 }
 
 export function exportDebugTraceStoreForSession(sessionId: string): SessionDebugTraces {

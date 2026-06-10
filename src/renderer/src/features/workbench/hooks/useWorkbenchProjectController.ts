@@ -19,10 +19,29 @@ type OpenProjectHandler = (
   sourceProjects?: WorkbenchProject[]
 ) => Promise<void>
 
-export function useWorkbenchProjectController() {
+interface UseWorkbenchProjectControllerOptions {
+  bootstrapActiveProjectId?: LooseOptional<string>
+}
+
+function resolveBootstrapActiveProjectId(
+  bootstrapActiveProjectId: LooseOptional<string>
+): Nullable<string> {
+  if (!bootstrapActiveProjectId) return null
+
+  const projects = readWorkbenchProjects()
+  return projects.some((project) => project.id === bootstrapActiveProjectId)
+    ? bootstrapActiveProjectId
+    : null
+}
+
+export function useWorkbenchProjectController(
+  options: UseWorkbenchProjectControllerOptions = {}
+) {
   const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const [projects, setProjects] = useState<WorkbenchProject[]>(() => readWorkbenchProjects())
-  const [activeProjectId, setActiveProjectId] = useState<Nullable<string>>(null)
+  const [activeProjectId, setActiveProjectId] = useState<Nullable<string>>(() =>
+    resolveBootstrapActiveProjectId(options.bootstrapActiveProjectId)
+  )
   const [isPicking, setIsPicking] = useState(false)
   const projectsRef = useLatest(projects)
 

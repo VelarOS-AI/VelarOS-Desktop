@@ -23,6 +23,8 @@ import {
 
 import { GitChangeStats } from './GitChangeStats'
 
+import type { WorkspaceGitCommitControlLayout } from './WorkspaceGitCommitControl'
+
 import styles from '@/styles/components/business/git/WorkspaceGitControl.module.css'
 
 const cx = StyleUtils.bindCx(styles)
@@ -118,6 +120,7 @@ export interface WorkspaceGitBranchMenuProps {
   isBusy: boolean
   isSwitching: boolean
   disabled: boolean
+  layout?: WorkspaceGitCommitControlLayout
   branchSearch: string
   expandedBranchGroups: Set<string>
   searchInputRef: React.RefObject<Nullable<HTMLInputElement>>
@@ -141,6 +144,7 @@ export function WorkspaceGitBranchMenu({
   isBusy,
   isSwitching,
   disabled,
+  layout = 'segmented',
   branchSearch,
   expandedBranchGroups,
   searchInputRef,
@@ -154,6 +158,8 @@ export function WorkspaceGitBranchMenu({
   const { t } = useI18n()
   const status = summary.status
   const branch = status?.branch ?? t('common.unknown')
+  const showChangeStats = layout !== 'pill'
+  const branchIconSize = layout === 'pill' ? 13 : 14
 
   const branches =
     !summary.branches.isEmpty || !status?.branch
@@ -284,12 +290,15 @@ export function WorkspaceGitBranchMenu({
             {isSwitching ? (
               <span className={styles.statusSpinIcon} />
             ) : (
-              <GitBranchIcon size={14} weight="bold" />
+              <GitBranchIcon
+                size={branchIconSize}
+                weight={layout === 'pill' ? 'regular' : 'bold'}
+              />
             )}
-            <span className={styles.gitBranch}>{branch}</span>
-            {isDirty && <GitChangeStats lineStats={summary.lineStats} />}
+            <span className={styles.gitBranch}>{getBranchDisplayName(branch)}</span>
+            {showChangeStats && isDirty ? <GitChangeStats lineStats={summary.lineStats} /> : null}
           </span>
-          <CaretDownIcon size={13} className={styles.gitBranchCaret} aria-hidden />
+          <CaretDownIcon size={layout === 'pill' ? 12 : 13} className={styles.gitBranchCaret} aria-hidden />
         </Button>
       )}
     >

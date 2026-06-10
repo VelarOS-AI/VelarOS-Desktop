@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { WorkspaceBundleMemberIds } from '@velaros/core/constants/toolCategories'
+import { WorkspaceBundleMemberIds } from '@velaros/core/constants/toolSpacePolicy'
 import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 
 import { defineSystemTool } from './Types'

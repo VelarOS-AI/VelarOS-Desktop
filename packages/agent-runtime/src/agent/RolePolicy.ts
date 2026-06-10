@@ -1,10 +1,13 @@
-import { AllToolCategories, WorkspaceToolCategories } from '@velaros/core/constants/toolCategories'
+import { AllToolCategories } from '@velaros/core/constants/toolCategories'
+import { getToolSpaceCategoriesByScope } from '@velaros/core/constants/toolSpacePolicy'
 import { logRuntime } from '@velaros/core/logger'
 import type { AgentRoleId, ToolCategoryId } from '@velaros/core/types'
 
 import { isToolCategoryAvailable } from '../tools/access-policy'
 
 import type { AgentRoleDefinition } from './RoleTypes'
+
+const ProjectToolCategorySet = new Set<ToolCategoryId>(getToolSpaceCategoriesByScope('project'))
 
 interface AgentRoleToolCategoryResolver {
   getToolCategoryId(toolName: string): ToolCategoryId
@@ -90,7 +93,7 @@ class AgentRolePolicy {
       roleId !== 'chat' &&
       !browserModeActive &&
       hasWorkspaceRoot &&
-      enabledToolCategories.some((categoryId) => WorkspaceToolCategories.includes(categoryId))
+      enabledToolCategories.some((categoryId) => ProjectToolCategorySet.has(categoryId))
     )
   }
 }

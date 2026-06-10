@@ -1,21 +1,34 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useSyncExternalStore } from 'react'
 
 import {
   getRuntimeInspectionConsoleEntries,
-  subscribeRuntimeInspectionConsoleEntries,
   type RuntimeInspectionConsoleEntry,
 } from '@utils/debug'
 
+import {
+  readStableConsoleSnapshot,
+  subscribeDebugConsoleExternalStore,
+} from './debugConsoleExternalStore'
+
+const EMPTY_CONSOLE_ENTRIES: RuntimeInspectionConsoleEntry[] = []
+
 export function useDebugConsoleEntries(enabled: boolean): RuntimeInspectionConsoleEntry[] {
-  const [entries, setEntries] = useState<RuntimeInspectionConsoleEntry[]>(() =>
-    getRuntimeInspectionConsoleEntries()
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => {
+      if (!enabled) return () => {}
+
+      return subscribeDebugConsoleExternalStore(onStoreChange)
+    },
+    [enabled]
   )
 
-  useEffect(() => {
-    if (!enabled) return
+  const getSnapshot = useCallback(
+    () =>
+      enabled
+        ? readStableConsoleSnapshot(getRuntimeInspectionConsoleEntries)
+        : EMPTY_CONSOLE_ENTRIES,
+    [enabled]
+  )
 
-    return subscribeRuntimeInspectionConsoleEntries(setEntries)
-  }, [enabled])
-
-  return entries
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 }

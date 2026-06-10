@@ -7,6 +7,7 @@ import { IpcChannel } from '@velaros/ipc'
 import { optionalWhen, optionalWhenLazy } from '@velaros/core/utils/optionalWhen'
 
 import { BrowserChatPopoutWindowFrameName } from '@shared/constants/windows'
+import { WORKBENCH_DESKTOP_VIEWPORT } from '@shared/constants/workbenchViewport'
 import type { AppOpenWorkbenchWindowRequest } from '@velaros/core/types'
 
 import appIconPath from '../../renderer/public/velaros-icon.png?asset'
@@ -206,8 +207,8 @@ class MainWindowManager {
 
     return this.createManagedWindow({
       ...this.DEFAULT_WORKSPACE_WINDOW_SIZE,
-      minWidth: 1040,
-      minHeight: 680,
+      minWidth: WORKBENCH_DESKTOP_VIEWPORT.minWidth,
+      minHeight: WORKBENCH_DESKTOP_VIEWPORT.minHeight,
       title: this.getWorkbenchWindowTitle(projectName),
       webPreferences: {
         webviewTag: true,

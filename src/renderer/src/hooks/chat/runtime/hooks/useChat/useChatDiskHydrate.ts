@@ -97,7 +97,9 @@ export function useChatDiskHydrateEffect(
       if (startupState) {
         setState((prev) => {
           const merged = mergeDiskSessionsPreservingInMemory(prev, [startupState.session])
-          hydrateDebugTraceStoreFromSessions(merged)
+          queueMicrotask(() => {
+            hydrateDebugTraceStoreFromSessions(merged)
+          })
           return {
             sessions: merged,
             activeSessionId: selectMergedActiveSessionId(
@@ -120,7 +122,9 @@ export function useChatDiskHydrateEffect(
 
       setState((prev) => {
         const merged = mergeDiskSessionsPreservingInMemory(prev, diskState.sessions)
-        hydrateDebugTraceStoreFromSessions(merged)
+        queueMicrotask(() => {
+          hydrateDebugTraceStoreFromSessions(merged)
+        })
         return {
           sessions: merged,
           activeSessionId: selectMergedActiveSessionId(prev, merged, prev.activeSessionId),

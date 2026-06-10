@@ -3,6 +3,7 @@
  */
 import { type ReactElement } from 'react'
 
+import { ChatProvider } from '@hooks/chat/runtime/hooks/useChat'
 import {
   ProjectManager,
   StandaloneWorkbenchPagePresentation,
@@ -48,6 +49,16 @@ function WorkbenchProjectManagerRoute(): ReactElement {
 }
 
 function StandaloneWorkbenchPage({
+  lockedProjectId = null,
+}: Pick<WorkbenchPageProps, 'lockedProjectId'>): ReactElement {
+  return (
+    <ChatProvider>
+      <StandaloneWorkbenchPageContent lockedProjectId={lockedProjectId} />
+    </ChatProvider>
+  )
+}
+
+function StandaloneWorkbenchPageContent({
   lockedProjectId = null,
 }: Pick<WorkbenchPageProps, 'lockedProjectId'>): ReactElement {
   const model = useStandaloneWorkbenchPageModel(lockedProjectId)

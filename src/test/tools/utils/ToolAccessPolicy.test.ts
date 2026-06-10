@@ -57,6 +57,20 @@ test('ToolAccessPolicy isolates workspace and system categories for solo browser
   )
 })
 
+test('ToolAccessPolicy keeps browser isolation ahead of missing workspace reasons', () => {
+  assert.deepEqual(
+    decideToolCategoryAccess('workspace-edit', {
+      roleId: 'solo-agent',
+      browserModeActive: true,
+      hasWorkspaceRoot: false,
+    }),
+    {
+      allowed: false,
+      reason: 'browser-mode-isolation',
+    }
+  )
+})
+
 test('ToolAccessPolicy still requires workspace root for workspace categories', () => {
   assert.deepEqual(
     decideToolCategoryAccess('workspace-inspect', {
@@ -78,6 +92,53 @@ test('ToolAccessPolicy still requires workspace root for workspace categories', 
     {
       allowed: false,
       reason: 'missing-workspace',
+    }
+  )
+})
+
+test('ToolAccessPolicy enforces category space extensions', () => {
+  assert.deepEqual(
+    decideToolCategoryAccess('office', {
+      roleId: 'solo-agent',
+      browserModeActive: false,
+      hasWorkspaceRoot: false,
+    }),
+    {
+      allowed: true,
+      reason: null,
+    }
+  )
+  assert.deepEqual(
+    decideToolCategoryAccess('office', {
+      roleId: 'solo-agent',
+      browserModeActive: false,
+      hasWorkspaceRoot: true,
+    }),
+    {
+      allowed: false,
+      reason: 'workspace-space-isolation',
+    }
+  )
+  assert.deepEqual(
+    decideToolCategoryAccess('code-intelligence', {
+      roleId: 'solo-agent',
+      browserModeActive: false,
+      hasWorkspaceRoot: true,
+    }),
+    {
+      allowed: true,
+      reason: null,
+    }
+  )
+  assert.deepEqual(
+    decideToolCategoryAccess('web', {
+      roleId: 'solo-agent',
+      browserModeActive: true,
+      hasWorkspaceRoot: false,
+    }),
+    {
+      allowed: false,
+      reason: 'browser-mode-isolation',
     }
   )
 })

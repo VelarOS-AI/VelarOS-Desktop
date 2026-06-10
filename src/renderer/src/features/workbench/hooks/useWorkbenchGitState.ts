@@ -39,7 +39,7 @@ export function useWorkbenchGitState({
     if (!activeProject || !commandResult) return
 
     void refresh()
-  }, [activeProject, commandResult, refresh])
+  }, [activeProject?.id, commandResult, refresh])
 
   useEffect(() => {
     if (!saveRevision || refreshedSaveRevisionRef.current === saveRevision) return

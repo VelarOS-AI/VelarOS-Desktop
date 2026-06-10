@@ -52,7 +52,7 @@ test('chat surface preserves aggregate default behavior', () => {
     hasProjectWorkspace: true,
     browserModeActive: false,
     promptFeatures: ['browser'],
-    previousApprovedCategories: ['office'],
+    previousApprovedCategories: ['office', 'code-intelligence', 'web'],
     autoMemoryEnabled: true,
   })
 
@@ -63,16 +63,35 @@ test('chat surface preserves aggregate default behavior', () => {
   assert.ok(runPolicy.initialToolCategories.includes('workspace-execute'))
   assert.ok(runPolicy.initialToolCategories.includes('memory'))
   assert.equal(runPolicy.initialToolCategories.includes('browser'), false)
-  assert.ok(runPolicy.initialToolCategories.includes('office'))
+  assert.equal(runPolicy.initialToolCategories.includes('office'), false)
+  assert.ok(runPolicy.initialToolCategories.includes('code-intelligence'))
+  assert.ok(runPolicy.initialToolCategories.includes('web'))
   assert.deepEqual(runPolicy.initialActiveToolCategories, [
     'general',
     'workspace-inspect',
     'memory',
   ])
   assert.deepEqual(runPolicy.initialPromptFeatures, ['browser'])
-  assert.deepEqual(runPolicy.restoredApprovedCategories, ['office'])
+  assert.deepEqual(runPolicy.restoredApprovedCategories, ['code-intelligence', 'web'])
   assert.equal(runPolicy.memoryAutonomyEnabled, true)
   assert.equal(runPolicy.shouldCollectCodingContext, true)
+})
+
+test('chat surface restores office only in the system workspace', () => {
+  const profile = AgentSurfaceRegistry.resolve({ agentSurfaceId: 'chat' })
+  const runPolicy = AgentSurfaceRegistry.deriveRunPolicy({
+    profile,
+    hasProjectWorkspace: false,
+    browserModeActive: false,
+    promptFeatures: [],
+    previousApprovedCategories: ['office', 'code-intelligence'],
+    autoMemoryEnabled: false,
+  })
+
+  assert.ok(runPolicy.initialToolCategories.includes('system-control'))
+  assert.ok(runPolicy.initialToolCategories.includes('office'))
+  assert.equal(runPolicy.initialToolCategories.includes('code-intelligence'), false)
+  assert.deepEqual(runPolicy.restoredApprovedCategories, ['office'])
 })
 
 test('chat surface defaults to the system workspace when no project workspace is active', () => {
@@ -98,7 +117,7 @@ test('chat surface opens browser tools only while browser workspace is active', 
     hasProjectWorkspace: false,
     browserModeActive: true,
     promptFeatures: ['browser'],
-    previousApprovedCategories: [],
+    previousApprovedCategories: ['web', 'office'],
     autoMemoryEnabled: false,
   })
 

@@ -26,6 +26,7 @@ interface UseWorkbenchCommandProjectBootstrapOptions {
   setRunOutputLines: Dispatch<SetStateAction<WorkbenchRunOutputLine[]>>
   setCommandSuggestions: Dispatch<SetStateAction<WorkbenchCommandSuggestion[]>>
   setIsRunningCommand: Dispatch<SetStateAction<boolean>>
+  setActiveRunId: Dispatch<SetStateAction<Nullable<string>>>
   setIsValidationStale: Dispatch<SetStateAction<boolean>>
   createTerminalSession: (project: WorkbenchProject) => Promise<void>
 }
@@ -42,6 +43,7 @@ export function useWorkbenchCommandProjectBootstrap({
   setRunOutputLines,
   setCommandSuggestions,
   setIsRunningCommand,
+  setActiveRunId,
   setIsValidationStale,
   createTerminalSession,
 }: UseWorkbenchCommandProjectBootstrapOptions): void {
@@ -60,6 +62,7 @@ export function useWorkbenchCommandProjectBootstrap({
     setRunOutputLines([])
     setCommandSuggestions([])
     setIsRunningCommand(false)
+    setActiveRunId(null)
     setIsValidationStale(false)
     if (project) {
       void createTerminalSession(project)
@@ -74,6 +77,7 @@ export function useWorkbenchCommandProjectBootstrap({
     setCommandResult,
     setCommandSuggestions,
     setIsRunningCommand,
+    setActiveRunId,
     setIsValidationStale,
     setRunOutputLines,
     setTerminalSessions,

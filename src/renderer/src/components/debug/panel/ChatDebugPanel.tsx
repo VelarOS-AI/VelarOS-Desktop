@@ -161,19 +161,21 @@ export const ChatDebugPanel = memo(
         showCloseButton={showCloseButton}
         headerAction={headerAction}
       >
-        <DebugModuleSections
-          sessionId={sessionId}
-          snapshot={snapshot}
-          lastContextUsageEstimate={lastContextUsageEstimate}
-          contextView={contextView}
-          contextViews={contextViews}
-          retrievalIndexDiagnostics={retrievalIndexDiagnostics}
-          activeContextGovernanceReport={activeContextGovernanceReport}
-          pendingGovernanceSuggestionIds={pendingGovernanceSuggestionIds}
-          onApplyGovernanceDecision={onApplyGovernanceDecision}
-          onRestoreContextView={onRestoreContextView}
-          collectorsEnabled={open}
-        />
+        {open ? (
+          <DebugModuleSections
+            sessionId={sessionId}
+            snapshot={snapshot}
+            lastContextUsageEstimate={lastContextUsageEstimate}
+            contextView={contextView}
+            contextViews={contextViews}
+            retrievalIndexDiagnostics={retrievalIndexDiagnostics}
+            activeContextGovernanceReport={activeContextGovernanceReport}
+            pendingGovernanceSuggestionIds={pendingGovernanceSuggestionIds}
+            onApplyGovernanceDecision={onApplyGovernanceDecision}
+            onRestoreContextView={onRestoreContextView}
+            collectorsEnabled
+          />
+        ) : null}
       </DebugPanelShell>
     )
   }

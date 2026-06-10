@@ -10,6 +10,17 @@ import { test } from 'bun:test'
 
 import { GitParser } from '../../../main/workspace/storage/git/Parser'
 
+test('GitParser normalizes unborn branch headers from git status', () => {
+  const parser = new GitParser()
+
+  const noCommitsYet = parser.createStatusResult('## No commits yet on master')
+  assert.equal(noCommitsYet.branch, 'master')
+  assert.equal(noCommitsYet.changedFiles, 0)
+
+  const initialCommit = parser.createStatusResult('## Initial commit on main')
+  assert.equal(initialCommit.branch, 'main')
+})
+
 test('GitParser parses short rename entries into original and target paths', () => {
   const parser = new GitParser()
   const status = parser.createStatusResult(

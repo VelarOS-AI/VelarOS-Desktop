@@ -14,6 +14,7 @@ import {
   buildWorkbenchEditorOutline,
   type WorkbenchEditorOutlineKind,
 } from '@/features/workbench/models/editor/workbenchEditorModel'
+import type { WorkbenchLanguageServiceInsights } from '@/features/workbench/hooks/useWorkbenchLanguageServiceInsights'
 import type {
   WorkbenchCommandBundle,
   WorkbenchEditorDocumentBundle,
@@ -30,6 +31,7 @@ interface CodeInsightPanelProps {
   workbenchSelection: WorkbenchSelectionBundle
   workbenchEditor: Pick<WorkbenchEditorDocumentBundle, 'editorContent' | 'openTabs'>
   workbenchCommand: Pick<WorkbenchCommandBundle, 'commandResult'>
+  languageServiceInsights?: LooseOptional<WorkbenchLanguageServiceInsights>
   hideHeader?: boolean
   onGoToLocation: (path: string, line: number, column?: number) => void
 }
@@ -45,17 +47,31 @@ export function CodeInsightPanel({
   workbenchSelection: { selectedFile, selectedFilePath },
   workbenchEditor: { editorContent, openTabs },
   workbenchCommand: { commandResult },
+  languageServiceInsights = null,
   hideHeader = false,
   onGoToLocation,
 }: CodeInsightPanelProps): ReactElement {
   const { t } = useI18n()
   const outlineItems = useMemo(
-    () => (selectedFile ? buildWorkbenchEditorOutline(editorContent, selectedFile.path) : []),
-    [editorContent, selectedFile]
+    () =>
+      selectedFile
+        ? buildWorkbenchEditorOutline(
+            editorContent,
+            selectedFile.path,
+            languageServiceInsights?.documentSymbols
+          )
+        : [],
+    [editorContent, languageServiceInsights?.documentSymbols, selectedFile]
   )
   const problemLocations = useMemo(
-    () => buildWorkbenchProblemLocations({ commandResult, openTabs, selectedFilePath }),
-    [commandResult, openTabs, selectedFilePath]
+    () =>
+      buildWorkbenchProblemLocations({
+        commandResult,
+        openTabs,
+        selectedFilePath,
+        diagnosticsByPath: languageServiceInsights?.diagnosticsByPath,
+      }),
+    [commandResult, languageServiceInsights?.diagnosticsByPath, openTabs, selectedFilePath]
   )
   const isOutline = mode === 'outline'
   const title = isOutline ? t('workbench.editorOutline') : t('workbench.editorProblems')
@@ -104,6 +120,9 @@ export function CodeInsightPanel({
       case 'command': {
         return t('workbench.problemCommand')
       }
+      case 'diagnostic': {
+        return t('workbench.problemDiagnostic')
+      }
       default: {
         return t('workbench.problemTrailingWhitespace')
       }
@@ -147,7 +166,10 @@ export function CodeInsightPanel({
                     selectedFile ? onGoToLocation(selectedFile.path, item.line, item.column) : null
                   }
                 >
-                  <span className={styles.insightItemMain}>
+                  <span
+                    className={styles.insightItemMain}
+                    style={item.depth ? { paddingLeft: `${Math.min(item.depth, 6) * 12}px` } : undefined}
+                  >
                     <Text truncate className={styles.insightItemLabel}>
                       {item.label}
                     </Text>

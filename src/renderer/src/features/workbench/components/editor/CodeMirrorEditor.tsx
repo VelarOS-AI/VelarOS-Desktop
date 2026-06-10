@@ -13,7 +13,6 @@ import {
   closeBrackets,
   closeBracketsKeymap,
   type CompletionContext,
-  completionKeymap,
   type CompletionSource,
   startCompletion,
 } from '@codemirror/autocomplete'
@@ -37,7 +36,7 @@ import {
   syntaxHighlighting,
   unfoldAll,
 } from '@codemirror/language'
-import { lintKeymap } from '@codemirror/lint'
+import { linter, lintGutter, lintKeymap, type Diagnostic } from '@codemirror/lint'
 import { highlightSelectionMatches, searchKeymap, selectNextOccurrence } from '@codemirror/search'
 import type { Extension } from '@codemirror/state'
 import {
@@ -57,10 +56,10 @@ import {
   highlightActiveLine,
   highlightActiveLineGutter,
   highlightSpecialChars,
-  hoverTooltip,
   keymap,
   lineNumbers,
   rectangularSelection,
+  tooltips,
   ViewPlugin,
   type ViewUpdate,
 } from '@codemirror/view'
@@ -68,7 +67,24 @@ import {
 import { useLatest, useTimerScope } from '@hooks/generic'
 import { useDismissOnWindowInteract } from '@hooks/ui/useDismissOnWindowInteract'
 import { buildWorkbenchCodeMirrorCompletionResult } from '@/features/workbench/models/editor/workbenchCodeMirrorCompletions'
+import {
+  createWorkbenchDocumentHighlightsExtension,
+  createWorkbenchLanguageServiceHoverTooltip,
+  createWorkbenchSignatureHelpExtension,
+  findWorkbenchLanguageServiceReferences,
+} from '@/features/workbench/models/editor/workbenchCodeMirrorLanguageFeatures'
+import {
+  applyWorkbenchLanguageServiceEditsToContent,
+  buildWorkbenchLanguageServiceRequestBase,
+  diagnosticToCodeMirrorLintRange,
+  languageServiceRangeToOffsets,
+  mergeWorkbenchLanguageServiceCompletions,
+  usesWorkbenchBuiltinLanguageService,
+  usesWorkbenchHtmlLanguageService,
+  usesWorkbenchTypeScriptLanguageService,
+} from '@/features/workbench/models/editor/workbenchCodeMirrorLanguageService'
 import { resolveWorkbenchCodeMirrorLanguage } from '@/features/workbench/models/editor/workbenchCodeMirrorLanguage'
+import { getWorkbenchCodeMirrorAutocompleteTheme } from '@/features/workbench/models/editor/workbenchCodeMirrorAutocompleteTheme'
 import { getWorkbenchCodeMirrorTheme } from '@/features/workbench/models/editor/workbenchCodeMirrorTheme'
 import { getWorkbenchEditorLineCount } from '@/features/workbench/models/editor/workbenchEditorModel'
 import { buildWorkbenchIdeaIndentGuideColumns } from '@/features/workbench/models/editor/workbenchIndentGuides'
@@ -77,12 +93,16 @@ import {
   WORKBENCH_LANGUAGE_PLUGIN_INSTALL_STATE_CHANGED_EVENT,
   WORKBENCH_LANGUAGE_PLUGIN_STORAGE_KEY,
 } from '@/features/workbench/models/editor/workbenchLanguagePluginInstallState'
+import type { WorkbenchLanguageServiceFileEdit } from '@velaros/core/types'
 import {
   getWorkbenchLanguageServiceCompletions,
   getWorkbenchLanguageServiceDefinition,
+  getWorkbenchLanguageServiceDiagnostics,
+  getWorkbenchLanguageServiceFormat,
   getWorkbenchLanguageServiceRename,
 } from '@/features/workbench/models/editor/workbenchLanguageServiceIpc'
 import type { WorkbenchProjectContextIndex } from '@/features/workbench/models/project/workbenchProjectContextIndex'
+import type { WorkbenchOpenEditorTab } from '@/features/workbench/types/workbenchTypes'
 import type { WorkbenchThemeId } from '@/features/workbench/models/settings/workbenchPreferences'
 import { useI18n } from '@/i18n'
 
@@ -103,6 +123,7 @@ interface CodeMirrorEditorProps {
   readOnly: boolean
   disabled: boolean
   projectContextIndex: WorkbenchProjectContextIndex
+  openTabs?: WorkbenchOpenEditorTab[]
   workbenchTheme: WorkbenchThemeId
   onChange: (content: string) => void
   onCursorPositionChange?: (position: {
@@ -118,6 +139,7 @@ interface CodeMirrorEditorProps {
   onOpenFind: () => void
   onOpenGoToLine: () => void
   onGoToDefinition: (path: string, line: number, column?: number) => void
+  onApplyLanguageServiceFileChanges?: (changes: WorkbenchLanguageServiceFileEdit[]) => void
   onSave: () => void
 }
 
@@ -165,7 +187,14 @@ const workbenchCodeMirrorBaseExtensions: Extension[] = [
   syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
   bracketMatching(),
   closeBrackets(),
-  autocompletion(),
+  autocompletion({
+    activateOnTyping: true,
+    activateOnTypingDelay: 200,
+    maxRenderedOptions: 24,
+    icons: true,
+    defaultKeymap: true,
+    selectOnOpen: true,
+  }),
   rectangularSelection(),
   crosshairCursor(),
   highlightActiveLine(),
@@ -176,7 +205,6 @@ const workbenchCodeMirrorBaseExtensions: Extension[] = [
     ...searchKeymap,
     ...historyKeymap,
     ...foldKeymap,
-    ...completionKeymap,
     ...lintKeymap,
   ]),
 ]
@@ -416,55 +444,128 @@ function createWorkbenchCompletionSource({
   path,
   language,
   projectContextIndex,
+  openTabs,
 }: {
   projectRoot: string
   path: Nullable<string>
   language: string
   projectContextIndex: WorkbenchProjectContextIndex
+  openTabs: readonly WorkbenchOpenEditorTab[]
 }): CompletionSource {
+  let requestGeneration = 0
+
   return async (context: CompletionContext) => {
     const selection = context.state.selection.main
+    const content = context.state.doc.toString()
     const localResult = buildWorkbenchCodeMirrorCompletionResult({
       path,
       language,
-      content: context.state.doc.toString(),
+      content,
       selectionStart: selection.from,
       selectionEnd: selection.to,
       explicit: context.explicit,
       projectContextIndex,
     })
 
-    if (!path) return localResult || null
+    if (!path || !usesWorkbenchBuiltinLanguageService(path)) return localResult || null
 
+    const before =
+      context.matchBefore(/<[\w-]*|[A-Za-z_$][\w$./@-]*/) ??
+      context.matchBefore(/[A-Za-z_$][\w$./@-]*/)
+    const prefix = before?.text ?? ''
+    const triggerIndex = (before?.from ?? selection.head) - 1
+    const triggerChar = triggerIndex >= 0 ? content[triggerIndex] : ''
+    const shouldQueryLanguageService =
+      context.explicit ||
+      ['.', '@', '/', '<'].includes(triggerChar) ||
+      prefix.length >= 2
+
+    if (!shouldQueryLanguageService || context.aborted) return localResult || null
+
+    const generation = ++requestGeneration
     const lspResult = await getWorkbenchLanguageServiceCompletions({
-      projectRoot,
-      path,
-      language,
-      content: context.state.doc.toString(),
+      ...buildWorkbenchLanguageServiceRequestBase({
+        projectRoot,
+        path,
+        language,
+        content,
+        openTabs,
+      }),
       position: positionLineColumnFromState(context.state, selection.head),
     })
+    if (generation !== requestGeneration) return null
     if (!lspResult.ok || lspResult.data.items.isEmpty) return localResult || null
 
-    const localOptions = localResult?.options ?? []
-    const localLabels = new Set(localOptions.map((option) => option.label))
-    const lspOptions = lspResult.data.items
-      .filter((item) => !localLabels.has(item.label))
-      .map((item) => ({
-        label: item.label,
-        apply: item.insertText ?? item.label,
-        type: item.kind,
-        detail: item.detail,
-      }))
-    const before = context.matchBefore(/[A-Za-z_$][\w$]*/)
     const from = localResult?.from ?? before?.from ?? selection.head
+    const to = localResult?.to ?? selection.head
+    const suppressLocalOptions = path ? usesWorkbenchHtmlLanguageService(path) : false
+    const localOptions = suppressLocalOptions
+      ? []
+      : ((localResult?.options ?? []) as Array<{
+          label: string
+          apply?: string
+          type?: string
+          detail?: string
+          boost?: number
+        }>)
 
     return {
       from,
-      to: localResult?.to ?? selection.head,
-      validFor: /^[\w$]*$/,
-      options: [...localOptions, ...lspOptions],
+      to,
+      validFor: /^[\w$.<>\-:]*$/,
+      options: mergeWorkbenchLanguageServiceCompletions({
+        path,
+        localOptions,
+        items: lspResult.data.items,
+        from,
+        to,
+      }),
     }
   }
+}
+
+function createWorkbenchLanguageServiceLinter({
+  projectRoot,
+  path,
+  language,
+  openTabs,
+}: {
+  projectRoot: string
+  path: Nullable<string>
+  language: string
+  openTabs: readonly WorkbenchOpenEditorTab[]
+}) {
+  let requestGeneration = 0
+
+  return linter(
+    async (view): Promise<Diagnostic[]> => {
+      if (!path || !usesWorkbenchBuiltinLanguageService(path)) return []
+
+      const generation = ++requestGeneration
+      const result = await getWorkbenchLanguageServiceDiagnostics({
+        ...buildWorkbenchLanguageServiceRequestBase({
+          projectRoot,
+          path,
+          language,
+          content: view.state.doc.toString(),
+          openTabs,
+        }),
+      })
+      if (generation !== requestGeneration || !result.ok) return []
+
+      return result.data.diagnostics
+        .filter((diagnostic) => diagnostic.path === path)
+        .map((diagnostic) => diagnosticToCodeMirrorLintRange(view.state, diagnostic))
+        .filter((diagnostic): diagnostic is NonNullable<typeof diagnostic> => isPresent(diagnostic))
+        .map((diagnostic) => ({
+          from: diagnostic.from,
+          to: diagnostic.to,
+          severity: diagnostic.severity,
+          message: diagnostic.message,
+        }))
+    },
+    { delay: 1400 }
+  )
 }
 
 function buildReadOnlyExtensions(readOnly: boolean, disabled: boolean): Extension {
@@ -555,12 +656,14 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       readOnly,
       disabled,
       projectContextIndex,
+      openTabs = [],
       workbenchTheme,
       onChange,
       onCursorPositionChange,
       onOpenFind,
       onOpenGoToLine,
       onGoToDefinition,
+      onApplyLanguageServiceFileChanges,
       onSave,
     },
     ref
@@ -579,11 +682,15 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       onOpenFind,
       onOpenGoToLine,
       onGoToDefinition,
+      onApplyLanguageServiceFileChanges,
       onSave,
     })
     const languageCompartment = useMemo(() => new Compartment(), [])
     const readOnlyCompartment = useMemo(() => new Compartment(), [])
     const completionCompartment = useMemo(() => new Compartment(), [])
+    const lintCompartment = useMemo(() => new Compartment(), [])
+    const autocompleteThemeCompartment = useMemo(() => new Compartment(), [])
+    const languageServiceCompartment = useMemo(() => new Compartment(), [])
     const syntaxThemeCompartment = useMemo(() => new Compartment(), [])
     const [downloadedLanguagePluginIds, setDownloadedLanguagePluginIds] = useState<Set<string>>(
       () => readDownloadedWorkbenchLanguagePluginIds()
@@ -595,8 +702,32 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
     const languageSupportRef = useLatest(languageSupport)
     const languageExtension = languageSupport.extension
     const completionSource = useMemo(
-      () => createWorkbenchCompletionSource({ projectRoot, path, language, projectContextIndex }),
-      [language, path, projectContextIndex, projectRoot]
+      () =>
+        createWorkbenchCompletionSource({
+          projectRoot,
+          path,
+          language,
+          projectContextIndex,
+          openTabs,
+        }),
+      [language, openTabs, path, projectContextIndex, projectRoot]
+    )
+    const languageServiceLinter = useMemo(
+      () => createWorkbenchLanguageServiceLinter({ projectRoot, path, language, openTabs }),
+      [language, openTabs, path, projectRoot]
+    )
+    const autocompleteTheme = useMemo(
+      () => getWorkbenchCodeMirrorAutocompleteTheme(workbenchTheme),
+      [workbenchTheme]
+    )
+    const languageServiceContext = useMemo(
+      () => ({
+        projectRoot,
+        path,
+        language,
+        openTabs,
+      }),
+      [language, openTabs, path, projectRoot]
     )
     const [contextMenu, setContextMenu] = useState<Nullable<EditorContextMenuState>>(null)
 
@@ -619,6 +750,28 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       return getIdentifierAt(view.state, view.state.selection.main.head)
     }
 
+    const languageServiceExtensions = useMemo(
+      () => [
+        createWorkbenchLanguageServiceHoverTooltip(languageServiceContext, (view, position) => {
+          const word = getIdentifierAt(view.state, position)
+          const target = getDefinitionTarget(word)
+          if (!word || !target) return null
+
+          return {
+            pos: word.from,
+            end: word.to,
+            above: true,
+            create: () => ({
+              dom: buildSymbolHoverDom({ word: word.text, target }),
+            }),
+          }
+        }),
+        createWorkbenchDocumentHighlightsExtension(languageServiceContext),
+        createWorkbenchSignatureHelpExtension(languageServiceContext),
+      ],
+      [languageServiceContext]
+    )
+
     const openCompletionMenu = (): void => {
       const view = viewRef.current
       if (!view) return
@@ -635,10 +788,13 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       if (view && pathRef.current && identifier) {
         try {
           const result = await getWorkbenchLanguageServiceDefinition({
-            projectRoot,
-            path: pathRef.current,
-            language,
-            content: view.state.doc.toString(),
+            ...buildWorkbenchLanguageServiceRequestBase({
+              projectRoot,
+              path: pathRef.current,
+              language,
+              content: view.state.doc.toString(),
+              openTabs,
+            }),
             position: positionLineColumnFromState(view.state, identifier.from),
           })
           const location = result.ok ? result.data.locations[0] : null
@@ -679,29 +835,47 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       if (pathRef.current) {
         try {
           const result = await getWorkbenchLanguageServiceRename({
-            projectRoot,
-            path: pathRef.current,
-            language,
-            content: view.state.doc.toString(),
+            ...buildWorkbenchLanguageServiceRequestBase({
+              projectRoot,
+              path: pathRef.current,
+              language,
+              content: view.state.doc.toString(),
+              openTabs,
+            }),
             position: positionLineColumnFromState(view.state, identifier.from),
             newName: nextName,
           })
-          const currentFileEdits =
-            result.ok && pathRef.current
-              ? (result.data.changes.find((change) => change.path === pathRef.current)?.edits ?? [])
-              : []
+          if (result.ok && result.data.changes.length > 0) {
+            const currentFileChange = pathRef.current
+              ? result.data.changes.find((change) => change.path === pathRef.current)
+              : null
+            const currentFileEdits = currentFileChange?.edits ?? []
+            const otherFileChanges = result.data.changes.filter(
+              (change) => change.path !== pathRef.current && change.edits.length > 0
+            )
 
-          if (currentFileEdits.length > 0) {
-            const changes = currentFileEdits
-              .map((edit) => languageServiceEditToCodeMirrorChange(view.state, edit))
-              .sort((a, b) => b.from - a.from)
-            setContextMenu(null)
-            view.dispatch({
-              changes,
-              selection: { anchor: identifier.from + nextName.length },
-            })
-            view.focus()
-            return
+            if (otherFileChanges.length > 0) {
+              callbacksRef.current.onApplyLanguageServiceFileChanges?.(otherFileChanges)
+            }
+
+            if (currentFileEdits.length > 0) {
+              const changes = currentFileEdits
+                .map((edit) => languageServiceEditToCodeMirrorChange(view.state, edit))
+                .sort((a, b) => b.from - a.from)
+              setContextMenu(null)
+              view.dispatch({
+                changes,
+                selection: { anchor: identifier.from + nextName.length },
+              })
+              view.focus()
+              return
+            }
+
+            if (otherFileChanges.length > 0) {
+              setContextMenu(null)
+              view.focus()
+              return
+            }
           }
         } catch (error) {
           log.debug('查询语言服务重命名失败，回退到本地重命名', {
@@ -745,6 +919,45 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       view.focus()
     }
 
+    const selectReferenceOccurrences = async (
+      word: Nullable<WorkbenchIdentifierRange>
+    ): Promise<void> => {
+      const view = viewRef.current
+      const identifier = word ?? getCurrentIdentifier()
+      if (!view || !identifier) return
+
+      const references = await findWorkbenchLanguageServiceReferences({
+        view,
+        context: languageServiceContext,
+        position: identifier.from,
+      })
+      const currentFileReferences = references.filter(
+        (location) => location.path === pathRef.current && location.range
+      )
+
+      if (currentFileReferences.length > 0) {
+        const content = view.state.doc.toString()
+        const ranges = currentFileReferences
+          .map((location) =>
+            location.range ? languageServiceRangeToOffsets(content, location.range) : null
+          )
+          .filter((range): range is NonNullable<typeof range> => isPresent(range))
+          .map((range) => EditorSelection.range(range.from, range.to))
+
+        if (!ranges.isEmpty) {
+          setContextMenu(null)
+          view.dispatch({
+            selection: EditorSelection.create(ranges),
+            effects: EditorView.scrollIntoView(identifier.from, { y: 'center', x: 'nearest' }),
+          })
+          view.focus()
+          return
+        }
+      }
+
+      selectAllOccurrences(word)
+    }
+
     const selectNextIdentifierOccurrence = (word: Nullable<WorkbenchIdentifierRange>): void => {
       const view = viewRef.current
       const identifier = word ?? getCurrentIdentifier()
@@ -785,11 +998,51 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       view.focus()
     }
 
-    const formatDocument = (): void => {
+    const formatDocument = async (): Promise<void> => {
       const view = viewRef.current
       if (!view || view.state.facet(EditorState.readOnly)) return
 
       const content = view.state.doc.toString()
+      if (pathRef.current && usesWorkbenchTypeScriptLanguageService(pathRef.current)) {
+        try {
+          const result = await getWorkbenchLanguageServiceFormat({
+            ...buildWorkbenchLanguageServiceRequestBase({
+              projectRoot,
+              path: pathRef.current,
+              language,
+              content,
+              openTabs,
+            }),
+          })
+          const currentFileChange =
+            result.ok && pathRef.current
+              ? result.data.changes.find((change) => change.path === pathRef.current)
+              : null
+
+          if (currentFileChange && currentFileChange.edits.length > 0) {
+            const nextContent = applyWorkbenchLanguageServiceEditsToContent(
+              content,
+              currentFileChange.edits
+            )
+            if (nextContent !== content) {
+              setContextMenu(null)
+              view.dispatch({
+                changes: { from: 0, to: content.length, insert: nextContent },
+              })
+              view.focus()
+              return
+            }
+          }
+        } catch (error) {
+          log.debug('查询语言服务格式化失败，回退到轻量格式化', {
+            projectRoot,
+            path: pathRef.current,
+            language,
+            error,
+          })
+        }
+      }
+
       let nextContent = content
       if (languageSupportRef.current.languageId === 'json') {
         try {
@@ -951,21 +1204,6 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
         }
       })
 
-      const symbolHoverTooltip = hoverTooltip((view, position) => {
-        const word = getIdentifierAt(view.state, position)
-        const target = getDefinitionTarget(word)
-        if (!word || !target) return null
-
-        return {
-          pos: word.from,
-          end: word.to,
-          above: true,
-          create: () => ({
-            dom: buildSymbolHoverDom({ word: word.text, target }),
-          }),
-        }
-      })
-
       const customKeymap = keymap.of([
         {
           key: 'Mod-Space',
@@ -992,6 +1230,14 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
           },
         },
         {
+          key: 'Shift-F12',
+          preventDefault: true,
+          run: () => {
+            void selectReferenceOccurrences(getCurrentIdentifier())
+            return true
+          },
+        },
+        {
           key: 'Mod-d',
           preventDefault: true,
           run: (view) => {
@@ -1008,7 +1254,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
           key: 'Mod-Alt-l',
           preventDefault: true,
           run: () => {
-            formatDocument()
+            void formatDocument()
             return true
           },
         },
@@ -1076,18 +1322,23 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
         extensions: [
           customKeymap,
           ...workbenchCodeMirrorBaseExtensions,
+          tooltips({
+            parent: container ?? undefined,
+          }),
           syntaxThemeCompartment.of(getWorkbenchCodeMirrorTheme(workbenchTheme)),
+          autocompleteThemeCompartment.of(autocompleteTheme),
           indentUnit.of('  '),
           EditorState.tabSize.of(2),
           workbenchIndentGuideExtension,
           mouseHandlers,
-          symbolHoverTooltip,
+          languageServiceCompartment.of(languageServiceExtensions),
           updateListener,
           languageCompartment.of(languageExtension),
           readOnlyCompartment.of(buildReadOnlyExtensions(readOnly, disabled)),
           completionCompartment.of(
             EditorState.languageData.of(() => [{ autocomplete: completionSource }])
           ),
+          lintCompartment.of([lintGutter(), languageServiceLinter]),
           workbenchEditorChromeTheme,
         ],
       })
@@ -1152,9 +1403,27 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
 
     useEffect(() => {
       viewRef.current?.dispatch({
+        effects: lintCompartment.reconfigure([lintGutter(), languageServiceLinter]),
+      })
+    }, [languageServiceLinter, lintCompartment])
+
+    useEffect(() => {
+      viewRef.current?.dispatch({
+        effects: languageServiceCompartment.reconfigure(languageServiceExtensions),
+      })
+    }, [languageServiceCompartment, languageServiceExtensions])
+
+    useEffect(() => {
+      viewRef.current?.dispatch({
         effects: syntaxThemeCompartment.reconfigure(getWorkbenchCodeMirrorTheme(workbenchTheme)),
       })
     }, [syntaxThemeCompartment, workbenchTheme])
+
+    useEffect(() => {
+      viewRef.current?.dispatch({
+        effects: autocompleteThemeCompartment.reconfigure(autocompleteTheme),
+      })
+    }, [autocompleteTheme, autocompleteThemeCompartment])
 
     useEffect(() => {
       const view = viewRef.current
@@ -1220,7 +1489,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
               type="button"
               role="menuitem"
               disabled={!contextMenu.word}
-              onClick={() => selectAllOccurrences(contextMenu.word)}
+              onClick={() => void selectReferenceOccurrences(contextMenu.word)}
             >
               {t('workbench.editorContextFindUsages')}
             </button>
@@ -1237,7 +1506,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
               type="button"
               role="menuitem"
               disabled={readOnly || disabled}
-              onClick={formatDocument}
+              onClick={() => void formatDocument()}
             >
               {t('workbench.editorContextFormatDocument')}
             </button>

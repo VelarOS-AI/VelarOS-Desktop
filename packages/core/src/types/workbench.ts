@@ -220,6 +220,12 @@ export type WorkbenchLanguageServiceCapability =
   | 'definition'
   | 'diagnostics'
   | 'rename'
+  | 'hover'
+  | 'references'
+  | 'signature-help'
+  | 'format'
+  | 'document-symbols'
+  | 'document-highlights'
 
 export interface WorkbenchLanguageServicePosition {
   line: number
@@ -293,11 +299,22 @@ export interface WorkbenchLanguageServiceDefinitionResult {
   locations: WorkbenchLanguageServiceLocation[]
 }
 
+export interface WorkbenchLanguageServiceCompletionTextEdit {
+  path: string
+  range: WorkbenchLanguageServiceRange
+  newText: string
+}
+
 export interface WorkbenchLanguageServiceCompletionItem {
   label: string
   kind?: string
   detail?: string
+  documentation?: string
   insertText?: string
+  sortText?: string
+  filterText?: string
+  isSnippet?: boolean
+  additionalTextEdits?: WorkbenchLanguageServiceCompletionTextEdit[]
 }
 
 export interface WorkbenchLanguageServiceCompletionResult {
@@ -334,6 +351,90 @@ export interface WorkbenchLanguageServiceRenameResult {
   projectRoot: string
   path: string
   changes: WorkbenchLanguageServiceFileEdit[]
+}
+
+export interface WorkbenchLanguageServiceHoverResult {
+  displayText: string
+  documentation?: string
+  tags?: string[]
+}
+
+export interface WorkbenchLanguageServiceHoverQueryResult {
+  projectRoot: string
+  path: string
+  hover: Nullable<WorkbenchLanguageServiceHoverResult>
+}
+
+export interface WorkbenchLanguageServiceSignatureHelpQueryResult {
+  projectRoot: string
+  path: string
+  signatureHelp: Nullable<WorkbenchLanguageServiceSignatureHelpResult>
+}
+
+export interface WorkbenchLanguageServiceReferencesResult {
+  projectRoot: string
+  path: string
+  locations: WorkbenchLanguageServiceLocation[]
+}
+
+export interface WorkbenchLanguageServiceSignatureParameter {
+  label: string
+  documentation?: string
+}
+
+export interface WorkbenchLanguageServiceSignatureItem {
+  label: string
+  documentation?: string
+  parameters: WorkbenchLanguageServiceSignatureParameter[]
+}
+
+export interface WorkbenchLanguageServiceSignatureHelpResult {
+  activeSignature: number
+  activeParameter: number
+  signatures: WorkbenchLanguageServiceSignatureItem[]
+}
+
+export interface WorkbenchLanguageServiceFormatResult {
+  projectRoot: string
+  path: string
+  changes: WorkbenchLanguageServiceFileEdit[]
+}
+
+export type WorkbenchLanguageServiceDocumentSymbolKind =
+  | 'class'
+  | 'constant'
+  | 'enum'
+  | 'function'
+  | 'interface'
+  | 'method'
+  | 'symbol'
+  | 'type'
+  | 'variable'
+
+export interface WorkbenchLanguageServiceDocumentSymbol {
+  name: string
+  kind: WorkbenchLanguageServiceDocumentSymbolKind
+  depth: number
+  line: number
+  column: number
+  range: WorkbenchLanguageServiceRange
+}
+
+export interface WorkbenchLanguageServiceDocumentSymbolsResult {
+  projectRoot: string
+  path: string
+  symbols: WorkbenchLanguageServiceDocumentSymbol[]
+}
+
+export interface WorkbenchLanguageServiceDocumentHighlight {
+  range: WorkbenchLanguageServiceRange
+  kind: 'read' | 'write'
+}
+
+export interface WorkbenchLanguageServiceDocumentHighlightsResult {
+  projectRoot: string
+  path: string
+  highlights: WorkbenchLanguageServiceDocumentHighlight[]
 }
 
 export interface WorkbenchSaveFileRequest {
@@ -401,6 +502,30 @@ export interface WorkbenchSearchEntriesResult {
   projectRoot: string
   query: string
   entries: WorkbenchDirectoryEntry[]
+  truncated: boolean
+}
+
+export interface WorkbenchContentSearchMatchResult {
+  path: string
+  line: number
+  column: number
+  excerpt: string
+}
+
+export interface WorkbenchSearchContentRequest {
+  projectRoot: string
+  query: string
+  path?: string
+  includeHidden?: boolean
+  limit?: number
+  maxDepth?: number
+  maxResultsPerFile?: number
+}
+
+export interface WorkbenchSearchContentResult {
+  projectRoot: string
+  query: string
+  matches: WorkbenchContentSearchMatchResult[]
   truncated: boolean
 }
 

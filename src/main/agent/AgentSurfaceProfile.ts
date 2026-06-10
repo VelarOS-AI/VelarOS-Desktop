@@ -1,11 +1,14 @@
 import { getToolCategoriesForPromptFeatures } from '@velaros/core/constants/promptFeatures'
 import {
-  BrowserWorkspaceToolCategories,
   DefaultResidentToolCategories,
-  ProjectWorkspaceToolCategories,
-  SystemWorkspaceToolCategories,
-  WorkspaceBundleMemberIds,
 } from '@velaros/core/constants/toolCategories'
+import {
+  canUseToolCategoryInSpace,
+  filterToolCategoriesForSpace,
+  getDefaultToolCategoriesForSpace,
+  WorkspaceBundleMemberIds,
+} from '@velaros/core/constants/toolSpacePolicy'
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
@@ -306,23 +309,22 @@ function addActiveCategoryIfEnabled(
   }
 }
 
-function resolveActiveWorkspaceSpaceCategories(input: {
+function resolveActiveWorkspaceSpace(input: {
   browserModeActive: boolean
   hasProjectWorkspace: boolean
+}): WorkspaceSpaceKind {
+  if (input.browserModeActive) return WorkspaceSpaceKind.Browser
+  if (input.hasProjectWorkspace) return WorkspaceSpaceKind.Project
+
+  return WorkspaceSpaceKind.System
+}
+
+function resolveActiveWorkspaceSpaceCategories(input: {
+  activeSpace: WorkspaceSpaceKind
   includeWorkspaceBundleWhenActive: boolean
 }): readonly ToolCategoryId[] {
   if (!input.includeWorkspaceBundleWhenActive) return []
-  if (input.browserModeActive) return BrowserWorkspaceToolCategories
-  if (input.hasProjectWorkspace) return ProjectWorkspaceToolCategories
-
-  return SystemWorkspaceToolCategories
-}
-
-function filterPromptFeatureCategoriesForWorkspaceSpace(
-  categories: readonly ToolCategoryId[],
-  browserModeActive: boolean
-): ToolCategoryId[] {
-  return categories.filter((categoryId) => browserModeActive || categoryId !== 'browser')
+  return getDefaultToolCategoriesForSpace(input.activeSpace, { includeShared: false })
 }
 
 function activateToolCategoriesForTurnIntent({
@@ -362,23 +364,30 @@ function deriveAgentSurfaceRunPolicy({
   const initialPromptFeatures = profile.toolPolicy.includePromptFeatureCategories
     ? [...promptFeatures]
     : []
-  const activeWorkspaceSpaceCategories = resolveActiveWorkspaceSpaceCategories({
+  const activeSpace = resolveActiveWorkspaceSpace({
     browserModeActive,
     hasProjectWorkspace,
+  })
+  const toolSpaceState = {
+    activeSpace,
+    hasProjectWorkspace,
+  }
+  const isCategoryAvailableForRun = (categoryId: ToolCategoryId): boolean =>
+    isCategoryAllowed(categoryId, allowedCategories) &&
+    canUseToolCategoryInSpace(categoryId, toolSpaceState).allowed
+  const activeWorkspaceSpaceCategories = resolveActiveWorkspaceSpaceCategories({
+    activeSpace,
     includeWorkspaceBundleWhenActive: profile.toolPolicy.includeWorkspaceBundleWhenActive,
   })
   const promptFeatureCategories = profile.toolPolicy.includePromptFeatureCategories
-    ? filterPromptFeatureCategoriesForWorkspaceSpace(
+    ? filterToolCategoriesForSpace(
         getToolCategoriesForPromptFeatures(initialPromptFeatures),
-        browserModeActive
+        toolSpaceState
       )
     : []
   // 跨轮次恢复用户已批准的工具类别（例如 office），但仍在场景白名单内。
   const restoredApprovedCategories = profile.toolPolicy.restoreApprovedCategories
-    ? previousApprovedCategories.filter(
-        (categoryId) =>
-          isCategoryAllowed(categoryId, allowedCategories)
-      )
+    ? previousApprovedCategories.filter(isCategoryAvailableForRun)
     : []
   const initialToolCategories = uniqueToolCategories(
     [
@@ -389,7 +398,7 @@ function deriveAgentSurfaceRunPolicy({
         : []),
       ...promptFeatureCategories,
       ...restoredApprovedCategories,
-    ].filter((categoryId) => isCategoryAllowed(categoryId, allowedCategories))
+    ].filter(isCategoryAvailableForRun)
   )
   // active 是「本轮默认可见」子集：不含 edit/execute，除非轮次意图或后续动态开启。
   const initialActiveToolCategories = uniqueToolCategories(
@@ -402,7 +411,7 @@ function deriveAgentSurfaceRunPolicy({
       ...promptFeatureCategories.filter(filterActiveWorkspaceCategories),
     ].filter(
       (categoryId) =>
-        isCategoryAllowed(categoryId, allowedCategories) &&
+        isCategoryAvailableForRun(categoryId) &&
         initialToolCategories.includes(categoryId)
     )
   )

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useState, useMemo } from 'react'
 
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
@@ -22,6 +22,10 @@ import {
 } from '@/features/workbench/models/commands/workbenchCommandHistory'
 import type { WorkbenchCommandSuggestion } from '@/features/workbench/models/commands/workbenchCommandSuggestions'
 import { buildWorkbenchRunConfigurations } from '@/features/workbench/models/commands/workbenchRunConfigurations'
+import {
+  buildWorkbenchTerminalSessionTitle,
+  formatWorkbenchTerminalPrompt,
+} from '@/features/workbench/models/commands/workbenchTerminalPresentation'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
 import { rendererIpc } from '@/ipc'
 
@@ -46,18 +50,22 @@ export function useWorkbenchCommandController({
   const [commandHistory, setCommandHistory] = useState<WorkbenchCommandHistoryItem[]>([])
   const [commandSuggestions, setCommandSuggestions] = useState<WorkbenchCommandSuggestion[]>([])
   const [isRunningCommand, setIsRunningCommand] = useState(false)
-  const isRunningCommandRef = useLatest(isRunningCommand)
+  const [activeRunId, setActiveRunId] = useState<Nullable<string>>(null)
+  const activeRunIdRef = useLatest(activeRunId)
   const [isValidationStale, setIsValidationStale] = useState(false)
   const [runOutputLines, setRunOutputLines] = useState<WorkbenchRunOutputLine[]>([])
   const [terminalSessions, setTerminalSessions] = useState<WorkbenchTerminalSessionView[]>([])
   const [activeTerminalSessionId, setActiveTerminalSessionId] = useState<Nullable<string>>(null)
-  const activeRunIdRef = useRef<string>(null)
   const terminalSessionsRef = useLatest(terminalSessions)
   const activeProjectRef = useLatest(activeProject)
-  const runConfigurations = buildWorkbenchRunConfigurations({
-    suggestions: commandSuggestions,
-    history: commandHistory,
-  })
+  const runConfigurations = useMemo(
+    () =>
+      buildWorkbenchRunConfigurations({
+        suggestions: commandSuggestions,
+        history: commandHistory,
+      }),
+    [commandHistory, commandSuggestions]
+  )
   const rootEntrySignature = rootEntries
     .map((entry) => `${entry.type}:${entry.name}`)
     .sort()
@@ -69,7 +77,12 @@ export function useWorkbenchCommandController({
     })
   })
 
-  useWorkbenchCommandIpcSubscriptions(activeRunIdRef, setRunOutputLines, setTerminalSessions)
+  useWorkbenchCommandIpcSubscriptions(
+    activeRunIdRef,
+    setRunOutputLines,
+    setTerminalSessions,
+    setIsRunningCommand
+  )
 
   const createTerminalSessionForProject = useMemoizedFn(
     async (project: WorkbenchProject): Promise<void> => {
@@ -88,7 +101,12 @@ export function useWorkbenchCommandController({
           return
         }
 
-        const title = `${tLatest.current('workbench.terminalSession')} ${terminalSessionsRef.current.length + 1}`
+        const sessionIndex = terminalSessionsRef.current.length
+        const title = buildWorkbenchTerminalSessionTitle(sessionIndex, {
+          local: tLatest.current('workbench.terminalLocalTab'),
+          localIndexed: (index) =>
+            tLatest.current('workbench.terminalLocalTabIndexed', { index }),
+        })
         const session: WorkbenchTerminalSessionView = {
           id: result.sessionId,
           title,
@@ -96,12 +114,7 @@ export function useWorkbenchCommandController({
           cwd: result.cwd,
           input: '',
           isRunning: true,
-          lines: [
-            createTerminalLine(
-              'system',
-              `${tLatest.current('workbench.terminalStarted', { shell: result.shell })}\n`
-            ),
-          ],
+          lines: [],
         }
 
         setTerminalSessions((current) => [...current, session])
@@ -137,6 +150,7 @@ export function useWorkbenchCommandController({
     setRunOutputLines,
     setCommandSuggestions,
     setIsRunningCommand,
+    setActiveRunId,
     setIsValidationStale,
     createTerminalSession: createTerminalSessionForProject,
   })
@@ -158,7 +172,7 @@ export function useWorkbenchCommandController({
 
   const runCommand = useMemoizedFn(async (commandOverride?: string): Promise<void> => {
     const projectNow = activeProjectRef.current
-    if (!projectNow || isRunningCommandRef.current) return
+    if (!projectNow || activeRunIdRef.current) return
 
     const command = (commandOverride ?? commandInput).trim()
     if (!command) {
@@ -172,7 +186,7 @@ export function useWorkbenchCommandController({
     const owningProjectId = owningProject.id
 
     const runId = `run-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-    activeRunIdRef.current = runId
+    setActiveRunId(runId)
 
     try {
       setCommandInput(command)
@@ -228,9 +242,7 @@ export function useWorkbenchCommandController({
         description: appError.message,
       })
     } finally {
-      if (activeRunIdRef.current === runId) {
-        activeRunIdRef.current = null
-      }
+      setActiveRunId((current) => (current === runId ? null : current))
       setIsRunningCommand(false)
     }
   })
@@ -265,9 +277,13 @@ export function useWorkbenchCommandController({
           ? {
               ...candidate,
               input: '',
-              lines: [...candidate.lines, createTerminalLine('input', `$ ${command}\n`)].slice(
-                -500
-              ),
+              lines: [
+                ...candidate.lines,
+                createTerminalLine(
+                  'input',
+                  `${formatWorkbenchTerminalPrompt(candidate)}${command.trim()}\n`
+                ),
+              ].slice(-500),
             }
           : candidate
       )
@@ -325,6 +341,7 @@ export function useWorkbenchCommandController({
     runConfigurations,
     runOutputLines,
     isRunningCommand,
+    hasActiveRunCommand: activeRunId !== null,
     isValidationStale,
     terminalSessions,
     activeTerminalSessionId,

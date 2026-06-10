@@ -38,11 +38,14 @@ export interface WorkspaceGitCommitControlProps {
   refreshKey?: number | string
   disabled?: boolean
   gitSshKeyPath?: string
+  layout?: WorkspaceGitCommitControlLayout
   variant?: WorkspaceGitCommitControlVariant
   onRepositoryChanged?: () => Promise<void> | void
 }
 
 export type WorkspaceGitCommitControlVariant = 'split-actions' | 'branch-menu-actions'
+
+export type WorkspaceGitCommitControlLayout = 'pill' | 'segmented'
 
 export interface WorkspaceGitCommitControlPreviewProps {
   branch?: string
@@ -154,6 +157,7 @@ export function WorkspaceGitCommitControl({
   refreshKey,
   disabled = false,
   gitSshKeyPath,
+  layout = 'segmented',
   variant = 'split-actions',
   onRepositoryChanged,
 }: WorkspaceGitCommitControlProps): Nullable<ReactElement> {
@@ -261,6 +265,9 @@ export function WorkspaceGitCommitControl({
         tone={isDirty ? 'default' : 'muted'}
         title={tooltip}
         aria-label={tooltip}
+        accent={layout !== 'pill'}
+        plain={layout === 'pill'}
+        className={layout === 'pill' ? cx('gitBranchControlPill') : undefined}
       >
         {/* 分支菜单 */}
         <WorkspaceGitBranchMenu
@@ -271,6 +278,7 @@ export function WorkspaceGitCommitControl({
           isBusy={panel.isBusy}
           isSwitching={panel.isSwitching}
           disabled={disabled}
+          layout={layout}
           branchSearch={panel.branchSearch}
           expandedBranchGroups={panel.expandedBranchGroups}
           searchInputRef={panel.branchSearchInputRef}

@@ -1,17 +1,18 @@
 import {
-  BrowserRestrictedToolCategories,
-  BrowserWorkspaceToolCategories,
-  isWorkspaceCategory,
-  ProjectWorkspaceToolCategories,
-  SystemWorkspaceToolCategories,
+  filterToolCategoriesForSpace,
+  getDefaultToolCategoriesForSpace,
+  getToolCategoriesDisabledBySpaceSwitch,
   WorkspaceBundleMemberIds,
-  WorkspaceToolCategories,
-} from '@velaros/core/constants/toolCategories'
+} from '@velaros/core/constants/toolSpacePolicy'
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { ToolCategoryId } from '@velaros/core/types'
 
 import type { ToolCodingSessionApi } from '../../tools/ToolTypes'
 
-const BrowserToolCategoryId: ToolCategoryId = BrowserWorkspaceToolCategories[0]!
+const BrowserToolCategoryId: ToolCategoryId = getDefaultToolCategoriesForSpace(
+  WorkspaceSpaceKind.Browser,
+  { includeShared: false }
+)[0]!
 
 interface ToolCategoryModeSyncResult {
   enabledCategories: ToolCategoryId[]
@@ -45,11 +46,18 @@ function restoreProjectWorkspaceToolMode(
   if (!canMutateToolCategories(codingSession)) return EmptyToolCategoryModeSyncResult
 
   const disabledCategories = codingSession.disableToolCategories(
-    [...BrowserWorkspaceToolCategories, ...SystemWorkspaceToolCategories],
+    getToolCategoriesDisabledBySpaceSwitch(WorkspaceSpaceKind.Project),
     reason
   )
   const enabledCategories = codingSession.enableToolCategories(
-    [...new Set(categoriesToEnable)],
+    [
+      ...new Set(
+        filterToolCategoriesForSpace(categoriesToEnable, {
+          activeSpace: WorkspaceSpaceKind.Project,
+          hasProjectWorkspace: true,
+        })
+      ),
+    ],
     reason
   )
 
@@ -67,11 +75,11 @@ function enterSystemWorkspaceToolMode(
   if (!canMutateToolCategories(codingSession)) return EmptyToolCategoryModeSyncResult
 
   const disabledCategories = codingSession.disableToolCategories(
-    [...BrowserWorkspaceToolCategories, ...WorkspaceToolCategories],
+    getToolCategoriesDisabledBySpaceSwitch(WorkspaceSpaceKind.System),
     reason
   )
   const enabledCategories = codingSession.enableToolCategories(
-    [...SystemWorkspaceToolCategories],
+    getDefaultToolCategoriesForSpace(WorkspaceSpaceKind.System, { includeShared: false }),
     reason
   )
 
@@ -89,9 +97,9 @@ function enterBrowserToolMode(
   if (!canMutateToolCategories(codingSession)) return EmptyToolCategoryModeSyncResult
 
   const enabledBefore = new Set(codingSession.getEnabledToolCategories?.() ?? [])
-  const categoriesToDisable = BrowserRestrictedToolCategories.filter((categoryId) =>
-    enabledBefore.has(categoryId)
-  )
+  const categoriesToDisable = getToolCategoriesDisabledBySpaceSwitch(
+    WorkspaceSpaceKind.Browser
+  ).filter((categoryId) => enabledBefore.has(categoryId))
   const enabledCategories = codingSession.enableToolCategories([BrowserToolCategoryId], reason)
   const disabledCategories = codingSession.disableToolCategories(categoriesToDisable, reason)
 
@@ -112,14 +120,31 @@ function leaveBrowserToolMode(
   if (codingSession.leaveBrowserToolMode && !input.suspendedCategories) return codingSession.leaveBrowserToolMode(input.hasProjectWorkspace, input.reason)
   if (!canMutateToolCategories(codingSession)) return EmptyToolCategoryModeSyncResult
 
-  const categoriesToEnable = input.hasProjectWorkspace
-    ? [
-        ...ProjectWorkspaceToolCategories,
-        ...(input.suspendedCategories ?? []).filter((categoryId) => isWorkspaceCategory(categoryId)),
-      ]
-    : []
+  const activeSpace = input.hasProjectWorkspace
+    ? WorkspaceSpaceKind.Project
+    : WorkspaceSpaceKind.System
+  const categoriesToEnable = [
+    ...getDefaultToolCategoriesForSpace(activeSpace, { includeShared: false }),
+    ...filterToolCategoriesForSpace(input.suspendedCategories ?? [], {
+      activeSpace,
+      hasProjectWorkspace: input.hasProjectWorkspace,
+    }),
+  ]
 
-  if (!input.hasProjectWorkspace) return enterSystemWorkspaceToolMode(codingSession, input.reason)
+  if (!input.hasProjectWorkspace) {
+    const disabledCategories = codingSession.disableToolCategories(
+      getToolCategoriesDisabledBySpaceSwitch(activeSpace),
+      input.reason
+    )
+    const enabledCategories = codingSession.enableToolCategories(
+      [...new Set(categoriesToEnable)],
+      input.reason
+    )
+    return {
+      enabledCategories,
+      disabledCategories,
+    }
+  }
 
   return restoreProjectWorkspaceToolMode(
     codingSession,

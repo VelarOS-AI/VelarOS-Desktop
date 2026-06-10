@@ -145,9 +145,15 @@ import type {
   WorkbenchLanguageServiceCompletionResult,
   WorkbenchLanguageServiceDefinitionResult,
   WorkbenchLanguageServiceDiagnosticsResult,
+  WorkbenchLanguageServiceDocumentHighlightsResult,
+  WorkbenchLanguageServiceDocumentSymbolsResult,
+  WorkbenchLanguageServiceFormatResult,
+  WorkbenchLanguageServiceHoverQueryResult,
   WorkbenchLanguageServicePositionRequest,
+  WorkbenchLanguageServiceReferencesResult,
   WorkbenchLanguageServiceRenameRequest,
   WorkbenchLanguageServiceRenameResult,
+  WorkbenchLanguageServiceSignatureHelpQueryResult,
   WorkbenchLanguageServiceRequest,
   WorkbenchLanguageServiceResolveResult,
   WorkbenchListDirectoryRequest,
@@ -170,6 +176,8 @@ import type {
   WorkbenchSaveFileResult,
   WorkbenchSearchEntriesRequest,
   WorkbenchSearchEntriesResult,
+  WorkbenchSearchContentRequest,
+  WorkbenchSearchContentResult,
   WorkbenchStartProjectAiIndexRequest,
   WorkbenchStartProjectAiIndexResult,
   WorkbenchTerminalInputRequest,
@@ -268,6 +276,9 @@ export interface RendererIpcMethodTable {
   searchWorkbenchEntries: (
     request: WorkbenchSearchEntriesRequest
   ) => Promise<Result<WorkbenchSearchEntriesResult>>
+  searchWorkbenchContent: (
+    request: WorkbenchSearchContentRequest
+  ) => Promise<Result<WorkbenchSearchContentResult>>
   resolveWorkbenchLanguageService: (
     request: WorkbenchLanguageServiceRequest
   ) => Promise<Result<WorkbenchLanguageServiceResolveResult>>
@@ -283,6 +294,24 @@ export interface RendererIpcMethodTable {
   getWorkbenchLanguageServiceRename: (
     request: WorkbenchLanguageServiceRenameRequest
   ) => Promise<Result<WorkbenchLanguageServiceRenameResult>>
+  getWorkbenchLanguageServiceHover: (
+    request: WorkbenchLanguageServicePositionRequest
+  ) => Promise<Result<WorkbenchLanguageServiceHoverQueryResult>>
+  getWorkbenchLanguageServiceReferences: (
+    request: WorkbenchLanguageServicePositionRequest
+  ) => Promise<Result<WorkbenchLanguageServiceReferencesResult>>
+  getWorkbenchLanguageServiceSignatureHelp: (
+    request: WorkbenchLanguageServicePositionRequest
+  ) => Promise<Result<WorkbenchLanguageServiceSignatureHelpQueryResult>>
+  getWorkbenchLanguageServiceFormat: (
+    request: WorkbenchLanguageServiceRequest
+  ) => Promise<Result<WorkbenchLanguageServiceFormatResult>>
+  getWorkbenchLanguageServiceDocumentSymbols: (
+    request: WorkbenchLanguageServiceRequest
+  ) => Promise<Result<WorkbenchLanguageServiceDocumentSymbolsResult>>
+  getWorkbenchLanguageServiceDocumentHighlights: (
+    request: WorkbenchLanguageServicePositionRequest
+  ) => Promise<Result<WorkbenchLanguageServiceDocumentHighlightsResult>>
   runWorkbenchCommand: (
     request: WorkbenchRunCommandRequest
   ) => Promise<Result<WorkbenchRunCommandResult>>
@@ -607,11 +636,18 @@ export interface RendererIpcApi {
     | 'moveWorkbenchEntry'
     | 'deleteWorkbenchEntry'
     | 'searchWorkbenchEntries'
+    | 'searchWorkbenchContent'
     | 'resolveWorkbenchLanguageService'
     | 'getWorkbenchLanguageServiceDefinition'
     | 'getWorkbenchLanguageServiceCompletions'
     | 'getWorkbenchLanguageServiceDiagnostics'
     | 'getWorkbenchLanguageServiceRename'
+    | 'getWorkbenchLanguageServiceHover'
+    | 'getWorkbenchLanguageServiceReferences'
+    | 'getWorkbenchLanguageServiceSignatureHelp'
+    | 'getWorkbenchLanguageServiceFormat'
+    | 'getWorkbenchLanguageServiceDocumentSymbols'
+    | 'getWorkbenchLanguageServiceDocumentHighlights'
     | 'runWorkbenchCommand'
     | 'startWorkbenchTerminalSession'
     | 'stopWorkbenchTerminalSession'

@@ -3,14 +3,13 @@ import {
   DefaultRunProfileSelectionId,
 } from '@velaros/core/constants/runProfiles'
 import {
-  BrowserRestrictedToolCategories,
-  BrowserWorkspaceToolCategories,
   DefaultResidentToolCategories,
-  isWorkspaceCategory,
-  ProjectWorkspaceToolCategories,
-  SystemWorkspaceToolCategories,
-  WorkspaceToolCategories,
 } from '@velaros/core/constants/toolCategories'
+import {
+  filterToolCategoriesForSpace,
+  getDefaultToolCategoriesForSpace,
+  getToolCategoriesDisabledBySpaceSwitch,
+} from '@velaros/core/constants/toolSpacePolicy'
 import {
   DefaultToolSurfaceProfileId,
 } from '@velaros/core/constants/toolSurfaceProfiles'
@@ -20,6 +19,7 @@ import {
   resolveRunProfileSelectionId,
   resolveToolSurfaceProfileId,
 } from '@velaros/core/constants/typedFieldAsserts'
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
 import type {
   AutoVerificationMode,
@@ -796,16 +796,18 @@ class CodingSessionTracker {
     enabledCategories: ToolCategoryId[]
     disabledCategories: ToolCategoryId[]
   } {
-    BrowserRestrictedToolCategories.forEach((categoryId) => {
+    getToolCategoriesDisabledBySpaceSwitch(WorkspaceSpaceKind.Browser).forEach((categoryId) => {
       if (this.enabledToolCategories.has(categoryId)) {
         this.browserModeSuspendedToolCategories.add(categoryId)
       }
     })
 
-    const enabledCategories = this.enableToolCategories([...BrowserWorkspaceToolCategories])
     const disabledCategories = this.disableToolCategoriesInternal(
       [...this.browserModeSuspendedToolCategories],
-      { preserveBrowserSuspension: true }
+      { preserveBrowserSuspension: true, preserveSessionApprovals: true }
+    )
+    const enabledCategories = this.enableToolCategories(
+      getDefaultToolCategoriesForSpace(WorkspaceSpaceKind.Browser, { includeShared: false })
     )
 
     return {
@@ -818,17 +820,9 @@ class CodingSessionTracker {
     enabledCategories: ToolCategoryId[]
     disabledCategories: ToolCategoryId[]
   } {
+    const suspendedCategories = [...this.browserModeSuspendedToolCategories]
     this.browserModeSuspendedToolCategories.clear()
-    const disabledCategories = this.disableToolCategoriesInternal(
-      [...BrowserWorkspaceToolCategories, ...WorkspaceToolCategories],
-      { preserveBrowserSuspension: true }
-    )
-    const enabledCategories = this.enableToolCategories([...SystemWorkspaceToolCategories])
-
-    return {
-      enabledCategories,
-      disabledCategories,
-    }
+    return this.enterWorkspaceToolSpace(WorkspaceSpaceKind.System, suspendedCategories)
   }
 
   public leaveBrowserToolMode(
@@ -840,22 +834,10 @@ class CodingSessionTracker {
   } {
     const suspendedCategories = [...this.browserModeSuspendedToolCategories]
     this.browserModeSuspendedToolCategories.clear()
-    if (!hasProjectWorkspace) return this.enterSystemWorkspaceToolMode(_reason)
-    const categoriesToRestore = [
-      ...ProjectWorkspaceToolCategories,
-      ...suspendedCategories.filter((categoryId) => isWorkspaceCategory(categoryId)),
-    ]
-
-    const disabledCategories = this.disableToolCategoriesInternal(
-      [...BrowserWorkspaceToolCategories, ...SystemWorkspaceToolCategories],
-      { preserveBrowserSuspension: true }
+    return this.enterWorkspaceToolSpace(
+      hasProjectWorkspace ? WorkspaceSpaceKind.Project : WorkspaceSpaceKind.System,
+      suspendedCategories
     )
-    const enabledCategories = this.enableToolCategories([...new Set(categoriesToRestore)])
-
-    return {
-      enabledCategories,
-      disabledCategories,
-    }
   }
 
   public enterProjectWorkspaceToolMode(_reason?: string): {
@@ -864,13 +846,26 @@ class CodingSessionTracker {
   } {
     const suspendedCategories = [...this.browserModeSuspendedToolCategories]
     this.browserModeSuspendedToolCategories.clear()
+    return this.enterWorkspaceToolSpace(WorkspaceSpaceKind.Project, suspendedCategories)
+  }
+
+  private enterWorkspaceToolSpace(
+    activeSpace: WorkspaceSpaceKind,
+    suspendedCategories: readonly ToolCategoryId[] = []
+  ): {
+    enabledCategories: ToolCategoryId[]
+    disabledCategories: ToolCategoryId[]
+  } {
     const categoriesToRestore = [
-      ...ProjectWorkspaceToolCategories,
-      ...suspendedCategories.filter((categoryId) => isWorkspaceCategory(categoryId)),
+      ...getDefaultToolCategoriesForSpace(activeSpace, { includeShared: false }),
+      ...filterToolCategoriesForSpace(suspendedCategories, {
+        activeSpace,
+        hasProjectWorkspace: activeSpace === WorkspaceSpaceKind.Project,
+      }),
     ]
     const disabledCategories = this.disableToolCategoriesInternal(
-      [...BrowserWorkspaceToolCategories, ...SystemWorkspaceToolCategories],
-      { preserveBrowserSuspension: true }
+      getToolCategoriesDisabledBySpaceSwitch(activeSpace),
+      { preserveBrowserSuspension: true, preserveSessionApprovals: true }
     )
     const enabledCategories = this.enableToolCategories([...new Set(categoriesToRestore)])
 
@@ -882,7 +877,7 @@ class CodingSessionTracker {
 
   private disableToolCategoriesInternal(
     categories: ToolCategoryId[],
-    options: { preserveBrowserSuspension?: boolean } = {}
+    options: { preserveBrowserSuspension?: boolean; preserveSessionApprovals?: boolean } = {}
   ): ToolCategoryId[] {
     if (!options.preserveBrowserSuspension) {
       categories.forEach((categoryId) => {
@@ -897,7 +892,7 @@ class CodingSessionTracker {
       }
       this.enabledToolCategories.delete(categoryId)
       this.activeToolCategories.delete(categoryId)
-      if (categoryId === 'office') {
+      if (categoryId === 'office' && !options.preserveSessionApprovals) {
         this.sessionApprovedToolCategories.delete('office')
       }
       this.budgetOverrideToolCategories.delete(categoryId)

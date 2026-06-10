@@ -27,9 +27,9 @@ export function useWorkbenchSearchController({
 
   const executeSearch = useMemoizedFn(() => {
     const project = activeProject
-    const query = normalizedSearchQuery.trim()
+    const query = normalizedSearchQuery
 
-    if (!project || query.length < 2) {
+    if (!project || !query) {
       setIsSearchingEntries(false)
       return
     }
@@ -72,7 +72,7 @@ export function useWorkbenchSearchController({
     cancel()
     abandonInFlightRequests()
 
-    if (!activeProject || normalizedSearchQuery.length < 2) {
+    if (!activeProject || !normalizedSearchQuery) {
       setSearchResult(null)
       setIsSearchingEntries(false)
       return undefined
@@ -98,7 +98,7 @@ export function useWorkbenchSearchController({
     searchQuery,
     normalizedSearchQuery,
     searchResult,
-    searchActive: normalizedSearchQuery.length >= 2,
+    searchActive: normalizedSearchQuery.length > 0,
     isSearchingEntries,
     setSearchQuery,
     resetSearch,

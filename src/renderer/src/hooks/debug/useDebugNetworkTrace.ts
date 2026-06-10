@@ -1,60 +1,44 @@
-import { useSyncExternalStore } from 'react'
+import { useCallback, useSyncExternalStore } from 'react'
 
 import {
-  getDebugNetworkEntries,
-  subscribeDebugTraceStore,
-} from './debugTraceSessionStore'
+  readStableDebugTraceSnapshot,
+  subscribeDebugTraceExternalStore,
+} from './debugTraceExternalStore'
+import { getDebugNetworkEntries } from './debugTraceSessionStore'
 
 export type { DebugNetworkEntry } from './debugTraceTypes'
 
-type FilteredSnapshotCache = {
-  sessionId: string
-  sourceRevision: number
-  filtered: ReturnType<typeof getDebugNetworkEntries>
-}
+const EMPTY_NETWORK_ENTRIES: ReturnType<typeof getDebugNetworkEntries> = []
 
-let sourceRevision = 0
-let filteredSnapshotCache: FilteredSnapshotCache | null = null
+const networkSnapshotCache: {
+  current: {
+    sessionId: string
+    storeRevision: number
+    snapshot: ReturnType<typeof getDebugNetworkEntries>
+  } | null
+} = { current: null }
 
-function bumpSourceRevision(): void {
-  sourceRevision += 1
-  filteredSnapshotCache = null
-}
-
-function getSnapshot(sessionId?: LooseOptional<string>) {
-  const normalizedSessionId = trimmedStringOrEmpty(sessionId)
-  const sourceEntries = getDebugNetworkEntries(normalizedSessionId || undefined)
-
-  if (
-    filteredSnapshotCache &&
-    filteredSnapshotCache.sessionId === normalizedSessionId &&
-    filteredSnapshotCache.sourceRevision === sourceRevision
-  ) {
-    return filteredSnapshotCache.filtered
-  }
-
-  filteredSnapshotCache = {
-    sessionId: normalizedSessionId,
-    sourceRevision,
-    filtered: sourceEntries,
-  }
-  return sourceEntries
-}
-
-function subscribe(listener: () => void): () => void {
-  return subscribeDebugTraceStore(() => {
-    bumpSourceRevision()
-    listener()
-  })
+function getStableNetworkSnapshot(sessionId?: LooseOptional<string>) {
+  return readStableDebugTraceSnapshot(sessionId, getDebugNetworkEntries, networkSnapshotCache)
 }
 
 export function useDebugNetworkTrace(
-  _subscribeToUpdates: boolean,
+  enabled: boolean,
   sessionId?: LooseOptional<string>
 ) {
-  return useSyncExternalStore(
-    subscribe,
-    () => getSnapshot(sessionId),
-    () => getSnapshot(sessionId)
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      if (!enabled) return () => {}
+
+      return subscribeDebugTraceExternalStore(listener)
+    },
+    [enabled]
   )
+
+  const getSnapshot = useCallback(
+    () => (enabled ? getStableNetworkSnapshot(sessionId) : EMPTY_NETWORK_ENTRIES),
+    [enabled, sessionId]
+  )
+
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 }

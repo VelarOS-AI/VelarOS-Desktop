@@ -6,6 +6,10 @@ import {
   shouldAutoOpenWorkbenchEditorSuggestions,
   type WorkbenchEditorSuggestionKind,
 } from '@/features/workbench/models/editor/workbenchEditorSuggestions'
+import {
+  usesWorkbenchBuiltinLanguageService,
+  usesWorkbenchTypeScriptLanguageService,
+} from '@/features/workbench/models/editor/workbenchCodeMirrorLanguageService'
 import type { WorkbenchProjectContextIndex } from '@/features/workbench/models/project/workbenchProjectContextIndex'
 
 interface WorkbenchCodeMirrorCompletionResultRequest {
@@ -19,6 +23,7 @@ interface WorkbenchCodeMirrorCompletionResultRequest {
 }
 
 const COMPLETION_VALID_FOR = /^[\w$./@-]*$/
+const LANGUAGE_SERVICE_LOCAL_SUGGESTION_LIMIT = 4
 
 function mapSuggestionKind(kind: WorkbenchEditorSuggestionKind): string {
   switch (kind) {
@@ -53,13 +58,24 @@ export function buildWorkbenchCodeMirrorCompletionResult({
     selectionStart,
     selectionEnd,
   })
+  const usesTsLanguageService = usesWorkbenchTypeScriptLanguageService(path)
+  const usesMarkupLanguageService =
+    usesWorkbenchBuiltinLanguageService(path) && !usesTsLanguageService
   const suggestions = buildLocalWorkbenchEditorSuggestions(request, {
-    projectContext: projectContextIndex,
+    projectContext: usesTsLanguageService ? projectContextIndex : undefined,
+    limit: usesTsLanguageService ? LANGUAGE_SERVICE_LOCAL_SUGGESTION_LIMIT : usesMarkupLanguageService ? 0 : undefined,
   })
 
   if (!explicit && !shouldAutoOpenWorkbenchEditorSuggestions(request, suggestions)) return null
 
-  if (!suggestions.length) return null
+  if (!suggestions.length && !usesTsLanguageService && !usesMarkupLanguageService) return null
+
+  if (!suggestions.length && (usesTsLanguageService || usesMarkupLanguageService)) {
+    const previousCharacter = request.beforeCursor.at(-1) ?? ''
+    if (!explicit && request.prefix.length < 1 && !['.', '/', '@', '<'].includes(previousCharacter)) {
+      return null
+    }
+  }
 
   return {
     from: request.replaceStart,
@@ -70,6 +86,7 @@ export function buildWorkbenchCodeMirrorCompletionResult({
       apply: suggestion.insertText,
       type: mapSuggestionKind(suggestion.kind),
       detail: suggestion.detail,
+      boost: usesTsLanguageService ? -2 : 0,
     })),
   }
 }

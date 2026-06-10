@@ -10,18 +10,19 @@ import { test } from 'bun:test'
 import { z } from 'zod'
 
 import { ToolRegistryHelper } from '@velaros/agent-runtime'
+import type { AgentRoleId, ChatPromptFeatureId, ToolCategoryId } from '@velaros/core/types'
 
 import { CodingSessionTracker } from '../../../main/agent/CodingSessionTracker'
 import { DesktopPromptFeaturePolicy } from '../../../main/agent/PromptFeaturePolicy'
 import type { ToolContext, VelaTool } from '../../../main/tools/ToolTypes'
-import type { AgentRoleId, ChatPromptFeatureId, ToolCategoryId } from '@velaros/core/types'
 
 function createContext(
   workspaceMode: 'none' | 'project',
   browserModeActive = false,
   roleId: AgentRoleId = 'coder',
   enabledPromptFeatures: ChatPromptFeatureId[] = ['office', 'browser', 'widget'],
-  activeCategories?: ToolCategoryId[]
+  activeCategories?: ToolCategoryId[],
+  hasWorkspaceRoot = true
 ): ToolContext {
   return {
     abortSignal: new AbortController().signal,
@@ -32,7 +33,7 @@ function createContext(
     grantedPermissions: new Set(['process:exec', 'fs:read']),
     selectedSkillIds: [],
     browserControlMode: 'code-first',
-    hasWorkspaceRoot: () => true,
+    hasWorkspaceRoot: () => hasWorkspaceRoot,
     isBrowserModeActive: () => browserModeActive,
     isToolSystemEnabled: () => true,
     codingSession: {
@@ -308,9 +309,17 @@ test('ToolRegistryHelper exposes widget tools by default while gating inactive p
     ['show_widget']
   )
 
-  const withDocumentAndWidget = helper.listAvailable(
+  const withProjectDocumentPrompt = helper.listAvailable(
     registry,
     createContext('project', false, 'coder', ['office-document'])
+  )
+  assert.deepEqual([...withProjectDocumentPrompt.map((tool) => tool.name)].sort(), [
+    'show_widget',
+  ])
+
+  const withDocumentAndWidget = helper.listAvailable(
+    registry,
+    createContext('none', false, 'coder', ['office-document'], undefined, false)
   )
   assert.deepEqual([...withDocumentAndWidget.map((tool) => tool.name)].sort(), [
     'create_word_document',
@@ -319,7 +328,7 @@ test('ToolRegistryHelper exposes widget tools by default while gating inactive p
 
   const withPdfConvert = helper.listAvailable(
     registry,
-    createContext('project', false, 'coder', ['office-pdf-convert'])
+    createContext('none', false, 'coder', ['office-pdf-convert'], undefined, false)
   )
   assert.deepEqual([...withPdfConvert.map((tool) => tool.name)].sort(), [
     'convert_pdf_to_word',
@@ -329,7 +338,7 @@ test('ToolRegistryHelper exposes widget tools by default while gating inactive p
 
   const withFullOffice = helper.listAvailable(
     registry,
-    createContext('project', false, 'coder', ['office'])
+    createContext('none', false, 'coder', ['office'], undefined, false)
   )
   assert.deepEqual([...withFullOffice.map((tool) => tool.name)].sort(), [
     'convert_pdf_to_word',
@@ -348,17 +357,7 @@ test('ToolRegistryHelper exposes widget tools by default while gating inactive p
     undefined,
     'all'
   )
-  assert.deepEqual([...allScopeTools.map((tool) => tool.name)].sort(), [
-    'convert_pdf_to_word',
-    'convert_word_to_pdf',
-    'create_latex_pdf',
-    'create_presentation',
-    'create_spreadsheet',
-    'create_word_document',
-    'edit_pdf_document',
-    'enter_browser_site',
-    'show_widget',
-  ])
+  assert.deepEqual([...allScopeTools.map((tool) => tool.name)].sort(), ['show_widget'])
 })
 
 test('ToolRegistryHelper exposes widget tools without a prompt feature gate', () => {

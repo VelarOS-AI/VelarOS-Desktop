@@ -2,7 +2,7 @@ import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
 import { Text } from '@velaros/ui/primitives/display/Text'
-import { type MouseEvent, type ReactElement, useRef, useState } from 'react'
+import { type MouseEvent, type ReactElement, useEffect, useRef, useState } from 'react'
 import {
   CaretDownIcon,
   DotsThreeVerticalIcon,
@@ -88,19 +88,20 @@ export function EditorTabBar({
 }: EditorTabBarProps): Nullable<ReactElement> {
   const { t } = useI18n()
   const [openMenu, setOpenMenu] = useState<Nullable<'tabs' | 'actions'>>(null)
+  const [tabScrollerOverflow, setTabScrollerOverflow] = useState(false)
+  const tabScrollerRef = useRef<HTMLDivElement>(null)
   const tabListButtonRef = useRef<HTMLButtonElement>(null)
   const actionsButtonRef = useRef<HTMLButtonElement>(null)
   const tabListMenuRef = useRef<HTMLDivElement>(null)
   const actionsMenuRef = useRef<HTMLDivElement>(null)
 
-  function getMenuStyle(kind: 'tabs' | 'actions'): { left: number; top: number } {
+  function getMenuStyle(kind: 'tabs' | 'actions'): { right: number; top: number } {
     const anchor = kind === 'tabs' ? tabListButtonRef.current : actionsButtonRef.current
     const rect = anchor?.getBoundingClientRect()
-    if (!rect) return { left: Math.max(8, window.innerWidth - 240), top: 40 }
+    if (!rect) return { right: 8, top: 40 }
 
-    const width = kind === 'tabs' ? 280 : 188
     return {
-      left: Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8)),
+      right: Math.max(8, window.innerWidth - rect.right),
       top: rect.bottom + 6,
     }
   }
@@ -111,6 +112,29 @@ export function EditorTabBar({
   }
 
   const menuOpenKind = isPresent(openMenu)
+
+  useEffect(() => {
+    const scroller = tabScrollerRef.current
+    if (!scroller) return
+
+    const syncOverflow = (): void => {
+      setTabScrollerOverflow(scroller.scrollWidth > scroller.clientWidth + 1)
+    }
+
+    syncOverflow()
+    const observer = new ResizeObserver(syncOverflow)
+    observer.observe(scroller)
+    const tabBar = scroller.parentElement
+    if (tabBar) observer.observe(tabBar)
+
+    return () => observer.disconnect()
+  }, [openTabs, diffTabItem, lightTabItem])
+
+  useEffect(() => {
+    if (!tabScrollerOverflow && openMenu === 'tabs') {
+      setOpenMenu(null)
+    }
+  }, [openMenu, tabScrollerOverflow])
 
   useDismissOnWindowInteract({
     enabled: menuOpenKind,
@@ -135,7 +159,7 @@ export function EditorTabBar({
   return (
     <>
       <div className={styles.editorTabBar} role="tablist" aria-label={t('workbench.openFiles')}>
-        <div className={styles.editorTabScroller}>
+        <div ref={tabScrollerRef} className={styles.editorTabScroller}>
           {openTabs.map((tab) => {
             const isDirty = tab.content !== tab.file.content
             const isActive = !diffTabItem && !lightTabItem && tab.path === selectedFilePath
@@ -239,17 +263,19 @@ export function EditorTabBar({
           ) : null}
         </div>
         <div className={styles.editorTabActions}>
-          <IconButton
-            ref={tabListButtonRef}
-            size="icon-sm"
-            className={styles.editorTabActionButton}
-            title={t('workbench.showOpenEditorTabs')}
-            label={t('workbench.showOpenEditorTabs')}
-            aria-expanded={openMenu === 'tabs'}
-            onClick={() => setOpenMenu((menu) => (menu === 'tabs' ? null : 'tabs'))}
-          >
-            <CaretDownIcon size={15} />
-          </IconButton>
+          {tabScrollerOverflow ? (
+            <IconButton
+              ref={tabListButtonRef}
+              size="icon-sm"
+              className={styles.editorTabActionButton}
+              title={t('workbench.showOpenEditorTabs')}
+              label={t('workbench.showOpenEditorTabs')}
+              aria-expanded={openMenu === 'tabs'}
+              onClick={() => setOpenMenu((menu) => (menu === 'tabs' ? null : 'tabs'))}
+            >
+              <CaretDownIcon size={15} />
+            </IconButton>
+          ) : null}
           <IconButton
             ref={actionsButtonRef}
             size="icon-sm"

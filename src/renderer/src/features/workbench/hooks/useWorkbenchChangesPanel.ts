@@ -18,6 +18,10 @@ import {
 import type { WorkbenchGitChangeItem } from '@/features/workbench/models/git/workbenchGitModel'
 import { rendererIpc } from '@/ipc'
 
+const EMPTY_GIT_BRANCHES: NonNullable<
+  NonNullable<WorkbenchChangesPanelGitProps['summary']>['branches']
+> = []
+
 export function useWorkbenchChangesPanel(
   git: WorkbenchChangesPanelGitProps,
   onOpenFile: (path: string) => void
@@ -95,7 +99,7 @@ export function useWorkbenchChangesPanel(
   } = useMonotonicAsyncRequest()
 
   const branch = status?.branch ?? t('common.unknown')
-  const branches = summary?.branches ?? []
+  const branches = summary?.branches ?? EMPTY_GIT_BRANCHES
   const branchNamesKey = branches.map((entry) => entry.name).join('\n')
   const logBranch = selectedLogBranch ?? status?.branch ?? branches[0]?.name ?? ''
   const branchBlockedReason = hasUnsavedOpenTabs
@@ -155,7 +159,7 @@ export function useWorkbenchChangesPanel(
     if (selectedLogBranch && branches.some((entry) => entry.name === selectedLogBranch)) return
 
     setSelectedLogBranch(toNullable(status?.branch ?? branches[0]?.name))
-  }, [branchNamesKey, branches, selectedLogBranch, status?.branch])
+  }, [branchNamesKey, selectedLogBranch, status?.branch])
 
   useEffect(() => {
     if (!summary?.repository) {

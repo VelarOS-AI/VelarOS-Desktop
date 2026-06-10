@@ -31,7 +31,7 @@ import { useWorkbenchStandaloneProjectSync } from '@/features/workbench/hooks/us
 import { useWorkbenchSurfaceState } from '@/features/workbench/hooks/useWorkbenchSurfaceState'
 import { useWorkbenchTopRunControl } from '@/features/workbench/hooks/useWorkbenchTopRunControl'
 import { getWorkbenchCommandStatusLabel } from '@/features/workbench/models/commands/workbenchCommandStatusModel'
-import { buildWorkbenchContentSearchMatches } from '@/features/workbench/models/files/workbenchContentSearchModel'
+import { useWorkbenchContentSearchController } from '@/features/workbench/hooks/useWorkbenchContentSearchController'
 import {
   clearWorkbenchProjectAiIndexDecision,
   getWorkbenchProjectAiIndexDecision,
@@ -135,9 +135,12 @@ export function useStandaloneWorkbenchPageModel(lockedProjectId: LooseOptional<s
   } = useSystemConfig()
   const navigate = useNavigate()
   const { currentSession } = useChat()
-  const workbench = useWorkbenchController()
+  const workbench = useWorkbenchController({ lockedProjectId })
   const surface = useWorkbenchSurfaceState()
-  const layout = useWorkbenchLayoutController()
+  const layout = useWorkbenchLayoutController({
+    commandPanelOpen: !surface.isCommandPanelCollapsed,
+    rightToolOpen: surface.isRightToolOpen,
+  })
   const projectGitSettings = useWorkbenchProjectGitSettings(workbench.activeProject?.rootPath)
   const workbenchPreferences = useWorkbenchPreferences()
   const workbenchKeymap = useWorkbenchKeymapController()
@@ -153,6 +156,7 @@ export function useStandaloneWorkbenchPageModel(lockedProjectId: LooseOptional<s
   })
   const topRunControl = useWorkbenchTopRunControl({
     commandHistory: workbench.commandHistory,
+    hasActiveRunCommand: workbench.hasActiveRunCommand,
     isRunningCommand: workbench.isRunningCommand,
     runConfigurations: workbench.runConfigurations,
     onOpenRunTool: () => surface.openBottomTool('run'),
@@ -163,16 +167,12 @@ export function useStandaloneWorkbenchPageModel(lockedProjectId: LooseOptional<s
     selectedFilePath: workbench.selectedFilePath,
     onSelectFile: workbench.selectFile,
   })
-  const contentSearchMatches = useMemo(
-    () =>
-      buildWorkbenchContentSearchMatches({
-        indexedFiles: workbench.projectIndexResult?.files ?? [],
-        openTabs: workbench.openTabs,
-        query: workbench.normalizedSearchQuery,
-        limit: 80,
-      }),
-    [workbench.normalizedSearchQuery, workbench.openTabs, workbench.projectIndexResult?.files]
-  )
+  const contentSearch = useWorkbenchContentSearchController({
+    activeProject: workbench.activeProject,
+    openTabs: workbench.openTabs,
+    query: workbench.normalizedSearchQuery,
+    enabled: workbench.searchActive,
+  })
   const effectiveGitSshKeyPath =
     projectGitSettings.settings.gitSshKeyPath.trim() || globalGitConfig.sshKeyPath
   const shellStyle: CSSProperties = {
@@ -558,7 +558,9 @@ export function useStandaloneWorkbenchPageModel(lockedProjectId: LooseOptional<s
       locale,
       t,
       globalGitConfig,
-      contentSearchMatches,
+      contentSearchMatches: contentSearch.contentSearchMatches,
+      isSearchingContent: contentSearch.isSearchingContent,
+      contentSearchTruncated: contentSearch.contentSearchTruncated,
       effectiveGitSshKeyPath,
       shellStyle,
       projectAiIndexSkipped,

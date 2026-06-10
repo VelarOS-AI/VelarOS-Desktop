@@ -191,11 +191,28 @@ class GitParser {
     const [branchPart, upstreamPart] = withoutMeta.split('...')
 
     return {
-      branch: branchPart?.trim() || null,
+      branch: this.normalizeBranchHeaderBranchName(branchPart),
       upstream: upstreamPart?.trim() || null,
       ahead: this.extractCounter(meta, 'ahead'),
       behind: this.extractCounter(meta, 'behind'),
     }
+  }
+
+  /**
+   * `git status --branch` on an unborn branch reports `No commits yet on <name>`
+   * (or legacy `Initial commit on <name>`) instead of a plain branch ref.
+   */
+  private normalizeBranchHeaderBranchName(rawBranchPart: LooseOptional<string>): Nullable<string> {
+    const branchPart = rawBranchPart?.trim()
+    if (!branchPart) return null
+
+    const noCommitsMatch = branchPart.match(/^No commits yet on (.+)$/i)
+    if (noCommitsMatch?.[1]) return noCommitsMatch[1].trim()
+
+    const initialCommitMatch = branchPart.match(/^Initial commit on (.+)$/i)
+    if (initialCommitMatch?.[1]) return initialCommitMatch[1].trim()
+
+    return branchPart
   }
 
   /** 解析 short status 的两列状态和路径。 */

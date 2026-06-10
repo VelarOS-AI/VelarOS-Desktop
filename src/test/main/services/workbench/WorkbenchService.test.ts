@@ -179,6 +179,29 @@ test('WorkbenchService builds a bounded lightweight project text index', async (
   })
 })
 
+test('WorkbenchService searches file contents across the project tree', async () => {
+  await withTempProject(async (rootPath) => {
+    await mkdir(join(rootPath, 'src'), { recursive: true })
+    await writeFile(join(rootPath, 'README.md'), '# Demo\n')
+    await writeFile(join(rootPath, 'src', 'index.ts'), 'export const projectValue = 1\n')
+    await writeFile(join(rootPath, 'src', 'other.ts'), 'let value = 2\n')
+
+    const service = createWorkbenchService()
+    const result = await service.searchContent({
+      projectRoot: rootPath,
+      query: 'const',
+      limit: 20,
+      maxDepth: 4,
+    })
+
+    assert.equal(result.query, 'const')
+    assert.deepEqual(
+      result.matches.map((match) => `${match.path}:${match.line}`),
+      ['src/index.ts:1']
+    )
+  })
+})
+
 test('WorkbenchService project index respects depth and file limits', async () => {
   await withTempProject(async (rootPath) => {
     await mkdir(join(rootPath, 'src', 'deep', 'nested'), { recursive: true })

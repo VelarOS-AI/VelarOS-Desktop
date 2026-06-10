@@ -608,14 +608,11 @@ class AgentRunner {
     promptFeatures?: readonly ChatPromptFeatureId[]
     browserModeActive: boolean
   }): ChatPromptFeatureId[] {
-    const requestedPromptFeatures = args.browserModeActive
-      ? (args.promptFeatures ?? [])
-      : (args.promptFeatures ?? []).filter((featureId) => featureId !== BrowserPromptFeatureId)
     const runtimePromptFeatures: ChatPromptFeatureId[] = args.browserModeActive
       ? [BrowserPromptFeatureId]
       : []
 
-    return normalizePromptFeatures([...requestedPromptFeatures, ...runtimePromptFeatures])
+    return normalizePromptFeatures([...(args.promptFeatures ?? []), ...runtimePromptFeatures])
   }
 
   // ─── 子智能体：query 模式（ctx.query 调用） ─────────────────────────────────

@@ -10,7 +10,7 @@ export function useDebugMemoryDiagnostics(enabled: boolean): Nullable<MemoryDiag
 
   useEffect(() => {
     if (!enabled) {
-      setMemoryDiagnostics(null)
+      setMemoryDiagnostics((current) => (current === null ? current : null))
       return undefined
     }
 

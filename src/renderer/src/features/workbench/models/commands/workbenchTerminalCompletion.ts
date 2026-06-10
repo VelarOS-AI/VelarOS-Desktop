@@ -25,6 +25,31 @@ function quotePath(path: string): string {
   return /^[\w@./:-]+$/.test(path) ? path : JSON.stringify(path)
 }
 
+function parentDirectoryPath(path: string): string {
+  const slashIndex = path.lastIndexOf('/')
+  if (slashIndex <= 0) return '.'
+  return path.slice(0, slashIndex)
+}
+
+function scoreFileMatch(file: WorkbenchProjectContextFile, lowerToken: string): number {
+  const lowerName = file.name.toLowerCase()
+  const lowerPath = file.path.toLowerCase()
+  if (lowerName === lowerToken) return 120
+  if (lowerName.startsWith(lowerToken)) return 90
+  if (lowerName.includes(lowerToken)) return 70
+  if (lowerPath.includes(lowerToken)) return 40
+  return -1
+}
+
+function formatFileSuggestionPresentation(
+  file: WorkbenchProjectContextFile
+): Pick<WorkbenchTerminalCompletionSuggestion, 'label' | 'detail'> {
+  return {
+    label: file.name,
+    detail: parentDirectoryPath(file.path),
+  }
+}
+
 function uniqueSuggestions(
   suggestions: WorkbenchTerminalCompletionSuggestion[],
   limit: number
@@ -93,13 +118,21 @@ export function buildWorkbenchTerminalCompletionSuggestions({
 
   if (!lowerToken.isEmpty) {
     files
-      .filter((file) => file.path.toLowerCase().includes(lowerToken))
+      .map((file) => ({ file, score: scoreFileMatch(file, lowerToken) }))
+      .filter((entry) => entry.score >= 0)
+      .sort(
+        (left, right) =>
+          right.score - left.score ||
+          left.file.path.length - right.file.path.length ||
+          left.file.path.localeCompare(right.file.path)
+      )
       .slice(0, limit)
-      .forEach((file) => {
+      .forEach(({ file }) => {
+        const presentation = formatFileSuggestionPresentation(file)
         suggestions.push({
           value: quotePath(file.path),
-          label: file.path,
-          detail: file.language,
+          label: presentation.label,
+          detail: presentation.detail,
           replacementStart: token.start,
         })
       })

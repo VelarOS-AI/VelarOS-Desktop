@@ -17,6 +17,7 @@ import {
 import { rendererIpc } from '@/ipc'
 
 const WORKBENCH_TREE_DIRECTORY_LIMIT = 5000
+const EMPTY_ROOT_ENTRIES: WorkbenchDirectoryEntry[] = []
 
 interface UseWorkbenchTreeControllerOptions {
   activeProject: Nullable<WorkbenchProject>
@@ -34,7 +35,7 @@ export function useWorkbenchTreeController({ activeProject }: UseWorkbenchTreeCo
   const [selectedEntryPath, setSelectedEntryPath] = useState<Nullable<string>>(null)
   const [isLoadingTree, setIsLoadingTree] = useState(false)
 
-  const rootEntries = childrenByPath.get(ROOT_PATH) ?? []
+  const rootEntries = childrenByPath.get(ROOT_PATH) ?? EMPTY_ROOT_ENTRIES
   const selectedEntry = useMemo(
     () => findEntryByPath(childrenByPath, selectedEntryPath),
     [childrenByPath, selectedEntryPath]

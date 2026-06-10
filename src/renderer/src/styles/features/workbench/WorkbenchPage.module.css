@@ -114,6 +114,9 @@
 
 .workbenchShell {
   position: relative;
+  box-sizing: border-box;
+  min-width: var(--workbench-min-width, 1040px);
+  min-height: var(--workbench-min-height, 680px);
   --workbench-bg: var(--background);
   --workbench-surface: var(--card);
   --workbench-surface-muted: var(--background-panel);
@@ -129,6 +132,8 @@
   --workbench-focus: var(--status-blue);
   --workbench-text: var(--foreground);
   --workbench-text-muted: var(--muted-foreground);
+  --workbench-git-untracked-fg: var(--status-amber);
+  --workbench-tree-ignored-fg: color-mix(in oklab, var(--status-blue) 48%, var(--foreground-tertiary));
   --workbench-selection-bg: var(--chrome-rail-selected-bg);
   --workbench-selection-secondary-bg: var(--background-muted);
   --workbench-editor-bg: var(--card);
@@ -165,10 +170,27 @@
   background: var(--workbench-bg);
 }
 
+.workbenchShell[data-workbench-theme='light'],
+.workbenchSettingsThemeButton[data-theme-option='light'] {
+  --workbench-bg: #ffffff;
+  --workbench-surface: #ffffff;
+  --workbench-surface-muted: #f7f7f8;
+  --workbench-toolbar: #f7f7f8;
+  --workbench-control-bg: rgba(17, 17, 17, 0.085);
+  --workbench-border: rgba(15, 15, 15, 0.09);
+  --workbench-hover: rgba(17, 17, 17, 0.04);
+  --workbench-selection-bg: var(--status-blue-selection-bg);
+  --workbench-selection-inactive: var(--status-blue-selection-inactive);
+  --workbench-tab-accent-line: var(--status-blue);
+  --chrome-rail-selected-bg: var(--status-blue-selection-bg);
+  --chrome-rail-hover-bg: rgba(17, 17, 17, 0.06);
+  --workbench-editor-gutter-bg: #f7f7f7;
+}
+
 .workbenchShell[data-workbench-theme='classic'],
 .workbenchSettingsThemeButton[data-theme-option='classic'] {
   --workbench-bg: #f4f4f4;
-  --workbench-surface: var(--card);
+  --workbench-surface: #ffffff;
   --workbench-surface-muted: #f0f2f5;
   --workbench-toolbar: #edf0f4;
   --workbench-control-bg: rgba(var(--status-blue-strong-rgb), 0.08);
@@ -284,6 +306,31 @@
   /* Space was wasted with a drag-only stripe; draggable regions live on top chrome rows instead. */
   padding-top: 2px;
   box-sizing: border-box;
+  /*
+   * Default --workbench-border is ~9% alpha on light chrome and reads as invisible.
+   * Standalone seam tokens strengthen only the console divider lines on white surfaces.
+   */
+  --workbench-seam: rgba(15, 15, 15, 0.2);
+  --workbench-seam-strong: rgba(15, 15, 15, 0.28);
+  --workbench-card-border: rgba(15, 15, 15, 0.24);
+}
+
+.workbenchShell[data-standalone='true'][data-workbench-theme='classic'] {
+  --workbench-seam: rgba(55, 65, 81, 0.24);
+  --workbench-seam-strong: rgba(55, 65, 81, 0.32);
+  --workbench-card-border: rgba(55, 65, 81, 0.28);
+}
+
+.workbenchShell[data-standalone='true'][data-workbench-theme='graphite'] {
+  --workbench-seam: rgba(28, 35, 43, 0.22);
+  --workbench-seam-strong: rgba(28, 35, 43, 0.3);
+  --workbench-card-border: rgba(28, 35, 43, 0.26);
+}
+
+.workbenchShell[data-standalone='true'][data-workbench-theme='darcula'] {
+  --workbench-seam: rgba(255, 255, 255, 0.14);
+  --workbench-seam-strong: rgba(255, 255, 255, 0.2);
+  --workbench-card-border: rgba(255, 255, 255, 0.18);
 }
 
 /* macOS hiddenInset: avoid the traffic lights only in the top-left chrome zone. */
@@ -295,7 +342,7 @@
 .workbenchShell[data-standalone='true'][data-mac-title-inset='true']
   .commitToolPanel
   > .panelHeader {
-  padding-left: 68px;
+  padding-left: 54px;
 }
 
 /* Flush outer seams at pane corners (no divider strokes along sidebar/editor/status joints). */
@@ -303,7 +350,9 @@
   border-right: none;
 }
 
-.workbenchShell[data-standalone='true'] .ideRightPane {
+.workbenchShell[data-standalone='true'] .ideRightPane,
+.workbenchShell[data-standalone='true'] .rightToolPanel,
+.workbenchShell[data-standalone='true'] .rightToolRail {
   border-left: none;
 }
 
@@ -315,6 +364,7 @@
   border-bottom: none;
 }
 
+.workbenchShell[data-standalone='true'] .filePanelHeaderActions,
 .workbenchShell[data-standalone='true'] .panelHeader {
   border-bottom: none;
 }
@@ -333,6 +383,7 @@
 
 .workbenchShell[data-standalone='true'] .bottomToolHeader {
   border-bottom: none;
+  background: var(--workbench-toolbar);
 }
 
 .workbenchTopToolbar {
@@ -364,6 +415,7 @@
 .workbenchShell[data-standalone='true'] .ideUnifiedTopLeading,
 .workbenchShell[data-standalone='true'] .ideUnifiedTopTrailing,
 .workbenchShell[data-standalone='true'] .editorTabBar,
+.workbenchShell[data-standalone='true'] .bottomToolWindowSlot,
 .workbenchShell[data-standalone='true'] .panelHeader button,
 .workbenchShell[data-standalone='true'] .panelHeader [data-slot='button'],
 .workbenchShell[data-standalone='true'] .panelTitleButton,
@@ -412,18 +464,14 @@
 }
 
 .topRunSelect {
-  width: min(22vw, 188px);
-  height: 28px;
+  width: min(12vw, 108px);
+  max-width: min(12vw, 108px);
   min-width: 0;
-  padding-inline: 8px 24px;
-  border: 1px solid var(--workbench-border);
-  border-radius: var(--workbench-radius);
-  appearance: auto;
+  border-color: var(--workbench-border);
   background: var(--workbench-surface);
   color: var(--workbench-text);
   font-size: 12px;
   font-weight: 500;
-  line-height: 26px;
   box-shadow: none;
   transition:
     border-color 120ms ease,
@@ -436,14 +484,15 @@
   box-shadow: none;
 }
 
+.topRunSelect[data-state='open'],
 .topRunSelect:focus-visible {
   outline: none;
   border-color: var(--status-blue);
-  background: var(--card);
+  background: var(--workbench-surface);
   box-shadow: none;
 }
 
-.topRunSelect:disabled {
+.topRunSelect[data-disabled] {
   cursor: not-allowed;
   opacity: 0.55;
 }
@@ -462,22 +511,6 @@
 }
 
 .topGitFallback:hover {
-  color: var(--workbench-text);
-  background: var(--workbench-hover);
-}
-
-.topAiIndexButton {
-  @apply inline-flex shrink-0 items-center justify-center border bg-transparent text-muted-foreground;
-  height: 28px;
-  max-width: 168px;
-  gap: 5px;
-  padding-inline: 7px;
-  border-color: transparent;
-  border-radius: var(--workbench-radius);
-  font-size: 12px;
-}
-
-.topAiIndexButton:hover {
   color: var(--workbench-text);
   background: var(--workbench-hover);
 }
@@ -511,24 +544,24 @@
 .ideBody {
   @apply grid min-h-0 flex-1;
   position: relative;
-  grid-template-columns: var(--workbench-file-pane-width, 260px) 0 minmax(0, 1fr);
+  grid-template-columns:
+    var(--workbench-file-pane-width, 260px)
+    0
+    minmax(0, 1fr)
+    0
+    minmax(0, var(--workbench-right-pane-width, 420px))
+    36px;
   grid-template-rows: minmax(0, 1fr);
 }
 
 .ideBody[data-right-tool-open='false'] {
-  grid-template-columns: var(--workbench-file-pane-width, 260px) 0 minmax(0, 1fr);
-}
-
-.workbenchShell[data-command-panel-open='true'] .leftToolContent {
-  height: calc(100% - var(--workbench-command-panel-height, 210px));
-}
-
-.workbenchShell[data-command-panel-open='true'] .ideRightPane {
-  bottom: var(--workbench-command-panel-height, 210px);
+  grid-template-columns: var(--workbench-file-pane-width, 260px) 0 minmax(0, 1fr) 0 0 36px;
 }
 
 .ideMainPane,
-.ideRightPane {
+.ideRightPane,
+.rightToolPanel,
+.rightToolRail {
   @apply flex min-h-0 min-w-0 flex-col;
 }
 
@@ -587,18 +620,115 @@
 }
 
 .ideMainPane {
+  @apply relative min-h-0 min-w-0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  isolation: isolate;
   background: var(--workbench-surface);
 }
 
 .bottomToolWindowSlot {
-  @apply flex min-h-0 flex-col;
+  @apply flex min-h-0 flex-col overflow-hidden;
+  box-sizing: border-box;
   position: absolute;
-  z-index: 20;
+  z-index: 30;
   left: 38px;
   right: 36px;
   bottom: 26px;
   height: var(--workbench-command-panel-height, 210px);
+  border: 0;
+  border-top: 1px solid color-mix(in oklab, var(--workbench-border) 65%, var(--workbench-text) 18%);
+  background-color: var(--workbench-surface, #ffffff);
   box-shadow: 0 -10px 24px color-mix(in oklab, var(--foreground) 8%, transparent);
+  pointer-events: auto;
+}
+
+.workbenchShell[data-standalone='true'] .bottomToolWindowSlot {
+  border-top: 0;
+  background-color: var(--workbench-surface, #ffffff);
+  box-shadow: 0 -8px 20px color-mix(in oklab, var(--foreground) 6%, transparent);
+}
+
+.workbenchShell[data-standalone='true'] .terminalToolHeader {
+  border-bottom: none;
+  background: var(--workbench-toolbar);
+  -webkit-app-region: no-drag;
+}
+
+.workbenchShell[data-standalone='true'] .terminalInputForm {
+  border-top-color: var(--workbench-seam);
+}
+
+.workbenchShell[data-standalone='true'] .terminalPromptRow {
+  -webkit-app-region: no-drag;
+}
+
+.bottomToolWindowSlot > .horizontalResizeHandle {
+  position: relative;
+  z-index: 25;
+  height: 0;
+  min-height: 0;
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  cursor: row-resize;
+  border-top: 0;
+  background: transparent;
+}
+
+.bottomToolWindowSlot > .horizontalResizeHandle::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 14px;
+  transform: translateY(-7px);
+}
+
+.bottomToolWindowSlot > .horizontalResizeHandle::after {
+  display: none;
+}
+
+.bottomToolWindowSlot > .horizontalResizeHandle:hover::after {
+  display: none;
+}
+
+.workbenchShell[data-workbench-viewport='compact'] .topRunSelect {
+  width: min(10vw, 96px);
+  max-width: min(10vw, 96px);
+}
+
+.workbenchShell[data-workbench-viewport='narrow'] .ideUnifiedTopTrailing {
+  gap: 4px;
+}
+
+.workbenchShell[data-workbench-viewport='narrow'] .topRunSelect {
+  width: min(9vw, 88px);
+  max-width: min(9vw, 88px);
+}
+
+.workbenchShell[data-workbench-viewport='narrow'] .bottomToolWindowSlot {
+  left: 32px;
+  right: 32px;
+}
+
+.workbenchShell[data-workbench-viewport='narrow'] .editorEmptyCard {
+  max-width: min(360px, calc(100% - 24px));
+  padding: 20px 22px;
+}
+
+.workbenchShell[data-workbench-viewport='narrow'] .editorEmpty {
+  padding: 16px;
+}
+
+.workbenchShell[data-workbench-viewport='compact'] .editorEmptyCard,
+.workbenchShell[data-workbench-viewport='narrow'] .editorEmptyCard {
+  gap: 10px;
 }
 
 .verticalResizeHandle,
@@ -686,56 +816,38 @@
   display: none;
 }
 
-.rightResizeHandle {
-  position: absolute;
-  top: 36px;
-  right: calc(36px + var(--workbench-right-pane-width, 420px));
-  bottom: 0;
-  z-index: 24;
-  display: block;
-}
-
-.workbenchShell[data-command-panel-open='true'] .rightResizeHandle {
-  bottom: var(--workbench-command-panel-height, 210px);
-}
-
-.ideRightPane {
-  @apply min-h-0 min-w-0;
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 18;
-  width: 36px;
-  overflow: visible;
-  display: flex;
-  justify-content: flex-start;
+.rightToolPanel {
+  @apply min-h-0 min-w-0 overflow-hidden;
   border-left: 1px solid var(--workbench-border);
   background: var(--workbench-surface);
+  isolation: isolate;
 }
 
-.ideRightPane[data-open='false'] {
+.rightToolPanel[data-open='false'] {
+  display: none;
+}
+
+.rightToolRail {
+  @apply min-h-0 shrink-0 overflow-hidden;
   width: 36px;
+  min-width: 36px;
+  border-left: 1px solid var(--workbench-border);
+  background: var(--workbench-surface);
 }
 
 .rightToolContent {
-  @apply flex min-h-0 min-w-0 flex-col;
-  position: absolute;
-  top: 36px;
-  right: 36px;
-  bottom: 0;
-  z-index: 1;
-  width: var(--workbench-right-pane-width, 420px);
+  @apply flex min-h-0 min-w-0 flex-1 flex-col;
+  height: 100%;
   overflow: hidden;
-  border-left: 1px solid var(--workbench-border);
   background: var(--workbench-surface);
-  box-shadow: -10px 0 24px color-mix(in oklab, var(--foreground) 8%, transparent);
+  isolation: isolate;
 }
 
 .rightToolStrip {
   @apply flex min-h-0 shrink-0 flex-col items-center gap-1 border-l;
   position: relative;
   z-index: 2;
+  height: 100%;
   padding: 5px 4px;
   border-color: var(--workbench-border);
   background: var(--workbench-toolbar);
@@ -795,11 +907,16 @@
 }
 
 .workbenchChatPanel {
-  @apply min-h-0 min-w-0 overflow-hidden;
+  @apply flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden;
+  background: var(--workbench-surface);
 }
 
 .workbenchChatBody {
   @apply flex min-h-0 min-w-0 flex-1 overflow-hidden;
+  background: var(--workbench-surface);
+}
+
+.workbenchChatBody :global(.chatPane) {
   background: var(--workbench-surface);
 }
 
@@ -1320,16 +1437,16 @@
 
 .gitChangeItem[data-git-tone='untracked'] .gitChangeName,
 .gitChangeItem[data-git-tone='untracked'] .gitChangeName [data-slot='text'] {
-  color: var(--status-red);
+  color: var(--workbench-git-untracked-fg);
 }
 
 .gitChangeItem[data-git-tone='untracked'] .gitChangeMain svg {
-  color: var(--status-red);
+  color: var(--workbench-git-untracked-fg);
 }
 
 .gitChangeItem[data-git-tone='untracked'] .gitChangeStatus,
 .gitChangeItem[data-git-tone='untracked'] .gitChangeStatus [data-slot='text'] {
-  color: var(--status-red);
+  color: var(--workbench-git-untracked-fg);
 }
 
 .gitChangeActions {
@@ -1562,16 +1679,16 @@
 }
 
 .commitFileRow[data-git-tone='untracked'] .commitFileName {
-  color: var(--status-red);
+  color: var(--workbench-git-untracked-fg);
 }
 
 .commitFileRow[data-git-tone='untracked'] .commitFileIcon,
 .commitFileRow[data-git-tone='untracked'] .commitFileIcon[data-kind] {
-  color: var(--status-red);
+  color: var(--workbench-git-untracked-fg);
 }
 
 .commitFileRow[data-git-tone='untracked'] .commitFileStatus {
-  color: var(--status-red);
+  color: var(--workbench-git-untracked-fg);
 }
 
 .commitFileMain {
@@ -1886,7 +2003,28 @@ button.statusBarItem:hover {
 }
 
 .filePanel > .panelHeader {
-  padding-inline: 6px;
+  justify-content: flex-start;
+  gap: 6px;
+  padding-inline: 2px 4px;
+}
+
+.filePanelHeaderActions {
+  @apply ml-auto flex shrink-0 items-center gap-0.5;
+}
+
+.filePanelHeaderActions button,
+.filePanelHeaderActions [data-slot='button'] {
+  width: 26px;
+  height: 26px;
+}
+
+.filePanelHeaderActions [data-active='true'] {
+  color: var(--workbench-text);
+  background: var(--chrome-rail-selected-bg);
+}
+
+.filePanelBody {
+  @apply flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden;
 }
 
 .filePanel > .searchBar {
@@ -1925,10 +2063,22 @@ button.statusBarItem:hover {
 .filePanelGitControl {
   display: flex;
   min-width: 0;
-  max-width: min(224px, calc(100% - 30px));
+  max-width: min(420px, calc(100% - 40px));
   flex: 0 1 auto;
   align-items: center;
   overflow: hidden;
+}
+
+.workbenchShell .filePanelGitControl [class*='gitBranchControlPill'] [class*='gitBranchButton'] {
+  border-color: color-mix(in oklab, var(--workbench-border) 82%, var(--workbench-text) 12%);
+  background: color-mix(in oklab, var(--workbench-control-bg) 50%, var(--workbench-toolbar) 50%);
+  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--workbench-surface) 70%, transparent);
+}
+
+.workbenchShell .filePanelGitControl [class*='gitBranchControlPill'] [class*='gitBranchButton']:hover:not(:disabled),
+.workbenchShell .filePanelGitControl [class*='gitBranchControlPill'] [class*='gitBranchButton']:focus-visible {
+  background: color-mix(in oklab, var(--workbench-hover) 70%, var(--workbench-toolbar) 30%);
+  border-color: color-mix(in oklab, var(--workbench-border) 70%, var(--workbench-text) 18%);
 }
 
 .filePanelGitControl > * {
@@ -1999,8 +2149,7 @@ button.statusBarItem:hover {
   box-shadow: none;
 }
 
-.treeScroll,
-.editorScroll {
+.treeScroll {
   @apply min-h-0 flex-1;
   height: 100%;
 }
@@ -2110,7 +2259,7 @@ button.statusBarItem:hover {
 }
 
 .treeRowIgnored {
-  color: var(--muted-foreground);
+  color: var(--workbench-tree-ignored-fg);
 }
 
 .treeRowIgnored:not(.treeRowSelected) {
@@ -2122,12 +2271,12 @@ button.statusBarItem:hover {
 }
 
 .treeRowIgnored:not(.treeRowSelected) .treeFolderIcon {
-  color: var(--muted-foreground);
+  color: var(--workbench-tree-ignored-fg);
 }
 
 .treeRowIgnored:not(.treeRowSelected) .treeFileIcon,
 .treeRowIgnored:not(.treeRowSelected) .treeFileIcon[data-kind] {
-  color: var(--muted-foreground);
+  color: var(--workbench-tree-ignored-fg);
 }
 
 .treeSpacer {
@@ -2230,7 +2379,7 @@ button.statusBarItem:hover {
 .treeName[data-git-tone='untracked'],
 .searchResultName[data-git-tone='untracked'],
 .editorTabName[data-git-tone='untracked'] {
-  color: var(--status-red);
+  color: var(--workbench-git-untracked-fg);
 }
 
 /* Ignored subtree: mute label + Git tone colors; tint is on `.treeRowIgnored` rows only */
@@ -2238,7 +2387,7 @@ button.statusBarItem:hover {
 .treeRowIgnored .treeName[data-git-tone='added'],
 .treeRowIgnored .treeName[data-git-tone='modified'],
 .treeRowIgnored .treeName[data-git-tone='untracked'] {
-  color: var(--muted-foreground);
+  color: var(--workbench-tree-ignored-fg);
 }
 
 .treeRowIgnored .treeName [data-slot='text'] {
@@ -2370,8 +2519,18 @@ button.statusBarItem:hover {
 }
 
 .editorPanel {
-  @apply flex min-h-0 flex-1 flex-col;
+  @apply flex min-h-0 flex-1 flex-col overflow-hidden;
   position: relative;
+  background: var(--workbench-surface);
+}
+
+.editorMain {
+  @apply flex min-h-0 flex-1 flex-col overflow-hidden;
+  background: var(--workbench-surface);
+}
+
+.editorViewport {
+  @apply relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden;
   background: var(--workbench-surface);
 }
 
@@ -2812,11 +2971,10 @@ button.statusBarItem:hover {
 }
 
 .editorTabActions {
-  @apply flex shrink-0 items-center gap-0.5 border-l;
+  @apply flex shrink-0 items-center gap-0.5;
   min-height: 34px;
   margin-left: 0;
   padding-left: 4px;
-  border-color: var(--workbench-border);
 }
 
 .editorTabActionButton {
@@ -2996,7 +3154,7 @@ button.statusBarItem:hover {
 }
 
 .editorTabContextMenu {
-  @apply fixed z-50 flex min-w-40 flex-col border bg-card shadow-lg;
+  @apply fixed z-50 flex w-max min-w-40 max-w-[min(320px,calc(100vw-16px))] flex-col border bg-card shadow-lg;
   border-color: var(--workbench-border);
   border-radius: var(--workbench-radius-lg);
   padding: 4px;
@@ -3137,8 +3295,8 @@ button.statusBarItem:hover {
 }
 
 .editorScroll {
-  @apply flex;
-  min-width: 0;
+  @apply relative min-h-0 min-w-0 flex-1;
+  height: 100%;
   background: var(--workbench-surface);
 }
 
@@ -3274,17 +3432,19 @@ button.statusBarItem:hover {
 }
 
 .codeMirrorEditor :global(.cm-tooltip-autocomplete ul li[aria-selected]) {
-  background: var(--workbench-active);
+  background: #edf3ff;
   color: var(--workbench-editor-fg);
+  border-left: 2px solid #4f8cff;
 }
 
 .codeMirrorEditor :global(.cm-completionIcon) {
-  opacity: 0.62;
+  opacity: 1;
 }
 
 .codeMirrorEditor :global(.cm-completionDetail) {
-  color: var(--status-blue);
+  color: #5c6b82;
   font-size: 11px;
+  font-style: normal;
 }
 
 .editorContextMenu {
@@ -3346,17 +3506,82 @@ button.statusBarItem:hover {
   word-break: break-all;
 }
 
-.editorPlaceholder,
-.editorEmpty {
+.editorSymbolTooltipDocs {
+  margin-top: 6px;
+  color: var(--workbench-text-muted);
+  font-size: 11px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+
+.editorSignatureTooltipHost {
+  position: absolute;
+  z-index: 40;
+  pointer-events: none;
+}
+
+.editorSignatureTooltip {
+  max-width: 520px;
+  padding: 8px 10px;
+  border: 1px solid var(--workbench-border);
+  border-radius: 8px;
+  background: var(--workbench-surface-elevated);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18);
+}
+
+.editorSignatureTooltipSignature {
+  color: var(--workbench-text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+
+.editorSignatureTooltipParameter {
+  margin-top: 4px;
+  color: var(--workbench-text-muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.codeMirrorEditor :global(.cm-workbenchDocumentHighlightRead) {
+  background: rgba(56, 139, 253, 0.16);
+  border-radius: 2px;
+}
+
+.codeMirrorEditor :global(.cm-workbenchDocumentHighlightWrite) {
+  background: rgba(227, 98, 9, 0.18);
+  border-radius: 2px;
+}
+
+.editorPlaceholder {
   @apply flex h-full w-full min-w-0 items-center justify-center text-muted-foreground;
   min-height: 220px;
   font-size: var(--ui-font-body-sm);
 }
 
 .editorEmpty {
-  @apply flex-col;
+  @apply absolute inset-0 flex min-w-0 flex-col items-center justify-center overflow-hidden text-muted-foreground;
+  padding: 24px;
+  font-size: var(--ui-font-body-sm);
+  background: var(--workbench-surface);
+}
+
+.editorEmptyCard {
+  @apply flex w-full min-w-0 max-w-[420px] flex-col items-center text-center;
   gap: 12px;
-  text-align: center;
+  padding: 28px 32px;
+  border: 1px solid var(--workbench-border);
+  border-radius: var(--workbench-radius-lg);
+  background: var(--workbench-surface);
+  box-shadow: 0 12px 32px color-mix(in oklab, var(--foreground) 5%, transparent);
+}
+
+.workbenchShell[data-standalone='true'] .editorEmptyCard {
+  border-color: var(--workbench-card-border);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--workbench-card-border) 45%, transparent),
+    0 12px 32px color-mix(in oklab, var(--foreground) 5%, transparent);
 }
 
 .editorEmptyCopy {
@@ -3617,9 +3842,14 @@ button.statusBarItem:hover {
 }
 
 .bottomToolWindowSlot .commandPanel {
-  min-height: 0;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 100%;
   height: auto;
   flex: 1;
+  border-top: 0;
+  background-color: var(--workbench-surface, #ffffff);
 }
 
 .commandPanel[data-collapsed='true'] {
@@ -3662,14 +3892,15 @@ button.statusBarItem:hover {
 }
 
 .bottomToolMain {
-  @apply flex min-h-0 min-w-0 flex-col;
+  @apply flex min-h-0 min-w-0 flex-1 flex-col;
+  background: var(--workbench-surface);
 }
 
 .bottomToolHeader {
   @apply flex shrink-0 items-center justify-between gap-2;
   min-height: 36px;
   padding-inline: 8px;
-  border-bottom: 1px solid var(--workbench-border);
+  border-bottom: 0;
   background: var(--workbench-toolbar);
 }
 
@@ -3716,12 +3947,12 @@ button.statusBarItem:hover {
 .bottomToolSessionTab:hover,
 .bottomToolSessionTab[data-active='true'] {
   color: var(--workbench-text);
-  background: var(--workbench-surface);
+  background: var(--workbench-surface-muted);
 }
 
 .bottomToolSessionTab[data-active='true'] {
   border-color: var(--workbench-border);
-  border-bottom-color: var(--workbench-surface);
+  border-bottom-color: var(--workbench-surface-muted);
   box-shadow: inset 0 2px 0 var(--workbench-tab-accent-line);
 }
 
@@ -3741,6 +3972,7 @@ button.statusBarItem:hover {
 
 .bottomToolBody {
   @apply flex min-h-0 flex-1 flex-col;
+  background: var(--workbench-surface);
 }
 
 .runToolPane,
@@ -3748,6 +3980,7 @@ button.statusBarItem:hover {
 .gitBottomPane,
 .problemsBottomPane {
   @apply flex min-h-0 flex-1 flex-col;
+  background: var(--workbench-surface);
 }
 
 .gitBottomPane .toolWindowPanel,
@@ -3863,7 +4096,7 @@ button.statusBarItem:hover {
 
 .commandOutputScroll {
   @apply min-h-0 flex-1;
-  background: var(--workbench-surface);
+  background: transparent;
 }
 
 .commandOutput {
@@ -3899,7 +4132,7 @@ button.statusBarItem:hover {
 }
 
 .commandEmpty {
-  @apply text-muted-foreground;
+  color: color-mix(in srgb, var(--workbench-text-muted) 78%, transparent);
   padding: 12px 14px;
   font-size: 12px;
 }
@@ -3909,43 +4142,90 @@ button.statusBarItem:hover {
   font-size: 12px;
 }
 
-.terminalSessionBar {
-  @apply flex shrink-0 items-center gap-1 overflow-x-auto border-b;
+.terminalToolHeader {
+  @apply flex shrink-0 items-center justify-between gap-3;
   min-height: 32px;
-  padding: 3px 6px 0;
-  border-color: var(--workbench-border);
+  padding-inline: 12px 8px;
+  border-bottom: 0;
   background: var(--workbench-toolbar);
+}
+
+.terminalToolHeaderLeading,
+.terminalToolHeaderTrailing {
+  @apply flex min-w-0 items-center;
+}
+
+.terminalToolHeaderLeading {
+  flex: 1 1 auto;
+  gap: 10px;
+}
+
+.terminalToolHeaderTrailing {
+  flex: 0 0 auto;
+  gap: 2px;
+}
+
+.terminalToolHeaderLabel {
+  @apply shrink-0 text-foreground;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.terminalSessionTabStrip {
+  @apply flex min-w-0 flex-1 items-stretch gap-0 overflow-x-auto overflow-y-hidden;
+  align-self: stretch;
   scrollbar-width: thin;
 }
 
 .terminalSessionTab {
-  @apply flex min-w-0 items-center gap-1 border bg-transparent text-muted-foreground;
-  max-width: 180px;
-  height: 28px;
-  padding-inline: 8px 5px;
-  border-color: var(--workbench-border);
-  border-bottom-color: transparent;
-  border-radius: var(--workbench-radius) var(--workbench-radius) 0 0;
+  @apply relative flex min-w-0 shrink-0 items-center gap-1 border-0 bg-transparent text-muted-foreground;
+  max-width: min(34vw, 220px);
+  height: 100%;
+  padding-inline: 10px 8px;
+  border-bottom: 2px solid transparent;
   font-size: 12px;
 }
 
-.terminalSessionTab:hover:not([data-active='true']) {
-  background: var(--chrome-rail-hover-bg);
+.terminalSessionTab:hover {
+  color: var(--workbench-text);
 }
 
 .terminalSessionTab[data-active='true'] {
   color: var(--workbench-text);
-  background: var(--workbench-surface);
-  box-shadow: inset 0 2px 0 var(--workbench-tab-accent-line);
+  border-bottom-color: var(--status-blue);
 }
 
-.terminalSessionTab span {
+.terminalSessionTabLabel {
   @apply min-w-0 truncate;
 }
 
-.terminalSessionTab small {
+.terminalSessionTabMeta {
   @apply shrink-0 text-muted-foreground;
   font-size: 10px;
+}
+
+.terminalSessionTabClose {
+  @apply flex shrink-0 items-center justify-center rounded-sm text-muted-foreground;
+  width: 16px;
+  height: 16px;
+}
+
+.terminalSessionTabClose:hover {
+  color: var(--workbench-text);
+  background: var(--workbench-hover);
+}
+
+.terminalToolHeaderTabActions {
+  @apply flex shrink-0 items-center gap-0.5;
+}
+
+.terminalToolHeaderIconButton {
+  color: var(--workbench-text-muted);
+}
+
+.terminalToolHeaderIconButton:hover {
+  color: var(--workbench-text);
+  background: var(--workbench-hover);
 }
 
 .terminalOutputScroll {
@@ -3956,6 +4236,24 @@ button.statusBarItem:hover {
 .terminalOutput {
   @apply min-h-full;
   padding: 8px 12px;
+}
+
+.terminalPromptRow {
+  @apply flex min-w-0 items-center;
+  margin-top: 2px;
+}
+
+.terminalPromptLabel {
+  @apply shrink-0 whitespace-pre font-mono text-foreground;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.terminalPromptInput {
+  @apply min-w-0 flex-1 border-0 bg-transparent font-mono text-foreground outline-none;
+  font-size: 12px;
+  line-height: 1.5;
+  caret-color: var(--foreground);
 }
 
 .terminalOutput pre {
@@ -3973,7 +4271,7 @@ button.statusBarItem:hover {
 }
 
 .terminalOutput pre[data-stream='input'] {
-  color: var(--status-blue);
+  color: var(--foreground);
 }
 
 .terminalInputForm {
@@ -3981,7 +4279,7 @@ button.statusBarItem:hover {
   min-height: 34px;
   padding-inline: 10px;
   border-color: var(--workbench-border);
-  background: var(--workbench-surface);
+  background: var(--workbench-surface-muted);
 }
 
 .terminalInputForm [data-slot='input'] {
@@ -4098,7 +4396,7 @@ button.statusBarItem:hover {
 
 .quickOpenItem {
   @apply flex min-w-0 items-center gap-2 border-0 bg-transparent text-left;
-  min-height: 42px;
+  min-height: 54px;
   padding: 6px 8px;
   border-radius: var(--workbench-radius);
   color: var(--foreground-secondary);
@@ -4912,22 +5210,26 @@ button.statusBarItem:hover {
     border-bottom: 1px solid var(--input);
   }
 
-  .ideRightPane {
+  .ideRightPane,
+  .rightToolPanel,
+  .rightToolRail {
     min-height: 0;
     border-left: 0;
   }
 
-  .ideRightPane[data-open='false'] {
+  .ideRightPane[data-open='false'],
+  .rightToolPanel[data-open='false'] {
     min-height: 0;
   }
 
-  .ideRightPane[data-open='false'] .rightToolStrip {
+  .ideRightPane[data-open='false'] .rightToolStrip,
+  .rightToolPanel[data-open='false'] + .rightToolRail .rightToolStrip {
     flex-direction: column;
     justify-content: flex-start;
   }
 
   .rightToolContent {
-    width: min(var(--workbench-right-pane-width, 420px), calc(100vw - 72px));
+    width: 100%;
   }
 
   .rightToolStrip {

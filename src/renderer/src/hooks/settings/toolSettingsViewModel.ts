@@ -1,9 +1,7 @@
-import {
-  ToolCategoryDefinitions,
-  WorkspaceBundleMemberIds,
-} from '@velaros/core/constants/toolCategories'
-
+import { ToolCategoryDefinitions } from '@velaros/core/constants/toolCategories'
+import { WorkspaceBundleMemberIds } from '@velaros/core/constants/toolSpacePolicy'
 import type { AppLocale, ToolOverview } from '@velaros/core/types'
+
 import type { ToolCatalogCategory } from '@components/business/tool'
 import {
   getToolCategoryDescription,

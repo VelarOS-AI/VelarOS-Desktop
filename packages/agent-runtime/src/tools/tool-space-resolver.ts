@@ -6,10 +6,8 @@ import {
   PluginPromptFeatures,
 } from '@velaros/core/constants/promptFeatures'
 import { isHiddenToolSpaceToolName } from '@velaros/core/constants/residentTools'
-import {
-  expandWorkspaceBundleInCategoryList,
-  ToolCategoryDefinitions,
-} from '@velaros/core/constants/toolCategories'
+import { ToolCategoryDefinitions } from '@velaros/core/constants/toolCategories'
+import { expandToolSpaceCategoryList } from '@velaros/core/constants/toolSpacePolicy'
 import type {
   AgentRoleId,
   ChatPromptFeatureId,
@@ -685,7 +683,7 @@ function resolveRuntimeTools(
 function hasRuntimeToolInWorkspaceBundle(
   runtimeAvailableCategories: ReadonlySet<ToolCategoryId>
 ): boolean {
-  return expandWorkspaceBundleInCategoryList(['workspace']).some((categoryId) =>
+  return expandToolSpaceCategoryList(['workspace']).some((categoryId) =>
     runtimeAvailableCategories.has(categoryId)
   )
 }
@@ -830,7 +828,7 @@ function buildToolSpaceCategoryFilter(
 
   return new Set<ToolCategoryId>([
     ...categoryIds,
-    ...expandWorkspaceBundleInCategoryList(categoryIds),
+    ...expandToolSpaceCategoryList(categoryIds),
   ])
 }
 

@@ -109,16 +109,32 @@ export type {
 } from './types'
 export {
   AllToolCategories,
-  BrowserRestrictedToolCategories,
   DefaultOpenToolCategories,
   DefaultResidentToolCategories,
-  expandWorkspaceBundleInCategoryList,
-  isBrowserRestrictedCategory,
-  isWorkspaceCategory,
   ToolCategoryDefinitions,
-  WorkspaceBundleMemberIds,
-  WorkspaceToolCategories,
 } from '@velaros/core/constants/toolCategories'
+export type {
+  ToolSpaceCategoryDecision,
+  ToolSpaceCategoryDenyReason,
+  ToolSpaceCategoryRule,
+  ToolSpaceCategoryScope,
+  ToolSpaceCategoryTier,
+  ToolSpaceRuntimeState,
+} from '@velaros/core/constants/toolSpacePolicy'
+export {
+  canUseToolCategoryInSpace,
+  collapseToolSpaceCategoryList,
+  expandToolSpaceCategoryList,
+  filterToolCategoriesForSpace,
+  getDefaultToolCategoriesForSpace,
+  getToolCategoriesDisabledBySpaceSwitch,
+  getToolSpaceCategoriesByScope,
+  getToolSpaceCategoryRule,
+  isToolCategoryOwnedBySpace,
+  isWorkspaceBundleMemberCategory,
+  toolCategoryRequiresProjectRoot,
+  WorkspaceBundleMemberIds,
+} from '@velaros/core/constants/toolSpacePolicy'
 export type { CommandExecutionPlan } from '@velaros/core/utils/CommandExecutionPolicy'
 export {
   analyzeCommandExecution,

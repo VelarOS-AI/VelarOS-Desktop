@@ -26,6 +26,7 @@ import {
 import type { WorkbenchDirectoryEntry, WorkbenchSearchEntriesResult } from '@velaros/core/types'
 import {
   WorkspaceGitCommitControl,
+  type WorkspaceGitCommitControlLayout,
   type WorkspaceGitCommitControlVariant,
 } from '@components/business'
 import { useDismissOnWindowInteract } from '@hooks/ui/useDismissOnWindowInteract'
@@ -100,6 +101,7 @@ export interface WorkbenchFilePanelGitControlProps {
   hasRepository: boolean
   hasUnsavedOpenTabs: boolean
   variant?: WorkspaceGitCommitControlVariant
+  layout?: WorkspaceGitCommitControlLayout
   onRepositoryChanged: () => void | Promise<void>
 }
 
@@ -294,7 +296,6 @@ export function FilePanel({
   return (
     <aside className={styles.filePanel}>
       <div className={styles.panelHeader}>
-        <div className={styles.panelTitleGroup} />
         {git?.hasRepository ? (
           <div className={styles.filePanelGitControl}>
             <WorkspaceGitCommitControl
@@ -302,34 +303,37 @@ export function FilePanel({
               refreshKey={git.refreshKey}
               gitSshKeyPath={git.gitSshKeyPath}
               disabled={git.hasUnsavedOpenTabs}
+              layout={git.layout ?? 'segmented'}
               variant={git.variant ?? 'branch-menu-actions'}
               onRepositoryChanged={git.onRepositoryChanged}
             />
           </div>
-        ) : null}
-        <div className={styles.panelActions}>
+        ) : (
+          <div className={styles.panelTitleGroup} />
+        )}
+        <div className={styles.filePanelHeaderActions}>
           <IconButton
             variant="ghost"
             size="icon-sm"
             label={t('workbench.searchFiles')}
-            title={t('workbench.searchFiles')}
+            title={`${t('workbench.searchFiles')} · ${t('workbench.searchFilesHint')}`}
             data-active={isSearchVisible ? 'true' : 'false'}
             onClick={toggleSearch}
           >
             <MagnifyingGlassIcon size={15} />
           </IconButton>
+          {onCloseProject ? (
+            <IconButton
+              variant="ghost"
+              size="icon-sm"
+              label={t('workbench.closeProject')}
+              title={t('workbench.closeProject')}
+              onClick={onCloseProject}
+            >
+              <XIcon size={15} />
+            </IconButton>
+          ) : null}
         </div>
-        {onCloseProject ? (
-          <IconButton
-            variant="ghost"
-            size="icon-sm"
-            label={t('workbench.closeProject')}
-            title={t('workbench.closeProject')}
-            onClick={onCloseProject}
-          >
-            <XIcon size={15} />
-          </IconButton>
-        ) : null}
       </div>
       {isSearchVisible ? (
         <div className={styles.searchBar}>
@@ -340,7 +344,7 @@ export function FilePanel({
               variant="ghost"
               value={searchQuery}
               autoFocus
-              placeholder={t('workbench.quickOpenPlaceholder')}
+              placeholder={t('workbench.projectSearchPlaceholder')}
               onChange={(event) => {
                 setActiveSearchResultIndex(0)
                 onSearchQueryChange(event.target.value)
@@ -359,12 +363,13 @@ export function FilePanel({
           </IconButton>
         </div>
       ) : null}
-      <ScrollArea
-        ref={treeScrollRef}
-        className={styles.treeScroll}
-        aria-label={t('workbench.files')}
-        onContextMenu={openRootContextMenu}
-      >
+      <div className={styles.filePanelBody}>
+        <ScrollArea
+          ref={treeScrollRef}
+          className={styles.treeScroll}
+          aria-label={t('workbench.files')}
+          onContextMenu={openRootContextMenu}
+        >
         {searchActive ? (
           <FileSearchResults
             activeSearchResultId={activeSearchResultId}
@@ -407,12 +412,8 @@ export function FilePanel({
             ) : null}
           </>
         )}
-        {isSearchVisible && !searchActive && normalizedSearchQuery.length === 1 ? (
-          <Paragraph spacing="none" tone="secondary" className={styles.panelEmpty}>
-            {t('workbench.searchNeedsMoreInput')}
-          </Paragraph>
-        ) : null}
-      </ScrollArea>
+        </ScrollArea>
+      </div>
       {contextMenu ? (
         <div
           className={styles.treeContextMenu}

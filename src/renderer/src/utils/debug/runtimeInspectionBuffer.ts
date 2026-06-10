@@ -5,11 +5,12 @@ export interface RuntimeInspectionConsoleEntry {
   timestamp: number
 }
 
-type RuntimeInspectionListener = (entries: RuntimeInspectionConsoleEntry[]) => void
+type RuntimeInspectionListener = () => void
 
 interface RuntimeInspectionBridge {
   installed: true
   getConsoleEntries: () => RuntimeInspectionConsoleEntry[]
+  getConsoleRevision: () => number
   subscribe: (listener: RuntimeInspectionListener) => () => void
 }
 
@@ -38,17 +39,39 @@ export function installRuntimeInspectionBuffer(): void {
   if (window.__VELAROS_RUNTIME_INSPECTOR__?.installed) return
 
   let entries: RuntimeInspectionConsoleEntry[] = []
+  let publishedConsoleSnapshot: RuntimeInspectionConsoleEntry[] = []
+  let consoleRevision = 0
   const listeners = new Set<RuntimeInspectionListener>()
   let notifyScheduled = false
+  let isNotifyingListeners = false
+  let isNotifyCycleActive = false
+
+  const publishConsoleSnapshot = (): void => {
+    publishedConsoleSnapshot = [...entries]
+    consoleRevision += 1
+  }
+
+  const dispatchSnapshot = (): void => {
+    if (isNotifyingListeners) return
+
+    isNotifyingListeners = true
+    try {
+      listeners.forEach((listener) => listener())
+    } finally {
+      isNotifyingListeners = false
+    }
+  }
 
   /** 在当前调用栈之后派发快照，避免渲染或错误上报触发控制台时出现嵌套更新。 */
   const scheduleNotify = (): void => {
     if (notifyScheduled) return
     notifyScheduled = true
+    isNotifyCycleActive = true
     queueMicrotask(() => {
       notifyScheduled = false
-      const snapshot = [...entries]
-      listeners.forEach((listener) => listener(snapshot))
+      publishConsoleSnapshot()
+      dispatchSnapshot()
+      isNotifyCycleActive = false
     })
   }
 
@@ -70,6 +93,14 @@ export function installRuntimeInspectionBuffer(): void {
     scheduleNotify()
   }
 
+  const captureConsoleEntry = (
+    level: RuntimeInspectionConsoleEntry['level'],
+    args: any[]
+  ): void => {
+    if (isNotifyingListeners || isNotifyCycleActive) return
+    append(level, args)
+  }
+
   const originalDebug = console.debug
   const originalInfo = console.info
   const originalLog = console.log
@@ -77,23 +108,25 @@ export function installRuntimeInspectionBuffer(): void {
   const originalError = console.error
 
   console.debug = (...args: any[]) => {
-    append('debug', args)
+    captureConsoleEntry('debug', args)
     originalDebug(...args)
   }
   console.info = (...args: any[]) => {
-    append('info', args)
+    captureConsoleEntry('info', args)
     originalInfo(...args)
   }
   console.log = (...args: any[]) => {
-    append('log', args)
+    captureConsoleEntry('log', args)
     originalLog(...args)
   }
   console.warn = (...args: any[]) => {
-    append('warn', args)
+    captureConsoleEntry('warn', args)
     originalWarn(...args)
   }
   console.error = (...args: any[]) => {
-    append('error', args)
+    if (!isNotifyingListeners && !isNotifyCycleActive) {
+      captureConsoleEntry('error', args)
+    }
     originalError(...args)
   }
 
@@ -106,10 +139,10 @@ export function installRuntimeInspectionBuffer(): void {
 
   window.__VELAROS_RUNTIME_INSPECTOR__ = {
     installed: true,
-    getConsoleEntries: () => [...entries],
+    getConsoleEntries: () => publishedConsoleSnapshot,
+    getConsoleRevision: () => consoleRevision,
     subscribe: (listener: RuntimeInspectionListener) => {
       listeners.add(listener)
-      scheduleNotify()
       return () => {
         listeners.delete(listener)
       }
@@ -117,8 +150,16 @@ export function installRuntimeInspectionBuffer(): void {
   }
 }
 
+const EMPTY_CONSOLE_ENTRIES: RuntimeInspectionConsoleEntry[] = []
+
+let consoleRevision = 0
+
+export function getRuntimeInspectionConsoleRevision(): number {
+  return window.__VELAROS_RUNTIME_INSPECTOR__?.getConsoleRevision() ?? consoleRevision
+}
+
 export function getRuntimeInspectionConsoleEntries(): RuntimeInspectionConsoleEntry[] {
-  return window.__VELAROS_RUNTIME_INSPECTOR__?.getConsoleEntries() ?? []
+  return window.__VELAROS_RUNTIME_INSPECTOR__?.getConsoleEntries() ?? EMPTY_CONSOLE_ENTRIES
 }
 
 export function subscribeRuntimeInspectionConsoleEntries(

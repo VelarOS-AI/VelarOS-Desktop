@@ -23,15 +23,18 @@ import { getPromptFeaturesForToolCategories } from '@velaros/core/constants/prom
 import { ResidentControlToolNames } from '@velaros/core/constants/residentTools'
 import {
   DefaultResidentToolCategories,
-  expandWorkspaceBundleInCategoryList,
-  isWorkspaceBundleMemberCategory,
   ToolCategoryDefinitions,
   ToolCategoryDomainValues,
   ToolOsStateValues,
-  WorkspaceBundleMemberIds,
-  WorkspaceToolCategories,
 } from '@velaros/core/constants/toolCategories'
-
+import {
+  expandToolSpaceCategoryList,
+  getToolCategoriesDisabledBySpaceSwitch,
+  getToolSpaceCategoriesByScope,
+  isWorkspaceBundleMemberCategory,
+  WorkspaceBundleMemberIds,
+} from '@velaros/core/constants/toolSpacePolicy'
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import type {
   ChatPromptFeatureId,
@@ -48,6 +51,11 @@ import {
   buildToolSchemaPreview,
   readToolInputSchema,
 } from './ToolReadDetails'
+
+const ProjectToolCategoryIds = getToolSpaceCategoriesByScope('project')
+const BrowserWorkspaceBlockedCategoryIds = getToolCategoriesDisabledBySpaceSwitch(
+  WorkspaceSpaceKind.Browser
+)
 
 const ToolDiscoveryKindValues = ['tool', 'capability', 'plugin'] as const
 const ToolMapTargetToolRows = 32
@@ -1831,7 +1839,7 @@ function buildToolSpaceMapGuide(ctx: ToolContext, cards: readonly ToolDiscoveryC
     dependencyRules: [
       {
         id: 'workspace-root-before-workspace-tools',
-        appliesToCategoryIds: ['workspace', ...WorkspaceToolCategories],
+        appliesToCategoryIds: ['workspace', ...ProjectToolCategoryIds],
         requiredBefore: ['tool_call', 'capability_activation'],
         status: hasWorkspaceRoot ? 'satisfied' : 'requires_user_action',
         prerequisite: {
@@ -1879,7 +1887,7 @@ function buildToolSpaceMapGuide(ctx: ToolContext, cards: readonly ToolDiscoveryC
       },
       {
         id: 'browser-mode-isolates-local-tools',
-        appliesToCategoryIds: ['workspace', ...WorkspaceToolCategories, 'system-control'],
+        appliesToCategoryIds: ['workspace', ...BrowserWorkspaceBlockedCategoryIds],
         requiredBefore: ['local_tool_call'],
         status: browserModeActive ? 'blocked' : 'satisfied',
         prerequisite: {
@@ -2346,7 +2354,7 @@ async function planToolSpaceReplacement(
         requiresUserAction.push(id)
         continue
       }
-      enabledCapabilities.push(...expandWorkspaceBundleInCategoryList([card.categoryId]))
+      enabledCapabilities.push(...expandToolSpaceCategoryList([card.categoryId]))
       promptFeaturesToEnable.push(card.name as ChatPromptFeatureId)
       const entryTool = findPluginEntryTool(card, cardsById)
       if (entryTool) {
@@ -2367,7 +2375,7 @@ async function planToolSpaceReplacement(
         skippedPages.push(id)
         continue
       }
-      enabledCapabilities.push(...expandWorkspaceBundleInCategoryList([card.categoryId]))
+      enabledCapabilities.push(...expandToolSpaceCategoryList([card.categoryId]))
       continue
     }
     if (card.kind === 'tool') {
@@ -2378,7 +2386,7 @@ async function planToolSpaceReplacement(
             name: card.name,
             categoryId: card.categoryId,
           })
-          enabledCapabilities.push(...expandWorkspaceBundleInCategoryList([card.categoryId]))
+          enabledCapabilities.push(...expandToolSpaceCategoryList([card.categoryId]))
         } else {
           preparedTools.push(card.name)
         }
@@ -2390,7 +2398,7 @@ async function planToolSpaceReplacement(
           name: card.name,
           categoryId: card.categoryId,
         })
-        enabledCapabilities.push(...expandWorkspaceBundleInCategoryList([card.categoryId]))
+        enabledCapabilities.push(...expandToolSpaceCategoryList([card.categoryId]))
         continue
       }
       skippedPages.push(id)
@@ -2452,7 +2460,7 @@ async function planToolSpaceReplacement(
       continue
     }
     if (card.kind === 'capability') {
-      const categories = expandWorkspaceBundleInCategoryList([card.categoryId])
+      const categories = expandToolSpaceCategoryList([card.categoryId])
       const protectedCategories = protectedCategoryIds(categories)
       const toDisable = categories.filter((categoryId) => !protectedCategories.includes(categoryId))
       if (!toDisable.isEmpty) {
