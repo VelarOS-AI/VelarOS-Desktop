@@ -56,6 +56,8 @@ interface MemorySettingsActions {
   approveCandidate: (memory: MemoryRecord) => Promise<void>
   openEditForId: (id: string) => void
   clearRowSelection: () => void
+  toggleArchive: (memory: MemoryRecord) => Promise<void>
+  requestDelete: (memory: MemoryRecord) => void
   runBatchArchive: () => Promise<void>
   runBatchRestore: () => Promise<void>
   runBatchReindex: () => Promise<void>
@@ -185,6 +187,14 @@ export function useMemorySettings({
     }
   })
 
+  const toggleArchive = useMemoizedFn((memory: MemoryRecord): Promise<void> => {
+    return setArchived(memory, !memory.archived)
+  })
+
+  const requestDelete = useMemoizedFn((memory: MemoryRecord): void => {
+    setDeleteTarget(memory)
+  })
+
   const draftKindOptions = Object.values(MemoryKinds).map((kind) => ({
     value: kind,
     label: t(KIND_KEYS[kind]),
@@ -285,6 +295,8 @@ export function useMemorySettings({
       approveCandidate: approveCodingCandidate,
       openEditForId,
       clearRowSelection,
+      toggleArchive,
+      requestDelete,
       runBatchArchive,
       runBatchRestore,
       runBatchReindex,

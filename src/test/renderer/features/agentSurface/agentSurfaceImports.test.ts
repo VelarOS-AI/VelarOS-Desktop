@@ -9,8 +9,8 @@ import { readFileSync } from 'node:fs'
 
 import { test } from 'bun:test'
 
-const MemoryAssistantSource = readFileSync(
-  'src/renderer/src/features/memory/components/MemoryAssistantDrawer.tsx',
+const MemoryGraphChatSource = readFileSync(
+  'src/renderer/src/features/memory/graph/useMemoryGraphChat.ts',
   'utf8'
 )
 const MemoryManagerSurfaceSource = readFileSync(
@@ -34,9 +34,9 @@ const DevWorkbenchPageModelSource = readFileSync(
   'utf8'
 )
 
-test('memory manager assistant uses the isolated agent surface hook', () => {
-  assert.match(MemoryAssistantSource, /useMemoryManagerAgentSurface/)
-  assert.doesNotMatch(MemoryAssistantSource, /useChatPageSurface/)
+test('memory graph chat uses the memory-manager agent surface profile', () => {
+  assert.match(MemoryGraphChatSource, /agentSurfaceId: 'memory-manager'/)
+  assert.match(MemoryGraphChatSource, /developerContext: 'memory-manager'/)
 })
 
 test('memory manager surface is pinned to the memory-manager profile', () => {

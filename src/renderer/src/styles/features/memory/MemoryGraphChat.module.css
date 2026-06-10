@@ -1,0 +1,279 @@
+@reference "../../../index.css";
+
+.chatRoot {
+  @apply absolute inset-x-4 bottom-4 z-20 mx-auto w-full max-w-2xl;
+}
+
+.chatIdleMark {
+  @apply pointer-events-none absolute -left-3 -top-2 z-10 flex size-12 items-center justify-center;
+}
+
+.chatIdleMarkIcon {
+  color: var(--memory-accent);
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--memory-accent) 42%, transparent));
+}
+
+.chatStack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.chatMessages {
+  @apply relative flex shrink-0 flex-col overflow-hidden;
+}
+
+.chatMessagesResizing {
+  user-select: none;
+}
+
+.chatResizeHandle {
+  @apply absolute inset-x-0 top-0 z-10 flex h-3 cursor-ns-resize touch-none items-center justify-center;
+}
+
+.chatResizeBar {
+  @apply h-1 w-10 rounded-full;
+  background: color-mix(in srgb, var(--border) 55%, transparent);
+}
+
+.chatMessagesBody {
+  @apply min-h-0 flex-1 overflow-y-auto px-3 pb-2.5 pt-3.5;
+  overscroll-behavior: contain;
+}
+
+.chatMessageList {
+  @apply flex flex-col gap-3;
+}
+
+.chatError {
+  @apply mb-2 rounded-lg px-3 py-2 text-[11px] leading-relaxed text-destructive;
+  background: color-mix(in srgb, var(--destructive) 12%, transparent);
+}
+
+.chatComposerRow {
+  @apply flex items-center gap-2.5;
+}
+
+.chatInputSurface {
+  @apply min-w-0 flex-1 rounded-[20px] px-5 py-3.5;
+}
+
+.chatTextarea {
+  @apply block max-h-40 w-full resize-none overflow-y-hidden bg-transparent text-[15px] leading-relaxed text-foreground outline-none;
+}
+
+.chatTextarea::placeholder {
+  color: var(--muted-foreground);
+}
+
+.chatTextarea:disabled {
+  opacity: 0.5;
+}
+
+.chatSendButton {
+  @apply relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full transition-[opacity,box-shadow,transform] duration-300 disabled:cursor-not-allowed disabled:opacity-35;
+}
+
+.chatSendButtonIcon {
+  @apply relative z-10 flex items-center justify-center;
+}
+
+.chatSendButtonLiquid {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+  overflow: hidden;
+  transition: opacity 0.4s ease;
+}
+
+.chatSendLiquidFill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(158, 227, 255, 0.22) 0%,
+    rgba(137, 184, 255, 0.62) 38%,
+    rgba(106, 156, 235, 0.88) 100%
+  );
+  transform: translateY(105%);
+  transition: transform 0.55s cubic-bezier(0.33, 1, 0.58, 1);
+}
+
+.chatSendLiquidWave {
+  position: absolute;
+  width: 230%;
+  height: 230%;
+  left: -65%;
+  border-radius: 42%;
+  opacity: 0;
+  transition: opacity 0.35s ease 0.08s;
+}
+
+.chatSendLiquidWave1 {
+  bottom: -188%;
+  background: rgba(183, 240, 205, 0.55);
+  animation: chatSendLiquidSlosh1 4.8s linear infinite;
+}
+
+.chatSendLiquidWave2 {
+  bottom: -192%;
+  background: rgba(158, 227, 255, 0.72);
+  animation: chatSendLiquidSlosh2 6.4s linear infinite;
+  animation-delay: -1.6s;
+}
+
+.chatSendLiquidWave3 {
+  bottom: -186%;
+  background: rgba(137, 184, 255, 0.58);
+  animation: chatSendLiquidSlosh3 5.2s linear infinite;
+  animation-delay: -3.1s;
+}
+
+.chatSendLiquidSheen {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.42) 0%,
+    rgba(255, 255, 255, 0.08) 34%,
+    transparent 58%
+  );
+  opacity: 0;
+  transition: opacity 0.35s ease 0.12s;
+}
+
+.chatSendButtonSend:hover:not(:disabled) .chatSendButtonLiquid {
+  opacity: 1;
+}
+
+.chatSendButtonSend:hover:not(:disabled) .chatSendLiquidFill {
+  transform: translateY(12%);
+  animation: chatSendLiquidBob 2.8s ease-in-out infinite;
+}
+
+.chatSendButtonSend:hover:not(:disabled) .chatSendLiquidWave,
+.chatSendButtonSend:hover:not(:disabled) .chatSendLiquidSheen {
+  opacity: 1;
+}
+
+.chatSendButtonSend:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow:
+    0 8px 28px rgba(106, 156, 235, 0.38),
+    0 0 0 1px color-mix(in srgb, #9ee3ff 40%, transparent);
+}
+
+.chatSendButtonSend:hover:not(:disabled) .chatSendButtonIcon {
+  color: #fff;
+  filter: drop-shadow(0 1px 2px rgba(30, 60, 120, 0.28));
+}
+
+@keyframes chatSendLiquidSlosh1 {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes chatSendLiquidSlosh2 {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes chatSendLiquidSlosh3 {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes chatSendLiquidBob {
+  0%,
+  100% {
+    transform: translateY(12%);
+  }
+  50% {
+    transform: translateY(17%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chatSendLiquidWave,
+  .chatSendLiquidFill {
+    animation: none !important;
+  }
+
+  .chatSendButtonSend:hover:not(:disabled) .chatSendLiquidFill {
+    transform: translateY(18%);
+  }
+}
+
+.chatSendButtonStop {
+  @apply bg-destructive/10 text-destructive;
+}
+
+.assistantRow,
+.userRow {
+  @apply flex items-start gap-2;
+}
+
+.userRow {
+  @apply justify-end;
+}
+
+.assistantMark {
+  @apply mt-1 flex size-6 shrink-0 items-center justify-center rounded-full border text-foreground shadow-sm;
+  border-color: color-mix(in srgb, var(--memory-accent) 25%, transparent);
+  background: color-mix(in srgb, var(--memory-accent) 12%, transparent);
+  color: var(--memory-accent);
+}
+
+.assistantMarkStreaming {
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.assistantBubble {
+  @apply min-w-0 max-w-[88%] space-y-1.5 rounded-2xl rounded-tl-sm border px-3 py-2 text-foreground shadow-sm;
+  border-color: color-mix(in srgb, var(--border) 60%, transparent);
+  background: color-mix(in srgb, var(--card) 82%, transparent);
+}
+
+.userBubble {
+  @apply max-w-[82%] whitespace-pre-wrap rounded-[18px] rounded-tr-md px-3 py-2 text-[12px] leading-relaxed text-foreground;
+  background: color-mix(in srgb, var(--memory-accent) 15%, transparent);
+}
+
+.blockText {
+  @apply whitespace-pre-wrap text-[12px] leading-relaxed;
+}
+
+.blockThinking {
+  @apply whitespace-pre-wrap pl-2 text-[11px] italic leading-relaxed text-muted-foreground;
+}
+
+.toolChip {
+  @apply inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[10px] text-muted-foreground shadow-sm;
+  background: color-mix(in srgb, var(--background) 70%, transparent);
+}
+
+.streamingDot {
+  @apply inline-block size-1.5 rounded-full align-middle;
+  background: var(--memory-accent);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+@media (max-width: 760px) {
+  .chatRoot {
+    inset-inline: 12px;
+  }
+}

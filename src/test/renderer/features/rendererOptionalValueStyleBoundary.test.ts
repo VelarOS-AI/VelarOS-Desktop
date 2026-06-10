@@ -21,11 +21,6 @@ const OptionalValueBoundaries = [
     pattern: /canTerminateBackgroundTask\s*\?\s*handleTerminateBackgroundTask\s*:\s*undefined/u,
   },
   {
-    name: 'memory-assistant-class',
-    path: 'features/memory/MemoryPagePresentation.tsx',
-    pattern: /assistantOpen\s*\?\s*styles\.assistantIconActive\s*:\s*undefined/u,
-  },
-  {
     name: 'memory-empty-description',
     path: 'hooks/settings/memory/useMemorySettings.ts',
     pattern: /!\s*query\.trim\(\)\.isEmpty\s*\?\s*undefined\s*:\s*t\('memory\.emptyDescription'\)/u,

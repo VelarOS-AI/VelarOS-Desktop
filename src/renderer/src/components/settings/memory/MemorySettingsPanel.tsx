@@ -1,16 +1,17 @@
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { SettingsSection } from '@velaros/ui/product/layout/Settings'
+import { useMemo } from 'react'
 import { ArrowClockwiseIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
-import { MemoryRecordList } from '@components/business/memory'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { SettingsSection } from '@velaros/ui/product/layout/Settings'
+
 import { SettingsSectionSearchPopover } from '@components/settings/shared/SettingsSectionSearchPopover'
 import { useMemorySectionSearchPopover } from '@hooks/settings/memory/useMemorySectionSearchPopover'
 import { useMemorySettings } from '@hooks/settings/memory/useMemorySettings'
-import { useMemoryTableViewportLayout } from '@hooks/settings/memory/useMemoryTableViewportLayout'
+import { MemoryGraph } from '@/features/memory/graph'
+import type { MemoryGraphMemoryActions } from '@/features/memory/graph/memoryGraphMemoryActions'
 import { useI18n } from '@/i18n'
 
-import { MemoryBatchActionDock } from './MemoryBatchActionDock'
 import { MemoryDeleteDialog } from './MemoryDeleteDialog'
 import { MemoryEditDialog } from './MemoryEditDialog'
 import { MemoryInspectDialog } from './MemoryInspectDialog'
@@ -20,37 +21,33 @@ import styles from '@/styles/components/settings/memory/MemorySettingsPanel.modu
 type MemorySettingsViewModel = ReturnType<typeof useMemorySettings>
 
 function MemorySettingsPanelBody({ vm }: { vm: MemorySettingsViewModel }): ReactElement {
-  const { overview, list, detail, dialog, selection, actions, inspectOpen } = vm
-  const layout = useMemoryTableViewportLayout()
+  const { overview, detail, dialog, actions, inspectOpen } = vm
+  const graphMemories = vm.records.memories
+
+  const memoryActions = useMemo<MemoryGraphMemoryActions>(
+    () => ({
+      submitting: overview.submitting,
+      onToggleArchive: (memory) => {
+        void actions.toggleArchive(memory).then(() => vm.refresh())
+      },
+      onDelete: actions.requestDelete,
+    }),
+    [actions, overview.submitting, vm]
+  )
 
   return (
     <>
-      <div className={styles.tableRegion} style={layout.tableRegionStyle}>
-        <MemoryRecordList
-          {...list.records}
-          scrollableBody
-          borderless
-          rootStyle={{ flex: '1 1 0%', minHeight: 0 }}
-          bodyMaxHeight={layout.bodyScrollMaxHeightPx}
-          tableFooterSlot={
-            optionalWhen((selection.count > 0), ((
-              <MemoryBatchActionDock
-                visible
-                count={selection.count}
-                submitting={overview.submitting}
-                canArchive={selection.canArchive}
-                onArchive={() => {
-                  void actions.runBatchArchive()
-                }}
-                onDelete={() => {
-                  actions.openBatchDeleteDialog()
-                }}
-                onClear={() => {
-                  actions.clearRowSelection()
-                }}
-              />
-            )))
-          }
+      <div className={styles.graphRegion}>
+        <MemoryGraph
+          memories={graphMemories}
+          loading={overview.loading}
+          memoryActions={memoryActions}
+          onRefresh={() => {
+            void vm.refresh()
+          }}
+          onGraphDataChanged={() => {
+            void vm.refresh()
+          }}
         />
       </div>
 
@@ -86,19 +83,6 @@ function MemorySettingsPanelBody({ vm }: { vm: MemorySettingsViewModel }): React
         }}
         onConfirm={() => {
           void actions.deleteMemory()
-        }}
-      />
-
-      <MemoryDeleteDialog
-        mode="batch"
-        open={dialog.batchDeleteOpen}
-        count={selection.count}
-        submitting={overview.submitting}
-        onOpenChange={(open) => {
-          actions.setBatchDeleteOpen(open)
-        }}
-        onConfirm={() => {
-          void actions.confirmBatchDelete()
         }}
       />
     </>

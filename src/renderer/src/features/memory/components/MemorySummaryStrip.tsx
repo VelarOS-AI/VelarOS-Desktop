@@ -1,6 +1,6 @@
 import { type ReactElement } from 'react'
-import { StyleUtils } from '@utils/style/style.utils'
 
+import { StyleUtils } from '@utils/style/style.utils'
 import type { MemoryPageStats } from '@/features/memory/models/memoryPageStats'
 import { useI18n } from '@/i18n'
 
