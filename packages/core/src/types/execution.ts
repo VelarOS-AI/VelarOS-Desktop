@@ -58,6 +58,26 @@ export interface ExecutionHasPendingInteractionResult {
   available: boolean
 }
 
+export interface ExecutionAbortSubAgentWorkerRequest {
+  sessionId: string
+  threadId: string
+  reason?: LooseOptional<string>
+}
+
+export interface ExecutionAbortSubAgentWorkerResult {
+  aborted: boolean
+}
+
+export interface ExecutionRelaySubAgentGuidanceRequest {
+  sessionId: string
+  threadId: string
+  message: string
+}
+
+export interface ExecutionRelaySubAgentGuidanceResult {
+  relayed: boolean
+}
+
 export type ExecutionTaskPlanStepStatus =
   | 'pending'
   | 'delegated'

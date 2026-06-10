@@ -23,7 +23,8 @@ const dispatchAgent = defineVelaTool<DispatchAgentInput>({
   ],
   usage: [
     '同一轮可多次调用 dispatch_agent 实现并行；系统会自动限制并发数。',
-    'explore 用于只读搜索/分析；edit 用于代码修改；verify 用于测试/校验。',
+    'explore/review/ci 默认只读；edit/experiment 可写；verify 跑测试；shell 专注命令；browser 浏览器任务。',
+    'thread_id 续跑已有 worker；mode=async 后台运行；interrupt 配合 thread_id 中断运行中 worker。',
     'agent_name 必须是英文代号名，不要带数字，例如 Atlas、Forge、Scout、Beacon。',
     'tool_scope 可用 type_default、inherit 或 custom；custom 时填写 tool_categories。',
     'prompt 必须自洽；description 用于 UI 展示。',
@@ -38,8 +39,8 @@ const dispatchAgent = defineVelaTool<DispatchAgentInput>({
     },
   ],
   notes: [
-    '子 Agent 在独立上下文中运行，只把最终摘要返回给主 Agent。',
-    '失败时会返回错误摘要，主 Agent 应调整策略或自行接手。',
+    '子 Agent 在独立上下文中运行；回传为 summary 文本 + 结构化 `<subagent-result>` 块（含 thread_id、status、artifacts）。',
+    '失败或 wind_down 时同样返回结构化结果；主 Agent 可用 thread_id 续跑或自行接手。',
   ],
   schema: dispatchAgentSchema,
   permissions: [],
@@ -57,6 +58,13 @@ const dispatchAgent = defineVelaTool<DispatchAgentInput>({
       toolCategories: input.tool_categories,
       prompt: input.prompt,
       description: input.description,
+      threadId: input.thread_id,
+      mode: input.mode,
+      readonly: input.readonly,
+      model: input.model,
+      routeCategory: input.route_category,
+      attachments: input.attachments,
+      interrupt: input.interrupt,
     })
   },
 })

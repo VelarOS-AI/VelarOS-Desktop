@@ -1,11 +1,19 @@
 import { randomUUID } from 'node:crypto'
 
+import type { ModelMessage } from 'ai'
+
 import {
+  buildSubAgentTaskResult,
+  formatSubAgentToolResult,
+  isBlockedInReadonlyMode,
   mapSubAgentWorkerPhase,
+  preCheckSubAgentDispatch,
   type ResolvedSubAgentTypeConfig,
+  resolveReadonlyMode,
   resolveSubAgentTypeConfig,
   type SubAgentGuidanceRelayRegistry,
   type SubAgentGuidanceRelayWorkerHandle,
+  SubAgentSessionStore,
   type TeamModelRouter,
   type TeamModelRouteResult,
   type WriteLeaseCoordinator,
@@ -16,6 +24,7 @@ import {
   DefaultSubAgentSoftDeadlineMs,
   resolveSubAgentTypeId,
   SubAgentBlockedToolCategories,
+  type SubAgentTypeId,
 } from '@velaros/core/constants/subAgent'
 import { expandToolSpaceCategoryList } from '@velaros/core/constants/toolSpacePolicy'
 import { AppError } from '@velaros/core/error'
@@ -23,9 +32,11 @@ import type {
   ExecutionTaskStatus,
   SystemConfig,
   TeamExecutionPhase,
+  TeamModelRouteCategory,
   ToolCategoryId,
   ToolConfirmationDecisionOptions,
 } from '@velaros/core/types'
+import type { SubAgentTaskResult } from '@velaros/core/types/subAgentTask'
 
 import type { ConfigService } from '../config/Service'
 import type { ExecutionEventBus } from '../execution/Events'
@@ -88,8 +99,13 @@ interface ExecuteWithRouteArgs {
   toolCategories: ToolCategoryId[]
   workspaceRoot: Nullable<string>
   route: TeamModelRouteResult
+  resolvedModel: Nullable<string>
+  dispatchMode: 'sync' | 'async'
   /** 子智能体软上限时间戳（毫秒）；到点收尾返回而非硬杀。null 表示不施加时间上限。 */
   softDeadlineAt: Nullable<number>
+  initialHistory?: ModelMessage[]
+  onHistoryUpdate?: (history: ModelMessage[]) => void
+  workerAbortSignal?: AbortSignal
   consumeRelayedGuidance?: () => Nullable<string>
 }
 
@@ -102,6 +118,9 @@ interface WorkerStatusArgs {
   typeConfig: ResolvedSubAgentTypeConfig
   workerPhase: TeamExecutionPhase
   status: ExecutionTaskStatus
+  dispatchMode: 'sync' | 'async'
+  resolvedModel?: Nullable<string>
+  result?: SubAgentTaskResult
   summary?: string
   error?: string
 }
@@ -158,6 +177,7 @@ class SubAgentDispatcher {
   private readonly dispatchCountByExecution = new Map<string, number>()
   /** 派发进展账本：无进展熔断（A）+ 跨派发发现复用（B），按执行隔离。 */
   private readonly progressLedger = new SubAgentProgressLedger()
+  private readonly sessionStore = new SubAgentSessionStore()
   private agentRunner: Nullable<AgentRunner> = null
 
   constructor(
@@ -187,36 +207,117 @@ class SubAgentDispatcher {
     return created
   }
 
+  public abortWorker(executionKey: string, threadId: string, reason?: string): boolean {
+    return this.guidanceRelayRegistry.abortWorker(executionKey, threadId, reason)
+  }
+
+  public relayGuidance(executionKey: string, threadId: string, message: string): boolean {
+    return this.guidanceRelayRegistry.enqueueRelay(executionKey, threadId, message)
+  }
+
   public async dispatch(request: SubAgentDispatchRequest): Promise<string> {
     const executionKey = request.config.execution?.executionId ?? request.parentCtx.sessionId
-    const typeConfig = resolveSubAgentTypeConfig(
-      resolveSubAgentTypeId(request.input.subagentType, 'general', 'dispatch_agent.subagentType')
+    const dispatchMode = request.input.mode ?? 'sync'
+    const requestedThreadId = request.input.threadId?.trim()
+
+    if (requestedThreadId && request.input.interrupt) {
+      return this.handleInterruptDispatch(request, executionKey, requestedThreadId, dispatchMode)
+    }
+
+    const existingSession = requestedThreadId
+      ? this.sessionStore.getSession(requestedThreadId)
+      : null
+    const isResume = !!existingSession
+
+    if (isResume && requestedThreadId) {
+      const resumeEarly = this.tryResumeExistingSession(
+        request,
+        executionKey,
+        requestedThreadId,
+        dispatchMode,
+        existingSession!
+      )
+      if (resumeEarly) return resumeEarly
+    }
+
+    const subagentType = resolveSubAgentTypeId(
+      isResume ? existingSession!.subagent_type : request.input.subagentType,
+      'general',
+      'dispatch_agent.subagentType'
     )
+    const readonlyMode = resolveReadonlyMode(subagentType, request.input.readonly)
+    const typeConfig = this.resolveEffectiveTypeConfig(subagentType, readonlyMode)
+
+    if (!isResume) {
+      const preCheck = preCheckSubAgentDispatch({
+        prompt: request.input.prompt,
+        subagent_type: subagentType,
+        thread_id: requestedThreadId,
+      })
+      if (!preCheck.allow) {
+        const text = [
+          '已跳过本次子智能体派发：任务过于简单，建议主 Agent 直接完成。',
+          preCheck.reason ? `原因：${preCheck.reason}` : null,
+          preCheck.suggestedAction ? `建议：${preCheck.suggestedAction}` : null,
+        ]
+          .filter(Boolean)
+          .join('\n')
+        return this.formatTaskResult(
+          buildSubAgentTaskResult({
+            threadId: requestedThreadId ?? `subagent:${randomUUID()}`,
+            text,
+            status: 'failed',
+          })
+        )
+      }
+    }
+
     const title =
       request.input.description?.trim() ||
       request.input.prompt.trim().truncate(80) ||
       `${typeConfig.subagentType} sub-agent`
 
-    // A 无进展熔断：先判定这次派发是不是「纯冗余重复 / 反复横跳」。硬拦截不真正运行子智能体，
-    // 因此也不消耗派发名额——只退回一条引导，让父智能体停止空转、综合现有信息自行收口。
     const signature = this.progressLedger.buildSignature(
       typeConfig.subagentType,
       request.input.prompt,
       request.input.description
     )
-    const progress = this.progressLedger.evaluate(executionKey, signature)
-    if (progress.kind === 'hard-stop') return this.formatStuckResult(progress.note)
+    let progressEvaluation: ReturnType<SubAgentProgressLedger['evaluate']> | { kind: 'continue' } =
+      { kind: 'continue' }
 
-    const used = this.dispatchCountByExecution.get(executionKey) ?? 0
-    if (used >= DefaultMaxSubAgentsPerExecution) return this.formatErrorResult(
-        `本次执行已达到子智能体派发上限（${DefaultMaxSubAgentsPerExecution}）。请直接完成剩余工作或合并任务。`
-      )
+    if (!isResume) {
+      progressEvaluation = this.progressLedger.evaluate(executionKey, signature)
+      if (progressEvaluation.kind === 'hard-stop') {
+        return this.formatTaskResult(
+          buildSubAgentTaskResult({
+            threadId: requestedThreadId ?? `subagent:${randomUUID()}`,
+            text: `已跳过本次子智能体派发：${progressEvaluation.note}`,
+            status: 'failed',
+          })
+        )
+      }
 
-    // 同步预占名额：dispatch_agent 是并发安全工具，父智能体一轮可并行扇出多个，
-    // 同步自增可避免并发派发都读到旧值越过上限。未真正运行的（拒绝/授权出错）稍后退还。
-    this.dispatchCountByExecution.set(executionKey, used + 1)
-    const threadId = `subagent:${randomUUID()}`
-    const agentName = this.resolveAgentName(request.input.agentName, threadId)
+      const used = this.dispatchCountByExecution.get(executionKey) ?? 0
+      if (used >= DefaultMaxSubAgentsPerExecution) {
+        return this.formatTaskResult(
+          buildSubAgentTaskResult({
+            threadId: requestedThreadId ?? `subagent:${randomUUID()}`,
+            text: `本次执行已达到子智能体派发上限（${DefaultMaxSubAgentsPerExecution}）。请直接完成剩余工作或合并任务。`,
+            status: 'failed',
+          })
+        )
+      }
+      this.dispatchCountByExecution.set(executionKey, used + 1)
+    }
+
+    const threadId =
+      isResume && requestedThreadId?.startsWith('subagent:')
+        ? requestedThreadId
+        : `subagent:${randomUUID()}`
+    const agentName = this.resolveAgentName(
+      request.input.agentName ?? existingSession?.request.agent_name,
+      threadId
+    )
     const workerPhase = mapSubAgentWorkerPhase(typeConfig.subagentType)
     const workerEvents = request.events.forWorkerExecution({
       threadId,
@@ -227,6 +328,7 @@ class SubAgentDispatcher {
       phase: workerPhase,
     })
 
+    const resolvedModel = request.input.model?.trim() || null
     const statusBase = {
       request,
       threadId,
@@ -235,52 +337,90 @@ class SubAgentDispatcher {
       agentName,
       typeConfig,
       workerPhase,
+      dispatchMode,
+      resolvedModel,
     }
-    const initialToolCategories = this.resolveInitialToolCategories(request, typeConfig)
+    const initialToolCategories = this.resolveInitialToolCategories(
+      request,
+      typeConfig,
+      readonlyMode
+    )
     const autonomousParentCtx = this.buildAutonomousParentCtx(request.parentCtx)
+
+    if (isResume) {
+      this.sessionStore.updateSession(threadId, {
+        status: 'running',
+        request: {
+          prompt: request.input.prompt,
+          description: request.input.description,
+          mode: dispatchMode,
+          readonly: readonlyMode,
+        },
+      })
+    } else {
+      this.sessionStore.createSession({
+        threadId,
+        executionId: executionKey,
+        parentSessionId: request.parentCtx.sessionId,
+        subagentType: typeConfig.subagentType,
+        prompt: request.input.prompt,
+        description: request.input.description,
+        mode: dispatchMode,
+        readonly: readonlyMode,
+        agentName,
+      })
+    }
 
     try {
       const authorizationError = await this.authorizeSubAgentDispatch(
         request,
         typeConfig,
         title,
-        initialToolCategories
+        initialToolCategories,
+        isResume
       )
       if (authorizationError) {
-        this.refundDispatchSlot(executionKey)
-        return this.formatErrorResult(authorizationError)
+        if (!isResume) this.refundDispatchSlot(executionKey)
+        const taskResult = buildSubAgentTaskResult({
+          threadId,
+          text: authorizationError,
+          status: 'failed',
+        })
+        this.sessionStore.appendRunResult(threadId, taskResult)
+        this.sessionStore.setStatus(threadId, 'failed')
+        return this.formatTaskResult(taskResult)
       }
     } catch (error) {
       const appError = AppError.from(error)
-      this.refundDispatchSlot(executionKey)
+      if (!isResume) this.refundDispatchSlot(executionKey)
       if (this.isAbortError(appError, request.parentCtx)) {
+        const taskResult = buildSubAgentTaskResult({
+          threadId,
+          text: '子智能体已中断。',
+          status: 'aborted',
+        })
+        this.sessionStore.appendRunResult(threadId, taskResult)
+        this.sessionStore.setStatus(threadId, 'aborted')
         this.emitWorkerStatus({ ...statusBase, status: 'aborted', summary: '子智能体已中断。' })
         throw appError
       }
-      return this.formatErrorResult(appError.message)
+      return this.formatTaskResult(
+        buildSubAgentTaskResult({
+          threadId,
+          text: `子智能体执行失败：${appError.message}\n请根据错误调整策略，或自行完成剩余步骤。`,
+          status: 'failed',
+        })
+      )
     }
 
-    // 走到这里说明本次派发将真正运行：登记进账本，供后续"无进展"判定与发现复用参考。
-    this.progressLedger.recordDispatch(executionKey, signature)
-    // B 发现复用：把先前子任务的产出摘要注入本次子智能体指令（不含本次自身，按完成顺序累积）。
+    if (!isResume) {
+      this.progressLedger.recordDispatch(executionKey, signature)
+    }
     const priorFindingsBriefing = this.progressLedger.buildPriorFindingsBriefing(executionKey)
 
-    const semaphore = this.getSemaphore(executionKey)
-    let relayHandle: Nullable<SubAgentGuidanceRelayWorkerHandle> = null
-    await semaphore.acquire()
-    try {
-      relayHandle = this.guidanceRelayRegistry.registerWorker({
-        executionId: executionKey,
-        threadId,
-        title,
-        description: request.input.description?.trim() || null,
-        prompt: request.input.prompt,
-        agentName,
-        subagentType: typeConfig.subagentType,
-      })
-      this.emitWorkerStatus({ ...statusBase, status: 'running', summary: title })
-
-      const result = await this.runWithOptionalWriteLease(
+    if (dispatchMode === 'async') {
+      this.sessionStore.setStatus(threadId, 'running')
+      void this.runWorker({
         request,
         autonomousParentCtx,
         typeConfig,
@@ -289,43 +429,278 @@ class SubAgentDispatcher {
         threadId,
         initialToolCategories,
         priorFindingsBriefing,
-        relayHandle
+        statusBase,
+        progress: progressEvaluation,
+        dispatchMode,
+        isResume,
+        readonlyMode,
+        resolvedModel,
+      }).catch(() => undefined)
+      return this.formatTaskResult(
+        buildSubAgentTaskResult({
+          threadId,
+          text: title,
+          status: 'running',
+        })
       )
-      // B：留存本次产出摘要，供同一执行内后续派发复用。
-      this.progressLedger.recordFinding(executionKey, {
-        type: typeConfig.subagentType,
-        title,
-        summary: result,
+    }
+
+    return this.runWorker({
+      request,
+      autonomousParentCtx,
+      typeConfig,
+      workerEvents,
+      title,
+      threadId,
+      initialToolCategories,
+      priorFindingsBriefing,
+      statusBase,
+      progress: progressEvaluation,
+      dispatchMode,
+      isResume,
+      readonlyMode,
+      resolvedModel,
+    })
+  }
+
+  private async runWorker(args: {
+    request: SubAgentDispatchRequest
+    autonomousParentCtx: ToolContext
+    typeConfig: ResolvedSubAgentTypeConfig
+    workerEvents: ExecutionEventBus
+    title: string
+    threadId: string
+    initialToolCategories: ToolCategoryId[]
+    priorFindingsBriefing: Nullable<string>
+    statusBase: Omit<WorkerStatusArgs, 'status' | 'summary' | 'error' | 'result'>
+    progress: ReturnType<SubAgentProgressLedger['evaluate']> | { kind: 'continue' }
+    dispatchMode: 'sync' | 'async'
+    isResume: boolean
+    readonlyMode: boolean
+    resolvedModel: Nullable<string>
+  }): Promise<string> {
+    const executionKey = args.statusBase.executionKey
+    const semaphore = this.getSemaphore(executionKey)
+    let relayHandle: Nullable<SubAgentGuidanceRelayWorkerHandle> = null
+    await semaphore.acquire()
+    try {
+      relayHandle = this.guidanceRelayRegistry.registerWorker({
+        executionId: executionKey,
+        threadId: args.threadId,
+        title: args.title,
+        description: args.request.input.description?.trim() || null,
+        prompt: args.request.input.prompt,
+        agentName: args.statusBase.agentName,
+        subagentType: args.typeConfig.subagentType,
       })
-      // A 软提醒：达到横跳阈值时仍放行本次，但在结果里追加一条收口提示给父智能体。
-      const decorated = progress.kind === 'soft-nudge' ? `${result}\n\n${progress.note}` : result
-      this.emitWorkerStatus({
-        ...statusBase,
+      this.sessionStore.setStatus(args.threadId, 'running')
+      this.emitWorkerStatus({ ...args.statusBase, status: 'running', summary: args.title })
+
+      const rawText = await this.runWithOptionalWriteLease(
+        args.request,
+        args.autonomousParentCtx,
+        args.typeConfig,
+        args.workerEvents,
+        args.title,
+        args.threadId,
+        args.initialToolCategories,
+        args.priorFindingsBriefing,
+        relayHandle,
+        args.readonlyMode,
+        args.resolvedModel
+      )
+
+      const decorated =
+        args.progress.kind === 'soft-nudge' ? `${rawText}\n\n${args.progress.note}` : rawText
+      const taskResult = buildSubAgentTaskResult({
+        threadId: args.threadId,
+        text: decorated,
         status: 'completed',
-        summary: result.trim().truncate(200),
       })
-      return decorated
+      this.sessionStore.appendRunResult(args.threadId, taskResult)
+      this.sessionStore.setStatus(args.threadId, 'completed')
+
+      if (!args.isResume) {
+        this.progressLedger.recordFinding(executionKey, {
+          type: args.typeConfig.subagentType,
+          title: args.title,
+          summary: rawText,
+        })
+      }
+
+      this.emitWorkerStatus({
+        ...args.statusBase,
+        status: 'completed',
+        summary: taskResult.summary.trim().truncate(200),
+        result: taskResult,
+      })
+      return this.formatTaskResult(taskResult)
     } catch (error) {
       const appError = AppError.from(error)
-      // 中断属终止类错误：向上抛出让整个执行收尾，而不是当成普通工具结果继续推进。
-      if (this.isAbortError(appError, request.parentCtx)) {
-        this.emitWorkerStatus({ ...statusBase, status: 'aborted', summary: '子智能体已中断。' })
-        throw appError
+      if (appError.code === 'EXECUTION_ABORTED') {
+        const taskResult = buildSubAgentTaskResult({
+          threadId: args.threadId,
+          text: '子智能体已中断。',
+          status: 'aborted',
+          windDownReason: 'user_interrupt',
+        })
+        this.sessionStore.appendRunResult(args.threadId, taskResult)
+        this.sessionStore.setStatus(args.threadId, 'aborted')
+        this.emitWorkerStatus({
+          ...args.statusBase,
+          status: 'aborted',
+          summary: '子智能体已中断。',
+          result: taskResult,
+        })
+        if (args.request.parentCtx.abortSignal.aborted || !relayHandle?.abortSignal.aborted) {
+          throw appError
+        }
+        return this.formatTaskResult(taskResult)
       }
 
       const message = appError.message
+      const taskResult = buildSubAgentTaskResult({
+        threadId: args.threadId,
+        text: message,
+        status: 'failed',
+      })
+      this.sessionStore.appendRunResult(args.threadId, taskResult)
+      this.sessionStore.setStatus(args.threadId, 'failed')
       this.emitWorkerStatus({
-        ...statusBase,
+        ...args.statusBase,
         status: 'failed',
         summary: message.truncate(200),
         error: message,
+        result: taskResult,
       })
-      return this.formatErrorResult(message)
+      return this.formatTaskResult(
+        buildSubAgentTaskResult({
+          threadId: args.threadId,
+          text: message,
+          status: 'failed',
+        })
+      )
     } finally {
       relayHandle = null
-      this.guidanceRelayRegistry.unregisterWorker(executionKey, threadId)
+      this.guidanceRelayRegistry.unregisterWorker(executionKey, args.threadId)
       semaphore.release()
     }
+  }
+
+  private handleInterruptDispatch(
+    request: SubAgentDispatchRequest,
+    executionKey: string,
+    threadId: string,
+    dispatchMode: 'sync' | 'async'
+  ): string {
+    const aborted = this.abortWorker(executionKey, threadId, 'Sub-agent interrupted via dispatch_agent')
+    const session = this.sessionStore.getSession(threadId)
+    const summary = aborted
+      ? '已发送中断信号给正在运行的子智能体。'
+      : session
+        ? '该子智能体线程当前不在运行中。'
+        : '未找到该子智能体线程。'
+
+    const taskResult = buildSubAgentTaskResult({
+      threadId,
+      text: summary,
+      status: aborted ? 'aborted' : 'failed',
+    })
+    if (aborted) {
+      this.sessionStore.appendRunResult(threadId, taskResult)
+      this.sessionStore.setStatus(threadId, 'aborted')
+    }
+    return this.formatTaskResult(taskResult)
+  }
+
+  private tryResumeExistingSession(
+    request: SubAgentDispatchRequest,
+    executionKey: string,
+    threadId: string,
+    dispatchMode: 'sync' | 'async',
+    session: NonNullable<ReturnType<SubAgentSessionStore['getSession']>>
+  ): Nullable<string> {
+    if (this.isWorkerRunning(executionKey, threadId)) {
+      const relayed = this.relayGuidance(executionKey, threadId, request.input.prompt)
+      const summary = relayed
+        ? '已向正在运行的子智能体 relay 追加指令。'
+        : '子智能体仍在运行，但 relay 队列不可用。'
+      return this.formatTaskResult(
+        buildSubAgentTaskResult({
+          threadId,
+          text: summary,
+          status: 'running',
+        })
+      )
+    }
+
+    if (session.status === 'running' || session.status === 'pending') {
+      return this.formatTaskResult(
+        buildSubAgentTaskResult({
+          threadId,
+          text: '子智能体正在启动或运行中，请稍后或通过 relay 追加指令。',
+          status: 'running',
+        })
+      )
+    }
+
+    return null
+  }
+
+  private isWorkerRunning(executionKey: string, threadId: string): boolean {
+    return this.guidanceRelayRegistry
+      .listActiveWorkers(executionKey)
+      .some((worker) => worker.threadId === threadId)
+  }
+
+  private resolveEffectiveTypeConfig(
+    subagentType: SubAgentTypeId,
+    readonlyMode: boolean
+  ): ResolvedSubAgentTypeConfig {
+    const base = resolveSubAgentTypeConfig(subagentType)
+    if (!readonlyMode) return base
+    return { ...base, writeScope: null }
+  }
+
+  private resolveRouteCategory(
+    request: SubAgentDispatchRequest,
+    typeConfig: ResolvedSubAgentTypeConfig
+  ): TeamModelRouteCategory {
+    return request.input.routeCategory ?? typeConfig.routeCategory
+  }
+
+  private applyModelOverride(
+    route: TeamModelRouteResult,
+    modelOverride: LooseOptional<string>
+  ): TeamModelRouteResult {
+    const normalized = modelOverride?.trim()
+    if (!normalized) return route
+    return {
+      ...route,
+      runtimeOverride: {
+        ...route.runtimeOverride,
+        model: normalized,
+      },
+    }
+  }
+
+  private combineAbortSignals(
+    parentSignal: AbortSignal,
+    workerSignal?: AbortSignal
+  ): AbortSignal {
+    if (!workerSignal) return parentSignal
+    if (parentSignal.aborted) return parentSignal
+    if (workerSignal.aborted) return workerSignal
+
+    const controller = new AbortController()
+    const abortFrom = (signal: AbortSignal): void => {
+      if (!controller.signal.aborted) {
+        controller.abort(signal.reason)
+      }
+    }
+    parentSignal.addEventListener('abort', () => abortFrom(parentSignal), { once: true })
+    workerSignal.addEventListener('abort', () => abortFrom(workerSignal), { once: true })
+    return controller.signal
   }
 
   /**
@@ -349,6 +724,10 @@ class SubAgentDispatcher {
       timestamp: Date.now(),
       summary: args.summary,
       error: args.error,
+      subagentType: args.typeConfig.subagentType,
+      mode: args.dispatchMode,
+      model: args.resolvedModel ?? args.request.input.model ?? null,
+      result: args.result,
     })
   }
 
@@ -365,10 +744,12 @@ class SubAgentDispatcher {
 
   /** 顶层执行结束后释放计数与信号量，避免无界增长。 */
   public clearExecution(executionKey: string): void {
+    this.guidanceRelayRegistry.abortAll(executionKey, 'Execution cleared')
     this.dispatchCountByExecution.delete(executionKey)
     this.semaphores.delete(executionKey)
     this.progressLedger.clear(executionKey)
     this.guidanceRelayRegistry.clearExecution(executionKey)
+    this.sessionStore.clearExecution(executionKey)
   }
 
   private refundDispatchSlot(executionKey: string): void {
@@ -384,8 +765,10 @@ class SubAgentDispatcher {
     request: SubAgentDispatchRequest,
     typeConfig: ResolvedSubAgentTypeConfig,
     title: string,
-    toolCategories: readonly ToolCategoryId[]
+    toolCategories: readonly ToolCategoryId[],
+    isResume: boolean
   ): Promise<Nullable<string>> {
+    if (isResume) return null
     if (!typeConfig.writeScope) return null
     if (request.config.permissionApprovalMode === 'full-access') return null
 
@@ -427,7 +810,9 @@ class SubAgentDispatcher {
     threadId: string,
     toolCategories: ToolCategoryId[],
     priorFindingsBriefing: Nullable<string>,
-    relayHandle: Nullable<SubAgentGuidanceRelayWorkerHandle>
+    relayHandle: Nullable<SubAgentGuidanceRelayWorkerHandle>,
+    readonlyMode: boolean,
+    resolvedModelOverride: Nullable<string>
   ): Promise<string> {
     const systemConfig = this.resolveTeamRuntimeSystemConfig(
       this.configService.systemConfig,
@@ -448,19 +833,23 @@ class SubAgentDispatcher {
       typeConfig,
       title,
       toolCategories,
-      priorFindingsBriefing
+      priorFindingsBriefing,
+      readonlyMode
     )
-    const route = this.modelRouter.resolve(
-      typeConfig.workerType,
-      typeConfig.routeCategory,
-      chatConfig,
-      systemConfig
+    const route = this.applyModelOverride(
+      this.modelRouter.resolve(
+        typeConfig.workerType,
+        this.resolveRouteCategory(request, typeConfig),
+        chatConfig,
+        systemConfig
+      ),
+      resolvedModelOverride ?? request.input.model
     )
+    const resolvedModel = route.runtimeOverride.model
+    const dispatchMode = request.input.mode ?? 'sync'
 
-    // 子智能体软上限：到点后不硬杀，而是由 QueryLoop 注入收尾提醒让子智能体带进展
-    // 返回父智能体，父智能体看一眼再决定是否续派或接手（中断权交父线程）。
-    // 父中断仍沿 parentCtx.abortSignal 直接传播，停止父线程会级联结束子智能体。
     const softDeadlineAt = Date.now() + DefaultSubAgentSoftDeadlineMs
+    const initialHistory = this.sessionStore.getHistory(threadId)
 
     const sandboxScope = await this.createSubAgentSandboxScope(
       request,
@@ -481,7 +870,12 @@ class SubAgentDispatcher {
         toolCategories,
         workspaceRoot,
         route,
+        resolvedModel,
+        dispatchMode,
         softDeadlineAt,
+        initialHistory,
+        onHistoryUpdate: (history) => this.sessionStore.setHistory(threadId, history),
+        workerAbortSignal: relayHandle?.abortSignal,
         consumeRelayedGuidance: relayHandle?.consumeRelayedGuidance,
       })
       if (sandboxScope.isolatedSandbox) {
@@ -608,9 +1002,19 @@ class SubAgentDispatcher {
    * OpenRouter allowed_models 失败时放宽一次再试，复刻旧 WorkerQueryRunner 的弹性。
    */
   private async executeWithRoute(args: ExecuteWithRouteArgs): Promise<string> {
+    const effectiveParentCtx = args.workerAbortSignal
+      ? {
+          ...args.parentCtx,
+          abortSignal: this.combineAbortSignals(
+            args.parentCtx.abortSignal,
+            args.workerAbortSignal
+          ),
+        }
+      : args.parentCtx
+
     const runWithRoute = (route: TeamModelRouteResult): Promise<string> => {
       const runQuery = async (): Promise<string> =>
-        this.getAgentRunner().query(args.instruction, args.parentCtx, {
+        this.getAgentRunner().query(args.instruction, effectiveParentCtx, {
           roleId: args.typeConfig.roleId,
           toolCategories: args.toolCategories,
           requestToolCategories: (categories, reason) =>
@@ -623,6 +1027,9 @@ class SubAgentDispatcher {
           softDeadlineAt: toOptional(args.softDeadlineAt),
           turnCapDisabled: false,
           consumeRelayedGuidance: args.consumeRelayedGuidance,
+          initialHistory: args.initialHistory,
+          onHistoryUpdate: args.onHistoryUpdate,
+          workerAbortSignal: args.workerAbortSignal,
         })
 
       if (!args.typeConfig.writeScope) return runQuery()
@@ -640,7 +1047,7 @@ class SubAgentDispatcher {
       return text
     } catch (error) {
       const appError = AppError.from(error)
-      if (this.isAbortError(appError, args.request.parentCtx)) {
+      if (this.isAbortError(appError, effectiveParentCtx)) {
         throw appError
       }
       this.modelRouter.markFailure(args.route.runtimeOverride.provider, appError.message)
@@ -656,7 +1063,7 @@ class SubAgentDispatcher {
         return text
       } catch (retryError) {
         const retryAppError = AppError.from(retryError)
-        if (this.isAbortError(retryAppError, args.request.parentCtx)) {
+        if (this.isAbortError(retryAppError, effectiveParentCtx)) {
           throw retryAppError
         }
         this.modelRouter.markFailure(relaxed.runtimeOverride.provider, retryAppError.message)
@@ -671,24 +1078,31 @@ class SubAgentDispatcher {
 
   private resolveInitialToolCategories(
     request: SubAgentDispatchRequest,
-    typeConfig: ResolvedSubAgentTypeConfig
+    typeConfig: ResolvedSubAgentTypeConfig,
+    readonlyMode: boolean
   ): ToolCategoryId[] {
     switch (request.input.toolScope ?? 'type_default') {
       case 'inherit':
         return this.normalizeToolCategories(
-          request.parentCtx.codingSession.getEnabledToolCategories()
+          request.parentCtx.codingSession.getEnabledToolCategories(),
+          readonlyMode
         )
       case 'custom':
-        return this.normalizeToolCategories(request.input.toolCategories ?? [])
+        return this.normalizeToolCategories(request.input.toolCategories ?? [], readonlyMode)
       case 'type_default':
       default:
-        return this.normalizeToolCategories([...typeConfig.toolCategories])
+        return this.normalizeToolCategories([...typeConfig.toolCategories], readonlyMode)
     }
   }
 
-  private normalizeToolCategories(categories: readonly ToolCategoryId[]): ToolCategoryId[] {
+  private normalizeToolCategories(
+    categories: readonly ToolCategoryId[],
+    readonlyMode: boolean
+  ): ToolCategoryId[] {
     const expanded = this.expandAndDedupeToolCategories(categories).filter(
-      (categoryId) => !this.isBlockedToolCategory(categoryId)
+      (categoryId) =>
+        !this.isBlockedToolCategory(categoryId) &&
+        !(readonlyMode && isBlockedInReadonlyMode(categoryId))
     )
     return [...new Set<ToolCategoryId>(['general', ...expanded])]
   }
@@ -807,13 +1221,19 @@ class SubAgentDispatcher {
     typeConfig: ResolvedSubAgentTypeConfig,
     title: string,
     toolCategories: readonly ToolCategoryId[],
-    priorFindingsBriefing: Nullable<string>
+    priorFindingsBriefing: Nullable<string>,
+    readonlyMode: boolean
   ): string {
     return [
       `子任务：${title}`,
       `类型：${typeConfig.subagentType}`,
+      readonlyMode ? '模式：只读（不得修改工作区文件）。' : null,
       `初始授权工具分类：${toolCategories.join(', ')}`,
       input.description?.trim() ? `说明：${input.description.trim()}` : null,
+      input.attachments?.length
+        ? `附件上下文：\n${input.attachments.map((item) => `- ${item.trim()}`).join('\n')}`
+        : null,
+      toNullable(typeConfig.promptAppend),
       toNullable(priorFindingsBriefing),
       `任务：\n${input.prompt.trim()}`,
       '缺一类工具或多个相关工具时先用 tool_request 或 tool_batch；只缺单个窄工具时用 tool_map/tool_find/tool_page 查状态；需要常驻或真实 schema 时用 tool_replace 向主智能体申请换入，下一轮直接调用真实工具。',
@@ -840,9 +1260,6 @@ class SubAgentDispatcher {
   private buildAutonomousExecution(
     execution: NonNullable<ToolContext['execution']>
   ): NonNullable<ToolContext['execution']> {
-    // 派发时已对常规能力一次性预批，运行期不再逐项确认；但**高危操作**（approvalRisk:
-    // 'high'，如危险命令、系统级控制）仍冒泡给父线程的真实确认——人类只控主线程，破坏性动作
-    // 不被子智能体静默放行（避免子智能体成为绕过危险确认的提权路径）。
     const isHighRisk = (options?: ToolConfirmationDecisionOptions): boolean =>
       options?.approvalRisk === 'high'
     return {
@@ -859,13 +1276,8 @@ class SubAgentDispatcher {
     }
   }
 
-  /** 无进展熔断（硬拦截）的回灌文案：子智能体未运行，引导父智能体自行收口。 */
-  private formatStuckResult(message: string): string {
-    return `已跳过本次子智能体派发：${message}`
-  }
-
-  private formatErrorResult(message: string): string {
-    return `子智能体执行失败：${message}\n请根据错误调整策略，或自行完成剩余步骤。`
+  private formatTaskResult(result: SubAgentTaskResult): string {
+    return formatSubAgentToolResult(result)
   }
 
   private resolveTeamRuntimeSystemConfig(

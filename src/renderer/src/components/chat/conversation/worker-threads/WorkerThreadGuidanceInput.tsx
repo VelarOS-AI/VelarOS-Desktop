@@ -1,0 +1,131 @@
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
+import { type KeyboardEvent, useCallback, useRef, useState, type ReactElement } from 'react'
+import { PaperPlaneRightIcon, SpinnerGapIcon } from '@phosphor-icons/react'
+
+import { AppError } from '@velaros/core/error'
+import { Result } from '@velaros/core/result'
+import type { ChatMessage } from '@velaros/core/types'
+import type { ChatWorkerThread } from '@hooks/chat'
+import { useAutoResize } from '@hooks/ui/useAutoResize'
+import {
+  ChatComposerInputMaxChars,
+  clampChatComposerInput,
+} from '@utils/chat/chatComposerLimits'
+import { useI18n } from '@/i18n'
+import { rendererIpc } from '@/ipc'
+
+import { isWorkerThreadActive } from './workerThreadPresentation.pure'
+
+import styles from '@/styles/components/chat/ChatWindow.module.css'
+
+const WorkerThreadGuidanceInputMaxHeight = 96
+
+export interface WorkerThreadGuidanceInputProps {
+  sessionId: string
+  thread: ChatWorkerThread
+  onGuidanceSent?: (message: ChatMessage) => void
+}
+
+function createGuidanceUserMessage(threadId: string, text: string): ChatMessage {
+  const timestamp = Date.now()
+  return {
+    id: `${threadId}:guidance:${timestamp}`,
+    role: 'user',
+    blocks: [{ type: 'text', text }],
+    timestamp,
+    guidanceStatus: 'sent',
+  }
+}
+
+export function WorkerThreadGuidanceInput({
+  sessionId,
+  thread,
+  onGuidanceSent,
+}: WorkerThreadGuidanceInputProps): Nullable<ReactElement> {
+  const { t } = useI18n()
+  const [message, setMessage] = useState('')
+  const [isSending, setIsSending] = useState(false)
+  const isComposingRef = useRef(false)
+  const textareaRef = useAutoResize(message, { maxHeight: WorkerThreadGuidanceInputMaxHeight })
+
+  const handleSend = useCallback(async (): Promise<void> => {
+    const trimmed = message.trim()
+    if (!trimmed || isSending || !isWorkerThreadActive(thread)) return
+
+    setIsSending(true)
+    try {
+      const response = Result.unwrap(
+        await rendererIpc.chat.relaySubAgentGuidance({
+          sessionId,
+          threadId: thread.threadId,
+          message: trimmed,
+        })
+      )
+      if (!response.relayed) {
+        throw new AppError('VALIDATION', t('chat.workerThreadGuidanceUnavailable'))
+      }
+
+      onGuidanceSent?.(createGuidanceUserMessage(thread.threadId, trimmed))
+      setMessage('')
+    } catch {
+      // Worker may have finished between typing and send; avoid noisy toasts.
+    } finally {
+      setIsSending(false)
+    }
+  }, [isSending, message, onGuidanceSent, sessionId, t, thread])
+
+  function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): void {
+    if (isComposingRef.current) return
+
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault()
+      void handleSend()
+    }
+  }
+
+  if (!isWorkerThreadActive(thread)) return null
+
+  const canSend = !isSending && !message.trim().isBlank
+
+  return (
+    <div className={styles.workerThreadGuidanceInput} role="group" aria-label={t('chat.workerThreadGuidanceInputAriaLabel')}>
+      <Textarea
+        ref={textareaRef}
+        value={message}
+        maxLength={ChatComposerInputMaxChars}
+        rows={1}
+        size="sm"
+        variant="bare"
+        className={styles.workerThreadGuidanceTextarea}
+        placeholder={t('chat.workerThreadGuidancePlaceholder')}
+        disabled={isSending}
+        onChange={(event) => {
+          const limited = clampChatComposerInput(event.currentTarget.value)
+          setMessage(limited.value)
+        }}
+        onKeyDown={handleKeyDown}
+        onCompositionStart={() => {
+          isComposingRef.current = true
+        }}
+        onCompositionEnd={() => {
+          isComposingRef.current = false
+        }}
+      />
+      <Button
+        size="sm"
+        variant="ghost"
+        className={styles.workerThreadGuidanceSendButton}
+        aria-label={t('chat.workerThreadGuidanceSend')}
+        title={t('chat.workerThreadGuidanceSend')}
+        disabled={!canSend}
+        onClick={() => {
+          void handleSend()
+        }}
+      >
+        {isSending ? <SpinnerGapIcon size={15} className={styles.workerThreadGuidanceSpinner} /> : null}
+        <PaperPlaneRightIcon size={15} />
+      </Button>
+    </div>
+  )
+}

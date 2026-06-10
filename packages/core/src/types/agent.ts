@@ -24,6 +24,7 @@ import type {
   WorkspaceTaskTarget,
 } from './team'
 import type { ToolCategoryId, ToolPermission, ToolSurfaceProfileId, UserActionCard } from './tool'
+import type { SubAgentTaskResult } from './subAgentTask'
 
 export interface DebugModelMessage {
   role: string
@@ -315,6 +316,14 @@ export interface StreamWorkerThreadPayload {
   summary?: LooseOptional<string>
   error?: LooseOptional<string>
   chatEvent?: LooseOptional<StreamWorkerThreadChatEvent>
+  /** dispatch schema v2: sub-agent type id for worker thread projection. */
+  subagentType?: LooseOptional<string>
+  /** dispatch schema v2: sync waits for completion; async returns immediately. */
+  mode?: LooseOptional<'sync' | 'async'>
+  /** dispatch schema v2: resolved or overridden model id. */
+  model?: LooseOptional<string>
+  /** dispatch schema v2: structured task result when available. */
+  result?: LooseOptional<SubAgentTaskResult>
 }
 
 export type ToolExecutionPlanItemStatus = ExecutionTaskPlanStepStatus | 'in_progress'

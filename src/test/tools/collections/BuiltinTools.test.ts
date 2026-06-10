@@ -144,6 +144,13 @@ test('dispatch_agent is available when the runtime can dispatch sub-agents', asy
       toolCategories: [],
       prompt: 'Inspect auth files and summarize the flow.',
       description: 'Read auth flow',
+      threadId: undefined,
+      mode: undefined,
+      readonly: undefined,
+      model: undefined,
+      routeCategory: undefined,
+      attachments: undefined,
+      interrupt: undefined,
     },
   ])
 })

@@ -63,6 +63,10 @@ import type {
   DevWorkbenchUpdateRunRequest,
   ExecutionHasPendingInteractionRequest,
   ExecutionHasPendingInteractionResult,
+  ExecutionAbortSubAgentWorkerRequest,
+  ExecutionAbortSubAgentWorkerResult,
+  ExecutionRelaySubAgentGuidanceRequest,
+  ExecutionRelaySubAgentGuidanceResult,
   ExecutionProvideGuidanceRequest,
   ExecutionProvideInputRequest,
   ExecutionResolveConfirmationRequest,
@@ -324,6 +328,14 @@ export type IpcRequestContracts = {
   [IpcChannel.Execution_HasPendingInteraction]: IpcRequestContract<
     ExecutionHasPendingInteractionRequest,
     Result<ExecutionHasPendingInteractionResult>
+  >
+  [IpcChannel.Execution_AbortSubAgentWorker]: IpcRequestContract<
+    ExecutionAbortSubAgentWorkerRequest,
+    Result<ExecutionAbortSubAgentWorkerResult>
+  >
+  [IpcChannel.Execution_RelaySubAgentGuidance]: IpcRequestContract<
+    ExecutionRelaySubAgentGuidanceRequest,
+    Result<ExecutionRelaySubAgentGuidanceResult>
   >
 
   [IpcChannel.DevWorkbench_CreateRun]: IpcRequestContract<

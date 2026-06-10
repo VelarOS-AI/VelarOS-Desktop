@@ -336,6 +336,73 @@ class ExecutionService {
     this.emitExecutionDebug(executionId)
   }
 
+  /** renderer 中断指定 worker 线程，不影响主 execution。 */
+  public abortSubAgentWorkerForSourceSession(request: {
+    sessionId: string
+    threadId: string
+    reason?: LooseOptional<string>
+  }): { aborted: boolean } {
+    const executionId = this.sourceSessionGuard.getActiveExecutionId(request.sessionId)
+    if (!executionId) {
+      throw new AppError('VALIDATION', '当前会话没有正在运行的执行，无法中断子智能体。')
+    }
+
+    const threadId = request.threadId.trim()
+    if (threadId.isBlank) {
+      throw new AppError('VALIDATION', '子智能体 threadId 不能为空。')
+    }
+
+    const aborted = this.guidanceRelayRegistry.abortWorker(
+      executionId,
+      threadId,
+      request.reason?.trim() || '用户中断了子智能体。'
+    )
+
+    this.log.info('sub-agent worker abort requested', {
+      sourceSessionId: request.sessionId,
+      executionId,
+      threadId,
+      aborted,
+    })
+    this.emitExecutionDebug(executionId)
+
+    return { aborted }
+  }
+
+  /** renderer 向指定 worker 线程直接 relay 用户引导，不经过主控 planner。 */
+  public relaySubAgentGuidanceForSourceSession(request: {
+    sessionId: string
+    threadId: string
+    message: string
+  }): { relayed: boolean } {
+    const executionId = this.sourceSessionGuard.getActiveExecutionId(request.sessionId)
+    if (!executionId) {
+      throw new AppError('VALIDATION', '当前会话没有正在运行的执行，无法向子智能体发送引导。')
+    }
+
+    const threadId = request.threadId.trim()
+    if (threadId.isBlank) {
+      throw new AppError('VALIDATION', '子智能体 threadId 不能为空。')
+    }
+
+    const message = request.message.trim()
+    if (message.isBlank) {
+      throw new AppError('VALIDATION', '引导消息不能为空。')
+    }
+
+    const relayed = this.guidanceRelayRegistry.enqueueRelay(executionId, threadId, message)
+
+    this.log.info('sub-agent worker guidance relay requested', {
+      sourceSessionId: request.sessionId,
+      executionId,
+      threadId,
+      relayed,
+    })
+    this.emitExecutionDebug(executionId)
+
+    return { relayed }
+  }
+
   private consumeExecutionGuidance(executionId: string): Nullable<ModelMessage> {
     return this.guidanceQueue.consume(executionId)
   }

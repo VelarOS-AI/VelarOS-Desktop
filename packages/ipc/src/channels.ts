@@ -48,6 +48,8 @@ export enum IpcChannel {
   Execution_ProvideGuidance = 'execution:provide-guidance',
   Execution_ResolveConfirmation = 'execution:resolve-confirmation',
   Execution_HasPendingInteraction = 'execution:has-pending-interaction',
+  Execution_AbortSubAgentWorker = 'execution:abort-sub-agent-worker',
+  Execution_RelaySubAgentGuidance = 'execution:relay-sub-agent-guidance',
 
   // Dev Workbench
   DevWorkbench_CreateRun = 'dev-workbench:create-run',

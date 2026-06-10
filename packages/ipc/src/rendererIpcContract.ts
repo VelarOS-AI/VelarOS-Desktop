@@ -57,6 +57,10 @@ import type {
   DevWorkbenchUpdateRunRequest,
   ExecutionHasPendingInteractionRequest,
   ExecutionHasPendingInteractionResult,
+  ExecutionAbortSubAgentWorkerRequest,
+  ExecutionAbortSubAgentWorkerResult,
+  ExecutionRelaySubAgentGuidanceRequest,
+  ExecutionRelaySubAgentGuidanceResult,
   ExecutionProvideGuidanceRequest,
   ExecutionProvideInputRequest,
   ExecutionResolveConfirmationRequest,
@@ -240,6 +244,12 @@ export interface RendererIpcMethodTable {
   hasPendingExecutionInteraction: (
     request: ExecutionHasPendingInteractionRequest
   ) => Promise<Result<ExecutionHasPendingInteractionResult>>
+  abortSubAgentWorker: (
+    request: ExecutionAbortSubAgentWorkerRequest
+  ) => Promise<Result<ExecutionAbortSubAgentWorkerResult>>
+  relaySubAgentGuidance: (
+    request: ExecutionRelaySubAgentGuidanceRequest
+  ) => Promise<Result<ExecutionRelaySubAgentGuidanceResult>>
   listWorkbenchDirectory: (
     request: WorkbenchListDirectoryRequest
   ) => Promise<Result<WorkbenchListDirectoryResult>>

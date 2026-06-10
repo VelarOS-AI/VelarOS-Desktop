@@ -43,6 +43,10 @@ import type {
   ChatTranslateThinkingResponse,
   ExecutionHasPendingInteractionRequest,
   ExecutionHasPendingInteractionResult,
+  ExecutionAbortSubAgentWorkerRequest,
+  ExecutionAbortSubAgentWorkerResult,
+  ExecutionRelaySubAgentGuidanceRequest,
+  ExecutionRelaySubAgentGuidanceResult,
   ExecutionProvideGuidanceRequest,
   ExecutionProvideInputRequest,
   ExecutionResolveConfirmationRequest,
@@ -180,6 +184,20 @@ class ChatService {
       sessionId: payload.sessionId,
       message,
     })
+  }
+
+  /** 中断指定子智能体 worker，不影响主 execution。 */
+  public handleAbortSubAgentWorker(
+    payload: ExecutionAbortSubAgentWorkerRequest
+  ): ExecutionAbortSubAgentWorkerResult {
+    return this.executionService.abortSubAgentWorkerForSourceSession(payload)
+  }
+
+  /** 向指定子智能体 worker 直接 relay 用户引导。 */
+  public handleRelaySubAgentGuidance(
+    payload: ExecutionRelaySubAgentGuidanceRequest
+  ): ExecutionRelaySubAgentGuidanceResult {
+    return this.executionService.relaySubAgentGuidanceForSourceSession(payload)
   }
 
   /**

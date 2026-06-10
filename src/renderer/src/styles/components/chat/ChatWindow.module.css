@@ -321,7 +321,19 @@
 }
 
 .workerThreadItemHeader {
-  @apply flex min-w-0 items-start justify-between gap-3;
+  @apply mb-2 flex min-w-0 items-start justify-between gap-3;
+}
+
+.workerThreadHeaderActions {
+  @apply flex shrink-0 items-center gap-2;
+}
+
+.workerThreadStopButton {
+  @apply text-muted-foreground;
+}
+
+.workerThreadStopButton:hover:not(:disabled) {
+  color: var(--status-red);
 }
 
 .workerThreadTitleGroup {
@@ -361,6 +373,39 @@
 
 .workerThreadNestedChat {
   @apply flex min-w-0 flex-col gap-2;
+}
+
+.workerThreadGuidanceInput {
+  @apply mt-2 flex min-w-0 items-end gap-2 border-t pt-2;
+  border-color: var(--input);
+}
+
+.workerThreadGuidanceTextarea {
+  @apply min-w-0 flex-1;
+  min-height: var(--ui-control-height-sm);
+  max-height: 96px;
+  overflow-y: auto;
+  padding-block: 4px;
+  padding-inline: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--input);
+}
+
+.workerThreadGuidanceTextarea:focus-visible {
+  border-bottom-color: rgba(var(--status-blue-rgb), 0.35);
+  box-shadow: none;
+}
+
+.workerThreadGuidanceSendButton {
+  @apply shrink-0 text-muted-foreground;
+}
+
+.workerThreadGuidanceSendButton:not(:disabled):hover {
+  color: var(--foreground);
+}
+
+.workerThreadGuidanceSpinner {
+  @apply animate-spin;
 }
 
 .workerThreadNestedChatScrollable {

@@ -367,10 +367,13 @@ function createWorkerThread(payload: StreamWorkerThreadPayload): ChatWorkerThrea
     status: (toNullable(payload.status)),
     workspaceTarget: (toNullable(payload.workspaceTarget)),
     dag: (toNullable(payload.dag)),
+    subagentType: (toNullable(payload.subagentType)),
+    mode: (toNullable(payload.mode)),
+    model: (toNullable(payload.model)),
     startedAt: payload.timestamp,
     updatedAt: payload.timestamp,
     output: limitWorkerThreadOutput((toNullable(payload.text))),
-    summary: (toNullable(payload.summary)),
+    summary: (toNullable(payload.summary ?? payload.result?.summary)),
     error: (toNullable(payload.error)),
     messages: [],
   }
@@ -402,9 +405,12 @@ function mergeWorkerThread(
     status: payload.status ?? existing.status,
     workspaceTarget: payload.workspaceTarget ?? existing.workspaceTarget,
     dag: payload.dag ?? existing.dag,
+    subagentType: payload.subagentType ?? existing.subagentType,
+    mode: payload.mode ?? existing.mode,
+    model: payload.model ?? existing.model,
     updatedAt: payload.timestamp,
     output: nextOutput,
-    summary: payload.summary ?? existing.summary,
+    summary: payload.summary ?? payload.result?.summary ?? existing.summary,
     error: payload.error ?? existing.error,
   }
 

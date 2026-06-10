@@ -6,7 +6,7 @@ import {
   SubAgentTypeIds,
 } from '@velaros/core/constants/subAgent'
 import { ToolCategoryDefinitions } from '@velaros/core/constants/toolCategories'
-import type { ToolCategoryId } from '@velaros/core/types'
+import type { TeamModelRouteCategory, ToolCategoryId } from '@velaros/core/types'
 
 import {
   renderParameterDescription as parameterDescription,
@@ -20,6 +20,16 @@ const SubAgentAssignableToolCategoryIds = Object.keys(ToolCategoryDefinitions)
 const subAgentToolCategorySchema = z.enum(
   SubAgentAssignableToolCategoryIds
 )
+
+const teamModelRouteCategorySchema = z.enum([
+  'classifier',
+  'planner',
+  'scout',
+  'browser',
+  'writer',
+  'verifier',
+  'synthesizer',
+] satisfies [TeamModelRouteCategory, ...TeamModelRouteCategory[]])
 
 const dispatchAgentSchema = z.object({
   agent_name: z
@@ -39,7 +49,8 @@ const dispatchAgentSchema = z.object({
     .default('general')
     .describe(
       parameterDescription({
-        description: '子 Agent 类型：explore 只读探索、edit 代码编辑、verify 验证、browser 浏览器、general 通用。',
+        description:
+          '子 Agent 类型：explore 只读探索、edit 代码编辑、verify 验证、browser 浏览器、general 通用、shell 命令执行、review 只读审查、ci CI 诊断、experiment 隔离试验。',
       })
     ),
   tool_scope: z
@@ -80,6 +91,66 @@ const dispatchAgentSchema = z.object({
     .describe(
       parameterDescription({
         description: '短标题，用于 UI 线程面板展示。',
+      })
+    ),
+  thread_id: z
+    .string()
+    .trim()
+    .min(1)
+    .max(128)
+    .optional()
+    .describe(
+      parameterDescription({
+        description: '可选：复用已有子 Agent 线程 id 以续跑、查询状态或中断。',
+      })
+    ),
+  mode: z
+    .enum(['sync', 'async'])
+    .default('sync')
+    .describe(
+      parameterDescription({
+        description: 'sync 等待子 Agent 完成；async 立即返回 running 状态。',
+      })
+    ),
+  readonly: z
+    .boolean()
+    .optional()
+    .describe(
+      parameterDescription({
+        description: '为 true 时强制只读子 Agent，禁止工作区写入。',
+      })
+    ),
+  model: z
+    .string()
+    .trim()
+    .min(1)
+    .max(256)
+    .optional()
+    .describe(
+      parameterDescription({
+        description: '可选：覆盖子 Agent 使用的模型 id。',
+      })
+    ),
+  route_category: teamModelRouteCategorySchema.optional().describe(
+    parameterDescription({
+      description: '可选：覆盖团队模型路由分类（如 scout、writer、verifier）。',
+    })
+  ),
+  attachments: z
+    .array(z.string().trim().min(1).max(4096))
+    .max(20)
+    .optional()
+    .describe(
+      parameterDescription({
+        description: '可选：附加到子 Agent 指令的上下文片段（最多 20 条）。',
+      })
+    ),
+  interrupt: z
+    .boolean()
+    .default(false)
+    .describe(
+      parameterDescription({
+        description: '配合 thread_id：为 true 时中断该线程上正在运行的子 Agent。',
       })
     ),
 }).superRefine((value, issueCtx) => {

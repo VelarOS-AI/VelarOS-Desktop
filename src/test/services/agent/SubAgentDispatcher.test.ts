@@ -8,12 +8,18 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { resolveSubAgentTypeConfig, SubAgentGuidanceRelayRegistry } from '@velaros/agent-runtime'
+import { resolveSubAgentTypeConfig, SubAgentGuidanceRelayRegistry, parseSubAgentToolResult } from '@velaros/agent-runtime'
 
 import { AppError } from '@velaros/core/error'
 
 import { CodingSessionTracker } from '../../../main/agent/CodingSessionTracker'
 import { SubAgentDispatcher } from '../../../main/agent/SubAgentDispatcher'
+
+function readDispatchPayload(result: string) {
+  const parsed = parseSubAgentToolResult(result)
+  assert.ok(parsed, 'expected structured subagent result payload')
+  return parsed!
+}
 
 function installLogStub(): void {
   Reflect.set(globalThis, 'Log', {
@@ -241,7 +247,7 @@ test('SubAgentDispatcher returns error summary when execution dispatch limit exc
     )
   )
 
-  const limited = results.filter((result) => result.includes('派发上限'))
+  const limited = results.filter((result) => readDispatchPayload(result).summary.includes('派发上限'))
   assert.ok(limited.length > 0)
   assert.equal(queryCount, 16)
 })
@@ -278,7 +284,7 @@ test('SubAgentDispatcher reports provider health on success and failure', async 
     events: createStubEvents(),
     config: baseConfig as any,
   })
-  assert.equal(okResult, 'done')
+  assert.equal(readDispatchPayload(okResult).summary, 'done')
   assert.deepEqual(success.successes, ['openrouter'])
   assert.deepEqual(success.failures, [])
 
@@ -295,7 +301,8 @@ test('SubAgentDispatcher reports provider health on success and failure', async 
     events: createStubEvents(),
     config: baseConfig as any,
   })
-  assert.ok(failResult.includes('子智能体执行失败'))
+  assert.equal(readDispatchPayload(failResult).status, 'failed')
+  assert.ok(readDispatchPayload(failResult).summary.includes('upstream 503'))
   assert.deepEqual(failed.successes, [])
   assert.deepEqual(failed.failures, ['openrouter'])
 })
@@ -320,7 +327,7 @@ test('SubAgentDispatcher takes one upfront approval, auto-approves normal ops bu
     config: baseConfig as any,
   })
 
-  assert.equal(result, 'done')
+  assert.equal(readDispatchPayload(result).summary, 'done')
   // 父线程在开跑前提取一次预先批准，且强制人工确认（不被会话权限短路）。
   assert.equal(rec.calls.length, 1)
   assert.equal(rec.calls[0]?.options?.requireManualApproval, true)
@@ -356,7 +363,7 @@ test('SubAgentDispatcher skips authorization prompt entirely in full-access mode
     config: { ...baseConfig, permissionApprovalMode: 'full-access' } as any,
   })
 
-  assert.equal(result, 'done')
+  assert.equal(readDispatchPayload(result).summary, 'done')
   assert.equal(rec.calls.length, 0)
 })
 
@@ -381,7 +388,7 @@ test('SubAgentDispatcher does not run sub-agent when user rejects authorization'
   })
 
   assert.equal(queryCount, 0)
-  assert.ok(result.includes('未获授权'))
+  assert.ok(readDispatchPayload(result).summary.includes('未获授权'))
   assert.ok(result.includes('现在不要改文件'))
   assert.equal(rec.calls.length, 1)
 })
@@ -418,7 +425,7 @@ test('SubAgentDispatcher refunds the dispatch slot when authorization is rejecte
     events: createStubEvents(),
     config: baseConfig as any,
   })
-  assert.equal(result, 'done')
+  assert.equal(readDispatchPayload(result).summary, 'done')
   assert.equal(runCount, 1)
 })
 
@@ -448,9 +455,9 @@ test('SubAgentDispatcher hard-stops repeated identical dispatches without burnin
 
   // 前两次真正运行，第三次相同派发被熔断（未再调用 query）。
   assert.equal(runCount, 2)
-  assert.ok(!first.includes('已跳过'))
-  assert.ok(!second.includes('已跳过'))
-  assert.ok(third.includes('已跳过本次子智能体派发'))
+  assert.ok(!readDispatchPayload(first).summary.includes('不要再重复派发'))
+  assert.ok(!readDispatchPayload(second).summary.includes('不要再重复派发'))
+  assert.ok(readDispatchPayload(third).summary.includes('不要再重复派发'))
 })
 
 test('SubAgentDispatcher injects prior findings into the next sub-agent instruction', async () => {
@@ -522,7 +529,7 @@ test('SubAgentDispatcher shares the parent sandbox with read-only sub-agents', a
     config: baseConfig as any,
   })
 
-  assert.equal(result, 'done')
+  assert.equal(readDispatchPayload(result).summary, 'done')
   assert.equal(capturedCtx.workspaceSandbox.current.id, 'sandbox-parent')
   assert.equal(capturedCtx.workspaceSandbox.mode, 'shared-child')
   assert.equal(createdChildren, 0)
@@ -593,7 +600,7 @@ test('SubAgentDispatcher gives edit-capable sub-agents an isolated sandbox and w
   })
 
   assert.equal(verificationResults[0]?.passed, true, verificationResults[0]?.summary)
-  assert.equal(result, 'done')
+  assert.equal(readDispatchPayload(result).summary, 'done')
   assert.equal(capturedCtx.workspaceSandbox.current.id, 'sandbox-child')
   assert.equal(capturedCtx.workspaceSandbox.mode, 'isolated-child')
   assert.equal(createdInputs[0]?.sourceRoot, '/tmp/sandbox-parent')
@@ -654,8 +661,72 @@ test('SubAgentDispatcher blocks isolated sandbox writeback when child edits are 
     config: { ...baseConfig, permissionApprovalMode: 'full-access' } as any,
   })
 
-  assert.ok(result.includes('子智能体执行失败'))
+  assert.equal(readDispatchPayload(result).status, 'failed')
+  assert.ok(readDispatchPayload(result).summary.includes('verification_failed'))
   assert.ok(result.includes('verification_failed'))
   assert.equal(verificationResults[0]?.passed, false)
   assert.equal(cleaned[0]?.id, 'sandbox-child')
+})
+
+test('SubAgentDispatcher async mode returns running payload immediately', async () => {
+  installLogStub()
+  const { router } = createStubModelRouter()
+  const dispatcher = createDispatcher(router)
+  let queryStarted = false
+  dispatcher.bindAgentRunner({
+    query: async () => {
+      queryStarted = true
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      return 'async done'
+    },
+  } as any)
+
+  const result = await dispatcher.dispatch({
+    input: { subagentType: 'explore', prompt: 'background scan src/', mode: 'async' },
+    parentCtx: createParentCtx(),
+    events: createStubEvents(),
+    config: baseConfig as any,
+  })
+
+  const payload = readDispatchPayload(result)
+  assert.equal(payload.status, 'running')
+  assert.ok(payload.thread_id.startsWith('subagent:'))
+  await new Promise((resolve) => setTimeout(resolve, 80))
+  assert.equal(queryStarted, true)
+})
+
+test('SubAgentDispatcher resumes an existing thread with stored history', async () => {
+  installLogStub()
+  const { router } = createStubModelRouter()
+  const dispatcher = createDispatcher(router)
+  const captured: Array<{ initialHistory?: unknown[] }> = []
+  dispatcher.bindAgentRunner({
+    query: async (_task, _ctx, opts) => {
+      captured.push({ initialHistory: opts.initialHistory })
+      opts.onHistoryUpdate?.([
+        { role: 'user', content: 'first pass' },
+        { role: 'assistant', content: 'resumed' },
+      ])
+      return 'resumed'
+    },
+  } as any)
+
+  const first = await dispatcher.dispatch({
+    input: { subagentType: 'explore', prompt: 'first pass', description: 'Pass 1' },
+    parentCtx: createParentCtx(),
+    events: createStubEvents(),
+    config: baseConfig as any,
+  })
+  const threadId = readDispatchPayload(first).thread_id
+
+  const second = await dispatcher.dispatch({
+    input: { subagentType: 'explore', prompt: 'continue from prior findings', threadId },
+    parentCtx: createParentCtx(),
+    events: createStubEvents(),
+    config: baseConfig as any,
+  })
+
+  assert.equal(readDispatchPayload(second).status, 'completed')
+  assert.equal(captured.length, 2)
+  assert.ok((captured[1]?.initialHistory?.length ?? 0) > 0)
 })

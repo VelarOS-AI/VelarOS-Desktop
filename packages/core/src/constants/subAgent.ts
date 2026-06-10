@@ -66,6 +66,10 @@ const SubAgentToolCategoriesByType: Record<SubAgentTypeId, readonly ToolCategory
   verify: ['workspace-inspect', 'workspace-execute', 'general'],
   general: ['general', 'web', 'workspace-inspect'],
   browser: ['browser', 'web', 'general'],
+  shell: ['workspace-inspect', 'workspace-execute', 'general'],
+  review: ['workspace-inspect', 'code-intelligence', 'general'],
+  ci: ['workspace-inspect', 'web', 'general'],
+  experiment: ['workspace-inspect', 'workspace-edit', 'workspace-execute', 'code-intelligence', 'general'],
 }
 
 export {
@@ -88,3 +92,14 @@ export {
 
 export { assertSubAgentTypeId, isSubAgentTypeId, resolveSubAgentTypeId } from './typedFieldAsserts'
 export type { SubAgentTypeId } from './typedFieldAsserts'
+export type {
+  SubAgentSessionRecord,
+  SubAgentSessionStatus,
+  SubAgentTaskMode,
+  SubAgentTaskRequest,
+  SubAgentTaskResult,
+  SubAgentTaskResultStatus,
+  SubAgentToolScope,
+  SubAgentWindDownReason,
+  SubAgentWorkerOutcome,
+} from '../types/subAgentTask'

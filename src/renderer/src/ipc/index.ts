@@ -173,6 +173,10 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.Execution_ResolveConfirmation, request),
     hasPendingExecutionInteraction: (request) =>
       invokeIpc(IpcChannel.Execution_HasPendingInteraction, request),
+    abortSubAgentWorker: (request) =>
+      invokeIpc(IpcChannel.Execution_AbortSubAgentWorker, request),
+    relaySubAgentGuidance: (request) =>
+      invokeIpc(IpcChannel.Execution_RelaySubAgentGuidance, request),
     onStreamDelta: (listener) => onIpc(IpcChannel.Chat_StreamDelta, listener),
     onStreamEvent: (listener) => onIpc(IpcChannel.Chat_StreamEvent, listener),
     onDevSessionUpsert: (listener) => onIpc(IpcChannel.Chat_DevSessionUpsert, listener),

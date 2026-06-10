@@ -219,6 +219,9 @@ export interface ChatWorkerThread {
   status: Nullable<StreamWorkerThreadPayload['status']>
   workspaceTarget: Nullable<StreamWorkerThreadPayload['workspaceTarget']>
   dag: Nullable<StreamWorkerThreadPayload['dag']>
+  subagentType: Nullable<string>
+  mode: Nullable<StreamWorkerThreadPayload['mode']>
+  model: Nullable<string>
   startedAt: number
   updatedAt: number
   output: Nullable<string>

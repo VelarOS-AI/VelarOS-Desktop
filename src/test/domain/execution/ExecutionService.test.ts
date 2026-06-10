@@ -14,7 +14,7 @@ import { join } from 'node:path'
 import type { ModelMessage } from 'ai'
 import { test } from 'bun:test'
 
-import { ExecutionStore } from '@velaros/agent-runtime'
+import { ExecutionStore, SubAgentGuidanceRelayRegistry } from '@velaros/agent-runtime'
 
 import type { AgentRunner } from '../../../main/agent/AgentRunner'
 import { ExecutionService } from '../../../main/execution/domain/ExecutionService'
@@ -287,6 +287,82 @@ test('ExecutionService does not duplicate state aborts for runtime abort events'
   }
 })
 
+test('ExecutionService abortSubAgentWorkerForSourceSession only stops the targeted worker', async () => {
+  setTestLogger()
+  const workspaceRootService = new WorkspaceRootService()
+  const workspaceAgentSignals = new WorkspaceAgentSignalsCoordinator(
+    workspaceRootService,
+    async () => undefined,
+    () => undefined
+  )
+  const guidanceRelayRegistry = new SubAgentGuidanceRelayRegistry()
+  const store = new ExecutionStore({ persist: false })
+  const service = new ExecutionService(
+    {} as AgentRunner,
+    workspaceRootService,
+    workspaceAgentSignals,
+    { store, guidanceRelayRegistry }
+  )
+  let runStarted!: () => void
+  let capturedExecutionId: Nullable<string> = null
+  const runReady = new Promise<void>((resolve) => {
+    runStarted = resolve
+  })
+
+  try {
+    const runPromise = service.runManagedExecution({
+      sourceSessionId: 'session-worker-abort',
+      messages: [{ role: 'user', content: 'run workers' }] as ModelMessage[],
+      events: new ExecutionEventBus(),
+      run: async ({ abortController, execution }) => {
+        capturedExecutionId = execution.id
+        runStarted()
+        await new Promise<void>((resolve) => {
+          abortController.signal.addEventListener('abort', () => resolve(), { once: true })
+        })
+      },
+    })
+
+    await runReady
+
+    assert.ok(capturedExecutionId)
+
+    const exploreHandle = guidanceRelayRegistry.registerWorker({
+      executionId: capturedExecutionId!,
+      threadId: 'thread-explore',
+      title: 'Explore',
+      description: null,
+      prompt: 'explore',
+      agentName: 'Scout',
+      subagentType: 'explore',
+    })
+    const editHandle = guidanceRelayRegistry.registerWorker({
+      executionId: capturedExecutionId!,
+      threadId: 'thread-edit',
+      title: 'Edit',
+      description: null,
+      prompt: 'edit',
+      agentName: 'Coder',
+      subagentType: 'edit',
+    })
+
+    const result = service.abortSubAgentWorkerForSourceSession({
+      sessionId: 'session-worker-abort',
+      threadId: 'thread-explore',
+      reason: 'stop explore',
+    })
+
+    assert.equal(result.aborted, true)
+    assert.equal(exploreHandle.abortSignal.aborted, true)
+    assert.equal(editHandle.abortSignal.aborted, false)
+
+    assert.equal(service.abortSourceSession('session-worker-abort'), true)
+    await runPromise
+  } finally {
+    await service.disposeAsync()
+  }
+})
+
 test('ExecutionService reports whether a source session abort found an active execution', async () => {
   setTestLogger()
   const workspaceRootService = new WorkspaceRootService()
@@ -375,6 +451,71 @@ test('ExecutionService records the supersede abort reason when a newer session r
 
     assert.equal(firstExecution.status, 'aborted')
     assert.equal(firstExecution.error, '运行被新的请求取代。')
+  } finally {
+    await service.disposeAsync()
+  }
+})
+
+test('ExecutionService relaySubAgentGuidanceForSourceSession enqueues guidance for the targeted worker', async () => {
+  setTestLogger()
+  const workspaceRootService = new WorkspaceRootService()
+  const workspaceAgentSignals = new WorkspaceAgentSignalsCoordinator(
+    workspaceRootService,
+    async () => undefined,
+    () => undefined
+  )
+  const guidanceRelayRegistry = new SubAgentGuidanceRelayRegistry()
+  const store = new ExecutionStore({ persist: false })
+  const service = new ExecutionService(
+    {} as AgentRunner,
+    workspaceRootService,
+    workspaceAgentSignals,
+    { store, guidanceRelayRegistry }
+  )
+  let runStarted!: () => void
+  let capturedExecutionId: Nullable<string> = null
+  const runReady = new Promise<void>((resolve) => {
+    runStarted = resolve
+  })
+
+  try {
+    const runPromise = service.runManagedExecution({
+      sourceSessionId: 'session-worker-guidance',
+      messages: [{ role: 'user', content: 'run workers' }] as ModelMessage[],
+      events: new ExecutionEventBus(),
+      run: async ({ abortController, execution }) => {
+        capturedExecutionId = execution.id
+        runStarted()
+        await new Promise<void>((resolve) => {
+          abortController.signal.addEventListener('abort', () => resolve(), { once: true })
+        })
+      },
+    })
+
+    await runReady
+    assert.ok(capturedExecutionId)
+
+    const handle = guidanceRelayRegistry.registerWorker({
+      executionId: capturedExecutionId!,
+      threadId: 'thread-explore',
+      title: 'Explore',
+      description: null,
+      prompt: 'explore',
+      agentName: 'Scout',
+      subagentType: 'explore',
+    })
+
+    const result = service.relaySubAgentGuidanceForSourceSession({
+      sessionId: 'session-worker-guidance',
+      threadId: 'thread-explore',
+      message: 'focus on auth module',
+    })
+
+    assert.equal(result.relayed, true)
+    assert.equal(handle.consumeRelayedGuidance(), 'focus on auth module')
+
+    assert.equal(service.abortSourceSession('session-worker-guidance'), true)
+    await runPromise
   } finally {
     await service.disposeAsync()
   }

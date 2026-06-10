@@ -58,3 +58,86 @@ test('SubAgentGuidanceRelayRegistry unregisters workers and clears execution', (
   registry.clearExecution('execution-2')
   assert.equal(registry.listActiveWorkers('execution-2').length, 0)
 })
+
+test('SubAgentGuidanceRelayRegistry exposes per-worker abort handles', () => {
+  const registry = new SubAgentGuidanceRelayRegistry()
+  const handle = registry.registerWorker({
+    executionId: 'execution-1',
+    threadId: 'thread-1',
+    title: 'Scan auth',
+    description: null,
+    prompt: 'Inspect src/auth',
+    agentName: 'Scout',
+    subagentType: 'explore',
+  })
+
+  assert.equal(handle.abortSignal.aborted, false)
+
+  handle.abort('user interrupt')
+  assert.equal(handle.abortSignal.aborted, true)
+  assert.equal(handle.abortSignal.reason, 'user interrupt')
+})
+
+test('SubAgentGuidanceRelayRegistry abortWorker only stops the targeted worker', () => {
+  const registry = new SubAgentGuidanceRelayRegistry()
+  const explore = registry.registerWorker({
+    executionId: 'execution-1',
+    threadId: 'thread-explore',
+    title: 'Explore',
+    description: null,
+    prompt: 'Inspect files',
+    agentName: 'Scout',
+    subagentType: 'explore',
+  })
+  const edit = registry.registerWorker({
+    executionId: 'execution-1',
+    threadId: 'thread-edit',
+    title: 'Edit',
+    description: null,
+    prompt: 'Fix bug',
+    agentName: 'Forge',
+    subagentType: 'edit',
+  })
+
+  assert.equal(registry.abortWorker('execution-1', 'thread-explore', 'stop explore'), true)
+  assert.equal(explore.abortSignal.aborted, true)
+  assert.equal(edit.abortSignal.aborted, false)
+  assert.equal(registry.abortWorker('execution-1', 'thread-explore'), false)
+})
+
+test('SubAgentGuidanceRelayRegistry abortAll stops every worker in an execution', () => {
+  const registry = new SubAgentGuidanceRelayRegistry()
+  const first = registry.registerWorker({
+    executionId: 'execution-1',
+    threadId: 'thread-1',
+    title: 'Explore',
+    description: null,
+    prompt: 'Inspect files',
+    agentName: 'Scout',
+    subagentType: 'explore',
+  })
+  const second = registry.registerWorker({
+    executionId: 'execution-1',
+    threadId: 'thread-2',
+    title: 'Edit',
+    description: null,
+    prompt: 'Fix bug',
+    agentName: 'Forge',
+    subagentType: 'edit',
+  })
+  const otherExecution = registry.registerWorker({
+    executionId: 'execution-2',
+    threadId: 'thread-3',
+    title: 'Verify',
+    description: null,
+    prompt: 'Run tests',
+    agentName: 'Beacon',
+    subagentType: 'verify',
+  })
+
+  registry.abortAll('execution-1', 'execution abort')
+
+  assert.equal(first.abortSignal.aborted, true)
+  assert.equal(second.abortSignal.aborted, true)
+  assert.equal(otherExecution.abortSignal.aborted, false)
+})

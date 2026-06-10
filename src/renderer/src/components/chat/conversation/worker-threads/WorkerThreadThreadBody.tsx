@@ -1,0 +1,88 @@
+import { useCallback, useMemo, useState, type ReactElement } from 'react'
+
+import type { ChatMessage, WorkspaceRootEntry } from '@velaros/core/types'
+import type { ChatWorkerThread } from '@hooks/chat'
+import { ChatTranscript } from '@components/chat/conversation/layout/ChatTranscript'
+import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
+import { StyleUtils } from '@utils/style/style.utils'
+import type { MessageKey } from '@/i18n'
+
+import {
+  createWorkerThreadMessages,
+  getEmptyRuntimeCostContexts,
+} from './workerThreadPresentation.pure'
+import { WorkerThreadGuidanceInput } from './WorkerThreadGuidanceInput'
+
+import styles from '@/styles/components/chat/ChatWindow.module.css'
+
+const cx = StyleUtils.bindCx(styles)
+
+export interface WorkerThreadThreadBodyProps {
+  sessionId: string
+  thread: ChatWorkerThread
+  shouldScrollThreadBody: boolean
+  activeWorkspaceRoot?: LooseOptional<string>
+  workspaceRoots?: WorkspaceRootEntry[]
+  onOpenBrowserLink?: (url: string) => void | Promise<void>
+  onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
+  onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
+  t: (key: MessageKey, params?: Record<string, string | number>) => string
+}
+
+export function WorkerThreadThreadBody({
+  sessionId,
+  thread,
+  shouldScrollThreadBody,
+  activeWorkspaceRoot,
+  workspaceRoots,
+  onOpenBrowserLink,
+  onOpenFileChange,
+  onReviewFileChanges,
+  t,
+}: WorkerThreadThreadBodyProps): ReactElement {
+  const [localGuidanceMessages, setLocalGuidanceMessages] = useState<ChatMessage[]>([])
+
+  const handleGuidanceSent = useCallback((message: ChatMessage): void => {
+    setLocalGuidanceMessages((current) => [...current, message])
+  }, [])
+
+  const threadMessages = useMemo(() => {
+    const baseMessages = !thread.messages.isEmpty
+      ? thread.messages
+      : createWorkerThreadMessages(thread, t)
+
+    if (localGuidanceMessages.isEmpty) return baseMessages
+
+    return [...baseMessages, ...localGuidanceMessages]
+  }, [localGuidanceMessages, t, thread])
+
+  return (
+    <>
+      <div
+        className={cx(
+          'workerThreadNestedChat',
+          shouldScrollThreadBody && 'workerThreadNestedChatScrollable'
+        )}
+      >
+        <ChatTranscript
+          messages={threadMessages}
+          sessionId={`${sessionId}:${thread.threadId}`}
+          showToolDetails
+          activeWorkspaceRoot={activeWorkspaceRoot}
+          workspaceRoots={workspaceRoots}
+          billingModel={null}
+          getRuntimeCostContexts={getEmptyRuntimeCostContexts}
+          onOpenBrowserLink={onOpenBrowserLink}
+          onOpenFileChange={onOpenFileChange}
+          onReviewFileChanges={onReviewFileChanges}
+          canRewindToMessage={false}
+        />
+      </div>
+      <WorkerThreadGuidanceInput
+        sessionId={sessionId}
+        thread={thread}
+        onGuidanceSent={handleGuidanceSent}
+      />
+    </>
+  )
+}

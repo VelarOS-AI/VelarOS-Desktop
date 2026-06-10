@@ -1,3 +1,5 @@
+import type { ModelMessage } from 'ai'
+
 import type {
   ContextPayloadStore,
   ToolCapabilityPage,
@@ -18,6 +20,7 @@ import type {
   ChatContextEvidenceRecord,
   ChatProviderId,
   ModelRequestOptions,
+  TeamModelRouteCategory,
   ThinkingDepth,
   ToolAvailabilityScope,
   ToolCategoryId,
@@ -383,6 +386,12 @@ export interface SubAgentOptions {
   turnCapDisabled?: boolean
   /** 主 Agent relay 的运行中引导消费回调。 */
   consumeRelayedGuidance?: () => Nullable<string>
+  /** 续跑时注入的子 Agent 对话历史。 */
+  initialHistory?: ModelMessage[]
+  /** 子 Agent 每轮结束后回写对话历史。 */
+  onHistoryUpdate?: (history: ModelMessage[]) => void
+  /** 子 Agent worker 专用中断信号（与 relay abort 联动）。 */
+  workerAbortSignal?: AbortSignal
 }
 
 /** dispatch_agent 工具入参（ToolContext 派发入口）。 */
@@ -393,6 +402,20 @@ export interface SubAgentDispatchInput {
   toolCategories?: ToolCategoryId[]
   prompt: string
   description?: string
+  /** 复用已有子 Agent 线程以续跑、查状态或中断。 */
+  threadId?: string
+  /** sync 等待完成；async 立即返回 running。 */
+  mode?: 'sync' | 'async'
+  /** 强制只读子 Agent。 */
+  readonly?: boolean
+  /** 覆盖子 Agent 模型 id。 */
+  model?: string
+  /** 覆盖团队模型路由分类。 */
+  routeCategory?: TeamModelRouteCategory
+  /** 附加到子 Agent 指令的上下文片段。 */
+  attachments?: string[]
+  /** 配合 threadId 中断正在运行的子 Agent。 */
+  interrupt?: boolean
 }
 
 export interface SubAgentToolCategoryRequestResult {

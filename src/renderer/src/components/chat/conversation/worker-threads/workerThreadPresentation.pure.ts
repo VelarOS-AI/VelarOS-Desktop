@@ -31,6 +31,16 @@ export function formatWorkerThreadTarget(thread: ChatWorkerThread): Nullable<str
   }
 }
 
+export function formatWorkerThreadKindMeta(thread: ChatWorkerThread): Nullable<string> {
+  const parts = [
+    thread.subagentType?.trim() || null,
+    thread.mode === 'async' ? 'async' : null,
+    thread.model?.trim() || null,
+  ].filter((value): value is string => !!value)
+
+  return parts.length > 0 ? parts.join(' · ') : null
+}
+
 export function getWorkerThreadStatusLabel(
   thread: ChatWorkerThread,
   t: (key: MessageKey, params?: Record<string, string | number>) => string

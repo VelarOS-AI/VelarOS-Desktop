@@ -39,6 +39,8 @@ import type {
   ChatStreamSnapshotRequest,
   ChatTranslateThinkingRequest,
   ExecutionHasPendingInteractionRequest,
+  ExecutionAbortSubAgentWorkerRequest,
+  ExecutionRelaySubAgentGuidanceRequest,
   ExecutionProvideGuidanceRequest,
   ExecutionProvideInputRequest,
   ExecutionResolveConfirmationRequest,
@@ -86,6 +88,18 @@ class ChatIpc extends IpcEndpoint {
       IpcChannel.Execution_HasPendingInteraction,
       async (_event, payload: ExecutionHasPendingInteractionRequest) =>
         this.chatService.handleHasPendingInteraction(payload)
+    )
+
+    this.handleResult(
+      IpcChannel.Execution_AbortSubAgentWorker,
+      async (_event, payload: ExecutionAbortSubAgentWorkerRequest) =>
+        this.chatService.handleAbortSubAgentWorker(payload)
+    )
+
+    this.handleResult(
+      IpcChannel.Execution_RelaySubAgentGuidance,
+      async (_event, payload: ExecutionRelaySubAgentGuidanceRequest) =>
+        this.chatService.handleRelaySubAgentGuidance(payload)
     )
 
     this.handleRaw(IpcChannel.Chat_Abort, (event, payload: ChatAbortRequest): void => {

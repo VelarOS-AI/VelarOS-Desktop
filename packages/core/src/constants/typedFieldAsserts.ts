@@ -100,7 +100,17 @@ const toolSurfaceProfileIdField = createTypedEnumAsserts(
   'toolSurfaceProfile'
 )
 
-const SubAgentTypeIdValues = ['explore', 'edit', 'verify', 'general', 'browser'] as const
+const SubAgentTypeIdValues = [
+  'explore',
+  'edit',
+  'verify',
+  'general',
+  'browser',
+  'shell',
+  'review',
+  'ci',
+  'experiment',
+] as const
 type SubAgentTypeId = (typeof SubAgentTypeIdValues)[number]
 const subAgentTypeIdField = createTypedEnumAsserts(SubAgentTypeIdValues, 'subAgentType')
 

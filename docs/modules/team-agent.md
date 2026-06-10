@@ -3,8 +3,9 @@
 ## 模块范围
 
 - 派发器：[`src/main/agent/SubAgentDispatcher.ts`](../../src/main/agent/SubAgentDispatcher.ts)
+- 子 Agent 模块：[`packages/agent-runtime/src/sub-agent/`](../../packages/agent-runtime/src/sub-agent/)
 - 工具：[`src/main/tools/collections/builtin/DispatchAgent.tool.ts`](../../src/main/tools/collections/builtin/DispatchAgent.tool.ts)
-- 类型路由：[`packages/agent-runtime/src/team/SubAgentTypeRouting.ts`](../../packages/agent-runtime/src/team/SubAgentTypeRouting.ts)
+- 类型路由：[`packages/agent-runtime/src/sub-agent/SubAgentTypeRegistry.ts`](../../packages/agent-runtime/src/sub-agent/SubAgentTypeRegistry.ts)
 - 子 Agent 循环：`packages/agent-runtime/src/agent/QueryLoop.ts` + `src/main/agent/AgentRunner.query()`
 - 模型路由 / 写租约：`packages/agent-runtime/src/team/model-router.ts`、`WriteLease.ts`
 - 上游：`SoloStreamLoop`（主 Agent 始终在主控）
@@ -14,7 +15,8 @@
 
 - 主 Agent 通过 `dispatch_agent` 工具按需并行派发子 Agent。
 - 每个子 Agent 有独立上下文、工具白名单与模型；无可调步数预算，仅受运行软上限（时间/步数）与执行墙钟兜底约束。
-- 子 Agent 完成后只返回摘要；主 Agent 负责综合与收口。
+- 子 Agent 完成后返回 **结构化结果**（summary + `<subagent-result>` JSON）；主 Agent 负责综合与收口。
+- 支持 **session 续跑**（`thread_id`）、**async 后台**、**单 worker 中断**（`interrupt`）。
 - 通过 `ExecutionEventBus.forWorkerExecution()` 向 UI 投影 worker-thread 面板。
 
 ## 不负责
@@ -32,6 +34,22 @@
 | `verify` | 测试/校验 | coder (verifier route) | `workspace-mutate` |
 | `browser` | 浏览器任务 | browser | 无 |
 | `general` | 通用子任务 | chat (synthesizer route) | 无 |
+| `shell` | 终端/命令专精 | operator (executor) | 无 |
+| `review` | 只读代码审查 | coder (verifier route) | 无 |
+| `ci` | CI/失败诊断 | operator (scout) | 无 |
+| `experiment` | 隔离试验 | coder | `workspace-mutate` |
+
+### dispatch schema v2（对标 Cursor Task）
+
+- `thread_id`：续跑 / 中断已有 worker
+- `mode`：`sync`（默认）或 `async`（后台运行，立即返回 `running`）
+- `readonly`：强制只读（覆盖类型默认）
+- `model` / `route_category`：覆盖团队模型路由
+- `attachments`：注入指令的上下文路径列表
+- `interrupt`：配合 `thread_id` 中断运行中 worker
+
+结构化回传：`formatSubAgentToolResult` → 人类可读 summary + `<subagent-result>` JSON。
+Session 内存：`SubAgentSessionStore`（history + results，按 execution 清理）。
 
 > `edit` 与 `verify` 共享同一把 `workspace-mutate` 租约：因为 `verify` 的 shell 执行也可能写工作区文件，
 > 且不走单文件内核队列，故把"改"与"边改边跑"在同一 workspaceRoot 下彻底串行，杜绝并发写竞态（代价是损失二者并行度）。
@@ -60,9 +78,21 @@ ChatExecutionCoordinator
 ## 测试锚点
 
 - `src/test/services/agent/SubAgentDispatcher.test.ts`
+- `src/test/services/agent/SubAgentRunPlanner.test.ts`
+- `src/test/services/agent/SubAgentProgressLedger.test.ts`
+- `src/test/services/agent/SubAgentContextIsolation.test.ts`
+- `src/test/domain/execution/SubAgentSessionStore.test.ts`
+- `src/test/domain/execution/SubAgentGuidanceRelayRegistry.test.ts`
+- `src/test/shared/subAgentTypeRegistry.test.ts`
+- `src/test/shared/subAgentResultBuilder.test.ts`
 - `src/test/services/agent/TurnRunnerSubAgentTools.test.ts`
-- `src/test/services/chat/utils/ChatExecutionCoordinator.test.ts`
+- `src/test/main/agent/AgentExecutionBudgetPolicy.test.ts`
 
-## 遗留代码
+## 遗留 / 后续
 
-旧静态 DAG Team 实现已移除。子 Agent 相关共享逻辑保留在 `packages/agent-runtime/src/team/`（模型路由、类型映射、写租约、`IntentTextExtractor`）。
+旧静态 DAG Team 实现已移除。子 Agent 共享逻辑在 `packages/agent-runtime/src/sub-agent/` 与 `packages/agent-runtime/src/team/`。
+
+**后续（非阻塞）：**
+- Renderer IPC：`abortWorker` / 直连 `relayGuidance` 暴露给 UI
+- WorkerThreadPanel：停止按钮、结构化 `result` / model trace 展示
+- verify 只读快照：进一步释放 edit↔verify 并行度

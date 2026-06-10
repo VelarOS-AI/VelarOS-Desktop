@@ -76,6 +76,12 @@ interface QueryLoopSubAgentOptions<TEvents extends QueryTurnEvents> extends SubA
   turnCapDisabled?: boolean
   /** 主 Agent relay 的运行中引导；每条消息只在子 Agent 某一轮 turn 开始时消费一次。 */
   consumeRelayedGuidance?: () => Nullable<string> | Promise<Nullable<string>>
+  /** 续跑：注入已有对话历史，跳过从零构造的首条 user 消息。 */
+  initialHistory?: ModelMessage[]
+  /** 每轮结束后回写 history，供 session store 持久化。 */
+  onHistoryUpdate?: (history: ModelMessage[]) => void
+  /** 单 worker 中断信号（与父 abort 合并生效）。 */
+  workerAbortSignal?: AbortSignal
 }
 
 type QueryLoopToolContext = QueryTurnToolContext &
@@ -246,7 +252,13 @@ class QueryLoop<
       parentRoleId: args.parentCtx.role.id,
     })
     const delegatedInstruction = buildSubAgentInstruction(delegation)
-    const history: ModelMessage[] = [{ role: 'user', content: delegatedInstruction }]
+    const history: ModelMessage[] =
+      args.opts.initialHistory && args.opts.initialHistory.length > 0
+        ? [...args.opts.initialHistory]
+        : [{ role: 'user', content: delegatedInstruction }]
+    if (args.opts.initialHistory && args.opts.initialHistory.length > 0) {
+      history.push(createInternalFollowUpMessage(delegatedInstruction))
+    }
     // 子 Agent 锁定目标角色，角色决定默认工具、prompt 和下一步委派方向。
     const roleResolution = this.roleEngine.resolve({
       lockedRoleId: delegation.targetRoleId,
@@ -340,7 +352,7 @@ class QueryLoop<
     for (let turn = 1; ; turn++) {
       const allowedToolsForTurn = childCtx.getCurrentVisibleToolNames()
       const toolSchemaChars = this.prepareToolSchemaChars(childCtx, allowedToolsForTurn)
-      if (args.parentCtx.abortSignal.aborted) {
+      if (args.parentCtx.abortSignal.aborted || args.opts.workerAbortSignal?.aborted) {
         throw new AppError('EXECUTION_ABORTED', '子 Agent 运行被终止。')
       }
 
@@ -558,7 +570,7 @@ class QueryLoop<
         // 早退路径前 re-check abort：tickLoopReminders 是异步的，期间父 Agent 可能取消；
         // 如果不在这里截断，子 Agent 会返回 result.text 让父 Agent 继续派活，而父 Agent
         // 已经处于 aborted 状态，整条链路状态会错位。
-        if (args.parentCtx.abortSignal.aborted) {
+        if (args.parentCtx.abortSignal.aborted || args.opts.workerAbortSignal?.aborted) {
           throw new AppError('EXECUTION_ABORTED', '子 Agent 运行被终止。')
         }
         this.log.info('sub-agent end', {
@@ -566,6 +578,7 @@ class QueryLoop<
           turns: turn,
           durationMs: Date.now() - startedAt,
         })
+        args.opts.onHistoryUpdate?.(history)
         return result.text
       }
 
@@ -579,6 +592,7 @@ class QueryLoop<
             turns: turn,
             durationMs: Date.now() - startedAt,
           })
+          args.opts.onHistoryUpdate?.(history)
           return (
             result.text.trim() ||
             '子 Agent 已达运行软上限，带当前进展返回（模型未生成总结）。请检查工作区改动后决定是否续派或接手。'
@@ -597,6 +611,7 @@ class QueryLoop<
       for (const reminder of afterToolReminders) {
         history.push(createInternalFollowUpMessage(reminder))
       }
+      args.opts.onHistoryUpdate?.(history)
     }
   }
 

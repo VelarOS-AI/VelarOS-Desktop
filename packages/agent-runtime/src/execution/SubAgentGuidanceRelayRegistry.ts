@@ -10,6 +10,8 @@ interface SubAgentGuidanceRelayWorkerSnapshot {
 interface SubAgentGuidanceRelayWorkerHandle {
   consumeRelayedGuidance: () => Nullable<string>
   enqueueRelayedGuidance: (message: string) => void
+  abortSignal: AbortSignal
+  abort: (reason?: string) => void
 }
 
 interface RegisterSubAgentGuidanceRelayWorkerInput extends SubAgentGuidanceRelayWorkerSnapshot {
@@ -18,6 +20,7 @@ interface RegisterSubAgentGuidanceRelayWorkerInput extends SubAgentGuidanceRelay
 
 interface ActiveSubAgentGuidanceRelayWorker extends SubAgentGuidanceRelayWorkerSnapshot {
   relayQueue: string[]
+  abortController: AbortController
 }
 
 /**
@@ -33,6 +36,7 @@ class SubAgentGuidanceRelayRegistry {
     input: RegisterSubAgentGuidanceRelayWorkerInput
   ): SubAgentGuidanceRelayWorkerHandle {
     const workers = this.workersByExecutionId.get(input.executionId) ?? new Map()
+    const abortController = new AbortController()
     const worker: ActiveSubAgentGuidanceRelayWorker = {
       threadId: input.threadId,
       title: input.title,
@@ -41,6 +45,7 @@ class SubAgentGuidanceRelayRegistry {
       agentName: input.agentName,
       subagentType: input.subagentType,
       relayQueue: [],
+      abortController,
     }
     workers.set(input.threadId, worker)
     this.workersByExecutionId.set(input.executionId, workers)
@@ -49,6 +54,8 @@ class SubAgentGuidanceRelayRegistry {
       consumeRelayedGuidance: () => this.consumeRelay(input.executionId, input.threadId),
       enqueueRelayedGuidance: (message) =>
         this.enqueueRelay(input.executionId, input.threadId, message),
+      abortSignal: abortController.signal,
+      abort: (reason) => abortController.abort(reason),
     }
   }
 
@@ -87,7 +94,27 @@ class SubAgentGuidanceRelayRegistry {
     return true
   }
 
+  public abortWorker(executionId: string, threadId: string, reason?: string): boolean {
+    const worker = this.workersByExecutionId.get(executionId)?.get(threadId)
+    if (!worker || worker.abortController.signal.aborted) return false
+
+    worker.abortController.abort(reason)
+    return true
+  }
+
+  public abortAll(executionId: string, reason?: string): void {
+    const workers = this.workersByExecutionId.get(executionId)
+    if (!workers) return
+
+    for (const worker of workers.values()) {
+      if (!worker.abortController.signal.aborted) {
+        worker.abortController.abort(reason)
+      }
+    }
+  }
+
   public clearExecution(executionId: string): void {
+    this.abortAll(executionId)
     this.workersByExecutionId.delete(executionId)
   }
 
