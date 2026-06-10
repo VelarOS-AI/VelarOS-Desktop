@@ -1,61 +1,134 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo } from 'react'
 
+import { useLatest } from '@hooks/generic'
+import { useWorkspaceGitLineStats } from '@hooks/workspace/useWorkspaceGitLineStats'
 import { useWorkspaceGitSummaries } from '@hooks/workspace/useWorkspaceGitSummaries'
 import {
   buildWorkbenchGitChangeItems,
   buildWorkbenchGitDecorationMap,
+  EMPTY_WORKBENCH_GIT_DECORATIONS,
 } from '@/features/workbench/models/git/workbenchGitModel'
+import {
+  buildWorkbenchGitTopBarSummary,
+  resolveWorkbenchHasGitRepository,
+} from '@/features/workbench/models/git/workbenchGitTopBarModel'
 import { getWorkbenchSessionId, type WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
 
 interface UseWorkbenchGitStateOptions {
   activeProject: Nullable<WorkbenchProject>
-  commandResult: any
-  saveRevision: number
+  /** Git 相关 UI 可见时为 true（底部 Git 面板、Agent 变更预览等），触发完整快照拉取。 */
+  gitSurfacesActive: boolean
 }
 
+/**
+ * Workbench Git 状态：
+ * - 顶栏 +/-：`useWorkspaceGitLineStats`（文件监听防抖，轻量 IPC）
+ * - Git 面板 / 变更树：完整 `useWorkspaceGitSummaries`（按需拉取，不监听文件）
+ */
 export function useWorkbenchGitState({
   activeProject,
-  commandResult,
-  saveRevision,
+  gitSurfacesActive,
 }: UseWorkbenchGitStateOptions) {
-  const refreshedSaveRevisionRef = useRef(0)
   const sessionId = activeProject ? getWorkbenchSessionId(activeProject.id) : 'workbench:none'
+  const projectEnabled = !!activeProject
+
   const {
     activeSummary: summary,
-    isLoading,
-    error,
-    refresh,
+    isLoading: isSummaryLoading,
+    error: summaryError,
+    refresh: refreshSummary,
   } = useWorkspaceGitSummaries(sessionId, {
-    enabled: !!activeProject,
+    enabled: projectEnabled,
+    refreshOnMount: false,
+    watchFileChanges: false,
+    watchSessionWorkspace: false,
   })
-  const changeItems = useMemo(
-    () => buildWorkbenchGitChangeItems(summary?.status?.entries ?? []),
-    [summary?.status?.entries]
+
+  const {
+    snapshot: lineStatsSnapshot,
+    isLoading: isLineStatsLoading,
+    error: lineStatsError,
+    refresh: refreshLineStats,
+  } = useWorkspaceGitLineStats(sessionId, {
+    enabled: projectEnabled,
+    refreshOnMount: true,
+    watchFileChanges: true,
+  })
+
+  const refreshSummaryLatest = useLatest(refreshSummary)
+  const refreshLineStatsLatest = useLatest(refreshLineStats)
+
+  const topBarSummary = useMemo(
+    () => buildWorkbenchGitTopBarSummary(summary, lineStatsSnapshot),
+    [lineStatsSnapshot, summary],
   )
-  const decorations = useMemo(() => buildWorkbenchGitDecorationMap(changeItems), [changeItems])
-  const topRefreshKey = `${saveRevision}:${summary?.status?.branch ?? ''}:${summary?.status?.changedFiles ?? 0}`
+  const hasGitRepository = resolveWorkbenchHasGitRepository(summary, lineStatsSnapshot)
+  const changeItems = useMemo(
+    () =>
+      summary?.repository
+        ? buildWorkbenchGitChangeItems(summary.status?.entries ?? [])
+        : [],
+    [summary?.repository, summary?.status?.entries],
+  )
+  const decorations = useMemo(
+    () =>
+      summary?.repository ? buildWorkbenchGitDecorationMap(changeItems) : EMPTY_WORKBENCH_GIT_DECORATIONS,
+    [changeItems, summary?.repository],
+  )
 
   useEffect(() => {
-    if (!activeProject || !commandResult) return
+    if (!activeProject || !gitSurfacesActive) return
 
-    void refresh()
-  }, [activeProject?.id, commandResult, refresh])
+    void refreshSummaryLatest.current({ reason: 'surface-open' })
+  }, [activeProject?.id, gitSurfacesActive, refreshSummaryLatest])
 
-  useEffect(() => {
-    if (!saveRevision || refreshedSaveRevisionRef.current === saveRevision) return
+  const refreshAfterGitAction = useMemo(
+    () => async (): Promise<void> => {
+      await Promise.all([
+        refreshSummary({ reason: 'git-action', force: true }),
+        refreshLineStats({ reason: 'git-action', force: true }),
+      ])
+    },
+    [refreshLineStats, refreshSummary],
+  )
 
-    refreshedSaveRevisionRef.current = saveRevision
-    void refresh()
-  }, [refresh, saveRevision])
+  const refreshAfterAgentRun = useMemo(
+    () => async (): Promise<void> => {
+      await Promise.all([
+        refreshSummary({ reason: 'agent-run-finished' }),
+        refreshLineStats({ reason: 'files-changed' }),
+      ])
+    },
+    [refreshLineStats, refreshSummary],
+  )
+
+  const refreshGitPanel = useMemo(
+    () => async (): Promise<void> => {
+      await Promise.all([
+        refreshSummary({ reason: 'manual', force: true }),
+        refreshLineStats({ reason: 'manual', force: true }),
+      ])
+    },
+    [refreshLineStats, refreshSummary],
+  )
 
   return {
     changeItems,
     decorations,
-    error,
-    isLoading,
-    refresh,
+    error: summaryError ?? lineStatsError,
+    hasGitRepository,
+    isLineStatsLoading,
+    isLoading: isSummaryLoading,
+    isSummaryLoading,
+    lineStatsSnapshot,
+    refresh: refreshGitPanel,
+    refreshAfterAgentRun,
+    refreshAfterGitAction,
+    refreshGitPanel,
+    refreshLineStats,
+    refreshSummary,
     sessionId,
     summary,
-    topRefreshKey,
+    topBarSummary,
   }
 }

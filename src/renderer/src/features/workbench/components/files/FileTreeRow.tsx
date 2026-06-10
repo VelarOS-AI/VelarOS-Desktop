@@ -2,7 +2,7 @@ import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Input } from '@velaros/ui/primitives/forms/Input'
-import { getFilePresentationKind } from '@velaros/ui/utils/filePresentation'
+import { getFilePresentationVariant } from '@velaros/ui/utils/filePresentation'
 import {
   type CSSProperties,
   type KeyboardEvent,
@@ -72,7 +72,8 @@ export function FileTreeRow({
   const expanded = canExpandDirectory && expandedPaths.has(entry.path)
   const gitDecoration = gitDecorations.get(entry.path)
   const isGitIgnored = !!entry.gitIgnored
-  const fileKind = entry.type === 'file' ? getFilePresentationKind({ fileName: entry.name }) : null
+  const fileKind =
+    entry.type === 'file' ? getFilePresentationVariant({ fileName: entry.name }) : null
 
   useEffect(() => {
     if (!node.isEditing) return
@@ -113,6 +114,8 @@ export function FileTreeRow({
       )}
       data-tree-path={entry.path}
       data-tree-kind={entry.type}
+      data-git-tone={entry.type === 'file' ? gitDecoration?.tone : undefined}
+      data-excluded={isGitIgnored || undefined}
       style={arboristTreeRowOuterStyle(style, entry)}
       onContextMenu={(event) => onContextMenuEntry(entry, event)}
     >
@@ -147,7 +150,7 @@ export function FileTreeRow({
         <>
           <span className={styles.treeSpacer} />
           <span className={styles.treeFileIcon} data-kind={fileKind}>
-            <FileTypeIcon fileName={entry.name} size={15} />
+            <FileTypeIcon fileName={entry.name} size={15} color="currentColor" />
           </span>
         </>
       )}
@@ -164,11 +167,7 @@ export function FileTreeRow({
           onMouseDown={(event) => event.stopPropagation()}
         />
       ) : (
-        <Text
-          truncate
-          className={styles.treeName}
-          data-git-tone={optionalWhen((entry.type === 'file'), gitDecoration?.tone)}
-        >
+        <Text truncate className={styles.treeName}>
           {entry.name}
         </Text>
       )}

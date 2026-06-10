@@ -1,5 +1,8 @@
+import { highlightSelectionMatches } from '@codemirror/search'
 import type { Extension } from '@codemirror/state'
 import { EditorState } from '@codemirror/state'
+import type { Diagnostic } from '@codemirror/lint'
+import { forEachDiagnostic } from '@codemirror/lint'
 import {
   Decoration,
   type DecorationSet,
@@ -11,6 +14,7 @@ import {
 } from '@codemirror/view'
 
 import type {
+  WorkbenchLanguageServiceDisplayPartKind,
   WorkbenchLanguageServiceDocumentHighlight,
   WorkbenchLanguageServiceHoverResult,
   WorkbenchLanguageServiceLocation,
@@ -28,6 +32,10 @@ import {
   getWorkbenchLanguageServiceSignatureHelp,
 } from '@/features/workbench/models/editor/workbenchLanguageServiceIpc'
 import type { WorkbenchOpenEditorTab } from '@/features/workbench/types/workbenchTypes'
+import {
+  appendWorkbenchEditorHoverText,
+  type WorkbenchEditorHoverPartStyle,
+} from '@/features/workbench/models/editor/workbenchEditorHoverHighlight'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -37,6 +45,11 @@ interface WorkbenchLanguageServiceEditorContext {
   language: string
   openTabs: readonly WorkbenchOpenEditorTab[]
 }
+
+/** VS Code-style word occurrence highlighting when the selection is empty. */
+export const workbenchSelectionMatchHighlight = highlightSelectionMatches({
+  highlightWordAroundCursor: true,
+})
 
 function positionLineColumnFromState(
   state: EditorState,
@@ -67,28 +80,185 @@ function buildLanguageServiceRequest(
   }
 }
 
-export function buildLanguageServiceHoverDom(hover: WorkbenchLanguageServiceHoverResult): HTMLElement {
+interface WorkbenchEditorHoverDiagnosticRange {
+  diagnostics: Diagnostic[]
+  from: number
+  to: number
+}
+
+interface WorkbenchEditorHoverSymbolFallback {
+  word: string
+  path: string
+  line: number
+  column: number
+}
+
+const DIAGNOSTIC_SEVERITY_ORDER: Record<Diagnostic['severity'], number> = {
+  error: 0,
+  warning: 1,
+  info: 2,
+  hint: 3,
+}
+
+export function collectDiagnosticsAtPosition(
+  view: EditorView,
+  pos: number
+): Nullable<WorkbenchEditorHoverDiagnosticRange> {
+  const diagnostics: Diagnostic[] = []
+  let from = pos
+  let to = pos
+
+  forEachDiagnostic(view.state, (diagnostic, diagnosticFrom, diagnosticTo) => {
+    if (pos < diagnosticFrom || pos > diagnosticTo) return
+
+    if (diagnostics.isEmpty) {
+      from = diagnosticFrom
+      to = diagnosticTo
+    } else {
+      from = Math.min(from, diagnosticFrom)
+      to = Math.max(to, diagnosticTo)
+    }
+
+    if (!diagnostics.includes(diagnostic)) {
+      diagnostics.push(diagnostic)
+    }
+  })
+
+  if (diagnostics.isEmpty) return null
+
+  diagnostics.sort(
+    (left, right) =>
+      DIAGNOSTIC_SEVERITY_ORDER[left.severity] - DIAGNOSTIC_SEVERITY_ORDER[right.severity]
+  )
+
+  return { diagnostics, from, to }
+}
+
+function appendEditorSymbolTooltipSection(wrapper: HTMLElement): void {
+  const divider = document.createElement('div')
+  divider.className = styles.editorSymbolTooltipDivider
+  wrapper.append(divider)
+}
+
+const HOVER_PART_CLASS: Readonly<Record<WorkbenchEditorHoverPartStyle, string>> = {
+  keyword: styles.editorSymbolTooltipPartKeyword,
+  type: styles.editorSymbolTooltipPartType,
+  name: styles.editorSymbolTooltipPartName,
+  function: styles.editorSymbolTooltipPartFunction,
+  number: styles.editorSymbolTooltipPartNumber,
+  string: styles.editorSymbolTooltipPartString,
+  operator: styles.editorSymbolTooltipPartOperator,
+  punctuation: styles.editorSymbolTooltipPartPunctuation,
+  plain: styles.editorSymbolTooltipPartPlain,
+  link: styles.editorSymbolTooltipPartLink,
+  location: styles.editorSymbolTooltipPartLocation,
+}
+
+function hoverPartClassName(style: WorkbenchEditorHoverPartStyle): string {
+  return HOVER_PART_CLASS[style]
+}
+
+function createHighlightedHoverSection(
+  className: string,
+  {
+    parts,
+    fallbackText,
+  }: {
+    parts?: readonly { text: string; kind: WorkbenchLanguageServiceDisplayPartKind }[]
+    fallbackText: string
+  }
+): HTMLElement {
+  const section = document.createElement('div')
+  section.className = className
+  appendWorkbenchEditorHoverText(section, {
+    parts,
+    fallbackText,
+    partClassName: hoverPartClassName,
+  })
+  return section
+}
+
+export function buildWorkbenchEditorHoverDom({
+  hover = null,
+  diagnostics = [],
+  symbolFallback = null,
+}: {
+  hover?: Nullable<WorkbenchLanguageServiceHoverResult>
+  diagnostics?: readonly Diagnostic[]
+  symbolFallback?: Nullable<WorkbenchEditorHoverSymbolFallback>
+}): HTMLElement {
   const wrapper = document.createElement('div')
   wrapper.className = styles.editorSymbolTooltip
+  wrapper.addEventListener(
+    'wheel',
+    (event) => {
+      event.stopPropagation()
+    },
+    { passive: true }
+  )
 
-  const title = document.createElement('div')
-  title.className = styles.editorSymbolTooltipTitle
-  title.textContent = hover.displayText
+  if (diagnostics.length > 0) {
+    const diagnosticSection = document.createElement('div')
+    diagnosticSection.className = styles.editorSymbolTooltipDiagnostics
 
-  wrapper.append(title)
+    for (const diagnostic of diagnostics) {
+      const item = document.createElement('div')
+      item.className = styles.editorSymbolTooltipDiagnostic
+      item.dataset.severity = diagnostic.severity
+      appendWorkbenchEditorHoverText(item, {
+        fallbackText: diagnostic.message,
+        partClassName: hoverPartClassName,
+      })
+      diagnosticSection.append(item)
+    }
 
-  if (hover.documentation) {
-    const docs = document.createElement('div')
-    docs.className = styles.editorSymbolTooltipDocs
-    docs.textContent = hover.documentation
-    wrapper.append(docs)
+    wrapper.append(diagnosticSection)
   }
 
-  if (hover.tags?.length) {
-    const tags = document.createElement('div')
-    tags.className = styles.editorSymbolTooltipLocation
-    tags.textContent = hover.tags.join(' · ')
-    wrapper.append(tags)
+  if (hover) {
+    if (diagnostics.length > 0) {
+      appendEditorSymbolTooltipSection(wrapper)
+    }
+
+    wrapper.append(
+      createHighlightedHoverSection(styles.editorSymbolTooltipTitle, {
+        parts: hover.displayParts,
+        fallbackText: hover.displayText,
+      })
+    )
+
+    if (hover.documentation || hover.documentationParts?.length) {
+      wrapper.append(
+        createHighlightedHoverSection(styles.editorSymbolTooltipDocs, {
+          parts: hover.documentationParts,
+          fallbackText: hover.documentation ?? '',
+        })
+      )
+    }
+
+    if (hover.tags?.length) {
+      wrapper.append(
+        createHighlightedHoverSection(styles.editorSymbolTooltipLocation, {
+          fallbackText: hover.tags.join(' · '),
+        })
+      )
+    }
+  } else if (symbolFallback) {
+    if (diagnostics.length > 0) {
+      appendEditorSymbolTooltipSection(wrapper)
+    }
+
+    wrapper.append(
+      createHighlightedHoverSection(styles.editorSymbolTooltipTitle, {
+        fallbackText: symbolFallback.word,
+      })
+    )
+
+    wrapper.append(
+      createHighlightedHoverSection(styles.editorSymbolTooltipLocation, {
+        fallbackText: `${symbolFallback.path}:${symbolFallback.line}:${symbolFallback.column}`,
+      })
+    )
   }
 
   return wrapper
@@ -136,32 +306,34 @@ export function createWorkbenchLanguageServiceHoverTooltip(
 
   return hoverTooltip(
     async (view, position): Promise<Tooltip | null> => {
-      if (!context.path || !usesWorkbenchTypeScriptLanguageService(context.path)) {
-        return fallbackHover?.(view, position) ?? null
-      }
+      const diagnosticRange = collectDiagnosticsAtPosition(view, position)
+      let hover: Nullable<WorkbenchLanguageServiceHoverResult> = null
 
-      const request = buildLanguageServiceRequest(view, context, position)
-      if (!request) return fallbackHover?.(view, position) ?? null
-
-      const generation = ++requestGeneration
-      const result = await getWorkbenchLanguageServiceHover(request)
-      if (generation !== requestGeneration) return null
-
-      const hover = result.ok ? result.data.hover : null
-      if (hover) {
-        const rangeStart = position
-        const rangeEnd = Math.min(position + 1, view.state.doc.length)
-        return {
-          pos: rangeStart,
-          end: rangeEnd,
-          above: true,
-          create: () => ({
-            dom: buildLanguageServiceHoverDom(hover),
-          }),
+      if (context.path && usesWorkbenchTypeScriptLanguageService(context.path)) {
+        const request = buildLanguageServiceRequest(view, context, position)
+        if (request) {
+          const generation = ++requestGeneration
+          const result = await getWorkbenchLanguageServiceHover(request)
+          if (generation !== requestGeneration) return null
+          hover = result.ok ? result.data.hover : null
         }
       }
 
-      return fallbackHover?.(view, position) ?? null
+      if (!diagnosticRange && !hover) {
+        return fallbackHover?.(view, position) ?? null
+      }
+
+      return {
+        pos: diagnosticRange?.from ?? position,
+        end: diagnosticRange?.to ?? Math.min(position + 1, view.state.doc.length),
+        above: true,
+        create: () => ({
+          dom: buildWorkbenchEditorHoverDom({
+            hover,
+            diagnostics: diagnosticRange?.diagnostics,
+          }),
+        }),
+      }
     },
     { hoverTime: 420 }
   )

@@ -12,6 +12,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useCallback,
 } from 'react'
 import {
   FileIcon,
@@ -20,13 +21,17 @@ import {
   WarningCircleIcon,
 } from '@phosphor-icons/react'
 
-import type { WorkbenchLanguageServiceFileEdit } from '@velaros/core/types'
+import type {
+  WorkbenchLanguageServiceDiagnostic,
+  WorkbenchLanguageServiceFileEdit,
+} from '@velaros/core/types'
 import { useLatest, useTimerScope } from '@hooks/generic'
 import { useDismissOnWindowInteract } from '@hooks/ui/useDismissOnWindowInteract'
 import { WorkbenchTopBar } from '@/features/workbench/components/chrome/WorkbenchTopBar'
 import { type TopToolbarProps } from '@/features/workbench/components/chrome/TopToolbar'
 import type { EditorNavigationRequest } from '@/features/workbench/components/editor/CodeInsightPanel'
 import type { CodeMirrorEditorHandle } from '@/features/workbench/components/editor/CodeMirrorEditor'
+import { EditorFileDiagnosticSummary } from '@/features/workbench/components/editor/EditorFileDiagnosticSummary'
 import { EditorFindBar } from '@/features/workbench/components/editor/EditorFindBar'
 import { EditorGoToLineBar } from '@/features/workbench/components/editor/EditorGoToLineBar'
 import { EditorTabBar } from '@/features/workbench/components/editor/EditorTabBar'
@@ -38,6 +43,12 @@ import {
   getWorkbenchEditorLineCount,
   parseWorkbenchGoToLineInput,
 } from '@/features/workbench/models/editor/workbenchEditorModel'
+import {
+  buildWorkbenchDiagnosticProblemId,
+  findWorkbenchDiagnosticIndexAtPosition,
+  resolveWorkbenchDiagnosticNavigationIndex,
+  sortWorkbenchFileDiagnostics,
+} from '@/features/workbench/models/editor/workbenchCodeInsightModel'
 import {
   isSameWorkbenchGitChangeItem,
   type WorkbenchGitChangeItem,
@@ -112,6 +123,7 @@ export interface WorkbenchEditorPanelWorkspaceProps {
       endColumn: number
     }
   }) => void
+  onActiveProblemIdChange?: (problemId: Nullable<string>) => void
   navigationRequest?: LooseOptional<EditorNavigationRequest>
 }
 
@@ -121,6 +133,7 @@ interface EditorPanelProps {
   workbenchProject: WorkbenchEditorProjectBundle
   workbenchEditor: WorkbenchEditorSurfaceBundle
   gitDecorations: WorkbenchGitDecorationMap
+  selectedFileDiagnostics?: readonly WorkbenchLanguageServiceDiagnostic[]
   tabs: WorkbenchEditorPanelTabsProps
   diff: WorkbenchEditorPanelDiffProps
   workspace: WorkbenchEditorPanelWorkspaceProps
@@ -132,6 +145,7 @@ export function EditorPanel({
   workbenchProject,
   workbenchEditor,
   gitDecorations,
+  selectedFileDiagnostics = [],
   tabs: {
     onSelectOpenFile,
     onCloseOpenFile,
@@ -157,6 +171,7 @@ export function EditorPanel({
     onToggleGitTool,
     onToggleProblems,
     onCursorPositionChange,
+    onActiveProblemIdChange,
     navigationRequest = null,
   },
 }: EditorPanelProps): ReactElement {
@@ -191,11 +206,123 @@ export function EditorPanel({
     x: number
     y: number
   }>>(null)
+  const [cursorPosition, setCursorPosition] = useState({ line: 1, column: 1 })
+  const [activeDiagnosticIndex, setActiveDiagnosticIndex] = useState(-1)
+  const onActiveProblemIdChangeLatest = useLatest(onActiveProblemIdChange)
+  const lastSyncedProblemIdRef = useRef<Nullable<string>>(null)
+
   const selectedLanguage = selectedFile ? fileLanguage(selectedFile.path) : ''
   const editorLineCount = useMemo(() => getWorkbenchEditorLineCount(editorContent), [editorContent])
   const findMatches = useMemo(
     () => buildWorkbenchEditorFindMatches(editorContent, findQuery),
     [editorContent, findQuery]
+  )
+  const sortedFileDiagnostics = useMemo(
+    () => sortWorkbenchFileDiagnostics(selectedFileDiagnostics),
+    [selectedFileDiagnostics]
+  )
+  const applyDiagnosticSelection = useCallback(
+    (index: number, problemId: Nullable<string>) => {
+      setActiveDiagnosticIndex((current) => (current === index ? current : index))
+      if (lastSyncedProblemIdRef.current === problemId) return
+
+      lastSyncedProblemIdRef.current = problemId
+      onActiveProblemIdChangeLatest.current?.(problemId)
+    },
+    [onActiveProblemIdChangeLatest]
+  )
+  const clearDiagnosticSelection = useCallback(() => {
+    applyDiagnosticSelection(-1, null)
+  }, [applyDiagnosticSelection])
+  const syncDiagnosticSelectionFromCursor = useCallback(
+    (line: number, column: number) => {
+      if (!sortedFileDiagnostics.length) {
+        clearDiagnosticSelection()
+        return
+      }
+
+      const indexAtCursor = findWorkbenchDiagnosticIndexAtPosition(
+        sortedFileDiagnostics,
+        line,
+        column
+      )
+      if (indexAtCursor < 0) return
+
+      const problemId = selectedFilePath
+        ? buildWorkbenchDiagnosticProblemId(
+            selectedFilePath,
+            sortedFileDiagnostics[indexAtCursor]
+          )
+        : null
+      applyDiagnosticSelection(indexAtCursor, problemId)
+    },
+    [applyDiagnosticSelection, clearDiagnosticSelection, selectedFilePath, sortedFileDiagnostics]
+  )
+  useEffect(() => {
+    lastSyncedProblemIdRef.current = null
+    setCursorPosition((current) =>
+      current.line === 1 && current.column === 1 ? current : { line: 1, column: 1 }
+    )
+    setActiveDiagnosticIndex((current) => (current === -1 ? current : -1))
+    onActiveProblemIdChangeLatest.current?.(null)
+  }, [onActiveProblemIdChangeLatest, selectedFilePath])
+  const handleCursorPositionChange = useCallback<
+    NonNullable<WorkbenchEditorPanelWorkspaceProps['onCursorPositionChange']>
+  >(
+    (position) => {
+      setCursorPosition((current) =>
+        current.line === position.line && current.column === position.column
+          ? current
+          : { line: position.line, column: position.column }
+      )
+      onCursorPositionChange?.(position)
+    },
+    [onCursorPositionChange]
+  )
+  useEffect(() => {
+    syncDiagnosticSelectionFromCursor(cursorPosition.line, cursorPosition.column)
+  }, [
+    cursorPosition.column,
+    cursorPosition.line,
+    sortedFileDiagnostics,
+    syncDiagnosticSelectionFromCursor,
+  ])
+  const navigateToDiagnostic = useCallback(
+    (direction: 'next' | 'previous') => {
+      if (!sortedFileDiagnostics.length) return
+
+      const nextIndex = resolveWorkbenchDiagnosticNavigationIndex({
+        diagnostics: sortedFileDiagnostics,
+        activeIndex: activeDiagnosticIndex,
+        line: cursorPosition.line,
+        column: cursorPosition.column,
+        direction,
+      })
+      if (nextIndex < 0) return
+
+      const diagnostic = sortedFileDiagnostics[nextIndex]
+      const problemId = selectedFilePath
+        ? buildWorkbenchDiagnosticProblemId(selectedFilePath, diagnostic)
+        : null
+      applyDiagnosticSelection(nextIndex, problemId)
+      editorRef.current?.moveToLine(
+        diagnostic.range.startLine,
+        diagnostic.range.startColumn
+      )
+      onCursorPositionLatest.current?.({
+        line: diagnostic.range.startLine,
+        column: diagnostic.range.startColumn,
+      })
+    },
+    [
+      activeDiagnosticIndex,
+      applyDiagnosticSelection,
+      cursorPosition.column,
+      cursorPosition.line,
+      onCursorPositionLatest,
+      selectedFilePath,
+      sortedFileDiagnostics,
+    ]
   )
   const goToLineTarget = useMemo(
     () => parseWorkbenchGoToLineInput(goToLineInput, editorLineCount),
@@ -538,6 +665,14 @@ export function EditorPanel({
                   </Button>
                 </div>
               ) : null}
+              {selectedFile ? (
+                <EditorFileDiagnosticSummary
+                  diagnostics={selectedFileDiagnostics}
+                  onOpenProblems={onToggleProblems}
+                  onNavigatePrevious={() => navigateToDiagnostic('previous')}
+                  onNavigateNext={() => navigateToDiagnostic('next')}
+                />
+              ) : null}
               <div className={styles.editorScroll}>
                 {isLoadingFile ? (
                   <Paragraph spacing="none" className={styles.editorPlaceholder}>
@@ -563,7 +698,7 @@ export function EditorPanel({
                       openTabs={openTabs}
                       workbenchTheme={workbenchTheme}
                       onChange={onEditorContentChange}
-                      onCursorPositionChange={onCursorPositionChange}
+                      onCursorPositionChange={handleCursorPositionChange}
                       onOpenFind={openFindBar}
                       onOpenGoToLine={openGoToLineBar}
                       onGoToDefinition={onGoToDefinition}

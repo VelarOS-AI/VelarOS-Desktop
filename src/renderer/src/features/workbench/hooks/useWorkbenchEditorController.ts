@@ -7,7 +7,7 @@ import type {
   WorkbenchLanguageServiceFileEdit,
   WorkbenchReadFileResult,
 } from '@velaros/core/types'
-import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
+import { useLatest, useMemoizedFn, useMonotonicAsyncRequest, useTimerScope } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { useWorkspaceFilesChangedRefresh } from '@hooks/workspace/useWorkspaceFilesChangedRefresh'
 import { useWorkbenchEditorAutosave } from '@/features/workbench/hooks/useWorkbenchEditorAutosave'
@@ -22,6 +22,7 @@ import type {
 import { rendererIpc } from '@/ipc'
 
 const EXTERNAL_FILE_READ_MAX_CHARS = 300_000
+const WORKBENCH_EDITOR_FILES_CHANGED_DEBOUNCE_MS = 800
 
 interface UseWorkbenchEditorControllerOptions {
   activeProject: Nullable<WorkbenchProject>
@@ -50,6 +51,7 @@ export function useWorkbenchEditorController({
   const [saveRevision, setSaveRevision] = useState(0)
   const externalChangeNoticeKeysRef = useRef(new Set<string>())
   const externalFileRefreshInFlightRef = useRef(false)
+  const timers = useTimerScope('useWorkbenchEditorController')
   const { abandonInFlightRequests, completeIfActive, isActive, start } = useMonotonicAsyncRequest()
   const editorContentRef = useLatest(editorContent)
   const selectedFilePathRef = useLatest(selectedFilePath)
@@ -293,6 +295,61 @@ export function useWorkbenchEditorController({
       completeIfActive(generation, () => setIsLoadingFile(false))
     }
   })
+
+  const preloadOpenTab = useMemoizedFn(async (path: string): Promise<boolean> => {
+    if (!activeProject || openTabsByPath.has(path)) return true
+
+    try {
+      const result = Result.unwrap(
+        await rendererIpc.workbench.readWorkbenchFile({
+          projectRoot: activeProject.rootPath,
+          path,
+          maxChars: EXTERNAL_FILE_READ_MAX_CHARS,
+        })
+      )
+
+      if (activeProjectRef.current?.id !== activeProject.id) return false
+
+      rememberOpenFile(result, result.content)
+      return true
+    } catch {
+      return false
+    }
+  })
+
+  const restoreEditorSession = useMemoizedFn(
+    async ({
+      openTabPaths,
+      selectedFilePath: nextSelectedFilePath,
+    }: {
+      openTabPaths: readonly string[]
+      selectedFilePath: Nullable<string>
+    }): Promise<void> => {
+      if (!activeProject) return
+
+      const pathsToRestore = [...openTabPaths]
+      if (nextSelectedFilePath && !pathsToRestore.includes(nextSelectedFilePath)) {
+        pathsToRestore.push(nextSelectedFilePath)
+      }
+
+      if (pathsToRestore.isEmpty) return
+
+      for (const path of pathsToRestore) {
+        if (path === nextSelectedFilePath) continue
+        await preloadOpenTab(path)
+      }
+
+      if (nextSelectedFilePath) {
+        await selectFile(nextSelectedFilePath)
+        return
+      }
+
+      const firstPath = pathsToRestore[0]
+      if (firstPath) {
+        await selectFile(firstPath)
+      }
+    }
+  )
 
   const moveOpenEntryPath = useMemoizedFn(
     (previousPath: string, nextPath: string, modifiedAt?: LooseOptional<number>): void => {
@@ -625,6 +682,22 @@ export function useWorkbenchEditorController({
     }
   })
 
+  const refreshOpenFilesFromDiskLatest = useLatest(refreshOpenFilesFromDisk)
+  const scheduleRefreshOpenFilesFromDisk = useMemo(
+    () =>
+      timers.debounce(WORKBENCH_EDITOR_FILES_CHANGED_DEBOUNCE_MS, () => {
+        if (document.visibilityState === 'hidden') return
+
+        externalFileRefreshInFlightRef.current = true
+        void refreshOpenFilesFromDiskLatest.current().finally(() => {
+          externalFileRefreshInFlightRef.current = false
+        })
+      }),
+    [refreshOpenFilesFromDiskLatest, timers]
+  )
+
+  useEffect(() => () => scheduleRefreshOpenFilesFromDisk.dispose(), [scheduleRefreshOpenFilesFromDisk])
+
   const reloadOpenFileFromDisk = useMemoizedFn(async (path: string): Promise<void> => {
     const project = activeProjectRef.current
     if (!project) return
@@ -743,18 +816,13 @@ export function useWorkbenchEditorController({
     rootPath: activeProject?.rootPath,
     enabled: !!activeProject,
     refreshInFlightRef: externalFileRefreshInFlightRef,
-    onChanged: async (event) => {
+    onChanged: (event) => {
       if (
         document.visibilityState === 'hidden' ||
         !shouldRefreshOpenFilesForWorkspaceEvent(event)
       ) return
 
-      externalFileRefreshInFlightRef.current = true
-      try {
-        await refreshOpenFilesFromDisk()
-      } finally {
-        externalFileRefreshInFlightRef.current = false
-      }
+      scheduleRefreshOpenFilesFromDisk()
     },
   })
 
@@ -906,6 +974,8 @@ export function useWorkbenchEditorController({
     resetSelectedFile,
     revertSelectedFile,
     selectFile,
+    preloadOpenTab,
+    restoreEditorSession,
     closeOpenFile,
     closeOtherOpenFiles,
     closeAllOpenFiles,

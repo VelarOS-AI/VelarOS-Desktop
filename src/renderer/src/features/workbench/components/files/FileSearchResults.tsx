@@ -70,6 +70,7 @@ export function FileSearchResults({
                       selectedEntryPath === entry.path && 'searchResultRowSelected'
                     )}
                     data-search-result-id={resultId}
+                    data-git-tone={entry.type === 'file' ? decoration?.tone : undefined}
                     onClick={() => onOpenSearchEntry(entry)}
                     onMouseEnter={() => onActivateSearchResult(index)}
                     onContextMenu={(event) => onContextMenuEntry(entry, event)}
@@ -84,11 +85,7 @@ export function FileSearchResults({
                       </span>
                     )}
                     <span className={styles.searchResultCopy}>
-                      <Text
-                        truncate
-                        className={styles.searchResultName}
-                        data-git-tone={optionalWhen((entry.type === 'file'), decoration?.tone)}
-                      >
+                      <Text truncate className={styles.searchResultName}>
                         {entry.name}
                       </Text>
                       <Text truncate tone="caption" className={styles.searchResultPath}>
@@ -123,6 +120,7 @@ export function FileSearchResults({
                       selectedEntryPath === match.path && 'searchResultRowSelected'
                     )}
                     data-search-result-id={resultId}
+                    data-git-tone={gitDecorations.get(match.path)?.tone}
                     onClick={() => onOpenContentSearchMatch(match)}
                     onMouseEnter={() => onActivateSearchResult(searchEntries.length + index)}
                   >
@@ -130,11 +128,7 @@ export function FileSearchResults({
                       <FileTypeIcon fileName={match.fileName} size={15} />
                     </span>
                     <span className={styles.searchResultCopy}>
-                      <Text
-                        truncate
-                        className={styles.searchResultName}
-                        data-git-tone={gitDecorations.get(match.path)?.tone}
-                      >
+                      <Text truncate className={styles.searchResultName}>
                         {match.fileName}
                       </Text>
                       <Text truncate tone="caption" className={styles.searchResultPath}>

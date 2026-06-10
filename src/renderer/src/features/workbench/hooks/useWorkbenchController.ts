@@ -1,9 +1,10 @@
-import { useMemo } from 'react'
+import { useMemo, useRef, useState } from 'react'
 
 import { AppError } from '@velaros/core/error'
 import type { WorkbenchDirectoryEntry } from '@velaros/core/types'
 import { useMemoizedFn } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import type { EditorNavigationRequest } from '@/features/workbench/components/editor/CodeInsightPanel'
 import { useWorkbenchCommandController } from '@/features/workbench/hooks/useWorkbenchCommandController'
 import { useWorkbenchEditorController } from '@/features/workbench/hooks/useWorkbenchEditorController'
 import { useWorkbenchMutationController } from '@/features/workbench/hooks/useWorkbenchMutationController'
@@ -13,14 +14,30 @@ import { useWorkbenchSearchController } from '@/features/workbench/hooks/useWork
 import { useWorkbenchLanguageServiceInsights } from '@/features/workbench/hooks/useWorkbenchLanguageServiceInsights'
 import { useWorkbenchTreeController } from '@/features/workbench/hooks/useWorkbenchTreeController'
 import { buildWorkbenchProjectContextIndex } from '@/features/workbench/models/project/workbenchProjectContextIndex'
+import {
+  readWorkbenchProjectSession,
+  saveWorkbenchProjectSessionSnapshot,
+} from '@/features/workbench/models/project/workbenchProjectSessionModel'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
 
 interface UseWorkbenchControllerOptions {
   lockedProjectId?: LooseOptional<string>
+  sessionCursorByPathRef?: React.MutableRefObject<
+    Record<string, { line: number; column: number }>
+  >
 }
 
 export function useWorkbenchController(options: UseWorkbenchControllerOptions = {}) {
   const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const [pendingSessionNavigation, setPendingSessionNavigation] =
+    useState<Nullable<EditorNavigationRequest>>(null)
+  const internalSessionCursorByPathRef = useRef<
+    Record<string, { line: number; column: number }>
+  >({})
+  const sessionCursorByPathRef =
+    options.sessionCursorByPathRef ?? internalSessionCursorByPathRef
+  const sessionNavigationIdRef = useRef(0)
+  const openedProjectIdRef = useRef<Nullable<string>>(null)
 
   const project = useWorkbenchProjectController({
     bootstrapActiveProjectId: options.lockedProjectId,
@@ -86,12 +103,41 @@ export function useWorkbenchController(options: UseWorkbenchControllerOptions = 
     selectedFilePath: editor.selectedFilePath,
     editorContent: editor.editorContent,
   })
+  const persistActiveProjectSession = useMemoizedFn((): void => {
+    const projectId = project.activeProjectId
+    if (!projectId) return
+
+    saveWorkbenchProjectSessionSnapshot(projectId, {
+      expandedPaths: tree.expandedPaths,
+      selectedEntryPath: tree.selectedEntryPath,
+      openTabPaths: editor.openTabs.map((tab) => tab.path),
+      selectedFilePath: editor.selectedFilePath,
+      cursorByPath: sessionCursorByPathRef.current,
+    })
+  })
+
+  const clearPendingSessionNavigation = useMemoizedFn((): void => {
+    setPendingSessionNavigation(null)
+  })
+
   const openProject = useMemoizedFn(
     async (
       nextProject: WorkbenchProject,
       sourceProjects: WorkbenchProject[] = project.projects
     ): Promise<void> => {
       const previousActiveProjectId = project.activeProjectId
+
+      if (
+        openedProjectIdRef.current === nextProject.id &&
+        project.activeProjectId === nextProject.id &&
+        tree.rootEntries.length > 0
+      ) {
+        return
+      }
+
+      if (previousActiveProjectId && previousActiveProjectId !== nextProject.id) {
+        persistActiveProjectSession()
+      }
 
       try {
         project.activateProject(nextProject.id)
@@ -102,7 +148,43 @@ export function useWorkbenchController(options: UseWorkbenchControllerOptions = 
         projectIndex.resetProjectIndex()
         search.resetSearch()
         mutation.resetTreeAction()
+        setPendingSessionNavigation(null)
+        sessionCursorByPathRef.current = {}
+
         await tree.loadRootDirectory(nextProject)
+
+        const session = readWorkbenchProjectSession(nextProject.id)
+        if (session) {
+          sessionCursorByPathRef.current = { ...session.cursorByPath }
+
+          await tree.restoreExpandedPaths(session.expandedPaths)
+
+          if (session.selectedEntryPath) {
+            tree.setSelectedEntryPath(session.selectedEntryPath)
+          }
+
+          const hasOpenTabs = session.openTabPaths.length > 0
+          const hasSelectedFile = !!session.selectedFilePath
+          if (hasOpenTabs || hasSelectedFile) {
+            await editor.restoreEditorSession({
+              openTabPaths: session.openTabPaths,
+              selectedFilePath: session.selectedFilePath,
+            })
+          }
+
+          const cursorPath = session.selectedFilePath ?? session.openTabPaths[0] ?? null
+          const cursor = cursorPath ? session.cursorByPath[cursorPath] : null
+          if (cursorPath && cursor) {
+            sessionNavigationIdRef.current += 1
+            setPendingSessionNavigation({
+              id: sessionNavigationIdRef.current,
+              line: cursor.line,
+              column: cursor.column,
+            })
+          }
+        }
+
+        openedProjectIdRef.current = nextProject.id
       } catch (error) {
         if (
           previousActiveProjectId &&
@@ -112,6 +194,7 @@ export function useWorkbenchController(options: UseWorkbenchControllerOptions = 
           project.activateProject(previousActiveProjectId)
         } else {
           project.clearActiveProject()
+          openedProjectIdRef.current = null
         }
 
         const appError = AppError.from(error)
@@ -137,12 +220,16 @@ export function useWorkbenchController(options: UseWorkbenchControllerOptions = 
   function closeProject(): void {
     if (!editor.ensureNoUnsavedChanges()) return
 
+    persistActiveProjectSession()
     project.clearActiveProject()
     tree.resetTree()
     editor.resetSelectedFile()
     projectIndex.resetProjectIndex()
     search.resetSearch()
     mutation.resetTreeAction()
+    setPendingSessionNavigation(null)
+    sessionCursorByPathRef.current = {}
+    openedProjectIdRef.current = null
   }
 
   const refreshRootDirectory = useMemoizedFn(async (): Promise<void> => {
@@ -212,6 +299,8 @@ export function useWorkbenchController(options: UseWorkbenchControllerOptions = 
     projectAiIndexStatus: projectIndex.projectAiIndexStatus,
     projectContextIndex,
     languageServiceInsights,
+    pendingSessionNavigation,
+    clearPendingSessionNavigation,
     applyLanguageServiceFileChanges: editor.applyLanguageServiceFileChanges,
     setEditorContent: editor.setEditorContent,
     setTreeActionName: mutation.setTreeActionName,

@@ -1,23 +1,40 @@
 import type { IconProps } from '@phosphor-icons/react'
 import {
+  BracketsCurlyIcon,
   FileArchiveIcon,
   FileAudioIcon,
+  FileCIcon,
   FileCodeIcon,
+  FileCppIcon,
+  FileCSharpIcon,
+  FileCssIcon,
   FileCsvIcon,
   FileDocIcon,
   FileHtmlIcon,
   FileIcon,
   FileImageIcon,
+  FileJsIcon,
+  FileJsxIcon,
   FileMdIcon,
   FilePdfIcon,
   FilePptIcon,
+  FilePyIcon,
+  FileRsIcon,
+  FileSqlIcon,
   FileTextIcon,
+  FileTsIcon,
+  FileTsxIcon,
   FileVideoIcon,
+  FileVueIcon,
   FileXlsIcon,
 } from '@phosphor-icons/react'
 import type { ComponentType, ReactElement } from 'react'
 
-import { getFilePresentationColor, getFilePresentationKind } from '../../utils/filePresentation'
+import {
+  getFilePresentationColor,
+  getFilePresentationKind,
+  getFilePresentationVariant,
+} from '../../utils/filePresentation'
 
 interface FileTypeIconProps extends Omit<IconProps, 'children'> {
   fileName?: LooseOptional<string>
@@ -28,7 +45,34 @@ function getIconComponent(input: {
   fileName?: LooseOptional<string>
   mediaType?: LooseOptional<string>
 }): ComponentType<IconProps> {
-  switch (getFilePresentationKind(input)) {
+  switch (getFilePresentationVariant(input)) {
+    case 'typescript':
+      return FileTsIcon
+    case 'tsx':
+      return FileTsxIcon
+    case 'javascript':
+      return FileJsIcon
+    case 'jsx':
+      return FileJsxIcon
+    case 'json':
+      return BracketsCurlyIcon
+    case 'css':
+    case 'scss':
+      return FileCssIcon
+    case 'python':
+      return FilePyIcon
+    case 'rust':
+      return FileRsIcon
+    case 'vue':
+      return FileVueIcon
+    case 'sql':
+      return FileSqlIcon
+    case 'csharp':
+      return FileCSharpIcon
+    case 'cpp':
+      return FileCppIcon
+    case 'c':
+      return FileCIcon
     case 'archive':
       return FileArchiveIcon
     case 'audio':
@@ -57,7 +101,7 @@ function getIconComponent(input: {
       return FileVideoIcon
     case 'generic':
     default:
-      return FileIcon
+      return getFilePresentationKind(input) === 'code' ? FileCodeIcon : FileIcon
   }
 }
 

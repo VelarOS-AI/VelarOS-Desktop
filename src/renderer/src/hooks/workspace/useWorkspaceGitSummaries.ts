@@ -1,14 +1,39 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 
+import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type { SystemWorkspaceGitSummariesResult, SystemWorkspaceGitSummary } from '@velaros/core/types'
-import { useMonotonicAsyncRequest } from '@hooks/generic'
+import { useMonotonicAsyncRequest, useTimerScope } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'
 
 import { ensureSessionWorkspaceHydratedWithIpc } from './sessionWorkspace/hydrationIpc'
 import { useSessionWorkspaceChangedRefresh } from './useSessionWorkspaceChangedRefresh'
 import { useWorkspaceFilesChangedRefresh } from './useWorkspaceFilesChangedRefresh'
 import { getActiveProjectWorkspaceRootPath } from './workspaceGitActiveRoot'
+import {
+  type WorkspaceGitSummariesRefreshCompletion,
+  type WorkspaceGitSummariesRefreshReason,
+  type WorkspaceGitSummariesRefreshRequest,
+  normalizeGitSummariesRootPath,
+  shouldSkipGitSummariesRefresh,
+  WORKSPACE_GIT_FILES_CHANGED_DEBOUNCE_MS,
+} from './workspaceGitSummariesRefreshPolicy'
+
+const log = Log.tag('workspace-git-summaries')
+
+const gitSummariesRefreshBySession = new Map<string, Promise<void>>()
+const gitSummariesLastCompletedBySession = new Map<string, WorkspaceGitSummariesRefreshCompletion>()
+
+export interface UseWorkspaceGitSummariesOptions {
+  enabled?: boolean
+  refreshKey?: number | string
+  /** 挂载时拉取一次；默认 false，由调用方按需触发。 */
+  refreshOnMount?: boolean
+  /** 文件系统变更时防抖刷新；默认 false。仅 Chat 顶栏等需要实时 Git 的场景开启。 */
+  watchFileChanges?: boolean
+  /** 工作区 overview 持久化变更时刷新；默认 false。 */
+  watchSessionWorkspace?: boolean
+}
 
 interface UseWorkspaceGitSummariesResult {
   /** 所有已注册 user root 的 Git 摘要列表。 */
@@ -17,33 +42,49 @@ interface UseWorkspaceGitSummariesResult {
   activeSummary: Nullable<SystemWorkspaceGitSummary>
   isLoading: boolean
   error: Nullable<string>
-  refresh: () => Promise<void>
+  refresh: (options?: WorkspaceGitSummariesRefreshRequest) => Promise<void>
+}
+
+function isForcedGitSummariesRefresh(reason: WorkspaceGitSummariesRefreshReason): boolean {
+  return (
+    reason === 'manual' ||
+    reason === 'mount' ||
+    reason === 'session-workspace-changed' ||
+    reason === 'refresh-key' ||
+    reason === 'git-action'
+  )
 }
 
 /**
  * 并行获取当前会话所有已注册 user root 的 Git 摘要列表，并派生 activeSummary。
- * 一次 IPC 替代原来的 双 hook + 双 IPC 模式。
+ * 默认不订阅文件监听；Git 快照由显式 `refresh()` 或 opt-in 订阅触发。
  */
 export function useWorkspaceGitSummaries(
   sessionId: string,
-  options?: {
-    enabled?: boolean
-    refreshKey?: number | string
-  },
+  options: UseWorkspaceGitSummariesOptions = {},
 ): UseWorkspaceGitSummariesResult {
-  const enabled = options?.enabled ?? true
-  const refreshKey = options?.refreshKey
+  const enabled = options.enabled ?? true
+  const refreshKey = options.refreshKey
+  const refreshOnMount = options.refreshOnMount ?? false
+  const watchFileChanges = options.watchFileChanges ?? false
+  const watchSessionWorkspace = options.watchSessionWorkspace ?? false
   const { abandonInFlightRequests, completeIfActive, inFlightRef, isActive, start } =
     useMonotonicAsyncRequest()
+  const timers = useTimerScope('useWorkspaceGitSummaries')
   const [summaries, setSummaries] = useState<SystemWorkspaceGitSummary[]>([])
   const [activeSummary, setActiveSummary] = useState<Nullable<SystemWorkspaceGitSummary>>(null)
   const [activeRootPath, setActiveRootPath] = useState<Nullable<string>>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<Nullable<string>>(null)
 
-  const refresh = useCallback(async (): Promise<void> => {
+  const refresh = useCallback(async (request: WorkspaceGitSummariesRefreshRequest = {}): Promise<void> => {
+    const reason: WorkspaceGitSummariesRefreshReason = request.reason ?? 'manual'
+    const force = request.force ?? isForcedGitSummariesRefresh(reason)
+
     if (!enabled) {
       abandonInFlightRequests()
+      gitSummariesRefreshBySession.delete(sessionId)
+      gitSummariesLastCompletedBySession.delete(sessionId)
       setSummaries([])
       setActiveSummary(null)
       setActiveRootPath(null)
@@ -52,61 +93,120 @@ export function useWorkspaceGitSummaries(
       return
     }
 
-    const generation = start()
-    setIsLoading(true)
+    const inFlight = gitSummariesRefreshBySession.get(sessionId)
+    if (inFlight) {
+      log.debug('git summaries refresh coalesced with in-flight request', { sessionId, reason, force })
+      return inFlight
+    }
 
-    try {
-      const overview = await ensureSessionWorkspaceHydratedWithIpc(sessionId)
-      const activeProjectRootPath = getActiveProjectWorkspaceRootPath(overview)
-      if (!isActive(generation)) return
+    const refreshPromise = (async (): Promise<void> => {
+      const generation = start()
+      setIsLoading(true)
 
-      setActiveRootPath(activeProjectRootPath)
-      if (!activeProjectRootPath) {
+      try {
+        const overview = await ensureSessionWorkspaceHydratedWithIpc(sessionId)
+        const activeProjectRootPath = getActiveProjectWorkspaceRootPath(overview)
+        if (!isActive(generation)) return
+
+        const normalizedRootPath = normalizeGitSummariesRootPath(activeProjectRootPath)
+        const lastCompleted = gitSummariesLastCompletedBySession.get(sessionId)
+        if (shouldSkipGitSummariesRefresh(lastCompleted, normalizedRootPath, force)) {
+          log.debug('git summaries refresh skipped (recent completion)', {
+            sessionId,
+            reason,
+            rootPath: normalizedRootPath,
+          })
+          return
+        }
+
+        setActiveRootPath(activeProjectRootPath)
+        if (!activeProjectRootPath) {
+          setSummaries([])
+          setActiveSummary(null)
+          setError(null)
+          gitSummariesLastCompletedBySession.set(sessionId, {
+            rootPath: null,
+            completedAt: Date.now(),
+          })
+          return
+        }
+
+        log.debug('git summaries refresh started', {
+          sessionId,
+          reason,
+          force,
+          rootPath: normalizedRootPath,
+        })
+
+        const result = Result.unwrap<SystemWorkspaceGitSummariesResult>(
+          await rendererIpc.workspace.getWorkspaceGitSummaries(sessionId),
+        )
+        if (!isActive(generation)) return
+
+        const nextActiveSummary = toNullable(
+          result.summaries.find((summary) => summary.rootPath === activeProjectRootPath),
+        )
+        setSummaries(result.summaries)
+        setActiveSummary(nextActiveSummary)
+        setError(null)
+        gitSummariesLastCompletedBySession.set(sessionId, {
+          rootPath: normalizedRootPath,
+          completedAt: Date.now(),
+        })
+      } catch (err) {
+        if (!isActive(generation)) return
+
         setSummaries([])
         setActiveSummary(null)
-        setError(null)
-        return
+        setActiveRootPath(null)
+        setError(AppError.getMessage(err))
+      } finally {
+        completeIfActive(generation, () => setIsLoading(false))
       }
+    })()
 
-      const result = Result.unwrap<SystemWorkspaceGitSummariesResult>(
-        await rendererIpc.workspace.getWorkspaceGitSummaries(sessionId),
-      )
-      if (!isActive(generation)) return
-
-      const nextActiveSummary = toNullable(
-        result.summaries.find((summary) => summary.rootPath === activeProjectRootPath),
-      )
-      setSummaries(result.summaries)
-      setActiveSummary(nextActiveSummary)
-      setError(null)
-    } catch (err) {
-      if (!isActive(generation)) return
-
-      setSummaries([])
-      setActiveSummary(null)
-      setActiveRootPath(null)
-      setError(AppError.getMessage(err))
+    gitSummariesRefreshBySession.set(sessionId, refreshPromise)
+    try {
+      await refreshPromise
     } finally {
-      completeIfActive(generation, () => setIsLoading(false))
+      if (gitSummariesRefreshBySession.get(sessionId) === refreshPromise) {
+        gitSummariesRefreshBySession.delete(sessionId)
+      }
     }
   }, [abandonInFlightRequests, completeIfActive, enabled, isActive, sessionId, start])
 
   useEffect(() => {
-    void refresh()
-  }, [refresh, refreshKey])
+    if (!refreshOnMount) return
+
+    void refresh({ reason: 'mount', force: true })
+  }, [refresh, refreshKey, refreshOnMount])
+
+  const refreshFromFilesChanged = useMemo(
+    () =>
+      timers.debounce(WORKSPACE_GIT_FILES_CHANGED_DEBOUNCE_MS, () => {
+        void refresh({ reason: 'files-changed' })
+      }),
+    [refresh, timers],
+  )
+
+  useEffect(() => () => refreshFromFilesChanged.dispose(), [refreshFromFilesChanged])
+
+  const refreshFromSessionWorkspaceChanged = useCallback((): void => {
+    void refresh({ reason: 'session-workspace-changed', force: true })
+  }, [refresh])
 
   useSessionWorkspaceChangedRefresh({
     sessionId,
-    enabled,
+    enabled: enabled && watchSessionWorkspace,
     refreshInFlightRef: inFlightRef,
-    refresh,
+    refresh: refreshFromSessionWorkspaceChanged,
   })
   useWorkspaceFilesChangedRefresh({
     sessionId,
     rootPath: activeRootPath,
-    enabled,
+    enabled: enabled && watchFileChanges,
     refreshInFlightRef: inFlightRef,
-    onChanged: refresh,
+    onChanged: refreshFromFilesChanged,
   })
 
   return {

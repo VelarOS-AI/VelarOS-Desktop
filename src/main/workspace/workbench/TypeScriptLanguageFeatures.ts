@@ -1,6 +1,8 @@
 import * as ts from 'typescript'
 
 import type {
+  WorkbenchLanguageServiceDisplayPart,
+  WorkbenchLanguageServiceDisplayPartKind,
   WorkbenchLanguageServiceDocumentHighlight,
   WorkbenchLanguageServiceDocumentSymbol,
   WorkbenchLanguageServiceFileEdit,
@@ -12,8 +14,47 @@ import type {
   WorkbenchLanguageServiceTextEdit,
 } from '@velaros/core/types'
 
+const DISPLAY_PART_KINDS: readonly WorkbenchLanguageServiceDisplayPartKind[] = [
+  'aliasName',
+  'className',
+  'enumName',
+  'fieldName',
+  'interfaceName',
+  'keyword',
+  'lineBreak',
+  'numericLiteral',
+  'stringLiteral',
+  'localName',
+  'methodName',
+  'moduleName',
+  'operator',
+  'parameterName',
+  'propertyName',
+  'punctuation',
+  'space',
+  'text',
+  'typeParameterName',
+  'enumMemberName',
+  'functionName',
+  'regularExpressionLiteral',
+  'link',
+  'linkName',
+  'linkText',
+]
+
 function displayPartsToText(parts: readonly ts.SymbolDisplayPart[] | undefined): string {
   return parts?.map((part) => part.text).join('') ?? ''
+}
+
+function mapDisplayParts(
+  parts: readonly ts.SymbolDisplayPart[] | undefined
+): readonly WorkbenchLanguageServiceDisplayPart[] {
+  return (
+    parts?.map((part) => ({
+      text: part.text,
+      kind: DISPLAY_PART_KINDS[part.kind] ?? 'text',
+    })) ?? []
+  )
 }
 
 function rangeFromTextSpan(
@@ -136,9 +177,14 @@ export function buildTypeScriptHoverResult({
   const documentation = displayPartsToText(quickInfo.documentation)
   if (!displayText && !documentation) return null
 
+  const displayParts = mapDisplayParts(quickInfo.displayParts)
+  const documentationParts = mapDisplayParts(quickInfo.documentation)
+
   return {
     displayText,
+    displayParts: displayParts.length > 0 ? displayParts : undefined,
     documentation: documentation || undefined,
+    documentationParts: documentationParts.length > 0 ? documentationParts : undefined,
     tags: quickInfo.tags?.map((tag) => displayPartsToText(tag.text)) ?? [],
   }
 }

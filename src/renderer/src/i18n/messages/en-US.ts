@@ -1494,8 +1494,6 @@ export const enUSMessages = {
   },
   workbench: {
     title: 'Workbench',
-    managerSubtitle:
-      'Choose one project directory to enter a locked workspace. The file tree, editor, and future AI runs stay attached to that project.',
     addProject: 'Add Project',
     addingProject: 'Choosing…',
     removeProject: 'Remove project',
@@ -1621,6 +1619,12 @@ export const enUSMessages = {
     closeUnmodifiedEditorTabs: 'Close unmodified files',
     showOpenEditorTabs: 'Show open files',
     editorTabActions: 'Tab actions',
+    editorFileErrorCount: '{count} errors',
+    editorFileWarningCount: '{count} warnings',
+    editorFileDiagnosticSummary: '{errorCount} errors, {warningCount} warnings',
+    editorFileDiagnosticPrevious: 'Previous problem',
+    editorFileDiagnosticNext: 'Next problem',
+    fileProblemCount: '{count} problems',
     openTab: 'Open tab',
     editorBreadcrumbs: 'Editor breadcrumbs',
     editorContextCompletion: 'Code completion',

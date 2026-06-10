@@ -1,5 +1,5 @@
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
-import { getFilePresentationKind } from '@velaros/ui/utils/filePresentation'
+import { getFilePresentationVariant } from '@velaros/ui/utils/filePresentation'
 import { type ReactElement } from 'react'
 import {
   CaretDownIcon,
@@ -166,7 +166,7 @@ function renderCommitPanelFileRow({
   openChangeFile: (item: WorkbenchGitChangeItem) => void
   rollbackSingleChange: (item: WorkbenchGitChangeItem) => void | Promise<void>
 }): ReactElement {
-  const fileKind = getFilePresentationKind({ fileName: item.fileName })
+  const fileKind = getFilePresentationVariant({ fileName: item.fileName })
   const isSelectedForCommit = selectedCommitPaths.has(item.path)
   const displayPath = getWorkbenchGitChangeDisplayPath(item)
 

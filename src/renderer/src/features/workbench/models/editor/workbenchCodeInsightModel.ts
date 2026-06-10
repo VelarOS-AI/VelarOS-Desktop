@@ -6,6 +6,7 @@ import {
   buildWorkbenchEditorProblems,
   type WorkbenchEditorProblemKind,
 } from '@/features/workbench/models/editor/workbenchEditorModel'
+import { isWorkbenchUnusedVariableDiagnosticCode } from '@/features/workbench/models/editor/workbenchCodeMirrorDiagnostics'
 import type { WorkbenchOpenEditorTab } from '@/features/workbench/types/workbenchTypes'
 
 export type WorkbenchProblemLocationKind = WorkbenchEditorProblemKind | 'command' | 'diagnostic'
@@ -23,11 +24,167 @@ export interface WorkbenchProblemLocation {
   column: number
   excerpt: string
   source: WorkbenchProblemLocationSource
+  /** TypeScript diagnostic code when available (e.g. 2552). */
+  code?: number
+  isUnused?: boolean
+  isSpelling?: boolean
+}
+
+export interface WorkbenchProblemFileGroup {
+  path: string
+  fileName: string
+  directoryPath: string
+  isActiveFile: boolean
+  problems: WorkbenchProblemLocation[]
 }
 
 const MAX_PROBLEM_LOCATIONS = 200
 const MAX_COMMAND_PROBLEM_LOCATIONS = 80
 const COMMAND_MESSAGE_LIMIT = 220
+
+export interface WorkbenchFileDiagnosticCounts {
+  errorCount: number
+  warningCount: number
+}
+
+export function countWorkbenchFileDiagnostics(
+  diagnostics: LooseOptional<readonly WorkbenchLanguageServiceDiagnostic[]>
+): WorkbenchFileDiagnosticCounts {
+  let errorCount = 0
+  let warningCount = 0
+
+  for (const diagnostic of diagnostics ?? []) {
+    if (diagnostic.severity === 'error') {
+      errorCount++
+      continue
+    }
+
+    if (diagnostic.severity === 'warning') {
+      warningCount++
+    }
+  }
+
+  return { errorCount, warningCount }
+}
+
+export function diagnosticCoversPosition(
+  diagnostic: WorkbenchLanguageServiceDiagnostic,
+  line: number,
+  column: number
+): boolean {
+  const { startLine, startColumn, endLine, endColumn } = diagnostic.range
+  if (line < startLine || line > endLine) return false
+  if (line === startLine && column < startColumn) return false
+  if (line === endLine && column >= endColumn) return false
+
+  return true
+}
+
+export function countWorkbenchDiagnosticsAtPosition(
+  diagnostics: LooseOptional<readonly WorkbenchLanguageServiceDiagnostic[]>,
+  line: number,
+  column: number
+): WorkbenchFileDiagnosticCounts {
+  let errorCount = 0
+  let warningCount = 0
+
+  for (const diagnostic of diagnostics ?? []) {
+    if (!diagnosticCoversPosition(diagnostic, line, column)) continue
+
+    if (diagnostic.severity === 'error') {
+      errorCount++
+      continue
+    }
+
+    if (diagnostic.severity === 'warning') {
+      warningCount++
+    }
+  }
+
+  return { errorCount, warningCount }
+}
+
+function compareWorkbenchDiagnosticPosition(
+  left: WorkbenchLanguageServiceDiagnostic,
+  right: WorkbenchLanguageServiceDiagnostic
+): number {
+  const leftRange = left.range
+  const rightRange = right.range
+
+  return (
+    leftRange.startLine - rightRange.startLine ||
+    leftRange.startColumn - rightRange.startColumn ||
+    leftRange.endLine - rightRange.endLine ||
+    leftRange.endColumn - rightRange.endColumn
+  )
+}
+
+export function sortWorkbenchFileDiagnostics(
+  diagnostics: LooseOptional<readonly WorkbenchLanguageServiceDiagnostic[]>
+): WorkbenchLanguageServiceDiagnostic[] {
+  return (diagnostics ?? [])
+    .filter((diagnostic) => diagnostic.severity === 'error' || diagnostic.severity === 'warning')
+    .sort(compareWorkbenchDiagnosticPosition)
+}
+
+export function findWorkbenchDiagnosticIndexAtPosition(
+  diagnostics: readonly WorkbenchLanguageServiceDiagnostic[],
+  line: number,
+  column: number
+): number {
+  for (let index = 0; index < diagnostics.length; index++) {
+    if (diagnosticCoversPosition(diagnostics[index], line, column)) {
+      return index
+    }
+  }
+
+  return -1
+}
+
+export function resolveWorkbenchDiagnosticNavigationIndex({
+  diagnostics,
+  activeIndex,
+  line,
+  column,
+  direction,
+}: {
+  diagnostics: readonly WorkbenchLanguageServiceDiagnostic[]
+  activeIndex: number
+  line: number
+  column: number
+  direction: 'next' | 'previous'
+}): number {
+  if (!diagnostics.length) return -1
+
+  if (activeIndex >= 0) {
+    const delta = direction === 'next' ? 1 : -1
+    return (activeIndex + delta + diagnostics.length) % diagnostics.length
+  }
+
+  if (direction === 'next') {
+    const nextIndex = diagnostics.findIndex(
+      (diagnostic) =>
+        diagnostic.range.startLine > line ||
+        (diagnostic.range.startLine === line && diagnostic.range.startColumn > column)
+    )
+
+    return nextIndex >= 0 ? nextIndex : 0
+  }
+
+  let previousIndex = -1
+
+  for (let index = 0; index < diagnostics.length; index++) {
+    const diagnostic = diagnostics[index]
+    if (
+      diagnostic.range.startLine < line ||
+      (diagnostic.range.startLine === line && diagnostic.range.startColumn < column)
+    ) {
+      previousIndex = index
+    }
+  }
+
+  return previousIndex >= 0 ? previousIndex : diagnostics.length - 1
+}
 
 const COMMAND_LOCATION_PATTERNS = [
   /^(?<path>(?:[A-Za-z]:)?[^:\n()]+?\.[A-Za-z0-9_.-]+)\((?<line>\d+),(?<column>\d+)\):\s*(?<message>.+)$/,
@@ -37,6 +194,74 @@ const COMMAND_LOCATION_PATTERNS = [
 
 function fileNameFromPath(path: string): string {
   return path.split('/').findLast((value) => !!value) ?? path
+}
+
+function normalizeWorkbenchPath(path: string): string {
+  return path.replace(/\\/g, '/').replace(/^\.\/+/, '')
+}
+
+export function buildWorkbenchDiagnosticProblemId(
+  path: string,
+  diagnostic: WorkbenchLanguageServiceDiagnostic
+): string {
+  return `diagnostic:${path}:${diagnostic.range.startLine}:${diagnostic.range.startColumn}:${diagnostic.message}`
+}
+
+export function formatWorkbenchProblemDisplayMessage(problem: WorkbenchProblemLocation): string {
+  const message = problem.excerpt.trim()
+  if (problem.code == null) return message
+
+  const codePrefix = `TS${problem.code}:`
+  if (message.startsWith(codePrefix)) return message
+
+  return `${codePrefix} ${message}`
+}
+
+export function buildWorkbenchProblemDirectoryPath(
+  path: string,
+  projectRoot: LooseOptional<string>
+): string {
+  const normalizedPath = normalizeWorkbenchPath(path)
+  const normalizedRoot = projectRoot ? normalizeWorkbenchPath(projectRoot).replace(/\/+$/g, '') : ''
+
+  let relativePath = normalizedPath
+  if (normalizedRoot && normalizedPath.startsWith(`${normalizedRoot}/`)) {
+    relativePath = normalizedPath.slice(normalizedRoot.length + 1)
+  }
+
+  const slashIndex = relativePath.lastIndexOf('/')
+  if (slashIndex <= 0) return ''
+
+  return relativePath.slice(0, slashIndex)
+}
+
+export function groupWorkbenchProblemsByFile(
+  problems: readonly WorkbenchProblemLocation[],
+  projectRoot: LooseOptional<string>
+): WorkbenchProblemFileGroup[] {
+  const groups = new Map<string, WorkbenchProblemFileGroup>()
+
+  for (const problem of problems) {
+    const existing = groups.get(problem.path)
+    if (existing) {
+      existing.problems.push(problem)
+      continue
+    }
+
+    groups.set(problem.path, {
+      path: problem.path,
+      fileName: problem.fileName,
+      directoryPath: buildWorkbenchProblemDirectoryPath(problem.path, projectRoot),
+      isActiveFile: problem.isActiveFile,
+      problems: [problem],
+    })
+  }
+
+  return [...groups.values()].sort((left, right) => {
+    if (left.isActiveFile !== right.isActiveFile) return left.isActiveFile ? -1 : 1
+
+    return left.path.localeCompare(right.path)
+  })
 }
 
 function truncate(value: string, limit: number): string {
@@ -156,10 +381,11 @@ function severityRank(severity: WorkbenchProblemLocationSeverity): number {
 }
 
 function mapLanguageServiceDiagnosticSeverity(
-  severity: WorkbenchLanguageServiceDiagnostic['severity']
+  diagnostic: Pick<WorkbenchLanguageServiceDiagnostic, 'severity' | 'code'>
 ): WorkbenchProblemLocationSeverity {
-  if (severity === 'error') return 'error'
-  if (severity === 'warning') return 'warning'
+  if (isWorkbenchUnusedVariableDiagnosticCode(diagnostic.code)) return 'warning'
+  if (diagnostic.severity === 'error') return 'error'
+  if (diagnostic.severity === 'warning') return 'warning'
   return 'hint'
 }
 
@@ -175,9 +401,9 @@ function buildLanguageServiceProblemLocations({
   for (const [path, diagnostics] of diagnosticsByPath) {
     for (const diagnostic of diagnostics) {
       locations.push({
-        id: `diagnostic:${path}:${diagnostic.range.startLine}:${diagnostic.range.startColumn}:${diagnostic.message}`,
+        id: buildWorkbenchDiagnosticProblemId(path, diagnostic),
         kind: 'diagnostic',
-        severity: mapLanguageServiceDiagnosticSeverity(diagnostic.severity),
+        severity: mapLanguageServiceDiagnosticSeverity(diagnostic),
         path,
         fileName: fileNameFromPath(path),
         isActiveFile: path === selectedFilePath,
@@ -185,6 +411,9 @@ function buildLanguageServiceProblemLocations({
         column: diagnostic.range.startColumn,
         excerpt: truncate(diagnostic.message, COMMAND_MESSAGE_LIMIT),
         source: 'editor',
+        code: diagnostic.code,
+        isUnused: isWorkbenchUnusedVariableDiagnosticCode(diagnostic.code),
+        isSpelling: diagnostic.source === 'spellcheck',
       })
     }
   }

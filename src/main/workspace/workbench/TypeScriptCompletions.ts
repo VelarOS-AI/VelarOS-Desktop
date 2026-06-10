@@ -179,7 +179,8 @@ export function buildTypeScriptCompletionItems({
     items.push({
       label: entry.name,
       kind: mapTypeScriptCompletionKind(entry.kind),
-      detail: buildCompletionDetail(entry) ?? entry.labelDetails?.description,
+      detail: entry.labelDetails?.detail ?? buildCompletionDetail(entry),
+      returnType: entry.labelDetails?.description,
       documentation,
       insertText,
       sortText: entry.sortText,

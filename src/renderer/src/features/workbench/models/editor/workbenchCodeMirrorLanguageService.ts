@@ -1,5 +1,10 @@
 import type { Completion, CompletionContext } from '@codemirror/autocomplete'
 import { pickedCompletion } from '@codemirror/autocomplete'
+
+import {
+  WORKBENCH_COMPLETION_RETURN_TYPE,
+  type WorkbenchCompletionPresentation,
+} from '@/features/workbench/models/editor/workbenchCodeMirrorCompletionPresentation'
 import type { EditorState, TransactionSpec } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 
@@ -236,10 +241,11 @@ export function mapWorkbenchLanguageServiceCompletionToCodeMirror({
   item: WorkbenchLanguageServiceCompletionItem
 }): Completion {
   const insertText = item.insertText ?? item.label
-  const completion: Completion = {
+  const completion: WorkbenchCompletionPresentation = {
     label: item.label,
     type: mapLanguageServiceCompletionType(item.kind, path),
     detail: item.detail,
+    [WORKBENCH_COMPLETION_RETURN_TYPE]: item.returnType,
     sortText: item.sortText,
     boost: item.sortText?.startsWith('0') ? 2 : item.sortText?.startsWith('1') ? 1 : 0,
     info: item.documentation,

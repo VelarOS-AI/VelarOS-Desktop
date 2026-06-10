@@ -16,6 +16,7 @@ import {
   TerminalWindowIcon,
   WarningCircleIcon,
 } from '@phosphor-icons/react'
+import type { WorkbenchLanguageServiceDiagnostic } from '@velaros/core/types'
 import { StyleUtils } from '@utils/style/style.utils'
 
 import { WorkbenchChatPanel } from '@/features/workbench/components/chat/WorkbenchChatPanel'
@@ -36,6 +37,7 @@ import { useWorkbenchPageContext } from '@/features/workbench/WorkbenchPageModel
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 const cx = StyleUtils.bindCx(styles)
+const EMPTY_FILE_DIAGNOSTICS: readonly WorkbenchLanguageServiceDiagnostic[] = []
 
 export function StandaloneWorkbenchPagePresentation(): ReactElement {
   const {
@@ -78,7 +80,9 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
     setCodeGraphOpen,
   } = dialogs
   const {
-    runAndRefreshGit,
+    runTreeMutation,
+    refreshGitPanel,
+    refreshGitSnapshot,
     refreshProjectAndGit,
     handleRepositoryChanged,
     handleWorkbenchChatFileChangeOpen,
@@ -227,9 +231,10 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
                   }}
                   git={{
                     sessionId: gitState.sessionId,
-                    refreshKey: gitState.topRefreshKey,
+                    summary: gitState.topBarSummary,
+                    onRefresh: refreshGitPanel,
                     gitSshKeyPath: effectiveGitSshKeyPath,
-                    hasRepository: !!gitState.summary?.repository,
+                    hasRepository: gitState.hasGitRepository,
                     hasUnsavedOpenTabs: workbench.hasUnsavedOpenTabs,
                     variant: 'branch-menu-actions',
                     layout: 'pill',
@@ -238,13 +243,13 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
                   handlers={{
                     onSelectEntryPath: workbench.selectEntryPath,
                     onCreateEntry: (type, parentEntry, name) =>
-                      runAndRefreshGit(() => workbench.createTreeEntry(type, parentEntry, name)),
+                      runTreeMutation(() => workbench.createTreeEntry(type, parentEntry, name)),
                     onRenameEntry: (entry, name) =>
-                      runAndRefreshGit(() => workbench.renameTreeEntry(entry, name)),
+                      runTreeMutation(() => workbench.renameTreeEntry(entry, name)),
                     onDeleteEntries: (entries) =>
-                      runAndRefreshGit(() => workbench.deleteTreeEntries(entries)),
+                      runTreeMutation(() => workbench.deleteTreeEntries(entries)),
                     onMoveEntries: (entries, parentEntry, _index) =>
-                      runAndRefreshGit(() => workbench.moveTreeEntries(entries, parentEntry)),
+                      runTreeMutation(() => workbench.moveTreeEntries(entries, parentEntry)),
                     onSearchQueryChange: workbench.setSearchQuery,
                     onResetSearch: workbench.resetSearch,
                     onRefreshProject: () => void refreshProjectAndGit(),
@@ -267,7 +272,7 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
                     isLoading: gitState.isLoading,
                     error: gitState.error,
                     selectedFilePath: workbench.selectedFilePath,
-                    onRefresh: gitState.refresh,
+                    onRefresh: refreshGitPanel,
                   }}
                   onOpenDiff={editorNavigation.openDiff}
                   onOpenFile={(path) => void editorNavigation.selectFile(path)}
@@ -288,9 +293,10 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
             <EditorPanel
               chrome={{
                 gitSessionId: gitState.sessionId,
-                gitRefreshKey: gitState.topRefreshKey,
+                gitSummary: gitState.topBarSummary,
+                onGitRefresh: refreshGitPanel,
                 gitSshKeyPath: effectiveGitSshKeyPath,
-                hasGitRepository: !!gitState.summary?.repository,
+                hasGitRepository: gitState.hasGitRepository,
                 hasUnsavedOpenTabs: workbench.hasUnsavedOpenTabs,
                 onRepositoryChanged: handleRepositoryChanged,
                 onOpenGitBottomTool: () => surface.openBottomTool('git'),
@@ -324,6 +330,13 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
                 isSavingFile: workbench.isSavingFile,
               }}
               gitDecorations={gitState.decorations}
+              selectedFileDiagnostics={
+                workbench.selectedFilePath
+                  ? (workbench.languageServiceInsights.diagnosticsByPath.get(
+                      workbench.selectedFilePath
+                    ) ?? EMPTY_FILE_DIAGNOSTICS)
+                  : EMPTY_FILE_DIAGNOSTICS
+              }
               tabs={{
                 onSelectOpenFile: (path) => void editorNavigation.selectFile(path),
                 onCloseOpenFile: workbench.closeOpenFile,
@@ -357,8 +370,8 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
               }}
               workspace={{
                 onRevertSelectedFile: workbench.revertSelectedFile,
-                onSaveSelectedFile: () => void runAndRefreshGit(workbench.saveSelectedFile),
-                onSaveAllOpenFiles: () => void runAndRefreshGit(workbench.saveAllOpenFiles),
+                onSaveSelectedFile: () => void workbench.saveSelectedFile(),
+                onSaveAllOpenFiles: () => void workbench.saveAllOpenFiles(),
                 onResolveExternalFileConflict: (resolution) =>
                   void workbench.resolveSelectedExternalFileConflict(resolution),
                 onEditorContentChange: workbench.setEditorContent,
@@ -375,6 +388,7 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
                 onToggleGitTool: () => surface.openBottomTool('git'),
                 onToggleProblems: () => surface.openBottomTool('problems'),
                 onCursorPositionChange: editorNavigation.setCursorPosition,
+                onActiveProblemIdChange: editorNavigation.setActiveProblemId,
                 navigationRequest: editorNavigation.navigationRequest,
               }}
             />
@@ -465,7 +479,7 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
                     isLoading: gitState.isLoading,
                     error: gitState.error,
                     selectedFilePath: workbench.selectedFilePath,
-                    onRefresh: gitState.refresh,
+                    onRefresh: refreshGitPanel,
                     onRepositoryChanged: handleRepositoryChanged,
                   }}
                   onOpenFile={(path) => void editorNavigation.selectFile(path)}
@@ -475,6 +489,11 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
                 <CodeInsightPanel
                   mode="problems"
                   hideHeader
+                  projectRoot={workbench.activeProject.rootPath}
+                  activeProblemId={editorNavigation.activeProblemId}
+                  onActiveProblemChange={(problem) =>
+                    editorNavigation.setActiveProblemId(problem.id)
+                  }
                   workbenchSelection={{
                     selectedEntry: workbench.selectedEntry,
                     selectedFilePath: workbench.selectedFilePath,

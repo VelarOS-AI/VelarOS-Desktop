@@ -23,7 +23,7 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 
-import type { WorkbenchDirectoryEntry, WorkbenchSearchEntriesResult } from '@velaros/core/types'
+import type { SystemWorkspaceGitSummary, WorkbenchDirectoryEntry, WorkbenchSearchEntriesResult } from '@velaros/core/types'
 import {
   WorkspaceGitCommitControl,
   type WorkspaceGitCommitControlLayout,
@@ -96,7 +96,8 @@ export interface WorkbenchFilePanelHandlersProps {
 
 export interface WorkbenchFilePanelGitControlProps {
   sessionId: string
-  refreshKey: string
+  summary: Nullable<SystemWorkspaceGitSummary>
+  onRefresh: () => Promise<void>
   gitSshKeyPath?: string
   hasRepository: boolean
   hasUnsavedOpenTabs: boolean
@@ -300,7 +301,8 @@ export function FilePanel({
           <div className={styles.filePanelGitControl}>
             <WorkspaceGitCommitControl
               sessionId={git.sessionId}
-              refreshKey={git.refreshKey}
+              summary={git.summary}
+              onRefresh={git.onRefresh}
               gitSshKeyPath={git.gitSshKeyPath}
               disabled={git.hasUnsavedOpenTabs}
               layout={git.layout ?? 'segmented'}

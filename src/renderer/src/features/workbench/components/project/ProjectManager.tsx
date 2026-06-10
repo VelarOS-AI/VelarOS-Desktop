@@ -36,9 +36,6 @@ export function ProjectManager({
             <Title level={3} className={styles.pageTitle}>
               {t('workbench.title')}
             </Title>
-            <Paragraph tone="secondary" spacing="none" className={styles.pageSubtitle}>
-              {t('workbench.managerSubtitle')}
-            </Paragraph>
           </div>
           <Button onClick={onAddProject} disabled={isPicking}>
             <PlusIcon size={16} />

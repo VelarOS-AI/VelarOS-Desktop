@@ -17,7 +17,8 @@ interface UseWorkbenchChatChangePreviewOptions {
   changeItems: WorkbenchGitChangeItem[]
   enabled: boolean
   onOpenDiff: (item: WorkbenchGitChangeItem) => void
-  onRefreshWorkspaceAndGit: () => Promise<void>
+  onRefreshWorkspace: () => Promise<void>
+  onRefreshGit: () => Promise<void>
   session: ChatSession
 }
 
@@ -83,12 +84,14 @@ export function useWorkbenchChatChangePreview({
   changeItems,
   enabled,
   onOpenDiff,
-  onRefreshWorkspaceAndGit,
+  onRefreshWorkspace,
+  onRefreshGit,
   session,
 }: UseWorkbenchChatChangePreviewOptions): WorkbenchChatChangePreviewState {
   const activeDiffItemLatest = useLatest(activeDiffItem)
   const onOpenDiffLatest = useLatest(onOpenDiff)
-  const onRefreshWorkspaceAndGitLatest = useLatest(onRefreshWorkspaceAndGit)
+  const onRefreshWorkspaceLatest = useLatest(onRefreshWorkspace)
+  const onRefreshGitLatest = useLatest(onRefreshGit)
   const handledWorkspaceRefreshKeyRef = useRef<string>(null)
   const handledFinishedRunKeyRef = useRef<string>(null)
   const handledAutoOpenKeyRef = useRef<string>(null)
@@ -172,8 +175,8 @@ export function useWorkbenchChatChangePreview({
     if (handledWorkspaceRefreshKeyRef.current === refreshKey) return
 
     handledWorkspaceRefreshKeyRef.current = refreshKey
-    void onRefreshWorkspaceAndGitLatest.current()
-  }, [enabled, onRefreshWorkspaceAndGitLatest, session.id, session.kind, session.workspaceVersion])
+    void onRefreshWorkspaceLatest.current()
+  }, [enabled, onRefreshWorkspaceLatest, session.id, session.kind, session.workspaceVersion])
 
   useEffect(() => {
     if (!enabled || session.kind !== 'chat' || !session.runtime.lastRunFinishedAt) return
@@ -184,10 +187,12 @@ export function useWorkbenchChatChangePreview({
     if (handledFinishedRunKeyRef.current === finishedRunKey) return
 
     handledFinishedRunKeyRef.current = finishedRunKey
-    void onRefreshWorkspaceAndGitLatest.current()
+    void onRefreshWorkspaceLatest.current()
+    void onRefreshGitLatest.current()
   }, [
     enabled,
-    onRefreshWorkspaceAndGitLatest,
+    onRefreshGitLatest,
+    onRefreshWorkspaceLatest,
     session.id,
     session.kind,
     session.runtime.lastRunFinishedAt,

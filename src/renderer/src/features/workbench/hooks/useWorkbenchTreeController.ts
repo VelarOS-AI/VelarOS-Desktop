@@ -120,6 +120,27 @@ export function useWorkbenchTreeController({ activeProject }: UseWorkbenchTreeCo
     await Promise.all(loadedPaths.map((path) => loadDirectory(activeProject, path)))
   })
 
+  const restoreExpandedPaths = useMemoizedFn(async (paths: readonly string[]): Promise<void> => {
+    if (!activeProject) return
+
+    const normalized = new Set<string>([ROOT_PATH])
+    for (const path of paths) {
+      const trimmed = path.trim()
+      if (!trimmed) continue
+      normalized.add(trimmed)
+    }
+
+    setExpandedPaths(normalized)
+
+    const sortedPaths = [...normalized].sort(
+      (left, right) => left.split('/').length - right.split('/').length
+    )
+
+    for (const path of sortedPaths) {
+      await loadDirectory(activeProject, path)
+    }
+  })
+
   const toggleDirectory = useMemoizedFn(async (path: string): Promise<void> => {
     if (!activeProject) return
 
@@ -242,6 +263,7 @@ export function useWorkbenchTreeController({ activeProject }: UseWorkbenchTreeCo
     loadRootDirectory,
     refreshRootDirectory,
     refreshLoadedDirectories,
+    restoreExpandedPaths,
     toggleDirectory,
     setDirectoryOpen,
     openDirectory,

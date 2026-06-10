@@ -46,19 +46,31 @@ class GitLineStats {
    * 正常仓库使用 `diff HEAD`；如果还没有 HEAD（初始仓库），就合并 staged 和 working diff。
    */
   private async getTrackedLineStats(): Promise<WorkspaceGitLineStats> {
-    try {
-      const output = await this.gitCommandRunner.runGit(['diff', '--numstat', 'HEAD', '--'])
-      return this.gitParser.createLineStatsResult(output)
-    } catch (error) {
-      this.log.debug('对比已跟踪文件与 HEAD 失败，回退到初始仓库 diff', {
-        error,
-      })
-      const [cachedOutput, workingOutput] = await Promise.all([
-        this.gitCommandRunner.runGit(['diff', '--cached', '--numstat', '--']),
-        this.gitCommandRunner.runGit(['diff', '--numstat', '--']),
-      ])
-      return this.gitParser.createLineStatsResult(`${cachedOutput}\n${workingOutput}`)
+    if (!(await this.hasHeadCommit())) {
+      return this.getInitialRepositoryTrackedLineStats()
     }
+
+    const output = await this.gitCommandRunner.runGit(['diff', '--numstat', 'HEAD', '--'])
+    return this.gitParser.createLineStatsResult(output)
+  }
+
+  /** 尚未产生任何提交时，HEAD 不存在；先探测再决定是否走初始仓库 diff。 */
+  private async hasHeadCommit(): Promise<boolean> {
+    try {
+      await this.gitCommandRunner.runGit(['rev-parse', '--verify', 'HEAD'])
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  /** 无 HEAD 的初始仓库：合并暂存区与工作区 diff，避免对无效 revision 反复报错。 */
+  private async getInitialRepositoryTrackedLineStats(): Promise<WorkspaceGitLineStats> {
+    const [cachedOutput, workingOutput] = await Promise.all([
+      this.gitCommandRunner.runGit(['diff', '--cached', '--numstat', '--']),
+      this.gitCommandRunner.runGit(['diff', '--numstat', '--']),
+    ])
+    return this.gitParser.createLineStatsResult(`${cachedOutput}\n${workingOutput}`)
   }
 
   /** 统计未跟踪文件；git ls-files -z 用 NUL 分隔，能安全处理带空格路径。 */

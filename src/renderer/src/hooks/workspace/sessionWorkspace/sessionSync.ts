@@ -25,13 +25,13 @@ export function persistSessionWorkspaceOverview(
   overview: SystemOverview,
   navigationHistory?: LooseOptional<BrowserNavigationHistoryRestore>
 ): PersistedSessionWorkspace {
-  const workspace = toPersistedSessionWorkspace(
-    overview,
-    loadPersistedSessionWorkspace(sessionId),
-    navigationHistory
-  )
+  const previous = loadPersistedSessionWorkspace(sessionId)
+  const workspace = toPersistedSessionWorkspace(overview, previous, navigationHistory)
+  const workspaceChanged = JSON.stringify(previous) !== JSON.stringify(workspace)
   persistSessionWorkspace(sessionId, workspace)
-  notifySessionWorkspaceChanged(sessionId, overview)
+  if (workspaceChanged) {
+    notifySessionWorkspaceChanged(sessionId, overview)
+  }
   return workspace
 }
 

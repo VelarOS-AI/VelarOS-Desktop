@@ -1,5 +1,6 @@
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import type { Extension } from '@codemirror/state'
+import { EditorView } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 
 import type { WorkbenchThemeId } from '@/features/workbench/models/settings/workbenchPreferences'
@@ -7,7 +8,7 @@ import type { WorkbenchThemeId } from '@/features/workbench/models/settings/work
 const riderLightHighlightStyle = HighlightStyle.define([
   {
     tag: [tags.keyword, tags.controlKeyword, tags.definitionKeyword, tags.moduleKeyword],
-    color: '#000080',
+    color: '#0033b3',
   },
   {
     tag: [tags.operatorKeyword, tags.operator, tags.derefOperator, tags.arithmeticOperator],
@@ -15,24 +16,24 @@ const riderLightHighlightStyle = HighlightStyle.define([
   },
   {
     tag: [tags.string, tags.docString, tags.character, tags.attributeValue],
-    color: '#008000',
-  },
-  {
-    tag: [tags.escape, tags.regexp],
     color: '#067d17',
   },
   {
+    tag: [tags.escape, tags.regexp],
+    color: '#055f12',
+  },
+  {
     tag: [tags.number, tags.integer, tags.float, tags.bool, tags.null, tags.atom],
-    color: '#0000ff',
+    color: '#1750eb',
   },
   {
     tag: [tags.comment, tags.lineComment, tags.blockComment, tags.docComment],
-    color: '#808080',
+    color: '#707070',
     fontStyle: 'italic',
   },
   {
     tag: [tags.function(tags.variableName), tags.function(tags.propertyName)],
-    color: '#7a7a43',
+    color: '#795e26',
   },
   {
     tag: [
@@ -42,11 +43,11 @@ const riderLightHighlightStyle = HighlightStyle.define([
       tags.namespace,
       tags.definition(tags.typeName),
     ],
-    color: '#20999d',
+    color: '#007070',
   },
   {
     tag: [tags.propertyName, tags.attributeName],
-    color: '#660e7a',
+    color: '#871094',
   },
   {
     tag: [tags.variableName, tags.name, tags.self],
@@ -58,12 +59,12 @@ const riderLightHighlightStyle = HighlightStyle.define([
   },
   {
     tag: [tags.heading, tags.strong],
-    color: '#000080',
+    color: '#0033b3',
     fontWeight: '600',
   },
   {
     tag: [tags.link, tags.url],
-    color: '#287bde',
+    color: '#2456b3',
     textDecoration: 'underline',
   },
   {
@@ -145,6 +146,72 @@ const riderDarkHighlightStyle = HighlightStyle.define([
 ])
 
 const workbenchCodeMirrorDarculaTheme: Extension = syntaxHighlighting(riderDarkHighlightStyle)
+
+export const workbenchCodeMirrorLintTheme: Extension = EditorView.theme(
+  {
+    '.cm-lintRange': {
+      backgroundImage: 'none',
+      paddingBottom: '0',
+      textUnderlineOffset: '2px',
+    },
+    '.cm-lintRange-error': {
+      textDecoration: 'underline wavy var(--workbench-editor-diagnostic-error-underline)',
+    },
+    '.cm-lintRange-warning': {
+      textDecoration: 'underline wavy var(--workbench-editor-diagnostic-warning-underline)',
+    },
+    '.cm-lintRange-info': {
+      textDecoration: 'underline wavy var(--workbench-editor-diagnostic-hint-underline)',
+    },
+    '.cm-lintRange-hint': {
+      textDecoration: 'underline wavy var(--workbench-editor-diagnostic-hint-underline)',
+    },
+    '.cm-lintRange.cm-workbenchUnusedVariable': {
+      textDecoration: 'none',
+      backgroundImage: 'none',
+    },
+    '.cm-lintRange.cm-workbenchErrorIdentifier': {
+      textDecoration: 'underline wavy var(--workbench-editor-diagnostic-error-underline)',
+      backgroundImage: 'none',
+    },
+    '.cm-lintRange.cm-workbenchErrorIdentifier, .cm-lintRange.cm-workbenchErrorIdentifier *': {
+      color: 'var(--workbench-editor-diagnostic-error-fg, #8b0000) !important',
+    },
+    '.cm-line .cm-workbenchErrorIdentifier, .cm-line .cm-workbenchErrorIdentifier *': {
+      color: 'var(--workbench-editor-diagnostic-error-fg, #8b0000) !important',
+      textDecoration: 'underline wavy var(--workbench-editor-diagnostic-error-underline)',
+    },
+    '.cm-lintRange.cm-workbenchUnusedVariable, .cm-lintRange.cm-workbenchUnusedVariable *': {
+      color: 'var(--workbench-editor-unused-fg, #6e7681) !important',
+      textDecoration: 'none !important',
+    },
+    '.cm-line .cm-workbenchUnusedVariable, .cm-line .cm-workbenchUnusedVariable *': {
+      color: 'var(--workbench-editor-unused-fg, #6e7681) !important',
+      textDecoration: 'none !important',
+    },
+    '.cm-lintRange.cm-workbenchSpelling': {
+      textDecoration: 'underline wavy var(--workbench-editor-diagnostic-hint-underline)',
+    },
+  },
+  { dark: false }
+)
+
+export const workbenchCodeMirrorSelectionMatchTheme: Extension = EditorView.theme(
+  {
+    '.cm-selectionMatch': {
+      backgroundColor: 'var(--workbench-editor-occurrence-match)',
+      borderRadius: '2px',
+    },
+    '.cm-selectionMatch-main': {
+      backgroundColor: 'var(--workbench-editor-occurrence-match-active)',
+      borderRadius: '2px',
+    },
+    '.cm-searchMatch .cm-selectionMatch': {
+      backgroundColor: 'transparent',
+    },
+  },
+  { dark: false }
+)
 
 export function getWorkbenchCodeMirrorTheme(theme: WorkbenchThemeId): Extension {
   return theme === 'darcula' ? workbenchCodeMirrorDarculaTheme : workbenchCodeMirrorRiderTheme

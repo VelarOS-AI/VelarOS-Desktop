@@ -27,17 +27,15 @@ import {
 } from '@codemirror/commands'
 import {
   bracketMatching,
-  defaultHighlightStyle,
   foldEffect,
   foldGutter,
   foldKeymap,
   indentOnInput,
   indentUnit,
-  syntaxHighlighting,
   unfoldAll,
 } from '@codemirror/language'
-import { linter, lintGutter, lintKeymap, type Diagnostic } from '@codemirror/lint'
-import { highlightSelectionMatches, searchKeymap, selectNextOccurrence } from '@codemirror/search'
+import { linter, lintKeymap, type Diagnostic } from '@codemirror/lint'
+import { searchKeymap, selectNextOccurrence } from '@codemirror/search'
 import type { Extension } from '@codemirror/state'
 import {
   Annotation,
@@ -57,7 +55,6 @@ import {
   highlightActiveLineGutter,
   highlightSpecialChars,
   keymap,
-  lineNumbers,
   rectangularSelection,
   tooltips,
   ViewPlugin,
@@ -68,15 +65,17 @@ import { useLatest, useTimerScope } from '@hooks/generic'
 import { useDismissOnWindowInteract } from '@hooks/ui/useDismissOnWindowInteract'
 import { buildWorkbenchCodeMirrorCompletionResult } from '@/features/workbench/models/editor/workbenchCodeMirrorCompletions'
 import {
+  buildWorkbenchEditorHoverDom,
+  collectDiagnosticsAtPosition,
   createWorkbenchDocumentHighlightsExtension,
   createWorkbenchLanguageServiceHoverTooltip,
   createWorkbenchSignatureHelpExtension,
   findWorkbenchLanguageServiceReferences,
+  workbenchSelectionMatchHighlight,
 } from '@/features/workbench/models/editor/workbenchCodeMirrorLanguageFeatures'
 import {
   applyWorkbenchLanguageServiceEditsToContent,
   buildWorkbenchLanguageServiceRequestBase,
-  diagnosticToCodeMirrorLintRange,
   languageServiceRangeToOffsets,
   mergeWorkbenchLanguageServiceCompletions,
   usesWorkbenchBuiltinLanguageService,
@@ -85,7 +84,21 @@ import {
 } from '@/features/workbench/models/editor/workbenchCodeMirrorLanguageService'
 import { resolveWorkbenchCodeMirrorLanguage } from '@/features/workbench/models/editor/workbenchCodeMirrorLanguage'
 import { getWorkbenchCodeMirrorAutocompleteTheme } from '@/features/workbench/models/editor/workbenchCodeMirrorAutocompleteTheme'
-import { getWorkbenchCodeMirrorTheme } from '@/features/workbench/models/editor/workbenchCodeMirrorTheme'
+import {
+  workbenchCompletionAddToOptions,
+  workbenchCompletionOptionClass,
+} from '@/features/workbench/models/editor/workbenchCodeMirrorCompletionPresentation'
+import {
+  buildWorkbenchIdentifierSpellDiagnostics,
+  createWorkbenchDiagnosticForegroundExtension,
+  mapWorkbenchDiagnosticToCodeMirror,
+} from '@/features/workbench/models/editor/workbenchCodeMirrorDiagnostics'
+import { workbenchLineNumbersExtension } from '@/features/workbench/models/editor/workbenchCodeMirrorLineNumberSelection'
+import {
+  getWorkbenchCodeMirrorTheme,
+  workbenchCodeMirrorLintTheme,
+  workbenchCodeMirrorSelectionMatchTheme,
+} from '@/features/workbench/models/editor/workbenchCodeMirrorTheme'
 import { getWorkbenchEditorLineCount } from '@/features/workbench/models/editor/workbenchEditorModel'
 import { buildWorkbenchIdeaIndentGuideColumns } from '@/features/workbench/models/editor/workbenchIndentGuides'
 import {
@@ -175,7 +188,7 @@ const workbenchFoldGutter = foldGutter({
 
 /** 对齐基础编辑器配置，同时替换折叠栏并保持扩展顺序稳定。 */
 const workbenchCodeMirrorBaseExtensions: Extension[] = [
-  lineNumbers(),
+  workbenchLineNumbersExtension,
   highlightActiveLineGutter(),
   highlightSpecialChars(),
   history(),
@@ -184,7 +197,6 @@ const workbenchCodeMirrorBaseExtensions: Extension[] = [
   dropCursor(),
   EditorState.allowMultipleSelections.of(true),
   indentOnInput(),
-  syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
   bracketMatching(),
   closeBrackets(),
   autocompletion({
@@ -194,11 +206,14 @@ const workbenchCodeMirrorBaseExtensions: Extension[] = [
     icons: true,
     defaultKeymap: true,
     selectOnOpen: true,
+    optionClass: workbenchCompletionOptionClass,
+    addToOptions: workbenchCompletionAddToOptions,
   }),
   rectangularSelection(),
   crosshairCursor(),
   highlightActiveLine(),
-  highlightSelectionMatches(),
+  workbenchSelectionMatchHighlight,
+  workbenchCodeMirrorSelectionMatchTheme,
   keymap.of([
     ...closeBracketsKeymap,
     ...defaultKeymap,
@@ -220,6 +235,17 @@ const workbenchEditorChromeTheme = EditorView.theme(
     '.cm-foldGutter .cm-gutterElement': {
       width: '18px',
       minWidth: '18px',
+    },
+    '.cm-tooltip': {
+      backgroundColor: 'var(--workbench-editor-tooltip-bg, #ffffff)',
+      border: '1px solid var(--workbench-editor-gutter-border, #d0d7e2)',
+      borderRadius: '8px',
+      boxShadow: '0 12px 28px rgba(15, 23, 42, 0.14)',
+      overflow: 'hidden',
+    },
+    '.cm-tooltip-hover, .cm-tooltip.cm-tooltip-hover': {
+      maxHeight: 'min(420px, 50vh)',
+      backgroundColor: 'var(--workbench-editor-tooltip-bg, #ffffff)',
     },
   },
   { dark: false }
@@ -384,28 +410,6 @@ function buildIdentifierSelectionRanges(
   return ranges
 }
 
-function buildSymbolHoverDom({
-  word,
-  target,
-}: {
-  word: string
-  target: { path: string; line: number; column: number }
-}): HTMLElement {
-  const wrapper = document.createElement('div')
-  wrapper.className = styles.editorSymbolTooltip
-
-  const title = document.createElement('div')
-  title.className = styles.editorSymbolTooltipTitle
-  title.textContent = word
-
-  const location = document.createElement('div')
-  location.className = styles.editorSymbolTooltipLocation
-  location.textContent = `${target.path}:${target.line}:${target.column}`
-
-  wrapper.append(title, location)
-  return wrapper
-}
-
 function emitCursorPosition(
   view: EditorView,
   callback: CodeMirrorEditorProps['onCursorPositionChange']
@@ -553,16 +557,18 @@ function createWorkbenchLanguageServiceLinter({
       })
       if (generation !== requestGeneration || !result.ok) return []
 
-      return result.data.diagnostics
-        .filter((diagnostic) => diagnostic.path === path)
-        .map((diagnostic) => diagnosticToCodeMirrorLintRange(view.state, diagnostic))
-        .filter((diagnostic): diagnostic is NonNullable<typeof diagnostic> => isPresent(diagnostic))
-        .map((diagnostic) => ({
-          from: diagnostic.from,
-          to: diagnostic.to,
-          severity: diagnostic.severity,
-          message: diagnostic.message,
-        }))
+      const content = view.state.doc.toString()
+      const languageServiceDiagnostics = result.data.diagnostics.filter(
+        (diagnostic) => diagnostic.path === path
+      )
+      const spellDiagnostics =
+        path && usesWorkbenchTypeScriptLanguageService(path)
+          ? buildWorkbenchIdentifierSpellDiagnostics(content, path, languageServiceDiagnostics)
+          : []
+
+      return [...languageServiceDiagnostics, ...spellDiagnostics]
+        .map((diagnostic) => mapWorkbenchDiagnosticToCodeMirror(view.state, diagnostic))
+        .filter((diagnostic): diagnostic is Diagnostic => isPresent(diagnostic))
     },
     { delay: 1400 }
   )
@@ -716,6 +722,10 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       () => createWorkbenchLanguageServiceLinter({ projectRoot, path, language, openTabs }),
       [language, openTabs, path, projectRoot]
     )
+    const diagnosticForegroundExtension = useMemo(
+      () => createWorkbenchDiagnosticForegroundExtension(),
+      []
+    )
     const autocompleteTheme = useMemo(
       () => getWorkbenchCodeMirrorAutocompleteTheme(workbenchTheme),
       [workbenchTheme]
@@ -753,16 +763,28 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
     const languageServiceExtensions = useMemo(
       () => [
         createWorkbenchLanguageServiceHoverTooltip(languageServiceContext, (view, position) => {
+          const diagnosticRange = collectDiagnosticsAtPosition(view, position)
           const word = getIdentifierAt(view.state, position)
           const target = getDefinitionTarget(word)
-          if (!word || !target) return null
+          if (!diagnosticRange && (!word || !target)) return null
 
           return {
-            pos: word.from,
-            end: word.to,
+            pos: diagnosticRange?.from ?? word!.from,
+            end: diagnosticRange?.to ?? word!.to,
             above: true,
             create: () => ({
-              dom: buildSymbolHoverDom({ word: word.text, target }),
+              dom: buildWorkbenchEditorHoverDom({
+                diagnostics: diagnosticRange?.diagnostics,
+                symbolFallback:
+                  word && target
+                    ? {
+                        word: word.text,
+                        path: target.path,
+                        line: target.line,
+                        column: target.column,
+                      }
+                    : null,
+              }),
             }),
           }
         }),
@@ -1338,7 +1360,11 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
           completionCompartment.of(
             EditorState.languageData.of(() => [{ autocomplete: completionSource }])
           ),
-          lintCompartment.of([lintGutter(), languageServiceLinter]),
+          lintCompartment.of([
+            languageServiceLinter,
+            workbenchCodeMirrorLintTheme,
+            diagnosticForegroundExtension,
+          ]),
           workbenchEditorChromeTheme,
         ],
       })
@@ -1403,9 +1429,13 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
 
     useEffect(() => {
       viewRef.current?.dispatch({
-        effects: lintCompartment.reconfigure([lintGutter(), languageServiceLinter]),
+        effects: lintCompartment.reconfigure([
+          languageServiceLinter,
+          workbenchCodeMirrorLintTheme,
+          diagnosticForegroundExtension,
+        ]),
       })
-    }, [languageServiceLinter, lintCompartment])
+    }, [diagnosticForegroundExtension, languageServiceLinter, lintCompartment])
 
     useEffect(() => {
       viewRef.current?.dispatch({

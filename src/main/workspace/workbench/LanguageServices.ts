@@ -527,7 +527,7 @@ class WorkbenchLanguageServices {
       URI.file(absolutePath).toString(),
       languageId,
       0,
-      request.content ?? this.safeReadFile(absolutePath) ?? ''
+      request.content ?? safeReadFile(absolutePath) ?? ''
     )
   }
 
@@ -677,11 +677,19 @@ class WorkbenchLanguageServices {
     const relativePath = this.relativePathFor(snapshot.projectRoot, diagnostic.file.fileName)
     if (!range || !relativePath) return null
 
+    const severity =
+      diagnostic.category === ts.DiagnosticCategory.Error
+        ? 'error'
+        : diagnostic.category === ts.DiagnosticCategory.Warning
+          ? 'warning'
+          : 'info'
+
     return {
       path: relativePath,
-      severity: diagnostic.category === ts.DiagnosticCategory.Error ? 'error' : 'warning',
+      severity,
       message: ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'),
       source: 'typescript',
+      code: typeof diagnostic.code === 'number' ? diagnostic.code : undefined,
       range,
     }
   }
@@ -691,9 +699,13 @@ class WorkbenchLanguageServices {
     request: WorkbenchLanguageServicePositionRequest
   ): Promise<WorkbenchLanguageServiceLocation[]> {
     if (!codeIntelligenceService.available) return []
+
+    const extension = getWorkbenchPathExtension(request.path)
+    if (extension === 'html' || extension === 'htm') return []
+
     try {
       const absolutePath = this.resolveAbsoluteProjectPath(projectRoot, request.path)
-      const content = this.safeReadFile(absolutePath) ?? ''
+      const content = safeReadFile(absolutePath) ?? ''
       const symbol = extractIdentifierAtPosition(
         content,
         request.position.line,

@@ -11,6 +11,7 @@ import { Result } from '@velaros/core/result'
 import type { SystemFileChangePreviewResult, WorkbenchReadFileResult } from '@velaros/core/types'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
+import { useLatest } from '@hooks/generic'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChat } from '@hooks/chat/runtime/hooks/useChat'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
@@ -20,6 +21,7 @@ import { useWorkbenchAgentWorkspaceSignalsReporting } from '@/features/workbench
 import { useWorkbenchChatChangePreview } from '@/features/workbench/hooks/useWorkbenchChatChangePreview'
 import { useWorkbenchController } from '@/features/workbench/hooks/useWorkbenchController'
 import { useWorkbenchEditorNavigationState } from '@/features/workbench/hooks/useWorkbenchEditorNavigationState'
+import { useWorkbenchProjectSessionPersistence } from '@/features/workbench/hooks/useWorkbenchProjectSessionPersistence'
 import { useWorkbenchGitChangeActions } from '@/features/workbench/hooks/useWorkbenchGitChangeActions'
 import { useWorkbenchGitState } from '@/features/workbench/hooks/useWorkbenchGitState'
 import { useWorkbenchKeyboardShortcuts } from '@/features/workbench/hooks/useWorkbenchKeyboardShortcuts'
@@ -37,6 +39,7 @@ import {
   getWorkbenchProjectAiIndexDecision,
   setWorkbenchProjectAiIndexDecision,
 } from '@/features/workbench/models/project/workbenchProjectAiIndexDecision'
+import type { PersistedWorkbenchEditorCursor } from '@/features/workbench/models/project/workbenchProjectSessionModel'
 import { saveLightEditorTab } from '@/features/workbench/models/lightEditorModel'
 import type { WorkbenchLightEditorTab } from '@/features/workbench/types/workbenchTypes'
 import { rendererIpc } from '@/ipc'
@@ -135,7 +138,8 @@ export function useStandaloneWorkbenchPageModel(lockedProjectId: LooseOptional<s
   } = useSystemConfig()
   const navigate = useNavigate()
   const { currentSession } = useChat()
-  const workbench = useWorkbenchController({ lockedProjectId })
+  const sessionCursorByPathRef = useRef<Record<string, PersistedWorkbenchEditorCursor>>({})
+  const workbench = useWorkbenchController({ lockedProjectId, sessionCursorByPathRef })
   const surface = useWorkbenchSurfaceState()
   const layout = useWorkbenchLayoutController({
     commandPanelOpen: !surface.isCommandPanelCollapsed,
@@ -149,10 +153,14 @@ export function useStandaloneWorkbenchPageModel(lockedProjectId: LooseOptional<s
   const [aiIndexDetailsOpen, setAiIndexDetailsOpen] = useState(false)
   const [codeGraphOpen, setCodeGraphOpen] = useState(false)
   const [aiIndexDecisionVersion, setAiIndexDecisionVersion] = useState(0)
+  const activeWorkbenchChatSessionId =
+    surface.activeRightTool === 'chat' && currentSession.kind === 'chat' ? currentSession.id : null
+  const gitSurfacesActive =
+    (!surface.isCommandPanelCollapsed && surface.activeBottomTool === 'git') ||
+    !!activeWorkbenchChatSessionId
   const gitState = useWorkbenchGitState({
     activeProject: workbench.activeProject,
-    commandResult: workbench.commandResult,
-    saveRevision: workbench.saveRevision,
+    gitSurfacesActive,
   })
   const topRunControl = useWorkbenchTopRunControl({
     commandHistory: workbench.commandHistory,
@@ -167,6 +175,34 @@ export function useStandaloneWorkbenchPageModel(lockedProjectId: LooseOptional<s
     selectedFilePath: workbench.selectedFilePath,
     onSelectFile: workbench.selectFile,
   })
+  useWorkbenchProjectSessionPersistence({
+    projectId: workbench.activeProject?.id ?? null,
+    expandedPaths: workbench.expandedPaths,
+    selectedEntryPath: workbench.selectedEntryPath,
+    openTabs: workbench.openTabs,
+    selectedFilePath: workbench.selectedFilePath,
+    cursorPosition: editorNavigation.cursorPosition,
+    cursorByPathRef: sessionCursorByPathRef,
+  })
+
+  const goToLocationLatest = useLatest(editorNavigation.goToLocation)
+  useEffect(() => {
+    const pending = workbench.pendingSessionNavigation
+    const selectedFilePath = workbench.selectedFilePath
+    if (!pending || !selectedFilePath) return
+
+    void goToLocationLatest
+      .current(selectedFilePath, pending.line, pending.column)
+      .finally(() => {
+        workbench.clearPendingSessionNavigation()
+      })
+  }, [
+    goToLocationLatest,
+    workbench.clearPendingSessionNavigation,
+    workbench.pendingSessionNavigation?.id,
+    workbench.selectedFilePath,
+  ])
+
   const contentSearch = useWorkbenchContentSearchController({
     activeProject: workbench.activeProject,
     openTabs: workbench.openTabs,
@@ -204,8 +240,8 @@ export function useStandaloneWorkbenchPageModel(lockedProjectId: LooseOptional<s
     onOpenBottomTool: surface.openBottomTool,
     onOpenQuickOpen: surface.openQuickOpen,
     onRunLastCommand: workbench.rerunLastCommand,
-    onSaveAll: () => runAndRefreshGit(workbench.saveAllOpenFiles),
-    onSaveCurrent: () => runAndRefreshGit(workbench.saveSelectedFile),
+    onSaveAll: () => workbench.saveAllOpenFiles(),
+    onSaveCurrent: () => workbench.saveSelectedFile(),
     onToggleRightTool: surface.toggleRightTool,
   })
   useWorkbenchStandaloneProjectSync({
@@ -234,14 +270,13 @@ export function useStandaloneWorkbenchPageModel(lockedProjectId: LooseOptional<s
     workbench.projectAiIndexStatus,
   ])
 
-  const activeWorkbenchChatSessionId =
-    surface.activeRightTool === 'chat' && currentSession.kind === 'chat' ? currentSession.id : null
   const chatChangePreview = useWorkbenchChatChangePreview({
     activeDiffItem: editorNavigation.diffItem,
     changeItems: gitState.changeItems,
     enabled: !!workbench.activeProject && !!activeWorkbenchChatSessionId,
     onOpenDiff: editorNavigation.openDiff,
-    onRefreshWorkspaceAndGit: refreshWorkspaceChangesAndGit,
+    onRefreshWorkspace: refreshWorkspaceChanges,
+    onRefreshGit: gitState.refreshAfterAgentRun,
     session: currentSession,
   })
   const gitChangeActions = useWorkbenchGitChangeActions({
@@ -249,7 +284,7 @@ export function useStandaloneWorkbenchPageModel(lockedProjectId: LooseOptional<s
     locale,
     hasUnsavedOpenTabs: workbench.hasUnsavedOpenTabs,
     status: toNullable(gitState.summary?.status),
-    onRefresh: refreshWorkspaceChangesAndGit,
+    onRefresh: refreshGitPanelWithWorkspace,
     onRepositoryChanged: handleRepositoryChanged,
     setSelectedChangePath: (path) => {
       if (!path) {
@@ -281,20 +316,26 @@ export function useStandaloneWorkbenchPageModel(lockedProjectId: LooseOptional<s
     },
   })
 
-  async function runAndRefreshGit<T>(action: () => Promise<T>): Promise<T> {
-    const result = await action()
-    await gitState.refresh()
-    return result
+  async function runTreeMutation<T>(action: () => Promise<T>): Promise<T> {
+    return action()
+  }
+
+  async function refreshProjectTree(): Promise<void> {
+    await workbench.refreshRootDirectory()
+  }
+
+  async function refreshWorkspaceChanges(): Promise<void> {
+    await workbench.refreshLoadedDirectories()
+  }
+
+  async function refreshGitPanelWithWorkspace(): Promise<void> {
+    await refreshWorkspaceChanges()
+    await gitState.refreshGitPanel()
   }
 
   async function refreshProjectAndGit(): Promise<void> {
-    await workbench.refreshRootDirectory()
-    await gitState.refresh()
-  }
-
-  async function refreshWorkspaceChangesAndGit(): Promise<void> {
-    await workbench.refreshLoadedDirectories()
-    await gitState.refresh()
+    await refreshProjectTree()
+    await gitState.refreshAfterGitAction()
   }
 
   async function handleRepositoryChanged(): Promise<void> {
@@ -581,7 +622,8 @@ export function useStandaloneWorkbenchPageModel(lockedProjectId: LooseOptional<s
     },
     /** 交互动作。 */
     actions: {
-      runAndRefreshGit,
+      runTreeMutation,
+      refreshGitPanel: refreshGitPanelWithWorkspace,
       refreshProjectAndGit,
       handleRepositoryChanged,
       handleWorkbenchChatFileChangeOpen,

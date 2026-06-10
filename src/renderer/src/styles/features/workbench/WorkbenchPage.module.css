@@ -133,7 +133,34 @@
   --workbench-text: var(--foreground);
   --workbench-text-muted: var(--muted-foreground);
   --workbench-git-untracked-fg: var(--status-amber);
-  --workbench-tree-ignored-fg: color-mix(in oklab, var(--status-blue) 48%, var(--foreground-tertiary));
+  --workbench-tree-ignored-fg: var(--workbench-text-muted);
+  --workbench-file-typescript: #3178c6;
+  --workbench-file-tsx: #3178c6;
+  --workbench-file-javascript: #b8920a;
+  --workbench-file-jsx: #42a5d6;
+  --workbench-file-json: #b89a1a;
+  --workbench-file-css: #cc6699;
+  --workbench-file-scss: #cc6699;
+  --workbench-file-html: #e44d26;
+  --workbench-file-markdown: #519aba;
+  --workbench-file-yaml: #cb171e;
+  --workbench-file-toml: #9c4221;
+  --workbench-file-xml: #e37933;
+  --workbench-file-python: #3572a5;
+  --workbench-file-rust: #dea584;
+  --workbench-file-go: #00add8;
+  --workbench-file-java: #b07219;
+  --workbench-file-csharp: #178600;
+  --workbench-file-cpp: #f34b7d;
+  --workbench-file-c: #6e7681;
+  --workbench-file-php: #4f5d95;
+  --workbench-file-lua: #4a6fa5;
+  --workbench-file-shell: #6aab73;
+  --workbench-file-swift: #f05138;
+  --workbench-file-vue: #42b883;
+  --workbench-file-sql: #e38c00;
+  --workbench-file-code: #6e7681;
+  --workbench-file-generic: var(--workbench-text-muted);
   --workbench-selection-bg: var(--chrome-rail-selected-bg);
   --workbench-selection-secondary-bg: var(--background-muted);
   --workbench-editor-bg: var(--card);
@@ -144,8 +171,24 @@
   --workbench-editor-active-line: rgba(var(--status-blue-rgb), 0.055);
   --workbench-editor-active-gutter: rgba(var(--status-blue-rgb), 0.09);
   --workbench-editor-selection: rgba(var(--status-blue-rgb), 0.28);
+  --workbench-editor-occurrence-match: rgba(56, 139, 253, 0.14);
+  --workbench-editor-occurrence-match-active: rgba(56, 139, 253, 0.28);
   --workbench-editor-caret: var(--primary);
-  --workbench-editor-tooltip-bg: var(--card);
+  --workbench-editor-tooltip-bg: #ffffff;
+  --workbench-editor-hover-keyword: #0033b3;
+  --workbench-editor-hover-type: #007070;
+  --workbench-editor-hover-name: #871094;
+  --workbench-editor-hover-function: #795e26;
+  --workbench-editor-hover-number: #1750eb;
+  --workbench-editor-hover-string: #067d17;
+  --workbench-editor-hover-link: #2456b3;
+  --workbench-editor-hover-location: #5c6b82;
+  --workbench-editor-hover-plain: var(--workbench-editor-fg);
+  --workbench-editor-unused-fg: #6e7681;
+  --workbench-editor-diagnostic-error-fg: #8b0000;
+  --workbench-editor-diagnostic-error-underline: #e51400;
+  --workbench-editor-diagnostic-warning-underline: #bf8803;
+  --workbench-editor-diagnostic-hint-underline: #949494;
   --workbench-editor-font-size: 12.5px;
   --workbench-editor-line-height: 20.25px;
   --background: var(--workbench-bg);
@@ -252,8 +295,52 @@
   --workbench-editor-active-line: rgba(255, 255, 255, 0.045);
   --workbench-editor-active-gutter: rgba(255, 255, 255, 0.07);
   --workbench-editor-selection: rgba(var(--status-blue-muted-rgb), 0.45);
+  --workbench-editor-occurrence-match: rgba(56, 139, 253, 0.18);
+  --workbench-editor-occurrence-match-active: rgba(56, 139, 253, 0.34);
   --workbench-editor-caret: #f4f7fb;
   --workbench-editor-tooltip-bg: #2b2d30;
+  --workbench-editor-hover-keyword: #cf8efa;
+  --workbench-editor-hover-type: #56c3d6;
+  --workbench-editor-hover-name: #bababa;
+  --workbench-editor-hover-function: #dcdcaa;
+  --workbench-editor-hover-number: #2aacb8;
+  --workbench-editor-hover-string: #6aab73;
+  --workbench-editor-hover-link: #6aa8ff;
+  --workbench-editor-hover-location: #8b949e;
+  --workbench-editor-hover-plain: var(--workbench-editor-fg);
+  --workbench-editor-unused-fg: #848d98;
+  --workbench-tree-ignored-fg: var(--workbench-editor-muted);
+  --workbench-file-typescript: #4da6ff;
+  --workbench-file-tsx: #4da6ff;
+  --workbench-file-javascript: #d4bc3a;
+  --workbench-file-jsx: #61dafb;
+  --workbench-file-json: #d4bc3a;
+  --workbench-file-css: #e08cc8;
+  --workbench-file-scss: #e08cc8;
+  --workbench-file-html: #ff7b54;
+  --workbench-file-markdown: #6aa8d8;
+  --workbench-file-yaml: #f07178;
+  --workbench-file-toml: #d19a66;
+  --workbench-file-xml: #f0a070;
+  --workbench-file-python: #4d9fd6;
+  --workbench-file-rust: #f0b090;
+  --workbench-file-go: #4ec9e0;
+  --workbench-file-java: #d4a574;
+  --workbench-file-csharp: #6aab73;
+  --workbench-file-cpp: #f07178;
+  --workbench-file-c: #9aa1ad;
+  --workbench-file-php: #8892bf;
+  --workbench-file-lua: #6aa8d8;
+  --workbench-file-shell: #89d185;
+  --workbench-file-swift: #ff7b54;
+  --workbench-file-vue: #6aab73;
+  --workbench-file-sql: #f0a070;
+  --workbench-file-code: #9aa1ad;
+  --workbench-file-generic: var(--workbench-text-muted);
+  --workbench-editor-diagnostic-error-fg: #b71c1c;
+  --workbench-editor-diagnostic-error-underline: #f14c4c;
+  --workbench-editor-diagnostic-warning-underline: #cca700;
+  --workbench-editor-diagnostic-hint-underline: #848484;
   color-scheme: dark;
 }
 
@@ -944,10 +1031,6 @@
   background: var(--chrome-rail-hover-bg);
 }
 
-.insightItem[data-severity='warning'] {
-  border-color: color-mix(in oklab, var(--status-amber) 22%, transparent);
-}
-
 .insightItemMain {
   @apply flex min-w-0 flex-1 flex-col;
   gap: 1px;
@@ -971,6 +1054,114 @@
   @apply m-0 text-muted-foreground;
   padding: 12px;
   font-size: 12px;
+}
+
+.problemList {
+  @apply flex min-w-0 flex-col;
+  padding: 2px 0;
+}
+
+.problemTree {
+  @apply flex min-w-0 flex-col;
+  padding: 2px 0;
+}
+
+.problemFileGroup {
+  @apply flex min-w-0 flex-col;
+}
+
+.problemFileHeader {
+  @apply flex min-w-0 items-center gap-1 border-0 bg-transparent text-left text-foreground;
+  min-height: 24px;
+  padding: 2px 8px 2px 4px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.problemFileHeader:hover {
+  background: var(--chrome-rail-hover-bg);
+}
+
+.problemFileDisclosure {
+  @apply flex shrink-0 items-center justify-center text-muted-foreground;
+  width: 14px;
+}
+
+.problemFileIcon {
+  @apply flex shrink-0 items-center justify-center;
+  width: 16px;
+  color: var(--status-blue);
+}
+
+.problemFileName {
+  @apply shrink-0 font-medium;
+}
+
+.problemFilePath {
+  @apply min-w-0 truncate text-muted-foreground;
+  font-size: 11px;
+}
+
+.problemFileCount {
+  @apply ml-auto shrink-0 text-muted-foreground;
+  font-size: 11px;
+}
+
+.problemFileRows {
+  @apply flex min-w-0 flex-col;
+}
+
+.problemItem {
+  @apply flex min-w-0 items-center gap-1.5 border-0 bg-transparent text-left shadow-none;
+  min-height: 22px;
+  padding: 1px 8px 1px 28px;
+  border-radius: 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--workbench-text);
+}
+
+.problemItem:hover,
+.problemItem:focus-visible {
+  @apply shadow-none;
+  background: color-mix(in oklab, var(--workbench-selection-bg) 42%, transparent);
+}
+
+.problemItem[data-selected='true'] {
+  background: var(--workbench-selection-bg);
+}
+
+.problemItemIcon {
+  @apply shrink-0;
+  width: 12px;
+  height: 12px;
+}
+
+.problemItemMessage {
+  @apply min-w-0 flex-1 truncate;
+}
+
+.problemItemLine {
+  @apply shrink-0 tabular-nums;
+  font-size: 11px;
+  opacity: 0.72;
+}
+
+.problemItem[data-severity='warning'] .problemItemIcon {
+  color: var(--status-amber);
+}
+
+.problemItem[data-severity='hint'] .problemItemIcon {
+  color: var(--workbench-text-muted);
+}
+
+.problemItem[data-muted='true'] .problemItemMessage,
+.problemItem[data-muted='true'] .problemItemLine {
+  color: var(--workbench-text-muted);
+}
+
+.problemItem[data-muted='true'] .problemItemIcon {
+  opacity: 0.72;
 }
 
 .gitSummaryPanel,
@@ -2258,16 +2449,13 @@ button.statusBarItem:hover {
   color: var(--workbench-text);
 }
 
-.treeRowIgnored {
-  color: var(--workbench-tree-ignored-fg);
-}
-
 .treeRowIgnored:not(.treeRowSelected) {
-  background: var(--status-blue-soft);
+  color: var(--workbench-tree-ignored-fg);
+  opacity: 0.55;
 }
 
 .treeRowIgnored:not(.treeRowSelected):hover {
-  background: color-mix(in oklab, var(--status-blue) 16%, transparent);
+  background: var(--chrome-rail-hover-bg);
 }
 
 .treeRowIgnored:not(.treeRowSelected) .treeFolderIcon {
@@ -2316,9 +2504,41 @@ button.statusBarItem:hover {
   color: var(--destructive);
 }
 
+.treeFileIcon[data-kind='typescript'],
+.commitFileIcon[data-kind='typescript'] {
+  color: var(--workbench-file-typescript);
+}
+
+.treeFileIcon[data-kind='tsx'],
+.commitFileIcon[data-kind='tsx'] {
+  color: var(--workbench-file-tsx);
+}
+
+.treeFileIcon[data-kind='javascript'],
+.commitFileIcon[data-kind='javascript'] {
+  color: var(--workbench-file-javascript);
+}
+
+.treeFileIcon[data-kind='jsx'],
+.commitFileIcon[data-kind='jsx'] {
+  color: var(--workbench-file-jsx);
+}
+
+.treeFileIcon[data-kind='json'],
+.commitFileIcon[data-kind='json'] {
+  color: var(--workbench-file-json);
+}
+
+.treeFileIcon[data-kind='css'],
+.treeFileIcon[data-kind='scss'],
+.commitFileIcon[data-kind='css'],
+.commitFileIcon[data-kind='scss'] {
+  color: var(--workbench-file-css);
+}
+
 .treeFileIcon[data-kind='code'],
 .commitFileIcon[data-kind='code'] {
-  color: var(--status-blue);
+  color: var(--workbench-file-code);
 }
 
 .treeFileIcon[data-kind='csv'],
@@ -2337,7 +2557,7 @@ button.statusBarItem:hover {
 
 .treeFileIcon[data-kind='html'],
 .commitFileIcon[data-kind='html'] {
-  color: var(--status-amber);
+  color: var(--workbench-file-html);
 }
 
 .treeFileIcon[data-kind='image'],
@@ -2347,7 +2567,87 @@ button.statusBarItem:hover {
 
 .treeFileIcon[data-kind='markdown'],
 .commitFileIcon[data-kind='markdown'] {
-  color: var(--foreground-secondary);
+  color: var(--workbench-file-markdown);
+}
+
+.treeFileIcon[data-kind='yaml'],
+.commitFileIcon[data-kind='yaml'] {
+  color: var(--workbench-file-yaml);
+}
+
+.treeFileIcon[data-kind='toml'],
+.commitFileIcon[data-kind='toml'] {
+  color: var(--workbench-file-toml);
+}
+
+.treeFileIcon[data-kind='xml'],
+.commitFileIcon[data-kind='xml'] {
+  color: var(--workbench-file-xml);
+}
+
+.treeFileIcon[data-kind='python'],
+.commitFileIcon[data-kind='python'] {
+  color: var(--workbench-file-python);
+}
+
+.treeFileIcon[data-kind='rust'],
+.commitFileIcon[data-kind='rust'] {
+  color: var(--workbench-file-rust);
+}
+
+.treeFileIcon[data-kind='go'],
+.commitFileIcon[data-kind='go'] {
+  color: var(--workbench-file-go);
+}
+
+.treeFileIcon[data-kind='java'],
+.commitFileIcon[data-kind='java'] {
+  color: var(--workbench-file-java);
+}
+
+.treeFileIcon[data-kind='csharp'],
+.commitFileIcon[data-kind='csharp'] {
+  color: var(--workbench-file-csharp);
+}
+
+.treeFileIcon[data-kind='cpp'],
+.commitFileIcon[data-kind='cpp'] {
+  color: var(--workbench-file-cpp);
+}
+
+.treeFileIcon[data-kind='c'],
+.commitFileIcon[data-kind='c'] {
+  color: var(--workbench-file-c);
+}
+
+.treeFileIcon[data-kind='php'],
+.commitFileIcon[data-kind='php'] {
+  color: var(--workbench-file-php);
+}
+
+.treeFileIcon[data-kind='lua'],
+.commitFileIcon[data-kind='lua'] {
+  color: var(--workbench-file-lua);
+}
+
+.treeFileIcon[data-kind='shell'],
+.commitFileIcon[data-kind='shell'] {
+  color: var(--workbench-file-shell);
+}
+
+.treeFileIcon[data-kind='swift'],
+.commitFileIcon[data-kind='swift'] {
+  color: var(--workbench-file-swift);
+}
+
+.treeFileIcon[data-kind='vue'],
+.commitFileIcon[data-kind='vue'] {
+  color: var(--workbench-file-vue);
+}
+
+.treeFileIcon[data-kind='sql'],
+.commitFileIcon[data-kind='sql'] {
+  color: var(--workbench-file-sql);
 }
 
 .treeFileIcon[data-kind='pdf'],
@@ -2360,33 +2660,48 @@ button.statusBarItem:hover {
   color: color-mix(in oklab, var(--status-amber) 92%, black);
 }
 
-.treeName {
-  @apply min-w-0 truncate;
+.treeFileIcon[data-kind='generic'],
+.commitFileIcon[data-kind='generic'] {
+  color: var(--workbench-file-generic);
 }
 
-.treeName[data-git-tone='added'],
-.searchResultName[data-git-tone='added'],
+.treeName {
+  @apply min-w-0 truncate;
+  color: inherit;
+}
+
+.treeRow[data-git-tone='added'] .treeName,
+.treeRow[data-git-tone='added'] .treeName [data-slot='text'],
+.searchResultRow[data-git-tone='added'] .searchResultName,
+.searchResultRow[data-git-tone='added'] .searchResultName [data-slot='text'],
 .editorTabName[data-git-tone='added'] {
   color: var(--status-green);
 }
 
-.treeName[data-git-tone='modified'],
-.searchResultName[data-git-tone='modified'],
+.treeRow[data-git-tone='modified'] .treeName,
+.treeRow[data-git-tone='modified'] .treeName [data-slot='text'],
+.searchResultRow[data-git-tone='modified'] .searchResultName,
+.searchResultRow[data-git-tone='modified'] .searchResultName [data-slot='text'],
 .editorTabName[data-git-tone='modified'] {
   color: var(--status-teal);
 }
 
-.treeName[data-git-tone='untracked'],
-.searchResultName[data-git-tone='untracked'],
+.treeRow[data-git-tone='untracked'] .treeName,
+.treeRow[data-git-tone='untracked'] .treeName [data-slot='text'],
+.searchResultRow[data-git-tone='untracked'] .searchResultName,
+.searchResultRow[data-git-tone='untracked'] .searchResultName [data-slot='text'],
 .editorTabName[data-git-tone='untracked'] {
   color: var(--workbench-git-untracked-fg);
 }
 
-/* Ignored subtree: mute label + Git tone colors; tint is on `.treeRowIgnored` rows only */
+/* Ignored subtree: fade label + Git tone colors; no selection-like background */
 .treeRowIgnored .treeName,
-.treeRowIgnored .treeName[data-git-tone='added'],
-.treeRowIgnored .treeName[data-git-tone='modified'],
-.treeRowIgnored .treeName[data-git-tone='untracked'] {
+.treeRowIgnored[data-git-tone='added'] .treeName,
+.treeRowIgnored[data-git-tone='added'] .treeName [data-slot='text'],
+.treeRowIgnored[data-git-tone='modified'] .treeName,
+.treeRowIgnored[data-git-tone='modified'] .treeName [data-slot='text'],
+.treeRowIgnored[data-git-tone='untracked'] .treeName,
+.treeRowIgnored[data-git-tone='untracked'] .treeName [data-slot='text'] {
   color: var(--workbench-tree-ignored-fg);
 }
 
@@ -2396,6 +2711,7 @@ button.statusBarItem:hover {
 
 .treeRowIgnored.treeRowSelected {
   color: var(--foreground);
+  opacity: 1;
 }
 
 .treeScroll:not(:focus-within) .treeRowIgnored.treeRowSelected {
@@ -2403,9 +2719,12 @@ button.statusBarItem:hover {
 }
 
 .treeRowIgnored.treeRowSelected .treeName,
-.treeRowIgnored.treeRowSelected .treeName[data-git-tone='added'],
-.treeRowIgnored.treeRowSelected .treeName[data-git-tone='modified'],
-.treeRowIgnored.treeRowSelected .treeName[data-git-tone='untracked'] {
+.treeRowIgnored.treeRowSelected[data-git-tone='added'] .treeName,
+.treeRowIgnored.treeRowSelected[data-git-tone='added'] .treeName [data-slot='text'],
+.treeRowIgnored.treeRowSelected[data-git-tone='modified'] .treeName,
+.treeRowIgnored.treeRowSelected[data-git-tone='modified'] .treeName [data-slot='text'],
+.treeRowIgnored.treeRowSelected[data-git-tone='untracked'] .treeName,
+.treeRowIgnored.treeRowSelected[data-git-tone='untracked'] .treeName [data-slot='text'] {
   color: inherit;
 }
 
@@ -2532,6 +2851,65 @@ button.statusBarItem:hover {
 .editorViewport {
   @apply relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden;
   background: var(--workbench-surface);
+}
+
+.editorViewportDiagnosticSummary {
+  position: absolute;
+  top: 8px;
+  right: 16px;
+  z-index: 25;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px 2px 5px;
+  border: 1px solid var(--workbench-border-soft);
+  border-radius: var(--workbench-radius);
+  background: color-mix(in oklab, var(--workbench-toolbar) 94%, transparent);
+  box-shadow: 0 1px 3px color-mix(in oklab, var(--foreground) 7%, transparent);
+  pointer-events: auto;
+}
+
+.editorViewportDiagnosticGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+
+.editorViewportDiagnosticGroup > span {
+  color: var(--workbench-text-muted);
+}
+
+.editorViewportDiagnosticGroup[data-severity='warning'] svg {
+  color: var(--status-amber);
+}
+
+.editorViewportDiagnosticGroup:hover > span {
+  color: var(--workbench-text);
+}
+
+.editorViewportDiagnosticNav {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: 2px;
+}
+
+.editorViewportDiagnosticNav [data-slot='button'] {
+  width: 20px;
+  height: 20px;
+  color: var(--muted-foreground);
+}
+
+.editorViewportDiagnosticNav [data-slot='button']:hover:not(:disabled) {
+  color: var(--foreground);
 }
 
 .diffEditorHeader {
@@ -2805,8 +3183,24 @@ button.statusBarItem:hover {
   --workbench-editor-active-line: rgba(var(--status-blue-rgb), 0.055);
   --workbench-editor-active-gutter: rgba(var(--status-blue-rgb), 0.09);
   --workbench-editor-selection: rgba(var(--status-blue-rgb), 0.28);
+  --workbench-editor-occurrence-match: rgba(56, 139, 253, 0.14);
+  --workbench-editor-occurrence-match-active: rgba(56, 139, 253, 0.28);
   --workbench-editor-caret: var(--primary);
-  --workbench-editor-tooltip-bg: var(--card);
+  --workbench-editor-tooltip-bg: #ffffff;
+  --workbench-editor-hover-keyword: #0033b3;
+  --workbench-editor-hover-type: #007070;
+  --workbench-editor-hover-name: #871094;
+  --workbench-editor-hover-function: #795e26;
+  --workbench-editor-hover-number: #1750eb;
+  --workbench-editor-hover-string: #067d17;
+  --workbench-editor-hover-link: #2456b3;
+  --workbench-editor-hover-location: #5c6b82;
+  --workbench-editor-hover-plain: var(--workbench-editor-fg);
+  --workbench-editor-unused-fg: #6e7681;
+  --workbench-editor-diagnostic-error-fg: #8b0000;
+  --workbench-editor-diagnostic-error-underline: #e51400;
+  --workbench-editor-diagnostic-warning-underline: #bf8803;
+  --workbench-editor-diagnostic-hint-underline: #949494;
   --workbench-editor-font-size: 12.5px;
   --workbench-editor-line-height: 20.25px;
 }
@@ -2967,7 +3361,12 @@ button.statusBarItem:hover {
 
 .editorTabScroller {
   @apply flex min-w-0 flex-1 items-stretch gap-0 overflow-x-auto overflow-y-hidden;
-  scrollbar-width: thin;
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.editorTabScroller::-webkit-scrollbar {
+  display: none;
 }
 
 .editorTabActions {
@@ -2991,8 +3390,7 @@ button.statusBarItem:hover {
 }
 
 .editorTab {
-  @apply relative flex min-w-0 items-center border-0;
-  max-width: 220px;
+  @apply relative flex shrink-0 items-center border-0;
   height: 34px;
   background: transparent;
   color: var(--status-blue-contrast);
@@ -3025,20 +3423,12 @@ button.statusBarItem:hover {
   background: var(--workbench-tab-accent-line);
 }
 
-.editorTab[data-kind='diff'] {
-  max-width: 220px;
-}
-
 .editorTab[data-kind='diff'] .editorTabMain {
   color: var(--workbench-text);
 }
 
 .editorTab[data-kind='diff'] svg {
   color: var(--foreground-tertiary);
-}
-
-.editorTab[data-kind='light'] {
-  max-width: 240px;
 }
 
 .editorTab[data-kind='light'] .editorTabName {
@@ -3067,15 +3457,17 @@ button.statusBarItem:hover {
 }
 
 .editorTabMain {
-  @apply flex min-w-0 flex-1 items-center gap-1 border-0 bg-transparent text-left;
+  @apply flex shrink-0 items-center gap-1 border-0 bg-transparent text-left;
   height: 100%;
+  min-width: max-content;
+  max-width: none;
   padding-left: 10px;
   padding-right: 3px;
   font-size: 12px;
 }
 
 .editorTabName {
-  @apply min-w-0 truncate;
+  @apply whitespace-nowrap;
   color: inherit;
 }
 
@@ -3308,6 +3700,7 @@ button.statusBarItem:hover {
 }
 
 .codeMirrorEditor :global(.cm-editor) {
+  position: relative;
   height: 100%;
   background: var(--workbench-editor-bg);
   color: var(--workbench-editor-fg);
@@ -3354,6 +3747,8 @@ button.statusBarItem:hover {
   min-width: 34px;
   padding: 0 6px 0 4px;
   font-size: 12px;
+  cursor: default;
+  user-select: none;
 }
 
 .codeMirrorEditor :global(.cm-foldGutter) {
@@ -3413,38 +3808,28 @@ button.statusBarItem:hover {
 .codeMirrorEditor :global(.cm-tooltip) {
   border: 1px solid var(--workbench-editor-gutter-border);
   border-radius: var(--workbench-radius-lg);
-  background: var(--workbench-editor-tooltip-bg);
+  background-color: var(--workbench-editor-tooltip-bg, #ffffff);
   color: var(--workbench-editor-fg);
   box-shadow: 0 12px 28px color-mix(in oklab, var(--foreground) 14%, transparent);
   overflow: hidden;
 }
 
+.codeMirrorEditor :global(.cm-tooltip-hover),
+.codeMirrorEditor :global(.cm-tooltip.cm-tooltip-hover) {
+  max-height: min(420px, 50vh);
+  background-color: var(--workbench-editor-tooltip-bg, #ffffff);
+}
+
+.codeMirrorEditor :global(.cm-tooltip-lint) {
+  display: none;
+}
+
+.codeMirrorEditor :global(.cm-lintPoint) {
+  display: none;
+}
+
 .codeMirrorEditor :global(.cm-tooltip-autocomplete > ul) {
-  max-height: 260px;
-  padding-block: 4px;
-  font-family: inherit;
-  font-size: 12px;
-}
-
-.codeMirrorEditor :global(.cm-tooltip-autocomplete ul li) {
-  min-height: 30px;
-  padding: 4px 10px;
-}
-
-.codeMirrorEditor :global(.cm-tooltip-autocomplete ul li[aria-selected]) {
-  background: #edf3ff;
-  color: var(--workbench-editor-fg);
-  border-left: 2px solid #4f8cff;
-}
-
-.codeMirrorEditor :global(.cm-completionIcon) {
-  opacity: 1;
-}
-
-.codeMirrorEditor :global(.cm-completionDetail) {
-  color: #5c6b82;
-  font-size: 11px;
-  font-style: normal;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
 }
 
 .editorContextMenu {
@@ -3488,27 +3873,257 @@ button.statusBarItem:hover {
 
 .editorSymbolTooltip {
   max-width: 420px;
+  max-height: min(420px, 50vh);
   padding: 8px 10px;
+  border: 1px solid var(--workbench-border);
+  border-radius: var(--workbench-radius-lg);
+  background-color: var(--workbench-editor-tooltip-bg, #ffffff);
+  box-shadow: 0 12px 28px color-mix(in oklab, var(--foreground) 14%, transparent);
+  overflow-x: auto;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 .editorSymbolTooltipTitle {
-  color: var(--workbench-text);
   font-family: var(--font-mono);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 400;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+
+.editorSymbolTooltipPartKeyword {
+  color: var(--workbench-editor-hover-keyword, #0033b3);
+}
+
+.editorSymbolTooltipPartType {
+  color: var(--workbench-editor-hover-type, #007070);
+}
+
+.editorSymbolTooltipPartName {
+  color: var(--workbench-editor-hover-name, #871094);
+}
+
+.editorSymbolTooltipPartFunction {
+  color: var(--workbench-editor-hover-function, #795e26);
+}
+
+.editorSymbolTooltipPartNumber {
+  color: var(--workbench-editor-hover-number, #1750eb);
+}
+
+.editorSymbolTooltipPartString {
+  color: var(--workbench-editor-hover-string, #067d17);
+}
+
+.editorSymbolTooltipPartOperator,
+.editorSymbolTooltipPartPunctuation {
+  color: var(--workbench-editor-hover-plain, var(--workbench-editor-fg, #1f2328));
+}
+
+.editorSymbolTooltipPartPlain {
+  color: var(--workbench-editor-hover-plain, var(--workbench-editor-fg, #1f2328));
+}
+
+.editorSymbolTooltipPartLink {
+  color: var(--workbench-editor-hover-link, #2456b3);
+  text-decoration: underline;
+}
+
+.editorSymbolTooltipPartLocation {
+  color: var(--workbench-editor-hover-location, #5c6b82);
+}
+
+.codeMirrorEditor :global(.cm-tooltip) .editorSymbolTooltipPartKeyword,
+:global(.cm-tooltip) .editorSymbolTooltipPartKeyword {
+  color: var(--workbench-editor-hover-keyword, #0033b3) !important;
+}
+
+.codeMirrorEditor :global(.cm-tooltip) .editorSymbolTooltipPartType,
+:global(.cm-tooltip) .editorSymbolTooltipPartType {
+  color: var(--workbench-editor-hover-type, #007070) !important;
+}
+
+.codeMirrorEditor :global(.cm-tooltip) .editorSymbolTooltipPartName,
+:global(.cm-tooltip) .editorSymbolTooltipPartName {
+  color: var(--workbench-editor-hover-name, #871094) !important;
+}
+
+.codeMirrorEditor :global(.cm-tooltip) .editorSymbolTooltipPartFunction,
+:global(.cm-tooltip) .editorSymbolTooltipPartFunction {
+  color: var(--workbench-editor-hover-function, #795e26) !important;
+}
+
+.codeMirrorEditor :global(.cm-tooltip) .editorSymbolTooltipPartNumber,
+:global(.cm-tooltip) .editorSymbolTooltipPartNumber {
+  color: var(--workbench-editor-hover-number, #1750eb) !important;
+}
+
+.codeMirrorEditor :global(.cm-tooltip) .editorSymbolTooltipPartString,
+:global(.cm-tooltip) .editorSymbolTooltipPartString {
+  color: var(--workbench-editor-hover-string, #067d17) !important;
+}
+
+.codeMirrorEditor :global(.cm-tooltip) .editorSymbolTooltipPartOperator,
+.codeMirrorEditor :global(.cm-tooltip) .editorSymbolTooltipPartPunctuation,
+:global(.cm-tooltip) .editorSymbolTooltipPartOperator,
+:global(.cm-tooltip) .editorSymbolTooltipPartPunctuation {
+  color: var(--workbench-editor-hover-plain, var(--workbench-editor-fg, #1f2328)) !important;
+}
+
+.codeMirrorEditor :global(.cm-tooltip) .editorSymbolTooltipPartPlain,
+:global(.cm-tooltip) .editorSymbolTooltipPartPlain {
+  color: var(--workbench-editor-hover-plain, var(--workbench-editor-fg, #1f2328)) !important;
+}
+
+.codeMirrorEditor :global(.cm-tooltip) .editorSymbolTooltipPartLink,
+:global(.cm-tooltip) .editorSymbolTooltipPartLink {
+  color: var(--workbench-editor-hover-link, #2456b3) !important;
+}
+
+.codeMirrorEditor :global(.cm-tooltip) .editorSymbolTooltipPartLocation,
+:global(.cm-tooltip) .editorSymbolTooltipPartLocation {
+  color: var(--workbench-editor-hover-location, #5c6b82) !important;
+}
+
+.editorSymbolTooltip [data-hover-part='keyword'] {
+  color: var(--workbench-editor-hover-keyword, #0033b3) !important;
+}
+
+.editorSymbolTooltip [data-hover-part='type'] {
+  color: var(--workbench-editor-hover-type, #007070) !important;
+}
+
+.editorSymbolTooltip [data-hover-part='name'] {
+  color: var(--workbench-editor-hover-name, #871094) !important;
+}
+
+.editorSymbolTooltip [data-hover-part='function'] {
+  color: var(--workbench-editor-hover-function, #795e26) !important;
+}
+
+.editorSymbolTooltip [data-hover-part='number'] {
+  color: var(--workbench-editor-hover-number, #1750eb) !important;
+}
+
+.editorSymbolTooltip [data-hover-part='string'] {
+  color: var(--workbench-editor-hover-string, #067d17) !important;
+}
+
+.editorSymbolTooltip [data-hover-part='operator'],
+.editorSymbolTooltip [data-hover-part='punctuation'] {
+  color: var(--workbench-editor-hover-plain, var(--workbench-editor-fg, #1f2328)) !important;
+}
+
+.editorSymbolTooltip [data-hover-part='plain'] {
+  color: var(--workbench-editor-hover-plain, var(--workbench-editor-fg, #1f2328)) !important;
+}
+
+.editorSymbolTooltip [data-hover-part='link'] {
+  color: var(--workbench-editor-hover-link, #2456b3) !important;
+}
+
+.editorSymbolTooltip [data-hover-part='location'] {
+  color: var(--workbench-editor-hover-location, #5c6b82) !important;
+}
+
+.codeMirrorEditor :global(.cm-tooltip) .editorSymbolTooltip [data-hover-part='keyword'],
+:global(.cm-tooltip) .editorSymbolTooltip [data-hover-part='keyword'] {
+  color: var(--workbench-editor-hover-keyword, #0033b3) !important;
+}
+
+.codeMirrorEditor :global(.cm-tooltip) .editorSymbolTooltip [data-hover-part='type'],
+:global(.cm-tooltip) .editorSymbolTooltip [data-hover-part='type'] {
+  color: var(--workbench-editor-hover-type, #007070) !important;
+}
+
+.codeMirrorEditor :global(.cm-tooltip) .editorSymbolTooltip [data-hover-part='name'],
+:global(.cm-tooltip) .editorSymbolTooltip [data-hover-part='name'] {
+  color: var(--workbench-editor-hover-name, #871094) !important;
+}
+
+.codeMirrorEditor :global(.cm-tooltip) .editorSymbolTooltip [data-hover-part='function'],
+:global(.cm-tooltip) .editorSymbolTooltip [data-hover-part='function'] {
+  color: var(--workbench-editor-hover-function, #795e26) !important;
+}
+
+.codeMirrorEditor :global(.cm-tooltip) .editorSymbolTooltip [data-hover-part='number'],
+:global(.cm-tooltip) .editorSymbolTooltip [data-hover-part='number'] {
+  color: var(--workbench-editor-hover-number, #1750eb) !important;
+}
+
+.codeMirrorEditor :global(.cm-tooltip) .editorSymbolTooltip [data-hover-part='string'],
+:global(.cm-tooltip) .editorSymbolTooltip [data-hover-part='string'] {
+  color: var(--workbench-editor-hover-string, #067d17) !important;
+}
+
+.codeMirrorEditor :global(.cm-tooltip) .editorSymbolTooltip [data-hover-part='operator'],
+.codeMirrorEditor :global(.cm-tooltip) .editorSymbolTooltip [data-hover-part='punctuation'],
+:global(.cm-tooltip) .editorSymbolTooltip [data-hover-part='operator'],
+:global(.cm-tooltip) .editorSymbolTooltip [data-hover-part='punctuation'] {
+  color: var(--workbench-editor-hover-plain, var(--workbench-editor-fg, #1f2328)) !important;
+}
+
+.codeMirrorEditor :global(.cm-tooltip) .editorSymbolTooltip [data-hover-part='plain'],
+:global(.cm-tooltip) .editorSymbolTooltip [data-hover-part='plain'] {
+  color: var(--workbench-editor-hover-plain, var(--workbench-editor-fg, #1f2328)) !important;
+}
+
+.codeMirrorEditor :global(.cm-tooltip) .editorSymbolTooltip [data-hover-part='link'],
+:global(.cm-tooltip) .editorSymbolTooltip [data-hover-part='link'] {
+  color: var(--workbench-editor-hover-link, #2456b3) !important;
+}
+
+.codeMirrorEditor :global(.cm-tooltip) .editorSymbolTooltip [data-hover-part='location'],
+:global(.cm-tooltip) .editorSymbolTooltip [data-hover-part='location'] {
+  color: var(--workbench-editor-hover-location, #5c6b82) !important;
+}
+
+.editorSymbolTooltipDiagnostics {
+  @apply flex flex-col;
+  gap: 4px;
+}
+
+.editorSymbolTooltipDiagnostic {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+
+.editorSymbolTooltipDiagnostic[data-severity='error'] {
+  border-inline-start: 2px solid var(--workbench-editor-diagnostic-error-fg);
+  padding-inline-start: 6px;
+}
+
+.editorSymbolTooltipDiagnostic[data-severity='warning'] {
+  border-inline-start: 2px solid var(--workbench-editor-diagnostic-warning-underline);
+  padding-inline-start: 6px;
+}
+
+.editorSymbolTooltipDiagnostic[data-severity='info'],
+.editorSymbolTooltipDiagnostic[data-severity='hint'] {
+  border-inline-start: 2px solid var(--workbench-editor-diagnostic-hint-underline);
+  padding-inline-start: 6px;
+}
+
+.editorSymbolTooltipDivider {
+  height: 1px;
+  margin: 6px 0;
+  background: var(--workbench-border);
 }
 
 .editorSymbolTooltipLocation {
   margin-top: 3px;
-  color: var(--workbench-text-muted);
   font-family: var(--font-mono);
   font-size: 11px;
+  line-height: 1.45;
+  white-space: pre-wrap;
   word-break: break-all;
 }
 
 .editorSymbolTooltipDocs {
   margin-top: 6px;
-  color: var(--workbench-text-muted);
   font-size: 11px;
   line-height: 1.45;
   white-space: pre-wrap;
@@ -3525,7 +4140,7 @@ button.statusBarItem:hover {
   padding: 8px 10px;
   border: 1px solid var(--workbench-border);
   border-radius: 8px;
-  background: var(--workbench-surface-elevated);
+  background-color: var(--workbench-editor-tooltip-bg, #ffffff);
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18);
 }
 
@@ -3542,6 +4157,35 @@ button.statusBarItem:hover {
   color: var(--workbench-text-muted);
   font-size: 11px;
   line-height: 1.4;
+}
+
+.codeMirrorEditor :global(.cm-lintRange.cm-workbenchErrorIdentifier) {
+  text-decoration: underline wavy var(--workbench-editor-diagnostic-error-underline) !important;
+  background-image: none !important;
+}
+
+.codeMirrorEditor :global(.cm-lintRange.cm-workbenchUnusedVariable) {
+  text-decoration: none !important;
+  background-image: none !important;
+}
+
+.codeMirrorEditor :global(.cm-editor .cm-line span.cm-workbenchErrorIdentifier),
+.codeMirrorEditor :global(.cm-editor .cm-line span.cm-workbenchErrorIdentifier *),
+.codeMirrorEditor :global(.cm-lintRange.cm-workbenchErrorIdentifier),
+.codeMirrorEditor :global(.cm-lintRange.cm-workbenchErrorIdentifier *),
+.codeMirrorEditor :global(.cm-workbenchErrorIdentifier .cm-variableName),
+.codeMirrorEditor :global(.cm-workbenchErrorIdentifier .cm-propertyName),
+.codeMirrorEditor :global(.cm-workbenchErrorIdentifier .cm-typeName) {
+  color: var(--workbench-editor-diagnostic-error-fg) !important;
+  text-decoration: underline wavy var(--workbench-editor-diagnostic-error-underline);
+}
+
+.codeMirrorEditor :global(.cm-editor .cm-line span.cm-workbenchUnusedVariable),
+.codeMirrorEditor :global(.cm-editor .cm-line span.cm-workbenchUnusedVariable *),
+.codeMirrorEditor :global(.cm-lintRange.cm-workbenchUnusedVariable),
+.codeMirrorEditor :global(.cm-lintRange.cm-workbenchUnusedVariable *) {
+  color: var(--workbench-editor-unused-fg) !important;
+  text-decoration: none !important;
 }
 
 .codeMirrorEditor :global(.cm-workbenchDocumentHighlightRead) {
@@ -4102,6 +4746,17 @@ button.statusBarItem:hover {
 .commandOutput {
   @apply min-h-full;
   padding: 9px 12px;
+  --workbench-console-timestamp: var(--foreground);
+  --workbench-console-level-dbg: var(--status-blue-muted);
+  --workbench-console-level-info: var(--status-blue);
+  --workbench-console-level-warn: var(--status-amber);
+  --workbench-console-level-error: var(--status-red);
+  --workbench-console-json-key: color-mix(in srgb, var(--status-amber) 72%, var(--foreground));
+  --workbench-console-string: var(--status-green);
+  --workbench-console-number: var(--ui-metric-hot);
+  --workbench-console-boolean: var(--ui-metric-hot);
+  --workbench-console-stack-fn: color-mix(in srgb, var(--status-blue-muted) 78%, var(--foreground));
+  --workbench-console-stack-path: var(--status-teal);
 }
 
 .commandMetaLine {
@@ -4129,6 +4784,116 @@ button.statusBarItem:hover {
 
 .commandSystem {
   color: var(--muted-foreground);
+}
+
+.consoleTokenTimestamp {
+  color: var(--workbench-console-timestamp);
+}
+
+.consoleTokenLevelDbg {
+  color: var(--workbench-console-level-dbg);
+}
+
+.consoleTokenLevelInfo {
+  color: var(--workbench-console-level-info);
+}
+
+.consoleTokenLevelWarn {
+  color: var(--workbench-console-level-warn);
+}
+
+.consoleTokenLevelError {
+  color: var(--workbench-console-level-error);
+}
+
+.consoleTokenJsonKey {
+  color: var(--workbench-console-json-key);
+}
+
+.consoleTokenString {
+  color: var(--workbench-console-string);
+}
+
+.consoleTokenNumber {
+  color: var(--workbench-console-number);
+}
+
+.consoleTokenBoolean {
+  color: var(--workbench-console-boolean);
+}
+
+.consoleTokenStackFunction {
+  color: var(--workbench-console-stack-fn);
+}
+
+.consoleTokenStackPath {
+  color: var(--workbench-console-stack-path);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.consoleAnsiBlack {
+  color: color-mix(in srgb, var(--foreground) 55%, var(--background));
+}
+
+.consoleAnsiRed {
+  color: var(--status-red);
+}
+
+.consoleAnsiGreen {
+  color: var(--status-green);
+}
+
+.consoleAnsiYellow {
+  color: var(--status-amber);
+}
+
+.consoleAnsiBlue {
+  color: var(--status-blue);
+}
+
+.consoleAnsiMagenta {
+  color: var(--status-violet);
+}
+
+.consoleAnsiCyan {
+  color: var(--status-teal);
+}
+
+.consoleAnsiWhite {
+  color: var(--foreground);
+}
+
+.consoleAnsiBrightBlack {
+  color: var(--foreground-secondary);
+}
+
+.consoleAnsiBrightRed {
+  color: color-mix(in srgb, var(--status-red) 82%, white);
+}
+
+.consoleAnsiBrightGreen {
+  color: color-mix(in srgb, var(--status-green) 82%, white);
+}
+
+.consoleAnsiBrightYellow {
+  color: color-mix(in srgb, var(--status-amber) 82%, white);
+}
+
+.consoleAnsiBrightBlue {
+  color: color-mix(in srgb, var(--status-blue) 82%, white);
+}
+
+.consoleAnsiBrightMagenta {
+  color: color-mix(in srgb, var(--status-violet) 82%, white);
+}
+
+.consoleAnsiBrightCyan {
+  color: color-mix(in srgb, var(--status-teal) 82%, white);
+}
+
+.consoleAnsiBrightWhite {
+  color: var(--foreground);
 }
 
 .commandEmpty {
@@ -4236,6 +5001,17 @@ button.statusBarItem:hover {
 .terminalOutput {
   @apply min-h-full;
   padding: 8px 12px;
+  --workbench-console-timestamp: var(--foreground);
+  --workbench-console-level-dbg: var(--status-blue-muted);
+  --workbench-console-level-info: var(--status-blue);
+  --workbench-console-level-warn: var(--status-amber);
+  --workbench-console-level-error: var(--status-red);
+  --workbench-console-json-key: color-mix(in srgb, var(--status-amber) 72%, var(--foreground));
+  --workbench-console-string: var(--status-green);
+  --workbench-console-number: var(--ui-metric-hot);
+  --workbench-console-boolean: var(--ui-metric-hot);
+  --workbench-console-stack-fn: color-mix(in srgb, var(--status-blue-muted) 78%, var(--foreground));
+  --workbench-console-stack-path: var(--status-teal);
 }
 
 .terminalPromptRow {
@@ -4256,21 +5032,25 @@ button.statusBarItem:hover {
   caret-color: var(--foreground);
 }
 
-.terminalOutput pre {
+.terminalOutput pre,
+.terminalOutputLine {
   @apply m-0 whitespace-pre-wrap break-words font-mono text-foreground;
   font-size: 12px;
   line-height: 1.5;
 }
 
-.terminalOutput pre[data-stream='stderr'] {
+.terminalOutput pre[data-stream='stderr'],
+.terminalOutputLine[data-stream='stderr'] {
   color: var(--status-red);
 }
 
-.terminalOutput pre[data-stream='system'] {
+.terminalOutput pre[data-stream='system'],
+.terminalOutputLine[data-stream='system'] {
   color: var(--muted-foreground);
 }
 
-.terminalOutput pre[data-stream='input'] {
+.terminalOutput pre[data-stream='input'],
+.terminalOutputLine[data-stream='input'] {
   color: var(--foreground);
 }
 
@@ -5108,6 +5888,8 @@ button.statusBarItem:hover {
 
 .workbenchShell .editorTabMain {
   height: 100%;
+  min-width: max-content;
+  max-width: none;
   justify-content: flex-start;
   padding: 0 3px 0 10px;
   background: transparent;

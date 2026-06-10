@@ -12,6 +12,7 @@ import {
 } from '@phosphor-icons/react'
 
 import { useTimerScope } from '@hooks/generic'
+import { WorkbenchConsoleOutputLine } from '@/features/workbench/components/terminal/WorkbenchConsoleOutputLine'
 import {
   WorkbenchTerminalToolHeader,
   WorkbenchTerminalToolPane,
@@ -198,8 +199,10 @@ export function WorkbenchCommandPanel({
                     {runOutputLines.length ? (
                       <div className={styles.commandOutput}>
                         {runOutputLines.map((line) => (
-                          <pre
+                          <WorkbenchConsoleOutputLine
                             key={line.id}
+                            text={line.text}
+                            stream={line.stream}
                             className={
                               line.stream === 'stderr'
                                 ? styles.commandStderr
@@ -207,9 +210,7 @@ export function WorkbenchCommandPanel({
                                   ? styles.commandSystem
                                   : styles.commandStdout
                             }
-                          >
-                            {line.text}
-                          </pre>
+                          />
                         ))}
                       </div>
                     ) : (

@@ -1428,8 +1428,6 @@ export const zhCNMessages = {
   },
   workbench: {
     title: '工作台',
-    managerSubtitle:
-      '选择一个工程目录后进入锁定工作区，后续文件树、编辑器和 AI 执行都挂在同一工程上。',
     addProject: '添加工程',
     addingProject: '选择中…',
     removeProject: '移除工程',
@@ -1553,6 +1551,12 @@ export const zhCNMessages = {
     closeUnmodifiedEditorTabs: '关闭未修改的文件',
     showOpenEditorTabs: '显示已打开文件',
     editorTabActions: '标签操作',
+    editorFileErrorCount: '{count} 个错误',
+    editorFileWarningCount: '{count} 个警告',
+    editorFileDiagnosticSummary: '{errorCount} 个错误，{warningCount} 个警告',
+    editorFileDiagnosticPrevious: '上一个问题',
+    editorFileDiagnosticNext: '下一个问题',
+    fileProblemCount: '{count} 个问题',
     openTab: '打开标签',
     editorBreadcrumbs: '编辑器路径',
     editorContextCompletion: '代码提示',

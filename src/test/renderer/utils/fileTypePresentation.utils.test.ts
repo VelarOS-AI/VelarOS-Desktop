@@ -14,6 +14,7 @@ import {
   getFileExtension,
   getFilePresentationColor,
   getFilePresentationKind,
+  getFilePresentationVariant,
 } from '@velaros/ui/utils/filePresentation'
 
 test('file presentation detects common media and document types', () => {
@@ -25,6 +26,17 @@ test('file presentation detects common media and document types', () => {
   assert.equal(getFilePresentationKind({ fileName: 'slides.pptx' }), 'presentation')
 })
 
+test('file presentation variant distinguishes common code languages', () => {
+  assert.equal(getFilePresentationVariant({ fileName: 'app.ts' }), 'typescript')
+  assert.equal(getFilePresentationVariant({ fileName: 'App.tsx' }), 'tsx')
+  assert.equal(getFilePresentationVariant({ fileName: 'index.js' }), 'javascript')
+  assert.equal(getFilePresentationVariant({ fileName: 'Component.jsx' }), 'jsx')
+  assert.equal(getFilePresentationVariant({ fileName: 'package.json' }), 'json')
+  assert.equal(getFilePresentationVariant({ fileName: 'README.md' }), 'markdown')
+  assert.equal(getFilePresentationVariant({ fileName: 'styles.css' }), 'css')
+  assert.equal(getFilePresentationVariant({ fileName: 'page.html' }), 'html')
+})
+
 test('file presentation gives Word documents a blue accent', () => {
   assert.equal(getFilePresentationColor({ fileName: 'brief.docx' }), '#2563eb')
   assert.equal(
@@ -34,6 +46,12 @@ test('file presentation gives Word documents a blue accent', () => {
     }),
     '#2563eb'
   )
+})
+
+test('file presentation gives TypeScript and JSON distinct accents', () => {
+  assert.equal(getFilePresentationColor({ fileName: 'app.ts' }), '#3178c6')
+  assert.equal(getFilePresentationColor({ fileName: 'package.json' }), '#cbaf31')
+  assert.equal(getFilePresentationColor({ fileName: 'README.md' }), '#519aba')
 })
 
 test('file presentation prefers explicit media type when extension is weak', () => {

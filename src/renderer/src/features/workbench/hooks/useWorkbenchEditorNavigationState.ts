@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import { useLatest } from '@hooks/generic'
 import type { EditorNavigationRequest } from '@/features/workbench/components/editor/CodeInsightPanel'
@@ -35,6 +35,14 @@ export function useWorkbenchEditorNavigationState({
   const [diffItem, setDiffItem] = useState<Nullable<WorkbenchGitChangeItem>>(null)
   const [lightTab, setLightTab] = useState<Nullable<WorkbenchLightEditorTab>>(null)
   const [navigationRequest, setNavigationRequest] = useState<Nullable<EditorNavigationRequest>>(null)
+  const [activeProblemId, setActiveProblemIdState] = useState<Nullable<string>>(null)
+  const setActiveProblemId = useCallback((problemId: Nullable<string>) => {
+    setActiveProblemIdState((current) => (current === problemId ? current : problemId))
+  }, [])
+
+  useEffect(() => {
+    setActiveProblemId(null)
+  }, [selectedFilePath, setActiveProblemId])
 
   async function selectFile(path: string): Promise<void> {
     setDiffItem(null)
@@ -96,6 +104,7 @@ export function useWorkbenchEditorNavigationState({
   }
 
   return {
+    activeProblemId,
     cursorPosition,
     diffItem,
     goToLocation,
@@ -106,6 +115,7 @@ export function useWorkbenchEditorNavigationState({
     updateLightTabContent,
     patchLightTabMetadata,
     selectFile,
+    setActiveProblemId,
     setCursorPosition,
     closeDiff: () => setDiffItem(null),
     closeLightTab: () => setLightTab(null),

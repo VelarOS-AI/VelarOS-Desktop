@@ -18,6 +18,8 @@ export interface WorkbenchGitPathDecoration {
 
 export type WorkbenchGitDecorationMap = Map<string, WorkbenchGitPathDecoration>
 
+export const EMPTY_WORKBENCH_GIT_DECORATIONS: WorkbenchGitDecorationMap = new Map()
+
 const StatusOrder: Record<WorkbenchGitChangeGroupId, number> = {
   staged: 0,
   unstaged: 1,

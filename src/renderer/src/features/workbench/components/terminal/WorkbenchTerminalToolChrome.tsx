@@ -17,6 +17,7 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 
+import { WorkbenchConsoleOutputLine } from '@/features/workbench/components/terminal/WorkbenchConsoleOutputLine'
 import { useWorkbenchTerminalCompletionInteractions } from '@/features/workbench/components/terminal/useWorkbenchTerminalCompletionInteractions'
 import type { WorkbenchTerminalSessionView } from '@/features/workbench/hooks/workbenchCommand/workbenchCommandLines'
 import type { WorkbenchCommandHistoryItem } from '@/features/workbench/models/commands/workbenchCommandHistory'
@@ -213,9 +214,12 @@ export function WorkbenchTerminalToolPane({
       <ScrollArea ref={outputRef} className={styles.terminalOutputScroll}>
         <div className={styles.terminalOutput}>
           {activeTerminalSession.lines.map((line) => (
-            <pre key={line.id} data-stream={line.stream}>
-              {line.text}
-            </pre>
+            <WorkbenchConsoleOutputLine
+              key={line.id}
+              text={line.text}
+              stream={line.stream}
+              className={styles.terminalOutputLine}
+            />
           ))}
           {activeTerminalSession.isRunning ? (
             <form className={styles.terminalPromptRow} onSubmit={submitTerminalInput}>

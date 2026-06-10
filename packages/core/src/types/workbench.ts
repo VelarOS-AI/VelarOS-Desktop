@@ -308,7 +308,10 @@ export interface WorkbenchLanguageServiceCompletionTextEdit {
 export interface WorkbenchLanguageServiceCompletionItem {
   label: string
   kind?: string
+  /** Signature, source module, or other middle-column metadata. */
   detail?: string
+  /** Return type or trailing type description shown on the right. */
+  returnType?: string
   documentation?: string
   insertText?: string
   sortText?: string
@@ -328,6 +331,8 @@ export interface WorkbenchLanguageServiceDiagnostic {
   severity: 'error' | 'warning' | 'info'
   message: string
   source?: string
+  /** TypeScript diagnostic code when available (e.g. 6133 unused local). */
+  code?: number
   range: WorkbenchLanguageServiceRange
 }
 
@@ -353,9 +358,43 @@ export interface WorkbenchLanguageServiceRenameResult {
   changes: WorkbenchLanguageServiceFileEdit[]
 }
 
+export type WorkbenchLanguageServiceDisplayPartKind =
+  | 'aliasName'
+  | 'className'
+  | 'enumName'
+  | 'fieldName'
+  | 'interfaceName'
+  | 'keyword'
+  | 'lineBreak'
+  | 'numericLiteral'
+  | 'stringLiteral'
+  | 'localName'
+  | 'methodName'
+  | 'moduleName'
+  | 'operator'
+  | 'parameterName'
+  | 'propertyName'
+  | 'punctuation'
+  | 'space'
+  | 'text'
+  | 'typeParameterName'
+  | 'enumMemberName'
+  | 'functionName'
+  | 'regularExpressionLiteral'
+  | 'link'
+  | 'linkName'
+  | 'linkText'
+
+export interface WorkbenchLanguageServiceDisplayPart {
+  text: string
+  kind: WorkbenchLanguageServiceDisplayPartKind
+}
+
 export interface WorkbenchLanguageServiceHoverResult {
   displayText: string
+  displayParts?: readonly WorkbenchLanguageServiceDisplayPart[]
   documentation?: string
+  documentationParts?: readonly WorkbenchLanguageServiceDisplayPart[]
   tags?: string[]
 }
 

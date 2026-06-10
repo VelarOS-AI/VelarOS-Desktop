@@ -13,7 +13,7 @@ import {
 } from '@phosphor-icons/react'
 import type { ReactElement, ReactNode } from 'react'
 
-import { type WorkbenchProjectAiIndexStatus } from '@velaros/core/types'
+import type { WorkbenchProjectAiIndexStatus, SystemWorkspaceGitSummary } from '@velaros/core/types'
 import {
   WorkspaceGitCommitControl,
   type WorkspaceGitCommitControlVariant,
@@ -25,7 +25,8 @@ import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 export interface TopToolbarProps {
   gitSessionId: string
-  gitRefreshKey: string
+  gitSummary: Nullable<SystemWorkspaceGitSummary>
+  onGitRefresh: () => Promise<void>
   gitSshKeyPath?: string
   hasGitRepository: boolean
   hasUnsavedOpenTabs: boolean
@@ -48,7 +49,8 @@ export interface TopToolbarProps {
 
 export function WorkbenchTopLeading({
   gitSessionId,
-  gitRefreshKey,
+  gitSummary,
+  onGitRefresh,
   gitSshKeyPath,
   hasGitRepository,
   hasUnsavedOpenTabs,
@@ -58,7 +60,8 @@ export function WorkbenchTopLeading({
 }: Pick<
   TopToolbarProps,
   | 'gitSessionId'
-  | 'gitRefreshKey'
+  | 'gitSummary'
+  | 'onGitRefresh'
   | 'gitSshKeyPath'
   | 'hasGitRepository'
   | 'hasUnsavedOpenTabs'
@@ -74,7 +77,8 @@ export function WorkbenchTopLeading({
         <div className={styles.topGitControl}>
           <WorkspaceGitCommitControl
             sessionId={gitSessionId}
-            refreshKey={gitRefreshKey}
+            summary={gitSummary}
+            onRefresh={onGitRefresh}
             gitSshKeyPath={gitSshKeyPath}
             disabled={hasUnsavedOpenTabs}
             variant={gitControlVariant ?? 'branch-menu-actions'}

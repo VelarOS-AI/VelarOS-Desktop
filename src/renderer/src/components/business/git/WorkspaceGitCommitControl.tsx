@@ -12,7 +12,7 @@ import {
 } from '@phosphor-icons/react'
 import { StyleUtils } from '@utils/style/style.utils'
 
-import type { SystemWorkspaceGitActionRequest, WorkspaceGitBranch } from '@velaros/core/types'
+import type { SystemWorkspaceGitActionRequest, SystemWorkspaceGitSummary, WorkspaceGitBranch } from '@velaros/core/types'
 import { useWorkspaceGitSummaries } from '@hooks/workspace/useWorkspaceGitSummaries'
 import { useI18n } from '@/i18n'
 
@@ -36,6 +36,10 @@ import styles from '@/styles/components/business/git/WorkspaceGitControl.module.
 export interface WorkspaceGitCommitControlProps {
   sessionId: string
   refreshKey?: number | string
+  /** 由上层 hook 提供摘要时传入，避免重复 IPC / git 轮询。 */
+  summary?: Nullable<SystemWorkspaceGitSummary>
+  /** 与 `summary` 配套；传入后组件不再自行订阅 Git 摘要。 */
+  onRefresh?: () => Promise<void>
   disabled?: boolean
   gitSshKeyPath?: string
   layout?: WorkspaceGitCommitControlLayout
@@ -155,6 +159,8 @@ export function WorkspaceGitCommitControlPreview({
 export function WorkspaceGitCommitControl({
   sessionId,
   refreshKey,
+  summary: externalSummary,
+  onRefresh: externalRefresh,
   disabled = false,
   gitSshKeyPath,
   layout = 'segmented',
@@ -162,13 +168,22 @@ export function WorkspaceGitCommitControl({
   onRepositoryChanged,
 }: WorkspaceGitCommitControlProps): Nullable<ReactElement> {
   const { t } = useI18n()
+  const usesExternalGitSummaries = externalRefresh !== undefined
 
-  // 单次 IPC：activeSummary 从批量结果中派生，无需第二路请求
-  const { activeSummary: summary, refresh } = useWorkspaceGitSummaries(sessionId, {
+  const {
+    activeSummary: fetchedSummary,
+    refresh: fetchedRefresh,
+  } = useWorkspaceGitSummaries(sessionId, {
     refreshKey,
+    enabled: !usesExternalGitSummaries,
+    refreshOnMount: true,
+    watchFileChanges: true,
+    watchSessionWorkspace: true,
   })
+  const summary = usesExternalGitSummaries ? externalSummary : fetchedSummary
+  const refresh = usesExternalGitSummaries ? externalRefresh : fetchedRefresh
 
-  const panel = useGitCommitPanel(sessionId, refresh, onRepositoryChanged, {
+  const panel = useGitCommitPanel(sessionId, refresh ?? (async () => undefined), onRepositoryChanged, {
     sshKeyPath: gitSshKeyPath,
   })
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 
-import { useMonotonicAsyncRequest } from '@hooks/generic'
+import { useLatest, useMonotonicAsyncRequest } from '@hooks/generic'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
 
 interface UseWorkbenchStandaloneProjectSyncOptions {
@@ -19,36 +19,29 @@ export function useWorkbenchStandaloneProjectSync({
   onOpenProject,
 }: UseWorkbenchStandaloneProjectSyncOptions): void {
   const lockedProjectOpenAttemptRef = useRef<string>(null)
+  const projectsRef = useLatest(projects)
+  const onOpenProjectRef = useLatest(onOpenProject)
   const { abandonInFlightRequests, completeIfActive, start } = useMonotonicAsyncRequest()
 
   useEffect(() => {
-    if (!standalone || !lockedProjectId) {
-      abandonInFlightRequests()
-      lockedProjectOpenAttemptRef.current = null
-      return
-    }
+    if (standalone && lockedProjectId) return
 
-    const lockedProject = projects.find((project) => project.id === lockedProjectId)
+    abandonInFlightRequests()
+    lockedProjectOpenAttemptRef.current = null
+  }, [abandonInFlightRequests, lockedProjectId, standalone])
+
+  useEffect(() => {
+    if (!standalone || !lockedProjectId) return
+
+    const lockedProject = projectsRef.current.find((project) => project.id === lockedProjectId)
     if (!lockedProject || lockedProjectOpenAttemptRef.current === lockedProjectId) return
 
     lockedProjectOpenAttemptRef.current = lockedProjectId
     const generation = start()
-    void onOpenProject(lockedProject).finally(() => {
+    void onOpenProjectRef.current(lockedProject).finally(() => {
       completeIfActive(generation)
     })
-
-    return () => {
-      abandonInFlightRequests()
-    }
-  }, [
-    abandonInFlightRequests,
-    completeIfActive,
-    lockedProjectId,
-    onOpenProject,
-    projects,
-    standalone,
-    start,
-  ])
+  }, [completeIfActive, lockedProjectId, standalone, start])
 
   useEffect(() => {
     if (!standalone || !activeProject) return
