@@ -1,16 +1,15 @@
 import {
-  OllamaProviderId,
-  resolveOllamaChatModel,
-  resolveOllamaVisibleChatModels,
-} from '@velaros/core/constants/localModelEnv'
-
-import {
   ChatProviderPresets,
   getDefaultProviderRuntimeConfig,
   getModelProviderManifest,
   getResolvedProviderModel,
   getVisibleProviderModels,
 } from '@velaros/core/constants/chat'
+import {
+  OllamaProviderId,
+  resolveOllamaChatModel,
+  resolveOllamaVisibleChatModels,
+} from '@velaros/core/constants/localModelEnv'
 import {
   AirJellyAutoModelId,
   CustomModelProviderIds,
@@ -20,6 +19,7 @@ import {
   OpenRouterFreeModelId,
 } from '@velaros/core/constants/modelCatalog'
 import type { AgentProviderRuntimeConfig, ChatConfig, ChatProviderId } from '@velaros/core/types'
+
 import type { MessageKey } from '@/i18n'
 
 import {

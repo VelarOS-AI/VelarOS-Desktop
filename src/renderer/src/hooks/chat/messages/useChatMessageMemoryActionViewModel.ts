@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
+import type { SessionLineageContext } from '@velaros/core/types'
+
 import { useLockFn } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { rendererIpc } from '@/ipc'
@@ -21,6 +23,7 @@ interface UseChatMessageMemoryActionViewModelOptions {
   question: string
   questionMessageId: string
   sessionId: string
+  sessionLineage?: LooseOptional<SessionLineageContext>
 }
 
 export interface UseChatMessageMemoryActionViewModelReturn {
@@ -37,6 +40,7 @@ export function useChatMessageMemoryActionViewModel({
   question,
   questionMessageId,
   sessionId,
+  sessionLineage,
 }: UseChatMessageMemoryActionViewModelOptions): UseChatMessageMemoryActionViewModelReturn {
   const { t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const [status, setStatus] = useState<ChatMessageMemoryActionStatus>('idle')
@@ -169,6 +173,7 @@ export function useChatMessageMemoryActionViewModel({
           question,
           answer,
           trigger: 'manual',
+          sessionLineage: toOptional(sessionLineage),
         })
       )
 

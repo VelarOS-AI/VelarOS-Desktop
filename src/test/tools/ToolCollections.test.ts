@@ -5,11 +5,13 @@
  * area: tools
  */
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
+import { applyRunProfileToolExposure } from '@velaros/agent-runtime'
 import {
   DefaultEnabledPromptFeatures,
   getPromptFeatureLabel,
@@ -22,7 +24,9 @@ import {
 import {
   HiddenToolSpaceToolNames,
   isHiddenToolSpaceToolName,
+  ResidentBootstrapToolNames,
   ResidentBootstrapToolNamesByProfile,
+  ResidentControlToolNames,
   ToolSpaceKernelToolNames,
 } from '@velaros/core/constants/residentTools'
 import {
@@ -47,6 +51,7 @@ import type { ToolCategoryId } from '@velaros/core/types'
 
 import { AgentRoleRegistry } from '../../main/agent/RoleRegistry'
 import { AgentSkillRepository, BuiltinRoleProvider } from '../../main/agent/skills'
+import { BuiltinProvider } from '../../main/tools/BuiltinProvider'
 import {
   getToolCategoryId,
   getToolNamesForCategories,
@@ -54,11 +59,103 @@ import {
   ToolCategoryToolNames,
   ToolCollectionsByCategory,
 } from '../../main/tools/ToolCollections'
+import { ToolRegistry } from '../../main/tools/ToolRegistry'
 import {
   CommandToolNames,
   FileChangeToolNames,
   ToolRenderToolNames,
 } from '../../shared/constants/toolRendering'
+
+function createSnapshotToolContext() {
+  const activeCategories = Object.keys(ToolCollectionsByCategory) as ToolCategoryId[]
+  return {
+    abortSignal: new AbortController().signal,
+    log: Log.tag('ToolCollectionsSnapshotTest'),
+    grantedPermissions: new Set(),
+    hasWorkspaceRoot: () => true,
+    isBrowserModeActive: () => false,
+    isToolSystemEnabled: () => true,
+    getEnabledToolCategories: () => activeCategories,
+    listToolCategories: () => [],
+    setCurrentVisibleToolSurfaceProfiles: () => undefined,
+    codingSession: {
+      hasToolCategoryAccess: (categoryId: ToolCategoryId) => activeCategories.includes(categoryId),
+      isToolCategoryAllowed: () => true,
+      hasActiveToolCategoryAccess: (categoryId: ToolCategoryId) =>
+        activeCategories.includes(categoryId),
+      hasPromptFeatureAccess: () => true,
+      getToolSurfaceProfile: () => 'guided',
+      getBudgetOverrideToolNames: () => [],
+    },
+    role: {
+      id: 'coder',
+      label: 'coder',
+      description: 'coder',
+      nextAllowedRoles: [],
+    },
+    browser: {
+      isActive: () => false,
+      getContext: () => null,
+    },
+    system: {
+      listWorkspaceRoots: () => [
+        {
+          path: '/tmp/workspace',
+          active: true,
+          exists: true,
+          removable: true,
+          source: 'project',
+        },
+      ],
+    },
+    workspace: {},
+    memory: {},
+    knowledge: {},
+    governance: {},
+    activeContext: {},
+    conversation: {},
+  } as any
+}
+
+function createBuiltinToolRegistry(): ToolRegistry {
+  const registry = new ToolRegistry()
+  registry.registerProvider(new BuiltinProvider())
+  return registry
+}
+
+function collectToolCollectionSnapshot() {
+  const rows = Object.entries(ToolCollectionsByCategory).map(([categoryId, tools]) => ({
+    categoryId,
+    count: Object.keys(tools).length,
+    descriptionChars: Object.values(tools).reduce(
+      (total, tool) => total + tool.description.length,
+      0
+    ),
+  }))
+
+  return {
+    rows,
+    totalCount: rows.reduce((total, row) => total + row.count, 0),
+    totalDescriptionChars: rows.reduce((total, row) => total + row.descriptionChars, 0),
+  }
+}
+
+function resolveBalancedToolExposure(
+  registry: ToolRegistry,
+  ctx: ReturnType<typeof createSnapshotToolContext>
+) {
+  const descriptors = registry.listAvailable(ctx)
+  const toolSchemaChars = registry.estimateToolSerializedCharsByName(ctx)
+  return applyRunProfileToolExposure(
+    descriptors.map((descriptor) => descriptor.name),
+    'balanced',
+    {
+      toolDescriptors: descriptors,
+      toolSchemaChars,
+      maxToolSchemaCharsOverride: null,
+    }
+  )
+}
 
 test('ToolCollections derives category name catalog from registered collections', () => {
   for (const [fallbackCategoryId, tools] of Object.entries(ToolCollectionsByCategory)) {
@@ -74,13 +171,119 @@ test('ToolCollections derives category name catalog from registered collections'
   }
 })
 
+test('ToolCollections keeps the catalog bounded and balanced model face under budget', () => {
+  const registry = createBuiltinToolRegistry()
+  const ctx = createSnapshotToolContext()
+  const snapshot = collectToolCollectionSnapshot()
+  const balancedExposure = resolveBalancedToolExposure(registry, ctx)
+
+  assert.ok(
+    registry.names.length <= 115,
+    `registered tool catalog should stay <=115 while long-tail tools remain sub-agent callable, got ${registry.names.length}`
+  )
+  assert.equal(snapshot.totalCount, registry.names.length)
+  assert.ok(
+    snapshot.totalDescriptionChars <= 33_000,
+    `registered tool descriptions should stay <=33000 chars, got ${snapshot.totalDescriptionChars}`
+  )
+  assert.ok(
+    balancedExposure.allowedTools.length <= 100,
+    `balanced model tool face should stay <=100, got ${balancedExposure.allowedTools.length}`
+  )
+  assert.ok(
+    balancedExposure.allowedTools.length <= 24,
+    `balanced model bootstrap should stay compact, got ${balancedExposure.allowedTools.length}`
+  )
+})
+
+test('ToolRegistry keeps resident prefix stable when dynamic tools are appended', () => {
+  const registry = createBuiltinToolRegistry()
+  const ctx = createSnapshotToolContext()
+  const balancedExposure = resolveBalancedToolExposure(registry, ctx)
+  const firstNames = Object.keys(registry.toAiTools(ctx, balancedExposure.allowedTools))
+  const secondNames = Object.keys(registry.toAiTools(ctx, balancedExposure.allowedTools))
+
+  assert.deepEqual(secondNames, firstNames)
+
+  const withDynamicTool = [...balancedExposure.allowedTools, 'code_graph']
+  const appendedNames = Object.keys(registry.toAiTools(ctx, withDynamicTool))
+  assert.deepEqual(appendedNames.slice(0, firstNames.length), firstNames)
+  assert.equal(appendedNames.at(-1), 'code_graph')
+})
+
+test('ToolCollections keeps legacy ToolOS lease helpers out of the default builtin surface', () => {
+  const legacyToolNames = [
+    'tool_request',
+    'tool_batch',
+    'tool_find',
+    'tool_page',
+    'tool_reflect',
+    'call_tool_chain',
+    'call_tool_with_timeout',
+  ]
+  const generalToolNames = Object.keys(ToolCollectionsByCategory.general)
+
+  assert.deepEqual(
+    legacyToolNames.filter((toolName) => generalToolNames.includes(toolName)),
+    [],
+    'legacy tool lease and reflection helpers should not be registered by default'
+  )
+  assert.ok(generalToolNames.includes('tool_map'))
+  assert.ok(generalToolNames.includes('tool_replace'))
+  assert.ok(generalToolNames.includes('tool_read'))
+})
+
+test('ToolCollections restores legacy ToolOS lease helpers behind the explicit env switch', () => {
+  const probe = spawnSync(
+    process.execPath,
+    [
+      '--eval',
+      [
+        "import { ToolCollectionsByCategory } from './src/main/tools/ToolCollections.ts'",
+        "const names = Object.keys(ToolCollectionsByCategory.general).filter((name) => name.startsWith('tool_') || name.startsWith('call_tool_')).sort()",
+        "console.log(JSON.stringify(names))",
+      ].join(';'),
+    ],
+    {
+      cwd: process.cwd(),
+      env: {
+        ...process.env,
+        VELAROS_LEGACY_TOOL_LEASE: '1',
+      },
+      encoding: 'utf8',
+    }
+  )
+  assert.equal(probe.status, 0, probe.stderr)
+
+  const toolNames = JSON.parse(probe.stdout.trim()) as string[]
+  assert.deepEqual(
+    toolNames.filter((toolName) =>
+      [
+        'tool_request',
+        'tool_batch',
+        'tool_find',
+        'tool_page',
+        'tool_reflect',
+        'call_tool_chain',
+        'call_tool_with_timeout',
+      ].includes(toolName)
+    ),
+    [
+      'call_tool_chain',
+      'call_tool_with_timeout',
+      'tool_batch',
+      'tool_find',
+      'tool_page',
+      'tool_reflect',
+      'tool_request',
+    ]
+  )
+})
+
 test('ToolCollections applies category overrides consistently', () => {
-  // global_search 和 get_git_commits 的产品归属由核心 metadata 覆盖到 workspace-inspect。
-  assert.equal(getToolMetadataCategoryId('global_search'), 'workspace-inspect')
-  assert.equal(getToolCategoryId('global_search'), 'workspace-inspect')
-  assert.ok(getToolNamesForCategories(['workspace-inspect']).includes('global_search'))
-  assert.equal(getToolNamesForCategories(['system-control']).includes('global_search'), false)
-  assert.equal(getToolNamesForCategories(['general']).includes('global_search'), false)
+  assert.equal(getToolCategoryId('grep'), 'system-control')
+  assert.ok(getToolNamesForCategories(['system-control']).includes('grep'))
+  assert.equal(getToolNamesForCategories(['workspace-inspect']).includes('grep'), false)
 
   assert.equal(getToolMetadataCategoryId('get_git_commits'), 'workspace-inspect')
   assert.equal(getToolCategoryId('get_git_commits'), 'workspace-inspect')
@@ -95,19 +298,110 @@ test('ToolCollections applies category overrides consistently', () => {
     false
   )
 
-  assert.equal(getToolCategoryId('run_command'), 'system-control')
-  assert.ok(getToolNamesForCategories(['system-control']).includes('run_command'))
-  assert.equal(getToolCategoryId('velaros_workspace_run_command'), 'workspace-execute')
+  assert.equal(getToolCategoryId('bash'), 'system-control')
+  assert.ok(getToolNamesForCategories(['system-control']).includes('bash'))
+  assert.equal(getToolCategoryId('ws_run_command'), 'workspace-execute')
   assert.ok(
-    getToolNamesForCategories(['workspace-execute']).includes('velaros_workspace_run_command')
+    getToolNamesForCategories(['workspace-execute']).includes('ws_run_command')
   )
+})
+
+test('memory category exposes one canonical query tool instead of parallel recall tools', () => {
+  const memoryToolNames = getToolNamesForCategories(['memory'])
+
+  assert.ok(memoryToolNames.includes('save_memory'))
+  assert.ok(memoryToolNames.includes('search_memories'))
+  assert.ok(memoryToolNames.includes('get_memory'))
+  assert.ok(memoryToolNames.includes('archive_memory'))
+
+  for (const retiredToolName of [
+    'recall_memory',
+    'browse_memory',
+    'lookup_entity',
+    'get_user_profile',
+  ]) {
+    assert.equal(memoryToolNames.includes(retiredToolName), false)
+  }
 })
 
 test('getToolNamesForCategories expands virtual workspace bundle to concrete tool names', () => {
   const names = getToolNamesForCategories(['workspace'])
-  assert.ok(names.includes('velaros_workspace_read'))
-  assert.ok(names.includes('velaros_workspace_prepare_edit'))
-  assert.ok(names.includes('velaros_workspace_run_command'))
+  assert.ok(names.includes('ws_read'))
+  assert.ok(names.includes('ws_prepare_edit'))
+  assert.ok(names.includes('ws_run_command'))
+})
+
+test('workspace tool collections expose compact ws-prefixed canonical tool names', () => {
+  const names = getToolNamesForCategories([
+    'workspace-inspect',
+    'workspace-edit',
+    'workspace-execute',
+  ])
+
+  assert.ok(names.includes('ws_read'))
+  assert.ok(names.includes('ws_prepare_edit'))
+  assert.ok(names.includes('ws_run_command'))
+  assert.equal(
+    names.some((name) => name.startsWith('velaros_workspace_')),
+    false
+  )
+})
+
+test('code intelligence exposes one graph primitive instead of parallel code_* tools', () => {
+  const names = getToolNamesForCategories(['code-intelligence'])
+  const legacyLanguageServiceTools = [
+    'analyze_symbol_impact',
+    'find_importers',
+    'find_imports',
+    'find_references',
+    'find_symbols',
+    'find_unused_exports',
+    'list_exports',
+    'read_symbol',
+  ]
+
+  assert.deepEqual(names, ['code_graph'])
+  assert.equal(getToolCategoryId('code_graph'), 'code-intelligence')
+  assert.equal(inferToolRenderKind('code_graph'), 'search')
+  assert.equal(DefaultToolExposureByName.code_graph?.tier, 'situational')
+  assert.equal(
+    names.some((name) => name.startsWith('code_') && name !== 'code_graph'),
+    false
+  )
+  for (const toolName of legacyLanguageServiceTools) {
+    assert.equal(
+      getToolNamesForCategories(['workspace-inspect']).includes(toolName),
+      false,
+      `${toolName} should be routed through code_graph`
+    )
+  }
+})
+
+test('overlapping tool descriptions draw callable bidirectional boundaries', () => {
+  const systemTools = ToolCollectionsByCategory['system-control']
+  const workspaceInspect = ToolCollectionsByCategory['workspace-inspect']
+  const workspaceExecute = ToolCollectionsByCategory['workspace-execute']
+  const codeIntelligence = ToolCollectionsByCategory['code-intelligence']
+
+  assert.match(systemTools.read.description, /ws_read/)
+  assert.match(workspaceInspect.ws_read.description, /\bread\b/)
+  assert.match(systemTools.grep.description, /ws_search/)
+  assert.match(workspaceInspect.ws_search.description, /\bgrep\b/)
+  assert.match(systemTools.bash.description, /ws_run_command/)
+  assert.match(workspaceExecute.ws_run_command.description, /\bbash\b/)
+
+  assert.doesNotMatch(
+    [
+      systemTools.read.description,
+      systemTools.grep.description,
+      systemTools.bash.description,
+      workspaceInspect.ws_read.description,
+      workspaceInspect.ws_search.description,
+      workspaceExecute.ws_run_command.description,
+      codeIntelligence.code_graph.description,
+    ].join('\n'),
+    /velaros_workspace_|workspace-execute\b|find_symbols|analyze_symbol_impact/
+  )
 })
 
 test('tool category definitions are centralized in the core category catalog', () => {
@@ -167,7 +461,7 @@ test('ToolOS runtime code derives category defaults from toolOs metadata', () =>
     'packages/agent-runtime/src/tools/registry.ts',
     'packages/agent-runtime/src/agent/CodingSessionTracker.ts',
     'packages/agent-runtime/src/agent/PromptState.ts',
-    'packages/agent-runtime/src/prompts/segments.ts',
+    'packages/agent-runtime/src/prompts/segments/runtime.ts',
     'src/main/agent/AgentSurfaceProfile.ts',
     'src/main/tools/collections/builtin/Categories.ts',
   ]
@@ -230,6 +524,12 @@ test('internal tool exposure policy is centralized in the exposure catalog', () 
 })
 
 test('resident tool constants are backed by profile exposure metadata', () => {
+  assert.deepEqual(
+    [...ToolSpaceKernelToolNames],
+    ['tool_map', 'tool_replace'],
+    'the resident ToolOS kernel should stay to one catalog tool and one change tool'
+  )
+
   for (const toolName of ToolSpaceKernelToolNames) {
     assert.equal(
       DefaultToolExposureByName[toolName]?.alwaysResident,
@@ -238,10 +538,66 @@ test('resident tool constants are backed by profile exposure metadata', () => {
     )
   }
 
-  assert.ok(
-    ToolSpaceKernelToolNames.includes('tool_batch' as (typeof ToolSpaceKernelToolNames)[number]),
-    'tool_batch should be a ToolOS kernel tool'
-  )
+  for (const legacyToolName of ['tool_request', 'tool_batch', 'tool_find', 'tool_page']) {
+    assert.equal(
+      DefaultToolExposureByName[legacyToolName],
+      undefined,
+      `${legacyToolName} should not have default exposure metadata after leaving the default surface`
+    )
+  }
+
+  assert.deepEqual([...ResidentBootstrapToolNames], [
+    'read',
+    'write',
+    'edit',
+    'list',
+    'grep',
+    'bash',
+    'ps',
+    'open',
+    'get_goal',
+    'create_goal',
+    'update_goal',
+    'request_confirmation',
+    'show_user_action_cards',
+    'dispatch_agent',
+    'workspace_roots',
+    'switch_run_profile',
+    'ws_read',
+    'ws_search',
+    'ws_edit',
+    'ws_run_command',
+    'git_status',
+    'git_diff',
+    'suggest_system_tool_install',
+  ])
+  assert.deepEqual([...ResidentControlToolNames].slice(0, 5), [
+    'tool_map',
+    'tool_replace',
+    'read',
+    'write',
+    'edit',
+  ])
+  assert.deepEqual(ResidentBootstrapToolNamesByProfile.tiny, [
+    'read',
+    'list',
+    'grep',
+    'bash',
+    'get_goal',
+    'create_goal',
+    'update_goal',
+    'workspace_roots',
+    'ws_edit',
+  ])
+  assert.equal(ResidentBootstrapToolNamesByProfile.tiny.includes('update_plan' as never), false)
+  assert.equal(ResidentBootstrapToolNamesByProfile.tiny.includes('get_plan' as never), false)
+  assert.ok(ResidentBootstrapToolNamesByProfile.tiny.includes('create_goal'))
+  assert.ok(ResidentBootstrapToolNamesByProfile.compact.includes('create_goal'))
+  assert.ok(ResidentBootstrapToolNamesByProfile.compact.includes('ws_read'))
+  assert.ok(ResidentBootstrapToolNamesByProfile.compact.includes('git_diff'))
+  assert.ok(ResidentBootstrapToolNamesByProfile.balanced.includes('dispatch_agent'))
+  assert.ok(ResidentBootstrapToolNamesByProfile.balanced.includes('ws_edit'))
+  assert.ok(ResidentBootstrapToolNamesByProfile.balanced.includes('ws_run_command'))
 
   for (const hiddenToolName of HiddenToolSpaceToolNames) {
     assert.equal(
@@ -308,8 +664,8 @@ test('tool rendering name lists only reference registered tools', () => {
 })
 
 test('tool metadata catalog drives render, prompt feature and orchestration semantics', () => {
-  assert.equal(inferToolRenderKind('velaros_workspace_prepare_edit'), 'edit-preview')
-  assert.equal(inferToolRenderKind('velaros_workspace_apply_edit'), 'edit-apply')
+  assert.equal(inferToolRenderKind('ws_prepare_edit'), 'edit-preview')
+  assert.equal(inferToolRenderKind('ws_apply_edit'), 'edit-apply')
   assert.equal(inferToolRenderKind('browser_click'), 'browser')
 
   assert.equal(getToolPromptFeatureGate('create_spreadsheet', 'office'), 'office-spreadsheet')
@@ -317,26 +673,46 @@ test('tool metadata catalog drives render, prompt feature and orchestration sema
   assert.equal(getToolPromptFeatureGate('browser_click', 'browser'), 'browser')
 
   assert.equal(
-    getToolOrchestrationMetadata('velaros_workspace_prepare_edit')?.transactionWrite,
+    getToolOrchestrationMetadata('ws_prepare_edit')?.transactionWrite,
     true
   )
   assert.equal(getToolOrchestrationMetadata('move_file')?.nonTransactionalWorkspaceWrite, true)
   assert.equal(
-    getToolOrchestrationMetadata('velaros_workspace_run_batch')?.disabledInOrchestrator,
+    getToolOrchestrationMetadata('ws_run_batch')?.disabledInOrchestrator,
     true
   )
 })
 
 test('tool space methods use semantic render kinds with generic wrench fallback', () => {
-  assert.equal(inferToolRenderKind('tool_request'), 'tool-request')
-  assert.equal(inferToolRenderKind('tool_batch'), 'tool-batch')
   assert.equal(inferToolRenderKind('tool_map'), 'tool-map')
-  assert.equal(inferToolRenderKind('tool_find'), 'tool-find')
-  assert.equal(inferToolRenderKind('tool_page'), 'tool-page')
   assert.equal(inferToolRenderKind('tool_read'), 'tool-read')
   assert.equal(inferToolRenderKind('tool_replace'), 'tool-replace')
-  assert.equal(inferToolRenderKind('tool_reflect'), 'tool-reflect')
+  assert.equal(inferToolRenderKind('tool_request'), 'generic')
+  assert.equal(inferToolRenderKind('tool_batch'), 'generic')
+  assert.equal(inferToolRenderKind('tool_find'), 'generic')
+  assert.equal(inferToolRenderKind('tool_page'), 'generic')
+  assert.equal(inferToolRenderKind('tool_reflect'), 'generic')
   assert.equal(inferToolRenderKind('unknown_future_tool'), 'generic')
+})
+
+test('builtin tool-space implementation keeps schemas split out of the runtime module', () => {
+  const categoriesSource = readFileSync(
+    join(process.cwd(), 'src/main/tools/collections/builtin/Categories.ts'),
+    'utf8'
+  )
+  const schemaSource = readFileSync(
+    join(process.cwd(), 'src/main/tools/collections/builtin/ToolSpaceSchemas.ts'),
+    'utf8'
+  )
+
+  assert.ok(
+    categoriesSource.split('\n').length < 2200,
+    'Categories.ts should stay focused on tool-space runtime behavior'
+  )
+  assert.match(schemaSource, /toolSpaceQueryMethodSchema/)
+  assert.match(schemaSource, /toolBatchMethodSchema/)
+  assert.doesNotMatch(categoriesSource, /const toolSpaceBaseSchema = z\.object/)
+  assert.doesNotMatch(categoriesSource, /const toolBatchSchema = z\.object/)
 })
 
 test('prompt feature manifests only reference registered tools and categories', () => {

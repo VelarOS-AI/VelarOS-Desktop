@@ -1,7 +1,8 @@
 import { asRecord, readStringPreserveOuterWhitespace } from '@utils'
 
-import { isCommandToolName } from '@shared/constants/toolRendering'
 import type { AppLocale, ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
+
+import { isCommandToolName } from '@shared/constants/toolRendering'
 import {
   getPlanToolBlockExplanation,
   getPlanToolBlockSteps,

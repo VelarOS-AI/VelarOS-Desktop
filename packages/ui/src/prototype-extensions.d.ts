@@ -4,10 +4,12 @@ interface String {
   readonly isBlank: boolean
 }
 
+// eslint-disable-next-line unused-imports/no-unused-vars -- declaration merging must keep the built-in generic parameter name.
 interface ReadonlyArray<T> {
   readonly isEmpty: boolean
 }
 
+// eslint-disable-next-line unused-imports/no-unused-vars -- declaration merging must keep the built-in generic parameter name.
 interface Array<T> {
   readonly isEmpty: boolean
 }

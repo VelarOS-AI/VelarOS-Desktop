@@ -31,21 +31,51 @@ test('resolveChatSendRequestOptions preserves explicit goal mode', () => {
   assert.equal(resolved.goalMode, true)
 })
 
-test('resolveChatSendRequestOptions defaults web search off', () => {
+test('resolveChatSendRequestOptions omits web search from control output', () => {
   const resolved = resolveChatSendRequestOptions({
     sessionId: 'session-default-web-search',
     messages: [],
   })
 
-  assert.equal(resolved.webSearchEnabled, false)
+  assert.equal(Object.hasOwn(resolved, 'webSearchEnabled'), false)
 })
 
-test('resolveChatSendRequestOptions preserves explicit web search', () => {
+test('resolveChatSendRequestOptions drops legacy web search disable requests', () => {
   const resolved = resolveChatSendRequestOptions({
     sessionId: 'session-web-search',
     messages: [],
-    webSearchEnabled: true,
+    webSearchEnabled: false,
+  } as any)
+
+  assert.equal(Object.hasOwn(resolved, 'webSearchEnabled'), false)
+})
+
+test('resolveChatSendRequestOptions drops legacy permission approval mode', () => {
+  const resolved = resolveChatSendRequestOptions({
+    sessionId: 'session-permission-mode',
+    messages: [],
+    permissionApprovalMode: 'full-access',
+  } as any)
+
+  assert.equal(Object.hasOwn(resolved, 'permissionApprovalMode'), false)
+  assert.doesNotThrow(() =>
+    resolveChatSendRequestOptions({
+      sessionId: 'session-invalid-permission-mode',
+      messages: [],
+      permissionApprovalMode: 'confirm-everything' as any,
+    } as any)
+  )
+})
+
+test('resolveChatSendRequestOptions derives pure chat and clears goal mode from system space', () => {
+  const resolved = resolveChatSendRequestOptions({
+    sessionId: 'session-system-space',
+    messages: [],
+    space: 'system',
+    goalMode: true,
   })
 
-  assert.equal(resolved.webSearchEnabled, true)
+  assert.equal(resolved.space, 'system')
+  assert.equal(resolved.pureChatMode, true)
+  assert.equal(resolved.goalMode, false)
 })

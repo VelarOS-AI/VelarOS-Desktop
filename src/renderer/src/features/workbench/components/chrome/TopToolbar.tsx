@@ -1,7 +1,3 @@
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Select } from '@velaros/ui/primitives/forms/Select'
-import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
 import {
   ArchiveBoxIcon,
   BrainIcon,
@@ -13,7 +9,12 @@ import {
 } from '@phosphor-icons/react'
 import type { ReactElement, ReactNode } from 'react'
 
-import type { WorkbenchProjectAiIndexStatus, SystemWorkspaceGitSummary } from '@velaros/core/types'
+import type { SystemWorkspaceGitSummary,WorkbenchProjectAiIndexStatus } from '@velaros/core/types'
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Select } from '@velaros/ui/primitives/forms/Select'
+import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
+
 import {
   WorkspaceGitCommitControl,
   type WorkspaceGitCommitControlVariant,

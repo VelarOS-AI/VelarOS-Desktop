@@ -1,5 +1,5 @@
-import type { ReactElement } from 'react'
 import { useState } from 'react'
+import type { ReactElement } from 'react'
 
 import styles from '@/styles/components/debug/panel/DebugPanelShell.module.css'
 

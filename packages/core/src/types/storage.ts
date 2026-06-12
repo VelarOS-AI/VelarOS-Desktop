@@ -69,6 +69,7 @@ export interface MemoryScopeOptions {
   workspaceRoot?: string
   taskKey?: string
   createdAfter?: number
+  sessionLineage?: SessionLineageContext
 }
 
 export interface MemoryUpsertInput {
@@ -94,6 +95,7 @@ export interface MemoryCreateFromChatQaInput {
   trigger?: 'manual' | 'model'
   conversationMessageCount?: number
   conversationTurnCount?: number
+  sessionLineage?: SessionLineageContext
 }
 
 export interface MemoryCreateFromChatQaResult {
@@ -155,6 +157,19 @@ export interface MemorySearchResult extends MemoryRecord {
   score: number
   matchType: MemoryMatchType
   snippet: string
+}
+
+/**
+ * 当前会话可见历史的分支/检查点血缘。
+ *
+ * 用于非破坏式时间旅行后过滤“同一 session 旧未来”产生的记忆；跨 session 或老数据缺少该元数据时保持可见。
+ */
+export interface SessionLineageContext {
+  sessionId: string
+  activeBranchId?: LooseOptional<string>
+  visibleBranchIds?: string[]
+  activeCheckpointId?: LooseOptional<string>
+  cutoffTimestamp?: LooseOptional<number>
 }
 
 export interface MemoryVectorIndexInfo {

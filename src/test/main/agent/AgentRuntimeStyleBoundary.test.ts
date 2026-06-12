@@ -27,7 +27,7 @@ const StyleBoundaries = [
   },
   {
     name: 'prompt-segments',
-    path: 'prompts/segments.ts',
+    path: 'prompts/segments/runtime.ts',
     patterns: [/directive\s*===\s*true/u],
   },
   {
@@ -44,11 +44,6 @@ const StyleBoundaries = [
     name: 'solo-coding-signals-refresher',
     path: 'agent/SoloCodingSignalsRefresher.ts',
     patterns: [/refreshed\s*!=\s*null/u],
-  },
-  {
-    name: 'tool-allocator-model-advisor',
-    path: 'agent/control-plane/ToolAllocatorModelAdvisor.ts',
-    patterns: [/Array\.isArray/u, /typeof\s+item\s*===\s*['"]string['"]/u, /typeof\s+record\.message\s*===\s*['"]string['"]/u],
   },
   {
     name: 'session-tool-allocator',

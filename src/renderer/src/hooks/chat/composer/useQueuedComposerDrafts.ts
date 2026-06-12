@@ -3,26 +3,20 @@ import { useEffect, useMemo, useState } from 'react'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
-  BrowserControlMode,
   BrowserElementSelection,
   ChatPromptFeatureId,
   CodingOrchestratorMode,
-  RunProfileSelectionId,
 } from '@velaros/core/types'
+
 import type { ChatInputQueuedDraft } from '@components/chat/composer/chatInputTypes'
 import { useLatest } from '@hooks/generic'
 import { clampChatComposerInput } from '@utils/chat/chatComposerLimits'
 
 export interface QueuedComposerDraft extends ChatInputQueuedDraft {
-  browserControlMode: BrowserControlMode
   browserElementSelections: BrowserElementSelection[]
   orchestratorMode: CodingOrchestratorMode
   promptFeatures: ChatPromptFeatureId[]
-  runProfile: RunProfileSelectionId
   goalMode: boolean
-  pureChatMode: boolean
-  webSearchEnabled: boolean
-  workspaceSandboxEnabled: boolean
   selectedSkillIds: string[]
   workbenchActionRunId: Nullable<string>
   agentSurfaceId: Nullable<AgentSurfaceId>
@@ -33,15 +27,10 @@ export interface QueuedComposerDraft extends ChatInputQueuedDraft {
 interface EnqueueQueuedComposerDraftInput {
   value: string
   files: readonly File[]
-  browserControlMode: BrowserControlMode
   browserElementSelections: readonly BrowserElementSelection[]
   orchestratorMode: CodingOrchestratorMode
   promptFeatures: ChatPromptFeatureId[]
-  runProfile: RunProfileSelectionId
   goalMode: boolean
-  pureChatMode: boolean
-  webSearchEnabled: boolean
-  workspaceSandboxEnabled: boolean
   selectedSkillIds: readonly string[]
   workbenchActionRunId: Nullable<string>
   agentSurfaceId: Nullable<AgentSurfaceId>

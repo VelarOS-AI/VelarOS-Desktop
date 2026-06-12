@@ -51,6 +51,7 @@ export type ProduceArtifactInput = {
 export function sanitizeFilename(input: string, fallback: string): string {
   const cleaned = basename(input)
      
+    // eslint-disable-next-line no-control-regex -- filename sanitizer intentionally strips ASCII control characters.
     .replaceAll(/[<>:"/\\|?*\x00-\x1f]/g, '-')
     .replaceAll(/\s+/g, ' ')
     .trim()

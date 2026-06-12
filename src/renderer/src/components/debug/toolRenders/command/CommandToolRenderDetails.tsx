@@ -1,9 +1,5 @@
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
-import { Stack } from '@velaros/ui/primitives/layout/Stack'
-import { StyleUtils } from '@utils/style/style.utils'
-import type { ReactElement } from 'react'
 import { SpinnerGapIcon, StopIcon } from '@phosphor-icons/react'
+import type { ReactElement } from 'react'
 
 import {
   type AppLocale,
@@ -11,6 +7,11 @@ import {
   type WorkspaceBackgroundProcessInfo,
   type WorkspaceCommandResult,
 } from '@velaros/core/types'
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Stack } from '@velaros/ui/primitives/layout/Stack'
+
+import { StyleUtils } from '@utils/style/style.utils'
 import { formatUnknownPayload, truncateLocalizedCommandOutput } from '@utils/tool/toolDisplay.utils'
 import type { MessageKey } from '@/i18n'
 import { translateMessage } from '@/i18n'

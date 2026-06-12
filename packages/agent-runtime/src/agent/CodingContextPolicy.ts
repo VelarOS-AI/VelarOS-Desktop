@@ -1,7 +1,7 @@
 import type { ModelMessage } from 'ai'
 
 import { parseOptionalThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
-import type { AgentDeveloperContext, ThinkingDepth } from '@velaros/core/types'
+import type { AgentDeveloperContext, SessionLineageContext, ThinkingDepth } from '@velaros/core/types'
 
 import { extractTextFromMessageContent } from './IntentSignals'
 
@@ -14,6 +14,8 @@ interface CodingContextCollectOptions {
   developerContext?: LooseOptional<AgentDeveloperContext>
   /** 当前会话运行策略；auto 召回会跟随策略收窄或放大。 */
   thinkingDepth?: LooseOptional<ThinkingDepth>
+  /** 当前可见 session 历史的分支/检查点血缘。 */
+  sessionLineage?: LooseOptional<SessionLineageContext>
 }
 
 type ResolvedCodingContextMemoryMode = Exclude<CodingContextMemoryMode, 'auto'>

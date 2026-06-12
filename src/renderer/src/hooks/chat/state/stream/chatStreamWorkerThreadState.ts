@@ -16,6 +16,7 @@ import {
   extractSerializationHintsFromToolInput,
   serializeToolResultForModel,
 } from '@velaros/core/utils/toolResultSerialization'
+
 import type { ChatSession, ChatWorkerThread } from '@hooks/chat'
 
 const WorkerThreadOutputMaxChars = 8000

@@ -6,8 +6,8 @@ import type {
 } from '@ai-sdk/provider'
 import type { LanguageModel } from 'ai'
 
-import type { ChatProviderId, ThinkingDepth } from '@velaros/core/types'
 import { resolveThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
+import type { ChatProviderId, ThinkingDepth } from '@velaros/core/types'
 
 type ReasoningEffort = 'low' | 'medium' | 'high'
 type ProviderOptions = NonNullable<LanguageModelV3CallOptions['providerOptions']>

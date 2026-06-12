@@ -28,7 +28,7 @@ const findSymbols = defineWorkspaceVelaTool<FindSymbolsInput & {
   forbidden: ['不要用它读取完整文件内容。'],
   usage: ['可传 query、path、kinds、extensions、language。'],
   examples: [{ query: "buildPlan", kinds: ["function"] }],
-  notes: ['当前内置 JS/TS 与 Python 语言服务。'],
+  notes: ['当前内置 JS/TS 与 Python 语言服务；需要 CodeGraph 索引关系图或 nodeId 时改用 code_graph action=search_symbols。'],
   permissions: ['fs:read'],
   isConcurrencySafe: () => true,
   schema: z.object({
@@ -393,7 +393,7 @@ const analyzeSymbolImpact = defineWorkspaceVelaTool<{
   forbidden: ['不要用它替代最终测试验证。'],
   usage: ['传 symbol；按需传 path、declarationPath、kinds、language。'],
   examples: [{ symbol: "UserService", limit: 100 }],
-  notes: ['当前内置 JS/TS 与 Python。'],
+  notes: ['当前内置 JS/TS 与 Python；已知 CodeGraph nodeId 且需要关系图聚合计数时改用 code_graph action=impact。'],
   permissions: ['fs:read'],
   isConcurrencySafe: () => true,
   schema: z.object({

@@ -1,6 +1,7 @@
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import React from 'react'
 import { ArrowsClockwiseIcon, CodeIcon } from '@phosphor-icons/react'
+
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 
 export interface WidgetToolbarSectionProps {
   reloadLabel: string

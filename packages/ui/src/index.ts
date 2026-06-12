@@ -2,6 +2,7 @@
  * VelarOS UI — 原语（layout / forms / overlays）+ 产品壳层（AppShell、ActionCard、Settings）。
  * 全局样式类使用 `.velar-*` 前缀；设计令牌位于 `styles/tokens/`。
  */
+export { cn } from './lib/cn'
 export * from './primitives/buttons/Button'
 export * from './primitives/buttons/IconButton'
 export * from './primitives/display/Alert'
@@ -49,7 +50,6 @@ export * from './primitives/layout/Space'
 export * from './primitives/layout/Stack'
 export * from './primitives/layout/Steps'
 export * from './primitives/layout/Tabs'
-export { cn } from './lib/cn'
 export * from './primitives/overlays/AnchoredPopover'
 export * from './primitives/overlays/CascadingMenu'
 export * from './primitives/overlays/Dialog'

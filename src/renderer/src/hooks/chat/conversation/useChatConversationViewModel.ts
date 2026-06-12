@@ -1,6 +1,12 @@
 import { type RefObject, useMemo } from 'react'
 
-import type { AppLocale, ChatMessage, ChatProviderId, WorkspaceRootEntry } from '@velaros/core/types'
+import type {
+  AppLocale,
+  ChatMessage,
+  ChatProviderId,
+  WorkspaceRootEntry,
+} from '@velaros/core/types'
+
 import type { ChatConversationState } from '@components/chat/conversation/layout/ChatConversationPane'
 import { useScrollToBottom } from '@hooks/ui/useScrollToBottom'
 import { getLiveTraceSummary } from '@utils/chat/chatTrace.utils'
@@ -9,6 +15,7 @@ import {
   resolveWorkspacePath,
 } from '@utils/workspace/workspacePath.utils'
 
+import { buildSessionLineageContext } from '../runtime/hooks/useChat/pure'
 import type { ChatRuntimeState, ChatSession, ChatTraceEvent } from '../runtime/models/chatTypes'
 
 const EmptyWorkspaceRoots: WorkspaceRootEntry[] = []
@@ -117,26 +124,43 @@ export function useChatConversationViewModel({
   const streamingAssistantMessage =
     optionalWhen((isStreaming && messages.last?.role === 'assistant'), messages.last)
   const hasStreamingThinkingBlock = hasActiveStreamingThinkingBlock(streamingAssistantMessage)
-  const conversationState: ChatConversationState = {
+  const conversationIdentityState = {
     sessionId: currentSession.id,
+    space: currentSession.space,
+    sessionLineage: buildSessionLineageContext(currentSession),
+  }
+  const conversationMessageState = {
     messages,
     queuedMessages,
     messageRunMarkers: currentSession.messageRunMarkers,
     turnContexts: currentSession.turnContexts,
     workerThreads: currentSession.workerThreads,
+  }
+  const conversationRuntimeState = {
     runtime,
     isStreaming,
     streamingAssistantMessageId: streamingAssistantMessage?.id,
     hasStreamingThinkingBlock,
     liveTraceSummary: liveTraceSummary || undefined,
     runningLabel,
+  }
+  const conversationWorkspaceState = {
     activeWorkspaceRoot,
     workspaceSourceRoot: currentSession.workspaceSourceRoot,
     workspaceRoots: stableWorkspaceRoots,
     billingModel: stableBillingModel,
+  }
+  const conversationPaginationState = {
     hasOlderMessages,
     isLoadingOlderMessages,
     onLoadOlderMessages,
+  }
+  const conversationState: ChatConversationState = {
+    ...conversationIdentityState,
+    ...conversationMessageState,
+    ...conversationRuntimeState,
+    ...conversationWorkspaceState,
+    ...conversationPaginationState,
   }
   const isLanding = messages.isEmpty && queuedMessages.isEmpty && !isStreaming
 

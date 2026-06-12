@@ -4,9 +4,9 @@ import type {
   ActiveContextGovernanceSuggestion,
   ChatContextRetrievalIndexDiagnostics,
   ChatSessionContextView,
-  RunProfileSelectionId,
   StreamExecutionGraphPayload,
 } from '@velaros/core/types'
+
 import type { ChatDebugPaneState } from '@components/chat/panes/ChatDebugPane'
 import type {
   ChatRuntimeContextUsageEstimate,
@@ -52,13 +52,9 @@ export function chatDebugPaneRuntimeSlice(input: {
 }
 
 export function chatDebugPaneConfigurationSlice(input: {
-  autoMemoryEnabled: boolean
-  runProfile: RunProfileSelectionId
   goalMode: boolean
-}): Pick<ChatDebugPaneState, 'autoMemoryEnabled' | 'runProfile' | 'goalMode'> {
+}): Pick<ChatDebugPaneState, 'goalMode'> {
   return {
-    autoMemoryEnabled: input.autoMemoryEnabled,
-    runProfile: input.runProfile,
     goalMode: input.goalMode,
   }
 }

@@ -235,8 +235,7 @@ function createDomainService(rootPath: string) {
     kernelRegistry,
     rootService,
     txPreviewCache,
-    {} as any, // snapshotService
-    {} as any // branchWorktreeService
+    {} as any // snapshotService
   )
 
   return { domainService, mockKernel }

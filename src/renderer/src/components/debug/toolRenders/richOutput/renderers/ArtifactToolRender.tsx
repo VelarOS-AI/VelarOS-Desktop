@@ -1,5 +1,3 @@
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Text } from '@velaros/ui/primitives/display/Text'
 import React, { memo } from 'react'
 import {
   ArrowSquareOutIcon,
@@ -10,6 +8,9 @@ import {
 
 import { Result } from '@velaros/core/result'
 import type { ToolCallBlock } from '@velaros/core/types'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Text } from '@velaros/ui/primitives/display/Text'
+
 import {
   RichOutputRunningPlaceholder,
   RichOutputToolErrorCard,

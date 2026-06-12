@@ -8,7 +8,6 @@ import { TimerScope } from '@velaros/core/utils/TimerScope'
 import {
   AgentModelResolver,
   ModelRequestService,
-  type ModelRequestServiceOptions,
 } from '@velaros/model-runtime'
 
 import type { ConfigService } from '../config/Service'
@@ -151,9 +150,7 @@ class PureChatExecutionService {
   }
 
   private toPureChatAppError(error: unknown): AppError {
-    if (error instanceof Error && error.name === 'TimeoutError') {
-      return new AppError('TIMEOUT', error.message || '纯净聊天请求超时。', error)
-    }
+    if (error instanceof Error && error.name === 'TimeoutError') return new AppError('TIMEOUT', error.message || '纯净聊天请求超时。', error)
 
     return AppError.from(error)
   }

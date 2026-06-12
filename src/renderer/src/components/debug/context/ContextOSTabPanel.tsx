@@ -1,4 +1,3 @@
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import type { ReactElement } from 'react'
 
 import type {
@@ -7,10 +6,13 @@ import type {
   ActiveContextGovernanceSuggestion,
   ChatContextRetrievalIndexDiagnostics,
 } from '@velaros/core/types'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+
 import { useI18n } from '@/i18n'
 
 import type { DisclosureItem } from '../panel/ChatDebug.shared'
 import { ChatDebugTimeline } from '../panel/ChatDebugTimeline'
+
 import { ContextOSLiveDashboard } from './ContextOSLiveDashboard'
 
 import styles from '@/styles/components/debug/panel/ContextOSPanel.module.css'
@@ -38,13 +40,11 @@ export function ContextOSTabPanel({
   const hasLiveState = !!retrievalIndexDiagnostics || !!activeContextGovernanceReport
   const hasTimeline = timelineItems.length > 0
 
-  if (!hasLiveState && !hasTimeline) {
-    return (
+  if (!hasLiveState && !hasTimeline) return (
       <Paragraph spacing="none" className={styles.empty}>
         —
       </Paragraph>
     )
-  }
 
   return (
     <div className={styles.tabPanel}>

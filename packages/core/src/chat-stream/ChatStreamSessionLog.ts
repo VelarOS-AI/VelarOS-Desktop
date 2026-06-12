@@ -5,7 +5,7 @@ import type {
   ChatStreamSnapshot,
 } from '../types'
 
-import { chatStreamProtocol, type ChatStreamProtocol } from './ChatStreamProtocol'
+import { type ChatStreamProtocol,chatStreamProtocol } from './ChatStreamProtocol'
 import type { ChatStreamLogEntry } from './types'
 
 const DEFAULT_LOG_CAPACITY = 10_000
@@ -41,12 +41,12 @@ export class ChatStreamSessionLog {
     return this.appendSequence
   }
 
-  restart(): void {
+  public restart(): void {
     this.open = true
     this.entries = []
   }
 
-  appendDelta(text: string): ChatStreamDeltaEnvelope {
+  public appendDelta(text: string): ChatStreamDeltaEnvelope {
     const sequence = this.nextSequence()
     this.entries = this.trim([...this.entries, { kind: 'delta', sequence, text }])
 
@@ -57,7 +57,7 @@ export class ChatStreamSessionLog {
     }
   }
 
-  appendEvent(event: ChatStreamEvent): {
+  public appendEvent(event: ChatStreamEvent): {
     envelope: ChatStreamEventEnvelope
     reachedTerminal: boolean
   } {
@@ -76,7 +76,7 @@ export class ChatStreamSessionLog {
     }
   }
 
-  snapshot(afterSequence = 0): ChatStreamSnapshot {
+  public snapshot(afterSequence = 0): ChatStreamSnapshot {
     return {
       sourceSessionId: this.sessionId,
       isStreaming: this.open,

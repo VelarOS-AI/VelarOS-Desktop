@@ -1,5 +1,6 @@
 import { AppError } from '@velaros/core/error'
 import type { AppLocale } from '@velaros/core/types'
+
 import { useMemoizedFn } from '@hooks/ahooks'
 import {
   captureWorkspaceCheckpoint,
@@ -8,6 +9,7 @@ import {
 } from '@hooks/chat/runtime/effects/chatExecutionCheckpointEffects'
 import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import { readMessage, translateMessage } from '@/i18n'
+import { canMutateSessionBranches } from '@/utils/chat/chatBranchControl.utils'
 
 import { genId, getActiveSession } from '../../../state/session/chatSessionState'
 import {
@@ -87,6 +89,12 @@ export function useChatExecutionBranches({
     }
   })
 
+  const assertSessionBranchMutationsAllowed = useMemoizedFn((session: ChatSession): void => {
+    if (!canMutateSessionBranches(session)) {
+      throw new AppError('VALIDATION', readMessage(locale, 'chat.branchSystemOnly'))
+    }
+  })
+
   const createSessionBranch = useMemoizedFn(
     async (name: string, sourceBranchId?: LooseOptional<string>): Promise<void> => {
       const normalized = name.replace(/\s+/g, ' ').trim()
@@ -97,6 +105,7 @@ export function useChatExecutionBranches({
       await withWorkspaceMutationLock(async () => {
         const session = getActiveSession(stateRef.current)
         const sessionId = session.id
+        assertSessionBranchMutationsAllowed(session)
         assertIdle(session)
 
         const sourceId = sourceBranchId ?? session.activeBranchId
@@ -147,6 +156,7 @@ export function useChatExecutionBranches({
         const session = getActiveSession(stateRef.current)
         const sessionId = session.id
         if (branchId === session.activeBranchId) return
+        assertSessionBranchMutationsAllowed(session)
         assertIdle(session)
 
         const target = findBranch(session, branchId)
@@ -181,6 +191,7 @@ export function useChatExecutionBranches({
 
   const renameSessionBranch = useMemoizedFn((branchId: string, name: string): void => {
     const session = getActiveSession(stateRef.current)
+    assertSessionBranchMutationsAllowed(session)
     updateSession(session.id, (current) => renameBranch(current, branchId, name))
     bumpConversationVersion()
   })
@@ -189,6 +200,7 @@ export function useChatExecutionBranches({
     await withWorkspaceMutationLock(async () => {
       const session = getActiveSession(stateRef.current)
       const sessionId = session.id
+      assertSessionBranchMutationsAllowed(session)
       if (branchId === session.activeBranchId) {
         throw new AppError('VALIDATION', readMessage(locale, 'chat.branchDeleteActive'))
       }

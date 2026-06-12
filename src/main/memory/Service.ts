@@ -3,39 +3,30 @@ import { basename } from 'node:path'
 
 import { z } from 'zod'
 
+import { MemoryKinds } from '@velaros/core/constants/storage'
+import { AppError } from '@velaros/core/error'
 import { analyzeAutoMemorySafety } from '@velaros/core/memory/autoMemoryHeuristics'
 import {
   buildMemoryTemplateMetadata,
   MemoryTemplateCategories,
+  type MemoryTemplateCategory,
+  type MemoryTemplateSensitivity,
   MemoryTemplateSensitivityLevels,
+  type MemoryTemplateSubtype,
   MemoryTemplateSubtypes,
   normalizeMemoryTemplateCategory,
   normalizeMemoryTemplateConfidence,
   normalizeMemoryTemplateSensitivity,
   normalizeMemoryTemplateSubtype,
-  type MemoryTemplateCategory,
-  type MemoryTemplateSensitivity,
-  type MemoryTemplateSubtype,
 } from '@velaros/core/memory/memoryTemplateContract'
-import { TimerScope } from '@velaros/core/utils/TimerScope'
-import { isRecord } from '@velaros/core/utils/unknownJsonRecord'
-import type { MemoryDomain, MemoryVectors } from '@velaros/memory-knowledge'
-import {
-  AgentModelResolver,
-  ModelRequestService,
-  type ModelRequestLanguageModel,
-} from '@velaros/model-runtime'
-
-import { MemoryKinds } from '@velaros/core/constants/storage'
-import { AppError } from '@velaros/core/error'
 import {
   type JsonObject,
-  type MemoryKind,
   type MemoryCreateFromChatQaInput,
   type MemoryCreateFromChatQaResult,
   type MemoryDeleteAfterCheckpointInput,
   type MemoryDeleteAfterCheckpointResult,
   type MemoryDiagnostics,
+  type MemoryKind,
   type MemoryListOptions,
   type MemoryOptimizeResult,
   type MemoryRecord,
@@ -45,6 +36,14 @@ import {
   type MemorySearchResult,
   type MemoryUpsertInput,
 } from '@velaros/core/types'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
+import { isRecord } from '@velaros/core/utils/unknownJsonRecord'
+import type { MemoryDomain, MemoryVectors } from '@velaros/memory-knowledge'
+import {
+  AgentModelResolver,
+  type ModelRequestLanguageModel,
+  ModelRequestService,
+} from '@velaros/model-runtime'
 
 import type { ConfigService } from '../config/Service'
 import { databaseManager } from '../storage/core/Database'
@@ -322,6 +321,7 @@ class MemoryService {
         ? this.mergeProjectChatQaMemoryContent(target.existingMemory?.content, draft.content)
         : draft.content
     const evidenceMessageIds = this.normalizeEvidenceMessageIds(input)
+    const sessionLineage = this.buildChatQaSessionLineage(input, evidenceMessageIds)
     const memoryInput = {
       id: target.id,
       kind: target.kind,
@@ -345,6 +345,8 @@ class MemoryService {
             : {}),
           sourceKind: 'chat-qa-summary',
           sessionId: input.sessionId,
+          sourceSessionId: input.sessionId,
+          sessionLineage,
           userMessageId: input.userMessageId,
           assistantMessageId: input.assistantMessageId,
           trigger,
@@ -370,11 +372,9 @@ class MemoryService {
       }),
     } satisfies MemoryUpsertInput
 
-    if (target.kind === MemoryKinds.PROJECT) {
-      return {
+    if (target.kind === MemoryKinds.PROJECT) return {
         memory: await this.memoryDomainService.upsertMemory(memoryInput),
       }
-    }
 
     const result = await this.memoryCurationService.upsertCuratedMemory(memoryInput, {
       allowSplit: false,
@@ -619,6 +619,31 @@ class MemoryService {
     return [input.userMessageId, input.assistantMessageId]
       .map((messageId) => messageId.trim())
       .filter((messageId) => !messageId.isBlank)
+  }
+
+  private buildChatQaSessionLineage(
+    input: MemoryCreateFromChatQaInput,
+    sourceMessageIds: string[]
+  ): JsonObject {
+    const lineage = input.sessionLineage
+    const sessionId = lineage?.sessionId?.trim() || input.sessionId.trim()
+    const branchId = lineage?.activeBranchId?.trim()
+    const visibleBranchIds = (lineage?.visibleBranchIds ?? [])
+      .map((id) => id.trim())
+      .filter((id) => !id.isBlank)
+      .unique()
+    const activeCheckpointId = lineage?.activeCheckpointId?.trim()
+    const cutoffTimestamp = numberOrNull(lineage?.cutoffTimestamp)
+
+    return {
+      schemaVersion: 1,
+      sessionId,
+      branchId: toOptional(branchId),
+      visibleBranchIds,
+      activeCheckpointId: toOptional(activeCheckpointId),
+      cutoffTimestamp: toOptional(cutoffTimestamp),
+      sourceMessageIds,
+    } satisfies JsonObject
   }
 
   private buildChatQaMemoryEvidence(

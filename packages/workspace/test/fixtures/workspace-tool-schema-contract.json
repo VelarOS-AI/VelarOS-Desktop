@@ -1,22 +1,22 @@
 {
   "schemaVersion": 1,
   "toolNames": [
-    "velaros_workspace_status",
-    "velaros_workspace_read",
-    "velaros_workspace_file_stat",
-    "velaros_workspace_list_files",
-    "velaros_workspace_search",
-    "velaros_workspace_symbols",
-    "velaros_workspace_resolve_target",
-    "velaros_workspace_build_evidence",
-    "velaros_workspace_prepare_edit",
-    "velaros_workspace_amend_edit",
-    "velaros_workspace_commit_edit",
-    "velaros_workspace_apply_edit",
-    "velaros_workspace_validate",
-    "velaros_workspace_rollback",
-    "velaros_workspace_diff",
-    "velaros_workspace_run_batch"
+    "ws_status",
+    "ws_read",
+    "ws_file_stat",
+    "ws_list_files",
+    "ws_search",
+    "ws_symbols",
+    "ws_resolve_target",
+    "ws_build_evidence",
+    "ws_prepare_edit",
+    "ws_amend_edit",
+    "ws_commit_edit",
+    "ws_apply_edit",
+    "ws_validate",
+    "ws_rollback",
+    "ws_diff",
+    "ws_run_batch"
   ],
   "editOperationTypes": [
     "replace_text",
@@ -59,6 +59,6 @@
     "validate",
     "rollback"
   ],
-  "bundleChars": 39992,
-  "bundleSha256": "547054ce6aec9977c2f30cd078c26d783a8d6d861a9c746b6f039252792be688"
+  "bundleChars": 39752,
+  "bundleSha256": "624ca451ddba64d2783f29568ac7ae922833d913163572469cd90d7d0c9b5b67"
 }

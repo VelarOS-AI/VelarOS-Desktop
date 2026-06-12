@@ -1,6 +1,6 @@
 import type { ChatStreamEvent } from '../types'
 
-import { chatStreamProtocol, type ChatStreamProtocol } from './ChatStreamProtocol'
+import { type ChatStreamProtocol,chatStreamProtocol } from './ChatStreamProtocol'
 import type {
   ChatStreamLifecyclePhase,
   ChatStreamLogEntry,
@@ -50,38 +50,38 @@ export class ChatStreamConsumer {
     return this.appliedSequence
   }
 
-  activate(): void {
+  public activate(): void {
     if (this.wasUserAborted) return
 
     this.phase = 'streaming'
   }
 
-  prepareForStreamStart(): void {
+  public prepareForStreamStart(): void {
     this.pendingEntries = []
     this.appliedSequence = 0
     this.phase = 'streaming'
     this.terminationReason = null
   }
 
-  markUserAborted(): void {
+  public markUserAborted(): void {
     this.phase = 'terminal'
     this.terminationReason = 'user_abort'
   }
 
-  markTerminal(reason: Exclude<ChatStreamTerminationReason, 'user_abort'> = 'completed'): void {
+  public markTerminal(reason: Exclude<ChatStreamTerminationReason, 'user_abort'> = 'completed'): void {
     if (this.wasUserAborted) return
 
     this.phase = 'terminal'
     this.terminationReason = reason
   }
 
-  resetToIdle(): void {
+  public resetToIdle(): void {
     this.phase = 'idle'
     this.pendingEntries = []
     this.terminationReason = null
   }
 
-  acceptAppliedSequence(sequence?: number): boolean {
+  public acceptAppliedSequence(sequence?: number): boolean {
     if (!Number.isFinite(sequence)) return true
 
     const next = Math.floor(sequence as number)
@@ -91,18 +91,18 @@ export class ChatStreamConsumer {
     return true
   }
 
-  enqueuePendingDelta(sequence: number, text: string): void {
+  public enqueuePendingDelta(sequence: number, text: string): void {
     this.pendingEntries.push({ kind: 'delta', sequence, text })
   }
 
-  enqueuePendingEvent(sequence: number, event: ChatStreamEvent): void {
+  public enqueuePendingEvent(sequence: number, event: ChatStreamEvent): void {
     this.pendingEntries.push({ kind: 'event', sequence, event })
     if (this.protocol.isTerminalEvent(event)) {
       this.markTerminal(event.type === 'error' ? 'failed' : 'completed')
     }
   }
 
-  drainPending(): ChatStreamLogEntry[] {
+  public drainPending(): ChatStreamLogEntry[] {
     const pending = this.pendingEntries
     this.pendingEntries = []
     return pending

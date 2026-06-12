@@ -1,9 +1,10 @@
+import type { ReactElement } from 'react'
+
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Badge } from '@velaros/ui/primitives/display/Badge'
 import { Inline } from '@velaros/ui/primitives/layout/Inline'
 import { Panel } from '@velaros/ui/primitives/layout/Panel'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
-import type { ReactElement } from 'react'
 
 import { useI18n } from '@/i18n'
 

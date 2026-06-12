@@ -11,8 +11,9 @@ import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
-import { mainFileLog } from '../../../main/bootstrap/FileLog'
 import { LogRuntime } from '@velaros/core/logger'
+
+import { mainFileLog } from '../../../main/bootstrap/FileLog'
 
 test('main file log policy persists all message levels in development', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-file-log-'))

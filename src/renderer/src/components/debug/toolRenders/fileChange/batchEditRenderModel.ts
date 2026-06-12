@@ -9,6 +9,7 @@ import {
 
 import { type SystemFileChangePreviewResult, type ToolCallBlock } from '@velaros/core/types'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
+
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { buildFileDiffSummary, type FileDiffSummary } from '@utils/workspace/fileChangeDiff.utils'
 import type { MessageKey } from '@/i18n'

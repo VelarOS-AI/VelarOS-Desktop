@@ -978,7 +978,7 @@ export function buildEditPreflight(
 }
 
 /**
- * velaros_workspace_apply_edit
+ * ws_apply_edit
  *
  * 注意：这里没有再调 prepareWorkspaceMutation；工作区级授权在 prepare
  * 阶段确认。工作区一旦授权开放，内部 diff 风险只作为模型审阅元数据，

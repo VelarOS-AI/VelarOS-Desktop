@@ -1,7 +1,7 @@
 import {
   getRuntimeInspectionConsoleRevision,
-  subscribeRuntimeInspectionConsoleEntries,
   type RuntimeInspectionConsoleEntry,
+  subscribeRuntimeInspectionConsoleEntries,
 } from '@utils/debug'
 
 type ConsoleSnapshotCache = {
@@ -24,9 +24,7 @@ export function readStableConsoleSnapshot(
   if (
     consoleSnapshotCache.current &&
     consoleSnapshotCache.current.storeRevision === storeRevision
-  ) {
-    return consoleSnapshotCache.current.snapshot
-  }
+  ) return consoleSnapshotCache.current.snapshot
 
   const snapshot = readEntries()
   consoleSnapshotCache.current = {

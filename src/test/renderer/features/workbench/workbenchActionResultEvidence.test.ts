@@ -8,8 +8,9 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { buildWorkbenchActionRunResultEvidence } from '../../../../renderer/src/features/workbench/models/actions/workbenchActionResultEvidence'
 import type { ChatMessage } from '@velaros/core/types'
+
+import { buildWorkbenchActionRunResultEvidence } from '../../../../renderer/src/features/workbench/models/actions/workbenchActionResultEvidence'
 
 function assistantMessage(blocks: ChatMessage['blocks']): ChatMessage {
   return {
@@ -30,7 +31,7 @@ test('workbench action result evidence extracts summary, changed files, and comm
       {
         type: 'tool-call',
         toolCallId: 'write-1',
-        toolName: 'velaros_workspace_apply_edit',
+        toolName: 'ws_apply_edit',
         args: { transactionId: 'change-1' },
         result: {
           status: 'applied',

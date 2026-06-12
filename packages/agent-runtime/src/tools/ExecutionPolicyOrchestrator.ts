@@ -76,7 +76,7 @@ function updateOrchestratorTransactionState(input: OrchestratorTransactionStateI
   const orchestrator = input.orchestrator
   if (!orchestrator || orchestrator.getSnapshot().mode !== 'on') return
 
-  if (input.toolName === 'velaros_workspace_prepare_edit') {
+  if (input.toolName === 'ws_prepare_edit') {
     const transactionId = extractTransactionId(input.output)
     if (transactionId) {
       orchestrator.bindActiveTransaction(transactionId)
@@ -84,7 +84,7 @@ function updateOrchestratorTransactionState(input: OrchestratorTransactionStateI
     return
   }
 
-  if (input.toolName === 'velaros_workspace_amend_edit') {
+  if (input.toolName === 'ws_amend_edit') {
     const transactionId = extractTransactionId(input.output)
     if (transactionId) {
       orchestrator.bindActiveTransaction(transactionId)
@@ -92,7 +92,7 @@ function updateOrchestratorTransactionState(input: OrchestratorTransactionStateI
     return
   }
 
-  if (input.toolName === 'velaros_workspace_commit_edit') {
+  if (input.toolName === 'ws_commit_edit') {
     const transactionId = extractTransactionId(input.output)
     if (transactionId) {
       orchestrator.bindActiveTransaction(transactionId)
@@ -104,7 +104,7 @@ function updateOrchestratorTransactionState(input: OrchestratorTransactionStateI
     return
   }
 
-  if (input.toolName === 'velaros_workspace_apply_edit') {
+  if (input.toolName === 'ws_apply_edit') {
     const transactionId = extractTransactionId(input.args) ?? extractTransactionId(input.output)
     if (transactionId) {
       orchestrator.markTransactionApplied(transactionId)
@@ -112,7 +112,7 @@ function updateOrchestratorTransactionState(input: OrchestratorTransactionStateI
     return
   }
 
-  if (input.toolName === 'velaros_workspace_rollback') {
+  if (input.toolName === 'ws_rollback') {
     const transactionId = extractTransactionId(input.args) ?? extractTransactionId(input.output)
     if (transactionId) {
       orchestrator.markTransactionRolledBack(transactionId)

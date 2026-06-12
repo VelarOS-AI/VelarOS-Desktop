@@ -48,7 +48,13 @@ test('enforceConversationScopedToolResultBudget keeps recent tool results per co
   const firstPart = firstToolMessage.content[0] as { output: { value: string } }
   const parsed = JSON.parse(firstPart.output.value)
   assert.equal(parsed.__contextRef, 'micro-compacted-tool-result')
-  assert.equal(parsed.retrieval.tool, 'read_tool_payload')
+  assert.equal(parsed.retrieval.tool, 'recall_context')
+  assert.deepEqual(parsed.retrieval.args, {
+    ref: 'call_1',
+    refKind: 'tool-payload',
+    reason: 'need full historical tool result',
+    maxChars: 8_000,
+  })
 
   const recentPart = (result.history.at(-1) as { content: Array<{ output: { value: string } }> })
     .content[0]

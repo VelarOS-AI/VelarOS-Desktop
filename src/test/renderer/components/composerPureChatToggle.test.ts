@@ -1,7 +1,7 @@
 /**
  * @test-meta
- * title: 纯净聊天外部切换按钮
- * summary: 验证纯净聊天从「+」菜单移出，改为工具栏独立图标
+ * title: 纯净聊天控制删除
+ * summary: 渲染层 · 聊天输入框：验证 pureChatMode 不再作为 Composer 控制外露。
  * area: renderer
  */
 import assert from 'node:assert/strict'
@@ -12,18 +12,31 @@ import { fileURLToPath } from 'node:url'
 import { test } from 'bun:test'
 
 const TestDir = dirname(fileURLToPath(import.meta.url))
-const ComposerToolbarLeadingPath = resolve(
-  TestDir,
-  '../../../renderer/src/components/chat/composer/ComposerToolbarLeading.tsx'
-)
 const ChatInputPath = resolve(
   TestDir,
   '../../../renderer/src/components/chat/composer/ChatInput.tsx'
+)
+const ChatComposerControlPath = resolve(
+  TestDir,
+  '../../../renderer/src/features/chat/hooks/useChatPageComposerSurface/buildChatPageComposerControl.ts'
+)
+const ComposerSurfaceParamsPath = resolve(
+  TestDir,
+  '../../../renderer/src/features/chat/hooks/useChatPageComposerSurface/composerSurfaceParams.ts'
 )
 const ComposerAddMenuPrimaryPanelPath = resolve(
   TestDir,
   '../../../renderer/src/components/chat/composer/addMenu/ComposerAddMenuPrimaryPanel.tsx'
 )
+const ComposerToolbarLeadingPath = resolve(
+  TestDir,
+  '../../../renderer/src/components/chat/composer/ComposerToolbarLeading.tsx'
+)
+const UseChatExecutionSendMessagePath = resolve(
+  TestDir,
+  '../../../renderer/src/hooks/chat/runtime/hooks/useChatExecutionActions/useChatExecutionSendMessage.ts'
+)
+const CoreChatTypesPath = resolve(TestDir, '../../../../packages/core/src/types/index.ts')
 
 test('pure chat slot is removed from composer primary panel order', async () => {
   const { COMPOSER_PRIMARY_PANEL_SLOT_ORDER } = await import(
@@ -33,18 +46,26 @@ test('pure chat slot is removed from composer primary panel order', async () => 
   assert.equal(COMPOSER_PRIMARY_PANEL_SLOT_ORDER.includes('pure-chat' as never), false)
 })
 
-test('composer toolbar renders external pure chat toggle after add menu', () => {
-  const source = readFileSync(ComposerToolbarLeadingPath, 'utf8')
+test('composer toolbar no longer renders an external pure chat toggle', () => {
+  const sources = [
+    ComposerToolbarLeadingPath,
+    ChatInputPath,
+    ChatComposerControlPath,
+    ComposerSurfaceParamsPath,
+  ]
+    .map((path) => readFileSync(path, 'utf8'))
+    .join('\n')
 
-  assert.match(source, /ComposerPureChatToggle/u)
-  assert.match(source, /pureChatToggle/u)
+  assert.doesNotMatch(sources, /ComposerPureChatToggle/u)
+  assert.doesNotMatch(sources, /pureChatToggle/u)
+  assert.doesNotMatch(sources, /onPureChatModeChange/u)
 })
 
-test('chat input disables add menu while pure chat is active', () => {
+test('chat input no longer disables add menu through pure chat state', () => {
   const source = readFileSync(ChatInputPath, 'utf8')
 
-  assert.match(source, /composerAddMenuDisabled = composerDisabled \|\| pureChatMode/u)
-  assert.match(source, /composerPureChatModeHint/u)
+  assert.doesNotMatch(source, /composerAddMenuDisabled = composerDisabled \|\| pureChatMode/u)
+  assert.doesNotMatch(source, /composerPureChatModeHint/u)
 })
 
 test('composer add menu primary panel no longer exposes pure chat switch', () => {
@@ -52,4 +73,16 @@ test('composer add menu primary panel no longer exposes pure chat switch', () =>
 
   assert.doesNotMatch(source, /case 'pure-chat':/u)
   assert.doesNotMatch(source, /showPureChatControl/u)
+})
+
+test('send request shape derives pure chat from space instead of carrying pureChatMode', () => {
+  const sendMessageSource = readFileSync(UseChatExecutionSendMessagePath, 'utf8')
+  const coreTypesSource = readFileSync(CoreChatTypesPath, 'utf8')
+  const chatSendRequestBody = coreTypesSource.match(
+    /export interface ChatSendRequest \{(?<body>[\s\S]*?)\n\}/u
+  )?.groups?.body
+
+  assert.ok(chatSendRequestBody)
+  assert.doesNotMatch(sendMessageSource, /\bpureChatMode\b/u)
+  assert.doesNotMatch(chatSendRequestBody, /\bpureChatMode\b/u)
 })

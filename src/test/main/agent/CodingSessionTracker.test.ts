@@ -237,7 +237,7 @@ test('CodingSessionTracker keeps successful office output out of coding verifica
 test('CodingSessionTracker ignores plain document writes for code verification reminders', () => {
   const tracker = new CodingSessionTracker(['workspace-edit', 'workspace-execute'])
 
-  tracker.recordToolResult('velaros_workspace_apply_edit', {
+  tracker.recordToolResult('ws_apply_edit', {
     status: 'applied',
     transactionId: 'tx-test',
     changedFiles: ['/tmp/session/会议纪要.md'],
@@ -249,7 +249,7 @@ test('CodingSessionTracker ignores plain document writes for code verification r
   assert.equal(tracker.getSnapshot().needsVerificationCommand, false)
   assert.equal(consumeFinishingReminder(tracker), null)
 
-  tracker.recordToolResult('velaros_workspace_apply_edit', {
+  tracker.recordToolResult('ws_apply_edit', {
     status: 'applied',
     transactionId: 'tx-test',
     changedFiles: ['/tmp/project/src/main.ts'],
@@ -283,12 +283,13 @@ test('CodingSessionTracker blocks reloading already enabled prompt features', ()
   )
 })
 
-test('CodingSessionTracker does not block distinct tool_find searches', () => {
+test('CodingSessionTracker does not block distinct tool_map find searches', () => {
   const tracker = new CodingSessionTracker(['general'])
 
   tracker.recordToolCallResult(
-    'tool_find',
+    'tool_map',
     {
+      op: 'find',
       query: 'workspace read project',
       kind: 'tool',
       categoryIds: ['workspace'],
@@ -298,7 +299,8 @@ test('CodingSessionTracker does not block distinct tool_find searches', () => {
   )
 
   assert.equal(
-    tracker.getRedundantToolCallMessage?.('tool_find', {
+    tracker.getRedundantToolCallMessage?.('tool_map', {
+      op: 'find',
       query: 'project roots',
       kind: 'tool',
       categoryIds: ['general'],
@@ -307,7 +309,8 @@ test('CodingSessionTracker does not block distinct tool_find searches', () => {
     null
   )
   assert.match(
-    tracker.getRedundantToolCallMessage?.('tool_find', {
+    tracker.getRedundantToolCallMessage?.('tool_map', {
+      op: 'find',
       query: 'workspace read project',
       kind: 'tool',
       categoryIds: ['workspace'],
@@ -345,34 +348,34 @@ test('CodingSessionTracker blocks identical repeated plan updates', () => {
 
 test('CodingSessionTracker suppresses repeated passed verification commands for the same edits', () => {
   const tracker = new CodingSessionTracker(['workspace-edit', 'workspace-execute'])
-  tracker.recordToolResult('velaros_workspace_apply_edit', {
+  tracker.recordToolResult('ws_apply_edit', {
     status: 'applied',
     transactionId: 'tx-test',
     changedFiles: ['src/main.ts'],
     oldRevisions: {},
     newRevisions: {},
   })
-  tracker.recordToolResult('run_command', createCommandResult('bun run scripts:run typecheck:node'))
+  tracker.recordToolResult('ws_run_command', createCommandResult('bun run scripts:run typecheck:node'))
   tracker.recordToolCallResult?.(
-    'run_command',
+    'ws_run_command',
     { command: 'bun run scripts:run typecheck:node 2>&1 | head -80' },
     createCommandResult('bun run scripts:run typecheck:node')
   )
 
   assert.match(
-    tracker.getRedundantToolCallMessage?.('run_command', {
+    tracker.getRedundantToolCallMessage?.('ws_run_command', {
       command: 'bun run scripts:run typecheck:node',
     }) ?? '',
     /已经成功运行过相同的验证步骤/
   )
   assert.equal(
-    tracker.getRedundantToolCallMessage?.('run_command', {
+    tracker.getRedundantToolCallMessage?.('ws_run_command', {
       command: 'bun test',
     }),
     null
   )
   assert.equal(
-    tracker.getRedundantToolCallMessage?.('run_command', {
+    tracker.getRedundantToolCallMessage?.('ws_run_command', {
       command: 'bun run scripts:run typecheck:node',
       allowRepeat: true,
     }),
@@ -382,20 +385,20 @@ test('CodingSessionTracker suppresses repeated passed verification commands for 
 
 test('CodingSessionTracker allows the same verification command after new edits', () => {
   const tracker = new CodingSessionTracker(['workspace-edit', 'workspace-execute'])
-  tracker.recordToolResult('velaros_workspace_apply_edit', {
+  tracker.recordToolResult('ws_apply_edit', {
     status: 'applied',
     transactionId: 'tx-test',
     changedFiles: ['src/main.ts'],
     oldRevisions: {},
     newRevisions: {},
   })
-  tracker.recordToolResult('run_command', createCommandResult('bun run scripts:run typecheck:node'))
+  tracker.recordToolResult('ws_run_command', createCommandResult('bun run scripts:run typecheck:node'))
   tracker.recordToolCallResult?.(
-    'run_command',
+    'ws_run_command',
     { command: 'bun run scripts:run typecheck:node' },
     createCommandResult('bun run scripts:run typecheck:node')
   )
-  tracker.recordToolResult('velaros_workspace_apply_edit', {
+  tracker.recordToolResult('ws_apply_edit', {
     status: 'applied',
     transactionId: 'tx-test',
     changedFiles: ['src/main.ts'],
@@ -404,7 +407,7 @@ test('CodingSessionTracker allows the same verification command after new edits'
   })
 
   assert.equal(
-    tracker.getRedundantToolCallMessage?.('run_command', {
+    tracker.getRedundantToolCallMessage?.('ws_run_command', {
       command: 'bun run scripts:run typecheck:node',
     }),
     null
@@ -417,7 +420,7 @@ test('CodingSessionTracker post-edit reminder defers verification to final clean
     'workspace-inspect',
     'workspace-execute',
   ])
-  tracker.recordToolResult('velaros_workspace_apply_edit', {
+  tracker.recordToolResult('ws_apply_edit', {
     status: 'applied',
     transactionId: 'tx-test',
     changedFiles: ['src/main.ts'],
@@ -444,7 +447,7 @@ test('CodingSessionTracker suppresses coding reminders at low run strategy', () 
     [],
     { thinkingDepth: 'fast' }
   )
-  tracker.recordToolResult('velaros_workspace_apply_edit', {
+  tracker.recordToolResult('ws_apply_edit', {
     status: 'applied',
     transactionId: 'tx-test',
     changedFiles: ['src/main.ts'],
@@ -474,19 +477,19 @@ test('CodingSessionTracker keeps memory finishing outside runtime reminder histo
     }
   )
 
-  tracker.recordToolResult('velaros_workspace_apply_edit', {
+  tracker.recordToolResult('ws_apply_edit', {
     status: 'applied',
     transactionId: 'tx-test',
     changedFiles: ['src/main.ts'],
     oldRevisions: {},
     newRevisions: {},
   })
-  tracker.recordToolResult('velaros_workspace_read', {
+  tracker.recordToolResult('ws_read', {
     path: 'src/main.ts',
     content: 'console.log("ok")',
     revision: 'rev-1',
   })
-  tracker.recordToolResult('run_command', createCommandResult('bun run scripts:run typecheck:node'))
+  tracker.recordToolResult('ws_run_command', createCommandResult('bun run scripts:run typecheck:node'))
 
   assert.equal(consumeFinishingReminder(tracker), null)
 })
@@ -530,7 +533,7 @@ test('CodingSessionTracker post-edit reminder is one per edit version', () => {
     'workspace-inspect',
     'workspace-execute',
   ])
-  tracker.recordToolResult('velaros_workspace_apply_edit', {
+  tracker.recordToolResult('ws_apply_edit', {
     status: 'applied',
     transactionId: 'tx-test',
     changedFiles: ['src/main.ts'],
@@ -543,7 +546,7 @@ test('CodingSessionTracker post-edit reminder is one per edit version', () => {
   assert.equal(consumeFinishingReminder(tracker), null)
 
   // 新一批编辑事务进入后，调度器允许同一 producer 再次触发。
-  tracker.recordToolResult('velaros_workspace_apply_edit', {
+  tracker.recordToolResult('ws_apply_edit', {
     status: 'applied',
     transactionId: 'tx-test-2',
     changedFiles: ['src/main.ts'],
@@ -555,7 +558,7 @@ test('CodingSessionTracker post-edit reminder is one per edit version', () => {
 
 test('CodingSessionTracker failed-verification reminder is delivered once per edit version', () => {
   const tracker = new CodingSessionTracker(['workspace-edit', 'workspace-execute'])
-  tracker.recordToolResult('velaros_workspace_apply_edit', {
+  tracker.recordToolResult('ws_apply_edit', {
     status: 'applied',
     transactionId: 'tx-test',
     changedFiles: ['src/main.ts'],
@@ -576,7 +579,7 @@ test('CodingSessionTracker suppresses failed-verification reminders at low run s
   const tracker = new CodingSessionTracker(['workspace-edit', 'workspace-execute'], [], [], [], {
     thinkingDepth: 'fast',
   })
-  tracker.recordToolResult('velaros_workspace_apply_edit', {
+  tracker.recordToolResult('ws_apply_edit', {
     status: 'applied',
     transactionId: 'tx-test',
     changedFiles: ['src/main.ts'],
@@ -590,7 +593,7 @@ test('CodingSessionTracker suppresses failed-verification reminders at low run s
 
 test('CodingSessionTracker tracks final verification reminders separately from post-edit reminders', () => {
   const tracker = new CodingSessionTracker(['workspace-edit', 'workspace-execute'])
-  tracker.recordToolResult('velaros_workspace_apply_edit', {
+  tracker.recordToolResult('ws_apply_edit', {
     status: 'applied',
     transactionId: 'tx-test',
     changedFiles: ['src/main.ts'],
@@ -605,7 +608,7 @@ test('CodingSessionTracker tracks final verification reminders separately from p
   assert.equal(tracker.getSnapshot().verificationReminderIssuedForCurrentEdits, true)
   assert.equal(tracker.getSnapshot().reminderIssuedForCurrentEdits, false)
 
-  tracker.recordToolResult('velaros_workspace_apply_edit', {
+  tracker.recordToolResult('ws_apply_edit', {
     status: 'applied',
     transactionId: 'tx-test',
     changedFiles: ['src/main.ts'],
@@ -619,20 +622,20 @@ test('CodingSessionTracker tracks final verification reminders separately from p
 test('CodingSessionTracker records workspace read revisions and apply newRevisions for history hints', () => {
   const tracker = new CodingSessionTracker(['general'])
 
-  tracker.recordToolResult('velaros_workspace_read', {
+  tracker.recordToolResult('ws_read', {
     snapshot: { path: 'a.ts', revision: 'r1' },
   })
 
   assert.deepEqual(tracker.getWorkspaceRevisionHints(), { 'a.ts': 'r1' })
 
-  tracker.recordToolResult('velaros_workspace_apply_edit', {
+  tracker.recordToolResult('ws_apply_edit', {
     newRevisions: { 'a.ts': 'r2' },
     changedFiles: ['a.ts'],
   })
 
   assert.deepEqual(tracker.getWorkspaceRevisionHints(), { 'a.ts': 'r2' })
 
-  tracker.recordToolResult('velaros_workspace_apply_edit', {
+  tracker.recordToolResult('ws_apply_edit', {
     newRevisions: { 'a.ts': 'deleted' },
     changedFiles: ['a.ts'],
   })
@@ -646,7 +649,7 @@ test('CodingSessionTracker clears external filesystem touches after successful w
   tracker.notifyExternalFilesystemTouches(['a.ts'])
   assert.deepEqual([...tracker.getWorkspaceExternallyTouchedPaths()], ['a.ts'])
 
-  tracker.recordToolResult('velaros_workspace_read', {
+  tracker.recordToolResult('ws_read', {
     snapshot: { path: 'a.ts', revision: 'r1' },
   })
 
@@ -698,6 +701,16 @@ test('CodingSessionTracker expires unused exact tool leases after their turn ttl
   assert.deepEqual(tracker.getBudgetOverrideToolNames(), [])
 })
 
+test('CodingSessionTracker keeps default exact tool leases as an additive working set', () => {
+  const tracker = new CodingSessionTracker(['general'])
+
+  tracker.pruneExpiredToolNameLeases(1)
+  tracker.enableToolNames(['large_schema_tool'])
+
+  assert.deepEqual(tracker.pruneExpiredToolNameLeases(5), [])
+  assert.deepEqual(tracker.getBudgetOverrideToolNames(), ['large_schema_tool'])
+})
+
 test('CodingSessionTracker refreshes exact tool leases when the tool is used', () => {
   const tracker = new CodingSessionTracker(['general'], [], [], [], {
     toolNameLeaseTurns: 2,
@@ -712,6 +725,38 @@ test('CodingSessionTracker refreshes exact tool leases when the tool is used', (
   assert.deepEqual(tracker.getBudgetOverrideToolNames(), ['large_schema_tool'])
   assert.deepEqual(tracker.pruneExpiredToolNameLeases(4), ['large_schema_tool'])
   assert.deepEqual(tracker.getBudgetOverrideToolNames(), [])
+})
+
+test('CodingSessionTracker expires unused dynamic category leases after their turn ttl', () => {
+  const tracker = new CodingSessionTracker(['general'], [], [], [], {
+    toolCategoryToolNames: {
+      'workspace-edit': ['ws_edit'],
+    },
+    toolNameLeaseTurns: 2,
+  } as any)
+
+  tracker.pruneExpiredToolNameLeases(10)
+  tracker.enableToolCategories(['workspace-edit'], 'tool allocator lease')
+
+  assert.deepEqual(tracker.getBudgetOverrideToolCategories(), ['workspace-edit'])
+  assert.deepEqual(tracker.pruneExpiredToolCategoryLeases(11), [])
+  assert.deepEqual(tracker.getBudgetOverrideToolCategories(), ['workspace-edit'])
+
+  assert.deepEqual(tracker.pruneExpiredToolCategoryLeases(12), ['workspace-edit'])
+  assert.deepEqual(tracker.getBudgetOverrideToolCategories(), [])
+  assert.equal(tracker.hasToolCategoryAccess('workspace-edit'), false)
+})
+
+test('CodingSessionTracker keeps run-profile category grants out of dynamic lease expiry', () => {
+  const tracker = new CodingSessionTracker(['general'], [], [], [], {
+    toolNameLeaseTurns: 2,
+  } as any)
+
+  tracker.pruneExpiredToolNameLeases(1)
+  tracker.enableToolCategories(['web'], 'run profile expanded')
+
+  assert.deepEqual(tracker.pruneExpiredToolCategoryLeases(10), [])
+  assert.ok(tracker.getEnabledToolCategories().includes('web'))
 })
 
 test('CodingSessionTracker lowers tool schema budget scale after repeated planning drops', () => {
@@ -737,6 +782,41 @@ test('CodingSessionTracker lowers tool schema budget scale after repeated planni
   )
 
   assert.equal(tracker.getToolSchemaBudgetScale(), 1)
+})
+
+test('CodingSessionTracker records tool layer telemetry counters', () => {
+  const tracker = new CodingSessionTracker(['general'])
+
+  tracker.recordToolCallResult?.(
+    'tool_replace',
+    { pageIn: ['workspace-inspect'], reason: 'Need workspace tools' },
+    { ok: true }
+  )
+  tracker.recordToolCallResult?.(
+    'tool_map',
+    { op: 'find', query: 'workspace read', kind: 'tool', limit: 12 },
+    { pages: [] }
+  )
+
+  assert.match(
+    tracker.getRedundantToolCallMessage?.(
+      'tool_map',
+      { op: 'find', query: 'workspace read', kind: 'tool', limit: 12 }
+    ) ?? '',
+    /重复工具空间操作/
+  )
+  tracker.recordInvisibleToolCall?.('missing_tool')
+  tracker.recordConfirmationCard?.()
+  tracker.recordConfirmationCard?.()
+
+  assert.deepEqual(tracker.getToolLayerTelemetryMetrics?.(4), {
+    enableToolsPerSession: 1,
+    dedupeHitCount: 1,
+    invisibleToolCallCount: 1,
+    confirmCardsPerSession: 2,
+    toolsBlockCacheInvalidationRate: null,
+    turnsPerCompletedTask: 4,
+  })
 })
 
 function createCommandResult(command: string): WorkspaceCommandResult {

@@ -175,7 +175,8 @@ class CodingContextCoordinator {
               currentPaths,
               structuralPaths,
               symbolHints,
-              policy.recallBudget
+              policy.recallBudget,
+              options.sessionLineage
             )
           : Promise.resolve([]),
       ])
@@ -241,7 +242,8 @@ class CodingContextCoordinator {
     currentPaths: string[],
     structuralPaths: string[],
     symbolHints: string[],
-    recallBudget: CodingContextRecallBudget
+    recallBudget: CodingContextRecallBudget,
+    sessionLineage: CodingContextCollectOptions['sessionLineage']
   ): Promise<MemorySearchResult[]> {
     const startedAt = Date.now()
     this.log.info('coding context session memory recall start')
@@ -251,6 +253,7 @@ class CodingContextCoordinator {
       source: 'agent:coding-session',
       workspaceRoot,
       limit: recallBudget.sessionSearchLimit,
+      sessionLineage: toOptional(sessionLineage),
     })
 
     const filtered = results.filter(

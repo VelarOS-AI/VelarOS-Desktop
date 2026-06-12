@@ -10,12 +10,13 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import type { ChatMessage } from '@velaros/core/types'
+
+import type { ChatTurnContextSnapshot } from '../../../renderer/src/hooks/chat'
 import {
   findLatestAssistantConversationMessage,
   findLatestConversationRecalledMemories,
 } from '../../../renderer/src/utils/chat/chatConversationScroll.utils'
-import type { ChatTurnContextSnapshot } from '../../../renderer/src/hooks/chat'
-import type { ChatMessage } from '@velaros/core/types'
 
 function createMessage(id: string, role: ChatMessage['role']): ChatMessage {
   return {

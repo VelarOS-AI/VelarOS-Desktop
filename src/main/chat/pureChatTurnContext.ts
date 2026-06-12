@@ -9,9 +9,7 @@ function serializePureChatDebugMessages(
   messages: ModelMessage[]
 ): StreamTurnContextPayload['messages'] {
   return messages.flatMap((message) => {
-    if (message.role !== 'user' && message.role !== 'assistant' && message.role !== 'system') {
-      return []
-    }
+    if (message.role !== 'user' && message.role !== 'assistant' && message.role !== 'system') return []
 
     return [
       {

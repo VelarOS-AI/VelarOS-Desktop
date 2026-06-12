@@ -1,5 +1,3 @@
-import type { KnowledgeDomain } from '@velaros/memory-knowledge'
-
 import type {
   KnowledgeDiagnostics,
   KnowledgeReindexOptions,
@@ -7,6 +5,7 @@ import type {
   KnowledgeWorkspaceSyncOptions,
   KnowledgeWorkspaceSyncResult,
 } from '@velaros/core/types'
+import type { KnowledgeDomain } from '@velaros/memory-knowledge'
 
 /**
  * 知识服务应用层。

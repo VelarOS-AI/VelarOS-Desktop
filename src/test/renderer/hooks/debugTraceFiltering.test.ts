@@ -13,13 +13,13 @@ import { test } from 'bun:test'
 import { IpcChannel } from '@velaros/ipc'
 
 import {
-  extractDebugIpcSessionId,
-  shouldRecordDebugIpcEvent,
-} from '../../../renderer/src/hooks/debug/debugIpcTap'
-import {
   getActiveDebugChatRequestSessionId,
   runInDebugChatRequestScope,
 } from '../../../renderer/src/hooks/debug/debugChatRequestScope'
+import {
+  extractDebugIpcSessionId,
+  shouldRecordDebugIpcEvent,
+} from '../../../renderer/src/hooks/debug/debugIpcTap'
 
 test('debug ipc tap records only chat execution requests with session ownership', () => {
   assert.equal(

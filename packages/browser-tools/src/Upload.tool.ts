@@ -4,7 +4,7 @@ import { renderParameterDescription as parameterDescription } from '@velaros/cor
 
 import { BrowserControlCapability } from './Capabilities'
 import { requireActiveBrowserSite } from './Context'
-import { browserTargetHintSchema, normalizeBrowserTargetHint, type BrowserTargetHintInput } from './Target'
+import { type BrowserTargetHintInput,browserTargetHintSchema, normalizeBrowserTargetHint } from './Target'
 import { defineBrowserTool } from './Types'
 
 const browserUploadFile = defineBrowserTool<{

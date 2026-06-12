@@ -1,9 +1,10 @@
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { Text } from '@velaros/ui/primitives/display/Text'
 import React, { memo, useMemo } from 'react'
 import { GlobeIcon, MagnifyingGlassIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 
 import type { ToolCallBlock } from '@velaros/core/types'
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { Text } from '@velaros/ui/primitives/display/Text'
+
 import {
   RichOutputRunningPlaceholder,
   RichOutputToolErrorCard,

@@ -1,9 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs'
 
+import type { SystemFileChangePreviewResult } from '@velaros/core/types'
 import { writeJsonFileAtomicallySync } from '@velaros/core/utils/FilePersistence'
 import type { PreparedTransaction } from '@velaros/workspace'
-
-import type { SystemFileChangePreviewResult } from '@velaros/core/types'
 
 const log = Log.tag('WorkspaceTransactionPreviewCache')
 

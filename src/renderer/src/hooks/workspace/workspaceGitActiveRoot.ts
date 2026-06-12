@@ -1,5 +1,5 @@
-import type { SystemOverview } from '@velaros/core/types'
 import { isProjectWorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
+import type { SystemOverview } from '@velaros/core/types'
 
 export function getActiveProjectWorkspaceRootPath(overview: SystemOverview): Nullable<string> {
   const activeRoot =

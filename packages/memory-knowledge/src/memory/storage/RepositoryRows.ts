@@ -7,6 +7,7 @@ import type {
   MemoryRecord,
   MemoryReindexOptions,
   MemoryScopeOptions,
+  SessionLineageContext,
 } from '@velaros/core/types'
 import type { ChatProviderId } from '@velaros/core/types'
 
@@ -161,6 +162,12 @@ export class MemoryRows {
       params.push(options.createdAfter)
     }
 
+    const lineageWhere = this.buildSessionLineageWhereClause(options.sessionLineage, prefix)
+    if (!lineageWhere.sql.isBlank) {
+      filters.push(lineageWhere.sql)
+      params.push(...lineageWhere.params)
+    }
+
     return {
       // 始终返回 WHERE，方便调用方继续拼 AND 条件。
       sql: `WHERE ${filters.join(' AND ')}`,
@@ -193,6 +200,55 @@ export class MemoryRows {
     return {
       sql: ` AND ${column} IN (${placeholders})`,
       params: [...statuses],
+    }
+  }
+
+  private buildSessionLineageWhereClause(
+    lineage: LooseOptional<SessionLineageContext>,
+    prefix: string
+  ): { sql: string; params: SqlParam[] } {
+    const sessionId = lineage?.sessionId?.trim()
+    if (!lineage || !sessionId) return { sql: '', params: [] }
+
+    const visibleBranchIds = (lineage.visibleBranchIds?.length
+      ? lineage.visibleBranchIds
+      : [lineage.activeBranchId]
+    )
+      .map((branchId) => branchId?.trim() ?? '')
+      .filter((branchId) => !branchId.isBlank)
+      .unique()
+    const cutoffTimestamp = numberOrNull(lineage.cutoffTimestamp)
+    const metadata = `${prefix}metadata_json`
+    const sameSessionClause = `(
+      json_extract(${metadata}, '$.sourceSessionId') = ?
+      OR (
+        json_extract(${metadata}, '$.sourceSessionId') IS NULL
+        AND json_extract(${metadata}, '$.sessionId') = ?
+      )
+    )`
+    const params: SqlParam[] = [sessionId, sessionId]
+    const branchClause = visibleBranchIds.isEmpty
+      ? '1 = 1'
+      : `(
+        json_extract(${metadata}, '$.sessionLineage.branchId') IS NULL
+        OR json_extract(${metadata}, '$.sessionLineage.branchId') IN (${visibleBranchIds
+          .map(() => '?')
+          .join(', ')})
+      )`
+    if (!visibleBranchIds.isEmpty) params.push(...visibleBranchIds)
+
+    const cutoffClause = isPositiveNumber(cutoffTimestamp)
+      ? `MAX(${prefix}created_at, ${prefix}updated_at) <= ?`
+      : '1 = 1'
+    if (isPositiveNumber(cutoffTimestamp)) params.push(cutoffTimestamp)
+
+    return {
+      sql: `(
+        NOT ${sameSessionClause}
+        OR json_extract(${metadata}, '$.sessionLineage.schemaVersion') IS NULL
+        OR (${branchClause} AND ${cutoffClause})
+      )`,
+      params,
     }
   }
 

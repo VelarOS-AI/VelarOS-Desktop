@@ -8,8 +8,8 @@ import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'
 
-import { test } from 'bun:test'
 import type { LanguageModel } from 'ai'
+import { test } from 'bun:test'
 
 import { resolveSummarizerLanguageModel } from '@velaros/agent-runtime'
 

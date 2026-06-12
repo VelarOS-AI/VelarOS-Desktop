@@ -1,3 +1,5 @@
+import { type ReactElement, useState } from 'react'
+
 import { Badge } from '@velaros/ui/primitives/display/Badge'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
@@ -7,7 +9,6 @@ import { Inline } from '@velaros/ui/primitives/layout/Inline'
 import { Panel } from '@velaros/ui/primitives/layout/Panel'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
 import { SettingsCard, SettingsRow } from '@velaros/ui/product/layout/Settings'
-import { type ReactElement, useState } from 'react'
 
 import { useI18n } from '@/i18n'
 

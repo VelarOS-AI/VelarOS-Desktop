@@ -1,12 +1,12 @@
-import { highlightSelectionMatches } from '@codemirror/search'
-import type { Extension } from '@codemirror/state'
-import { EditorState } from '@codemirror/state'
 import type { Diagnostic } from '@codemirror/lint'
 import { forEachDiagnostic } from '@codemirror/lint'
+import { highlightSelectionMatches } from '@codemirror/search'
+import type { Extension } from '@codemirror/state'
+import { type EditorState, RangeSet } from '@codemirror/state'
 import {
   Decoration,
   type DecorationSet,
-  EditorView,
+  type EditorView,
   hoverTooltip,
   type Tooltip,
   ViewPlugin,
@@ -20,11 +20,16 @@ import type {
   WorkbenchLanguageServiceLocation,
   WorkbenchLanguageServiceSignatureHelpResult,
 } from '@velaros/core/types'
+
 import {
   buildWorkbenchLanguageServiceRequestBase,
   languageServiceRangeToOffsets,
   usesWorkbenchTypeScriptLanguageService,
 } from '@/features/workbench/models/editor/workbenchCodeMirrorLanguageService'
+import {
+  appendWorkbenchEditorHoverText,
+  type WorkbenchEditorHoverPartStyle,
+} from '@/features/workbench/models/editor/workbenchEditorHoverHighlight'
 import {
   getWorkbenchLanguageServiceDocumentHighlights,
   getWorkbenchLanguageServiceHover,
@@ -32,10 +37,6 @@ import {
   getWorkbenchLanguageServiceSignatureHelp,
 } from '@/features/workbench/models/editor/workbenchLanguageServiceIpc'
 import type { WorkbenchOpenEditorTab } from '@/features/workbench/types/workbenchTypes'
-import {
-  appendWorkbenchEditorHoverText,
-  type WorkbenchEditorHoverPartStyle,
-} from '@/features/workbench/models/editor/workbenchEditorHoverHighlight'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
@@ -164,7 +165,7 @@ function createHighlightedHoverSection(
     parts,
     fallbackText,
   }: {
-    parts?: readonly { text: string; kind: WorkbenchLanguageServiceDisplayPartKind }[]
+    parts?: ReadonlyArray<{ text: string; kind: WorkbenchLanguageServiceDisplayPartKind }>
     fallbackText: string
   }
 ): HTMLElement {
@@ -319,9 +320,7 @@ export function createWorkbenchLanguageServiceHoverTooltip(
         }
       }
 
-      if (!diagnosticRange && !hover) {
-        return fallbackHover?.(view, position) ?? null
-      }
+      if (!diagnosticRange && !hover) return fallbackHover?.(view, position) ?? null
 
       return {
         pos: diagnosticRange?.from ?? position,
@@ -377,17 +376,17 @@ export function createWorkbenchDocumentHighlightsExtension(
         this.scheduleRefresh()
       }
 
-      update(update: ViewUpdate): void {
+      public update(update: ViewUpdate): void {
         if (update.selectionSet || update.docChanged) {
           this.scheduleRefresh()
         }
       }
 
-      destroy(): void {
+      public destroy(): void {
         if (refreshTimer) clearTimeout(refreshTimer)
       }
 
-      scheduleRefresh(): void {
+      public scheduleRefresh(): void {
         if (refreshTimer) clearTimeout(refreshTimer)
 
         refreshTimer = setTimeout(() => {
@@ -396,7 +395,7 @@ export function createWorkbenchDocumentHighlightsExtension(
         }, 180)
       }
 
-      async refresh(): Promise<void> {
+      public async refresh(): Promise<void> {
         const path = context.path
         if (!path || !usesWorkbenchTypeScriptLanguageService(path)) {
           if (this.decorations.size > 0) {
@@ -418,7 +417,7 @@ export function createWorkbenchDocumentHighlightsExtension(
           this.view,
           result.data.highlights
         )
-        if (nextDecorations.eq(this.decorations)) return
+        if (RangeSet.eq([this.decorations], [nextDecorations])) return
 
         this.decorations = nextDecorations
         this.view.dispatch()
@@ -437,21 +436,21 @@ export function createWorkbenchSignatureHelpExtension(
   return ViewPlugin.fromClass(
     class {
       constructor(readonly view: EditorView) {
-        this.sync()
+        void this.sync()
       }
 
-      update(update: ViewUpdate): void {
+      public update(update: ViewUpdate): void {
         if (update.docChanged || update.selectionSet) {
-          this.sync()
+          void this.sync()
         }
       }
 
-      destroy(): void {
+      public destroy(): void {
         tooltip?.remove()
         tooltip = null
       }
 
-      async sync(): Promise<void> {
+      public async sync(): Promise<void> {
         const path = context.path
         const position = this.view.state.selection.main.head
         if (!path || !usesWorkbenchTypeScriptLanguageService(path)) {
@@ -483,7 +482,7 @@ export function createWorkbenchSignatureHelpExtension(
         this.show(signatureHelp, position)
       }
 
-      show(signatureHelp: WorkbenchLanguageServiceSignatureHelpResult, position: number): void {
+      public show(signatureHelp: WorkbenchLanguageServiceSignatureHelpResult, position: number): void {
         if (!tooltip) {
           tooltip = document.createElement('div')
           tooltip.className = styles.editorSignatureTooltipHost
@@ -500,7 +499,7 @@ export function createWorkbenchSignatureHelpExtension(
         tooltip.style.display = 'block'
       }
 
-      hide(): void {
+      public hide(): void {
         if (!tooltip) return
         tooltip.style.display = 'none'
       }

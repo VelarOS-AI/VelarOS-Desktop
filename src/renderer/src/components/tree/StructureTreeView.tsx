@@ -1,5 +1,6 @@
 import { type MouseEvent, type PointerEvent, type ReactElement, useCallback, useEffect, useRef, useState } from 'react'
 import { MinusIcon, PlusIcon } from '@phosphor-icons/react'
+
 import { StyleUtils } from '@utils/style/style.utils'
 
 import type { StructureTreeLayout, StructureTreeLayoutNode } from './structureTreeLayout.pure'

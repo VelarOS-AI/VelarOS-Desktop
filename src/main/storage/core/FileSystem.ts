@@ -1,5 +1,5 @@
 import { existsSync, realpathSync } from 'node:fs'
-import { writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 
 export function storagePathExistsSync(path: string): boolean {
   return existsSync(path)
@@ -7,6 +7,10 @@ export function storagePathExistsSync(path: string): boolean {
 
 export function storageRealpathSync(path: string): string {
   return realpathSync(path)
+}
+
+export async function ensureStorageDirectory(path: string): Promise<void> {
+  await mkdir(path, { recursive: true })
 }
 
 export async function writeStorageTextFile(path: string, content: string): Promise<void> {

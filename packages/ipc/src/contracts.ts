@@ -61,14 +61,14 @@ import type {
   DevWorkbenchSnapshot,
   DevWorkbenchSnapshotRequest,
   DevWorkbenchUpdateRunRequest,
-  ExecutionHasPendingInteractionRequest,
-  ExecutionHasPendingInteractionResult,
   ExecutionAbortSubAgentWorkerRequest,
   ExecutionAbortSubAgentWorkerResult,
-  ExecutionRelaySubAgentGuidanceRequest,
-  ExecutionRelaySubAgentGuidanceResult,
+  ExecutionHasPendingInteractionRequest,
+  ExecutionHasPendingInteractionResult,
   ExecutionProvideGuidanceRequest,
   ExecutionProvideInputRequest,
+  ExecutionRelaySubAgentGuidanceRequest,
+  ExecutionRelaySubAgentGuidanceResult,
   ExecutionResolveConfirmationRequest,
   KnowledgeDiagnostics,
   KnowledgeReindexOptions,
@@ -110,8 +110,6 @@ import type {
   SystemCaptureWorkspaceCheckpointResult,
   SystemDefaultEditorOption,
   SystemDeleteWorkspaceCheckpointRequest,
-  SystemEnsureSessionBranchWorktreeRequest,
-  SystemEnsureSessionBranchWorktreeResult,
   SystemFileChangePreviewResult,
   SystemFileChangeRequest,
   SystemLocalAttachmentFileRequest,
@@ -123,7 +121,6 @@ import type {
   SystemPathActionRequest,
   SystemProjectRescanResult,
   SystemRelaunchAppRequest,
-  SystemRemoveSessionBranchWorktreeRequest,
   SystemRestoreFileChangeResult,
   SystemRestoreWorkspaceCheckpointRequest,
   SystemRestoreWorkspaceCheckpointResult,
@@ -149,6 +146,7 @@ import type {
   SystemWorkspaceGitDiffResult,
   SystemWorkspaceGitFileActionRequest,
   SystemWorkspaceGitFileActionResult,
+  SystemWorkspaceGitLineStatsSnapshot,
   SystemWorkspaceGitLogRequest,
   SystemWorkspaceGitLogResult,
   SystemWorkspaceGitSummariesResult,
@@ -178,9 +176,9 @@ import type {
   WorkbenchLanguageServiceReferencesResult,
   WorkbenchLanguageServiceRenameRequest,
   WorkbenchLanguageServiceRenameResult,
-  WorkbenchLanguageServiceSignatureHelpQueryResult,
   WorkbenchLanguageServiceRequest,
   WorkbenchLanguageServiceResolveResult,
+  WorkbenchLanguageServiceSignatureHelpQueryResult,
   WorkbenchListDirectoryRequest,
   WorkbenchListDirectoryResult,
   WorkbenchMoveEntryRequest,
@@ -199,10 +197,10 @@ import type {
   WorkbenchRunCommandResult,
   WorkbenchSaveFileRequest,
   WorkbenchSaveFileResult,
-  WorkbenchSearchEntriesRequest,
-  WorkbenchSearchEntriesResult,
   WorkbenchSearchContentRequest,
   WorkbenchSearchContentResult,
+  WorkbenchSearchEntriesRequest,
+  WorkbenchSearchEntriesResult,
   WorkbenchStartProjectAiIndexRequest,
   WorkbenchStartProjectAiIndexResult,
   WorkbenchTerminalInputRequest,
@@ -645,14 +643,6 @@ export type IpcRequestContracts = {
     SystemDeleteWorkspaceCheckpointRequest,
     Result<void>
   >
-  [IpcChannel.System_EnsureSessionBranchWorktree]: IpcRequestContract<
-    SystemEnsureSessionBranchWorktreeRequest,
-    Result<SystemEnsureSessionBranchWorktreeResult>
-  >
-  [IpcChannel.System_RemoveSessionBranchWorktree]: IpcRequestContract<
-    SystemRemoveSessionBranchWorktreeRequest,
-    Result<void>
-  >
   [IpcChannel.System_RefreshShellEnvironment]: IpcRequestContract<
     void,
     Result<SystemShellEnvironmentRefreshResult>
@@ -711,6 +701,10 @@ export type IpcRequestContracts = {
   [IpcChannel.System_GetWorkspaceGitSummaries]: IpcRequestContract<
     SystemSessionRequest,
     Result<SystemWorkspaceGitSummariesResult>
+  >
+  [IpcChannel.System_GetWorkspaceGitLineStats]: IpcRequestContract<
+    SystemSessionRequest,
+    Result<SystemWorkspaceGitLineStatsSnapshot>
   >
   [IpcChannel.System_GetWorkspaceGitDiff]: IpcRequestContract<
     SystemWorkspaceGitDiffRequest,

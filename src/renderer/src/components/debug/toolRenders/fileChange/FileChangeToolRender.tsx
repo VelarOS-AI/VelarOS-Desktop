@@ -1,5 +1,3 @@
-import { Text } from '@velaros/ui/primitives/display/Text'
-import { CompactToolRow } from '@velaros/ui/product/layout/CompactToolRow'
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { FloppyDiskIcon, NotePencilIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 import { asRecord, readFirstString, readStringPreserveOuterWhitespace } from '@utils'
@@ -10,6 +8,9 @@ import type {
   ToolCallBlock,
   WorkspaceFileChangeDescriptor,
 } from '@velaros/core/types'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { CompactToolRow } from '@velaros/ui/product/layout/CompactToolRow'
+
 import {
   FileChangeSummaryList,
   type FileChangeSummaryListEntry,
@@ -32,9 +33,9 @@ interface FileChangeToolRenderProps {
   formatPathForDisplay?: (path: string) => string
 }
 
-const WORKSPACE_APPLY_EDIT_TOOL_NAME = 'velaros_workspace_apply_edit'
-const WORKSPACE_COMMIT_EDIT_TOOL_NAME = 'velaros_workspace_commit_edit'
-const WORKSPACE_PREPARE_EDIT_TOOL_NAME = 'velaros_workspace_prepare_edit'
+const WORKSPACE_APPLY_EDIT_TOOL_NAME = 'ws_apply_edit'
+const WORKSPACE_COMMIT_EDIT_TOOL_NAME = 'ws_commit_edit'
+const WORKSPACE_PREPARE_EDIT_TOOL_NAME = 'ws_prepare_edit'
 
 type CompactToolTone = NonNullable<React.ComponentProps<typeof CompactToolRow>['tone']>
 

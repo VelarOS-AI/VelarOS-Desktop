@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { isNumber } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import {
   analyzeCommandExecution,
@@ -235,9 +236,9 @@ const runCommand = defineSystemTool<{
     ],
   forbidden: [
       '不要执行危险写命令、长期服务或重复命令，除非已有用户意图或确认。',
-    ],
+  ],
   protocol: [
-      '先判断命令是否属于当前项目；属于当前项目时改用 workspace-execute。',
+      '先判断命令是否属于当前项目；属于当前项目时改用 ws_run_command。',
       '涉及长期服务、危险命令或可能破坏数据的命令时走确认流程。',
       '输出可能很长时设置 maxOutputChars，并用返回的 logPath 继续读取完整日志。',
     ],
@@ -349,7 +350,10 @@ const runCommand = defineSystemTool<{
           shouldRunInBackground
         ),
         ctx.abortSignal,
-        { approvalRisk: plan.isDangerous ? 'high' : 'low' }
+        {
+          approvalRisk: plan.isDangerous ? 'high' : 'low',
+          riskScope: plan.isDangerous ? 'system-command:dangerous' : undefined,
+        }
       )
     }
 

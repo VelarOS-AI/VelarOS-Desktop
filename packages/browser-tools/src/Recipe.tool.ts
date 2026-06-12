@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 
+import { browserRecipeSchema, parseBrowserRecipeInput } from './BrowserRecipeSchema'
 import {
   BrowserArtifactReadCapability,
   BrowserArtifactWriteCapability,
@@ -412,12 +413,109 @@ const browserRerunRecipeFromRun = defineBrowserTool<{
 })
 
 /** recipe 自动化工具出口。 */
+const browserRecipe = defineBrowserTool<z.input<typeof browserRecipeSchema>>({
+  name: 'browser_recipe',
+  role: 'edit',
+  summary: '统一管理当前网站的 browser recipe skeleton 和运行记录。',
+  suitable: [
+    '需要生成、预览、执行或重跑当前 browser site 的 recipe。',
+    '需要读取 recipe skeleton 或历史 run record。',
+  ],
+  forbidden: [
+    '不要用它读取普通 browser 工作区文件；文件和 artifact 读写使用 browser_files。',
+    '不要首次运行新 recipe 时直接跳过 dryRun 预检。',
+  ],
+  protocol: ['真实执行前先 action=run_skeleton dryRun=true 预检；确认目标命中后再执行。'],
+  usage: ['传 action 选择 generate/read/run/rerun，再传 path、inputs 或模板参数。'],
+  examples: [
+    { action: 'generate_skeleton', template: 'search', name: 'site-search' },
+    { action: 'run_skeleton', path: 'recipes/search.json', dryRun: true },
+  ],
+  notes: ['这是 browser recipe 的唯一公开入口；内部仍按 action 复用 skeleton、run 和 rerun 实现。'],
+  schema: browserRecipeSchema,
+  permissions: ['network', 'fs:read', 'fs:write'],
+  capabilities: BrowserControlCapability,
+  isAvailable: (ctx) => ctx.browser.isActive(),
+  isConcurrencySafe: () => false,
+  execute: async (input, ctx) => {
+    const parsed = parseBrowserRecipeInput(input)
+
+    switch (parsed.action) {
+      case 'generate_skeleton':
+        return browserGenerateRecipeSkeleton.execute(
+          {
+            name: parsed.name,
+            saveSnapshot: parsed.saveSnapshot,
+            snapshotName: parsed.snapshotName,
+            overwriteSnapshot: parsed.overwriteSnapshot,
+            maxTextChars: parsed.maxTextChars,
+            overwrite: parsed.overwrite,
+            template: parsed.template,
+          },
+          ctx
+        )
+      case 'generate_skeleton_from_snapshot':
+        return browserGenerateRecipeSkeletonFromSnapshot.execute(
+          {
+            path: parsed.path,
+            name: parsed.name,
+            overwrite: parsed.overwrite,
+            template: parsed.template,
+          },
+          ctx
+        )
+      case 'read_skeleton':
+        return browserReadRecipeSkeleton.execute(
+          {
+            path: parsed.path,
+            inputs: parsed.inputs,
+            maxSteps: parsed.maxSteps,
+          },
+          ctx
+        )
+      case 'run_skeleton':
+        return browserRunRecipeSkeleton.execute(
+          {
+            path: parsed.path,
+            inputs: parsed.inputs,
+            maxSteps: parsed.maxSteps,
+            dryRun: parsed.dryRun,
+            stopOnMiss: parsed.stopOnMiss,
+            saveRun: parsed.saveRun,
+            saveSnapshots: parsed.saveSnapshots,
+            runName: parsed.runName,
+          },
+          ctx
+        )
+      case 'read_run':
+        return browserReadRecipeRun.execute(
+          {
+            path: parsed.path,
+          },
+          ctx
+        )
+      case 'rerun_from_run':
+        return browserRerunRecipeFromRun.execute(
+          {
+            path: parsed.path,
+            inputs: parsed.inputs,
+            maxSteps: parsed.maxSteps,
+            dryRun: parsed.dryRun,
+            stopOnMiss: parsed.stopOnMiss,
+            saveRun: parsed.saveRun,
+            saveSnapshots: parsed.saveSnapshots,
+            runName: parsed.runName,
+          },
+          ctx
+        )
+      default:
+        parsed satisfies never
+        throw new Error('Unsupported browser_recipe action.')
+    }
+  },
+})
+
 const browserRecipeTools = {
-  browser_generate_recipe_skeleton: browserGenerateRecipeSkeleton,
-  browser_generate_recipe_skeleton_from_snapshot: browserGenerateRecipeSkeletonFromSnapshot,
-  browser_read_recipe_skeleton: browserReadRecipeSkeleton,
-  browser_run_recipe_skeleton: browserRunRecipeSkeleton,
-  browser_read_recipe_run: browserReadRecipeRun,
-  browser_rerun_recipe_from_run: browserRerunRecipeFromRun,
+  browser_recipe: browserRecipe,
 }
 export { browserRecipeTools }

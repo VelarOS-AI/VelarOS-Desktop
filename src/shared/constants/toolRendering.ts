@@ -9,6 +9,8 @@ import {
 
 const FileChangeToolNames = getToolNamesByActivityKind('file-change')
 const CommandToolNames = getToolNamesByActivityKind('command')
+const LegacyCommandActivityToolNames = ['run_command'] as const
+const LegacyCommandActivityToolNameSet = new Set<string>(LegacyCommandActivityToolNames)
 const DirectFileReadActivityToolNames = getToolNamesByActivityKind('direct-file-read')
 const MultiFileReadLegacyActivityToolNames = getToolNamesByActivityKind('multi-file-read')
 const SearchActivityToolNames = getToolNamesByActivityKind('search')
@@ -34,7 +36,9 @@ const SearchLegacyActivityToolNames = SearchActivityToolNames
 const ToolRenderToolNames = getDedicatedToolRenderNames()
 
 type FileChangeToolName = (typeof FileChangeToolNames)[number]
-type CommandToolName = (typeof CommandToolNames)[number]
+type CommandToolName =
+  | (typeof CommandToolNames)[number]
+  | (typeof LegacyCommandActivityToolNames)[number]
 type ToolRenderToolName = (typeof ToolRenderToolNames)[number]
 
 function isFileChangeToolName(toolName: string): toolName is FileChangeToolName {
@@ -42,7 +46,7 @@ function isFileChangeToolName(toolName: string): toolName is FileChangeToolName 
 }
 
 function isCommandToolName(toolName: string): toolName is CommandToolName {
-  return hasToolActivityKind(toolName, 'command')
+  return hasToolActivityKind(toolName, 'command') || LegacyCommandActivityToolNameSet.has(toolName)
 }
 
 function isDirectFileReadActivityToolName(toolName: string): boolean {

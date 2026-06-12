@@ -56,29 +56,79 @@ test('fresh sessions reset chip-producing configuration to defaults', () => {
   })
 
   assert.equal('thinkingDepth' in session, false)
-  assert.equal(session.autoMemoryEnabled, true)
+  assert.equal('autoMemoryEnabled' in session, false)
   assert.equal(session.goalMode, false)
-  assert.equal(session.permissionApprovalMode, 'low-risk')
+  assert.equal('permissionApprovalMode' in session, false)
+  assert.equal('webSearchEnabled' in session, false)
   assert.equal('toolSurfaceProfile' in session, false)
-  assert.equal(session.runProfile, 'auto')
+  assert.equal('workspaceSandboxEnabled' in session, false)
+  assert.equal(session.space, 'project')
+  assert.equal(session.projectRef, null)
+  assert.equal('runProfile' in session, false)
   assert.equal(session.selectedProvider, null)
   assert.equal(session.selectedModel, '')
 })
 
-test('auto memory setting is session-scoped and survives disk serialization', () => {
-  const session = createFreshSession({
+test('project session binding is restored from projectRef and legacy workspace root', () => {
+  const explicitProject = restoreSessionFromDisk({
+    ...createFreshSession({ id: 'project-bound', createdAt: 100 }),
+    projectRef: '/repo-explicit',
+    workspaceSourceRoot: '/repo-legacy',
+    messages: [],
+  } as StoredChatSession)
+  const legacyProject = restoreSessionFromDisk({
+    ...createFreshSession({ id: 'project-legacy', createdAt: 100 }),
+    workspaceSourceRoot: '/repo-legacy',
+    messages: [],
+  } as StoredChatSession)
+
+  assert.equal(explicitProject.projectRef, '/repo-explicit')
+  assert.equal(legacyProject.projectRef, '/repo-legacy')
+  assert.equal(
+    JSON.parse(serializeSessionForDisk(explicitProject)).projectRef,
+    '/repo-explicit'
+  )
+})
+
+test('session space is restored from legacy pure chat sessions and explicit space wins', () => {
+  const legacyStored = {
+    ...createFreshSession({ id: 'legacy-system-space', createdAt: 100 }),
+    pureChatMode: true,
+    messages: [],
+  } as Partial<StoredChatSession>
+  delete legacyStored.space
+  const legacySystem = restoreSessionFromDisk({
+    ...legacyStored,
+  } as StoredChatSession)
+  const explicitProject = restoreSessionFromDisk({
+    ...createFreshSession({ id: 'explicit-project-space', createdAt: 100 }),
+    space: 'project',
+    pureChatMode: true,
+    messages: [],
+  } as StoredChatSession)
+
+  assert.equal(legacySystem.space, 'system')
+  assert.equal(legacySystem.pureChatMode, true)
+  assert.equal(explicitProject.space, 'project')
+  assert.equal(explicitProject.pureChatMode, false)
+})
+
+test('legacy auto memory setting is dropped at the disk boundary', () => {
+  const session = {
+    ...createFreshSession({
     id: 'auto-memory-1',
     createdAt: 100,
     kind: 'chat',
+    }),
     autoMemoryEnabled: false,
-  })
+  } as ReturnType<typeof createFreshSession> & { autoMemoryEnabled: boolean }
 
   const restored = restoreSessionFromDisk(
     JSON.parse(serializeSessionForDisk(session)) as StoredChatSession
   )
 
-  assert.equal(session.autoMemoryEnabled, false)
-  assert.equal(restored.autoMemoryEnabled, false)
+  assert.equal('autoMemoryEnabled' in JSON.parse(serializeSessionForDisk(session)), false)
+  assert.equal('autoMemoryEnabled' in restored, false)
 })
 
 test('manual session title normalization rejects blank titles and trims valid titles', () => {
@@ -329,7 +379,7 @@ test('disk restore drops incomplete runtime context usage estimates', () => {
   assert.equal(restored.runtime.lastContextUsageEstimate, null)
 })
 
-test('run profile and goal mode are persisted run-control session fields', () => {
+test('goal mode is persisted while legacy run profile is dropped', () => {
   const session = createSession(
     'run-control-1',
     100,
@@ -337,7 +387,6 @@ test('run profile and goal mode are persisted run-control session fields', () =>
     '',
     'chat',
     null,
-    'low-risk',
     'expert',
     'expanded',
     true,
@@ -347,7 +396,9 @@ test('run profile and goal mode are persisted run-control session fields', () =>
 
   assert.equal('thinkingDepth' in stored, false)
   assert.equal('toolSurfaceProfile' in stored, false)
-  assert.equal(stored.runProfile, 'expanded')
+  assert.equal('permissionApprovalMode' in stored, false)
+  assert.equal('webSearchEnabled' in stored, false)
+  assert.equal('runProfile' in stored, false)
   assert.equal(stored.goalMode, true)
 
   const restored = restoreSessionFromDisk(
@@ -361,11 +412,13 @@ test('run profile and goal mode are persisted run-control session fields', () =>
 
   assert.equal('thinkingDepth' in restoredRecord, false)
   assert.equal('toolSurfaceProfile' in restoredRecord, false)
-  assert.equal(restored.runProfile, 'expanded')
+  assert.equal('permissionApprovalMode' in restoredRecord, false)
+  assert.equal('webSearchEnabled' in restoredRecord, false)
+  assert.equal('runProfile' in restoredRecord, false)
   assert.equal(restored.goalMode, true)
 })
 
-test('run profile and goal mode survive disk serialization with legacy defaults', () => {
+test('legacy run profile is ignored while goal mode survives disk serialization', () => {
   const session = createSession(
     'budget-1',
     100,
@@ -373,7 +426,6 @@ test('run profile and goal mode survive disk serialization with legacy defaults'
     '',
     'chat',
     null,
-    'low-risk',
     'guided',
     'tiny',
     true,
@@ -382,14 +434,16 @@ test('run profile and goal mode survive disk serialization with legacy defaults'
   const restored = restoreSessionFromDisk(
     JSON.parse(serializeSessionForDisk(session)) as StoredChatSession
   )
-  assert.equal(restored.runProfile, 'tiny')
+  assert.equal('runProfile' in restored, false)
   assert.equal(restored.goalMode, true)
 
-  const legacy = JSON.parse(serializeSessionForDisk(session)) as Partial<StoredChatSession>
-  delete legacy.runProfile
+  const legacy = JSON.parse(serializeSessionForDisk(session)) as Partial<StoredChatSession> & {
+    runProfile?: string
+  }
+  legacy.runProfile = 'tiny'
   delete legacy.goalMode
   const restoredLegacy = restoreSessionFromDisk(legacy as StoredChatSession)
-  assert.equal(restoredLegacy.runProfile, 'auto')
+  assert.equal('runProfile' in restoredLegacy, false)
   assert.equal(restoredLegacy.goalMode, false)
 })
 
@@ -409,6 +463,9 @@ test('worker thread logs survive session disk serialization', () => {
         status: 'completed',
         workspaceTarget: { kind: 'project', rootPath: '/tmp/project' },
         dag: null,
+        subagentType: null,
+        mode: null,
+        model: null,
         startedAt: 10,
         updatedAt: 20,
         output: 'done',
@@ -443,6 +500,9 @@ test('all worker thread chat transcripts survive session disk serialization', ()
         status: 'completed',
         workspaceTarget: null,
         dag: null,
+        subagentType: null,
+        mode: null,
+        model: null,
         startedAt: 10,
         updatedAt: 20,
         output: 'first summary',
@@ -468,6 +528,9 @@ test('all worker thread chat transcripts survive session disk serialization', ()
         status: 'completed',
         workspaceTarget: null,
         dag: null,
+        subagentType: null,
+        mode: null,
+        model: null,
         startedAt: 30,
         updatedAt: 40,
         output: 'second summary',

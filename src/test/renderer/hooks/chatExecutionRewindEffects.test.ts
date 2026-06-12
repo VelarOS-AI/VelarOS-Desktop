@@ -10,8 +10,9 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { extractRollbackChangeIds } from '../../../renderer/src/hooks/chat/runtime/effects/chatExecutionRewindEffects'
 import type { ChatMessage, ToolCallBlock } from '@velaros/core/types'
+
+import { extractRollbackChangeIds } from '../../../renderer/src/hooks/chat/runtime/effects/chatExecutionRewindEffects'
 
 interface TestFileChange {
   changeId: string

@@ -165,9 +165,9 @@ const getProjectContext = defineSystemTool<{
   suitable: [
       '需要一次性了解项目 Git 状态、改动文件、后台任务、端口和最近命令。',
       '需要按 include 裁剪项目上下文字段，减少返回体大小。',
-    ],
+  ],
   forbidden: [
-      '不要用它读取项目文件正文；文件内容用 workspace inspect。',
+      '不要用它读取项目文件正文；文件内容用 ws_read。',
       '不要把不传 path 的自动推断当作用户明确选择。',
     ],
   protocol: [

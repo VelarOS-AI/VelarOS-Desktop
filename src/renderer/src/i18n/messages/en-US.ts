@@ -19,6 +19,7 @@ export const enUSMessages = {
     chinese: 'Chinese',
     english: 'English',
     unknown: 'Unknown',
+    close: 'Close',
     shortListSeparator: ', ',
     paginationPrev: 'Previous',
     paginationNext: 'Next',
@@ -376,6 +377,7 @@ export const enUSMessages = {
   },
   topBar: {
     debugView: 'Debug view',
+    moreActions: 'More actions',
     contextUsage: 'Context',
     contextUsageEstimate: 'Current context usage (estimate)',
     contextUsagePressure: 'Compaction pressure',
@@ -772,6 +774,7 @@ export const enUSMessages = {
       'Could not capture the current workspace state. File restore was cancelled. Ensure this folder is a writable Git repository.',
     branchWhileActive:
       'The current run is still active, so branches cannot be switched or created yet.',
+    branchSystemOnly: 'Session branches are only available in system space.',
     branchNotFound: 'The target branch could not be found.',
     branchDeleteActive: 'The active branch cannot be deleted. Switch away first.',
     branchMenu: 'Branches',
@@ -851,10 +854,6 @@ export const enUSMessages = {
     composerGoalMode: 'Goal mode',
     composerGoalModeHint:
       'Keeps this session running without time or step caps until the goal is complete, you stop it, or it reaches a clear blocker.',
-    composerWebSearch: 'Web search',
-    composerWebSearchHint:
-      'When on, the agent can use web_search and web_read to look up live information on the internet.',
-    composerWebSearchDisabledShort: 'Off',
     composerPureChatMode: 'Pure chat',
     composerPureChatModeHint: 'No tools, minimal context, fastest response.',
     goalModePreflightTitle: 'Enable goal mode?',
@@ -868,26 +867,11 @@ export const enUSMessages = {
     composerOrchestratorMode: 'Orchestration',
     composerOrchestratorModeHint:
       'When on, the primary agent runs through Discovery→Mutate→Verify orchestration phases instead of a single direct edit loop.',
-    composerOrchestratorSoloOnly:
-      'Orchestration is available only with Experimental run mode',
+    composerOrchestratorSoloOnly: 'Orchestration is available only with Experimental run mode',
     composerExperimentalExpandedOnly:
       'Experimental capabilities are available only in Experimental run mode.',
     composerExperimentalFeatures: 'Experimental',
-    composerExperimentalFeaturesHint:
-      'Unstable or in-validation capabilities.',
-    composerPermissions: 'Permissions',
-    composerPermissionsHint:
-      'Sets the permission level for this session. It does not change tool, plugin, or raw capability availability.',
-    composerPermissionLowRisk: 'Standard',
-    composerPermissionLowRiskHint:
-      'Standard permission mode. Workspace edits, long-running dev services, and other low-risk actions are auto-approved; dangerous commands and non-workspace mutations still ask you first.',
-    composerPermissionFullAccess: 'Full Access',
-    composerPermissionFullAccessHint:
-      'Full access permission mode. Auto-approves high-risk actions, including dangerous commands and non-workspace mutations. Steps that explicitly require manual approval still wait for your click.',
-    composerPermissionFullAccessConfirmTitle: 'Enable full access?',
-    composerPermissionFullAccessConfirmDescription:
-      'Full access allows dangerous Git commands, recursive deletion, and non-workspace file mutations without another confirmation. Enable it only when you explicitly trust this task.',
-    composerPermissionFullAccessConfirmAction: 'Enable full access',
+    composerExperimentalFeaturesHint: 'Unstable or in-validation capabilities.',
     composerToolSurface: 'Tool parameters',
     composerToolSurfaceHint:
       'Tool parameter complexity is built into the selected run mode, not a separate session switch.',
@@ -902,7 +886,7 @@ export const enUSMessages = {
       'Show complete tool parameters for coding and complex operations.',
     composerToolSurface_expert: 'Advanced',
     composerToolSurface_expert_hint:
-      'Open batch, XML, script, and other advanced entrances for strong models.',
+      'Open batch, structured form, script, and other advanced entrances for strong models.',
     composerRunProfile: 'Run mode',
     composerRunProfileHint:
       'Presets tool count, system-prompt budget, run strategy, tool parameter complexity, and orchestration. Team and experimental orchestration unlock only in Experimental mode.',
@@ -1091,16 +1075,16 @@ export const enUSMessages = {
       'Verify that the model can read the current visible workspace state.',
     manualTestWorkspaceListPrompt:
       'List the project workspaces currently added and identify the active project workspace.',
-    manualTestWorkspaceAddTitle: 'Add and switch workspace',
+    manualTestWorkspaceAddTitle: 'Project session binding',
     manualTestWorkspaceAddDescription:
-      'Verify that the first workspace add requires approval and switches after approval.',
+      'Verify that project binding is handled by session navigation, not in-session root switching.',
     manualTestWorkspaceAddPrompt:
-      'Add /tmp to the current project workspace list and switch to it using workspace_roots.',
-    manualTestWorkspaceSwitchTitle: 'Switch suggestion card',
+      'Use workspace_roots to inspect the current project root. If /tmp is not the active root, only say that the /tmp project session must be opened; do not try to switch.',
+    manualTestWorkspaceSwitchTitle: 'Read-only workspace roots',
     manualTestWorkspaceSwitchDescription:
-      'Verify that switching to an already-added workspace only shows a non-blocking suggestion card.',
+      'Verify that workspace_roots only lists roots and does not produce switch suggestions or approval cards.',
     manualTestWorkspaceSwitchPrompt:
-      'Use workspace_roots to suggest switching to another workspace already added to this session. Do not edit files. If no other workspace is available, only say that another workspace must be added first.',
+      'Use workspace_roots to list the current roots and active root. Do not add, remove, or switch workspaces.',
     manualTestWorkspaceReadTitle: 'Read file in current workspace',
     manualTestWorkspaceReadDescription:
       'Verify that the model prioritizes the active workspace and read actions do not require extra approval.',
@@ -1503,6 +1487,7 @@ export const enUSMessages = {
     loadDirectoryFailed: 'Failed to read directory',
     openProjectFailed: 'Failed to open project',
     openProjectWindowFailed: 'Failed to open project window',
+    openFullIde: 'Open full IDE',
     addProjectFailed: 'Failed to add project',
     openingProject: 'Opening project…',
     openingProjectDescription: 'The workbench window is binding to the selected project.',
@@ -1522,6 +1507,9 @@ export const enUSMessages = {
     projectView: 'Project',
     projectViewOptions: 'Project view options',
     commitToolWindow: 'Commit',
+    sessionChangesToolWindow: 'Session Changes',
+    sessionChangesFileCount: '{count} session files',
+    sessionChangesEmpty: 'No session changes',
     commitGroupChanged: 'Changes',
     commitGroupUnversioned: 'Unversioned Files',
     commitGroupFileCount: '{count} files',
@@ -2108,6 +2096,7 @@ export const enUSMessages = {
     phaseResearching: 'Researching',
     phaseExecuting: 'Executing',
     phaseExecutingTool: 'Executing tool',
+    phaseWaitingUserBrowser: 'Waiting for user browser activity',
     phaseCapturingBrowserScreenshot: 'Waiting for page and capturing screenshot',
     phaseVerifying: 'Verifying',
     phaseSynthesizing: 'Synthesizing',
@@ -2393,7 +2382,7 @@ export const enUSMessages = {
     apiKeyHintDefault: 'Enter the API key for this provider',
     apiKeyHintDefaultValue: 'Defaults to the {value} placeholder',
     baseUrlLabel: 'Base URL',
-    baseUrlHint: 'API endpoint for the custom provider.',
+    baseUrlHint: 'API endpoint for a custom or local OpenAI-compatible provider.',
     modelLabel: 'Default model',
     modelHint: 'Sets the default model. Pick a suggestion or type the provider’s latest model ID.',
     adapterProviderIdLabel: 'Adapter Provider ID',
@@ -2603,6 +2592,10 @@ export const enUSMessages = {
     projectScopes: 'Workspaces',
     workspaceScopesHint:
       'Same dimension as “By workspace” above — jump straight to one workspace root.',
+    graphAiMergeDraft:
+      'Review "{title}" together with nearby memories {neighbors}. Merge duplicates, fix conflicts, and keep the final memory concise.',
+    graphAiCurateDraft:
+      'Review "{title}". Improve the wording, keep durable facts only, and archive it if it is no longer useful.',
     taskScopeCount: '{count} task scopes',
     noProjectScopes: 'No project-scoped memories yet.',
     noCandidates: 'No candidates need review.',
@@ -2627,7 +2620,8 @@ export const enUSMessages = {
     graphHubProject: '{project}',
     graphHubCategory: 'Core · HUB',
     graphHubSummary: 'Graph center · {count} linked memories highlighted',
-    graphHubHint: 'Click surrounding nodes for details. Use zoom and density to control visible nodes.',
+    graphHubHint:
+      'Click surrounding nodes for details. Use zoom and density to control visible nodes.',
     graphLoading: 'Building memory graph…',
     graphEmpty: 'No memories yet. They will appear here after creation.',
     graphInsufficient: 'Not enough memories to draw a graph yet.',
@@ -2722,13 +2716,12 @@ export const enUSMessages = {
       tool_reflect: 'Reflect tool',
       show_user_action_card: 'User action card',
       show_user_action_cards: 'User action cards',
-      retrieve_chat_context: 'Retrieve compacted context',
-      search_conversation_history: 'Search conversation history',
-      read_evidence: 'Read context evidence',
-      read_tool_payload: 'Read tool payload',
-      search_terminal_output: 'Search terminal output',
+      recall_context: 'Recall context',
       update_plan: 'Plan',
       get_plan: 'Read plan',
+      get_goal: 'Read goal',
+      create_goal: 'Create goal',
+      update_goal: 'Update goal',
       visualize_read_me: 'Widget guide',
       show_widget: 'Show widget',
       web_search: 'Web search',
@@ -2752,42 +2745,26 @@ export const enUSMessages = {
       get_browser_workspace_manifest: 'Browser workspace manifest',
       browser_inspect_page: 'Inspect page',
       browser_capture_screenshot: 'Page screenshot',
-      browser_perform_target_action: 'Act on page target',
-      browser_navigate_page: 'Navigate page',
-      browser_scroll_page: 'Scroll page',
+      browser_act: 'Browser action',
       browser_query_elements: 'Query elements',
       browser_get_page_diagnostics: 'Page diagnostics',
+      browser_list_pending_events: 'Pending browser events',
+      browser_handle_dialog: 'Handle dialog',
+      browser_handle_download: 'Handle download',
+      browser_handle_permission: 'Handle permission',
       browser_get_element_bounds: 'Element bounds',
-      browser_move_mouse: 'Move mouse',
       browser_click_coordinates: 'Click coordinates',
-      browser_type_text: 'Type text',
-      browser_press_key: 'Press key',
-      browser_wait_for_selector: 'Wait for selector',
-      browser_set_viewport: 'Set viewport',
-      browser_set_page_zoom: 'Set page zoom',
       browser_read_page_storage: 'Read page storage',
       browser_evaluate_script: 'Evaluate page script',
-      browser_extract_table: 'Extract table',
-      browser_extract_list: 'Extract list',
-      browser_paginate_extract: 'Paginated extract',
-      browser_extract_page_content: 'Extract page content',
+      browser_extract: 'Extract page data',
       browser_export_page: 'Export page content',
       browser_capture_region: 'Capture region',
       browser_fetch_resource: 'Fetch page resource',
       browser_list_media_sources: 'List media sources',
       browser_list_page_resources: 'List page resources',
-      browser_list_files: 'Browser files',
-      browser_list_artifacts: 'Browser artifacts',
-      browser_read_file: 'Read browser file',
-      browser_write_file: 'Write browser file',
-      browser_write_artifact: 'Write browser artifact',
-      browser_save_page_snapshot: 'Save page snapshot',
-      browser_generate_recipe_skeleton: 'Generate browser recipe',
-      browser_generate_recipe_skeleton_from_snapshot: 'Generate recipe from snapshot',
-      browser_read_recipe_skeleton: 'Read browser recipe',
-      browser_run_recipe_skeleton: 'Run browser recipe',
-      browser_read_recipe_run: 'Read recipe run',
-      browser_rerun_recipe_from_run: 'Rerun browser recipe',
+      browser_files: 'Browser files',
+      browser_upload_file: 'Upload browser file',
+      browser_recipe: 'Browser recipe',
       request_confirmation: 'Request confirmation',
       suggest_system_tool_install: 'Suggest tool install',
       wait_for_observation: 'Wait for observation',
@@ -2800,20 +2777,19 @@ export const enUSMessages = {
       search_memories: 'Search memories',
       get_memory: 'Get memory',
       archive_memory: 'Archive memory',
-      recall_memory: 'Recall memory',
-      browse_memory: 'Browse memory',
-      lookup_entity: 'Lookup entity',
-      get_user_profile: 'User profile',
       get_knowledge_diagnostics: 'Knowledge diagnostics',
       sync_knowledge_workspace: 'Sync knowledge workspace',
       reindex_knowledge: 'Reindex knowledge',
       search_knowledge: 'Search knowledge',
       get_system_overview: 'System overview',
-      atomic_read: 'Atomic read',
-      atomic_grep: 'Atomic grep',
-      atomic_list_dir: 'Atomic list dir',
-      atomic_edit: 'Atomic edit',
-      atomic_write: 'Atomic write',
+      read: 'System read',
+      grep: 'System grep',
+      list: 'System list',
+      edit: 'System edit',
+      write: 'System write',
+      bash: 'Shell command',
+      ps: 'Runtime state',
+      open: 'Open',
       inspect_system_environment: 'Inspect system environment',
       get_system_metrics: 'System metrics',
       discover_projects: 'Catalog projects',
@@ -2851,39 +2827,26 @@ export const enUSMessages = {
       analyze_symbol_impact: 'Symbol impact',
       get_session_edit_log: 'Edit log',
       // Code intelligence (CodeGraph)
-      code_search_symbols: 'Search symbols',
-      code_build_context: 'Build code context',
-      code_explore: 'Explore code',
-      code_trace: 'Trace path',
-      code_read_node: 'Read code node',
-      code_callers: 'Find callers',
-      code_callees: 'Find callees',
-      code_impact: 'Impact analysis',
-      code_index_status: 'Code index status',
-      code_build_index: 'Build code index',
-      code_type_hierarchy: 'Type hierarchy',
-      code_file_dependencies: 'File dependencies',
-      code_find_cycles: 'Find dependency cycles',
-      code_find_dead_code: 'Find dead code',
-      code_routing_manifest: 'Routing manifest',
+      code_graph: 'Code graph',
       // @velaros/workspace kernel tools
-      velaros_workspace_status: 'Workspace status',
-      velaros_workspace_read: 'Workspace read',
-      velaros_workspace_file_stat: 'Workspace file metadata',
-      velaros_workspace_search: 'Workspace search',
-      velaros_workspace_list_files: 'Workspace list / find paths',
-      velaros_workspace_symbols: 'Workspace symbols',
-      velaros_workspace_resolve_target: 'Resolve edit target',
-      velaros_workspace_build_evidence: 'Build edit context',
-      velaros_workspace_prepare_edit: 'Preview edit',
-      velaros_workspace_amend_edit: 'Amend edit',
-      velaros_workspace_commit_edit: 'Commit edit',
-      velaros_workspace_apply_edit: 'Apply edit',
-      velaros_workspace_validate: 'Validate transaction',
-      velaros_workspace_rollback: 'Rollback transaction',
-      velaros_workspace_diff: 'View transaction diff',
-      velaros_workspace_run_batch: 'Run batch transactions',
-      velaros_workspace_run_command: 'Workspace command',
+      ws_status: 'Workspace status',
+      ws_read: 'Workspace read',
+      ws_file_stat: 'Workspace file metadata',
+      ws_search: 'Workspace search',
+      ws_list_files: 'Workspace list / find paths',
+      ws_symbols: 'Workspace symbols',
+      ws_resolve_target: 'Resolve edit target',
+      ws_build_evidence: 'Build edit context',
+      ws_prepare_edit: 'Preview edit',
+      ws_amend_edit: 'Amend edit',
+      ws_edit: 'Workspace edit',
+      ws_commit_edit: 'Commit edit',
+      ws_apply_edit: 'Apply edit',
+      ws_validate: 'Validate transaction',
+      ws_rollback: 'Rollback transaction',
+      ws_diff: 'View transaction diff',
+      ws_run_batch: 'Run batch transactions',
+      ws_run_command: 'Workspace command',
       // legacy names kept for back-compat with stored sessions
       write_file: 'Write file',
       edit_file: 'Edit file',
@@ -2914,21 +2877,16 @@ export const enUSMessages = {
       tool_reflect:
         'One-shot reflection proxy for an authorized hidden tool. It does not page the tool into future turns and still uses the normal executor, risk approvals, and audit events.',
       show_user_action_card:
-        'Show one user action card with actions, blocking behavior, form presets/XML, and optional timeout.',
+        'Show one user action card with actions, blocking behavior, form presets/JSON forms, and optional timeout.',
       show_user_action_cards:
-        'Show one or more user action cards with actions, blocking behavior, form presets/XML, and optional timeout.',
-      retrieve_chat_context:
-        'Retrieve a compacted historical message or tool result by Dynamic Context Handle.',
-      search_conversation_history:
-        'Search older visible chat history and return matching message summaries plus readable message handles.',
-      read_evidence:
-        'Read a Context OS evidence ledger record; stale or reread-required evidence must be refreshed from the workspace.',
-      read_tool_payload:
-        'Read a saved tool payload by toolCallId when the summary is insufficient.',
-      search_terminal_output:
-        'Search saved internal terminal log snippets; current workspace state still requires workspace tools.',
+        'Show one or more user action cards with actions, blocking behavior, form presets/JSON forms, and optional timeout.',
+      recall_context:
+        'Search or retrieve prior context from this session, including older chat, evidence, tool payloads, compacted context, and terminal logs.',
       update_plan: 'Create or update the visible plan for a multi-step task.',
       get_plan: 'Read the current visible plan and recommended next step.',
+      get_goal: 'Read the current goal-mode objective and terminal status.',
+      create_goal: 'Create the active goal-mode objective for the current session.',
+      update_goal: 'Mark the active goal-mode objective complete or blocked.',
       visualize_read_me: 'Read design and implementation guidance for visual widgets.',
       show_widget:
         'Render an inline SVG, HTML, chart, or interactive widget; clicks may use sendPrompt to drive a follow-up, more specific widget.',
@@ -2961,36 +2919,30 @@ export const enUSMessages = {
         'Read the current page title, URL, text, heading structure, and link summary.',
       browser_capture_screenshot:
         'Capture the current browser page and save it into the private site workspace.',
-      browser_perform_target_action:
-        'Click or fill a page target returned by browser_inspect_page.',
-      browser_navigate_page:
-        'Control current-page back, forward, reload, or navigate to a specific URL.',
-      browser_scroll_page: 'Scroll the current browser page by direction or pixel offset.',
+      browser_act:
+        'Execute one browser action: target click/fill, navigation, scroll, keyboard, mouse, wait, viewport, or zoom.',
       browser_query_elements:
         'Query page elements with a safe CSS selector and return structured details.',
       browser_get_page_diagnostics:
         'Read page console, network, and load diagnostics for the current browser page.',
+      browser_list_pending_events:
+        'List pending browser blocking events such as dialogs, downloads, and permission requests.',
+      browser_handle_dialog:
+        'Accept or dismiss a pending JavaScript alert, confirm, or prompt dialog.',
+      browser_handle_download:
+        'Accept or cancel a pending browser download and save it inside the browser workspace.',
+      browser_handle_permission:
+        'Grant or deny a pending browser permission request for the current page.',
       browser_get_element_bounds:
         'Query viewport coordinates, size, and center point for an element matching a CSS selector before coordinate-based actions.',
-      browser_move_mouse:
-        'Move the visible virtual mouse cursor inside the current browser viewport.',
       browser_click_coordinates:
         'Click viewport coordinates in the current browser page with the virtual mouse.',
-      browser_type_text: 'Type text into the currently focused browser page element.',
-      browser_press_key: 'Send a keyboard key press to the current browser page.',
-      browser_wait_for_selector: 'Wait for a matching CSS selector on the current page.',
-      browser_set_viewport: 'Resize the current browser page viewport.',
-      browser_set_page_zoom: 'Adjust the current browser page zoom level.',
       browser_read_page_storage:
         'Read localStorage, sessionStorage, or cookie summaries from the current page.',
       browser_evaluate_script:
         'Run a constrained script in the web page sandbox for inspection or debugging.',
-      browser_extract_table: 'Extract table data from the current page.',
-      browser_extract_list: 'Extract list data from the current page.',
-      browser_paginate_extract:
-        'Page through repeated structured data and extract it from the current page.',
-      browser_extract_page_content:
-        'Extract visible page text and save as plain, markdown, or HTML.',
+      browser_extract:
+        'Extract page tables, lists, paginated lists, or visible content through one action-based tool.',
       browser_export_page:
         'Unified export: text, screenshot, region, PDF, media list, table, or snapshot.',
       browser_capture_region: 'Capture a PNG screenshot of a DOM region or page rectangle.',
@@ -2998,22 +2950,12 @@ export const enUSMessages = {
         'Download an http(s) media resource into the browser workspace downloads/ folder.',
       browser_list_media_sources: 'List image, video, and audio URLs on the current page.',
       browser_list_page_resources: 'Enumerate links, iframes, and media resource overview.',
-      browser_list_files: 'List files in the current site browser workspace.',
-      browser_list_artifacts: 'List artifacts in the current site browser workspace.',
-      browser_read_file: 'Read a file from the current site browser workspace.',
-      browser_write_file: 'Write a file into the current site browser workspace.',
-      browser_write_artifact:
-        'Write structured content as an artifact in the current site browser workspace.',
-      browser_save_page_snapshot:
-        'Save the current page snapshot for later reading, replay, or recipe generation.',
-      browser_generate_recipe_skeleton:
-        'Generate a reusable browser automation recipe draft from the current page.',
-      browser_generate_recipe_skeleton_from_snapshot:
-        'Generate a browser automation recipe draft from a saved page snapshot.',
-      browser_read_recipe_skeleton: 'Read a browser recipe draft from the site workspace.',
-      browser_run_recipe_skeleton: 'Run a saved browser recipe draft and record the result.',
-      browser_read_recipe_run: 'Read a browser recipe run record.',
-      browser_rerun_recipe_from_run: 'Rerun a browser recipe from a previous run record.',
+      browser_files:
+        'List, read, write, and save current-site browser workspace files and artifacts.',
+      browser_upload_file:
+        'Upload a file from the current browser workspace into a page file input.',
+      browser_recipe:
+        'Generate, read, run, inspect, or rerun browser automation recipes through one action-based tool.',
       request_confirmation: 'Ask the user for an explicit confirmation and pause execution.',
       suggest_system_tool_install:
         'Submit a system-tool install request; if approved, run the install command and return the result to the model.',
@@ -3030,15 +2972,11 @@ export const enUSMessages = {
       archive_active_directive:
         'Archive an active user directive that has been cancelled, expired, or no longer applies.',
       save_memory: 'Save reusable information into the memory store.',
-      search_memories: 'Search the memory store for information relevant to the current task.',
+      search_memories:
+        'Search, browse, look up entities, or read profile memories through the unified memory query tool.',
       get_memory: 'Read the full content of a memory by id.',
       archive_memory:
         'Archive a memory as a model-side soft delete; archived memories are hidden from search, recall, profiles, and automatic context.',
-      recall_memory: 'Recall relevant memories with a rich result card.',
-      browse_memory: 'Browse recently saved memories.',
-      lookup_entity:
-        'Look up people, projects, products, organizations, or other entities in memory.',
-      get_user_profile: 'Read saved user preferences and stable profile memories.',
       get_knowledge_diagnostics:
         'Inspect indexed workspace knowledge diagnostics, including document totals, stale counts, snapshots, and vector index status.',
       sync_knowledge_workspace:
@@ -3047,14 +2985,15 @@ export const enUSMessages = {
       search_knowledge:
         'Search indexed workspace knowledge by text and semantic relevance, with optional source, path, symbol, and document filters.',
       get_system_overview: 'Summarize system integrations, workspace roots, and environment state.',
-      atomic_read:
-        'Read a text file outside the active workspace, such as /tmp logs or ~/.config files.',
-      atomic_grep: 'Search for text matches in a file or directory outside the active workspace.',
-      atomic_list_dir: 'List files and directories under a path outside the active workspace.',
-      atomic_edit:
-        'Perform a lightweight exact text replacement outside the active workspace after reading the target content.',
-      atomic_write:
-        'Create or overwrite a text file outside the active workspace; set overwrite=true to replace an existing file.',
+      read: 'Read a bounded text window from a system path.',
+      grep: 'Search for text matches in a system file or directory.',
+      list: 'List files and directories under a system path.',
+      edit: 'Perform an exact text replacement in a system text file.',
+      write:
+        'Create or overwrite a text file at a system path; set overwrite=true to replace an existing file.',
+      bash: 'Run a bounded command in the system shell.',
+      ps: 'Inspect processes, listening ports, and product-managed background tasks.',
+      open: 'Open or reveal a path, or launch a local application.',
       inspect_system_environment:
         'Inspect the local system environment, shell, package managers, runtimes, and workspace-related signals.',
       get_system_metrics:
@@ -3073,7 +3012,7 @@ export const enUSMessages = {
         'Diagnose development runtime issues across processes, ports, logs, and config.',
       list_open_ports: 'List currently listening ports.',
       global_search: 'Search paths and file content outside the active workspace.',
-      workspace_roots: 'List, add, remove, or switch workspace roots for the current session.',
+      workspace_roots: 'Read-only list of project workspace roots visible to the current session.',
       refresh_shell_environment: 'Reload the login shell environment and PATH.',
       list_background_tasks: 'List background commands and long-running task state.',
       open_path: 'Open a file or directory with the system default behavior.',
@@ -3100,54 +3039,40 @@ export const enUSMessages = {
         'Return declarations, references, and importers for a symbol in one call — use before refactoring to understand full impact.',
       get_session_edit_log: 'List all workspace file changes recorded in this agent run.',
       // Code intelligence (CodeGraph) descriptions
-      code_search_symbols: 'Search the code graph for symbols matching a name or query.',
-      code_build_context:
-        'Assemble a task-focused code context pack (relevant snippets and relationships) from the code graph.',
-      code_explore: 'Explore code around given graph nodes and return related files and snippets.',
-      code_trace: 'Trace a call or dependency path between two symbols.',
-      code_read_node: 'Read the source code for a specific code graph node.',
-      code_callers: 'List callers of a symbol from the code graph.',
-      code_callees: 'List callees (functions called by) a symbol from the code graph.',
-      code_impact: 'Estimate the impact surface (affected nodes) of changing a symbol.',
-      code_index_status: 'Report the code intelligence index status and statistics.',
-      code_build_index:
-        'Force-build the CodeGraph index for the current project, bypassing the small-project skip threshold.',
-      code_type_hierarchy: 'Return the type hierarchy (extends/implements) for a type.',
-      code_file_dependencies: 'List the files a given file depends on (its imports).',
-      code_find_cycles: 'Detect circular dependencies among files in the project.',
-      code_find_dead_code: 'Find likely unused (dead) symbols across the project.',
-      code_routing_manifest: 'Extract a routing manifest (routes and handlers) for the project.',
+      code_graph:
+        'Access CodeGraph index status, symbol search, graph relationships, impact analysis, and architecture maps through one action-based tool.',
       // @velaros/workspace kernel tool descriptions
-      velaros_workspace_status:
+      ws_status:
         'Return workspace kernel status: installed plugins, validators, file locks, and transaction counts.',
-      velaros_workspace_read: 'Read file content with a snapshot revision and optional line range.',
-      velaros_workspace_file_stat:
+      ws_read: 'Read file content with a snapshot revision and optional line range.',
+      ws_file_stat:
         'Return lightweight file metadata such as size, line count, revision, and truncation hints before reading content.',
-      velaros_workspace_search:
+      ws_search:
         'Search the workspace using text or symbol adapters. Returns ranked hits with path and snippet.',
-      velaros_workspace_list_files:
+      ws_list_files:
         'List a directory or find paths by name, glob, or extension — replaces separate list/find tools.',
-      velaros_workspace_symbols:
+      ws_symbols:
         'List code symbols extracted from a file by the registered adapters (TypeScript, JS/TS, tree-sitter).',
-      velaros_workspace_resolve_target:
+      ws_resolve_target:
         'Resolve a symbol name, line range, or text anchor into a versioned targetId for stable edits.',
-      velaros_workspace_build_evidence:
+      ws_build_evidence:
         'Build a compact evidence pack with relevant code context to improve edit accuracy.',
-      velaros_workspace_prepare_edit:
+      ws_prepare_edit:
         'Stage edit operations as a transaction and return the full diff. Does not write any files.',
-      velaros_workspace_amend_edit:
+      ws_amend_edit:
         'Append one or more repair operations to an existing prepared transaction using its staged content.',
-      velaros_workspace_commit_edit:
+      ws_edit:
+        'Perform a single-step workspace edit by preparing, validating, and applying through the workspace transaction kernel.',
+      ws_commit_edit:
         'Stage edits, validate the staged content with registered plugins, and apply only if validation passes.',
-      velaros_workspace_apply_edit:
+      ws_apply_edit:
         'Apply a prepared transaction after revision checks and file lock acquisition.',
-      velaros_workspace_validate: 'Run registered validators on a transaction or paths.',
-      velaros_workspace_rollback:
-        'Roll back an applied transaction using the stored patch history.',
-      velaros_workspace_diff: 'Return the unified diff for a staged or applied transaction.',
-      velaros_workspace_run_batch:
+      ws_validate: 'Run registered validators on a transaction or paths.',
+      ws_rollback: 'Roll back an applied transaction using the stored patch history.',
+      ws_diff: 'Return the unified diff for a staged or applied transaction.',
+      ws_run_batch:
         'Execute a DAG of workspace tasks with bounded concurrency and optional atomic rollback.',
-      velaros_workspace_run_command:
+      ws_run_command:
         'Run a bounded command in the active workspace environment with explicit timeout and output limits.',
       // legacy descriptions kept for back-compat with stored sessions
       write_file: 'Create a text file; set overwrite=true to replace an existing file.',

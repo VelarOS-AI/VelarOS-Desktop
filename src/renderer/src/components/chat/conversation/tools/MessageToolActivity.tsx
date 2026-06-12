@@ -1,4 +1,3 @@
-import { CopyButton } from '@velaros/ui/product/buttons/CopyButton'
 import {
   lazy,
   memo,
@@ -12,6 +11,8 @@ import {
 import { CaretRightIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 
 import type { ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
+import { CopyButton } from '@velaros/ui/product/buttons/CopyButton'
+
 import { ToolResultSummaryList } from '@components/business/tool-result'
 import {
   getMergedCommandCopyValue,

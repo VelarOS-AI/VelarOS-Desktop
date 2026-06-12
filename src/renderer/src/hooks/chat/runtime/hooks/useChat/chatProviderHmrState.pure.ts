@@ -1,5 +1,6 @@
 import { DefaultSystemConfig } from '@velaros/core/constants/config'
 import type { ThinkingDepth } from '@velaros/core/types'
+
 import type { ChatState } from '@hooks/chat/runtime/models/chatTypes'
 
 import { createInitialState } from '../../../state/session/chatSessionState'

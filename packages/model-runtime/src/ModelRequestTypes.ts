@@ -56,6 +56,7 @@ export interface ModelRequestObjectInput<TOutput> {
   schemaName: string
   schemaDescription: string
   maxRetries?: ModelRequestGenerateTextInput['maxRetries']
+  maxOutputTokens?: ModelRequestGenerateTextInput['maxOutputTokens']
   abortSignal?: ModelRequestGenerateTextInput['abortSignal']
   mapOutput?: (output: unknown) => TOutput
 }

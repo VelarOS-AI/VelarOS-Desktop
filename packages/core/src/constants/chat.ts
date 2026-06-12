@@ -22,6 +22,7 @@ export {
 export {
   AirJellyGatewayBaseURL,
   DirectOpenAICompatibleProviderIds,
+  FreeLLMApiDefaultBaseURL,
   getModelProviderIdsByAdapterKind,
   getModelProviderOperationalManifest,
   type ModelProviderAdapterKind,

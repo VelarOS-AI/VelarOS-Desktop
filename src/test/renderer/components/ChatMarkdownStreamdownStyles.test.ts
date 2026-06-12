@@ -50,9 +50,7 @@ function extractCssRuleBlock(styles: string, selector: string): string {
     if (char === '{') depth += 1
     if (char === '}') {
       depth -= 1
-      if (depth === 0) {
-        return styles.slice(start, index + 1)
-      }
+      if (depth === 0) return styles.slice(start, index + 1)
     }
   }
 

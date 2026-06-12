@@ -1,10 +1,11 @@
 import { z } from 'zod'
 
+import { MemoryKinds } from '@velaros/core/constants/storage'
 import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 
 import { MemoryReadCapability, MemoryWriteCapability } from './Capabilities'
 import type { ArchiveMemoryInput, SaveMemoryInput, SearchMemoriesInput } from './MemoryTools'
-import { applyMemoryScopeMetadata, buildMergedMemoryInput, buildSessionMemoryMetadata, compactRelatedMemory, memoryKindSchema, resolveMemoryMergeDecision, resolveSaveMemoryScope, resolveSearchMemoryScope } from './MemoryTools'
+import { applyMemoryScopeMetadata, buildMergedMemoryInput, buildSessionMemoryMetadata, compactMemory, compactRelatedMemory, memoryKindSchema, resolveMemoryMergeDecision, resolveSaveMemoryScope, resolveSearchMemoryScope } from './MemoryTools'
 import { defineMemoryKnowledgeTool } from './Types'
 
 const saveMemory = defineMemoryKnowledgeTool<SaveMemoryInput>({
@@ -105,7 +106,7 @@ const saveMemory = defineMemoryKnowledgeTool<SaveMemoryInput>({
     ctx.abortSignal.throwIfAborted()
     const scope = resolveSaveMemoryScope(input, ctx)
     const metadata = applyMemoryScopeMetadata(
-      buildSessionMemoryMetadata(input.metadata, ctx.sessionId),
+      buildSessionMemoryMetadata(input.metadata, ctx.sessionId, ctx.sessionLineage),
       scope
     )
     const { decision, candidates, searched } = await resolveMemoryMergeDecision(input, ctx, scope)
@@ -155,21 +156,42 @@ const searchMemories = defineMemoryKnowledgeTool<SearchMemoriesInput>({
   name: 'search_memories',
   role: 'memory',
   category: 'memory',
-  summary: '按语义和文本相关性搜索已保存记忆。',
-  suitable: ['答案可能已在记忆里，或保存前需要查找同主题记忆。'],
+  summary: '统一搜索、浏览、实体查找和用户画像记忆。',
+  suitable: ['答案可能已在记忆里，或保存前需要查找同主题记忆。', '需要浏览近期记忆、查实体或读取用户偏好画像。'],
   forbidden: ['不要在未搜索记忆时重复询问用户已保存的信息。'],
-  usage: ['传 query；按需用 kinds、workspaceRoot、taskKey 或 createdAfter 缩小范围。'],
-  examples: [{ query: "auth decision", kinds: ["project"], limit: 5 }],
-  notes: ['只检索 project/task 且省略 workspaceRoot 时会默认使用当前激活工作区。'],
+  usage: ['语义搜索传 query；浏览传 mode=browse；实体查找传 mode=entity + entityName；用户画像传 mode=profile。'],
+  examples: [
+    { query: "auth decision", kinds: ["project"], limit: 5 },
+    { mode: "browse", kind: "project", limit: 10 },
+    { mode: "entity", entityName: "VelarOS", entityType: "project" },
+    { mode: "profile" },
+  ],
+  notes: ['只检索 project/task/session 且省略 workspaceRoot 时会默认使用当前激活工作区。'],
   schema: z.object({
-    query: z.string().min(1).describe(
+    mode: z
+      .enum(['search', 'browse', 'entity', 'profile'])
+      .optional()
+      .describe(
+        parameterDescription({
+          description: '记忆查询模式。',
+          values: [
+            'search：按 query 做语义和文本搜索。',
+            'browse：不传语义 query，按类型浏览近期记忆。',
+            'entity：按实体名查找相关记忆。',
+            'profile：读取 user 类型记忆形成用户画像。',
+          ],
+          notes: ['默认根据参数推断：有 entityName 用 entity；有 query 用 search；否则 browse。'],
+        })
+      ),
+    query: z.string().min(1).max(500).optional().describe(
       parameterDescription({
         description: '描述要召回记忆的搜索语句。',
+        notes: ['search 模式必填；browse/profile 模式不需要。'],
       })
     ),
-    kinds: z.array(memoryKindSchema).optional().describe(
+    kind: memoryKindSchema.optional().describe(
       parameterDescription({
-        description: '用于限制范围的可选记忆类型。',
+        description: '用于 browse 的单个记忆类型过滤。',
         values: [
           'session：会话记忆。',
           'user：用户记忆。',
@@ -178,7 +200,29 @@ const searchMemories = defineMemoryKnowledgeTool<SearchMemoriesInput>({
         ],
       })
     ),
-    limit: z.number().int().positive().max(20).optional().describe(
+    kinds: z.array(memoryKindSchema).optional().describe(
+      parameterDescription({
+        description: '用于 search 的可选记忆类型过滤。',
+        values: [
+          'session：会话记忆。',
+          'user：用户记忆。',
+          'project：项目记忆。',
+          'task：任务记忆。',
+        ],
+      })
+    ),
+    entityName: z.string().min(1).max(200).optional().describe(
+      parameterDescription({
+        description: 'entity 模式要查找的实体名称。',
+      })
+    ),
+    entityType: z.string().min(1).max(80).optional().describe(
+      parameterDescription({
+        description: 'entity 模式的可选实体类型提示。',
+        notes: ['只作为搜索 query 的提示，不是结构化过滤。'],
+      })
+    ),
+    limit: z.number().int().positive().max(50).optional().describe(
       parameterDescription({
         description: '返回结果的最大数量。',
       })
@@ -208,16 +252,93 @@ const searchMemories = defineMemoryKnowledgeTool<SearchMemoriesInput>({
           notes: ['例如 2025-01-01。'],
         })
       ),
+  }).superRefine((input, refinementContext) => {
+    const mode = input.mode ?? (input.entityName ? 'entity' : input.query ? 'search' : 'browse')
+    if (mode === 'search' && !input.query?.trim()) {
+      refinementContext.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['query'],
+        message: 'search 模式必须提供 query。',
+      })
+    }
+    if (mode === 'entity' && !input.entityName?.trim()) {
+      refinementContext.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['entityName'],
+        message: 'entity 模式必须提供 entityName。',
+      })
+    }
   }),
   permissions: ['memory:read'],
   capabilities: MemoryReadCapability,
   isConcurrencySafe: () => true,
-  execute: async ({ query, kinds, limit, createdAfter, workspaceRoot, taskKey }, ctx) => {
+  execute: async (input, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    const mode = input.mode ?? (input.entityName ? 'entity' : input.query ? 'search' : 'browse')
+
+    if (mode === 'profile') {
+      const memories = await ctx.memory.listMemories({ kinds: [MemoryKinds.USER], limit: 20 })
+      return {
+        mode,
+        count: memories.length,
+        profile: memories
+          .map((memory) => memory.summary || memory.content || memory.title)
+          .filter((value) => !value.isBlank)
+          .join('\n'),
+        memories: memories.map(compactMemory),
+      }
+    }
+
+    if (mode === 'browse') {
+      const kinds = input.kinds ?? optionalWhenLazy(input.kind, () => [input.kind!])
+      const scope = resolveSearchMemoryScope(
+        { kinds, workspaceRoot: input.workspaceRoot, taskKey: input.taskKey },
+        ctx
+      )
+      const memories = await ctx.memory.listMemories({
+        kinds,
+        limit: input.limit ?? 20,
+        workspaceRoot: scope.workspaceRoot,
+        taskKey: scope.taskKey,
+      })
+      return {
+        mode,
+        workspaceRoot: toNullable(scope.workspaceRoot),
+        taskKey: toNullable(scope.taskKey),
+        count: memories.length,
+        memories: memories.map(compactMemory),
+      }
+    }
+
+    if (mode === 'entity') {
+      const scope = resolveSearchMemoryScope(
+        { workspaceRoot: input.workspaceRoot, taskKey: input.taskKey },
+        ctx
+      )
+      const entityName = input.entityName!.trim()
+      const entityType = input.entityType?.trim()
+      const query = [entityType, entityName].filter(Boolean).join(' ')
+      const results = await ctx.memory.searchMemories(query, {
+        limit: input.limit ?? 8,
+        workspaceRoot: scope.workspaceRoot,
+        taskKey: scope.taskKey,
+      })
+      return {
+        mode,
+        entity: entityName,
+        entityType: toNullable(entityType),
+        workspaceRoot: toNullable(scope.workspaceRoot),
+        taskKey: toNullable(scope.taskKey),
+        count: results.length,
+        results,
+      }
+    }
+
+    const { query, kinds, limit, createdAfter, workspaceRoot, taskKey } = input
     // createdAfter 用毫秒时间戳传给 memory 层；非法日期视为未设置过滤。
     const createdAfterMs = optionalWhenLazy(createdAfter, () => new Date(createdAfter as string).getTime())
     const scope = resolveSearchMemoryScope({ kinds, workspaceRoot, taskKey }, ctx)
-    const results = await ctx.memory.searchMemories(query, {
+    const results = await ctx.memory.searchMemories(query!.trim(), {
       kinds,
       limit,
       workspaceRoot: scope.workspaceRoot,
@@ -225,9 +346,12 @@ const searchMemories = defineMemoryKnowledgeTool<SearchMemoriesInput>({
       createdAfter: optionalWhen(!(Number.isNaN(createdAfterMs)), createdAfterMs),
     })
     return {
+      mode: 'search',
+      query: query!.trim(),
       count: results.length,
       workspaceRoot: toNullable(scope.workspaceRoot),
       taskKey: toNullable(scope.taskKey),
+      memories: results.map(compactMemory),
       results,
     }
   },

@@ -486,9 +486,7 @@ test('WorkspaceSessions overview does not expose hidden shared space as active r
     const rootService = new WorkspaceRootService()
     const sessions = new WorkspaceSessions(rootService)
     const projectRoot = join(rootDir, 'project')
-    const branchRoot = join(rootDir, 'project-worktree-feature')
     await mkdir(projectRoot, { recursive: true })
-    await mkdir(branchRoot, { recursive: true })
 
     assert.deepEqual(sessions.getOverview('session-1', []).workspaceRoots, [])
     assert.equal(sessions.getOverview('session-1', []).activeWorkspaceRoot, null)
@@ -496,12 +494,6 @@ test('WorkspaceSessions overview does not expose hidden shared space as active r
     rootService.addRoot('session-1', projectRoot)
 
     assert.equal(sessions.getOverview('session-1', []).activeWorkspaceRoot, projectRoot)
-
-    rootService.setBranchManagedActiveRoot('session-1', branchRoot)
-
-    const branchOverview = sessions.getOverview('session-1', [])
-    assert.equal(branchOverview.activeWorkspaceRoot, branchRoot)
-    assert.deepEqual(branchOverview.workspaceRoots.map((root) => root.path), [projectRoot])
   } finally {
     storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
     storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
@@ -768,46 +760,6 @@ test('WorkspaceRootService resolves browser workspace overrides only for executi
   }
 })
 
-test('WorkspaceRootService resolves branch-managed roots ahead of project roots', async () => {
-  const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
-  const originalGetSessionWorkspacePath =
-    storagePathService.getSessionWorkspacePath.bind(storagePathService)
-  const originalGetSessionWorkspaceDir =
-    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
-
-  try {
-    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
-    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
-
-    const service = new WorkspaceRootService()
-    const projectRoot = join(rootDir, 'project')
-    const branchRoot = join(rootDir, 'project-worktree-feature')
-    service.addRoot('session-1', projectRoot)
-    service.setBranchManagedActiveRoot('session-1', branchRoot)
-
-    assert.deepEqual(service.resolveWorkspaceRootState('session-1'), {
-      activeRoot: {
-        path: branchRoot,
-        kind: 'project',
-        source: 'branch-managed-root',
-        reason: 'branch-managed-root-selected',
-      },
-      executionRoot: {
-        path: branchRoot,
-        kind: 'project',
-        source: 'branch-managed-root',
-        reason: 'branch-managed-root-selected',
-      },
-    })
-    assert.equal(service.getActiveRootPath('session-1'), branchRoot)
-    assert.equal(service.getActiveRootKind('session-1'), 'project')
-    assert.equal(service.getExecutionRootPath('session-1'), branchRoot)
-  } finally {
-    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
-    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
-    await rm(rootDir, { recursive: true, force: true })
-  }
-})
 
 test('WorkspaceRootService can route execution through a sandbox root without changing active project root', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))

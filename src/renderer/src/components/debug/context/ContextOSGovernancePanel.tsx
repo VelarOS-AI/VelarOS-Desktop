@@ -1,6 +1,3 @@
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
-import { Text } from '@velaros/ui/primitives/display/Text'
 import type { ReactElement } from 'react'
 
 import type {
@@ -9,6 +6,9 @@ import type {
   ActiveContextGovernanceSuggestion,
   AppLocale,
 } from '@velaros/core/types'
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+
 import { translateMessage } from '@/i18n'
 
 import { ContextOSMetricGrid } from './ContextOSMetricGrid'
@@ -52,13 +52,11 @@ export function ContextOSGovernancePanel({
 }): ReactElement {
   const report = controls.report
 
-  if (!report) {
-    return (
+  if (!report) return (
       <Paragraph spacing="none" className={styles.empty}>
         {translateMessage(locale, 'debug.noData')}
       </Paragraph>
     )
-  }
 
   const pendingIds = new Set(controls.pendingSuggestionIds ?? [])
   const actionableSuggestions = report.suggestions.filter(

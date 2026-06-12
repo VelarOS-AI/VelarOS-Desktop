@@ -70,7 +70,7 @@ test('OrchestratorReplayAudit executes allowed replay reads without ToolExecutor
   const replayAudit = new OrchestratorReplayAudit(toolRegistry as any)
   const result = await replayAudit.executeTool({
     toolCallId: 'replay-1',
-    toolName: 'velaros_workspace_read',
+    toolName: 'ws_read',
     args: { paths: ['src/a.ts'], maxChars: 1000 },
     toolContext: {
       abortSignal: new AbortController().signal,
@@ -124,7 +124,7 @@ test('OrchestratorReplayAudit returns structured output for replay schema failur
   const replayAudit = new OrchestratorReplayAudit(toolRegistry as any)
   const result = await replayAudit.executeTool({
     toolCallId: 'replay-1',
-    toolName: 'velaros_workspace_prepare_edit',
+    toolName: 'ws_prepare_edit',
     args: { operations: '[]' },
     toolContext: {
       abortSignal: new AbortController().signal,
@@ -140,8 +140,8 @@ test('OrchestratorReplayAudit returns structured output for replay schema failur
   assert.deepEqual(result.output, {
     error: 'schema_validation_failed',
     reason:
-      '回放工具参数校验失败：velaros_workspace_prepare_edit。结构错误：operations: Expected array, received string',
-    toolName: 'velaros_workspace_prepare_edit',
+      '回放工具参数校验失败：ws_prepare_edit。结构错误：operations: Expected array, received string',
+    toolName: 'ws_prepare_edit',
     details: {
       schemaIssues: [{ path: 'operations', message: 'Expected array, received string' }],
     },
@@ -190,7 +190,7 @@ test('OrchestratorReplayAudit rejects replay writes through the shared policy co
   const replayAudit = new OrchestratorReplayAudit(toolRegistry as any)
   const result = await replayAudit.executeTool({
     toolCallId: 'replay-1',
-    toolName: 'velaros_workspace_prepare_edit',
+    toolName: 'ws_prepare_edit',
     args: { operations: [] },
     toolContext: {
       abortSignal: new AbortController().signal,
@@ -255,7 +255,7 @@ test('OrchestratorReplayAudit turns evidence operations into compact capsules', 
     operations: [
       {
         id: 'read-target',
-        tool: 'velaros_workspace_read',
+        tool: 'ws_read',
         args: { paths: ['src/a.ts'], range: { startLine: 10, endLine: 20 }, maxChars: 1000 },
         purpose: '确认 targetThing 的返回值',
         expectedFact: 'expected fact',
@@ -288,7 +288,7 @@ test('Evidence replay marks truncated capsules when expected facts fall outside 
   const { buildEvidenceCapsules, EvidenceReplayRunner } = await import('@velaros/agent-runtime')
   const operation = {
     id: 'read-large',
-    tool: 'velaros_workspace_read',
+    tool: 'ws_read',
     args: { paths: ['src/a.ts'], maxChars: 10 },
     expectedFact: 'needle at the end',
   }

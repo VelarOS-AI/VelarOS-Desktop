@@ -60,7 +60,7 @@ test('dev console uses agent surface adapters instead of chat page private wirin
   assert.match(DevWorkbenchPageModelSource, /useAgentSurfaceWorkspaceBrowser/)
   assert.match(DevWorkbenchPageModelSource, /agentSurfaceWorkspaceRefreshKey/)
   assert.match(DevWorkbenchPageModelSource, /resolveAgentSurfaceComposerCapabilities/)
-  assert.match(DevWorkbenchPageModelSource, /setSessionPureChatMode/)
+  assert.doesNotMatch(DevWorkbenchPageModelSource, /setSessionPureChatMode/)
   assert.doesNotMatch(DevWorkbenchPageModelSource, /useChatPageComposerSurface/)
   assert.doesNotMatch(DevWorkbenchPageModelSource, /useChatPageWorkspaceBrowserSlice/)
   assert.doesNotMatch(DevWorkbenchPageModelSource, /chatPageWorkspaceRefreshKey/)

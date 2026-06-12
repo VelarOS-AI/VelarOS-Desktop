@@ -94,7 +94,9 @@ test('readGitCommits fills short hash from hash', () => {
 test('getMemoryTitle maps tool names', () => {
   const passthrough = ((key: MessageKey) => key) as (key: MessageKey) => string
 
-  assert.equal(getMemoryTitle('browse_memory', passthrough), 'chat.richMemoryBrowseTitle')
+  assert.equal(getMemoryTitle('search_memories', passthrough, 'browse'), 'chat.richMemoryBrowseTitle')
+  assert.equal(getMemoryTitle('search_memories', passthrough, 'entity'), 'chat.richMemoryEntityTitle')
+  assert.equal(getMemoryTitle('search_memories', passthrough, 'profile'), 'chat.richUserProfileTitle')
   assert.equal(getMemoryTitle('unknown_tool', passthrough), 'chat.richMemoryRecallTitle')
 })
 

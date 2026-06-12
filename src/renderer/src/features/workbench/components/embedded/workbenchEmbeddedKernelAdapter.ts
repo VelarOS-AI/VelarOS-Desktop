@@ -1,0 +1,222 @@
+import { AppError } from '@velaros/core/error'
+
+import type { TopToolbarProps } from '@/features/workbench/components/chrome/TopToolbar'
+import type { WorkbenchEmbeddedKernelModel } from '@/features/workbench/components/embedded/workbenchEmbeddedKernelModel'
+import type { StandaloneWorkbenchPageModel } from '@/features/workbench/hooks/useStandaloneWorkbenchPageModel'
+
+export interface BuildStandaloneWorkbenchEmbeddedKernelModelOptions {
+  showEditorTopBar?: boolean
+}
+
+export function buildStandaloneWorkbenchEditorChrome(
+  model: StandaloneWorkbenchPageModel
+): TopToolbarProps {
+  const workbench = model.workbench
+  const gitState = model.gitState
+  const chrome = model.chrome
+
+  const editorChromeGit = {
+    gitSessionId: gitState.sessionId,
+    gitSummary: gitState.topBarSummary,
+    gitSshKeyPath: chrome.effectiveGitSshKeyPath,
+    hasGitRepository: gitState.hasGitRepository,
+    hasUnsavedOpenTabs: workbench.hasUnsavedOpenTabs,
+  }
+  const editorChromeProject = {
+    isRunningCommand: workbench.isRunningCommand,
+    hasActiveRunCommand: workbench.hasActiveRunCommand,
+    projectAiIndexStatus: workbench.projectAiIndexStatus,
+    projectAiIndexSkipped: chrome.projectAiIndexSkipped,
+    isStartingProjectAiIndex: workbench.isStartingProjectAiIndex,
+    canOpenCodeGraph: chrome.canOpenCodeGraph,
+  }
+  const editorChromeActions = {
+    onGitRefresh: model.actions.refreshGitPanel,
+    onRepositoryChanged: model.actions.handleRepositoryChanged,
+    onOpenGitBottomTool: () => model.surface.openBottomTool('git'),
+    onOpenQuickOpen: model.surface.openQuickOpen,
+    onOpenSettings: () => model.dialogs.setSettingsOpen(true),
+    onStartProjectAiIndex: model.actions.startProjectAiIndex,
+    onOpenProjectMemory: model.actions.openProjectMemory,
+    onOpenCodeGraph: () => model.dialogs.setCodeGraphOpen(true),
+  }
+
+  return {
+    ...editorChromeGit,
+    ...editorChromeProject,
+    ...editorChromeActions,
+    topRun: model.topRunControl,
+  }
+}
+
+export function buildStandaloneWorkbenchEmbeddedKernelModel(
+  model: StandaloneWorkbenchPageModel,
+  editorChrome: TopToolbarProps = buildStandaloneWorkbenchEditorChrome(model),
+  options: BuildStandaloneWorkbenchEmbeddedKernelModelOptions = {}
+): WorkbenchEmbeddedKernelModel {
+  const workbench = model.workbench
+  const gitState = model.gitState
+  const editorNavigation = model.editorNavigation
+  const chatChangePreview = model.chatChangePreview
+  const gitChangeActions = model.gitChangeActions
+  const activeProject = workbench.activeProject
+
+  if (!activeProject) {
+    throw new AppError(
+      'INVARIANT',
+      'Cannot build WorkbenchEmbeddedKernelModel without an active project'
+    )
+  }
+
+  const selectedFileDiagnostics = workbench.selectedFilePath
+    ? workbench.languageServiceInsights.diagnosticsByPath.get(workbench.selectedFilePath)
+    : null
+
+  return {
+    activeProject,
+    files: {
+      tree: {
+        project: activeProject,
+        rootEntries: workbench.rootEntries,
+        selectedEntryPath: workbench.selectedEntryPath,
+        expandedPaths: workbench.expandedPaths,
+        childrenByPath: workbench.childrenByPath,
+        isLoadingTree: workbench.isLoadingTree,
+        isMutatingTree: workbench.isMutatingTree,
+        gitDecorations: gitState.decorations,
+      },
+      search: {
+        searchQuery: workbench.searchQuery,
+        normalizedSearchQuery: workbench.normalizedSearchQuery,
+        searchResult: workbench.searchResult,
+        contentSearchMatches: model.chrome.contentSearchMatches,
+        searchActive: workbench.searchActive,
+        isSearchingEntries: workbench.isSearchingEntries,
+        isIndexingProject: workbench.isIndexingProject,
+      },
+      git: {
+        sessionId: gitState.sessionId,
+        summary: gitState.topBarSummary,
+        onRefresh: model.actions.refreshGitPanel,
+        gitSshKeyPath: model.chrome.effectiveGitSshKeyPath,
+        hasRepository: gitState.hasGitRepository,
+        hasUnsavedOpenTabs: workbench.hasUnsavedOpenTabs,
+        variant: 'branch-menu-actions',
+        layout: 'pill',
+        onRepositoryChanged: model.actions.handleRepositoryChanged,
+      },
+      handlers: {
+        onSelectEntryPath: workbench.selectEntryPath,
+        onCreateEntry: (type, parentEntry, name) =>
+          model.actions.runTreeMutation(() => workbench.createTreeEntry(type, parentEntry, name)),
+        onRenameEntry: (entry, name) =>
+          model.actions.runTreeMutation(() => workbench.renameTreeEntry(entry, name)),
+        onDeleteEntries: (entries) =>
+          model.actions.runTreeMutation(() => workbench.deleteTreeEntries(entries)),
+        onMoveEntries: (entries, parentEntry, _index) =>
+          model.actions.runTreeMutation(() => workbench.moveTreeEntries(entries, parentEntry)),
+        onSearchQueryChange: workbench.setSearchQuery,
+        onResetSearch: workbench.resetSearch,
+        onRefreshProject: () => void model.actions.refreshProjectAndGit(),
+        onCloseProject: undefined,
+        onOpenSearchEntry: (entry) => void workbench.openSearchEntry(entry),
+        onOpenContentSearchMatch: (match) =>
+          void editorNavigation.goToLocation(match.path, match.line, match.column),
+        onSetDirectoryOpen: (path, open) => void workbench.setDirectoryOpen(path, open),
+        onSelectFile: (path) => void editorNavigation.selectFile(path),
+      },
+    },
+    changes: {
+      kind: 'commit',
+      git: {
+        sessionId: gitState.sessionId,
+        gitSshKeyPath: model.chrome.effectiveGitSshKeyPath,
+        summary: gitState.summary,
+        changeItems: gitState.changeItems,
+        hasUnsavedOpenTabs: workbench.hasUnsavedOpenTabs,
+        isLoading: gitState.isLoading,
+        error: gitState.error,
+        selectedFilePath: workbench.selectedFilePath,
+        onRefresh: model.actions.refreshGitPanel,
+      },
+      onOpenDiff: editorNavigation.openDiff,
+      onOpenFile: (path) => void editorNavigation.selectFile(path),
+    },
+    editor: {
+      chrome: editorChrome,
+      showTopBar: options.showEditorTopBar ?? true,
+      workbenchTheme: model.workbenchPreferences.preferences.theme,
+      workbenchProject: {
+        name: activeProject.name,
+        rootPath: activeProject.rootPath,
+      },
+      workbenchEditor: {
+        editorContent: workbench.editorContent,
+        openTabs: workbench.openTabs,
+        hasUnsavedChanges: workbench.hasUnsavedChanges,
+        selectedFilePath: workbench.selectedFilePath,
+        selectedFile: workbench.selectedFile,
+        canEditSelectedFile: workbench.canEditSelectedFile,
+        projectContextIndex: workbench.projectContextIndex,
+        isLoadingFile: workbench.isLoadingFile,
+        isSavingFile: workbench.isSavingFile,
+      },
+      gitDecorations: gitState.decorations,
+      selectedFileDiagnostics: selectedFileDiagnostics ?? [],
+      tabs: {
+        onSelectOpenFile: (path) => void editorNavigation.selectFile(path),
+        onCloseOpenFile: workbench.closeOpenFile,
+        onCloseOtherOpenFiles: workbench.closeOtherOpenFiles,
+        onCloseAllOpenFiles: workbench.closeAllOpenFiles,
+        onCloseUnmodifiedOpenFiles: workbench.closeUnmodifiedOpenFiles,
+      },
+      diff: {
+        diffSessionId: gitState.sessionId,
+        activeDiffItem: editorNavigation.diffItem,
+        chatChangePreview: chatChangePreview.active
+          ? {
+              items: chatChangePreview.items,
+              pendingFileAction: gitChangeActions.pendingFileAction,
+              onClose: editorNavigation.closeDiff,
+              onDiscardItem: (item) => void gitChangeActions.runFileAction(item, 'discard'),
+              onOpenFile: (path) => void editorNavigation.selectFile(path),
+              onSelectItem: editorNavigation.openDiff,
+            }
+          : null,
+        lightTab: editorNavigation.lightTab
+          ? {
+              item: editorNavigation.lightTab,
+              onClose: editorNavigation.closeLightTab,
+              onSelect: () => undefined,
+              onContentChange: editorNavigation.updateLightTabContent,
+              onSave: () => void model.actions.saveEmbeddedLightTab(),
+            }
+          : null,
+        onCloseDiffTab: editorNavigation.closeDiff,
+      },
+      workspace: {
+        onRevertSelectedFile: workbench.revertSelectedFile,
+        onSaveSelectedFile: () => void workbench.saveSelectedFile(),
+        onSaveAllOpenFiles: () => void workbench.saveAllOpenFiles(),
+        onResolveExternalFileConflict: (resolution) =>
+          void workbench.resolveSelectedExternalFileConflict(resolution),
+        onEditorContentChange: workbench.setEditorContent,
+        onOpenDirectory: (path) => void workbench.openDirectory(path),
+        onRevealSelectedFile: () => {
+          if (workbench.selectedFilePath) {
+            void workbench.revealEntryPath(workbench.selectedFilePath)
+          }
+        },
+        onGoToDefinition: (path, line, column) =>
+          void editorNavigation.goToLocation(path, line, column),
+        onApplyLanguageServiceFileChanges: workbench.applyLanguageServiceFileChanges,
+        onOpenQuickOpen: model.surface.openQuickOpen,
+        onToggleGitTool: () => model.surface.openBottomTool('git'),
+        onToggleProblems: () => model.surface.openBottomTool('problems'),
+        onCursorPositionChange: editorNavigation.setCursorPosition,
+        onActiveProblemIdChange: editorNavigation.setActiveProblemId,
+        navigationRequest: editorNavigation.navigationRequest,
+      },
+    },
+  }
+}

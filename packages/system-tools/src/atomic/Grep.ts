@@ -2,8 +2,9 @@ import { lstat } from 'node:fs/promises'
 
 import { AppError } from '@velaros/core/error'
 
-import { readSystemTextFileBuffer, resolveSystemPathInput } from './Filesystem.js'
 import type { ToolContext } from '../Types.js'
+
+import { readSystemTextFileBuffer, resolveSystemPathInput } from './Filesystem.js'
 
 export interface AtomicGrepInput {
   path: string

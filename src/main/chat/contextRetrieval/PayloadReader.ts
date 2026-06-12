@@ -10,11 +10,11 @@ import type {
 
 import type { ChatPayloadStore } from '../../storage/chat/PayloadStore'
 import type { ChatStateStore } from '../../storage/chat/StateStore'
-
 import { chatSearchMessages } from '../search/Messages'
+import { chatSearchText } from '../search/Text'
+
 import { type ContextRetrievalReferenceReader } from './ReferenceReader'
 import { contextRetrievalReferences } from './References'
-import { chatSearchText } from '../search/Text'
 
 /**
  * resolveToolPayload 成功后的内部结构。

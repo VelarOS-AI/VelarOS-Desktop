@@ -7,6 +7,7 @@ import {
 
 import type { AppLocale, ToolCallBlock, ToolCategoryId } from '@velaros/core/types'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
+
 import { translateMessage } from '@/i18n'
 
 import {

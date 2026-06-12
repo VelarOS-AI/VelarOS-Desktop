@@ -6,12 +6,13 @@
  */
 import assert from 'node:assert/strict'
 
-import { test } from 'bun:test'
 import type { ModelMessage } from 'ai'
+import { test } from 'bun:test'
+
+import type { ChatRuntimeEvent, StreamTurnContextPayload } from '@velaros/core/types'
 
 import { PureChatExecutionService } from '../../../main/chat/PureChatExecutionService'
 import { buildPureChatSystemPrompt } from '../../../main/chat/pureChatSystemPrompt'
-import type { ChatRuntimeEvent, StreamTurnContextPayload } from '@velaros/core/types'
 
 type PureChatRunManagedExecutionInput = {
   run: (controller: {
@@ -161,6 +162,7 @@ test('PureChatExecutionService times out stalled model streams', async () => {
           observedAbortSignal = input.abortSignal
           return {
             textStream: (async function* () {
+              yield* []
               await new Promise<void>((_resolve, reject) => {
                 input.abortSignal?.addEventListener(
                   'abort',

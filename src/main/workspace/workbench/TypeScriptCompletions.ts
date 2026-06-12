@@ -13,20 +13,15 @@ export function mapTypeScriptCompletionKind(kind: ts.ScriptElementKind): string 
     case ts.ScriptElementKind.memberVariableElement:
     case ts.ScriptElementKind.variableElement:
     case ts.ScriptElementKind.localVariableElement:
-    case ts.ScriptElementKind.globalVariableElement:
       return 'variable'
     case ts.ScriptElementKind.memberFunctionElement:
     case ts.ScriptElementKind.functionElement:
     case ts.ScriptElementKind.localFunctionElement:
-    case ts.ScriptElementKind.globalFunctionElement:
       return 'function'
     case ts.ScriptElementKind.memberGetAccessorElement:
     case ts.ScriptElementKind.memberSetAccessorElement:
     case ts.ScriptElementKind.memberAccessorVariableElement:
-    case ts.ScriptElementKind.accessorElement:
-    case ts.ScriptElementKind.propertyElement:
       return 'property'
-    case ts.ScriptElementKind.methodElement:
     case ts.ScriptElementKind.constructSignatureElement:
     case ts.ScriptElementKind.callSignatureElement:
     case ts.ScriptElementKind.indexSignatureElement:
@@ -142,10 +137,10 @@ export function buildTypeScriptCompletionItems({
   const items: WorkbenchLanguageServiceCompletionItem[] = []
 
   for (const entry of completions.entries.slice(0, MaxCompletionItems)) {
-    let insertText = entry.insertText ?? entry.name
+    const insertText = entry.insertText ?? entry.name
     let documentation: string | undefined
     let additionalTextEdits: WorkbenchLanguageServiceCompletionItem['additionalTextEdits']
-    let isSnippet = entry.isSnippet
+    const isSnippet = entry.isSnippet
 
     if (shouldResolveCompletionDetails(entry, resolvedCount)) {
       const details = service.getCompletionEntryDetails(
@@ -155,16 +150,14 @@ export function buildTypeScriptCompletionItems({
         undefined,
         entry.source,
         undefined,
-        entry
+        entry.data
       )
 
       if (details) {
         resolvedCount += 1
-        insertText = details.insertText ?? insertText
         if (entry.source) {
           documentation = displayPartsToText(details.documentation)
         }
-        isSnippet = details.isSnippet ?? isSnippet
         additionalTextEdits = collectAdditionalTextEdits(details, files)?.map((edit) => {
           const relativePath = toRelativePath(edit.path)
           if (!relativePath) return null

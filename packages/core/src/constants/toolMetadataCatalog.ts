@@ -1,9 +1,9 @@
 import type {
   ChatPromptFeatureId,
+  RunProfileId,
   ToolActivityKind,
   ToolCategoryId,
   ToolExposurePolicy,
-  ToolExposureProfileId,
   ToolExposureTier,
   ToolMetadata,
   ToolOrchestrationMetadata,
@@ -22,24 +22,38 @@ const ToolExposureTierRank: Record<ToolExposureTier, number> = {
   experimental: 4_000,
 }
 
-const AllExposureProfiles: ToolExposureProfileId[] = ['tiny', 'compact', 'balanced', 'expanded']
-const CompactAndLargerExposureProfiles: ToolExposureProfileId[] = [
+const AllExposureProfiles: RunProfileId[] = ['tiny', 'compact', 'balanced', 'expanded']
+const CompactAndLargerExposureProfiles: RunProfileId[] = [
   'compact',
   'balanced',
   'expanded',
 ]
-const BalancedAndLargerExposureProfiles: ToolExposureProfileId[] = ['balanced', 'expanded']
-const ExpandedExposureProfiles: ToolExposureProfileId[] = ['expanded']
+const BalancedAndLargerExposureProfiles: RunProfileId[] = ['balanced', 'expanded']
+const ExpandedExposureProfiles: RunProfileId[] = ['expanded']
 
 function residentToolExposure(
   rank: number,
-  profiles: readonly ToolExposureProfileId[] = AllExposureProfiles
+  profiles: readonly RunProfileId[] = AllExposureProfiles
 ): ToolExposurePolicy {
   return {
     tier: 'essential',
     rank,
     profiles: Object.fromEntries(
       profiles.map((profile) => [profile, { expose: true, alwaysResident: true }])
+    ),
+  }
+}
+
+function discoverableToolExposure(
+  rank: number,
+  profiles: readonly RunProfileId[] = AllExposureProfiles
+): ToolExposurePolicy {
+  return {
+    tier: 'situational',
+    rank,
+    alwaysResident: false,
+    profiles: Object.fromEntries(
+      profiles.map((profile) => [profile, { expose: 'discoverable' as const }])
     ),
   }
 }
@@ -106,12 +120,7 @@ const nonTransactionalWorkspaceWriteOrchestration = {
 } satisfies ToolOrchestrationMetadata
 
 const DefaultToolMetadataByName = Object.fromEntries([
-  metadataEntry('tool_request', toolSpaceMethodMetadata(0, 'tool-request')),
-  metadataEntry('tool_reflect', hiddenToolSpaceMethodMetadata(1, 'tool-reflect')),
-  metadataEntry('tool_batch', toolSpaceMethodMetadata(1, 'tool-batch')),
   metadataEntry('tool_map', toolSpaceMethodMetadata(2, 'tool-map')),
-  metadataEntry('tool_find', toolSpaceMethodMetadata(3, 'tool-find')),
-  metadataEntry('tool_page', toolSpaceMethodMetadata(4, 'tool-page')),
   metadataEntry('tool_read', hiddenToolSpaceMethodMetadata(5, 'tool-read')),
   metadataEntry('tool_replace', toolSpaceMethodMetadata(6, 'tool-replace')),
   metadataEntry('show_user_action_cards', {
@@ -123,18 +132,24 @@ const DefaultToolMetadataByName = Object.fromEntries([
     },
   }),
   metadataEntry('update_plan', {
-    exposure: {
-      tier: 'essential',
-      rank: 20,
-    },
+    exposure: discoverableToolExposure(20),
     render: { leadingKind: 'plan', dedicatedRender: true },
   }),
   metadataEntry('get_plan', {
-    exposure: {
-      tier: 'essential',
-      rank: 30,
-    },
+    exposure: discoverableToolExposure(30),
     render: { leadingKind: 'plan' },
+  }),
+  metadataEntry('get_goal', {
+    exposure: residentToolExposure(31),
+    render: { leadingKind: 'tool-catalog' },
+  }),
+  metadataEntry('create_goal', {
+    exposure: residentToolExposure(32),
+    render: { leadingKind: 'tool-catalog' },
+  }),
+  metadataEntry('update_goal', {
+    exposure: residentToolExposure(33),
+    render: { leadingKind: 'tool-catalog' },
   }),
   metadataEntry('list_active_directives', {
     exposure: {
@@ -161,16 +176,16 @@ const DefaultToolMetadataByName = Object.fromEntries([
     exposure: residentToolExposure(40, CompactAndLargerExposureProfiles),
     render: { leadingKind: 'tool-catalog' },
   }),
-  metadataEntry('run_command', {
-    exposure: residentToolExposure(50, BalancedAndLargerExposureProfiles),
+  metadataEntry('bash', {
+    exposure: residentToolExposure(50),
     render: {
       leadingKind: 'command',
       activityKinds: ['command'],
       dedicatedRender: true,
     },
   }),
-  metadataEntry('velaros_workspace_run_command', {
-    exposure: { tier: 'common', rank: 410 },
+  metadataEntry('ws_run_command', {
+    exposure: residentToolExposure(410, BalancedAndLargerExposureProfiles),
     render: {
       leadingKind: 'command',
       activityKinds: ['command'],
@@ -188,13 +203,17 @@ const DefaultToolMetadataByName = Object.fromEntries([
     exposure: residentToolExposure(60, ExpandedExposureProfiles),
     render: { leadingKind: 'install', dedicatedRender: true },
   }),
+  metadataEntry('dispatch_agent', {
+    exposure: residentToolExposure(70, BalancedAndLargerExposureProfiles),
+    render: { leadingKind: 'system-tools' },
+  }),
 
   metadataEntry(wsTool.status, {
     exposure: { tier: 'common', rank: 110 },
     render: { leadingKind: 'system-tools' },
   }),
   metadataEntry(wsTool.read, {
-    exposure: { tier: 'common', rank: 120 },
+    exposure: residentToolExposure(120, CompactAndLargerExposureProfiles),
     render: { leadingKind: 'read-local' },
   }),
   metadataEntry(wsTool.stat, {
@@ -202,7 +221,7 @@ const DefaultToolMetadataByName = Object.fromEntries([
     render: { leadingKind: 'read-local' },
   }),
   metadataEntry(wsTool.search, {
-    exposure: { tier: 'common', rank: 130 },
+    exposure: residentToolExposure(130, CompactAndLargerExposureProfiles),
     render: {
       leadingKind: 'search',
       activityKinds: ['search'],
@@ -219,8 +238,17 @@ const DefaultToolMetadataByName = Object.fromEntries([
     exposure: { tier: 'common', rank: 150 },
     render: { leadingKind: 'edit-diff' },
   }),
+  metadataEntry(wsTool.edit, {
+    exposure: residentToolExposure(200),
+    render: {
+      leadingKind: 'edit-apply',
+      activityKinds: ['file-change'],
+      dedicatedRender: true,
+    },
+    orchestration: transactionWriteOrchestration,
+  }),
   metadataEntry(wsTool.commitEdit, {
-    exposure: { tier: 'common', rank: 210 },
+    exposure: discoverableToolExposure(210),
     render: {
       leadingKind: 'edit-apply',
       activityKinds: ['file-change'],
@@ -229,12 +257,12 @@ const DefaultToolMetadataByName = Object.fromEntries([
     orchestration: transactionWriteOrchestration,
   }),
   metadataEntry(wsTool.prepareEdit, {
-    exposure: { tier: 'common', rank: 220 },
+    exposure: discoverableToolExposure(220),
     render: { leadingKind: 'edit-preview', dedicatedRender: true },
     orchestration: transactionWriteOrchestration,
   }),
   metadataEntry(wsTool.applyEdit, {
-    exposure: { tier: 'common', rank: 230 },
+    exposure: discoverableToolExposure(230),
     render: {
       leadingKind: 'edit-apply',
       activityKinds: ['file-change'],
@@ -243,11 +271,18 @@ const DefaultToolMetadataByName = Object.fromEntries([
     orchestration: transactionWriteOrchestration,
   }),
   metadataEntry(wsTool.validate, {
-    exposure: { tier: 'common', rank: 240 },
+    exposure: discoverableToolExposure(240),
     render: { leadingKind: 'edit-validate' },
   }),
   metadataEntry(wsTool.symbols, {
     exposure: { tier: 'situational', rank: 500 },
+    render: {
+      leadingKind: 'search',
+      activityKinds: ['search'],
+    },
+  }),
+  metadataEntry('code_graph', {
+    exposure: { tier: 'situational', rank: 250 },
     render: {
       leadingKind: 'search',
       activityKinds: ['search'],
@@ -262,12 +297,12 @@ const DefaultToolMetadataByName = Object.fromEntries([
     render: { leadingKind: 'evidence' },
   }),
   metadataEntry(wsTool.amendEdit, {
-    exposure: { tier: 'situational', rank: 530 },
+    exposure: discoverableToolExposure(530),
     render: { leadingKind: 'edit-preview', dedicatedRender: true },
     orchestration: transactionWriteOrchestration,
   }),
   metadataEntry(wsTool.rollback, {
-    exposure: { tier: 'situational', rank: 540 },
+    exposure: discoverableToolExposure(540),
     render: {
       leadingKind: 'edit-rollback',
       activityKinds: ['file-change'],
@@ -276,7 +311,7 @@ const DefaultToolMetadataByName = Object.fromEntries([
     orchestration: transactionWriteOrchestration,
   }),
   metadataEntry(wsTool.runBatch, {
-    exposure: { tier: 'specialized', rank: 700 },
+    exposure: discoverableToolExposure(700),
     render: {
       leadingKind: 'batch-run',
       activityKinds: ['file-change'],
@@ -315,13 +350,17 @@ const DefaultToolMetadataByName = Object.fromEntries([
   }),
 
   metadataEntry('global_search', {
-    categoryId: 'workspace-inspect',
     render: {
       leadingKind: 'search',
       activityKinds: ['search'],
     },
   }),
+  metadataEntry('git_status', {
+    exposure: residentToolExposure(152, CompactAndLargerExposureProfiles),
+    render: { leadingKind: 'git' },
+  }),
   metadataEntry('git_diff', {
+    exposure: residentToolExposure(155, CompactAndLargerExposureProfiles),
     render: {
       leadingKind: 'git',
       activityKinds: ['direct-file-read'],
@@ -339,28 +378,33 @@ const DefaultToolMetadataByName = Object.fromEntries([
       activityKinds: ['multi-file-read'],
     },
   }),
-  metadataEntry('atomic_read', {
+  metadataEntry('read', {
+    exposure: residentToolExposure(80),
     render: {
       leadingKind: 'read-local',
       activityKinds: ['direct-file-read'],
     },
   }),
-  metadataEntry('atomic_grep', {
+  metadataEntry('grep', {
+    exposure: residentToolExposure(90),
     render: {
       leadingKind: 'search',
       activityKinds: ['search'],
     },
   }),
-  metadataEntry('atomic_list_dir', {
+  metadataEntry('list', {
+    exposure: residentToolExposure(100),
     render: { leadingKind: 'search' },
   }),
-  metadataEntry('atomic_edit', {
+  metadataEntry('edit', {
+    exposure: residentToolExposure(110, CompactAndLargerExposureProfiles),
     render: {
       leadingKind: 'file-change',
       activityKinds: ['file-change'],
     },
   }),
-  metadataEntry('atomic_write', {
+  metadataEntry('write', {
+    exposure: residentToolExposure(120, BalancedAndLargerExposureProfiles),
     render: {
       leadingKind: 'file-change',
       activityKinds: ['file-change'],
@@ -406,8 +450,8 @@ const DefaultToolMetadataByName = Object.fromEntries([
       'find_references',
       'find_importers',
       'list_exports',
+      'recall_context',
       'search_in_files',
-      'search_memories',
       'search_knowledge',
       'list_files',
     ],
@@ -418,20 +462,14 @@ const DefaultToolMetadataByName = Object.fromEntries([
       },
     }
   ),
-  metadataEntry('browse_memory', {
-    render: {
-      leadingKind: 'memory',
-      dedicatedRender: true,
-    },
-  }),
-  ...metadataEntries(['recall_memory', 'lookup_entity', 'get_user_profile'], {
-    render: {
-      leadingKind: 'memory',
-      dedicatedRender: true,
-    },
-  }),
   metadataEntry('save_memory', {
     render: { leadingKind: 'memory' },
+  }),
+  metadataEntry('search_memories', {
+    render: {
+      leadingKind: 'memory',
+      dedicatedRender: true,
+    },
   }),
   metadataEntry('get_memory', {
     render: { leadingKind: 'memory' },
@@ -453,10 +491,19 @@ const DefaultToolMetadataByName = Object.fromEntries([
   ),
 
   metadataEntry('request_confirmation', {
+    exposure: residentToolExposure(45, CompactAndLargerExposureProfiles),
     render: {
       leadingKind: 'system-tools',
       activityKinds: ['user-confirmation'],
     },
+  }),
+  metadataEntry('ps', {
+    exposure: residentToolExposure(52, CompactAndLargerExposureProfiles),
+    render: { leadingKind: 'system-tools' },
+  }),
+  metadataEntry('open', {
+    exposure: residentToolExposure(54, CompactAndLargerExposureProfiles),
+    render: { leadingKind: 'system-tools' },
   }),
   ...metadataEntries(
     [
@@ -552,6 +599,10 @@ function normalizeToolName(toolName: string): string {
   return toolName.trim().toLowerCase()
 }
 
+function nullableValue<T>(value: LooseOptional<T>): Nullable<T> {
+  return value ?? null
+}
+
 function pickExposureByCategory(
   metadataByCategory: Record<ToolCategoryId, ToolMetadata>
 ): Record<ToolCategoryId, ToolExposurePolicy> {
@@ -577,7 +628,7 @@ const DefaultToolExposureByCategory = pickExposureByCategory(DefaultToolMetadata
 const DefaultToolExposureByName = pickExposureByName(DefaultToolMetadataByName)
 
 function getToolMetadata(toolName: string): Nullable<ToolMetadata> {
-  return toNullable(DefaultToolMetadataByName[normalizeToolName(toolName)])
+  return nullableValue(DefaultToolMetadataByName[normalizeToolName(toolName)])
 }
 
 function getToolCategoryMetadata(categoryId: ToolCategoryId): ToolMetadata {
@@ -585,11 +636,11 @@ function getToolCategoryMetadata(categoryId: ToolCategoryId): ToolMetadata {
 }
 
 function getToolMetadataCategoryId(toolName: string): Nullable<ToolCategoryId> {
-  return toNullable(getToolMetadata(toolName)?.categoryId)
+  return nullableValue(getToolMetadata(toolName)?.categoryId)
 }
 
 function getToolRenderKind(toolName: string): Nullable<ToolRenderKind> {
-  return toNullable(getToolMetadata(toolName)?.render?.leadingKind)
+  return nullableValue(getToolMetadata(toolName)?.render?.leadingKind)
 }
 
 function inferToolRenderKind(toolName: string): ToolRenderKind {
@@ -637,11 +688,11 @@ function getToolPromptFeatureGate(
   const toolFeatureGate = getToolMetadata(toolName)?.promptFeatureGate
   if (toolFeatureGate) return toolFeatureGate
 
-  return categoryId ? toNullable(getToolCategoryMetadata(categoryId).promptFeatureGate) : null
+  return categoryId ? nullableValue(getToolCategoryMetadata(categoryId).promptFeatureGate) : null
 }
 
 function getToolOrchestrationMetadata(toolName: string): Nullable<ToolOrchestrationMetadata> {
-  return toNullable(getToolMetadata(toolName)?.orchestration)
+  return nullableValue(getToolMetadata(toolName)?.orchestration)
 }
 
 export {

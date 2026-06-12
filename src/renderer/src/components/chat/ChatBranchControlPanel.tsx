@@ -1,3 +1,16 @@
+import { type CSSProperties, type ReactElement } from 'react'
+import { createPortal } from 'react-dom'
+import {
+  ArrowsLeftRightIcon,
+  CheckIcon,
+  ClockCounterClockwiseIcon,
+  PencilSimpleIcon,
+  PlusIcon,
+  QuestionMarkIcon,
+  TrashIcon,
+  TreeStructureIcon,
+} from '@phosphor-icons/react'
+
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Text } from '@velaros/ui/primitives/display/Text'
@@ -5,17 +18,6 @@ import { Input } from '@velaros/ui/primitives/forms/Input'
 import { Switch } from '@velaros/ui/primitives/forms/Switch'
 import { AnchoredPopover } from '@velaros/ui/primitives/overlays/AnchoredPopover'
 import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
-import { type CSSProperties, type ReactElement } from 'react'
-import { createPortal } from 'react-dom'
-import {
-  ArrowsLeftRightIcon,
-  CheckIcon,
-  PencilSimpleIcon,
-  PlusIcon,
-  QuestionMarkIcon,
-  TrashIcon,
-  TreeStructureIcon,
-} from '@phosphor-icons/react'
 
 import {
   activeCheckpointIndex,
@@ -32,11 +34,10 @@ import {
   SessionBranchMaxRetained,
 } from '@hooks/chat/state/session/sessionBranchTree.pure'
 import { useChatBranchControlViewModel } from '@hooks/chat/state/useChatBranchControlViewModel'
+import { mapBranchTimelineLatestFirst, shouldShowBranchControl } from '@utils/chat/chatBranchControl.utils'
 import { StyleUtils } from '@utils/style/style.utils'
 import { StructureTreeView } from '@/components/tree/StructureTreeView'
 import { useI18n } from '@/i18n'
-
-import { mapBranchTimelineLatestFirst, shouldShowBranchControl } from '@utils/chat/chatBranchControl.utils'
 
 import styles from '@/styles/components/chat/ChatBranchControl.module.css'
 
@@ -69,13 +70,19 @@ export function ChatBranchControlPanel({
 
   if (!viewModel.visible) return null
 
+  const historyTitle = viewModel.showBranches
+    ? t('chat.branchControlTitle')
+    : t('chat.checkpointHistory', {
+        total: String(viewModel.currentSession.checkpoints.checkpoints.length),
+      })
   const anchorLabel = isTimeTraveling(viewModel.currentSession.checkpoints)
-    ? `${t('chat.branchControlTitle')} · ${t('chat.checkpointTraveling', {
+    ? `${historyTitle} · ${t('chat.checkpointTraveling', {
         position: String(activeCheckpointIndex(viewModel.currentSession.checkpoints) + 1),
         total: String(viewModel.currentSession.checkpoints.checkpoints.length),
       })}`
-    : t('chat.branchControlTitle')
+    : historyTitle
   const selectedTimeline = viewModel.selectedTimeline
+  const AnchorIcon = viewModel.showBranches ? TreeStructureIcon : ClockCounterClockwiseIcon
 
   const renderContextMenu = (): Nullable<ReactElement> => {
     if (!viewModel.contextMenu || !viewModel.contextBranch) return null
@@ -181,14 +188,14 @@ export function ChatBranchControlPanel({
               isTimeTraveling(viewModel.currentSession.checkpoints) && 'anchorTraveling'
             )}
           >
-            <TreeStructureIcon size={16} weight="bold" className={styles.anchorIcon} />
+            <AnchorIcon size={16} weight="bold" className={styles.anchorIcon} />
           </IconButton>
         )}
       >
         <div className={styles.panelShell}>
           <div className={styles.panelHeader}>
             <div className={styles.panelTitleRow}>
-              <Text className={styles.panelTitle}>{t('chat.branchControlTitle')}</Text>
+              <Text className={styles.panelTitle}>{historyTitle}</Text>
               <BubbleTooltip
                 content={t('chat.branchControlHelpCombined')}
                 ariaLabel={t('chat.branchControlHelpAria')}
@@ -227,30 +234,32 @@ export function ChatBranchControlPanel({
             ) : null}
           </div>
 
-          <div className={styles.panelFooter}>
-            <div className={styles.restoreRow}>
-              <Text className={styles.restoreLabel}>{t('chat.checkpointRestoreFilesShort')}</Text>
-              <BubbleTooltip
-                content={t('chat.branchControlHelpRestore')}
-                ariaLabel={t('chat.branchControlHelpRestore')}
-                side="top"
-                align="center"
-                sideOffset={6}
-              >
-                <span className={styles.helpButton} tabIndex={0}>
-                  <QuestionMarkIcon size={10} weight="bold" />
-                </span>
-              </BubbleTooltip>
+          {viewModel.showRestoreFilesControl ? (
+            <div className={styles.panelFooter}>
+              <div className={styles.restoreRow}>
+                <Text className={styles.restoreLabel}>{t('chat.checkpointRestoreFilesShort')}</Text>
+                <BubbleTooltip
+                  content={t('chat.branchControlHelpRestore')}
+                  ariaLabel={t('chat.branchControlHelpRestore')}
+                  side="top"
+                  align="center"
+                  sideOffset={6}
+                >
+                  <span className={styles.helpButton} tabIndex={0}>
+                    <QuestionMarkIcon size={10} weight="bold" />
+                  </span>
+                </BubbleTooltip>
+              </div>
+              <Switch
+                size="xs"
+                tone="default"
+                checked={viewModel.restoreFiles}
+                disabled={viewModel.locked || !viewModel.canToggleRestoreFiles}
+                aria-label={t('chat.checkpointRestoreFiles')}
+                onCheckedChange={viewModel.setRestoreFiles}
+              />
             </div>
-            <Switch
-              size="xs"
-              tone="default"
-              checked={viewModel.restoreFiles}
-              disabled={viewModel.locked}
-              aria-label={t('chat.checkpointRestoreFiles')}
-              onCheckedChange={viewModel.setRestoreFiles}
-            />
-          </div>
+          ) : null}
 
           {viewModel.showTimeline && selectedTimeline ? (
             <div className={styles.timelineFlyout}>

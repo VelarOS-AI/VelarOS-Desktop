@@ -16,8 +16,6 @@ import {
   PromptStateBuilder,
 } from '@velaros/agent-runtime'
 import { type AgentMemoryHelper } from '@velaros/agent-runtime'
-import { type KnowledgeContext } from '@velaros/memory-knowledge'
-
 import type {
   ChatConfig,
   ChatPromptFeatureId,
@@ -29,6 +27,7 @@ import type {
   SkippedPromptSegmentTrace,
   SystemConfig,
 } from '@velaros/core/types'
+import { type KnowledgeContext } from '@velaros/memory-knowledge'
 
 import type { ToolContext } from '../../tools/ToolTypes'
 import type { WorkspaceAgentSignalsCoordinator } from '../../workspace/domain/signals'

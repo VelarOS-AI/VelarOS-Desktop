@@ -42,9 +42,9 @@ function matchesDirectiveTitle(
 }
 
 export {
+  type ActiveDirectiveType,
   directiveTypeSchema,
   getDirectiveType,
   isActiveDirectiveArtifact,
   matchesDirectiveTitle,
-  type ActiveDirectiveType,
 }

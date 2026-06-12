@@ -134,26 +134,18 @@ function matchesElementLabel(
   target: BrowserElementTargetHint
 ): boolean {
   const css = target.css?.trim()
-  if (css && label.selector && (label.selector === css || css.includes(label.selector))) {
-    return true
-  }
+  if (css && label.selector && (label.selector === css || css.includes(label.selector))) return true
 
   const testId = target.attributes?.['data-testid'] ?? target.attributes?.['data-test']
-  if (testId && label.selector?.includes(`data-testid="${testId}"`)) {
-    return true
-  }
+  if (testId && label.selector?.includes(`data-testid="${testId}"`)) return true
 
   const targetText = normalizeMatchText(target.text)
   const labelText = normalizeMatchText(label.text)
-  if (targetText && labelText && (labelText.includes(targetText) || targetText.includes(labelText))) {
-    return true
-  }
+  if (targetText && labelText && (labelText.includes(targetText) || targetText.includes(labelText))) return true
 
   const targetRole = target.role?.trim().toLowerCase()
   const labelRole = label.role?.trim().toLowerCase()
-  if (targetRole && labelRole && targetRole === labelRole && (targetText ? labelText.includes(targetText) : true)) {
-    return true
-  }
+  if (targetRole && labelRole && targetRole === labelRole && (targetText ? labelText.includes(targetText) : true)) return true
 
   return false
 }

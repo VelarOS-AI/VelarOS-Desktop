@@ -59,4 +59,4 @@ class BrowserRecipeReader {
 
 const browserRecipeReader = new BrowserRecipeReader()
 
-export { browserRecipeReader, BrowserRecipeReader }
+export { BrowserRecipeReader,browserRecipeReader }

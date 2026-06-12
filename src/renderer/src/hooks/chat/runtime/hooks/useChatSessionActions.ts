@@ -1,19 +1,25 @@
 import { type Dispatch, type SetStateAction, useCallback, useState } from 'react'
 
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import type { AppLocale, ChatProviderId } from '@velaros/core/types'
+
 import { deleteWorkspaceCheckpoints } from '@hooks/chat/runtime/effects/chatExecutionCheckpointEffects'
 import { normalizeManualSessionTitle } from '@hooks/chat/runtime/hooks/useChat/pure'
 import { deletePersistedChatSession } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
 import type { ChatSession, ChatSessionKind, ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import { collectSessionWorkspaceSnapshots } from '@hooks/chat/state/session/sessionBranches.pure'
-import { clearPersistedSessionWorkspace } from '@hooks/workspace/sessionWorkspacePersistence'
-import { readMessage } from '@/i18n'
-
+import {
+  clearPersistedSessionWorkspace,
+  loadPersistedSessionWorkspace,
+  persistSessionWorkspace,
+} from '@hooks/workspace/sessionWorkspacePersistence'
 import {
   pickNextActiveSessionIdAfterDelete,
   shouldCreateSessionAfterDelete,
 } from '@utils/chat/chatSessionDelete.utils'
+import { readMessage } from '@/i18n'
+
 import {
   createFreshSession,
   getActiveSession,
@@ -21,13 +27,8 @@ import {
   sortSessions,
 } from '../../state/session/chatSessionState'
 
-type ChatSessionAutoMemoryEnabled = ChatSession['autoMemoryEnabled']
 type ChatSessionGoalMode = ChatSession['goalMode']
 type ChatSessionPureChatMode = ChatSession['pureChatMode']
-type ChatSessionWorkspaceSandboxEnabled = ChatSession['workspaceSandboxEnabled']
-type ChatSessionWebSearchEnabled = ChatSession['webSearchEnabled']
-type ChatSessionPermissionApprovalMode = ChatSession['permissionApprovalMode']
-type ChatSessionRunProfile = ChatSession['runProfile']
 
 interface UseChatSessionActionsOptions {
   locale: AppLocale
@@ -46,13 +47,10 @@ export interface UseChatSessionActionsReturn {
   startNewDevSession: () => string
   ensureSessionKind: (kind: ChatSessionKind) => void
   selectSession: (sessionId: string) => void
-  setSessionAutoMemoryEnabled: (enabled: ChatSessionAutoMemoryEnabled) => void
+  bindActiveSessionProject: (projectRef: string) => boolean
+  openProjectSession: (projectRef: string) => string
   setSessionGoalMode: (enabled: ChatSessionGoalMode) => void
   setSessionPureChatMode: (enabled: ChatSessionPureChatMode) => void
-  setSessionWorkspaceSandboxEnabled: (enabled: ChatSessionWorkspaceSandboxEnabled) => void
-  setSessionWebSearchEnabled: (enabled: ChatSessionWebSearchEnabled) => void
-  setSessionPermissionApprovalMode: (mode: ChatSessionPermissionApprovalMode) => void
-  setSessionRunProfile: (profile: ChatSessionRunProfile) => void
   setSessionModel: (model: string, defaultModel: string) => void
   setSessionModelSelection: (
     provider: ChatProviderId,
@@ -72,6 +70,16 @@ export function useChatSessionActions({
   bumpConversationVersion,
 }: UseChatSessionActionsOptions): UseChatSessionActionsReturn {
   const [deletingSessionId, setDeletingSessionId] = useState<Nullable<string>>(null)
+
+  const persistProjectBindingWorkspace = useCallback((sessionId: string, projectRef: string): void => {
+    const previous = loadPersistedSessionWorkspace(sessionId)
+    persistSessionWorkspace(sessionId, {
+      ...previous,
+      roots: [projectRef, ...previous.roots.filter((root) => root !== projectRef)],
+      activeRoot: projectRef,
+      browserSiteUrl: null,
+    })
+  }, [])
 
   const startNewSession = useCallback(
     (kind: ChatSessionKind): string => {
@@ -154,41 +162,81 @@ export function useChatSessionActions({
     [bumpConversationVersion, flushSessionCache, setState, stateRef]
   )
 
-  const setSessionAutoMemoryEnabled = useCallback(
-    (autoMemoryEnabled: ChatSessionAutoMemoryEnabled): void => {
+  const bindActiveSessionProject = useCallback(
+    (projectRef: string): boolean => {
+      const normalizedProjectRef = projectRef.trim()
+      if (!normalizedProjectRef) return false
+
+      const current = getActiveSession(stateRef.current)
+      if (current.projectRef && current.projectRef !== normalizedProjectRef) return false
+
+      persistProjectBindingWorkspace(current.id, normalizedProjectRef)
       setState((prev) => ({
         ...prev,
         sessions: prev.sessions.map((session) =>
-          session.id === prev.activeSessionId && session.autoMemoryEnabled !== autoMemoryEnabled
+          session.id === prev.activeSessionId
             ? {
                 ...session,
-                autoMemoryEnabled,
+                projectRef: normalizedProjectRef,
+                space: WorkspaceSpaceKind.Project,
+                pureChatMode: false,
+                workspaceVersion: session.workspaceVersion + 1,
                 updatedAt: Date.now(),
               }
             : session
         ),
       }))
+      bumpConversationVersion()
+      return true
     },
-    [setState]
+    [bumpConversationVersion, persistProjectBindingWorkspace, setState, stateRef]
   )
 
-  const setSessionPermissionApprovalMode = useCallback(
-    (permissionApprovalMode: ChatSessionPermissionApprovalMode): void => {
+  const openProjectSession = useCallback(
+    (projectRef: string): string => {
+      const normalizedProjectRef = projectRef.trim()
+      if (!normalizedProjectRef) return stateRef.current.activeSessionId
+
+      const currentState = stateRef.current
+      const currentSession = getActiveSession(currentState)
+      if (!currentSession.projectRef) {
+        bindActiveSessionProject(normalizedProjectRef)
+        return currentSession.id
+      }
+
+      const existingSession = currentState.sessions.find(
+        (session) =>
+          session.kind === currentSession.kind &&
+          session.projectRef === normalizedProjectRef
+      )
+      if (existingSession) {
+        selectSession(existingSession.id)
+        return existingSession.id
+      }
+
+      const nextSession = createFreshSession({
+        kind: currentSession.kind,
+        space: WorkspaceSpaceKind.Project,
+        projectRef: normalizedProjectRef,
+      })
+      persistProjectBindingWorkspace(nextSession.id, normalizedProjectRef)
       setState((prev) => ({
-        ...prev,
-        sessions: prev.sessions.map((session) =>
-          session.id === prev.activeSessionId &&
-          session.permissionApprovalMode !== permissionApprovalMode
-            ? {
-                ...session,
-                permissionApprovalMode,
-                updatedAt: Date.now(),
-              }
-            : session
-        ),
+        sessions: sortSessions([nextSession, ...prev.sessions]),
+        activeSessionId: nextSession.id,
       }))
+      bumpConversationVersion()
+      flushSessionCache(nextSession.id)
+      return nextSession.id
     },
-    [setState]
+    [
+      bindActiveSessionProject,
+      bumpConversationVersion,
+      flushSessionCache,
+      persistProjectBindingWorkspace,
+      selectSession,
+      setState,
+      stateRef,
+    ]
   )
 
   const setSessionGoalMode = useCallback(
@@ -211,68 +259,17 @@ export function useChatSessionActions({
 
   const setSessionPureChatMode = useCallback(
     (pureChatMode: ChatSessionPureChatMode): void => {
-      setState((prev) => ({
-        ...prev,
-        sessions: prev.sessions.map((session) =>
-          session.id === prev.activeSessionId && session.pureChatMode !== pureChatMode
-            ? {
-                ...session,
-                pureChatMode,
-                updatedAt: Date.now(),
-              }
-            : session
-        ),
-      }))
-    },
-    [setState]
-  )
-
-  const setSessionWorkspaceSandboxEnabled = useCallback(
-    (workspaceSandboxEnabled: ChatSessionWorkspaceSandboxEnabled): void => {
+      const space = pureChatMode ? WorkspaceSpaceKind.System : WorkspaceSpaceKind.Project
       setState((prev) => ({
         ...prev,
         sessions: prev.sessions.map((session) =>
           session.id === prev.activeSessionId &&
-          session.workspaceSandboxEnabled !== workspaceSandboxEnabled
+          (session.pureChatMode !== pureChatMode || session.space !== space)
             ? {
                 ...session,
-                workspaceSandboxEnabled,
-                updatedAt: Date.now(),
-              }
-            : session
-        ),
-      }))
-    },
-    [setState]
-  )
-
-  const setSessionWebSearchEnabled = useCallback(
-    (webSearchEnabled: ChatSessionWebSearchEnabled): void => {
-      setState((prev) => ({
-        ...prev,
-        sessions: prev.sessions.map((session) =>
-          session.id === prev.activeSessionId && session.webSearchEnabled !== webSearchEnabled
-            ? {
-                ...session,
-                webSearchEnabled,
-                updatedAt: Date.now(),
-              }
-            : session
-        ),
-      }))
-    },
-    [setState]
-  )
-
-  const setSessionRunProfile = useCallback(
-    (runProfile: ChatSessionRunProfile): void => {
-      setState((prev) => ({
-        ...prev,
-        sessions: prev.sessions.map((session) =>
-          session.id === prev.activeSessionId && session.runProfile !== runProfile
-            ? {
-                ...session,
-                runProfile,
+                goalMode: pureChatMode ? false : session.goalMode,
+                space,
+                pureChatMode,
                 updatedAt: Date.now(),
               }
             : session
@@ -459,13 +456,10 @@ export function useChatSessionActions({
     startNewDevSession,
     ensureSessionKind,
     selectSession,
-    setSessionAutoMemoryEnabled,
+    bindActiveSessionProject,
+    openProjectSession,
     setSessionGoalMode,
     setSessionPureChatMode,
-    setSessionWorkspaceSandboxEnabled,
-    setSessionWebSearchEnabled,
-    setSessionPermissionApprovalMode,
-    setSessionRunProfile,
     setSessionModel,
     setSessionModelSelection,
     renameSession,

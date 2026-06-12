@@ -11,9 +11,10 @@ import {
   extractSerializationHintsFromToolInput,
   serializeToolResultForModel,
 } from '@velaros/core/utils/toolResultSerialization'
+
 import { translateMessage } from '@/i18n'
 
-import type { ChatSession } from '../../runtime/models/chatTypes'
+import type { ChatSession, ConversationCheckpoint } from '../../runtime/models/chatTypes'
 
 import { createAssistantTextMessage, createRuntimeState } from './chatSessionFactories'
 
@@ -22,6 +23,7 @@ export interface RewindSessionBeforeMessageResult {
   cutoffTimestamp: number
   removedMessageCount: number
   removedMessages: ChatMessage[]
+  workspaceCheckpoint: Nullable<ConversationCheckpoint>
 }
 
 interface FormatChatErrorMessageOptions {
@@ -220,9 +222,7 @@ export function deriveSessionTitle(messages: ChatMessage[]): string {
 
 export function serializeMessages(messages: ChatMessage[]): SerializedMessage[] {
   return messages.map((message): SerializedMessage => {
-    if (message.role === 'user' && message.serialized?.role === 'user') {
-      return withRuntimeMessageMetadata(message.serialized, message)
-    }
+    if (message.role === 'user' && message.serialized?.role === 'user') return withRuntimeMessageMetadata(message.serialized, message)
 
     const textBlocks = normalizeTextBlocks(
       message.blocks
@@ -280,6 +280,10 @@ export function rewindSessionBeforeMessage(
   const messages = session.messages.slice(0, targetIndex)
   const removedMessages = session.messages.slice(targetIndex)
   const keptMessageIds = new Set(messages.map((message) => message.id))
+  const workspaceCheckpoint =
+    session.checkpoints.checkpoints
+      .filter((checkpoint) => checkpoint.messageCount <= targetIndex)
+      .last ?? null
 
   return {
     session: {
@@ -300,5 +304,6 @@ export function rewindSessionBeforeMessage(
     cutoffTimestamp,
     removedMessageCount: removedMessages.length,
     removedMessages,
+    workspaceCheckpoint,
   }
 }

@@ -1,5 +1,3 @@
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Link } from '@velaros/ui/primitives/display/Link'
 import React, {
   type ReactElement,
   useCallback,
@@ -11,11 +9,8 @@ import React, {
 import { ArrowSquareOutIcon, CaretDoubleDownIcon, CaretDoubleUpIcon } from '@phosphor-icons/react'
 import { type Components as StreamdownComponents } from 'streamdown'
 
-import {
-  normalizeMessageMarkdownFileReference,
-  resolveMessageMarkdownHrefTarget,
-} from '@utils/markdown/messageMarkdownLinks.utils'
-import { useI18n } from '@/i18n'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Link } from '@velaros/ui/primitives/display/Link'
 
 import {
   countCodeBlockLines,
@@ -24,6 +19,11 @@ import {
   shouldCollapseCodeBlock,
   shouldShowCodeBlockCollapseButton,
 } from '@utils/markdown/expandableCodeBlock.utils'
+import {
+  normalizeMessageMarkdownFileReference,
+  resolveMessageMarkdownHrefTarget,
+} from '@utils/markdown/messageMarkdownLinks.utils'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 

@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 
 import { useMemorySettings } from '@hooks/settings/memory/useMemorySettings'
-import type { MemoryGraphMemoryActions } from '@/features/memory/graph/memoryGraphMemoryActions'
+import type { MemoryGraphMemoryActions } from '@/features/memory/graph'
 import { useI18n } from '@/i18n'
 
 export function useMemoryPageModel() {

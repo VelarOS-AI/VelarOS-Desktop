@@ -1,8 +1,9 @@
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { CursorClickIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
 import type { BrowserElementSelection } from '@velaros/core/types'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+
 import type { BrowserPageStageController } from '@hooks/chat/browser/useBrowserPageStage'
 import { useI18n } from '@/i18n'
 

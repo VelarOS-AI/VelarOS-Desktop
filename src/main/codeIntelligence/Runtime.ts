@@ -1,9 +1,8 @@
 import { spawn } from 'node:child_process'
 
+import { AppError } from '@velaros/core/error'
 import { DefaultCodeIntelligenceConfig } from '@velaros/core/types'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
-
-import { AppError } from '@velaros/core/error'
 
 import { CodeGraphCli, type CodeGraphCliRunner } from './codegraph/CodeGraphCli'
 import { codeGraphMcpSessionRegistry } from './codegraph/CodeGraphMcpSession'

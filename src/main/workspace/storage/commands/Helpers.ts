@@ -3,12 +3,11 @@ import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { AppError } from '@velaros/core/error'
 import {
   containsTokenSequence,
   tokenizeShellCommand,
 } from '@velaros/core/utils/CommandParsingHelper'
-
-import { AppError } from '@velaros/core/error'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
 const DEFAULT_COMMAND_TIMEOUT_MS = 60_000

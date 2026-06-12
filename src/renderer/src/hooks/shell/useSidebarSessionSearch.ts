@@ -1,16 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 
 import type { ChatSessionSearchResultGroup } from '@velaros/core/types'
-
 import {
-  extractSessionSearchTerms,
   normalizeSessionSearchText,
 } from '@velaros/core/utils/sessionSearchText'
 
 import type { ChatSession } from '@hooks/chat'
-import { useTimerScope } from '@hooks/generic'
 import { searchChatSessions } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
-
+import { useTimerScope } from '@hooks/generic'
 import { getSidebarSessionDisplayTitle } from '@/components/shell/sidebar/sidebarSessionList.shared'
 
 const SearchDebounceMs = 250

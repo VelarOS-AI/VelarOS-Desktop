@@ -1,16 +1,15 @@
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
-import { Text } from '@velaros/ui/primitives/display/Text'
 import type { ReactNode } from 'react'
 
 import type {
-  ActiveContextGovernanceDecision,
   ActiveContextGovernanceReport,
-  ActiveContextGovernanceSuggestion,
   AppLocale,
   ChatContextRetrievalIndexDiagnostics,
   ChatSessionContextView,
 } from '@velaros/core/types'
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Text } from '@velaros/ui/primitives/display/Text'
+
 import { formatDebugValue } from '@utils/chat/chatTrace.utils'
 import { formatExactNumber } from '@utils/format/numberFormat.utils'
 import { translateMessage } from '@/i18n'
@@ -20,14 +19,14 @@ import {
   type ContextOSMetricItem,
 } from '../context/ContextOSMetricGrid'
 import {
-  formatContextDebugTimestamp,
   ContextOSPipelineStages,
+  formatContextDebugTimestamp,
 } from '../context/ContextOSPipelineStages'
 import { ContextOSRecordCard } from '../context/ContextOSRecordCard'
 import { type DisclosureItem, renderBlocks, renderSection } from '../panel/ChatDebug.shared'
 
-import contextStyles from '@/styles/components/debug/panel/ContextOSPanel.module.css'
 import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
+import contextStyles from '@/styles/components/debug/panel/ContextOSPanel.module.css'
 
 function renderValueBlock(value: any): ReactNode {
   return <pre className={contextStyles.code}>{formatDebugValue(value)}</pre>
@@ -42,13 +41,11 @@ function renderRetrievalHandles(
   contextView: ChatSessionContextView,
   locale: AppLocale
 ): ReactNode {
-  if (contextView.retrievalHandles.isEmpty) {
-    return (
+  if (contextView.retrievalHandles.isEmpty) return (
       <Paragraph spacing="none" className={contextStyles.empty}>
         {translateMessage(locale, 'debug.noData')}
       </Paragraph>
     )
-  }
 
   return (
     <div className={contextStyles.recordList}>
@@ -66,13 +63,11 @@ function renderRetrievalHandles(
 }
 
 function renderEvidenceCards(contextView: ChatSessionContextView, locale: AppLocale): ReactNode {
-  if (contextView.evidenceLedger.isEmpty) {
-    return (
+  if (contextView.evidenceLedger.isEmpty) return (
       <Paragraph spacing="none" className={contextStyles.empty}>
         {translateMessage(locale, 'debug.noData')}
       </Paragraph>
     )
-  }
 
   return (
     <div className={contextStyles.recordList}>
@@ -96,13 +91,11 @@ function renderContextViewVersions(
   locale: AppLocale,
   restoreControls: ContextViewRestoreControls = {}
 ): ReactNode {
-  if (contextViews.isEmpty) {
-    return (
+  if (contextViews.isEmpty) return (
       <Paragraph spacing="none" className={contextStyles.empty}>
         {translateMessage(locale, 'debug.noData')}
       </Paragraph>
     )
-  }
 
   const activeViewId = restoreControls.activeViewId ?? contextView.id
   const versions = [...contextViews].sort((left, right) => right.createdAt - left.createdAt)
@@ -188,13 +181,11 @@ function buildContextViewDiff(
       .filter((view) => view.id !== contextView.id && view.createdAt < contextView.createdAt)
       .sort((left, right) => right.createdAt - left.createdAt)[0])
 
-  if (!previousView) {
-    return {
+  if (!previousView) return {
       currentViewId: contextView.id,
       previousViewId: null,
       status: 'no-previous-view',
     }
-  }
 
   const currentEvidence = new Set(contextView.evidenceLedger.map((record) => record.id))
   const previousEvidence = new Set(previousView.evidenceLedger.map((record) => record.id))

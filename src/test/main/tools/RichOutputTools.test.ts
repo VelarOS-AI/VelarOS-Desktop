@@ -13,11 +13,6 @@ import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
-import { memoryRecallTools } from '@velaros/memory-knowledge'
-import { airJellyGatewayClient } from '@velaros/model-runtime'
-
-import { richOutputTools } from '../../../main/tools/collections/richOutput/Collection'
-import { webTools } from '../../../main/tools/collections/richOutput/WebSearch.tool'
 // web_search / web_read 移到了独立的 web 类别 (WebSearchTools)，不再属于 richOutputTools；
 // 测试通过 webTools.* 直接引用，保留原有覆盖。
 import {
@@ -25,6 +20,11 @@ import {
   MemoryKinds,
   MemoryMatchTypes,
 } from '@velaros/core/constants/storage'
+import { memoryTools } from '@velaros/memory-knowledge'
+import { airJellyGatewayClient } from '@velaros/model-runtime'
+
+import { richOutputTools } from '../../../main/tools/collections/richOutput/Collection'
+import { webTools } from '../../../main/tools/collections/richOutput/WebSearch.tool'
 
 function createAbortSignal(): AbortSignal {
   return new AbortController().signal
@@ -331,14 +331,14 @@ test('produce_artifact writes content into the workspace artifact store', async 
   }
 })
 
-test('recall_memory returns compact rich memory records', async () => {
+test('search_memories returns compact rich memory records', async () => {
   const memory = createMemoryRecord({
     score: 0.91,
     matchType: MemoryMatchTypes.TEXT,
     snippet: 'compact cards',
   })
 
-  const result = await memoryRecallTools.recall_memory.execute(
+  const result = await memoryTools.search_memories.execute(
     { query: 'ui preferences', limit: 5 },
     {
       abortSignal: createAbortSignal(),
@@ -349,6 +349,7 @@ test('recall_memory returns compact rich memory records', async () => {
   )
 
   assert.deepEqual(result, {
+    mode: 'search',
     query: 'ui preferences',
     workspaceRoot: null,
     taskKey: null,
@@ -368,5 +369,6 @@ test('recall_memory returns compact rich memory records', async () => {
         snippet: 'compact cards',
       },
     ],
+    results: [memory],
   })
 })

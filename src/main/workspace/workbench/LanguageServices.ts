@@ -34,6 +34,7 @@ import type {
   WorkbenchLanguageServiceResolveResult,
   WorkbenchLanguageServiceSignatureHelpResult,
 } from '@velaros/core/types'
+
 import {
   getWorkbenchPathExtension,
   normalizeWorkbenchLanguage,
@@ -274,9 +275,7 @@ class WorkbenchLanguageServices {
     hover: Nullable<WorkbenchLanguageServiceHoverResult>
   }> {
     const resolved = await this.resolveLanguageService(request)
-    if (resolved.service?.runtime !== 'typescript-language-service') {
-      return { projectRoot: resolved.projectRoot, path: request.path, hover: null }
-    }
+    if (resolved.service?.runtime !== 'typescript-language-service') return { projectRoot: resolved.projectRoot, path: request.path, hover: null }
 
     const snapshot = await this.createTypeScriptProjectSnapshot(request)
     const content = snapshot.files.get(snapshot.requestAbsolutePath) ?? ''
@@ -296,9 +295,7 @@ class WorkbenchLanguageServices {
     request: WorkbenchLanguageServicePositionRequest
   ): Promise<WorkbenchLanguageServiceReferencesResult> {
     const resolved = await this.resolveLanguageService(request)
-    if (resolved.service?.runtime !== 'typescript-language-service') {
-      return { projectRoot: resolved.projectRoot, path: request.path, locations: [] }
-    }
+    if (resolved.service?.runtime !== 'typescript-language-service') return { projectRoot: resolved.projectRoot, path: request.path, locations: [] }
 
     const snapshot = await this.createTypeScriptProjectSnapshot(request)
     const content = snapshot.files.get(snapshot.requestAbsolutePath) ?? ''
@@ -324,9 +321,7 @@ class WorkbenchLanguageServices {
     signatureHelp: Nullable<WorkbenchLanguageServiceSignatureHelpResult>
   }> {
     const resolved = await this.resolveLanguageService(request)
-    if (resolved.service?.runtime !== 'typescript-language-service') {
-      return { projectRoot: resolved.projectRoot, path: request.path, signatureHelp: null }
-    }
+    if (resolved.service?.runtime !== 'typescript-language-service') return { projectRoot: resolved.projectRoot, path: request.path, signatureHelp: null }
 
     const snapshot = await this.createTypeScriptProjectSnapshot(request)
     const content = snapshot.files.get(snapshot.requestAbsolutePath) ?? ''
@@ -346,9 +341,7 @@ class WorkbenchLanguageServices {
     request: WorkbenchLanguageServiceRequest
   ): Promise<WorkbenchLanguageServiceFormatResult> {
     const resolved = await this.resolveLanguageService(request)
-    if (resolved.service?.runtime !== 'typescript-language-service') {
-      return { projectRoot: resolved.projectRoot, path: request.path, changes: [] }
-    }
+    if (resolved.service?.runtime !== 'typescript-language-service') return { projectRoot: resolved.projectRoot, path: request.path, changes: [] }
 
     const snapshot = await this.createTypeScriptProjectSnapshot(request)
     const content = snapshot.files.get(snapshot.requestAbsolutePath) ?? ''
@@ -371,9 +364,7 @@ class WorkbenchLanguageServices {
     request: WorkbenchLanguageServiceRequest
   ): Promise<WorkbenchLanguageServiceDocumentSymbolsResult> {
     const resolved = await this.resolveLanguageService(request)
-    if (resolved.service?.runtime !== 'typescript-language-service') {
-      return { projectRoot: resolved.projectRoot, path: request.path, symbols: [] }
-    }
+    if (resolved.service?.runtime !== 'typescript-language-service') return { projectRoot: resolved.projectRoot, path: request.path, symbols: [] }
 
     const snapshot = await this.createTypeScriptProjectSnapshot(request)
     const content = snapshot.files.get(snapshot.requestAbsolutePath) ?? ''
@@ -392,9 +383,7 @@ class WorkbenchLanguageServices {
     request: WorkbenchLanguageServicePositionRequest
   ): Promise<WorkbenchLanguageServiceDocumentHighlightsResult> {
     const resolved = await this.resolveLanguageService(request)
-    if (resolved.service?.runtime !== 'typescript-language-service') {
-      return { projectRoot: resolved.projectRoot, path: request.path, highlights: [] }
-    }
+    if (resolved.service?.runtime !== 'typescript-language-service') return { projectRoot: resolved.projectRoot, path: request.path, highlights: [] }
 
     const snapshot = await this.createTypeScriptProjectSnapshot(request)
     const content = snapshot.files.get(snapshot.requestAbsolutePath) ?? ''
@@ -433,8 +422,7 @@ class WorkbenchLanguageServices {
   private capabilitiesForBuiltinService(
     service: WorkbenchLanguageServiceDescriptor
   ): WorkbenchLanguageServiceCapability[] {
-    if (service.runtime === 'typescript-language-service') {
-      return [
+    if (service.runtime === 'typescript-language-service') return [
         'completion',
         'definition',
         'diagnostics',
@@ -446,7 +434,6 @@ class WorkbenchLanguageServices {
         'document-symbols',
         'document-highlights',
       ]
-    }
 
     return ['completion', 'diagnostics']
   }

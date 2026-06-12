@@ -10,8 +10,9 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { formatChatErrorMessage } from '../../../renderer/src/hooks/chat/state/session/chatSessionMessageState'
 import { AppError } from '@velaros/core/error'
+
+import { formatChatErrorMessage } from '../../../renderer/src/hooks/chat/state/session/chatSessionMessageState'
 
 test('formatChatErrorMessage describes undici terminated socket failures as connection drops', () => {
   assert.equal(

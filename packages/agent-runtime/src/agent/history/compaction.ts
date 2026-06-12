@@ -548,9 +548,7 @@ class HistoryHelper {
   private resolveMinRecentConversationsToKeep(
     policy: Pick<HistoryCompactionPolicy, 'minRecentConversationsToKeep'>,
   ): number {
-    if (isFiniteNumber(policy.minRecentConversationsToKeep)) {
-      return Math.max(0, Math.floor(policy.minRecentConversationsToKeep))
-    }
+    if (isFiniteNumber(policy.minRecentConversationsToKeep)) return Math.max(0, Math.floor(policy.minRecentConversationsToKeep))
 
     return this.minRecentConversationsToKeep
   }

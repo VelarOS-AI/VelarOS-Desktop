@@ -8,11 +8,12 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import type { UserActionCard } from '@velaros/core/types'
+
 import {
   resolveUserActionCardVisualIcon,
   userActionCardVisualIconClassName,
 } from '../../../renderer/src/utils/chat/userActionCard.utils'
-import type { UserActionCard } from '@velaros/core/types'
 
 function createCard(overrides: Partial<UserActionCard> = {}): UserActionCard {
   return {

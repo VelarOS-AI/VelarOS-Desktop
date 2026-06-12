@@ -1,6 +1,6 @@
 import type { ToolCategoryId } from '../types'
 
-import { isSubAgentTypeId, resolveSubAgentTypeId, SubAgentTypeIdValues } from './typedFieldAsserts'
+import { SubAgentTypeIdValues } from './typedFieldAsserts'
 
 const SubAgentTypeIds = SubAgentTypeIdValues
 type SubAgentTypeId = (typeof SubAgentTypeIds)[number]
@@ -58,7 +58,7 @@ const SubAgentMaxRoundsPerTarget = 4
 const SubAgentFindingsMaxRecords = 8
 const SubAgentFindingsMaxCharsEach = 480
 
-const SubAgentBlockedToolCategories = ['memory'] as const satisfies readonly ToolCategoryId[]
+const SubAgentBlockedToolCategories = [] as const satisfies readonly ToolCategoryId[]
 
 const SubAgentToolCategoriesByType: Record<SubAgentTypeId, readonly ToolCategoryId[]> = {
   explore: ['workspace-inspect', 'web', 'code-intelligence', 'general'],
@@ -70,15 +70,53 @@ const SubAgentToolCategoriesByType: Record<SubAgentTypeId, readonly ToolCategory
   review: ['workspace-inspect', 'code-intelligence', 'general'],
   ci: ['workspace-inspect', 'web', 'general'],
   experiment: ['workspace-inspect', 'workspace-edit', 'workspace-execute', 'code-intelligence', 'general'],
+  office: ['office', 'general'],
+  recipe: ['browser', 'general'],
+  memory: ['memory', 'general'],
+}
+
+const SubAgentToolNamesByType: Partial<Record<SubAgentTypeId, readonly string[]>> = {
+  office: [
+    'tool_map',
+    'tool_replace',
+    'create_word_document',
+    'create_spreadsheet',
+    'create_presentation',
+    'convert_word_to_pdf',
+    'convert_pdf_to_word',
+    'create_latex_pdf',
+    'edit_pdf_document',
+    'preview_office_document',
+  ],
+  recipe: [
+    'tool_map',
+    'tool_replace',
+    'enter_browser_site',
+    'get_browser_site_context',
+    'get_browser_workspace_manifest',
+    'browser_get_page_state',
+    'browser_inspect_page',
+    'browser_act',
+    'browser_files',
+    'browser_recipe',
+  ],
+  memory: [
+    'tool_map',
+    'tool_replace',
+    'search_memories',
+    'save_memory',
+    'get_memory',
+    'archive_memory',
+  ],
 }
 
 export {
   AgentTurnCapWindDownMargin,
   DefaultExecutionWallClockDeadlineMs,
-  GoalExecutionWallClockDeadlineMs,
   DefaultMaxConcurrentSubAgents,
   DefaultMaxSubAgentsPerExecution,
   DefaultSubAgentSoftDeadlineMs,
+  GoalExecutionWallClockDeadlineMs,
   SoloLoopMaxTurnsHardCap,
   SubAgentBlockedToolCategories,
   SubAgentFindingsMaxCharsEach,
@@ -87,11 +125,10 @@ export {
   SubAgentMaxRoundsPerTarget,
   SubAgentMaxTurnsHardCap,
   SubAgentToolCategoriesByType,
+  SubAgentToolNamesByType,
   SubAgentTypeIds,
 }
 
-export { assertSubAgentTypeId, isSubAgentTypeId, resolveSubAgentTypeId } from './typedFieldAsserts'
-export type { SubAgentTypeId } from './typedFieldAsserts'
 export type {
   SubAgentSessionRecord,
   SubAgentSessionStatus,
@@ -103,3 +140,5 @@ export type {
   SubAgentWindDownReason,
   SubAgentWorkerOutcome,
 } from '../types/subAgentTask'
+export type { SubAgentTypeId } from './typedFieldAsserts'
+export { assertSubAgentTypeId, isSubAgentTypeId, resolveSubAgentTypeId } from './typedFieldAsserts'

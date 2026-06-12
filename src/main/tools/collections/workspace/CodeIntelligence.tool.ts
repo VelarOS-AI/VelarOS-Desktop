@@ -3,8 +3,13 @@
  */
 import { z } from 'zod'
 
+import { AppError } from '@velaros/core/error'
+
 import { codeIntelligenceService } from '../../../codeIntelligence/Runtime'
 
+import { codingAnalysisTools } from './Analysis.tool'
+import { executeLanguageServiceAction } from './CodeIntelligenceFallback'
+import { codingLanguageNavigationTools } from './LanguageNavigation.tool'
 import { defineWorkspaceVelaTool } from './workspaceToolMiddleware'
 
 const codeSearchSymbols = defineWorkspaceVelaTool<{ query: string; kind?: string; limit?: number }>({
@@ -12,9 +17,9 @@ const codeSearchSymbols = defineWorkspaceVelaTool<{ query: string; kind?: string
   role: 'inspect',
   category: 'workspace-inspect',
   summary: '在代码知识图中按名称搜索符号。',
-  suitable: ['需要跨文件定位类、函数、方法等符号时。'],
-  forbidden: ['不能替代全文 grep；字面量搜索请用 velaros_workspace_search。'] as ['不能替代全文 grep；字面量搜索请用 velaros_workspace_search。'],
-  notes: ['需要项目已执行 CodeGraph 索引。'],
+  suitable: ['需要跨文件定位类、函数、方法等符号，并继续使用 CodeGraph nodeId/关系图时。'],
+  forbidden: ['不能替代全文 grep；字面量搜索请用 ws_search。'] as ['不能替代全文 grep；字面量搜索请用 ws_search。'],
+  notes: ['需要项目已执行 CodeGraph 索引；只要语言服务即时符号搜索时改用 find_symbols。'],
   usage: ['传 query；可选 kind、limit。'],
   examples: [{ query: 'UserService' }],
   permissions: ['fs:read'],
@@ -234,9 +239,9 @@ const codeImpact = defineWorkspaceVelaTool<{ nodeId: string; depth?: number }>({
   role: 'inspect',
   category: 'workspace-inspect',
   summary: '分析修改某符号的影响半径。',
-  suitable: ['编辑/删除符号前的风险评估。'],
+  suitable: ['已知 CodeGraph nodeId 且需要图关系聚合计数时。'],
   forbidden: ['启发式边可能高估影响。'] as ['启发式边可能高估影响。'],
-  notes: ['返回聚合计数，非完整图导出。'],
+  notes: ['返回聚合计数，非完整图导出；按文件/符号名做语言服务影响分析时改用 analyze_symbol_impact。'],
   usage: ['传 nodeId、可选 depth。'],
   examples: [{ nodeId: 'function:abc' }],
   permissions: ['fs:read'],
@@ -456,22 +461,277 @@ const codeIndexStatus = defineWorkspaceVelaTool<Record<string, never>>({
   },
 })
 
+const languageFallbackCommonSchema = {
+  language: z.string().optional(),
+  cwd: z.string().optional(),
+  limit: z.number().int().min(1).max(200).optional(),
+  extensions: z.array(z.string().min(1)).max(20).optional(),
+  maxDepth: z.number().int().min(0).max(16).optional(),
+}
+
+const codeGraphSchema = z.discriminatedUnion('action', [
+  z.object({
+    action: z.literal('search_symbols'),
+    query: z.string().min(1),
+    kind: z.string().optional(),
+    limit: z.number().int().min(1).max(50).optional().default(20),
+  }),
+  z.object({
+    action: z.literal('build_context'),
+    task: z.string().min(1),
+    maxNodes: z.number().int().min(1).max(40).optional().default(20),
+  }),
+  z.object({
+    action: z.literal('explore'),
+    nodeIds: z.array(z.string().min(1)).min(1).max(12),
+  }),
+  z.object({
+    action: z.literal('trace'),
+    fromSymbol: z.string().min(1),
+    toSymbol: z.string().min(1),
+  }),
+  z.object({
+    action: z.literal('read_node'),
+    nodeId: z.string().min(1),
+  }),
+  z.object({
+    action: z.literal('callers'),
+    nodeId: z.string().min(1),
+    depth: z.number().int().min(1).max(5).optional().default(2),
+  }),
+  z.object({
+    action: z.literal('callees'),
+    nodeId: z.string().min(1),
+    depth: z.number().int().min(1).max(5).optional().default(2),
+  }),
+  z.object({
+    action: z.literal('impact'),
+    nodeId: z.string().min(1),
+    depth: z.number().int().min(1).max(5).optional().default(2),
+  }),
+  z.object({
+    action: z.literal('type_hierarchy'),
+    nodeId: z.string().min(1),
+  }),
+  z.object({
+    action: z.literal('file_dependencies'),
+    path: z.string().min(1),
+  }),
+  z.object({
+    action: z.literal('find_cycles'),
+    maxFiles: z.number().int().min(10).max(120).optional(),
+  }),
+  z.object({
+    action: z.literal('find_dead_code'),
+    limit: z.number().int().min(1).max(80).optional().default(30),
+  }),
+  z.object({
+    action: z.literal('routing_manifest'),
+    framework: z.string().optional(),
+  }),
+  z.object({
+    action: z.literal('build_index'),
+    force: z.boolean().optional().default(true),
+  }),
+  z.object({
+    action: z.literal('index_status'),
+  }),
+  z.object({
+    action: z.literal('find_symbols'),
+    ...languageFallbackCommonSchema,
+    query: z.string().optional(),
+    path: z.string().optional(),
+    exportedOnly: z.boolean().optional(),
+    kinds: z.array(z.string().min(1)).max(12).optional(),
+    exact: z.boolean().optional(),
+  }),
+  z.object({
+    action: z.literal('list_exports'),
+    ...languageFallbackCommonSchema,
+    path: z.string().optional(),
+    query: z.string().optional(),
+    includeReExports: z.boolean().optional(),
+  }),
+  z.object({
+    action: z.literal('find_imports'),
+    ...languageFallbackCommonSchema,
+    path: z.string().optional(),
+    specifier: z.string().optional(),
+    kind: z.string().optional(),
+    includeExternal: z.boolean().optional(),
+  }),
+  z.object({
+    action: z.literal('find_importers'),
+    ...languageFallbackCommonSchema,
+    targetPath: z.string().optional(),
+    specifier: z.string().optional(),
+    path: z.string().optional(),
+    includeReExports: z.boolean().optional(),
+  }),
+  z.object({
+    action: z.literal('find_references'),
+    ...languageFallbackCommonSchema,
+    symbol: z.string().min(1),
+    path: z.string().optional(),
+    exactWord: z.boolean().optional(),
+  }),
+  z.object({
+    action: z.literal('analyze_symbol_impact'),
+    ...languageFallbackCommonSchema,
+    symbol: z.string().min(1),
+    path: z.string().optional(),
+    declarationPath: z.string().optional(),
+    kinds: z.array(z.string().min(1)).max(12).optional(),
+  }),
+  z.object({
+    action: z.literal('find_unused_exports'),
+    cwd: z.string().optional(),
+    path: z.string().optional(),
+    extensions: z.array(z.string().min(1)).max(20).optional(),
+    excludeIndexFiles: z.boolean().optional(),
+    excludePatterns: z.array(z.string()).max(50).optional(),
+  }),
+  z.object({
+    action: z.literal('read_symbol'),
+    cwd: z.string().optional(),
+    path: z.string().min(1),
+    symbol: z.string().min(1),
+    context: z.number().int().min(0).max(20).optional(),
+  }),
+])
+
+const codeGraph = defineWorkspaceVelaTool<z.input<typeof codeGraphSchema>>({
+  name: 'code_graph',
+  role: 'inspect',
+  category: 'code-intelligence',
+  summary: '统一访问 CodeGraph 索引、节点关系、影响面和架构图谱。',
+  suitable: [
+    '需要基于已索引代码图谱做跨文件符号关系、调用链、依赖、死代码或路由分析。',
+    '需要主动构建或检查 CodeGraph 索引状态。',
+  ],
+  forbidden: [
+    '不要用于普通正文搜索；字面量和正则搜索使用 ws_search。',
+    '不要用于即时语言服务符号查找；不需要图谱 nodeId 时使用 ws_symbols 或 workspace inspect 工具。',
+  ],
+  notes: [
+    'action 选择图谱操作；需要 query 符号名时先 search_symbols，再把返回 node id 传给关系类 action。',
+  ],
+  usage: ['传 action 以及该 action 对应字段。'],
+  examples: [
+    { action: 'search_symbols', query: 'UserService', limit: 20 },
+    { action: 'impact', nodeId: 'function:abc', depth: 2 },
+    { action: 'index_status' },
+  ],
+  permissions: ['fs:read'],
+  schema: codeGraphSchema,
+  async execute(input, ctx) {
+    const parsed = input as z.output<typeof codeGraphSchema>
+    switch (parsed.action) {
+      case 'search_symbols': {
+        const { action: _action, ...args } = parsed
+        return codeSearchSymbols.execute(args, ctx)
+      }
+      case 'build_context': {
+        const { action: _action, ...args } = parsed
+        return codeBuildContext.execute(args, ctx)
+      }
+      case 'explore': {
+        const { action: _action, ...args } = parsed
+        return codeExplore.execute(args, ctx)
+      }
+      case 'trace': {
+        const { action: _action, ...args } = parsed
+        return codeTrace.execute(args, ctx)
+      }
+      case 'read_node': {
+        const { action: _action, ...args } = parsed
+        return codeReadNode.execute(args, ctx)
+      }
+      case 'callers': {
+        const { action: _action, ...args } = parsed
+        return codeCallers.execute(args, ctx)
+      }
+      case 'callees': {
+        const { action: _action, ...args } = parsed
+        return codeCallees.execute(args, ctx)
+      }
+      case 'impact': {
+        const { action: _action, ...args } = parsed
+        return codeImpact.execute(args, ctx)
+      }
+      case 'type_hierarchy': {
+        const { action: _action, ...args } = parsed
+        return codeTypeHierarchy.execute(args, ctx)
+      }
+      case 'file_dependencies': {
+        const { action: _action, ...args } = parsed
+        return codeFileDependencies.execute(args, ctx)
+      }
+      case 'find_cycles': {
+        const { action: _action, ...args } = parsed
+        return codeFindCycles.execute(args, ctx)
+      }
+      case 'find_dead_code': {
+        const { action: _action, ...args } = parsed
+        return codeFindDeadCode.execute(args, ctx)
+      }
+      case 'routing_manifest': {
+        const { action: _action, ...args } = parsed
+        return codeRoutingManifest.execute(args, ctx)
+      }
+      case 'build_index': {
+        const { action: _action, ...args } = parsed
+        return codeBuildIndex.execute(args, ctx)
+      }
+      case 'index_status': {
+        const { action: _action, ...args } = parsed
+        return codeIndexStatus.execute(args, ctx)
+      }
+      case 'find_symbols': {
+        const { action: _action, ...args } = parsed
+        return executeLanguageServiceAction(codingLanguageNavigationTools.find_symbols, args, ctx)
+      }
+      case 'list_exports': {
+        const { action: _action, ...args } = parsed
+        return executeLanguageServiceAction(codingLanguageNavigationTools.list_exports, args, ctx)
+      }
+      case 'find_imports': {
+        const { action: _action, ...args } = parsed
+        return executeLanguageServiceAction(codingLanguageNavigationTools.find_imports, args, ctx)
+      }
+      case 'find_importers': {
+        const { action: _action, ...args } = parsed
+        return executeLanguageServiceAction(codingLanguageNavigationTools.find_importers, args, ctx)
+      }
+      case 'find_references': {
+        const { action: _action, ...args } = parsed
+        return executeLanguageServiceAction(codingLanguageNavigationTools.find_references, args, ctx)
+      }
+      case 'analyze_symbol_impact': {
+        const { action: _action, ...args } = parsed
+        return executeLanguageServiceAction(
+          codingLanguageNavigationTools.analyze_symbol_impact,
+          args,
+          ctx
+        )
+      }
+      case 'find_unused_exports': {
+        const { action: _action, ...args } = parsed
+        return executeLanguageServiceAction(codingAnalysisTools.find_unused_exports, args, ctx)
+      }
+      case 'read_symbol': {
+        const { action: _action, ...args } = parsed
+        return executeLanguageServiceAction(codingAnalysisTools.read_symbol, args, ctx)
+      }
+      default:
+        parsed satisfies never
+        throw new AppError('VALIDATION', 'Unsupported code_graph action.')
+    }
+  },
+})
+
 const codeIntelligenceTools = {
-  code_search_symbols: codeSearchSymbols,
-  code_build_context: codeBuildContext,
-  code_explore: codeExplore,
-  code_trace: codeTrace,
-  code_read_node: codeReadNode,
-  code_callers: codeCallers,
-  code_callees: codeCallees,
-  code_impact: codeImpact,
-  code_type_hierarchy: codeTypeHierarchy,
-  code_file_dependencies: codeFileDependencies,
-  code_find_cycles: codeFindCycles,
-  code_find_dead_code: codeFindDeadCode,
-  code_routing_manifest: codeRoutingManifest,
-  code_build_index: codeBuildIndex,
-  code_index_status: codeIndexStatus,
+  code_graph: codeGraph,
 }
 
 export { codeIntelligenceTools }

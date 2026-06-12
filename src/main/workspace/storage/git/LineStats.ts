@@ -46,9 +46,7 @@ class GitLineStats {
    * 正常仓库使用 `diff HEAD`；如果还没有 HEAD（初始仓库），就合并 staged 和 working diff。
    */
   private async getTrackedLineStats(): Promise<WorkspaceGitLineStats> {
-    if (!(await this.hasHeadCommit())) {
-      return this.getInitialRepositoryTrackedLineStats()
-    }
+    if (!(await this.hasHeadCommit())) return this.getInitialRepositoryTrackedLineStats()
 
     const output = await this.gitCommandRunner.runGit(['diff', '--numstat', 'HEAD', '--'])
     return this.gitParser.createLineStatsResult(output)

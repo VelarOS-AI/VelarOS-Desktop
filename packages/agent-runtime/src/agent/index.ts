@@ -1,3 +1,4 @@
+export * from '../sub-agent'
 export type {
   CodingContextCollectOptions,
   CodingContextKnowledgeDomain,
@@ -131,7 +132,6 @@ export {
   resolveSubAgentDelegation,
   resolveSubAgentToolScope,
 } from './LoopRuntime'
-export { buildSoloToolAllocatorTelemetry } from './SoloLoopTelemetryBuilder'
 export * from './memory'
 export * from './prompt'
 export type {
@@ -248,6 +248,7 @@ export type {
   BuildSoloToolSchemaTelemetryInput,
   SoloToolSchemaTelemetryContext,
 } from './SoloLoopTelemetryBuilder'
+export { buildSoloToolAllocatorTelemetry } from './SoloLoopTelemetryBuilder'
 export { buildSoloRunProfileTelemetry, buildSoloToolSchemaTelemetry } from './SoloLoopTelemetryBuilder'
 export type {
   ResolveSoloLoopProtectedToolsArgs,
@@ -323,4 +324,3 @@ export {
 } from './ToolSpaceBootstrapPlanner'
 export type { TurnRunnerToolRegistry } from './TurnRunner'
 export { TurnRunner as AgentTurnHelper, TurnRunner } from './TurnRunner'
-export * from '../sub-agent'

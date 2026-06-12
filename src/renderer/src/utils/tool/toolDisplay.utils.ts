@@ -1,4 +1,5 @@
 import type { AppLocale } from '@velaros/core/types'
+
 import { translateMessage } from '@/i18n'
 
 const log = Log.tag('tool-display-utils')

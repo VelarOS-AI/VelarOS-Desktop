@@ -494,6 +494,46 @@ test('createMemoryFromChatQa describes automatic windows and preserves all sourc
   ])
 })
 
+test('createMemoryFromChatQa stores session lineage metadata for recall filtering', async () => {
+  const captured: { input?: MemoryUpsertInput } = {}
+  const memoryDomainService = {
+    searchMemories: async () => [],
+    upsertMemory: async (input: MemoryUpsertInput) => {
+      captured.input = input
+      return createMemoryRecord(input)
+    },
+  }
+  const service = new MemoryService(memoryDomainService as any, {} as any, {} as any)
+
+  await service.createMemoryFromChatQa({
+    sessionId: 'session-1',
+    userMessageId: 'user-1',
+    assistantMessageId: 'assistant-1',
+    sourceMessageIds: ['user-1', 'assistant-1'],
+    question: '这条记忆属于哪个分支？',
+    answer: '它属于 branch-child，并且只能在 cp-1 之前的可见历史中召回。',
+    trigger: 'manual',
+    sessionLineage: {
+      sessionId: 'session-1',
+      activeBranchId: 'branch-child',
+      visibleBranchIds: ['branch-child', 'branch-main'],
+      activeCheckpointId: 'cp-1',
+      cutoffTimestamp: 200,
+    },
+  })
+
+  assert.equal(captured.input?.metadata?.sourceSessionId, 'session-1')
+  assert.deepEqual(captured.input?.metadata?.sessionLineage, {
+    schemaVersion: 1,
+    sessionId: 'session-1',
+    branchId: 'branch-child',
+    visibleBranchIds: ['branch-child', 'branch-main'],
+    activeCheckpointId: 'cp-1',
+    cutoffTimestamp: 200,
+    sourceMessageIds: ['user-1', 'assistant-1'],
+  })
+})
+
 test('createMemoryFromChatQa stores automatic project windows into the scoped project memory without merge search', async () => {
   const captured: { input?: MemoryUpsertInput } = {}
   let searchCalls = 0

@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 
+import { isProjectWorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
 import type {
   SystemActiveProjectInference,
   SystemBackgroundTaskRecord,
@@ -21,7 +22,6 @@ import type {
   WorkspaceGitFileStatusEntry,
   WorkspaceGitStatusResult,
 } from '@velaros/core/types'
-import { isProjectWorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
 
 import type { ConfigStore } from '../../config/Store'
 import type { WorkspaceDomainService, WorkspaceRootService } from '../../workspace/domain'

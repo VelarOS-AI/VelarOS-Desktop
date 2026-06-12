@@ -2,7 +2,7 @@
  * 聊天页表面：外壳状态、组合器控制组装和会话视图模型。
  *
  *   useChatPageSessionVmSlice
- *   ├─ useChatPageChromeState           → 会话过渡、顶栏宿主和浮窗
+ *   ├─ useChatPageChromeState           → 会话过渡和浏览器浮窗
  *   ├─ useChatPageComposerSurface       → 草稿、队列和提交
  *   └─ useChatConversationViewModel     → 会话状态和滚动
  */
@@ -10,10 +10,11 @@
 import { useEffect, useRef } from 'react'
 
 import type { AgentDeveloperContext, AgentSurfaceId, ChatPromptFeatureId } from '@velaros/core/types'
+
 import { useChatPageChromeState } from '@hooks/chat/browser/useChatPageChromeState'
 import { useChatConversationViewModel } from '@hooks/chat/conversation/useChatConversationViewModel'
-import { useChatPageComposerSurface } from '@/features/chat/hooks/useChatPageComposerSurface'
 import { resolveAgentSurfaceComposerCapabilities } from '@/features/agentSurface/models/agentSurfaceComposerCapabilities'
+import { useChatPageComposerSurface } from '@/features/chat/hooks/useChatPageComposerSurface'
 import { buildChatManualTestPrompts } from '@/features/chat/models/chatManualTestPrompts'
 
 import type { UseChatPageChatContextSliceResult } from './useChatPageChatContextSlice'
@@ -76,13 +77,7 @@ export function useChatPageSessionVmSlice({
     agentSurfaceId,
     developerContext,
     setSessionModelSelection: chat.chatRuntime.setSessionModelSelection,
-    setSessionPermissionApprovalMode: chat.chatRuntime.setSessionPermissionApprovalMode,
-    setSessionAutoMemoryEnabled: chat.chatRuntime.setSessionAutoMemoryEnabled,
     setSessionGoalMode: chat.chatRuntime.setSessionGoalMode,
-    setSessionPureChatMode: chat.chatRuntime.setSessionPureChatMode,
-    setSessionWebSearchEnabled: chat.chatRuntime.setSessionWebSearchEnabled,
-    setSessionWorkspaceSandboxEnabled: chat.chatRuntime.setSessionWorkspaceSandboxEnabled,
-    setSessionRunProfile: chat.chatRuntime.setSessionRunProfile,
     skills: chat.system.skillsEntries,
     stopStreaming: chat.chatRuntime.stopStreaming,
     validateBeforeSend: chat.preflight.validateBeforeSend,

@@ -56,7 +56,6 @@ export function useWorkbenchGitState({
   })
 
   const refreshSummaryLatest = useLatest(refreshSummary)
-  const refreshLineStatsLatest = useLatest(refreshLineStats)
 
   const topBarSummary = useMemo(
     () => buildWorkbenchGitTopBarSummary(summary, lineStatsSnapshot),

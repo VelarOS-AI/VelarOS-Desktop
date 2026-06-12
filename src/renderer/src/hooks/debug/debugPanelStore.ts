@@ -63,9 +63,7 @@ const defaultState: DebugPanelStoreState = {
 }
 
 function resolvePanelWidthPx(parsed: Partial<DebugPanelStoreState>): number {
-  if (isNumber(parsed.panelWidthPx)) {
-    return clampDebugPanelWidth(parsed.panelWidthPx)
-  }
+  if (isNumber(parsed.panelWidthPx)) return clampDebugPanelWidth(parsed.panelWidthPx)
 
   return parsed.widthMode === 'expanded' ? 560 : DEBUG_PANEL_DEFAULT_WIDTH_PX
 }
@@ -155,9 +153,7 @@ export function toggleDebugSectionCollapsed(sectionId: DebugModuleId): void {
 
 export function normalizeDebugModuleFilter(moduleFilter: unknown): DebugModuleFilter {
   if (moduleFilter === 'all') return 'all'
-  if (typeof moduleFilter === 'string' && moduleFilter in LEGACY_DEBUG_MODULE_ALIASES) {
-    return LEGACY_DEBUG_MODULE_ALIASES[moduleFilter]!
-  }
+  if (typeof moduleFilter === 'string' && moduleFilter in LEGACY_DEBUG_MODULE_ALIASES) return LEGACY_DEBUG_MODULE_ALIASES[moduleFilter]!
   if (isDebugModuleId(moduleFilter)) return moduleFilter
   return 'runtime'
 }

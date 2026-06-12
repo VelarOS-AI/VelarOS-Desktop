@@ -17,6 +17,7 @@ import {
 } from 'react'
 
 import type { UserActionCard, UserActionCardResult } from '@velaros/core/types'
+
 import { ChatConversationSkeleton } from '@components/chat/conversation/cards/ChatConversationSkeleton'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import type {
@@ -53,6 +54,7 @@ interface ChatConversationSurfaceProps {
   workspaceControl?: ComponentProps<typeof ChatLandingPane>['workspaceControl']
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
+  onOpenWorkspacePath?: (path: string) => void | Promise<void>
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
   onCreateSessionBranch?: ChatConversationPaneProps['onCreateSessionBranch']
   onResolveConfirmation?: ChatConversationPaneProps['onResolveConfirmation']
@@ -85,6 +87,7 @@ export function ChatConversationSurface({
   workspaceControl,
   onOpenBrowserLink,
   onOpenFileChange,
+  onOpenWorkspacePath,
   onReviewFileChanges,
   onCreateSessionBranch,
   onResolveConfirmation,
@@ -136,6 +139,7 @@ export function ChatConversationSurface({
       variant={variant}
       onOpenBrowserLink={onOpenBrowserLink}
       onOpenFileChange={onOpenFileChange}
+      onOpenWorkspacePath={onOpenWorkspacePath}
       onReviewFileChanges={onReviewFileChanges}
       onCreateSessionBranch={onCreateSessionBranch}
       onResolveConfirmation={onResolveConfirmation}

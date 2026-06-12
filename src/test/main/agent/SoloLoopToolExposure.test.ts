@@ -33,7 +33,7 @@ test('resolveSoloLoopProtectedTools keeps workspace core tools resident when wor
       },
       {
         category: { id: 'workspace-execute' },
-        tools: [{ name: 'velaros_workspace_run_command' }, { name: 'other_workspace_tool' }],
+        tools: [{ name: 'ws_run_command' }, { name: 'other_workspace_tool' }],
       },
       {
         category: { id: 'system-control' },
@@ -50,7 +50,7 @@ test('resolveSoloLoopProtectedTools keeps workspace core tools resident when wor
   assert.ok(protectedTools.includes(ws.diff))
   assert.ok(protectedTools.includes(ws.prepareEdit))
   assert.ok(protectedTools.includes(ws.applyEdit))
-  assert.ok(protectedTools.includes('velaros_workspace_run_command'))
+  assert.ok(protectedTools.includes('ws_run_command'))
   assert.equal(protectedTools.includes('run_command'), false)
   assert.equal(protectedTools.includes('other_workspace_tool'), false)
 })
@@ -75,7 +75,7 @@ test('resolveSoloLoopToolCategoriesForExposure recovers enabled workspace tools 
       },
       {
         category: { id: 'workspace-execute' },
-        tools: [{ name: 'velaros_workspace_run_command' }],
+        tools: [{ name: 'ws_run_command' }],
       },
     ],
     enabledToolCategoryIds: ['general', 'workspace-inspect', 'workspace-execute'],
@@ -84,6 +84,6 @@ test('resolveSoloLoopToolCategoriesForExposure recovers enabled workspace tools 
 
   assert.deepEqual(
     categories.flatMap((entry) => entry.tools.map((tool) => tool.name)),
-    ['tool_map', ws.read, ws.listFiles, 'velaros_workspace_run_command']
+    ['tool_map', ws.read, ws.listFiles, 'ws_run_command']
   )
 })

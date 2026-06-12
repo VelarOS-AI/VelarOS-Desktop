@@ -351,4 +351,4 @@ class ContextRetrievalReferences {
 /** 全进程唯一的路径扫描实例。 */
 const contextRetrievalReferences = new ContextRetrievalReferences()
 
-export { contextRetrievalReferences, ContextRetrievalReferences, type ArtifactManifestSnippet, type LogReadSnippet, type ReferencedArtifactPath, type ReferencedLogPath }
+export { type ArtifactManifestSnippet, ContextRetrievalReferences, contextRetrievalReferences, type LogReadSnippet, type ReferencedArtifactPath, type ReferencedLogPath }

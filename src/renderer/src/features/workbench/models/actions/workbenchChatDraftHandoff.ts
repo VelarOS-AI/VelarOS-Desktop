@@ -1,4 +1,5 @@
 import type { AgentDeveloperContext, AgentSurfaceId } from '@velaros/core/types'
+
 import { createLocalStorageJsonStore, type StorageLike } from '@utils/storage'
 
 export const WORKBENCH_CHAT_DRAFT_HANDOFF_STORAGE_KEY = 'velaros.workbench.chat-draft-handoff.v1'

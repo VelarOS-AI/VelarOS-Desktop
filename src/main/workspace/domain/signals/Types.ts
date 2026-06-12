@@ -2,6 +2,7 @@
 export interface WorkspaceAgentTurnHints {
   workspaceFilesystemTouchHint: Nullable<string>
   workspaceActiveEditorHint: Nullable<string>
+  workspaceCollaborationHint: Nullable<string>
 }
 
 /** 协调器使用的最小编码会话钩子，让领域层保持独立。 */

@@ -4,6 +4,7 @@
  * 依赖聊天组合器组件和草稿队列提交钩子。
  */
 import type { ChatPromptFeatureId } from '@velaros/core/types'
+
 import type { ChatComposerControl } from '@components/chat/composer/ChatComposer'
 import type { ChatInputManualTestPromptOption } from '@components/chat/composer/chatInputTypes'
 import type { ChatRuntimeState } from '@hooks/chat/runtime/models/chatTypes'
@@ -21,14 +22,8 @@ export interface ChatComposerCapabilities {
   promptFeatures: boolean
   skills: boolean
   manualTests: boolean
-  runProfile: boolean
   goalMode: boolean
-  pureChat: boolean
-  webSearch: boolean
-  workspaceSandbox: boolean
   orchestrator: boolean
-  permissions: boolean
-  autoMemory: boolean
 }
 
 /** 聊天页默认拥有全部组合器能力。 */
@@ -37,14 +32,8 @@ export const FullChatComposerCapabilities: ChatComposerCapabilities = {
   promptFeatures: true,
   skills: true,
   manualTests: true,
-  runProfile: true,
   goalMode: true,
-  pureChat: true,
-  webSearch: true,
-  workspaceSandbox: true,
   orchestrator: true,
-  permissions: true,
-  autoMemory: true,
 }
 
 export interface BuildChatPageComposerControlArgs {
@@ -94,22 +83,7 @@ export function buildChatPageComposerControl({
   stopStreaming,
   wiring,
 }: BuildChatPageComposerControlArgs): ChatComposerControl {
-  const {
-    canUseExperimentalFeatures,
-    canUseOrchestrator,
-    composerDraft,
-    composerOptions,
-    handleSend,
-    isAwaitingInput,
-    isAwaitingInteraction,
-    isPlanModePreflightPending,
-    isStreaming,
-    queuedComposerDrafts,
-    guideQueuedComposerDraft,
-    returnQueuedComposerDraftToInput,
-  } = wiring
-
-  const { draft } = composerDraft
+  const { draft } = wiring.composerDraft
 
   return {
     input: {
@@ -117,94 +91,65 @@ export function buildChatPageComposerControl({
         value: draft.input,
         selection: draft.selection,
         placeholder,
-        disabled: isAwaitingInteraction || isPlanModePreflightPending,
-        onValueChange: composerDraft.setInput,
-        onSelectionChange: composerDraft.setSelection,
-        onSend: handleSend,
+        disabled: wiring.isAwaitingInteraction || wiring.isPlanModePreflightPending,
+        onValueChange: wiring.composerDraft.setInput,
+        onSelectionChange: wiring.composerDraft.setSelection,
+        onSend: wiring.handleSend,
       },
       attachments: {
         files: draft.files,
         onFilesChange: optionalWhen(
-          capabilities.attachFiles && !(isAwaitingInput || isPlanModePreflightPending),
-          composerDraft.setFiles
+          capabilities.attachFiles && !(wiring.isAwaitingInput || wiring.isPlanModePreflightPending),
+          wiring.composerDraft.setFiles
         ),
       },
       queue: {
-        queuedDrafts: queuedComposerDrafts.drafts,
-        isQueueDraining: queuedComposerDrafts.isDraining,
-        onQueuedDraftMove: queuedComposerDrafts.moveDraft,
-        onQueuedDraftRemove: queuedComposerDrafts.removeDraft,
-        onQueuedDraftUpdate: queuedComposerDrafts.updateDraft,
-        onQueuedDraftGuide: guideQueuedComposerDraft,
-        onQueuedDraftReturnToInput: returnQueuedComposerDraftToInput,
-        onQueuedDraftRunNow: queuedComposerDrafts.runDraftNow,
+        queuedDrafts: wiring.queuedComposerDrafts.drafts,
+        isQueueDraining: wiring.queuedComposerDrafts.isDraining,
+        onQueuedDraftMove: wiring.queuedComposerDrafts.moveDraft,
+        onQueuedDraftRemove: wiring.queuedComposerDrafts.removeDraft,
+        onQueuedDraftUpdate: wiring.queuedComposerDrafts.updateDraft,
+        onQueuedDraftGuide: wiring.guideQueuedComposerDraft,
+        onQueuedDraftReturnToInput: wiring.returnQueuedComposerDraftToInput,
+        onQueuedDraftRunNow: wiring.queuedComposerDrafts.runDraftNow,
       },
       execution: {
-        ...composerOptions.execution,
-        onAutoMemoryEnabledChange: optionalWhen(
-          capabilities.autoMemory,
-          composerOptions.execution.onAutoMemoryEnabledChange
-        ),
-        onPermissionApprovalModeChange: optionalWhen(
-          capabilities.permissions,
-          composerOptions.execution.onPermissionApprovalModeChange
-        ),
+        ...wiring.composerOptions.execution,
         goalMode: draft.goalMode,
-        pureChatMode: draft.pureChatMode,
-        webSearchEnabled: draft.webSearchEnabled,
-        workspaceSandboxEnabled: draft.workspaceSandboxEnabled,
-        onGoalModeChange: optionalWhen(capabilities.goalMode, composerDraft.setGoalMode),
-        onPureChatModeChange: optionalWhen(capabilities.pureChat, composerDraft.setPureChatMode),
-        onWebSearchEnabledChange: optionalWhen(
-          capabilities.webSearch,
-          composerDraft.setWebSearchEnabled
-        ),
-        onWorkspaceSandboxEnabledChange: optionalWhen(
-          capabilities.workspaceSandbox,
-          composerDraft.setWorkspaceSandboxEnabled
-        ),
+        onGoalModeChange: optionalWhen(capabilities.goalMode, wiring.composerDraft.setGoalMode),
       },
       orchestrator: {
         orchestratorMode: draft.orchestratorMode,
-        canUseExperimentalFeatures,
-        canUseOrchestrator,
+        canUseExperimentalFeatures: wiring.canUseExperimentalFeatures,
+        canUseOrchestrator: wiring.canUseOrchestrator,
         onOrchestratorModeChange: optionalWhen(
           capabilities.orchestrator,
-          composerDraft.setOrchestratorMode
+          wiring.composerDraft.setOrchestratorMode
         ),
       },
-      runProfile: optionalWhen(capabilities.runProfile, {
-        runProfile: draft.runProfile,
-        onRunProfileChange: composerDraft.setRunProfile,
-      }),
       features: {
-        browserControlMode: draft.browserControlMode,
         browserElementSelections: draft.browserElementSelections,
         lockedPromptFeatures,
         promptFeatures: draft.promptFeatures,
-        availableSkills: composerOptions.availableSkillOptions,
+        availableSkills: wiring.composerOptions.availableSkillOptions,
         selectedSkillIds: draft.selectedSkillIds,
         manualTestPrompts: optionalWhen(capabilities.manualTests, manualTestPrompts),
-        onBrowserControlModeChange: optionalWhen(
-          capabilities.promptFeatures,
-          composerDraft.setBrowserControlMode
-        ),
-        onRemoveBrowserElementSelection: composerDraft.removeBrowserElementSelection,
+        onRemoveBrowserElementSelection: wiring.composerDraft.removeBrowserElementSelection,
         onPromptFeaturesChange: optionalWhen(
           capabilities.promptFeatures,
-          composerDraft.setPromptFeatures
+          wiring.composerDraft.setPromptFeatures
         ),
         onSelectedSkillIdsChange: optionalWhen(
           capabilities.skills,
-          composerDraft.setSelectedSkillIds
+          wiring.composerDraft.setSelectedSkillIds
         ),
       },
       streaming: {
-        isStreaming,
-        canStop: resolveChatPageComposerCanStopRun({ isStreaming, runtime }),
+        isStreaming: wiring.isStreaming,
+        canStop: resolveChatPageComposerCanStopRun({ isStreaming: wiring.isStreaming, runtime }),
         onStop: stopStreaming,
       },
     },
-    modelSelector: composerOptions.modelSelector,
+    modelSelector: wiring.composerOptions.modelSelector,
   }
 }

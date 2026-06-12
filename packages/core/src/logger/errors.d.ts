@@ -1,4 +1,5 @@
 import { AppError, type ErrorCode } from '../error.js';
+
 import type { LogContext, LogErrorOptions } from './types.js';
 export declare class LogError extends AppError {
     readonly scope: string;

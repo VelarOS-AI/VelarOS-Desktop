@@ -1,4 +1,3 @@
-import { useMemo } from 'react'
 import { ArrowClockwiseIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
@@ -8,8 +7,7 @@ import { SettingsSection } from '@velaros/ui/product/layout/Settings'
 import { SettingsSectionSearchPopover } from '@components/settings/shared/SettingsSectionSearchPopover'
 import { useMemorySectionSearchPopover } from '@hooks/settings/memory/useMemorySectionSearchPopover'
 import { useMemorySettings } from '@hooks/settings/memory/useMemorySettings'
-import { MemoryGraph } from '@/features/memory/graph'
-import type { MemoryGraphMemoryActions } from '@/features/memory/graph/memoryGraphMemoryActions'
+import { MemoryGraph, type MemoryGraphMemoryActions } from '@/features/memory/graph'
 import { useI18n } from '@/i18n'
 
 import { MemoryDeleteDialog } from './MemoryDeleteDialog'
@@ -24,16 +22,13 @@ function MemorySettingsPanelBody({ vm }: { vm: MemorySettingsViewModel }): React
   const { overview, detail, dialog, actions, inspectOpen } = vm
   const graphMemories = vm.records.memories
 
-  const memoryActions = useMemo<MemoryGraphMemoryActions>(
-    () => ({
-      submitting: overview.submitting,
-      onToggleArchive: (memory) => {
-        void actions.toggleArchive(memory).then(() => vm.refresh())
-      },
-      onDelete: actions.requestDelete,
-    }),
-    [actions, overview.submitting, vm]
-  )
+  const memoryActions: MemoryGraphMemoryActions = {
+    submitting: overview.submitting,
+    onToggleArchive: (memory) => {
+      void actions.toggleArchive(memory).then(() => vm.refresh())
+    },
+    onDelete: actions.requestDelete,
+  }
 
   return (
     <>

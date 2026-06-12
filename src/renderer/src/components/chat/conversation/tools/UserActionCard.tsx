@@ -1,11 +1,3 @@
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { Label } from '@velaros/ui/primitives/display/Label'
-import { Checkbox } from '@velaros/ui/primitives/forms/Checkbox'
-import { Input } from '@velaros/ui/primitives/forms/Input'
-import { Radio, RadioGroup } from '@velaros/ui/primitives/forms/RadioGroup'
-import { Select } from '@velaros/ui/primitives/forms/Select'
-import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
-import { ActionCard, ActionCardIconButton } from '@velaros/ui/product/layout/ActionCard'
 import { type ReactElement, useMemo } from 'react'
 import {
   ArrowSquareOutIcon,
@@ -29,19 +21,28 @@ import type {
   UserActionForm,
   UserActionFormField,
 } from '@velaros/core/types'
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { Label } from '@velaros/ui/primitives/display/Label'
+import { Checkbox } from '@velaros/ui/primitives/forms/Checkbox'
+import { Input } from '@velaros/ui/primitives/forms/Input'
+import { Radio, RadioGroup } from '@velaros/ui/primitives/forms/RadioGroup'
+import { Select } from '@velaros/ui/primitives/forms/Select'
+import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
+import { ActionCard, ActionCardIconButton } from '@velaros/ui/product/layout/ActionCard'
+
 import {
   fieldHtmlId,
+  type FormDraftValue,
+  type FormDraftValues,
+  type FormErrors,
   getDefaultActionIcon,
   getTextActionLabel,
   selectCardTone,
   shouldRenderTextAction,
-  type FormDraftValue,
-  type FormDraftValues,
-  type FormErrors,
 } from '@hooks/chat/messages/userActionCardViewModel.pure'
 import {
-  useUserActionCardViewModel,
   type UserActionResolution,
+  useUserActionCardViewModel,
 } from '@hooks/chat/messages/useUserActionCardViewModel'
 import { shouldForceDisableConsumedUserActionCard } from '@utils/chat/userActionCard.utils'
 import {
@@ -380,8 +381,7 @@ export function UserActionCard({
                     : action.label
                 const buttonDisabled = viewModel.isActionButtonDisabled(entry)
 
-                if (shouldRenderTextAction(action)) {
-                  return (
+                if (shouldRenderTextAction(action)) return (
                     <Button
                       key={entry.key}
                       size="sm"
@@ -393,7 +393,6 @@ export function UserActionCard({
                       {label}
                     </Button>
                   )
-                }
 
                 return (
                   <ActionCardIconButton

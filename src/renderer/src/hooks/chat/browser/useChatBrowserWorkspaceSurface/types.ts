@@ -2,6 +2,7 @@ import type {
   BrowserNavigationHistoryEntry,
   BrowserSiteContext,
 } from '@velaros/core/types'
+
 import type { BrowserPageStageController } from '@hooks/chat/browser/useBrowserPageStage'
 
 export interface UseChatBrowserWorkspaceSurfaceOptions {

@@ -27,14 +27,12 @@ function previewActionForOperation(
 }
 
 function readTargetHints(operation: BrowserRecipeStepOperation, stepId: string) {
-  if (operation.kind !== 'target_action') {
-    return {
+  if (operation.kind !== 'target_action') return {
       targetCss: null,
       targetRole: null,
       targetText: null,
       selectorDesc: stepId,
     }
-  }
 
   const target = operation.action.target
   const targetCss = target?.css ?? null
@@ -53,9 +51,7 @@ function isOperationMiss(operation: BrowserRecipeStepOperation, result: unknown)
   if (!result || typeof result !== 'object') return false
 
   const record = result as Record<string, unknown>
-  if (operation.kind === 'target_action' || operation.kind === 'wait_for_selector') {
-    return record.matched === false
-  }
+  if (operation.kind === 'target_action' || operation.kind === 'wait_for_selector') return record.matched === false
 
   return false
 }
@@ -70,14 +66,12 @@ async function executeRecipeStepOperation(
       return performTargetActionWithRecovery(operation.action, ctx)
     case 'inspect_page': {
       const inspection = await ctx.browser.inspectPage({ maxTextChars: 20_000 })
-      if (stepKind === 'extract_links') {
-        return {
+      if (stepKind === 'extract_links') return {
           url: inspection.url,
           title: inspection.title,
           links: inspection.links,
           capturedAt: inspection.capturedAt,
         }
-      }
 
       return inspection
     }

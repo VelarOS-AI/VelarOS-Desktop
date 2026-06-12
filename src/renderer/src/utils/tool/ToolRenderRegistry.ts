@@ -11,7 +11,7 @@ import type { ToolCallBlock } from '@velaros/core/types'
  *
  * 使用方式：
  *   // 在 tool-render registration 文件中声明
- *   defineToolRenderRegistration({ toolNames: ['run_command'], component: CommandToolRender })
+ *   defineToolRenderRegistration({ toolNames: ['bash'], component: CommandToolRender })
  *
  *   // 在 MessageBubble 中消费
  *   const Component = ToolRenderRegistry.get(block.toolName)

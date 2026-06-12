@@ -1,4 +1,9 @@
-import { TypeGuards } from '../typeGuards.js'
+import {
+  TypeGuards,
+  type VelarosRuntimeTypeGuardName,
+  VelarosRuntimeTypeGuardNames,
+  VelarosTypeGuardName,
+} from '../typeGuards.js'
 
 /**
  * 条件为真时返回 `value`，否则返回 `undefined` 或显式 fallback。
@@ -62,9 +67,18 @@ const OptionalWhenTypeGuardFunctions = new Set<Function>([
   TypeGuards.isArray,
   TypeGuards.isNonEmptyArray,
 ])
+const OptionalWhenTypeGuardNames = new Set<VelarosRuntimeTypeGuardName>(
+  VelarosRuntimeTypeGuardNames,
+)
 
 function isOptionalWhenTypeGuard<T>(value: unknown): value is OptionalWhenTypeGuard<T> {
-  return typeof value === 'function' && OptionalWhenTypeGuardFunctions.has(value)
+  if (typeof value !== 'function') return false
+  if (OptionalWhenTypeGuardFunctions.has(value)) return true
+  const typeGuardName = (value as { [VelarosTypeGuardName]?: unknown })[VelarosTypeGuardName]
+  return (
+    typeof typeGuardName === 'string' &&
+    OptionalWhenTypeGuardNames.has(typeGuardName as VelarosRuntimeTypeGuardName)
+  )
 }
 
 function describeOptionalWhenFunction(value: Function): string {

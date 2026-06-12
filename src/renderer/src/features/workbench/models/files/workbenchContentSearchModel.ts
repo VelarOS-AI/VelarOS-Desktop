@@ -1,4 +1,5 @@
 import type { WorkbenchIndexedTextFile } from '@velaros/core/types'
+
 import type { WorkbenchOpenEditorTab } from '@/features/workbench/types/workbenchTypes'
 
 export interface WorkbenchContentSearchMatch {

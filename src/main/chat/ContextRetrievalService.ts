@@ -11,6 +11,7 @@ import type {
   ChatContextSearchTerminalOutputItem,
   ChatContextSearchTerminalOutputRequest,
   ChatContextSearchTerminalOutputResult,
+  SessionLineageContext,
 } from '@velaros/core/types'
 
 import {
@@ -22,24 +23,24 @@ import {
 import type { ChatPayloadStore } from '../storage/chat/PayloadStore'
 import type { ChatStateStore } from '../storage/chat/StateStore'
 
+import {
+  ContextRetrievalBoundedCounter,
+  ContextRetrievalBoundedRecentMap,
+} from './contextRetrieval/BoundedRecentMap'
 import { ContextRetrievalIndexBuilder } from './contextRetrieval/IndexBuilder'
 import { ContextRetrievalPayloadReader } from './contextRetrieval/PayloadReader'
 import {
   ContextRetrievalQueryTraceStore,
   type ContextRetrievalQueryTraceStoreOptions,
 } from './contextRetrieval/QueryTraceStore'
-import { chatSearchRanking } from './search/Ranking'
 import { ContextRetrievalReferenceReader } from './contextRetrieval/ReferenceReader'
 import {
   contextRetrievalReferences,
   type LogReadSnippet,
   type ReferencedLogPath,
 } from './contextRetrieval/References'
+import { chatSearchRanking } from './search/Ranking'
 import { chatSearchText } from './search/Text'
-import {
-  ContextRetrievalBoundedCounter,
-  ContextRetrievalBoundedRecentMap,
-} from './contextRetrieval/BoundedRecentMap'
 
 const DefaultRetrievalCountEntryLimit = 4_096
 const DefaultIndexBuildTelemetrySessionLimit = 512
@@ -157,7 +158,11 @@ class ChatContextRetrievalService {
   ): Promise<ChatContextRetrievedPayload> {
     const sessionId = request.sessionId.trim()
     const handleId = request.handleId.trim()
-    const retrievalScopeId = request.retrievalScopeId?.trim() || sessionId
+    const retrievalScopeId = this.resolveRetrievalScopeId(
+      sessionId,
+      request.retrievalScopeId,
+      request.sessionLineage
+    )
     const maxChars = chatSearchText.clampMaxChars(request.maxChars)
     const countKey = `${sessionId}:${retrievalScopeId}:${handleId}`
     const retrievalCount = this.retrievalCounts.increment(countKey)
@@ -210,7 +215,11 @@ class ChatContextRetrievalService {
   ): Promise<ChatContextSearchConversationHistoryResult> {
     const sessionId = request.sessionId.trim()
     const query = request.query.trim()
-    const retrievalScopeId = request.retrievalScopeId?.trim() || sessionId
+    const retrievalScopeId = this.resolveRetrievalScopeId(
+      sessionId,
+      request.retrievalScopeId,
+      request.sessionLineage
+    )
     const maxResults = chatSearchText.clampMaxResults(request.maxResults)
     const maxChars = chatSearchText.clampMaxChars(request.maxChars)
     const terms = chatSearchRanking.normalizeSearchTerms(query)
@@ -304,7 +313,11 @@ class ChatContextRetrievalService {
   ): Promise<ChatContextReadEvidenceResult> {
     const sessionId = request.sessionId.trim()
     const evidenceId = request.evidenceId.trim()
-    const retrievalScopeId = request.retrievalScopeId?.trim() || sessionId
+    const retrievalScopeId = this.resolveRetrievalScopeId(
+      sessionId,
+      request.retrievalScopeId,
+      request.sessionLineage
+    )
     const maxChars = chatSearchText.clampMaxChars(request.maxChars)
     const countKey = `${sessionId}:${retrievalScopeId}:evidence:${evidenceId}`
     const retrievalCount = this.retrievalCounts.increment(countKey)
@@ -366,6 +379,7 @@ class ChatContextRetrievalService {
       sessionId: request.sessionId,
       handleId: payloadRef || `tool:${toolCallId ?? ''}`,
       retrievalScopeId: request.retrievalScopeId,
+      sessionLineage: request.sessionLineage,
       reason: request.reason ?? '读取指定已保存工具 payload',
       maxChars: request.maxChars,
     })
@@ -387,7 +401,11 @@ class ChatContextRetrievalService {
   ): Promise<ChatContextSearchTerminalOutputResult> {
     const sessionId = request.sessionId.trim()
     const query = request.query.trim()
-    const retrievalScopeId = request.retrievalScopeId?.trim() || sessionId
+    const retrievalScopeId = this.resolveRetrievalScopeId(
+      sessionId,
+      request.retrievalScopeId,
+      request.sessionLineage
+    )
     const terms = chatSearchRanking.normalizeSearchTerms(query)
     const queryRegistration = this.queryTraceStore.register({
       sessionId,
@@ -574,9 +592,7 @@ class ChatContextRetrievalService {
 
     return candidates
       .sort((left, right) => {
-        if (right.ranking.score !== left.ranking.score) {
-          return right.ranking.score - left.ranking.score
-        }
+        if (right.ranking.score !== left.ranking.score) return right.ranking.score - left.ranking.score
         return left.toolPayload.handleId.localeCompare(right.toolPayload.handleId)
       })
       .slice(0, this.terminalOutputPayloadCandidateLimit)
@@ -611,6 +627,41 @@ class ChatContextRetrievalService {
         }
       })
       .filter((snippet): snippet is LogReadSnippet => isNotNull(snippet))
+  }
+
+  private resolveRetrievalScopeId(
+    sessionId: string,
+    retrievalScopeId: LooseOptional<string>,
+    lineage: LooseOptional<SessionLineageContext>
+  ): string {
+    const baseScope = retrievalScopeId?.trim() || sessionId
+    const lineageScope = this.buildLineageScopeKey(sessionId, lineage)
+    return lineageScope ? `${baseScope}:${lineageScope}` : baseScope
+  }
+
+  private buildLineageScopeKey(
+    sessionId: string,
+    lineage: LooseOptional<SessionLineageContext>
+  ): Nullable<string> {
+    const lineageSessionId = lineage?.sessionId?.trim()
+    if (!lineage || !lineageSessionId || lineageSessionId !== sessionId) return null
+
+    const branchId = lineage.activeBranchId?.trim() || 'branch:unknown'
+    const checkpointId = lineage.activeCheckpointId?.trim() || 'head'
+    const cutoffTimestamp = numberOrNull(lineage.cutoffTimestamp)
+    const cutoff = isPositiveNumber(cutoffTimestamp) ? String(cutoffTimestamp) : 'none'
+    const visibleBranchKey = (lineage.visibleBranchIds ?? [])
+      .map((branchId) => branchId.trim())
+      .filter((branchId) => !branchId.isBlank)
+      .unique()
+      .join(',')
+
+    return [
+      `branch=${branchId}`,
+      `checkpoint=${checkpointId}`,
+      `cutoff=${cutoff}`,
+      `visible=${visibleBranchKey}`,
+    ].join('|')
   }
 
   private normalizeLimit(value: LooseOptional<number>, fallback: number): number {

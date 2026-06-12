@@ -350,14 +350,12 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.System_RestoreWorkspaceCheckpoint, request),
     deleteWorkspaceCheckpoint: (request) =>
       invokeIpc(IpcChannel.System_DeleteWorkspaceCheckpoint, request),
-    ensureSessionBranchWorktree: (request) =>
-      invokeIpc(IpcChannel.System_EnsureSessionBranchWorktree, request),
-    removeSessionBranchWorktree: (request) =>
-      invokeIpc(IpcChannel.System_RemoveSessionBranchWorktree, request),
     getWorkspaceGitSummary: (sessionId) =>
       invokeIpc(IpcChannel.System_GetWorkspaceGitSummary, { sessionId }),
     getWorkspaceGitSummaries: (sessionId) =>
       invokeIpc(IpcChannel.System_GetWorkspaceGitSummaries, { sessionId }),
+    getWorkspaceGitLineStats: (sessionId) =>
+      invokeIpc(IpcChannel.System_GetWorkspaceGitLineStats, { sessionId }),
     getWorkspaceGitSummaryAtPath: (sessionId, rootPath) =>
       invokeIpc(IpcChannel.System_GetWorkspaceGitSummaryAtPath, {
         sessionId,

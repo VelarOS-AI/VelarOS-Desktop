@@ -1,5 +1,6 @@
 import { DefaultRendererPreferences } from '@velaros/core/constants/config'
 import type { AppLocale, RendererPreferences } from '@velaros/core/types'
+
 import { createLocalStorageJsonStore, type StorageLike } from '@utils/storage'
 
 export const RENDERER_PREFERENCES_STORAGE_KEY = 'renderer-preferences'

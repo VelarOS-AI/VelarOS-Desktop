@@ -89,9 +89,9 @@ The landed slices provide the view contract and the first runtime signals:
 - `ChatSessionContextView.evidenceLedger` carries retained evidence metadata alongside the compacted model view.
 - The compaction view injects a bounded `[置顶执行证据]` block so critical current-run snippets stay inline after old turns are summarized.
 - `ContextRetrievalPlanner` emits bounded dynamic retrieval handles and injects `[动态检索句柄]`.
-- `search_conversation_history`, `read_evidence`, `read_tool_payload`, and `search_terminal_output` expose first-class Context Retrieval Index entry points.
+- `recall_context` exposes the single model-facing Context Retrieval entry point for history search, evidence, saved tool payloads, terminal logs, and compacted context handles.
 - `ContextRetrievalIndexFileStore` persists a per-session retrieval shard and validates it with source file mtimes before ranking.
-- `retrieve_chat_context` remains as a compatibility handle reader, with repeated-handle warnings.
+- Repeated handle, evidence, payload, or equivalent query retrieval is warned within the current execution scope.
 - Retrieved tool payloads automatically expand internal `run_command` log references when the output was truncated.
 - `ChatSessionContextView.debugTrace` records why the session view estimated, summarized, pinned, exposed handles, and persisted.
 - The context usage tooltip shows state, threshold, token pressure, cost source/confidence, and the latest Context OS view summary.
@@ -157,15 +157,13 @@ Dynamic retrieval uses handles instead of eager history replay:
 - `message:<index>` retrieves a saved historical message.
 - `tool:<toolCallId>` retrieves a saved tool payload from the session workspace payload store.
 - The compacted model view only includes a bounded handle index, not the full historical payload.
-- `search_conversation_history` searches visible historical messages and returns message handles.
-- `read_evidence` reads Context OS evidence records and warns when stale evidence requires a workspace reread.
-- `read_tool_payload` reads a saved tool payload by `toolCallId`.
-- `search_terminal_output` searches safe internal terminal log references discovered in saved tool payloads.
+- `recall_context({ query, kind })` searches visible historical messages and safe internal terminal log references.
+- `recall_context({ ref, refKind, reason })` reads evidence records, saved tool payloads, payload refs, or compacted context handles through one schema.
 - Conversation, evidence, and terminal-log search rank from a persisted per-session retrieval shard. The shard is invalidated when the session state or workspace payload file mtime changes, then rebuilt from source data.
 - The retrieval index store exposes diagnostics for shard freshness, source mtimes, entry counts, log/artifact reference counts, and stale reasons.
 - Search results include baseline ranking signals: term coverage, exact phrase, path overlap, symbol overlap, error fingerprints, plan links, and recency.
 - Search results include query traces with normalized query, scope id, repeated count, candidate count, returned handles, top score, and match reasons.
-- These retrieval tools are in the default `general` tool category, so the model can call them without enabling a separate capability.
+- This retrieval tool is in the default `general` tool category, so the model can call it without enabling a separate capability.
 - Repeated retrieval of the same handle or same normalized search query is flagged within the current execution scope to break reread loops without polluting later turns.
 - If a retrieved tool payload contains an internal command `logPath`, the service reads a bounded text sample from that log and includes it inline.
 - If a retrieved tool payload contains a `.velaros/artifacts` path, the service returns a bounded artifact manifest and short text preview when safe.

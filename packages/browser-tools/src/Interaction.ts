@@ -1,9 +1,9 @@
 import { z } from 'zod'
 
+import { isPresent } from '@velaros/core'
 import type {
   BrowserPageNavigationOptions,
 } from '@velaros/core/types'
-import { isPresent } from '@velaros/core'
 import {
   renderParameterDescription as parameterDescription,
 } from '@velaros/core/utils/ToolDescription'

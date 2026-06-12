@@ -3,9 +3,11 @@ import { memo, type ReactElement } from 'react'
 import type {
   ChatMessage,
   ChatProviderId,
+  SessionLineageContext,
   UserActionCardResult,
   WorkspaceRootEntry,
 } from '@velaros/core/types'
+
 import { AssistantMessageBubble } from '@components/chat/conversation/bubbles/AssistantMessageBubble'
 import { UserMessageBubble } from '@components/chat/conversation/bubbles/UserMessageBubble'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
@@ -28,6 +30,7 @@ interface MessageBubbleProps {
   browserScreenshotDisplayMode?: BrowserScreenshotDisplayMode
   message: ChatMessage
   sessionId: string
+  sessionLineage?: LooseOptional<SessionLineageContext>
   questionMessage?: LooseOptional<ChatMessage>
   isGuidedInput?: boolean
   isStreaming?: boolean
@@ -53,6 +56,7 @@ interface MessageBubbleProps {
   }>
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
+  onOpenWorkspacePath?: (path: string) => void | Promise<void>
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
   onCreateBranch?: (messageId: string, name: string) => void | Promise<void>
   activeUserActionCardIds?: readonly string[]
@@ -109,6 +113,7 @@ function MessageBubbleInner(props: MessageBubbleProps): Nullable<ReactElement> {
       message={props.message}
       browserScreenshotDisplayMode={props.browserScreenshotDisplayMode}
       sessionId={props.sessionId}
+      sessionLineage={props.sessionLineage}
       questionMessage={props.questionMessage}
       isStreaming={props.isStreaming}
       runMarker={props.runMarker}
@@ -125,6 +130,7 @@ function MessageBubbleInner(props: MessageBubbleProps): Nullable<ReactElement> {
       goalCompletionSummary={props.goalCompletionSummary}
       onOpenBrowserLink={props.onOpenBrowserLink}
       onOpenFileChange={props.onOpenFileChange}
+      onOpenWorkspacePath={props.onOpenWorkspacePath}
       onReviewFileChanges={props.onReviewFileChanges}
       onCreateBranch={
         props.onCreateBranch ? (name) => props.onCreateBranch?.(props.message.id, name) : undefined
@@ -161,6 +167,7 @@ function areMessageBubblePropsEqual(
     prev.getDvdAction === next.getDvdAction &&
     prev.onOpenBrowserLink === next.onOpenBrowserLink &&
     prev.onOpenFileChange === next.onOpenFileChange &&
+    prev.onOpenWorkspacePath === next.onOpenWorkspacePath &&
     prev.onReviewFileChanges === next.onReviewFileChanges &&
     prev.onCreateBranch === next.onCreateBranch &&
     prev.onRewindToMessage === next.onRewindToMessage &&

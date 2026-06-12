@@ -99,6 +99,7 @@ const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
   'src/main/config/Store.ts',
   'src/main/system/service/SystemService.ts',
   'src/main/tools/collections/builtin/WaitForObservation.ts',
+  'src/main/tools/collections/builtin/WaitForObservationObservers.ts',
   'src/main/tools/collections/builtin/WaitForObservation.tool.ts',
   'src/main/tools/collections/richOutput/Artifacts.ts',
   'src/main/tools/collections/richOutput/Artifacts.tool.ts',

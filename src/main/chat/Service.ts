@@ -1,17 +1,9 @@
-import { BrowserWindow } from 'electron'
+import { type BrowserWindow } from 'electron'
 
 import { chatStreamProtocol } from '@velaros/core/chat-stream'
 import { resolveThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
-import { TimerScope } from '@velaros/core/utils/TimerScope'
-import {
-  AgentModelResolver,
-  ModelRequestService,
-  type ModelRequestLanguageModel,
-  type ModelRequestStreamText,
-} from '@velaros/model-runtime'
-
-import { AppError } from '@velaros/core/error'
 import type { SerializedError } from '@velaros/core/error'
+import { AppError } from '@velaros/core/error'
 import type {
   ActiveContextArtifact,
   ActiveContextGovernanceApplyResult,
@@ -37,29 +29,34 @@ import type {
   ChatSessionSearchRequest,
   ChatSessionSearchResponse,
   ChatSessionStateDiskEntry,
-  ChatStartupSessionStateResponse,
   ChatSessionWorkspacePayloadSnapshot,
+  ChatStartupSessionStateResponse,
   ChatTranslateThinkingRequest,
   ChatTranslateThinkingResponse,
-  ExecutionHasPendingInteractionRequest,
-  ExecutionHasPendingInteractionResult,
   ExecutionAbortSubAgentWorkerRequest,
   ExecutionAbortSubAgentWorkerResult,
-  ExecutionRelaySubAgentGuidanceRequest,
-  ExecutionRelaySubAgentGuidanceResult,
+  ExecutionHasPendingInteractionRequest,
+  ExecutionHasPendingInteractionResult,
   ExecutionProvideGuidanceRequest,
   ExecutionProvideInputRequest,
+  ExecutionRelaySubAgentGuidanceRequest,
+  ExecutionRelaySubAgentGuidanceResult,
   ExecutionResolveConfirmationRequest,
 } from '@velaros/core/types'
-import { ChatRuntimeEvents } from '@velaros/core/types'
 import type { ChatStreamSnapshotRequest } from '@velaros/core/types'
-
+import { ChatRuntimeEvents } from '@velaros/core/types'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
 import { IpcChannel } from '@velaros/ipc'
-
-import { typedIpc } from '../ipc/TypedIpc'
+import {
+  AgentModelResolver,
+  type ModelRequestLanguageModel,
+  ModelRequestService,
+  type ModelRequestStreamText,
+} from '@velaros/model-runtime'
 
 import type { ConfigService } from '../config/Service'
 import { type ExecutionService } from '../execution/domain/ExecutionService'
+import { typedIpc } from '../ipc/TypedIpc'
 import { resolveExecutionChatConfig } from '../model/ExecutionChatConfig'
 import type { ActiveContextStore } from '../storage/chat/ActiveContextStore'
 import { executionDvdStore } from '../storage/chat/ExecutionDvdStore'

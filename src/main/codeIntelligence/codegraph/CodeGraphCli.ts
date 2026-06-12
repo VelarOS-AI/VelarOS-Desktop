@@ -1,8 +1,8 @@
 import { resolve } from 'node:path'
 
-import type { CodeGraphLaunchSpec } from './CodeGraphBinaryResolver'
 import { codeIntelligenceError } from '../errors'
 
+import type { CodeGraphLaunchSpec } from './CodeGraphBinaryResolver'
 import { AsyncSemaphore } from './concurrency'
 import {
   parseCalleesUsages,

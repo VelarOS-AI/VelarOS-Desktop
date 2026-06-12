@@ -1,4 +1,5 @@
 import type { SystemWorkspaceGitSummary } from '@velaros/core/types'
+
 import type { WorkbenchGitChangeItem } from '@/features/workbench/models/git/workbenchGitModel'
 
 /** 提交与变更工具窗口共享的版本控制会话快照和刷新接线。 */

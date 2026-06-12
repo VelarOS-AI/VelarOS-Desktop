@@ -46,6 +46,7 @@ import type {
   SubAgentToolCategoryRequestResult,
   ToolContext,
 } from '../tools/ToolTypes'
+import type { WorkspaceCollaborationCoordinator } from '../workspace/collaboration'
 import type { WorkspaceSandbox, WorkspaceWritebackInput } from '../workspace/sandbox'
 
 import type { AgentRunner } from './AgentRunner'
@@ -184,7 +185,8 @@ class SubAgentDispatcher {
     private readonly modelRouter: TeamModelRouter,
     private readonly writeLeaseCoordinator: WriteLeaseCoordinator,
     private readonly configService: ConfigService,
-    private readonly guidanceRelayRegistry: SubAgentGuidanceRelayRegistry
+    private readonly guidanceRelayRegistry: SubAgentGuidanceRelayRegistry,
+    private readonly workspaceCollaborationCoordinator?: WorkspaceCollaborationCoordinator
   ) {}
 
   public bindAgentRunner(agentRunner: AgentRunner): void {
@@ -220,9 +222,7 @@ class SubAgentDispatcher {
     const dispatchMode = request.input.mode ?? 'sync'
     const requestedThreadId = request.input.threadId?.trim()
 
-    if (requestedThreadId && request.input.interrupt) {
-      return this.handleInterruptDispatch(request, executionKey, requestedThreadId, dispatchMode)
-    }
+    if (requestedThreadId && request.input.interrupt) return this.handleInterruptDispatch(request, executionKey, requestedThreadId, dispatchMode)
 
     const existingSession = requestedThreadId
       ? this.sessionStore.getSession(requestedThreadId)
@@ -287,26 +287,22 @@ class SubAgentDispatcher {
 
     if (!isResume) {
       progressEvaluation = this.progressLedger.evaluate(executionKey, signature)
-      if (progressEvaluation.kind === 'hard-stop') {
-        return this.formatTaskResult(
+      if (progressEvaluation.kind === 'hard-stop') return this.formatTaskResult(
           buildSubAgentTaskResult({
             threadId: requestedThreadId ?? `subagent:${randomUUID()}`,
             text: `已跳过本次子智能体派发：${progressEvaluation.note}`,
             status: 'failed',
           })
         )
-      }
 
       const used = this.dispatchCountByExecution.get(executionKey) ?? 0
-      if (used >= DefaultMaxSubAgentsPerExecution) {
-        return this.formatTaskResult(
+      if (used >= DefaultMaxSubAgentsPerExecution) return this.formatTaskResult(
           buildSubAgentTaskResult({
             threadId: requestedThreadId ?? `subagent:${randomUUID()}`,
             text: `本次执行已达到子智能体派发上限（${DefaultMaxSubAgentsPerExecution}）。请直接完成剩余工作或合并任务。`,
             status: 'failed',
           })
         )
-      }
       this.dispatchCountByExecution.set(executionKey, used + 1)
     }
 
@@ -591,7 +587,7 @@ class SubAgentDispatcher {
     request: SubAgentDispatchRequest,
     executionKey: string,
     threadId: string,
-    dispatchMode: 'sync' | 'async'
+    _dispatchMode: 'sync' | 'async'
   ): string {
     const aborted = this.abortWorker(executionKey, threadId, 'Sub-agent interrupted via dispatch_agent')
     const session = this.sessionStore.getSession(threadId)
@@ -634,15 +630,13 @@ class SubAgentDispatcher {
       )
     }
 
-    if (session.status === 'running' || session.status === 'pending') {
-      return this.formatTaskResult(
+    if (session.status === 'running' || session.status === 'pending') return this.formatTaskResult(
         buildSubAgentTaskResult({
           threadId,
           text: '子智能体正在启动或运行中，请稍后或通过 relay 追加指令。',
           status: 'running',
         })
       )
-    }
 
     return null
   }
@@ -770,7 +764,6 @@ class SubAgentDispatcher {
   ): Promise<Nullable<string>> {
     if (isResume) return null
     if (!typeConfig.writeScope) return null
-    if (request.config.permissionApprovalMode === 'full-access') return null
 
     const execution = request.parentCtx.execution
     if (!execution) return '未获授权：主智能体当前没有用户确认通道，无法派发可写子智能体。'
@@ -859,33 +852,79 @@ class SubAgentDispatcher {
       title
     )
     try {
-      const rawText = await this.executeWithRoute({
-        request,
-        parentCtx: sandboxScope.parentCtx,
-        typeConfig,
-        workerEvents,
-        title,
-        threadId,
-        instruction,
-        toolCategories,
+      const rawText = await this.runWithOptionalCollaborationLease(
         workspaceRoot,
-        route,
+        typeConfig,
+        threadId,
+        title,
         resolvedModel,
-        dispatchMode,
-        softDeadlineAt,
-        initialHistory,
-        onHistoryUpdate: (history) => this.sessionStore.setHistory(threadId, history),
-        workerAbortSignal: relayHandle?.abortSignal,
-        consumeRelayedGuidance: relayHandle?.consumeRelayedGuidance,
-      })
-      if (sandboxScope.isolatedSandbox) {
-        await this.writeBackIsolatedSandbox(sandboxScope.parentCtx, sandboxScope.isolatedSandbox)
-      }
+        async () => {
+          const text = await this.executeWithRoute({
+            request,
+            parentCtx: sandboxScope.parentCtx,
+            typeConfig,
+            workerEvents,
+            title,
+            threadId,
+            instruction,
+            toolCategories,
+            workspaceRoot,
+            route,
+            resolvedModel,
+            dispatchMode,
+            softDeadlineAt,
+            initialHistory,
+            onHistoryUpdate: (history) => this.sessionStore.setHistory(threadId, history),
+            workerAbortSignal: relayHandle?.abortSignal,
+            consumeRelayedGuidance: relayHandle?.consumeRelayedGuidance,
+          })
+          if (sandboxScope.isolatedSandbox) {
+            await this.writeBackIsolatedSandbox(sandboxScope.parentCtx, sandboxScope.isolatedSandbox)
+          }
+          return text
+        }
+      )
       return rawText.trim() || '子智能体已完成，但没有返回文本。'
     } finally {
       if (sandboxScope.isolatedSandbox) {
         await sandboxScope.parentCtx.workspaceSandbox?.cleanupSandbox(sandboxScope.isolatedSandbox)
       }
+    }
+  }
+
+  private async runWithOptionalCollaborationLease<T>(
+    workspaceRoot: Nullable<string>,
+    typeConfig: ResolvedSubAgentTypeConfig,
+    threadId: string,
+    title: string,
+    resolvedModel: Nullable<string>,
+    action: () => Promise<T>
+  ): Promise<T> {
+    if (!this.workspaceCollaborationCoordinator || !workspaceRoot || !typeConfig.writeScope) return action()
+
+    const actor = this.workspaceCollaborationCoordinator.registerActor({
+      actorId: `sub-agent:${threadId}`,
+      kind: 'sub-agent',
+      rootPath: workspaceRoot,
+      threadId,
+      model: resolvedModel,
+      role: typeConfig.subagentType,
+      status: 'mutating',
+      summary: title,
+    })
+
+    try {
+      return await this.workspaceCollaborationCoordinator.withLease(
+        {
+          actorId: actor.actorId,
+          rootPath: workspaceRoot,
+          resourceKind: 'workspace-mutate',
+          operation: `sub-agent ${typeConfig.subagentType}: ${title}`,
+        },
+        action
+      )
+    } finally {
+      actor.complete()
     }
   }
 
@@ -1017,6 +1056,9 @@ class SubAgentDispatcher {
         this.getAgentRunner().query(args.instruction, effectiveParentCtx, {
           roleId: args.typeConfig.roleId,
           toolCategories: args.toolCategories,
+          allowedTools: args.typeConfig.toolNames.length
+            ? [...args.typeConfig.toolNames]
+            : undefined,
           requestToolCategories: (categories, reason) =>
             this.requestToolCategoriesForSubAgent(args.request, categories, reason),
           runtimeOverride: route.runtimeOverride,
@@ -1236,7 +1278,7 @@ class SubAgentDispatcher {
       toNullable(typeConfig.promptAppend),
       toNullable(priorFindingsBriefing),
       `任务：\n${input.prompt.trim()}`,
-      '缺一类工具或多个相关工具时先用 tool_request 或 tool_batch；只缺单个窄工具时用 tool_map/tool_find/tool_page 查状态；需要常驻或真实 schema 时用 tool_replace 向主智能体申请换入，下一轮直接调用真实工具。',
+      '缺一类工具或多个相关工具时先用 tool_map 查状态；需要常驻或真实 schema 时用 tool_replace 向主智能体申请换入，下一轮直接调用真实工具。',
       '完成后返回简洁摘要：做了什么、关键发现/改动、未完成项与下一步建议。',
     ]
       .filter(Boolean)

@@ -199,9 +199,9 @@ test('prepareSoloRunPlanForTurn applies run profile and capability page-in side 
         entry.categories.includes('workspace-inspect')
     )
   )
-  assert.ok(result.allowedTools.includes('tool_find'))
+  assert.ok(result.allowedTools.includes('tool_map'))
   assert.ok(result.allowedTools.includes(WorkspaceKernelToolNames.read))
-  assert.equal(result.bootstrapToolChoice?.toolName, 'tool_find')
+  assert.equal(result.bootstrapToolChoice?.toolName, 'tool_map')
   assert.deepEqual(visibleToolSets.at(-1), result.allowedTools)
   assert.ok(
     history.some((message) => String(message.content).includes('ContextOS 工具空间启动'))
@@ -433,15 +433,14 @@ test('prepareSoloRunPlanForTurn applies tool allocator leases before exposure bu
   )
 })
 
-test('prepareSoloRunPlanForTurn keeps tool allocator advisor on lightweight catalog', async () => {
+test('prepareSoloRunPlanForTurn keeps unmapped allocator requests deterministic', async () => {
   const runtimeToolCategories = [
     {
       category: { id: 'general' as ToolCategoryId },
       tools: [
-        descriptor('tool_request', 'general'),
         descriptor('tool_map', 'general'),
+        descriptor('tool_replace', 'general'),
         descriptor('tool_read', 'general'),
-        descriptor('tool_reflect', 'general'),
       ],
     },
     {
@@ -450,7 +449,6 @@ test('prepareSoloRunPlanForTurn keeps tool allocator advisor on lightweight cata
     },
   ]
   const enabledCategories: ToolCategoryId[] = ['general']
-  let advisorWebUsage: unknown = null
   const codingSession = {
     getRunProfile: (): RunProfileSelectionId => 'balanced',
     enableToolCategories: (categories: ToolCategoryId[]): ToolCategoryId[] => {
@@ -476,7 +474,7 @@ test('prepareSoloRunPlanForTurn keeps tool allocator advisor on lightweight cata
   const toolContext = {
     codingSession,
     hasWorkspaceRoot: () => true,
-    getCurrentVisibleToolNames: () => ['tool_request', 'tool_map'],
+    getCurrentVisibleToolNames: () => ['tool_map', 'tool_replace'],
     setCurrentVisibleToolNames: () => undefined,
     listToolCategories: (scope?: 'enabled' | 'all' | 'system-enabled') => {
       if (scope === 'all') return runtimeToolCategories
@@ -489,8 +487,8 @@ test('prepareSoloRunPlanForTurn keeps tool allocator advisor on lightweight cata
   const result = await prepareSoloRunPlanForTurn({
     turn: 1,
     history: [user('查一下最新资料')],
-    configuredTools: ['tool_request', 'tool_map', 'web_search'],
-    roleAllowedTools: ['tool_request', 'tool_map', 'web_search'],
+    configuredTools: ['tool_map', 'tool_replace', 'web_search'],
+    roleAllowedTools: ['tool_map', 'tool_replace', 'web_search'],
     roleRuntime: {
       providerId: 'openai',
       model: 'gpt-test',
@@ -506,37 +504,29 @@ test('prepareSoloRunPlanForTurn keeps tool allocator advisor on lightweight cata
     log: {
       info: () => undefined,
     },
-    toolAllocator: new SessionToolAllocator({
-      advisor: (input) => {
-        const webTool = input.catalog.tools.find(
-          (tool) => tool.name === 'web_search'
-        )
-        advisorWebUsage = webTool?.usage
-        assert.equal(Object.prototype.hasOwnProperty.call(webTool ?? {}, 'inputSchema'), false)
-        assert.ok(!input.catalog.tools.some((tool) => tool.name === 'tool_read'))
-        assert.ok(!input.catalog.tools.some((tool) => tool.name === 'tool_reflect'))
-        return {
-          grantedCategoryIds: ['web'],
-          message: 'advisor granted web',
-        }
+    toolAllocatorRequests: [
+      {
+        intent: 'Need current external information',
+        operations: [],
+        reason: 'Deterministic allocator has no explicit operation mapping',
       },
-    }),
+    ],
+    toolAllocator: new SessionToolAllocator(),
   })
 
-  assert.equal(advisorWebUsage, 'web_search description')
-  assert.equal(result.toolAllocatorPlan?.advisor.called, true)
-  assert.equal(result.toolAllocatorPlan?.advisor.message, 'advisor granted web')
-  assert.deepEqual(result.toolAllocatorPlan?.grantedCategoryIds, ['web'])
-  assert.ok(enabledCategories.includes('web'))
+  assert.equal(result.toolAllocatorPlan?.advisor.called, false)
+  assert.deepEqual(result.toolAllocatorPlan?.grantedCategoryIds, [])
+  assert.deepEqual(result.toolAllocatorPlan?.deniedRequests, [])
+  assert.equal(enabledCategories.includes('web'), false)
 })
 
-test('prepareSoloRunPlanForTurn gives tool allocator advisor catalog tools while leasing runtime tools only', async () => {
+test('prepareSoloRunPlanForTurn ignores catalog-only tools while leasing runtime tools only', async () => {
   const runtimeToolCategories = [
     {
       category: { id: 'general' as ToolCategoryId },
       tools: [
-        descriptor('tool_request', 'general'),
         descriptor('tool_map', 'general'),
+        descriptor('tool_replace', 'general'),
       ],
     },
   ]
@@ -547,7 +537,6 @@ test('prepareSoloRunPlanForTurn gives tool allocator advisor catalog tools while
       tools: [descriptor('browser_screenshot', 'browser')],
     },
   ]
-  let advisorSawBrowserCatalogTool = false
   const enabledCategories: ToolCategoryId[] = ['general']
   const codingSession = {
     getRunProfile: (): RunProfileSelectionId => 'balanced',
@@ -574,7 +563,7 @@ test('prepareSoloRunPlanForTurn gives tool allocator advisor catalog tools while
   const toolContext = {
     codingSession,
     hasWorkspaceRoot: () => true,
-    getCurrentVisibleToolNames: () => ['tool_request', 'tool_map'],
+    getCurrentVisibleToolNames: () => ['tool_map', 'tool_replace'],
     setCurrentVisibleToolNames: () => undefined,
     listToolCategories: (scope?: 'enabled' | 'all' | 'system-enabled' | 'catalog') => {
       if (scope === 'catalog') return catalogToolCategories
@@ -588,8 +577,8 @@ test('prepareSoloRunPlanForTurn gives tool allocator advisor catalog tools while
   const result = await prepareSoloRunPlanForTurn({
     turn: 1,
     history: [user('控制浏览器截图')],
-    configuredTools: ['tool_request', 'tool_map'],
-    roleAllowedTools: ['tool_request', 'tool_map'],
+    configuredTools: ['tool_map', 'tool_replace'],
+    roleAllowedTools: ['tool_map', 'tool_replace'],
     roleRuntime: {
       providerId: 'openai',
       model: 'gpt-test',
@@ -605,21 +594,16 @@ test('prepareSoloRunPlanForTurn gives tool allocator advisor catalog tools while
     log: {
       info: () => undefined,
     },
-    toolAllocator: new SessionToolAllocator({
-      advisor: (input) => {
-        advisorSawBrowserCatalogTool = input.catalog.tools.some(
-          (tool) => tool.name === 'browser_screenshot'
-        )
-        return {
-          grantedCategoryIds: ['browser'],
-          grantedToolNames: ['browser_screenshot'],
-          message: 'advisor requested browser',
-        }
+    toolAllocatorRequests: [
+      {
+        intent: 'Need browser screenshot',
+        operations: ['browser'],
+        reason: 'Runtime category is not implemented',
       },
-    }),
+    ],
+    toolAllocator: new SessionToolAllocator(),
   })
 
-  assert.equal(advisorSawBrowserCatalogTool, true)
   assert.deepEqual(result.toolAllocatorPlan?.grantedCategoryIds, [])
   assert.deepEqual(result.toolAllocatorPlan?.deniedRequests, [
     {
@@ -629,15 +613,17 @@ test('prepareSoloRunPlanForTurn gives tool allocator advisor catalog tools while
       message: '当前运行态没有注册 browser 分类工具。',
     },
   ])
+  assert.equal(result.toolAllocatorPlan?.advisor.called, false)
+  assert.equal(enabledCategories.includes('browser'), false)
 })
 
-test('prepareSoloRunPlanForTurn logs tool allocator advisor fallback errors', async () => {
+test('prepareSoloRunPlanForTurn does not log allocator fallback for unmapped requests', async () => {
   const runtimeToolCategories = [
     {
       category: { id: 'general' as ToolCategoryId },
       tools: [
-        descriptor('tool_request', 'general'),
         descriptor('tool_map', 'general'),
+        descriptor('tool_replace', 'general'),
       ],
     },
   ]
@@ -662,7 +648,7 @@ test('prepareSoloRunPlanForTurn logs tool allocator advisor fallback errors', as
   const toolContext = {
     codingSession,
     hasWorkspaceRoot: () => true,
-    getCurrentVisibleToolNames: () => ['tool_request', 'tool_map'],
+    getCurrentVisibleToolNames: () => ['tool_map', 'tool_replace'],
     setCurrentVisibleToolNames: () => undefined,
     listToolCategories: () => runtimeToolCategories,
   }
@@ -670,8 +656,8 @@ test('prepareSoloRunPlanForTurn logs tool allocator advisor fallback errors', as
   const result = await prepareSoloRunPlanForTurn({
     turn: 1,
     history: [user('查一下最新资料')],
-    configuredTools: ['tool_request', 'tool_map'],
-    roleAllowedTools: ['tool_request', 'tool_map'],
+    configuredTools: ['tool_map', 'tool_replace'],
+    roleAllowedTools: ['tool_map', 'tool_replace'],
     roleRuntime: {
       providerId: 'openai',
       model: 'gpt-test',
@@ -689,17 +675,21 @@ test('prepareSoloRunPlanForTurn logs tool allocator advisor fallback errors', as
         logged.push({ message, payload })
       },
     },
-    toolAllocator: new SessionToolAllocator({
-      advisor: () => {
-        throw new Error('advisor unavailable')
+    toolAllocatorRequests: [
+      {
+        intent: 'Need additional tools',
+        operations: [],
+        reason: 'Deterministic allocator has no explicit operation mapping',
       },
-    }),
+    ],
+    toolAllocator: new SessionToolAllocator(),
   })
 
-  assert.equal(result.toolAllocatorPlan?.advisor.called, true)
-  assert.equal(result.toolAllocatorPlan?.advisor.error, 'advisor unavailable')
-  assert.ok(
-    logged.some((entry) => entry.message === 'tool allocator advisor fallback')
+  assert.equal(result.toolAllocatorPlan?.advisor.called, false)
+  assert.equal(result.toolAllocatorPlan?.advisor.error, undefined)
+  assert.equal(
+    logged.some((entry) => entry.message === 'tool allocator fallback'),
+    false
   )
 })
 
@@ -753,8 +743,8 @@ test('prepareSoloRunPlanForTurn skips allocator catalog and advisor for low-sign
   const result = await prepareSoloRunPlanForTurn({
     turn: 1,
     history: [user('继续')],
-    configuredTools: ['tool_request', 'tool_map'],
-    roleAllowedTools: ['tool_request', 'tool_map'],
+    configuredTools: ['tool_map', 'tool_replace'],
+    roleAllowedTools: ['tool_map', 'tool_replace'],
     roleRuntime: {
       providerId: 'openai',
       model: 'gpt-test',
@@ -770,11 +760,7 @@ test('prepareSoloRunPlanForTurn skips allocator catalog and advisor for low-sign
     log: {
       info: () => undefined,
     },
-    toolAllocator: new SessionToolAllocator({
-      advisor: () => {
-        throw new Error('low-signal turns should not call allocator advisor')
-      },
-    }),
+    toolAllocator: new SessionToolAllocator(),
   })
 
   assert.equal(result.toolAllocatorPlan, null)

@@ -1,4 +1,3 @@
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { memo, type ReactElement, type RefObject, useCallback, useEffect, useState } from 'react'
 import {
   ArrowLineDownIcon,
@@ -7,15 +6,16 @@ import {
   CaretUpIcon,
 } from '@phosphor-icons/react'
 
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+
 import { useEventListener } from '@hooks/generic'
 import { useRafSchedule } from '@hooks/ui/useRafSchedule'
-import { useI18n } from '@/i18n'
-
 import {
   findNextSectionTop,
   findPreviousSectionTop,
   type SectionMetric,
 } from '@utils/dom/scrollBehavior.utils'
+import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/conversation/layout/ChatScrollNavigator.module.css'
 

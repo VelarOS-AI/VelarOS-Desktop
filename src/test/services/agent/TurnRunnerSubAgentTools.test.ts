@@ -60,7 +60,7 @@ test('default sub-agent categories do not expose memory or knowledge search by a
   assert.ok(!SubAgentToolCategoriesByType.general.includes('knowledge'))
 })
 
-test('sub-agent tool scope blocks memory even when a parent tries to authorize it', () => {
+test('sub-agent tool scope allows explicitly authorized memory management', () => {
   const toolCategories: Record<string, string> = {
     search_memories: 'memory',
     'ws.read': 'workspace-inspect',
@@ -90,6 +90,6 @@ test('sub-agent tool scope blocks memory even when a parent tries to authorize i
     getToolCategoryId: (toolName) => (toolCategories[toolName] as any) ?? null,
   })
 
-  assert.deepEqual(scope.allowedTools, ['ws.read'])
-  assert.deepEqual(scope.allowedCategories, ['workspace-inspect'])
+  assert.deepEqual(scope.allowedTools, ['search_memories', 'ws.read'])
+  assert.deepEqual(scope.allowedCategories, ['memory', 'workspace-inspect'])
 })

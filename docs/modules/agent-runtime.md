@@ -81,7 +81,8 @@ ExecutionService / SubAgentDispatcher
 - **隐藏步数熔断（软收尾，不暴露）**：到软上限（`硬上限 - AgentTurnCapWindDownMargin`）时循环注入一条收尾提醒让模型停手；之后最多再放行 `AgentTurnCapWindDownMargin`（2）轮工具调用即强制收尾。硬上限：`SoloLoopMaxTurnsHardCap`（solo 150）、`SubAgentMaxTurnsHardCap`（子 Agent 80）。solo 直接结束本次执行（返回 `completed`，模型收尾轮文本已推流），子 Agent 带当前进展返回父 Agent。
 - finishing reminder 仍有循环护栏：收尾轮注入提醒最多 `MaxFinishingReminderRounds`（2）轮，超过即强制收尾，避免 reminder 生产者出现循环时无限轮询。
 - 子 Agent **运行软上限（时间或步数，先到先触发，均不硬杀）**：`SubAgentDispatcher` 给每个子 Agent 算一个 `softDeadlineAt = now + DefaultSubAgentSoftDeadlineMs`（5 分钟）透传进 `QueryLoop`；同时步数到 `SubAgentMaxTurnsHardCap - AgentTurnCapWindDownMargin` 也触发同一收尾。触发后注入收尾提醒（要求模型立即停止调工具、汇报进展/卡点/下一步并结束），子 Agent 带着**当前进展**正常返回父 Agent，由父 Agent 决定续派或接手——中断权在父线程，不在 dispatcher。若模型无视提醒继续调工具，最多再放行 `AgentTurnCapWindDownMargin`（2）轮即强制收尾返回。
-- **最终硬熔断**是整次执行墙钟：普通执行使用 `DefaultExecutionWallClockDeadlineMs`（20 分钟），目标模式使用 `GoalExecutionWallClockDeadlineMs`（60 分钟），超时 abort 整条链路，含所有子 Agent。目标模式只放宽墙钟，不关闭隐藏步数熔断、子 Agent 软期限或子 Agent 轮次上限。
+- **目标模式生命周期**：目标模式不再只是 prompt 文案或墙钟放宽。模型必须通过 `get_goal` / `create_goal` / `update_goal` 维护当前 session 的活动目标；目标存入 active-context 的 session requirement artifact（`metadata.goal=true`），因此能随 active context 注入与历史压缩保留。`update_goal({status:"complete"})` 成功或阻塞审计达标后的 `update_goal({status:"blocked"})` 成功后，Solo 收尾门才允许本次执行进入 completed。若目标缺失或仍是 active，`SoloFinishingGate` 注入内部 follow-up 并继续下一轮。
+- **最终硬熔断**是整次执行墙钟：普通执行使用 `DefaultExecutionWallClockDeadlineMs`（20 分钟），目标模式使用 `GoalExecutionWallClockDeadlineMs`（60 分钟），超时 abort 整条链路，含所有子 Agent。目标模式会启用上述目标生命周期门，并放宽墙钟，但不关闭隐藏步数熔断、子 Agent 软期限或子 Agent 轮次上限。
 - **人类只控制父线程**：用户点停止 → 父 `abortSignal` 触发 → 沿 `parentCtx.abortSignal` 级联结束所有在跑的子 Agent。子 Agent 不再被 dispatcher 单独定时强杀。
 - 相关常量（`DefaultSubAgentSoftDeadlineMs` / `DefaultExecutionWallClockDeadlineMs` / `GoalExecutionWallClockDeadlineMs` / `SoloLoopMaxTurnsHardCap` / `SubAgentMaxTurnsHardCap` / `AgentTurnCapWindDownMargin`）定义在 `@velaros/core/constants/subAgent`。
 

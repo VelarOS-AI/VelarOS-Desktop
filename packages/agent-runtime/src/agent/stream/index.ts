@@ -13,9 +13,11 @@ export {
   AgentStreamDiagnosticHelper as StreamDiagnosticsHelper,
 } from './diagnostics'
 export type {
+  EmptyAssistantStreamErrorInput,
   EmptyStreamContextPressure,
 } from './EmptyStreamRecovery'
 export {
+  buildEmptyAssistantStreamError,
   shouldRecoverEmptyStreamAsContextPressure,
 } from './EmptyStreamRecovery'
 export {

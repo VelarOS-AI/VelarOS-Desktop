@@ -1,5 +1,6 @@
-import { Text } from '@velaros/ui/primitives/display/Text'
 import type { ReactElement, ReactNode } from 'react'
+
+import { Text } from '@velaros/ui/primitives/display/Text'
 
 import styles from '@/styles/components/debug/panel/ContextOSPanel.module.css'
 

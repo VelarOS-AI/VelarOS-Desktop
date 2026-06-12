@@ -1,6 +1,7 @@
+import type { ReactElement } from 'react'
+
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { SettingsPanelDialog } from '@velaros/ui/primitives/overlays/SettingsPanelDialog'
-import type { ReactElement } from 'react'
 
 import { useI18n } from '@/i18n'
 

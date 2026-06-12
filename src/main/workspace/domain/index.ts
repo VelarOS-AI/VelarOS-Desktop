@@ -1,5 +1,6 @@
 import { WorkspaceDomainService } from './Service'
 export { WorkspaceDomainService }
+export { WorkspaceCollaborationCoordinator } from '../collaboration'
 export { WorkspaceKernelRegistry, type WorkspaceRevisionStrategy } from './KernelRegistry'
 export { WorkspaceTransactionPreviewCache } from './PreviewCache'
 export type { WorkspaceRootKind } from './Roots'

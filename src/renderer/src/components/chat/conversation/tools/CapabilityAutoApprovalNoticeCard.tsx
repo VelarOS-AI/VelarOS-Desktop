@@ -1,12 +1,12 @@
 import { memo, type ReactElement } from 'react'
 import { CheckIcon } from '@phosphor-icons/react'
 
+import { type ContentBlock } from '@velaros/core/types'
+
 import {
   InteractionSuggestionCard,
   PermissionsSettingsActionButton,
 } from '@components/business/chat'
-
-import { type ContentBlock } from '@velaros/core/types'
 import { useI18n } from '@/i18n'
 
 function CapabilityAutoApprovalNoticeCardInner(_props: {

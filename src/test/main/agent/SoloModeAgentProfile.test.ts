@@ -24,9 +24,9 @@ test('SoloProfile hides workspace tools once browser mode is active', () => {
     knownToolNames: [
       'enter_browser_site',
       'browser_inspect_page',
-      'velaros_workspace_read',
-      'velaros_workspace_apply_edit',
-      'run_command',
+      'ws_read',
+      'ws_apply_edit',
+      'ws_run_command',
       'get_system_overview',
     ],
   })
@@ -37,9 +37,9 @@ test('SoloProfile hides workspace tools once browser mode is active', () => {
   assert.deepEqual(resolution.allowedTools, ['enter_browser_site', 'browser_inspect_page'])
   assert.deepEqual([...resolution.enabledToolCategories].sort(), ['browser'])
   assert.doesNotMatch(resolution.systemPrompt, /插件一旦加载，其具体工具会直接出现在可调用工具里/)
-  assert.match(resolution.skillMarkdown, /tool_batch/)
+  assert.doesNotMatch(resolution.skillMarkdown, /tool_batch/)
   assert.match(resolution.skillMarkdown, /tool_map/)
-  assert.match(resolution.skillMarkdown, /tool_request/)
+  assert.doesNotMatch(resolution.skillMarkdown, /tool_request/)
   assert.match(resolution.skillMarkdown, /tool_replace/)
   assert.doesNotMatch(resolution.skillMarkdown, /tool_reflect/)
 })

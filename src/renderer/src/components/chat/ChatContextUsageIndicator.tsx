@@ -1,11 +1,12 @@
-import { Text } from '@velaros/ui/primitives/display/Text'
-import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
 import { type ReactElement } from 'react'
 import { GaugeIcon, SpinnerGapIcon } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils/style/style.utils'
+
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
 
 import { useChatContextUsageIndicatorViewModel } from '@hooks/chat/state/useChatContextUsageIndicatorViewModel'
 import { formatRoundedKNumber } from '@utils/format/numberFormat.utils'
+import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/ChatContextUsageIndicator.module.css'

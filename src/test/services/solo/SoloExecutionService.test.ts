@@ -5,13 +5,21 @@
  * area: services
  */
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import type { ModelMessage } from 'ai'
 import { test } from 'bun:test'
 
+import type { AgentConfig, ExecutionRecord, ToolExecutionApi } from '@velaros/core/types'
+
 import { ExecutionEventBus } from '../../../main/execution/Events'
 import { SoloExecutionService } from '../../../main/execution/Solo'
-import type { AgentConfig, ExecutionRecord, ToolExecutionApi } from '@velaros/core/types'
+
+const RootDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
+const ExecutionServiceSourcePath = resolve(RootDir, 'src/main/execution/domain/ExecutionService.ts')
+const AgentRunnerSourcePath = resolve(RootDir, 'src/main/agent/AgentRunner.ts')
 
 function setTestLogger(): void {
   Reflect.set(globalThis, 'Log', {
@@ -86,4 +94,13 @@ test('SoloExecutionService runs the request through a solo worker context', asyn
   assert.equal(captured.config?.execution, executionApi)
   assert.ok(captured.config?.abortController)
   assert.ok(captured.events)
+})
+
+test('SoloExecutionService is the only chat-to-agent execution entry', () => {
+  const executionServiceSource = readFileSync(ExecutionServiceSourcePath, 'utf8')
+  const agentRunnerSource = readFileSync(AgentRunnerSourcePath, 'utf8')
+
+  assert.doesNotMatch(executionServiceSource, /\brunChatExecution\b/)
+  assert.doesNotMatch(agentRunnerSource, /\bpublic\s+async\s+stream\s*\(/)
+  assert.doesNotMatch(agentRunnerSource, /return\s+this\.streamSoloWorker\s*\(/)
 })

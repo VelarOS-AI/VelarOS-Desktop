@@ -1,9 +1,10 @@
-import { Badge } from '@velaros/ui/primitives/display/Badge'
-import { Text } from '@velaros/ui/primitives/display/Text'
 import React, { memo, useMemo } from 'react'
 import { BrainIcon, DatabaseIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 
 import type { ToolCallBlock } from '@velaros/core/types'
+import { Badge } from '@velaros/ui/primitives/display/Badge'
+import { Text } from '@velaros/ui/primitives/display/Text'
+
 import {
   RichOutputRunningPlaceholder,
   RichOutputToolErrorCard,
@@ -38,7 +39,8 @@ export const MemoryRecallToolRender = memo(function MemoryRecallToolRender({
   const { locale, t } = useI18n()
   const args = readRecord(block.args)
   const result = readRecord(block.result)
-  const headerTitle = getMemoryTitle(block.toolName, t)
+  const memoryMode = readString(result?.mode) ?? readString(args?.mode)
+  const headerTitle = getMemoryTitle(block.toolName, t, memoryMode)
   const subtitle =
     (readString(args?.query) ??
       readString(args?.name) ??
@@ -56,7 +58,7 @@ export const MemoryRecallToolRender = memo(function MemoryRecallToolRender({
       icon={
         block.isRunning ? (
           <SpinnerGapIcon size={14} className={styles.spinIcon} />
-        ) : block.toolName === 'browse_memory' ? (
+        ) : memoryMode === 'browse' ? (
           <DatabaseIcon size={14} />
         ) : (
           <BrainIcon size={14} />

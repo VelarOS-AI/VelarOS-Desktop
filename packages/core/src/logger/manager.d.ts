@@ -1,5 +1,5 @@
 import { type Logger } from './Logger.js';
-import { LogRuntime } from './runtime.js';
+import { type LogRuntime } from './runtime.js';
 import type { LogContext } from './types.js';
 declare const logRuntime: LogRuntime;
 declare const LoggerFactory: {

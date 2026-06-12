@@ -1,4 +1,5 @@
 import type { MemoryRecord } from '@velaros/core/types'
+
 import { getMemoryWorkspaceRoot, shortWorkspaceFolderLabel } from '@utils/memory/memoryWorkspaceBinding'
 
 import { resolveMemoryGraphCategory } from './memoryGraphCategory'

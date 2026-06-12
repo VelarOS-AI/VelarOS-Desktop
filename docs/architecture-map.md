@@ -22,22 +22,22 @@ shared + packages/core 被 main / preload / renderer / packages 共享
 
 ## 目录入口
 
-| 目录 / 包 | 人类入口 | 职责 | 不该承担 |
-| --- | --- | --- | --- |
-| `src/main/bootstrap/` | `Composition.ts` | 主进程对象图、runtime/service/store/provider 装配 | 业务规则、工具 schema |
-| `src/main/chat/` | `Service.ts`、`ExecutionCoordinator.ts` | 聊天 IPC 后的请求级编排 | 模型 loop 细节 |
-| `src/main/execution/` | `Runtime.ts`、`domain/ExecutionService.ts` | execution 生命周期、solo/team 服务、事件总线 | prompt、工具实现 |
-| `src/main/agent/` | `AgentRunner.ts`、`context/ToolContext.ts` | 宿主上下文装配、角色、skills、main 能力桥接 | 通用 loop 算法和模型 adapter |
-| `packages/agent-runtime/` | `src/index.ts` | agent loop、turn、history、execution helpers、team planning、tool execution policy | Electron / main service |
-| `packages/model-runtime/` | `src/index.ts` | 模型解析、provider adapter、AirJelly gateway、embedding factory | prompt / tool schema |
-| `src/main/tools/` | `ToolCollections.ts`、`ToolRegistry.ts` | 工具注册、分类、AI SDK 转换、main 本地工具 | 长期业务状态 |
-| `packages/browser-tools` | `src/Collection.ts` | browser 工具集合 | Electron browser session 实现 |
-| `packages/browser-runtime` | `src/ElectronBrowserRuntime.ts` | Electron browser session、脚本构建、artifact 管理 | LLM 工具 schema |
-| `src/main/tools/collections/workspace` | `src/Collection.ts` | workspace inspect/edit/execute/refactor 工具 | workspace root/session 状态 |
-| `packages/memory-knowledge` | `src/Runtime.ts` | memory/knowledge domain、storage、工具集合 | Electron IPC |
-| `src/main/workspace/` | `Runtime.ts`、`domain/Service.ts` | workspace root、kernel、文件/git/命令域能力 | agent prompt |
-| `src/main/system/` | `Runtime.ts`、`domain/Service.ts` | 系统概览、项目发现、Git/Browser/System façade | 工具 schema |
-| `src/renderer/` | `pages/ChatPage.tsx`、feature hooks | 产品 UI、stream 状态归并、工具结果展示 | 直接读写 main/domain |
+| 目录 / 包                              | 人类入口                                   | 职责                                                                               | 不该承担                      |
+| -------------------------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------- | ----------------------------- |
+| `src/main/bootstrap/`                  | `Composition.ts`                           | 主进程对象图、runtime/service/store/provider 装配                                  | 业务规则、工具 schema         |
+| `src/main/chat/`                       | `Service.ts`、`ExecutionCoordinator.ts`    | 聊天 IPC 后的请求级编排                                                            | 模型 loop 细节                |
+| `src/main/execution/`                  | `Runtime.ts`、`domain/ExecutionService.ts` | execution 生命周期、solo/team 服务、事件总线                                       | prompt、工具实现              |
+| `src/main/agent/`                      | `AgentRunner.ts`、`context/ToolContext.ts` | 宿主上下文装配、角色、skills、main 能力桥接                                        | 通用 loop 算法和模型 adapter  |
+| `packages/agent-runtime/`              | `src/index.ts`                             | agent loop、turn、history、execution helpers、team planning、tool execution policy | Electron / main service       |
+| `packages/model-runtime/`              | `src/index.ts`                             | 模型解析、provider adapter、AirJelly gateway、embedding factory                    | prompt / tool schema          |
+| `src/main/tools/`                      | `ToolCollections.ts`、`ToolRegistry.ts`    | 工具注册、分类、AI SDK 转换、main 本地工具                                         | 长期业务状态                  |
+| `packages/browser-tools`               | `src/Collection.ts`                        | browser 工具集合                                                                   | Electron browser session 实现 |
+| `packages/browser-runtime`             | `src/ElectronBrowserRuntime.ts`            | Electron browser session、脚本构建、artifact 管理                                  | LLM 工具 schema               |
+| `src/main/tools/collections/workspace` | `src/Collection.ts`                        | workspace inspect/edit/execute/refactor 工具                                       | workspace root/session 状态   |
+| `packages/memory-knowledge`            | `src/Runtime.ts`                           | memory/knowledge domain、storage、工具集合                                         | Electron IPC                  |
+| `src/main/workspace/`                  | `Runtime.ts`、`domain/Service.ts`          | workspace root、kernel、文件/git/命令域能力                                        | agent prompt                  |
+| `src/main/system/`                     | `Runtime.ts`、`domain/Service.ts`          | 系统概览、项目发现、Git/Browser/System façade                                      | 工具 schema                   |
+| `src/renderer/`                        | `pages/ChatPage.tsx`、feature hooks        | 产品 UI、stream 状态归并、工具结果展示                                             | 直接读写 main/domain          |
 
 - Memory curation pipeline and merge policy: `packages/memory-knowledge/src/memory/curation/**`
 
@@ -64,6 +64,7 @@ renderer
   -> src/main/chat/Ipc.ts
   -> ChatService.handleSend()
   -> ChatExecutionCoordinator.run()
+  -> resolveChatRunPlan()
   -> SoloExecutionService
   -> ExecutionService.runManagedExecution()
   -> AgentRunner.streamSoloWorker() / AgentRunner.query() via dispatch_agent
@@ -127,14 +128,14 @@ ToolService.warmup()
 
 当前工具来源：
 
-| 分类 | 来源 |
-| --- | --- |
-| builtin / widget / rich output | `src/main/tools/collections/**` |
-| browser | `packages/browser-tools/src/**` |
+| 分类                                    | 来源                                      |
+| --------------------------------------- | ----------------------------------------- |
+| builtin / widget / rich output          | `src/main/tools/collections/**`           |
+| browser                                 | `packages/browser-tools/src/**`           |
 | workspace inspect/edit/execute/refactor | `src/main/tools/collections/workspace/**` |
-| system-control | `packages/system-tools/src/**` |
-| memory / knowledge / recall | `packages/memory-knowledge/src/**` |
-| office | `packages/office-tools/src/**` |
+| system-control                          | `packages/system-tools/src/**`            |
+| memory / knowledge / recall             | `packages/memory-knowledge/src/**`        |
+| office                                  | `packages/office-tools/src/**`            |
 
 工具执行策略、orchestrator gate、result effects 在 `packages/agent-runtime/src/tools/**`。
 

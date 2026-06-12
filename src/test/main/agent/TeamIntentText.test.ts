@@ -6,8 +6,8 @@
  */
 import assert from 'node:assert/strict'
 
-import { test } from 'bun:test'
 import type { ModelMessage } from 'ai'
+import { test } from 'bun:test'
 
 import { extractLatestUserTextFromMessages } from '@velaros/agent-runtime'
 

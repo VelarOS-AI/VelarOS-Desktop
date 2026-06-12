@@ -1,4 +1,4 @@
-import { AppError } from '@velaros/core/error'
+import { type AppError } from '@velaros/core/error'
 import { readStringScalar } from '@velaros/core/utils/unknownJsonRecord'
 
 import type { ToolSpaceRecoveryGuide } from './tool-space-recovery'

@@ -7,12 +7,13 @@ import type {
   AppLocale,
   ChatContextRetrievalIndexDiagnostics,
 } from '@velaros/core/types'
+
 import { formatTraceTimestamp } from '@utils/chat/chatTrace.utils'
 import { translateMessage } from '@/i18n'
 
 import {
-  ContextOSGovernanceSubsection,
   type ContextOSGovernanceControls,
+  ContextOSGovernanceSubsection,
 } from './ContextOSGovernancePanel'
 import { ContextOSRetrievalSubsection } from './ContextOSRetrievalPanel'
 

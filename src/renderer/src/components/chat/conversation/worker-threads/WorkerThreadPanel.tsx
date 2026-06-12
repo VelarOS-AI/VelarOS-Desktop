@@ -1,18 +1,20 @@
-import { useCallback, useState, type ReactElement } from 'react'
+import { type ReactElement,useCallback, useState } from 'react'
 import { StopIcon } from '@phosphor-icons/react'
 
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type { WorkspaceRootEntry } from '@velaros/core/types'
-import type { ChatWorkerThread } from '@hooks/chat'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { ToolActivityDisclosure } from '@components/chat/conversation/tools/MessageToolActivity'
+import type { ChatWorkerThread } from '@hooks/chat'
 import { formatWorkerThreadDisplayName } from '@utils/chat/workerThreadDisplay.utils'
 import { StyleUtils } from '@utils/style/style.utils'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
+import { WorkerThreadDagView } from './WorkerThreadDagView'
 import {
   formatWorkerThreadKindMeta,
   formatWorkerThreadTarget,
@@ -20,7 +22,6 @@ import {
   isWorkerThreadActive,
   resolveWorkerThreadLayoutKind,
 } from './workerThreadPresentation.pure'
-import { WorkerThreadDagView } from './WorkerThreadDagView'
 import { WorkerThreadThreadBody } from './WorkerThreadThreadBody'
 
 import styles from '@/styles/components/chat/ChatWindow.module.css'
@@ -75,7 +76,7 @@ function WorkerThreadStopButton({
   return (
     <IconButton
       className={styles.workerThreadStopButton}
-      aria-label={t('chat.workerThreadStop')}
+      label={t('chat.workerThreadStop')}
       title={t('chat.workerThreadStop')}
       disabled={isAborting}
       onClick={() => {

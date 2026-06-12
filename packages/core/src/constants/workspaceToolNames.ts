@@ -8,26 +8,28 @@
  *
  * 必须跟 `@velaros/workspace` 的 `createAgentTools()` 工具名一字不差。
  * 凡是"按工具名做行为判断"的代码请从这里
- * 引入常量，不要再写裸字符串字面量——以前 sanitize 里硬编码的 `'velaros_workspace_read'`
+ * 引入常量，不要再写裸字符串字面量——例如 sanitize 里如果硬编码 read 工具名，
  * 在工具更名时会静默失效，这种约定式字符串依赖正是要消除的隐患。
  */
 export const WorkspaceKernelToolNames = {
-  status: 'velaros_workspace_status',
-  read: 'velaros_workspace_read',
-  stat: 'velaros_workspace_file_stat',
-  search: 'velaros_workspace_search',
-  listFiles: 'velaros_workspace_list_files',
-  symbols: 'velaros_workspace_symbols',
-  resolveTarget: 'velaros_workspace_resolve_target',
-  buildEvidence: 'velaros_workspace_build_evidence',
-  diff: 'velaros_workspace_diff',
-  prepareEdit: 'velaros_workspace_prepare_edit',
-  amendEdit: 'velaros_workspace_amend_edit',
-  commitEdit: 'velaros_workspace_commit_edit',
-  applyEdit: 'velaros_workspace_apply_edit',
-  validate: 'velaros_workspace_validate',
-  rollback: 'velaros_workspace_rollback',
-  runBatch: 'velaros_workspace_run_batch',
+  status: 'ws_status',
+  read: 'ws_read',
+  stat: 'ws_file_stat',
+  search: 'ws_search',
+  listFiles: 'ws_list_files',
+  symbols: 'ws_symbols',
+  resolveTarget: 'ws_resolve_target',
+  buildEvidence: 'ws_build_evidence',
+  diff: 'ws_diff',
+  prepareEdit: 'ws_prepare_edit',
+  amendEdit: 'ws_amend_edit',
+  edit: 'ws_edit',
+  commitEdit: 'ws_commit_edit',
+  applyEdit: 'ws_apply_edit',
+  validate: 'ws_validate',
+  rollback: 'ws_rollback',
+  runBatch: 'ws_run_batch',
+  runCommand: 'ws_run_command',
 } as const
 
 /** 工作区内核工具的精确名字字面量联合。 */
@@ -62,6 +64,7 @@ export const WorkspaceDiscoveryToolNames: readonly WorkspaceKernelToolName[] = [
 export const WorkspaceMutationToolNames: readonly WorkspaceKernelToolName[] = [
   WorkspaceKernelToolNames.commitEdit,
   WorkspaceKernelToolNames.amendEdit,
+  WorkspaceKernelToolNames.edit,
   WorkspaceKernelToolNames.applyEdit,
   WorkspaceKernelToolNames.rollback,
   WorkspaceKernelToolNames.runBatch,

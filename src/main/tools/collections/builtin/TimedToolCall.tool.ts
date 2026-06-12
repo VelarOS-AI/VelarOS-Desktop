@@ -3,7 +3,6 @@ import {
   SerialToolChainToolName,
   TimedToolCallToolName,
 } from '@velaros/agent-runtime'
-
 import { AppError } from '@velaros/core/error'
 
 import { defineVelaTool } from '../../ToolTypes'
@@ -59,7 +58,7 @@ const callToolChain = defineVelaTool<ToolChainInput>({
   usage: [
       '传 steps、defaultTimeoutMs、stopOnError；每个 step 包含 toolName、args、可选 timeoutMs。',
     ],
-  examples: [{ steps: [{ toolName: "velaros_workspace_read", args: { paths: ["package.json"], maxChars: 20000 } }, { toolName: "velaros_workspace_search", args: { query: "ToolExecutor" } }], defaultTimeoutMs: 10000 }],
+  examples: [{ steps: [{ toolName: "ws_read", args: { paths: ["package.json"], maxChars: 20000 } }, { toolName: "ws_search", args: { query: "ToolExecutor" } }], defaultTimeoutMs: 10000 }],
   notes: ['这是受控串行执行入口；每个步骤仍会作为独立具体工具调用展示。'],
   schema: toolChainSchema,
   permissions: [],
@@ -89,7 +88,7 @@ const reflectToolCall = defineVelaTool<ReflectToolCallInput>({
     '需要连续使用某工具时，优先 tool_replace 换入，让下一轮 AI SDK 暴露真实 schema。',
   ],
   protocol: [
-    '先用 tool_map/tool_find/tool_page 通过 domainIds/toolOsStates 或省略状态过滤查目标工具状态；目标通常应是 toolOsState=loadable 且 reflectEligible。',
+    '先用 tool_map 通过 domainIds/toolOsStates 或省略状态过滤查目标工具状态；目标通常应是 toolOsState=loadable 且 reflectEligible。',
     '再用 tool_read(ids:["tool:<name>"], detail:"schema_preview") 读取权威 inputSchema，并删除 inputSchema.properties 未声明的字段。',
     '目标工具仍走同一个 ToolExecutor、ExecutionPolicy、权限校验、确认流和审计事件。',
     'UI 会显示嵌套的真实目标工具调用；本工具只是反射入口。',
@@ -99,7 +98,7 @@ const reflectToolCall = defineVelaTool<ReflectToolCallInput>({
   ],
   examples: [
     {
-      toolName: 'velaros_workspace_read',
+      toolName: 'ws_read',
       args: { paths: ['package.json'], maxChars: 20_000 },
       timeoutMs: 10_000,
       reason: '只需要一次读取，不值得 page-in 常驻',
@@ -107,7 +106,7 @@ const reflectToolCall = defineVelaTool<ReflectToolCallInput>({
   ],
   notes: [
     '反射调用不改变后续 AI SDK tools；需要常驻请使用 tool_replace。',
-    'workspace 路径/目录发现用 velaros_workspace_list_files；文件正文读取才用 velaros_workspace_read。',
+    'workspace 路径/目录发现用 ws_list_files；文件正文读取才用 ws_read。',
   ],
   schema: reflectToolCallSchema,
   permissions: [],

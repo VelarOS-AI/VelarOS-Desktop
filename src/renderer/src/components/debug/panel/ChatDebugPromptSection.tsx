@@ -1,6 +1,7 @@
+import type { ReactElement } from 'react'
+
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
-import type { ReactElement } from 'react'
 
 import { type ChatTurnContextSnapshot } from '@hooks/chat'
 import { formatDebugValue } from '@utils/chat/chatTrace.utils'
@@ -29,13 +30,11 @@ function hasPromptPreviewContent(snapshot: ChatTurnContextSnapshot): boolean {
 export function ChatDebugPromptSection({ snapshot }: ChatDebugPromptSectionProps): ReactElement {
   const { t, locale } = useI18n()
 
-  if (!snapshot || !hasPromptPreviewContent(snapshot)) {
-    return (
+  if (!snapshot || !hasPromptPreviewContent(snapshot)) return (
       <Paragraph spacing="none" className={styles.empty}>
         {t('debug.noPromptPreview')}
       </Paragraph>
     )
-  }
 
   return (
     <section className={styles.systemPromptSection}>

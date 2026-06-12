@@ -2,11 +2,6 @@ import { existsSync, rmSync } from 'node:fs'
 import { readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import {
-  writeJsonFileAtomically,
-  writeJsonFileAtomicallySync,
-} from '@velaros/core/utils/FilePersistence'
-
 import { AppError } from '@velaros/core/error'
 import type {
   ActiveContextApplyGovernanceDecisionInput,
@@ -25,6 +20,10 @@ import type {
   ActiveContextListOptions,
   ActiveContextUpsertInput,
 } from '@velaros/core/types'
+import {
+  writeJsonFileAtomically,
+  writeJsonFileAtomicallySync,
+} from '@velaros/core/utils/FilePersistence'
 
 import { AppRuntimeConfig } from '../../config/AppRuntimeConfig'
 import { storagePathService } from '../core/PathService'

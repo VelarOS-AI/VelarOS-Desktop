@@ -1,8 +1,9 @@
 import { useCallback, useMemo } from 'react'
 
-import { SystemDefaultEditorLightId } from '@shared/constants/defaultEditor'
 import { Result } from '@velaros/core/result'
 import type { ChatMessage, WorkspaceRootEntry } from '@velaros/core/types'
+
+import { SystemDefaultEditorLightId } from '@shared/constants/defaultEditor'
 import {
   type ChatActionItem,
   extractChatActionItems,
@@ -20,6 +21,7 @@ export interface ChatMessageActionRowViewModel {
 interface UseChatMessageActionViewModelOptions {
   activeWorkspaceRoot: Nullable<string>
   message: ChatMessage
+  onOpenWorkspacePath?: (path: string) => void | Promise<void>
   sessionId: string
   workspaceRoots: WorkspaceRootEntry[]
 }
@@ -35,6 +37,7 @@ export interface UseChatMessageActionViewModelReturn {
 export function useChatMessageActionViewModel({
   activeWorkspaceRoot,
   message,
+  onOpenWorkspacePath,
   sessionId,
   workspaceRoots,
 }: UseChatMessageActionViewModelOptions): UseChatMessageActionViewModelReturn {
@@ -72,13 +75,19 @@ export function useChatMessageActionViewModel({
   )
   const openPathInLight = useCallback(
     async (path: string): Promise<void> => {
+      const resolvedPath = resolveMessagePath(path)
+      if (onOpenWorkspacePath) {
+        await onOpenWorkspacePath(resolvedPath)
+        return
+      }
+
       Result.unwrap(
-        await rendererIpc.workspace.openPath(sessionId, resolveMessagePath(path), {
+        await rendererIpc.workspace.openPath(sessionId, resolvedPath, {
           editor: SystemDefaultEditorLightId,
         })
       )
     },
-    [resolveMessagePath, sessionId]
+    [onOpenWorkspacePath, resolveMessagePath, sessionId]
   )
   const revealMessagePath = useCallback(
     async (path: string): Promise<void> => {

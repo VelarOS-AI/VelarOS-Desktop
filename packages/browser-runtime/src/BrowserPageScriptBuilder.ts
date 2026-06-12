@@ -11,8 +11,8 @@ import { BrowserTargetHighlightScriptBuilder } from './BrowserTargetHighlightScr
 import { BrowserWaitForSelectorScriptBuilder } from './BrowserWaitForSelectorScriptBuilder'
 import type {
   BrowserElementQueryOptions,
-  BrowserEvaluateScriptOptions,
   BrowserElementTargetHint,
+  BrowserEvaluateScriptOptions,
   BrowserPageScrollOptions,
   BrowserPageStorageOptions,
   BrowserTargetActionOptions,

@@ -16,7 +16,7 @@ import { Inline } from '@velaros/ui/primitives/layout/Inline'
 import { useTimerScope } from '@hooks/generic'
 import { downloadTextFile } from '@utils/dom/download.utils'
 import { StyleUtils } from '@utils/style/style.utils'
-import { ChatBrowserWindowSurface } from '@/features/chat/surfaces/ChatBrowserWindowSurface'
+import { ChatBrowserStageSurface } from '@/features/chat/surfaces/ChatBrowserStageSurface'
 import { ChatSessionPaneSurface } from '@/features/chat/surfaces/ChatSessionPaneSurface'
 import { BackgroundConsoleOverlay } from '@/features/devWorkbench/components/BackgroundConsoleOverlay'
 import { ComposerClosedLoopToolbar } from '@/features/devWorkbench/components/ComposerClosedLoopToolbar'
@@ -264,9 +264,7 @@ export function DevWorkbenchPagePresentation(): ReactElement {
         trace={currentSession.trace}
         executionGraph={currentSession.executionGraph}
         runtime={currentSession.runtime}
-        autoMemoryEnabled={currentSession.autoMemoryEnabled}
         isStreaming={isStreaming}
-        runProfile={currentSession.runProfile}
         goalMode={currentSession.goalMode}
         lastContextUsageEstimate={currentSession.runtime.lastContextUsageEstimate}
         contextView={currentSession.contextView}
@@ -326,7 +324,7 @@ export function DevWorkbenchPagePresentation(): ReactElement {
   return (
     <div className={styles.root}>
       {topBarControlsHost ? createPortal(topBarPortalContent, topBarControlsHost) : null}
-      <ChatBrowserWindowSurface
+      <ChatBrowserStageSurface
         browserSurface={browser.workspace}
         chatPane={<div className={styles.devChatShell}>{devChatPane}</div>}
         chromeState={browser.chrome}

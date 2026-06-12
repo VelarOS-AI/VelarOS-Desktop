@@ -1,3 +1,11 @@
+export type { ResolvedSubAgentTypeConfig } from '../sub-agent/SubAgentTypeRegistry'
+export {
+  mapSubAgentWorkerPhase,
+  mapTeamWorkerRole,
+  mapTeamWorkerRouteCategory,
+  resolveSubAgentTypeConfig,
+  SubAgentTypeToWorkerType,
+} from '../sub-agent/SubAgentTypeRegistry'
 export type {
   SubAgentRuntimeOverride,
   TeamModelRouteResult,
@@ -10,14 +18,6 @@ export {
   TeamModelSelectionHelper as TeamModelSelection,
   TeamModelSelectionHelper,
 } from './model-selection'
-export type { ResolvedSubAgentTypeConfig } from './SubAgentTypeRouting'
-export {
-  mapSubAgentWorkerPhase,
-  mapTeamWorkerRole,
-  mapTeamWorkerRouteCategory,
-  resolveSubAgentTypeConfig,
-  SubAgentTypeToWorkerType,
-} from './SubAgentTypeRouting'
 export {
   WriteLeaseCoordinator as TeamWriteLeaseCoordinator,
   WriteLeaseCoordinator,

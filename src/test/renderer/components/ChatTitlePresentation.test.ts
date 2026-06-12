@@ -51,9 +51,11 @@ test('sidebar session titles remount with a typewriter transition when the title
 
 test('app top bar does not render a session title before the workspace control', () => {
   const source = readRendererFile('App.tsx')
+  const controls = readRendererFile('features/chat/surfaces/ChatTopBarControls.tsx')
   const styles = readRendererFile('styles/app/App.module.css')
 
-  assert.match(source, /topBarWorkspaceControls[\s\S]*WorkspaceSessionControl/u)
+  assert.match(source, /LazyChatTopBarControls/u)
+  assert.match(controls, /topBarWorkspaceControls[\s\S]*ChatSpaceSwitcher/u)
   assert.doesNotMatch(source, /topBarSessionTitle/u)
   assert.doesNotMatch(source, /resolveTopBarSessionTitle/u)
   assert.doesNotMatch(source, /deriveSessionTitle/u)
@@ -61,19 +63,45 @@ test('app top bar does not render a session title before the workspace control',
   assert.doesNotMatch(styles, /topbar-session-title/u)
 })
 
-test('app top bar shows the active branch name before the workspace control', () => {
+test('app top bar scopes the branch name to system history control only', () => {
   const source = readRendererFile('App.tsx')
+  const controls = readRendererFile('features/chat/surfaces/ChatTopBarControls.tsx')
   const control = readRendererFile('components/chat/ChatSessionBranchTopBarControl.tsx')
   const styles = readRendererFile(
     'styles/components/chat/ChatSessionBranchTopBarControl.module.css'
   )
 
-  assert.match(source, /ChatSessionBranchTopBarControl[\s\S]*WorkspaceSessionControl/u)
+  assert.match(source, /LazyChatTopBarControls/u)
+  assert.match(controls, /ChatSpaceSwitcher[\s\S]*ChatSessionBranchTopBarControl/u)
   assert.match(control, /TopBarControlFrame/u)
+  assert.match(control, /resolveHistoryControlCapabilities/u)
+  assert.match(control, /historyCapabilities\.showBranchTree/u)
+  assert.match(control, /checkpointHistory/u)
   assert.match(control, /currentSession\.branches\.find/u)
   assert.match(control, /currentSession\.activeBranchId/u)
   assert.match(control, /<ChatBranchControl variant="topbar" \/>/u)
   assert.match(styles, /\.name/u)
+})
+
+test('app delegates chat top bar business controls to the chat surface boundary', () => {
+  const source = readRendererFile('App.tsx')
+  const controls = readRendererFile('features/chat/surfaces/ChatTopBarControls.tsx')
+  const chatPage = readRendererFile('pages/ChatPage.tsx')
+  const stageChrome = readRendererFile('features/chat/surfaces/ChatWorkspaceStageChrome.tsx')
+
+  assert.match(source, /LazyChatTopBarControls/u)
+  assert.doesNotMatch(source, /WorkspaceGitCommitControl/u)
+  assert.doesNotMatch(source, /WorkspaceSessionControl/u)
+  assert.doesNotMatch(source, /ChatSessionBranchTopBarControl/u)
+  assert.doesNotMatch(source, /topBarWorkspaceControls/u)
+  assert.match(controls, /ChatSpaceSwitcher/u)
+  assert.doesNotMatch(controls, /WorkspaceGitCommitControl/u)
+  assert.doesNotMatch(controls, /WorkspaceSessionControl/u)
+  assert.match(controls, /ChatSessionBranchTopBarControl/u)
+  assert.match(chatPage, /LazyChatWorkspaceStageChrome/u)
+  assert.match(stageChrome, /WorkspaceGitCommitControl/u)
+  assert.match(stageChrome, /openFullIde/u)
+  assert.match(stageChrome, /workspaceRootPath/u)
 })
 
 test('temporary title animation preview button is not rendered in the app shell', () => {
@@ -136,26 +164,57 @@ test('completed assistant footer exposes a create branch action next to copy and
   assert.match(bubbleActions, /GitBranchIcon/u)
 })
 
+test('assistant footer create branch action is scoped by session space', () => {
+  const viewModel = readRendererFile('hooks/chat/conversation/useChatConversationViewModel.ts')
+  const pane = readRendererFile('components/chat/conversation/layout/ChatConversationPane.tsx')
+
+  assert.match(viewModel, /space:\s*currentSession\.space/u)
+  assert.match(pane, /canMutateSessionBranches/u)
+  assert.match(pane, /canMutateSessionBranches\(\{\s*space\s*\}\)/u)
+})
+
+test('browser companion controls live in the browser stage toolbar', () => {
+  const chatPage = readRendererFile('pages/ChatPage.tsx')
+  const topBarControls = readRendererFile('features/chat/surfaces/ChatTopBarControls.tsx')
+  const browserSurface = readRendererFile('features/chat/surfaces/ChatBrowserStageSurface.tsx')
+  const browserStage = readRendererFile('components/chat/browser/workspace/BrowserWorkspaceStage.tsx')
+  const chromeState = readRendererFile('hooks/chat/browser/useChatPageChromeState/index.ts')
+
+  assert.doesNotMatch(chatPage, /bottomSlot:\s*\(/u)
+  assert.match(chatPage, /browserStageToolbarSlot/u)
+  assert.doesNotMatch(topBarControls, /BROWSER_TOPBAR_CONTROLS_ID/u)
+  assert.doesNotMatch(topBarControls, /topBarControlsHost/u)
+  assert.doesNotMatch(chromeState, /browserTopBarControlsHost/u)
+  assert.match(browserSurface, /stageToolbarSlot/u)
+  assert.match(browserSurface, /LazyBrowserHeaderControls/u)
+  assert.doesNotMatch(browserSurface, /ChatBrowserHeaderPortal/u)
+  assert.doesNotMatch(browserSurface, /createPortal/u)
+  assert.doesNotMatch(browserSurface, /browserTopBarControlsHost/u)
+  assert.match(browserStage, /toolbarSlot/u)
+})
+
 test('branch control keeps the tree and moves timeline details into a right-side hierarchy panel', () => {
   const source = readRendererFile('components/chat/ChatBranchControl.tsx')
+  const panelSource = readRendererFile('components/chat/ChatBranchControlPanel.tsx')
   const viewModel = readRendererFile('hooks/chat/state/useChatBranchControlViewModel.ts')
   const styles = readRendererFile('styles/components/chat/ChatBranchControl.module.css')
 
   assert.match(viewModel, /useState<Nullable<string>>\(null\)/u)
   assert.doesNotMatch(source, /useState\(currentSession\.activeBranchId\)/u)
   assert.doesNotMatch(viewModel, /useState\(currentSession\.activeBranchId\)/u)
-  assert.match(viewModel, /const showTimeline = isPresent\(detailBranchId\)/u)
-  assert.match(source, /StructureTreeView/u)
+  assert.match(viewModel, /const showTimeline = historyCapabilities\.showTimeline && isPresent\(detailBranchId\)/u)
+  assert.match(source, /LazyChatBranchControlPanel/u)
+  assert.match(panelSource, /StructureTreeView/u)
   assert.match(viewModel, /setSelectedBranchId\(\(current\) => current === branchId \? null : branchId\)/u)
-  assert.match(source, /onSelectNode=\{viewModel\.handleSelectBranchNode\}/u)
-  assert.match(source, /showTimeline && selectedTimeline \? \(/u)
-  assert.match(source, /className=\{styles\.timelineFlyout\}/u)
-  assert.doesNotMatch(source, /BusinessCascadingMenu/u)
-  const footerIndex = source.indexOf('className={styles.panelFooter}')
-  const flyoutIndex = source.indexOf('className={styles.timelineFlyout}')
+  assert.match(panelSource, /onSelectNode=\{viewModel\.handleSelectBranchNode\}/u)
+  assert.match(panelSource, /showTimeline && selectedTimeline \? \(/u)
+  assert.match(panelSource, /className=\{styles\.timelineFlyout\}/u)
+  assert.doesNotMatch(panelSource, /BusinessCascadingMenu/u)
+  const footerIndex = panelSource.indexOf('className={styles.panelFooter}')
+  const flyoutIndex = panelSource.indexOf('className={styles.timelineFlyout}')
   assert.ok(footerIndex > 0, 'restore files footer should still be rendered')
   assert.ok(flyoutIndex > footerIndex, 'restore files footer should live in the left panel before the timeline flyout')
-  assert.doesNotMatch(source, /timelineFlyout[\s\S]*panelFooter/u)
+  assert.doesNotMatch(panelSource, /timelineFlyout[\s\S]*panelFooter/u)
   assert.match(styles, /\.timelineFlyout/u)
   assert.match(styles, /overflow:\s*visible/u)
   assert.match(styles, /\.panelShell\s*\{[\s\S]*border-radius:\s*inherit/u)

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import type { ContentBlock } from '@velaros/core/types'
+
+import { useTimerScope } from '@hooks/generic'
 import {
   shouldForceDisableConsumedUserActionCard,
   shouldHideConsumedUserActionCard,
@@ -12,25 +14,24 @@ import {
   shouldDisableAfterCompletion,
 } from '@utils/chat/userActionCard.utils'
 import { cardHasRejectAction as hasRejectActionEntry } from '@utils/chat/userActionCard.utils'
-import { useTimerScope } from '@hooks/generic'
 import { useI18n } from '@/i18n'
 
 import {
   buildActionEntries,
   buildCardStateKey,
   buildInitialFormValues,
+  type FormDraftValue,
+  type FormDraftValues,
+  type FormErrors,
   getCompletedActionKey,
   getFormFields,
   normalizePromptFeatures,
   PromptFeaturesEnabledEventName,
   resolveEffectiveTimeoutMs,
   resolveUserActionCardTimeout,
-  validateUserActionForm,
-  type FormDraftValue,
-  type FormDraftValues,
-  type FormErrors,
   type UserActionEntry,
   type UserActionResolution,
+  validateUserActionForm,
 } from './userActionCardViewModel.pure'
 
 export type { UserActionResolution }

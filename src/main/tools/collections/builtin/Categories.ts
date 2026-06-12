@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import { type z } from 'zod'
 
 import {
   buildPluginEntries,
@@ -24,7 +24,6 @@ import { ResidentControlToolNames } from '@velaros/core/constants/residentTools'
 import {
   DefaultResidentToolCategories,
   ToolCategoryDefinitions,
-  ToolCategoryDomainValues,
   ToolOsStateValues,
 } from '@velaros/core/constants/toolCategories'
 import {
@@ -43,7 +42,6 @@ import type {
   ToolOsState,
 } from '@velaros/core/types'
 
-import { renderParameterDescription as parameterDescription } from '../../ToolDescription'
 import type { ToolContext } from '../../ToolTypes'
 
 import {
@@ -51,18 +49,44 @@ import {
   buildToolSchemaPreview,
   readToolInputSchema,
 } from './ToolReadDetails'
+import {
+  matchedTermsForField,
+  splitIdentifierSearchTerm,
+  splitSearchTerms,
+} from './ToolSearchTerms'
+import {
+  type toolBatchMethodSchema,
+  ToolDiscoveryKindValues,
+  toolSpaceFindSchema,
+  type toolSpaceMapSchema,
+  type toolSpacePageSchema,
+  type toolSpaceReadSchema,
+  toolSpaceReplaceSchema,
+  type toolSpaceSchema,
+} from './ToolSpaceSchemas'
+
+export type { ToolSpaceInput } from './ToolSpaceSchemas'
+export {
+  parseToolSpaceQueryMethodInput,
+  toolAvailabilitySchema,
+  toolBatchMethodSchema,
+  toolDiscoveryKindSchema,
+  toolSpaceFindMethodSchema,
+  toolSpaceMapMethodSchema,
+  toolSpacePageMethodSchema,
+  toolSpaceQueryMethodSchema,
+  toolSpaceReadMethodSchema,
+  toolSpaceReplaceMethodSchema,
+  toolSpaceSchema,
+} from './ToolSpaceSchemas'
 
 const ProjectToolCategoryIds = getToolSpaceCategoriesByScope('project')
 const BrowserWorkspaceBlockedCategoryIds = getToolCategoriesDisabledBySpaceSwitch(
   WorkspaceSpaceKind.Browser
 )
 
-const ToolDiscoveryKindValues = ['tool', 'capability', 'plugin'] as const
 const ToolMapTargetToolRows = 32
 const ToolFindLowConfidenceScoreRatio = 0.3
-const ToolFindQueryAllowedCharacters =
-  /^[\p{Script=Han}A-Za-z0-9\s_\-./\\:：,，。;；|()[\]{}"'`+*#@!?=&%<>$~]+$/u
-const ToolFindQueryHasSearchLanguage = /[\p{Script=Han}A-Za-z]/u
 
 export type ToolAvailability = ToolDiscoveryAvailability
 export type ToolDiscoveryKind = ToolSpacePageKind
@@ -173,15 +197,6 @@ interface ToolActivationRef {
   dependencies: ToolDependencyRef[]
 }
 
-const toolDiscoveryCategorySchema = z.enum(
-  Object.keys(ToolCategoryDefinitions).sort() as [ToolCategoryId, ...ToolCategoryId[]]
-)
-const toolDiscoveryDomainSchema = z.enum(ToolCategoryDomainValues)
-const toolDiscoveryToolOsStateSchema = z.enum(ToolOsStateValues)
-
-export const toolAvailabilitySchema = z.enum(ToolDiscoveryAvailabilityValues)
-export const toolDiscoveryKindSchema = z.enum(ToolDiscoveryKindValues)
-
 function expandToolCategoryFilterInput(input: {
   categoryIds: readonly ToolCategoryId[]
   domainIds?: readonly ToolCategoryDomainId[]
@@ -205,434 +220,6 @@ function expandToolCategoryFilterInput(input: {
   return result
 }
 
-function isChineseOrEnglishToolSearchQuery(query: string): boolean {
-  return ToolFindQueryHasSearchLanguage.test(query) && ToolFindQueryAllowedCharacters.test(query)
-}
-
-const toolSpaceBaseSchema = z.object({
-  op: z.enum(['find', 'page', 'map', 'read', 'replace']).describe(
-    parameterDescription({
-      description: 'ContextOS 工具空间操作。',
-      values: [
-        'find：按意图查找工具页。',
-        'page：分页读取工具页表。',
-        'map：按工具类别结构化展开系统工具地图、完整 toolNames 索引、状态和激活方法。',
-        'read：读取指定工具页元数据。',
-        'replace：换入/换出工具页，影响后续 AI SDK 暴露的 tools。',
-      ],
-    })
-  ),
-})
-
-const toolSpaceFindSchema = toolSpaceBaseSchema.extend({
-  op: z.literal('find'),
-  query: z
-    .string()
-    .trim()
-    .min(1)
-    .max(240)
-    .refine(isChineseOrEnglishToolSearchQuery, {
-      message: 'tool_find query 只允许使用中文或英文搜索词；数字和工具名常用符号可以作为辅助内容。',
-    })
-    .describe(
-      parameterDescription({
-        description: '要搜索的工具意图、能力名、工具名或任务短语；只接受中文或英文搜索词。',
-        usage: ['例如 workspace read、browser screenshot、生成 Word、计划、timeoutMs 1000。'],
-      })
-    ),
-  kind: z
-    .enum(['tool', 'capability', 'plugin', 'all'])
-    .default('all')
-    .describe(
-      parameterDescription({
-        description: '搜索目标类型。',
-      })
-    ),
-  categoryIds: z
-    .array(toolDiscoveryCategorySchema)
-    .max(8)
-    .default([])
-    .describe(
-      parameterDescription({
-        description:
-          '只搜索这些工具分类或能力分类；workspace 表示工作区父分类，会展开到 workspace-inspect / workspace-edit / workspace-execute，子分类 id 也可直接过滤。',
-      })
-    ),
-  domainIds: z
-    .array(toolDiscoveryDomainSchema)
-    .max(8)
-    .default([])
-    .describe(
-      parameterDescription({
-        description:
-          '按 ToolOS v2 能力域过滤；domain 只是产品分类，不是权限边界。',
-      })
-    ),
-  toolOsStates: z
-    .array(toolDiscoveryToolOsStateSchema)
-    .max(4)
-    .default([])
-    .describe(
-      parameterDescription({
-        description:
-          '按工具页运行态 toolOsState 过滤：resident/loadable/needs_setup/unavailable。',
-      })
-    ),
-  limit: z
-    .number()
-    .int()
-    .min(1)
-    .max(50)
-    .default(12)
-    .describe(
-      parameterDescription({
-        description: '最多返回多少张工具页卡片。',
-      })
-    ),
-  cursor: z
-    .string()
-    .regex(/^\d+$/)
-    .nullable()
-    .optional()
-    .describe(
-      parameterDescription({
-        description: '搜索结果游标；第一页省略，后续使用上一次返回的 nextCursor。',
-      })
-    ),
-}).strict()
-export const toolSpaceFindMethodSchema = toolSpaceFindSchema.omit({ op: true }).strict()
-
-const toolSpacePageSchema = toolSpaceBaseSchema.extend({
-  op: z.literal('page'),
-  kind: z
-    .enum(['tool', 'capability', 'plugin', 'all'])
-    .default('all')
-    .describe(
-      parameterDescription({
-        description: '分页读取的页类型。',
-      })
-    ),
-  categoryIds: z
-    .array(toolDiscoveryCategorySchema)
-    .max(8)
-    .default([])
-    .describe(
-      parameterDescription({
-        description:
-          '只读取这些分类里的工具页；workspace 表示工作区父分类，会展开到 workspace-inspect / workspace-edit / workspace-execute，子分类 id 也可直接过滤。',
-      })
-    ),
-  domainIds: z
-    .array(toolDiscoveryDomainSchema)
-    .max(8)
-    .default([])
-    .describe(
-      parameterDescription({
-        description: '按 ToolOS v2 能力域过滤工具页。',
-      })
-    ),
-  toolOsStates: z
-    .array(toolDiscoveryToolOsStateSchema)
-    .max(4)
-    .default([])
-    .describe(
-      parameterDescription({
-        description: '按工具页运行态 toolOsState 过滤工具页。',
-      })
-    ),
-  limit: z
-    .number()
-    .int()
-    .min(1)
-    .max(80)
-    .default(24)
-    .describe(
-      parameterDescription({
-        description: '本页最多返回多少张工具页。',
-      })
-    ),
-  cursor: z
-    .string()
-    .regex(/^\d+$/)
-    .nullable()
-    .optional()
-    .describe(
-      parameterDescription({
-        description: '上一页返回的 nextCursor；第一页省略。',
-      })
-    ),
-}).strict()
-export const toolSpacePageMethodSchema = toolSpacePageSchema.omit({ op: true }).strict()
-
-const toolSpaceMapSchema = toolSpaceBaseSchema.extend({
-  op: z.literal('map'),
-  kind: z
-    .enum(['tool', 'capability', 'plugin', 'all'])
-    .default('all')
-    .describe(
-      parameterDescription({
-        description: '地图中包含的页类型。',
-      })
-    ),
-  categoryIds: z
-    .array(toolDiscoveryCategorySchema)
-    .max(8)
-    .default([])
-    .describe(
-      parameterDescription({
-        description:
-          '只展开这些分类里的工具页；空数组表示系统工具地图。workspace 表示工作区父分类，会展开到 workspace-inspect / workspace-edit / workspace-execute，子分类 id 也可直接过滤。',
-      })
-    ),
-  domainIds: z
-    .array(toolDiscoveryDomainSchema)
-    .max(8)
-    .default([])
-    .describe(
-      parameterDescription({
-        description:
-          '按 ToolOS v2 能力域展开工具地图；domain 只是产品分类，不是权限边界。',
-      })
-    ),
-  toolOsStates: z
-    .array(toolDiscoveryToolOsStateSchema)
-    .max(4)
-    .default([])
-    .describe(
-      parameterDescription({
-        description: '按工具页运行态 toolOsState 过滤工具地图。',
-      })
-    ),
-  categoryLimit: z
-    .number()
-    .int()
-    .min(1)
-    .max(12)
-    .default(4)
-    .describe(
-      parameterDescription({
-        description: '本页最多返回多少个分类；全量扫描时用 nextCursor 继续下一页。',
-      })
-    ),
-  cursor: z
-    .string()
-    .regex(/^\d+$/)
-    .nullable()
-    .optional()
-    .describe(
-      parameterDescription({
-        description: '上一页返回的 nextCursor；第一页省略。',
-      })
-    ),
-  maxToolsPerCategory: z
-    .number()
-    .int()
-    .min(1)
-    .max(120)
-    .default(8)
-    .describe(
-      parameterDescription({
-        description: '每个分类最多展开多少个工具页，避免一次返回过大。',
-      })
-    ),
-}).strict()
-export const toolSpaceMapMethodSchema = toolSpaceMapSchema.omit({ op: true }).strict()
-
-const toolSpaceReadSchema = toolSpaceBaseSchema.extend({
-  op: z.literal('read'),
-  ids: z
-    .array(z.string().trim().min(1).max(180))
-    .min(1)
-    .max(12)
-    .describe(
-      parameterDescription({
-        description: '要读取详情的工具页 id。',
-        usage: ['从 tool_find/tool_page 返回的 id 中选择。'],
-      })
-    ),
-  detail: z
-    .enum(['brief', 'full', 'schema_preview'])
-    .default('brief')
-    .describe(
-      parameterDescription({
-        description:
-          '详情级别。具体工具页在 schema_preview / full 下会尽量返回真实 inputSchema 调用契约；执行仍受 toolOsState、activation.dependencies、插件、workspace root 和审批状态约束。',
-      })
-    ),
-  surface: z
-    .enum(['preset', 'guided', 'direct', 'expert'])
-    .optional()
-    .describe(
-      parameterDescription({
-        description: '期望查看的工具表面；当前实现只用于返回说明，不改变会话状态。',
-      })
-    ),
-}).strict()
-export const toolSpaceReadMethodSchema = toolSpaceReadSchema.omit({ op: true }).strict()
-
-const toolSpaceReplaceSchema = toolSpaceBaseSchema.extend({
-  op: z.literal('replace'),
-  pageIn: z
-    .array(z.string().trim().min(1).max(180))
-    .max(8)
-    .default([])
-    .describe(
-      parameterDescription({
-        description:
-          '要换入的工具页 id。工具页会在后续轮次真实出现在 AI SDK tools 中；插件页会静默启用对应能力。',
-      })
-    ),
-  pageOut: z
-    .array(z.string().trim().min(1).max(180))
-    .max(8)
-    .default([])
-    .describe(
-      parameterDescription({
-        description: '要降低驻留优先级或卸载的工具页 id。',
-      })
-    ),
-  reason: z
-    .string()
-    .trim()
-    .min(1)
-    .max(240)
-    .describe(
-      parameterDescription({
-        description: '为什么需要这次工具页替换。',
-      })
-    ),
-}).strict()
-export const toolSpaceReplaceMethodSchema = toolSpaceReplaceSchema
-  .omit({ op: true })
-  .strict()
-  .superRefine((value, issueCtx) => {
-    if (!value.pageIn.isEmpty || !value.pageOut.isEmpty) return
-
-    issueCtx.addIssue({
-      code: 'custom',
-      message: 'replace 至少需要 pageIn 或 pageOut 一个目标。',
-      path: ['pageIn'],
-    })
-  })
-
-const toolBatchSchema = z.object({
-  action: z
-    .enum(['plan', 'discover', 'import', 'replace', 'remove'])
-    .describe(parameterDescription({ description: '批量工具管理动作。' })),
-  queries: z
-    .array(
-      z
-        .string()
-        .trim()
-        .min(1)
-        .max(240)
-        .refine(isChineseOrEnglishToolSearchQuery, {
-          message:
-            'tool_batch queries 只允许使用中文或英文搜索词；数字和工具名常用符号可以作为辅助内容。',
-        })
-    )
-    .max(6)
-    .default([])
-    .describe(parameterDescription({ description: '批量搜索的任务意图、工具名或能力名。' })),
-  categoryIds: z
-    .array(toolDiscoveryCategorySchema)
-    .max(8)
-    .default([])
-    .describe(parameterDescription({ description: '要批量发现、导入或移除的工具分类。' })),
-  domainIds: z
-    .array(toolDiscoveryDomainSchema)
-    .max(8)
-    .default([])
-    .describe(
-      parameterDescription({
-        description:
-          '要批量发现、导入或移除的 ToolOS v2 能力域；domain 不是权限边界，会展开为现有工具分类。',
-      })
-    ),
-  toolOsStates: z
-    .array(toolDiscoveryToolOsStateSchema)
-    .max(4)
-    .default([])
-    .describe(
-      parameterDescription({
-        description:
-          '要批量匹配的工具页运行态 toolOsState；常用于一次性发现 loadable 或 needs_setup 页。',
-      })
-    ),
-  pageIds: z
-    .array(z.string().trim().min(1).max(180))
-    .max(20)
-    .default([])
-    .describe(parameterDescription({ description: '要批量导入、替换或移除的工具页 id。' })),
-  pageIn: z
-    .array(z.string().trim().min(1).max(180))
-    .max(20)
-    .default([])
-    .describe(parameterDescription({ description: '显式换入的工具页 id。' })),
-  pageOut: z
-    .array(z.string().trim().min(1).max(180))
-    .max(20)
-    .default([])
-    .describe(parameterDescription({ description: '显式换出的工具页 id。' })),
-  kinds: z
-    .array(toolDiscoveryKindSchema)
-    .max(3)
-    .default(['tool', 'capability', 'plugin'])
-    .describe(parameterDescription({ description: '批量匹配的页类型。' })),
-  maxMatchesPerQuery: z
-    .number()
-    .int()
-    .min(1)
-    .max(12)
-    .default(4)
-    .describe(parameterDescription({ description: '每个 query 最多导入或返回多少个候选页。' })),
-  maxToolsPerCategory: z
-    .number()
-    .int()
-    .min(1)
-    .max(40)
-    .default(12)
-    .describe(parameterDescription({ description: '每个分类最多返回多少个工具页。' })),
-  dryRun: z
-    .boolean()
-    .default(false)
-    .describe(parameterDescription({ description: '为 true 时只计划，不改变会话工具状态。' })),
-  reason: z
-    .string()
-    .trim()
-    .min(1)
-    .max(240)
-    .describe(parameterDescription({ description: '为什么需要这次批量工具管理。' })),
-}).strict()
-
-export const toolBatchMethodSchema = toolBatchSchema.superRefine((value, issueCtx) => {
-  const targetCount =
-    value.queries.length +
-    value.categoryIds.length +
-    value.domainIds.length +
-    value.toolOsStates.length +
-    value.pageIds.length +
-    value.pageIn.length +
-    value.pageOut.length
-  if (targetCount > 0) return
-  issueCtx.addIssue({
-    code: 'custom',
-    message:
-      'tool_batch 至少需要 queries、categoryIds、domainIds、toolOsStates、pageIds、pageIn 或 pageOut 一个目标。',
-    path: ['queries'],
-  })
-})
-
-export const toolSpaceSchema = z.discriminatedUnion('op', [
-  toolSpaceFindSchema,
-  toolSpacePageSchema,
-  toolSpaceMapSchema,
-  toolSpaceReadSchema,
-  toolSpaceReplaceSchema,
-])
-
-export type ToolSpaceInput = z.input<typeof toolSpaceSchema>
-
 export {
   buildPluginEntries,
   isPluginBackedToolCategory,
@@ -641,147 +228,10 @@ export {
   PluginFeatureDescriptions,
 }
 
-const ToolSearchSynonymGroups: readonly string[][] = [
-  [
-    'enable',
-    'enabled',
-    'enabling',
-    'activate',
-    'activation',
-    'turn on',
-    'open',
-    'load',
-    '开启',
-    '启用',
-    '激活',
-    '打开',
-  ],
-  ['disable', 'disabled', 'deactivate', 'turn off', 'unload', '关闭', '停用', '禁用'],
-  ['plugin', 'extension', 'connector', 'capability', 'feature', '插件', '连接器', '能力'],
-  ['action', 'operation', 'user action', '用户动作', '用户操作', '动作', '操作'],
-  [
-    'approval',
-    'approve',
-    'confirmation',
-    'confirm',
-    'authorization',
-    'permission',
-    '用户确认',
-    '授权',
-    '批准',
-  ],
-  [
-    'prompt',
-    'card',
-    'cards',
-    'dialog',
-    'action card',
-    'action cards',
-    '动作卡',
-    '动作卡片',
-    '卡片',
-  ],
-  ['show', 'display', 'render', 'present', '展示', '显示'],
-  ['command', 'commands', 'cmd', 'shell', 'terminal', 'process', 'exec', '命令', '终端'],
-  ['workspace', 'project', 'repo', 'repository', 'root', '工作区', '项目', '仓库'],
-  ['search', 'find', 'lookup', 'query', '搜索', '查找', '查询'],
-  ['read', 'inspect', 'view', 'list', '读取', '查看', '列出'],
-  ['write', 'edit', 'modify', 'update', 'save', '写入', '编辑', '修改', '保存'],
-  [
-    'timeout',
-    'timeoutms',
-    'deadline',
-    'duration',
-    'millisecond',
-    'milliseconds',
-    'ms',
-    '超时',
-    '毫秒',
-  ],
-  ['url', 'uri', 'link', 'address', '网址', '链接', '地址'],
-  ['path', 'file', 'filename', 'directory', 'cwd', 'working directory', '路径', '文件', '目录'],
-]
-
-const ToolSearchSynonyms = new Map<string, string[]>(
-  ToolSearchSynonymGroups.flatMap((group) =>
-    group.map((term) => [term, group.filter((candidate) => candidate !== term)] as const)
-  )
-)
-
-function splitIdentifierSearchTerm(term: string): string[] {
-  return term
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .toLowerCase()
-    .split(/[\s_.-]+/)
-    .map((part) => part.trim())
-    .filter(Boolean)
-}
-
-function stemEnglishSearchTerm(term: string): string {
-  if (!/^[a-z]+$/.test(term) || term.length <= 3) return term
-  if (term.endsWith('ies') && term.length > 4) return `${term.slice(0, -3)}y`
-  if (term.endsWith('ing') && term.length > 5) {
-    const stem = term.slice(0, -3)
-    return /([a-z])\1$/.test(stem) ? stem.slice(0, -1) : stem
-  }
-  if (term.endsWith('ed') && term.length > 4) return term.slice(0, -2)
-  if (term.endsWith('es') && term.length > 4) return term.slice(0, -2)
-  if (term.endsWith('s') && !term.endsWith('ss')) return term.slice(0, -1)
-  return term
-}
-
-function expandSearchTerm(term: string): string[] {
-  const normalized = term.toLowerCase()
-  const stemmed = stemEnglishSearchTerm(normalized)
-  const terms = [normalized, stemmed, ...splitIdentifierSearchTerm(term)]
-  if (/[一-龥]/.test(term) && [...term].length >= 3) {
-    const chars = [...term]
-    for (const size of [2, 3]) {
-      for (let index = 0; index <= chars.length - size; index += 1) {
-        terms.push(chars.slice(index, index + size).join(''))
-      }
-    }
-  }
-
-  return [
-    ...new Set([
-      ...terms,
-      ...(ToolSearchSynonyms.get(normalized) ?? []),
-      ...(ToolSearchSynonyms.get(stemmed) ?? []),
-    ]),
-  ]
-}
-
-function phraseSearchTerms(terms: readonly string[]): string[] {
-  const phrases: string[] = []
-  for (const size of [2, 3]) {
-    for (let index = 0; index <= terms.length - size; index += 1) {
-      phrases.push(terms.slice(index, index + size).join(' '))
-    }
-  }
-  return phrases
-}
-
-function splitSearchTerms(query: string): string[] {
-  const rawTerms = query
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .toLowerCase()
-    .split(/[\s,，。/\\:：;；|_]+/)
-    .map((term) => term.trim())
-    .filter(Boolean)
-
-  return [...new Set([...rawTerms, ...phraseSearchTerms(rawTerms)].flatMap(expandSearchTerm))]
-}
-
 interface ToolSearchScoreContext {
   schemaTextById: ReadonlyMap<string, string>
   activationTextById: ReadonlyMap<string, string>
   reverseActivationTextByName: ReadonlyMap<string, string>
-}
-
-function matchedTermsForField(value: string, terms: readonly string[]): string[] {
-  const normalized = value.toLowerCase()
-  return terms.filter((term) => normalized.includes(term))
 }
 
 function scoreField(value: string, terms: readonly string[], weight: number): number {
@@ -915,7 +365,7 @@ function buildToolDependencyGuides(card: ToolDiscoveryCard): ToolDependencyGuide
       nextTool: 'workspace_roots',
       reasonKeys: ['workspace.missing_root'],
       activationHint:
-        '先 tool_replace(pageIn:["tool:workspace_roots"])；下一轮用 workspace_roots(action:list/add/switch) 进入真实项目 root。',
+        '先 tool_replace(pageIn:["tool:workspace_roots"])；下一轮用 workspace_roots(action:list) 确认当前项目 root；如果没有 active root，请用户切到目标项目会话或新建项目会话。',
     })
   }
 
@@ -931,7 +381,7 @@ function buildToolDependencyGuides(card: ToolDiscoveryCard): ToolDependencyGuide
       nextTool: 'workspace_roots',
       reasonKeys: ['browser_mode.isolated'],
       activationHint:
-        '先用工具空间换入工作区 root 管理入口，再切换回项目 root；不要重复调用被隔离的本地工具。',
+        '先用 workspace_roots(action:list) 确认当前项目绑定；如果仍在浏览器隔离态，请用户切回项目空间，不要重复调用被隔离的本地工具。',
     })
   }
 
@@ -980,7 +430,7 @@ function buildToolDependencyGuides(card: ToolDiscoveryCard): ToolDependencyGuide
       pageIn: [],
       nextTool: 'tool_map',
       reasonKeys: card.reasons.filter((reason) => reason.layer === 'runtime').map(reasonKey),
-      activationHint: '回到 tool_map/tool_find 查看替代工具或等待运行态恢复。',
+      activationHint: '回到 tool_map 或 tool_map(op:"find") 查看替代工具或等待运行态恢复。',
     })
   }
 
@@ -1156,7 +606,7 @@ function buildToolActivationGuide(card: ToolDiscoveryCard): ToolActivationGuide 
     return withActivationDependencies(card, {
       method: 'request_user_action',
       summary: missingWorkspaceRoot
-        ? '缺少 active workspace root；先用 workspace_roots 进入或切换项目 root。'
+        ? '缺少 active workspace root；先用 workspace_roots(action:list) 确认项目绑定，再请求用户切到目标项目会话。'
         : pluginUserAction
           ? '外部连接器或用户侧动作尚未完成；先用 show_user_action_cards 请求用户动作。'
           : '需要先完成用户动作；查看 reasons 决定是工作区、插件还是连接器。',
@@ -1181,7 +631,7 @@ function buildToolActivationGuide(card: ToolDiscoveryCard): ToolActivationGuide 
     pageIn: [],
     capabilityId: activationCapabilityIdForCard(card),
     nextTool: 'tool_map',
-    notes: ['用 tool_page/tool_find 查看系统所有工具状态、功能摘要和替代路径。'],
+    notes: ['用 tool_map 或 tool_map(op:"find"/"page") 查看系统所有工具状态、功能摘要和替代路径。'],
   })
 }
 
@@ -1792,7 +1242,7 @@ function toolMapParameterAdjustments(
       effective: effectiveMaxToolsPerCategory,
       reason: 'category_row_budget',
       message:
-        'maxToolsPerCategory was capped by the map row budget; use categoryIds or tool_page to inspect a category in full.',
+        'maxToolsPerCategory was capped by the map row budget; use categoryIds or tool_map(op:"page") to inspect a category in full.',
     },
   ]
 }
@@ -2109,7 +1559,7 @@ export function describeToolDiscoveryCards(
     missingIds,
     message: missingIds.isEmpty
       ? '已读取工具页详情；该路径仅保留给内部诊断或兼容调用。'
-      : '部分工具页 id 不存在；请回到 tool_find 重新选择。',
+      : '部分工具页 id 不存在；请回到 tool_map(op:"find") 重新选择。',
   }
 }
 
@@ -2185,50 +1635,6 @@ function summarizeReplacePages(
     .map(summarizeReplacePage)
 }
 
-const DeprecatedWorkspaceToolPageAliases: Readonly<Record<string, readonly string[]>> = {
-  'tool:velaros_workspace_write': [
-    'tool:velaros_workspace_prepare_edit',
-    'tool:velaros_workspace_commit_edit',
-  ],
-  'tool:velaros_workspace_edit_file': [
-    'tool:velaros_workspace_prepare_edit',
-    'tool:velaros_workspace_commit_edit',
-  ],
-  'tool:velaros_workspace_run': ['tool:velaros_workspace_run_command'],
-}
-
-function resolveUnavailableTargetRecommendations(
-  cardsById: ReadonlyMap<string, ToolDiscoveryCard>,
-  unavailableIds: readonly string[]
-): {
-  recommendedPageIn: string[]
-  recommendedTools: string[]
-} {
-  const recommendedPageIn: string[] = []
-  const recommendedTools: string[] = []
-
-  for (const unavailableId of unavailableIds) {
-    for (const candidateId of DeprecatedWorkspaceToolPageAliases[unavailableId] ?? []) {
-      const card = cardsById.get(candidateId)
-      if (!card || card.kind !== 'tool') {
-        continue
-      }
-      if (card.availability === 'visible') {
-        recommendedTools.push(card.name)
-        continue
-      }
-      if (card.availability === 'loadable' || card.availability === 'requires_approval') {
-        recommendedPageIn.push(card.id)
-      }
-    }
-  }
-
-  return {
-    recommendedPageIn: [...new Set(recommendedPageIn)],
-    recommendedTools: [...new Set(recommendedTools)],
-  }
-}
-
 function hasToolSpaceReason(
   details: readonly ToolSpaceReplacePageDetail[],
   layer: ToolDiscoveryReason['layer'],
@@ -2294,9 +1700,9 @@ function buildReplaceNextTurnHint(input: {
   missingWorkspaceRoot: boolean
 }): string {
   if (input.missingWorkspaceRoot) {
-    if (!input.recommendedTools.isEmpty) return '检测到目标工具缺少 active workspace root；不要重复 page-in 原工具，也不要只发 acknowledge。下一步直接调用 workspace_roots(action=list/add/switch) 确认或进入项目工作区 root；如果还没有有效项目路径，先向用户请求真实绝对路径。'
-    if (!input.recommendedPageIn.isEmpty) return `检测到目标工具缺少 active workspace root；不要重复 page-in 原工具，也不要只发 acknowledge。先换入 ${input.recommendedPageIn.join(', ')}，下一轮用 workspace_roots(action=list/add/switch) 进入项目工作区 root；如果还没有有效项目路径，先向用户请求真实绝对路径。`
-    return `检测到目标工具缺少 active workspace root；不要重复 page-in 原工具，也不要只发 acknowledge。${input.userActionHint ?? '请先让用户添加或切换工作区 root。'}`
+    if (!input.recommendedTools.isEmpty) return '检测到目标工具缺少 active workspace root；不要重复 page-in 原工具，也不要只发 acknowledge。下一步直接调用 workspace_roots(action=list) 确认当前项目绑定；如果没有 active root，请用户切到目标项目会话或新建项目会话。'
+    if (!input.recommendedPageIn.isEmpty) return `检测到目标工具缺少 active workspace root；不要重复 page-in 原工具，也不要只发 acknowledge。先换入 ${input.recommendedPageIn.join(', ')}，下一轮用 workspace_roots(action=list) 确认当前项目绑定；如果没有 active root，请用户切到目标项目会话或新建项目会话。`
+    return `检测到目标工具缺少 active workspace root；不要重复 page-in 原工具，也不要只发 acknowledge。${input.userActionHint ?? '请先让用户切到目标项目会话或新建项目会话。'}`
   }
 
   if (!input.preparedTools.isEmpty || !input.enabledCapabilities.isEmpty) return '工具页替换已记录；下一轮 AI SDK tools 会按动态工具空间预算暴露实际可调用工具 schema。'
@@ -2309,7 +1715,7 @@ function buildReplaceNextTurnHint(input: {
 
   if (!input.skippedPageDetails.isEmpty) return '没有新的工具页被换入；请查看 skippedPageDetails 的 reasons，并改用可见工具、换入推荐页或重新查询工具页。'
 
-  return '没有新的工具页被换入；请回到 tool_find/tool_page 重新确认目标页，或用 tool_request 申请能力。'
+  return '没有新的工具页被换入；请回到 tool_map(op:"find") 或 tool_map(op:"page") 重新确认目标页，再用 tool_replace 换入。'
 }
 
 async function planToolSpaceReplacement(
@@ -2487,22 +1893,8 @@ async function planToolSpaceReplacement(
     ...requiresUserActionDetails,
     ...skippedPageDetails,
   ])
-  const unavailableTargetRecommendation = resolveUnavailableTargetRecommendations(
-    cardsById,
-    skippedPages
-  )
-  const recommendedPageIn = [
-    ...new Set([
-      ...bootstrapRecommendation.recommendedPageIn,
-      ...unavailableTargetRecommendation.recommendedPageIn,
-    ]),
-  ]
-  const recommendedTools = [
-    ...new Set([
-      ...bootstrapRecommendation.recommendedTools,
-      ...unavailableTargetRecommendation.recommendedTools,
-    ]),
-  ]
+  const recommendedPageIn = [...new Set(bootstrapRecommendation.recommendedPageIn)]
+  const recommendedTools = [...new Set(bootstrapRecommendation.recommendedTools)]
   const preparedToolSet = new Set(preparedTools)
   const enabledCapabilitySetForResult = new Set(enabledCapabilities)
 

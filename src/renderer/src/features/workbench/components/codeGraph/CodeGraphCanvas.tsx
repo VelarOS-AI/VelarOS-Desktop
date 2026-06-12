@@ -1,19 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import type { TimerLease } from '@velaros/core/utils/TimerScope'
 import type { WorkbenchCodeGraphEdge, WorkbenchCodeGraphNode } from '@velaros/core/types'
+import type { TimerLease } from '@velaros/core/utils/TimerScope'
+
 import { useTimerScope } from '@hooks/generic'
+import {
+  buildWorkbenchCodeGraphSimNodes,
+  type WorkbenchCodeGraphPosition,
+  type WorkbenchCodeGraphSimNode,
+} from '@/features/workbench/models/codeGraph/workbenchCodeGraphLayout'
 
 import styles from '@/styles/features/workbench/CodeGraph.module.css'
-
-interface SimNode {
-  id: string
-  x: number
-  y: number
-  vx: number
-  vy: number
-  degree: number
-}
 
 export interface CodeGraphCanvasProps {
   nodes: WorkbenchCodeGraphNode[]
@@ -56,7 +53,8 @@ export function CodeGraphCanvas({
 }: CodeGraphCanvasProps): React.ReactElement {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
-  const simNodesRef = useRef<Map<string, SimNode>>(new Map())
+  const simNodesRef = useRef<Map<string, WorkbenchCodeGraphSimNode>>(new Map())
+  const positionCacheRef = useRef<Map<string, WorkbenchCodeGraphPosition>>(new Map())
   const viewRef = useRef({ scale: 1, offsetX: 0, offsetY: 0 })
   const sizeRef = useRef({ width: 1, height: 1, dpr: 1 })
   const animationTimers = useTimerScope('CodeGraphCanvas.animation')
@@ -75,10 +73,10 @@ export function CodeGraphCanvas({
   }, [nodes])
 
   const adjacency = useMemo(() => {
-    const list: Array<{ from: string; to: string }> = []
+    const list: WorkbenchCodeGraphEdge[] = []
     for (const edge of edges) {
       if (nodeById.has(edge.from) && nodeById.has(edge.to) && edge.from !== edge.to) {
-        list.push({ from: edge.from, to: edge.to })
+        list.push(edge)
       }
     }
     return list
@@ -106,11 +104,8 @@ export function CodeGraphCanvas({
       if (!from || !to) {
         continue
       }
-      const highlighted =
-        hoverRef.current === edge.from || hoverRef.current === edge.to
-      ctx.strokeStyle = highlighted
-        ? 'rgba(90, 140, 255, 0.85)'
-        : 'rgba(140, 150, 170, 0.28)'
+      const highlighted = hoverRef.current === edge.from || hoverRef.current === edge.to
+      ctx.strokeStyle = highlighted ? 'rgba(90, 140, 255, 0.85)' : 'rgba(140, 150, 170, 0.28)'
       ctx.beginPath()
       ctx.moveTo(from.x, from.y)
       ctx.lineTo(to.x, to.y)
@@ -148,126 +143,131 @@ export function CodeGraphCanvas({
     ctx.restore()
   }, [adjacency, centerId, nodeById])
 
-  const runSimulation = useCallback((): void => {
-    const sim = simNodesRef.current
-    const ids = [...sim.keys()]
-    const count = ids.length
-    if (count === 0) return
+  const snapshotPositions = useCallback((): void => {
+    const next = new Map(positionCacheRef.current)
+    for (const [id, node] of simNodesRef.current) {
+      next.set(id, {
+        x: node.x,
+        y: node.y,
+        vx: node.vx,
+        vy: node.vy,
+      })
+    }
+    positionCacheRef.current = next
+  }, [])
 
-    const repulsion = 9000
-    const springLength = 70
-    const springStrength = 0.02
-    const centerGravity = 0.012
-    const damping = 0.82
+  const runSimulation = useCallback(
+    (initialAlpha = 1): void => {
+      const sim = simNodesRef.current
+      const ids = [...sim.keys()]
+      const count = ids.length
+      if (count === 0) return
 
-    const step = (): void => {
-      const alpha = alphaRef.current
-      for (let i = 0; i < count; i++) {
-        const a = sim.get(ids[i])
-        if (!a) {
-          continue
-        }
-        let fx = -a.x * centerGravity
-        let fy = -a.y * centerGravity
-        for (let j = 0; j < count; j++) {
-          if (i === j) {
+      const repulsion = 9000
+      const springLength = 70
+      const springStrength = 0.02
+      const centerGravity = 0.012
+      const damping = 0.82
+
+      const step = (): void => {
+        const alpha = alphaRef.current
+        for (let i = 0; i < count; i++) {
+          const a = sim.get(ids[i])
+          if (!a) {
             continue
           }
-          const b = sim.get(ids[j])
-          if (!b) {
+          let fx = -a.x * centerGravity
+          let fy = -a.y * centerGravity
+          for (let j = 0; j < count; j++) {
+            if (i === j) {
+              continue
+            }
+            const b = sim.get(ids[j])
+            if (!b) {
+              continue
+            }
+            let dx = a.x - b.x
+            let dy = a.y - b.y
+            let distSq = dx * dx + dy * dy
+            if (distSq < 0.01) {
+              dx = (Math.random() - 0.5) * 0.1
+              dy = (Math.random() - 0.5) * 0.1
+              distSq = dx * dx + dy * dy + 0.01
+            }
+            const force = repulsion / distSq
+            const dist = Math.sqrt(distSq)
+            fx += (dx / dist) * force
+            fy += (dy / dist) * force
+          }
+          a.vx = (a.vx + fx * alpha) * damping
+          a.vy = (a.vy + fy * alpha) * damping
+        }
+
+        for (const edge of adjacency) {
+          const from = sim.get(edge.from)
+          const to = sim.get(edge.to)
+          if (!from || !to) {
             continue
           }
-          let dx = a.x - b.x
-          let dy = a.y - b.y
-          let distSq = dx * dx + dy * dy
-          if (distSq < 0.01) {
-            dx = (Math.random() - 0.5) * 0.1
-            dy = (Math.random() - 0.5) * 0.1
-            distSq = dx * dx + dy * dy + 0.01
+          const dx = to.x - from.x
+          const dy = to.y - from.y
+          const dist = Math.sqrt(dx * dx + dy * dy) || 0.01
+          const force = (dist - springLength) * springStrength
+          const fx = (dx / dist) * force * alpha
+          const fy = (dy / dist) * force * alpha
+          from.vx += fx
+          from.vy += fy
+          to.vx -= fx
+          to.vy -= fy
+        }
+
+        for (const id of ids) {
+          const node = sim.get(id)
+          if (!node) {
+            continue
           }
-          const force = repulsion / distSq
-          const dist = Math.sqrt(distSq)
-          fx += (dx / dist) * force
-          fy += (dy / dist) * force
+          if (centerId === id) {
+            node.x = 0
+            node.y = 0
+            node.vx = 0
+            node.vy = 0
+            continue
+          }
+          node.x += node.vx
+          node.y += node.vy
         }
-        a.vx = (a.vx + fx * alpha) * damping
-        a.vy = (a.vy + fy * alpha) * damping
+
+        alphaRef.current = alpha * 0.985
+        draw()
+        if (alphaRef.current > 0.02) {
+          animationRef.current = animationTimers.nextFrame(step)
+        } else {
+          animationRef.current = null
+        }
       }
 
-      for (const edge of adjacency) {
-        const from = sim.get(edge.from)
-        const to = sim.get(edge.to)
-        if (!from || !to) {
-          continue
-        }
-        const dx = to.x - from.x
-        const dy = to.y - from.y
-        const dist = Math.sqrt(dx * dx + dy * dy) || 0.01
-        const force = (dist - springLength) * springStrength
-        const fx = (dx / dist) * force * alpha
-        const fy = (dy / dist) * force * alpha
-        from.vx += fx
-        from.vy += fy
-        to.vx -= fx
-        to.vy -= fy
+      if (isPresent(animationRef.current)) {
+        animationRef.current.cancel()
       }
-
-      for (const id of ids) {
-        const node = sim.get(id)
-        if (!node) {
-          continue
-        }
-        if (centerId === id) {
-          node.x = 0
-          node.y = 0
-          node.vx = 0
-          node.vy = 0
-          continue
-        }
-        node.x += node.vx
-        node.y += node.vy
-      }
-
-      alphaRef.current = alpha * 0.985
-      draw()
-      if (alphaRef.current > 0.02) {
-        animationRef.current = animationTimers.nextFrame(step)
-      } else {
-        animationRef.current = null
-      }
-    }
-
-    if (isPresent(animationRef.current)) {
-      animationRef.current.cancel()
-    }
-    alphaRef.current = 1
-    animationRef.current = animationTimers.nextFrame(step)
-  }, [adjacency, animationTimers, centerId, draw])
+      alphaRef.current = initialAlpha
+      animationRef.current = animationTimers.nextFrame(step)
+    },
+    [adjacency, animationTimers, centerId, draw]
+  )
 
   useEffect(() => {
-    const degreeById = new Map<string, number>()
-    for (const edge of adjacency) {
-      degreeById.set(edge.from, (degreeById.get(edge.from) ?? 0) + 1)
-      degreeById.set(edge.to, (degreeById.get(edge.to) ?? 0) + 1)
-    }
-
-    const sim = new Map<string, SimNode>()
-    const count = nodes.length
-    nodes.forEach((node, index) => {
-      const angle = (index / Math.max(1, count)) * Math.PI * 2
-      const ring = 40 + (index % 12) * 26
-      sim.set(node.id, {
-        id: node.id,
-        x: centerId === node.id ? 0 : Math.cos(angle) * ring,
-        y: centerId === node.id ? 0 : Math.sin(angle) * ring,
-        vx: 0,
-        vy: 0,
-        degree: degreeById.get(node.id) ?? 0,
-      })
+    snapshotPositions()
+    const layout = buildWorkbenchCodeGraphSimNodes({
+      nodes,
+      edges: adjacency,
+      centerId,
+      previousPositions: positionCacheRef.current,
     })
-    simNodesRef.current = sim
-    viewRef.current = { scale: 1, offsetX: 0, offsetY: 0 }
-    runSimulation()
+    simNodesRef.current = layout.nodes
+    if (layout.restoredCount === 0) {
+      viewRef.current = { scale: 1, offsetX: 0, offsetY: 0 }
+    }
+    runSimulation(layout.restoredCount > 0 ? 0.45 : 1)
 
     return () => {
       if (isPresent(animationRef.current)) {
@@ -275,7 +275,7 @@ export function CodeGraphCanvas({
         animationRef.current = null
       }
     }
-  }, [nodes, adjacency, centerId, runSimulation])
+  }, [nodes, adjacency, centerId, runSimulation, snapshotPositions])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -333,14 +333,17 @@ export function CodeGraphCanvas({
     [toWorld]
   )
 
-  const handleWheel = useCallback((event: React.WheelEvent<HTMLCanvasElement>): void => {
-    event.preventDefault()
-    const view = viewRef.current
-    const factor = event.deltaY < 0 ? 1.1 : 1 / 1.1
-    const nextScale = Math.max(0.15, Math.min(4, view.scale * factor))
-    view.scale = nextScale
-    draw()
-  }, [draw])
+  const handleWheel = useCallback(
+    (event: React.WheelEvent<HTMLCanvasElement>): void => {
+      event.preventDefault()
+      const view = viewRef.current
+      const factor = event.deltaY < 0 ? 1.1 : 1 / 1.1
+      const nextScale = Math.max(0.15, Math.min(4, view.scale * factor))
+      view.scale = nextScale
+      draw()
+    },
+    [draw]
+  )
 
   const handlePointerDown = useCallback((event: React.PointerEvent<HTMLCanvasElement>): void => {
     event.currentTarget.setPointerCapture(event.pointerId)

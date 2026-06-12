@@ -10,7 +10,7 @@ import {
   normalizeIntentText,
 } from './IntentSignals'
 
-const KernelDiscoveryTools = new Set(['tool_map', 'tool_find'])
+const KernelDiscoveryTools = new Set(['tool_map'])
 const MaxForcedDiscoveryPerFingerprint = 2
 
 type ToolSpaceBootstrapDecisionKind = 'none' | 'preload' | 'discover'
@@ -28,7 +28,7 @@ interface ToolSpaceBootstrapDecision {
 
 interface ToolSpaceForcedToolChoice {
   type: 'tool'
-  toolName: 'tool_find' | 'tool_map'
+  toolName: 'tool_map'
 }
 
 interface ToolSpaceBootstrapPlannerInput {
@@ -63,10 +63,8 @@ function detectIntentDomains(
   return detectAgentIntentSignals(text, allowedToolCategories).domains
 }
 
-function resolveDiscoveryTool(domains: readonly IntentDomainMatch[]): 'tool_find' | 'tool_map' {
-  return domains.length >= 2 || domains.some((domain) => domain.id === 'unknown')
-    ? 'tool_map'
-    : 'tool_find'
+function resolveDiscoveryTool(_domains: readonly IntentDomainMatch[]): 'tool_map' {
+  return 'tool_map'
 }
 
 function buildFingerprint(input: {
@@ -133,7 +131,7 @@ function markToolSpaceBootstrapDiscoverySatisfied(
 }
 
 function buildDiscoveryReminder(input: {
-  toolName: 'tool_find' | 'tool_map'
+  toolName: 'tool_map'
   intentText: string
   pageInCategories: readonly ToolCategoryId[]
   complex: boolean

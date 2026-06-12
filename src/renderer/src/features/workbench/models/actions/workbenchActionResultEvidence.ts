@@ -7,8 +7,9 @@ import {
   readString,
 } from '@utils'
 
-import { isCommandToolName } from '@shared/constants/toolRendering'
 import type { ChatMessage, ContentBlock, ToolCallBlock } from '@velaros/core/types'
+
+import { isCommandToolName } from '@shared/constants/toolRendering'
 import { extractMessageFileChangeDescriptors } from '@utils/chat/messageFileChangeSummary.utils'
 
 const RESULT_SUMMARY_LIMIT = 180

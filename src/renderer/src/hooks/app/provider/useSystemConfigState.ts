@@ -4,6 +4,7 @@ import { DefaultSystemConfig } from '@velaros/core/constants/config'
 import type { Result } from '@velaros/core/result'
 import { Result as ResultFactory } from '@velaros/core/result'
 import type { SystemConfig } from '@velaros/core/types'
+
 import type { SystemConfigUpdater } from '@hooks/app/provider/appConfig.shared'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
 import { rendererIpc, rendererIpcAvailable } from '@/ipc'

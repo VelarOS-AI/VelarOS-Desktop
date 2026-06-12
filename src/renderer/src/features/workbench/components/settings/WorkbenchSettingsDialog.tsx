@@ -1,8 +1,3 @@
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Text } from '@velaros/ui/primitives/display/Text'
-import { Title } from '@velaros/ui/primitives/display/Title'
-import { Input } from '@velaros/ui/primitives/forms/Input'
 import {
   type KeyboardEvent,
   type ReactElement,
@@ -41,6 +36,12 @@ import type {
   WorkbenchProjectAiRuleFile,
   WorkbenchProjectAiRulesResult,
 } from '@velaros/core/types'
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Title } from '@velaros/ui/primitives/display/Title'
+import { Input } from '@velaros/ui/primitives/forms/Input'
+
 import { useTimerScope } from '@hooks/generic'
 import type { WorkbenchKeymapConflict } from '@/features/workbench/hooks/useWorkbenchKeymapController'
 import {

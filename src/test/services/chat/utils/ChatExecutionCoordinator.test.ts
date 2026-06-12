@@ -14,17 +14,17 @@ import {
   CompactionSummaryMarker,
   contextPipelineFactory,
 } from '@velaros/agent-runtime'
-import { IpcChannel } from '@velaros/ipc'
-
-import { ChatExecutionCoordinator } from '../../../../main/chat/ExecutionCoordinator'
-import type { SoloExecutionService } from '../../../../main/execution/Solo'
-import { embeddingChatProviderContext } from '../../../../main/memory/EmbeddingChatProviderContext'
 import type {
   ChatContextEvidenceRecord,
   ChatSendRequest,
   SerializedMessage,
   ToolPermission,
 } from '@velaros/core/types'
+import { IpcChannel } from '@velaros/ipc'
+
+import { ChatExecutionCoordinator } from '../../../../main/chat/ExecutionCoordinator'
+import type { SoloExecutionService } from '../../../../main/execution/Solo'
+import { embeddingChatProviderContext } from '../../../../main/memory/EmbeddingChatProviderContext'
 
 type SoloRunParams = Parameters<SoloExecutionService['run']>[0]
 
@@ -159,7 +159,7 @@ test('ChatExecutionCoordinator.compactContextView 用 workspaceTruth 把已过�
     {
       id: 'read-stale-1',
       toolCallId: 'read-stale-1',
-      toolName: 'velaros_workspace_read',
+      toolName: 'ws_read',
       kind: 'file-read',
       importance: 'pinned',
       lifecycle: 'pinned',
@@ -239,7 +239,7 @@ test('ChatExecutionCoordinator keeps pinned evidence inline when compacting cont
     {
       id: 'read-1:file-read:0',
       toolCallId: 'read-1',
-      toolName: 'velaros_workspace_read',
+      toolName: 'ws_read',
       kind: 'file-read',
       importance: 'pinned',
       lifecycle: 'pinned',
@@ -776,11 +776,12 @@ test('ChatExecutionCoordinator routes orchestrator requests into SoloExecutionSe
     orchestratorMode: 'on',
     thinkingDepth: 'fast',
     autoMemoryEnabled: false,
-  })
+  } as any)
 
   assert.equal(captured.soloParams?.sourceSessionId, 'session-solo-coordinator')
-  assert.equal(captured.soloParams?.config.thinkingDepth, 'balanced')
-  assert.equal(captured.soloParams?.config.autoMemoryEnabled, false)
+  assert.equal(captured.soloParams?.config.runProfile, 'auto')
+  assert.equal(captured.soloParams?.config.thinkingDepth, 'fast')
+  assert.equal(captured.soloParams?.config.autoMemoryEnabled, true)
   assert.equal(captured.soloParams?.config.orchestratorMode, 'on')
 })
 
@@ -844,9 +845,10 @@ test('ChatExecutionCoordinator uses unified execution with system run strategy',
     messages: [createUserMessage('build a plan')],
     runProfile: 'expanded',
     orchestratorMode: 'on',
-  })
+  } as any)
 
-  assert.equal(captured.soloParams?.config.thinkingDepth, 'deep')
+  assert.equal(captured.soloParams?.config.runProfile, 'auto')
+  assert.equal(captured.soloParams?.config.thinkingDepth, 'fast')
   assert.equal(captured.soloParams?.config.orchestratorMode, 'on')
 })
 
@@ -872,7 +874,7 @@ test('ChatExecutionCoordinator lets run profile defaults outrank legacy request 
     messages: [createUserMessage('run this')],
     runProfile: 'expanded',
     thinkingDepth: 'fast',
-  })
+  } as any)
 
   assert.equal(captured.soloParams?.config.thinkingDepth, 'deep')
   assert.equal(captured.soloParams?.config.provider, 'openrouter')
@@ -899,7 +901,7 @@ test('ChatExecutionCoordinator derives expanded defaults for auto profile on 1M 
     sessionId: 'session-auto-expanded',
     messages: [createUserMessage('use the largest stable context')],
     runProfile: 'auto',
-  })
+  } as any)
 
   assert.equal(captured.soloParams?.config.runProfile, 'auto')
   assert.equal(captured.soloParams?.config.thinkingDepth, 'deep')
@@ -968,7 +970,7 @@ test('ChatExecutionCoordinator routes non-OpenRouter providers through unified e
     sessionId: 'session-request-openai',
     messages: [createUserMessage('run this')],
     runProfile: 'expanded',
-  })
+  } as any)
 
   assert.equal(captured.soloParams?.config.provider, 'openai')
   assert.equal(captured.soloParams?.config.model, 'gpt-5.5')

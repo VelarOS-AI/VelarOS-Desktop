@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { lstatSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import {
   lstat,
@@ -27,6 +28,7 @@ import type {
   WorkbenchSaveFileResult,
 } from '@velaros/core/types'
 
+import type { WorkspaceCollaborationCoordinator } from '../collaboration'
 import type { GitNewFileTracker } from '../storage/git/NewFileTracker'
 
 import type { DirectoryEntries } from './FileEntries'
@@ -41,7 +43,8 @@ class FileOperations {
   constructor(
     private readonly pathResolver: PathResolver,
     private readonly entryHelper: DirectoryEntries,
-    private readonly gitNewFileTracker: GitNewFileTracker
+    private readonly gitNewFileTracker: GitNewFileTracker,
+    private readonly workspaceCollaborationCoordinator?: WorkspaceCollaborationCoordinator
   ) {}
 
   public async readFile(request: WorkbenchReadFileRequest): Promise<WorkbenchReadFileResult> {
@@ -394,15 +397,65 @@ class FileOperations {
   }
 
   private async runWorkbenchMutation<T>(
-    _projectRoot: string,
-    _paths: string[],
+    projectRoot: string,
+    paths: string[],
     action: () => Promise<T>
   ): Promise<T> {
-    return action()
+    if (!this.workspaceCollaborationCoordinator) return action()
+
+    const actor = this.workspaceCollaborationCoordinator.registerActor({
+      actorId: `workbench:${randomUUID()}`,
+      kind: 'workbench',
+      rootPath: projectRoot,
+      status: 'mutating',
+      summary: 'Workbench file mutation',
+    })
+
+    try {
+      return await this.workspaceCollaborationCoordinator.withLease(
+        {
+          actorId: actor.actorId,
+          rootPath: projectRoot,
+          resourceKind: 'path-write',
+          operation: 'Workbench file mutation',
+          paths,
+        },
+        action
+      )
+    } finally {
+      actor.complete()
+    }
   }
 
-  private runWorkbenchMutationSync<T>(_projectRoot: string, _paths: string[], action: () => T): T {
-    return action()
+  private runWorkbenchMutationSync<T>(projectRoot: string, paths: string[], action: () => T): T {
+    if (!this.workspaceCollaborationCoordinator) return action()
+
+    const actor = this.workspaceCollaborationCoordinator.registerActor({
+      actorId: `workbench:${randomUUID()}`,
+      kind: 'workbench',
+      rootPath: projectRoot,
+      status: 'mutating',
+      summary: 'Workbench file mutation',
+    })
+    const acquired = this.workspaceCollaborationCoordinator.tryAcquireLease({
+      actorId: actor.actorId,
+      rootPath: projectRoot,
+      resourceKind: 'path-write',
+      operation: 'Workbench file mutation',
+      paths,
+    })
+
+    if (!acquired.ok) {
+      actor.complete()
+      throw new AppError('CONFLICT', acquired.reason)
+    }
+
+    try {
+      return action()
+    } finally {
+      acquired.lease.release()
+      actor.complete()
+    }
   }
 }
 

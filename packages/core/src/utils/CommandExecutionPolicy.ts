@@ -187,6 +187,18 @@ function resolveDangerousReason(command: string): Nullable<string> {
 
   if (containsTokenSequence(normalizedTokens, ['git', 'reset'])) return '命令会重置 Git 状态，可能丢弃或覆盖当前工作区变更。'
 
+  if (containsTokenSequence(normalizedTokens, ['git', 'switch'])) return '命令会切换 Git 分支，可能打断其他智能体或工作台正在进行的工作。'
+
+  if (containsTokenSequence(normalizedTokens, ['git', 'checkout'])) return '命令会切换 Git 分支或恢复文件，可能覆盖当前工作区变更。'
+
+  if (containsTokenSequence(normalizedTokens, ['git', 'pull'])) return '命令会更新当前 Git HEAD，可能与正在进行的文件修改冲突。'
+
+  if (containsTokenSequence(normalizedTokens, ['git', 'merge'])) return '命令会合并 Git 历史，可能改写当前工作区内容。'
+
+  if (containsTokenSequence(normalizedTokens, ['git', 'rebase'])) return '命令会变基 Git 历史，可能改写提交或工作区内容。'
+
+  if (containsTokenSequence(normalizedTokens, ['git', 'revert'])) return '命令会创建回退提交，可能与当前工作区变更冲突。'
+
   if (containsTokenSequence(normalizedTokens, ['git', 'clean'])) return '命令会清理未跟踪文件，可能删除尚未提交的工作内容。'
 
   if (containsTokenSequence(normalizedTokens, ['git', 'restore'])) return '命令会恢复文件内容，可能覆盖当前工作区变更。'

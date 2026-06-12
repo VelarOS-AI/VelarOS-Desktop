@@ -1,8 +1,9 @@
+import { CaretDownIcon, CaretUpIcon, MagnifyingGlassIcon, XIcon } from '@phosphor-icons/react'
+import type { ReactElement } from 'react'
+
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Input } from '@velaros/ui/primitives/forms/Input'
-import { CaretDownIcon, CaretUpIcon, MagnifyingGlassIcon, XIcon } from '@phosphor-icons/react'
-import type { ReactElement } from 'react'
 
 import type { WorkbenchEditorFindMatch } from '@/features/workbench/models/editor/workbenchEditorModel'
 import { useI18n } from '@/i18n'

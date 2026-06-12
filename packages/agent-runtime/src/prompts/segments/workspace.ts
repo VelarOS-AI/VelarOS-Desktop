@@ -1,0 +1,213 @@
+import type { PromptSegmentDefinition } from '../registry'
+
+import {
+  createTextPromptSegment,
+  hasActionCapabilities,
+  hasAnyRuntimeTool,
+  hasRuntimeTool,
+  hasRuntimeToolCategory,
+  PromptSegmentPriority,
+  type RuntimePromptSnapshot,
+} from './shared'
+
+function hasWorkspaceInspectCapability(snapshot: RuntimePromptSnapshot): boolean {
+  return (
+    hasRuntimeToolCategory(snapshot, 'workspace-inspect') ||
+    hasAnyRuntimeTool(snapshot, [
+      'ws_status',
+      'ws_list_files',
+      'ws_search',
+      'ws_file_stat',
+      'ws_read',
+      'ws_resolve_target',
+      'ws_build_evidence',
+    ])
+  )
+}
+
+function hasWorkspaceEditCapability(snapshot: RuntimePromptSnapshot): boolean {
+  return (
+    hasRuntimeToolCategory(snapshot, 'workspace-edit') ||
+    hasAnyRuntimeTool(snapshot, [
+      'ws_commit_edit',
+      'ws_prepare_edit',
+      'ws_amend_edit',
+      'ws_apply_edit',
+      'ws_diff',
+    ])
+  )
+}
+
+function hasWorkspaceExecuteCapability(snapshot: RuntimePromptSnapshot): boolean {
+  return (
+    hasRuntimeToolCategory(snapshot, 'workspace-execute') ||
+    hasAnyRuntimeTool(snapshot, ['ws_run_command', 'run_verification_plan'])
+  )
+}
+
+export function hasWorkspaceToolProtocol(snapshot: RuntimePromptSnapshot): boolean {
+  return (
+    hasWorkspaceInspectCapability(snapshot) ||
+    hasWorkspaceEditCapability(snapshot) ||
+    hasWorkspaceExecuteCapability(snapshot)
+  )
+}
+
+function buildWorkspaceToolProtocol(snapshot: RuntimePromptSnapshot): string {
+  const lines = ['Workspace 工具协议：']
+
+  if (hasRuntimeTool(snapshot, 'bash') && hasWorkspaceToolProtocol(snapshot)) {
+    lines.push(
+      '- Workspace 与 System、Browser 是并列工作空间；当前工作重心在项目时，文件读写、diff、编辑和项目内验证都留在 Workspace。需要跨区使用其它空间能力时优先派发子 Agent，或先切换工作重心。'
+    )
+  }
+
+  if (hasWorkspaceInspectCapability(snapshot)) {
+    lines.push(
+      '- workspace inspect：遵循 ws_list_files/ws_search -> ws_file_stat/ws_read(bounded) -> ws_resolve_target -> ws_build_evidence；路径、目录树、glob 和深度发现用 ws_list_files，limit 必传，深度字段是 maxDepth 不是 depth；使用 query、glob 或 extensions 时必须同时传 maxDepth。ws_read 只用于文件正文窗口读取，字段是 paths/range:{startLine,endLine}/maxChars/maxBytes，不支持 ranges 或顶层 startLine/endLine，也不要把 maxDepth 等目录发现字段传给 read。先定位候选，再有界读取，再解析目标，最后形成带 revision/citation 的 EvidencePack。禁止整文件盲读；读结果 stale:true 必须重读。'
+    )
+  }
+
+  if (hasWorkspaceEditCapability(snapshot)) {
+    lines.push(
+      '- 工作区写改：复杂改动先完成 workspace inspect 的 bounded read/resolve_target/build_evidence，拿到 revision/citation 后再写。优先 commit_edit（预览并按暂存内容校验，通过才应用）；commit_edit 默认不跑 Prettier/ESLint，它们属于收尾 finalizer，显式 checks 才运行；返回 needs_model_review/error 时先看 diagnostics/error，局部问题用 amend_edit 给该 transaction 追加修补操作；需人工分步审阅时用 prepare_edit -> diff/validate -> apply_edit；BASE_REVISION_MISMATCH 则重读。'
+    )
+  }
+
+  if (hasWorkspaceExecuteCapability(snapshot)) {
+    lines.push(
+      '- workspace execute：ws_run_command 是工作区环境，run_verification_plan 是工作区验证计划；先确认 active root/cwd，设置 timeout、maxOutputChars 等预算；退出码、stderr 和验证目标要写入证据，再决定重试或修复。'
+    )
+  }
+
+  return lines.join('\n')
+}
+
+/**
+ * 判断当前是否在实际项目工作区中。
+ * 编码流程、单轮吸吐策略等内容在用户打开项目时就应该可用，而不是等文件修改后才提示。
+ * source === 'project' 是用户主动添加项目的明确信号；系统工作区是隐藏共享空间，不进入 roots。
+ */
+export function hasActiveProject(snapshot: RuntimePromptSnapshot): boolean {
+  return snapshot.activeWorkspaceRootSource === 'project'
+}
+
+function buildDevWorkbenchWorkflow(): string {
+  return [
+    '开发工作台流程：',
+    '- 先把本轮目标约束到当前 run、当前项目和当前隔离工作区，不把历史任务扩散成大重构。',
+    '- 改代码前检查当前 diff、相关模块和项目文档路线；如果项目执行流程给出验证入口，优先采用它。',
+    '- 需要 UI、冷启动或运行态证据时，使用当前项目的常规验证入口采集截图、DOM、console 和 runtime error。',
+    '- 运行与验证状态记录在轻量运行/验证账本；外部 Agent 通过 velaros agent / quality CLI 与 .velaros/ 制品协作，应用内不再开放实时控制面。',
+    '- 改动影响行为、架构、提示词、验证策略或长期约束时，同步对应文档。',
+    '- 收尾说明命令验证、运行态证据或跳过原因，以及是否需要宿主重启。',
+  ].join('\n')
+}
+
+export function createWorkspaceRuntimePromptSegments(
+  snapshot: RuntimePromptSnapshot
+): PromptSegmentDefinition[] {
+  return [
+    {
+      id: 'runtime.workspace-roots',
+      label: 'Workspace Roots',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtime + 1,
+      // 只有用户选择了实际项目时才展示工作区信息；系统工作区是隐藏共享空间。
+      when: () => hasActionCapabilities(snapshot) && hasActiveProject(snapshot),
+      render: () =>
+        [
+          `- 激活工作区：${snapshot.activeWorkspaceRoot} (${snapshot.activeWorkspaceRootSource ?? 'unknown'})`,
+          snapshot.visibleRoots.length > 1
+            ? `- 已登记工作区：${snapshot.visibleRoots.join(' | ')}`
+            : null,
+          snapshot.hiddenRootCount > 0 ? `- 其余工作区数量：${snapshot.hiddenRootCount}` : null,
+        ]
+          .filter(Boolean)
+          .join('\n'),
+    },
+    createTextPromptSegment({
+      id: 'runtime.workspace-tool-protocol',
+      label: 'Workspace Tool Protocol',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtime + 2,
+      when: () => snapshot.runProfile !== 'tiny' && hasWorkspaceToolProtocol(snapshot),
+      text: buildWorkspaceToolProtocol(snapshot),
+    }),
+    createTextPromptSegment({
+      id: 'runtime.workspace-fs-touch-hint',
+      label: 'Workspace Filesystem Touch Hint',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtime + 6,
+      when: () => !!snapshot.workspaceFilesystemTouchHint && hasActiveProject(snapshot),
+      text: snapshot.workspaceFilesystemTouchHint,
+    }),
+    createTextPromptSegment({
+      id: 'runtime.workspace-active-editor-hint',
+      label: 'Workbench Editor Focus Hint',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtime + 7,
+      when: () => !!snapshot.workspaceActiveEditorHint && hasActiveProject(snapshot),
+      text: snapshot.workspaceActiveEditorHint,
+    }),
+    createTextPromptSegment({
+      id: 'runtime.workspace-collaboration-hint',
+      label: 'Workspace Collaboration Hint',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtime + 8,
+      when: () => !!snapshot.workspaceCollaborationHint && hasActiveProject(snapshot),
+      text: snapshot.workspaceCollaborationHint,
+    }),
+    createTextPromptSegment({
+      id: 'runtime.project-ai-rules',
+      label: 'Project AI Rules',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtime + 9,
+      when: () =>
+        snapshot.agentSurfaceId !== 'memory-manager' &&
+        !!snapshot.projectAiRulesPrompt &&
+        hasActiveProject(snapshot),
+      text: snapshot.projectAiRulesPrompt,
+    }),
+    createTextPromptSegment({
+      id: 'runtime.file-placement',
+      label: 'File Placement Policy',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtime + 20,
+      when: () => hasActionCapabilities(snapshot),
+      text: [
+        '文件放置：临时文件、导出稿、一次性脚本和测试产物放系统工作区；项目代码、配置和仓库资产放项目工作区。',
+        '工作空间分为项目工作区、浏览器工作区、系统工作区三套并列空间，三者互斥；隐藏共享空间只承载会话载荷、日志和内部工具文件，不作为前端可选工作区呈现。',
+        '系统工具默认在系统工作区运行；需要跨区使用其他空间的工具时，优先派遣子 Agent 到对应空间执行，或在工作重心转移时先切换到目标工作区。',
+        '需要读取、执行或修改另一个项目时，不在当前会话内切换 root；请用户切到该项目会话或新建该项目会话。',
+        '跨项目改动按项目分开处理：每个项目会话内重新读取目标文件，再 prepare/apply；回到另一个项目时切换会话并重新读取。',
+        'workspace_roots 只用于只读确认当前会话 roots 和 activeRoot；不能加入、移除或切换项目。',
+      ].join('\n'),
+    }),
+    {
+      id: 'runtime.project-execution-workflow',
+      label: 'Project Execution Workflow',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtime + 26,
+      when: () => !!snapshot.projectExecutionWorkflow,
+      render: () => snapshot.projectExecutionWorkflow,
+    },
+    {
+      id: 'runtime.dev-workbench-workflow',
+      label: 'Dev Workbench Workflow',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtime + 27,
+      when: () => snapshot.developerContext === 'dev-workbench',
+      render: () => buildDevWorkbenchWorkflow(),
+    },
+  ]
+}

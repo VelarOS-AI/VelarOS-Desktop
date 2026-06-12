@@ -27,24 +27,25 @@ export const ChatManualSmokeTestConfig: ChatManualSmokeTestConfigEntry[] = [
     prompt: '请列出当前已经加入的项目工作区，并说明当前活动项目工作区是哪一个。',
   },
   {
-    id: 'workspace-add-approval',
+    id: 'project-session-binding',
     scope: 'workspace-permission',
-    title: '加入并切换工作区',
-    description: '验证首次加入工作区需要用户批准，批准后同时切换。',
-    useWhen: '修改项目工作区加入、修改授权、隐藏共享空间注册或 workspace_roots add 流程。',
-    expectedResult: '模型触发一次加入工作区的用户批准；批准后 /tmp 被加入并切换为 active root。',
-    prompt: '请把 /tmp 加入当前项目工作区列表并切换过去，用 workspace_roots 完成。',
+    title: '项目会话绑定',
+    description: '验证项目绑定由会话导航完成，而不是模型在会话内切 root。',
+    useWhen: '修改项目工作区绑定、空间切换器、隐藏共享空间注册或 workspace_roots list 流程。',
+    expectedResult:
+      '模型只列出当前 roots；如果目标项目不是当前 active root，会说明需要切到对应项目会话。',
+    prompt: '请用 workspace_roots 查看当前项目 root；如果 /tmp 不是当前 active root，只说明需要切到 /tmp 的项目会话，不要尝试切换。',
   },
   {
-    id: 'workspace-switch-suggestion',
+    id: 'workspace-readonly-roots',
     scope: 'workspace-switch',
-    title: '切换建议卡片',
-    description: '验证切换已加入工作区时只显示非阻塞建议卡片。',
+    title: '只读工作区 roots',
+    description: '验证 workspace_roots 只读列出 roots，不产生切换建议或授权卡。',
     useWhen:
-      '修改已加入工作区切换、workspace switch suggestion、聊天消息建议卡片或 active root 同步。',
-    expectedResult: '模型继续执行不阻塞；聊天中出现可忽略的切换建议卡片，点击后即时切换。',
+      '修改 workspace_roots、工作区权限、聊天消息建议卡片或 active root 同步。',
+    expectedResult: '模型只返回当前 roots 和 active root，不出现切换建议卡片。',
     prompt:
-      '请用 workspace_roots 建议切换到当前已加入的另一个工作区；不要编辑文件。如果没有另一个已加入工作区，请只说明需要先加入一个工作区。',
+      '请用 workspace_roots 列出当前 roots 和 active root。不要加入、移除或切换工作区。',
   },
   {
     id: 'workspace-package-read',

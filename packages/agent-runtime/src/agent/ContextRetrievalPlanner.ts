@@ -44,6 +44,10 @@ function estimateSerializedChars(value: unknown): number {
   }
 }
 
+function toRetrievalHandleRole(role: ModelMessage['role']): LooseOptional<SerializedMessage['role']> {
+  return role === 'user' || role === 'assistant' ? role : undefined
+}
+
 function buildMessageSummary(message: SerializedMessage): string {
   const text = message.textBlocks
     .map((block) => block.trim())
@@ -122,7 +126,7 @@ class ContextRetrievalPlanner {
           kind: 'message',
           sessionId: input.sessionId,
           sourceMessageIndex: messageIndex,
-          role: message.role,
+          role: toRetrievalHandleRole(message.role),
           label: `${message.role} message #${messageIndex + 1}`,
           summary: truncate(message.content, MaxSummaryChars),
           estimatedChars: message.content.length,
@@ -130,9 +134,10 @@ class ContextRetrievalPlanner {
         })
       }
 
-      if (!isArray(message.content)) return
+      if (!Array.isArray(message.content)) return
 
-      message.content.forEach((part, partIndex) => {
+      const content: unknown[] = message.content
+      content.forEach((part, partIndex) => {
         if (!isRecord(part) || part.type !== 'tool-result') return
 
         const toolCallId = part.toolCallId
@@ -147,7 +152,7 @@ class ContextRetrievalPlanner {
           kind: 'tool-result',
           sessionId: input.sessionId,
           sourceMessageIndex: messageIndex,
-          role: message.role,
+          role: toRetrievalHandleRole(message.role),
           toolCallId,
           toolName,
           label: `${toolName} result`,

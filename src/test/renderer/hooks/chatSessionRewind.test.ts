@@ -12,6 +12,7 @@ import { test } from 'bun:test'
 
 import type { ChatMessage } from '@velaros/core/types'
 
+import type { ConversationCheckpoint } from '../../../renderer/src/hooks/chat/runtime/models/chatTypes'
 import { makeTextBlock } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
 import {
   createSession,
@@ -24,6 +25,18 @@ function createMessage(id: string, role: ChatMessage['role'], timestamp: number)
     role,
     blocks: [makeTextBlock(`${role}:${id}`)],
     timestamp,
+  }
+}
+
+function createCheckpoint(id: string, messageCount: number, cutoffTimestamp: number): ConversationCheckpoint {
+  return {
+    id,
+    label: id,
+    createdAt: cutoffTimestamp,
+    messageCount,
+    cutoffTimestamp,
+    workspaceSnapshot: { roots: [{ root: '/repo', commitId: `commit-${id}` }] },
+    workspaceSupported: true,
   }
 }
 
@@ -162,6 +175,35 @@ test('rewindSessionBeforeMessage drops the selected turn and later runtime state
   assert.equal(result.session.runtime.status, 'idle')
   assert.equal(result.session.executionGraph, null)
   assert.equal(result.session.updatedAt, 3_000)
+  assert.equal(result.workspaceCheckpoint, null)
+})
+
+test('rewindSessionBeforeMessage returns the checkpoint captured before the selected message', () => {
+  const session = {
+    ...createSession('session-1', 100),
+    messages: [
+      createMessage('user-1', 'user', 1_000),
+      createMessage('assistant-1', 'assistant', 1_100),
+      createMessage('user-2', 'user', 2_000),
+      createMessage('assistant-2', 'assistant', 2_100),
+    ],
+    checkpoints: {
+      checkpoints: [
+        createCheckpoint('cp-before-user-1', 0, 900),
+        createCheckpoint('cp-before-user-2', 2, 1_900),
+        createCheckpoint('cp-after-user-2', 3, 2_050),
+      ],
+      activeCheckpointId: null,
+    },
+  }
+
+  const result = rewindSessionBeforeMessage(session, 'user-2', 3_000)
+
+  assert.ok(result)
+  assert.equal(result.workspaceCheckpoint?.id, 'cp-before-user-2')
+  assert.deepEqual(result.workspaceCheckpoint?.workspaceSnapshot.roots, [
+    { root: '/repo', commitId: 'commit-cp-before-user-2' },
+  ])
 })
 
 test('rewindSessionBeforeMessage returns null for an unknown message', () => {

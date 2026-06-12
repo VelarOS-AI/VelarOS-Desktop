@@ -26,6 +26,7 @@ import { ToolExecutor, type ToolExecutorEvents } from '../tools'
 
 import {
   buildToolPayloadRefsForProviderMessages,
+  collectProviderRequestHistoryToolNames,
   type CompiledProviderRequest,
   compileProviderSendRequest,
   type ContextPayloadStore,
@@ -39,6 +40,7 @@ import {
 import { AgentConnectionRetryHelper, AiSdkMaxRetries, MaxConnectionRetryAttempts } from './retry'
 import {
   AgentStreamDiagnosticHelper,
+  buildEmptyAssistantStreamError,
   shouldRecoverEmptyStreamAsContextPressure,
   type StreamDiagnostics,
 } from './stream'
@@ -172,9 +174,13 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
     })
 
     try {
-      const aiTools = this.toolRegistry.toAiTools(args.toolContext, args.allowedTools, {
+      const providerToolNames = this.resolveProviderToolNames(args.history, args.allowedTools)
+      const aiTools = this.toolRegistry.toAiTools(args.toolContext, providerToolNames, {
         toolSchemaChars: args.toolSchemaChars,
       })
+      const providerAvailableToolNames = Object.keys(aiTools).sort((left, right) =>
+        left.localeCompare(right)
+      )
       const compiledRequest = await compileProviderSendRequest(
         {
           sessionId: args.toolContext.sessionId?.trim() || 'unknown-session',
@@ -187,10 +193,11 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
           systemPrompt: args.systemPrompt,
           toolSchemaChars: this.resolveToolSchemaChars(
             args.toolContext,
-            args.allowedTools,
+            providerAvailableToolNames,
             aiTools,
             args.toolSchemaChars
           ),
+          availableToolNames: providerAvailableToolNames,
           toolPayloadReferenceBudgetChars: 8_000,
           contextWindow: args.contextWindow ?? args.contextUsageOptions?.contextWindow,
           contextUsageOptions: args.contextUsageOptions,
@@ -373,18 +380,16 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
               },
             })
             this.emitUsageTelemetry(diagnostics, args)
-            throw new AppError(
-              'context_length_exceeded',
-              '模型在高上下文压力下返回空流，将先压缩上下文后重试。',
-              undefined,
-              {
-                source: 'query-stream-empty-context-pressure',
-                turn: toNullable(args.turn),
-                contextPercent: compiledRequest.estimate.percent,
-                inputTokens: diagnostics.inputTokens,
-                outputTokens: diagnostics.outputTokens,
-              }
-            )
+            throw buildEmptyAssistantStreamError({
+              diagnostics,
+              contextPressure: {
+                percent: compiledRequest.estimate.percent,
+                usableContextWindow: compiledRequest.estimate.usableContextWindow,
+              },
+              requestFingerprint: compiledRequest.requestFingerprint,
+              source: 'query',
+              turn: toNullable(args.turn),
+            })
           }
 
           const fallbackText = this.streamDiagnosticHelper.buildNonDisplayableResponseMessage(
@@ -397,27 +402,29 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
             diagnostics: this.streamDiagnosticHelper.summarizeStreamDiagnostics(diagnostics),
           })
           this.emitUsageTelemetry(diagnostics, args)
-          throw new AppError(
-            'MODEL_EMPTY_RESPONSE',
+          throw buildEmptyAssistantStreamError({
+            diagnostics,
+            contextPressure: {
+              percent: compiledRequest.estimate.percent,
+              usableContextWindow: compiledRequest.estimate.usableContextWindow,
+            },
             fallbackText,
-            undefined,
-            {
-              source: 'query-stream-empty-response',
-              turn: toNullable(args.turn),
-              inputTokens: diagnostics.inputTokens,
-              outputTokens: diagnostics.outputTokens,
-              finishReasons: diagnostics.finishReasons,
-              rawFinishReasons: diagnostics.rawFinishReasons,
-            }
-          )
+            requestFingerprint: compiledRequest.requestFingerprint,
+            source: 'query',
+            turn: toNullable(args.turn),
+          })
         }
 
-        throw new AppError(
-          'MODEL_EMPTY_RESPONSE',
-          '模型完成了请求，但没有返回任何可见内容。请切换模型或稍后重试。',
-          undefined,
-          { turn: toNullable(args.turn) }
-        )
+        throw buildEmptyAssistantStreamError({
+          diagnostics,
+          contextPressure: {
+            percent: compiledRequest.estimate.percent,
+            usableContextWindow: compiledRequest.estimate.usableContextWindow,
+          },
+          requestFingerprint: compiledRequest.requestFingerprint,
+          source: 'query',
+          turn: toNullable(args.turn),
+        })
       }
 
       this.log.info('model query turn end', {
@@ -467,6 +474,15 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
     return Object.keys(refs).isEmpty ? undefined : refs
   }
 
+  private resolveProviderToolNames(
+    history: readonly ModelMessage[],
+    allowedTools: readonly string[]
+  ): string[] {
+    return [
+      ...new Set([...allowedTools, ...collectProviderRequestHistoryToolNames(history)]),
+    ].sort((left, right) => left.localeCompare(right))
+  }
+
   private resolveToolSchemaChars(
     toolContext: TToolContext,
     allowedTools: string[],
@@ -478,14 +494,12 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
       allowedTools.every((toolName) =>
         Object.prototype.hasOwnProperty.call(preparedToolSchemaChars, toolName)
       )
-    ) {
-      return Object.fromEntries(
+    ) return Object.fromEntries(
         allowedTools.map((toolName) => [
           toolName,
           Math.max(0, preparedToolSchemaChars[toolName] ?? 0),
         ])
       )
-    }
 
     const measured = this.toolRegistry.estimateToolSerializedCharsByName?.(toolContext, allowedTools)
 
@@ -533,6 +547,7 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
         turn: toNullable(turn),
         percent: compiledRequest.estimate.percent,
         pressureKind: compiledRequest.decision.pressureKind,
+        requestFingerprint: compiledRequest.requestFingerprint,
       }
     )
   }
@@ -551,6 +566,7 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
         ledger: compiledRequest.ledger,
         zoneDiagnostics: compiledRequest.decision.zoneDiagnostics,
         reclaimAttempts: compiledRequest.reclaimAttempts ?? 0,
+        requestFingerprint: compiledRequest.requestFingerprint,
       })
     )
   }

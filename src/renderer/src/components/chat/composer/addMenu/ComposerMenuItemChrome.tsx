@@ -1,26 +1,10 @@
-import { Text } from '@velaros/ui/primitives/display/Text'
-import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
 import { QuestionMarkIcon } from '@phosphor-icons/react'
 import type { ComponentType, ReactElement, ReactNode } from 'react'
 
-import type { BrowserControlMode } from '@velaros/core/types'
-import type { MessageKey } from '@/i18n'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
 
 import styles from '@/styles/components/chat/composer/ChatInput.module.css'
-
-export const BrowserControlModeOptions: Array<{
-  value: BrowserControlMode
-  labelKey: MessageKey
-}> = [
-  {
-    value: 'code-first',
-    labelKey: 'chat.composerBrowserControlMode_code-first',
-  },
-  {
-    value: 'screen-first',
-    labelKey: 'chat.composerBrowserControlMode_screen-first',
-  },
-]
 
 export function formatComposerMenuItemHelp(
   help: string,

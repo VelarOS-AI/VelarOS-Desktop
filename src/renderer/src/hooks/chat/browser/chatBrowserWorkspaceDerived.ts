@@ -3,6 +3,7 @@
  */
 
 import type { BrowserSiteContext } from '@velaros/core/types'
+
 import { normalizeBrowserWorkspaceUrls } from '@utils/browser/browserAddress.utils'
 
 export function deriveChatBrowserSiteUrls(

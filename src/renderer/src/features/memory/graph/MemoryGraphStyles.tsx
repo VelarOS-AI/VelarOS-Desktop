@@ -5,6 +5,18 @@ export function MemoryGraphStyles() {
 [data-theme="dark"]{--mg-hub:#d7d7d2;--mg-hub-text:#242423}
 .mg-svg{cursor:grab;touch-action:none}
 .mg-svg:active{cursor:grabbing}
+.mg-svg.mg-dense .mg-hl{display:none}
+.mg-svg.mg-dense .mg-hull,
+.mg-svg.mg-dense .mg-link,
+.mg-svg.mg-dense .mg-node-body,
+.mg-svg.mg-dense .mg-node-selection-glow,
+.mg-svg.mg-dense .mg-node-selection-halo,
+.mg-svg.mg-dense .mg-node-selection-ring,
+.mg-svg.mg-dense .mg-node-label{transition:none!important}
+.mg-svg.mg-dense .mg-node-body,
+.mg-svg.mg-dense .mg-node-selection-glow,
+.mg-svg.mg-dense .mg-node-selection-ring{animation:none!important}
+.mg-svg.mg-dense:not(.mg-focus) .mg-node.hub:not(.self) .mg-node-label{opacity:0!important}
 
 .mg-panel{
   background:var(--mg-panel,rgba(255,255,255,.62));

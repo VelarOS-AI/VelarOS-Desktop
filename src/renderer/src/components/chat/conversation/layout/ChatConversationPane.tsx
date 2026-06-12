@@ -1,17 +1,19 @@
-import { lazy, Suspense, type ReactElement, type ReactNode, useCallback, useMemo } from 'react'
+import { lazy, type ReactElement, type ReactNode, Suspense, useCallback, useMemo } from 'react'
 
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
-import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
-import { Stack } from '@velaros/ui/primitives/layout/Stack'
-
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
   ChatMessage,
   ChatProviderId,
+  SessionLineageContext,
   ToolCallBlock as ToolCallBlockType,
   UserActionCard as UserActionCardType,
   UserActionCardResult,
   WorkspaceRootEntry,
 } from '@velaros/core/types'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
+import { Stack } from '@velaros/ui/primitives/layout/Stack'
+
 import {
   SessionStickyDock,
   type SessionStickyDockItem,
@@ -26,16 +28,17 @@ import { ChatScrollNavigator } from '@components/chat/conversation/layout/ChatSc
 import { ChatTranscript } from '@components/chat/conversation/layout/ChatTranscript'
 import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
 import { UserActionCard } from '@components/chat/conversation/tools/UserActionCard'
+import { useAwaitingConfirmationUserActionCards } from '@hooks/chat/conversation/useAwaitingConfirmationUserActionCards'
+import { useChatConversationScroll } from '@hooks/chat/conversation/useChatConversationScroll'
+import { useChatConversationTranscriptModel } from '@hooks/chat/conversation/useChatConversationTranscriptModel'
+import { useQueuedLiveStatusText } from '@hooks/chat/conversation/useQueuedLiveStatusText'
 import type {
   ChatMessageRunMarker,
   ChatRuntimeState,
   ChatTurnContextSnapshot,
   ChatWorkerThread,
 } from '@hooks/chat/runtime/models/chatTypes'
-import { useAwaitingConfirmationUserActionCards } from '@hooks/chat/conversation/useAwaitingConfirmationUserActionCards'
-import { useChatConversationScroll } from '@hooks/chat/conversation/useChatConversationScroll'
-import { useChatConversationTranscriptModel } from '@hooks/chat/conversation/useChatConversationTranscriptModel'
-import { useQueuedLiveStatusText } from '@hooks/chat/conversation/useQueuedLiveStatusText'
+import { canMutateSessionBranches } from '@utils/chat/chatBranchControl.utils'
 import { getChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
 import { StyleUtils } from '@utils/style/style.utils'
 import { getPlanToolBlockSignature, isPlanToolBlockComplete } from '@utils/tool/planToolBlock.utils'
@@ -78,6 +81,7 @@ function markStartupTiming(label: string): void {
 
 export interface ChatConversationState {
   sessionId: string
+  space: WorkspaceSpaceKind
   messages: ChatMessage[]
   queuedMessages?: ChatMessage[]
   messageRunMarkers: ChatMessageRunMarker[]
@@ -89,6 +93,7 @@ export interface ChatConversationState {
   hasStreamingThinkingBlock: boolean
   liveTraceSummary?: string
   runningLabel: string
+  sessionLineage?: LooseOptional<SessionLineageContext>
   activeWorkspaceRoot?: LooseOptional<string>
   workspaceSourceRoot?: LooseOptional<string>
   workspaceRoots?: WorkspaceRootEntry[]
@@ -122,6 +127,7 @@ export interface ChatConversationPaneProps {
   variant?: 'default' | 'side'
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
+  onOpenWorkspacePath?: (path: string) => void | Promise<void>
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
   onCreateSessionBranch?: (name: string) => Promise<void>
   onResolveConfirmation?: (
@@ -170,6 +176,7 @@ export function ChatConversationPane({
   variant = 'default',
   onOpenBrowserLink,
   onOpenFileChange,
+  onOpenWorkspacePath,
   onReviewFileChanges,
   onCreateSessionBranch,
   onResolveConfirmation,
@@ -198,6 +205,8 @@ export function ChatConversationPane({
   const {
     liveTraceSummary,
     runningLabel,
+    sessionLineage,
+    space,
     activeWorkspaceRoot,
     workspaceSourceRoot,
     workspaceRoots = EmptyWorkspaceRoots,
@@ -399,12 +408,14 @@ export function ChatConversationPane({
     (message: ChatMessage) =>
       !!onCreateSessionBranch &&
       !!workspaceSourceRoot &&
+      canMutateSessionBranches({ space }) &&
       canRewindToMessage &&
       message.id === latestCompletedAssistantMessageId,
     [
       canRewindToMessage,
       latestCompletedAssistantMessageId,
       onCreateSessionBranch,
+      space,
       workspaceSourceRoot,
     ]
   )
@@ -445,6 +456,7 @@ export function ChatConversationPane({
               messages={visibleMessages}
               browserScreenshotDisplayMode={browserScreenshotDisplayMode}
               sessionId={sessionId}
+              sessionLineage={sessionLineage}
               className={styles.messageSequence}
               itemClassName={styles.messageListItemContain}
               getQuestionMessage={getTranscriptQuestionMessage}
@@ -464,6 +476,7 @@ export function ChatConversationPane({
               getGoalCompletionSummary={getTranscriptGoalCompletionSummary}
               onOpenBrowserLink={onOpenBrowserLink}
               onOpenFileChange={onOpenFileChange}
+              onOpenWorkspacePath={onOpenWorkspacePath}
               onReviewFileChanges={onReviewFileChanges}
               getCanCreateBranch={getTranscriptCanCreateBranch}
               onCreateBranch={handleTranscriptCreateBranch}
@@ -506,6 +519,7 @@ export function ChatConversationPane({
                 runtimeCostContexts={EmptyRuntimeCostContexts}
                 onOpenBrowserLink={onOpenBrowserLink}
                 onOpenFileChange={onOpenFileChange}
+                onOpenWorkspacePath={onOpenWorkspacePath}
                 onReviewFileChanges={onReviewFileChanges}
                 activeUserActionCardIds={activeUserActionCardIds}
                 onResolveUserActionCard={resolveUserActionCard}

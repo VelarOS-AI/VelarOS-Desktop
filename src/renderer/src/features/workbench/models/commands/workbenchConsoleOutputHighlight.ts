@@ -33,6 +33,7 @@ export interface WorkbenchConsoleOutputToken {
   kind: WorkbenchConsoleOutputTokenKind
 }
 
+// eslint-disable-next-line no-control-regex -- ANSI escape matching intentionally starts with the ESC control character.
 const ANSI_PATTERN = /\x1b\[[0-9;]*m/g
 
 const ANSI_FOREGROUND: Readonly<Record<number, WorkbenchConsoleOutputTokenKind>> = {

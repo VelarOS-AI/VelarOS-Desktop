@@ -1,12 +1,12 @@
 import { Result } from '@velaros/core/result'
-
 import type { ExecutionPendingInteractionKind } from '@velaros/core/types'
-import { rendererIpc } from '@/ipc'
 
 import {
   clearRestoredPendingInteraction,
   sessionNeedsPendingInteractionReconcile,
 } from '@utils/chat/chatSessionPendingInteraction.utils'
+import { rendererIpc } from '@/ipc'
+
 import type { ChatSession } from '../models/chatTypes'
 
 async function isPendingInteractionAvailableOnMain(

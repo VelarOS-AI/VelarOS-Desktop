@@ -116,7 +116,7 @@ test('Velaros bridge maps runtime providers and auto-registers agent tools', asy
       policy: { decide() { return { allow: true } } },
     }
   })
-  assert.ok(registered.some((tool) => tool.name === 'velaros_workspace_read'))
+  assert.ok(registered.some((tool) => tool.name === 'ws_read'))
   const read = await bridge.workspace.read({ path: 'a.txt' })
   assert.equal(read.content, 'hello')
   assert.equal(bridge.asModule().name, 'workspace')

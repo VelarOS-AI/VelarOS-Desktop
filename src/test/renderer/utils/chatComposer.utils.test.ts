@@ -10,6 +10,8 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import type { ChatMessage } from '@velaros/core/types'
+
 import {
   buildComposerMessage,
   getChatMessageComposerDraftText,
@@ -20,7 +22,6 @@ import {
   ChatComposerImageMaxBytesTotal,
   getChatComposerDraftLimitViolation,
 } from '../../../renderer/src/utils/chat/chatComposerLimits'
-import type { ChatMessage } from '@velaros/core/types'
 
 function createMessage(role: ChatMessage['role'], blocks: ChatMessage['blocks']): ChatMessage {
   return {

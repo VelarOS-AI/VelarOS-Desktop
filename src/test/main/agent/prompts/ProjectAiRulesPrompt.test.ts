@@ -39,6 +39,7 @@ function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): Runtime
     browserModeActive: false,
     browserUrl: null,
     browserWorkspaceRoot: null,
+    browserUserActivitySummary: null,
     browserIntentHint: null,
     browserAssetSummary: null,
     activeWorkspaceRoot: '/repo',
@@ -74,6 +75,7 @@ function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): Runtime
     devEnvironmentContext: null,
     workspaceFilesystemTouchHint: null,
     workspaceActiveEditorHint: null,
+    workspaceCollaborationHint: null,
     ...overrides,
   }
 }

@@ -5,7 +5,6 @@ import {
   BrowserWorkspaceArtifactDirectoryMap,
   BrowserWorkspaceArtifactManager,
 } from '@velaros/browser-runtime'
-
 import { AppError } from '@velaros/core/error'
 import type {
   BrowserElementSelection,
@@ -269,13 +268,9 @@ function inferRecipeStepKindFromSelection(
   selection: BrowserElementSelection
 ): BrowserRecipeSkeletonStepKind {
   const tagName = selection.tagName.toLowerCase()
-  if (tagName === 'input' || tagName === 'textarea' || tagName === 'select') {
-    return 'fill_field'
-  }
+  if (tagName === 'input' || tagName === 'textarea' || tagName === 'select') return 'fill_field'
 
-  if (tagName === 'a') {
-    return 'follow_link'
-  }
+  if (tagName === 'a') return 'follow_link'
 
   return 'click_action'
 }

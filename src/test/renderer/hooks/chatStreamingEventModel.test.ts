@@ -11,17 +11,18 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import { ChatStreamConsumer } from '@velaros/core/chat-stream'
+import { AirJellyAutoModelId } from '@velaros/core/constants/modelCatalog'
+import type { ChatStreamEvent, StreamTurnContextPayload } from '@velaros/core/types'
+
 import {
   isTerminalStreamEvent,
   readEnabledPromptFeatures,
   shouldDropLateStreamInput,
   shouldRecoverStoppedSessionForStreamEvent,
-  shouldRecoverStreamSnapshot,
   shouldRecoverStreamingAfterDisconnect,
+  shouldRecoverStreamSnapshot,
   shouldSyncRuntimeModelToSession,
 } from '../../../renderer/src/hooks/chat/runtime/models/chatStreamingEventModel'
-import { AirJellyAutoModelId } from '@velaros/core/constants/modelCatalog'
-import type { ChatStreamEvent, StreamTurnContextPayload } from '@velaros/core/types'
 
 type RuntimeModel = NonNullable<StreamTurnContextPayload['roleRuntimeModel']>
 

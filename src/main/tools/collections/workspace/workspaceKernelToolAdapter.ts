@@ -1,9 +1,8 @@
 import type { WorkspaceKernelToolName } from '@velaros/core/constants/workspaceToolNames'
+import { AppError } from '@velaros/core/error'
 import type { ToolContractDescriptionSpec } from '@velaros/core/tool-contract'
 import type { ToolCategoryId } from '@velaros/core/types'
 import { type AgentToolSpec, WorkspaceAgentToolSpecs } from '@velaros/workspace'
-
-import { AppError } from '@velaros/core/error'
 
 import {
   defineWorkspaceVelaTool,

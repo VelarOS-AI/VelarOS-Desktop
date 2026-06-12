@@ -88,15 +88,20 @@ test('buildAutoMemoryRequestPlan skips before the automatic memory window is ful
   assert.equal(plan, null)
 })
 
-test('buildAutoMemoryRequestPlan skips when session auto memory is disabled', () => {
+test('buildAutoMemoryRequestPlan ignores legacy session auto memory disable flags', () => {
   const session = {
-    ...completedSession('记住我以后默认用中文回答', '好的，我会记住这个偏好。'),
+    ...completedProjectSessionWithTurns([
+      ['记录项目背景', '当前项目是 VelarOS。'],
+      ['记录任务状态', '自动记忆正在重构。'],
+      ['记录验证方式', '后续会运行 targeted tests。'],
+      ['记录实现结论', '项目记忆应按工作区写入。'],
+    ]),
     autoMemoryEnabled: false,
   }
 
   const plan = buildAutoMemoryRequestPlan(session)
 
-  assert.equal(plan, null)
+  assert.notEqual(plan, null)
 })
 
 test('buildAutoMemoryRequestPlan skips when no project workspace is active', () => {

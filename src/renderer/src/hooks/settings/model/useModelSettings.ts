@@ -4,13 +4,14 @@ import {
 } from '@velaros/core/constants/chat'
 import { isOpenRouterCompatibleProvider } from '@velaros/core/constants/modelCatalog'
 import type { AgentProviderAdapterConfig } from '@velaros/core/types'
+
 import type {
   ContextSummarizerModelSettingsCardProps,
   EmbeddingModelSettingsCardProps,
   ModelProviderConfigCardControl,
   TeamModelConfigImportCardProps,
 } from '@components/business/model'
-import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { useRendererPreferences, useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { useContextSummarizerModelSettings } from '@hooks/settings/model/useContextSummarizerModelSettings'
 import { useEmbeddingModelSettings } from '@hooks/settings/model/useEmbeddingModelSettings'
@@ -55,6 +56,7 @@ export interface UseModelSettingsReturn {
 
 export function useModelSettings(): UseModelSettingsReturn {
   const { t } = useI18n()
+  const { debugFeaturesEnabled } = useRendererPreferences()
   const { modelProvider } = useSystemConfig()
   const { providerRuntimeConfigs, setProviderRuntimeConfig } = modelProvider
   const {
@@ -66,6 +68,7 @@ export function useModelSettings(): UseModelSettingsReturn {
     initialProvider: cfg.provider,
     providerRuntimeConfigs,
     setProviderRuntimeConfig,
+    includeDebugProviders: debugFeaturesEnabled,
     t,
   })
   const embeddingCard = useEmbeddingModelSettings()
@@ -77,6 +80,7 @@ export function useModelSettings(): UseModelSettingsReturn {
   const canConfigureTeamModel = isOpenRouterCompatibleProvider(providerSettings.selectedProvider)
   const customAdapterProviderId = getModelProviderIdsByAdapterKind('custom-js').first ?? 'custom'
   const isCustomAdapterProvider = providerManifest.adapterKind === 'custom-js'
+  const canConfigureBaseURL = isCustomAdapterProvider || providerManifest.baseURLConfigurable === true
   const customRuntimeConfig = providerRuntimeConfigs.find(
     (item) => item.provider === customAdapterProviderId
   )
@@ -101,7 +105,7 @@ export function useModelSettings(): UseModelSettingsReturn {
     },
     baseURL: {
       value: providerSettings.baseURLValue,
-      visible: isCustomAdapterProvider,
+      visible: canConfigureBaseURL,
       onChange: providerSettings.updateBaseURL,
     },
     adapter: optionalWhen(isCustomAdapterProvider, ({

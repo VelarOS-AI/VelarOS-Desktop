@@ -1,4 +1,5 @@
 import type { AppLocale } from '@velaros/core/types'
+
 import type { ComponentLibraryEntry, ComponentLibrarySection } from '@/features/componentLibrary/models/componentLibraryTypes'
 import type { ComponentLibraryTranslate } from '@/features/componentLibrary/page/componentLibraryPageTypes'
 import type { MessageKey } from '@/i18n'
@@ -252,7 +253,7 @@ const zhEntryPatches: Record<string, LocalizedEntryPatch> = {
   'tool-renderers': {
     domain: '调试 / 工具输出',
     usage:
-      '用于 run_command / update_plan 等工具输出的折叠与紧凑行：`ToolRendererExample` fixtures 内需同时预览命令输出与「计划卡片」两种 ToolCallBlock 形状。',
+      '用于 bash / update_plan 等工具输出的折叠与紧凑行：`ToolRendererExample` fixtures 内需同时预览命令输出与「计划卡片」两种 ToolCallBlock 形状。',
     avoid: '更新计划时不要新建一次性卡片；通过 ToolCallBlock 复用内置工具渲染注册。',
   },
   'chat-message-bubble': {

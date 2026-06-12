@@ -11,7 +11,6 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import { shouldRecoverEmptyStreamAsContextPressure, TurnRunner } from '@velaros/agent-runtime'
-
 import { AppError } from '@velaros/core/error'
 
 interface AgentTurnHelperInspection {
@@ -30,6 +29,7 @@ interface AgentTurnHelperInspection {
         percent: number
         usableContextWindow: number
       }
+      requestFingerprint?: Record<string, unknown>
       executor: any
       events: any
       toolContext?: { locale: 'zh-CN' | 'en-US' }
@@ -571,6 +571,10 @@ test('TurnRunner rejects non-displayable provider streams in the current locale'
 
 test('TurnRunner rejects low-pressure stop empty streams instead of completing the turn', async () => {
   const inspector = createInspector()
+  const requestFingerprint = {
+    id: 'fingerprint-1',
+    missingHistoryToolNames: ['ws_read'],
+  }
 
   await assert.rejects(
     () =>
@@ -589,6 +593,7 @@ test('TurnRunner rejects low-pressure stop empty streams instead of completing t
             percent: 30,
             usableContextWindow: 180_000,
           },
+          requestFingerprint,
           executor: {},
           events: {
             emitTextDelta: () => undefined,
@@ -600,7 +605,8 @@ test('TurnRunner rejects low-pressure stop empty streams instead of completing t
       error.code === 'MODEL_EMPTY_RESPONSE' &&
       error.context?.source === 'stream-empty-response' &&
       error.context?.inputTokens === 52_581 &&
-      error.context?.outputTokens === 2
+      error.context?.outputTokens === 2 &&
+      error.context?.requestFingerprint === requestFingerprint
   )
 })
 
@@ -671,6 +677,10 @@ test('TurnRunner emits provider usage telemetry even for metadata-only streams',
 
 test('TurnRunner treats high-pressure empty streams as recoverable context overflow', async () => {
   const inspector = createInspector()
+  const requestFingerprint = {
+    id: 'fingerprint-2',
+    contextRefCount: 3,
+  }
 
   await assert.rejects(
     () =>
@@ -689,13 +699,17 @@ test('TurnRunner treats high-pressure empty streams as recoverable context overf
             percent: 88,
             usableContextWindow: 200_000,
           },
+          requestFingerprint,
           executor: {},
           events: {
             emitTextDelta: () => undefined,
           },
         }
       ),
-    (error) => error instanceof AppError && error.code === 'context_length_exceeded'
+    (error) =>
+      error instanceof AppError &&
+      error.code === 'context_length_exceeded' &&
+      error.context?.requestFingerprint === requestFingerprint
   )
 })
 
@@ -975,7 +989,7 @@ test('TurnRunner summarizes large legacy tool-call values before provider replay
         {
           type: 'tool-call',
           toolCallId: 'tool-1',
-          toolName: 'velaros_workspace_apply_edit',
+          toolName: 'ws_apply_edit',
           input: {
             path: '/tmp/generated.md',
             content,
@@ -989,7 +1003,7 @@ test('TurnRunner summarizes large legacy tool-call values before provider replay
         {
           type: 'tool-result',
           toolCallId: 'tool-1',
-          toolName: 'velaros_workspace_apply_edit',
+          toolName: 'ws_apply_edit',
           output: {
             type: 'text',
             value: '{"path":"/tmp/generated.md"}',

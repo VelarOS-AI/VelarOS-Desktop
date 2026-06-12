@@ -1,5 +1,4 @@
 import { ProjectAiRulesPrompt, ProjectAiRulesSourceLabels } from '@velaros/agent-runtime'
-
 import type {
   WorkbenchCreateEntryRequest,
   WorkbenchDeleteEntryRequest,
@@ -40,10 +39,10 @@ import type {
   WorkbenchRunCommandResult,
   WorkbenchSaveFileRequest,
   WorkbenchSaveFileResult,
-  WorkbenchSearchEntriesRequest,
-  WorkbenchSearchEntriesResult,
   WorkbenchSearchContentRequest,
   WorkbenchSearchContentResult,
+  WorkbenchSearchEntriesRequest,
+  WorkbenchSearchEntriesResult,
   WorkbenchStartProjectAiIndexRequest,
   WorkbenchStartProjectAiIndexResult,
   WorkbenchTerminalInputRequest,
@@ -53,8 +52,10 @@ import type {
   WorkbenchTerminalStopRequest,
 } from '@velaros/core/types'
 
+import type { WorkspaceCollaborationCoordinator } from '../collaboration'
 import type { WorkspaceAgentSignalsCoordinator } from '../domain/signals'
 
+import type { WorkbenchParts } from './Parts'
 import { createWorkbenchParts } from './Parts'
 import type { ProjectMemoryLifecycle } from './ProjectMemoryLifecycle'
 
@@ -65,13 +66,16 @@ import type { ProjectMemoryLifecycle } from './ProjectMemoryLifecycle'
  * 命令运行和终端会话。这个门面让 IPC 适配器只依赖一个对象。
  */
 class WorkbenchService {
-  private readonly parts = createWorkbenchParts()
+  private readonly parts: WorkbenchParts
   private readonly projectAiRulesPrompt = new ProjectAiRulesPrompt()
 
   constructor(
     private readonly workspaceAgentSignals: WorkspaceAgentSignalsCoordinator,
-    private readonly projectMemoryLifecycle: ProjectMemoryLifecycle
-  ) {}
+    private readonly projectMemoryLifecycle: ProjectMemoryLifecycle,
+    workspaceCollaborationCoordinator?: WorkspaceCollaborationCoordinator
+  ) {
+    this.parts = createWorkbenchParts(workspaceCollaborationCoordinator)
+  }
 
   /** 订阅当前项目 AI 索引状态变更。 */
   public addProjectAiIndexStatusListener(

@@ -35,6 +35,9 @@ import {
   resolveOpenRouterCompatibleModelContextWindow,
   resolveProviderModelSelection,
 } from '@velaros/core/constants/modelCatalog'
+import type { ChatProviderId } from '@velaros/core/types'
+
+const FreeLLMApiProviderId = 'freellmapi' as ChatProviderId
 
 test('model catalog hides OpenAI-only model aliases outside the OpenAI provider', () => {
   const models = ['deepseek/deepseek-v3.2', 'gpt-4o-mini', 'openai/gpt-4o-mini']
@@ -68,6 +71,14 @@ test('model provider manifests bind presets to adapter and validation policies',
   assert.equal(getModelProviderManifest('openrouter').validationKind, 'openrouter-key')
   assert.equal(getModelProviderManifest('google').validationKind, 'google-models')
   assert.equal(getModelProviderManifest('custom').validationKind, 'custom-adapter-source')
+
+  assert.equal(getModelProviderManifest(FreeLLMApiProviderId).adapterKind, 'openai-compatible')
+  assert.equal(
+    getModelProviderManifest(FreeLLMApiProviderId).validationKind,
+    'openai-compatible-models'
+  )
+  assert.equal(getModelProviderManifest(FreeLLMApiProviderId).debugOnly, true)
+  assert.equal(getModelProviderManifest(FreeLLMApiProviderId).baseURLConfigurable, true)
 
   if (ChatProviderPresets.some((preset) => preset.id === 'airjelly')) {
     assert.deepEqual(getModelProviderIdsByAdapterKind('airjelly-gateway'), ['airjelly'])
@@ -128,6 +139,22 @@ test('AirJelly exposes automatic model selection backed by the Gateway', () => {
     AirJellyAutoModelId,
     ...AirJellyModelTierIds,
   ])
+})
+
+test('FreeLLMAPI is a disabled debug provider with dynamic OpenAI-compatible model ids', () => {
+  const runtimeConfig = createDefaultProviderRuntimeConfigs().find(
+    (config) => config.provider === FreeLLMApiProviderId
+  )
+
+  assert.equal(DefaultProviderModels[FreeLLMApiProviderId], 'auto')
+  assert.deepEqual(getSharedProviderSuggestedModels(FreeLLMApiProviderId), ['auto'])
+  assert.equal(runtimeConfig?.enabled, false)
+  assert.equal(runtimeConfig?.apiKey, '')
+  assert.equal(runtimeConfig?.baseURL, 'http://localhost:3001/v1')
+  assert.deepEqual(resolveProviderModelSelection(FreeLLMApiProviderId, 'gemini-2.5-flash'), {
+    model: 'gemini-2.5-flash',
+    didFallback: false,
+  })
 })
 
 test('AirJelly recognizes Gateway model tier selections', () => {

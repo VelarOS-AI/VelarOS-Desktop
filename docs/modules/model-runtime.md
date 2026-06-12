@@ -15,6 +15,7 @@
 - 统一模型 adapter 注册。
 - 根据 provider config 创建语言模型 factory。
 - 适配 OpenAI、Anthropic、Google、DeepSeek、AirJelly、OpenAI-compatible provider。
+- FreeLLMAPI 作为调试 provider 归入 OpenAI-compatible 适配路径，默认关闭，开启调试能力后可在模型设置里配置。
 - 提供 embedding 请求能力。
 - 解析 agent runtime 使用的 provider/model。
 - 统一后端辅助模型请求的接口方法、prompt 组织、发送和响应收集。
@@ -66,6 +67,7 @@ AgentRunner / TeamModelRouter / MemoryService
 ## 配置校验
 
 - `ModelService.validateProviderRuntime` 是 provider 运行时校验的 main 边界；renderer 只负责收集配置并发起 IPC。
+- FreeLLMAPI 使用 `http://localhost:3001/v1` 作为默认 Base URL，校验走通用 OpenAI-compatible `/models` 探测；API Key 是 FreeLLMAPI dashboard 生成的统一 `freellmapi-...` key，也可通过 `FREELLMAPI_API_KEY` 注入。
 - `validationKind: 'custom-adapter-source'` 不能只判断 JS 源码非空，必须把 adapter source 一并传到 main，由 `modelAdapterRegistry.createLanguageModelFactory` 实际编译/初始化 factory，再探测一个模型名。
 - renderer 侧 provider validation cache key 只能存轻量签名，custom adapter source 使用稳定 hash 纳入签名，避免源码变化后复用旧校验结果，也避免把源码塞进 localStorage key。
 - custom adapter 仍是本地可信扩展边界，不是 OS 沙箱；后续若支持第三方远端 adapter，需要另立隔离策略。

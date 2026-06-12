@@ -35,9 +35,7 @@ export async function readTextBodyPreview(
   sizeBytes: Nullable<number>
   contentType: Nullable<string>
 }> {
-  if (!source) {
-    return { text: null, truncated: false, sizeBytes: null, contentType: null }
-  }
+  if (!source) return { text: null, truncated: false, sizeBytes: null, contentType: null }
 
   const contentType = source.headers.get('content-type')
 
@@ -75,14 +73,10 @@ export async function readTextBodyPreview(
 export async function readInitBodyPreview(
   body: BodyInit | null | undefined
 ): Promise<{ text: Nullable<string>; truncated: boolean }> {
-  if (body == null) {
-    return { text: null, truncated: false }
-  }
+  if (body == null) return { text: null, truncated: false }
 
   if (isString(body)) {
-    if (body.length <= MAX_BODY_CHARS) {
-      return { text: body, truncated: false }
-    }
+    if (body.length <= MAX_BODY_CHARS) return { text: body, truncated: false }
     return {
       text: `${body.slice(0, MAX_BODY_CHARS)}\n… [truncated ${body.length - MAX_BODY_CHARS} chars]`,
       truncated: true,
@@ -97,9 +91,7 @@ export async function readInitBodyPreview(
   if (body instanceof Blob) {
     const previewBlob = body.size > MAX_BODY_CHARS ? body.slice(0, MAX_BODY_CHARS) : body
     const text = await previewBlob.text()
-    if (body.size <= MAX_BODY_CHARS) {
-      return { text, truncated: false }
-    }
+    if (body.size <= MAX_BODY_CHARS) return { text, truncated: false }
     return {
       text: `${text}\n… [truncated ${body.size - MAX_BODY_CHARS} bytes]`,
       truncated: true,

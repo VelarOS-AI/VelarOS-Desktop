@@ -181,4 +181,4 @@ class BrowserRecipeArtifacts {
 
 const browserRecipeArtifacts = new BrowserRecipeArtifacts()
 
-export { browserRecipeArtifacts, BrowserRecipeArtifacts }
+export { BrowserRecipeArtifacts,browserRecipeArtifacts }

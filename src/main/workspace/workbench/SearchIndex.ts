@@ -68,6 +68,12 @@ interface WorkbenchIndexCollectionState {
   visitedRealPaths: Set<string>
 }
 
+interface WorkbenchContentSearchCollectionState {
+  matches: WorkbenchContentSearchMatchResult[]
+  truncated: boolean
+  visitedRealPaths: Set<string>
+}
+
 class SearchIndex {
   constructor(
     private readonly pathResolver: PathResolver,
@@ -192,14 +198,12 @@ class SearchIndex {
     }
 
     const query = this.normalizeSearchQuery(request.query)
-    if (!query) {
-      return {
+    if (!query) return {
         projectRoot,
         query: '',
         matches: [],
         truncated: false,
       }
-    }
 
     const state: WorkbenchContentSearchCollectionState = {
       matches: [],

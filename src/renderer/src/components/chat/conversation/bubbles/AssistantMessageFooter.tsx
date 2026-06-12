@@ -1,6 +1,7 @@
 import { memo, type ReactElement, useState } from 'react'
 
-import type { AppLocale, ChatMessage } from '@velaros/core/types'
+import type { AppLocale, ChatMessage, SessionLineageContext } from '@velaros/core/types'
+
 import { ChatBranchNameDialog } from '@components/chat/ChatBranchNameDialog'
 import {
   MessageCopyButton,
@@ -16,6 +17,7 @@ import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.
 function AssistantMessageFooterInner({
   message,
   sessionId,
+  sessionLineage,
   questionMessage,
   questionText,
   answerText,
@@ -28,6 +30,7 @@ function AssistantMessageFooterInner({
 }: {
   message: ChatMessage
   sessionId: string
+  sessionLineage?: LooseOptional<SessionLineageContext>
   questionMessage: Nullable<ChatMessage>
   questionText: string
   answerText: string
@@ -52,6 +55,7 @@ function AssistantMessageFooterInner({
       {questionMessage && (
         <MessageMemoryButton
           sessionId={sessionId}
+          sessionLineage={sessionLineage}
           questionMessageId={questionMessage.id}
           assistantMessageId={message.id}
           question={questionText}

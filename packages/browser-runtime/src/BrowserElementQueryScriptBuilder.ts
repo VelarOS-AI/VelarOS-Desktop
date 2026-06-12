@@ -20,7 +20,7 @@ class BrowserElementQueryScriptBuilder {
     ]
     const payload = JSON.stringify({
       selector: options.selector,
-      attributes: (options.attributes && !options.attributes.isEmpty ? options.attributes : defaultAttributes).slice(
+      attributes: (options.attributes?.length ? options.attributes : defaultAttributes).slice(
         0,
         20
       ),

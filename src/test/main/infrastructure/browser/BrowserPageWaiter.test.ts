@@ -10,7 +10,6 @@ import { EventEmitter } from 'node:events'
 import { test } from 'bun:test'
 
 import { BrowserPageWaiter } from '@velaros/browser-runtime'
-
 import { AppError } from '@velaros/core/error'
 
 class FakeWebContents extends EventEmitter {

@@ -1,6 +1,3 @@
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
-import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 import {
   type FormEvent,
   type KeyboardEvent,
@@ -17,12 +14,16 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 
-import { WorkbenchConsoleOutputLine } from '@/features/workbench/components/terminal/WorkbenchConsoleOutputLine'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
+
 import { useWorkbenchTerminalCompletionInteractions } from '@/features/workbench/components/terminal/useWorkbenchTerminalCompletionInteractions'
+import { WorkbenchConsoleOutputLine } from '@/features/workbench/components/terminal/WorkbenchConsoleOutputLine'
 import type { WorkbenchTerminalSessionView } from '@/features/workbench/hooks/workbenchCommand/workbenchCommandLines'
 import type { WorkbenchCommandHistoryItem } from '@/features/workbench/models/commands/workbenchCommandHistory'
-import { formatWorkbenchTerminalPrompt } from '@/features/workbench/models/commands/workbenchTerminalPresentation'
 import type { WorkbenchRunConfiguration } from '@/features/workbench/models/commands/workbenchRunConfigurations'
+import { formatWorkbenchTerminalPrompt } from '@/features/workbench/models/commands/workbenchTerminalPresentation'
 import type { WorkbenchProjectContextFile } from '@/features/workbench/models/project/workbenchProjectContextIndex'
 import { useI18n } from '@/i18n'
 
@@ -199,13 +200,11 @@ export function WorkbenchTerminalToolPane({
     handleTerminalKeyDown(event)
   }
 
-  if (!activeTerminalSession) {
-    return (
+  if (!activeTerminalSession) return (
       <Paragraph spacing="none" className={styles.commandEmpty}>
         {t('workbench.terminalEmpty')}
       </Paragraph>
     )
-  }
 
   const prompt = formatWorkbenchTerminalPrompt(activeTerminalSession)
 

@@ -1,8 +1,9 @@
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
-import { Text } from '@velaros/ui/primitives/display/Text'
 import type { ReactElement, ReactNode } from 'react'
 
 import { type AppLocale } from '@velaros/core/types'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Text } from '@velaros/ui/primitives/display/Text'
+
 import { type ChatRuntimeContextUsageEstimate, type ChatTurnContextSnapshot } from '@hooks/chat'
 import { formatDebugValue } from '@utils/chat/chatTrace.utils'
 import { formatExactNumber } from '@utils/format/numberFormat.utils'

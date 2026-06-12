@@ -1,8 +1,8 @@
 import { z } from 'zod'
 
 import { BrowserPageScriptBuilder } from '@velaros/browser-runtime'
-import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 import { buildBrowserScreenshotOptions } from '@velaros/core/utils/BrowserScreenshotPolicy'
+import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 
 import { BrowserControlCapability } from './Capabilities'
 import { createArtifactManager, requireActiveBrowserSite } from './Context'
@@ -212,7 +212,12 @@ const browserExportPage = defineBrowserTool<{
           inspection,
           name: args.name,
         })
-        return { kind: args.kind, inspection, savedPath: saved.path, savedRelativePath: saved.relativePath }
+        return {
+          kind: args.kind,
+          inspection,
+          savedPath: saved.artifact.path,
+          savedRelativePath: saved.artifact.relativePath,
+        }
       }
       default:
         throw new Error(`不支持的导出类型：${String(args.kind)}`)

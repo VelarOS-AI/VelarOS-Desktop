@@ -4,12 +4,11 @@ import { fileURLToPath } from 'node:url'
 
 import {
   runToolCollectionCli,
-  VelarosCliError,
   type VelarosCliRunOptions,
   type VelarosCliRunResult,
 } from '@velaros/core/cli'
-import { WorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
 
+import { createLocalSystemKernel } from './kernel/LocalSystemKernel'
 import { systemTools } from './Collection'
 import type { SystemToolContext } from './Types'
 
@@ -33,6 +32,7 @@ export async function runSystemToolsCli(
 
 function createLocalSystemToolContext(cwd: string): SystemToolContext {
   const abortController = new AbortController()
+  const system = createLocalSystemKernel({ cwd })
   return {
     abortSignal: abortController.signal,
     workspace: {
@@ -52,74 +52,13 @@ function createLocalSystemToolContext(cwd: string): SystemToolContext {
       getEnabledToolCategories: () => ['system-control'],
     },
     execution: null,
-    system: {
-      getOverview: () => ({
-        activeWorkspaceRoot: cwd,
-        browserSiteContext: null,
-        providers: [
-          {
-            id: 'local-cli',
-            label: 'Local CLI',
-            capabilities: ['run-command'],
-          },
-        ],
-        workspaceRoots: [{ path: cwd, active: true, exists: true, removable: false, source: WorkspaceRootSource.Project }],
-      }) as any,
-      inspectEnvironment: async (commands = []) => ({
-        cwd,
-        shell: toNullable(process.env.SHELL),
-        path: process.env.PATH ?? '',
-        commands: commands.map((command) => ({
-          command,
-          available: false,
-          path: null,
-        })),
-      }) as any,
-      getSystemMetrics: hostCapabilityRequired('system.getSystemMetrics'),
-      globalSearch: hostCapabilityRequired('system.globalSearch'),
-      discoverProjects: hostCapabilityRequired('system.discoverProjects'),
-      listRecentProjects: hostCapabilityRequired('system.listRecentProjects'),
-      inferActiveProject: hostCapabilityRequired('system.inferActiveProject'),
-      getProjectContext: hostCapabilityRequired('system.getProjectContext'),
-      readRecentLogs: hostCapabilityRequired('system.readRecentLogs'),
-      associateProcessesWithProjects: hostCapabilityRequired('system.associateProcessesWithProjects'),
-      summarizeCurrentDevEnvironment: hostCapabilityRequired('system.summarizeCurrentDevEnvironment'),
-      diagnoseDevRuntime: hostCapabilityRequired('system.diagnoseDevRuntime'),
-      listOpenPorts: hostCapabilityRequired('system.listOpenPorts'),
-      listBackgroundTasks: hostCapabilityRequired('system.listBackgroundTasks'),
-      listWorkspaceRoots: () => [
-        { path: cwd, active: true, exists: true, removable: false, source: WorkspaceRootSource.Project },
-      ],
-      removeWorkspaceRoot: () => [
-        { path: cwd, active: true, exists: true, removable: false, source: WorkspaceRootSource.Project },
-      ],
-      refreshShellEnvironment: hostCapabilityRequired('system.refreshShellEnvironment'),
-      openPath: hostCapabilityRequired('system.openPath'),
-      revealPath: hostCapabilityRequired('system.revealPath'),
-      openApplication: hostCapabilityRequired('system.openApplication'),
-      runCommand: hostCapabilityRequired('system.runCommand'),
-      canRefreshShellEnvironment: () => false,
-      canStartBackgroundCommands: () => false,
-    },
+    system,
   }
 }
 
 async function ensureSystemToolsCliRuntime(): Promise<void> {
   systemToolsCliRuntimeReady ??= import('@velaros/core/extensions')
   await systemToolsCliRuntimeReady
-}
-
-function hostCapabilityRequired<TArgs extends unknown[], TResult>(
-  capability: string
-): (...args: TArgs) => Promise<TResult> {
-  return async () => {
-    throw new VelarosCliError(
-      'HOST_CAPABILITY_REQUIRED',
-      `The ${capability} capability requires a VelarOS host runtime.`,
-      1,
-      { capability }
-    )
-  }
 }
 
 function isDirectCliEntry(): boolean {

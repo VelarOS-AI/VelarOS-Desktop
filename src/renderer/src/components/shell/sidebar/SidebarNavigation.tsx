@@ -1,9 +1,10 @@
+import type { ReactElement } from 'react'
+
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { List } from '@velaros/ui/primitives/layout/List'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
-import { StyleUtils } from '@utils/style/style.utils'
-import type { ReactElement } from 'react'
 
+import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
 import type { SidebarNavigationControl } from './sidebarSessionList.shared'

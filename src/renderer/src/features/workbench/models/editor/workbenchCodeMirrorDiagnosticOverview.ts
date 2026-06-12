@@ -1,6 +1,6 @@
-import { forEachDiagnostic, setDiagnosticsEffect, type Diagnostic } from '@codemirror/lint'
+import { type Diagnostic,forEachDiagnostic, setDiagnosticsEffect } from '@codemirror/lint'
 import type { Extension } from '@codemirror/state'
-import { EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view'
+import { type EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view'
 
 export interface WorkbenchDiagnosticOverviewLineMarker {
   line: number
@@ -83,9 +83,7 @@ export function computeWorkbenchDiagnosticOverviewBarLayout(
   contentHeight: number,
   barHeightPx: number = WORKBENCH_DIAGNOSTIC_OVERVIEW_BAR_HEIGHT_PX
 ): WorkbenchDiagnosticOverviewBarLayout {
-  if (contentHeight <= 0) {
-    return { topPercent: 0 }
-  }
+  if (contentHeight <= 0) return { topPercent: 0 }
 
   const lineCenter = lineBlockTop + lineBlockHeight / 2
   const topPx = Math.max(0, lineCenter - barHeightPx / 2)
@@ -149,13 +147,13 @@ export function createWorkbenchDiagnosticOverviewExtension(): Extension {
         this.sync()
       }
 
-      update(update: ViewUpdate): void {
+      public update(update: ViewUpdate): void {
         if (overviewNeedsSync(update)) {
           this.sync()
         }
       }
 
-      destroy(): void {
+      public destroy(): void {
         this.track.remove()
       }
 

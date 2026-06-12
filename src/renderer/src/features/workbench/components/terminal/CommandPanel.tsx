@@ -1,12 +1,13 @@
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
-import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 import { type ReactElement, useEffect, useRef } from 'react'
 import {
   CaretDownIcon,
   CaretUpIcon,
   GitBranchIcon,
 } from '@phosphor-icons/react'
+
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 
 import { useTimerScope } from '@hooks/generic'
 import { WorkbenchConsoleOutputLine } from '@/features/workbench/components/terminal/WorkbenchConsoleOutputLine'

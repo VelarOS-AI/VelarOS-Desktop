@@ -1,14 +1,13 @@
 import { readNumberScalar as readNumber } from '@utils'
 
-import { createLocalStorageJsonStore, type StorageLike } from '@utils/storage'
-
 import {
   clampWorkbenchPaneSize,
-  type WorkbenchResizablePane,
-} from '@shared/constants/workbenchViewport'
+} from '@velaros/core/constants/workbenchViewport'
 
-export { clampWorkbenchPaneSize } from '@shared/constants/workbenchViewport'
-export type { WorkbenchResizablePane } from '@shared/constants/workbenchViewport'
+import { createLocalStorageJsonStore, type StorageLike } from '@utils/storage'
+
+export type { WorkbenchResizablePane } from '@velaros/core/constants/workbenchViewport'
+export { clampWorkbenchPaneSize } from '@velaros/core/constants/workbenchViewport'
 
 export interface WorkbenchLayoutSizes {
   commandPanelHeight: number

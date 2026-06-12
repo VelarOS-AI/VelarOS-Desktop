@@ -1,7 +1,8 @@
+import { type ReactElement, type ReactNode, useMemo } from 'react'
+import { XIcon } from '@phosphor-icons/react'
+
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Text } from '@velaros/ui/primitives/display/Text'
-import { XIcon } from '@phosphor-icons/react'
-import { type ReactElement, type ReactNode, useMemo } from 'react'
 
 import { useIsDarkMode } from '@/hooks/style/useIsDarkMode'
 import { resolveComposerChipTintedForegroundStyle } from '@/utils/style/tintedSurfacePresets'

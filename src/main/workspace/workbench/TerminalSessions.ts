@@ -2,8 +2,6 @@ import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import { spawn } from 'node:child_process'
 import { stat } from 'node:fs/promises'
 
-import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
-
 import { AppError } from '@velaros/core/error'
 import type {
   WorkbenchTerminalInputRequest,
@@ -12,6 +10,7 @@ import type {
   WorkbenchTerminalStartResult,
   WorkbenchTerminalStopRequest,
 } from '@velaros/core/types'
+import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
 import type { CommandHelper } from '../storage/commands/Helpers'
 

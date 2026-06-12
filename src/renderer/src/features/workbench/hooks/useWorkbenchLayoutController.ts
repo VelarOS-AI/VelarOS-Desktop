@@ -6,7 +6,7 @@ import {
   resolveWorkbenchLayoutSizesForViewport,
   WORKBENCH_DESKTOP_VIEWPORT,
   type WorkbenchViewportProfile,
-} from '@shared/constants/workbenchViewport'
+} from '@velaros/core/constants/workbenchViewport'
 
 import { type PointerResizeStarter, usePointerResize } from '@hooks/ui/usePointerResize'
 import {

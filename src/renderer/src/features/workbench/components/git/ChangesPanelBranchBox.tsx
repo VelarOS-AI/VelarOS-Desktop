@@ -1,10 +1,11 @@
+import { type FormEvent, memo, type ReactElement } from 'react'
+import { GitBranchIcon, SpinnerGapIcon } from '@phosphor-icons/react'
+
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Input } from '@velaros/ui/primitives/forms/Input'
 import { type SelectOption } from '@velaros/ui/primitives/forms/Select'
 import { Select } from '@velaros/ui/primitives/forms/Select'
-import { type FormEvent, memo, type ReactElement } from 'react'
-import { GitBranchIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 
 import type { I18nContextValue } from '@/i18n'
 

@@ -10,6 +10,8 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import { MemoryKinds } from '@velaros/core/constants/storage'
+import type { MemoryRecord, MemoryUpsertInput } from '@velaros/core/types'
 import {
   buildDeterministicMemoryDrafts,
   buildMergedMemoryInput,
@@ -20,9 +22,6 @@ import {
   mergeMemorySummary,
   normalizeMemoryCurationInput,
 } from '@velaros/memory-knowledge'
-
-import { MemoryKinds } from '@velaros/core/constants/storage'
-import type { MemoryRecord, MemoryUpsertInput } from '@velaros/core/types'
 
 test('deterministic memory curation redacts obvious secrets', () => {
   const input = normalizeMemoryCurationInput({

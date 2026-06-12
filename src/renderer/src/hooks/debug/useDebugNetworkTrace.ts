@@ -19,7 +19,7 @@ const networkSnapshotCache: {
 } = { current: null }
 
 function getStableNetworkSnapshot(sessionId?: LooseOptional<string>) {
-  return readStableDebugTraceSnapshot(sessionId, getDebugNetworkEntries, networkSnapshotCache)
+  return readStableDebugTraceSnapshot(sessionId ?? undefined, getDebugNetworkEntries, networkSnapshotCache)
 }
 
 export function useDebugNetworkTrace(

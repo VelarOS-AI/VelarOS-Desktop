@@ -1,8 +1,6 @@
 import type { ToolSurfaceProfileDefinition, ToolSurfaceProfileId } from '../types'
 
 import {
-  isToolSurfaceProfileId,
-  resolveToolSurfaceProfileId,
   ToolSurfaceProfileIdValues,
 } from './typedFieldAsserts'
 
@@ -29,7 +27,7 @@ const ToolSurfaceProfileDefinitions: Record<ToolSurfaceProfileId, ToolSurfacePro
   expert: {
     id: 'expert',
     label: 'Advanced',
-    description: 'Open advanced entrances such as XML, scripts, batch fields, and raw handles.',
+    description: 'Open advanced entrances such as structured forms, scripts, batch fields, and raw handles.',
   },
 }
 

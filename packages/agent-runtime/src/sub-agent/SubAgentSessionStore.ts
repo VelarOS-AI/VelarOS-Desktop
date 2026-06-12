@@ -7,7 +7,7 @@ import type {
   SubAgentTaskMode,
   SubAgentTaskRequest,
   SubAgentTaskResult,
-} from '@velaros/core/types/subAgentTask'
+} from '@velaros/core/types'
 
 interface CreateSubAgentSessionInput {
   threadId: string
@@ -66,7 +66,10 @@ class SubAgentSessionStore {
 
   public updateSession(
     threadId: string,
-    patch: Partial<Pick<SubAgentSessionRecord, 'status' | 'request'>>
+    patch: {
+      status?: SubAgentSessionStatus
+      request?: Partial<SubAgentTaskRequest>
+    }
   ): Nullable<SubAgentSessionRecord> {
     const existing = this.sessions.get(threadId)
     if (!existing) return null

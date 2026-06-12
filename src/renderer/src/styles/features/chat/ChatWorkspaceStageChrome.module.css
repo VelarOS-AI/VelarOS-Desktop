@@ -1,0 +1,99 @@
+@reference "../../../index.css";
+
+.root {
+  @apply flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-card;
+}
+
+.toolbar {
+  @apply flex h-10 shrink-0 items-center justify-end gap-2 border-b px-3;
+  border-color: color-mix(in srgb, var(--border) 72%, transparent);
+}
+
+.toolbar:empty {
+  display: none;
+}
+
+.toolbarButton {
+  @apply shrink-0;
+}
+
+.toolbarIcon {
+  width: var(--ui-font-heading);
+  height: var(--ui-font-heading);
+}
+
+.content {
+  @apply flex min-h-0 min-w-0 flex-1 overflow-hidden;
+}
+
+.stagePane {
+  @apply flex min-h-0 min-w-0 flex-1 overflow-hidden border-r;
+  border-color: color-mix(in srgb, var(--border) 72%, transparent);
+}
+
+.chatRail {
+  @apply flex min-h-0 min-w-0 overflow-hidden;
+  flex: 0 0 clamp(22rem, 38vw, 32rem);
+}
+
+.content[data-has-stage="false"] .chatRail {
+  flex: 1 1 auto;
+}
+
+.stageLoading {
+  @apply min-h-0 min-w-0 flex-1;
+  background:
+    linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in srgb, var(--muted) 18%, transparent),
+      transparent
+    ),
+    color-mix(in srgb, var(--card) 94%, var(--muted));
+  background-size: 220% 100%, auto;
+  animation: chat-workspace-stage-loading 1.4s ease-in-out infinite;
+}
+
+.embeddedWorkbench {
+  @apply flex min-h-0 min-w-0 flex-1 overflow-hidden;
+}
+
+.stageModeRail {
+  @apply flex w-10 shrink-0 flex-col items-center gap-1 border-r px-1 py-2;
+  border-color: color-mix(in srgb, var(--border) 72%, transparent);
+  background: color-mix(in srgb, var(--card) 92%, var(--muted));
+}
+
+.stageModeButton {
+  @apply shrink-0;
+}
+
+.stageModeButton[data-active="true"] {
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+}
+
+@keyframes chat-workspace-stage-loading {
+  from {
+    background-position: 120% 0, 0 0;
+  }
+
+  to {
+    background-position: -120% 0, 0 0;
+  }
+}
+
+@media (max-width: 980px) {
+  .content[data-has-stage="true"] {
+    @apply flex-col;
+  }
+
+  .content[data-has-stage="true"] .stagePane {
+    @apply border-b border-r-0;
+    flex: 0 0 min(48vh, 28rem);
+  }
+
+  .content[data-has-stage="true"] .chatRail {
+    flex: 1 1 auto;
+  }
+}

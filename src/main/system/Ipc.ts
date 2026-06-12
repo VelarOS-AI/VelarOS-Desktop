@@ -22,8 +22,6 @@ import type {
   SystemCaptureWorkspaceCheckpointResult,
   SystemDefaultEditorOption,
   SystemDeleteWorkspaceCheckpointRequest,
-  SystemEnsureSessionBranchWorktreeRequest,
-  SystemEnsureSessionBranchWorktreeResult,
   SystemFileChangePreviewResult,
   SystemFileChangeRequest,
   SystemLocalAttachmentFileRequest,
@@ -35,7 +33,6 @@ import type {
   SystemPathActionRequest,
   SystemProjectRescanResult,
   SystemRelaunchAppRequest,
-  SystemRemoveSessionBranchWorktreeRequest,
   SystemRestoreFileChangeResult,
   SystemRestoreWorkspaceCheckpointRequest,
   SystemRestoreWorkspaceCheckpointResult,
@@ -60,6 +57,7 @@ import type {
   SystemWorkspaceGitDiffResult,
   SystemWorkspaceGitFileActionRequest,
   SystemWorkspaceGitFileActionResult,
+  SystemWorkspaceGitLineStatsSnapshot,
   SystemWorkspaceGitLogRequest,
   SystemWorkspaceGitLogResult,
   SystemWorkspaceGitSummariesResult,
@@ -331,20 +329,6 @@ class SystemIpc extends IpcEndpoint {
         this.systemService.deleteWorkspaceCheckpoint(withResolvedSystemSession(event, request))
     )
 
-    this.handleResult(
-      IpcChannel.System_EnsureSessionBranchWorktree,
-      (
-        event,
-        request: SystemEnsureSessionBranchWorktreeRequest
-      ): Promise<SystemEnsureSessionBranchWorktreeResult> =>
-        this.systemService.ensureSessionBranchWorktree(withResolvedSystemSession(event, request))
-    )
-
-    this.handleResult(
-      IpcChannel.System_RemoveSessionBranchWorktree,
-      (event, request: SystemRemoveSessionBranchWorktreeRequest): Promise<void> =>
-        this.systemService.removeSessionBranchWorktree(withResolvedSystemSession(event, request))
-    )
   }
 
   private registerAppIpc(): void {
@@ -432,6 +416,14 @@ class SystemIpc extends IpcEndpoint {
       IpcChannel.System_GetWorkspaceGitSummaries,
       (event, request?: SystemSessionRequest): Promise<SystemWorkspaceGitSummariesResult> =>
         this.systemService.getWorkspaceGitSummaries(
+          withResolvedSystemSession(event, request).sessionId
+        )
+    )
+
+    this.handleResult(
+      IpcChannel.System_GetWorkspaceGitLineStats,
+      (event, request?: SystemSessionRequest): Promise<SystemWorkspaceGitLineStatsSnapshot> =>
+        this.systemService.getWorkspaceGitLineStats(
           withResolvedSystemSession(event, request).sessionId
         )
     )

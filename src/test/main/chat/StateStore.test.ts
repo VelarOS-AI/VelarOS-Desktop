@@ -13,9 +13,10 @@ import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
+import type { ChatMessage } from '@velaros/core/types'
+
 import { ChatStateStore } from '../../../main/storage/chat/StateStore'
 import { storagePathService } from '../../../main/storage/core/PathService'
-import type { ChatMessage } from '@velaros/core/types'
 
 async function withTempSessionStorage<T>(
   run: (dir: string) => Promise<T>

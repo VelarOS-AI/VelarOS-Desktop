@@ -3,15 +3,14 @@ import {
   BrowserWorkspaceArtifactManager,
   buildBrowserPageSnapshotName,
 } from '@velaros/browser-runtime'
+import { AppError } from '@velaros/core/error'
+import type { BrowserInspectPageOptions, BrowserSiteContext } from '@velaros/core/types'
 import { getBrowserUrlCandidate, isLocalBrowserUrl } from '@velaros/core/utils/BrowserAddressHelper'
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
-import { AppError } from '@velaros/core/error'
-import type { BrowserInspectPageOptions, BrowserSiteContext } from '@velaros/core/types'
-
-import { createBrowserWorkspaceFileAccess } from './BrowserWorkspaceFileAccess'
 import type { ToolBrowserRuntimeApi } from './tools/ToolTypes'
 import type { WorkspaceRootService } from './workspace/domain'
+import { createBrowserWorkspaceFileAccess } from './BrowserWorkspaceFileAccess'
 
 /** 自动快照服务配置。 */
 interface BrowserAutoSnapshotOptions {
@@ -204,7 +203,7 @@ class BrowserAutoSnapshotService {
 
   private trackSnapshot(snapshot: Promise<void>): void {
     this.activeSnapshots.add(snapshot)
-    snapshot.finally(() => {
+    void snapshot.finally(() => {
       this.activeSnapshots.delete(snapshot)
     })
   }
@@ -220,4 +219,3 @@ class BrowserAutoSnapshotService {
 }
 
 export { BrowserAutoSnapshotService }
-

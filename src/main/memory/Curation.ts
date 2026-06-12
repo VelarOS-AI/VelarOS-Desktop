@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { AppError } from '@velaros/core/error'
+import type { MemoryUpsertInput } from '@velaros/core/types'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 import {
   CurationMaxMemories,
@@ -10,9 +12,6 @@ import {
   type MemoryDomain,
 } from '@velaros/memory-knowledge'
 import { AgentModelResolver, ModelRequestService } from '@velaros/model-runtime'
-
-import { AppError } from '@velaros/core/error'
-import type { MemoryUpsertInput } from '@velaros/core/types'
 
 import type { ConfigService } from '../config/Service'
 

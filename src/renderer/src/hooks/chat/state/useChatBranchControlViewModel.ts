@@ -1,5 +1,7 @@
 import { type MouseEvent, type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+
 import { useChat } from '@hooks/chat/runtime/hooks/useChat'
 import type { ConversationBranch } from '@hooks/chat/runtime/models/chatTypes'
 import {
@@ -11,9 +13,11 @@ import {
   resolveBranchCheckpoints,
   type SessionBranchTreeNode,
 } from '@hooks/chat/state/session/sessionBranchTree.pure'
+import {
+  resolveHistoryCheckpointTravelOptions,
+  resolveHistoryControlCapabilities,
+} from '@utils/chat/chatBranchControl.utils'
 import { buildStructureTreeLayout } from '@/components/tree/structureTreeLayout.pure'
-
-import { shouldShowBranchControl } from '@utils/chat/chatBranchControl.utils'
 
 export type NamePromptState =
   | { kind: 'create'; sourceBranchId: string }
@@ -49,6 +53,8 @@ export interface UseChatBranchControlViewModelReturn {
   setOpen: (open: boolean) => void
   restoreFiles: boolean
   setRestoreFiles: (value: boolean) => void
+  canToggleRestoreFiles: boolean
+  showRestoreFilesControl: boolean
   selectedBranchId: Nullable<string>
   contextMenu: Nullable<BranchContextMenuState>
   setContextMenu: (state: Nullable<BranchContextMenuState>) => void
@@ -106,9 +112,12 @@ export function useChatBranchControlViewModel({
     renameSessionBranch,
     deleteSessionBranch,
   } = sessionBranchActions
+  const historyCapabilities = resolveHistoryControlCapabilities(currentSession)
 
   const [open, setOpen] = useState(initialOpen)
-  const [restoreFiles, setRestoreFiles] = useState(false)
+  const [restoreFiles, setRestoreFiles] = useState(
+    resolveHistoryCheckpointTravelOptions(currentSession).restoreFiles
+  )
   const [selectedBranchId, setSelectedBranchId] = useState<Nullable<string>>(null)
   const [contextMenu, setContextMenu] = useState<Nullable<BranchContextMenuState>>(null)
   const [namePrompt, setNamePrompt] = useState<Nullable<NamePromptState>>(null)
@@ -119,6 +128,10 @@ export function useChatBranchControlViewModel({
   useEffect(() => {
     setSelectedBranchId(null)
   }, [currentSession.id])
+
+  useEffect(() => {
+    setRestoreFiles(resolveHistoryCheckpointTravelOptions(currentSession).restoreFiles)
+  }, [currentSession.id, currentSession.space])
 
   useEffect(() => {
     if (!open) {
@@ -146,10 +159,9 @@ export function useChatBranchControlViewModel({
   }, [contextMenu])
 
   const branches = currentSession.branches
-  const branchingSupported = isPresent(currentSession.workspaceSourceRoot)
-  const showBranches = branchingSupported && !branches.isEmpty
+  const showBranches = historyCapabilities.showBranchTree
   const detailBranchId = showBranches ? selectedBranchId : currentSession.activeBranchId
-  const showTimeline = isPresent(detailBranchId)
+  const showTimeline = historyCapabilities.showTimeline && isPresent(detailBranchId)
   const selectedBranch = useMemo(
     () =>
       detailBranchId
@@ -194,7 +206,15 @@ export function useChatBranchControlViewModel({
     })
   }
 
-  const options = { restoreFiles }
+  const space = currentSession.space ?? WorkspaceSpaceKind.System
+  const canToggleRestoreFiles = space === WorkspaceSpaceKind.System
+  const showRestoreFilesControl = space !== WorkspaceSpaceKind.Browser
+  const setResolvedRestoreFiles = (value: boolean): void => {
+    setRestoreFiles(
+      resolveHistoryCheckpointTravelOptions(currentSession, { restoreFiles: value }).restoreFiles
+    )
+  }
+  const options = resolveHistoryCheckpointTravelOptions(currentSession, { restoreFiles })
 
   const handleSelectBranchNode = (branchId: string): void => {
     setSelectedBranchId((current) => current === branchId ? null : branchId)
@@ -247,12 +267,14 @@ export function useChatBranchControlViewModel({
   }
 
   return {
-    visible: shouldShowBranchControl(currentSession),
+    visible: historyCapabilities.showControl,
     currentSession,
     open,
     setOpen,
     restoreFiles,
-    setRestoreFiles,
+    setRestoreFiles: setResolvedRestoreFiles,
+    canToggleRestoreFiles,
+    showRestoreFilesControl,
     selectedBranchId,
     contextMenu,
     setContextMenu,

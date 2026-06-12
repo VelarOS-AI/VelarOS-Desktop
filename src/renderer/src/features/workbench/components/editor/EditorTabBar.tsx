@@ -1,7 +1,3 @@
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
-import { Text } from '@velaros/ui/primitives/display/Text'
 import { type MouseEvent, type ReactElement, useEffect, useRef, useState } from 'react'
 import {
   CaretDownIcon,
@@ -14,6 +10,11 @@ import {
 } from '@phosphor-icons/react'
 
 import type { WorkbenchReadFileResult } from '@velaros/core/types'
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
+import { Text } from '@velaros/ui/primitives/display/Text'
+
 import { useDismissOnWindowInteract } from '@hooks/ui/useDismissOnWindowInteract'
 import {
   getWorkbenchGitChangeDisplayPath,

@@ -24,6 +24,7 @@ import type {
   TeamWorkerType,
   ThinkingDepth,
 } from '@velaros/core/types'
+
 import type { SystemConfigUpdater } from '@hooks/app/provider/appConfig.shared'
 
 interface UseSystemConfigActionsOptions {

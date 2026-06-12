@@ -1,8 +1,3 @@
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
-import { Text } from '@velaros/ui/primitives/display/Text'
-import { Input } from '@velaros/ui/primitives/forms/Input'
-import { getFilePresentationVariant } from '@velaros/ui/utils/filePresentation'
 import {
   type CSSProperties,
   type KeyboardEvent,
@@ -12,10 +7,16 @@ import {
   useRef,
 } from 'react'
 import { CaretDownIcon, CaretRightIcon, FolderIcon, FolderOpenIcon } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils/style/style.utils'
 import type { NodeRendererProps } from 'react-arborist'
 
 import type { WorkbenchDirectoryEntry } from '@velaros/core/types'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Input } from '@velaros/ui/primitives/forms/Input'
+import { getFilePresentationVariant } from '@velaros/ui/utils/filePresentation'
+
+import { StyleUtils } from '@utils/style/style.utils'
 import { type FileTreeNodeData } from '@/features/workbench/models/files/fileTree.model'
 import type { WorkbenchGitDecorationMap } from '@/features/workbench/models/git/workbenchGitModel'
 import { isWorkbenchTreeRoot } from '@/features/workbench/models/shared/workbenchUtils'

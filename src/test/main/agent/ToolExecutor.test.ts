@@ -640,7 +640,7 @@ test('ToolExecutor blocks timeout wrapper targets that are hidden from the curre
   assert.equal((results[0]?.result as any)?.error, 'tool_unavailable')
   assert.equal((results[0]?.result as any)?.toolName, 'hidden_tool')
   assert.match(((results[0]?.result as any)?.nextActions ?? []).join('\n'), /tool_map/)
-  assert.match(((results[0]?.result as any)?.nextActions ?? []).join('\n'), /tool_reflect/)
+  assert.match(((results[0]?.result as any)?.nextActions ?? []).join('\n'), /tool_replace/)
   assert.equal((results[0]?.result as any)?.toolSpaceRecovery?.query, 'hidden_tool')
   assert.equal((results[0]?.result as any)?.toolSpaceRecovery?.pageId, 'tool:hidden_tool')
   assert.equal((results[0]?.result as any)?.toolSpaceRecovery?.capabilityId, null)
@@ -1014,7 +1014,7 @@ test('ToolExecutor extracts pinned evidence from workspace read results', async 
         truncated: false,
       }),
     }) as any
-  toolRegistry.listAvailable = () => [{ name: 'velaros_workspace_read' }] as any
+  toolRegistry.listAvailable = () => [{ name: 'ws_read' }] as any
 
   const executor = new ToolExecutor(
     {
@@ -1029,7 +1029,7 @@ test('ToolExecutor extracts pinned evidence from workspace read results', async 
 
   executor.enqueue(
     'read-1',
-    'velaros_workspace_read',
+    'ws_read',
     { path: '/repo/src/app.ts', maxChars: 2000 },
     true
   )
@@ -1235,7 +1235,7 @@ test('ToolExecutor returns structured output for schema validation failures', as
     toolRegistry as any
   )
 
-  executor.enqueue('tool-1', 'velaros_workspace_prepare_edit', { operations: '[]' }, false)
+  executor.enqueue('tool-1', 'ws_prepare_edit', { operations: '[]' }, false)
   const results = await executor.collectAll()
 
   assert.equal(results.length, 1)
@@ -1253,8 +1253,8 @@ test('ToolExecutor returns structured output for schema validation failures', as
     {
       error: 'schema_validation_failed',
       reason:
-        '参数结构不符合 velaros_workspace_prepare_edit 的 schema：operations: Expected array, received string',
-      toolName: 'velaros_workspace_prepare_edit',
+        '参数结构不符合 ws_prepare_edit 的 schema：operations: Expected array, received string',
+      toolName: 'ws_prepare_edit',
       code: 'VALIDATION',
       details: {
         schemaIssues: [{ path: 'operations', message: 'Expected array, received string' }],
@@ -1264,8 +1264,8 @@ test('ToolExecutor returns structured output for schema validation failures', as
     }
   )
   assert.equal((failure.runtimeToolIssue as any)?.severity, 'requires_diagnosis')
-  assert.match(failure.nextActions?.join('\n') ?? '', /tool_read/)
-  assert.match(failure.nextActions?.join('\n') ?? '', /schema_preview/)
+  assert.match(failure.nextActions?.join('\n') ?? '', /真实 schema/)
+  assert.match(failure.nextActions?.join('\n') ?? '', /tool_replace/)
   assert.match(failure.nextActions?.join('\n') ?? '', /不要根据工具名/)
 })
 
@@ -1285,7 +1285,7 @@ test('ToolExecutor gives schema recovery instructions for reflected validation f
         schema: passthroughSchema,
         execute: async () => ({ ok: true }),
       } as any
-    if (toolName === 'velaros_workspace_read') return {
+    if (toolName === 'ws_read') return {
         schema: {
           safeParse: () => ({
             success: false,
@@ -1315,7 +1315,7 @@ test('ToolExecutor gives schema recovery instructions for reflected validation f
     'reflect-1',
     'tool_reflect',
     {
-      toolName: 'velaros_workspace_read',
+      toolName: 'ws_read',
       args: { paths: ['.'], maxDepth: 2, maxChars: 8000 },
       timeoutMs: 15000,
       reason: '读取目录结构',
@@ -1326,15 +1326,12 @@ test('ToolExecutor gives schema recovery instructions for reflected validation f
 
   assert.equal(results.length, 1)
   assert.equal((results[0]?.result as any)?.error, 'schema_validation_failed')
-  assert.equal((results[0]?.result as any)?.toolName, 'velaros_workspace_read')
+  assert.equal((results[0]?.result as any)?.toolName, 'ws_read')
   assert.equal((results[0]?.result as any)?.runtimeToolIssue?.severity, 'requires_diagnosis')
   const nextActions = ((results[0]?.result as any)?.nextActions ?? []).join('\n')
-  assert.match(nextActions, /velaros_workspace_read 不支持 maxDepth/)
-  assert.match(nextActions, /velaros_workspace_list_files/)
-  assert.match(
-    nextActions,
-    /tool_read\(ids:\["tool:velaros_workspace_read"\], detail:"schema_preview"\)/
-  )
+  assert.match(nextActions, /ws_read 不支持 maxDepth/)
+  assert.match(nextActions, /ws_list_files/)
+  assert.match(nextActions, /tool_replace\(pageIn:\["tool:ws_read"\]\)/)
 })
 
 test('ToolExecutor marks reflected schema failures for model diagnosis without terminating', async () => {
@@ -1353,7 +1350,7 @@ test('ToolExecutor marks reflected schema failures for model diagnosis without t
         schema: passthroughSchema,
         execute: async () => ({ ok: true }),
       } as any
-    if (toolName === 'velaros_workspace_read') return {
+    if (toolName === 'ws_read') return {
         schema: {
           safeParse: () => ({
             success: false,
@@ -1385,7 +1382,7 @@ test('ToolExecutor marks reflected schema failures for model diagnosis without t
     'reflect-1',
     'tool_reflect',
     {
-      toolName: 'velaros_workspace_read',
+      toolName: 'ws_read',
       args: { paths: ['.'], maxDepth: 2, maxChars: 8000 },
       timeoutMs: 15000,
       reason: '读取目录结构',
@@ -1397,7 +1394,7 @@ test('ToolExecutor marks reflected schema failures for model diagnosis without t
   assert.equal(results.length, 1)
   const failure = results[0]?.result as any
   assert.equal(failure.error, 'schema_validation_failed')
-  assert.equal(failure.toolName, 'velaros_workspace_read')
+  assert.equal(failure.toolName, 'ws_read')
   assert.equal(failure.runtimeToolIssue?.severity, 'requires_diagnosis')
   assert.equal(
     failure.runtimeToolIssue?.action,
@@ -1411,7 +1408,7 @@ test('ToolExecutor marks reflected schema failures for model diagnosis without t
   assert.match(nextActions, /model_decision_issue/)
   assert.match(nextActions, /说明自己为什么/)
   assert.match(nextActions, /继续执行/)
-  assert.match(nextActions, /tool_read\(ids:\["tool:velaros_workspace_read"\], detail:"schema_preview"\)/)
+  assert.match(nextActions, /tool_replace\(pageIn:\["tool:ws_read"\]\)/)
 })
 
 test('ToolExecutor gives workspace field-specific schema recovery instructions', async () => {
@@ -1426,7 +1423,7 @@ test('ToolExecutor gives workspace field-specific schema recovery instructions',
   const toolRegistry = createToolRegistryStub()
 
   toolRegistry.get = (toolName: string) => {
-    if (toolName === 'velaros_workspace_list_files') return {
+    if (toolName === 'ws_list_files') return {
         schema: {
           safeParse: () => ({
             success: false,
@@ -1437,7 +1434,7 @@ test('ToolExecutor gives workspace field-specific schema recovery instructions',
         },
         execute: async () => ({ ok: true }),
       } as any
-    if (toolName === 'velaros_workspace_read') return {
+    if (toolName === 'ws_read') return {
         schema: {
           safeParse: () => ({
             success: false,
@@ -1451,7 +1448,7 @@ test('ToolExecutor gives workspace field-specific schema recovery instructions',
     return undefined
   }
   toolRegistry.listAvailable = () =>
-    [{ name: 'velaros_workspace_list_files' }, { name: 'velaros_workspace_read' }] as any
+    [{ name: 'ws_list_files' }, { name: 'ws_read' }] as any
 
   const executor = new ToolExecutor(
     {
@@ -1466,13 +1463,13 @@ test('ToolExecutor gives workspace field-specific schema recovery instructions',
 
   executor.enqueue(
     'list-1',
-    'velaros_workspace_list_files',
+    'ws_list_files',
     { path: '.', depth: 2 },
     false
   )
   executor.enqueue(
     'read-1',
-    'velaros_workspace_read',
+    'ws_read',
     {
       paths: ['docs/a.md'],
       ranges: [{ path: 'docs/a.md', startLine: 1, endLine: 20 }],
@@ -1665,7 +1662,7 @@ test('ToolExecutor does not apply orchestrator phase gates when mode is off', as
     toolRegistry as any
   )
 
-  executor.enqueue('tool-1', 'velaros_workspace_search', { query: 'needle' }, true)
+  executor.enqueue('tool-1', 'ws_search', { query: 'needle' }, true)
   const results = await executor.collectAll()
 
   assert.equal(results[0]?.error, undefined)
@@ -1722,7 +1719,7 @@ test('ToolExecutor blocks arbitrary workspace reads during orchestrator mutate p
     toolRegistry as any
   )
 
-  executor.enqueue('tool-1', 'velaros_workspace_search', { query: 'needle' }, true)
+  executor.enqueue('tool-1', 'ws_search', { query: 'needle' }, true)
   const results = await executor.collectAll()
 
   assert.match(results[0]?.error ?? '', /Orchestrator policy denied/)
@@ -1782,8 +1779,8 @@ test('ToolExecutor tracks orchestrator workspace transaction lifecycle', async (
     toolRegistry as any
   )
 
-  executor.enqueue('tool-1', 'velaros_workspace_prepare_edit', { operations: [] }, false)
-  executor.enqueue('tool-2', 'velaros_workspace_apply_edit', { transactionId: 'tx-1' }, false)
+  executor.enqueue('tool-1', 'ws_prepare_edit', { operations: [] }, false)
+  executor.enqueue('tool-2', 'ws_apply_edit', { transactionId: 'tx-1' }, false)
   const results = await executor.collectAll()
 
   assert.equal(results.length, 2)
@@ -1793,7 +1790,7 @@ test('ToolExecutor tracks orchestrator workspace transaction lifecycle', async (
   )
   assert.deepEqual(
     recorded.map((entry) => entry.toolName),
-    ['velaros_workspace_prepare_edit', 'velaros_workspace_apply_edit']
+    ['ws_prepare_edit', 'ws_apply_edit']
   )
   assert.equal(orchestrator.getSnapshot().activeTransactionId, null)
   assert.deepEqual(orchestrator.getSnapshot().sessionTransactionIds, ['tx-1'])
@@ -1848,8 +1845,8 @@ test('ToolExecutor allows only scoped workspace diff during orchestrator mutate 
     toolRegistry as any
   )
 
-  executor.enqueue('tool-1', 'velaros_workspace_diff', {}, true)
-  executor.enqueue('tool-2', 'velaros_workspace_diff', { transactionId: 'tx-1' }, true)
+  executor.enqueue('tool-1', 'ws_diff', {}, true)
+  executor.enqueue('tool-2', 'ws_diff', { transactionId: 'tx-1' }, true)
   const results = await executor.collectAll()
 
   assert.match(results[0]?.error ?? '', /unscoped workspace diff/i)
@@ -1921,7 +1918,7 @@ test('ToolExecutor freezes orchestrator phase snapshot when enqueueing tools', a
 
   executor.enqueue('tool-1', 'update_plan', {}, false)
   await Promise.resolve()
-  executor.enqueue('tool-2', 'velaros_workspace_search', { query: 'needle' }, true)
+  executor.enqueue('tool-2', 'ws_search', { query: 'needle' }, true)
   orchestrator.setPhase('Mutate', 'phase-mutate')
   releasePlan()
   const results = await executor.collectAll()
@@ -1930,7 +1927,7 @@ test('ToolExecutor freezes orchestrator phase snapshot when enqueueing tools', a
     results.map((result) => result.error),
     [undefined, undefined]
   )
-  assert.deepEqual(executed, ['update_plan', 'velaros_workspace_search'])
+  assert.deepEqual(executed, ['update_plan', 'ws_search'])
   const traces = orchestrator.listToolTraces()
   assert.equal(traces[1]?.phase, 'Discovery')
   assert.equal(traces[1]?.phaseRunId, 'phase-discovery')
@@ -2044,7 +2041,7 @@ test('ToolExecutor rejects batch and non-transactional workspace writes in orche
     toolRegistry as any
   )
 
-  executor.enqueue('tool-1', 'velaros_workspace_run_batch', { tasks: [] }, false)
+  executor.enqueue('tool-1', 'ws_run_batch', { tasks: [] }, false)
   executor.enqueue('tool-2', 'search_replace_in_files', { query: 'a', replace: 'b' }, false)
   const results = await executor.collectAll()
 
@@ -2102,8 +2099,8 @@ test('ToolExecutor classifies validate args for mutate phase', async () => {
     toolRegistry as any
   )
 
-  executor.enqueue('tool-1', 'velaros_workspace_validate', { paths: ['src/a.ts'] }, true)
-  executor.enqueue('tool-2', 'velaros_workspace_validate', { transactionId: 'tx-1' }, true)
+  executor.enqueue('tool-1', 'ws_validate', { paths: ['src/a.ts'] }, true)
+  executor.enqueue('tool-2', 'ws_validate', { transactionId: 'tx-1' }, true)
   const results = await executor.collectAll()
 
   assert.match(results[0]?.error ?? '', /not allowed during Mutate/i)
@@ -2161,7 +2158,7 @@ test('ToolExecutor records rollback lifecycle in orchestrator runtime state', as
     toolRegistry as any
   )
 
-  executor.enqueue('tool-1', 'velaros_workspace_rollback', { transactionId: 'tx-1' }, false)
+  executor.enqueue('tool-1', 'ws_rollback', { transactionId: 'tx-1' }, false)
   const results = await executor.collectAll()
 
   assert.equal(results[0]?.error, undefined)
@@ -2219,7 +2216,7 @@ test('ToolExecutor appends orchestrator stable error mapping for revision mismat
     toolRegistry as any
   )
 
-  executor.enqueue('tool-1', 'velaros_workspace_prepare_edit', { operations: [] }, false)
+  executor.enqueue('tool-1', 'ws_prepare_edit', { operations: [] }, false)
   const results = await executor.collectAll()
 
   assert.match(results[0]?.error ?? '', /stale-evidence:need-replay/)
@@ -2276,7 +2273,7 @@ test('OrchestratorRuntimeState lifecycle status gates tool execution', async () 
     toolRegistry as any
   )
 
-  executor.enqueue('tool-1', 'velaros_workspace_read', { paths: ['a.ts'], maxChars: 1000 }, true)
+  executor.enqueue('tool-1', 'ws_read', { paths: ['a.ts'], maxChars: 1000 }, true)
   const results = await executor.collectAll()
 
   assert.match(results[0]?.error ?? '', /orchestrator status is paused/)

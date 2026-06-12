@@ -40,35 +40,39 @@ function readRendererSource(path: string): string {
   return readFileSync(path, 'utf8')
 }
 
-const HelpHintKeys = [
+const ComposerAddMenuHiddenCapabilityHints = [
   'chat.composerGoalModeHint',
   'chat.composerPlanModeHint',
-  'chat.composerPermissionsHint',
   'chat.composerPluginsHint',
   'chat.composerTestsHint',
 ] as const satisfies MessageKey[]
 
-test('composer add menu wires help hints for the top-level capability rows', () => {
+test('composer add menu primary panel is reduced to quick prompts, attachments, and skills', async () => {
+  const { COMPOSER_PRIMARY_PANEL_SLOT_ORDER } = await import(
+    '../../../renderer/src/components/chat/composer/composerPrimaryPanelOrder'
+  )
   const source = readComposerAddMenuPrimaryPanelSource()
 
-  for (const key of HelpHintKeys) {
-    assert.match(source, new RegExp(`help=\\{t\\('${key}'\\)\\}`, 'u'))
-  }
+  assert.deepEqual(COMPOSER_PRIMARY_PANEL_SLOT_ORDER, [
+    'quick-prompts',
+    'attachments',
+    'skills',
+  ])
+  assert.match(source, /case 'quick-prompts':/u)
+  assert.match(source, /case 'attachments':/u)
+  assert.match(source, /case 'skills':/u)
+  assert.doesNotMatch(source, /case 'goal-mode':/u)
+  assert.doesNotMatch(source, /case 'plan':/u)
+  assert.doesNotMatch(source, /case 'experimental':/u)
+  assert.doesNotMatch(source, /case 'plugins':/u)
+  assert.doesNotMatch(source, /case 'tests':/u)
 })
 
-test('composer add menu exposes goal mode as a top-level switch', () => {
-  const source = readComposerAddMenuPrimaryPanelSource()
-
-  assert.match(source, /case 'goal-mode':/u)
-  assert.match(source, /label=\{t\('chat\.composerGoalMode'\)\}/u)
-  assert.match(source, /updateGoalMode\(checked\)/u)
-})
-
-test('composer add menu help hints resolve in supported locales', () => {
+test('removed composer add menu capability hints still resolve in supported locales', () => {
   const locales: AppLocale[] = ['zh-CN', 'en-US']
 
   for (const locale of locales) {
-    for (const key of HelpHintKeys) {
+    for (const key of ComposerAddMenuHiddenCapabilityHints) {
       const message = readMessage(locale, key)
 
       assert.notEqual(message, key)
@@ -82,13 +86,7 @@ test('zh-CN run profile labels use short menu copy', () => {
   assert.equal(readMessage('zh-CN', 'chat.composerRunProfile_expanded'), '实验')
 })
 
-test('composer permission mode copy uses standard permission wording', () => {
-  assert.equal(readMessage('zh-CN', 'chat.composerPermissions'), '权限')
-  assert.equal(readMessage('en-US', 'chat.composerPermissions'), 'Permissions')
-  assert.equal(readMessage('zh-CN', 'chat.composerPermissionLowRisk'), '标准')
-  assert.equal(readMessage('en-US', 'chat.composerPermissionLowRisk'), 'Standard')
-  assert.equal(readMessage('zh-CN', 'chat.composerPermissionFullAccess'), '完全访问')
-  assert.equal(readMessage('en-US', 'chat.composerPermissionFullAccess'), 'Full Access')
+test('non-composer permission copy still uses standard permission wording', () => {
   assert.equal(readMessage('zh-CN', 'tools.permissionLabel'), '底层能力')
   assert.equal(readMessage('en-US', 'tools.permissionLabel'), 'Raw capabilities')
   assert.equal(readMessage('zh-CN', 'chat.manualTestCapabilityTitle'), '标准权限')
@@ -97,10 +95,6 @@ test('composer permission mode copy uses standard permission wording', () => {
   assert.equal(readMessage('en-US', 'settings.tabPermissions'), 'Permissions')
 
   for (const key of [
-    'chat.composerPermissions',
-    'chat.composerPermissionsHint',
-    'chat.composerPermissionLowRiskHint',
-    'chat.composerPermissionFullAccessHint',
     'workspaceAutoApproval.description',
     'capabilityAutoApproval.description',
     'chat.manualTestCapabilityDescription',

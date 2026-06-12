@@ -1,8 +1,9 @@
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { CaretDownIcon, CaretUpIcon } from '@phosphor-icons/react'
 import { type ReactElement } from 'react'
+import { CaretDownIcon, CaretUpIcon } from '@phosphor-icons/react'
 
 import type { WorkbenchLanguageServiceDiagnostic } from '@velaros/core/types'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+
 import { WorkbenchProblemSeverityIcon } from '@/features/workbench/components/editor/WorkbenchProblemSeverityIcon'
 import {
   countWorkbenchFileDiagnostics,
@@ -29,9 +30,7 @@ export function EditorFileDiagnosticSummary({
   const sortedDiagnostics = sortWorkbenchFileDiagnostics(diagnostics)
   const { errorCount, warningCount } = countWorkbenchFileDiagnostics(sortedDiagnostics)
 
-  if (!errorCount && !warningCount) {
-    return null
-  }
+  if (!errorCount && !warningCount) return null
 
   const summaryLabel = t('workbench.editorFileDiagnosticSummary', {
     errorCount,

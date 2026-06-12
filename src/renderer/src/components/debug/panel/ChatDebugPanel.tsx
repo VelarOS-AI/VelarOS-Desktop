@@ -1,5 +1,5 @@
-import type { ReactElement, ReactNode } from 'react'
 import { memo, useCallback, useEffect, useMemo } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 
 import type {
   ActiveContextGovernanceDecision,
@@ -7,9 +7,9 @@ import type {
   ActiveContextGovernanceSuggestion,
   ChatContextRetrievalIndexDiagnostics,
   ChatSessionContextView,
-  RunProfileSelectionId,
   StreamExecutionGraphPayload,
 } from '@velaros/core/types'
+
 import type {
   ChatRuntimeContextUsageEstimate,
   ChatRuntimeState,
@@ -22,8 +22,8 @@ import { formatDebugValue } from '@utils/chat/chatTrace.utils'
 import { downloadTextFile } from '@utils/dom/download.utils'
 import { useI18n } from '@/i18n'
 
-import { buildModelContextDownloadText } from '../builders/ChatDebugModelContextBuilders'
 import { buildContextViewDownloadText } from '../builders/ChatDebugContextViewBuilders'
+import { buildModelContextDownloadText } from '../builders/ChatDebugModelContextBuilders'
 
 import { DebugModuleSections } from './DebugModuleSections'
 import { DebugPanelShell } from './DebugPanelShell'
@@ -39,9 +39,7 @@ export interface ChatDebugPanelProps {
   trace: ChatTraceEvent[]
   executionGraph?: LooseOptional<StreamExecutionGraphPayload>
   runtime: ChatRuntimeState
-  autoMemoryEnabled?: boolean
   isStreaming?: boolean
-  runProfile?: RunProfileSelectionId
   goalMode?: boolean
   lastContextUsageEstimate?: LooseOptional<ChatRuntimeContextUsageEstimate>
   contextView?: LooseOptional<ChatSessionContextView>
@@ -73,9 +71,7 @@ export const ChatDebugPanel = memo(
     trace,
     executionGraph = null,
     runtime,
-    autoMemoryEnabled = false,
     isStreaming = false,
-    runProfile = 'auto',
     goalMode = false,
     lastContextUsageEstimate = null,
     contextView = null,
@@ -98,9 +94,7 @@ export const ChatDebugPanel = memo(
       trace,
       executionGraph,
       runtime,
-      autoMemoryEnabled,
       isStreaming,
-      runProfile,
       goalMode,
     })
 

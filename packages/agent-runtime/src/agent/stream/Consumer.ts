@@ -14,7 +14,10 @@ import { ToolExecutionPolicy, type ToolExecutionPolicyRegistry } from '../../too
 import type { AssistantContentPart } from '../history'
 
 import { AgentStreamDiagnosticHelper } from './diagnostics'
-import { shouldRecoverEmptyStreamAsContextPressure } from './EmptyStreamRecovery'
+import {
+  buildEmptyAssistantStreamError,
+  shouldRecoverEmptyStreamAsContextPressure,
+} from './EmptyStreamRecovery'
 import type { StreamDiagnostics } from './types'
 
 interface StreamConsumerTurnState {
@@ -51,6 +54,7 @@ interface ConsumeAssistantStreamArgs {
     percent: number
     usableContextWindow: number
   }
+  requestFingerprint?: unknown
   toolContext?: {
     locale?: AppLocale
   }
@@ -218,18 +222,13 @@ class StreamConsumer {
             contextPressure: args.contextPressure,
           })
           this.emitUsageTelemetry(diagnostics, turnState, args)
-          throw new AppError(
-            'context_length_exceeded',
-            '模型在高上下文压力下返回空流，将先压缩上下文后重试。',
-            undefined,
-            {
-              source: 'stream-empty-context-pressure',
-              turn: turnState.turn,
-              contextPercent: args.contextPressure?.percent,
-              inputTokens: diagnostics.inputTokens,
-              outputTokens: diagnostics.outputTokens,
-            }
-          )
+          throw buildEmptyAssistantStreamError({
+            diagnostics,
+            contextPressure: args.contextPressure,
+            requestFingerprint: args.requestFingerprint,
+            source: 'stream',
+            turn: turnState.turn,
+          })
         }
         const fallbackText = this.streamDiagnosticHelper.buildNonDisplayableResponseMessage(
           diagnostics,
@@ -241,27 +240,23 @@ class StreamConsumer {
           diagnostics: this.streamDiagnosticHelper.summarizeStreamDiagnostics(diagnostics),
         })
         this.emitUsageTelemetry(diagnostics, turnState, args)
-        throw new AppError(
-          'MODEL_EMPTY_RESPONSE',
+        throw buildEmptyAssistantStreamError({
+          diagnostics,
+          contextPressure: args.contextPressure,
           fallbackText,
-          undefined,
-          {
-            source: 'stream-empty-response',
-            turn: turnState.turn,
-            inputTokens: diagnostics.inputTokens,
-            outputTokens: diagnostics.outputTokens,
-            finishReasons: diagnostics.finishReasons,
-            rawFinishReasons: diagnostics.rawFinishReasons,
-          }
-        )
+          requestFingerprint: args.requestFingerprint,
+          source: 'stream',
+          turn: turnState.turn,
+        })
       }
 
-      throw new AppError(
-        'MODEL_EMPTY_RESPONSE',
-        '模型完成了请求，但没有返回任何可见内容。请切换模型或稍后重试。',
-        undefined,
-        { turn: turnState.turn }
-      )
+      throw buildEmptyAssistantStreamError({
+        diagnostics,
+        contextPressure: args.contextPressure,
+        requestFingerprint: args.requestFingerprint,
+        source: 'stream',
+        turn: turnState.turn,
+      })
     }
 
     this.emitUsageTelemetry(diagnostics, turnState, args)

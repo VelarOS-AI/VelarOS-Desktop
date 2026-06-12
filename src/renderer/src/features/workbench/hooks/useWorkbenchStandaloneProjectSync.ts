@@ -8,6 +8,7 @@ interface UseWorkbenchStandaloneProjectSyncOptions {
   lockedProjectId: Nullable<string>
   projects: WorkbenchProject[]
   standalone: boolean
+  updateDocumentTitle?: boolean
   onOpenProject: (project: WorkbenchProject) => Promise<any>
 }
 
@@ -16,6 +17,7 @@ export function useWorkbenchStandaloneProjectSync({
   lockedProjectId,
   projects,
   standalone,
+  updateDocumentTitle = true,
   onOpenProject,
 }: UseWorkbenchStandaloneProjectSyncOptions): void {
   const lockedProjectOpenAttemptRef = useRef<string>(null)
@@ -44,8 +46,8 @@ export function useWorkbenchStandaloneProjectSync({
   }, [completeIfActive, lockedProjectId, standalone, start])
 
   useEffect(() => {
-    if (!standalone || !activeProject) return
+    if (!standalone || !updateDocumentTitle || !activeProject) return
 
     document.title = activeProject.name
-  }, [activeProject, standalone])
+  }, [activeProject, standalone, updateDocumentTitle])
 }

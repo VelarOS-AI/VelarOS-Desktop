@@ -1,5 +1,6 @@
-import { getRunProfileSelectionDefaults } from '@velaros/core/constants/runProfiles'
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { AppLocale, ChatMessage, ChatProviderId, ChatSendContextView } from '@velaros/core/types'
+
 import { useMemoizedFn } from '@hooks/ahooks'
 import {
   captureWorkspaceCheckpoint,
@@ -14,8 +15,8 @@ import { triggerInitSessionBranch } from '@hooks/chat/runtime/ipc/chatSessionIpc
 import {
   ACTIVE_CHAT_RUN_STATUSES,
   clearInactiveStreamingFlag,
-  hasStaleUserAbortForFreshSend,
   hasStaleStreamClaim,
+  hasStaleUserAbortForFreshSend,
   isAwaitingInputRunStatus,
   repairOrphanStreamingClaim,
 } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
@@ -48,6 +49,7 @@ import {
   buildCheckpointLabel,
 } from '../../../state/session/conversationCheckpoints.pure'
 import { buildBranchName, divergeIntoNewBranch } from '../../../state/session/sessionBranches.pure'
+import { buildSessionLineageContext } from '../useChat/pure'
 
 function createUserMessage(
   submission: ChatComposerSubmission,
@@ -367,31 +369,25 @@ export function useChatExecutionSendMessage({
       }
     }
 
-    const pureChatMode = isTrue(submission.pureChatMode ?? currentSession.pureChatMode)
-    const requestedRunProfile = submission.runProfile ?? currentSession.runProfile
-    const runProfileDefaults = getRunProfileSelectionDefaults(requestedRunProfile)
+    const sessionSpace = currentSession.space ?? WorkspaceSpaceKind.Project
+    const isSystemSpace = sessionSpace === WorkspaceSpaceKind.System
 
     void sendChatExecutionRequest({
       sessionId,
       messages: requestPayload,
       modelContextView: buildModelContextViewPayload(currentSession, nextMessages),
+      sessionLineage: buildSessionLineageContext(currentSession, {
+        activeCheckpointId: checkpointId,
+        cutoffTimestamp: userMessage.timestamp,
+      }),
       locale,
       provider: toOptionalProvider(currentSession.selectedProvider),
-      thinkingDepth: pureChatMode ? 'fast' : runProfileDefaults?.thinkingDepth,
-      autoMemoryEnabled: pureChatMode ? false : currentSession.autoMemoryEnabled,
-      goalMode: pureChatMode ? false : submission.goalMode ?? currentSession.goalMode,
-      pureChatMode,
-      webSearchEnabled: pureChatMode ? false : submission.webSearchEnabled ?? currentSession.webSearchEnabled,
-      workspaceSandboxEnabled:
-        submission.workspaceSandboxEnabled ?? currentSession.workspaceSandboxEnabled,
-      permissionApprovalMode: currentSession.permissionApprovalMode,
+      goalMode: isSystemSpace ? false : submission.goalMode ?? currentSession.goalMode,
+      space: sessionSpace,
       model: currentSession.selectedModel || undefined,
-      promptFeatures: pureChatMode ? [] : submission.promptFeatures,
-      browserControlMode: submission.browserControlMode,
-      orchestratorMode: pureChatMode ? 'off' : submission.orchestratorMode,
-      selectedSkillIds: pureChatMode ? [] : submission.selectedSkillIds,
-      toolSurfaceProfile: runProfileDefaults?.toolSurfaceProfile,
-      runProfile: requestedRunProfile,
+      promptFeatures: isSystemSpace ? [] : submission.promptFeatures,
+      orchestratorMode: isSystemSpace ? 'off' : submission.orchestratorMode,
+      selectedSkillIds: isSystemSpace ? [] : submission.selectedSkillIds,
       agentSurfaceId: toNullable(submission.agentSurfaceId),
       developerContext: toNullable(submission.developerContext),
     }).catch((error) => {

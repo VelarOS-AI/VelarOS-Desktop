@@ -1,7 +1,8 @@
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { Text } from '@velaros/ui/primitives/display/Text'
 import { DownloadSimpleIcon, PuzzlePieceIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
+
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { Text } from '@velaros/ui/primitives/display/Text'
 
 import type {
   WorkbenchLanguagePluginDescriptor,

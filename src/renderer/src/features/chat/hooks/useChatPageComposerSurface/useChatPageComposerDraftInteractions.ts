@@ -1,27 +1,21 @@
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
-  BrowserControlMode,
   BrowserElementSelection,
   ChatPromptFeatureId,
   CodingOrchestratorMode,
-  RunProfileSelectionId,
 } from '@velaros/core/types'
+
 import type { QueuedComposerDraft } from '@hooks/chat/composer/useQueuedComposerDrafts'
 import { useMemoizedFn } from '@hooks/generic'
 
 interface ComposerDraftSlice {
   input: string
   files: readonly File[]
-  browserControlMode: BrowserControlMode
   browserElementSelections: readonly BrowserElementSelection[]
   orchestratorMode: CodingOrchestratorMode
   promptFeatures: ChatPromptFeatureId[]
-  runProfile: RunProfileSelectionId
   goalMode: boolean
-  pureChatMode: boolean
-  webSearchEnabled: boolean
-  workspaceSandboxEnabled: boolean
   selectedSkillIds: readonly string[]
 }
 
@@ -38,15 +32,10 @@ interface QueuedComposerDraftsLike {
   enqueueDraft: (draft: {
     value: string
     files: readonly File[]
-    browserControlMode: BrowserControlMode
     browserElementSelections: readonly BrowserElementSelection[]
     orchestratorMode: CodingOrchestratorMode
     promptFeatures: ChatPromptFeatureId[]
-    runProfile: RunProfileSelectionId
     goalMode: boolean
-    pureChatMode: boolean
-    webSearchEnabled: boolean
-    workspaceSandboxEnabled: boolean
     selectedSkillIds: readonly string[]
     workbenchActionRunId: Nullable<string>
     agentSurfaceId: Nullable<AgentSurfaceId>
@@ -64,16 +53,11 @@ interface SubmitComposerDraftFn {
   (args: {
     input: string
     files: readonly File[]
-    browserControlMode: BrowserControlMode
     browserElementSelections: readonly BrowserElementSelection[]
     isGuidance?: boolean
     orchestratorMode: CodingOrchestratorMode
     promptFeatures: ChatPromptFeatureId[]
-    runProfile: RunProfileSelectionId
     goalMode: boolean
-    pureChatMode: boolean
-    webSearchEnabled: boolean
-    workspaceSandboxEnabled: boolean
     selectedSkillIds: readonly string[]
     workbenchActionRunId: Nullable<string>
     agentSurfaceId?: LooseOptional<AgentSurfaceId>
@@ -122,15 +106,10 @@ export function useChatPageComposerDraftInteractions({
         queuedComposerDrafts.enqueueDraft({
           value: input,
           files: [...files],
-          browserControlMode: draft.browserControlMode,
           browserElementSelections,
           orchestratorMode: canUseExperimentalFeatures ? draft.orchestratorMode : 'off',
           promptFeatures: resolvePromptFeatures(draft.promptFeatures),
-          runProfile: draft.runProfile,
           goalMode: draft.goalMode,
-          pureChatMode: draft.pureChatMode,
-          webSearchEnabled: draft.pureChatMode ? false : draft.webSearchEnabled,
-          workspaceSandboxEnabled: canUseExperimentalFeatures ? draft.workspaceSandboxEnabled : false,
           selectedSkillIds: draft.selectedSkillIds,
           workbenchActionRunId: workbenchActionBridge.pendingActionRunId,
           agentSurfaceId: workbenchActionBridge.pendingAgentSurfaceId ?? toNullable(agentSurfaceId),
@@ -148,15 +127,10 @@ export function useChatPageComposerDraftInteractions({
       const sent = await submitComposerDraft({
         input,
         files,
-        browserControlMode: draft.browserControlMode,
         browserElementSelections,
         orchestratorMode: canUseExperimentalFeatures ? draft.orchestratorMode : 'off',
         promptFeatures: resolvePromptFeatures(draft.promptFeatures),
-        runProfile: draft.runProfile,
         goalMode: draft.goalMode,
-        pureChatMode: draft.pureChatMode,
-        webSearchEnabled: draft.pureChatMode ? false : draft.webSearchEnabled,
-        workspaceSandboxEnabled: canUseExperimentalFeatures ? draft.workspaceSandboxEnabled : false,
         selectedSkillIds: draft.selectedSkillIds,
         workbenchActionRunId: workbenchActionBridge.pendingActionRunId,
         agentSurfaceId: workbenchActionBridge.pendingAgentSurfaceId ?? toNullable(agentSurfaceId),
@@ -180,9 +154,7 @@ export function useChatPageComposerDraftInteractions({
       promptFeatures: resolvePromptFeatures(item.promptFeatures),
     }
     composerDraftLatest.current.mergeQueuedDraftToInput(
-      canUseExperimentalFeatures
-        ? resolvedItem
-        : { ...resolvedItem, orchestratorMode: 'off', workspaceSandboxEnabled: false }
+      canUseExperimentalFeatures ? resolvedItem : { ...resolvedItem, orchestratorMode: 'off' }
     )
     if (item.workbenchActionRunId) {
       workbenchActionBridge.setPendingActionRunId(item.workbenchActionRunId)
@@ -198,16 +170,11 @@ export function useChatPageComposerDraftInteractions({
     const sent = await submitComposerDraft({
       input: item.value,
       files: item.files,
-      browserControlMode: item.browserControlMode,
       browserElementSelections: item.browserElementSelections,
       isGuidance: true,
       orchestratorMode: canUseExperimentalFeatures ? item.orchestratorMode : 'off',
       promptFeatures: resolvePromptFeatures(item.promptFeatures),
-      runProfile: item.runProfile,
       goalMode: item.goalMode,
-      pureChatMode: item.pureChatMode,
-      webSearchEnabled: item.pureChatMode ? false : item.webSearchEnabled,
-      workspaceSandboxEnabled: canUseExperimentalFeatures ? item.workspaceSandboxEnabled : false,
       selectedSkillIds: item.selectedSkillIds,
       workbenchActionRunId: item.workbenchActionRunId,
       agentSurfaceId: item.agentSurfaceId,
@@ -219,15 +186,10 @@ export function useChatPageComposerDraftInteractions({
     queuedComposerDrafts.enqueueDraft({
       value: item.value,
       files: item.files,
-      browserControlMode: item.browserControlMode,
       browserElementSelections: item.browserElementSelections,
       orchestratorMode: item.orchestratorMode,
       promptFeatures: resolvePromptFeatures(item.promptFeatures),
-      runProfile: item.runProfile,
       goalMode: item.goalMode,
-      pureChatMode: item.pureChatMode,
-      webSearchEnabled: item.webSearchEnabled,
-      workspaceSandboxEnabled: item.workspaceSandboxEnabled,
       selectedSkillIds: item.selectedSkillIds,
       workbenchActionRunId: item.workbenchActionRunId,
       agentSurfaceId: item.agentSurfaceId,

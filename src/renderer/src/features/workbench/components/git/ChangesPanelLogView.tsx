@@ -1,12 +1,13 @@
+import { memo, type ReactElement } from 'react'
+
+import type { WorkspaceGitBranch, WorkspaceGitLogEntry } from '@velaros/core/types'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Title } from '@velaros/ui/primitives/display/Title'
 import { Input } from '@velaros/ui/primitives/forms/Input'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
-import { memo, type ReactElement } from 'react'
 
-import type { WorkspaceGitBranch, WorkspaceGitLogEntry } from '@velaros/core/types'
 import { ChangesPanelBranchList } from '@/features/workbench/components/git/ChangesPanelBranchList'
 import { WorkbenchUnifiedDiffRows } from '@/features/workbench/components/git/WorkbenchUnifiedDiffRows'
 import { formatWorkbenchGitCommitDate } from '@/features/workbench/models/git/changesPanel.model'

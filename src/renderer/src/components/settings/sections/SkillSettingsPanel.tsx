@@ -1,7 +1,8 @@
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { SettingsSection } from '@velaros/ui/product/layout/Settings'
 import { PlusIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
+
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { SettingsSection } from '@velaros/ui/product/layout/Settings'
 
 import { SkillManagementPanel } from '@components/business/skill'
 import { SettingsSectionSearchPopover } from '@components/settings/shared/SettingsSectionSearchPopover'

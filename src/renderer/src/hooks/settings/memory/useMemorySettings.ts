@@ -1,8 +1,9 @@
-import { type SelectOption } from '@velaros/ui/primitives/forms/Select'
 import { useEffect, useMemo, useState } from 'react'
 
 import { MemoryKinds } from '@velaros/core/constants/storage'
 import type { MemoryRecord } from '@velaros/core/types'
+import { type SelectOption } from '@velaros/ui/primitives/forms/Select'
+
 import type {
   MemoryArchiveVisibilityFilter,
   MemoryDraft,
@@ -187,9 +188,7 @@ export function useMemorySettings({
     }
   })
 
-  const toggleArchive = useMemoizedFn((memory: MemoryRecord): Promise<void> => {
-    return setArchived(memory, !memory.archived)
-  })
+  const toggleArchive = useMemoizedFn((memory: MemoryRecord): Promise<void> => setArchived(memory, !memory.archived))
 
   const requestDelete = useMemoizedFn((memory: MemoryRecord): void => {
     setDeleteTarget(memory)

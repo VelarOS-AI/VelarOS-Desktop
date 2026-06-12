@@ -2,9 +2,6 @@ import { createHash } from 'node:crypto'
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { writeJsonFileAtomically } from '@velaros/core/utils/FilePersistence'
-import { asRecord } from '@velaros/core/utils/unknownJsonRecord'
-
 import { WorkspaceInternalEntryNames } from '@velaros/core/constants/workspaceVisibility'
 import type {
   ChatContextEvidenceRecord,
@@ -13,6 +10,9 @@ import type {
   ChatMessage,
   SerializedMessage,
 } from '@velaros/core/types'
+import { writeJsonFileAtomically } from '@velaros/core/utils/FilePersistence'
+import { asRecord } from '@velaros/core/utils/unknownJsonRecord'
+
 import { storagePathService } from '../core/PathService'
 
 import { PayloadRootDirectoryName } from './PayloadStore'

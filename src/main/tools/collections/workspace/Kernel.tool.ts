@@ -25,6 +25,7 @@ import {
   normalizeWorkspacePrepareEditPreset,
   resolveWorkspaceSearchExcludes,
   WorkspaceAmendEditSchema,
+  type WorkspaceCommitEditInput,
   WorkspaceCommitEditSchema,
   WorkspacePrepareEditGuidedSchema,
   WorkspacePrepareEditPresetSchema,
@@ -59,12 +60,13 @@ import {
   workspaceDesktopInputSchemas,
 } from './workspaceDesktopExtensions'
 import { defineDesktopWorkspaceTool } from './workspaceKernelToolAdapter'
+import { defineWorkspaceVelaTool, type WorkspaceToolRunContext } from './workspaceToolMiddleware'
 
 // ---------------------------------------------------------------------------
 // Read / inspect tools
 // ---------------------------------------------------------------------------
 
-/** velaros_workspace_status */
+/** ws_status */
 const workspaceStatus = defineDesktopWorkspaceTool(wsTool.status, {
   schema: workspaceDesktopInputSchemas[wsTool.status],
   permissions: ['fs:read'],
@@ -78,6 +80,12 @@ const workspaceStatus = defineDesktopWorkspaceTool(wsTool.status, {
 const workspaceRead = defineDesktopWorkspaceTool(
   wsTool.read,
   {
+    descriptionPatch: (spec) => ({
+      notes: [
+        '工作区文件正文读取入口；系统路径或工作区外文本使用 read。',
+        ...spec.descriptionSpec.notes,
+      ],
+    }),
     schema: desktopReadSchema,
     permissions: ['fs:read'],
     capabilities: WorkspaceReadCapability,
@@ -104,7 +112,7 @@ const workspaceRead = defineDesktopWorkspaceTool(
   }
 )
 
-/** velaros_workspace_file_stat */
+/** ws_file_stat */
 const workspaceFileStat = defineDesktopWorkspaceTool(
   wsTool.stat,
   {
@@ -121,10 +129,16 @@ const workspaceFileStat = defineDesktopWorkspaceTool(
   }
 )
 
-/** velaros_workspace_search — 唯一正文搜索工具。 */
+/** ws_search — 唯一正文搜索工具。 */
 const workspaceSearch = defineDesktopWorkspaceTool(
   wsTool.search,
   {
+    descriptionPatch: (spec) => ({
+      notes: [
+        '工作区正文搜索入口；系统路径文本搜索使用 grep；按文件名、目录名或 glob 发现路径时使用路径发现工具。',
+        ...spec.descriptionSpec.notes,
+      ],
+    }),
     schema: desktopSearchSchema,
     permissions: ['fs:read'],
     capabilities: WorkspaceReadCapability,
@@ -159,7 +173,7 @@ const workspaceSearch = defineDesktopWorkspaceTool(
   }
 )
 
-/** velaros_workspace_list_files — list directory entries or discover paths by name/glob/extension. */
+/** ws_list_files — list directory entries or discover paths by name/glob/extension. */
 const workspaceListFiles = defineDesktopWorkspaceTool(wsTool.listFiles, {
     descriptionPatch: {
       usage: [
@@ -254,7 +268,7 @@ const workspaceListFiles = defineDesktopWorkspaceTool(wsTool.listFiles, {
     },
   })
 
-/** velaros_workspace_symbols */
+/** ws_symbols */
 const workspaceSymbols = defineDesktopWorkspaceTool(
   wsTool.symbols,
   {
@@ -270,7 +284,7 @@ const workspaceSymbols = defineDesktopWorkspaceTool(
   }
 )
 
-/** velaros_workspace_resolve_target */
+/** ws_resolve_target */
 const workspaceResolveTarget = defineDesktopWorkspaceTool(wsTool.resolveTarget, {
     schema: desktopResolveTargetSchema,
     permissions: ['fs:read'],
@@ -283,7 +297,7 @@ const workspaceResolveTarget = defineDesktopWorkspaceTool(wsTool.resolveTarget, 
     execute: async ({ input, kernel }) => kernel.resolveTarget(input),
   })
 
-/** velaros_workspace_build_evidence */
+/** ws_build_evidence */
 const workspaceBuildEvidence = defineDesktopWorkspaceTool(wsTool.buildEvidence, {
     schema: desktopBuildEvidenceSchema,
     permissions: ['fs:read'],
@@ -297,7 +311,7 @@ const workspaceBuildEvidence = defineDesktopWorkspaceTool(wsTool.buildEvidence, 
     },
   })
 
-/** velaros_workspace_prepare_edit */
+/** ws_prepare_edit */
 const workspacePrepareEdit = defineDesktopWorkspaceTool(
   wsTool.prepareEdit,
   {
@@ -362,7 +376,7 @@ const workspacePrepareEdit = defineDesktopWorkspaceTool(
   }
 )
 
-/** velaros_workspace_amend_edit */
+/** ws_amend_edit */
 const workspaceAmendEdit = defineDesktopWorkspaceTool(
   wsTool.amendEdit,
   {
@@ -401,7 +415,7 @@ const workspaceApplyEdit = defineDesktopWorkspaceTool(wsTool.applyEdit, {
     execute: async ({ input, kernel }) => kernel.applyEdit({ transactionId: input.transactionId }),
   })
 
-/** velaros_workspace_commit_edit */
+/** ws_commit_edit */
 const workspaceCommitEdit = defineDesktopWorkspaceTool(
   wsTool.commitEdit,
   {
@@ -434,7 +448,73 @@ const workspaceCommitEdit = defineDesktopWorkspaceTool(
   }
 )
 
-/** velaros_workspace_validate */
+const workspaceEditAggregate = defineWorkspaceVelaTool<WorkspaceCommitEditInput>({
+  name: wsTool.edit,
+  category: 'workspace-edit',
+  role: 'edit',
+  summary: '一步完成工作区编辑：准备事务、校验并按策略应用。',
+  suitable: [
+    '需要直接完成常规工作区文本编辑，不需要先把事务 diff 暂停给模型二次确认。',
+    '需要减少准备事务再提交事务的多轮协议开销。',
+  ],
+  forbidden: [
+    `需要先只预览 diff、分批 amend，或保留事务供后续 validate/rollback 时，改用 ${wsTool.prepareEdit}。`,
+    `不要用它执行 shell 命令；工作区命令使用 ${wsTool.runCommand}。`,
+  ],
+  protocol: [
+    `内部复用 ${wsTool.prepareEdit} + ${wsTool.commitEdit} 的事务、授权、校验和 apply gating。`,
+    '默认 autoApply=true、autoFix=true、split=auto；需要更保守时显式传对应字段。',
+    '高风险或大 diff 仍可能返回 preflight/split 结果，按返回提示继续处理。',
+  ],
+  usage: [
+    '传 operations；可选 checks、autoApply、autoFix、split、cwd、confirmRisk。',
+    `只想生成 diff 不写盘时使用 ${wsTool.prepareEdit}。`,
+  ],
+  examples: [
+    {
+      operations: [
+        {
+          operation: {
+            type: 'replace_text',
+            path: 'src/app.ts',
+            oldText: 'return false',
+            newText: 'return true',
+          },
+        },
+      ],
+      autoApply: true,
+    },
+  ],
+  notes: ['这是给模型的单步聚合入口；底层事务协议仍由 workspace kernel 执行。'],
+  schema: WorkspaceCommitEditSchema,
+  permissions: ['fs:read', 'fs:write'],
+  capabilities: WorkspaceTransactionCommitCapability,
+  isConcurrencySafe: () => false,
+  middleware: {
+    action: wsTool.edit,
+    mutation: { operation: 'single-step workspace edit' },
+    editPreflight: (input) => ({
+      confirmRisk: input.confirmRisk,
+      operations: input.operations,
+    }),
+    directory: true,
+  },
+  execute: async ({ input, ctx, kernel }: WorkspaceToolRunContext<WorkspaceCommitEditInput>) => {
+    const shouldAutoApply = input.autoApply ?? true
+    const shouldAutoFix = input.autoFix ?? true
+    const splitMode = input.split ?? 'auto'
+    return executeCommitEditWithGating({
+      kernel,
+      ctx,
+      input,
+      shouldAutoApply,
+      shouldAutoFix,
+      splitMode,
+    })
+  },
+})
+
+/** ws_validate */
 const workspaceValidate = defineDesktopWorkspaceTool(wsTool.validate, {
     schema: desktopValidateSchema,
     permissions: ['fs:read'],
@@ -456,7 +536,7 @@ const workspaceValidate = defineDesktopWorkspaceTool(wsTool.validate, {
   })
 
 /**
- * velaros_workspace_rollback
+ * ws_rollback
  *
  * 回滚已应用事务。语义上是“撤销”操作而非新增写入，因此当前实现选择不再调用
  * prepareWorkspaceMutation 弹出确认——但仍依赖 kernel 内部的事务状态校验，
@@ -474,7 +554,7 @@ const workspaceRollback = defineDesktopWorkspaceTool(wsTool.rollback, {
     execute: async ({ input, kernel }) => kernel.rollback(input),
   })
 
-/** velaros_workspace_diff */
+/** ws_diff */
 const workspaceDiff = defineDesktopWorkspaceTool(
   wsTool.diff,
   {
@@ -501,7 +581,7 @@ const workspaceDiff = defineDesktopWorkspaceTool(
 )
 
 /**
- * velaros_workspace_run_batch
+ * ws_run_batch
  *
  * 把多个 kernel 操作组织成 DAG 并按依赖顺序运行。这里同样依赖 batch 中包含的
  * prepare/apply 任务在自身路径上完成审批；外层不再统一弹一次工作区授权，
@@ -537,6 +617,7 @@ const rawWorkspaceKernelTools = {
   [wsTool.buildEvidence]: workspaceBuildEvidence,
   [wsTool.prepareEdit]: workspacePrepareEdit,
   [wsTool.amendEdit]: workspaceAmendEdit,
+  [wsTool.edit]: workspaceEditAggregate,
   [wsTool.commitEdit]: workspaceCommitEdit,
   [wsTool.applyEdit]: workspaceApplyEdit,
   [wsTool.validate]: workspaceValidate,

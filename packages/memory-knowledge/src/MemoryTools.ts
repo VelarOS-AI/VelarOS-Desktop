@@ -1,7 +1,12 @@
 import { z } from 'zod'
 
 import { MemoryKinds } from '@velaros/core/constants/storage'
-import type { MemoryKind, MemoryRecord, MemorySearchResult } from '@velaros/core/types'
+import type {
+  MemoryKind,
+  MemoryRecord,
+  MemorySearchResult,
+  SessionLineageContext,
+} from '@velaros/core/types'
 import { readStringScalar } from '@velaros/core/utils/unknownJsonRecord'
 
 import type { MemoryMergeDecision as SharedMemoryMergeDecision } from './memory/curation'
@@ -41,11 +46,13 @@ export const memoryKindSchema = z.enum([
 /** 给记忆元数据补充当前 session 标识，便于后续按会话追溯来源。 */
 export function buildSessionMemoryMetadata(
   metadata: Record<string, unknown> | undefined,
-  sessionId: string
+  sessionId: string,
+  lineage?: LooseOptional<SessionLineageContext>
 ): Record<string, unknown> {
   const normalizedSessionId = sessionId.trim()
   // 没有有效 sessionId 时保留原 metadata，不额外写空字段。
   if (normalizedSessionId.isBlank) return metadata ?? {}
+  const normalizedLineage = buildSessionLineageMetadata(lineage, normalizedSessionId)
 
   return {
     ...metadata,
@@ -53,6 +60,30 @@ export function buildSessionMemoryMetadata(
     sessionId: readStringScalar(metadata?.sessionId) ?? normalizedSessionId,
     // sourceSessionId 用于保留最初产生这条记忆的会话。
     sourceSessionId: readStringScalar(metadata?.sourceSessionId) ?? normalizedSessionId,
+    sessionLineage: metadata?.sessionLineage ?? normalizedLineage,
+  }
+}
+
+function buildSessionLineageMetadata(
+  lineage: LooseOptional<SessionLineageContext>,
+  fallbackSessionId: string
+): Record<string, unknown> {
+  const sessionId = lineage?.sessionId?.trim() || fallbackSessionId
+  const branchId = lineage?.activeBranchId?.trim()
+  const visibleBranchIds = (lineage?.visibleBranchIds ?? [])
+    .map((id) => id.trim())
+    .filter((id) => !id.isBlank)
+    .unique()
+  const activeCheckpointId = lineage?.activeCheckpointId?.trim()
+  const cutoffTimestamp = numberOrNull(lineage?.cutoffTimestamp)
+
+  return {
+    schemaVersion: 1,
+    sessionId,
+    branchId: toOptional(branchId),
+    visibleBranchIds,
+    activeCheckpointId: toOptional(activeCheckpointId),
+    cutoffTimestamp: toOptional(cutoffTimestamp),
   }
 }
 
@@ -71,8 +102,12 @@ export interface SaveMemoryInput extends Record<string, unknown> {
 }
 
 export interface SearchMemoriesInput extends Record<string, unknown> {
-  query: string
+  mode?: 'search' | 'browse' | 'entity' | 'profile'
+  query?: string
+  kind?: MemoryKind
   kinds?: MemoryKind[]
+  entityName?: string
+  entityType?: string
   limit?: number
   createdAfter?: string
   workspaceRoot?: string
@@ -82,6 +117,21 @@ export interface SearchMemoriesInput extends Record<string, unknown> {
 export interface ArchiveMemoryInput extends Record<string, unknown> {
   id: string
   reason?: string
+}
+
+/** `search_memories` 返回的紧凑记忆结构，供富卡片和模型摘要共同使用。 */
+export interface RichMemoryRecord {
+  id: string
+  kind: MemoryKind
+  title: string
+  summary: string
+  content: string
+  source: string
+  tags: string[]
+  createdAt: number
+  updatedAt: number
+  score?: number
+  snippet?: string
 }
 
 export interface MemoryMergeDecision extends SharedMemoryMergeDecision {
@@ -178,6 +228,24 @@ export function compactRelatedMemory(candidate: MemorySearchResult) {
     summary: candidate.summary,
     score: candidate.score,
     matchType: candidate.matchType,
+  }
+}
+
+/** 将普通 MemoryRecord 或搜索结果统一压缩成工具输出结构。 */
+export function compactMemory(memory: MemoryRecord | MemorySearchResult): RichMemoryRecord {
+  const search = memory as MemorySearchResult
+  return {
+    id: memory.id,
+    kind: memory.kind,
+    title: memory.title,
+    summary: memory.summary,
+    content: memory.content,
+    source: memory.source,
+    tags: memory.tags,
+    createdAt: memory.createdAt,
+    updatedAt: memory.updatedAt,
+    score: toOptional(numberOrNull(search.score)),
+    snippet: optionalWhen(isString, search.snippet),
   }
 }
 

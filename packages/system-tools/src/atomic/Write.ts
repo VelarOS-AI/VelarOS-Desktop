@@ -34,7 +34,7 @@ export async function executeAtomicWrite(
   if (contentBytes > maxBytes) {
     throw new AppError(
       'VALIDATION',
-      `Content is too large for atomic_write: ${contentBytes} bytes > ${maxBytes} bytes`
+      `Content is too large for write: ${contentBytes} bytes > ${maxBytes} bytes`
     )
   }
 

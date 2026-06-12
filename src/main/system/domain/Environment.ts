@@ -2,8 +2,8 @@ import { existsSync } from 'node:fs'
 import { homedir, release } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 
-import { AppError } from '@velaros/core/error'
 import { isProjectWorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
+import { AppError } from '@velaros/core/error'
 import type {
   SystemEnvironmentCommandAvailability,
   SystemEnvironmentInspection,

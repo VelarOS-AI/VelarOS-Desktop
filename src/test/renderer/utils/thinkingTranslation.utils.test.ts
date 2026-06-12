@@ -10,13 +10,14 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import type { ThinkingBlock } from '@velaros/core/types'
+
 import {
   getThinkingBlockDisplayText,
   getThinkingTranslationButtonKind,
   resolveThinkingTranslationClick,
   shouldOfferThinkingTranslation,
 } from '../../../renderer/src/utils/chat/thinkingTranslation.utils'
-import type { ThinkingBlock } from '@velaros/core/types'
 
 test('does not offer translation when thinking text already matches the current locale', () => {
   assert.equal(

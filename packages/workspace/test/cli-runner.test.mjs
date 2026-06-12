@@ -38,7 +38,7 @@ test('parse machine tool call command', () => {
     parseWorkspaceCliArgs([
       'tools',
       'call',
-      'velaros_workspace_read',
+      'ws_read',
       '--args-json',
       '{"paths":["src/index.ts"],"maxBytes":4000}',
       '--json',
@@ -48,7 +48,7 @@ test('parse machine tool call command', () => {
       json: true,
       cwd: null,
       args: {
-        toolName: 'velaros_workspace_read',
+        toolName: 'ws_read',
         argsJson: '{"paths":["src/index.ts"],"maxBytes":4000}',
         argsFile: null,
       },
@@ -211,7 +211,7 @@ test('parse rejects extra tools list positional arguments', () => {
 
 test('parse rejects unknown tools call flags', () => {
   assertWorkspaceCliError(
-    () => parseWorkspaceCliArgs(['tools', 'call', 'velaros_workspace_read', '--bad']),
+    () => parseWorkspaceCliArgs(['tools', 'call', 'ws_read', '--bad']),
     'ARGUMENT_ERROR',
     /tools call received unknown flag/,
     { command: 'tools.call', flag: '--bad' }
@@ -430,19 +430,19 @@ test('runner lists workspace agent tools', async () => {
   assert.equal(result.exitCode, 0)
   const parsed = JSON.parse(result.text)
   assert.equal(parsed.kind, 'velaros.workspaceCli.tools.list')
-  assert.ok(parsed.result.tools.some((tool) => tool.name === 'velaros_workspace_read'))
+  assert.ok(parsed.result.tools.some((tool) => tool.name === 'ws_read'))
   assert.ok(Object.keys(parsed.result.$defs).length > 0)
   assert.ok(JSON.stringify(parsed.result.tools).includes('#/$defs/'))
   assert.ok(JSON.stringify(parsed.result).length <= 40_000)
 })
 
-test('runner lists velaros_workspace_file_stat agent tool', async () => {
+test('runner lists ws_file_stat agent tool', async () => {
   const root = await makeCliFixture()
   const result = await runWorkspaceCli(['tools', 'list'], { cwd: root })
   assert.equal(result.exitCode, 0)
   const parsed = JSON.parse(result.text)
   assert.equal(parsed.kind, 'velaros.workspaceCli.tools.list')
-  assert.ok(parsed.result.tools.some((tool) => tool.name === 'velaros_workspace_file_stat'))
+  assert.ok(parsed.result.tools.some((tool) => tool.name === 'ws_file_stat'))
 })
 
 test('runner calls a workspace agent tool', async () => {
@@ -450,7 +450,7 @@ test('runner calls a workspace agent tool', async () => {
   const result = await runWorkspaceCli([
     'tools',
     'call',
-    'velaros_workspace_read',
+    'ws_read',
     '--args-json',
     '{"paths":["src/index.ts"],"maxBytes":2000}',
   ], { cwd: root })
@@ -465,7 +465,7 @@ test('runner persists target ids across machine tool CLI invocations', async () 
   const resolved = await runWorkspaceCli([
     'tools',
     'call',
-    'velaros_workspace_resolve_target',
+    'ws_resolve_target',
     '--args-json',
     '{"path":"src/index.ts","target":{"exactSnippet":"return value"},"expectedMatches":1}',
   ], { cwd: root })
@@ -475,7 +475,7 @@ test('runner persists target ids across machine tool CLI invocations', async () 
   const evidence = await runWorkspaceCli([
     'tools',
     'call',
-    'velaros_workspace_build_evidence',
+    'ws_build_evidence',
     '--args-json',
     JSON.stringify({ target: { targetId }, include: { currentWindow: true } }),
   ], { cwd: root })
@@ -543,7 +543,7 @@ test('runner exercises inspect, evidence, workflow, and batch chains through CLI
   assert.equal(resolveEnvelope.result.status, 'resolved')
   assert.equal(resolveEnvelope.result.target.path, 'src/symbols.ts')
 
-  const fileList = await callWorkspaceTool(root, 'velaros_workspace_list_files', {
+  const fileList = await callWorkspaceTool(root, 'ws_list_files', {
     path: 'src',
     include: ['**/*.ts'],
     exclude: ['**/imports.ts'],
@@ -554,14 +554,14 @@ test('runner exercises inspect, evidence, workflow, and batch chains through CLI
   assert.ok(fileList.some((entry) => entry.path === 'src/symbols.ts'))
   assert.equal(fileList.some((entry) => entry.path === 'src/imports.ts'), false)
 
-  const fileStat = await callWorkspaceTool(root, 'velaros_workspace_file_stat', {
+  const fileStat = await callWorkspaceTool(root, 'ws_file_stat', {
     path: 'src/large.txt',
   })
   assert.equal(fileStat.kind, 'file')
   assert.equal(fileStat.readableText, true)
   assert.ok(fileStat.sizeBytes > 100_000)
 
-  const evidence = await callWorkspaceTool(root, 'velaros_workspace_build_evidence', {
+  const evidence = await callWorkspaceTool(root, 'ws_build_evidence', {
     target: {
       path: 'src/large.txt',
       range: { startLine: 8101, endLine: 8101 },
@@ -591,17 +591,17 @@ test('runner exercises inspect, evidence, workflow, and batch chains through CLI
   const workflowSteps = [
     {
       id: 'status',
-      tool: 'velaros_workspace_status',
+      tool: 'ws_status',
       args: {},
     },
     {
       id: 'stat-large',
-      tool: 'velaros_workspace_file_stat',
+      tool: 'ws_file_stat',
       args: { path: 'src/large.txt' },
     },
     {
       id: 'read-window',
-      tool: 'velaros_workspace_read',
+      tool: 'ws_read',
       args: {
         paths: ['src/large.txt'],
         range: { startLine: 8101, endLine: 8101 },
@@ -610,7 +610,7 @@ test('runner exercises inspect, evidence, workflow, and batch chains through CLI
     },
     {
       id: 'search-marker',
-      tool: 'velaros_workspace_search',
+      tool: 'ws_search',
       args: {
         query: 'LARGE_REPLACE_TARGET=before',
         root: 'src',
@@ -619,12 +619,12 @@ test('runner exercises inspect, evidence, workflow, and batch chains through CLI
     },
     {
       id: 'symbols',
-      tool: 'velaros_workspace_symbols',
+      tool: 'ws_symbols',
       args: { path: 'src/symbols.ts' },
     },
     {
       id: 'evidence-direct',
-      tool: 'velaros_workspace_build_evidence',
+      tool: 'ws_build_evidence',
       args: {
         target: {
           path: 'src/large.txt',
@@ -653,7 +653,7 @@ test('runner exercises inspect, evidence, workflow, and batch chains through CLI
     /LARGE_REPLACE_TARGET=before/
   )
 
-  const batch = await callWorkspaceTool(root, 'velaros_workspace_run_batch', {
+  const batch = await callWorkspaceTool(root, 'ws_run_batch', {
     tasks: [
       {
         id: 'read-large-window',
@@ -714,7 +714,7 @@ test('runner persists transactions across machine tool CLI invocations', async (
   const prepared = await runWorkspaceCli([
     'tools',
     'call',
-    'velaros_workspace_prepare_edit',
+    'ws_prepare_edit',
     '--args-json',
     JSON.stringify({
       operations: [{
@@ -733,7 +733,7 @@ test('runner persists transactions across machine tool CLI invocations', async (
   const diff = await runWorkspaceCli([
     'tools',
     'call',
-    'velaros_workspace_diff',
+    'ws_diff',
     '--args-json',
     JSON.stringify({ transactionId }),
   ], { cwd: root })
@@ -743,7 +743,7 @@ test('runner persists transactions across machine tool CLI invocations', async (
   const apply = await runWorkspaceCli([
     'tools',
     'call',
-    'velaros_workspace_apply_edit',
+    'ws_apply_edit',
     '--args-json',
     JSON.stringify({ transactionId }),
   ], { cwd: root })
@@ -753,7 +753,7 @@ test('runner persists transactions across machine tool CLI invocations', async (
   const rollback = await runWorkspaceCli([
     'tools',
     'call',
-    'velaros_workspace_rollback',
+    'ws_rollback',
     '--args-json',
     JSON.stringify({ transactionId }),
   ], { cwd: root })
@@ -763,7 +763,7 @@ test('runner persists transactions across machine tool CLI invocations', async (
   const listed = await runWorkspaceCli([
     'tools',
     'call',
-    'velaros_workspace_list_files',
+    'ws_list_files',
     '--args-json',
     '{"recursive":true,"maxFiles":100}',
   ], { cwd: root })
@@ -773,7 +773,7 @@ test('runner persists transactions across machine tool CLI invocations', async (
   const stateRead = await runWorkspaceCli([
     'tools',
     'call',
-    'velaros_workspace_read',
+    'ws_read',
     '--args-json',
     '{"paths":[".velaros-workspace/state.json"],"maxBytes":1000}',
   ], { cwd: root })
@@ -788,7 +788,7 @@ test('runner treats CLI state cache write failures as non-fatal', async () => {
   const result = await runWorkspaceCli([
     'tools',
     'call',
-    'velaros_workspace_read',
+    'ws_read',
     '--args-json',
     '{"paths":["src/index.ts"],"maxBytes":2000}',
   ], { cwd: root })
@@ -815,7 +815,7 @@ test('runner ignores malformed CLI state cache payloads', async () => {
   const result = await runWorkspaceCli([
     'tools',
     'call',
-    'velaros_workspace_read',
+    'ws_read',
     '--args-json',
     '{"paths":["src/index.ts"],"maxBytes":2000}',
   ], { cwd: root })
@@ -827,36 +827,36 @@ test('runner ignores malformed CLI state cache payloads', async () => {
 test('runner exercises every built-in edit operation through CLI on large and multi-file inputs', async () => {
   const root = await makeOperationCoverageFixture()
 
-  const status = await callWorkspaceTool(root, 'velaros_workspace_status')
+  const status = await callWorkspaceTool(root, 'ws_status')
   assert.equal(status.root, root)
 
-  const listed = await callWorkspaceTool(root, 'velaros_workspace_list_files', {
+  const listed = await callWorkspaceTool(root, 'ws_list_files', {
     recursive: true,
     maxFiles: 100,
   })
   assert.ok(listed.some((entry) => entry.path === 'src/symbols.ts'))
 
-  const stat = await callWorkspaceTool(root, 'velaros_workspace_file_stat', {
+  const stat = await callWorkspaceTool(root, 'ws_file_stat', {
     path: 'src/large.txt',
   })
   assert.equal(stat.path, 'src/large.txt')
   assert.ok(stat.lineCount > 10_000)
 
-  const read = await callWorkspaceTool(root, 'velaros_workspace_read', {
+  const read = await callWorkspaceTool(root, 'ws_read', {
     paths: ['src/large.txt'],
     range: { startLine: 8000, endLine: 8005 },
     maxBytes: 2000,
   })
   assert.match(read.files[0].content, /large-line-08000/)
 
-  const search = await callWorkspaceTool(root, 'velaros_workspace_search', {
+  const search = await callWorkspaceTool(root, 'ws_search', {
     query: 'LARGE_REPLACE_TARGET=before',
     root: 'src',
     maxResults: 5,
   })
   assert.ok(search.hits.some((hit) => hit.path === 'src/large.txt'))
 
-  const symbols = await callWorkspaceTool(root, 'velaros_workspace_symbols', {
+  const symbols = await callWorkspaceTool(root, 'ws_symbols', {
     path: 'src/symbols.ts',
   })
   assert.ok(symbols.some((symbol) => symbol.name === 'replaceBody'))
@@ -1039,7 +1039,7 @@ test('runner exercises every built-in edit operation through CLI on large and mu
     features: ['base', 'cli-coverage'],
   })
 
-  const amended = await callWorkspaceTool(root, 'velaros_workspace_prepare_edit', {
+  const amended = await callWorkspaceTool(root, 'ws_prepare_edit', {
     operations: [{
       operation: {
         type: 'append_text',
@@ -1048,7 +1048,7 @@ test('runner exercises every built-in edit operation through CLI on large and mu
       },
     }],
   })
-  await callWorkspaceTool(root, 'velaros_workspace_amend_edit', {
+  await callWorkspaceTool(root, 'ws_amend_edit', {
     transactionId: amended.transactionId,
     operations: [{
       operation: {
@@ -1058,10 +1058,10 @@ test('runner exercises every built-in edit operation through CLI on large and mu
       },
     }],
   })
-  await callWorkspaceTool(root, 'velaros_workspace_apply_edit', { transactionId: amended.transactionId })
+  await callWorkspaceTool(root, 'ws_apply_edit', { transactionId: amended.transactionId })
   assert.match(await readWorkspaceFile(root, 'docs/amend.txt'), /^amended prepend\nbase amend\nprepared append$/)
 
-  const committed = await callWorkspaceTool(root, 'velaros_workspace_commit_edit', {
+  const committed = await callWorkspaceTool(root, 'ws_commit_edit', {
     operations: [{
       operation: {
         type: 'replace_text',
@@ -1075,7 +1075,7 @@ test('runner exercises every built-in edit operation through CLI on large and mu
   assert.equal(committed.status, 'applied')
   assert.match(await readWorkspaceFile(root, 'docs/commit.txt'), /commit after/)
 
-  const multiFileTx = await callWorkspaceTool(root, 'velaros_workspace_prepare_edit', {
+  const multiFileTx = await callWorkspaceTool(root, 'ws_prepare_edit', {
     operations: [
       {
         operation: {
@@ -1106,23 +1106,23 @@ test('runner exercises every built-in edit operation through CLI on large and mu
     ['config/multi.json', 'docs/multi-a.txt', 'src/large.txt']
   )
   assert.ok(multiFileTx.changedLines > 0)
-  const multiValidation = await callWorkspaceTool(root, 'velaros_workspace_validate', {
+  const multiValidation = await callWorkspaceTool(root, 'ws_validate', {
     transactionId: multiFileTx.transactionId,
     postconditions: [{ type: 'changed_files_allowlist', value: multiFileTx.changedFiles }],
   })
   assert.equal(multiValidation.ok, true)
-  const multiDiff = await callWorkspaceTool(root, 'velaros_workspace_diff', {
+  const multiDiff = await callWorkspaceTool(root, 'ws_diff', {
     transactionId: multiFileTx.transactionId,
   })
   assert.match(multiDiff.diff, /MULTI_FILE_TARGET=after/)
-  await callWorkspaceTool(root, 'velaros_workspace_apply_edit', {
+  await callWorkspaceTool(root, 'ws_apply_edit', {
     transactionId: multiFileTx.transactionId,
   })
   assert.match(await readWorkspaceFile(root, 'src/large.txt'), /MULTI_FILE_TARGET=after/)
   assert.match(await readWorkspaceFile(root, 'docs/multi-a.txt'), /changed in multi-file transaction/)
   assert.equal(JSON.parse(await readWorkspaceFile(root, 'config/multi.json')).count, 2)
 
-  const rollbackTx = await callWorkspaceTool(root, 'velaros_workspace_prepare_edit', {
+  const rollbackTx = await callWorkspaceTool(root, 'ws_prepare_edit', {
     operations: [{
       operation: {
         type: 'replace_text',
@@ -1132,15 +1132,15 @@ test('runner exercises every built-in edit operation through CLI on large and mu
       },
     }],
   })
-  await callWorkspaceTool(root, 'velaros_workspace_apply_edit', {
+  await callWorkspaceTool(root, 'ws_apply_edit', {
     transactionId: rollbackTx.transactionId,
   })
-  await callWorkspaceTool(root, 'velaros_workspace_rollback', {
+  await callWorkspaceTool(root, 'ws_rollback', {
     transactionId: rollbackTx.transactionId,
   })
   assert.match(await readWorkspaceFile(root, 'docs/rollback.txt'), /rollback before/)
 
-  const batch = await callWorkspaceTool(root, 'velaros_workspace_run_batch', {
+  const batch = await callWorkspaceTool(root, 'ws_run_batch', {
     tasks: Array.from({ length: 60 }, (_, index) => ({
       id: `read-large-${index}`,
       op: {
@@ -1158,12 +1158,12 @@ test('runner exercises every built-in edit operation through CLI on large and mu
   assert.equal(batch.results.length, 60)
 })
 
-test('runner calls velaros_workspace_file_stat without returning content', async () => {
+test('runner calls ws_file_stat without returning content', async () => {
   const root = await makeCliFixture()
   const result = await runWorkspaceCli([
     'tools',
     'call',
-    'velaros_workspace_file_stat',
+    'ws_file_stat',
     '--args-json',
     '{"path":"src/index.ts"}',
   ], { cwd: root })
@@ -1181,7 +1181,7 @@ test('runner rejects empty inline tool call JSON payloads', async () => {
   const result = await runWorkspaceCli([
     'tools',
     'call',
-    'velaros_workspace_read',
+    'ws_read',
     '--args-json',
     '',
   ], { cwd: root })
@@ -1197,7 +1197,7 @@ test('runner rejects non-object tool call JSON payloads', async () => {
   const result = await runWorkspaceCli([
     'tools',
     'call',
-    'velaros_workspace_read',
+    'ws_read',
     '--args-json',
     'null',
   ], { cwd: root })
@@ -1215,7 +1215,7 @@ test('runner rejects inline and file tool call JSON payloads together', async ()
   const result = await runWorkspaceCli([
     'tools',
     'call',
-    'velaros_workspace_read',
+    'ws_read',
     '--args-json',
     '',
     '--args-file',
@@ -1233,7 +1233,7 @@ test('runner executes a sequential tools workflow', async () => {
     'tools',
     'workflow',
     '--steps-json',
-    '[{"id":"read","tool":"velaros_workspace_read","args":{"paths":["src/index.ts"],"maxBytes":2000}}]',
+    '[{"id":"read","tool":"ws_read","args":{"paths":["src/index.ts"],"maxBytes":2000}}]',
   ], { cwd: root })
   assert.equal(result.exitCode, 0)
   const parsed = JSON.parse(result.text)
@@ -1253,7 +1253,7 @@ test('runner executes machine tool calls and workflows from JSON files', async (
   const callResult = await runWorkspaceCli([
     'tools',
     'call',
-    'velaros_workspace_read',
+    'ws_read',
     '--args-file',
     argsPath,
   ], { cwd: root })
@@ -1266,12 +1266,12 @@ test('runner executes machine tool calls and workflows from JSON files', async (
   await fs.writeFile(stepsPath, JSON.stringify([
     {
       id: 'read-index',
-      tool: 'velaros_workspace_read',
+      tool: 'ws_read',
       args: { paths: ['src/index.ts'], maxBytes: 2000 },
     },
     {
       id: 'resolve-return',
-      tool: 'velaros_workspace_resolve_target',
+      tool: 'ws_resolve_target',
       args: {
         path: 'src/index.ts',
         target: { exactSnippet: 'return value' },
@@ -1329,7 +1329,7 @@ test('runner rejects non-object tools workflow step args', async () => {
     'tools',
     'workflow',
     '--steps-json',
-    '[{"tool":"velaros_workspace_read","args":null}]',
+    '[{"tool":"ws_read","args":null}]',
   ], { cwd: root })
   assert.equal(result.exitCode, 2)
   const parsed = JSON.parse(result.text)
@@ -1427,16 +1427,16 @@ function parseCliJson(result) {
 }
 
 async function applyWorkspaceOperation(root, operations) {
-  const tx = await callWorkspaceTool(root, 'velaros_workspace_prepare_edit', { operations })
+  const tx = await callWorkspaceTool(root, 'ws_prepare_edit', { operations })
   assert.equal(tx.status, 'prepared')
   assert.ok(tx.changedFiles.length > 0)
 
-  const diff = await callWorkspaceTool(root, 'velaros_workspace_diff', {
+  const diff = await callWorkspaceTool(root, 'ws_diff', {
     transactionId: tx.transactionId,
   })
   assert.ok(diff.diff.length > 0)
 
-  const apply = await callWorkspaceTool(root, 'velaros_workspace_apply_edit', {
+  const apply = await callWorkspaceTool(root, 'ws_apply_edit', {
     transactionId: tx.transactionId,
   })
   assert.equal(apply.status, 'applied')
@@ -1444,13 +1444,13 @@ async function applyWorkspaceOperation(root, operations) {
 }
 
 async function resolveWorkspaceTarget(root, pathValue, target) {
-  const resolved = await callWorkspaceTool(root, 'velaros_workspace_resolve_target', {
+  const resolved = await callWorkspaceTool(root, 'ws_resolve_target', {
     path: pathValue,
     target,
     expectedMatches: 1,
   })
   assert.equal(resolved.status, 'resolved')
-  const evidence = await callWorkspaceTool(root, 'velaros_workspace_build_evidence', {
+  const evidence = await callWorkspaceTool(root, 'ws_build_evidence', {
     target: { targetId: resolved.target.targetId },
     include: { currentWindow: true },
   })

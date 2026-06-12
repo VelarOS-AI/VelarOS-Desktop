@@ -6,8 +6,6 @@ import type {
   ToolOrchestratorApi,
 } from '@velaros/agent-runtime'
 import type { SubAgentTypeId } from '@velaros/core/constants/subAgent'
-import type { WorkspaceKernel } from '@velaros/workspace'
-
 import type { Logger } from '@velaros/core/logger'
 import type {
   AgentDelegationContract,
@@ -20,6 +18,7 @@ import type {
   ChatContextEvidenceRecord,
   ChatProviderId,
   ModelRequestOptions,
+  SessionLineageContext,
   TeamModelRouteCategory,
   ThinkingDepth,
   ToolAvailabilityScope,
@@ -29,6 +28,7 @@ import type {
   ToolExecutionApi,
   ToolPermission,
   ToolSurfaceProfileId,
+  WorkspaceAutoApprovalNotice,
   WorkspaceCommandResult,
   WorkspaceFileEntry,
   WorkspaceFindFilesOptions,
@@ -43,10 +43,10 @@ import type {
   WorkspaceRunVerificationOptions,
   WorkspaceSearchMatch,
   WorkspaceSearchOptions,
-  WorkspaceAutoApprovalNotice,
-  WorkspaceVerificationRunResult,
   WorkspaceSwitchSuggestion,
+  WorkspaceVerificationRunResult,
 } from '@velaros/core/types'
+import type { WorkspaceKernel } from '@velaros/workspace'
 
 import type { ExecutionEventBus } from '../execution/Events'
 import type { HostExecutionSandbox } from '../execution/sandbox'
@@ -257,6 +257,8 @@ export interface ToolContext {
   windowId: number
   /** 当前 source session id。 */
   sessionId: string
+  /** 当前可见 session 历史的分支/检查点血缘。 */
+  sessionLineage?: LooseOptional<SessionLineageContext>
   /** 当前 UI/执行语言。 */
   locale: AppLocale
   /** 用户在本次请求中选择的技能。 */
@@ -357,6 +359,8 @@ export interface ToolContext {
 export interface SubAgentOptions {
   /** 子 Agent 可用工具类别。 */
   toolCategories?: ToolCategoryId[]
+  /** 子 Agent 可用工具名白名单；用于固定小面的预设。 */
+  allowedTools?: string[]
   /** 子 Agent 身份说明。 */
   identity?: string
   /** 传给子 Agent 的补充上下文。 */

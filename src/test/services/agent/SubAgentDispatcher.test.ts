@@ -8,8 +8,8 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { resolveSubAgentTypeConfig, SubAgentGuidanceRelayRegistry, parseSubAgentToolResult } from '@velaros/agent-runtime'
-
+import { parseSubAgentToolResult,resolveSubAgentTypeConfig, SubAgentGuidanceRelayRegistry } from '@velaros/agent-runtime'
+import { type SubAgentTypeId,SubAgentTypeIds } from '@velaros/core/constants/subAgent'
 import { AppError } from '@velaros/core/error'
 
 import { CodingSessionTracker } from '../../../main/agent/CodingSessionTracker'
@@ -107,7 +107,11 @@ function createRecordingExecution(
   }
 }
 
-function createDispatcher(router: any, registry = new SubAgentGuidanceRelayRegistry()): SubAgentDispatcher {
+function createDispatcher(
+  router: any,
+  registry = new SubAgentGuidanceRelayRegistry(),
+  collaborationCoordinator?: any
+): SubAgentDispatcher {
   return new SubAgentDispatcher(
     router as any,
     { runWithLease: async (_r: any, _s: any, _i: any, action: any) => action() } as any,
@@ -115,7 +119,8 @@ function createDispatcher(router: any, registry = new SubAgentGuidanceRelayRegis
       systemConfig: { thinkingDepth: 'balanced' },
       chatConfig: baseConfig,
     } as any,
-    registry
+    registry,
+    collaborationCoordinator
   )
 }
 
@@ -154,6 +159,79 @@ test('resolveSubAgentTypeConfig puts verify under the same workspace-mutate leas
   // verify 与 edit 共享同一 scope → 同 workspaceRoot 下二者互斥串行，杜绝 shell 写竞态。
   assert.equal(verifyConfig.writeScope, 'workspace-mutate')
   assert.equal(verifyConfig.writeScope, editScope)
+})
+
+test('resolveSubAgentTypeConfig exposes long-tail presets as fixed small tool faces', () => {
+  const expected: Record<SubAgentTypeId, { category: string; tools: string[] }> = {
+    office: {
+      category: 'office',
+      tools: ['create_word_document', 'create_spreadsheet', 'create_presentation'],
+    },
+    recipe: {
+      category: 'browser',
+      tools: ['browser_recipe', 'browser_files'],
+    },
+    memory: {
+      category: 'memory',
+      tools: ['search_memories', 'save_memory'],
+    },
+  } as any
+
+  for (const [type, spec] of Object.entries(expected) as Array<
+    [SubAgentTypeId, { category: string; tools: string[] }]
+  >) {
+    assert.ok(SubAgentTypeIds.includes(type))
+    const config = resolveSubAgentTypeConfig(type)
+    assert.ok(config.toolCategories.includes(spec.category as any))
+    assert.ok(config.toolNames)
+    assert.ok(config.toolNames.length <= 15)
+    for (const toolName of spec.tools) {
+      assert.ok(config.toolNames.includes(toolName), `${type} should include ${toolName}`)
+    }
+  }
+})
+
+test('SubAgentDispatcher projects long-tail preset toolNames into child query options', async () => {
+  installLogStub()
+  const { router } = createStubModelRouter()
+  const dispatcher = createDispatcher(router)
+  const captured: Record<string, { toolCategories: string[]; toolNames: string[] }> = {}
+  dispatcher.bindAgentRunner({
+    query: async (_instruction: string, _ctx: any, opts: any) => {
+      captured[opts.identity] = {
+        toolCategories: [...(opts.toolCategories ?? [])],
+        toolNames: [...(opts.allowedTools ?? [])],
+      }
+      return `done ${opts.identity}`
+    },
+  } as any)
+
+  for (const type of ['office', 'recipe', 'memory'] as const) {
+    const description = `${type} preset`
+    const result = await dispatcher.dispatch({
+      input: {
+        subagentType: type,
+        description,
+        prompt:
+          `Handle the ${type} long-tail workflow in an isolated worker. ` +
+          'Use the focused preset surface, complete the task, and report artifacts plus remaining risks.',
+      },
+      parentCtx: createParentCtx(),
+      events: createStubEvents(),
+      config: baseConfig as any,
+    })
+    assert.equal(readDispatchPayload(result).summary, `done ${description}`)
+  }
+
+  assert.equal(Object.keys(captured).length, 3)
+  for (const payload of Object.values(captured)) {
+    assert.ok(payload.toolNames.length > 0)
+    assert.ok(payload.toolNames.length <= 15)
+    assert.ok(payload.toolCategories.includes('general'))
+  }
+  assert.ok(captured['office preset']?.toolNames.includes('create_word_document'))
+  assert.ok(captured['recipe preset']?.toolNames.includes('browser_recipe'))
+  assert.ok(captured['memory preset']?.toolNames.includes('save_memory'))
 })
 
 test('SubAgentDispatcher returns error summary when execution dispatch limit exceeded', async () => {
@@ -349,7 +427,7 @@ test('SubAgentDispatcher takes one upfront approval, auto-approves normal ops bu
   assert.equal(rec.calls.length, 2)
 })
 
-test('SubAgentDispatcher skips authorization prompt entirely in full-access mode', async () => {
+test('SubAgentDispatcher ignores legacy full-access mode for writable sub-agent authorization', async () => {
   installLogStub()
   const { router } = createStubModelRouter()
   const dispatcher = createDispatcher(router)
@@ -364,7 +442,8 @@ test('SubAgentDispatcher skips authorization prompt entirely in full-access mode
   })
 
   assert.equal(readDispatchPayload(result).summary, 'done')
-  assert.equal(rec.calls.length, 0)
+  assert.equal(rec.calls.length, 1)
+  assert.equal(rec.calls[0]?.options?.requireManualApproval, true)
 })
 
 test('SubAgentDispatcher does not run sub-agent when user rejects authorization', async () => {
@@ -480,11 +559,12 @@ test('SubAgentDispatcher injects prior findings into the next sub-agent instruct
     events: createStubEvents(),
     config: baseConfig as any,
   })
+  const rec = createRecordingExecution(true)
   await dispatcher.dispatch({
     input: { subagentType: 'edit', prompt: 'apply the fix', description: 'auth area' },
-    parentCtx: createParentCtx(),
+    parentCtx: { ...createParentCtx(), execution: rec.execution },
     events: createStubEvents(),
-    config: { ...baseConfig, permissionApprovalMode: 'full-access' } as any,
+    config: baseConfig as any,
   })
 
   assert.equal(instructions.length, 2)
@@ -538,7 +618,22 @@ test('SubAgentDispatcher shares the parent sandbox with read-only sub-agents', a
 test('SubAgentDispatcher gives edit-capable sub-agents an isolated sandbox and writes it back', async () => {
   installLogStub()
   const { router } = createStubModelRouter()
-  const dispatcher = createDispatcher(router)
+  let collaborationLeaseActive = false
+  const dispatcher = createDispatcher(router, new SubAgentGuidanceRelayRegistry(), {
+    registerActor: () => ({
+      actorId: 'sub-agent-edit',
+      update: () => undefined,
+      complete: () => undefined,
+    }),
+    withLease: async (_request: any, action: any) => {
+      collaborationLeaseActive = true
+      try {
+        return await action()
+      } finally {
+        collaborationLeaseActive = false
+      }
+    },
+  })
   const parentSandbox = { id: 'sandbox-parent', root: '/tmp/sandbox-parent' }
   const childSandbox = { id: 'sandbox-child', root: '/tmp/sandbox-child' }
   const createdInputs: any[] = []
@@ -546,16 +641,17 @@ test('SubAgentDispatcher gives edit-capable sub-agents an isolated sandbox and w
   const verificationResults: any[] = []
   const cleaned: any[] = []
   let capturedCtx: any = null
+  const rec = createRecordingExecution(true)
   dispatcher.bindAgentRunner({
     query: async (_instruction: string, ctx: any) => {
       capturedCtx = ctx
-      ctx.codingSession.recordToolResult('velaros_workspace_apply_edit', {
+      ctx.codingSession.recordToolResult('ws_apply_edit', {
         status: 'applied',
         changedFiles: ['src/a.ts'],
         oldRevisions: {},
         newRevisions: {},
       })
-      ctx.codingSession.recordToolResult('run_command', createPassedCommandResult('bun test'))
+      ctx.codingSession.recordToolResult('ws_run_command', createPassedCommandResult('bun test'))
       return 'done'
     },
   } as any)
@@ -564,6 +660,7 @@ test('SubAgentDispatcher gives edit-capable sub-agents an isolated sandbox and w
     input: { subagentType: 'edit', prompt: 'edit files' },
     parentCtx: {
       ...createParentCtx(),
+      execution: rec.execution,
       hasWorkspaceRoot: () => true,
       codingSession: new CodingSessionTracker(['workspace-edit', 'workspace-execute']),
       workspaceSandbox: {
@@ -574,6 +671,7 @@ test('SubAgentDispatcher gives edit-capable sub-agents an isolated sandbox and w
           return childSandbox
         },
         writeBackSandbox: async (sandbox: any, verify: any) => {
+          assert.equal(collaborationLeaseActive, true)
           const verification = await verify({
             sourceRoot: '/tmp/project',
             sandbox,
@@ -596,7 +694,7 @@ test('SubAgentDispatcher gives edit-capable sub-agents an isolated sandbox and w
       },
     },
     events: createStubEvents(),
-    config: { ...baseConfig, permissionApprovalMode: 'full-access' } as any,
+    config: baseConfig as any,
   })
 
   assert.equal(verificationResults[0]?.passed, true, verificationResults[0]?.summary)
@@ -616,9 +714,10 @@ test('SubAgentDispatcher blocks isolated sandbox writeback when child edits are 
   const childSandbox = { id: 'sandbox-child', root: '/tmp/sandbox-child' }
   const verificationResults: any[] = []
   const cleaned: any[] = []
+  const rec = createRecordingExecution(true)
   dispatcher.bindAgentRunner({
     query: async (_instruction: string, ctx: any) => {
-      ctx.codingSession.recordToolResult('velaros_workspace_apply_edit', {
+      ctx.codingSession.recordToolResult('ws_apply_edit', {
         status: 'applied',
         changedFiles: ['src/a.ts'],
         oldRevisions: {},
@@ -632,6 +731,7 @@ test('SubAgentDispatcher blocks isolated sandbox writeback when child edits are 
     input: { subagentType: 'edit', prompt: 'edit files' },
     parentCtx: {
       ...createParentCtx(),
+      execution: rec.execution,
       hasWorkspaceRoot: () => true,
       codingSession: new CodingSessionTracker(['workspace-edit', 'workspace-execute']),
       workspaceSandbox: {
@@ -658,7 +758,7 @@ test('SubAgentDispatcher blocks isolated sandbox writeback when child edits are 
       },
     },
     events: createStubEvents(),
-    config: { ...baseConfig, permissionApprovalMode: 'full-access' } as any,
+    config: baseConfig as any,
   })
 
   assert.equal(readDispatchPayload(result).status, 'failed')
@@ -701,7 +801,14 @@ test('SubAgentDispatcher resumes an existing thread with stored history', async 
   const dispatcher = createDispatcher(router)
   const captured: Array<{ initialHistory?: unknown[] }> = []
   dispatcher.bindAgentRunner({
-    query: async (_task, _ctx, opts) => {
+    query: async (
+      _task: unknown,
+      _ctx: unknown,
+      opts: {
+        initialHistory?: unknown[]
+        onHistoryUpdate?: (history: unknown[]) => void
+      }
+    ) => {
       captured.push({ initialHistory: opts.initialHistory })
       opts.onHistoryUpdate?.([
         { role: 'user', content: 'first pass' },

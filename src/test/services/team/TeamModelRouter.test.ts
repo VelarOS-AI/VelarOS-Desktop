@@ -9,7 +9,6 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import { TeamModelRouter } from '@velaros/agent-runtime'
-
 import { DefaultChatConfig, getModelProviderManifest } from '@velaros/core/constants/chat'
 import { DefaultSystemConfig } from '@velaros/core/constants/config'
 import {

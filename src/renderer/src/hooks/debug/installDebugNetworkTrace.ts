@@ -19,19 +19,15 @@ function summarizeRequestInput(input: RequestInfo | URL, init?: RequestInit): {
   method: string
   url: string
 } {
-  if (isString(input)) {
-    return {
+  if (isString(input)) return {
       method: init?.method ?? 'GET',
       url: input,
     }
-  }
 
-  if (input instanceof URL) {
-    return {
+  if (input instanceof URL) return {
       method: init?.method ?? 'GET',
       url: input.toString(),
     }
-  }
 
   return {
     method: init?.method ?? input.method ?? 'GET',
@@ -161,12 +157,15 @@ async function recordNetworkFailure(input: {
 }
 
 export function installDebugNetworkTrace(): void {
-  if (installed || typeof window === 'undefined') return
+  if (installed) return
+
+  const browserWindow = (globalThis as { window?: Window }).window
+  if (!isFunction(browserWindow?.fetch)) return
+
   installed = true
+  originalFetch = browserWindow.fetch.bind(browserWindow)
 
-  originalFetch = window.fetch.bind(window)
-
-  window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  browserWindow.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const sessionId = getActiveDebugChatRequestSessionId()
     if (!sessionId) return originalFetch!(input, init)
 

@@ -127,6 +127,7 @@ export interface StreamContextUsageEstimatePayload extends ContextUsageEstimate 
   ledger: StreamContextUsageLedgerEntry[]
   zoneDiagnostics?: StreamContextUsageZoneDiagnostic[]
   reclaimAttempts?: number
+  requestFingerprint?: unknown
   timestamp: number
 }
 

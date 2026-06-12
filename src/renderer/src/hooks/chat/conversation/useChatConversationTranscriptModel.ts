@@ -1,12 +1,13 @@
 import { useMemo } from 'react'
 
 import type { ChatMessage, ChatProviderId } from '@velaros/core/types'
+
+import type { GoalCompletionActivitySummary } from '@components/chat/conversation/models/messageBubbleRenderModel'
+import type { ChatMessageRunMarker, ChatRuntimeState, ChatTurnContextSnapshot } from '@hooks/chat'
 import {
   findLatestAssistantConversationMessage,
   findLatestConversationRecalledMemories,
 } from '@utils/chat/chatConversationScroll.utils'
-import type { GoalCompletionActivitySummary } from '@components/chat/conversation/models/messageBubbleRenderModel'
-import type { ChatMessageRunMarker, ChatRuntimeState, ChatTurnContextSnapshot } from '@hooks/chat'
 import { estimateSessionCost } from '@utils/chat/messageCostEstimate.utils'
 
 type RuntimeUsageTelemetryEntry = ChatRuntimeState['usageTelemetry'][number]

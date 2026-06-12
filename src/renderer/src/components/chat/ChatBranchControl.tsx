@@ -1,16 +1,19 @@
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { lazy, Suspense, type ReactElement, useState } from 'react'
-import { TreeStructureIcon } from '@phosphor-icons/react'
+import { lazy, type ReactElement, Suspense, useState } from 'react'
+import { ClockCounterClockwiseIcon, TreeStructureIcon } from '@phosphor-icons/react'
 
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+
+import { useChat } from '@hooks/chat/runtime/hooks/useChat'
 import {
   activeCheckpointIndex,
   isTimeTraveling,
 } from '@hooks/chat/state/session/conversationCheckpoints.pure'
-import { useChat } from '@hooks/chat/runtime/hooks/useChat'
+import {
+  resolveHistoryControlCapabilities,
+  shouldShowBranchControl,
+} from '@utils/chat/chatBranchControl.utils'
 import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
-
-import { shouldShowBranchControl } from '@utils/chat/chatBranchControl.utils'
 
 import styles from '@/styles/components/chat/ChatBranchControl.module.css'
 
@@ -31,16 +34,24 @@ interface BranchControlAnchorProps {
   anchorLabel: string
   currentSession: ReturnType<typeof useChat>['currentSession']
   onClick: () => void
+  showBranchTree: boolean
   variant: 'composer' | 'topbar'
 }
 
 function getBranchControlAnchorLabel(
   currentSession: ReturnType<typeof useChat>['currentSession'],
-  t: ReturnType<typeof useI18n>['t']
+  t: ReturnType<typeof useI18n>['t'],
+  showBranchTree: boolean
 ): string {
-  if (!isTimeTraveling(currentSession.checkpoints)) return t('chat.branchControlTitle')
+  const baseLabel = showBranchTree
+    ? t('chat.branchControlTitle')
+    : t('chat.checkpointHistory', {
+        total: String(currentSession.checkpoints.checkpoints.length),
+      })
 
-  return `${t('chat.branchControlTitle')} · ${t('chat.checkpointTraveling', {
+  if (!isTimeTraveling(currentSession.checkpoints)) return baseLabel
+
+  return `${baseLabel} · ${t('chat.checkpointTraveling', {
     position: String(activeCheckpointIndex(currentSession.checkpoints) + 1),
     total: String(currentSession.checkpoints.checkpoints.length),
   })}`
@@ -50,8 +61,11 @@ function BranchControlAnchor({
   anchorLabel,
   currentSession,
   onClick,
+  showBranchTree,
   variant,
 }: BranchControlAnchorProps): ReactElement {
+  const Icon = showBranchTree ? TreeStructureIcon : ClockCounterClockwiseIcon
+
   return (
     <IconButton
       label={anchorLabel}
@@ -63,7 +77,7 @@ function BranchControlAnchor({
       )}
       onClick={onClick}
     >
-      <TreeStructureIcon size={16} weight="bold" className={styles.anchorIcon} />
+      <Icon size={16} weight="bold" className={styles.anchorIcon} />
     </IconButton>
   )
 }
@@ -74,21 +88,25 @@ export function ChatBranchControl({
   const { t } = useI18n()
   const { currentSession } = useChat()
   const [panelRequested, setPanelRequested] = useState(false)
+  const historyCapabilities = resolveHistoryControlCapabilities(currentSession)
 
   if (!shouldShowBranchControl(currentSession)) return null
 
-  const anchorLabel = getBranchControlAnchorLabel(currentSession, t)
+  const anchorLabel = getBranchControlAnchorLabel(
+    currentSession,
+    t,
+    historyCapabilities.showBranchTree
+  )
 
-  if (!panelRequested) {
-    return (
+  if (!panelRequested) return (
       <BranchControlAnchor
         anchorLabel={anchorLabel}
         currentSession={currentSession}
+        showBranchTree={historyCapabilities.showBranchTree}
         variant={variant}
         onClick={() => setPanelRequested(true)}
       />
     )
-  }
 
   return (
     <Suspense
@@ -96,6 +114,7 @@ export function ChatBranchControl({
         <BranchControlAnchor
           anchorLabel={anchorLabel}
           currentSession={currentSession}
+          showBranchTree={historyCapabilities.showBranchTree}
           variant={variant}
           onClick={() => setPanelRequested(true)}
         />

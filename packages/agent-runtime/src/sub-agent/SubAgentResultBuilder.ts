@@ -1,12 +1,13 @@
-import type { CodingSessionSnapshot } from '../reminders/types'
 import type {
   SubAgentTaskArtifacts,
   SubAgentTaskResult,
   SubAgentTaskResultStatus,
   SubAgentToolDigestEntry,
   SubAgentWindDownReason,
-} from '@velaros/core/types/subAgentTask'
-import type { TeamModelSelectionTrace } from '@velaros/core/types/team'
+  TeamModelSelectionTrace,
+} from '@velaros/core/types'
+
+import type { CodingSessionSnapshot } from '../reminders/types'
 
 interface BuildSubAgentTaskResultInput {
   threadId: string

@@ -18,6 +18,7 @@ function resolveReadonlyMode(
 
 const ReadonlyBlockedToolCategories: readonly ToolCategoryId[] = [
   'workspace-edit',
+  'memory',
   ...SubAgentBlockedToolCategories,
 ]
 

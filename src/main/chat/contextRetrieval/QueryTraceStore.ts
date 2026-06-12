@@ -4,6 +4,7 @@ import type {
 } from '@velaros/core/types'
 
 import { chatSearchRanking } from '../search/Ranking'
+
 import { ContextRetrievalBoundedCounter } from './BoundedRecentMap'
 
 const DefaultMaxRecentQueryTracesPerSession = 24

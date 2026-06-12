@@ -3,6 +3,10 @@ import type { ModelMessage } from 'ai'
 import { SoloLoopMaxTurnsHardCap } from '@velaros/core/constants/subAgent'
 import { logRuntime, type ScopedLog } from '@velaros/core/logger'
 import type {
+  ActiveContextArtifact,
+  ActiveContextArtifactKind,
+  ActiveContextArtifactStatus,
+  ActiveContextUpsertInput,
   AgentConfig,
   ChatConfig,
   ChatProviderId,
@@ -15,6 +19,7 @@ import type {
   SystemConfig,
   ToolCategoryId,
   ToolDescriptor,
+  ToolLayerTelemetryMetrics,
   ToolSurfaceProfileId,
 } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
@@ -34,15 +39,11 @@ import {
 } from '../tools'
 
 import type { CodingContextSignals } from './CodingContext'
+import { resolveSummarizerLanguageModel, summarizeOlderHistory } from './ContextSemanticSummarizer'
 import {
-  ModelToolAllocatorAdvisor,
   SessionToolAllocator,
-  type SessionToolAllocatorPlan,
-  type ToolAllocatorAdvisorInput,
-  type ToolAllocatorAdvisorResult,
   type ToolAllocatorRequest,
 } from './control-plane'
-import { resolveSummarizerLanguageModel, summarizeOlderHistory } from './ContextSemanticSummarizer'
 import type { AgentHistoryHelper, AgentTurnToolExecutor } from './history'
 import {
   AgentLoopHistoryManager,
@@ -50,11 +51,12 @@ import {
   type AgentLoopToolRegistry,
   type SemanticHistorySummarizeFn,
 } from './LoopHistory'
+import type { PromptStatePreparedToolCategories } from './PromptState'
 import type { AgentRoleResolution } from './RoleTypes'
 import { refreshSoloCodingSignalsForTurn } from './SoloCodingSignalsRefresher'
 import { applySoloContextDegradeAction } from './SoloContextDegradeActionExecutor'
 import { executeSoloStreamTurnWithContextRecovery } from './SoloContextOverflowTurnRunner'
-import { runSoloFinishingGate } from './SoloFinishingGate'
+import { runSoloFinishingGate, type SoloGoalFinishingState } from './SoloFinishingGate'
 import {
   buildSoloRunProfileTelemetry,
   buildSoloToolAllocatorTelemetry,
@@ -62,7 +64,6 @@ import {
 } from './SoloLoopTelemetryBuilder'
 import { prepareSoloPromptHistory } from './SoloPromptHistoryPreparer'
 import { prepareSoloRunPlanForTurn } from './SoloRunPlanPreparer'
-import type { PromptStatePreparedToolCategories } from './PromptState'
 import { consumeSoloRuntimeGuidance } from './SoloRuntimeGuidance'
 import { runSoloToolSpaceBootstrapFallback } from './SoloToolSpaceBootstrapFallback'
 import { runSoloToolUseContinuation } from './SoloToolUseContinuation'
@@ -93,20 +94,6 @@ interface SoloLoopRoleRuntime {
   fallbackReason?: LooseOptional<string>
 }
 
-interface SoloLoopToolAllocatorRuntimeAdvisor {
-  configure(runtime: {
-    model: ReturnType<SoloLoopRoleRuntime['provider']>
-    abortSignal?: AbortSignal
-  }): void
-  advise(
-    input: ToolAllocatorAdvisorInput
-  ): ToolAllocatorAdvisorResult | Promise<ToolAllocatorAdvisorResult>
-}
-
-type SoloLoopToolAllocatorAdvisorFactory = (
-  sessionKey: string
-) => SoloLoopToolAllocatorRuntimeAdvisor
-
 interface SoloLoopEvents extends StreamTurnEvents, ToolExecutorEvents, AutoVerificationEvents {
   emitTurnContext(payload: StreamTurnContextPayload): void
 }
@@ -123,11 +110,21 @@ type SoloLoopToolContext = StreamTurnToolContext &
       getBudgetOverrideToolNames: () => string[]
       isToolCategoryAllowed: (category: ToolCategoryId) => boolean
       getToolUsageScores?: () => Readonly<Record<string, number>>
+      getToolLayerTelemetryMetrics?: (
+        turnsPerCompletedTask?: number
+      ) => ToolLayerTelemetryMetrics
       setUsableContextWindowTokens?: (tokens: Nullable<number>) => void
       getLastTurnPlanningTelemetry?: () => StreamTurnContextPayload['turnPlanningTelemetry']
       collectNewlyEvictedPagedInTools?: (evictedToolNames: readonly string[]) => string[]
     }
     hasWorkspaceRoot: () => boolean
+    activeContext: {
+      listActiveContextArtifacts(options?: {
+        status?: ActiveContextArtifactStatus | 'all'
+        kinds?: ActiveContextArtifactKind[]
+      }): Promise<ActiveContextArtifact[]>
+      upsertActiveContextArtifact(input: ActiveContextUpsertInput): Promise<ActiveContextArtifact>
+    }
     getCurrentVisibleToolNames: () => string[]
     setCurrentVisibleToolNames: (toolNames: string[]) => void
     listToolCategories(scope?: 'enabled' | 'all' | 'system-enabled' | 'catalog'): Array<{
@@ -295,7 +292,6 @@ class SoloStreamLoop<
   private readonly executionPolicy: ToolExecutionPolicy
   private readonly toolSpaceBootstrapStates = new Map<string, ToolSpaceBootstrapState>()
   private readonly toolAllocators = new Map<string, SessionToolAllocator>()
-  private readonly toolAllocatorAdvisors = new Map<string, SoloLoopToolAllocatorRuntimeAdvisor>()
 
   constructor(
     /** 处理模型 runtime、错误、max steps 等通用运行时逻辑。 */
@@ -307,10 +303,7 @@ class SoloStreamLoop<
     /** 构建 system prompt、turn context payload 和上下文片段。 */
     private readonly runContextHelper: SoloLoopRunContext<TContext>,
     /** 用于估算工具 schema 占用并生成 AI SDK tool set。 */
-    private readonly toolRegistry: SoloLoopToolRegistry<TContext>,
-    /** 为每个会话创建独立工具分配 advisor；测试可注入假实现，生产默认走模型调用。 */
-    private readonly createToolAllocatorAdvisor: SoloLoopToolAllocatorAdvisorFactory = () =>
-      new ModelToolAllocatorAdvisor()
+    private readonly toolRegistry: SoloLoopToolRegistry<TContext>
   ) {
     this.loopHistory = new AgentLoopHistoryManager(
       historyHelper,
@@ -337,23 +330,11 @@ class SoloStreamLoop<
     this.toolSpaceBootstrapStates.set(this.getToolSpaceBootstrapStateKey(toolContext), state)
   }
 
-  private getToolAllocatorAdvisor(toolContext: TContext): SoloLoopToolAllocatorRuntimeAdvisor {
-    const key = this.getSessionStateKey(toolContext.sessionId)
-    const existing = this.toolAllocatorAdvisors.get(key)
-    if (existing) return existing
-    const created = this.createToolAllocatorAdvisor(key)
-    this.toolAllocatorAdvisors.set(key, created)
-    return created
-  }
-
   private getToolAllocator(toolContext: TContext): SessionToolAllocator {
     const key = this.getSessionStateKey(toolContext.sessionId)
     const existing = this.toolAllocators.get(key)
     if (existing) return existing
-    const advisor = this.getToolAllocatorAdvisor(toolContext)
-    const created = new SessionToolAllocator({
-      advisor: (input) => advisor.advise(input),
-    })
+    const created = new SessionToolAllocator()
     this.toolAllocators.set(key, created)
     return created
   }
@@ -375,7 +356,6 @@ class SoloStreamLoop<
     const key = this.getSessionStateKey(sessionId)
     this.toolSpaceBootstrapStates.delete(key)
     this.toolAllocators.delete(key)
-    this.toolAllocatorAdvisors.delete(key)
   }
 
   /** 运行完整 solo loop，直到完成、失败、被中断、墙钟超时或触达隐藏步数熔断。 */
@@ -428,10 +408,6 @@ class SoloStreamLoop<
         openRouter: args.systemConfig.openRouter,
       })
       args.events.emitRuntime(ChatRuntimeEvents.phase('preparing-tools'))
-      this.getToolAllocatorAdvisor(args.toolContext).configure({
-        model: roleRuntime.provider(roleRuntime.model, roleRuntime.modelRequestOptions),
-        abortSignal: args.abortController.signal,
-      })
       const preparedRunPlan = await prepareSoloRunPlanForTurn({
         turn,
         history: args.history,
@@ -597,7 +573,10 @@ class SoloStreamLoop<
           systemPromptChars: systemPrompt.length,
           skippedPromptSegments,
         }),
-        toolAllocatorTelemetry: buildSoloToolAllocatorTelemetry(toolAllocatorPlan),
+        toolAllocatorTelemetry: buildSoloToolAllocatorTelemetry(
+          toolAllocatorPlan,
+          args.toolContext.codingSession.getToolLayerTelemetryMetrics?.(turn)
+        ),
         turnPlanningTelemetry:
           args.toolContext.codingSession.getLastTurnPlanningTelemetry?.() ?? null,
       })
@@ -722,6 +701,13 @@ class SoloStreamLoop<
           tickLoopReminders,
           runAutomaticVerification,
           consumeGuidance: args.consumeGuidance,
+          goalMode: isTrue(args.config.goalMode),
+          inspectGoalState: isTrue(args.config.goalMode)
+            ? () => inspectSoloGoalState(args.toolContext)
+            : undefined,
+          recordGoalCompletionAttempt: isTrue(args.config.goalMode)
+            ? () => recordSoloGoalCompletionAttempt(args.toolContext)
+            : undefined,
           log: this.log,
         })
         if (finishingGate.status === 'continue') {
@@ -749,6 +735,84 @@ class SoloStreamLoop<
 
 function resolveTurnCapDisabled(_config: Pick<AgentConfig, 'goalMode'>): boolean {
   return false
+}
+
+function isSoloGoalArtifact(artifact: ActiveContextArtifact): boolean {
+  return artifact.kind === 'requirement' && isTrue(artifact.metadata?.goal)
+}
+
+function readSoloGoalStatus(artifact: ActiveContextArtifact): SoloGoalFinishingState['status'] {
+  const status = artifact.metadata?.goalStatus
+  if (status === 'complete' || status === 'blocked' || status === 'active') return status
+  return artifact.status === 'completed' ? 'complete' : 'active'
+}
+
+function readSoloGoalBlockedAuditTurns(artifact: ActiveContextArtifact): number {
+  const turns = artifact.metadata?.blockedAuditTurns
+  return Number.isFinite(turns) ? Math.max(0, Math.floor(Number(turns))) : 1
+}
+
+function findSoloCurrentGoalArtifact(
+  artifacts: readonly ActiveContextArtifact[]
+): Nullable<ActiveContextArtifact> {
+  const goals = artifacts
+    .filter(isSoloGoalArtifact)
+    .filter((artifact) => artifact.status !== 'archived')
+    .sort((left, right) => right.updatedAt - left.updatedAt)
+
+  return goals.find((artifact) => readSoloGoalStatus(artifact) === 'active') ?? goals[0] ?? null
+}
+
+async function inspectSoloGoalState(
+  toolContext: Pick<SoloLoopToolContext, 'activeContext'>
+): Promise<SoloGoalFinishingState> {
+  const artifacts = await toolContext.activeContext.listActiveContextArtifacts({
+    status: 'all',
+    kinds: ['requirement'],
+  })
+  const goal = findSoloCurrentGoalArtifact(artifacts)
+  if (!goal) return {
+      exists: false,
+      terminal: false,
+      status: 'missing',
+    }
+
+  const status = readSoloGoalStatus(goal)
+  return {
+    exists: true,
+    terminal: status === 'complete' || status === 'blocked',
+    status,
+    objective: goal.content,
+    blockedAuditTurns: readSoloGoalBlockedAuditTurns(goal),
+  }
+}
+
+async function recordSoloGoalCompletionAttempt(
+  toolContext: Pick<SoloLoopToolContext, 'activeContext'>
+): Promise<void> {
+  const artifacts = await toolContext.activeContext.listActiveContextArtifacts({
+    status: 'all',
+    kinds: ['requirement'],
+  })
+  const goal = findSoloCurrentGoalArtifact(artifacts)
+  if (!goal || readSoloGoalStatus(goal) !== 'active') return
+
+  await toolContext.activeContext.upsertActiveContextArtifact({
+    id: goal.id,
+    kind: 'requirement',
+    scope: goal.scope,
+    status: 'active',
+    workspaceRoot: goal.workspaceRoot,
+    title: goal.title,
+    content: goal.content,
+    sourceMessageId: goal.sourceMessageId,
+    metadata: {
+      ...(goal.metadata ?? {}),
+      goal: true,
+      goalStatus: 'active',
+      blockedAuditTurns: readSoloGoalBlockedAuditTurns(goal) + 1,
+    },
+  })
 }
 
 export { SoloStreamLoop }

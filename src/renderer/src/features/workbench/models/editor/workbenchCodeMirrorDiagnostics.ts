@@ -1,10 +1,9 @@
-import { forEachDiagnostic, setDiagnosticsEffect, type Diagnostic } from '@codemirror/lint'
-import { Prec, RangeSetBuilder, type EditorState } from '@codemirror/state'
+import { type Diagnostic,forEachDiagnostic, setDiagnosticsEffect } from '@codemirror/lint'
+import { type EditorState, type Extension,Prec, RangeSetBuilder } from '@codemirror/state'
 import {
   Decoration,
-  EditorView,
   type DecorationSet,
-  type Extension,
+  type EditorView,
   ViewPlugin,
   type ViewUpdate,
 } from '@codemirror/view'
@@ -35,11 +34,11 @@ const UNRESOLVED_NAME_MESSAGE_PATTERN = /^Cannot find name /
 
 const IDENTIFIER_PATTERN = /\b[A-Za-z_$][\w$]*\b/g
 
-export function isWorkbenchUnusedVariableDiagnosticCode(code: Nullable<number>): boolean {
+export function isWorkbenchUnusedVariableDiagnosticCode(code: LooseOptional<number>): boolean {
   return isPresent(code) && WORKBENCH_TS_UNUSED_DIAGNOSTIC_CODES.has(code)
 }
 
-export function isWorkbenchUnresolvedNameDiagnosticCode(code: Nullable<number>): boolean {
+export function isWorkbenchUnresolvedNameDiagnosticCode(code: LooseOptional<number>): boolean {
   return isPresent(code) && WORKBENCH_TS_UNRESOLVED_NAME_DIAGNOSTIC_CODES.has(code)
 }
 
@@ -62,8 +61,7 @@ export function mapWorkbenchDiagnosticToCodeMirror(
   const range = diagnosticToCodeMirrorLintRange(state, diagnostic)
   if (!range) return null
 
-  if (isWorkbenchUnusedVariableDiagnosticCode(diagnostic.code)) {
-    return {
+  if (isWorkbenchUnusedVariableDiagnosticCode(diagnostic.code)) return {
       from: range.from,
       to: range.to,
       severity: 'info',
@@ -71,10 +69,8 @@ export function mapWorkbenchDiagnosticToCodeMirror(
       message: range.message,
       source: diagnostic.source ?? 'typescript',
     }
-  }
 
-  if (diagnostic.source === 'spellcheck') {
-    return {
+  if (diagnostic.source === 'spellcheck') return {
       from: range.from,
       to: range.to,
       severity: 'info',
@@ -82,10 +78,8 @@ export function mapWorkbenchDiagnosticToCodeMirror(
       message: range.message,
       source: 'spellcheck',
     }
-  }
 
-  if (isWorkbenchUnresolvedNameDiagnostic(diagnostic)) {
-    return {
+  if (isWorkbenchUnresolvedNameDiagnostic(diagnostic)) return {
       from: range.from,
       to: range.to,
       severity: 'error',
@@ -93,7 +87,6 @@ export function mapWorkbenchDiagnosticToCodeMirror(
       message: range.message,
       source: diagnostic.source ?? 'typescript',
     }
-  }
 
   return {
     from: range.from,
@@ -173,7 +166,7 @@ export function createWorkbenchDiagnosticForegroundExtension(): Extension {
           )
         }
 
-        update(update: ViewUpdate): void {
+        public update(update: ViewUpdate): void {
           if (!diagnosticForegroundNeedsSync(update)) return
 
           this.decorations = buildWorkbenchDiagnosticForegroundDecorations(

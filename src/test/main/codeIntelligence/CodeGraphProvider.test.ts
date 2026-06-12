@@ -12,6 +12,7 @@ import { join, resolve } from 'node:path'
 import { test } from 'bun:test'
 
 import type { CodeNode } from '@velaros/core/types/codeIntelligence'
+
 import type { CodeGraphProvider as CodeGraphProviderClass } from '../../../main/codeIntelligence/codegraph/CodeGraphProvider'
 
 interface CodeGraphProviderModule {
@@ -37,7 +38,8 @@ function createNode(name: string, filePath: string, line = 1): CodeNode {
 }
 
 function createProvider(cli: Record<string, unknown>) {
-  const { CodeGraphProvider } = require('../../../main/codeIntelligence/codegraph/CodeGraphProvider') as CodeGraphProviderModule
+  const { CodeGraphProvider } =
+    require('../../../main/codeIntelligence/codegraph/CodeGraphProvider') as CodeGraphProviderModule
   const provider = new CodeGraphProvider(cli as any)
   Reflect.set(provider, 'launch', {
     command: 'codegraph',
@@ -61,9 +63,8 @@ test('readProjectSourceUtf8 rejects absolute paths outside a same-prefix project
     await writeFile(join(projectRoot, 'inside.ts'), 'export const inside = true')
     await writeFile(siblingFile, 'export const secret = true')
 
-    const { readProjectSourceUtf8 } = await import(
-      '../../../main/codeIntelligence/codegraph/ProjectSourceReader'
-    )
+    const { readProjectSourceUtf8 } =
+      await import('../../../main/codeIntelligence/codegraph/ProjectSourceReader')
     const content = await readProjectSourceUtf8(projectRoot, siblingFile)
 
     assert.equal(content, null)
@@ -126,7 +127,8 @@ test('CodeGraphProvider findDeadCode scans tracked files beyond the first batch'
     }
 
     const provider = createProvider({
-      files: async () => files.map((file) => ({ path: file.path, language: 'typescript', nodeCount: 1, size: 1 })),
+      files: async () =>
+        files.map((file) => ({ path: file.path, language: 'typescript', nodeCount: 1, size: 1 })),
       query: async (_root: string, _launch: unknown, search: string) => {
         const file = files.find((entry) => entry.name === search)
         if (!file) return []
@@ -135,7 +137,13 @@ test('CodeGraphProvider findDeadCode scans tracked files beyond the first batch'
       callers: async (_root: string, _launch: unknown, symbol: string) =>
         symbol === 'deadTail'
           ? []
-          : [{ node: createNode(`callerFor${symbol}`, 'src/caller.ts'), edgeKind: 'calls', depth: 1 }],
+          : [
+              {
+                node: createNode(`callerFor${symbol}`, 'src/caller.ts'),
+                edgeKind: 'calls',
+                depth: 1,
+              },
+            ],
     })
 
     const dead = await provider.findDeadCode({ projectRoot: tempRoot, limit: 5 })
@@ -159,11 +167,17 @@ test('CodeGraphProvider node id resolution scans all tracked files before fallin
     }
     const deepNode = createNode('deepNode', 'src/file-150.ts')
     const provider = createProvider({
-      files: async () => files.map((file) => ({ path: file.path, language: 'typescript', nodeCount: 1, size: 1 })),
+      files: async () =>
+        files.map((file) => ({ path: file.path, language: 'typescript', nodeCount: 1, size: 1 })),
       query: async (_root: string, _launch: unknown, search: string) => {
         const file = files.find((entry) => entry.name === search)
         if (!file) return []
-        return [{ node: file.name === 'deepNode' ? deepNode : createNode(file.name, file.path), score: 1 }]
+        return [
+          {
+            node: file.name === 'deepNode' ? deepNode : createNode(file.name, file.path),
+            score: 1,
+          },
+        ]
       },
     })
     const resolveNodeById = Reflect.get(provider, 'resolveNodeById') as (
@@ -183,4 +197,60 @@ test('CodeGraphProvider node id resolution scans all tracked files before fallin
   } finally {
     await rm(tempRoot, { recursive: true, force: true })
   }
+})
+
+test('CodeGraphProvider full dependency graph caps adjacency reads and reuses cache', async () => {
+  const files = ['src/a.ts', 'src/b.ts', 'src/c.ts', 'src/d.ts', 'src/e.ts']
+  let dependencyReads = 0
+  const provider = createProvider({
+    files: async () =>
+      files.map((path) => ({ path, language: 'typescript', nodeCount: 1, size: 1 })),
+  })
+
+  Reflect.set(
+    provider,
+    'collectFileDependencies',
+    async (_projectRoot: string, path: string): Promise<string[]> => {
+      dependencyReads += 1
+      return path === 'src/a.ts' ? ['src/b.ts'] : []
+    }
+  )
+
+  const graph = await provider.getDependencyGraph({
+    projectRoot: '/repo',
+    mode: 'full',
+    maxNodes: 2,
+  })
+
+  assert.equal(dependencyReads, 2)
+  assert.deepEqual(
+    graph.nodes.map((node) => node.filePath),
+    ['src/a.ts', 'src/b.ts']
+  )
+  assert.deepEqual(
+    graph.edges.map((edge) => `${edge.fromNodeId}->${edge.toNodeId}`),
+    ['file:src/a.ts->file:src/b.ts']
+  )
+  assert.equal(graph.truncated, true)
+
+  await provider.getDependencyGraph({
+    projectRoot: '/repo',
+    mode: 'full',
+    maxNodes: 2,
+  })
+
+  assert.equal(dependencyReads, 2)
+
+  const clearProjectCaches = Reflect.get(provider, 'clearProjectCaches') as (
+    projectRoot: string
+  ) => void
+  clearProjectCaches.call(provider, resolve('/repo'))
+
+  await provider.getDependencyGraph({
+    projectRoot: '/repo',
+    mode: 'full',
+    maxNodes: 2,
+  })
+
+  assert.equal(dependencyReads, 4)
 })

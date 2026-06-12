@@ -1,19 +1,20 @@
-import type { ModelMessage } from 'ai'
-
 import { createHash } from 'node:crypto'
 
-import { OversizedUserTextSafetyValveChars } from '../history/microCompaction'
+import type { ModelMessage } from 'ai'
+
 import {
+  type AgentHistoryToolContext,
   buildModelHistorySanitizeOptions,
   sanitizeHistoryForProvider,
-  type AgentHistoryToolContext,
   type SanitizeModelHistoryOptions,
 } from '../history'
+import { OversizedUserTextSafetyValveChars } from '../history/microCompaction'
+
 import type { ContextPayloadStore } from './ContextPayloadStore'
 import {
-  ProviderRequestCompiler,
-  type CompileProviderRequestInput,
   type CompiledProviderRequest,
+  type CompileProviderRequestInput,
+  ProviderRequestCompiler,
 } from './ProviderRequestCompiler'
 import { UserTextPayloadPlanner, type UserTextPayloadReference } from './UserTextPayloadPlanner'
 
@@ -30,8 +31,8 @@ export interface CompileProviderSendRequestInput
   /** When true, skip async user-text persistence (e.g. tests). */
   skipUserTextPersistence?: boolean
   buildToolPayloadRefs?: (
-    providerMessages: readonly ModelMessage[]
-  ) => Promise<ReadonlyMap<string, string>>
+    providerMessages: ModelMessage[]
+  ) => Promise<Record<string, string> | undefined>
 }
 
 export interface CompiledProviderSendRequest extends CompiledProviderRequest {

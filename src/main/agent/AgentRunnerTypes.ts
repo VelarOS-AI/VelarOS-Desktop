@@ -19,9 +19,9 @@ import type {
 import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
 
 import type { ConfigService } from '../config/Service'
-import type { ChatStateStore } from '../storage/chat/StateStore'
 import type { DevWorkbenchDomainService } from '../execution/devWorkbench/Domain'
 import type { ExecutionEventBus } from '../execution/Events'
+import type { ChatStateStore } from '../storage/chat/StateStore'
 import type { SystemDomainService } from '../system/domain/Service'
 import type { ToolRegistry } from '../tools/ToolRegistry'
 import type { ToolBrowserRuntimeApi, ToolContext } from '../tools/ToolTypes'

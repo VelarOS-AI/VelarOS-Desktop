@@ -2,6 +2,7 @@ import type {
   RunProfileId,
   StreamTurnContextPayload,
   ToolCategoryId,
+  ToolLayerTelemetryMetrics,
   ToolSchemaTelemetryPayload,
   ToolSurfaceProfileId,
 } from '@velaros/core/types'
@@ -53,7 +54,25 @@ interface SoloToolAllocatorTelemetryPlan {
     message?: LooseOptional<string>
     error?: LooseOptional<string>
   }
+  toolLayerMetrics?: LooseOptional<Partial<ToolLayerTelemetryMetrics>>
   message?: LooseOptional<string>
+}
+
+function normalizeToolLayerMetrics(
+  metrics?: LooseOptional<Partial<ToolLayerTelemetryMetrics>>
+): ToolLayerTelemetryMetrics {
+  return {
+    enableToolsPerSession: Math.max(0, Math.floor(metrics?.enableToolsPerSession ?? 0)),
+    dedupeHitCount: Math.max(0, Math.floor(metrics?.dedupeHitCount ?? 0)),
+    invisibleToolCallCount: Math.max(0, Math.floor(metrics?.invisibleToolCallCount ?? 0)),
+    confirmCardsPerSession: Math.max(0, Math.floor(metrics?.confirmCardsPerSession ?? 0)),
+    toolsBlockCacheInvalidationRate: isNumber(metrics?.toolsBlockCacheInvalidationRate)
+      ? Math.max(0, Math.min(1, metrics.toolsBlockCacheInvalidationRate))
+      : null,
+    turnsPerCompletedTask: isNumber(metrics?.turnsPerCompletedTask)
+      ? Math.max(0, Math.floor(metrics.turnsPerCompletedTask))
+      : null,
+  }
 }
 
 function buildSoloToolSchemaTelemetry<TContext extends SoloToolSchemaTelemetryContext>(
@@ -113,9 +132,23 @@ function buildSoloRunProfileTelemetry(
 }
 
 function buildSoloToolAllocatorTelemetry(
-  plan: Nullable<SoloToolAllocatorTelemetryPlan>
+  plan: Nullable<SoloToolAllocatorTelemetryPlan>,
+  toolLayerMetrics?: LooseOptional<Partial<ToolLayerTelemetryMetrics>>
 ): StreamTurnContextPayload['toolAllocatorTelemetry'] {
-  if (!plan) return null
+  const metrics = normalizeToolLayerMetrics(toolLayerMetrics ?? plan?.toolLayerMetrics)
+  if (!plan && !toolLayerMetrics) return null
+
+  if (!plan) return {
+      advisorCalled: false,
+      advisorMessage: null,
+      advisorError: null,
+      fuseTripped: false,
+      fuseMessage: null,
+      grantedCategoryIds: [],
+      grantedToolCount: 0,
+      deniedRequests: [],
+      ...metrics,
+    }
 
   return {
     advisorCalled: plan.advisor.called,
@@ -126,6 +159,7 @@ function buildSoloToolAllocatorTelemetry(
     grantedCategoryIds: plan.grantedCategoryIds,
     grantedToolCount: plan.grantedToolNames.length,
     deniedRequests: plan.deniedRequests,
+    ...metrics,
   }
 }
 

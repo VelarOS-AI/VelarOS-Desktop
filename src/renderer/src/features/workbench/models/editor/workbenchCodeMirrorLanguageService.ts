@@ -1,11 +1,6 @@
 import type { Completion, CompletionContext } from '@codemirror/autocomplete'
 import { pickedCompletion } from '@codemirror/autocomplete'
-
-import {
-  WORKBENCH_COMPLETION_RETURN_TYPE,
-  type WorkbenchCompletionPresentation,
-} from '@/features/workbench/models/editor/workbenchCodeMirrorCompletionPresentation'
-import type { EditorState, TransactionSpec } from '@codemirror/state'
+import type { ChangeSpec, EditorState } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 
 import type {
@@ -17,15 +12,21 @@ import type {
   WorkbenchLanguageServiceRange,
   WorkbenchLanguageServiceTextEdit,
 } from '@velaros/core/types'
+
+import {
+  WORKBENCH_COMPLETION_RETURN_TYPE,
+  type WorkbenchCompletionPresentation,
+} from '@/features/workbench/models/editor/workbenchCodeMirrorCompletionPresentation'
 import {
   getWorkbenchPathExtension,
   resolveBuiltinWorkbenchLanguageService,
+  type WorkbenchLanguageServiceDescriptor,
 } from '@/features/workbench/models/editor/workbenchLanguageServiceModel'
 import type { WorkbenchOpenEditorTab } from '@/features/workbench/types/workbenchTypes'
 
 export function resolveWorkbenchBuiltinLanguageServiceRuntime(
   path: Nullable<string>
-): Nullable<ReturnType<typeof resolveBuiltinWorkbenchLanguageService>>['runtime'] {
+): Nullable<WorkbenchLanguageServiceDescriptor['runtime']> {
   const extension = getWorkbenchPathExtension(path)
   if (!extension) return null
   return resolveBuiltinWorkbenchLanguageService(extension)?.runtime ?? null
@@ -149,9 +150,7 @@ function mapLanguageServiceCompletionType(kind: string | undefined, path: string
   if (
     normalized.includes('keyword') ||
     normalized.includes('scriptelementkind.keyword')
-  ) {
-    return 'keyword'
-  }
+  ) return 'keyword'
   if (normalized.includes('function')) return 'function'
   if (normalized.includes('method')) return 'method'
   if (normalized.includes('class')) return 'class'
@@ -202,7 +201,7 @@ function createCompletionApply({
   additionalTextEdits?: WorkbenchLanguageServiceCompletionTextEdit[]
 }): Completion['apply'] {
   return (view: EditorView, _completion: Completion, from: number, to: number) => {
-    const changes: TransactionSpec['changes'] = []
+    const changes: ChangeSpec[] = []
     const currentFileEdits =
       additionalTextEdits
         ?.filter((edit) => edit.path === path)
@@ -220,7 +219,7 @@ function createCompletionApply({
     const cursor =
       from +
       (isSnippet
-        ? resolvedInsertText.indexOf('$1') >= 0
+        ? resolvedInsertText.includes('$1')
           ? resolvedInsertText.indexOf('$1')
           : resolvedInsertText.length
         : resolvedInsertText.length)
@@ -269,8 +268,6 @@ export function mergeWorkbenchLanguageServiceCompletions({
   path,
   localOptions,
   items,
-  from,
-  to,
 }: {
   path: string
   localOptions: Completion[]

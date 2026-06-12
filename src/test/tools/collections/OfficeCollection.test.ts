@@ -14,9 +14,6 @@ import JSZip from 'jszip'
 import { PDFDocument, StandardFonts } from 'pdf-lib'
 
 import { RuntimeReminderScheduler } from '@velaros/agent-runtime'
-import { officeTools } from '@velaros/office-tools'
-
-import type { ToolContext } from '../../../main/tools/ToolTypes'
 import type {
   ChatPromptFeatureId,
   RunProfileSelectionId,
@@ -24,6 +21,9 @@ import type {
   ToolCategoryId,
   ToolSurfaceProfileId,
 } from '@velaros/core/types'
+import { officeTools } from '@velaros/office-tools'
+
+import type { ToolContext } from '../../../main/tools/ToolTypes'
 
 const stubCodingReminderSessionApis = {
   getReminderScheduler: () => new RuntimeReminderScheduler([]),

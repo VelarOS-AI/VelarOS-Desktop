@@ -2,23 +2,24 @@ import { useMemo, useRef, useState } from 'react'
 
 import { AppError } from '@velaros/core/error'
 import type { WorkbenchDirectoryEntry } from '@velaros/core/types'
+
 import { useMemoizedFn } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import type { EditorNavigationRequest } from '@/features/workbench/components/editor/CodeInsightPanel'
 import { useWorkbenchCommandController } from '@/features/workbench/hooks/useWorkbenchCommandController'
 import { useWorkbenchEditorController } from '@/features/workbench/hooks/useWorkbenchEditorController'
+import { useWorkbenchLanguageServiceInsights } from '@/features/workbench/hooks/useWorkbenchLanguageServiceInsights'
 import { useWorkbenchMutationController } from '@/features/workbench/hooks/useWorkbenchMutationController'
 import { useWorkbenchProjectController } from '@/features/workbench/hooks/useWorkbenchProjectController'
 import { useWorkbenchProjectIndexController } from '@/features/workbench/hooks/useWorkbenchProjectIndexController'
 import { useWorkbenchSearchController } from '@/features/workbench/hooks/useWorkbenchSearchController'
-import { useWorkbenchLanguageServiceInsights } from '@/features/workbench/hooks/useWorkbenchLanguageServiceInsights'
 import { useWorkbenchTreeController } from '@/features/workbench/hooks/useWorkbenchTreeController'
 import { buildWorkbenchProjectContextIndex } from '@/features/workbench/models/project/workbenchProjectContextIndex'
+import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
 import {
   readWorkbenchProjectSession,
   saveWorkbenchProjectSessionSnapshot,
 } from '@/features/workbench/models/project/workbenchProjectSessionModel'
-import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
 
 interface UseWorkbenchControllerOptions {
   lockedProjectId?: LooseOptional<string>
@@ -131,9 +132,7 @@ export function useWorkbenchController(options: UseWorkbenchControllerOptions = 
         openedProjectIdRef.current === nextProject.id &&
         project.activeProjectId === nextProject.id &&
         tree.rootEntries.length > 0
-      ) {
-        return
-      }
+      ) return
 
       if (previousActiveProjectId && previousActiveProjectId !== nextProject.id) {
         persistActiveProjectSession()

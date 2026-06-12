@@ -2,11 +2,12 @@ import type {
   WorkbenchLanguageServiceDiagnostic,
   WorkbenchRunCommandResult,
 } from '@velaros/core/types'
+
+import { isWorkbenchUnusedVariableDiagnosticCode } from '@/features/workbench/models/editor/workbenchCodeMirrorDiagnostics'
 import {
   buildWorkbenchEditorProblems,
   type WorkbenchEditorProblemKind,
 } from '@/features/workbench/models/editor/workbenchEditorModel'
-import { isWorkbenchUnusedVariableDiagnosticCode } from '@/features/workbench/models/editor/workbenchCodeMirrorDiagnostics'
 import type { WorkbenchOpenEditorTab } from '@/features/workbench/types/workbenchTypes'
 
 export type WorkbenchProblemLocationKind = WorkbenchEditorProblemKind | 'command' | 'diagnostic'
@@ -133,9 +134,7 @@ export function findWorkbenchDiagnosticIndexAtPosition(
   column: number
 ): number {
   for (let index = 0; index < diagnostics.length; index++) {
-    if (diagnosticCoversPosition(diagnostics[index], line, column)) {
-      return index
-    }
+    if (diagnosticCoversPosition(diagnostics[index], line, column)) return index
   }
 
   return -1

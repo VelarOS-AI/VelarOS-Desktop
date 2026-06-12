@@ -66,7 +66,7 @@ function countArrayHelperCalls<T>(
   return counters
 }
 
-test('planCapabilityRun preloads workspace inspection and forces tool_find', () => {
+test('planCapabilityRun preloads workspace inspection and forces tool_map', () => {
   const categories = [
     {
       category: { id: 'general' as ToolCategoryId },
@@ -119,7 +119,7 @@ test('planCapabilityRun preloads workspace inspection and forces tool_find', () 
   })
 
   assert.deepEqual(plan.requestedCategories, ['workspace-inspect'])
-  assert.equal(plan.forcedToolChoice?.toolName, 'tool_find')
+  assert.equal(plan.forcedToolChoice?.toolName, 'tool_map')
   assert.ok(plan.residentToolNames.includes(WorkspaceKernelToolNames.read))
 })
 
@@ -146,7 +146,7 @@ test('planCapabilityRun does not pass illegal forced toolChoice when discovery t
   assert.equal(plan.forcedToolChoice, undefined)
   assert.deepEqual(plan.pageFaults, [
     {
-      toolName: 'tool_find',
+      toolName: 'tool_map',
       reason: 'role-boundary',
       recoveryHint: 'stop',
     },

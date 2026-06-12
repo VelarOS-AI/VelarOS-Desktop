@@ -57,11 +57,9 @@ class WorkspaceSessions {
   public setActiveWorkspaceRoot(
     sessionId: string,
     path: string,
-    scope: SystemWorkspaceRootScope = 'project'
+    _scope: SystemWorkspaceRootScope = 'project'
   ): WorkspaceRootEntry[] {
-    return scope === 'branch-managed'
-      ? this.workspaceRootService.setBranchManagedActiveRoot(sessionId, path)
-      : this.workspaceRootService.setActiveRoot(sessionId, path)
+    return this.workspaceRootService.setActiveRoot(sessionId, path)
   }
 
   /** 切回系统工作区；系统根保持隐藏，不写入 workspaceRoots。 */

@@ -408,7 +408,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Button.size",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"default\" | \"sm\" | \"lg\" | \"block\" | \"icon\" | \"icon-sm\" | \"icon-lg\" | null",
+      "type": "\"sm\" | \"lg\" | \"default\" | \"block\" | \"icon\" | \"icon-sm\" | \"icon-lg\" | null",
       "defaultValue": "'default'"
     },
     {
@@ -432,7 +432,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Card.size",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"default\" | \"sm\" | null",
+      "type": "\"sm\" | \"default\" | null",
       "defaultValue": "'default'"
     },
     {
@@ -623,7 +623,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Checkbox.size",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"default\" | \"sm\" | null",
+      "type": "\"sm\" | \"default\" | null",
       "defaultValue": "'default'"
     }
   ],
@@ -1134,7 +1134,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Empty.imageSize",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"sm\" | \"lg\" | \"md\" | null",
+      "type": "\"sm\" | \"md\" | \"lg\" | null",
       "defaultValue": "'md'"
     }
   ],
@@ -1184,7 +1184,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Flex.gap",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"sm\" | \"lg\" | \"none\" | \"xs\" | \"md\" | \"xl\" | null",
+      "type": "\"none\" | \"xs\" | \"sm\" | \"md\" | \"lg\" | \"xl\" | null",
       "defaultValue": "'md'"
     },
     {
@@ -1215,7 +1215,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Grid.gap",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"sm\" | \"lg\" | \"none\" | \"xs\" | \"md\" | \"xl\" | null",
+      "type": "\"none\" | \"xs\" | \"sm\" | \"md\" | \"lg\" | \"xl\" | null",
       "defaultValue": "'md'"
     },
     {
@@ -1378,7 +1378,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Inline.gap",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"sm\" | \"lg\" | \"none\" | \"xs\" | \"md\" | null",
+      "type": "\"none\" | \"xs\" | \"sm\" | \"md\" | \"lg\" | null",
       "defaultValue": "'md'"
     },
     {
@@ -1410,7 +1410,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Input.size",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"default\" | \"sm\" | null",
+      "type": "\"sm\" | \"default\" | null",
       "defaultValue": "'default'"
     }
   ],
@@ -1542,7 +1542,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "NumberInput.size",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"default\" | \"sm\" | null",
+      "type": "\"sm\" | \"default\" | null",
       "defaultValue": "'default'"
     }
   ],
@@ -1570,7 +1570,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Paragraph.spacing",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"sm\" | \"lg\" | \"none\" | \"md\" | null",
+      "type": "\"none\" | \"sm\" | \"md\" | \"lg\" | null",
       "defaultValue": "'md'"
     }
   ],
@@ -1722,7 +1722,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Radio.size",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"default\" | \"sm\" | null",
+      "type": "\"sm\" | \"default\" | null",
       "defaultValue": "'default'"
     }
   ],
@@ -1807,7 +1807,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Row.gutter",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"sm\" | \"lg\" | \"none\" | \"xs\" | \"md\" | \"xl\" | null",
+      "type": "\"none\" | \"xs\" | \"sm\" | \"md\" | \"lg\" | \"xl\" | null",
       "defaultValue": "'md'"
     }
   ],
@@ -1881,7 +1881,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Select.size",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"default\" | \"sm\" | null",
+      "type": "\"sm\" | \"default\" | null",
       "defaultValue": "'default'"
     }
   ],
@@ -1922,7 +1922,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "SettingsPanelDialog.size",
       "description": "默认 `md`；宽表单应显式使用 `lg`、`xl` 或 `wide`。",
-      "type": "\"lg\" | \"md\" | \"xl\" | \"wide\" | \"viewport60\"",
+      "type": "\"md\" | \"lg\" | \"xl\" | \"wide\" | \"viewport60\"",
       "defaultValue": "'md'"
     },
     {
@@ -2011,7 +2011,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Space.size",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"sm\" | \"lg\" | \"none\" | \"xs\" | \"md\" | \"xl\" | null",
+      "type": "\"none\" | \"xs\" | \"sm\" | \"md\" | \"lg\" | \"xl\" | null",
       "defaultValue": "'sm'"
     },
     {
@@ -2050,7 +2050,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Stack.gap",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"sm\" | \"lg\" | \"none\" | \"xs\" | \"md\" | \"xl\" | null",
+      "type": "\"none\" | \"xs\" | \"sm\" | \"md\" | \"lg\" | \"xl\" | null",
       "defaultValue": "'md'"
     },
     {
@@ -2095,7 +2095,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Switch.size",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"default\" | \"sm\" | \"xs\" | null",
+      "type": "\"xs\" | \"sm\" | \"default\" | null",
       "defaultValue": "'default'"
     },
     {
@@ -2165,7 +2165,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     {
       "name": "Textarea.size",
       "description": "Auto-generated from TypeScript props.",
-      "type": "\"default\" | \"sm\" | null",
+      "type": "\"sm\" | \"default\" | null",
       "defaultValue": "'default'"
     }
   ],

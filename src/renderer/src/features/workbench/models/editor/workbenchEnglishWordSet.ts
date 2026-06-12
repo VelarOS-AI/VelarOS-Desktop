@@ -9899,9 +9899,7 @@ export function isRecognizedEnglishSegment(segment: string): boolean {
   for (let splitAt = 3; splitAt <= lower.length - 3; splitAt++) {
     const left = lower.slice(0, splitAt)
     const right = lower.slice(splitAt)
-    if (WORKBENCH_ENGLISH_WORD_SET.has(left) && WORKBENCH_ENGLISH_WORD_SET.has(right)) {
-      return true
-    }
+    if (WORKBENCH_ENGLISH_WORD_SET.has(left) && WORKBENCH_ENGLISH_WORD_SET.has(right)) return true
   }
 
   return false

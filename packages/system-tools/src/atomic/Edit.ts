@@ -36,7 +36,7 @@ export async function executeAtomicEdit(
   if (contentBuffer.byteLength > maxEditableBytes) {
     throw new AppError(
       'VALIDATION',
-      `File is too large for atomic_edit: ${contentBuffer.byteLength} bytes > ${maxEditableBytes} bytes`
+      `File is too large for edit: ${contentBuffer.byteLength} bytes > ${maxEditableBytes} bytes`
     )
   }
 

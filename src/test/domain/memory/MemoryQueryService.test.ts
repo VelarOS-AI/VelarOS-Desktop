@@ -10,9 +10,8 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { MemoryQuery } from '@velaros/memory-knowledge'
-
 import type { MemoryRecord } from '@velaros/core/types'
+import { MemoryQuery } from '@velaros/memory-knowledge'
 
 function createMemoryRecord(overrides: Partial<MemoryRecord> = {}): MemoryRecord {
   const now = Date.now()
@@ -259,4 +258,114 @@ test('searchMemories penalizes stale memories during final ranking', async () =>
   assert.equal(results.length, 2)
   assert.equal(results[0]?.id, 'fresh-memory')
   assert.ok((results[0]?.score ?? 0) > (results[1]?.score ?? 0))
+})
+
+test('searchMemories filters same-session future branch memories by lineage', async () => {
+  let touchedIds: string[] = []
+  const repository = {
+    searchText: () => [
+      {
+        memory_id: 'visible-parent',
+        title: '父分支旧记忆',
+        summary: '',
+        content: '同一历史内的旧记忆',
+        tags: 'coding',
+        rank: -10,
+      },
+      {
+        memory_id: 'abandoned-future',
+        title: '旧未来记忆',
+        summary: '',
+        content: '已经被时间旅行放弃的未来',
+        tags: 'coding',
+        rank: -11,
+      },
+      {
+        memory_id: 'other-session',
+        title: '其他会话记忆',
+        summary: '',
+        content: '其他会话不受当前 lineage 限制',
+        tags: 'coding',
+        rank: -12,
+      },
+    ],
+    listVectorSearchCandidateIds: () => [],
+    findMemoriesByIds: (ids: string[]) =>
+      ids.map((id) => {
+        if (id === 'visible-parent') return createMemoryRecord({
+            id,
+            title: '父分支旧记忆',
+            metadata: {
+              sourceSessionId: 'session-1',
+              sessionLineage: {
+                schemaVersion: 1,
+                sessionId: 'session-1',
+                branchId: 'branch-main',
+              },
+            },
+            createdAt: 100,
+            updatedAt: 100,
+          })
+
+        if (id === 'abandoned-future') return createMemoryRecord({
+            id,
+            title: '旧未来记忆',
+            metadata: {
+              sourceSessionId: 'session-1',
+              sessionLineage: {
+                schemaVersion: 1,
+                sessionId: 'session-1',
+                branchId: 'branch-old-future',
+              },
+            },
+            createdAt: 300,
+            updatedAt: 300,
+          })
+
+        return createMemoryRecord({
+          id,
+          title: '其他会话记忆',
+          metadata: {
+            sourceSessionId: 'session-2',
+            sessionLineage: {
+              schemaVersion: 1,
+              sessionId: 'session-2',
+              branchId: 'branch-old-future',
+            },
+          },
+          createdAt: 300,
+          updatedAt: 300,
+        })
+      }),
+    touchMemories: (ids: string[]) => {
+      touchedIds = ids
+    },
+  } as const
+
+  const service = new MemoryQuery(
+    repository as any,
+    {
+      getRuntimeSelection: () => ({
+        provider: 'openai' as const,
+        model: 'text-embedding-3-small',
+      }),
+    } as any,
+    {
+      searchSimilarChunks: async () => [],
+    } as any,
+  )
+
+  const results = await service.searchMemories('旧未来', {
+    limit: 5,
+    sessionLineage: {
+      sessionId: 'session-1',
+      activeBranchId: 'branch-child',
+      visibleBranchIds: ['branch-child', 'branch-main'],
+      activeCheckpointId: 'cp-1',
+      cutoffTimestamp: 200,
+    },
+  })
+
+  assert.deepEqual(results.map((result) => result.id), ['visible-parent', 'other-session'])
+  assert.deepEqual(touchedIds, ['visible-parent', 'other-session'])
 })

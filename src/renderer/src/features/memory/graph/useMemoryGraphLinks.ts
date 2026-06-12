@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import type { MemoryRecord } from '@velaros/core/types'
+
 import { useMonotonicAsyncRequest } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'
 
@@ -8,10 +9,10 @@ import { resolveMemoryGraphCategory } from './memoryGraphCategory'
 import {
   buildTextSimilarityLinks,
   MAX_VECTOR_LINKS,
+  type MemorySimilarityLink,
   mergeSimilarityLinks,
   MIN_VECTOR_SCORE,
   pruneSimilarityLinks,
-  type MemorySimilarityLink,
 } from './memoryGraphSimilarity'
 
 interface UseMemoryGraphLinksResult {
@@ -93,9 +94,7 @@ export function useMemoryGraphLinks(memories: MemoryRecord[]): UseMemoryGraphLin
 
   const links = useMemo(() => {
     const merged = mergeSimilarityLinks(textLinks, vectorLinks)
-    return pruneSimilarityLinks(merged, (sourceId, targetId) => {
-      return categoryById.get(sourceId) === categoryById.get(targetId)
-    })
+    return pruneSimilarityLinks(merged, (sourceId, targetId) => categoryById.get(sourceId) === categoryById.get(targetId))
   }, [categoryById, textLinks, vectorLinks])
 
   return { links, vectorPending }

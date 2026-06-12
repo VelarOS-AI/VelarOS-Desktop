@@ -74,22 +74,22 @@ CLI 状态文件位于 `.velaros-workspace/state.json`，被 CLI 默认 policy/f
 
 稳定工具名以 `WorkspaceKernelToolNames` 为准，当前包括：
 
-- `velaros_workspace_status`
-- `velaros_workspace_read`
-- `velaros_workspace_file_stat`
-- `velaros_workspace_list_files`
-- `velaros_workspace_search`
-- `velaros_workspace_symbols`
-- `velaros_workspace_resolve_target`
-- `velaros_workspace_build_evidence`
-- `velaros_workspace_prepare_edit`
-- `velaros_workspace_amend_edit`
-- `velaros_workspace_commit_edit`
-- `velaros_workspace_apply_edit`
-- `velaros_workspace_validate`
-- `velaros_workspace_rollback`
-- `velaros_workspace_diff`
-- `velaros_workspace_run_batch`
+- `ws_status`
+- `ws_read`
+- `ws_file_stat`
+- `ws_list_files`
+- `ws_search`
+- `ws_symbols`
+- `ws_resolve_target`
+- `ws_build_evidence`
+- `ws_prepare_edit`
+- `ws_amend_edit`
+- `ws_commit_edit`
+- `ws_apply_edit`
+- `ws_validate`
+- `ws_rollback`
+- `ws_diff`
+- `ws_run_batch`
 
 旧入口不应再对外暴露。桌面端 `Collection.ts` 只注册新 workspace 工具；旧的 `read_file/list_files` 这类别名不应恢复。
 
@@ -287,10 +287,10 @@ const bundle = createWorkspaceToolSchemaBundle(WorkspaceAgentToolSpecs.map((tool
 })))
 
 const cases = [
-  ['expanded read', schemaToInputSchema(tools.get('velaros_workspace_read').schema)],
-  ['expanded batch', schemaToInputSchema(tools.get('velaros_workspace_run_batch').schema)],
-  ['compact read', { ...bundle.tools.find((tool) => tool.name === 'velaros_workspace_read').inputSchema, $defs: bundle.$defs }],
-  ['compact batch', { ...bundle.tools.find((tool) => tool.name === 'velaros_workspace_run_batch').inputSchema, $defs: bundle.$defs }],
+  ['expanded read', schemaToInputSchema(tools.get('ws_read').schema)],
+  ['expanded batch', schemaToInputSchema(tools.get('ws_run_batch').schema)],
+  ['compact read', { ...bundle.tools.find((tool) => tool.name === 'ws_read').inputSchema, $defs: bundle.$defs }],
+  ['compact batch', { ...bundle.tools.find((tool) => tool.name === 'ws_run_batch').inputSchema, $defs: bundle.$defs }],
 ]
 
 for (const [label, schema] of cases) {

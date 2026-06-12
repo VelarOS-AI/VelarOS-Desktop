@@ -1,12 +1,12 @@
-import { Text } from '@velaros/ui/primitives/display/Text'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@velaros/ui/primitives/overlays/Dialog'
 import { memo, type ReactElement } from 'react'
 import { DatabaseIcon, EyeIcon, SpinnerGapIcon, TrashIcon } from '@phosphor-icons/react'
 
-import { ActionCardIconButton, InteractionSuggestionCard } from '@components/business/chat'
-
 import { isMemoryKind } from '@velaros/core/constants/storage'
 import { type ContentBlock } from '@velaros/core/types'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@velaros/ui/primitives/overlays/Dialog'
+
+import { ActionCardIconButton, InteractionSuggestionCard } from '@components/business/chat'
 import { formatDateTime, KIND_KEYS } from '@components/business/memory'
 import { useMemorySaveCardViewModel } from '@hooks/chat/messages/useMemorySaveCardViewModel'
 import { useI18n } from '@/i18n'

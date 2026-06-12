@@ -1,7 +1,3 @@
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
-import { Text } from '@velaros/ui/primitives/display/Text'
-import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
 import React, { memo, useEffect, useState } from 'react'
 import {
   ArrowBendDownLeftIcon,
@@ -14,14 +10,19 @@ import {
 } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
-import { ChatComposerInputMaxChars } from '@utils/chat/chatComposerLimits'
-import { StyleUtils } from '@utils/style/style.utils'
-import { useI18n } from '@/i18n'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
 
+import { ChatComposerInputMaxChars } from '@utils/chat/chatComposerLimits'
 import {
   type QueuedDraftDropPlacement,
   resolveQueuedDraftDragMoves,
 } from '@utils/chat/chatInputQueueReorder.utils'
+import { StyleUtils } from '@utils/style/style.utils'
+import { useI18n } from '@/i18n'
+
 import type { ChatInputQueuedDraft } from './chatInputTypes'
 
 import styles from '@/styles/components/chat/composer/ChatInput.module.css'

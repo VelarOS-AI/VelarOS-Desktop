@@ -23,7 +23,7 @@ import {
 import { browserTools } from '@velaros/browser-tools'
 import { DefaultToolContractExampleRegistry } from '@velaros/core/tool-contract'
 import { withReadBoundJsonSchemaConstraints } from '@velaros/core/utils/ToolInputBounds'
-import { knowledgeTools, memoryRecallTools, memoryTools } from '@velaros/memory-knowledge'
+import { knowledgeTools, memoryTools } from '@velaros/memory-knowledge'
 import { officeTools } from '@velaros/office-tools'
 import { systemTools } from '@velaros/system-tools'
 
@@ -53,7 +53,6 @@ const allBuiltinToolDefinitions = {
   ...knowledgeTools,
   ...memoryTools,
   ...officeTools,
-  ...memoryRecallTools,
   ...systemTools,
   ...widgetTools,
   ...richOutputTools,
@@ -359,15 +358,15 @@ test('tool source descriptions do not spread category defaults', () => {
   assert.deepEqual(defaultSpreads, [])
 })
 
-test('velaros_workspace_read external schema only accepts paths with an upper bound', () => {
+test('ws_read external schema only accepts paths with an upper bound', () => {
   const readJsonSchema = withReadBoundJsonSchemaConstraints(z.toJSONSchema(
-    workspaceInspectTools.velaros_workspace_read.schema,
+    workspaceInspectTools.ws_read.schema,
     { target: 'draft-7', io: 'input' }
   ))
   assert.equal(hasJsonReadBoundRequirement(readJsonSchema), true)
 
   assert.equal(
-    workspaceInspectTools.velaros_workspace_read.schema.safeParse({
+    workspaceInspectTools.ws_read.schema.safeParse({
       path: 'src/index.ts',
       range: { endLine: 120 },
     }).success,
@@ -375,7 +374,7 @@ test('velaros_workspace_read external schema only accepts paths with an upper bo
   )
 
   assert.equal(
-    workspaceInspectTools.velaros_workspace_read.schema.safeParse({
+    workspaceInspectTools.ws_read.schema.safeParse({
       path: 'src/index.ts',
       paths: ['a.ts'],
       maxChars: 100,
@@ -384,7 +383,7 @@ test('velaros_workspace_read external schema only accepts paths with an upper bo
   )
 
   assert.equal(
-    workspaceInspectTools.velaros_workspace_read.schema.safeParse({
+    workspaceInspectTools.ws_read.schema.safeParse({
       paths: ['src/index.ts'],
       range: { endLine: 120 },
     }).success,
@@ -392,14 +391,14 @@ test('velaros_workspace_read external schema only accepts paths with an upper bo
   )
 
   assert.equal(
-    workspaceInspectTools.velaros_workspace_read.schema.safeParse({
+    workspaceInspectTools.ws_read.schema.safeParse({
       paths: ['src/index.ts'],
     }).success,
     false
   )
 
   assert.equal(
-    workspaceInspectTools.velaros_workspace_read.schema.safeParse({
+    workspaceInspectTools.ws_read.schema.safeParse({
       paths: ['src/index.ts'],
       allowUnbounded: true,
     }).success,
@@ -407,7 +406,7 @@ test('velaros_workspace_read external schema only accepts paths with an upper bo
   )
 
   assert.equal(
-    workspaceInspectTools.velaros_workspace_read.schema.safeParse({
+    workspaceInspectTools.ws_read.schema.safeParse({
       paths: ['src/index.ts'],
       range: { startOffset: 1, endOffset: 20 },
       allowUnbounded: true,
@@ -416,7 +415,7 @@ test('velaros_workspace_read external schema only accepts paths with an upper bo
   )
 
   assert.equal(
-    workspaceInspectTools.velaros_workspace_read.schema.safeParse({
+    workspaceInspectTools.ws_read.schema.safeParse({
       paths: ['src/a.ts', 'src/b.ts'],
       baseRevision: 'rev-1',
       maxChars: 4000,
@@ -425,7 +424,7 @@ test('velaros_workspace_read external schema only accepts paths with an upper bo
   )
 
   assert.equal(
-    workspaceInspectTools.velaros_workspace_read.schema.safeParse({
+    workspaceInspectTools.ws_read.schema.safeParse({
       paths: ['src/a.ts', 'src/b.ts'],
       baseRevisions: {
         'src/a.ts': 'rev-a',
@@ -437,7 +436,7 @@ test('velaros_workspace_read external schema only accepts paths with an upper bo
   )
 
   assert.equal(
-    workspaceInspectTools.velaros_workspace_read.schema.safeParse({
+    workspaceInspectTools.ws_read.schema.safeParse({
       paths: ['src/a.ts', 'src/b.ts'],
       maxChars: 4000,
     }).success,
@@ -445,8 +444,8 @@ test('velaros_workspace_read external schema only accepts paths with an upper bo
   )
 })
 
-test('velaros_workspace_run_batch external schema has per-operation read structure', () => {
-  const batchSchema = workspaceEditTools.velaros_workspace_run_batch.schema
+test('ws_run_batch external schema has per-operation read structure', () => {
+  const batchSchema = workspaceEditTools.ws_run_batch.schema
   const jsonSchema = withReadBoundJsonSchemaConstraints(z.toJSONSchema(batchSchema)) as any
   const task = jsonSchema.properties.tasks.items
 
@@ -546,21 +545,21 @@ test('velaros_workspace_run_batch external schema has per-operation read structu
   )
 })
 
-test('velaros_workspace_file_stat has lightweight metadata schema', () => {
+test('ws_file_stat has lightweight metadata schema', () => {
   assert.equal(
-    workspaceInspectTools.velaros_workspace_file_stat.schema.safeParse({
+    workspaceInspectTools.ws_file_stat.schema.safeParse({
       path: 'src/index.ts',
     }).success,
     true
   )
   assert.equal(
-    workspaceInspectTools.velaros_workspace_file_stat.schema.safeParse({}).success,
+    workspaceInspectTools.ws_file_stat.schema.safeParse({}).success,
     false
   )
 })
 
-test('velaros_workspace_build_evidence schema matches current window evidence protocol', () => {
-  const tool = workspaceInspectTools.velaros_workspace_build_evidence
+test('ws_build_evidence schema matches current window evidence protocol', () => {
+  const tool = workspaceInspectTools.ws_build_evidence
   const parsed = tool.schema.safeParse({
     target: {
       targetId: 'target_123',
@@ -593,12 +592,12 @@ test('velaros_workspace_build_evidence schema matches current window evidence pr
 
 test('workspace build evidence description owns the forced progressive evidence protocol', () => {
   const inspectToolsWithoutProtocol = [
-    'velaros_workspace_list_files',
-    'velaros_workspace_search',
-    'velaros_workspace_file_stat',
-    'velaros_workspace_read',
-    'velaros_workspace_symbols',
-    'velaros_workspace_resolve_target',
+    'ws_list_files',
+    'ws_search',
+    'ws_file_stat',
+    'ws_read',
+    'ws_symbols',
+    'ws_resolve_target',
   ] as const
 
   for (const toolName of inspectToolsWithoutProtocol) {
@@ -606,7 +605,7 @@ test('workspace build evidence description owns the forced progressive evidence 
     assert.doesNotMatch(description, /强制流程/)
   }
 
-  const description = workspaceInspectTools.velaros_workspace_build_evidence.description
+  const description = workspaceInspectTools.ws_build_evidence.description
   assert.match(description, /强制流程/)
   assert.match(
     description,
@@ -626,7 +625,7 @@ test('workspace_roots leaves cross-space boundary guidance out of the single too
   assert.doesNotMatch(description, /自动启用工作区工具/u)
 })
 
-test('workspace_roots documents every action enum value on the action parameter', () => {
+test('workspace_roots is a read-only project root listing tool', () => {
   const actionDescription = (
     systemTools.workspace_roots.schema as any
   ).shape.action.description
@@ -634,13 +633,19 @@ test('workspace_roots documents every action enum value on the action parameter'
   assert.ok(actionDescription)
   assert.equal(isStructuredParameterDescription(actionDescription), true)
   assert.match(actionDescription, /list：列出/)
-  assert.match(actionDescription, /add：/)
-  assert.match(actionDescription, /remove：/)
-  assert.match(actionDescription, /switch：/)
+  assert.doesNotMatch(actionDescription, /add：/)
+  assert.doesNotMatch(actionDescription, /remove：/)
+  assert.doesNotMatch(actionDescription, /switch：/)
+  assert.deepEqual(
+    Object.values((systemTools.workspace_roots.schema as any).shape.action._def.entries),
+    ['list']
+  )
+  assert.equal(systemTools.workspace_roots.schema.safeParse({ action: 'list' }).success, true)
+  assert.equal(systemTools.workspace_roots.schema.safeParse({ action: 'switch' }).success, false)
 })
 
-test('velaros_workspace_prepare_edit schema accepts wrapped operations only', () => {
-  const wrapped = workspaceEditTools.velaros_workspace_prepare_edit.schema.safeParse({
+test('ws_prepare_edit schema accepts wrapped operations only', () => {
+  const wrapped = workspaceEditTools.ws_prepare_edit.schema.safeParse({
     operations: [
       {
         operation: {
@@ -653,7 +658,7 @@ test('velaros_workspace_prepare_edit schema accepts wrapped operations only', ()
   })
   assert.equal(wrapped.success, true)
 
-  const shorthand = workspaceEditTools.velaros_workspace_prepare_edit.schema.safeParse({
+  const shorthand = workspaceEditTools.ws_prepare_edit.schema.safeParse({
     operations: [
       {
         type: 'replace_text',
@@ -665,7 +670,7 @@ test('velaros_workspace_prepare_edit schema accepts wrapped operations only', ()
   })
   assert.equal(shorthand.success, false)
 
-  const jsonString = workspaceEditTools.velaros_workspace_prepare_edit.schema.safeParse({
+  const jsonString = workspaceEditTools.ws_prepare_edit.schema.safeParse({
     operations: JSON.stringify([
       {
         type: 'append_text',
@@ -679,8 +684,8 @@ test('velaros_workspace_prepare_edit schema accepts wrapped operations only', ()
 
 // 单一事实来源守卫：App 的编辑 schema 直接消费 @velaros/workspace 的共享联合，
 // 因此必须接受只在包侧定义的 insert_around_symbol，并执行共享的 superRefine 守卫。
-test('velaros_workspace_prepare_edit consumes the shared package edit union', () => {
-  const schema = workspaceEditTools.velaros_workspace_prepare_edit.schema
+test('ws_prepare_edit consumes the shared package edit union', () => {
+  const schema = workspaceEditTools.ws_prepare_edit.schema
 
   const aroundSymbol = schema.safeParse({
     operations: [
@@ -708,8 +713,8 @@ test('App edit schemas are identity-equal to the @velaros/workspace single sourc
   assert.equal(app.WorkspacePrepareEditOperationItemSchema, pkg.editIntentSchema)
 })
 
-test('velaros_workspace_prepare_edit tool surfaces accept compact edit inputs', () => {
-  const prepareEdit = workspaceEditTools.velaros_workspace_prepare_edit
+test('ws_prepare_edit tool surfaces accept compact edit inputs', () => {
+  const prepareEdit = workspaceEditTools.ws_prepare_edit
   const preset = prepareEdit.surfaces?.preset?.schema.safeParse({
     path: 'src/app.ts',
     oldText: 'return false',
@@ -751,7 +756,7 @@ test('velaros_workspace_prepare_edit tool surfaces accept compact edit inputs', 
 })
 
 test('workspace commit and amend schemas accept wrapped repair operations', () => {
-  const commit = workspaceEditTools.velaros_workspace_commit_edit.schema.safeParse({
+  const commit = workspaceEditTools.ws_commit_edit.schema.safeParse({
     operations: [
       {
         operation: {
@@ -767,7 +772,7 @@ test('workspace commit and amend schemas accept wrapped repair operations', () =
   })
   assert.equal(commit.success, true)
 
-  const amend = workspaceEditTools.velaros_workspace_amend_edit.schema.safeParse({
+  const amend = workspaceEditTools.ws_amend_edit.schema.safeParse({
     transactionId: 'tx_123',
     operations: [
       {
@@ -783,9 +788,33 @@ test('workspace commit and amend schemas accept wrapped repair operations', () =
   assert.equal(amend.success, true)
 })
 
+test('workspace edit aggregate tool exposes single-step commit input', () => {
+  const edit = workspaceEditTools.ws_edit
+
+  assert.ok(edit)
+  assert.equal(
+    edit.schema.safeParse({
+      operations: [
+        {
+          operation: {
+            type: 'replace_text',
+            path: 'src/app.ts',
+            oldText: 'return false',
+            newText: 'return true',
+          },
+        },
+      ],
+      autoApply: true,
+    }).success,
+    true
+  )
+  assert.match(edit.description, /一步|单步|prepare/)
+  assert.match(edit.description, /ws_prepare_edit/)
+})
+
 test('tool argument normalizer restores JSON-string arrays and numeric scalars before schema parse', () => {
   const normalized = validateToolArgsWithNormalization(
-    workspaceEditTools.velaros_workspace_prepare_edit.schema,
+    workspaceEditTools.ws_prepare_edit.schema,
     {
       operations: JSON.stringify([
         {
@@ -812,7 +841,7 @@ test('tool argument normalizer restores JSON-string arrays and numeric scalars b
   }
 
   const invalid = validateToolArgsWithNormalization(
-    workspaceEditTools.velaros_workspace_prepare_edit.schema,
+    workspaceEditTools.ws_prepare_edit.schema,
     {
       operations: '[not json',
     }
@@ -840,7 +869,7 @@ test('tool argument normalizer treats missing args as an empty object for no-arg
 
 test('tool argument normalizer restores arrays without corrupting string fields', () => {
   const normalized = validateToolArgsWithNormalization(
-    workspaceInspectTools.velaros_workspace_read.schema,
+    workspaceInspectTools.ws_read.schema,
     {
       paths: JSON.stringify(['src/a.ts', 'src/b.ts']),
       maxChars: '4000',
@@ -858,7 +887,7 @@ test('tool argument normalizer restores arrays without corrupting string fields'
 
 test('tool argument normalizer leaves JSON-looking strings alone when schema accepts them', () => {
   const normalized = validateToolArgsWithNormalization(
-    workspaceEditTools.velaros_workspace_prepare_edit.schema,
+    workspaceEditTools.ws_prepare_edit.schema,
     {
       operations: [
         {
@@ -885,7 +914,7 @@ test('tool argument normalizer leaves JSON-looking strings alone when schema acc
 
 test('tool argument normalizer does not accept shorthand operation objects', () => {
   const normalized = validateToolArgsWithNormalization(
-    workspaceEditTools.velaros_workspace_prepare_edit.schema,
+    workspaceEditTools.ws_prepare_edit.schema,
     {
       operations: [
         {
@@ -903,7 +932,7 @@ test('tool argument normalizer does not accept shorthand operation objects', () 
 
 test('tool argument normalizer restores object strings such as read ranges', () => {
   const normalized = validateToolArgsWithNormalization(
-    workspaceInspectTools.velaros_workspace_read.schema,
+    workspaceInspectTools.ws_read.schema,
     {
       paths: ['src/app.ts'],
       range: JSON.stringify({ endLine: '120' }),
@@ -918,7 +947,7 @@ test('tool argument normalizer restores object strings such as read ranges', () 
 
 test('tool argument normalizer restores boolean strings only when schema requires boolean', () => {
   const normalized = validateToolArgsWithNormalization(
-    workspaceEditTools.velaros_workspace_prepare_edit.schema,
+    workspaceEditTools.ws_prepare_edit.schema,
     {
       operations: [
         {
@@ -944,8 +973,8 @@ test('tool argument normalizer restores boolean strings only when schema require
   }
 })
 
-test('velaros_workspace_list_files requires maxDepth when recursive traversal is requested', () => {
-  const result = workspaceInspectTools.velaros_workspace_list_files.schema.safeParse({
+test('ws_list_files requires maxDepth when recursive traversal is requested', () => {
+  const result = workspaceInspectTools.ws_list_files.schema.safeParse({
     recursive: true,
     limit: 50,
   })
@@ -954,14 +983,14 @@ test('velaros_workspace_list_files requires maxDepth when recursive traversal is
   assert.match(result.error.issues[0]?.message ?? '', /maxDepth/)
 })
 
-test('velaros_workspace_list_files requires maxDepth when filtering by query/glob/extensions', () => {
-  const missingDepth = workspaceInspectTools.velaros_workspace_list_files.schema.safeParse({
+test('ws_list_files requires maxDepth when filtering by query/glob/extensions', () => {
+  const missingDepth = workspaceInspectTools.ws_list_files.schema.safeParse({
     limit: 20,
     query: 'ChatMessageHelper',
   })
   assert.equal(missingDepth.success, false)
 
-  const ok = workspaceInspectTools.velaros_workspace_list_files.schema.safeParse({
+  const ok = workspaceInspectTools.ws_list_files.schema.safeParse({
     limit: 20,
     query: 'ChatMessageHelper',
     maxDepth: 6,
@@ -973,7 +1002,7 @@ test('desktop workspace tool definitions reject examples outside the final schem
   assert.throws(
     () =>
       validateDesktopWorkspaceToolExamples(
-        'velaros_workspace_list_files',
+        'ws_list_files',
         desktopListFilesSchema,
         [{ path: 'src', recursive: true, maxDepth: 4, maxFiles: 50 }]
       ),
@@ -1030,31 +1059,9 @@ test('global_search content mode requires per-file limits', () => {
   assert.match(result.error.issues[0]?.message ?? '', /maxResultsPerFile/)
 })
 
-test('registered global_search schema requires per-file limits in content mode', () => {
-  const result = systemTools.global_search.schema.safeParse({
-    query: 'serializeToolResultForModel',
-    mode: 'content',
-    limit: 20,
-    maxDepth: 4,
-  })
-
-  assert.equal(result.success, false)
-})
-
-test('registered global_search schema accepts unrestricted search opt-in', () => {
-  const result = systemTools.global_search.schema.safeParse({
-    query: 'wechat-note',
-    mode: 'paths',
-    limit: 20,
-    maxDepth: 12,
-    unrestricted: true,
-  })
-
-  assert.equal(result.success, true)
-})
-
-test('registered global_search schema stays a top-level object schema', () => {
-  assert.equal(systemTools.global_search.schema instanceof z.ZodObject, true)
+test('default system tool surface does not register global_search', () => {
+  assert.equal((systemTools as Record<string, unknown>).global_search, undefined)
+  assert.equal(systemTools.grep.schema instanceof z.ZodObject, true)
 })
 
 test('all bundled tool schemas stay top-level object schemas', () => {
@@ -1099,53 +1106,52 @@ test('all bundled tool surface schemas can be represented as JSON Schema', () =>
   }
 })
 
-test('port list tool requires explicit limit', () => {
-  assert.equal(systemTools.list_open_ports.schema.safeParse({}).success, false)
-  assert.equal(systemTools.list_open_ports.schema.safeParse({ limit: 20 }).success, true)
-})
-
-test('system overview tools include environment inspection and metrics delegates', async () => {
-  assert.equal(systemTools.inspect_system_environment.schema.safeParse({}).success, true)
+test('ps tool accepts bounded runtime queries', () => {
+  assert.equal(systemTools.ps.schema.safeParse({}).success, true)
   assert.equal(
-    systemTools.inspect_system_environment.schema.safeParse({
-      commands: ['git', 'node'],
-    }).success,
+    systemTools.ps.schema.safeParse({ include: ['processes', 'ports'], limit: 20 }).success,
     true
   )
-  assert.equal(systemTools.get_system_metrics.schema.safeParse({}).success, true)
+  assert.equal(systemTools.ps.schema.safeParse({ port: 70_000 }).success, false)
+})
 
-  let inspectedCommands: string[] | undefined
-  let metricsCalled = false
+test('ps tool delegates process, port, and task sampling through the system kernel', async () => {
+  const calls: string[] = []
   const context = {
     system: {
-      inspectEnvironment: async (commands?: string[]) => {
-        inspectedCommands = commands
-        return { ok: true }
+      listProcesses: async () => {
+        calls.push('processes')
+        return [{ pid: 1, name: 'node' }]
       },
-      getSystemMetrics: async () => {
-        metricsCalled = true
-        return { sampledAt: 123 }
+      listOpenPorts: async () => {
+        calls.push('ports')
+        return [{ port: 5173, processName: 'node' }]
+      },
+      listBackgroundTasks: async () => {
+        calls.push('tasks')
+        return [{ id: 'task-1' }]
       },
     },
   } as any
 
-  assert.deepEqual(
-    await systemTools.inspect_system_environment.execute({ commands: ['git', 'node'] }, context),
-    { ok: true }
-  )
-  assert.deepEqual(inspectedCommands, ['git', 'node'])
-  assert.deepEqual(await systemTools.get_system_metrics.execute({}, context), { sampledAt: 123 })
-  assert.equal(metricsCalled, true)
+  const result = await systemTools.ps.execute({ limit: 10 }, context)
+
+  assert.deepEqual(calls, ['processes', 'ports', 'tasks'])
+  assert.deepEqual(result, {
+    processes: { count: 1, items: [{ pid: 1, name: 'node' }] },
+    ports: { count: 1, items: [{ port: 5173, processName: 'node' }] },
+    tasks: { count: 1, items: [{ id: 'task-1' }] },
+  })
 })
 
-test('atomic_edit performs lightweight exact replacement outside workspace', async () => {
+test('edit performs lightweight exact replacement outside workspace', async () => {
   const root = await mkdtemp(join(tmpdir(), 'velaros-system-edit-'))
 
   try {
     const targetPath = join(root, 'note.txt')
     await writeFile(targetPath, 'alpha\nbeta\nalpha\n', 'utf8')
 
-    const parsed = systemTools.atomic_edit.schema.safeParse({
+    const parsed = systemTools.edit.schema.safeParse({
       path: targetPath,
       oldText: 'beta',
       newText: 'gamma',
@@ -1153,7 +1159,7 @@ test('atomic_edit performs lightweight exact replacement outside workspace', asy
 
     assert.equal(parsed.success, true)
     assert.equal(
-      systemTools.atomic_edit.schema.safeParse({
+      systemTools.edit.schema.safeParse({
         path: targetPath,
         oldText: '',
         newText: 'gamma',
@@ -1161,7 +1167,7 @@ test('atomic_edit performs lightweight exact replacement outside workspace', asy
       false
     )
     assert.equal(
-      systemTools.atomic_edit.isConcurrencySafe?.({
+      systemTools.edit.isConcurrencySafe?.({
         path: targetPath,
         oldText: 'beta',
         newText: 'gamma',
@@ -1169,7 +1175,7 @@ test('atomic_edit performs lightweight exact replacement outside workspace', asy
       false
     )
 
-    const result = (await systemTools.atomic_edit.execute(parsed.data, {
+    const result = (await systemTools.edit.execute(parsed.data, {
       abortSignal: new AbortController().signal,
       system: {
         getOverview: () => ({
@@ -1201,7 +1207,7 @@ test('atomic_edit performs lightweight exact replacement outside workspace', asy
 
 test('command tool accepts explicit output budgets', () => {
   assert.equal(
-    systemTools.run_command.schema.safeParse({
+    systemTools.bash.schema.safeParse({
       command: 'echo ok',
       maxOutputChars: 4000,
     }).success,
@@ -1209,7 +1215,7 @@ test('command tool accepts explicit output budgets', () => {
   )
 
   assert.equal(
-    workspaceExecuteTools.velaros_workspace_run_command.schema.safeParse({
+    workspaceExecuteTools.ws_run_command.schema.safeParse({
       command: 'echo ok',
       maxOutputChars: 4000,
     }).success,
@@ -1219,7 +1225,7 @@ test('command tool accepts explicit output budgets', () => {
 
 test('command tool only becomes concurrency-safe with explicit safe parallel commands', () => {
   assert.equal(
-    workspaceExecuteTools.velaros_workspace_run_command.schema.safeParse({
+    workspaceExecuteTools.ws_run_command.schema.safeParse({
       command: 'echo ok',
       parallel: true,
     }).success,
@@ -1227,20 +1233,20 @@ test('command tool only becomes concurrency-safe with explicit safe parallel com
   )
 
   assert.equal(
-    workspaceExecuteTools.velaros_workspace_run_command.isConcurrencySafe?.({
+    workspaceExecuteTools.ws_run_command.isConcurrencySafe?.({
       command: 'echo ok',
     }),
     false
   )
   assert.equal(
-    workspaceExecuteTools.velaros_workspace_run_command.isConcurrencySafe?.({
+    workspaceExecuteTools.ws_run_command.isConcurrencySafe?.({
       command: 'echo ok',
       parallel: true,
     }),
     true
   )
   assert.equal(
-    workspaceExecuteTools.velaros_workspace_run_command.isConcurrencySafe?.({
+    workspaceExecuteTools.ws_run_command.isConcurrencySafe?.({
       command: 'npm run dev',
       parallel: true,
     }),
@@ -1248,9 +1254,9 @@ test('command tool only becomes concurrency-safe with explicit safe parallel com
   )
 })
 
-test('registered velaros_workspace_list_files accepts glob path searches with maxDepth', () => {
+test('registered ws_list_files accepts glob path searches with maxDepth', () => {
   assert.equal(
-    workspaceInspectTools.velaros_workspace_list_files.schema.safeParse({
+    workspaceInspectTools.ws_list_files.schema.safeParse({
       glob: '**/*.spec.ts',
       limit: 20,
       maxDepth: 6,
@@ -1258,7 +1264,7 @@ test('registered velaros_workspace_list_files accepts glob path searches with ma
     true
   )
   assert.equal(
-    workspaceInspectTools.velaros_workspace_list_files.schema.safeParse({
+    workspaceInspectTools.ws_list_files.schema.safeParse({
       limit: 20,
       maxDepth: 6,
       view: 'tree',
@@ -1267,10 +1273,10 @@ test('registered velaros_workspace_list_files accepts glob path searches with ma
   )
 })
 
-test('workspace_roots auto-enables workspace categories after entering a project root', async () => {
+test('workspace_roots list does not switch roots or auto-enable workspace categories', async () => {
   const enabledCategoryRequests: string[][] = []
   const result = await systemTools.workspace_roots.execute(
-    { action: 'switch', path: '/repo' },
+    { action: 'list' },
     {
       abortSignal: new AbortController().signal,
       hasWorkspaceRoot: () => true,
@@ -1281,14 +1287,9 @@ test('workspace_roots auto-enables workspace categories after entering a project
         },
       },
       workspace: {
-        prepareWorkspaceSwitch: async () => ({
-          approved: true,
-          rootPath: '/repo',
-          switched: true,
-          alreadyAuthorized: true,
-          rejectionMessage: null,
-          message: 'ok',
-        }),
+        prepareWorkspaceSwitch: async () => {
+          throw new Error('workspace_roots(list) must not switch roots')
+        },
       },
       system: {
         listWorkspaceRoots: () => [{ path: '/repo', active: true, source: 'project' }],
@@ -1299,11 +1300,7 @@ test('workspace_roots auto-enables workspace categories after entering a project
     } as any
   )
 
-  assert.deepEqual(enabledCategoryRequests, [
-    ['workspace-inspect', 'workspace-edit', 'workspace-execute'],
-  ])
-  assert.deepEqual(
-    (result as { autoEnabledWorkspaceCategories?: string[] }).autoEnabledWorkspaceCategories,
-    ['workspace-inspect', 'workspace-edit', 'workspace-execute']
-  )
+  assert.deepEqual(enabledCategoryRequests, [])
+  assert.equal((result as { action?: string }).action, 'list')
+  assert.equal((result as { activeRoot?: string }).activeRoot, '/repo')
 })

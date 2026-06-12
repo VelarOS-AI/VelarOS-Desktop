@@ -1,16 +1,18 @@
-import type { SystemLocalAttachmentFileResult } from '@velaros/core/types'
 import { Result } from '@velaros/core/result'
+import type { SystemLocalAttachmentFileResult } from '@velaros/core/types'
+
+import type { WorkbenchProjectContextIndex } from '@/features/workbench/models/project/workbenchProjectContextIndex'
 import type { WorkbenchLightEditorTab } from '@/features/workbench/types/workbenchTypes'
 
 export const LIGHT_EDITOR_SESSION_ID = 'light-window'
 export const LIGHT_EDITOR_MAX_CHARS = 300_000
 
-export const EMPTY_LIGHT_EDITOR_PROJECT_CONTEXT_INDEX = {
+export const EMPTY_LIGHT_EDITOR_PROJECT_CONTEXT_INDEX: WorkbenchProjectContextIndex = {
   files: [],
   symbols: [],
   loadedDirectoryCount: 0,
   indexedFileCount: 0,
-} as const
+}
 
 export function fileNameFromPath(path: string): string {
   return path.split(/[\\/]/).findLast((value) => !!value) ?? path
@@ -35,13 +37,11 @@ export function resolveLightEditorSaveTarget(tab: WorkbenchLightEditorTab): {
   projectRoot: string
   path: string
 } {
-  if (isWorkbenchEmbeddedLightTab(tab)) {
-    return {
+  if (isWorkbenchEmbeddedLightTab(tab)) return {
       mode: 'workbench',
       projectRoot: tab.projectRoot,
       path: tab.path,
     }
-  }
 
   return {
     mode: 'absolute',
@@ -95,14 +95,14 @@ export async function saveLightEditorTab(
       content: string
       expectedModifiedAt?: number
       expectedSize?: number
-    }) => Promise<{ ok: true; data: { size: number; modifiedAt: number } } | { ok: false }>
+    }) => Promise<Result<{ size: number; modifiedAt: number }>>
     writeLocalAttachmentFile: (request: {
       sessionId: string
       path: string
       content: string
       expectedLastModified?: number
       expectedSize?: number
-    }) => Promise<{ ok: true; data: { size: number; lastModified: number } } | { ok: false }>
+    }) => Promise<Result<{ size: number; lastModified: number }>>
   }
 ): Promise<{ size: number; modifiedAt: number }> {
   const target = resolveLightEditorSaveTarget(tab)

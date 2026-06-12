@@ -7,6 +7,7 @@ import {
   ThinkingDepthOrder,
 } from '@velaros/core/constants/team'
 import type { TeamModelMatrix, TeamWorkerType,ThinkingDepth } from '@velaros/core/types'
+
 import type {
   TeamModelConfigImportCardProps,
   TeamModelConfigImportFeedback,

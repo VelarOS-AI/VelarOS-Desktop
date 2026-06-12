@@ -1,10 +1,10 @@
 import {
+  type MouseEvent as ReactMouseEvent,
+  type ReactElement,
   useCallback,
   useEffect,
   useRef,
   useState,
-  type MouseEvent as ReactMouseEvent,
-  type ReactElement,
 } from 'react'
 
 import type { DebugModuleId } from '@hooks/debug/debugPanelStore'

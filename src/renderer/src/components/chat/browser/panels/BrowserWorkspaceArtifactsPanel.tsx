@@ -1,10 +1,11 @@
+import { type ReactElement, useState } from 'react'
+import { ArrowsClockwiseIcon, FolderOpenIcon, PlayIcon, XIcon } from '@phosphor-icons/react'
+
+import type { BrowserWorkspaceArtifactKind, BrowserWorkspaceArtifactListItem } from '@velaros/core/types'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Text } from '@velaros/ui/primitives/display/Text'
-import { ArrowsClockwiseIcon, FolderOpenIcon, PlayIcon, XIcon } from '@phosphor-icons/react'
-import { type ReactElement, useState } from 'react'
 
-import type { BrowserWorkspaceArtifactKind, BrowserWorkspaceArtifactListItem } from '@velaros/core/types'
 import { useBrowserWorkspaceArtifactsPanel } from '@hooks/chat/browser/useBrowserWorkspaceArtifactsPanel'
 import { useMemoizedFn } from '@hooks/generic'
 import { StyleUtils } from '@utils/style/style.utils'

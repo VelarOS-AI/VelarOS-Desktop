@@ -8,8 +8,9 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { cardHasRejectAction } from '../../../renderer/src/utils/chat/userActionCard.utils'
 import type { UserActionCardAction } from '@velaros/core/types'
+
+import { cardHasRejectAction } from '../../../renderer/src/utils/chat/userActionCard.utils'
 
 function entry(kind: UserActionCardAction['kind']): { action: UserActionCardAction; key: string } {
   return {

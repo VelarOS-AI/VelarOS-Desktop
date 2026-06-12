@@ -8,7 +8,7 @@ export interface GroupedDebugEntry<T> {
 export function groupDebugEntriesByKey<T>(
   entries: T[],
   buildKey: (entry: T) => string
-): GroupedDebugEntry<T>[] {
+): Array<GroupedDebugEntry<T>> {
   const groups = new Map<string, T[]>()
 
   entries.forEach((entry) => {

@@ -10,6 +10,8 @@ import assert from 'node:assert/strict'
 
 import { afterEach, beforeEach, test } from 'bun:test'
 
+import type { AgentProviderRuntimeConfig, ChatConfig } from '@velaros/core/types'
+
 import {
   buildAvailableProviderModelOptions,
   buildComposerModelOptions,
@@ -19,7 +21,6 @@ import {
   getProviderValidationSignature,
   rememberProviderValidation,
 } from '../../../renderer/src/utils/model/providerValidation.utils'
-import type { AgentProviderRuntimeConfig, ChatConfig } from '@velaros/core/types'
 
 const fakeStorage = new Map<string, string>()
 const fakeLocalStorage = {

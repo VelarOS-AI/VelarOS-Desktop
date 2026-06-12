@@ -1,11 +1,12 @@
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
-import { type KeyboardEvent, useCallback, useRef, useState, type ReactElement } from 'react'
+import { type KeyboardEvent, type ReactElement,useCallback, useRef, useState } from 'react'
 import { PaperPlaneRightIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type { ChatMessage } from '@velaros/core/types'
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
+
 import type { ChatWorkerThread } from '@hooks/chat'
 import { useAutoResize } from '@hooks/ui/useAutoResize'
 import {

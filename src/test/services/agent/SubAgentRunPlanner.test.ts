@@ -35,4 +35,7 @@ test('suggestSubAgentType maps common intents', () => {
   assert.equal(suggestSubAgentType('edit the login handler'), 'edit')
   assert.equal(suggestSubAgentType('explore the auth directory'), 'explore')
   assert.equal(suggestSubAgentType('open browser and click submit'), 'browser')
+  assert.equal(suggestSubAgentType('create a PowerPoint deck and export office artifacts'), 'office')
+  assert.equal(suggestSubAgentType('generate and run a reusable browser recipe'), 'recipe')
+  assert.equal(suggestSubAgentType('search and consolidate durable memories'), 'memory')
 })

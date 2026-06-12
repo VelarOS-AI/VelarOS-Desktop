@@ -13,7 +13,10 @@ import { test } from 'bun:test'
 
 import { createWorkspace, type WorkspaceKernel } from '@velaros/workspace'
 
-import { workspaceInspectTools } from '../../../main/tools/collections/workspace/Collection'
+import {
+  codeIntelligenceWorkspaceTools,
+  workspaceInspectTools,
+} from '../../../main/tools/collections/workspace/Collection'
 import type { ToolContext } from '../../../main/tools/ToolTypes'
 
 function createToolContext(
@@ -103,7 +106,7 @@ test('workspace search converts missing command requirements into install sugges
       }),
     })
 
-    const result = (await workspaceInspectTools.velaros_workspace_search.execute(
+    const result = (await workspaceInspectTools.ws_search.execute(
       { query: 'needle' },
       ctx
     )) as { systemToolSuggestion?: { command: string; installCommand: string } }
@@ -169,32 +172,45 @@ test('language navigation tools auto-activate JS/TS and Python built-in services
     const kernel = await createWorkspace({ root })
     const ctx = createToolContext(root, kernel)
 
-    const symbols = (await workspaceInspectTools.find_symbols.execute(
-      { path: 'src', query: 'Button', exact: true, exportedOnly: true, limit: 20 },
+    const codeGraph = codeIntelligenceWorkspaceTools.code_graph
+
+    const symbols = (await codeGraph.execute(
+      {
+        action: 'find_symbols',
+        path: 'src',
+        query: 'Button',
+        exact: true,
+        exportedOnly: true,
+        limit: 20,
+      },
       ctx
-    )) as { symbols: Array<{ path: string; name: string; exported: boolean }> }
+    )) as {
+      source: 'language-service'
+      symbols: Array<{ path: string; name: string; exported: boolean }>
+    }
+    assert.equal(symbols.source, 'language-service')
     assert.deepEqual(
       symbols.symbols.map((symbol) => [symbol.path, symbol.name, symbol.exported]),
       [['src/Button.tsx', 'Button', true]]
     )
 
-    const exportsResult = (await workspaceInspectTools.list_exports.execute(
-      { path: 'src/Button.tsx', limit: 20 },
+    const exportsResult = (await codeGraph.execute(
+      { action: 'list_exports', path: 'src/Button.tsx', limit: 20 },
       ctx
     )) as { exports: Array<{ name: string }> }
     assert.ok(exportsResult.exports.some((record) => record.name === 'ButtonProps'))
     assert.ok(exportsResult.exports.some((record) => record.name === 'Button'))
     assert.ok(exportsResult.exports.some((record) => record.name === 'helper'))
 
-    const imports = (await workspaceInspectTools.find_imports.execute(
-      { path: 'src/App.tsx', limit: 20 },
+    const imports = (await codeGraph.execute(
+      { action: 'find_imports', path: 'src/App.tsx', limit: 20 },
       ctx
     )) as { imports: Array<{ specifier: string; importedNames: string[] }> }
     assert.equal(imports.imports[0]?.specifier, './Button')
     assert.ok(imports.imports[0]?.importedNames.includes('Button'))
 
-    const importers = (await workspaceInspectTools.find_importers.execute(
-      { targetPath: 'src/Button.tsx', path: 'src', limit: 20 },
+    const importers = (await codeGraph.execute(
+      { action: 'find_importers', targetPath: 'src/Button.tsx', path: 'src', limit: 20 },
       ctx
     )) as { importers: Array<{ path: string; resolvedPath?: LooseOptional<string> }> }
     assert.ok(
@@ -203,16 +219,23 @@ test('language navigation tools auto-activate JS/TS and Python built-in services
       )
     )
 
-    const impact = (await workspaceInspectTools.analyze_symbol_impact.execute(
-      { symbol: 'Button', path: 'src', limit: 20 },
+    const impact = (await codeGraph.execute(
+      { action: 'analyze_symbol_impact', symbol: 'Button', path: 'src', limit: 20 },
       ctx
     )) as { definitionCount: number; referenceCount: number; importerCount: number }
     assert.equal(impact.definitionCount, 1)
     assert.ok(impact.referenceCount >= 3)
     assert.ok(impact.importerCount >= 1)
 
-    const pythonSymbols = (await workspaceInspectTools.find_symbols.execute(
-      { path: 'src', query: 'PyService', exact: true, language: 'python', limit: 20 },
+    const pythonSymbols = (await codeGraph.execute(
+      {
+        action: 'find_symbols',
+        path: 'src',
+        query: 'PyService',
+        exact: true,
+        language: 'python',
+        limit: 20,
+      },
       ctx
     )) as {
       services: Array<{ id: string }>
@@ -227,8 +250,8 @@ test('language navigation tools auto-activate JS/TS and Python built-in services
       [['src/service.py', 'PyService', 'python']]
     )
 
-    const pythonExports = (await workspaceInspectTools.list_exports.execute(
-      { path: 'src/service.py', language: 'python', limit: 20 },
+    const pythonExports = (await codeGraph.execute(
+      { action: 'list_exports', path: 'src/service.py', language: 'python', limit: 20 },
       ctx
     )) as { exports: Array<{ name: string; language: string }> }
     assert.ok(
@@ -242,8 +265,14 @@ test('language navigation tools auto-activate JS/TS and Python built-in services
       )
     )
 
-    const pythonImporters = (await workspaceInspectTools.find_importers.execute(
-      { targetPath: 'src/service.py', path: 'src', language: 'python', limit: 20 },
+    const pythonImporters = (await codeGraph.execute(
+      {
+        action: 'find_importers',
+        targetPath: 'src/service.py',
+        path: 'src',
+        language: 'python',
+        limit: 20,
+      },
       ctx
     )) as { importers: Array<{ path: string; resolvedPath?: LooseOptional<string> }> }
     assert.ok(
@@ -252,8 +281,8 @@ test('language navigation tools auto-activate JS/TS and Python built-in services
       )
     )
 
-    const mixedSymbols = (await workspaceInspectTools.find_symbols.execute(
-      { path: 'src', query: 'Service', limit: 20 },
+    const mixedSymbols = (await codeGraph.execute(
+      { action: 'find_symbols', path: 'src', query: 'Service', limit: 20 },
       ctx
     )) as { services: Array<{ id: string }>; symbols: Array<{ language: string }> }
     assert.deepEqual(mixedSymbols.services.map((service) => service.id).sort(), ['jsts', 'python'])

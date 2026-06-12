@@ -45,6 +45,10 @@ function createService() {
   return new WorkspaceSnapshotService(new GitShadowSnapshotEngine(runGit))
 }
 
+function createFakeService(gitEngine: Record<string, unknown>) {
+  return new WorkspaceSnapshotService(gitEngine as any)
+}
+
 async function withRepo(fn: (root: string) => Promise<void>): Promise<void> {
   const root = await mkdtemp(join(tmpdir(), 'vela-snap-svc-'))
   try {
@@ -115,4 +119,61 @@ test('WorkspaceSnapshotService 空快照还原为 no-op', async () => {
   const result = await service.restore({ snapshot: { roots: [] } })
   assert.equal(result.restored, false)
   assert.equal(result.restoredRoots, 0)
+})
+
+test('WorkspaceSnapshotService reports restore failures per root', async () => {
+  await withRepo(async (rootA) => {
+    await withRepo(async (rootB) => {
+      await writeFile(join(rootA, 'a.txt'), 'A')
+      await writeFile(join(rootB, 'b.txt'), 'B')
+      const service = createService()
+      const snapshot = await service.capture({
+        roots: [rootA, rootB],
+        sessionId: 's1',
+        checkpointId: 'cp1',
+      })
+
+      await writeFile(join(rootA, 'a.txt'), 'A2')
+      await writeFile(join(rootB, 'b.txt'), 'B2')
+      const brokenSnapshot = {
+        roots: snapshot.roots.map((entry) =>
+          entry.root === rootB ? { ...entry, commitId: 'missing-shadow-commit' } : entry
+        ),
+      }
+
+      const result = await service.restore({ snapshot: brokenSnapshot })
+
+      assert.equal(result.restored, true)
+      assert.equal(result.restoredRoots, 1)
+      assert.equal((result as any).failedRoots.length, 1)
+      assert.equal((result as any).failedRoots[0].root, rootB)
+      assert.equal((result as any).failedRoots[0].commitId, 'missing-shadow-commit')
+      assert.equal(await readFile(join(rootA, 'a.txt'), 'utf8'), 'A')
+      assert.equal(await readFile(join(rootB, 'b.txt'), 'utf8'), 'B2')
+    })
+  })
+})
+
+test('WorkspaceSnapshotService captures supported roots concurrently', async () => {
+  let activeCaptures = 0
+  let maxActiveCaptures = 0
+  const service = createFakeService({
+    isAvailable: async () => true,
+    capture: async (input: { root: string }) => {
+      activeCaptures += 1
+      maxActiveCaptures = Math.max(maxActiveCaptures, activeCaptures)
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      activeCaptures -= 1
+      return { commitId: `commit:${input.root}` }
+    },
+  })
+
+  const snapshot = await service.capture({
+    roots: ['root-a', 'root-b', 'root-c'],
+    sessionId: 's1',
+    checkpointId: 'cp1',
+  })
+
+  assert.equal(snapshot.roots.length, 3)
+  assert.ok(maxActiveCaptures > 1)
 })

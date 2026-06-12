@@ -228,7 +228,7 @@ const ROOT_SCRIPT_METADATA = {
   'test:packages': {
     category: CATEGORY_LABELS.test,
     audience: AUDIENCE_LABELS.internal,
-    summary: '内部命令（经 scripts:run / 控制台调用）：委托各发布型 package 自己的 test 脚本（先 build 再 node:test，测的是 dist 发布产物）。',
+    summary: '内部命令（经 scripts:run / 控制台调用）：先构建共享 dist 依赖，再委托各发布型 package 自己的 test 脚本验证发布产物。',
   },
   'test:eval:mock': {
     category: CATEGORY_LABELS.test,

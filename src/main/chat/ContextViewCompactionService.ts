@@ -13,12 +13,6 @@ import {
   type SemanticSummaryResult,
   summarizeOlderHistoryWithTitle,
 } from '@velaros/agent-runtime'
-import {
-  ContextUsageManualCompactionPercent,
-  type EstimateContextUsageOptions,
-} from '@velaros/core/utils/contextUsage'
-import { AgentModelResolver } from '@velaros/model-runtime'
-
 import { AppError } from '@velaros/core/error'
 import type {
   ChatCompactContextRequest,
@@ -29,6 +23,11 @@ import type {
   ChatSessionContextView,
   DebugModelMessage,
 } from '@velaros/core/types'
+import {
+  ContextUsageManualCompactionPercent,
+  type EstimateContextUsageOptions,
+} from '@velaros/core/utils/contextUsage'
+import { AgentModelResolver } from '@velaros/model-runtime'
 
 import type { ConfigService } from '../config/Service'
 
@@ -166,7 +165,7 @@ class ContextViewCompactionService {
    * - `below-threshold`：manual 且用量 ≤ minPercent
    * - `no-reduction`：compact 后 token 未下降
    */
-  async compact(request: ChatCompactContextRequest): Promise<ChatCompactContextResponse> {
+  public async compact(request: ChatCompactContextRequest): Promise<ChatCompactContextResponse> {
     const chatConfig = this.configService.chatConfig
     const model = request.model?.trim() || chatConfig.model
     const systemPrompt = request.systemPromptAppend ?? chatConfig.systemPromptAppend

@@ -8,11 +8,7 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import {
-  PromptRegistry,
-  PromptStateBuilder,
-  ToolCategoryDefinitions,
-} from '@velaros/agent-runtime'
+import { PromptRegistry, PromptStateBuilder, ToolCategoryDefinitions } from '@velaros/agent-runtime'
 
 function createToolCategoryOverview(
   categoryId: keyof typeof ToolCategoryDefinitions,
@@ -37,6 +33,7 @@ const fakeWorkspaceAgentSignals = {
   consumeHintsForAgentTurn: () => ({
     workspaceFilesystemTouchHint: null,
     workspaceActiveEditorHint: null,
+    workspaceCollaborationHint: null,
   }),
 } as unknown as ConstructorParameters<typeof PromptStateBuilder>[0]
 
@@ -50,25 +47,19 @@ test('PromptStateBuilder filters prompts through exposed tools and keeps tiny mi
       workflowType: 'chat',
       allowedTools: ['tool_map', 'tool_reflect'],
     },
-      toolContext: {
-        locale: 'zh-CN',
-        sessionId: 'session-test',
-        browserControlMode: 'code-first',
-        getEnabledToolCategories: () => ['general', 'memory'],
+    toolContext: {
+      locale: 'zh-CN',
+      sessionId: 'session-test',
+      browserControlMode: 'code-first',
+      getEnabledToolCategories: () => ['general', 'memory'],
       listToolCategories: (scope: string) =>
         scope === 'enabled'
           ? [
-              createToolCategoryOverview('general', [
-                'tool_map',
-                'tool_reflect',
-              ]),
+              createToolCategoryOverview('general', ['tool_map', 'tool_reflect']),
               createToolCategoryOverview('memory', ['search_memories', 'save_memory']),
             ]
           : [
-              createToolCategoryOverview('general', [
-                'tool_map',
-                'tool_reflect',
-              ]),
+              createToolCategoryOverview('general', ['tool_map', 'tool_reflect']),
               createToolCategoryOverview('memory', ['search_memories', 'save_memory']),
             ],
       isBrowserModeActive: () => false,
@@ -88,7 +79,7 @@ test('PromptStateBuilder filters prompts through exposed tools and keeps tiny mi
       system: {
         getOverview: () => ({
           activeWorkspaceRoot: null,
-workspaceRoots: [],
+          workspaceRoots: [],
         }),
         canRefreshShellEnvironment: () => true,
         canStartBackgroundCommands: () => true,
@@ -164,7 +155,7 @@ test('PromptStateBuilder reuses prepared tool categories when building runtime p
       system: {
         getOverview: () => ({
           activeWorkspaceRoot: null,
-workspaceRoots: [],
+          workspaceRoots: [],
         }),
         canRefreshShellEnvironment: () => true,
         canStartBackgroundCommands: () => true,
@@ -254,7 +245,7 @@ test('PromptStateBuilder avoids filtering enabled categories when every tool is 
       system: {
         getOverview: () => ({
           activeWorkspaceRoot: null,
-workspaceRoots: [],
+          workspaceRoots: [],
         }),
         canRefreshShellEnvironment: () => true,
         canStartBackgroundCommands: () => true,
@@ -294,23 +285,120 @@ workspaceRoots: [],
   assert.ok(composition.dynamicParts.find((part) => part.id === 'runtime.tool-capability-map'))
 })
 
+test('PromptStateBuilder injects consumed browser user activity into runtime prompt', async () => {
+  const builder = new PromptStateBuilder(fakeWorkspaceAgentSignals)
+  let consumed = false
+
+  const result = await builder.build({
+    messages: [],
+    roleResolution: {
+      id: 'chat',
+      label: 'Chat',
+      workflowType: 'chat',
+      allowedTools: ['enter_browser_site', 'browser_act'],
+    },
+    toolContext: {
+      locale: 'zh-CN',
+      sessionId: 'session-test',
+      browserControlMode: 'code-first',
+      getEnabledToolCategories: () => ['browser'],
+      listToolCategories: () => [createToolCategoryOverview('browser', ['enter_browser_site'])],
+      isBrowserModeActive: () => true,
+      codingSession: {
+        getSnapshot: () => ({
+          latestVerificationStatus: null,
+          modifiedPaths: [],
+          reminderIssuedForCurrentEdits: false,
+        }),
+        hasToolCategoryAccess: () => true,
+        hasPromptFeatureAccess: () => true,
+        isMemoryAutonomyEnabled: () => true,
+        getEnabledPromptFeatures: () => ['browser'],
+        getEnabledToolCategories: () => ['browser'],
+        getToolSurfaceProfile: () => 'guided',
+        getRunProfile: () => 'balanced',
+      },
+      system: {
+        getOverview: () => ({
+          activeWorkspaceRoot: null,
+          workspaceRoots: [],
+        }),
+        canRefreshShellEnvironment: () => true,
+        canStartBackgroundCommands: () => true,
+      },
+      browser: {
+        getContext: () => ({
+          url: 'https://example.com/checkout',
+          workspaceRoot: '/tmp/browser-workspace',
+        }),
+        consumeUserActivitySummary: () => {
+          consumed = true
+          return {
+            startedAt: 10,
+            endedAt: 20,
+            itemCount: 1,
+            items: [
+              {
+                kind: 'click',
+                url: 'https://example.com/checkout',
+                occurredAt: 20,
+              },
+            ],
+            text: '用户在浏览器中点击页面（https://example.com/checkout）。',
+          }
+        },
+        listFiles: async () => [],
+      },
+      execution: {
+        getCurrentPlan: () => [],
+        getCurrentExecutionAdvice: () => null,
+      },
+      activeContext: {
+        listActiveContextArtifacts: async () => [],
+        assessActiveContextGovernance: async () => ({
+          sessionId: 'session-test',
+          generatedAt: 0,
+          activeCount: 0,
+          completedCount: 0,
+          archivedCount: 0,
+          maxActiveArtifacts: 0,
+          suggestions: [],
+          summary: null,
+        }),
+      },
+    } as any,
+  })
+
+  const composition = new PromptRegistry(result.segments).compose()
+  const browserActivitySegment = composition.dynamicParts.find(
+    (part) => part.id === 'runtime.browser-user-activity'
+  )
+
+  assert.equal(consumed, true)
+  assert.match(browserActivitySegment?.text ?? '', /用户在浏览器中点击页面/)
+  assert.match(browserActivitySegment?.text ?? '', /不要基于旧 DOM\/截图继续操作/)
+})
+
 test('PromptStateBuilder derives enabled tool names without flatMap materialization', async () => {
   const builder = new PromptStateBuilder(fakeWorkspaceAgentSignals)
-  const originalFilter =
-    (builder as unknown as {
+  const originalFilter = (
+    builder as unknown as {
       filterToolCategoryOverviewsByAllowedTools: (
         categories: unknown[],
         allowedToolNames: ReadonlySet<string>
       ) => unknown[]
-    }).filterToolCategoryOverviewsByAllowedTools
+    }
+  ).filterToolCategoryOverviewsByAllowedTools
   let flatMapCalls = 0
 
-  ;(builder as unknown as {
-    filterToolCategoryOverviewsByAllowedTools: (
-      categories: unknown[],
-      allowedToolNames: ReadonlySet<string>
-    ) => unknown[]
-  }).filterToolCategoryOverviewsByAllowedTools = function countedFilter(
+  ;(
+    builder as unknown as {
+      filterToolCategoryOverviewsByAllowedTools: (
+        categories: unknown[],
+        allowedToolNames: ReadonlySet<string>
+      ) => unknown[]
+    }
+  ).filterToolCategoryOverviewsByAllowedTools = function countedFilter(
     categories,
     allowedToolNames
   ) {
@@ -359,7 +447,7 @@ test('PromptStateBuilder derives enabled tool names without flatMap materializat
         system: {
           getOverview: () => ({
             activeWorkspaceRoot: null,
-workspaceRoots: [],
+            workspaceRoots: [],
           }),
           canRefreshShellEnvironment: () => true,
           canStartBackgroundCommands: () => true,
@@ -396,9 +484,11 @@ workspaceRoots: [],
     const composition = new PromptRegistry(result.segments).compose()
     assert.ok(composition.dynamicParts.find((part) => part.id === 'runtime.tool-capability-map'))
   } finally {
-    ;(builder as unknown as {
-      filterToolCategoryOverviewsByAllowedTools: typeof originalFilter
-    }).filterToolCategoryOverviewsByAllowedTools = originalFilter
+    ;(
+      builder as unknown as {
+        filterToolCategoryOverviewsByAllowedTools: typeof originalFilter
+      }
+    ).filterToolCategoryOverviewsByAllowedTools = originalFilter
   }
 
   assert.equal(flatMapCalls, 0)
@@ -450,7 +540,7 @@ test('PromptStateBuilder skips unused requestable tool descriptions', async () =
       system: {
         getOverview: () => ({
           activeWorkspaceRoot: null,
-workspaceRoots: [],
+          workspaceRoots: [],
         }),
         canRefreshShellEnvironment: () => true,
         canStartBackgroundCommands: () => true,
@@ -536,7 +626,7 @@ test('PromptStateBuilder counts requestable tools without filtering tool arrays'
       system: {
         getOverview: () => ({
           activeWorkspaceRoot: null,
-workspaceRoots: [],
+          workspaceRoots: [],
         }),
         canRefreshShellEnvironment: () => true,
         canStartBackgroundCommands: () => true,
@@ -597,7 +687,7 @@ test('PromptStateBuilder treats truncated tool results as recent evidence gaps',
           {
             type: 'tool-result',
             toolCallId: 'tool-2',
-            toolName: 'velaros_workspace_read',
+            toolName: 'ws_read',
             output: {
               type: 'text',
               value: '{"truncated":true,"hasMore":true,"content":"second partial output"}',
@@ -610,7 +700,7 @@ test('PromptStateBuilder treats truncated tool results as recent evidence gaps',
       id: 'coder',
       label: 'Coder',
       workflowType: 'coding-task',
-      allowedTools: ['tool_map', 'run_command', 'velaros_workspace_read'],
+      allowedTools: ['tool_map', 'run_command', 'ws_read'],
     },
     toolContext: {
       locale: 'zh-CN',
@@ -621,11 +711,11 @@ test('PromptStateBuilder treats truncated tool results as recent evidence gaps',
         scope === 'enabled'
           ? [
               createToolCategoryOverview('general', ['tool_map', 'run_command']),
-              createToolCategoryOverview('workspace-inspect', ['velaros_workspace_read']),
+              createToolCategoryOverview('workspace-inspect', ['ws_read']),
             ]
           : [
               createToolCategoryOverview('general', ['tool_map', 'run_command']),
-              createToolCategoryOverview('workspace-inspect', ['velaros_workspace_read']),
+              createToolCategoryOverview('workspace-inspect', ['ws_read']),
             ],
       isBrowserModeActive: () => false,
       codingSession: {

@@ -63,6 +63,14 @@ export interface ToolCodingSessionApi {
   ) => void
   /** 如果模型重复调用同一工具，返回可直接提示模型的提醒文案。 */
   getRedundantToolCallMessage: (toolName: string, args: Record<string, any>) => Nullable<string>
+  /** 记录本会话向用户展示过一张确认卡。 */
+  recordConfirmationCard?: () => void
+  /** 记住本会话已由用户批准的风险 scope。 */
+  grantConfirmedRiskScope?: (scope: string, reason?: string) => string[]
+  /** 检查某个风险 scope 是否已在本会话内由用户批准。 */
+  hasConfirmedRiskScope?: (scope: string) => boolean
+  /** 列出本会话已批准的风险 scope。 */
+  getConfirmedRiskScopes?: () => string[]
   /** 运行时提醒调度器（声明式 producer）；调用方应配合 finalizeReminderConsumeResult 同步 tracker 标记。 */
   getReminderScheduler: () => RuntimeReminderScheduler
   /** 组装一次 producer 评估所需的输入；可选传入自动验证模式供 remind 类 producer 使用。 */

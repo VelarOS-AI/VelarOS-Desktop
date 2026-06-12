@@ -24,9 +24,7 @@ export function readStableDebugTraceSnapshot<T>(
     cache.current &&
     cache.current.sessionId === normalizedSessionId &&
     cache.current.storeRevision === storeRevision
-  ) {
-    return cache.current.snapshot
-  }
+  ) return cache.current.snapshot
 
   const snapshot = readEntries(normalizedSessionId || undefined)
   cache.current = {

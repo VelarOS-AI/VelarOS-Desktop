@@ -5,7 +5,6 @@ import {
   createContextPayloadRef,
   createContextUserTextRef,
 } from '@velaros/agent-runtime'
-
 import { AppError } from '@velaros/core/error'
 import type {
   ChatSessionWorkspacePayloadSnapshot,
@@ -196,19 +195,14 @@ class ChatContextPayloadStoreAdapter implements ContextPayloadStore {
     const snapshot = await this.payloadStore.loadSessionPayloads(sessionId)
     const payloadRef = createContextUserTextRef(sessionId, hash)
     const direct = snapshot.userMessages[payloadRef]
-    if (direct) {
-      return this.toContextUserTextRecord(sessionId, payloadRef, hash, direct)
-    }
+    if (direct) return this.toContextUserTextRecord(sessionId, payloadRef, hash, direct)
 
     for (const [key, message] of Object.entries(snapshot.userMessages)) {
-      if (key.includes(hash)) {
-        return this.toContextUserTextRecord(sessionId, key, hash, message)
-      }
+      if (key.includes(hash)) return this.toContextUserTextRecord(sessionId, key, hash, message)
     }
 
     const toolPayload = this.findStoredPayloadByHash(snapshot, hash)
-    if (toolPayload?.payload.toolName === '__context_user_text__') {
-      return {
+    if (toolPayload?.payload.toolName === '__context_user_text__') return {
         sessionId,
         hash,
         payloadRef: toolPayload.payload.payloadRef || toolPayload.key,
@@ -217,7 +211,6 @@ class ChatContextPayloadStoreAdapter implements ContextPayloadStore {
         chars: toolPayload.payload.serializedResult.length,
         createdAt: 0,
       }
-    }
 
     return null
   }

@@ -2,8 +2,8 @@ import { memo, type ReactElement,useEffect, useState } from 'react'
 import { CheckIcon, CopyIcon } from '@phosphor-icons/react'
 import { useDebounceFn, useLockFn } from 'ahooks'
 
-import { IconButton, type IconButtonProps } from '@velaros/ui/primitives/buttons/IconButton'
 import { cn } from '@velaros/ui/lib/cn'
+import { IconButton, type IconButtonProps } from '@velaros/ui/primitives/buttons/IconButton'
 
 export interface CopyButtonProps extends Omit<
   IconButtonProps,

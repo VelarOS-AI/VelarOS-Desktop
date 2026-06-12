@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 
 import type { ChatStreamSnapshot } from '@velaros/core/types'
+
 import { getChatStreamConsumer } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type { ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import { useMonotonicAsyncRequest } from '@hooks/generic'

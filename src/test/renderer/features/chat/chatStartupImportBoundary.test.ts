@@ -255,9 +255,9 @@ test('ChatConversationPane keeps optional worker and plan dock renders lazy', ()
   assert.match(source, /import\(['"]@components\/debug\/toolRenders\/plan\/PlanToolRender['"]\)/u)
 })
 
-test('ChatBrowserWindowSurface keeps browser-only panes out of the plain transcript path', () => {
+test('ChatBrowserStageSurface keeps browser-only panes out of the plain transcript path', () => {
   const source = readFileSync(
-    resolve(RendererDir, 'features/chat/surfaces/ChatBrowserWindowSurface.tsx'),
+    resolve(RendererDir, 'features/chat/surfaces/ChatBrowserStageSurface.tsx'),
     'utf8'
   )
 

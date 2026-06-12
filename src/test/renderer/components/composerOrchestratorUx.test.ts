@@ -1,7 +1,7 @@
 /**
  * @test-meta
  * title: 编排模式 Composer UX
- * summary: 验证编排菜单项使用 FlowArrow 图标、实验样式与气泡说明，hint 不含重复实验前缀
+ * summary: 验证编排模式不再占用添加菜单入口，激活状态仍以 FunctionBar 芯片展示。
  * area: renderer
  */
 import assert from 'node:assert/strict'
@@ -12,10 +12,6 @@ import { fileURLToPath } from 'node:url'
 import { test } from 'bun:test'
 
 const TestDir = dirname(fileURLToPath(import.meta.url))
-const ComposerAddMenuSubmenuSectionsPath = resolve(
-  TestDir,
-  '../../../renderer/src/components/chat/composer/addMenu/ComposerAddMenuSubmenuSections.tsx'
-)
 const ComposerAddMenuPrimaryPanelPath = resolve(
   TestDir,
   '../../../renderer/src/components/chat/composer/addMenu/ComposerAddMenuPrimaryPanel.tsx'
@@ -24,41 +20,25 @@ const ComposerActiveChipsBarPath = resolve(
   TestDir,
   '../../../renderer/src/components/chat/composer/ComposerActiveChipsBar.tsx'
 )
-const ComposerPrimaryPanelOrderPath = resolve(
-  TestDir,
-  '../../../renderer/src/components/chat/composer/composerPrimaryPanelOrder.ts'
-)
 const ZhCnMessagesPath = resolve(TestDir, '../../../renderer/src/i18n/messages/zh-CN.ts')
 const EnUsMessagesPath = resolve(TestDir, '../../../renderer/src/i18n/messages/en-US.ts')
 
-test('experimental submenu trigger lives in primary panel instead of orchestrator switch row', () => {
+test('orchestrator no longer has an add-menu experimental trigger', async () => {
+  const {
+    COMPOSER_FUNCTION_BAR_CHIP_ORDER,
+    COMPOSER_PRIMARY_PANEL_SLOT_ORDER,
+  } = await import('../../../renderer/src/components/chat/composer/composerPrimaryPanelOrder')
   const primaryPanel = readFileSync(ComposerAddMenuPrimaryPanelPath, 'utf8')
-  const panelOrder = readFileSync(ComposerPrimaryPanelOrderPath, 'utf8')
 
-  assert.match(primaryPanel, /case 'experimental':[\s\S]*?getSubmenuTriggerProps<HTMLButtonElement>\('experimental'/u)
+  assert.deepEqual(COMPOSER_PRIMARY_PANEL_SLOT_ORDER, [
+    'quick-prompts',
+    'attachments',
+    'skills',
+  ])
+  assert.equal(COMPOSER_FUNCTION_BAR_CHIP_ORDER.includes('experimental'), true)
+  assert.doesNotMatch(primaryPanel, /case 'experimental':/u)
+  assert.doesNotMatch(primaryPanel, /getSubmenuTriggerProps<HTMLButtonElement>\('experimental'/u)
   assert.doesNotMatch(primaryPanel, /case 'orchestrator':/u)
-  assert.match(panelOrder, /'experimental'/u)
-  assert.doesNotMatch(panelOrder, /'orchestrator'/u)
-})
-
-test('experimental submenu trigger disables outside expanded run profile', () => {
-  const primaryPanel = readFileSync(ComposerAddMenuPrimaryPanelPath, 'utf8')
-
-  assert.match(primaryPanel, /disabled=\{disabled \|\| !canUseExperimentalFeatures\}/u)
-  assert.match(primaryPanel, /composerExperimentalExpandedOnly/u)
-})
-
-test('orchestrator menu row uses flow arrow icon and experimental styling without badge', () => {
-  const source = readFileSync(ComposerAddMenuSubmenuSectionsPath, 'utf8')
-
-  assert.match(source, /activeSubmenuId === 'experimental'/u)
-  assert.match(source, /ComposerMenuItemIcon icon=\{FlowArrowIcon\} experimental/u)
-  assert.match(
-    source,
-    /data-plugin-id="orchestrator"[\s\S]*?experimentalLabel=\{t\('chat\.composerExperimentalBadge'\)\}/u
-  )
-  assert.match(source, /disabled=\{disabled \|\| !canUseExperimentalFeatures\}/u)
-  assert.doesNotMatch(source, /composerMenuExperimentalBadge/u)
 })
 
 test('orchestrator active chip uses flow arrow icon and experimental tooltip', () => {

@@ -1,4 +1,5 @@
 import { mergeContext, mergeErrorOptions } from './helpers.js';
+const isPresentValue = (value) => value !== null && value !== undefined;
 export class Logger {
     runtime;
     scope;
@@ -59,7 +60,7 @@ export class Logger {
         throw this.runtime.createAssertionError(this.scope, message, mergeErrorOptions(this.context, options));
     }
     ensure(value, message, options = {}) {
-        if (isPresent(value))
+        if (isPresentValue(value))
             return value;
         throw this.runtime.createAssertionError(this.scope, message, mergeErrorOptions(this.context, options));
     }
@@ -95,7 +96,7 @@ function createNoopScopedLog(scope) {
                 throw new Error(message);
         },
         ensure: (value, message) => {
-            if (!isPresent(value))
+            if (!isPresentValue(value))
                 throw new Error(message);
             return value;
         },

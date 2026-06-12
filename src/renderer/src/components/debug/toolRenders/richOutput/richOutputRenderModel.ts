@@ -165,16 +165,23 @@ export function readGitCommits(result: Nullable<Record<string, unknown>>): GitCo
     })
 }
 
-export function getMemoryTitle(toolName: string, t: (key: MessageKey) => string): string {
-  switch (toolName) {
-    case 'browse_memory':
-      return t('chat.richMemoryBrowseTitle')
-    case 'lookup_entity':
-      return t('chat.richMemoryEntityTitle')
-    case 'get_user_profile':
-      return t('chat.richUserProfileTitle')
-    case 'recall_memory':
-    default:
-      return t('chat.richMemoryRecallTitle')
+export function getMemoryTitle(
+  toolName: string,
+  t: (key: MessageKey) => string,
+  mode?: Nullable<string>
+): string {
+  if (toolName === 'search_memories') {
+    switch (mode) {
+      case 'browse':
+        return t('chat.richMemoryBrowseTitle')
+      case 'entity':
+        return t('chat.richMemoryEntityTitle')
+      case 'profile':
+        return t('chat.richUserProfileTitle')
+      default:
+        return t('chat.richMemoryRecallTitle')
+    }
   }
+
+  return t('chat.richMemoryRecallTitle')
 }

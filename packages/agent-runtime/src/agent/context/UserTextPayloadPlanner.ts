@@ -1,14 +1,16 @@
+import { createHash } from 'node:crypto'
+
 import type { ModelMessage } from 'ai'
 
-import { createHash } from 'node:crypto'
 import { isRecord } from '@velaros/core/utils/unknownJsonRecord'
 
+import type { UserTextPayloadReference } from '../history/microCompaction'
+
 import {
-  createContextUserTextRef,
   type ContextPayloadStore,
   type ContextUserTextRecord,
+  createContextUserTextRef,
 } from './ContextPayloadStore'
-import type { UserTextPayloadReference } from '../history/microCompaction'
 
 export type { UserTextPayloadReference }
 

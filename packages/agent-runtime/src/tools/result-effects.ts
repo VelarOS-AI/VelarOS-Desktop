@@ -4,11 +4,9 @@ import { asRecord, readBoolean, readStringScalar } from '@velaros/core/utils/unk
 
 // ─── 工具名集合（原位于前端 chatStreamToolState，迁移至此） ──────────────────
 
-const WorkspaceMutationTools = new Set(['workspace_roots'])
-
 // 会写文件的工作区内核工具。
 //
-// 之前这里硬编码 `velaros_workspace_*` 字符串字面量，工具更名时会与 sanitize / dedupe
+// 之前这里硬编码工作区工具名字面量，工具更名时会与 sanitize / dedupe
 // 各处不同步。现在工作区内核侧通过 `WorkspaceMutationToolNames` 统一暴露，本集合直接
 // 把这些常量纳入，再加上仍走旧路径的项目级 refactor 工具，避免再出现"内核改了名、
 // effects 没跟上"的隐性失效。
@@ -23,6 +21,7 @@ const WorkspaceFileMutationTools = new Set<string>([
 const BrowserContextMutationTools = new Set([
   'enter_browser_site',
   'leave_browser_site',
+  'browser_act',
   'browser_perform_target_action',
   'browser_write_file',
   'browser_write_artifact',
@@ -107,18 +106,18 @@ function extractNoticeFields(result: unknown): {
 /**
  * 根据工具名和（已清理后的）结果计算副作用语义。
  *
- * @param hasSwitchSuggestion workspace_roots 结果中是否有 workspaceSwitchSuggestion
- *        （已被提取，用于判断 workspaceRefresh 逻辑）
  */
 function computeEffects(
   toolName: string,
   cleanResult: unknown,
-  hasSwitchSuggestion: boolean,
   error?: string
 ): StreamToolResultEffects {
   if (error) return {}
 
   const record = asRecord(cleanResult)
+
+  const aggregateBrowserEffects = computeAggregateBrowserEffects(toolName, record)
+  if (aggregateBrowserEffects) return aggregateBrowserEffects
 
   // 浏览器工具
   if (BrowserContextMutationTools.has(toolName)) return { workspaceRefresh: true, browserContextChanged: true }
@@ -139,17 +138,61 @@ function computeEffects(
     return { workspaceRefresh: true, fileChanged: true, changedRoot: toOptional(changedRoot) }
   }
 
-  // workspace_roots
-  if (WorkspaceMutationTools.has(toolName)) {
-    if (hasSwitchSuggestion) return {}
+  return {}
+}
+
+function computeAggregateBrowserEffects(
+  toolName: string,
+  record: Nullable<Record<string, unknown>>
+): Nullable<StreamToolResultEffects> {
+  if (toolName === 'browser_files') {
     if (!record) return {}
-    const action = record['action']
-    const switched = readBoolean(record, 'switched')
-    if ((action === 'add' || action === 'switch') && isFalse(switched)) return {}
-    return action === 'list' ? {} : { workspaceRefresh: true, workspaceMutated: true }
+    if (hasBrowserArtifactWriteSignal(record) || hasBrowserFileWriteSignal(record)) return { workspaceRefresh: true, browserContextChanged: true }
+    return {}
   }
 
-  return {}
+  if (toolName === 'browser_extract') {
+    if (!record) return {}
+    if (hasBrowserArtifactWriteSignal(record)) return { workspaceRefresh: true, browserContextChanged: true }
+    if (isPositiveNumber(record['pagesVisited']) && Number(record['pagesVisited']) > 1) return { browserContextChanged: true }
+    return {}
+  }
+
+  if (toolName === 'browser_recipe') {
+    if (!record) return {}
+    if (hasBrowserArtifactWriteSignal(record) || hasBrowserRecipeRunArtifactSignal(record)) return { workspaceRefresh: true, browserContextChanged: true }
+    if (readBoolean(record, 'dryRun') === false && isPositiveNumber(record['executedStepCount'])) return { browserContextChanged: true }
+    return {}
+  }
+
+  return null
+}
+
+function hasBrowserArtifactWriteSignal(record: Record<string, unknown>): boolean {
+  return (
+    !!asRecord(record['artifact']) ||
+    !!asRecord(record['sourceSnapshot']) ||
+    !!readStringScalar(record['savedRelativePath']) ||
+    !!readStringScalar(record['savedPath'])
+  )
+}
+
+function hasBrowserFileWriteSignal(record: Record<string, unknown>): boolean {
+  return (
+    Object.hasOwn(record, 'created') &&
+    !!readStringScalar(record['path']) &&
+    isPositiveNumber(record['bytes'])
+  )
+}
+
+function hasBrowserRecipeRunArtifactSignal(record: Record<string, unknown>): boolean {
+  const runArtifact = record['runArtifact']
+  const snapshotArtifacts = asRecord(record['snapshotArtifacts'])
+  return (
+    !!asRecord(runArtifact) ||
+    !!asRecord(snapshotArtifacts?.['before']) ||
+    !!asRecord(snapshotArtifacts?.['after'])
+  )
 }
 
 // ─── 导出 ─────────────────────────────────────────────────────────────────────
@@ -177,9 +220,7 @@ export function resolveToolResultMeta(
   const { cleanResult, notices } = extractNoticeFields(result)
 
   // 判断原始结果里是否有 workspaceSwitchSuggestion（影响 effects 计算）
-  const hasSwitchSuggestion = notices.some((n) => n.kind === 'workspace-switch')
-
-  const effects = computeEffects(toolName, cleanResult, hasSwitchSuggestion, error)
+  const effects = computeEffects(toolName, cleanResult, error)
 
   return { cleanResult, effects, notices }
 }

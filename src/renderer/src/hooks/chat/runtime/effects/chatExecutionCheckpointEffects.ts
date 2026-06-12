@@ -1,5 +1,7 @@
+import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type { SystemCaptureWorkspaceCheckpointResult, WorkspaceCheckpointSnapshot } from '@velaros/core/types'
+
 import { rendererIpc } from '@/ipc'
 
 /**
@@ -36,6 +38,14 @@ export async function restoreWorkspaceCheckpoint(
   const result = Result.unwrap(
     await rendererIpc.workspace.restoreWorkspaceCheckpoint({ sessionId, snapshot })
   )
+  if ((result.failedRoots?.length ?? 0) > 0) {
+    throw new AppError(
+      'VALIDATION',
+      `工作区检查点只还原了 ${result.restoredRoots}/${snapshot.roots.length} 个根。`,
+      undefined,
+      { failedRoots: result.failedRoots }
+    )
+  }
   return result.restored
 }
 

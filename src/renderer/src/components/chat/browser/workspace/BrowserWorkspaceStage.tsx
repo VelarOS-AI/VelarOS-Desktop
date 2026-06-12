@@ -1,10 +1,7 @@
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
-import { Text } from '@velaros/ui/primitives/display/Text'
 import {
   type CSSProperties,
   type ReactElement,
+  type ReactNode,
   type RefObject,
   useEffect,
   useMemo,
@@ -19,6 +16,11 @@ import {
 } from '@phosphor-icons/react'
 
 import type { BrowserPageZoomOptions } from '@velaros/core/types'
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Text } from '@velaros/ui/primitives/display/Text'
+
 import type { BrowserWebviewElement } from '@hooks/chat/browser/useBrowserPageStage'
 import { formatBrowserAddressLabel } from '@utils/browser/browserAddress.utils'
 import { useI18n } from '@/i18n'
@@ -42,6 +44,7 @@ interface BrowserWorkspaceStageProps {
   onReload?: () => void
   onPageZoom?: (options: BrowserPageZoomOptions) => Promise<void> | void
   presentationError?: LooseOptional<string>
+  toolbarSlot?: ReactNode
 }
 
 export function BrowserWorkspaceStage({
@@ -59,6 +62,7 @@ export function BrowserWorkspaceStage({
   onReload,
   onPageZoom,
   presentationError,
+  toolbarSlot,
 }: BrowserWorkspaceStageProps): ReactElement {
   const { t } = useI18n()
   const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 })
@@ -162,6 +166,7 @@ export function BrowserWorkspaceStage({
 
   return (
     <section className={styles.root} aria-label={t('browser.stageTitle')}>
+      {toolbarSlot ? <div className={styles.stageToolbar}>{toolbarSlot}</div> : null}
       <div className={styles.viewportShell}>
         <div
           ref={viewportRef}

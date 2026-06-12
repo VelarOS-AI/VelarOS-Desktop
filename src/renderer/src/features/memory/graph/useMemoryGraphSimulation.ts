@@ -1,9 +1,10 @@
-import { type RefObject,useEffect } from 'react'
+import { type RefObject, useEffect, useRef } from 'react'
 import * as d3 from 'd3'
 
 import type { MemoryRecord } from '@velaros/core/types'
 
 import { nodeRadius } from './buildGraph'
+import { catColor, catLabel, MED_K, REL_META, SUPER, superName, superOf } from './constants'
 import {
   nodeLabelFontSize,
   nodeLabelLineHeight,
@@ -13,21 +14,14 @@ import {
 } from './memoryGraphNodeLabel'
 import { nodeMatchesSearchQuery } from './memoryGraphSearch'
 import {
-  catColor,
-  catLabel,
-  MED_K,
-  REL_META,
-  SUPER,
-  superName,
-  superOf,
-} from './constants'
-import type {
-  GraphEdge,
-  GraphNode,
-  Level,
-  MemoryGraphController,
-  SimLink,
-} from './types'
+  type MemoryGraphPosition,
+  resolveMemoryGraphDensityMode,
+  restoreMemoryGraphNodePositions,
+  snapshotMemoryGraphNodePositions,
+} from './memoryGraphSimulationModel'
+import type { GraphEdge, GraphNode, Level, MemoryGraphController, SimLink } from './types'
+
+const HOVER_CLEAR_DELAY_MS = 80
 
 export interface UseMemoryGraphSimulationOptions {
   svgRef: RefObject<SVGSVGElement | null>
@@ -66,11 +60,19 @@ export function useMemoryGraphSimulation({
   setVisibleCount,
   setLabelVisibleCount,
 }: UseMemoryGraphSimulationOptions): void {
+  const positionCacheRef = useRef<Map<string, MemoryGraphPosition>>(new Map())
+
   useEffect(() => {
     const svgEl = svgRef.current
     if (!svgEl || nodes.length === 0) return
     const svg = d3.select(svgEl)
     svg.selectAll('*').remove()
+    const denseMode = resolveMemoryGraphDensityMode({
+      nodeCount: nodes.length,
+      edgeCount: edges.length,
+      categoryCount: cats.length,
+    })
+    svg.classed('mg-dense', denseMode)
     let W = svgEl.clientWidth || 800
     let H = svgEl.clientHeight || 560
 
@@ -129,10 +131,10 @@ export function useMemoryGraphSimulation({
     computeCenters()
     const centerOf = (n: GraphNode) => catCenter.get(n.cat) ?? { x: W / 2, y: H / 2 }
 
-    nodes.forEach((n) => {
-      const c = centerOf(n)
-      n.x = c.x + (Math.random() - 0.5) * 40
-      n.y = c.y + (Math.random() - 0.5) * 40
+    const restoredPositionCount = restoreMemoryGraphNodePositions({
+      nodes,
+      centerOf,
+      previousPositions: positionCacheRef.current,
     })
 
     let curT = LAST
@@ -220,10 +222,7 @@ export function useMemoryGraphSimulation({
       .selectAll<SVGGElement, GraphNode>('g')
       .data(nodes)
       .join('g')
-      .attr(
-        'class',
-        (d) => `mg-node${d.importance >= 20 ? ' hub' : ''}`
-      )
+      .attr('class', (d) => `mg-node${d.importance >= 20 ? ' hub' : ''}`)
       .call(
         d3
           .drag<SVGGElement, GraphNode>()
@@ -247,11 +246,11 @@ export function useMemoryGraphSimulation({
             d.y = e.y
             lastNodePos.set(d.id, { x: e.x, y: e.y })
             setNodeTransform(d.id, e.x, e.y)
-            positionLinksForNode(d.id)
-            drawHullLabels()
+            requestPositionLinksForNode(d.id)
           })
           .on('end', (e, d) => {
             dragNodeId = null
+            flushPendingDragLinks()
             svg.classed('mg-dragging', false)
             d.fx = null
             d.fy = null
@@ -261,9 +260,12 @@ export function useMemoryGraphSimulation({
             drawHulls(true)
           })
       )
-      .on('mouseenter', (_e, d) => hover(d))
+      .on('mouseenter', (_e, d) => {
+        cancelHoverClear()
+        hover(d)
+      })
       .on('mouseleave', () => {
-        if (!locked) clearFocus()
+        if (!locked) scheduleHoverClear()
       })
       .on('click', (e, d) => {
         e.stopPropagation()
@@ -292,7 +294,7 @@ export function useMemoryGraphSimulation({
       .attr('fill', (d) => `${catColor(d.cat)}26`)
       .attr('stroke', (d) => catColor(d.cat))
       .style('color', (d) => catColor(d.cat))
-      .style('animation-delay', (_d, i) => `${(i % 9) * 0.55  }s`)
+      .style('animation-delay', (_d, i) => `${(i % 9) * 0.55}s`)
 
     node
       .append('circle')
@@ -311,10 +313,7 @@ export function useMemoryGraphSimulation({
       .attr('stroke', (d) => catColor(d.cat))
       .attr('stroke-linecap', 'round')
 
-    node
-      .append('text')
-      .attr('class', 'mg-node-label')
-      .attr('text-anchor', 'middle')
+    node.append('text').attr('class', 'mg-node-label').attr('text-anchor', 'middle')
 
     function paintNodeLabel(nodeEl: SVGGElement, graphNode: GraphNode): void {
       const text = d3.select(nodeEl).select<SVGTextElement>('text.mg-node-label')
@@ -366,6 +365,8 @@ export function useMemoryGraphSimulation({
     const lastLinkPos = new Map<number, string>()
     const visibleNodes: GraphNode[] = []
     const visibleLinkIndices: number[] = []
+    let dragLinkRafId = 0
+    let pendingDragLinkNodeId: Nullable<string> = null
 
     node.each(function (d) {
       nodeElById.set(d.id, this)
@@ -435,6 +436,28 @@ export function useMemoryGraphSimulation({
       }
     }
 
+    function flushPendingDragLinks(): void {
+      const nodeId = pendingDragLinkNodeId
+      pendingDragLinkNodeId = null
+      if (dragLinkRafId) {
+        cancelAnimationFrame(dragLinkRafId)
+        dragLinkRafId = 0
+      }
+      if (nodeId) positionLinksForNode(nodeId)
+    }
+
+    function requestPositionLinksForNode(nodeId: string): void {
+      pendingDragLinkNodeId = nodeId
+      if (dragLinkRafId) return
+
+      dragLinkRafId = requestAnimationFrame(() => {
+        dragLinkRafId = 0
+        const pendingNodeId = pendingDragLinkNodeId
+        pendingDragLinkNodeId = null
+        if (pendingNodeId) positionLinksForNode(pendingNodeId)
+      })
+    }
+
     function positionVisibleLinks() {
       for (const i of visibleLinkIndices) {
         positionLinkAt(i)
@@ -467,9 +490,8 @@ export function useMemoryGraphSimulation({
 
     function resolveSelectedLinkStroke(link: SimLink, accentColor: string): string {
       const rel = REL_META[link.edge.relType]
-      if (link.edge.relType === 'associates' || link.edge.relType === 'uses_tool') {
+      if (link.edge.relType === 'associates' || link.edge.relType === 'uses_tool')
         return accentColor
-      }
       return rel.color
     }
 
@@ -497,9 +519,7 @@ export function useMemoryGraphSimulation({
       })
       link.attr('stroke-linecap', (l) => (isSelectedLink(l, id) ? 'round' : null))
       link.attr('stroke', (l) => {
-        if (isSelectedLink(l, id) && accentColor) {
-          return resolveSelectedLinkStroke(l, accentColor)
-        }
+        if (isSelectedLink(l, id) && accentColor) return resolveSelectedLinkStroke(l, accentColor)
         return REL_META[l.edge.relType].color
       })
       link.attr('stroke-opacity', (l) => (isSelectedLink(l, id) ? 0.58 : null))
@@ -513,15 +533,9 @@ export function useMemoryGraphSimulation({
     function applyVisualScale() {
       node.select('.mg-node-bg').attr('r', (n) => vr(n as GraphNode))
       node.select('.mg-node-body').attr('r', (n) => vr(n as GraphNode))
-      node
-        .select('.mg-node-selection-glow')
-        .attr('r', (n) => vr(n as GraphNode) + 8 * sizeFactor)
-      node
-        .select('.mg-node-selection-halo')
-        .attr('r', (n) => vr(n as GraphNode) + 1.8 * sizeFactor)
-      node
-        .select('.mg-node-selection-ring')
-        .attr('r', (n) => vr(n as GraphNode) + 3 * sizeFactor)
+      node.select('.mg-node-selection-glow').attr('r', (n) => vr(n as GraphNode) + 8 * sizeFactor)
+      node.select('.mg-node-selection-halo').attr('r', (n) => vr(n as GraphNode) + 1.8 * sizeFactor)
+      node.select('.mg-node-selection-ring').attr('r', (n) => vr(n as GraphNode) + 3 * sizeFactor)
       updateAllNodeLabels()
       applySelectionHighlight()
       positionLinks()
@@ -632,6 +646,11 @@ export function useMemoryGraphSimulation({
     }
 
     function drawHullLabels() {
+      if (denseMode) {
+        hullLabelG.selectAll('*').remove()
+        return
+      }
+
       const groups = buildDistinctLabelGroups(getHullGroups())
       const hlScreen = Math.max(20, Math.min(40, 28 / Math.sqrt(curK)))
       const hlFont = hlScreen / curK
@@ -868,6 +887,22 @@ export function useMemoryGraphSimulation({
 
     // ---- focus / spread interactions ----
     let locked = false
+    let hoverClearTimer: ReturnType<typeof setTimeout> | null = null
+
+    function cancelHoverClear(): void {
+      if (!hoverClearTimer) return
+      clearTimeout(hoverClearTimer)
+      hoverClearTimer = null
+    }
+
+    function scheduleHoverClear(): void {
+      cancelHoverClear()
+      hoverClearTimer = setTimeout(() => {
+        hoverClearTimer = null
+        if (!locked) clearFocus()
+      }, HOVER_CLEAR_DELAY_MS)
+    }
+
     function setFocus(ids: string[]) {
       const s = new Set(ids)
       svg.classed('mg-focus', true)
@@ -891,6 +926,7 @@ export function useMemoryGraphSimulation({
     }
 
     function clearFocus() {
+      cancelHoverClear()
       pinnedVisible.clear()
       resetCueFocus()
       applySelectionHighlight(null)
@@ -899,10 +935,12 @@ export function useMemoryGraphSimulation({
       refresh(0)
     }
     function hover(d: GraphNode) {
+      cancelHoverClear()
       if (locked || !d.shown) return
       setFocus([d.id, ...(adjLive.get(d.id) ?? [])])
     }
     function doSpread(id: string, options?: { keepCue?: boolean }) {
+      cancelHoverClear()
       const start = nodes.find((n) => n.id === id)
       if (!start || !start.shown) return
       locked = true
@@ -930,7 +968,7 @@ export function useMemoryGraphSimulation({
       node
         .classed('is-active', (n) => near.has(n.id))
         .classed('is-far', (n) => s.has(n.id) && !near.has(n.id))
-        .style('transition-delay', (n) => (s.has(n.id) ? `${hop[n.id] * 0.16  }s` : null))
+        .style('transition-delay', (n) => (s.has(n.id) ? `${hop[n.id] * 0.16}s` : null))
       applySelectionHighlight(id)
       link
         .classed('is-active', (l) => {
@@ -946,15 +984,14 @@ export function useMemoryGraphSimulation({
       setSelectedId(id)
     }
     function doCue(qstr: string) {
+      cancelHoverClear()
       const q = qstr.trim().toLowerCase()
       if (!q) {
         resetCueFocus()
         return
       }
       const matched = nodes.filter(
-        (n) =>
-          n.shown &&
-          nodeMatchesSearchQuery(n, memoryByIdRef.current.get(n.id), q)
+        (n) => n.shown && nodeMatchesSearchQuery(n, memoryByIdRef.current.get(n.id), q)
       )
       if (!matched.length) {
         svg.classed('mg-focus', true)
@@ -1040,6 +1077,7 @@ export function useMemoryGraphSimulation({
       cue: doCue,
       refresh,
       reseed: () => {
+        positionCacheRef.current.clear()
         clearFocus()
         lastNodePos.clear()
         lastLinkPos.clear()
@@ -1059,7 +1097,7 @@ export function useMemoryGraphSimulation({
     applyTime(LAST)
     syncVisibleSets()
     syncSimulationNodes()
-    sim.alpha(0.42).restart()
+    sim.alpha(restoredPositionCount > 0 ? 0.24 : 0.42).restart()
 
     const onResize = () => {
       W = svgEl.clientWidth || W
@@ -1072,12 +1110,15 @@ export function useMemoryGraphSimulation({
 
     return () => {
       window.removeEventListener('resize', onResize)
+      positionCacheRef.current = snapshotMemoryGraphNodePositions(nodes)
+      svg.classed('mg-dense', false)
       if (renderRafId) cancelAnimationFrame(renderRafId)
+      if (dragLinkRafId) cancelAnimationFrame(dragLinkRafId)
       if (zoomVisualRaf) cancelAnimationFrame(zoomVisualRaf)
       if (zoomLodTimer) clearTimeout(zoomLodTimer)
+      if (hoverClearTimer) clearTimeout(hoverClearTimer)
       sim.stop()
       ctrlRef.current = null
     }
-     
   }, [nodes, edges, cats, LAST])
 }

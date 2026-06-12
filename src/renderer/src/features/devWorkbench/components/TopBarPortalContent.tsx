@@ -1,6 +1,3 @@
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Text } from '@velaros/ui/primitives/display/Text'
-import { Inline } from '@velaros/ui/primitives/layout/Inline'
 import {
   DownloadSimpleIcon,
   GitBranchIcon,
@@ -10,6 +7,10 @@ import {
 import type { ReactElement } from 'react'
 
 import { type SystemWorkspaceGitSummary } from '@velaros/core/types'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Inline } from '@velaros/ui/primitives/layout/Inline'
+
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { StyleUtils } from '@utils/style/style.utils'
 

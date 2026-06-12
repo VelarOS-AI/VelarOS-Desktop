@@ -6,11 +6,12 @@ import type {
   ActiveContextGovernanceSuggestion,
   ChatContextRetrievalIndexDiagnostics,
 } from '@velaros/core/types'
+
 import {
+  type ActiveContextGovernanceApplyData,
   applyActiveContextGovernance,
   assessActiveContextGovernance,
   getChatContextRetrievalIndexDiagnostics,
-  type ActiveContextGovernanceApplyData,
 } from '@hooks/chat/runtime/ipc/chatDebugIpcEffects'
 
 export type { ActiveContextGovernanceApplyData }

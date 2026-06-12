@@ -12,10 +12,8 @@ import {
   SourceSessionGuard,
   SubAgentGuidanceRelayRegistry,
 } from '@velaros/agent-runtime'
-
 import { AppError } from '@velaros/core/error'
 import type {
-  AgentConfig,
   AgentRoleId,
   ExecutionProvideInputRequest,
   ExecutionRecord,
@@ -27,11 +25,9 @@ import type {
   ToolExecutionPlanUpdate,
 } from '@velaros/core/types'
 
-import type { AgentRunner } from '../../agent/AgentRunner'
 import type { SubAgentGuidanceRelayService } from '../../agent/SubAgentGuidanceRelayService'
 import { storagePathService } from '../../storage/core/PathService'
 import type { WorkspaceAgentSignalsCoordinator, WorkspaceRootService } from '../../workspace/domain'
-import { type ExecutionEventBus } from '../Events'
 
 import { ExecutionAgentEventFacade } from './ExecutionAgentEventFacade'
 import { ExecutionInteractionFacade } from './ExecutionInteractionFacade'
@@ -39,17 +35,6 @@ import { type ExecutionAbortOptions, ExecutionStateFacade } from './ExecutionSta
 import { type ExecutionTaskCreateInput, ExecutionTaskFacade } from './ExecutionTaskFacade'
 import { ManagedExecutionRunner, type RunManagedExecutionParams } from './ManagedExecutionRunner'
 import { createToolExecutionApi } from './ToolExecutionApiFactory'
-
-interface RunExecutionParams {
-  /** renderer/source 会话 id，同一会话只允许一个活跃执行。 */
-  sourceSessionId: string
-  /** 本次执行输入给模型的消息历史。 */
-  messages: ModelMessage[]
-  /** 模型、工具、权限、session 等 Agent 运行配置。 */
-  config: AgentConfig
-  /** 负责把 agent/state/debug 事件送回调用方。 */
-  events: ExecutionEventBus
-}
 
 interface ExecutionServiceOptions {
   store?: ExecutionStore
@@ -98,8 +83,6 @@ class ExecutionService {
   private readonly managedRunner: ManagedExecutionRunner
 
   constructor(
-    /** 默认 chat execution 仍可直接使用 AgentRunner。 */
-    private readonly agentRunner: AgentRunner,
     workspaceRootService: WorkspaceRootService,
     private readonly workspaceAgentSignals: WorkspaceAgentSignalsCoordinator,
     options: ExecutionServiceOptions = {}
@@ -168,28 +151,6 @@ class ExecutionService {
       consumeExecutionGuidance: (executionId) => this.consumeExecutionGuidance(executionId),
       clearExecutionGuidance: (executionId) => this.guidanceQueue.clear(executionId),
       isTerminalStatus: (status) => this.isTerminalStatus(status),
-    })
-  }
-
-  /** 默认 chat execution 入口；内部仍复用统一托管 execution lifecycle。 */
-  public async runChatExecution(params: RunExecutionParams): Promise<ExecutionRecord> {
-    return this.runManagedExecution({
-      sourceSessionId: params.sourceSessionId,
-      messages: params.messages,
-      events: params.events,
-      run: async ({ execution, abortController, executionApi, events, consumeGuidance }) => {
-        await this.agentRunner.stream(
-          params.messages,
-          {
-            ...params.config,
-            sessionId: execution.sourceSessionId,
-            abortController,
-            execution: executionApi,
-          },
-          events,
-          { consumeGuidance }
-        )
-      },
     })
   }
 
@@ -539,4 +500,4 @@ class ExecutionService {
 }
 
 export { ExecutionService }
-export type { PendingInputResolvers, RunExecutionParams }
+export type { PendingInputResolvers }

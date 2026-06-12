@@ -55,14 +55,14 @@ import type {
   DevWorkbenchSnapshot,
   DevWorkbenchSnapshotRequest,
   DevWorkbenchUpdateRunRequest,
-  ExecutionHasPendingInteractionRequest,
-  ExecutionHasPendingInteractionResult,
   ExecutionAbortSubAgentWorkerRequest,
   ExecutionAbortSubAgentWorkerResult,
-  ExecutionRelaySubAgentGuidanceRequest,
-  ExecutionRelaySubAgentGuidanceResult,
+  ExecutionHasPendingInteractionRequest,
+  ExecutionHasPendingInteractionResult,
   ExecutionProvideGuidanceRequest,
   ExecutionProvideInputRequest,
+  ExecutionRelaySubAgentGuidanceRequest,
+  ExecutionRelaySubAgentGuidanceResult,
   ExecutionResolveConfirmationRequest,
   KnowledgeDiagnostics,
   KnowledgeReindexOptions,
@@ -97,8 +97,6 @@ import type {
   SystemConfig,
   SystemDefaultEditorOption,
   SystemDeleteWorkspaceCheckpointRequest,
-  SystemEnsureSessionBranchWorktreeRequest,
-  SystemEnsureSessionBranchWorktreeResult,
   SystemFileChangePreviewResult,
   SystemLocalAttachmentFileRequest,
   SystemLocalAttachmentFileResult,
@@ -109,7 +107,6 @@ import type {
   SystemOverview,
   SystemProjectRescanResult,
   SystemRelaunchAppRequest,
-  SystemRemoveSessionBranchWorktreeRequest,
   SystemRestoreFileChangeResult,
   SystemRestoreWorkspaceCheckpointRequest,
   SystemRestoreWorkspaceCheckpointResult,
@@ -130,6 +127,7 @@ import type {
   SystemWorkspaceGitDiffResult,
   SystemWorkspaceGitFileActionRequest,
   SystemWorkspaceGitFileActionResult,
+  SystemWorkspaceGitLineStatsSnapshot,
   SystemWorkspaceGitLogRequest,
   SystemWorkspaceGitLogResult,
   SystemWorkspaceGitSummariesResult,
@@ -157,9 +155,9 @@ import type {
   WorkbenchLanguageServiceReferencesResult,
   WorkbenchLanguageServiceRenameRequest,
   WorkbenchLanguageServiceRenameResult,
-  WorkbenchLanguageServiceSignatureHelpQueryResult,
   WorkbenchLanguageServiceRequest,
   WorkbenchLanguageServiceResolveResult,
+  WorkbenchLanguageServiceSignatureHelpQueryResult,
   WorkbenchListDirectoryRequest,
   WorkbenchListDirectoryResult,
   WorkbenchMoveEntryRequest,
@@ -178,10 +176,10 @@ import type {
   WorkbenchRunCommandResult,
   WorkbenchSaveFileRequest,
   WorkbenchSaveFileResult,
-  WorkbenchSearchEntriesRequest,
-  WorkbenchSearchEntriesResult,
   WorkbenchSearchContentRequest,
   WorkbenchSearchContentResult,
+  WorkbenchSearchEntriesRequest,
+  WorkbenchSearchEntriesResult,
   WorkbenchStartProjectAiIndexRequest,
   WorkbenchStartProjectAiIndexResult,
   WorkbenchTerminalInputRequest,
@@ -517,12 +515,6 @@ export interface RendererIpcMethodTable {
   deleteWorkspaceCheckpoint: (
     request: SystemDeleteWorkspaceCheckpointRequest
   ) => Promise<Result<void>>
-  ensureSessionBranchWorktree: (
-    request: SystemEnsureSessionBranchWorktreeRequest
-  ) => Promise<Result<SystemEnsureSessionBranchWorktreeResult>>
-  removeSessionBranchWorktree: (
-    request: SystemRemoveSessionBranchWorktreeRequest
-  ) => Promise<Result<void>>
   refreshShellEnvironment: () => Promise<Result<SystemShellEnvironmentRefreshResult>>
   installSystemTool: (request: SystemToolInstallRequest) => Promise<Result<SystemToolInstallResult>>
   pickDirectory: () => Promise<Result<Nullable<string>>>
@@ -543,6 +535,9 @@ export interface RendererIpcMethodTable {
   getWorkspaceGitSummaries: (
     sessionId: string
   ) => Promise<Result<SystemWorkspaceGitSummariesResult>>
+  getWorkspaceGitLineStats: (
+    sessionId: string
+  ) => Promise<Result<SystemWorkspaceGitLineStatsSnapshot>>
   getWorkspaceGitDiff: (
     sessionId: string,
     options?: Omit<SystemWorkspaceGitDiffRequest, 'sessionId'>
@@ -618,6 +613,8 @@ export interface RendererIpcApi {
     | 'provideExecutionGuidance'
     | 'resolveExecutionConfirmation'
     | 'hasPendingExecutionInteraction'
+    | 'abortSubAgentWorker'
+    | 'relaySubAgentGuidance'
     | 'onStreamDelta'
     | 'onStreamEvent'
     | 'onDevSessionUpsert'
@@ -692,10 +689,9 @@ export interface RendererIpcApi {
     | 'captureWorkspaceCheckpoint'
     | 'restoreWorkspaceCheckpoint'
     | 'deleteWorkspaceCheckpoint'
-    | 'ensureSessionBranchWorktree'
-    | 'removeSessionBranchWorktree'
     | 'getWorkspaceGitSummary'
     | 'getWorkspaceGitSummaries'
+    | 'getWorkspaceGitLineStats'
     | 'getWorkspaceGitSummaryAtPath'
     | 'getWorkspaceGitDiff'
     | 'getWorkspaceGitLog'

@@ -10,9 +10,8 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { KnowledgeQuery } from '@velaros/memory-knowledge'
-
 import type { KnowledgeRecord } from '@velaros/core/types'
+import { KnowledgeQuery } from '@velaros/memory-knowledge'
 
 function createKnowledgeRecord(overrides: Partial<KnowledgeRecord> = {}): KnowledgeRecord {
   const now = Date.now()

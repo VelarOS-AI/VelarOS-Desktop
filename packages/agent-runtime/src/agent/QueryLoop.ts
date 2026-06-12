@@ -299,6 +299,7 @@ class QueryLoop<
         })
     const { allowedTools, allowedCategories } = resolveSubAgentToolScope({
       delegation,
+      authorizedToolNames: args.opts.allowedTools,
       roleResolution,
       getToolNamesForCategories: this.getToolNamesForCategories,
       getAllowedSubAgentTools: (tools) => this.turnHelper.getAllowedSubAgentTools(tools),
@@ -629,9 +630,7 @@ class QueryLoop<
       !allowedTools.every((toolName) =>
         Object.prototype.hasOwnProperty.call(measured, toolName)
       )
-    ) {
-      return undefined
-    }
+    ) return undefined
 
     return Object.fromEntries(
       allowedTools.map((toolName) => [toolName, Math.max(0, measured[toolName] ?? 0)])

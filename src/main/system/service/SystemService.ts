@@ -26,8 +26,6 @@ import {
   type SystemCaptureWorkspaceCheckpointResult,
   type SystemDefaultEditorOption,
   type SystemDeleteWorkspaceCheckpointRequest,
-  type SystemEnsureSessionBranchWorktreeRequest,
-  type SystemEnsureSessionBranchWorktreeResult,
   type SystemFileChangePreviewResult,
   type SystemFileChangeRequest,
   type SystemLocalAttachmentFileRequest,
@@ -38,7 +36,6 @@ import {
   type SystemOverview,
   type SystemPathActionRequest,
   type SystemProjectRescanResult,
-  type SystemRemoveSessionBranchWorktreeRequest,
   type SystemRestoreFileChangeResult,
   type SystemRestoreWorkspaceCheckpointRequest,
   type SystemRestoreWorkspaceCheckpointResult,
@@ -58,6 +55,7 @@ import {
   type SystemWorkspaceGitDiffResult,
   type SystemWorkspaceGitFileActionRequest,
   type SystemWorkspaceGitFileActionResult,
+  type SystemWorkspaceGitLineStatsSnapshot,
   type SystemWorkspaceGitLogRequest,
   type SystemWorkspaceGitLogResult,
   type SystemWorkspaceGitSummariesResult,
@@ -70,6 +68,7 @@ import {
 } from '@velaros/core/types'
 
 import type { ConfigService } from '../../config/Service'
+import type { WorkspaceCollaborationCoordinator } from '../../workspace/collaboration'
 import { type WorkspaceDomainService, type WorkspaceRootService } from '../../workspace/domain'
 import { type SystemDomainService } from '../domain/Service'
 
@@ -99,7 +98,8 @@ class SystemService {
     /** 文件变更预览、回滚和恢复来自 workspace domain。 */
     private readonly workspaceDomainService: WorkspaceDomainService,
     browserRuntime: ElectronBrowserRuntime,
-    configService: ConfigService
+    configService: ConfigService,
+    workspaceCollaborationCoordinator?: WorkspaceCollaborationCoordinator
   ) {
     this.browserService = new SystemBrowserService(
       systemDomainService,
@@ -110,7 +110,8 @@ class SystemService {
       systemDomainService,
       workspaceRootService,
       workspaceDomainService,
-      configService
+      configService,
+      workspaceCollaborationCoordinator
     )
   }
 
@@ -221,31 +222,6 @@ class SystemService {
         sessionId: request.sessionId,
         checkpointId: request.checkpointId,
         snapshot: request.snapshot,
-      })
-    )
-  }
-
-  public ensureSessionBranchWorktree(
-    request: SystemEnsureSessionBranchWorktreeRequest
-  ): Promise<SystemEnsureSessionBranchWorktreeResult> {
-    return this.workspaceRootService.runWithSessionContext(request.sessionId, () =>
-      this.workspaceDomainService.ensureSessionBranchWorktree({
-        sessionId: request.sessionId,
-        sourceRoot: request.sourceRoot,
-        branchId: request.branchId,
-        baseCommit: request.baseCommit,
-      })
-    )
-  }
-
-  public removeSessionBranchWorktree(
-    request: SystemRemoveSessionBranchWorktreeRequest
-  ): Promise<void> {
-    return this.workspaceRootService.runWithSessionContext(request.sessionId, () =>
-      this.workspaceDomainService.removeSessionBranchWorktree({
-        sessionId: request.sessionId,
-        sourceRoot: request.sourceRoot,
-        branchId: request.branchId,
       })
     )
   }
@@ -446,6 +422,12 @@ class SystemService {
     sessionId: string
   ): Promise<SystemWorkspaceGitSummariesResult> {
     return this.workspaceGitService.getWorkspaceGitSummaries(sessionId)
+  }
+
+  public async getWorkspaceGitLineStats(
+    sessionId: string
+  ): Promise<SystemWorkspaceGitLineStatsSnapshot> {
+    return this.workspaceGitService.getWorkspaceGitLineStats(sessionId)
   }
 
   public async getWorkspaceGitDiff(

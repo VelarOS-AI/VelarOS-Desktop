@@ -4,9 +4,7 @@ export function serializeDebugPreview(
   value: unknown,
   maxChars: number = MAX_PREVIEW_CHARS
 ): { text: Nullable<string>; truncated: boolean } {
-  if (value === undefined) {
-    return { text: null, truncated: false }
-  }
+  if (value === undefined) return { text: null, truncated: false }
 
   let rawText: string
 
@@ -20,9 +18,7 @@ export function serializeDebugPreview(
     rawText = String(value)
   }
 
-  if (rawText.length <= maxChars) {
-    return { text: rawText, truncated: false }
-  }
+  if (rawText.length <= maxChars) return { text: rawText, truncated: false }
 
   return {
     text: `${rawText.slice(0, maxChars)}\n… [truncated ${rawText.length - maxChars} chars]`,
@@ -34,13 +30,9 @@ export function serializeDebugPreviewArgs(args: unknown[]): {
   text: Nullable<string>
   truncated: boolean
 } {
-  if (!args.length) {
-    return { text: null, truncated: false }
-  }
+  if (!args.length) return { text: null, truncated: false }
 
-  if (args.length === 1) {
-    return serializeDebugPreview(args[0])
-  }
+  if (args.length === 1) return serializeDebugPreview(args[0])
 
   return serializeDebugPreview(args)
 }

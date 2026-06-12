@@ -1,9 +1,10 @@
-import { Stack } from '@velaros/ui/primitives/layout/Stack'
-import { CompactToolRow } from '@velaros/ui/product/layout/CompactToolRow'
 import { CheckCircleIcon, ClockIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
 import { type ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
+import { Stack } from '@velaros/ui/primitives/layout/Stack'
+import { CompactToolRow } from '@velaros/ui/product/layout/CompactToolRow'
+
 import { ToolCallBlock } from '@components/debug'
 import type { DisclosureItem } from '@components/debug/panel/ChatDebug.shared'
 import { ChatDebugTimeline } from '@components/debug/panel/ChatDebugTimeline'
@@ -14,7 +15,7 @@ const DebugTimestamp = new Date('2026-05-08T19:20:00+08:00').getTime()
 const toolBlock: ToolCallBlockType = {
   type: 'tool-call',
   toolCallId: 'component-library-tool',
-  toolName: 'run_command',
+  toolName: 'bash',
   args: {
     command: 'bun run scripts:run typecheck:web',
   },
@@ -86,7 +87,7 @@ export function DebugTimelineExample(): ReactElement {
       timestamp: DebugTimestamp + 18_000,
       tone: 'running',
       title: t('componentLibrary.exampleDebugToolRunning'),
-      description: 'run_command · bun run scripts:run typecheck:web',
+      description: 'bash · bun run scripts:run typecheck:web',
       content: (
         <CompactToolRow
           icon={<ClockIcon size={14} />}

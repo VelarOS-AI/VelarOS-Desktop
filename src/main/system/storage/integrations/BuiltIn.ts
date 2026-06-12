@@ -4,11 +4,6 @@ import { access, stat } from 'node:fs/promises'
 
 import { shell } from 'electron'
 
-import {
-  getSystemDefaultEditorDefinition,
-  SystemDefaultEditorLightId,
-  SystemDefaultEditorSystemId,
-} from '@shared/constants/defaultEditor'
 import { AppError } from '@velaros/core/error'
 import type {
   SystemIntegrationDescriptor,
@@ -19,6 +14,12 @@ import type {
   SystemRevealPathResult,
 } from '@velaros/core/types'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
+
+import {
+  getSystemDefaultEditorDefinition,
+  SystemDefaultEditorLightId,
+  SystemDefaultEditorSystemId,
+} from '@shared/constants/defaultEditor'
 
 import { shellEnvService } from '../../../storage/core/ShellEnv'
 import type { SystemPaths } from '../Path'

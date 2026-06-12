@@ -2,12 +2,13 @@ import { z } from 'zod'
 
 import { renderParameterDescription as parameterDescription } from '../../ToolDescription'
 import { defineVelaTool } from '../../ToolTypes'
+
 import {
+  type ActiveDirectiveType,
   directiveTypeSchema,
   getDirectiveType,
   isActiveDirectiveArtifact,
   matchesDirectiveTitle,
-  type ActiveDirectiveType,
 } from './ActiveDirectives'
 
 const listActiveDirectives = defineVelaTool<Record<string, never>>({
@@ -198,13 +199,11 @@ const archiveActiveDirective = defineVelaTool<{
       )
       .map((artifact) => artifact.id)
 
-    if (matchingIds.isEmpty) {
-      return {
+    if (matchingIds.isEmpty) return {
         archivedIds: [],
         archivedCount: 0,
         directives: [],
       }
-    }
 
     const directives = await ctx.activeContext.archiveActiveContextArtifacts({
       ids: matchingIds,

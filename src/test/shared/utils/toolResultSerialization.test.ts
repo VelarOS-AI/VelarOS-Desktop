@@ -66,7 +66,7 @@ test('extractSerializationHintsFromToolInput preserves requested output budgets'
   assert.equal(extractSerializationHintsFromToolInput({ maxChars: '12000' }), undefined)
 })
 
-test('serializeToolResultForModel respects maxChars hint for velaros_workspace_read', () => {
+test('serializeToolResultForModel respects maxChars hint for ws_read', () => {
   const content = 'line\n'.repeat(3_000) // ~18000 chars
   const serialized = serializeToolResultForModel(
     {

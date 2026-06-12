@@ -1,12 +1,13 @@
+import React, { memo } from 'react'
+import { CheckCircleIcon, WarningCircleIcon } from '@phosphor-icons/react'
+
+import type { ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
 import { CompactToolRow } from '@velaros/ui/product/layout/CompactToolRow'
 import { ToolDisclosureCard } from '@velaros/ui/product/layout/ToolDisclosureCard'
-import React, { memo } from 'react'
-import { CheckCircleIcon, WarningCircleIcon } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils/style/style.utils'
 
-import type { ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
+import { StyleUtils } from '@utils/style/style.utils'
 import {
   getToolDescription,
   getToolDetailSummary,

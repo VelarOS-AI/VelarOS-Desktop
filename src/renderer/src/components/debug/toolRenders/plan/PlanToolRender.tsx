@@ -1,6 +1,3 @@
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
-import { Text } from '@velaros/ui/primitives/display/Text'
-import { ToolDisclosureCard } from '@velaros/ui/product/layout/ToolDisclosureCard'
 import React, { memo } from 'react'
 import {
   CheckCircleIcon,
@@ -9,9 +6,13 @@ import {
   WarningCircleIcon,
   XCircleIcon,
 } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils/style/style.utils'
 
 import type { ToolCallBlock } from '@velaros/core/types'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { ToolDisclosureCard } from '@velaros/ui/product/layout/ToolDisclosureCard'
+
+import { StyleUtils } from '@utils/style/style.utils'
 import {
   arePlanToolStepsCompleted,
   getPlanToolBlockExplanation,

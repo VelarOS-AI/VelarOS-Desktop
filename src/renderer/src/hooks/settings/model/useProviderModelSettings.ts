@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import {
+  type ChatProviderPreset,
   ChatProviderPresets,
   getDefaultProviderRuntimeConfig,
   getModelProviderManifest,
@@ -8,6 +9,7 @@ import {
 } from '@velaros/core/constants/chat'
 import type { Result } from '@velaros/core/result'
 import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros/core/types'
+
 import {
   type ProviderValidationState,
   useProviderValidation,
@@ -23,6 +25,7 @@ interface UseProviderModelSettingsOptions {
     provider: AgentProviderRuntimeConfig['provider'],
     patch: Partial<AgentProviderRuntimeConfig>
   ) => Promise<Result<void>>
+  includeDebugProviders?: boolean
   t: Translate
 }
 
@@ -59,10 +62,35 @@ function resolveRuntimeDefaultModel(
   return getResolvedProviderModel(provider, runtimeConfig.defaultModel || undefined)
 }
 
+export function buildProviderSettingsOptions({
+  presets,
+  selectedProvider,
+  includeDebugProviders,
+}: {
+  presets: readonly ChatProviderPreset[]
+  selectedProvider: ChatProviderId
+  includeDebugProviders: boolean
+}): Array<{ value: ChatProviderId; label: string; description: string }> {
+  const visiblePresets = presets.filter(
+    (preset) => !preset.debugOnly || includeDebugProviders || preset.id === selectedProvider
+  )
+  const orderedPresets = [
+    ...visiblePresets.filter((preset) => !preset.debugOnly),
+    ...visiblePresets.filter((preset) => preset.debugOnly),
+  ]
+
+  return orderedPresets.map((preset) => ({
+    value: preset.id,
+    label: preset.label,
+    description: preset.description,
+  }))
+}
+
 export function useProviderModelSettings({
   initialProvider,
   providerRuntimeConfigs,
   setProviderRuntimeConfig,
+  includeDebugProviders = false,
   t,
 }: UseProviderModelSettingsOptions): UseProviderModelSettingsReturn {
   const [selectedProvider, setSelectedProvider] = useState<ChatProviderId>(initialProvider)
@@ -83,11 +111,11 @@ export function useProviderModelSettings({
   const baseURLValue = runtimeConfig.baseURL || providerPreset.defaultBaseURL
   const defaultModel = resolveRuntimeDefaultModel(selectedProvider, runtimeConfig)
 
-  const providerOptions = ChatProviderPresets.map((preset) => ({
-    value: preset.id,
-    label: preset.label,
-    description: preset.description,
-  }))
+  const providerOptions = buildProviderSettingsOptions({
+    presets: ChatProviderPresets,
+    selectedProvider,
+    includeDebugProviders,
+  })
 
   useEffect(() => {
     setSelectedProvider(initialProvider)

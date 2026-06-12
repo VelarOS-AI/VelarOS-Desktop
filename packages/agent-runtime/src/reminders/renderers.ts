@@ -136,7 +136,7 @@ export function renderFailedVerificationReminder(args: {
         `请使用${inspectReference}重新确认根因（不要重复同样的修改尝试）。`,
         '强烈建议从以下选项里挑一个：',
         '- 把任务拆成更小的步骤，逐步验证；',
-        '- 考虑 velaros_workspace_rollback 回到上一个稳定 transaction，换思路重做；',
+        '- 考虑 ws_rollback 回到上一个稳定 transaction，换思路重做；',
         '- 在收尾说明里把当前失败、已尝试方案、下一步建议明确写给用户，让用户介入决策。',
       ]
     : [

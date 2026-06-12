@@ -1,5 +1,3 @@
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
-import { Text } from '@velaros/ui/primitives/display/Text'
 import type { ReactNode } from 'react'
 
 import {
@@ -8,6 +6,9 @@ import {
   type ExecutionPlanView,
   type StreamExecutionGraphPayload,
 } from '@velaros/core/types'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Text } from '@velaros/ui/primitives/display/Text'
+
 import { type ChatTraceTone, formatDebugValue } from '@utils/chat/chatTrace.utils'
 import { translateMessage } from '@/i18n'
 

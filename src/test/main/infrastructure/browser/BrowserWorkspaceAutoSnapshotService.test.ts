@@ -11,8 +11,9 @@ import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
-import { BrowserAutoSnapshotService } from '../../../../main/BrowserSnapshot'
 import { AppError } from '@velaros/core/error'
+
+import { BrowserAutoSnapshotService } from '../../../../main/BrowserSnapshot'
 
 Reflect.set(globalThis, 'Log', {
   tag: () => ({

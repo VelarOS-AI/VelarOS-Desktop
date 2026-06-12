@@ -2,11 +2,6 @@ export {
   buildChatInputComposerAddMenuProps,
   type ChatInputComposerAddMenuBridgeInput,
 } from './buildChatInputComposerAddMenuProps'
-export {
-  type ComposerRunProfileDefaults,
-  resolveComposerRunProfileDefaults,
-  type ResolveComposerRunProfileDefaultsInput,
-} from './runProfileComposerDefaults'
 export { useChatComposerDraftState } from './useChatComposerDraftState'
 export { useChatComposerOptions } from './useChatComposerOptions'
 export { useChatComposerSubmission } from './useChatComposerSubmission'
@@ -20,7 +15,6 @@ export {
   type UseComposerAddMenuStateResult,
 } from './useComposerAddMenuState'
 export {
-  type ComposerAddMenuPermissionOption,
   useComposerAddMenuViewModel,
   type UseComposerAddMenuViewModelOptions,
   type UseComposerAddMenuViewModelResult,

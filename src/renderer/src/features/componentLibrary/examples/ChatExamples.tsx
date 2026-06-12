@@ -1,9 +1,10 @@
-import { Badge } from '@velaros/ui/primitives/display/Badge'
-import { Inline } from '@velaros/ui/primitives/layout/Inline'
-import { Stack } from '@velaros/ui/primitives/layout/Stack'
 import { type ReactElement, useState } from 'react'
 
 import type { ChatMessage } from '@velaros/core/types'
+import { Badge } from '@velaros/ui/primitives/display/Badge'
+import { Inline } from '@velaros/ui/primitives/layout/Inline'
+import { Stack } from '@velaros/ui/primitives/layout/Stack'
+
 import {
   BrowserLinkedChatPane,
   ChatConversationSkeleton,
@@ -66,7 +67,7 @@ function buildCompletedAssistantMessage(t: Translate): ChatMessage {
       {
         type: 'tool-call',
         toolCallId: 'tool-typecheck-web',
-        toolName: 'run_command',
+        toolName: 'bash',
         args: {
           command: 'bun run scripts:run typecheck:web',
         },
@@ -96,7 +97,7 @@ function buildStreamingAssistantMessage(t: Translate): ChatMessage {
       {
         type: 'tool-call',
         toolCallId: 'tool-architecture-running',
-        toolName: 'run_command',
+        toolName: 'bash',
         args: {
           command: 'bun run scripts:run check:architecture',
         },

@@ -49,6 +49,11 @@ export interface ToolContractRuntimeSpec<
   TPermission extends string = ToolPermission,
 > {
   /**
+   * 工具契约名。手写历史测试工具可缺省；由 defineToolRuntimeSpec 构造的工具必须带上，
+   * 注册表用它校验模型可调用名与契约名一致。
+   */
+  name?: string
+  /**
    * 工具角色，决定子 Agent 暴露与读改分离归类。
    * 经 defineToolRuntimeSpec/defineVelaTool 构造的工具必带此值（来自必填的契约输入）；
    * 保留可选是为兼容少量手写 VelaTool 字面量（测试/历史适配器）。

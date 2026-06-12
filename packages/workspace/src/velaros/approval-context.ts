@@ -6,7 +6,7 @@ export interface ApprovalExecutionApi {
   awaitConfirmationDecision: (
     message: string,
     abortSignal: AbortSignal,
-    options?: { approvalRisk?: 'low' | 'high' }
+    options?: { approvalRisk?: 'low' | 'high'; riskScope?: string }
   ) => Promise<{ approved: boolean }>
 }
 
@@ -48,6 +48,10 @@ function buildDynamicApprovalProvider(): ApprovalProvider {
 
       const decision = await ctx.execution.awaitConfirmationDecision(message, ctx.abortSignal, {
         approvalRisk: request.risk === 'high' ? 'high' : 'low',
+        riskScope:
+          request.risk === 'high'
+            ? `workspace-approval:${request.risk}:${request.action}`
+            : undefined,
       })
       return decision.approved
     },

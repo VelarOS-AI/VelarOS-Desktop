@@ -239,15 +239,9 @@ export function getFilePresentationVariant(input: {
   if (variantFromExtension) return variantFromExtension
 
   if (mediaType.includes('json')) return 'json'
-  if (mediaType.includes('spreadsheet') || mediaType.includes('excel')) {
-    return 'spreadsheet'
-  }
-  if (mediaType.includes('presentation') || mediaType.includes('powerpoint')) {
-    return 'presentation'
-  }
-  if (mediaType.includes('wordprocessing') || mediaType.includes('msword')) {
-    return 'document'
-  }
+  if (mediaType.includes('spreadsheet') || mediaType.includes('excel')) return 'spreadsheet'
+  if (mediaType.includes('presentation') || mediaType.includes('powerpoint')) return 'presentation'
+  if (mediaType.includes('wordprocessing') || mediaType.includes('msword')) return 'document'
   if (mediaType.includes('xml')) return 'xml'
 
   const kind = getFilePresentationKind(input)

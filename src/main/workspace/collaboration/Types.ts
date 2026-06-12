@@ -1,0 +1,147 @@
+type CollaborationActorKind =
+  | 'main-agent'
+  | 'sub-agent'
+  | 'workbench'
+  | 'workspace-command'
+  | 'system-command'
+  | 'git-ui'
+  | 'external'
+
+type CollaborationActorStatus =
+  | 'active'
+  | 'planning'
+  | 'reading'
+  | 'mutating'
+  | 'verifying'
+  | 'waiting'
+  | 'completed'
+  | 'stale'
+
+type CollaborationLeaseMode = 'shared-read' | 'intent' | 'exclusive'
+
+type CollaborationResourceKind =
+  | 'path-write'
+  | 'workspace-mutate'
+  | 'git-index'
+  | 'git-head'
+  | 'git-history'
+  | 'worktree'
+  | 'external-path'
+
+type CollaborationConflictPolicy = 'fail-fast' | 'wait'
+
+interface CollaborationActorInput {
+  actorId?: string
+  kind: CollaborationActorKind
+  rootPath?: Nullable<string>
+  sessionId?: Nullable<string>
+  executionId?: Nullable<string>
+  threadId?: Nullable<string>
+  model?: Nullable<string>
+  role?: Nullable<string>
+  summary?: Nullable<string>
+  status?: CollaborationActorStatus
+}
+
+interface CollaborationActorSnapshot
+  extends Required<Pick<CollaborationActorInput, 'actorId' | 'kind'>> {
+  rootPath: Nullable<string>
+  sessionId: Nullable<string>
+  executionId: Nullable<string>
+  threadId: Nullable<string>
+  model: Nullable<string>
+  role: Nullable<string>
+  summary: Nullable<string>
+  status: CollaborationActorStatus
+  startedAt: number
+  updatedAt: number
+}
+
+interface CollaborationActorHandle {
+  actorId: string
+  update: (input: Partial<Omit<CollaborationActorInput, 'actorId'>>) => void
+  complete: () => void
+}
+
+interface CollaborationLeaseRequest {
+  actorId: string
+  rootPath: string
+  resourceKind: CollaborationResourceKind
+  operation: string
+  mode?: CollaborationLeaseMode
+  paths?: readonly string[]
+  conflictPolicy?: CollaborationConflictPolicy
+  metadata?: Record<string, unknown>
+}
+
+interface CollaborationLeaseSnapshot {
+  leaseId: string
+  actorId: string
+  rootPath: string
+  resourceKind: CollaborationResourceKind
+  operation: string
+  mode: CollaborationLeaseMode
+  paths: readonly string[]
+  acquiredAt: number
+  metadata: Record<string, unknown>
+}
+
+interface CollaborationLeaseHandle {
+  leaseId: string
+  release: () => void
+  snapshot: () => CollaborationLeaseSnapshot
+}
+
+interface CollaborationAcquireOk {
+  ok: true
+  lease: CollaborationLeaseHandle
+}
+
+interface CollaborationAcquireBlocked {
+  ok: false
+  code: 'COLLABORATION_CONFLICT'
+  reason: string
+  blockingLeases: CollaborationLeaseSnapshot[]
+}
+
+type CollaborationAcquireResult = CollaborationAcquireOk | CollaborationAcquireBlocked
+
+interface CollaborationSnapshot {
+  rootPath: Nullable<string>
+  actors: CollaborationActorSnapshot[]
+  leases: CollaborationLeaseSnapshot[]
+}
+
+interface CollaborationPromptHintRequest {
+  rootPath: string
+  requesterActorId?: Nullable<string>
+}
+
+type CollaborationOperationInput = Omit<CollaborationLeaseRequest, 'actorId'>
+
+interface ShellCollaborationClassificationInput {
+  command: string
+  cwd: string
+  rootPath: string
+}
+
+export type {
+  CollaborationAcquireBlocked,
+  CollaborationAcquireOk,
+  CollaborationAcquireResult,
+  CollaborationActorHandle,
+  CollaborationActorInput,
+  CollaborationActorKind,
+  CollaborationActorSnapshot,
+  CollaborationActorStatus,
+  CollaborationConflictPolicy,
+  CollaborationLeaseHandle,
+  CollaborationLeaseMode,
+  CollaborationLeaseRequest,
+  CollaborationLeaseSnapshot,
+  CollaborationOperationInput,
+  CollaborationPromptHintRequest,
+  CollaborationResourceKind,
+  CollaborationSnapshot,
+  ShellCollaborationClassificationInput,
+}

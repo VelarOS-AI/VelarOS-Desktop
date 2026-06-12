@@ -1,6 +1,7 @@
+import { memo, type ReactElement } from 'react'
+
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
-import { memo, type ReactElement } from 'react'
 
 import { WorkbenchUnifiedDiffRows } from '@/features/workbench/components/git/WorkbenchUnifiedDiffRows'
 import { workbenchGitDiffScopeLabel } from '@/features/workbench/models/git/changesPanel.model'

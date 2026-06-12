@@ -3,9 +3,9 @@
  */
 
 import { ChatStreamConsumer } from '@velaros/core/chat-stream'
+import type { SerializedMessage, StreamDonePayload } from '@velaros/core/types'
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
-import type { SerializedMessage, StreamDonePayload } from '@velaros/core/types'
 import type { StreamingMarkdownBlockBuffer } from '@utils/markdown/streamingMarkdownFlush.utils'
 
 interface ChatStreamingStore {

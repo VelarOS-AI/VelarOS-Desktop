@@ -1,6 +1,5 @@
 export { WorkerThreadDagView } from './WorkerThreadDagView'
 export { WorkerThreadPanel, type WorkerThreadPanelProps } from './WorkerThreadPanel'
-export { WorkerThreadStatusText } from './WorkerThreadStatusText'
 export {
   createWorkerThreadMessages,
   formatWorkerThreadDagList,
@@ -11,3 +10,4 @@ export {
   resolveWorkerThreadLayoutKind,
   type WorkerThreadLayoutKind,
 } from './workerThreadPresentation.pure'
+export { WorkerThreadStatusText } from './WorkerThreadStatusText'

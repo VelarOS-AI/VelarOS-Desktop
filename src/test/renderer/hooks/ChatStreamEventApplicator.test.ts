@@ -10,11 +10,12 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import type { ChatStreamEvent, StreamDonePayload } from '@velaros/core/types'
+
 import { ChatStreamEventApplicator } from '../../../renderer/src/hooks/chat/runtime/effects/ChatStreamEventApplicator'
 import { createPendingStreamSessionState } from '../../../renderer/src/hooks/chat/runtime/models/chatStreamingPendingState'
 import type { ChatSession } from '../../../renderer/src/hooks/chat/runtime/models/chatTypes'
 import { createSession } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
-import type { ChatStreamEvent, StreamDonePayload } from '@velaros/core/types'
 
 function createToolEvent(toolCallId: string): ChatStreamEvent {
   return {

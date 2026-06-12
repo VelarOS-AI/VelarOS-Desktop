@@ -27,12 +27,10 @@ export function resolveExecutionChatConfig(
   const requestProvider = selection.provider
   const requestModel = selection.model?.trim() ?? ''
 
-  if (!requestProvider || requestProvider === chatConfig.provider) {
-    return {
+  if (!requestProvider || requestProvider === chatConfig.provider) return {
       ...chatConfig,
       model: requestModel || chatConfig.model,
     }
-  }
 
   const providerRuntimeConfigs = systemConfig.providerRuntimeConfigs ?? []
   const runtimeConfig =

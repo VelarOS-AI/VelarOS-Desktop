@@ -10,8 +10,9 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { buildToolCatalogCategories } from '../../../renderer/src/hooks/settings/toolSettingsViewModel'
 import type { ToolOverview } from '@velaros/core/types'
+
+import { buildToolCatalogCategories } from '../../../renderer/src/hooks/settings/toolSettingsViewModel'
 
 const makeTool = (name: string, description = `${name} description`) => ({
   name,
@@ -47,9 +48,9 @@ test('buildToolCatalogCategories folds workspace tool categories into one worksp
     providers: [],
     totalTools: 3,
     categories: [
-      makeCategory('workspace-inspect', [makeTool('velaros_workspace_read')]),
-      makeCategory('workspace-edit', [makeTool('velaros_workspace_apply_edit')]),
-      makeCategory('workspace-execute', [makeTool('velaros_workspace_run_command')]),
+      makeCategory('workspace-inspect', [makeTool('ws_read')]),
+      makeCategory('workspace-edit', [makeTool('ws_apply_edit')]),
+      makeCategory('workspace-execute', [makeTool('ws_run_command')]),
     ],
   }
 
@@ -60,7 +61,7 @@ test('buildToolCatalogCategories folds workspace tool categories into one worksp
       if (key === 'tools.categoryEnabledCount') return `已启用 ${params?.enabled}/${params?.total}`
       return key
     }) as any,
-    isToolEnabled: (name) => name === 'velaros_workspace_read',
+    isToolEnabled: (name) => name === 'ws_read',
     setToolEnabled: () => undefined,
   })
 
@@ -72,9 +73,9 @@ test('buildToolCatalogCategories folds workspace tool categories into one worksp
   assert.deepEqual(
     categories[0]?.groups?.map((group) => [group.id, group.tools.map((tool) => tool.id)]),
     [
-      ['workspace-inspect', ['velaros_workspace_read']],
-      ['workspace-edit', ['velaros_workspace_apply_edit']],
-      ['workspace-execute', ['velaros_workspace_run_command']],
+      ['workspace-inspect', ['ws_read']],
+      ['workspace-edit', ['ws_apply_edit']],
+      ['workspace-execute', ['ws_run_command']],
     ]
   )
 })

@@ -37,6 +37,8 @@ const BrowserScreenFollowupTools = new Set([
   'browser_extract_page_content',
   'browser_export_page',
   'browser_capture_region',
+  'browser_act',
+  'browser_files',
   'browser_perform_target_action',
   'browser_navigate_page',
   'browser_scroll_page',
@@ -49,10 +51,12 @@ const BrowserScreenFollowupTools = new Set([
   'browser_set_page_zoom',
   'browser_read_page_storage',
   'browser_evaluate_script',
+  'browser_extract',
   'browser_extract_table',
   'browser_extract_list',
   'browser_paginate_extract',
   'browser_extract_page_content',
+  'browser_recipe',
   'browser_run_recipe_skeleton',
   'browser_rerun_recipe_from_run',
 ])
@@ -117,15 +121,14 @@ class BrowserToolResultEnhancer {
     tool: PendingTool,
     output: unknown
   ): Promise<unknown> {
-    if (tool.toolName !== 'browser_perform_target_action' || !isTargetActionResult(output)) {
-      return output
-    }
+    const targetActionArgs = readBrowserTargetActionArgs(tool)
+    if (!targetActionArgs || !isTargetActionResult(output)) return output
 
     if (output.matched || !this.ctx.browser.isActive()) return output
 
     const recovered = await recoverBrowserTargetActionMiss({
       ctx: this.ctx,
-      args: tool.args,
+      args: targetActionArgs,
       result: output,
     })
 
@@ -133,7 +136,7 @@ class BrowserToolResultEnhancer {
 
     return {
       ...recovered,
-      nextActions: buildBrowserSelectorMissNextActions(tool.args),
+      nextActions: buildBrowserSelectorMissNextActions(targetActionArgs),
     }
   }
 
@@ -451,15 +454,29 @@ class BrowserToolResultEnhancer {
   }
 }
 
+function readBrowserTargetActionArgs(tool: PendingTool): Nullable<Record<string, unknown>> {
+  if (tool.toolName === 'browser_perform_target_action') return tool.args
+  if (tool.toolName !== 'browser_act') return null
+  if (tool.args.action !== 'target') return null
+
+  const targetAction = tool.args.targetAction
+  if (targetAction !== 'click' && targetAction !== 'fill') return null
+
+  return {
+    ...tool.args,
+    action: targetAction,
+  }
+}
+
 function buildBrowserSelectorMissNextActions(args: Record<string, unknown>): string[] {
   const action = isString(args.action) ? args.action : null
   const actions = [
     'selector 未命中：先用 browser_query_elements 或 browser_inspect_page 刷新 target，不要重复同一 css。',
-    'click 失败可尝试 browser_capture_screenshot(modelFacing:true, annotateElements:true) 后用 browser_click_coordinates。',
+    'click 失败可尝试 browser_capture_screenshot(modelFacing:true, annotateElements:true) 后用 browser_act action=click_coordinates。',
   ]
 
   if (action === 'fill') {
-    actions.push('fill 未命中时检查 input name/placeholder，或 browser_type_text 配合 focus。')
+    actions.push('fill 未命中时检查 input name/placeholder，或先用 browser_act action=target 聚焦后 action=type。')
   }
 
   return actions

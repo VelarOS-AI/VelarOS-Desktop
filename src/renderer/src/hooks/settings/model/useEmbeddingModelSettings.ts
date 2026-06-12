@@ -1,14 +1,16 @@
-import { type SelectOption } from '@velaros/ui/primitives/forms/Select'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { ChatProviderPresets } from '@velaros/core/constants/chat'
 import type { EmbeddingProviderTarget } from '@velaros/core/types'
+import { type SelectOption } from '@velaros/ui/primitives/forms/Select'
+
 import type { EmbeddingModelSettingsCardProps } from '@components/business/model/EmbeddingModelSettingsCard'
-import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { useRendererPreferences, useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useI18n } from '@/i18n'
 
 export function useEmbeddingModelSettings(): EmbeddingModelSettingsCardProps {
   const { t } = useI18n()
+  const { debugFeaturesEnabled } = useRendererPreferences()
   const { memoryEmbedding, setMemoryEmbeddingConfig } = useSystemConfig().modelProvider
   const [modelDraft, setModelDraft] = useState(memoryEmbedding.model)
 
@@ -22,12 +24,15 @@ export function useEmbeddingModelSettings(): EmbeddingModelSettingsCardProps {
         label: t('settings.providerFollowChatAuto'),
         description: t('settings.providerFollowChatAutoHint'),
       },
-      ...ChatProviderPresets.map((preset) => ({
+      ...ChatProviderPresets.filter(
+        (preset) =>
+          !preset.debugOnly || debugFeaturesEnabled || preset.id === memoryEmbedding.provider
+      ).map((preset) => ({
         value: preset.id,
         label: preset.label,
         description: preset.description,
       })),
-    ], [t])
+    ], [debugFeaturesEnabled, memoryEmbedding.provider, t])
 
   const optionValueSet = useMemo(
     () => new Set(providerOptions.map((opt) => opt.value)),

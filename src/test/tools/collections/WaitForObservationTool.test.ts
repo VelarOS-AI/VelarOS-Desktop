@@ -5,14 +5,19 @@
  * area: tools
  */
 import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { test } from 'bun:test'
 
-import { builtinTools } from '../../../main/tools/collections/builtin/Collection'
-import { waitForObservationTools } from '../../../main/tools/collections/builtin/WaitForObservation.tool'
 import type { SystemBackgroundTaskRecord } from '@velaros/core/types'
 
+import { builtinTools } from '../../../main/tools/collections/builtin/Collection'
+import { waitForObservationTools } from '../../../main/tools/collections/builtin/WaitForObservation.tool'
+
 const waitForObservation = waitForObservationTools.wait_for_observation
+const RootDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
 
 function backgroundTask(overrides: Partial<SystemBackgroundTaskRecord>): SystemBackgroundTaskRecord {
   return {
@@ -41,6 +46,49 @@ function backgroundTask(overrides: Partial<SystemBackgroundTaskRecord>): SystemB
 
 test('wait_for_observation is registered as a builtin tool', () => {
   assert.equal(builtinTools.wait_for_observation.execute, waitForObservation.execute)
+})
+
+test('wait_for_observation keeps schemas and observers split', () => {
+  const schemaPath = resolve(
+    RootDir,
+    'src/main/tools/collections/builtin/WaitForObservation.ts'
+  )
+  const observerPath = resolve(
+    RootDir,
+    'src/main/tools/collections/builtin/WaitForObservationObservers.ts'
+  )
+  const systemObserverPath = resolve(
+    RootDir,
+    'src/main/tools/collections/builtin/WaitForObservationSystemObservers.ts'
+  )
+  const networkObserverPath = resolve(
+    RootDir,
+    'src/main/tools/collections/builtin/WaitForObservationNetworkObservers.ts'
+  )
+  const browserObserverPath = resolve(
+    RootDir,
+    'src/main/tools/collections/builtin/WaitForObservationBrowserObservers.ts'
+  )
+  const runnerPath = resolve(
+    RootDir,
+    'src/main/tools/collections/builtin/WaitForObservationRunner.ts'
+  )
+
+  assert.equal(existsSync(observerPath), true)
+  assert.equal(existsSync(systemObserverPath), true)
+  assert.equal(existsSync(networkObserverPath), true)
+  assert.equal(existsSync(browserObserverPath), true)
+  assert.equal(existsSync(runnerPath), true)
+  for (const path of [
+    schemaPath,
+    observerPath,
+    systemObserverPath,
+    networkObserverPath,
+    browserObserverPath,
+    runnerPath,
+  ]) {
+    assert.equal(readFileSync(path, 'utf8').split('\n').length <= 220, true, path)
+  }
 })
 
 test('wait_for_observation waits for the requested duration target', async () => {

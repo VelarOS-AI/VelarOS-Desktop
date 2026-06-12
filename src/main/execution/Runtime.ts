@@ -14,10 +14,9 @@ import {
   WriteLeaseCoordinator,
 } from '@velaros/agent-runtime'
 import { ElectronBrowserRuntime } from '@velaros/browser-runtime'
+import type { SystemBrowserSiteChangedEvent } from '@velaros/core/types'
 import { IpcChannel } from '@velaros/ipc'
 import { KnowledgeContext } from '@velaros/memory-knowledge'
-
-import type { SystemBrowserSiteChangedEvent } from '@velaros/core/types'
 
 import { AgentRoleEngine } from '../agent/AgentRoleEngine'
 import { AgentRunner } from '../agent/AgentRunner'
@@ -164,7 +163,8 @@ function createExecutionRuntime(
     modelRouter,
     writeLeaseCoordinator,
     configService,
-    guidanceRelayRegistry
+    guidanceRelayRegistry,
+    workspaceRuntime.workspaceCollaborationCoordinator
   )
   const agentRunner = new AgentRunner(
     {
@@ -211,7 +211,6 @@ function createExecutionRuntime(
   subAgentDispatcher.bindAgentRunner(agentRunner)
 
   const executionService = new ExecutionService(
-    agentRunner,
     workspaceRuntime.workspaceRootService,
     workspaceRuntime.workspaceAgentSignals,
     {

@@ -10,13 +10,14 @@ import assert from 'node:assert/strict'
 
 import { beforeEach, test } from 'bun:test'
 
+import type { ChatContextEvidenceRecord, ContentBlock, ToolCallBlock } from '@velaros/core/types'
+
 import { createSession } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
 import {
   applyNoticeToSession,
   applyToolCallToSession,
   applyToolResultToSession,
 } from '../../../renderer/src/hooks/chat/state/stream/chatStreamToolState'
-import type { ChatContextEvidenceRecord, ContentBlock, ToolCallBlock } from '@velaros/core/types'
 
 const LS_SUPPRESS_CAPABILITY = 'velaros-desktop.chat.suppress-capability-auto-approval-notice.v1'
 
@@ -86,14 +87,14 @@ test('browser read-only tools do not refresh workspace state', () => {
 test('tool result evidence is appended to the runtime ledger and trace', () => {
   const session = applyToolCallToSession(createSession('session-evidence-ledger', 1), {
     toolCallId: 'tool-1',
-    toolName: 'velaros_workspace_read',
+    toolName: 'ws_read',
     args: { paths: ['/repo/src/app.ts'], maxChars: 20_000 },
   })
   const evidence: ChatContextEvidenceRecord[] = [
     {
       id: 'tool-1:file-read:0',
       toolCallId: 'tool-1',
-      toolName: 'velaros_workspace_read',
+      toolName: 'ws_read',
       kind: 'file-read',
       importance: 'pinned',
       lifecycle: 'pinned',
@@ -137,7 +138,7 @@ test('browser artifact writing tools refresh workspace state', () => {
 test('workspace file mutation tools refresh workspace state after changes', () => {
   const session = applyToolCallToSession(createSession('session-workspace-write', 1), {
     toolCallId: 'tool-1',
-    toolName: 'velaros_workspace_apply_edit',
+    toolName: 'ws_apply_edit',
     args: { transactionId: 'tx-1' },
   })
 
@@ -159,7 +160,7 @@ test('workspace file mutation tools refresh workspace state after changes', () =
 test('workspace file dry runs do not refresh workspace state', () => {
   const session = applyToolCallToSession(createSession('session-workspace-dry-run', 1), {
     toolCallId: 'tool-1',
-    toolName: 'velaros_workspace_prepare_edit',
+    toolName: 'ws_prepare_edit',
     args: {
       operations: [{ operation: { type: 'replace_text', oldText: 'a', newText: 'b' } }],
       dryRun: true,
@@ -187,7 +188,7 @@ test('workspace file dry runs do not refresh workspace state', () => {
 test('workspace file mutation tools skip refresh when result is unchanged', () => {
   const session = applyToolCallToSession(createSession('session-workspace-unchanged', 1), {
     toolCallId: 'tool-1',
-    toolName: 'velaros_workspace_apply_edit',
+    toolName: 'ws_apply_edit',
     args: { transactionId: 'tx-2' },
   })
 

@@ -6,9 +6,8 @@ import type { ChatMessage, ContentBlock, TextBlock, ThinkingBlock, ToolCallBlock
 import styles from '@/styles/features/memory/MemoryGraphChat.module.css'
 
 const TOOL_LABELS: Record<string, string> = {
-  recall_memory: '召回记忆',
+  search_memories: '搜索记忆',
   save_memory: '保存记忆',
-  search_memory: '搜索记忆',
   list_memories: '列出记忆',
   archive_memory: '归档记忆',
   delete_memory: '删除记忆',

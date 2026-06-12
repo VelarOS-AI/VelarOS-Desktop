@@ -4,16 +4,15 @@ import { join, resolve } from 'node:path'
 
 import electron from 'electron'
 
+import { StoragePaths } from '@velaros/core/constants/storage'
+import { WorkspaceInternalDirectoryNames } from '@velaros/core/constants/workspaceVisibility'
+import { AppError } from '@velaros/core/error'
+import { logRuntime } from '@velaros/core/logger'
 import {
   getBrowserSiteHost,
   getBrowserUrlCandidate,
   isLocalBrowserUrl,
 } from '@velaros/core/utils/BrowserAddressHelper'
-
-import { StoragePaths } from '@velaros/core/constants/storage'
-import { WorkspaceInternalDirectoryNames } from '@velaros/core/constants/workspaceVisibility'
-import { AppError } from '@velaros/core/error'
-import { logRuntime } from '@velaros/core/logger'
 
 import { env } from '../../EnvSchema'
 
@@ -140,17 +139,6 @@ class StoragePathService extends Singleton {
   /** 主进程日志路径。 */
   public getMainLogPath(): string {
     return join(this.getLogsDir(), 'main.log')
-  }
-
-  /**
-   * 会话级分支 worktree 的 app 受管容器目录（按源根哈希分桶）。
-   * 放进 app 存储而非用户项目父目录，避免污染/可见性/父目录写权限问题。
-   */
-  public getBranchWorktreesBaseDir(sourceRoot: string): string {
-    const digest = createHash('sha1').update(resolve(sourceRoot)).digest('hex').slice(0, 12)
-    return this.ensureDir(
-      join(this.getRootDir(), StoragePaths.BRANCH_WORKTREE_DIR, `repo-${digest}`)
-    )
   }
 
   /**

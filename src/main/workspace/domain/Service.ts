@@ -1,8 +1,6 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
-import type { FileListEntry, ReadResult, SearchHit, WorkspaceKernel } from '@velaros/workspace'
-
 import { AppError } from '@velaros/core/error'
 import type {
   SystemFileChangePreviewResult,
@@ -39,12 +37,11 @@ import type {
 } from '@velaros/core/types'
 import type {
   SystemCaptureWorkspaceCheckpointResult,
-  SystemEnsureSessionBranchWorktreeResult,
   SystemRestoreWorkspaceCheckpointResult,
   WorkspaceCheckpointSnapshot,
 } from '@velaros/core/types'
+import type { FileListEntry, ReadResult, SearchHit, WorkspaceKernel } from '@velaros/workspace'
 
-import type { SessionBranchWorktreeService } from '../snapshot/SessionBranchWorktreeService'
 import type { WorkspaceSnapshotService } from '../snapshot/WorkspaceSnapshotService'
 import type { CommandRunner } from '../storage/commands/Runner'
 import type { GitStore } from '../storage/git/Store'
@@ -212,8 +209,7 @@ class WorkspaceDomainService {
     private readonly kernelRegistry: WorkspaceKernelRegistry,
     private readonly workspaceRootService: WorkspaceRootService,
     private readonly txPreviewCache: WorkspaceTransactionPreviewCache,
-    private readonly snapshotService: WorkspaceSnapshotService,
-    private readonly branchWorktreeService: SessionBranchWorktreeService
+    private readonly snapshotService: WorkspaceSnapshotService
   ) {}
 
   // ── Kernel access ──────────────────────────────────────────────────────
@@ -374,6 +370,11 @@ class WorkspaceDomainService {
   /** 统计当前工作区 Git 变更的增删行数。 */
   public async getGitLineStats(): Promise<WorkspaceGitLineStats> {
     return this.gitStore.getLineStats()
+  }
+
+  /** 读取当前分支名（轻量，不拉完整 status）。 */
+  public async getGitCurrentBranch(): Promise<Nullable<string>> {
+    return this.gitStore.getCurrentBranchName()
   }
 
   /** 读取当前工作区指定范围的 Git diff。 */
@@ -616,38 +617,6 @@ class WorkspaceDomainService {
     return roots.unique()
   }
 
-  /**
-   * 确保会话级分支的隔离 worktree 存在并返回其路径。
-   *
-   * `sourceRoot` 必须是 main 分支的真实项目根（由会话层在首个检查点时捕获并稳定持有），不可传入
-   * 其它分支的 worktree 路径。非 git 根返回 `supported: false`，由会话层退化为仅对话分支。
-   */
-  public async ensureSessionBranchWorktree(input: {
-    sessionId: string
-    sourceRoot: string
-    branchId: string
-    baseCommit?: LooseOptional<string>
-  }): Promise<SystemEnsureSessionBranchWorktreeResult> {
-    return this.branchWorktreeService.ensure({
-      sourceRoot: input.sourceRoot,
-      sessionId: input.sessionId,
-      branchId: input.branchId,
-      baseCommit: input.baseCommit,
-    })
-  }
-
-  /** 删除会话级分支的隔离 worktree 及其后备分支（删除分支或会话时调用，幂等）。 */
-  public async removeSessionBranchWorktree(input: {
-    sessionId: string
-    sourceRoot: string
-    branchId: string
-  }): Promise<void> {
-    await this.branchWorktreeService.remove({
-      sourceRoot: input.sourceRoot,
-      sessionId: input.sessionId,
-      branchId: input.branchId,
-    })
-  }
 }
 
 export { WorkspaceDomainService }

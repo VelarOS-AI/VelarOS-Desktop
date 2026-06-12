@@ -1,11 +1,12 @@
+import { CheckIcon, GearIcon, WrenchIcon, XCircleIcon } from '@phosphor-icons/react'
+
+import type { ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
 import { Badge } from '@velaros/ui/primitives/display/Badge'
 import { Inline } from '@velaros/ui/primitives/layout/Inline'
 import { Panel } from '@velaros/ui/primitives/layout/Panel'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
 import { ActionCardIconButton } from '@velaros/ui/product/layout/ActionCard'
-import { CheckIcon, GearIcon, WrenchIcon, XCircleIcon } from '@phosphor-icons/react'
 
-import type { ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
 import {
   ChatInteractionNotice,
   InteractionSuggestionCard,

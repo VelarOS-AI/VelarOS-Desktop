@@ -1,9 +1,10 @@
-import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
-import { Text } from '@velaros/ui/primitives/display/Text'
 import { CaretRightIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
 import type { WorkbenchProjectAiIndexStatus } from '@velaros/core/types'
+import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
+import { Text } from '@velaros/ui/primitives/display/Text'
+
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'

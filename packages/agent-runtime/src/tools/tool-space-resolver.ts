@@ -23,7 +23,11 @@ import {
 } from '@velaros/core/utils/ToolDescription'
 
 import { buildToolAccessDecision, type ToolAccessDecision } from './access-decision'
-import { decideToolCategoryAccess, type ToolCategoryUnavailableReason } from './access-policy'
+import {
+  decideToolCategoryAccess,
+  type ToolCategoryAccessDecision,
+  type ToolCategoryUnavailableReason,
+} from './access-policy'
 import type { ToolCapabilityPage } from './capability-types'
 import {
   isReflectEligibleDiscoveryAvailability,
@@ -314,10 +318,12 @@ function reasonsForTool(input: {
   if (!input.categoryAccessAllowed && categoryAccessReason) {
     reasons.push(categoryAccessReason)
   }
+  const pluginBackedSpaceBlocked =
+    input.pluginBacked && input.categoryUnavailableReason === 'workspace-space-isolation'
   if (
     input.categoryAllowed &&
     input.systemEnabled &&
-    input.categoryAccessAllowed &&
+    (input.categoryAccessAllowed || pluginBackedSpaceBlocked) &&
     !input.runtimeAvailable
   ) {
     reasons.push(reason('runtime', 'unavailable', runtimeUnavailableMessage(input.toolName)))
@@ -688,6 +694,45 @@ function hasRuntimeToolInWorkspaceBundle(
   )
 }
 
+function resolveWorkspaceBundleCapabilityAccess(input: {
+  roleId: AgentRoleId
+  browserModeActive: boolean
+  hasWorkspaceRoot: boolean
+}): ToolCategoryAccessDecision {
+  const decisions = expandToolSpaceCategoryList(['workspace']).map((categoryId) =>
+    decideToolCategoryAccess(categoryId, input)
+  )
+  const firstBlocked = decisions.find((decision) => !decision.allowed)
+  if (firstBlocked) return firstBlocked
+
+  return {
+    allowed: true,
+    reason: null,
+  }
+}
+
+function resolveCapabilityCategoryAccess(
+  categoryId: ToolCategoryId,
+  input: {
+    roleId: AgentRoleId
+    browserModeActive: boolean
+    hasWorkspaceRoot: boolean
+  },
+  toolCategoryAccess: ToolCategoryAccessDecision
+): ToolCategoryAccessDecision {
+  if (categoryId === 'workspace') return resolveWorkspaceBundleCapabilityAccess(input)
+
+  if (
+    isPluginBackedToolCategory(categoryId) &&
+    toolCategoryAccess.reason === 'workspace-space-isolation'
+  ) return {
+      allowed: true,
+      reason: null,
+    }
+
+  return toolCategoryAccess
+}
+
 function schemaPolicyFromCapabilityPage(page: ToolCapabilityPage): ToolSpaceSchemaPolicy {
   if (page.schemaPolicy === 'full' || page.schemaPolicy === 'preview') return page.schemaPolicy
   if (page.schemaPolicy === 'none') return 'none'
@@ -765,11 +810,17 @@ function buildToolSpacePages(ctx: ToolSpaceResolverContext): ToolSpacePage[] {
   const cards: ToolSpacePage[] = []
 
   for (const entry of catalog) {
-    const access = decideToolCategoryAccess(entry.category.id, {
+    const runtimeState = {
       roleId: ctx.role?.id ?? 'solo-agent',
       browserModeActive: !!ctx.isBrowserModeActive?.(),
       hasWorkspaceRoot: ctx.hasWorkspaceRoot?.() ?? true,
-    })
+    }
+    const access = decideToolCategoryAccess(entry.category.id, runtimeState)
+    const capabilityAccess = resolveCapabilityCategoryAccess(
+      entry.category.id,
+      runtimeState,
+      access
+    )
     const categoryAllowed = ctx.codingSession.isToolCategoryAllowed?.(entry.category.id) ?? true
     const categoryEnabled = ctx.codingSession.hasToolCategoryAccess(entry.category.id)
     const requiresApproval = requiresToolCategoryApproval(ctx, entry.category.id)
@@ -779,8 +830,8 @@ function buildToolSpacePages(ctx: ToolSpaceResolverContext): ToolSpacePage[] {
           categoryId: entry.category.id,
           enabled: categoryEnabled,
           categoryAllowed,
-          categoryAccessAllowed: access.allowed,
-          categoryUnavailableReason: access.reason,
+          categoryAccessAllowed: capabilityAccess.allowed,
+          categoryUnavailableReason: capabilityAccess.reason,
           requiresApproval,
           hasRuntimeAvailableTool:
             runtimeAvailableCategories.has(entry.category.id) ||

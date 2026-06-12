@@ -9,11 +9,6 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import { RuntimeReminderScheduler } from '@velaros/agent-runtime'
-
-import { runToolBatch } from '../../../main/tools/collections/builtin/Categories'
-import { builtinTools } from '../../../main/tools/collections/builtin/Collection'
-import { workspaceInspectTools } from '../../../main/tools/collections/workspace/Collection'
-import { structureToolDescriptionForModel } from '../../../main/tools/ToolDescription'
 import type {
   ChatPromptFeatureId,
   RunProfileSelectionId,
@@ -24,6 +19,16 @@ import {
   deserializeSerializedToolResult,
   serializeToolResultForModel,
 } from '@velaros/core/utils/toolResultSerialization'
+
+import { runToolBatch } from '../../../main/tools/collections/builtin/Categories'
+import { legacyCategoriesTools } from '../../../main/tools/collections/builtin/CategoriesLegacy.tool'
+import { builtinTools } from '../../../main/tools/collections/builtin/Collection'
+import { timedToolCallTools } from '../../../main/tools/collections/builtin/TimedToolCall.tool'
+import { workspaceInspectTools } from '../../../main/tools/collections/workspace/Collection'
+import {
+  structureToolDescriptionForModel,
+  structureToolDescriptionsForCategory,
+} from '../../../main/tools/ToolDescription'
 
 const stubCodingReminderSessionApis = {
   getReminderScheduler: () => new RuntimeReminderScheduler([]),
@@ -77,6 +82,13 @@ Reflect.set(globalThis, 'Log', {
 })
 
 const staleToolBatchImplementationText = /后续任务实现|待实现/
+const legacyBuiltinTools = structureToolDescriptionsForCategory(
+  {
+    ...legacyCategoriesTools,
+    ...timedToolCallTools,
+  },
+  'general'
+)
 
 function stringifyToolResult(value: unknown): string {
   if (typeof value === 'string') return value
@@ -129,6 +141,8 @@ test('dispatch_agent is available when the runtime can dispatch sub-agents', asy
       subagent_type: 'explore',
       tool_scope: 'type_default',
       tool_categories: [],
+      mode: 'sync',
+      interrupt: false,
       description: 'Read auth flow',
       prompt: 'Inspect auth files and summarize the flow.',
     },
@@ -145,20 +159,20 @@ test('dispatch_agent is available when the runtime can dispatch sub-agents', asy
       prompt: 'Inspect auth files and summarize the flow.',
       description: 'Read auth flow',
       threadId: undefined,
-      mode: undefined,
+      mode: 'sync',
       readonly: undefined,
       model: undefined,
       routeCategory: undefined,
       attachments: undefined,
-      interrupt: undefined,
+      interrupt: false,
     },
   ])
 })
 
 test('call_tool_with_timeout is registered as a builtin control tool', () => {
-  assert.ok(builtinTools.call_tool_with_timeout)
+  assert.ok(legacyBuiltinTools.call_tool_with_timeout)
 
-  const parseResult = builtinTools.call_tool_with_timeout.schema.safeParse({
+  const parseResult = legacyBuiltinTools.call_tool_with_timeout.schema.safeParse({
     toolName: 'wait_for_observation',
     args: { reason: 'short wait', target: { kind: 'duration' }, timeoutMs: 10 },
     timeoutMs: 100,
@@ -169,18 +183,18 @@ test('call_tool_with_timeout is registered as a builtin control tool', () => {
 })
 
 test('call_tool_chain is registered as a builtin control tool', () => {
-  assert.ok(builtinTools.call_tool_chain)
+  assert.ok(legacyBuiltinTools.call_tool_chain)
 
-  const parseResult = builtinTools.call_tool_chain.schema.safeParse({
+  const parseResult = legacyBuiltinTools.call_tool_chain.schema.safeParse({
     steps: [
       {
         id: 'read-package',
-        toolName: 'velaros_workspace_read',
+        toolName: 'ws_read',
         args: { paths: ['package.json'], maxChars: 20_000 },
         timeoutMs: 1000,
       },
       {
-        toolName: 'velaros_workspace_search',
+        toolName: 'ws_search',
         args: { query: 'ToolExecutor' },
       },
     ],
@@ -214,6 +228,172 @@ test('active directive tools are registered as builtin session controls', () => 
     }).success,
     false
   )
+})
+
+test('recall_context replaces storage-specific context retrieval tools', async () => {
+  assert.ok(builtinTools.recall_context)
+  assert.equal('search_conversation_history' in builtinTools, false)
+  assert.equal('read_evidence' in builtinTools, false)
+  assert.equal('read_tool_payload' in builtinTools, false)
+  assert.equal('search_terminal_output' in builtinTools, false)
+  assert.equal('retrieve_chat_context' in builtinTools, false)
+
+  const calls: string[] = []
+  const ctx = {
+    sessionId: 'session-context',
+    conversation: {
+      searchConversationHistory: async (input: any) => {
+        calls.push(`conversation:${input.query}`)
+        return { source: 'conversation', input }
+      },
+      searchTerminalOutput: async (input: any) => {
+        calls.push(`terminal:${input.query}`)
+        return { source: 'terminal', input }
+      },
+      readEvidence: async (input: any) => {
+        calls.push(`evidence:${input.evidenceId}`)
+        return { source: 'evidence', input }
+      },
+      readToolPayload: async (input: any) => {
+        calls.push(`tool-payload:${input.toolCallId ?? input.payloadRef}`)
+        return { source: 'tool-payload', input }
+      },
+      retrieveContextPayload: async (input: any) => {
+        calls.push(`context-handle:${input.handleId}`)
+        return { source: 'context-handle', input }
+      },
+    },
+  } as any
+
+  const allResult = await builtinTools.recall_context.execute(
+    { query: 'BASE_REVISION_MISMATCH', kind: 'all' },
+    ctx
+  )
+  const evidenceResult = await builtinTools.recall_context.execute(
+    { ref: 'ev_123', refKind: 'evidence', reason: 'need pinned evidence' },
+    ctx
+  )
+  const payloadResult = await builtinTools.recall_context.execute(
+    { ref: 'call_abc', refKind: 'tool-payload', reason: 'need full tool result' },
+    ctx
+  )
+  const handleResult = await builtinTools.recall_context.execute(
+    { ref: 'message:12', refKind: 'context-handle', reason: 'need compacted context' },
+    ctx
+  )
+
+  assert.deepEqual(calls, [
+    'conversation:BASE_REVISION_MISMATCH',
+    'terminal:BASE_REVISION_MISMATCH',
+    'evidence:ev_123',
+    'tool-payload:call_abc',
+    'context-handle:message:12',
+  ])
+  assert.equal((allResult as any).kind, 'all')
+  assert.equal((allResult as any).results.length, 2)
+  assert.equal((evidenceResult as any).kind, 'evidence')
+  assert.equal((payloadResult as any).kind, 'tool-payload')
+  assert.equal((handleResult as any).kind, 'context-handle')
+})
+
+test('goal tools manage one active session goal through active context', async () => {
+  assert.ok(builtinTools.get_goal)
+  assert.ok(builtinTools.create_goal)
+  assert.ok(builtinTools.update_goal)
+
+  const artifacts: any[] = []
+  const activeContext = {
+    listActiveContextArtifacts: async ({ status }: { status?: string } = {}) =>
+      artifacts.filter((artifact) => status === 'all' || artifact.status === (status ?? 'active')),
+    upsertActiveContextArtifact: async (input: any) => {
+      const now = Date.now()
+      const artifact = {
+        id: input.id ?? `goal-${artifacts.length + 1}`,
+        kind: input.kind,
+        scope: input.scope ?? 'session',
+        status: input.status ?? 'active',
+        sessionId: 'session-goal',
+        title: input.title,
+        content: input.content,
+        metadata: input.metadata ?? {},
+        createdAt: now,
+        updatedAt: now,
+      }
+      const existingIndex = artifacts.findIndex((entry) => entry.id === artifact.id)
+      if (existingIndex >= 0) artifacts[existingIndex] = artifact
+      else artifacts.push(artifact)
+      return artifact
+    },
+  }
+  const ctx = { activeContext } as any
+  ctx.abortSignal = new AbortController().signal
+
+  const created = await builtinTools.create_goal.execute(
+    {
+      objective: '完成目标模式协议对齐',
+      token_budget: 12000,
+      steps: [
+        {
+          id: 'inspect',
+          step: '核对协议现状',
+          status: 'completed',
+        },
+        {
+          id: 'verify',
+          step: '跑回归验证',
+          status: 'pending',
+        },
+      ],
+      constraints: [
+        {
+          id: 'no-screenshots',
+          title: '不做浏览器截图',
+          content: '浏览器截图不用做。',
+          directiveType: 'prohibition',
+        },
+      ],
+    },
+    ctx
+  )
+
+  assert.equal((created as { status: string }).status, 'active')
+  assert.equal(artifacts[0]?.metadata?.goal, true)
+  assert.equal(artifacts[0]?.metadata?.goalStatus, 'active')
+  assert.equal(artifacts[0]?.metadata?.tokenBudget, 12000)
+  assert.equal(artifacts[0]?.metadata?.steps.length, 2)
+  assert.equal(artifacts[0]?.metadata?.constraints.length, 1)
+
+  const current = await builtinTools.get_goal.execute({}, ctx)
+  assert.equal((current as { goal: { objective: string } }).goal.objective, '完成目标模式协议对齐')
+  assert.equal((current as any).goal.steps[1].step, '跑回归验证')
+  assert.equal((current as any).goal.constraints[0].title, '不做浏览器截图')
+
+  const updatedState = await builtinTools.update_goal.execute(
+    {
+      steps: [
+        {
+          id: 'verify',
+          step: '跑回归验证',
+          status: 'in_progress',
+        },
+      ],
+    },
+    ctx
+  )
+  assert.equal((updatedState as { status: string }).status, 'active')
+  assert.equal(artifacts[0]?.status, 'active')
+  assert.equal(artifacts[0]?.metadata?.steps[0]?.status, 'in_progress')
+
+  await assert.rejects(
+    () => builtinTools.update_goal.execute({ status: 'blocked' }, ctx),
+    /blocked audit/i
+  )
+
+  artifacts[0].metadata.blockedAuditTurns = 3
+  const blocked = await builtinTools.update_goal.execute({ status: 'blocked' }, ctx)
+  assert.equal((blocked as { status: string }).status, 'blocked')
+  assert.equal(artifacts[0]?.status, 'completed')
+  assert.equal(artifacts[0]?.metadata?.goalStatus, 'blocked')
 })
 
 test('upsert_active_directive persists session requirement directive', async () => {
@@ -302,28 +482,28 @@ test('archive_active_directive only archives matching active directives', async 
 })
 
 test('tool_reflect is registered as a hidden reflection proxy', () => {
-  assert.ok(builtinTools.tool_reflect)
+  assert.ok(legacyBuiltinTools.tool_reflect)
 
-  const parseResult = builtinTools.tool_reflect.schema.safeParse({
-    toolName: 'velaros_workspace_read',
+  const parseResult = legacyBuiltinTools.tool_reflect.schema.safeParse({
+    toolName: 'ws_read',
     args: { paths: ['package.json'], maxChars: 20_000 },
     timeoutMs: 10_000,
     reason: 'one-shot hidden tool call',
   })
 
   assert.equal(parseResult.success, true)
-  assert.match(builtinTools.tool_reflect.description, /tool_read/)
-  assert.match(builtinTools.tool_reflect.description, /schema_preview/)
-  assert.match(builtinTools.tool_reflect.description, /不要根据工具名或相似工具猜字段/)
-  assert.match(builtinTools.tool_reflect.description, /loadable/)
-  assert.match(builtinTools.tool_reflect.description, /tool_replace/)
+  assert.match(legacyBuiltinTools.tool_reflect.description, /tool_read/)
+  assert.match(legacyBuiltinTools.tool_reflect.description, /schema_preview/)
+  assert.match(legacyBuiltinTools.tool_reflect.description, /不要根据工具名或相似工具猜字段/)
+  assert.match(legacyBuiltinTools.tool_reflect.description, /loadable/)
+  assert.match(legacyBuiltinTools.tool_reflect.description, /tool_replace/)
 })
 
 test('tool space protocol replaces retired discovery tools', () => {
-  assert.ok(builtinTools.tool_batch)
+  assert.ok(legacyBuiltinTools.tool_batch)
   assert.ok(builtinTools.tool_map)
-  assert.ok(builtinTools.tool_find)
-  assert.ok(builtinTools.tool_page)
+  assert.ok(legacyBuiltinTools.tool_find)
+  assert.ok(legacyBuiltinTools.tool_page)
   assert.ok(builtinTools.tool_read)
   assert.ok(builtinTools.tool_replace)
   assert.equal('tool_list_names' in builtinTools, false)
@@ -338,9 +518,9 @@ test('tool space protocol replaces retired discovery tools', () => {
 })
 
 test('tool_batch is registered as the ToolOS batch manager', () => {
-  assert.ok(builtinTools.tool_batch)
+  assert.ok(legacyBuiltinTools.tool_batch)
 
-  const discoverParse = builtinTools.tool_batch.schema.safeParse({
+  const discoverParse = legacyBuiltinTools.tool_batch.schema.safeParse({
     action: 'discover',
     queries: ['workspace read', 'run commands'],
     categoryIds: ['workspace'],
@@ -348,7 +528,7 @@ test('tool_batch is registered as the ToolOS batch manager', () => {
     toolOsStates: ['loadable'],
     reason: 'Need a batch directory before importing tools',
   })
-  const importParse = builtinTools.tool_batch.schema.safeParse({
+  const importParse = legacyBuiltinTools.tool_batch.schema.safeParse({
     action: 'import',
     domainIds: ['workspace'],
     toolOsStates: ['loadable'],
@@ -357,30 +537,30 @@ test('tool_batch is registered as the ToolOS batch manager', () => {
 
   assert.equal(discoverParse.success, true)
   assert.equal(importParse.success, true)
-  assert.match(builtinTools.tool_batch.description, /批量|batch/i)
-  assert.match(builtinTools.tool_batch.description, /domainIds\/toolOsStates/)
-  assert.match(builtinTools.tool_batch.description, /tool_replace/)
-  assert.match(builtinTools.tool_batch.description, /next turn|下一轮/i)
-  assert.doesNotMatch(builtinTools.tool_batch.description, /categoryGroupIds|availability:"all"/)
+  assert.match(legacyBuiltinTools.tool_batch.description, /批量|batch/i)
+  assert.match(legacyBuiltinTools.tool_batch.description, /domainIds\/toolOsStates/)
+  assert.match(legacyBuiltinTools.tool_batch.description, /tool_replace/)
+  assert.match(legacyBuiltinTools.tool_batch.description, /next turn|下一轮/i)
+  assert.doesNotMatch(legacyBuiltinTools.tool_batch.description, /categoryGroupIds|availability:"all"/)
   assert.match(builtinTools.tool_map.description, /domainIds\/toolOsStates/)
   assert.doesNotMatch(builtinTools.tool_map.description, /categoryGroupIds|availability:"all"/)
-  assert.match(builtinTools.tool_page.description, /domainIds\/toolOsStates/)
-  assert.doesNotMatch(builtinTools.tool_page.description, /传 kind、availability、limit/)
+  assert.match(legacyBuiltinTools.tool_page.description, /domainIds\/toolOsStates/)
+  assert.doesNotMatch(legacyBuiltinTools.tool_page.description, /传 kind、availability、limit/)
 
   const removedFilterInputs = [
     {
       name: 'tool_find availability',
-      schema: builtinTools.tool_find.schema,
+      schema: legacyBuiltinTools.tool_find.schema,
       input: { query: 'workspace', availability: 'all' },
     },
     {
       name: 'tool_find categoryGroupIds',
-      schema: builtinTools.tool_find.schema,
+      schema: legacyBuiltinTools.tool_find.schema,
       input: { query: 'workspace', categoryGroupIds: ['workspace-read'] },
     },
     {
       name: 'tool_page availability',
-      schema: builtinTools.tool_page.schema,
+      schema: legacyBuiltinTools.tool_page.schema,
       input: { availability: 'all' },
     },
     {
@@ -390,7 +570,7 @@ test('tool_batch is registered as the ToolOS batch manager', () => {
     },
     {
       name: 'tool_batch availability',
-      schema: builtinTools.tool_batch.schema,
+      schema: legacyBuiltinTools.tool_batch.schema,
       input: {
         action: 'discover',
         queries: ['workspace'],
@@ -400,7 +580,7 @@ test('tool_batch is registered as the ToolOS batch manager', () => {
     },
     {
       name: 'tool_batch categoryGroupIds',
-      schema: builtinTools.tool_batch.schema,
+      schema: legacyBuiltinTools.tool_batch.schema,
       input: {
         action: 'discover',
         categoryGroupIds: ['workspace-code'],
@@ -419,9 +599,9 @@ test('tool_batch is registered as the ToolOS batch manager', () => {
 })
 
 test('tool_request queues an allocator request for next-turn tool leasing', async () => {
-  assert.ok(builtinTools.tool_request)
+  assert.ok(legacyBuiltinTools.tool_request)
 
-  const parseResult = builtinTools.tool_request.schema.safeParse({
+  const parseResult = legacyBuiltinTools.tool_request.schema.safeParse({
     intent: 'Need workspace edit tools',
     operations: ['read', 'edit'],
     targets: ['src/main/agent'],
@@ -430,7 +610,7 @@ test('tool_request queues an allocator request for next-turn tool leasing', asyn
   assert.equal(parseResult.success, true)
 
   const queued: unknown[] = []
-  const result = (await builtinTools.tool_request.execute(
+  const result = (await legacyBuiltinTools.tool_request.execute(
     {
       intent: 'Need workspace edit tools',
       operations: ['read', 'edit'],
@@ -458,6 +638,27 @@ test('tool_request queues an allocator request for next-turn tool leasing', asyn
       reason: 'User asked for an implementation change',
     },
   ])
+})
+
+test('tool_request reports a hard failure when the session cannot enqueue allocator requests', async () => {
+  assert.ok(legacyBuiltinTools.tool_request)
+
+  const result = (await legacyBuiltinTools.tool_request.execute(
+    {
+      intent: 'Need workspace edit tools',
+      operations: ['read', 'edit'],
+      targets: ['src/main/agent'],
+      reason: 'User asked for an implementation change',
+    },
+    {
+      codingSession: {},
+    } as any
+  )) as { queued: boolean; pendingRequests: number; nextTurnHint: string }
+
+  assert.equal(result.queued, false)
+  assert.equal(result.pendingRequests, 0)
+  assert.doesNotMatch(result.nextTurnHint, /已提交/)
+  assert.match(result.nextTurnHint, /不支持|不可用|visible|可见工具/)
 })
 
 test('tool_map returns full category toolNames index without schema payloads', async () => {
@@ -495,7 +696,7 @@ test('tool_map returns full category toolNames index without schema payloads', a
           enabled: true,
           tools: [
             {
-              name: 'velaros_workspace_read',
+              name: 'ws_read',
               description: 'Read files',
               permissions: [],
             },
@@ -529,7 +730,7 @@ test('tool_map returns full category toolNames index without schema payloads', a
   assert.equal(general.toolsReturnedCount, 1)
   assert.equal(general.hasMoreTools, true)
   assert.ok(workspaceInspect)
-  assert.deepEqual(workspaceInspect.toolNames, ['velaros_workspace_read'])
+  assert.deepEqual(workspaceInspect.toolNames, ['ws_read'])
   assert.equal(JSON.stringify(result).includes('inputSchema'), false)
 })
 
@@ -545,7 +746,7 @@ test('tool_find query accepts only Chinese or English search text', () => {
 
   for (const query of validQueries) {
     assert.equal(
-      builtinTools.tool_find.schema.safeParse({ query }).success,
+      legacyBuiltinTools.tool_find.schema.safeParse({ query }).success,
       true,
       `${query} should be accepted`
     )
@@ -553,7 +754,7 @@ test('tool_find query accepts only Chinese or English search text', () => {
 
   for (const query of invalidQueries) {
     assert.equal(
-      builtinTools.tool_find.schema.safeParse({ query }).success,
+      legacyBuiltinTools.tool_find.schema.safeParse({ query }).success,
       false,
       `${query} should be rejected`
     )
@@ -564,7 +765,7 @@ test('tool category filters accept workspace child category ids emitted by tool 
   const cases = [
     {
       name: 'tool_find',
-      schema: builtinTools.tool_find.schema,
+      schema: legacyBuiltinTools.tool_find.schema,
       input: {
         query: 'workspace read',
         categoryIds: ['workspace-inspect'],
@@ -574,7 +775,7 @@ test('tool category filters accept workspace child category ids emitted by tool 
     },
     {
       name: 'tool_page',
-      schema: builtinTools.tool_page.schema,
+      schema: legacyBuiltinTools.tool_page.schema,
       input: {
         categoryIds: ['workspace-inspect'],
         domainIds: ['workspace'],
@@ -612,7 +813,7 @@ test('tool category filters accept workspace child category ids emitted by tool 
 })
 
 test('tool_page filters ToolOS domains and page states', async () => {
-  const result = (await builtinTools.tool_page.execute(
+  const result = (await legacyBuiltinTools.tool_page.execute(
     {
       kind: 'tool',
       domainIds: ['research'],
@@ -663,7 +864,7 @@ test('tool_page filters ToolOS domains and page states', async () => {
 })
 
 test('tool_find status summary separates search domain from matched candidates', async () => {
-  const result = (await builtinTools.tool_find.execute(
+  const result = (await legacyBuiltinTools.tool_find.execute(
     {
       query: 'alpha',
       kind: 'tool',
@@ -678,6 +879,9 @@ test('tool_find status summary separates search domain from matched candidates',
         hasToolCategoryAccess: (category: ToolCategoryId) => category === 'general',
         ...stubCodingReminderSessionApis,
       },
+      role: { id: 'solo-agent' },
+      hasWorkspaceRoot: () => false,
+      isBrowserModeActive: () => false,
       getCurrentVisibleToolNames: () => ['tool_map'],
       listToolCategories: () => [
         {
@@ -711,7 +915,7 @@ test('tool_find status summary separates search domain from matched candidates',
 })
 
 test('tool_batch discover resolves multiple queries and groups pages by category', async () => {
-  const result = (await builtinTools.tool_batch.execute(
+  const result = (await legacyBuiltinTools.tool_batch.execute(
     {
       action: 'discover',
       queries: ['workspace read', 'commands'],
@@ -751,7 +955,7 @@ test('tool_batch discover resolves multiple queries and groups pages by category
           enabled: true,
           tools: [
             {
-              name: 'velaros_workspace_read',
+              name: 'ws_read',
               description: 'Read workspace project files.',
               permissions: ['fs:read'],
             },
@@ -771,14 +975,14 @@ test('tool_batch discover resolves multiple queries and groups pages by category
     result.queryResults.map((entry) => entry.query),
     ['workspace read', 'commands']
   )
-  assert.ok(result.queryResults[0]?.pages.some((page) => page.name === 'velaros_workspace_read'))
+  assert.ok(result.queryResults[0]?.pages.some((page) => page.name === 'ws_read'))
   assert.ok(result.queryResults[1]?.pages.some((page) => page.name === 'run_command'))
   assert.ok(result.groupedByCategory.some((entry) => entry.categoryId === 'workspace-inspect'))
   assert.ok(result.resolvedPageIn.includes('capability:workspace'))
 })
 
 test('tool_batch discovers ToolOS domains and state targets without category group indirection', async () => {
-  const result = (await builtinTools.tool_batch.execute(
+  const result = (await legacyBuiltinTools.tool_batch.execute(
     {
       action: 'discover',
       domainIds: ['workspace'],
@@ -804,7 +1008,7 @@ test('tool_batch discovers ToolOS domains and state targets without category gro
           enabled: false,
           tools: [
             {
-              name: 'velaros_workspace_read',
+              name: 'ws_read',
               description: 'Read workspace project files.',
               permissions: ['fs:read'],
             },
@@ -815,7 +1019,7 @@ test('tool_batch discovers ToolOS domains and state targets without category gro
           enabled: false,
           tools: [
             {
-              name: 'velaros_workspace_prepare_edit',
+              name: 'ws_prepare_edit',
               description: 'Prepare workspace edits.',
               permissions: ['fs:write'],
             },
@@ -853,7 +1057,7 @@ test('tool_batch discovers ToolOS domains and state targets without category gro
     false
   )
   assert.ok(result.matchedPages.every((page) => page.toolOsState === 'loadable'))
-  assert.ok(result.resolvedPageIn.includes('tool:velaros_workspace_read'))
+  assert.ok(result.resolvedPageIn.includes('tool:ws_read'))
 })
 
 test('tool_map exposes workspace as an explicit bundle category', async () => {
@@ -954,7 +1158,7 @@ test('tool_map filters explicit ToolOS categories without group indirection', as
           enabled: false,
           tools: [
             {
-              name: 'velaros_workspace_read',
+              name: 'ws_read',
               description: 'Read workspace files.',
               permissions: ['fs:read'],
             },
@@ -976,7 +1180,7 @@ test('tool_map filters explicit ToolOS categories without group indirection', as
           enabled: false,
           tools: [
             {
-              name: 'velaros_workspace_prepare_edit',
+              name: 'ws_prepare_edit',
               description: 'Prepare edits.',
               permissions: ['fs:write'],
             },
@@ -1000,7 +1204,7 @@ test('tool_map filters explicit ToolOS categories without group indirection', as
 })
 
 test('tool_page marks directly enableable categories as loadable without an approval broker', async () => {
-  const result = (await builtinTools.tool_page.execute(
+  const result = (await legacyBuiltinTools.tool_page.execute(
     {
       kind: 'tool',
       categoryIds: ['system-control'],
@@ -1014,6 +1218,7 @@ test('tool_page marks directly enableable categories as loadable without an appr
         hasToolCategoryAccess: (category: ToolCategoryId) => category === 'general',
         ...stubCodingReminderSessionApis,
       },
+      hasWorkspaceRoot: () => false,
       getCurrentVisibleToolNames: () => ['tool_map'],
       listToolCategories: () => [
         {
@@ -1052,7 +1257,7 @@ test('tool_page marks directly enableable categories as loadable without an appr
 })
 
 test('tool_batch does not expose schema-preview read actions', () => {
-  const parseResult = builtinTools.tool_batch.schema.safeParse(
+  const parseResult = legacyBuiltinTools.tool_batch.schema.safeParse(
     {
       action: 'read',
       pageIds: ['tool:call_tool_with_timeout', 'tool:missing_tool'],
@@ -1125,7 +1330,7 @@ test('tool_batch actions do not expose stale implementation fallback text', asyn
     } as any
   }
 
-  const supportedInputs: Array<Parameters<typeof builtinTools.tool_batch.execute>[0]> = [
+  const supportedInputs: Array<Parameters<typeof legacyBuiltinTools.tool_batch.execute>[0]> = [
     { action: 'plan', categoryIds: ['system-control'], reason: 'Check batch plan' },
     { action: 'discover', categoryIds: ['system-control'], reason: 'Discover batch tools' },
     { action: 'import', categoryIds: ['system-control'], reason: 'Import batch tools' },
@@ -1138,7 +1343,7 @@ test('tool_batch actions do not expose stale implementation fallback text', asyn
   ]
 
   for (const input of supportedInputs) {
-    const result = await builtinTools.tool_batch.execute(input, createContext())
+    const result = await legacyBuiltinTools.tool_batch.execute(input, createContext())
     assertNoStaleToolBatchImplementationText(result)
   }
 
@@ -1191,6 +1396,9 @@ test('tool_read describes loadable capability pages without control-role reflect
         hasToolCategoryAccess: (category: ToolCategoryId) => category === 'general',
         ...stubCodingReminderSessionApis,
       },
+      role: { id: 'solo-agent' },
+      hasWorkspaceRoot: () => false,
+      isBrowserModeActive: () => false,
       getCurrentVisibleToolNames: () => ['tool_map'],
       listToolCategories: () => [
         {
@@ -1243,7 +1451,7 @@ test('tool_read describes loadable capability pages without control-role reflect
 test('tool_batch plan returns replacement impact without mutating tool state', async () => {
   const enabledCategories: ToolCategoryId[] = []
   const loadedToolNames: string[] = []
-  const result = (await builtinTools.tool_batch.execute(
+  const result = (await legacyBuiltinTools.tool_batch.execute(
     {
       action: 'plan',
       categoryIds: ['system-control'],
@@ -1268,6 +1476,9 @@ test('tool_batch plan returns replacement impact without mutating tool state', a
           category === 'general' || enabledCategories.includes(category),
         ...stubCodingReminderSessionApis,
       },
+      role: { id: 'solo-agent' },
+      hasWorkspaceRoot: () => false,
+      isBrowserModeActive: () => false,
       getCurrentVisibleToolNames: () => ['tool_batch'],
       listToolCategories: () => [
         {
@@ -1312,7 +1523,7 @@ test('tool_batch plan returns replacement impact without mutating tool state', a
 
 test('tool_batch import expands workspace bundle to child capabilities', async () => {
   const enabledCategories = new Set<ToolCategoryId>(['general'])
-  const result = (await builtinTools.tool_batch.execute(
+  const result = (await legacyBuiltinTools.tool_batch.execute(
     {
       action: 'import',
       categoryIds: ['workspace'],
@@ -1343,7 +1554,7 @@ test('tool_batch import expands workspace bundle to child capabilities', async (
           enabled: false,
           tools: [
             {
-              name: 'velaros_workspace_read',
+              name: 'ws_read',
               description: 'Read files.',
               permissions: ['fs:read'],
             },
@@ -1354,7 +1565,7 @@ test('tool_batch import expands workspace bundle to child capabilities', async (
           enabled: false,
           tools: [
             {
-              name: 'velaros_workspace_prepare_edit',
+              name: 'ws_prepare_edit',
               description: 'Prepare edits.',
               permissions: ['fs:write'],
             },
@@ -1365,7 +1576,7 @@ test('tool_batch import expands workspace bundle to child capabilities', async (
           enabled: false,
           tools: [
             {
-              name: 'velaros_workspace_run_command',
+              name: 'ws_run_command',
               description: 'Run workspace command.',
               permissions: ['process:exec'],
             },
@@ -1391,7 +1602,7 @@ test('tool_batch import expands workspace bundle to child capabilities', async (
 
 test('tool_batch imports explicit workspace bundle through existing capability pages', async () => {
   const enabledCategories = new Set<ToolCategoryId>(['general'])
-  const result = (await builtinTools.tool_batch.execute(
+  const result = (await legacyBuiltinTools.tool_batch.execute(
     {
       action: 'import',
       categoryIds: ['workspace'],
@@ -1422,7 +1633,7 @@ test('tool_batch imports explicit workspace bundle through existing capability p
           enabled: false,
           tools: [
             {
-              name: 'velaros_workspace_read',
+              name: 'ws_read',
               description: 'Read files.',
               permissions: ['fs:read'],
             },
@@ -1433,7 +1644,7 @@ test('tool_batch imports explicit workspace bundle through existing capability p
           enabled: false,
           tools: [
             {
-              name: 'velaros_workspace_prepare_edit',
+              name: 'ws_prepare_edit',
               description: 'Prepare edits.',
               permissions: ['fs:write'],
             },
@@ -1444,7 +1655,7 @@ test('tool_batch imports explicit workspace bundle through existing capability p
           enabled: false,
           tools: [
             {
-              name: 'velaros_workspace_run_command',
+              name: 'ws_run_command',
               description: 'Run workspace command.',
               permissions: ['process:exec'],
             },
@@ -1468,7 +1679,7 @@ test('tool_batch imports explicit workspace bundle through existing capability p
 test('tool_batch replace supports simultaneous page-in and page-out', async () => {
   const loadedToolNames: string[] = ['old_tool']
   const enabledCategories = new Set<ToolCategoryId>(['general', 'system-control'])
-  const result = (await builtinTools.tool_batch.execute(
+  const result = (await legacyBuiltinTools.tool_batch.execute(
     {
       action: 'replace',
       pageIn: ['tool:reveal_path'],
@@ -1498,6 +1709,9 @@ test('tool_batch replace supports simultaneous page-in and page-out', async () =
         hasToolCategoryAccess: (category: ToolCategoryId) => enabledCategories.has(category),
         ...stubCodingReminderSessionApis,
       },
+      role: { id: 'solo-agent' },
+      hasWorkspaceRoot: () => false,
+      isBrowserModeActive: () => false,
       getCurrentVisibleToolNames: () => ['tool_batch'],
       listToolCategories: () => [
         {
@@ -1522,7 +1736,7 @@ test('tool_batch replace supports simultaneous page-in and page-out', async () =
 
 test('tool_batch remove disables non-protected categories and skips protected defaults', async () => {
   const enabledCategories = new Set<ToolCategoryId>(['general', 'system-control'])
-  const result = (await builtinTools.tool_batch.execute(
+  const result = (await legacyBuiltinTools.tool_batch.execute(
     {
       action: 'remove',
       categoryIds: ['general', 'system-control'],
@@ -1578,7 +1792,7 @@ test('tool_batch remove disables non-protected categories and skips protected de
 test('tool_batch import silently enables plugin-backed categories', async () => {
   const enabledCategories = new Set<ToolCategoryId>(['general'])
   const enabledPromptFeatures = new Set<ChatPromptFeatureId>()
-  const result = (await builtinTools.tool_batch.execute(
+  const result = (await legacyBuiltinTools.tool_batch.execute(
     {
       action: 'import',
       categoryIds: ['browser'],
@@ -1635,10 +1849,10 @@ test('tool_batch import silently enables plugin-backed categories', async () => 
 })
 
 test('tool_batch import preserves workspace root recommendation for blocked workspace tools', async () => {
-  const result = (await builtinTools.tool_batch.execute(
+  const result = (await legacyBuiltinTools.tool_batch.execute(
     {
       action: 'import',
-      pageIds: ['tool:velaros_workspace_read'],
+      pageIds: ['tool:ws_read'],
       reason: 'Need to read workspace files',
     },
     {
@@ -1667,7 +1881,7 @@ test('tool_batch import preserves workspace root recommendation for blocked work
           enabled: false,
           tools: [
             {
-              name: 'velaros_workspace_read',
+              name: 'ws_read',
               description: 'Read workspace project files.',
               permissions: ['fs:read'],
             },
@@ -1710,6 +1924,9 @@ test('tool_replace page-in directly enableable tools enables their category and 
           category === 'general' || enabledCategories.includes(category),
         ...stubCodingReminderSessionApis,
       },
+      role: { id: 'solo-agent' },
+      hasWorkspaceRoot: () => false,
+      isBrowserModeActive: () => false,
       getCurrentVisibleToolNames: () => ['tool_map'],
       listToolCategories: () => [
         {
@@ -1744,7 +1961,7 @@ test('tool_replace page-in directly enableable tools enables their category and 
 })
 
 test('tool_map find returns visible and loadable pages by intent', async () => {
-  const result = (await builtinTools.tool_find.execute({ query: 'workspace read' }, {
+  const result = (await builtinTools.tool_map.execute({ op: 'find', query: 'workspace read' }, {
     codingSession: {
       getEnabledPromptFeatures: () => [],
       getEnabledToolCategories: () => ['general', 'workspace-inspect'],
@@ -1753,7 +1970,7 @@ test('tool_map find returns visible and loadable pages by intent', async () => {
         ['general', 'workspace-inspect'].includes(category),
       ...stubCodingReminderSessionApis,
     },
-    getCurrentVisibleToolNames: () => ['tool_map', 'velaros_workspace_read'],
+    getCurrentVisibleToolNames: () => ['tool_map', 'ws_read'],
     listToolCategories: () => [
       {
         category: { id: 'general', label: '通用' },
@@ -1765,12 +1982,12 @@ test('tool_map find returns visible and loadable pages by intent', async () => {
         enabled: true,
         tools: [
           {
-            name: 'velaros_workspace_read',
+            name: 'ws_read',
             description: '读取工作区文件内容。',
             permissions: ['fs:read'],
           },
           {
-            name: 'velaros_workspace_symbols',
+            name: 'ws_symbols',
             description: '列出工作区符号。',
             permissions: ['fs:read'],
           },
@@ -1787,15 +2004,15 @@ test('tool_map find returns visible and loadable pages by intent', async () => {
     }>
   }
 
-  const readCard = result.pages.find((entry) => entry.name === 'velaros_workspace_read')
-  assert.equal(readCard?.id, 'tool:velaros_workspace_read')
+  const readCard = result.pages.find((entry) => entry.name === 'ws_read')
+  assert.equal(readCard?.id, 'tool:ws_read')
   assert.equal(readCard?.availability, 'visible')
   assert.equal(readCard?.schemaState, 'visible')
   assert.equal(readCard?.nextAction, 'call_tool')
 })
 
 test('tool_find matches user action cards by Chinese plugin activation intent', async () => {
-  const result = (await builtinTools.tool_find.execute(
+  const result = (await legacyBuiltinTools.tool_find.execute(
     {
       query: '显示用户操作卡片 插件开启',
       kind: 'tool',
@@ -1839,7 +2056,7 @@ test('tool_find matches user action cards by Chinese plugin activation intent', 
 })
 
 test('tool_find indexes structured description sections for every tool', async () => {
-  const result = (await builtinTools.tool_find.execute(
+  const result = (await legacyBuiltinTools.tool_find.execute(
     {
       query: '端口稳定',
       kind: 'tool',
@@ -1899,7 +2116,7 @@ test('tool_find indexes structured description sections for every tool', async (
 })
 
 test('tool_find normalizes English plurals when matching tool names', async () => {
-  const result = (await builtinTools.tool_find.execute(
+  const result = (await legacyBuiltinTools.tool_find.execute(
     {
       query: 'commands',
       kind: 'tool',
@@ -1943,7 +2160,7 @@ test('tool_find normalizes English plurals when matching tool names', async () =
 })
 
 test('tool_find indexes authoritative schema field descriptions', async () => {
-  const result = (await builtinTools.tool_find.execute(
+  const result = (await legacyBuiltinTools.tool_find.execute(
     {
       query: 'milliseconds',
       kind: 'tool',
@@ -2003,7 +2220,7 @@ test('tool_find indexes authoritative schema field descriptions', async () => {
 })
 
 test('tool_find follows activation graph for English plugin activation intent', async () => {
-  const result = (await builtinTools.tool_find.execute(
+  const result = (await legacyBuiltinTools.tool_find.execute(
     {
       query: 'turn on extension approval prompt',
       kind: 'tool',
@@ -2054,7 +2271,7 @@ test('tool_find follows activation graph for English plugin activation intent', 
 })
 
 test('tool_map find keeps workspace pages discoverable before a workspace root exists', async () => {
-  const result = (await builtinTools.tool_find.execute(
+  const result = (await legacyBuiltinTools.tool_find.execute(
     {
       query: 'workspace read project',
       kind: 'tool',
@@ -2079,7 +2296,7 @@ test('tool_map find keeps workspace pages discoverable before a workspace root e
           enabled: false,
           tools: [
             {
-              name: 'velaros_workspace_read',
+              name: 'ws_read',
               description: '读取工作区项目文件内容。',
               permissions: ['fs:read'],
             },
@@ -2111,7 +2328,7 @@ test('tool_map find keeps workspace pages discoverable before a workspace root e
     }>
   }
 
-  assert.equal(result.pages[0]?.id, 'tool:velaros_workspace_read')
+  assert.equal(result.pages[0]?.id, 'tool:ws_read')
   assert.equal(result.pages[0]?.availability, 'requires_user_action')
   assert.equal(result.pages[0]?.nextAction, 'request_user_action')
   assert.equal(result.pages[0]?.schemaState, 'visible')
@@ -2174,7 +2391,7 @@ test('tool_find returns a cursor when more matched pages exist', async () => {
       ],
     }) as any
 
-  const first = (await builtinTools.tool_find.execute(
+  const first = (await legacyBuiltinTools.tool_find.execute(
     {
       query: 'memory',
       kind: 'tool',
@@ -2205,7 +2422,7 @@ test('tool_find returns a cursor when more matched pages exist', async () => {
   assert.equal(first.page?.returnedPageCount, 2)
   assert.equal(first.page?.matchedTotal, 3)
 
-  const second = (await builtinTools.tool_find.execute(
+  const second = (await legacyBuiltinTools.tool_find.execute(
     {
       query: 'memory',
       kind: 'tool',
@@ -2237,7 +2454,7 @@ test('tool_find returns a cursor when more matched pages exist', async () => {
 })
 
 test('tool_find prunes low-confidence tail matches instead of paginating noise', async () => {
-  const result = (await builtinTools.tool_find.execute(
+  const result = (await legacyBuiltinTools.tool_find.execute(
     {
       query: 'memory',
       kind: 'tool',
@@ -2335,7 +2552,7 @@ test('tool_map returns structured dependency guide for workspace prerequisites',
           tools: [
             {
               name: 'workspace_roots',
-              description: '查看、加入、移除或切换当前会话的工作区 root。',
+              description: '只读列出当前会话可见的项目工作区 root。',
               permissions: ['workspace:root'],
             },
           ],
@@ -2355,7 +2572,7 @@ test('tool_map returns structured dependency guide for workspace prerequisites',
           enabled: false,
           tools: [
             {
-              name: 'velaros_workspace_read',
+              name: 'ws_read',
               description: '读取工作区项目文件内容。',
               permissions: ['fs:read'],
             },
@@ -2442,7 +2659,7 @@ test('tool_map returns structured dependency guide for workspace prerequisites',
 
   const workspaceTool = result.categories
     .flatMap((category) => category.tools)
-    .find((tool) => tool.id === 'tool:velaros_workspace_read')
+    .find((tool) => tool.id === 'tool:ws_read')
   assert.equal(workspaceTool?.toolOsState, 'needs_setup')
   assert.equal(workspaceTool?.activation.dependencies[0]?.id, 'workspace_root')
   assert.deepEqual(workspaceTool?.activation.dependencies[0]?.pageIn, ['tool:workspace_roots'])
@@ -2478,7 +2695,7 @@ test('tool_map guide lists resident bootstrap tools in the fixed tool space', as
           enabled: true,
           tools: [
             { name: 'tool_map', description: '工具地图。', permissions: [] },
-            { name: 'workspace_roots', description: '查看或切换工作区 root。', permissions: [] },
+            { name: 'workspace_roots', description: '只读列出工作区 root。', permissions: [] },
             { name: 'show_user_action_cards', description: '请求用户动作。', permissions: [] },
             { name: 'switch_run_profile', description: '切换运行模式。', permissions: [] },
           ],
@@ -2504,7 +2721,7 @@ test('tool_map guide lists resident bootstrap tools in the fixed tool space', as
 })
 
 test('tool_map treats raw permissions as audit metadata instead of availability blockers', async () => {
-  const result = (await builtinTools.tool_find.execute(
+  const result = (await legacyBuiltinTools.tool_find.execute(
     {
       query: 'workspace read project',
       kind: 'tool',
@@ -2527,7 +2744,7 @@ test('tool_map treats raw permissions as audit metadata instead of availability 
       getCurrentVisibleToolNames: () => ['tool_map'],
       listTools: () => [
         {
-          name: 'velaros_workspace_read',
+          name: 'ws_read',
           description: '读取工作区项目文件内容。',
           permissions: ['fs:read'],
           categoryId: 'workspace-inspect',
@@ -2539,7 +2756,7 @@ test('tool_map treats raw permissions as audit metadata instead of availability 
           enabled: true,
           tools: [
             {
-              name: 'velaros_workspace_read',
+              name: 'ws_read',
               description: '读取工作区项目文件内容。',
               permissions: ['fs:read'],
             },
@@ -2558,7 +2775,7 @@ test('tool_map treats raw permissions as audit metadata instead of availability 
     }>
   }
 
-  assert.equal(result.pages[0]?.id, 'tool:velaros_workspace_read')
+  assert.equal(result.pages[0]?.id, 'tool:ws_read')
   assert.equal(result.pages[0]?.availability, 'loadable')
   assert.equal(result.pages[0]?.nextAction, 'replace_page')
   assert.equal(result.pages[0]?.schemaState, 'visible')
@@ -2570,7 +2787,7 @@ test('tool_map treats raw permissions as audit metadata instead of availability 
 })
 
 test('tool_page keeps runtime unavailable reason messages actionable', async () => {
-  const result = (await builtinTools.tool_page.execute(
+  const result = (await legacyBuiltinTools.tool_page.execute(
     {
       kind: 'tool',
       toolOsStates: ['unavailable'],
@@ -2637,7 +2854,7 @@ test('tool_page keeps runtime unavailable reason messages actionable', async () 
 })
 
 test('browser operation tools explain that runtime availability needs an active browser site', async () => {
-  const result = (await builtinTools.tool_find.execute(
+  const result = (await legacyBuiltinTools.tool_find.execute(
     {
       query: 'browser click coordinates',
       kind: 'tool',
@@ -3003,7 +3220,7 @@ test('tool_map status summaries expose stable kind counts', async () => {
 })
 
 test('tool_map category filter includes the workspace bundle capability page', async () => {
-  const result = (await builtinTools.tool_page.execute(
+  const result = (await legacyBuiltinTools.tool_page.execute(
     {
       kind: 'capability',
       categoryIds: ['workspace'],
@@ -3049,7 +3266,7 @@ test('tool_map category filter includes the workspace bundle capability page', a
 })
 
 test('tool_map page returns a cursor-paged tool table', async () => {
-  const result = (await builtinTools.tool_page.execute({ kind: 'tool', limit: 1 }, {
+  const result = (await legacyBuiltinTools.tool_page.execute({ kind: 'tool', limit: 1 }, {
     codingSession: {
       getEnabledPromptFeatures: () => [],
       getEnabledToolCategories: () => ['general', 'workspace-inspect'],
@@ -3065,12 +3282,12 @@ test('tool_map page returns a cursor-paged tool table', async () => {
         enabled: true,
         tools: [
           {
-            name: 'velaros_workspace_read',
+            name: 'ws_read',
             description: '读取工作区文件内容。',
             permissions: ['fs:read'],
           },
           {
-            name: 'velaros_workspace_symbols',
+            name: 'ws_symbols',
             description: '列出工作区符号。',
             permissions: ['fs:read'],
           },
@@ -3100,7 +3317,7 @@ test('tool_map page returns a cursor-paged tool table', async () => {
   assert.equal(result.page.totalPageCount, 2)
   assert.equal(result.page.hasMore, true)
   assert.equal(result.page.nextCursor, '1')
-  assert.equal(result.pages[0]?.id, 'tool:velaros_workspace_read')
+  assert.equal(result.pages[0]?.id, 'tool:ws_read')
   assert.match(result.pages[0]?.summary ?? '', /读取工作区/)
   assert.equal(result.pages[0]?.activation.method, 'page_in_only')
   assert.equal(result.statusSummary.total, 2)
@@ -3110,7 +3327,7 @@ test('tool_map page returns a cursor-paged tool table', async () => {
 test('tool_read reads details without mutating session state', async () => {
   let enableToolNamesCalls = 0
   const result = (await builtinTools.tool_read.execute(
-    { ids: ['tool:velaros_workspace_read', 'tool:missing'], detail: 'full' },
+    { ids: ['tool:ws_read', 'tool:missing'], detail: 'full' },
     {
       codingSession: {
         getEnabledPromptFeatures: () => [],
@@ -3131,7 +3348,7 @@ test('tool_read reads details without mutating session state', async () => {
           enabled: true,
           tools: [
             {
-              name: 'velaros_workspace_read',
+              name: 'ws_read',
               description: '读取工作区文件内容。',
               permissions: ['fs:read'],
             },
@@ -3144,7 +3361,7 @@ test('tool_read reads details without mutating session state', async () => {
     missingIds: string[]
   }
 
-  assert.equal(result.pages[0]?.id, 'tool:velaros_workspace_read')
+  assert.equal(result.pages[0]?.id, 'tool:ws_read')
   assert.match(result.pages[0]?.description ?? '', /读取工作区/)
   assert.deepEqual(result.missingIds, ['tool:missing'])
   assert.equal(enableToolNamesCalls, 0)
@@ -3153,7 +3370,7 @@ test('tool_read reads details without mutating session state', async () => {
 test('tool_read returns authoritative inputSchema for reflect-eligible tools', async () => {
   const describedTools: string[] = []
   const result = (await builtinTools.tool_read.execute(
-    { ids: ['tool:velaros_workspace_read'], detail: 'schema_preview' },
+    { ids: ['tool:ws_read'], detail: 'schema_preview' },
     {
       codingSession: {
         getEnabledPromptFeatures: () => [],
@@ -3180,7 +3397,7 @@ test('tool_read returns authoritative inputSchema for reflect-eligible tools', a
           enabled: true,
           tools: [
             {
-              name: 'velaros_workspace_read',
+              name: 'ws_read',
               description: '读取工作区文件内容。',
               permissions: ['fs:read'],
             },
@@ -3197,21 +3414,21 @@ test('tool_read returns authoritative inputSchema for reflect-eligible tools', a
     }>
   }
 
-  assert.deepEqual(describedTools, ['velaros_workspace_read'])
+  assert.deepEqual(describedTools, ['ws_read'])
   assert.equal(result.pages[0]?.reflectEligible, true)
   assert.equal(result.pages[0]?.inputSchema?.type, 'object')
   assert.equal(result.pages[0]?.schemaPreview?.hasAuthoritativeSchema, true)
 })
 
 test('workspace inspect tool descriptions match desktop schemas', () => {
-  const listDescription = workspaceInspectTools.velaros_workspace_list_files.description
+  const listDescription = workspaceInspectTools.ws_list_files.description
   assert.match(listDescription, /limit/)
   assert.match(listDescription, /必填|必传|required/)
   assert.match(listDescription, /maxDepth/)
   assert.match(listDescription, /不是 depth/)
   assert.doesNotMatch(listDescription, /maxFiles/)
 
-  const readDescription = workspaceInspectTools.velaros_workspace_read.description
+  const readDescription = workspaceInspectTools.ws_read.description
   assert.match(readDescription, /range、maxBytes、maxChars/)
   assert.match(readDescription, /allowUnbounded/)
   assert.match(readDescription, /paths/)
@@ -3234,7 +3451,7 @@ test('tool_read marks control-role loadable tools as page-in only, not reflect e
       getCurrentVisibleToolNames: () => ['tool_map'],
       describeToolInputSchema: () => ({
         profileId: 'base',
-        description: '查看或切换工作区 root。',
+        description: '只读列出工作区 root。',
         schema: { type: 'object', properties: { action: { type: 'string' } } },
       }),
       listToolCategories: () => [
@@ -3245,7 +3462,7 @@ test('tool_read marks control-role loadable tools as page-in only, not reflect e
             {
               name: 'workspace_roots',
               role: 'control',
-              description: '查看、加入、移除或切换当前会话的工作区 root。',
+              description: '只读列出当前会话可见的项目工作区 root。',
               permissions: ['workspace:root'],
             },
           ],
@@ -3417,7 +3634,7 @@ test('tool_replace page-in records exact tool budget override', async () => {
   const loadedToolNames: string[] = []
   const result = (await builtinTools.tool_replace.execute(
     {
-      pageIn: ['tool:velaros_workspace_read'],
+      pageIn: ['tool:ws_read'],
       reason: 'Need file content',
     },
     {
@@ -3441,7 +3658,7 @@ test('tool_replace page-in records exact tool budget override', async () => {
           enabled: true,
           tools: [
             {
-              name: 'velaros_workspace_read',
+              name: 'ws_read',
               description: '读取工作区文件内容。',
               permissions: ['fs:read'],
             },
@@ -3457,18 +3674,18 @@ test('tool_replace page-in records exact tool budget override', async () => {
     activeThisTurn: boolean
   }
 
-  assert.deepEqual(result.preparedTools, ['velaros_workspace_read'])
-  assert.deepEqual(loadedToolNames, ['velaros_workspace_read'])
+  assert.deepEqual(result.preparedTools, ['ws_read'])
+  assert.deepEqual(loadedToolNames, ['ws_read'])
   assert.deepEqual(result.enabledCapabilities, [])
   assert.deepEqual(result.unavailableTargets, [])
   assert.equal(result.effectiveTurn, 'next')
   assert.equal(result.activeThisTurn, false)
 })
 
-test('tool_replace recommends workspace edit tools for old workspace write aliases', async () => {
+test('tool_replace does not recommend retired workspace edit aliases', async () => {
   const result = (await builtinTools.tool_replace.execute(
     {
-      pageIn: ['tool:velaros_workspace_write', 'tool:velaros_workspace_edit_file'],
+      pageIn: ['tool:velaros_workspace_write', 'tool:ws_edit_file'],
       reason: 'Need to edit workspace files',
     },
     {
@@ -3488,12 +3705,12 @@ test('tool_replace recommends workspace edit tools for old workspace write alias
           enabled: true,
           tools: [
             {
-              name: 'velaros_workspace_prepare_edit',
+              name: 'ws_prepare_edit',
               description: '准备编辑事务并返回预览 diff。',
               permissions: ['fs:write'],
             },
             {
-              name: 'velaros_workspace_commit_edit',
+              name: 'ws_commit_edit',
               description: '一步准备、校验并按需应用编辑事务。',
               permissions: ['fs:write'],
             },
@@ -3509,13 +3726,52 @@ test('tool_replace recommends workspace edit tools for old workspace write alias
 
   assert.deepEqual(result.unavailableTargets, [
     'tool:velaros_workspace_write',
-    'tool:velaros_workspace_edit_file',
+    'tool:ws_edit_file',
   ])
-  assert.deepEqual(result.recommendedPageIn, [
-    'tool:velaros_workspace_prepare_edit',
-    'tool:velaros_workspace_commit_edit',
-  ])
-  assert.match(result.nextTurnHint, /velaros_workspace_prepare_edit/)
+  assert.deepEqual(result.recommendedPageIn, [])
+  assert.doesNotMatch(result.nextTurnHint, /ws_prepare_edit/)
+})
+
+test('tool_replace reports missing capability pages without legacy lease hints', async () => {
+  const result = (await builtinTools.tool_replace.execute(
+    {
+      pageIn: ['capability:not-real'],
+      reason: 'Need unavailable category',
+    },
+    {
+      abortSignal: new AbortController().signal,
+      codingSession: {
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => ['general'],
+        getBudgetOverrideToolNames: () => [],
+        hasToolCategoryAccess: (category: ToolCategoryId) => category === 'general',
+        ...stubCodingReminderSessionApis,
+      },
+      getCurrentVisibleToolNames: () => ['tool_map'],
+      listToolCategories: () => [
+        {
+          category: { id: 'general', label: '通用能力' },
+          enabled: true,
+          tools: [
+            {
+              name: 'tool_map',
+              description: '查询工具地图。',
+              permissions: [],
+            },
+          ],
+        },
+      ],
+    } as any
+  )) as {
+    skippedPages: string[]
+    unavailableTargets: string[]
+    nextTurnHint: string
+  }
+
+  assert.deepEqual(result.skippedPages, ['capability:not-real'])
+  assert.deepEqual(result.unavailableTargets, ['capability:not-real'])
+  assert.match(result.nextTurnHint, /tool_map\(op:"find"\)|tool_map\(op:"page"\)/)
+  assert.doesNotMatch(result.nextTurnHint, /tool_request|tool_find|tool_page/)
 })
 
 test('tool_replace can load a hidden tool by enabling its capability first', async () => {
@@ -3584,7 +3840,7 @@ test('tool_replace can load a hidden tool by enabling its capability first', asy
 test('tool_replace explains missing workspace root with a concrete bootstrap tool', async () => {
   const result = (await builtinTools.tool_replace.execute(
     {
-      pageIn: ['tool:velaros_workspace_read'],
+      pageIn: ['tool:ws_read'],
       reason: 'Need to inspect project files',
     },
     {
@@ -3607,7 +3863,7 @@ test('tool_replace explains missing workspace root with a concrete bootstrap too
           tools: [
             {
               name: 'workspace_roots',
-              description: '查看、加入、移除或切换当前会话的工作区 root。',
+              description: '只读列出当前会话可见的项目工作区 root。',
               permissions: ['workspace:root'],
             },
           ],
@@ -3617,7 +3873,7 @@ test('tool_replace explains missing workspace root with a concrete bootstrap too
           enabled: false,
           tools: [
             {
-              name: 'velaros_workspace_read',
+              name: 'ws_read',
               description: '读取工作区项目文件内容。',
               permissions: ['fs:read'],
             },
@@ -3635,7 +3891,7 @@ test('tool_replace explains missing workspace root with a concrete bootstrap too
     nextTurnHint: string
   }
 
-  assert.deepEqual(result.requiresUserAction, ['tool:velaros_workspace_read'])
+  assert.deepEqual(result.requiresUserAction, ['tool:ws_read'])
   assert.deepEqual(
     result.requiresUserActionDetails[0]?.reasons.map((reason) => `${reason.layer}.${reason.code}`),
     ['workspace.missing_root']
@@ -3646,10 +3902,10 @@ test('tool_replace explains missing workspace root with a concrete bootstrap too
 })
 
 test('tool_replace page-out removes exact tool residency', async () => {
-  const loadedToolNames = ['velaros_workspace_read', 'velaros_workspace_symbols']
+  const loadedToolNames = ['ws_read', 'ws_symbols']
   const result = (await builtinTools.tool_replace.execute(
     {
-      pageOut: ['tool:velaros_workspace_read'],
+      pageOut: ['tool:ws_read'],
       reason: 'Done with file read',
     },
     {
@@ -3678,12 +3934,12 @@ test('tool_replace page-out removes exact tool residency', async () => {
           enabled: true,
           tools: [
             {
-              name: 'velaros_workspace_read',
+              name: 'ws_read',
               description: '读取工作区文件内容。',
               permissions: ['fs:read'],
             },
             {
-              name: 'velaros_workspace_symbols',
+              name: 'ws_symbols',
               description: '列出工作区符号。',
               permissions: ['fs:read'],
             },
@@ -3696,8 +3952,8 @@ test('tool_replace page-out removes exact tool residency', async () => {
     skippedPages: string[]
   }
 
-  assert.deepEqual(result.pageOutTools, ['velaros_workspace_read'])
-  assert.deepEqual(loadedToolNames, ['velaros_workspace_symbols'])
+  assert.deepEqual(result.pageOutTools, ['ws_read'])
+  assert.deepEqual(loadedToolNames, ['ws_symbols'])
   assert.deepEqual(result.skippedPages, [])
 })
 
@@ -4149,18 +4405,56 @@ test('show_user_action_cards documents explicit semantic card icons in guided mo
   assert.equal(parsed.data.cards[1]?.actions[0]?.icon, 'input')
 })
 
-test('show_user_action_cards reports invalid form XML to the model', async () => {
+test('show_user_action_cards accepts structured JSON forms and rejects retired formXml', async () => {
+  const invalidXmlInput = builtinTools.show_user_action_cards.schema.safeParse({
+    cards: [
+      {
+        id: 'bad-form',
+        title: '补充需求',
+        description: '表单配置有误。',
+        tone: 'info',
+        icon: 'info',
+        blocking: true,
+        formXml: '<form><field id="goal" type="textarea"></form>',
+        actions: [
+          {
+            kind: 'submit_form',
+            label: '提交',
+            disableAfterClick: false,
+          },
+        ],
+      },
+    ],
+  })
+
+  assert.equal(invalidXmlInput.success, false)
+  if (!invalidXmlInput.success) {
+    assert.match(invalidXmlInput.error.message, /form/)
+  }
+
   const result = (await builtinTools.show_user_action_cards.execute(
     {
       cards: [
         {
-          id: 'bad-form',
+          id: 'structured-form',
           title: '补充需求',
-          description: '表单配置有误。',
+          description: '请补充关键参数。',
           tone: 'info',
           icon: 'info',
-          blocking: true,
-          formXml: '<form><field id="goal" type="textarea"></form>',
+          blocking: false,
+          form: {
+            layout: 'stack',
+            submitLabel: '提交',
+            fields: [
+              {
+                id: 'goal',
+                type: 'textarea',
+                label: '目标',
+                required: true,
+                maxLength: 1200,
+              },
+            ],
+          },
           actions: [
             {
               kind: 'submit_form',
@@ -4179,15 +4473,13 @@ test('show_user_action_cards reports invalid form XML to the model', async () =>
     } as any
   )) as {
     shown: boolean
-    error: string
-    reason: string
-    details: string[]
+    blocking: boolean
+    userActionCards: Array<{ form?: { fields?: Array<{ id: string }> } }>
   }
 
-  assert.equal(result.shown, false)
-  assert.equal(result.error, 'invalid_form_xml')
-  assert.match(result.reason, /表单 XML/)
-  assert.ok(result.details.length > 0)
+  assert.equal(result.shown, true)
+  assert.equal(result.blocking, false)
+  assert.equal(result.userActionCards[0]?.form?.fields?.[0]?.id, 'goal')
 })
 
 test('show_user_action_cards requires an explicit blocking mode', () => {

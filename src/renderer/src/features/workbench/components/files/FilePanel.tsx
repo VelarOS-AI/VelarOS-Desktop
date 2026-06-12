@@ -1,9 +1,3 @@
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
-import { Text } from '@velaros/ui/primitives/display/Text'
-import { Input } from '@velaros/ui/primitives/forms/Input'
-import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent,
@@ -24,6 +18,13 @@ import {
 } from '@phosphor-icons/react'
 
 import type { SystemWorkspaceGitSummary, WorkbenchDirectoryEntry, WorkbenchSearchEntriesResult } from '@velaros/core/types'
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Input } from '@velaros/ui/primitives/forms/Input'
+import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
+
 import {
   WorkspaceGitCommitControl,
   type WorkspaceGitCommitControlLayout,

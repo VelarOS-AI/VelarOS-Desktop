@@ -1,10 +1,11 @@
 /**
  * @test-meta
- * title: 系统 Atomic 工具
- * summary: 验证 system-tools 内 atomic_read/edit/write/grep/list_dir 的基础行为。
+ * title: 系统 primitive 工具
+ * summary: 验证 system-tools 内 read/edit/write/grep/list 的基础行为，并确认旧 atomic 名称不再注册。
  * area: packages
  */
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -12,9 +13,28 @@ import { test } from 'node:test'
 
 await import('@velaros/core/extensions')
 
+const packageEntryPath = new URL('../dist/index.js', import.meta.url)
+
+test('system tools package can be imported without preloading core extensions', () => {
+  const result = spawnSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '--eval',
+      `const mod = await import(${JSON.stringify(packageEntryPath.href)}); console.log(Boolean(mod.systemTools?.bash));`,
+    ],
+    { encoding: 'utf8' }
+  )
+
+  assert.equal(result.status, 0)
+  assert.equal(result.stdout.trim(), 'true')
+  assert.equal(result.stderr, '')
+})
+
 function createSystemToolContext(activeWorkspaceRoot = null) {
   return {
     abortSignal: new AbortController().signal,
+    hasWorkspaceRoot: () => Boolean(activeWorkspaceRoot),
     system: {
       getOverview: () => ({
         activeWorkspaceRoot,
@@ -30,25 +50,51 @@ function createSystemToolContext(activeWorkspaceRoot = null) {
         truncated: false,
         matches: [],
       }),
+      runCommand: async (command, options = {}) => ({
+        command,
+        cwd: options.cwd ?? activeWorkspaceRoot ?? '/tmp',
+        exitCode: 0,
+        signal: null,
+        stdout: 'ok',
+        stderr: '',
+        durationMs: 1,
+        timedOut: false,
+        aborted: false,
+        truncated: false,
+        success: true,
+      }),
+      canStartBackgroundCommands: () => true,
+    },
+    execution: {
+      awaitConfirmation: async () => undefined,
     },
     workspace: {},
-    execution: null,
   }
 }
 
-test('atomic tools are exported from the built package', async () => {
-  const { systemTools } = await import(new URL('../dist/index.js', import.meta.url).href)
+test('primitive filesystem tools are exported from the built package', async () => {
+  const { systemExtensionTools, systemTools } = await import(
+    new URL('../dist/index.js', import.meta.url).href
+  )
 
-  assert.ok(systemTools.atomic_read)
-  assert.ok(systemTools.atomic_edit)
-  assert.ok(systemTools.atomic_write)
-  assert.ok(systemTools.atomic_grep)
-  assert.ok(systemTools.atomic_list_dir)
-  assert.equal(systemTools.read_any_file, undefined)
-  assert.equal(systemTools.edit_any_file, undefined)
+  assert.ok(systemTools.read)
+  assert.ok(systemTools.edit)
+  assert.ok(systemTools.write)
+  assert.ok(systemTools.grep)
+  assert.ok(systemTools.list)
+  assert.equal(systemTools.atomic_read, undefined)
+  assert.equal(systemTools.atomic_edit, undefined)
+  assert.equal(systemTools.atomic_write, undefined)
+  assert.equal(systemTools.atomic_grep, undefined)
+  assert.equal(systemTools.atomic_list_dir, undefined)
+  assert.equal(systemExtensionTools.atomic_read, undefined)
+  assert.equal(systemExtensionTools.atomic_edit, undefined)
+  assert.equal(systemExtensionTools.atomic_write, undefined)
+  assert.equal(systemExtensionTools.atomic_grep, undefined)
+  assert.equal(systemExtensionTools.atomic_list_dir, undefined)
 })
 
-test('atomic_edit performs exact replacement outside workspace', async () => {
+test('edit performs exact replacement outside workspace', async () => {
   const { systemTools } = await import(new URL('../dist/index.js', import.meta.url).href)
   const root = await mkdtemp(join(tmpdir(), 'velaros-atomic-edit-'))
   const ctx = createSystemToolContext()
@@ -57,7 +103,7 @@ test('atomic_edit performs exact replacement outside workspace', async () => {
     const targetPath = join(root, 'note.txt')
     await writeFile(targetPath, 'alpha\nbeta\n', 'utf8')
 
-    const result = await systemTools.atomic_edit.execute(
+    const result = await systemTools.edit.execute(
       { path: targetPath, oldText: 'beta', newText: 'gamma' },
       ctx
     )
@@ -70,7 +116,7 @@ test('atomic_edit performs exact replacement outside workspace', async () => {
   }
 })
 
-test('atomic_edit rejects paths inside the active workspace root', async () => {
+test('edit rejects paths inside the active workspace root', async () => {
   const { systemTools } = await import(new URL('../dist/index.js', import.meta.url).href)
   const workspaceRoot = await mkdtemp(join(tmpdir(), 'velaros-atomic-guard-'))
   const ctx = createSystemToolContext(workspaceRoot)
@@ -82,7 +128,7 @@ test('atomic_edit rejects paths inside the active workspace root', async () => {
 
     await assert.rejects(
       () =>
-        systemTools.atomic_edit.execute(
+        systemTools.edit.execute(
           { path: targetPath, oldText: 'value', newText: 'next' },
           ctx
         ),
@@ -96,7 +142,7 @@ test('atomic_edit rejects paths inside the active workspace root', async () => {
   }
 })
 
-test('atomic_read returns bounded file content', async () => {
+test('read returns bounded file content', async () => {
   const { systemTools } = await import(new URL('../dist/index.js', import.meta.url).href)
   const root = await mkdtemp(join(tmpdir(), 'velaros-atomic-read-'))
 
@@ -104,7 +150,7 @@ test('atomic_read returns bounded file content', async () => {
     const targetPath = join(root, 'sample.txt')
     await writeFile(targetPath, 'line1\nline2\nline3\n', 'utf8')
 
-    const result = await systemTools.atomic_read.execute(
+    const result = await systemTools.read.execute(
       { path: targetPath, startLine: 2, endLine: 2 },
       null
     )
@@ -117,7 +163,7 @@ test('atomic_read returns bounded file content', async () => {
   }
 })
 
-test('atomic_write creates files and rejects overwrite without flag', async () => {
+test('write creates files and rejects overwrite without flag', async () => {
   const { systemTools } = await import(new URL('../dist/index.js', import.meta.url).href)
   const root = await mkdtemp(join(tmpdir(), 'velaros-atomic-write-'))
   const ctx = createSystemToolContext()
@@ -125,7 +171,7 @@ test('atomic_write creates files and rejects overwrite without flag', async () =
   try {
     const targetPath = join(root, 'nested', 'note.txt')
 
-    const created = await systemTools.atomic_write.execute(
+    const created = await systemTools.write.execute(
       { path: targetPath, content: 'hello\n' },
       ctx
     )
@@ -134,14 +180,14 @@ test('atomic_write creates files and rejects overwrite without flag', async () =
     assert.equal(await readFile(targetPath, 'utf8'), 'hello\n')
 
     await assert.rejects(
-      () => systemTools.atomic_write.execute({ path: targetPath, content: 'other\n' }, ctx),
+      () => systemTools.write.execute({ path: targetPath, content: 'other\n' }, ctx),
       (error) => {
         assert.match(String(error), /overwrite=true/)
         return true
       }
     )
 
-    const unchanged = await systemTools.atomic_write.execute(
+    const unchanged = await systemTools.write.execute(
       { path: targetPath, content: 'hello\n', overwrite: true },
       ctx
     )
@@ -152,7 +198,7 @@ test('atomic_write creates files and rejects overwrite without flag', async () =
   }
 })
 
-test('atomic_list_dir lists immediate children with limit', async () => {
+test('list lists immediate children with limit', async () => {
   const { systemTools } = await import(new URL('../dist/index.js', import.meta.url).href)
   const root = await mkdtemp(join(tmpdir(), 'velaros-atomic-list-'))
 
@@ -160,7 +206,7 @@ test('atomic_list_dir lists immediate children with limit', async () => {
     await writeFile(join(root, 'a.txt'), 'a', 'utf8')
     await mkdir(join(root, 'child'), { recursive: true })
 
-    const result = await systemTools.atomic_list_dir.execute({ path: root, limit: 10 }, null)
+    const result = await systemTools.list.execute({ path: root, limit: 10 }, null)
 
     assert.equal(result.count, 2)
     assert.deepEqual(
@@ -172,7 +218,7 @@ test('atomic_list_dir lists immediate children with limit', async () => {
   }
 })
 
-test('atomic_grep finds matches in a single file', async () => {
+test('grep finds matches in a single file', async () => {
   const { systemTools } = await import(new URL('../dist/index.js', import.meta.url).href)
   const root = await mkdtemp(join(tmpdir(), 'velaros-atomic-grep-'))
   const ctx = createSystemToolContext()
@@ -181,7 +227,7 @@ test('atomic_grep finds matches in a single file', async () => {
     const targetPath = join(root, 'app.log')
     await writeFile(targetPath, 'ok\nERROR: boom\n', 'utf8')
 
-    const result = await systemTools.atomic_grep.execute(
+    const result = await systemTools.grep.execute(
       { path: targetPath, pattern: 'ERROR', limit: 5 },
       ctx
     )
@@ -194,7 +240,7 @@ test('atomic_grep finds matches in a single file', async () => {
   }
 })
 
-test('atomic_grep rejects invalid regex patterns', async () => {
+test('grep rejects invalid regex patterns', async () => {
   const { systemTools } = await import(new URL('../dist/index.js', import.meta.url).href)
   const root = await mkdtemp(join(tmpdir(), 'velaros-atomic-grep-invalid-'))
   const ctx = createSystemToolContext()
@@ -205,7 +251,7 @@ test('atomic_grep rejects invalid regex patterns', async () => {
 
     await assert.rejects(
       () =>
-        systemTools.atomic_grep.execute(
+        systemTools.grep.execute(
           { path: targetPath, pattern: '(', regex: true, limit: 5 },
           ctx
         ),
@@ -216,5 +262,45 @@ test('atomic_grep rejects invalid regex patterns', async () => {
     )
   } finally {
     await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('bash rejects commands whose cwd is inside the active workspace root', async () => {
+  const { systemTools } = await import(new URL('../dist/index.js', import.meta.url).href)
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'velaros-bash-guard-'))
+  const ctx = createSystemToolContext(workspaceRoot)
+
+  try {
+    await assert.rejects(
+      () =>
+        systemTools.bash.execute(
+          { command: 'git status', cwd: workspaceRoot, maxOutputChars: 2000 },
+          ctx
+        ),
+      (error) => {
+        assert.match(String(error), /ws_run_command/)
+        return true
+      }
+    )
+  } finally {
+    await rm(workspaceRoot, { recursive: true, force: true })
+  }
+})
+
+test('bash rejects commands with implicit cwd when an active workspace root exists', async () => {
+  const { systemTools } = await import(new URL('../dist/index.js', import.meta.url).href)
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'velaros-bash-implicit-guard-'))
+  const ctx = createSystemToolContext(workspaceRoot)
+
+  try {
+    await assert.rejects(
+      () => systemTools.bash.execute({ command: 'git status', maxOutputChars: 2000 }, ctx),
+      (error) => {
+        assert.match(String(error), /ws_run_command/)
+        return true
+      }
+    )
+  } finally {
+    await rm(workspaceRoot, { recursive: true, force: true })
   }
 })

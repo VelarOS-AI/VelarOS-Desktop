@@ -1,14 +1,15 @@
+import { memo, type ReactElement, useMemo } from 'react'
+import { WrenchIcon } from '@phosphor-icons/react'
+
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Label } from '@velaros/ui/primitives/display/Label'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
 import { Inline } from '@velaros/ui/primitives/layout/Inline'
-import { memo, type ReactElement, useMemo } from 'react'
-import { WrenchIcon } from '@phosphor-icons/react'
 
-import { StyleUtils } from '@utils/style/style.utils'
 import { useSuggestionCardRejection } from '@hooks/chat/messages/useSuggestionCardRejection'
+import { StyleUtils } from '@utils/style/style.utils'
 import type { MessageKey } from '@/i18n'
 import { useI18n } from '@/i18n'
 

@@ -8,7 +8,6 @@ import {
   type OrchestratorRuntimeSnapshot,
   validateToolArgsWithNormalization,
 } from '@velaros/agent-runtime'
-
 import { AppError } from '@velaros/core/error'
 
 import type { ToolRegistry } from '../tools/ToolRegistry'

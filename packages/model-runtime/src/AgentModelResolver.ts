@@ -36,7 +36,7 @@ import {
   isProviderRuntimeConfigured,
 } from '@velaros/core/utils/ProviderRuntimeAvailability'
 
-import { airJellyGatewayClient, type AirJellyAgentModelConfig } from './AirJellyGatewayClient'
+import { type AirJellyAgentModelConfig,airJellyGatewayClient } from './AirJellyGatewayClient'
 import type { LanguageModelFactory } from './ModelAdapter'
 import { modelAdapterRegistry } from './ModelAdapterRegistry'
 import { createThinkingDepthProviderOptions } from './ThinkingDepthModelOptions'
@@ -462,9 +462,7 @@ class AgentModelResolver {
       !Number.isFinite(config.contextWindow) ||
       !config.contextWindow ||
       config.contextWindow <= 0
-    ) {
-      return undefined
-    }
+    ) return undefined
 
     return Math.floor(config.contextWindow)
   }

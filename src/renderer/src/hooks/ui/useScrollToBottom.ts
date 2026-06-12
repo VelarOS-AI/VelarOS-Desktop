@@ -1,8 +1,8 @@
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
-import { useEventListener, useTimerScope } from '@hooks/generic'
 
+import { useEventListener, useTimerScope } from '@hooks/generic'
 import {
   resolveAutoScrollPinnedAfterReset,
   resolveAutoScrollPinnedAfterScroll,

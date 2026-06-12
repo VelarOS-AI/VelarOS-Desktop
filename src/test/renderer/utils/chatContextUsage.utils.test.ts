@@ -10,6 +10,9 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import type { ChatMessage, DebugModelMessage } from '@velaros/core/types'
+import { estimateContextUsage } from '@velaros/core/utils/contextUsage'
+
 import type {
   ChatRuntimeContextUsageEstimate,
   ChatTurnContextSnapshot,
@@ -19,8 +22,6 @@ import {
   buildChatContextUsageDisplayMetrics,
   buildChatContextUsageSnapshot,
 } from '../../../renderer/src/utils/chat/chatContextUsage.utils'
-import type { ChatMessage, DebugModelMessage } from '@velaros/core/types'
-import { estimateContextUsage } from '@velaros/core/utils/contextUsage'
 
 function createChatMessage(role: ChatMessage['role'], text: string, index: number): ChatMessage {
   return {
@@ -354,7 +355,6 @@ test('chat context usage display uses one token occupancy percent', () => {
       estimatedTokens: 72_000,
       contextWindow: 200_000,
       tokenPercent: 36,
-      payloadPercent: 12,
       percent: 36,
     },
     'en-US'
@@ -375,11 +375,11 @@ test('chat context usage display builds categorized zone rows', () => {
       estimatedTokens: 72_000,
       contextWindow: 200_000,
       tokenPercent: 36,
-      payloadPercent: 12,
       percent: 36,
     },
     'zh-CN',
     {
+      pressureKind: 'tokens',
       zoneDiagnostics: [
         {
           zone: 'recentTurns',
@@ -484,7 +484,7 @@ test('serializeMessages omits internal nested tool display blocks from model his
           type: 'tool-call',
           toolCallId: 'wrapper-1',
           toolName: 'tool_reflect',
-          args: { toolName: 'browse_memory' },
+          args: { toolName: 'search_memories' },
           result: { ok: true },
           serializedResult: '{"ok":true}',
           isRunning: false,
@@ -492,8 +492,8 @@ test('serializeMessages omits internal nested tool display blocks from model his
         {
           type: 'tool-call',
           toolCallId: 'wrapper-1:nested',
-          toolName: 'browse_memory',
-          args: { kind: 'project' },
+          toolName: 'search_memories',
+          args: { mode: 'browse', kind: 'project' },
           result: { count: 0 },
           serializedResult: '{"count":0}',
           isRunning: false,

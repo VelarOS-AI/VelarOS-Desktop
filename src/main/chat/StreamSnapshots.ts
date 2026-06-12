@@ -1,6 +1,4 @@
 import { ChatStreamSessionLog } from '@velaros/core/chat-stream'
-import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
-
 import type {
   ChatStreamDeltaEnvelope,
   ChatStreamEvent,
@@ -8,6 +6,7 @@ import type {
   ChatStreamSnapshot,
   ChatStreamSnapshotCursor,
 } from '@velaros/core/types'
+import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
 /** 流进入 terminal 状态后，内存 snapshot 保留时长（供重连拉取），之后 delete session。 */
 const TerminalSnapshotTtlMs = 2 * 60 * 1000

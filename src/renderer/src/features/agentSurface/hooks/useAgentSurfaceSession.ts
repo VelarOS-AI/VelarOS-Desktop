@@ -1,4 +1,5 @@
 import type { AgentDeveloperContext, AgentSurfaceId, WorkspaceRootEntry } from '@velaros/core/types'
+
 import { type useChat } from '@hooks/chat'
 import { useChatConversationViewModel } from '@hooks/chat/conversation/useChatConversationViewModel'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
@@ -72,13 +73,7 @@ export function useAgentSurfaceSessionFromRuntimeContext({
     agentSurfaceId,
     developerContext,
     setSessionModelSelection: chat.chatRuntime.setSessionModelSelection,
-    setSessionPermissionApprovalMode: chat.chatRuntime.setSessionPermissionApprovalMode,
-    setSessionAutoMemoryEnabled: chat.chatRuntime.setSessionAutoMemoryEnabled,
     setSessionGoalMode: chat.chatRuntime.setSessionGoalMode,
-    setSessionPureChatMode: chat.chatRuntime.setSessionPureChatMode,
-    setSessionWebSearchEnabled: chat.chatRuntime.setSessionWebSearchEnabled,
-    setSessionWorkspaceSandboxEnabled: chat.chatRuntime.setSessionWorkspaceSandboxEnabled,
-    setSessionRunProfile: chat.chatRuntime.setSessionRunProfile,
     skills: chat.system.skillsEntries,
     stopStreaming: chat.chatRuntime.stopStreaming,
     validateBeforeSend: chat.preflight.validateBeforeSend,

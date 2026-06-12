@@ -1,13 +1,13 @@
 import { AppError } from '@velaros/core/error'
 import { IpcChannel } from '@velaros/ipc'
 
-import type { DebugIpcTapEvent } from './debugTraceTypes'
 import { serializeDebugPreview, serializeDebugPreviewArgs } from './debugPreview.utils'
 import {
   appendDebugIpcEntry,
   getDebugIpcEntries,
   subscribeDebugTraceStore,
 } from './debugTraceSessionStore'
+import type { DebugIpcTapEvent } from './debugTraceTypes'
 
 export type { DebugIpcTapEvent } from './debugTraceTypes'
 

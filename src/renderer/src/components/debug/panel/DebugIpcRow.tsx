@@ -2,8 +2,9 @@ import { useMemo, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 
 import type { AppLocale } from '@velaros/core/types'
-import type { DebugIpcTapEvent } from '@hooks/debug/debugIpcTap'
+
 import { isToolRelatedIpcChannel } from '@hooks/debug/debugIpcChannels.utils'
+import type { DebugIpcTapEvent } from '@hooks/debug/debugIpcTap'
 import { formatTraceTimestamp } from '@utils/chat/chatTrace.utils'
 import { useI18n } from '@/i18n'
 

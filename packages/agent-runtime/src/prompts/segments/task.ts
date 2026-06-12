@@ -1,0 +1,269 @@
+import type { ActiveContextArtifact, ActiveContextGovernanceReport } from '@velaros/core/types'
+
+import type { PromptSegmentDefinition } from '../registry'
+
+import {
+  createTextPromptSegment,
+  hasAnyRuntimeTool,
+  PromptSegmentPriority,
+  type RuntimePromptSnapshot,
+} from './shared'
+
+function formatActiveContextKind(kind: ActiveContextArtifact['kind']): string {
+  switch (kind) {
+    case 'plan':
+      return '方案/计划'
+    case 'decision':
+      return '决策'
+    case 'requirement':
+      return '约束/需求'
+  }
+}
+
+function formatActiveContextArtifacts(artifacts: ActiveContextArtifact[]): string {
+  const lines = [
+    '当前活跃上下文（不会随历史压缩丢失，优先于自动压缩摘要）：',
+    '- 若用户明确完成、取消或改变目标，必须及时更新或归档对应上下文，不要继续沿用旧方案。',
+  ]
+
+  artifacts.slice(0, 6).forEach((artifact, index) => {
+    lines.push(
+      `${index + 1}. ${formatActiveContextKind(artifact.kind)}：${artifact.title} (${artifact.scope})`
+    )
+    if (artifact.workspaceRoot) {
+      lines.push(`   工作区：${artifact.workspaceRoot}`)
+    }
+    lines.push(
+      ...artifact.content
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((line) => `   ${line}`)
+    )
+  })
+
+  if (artifacts.length > 6) {
+    lines.push(`- 另有 ${artifacts.length - 6} 条活跃上下文未展示。`)
+  }
+
+  return lines.join('\n')
+}
+
+export function getSessionActiveDirectives(
+  snapshot: RuntimePromptSnapshot
+): ActiveContextArtifact[] {
+  const directives = snapshot.sessionActiveDirectives
+  if (!directives) return []
+
+  return directives.filter(
+    (directive) =>
+      directive.kind === 'requirement' &&
+      directive.scope === 'session' &&
+      directive.status === 'active' &&
+      isTrue(directive.metadata?.directive)
+  )
+}
+
+function formatActiveContextGovernance(report: ActiveContextGovernanceReport): string {
+  const actionable = report.suggestions.filter((suggestion) => suggestion.action !== 'keep')
+  const lines = [
+    '活跃上下文治理建议（不会自动归档；必须由用户或工具显式确认）：',
+    `- ${report.summary}`,
+  ]
+
+  actionable.slice(0, 4).forEach((suggestion, index) => {
+    lines.push(
+      `${index + 1}. ${suggestion.action} · ${suggestion.title} (${suggestion.kind}, ${suggestion.severity})`,
+      `   reason: ${suggestion.reason}`
+    )
+  })
+
+  if (actionable.length > 4) {
+    lines.push(`- 另有 ${actionable.length - 4} 条治理建议未展示。`)
+  }
+
+  return lines.join('\n')
+}
+
+function formatDirectiveTypeLabel(artifact: ActiveContextArtifact): string {
+  const directiveType = artifact.metadata?.directiveType
+  switch (directiveType) {
+    case 'prohibition':
+      return '禁令'
+    case 'preference':
+      return '偏好'
+    case 'process':
+      return '流程'
+    case 'requirement':
+      return '需求'
+    default:
+      return '其他'
+  }
+}
+
+function formatSessionActiveDirectives(directives: ActiveContextArtifact[]): string {
+  const lines = [
+    'Session 活跃约束（用户已明确固定，当前会话每轮都必须遵守）：',
+    '- 这些约束优先于普通记忆、召回、项目规则、自动建议和较旧历史摘要。',
+    '- 只有用户明确取消，或你在当前目标 constraints 中移除对应约束后，才停止遵守对应约束。',
+    '- 如果用户明确说“禁止/不要再/以后不要/本会话不允许”等长期约束，把它作为目标 constraints 维护；普通抱怨或一次性偏好不要自动固定。',
+  ]
+
+  directives.slice(0, 8).forEach((directive, index) => {
+    lines.push(`${index + 1}. [${formatDirectiveTypeLabel(directive)}] ${directive.title}`)
+    lines.push(
+      ...directive.content
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((line) => `   ${line}`)
+    )
+  })
+
+  if (directives.length > 8) {
+    lines.push(
+      `- 另有 ${directives.length - 8} 条 session 活跃约束未展示；必要时读取当前目标状态并按 constraints 合并。`
+    )
+  }
+
+  return lines.join('\n')
+}
+
+export function createTaskRuntimePromptSegments(
+  snapshot: RuntimePromptSnapshot
+): PromptSegmentDefinition[] {
+  return [
+    createTextPromptSegment({
+      id: 'runtime.session-active-directives',
+      label: 'Session Active Directives',
+      stability: 'dynamic',
+      source: 'user',
+      priority: PromptSegmentPriority.skill + 10,
+      when: () => !getSessionActiveDirectives(snapshot).isEmpty,
+      text: formatSessionActiveDirectives(getSessionActiveDirectives(snapshot)),
+    }),
+    createTextPromptSegment({
+      id: 'runtime.session-active-directive-tools',
+      label: 'Task Constraints Lifecycle',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtimeAdvice - 22,
+      when: () =>
+        hasAnyRuntimeTool(snapshot, [
+          'get_goal',
+          'create_goal',
+          'update_goal',
+          'list_active_directives',
+          'upsert_active_directive',
+          'archive_active_directive',
+        ]),
+      text: [
+        '任务约束生命周期：',
+        '- 当前长期目标、可见步骤和用户固定约束统一维护在 goal 状态里：objective / steps / constraints。',
+        '- 用户明确说“禁止/不要再/以后不要/本会话不允许”等需要后续轮次固定遵守的规则时，用 create_goal 或 update_goal 写入 constraints。',
+        '- 用户明确说“取消/不需要这个禁令/以后可以/刚才那条不要固定”等取消意图时，用 get_goal 确认当前 constraints，再用 update_goal 传完整 constraints 列表移除对应项。',
+        '- 普通抱怨、一次性偏好或含糊表达不要自动固定；不确定时先问一句。',
+      ].join('\n'),
+    }),
+    createTextPromptSegment({
+      id: 'runtime.visible-execution-closure',
+      label: 'Visible Execution And Closure',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtimeAdvice - 20,
+      text:
+        snapshot.runProfile === 'tiny'
+          ? '可见执行与收尾：使用工具前后用一句话交代进展；任务完成、阻塞、出错或停止时必须给最终可见总结，不要只停在工具结果。'
+          : [
+              '可见执行与收尾：',
+              '- 进入工具、检索、读写、浏览器或命令执行链时，工具批次前先用一句话说明当前目标和下一步；批次后根据结果更新判断，不要连续多轮只发工具调用而没有可见说明。',
+              '- 拿到足够证据后必须停止扩查并先生成可见汇总；除非工具结果明确暴露新的阻断证据缺口，不要为了低收益补全继续扩大范围。',
+              '- 如果上一轮刚收到工具结果且还没有对用户汇总，下一步优先汇总、归因或给出可交付结果，而不是直接继续下一批工具。',
+              '- 任何任务完成、被阻塞、出错或停止依赖某个工具时，最后一条可见回复必须总结：结论/已完成、关键证据或改动、验证/未覆盖、下一步或阻塞点。',
+              '- 最终总结匹配用户目标和任务复杂度：小任务可以一句话；复杂任务给问题清单、修复项和验证结果，避免机械长篇。',
+            ].join('\n'),
+    }),
+    createTextPromptSegment({
+      id: 'runtime.goal-mode',
+      label: 'Goal Mode',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtimeAdvice - 18,
+      when: () => snapshot.goalMode,
+      text: [
+        '目标模式：本次执行由用户要求持续推进直到目标完成，必须使用目标生命周期工具对齐状态。',
+        '- 首轮先用 get_goal 检查是否已有活动目标；没有活动目标时用 create_goal 创建本次目标。只有用户明确给 token 预算时才传 token_budget。',
+        '- 不要因为时间或步数预算提前收尾；只有目标已完成并且 update_goal({status:"complete"}) 成功、用户中止、或出现明确阻塞且 update_goal({status:"blocked"}) 在连续阻塞审计达标后成功，才允许结束。',
+        '- 结束前必须自查目标是否真正完成；涉及代码或文件改动时，优先运行能证明结果的验证，再调用 update_goal({status:"complete"})。',
+        '- 如果发现尚未完成，继续选择下一步工具、读取、修改或验证，而不是给“后续可以”式总结。',
+        '- 不要第一次卡住就标记 blocked；同一阻塞条件至少经过多轮目标审计仍无法推进时，才调用 update_goal({status:"blocked"})。',
+      ].join('\n'),
+    }),
+    {
+      id: 'runtime.active-context',
+      label: 'Active Context',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtimeAdvice - 10,
+      when: () => !snapshot.activeContextArtifacts.isEmpty,
+      render: () => formatActiveContextArtifacts(snapshot.activeContextArtifacts),
+    },
+    {
+      id: 'runtime.active-context-governance',
+      label: 'Active Context Governance',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtimeAdvice - 5,
+      when: () =>
+        !!snapshot.activeContextGovernanceReport?.suggestions.some(
+          (suggestion) => suggestion.action !== 'keep'
+        ),
+      render: () =>
+        snapshot.activeContextGovernanceReport
+          ? formatActiveContextGovernance(snapshot.activeContextGovernanceReport)
+          : null,
+    },
+    {
+      id: 'runtime.plan-maintenance',
+      label: 'Plan Maintenance',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtimeAdvice,
+      when: () => snapshot.canUpdatePlan && snapshot.userRequestedPlan,
+      render: () =>
+        '计划模式：用户明确要求先计划时才创建可审查的 steps，并在可见回复中等待用户确认；用户确认后再开始读写、执行命令或调用高影响工具。只有状态实质变化才更新 steps，完成时给最终状态。长任务说明保留目标、已完成、待处理、验证状态和阻塞点；简单任务不建计划。',
+    },
+    {
+      id: 'runtime.execution-plan',
+      label: 'Execution Plan',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtimeAdvice + 10,
+      when: () => !!snapshot.executionPlanPreview,
+      render: () => `当前计划：${snapshot.executionPlanPreview}`,
+    },
+    {
+      id: 'runtime.execution-advice',
+      label: 'Execution Advice',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtimeAdvice + 20,
+      when: () => !!snapshot.currentExecutionAdvice,
+      render: () => `当前执行建议：${snapshot.currentExecutionAdvice}`,
+    },
+    {
+      id: 'runtime.interaction-recovery',
+      label: 'Interaction Recovery',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.runtimeAdvice + 25,
+      when: () => snapshot.recentToolFailures.length >= 2,
+      render: () =>
+        [
+          '交互恢复提醒：最近连续出现工具失败或无效尝试。',
+          `- 近期失败：${snapshot.recentToolFailures.slice(0, 3).join(' | ')}`,
+          '- 如果下一步仍不明确，优先向用户说明卡点并请求补充信息、替代工具或偏好；不要在同一失败路径继续空转。',
+        ].join('\n'),
+    },
+  ]
+}

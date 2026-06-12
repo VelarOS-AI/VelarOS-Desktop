@@ -230,7 +230,7 @@ export function appendWorkbenchEditorHoverText(
     fallbackText,
     partClassName,
   }: {
-    parts?: readonly { text: string; kind: WorkbenchLanguageServiceDisplayPartKind }[]
+    parts?: ReadonlyArray<{ text: string; kind: WorkbenchLanguageServiceDisplayPartKind }>
     fallbackText: string
     partClassName: (style: WorkbenchEditorHoverPartStyle) => string
   }

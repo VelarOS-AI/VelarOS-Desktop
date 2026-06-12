@@ -1,6 +1,3 @@
-import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Link } from '@velaros/ui/primitives/display/Link'
 import React, {
   memo,
   type ReactElement,
@@ -25,20 +22,20 @@ import {
 import { type Components as StreamdownComponents, Streamdown } from 'streamdown'
 
 import type { TextBlock, ThinkingBlock as ThinkingContentBlock } from '@velaros/core/types'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Link } from '@velaros/ui/primitives/display/Link'
+import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
+
 import type { ChatMessageRunMarker } from '@hooks/chat'
+import {
+  type MarkdownTailUiSlot,
+  useMessageMarkdownComponents,
+} from '@hooks/chat/messages/useMessageMarkdownComponents'
 import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
 import {
   getThinkingBlockDisplayText,
   getThinkingTranslationButtonKind,
 } from '@utils/chat/thinkingTranslation.utils'
-import {
-  normalizeMessageMarkdownFileReference,
-  resolveMessageMarkdownHrefTarget,
-} from '@utils/markdown/messageMarkdownLinks.utils'
-import {
-  type MarkdownTailUiSlot,
-  useMessageMarkdownComponents,
-} from '@hooks/chat/messages/useMessageMarkdownComponents'
 import {
   countCodeBlockLines,
   EXPANDABLE_CODE_BLOCK_INITIAL_VISIBLE_LINES,
@@ -46,6 +43,10 @@ import {
   shouldCollapseCodeBlock,
   shouldShowCodeBlockCollapseButton,
 } from '@utils/markdown/expandableCodeBlock.utils'
+import {
+  normalizeMessageMarkdownFileReference,
+  resolveMessageMarkdownHrefTarget,
+} from '@utils/markdown/messageMarkdownLinks.utils'
 import {
   resolveStreamdownMarkdownMode,
   STREAMDOWN_MARKDOWN_CONTROLS,
@@ -64,7 +65,6 @@ const MESSAGE_STREAMDOWN_ANIMATION = {
   duration: 120,
   stagger: 18,
 } as const
-const TailMarkerEligibleTags = ['p', 'li', 'h1', 'h2', 'h3', 'h4'] as const
 const CodeLanguageClassPattern = /(?:^|\s)language-([^\s]+)/u
 const NonExpandableCodeBlockLanguages = new Set(['mermaid'])
 
@@ -208,22 +208,6 @@ function ThinkingBlockInner({
 
 export const ThinkingBlock = memo(ThinkingBlockInner)
 ThinkingBlock.displayName = 'ThinkingBlock'
-
-function isTailMarkdownNode(node: unknown, sourceText: string): boolean {
-  if (!node || !isObject(node)) return false
-
-  const position = (node as Record<string, unknown>).position
-  const end = optionalWhenLazy(
-    position && isObject(position),
-    () => (position as Record<string, unknown>).end
-  )
-  const endOffset = optionalWhenLazy(
-    end && isObject(end),
-    () => (end as Record<string, unknown>).offset
-  )
-
-  return isNumber(endOffset) && endOffset >= sourceText.trimEnd().length
-}
 
 function readCodeLanguage(className: unknown): string {
   if (!isString(className)) return ''
@@ -419,6 +403,7 @@ function MarkdownPreWithExpandableCode({
   )
 }
 
+// eslint-disable-next-line unused-imports/no-unused-vars -- kept as a local fallback while markdown components migrate to hook-owned assembly.
 function useBaseMarkdownComponents({
   onOpenBrowserLink,
   onOpenWorkspacePath,
@@ -532,60 +517,6 @@ function useBaseMarkdownComponents({
 
     return baseMarkdownComponents
   }, [externalOpenLabel, onOpenBrowserLink, onOpenWorkspacePath])
-}
-
-function useTailAwareMarkdownComponents(
-  sourceText: string,
-  tailNode?: LooseOptional<ReactElement>,
-  onOpenBrowserLink?: (url: string) => void | Promise<void>,
-  onOpenWorkspacePath?: (path: string) => void | Promise<void>,
-  externalOpenLabel = 'Open in external browser',
-  tailUiSlotRef?: React.RefObject<Nullable<MarkdownTailUiSlot>>
-): StreamdownComponents {
-  const baseMarkdownComponents = useBaseMarkdownComponents({
-    onOpenBrowserLink,
-    onOpenWorkspacePath,
-    externalOpenLabel,
-  })
-
-  return useMemo(() => {
-    if (!tailNode) return baseMarkdownComponents
-
-    const tailAwareEntries: Record<string, unknown> = {}
-    for (const tag of TailMarkerEligibleTags) {
-      tailAwareEntries[tag] = (
-        { node, children, ...props }: React.HTMLAttributes<HTMLElement> & { node?: any }
-      ) => {
-          const atTail = isTailMarkdownNode(node, sourceText)
-          const tailUiSlot = toNullable(tailUiSlotRef?.current)
-          let showTail = false
-          if (tailUiSlot) {
-            if (atTail && !tailUiSlot.consumed) {
-              tailUiSlot.consumed = true
-              showTail = true
-            }
-          } else {
-            showTail = atTail
-          }
-
-          return React.createElement(
-            tag,
-            props,
-            children,
-            showTail
-              ? React.cloneElement(tailNode, {
-                  key: `marker:${tag}:${sourceText.length}`,
-                })
-              : null
-          )
-        }
-    }
-
-    return {
-      ...baseMarkdownComponents,
-      ...tailAwareEntries,
-    } as StreamdownComponents
-  }, [baseMarkdownComponents, sourceText, tailNode, tailUiSlotRef])
 }
 
 function MessageStreamdownInner({

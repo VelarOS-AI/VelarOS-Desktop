@@ -14,6 +14,7 @@ import {
   persistChatSessionWorkspacePayloadsSync,
 } from '@hooks/chat/runtime/ipc/chatPersistenceIpcEffects'
 import type { ChatState } from '@hooks/chat/runtime/models/chatTypes'
+import { flushDebugTracePersistenceNow } from '@hooks/debug/debugTracePersistence'
 import { useEventListener, useLatest, useMemoizedFn } from '@hooks/generic'
 
 import {
@@ -29,7 +30,6 @@ import {
   buildPersistableSessionWorkspacePayloads,
   buildSessionWorkspacePayloadStateFingerprint,
 } from '../../state/session/chatSessionState'
-import { flushDebugTracePersistenceNow } from '@hooks/debug/debugTracePersistence'
 
 interface ChatStateRef {
   current: ChatState

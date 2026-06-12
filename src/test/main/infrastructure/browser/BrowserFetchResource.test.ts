@@ -14,7 +14,6 @@ import { test } from 'bun:test'
 import type { WebContents } from 'electron'
 
 import { ElectronBrowserRuntime } from '@velaros/browser-runtime'
-
 import type { BrowserSiteContext } from '@velaros/core/types'
 
 Reflect.set(globalThis, 'Log', {

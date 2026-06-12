@@ -2,26 +2,27 @@
  * 独立工作台页面的编排 model：集中所有控制器 hook、派生值与交互 handler，
  * 供 `StandaloneWorkbenchPagePresentation` 通过 context 消费。从 WorkbenchPage 抽出，逻辑逐字保留。
  */
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
-import { SystemDefaultEditorLightId } from '@shared/constants/defaultEditor'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type { SystemFileChangePreviewResult, WorkbenchReadFileResult } from '@velaros/core/types'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
+
+import { SystemDefaultEditorLightId } from '@shared/constants/defaultEditor'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
-import { useLatest } from '@hooks/generic'
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChat } from '@hooks/chat/runtime/hooks/useChat'
+import { useLatest } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { useWorkspaceFilesChangedRefresh } from '@hooks/workspace/useWorkspaceFilesChangedRefresh'
 import { getPagePath } from '@utils/app/layout.utils'
 import { useWorkbenchAgentWorkspaceSignalsReporting } from '@/features/workbench/hooks/useWorkbenchAgentWorkspaceSignalsReporting'
 import { useWorkbenchChatChangePreview } from '@/features/workbench/hooks/useWorkbenchChatChangePreview'
+import { useWorkbenchContentSearchController } from '@/features/workbench/hooks/useWorkbenchContentSearchController'
 import { useWorkbenchController } from '@/features/workbench/hooks/useWorkbenchController'
 import { useWorkbenchEditorNavigationState } from '@/features/workbench/hooks/useWorkbenchEditorNavigationState'
-import { useWorkbenchProjectSessionPersistence } from '@/features/workbench/hooks/useWorkbenchProjectSessionPersistence'
 import { useWorkbenchGitChangeActions } from '@/features/workbench/hooks/useWorkbenchGitChangeActions'
 import { useWorkbenchGitState } from '@/features/workbench/hooks/useWorkbenchGitState'
 import { useWorkbenchKeyboardShortcuts } from '@/features/workbench/hooks/useWorkbenchKeyboardShortcuts'
@@ -29,24 +30,29 @@ import { useWorkbenchKeymapController } from '@/features/workbench/hooks/useWork
 import { useWorkbenchLayoutController } from '@/features/workbench/hooks/useWorkbenchLayoutController'
 import { useWorkbenchPreferences } from '@/features/workbench/hooks/useWorkbenchPreferences'
 import { useWorkbenchProjectGitSettings } from '@/features/workbench/hooks/useWorkbenchProjectGitSettings'
+import { useWorkbenchProjectSessionPersistence } from '@/features/workbench/hooks/useWorkbenchProjectSessionPersistence'
 import { useWorkbenchStandaloneProjectSync } from '@/features/workbench/hooks/useWorkbenchStandaloneProjectSync'
 import { useWorkbenchSurfaceState } from '@/features/workbench/hooks/useWorkbenchSurfaceState'
 import { useWorkbenchTopRunControl } from '@/features/workbench/hooks/useWorkbenchTopRunControl'
 import { getWorkbenchCommandStatusLabel } from '@/features/workbench/models/commands/workbenchCommandStatusModel'
-import { useWorkbenchContentSearchController } from '@/features/workbench/hooks/useWorkbenchContentSearchController'
+import { saveLightEditorTab } from '@/features/workbench/models/lightEditorModel'
 import {
   clearWorkbenchProjectAiIndexDecision,
   getWorkbenchProjectAiIndexDecision,
   setWorkbenchProjectAiIndexDecision,
 } from '@/features/workbench/models/project/workbenchProjectAiIndexDecision'
 import type { PersistedWorkbenchEditorCursor } from '@/features/workbench/models/project/workbenchProjectSessionModel'
-import { saveLightEditorTab } from '@/features/workbench/models/lightEditorModel'
 import type { WorkbenchLightEditorTab } from '@/features/workbench/types/workbenchTypes'
 import { rendererIpc } from '@/ipc'
 
 const LIGHT_FILE_PREVIEW_MAX_CHARS = 300_000
 const WORKBENCH_NATIVE_AI_RULES_PATH = '.velar/rules.md'
 const log = Log.tag('workbench-page')
+
+interface UseStandaloneWorkbenchPageModelOptions {
+  lockedProjectId?: LooseOptional<string>
+  surface?: 'standalone' | 'embedded'
+}
 
 function normalizeWorkspaceRoot(root: LooseOptional<string>): string {
   return (root ?? '').replace(/[\\/]+$/, '')
@@ -129,7 +135,13 @@ function getFileChangeOpenPath(entry: FileChangeSummaryListEntry): string {
   return platformCompatibility.joinPathText(entry.rootPath, entry.path)
 }
 
-export function useStandaloneWorkbenchPageModel(lockedProjectId: LooseOptional<string> = null) {
+export function useStandaloneWorkbenchPageModel(
+  options: LooseOptional<string> | UseStandaloneWorkbenchPageModelOptions = null
+) {
+  const optionRecord = options && typeof options === 'object' ? options : null
+  const lockedProjectId =
+    typeof options === 'string' ? options : (optionRecord?.lockedProjectId ?? null)
+  const surfaceMode = optionRecord?.surface ?? 'standalone'
   const translate = useStableGlobalMessageTranslate()
   const { locale, t } = translate
   const {
@@ -233,7 +245,7 @@ export function useStandaloneWorkbenchPageModel(lockedProjectId: LooseOptional<s
 
   useWorkbenchKeyboardShortcuts({
     activeRightTool: surface.activeRightTool,
-    enabled: !!workbench.activeProject && !settingsOpen,
+    enabled: surfaceMode === 'standalone' && !!workbench.activeProject && !settingsOpen,
     isQuickOpenOpen: surface.isQuickOpenOpen,
     keymap: workbenchKeymap.keymap,
     onCloseRightTool: surface.closeRightTool,
@@ -249,6 +261,7 @@ export function useStandaloneWorkbenchPageModel(lockedProjectId: LooseOptional<s
     lockedProjectId,
     projects: workbench.sortedProjects,
     standalone: true,
+    updateDocumentTitle: surfaceMode === 'standalone',
     onOpenProject: workbench.openProject,
   })
   const workspaceFileRefreshInFlightRef = useRef(false)

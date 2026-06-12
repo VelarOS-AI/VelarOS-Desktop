@@ -1,9 +1,11 @@
-import { ButtonProps, Button } from '@velaros/ui/primitives/buttons/Button'
-import { BadgeProps, Badge } from '@velaros/ui/primitives/display/Badge'
+import { memo, type ReactElement, type ReactNode } from 'react'
+
+import { Button,type ButtonProps } from '@velaros/ui/primitives/buttons/Button'
+import { Badge,type BadgeProps } from '@velaros/ui/primitives/display/Badge'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 import { BusinessSurface } from '@velaros/ui/product/layout/BusinessSurface'
 import { SettingsCard } from '@velaros/ui/product/layout/Settings'
-import { memo, type ReactElement, type ReactNode } from 'react'
+
 import { StyleUtils } from '@utils/style/style.utils'
 
 import type { MemoryRecordListPillTone } from './MemoryRecordList'

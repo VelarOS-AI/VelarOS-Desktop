@@ -1,12 +1,13 @@
+import { FolderIcon } from '@phosphor-icons/react'
+import type { MouseEvent, ReactElement } from 'react'
+
+import { type WorkbenchDirectoryEntry, type WorkbenchSearchEntriesResult } from '@velaros/core/types'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
-import { FolderIcon } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils/style/style.utils'
-import type { MouseEvent, ReactElement } from 'react'
 
-import { type WorkbenchDirectoryEntry, type WorkbenchSearchEntriesResult } from '@velaros/core/types'
+import { StyleUtils } from '@utils/style/style.utils'
 import type { WorkbenchContentSearchMatch } from '@/features/workbench/models/files/workbenchContentSearchModel'
 import type { WorkbenchGitDecorationMap } from '@/features/workbench/models/git/workbenchGitModel'
 import { useI18n } from '@/i18n'

@@ -1,15 +1,13 @@
 import { BrowserWindow } from 'electron'
 
-import { IpcChannel } from '@velaros/ipc'
-
 import type { SystemWorkspaceFilesChangedEvent } from '@velaros/core/types'
+import { IpcChannel } from '@velaros/ipc'
 
 import type { WorkspaceRuntime } from '../bootstrap/RuntimeTypes'
 import { codeIntelligenceService } from '../codeIntelligence/Runtime'
 import { typedIpc } from '../ipc/TypedIpc'
 import { storagePathService } from '../storage/core/PathService'
 
-import { SessionBranchWorktreeService } from './snapshot/SessionBranchWorktreeService'
 import { WorkspaceSnapshotService } from './snapshot/WorkspaceSnapshotService'
 import { CommandHelper } from './storage/commands/Helpers'
 import { CommandRunner } from './storage/commands/Runner'
@@ -17,6 +15,7 @@ import { CommandVerification } from './storage/commands/Verification'
 import { GitNewFileTracker } from './storage/git/NewFileTracker'
 import { GitParser } from './storage/git/Parser'
 import { GitStore } from './storage/git/Store'
+import { WorkspaceCollaborationCoordinator } from './collaboration'
 import {
   WorkspaceAgentSignalsCoordinator,
   WorkspaceDomainService,
@@ -55,6 +54,7 @@ function emitWorkspaceFilesChanged(event: SystemWorkspaceFilesChangedEvent): voi
  */
 function createWorkspaceRuntime(): WorkspaceRuntime {
   const workspaceRootService = new WorkspaceRootService()
+  const workspaceCollaborationCoordinator = new WorkspaceCollaborationCoordinator()
   const workspacePaths = new WorkspacePaths(workspaceRootService)
   const commandHelper = new CommandHelper()
   const commandVerification = new CommandVerification()
@@ -65,6 +65,7 @@ function createWorkspaceRuntime(): WorkspaceRuntime {
     commandHelper,
     workspacePaths,
     commandVerification,
+    workspaceCollaborationCoordinator,
   )
   const gitStore = new GitStore(gitParser, workspacePaths)
 
@@ -106,7 +107,6 @@ function createWorkspaceRuntime(): WorkspaceRuntime {
   )
 
   const workspaceSnapshotService = new WorkspaceSnapshotService()
-  const sessionBranchWorktreeService = new SessionBranchWorktreeService()
   const workspaceSandboxService = new WorkspaceSandboxService()
   const workspaceWritebackCoordinator = new WorkspaceWritebackCoordinator(
     workspaceSandboxService
@@ -120,7 +120,6 @@ function createWorkspaceRuntime(): WorkspaceRuntime {
     workspaceRootService,
     workspaceTransactionPreviewCache,
     workspaceSnapshotService,
-    sessionBranchWorktreeService,
   )
 
   const workspaceAgentSignals = new WorkspaceAgentSignalsCoordinator(
@@ -134,6 +133,7 @@ function createWorkspaceRuntime(): WorkspaceRuntime {
         ...event,
       })
     },
+    workspaceCollaborationCoordinator,
   )
   workspaceAgentSignals.start()
 
@@ -142,6 +142,7 @@ function createWorkspaceRuntime(): WorkspaceRuntime {
     workspaceDomainService,
     workspaceKernelRegistry,
     workspaceAgentSignals,
+    workspaceCollaborationCoordinator,
     workspaceSandboxService,
     workspaceWritebackCoordinator,
   }

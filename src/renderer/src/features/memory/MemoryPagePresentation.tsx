@@ -1,7 +1,6 @@
 import { type ReactElement } from 'react'
 
 import { MemoryDeleteDialog } from '@components/settings/memory/MemoryDeleteDialog'
-
 import { MemoryGraph } from '@/features/memory/graph'
 import type { MemoryPageModel } from '@/features/memory/hooks/useMemoryPageModel'
 

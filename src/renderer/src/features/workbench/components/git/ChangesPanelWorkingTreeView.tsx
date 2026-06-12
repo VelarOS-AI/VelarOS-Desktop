@@ -1,11 +1,12 @@
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
-import { Text } from '@velaros/ui/primitives/display/Text'
-import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 import { memo, type ReactElement } from 'react'
 import { GitBranchIcon } from '@phosphor-icons/react'
 
 import type { SystemWorkspaceGitSummary } from '@velaros/core/types'
 import type { WorkspaceGitFileAction } from '@velaros/core/types'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
+
 import { ChangesPanelChangeGroups } from '@/features/workbench/components/git/ChangesPanelChangeGroups'
 import { ChangesPanelFileDiffPreview } from '@/features/workbench/components/git/ChangesPanelFileDiffPreview'
 import type { WorkbenchGitDiffPreview } from '@/features/workbench/models/git/changesPanel.types'

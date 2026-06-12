@@ -1,4 +1,5 @@
 import type { UserActionCard, UserActionCardAction, UserActionCardIcon } from '@velaros/core/types'
+
 import { createLocalStorageJsonStore, normalizeLocalStorageBooleanFlag } from '@utils/storage'
 
 /** 历史消息里已消费用户动作卡的展示策略（仅代码内切换，无设置项）。 */

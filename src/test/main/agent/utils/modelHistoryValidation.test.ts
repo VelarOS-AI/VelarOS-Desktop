@@ -15,7 +15,6 @@ import {
   sanitizeHistoryForProvider,
   validateModelHistoryForProvider,
 } from '@velaros/agent-runtime'
-
 import { AppError } from '@velaros/core/error'
 
 test('validateModelHistoryForProvider accepts paired assistant tool calls and tool results', () => {

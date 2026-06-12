@@ -1,7 +1,7 @@
-import { Text } from '@velaros/ui/primitives/display/Text'
 import type { ReactElement } from 'react'
 
 import type { AppLocale, ChatContextPipelineStageRun } from '@velaros/core/types'
+import { Text } from '@velaros/ui/primitives/display/Text'
 
 import styles from '@/styles/components/debug/panel/ContextOSPanel.module.css'
 

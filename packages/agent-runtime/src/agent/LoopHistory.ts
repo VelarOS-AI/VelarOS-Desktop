@@ -7,24 +7,22 @@ import {
   DefaultContextSafetyMarginPercent,
   resolveReservedOutputTokens,
 } from '@velaros/core/utils/contextBudget'
-import type { ChatContextEvidenceRecord } from '@velaros/core/types'
 import {
   ContextUsageCompactionPercent,
-  ContextUsageSemanticPreSummaryPercent,
   type ContextUsageEstimate,
+  ContextUsageSemanticPreSummaryPercent,
   type EstimateContextUsageOptions,
 } from '@velaros/core/utils/contextUsage'
 
+import { SemanticPreSummaryCache } from './history/SemanticPreSummaryCache'
 import { contextEvidenceLedger } from './ContextEvidenceLedger'
 import { contextRetrievalPlanner } from './ContextRetrievalPlanner'
-
 import { ContextUsageCalibrator } from './ContextUsageCalibrator'
 import {
   type AgentHistoryHelper,
   type AgentHistoryToolContext,
   buildModelHistorySanitizeOptions,
 } from './history'
-import { SemanticPreSummaryCache } from './history/SemanticPreSummaryCache'
 
 /**
  * 语义级压缩触发水位：本地最大回收后仍达到发送门槛，才花一次模型请求升级为语义摘要。
@@ -354,9 +352,7 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
     if (
       this.semanticPreSummaryCache.get(historyHash) ||
       this.semanticPreSummaryInFlightHash === historyHash
-    ) {
-      return
-    }
+    ) return
 
     this.semanticPreSummaryInFlightHash = historyHash
     try {
@@ -391,8 +387,7 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
       return null
     }
 
-    if (args.cacheOnly) {
-      return {
+    if (args.cacheOnly) return {
         compacted: true,
         estimatedTokensBefore: plan.estimatedBefore.estimatedTokens,
         estimatedTokensAfter: estimatedAfter.estimatedTokens,
@@ -400,7 +395,6 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
         percentAfter: estimatedAfter.percent,
         removedMessages: Math.max(args.history.length - cachedHistory.length, 0),
       }
-    }
 
     this.semanticStallAtHistoryLength = null
     const originalHistory = [...args.history]
@@ -658,8 +652,7 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
       this.semanticPreSummaryCache.buildHistoryHash(originalHistory),
       nextHistory
     )
-    if (args.cacheOnly) {
-      return {
+    if (args.cacheOnly) return {
         compacted: true,
         estimatedTokensBefore: plan.estimatedBefore.estimatedTokens,
         estimatedTokensAfter: estimatedAfter.estimatedTokens,
@@ -667,7 +660,6 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
         percentAfter: estimatedAfter.percent,
         removedMessages: Math.max(originalHistory.length - nextHistory.length, 0),
       }
-    }
 
     args.history.splice(0, args.history.length, ...nextHistory)
     this.ensureNonEmptyHistory(args.history, originalHistory, args.mode, args.turn)

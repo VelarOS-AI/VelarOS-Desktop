@@ -1,8 +1,8 @@
-import { Text } from '@velaros/ui/primitives/display/Text'
 import { memo, type ReactElement, useMemo, useState } from 'react'
 
-import { renderChatNoticeToneIcon } from '@components/business/chat/chatNoticePresentation'
+import { Text } from '@velaros/ui/primitives/display/Text'
 
+import { renderChatNoticeToneIcon } from '@components/business/chat/chatNoticePresentation'
 import { useInterval } from '@hooks/generic'
 import {
   type ChatInlineNoticeMeta,

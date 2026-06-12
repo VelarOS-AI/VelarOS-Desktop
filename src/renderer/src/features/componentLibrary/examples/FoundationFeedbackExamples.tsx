@@ -1,3 +1,6 @@
+import { type ReactElement, useState } from 'react'
+import { CheckIcon, DatabaseIcon, EyeIcon, TrashIcon } from '@phosphor-icons/react'
+
 import { Badge } from '@velaros/ui/primitives/display/Badge'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Title } from '@velaros/ui/primitives/display/Title'
@@ -7,8 +10,6 @@ import { Panel } from '@velaros/ui/primitives/layout/Panel'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
 import { ActionCard, ActionCardIconButton } from '@velaros/ui/product/layout/ActionCard'
 import { SettingsCard, SettingsRow, SettingsSection } from '@velaros/ui/product/layout/Settings'
-import { type ReactElement, useState } from 'react'
-import { CheckIcon, DatabaseIcon, EyeIcon, TrashIcon } from '@phosphor-icons/react'
 
 import {
   BadgePanelPlayground,

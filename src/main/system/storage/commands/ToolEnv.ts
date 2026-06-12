@@ -1,12 +1,11 @@
 import ElectronStoreImport from 'electron-store'
 
-import { tokenizeShellCommand } from '@velaros/core/utils/CommandParsingHelper'
-
 import type {
   SystemEnvironmentCommandAvailability,
   SystemToolInstallSuggestion,
   SystemToolPromptHint,
 } from '@velaros/core/types'
+import { tokenizeShellCommand } from '@velaros/core/utils/CommandParsingHelper'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
 import { storagePathService } from '../../../storage/core/PathService'

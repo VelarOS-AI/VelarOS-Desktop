@@ -9,7 +9,7 @@ VelarOS 的工具已经从简单函数发展成了多层能力系统：工具分
 现在的问题不是“缺一个工具”，而是工具面向模型的表面太单一：
 
 - 能力弱或成本敏感的模型被迫阅读完整复杂 schema，容易误填参数。
-- 能力强的模型又需要 escape hatch，例如自定义表单 XML、批量卡片和精细字段。
+- 能力强的模型又需要 escape hatch，例如结构化自定义表单、批量卡片和精细字段。
 - 不同运行档位需要不同工具参数复杂度，但这不应该成为第二套外层控制面。
 - 模型遇到工具不够用时，应申请切换综合运行模式，而不是单独切工具表面。
 
@@ -34,7 +34,7 @@ VelarOS 的工具已经从简单函数发展成了多层能力系统：工具分
 | `preset` | 低成本、小模型、快速任务 | 只暴露预制模板、短枚举和少量文本字段 | 用 `formPreset: "implementation_brief"` 发需求表 |
 | `guided` | 默认聊天体验 | 暴露结构化字段，限制自由格式输入 | 用户动作卡片、常见 Office brief、Browser 基础动作 |
 | `direct` | 较强模型、工程任务 | 暴露当前主 schema，允许细粒度参数 | Workspace edit operations、完整搜索参数 |
-| `expert` | 需要 escape hatch 的强模型 | 暴露 raw XML、script、batch、底层句柄 | 自定义表单 XML、脚本执行、复杂事务 |
+| `expert` | 需要 escape hatch 的强模型 | 暴露结构化表单、script、batch、底层句柄 | 自定义 JSON 表单、脚本执行、复杂事务 |
 
 默认映射：
 
@@ -106,7 +106,7 @@ interface VelaTool<TInput> {
 
 - 没有 `surfaces` 的工具保持现状。
 - `direct` 通常等同当前主 schema。
-- `expert` 可以包含 raw XML/script/batch 等高级字段。
+- `expert` 可以包含结构化表单/script/batch 等高级字段。
 - `preset` 和 `guided` 的 `normalize` 把简化输入转换成工具内部主输入。
 - `normalize` 不能执行副作用，只做参数转换。
 
@@ -168,7 +168,7 @@ ToolExecutionPolicy
 4. `show_user_action_cards` 提供 `preset/guided/expert` 三种 surface：
    - `preset`：预制卡片和表单，适合低能力模型开箱即用。
    - `guided`：结构化动作卡片，支持常见按钮和 formPreset。
-   - `expert`：完整 schema，支持 `formXml`。
+   - `expert`：完整 schema，支持结构化 `form`。
 
 第二阶段把 Workspace、Browser 与 Office 的高频复杂工具接入同一机制：
 
@@ -217,7 +217,7 @@ Composer draft
 - 用户传入 run profile 后 `CodingSessionTracker` 初始化正确。
 - 模型调用 `switch_run_profile` 后后续请求使用新运行模式 defaults。
 - `show_user_action_cards` 的 preset/guided 输入能 normalize 成主 schema。
-- `expert` 的 `formXml` 仍可用。
+- `expert` 的结构化 `form` 仍可用。
 - 工具 schema 字节估算按 profile 缓存，不能复用旧 profile 的体积。
 - turn-context 输出当前 profile 与 `direct` baseline 的 schema 遥测，前端上下文水位读取真实值。
 

@@ -17,6 +17,7 @@ import {
 } from 'react'
 
 import type { ChatMessage, UserActionCard, UserActionCardResult } from '@velaros/core/types'
+
 import type { ChatComposerControl } from '@components/chat/composer/ChatComposer'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import type {
@@ -104,6 +105,7 @@ export interface ChatSessionPaneSurfaceProps {
   variant?: 'default' | 'side'
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
+  onOpenWorkspacePath?: (path: string) => void | Promise<void>
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
   getDvdAction?: ChatConversationPaneProps['getDvdAction']
 }
@@ -126,6 +128,7 @@ export function ChatSessionPaneSurface({
   variant = 'default',
   onOpenBrowserLink,
   onOpenFileChange,
+  onOpenWorkspacePath,
   onReviewFileChanges,
   getDvdAction,
 }: ChatSessionPaneSurfaceProps): ReactElement {
@@ -155,6 +158,7 @@ export function ChatSessionPaneSurface({
         variant={variant}
         onOpenBrowserLink={onOpenBrowserLink}
         onOpenFileChange={onOpenFileChange}
+        onOpenWorkspacePath={onOpenWorkspacePath}
         onReviewFileChanges={onReviewFileChanges}
         onCreateSessionBranch={optionalWhen(
           !conversationReadOnly,

@@ -1,5 +1,5 @@
-import type { DebugIpcTapEvent, DebugNetworkEntry } from './debugTraceTypes'
 import { notifyDebugTracePersistence } from './debugTracePersistence'
+import type { DebugIpcTapEvent, DebugNetworkEntry } from './debugTraceTypes'
 
 const MAX_NETWORK_ENTRIES_PER_SESSION = 120
 const MAX_IPC_EVENTS_PER_SESSION = 200
@@ -97,18 +97,14 @@ export function appendDebugIpcEntry(entry: DebugIpcTapEvent): void {
 
 export function getDebugNetworkEntries(sessionId?: LooseOptional<string>): DebugNetworkEntry[] {
   const normalizedSessionId = trimmedStringOrEmpty(sessionId)
-  if (!normalizedSessionId) {
-    return [...sessions.values()].flatMap((traces) => traces.network)
-  }
+  if (!normalizedSessionId) return [...sessions.values()].flatMap((traces) => traces.network)
 
   return [...(sessions.get(normalizedSessionId)?.network ?? [])]
 }
 
 export function getDebugIpcEntries(sessionId?: LooseOptional<string>): DebugIpcTapEvent[] {
   const normalizedSessionId = trimmedStringOrEmpty(sessionId)
-  if (!normalizedSessionId) {
-    return [...sessions.values()].flatMap((traces) => traces.ipc)
-  }
+  if (!normalizedSessionId) return [...sessions.values()].flatMap((traces) => traces.ipc)
 
   return [...(sessions.get(normalizedSessionId)?.ipc ?? [])]
 }

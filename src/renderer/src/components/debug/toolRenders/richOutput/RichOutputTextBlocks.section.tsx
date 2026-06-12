@@ -1,5 +1,6 @@
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import React from 'react'
+
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 
 import styles from '@/styles/components/debug/toolRenders/richOutput/RichOutputToolRender.module.css'
 

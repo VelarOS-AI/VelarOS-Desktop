@@ -14,13 +14,14 @@ import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
+import type { ChatMessage, ChatSessionStateSaveSnapshot } from '@velaros/core/types'
+
 import {
   ChatSessionStateFileName,
   ChatStateStore,
   MessageChunkDirectoryName,
 } from '../../../main/storage/chat/StateStore'
 import { storagePathService } from '../../../main/storage/core/PathService'
-import type { ChatMessage, ChatSessionStateSaveSnapshot } from '@velaros/core/types'
 
 function sessionDir(rootDir: string, sessionId: string): string {
   return join(rootDir, 'sessions', sessionId)
@@ -222,6 +223,34 @@ test('ChatStateStore skips async writes when session state data is unchanged', a
 
       assert.notEqual(changedRaw, firstRaw)
     })
+  } finally {
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('ChatStateStore does not read message chunks when unchanged async save can be skipped', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-chat-state-'))
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => sessionDir(rootDir, sessionId)
+
+    const store = new ChatStateStore()
+    const data = sessionData(130)
+    await store.saveSession('session-1', data)
+
+    let readChunkCount = 0
+    const originalReadChunkFile = (store as any).readChunkFile.bind(store)
+    ;(store as any).readChunkFile = async (...args: unknown[]) => {
+      readChunkCount += 1
+      return originalReadChunkFile(...args)
+    }
+
+    await store.saveSession('session-1', data)
+
+    assert.equal(readChunkCount, 0)
   } finally {
     storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
     await rm(rootDir, { recursive: true, force: true })
@@ -589,6 +618,90 @@ test('ChatStateStore chunks archived branch states and pages them by branch id',
 
     await store.saveSession('session-1', entry.data)
     assert.equal(await readFile(manifestPath, 'utf-8'), firstManifest)
+  } finally {
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getRootDir = originalGetRootDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('ChatStateStore only loads existing messages for partial timelines during split saves', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-chat-state-'))
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+  const originalGetRootDir = storagePathService.getRootDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => sessionDir(rootDir, sessionId)
+    storagePathService.getRootDir = () => rootDir
+
+    const store = new ChatStateStore()
+    await store.saveSession('session-1', branchSessionData(130, 95))
+
+    const loadedTimelineKeys: string[] = []
+    const originalLoadMessageRange = (store as any).loadMessageRange.bind(store)
+    ;(store as any).loadMessageRange = async (
+      manifest: unknown,
+      timeline: { key: string },
+      start: number,
+      end: number
+    ) => {
+      loadedTimelineKeys.push(timeline.key)
+      return originalLoadMessageRange(manifest, timeline, start, end)
+    }
+
+    await store.saveSession('session-1', {
+      version: 3,
+      session: {
+        ...sessionSnapshot(130).session,
+        branches: [
+          {
+            id: 'branch-main',
+            name: 'main',
+            parentBranchId: null,
+            forkedFromCheckpointId: null,
+            createdAt: 1,
+            updatedAt: 1,
+            worktreePath: null,
+            state: null,
+          },
+          {
+            id: 'branch-archived',
+            name: 'archived',
+            parentBranchId: 'branch-main',
+            forkedFromCheckpointId: null,
+            createdAt: 2,
+            updatedAt: 2,
+            worktreePath: null,
+            state: {
+              messages: [],
+              messagePaging: null,
+              messageRunMarkers: [],
+              trace: [],
+              turnContexts: [],
+              checkpoints: { checkpoints: [], activeCheckpointId: null },
+              headSnapshot: null,
+              workspaceSnapshot: { roots: [] },
+              workspaceCheckpointId: null,
+            },
+          },
+        ],
+      },
+      timelines: [
+        {
+          key: 'branch:branch-main',
+          messages: Array.from({ length: 130 }, (_, index) => message(index)),
+          messagePaging: null,
+        },
+        {
+          key: 'branch:branch-archived',
+          messages: Array.from({ length: 60 }, (_, index) => message(index + 35, 'branch-msg')),
+          messagePaging: { loadedFromIndex: 35, totalCount: 95 },
+        },
+      ],
+    })
+
+    assert.deepEqual(loadedTimelineKeys, ['branch:branch-archived'])
   } finally {
     storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
     storagePathService.getRootDir = originalGetRootDir

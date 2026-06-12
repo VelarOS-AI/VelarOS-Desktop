@@ -10,8 +10,8 @@
  */
 import { z } from 'zod'
 
-import { WorkspaceKernelToolNames as wsTool } from '@velaros/core/constants/workspaceToolNames'
 import { isNonBlankString, isNumber, isString } from '@velaros/core'
+import { WorkspaceKernelToolNames as wsTool } from '@velaros/core/constants/workspaceToolNames'
 import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 
 export const rangeSchema = z.object({

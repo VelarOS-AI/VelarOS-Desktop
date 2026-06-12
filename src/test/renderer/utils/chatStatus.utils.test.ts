@@ -10,6 +10,8 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import type { TeamExecutionPhase } from '@velaros/core/types'
+
 import type { ChatRuntimeState } from '../../../renderer/src/hooks/chat'
 import type { MessageKey } from '../../../renderer/src/i18n'
 import { interpolate, readMessage } from '../../../renderer/src/i18n/core/i18n.shared'
@@ -17,7 +19,6 @@ import {
   getChatInlineNoticeMeta,
   getChatNoticeMeta,
 } from '../../../renderer/src/utils/chat/chatStatus.utils'
-import type { TeamExecutionPhase } from '@velaros/core/types'
 
 const baseStartedAt = 1_000
 const now = 14_000
@@ -99,6 +100,16 @@ test('running inline notice shows the tool preparation phase independently', () 
   )
 
   assert.equal(notice?.text, '准备工具 · 第 1 轮 · 13秒')
+})
+
+test('running inline notice shows browser user wait phase independently', () => {
+  const notice = getChatInlineNoticeMeta(
+    createRuntime({ teamPhase: 'waiting-user-browser' as TeamExecutionPhase }),
+    t,
+    { now }
+  )
+
+  assert.equal(notice?.text, '等待用户操作中 · 第 1 轮 · 13秒')
 })
 
 test('running inline notice keeps seconds visible after elapsed time reaches a minute', () => {

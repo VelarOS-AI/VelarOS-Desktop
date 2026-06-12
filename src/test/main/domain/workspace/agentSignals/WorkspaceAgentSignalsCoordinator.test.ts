@@ -14,6 +14,7 @@ import { join, resolve } from 'node:path'
 import { test } from 'bun:test'
 
 import { storagePathService } from '../../../../../main/storage/core/PathService'
+import { WorkspaceCollaborationCoordinator } from '../../../../../main/workspace/collaboration'
 import { WorkspaceRootService } from '../../../../../main/workspace/domain'
 import {
   WorkspaceAgentSignalsCoordinator,
@@ -25,12 +26,14 @@ function delay(ms: number): Promise<void> {
 }
 
 function createWorkspaceAgentSignalsCoordinator(
-  rootService = new WorkspaceRootService()
+  rootService = new WorkspaceRootService(),
+  collaborationCoordinator?: WorkspaceCollaborationCoordinator
 ): WorkspaceAgentSignalsCoordinator {
   return new WorkspaceAgentSignalsCoordinator(
     rootService,
     async () => undefined,
     () => undefined,
+    collaborationCoordinator,
   )
 }
 
@@ -400,5 +403,44 @@ test('Workbench editor snapshots are isolated per chatSessionId', () => {
 
   assert.ok(rightSession.workspaceActiveEditorHint?.includes('only-a.ts'))
 
+  coordinator.dispose()
+})
+
+test('WorkspaceAgentSignalsCoordinator includes scoped collaboration hints for active project root', () => {
+  const collaborationCoordinator = new WorkspaceCollaborationCoordinator()
+  const coordinator = createWorkspaceAgentSignalsCoordinator(
+    new WorkspaceRootService(),
+    collaborationCoordinator
+  )
+  const root = resolve('/tmp/velaros-agent-signals-collaboration-test')
+  const actor = collaborationCoordinator.registerActor({
+    actorId: 'agent-edit-1',
+    kind: 'sub-agent',
+    rootPath: root,
+    sessionId: 'sess-a',
+    model: 'coder-model',
+    summary: 'editing git-safe collaboration paths',
+  })
+  const lease = collaborationCoordinator.tryAcquireLease({
+    actorId: actor.actorId,
+    rootPath: root,
+    resourceKind: 'path-write',
+    operation: 'edit collaboration coordinator',
+    paths: [join(root, 'src/main/workspace/collaboration/Coordinator.ts')],
+  })
+  assert.equal(lease.ok, true)
+
+  const hints = coordinator.consumeHintsForAgentTurn(
+    { notifyExternalFilesystemTouches: () => {} },
+    root,
+    'sess-a',
+  )
+
+  assert.match(hints.workspaceCollaborationHint ?? '', /协作状态/)
+  assert.match(hints.workspaceCollaborationHint ?? '', /agent-edit-1/)
+  assert.match(hints.workspaceCollaborationHint ?? '', /不要执行 git switch\/checkout\/reset/)
+
+  lease.lease.release()
+  actor.complete()
   coordinator.dispose()
 })

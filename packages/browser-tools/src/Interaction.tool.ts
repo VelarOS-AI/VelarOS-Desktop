@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { isNumber, isPresent, isString, numberOrNull } from '@velaros/core'
 import type {
   BrowserClickCoordinatesOptions,
   BrowserClickCoordinatesResult,
@@ -16,10 +17,10 @@ import type {
   BrowserViewportResult,
   BrowserWaitForSelectorResult,
 } from '@velaros/core/types'
-import { isNumber, isPresent, isString, numberOrNull } from '@velaros/core'
-import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 import { optionalWhenLazy } from '@velaros/core/utils/optionalWhen'
+import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 
+import { browserActSchema, parseBrowserActInput } from './BrowserActSchema'
 import { BrowserControlCapability, BrowserObserveCapability } from './Capabilities'
 import { requireActiveBrowserSite } from './Context'
 import { browserClickCoordinatesGuidedSchema, browserNavigatePageGuidedSchema, browserPerformTargetActionGuidedSchema, normalizeBrowserClickCoordinatesGuided, normalizeBrowserNavigatePageGuided, normalizeBrowserPerformTargetActionGuided } from './Interaction'
@@ -731,16 +732,141 @@ const browserSetPageZoom = defineBrowserTool<{
 })
 
 /** 页面交互类工具出口。 */
+const browserAct = defineBrowserTool<z.input<typeof browserActSchema>>({
+  name: 'browser_act',
+  role: 'control',
+  summary: '统一执行当前页面动作。',
+  suitable: [
+    '需要点击、填写、导航、滚动、键鼠、等待、视口或缩放控制当前 browser 页面。',
+    '需要替代旧的单一 browser 交互工具时使用。',
+  ],
+  forbidden: [
+    '不要用它进入或退出 browser site 模式；站点会话仍用 enter_browser_site/leave_browser_site。',
+    '不要用坐标点击替代稳定 selector；能定位元素时优先 action=target。',
+  ],
+  usage: [
+    '传 action 选择动作类型，再传该动作需要的字段。',
+    'action=target 时传 targetAction 和 target；targetAction=fill 必须传 value。',
+    'action=navigate 可只传 url，系统会按 goto 处理。',
+  ],
+  examples: [
+    {
+      action: 'target',
+      targetAction: 'click',
+      target: { css: 'button[type=submit]' },
+    },
+    {
+      action: 'navigate',
+      url: 'https://example.com/settings',
+    },
+  ],
+  notes: ['这是 browser 页面动作的唯一公开入口；内部仍按 action 复用导航、键鼠、等待和视口控制实现。'],
+  schema: browserActSchema,
+  permissions: ['network', 'input:control'],
+  capabilities: BrowserControlCapability,
+  isAvailable: (ctx) => ctx.browser.isActive(),
+  isConcurrencySafe: () => false,
+  execute: async (input, ctx) => {
+    const parsed = parseBrowserActInput(input)
+
+    switch (parsed.action) {
+      case 'target':
+        return browserPerformTargetAction.execute(
+          {
+            action: parsed.targetAction,
+            target: parsed.target,
+            value: parsed.value,
+          },
+          ctx
+        )
+      case 'navigate':
+        return browserNavigatePage.execute(
+          {
+            action: parsed.navigationAction,
+            url: parsed.url,
+          },
+          ctx
+        )
+      case 'scroll':
+        return browserScrollPage.execute(
+          {
+            direction: parsed.direction,
+            amount: parsed.amount,
+            x: parsed.x,
+            y: parsed.y,
+          },
+          ctx
+        )
+      case 'type':
+        return browserTypeText.execute(
+          {
+            text: parsed.text,
+          },
+          ctx
+        )
+      case 'press_key':
+        return browserPressKey.execute(
+          {
+            key: parsed.key,
+            modifiers: parsed.modifiers,
+            repeat: parsed.repeat,
+            waitForNavigation: parsed.waitForNavigation,
+          },
+          ctx
+        )
+      case 'move_mouse':
+        return browserMoveMouse.execute(
+          {
+            x: parsed.x,
+            y: parsed.y,
+          },
+          ctx
+        )
+      case 'click_coordinates':
+        return browserClickCoordinates.execute(
+          {
+            x: parsed.x,
+            y: parsed.y,
+            button: parsed.button,
+            clickCount: parsed.clickCount,
+            waitForNavigation: parsed.waitForNavigation,
+          },
+          ctx
+        )
+      case 'wait_for_selector':
+        return browserWaitForSelector.execute(
+          {
+            selector: parsed.selector,
+            visible: parsed.visible,
+            timeoutMs: parsed.timeoutMs,
+          },
+          ctx
+        )
+      case 'set_viewport':
+        return browserSetViewport.execute(
+          {
+            width: parsed.width,
+            height: parsed.height,
+          },
+          ctx
+        )
+      case 'set_page_zoom':
+        return browserSetPageZoom.execute(
+          {
+            action: parsed.zoomAction,
+            zoomFactor: parsed.zoomFactor,
+            step: parsed.step,
+          },
+          ctx
+        )
+      default:
+        parsed satisfies never
+        throw new Error('Unsupported browser_act action.')
+    }
+  },
+})
+
 const browserInteractionTools = {
-  browser_perform_target_action: browserPerformTargetAction,
-  browser_navigate_page: browserNavigatePage,
-  browser_scroll_page: browserScrollPage,
-  browser_type_text: browserTypeText,
-  browser_press_key: browserPressKey,
-  browser_move_mouse: browserMoveMouse,
-  browser_click_coordinates: browserClickCoordinates,
-  browser_wait_for_selector: browserWaitForSelector,
-  browser_set_viewport: browserSetViewport,
-  browser_set_page_zoom: browserSetPageZoom,
+  browser_act: browserAct,
 }
 export { browserInteractionTools }

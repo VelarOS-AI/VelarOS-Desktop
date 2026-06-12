@@ -19,7 +19,7 @@ const showUserActionCards = defineVelaTool<ShowUserActionCardsInput>({
   summary: '展示一组通用用户动作卡片。',
   suitable: ['需要请求用户确认、开启插件、收集输入或展示可选操作。'],
   forbidden: ['不要把它当作普通通知刷屏；没有用户决策价值时不要调用。'],
-  protocol: ['需要表单时传 formPreset 或 formXml，并提供 submit_form action。'],
+  protocol: ['需要表单时传 formPreset 或 form，并提供 submit_form action。'],
   usage: ['传 cards；每张卡显式设置 blocking 和 actions。'],
   examples: [
     {
@@ -41,7 +41,7 @@ const showUserActionCards = defineVelaTool<ShowUserActionCardsInput>({
       role: 'control',
       summary: '用预制形态展示用户动作卡片。',
       suitable: ['低成本模型需要快速生成插件、表单、确认或信息卡。'],
-      forbidden: ['不要用于自定义表单 XML。'],
+      forbidden: ['不要用于自定义表单。'],
       usage: ['传 cards；按 kind 补 formPreset 或 promptFeatures。'],
       examples: [{ cards: [{ kind: "plugin", title: "开启浏览器", description: "...", blocking: true, promptFeatures: ["browser"] }] }],
       notes: ['复杂卡片使用 guided 或 expert。'],
@@ -52,7 +52,7 @@ const showUserActionCards = defineVelaTool<ShowUserActionCardsInput>({
       role: 'control',
       summary: '展示结构化用户动作卡片组。',
       suitable: ['需要常用按钮、插件开启或内置 formPreset 表单。'],
-      forbidden: ['不要传自定义 XML；需要 raw XML 时切到 expert。'],
+      forbidden: ['不要传自定义 form；需要自定义表单时切到 expert。'],
       usage: ['传 cards；action.kind 使用支持的五类动作。'],
       examples: [
         {
@@ -74,9 +74,9 @@ const showUserActionCards = defineVelaTool<ShowUserActionCardsInput>({
     expert: {
       role: 'control',
       summary: '展示完整结构的用户动作卡片组。',
-      suitable: ['需要自定义表单 XML、完整 action 配置或精细卡片字段。'],
+      suitable: ['需要自定义结构化表单、完整 action 配置或精细卡片字段。'],
       forbidden: ['不要用它发送普通无交互通知。'],
-      protocol: ['需要表单时传 formPreset 或 formXml，并提供 submit_form action。'],
+      protocol: ['需要表单时传 formPreset 或 form，并提供 submit_form action。'],
       usage: ['传 cards；每张卡显式设置 blocking 和 actions。'],
       examples: [
         {
@@ -106,7 +106,7 @@ const showUserActionCards = defineVelaTool<ShowUserActionCardsInput>({
         reason: buildResult.reason,
         details: buildResult.details,
         message:
-          '表单配置解析失败；请修正 formPreset 或 formXml 后重新调用 show_user_action_cards。',
+          '表单配置解析失败；请修正 formPreset 或 form 后重新调用 show_user_action_cards。',
       }
 
     const userActionCards = buildResult.cards

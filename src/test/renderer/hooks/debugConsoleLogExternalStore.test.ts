@@ -11,11 +11,11 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import { readStableConsoleSnapshot } from '../../../renderer/src/hooks/debug/debugConsoleExternalStore'
-import { readStableDebugLogSnapshot } from '../../../renderer/src/hooks/debug/debugLogExternalStore'
 import {
   getDebugLogRecords,
   getDebugLogStoreRevision,
 } from '../../../renderer/src/hooks/debug/debugLogBridge'
+import { readStableDebugLogSnapshot } from '../../../renderer/src/hooks/debug/debugLogExternalStore'
 import {
   getRuntimeInspectionConsoleEntries,
   getRuntimeInspectionConsoleRevision,
@@ -23,8 +23,9 @@ import {
 } from '../../../renderer/src/utils/debug/runtimeInspectionBuffer'
 
 function ensureWindowForRuntimeInspectionTests(): void {
-  if (typeof globalThis.window === 'undefined') {
-    ;(globalThis as typeof globalThis & { window: typeof globalThis }).window = globalThis
+  if (globalThis.window === undefined) {
+    ;(globalThis as typeof globalThis & { window: Window & typeof globalThis }).window =
+      {} as Window & typeof globalThis
   }
 }
 

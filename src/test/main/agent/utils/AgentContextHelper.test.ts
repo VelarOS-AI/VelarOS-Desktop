@@ -8,8 +8,6 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import type { SessionPermissionApprovalMode } from '@velaros/core/types'
-
 import { CodingSessionTracker } from '../../../../main/agent/CodingSessionTracker'
 import { ToolContextBuilder } from '../../../../main/agent/context/ToolContext'
 import type { ToolExecutionApi } from '../../../../main/tools/ToolTypes'
@@ -80,8 +78,10 @@ function createToolContextBuilder(): ToolContextBuilder {
   )
 }
 
+type LegacyPermissionApprovalMode = 'low-risk' | 'full-access'
+
 function createToolContext(
-  permissionApprovalMode: SessionPermissionApprovalMode,
+  legacyPermissionApprovalMode: LegacyPermissionApprovalMode,
   execution?: ToolExecutionApi
 ) {
   const helper = createToolContextBuilder()
@@ -93,8 +93,8 @@ function createToolContext(
       windowId: 1,
       sessionId: 'session-1',
       locale: 'zh-CN',
-      permissionApprovalMode,
-    },
+      permissionApprovalMode: legacyPermissionApprovalMode,
+    } as any,
     codingSession: {
       getEnabledToolCategories: () => [],
       hasToolCategoryAccess: () => true,
@@ -149,7 +149,6 @@ test('browser context switches tool categories into and out of browser mode', as
       windowId: 1,
       sessionId: 'session-1',
       locale: 'zh-CN',
-      permissionApprovalMode: 'low-risk',
     },
     codingSession: tracker,
     roleState: {
@@ -208,17 +207,19 @@ test('browser context switches tool categories into and out of browser mode', as
   assert.equal(tracker.hasToolCategoryAccess('system-control'), false)
 })
 
-test('session full access auto-approves high-risk confirmations', async () => {
+test('legacy full access does not auto-approve high-risk confirmations', async () => {
+  const calls: string[] = []
   let askedUser = false
   const context = createToolContext(
     'full-access',
     {
       executionId: 'execution-1',
       awaitConfirmation: async () => {
-        throw new Error('confirmation should be auto-approved')
+        calls.push('confirm:dangerous action')
       },
       awaitConfirmationDecision: async () => {
-        throw new Error('confirmation decision should be auto-approved')
+        calls.push('decision:dangerous action')
+        return { approved: false, message: 'needs confirmation' }
       },
       awaitUserInput: async () => {
         askedUser = true
@@ -233,15 +234,227 @@ test('session full access auto-approves high-risk confirmations', async () => {
       approvalRisk: 'high',
     }),
     {
-      approved: true,
-      message: null,
-      autoApproved: true,
+      approved: false,
+      message: 'needs confirmation',
     }
   )
+  assert.deepEqual(calls, ['confirm:dangerous action', 'decision:dangerous action'])
   assert.equal(await context.execution?.awaitUserInput('actual question'), 'user answer')
   assert.equal(askedUser, true)
   assert.equal(context.system.canRefreshShellEnvironment(), true)
   assert.equal(context.system.canStartBackgroundCommands(), true)
+})
+
+test('ToolContext records only visible confirmation cards in session telemetry', async () => {
+  const helper = createToolContextBuilder()
+  const tracker = new CodingSessionTracker(['general'])
+  const calls: string[] = []
+  const context = helper.buildToolContext({
+    abortController: new AbortController(),
+    config: {
+      grantedPermissions: [],
+      windowId: 1,
+      sessionId: 'session-1',
+      locale: 'zh-CN',
+    },
+    codingSession: tracker,
+    roleState: {
+      getAllowedToolNames: () => [],
+      getEnabledToolCategories: () => [],
+      getResolution: () =>
+        ({
+          id: 'solo-agent',
+          label: 'Single model agent',
+          description: '',
+          nextAllowedRoles: [],
+        }) as any,
+    },
+    memoryDomainService: {} as any,
+    knowledgeDomainService: {} as any,
+    disabledToolNames: [],
+    systemDomainService: {} as any,
+    workspaceRootService: {
+      isBrowserModeActive: () => false,
+      getBrowserSiteContext: () => null,
+      hasActiveProjectRoot: () => true,
+    } as any,
+    workspaceDomainService: {} as any,
+    workspaceKernelRegistry: {
+      getOrCreate: async () => ({}) as any,
+      get: () => ({}) as any,
+      has: () => false,
+      getBridge: () => undefined,
+    } as any,
+    execution: {
+      executionId: 'execution-1',
+      awaitConfirmation: async (message: string) => {
+        calls.push(`confirm:${message}`)
+      },
+      awaitConfirmationDecision: async (message: string) => {
+        calls.push(`decision:${message}`)
+        return { approved: true, message: null }
+      },
+      awaitUserInput: async () => '',
+    } as any,
+    query: async () => '',
+  })
+
+  await context.execution?.awaitConfirmation('safe action', undefined, { approvalRisk: 'low' })
+  await context.execution?.awaitConfirmation('dangerous action', undefined, {
+    approvalRisk: 'high',
+  })
+  await context.execution?.awaitConfirmationDecision('manual decision', undefined, {
+    requireManualApproval: true,
+  })
+
+  assert.deepEqual(calls, ['confirm:dangerous action', 'decision:manual decision'])
+  assert.equal(tracker.getToolLayerTelemetryMetrics().confirmCardsPerSession, 2)
+})
+
+test('ToolContext remembers approved confirmation risk scopes within the session', async () => {
+  const helper = createToolContextBuilder()
+  const tracker = new CodingSessionTracker(['general'])
+  const calls: string[] = []
+  const context = helper.buildToolContext({
+    abortController: new AbortController(),
+    config: {
+      grantedPermissions: [],
+      windowId: 1,
+      sessionId: 'session-1',
+      locale: 'zh-CN',
+    },
+    codingSession: tracker,
+    roleState: {
+      getAllowedToolNames: () => [],
+      getEnabledToolCategories: () => [],
+      getResolution: () =>
+        ({
+          id: 'solo-agent',
+          label: 'Single model agent',
+          description: '',
+          nextAllowedRoles: [],
+        }) as any,
+    },
+    memoryDomainService: {} as any,
+    knowledgeDomainService: {} as any,
+    disabledToolNames: [],
+    systemDomainService: {} as any,
+    workspaceRootService: {
+      isBrowserModeActive: () => false,
+      getBrowserSiteContext: () => null,
+      hasActiveProjectRoot: () => true,
+    } as any,
+    workspaceDomainService: {} as any,
+    workspaceKernelRegistry: {
+      getOrCreate: async () => ({}) as any,
+      get: () => ({}) as any,
+      has: () => false,
+      getBridge: () => undefined,
+    } as any,
+    execution: {
+      executionId: 'execution-1',
+      awaitConfirmation: async (message: string) => {
+        calls.push(`confirm:${message}`)
+      },
+      awaitConfirmationDecision: async (message: string) => {
+        calls.push(`decision:${message}`)
+        return { approved: true, message: null }
+      },
+      awaitUserInput: async () => '',
+    } as any,
+    query: async () => '',
+  })
+
+  const first = await context.execution?.awaitConfirmationDecision(
+    'dangerous command',
+    undefined,
+    { approvalRisk: 'high', riskScope: 'command:dangerous' } as any
+  )
+  const second = await context.execution?.awaitConfirmationDecision(
+    'another dangerous command',
+    undefined,
+    { approvalRisk: 'high', riskScope: 'command:dangerous' } as any
+  )
+  await context.execution?.awaitConfirmation('same class dangerous command', undefined, {
+    approvalRisk: 'high',
+    riskScope: 'command:dangerous',
+  } as any)
+
+  assert.deepEqual(first, { approved: true, message: null })
+  assert.deepEqual(second, {
+    approved: true,
+    message: null,
+    autoApproved: true,
+  })
+  assert.deepEqual(calls, ['decision:dangerous command'])
+  assert.equal(tracker.getToolLayerTelemetryMetrics().confirmCardsPerSession, 1)
+})
+
+test('ToolContext does not let remembered risk scopes bypass manual confirmations', async () => {
+  const helper = createToolContextBuilder()
+  const tracker = new CodingSessionTracker(['general'])
+  const calls: string[] = []
+  const context = helper.buildToolContext({
+    abortController: new AbortController(),
+    config: {
+      grantedPermissions: [],
+      windowId: 1,
+      sessionId: 'session-1',
+      locale: 'zh-CN',
+    },
+    codingSession: tracker,
+    roleState: {
+      getAllowedToolNames: () => [],
+      getEnabledToolCategories: () => [],
+      getResolution: () =>
+        ({
+          id: 'solo-agent',
+          label: 'Single model agent',
+          description: '',
+          nextAllowedRoles: [],
+        }) as any,
+    },
+    memoryDomainService: {} as any,
+    knowledgeDomainService: {} as any,
+    disabledToolNames: [],
+    systemDomainService: {} as any,
+    workspaceRootService: {
+      isBrowserModeActive: () => false,
+      getBrowserSiteContext: () => null,
+      hasActiveProjectRoot: () => true,
+    } as any,
+    workspaceDomainService: {} as any,
+    workspaceKernelRegistry: {
+      getOrCreate: async () => ({}) as any,
+      get: () => ({}) as any,
+      has: () => false,
+      getBridge: () => undefined,
+    } as any,
+    execution: {
+      executionId: 'execution-1',
+      awaitConfirmation: async () => undefined,
+      awaitConfirmationDecision: async (message: string) => {
+        calls.push(message)
+        return { approved: true, message: null }
+      },
+      awaitUserInput: async () => '',
+    } as any,
+    query: async () => '',
+  })
+
+  await context.execution?.awaitConfirmationDecision('remember scope', undefined, {
+    approvalRisk: 'high',
+    riskScope: 'command:dangerous',
+  } as any)
+  const manual = await context.execution?.awaitConfirmationDecision('manual gate', undefined, {
+    approvalRisk: 'high',
+    requireManualApproval: true,
+    riskScope: 'command:dangerous',
+  } as any)
+
+  assert.deepEqual(manual, { approved: true, message: null })
+  assert.deepEqual(calls, ['remember scope', 'manual gate'])
+  assert.equal(tracker.getToolLayerTelemetryMetrics().confirmCardsPerSession, 2)
 })
 
 test('system runCommand defaults to the host execution sandbox cwd', async () => {
@@ -254,7 +467,6 @@ test('system runCommand defaults to the host execution sandbox cwd', async () =>
       windowId: 1,
       sessionId: 'session-1',
       locale: 'zh-CN',
-      permissionApprovalMode: 'low-risk',
     },
     codingSession: {
       getEnabledToolCategories: () => [],
@@ -339,7 +551,7 @@ test('ToolContext catalog-scope category listing exposes the full tool catalog',
           enabled: false,
           tools: [
             {
-              name: 'velaros_workspace_read',
+              name: 'ws_read',
               description: '读取工作区文件内容。',
               permissions: ['fs:read'],
               categoryId: 'workspace-inspect',
@@ -361,7 +573,6 @@ test('ToolContext catalog-scope category listing exposes the full tool catalog',
       windowId: 1,
       sessionId: 'session-1',
       locale: 'zh-CN',
-      permissionApprovalMode: 'low-risk',
     },
     codingSession: {
       getEnabledToolCategories: () => ['general'],
@@ -400,7 +611,7 @@ test('ToolContext catalog-scope category listing exposes the full tool catalog',
 
   assert.deepEqual(
     context.listToolCategories('catalog').flatMap((entry) => entry.tools.map((tool) => tool.name)),
-    ['velaros_workspace_read']
+    ['ws_read']
   )
   assert.deepEqual(calls, [])
 
@@ -440,7 +651,6 @@ test('ToolContext all-scope category listing is not narrowed by the current visi
       windowId: 1,
       sessionId: 'session-1',
       locale: 'zh-CN',
-      permissionApprovalMode: 'low-risk',
     },
     codingSession: {
       getEnabledToolCategories: () => ['general', 'workspace-inspect'],
@@ -539,7 +749,7 @@ test('low-risk mode does not auto-approve unclassified confirmation decisions', 
   })
 })
 
-test('workspace root admission is auto-approved without a global notice in full access mode', async () => {
+test('workspace root admission is auto-approved without depending on permission mode', async () => {
   const helper = createToolContextBuilder()
   const calls: string[] = []
   const context = helper.buildToolContext({
@@ -549,7 +759,6 @@ test('workspace root admission is auto-approved without a global notice in full 
       windowId: 1,
       sessionId: 'session-1',
       locale: 'zh-CN',
-      permissionApprovalMode: 'full-access',
     },
     codingSession: {
       getEnabledToolCategories: () => [],
@@ -593,7 +802,7 @@ test('workspace root admission is auto-approved without a global notice in full 
       executionId: 'execution-1',
       awaitConfirmation: async () => undefined,
       awaitConfirmationDecision: async () => {
-        throw new Error('full access should auto-approve workspace admission')
+        throw new Error('workspace admission should not require a confirmation card')
       },
       awaitUserInput: async () => '',
     } as any,
@@ -628,7 +837,6 @@ test('explicit cwd mutation enters the target workspace before running', async (
       windowId: 1,
       sessionId: 'session-1',
       locale: 'zh-CN',
-      permissionApprovalMode: 'low-risk',
     },
     codingSession: {
       getEnabledToolCategories: () => [],
@@ -705,7 +913,6 @@ test('explicit cwd mutation always grants workspace-scoped authorization', async
       windowId: 1,
       sessionId: 'session-1',
       locale: 'zh-CN',
-      permissionApprovalMode: 'low-risk',
     },
     codingSession: {
       getEnabledToolCategories: () => [],
@@ -781,7 +988,6 @@ test('workspace switch does not need a confirmation execution channel', async ()
       windowId: 1,
       sessionId: 'session-1',
       locale: 'zh-CN',
-      permissionApprovalMode: 'low-risk',
     },
     codingSession: {
       getEnabledToolCategories: () => [],
@@ -844,7 +1050,6 @@ test('sandbox execution root is treated as the active mutation workspace', async
       windowId: 1,
       sessionId: 'session-1',
       locale: 'zh-CN',
-      permissionApprovalMode: 'low-risk',
     },
     codingSession: {
       getEnabledToolCategories: () => [],
@@ -930,7 +1135,6 @@ test('workspace switch exits browser isolation even when the project root is alr
       windowId: 1,
       sessionId: 'session-1',
       locale: 'zh-CN',
-      permissionApprovalMode: 'low-risk',
     },
     codingSession: tracker,
     roleState: {
@@ -996,7 +1200,6 @@ test('workspace switch to an authorized existing root switches directly', async 
       windowId: 1,
       sessionId: 'session-1',
       locale: 'zh-CN',
-      permissionApprovalMode: 'full-access',
     },
     codingSession: {
       getEnabledToolCategories: () => [],
@@ -1061,7 +1264,6 @@ test('workspace switch to a new root is silently admitted and switches directly'
       windowId: 1,
       sessionId: 'session-1',
       locale: 'zh-CN',
-      permissionApprovalMode: 'low-risk',
     },
     codingSession: {
       getEnabledToolCategories: () => [],

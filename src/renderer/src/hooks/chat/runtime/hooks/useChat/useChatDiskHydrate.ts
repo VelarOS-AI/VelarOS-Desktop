@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 
 import type { ThinkingDepth } from '@velaros/core/types'
+
 import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
+import { hydrateDebugTraceStoreFromSessions } from '@hooks/debug/debugTraceSessionStore'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
 
 import {
@@ -10,7 +12,6 @@ import {
   loadStartupSessionFromDisk,
 } from '../../../state/session/chatSessionDiskIO'
 import { sortSessions } from '../../../state/session/chatSessionPersistence'
-import { hydrateDebugTraceStoreFromSessions } from '@hooks/debug/debugTraceSessionStore'
 
 interface UseChatDiskHydrateOptions {
   initiallyHydrated?: boolean
@@ -55,13 +56,9 @@ function selectMergedActiveSessionId(
   merged: ChatSession[],
   preferredActiveSessionId: string
 ): string {
-  if (merged.some((session) => session.id === preferredActiveSessionId)) {
-    return preferredActiveSessionId
-  }
+  if (merged.some((session) => session.id === preferredActiveSessionId)) return preferredActiveSessionId
 
-  if (merged.some((session) => session.id === prev.activeSessionId)) {
-    return prev.activeSessionId
-  }
+  if (merged.some((session) => session.id === prev.activeSessionId)) return prev.activeSessionId
 
   return merged[0]?.id ?? prev.activeSessionId
 }

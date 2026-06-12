@@ -35,19 +35,19 @@ export class ChatStreamProtocol {
   readonly failureRuntimeKinds = STREAM_FAILURE_RUNTIME_STATE_KINDS
   readonly allRuntimeKinds = ALL_STREAM_RUNTIME_STATE_KINDS
 
-  isTerminalRuntimeKind(kind: StreamStateKind): kind is TerminalStreamRuntimeStateKind {
+  public isTerminalRuntimeKind(kind: StreamStateKind): kind is TerminalStreamRuntimeStateKind {
     return (TERMINAL_STREAM_RUNTIME_STATE_KINDS as readonly string[]).includes(kind)
   }
 
-  isFailureRuntimeKind(kind: StreamStateKind): kind is StreamFailureRuntimeStateKind {
+  public isFailureRuntimeKind(kind: StreamStateKind): kind is StreamFailureRuntimeStateKind {
     return (STREAM_FAILURE_RUNTIME_STATE_KINDS as readonly string[]).includes(kind)
   }
 
-  isDonePayload(payload: StreamStatePayload): payload is StreamDonePayload {
+  public isDonePayload(payload: StreamStatePayload): payload is StreamDonePayload {
     return payload.kind === 'done'
   }
 
-  isTerminalEvent(event: ChatStreamEvent): boolean {
+  public isTerminalEvent(event: ChatStreamEvent): boolean {
     return (
       event.type === 'end' ||
       event.type === 'error' ||
@@ -55,21 +55,21 @@ export class ChatStreamProtocol {
     )
   }
 
-  isCloseMarkerEvent(event: ChatStreamEvent): boolean {
+  public isCloseMarkerEvent(event: ChatStreamEvent): boolean {
     return event.type === 'end'
   }
 
-  isFailureAgentEvent(event: AgentEvent): boolean {
+  public isFailureAgentEvent(event: AgentEvent): boolean {
     return event.type === 'runtime' && this.isFailureRuntimeKind(event.payload.kind)
   }
 
-  readTerminalKindFromAgent(event: AgentEvent): Nullable<TerminalStreamRuntimeStateKind> {
+  public readTerminalKindFromAgent(event: AgentEvent): Nullable<TerminalStreamRuntimeStateKind> {
     if (event.type !== 'runtime' || !this.isTerminalRuntimeKind(event.payload.kind)) return null
 
     return event.payload.kind
   }
 
-  resolveExecutionAction(kind: TerminalStreamRuntimeStateKind): TerminalRuntimeExecutionAction {
+  public resolveExecutionAction(kind: TerminalStreamRuntimeStateKind): TerminalRuntimeExecutionAction {
     switch (kind) {
       case 'done':
         return 'complete'
@@ -80,7 +80,7 @@ export class ChatStreamProtocol {
     }
   }
 
-  materializeRuntimeEvents(
+  public materializeRuntimeEvents(
     payload: StreamStatePayload,
     toSerializedError: (payload: StreamErrorPayload) => SerializedError
   ): ChatStreamEvent[] {
@@ -108,7 +108,7 @@ export class ChatStreamProtocol {
   }
 
   /** AgentEvent → IPC 输出 + 可观测性；StreamBridge 唯一入口。 */
-  bridgeAgentEvent(
+  public bridgeAgentEvent(
     event: AgentEvent,
     options: { toSerializedError: (payload: StreamErrorPayload) => SerializedError }
   ): AgentBridgeDispatch {
@@ -126,7 +126,7 @@ export class ChatStreamProtocol {
   }
 
   /** AgentEvent → IPC stream 输出。 */
-  mapAgentEvent(
+  public mapAgentEvent(
     event: AgentEvent,
     options: { toSerializedError: (payload: StreamErrorPayload) => SerializedError }
   ): AgentBridgeOutput[] {
@@ -197,11 +197,11 @@ export class ChatStreamProtocol {
     }
   }
 
-  mapExecutionDebug(payload: StreamDebugPayload): ChatStreamEvent[] {
+  public mapExecutionDebug(payload: StreamDebugPayload): ChatStreamEvent[] {
     return [{ type: 'debug', payload }]
   }
 
-  mapExecutionState(payload: StreamStatePayload): ChatStreamEvent[] {
+  public mapExecutionState(payload: StreamStatePayload): ChatStreamEvent[] {
     return [{ type: 'state', payload }]
   }
 

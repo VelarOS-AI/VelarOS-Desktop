@@ -2,13 +2,14 @@ import {
   AutoMemoryExtractionWindowTurnCount,
   shouldTriggerAutoMemoryExtractionWindow,
 } from '@velaros/core/memory/autoMemoryHeuristics'
-
 import type {
   ChatMessage,
   MemoryBackgroundJobFinishedEvent,
   MemoryCreateFromChatQaInput,
   MemorySaveCardBlock,
+  SessionLineageContext,
 } from '@velaros/core/types'
+
 import type { ChatSession, QueuedChatSubmission } from '@hooks/chat/runtime/models/chatTypes'
 
 export const PromptFeaturesEnabledEventName = 'velaros:prompt-features-enabled'
@@ -27,6 +28,41 @@ interface CompletedQaTurn {
   assistantMessage: ChatMessage
   question: string
   answer: string
+}
+
+export function buildSessionLineageContext(
+  session: ChatSession,
+  overrides: {
+    activeCheckpointId?: LooseOptional<string>
+    cutoffTimestamp?: LooseOptional<number>
+  } = {}
+): SessionLineageContext {
+  const branchById = new Map(session.branches.map((branch) => [branch.id, branch]))
+  const visibleBranchIds: string[] = []
+  const seen = new Set<string>()
+  let currentBranchId: Nullable<string> = session.activeBranchId
+
+  while (isNonBlankString(currentBranchId) && !seen.has(currentBranchId)) {
+    visibleBranchIds.push(currentBranchId)
+    seen.add(currentBranchId)
+    currentBranchId = branchById.get(currentBranchId)?.parentBranchId ?? null
+  }
+
+  const activeCheckpointId =
+    overrides.activeCheckpointId ?? session.checkpoints.activeCheckpointId ?? undefined
+  const activeCheckpoint = activeCheckpointId
+    ? session.checkpoints.checkpoints.find((checkpoint) => checkpoint.id === activeCheckpointId)
+    : null
+  const cutoffTimestamp =
+    overrides.cutoffTimestamp ?? activeCheckpoint?.cutoffTimestamp ?? undefined
+
+  return {
+    sessionId: session.id,
+    activeBranchId: session.activeBranchId,
+    visibleBranchIds,
+    activeCheckpointId,
+    cutoffTimestamp,
+  }
 }
 
 export interface LatestRunCompactionBoundary {
@@ -102,8 +138,6 @@ export function buildMemorySaveCardBlock(
 }
 
 export function buildAutoMemoryRequestPlan(session: ChatSession): Nullable<AutoMemoryRequestPlan> {
-  if (!session.autoMemoryEnabled) return null
-
   if (session.runtime.status !== 'completed' || session.isStreaming) return null
 
   const workspaceRoot = session.workspaceSourceRoot?.trim() ?? ''
@@ -157,6 +191,7 @@ export function buildAutoMemoryRequestPlan(session: ChatSession): Nullable<AutoM
       trigger: 'model',
       conversationMessageCount: session.messages.length,
       conversationTurnCount,
+      sessionLineage: buildSessionLineageContext(session),
     },
   }
 }

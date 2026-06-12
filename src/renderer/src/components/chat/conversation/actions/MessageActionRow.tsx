@@ -1,12 +1,13 @@
+import { type KeyboardEvent, memo, type ReactElement } from 'react'
+import { FolderOpenIcon, TerminalWindowIcon } from '@phosphor-icons/react'
+
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { getFilePresentationKind } from '@velaros/ui/utils/filePresentation'
-import { type KeyboardEvent, memo, type ReactElement } from 'react'
-import { FolderOpenIcon, TerminalWindowIcon } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils/style/style.utils'
 
 import type { ChatActionItem } from '@utils/chat/chatActionItems.utils'
+import { StyleUtils } from '@utils/style/style.utils'
 
 import styles from '@/styles/components/chat/conversation/actions/MessageActionRow.module.css'
 

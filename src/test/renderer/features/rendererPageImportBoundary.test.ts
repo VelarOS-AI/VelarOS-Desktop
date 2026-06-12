@@ -24,7 +24,7 @@ test('ChatPage keeps startup surfaces direct and browser/debug-only controls dyn
   assert.doesNotMatch(source, /from ['"]@\/features\/chat['"]/u)
   assert.doesNotMatch(source, /from ['"]@components\/chat\//u)
   assert.doesNotMatch(source, /from ['"]@\/components\/chat\//u)
-  assert.match(source, /from ['"]@\/features\/chat\/surfaces\/ChatBrowserWindowSurface['"]/u)
+  assert.match(source, /from ['"]@\/features\/chat\/surfaces\/ChatBrowserStageSurface['"]/u)
   assert.match(source, /from ['"]@\/features\/chat\/surfaces\/ChatSessionPaneSurface['"]/u)
   assert.match(source, /import\(['"]@components\/chat\/browser\/chrome\/BrowserElementPickerButton['"]\)/u)
   assert.match(source, /import\(['"]@components\/chat\/browser\/chrome\/BrowserSaveRecipeStepButton['"]\)/u)

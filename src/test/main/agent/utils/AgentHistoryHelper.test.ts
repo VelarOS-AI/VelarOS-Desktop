@@ -14,7 +14,6 @@ import {
   AgentLoopHistoryManager,
   buildInternalFollowUpContent,
 } from '@velaros/agent-runtime'
-
 import { serializeToolResultForModel } from '@velaros/core/utils/toolResultSerialization'
 
 const helper = new AgentHistoryHelper()
@@ -147,7 +146,7 @@ test('compactHistory aggressively compresses to the fixed recent conversation fl
 })
 
 test('compactHistory compresses two oversized conversations when usage exceeds 80%', () => {
-  const history = [
+  const history: ModelMessage[] = [
     ...createLargeUserTurn('turn-1', 120_000),
     { role: 'assistant', content: `turn-1-response ${'a'.repeat(120_000)}` },
     ...createLargeUserTurn('turn-2', 120_000),
@@ -173,7 +172,7 @@ test('compactHistory compresses two oversized conversations when usage exceeds 8
 })
 
 test('compactHistory folds a single oversized conversation into a summary when usage exceeds 80%', () => {
-  const history = [
+  const history: ModelMessage[] = [
     ...createLargeUserTurn('solo', 250_000),
     { role: 'assistant', content: `solo-response ${'a'.repeat(250_000)}` },
   ]
@@ -486,7 +485,7 @@ test('sanitizeHistory summarizes large legacy generated-file tool values', () =>
         {
           type: 'tool-call',
           toolCallId: 'tool-1',
-          toolName: 'velaros_workspace_apply_edit',
+          toolName: 'ws_apply_edit',
           input: {
             path: '/tmp/generated.md',
             content,
@@ -500,7 +499,7 @@ test('sanitizeHistory summarizes large legacy generated-file tool values', () =>
         {
           type: 'tool-result',
           toolCallId: 'tool-1',
-          toolName: 'velaros_workspace_apply_edit',
+          toolName: 'ws_apply_edit',
           output: {
             type: 'text',
             value: '{"path":"/tmp/generated.md"}',
@@ -976,7 +975,7 @@ test('sanitizeHistory prunes historical images while keeping the current turn im
   assert.equal(currentUser.content[1]?.image, currentImage)
 })
 
-test('sanitizeHistory rewrites stale velaros_workspace_read tool results when revision hints advance', () => {
+test('sanitizeHistory rewrites stale ws_read tool results when revision hints advance', () => {
   const readPayload = {
     snapshot: { path: 'src/x.ts', revision: 'rev_old', exists: true },
     content: 'export const x = 1',
@@ -988,7 +987,7 @@ test('sanitizeHistory rewrites stale velaros_workspace_read tool results when re
         {
           type: 'tool-call',
           toolCallId: 'call-read',
-          toolName: 'velaros_workspace_read',
+          toolName: 'ws_read',
           input: { paths: ['src/x.ts'], maxBytes: 500 },
         },
       ],
@@ -999,7 +998,7 @@ test('sanitizeHistory rewrites stale velaros_workspace_read tool results when re
         {
           type: 'tool-result',
           toolCallId: 'call-read',
-          toolName: 'velaros_workspace_read',
+          toolName: 'ws_read',
           output: {
             type: 'text',
             value: serializeToolResultForModel(readPayload),
@@ -1036,7 +1035,7 @@ test('sanitizeHistory redacts orchestrator discovery tool results without breaki
         {
           type: 'tool-call',
           toolCallId: 'call-read',
-          toolName: 'velaros_workspace_read',
+          toolName: 'ws_read',
           input: { paths: ['src/x.ts'], maxBytes: 500 },
         },
       ],
@@ -1047,7 +1046,7 @@ test('sanitizeHistory redacts orchestrator discovery tool results without breaki
         {
           type: 'tool-result',
           toolCallId: 'call-read',
-          toolName: 'velaros_workspace_read',
+          toolName: 'ws_read',
           output: {
             type: 'text',
             value: serializeToolResultForModel({

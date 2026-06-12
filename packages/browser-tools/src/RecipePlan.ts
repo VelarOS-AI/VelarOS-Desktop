@@ -1,3 +1,4 @@
+import { isPresent } from '@velaros/core'
 import type {
   BrowserPageNavigationOptions,
   BrowserPageScrollOptions,
@@ -6,7 +7,6 @@ import type {
   BrowserTargetActionOptions,
   BrowserWaitForSelectorOptions,
 } from '@velaros/core/types'
-import { isPresent } from '@velaros/core'
 
 const ExecutableRecipeStepKinds = new Set<BrowserRecipeSkeletonStep['kind']>([
   'click_action',
@@ -96,36 +96,30 @@ function buildTargetActionPlan(
   step: BrowserRecipeSkeletonStep,
   inputs: Record<string, string>
 ): BrowserRecipeStepPlan {
-  if (!step.target) {
-    return {
+  if (!step.target) return {
       step,
       status: 'skipped',
       operation: null,
       message: '缺少 target，已跳过。',
     }
-  }
 
   if (step.kind === 'fill_field') {
-    if (!step.input) {
-      return {
+    if (!step.input) return {
         step,
         status: 'skipped',
         operation: null,
         message: '缺少 input schema，已跳过。',
       }
-    }
 
     const inputName = step.input.name
     const hasInput = !Object.is(inputs[inputName], undefined)
-    if (!hasInput) {
-      return {
+    if (!hasInput) return {
         step,
         status: step.input.required ? 'missing_input' : 'skipped',
         operation: null,
         message: step.input.required ? `缺少必填输入：${inputName}` : `缺少可选输入：${inputName}`,
         inputName,
       }
-    }
 
     return {
       step,
@@ -164,28 +158,22 @@ function buildRecipeStepPlan(
 ): BrowserRecipeStepPlan {
   if (isPresent(step.condition)) {
     const resolved = step.condition.replace(/\{\{(\w+)\}\}/g, (_m, key) => inputs[key] ?? '')
-    if (!resolved.trim()) {
-      return {
+    if (!resolved.trim()) return {
         step,
         status: 'skipped',
         operation: null,
         message: `条件不满足（condition: ${step.condition}），已跳过。`,
       }
-    }
   }
 
-  if (!isExecutableRecipeStep(step)) {
-    return {
+  if (!isExecutableRecipeStep(step)) return {
       step,
       status: 'skipped',
       operation: null,
       message: '不可执行步骤，已跳过。',
     }
-  }
 
-  if (requiresRecipeStepTarget(step)) {
-    return buildTargetActionPlan(step, inputs)
-  }
+  if (requiresRecipeStepTarget(step)) return buildTargetActionPlan(step, inputs)
 
   switch (step.kind) {
     case 'review_page':
@@ -213,14 +201,12 @@ function buildRecipeStepPlan(
       }
     case 'navigate': {
       const action = step.navigationAction ?? (step.href?.trim() ? 'goto' : 'reload')
-      if (action === 'goto' && !step.href?.trim()) {
-        return {
+      if (action === 'goto' && !step.href?.trim()) return {
           step,
           status: 'skipped',
           operation: null,
           message: 'navigate(goto) 缺少 href，已跳过。',
         }
-      }
 
       return {
         step,
@@ -255,14 +241,12 @@ function buildRecipeStepPlan(
       }
     case 'wait_for_selector': {
       const selector = readRecipeStepSelector(step)
-      if (!selector) {
-        return {
+      if (!selector) return {
           step,
           status: 'skipped',
           operation: null,
           message: 'wait_for_selector 缺少 selector，已跳过。',
         }
-      }
 
       return {
         step,

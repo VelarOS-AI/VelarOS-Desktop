@@ -10,13 +10,14 @@ import assert from 'node:assert/strict'
 
 import { afterEach, beforeEach, test } from 'bun:test'
 
+import { Result } from '@velaros/core/result'
+import type { SystemOverview, WorkspaceRootEntry } from '@velaros/core/types'
+
 import {
   ensureSessionWorkspaceHydrated,
   persistSessionWorkspace,
   toPersistedSessionWorkspace,
 } from '../../../renderer/src/hooks/workspace/sessionWorkspacePersistence'
-import { Result } from '@velaros/core/result'
-import type { SystemOverview, WorkspaceRootEntry } from '@velaros/core/types'
 
 // ─── localStorage fake ───────────────────────────────────────────────────────
 // sessionWorkspacePersistence 通过 window.localStorage 读写持久化数据。

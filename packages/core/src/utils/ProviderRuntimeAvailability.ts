@@ -1,10 +1,10 @@
-import type { AgentProviderRuntimeConfig, ChatProviderId } from '../types'
 import {
   ChatProviderPresets,
   getChatProviderApiKeyEnv,
   getDefaultProviderRuntimeConfig,
   getModelProviderManifest,
 } from '../constants/chat'
+import type { AgentProviderRuntimeConfig, ChatProviderId } from '../types'
 
 export interface ProviderRuntimeAvailabilityOptions {
   env?: Record<string, string | undefined>
@@ -61,9 +61,7 @@ export function isProviderRuntimeConfigured(input: ProviderRuntimeConfiguredInpu
   const providerConfig =
     findProviderRuntimeConfig(providerRuntimeConfigs, runtimeConfig.provider) ?? runtimeConfig
   const preset = getModelProviderManifest(runtimeConfig.provider)
-  if (preset.adapterKind === 'custom-js') {
-    return hasText(providerConfig.adapter?.source ?? runtimeConfig.adapter?.source)
-  }
+  if (preset.adapterKind === 'custom-js') return hasText(providerConfig.adapter?.source ?? runtimeConfig.adapter?.source)
 
   if (preset.apiKeyOptional) return true
   if (hasText(apiKeyOverride)) return true

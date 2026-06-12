@@ -10,13 +10,14 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import type { ThinkingBlock } from '@velaros/core/types'
+
 import { createSession } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
-import { applyToolCallToSession } from '../../../renderer/src/hooks/chat/state/stream/chatStreamToolState'
 import {
   applyDeltaToSession,
   applyReasoningDeltaToSession,
 } from '../../../renderer/src/hooks/chat/state/stream/chatStreamTextState'
-import type { ThinkingBlock } from '@velaros/core/types'
+import { applyToolCallToSession } from '../../../renderer/src/hooks/chat/state/stream/chatStreamToolState'
 
 function getThinkingBlocks(session: ReturnType<typeof createSession>): ThinkingBlock[] {
   return session.messages

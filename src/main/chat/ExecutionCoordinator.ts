@@ -3,9 +3,6 @@ import type { BrowserWindow } from 'electron'
 
 import type { ChatMessageHelper } from '@velaros/agent-runtime'
 import { type AgentPermissionPolicy } from '@velaros/agent-runtime'
-import { resolveRunProfilePolicyForRuntime } from '@velaros/core/constants/runProfiles'
-import { resolveChatSendRequestOptions } from '@velaros/core/utils/resolveChatSendRequest'
-
 import { chatStreamProtocol } from '@velaros/core/chat-stream'
 import { AppError } from '@velaros/core/error'
 import type {
@@ -13,17 +10,14 @@ import type {
   ChatCompactContextResponse,
   ChatSendContextView,
   ChatSendRequest,
-  CodingOrchestratorMode,
   SerializedMessage,
 } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
 
-import { AgentSurfaceRegistry } from '../agent/AgentSurfaceProfile'
 import type { ConfigService } from '../config/Service'
 import { ExecutionEventBus } from '../execution/Events'
 import { type SoloExecutionService } from '../execution/Solo'
 import { embeddingChatProviderContext } from '../memory/EmbeddingChatProviderContext'
-import { resolveExecutionChatConfig } from '../model/ExecutionChatConfig'
 import { executionDvdStore } from '../storage/chat/ExecutionDvdStore'
 
 import {
@@ -31,6 +25,7 @@ import {
   type ContextViewSemanticSummarizeFn,
 } from './ContextViewCompactionService'
 import { type PureChatExecutionService } from './PureChatExecutionService'
+import { resolveChatRunPlan } from './RunPlan'
 import { ChatStreamBridge } from './StreamBridge'
 
 /**
@@ -40,7 +35,7 @@ import { ChatStreamBridge } from './StreamBridge'
  * ```
  * ChatService.handleSend
  *   → ChatExecutionCoordinator.run(window, request)
- *       → resolveExecutionChatConfig + surface + resolveChatSendRequestOptions
+ *       → resolveChatRunPlan
  *       → buildRequestModelMessages
  *       → ChatStreamBridge + ExecutionEventBus → SoloExecutionService.run
  * ```
@@ -98,30 +93,18 @@ class ChatExecutionCoordinator {
     })
 
     try {
-      const chatConfig = this.configService.chatConfig
-      const systemConfig = this.configService.systemConfig
-      const effectiveChatConfig = resolveExecutionChatConfig(chatConfig, systemConfig, {
-        provider: request.provider,
-        model: request.model,
+      const runPlan = resolveChatRunPlan({
+        request,
+        chatConfig: this.configService.chatConfig,
+        systemConfig: this.configService.systemConfig,
       })
-      const surfaceProfile = AgentSurfaceRegistry.resolve({
-        agentSurfaceId: request.agentSurfaceId,
-        developerContext: request.developerContext,
-      })
-      const resolved = resolveChatSendRequestOptions(request)
-      const runProfilePolicy = resolveRunProfilePolicyForRuntime({
-        requested: resolved.runProfile,
-        model: effectiveChatConfig.model,
-      })
-      const requestedOrchestratorMode: CodingOrchestratorMode =
-        resolved.requestedOrchestratorMode === 'on' ||
-        runProfilePolicy.defaults.orchestratorMode === 'on'
-          ? 'on'
-          : 'off'
-      const orchestratorMode: CodingOrchestratorMode =
-        requestedOrchestratorMode === 'on' && surfaceProfile.modelPolicy.allowOrchestratorMode
-          ? 'on'
-          : 'off'
+      const {
+        chatConfig: effectiveChatConfig,
+        surfaceProfile,
+        requestOptions: resolved,
+        runProfilePolicy,
+        orchestratorMode,
+      } = runPlan
 
       const modelMessages = this.buildRequestModelMessages(request)
       const canUsePureChat =
@@ -173,17 +156,18 @@ class ChatExecutionCoordinator {
           windowId: window.id,
           promptFeatures: resolved.promptFeatures,
           workspaceSandboxEnabled: resolved.workspaceSandboxEnabled,
-          webSearchEnabled: resolved.webSearchEnabled,
           goalMode: resolved.goalMode,
+          space: resolved.space,
           orchestratorMode,
           thinkingDepth: runProfilePolicy.defaults.thinkingDepth,
-          autoMemoryEnabled: request.autoMemoryEnabled ?? true,
-          permissionApprovalMode: resolved.permissionApprovalMode,
+          autoMemoryEnabled: resolved.autoMemoryEnabled,
+          sessionLineage: request.sessionLineage,
           selectedSkillIds: request.selectedSkillIds,
           browserControlMode: resolved.browserControlMode,
           toolSurfaceProfile: runProfilePolicy.defaults.toolSurfaceProfile,
           runProfile: resolved.runProfile,
           agentSurfaceId: surfaceProfile.id,
+          surfaceProfile,
           developerContext: toNullable(request.developerContext),
           grantedPermissions: this.permissionPolicy.resolveGrantedPermissions(),
         },
@@ -218,7 +202,8 @@ class ChatExecutionCoordinator {
 
   private buildRequestModelMessages(request: ChatSendRequest): ModelMessage[] {
     const contextView = request.modelContextView
-    if (!this.isUsableContextView(contextView, request.messages)) return this.messageHelper.toModelMessages(request.messages)
+    if (!this.isUsableContextView(contextView, request.messages))
+      return this.messageHelper.toModelMessages(request.messages)
 
     const contextViewMessages = this.normalizeContextViewMessages(contextView.messages)
     if (!contextViewMessages) {
@@ -248,10 +233,11 @@ class ChatExecutionCoordinator {
       contextView.coveredMessageCount <= messages.length
     if (!hasValidShape) return false
 
-    if (contextView.coveredMessageCount === 0) {
-      return !isPresent(contextView.sourceLastMessageId) &&
+    if (contextView.coveredMessageCount === 0)
+      return (
+        !isPresent(contextView.sourceLastMessageId) &&
         !isPresent(contextView.sourceLastMessageTimestamp)
-    }
+      )
 
     const boundaryMessage = messages[contextView.coveredMessageCount - 1]
     return (
@@ -273,12 +259,8 @@ class ChatExecutionCoordinator {
     if (!isObject(message)) return false
     const record = message as Record<string, unknown>
     const role = record.role
-    if (
-      role !== 'system' &&
-      role !== 'user' &&
-      role !== 'assistant' &&
-      role !== 'tool'
-    ) return false
+    if (role !== 'system' && role !== 'user' && role !== 'assistant' && role !== 'tool')
+      return false
 
     return this.isModelMessageContent(record.content)
   }
@@ -287,21 +269,21 @@ class ChatExecutionCoordinator {
     if (isString(content)) return true
     if (!isArray(content) || content.isEmpty) return false
 
-    return content.every((part) => isObject(part) && isString((part as Record<string, unknown>).type))
+    return content.every(
+      (part) => isObject(part) && isString((part as Record<string, unknown>).type)
+    )
   }
 }
 
 function resolveExecutionDvdTriggerMessage(request: ChatSendRequest): Nullable<SerializedMessage> {
   for (let index = request.messages.length - 1; index >= 0; index -= 1) {
     const message = request.messages[index]
-    if (message?.role === 'user' && isString(message.messageId) && !message.messageId.isBlank) return message
+    if (message?.role === 'user' && isString(message.messageId) && !message.messageId.isBlank)
+      return message
   }
 
   return null
 }
 
-export {
-  ChatExecutionCoordinator,
-  resolveExecutionDvdTriggerMessage,
-}
+export { ChatExecutionCoordinator, resolveExecutionDvdTriggerMessage }
 export type { ContextViewSemanticSummarizeFn } from './ContextViewCompactionService'

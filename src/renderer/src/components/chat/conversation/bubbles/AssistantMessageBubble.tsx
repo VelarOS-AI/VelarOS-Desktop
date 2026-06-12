@@ -4,9 +4,11 @@ import type {
   ChatMessage,
   ChatProviderId,
   ContentBlock,
+  SessionLineageContext,
   UserActionCardResult,
   WorkspaceRootEntry,
 } from '@velaros/core/types'
+
 import { MessageActionList } from '@components/chat/conversation/actions/MessageActionList'
 import { AssistantMessageFooter } from '@components/chat/conversation/bubbles/AssistantMessageFooter'
 import { AssistantMessageSegments } from '@components/chat/conversation/bubbles/AssistantMessageSegments'
@@ -26,11 +28,11 @@ import {
   BrowserScreenshotGroup,
   hasVisibleBrowserScreenshots,
 } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
+import { useChatMessageActionViewModel } from '@hooks/chat/messages/useChatMessageActionViewModel'
 import type {
   ChatMessageRunMarker,
   ChatTurnContextSnapshot,
 } from '@hooks/chat/runtime/models/chatTypes'
-import { useChatMessageActionViewModel } from '@hooks/chat/messages/useChatMessageActionViewModel'
 import type {
   ChatInlineNoticeMeta,
   ChatInlineNoticeRuntimeSource,
@@ -80,6 +82,7 @@ export function AssistantMessageBubble({
   browserScreenshotDisplayMode = 'original',
   message,
   sessionId,
+  sessionLineage,
   questionMessage = null,
   isStreaming = false,
   runMarker = null,
@@ -96,6 +99,7 @@ export function AssistantMessageBubble({
   goalCompletionSummary = null,
   onOpenBrowserLink,
   onOpenFileChange,
+  onOpenWorkspacePath,
   onReviewFileChanges,
   onCreateBranch,
   activeUserActionCardIds,
@@ -105,6 +109,7 @@ export function AssistantMessageBubble({
   browserScreenshotDisplayMode?: BrowserScreenshotDisplayMode
   message: ChatMessage
   sessionId: string
+  sessionLineage?: LooseOptional<SessionLineageContext>
   questionMessage?: LooseOptional<ChatMessage>
   isStreaming?: boolean
   runMarker?: LooseOptional<ChatMessageRunMarker>
@@ -124,6 +129,7 @@ export function AssistantMessageBubble({
   goalCompletionSummary?: LooseOptional<GoalCompletionActivitySummary>
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
+  onOpenWorkspacePath?: (path: string) => void | Promise<void>
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
   onCreateBranch?: (name: string) => void | Promise<void>
   activeUserActionCardIds?: readonly string[]
@@ -175,6 +181,7 @@ export function AssistantMessageBubble({
   } = useChatMessageActionViewModel({
     activeWorkspaceRoot,
     message,
+    onOpenWorkspacePath,
     sessionId,
     workspaceRoots,
   })
@@ -282,6 +289,7 @@ export function AssistantMessageBubble({
           <AssistantMessageFooter
             message={message}
             sessionId={sessionId}
+            sessionLineage={sessionLineage}
             questionMessage={questionMessage}
             questionText={questionText}
             answerText={copyText}

@@ -18,6 +18,7 @@ import type { AgentRoleResolution } from './RoleTypes'
 
 interface SubAgentOptionsLike {
   toolCategories?: ToolCategoryId[]
+  allowedTools?: string[]
   identity?: string
   context?: string
   roleId?: AgentRoleId
@@ -39,6 +40,7 @@ interface ResolveSubAgentDelegationArgs {
 
 interface ResolveSubAgentToolScopeArgs {
   delegation: AgentDelegationContract
+  authorizedToolNames?: readonly string[]
   roleResolution: Pick<AgentRoleResolution, 'allowedTools' | 'enabledToolCategories' | 'label'>
   getToolNamesForCategories: (categories: ToolCategoryId[]) => string[]
   getAllowedSubAgentTools: (tools?: string[]) => string[]
@@ -157,16 +159,23 @@ function buildSubAgentInstruction(contract: AgentDelegationContract): string {
 /** 根据委派合约和目标角色收窄子 Agent 的工具及类别边界。 */
 function resolveSubAgentToolScope(args: ResolveSubAgentToolScopeArgs): SubAgentToolScope {
   const hasExplicitAuthorizedCategories = !args.delegation.authorizedToolCategories.isEmpty
+  const authorizedToolNames = [
+    ...new Set((args.authorizedToolNames ?? []).map((toolName) => toolName.trim()).filter(Boolean)),
+  ]
+  const hasExplicitAuthorizedTools = !authorizedToolNames.isEmpty
   const authorizedToolCategories = args.delegation.authorizedToolCategories.filter(
     (categoryId) => !isBlockedSubAgentToolCategory(categoryId)
   )
-  const baseAllowedTools = hasExplicitAuthorizedCategories
-    ? args.getAllowedSubAgentTools(args.getToolNamesForCategories(authorizedToolCategories))
-    : args.getAllowedSubAgentTools([...args.roleResolution.allowedTools])
+  const baseAllowedTools = hasExplicitAuthorizedTools
+    ? args.getAllowedSubAgentTools(authorizedToolNames)
+    : hasExplicitAuthorizedCategories
+      ? args.getAllowedSubAgentTools(args.getToolNamesForCategories(authorizedToolCategories))
+      : args.getAllowedSubAgentTools([...args.roleResolution.allowedTools])
 
   const allowedTools = baseAllowedTools.filter((toolName) => {
     const categoryId = args.getToolCategoryId(toolName)
     if (categoryId && isBlockedSubAgentToolCategory(categoryId)) return false
+    if (hasExplicitAuthorizedTools) return true
     return (
       args.roleResolution.allowedTools.includes(toolName) ||
       ResidentControlToolNames.includes(toolName as (typeof ResidentControlToolNames)[number])
@@ -179,11 +188,22 @@ function resolveSubAgentToolScope(args: ResolveSubAgentToolScopeArgs): SubAgentT
     )
   }
 
-  const allowedCategories = args.roleResolution.enabledToolCategories.filter(
-    (categoryId) =>
-      !isBlockedSubAgentToolCategory(categoryId) &&
-      allowedTools.some((toolName) => args.getToolCategoryId(toolName) === categoryId)
-  )
+  const allowedCategories = hasExplicitAuthorizedTools
+    ? [
+        ...new Set(
+          [
+            ...authorizedToolCategories,
+            ...allowedTools
+              .map((toolName) => args.getToolCategoryId(toolName))
+              .filter((categoryId): categoryId is ToolCategoryId => !!categoryId),
+          ].filter((categoryId) => !isBlockedSubAgentToolCategory(categoryId))
+        ),
+      ]
+    : args.roleResolution.enabledToolCategories.filter(
+        (categoryId) =>
+          !isBlockedSubAgentToolCategory(categoryId) &&
+          allowedTools.some((toolName) => args.getToolCategoryId(toolName) === categoryId)
+      )
 
   return { allowedTools, allowedCategories }
 }

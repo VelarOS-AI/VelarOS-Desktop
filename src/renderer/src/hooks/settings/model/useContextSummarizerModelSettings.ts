@@ -1,14 +1,16 @@
-import { type SelectOption } from '@velaros/ui/primitives/forms/Select'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { ChatProviderPresets } from '@velaros/core/constants/chat'
 import type { ContextSummarizerProviderTarget } from '@velaros/core/types'
+import { type SelectOption } from '@velaros/ui/primitives/forms/Select'
+
 import type { ContextSummarizerModelSettingsCardProps } from '@components/business/model'
-import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { useRendererPreferences, useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useI18n } from '@/i18n'
 
 export function useContextSummarizerModelSettings(): ContextSummarizerModelSettingsCardProps {
   const { t } = useI18n()
+  const { debugFeaturesEnabled } = useRendererPreferences()
   const { contextSummarizer, setContextSummarizerConfig } = useSystemConfig().modelProvider
   const [modelDraft, setModelDraft] = useState(contextSummarizer.model)
 
@@ -22,12 +24,15 @@ export function useContextSummarizerModelSettings(): ContextSummarizerModelSetti
         label: t('settings.providerFollowChatAuto'),
         description: t('settings.providerFollowChatAutoHint'),
       },
-      ...ChatProviderPresets.map((preset) => ({
+      ...ChatProviderPresets.filter(
+        (preset) =>
+          !preset.debugOnly || debugFeaturesEnabled || preset.id === contextSummarizer.provider
+      ).map((preset) => ({
         value: preset.id,
         label: preset.label,
         description: preset.description,
       })),
-    ], [t])
+    ], [contextSummarizer.provider, debugFeaturesEnabled, t])
 
   const optionValueSet = useMemo(
     () => new Set(providerOptions.map((opt) => opt.value)),

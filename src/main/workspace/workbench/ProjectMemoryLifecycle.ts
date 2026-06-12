@@ -4,9 +4,6 @@ import { realpath, stat } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 
 import { AgentMemoryHelper } from '@velaros/agent-runtime'
-import { readStringScalar } from '@velaros/core/utils/unknownJsonRecord'
-import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
-
 import { MemoryKinds } from '@velaros/core/constants/storage'
 import type {
   JsonObject,
@@ -20,6 +17,8 @@ import type {
   WorkbenchProjectAiIndexPhase,
   WorkbenchProjectAiIndexStatus,
 } from '@velaros/core/types'
+import { readStringScalar } from '@velaros/core/utils/unknownJsonRecord'
+import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
 
 import type { CodeIntelligenceService } from '../../codeIntelligence/Service'
 import type { ConfigService } from '../../config/Service'

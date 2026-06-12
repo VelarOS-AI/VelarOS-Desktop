@@ -1,7 +1,8 @@
-import { ActionCardIconButton } from '@velaros/ui/product/layout/ActionCard'
 import { type MouseEvent, type ReactElement } from 'react'
 import { GearIcon } from '@phosphor-icons/react'
 import { useNavigate } from 'react-router-dom'
+
+import { ActionCardIconButton } from '@velaros/ui/product/layout/ActionCard'
 
 export interface PermissionsSettingsActionButtonProps {
   label: string

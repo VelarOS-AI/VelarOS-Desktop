@@ -4,12 +4,12 @@
  * summary: 渲染层 · 功能：验证语言服务补全映射与 openFiles 请求构建。
  * area: renderer
  */
+import '@shared/extensions'
+
 import assert from 'node:assert/strict'
 
-import { test } from 'bun:test'
 import { EditorState } from '@codemirror/state'
-
-import '@shared/extensions'
+import { test } from 'bun:test'
 
 import {
   applyWorkbenchLanguageServiceEditsToContent,
@@ -34,6 +34,7 @@ test('buildWorkbenchLanguageServiceOpenFiles only includes dirty open tabs', () 
         path: 'src/a.ts',
         content: 'const a = 1',
         file: {
+          projectRoot: '/project',
           path: 'src/a.ts',
           content: 'const a = 0',
           size: 10,
@@ -46,6 +47,7 @@ test('buildWorkbenchLanguageServiceOpenFiles only includes dirty open tabs', () 
         path: 'src/b.ts',
         content: 'const b = 1',
         file: {
+          projectRoot: '/project',
           path: 'src/b.ts',
           content: 'const b = 1',
           size: 10,
@@ -126,6 +128,7 @@ test('buildWorkbenchLanguageServiceRequestBase includes open files in IPC payloa
           path: 'src/other.ts',
           content: 'export const other = 2',
           file: {
+            projectRoot: '/project',
             path: 'src/other.ts',
             content: 'export const other = 1',
             size: 10,

@@ -296,7 +296,7 @@ const fooToolSpecs: AgentToolSpec[] = [
     name: wsTool.read,
     description: toolDescription({
       description: '读取文件。',
-      examples: ['错误示例：velaros_workspace_read({ path: "src/app.ts" })。'],
+      examples: ['错误示例：ws_read({ path: "src/app.ts" })。'],
     }),
     schema: z.object({ id: idSchema }),
     execute: async () => ({}),

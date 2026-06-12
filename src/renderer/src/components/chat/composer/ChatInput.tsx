@@ -7,26 +7,17 @@ import React, {
   useState,
 } from 'react'
 
-import { Text } from '@velaros/ui/primitives/display/Text'
-import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
-import { Inline } from '@velaros/ui/primitives/layout/Inline'
-import { Stack } from '@velaros/ui/primitives/layout/Stack'
-import { ImagePreviewDialog } from '@velaros/ui/primitives/overlays/ImagePreviewDialog'
-
 import type {
-  BrowserControlMode,
   BrowserElementSelection,
   ChatPromptFeatureId,
   CodingOrchestratorMode,
-  RunProfileSelectionId,
-  SessionPermissionApprovalMode,
 } from '@velaros/core/types'
-import { DefaultSessionWebSearchEnabled } from '@velaros/core/constants/config'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
+import { Stack } from '@velaros/ui/primitives/layout/Stack'
+import { ImagePreviewDialog } from '@velaros/ui/primitives/overlays/ImagePreviewDialog'
+
 import { buildChatInputComposerAddMenuProps } from '@hooks/chat/composer/buildChatInputComposerAddMenuProps'
-import {
-  resolveCanUseExperimentalFeatures,
-  resolveComposerRunProfileDefaults,
-} from '@hooks/chat/composer/runProfileComposerDefaults'
 import {
   type ChatInputVoiceInsertBridge,
   useChatInputDraftActions,
@@ -54,7 +45,9 @@ import {
 } from '@utils/chat/chatComposerLimits'
 import { StyleUtils } from '@utils/style/style.utils'
 
-import { focusComposerTextareaNextFrame } from './chatInputComposerFocus.utils'
+import { ChatInputActionRow } from './ChatInputActionRow'
+import { ChatInputCore } from './ChatInputCore'
+import { ChatInputFunctionBar } from './ChatInputFunctionBar'
 import {
   resolveChatInputInteractionState,
   resolveChatInputPrimaryActionState,
@@ -69,7 +62,6 @@ import type {
   ChatInputSkillOption,
 } from './chatInputTypes'
 import { formatChatInputFileSize, hasDraggedFiles } from './chatInputUtils'
-import { ComposerActiveChipsBar } from './ComposerActiveChipsBar'
 import { ComposerDropOverlay } from './ComposerDropOverlay'
 import { ComposerFilePreview } from './ComposerFilePreview'
 import { ComposerToolbarLeading } from './ComposerToolbarLeading'
@@ -111,38 +103,21 @@ export interface ChatInputOrchestratorControl {
 }
 
 export interface ChatInputExecutionControl {
-  autoMemoryEnabled?: boolean
   goalMode?: boolean
-  pureChatMode?: boolean
-  webSearchEnabled?: boolean
-  workspaceSandboxEnabled?: boolean
-  permissionApprovalMode?: SessionPermissionApprovalMode
-  onPermissionApprovalModeChange?: (mode: SessionPermissionApprovalMode) => void
-  onAutoMemoryEnabledChange?: (enabled: boolean) => void
   onGoalModeChange?: (enabled: boolean) => void
-  onPureChatModeChange?: (enabled: boolean) => void
-  onWebSearchEnabledChange?: (enabled: boolean) => void
-  onWorkspaceSandboxEnabledChange?: (enabled: boolean) => void
 }
 
 export interface ChatInputFeaturesControl {
-  browserControlMode?: BrowserControlMode
   browserElementSelections?: BrowserElementSelection[]
   lockedPromptFeatures?: ChatPromptFeatureId[]
   promptFeatures?: ChatPromptFeatureId[]
   onRemoveBrowserElementSelection?: (id: string) => void
   onPromptFeaturesChange?: (features: ChatPromptFeatureId[]) => void
-  onBrowserControlModeChange?: (mode: BrowserControlMode) => void
   availableSkills?: ChatInputSkillOption[]
   selectedSkillIds?: string[]
   onSelectedSkillIdsChange?: (skillIds: string[]) => void
   manualTestPrompts?: ChatInputManualTestPromptOption[]
   quickPrompts?: ChatInputManualTestPromptOption[]
-}
-
-export interface ChatInputRunProfileControl {
-  runProfile: RunProfileSelectionId
-  onRunProfileChange: (profile: RunProfileSelectionId) => void
 }
 
 export interface ChatInputChromeControl {
@@ -165,7 +140,6 @@ export interface ChatInputControl {
   queue?: ChatInputQueueControl
   execution?: ChatInputExecutionControl
   orchestrator?: ChatInputOrchestratorControl
-  runProfile?: ChatInputRunProfileControl
   features?: ChatInputFeaturesControl
   chrome?: ChatInputChromeControl
   streaming?: ChatInputStreamingControl
@@ -248,43 +222,22 @@ export function ChatInput({
   } = control.queue ?? {}
   const {
     orchestratorMode = 'off',
-    canUseExperimentalFeatures = false,
     canUseOrchestrator = false,
     onOrchestratorModeChange,
   } = control.orchestrator ?? {}
-  const {
-    autoMemoryEnabled = true,
-    goalMode = false,
-    pureChatMode = false,
-    webSearchEnabled = DefaultSessionWebSearchEnabled,
-    workspaceSandboxEnabled = false,
-    permissionApprovalMode = 'low-risk',
-    onPermissionApprovalModeChange,
-    onAutoMemoryEnabledChange,
-    onGoalModeChange,
-    onPureChatModeChange,
-    onWebSearchEnabledChange,
-    onWorkspaceSandboxEnabledChange,
-  } = control.execution ?? {}
-  const {
-    runProfile = 'auto',
-    onRunProfileChange,
-  } = control.runProfile ?? {}
-  const effectiveCanUseExperimentalFeatures = canUseExperimentalFeatures
-  const effectiveCanUseOrchestrator = canUseOrchestrator
+  const executionControl = control.execution
+  const goalMode = executionControl?.goalMode ?? false
+  const onGoalModeChange = executionControl?.onGoalModeChange
   // 按「数据 vs 回调」拆成两组取用：features 域字段较多，混取会把状态与动作摊平成一大坨局部变量。
   const {
-    browserControlMode = 'code-first',
     browserElementSelections = EmptyBrowserElementSelections,
     lockedPromptFeatures = EmptyPromptFeatures,
     promptFeatures = EmptyPromptFeatures,
     availableSkills = EmptyAvailableSkills,
     selectedSkillIds = EmptySelectedSkillIds,
-    manualTestPrompts = EmptyManualTestPrompts,
     quickPrompts = EmptyManualTestPrompts,
   } = control.features ?? {}
   const {
-    onBrowserControlModeChange,
     onRemoveBrowserElementSelection,
     onPromptFeaturesChange,
     onSelectedSkillIdsChange,
@@ -316,8 +269,6 @@ export function ChatInput({
   const {
     composerMenuOpen,
     composerSubmenuId,
-    composerOfficeDetailOpen,
-    setComposerOfficeDetailOpen,
     setComposerMenuOpenState,
     closeComposerSubmenus,
     handleComposerActiveSubmenuChange,
@@ -439,7 +390,6 @@ export function ChatInput({
   const {
     selectedPromptFeatures,
     activePluginOptions,
-    hasOfficeFeatureSelected,
     updatePromptFeature,
     updatePromptFeatureGroup,
   } = useComposerPromptFeatures({
@@ -462,12 +412,11 @@ export function ChatInput({
     selectedSkillIds,
     onSelectedSkillIdsChange,
   })
-  const { isOrchestratorModeActive, updateOrchestratorMode, hasOrchestratorControl } =
-    useComposerOrchestratorMode({
-      orchestratorMode,
-      canUseOrchestrator: effectiveCanUseOrchestrator,
-      onOrchestratorModeChange,
-    })
+  const { isOrchestratorModeActive, updateOrchestratorMode } = useComposerOrchestratorMode({
+    orchestratorMode,
+    canUseOrchestrator,
+    onOrchestratorModeChange,
+  })
 
   const {
     voiceBaseValueRef,
@@ -501,48 +450,19 @@ export function ChatInput({
   const handleClearPlanMode = useCallback((): void => {
     updatePromptFeature('plan', false)
   }, [updatePromptFeature])
-  const handleClearWorkspaceSandbox = useCallback((): void => {
-    onWorkspaceSandboxEnabledChange?.(false)
-  }, [onWorkspaceSandboxEnabledChange])
+  const handlePlanModeChange = useCallback(
+    (enabled: boolean): void => {
+      updatePromptFeature('plan', enabled)
+    },
+    [updatePromptFeature]
+  )
   const handleClearGoalMode = useCallback((): void => {
     onGoalModeChange?.(false)
   }, [onGoalModeChange])
-  const handleTogglePureChatMode = useCallback((): void => {
-    onPureChatModeChange?.(!pureChatMode)
-  }, [onPureChatModeChange, pureChatMode])
-  const handleEnableAutoMemory = useCallback((): void => {
-    onAutoMemoryEnabledChange?.(true)
-  }, [onAutoMemoryEnabledChange])
-  const handleClearWebSearch = useCallback((): void => {
-    onWebSearchEnabledChange?.(false)
-  }, [onWebSearchEnabledChange])
-  const handleResetPermissionToLowRisk = useCallback((): void => {
-    onPermissionApprovalModeChange?.('low-risk')
-  }, [onPermissionApprovalModeChange])
-  const handleClearRunProfile = useCallback((): void => {
-    onRunProfileChange?.('auto')
-  }, [onRunProfileChange])
-  const handleResetBrowserControlMode = useCallback((): void => {
-    onBrowserControlModeChange?.('code-first')
-  }, [onBrowserControlModeChange])
-
-  function handleTogglePluginFeature(feature: ChatPromptFeatureId): void {
-    updatePromptFeature(feature, !selectedPromptFeatures.has(feature))
-    setComposerMenuOpenState(false)
-    focusComposerTextareaNextFrame(textareaRef, timers)
-  }
 
   const canShowComposerMenu =
     !!onFilesChange ||
-    !!onPromptFeaturesChange ||
-    hasOrchestratorControl ||
-    !!onPermissionApprovalModeChange ||
-    !!onAutoMemoryEnabledChange ||
-    !!onGoalModeChange ||
-    !!onRunProfileChange ||
-    !!onBrowserControlModeChange ||
     (!!onSelectedSkillIdsChange && !!availableSkills.length) ||
-    !!manualTestPrompts.length ||
     !!quickPrompts.length
   const showVoiceInput = !hideSubmit
   const voiceInputSupported = !!speechRecognitionConstructor
@@ -737,14 +657,7 @@ export function ChatInput({
     [imagePreviewUrls, imageSourceFiles]
   )
 
-  const composerAddMenuDisabled = composerDisabled || pureChatMode
-
-  useEffect(() => {
-    if (!pureChatMode) return
-
-    setComposerMenuOpenState(false)
-    closeComposerSubmenus()
-  }, [pureChatMode, closeComposerSubmenus])
+  const composerAddMenuDisabled = composerDisabled
 
   const composerAddMenuChromeInput = {
     disabled: composerAddMenuDisabled,
@@ -761,83 +674,18 @@ export function ChatInput({
     onSelectFilesClick: handleSelectFiles,
     canAttachFiles: !!onFilesChange,
   }
-  const composerAddMenuExecutionInput = {
-    hasAutoMemoryControl: !!onAutoMemoryEnabledChange,
-    hasGoalModeControl: !!onGoalModeChange,
-    hasWebSearchControl: !!onWebSearchEnabledChange,
-    hasWorkspaceSandboxControl: !!onWorkspaceSandboxEnabledChange,
-    hasPermissionControl: !!onPermissionApprovalModeChange,
-    autoMemoryEnabled,
-    goalMode,
-    webSearchEnabled,
-    workspaceSandboxEnabled,
-    permissionApprovalMode,
-    updateAutoMemoryEnabled: (enabled: boolean) => {
-      onAutoMemoryEnabledChange?.(enabled)
-    },
-    updateGoalMode: (enabled: boolean) => {
-      onGoalModeChange?.(enabled)
-    },
-    updateWebSearchEnabled: (enabled: boolean) => {
-      onWebSearchEnabledChange?.(enabled)
-    },
-    updateWorkspaceSandboxEnabled: (enabled: boolean) => {
-      onWorkspaceSandboxEnabledChange?.(enabled)
-    },
-    updatePermissionApprovalMode: (mode: SessionPermissionApprovalMode) => {
-      onPermissionApprovalModeChange?.(mode)
-    },
-  }
-  const composerAddMenuRunProfileInput = {
-    canChooseRunProfile: !!onRunProfileChange,
-    runProfile,
-    updateRunProfile: (profile: RunProfileSelectionId) => {
-      onRunProfileChange?.(profile)
-      const runProfileDefaults = resolveComposerRunProfileDefaults({
-        profile,
-        canUseExperimentalFeatures: resolveCanUseExperimentalFeatures(profile),
-      })
-      if (!runProfileDefaults) return
-
-      onOrchestratorModeChange?.(runProfileDefaults.orchestratorMode)
-    },
-  }
-  const composerAddMenuOrchestratorInput = {
-    hasOrchestratorControl,
-    canUseExperimentalFeatures: effectiveCanUseExperimentalFeatures,
-    canUseOrchestrator: effectiveCanUseOrchestrator,
-    isOrchestratorModeActive,
-    updateOrchestratorMode,
-  }
   const composerAddMenuFeatureInput = {
-    composerOfficeDetailOpen,
-    setComposerOfficeDetailOpen,
-    canTogglePromptFeatures: !!onPromptFeaturesChange,
     canToggleSkills: !!onSelectedSkillIdsChange && !availableSkills.isEmpty,
-    manualTestPrompts,
     quickPrompts,
-    browserControlMode,
-    selectedPromptFeatures,
-    hasOfficeFeatureSelected,
     availableSkills,
     selectedSkillIdSet,
-    updatePromptFeature,
-    updatePromptFeatureGroup,
-    updateBrowserControlMode: (mode: BrowserControlMode) => {
-      onBrowserControlModeChange?.(mode)
-    },
     updateSelectedSkill,
-    handleTogglePluginFeature,
-    handleSelectManualTestPrompt,
     handleSelectQuickPrompt: handleSelectManualTestPrompt,
   }
   const composerAddMenuProps = buildChatInputComposerAddMenuProps(canShowComposerMenu, {
     ...composerAddMenuChromeInput,
     ...composerAddMenuNavigationInput,
     ...composerAddMenuAttachmentInput,
-    ...composerAddMenuExecutionInput,
-    ...composerAddMenuRunProfileInput,
-    ...composerAddMenuOrchestratorInput,
     ...composerAddMenuFeatureInput,
   })
 
@@ -896,151 +744,134 @@ export function ChatInput({
         onQueuedDraftRunNow={onQueuedDraftRunNow}
       />
 
-      <ComposerFilePreview
-        files={files}
+      <ChatInputFunctionBar
+        t={t}
         disabled={composerDisabled}
-        imageOpenPreviewLabel={t('chat.openImagePreview')}
-        removeFileLabel={t('chat.removeFile')}
-        onPreviewImageSubsetIndex={setPreviewOpenIndex}
-        onRemoveFileAtFilesIndex={handleRemoveFile}
+        onClearPlanMode={handleClearPlanMode}
+        onClearGoalMode={handleClearGoalMode}
+        isOrchestratorModeActive={isOrchestratorModeActive}
+        browserElementSelections={browserElementSelections}
+        onRemoveBrowserElementSelection={onRemoveBrowserElementSelection}
+        activePluginOptions={activePluginOptions}
+        activeSkillOptions={activeSkillOptions}
+        lockedPromptFeatures={lockedPromptFeatures}
+        updateOrchestratorMode={updateOrchestratorMode}
+        updatePromptFeatureGroup={updatePromptFeatureGroup}
+        updateSelectedSkill={updateSelectedSkill}
       />
 
-      {/* textarea */}
-      <div className={styles.textareaWrapper}>
-        <ComposerActiveChipsBar
-          t={t}
-          disabled={composerDisabled}
-          canTogglePlanFeature={!!onPromptFeaturesChange}
-          planModeActive={selectedPromptFeatures.has('plan')}
-          onClearPlanMode={handleClearPlanMode}
-          canToggleWorkspaceSandbox={!!onWorkspaceSandboxEnabledChange}
-          workspaceSandboxActive={workspaceSandboxEnabled}
-          onClearWorkspaceSandbox={handleClearWorkspaceSandbox}
-          canToggleGoalMode={!!onGoalModeChange}
-          goalModeActive={goalMode}
-          onClearGoalMode={handleClearGoalMode}
-          canToggleWebSearch={!!onWebSearchEnabledChange}
-          pureChatMode={pureChatMode}
-          webSearchEnabled={webSearchEnabled}
-          onClearWebSearch={handleClearWebSearch}
-          isOrchestratorModeActive={isOrchestratorModeActive}
-          showAutoMemoryChip={!!onAutoMemoryEnabledChange}
-          autoMemoryEnabled={autoMemoryEnabled}
-          onEnableAutoMemory={handleEnableAutoMemory}
-          hasPermissionControl={!!onPermissionApprovalModeChange}
-          permissionApprovalMode={permissionApprovalMode}
-          onResetPermissionToLowRisk={handleResetPermissionToLowRisk}
-          runProfile={runProfile}
-          onClearRunProfile={handleClearRunProfile}
-          browserControlMode={browserControlMode}
-          onResetBrowserControlMode={handleResetBrowserControlMode}
-          browserElementSelections={browserElementSelections}
-          onRemoveBrowserElementSelection={onRemoveBrowserElementSelection}
-          activePluginOptions={activePluginOptions}
-          activeSkillOptions={activeSkillOptions}
-          lockedPromptFeatures={lockedPromptFeatures}
-          updateOrchestratorMode={updateOrchestratorMode}
-          updatePromptFeatureGroup={updatePromptFeatureGroup}
-          updateSelectedSkill={updateSelectedSkill}
-        />
-        <Textarea
-          ref={textareaRef}
-          variant="bare"
-          value={value}
-          maxLength={ChatComposerInputMaxChars}
-          onChange={(event) => {
-            applyTextareaValue(event.target.value, event.currentTarget)
-          }}
-          onSelect={(event) => {
-            updateSelectionFromTextarea(event.currentTarget, value.length)
-          }}
-          onPaste={(event) => {
-            const pastedText = event.clipboardData.getData('text/plain')
-            const selectionStart = event.currentTarget.selectionStart ?? value.length
-            const selectionEnd = event.currentTarget.selectionEnd ?? value.length
-            const wouldExceedInputLimit =
-              !!pastedText &&
-              `${value.slice(0, selectionStart)}${pastedText}${value.slice(selectionEnd)}`.length >
-                ChatComposerInputMaxChars
+      <ChatInputCore
+        filePreview={
+          <ComposerFilePreview
+            files={files}
+            disabled={composerDisabled}
+            imageOpenPreviewLabel={t('chat.openImagePreview')}
+            removeFileLabel={t('chat.removeFile')}
+            onPreviewImageSubsetIndex={setPreviewOpenIndex}
+            onRemoveFileAtFilesIndex={handleRemoveFile}
+          />
+        }
+        inputArea={
+          <>
+            <Textarea
+              ref={textareaRef}
+              variant="bare"
+              value={value}
+              maxLength={ChatComposerInputMaxChars}
+              onChange={(event) => {
+                applyTextareaValue(event.target.value, event.currentTarget)
+              }}
+              onSelect={(event) => {
+                updateSelectionFromTextarea(event.currentTarget, value.length)
+              }}
+              onPaste={(event) => {
+                const pastedText = event.clipboardData.getData('text/plain')
+                const selectionStart = event.currentTarget.selectionStart ?? value.length
+                const selectionEnd = event.currentTarget.selectionEnd ?? value.length
+                const wouldExceedInputLimit =
+                  !!pastedText &&
+                  `${value.slice(0, selectionStart)}${pastedText}${value.slice(selectionEnd)}`
+                    .length > ChatComposerInputMaxChars
 
-            if (wouldExceedInputLimit) {
-              event.preventDefault()
-              insertTextAtCursor(pastedText)
-              return
-            }
-
-            if (!canAcceptFiles) return
-
-            const pastedFiles: File[] = []
-            for (const item of event.clipboardData.items) {
-              if (item.kind !== 'file') continue
-
-              const file = item.getAsFile()
-              if (isPresent(file)) pastedFiles.push(file)
-            }
-
-            if (pastedFiles.isEmpty) return
-
-            event.preventDefault()
-            appendFiles(pastedFiles)
-            if (pastedText) {
-              insertTextAtCursor(pastedText)
-            }
-          }}
-          onKeyDown={handleKeyDown}
-          onCompositionStart={() => {
-            isComposing.current = true
-          }}
-          onCompositionEnd={() => {
-            isComposing.current = false
-          }}
-          placeholder={placeholder}
-          disabled={composerDisabled}
-          rows={isCompact ? 1 : 2}
-          className={styles.textarea}
-        />
-        {visibleLimitMessage ? (
-          <Text
-            className={cx('limitMessage', !!draftLimitError && 'limitMessageError')}
-            role={optionalWhenLazy(draftLimitError, () => 'alert')}
-          >
-            {visibleLimitMessage}
-          </Text>
-        ) : null}
-      </div>
-
-      <Inline className={styles.toolbar} justify="between">
-        <ComposerToolbarLeading
-          disabled={composerDisabled}
-          fileInputRef={fileInputRef}
-          onHiddenFileInputChange={handleHiddenFileInputChange}
-          showHiddenFileInput={!!onFilesChange}
-          canShowComposerMenu={canShowComposerMenu}
-          addMenuProps={composerAddMenuProps}
-          attachFileLabel={t('chat.attachFile')}
-          onFallbackAttachClick={handleSelectFiles}
-          pureChatToggle={
-            onPureChatModeChange
-              ? {
-                  disabled: composerDisabled,
-                  active: pureChatMode,
-                  label: t('chat.composerPureChatMode'),
-                  hint: t('chat.composerPureChatModeHint'),
-                  onToggle: handleTogglePureChatMode,
+                if (wouldExceedInputLimit) {
+                  event.preventDefault()
+                  insertTextAtCursor(pastedText)
+                  return
                 }
-              : null
-          }
-          leftActions={leftActions}
-          bottomSlot={bottomSlot}
-        />
 
-        <ComposerToolbarRight
-          chrome={toolbarRightChrome}
-          submitSlot={submitSlot}
-          voice={toolbarRightVoice}
-          primaryAction={toolbarRightPrimaryAction}
-        />
-      </Inline>
+                if (!canAcceptFiles) return
+
+                const pastedFiles: File[] = []
+                for (const item of event.clipboardData.items) {
+                  if (item.kind !== 'file') continue
+
+                  const file = item.getAsFile()
+                  if (isPresent(file)) pastedFiles.push(file)
+                }
+
+                if (pastedFiles.isEmpty) return
+
+                event.preventDefault()
+                appendFiles(pastedFiles)
+                if (pastedText) {
+                  insertTextAtCursor(pastedText)
+                }
+              }}
+              onKeyDown={handleKeyDown}
+              onCompositionStart={() => {
+                isComposing.current = true
+              }}
+              onCompositionEnd={() => {
+                isComposing.current = false
+              }}
+              placeholder={placeholder}
+              disabled={composerDisabled}
+              rows={isCompact ? 1 : 2}
+              className={styles.textarea}
+            />
+            {visibleLimitMessage ? (
+              <Text
+                className={cx('limitMessage', !!draftLimitError && 'limitMessageError')}
+                role={optionalWhenLazy(draftLimitError, () => 'alert')}
+              >
+                {visibleLimitMessage}
+              </Text>
+            ) : null}
+          </>
+        }
+      />
+
+      <ChatInputActionRow
+        leading={
+          <ComposerToolbarLeading
+            t={t}
+            disabled={composerDisabled}
+            fileInputRef={fileInputRef}
+            onHiddenFileInputChange={handleHiddenFileInputChange}
+            showHiddenFileInput={!!onFilesChange}
+            canShowComposerMenu={canShowComposerMenu}
+            addMenuProps={composerAddMenuProps}
+            attachFileLabel={t('chat.attachFile')}
+            onFallbackAttachClick={handleSelectFiles}
+            canTogglePlanFeature={!!onPromptFeaturesChange}
+            planModeActive={selectedPromptFeatures.has('plan')}
+            onPlanModeChange={handlePlanModeChange}
+            canToggleGoalMode={!!onGoalModeChange}
+            goalModeActive={goalMode}
+            onGoalModeChange={onGoalModeChange}
+            leftActions={leftActions}
+            bottomSlot={bottomSlot}
+          />
+        }
+        trailing={
+          <ComposerToolbarRight
+            chrome={toolbarRightChrome}
+            submitSlot={submitSlot}
+            voice={toolbarRightVoice}
+            primaryAction={toolbarRightPrimaryAction}
+          />
+        }
+      />
 
       <ImagePreviewDialog
         items={previewItems}

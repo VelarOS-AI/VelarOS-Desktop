@@ -3,8 +3,8 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useLatest } from '@hooks/generic'
 import type { WorkbenchEditorCursorSnapshot } from '@/features/workbench/hooks/useWorkbenchEditorNavigationState'
 import {
-  saveWorkbenchProjectSessionSnapshot,
   type PersistedWorkbenchEditorCursor,
+  saveWorkbenchProjectSessionSnapshot,
 } from '@/features/workbench/models/project/workbenchProjectSessionModel'
 import type { WorkbenchOpenEditorTab } from '@/features/workbench/types/workbenchTypes'
 

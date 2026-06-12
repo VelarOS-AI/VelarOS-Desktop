@@ -130,12 +130,14 @@ export function installRuntimeInspectionBuffer(): void {
     originalError(...args)
   }
 
-  window.addEventListener('error', (event) => {
-    append('exception', [event.error ?? event.message])
-  })
-  window.addEventListener('unhandledrejection', (event) => {
-    append('exception', [event.reason])
-  })
+  if (isFunction(window.addEventListener)) {
+    window.addEventListener('error', (event) => {
+      append('exception', [event.error ?? event.message])
+    })
+    window.addEventListener('unhandledrejection', (event) => {
+      append('exception', [event.reason])
+    })
+  }
 
   window.__VELAROS_RUNTIME_INSPECTOR__ = {
     installed: true,
@@ -152,7 +154,7 @@ export function installRuntimeInspectionBuffer(): void {
 
 const EMPTY_CONSOLE_ENTRIES: RuntimeInspectionConsoleEntry[] = []
 
-let consoleRevision = 0
+const consoleRevision = 0
 
 export function getRuntimeInspectionConsoleRevision(): number {
   return window.__VELAROS_RUNTIME_INSPECTOR__?.getConsoleRevision() ?? consoleRevision

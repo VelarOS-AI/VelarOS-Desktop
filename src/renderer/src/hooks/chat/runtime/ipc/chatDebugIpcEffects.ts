@@ -42,9 +42,7 @@ export async function applyActiveContextGovernance(input: {
     decision: input.decision,
   })
 
-  if (result.ok) {
-    return { ok: true, data: result.data }
-  }
+  if (result.ok) return { ok: true, data: result.data }
 
   return { ok: false, report: await assessActiveContextGovernance(input.sessionId) }
 }

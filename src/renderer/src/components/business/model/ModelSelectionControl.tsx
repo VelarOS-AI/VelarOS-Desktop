@@ -1,6 +1,7 @@
-import { type SelectProps, type SelectOption } from '@velaros/ui/primitives/forms/Select'
-import { Select } from '@velaros/ui/primitives/forms/Select'
 import { memo, type ReactElement } from 'react'
+
+import { type SelectOption,type SelectProps } from '@velaros/ui/primitives/forms/Select'
+import { Select } from '@velaros/ui/primitives/forms/Select'
 
 export type ModelSelectionOption = SelectOption<string>
 

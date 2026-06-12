@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 
-import type { RunProfileSelectionId, StreamExecutionGraphPayload } from '@velaros/core/types'
+import type { StreamExecutionGraphPayload } from '@velaros/core/types'
+
 import type {
   ChatRuntimeState,
   ChatTraceEvent,
@@ -12,9 +13,7 @@ export interface DebugSessionSnapshotInput {
   executionGraph: Nullable<StreamExecutionGraphPayload>
   trace: ChatTraceEvent[]
   runtime: ChatRuntimeState
-  autoMemoryEnabled: boolean
   isStreaming: boolean
-  runProfile: RunProfileSelectionId
   goalMode: boolean
 }
 

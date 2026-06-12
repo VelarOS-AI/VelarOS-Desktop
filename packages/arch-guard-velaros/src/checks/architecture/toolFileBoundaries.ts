@@ -407,7 +407,7 @@ function collectSchemaDeclarations(sourceFile: ts.SourceFile): Map<string, ts.Va
 function findWorkspaceToolNameDescriptionViolations(sourceFile: ts.SourceFile): Array<{ line: number; message: string }> {
   const violations: Array<{ line: number; message: string }> = []
   const staticToolNamePattern =
-    /\bvelaros_workspace_[a-z_]+\b|\b(?:list_files|file_stat|resolve_target|build_evidence|prepare_edit|amend_edit|commit_edit|apply_edit|run_batch)\b/
+    /\bvelaros_workspace_[a-z_]+\b|\bws_(?:status|read|file_stat|search|list_files|symbols|resolve_target|build_evidence|diff|prepare_edit|amend_edit|edit|commit_edit|apply_edit|validate|rollback|run_batch|run_command)\b|\b(?:list_files|file_stat|resolve_target|build_evidence|prepare_edit|amend_edit|commit_edit|apply_edit|run_batch)\b/
 
   const checkDescriptionNode = (node: ts.Node) => {
     if (ts.isStringLiteralLike(node) && staticToolNamePattern.test(node.text)) {

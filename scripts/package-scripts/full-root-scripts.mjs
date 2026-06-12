@@ -66,7 +66,10 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
     'node scripts/package-scripts/run.mjs test:app && node scripts/package-scripts/run.mjs test:packages',
   ],
   ['test:app', 'bun test src/test'],
-  ['test:packages', "bun run --filter './packages/*' test"],
+  [
+    'test:packages',
+    "bun run --cwd packages/core build && bun run --cwd packages/browser-runtime build && bun run --filter './packages/*' test",
+  ],
   ['test:eval:mock', 'bun test tests/eval/mock'],
   ['eval:dry-run', 'bun tests/eval/cli.ts --dry-run'],
   ['eval:real', 'bun tests/eval/cli.ts --real'],

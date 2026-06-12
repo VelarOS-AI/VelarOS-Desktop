@@ -195,14 +195,12 @@ export function defineWorkspaceVelaTool<TInput extends Record<string, any>>(
 
       if (middleware?.approval) {
         const execution = ctx.execution
-        if (!execution) {
-          return {
+        if (!execution) return {
             approved: false,
             skipped: true,
             changed: false,
             message: '当前运行上下文不支持工作区写入审批，已跳过该写操作。',
           }
-        }
 
         return withApprovalContext(
           {

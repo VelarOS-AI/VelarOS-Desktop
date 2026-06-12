@@ -2,13 +2,166 @@ import type { ModelMessage } from 'ai'
 
 import type { RunProfileSelectionId } from '@velaros/core/types'
 
-import type { AgentRunPlan, AgentRuntimePlan, VerificationRunPlan } from './AgentRunPlan'
-import { agentRunPlanLedgerComposer } from './AgentRunPlanLedgerPlanner'
+import {
+  detectAgentIntentSignals,
+  extractLatestUserTextFromMessages,
+  isLowSignalIntentText,
+  normalizeIntentText,
+} from '../IntentSignals'
+
+import type {
+  AgentIntentDomain,
+  AgentIntentPlan,
+  AgentRunPlan,
+  AgentRunPlanLedgerEntry,
+  AgentRuntimePlan,
+  CapabilityRunPlan,
+  ContextRunPlan,
+  RecoveryRunPlan,
+  VerificationRunPlan,
+} from './AgentRunPlan'
+import { agentRunPlanLedgerFactory } from './AgentRunPlanLedger'
 import { capabilityRunPlanner, type PlanCapabilityRunInput } from './CapabilityRunPlanner'
-import { contextRunPlanner } from './ContextRunPlanner'
-import { agentIntentPlanner } from './IntentPlanner'
-import { promptRunPlanner } from './PromptRunPlanner'
-import { recoveryRunPlanner, type WorkspaceEvidenceSnapshot } from './RecoveryRunPlanner'
+import {
+  contextRunPlanner,
+  promptRunPlanner,
+  recoveryRunPlanner,
+  type WorkspaceEvidenceSnapshot,
+} from './RuntimeRunPlanner'
+
+export interface PlanAgentIntentInput {
+  messages: ModelMessage[]
+}
+
+class AgentIntentPlanner {
+  public plan(input: PlanAgentIntentInput): AgentIntentPlan {
+    const latestUserText = normalizeIntentText(
+      extractLatestUserTextFromMessages(input.messages) ?? ''
+    )
+    if (isLowSignalIntentText(latestUserText)) return this.createLowSignalIntent(latestUserText)
+
+    const signals = detectAgentIntentSignals(latestUserText)
+    const domains: AgentIntentDomain[] = signals.domains.map((domain) => domain.id)
+    const requiresWorkspaceEvidence =
+      signals.requiresWorkspaceRead || signals.requiresMutation || signals.requiresVerification
+
+    return {
+      latestUserText,
+      domains,
+      complexity: this.resolveComplexity(domains),
+      confidence: domains.includes('unknown') || domains.isEmpty ? 'low' : 'medium',
+      requiresEvidence: requiresWorkspaceEvidence,
+      requiresWorkspaceRead: requiresWorkspaceEvidence,
+      requiresToolDiscovery: !domains.isEmpty,
+      requiresMutation: signals.requiresMutation,
+      requiresVerification: signals.requiresVerification,
+    }
+  }
+
+  public buildLedger(intent: AgentIntentPlan): AgentRunPlanLedgerEntry[] {
+    return [
+      agentRunPlanLedgerFactory.createEntry({
+        source: 'intent',
+        action: 'classify',
+        reason: intent.requiresToolDiscovery
+          ? 'latest user request requires capability planning'
+          : 'latest user request does not require tool discovery',
+        details: {
+          domains: intent.domains,
+          complexity: intent.complexity,
+          confidence: intent.confidence,
+        },
+      }),
+    ]
+  }
+
+  private createLowSignalIntent(latestUserText: string): AgentIntentPlan {
+    return {
+      latestUserText,
+      domains: [],
+      complexity: 'low',
+      confidence: 'low',
+      requiresEvidence: false,
+      requiresWorkspaceRead: false,
+      requiresToolDiscovery: false,
+      requiresMutation: false,
+      requiresVerification: false,
+    }
+  }
+
+  private resolveComplexity(domains: readonly AgentIntentDomain[]): AgentIntentPlan['complexity'] {
+    if (domains.isEmpty) return 'low'
+    return domains.length === 1 ? 'single-domain' : 'multi-domain'
+  }
+}
+
+export interface BuildAgentRunPlanLedgerInput {
+  intent: AgentIntentPlan
+  context: ContextRunPlan
+  capabilities: CapabilityRunPlan
+  recovery: RecoveryRunPlan
+  workspaceEvidenceSnapshot?: WorkspaceEvidenceSnapshot
+}
+
+class AgentRunPlanLedgerComposer {
+  public build(input: BuildAgentRunPlanLedgerInput): AgentRunPlanLedgerEntry[] {
+    return [
+      ...agentIntentPlanner.buildLedger(input.intent),
+      agentRunPlanLedgerFactory.createEntry({
+        source: 'context',
+        action: 'allocate-zones',
+        reason: 'ContextOS zone allocation created for this turn',
+        details: {
+          contextWindow: input.context.contextWindow,
+          usableContextWindow: input.context.usableContextWindow,
+          toolSchemaCharBudget: input.context.toolSchemaCharBudget,
+          toolSchemaBudgetScale: input.context.toolSchemaBudgetScale,
+        },
+      }),
+      agentRunPlanLedgerFactory.createEntry({
+        source: 'capability',
+        action: input.capabilities.forcedToolChoice ? 'force-discovery' : 'resolve-resident-tools',
+        reason: input.capabilities.forcedToolChoice
+          ? 'capability planner selected a discovery tool'
+          : 'capability planner resolved resident tools without forced discovery',
+        details: {
+          forcedToolChoice: input.capabilities.forcedToolChoice,
+          requestedCategories: input.capabilities.requestedCategories,
+          residentToolCount: input.capabilities.residentToolNames.length,
+          droppedToolCount: input.capabilities.droppedToolNames.length,
+          pageFaultCount: input.capabilities.pageFaults.length,
+          pageFaults: input.capabilities.pageFaults,
+        },
+      }),
+      ...(!input.capabilities.pageFaults.isEmpty
+        ? [
+            agentRunPlanLedgerFactory.createEntry({
+              source: 'recovery',
+              action: `missing-capability-${input.recovery.missingCapability.action}`,
+              reason: 'recovery planner selected a missing capability action',
+              details: {
+                action: input.recovery.missingCapability.action,
+                pageFaults: input.capabilities.pageFaults,
+              },
+            }),
+          ]
+        : []),
+      ...(input.recovery.staleEvidence.action === 'reread-workspace'
+        ? [
+            agentRunPlanLedgerFactory.createEntry({
+              source: 'recovery',
+              action: 'stale-evidence-reread-workspace',
+              reason: 'workspace evidence is stale after later workspace changes',
+              details: {
+                action: input.recovery.staleEvidence.action,
+                workspaceEvidenceSnapshot: input.workspaceEvidenceSnapshot,
+              },
+            }),
+          ]
+        : []),
+    ]
+  }
+}
 
 export interface BuildVerificationRunPlanInput {
   requiresEvidence: boolean
@@ -97,5 +250,14 @@ class AgentRunPlanComposer {
 }
 
 const agentRunPlanComposer = new AgentRunPlanComposer()
+const agentIntentPlanner = new AgentIntentPlanner()
+const agentRunPlanLedgerComposer = new AgentRunPlanLedgerComposer()
 
-export { agentRunPlanComposer, AgentRunPlanComposer }
+export {
+  AgentIntentPlanner,
+  agentIntentPlanner,
+  AgentRunPlanComposer,
+  agentRunPlanComposer,
+  AgentRunPlanLedgerComposer,
+  agentRunPlanLedgerComposer,
+}

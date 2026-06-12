@@ -60,6 +60,8 @@ test('prepareSoloPromptHistory updates predicted tokens after successful semanti
         calls.push(`should:${currentPercent}:${historyLength}`)
         return true
       },
+      hasSemanticPreSummaryCache: () => false,
+      warmSemanticPreSummary: async () => undefined,
       semanticCompact: async (
         input: SemanticCompactArgs<Record<string, never>>
       ): Promise<SemanticCompactResult> => {

@@ -1,4 +1,3 @@
-import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
 import { memo, type ReactElement } from 'react'
 import {
   CaretLeftIcon,
@@ -10,9 +9,10 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 
-import { ActionCardIconButton, InteractionSuggestionCard } from '@components/business/chat'
-
 import type { ContentBlock } from '@velaros/core/types'
+import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
+
+import { ActionCardIconButton, InteractionSuggestionCard } from '@components/business/chat'
 import { useSuggestionCardRejection } from '@hooks/chat/messages/useSuggestionCardRejection'
 import { useSystemToolInstallSuggestionViewModel } from '@hooks/chat/messages/useSystemToolInstallSuggestionViewModel'
 import { useI18n } from '@/i18n'

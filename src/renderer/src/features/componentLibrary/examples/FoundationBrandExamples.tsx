@@ -1,10 +1,11 @@
+import { type ReactElement, useState } from 'react'
+
 import { SegmentedControl } from '@velaros/ui/primitives/forms/SegmentedControl'
 import { Switch } from '@velaros/ui/primitives/forms/Switch'
 import { Center } from '@velaros/ui/primitives/layout/Center'
 import { Panel } from '@velaros/ui/primitives/layout/Panel'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
 import { SettingsCard, SettingsRow } from '@velaros/ui/product/layout/Settings'
-import { type ReactElement, useState } from 'react'
 
 import type { VelarSailMarkMotion, VelarSailMarkSize } from '@components/brand'
 import { VelarSailMark } from '@components/brand'

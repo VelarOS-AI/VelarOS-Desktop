@@ -5,8 +5,8 @@ import type {
   AgentSkillConfig,
   ChatConfig,
   ChatProviderId,
-  SessionPermissionApprovalMode,
 } from '@velaros/core/types'
+
 import type { ChatComposerModelSelectorControl } from '@components/chat/composer/ChatComposer'
 import type { ChatInputExecutionControl } from '@components/chat/composer/ChatInput'
 import type { ChatInputSkillOption } from '@components/chat/composer/chatInputTypes'
@@ -22,14 +22,10 @@ interface UseChatComposerOptionsInput {
   isModelSaving: boolean
   isStreaming: boolean
   onModelSelectionChange: (provider: ChatProviderId, model: string) => void
-  onPermissionApprovalModeChange: (mode: SessionPermissionApprovalMode) => void
-  onAutoMemoryEnabledChange: (enabled: boolean) => void
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   selectedProvider: Nullable<ChatProviderId>
   selectedModel: string
   skills: AgentSkillConfig[]
-  permissionApprovalMode: SessionPermissionApprovalMode
-  autoMemoryEnabled: boolean
 }
 
 export interface UseChatComposerOptionsReturn {
@@ -45,14 +41,10 @@ export function useChatComposerOptions({
   isModelSaving,
   isStreaming,
   onModelSelectionChange,
-  onPermissionApprovalModeChange,
-  onAutoMemoryEnabledChange,
   providerRuntimeConfigs,
   selectedProvider,
   selectedModel,
   skills,
-  permissionApprovalMode,
-  autoMemoryEnabled,
 }: UseChatComposerOptionsInput): UseChatComposerOptionsReturn {
   const { t } = useI18n()
   const enabledSkills = useMemo(() => skills.filter((skill) => skill.enabled), [skills])
@@ -87,12 +79,7 @@ export function useChatComposerOptions({
       }),
     [config, providerRuntimeConfigs, selectedModel, selectedProvider]
   )
-  const execution: ChatInputExecutionControl = {
-    autoMemoryEnabled,
-    permissionApprovalMode,
-    onPermissionApprovalModeChange,
-    onAutoMemoryEnabledChange,
-  }
+  const execution: ChatInputExecutionControl = {}
   const modelSelector = useMemo((): ChatComposerModelSelectorControl | undefined => {
     if (providerModelOptions.isEmpty) return undefined
 

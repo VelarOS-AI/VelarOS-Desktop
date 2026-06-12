@@ -1,18 +1,13 @@
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
-import { Text } from '@velaros/ui/primitives/display/Text'
-import { Title } from '@velaros/ui/primitives/display/Title'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@velaros/ui/primitives/overlays/Dialog'
 import {
   lazy,
   type MouseEvent,
   type ReactElement,
   Suspense,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
-  useCallback,
 } from 'react'
 import {
   FileIcon,
@@ -25,10 +20,16 @@ import type {
   WorkbenchLanguageServiceDiagnostic,
   WorkbenchLanguageServiceFileEdit,
 } from '@velaros/core/types'
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Title } from '@velaros/ui/primitives/display/Title'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@velaros/ui/primitives/overlays/Dialog'
+
 import { useLatest, useTimerScope } from '@hooks/generic'
 import { useDismissOnWindowInteract } from '@hooks/ui/useDismissOnWindowInteract'
-import { WorkbenchTopBar } from '@/features/workbench/components/chrome/WorkbenchTopBar'
 import { type TopToolbarProps } from '@/features/workbench/components/chrome/TopToolbar'
+import { WorkbenchTopBar } from '@/features/workbench/components/chrome/WorkbenchTopBar'
 import type { EditorNavigationRequest } from '@/features/workbench/components/editor/CodeInsightPanel'
 import type { CodeMirrorEditorHandle } from '@/features/workbench/components/editor/CodeMirrorEditor'
 import { EditorFileDiagnosticSummary } from '@/features/workbench/components/editor/EditorFileDiagnosticSummary'
@@ -39,16 +40,16 @@ import { WorkbenchChatChangePreviewPanel } from '@/features/workbench/components
 import { WorkbenchLightFilePanel } from '@/features/workbench/components/editor/WorkbenchLightFilePanel'
 import { GitDiffEditorPanel } from '@/features/workbench/components/git/GitDiffEditorPanel'
 import {
-  buildWorkbenchEditorFindMatches,
-  getWorkbenchEditorLineCount,
-  parseWorkbenchGoToLineInput,
-} from '@/features/workbench/models/editor/workbenchEditorModel'
-import {
   buildWorkbenchDiagnosticProblemId,
   findWorkbenchDiagnosticIndexAtPosition,
   resolveWorkbenchDiagnosticNavigationIndex,
   sortWorkbenchFileDiagnostics,
 } from '@/features/workbench/models/editor/workbenchCodeInsightModel'
+import {
+  buildWorkbenchEditorFindMatches,
+  getWorkbenchEditorLineCount,
+  parseWorkbenchGoToLineInput,
+} from '@/features/workbench/models/editor/workbenchEditorModel'
 import {
   isSameWorkbenchGitChangeItem,
   type WorkbenchGitChangeItem,
@@ -129,6 +130,7 @@ export interface WorkbenchEditorPanelWorkspaceProps {
 
 interface EditorPanelProps {
   chrome: TopToolbarProps
+  showTopBar?: boolean
   workbenchTheme: WorkbenchThemeId
   workbenchProject: WorkbenchEditorProjectBundle
   workbenchEditor: WorkbenchEditorSurfaceBundle
@@ -141,6 +143,7 @@ interface EditorPanelProps {
 
 export function EditorPanel({
   chrome,
+  showTopBar = true,
   workbenchTheme,
   workbenchProject,
   workbenchEditor,
@@ -485,7 +488,7 @@ export function EditorPanel({
 
   return (
     <section className={styles.editorPanel}>
-      <WorkbenchTopBar {...chrome} />
+      {showTopBar ? <WorkbenchTopBar {...chrome} /> : null}
       <div className={styles.editorMain}>
         <EditorTabBar
           openTabs={openTabs}

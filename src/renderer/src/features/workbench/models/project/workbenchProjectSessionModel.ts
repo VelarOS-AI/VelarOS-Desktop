@@ -1,7 +1,6 @@
 import { isRecord, readNumberScalar as readNumber, readStringScalar as readString } from '@utils'
 
 import { createLocalStorageJsonStore, type StorageLike } from '@utils/storage'
-
 import { ROOT_PATH } from '@/features/workbench/models/shared/workbenchUtils'
 
 const STORAGE_KEY = 'velaros.workbench.project-session.v1'

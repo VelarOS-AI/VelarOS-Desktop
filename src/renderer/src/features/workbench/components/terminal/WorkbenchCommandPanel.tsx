@@ -1,7 +1,3 @@
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
-import { Text } from '@velaros/ui/primitives/display/Text'
-import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 import { type ReactElement, useEffect, useRef } from 'react'
 import {
   CaretDownIcon,
@@ -10,6 +6,11 @@ import {
   PlayIcon,
   TerminalWindowIcon,
 } from '@phosphor-icons/react'
+
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 
 import { useTimerScope } from '@hooks/generic'
 import { WorkbenchConsoleOutputLine } from '@/features/workbench/components/terminal/WorkbenchConsoleOutputLine'

@@ -4,22 +4,22 @@
  * summary: 渲染层 · 功能：验证未使用变量、拼写检查与诊断映射。
  * area: renderer
  */
+import '@shared/extensions'
+
 import assert from 'node:assert/strict'
 
-import { test } from 'bun:test'
 import { EditorState } from '@codemirror/state'
-
-import '@shared/extensions'
+import { test } from 'bun:test'
 
 import {
   buildWorkbenchDiagnosticForegroundDecorations,
   buildWorkbenchIdentifierSpellDiagnostics,
   isWorkbenchUnresolvedNameDiagnostic,
-  isWorkbenchUnusedVariableDiagnosticCode,
   isWorkbenchUnresolvedNameDiagnosticCode,
+  isWorkbenchUnusedVariableDiagnosticCode,
   mapWorkbenchDiagnosticToCodeMirror,
-  WORKBENCH_TS_UNUSED_DIAGNOSTIC_CODES,
   WORKBENCH_TS_UNRESOLVED_NAME_DIAGNOSTIC_CODES,
+  WORKBENCH_TS_UNUSED_DIAGNOSTIC_CODES,
 } from '../../../../renderer/src/features/workbench/models/editor/workbenchCodeMirrorDiagnostics'
 
 test('isWorkbenchUnusedVariableDiagnosticCode recognizes TS unused codes', () => {

@@ -1,16 +1,17 @@
+import { type CSSProperties, memo, type ReactElement, type ReactNode, useMemo } from 'react'
+import { DatabaseIcon } from '@phosphor-icons/react'
+
 import { type BadgeProps } from '@velaros/ui/primitives/display/Badge'
 import { Badge } from '@velaros/ui/primitives/display/Badge'
 import { type DataTableColumn, type DataTablePaginationConfig, type DataTableRowSelection } from '@velaros/ui/primitives/layout/DataTable'
 import { BusinessDataTable } from '@velaros/ui/product/layout/BusinessDataTable'
-import { memo, type CSSProperties, type ReactElement, type ReactNode, useMemo } from 'react'
-import { DatabaseIcon } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils/style/style.utils'
 
-import { useI18n } from '@/i18n'
+import { StyleUtils } from '@utils/style/style.utils'
 import { useIsDarkMode } from '@/hooks/style/useIsDarkMode'
+import { useI18n } from '@/i18n'
 import {
-  resolveMemoryPillTintedForegroundStyle,
   type MemoryRecordListPillTone,
+  resolveMemoryPillTintedForegroundStyle,
 } from '@/utils/style/tintedSurfacePresets'
 
 import { MemoryRecordListEmptyState } from './MemoryRecordListEmptyState'

@@ -7,9 +7,9 @@ import {
   ToolCapabilityRegistry,
   ToolRegistryHelper,
 } from '@velaros/agent-runtime'
-import type { ToolSurfaceProfileId } from '@velaros/core/types'
-
+import { ResidentControlToolNames } from '@velaros/core/constants/residentTools'
 import { AppError } from '@velaros/core/error'
+import type { ToolSurfaceProfileId } from '@velaros/core/types'
 import type {
   ToolAvailabilityScope,
   ToolCategoryOverview,
@@ -21,7 +21,7 @@ import { DesktopPromptFeaturePolicy } from '../agent/PromptFeaturePolicy'
 
 import type { ToolProvider, ToolRegistration } from './Provider'
 import { describeProvider } from './Provider'
-import { isStructuredToolDescription } from './ToolDescription'
+import { compactStructuredToolDescription, isStructuredToolDescription } from './ToolDescription'
 import { ToolSurfaceCatalog } from './ToolSurfaceCatalog'
 import type { ToolCategoryId, ToolContext, ToolPermission, VelaTool } from './ToolTypes'
 
@@ -80,6 +80,7 @@ class ToolRegistry {
     provider?: Pick<ToolProviderDescriptor, 'id' | 'kind'>,
     options: ToolRegistrationOptions = {}
   ): this {
+    this.assertToolRegistrationContract(name, t, categoryId, provider)
     const existing = this.registry.get(name)
     if (existing) {
       if (!options.override) {
@@ -221,16 +222,18 @@ class ToolRegistry {
     const result: ToolSet = {}
     const visibleSurfaceProfiles: Record<string, ToolSurfaceProfileId | 'base'> = {}
     const orderedToolNames: string[] = []
-    for (const [name, entry] of this.helper.listAvailableEntries(
-      this.registry,
-      ctx,
-      allowList,
-      'enabled'
-    )) {
+    const entries = this.orderEntriesForAllowList(
+      this.helper.listAvailableEntries(this.registry, ctx, allowList, 'enabled'),
+      allowList
+    )
+    for (const [name, entry] of entries) {
       const selectedSurface = this.surfaceCatalog.selectForContext(name, entry.tool, ctx)
       visibleSurfaceProfiles[name] = selectedSurface.profileId
       result[name] = tool({
-        description: this.structureDescription(entry.categoryId, selectedSurface.description),
+        description: this.structureDescription(
+          entry.categoryId,
+          this.compactModelDescription(selectedSurface.description)
+        ),
         inputSchema: this.surfaceCatalog.createInputSchema(name, selectedSurface),
       })
       orderedToolNames.push(name)
@@ -271,9 +274,7 @@ class ToolRegistry {
     const estimatedSchemaChars =
       this.sumPreparedToolSchemaChars(orderedToolNames, toolSchemaChars) ??
       this.estimateToolsSerializedChars(ctx, allowList)
-    if (estimatedSchemaChars < PromptCacheMinToolSchemaChars) {
-      return
-    }
+    if (estimatedSchemaChars < PromptCacheMinToolSchemaChars) return
     const lastTool = tools[lastToolName]
     if (!lastTool) return
     tools[lastToolName] = {
@@ -301,6 +302,35 @@ class ToolRegistry {
     }
 
     return total
+  }
+
+  private orderEntriesForAllowList(
+    entries: Array<[string, ToolRegistryEntry]>,
+    allowList?: string[]
+  ): Array<[string, ToolRegistryEntry]> {
+    const order = allowList
+      ? new Map(allowList.map((toolName, index) => [toolName, index]))
+      : null
+    const residentOrder = new Map<string, number>(
+      ResidentControlToolNames.map((toolName, index) => [toolName, index])
+    )
+    return [...entries].sort(([left], [right]) => {
+      const leftResidentIndex = residentOrder.get(left)
+      const rightResidentIndex = residentOrder.get(right)
+      const leftResident = isNumber(leftResidentIndex)
+      const rightResident = isNumber(rightResidentIndex)
+      if (leftResident || rightResident) {
+        if (leftResident && rightResident) return leftResidentIndex! - rightResidentIndex!
+        return leftResident ? -1 : 1
+      }
+
+      if (!order) return 0
+
+      const leftIndex = order.get(left) ?? Number.MAX_SAFE_INTEGER
+      const rightIndex = order.get(right) ?? Number.MAX_SAFE_INTEGER
+      if (leftIndex !== rightIndex) return leftIndex - rightIndex
+      return 0
+    })
   }
 
   /** 列出当前上下文可见的工具描述，供模型入口和设置页复用。 */
@@ -398,14 +428,13 @@ class ToolRegistry {
 
   private structureDescription(categoryId: ToolCategoryId, description: string): string {
     const structuredDescription = description.trim()
-    if (!isStructuredToolDescription(structuredDescription)) {
-      throw new AppError(
-        'VALIDATION',
-        `Tool descriptor in category ${categoryId} is not fully structured`
-      )
-    }
+    if (!isStructuredToolDescription(structuredDescription)) return structuredDescription
 
     return structuredDescription
+  }
+
+  private compactModelDescription(description: string): string {
+    return compactStructuredToolDescription(description)
   }
 
   private structureDescriptorDescription(descriptor: ToolDescriptor): ToolDescriptor {
@@ -413,6 +442,56 @@ class ToolRegistry {
       ...descriptor,
       description: this.structureDescription(descriptor.categoryId, descriptor.description),
     }
+  }
+
+  private assertToolRegistrationContract(
+    name: string,
+    toolDefinition: AnyVelaTool,
+    categoryId: ToolCategoryId,
+    provider?: Pick<ToolProviderDescriptor, 'id' | 'kind'>
+  ): void {
+    if (isPresent(toolDefinition.name) && toolDefinition.name !== name) {
+      throw new AppError(
+        'VALIDATION',
+        `工具注册名与契约名不一致：registered=${name}, contract=${toolDefinition.name}`,
+        undefined,
+        {
+          toolName: name,
+          contractToolName: toolDefinition.name,
+          providerId: toNullable(provider?.id),
+        }
+      )
+    }
+
+    if (provider?.kind !== 'builtin') return
+
+    this.assertStructuredDescriptionAtRegistration(name, categoryId, toolDefinition.description)
+    for (const [profileId, surface] of Object.entries(toolDefinition.surfaces ?? {})) {
+      if (!surface) continue
+      this.assertStructuredDescriptionAtRegistration(
+        `${name}.${profileId}`,
+        categoryId,
+        surface.description
+      )
+    }
+  }
+
+  private assertStructuredDescriptionAtRegistration(
+    name: string,
+    categoryId: ToolCategoryId,
+    description: string
+  ): void {
+    if (isStructuredToolDescription(description.trim())) return
+
+    throw new AppError(
+      'VALIDATION',
+      `Tool descriptor in category ${categoryId} is not fully structured: ${name}`,
+      undefined,
+      {
+        categoryId,
+        toolName: name,
+      }
+    )
   }
 
   private clearSurfaceCache(name: string): void {

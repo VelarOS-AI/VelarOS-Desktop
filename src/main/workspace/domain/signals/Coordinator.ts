@@ -2,6 +2,7 @@ import { resolve } from 'node:path'
 
 import type { WorkbenchReportAgentWorkspaceSignalsRequest } from '@velaros/core/types'
 
+import type { WorkspaceCollaborationCoordinator } from '../../collaboration'
 import type { WorkspaceRootService } from '../Roots'
 
 import { WorkspaceAgentSignalsStore } from './Store'
@@ -26,6 +27,7 @@ class WorkspaceAgentSignalsCoordinator {
     workspaceRootService: WorkspaceRootService,
     trackNewFiles: TrackWorkspaceNewFiles,
     notifyFilesChanged: NotifyWorkspaceFilesChanged,
+    private readonly collaborationCoordinator?: WorkspaceCollaborationCoordinator,
   ) {
     this.watcher = new WorkspaceFilesystemWatcher(
       workspaceRootService,
@@ -66,7 +68,11 @@ class WorkspaceAgentSignalsCoordinator {
     activeWorkspaceRoot: Nullable<string>,
     executionChatSessionId: string,
   ): WorkspaceAgentTurnHints {
-    if (!activeWorkspaceRoot) return { workspaceFilesystemTouchHint: null, workspaceActiveEditorHint: null }
+    if (!activeWorkspaceRoot) return {
+        workspaceFilesystemTouchHint: null,
+        workspaceActiveEditorHint: null,
+        workspaceCollaborationHint: null,
+      }
 
     const drained = this.store.drainTouches(executionChatSessionId, activeWorkspaceRoot)
     codingSession.notifyExternalFilesystemTouches(drained)
@@ -77,6 +83,10 @@ class WorkspaceAgentSignalsCoordinator {
         executionChatSessionId,
         activeWorkspaceRoot,
       ),
+      workspaceCollaborationHint: this.collaborationCoordinator?.buildPromptHint({
+        rootPath: activeWorkspaceRoot,
+        requesterActorId: executionChatSessionId,
+      }) ?? null,
     }
   }
 }

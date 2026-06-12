@@ -1,6 +1,7 @@
 import { type ReactElement } from 'react'
 
 import type { ChatProviderId } from '@velaros/core/types'
+
 import { ProviderModelSelectionControl } from '@components/business/model/ProviderModelSelectionControl'
 import type { ProviderModelSelectOption } from '@utils/model/modelOptions.utils'
 
@@ -54,12 +55,12 @@ export function ChatComposer({
   const leftActions = (
     <>
       {leftSlot}
-      {modelSelectorAction}
     </>
   )
   const rightActions = (
     <>
       {rightSlot}
+      {modelSelectorAction}
       <ChatContextUsageIndicator variant="icon" />
     </>
   )

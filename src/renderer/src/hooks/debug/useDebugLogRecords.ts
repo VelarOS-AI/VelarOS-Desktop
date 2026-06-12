@@ -1,10 +1,10 @@
 import { useCallback, useSyncExternalStore } from 'react'
 
+import type { DebugLogPanelRecord } from './debugLogBridge'
 import {
   readStableDebugLogSnapshot,
   subscribeDebugLogExternalStore,
 } from './debugLogExternalStore'
-import type { DebugLogPanelRecord } from './debugLogBridge'
 
 const EMPTY_LOG_RECORDS: DebugLogPanelRecord[] = []
 

@@ -9,13 +9,13 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 import { z } from 'zod'
 
-import { AppError } from '@velaros/core/error'
 import { ToolExecutionPolicy } from '@velaros/agent-runtime'
+import { AppError } from '@velaros/core/error'
+import type { ToolCategoryId, ToolSurfaceProfileId } from '@velaros/core/types'
 
 import { structureToolDescriptionForModel as toolDescription } from '../../../main/tools/ToolDescription'
 import { ToolRegistry } from '../../../main/tools/ToolRegistry'
 import type { ToolContext, VelaTool } from '../../../main/tools/ToolTypes'
-import type { ToolCategoryId, ToolSurfaceProfileId } from '@velaros/core/types'
 
 Reflect.set(globalThis, 'Log', {
   tag: (scope: string) => ({
@@ -34,6 +34,7 @@ function createContext(
     execution?: ToolContext['execution']
     sessionApprovedCategories?: Set<ToolCategoryId>
     recordToolResult?: (toolName: string, result: unknown) => void
+    recordInvisibleToolCall?: (toolName: string) => void
     getRedundantToolCallMessage?: (
       toolName: string,
       args: Record<string, unknown>
@@ -41,6 +42,7 @@ function createContext(
     toolSurfaceProfile?: ToolSurfaceProfileId
     visibleToolSurfaceProfiles?: Record<string, ToolSurfaceProfileId | 'base'>
     orchestratorMode?: 'off' | 'on'
+    hasWorkspaceRoot?: boolean
   } = {}
 ): ToolContext {
   const sessionApprovedCategories = options.sessionApprovedCategories ?? new Set<ToolCategoryId>()
@@ -48,7 +50,7 @@ function createContext(
     abortSignal: new AbortController().signal,
     log: Log.tag('Test'),
     grantedPermissions: options.permissions ?? new Set(),
-    hasWorkspaceRoot: () => true,
+    hasWorkspaceRoot: () => options.hasWorkspaceRoot ?? true,
     isBrowserModeActive: () => false,
     isToolSystemEnabled: () => options.enabled ?? true,
     getCurrentVisibleToolSurfaceProfile: (toolName: string) =>
@@ -61,6 +63,7 @@ function createContext(
       getToolSurfaceProfile: () => options.toolSurfaceProfile ?? 'guided',
       recordToolResult: options.recordToolResult ?? (() => undefined),
       recordToolCallResult: () => undefined,
+      recordInvisibleToolCall: options.recordInvisibleToolCall ?? (() => undefined),
       recordToolCallFailure: () => undefined,
       getRedundantToolCallMessage: options.getRedundantToolCallMessage ?? (() => null),
       consumePendingAutoApprovalNotice: () => null,
@@ -338,6 +341,7 @@ test('ToolExecutionPolicy executes office tools without redundant session catego
   const policy = new ToolExecutionPolicy(registry)
   const messages: string[] = []
   const context = createContext({
+    hasWorkspaceRoot: false,
     execution: {
       awaitConfirmationDecision: async (message: string) => {
         messages.push(message)
@@ -380,7 +384,7 @@ test('ToolExecutionPolicy skips session category approval when execution API is 
     toolCallId: 'tool-1',
     toolName: 'create_word_document',
     args: {},
-    baseContext: createContext({ execution: null }),
+    baseContext: createContext({ execution: null, hasWorkspaceRoot: false }),
     abortSignal: new AbortController().signal,
   })
   assert.equal(decision.allowed, true)
@@ -403,13 +407,17 @@ test('ToolExecutionPolicy denies missing or system-disabled tools before executi
     'general'
   )
   const policy = new ToolExecutionPolicy(registry)
+  const invisibleCalls: string[] = []
+  const recordInvisibleToolCall = (toolName: string) => {
+    invisibleCalls.push(toolName)
+  }
 
   assert.deepEqual(
     policy.prepareExecution({
       toolCallId: 'tool-1',
       toolName: 'missing_tool',
       args: {},
-      baseContext: createContext(),
+      baseContext: createContext({ recordInvisibleToolCall }),
       abortSignal: new AbortController().signal,
     }),
     {
@@ -436,6 +444,7 @@ test('ToolExecutionPolicy denies missing or system-disabled tools before executi
       args: {},
       baseContext: createContext({
         enabled: false,
+        recordInvisibleToolCall,
       }),
       abortSignal: new AbortController().signal,
     }),
@@ -444,6 +453,7 @@ test('ToolExecutionPolicy denies missing or system-disabled tools before executi
       error: 'Tool is not available in the current context: read_only',
     }
   )
+  assert.deepEqual(invisibleCalls, ['missing_tool', 'read_only'])
 })
 
 test('ToolExecutionPolicy denies redundant tool calls before execution', async () => {

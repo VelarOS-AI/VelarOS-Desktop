@@ -10,10 +10,10 @@ import type {
   UserActionCard,
   UserActionCardResult,
 } from '@velaros/core/types'
+
 import { usePromptFeaturesEnabledBridge } from '@hooks/chat/bridges/usePromptFeaturesEnabledBridge'
 import { useWidgetPromptBridge } from '@hooks/chat/bridges/useWidgetPromptBridge'
 import { useChatComposerDraftState } from '@hooks/chat/composer/useChatComposerDraftState'
-import { resolveCanUseExperimentalFeatures } from '@hooks/chat/composer/runProfileComposerDefaults'
 import { useChatComposerOptions } from '@hooks/chat/composer/useChatComposerOptions'
 import { useChatComposerSubmission } from '@hooks/chat/composer/useChatComposerSubmission'
 import { useGoalModePreflight } from '@hooks/chat/composer/useGoalModePreflight'
@@ -73,14 +73,8 @@ export function useChatPageComposerDraftQueueSubmission({
   sendMessage,
   agentSurfaceId = null,
   developerContext = null,
-  setSessionAutoMemoryEnabled,
   setSessionGoalMode,
-  setSessionPureChatMode,
-  setSessionWebSearchEnabled,
-  setSessionWorkspaceSandboxEnabled,
   setSessionModelSelection,
-  setSessionPermissionApprovalMode,
-  setSessionRunProfile,
   skills,
   validateBeforeSend,
 }: UseChatPageComposerSurfaceParams): UseChatPageComposerDraftQueueSubmissionReturn {
@@ -110,66 +104,33 @@ export function useChatPageComposerDraftQueueSubmission({
     isModelSaving,
     isStreaming,
     onModelSelectionChange: handleComposerModelSelectionChange,
-    onPermissionApprovalModeChange: setSessionPermissionApprovalMode,
-    onAutoMemoryEnabledChange: setSessionAutoMemoryEnabled,
     providerRuntimeConfigs,
     selectedProvider: currentSession.selectedProvider,
     selectedModel: currentSession.selectedModel,
     skills,
-    permissionApprovalMode: currentSession.permissionApprovalMode,
-    autoMemoryEnabled: currentSession.autoMemoryEnabled,
   })
 
   const composerDraft = useChatComposerDraftState({
     defaultGoalMode: currentSession.goalMode,
-    defaultPureChatMode: currentSession.pureChatMode,
-    defaultWebSearchEnabled: currentSession.webSearchEnabled,
-    defaultWorkspaceSandboxEnabled: currentSession.workspaceSandboxEnabled,
-    defaultRunProfile: currentSession.runProfile,
     enabledSkillIds: composerOptions.enabledSkillIds,
     isAwaitingInput,
     sessionId: currentSession.id,
   })
   const composerDraftLatest = useLatest(composerDraft)
   const { draft } = composerDraft
-  const canUseExperimentalFeatures = resolveCanUseExperimentalFeatures(draft.runProfile)
+  const canUseExperimentalFeatures = true
   const canUseOrchestrator = canUseExperimentalFeatures
   const resolveLockedPromptFeatures = useMemoizedFn(
     (promptFeatures: readonly ChatPromptFeatureId[]): ChatPromptFeatureId[] =>
       mergeLockedPromptFeatures(promptFeatures, lockedPromptFeatures)
   )
 
-  const setComposerRunProfile = useMemoizedFn(
-    (profile: typeof draft.runProfile) => {
-      setSessionRunProfile(profile)
-      composerDraft.setRunProfile(profile)
-    }
-  )
   const setComposerGoalMode = useMemoizedFn(
     (enabled: typeof draft.goalMode) => {
       setSessionGoalMode(enabled)
       composerDraft.setGoalMode(enabled)
     }
   )
-  const setComposerPureChatMode = useMemoizedFn(
-    (enabled: typeof draft.pureChatMode) => {
-      setSessionPureChatMode(enabled)
-      composerDraft.setPureChatMode(enabled)
-    }
-  )
-  const setComposerWorkspaceSandboxEnabled = useMemoizedFn(
-    (enabled: typeof draft.workspaceSandboxEnabled) => {
-      setSessionWorkspaceSandboxEnabled(enabled)
-      composerDraft.setWorkspaceSandboxEnabled(enabled)
-    }
-  )
-  const setComposerWebSearchEnabled = useMemoizedFn(
-    (enabled: typeof draft.webSearchEnabled) => {
-      setSessionWebSearchEnabled(enabled)
-      composerDraft.setWebSearchEnabled(enabled)
-    }
-  )
-
   const workbenchActionBridge = useWorkbenchChatActionBridge({
     messages,
     onDraftHandoff: composerDraft.appendPrompt,
@@ -248,16 +209,11 @@ export function useChatPageComposerDraftQueueSubmission({
       submitComposerDraft({
         input: item.value,
         files: item.files,
-        browserControlMode: item.browserControlMode,
         browserElementSelections: item.browserElementSelections,
         isGuidance: true,
         orchestratorMode: canUseExperimentalFeatures ? item.orchestratorMode : 'off',
         promptFeatures: resolveLockedPromptFeatures(item.promptFeatures),
-        runProfile: item.runProfile,
         goalMode: item.goalMode,
-        pureChatMode: item.pureChatMode,
-        webSearchEnabled: item.pureChatMode ? false : item.webSearchEnabled,
-        workspaceSandboxEnabled: canUseExperimentalFeatures ? item.workspaceSandboxEnabled : false,
         selectedSkillIds: item.selectedSkillIds,
         workbenchActionRunId: item.workbenchActionRunId,
         agentSurfaceId: item.agentSurfaceId,
@@ -302,11 +258,7 @@ export function useChatPageComposerDraftQueueSubmission({
     canUseOrchestrator,
     composerDraft: {
       ...composerDraft,
-      setRunProfile: setComposerRunProfile,
       setGoalMode: setComposerGoalMode,
-      setPureChatMode: setComposerPureChatMode,
-      setWebSearchEnabled: setComposerWebSearchEnabled,
-      setWorkspaceSandboxEnabled: setComposerWorkspaceSandboxEnabled,
     },
     composerOptions,
     handleSend,

@@ -3,9 +3,11 @@ import { Fragment, memo, type ReactElement, useCallback, useEffect } from 'react
 import type {
   ChatMessage,
   ChatProviderId,
+  SessionLineageContext,
   UserActionCardResult,
   WorkspaceRootEntry,
 } from '@velaros/core/types'
+
 import { MessageBubble } from '@components/chat/conversation/bubbles/MessageBubble'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import type { GoalCompletionActivitySummary } from '@components/chat/conversation/models/messageBubbleRenderModel'
@@ -37,6 +39,7 @@ interface ChatTranscriptProps {
   browserScreenshotDisplayMode?: BrowserScreenshotDisplayMode
   messages: ChatMessage[]
   sessionId: string
+  sessionLineage?: LooseOptional<SessionLineageContext>
   className?: string
   itemClassName?: string
   getQuestionMessage?: (message: ChatMessage) => Nullable<ChatMessage>
@@ -64,6 +67,7 @@ interface ChatTranscriptProps {
   }>
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
+  onOpenWorkspacePath?: (path: string) => void | Promise<void>
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
   getCanCreateBranch?: (message: ChatMessage) => boolean
   onCreateBranch?: (messageId: string, name: string) => void | Promise<void>
@@ -82,6 +86,7 @@ function ChatTranscriptInner({
   browserScreenshotDisplayMode = 'original',
   messages,
   sessionId,
+  sessionLineage,
   className,
   itemClassName,
   getQuestionMessage,
@@ -102,6 +107,7 @@ function ChatTranscriptInner({
   getDvdAction,
   onOpenBrowserLink,
   onOpenFileChange,
+  onOpenWorkspacePath,
   onReviewFileChanges,
   getCanCreateBranch,
   onCreateBranch,
@@ -125,6 +131,7 @@ function ChatTranscriptInner({
             message={message}
             browserScreenshotDisplayMode={browserScreenshotDisplayMode}
             sessionId={sessionId}
+            sessionLineage={sessionLineage}
             questionMessage={toNullable(getQuestionMessage?.(message))}
             isGuidedInput={!!getIsGuidedInput?.(message)}
             isStreaming={!!getIsStreaming?.(message)}
@@ -143,6 +150,7 @@ function ChatTranscriptInner({
             getDvdAction={getDvdAction}
             onOpenBrowserLink={onOpenBrowserLink}
             onOpenFileChange={onOpenFileChange}
+            onOpenWorkspacePath={onOpenWorkspacePath}
             onReviewFileChanges={onReviewFileChanges}
             onCreateBranch={optionalWhen(getCanCreateBranch?.(message), onCreateBranch)}
             activeUserActionCardIds={activeUserActionCardIds}
@@ -176,6 +184,7 @@ function ChatTranscriptInner({
       onCreateBranch,
       onOpenBrowserLink,
       onOpenFileChange,
+      onOpenWorkspacePath,
       onResolveUserActionCard,
       onReviewFileChanges,
       onRewindToMessage,

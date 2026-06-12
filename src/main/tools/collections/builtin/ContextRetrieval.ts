@@ -180,6 +180,122 @@ export const retrieveChatContextSchema = z.object({
     ),
 })
 
+export const recallContextSchema = z
+  .object({
+    query: z
+      .string()
+      .min(1)
+      .max(240)
+      .optional()
+      .describe(
+        parameterDescription({
+          description: '要从历史上下文中找回的信息查询；用于搜索类召回。',
+          notes: ['可用文件名、错误、命令、路径、决策或用户意图关键词。'],
+        })
+      ),
+    kind: z
+      .enum(['all', 'conversation', 'terminal'])
+      .optional()
+      .describe(
+        parameterDescription({
+          description: '搜索范围。',
+          values: [
+            'all：同时搜索会话历史和保存的终端输出。',
+            'conversation：只搜索较早可见聊天记录。',
+            'terminal：只搜索已保存的内部终端日志。',
+          ],
+          notes: ['默认 all；精确 ref 读取时忽略。'],
+        })
+      ),
+    ref: z
+      .string()
+      .min(1)
+      .optional()
+      .describe(
+        parameterDescription({
+          description: '要精确取回的上下文引用。',
+          notes: ['可传 evidence id、tool call id、ctx-payload:* 或动态上下文 handle。'],
+        })
+      ),
+    refKind: z
+      .enum(['evidence', 'tool-payload', 'payload-ref', 'context-handle'])
+      .optional()
+      .describe(
+        parameterDescription({
+          description: 'ref 的类型。',
+          values: [
+            'evidence：读取 Context OS evidence ledger 记录。',
+            'tool-payload：按 tool call id 读取保存的工具 payload。',
+            'payload-ref：按 ctx-payload:* 内容引用读取工具 payload。',
+            'context-handle：按动态上下文 handle 取回压缩上下文。',
+          ],
+          notes: ['传 ref 时必须传 refKind。'],
+        })
+      ),
+    reason: z
+      .string()
+      .min(1)
+      .max(240)
+      .optional()
+      .describe(
+        parameterDescription({
+          description: '为什么现在需要这段历史上下文；精确 ref 读取时必填。',
+        })
+      ),
+    maxResults: z
+      .number()
+      .int()
+      .min(1)
+      .max(20)
+      .optional()
+      .describe(
+        parameterDescription({
+          description: '搜索模式最多返回多少条匹配结果。',
+          notes: ['默认 8。'],
+        })
+      ),
+    maxChars: z
+      .number()
+      .int()
+      .min(1_000)
+      .max(30_000)
+      .optional()
+      .describe(
+        parameterDescription({
+          description: '最多返回多少字符。',
+          notes: ['默认 8000；只有聚焦需求才提高上限。'],
+        })
+      ),
+  })
+  .superRefine((input, refinementContext) => {
+    if (input.ref) {
+      if (!input.refKind) {
+        refinementContext.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['refKind'],
+          message: '传 ref 时必须提供 refKind。',
+        })
+      }
+      if (!input.reason?.trim()) {
+        refinementContext.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['reason'],
+          message: '精确取回 ref 时必须提供 reason。',
+        })
+      }
+      return
+    }
+
+    if (!input.query?.trim()) {
+      refinementContext.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['query'],
+        message: '搜索召回必须提供 query；精确取回必须提供 ref。',
+      })
+    }
+  })
+
+export type RecallContextInput = z.infer<typeof recallContextSchema>
 export type SearchConversationHistoryInput = z.infer<typeof searchConversationHistorySchema>
 export type ReadEvidenceInput = z.infer<typeof readEvidenceSchema>
 export type ReadToolPayloadInput = z.infer<typeof readToolPayloadSchema>

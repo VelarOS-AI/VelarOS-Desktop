@@ -1,7 +1,8 @@
 import { type ReactElement,useEffect, useState } from 'react'
-import { StyleUtils } from '@utils/style/style.utils'
 
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
+
+import { StyleUtils } from '@utils/style/style.utils'
 
 import styles from '@/styles/components/brand/VelarSailMark.module.css'
 

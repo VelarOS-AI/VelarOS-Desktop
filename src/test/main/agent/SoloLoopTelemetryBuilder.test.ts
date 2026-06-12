@@ -17,7 +17,7 @@ test('buildSoloToolAllocatorTelemetry normalizes missing allocator messages to n
   const telemetry = buildSoloToolAllocatorTelemetry({
     baselineToolNames: ['tool_request'],
     grantedCategoryIds: ['workspace-inspect'],
-    grantedToolNames: ['velaros_workspace_read', 'tool_request'],
+    grantedToolNames: ['ws_read', 'tool_request'],
     deniedRequests: [
       {
         operation: 'edit',
@@ -51,6 +51,51 @@ test('buildSoloToolAllocatorTelemetry normalizes missing allocator messages to n
         message: '需要先选择工作区。',
       },
     ],
+    enableToolsPerSession: 0,
+    dedupeHitCount: 0,
+    invisibleToolCallCount: 0,
+    confirmCardsPerSession: 0,
+    toolsBlockCacheInvalidationRate: null,
+    turnsPerCompletedTask: null,
+  })
+})
+
+test('buildSoloToolAllocatorTelemetry includes tool layer counters', () => {
+  const telemetry = buildSoloToolAllocatorTelemetry({
+    grantedCategoryIds: [],
+    grantedToolNames: [],
+    deniedRequests: [],
+    advisor: {
+      called: false,
+    },
+    fuse: {
+      tripped: false,
+    },
+    toolLayerMetrics: {
+      enableToolsPerSession: 2,
+      dedupeHitCount: 3,
+      invisibleToolCallCount: 4,
+      confirmCardsPerSession: 5,
+      toolsBlockCacheInvalidationRate: 0.5,
+      turnsPerCompletedTask: 7,
+    },
+  })
+
+  assert.deepEqual(telemetry, {
+    advisorCalled: false,
+    advisorMessage: null,
+    advisorError: null,
+    fuseTripped: false,
+    fuseMessage: null,
+    grantedCategoryIds: [],
+    grantedToolCount: 0,
+    deniedRequests: [],
+    enableToolsPerSession: 2,
+    dedupeHitCount: 3,
+    invisibleToolCallCount: 4,
+    confirmCardsPerSession: 5,
+    toolsBlockCacheInvalidationRate: 0.5,
+    turnsPerCompletedTask: 7,
   })
 })
 

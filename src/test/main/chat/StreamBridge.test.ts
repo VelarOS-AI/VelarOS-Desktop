@@ -10,10 +10,10 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import type { ChatStreamEventEnvelope } from '@velaros/core/types'
 import { IpcChannel } from '@velaros/ipc'
 
 import { ChatStreamBridge } from '../../../main/chat/StreamBridge'
-import type { ChatStreamEventEnvelope } from '@velaros/core/types'
 
 Reflect.set(globalThis, 'Log', {
   tag: () => ({

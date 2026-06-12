@@ -1,6 +1,7 @@
 import type { ChatMessage } from '@velaros/core/types'
-import { useMemoizedFn } from '@hooks/generic'
+
 import { readLocalAttachmentFile } from '@hooks/chat/runtime/ipc/chatAttachmentIpcEffects'
+import { useMemoizedFn } from '@hooks/generic'
 import type { UseMonotonicAsyncRequestResult } from '@hooks/useMonotonicAsyncRequest'
 import {
   getChatMessageComposerDraftText,

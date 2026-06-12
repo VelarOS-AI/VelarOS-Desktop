@@ -10,8 +10,9 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { resolveExecutionDvdTriggerMessage } from '../../../main/chat/ExecutionCoordinator'
 import type { ChatSendRequest } from '@velaros/core/types'
+
+import { resolveExecutionDvdTriggerMessage } from '../../../main/chat/ExecutionCoordinator'
 
 function request(messages: ChatSendRequest['messages']): ChatSendRequest {
   return {

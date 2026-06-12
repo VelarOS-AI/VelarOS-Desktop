@@ -1,4 +1,5 @@
 import type { AppLocale, ToolCategoryId, ToolPermission } from '@velaros/core/types'
+
 import { isTranslationKeyDebugModeEnabled, messages } from '@/i18n'
 
 type ToolMessageSection =

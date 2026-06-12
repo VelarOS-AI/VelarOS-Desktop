@@ -3,12 +3,12 @@ import { join } from 'node:path'
 import { is } from '@electron-toolkit/utils'
 import { app, BrowserWindow, nativeImage, shell } from 'electron'
 
-import { IpcChannel } from '@velaros/ipc'
+import { WORKBENCH_DESKTOP_VIEWPORT } from '@velaros/core/constants/workbenchViewport'
+import type { AppOpenWorkbenchWindowRequest } from '@velaros/core/types'
 import { optionalWhen, optionalWhenLazy } from '@velaros/core/utils/optionalWhen'
+import { IpcChannel } from '@velaros/ipc'
 
 import { BrowserChatPopoutWindowFrameName } from '@shared/constants/windows'
-import { WORKBENCH_DESKTOP_VIEWPORT } from '@shared/constants/workbenchViewport'
-import type { AppOpenWorkbenchWindowRequest } from '@velaros/core/types'
 
 import appIconPath from '../../renderer/public/velaros-icon.png?asset'
 import { typedIpc } from '../ipc/TypedIpc'

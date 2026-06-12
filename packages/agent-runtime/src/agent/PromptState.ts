@@ -1,6 +1,10 @@
 import type { ModelMessage } from 'ai'
 
 import { isRunProfileId } from '@velaros/core/constants/runProfiles'
+import {
+  isProjectWorkspaceRootSource,
+  WorkspaceRootSource,
+} from '@velaros/core/constants/workspaceSpaces'
 import { logRuntime } from '@velaros/core/logger'
 import type {
   ActiveContextArtifact,
@@ -10,6 +14,7 @@ import type {
   AgentSurfaceId,
   BrowserControlMode,
   BrowserSiteContext,
+  BrowserUserActivitySummary,
   ChatPromptFeatureId,
   ExecutionTaskPlanStep,
   ExecutionTaskPlanStepStatus,
@@ -25,10 +30,6 @@ import type {
   WorkflowType,
   WorkspaceVerificationStatus,
 } from '@velaros/core/types'
-import {
-  isProjectWorkspaceRootSource,
-  WorkspaceRootSource,
-} from '@velaros/core/constants/workspaceSpaces'
 
 import {
   createRuntimePromptSegments,
@@ -83,6 +84,7 @@ interface PromptStateSystemApi {
 
 interface PromptStateBrowserApi {
   getContext(): Nullable<BrowserSiteContext>
+  consumeUserActivitySummary?(): Nullable<BrowserUserActivitySummary>
   listFiles(options: {
     path?: string
     recursive?: boolean
@@ -132,6 +134,7 @@ interface PromptStateWorkspaceSignalsCoordinator {
   ): {
     workspaceFilesystemTouchHint: Nullable<string>
     workspaceActiveEditorHint: Nullable<string>
+    workspaceCollaborationHint?: Nullable<string>
   }
 }
 
@@ -194,9 +197,10 @@ class PromptStateBuilder {
     )
     const workspaceFilesystemTouchHint = hints.workspaceFilesystemTouchHint
     const workspaceActiveEditorHint = hints.workspaceActiveEditorHint
+    const workspaceCollaborationHint = hints.workspaceCollaborationHint ?? null
     const activeRootEntry = toNullable(roots.find((entry) => entry.active))
-    const activeWorkspaceRootSource = activeRootEntry?.source
-      ?? (overview.activeWorkspaceRoot ? WorkspaceRootSource.Project : null)
+    const activeWorkspaceRootSource =
+      activeRootEntry?.source ?? (overview.activeWorkspaceRoot ? WorkspaceRootSource.Project : null)
     const hasProjectWorkspace = roots.some((entry) => isProjectWorkspaceRootSource(entry.source))
     const visibleRoots = roots.slice(0, 4).map((entry) => `[${entry.source}] ${entry.path}`)
     const snapshot = toolContext.codingSession.getSnapshot()
@@ -228,6 +232,9 @@ class PromptStateBuilder {
       browserModeActive && browserContext
         ? await summarizeBrowserWorkspaceAssets(toolContext.browser, browserContext)
         : null
+    const browserUserActivitySummary = browserModeActive
+      ? (toolContext.browser.consumeUserActivitySummary?.() ?? null)
+      : null
     // devEnvironmentContext 和 projectExecutionWorkflow 改为按需拉取。
     // 模型如果需要环境上下文，主动调用 summarize_current_dev_environment / get_project_info。
     // 自动注入会在每轮带入大量未必相关的环境状态，增加信号引导模型进行不必要验证的概率。
@@ -236,7 +243,7 @@ class PromptStateBuilder {
       projectExecutionWorkflow: null,
     }
     const devEnvironmentContext = devEnvironmentPromptState.devEnvironmentContext
-    // 系统命令提示改为按需获取：模型需要时通过系统 run_command 尝试或
+    // 系统命令提示改为按需获取：模型需要时通过系统 bash 尝试或
     // 调用 summarize_current_dev_environment 自行探测，不在每轮自动探测注入。
     const systemToolHints: SystemToolPromptHint[] = []
     const recentToolFailures = this.collectRecentToolFailures(messages)
@@ -286,6 +293,7 @@ class PromptStateBuilder {
       browserControlMode: toolContext.browserControlMode,
       browserUrl: toNullable(browserContext?.url),
       browserWorkspaceRoot: toNullable(browserContext?.workspaceRoot),
+      browserUserActivitySummary,
       browserIntentHint,
       browserAssetSummary,
       activeWorkspaceRoot: overview.activeWorkspaceRoot,
@@ -336,6 +344,7 @@ class PromptStateBuilder {
         : null,
       workspaceFilesystemTouchHint,
       workspaceActiveEditorHint,
+      workspaceCollaborationHint,
     }
 
     return {
@@ -373,7 +382,10 @@ class PromptStateBuilder {
         hasProjectAiRules: !!projectAiRulesPrompt,
         internalImplementationAccess: hasInternalImplementationAccess,
         developerContext: toNullable(toolContext.developerContext),
-        hasWorkbenchWorkspaceSignals: !!workspaceFilesystemTouchHint || !!workspaceActiveEditorHint,
+        hasWorkbenchWorkspaceSignals:
+          !!workspaceFilesystemTouchHint ||
+          !!workspaceActiveEditorHint ||
+          !!workspaceCollaborationHint,
       },
       segments: createRuntimePromptSegments(runtimeSnapshot),
       devEnvironmentContext,
@@ -449,9 +461,7 @@ class PromptStateBuilder {
     toolContext: PromptStateToolContext,
     preparedToolCategories?: PromptStatePreparedToolCategories
   ): PromptStatePreparedToolCategories {
-    if (preparedToolCategories) {
-      return preparedToolCategories
-    }
+    if (preparedToolCategories) return preparedToolCategories
 
     return {
       enabled: toolContext.listToolCategories('enabled'),

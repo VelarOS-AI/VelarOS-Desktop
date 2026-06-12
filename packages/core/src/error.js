@@ -46,7 +46,7 @@ export class AppError extends Error {
         return {
             code: this.code,
             message: this.message,
-            context: optionalWhen((!Object.keys(this.context).isEmpty), this.context),
+            context: Object.keys(this.context).length > 0 ? this.context : undefined,
         };
     }
     static fromJSON(obj) {

@@ -1,10 +1,9 @@
 import { electronApp, is } from '@electron-toolkit/utils'
 import { app, session, shell } from 'electron'
 
+import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 import { IpcChannel } from '@velaros/ipc'
 import { airJellyGatewayClient } from '@velaros/model-runtime'
-
-import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
 import { typedIpc } from '../ipc/TypedIpc'
 import {

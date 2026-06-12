@@ -1,3 +1,4 @@
+import type { WorkspaceCollaborationCoordinator } from '../collaboration'
 import { CommandHelper } from '../storage/commands/Helpers'
 import { GitNewFileTracker } from '../storage/git/NewFileTracker'
 
@@ -19,7 +20,9 @@ interface WorkbenchParts {
   terminal: TerminalSessions
 }
 
-function createWorkbenchParts(): WorkbenchParts {
+function createWorkbenchParts(
+  workspaceCollaborationCoordinator?: WorkspaceCollaborationCoordinator
+): WorkbenchParts {
   const paths = new PathResolver()
   const entries = new DirectoryEntries(paths)
   const commandHelper = new CommandHelper()
@@ -27,7 +30,7 @@ function createWorkbenchParts(): WorkbenchParts {
 
   return {
     directories: new DirectoryListing(paths, entries),
-    files: new FileOperations(paths, entries, gitNewFileTracker),
+    files: new FileOperations(paths, entries, gitNewFileTracker, workspaceCollaborationCoordinator),
     search: new SearchIndex(paths, entries),
     languageServices: new WorkbenchLanguageServices(paths),
     commands: new CommandRunner(paths, commandHelper),

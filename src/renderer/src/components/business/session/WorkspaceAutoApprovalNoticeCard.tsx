@@ -1,12 +1,13 @@
 import { CheckIcon, XIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
+import type { WorkspaceAutoApprovalNotice } from '@velaros/core/types'
+
 import {
   ActionCardIconButton,
   InteractionSuggestionCard,
   PermissionsSettingsActionButton,
 } from '@components/business/chat'
-import type { WorkspaceAutoApprovalNotice } from '@velaros/core/types'
 import { useI18n } from '@/i18n'
 
 export interface WorkspaceAutoApprovalNoticeCardProps {

@@ -336,6 +336,12 @@ const LmStudioProviderCatalog = {
   ],
 } satisfies SharedProviderCatalog
 
+const FreeLLMApiProviderCatalog = {
+  provider: 'freellmapi',
+  defaultModel: AirJellyAutoModelId,
+  models: [{ id: AirJellyAutoModelId, contextWindow: AirJellyAutoFallbackContextWindow }],
+} satisfies SharedProviderCatalog
+
 const sharedProviderCatalogs = [
   {
     provider: 'openrouter',
@@ -372,6 +378,7 @@ const sharedProviderCatalogs = [
   VolcengineProviderCatalog,
   OllamaProviderCatalog,
   LmStudioProviderCatalog,
+  FreeLLMApiProviderCatalog,
   CustomProviderCatalog,
   AirJellySharedProviderCatalog,
 ] as const satisfies readonly SharedProviderCatalog[]

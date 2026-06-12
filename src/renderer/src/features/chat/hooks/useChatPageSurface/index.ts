@@ -6,11 +6,13 @@
  */
 
 import type { AgentDeveloperContext, AgentSurfaceId } from '@velaros/core/types'
+
 import { type useChat } from '@hooks/chat'
 import type { ChatBrowserWorkspaceSurfaceModel } from '@hooks/chat/browser/useChatBrowserWorkspaceSurface'
 import { type useChatPageChromeState } from '@hooks/chat/browser/useChatPageChromeState'
 import { type useChatConversationViewModel } from '@hooks/chat/conversation/useChatConversationViewModel'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
+import { getActiveProjectWorkspaceRootPath } from '@hooks/workspace/workspaceGitActiveRoot'
 import { type useChatPageComposerSurface } from '@/features/chat/hooks/useChatPageComposerSurface'
 
 import { useChatPageChatContextSlice } from './useChatPageChatContextSlice'
@@ -26,6 +28,9 @@ export interface UseChatPageSurfaceResult {
   composer: ReturnType<typeof useChatPageComposerSurface>
   conversation: ReturnType<typeof useChatConversationViewModel>
   session: ChatSession
+  workspace: {
+    activeProjectRootPath: Nullable<string>
+  }
   execution: {
     createSessionBranch: ReturnType<typeof useChat>['sessionBranchActions']['createSessionBranch']
     resolveConfirmation: ReturnType<typeof useChat>['resolveConfirmation']
@@ -82,6 +87,11 @@ export function useChatPageSurface({
     composer: sessionVm.composer,
     conversation: sessionVm.conversation,
     session: chatContext.chatRuntime.currentSession,
+    workspace: {
+      activeProjectRootPath: workspaceBrowser.workspaceOverview
+        ? getActiveProjectWorkspaceRootPath(workspaceBrowser.workspaceOverview)
+        : null,
+    },
     execution: {
       createSessionBranch: chatContext.chatRuntime.sessionBranchActions.createSessionBranch,
       resolveConfirmation: chatContext.chatRuntime.resolveConfirmation,

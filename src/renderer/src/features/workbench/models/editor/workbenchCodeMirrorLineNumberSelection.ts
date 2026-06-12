@@ -1,5 +1,5 @@
-import { EditorSelection, type EditorState } from '@codemirror/state'
-import { lineNumbers, type Extension, type EditorView } from '@codemirror/view'
+import { EditorSelection, type EditorState, type Extension } from '@codemirror/state'
+import { type EditorView,lineNumbers } from '@codemirror/view'
 
 export function workbenchLineNumberSelectionRange(
   state: EditorState,
@@ -28,8 +28,9 @@ export function buildWorkbenchLineNumberSelection(
   const toLine = state.doc.line(endLineNumber)
   const from = fromLine.from
   const to = endLineNumber < state.doc.lines ? toLine.to + 1 : toLine.to
+  const head = clickedLineNumber < anchorLineNumber ? from : to
 
-  return EditorSelection.single(from, to, anchor)
+  return EditorSelection.create([EditorSelection.range(anchor, head)])
 }
 
 export function buildWorkbenchLineNumberDragSelection(
@@ -120,6 +121,7 @@ function handleLineNumberPointerDown(
 export const workbenchLineNumbersExtension: Extension = lineNumbers({
   domEventHandlers: {
     mousedown(view, line, event) {
+      if (!(event instanceof MouseEvent)) return false
       return handleLineNumberPointerDown(view, line, event)
     },
   },

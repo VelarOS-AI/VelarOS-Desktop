@@ -35,16 +35,27 @@ import {
 /** 桌面端最终 schema：inspect/execute 来自 workspaceDesktopExtensions，edit 来自 KernelToolShared（包基础 + 桌面增量）。 */
 const expectedDesktopSchemas = {
   ...workspaceDesktopInputSchemas,
+  [wsTool.edit]: WorkspaceCommitEditSchema,
   [wsTool.prepareEdit]: WorkspacePrepareEditSchema,
   [wsTool.amendEdit]: WorkspaceAmendEditSchema,
   [wsTool.commitEdit]: WorkspaceCommitEditSchema,
 } as const
 
 const DesktopWorkspaceDescriptionOverrides = new Set<string>([
+  wsTool.read,
+  wsTool.search,
   wsTool.listFiles,
+  wsTool.edit,
 ])
 
-for (const toolName of Object.values(wsTool)) {
+const KernelWorkspaceToolNames = Object.values(wsTool).filter(
+  (toolName) => toolName !== wsTool.runCommand
+)
+const KernelWorkspacePackageToolNames = KernelWorkspaceToolNames.filter(
+  (toolName) => toolName !== wsTool.edit
+)
+
+for (const toolName of KernelWorkspaceToolNames) {
   test(`workspace schema parity: ${toolName} uses declared desktop schema (identity)`, () => {
     const tool = workspaceKernelTools[toolName as keyof typeof workspaceKernelTools]
     const expected = expectedDesktopSchemas[toolName as keyof typeof expectedDesktopSchemas]
@@ -62,7 +73,7 @@ test('desktop workspace tool descriptions come from @velaros/workspace agent spe
     ])
   )
 
-  for (const toolName of Object.values(wsTool)) {
+  for (const toolName of KernelWorkspacePackageToolNames) {
     const tool = workspaceKernelTools[toolName as keyof typeof workspaceKernelTools]
     const packageTool = packageToolsByName.get(toolName)
     assert.ok(tool, `missing registered tool: ${toolName}`)

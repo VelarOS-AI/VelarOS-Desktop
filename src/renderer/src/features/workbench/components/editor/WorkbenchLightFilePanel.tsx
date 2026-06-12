@@ -1,12 +1,13 @@
-import { Text } from '@velaros/ui/primitives/display/Text'
 import { lazy, type ReactElement, Suspense } from 'react'
 
-import { fileLanguage } from '@/features/workbench/models/shared/workbenchUtils'
+import { Text } from '@velaros/ui/primitives/display/Text'
+
 import {
   EMPTY_LIGHT_EDITOR_PROJECT_CONTEXT_INDEX,
   resolveLightEditorLanguagePath,
 } from '@/features/workbench/models/lightEditorModel'
 import type { WorkbenchThemeId } from '@/features/workbench/models/settings/workbenchPreferences'
+import { fileLanguage } from '@/features/workbench/models/shared/workbenchUtils'
 import type { WorkbenchLightEditorTab } from '@/features/workbench/types/workbenchTypes'
 import { useI18n } from '@/i18n'
 

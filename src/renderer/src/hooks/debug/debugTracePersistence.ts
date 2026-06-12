@@ -1,5 +1,5 @@
-import type { DebugIpcTapEvent, DebugNetworkEntry } from './debugTraceTypes'
 import { exportDebugTraceStoreForSession } from './debugTraceSessionStore'
+import type { DebugIpcTapEvent, DebugNetworkEntry } from './debugTraceTypes'
 
 export interface DebugTracePersistenceSnapshot {
   debugNetworkTrace: DebugNetworkEntry[]

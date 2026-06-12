@@ -19,8 +19,9 @@ import type { ToolExecutionPolicyRegistry } from '../tools'
 
 import {
   buildToolPayloadRefsForProviderMessages,
-  compileProviderSendRequest,
+  collectProviderRequestHistoryToolNames,
   type CompiledProviderRequest,
+  compileProviderSendRequest,
   type ContextPayloadStore,
   ProviderRequestCompiler,
 } from './context'
@@ -201,9 +202,13 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
           })
           const systemDelivery = buildSystemPromptDelivery(args.systemPrompt, args.stableCutoff)
           const providerSystem = systemDelivery.system ?? ''
-          const aiTools = this.toolRegistry.toAiTools(args.toolContext, args.allowTools, {
+          const providerToolNames = this.resolveProviderToolNames(args.history, args.allowTools)
+          const aiTools = this.toolRegistry.toAiTools(args.toolContext, providerToolNames, {
             toolSchemaChars: args.toolSchemaChars,
           })
+          const providerAvailableToolNames = Object.keys(aiTools).sort((left, right) =>
+            left.localeCompare(right)
+          )
           const compiledRequest = await compileProviderSendRequest(
             {
               sessionId: args.toolContext.sessionId?.trim() || 'unknown-session',
@@ -217,10 +222,12 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
               systemPrompt: providerSystem,
               toolSchemaChars: this.resolveToolSchemaChars(
                 args.toolContext,
-                args.allowTools,
+                providerAvailableToolNames,
                 aiTools,
                 args.toolSchemaChars
               ),
+              availableToolNames: providerAvailableToolNames,
+              toolChoiceName: this.resolveToolChoiceName(args.toolChoice),
               toolPayloadReferenceBudgetChars: 8_000,
               contextWindow: args.contextWindow ?? args.contextUsageOptions?.contextWindow,
               contextUsageOptions: args.contextUsageOptions,
@@ -257,6 +264,7 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
               percent: compiledRequest.estimate.percent,
               usableContextWindow: compiledRequest.estimate.usableContextWindow,
             },
+            requestFingerprint: compiledRequest.requestFingerprint,
           })
         },
         {
@@ -333,6 +341,27 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
     turnState.hasVisibleOutput = false
   }
 
+  private resolveProviderToolNames(
+    history: readonly ModelMessage[],
+    allowTools?: string[]
+  ): string[] | undefined {
+    if (!allowTools) return undefined
+
+    return [
+      ...new Set([...allowTools, ...collectProviderRequestHistoryToolNames(history)]),
+    ].sort((left, right) => left.localeCompare(right))
+  }
+
+  private resolveToolChoiceName(toolChoice?: ToolChoice<ToolSet>): LooseOptional<string> {
+    if (!toolChoice || typeof toolChoice !== 'object') return undefined
+
+    const candidate = (toolChoice as { type?: unknown; toolName?: unknown })
+    if (candidate.type !== 'tool' || !isString(candidate.toolName)) return undefined
+
+    const trimmed = candidate.toolName.trim()
+    return trimmed || undefined
+  }
+
   private resolveToolSchemaChars(
     toolContext: TToolContext,
     allowTools: string[] | undefined,
@@ -345,11 +374,9 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
       toolNames.every((toolName) =>
         Object.prototype.hasOwnProperty.call(preparedToolSchemaChars, toolName)
       )
-    ) {
-      return Object.fromEntries(
+    ) return Object.fromEntries(
         toolNames.map((toolName) => [toolName, Math.max(0, preparedToolSchemaChars[toolName] ?? 0)])
       )
-    }
     const measured = this.toolRegistry.estimateToolSerializedCharsByName?.(toolContext, toolNames)
 
     if (measured) return measured
@@ -411,6 +438,7 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
         turn,
         percent: compiledRequest.estimate.percent,
         pressureKind: compiledRequest.decision.pressureKind,
+        requestFingerprint: compiledRequest.requestFingerprint,
       }
     )
   }
@@ -429,11 +457,12 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
         ledger: compiledRequest.ledger,
         zoneDiagnostics: compiledRequest.decision.zoneDiagnostics,
         reclaimAttempts: compiledRequest.reclaimAttempts ?? 0,
+        requestFingerprint: compiledRequest.requestFingerprint,
       })
     )
   }
 }
 
-export { StreamTurn, buildSystemPromptDelivery, PromptCacheMinStableSystemChars }
+export { buildSystemPromptDelivery, PromptCacheMinStableSystemChars,StreamTurn }
 export { StreamTurn as AgentStreamTurnHelper }
 export type { StreamTurnEvents, StreamTurnProvider, StreamTurnToolContext, StreamTurnToolRegistry }

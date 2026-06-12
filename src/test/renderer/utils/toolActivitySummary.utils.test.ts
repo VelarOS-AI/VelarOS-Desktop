@@ -10,8 +10,9 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { getToolActivityGroupSummary } from '../../../renderer/src/utils/tool/toolActivitySummary.utils'
 import type { ToolCallBlock } from '@velaros/core/types'
+
+import { getToolActivityGroupSummary } from '../../../renderer/src/utils/tool/toolActivitySummary.utils'
 
 function createToolBlock(
   input: Partial<ToolCallBlock> & Pick<ToolCallBlock, 'toolName'>
@@ -31,7 +32,7 @@ test('tool activity summaries combine edited files, searches, and commands', () 
   const summary = getToolActivityGroupSummary(
     [
       createToolBlock({
-        toolName: 'velaros_workspace_apply_edit',
+        toolName: 'ws_apply_edit',
         result: {
           status: 'applied',
           transactionId: 'tx-1',
@@ -67,7 +68,7 @@ test('tool activity summaries collect workspace read paths from paths args', () 
   const summary = getToolActivityGroupSummary(
     [
       createToolBlock({
-        toolName: 'velaros_workspace_read',
+        toolName: 'ws_read',
         args: { paths: ['src/a.ts', 'src/b.ts'], maxChars: 20_000 },
       }),
     ],
@@ -125,7 +126,7 @@ test('tool activity summaries ignore dry-run edits', () => {
   const summary = getToolActivityGroupSummary(
     [
       createToolBlock({
-        toolName: 'velaros_workspace_apply_edit',
+        toolName: 'ws_apply_edit',
         args: { path: 'src/a.ts', dryRun: true },
       }),
       createToolBlock({ toolName: 'list_files', args: { path: 'src' } }),

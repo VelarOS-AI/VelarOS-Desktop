@@ -1,12 +1,15 @@
+import { type ReactElement, useEffect, useMemo, useState } from 'react'
+import { CaretDownIcon, CaretRightIcon, ListBulletsIcon, WarningCircleIcon } from '@phosphor-icons/react'
+
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Title } from '@velaros/ui/primitives/display/Title'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
-import { CaretDownIcon, CaretRightIcon, ListBulletsIcon, WarningCircleIcon } from '@phosphor-icons/react'
-import { type ReactElement, useEffect, useMemo, useState } from 'react'
 
+import { WorkbenchProblemSeverityIcon } from '@/features/workbench/components/editor/WorkbenchProblemSeverityIcon'
+import type { WorkbenchLanguageServiceInsights } from '@/features/workbench/hooks/useWorkbenchLanguageServiceInsights'
 import {
   buildWorkbenchProblemLocations,
   formatWorkbenchProblemDisplayMessage,
@@ -19,13 +22,11 @@ import {
   buildWorkbenchEditorOutline,
   type WorkbenchEditorOutlineKind,
 } from '@/features/workbench/models/editor/workbenchEditorModel'
-import type { WorkbenchLanguageServiceInsights } from '@/features/workbench/hooks/useWorkbenchLanguageServiceInsights'
 import type {
   WorkbenchCommandBundle,
   WorkbenchEditorDocumentBundle,
   WorkbenchSelectionBundle,
 } from '@/features/workbench/types/workbenchSurfaceBundles'
-import { WorkbenchProblemSeverityIcon } from '@/features/workbench/components/editor/WorkbenchProblemSeverityIcon'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type { WorkbenchSearchEntriesResult } from '@velaros/core/types'
+
 import { useDebounceFn, useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'

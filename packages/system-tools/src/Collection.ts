@@ -1,13 +1,13 @@
 import { structureToolDescriptionsForCategory } from '@velaros/core/utils/ToolDescription'
 
-import { atomicTools } from './Atomic.tool'
 import { systemOverviewTools } from './Overview.tool'
+import { systemPrimitiveTools } from './Primitive.tool'
 import { systemProjectDiscoveryTools } from './ProjectDiscovery.tool'
 import { systemProjectRuntimeTools } from './ProjectRuntime.tool'
 import { systemRuntimeTools } from './Runtime.tool'
 import { systemWorkspaceTools } from './Workspace.tool'
 
-const systemProjectTools = {
+const systemProjectExtensionTools = {
   discover_projects: systemProjectDiscoveryTools.discover_projects,
   list_recent_projects: systemProjectDiscoveryTools.list_recent_projects,
   infer_active_project: systemProjectDiscoveryTools.infer_active_project,
@@ -19,24 +19,29 @@ const systemProjectTools = {
 }
 
 /**
- * 系统控制工具集合。
+ * 默认系统控制工具集合。
  *
- * system-control 类别下的公开工具名在这里汇总；具体实现按 overview/project/runtime/
- * workspace 分模块维护。
+ * 默认模型工具面收敛为少量正交 primitive。高层项目发现、运行时诊断留在
+ * systemExtensionTools 单独启用；旧 atomic 名称已经退出注册面。
  *
- * 注意：system-control 保留系统运行环境的 run_command；workspace-execute 另有项目工作区命令。
+ * 注意：system-control 的 shell primitive 名为 bash；项目工作区命令使用
+ * ws_run_command。
  */
 const rawSystemTools = {
-  /** 系统级 Atomic 原子文件工具（工作区外读写/搜索）。 */
-  ...atomicTools,
-  /** 系统总览相关能力。 */
+  ...systemPrimitiveTools,
+  get_system_overview: systemOverviewTools.get_system_overview,
+  workspace_roots: systemWorkspaceTools.workspace_roots,
+}
+
+const rawSystemExtensionTools = {
   ...systemOverviewTools,
-  /** 系统项目相关能力。 */
-  ...systemProjectTools,
-  /** 全局搜索、shell 环境、系统命令、端口和后台任务。 */
+  ...systemProjectExtensionTools,
   ...systemRuntimeTools,
-  /** 工作区 root 管理和系统路径/应用打开。 */
-  ...systemWorkspaceTools
+  ...systemWorkspaceTools,
 }
 
 export const systemTools = structureToolDescriptionsForCategory(rawSystemTools, 'system-control')
+export const systemExtensionTools = structureToolDescriptionsForCategory(
+  rawSystemExtensionTools,
+  'system-control'
+)

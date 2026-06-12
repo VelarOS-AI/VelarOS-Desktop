@@ -1,5 +1,6 @@
 import { resolve } from 'node:path'
 
+import { AppError } from '@velaros/core/error'
 import {
   type CodeContextRequest,
   type CodeContextResult,
@@ -40,16 +41,14 @@ import {
   DefaultCodeIntelligenceConfig,
 } from '@velaros/core/types'
 
-import { AppError } from '@velaros/core/error'
-
-import type { CodeGraphLaunchSpec } from './CodeGraphBinaryResolver'
-import { codeGraphBinaryResolver } from './CodeGraphBinaryResolver'
-import { readProjectSourceUtf8 } from './ProjectSourceReader'
 import { codeIntelligenceError } from '../errors'
 import type { CodeIntelligenceProvider } from '../Provider'
 
+import type { CodeGraphLaunchSpec } from './CodeGraphBinaryResolver'
+import { codeGraphBinaryResolver } from './CodeGraphBinaryResolver'
 import { type CodeGraphCli } from './CodeGraphCli'
 import { codeGraphMcpSessionRegistry } from './CodeGraphMcpSession'
+import { AsyncSemaphore } from './concurrency'
 import {
   extractImportSpecifiers,
   inferFrameworkLabels,
@@ -58,10 +57,8 @@ import {
   parseCodeGraphSymbols,
   resolveImportToProjectPath,
 } from './normalize'
-import {
-  extractDeclaredSymbolNames,
-  extractIdentifierAtPosition,
-} from './symbolExtraction'
+import { readProjectSourceUtf8 } from './ProjectSourceReader'
+import { extractDeclaredSymbolNames, extractIdentifierAtPosition } from './symbolExtraction'
 
 /** 文件依赖图全图默认/上限节点数，以及局部 BFS 默认/上限跳数。 */
 const DEFAULT_GRAPH_MAX_NODES = 300
@@ -70,11 +67,18 @@ const DEFAULT_GRAPH_LOCAL_DEPTH = 2
 const GRAPH_LOCAL_DEPTH_CAP = 5
 /** 构建邻接表时扫描的最大文件数，避免超大仓库读取过多文件。 */
 const GRAPH_MAX_SCANNED_FILES = 600
+const GRAPH_DEPENDENCY_READ_CONCURRENCY = 16
 
 interface FileAdjacency {
   files: string[]
+  totalFileCount: number
   forward: Map<string, string[]>
   reverse: Map<string, string[]>
+}
+
+interface FileAdjacencyCacheEntry {
+  scannedFileLimit: number
+  promise: Promise<FileAdjacency>
 }
 
 interface GraphPathSelection {
@@ -119,6 +123,7 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
   private lastDiagnostics: CodeIndexDiagnostics = this.buildUnavailableDiagnostics()
   private readonly nodeByIdCache = new Map<string, Map<string, CodeNode>>()
   private readonly nodesInFileCache = new Map<string, Map<string, CodeNode[]>>()
+  private readonly fileAdjacencyCache = new Map<string, FileAdjacencyCacheEntry>()
 
   constructor(
     private readonly cli: CodeGraphCli,
@@ -254,7 +259,9 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
     const resolved = await this.resolveNodeById(root, launch, input.nodeId)
     if (resolved) return resolved
 
-    const symbol = input.nodeId.includes(':') ? input.nodeId.split(':').slice(2).join(':') : input.nodeId
+    const symbol = input.nodeId.includes(':')
+      ? input.nodeId.split(':').slice(2).join(':')
+      : input.nodeId
     if (!symbol.trim()) return null
 
     const result = await codeGraphMcpSessionRegistry.callTool(root, launch, 'codegraph_node', {
@@ -265,7 +272,8 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
     const hit = fromSearch.find((entry) => entry.node.id === input.nodeId) ?? fromSearch[0]
     if (hit) return hit.node
 
-    if (result.text.trim()) return parseCodeGraphNode(root, {
+    if (result.text.trim())
+      return parseCodeGraphNode(root, {
         id: input.nodeId,
         kind: 'other',
         name: symbol,
@@ -292,9 +300,7 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
     const launch = this.ensureLaunch()
     const root = resolve(input.projectRoot)
     const symbol = await this.resolveDefinitionSymbol(root, input)
-    const results = symbol
-      ? await this.cli.query(root, launch, symbol, { limit: 8 })
-      : []
+    const results = symbol ? await this.cli.query(root, launch, symbol, { limit: 8 }) : []
     return results.map((r) => this.toCodeLocation(r.node))
   }
 
@@ -359,7 +365,10 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
       maxFiles: 8,
     })
 
-    const nodes = [node, ...related.map((entry) => entry.node).filter((entry) => entry.id !== node.id)]
+    const nodes = [
+      node,
+      ...related.map((entry) => entry.node).filter((entry) => entry.id !== node.id),
+    ]
     return {
       nodes: nodes.slice(0, 32),
       edges: [],
@@ -436,8 +445,12 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
   public async getDependencyGraph(input: CodeGraphViewRequest): Promise<CodeSubgraph> {
     const launch = this.ensureLaunch()
     const root = resolve(input.projectRoot)
-    const maxNodes = Math.max(1, Math.min(input.maxNodes ?? DEFAULT_GRAPH_MAX_NODES, GRAPH_MAX_NODES_CAP))
-    const adjacency = await this.buildFileAdjacency(root, launch)
+    const maxNodes = Math.max(
+      1,
+      Math.min(input.maxNodes ?? DEFAULT_GRAPH_MAX_NODES, GRAPH_MAX_NODES_CAP)
+    )
+    const adjacencyScanLimit = input.mode === 'full' ? maxNodes : GRAPH_MAX_SCANNED_FILES
+    const adjacency = await this.getFileAdjacency(root, launch, adjacencyScanLimit)
 
     const selected =
       input.mode === 'local'
@@ -468,16 +481,26 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
    */
   private async buildFileAdjacency(
     projectRoot: string,
-    launch: CodeGraphLaunchSpec
+    launch: CodeGraphLaunchSpec,
+    scannedFileLimit: number
   ): Promise<FileAdjacency> {
     const tracked = await this.cli.files(projectRoot, launch)
-    const files = tracked.map((file) => file.path).slice(0, GRAPH_MAX_SCANNED_FILES)
+    const files = tracked.map((file) => file.path).slice(0, scannedFileLimit)
     const indexedPaths = new Set(files)
     const forward = new Map<string, string[]>()
     const reverse = new Map<string, string[]>()
+    const dependencyReader = new AsyncSemaphore(GRAPH_DEPENDENCY_READ_CONCURRENCY)
 
-    for (const path of files) {
-      const deps = await this.collectFileDependencies(projectRoot, path, indexedPaths)
+    const dependencyEntries = await Promise.all(
+      files.map((path) =>
+        dependencyReader.run(
+          async () =>
+            [path, await this.collectFileDependencies(projectRoot, path, indexedPaths)] as const
+        )
+      )
+    )
+
+    for (const [path, deps] of dependencyEntries) {
       forward.set(path, deps)
       for (const dep of deps) {
         const importers = reverse.get(dep) ?? []
@@ -486,18 +509,44 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
       }
     }
 
-    return { files, forward, reverse }
+    return { files, totalFileCount: tracked.length, forward, reverse }
   }
 
-  private selectFullGraphPaths(
-    adjacency: FileAdjacency,
-    maxNodes: number
-  ): GraphPathSelection {
+  private async getFileAdjacency(
+    projectRoot: string,
+    launch: CodeGraphLaunchSpec,
+    scannedFileLimit: number
+  ): Promise<FileAdjacency> {
+    const normalizedLimit = Math.max(1, Math.min(scannedFileLimit, GRAPH_MAX_SCANNED_FILES))
+    const cached = this.fileAdjacencyCache.get(projectRoot)
+    if (cached && cached.scannedFileLimit >= normalizedLimit) return cached.promise
+
+    const entry: FileAdjacencyCacheEntry = {
+      scannedFileLimit: normalizedLimit,
+      promise: Promise.resolve({
+        files: [],
+        totalFileCount: 0,
+        forward: new Map(),
+        reverse: new Map(),
+      }),
+    }
+    const promise = this.buildFileAdjacency(projectRoot, launch, normalizedLimit).catch((error) => {
+      if (this.fileAdjacencyCache.get(projectRoot) === entry) {
+        this.fileAdjacencyCache.delete(projectRoot)
+      }
+      throw error
+    })
+    entry.promise = promise
+    this.fileAdjacencyCache.set(projectRoot, entry)
+    return promise
+  }
+
+  private selectFullGraphPaths(adjacency: FileAdjacency, maxNodes: number): GraphPathSelection {
     const paths = adjacency.files.slice(0, maxNodes)
     return {
       paths,
       included: new Set(paths),
-      truncated: adjacency.files.length > paths.length,
+      truncated: adjacency.totalFileCount > paths.length,
     }
   }
 
@@ -508,12 +557,20 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
     maxNodes: number
   ): GraphPathSelection {
     const center = input.centerPath ? normalizePortablePath(projectRoot, input.centerPath) : ''
-    if (!center || !adjacency.forward.has(center)) return { paths: [], included: new Set(), truncated: false }
+    if (!center || !adjacency.forward.has(center))
+      return {
+        paths: [],
+        included: new Set(),
+        truncated: adjacency.totalFileCount > adjacency.files.length,
+      }
 
-    const depth = Math.max(1, Math.min(input.depth ?? DEFAULT_GRAPH_LOCAL_DEPTH, GRAPH_LOCAL_DEPTH_CAP))
+    const depth = Math.max(
+      1,
+      Math.min(input.depth ?? DEFAULT_GRAPH_LOCAL_DEPTH, GRAPH_LOCAL_DEPTH_CAP)
+    )
     const included = new Set<string>([center])
     let frontier = [center]
-    let truncated = false
+    let reachedNodeLimit = false
 
     for (let hop = 0; hop < depth && !frontier.isEmpty; hop++) {
       const next: string[] = []
@@ -527,20 +584,24 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
             continue
           }
           if (included.size >= maxNodes) {
-            truncated = true
+            reachedNodeLimit = true
             break
           }
           included.add(neighbor)
           next.push(neighbor)
         }
-        if (truncated) {
+        if (reachedNodeLimit) {
           break
         }
       }
       frontier = next
     }
 
-    return { paths: [...included], included, truncated }
+    return {
+      paths: [...included],
+      included,
+      truncated: adjacency.totalFileCount > adjacency.files.length || reachedNodeLimit,
+    }
   }
 
   private buildFileNode(path: string): CodeNode {
@@ -706,7 +767,9 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
     }
   }
 
-  public async getRoutingManifest(input: CodeRoutingManifestRequest): Promise<Nullable<CodeRoutingManifest>> {
+  public async getRoutingManifest(
+    input: CodeRoutingManifestRequest
+  ): Promise<Nullable<CodeRoutingManifest>> {
     const launch = this.ensureLaunch()
     const root = resolve(input.projectRoot)
     const routes = await this.cli.query(root, launch, input.framework ?? 'route', {
@@ -777,8 +840,7 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
 
     return nodes.sort(
       (left, right) =>
-        left.range.startLine - right.range.startLine ||
-        left.name.localeCompare(right.name, 'en')
+        left.range.startLine - right.range.startLine || left.name.localeCompare(right.name, 'en')
     )
   }
 
@@ -819,6 +881,7 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
   private clearProjectCaches(projectRoot: string): void {
     this.nodeByIdCache.delete(projectRoot)
     this.nodesInFileCache.delete(projectRoot)
+    this.fileAdjacencyCache.delete(projectRoot)
   }
 
   private async refreshStatus(projectRoot: string): Promise<CodeIndexStatus> {
@@ -826,9 +889,7 @@ class CodeGraphProvider implements CodeIntelligenceProvider {
       const launch = this.ensureLaunch()
       const parsed = await this.cli.status(projectRoot, launch)
       const frameworks = await this.detectFrameworks(projectRoot, launch, parsed.stats)
-      const stats = parsed.stats
-        ? { ...parsed.stats, frameworks }
-        : parsed.stats
+      const stats = parsed.stats ? { ...parsed.stats, frameworks } : parsed.stats
 
       this.lastDiagnostics = {
         providerId: 'codegraph',

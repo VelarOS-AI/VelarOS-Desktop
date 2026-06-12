@@ -1,4 +1,5 @@
 import type { WorkbenchDirectoryEntry } from '@velaros/core/types'
+
 import { fileLanguage } from '@/features/workbench/models/shared/workbenchUtils'
 
 export interface WorkbenchOpenFileSnapshot {

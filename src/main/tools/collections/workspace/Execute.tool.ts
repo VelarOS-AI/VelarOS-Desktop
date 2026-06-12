@@ -160,7 +160,7 @@ const runCommand = defineWorkspaceVelaTool<{
   protocol: ['命令可能长期运行或危险时等待确认；truncated=true 时补读输出或 logPath。'],
   usage: ['传 command；按需传 cwd、timeoutMs、background、maxOutputChars。'],
   examples: [{ command: "bun test", timeoutMs: 120000, maxOutputChars: 20000 }],
-  notes: ['cwd 指向其他项目时会先进入或切换工作区并请求授权。'],
+  notes: ['工作区内命令使用本工具；系统级或工作区外 shell 命令使用 bash。cwd 指向其他项目时会先进入或切换工作区并请求授权。'],
   schema: z.object({
     command: z.string().min(1).describe(
       parameterDescription({
@@ -267,7 +267,10 @@ const runCommand = defineWorkspaceVelaTool<{
           shouldRunInBackground
         ),
         ctx.abortSignal,
-        { approvalRisk: plan.isDangerous ? 'high' : 'low' }
+        {
+          approvalRisk: plan.isDangerous ? 'high' : 'low',
+          riskScope: plan.isDangerous ? 'workspace-command:dangerous' : undefined,
+        }
       )
     }
 
@@ -304,7 +307,7 @@ const runCommand = defineWorkspaceVelaTool<{
 
 /** 工作区执行类工具出口。 */
 const codingExecuteTools = {
-  velaros_workspace_run_command: runCommand,
+  ws_run_command: runCommand,
   run_verification_plan: runVerificationPlan,
 }
 export { codingExecuteTools }

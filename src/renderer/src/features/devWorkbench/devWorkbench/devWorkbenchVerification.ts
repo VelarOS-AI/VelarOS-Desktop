@@ -6,6 +6,7 @@ import {
 } from '@utils'
 
 import type { WorkspaceVerificationKind, WorkspaceVerificationStatus } from '@velaros/core/types'
+
 import type { ChatTraceEvent } from '@hooks/chat'
 
 export interface DevWorkbenchVerificationEvidence {

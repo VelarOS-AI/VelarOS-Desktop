@@ -7,12 +7,13 @@ import type {
   BrowserPageDiagnosticEntry,
   BrowserPageDiagnosticKind,
   BrowserPageDiagnosticLevel,
+  BrowserUserActivityKind,
 } from '@velaros/core/types'
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
 import { type BrowserDiagnosticsRecorder } from './BrowserDiagnosticsRecorder'
-import { BrowserPendingEventsBroker } from './BrowserPendingEventsBroker'
 import { type BrowserPageWaiter } from './BrowserPageWaiter'
+import { BrowserPendingEventsBroker } from './BrowserPendingEventsBroker'
 import {
   type BrowserSession,
   type BrowserUnmanagedPermissionRequest,
@@ -50,8 +51,46 @@ interface BrowserDialogEventSource {
   ): void
 }
 
+const BrowserUserActivityConsolePrefix = '__VELAROS_BROWSER_USER_ACTIVITY__:'
+
 function asBrowserDialogEventSource(value: unknown): BrowserDialogEventSource {
   return value as BrowserDialogEventSource
+}
+
+function buildBrowserUserActivityBridgeScript(): string {
+  return `
+(() => {
+  const key = '__velarosBrowserUserActivityBridgeInstalled';
+  if (window[key]) return true;
+  window[key] = true;
+  const prefix = '${BrowserUserActivityConsolePrefix}';
+  const emit = (kind, event) => {
+    try {
+      const target = event && event.target;
+      const tagName = target && target.tagName ? String(target.tagName).toLowerCase() : null;
+      const role = target && target.getAttribute ? target.getAttribute('role') : null;
+      const type = target && target.getAttribute ? target.getAttribute('type') : null;
+      const detailParts = [];
+      if (tagName) detailParts.push(tagName);
+      if (role) detailParts.push('role=' + role);
+      if (type) detailParts.push('type=' + type);
+      console.info(prefix + JSON.stringify({
+        kind,
+        url: window.location.href,
+        detail: detailParts.join(' ')
+      }));
+    } catch (_error) {
+      console.info(prefix + JSON.stringify({ kind: 'unknown', url: window.location.href }));
+    }
+  };
+  document.addEventListener('pointerdown', (event) => emit('click', event), true);
+  document.addEventListener('wheel', (event) => emit('scroll', event), { capture: true, passive: true });
+  document.addEventListener('input', (event) => emit('input', event), true);
+  document.addEventListener('change', (event) => emit('input', event), true);
+  document.addEventListener('focusin', (event) => emit('focus', event), true);
+  return true;
+})()
+`
 }
 
 /**
@@ -125,7 +164,7 @@ class BrowserSessionManager {
       const timeout = this.timers.after(timeoutMs, () => {
         const waiters = this.attachWaiters.get(sessionId) ?? []
         const remainingWaiters = waiters.filter((waiter) => waiter.resolve !== resolve)
-        if (!remainingWaiters.isEmpty) {
+        if (remainingWaiters.length > 0) {
           this.attachWaiters.set(sessionId, remainingWaiters)
         } else {
           this.attachWaiters.delete(sessionId)
@@ -331,6 +370,10 @@ class BrowserSessionManager {
       }
 
       const type = details.type ?? 'unknown'
+      this.recordUserActivity(sessionId, 'dialog', {
+        url: webContents.getURL() || session.url,
+        detail: details.message ?? type,
+      })
       this.recordBrowserEvent(session, {
         kind: 'dialog',
         level: type === 'alert' ? 'info' : 'warning',
@@ -375,6 +418,16 @@ class BrowserSessionManager {
 
       // 每次 DOM ready 都重新安装 bridge，因为页面脚本环境会随导航重建。
       void this.installSameViewNavigationBridge(sessionId, webContents)
+      void this.installUserActivityBridge(sessionId, webContents)
+    })
+    webContents.on('before-input-event', (_event, input) => {
+      if (!isCurrentWebContents()) return
+      if (!input || (input.type !== 'keyDown' && input.type !== 'rawKeyDown')) return
+
+      this.recordUserActivity(sessionId, 'keyboard', {
+        url: webContents.getURL() || session.url,
+        detail: this.formatKeyboardActivityDetail(input),
+      })
     })
     webContents.on('did-start-navigation', (_event, url, _isInPlace, isMainFrame) => {
       if (!isCurrentWebContents() || !isMainFrame) return
@@ -443,6 +496,7 @@ class BrowserSessionManager {
         }
 
         this.syncSessionSiteContext(sessionId, url)
+        this.recordUserActivity(sessionId, 'navigation', { url })
         this.notifyPageReady(sessionId, url)
       }
     })
@@ -457,11 +511,13 @@ class BrowserSessionManager {
         }
 
         this.syncSessionSiteContext(sessionId, currentUrl)
+        this.recordUserActivity(sessionId, 'navigation', { url: currentUrl })
         this.notifyPageReady(sessionId, currentUrl)
       }
     })
     webContents.on('console-message', (details) => {
       if (!isCurrentWebContents()) return
+      if (this.tryRecordConsoleUserActivity(sessionId, details.message, details.sourceId)) return
 
       this.diagnostics.record(session, {
         kind: 'console',
@@ -497,7 +553,9 @@ class BrowserSessionManager {
   }
 
   /** 安装 Electron Session 级事件：下载和权限请求。 */
-  private installElectronSessionEventHandlers(electronSession: LooseOptional<electron.Session>): void {
+  private installElectronSessionEventHandlers(
+    electronSession: LooseOptional<electron.Session>
+  ): void {
     if (!electronSession) return
 
     if (this.instrumentedElectronSessions.has(electronSession)) return
@@ -510,6 +568,10 @@ class BrowserSessionManager {
       const filename = item.getFilename()
       const totalBytes = item.getTotalBytes()
       const url = item.getURL() || lookup.session.url
+      this.recordUserActivity(lookup.sessionId, 'download', {
+        url,
+        detail: filename || null,
+      })
       this.recordBrowserEvent(lookup.session, {
         kind: 'download',
         level: 'info',
@@ -569,6 +631,10 @@ class BrowserSessionManager {
           return
         }
 
+        this.recordUserActivity(lookup.sessionId, 'permission', {
+          url,
+          detail: permission,
+        })
         this.recordBrowserEvent(lookup.session, {
           kind: 'permission',
           level: 'info',
@@ -679,6 +745,78 @@ class BrowserSessionManager {
     this.diagnostics.record(session, entry)
   }
 
+  private recordUserActivity(
+    sessionId: string,
+    kind: BrowserUserActivityKind,
+    input: {
+      url?: LooseOptional<string>
+      detail?: LooseOptional<string>
+      occurredAt?: LooseOptional<number>
+    } = {}
+  ): void {
+    this.callbacks.onUserActivity?.({
+      sessionId,
+      kind,
+      url: toOptional(input.url),
+      detail: toOptional(input.detail),
+      occurredAt: toOptional(input.occurredAt),
+    })
+  }
+
+  private tryRecordConsoleUserActivity(
+    sessionId: string,
+    message: LooseOptional<string>,
+    sourceId: LooseOptional<string>
+  ): boolean {
+    if (!message?.startsWith(BrowserUserActivityConsolePrefix)) return false
+
+    const rawPayload = message.slice(BrowserUserActivityConsolePrefix.length)
+    try {
+      const payload = JSON.parse(rawPayload)
+      const kind = this.readUserActivityKind(payload)
+      this.recordUserActivity(sessionId, kind, {
+        url: this.readEventString(payload, 'url') ?? sourceId,
+        detail: this.readEventString(payload, 'detail'),
+      })
+      return true
+    } catch (error) {
+      this.log.debug('浏览器用户活动 bridge 事件解析失败', {
+        sessionId,
+        sourceId,
+        error: AppError.from(error).message,
+      })
+      this.recordUserActivity(sessionId, 'unknown', { url: sourceId })
+      return true
+    }
+  }
+
+  private readUserActivityKind(payload: unknown): BrowserUserActivityKind {
+    if (!isPlainObject(payload)) return 'unknown'
+
+    const kind = payload['kind']
+    switch (kind) {
+      case 'click':
+      case 'keyboard':
+      case 'scroll':
+      case 'input':
+      case 'navigation':
+      case 'dialog':
+      case 'download':
+      case 'permission':
+      case 'focus':
+        return kind
+      default:
+        return 'unknown'
+    }
+  }
+
+  private formatKeyboardActivityDetail(input: { key?: LooseOptional<string> }): Nullable<string> {
+    const key = input.key?.trim()
+    if (!key || key.length === 1) return null
+
+    return `key=${key}`
+  }
+
   private readEventString(value: unknown, key: string): Nullable<string> {
     if (!isPlainObject(value)) return null
 
@@ -779,7 +917,7 @@ class BrowserSessionManager {
         })
       })
 
-      if (entries.isEmpty) return null
+      if (entries.length === 0) return null
 
       return {
         entries,
@@ -842,6 +980,24 @@ class BrowserSessionManager {
       await webContents.executeJavaScript(buildSameViewNavigationBridgeScript(), true)
     } catch (error) {
       this.log.warn('failed to install browser same-view navigation bridge', {
+        sessionId,
+        url: webContents.isDestroyed() ? null : webContents.getURL(),
+        error: AppError.from(error).message,
+      })
+    }
+  }
+
+  /** 安装用户活动 bridge，用 console marker 回传无敏感文本的页面操作摘要。 */
+  private async installUserActivityBridge(
+    sessionId: string,
+    webContents: electron.WebContents
+  ): Promise<void> {
+    try {
+      if (webContents.isDestroyed()) return
+
+      await webContents.executeJavaScript(buildBrowserUserActivityBridgeScript(), true)
+    } catch (error) {
+      this.log.warn('failed to install browser user activity bridge', {
         sessionId,
         url: webContents.isDestroyed() ? null : webContents.getURL(),
         error: AppError.from(error).message,

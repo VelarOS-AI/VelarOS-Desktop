@@ -16,8 +16,6 @@ import {
   shouldBlockOnVerificationState,
   shouldRequestVerificationReminder,
 } from '@velaros/agent-runtime'
-
-import type { CodingSessionSnapshot, ToolContext } from '../../../../main/tools/ToolTypes'
 import type {
   AutoVerificationMode,
   StreamToolCallPayload,
@@ -27,6 +25,8 @@ import type {
   WorkspaceVerificationRunResult,
   WorkspaceVerificationStatus,
 } from '@velaros/core/types'
+
+import type { CodingSessionSnapshot, ToolContext } from '../../../../main/tools/ToolTypes'
 
 function createSnapshot(overrides: Partial<CodingSessionSnapshot> = {}): CodingSessionSnapshot {
   return {

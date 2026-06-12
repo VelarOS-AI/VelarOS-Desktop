@@ -1,6 +1,7 @@
 import React, { memo, Suspense } from 'react'
 
 import type { ToolCallBlock as ToolCallBlockType } from '@velaros/core/types'
+
 import {
   type ToolRenderRegistration,
   ToolRenderRegistry,

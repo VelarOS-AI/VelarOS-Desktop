@@ -1,13 +1,12 @@
 /**
  * ModelIpc — Model 相关 IPC 注册适配器
  */
-import { IpcChannel } from '@velaros/ipc'
-
 import type {
   ListProviderModelsRequest,
   ProviderModelCatalog,
   ValidateProviderRuntimeRequest,
 } from '@velaros/core/types'
+import { IpcChannel } from '@velaros/ipc'
 
 import { IpcEndpoint } from '../ipc/Base'
 
@@ -25,9 +24,7 @@ class ModelIpc extends IpcEndpoint {
       (
         _event,
         request: ListProviderModelsRequest
-      ): Promise<ProviderModelCatalog> => {
-        return this.modelService.listProviderModels(request.provider)
-      }
+      ): Promise<ProviderModelCatalog> => this.modelService.listProviderModels(request.provider)
     )
 
     this.handleResult(

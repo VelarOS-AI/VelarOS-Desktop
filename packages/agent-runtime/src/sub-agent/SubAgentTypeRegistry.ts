@@ -1,5 +1,8 @@
 import type { SubAgentTypeId } from '@velaros/core/constants/subAgent'
-import { SubAgentToolCategoriesByType } from '@velaros/core/constants/subAgent'
+import {
+  SubAgentToolCategoriesByType,
+  SubAgentToolNamesByType,
+} from '@velaros/core/constants/subAgent'
 import type {
   AgentRoleId,
   TeamExecutionPhase,
@@ -14,6 +17,7 @@ interface SubAgentTypeDefinition {
   roleId: AgentRoleId
   routeCategory: TeamModelRouteCategory
   toolCategories: readonly ToolCategoryId[]
+  toolNames: readonly string[]
   writeScope: Nullable<string>
   readonlyDefault: boolean
   promptAppend: Nullable<string>
@@ -29,6 +33,9 @@ const SubAgentTypeToWorkerType: Record<SubAgentTypeId, TeamWorkerType> = {
   review: 'verifier',
   ci: 'scout',
   experiment: 'coder',
+  office: 'coder',
+  recipe: 'browser',
+  memory: 'synthesizer',
 }
 
 const SubAgentReadonlyDefaults: Partial<Record<SubAgentTypeId, boolean>> = {
@@ -53,6 +60,12 @@ const SubAgentPromptAppends: Partial<Record<SubAgentTypeId, string>> = {
   verify: '验证模式：运行测试/校验命令，报告 pass/fail 与关键输出。',
   experiment:
     '隔离试验：在 sandbox 内尝试方案；完成后给出可合并建议与风险。',
+  office:
+    '办公产物模式：只使用固定 Office 工具面生成、转换、预览或轻量编辑交付物；不要扩展到代码改动。',
+  recipe:
+    '浏览器流程配方模式：专注 browser_recipe 和站点私有工区文件；优先预演，再执行受控流程。',
+  memory:
+    '记忆管理模式：先搜索/读取已有记忆，再合并保存或归档；避免创建平行重复记忆。',
 }
 
 function mapTeamWorkerRole(workerType: TeamWorkerType): AgentRoleId {
@@ -98,6 +111,7 @@ interface ResolvedSubAgentTypeConfig {
   roleId: AgentRoleId
   routeCategory: TeamModelRouteCategory
   toolCategories: readonly ToolCategoryId[]
+  toolNames: readonly string[]
   writeScope: Nullable<string>
   readonlyDefault: boolean
   promptAppend: Nullable<string>
@@ -111,6 +125,7 @@ function resolveSubAgentTypeDefinition(subagentType: SubAgentTypeId): SubAgentTy
     roleId: mapTeamWorkerRole(workerType),
     routeCategory: mapTeamWorkerRouteCategory(workerType),
     toolCategories: SubAgentToolCategoriesByType[subagentType],
+    toolNames: SubAgentToolNamesByType[subagentType] ?? [],
     writeScope: SubAgentWriteScopeByType[subagentType] ?? null,
     readonlyDefault: SubAgentReadonlyDefaults[subagentType] ?? false,
     promptAppend: SubAgentPromptAppends[subagentType] ?? null,
@@ -130,6 +145,7 @@ function mapSubAgentWorkerPhase(subagentType: SubAgentTypeId): TeamExecutionPhas
     case 'review':
       return 'verifying'
     case 'browser':
+    case 'recipe':
       return 'executing-tool'
     case 'shell':
       return 'executing-tool'

@@ -56,38 +56,38 @@ const DefaultToolArgsValidationHint =
   'otherwise correct parameters to satisfy the schema. '
 
 const ToolArgsRecoveryRules: Record<string, ToolArgsRecoveryRule> = {
-  velaros_workspace_list_files: {
+  ws_list_files: {
     hint: () =>
-      'velaros_workspace_list_files requires an explicit result limit. Use maxDepth, not depth; query/glob/extensions filters must include maxDepth. ',
+      'ws_list_files requires an explicit result limit. Use maxDepth, not depth; query/glob/extensions filters must include maxDepth. ',
     nextActions: () => [
-      'velaros_workspace_list_files 的 limit 是必传返回上限，例如 limit:40。',
-      'velaros_workspace_list_files 的深度字段是 maxDepth，不是 depth；使用 query、glob 或 extensions 时必须同时传 maxDepth。',
+      'ws_list_files 的 limit 是必传返回上限，例如 limit:40。',
+      'ws_list_files 的深度字段是 maxDepth，不是 depth；使用 query、glob 或 extensions 时必须同时传 maxDepth。',
     ],
   },
-  velaros_workspace_read: {
+  ws_read: {
     hint: ({ issues }) => {
       const rangeHint = hasSchemaIssueText(issues, ['ranges', 'startline', 'endline'])
         ? 'Line windows use range:{startLine,endLine}; ranges and top-level startLine/endLine are not schema fields. '
         : ''
       const depthHint = hasSchemaIssueText(issues, ['maxdepth', 'depth'])
-        ? 'velaros_workspace_read reads file contents and does not accept directory traversal fields like maxDepth; use velaros_workspace_list_files for directory discovery. '
+        ? 'ws_read reads file contents and does not accept directory traversal fields like maxDepth; use ws_list_files for directory discovery. '
         : ''
 
       return `Whole-file reads must be bounded: pass maxChars and/or maxBytes, or range:{startLine,endLine}. ${rangeHint}${depthHint}Rejections here are schema/policy, not transport truncation. If the argument object looks syntactically incomplete (cut mid-token), retry the tool call. `
     },
     nextActions: ({ issues }) => {
       const actions = [
-        'velaros_workspace_read 必须传 paths，并用 range:{startLine,endLine}、maxChars、maxBytes 或 allowUnbounded:true 限界；单文件也用 paths 数组。',
+        'ws_read 必须传 paths，并用 range:{startLine,endLine}、maxChars、maxBytes 或 allowUnbounded:true 限界；单文件也用 paths 数组。',
       ]
 
       if (hasSchemaIssueText(issues, ['ranges', 'startline', 'endline'])) {
         actions.unshift(
-          'velaros_workspace_read 的行窗口字段是 range:{startLine,endLine}；不支持 ranges 或顶层 startLine/endLine。多文件不同范围请分多次调用。'
+          'ws_read 的行窗口字段是 range:{startLine,endLine}；不支持 ranges 或顶层 startLine/endLine。多文件不同范围请分多次调用。'
         )
       }
       if (hasSchemaIssueText(issues, ['maxdepth', 'depth'])) {
         actions.unshift(
-          'velaros_workspace_read 不支持 maxDepth；要列目录或按深度发现路径，请改用 velaros_workspace_list_files。'
+          'ws_read 不支持 maxDepth；要列目录或按深度发现路径，请改用 ws_list_files。'
         )
       }
 
@@ -99,16 +99,42 @@ const ToolArgsRecoveryRules: Record<string, ToolArgsRecoveryRule> = {
       'Selector miss on browser_perform_target_action: re-query with browser_query_elements or browser_inspect_page before retrying the same target. Coordinate recovery may auto-run for click misses. ',
     nextActions: () => [
       '先用 browser_query_elements 或 browser_inspect_page 刷新 target（css/role/text/name）。',
-      'click 未命中时系统可能已尝试 screenshot→browser_click_coordinates；若仍失败，先 browser_capture_screenshot(annotateElements:true) 再坐标点击。',
+      'click 未命中时系统可能已尝试 screenshot→browser_act action=click_coordinates；若仍失败，先 browser_capture_screenshot(annotateElements:true) 再坐标点击。',
       'fill 未命中时不要重复同 selector；改查 input name/placeholder 或换 target 线索。',
     ],
+  },
+  browser_act: {
+    hint: ({ issues }) => {
+      if (hasSchemaIssueText(issues, ['value'])) return 'browser_act action=target with targetAction=fill must include value. '
+      if (hasSchemaIssueText(issues, ['url'])) return 'browser_act action=navigate with navigationAction=goto must include url. '
+      if (hasSchemaIssueText(issues, ['zoomfactor'])) return 'browser_act action=set_page_zoom with zoomAction=set must include zoomFactor. '
+
+      return 'browser_act routes browser page actions by action; provide only the fields required by that action. '
+    },
+    nextActions: ({ issues }) => {
+      const actions = [
+        '按动作传参：target 传 targetAction/target；navigate 传 navigationAction 或 url；scroll 传 direction/amount 或 x/y。',
+      ]
+
+      if (hasSchemaIssueText(issues, ['selector'])) {
+        actions.unshift('等待动态元素用 browser_act action=wait_for_selector，并传 selector。')
+      }
+      if (hasSchemaIssueText(issues, ['value'])) {
+        actions.unshift('填写元素用 browser_act action=target targetAction=fill，并补充 value。')
+      }
+      if (hasSchemaIssueText(issues, ['url'])) {
+        actions.unshift('跳转 URL 用 browser_act action=navigate navigationAction=goto，并补充 url。')
+      }
+
+      return actions
+    },
   },
   browser_query_elements: {
     hint: () =>
       'browser_query_elements requires a valid CSS selector; count=0 means no match—do not reuse that selector for actions. ',
     nextActions: () => [
       'count=0 时改用 browser_inspect_page 获取可点击元素 target，或放宽 selector。',
-      '需要等待动态元素时先 browser_wait_for_selector，再 browser_query_elements。',
+      '需要等待动态元素时先 browser_act action=wait_for_selector，再 browser_query_elements。',
     ],
   },
   browser_wait_for_selector: {
@@ -202,7 +228,7 @@ class ToolArgsSchemaValidator {
     const actions = [
       `不要根据工具名或相似工具猜字段；visible 工具按本轮真实 schema 重建 args。`,
       `删除当前 schema.properties 未声明的字段，再按 required/properties 重建 args。`,
-      `如果目标工具未暴露真实 schema，先 tool_replace(pageIn:["${pageId}"]) 或 tool_request 申请能力，下一轮再调用。`,
+      `如果目标工具未暴露真实 schema，先 tool_map(op:"find", query:"${toolName}") 确认状态，再 tool_replace(pageIn:["${pageId}"]) 换入，下一轮再调用。`,
     ]
 
     const ruleActions = ToolArgsRecoveryRules[toolName]?.nextActions?.(recoveryContext)

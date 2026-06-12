@@ -11,8 +11,6 @@
  *  不再使用 `localStorage` / `sessionStorage` / `warmup` 缓存。
  */
 
-import { resolveStoredChatSessionFields } from '@velaros/core/utils/resolveStoredChatSession'
-
 import { DefaultSystemConfig } from '@velaros/core/constants/config'
 import type {
   ChatMessage,
@@ -23,6 +21,7 @@ import type {
   WorkspaceAutoApprovalNotice,
   WorkspaceCheckpointSnapshot,
 } from '@velaros/core/types'
+import { resolveStoredChatSessionFields } from '@velaros/core/utils/resolveStoredChatSession'
 
 import type {
   ChatMessagePaging,
@@ -507,6 +506,10 @@ function normalizeStringArray(value: unknown): string[] {
   return isArray(value) ? value.filter((item): item is string => isString(item)) : []
 }
 
+function normalizeProjectRef(value: unknown): Nullable<string> {
+  return isNonBlankString(value) ? value.trim() : null
+}
+
 function normalizeStoredWorkerThreadDag(value: unknown): ChatWorkerThread['dag'] {
   if (!value || !isObject(value)) return null
 
@@ -830,24 +833,34 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
       !storedTitle.isBlank &&
       !derivedTitle.isBlank &&
       storedTitle !== derivedTitle)
+  const storedWithLegacyFields = stored as StoredChatSession & {
+    thinkingDepth?: unknown
+    toolSurfaceProfile?: unknown
+    permissionApprovalMode?: unknown
+    webSearchEnabled?: unknown
+    autoMemoryEnabled?: unknown
+    workspaceSandboxEnabled?: unknown
+    runProfile?: unknown
+  }
   const {
     thinkingDepth: _legacyThinkingDepth,
     toolSurfaceProfile: _legacyToolSurfaceProfile,
+    permissionApprovalMode: _legacyPermissionApprovalMode,
+    webSearchEnabled: _legacyWebSearchEnabled,
+    autoMemoryEnabled: _legacyAutoMemoryEnabled,
+    workspaceSandboxEnabled: _legacyWorkspaceSandboxEnabled,
+    runProfile: _legacyRunProfile,
     ...storedSessionFields
-  } = stored
+  } = storedWithLegacyFields
 
   return liftWorkspaceAutoApprovalNoticeFromMessages(
     sanitizeSessionModelPayloads({
       ...storedSessionFields,
       ...resolveStoredChatSessionFields({
         kind: stored.kind,
-        autoMemoryEnabled: stored.autoMemoryEnabled,
         goalMode: stored.goalMode,
+        space: stored.space,
         pureChatMode: stored.pureChatMode,
-        workspaceSandboxEnabled: stored.workspaceSandboxEnabled,
-        webSearchEnabled: stored.webSearchEnabled,
-        runProfile: stored.runProfile,
-        permissionApprovalMode: stored.permissionApprovalMode,
       }),
       title: storedTitle || derivedTitle,
       titleManuallyEdited,
@@ -858,6 +871,7 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
       debugIpcTrace: isArray(stored.debugIpcTrace) ? stored.debugIpcTrace : [],
       executionGraph: null,
       workerThreads: normalizeStoredWorkerThreads(stored.workerThreads),
+      projectRef: normalizeProjectRef(stored.projectRef) ?? normalizeProjectRef(stored.workspaceSourceRoot),
       checkpoints,
       headSnapshot,
       ...normalizeStoredBranches(
@@ -888,8 +902,21 @@ export function serializeSessionForDisk(session: ChatSession): string {
     executionGraph: _executionGraph,
     thinkingDepth: _thinkingDepth,
     toolSurfaceProfile: _toolSurfaceProfile,
+    permissionApprovalMode: _legacyPermissionApprovalMode,
+    webSearchEnabled: _legacyWebSearchEnabled,
+    autoMemoryEnabled: _legacyAutoMemoryEnabled,
+    workspaceSandboxEnabled: _legacyWorkspaceSandboxEnabled,
+    runProfile: _legacyRunProfile,
     ...stored
-  } = session as ChatSession & { thinkingDepth?: unknown; toolSurfaceProfile?: unknown }
+  } = session as ChatSession & {
+    thinkingDepth?: unknown
+    toolSurfaceProfile?: unknown
+    permissionApprovalMode?: unknown
+    webSearchEnabled?: unknown
+    autoMemoryEnabled?: unknown
+    workspaceSandboxEnabled?: unknown
+    runProfile?: unknown
+  }
   return JSON.stringify(stored)
 }
 

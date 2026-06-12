@@ -807,7 +807,7 @@ test('workspace compact tool schema bundle freezes the 1.0 model-facing contract
   ])
   assert.ok(Object.keys(bundle.$defs).length > 0)
   assert.ok(JSON.stringify(bundle.tools).includes('#/$defs/'))
-  assert.equal(JSON.stringify(bundle).includes('velaros_workspace_prepare_edit#/$defs'), false)
+  assert.equal(JSON.stringify(bundle).includes('ws_prepare_edit#/$defs'), false)
   for (const tool of bundle.tools) {
     for (const [propertyName, propertySchema] of Object.entries(tool.inputSchema.properties ?? {})) {
       assert.equal(

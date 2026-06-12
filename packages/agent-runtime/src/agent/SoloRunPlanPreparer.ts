@@ -14,7 +14,6 @@ import type {
   TurnPlanningTelemetryPayload,
 } from '@velaros/core/types'
 
-import type { PromptStatePreparedToolCategories } from './PromptState'
 import {
   type AgentRunPlan,
   agentRunPlanComposer,
@@ -25,6 +24,7 @@ import {
 import { createInternalFollowUpMessage } from './history'
 import { extractLatestUserTextFromMessages, isLowSignalIntentText } from './IntentSignals'
 import { resolveSoloLoopTools } from './LoopRuntime'
+import type { PromptStatePreparedToolCategories } from './PromptState'
 import { resolveRunProfilePolicyForRuntime, RunProfileDefinitions } from './RunProfile'
 import type { ToolSpaceBootstrapState } from './ToolSpaceBootstrapPlanner'
 
@@ -48,6 +48,7 @@ interface SoloRunPlanCodingSession {
   getToolSchemaBudgetScale?: () => number
   setUsableContextWindowTokens?: (tokens: Nullable<number>) => void
   pruneExpiredToolNameLeases?: (turn: number) => string[]
+  pruneExpiredToolCategoryLeases?: (turn: number) => ToolCategoryId[]
   getTurnPlanningSnapshot?: <TSnapshot = unknown>(signature: string) => Nullable<TSnapshot>
   setTurnPlanningSnapshot?: (signature: string, snapshot: unknown) => void
   recordTurnPlanningTelemetry?: (entry: TurnPlanningTelemetryPayload) => void
@@ -309,6 +310,7 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
   const planningStartedAt = Date.now()
   const expiredToolNameLeases =
     input.toolContext.codingSession.pruneExpiredToolNameLeases?.(input.turn) ?? []
+  input.toolContext.codingSession.pruneExpiredToolCategoryLeases?.(input.turn)
   input.toolContext.codingSession.setThinkingDepth?.(runProfileDefinition.defaults.thinkingDepth)
   input.toolContext.codingSession.setToolSurfaceProfile?.(
     runProfileDefinition.defaults.toolSurfaceProfile,
@@ -402,13 +404,6 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
         })
       : null
     if (toolAllocatorPlan) {
-      if (toolAllocatorPlan.advisor.error) {
-        input.log.info('tool allocator advisor fallback', {
-          turn: input.turn,
-          message: toolAllocatorPlan.advisor.message,
-          error: toolAllocatorPlan.advisor.error,
-        })
-      }
       if (!toolAllocatorPlan.grantedCategoryIds.isEmpty) {
         input.toolContext.codingSession.enableToolCategories(
           toolAllocatorPlan.grantedCategoryIds,

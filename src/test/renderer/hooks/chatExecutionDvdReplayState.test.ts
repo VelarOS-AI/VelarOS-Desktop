@@ -10,11 +10,12 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import type { ChatExecutionDvdRecording } from '@velaros/core/chat-stream'
+
 import {
   applyNextExecutionDvdReplayEntry,
   createExecutionDvdReplayState,
 } from '../../../renderer/src/hooks/chat/replay/chatExecutionDvdReplayState'
-import type { ChatExecutionDvdRecording } from '@velaros/core/chat-stream'
 
 const recording: ChatExecutionDvdRecording = {
   schemaVersion: 1,

@@ -144,6 +144,7 @@ export function buildImmediateChatSessionPersistenceFingerprint(session: ChatSes
     checkpoints: buildCheckpointStructureFingerprint(session.checkpoints),
     branches: session.branches.map(buildBranchStructureFingerprint),
     runtimeInteraction: buildRuntimeInteractionFingerprint(session),
+    projectRef: session.projectRef,
     workspaceSourceRoot: session.workspaceSourceRoot,
   })
 }

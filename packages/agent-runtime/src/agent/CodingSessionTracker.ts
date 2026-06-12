@@ -28,6 +28,7 @@ import type {
   RunProfileSelectionId,
   ThinkingDepth,
   ToolCategoryId,
+  ToolLayerTelemetryMetrics,
   ToolSurfaceProfileId,
   TurnPlanningTelemetryPayload,
   WorkspaceVerificationRunResult,
@@ -105,7 +106,7 @@ function normalizeWorkspaceRelativePathForTracker(raw: string): LooseOptional<st
  * AgentRunner.sessionApprovalRegistry 在外层负责恢复/保存。
  */
 class CodingSessionTracker {
-  private static readonly DefaultToolNameLeaseTurns = 4
+  private static readonly DefaultToolNameLeaseTurns = 64
   private static readonly DefaultMaxTurnPlanningSnapshots = 8
   private static readonly MaxTurnPlanningTelemetryEntries = 8
 
@@ -113,7 +114,7 @@ class CodingSessionTracker {
   private editVersion = 0
   /** 已检查（read/list/diff 等）至的编辑版本；用于判断是否需要 inspection reminder。 */
   private lastInspectionVersion = 0
-  /** 已验证（velaros_workspace_run_command / run_verification_plan）至的编辑版本。 */
+  /** 已验证（ws_run_command / run_verification_plan）至的编辑版本。 */
   private lastVerificationVersion = 0
   /** 已发过 post-edit reminder 的编辑版本；同版本只发一次。 */
   private reminderIssuedForVersion = 0
@@ -138,6 +139,10 @@ class CodingSessionTracker {
    * 淘汰从未被调用的冷工具——类似操作系统按访问频率/近度做页面置换。
    */
   private readonly toolUsageCounts = new Map<string, number>()
+  private toolReplaceCallCount = 0
+  private dedupeHitCount = 0
+  private invisibleToolCallCount = 0
+  private confirmCardCount = 0
   /**
    * 本轮模型「输入侧真正可用窗口」（`token`），由 `agent loop` 解析模型上下文窗口后写入
    * （见 `SoloLoop`/`QueryLoop` 的 `ContextOS budget governor` / `resolveContextWindowBudget`）。
@@ -148,6 +153,7 @@ class CodingSessionTracker {
   private readonly enabledToolCategories: Set<ToolCategoryId>
   private readonly activeToolCategories: Set<ToolCategoryId>
   private readonly budgetOverrideToolCategories = new Set<ToolCategoryId>()
+  private readonly budgetOverrideToolCategoryTouchedAtTurn = new Map<ToolCategoryId, number>()
   private readonly budgetOverrideToolNames = new Set<string>()
   private readonly budgetOverrideToolNameTouchedAtTurn = new Map<string, number>()
   private readonly toolNameLeaseTurns: number
@@ -162,6 +168,7 @@ class CodingSessionTracker {
   private readonly deniedToolCategories: ReadonlySet<ToolCategoryId>
   private readonly enabledPromptFeatures: Set<ChatPromptFeatureId>
   private readonly sessionApprovedToolCategories = new Set<ToolCategoryId>()
+  private readonly confirmedRiskScopes = new Set<string>()
   private readonly toolCategoryToolNames: CodingSessionToolCategoryToolNames
   private readonly inspectionTools: Set<string>
   private readonly verificationTools: Set<string>
@@ -235,8 +242,8 @@ class CodingSessionTracker {
     this.inspectionTools = new Set(this.toolCategoryToolNames['workspace-inspect'] ?? [])
     this.verificationTools = new Set([
       ...(this.toolCategoryToolNames['workspace-execute'] ?? []),
-      'velaros_workspace_run_command',
-      'run_command',
+      'ws_run_command',
+      'bash',
       'run_verification_plan',
     ])
     this.workspaceKernelExternalTouchCooldownMs =
@@ -378,7 +385,7 @@ class CodingSessionTracker {
   }
 
   /**
-   * 合并路径→revision（apply_edit.newRevisions 与 velaros_workspace_read 快照），
+   * 合并路径→revision（apply_edit.newRevisions 与 ws_read 快照），
    * 供模型历史清洗阶段丢弃过期读结果。
    */
   private mergeWorkspaceRevisionHints(toolName: string, result: unknown): void {
@@ -534,6 +541,10 @@ class CodingSessionTracker {
     if (this.budgetOverrideToolNames.has(toolName)) {
       this.budgetOverrideToolNameTouchedAtTurn.set(toolName, this.currentToolLeaseTurn)
     }
+    const toolCategory = this.resolveToolCategoryForToolName(toolName)
+    if (toolCategory && this.budgetOverrideToolCategories.has(toolCategory)) {
+      this.budgetOverrideToolCategoryTouchedAtTurn.set(toolCategory, this.currentToolLeaseTurn)
+    }
 
     if (this.editResultHelper.isSkippedOrUnchangedResult(result)) return
 
@@ -572,6 +583,9 @@ class CodingSessionTracker {
     args: Record<string, unknown>,
     result: unknown
   ): void {
+    if (toolName === 'tool_replace') {
+      this.toolReplaceCallCount += 1
+    }
     this.toolCallDeduper.recordIdempotentToolCall(toolName, args)
     // 工作区编辑工具成功后，如果上次同工具同参数刚失败过，那条失败记忆已经无意义——
     // 不同参数说明模型已经按 hint 换了路径；这里主动通知 deduper 自检并清记忆。
@@ -591,19 +605,19 @@ class CodingSessionTracker {
       toolName,
       args
     )
-    if (redundantPromptFeatureMessage) return redundantPromptFeatureMessage
+    if (redundantPromptFeatureMessage) return this.recordDedupeHit(redundantPromptFeatureMessage)
 
     const repeatedIdempotentMessage = this.toolCallDeduper.getRepeatedIdempotentToolCallMessage(
       toolName,
       args
     )
-    if (repeatedIdempotentMessage) return repeatedIdempotentMessage
+    if (repeatedIdempotentMessage) return this.recordDedupeHit(repeatedIdempotentMessage)
 
     // 工作区编辑工具不在幂等白名单里，但"上一次同参数刚抛 BASE_REVISION_MISMATCH、
     // 这次原封不动重试"也是一种重复调用：拦截下来给模型升级提示，避免反复白跑内核校验。
     const repeatedWorkspaceEditFailureMessage =
       this.toolCallDeduper.getRepeatedWorkspaceEditFailureMessage(toolName, args)
-    if (repeatedWorkspaceEditFailureMessage) return repeatedWorkspaceEditFailureMessage
+    if (repeatedWorkspaceEditFailureMessage) return this.recordDedupeHit(repeatedWorkspaceEditFailureMessage)
 
     const fingerprint = this.buildVerificationToolFingerprint(toolName, args)
     if (!fingerprint) return null
@@ -612,11 +626,16 @@ class CodingSessionTracker {
 
     if (!this.getPassedVerificationFingerprintsForCurrentVersion().has(fingerprint)) return null
 
-    return [
+    return this.recordDedupeHit([
       '已拦截重复验证：同一轮改动后已经成功运行过相同的验证步骤。',
       '不要再次运行同一个验证命令；请改为检查 diff/变更文件，或者直接总结当前结果、验证状态和剩余风险。',
       '只有在新增编辑、验证失败被修复、或用户明确要求重复验证时，才需要重新运行。',
-    ].join('\n')
+    ].join('\n'))
+  }
+
+  private recordDedupeHit(message: string): string {
+    this.dedupeHitCount += 1
+    return message
   }
 
   /**
@@ -774,11 +793,18 @@ class CodingSessionTracker {
   }
 
   public enableToolCategories(categories: ToolCategoryId[], _reason?: string): ToolCategoryId[] {
+    const dynamicLease = this.shouldTrackDynamicToolCategoryLease(_reason)
     categories.forEach((categoryId) => {
       if (!this.isToolCategoryAllowed(categoryId)) return
       this.enabledToolCategories.add(categoryId)
       this.activeToolCategories.add(categoryId)
-      this.budgetOverrideToolCategories.add(categoryId)
+      if (dynamicLease && !DefaultResidentToolCategories.includes(categoryId)) {
+        this.budgetOverrideToolCategories.add(categoryId)
+        this.budgetOverrideToolCategoryTouchedAtTurn.set(
+          categoryId,
+          this.currentToolLeaseTurn
+        )
+      }
     })
 
     return this.getEnabledToolCategories()
@@ -896,6 +922,7 @@ class CodingSessionTracker {
         this.sessionApprovedToolCategories.delete('office')
       }
       this.budgetOverrideToolCategories.delete(categoryId)
+      this.budgetOverrideToolCategoryTouchedAtTurn.delete(categoryId)
       this.toolCategoryToolNames[categoryId]?.forEach((toolName) => {
         this.budgetOverrideToolNames.delete(toolName)
         this.budgetOverrideToolNameTouchedAtTurn.delete(toolName)
@@ -953,6 +980,63 @@ class CodingSessionTracker {
     }
 
     return expired
+  }
+
+  public pruneExpiredToolCategoryLeases(turn: number): ToolCategoryId[] {
+    const normalizedTurn = isFiniteNumber(turn) ? Math.max(0, Math.floor(turn)) : 0
+    this.currentToolLeaseTurn = normalizedTurn
+    const protectedIds = new Set(DefaultResidentToolCategories)
+    const expired: ToolCategoryId[] = []
+
+    for (const categoryId of [...this.budgetOverrideToolCategories]) {
+      if (protectedIds.has(categoryId)) {
+        this.budgetOverrideToolCategories.delete(categoryId)
+        this.budgetOverrideToolCategoryTouchedAtTurn.delete(categoryId)
+        continue
+      }
+
+      const touchedTurn = this.budgetOverrideToolCategoryTouchedAtTurn.get(categoryId)
+      if (!isFiniteNumber(touchedTurn)) {
+        this.budgetOverrideToolCategoryTouchedAtTurn.set(categoryId, normalizedTurn)
+        continue
+      }
+
+      if (normalizedTurn - touchedTurn < this.toolNameLeaseTurns) continue
+
+      this.enabledToolCategories.delete(categoryId)
+      this.activeToolCategories.delete(categoryId)
+      this.budgetOverrideToolCategories.delete(categoryId)
+      this.budgetOverrideToolCategoryTouchedAtTurn.delete(categoryId)
+      this.toolCategoryToolNames[categoryId]?.forEach((toolName) => {
+        this.budgetOverrideToolNames.delete(toolName)
+        this.budgetOverrideToolNameTouchedAtTurn.delete(toolName)
+        this.reportedEvictedPageInTools.delete(toolName)
+      })
+      expired.push(categoryId)
+    }
+
+    return expired
+  }
+
+  private shouldTrackDynamicToolCategoryLease(reason?: string): boolean {
+    const normalized = reason?.trim()
+    if (!normalized) return false
+    return !normalized.toLowerCase().startsWith('run profile ')
+  }
+
+  private resolveToolCategoryForToolName(toolName: string): LooseOptional<ToolCategoryId> {
+    const runtimeTool = this.boundToolContext
+      ?.listTools('all')
+      .find((tool) => tool.name === toolName && isPresent(tool.categoryId))
+    if (runtimeTool?.categoryId) return runtimeTool.categoryId
+
+    for (const [categoryId, toolNames] of Object.entries(this.toolCategoryToolNames) as Array<
+      [ToolCategoryId, readonly string[]]
+    >) {
+      if (toolNames.includes(toolName)) return categoryId
+    }
+
+    return null
   }
 
   public getTurnPlanningSnapshot<TSnapshot = unknown>(signature: string): Nullable<TSnapshot> {
@@ -1134,6 +1218,61 @@ class CodingSessionTracker {
   /** 工具运行时使用计数快照（冷热感知换页用，值为本会话累计调用次数）。 */
   public getToolUsageScores(): Record<string, number> {
     return Object.fromEntries(this.toolUsageCounts)
+  }
+
+  public recordInvisibleToolCall(_toolName: string): void {
+    this.invisibleToolCallCount += 1
+  }
+
+  public recordConfirmationCard(): void {
+    this.confirmCardCount += 1
+  }
+
+  public grantConfirmedRiskScope(scope: string, _reason?: string): string[] {
+    const normalizedScope = scope.trim()
+    if (!normalizedScope) return this.getConfirmedRiskScopes()
+
+    this.confirmedRiskScopes.add(normalizedScope)
+    return this.getConfirmedRiskScopes()
+  }
+
+  public hasConfirmedRiskScope(scope: string): boolean {
+    const normalizedScope = scope.trim()
+    return !!normalizedScope && this.confirmedRiskScopes.has(normalizedScope)
+  }
+
+  public getConfirmedRiskScopes(): string[] {
+    return [...this.confirmedRiskScopes]
+  }
+
+  public getToolLayerTelemetryMetrics(turnsPerCompletedTask?: number): ToolLayerTelemetryMetrics {
+    return {
+      enableToolsPerSession: this.toolReplaceCallCount,
+      dedupeHitCount: this.dedupeHitCount,
+      invisibleToolCallCount: this.invisibleToolCallCount,
+      confirmCardsPerSession: this.confirmCardCount,
+      toolsBlockCacheInvalidationRate: this.getToolsBlockCacheInvalidationRate(),
+      turnsPerCompletedTask: isFiniteNumber(turnsPerCompletedTask)
+        ? Math.max(0, Math.floor(turnsPerCompletedTask))
+        : null,
+    }
+  }
+
+  private getToolsBlockCacheInvalidationRate(): Nullable<number> {
+    if (this.recentTurnPlanningTelemetry.length < 2) return null
+
+    let transitions = 0
+    let changed = 0
+    for (let index = 1; index < this.recentTurnPlanningTelemetry.length; index += 1) {
+      const previous = this.recentTurnPlanningTelemetry[index - 1]
+      const current = this.recentTurnPlanningTelemetry[index]
+      if (!previous || !current) continue
+      transitions += 1
+      if (previous.signature !== current.signature) changed += 1
+    }
+
+    if (transitions === 0) return null
+    return Math.round((changed / transitions) * 1000) / 1000
   }
 
   /** agent loop 每轮解析出模型可用窗口（token）后写入，供编辑预算门控读取；传非正数视为未知。 */

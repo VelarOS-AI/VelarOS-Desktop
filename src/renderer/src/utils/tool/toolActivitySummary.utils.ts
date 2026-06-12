@@ -7,6 +7,8 @@ import {
   readStringArray,
 } from '@utils'
 
+import type { AppLocale, ToolCallBlock } from '@velaros/core/types'
+
 import {
   isCommandToolName,
   isDirectFileReadActivityToolName,
@@ -18,7 +20,6 @@ import {
   isUserInputActivityToolName,
   isVerificationCommandActivityToolName,
 } from '@shared/constants/toolRendering'
-import type { AppLocale, ToolCallBlock } from '@velaros/core/types'
 import { translateMessage } from '@/i18n'
 
 interface ToolActivityCounts {
@@ -110,7 +111,7 @@ function collectExploredPaths(block: ToolCallBlock, target: Set<string>): void {
   const args = asRecord(block.args)
   const result = asRecord(block.result)
 
-  if (block.toolName === 'velaros_workspace_read') {
+  if (block.toolName === 'ws_read') {
     const batch = readRecordsArray(result, 'files')
     if (batch.length) {
       batch.forEach((file) => {

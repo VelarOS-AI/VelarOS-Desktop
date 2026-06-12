@@ -348,7 +348,7 @@ Active context 是长期计划、需求和决策的保留层，不随聊天历�
 - `message:<index>`：按消息位置取回历史消息文本、serialized payload 和工具调用摘要
 - `tool:<toolCallId>`：按工具调用 id 取回 session workspace payload 中保存的工具结果
 
-压缩后的模型上下文只内联一个短索引，模型需要时优先通过 `search_conversation_history`、`read_evidence`、`read_tool_payload`、`search_terminal_output` 做聚焦检索；`retrieve_chat_context` 仍作为兼容 handle 读取入口。检索服务会记录当前执行作用域内的取回次数，重复取同一个 handle、evidence 或等价 query 时返回 warning，并在检索索引 diagnostics 里保留最近 query trace，避免“查不到/拿不全 → 一直重复查”的循环，同时不污染后续 turn。
+压缩后的模型上下文只内联一个短索引，模型需要时统一通过 `recall_context` 做聚焦检索：`query/kind` 用于搜索会话历史与终端日志，`ref/refKind/reason` 用于精确取回 evidence、tool payload、payload ref 或 context handle。检索服务会记录当前执行作用域内的取回次数，重复取同一个 handle、evidence、payload 或等价 query 时返回 warning，并在检索索引 diagnostics 里保留最近 query trace，避免“查不到/拿不全 → 一直重复查”的循环，同时不污染后续 turn。
 
 如果工具 payload 中包含 VelarOS 内部命令 `logPath`，取回时会自动读取有界日志片段并内联返回，避免长输出被压缩后只剩路径。如果包含 `.velaros/artifacts` 路径，会返回 artifact manifest 和安全的短文本预览。这个自动展开只覆盖内部命令日志和内部产物；一般 workspace 文件仍然走显式文件工具。
 

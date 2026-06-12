@@ -6,9 +6,9 @@ import type {
   ActiveContextGovernanceSuggestion,
   ChatContextRetrievalIndexDiagnostics,
   ChatSessionContextView,
-  RunProfileSelectionId,
   StreamExecutionGraphPayload,
 } from '@velaros/core/types'
+
 import { ChatDebugPanel } from '@components/debug'
 import type {
   ChatRuntimeContextUsageEstimate,
@@ -26,9 +26,7 @@ export interface ChatDebugPaneState {
   trace: ChatTraceEvent[]
   executionGraph?: LooseOptional<StreamExecutionGraphPayload>
   runtime: ChatRuntimeState
-  autoMemoryEnabled?: boolean
   isStreaming?: boolean
-  runProfile?: RunProfileSelectionId
   goalMode?: boolean
   lastContextUsageEstimate?: LooseOptional<ChatRuntimeContextUsageEstimate>
   contextView?: LooseOptional<ChatSessionContextView>

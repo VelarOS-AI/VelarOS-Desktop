@@ -1,4 +1,5 @@
 import type { WorkspaceRootSource } from '../constants/workspaceSpaces'
+
 import type { SystemSkillsConfig } from './skill'
 import type { AutoVerificationMode, TeamModelMatrix, ThinkingDepth } from './team'
 import type { ToolCategoryId } from './tool'
@@ -47,6 +48,7 @@ export type ChatProviderId =
   | 'volcengine'
   | 'ollama'
   | 'lmstudio'
+  | 'freellmapi'
   | 'airjelly'
   | 'custom'
 export type EmbeddingProviderTarget = 'auto' | 'chat-config' | ChatProviderId
@@ -155,7 +157,6 @@ export interface ContextSummarizerConfig {
   model: string
 }
 
-export type SessionPermissionApprovalMode = 'low-risk' | 'full-access'
 export type ToolApprovalRiskLevel = 'low' | 'high'
 
 export interface SystemProjectDiscoveryConfig {
@@ -222,6 +223,41 @@ export interface BrowserSiteContext {
   workspaceRoot: string
 }
 
+export type BrowserUserActivityKind =
+  | 'click'
+  | 'keyboard'
+  | 'scroll'
+  | 'input'
+  | 'navigation'
+  | 'dialog'
+  | 'download'
+  | 'permission'
+  | 'focus'
+  | 'unknown'
+
+export interface BrowserUserActivityItem {
+  kind: BrowserUserActivityKind
+  url: Nullable<string>
+  occurredAt: number
+  detail?: LooseOptional<string>
+}
+
+export interface BrowserUserActivitySummary {
+  startedAt: number
+  endedAt: number
+  itemCount: number
+  items: BrowserUserActivityItem[]
+  text: string
+}
+
+export interface BrowserUserActivityEvent {
+  sessionId: string
+  kind: BrowserUserActivityKind
+  url?: LooseOptional<string>
+  occurredAt?: LooseOptional<number>
+  detail?: LooseOptional<string>
+}
+
 export interface BrowserNavigationHistoryEntry {
   url: string
   title?: LooseOptional<string>
@@ -233,7 +269,13 @@ export interface BrowserNavigationHistoryRestore {
   index?: number
 }
 
-export type BrowserWorkspaceArtifactKind = 'page' | 'recipe' | 'extract' | 'note' | 'run' | 'download'
+export type BrowserWorkspaceArtifactKind =
+  | 'page'
+  | 'recipe'
+  | 'extract'
+  | 'note'
+  | 'run'
+  | 'download'
 export type BrowserWorkspaceArtifactFormat = 'json' | 'text' | 'markdown' | 'html'
 
 export interface BrowserWorkspaceManifest {
@@ -1174,8 +1216,8 @@ export interface SystemBrowserSiteRequest extends SystemSessionRequest {
 export interface SystemBrowserScreenshotRequest
   extends SystemSessionRequest, BrowserCaptureScreenshotOptions {}
 
-/** 活动根切换语义：`project` 写入项目 roots；`branch-managed` 仅切 agent 活动根，不污染 roots 列表。 */
-export type SystemWorkspaceRootScope = 'project' | 'branch-managed'
+/** 活动根切换语义：`project` 写入项目 roots。 */
+export type SystemWorkspaceRootScope = 'project'
 
 export interface SystemWorkspaceRootMutationRequest extends SystemSessionRequest {
   path: string
@@ -1242,6 +1284,15 @@ export interface SystemWorkspaceGitSummariesResult {
   summaries: SystemWorkspaceGitSummary[]
   /** 当前活跃 user root 的摘要，从 summaries 中派生，不存在则为 null。 */
   activeSummary: Nullable<SystemWorkspaceGitSummary>
+}
+
+/** 顶栏 +/- 等轻量展示：只统计 lineStats，不拉完整 status / branches。 */
+export interface SystemWorkspaceGitLineStatsSnapshot {
+  rootPath: Nullable<string>
+  repository: boolean
+  checkedAt: number
+  lineStats: WorkspaceGitLineStats
+  branch: Nullable<string>
 }
 
 export interface SystemWorkspaceGitCommitResult {
@@ -1427,35 +1478,19 @@ export interface SystemRestoreWorkspaceCheckpointResult {
   restored: boolean
   /** 实际成功还原的 git 根数量。 */
   restoredRoots: number
+  /** 还原失败的根；非空时工作区可能处于部分还原状态，调用方应明确提示用户。 */
+  failedRoots?: WorkspaceCheckpointRestoreFailure[]
+}
+
+export interface WorkspaceCheckpointRestoreFailure {
+  root: string
+  commitId: string
+  error: string
 }
 
 export interface SystemDeleteWorkspaceCheckpointRequest extends SystemSessionRequest {
   checkpointId: string
   snapshot: WorkspaceCheckpointSnapshot
-}
-
-/**
- * 会话级分支 worktree 请求。
- *
- * `sourceRoot` 为 main 分支的真实项目根（会话层稳定持有），`branchId` 为会话内分支标识；
- * `baseCommit` 可选，指向分叉点的影子快照 commit，使新分支 worktree 起始文件等于分叉时刻状态。
- */
-export interface SystemEnsureSessionBranchWorktreeRequest extends SystemSessionRequest {
-  sourceRoot: string
-  branchId: string
-  baseCommit?: string
-}
-
-export interface SystemEnsureSessionBranchWorktreeResult {
-  /** 当前源工作区是否支持 worktree 隔离（非 git 根为 false）。 */
-  supported: boolean
-  /** 分支独立 worktree 目录；不支持时为 null。 */
-  worktreePath: Nullable<string>
-}
-
-export interface SystemRemoveSessionBranchWorktreeRequest extends SystemSessionRequest {
-  sourceRoot: string
-  branchId: string
 }
 
 export interface SystemOpenApplicationOptions {

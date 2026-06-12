@@ -9,16 +9,16 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import {
-  contrastRatio,
-  getTintedSurfaceForeground,
-  parseHexColor,
-} from '@/utils/style/tintedSurfaceStyle'
-import {
   resolveComposerChipTintedPreset,
   resolveMemoryPillTintedPreset,
   TintedSurfaceAccentHex,
   TintedSurfaceBackgroundHex,
 } from '@/utils/style/tintedSurfacePresets'
+import {
+  contrastRatio,
+  getTintedSurfaceForeground,
+  parseHexColor,
+} from '@/utils/style/tintedSurfaceStyle'
 
 test('parseHexColor accepts #rgb and #rrggbb', () => {
   assert.deepEqual(parseHexColor('#abc'), { r: 170, g: 187, b: 204 })

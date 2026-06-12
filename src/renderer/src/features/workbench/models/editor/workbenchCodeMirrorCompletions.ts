@@ -1,15 +1,15 @@
 import type { CompletionResult } from '@codemirror/autocomplete'
 
 import {
+  usesWorkbenchBuiltinLanguageService,
+  usesWorkbenchTypeScriptLanguageService,
+} from '@/features/workbench/models/editor/workbenchCodeMirrorLanguageService'
+import {
   buildLocalWorkbenchEditorSuggestions,
   buildWorkbenchEditorSuggestionRequest,
   shouldAutoOpenWorkbenchEditorSuggestions,
   type WorkbenchEditorSuggestionKind,
 } from '@/features/workbench/models/editor/workbenchEditorSuggestions'
-import {
-  usesWorkbenchBuiltinLanguageService,
-  usesWorkbenchTypeScriptLanguageService,
-} from '@/features/workbench/models/editor/workbenchCodeMirrorLanguageService'
 import type { WorkbenchProjectContextIndex } from '@/features/workbench/models/project/workbenchProjectContextIndex'
 
 interface WorkbenchCodeMirrorCompletionResultRequest {
@@ -72,9 +72,7 @@ export function buildWorkbenchCodeMirrorCompletionResult({
 
   if (!suggestions.length && (usesTsLanguageService || usesMarkupLanguageService)) {
     const previousCharacter = request.beforeCursor.at(-1) ?? ''
-    if (!explicit && request.prefix.length < 1 && !['.', '/', '@', '<'].includes(previousCharacter)) {
-      return null
-    }
+    if (!explicit && request.prefix.length < 1 && !['.', '/', '@', '<'].includes(previousCharacter)) return null
   }
 
   return {

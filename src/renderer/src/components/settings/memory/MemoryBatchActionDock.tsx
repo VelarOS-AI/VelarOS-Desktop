@@ -1,8 +1,9 @@
+import { ArchiveBoxIcon, XIcon } from '@phosphor-icons/react'
+import type { ReactElement } from 'react'
+
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Divider } from '@velaros/ui/primitives/layout/Divider'
 import { DeleteOutlineIconButton } from '@velaros/ui/product/buttons/DeleteOutlineIconButton'
-import { ArchiveBoxIcon, XIcon } from '@phosphor-icons/react'
-import type { ReactElement } from 'react'
 
 import { useI18n } from '@/i18n'
 

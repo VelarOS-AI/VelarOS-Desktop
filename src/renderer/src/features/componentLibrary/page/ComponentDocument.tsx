@@ -1,6 +1,7 @@
-import { List } from '@velaros/ui/primitives/layout/List'
 import { memo, type ReactElement } from 'react'
 import { Streamdown } from 'streamdown'
+
+import { List } from '@velaros/ui/primitives/layout/List'
 
 import {
   resolveStreamdownMarkdownMode,

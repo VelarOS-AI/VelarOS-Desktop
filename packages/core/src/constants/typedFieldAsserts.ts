@@ -1,13 +1,14 @@
 import { AppError } from '../error'
 import { isString } from '../typeGuards'
+import type { RunProfileId, RunProfileSelectionId, ToolSurfaceProfileId } from '../types'
 import type {
   BrowserControlMode,
   ChatPromptFeatureId,
   CodingOrchestratorMode,
 } from '../types/agent'
-import type { RunProfileId, RunProfileSelectionId, ToolSurfaceProfileId } from '../types'
-import type { SessionPermissionApprovalMode } from '../types/system'
 import type { AutoVerificationMode, ThinkingDepth } from '../types/team'
+
+import { WorkspaceSpaceKind, type WorkspaceSpaceKind as WorkspaceSpaceKindValue } from './workspaceSpaces'
 
 /** 磁盘 session kind：`chat` 普通会话，`dev` 开发工作台会话。 */
 export type StoredChatSessionKind = 'chat' | 'dev'
@@ -52,12 +53,6 @@ function createTypedEnumAsserts<const T extends string>(
 const ThinkingDepthValues = ['fast', 'balanced', 'deep'] as const satisfies readonly ThinkingDepth[]
 const thinkingDepthField = createTypedEnumAsserts(ThinkingDepthValues, 'thinkingDepth')
 
-const SessionPermissionApprovalModeValues = ['low-risk', 'full-access'] as const satisfies readonly SessionPermissionApprovalMode[]
-const permissionApprovalModeField = createTypedEnumAsserts(
-  SessionPermissionApprovalModeValues,
-  'permissionApprovalMode'
-)
-
 const AutoVerificationModeValues = ['off', 'remind', 'quick', 'standard'] as const satisfies readonly AutoVerificationMode[]
 const autoVerificationModeField = createTypedEnumAsserts(
   AutoVerificationModeValues,
@@ -100,6 +95,16 @@ const toolSurfaceProfileIdField = createTypedEnumAsserts(
   'toolSurfaceProfile'
 )
 
+const WorkspaceSpaceKindValues = [
+  WorkspaceSpaceKind.System,
+  WorkspaceSpaceKind.Project,
+  WorkspaceSpaceKind.Browser,
+] as const satisfies readonly WorkspaceSpaceKindValue[]
+const workspaceSpaceKindField = createTypedEnumAsserts(
+  WorkspaceSpaceKindValues,
+  'space'
+)
+
 const SubAgentTypeIdValues = [
   'explore',
   'edit',
@@ -110,6 +115,9 @@ const SubAgentTypeIdValues = [
   'review',
   'ci',
   'experiment',
+  'office',
+  'recipe',
+  'memory',
 ] as const
 type SubAgentTypeId = (typeof SubAgentTypeIdValues)[number]
 const subAgentTypeIdField = createTypedEnumAsserts(SubAgentTypeIdValues, 'subAgentType')
@@ -120,13 +128,6 @@ const {
   parseOptional: parseOptionalThinkingDepth,
   resolve: resolveThinkingDepth,
 } = thinkingDepthField
-
-const {
-  is: isSessionPermissionApprovalMode,
-  assert: assertSessionPermissionApprovalMode,
-  parseOptional: parseOptionalSessionPermissionApprovalMode,
-  resolve: resolveSessionPermissionApprovalMode,
-} = permissionApprovalModeField
 
 const {
   is: isAutoVerificationMode,
@@ -178,6 +179,13 @@ const {
 } = toolSurfaceProfileIdField
 
 const {
+  is: isWorkspaceSpaceKind,
+  assert: assertWorkspaceSpaceKind,
+  parseOptional: parseOptionalWorkspaceSpaceKind,
+  resolve: resolveWorkspaceSpaceKind,
+} = workspaceSpaceKindField
+
+const {
   is: isSubAgentTypeId,
   assert: assertSubAgentTypeId,
   parseOptional: parseOptionalSubAgentTypeId,
@@ -211,11 +219,11 @@ export {
   assertCodingOrchestratorMode,
   assertRunProfileId,
   assertRunProfileSelectionId,
-  assertSessionPermissionApprovalMode,
   assertStoredChatSessionKind,
   assertSubAgentTypeId,
   assertThinkingDepth,
   assertToolSurfaceProfileId,
+  assertWorkspaceSpaceKind,
   AutoVerificationModeValues,
   BrowserControlModeValues,
   CodingOrchestratorModeValues,
@@ -225,37 +233,38 @@ export {
   isCodingOrchestratorMode,
   isRunProfileId,
   isRunProfileSelectionId,
-  isSessionPermissionApprovalMode,
   isStoredChatSessionKind,
   isSubAgentTypeId,
   isThinkingDepth,
   isToolSurfaceProfileId,
+  isWorkspaceSpaceKind,
   parseOptionalAutoVerificationMode,
   parseOptionalBrowserControlMode,
   parseOptionalCodingOrchestratorMode,
   parseOptionalRunProfileId,
   parseOptionalRunProfileSelectionId,
-  parseOptionalSessionPermissionApprovalMode,
   parseOptionalStoredChatSessionKind,
   parseOptionalSubAgentTypeId,
   parseOptionalThinkingDepth,
   parseOptionalToolSurfaceProfileId,
+  parseOptionalWorkspaceSpaceKind,
   resolveAutoVerificationMode,
   resolveBrowserControlMode,
   resolveCodingOrchestratorMode,
   resolveRunProfileId,
   resolveRunProfileSelectionId,
-  resolveSessionPermissionApprovalMode,
   resolveStoredChatSessionKind,
   resolveSubAgentTypeId,
   resolveThinkingDepth,
   resolveToolSurfaceProfileId,
+  resolveWorkspaceSpaceKind,
   RunProfileIdValues,
   RunProfileSelectionIdValues,
   StoredChatSessionKindValues,
   SubAgentTypeIdValues,
   ThinkingDepthValues,
   ToolSurfaceProfileIdValues,
+  WorkspaceSpaceKindValues,
 }
 
 export type { SubAgentTypeId, TypedEnumAsserts }

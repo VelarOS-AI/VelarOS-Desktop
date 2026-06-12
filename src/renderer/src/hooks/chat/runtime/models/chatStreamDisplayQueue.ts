@@ -1,6 +1,5 @@
-import type { TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
-
 import type { ChatStreamEvent } from '@velaros/core/types'
+import type { TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
 const DEFAULT_MAX_EVENTS_PER_FRAME = 4
 

@@ -30,6 +30,7 @@ interface UseSessionWorkspaceResult {
   error: Nullable<string>
   refresh: () => Promise<void>
   addRoot: (path: string) => Promise<void>
+  pickProjectDirectory: () => Promise<Nullable<string>>
   pickAndAddRoot: () => Promise<void>
   setActiveRoot: (path: string) => Promise<void>
   setSystemWorkspaceActive: () => Promise<void>
@@ -115,6 +116,25 @@ export function useSessionWorkspace(
       setOverview(nextOverview)
     })
   }, [mutateWorkspaceOverview, sessionId])
+
+  const pickProjectDirectory = useCallback(async (): Promise<Nullable<string>> => {
+    const owningSessionId = sessionId
+    setIsMutating(true)
+    setError(null)
+
+    try {
+      const pickedPath = Result.unwrap(await rendererIpc.workspace.pickDirectory())
+      if (sessionIdRef.current !== owningSessionId) return null
+
+      const normalizedPath = pickedPath?.trim()
+      return normalizedPath ? normalizedPath : null
+    } catch (err) {
+      setError(formatWorkspaceError(err, tLatest.current('workspace.operationFailed')))
+      return null
+    } finally {
+      setIsMutating(false)
+    }
+  }, [sessionId])
 
   const addRoot = useCallback(
     async (path: string): Promise<void> => {
@@ -230,6 +250,7 @@ export function useSessionWorkspace(
     error,
     refresh,
     addRoot,
+    pickProjectDirectory,
     pickAndAddRoot,
     setActiveRoot,
     setSystemWorkspaceActive,

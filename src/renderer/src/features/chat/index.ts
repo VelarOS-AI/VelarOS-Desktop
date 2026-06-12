@@ -1,4 +1,3 @@
-export { BrowserElementPickerButton } from '@components/chat/browser/chrome/BrowserElementPickerButton'
 export { useChatPageComposerSurface } from '@/features/chat/hooks/useChatPageComposerSurface'
 export {
   useChatPageSurface,
@@ -9,7 +8,8 @@ export {
   ChatManualSmokeTestConfig,
   ChatManualTestPrompts,
 } from '@/features/chat/models/chatManualTestPrompts'
-export { ChatBrowserWindowSurface } from '@/features/chat/surfaces/ChatBrowserWindowSurface'
+export { ChatBrowserStageSurface } from '@/features/chat/surfaces/ChatBrowserStageSurface'
 export { ChatConversationSurface } from '@/features/chat/surfaces/ChatConversationSurface'
 export { ChatDebugPaneSurface } from '@/features/chat/surfaces/ChatDebugPaneSurface'
 export { ChatSessionPaneSurface } from '@/features/chat/surfaces/ChatSessionPaneSurface'
+export { BrowserElementPickerButton } from '@components/chat/browser/chrome/BrowserElementPickerButton'

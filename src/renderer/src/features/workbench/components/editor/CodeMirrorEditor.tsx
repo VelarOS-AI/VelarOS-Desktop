@@ -34,7 +34,7 @@ import {
   indentUnit,
   unfoldAll,
 } from '@codemirror/language'
-import { linter, lintKeymap, type Diagnostic } from '@codemirror/lint'
+import { type Diagnostic,linter, lintKeymap } from '@codemirror/lint'
 import { searchKeymap, selectNextOccurrence } from '@codemirror/search'
 import type { Extension } from '@codemirror/state'
 import {
@@ -61,9 +61,22 @@ import {
   type ViewUpdate,
 } from '@codemirror/view'
 
+import type { WorkbenchLanguageServiceFileEdit } from '@velaros/core/types'
+
 import { useLatest, useTimerScope } from '@hooks/generic'
 import { useDismissOnWindowInteract } from '@hooks/ui/useDismissOnWindowInteract'
+import { getWorkbenchCodeMirrorAutocompleteTheme } from '@/features/workbench/models/editor/workbenchCodeMirrorAutocompleteTheme'
+import {
+  workbenchCompletionAddToOptions,
+  workbenchCompletionOptionClass,
+} from '@/features/workbench/models/editor/workbenchCodeMirrorCompletionPresentation'
 import { buildWorkbenchCodeMirrorCompletionResult } from '@/features/workbench/models/editor/workbenchCodeMirrorCompletions'
+import {
+  buildWorkbenchIdentifierSpellDiagnostics,
+  createWorkbenchDiagnosticForegroundExtension,
+  mapWorkbenchDiagnosticToCodeMirror,
+} from '@/features/workbench/models/editor/workbenchCodeMirrorDiagnostics'
+import { resolveWorkbenchCodeMirrorLanguage } from '@/features/workbench/models/editor/workbenchCodeMirrorLanguage'
 import {
   buildWorkbenchEditorHoverDom,
   collectDiagnosticsAtPosition,
@@ -82,17 +95,6 @@ import {
   usesWorkbenchHtmlLanguageService,
   usesWorkbenchTypeScriptLanguageService,
 } from '@/features/workbench/models/editor/workbenchCodeMirrorLanguageService'
-import { resolveWorkbenchCodeMirrorLanguage } from '@/features/workbench/models/editor/workbenchCodeMirrorLanguage'
-import { getWorkbenchCodeMirrorAutocompleteTheme } from '@/features/workbench/models/editor/workbenchCodeMirrorAutocompleteTheme'
-import {
-  workbenchCompletionAddToOptions,
-  workbenchCompletionOptionClass,
-} from '@/features/workbench/models/editor/workbenchCodeMirrorCompletionPresentation'
-import {
-  buildWorkbenchIdentifierSpellDiagnostics,
-  createWorkbenchDiagnosticForegroundExtension,
-  mapWorkbenchDiagnosticToCodeMirror,
-} from '@/features/workbench/models/editor/workbenchCodeMirrorDiagnostics'
 import { workbenchLineNumbersExtension } from '@/features/workbench/models/editor/workbenchCodeMirrorLineNumberSelection'
 import {
   getWorkbenchCodeMirrorTheme,
@@ -106,7 +108,6 @@ import {
   WORKBENCH_LANGUAGE_PLUGIN_INSTALL_STATE_CHANGED_EVENT,
   WORKBENCH_LANGUAGE_PLUGIN_STORAGE_KEY,
 } from '@/features/workbench/models/editor/workbenchLanguagePluginInstallState'
-import type { WorkbenchLanguageServiceFileEdit } from '@velaros/core/types'
 import {
   getWorkbenchLanguageServiceCompletions,
   getWorkbenchLanguageServiceDefinition,
@@ -115,8 +116,8 @@ import {
   getWorkbenchLanguageServiceRename,
 } from '@/features/workbench/models/editor/workbenchLanguageServiceIpc'
 import type { WorkbenchProjectContextIndex } from '@/features/workbench/models/project/workbenchProjectContextIndex'
-import type { WorkbenchOpenEditorTab } from '@/features/workbench/types/workbenchTypes'
 import type { WorkbenchThemeId } from '@/features/workbench/models/settings/workbenchPreferences'
+import type { WorkbenchOpenEditorTab } from '@/features/workbench/types/workbenchTypes'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'

@@ -8,14 +8,14 @@ import {
   TrashIcon,
 } from '@phosphor-icons/react'
 
+import { MemoryIndexStatuses, MemoryKinds } from '@velaros/core/constants/storage'
 import {
   isMemoryTemplateCategory,
   isMemoryTemplateSensitivity,
   isMemoryTemplateSubtype,
 } from '@velaros/core/memory/memoryTemplateContract'
-
-import { MemoryIndexStatuses, MemoryKinds } from '@velaros/core/constants/storage'
 import type { MemoryRecord } from '@velaros/core/types'
+
 import {
   getStatusBadgeVariant,
   KIND_KEYS,

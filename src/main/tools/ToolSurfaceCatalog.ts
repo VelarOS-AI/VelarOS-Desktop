@@ -2,11 +2,10 @@ import { jsonSchema } from 'ai'
 import type { z } from 'zod'
 
 import { getToolSurfaceFallbackChain } from '@velaros/core/constants/toolSurfaceProfiles'
-import { schemaToInputSchema } from '@velaros/core/tool-contract'
-import type { ToolSurfaceProfileId } from '@velaros/core/types'
-
 import { AppError } from '@velaros/core/error'
 import type { Logger } from '@velaros/core/logger'
+import { schemaToInputSchema } from '@velaros/core/tool-contract'
+import type { ToolSurfaceProfileId } from '@velaros/core/types'
 
 import type { ToolContext, VelaTool } from './ToolTypes'
 
@@ -20,6 +19,14 @@ interface SelectedToolSurface {
 
 const ManifestFirstSurfaceThresholdChars = 6_000
 const ManifestFirstSurfaceFallbacks: readonly ToolSurfaceProfileId[] = ['preset', 'guided']
+
+const UnsupportedToolInputJsonSchema = Object.freeze({
+  type: 'object',
+  additionalProperties: false,
+  properties: {},
+  description:
+    'unsupported tool input schema; this tool cannot be safely serialized into provider JSON schema',
+})
 
 /**
  * 解析要暴露给模型的工具表面，并缓存代价较高的结构推导结果。
@@ -140,7 +147,20 @@ class ToolSurfaceCatalog {
   private schemaJsonForSurface(name: string, selectedSurface: SelectedToolSurface): unknown {
     const cacheKey = `${name}:${selectedSurface.profileId}`
     if (this.schemaJsonCache.has(cacheKey)) return this.schemaJsonCache.get(cacheKey)
-    const computed = schemaToInputSchema(selectedSurface.schema)
+    let computed: unknown
+    try {
+      computed = schemaToInputSchema(selectedSurface.schema)
+    } catch (error) {
+      // Keep provider request serialization safe even when a custom/transform schema
+      // cannot be represented as JSON schema. Runtime validation still uses the real
+      // Zod schema in createInputSchema().
+      computed = UnsupportedToolInputJsonSchema
+      this.log.warn('工具 input schema 转换失败，使用不可调用兜底 schema', {
+        name,
+        profileId: selectedSurface.profileId,
+        error: AppError.from(error).message,
+      })
+    }
     this.schemaJsonCache.set(cacheKey, computed)
     return computed
   }

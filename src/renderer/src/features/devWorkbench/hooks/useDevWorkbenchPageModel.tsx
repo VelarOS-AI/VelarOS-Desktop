@@ -4,12 +4,13 @@
 import { useEffect, useMemo, useRef } from 'react'
 
 import type { ChatPromptFeatureId } from '@velaros/core/types'
+
 import { useRendererPreferences, useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
-import { useChatConfig } from '@hooks/chat/config/useChatConfig'
-import { useChat } from '@hooks/chat/runtime/hooks/useChat'
 import { useChatPageChromeState } from '@hooks/chat/browser/useChatPageChromeState'
+import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { useChatConversationViewModel } from '@hooks/chat/conversation/useChatConversationViewModel'
 import { useChatExecutionDvdReplay } from '@hooks/chat/replay/useChatExecutionDvdReplay'
+import { useChat } from '@hooks/chat/runtime/hooks/useChat'
 import type { ChatComposerSubmission } from '@hooks/chat/runtime/models/chatTypes'
 import { useDraggableOverlay } from '@hooks/ui/useDraggableOverlay'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
@@ -70,16 +71,7 @@ export function useDevWorkbenchPageModel({
   const { loadOlderMessages, resolveConfirmation, sendMessage, stopStreaming } = chatRuntime
   const { dismissStickyDockItem, restoreContextView, rewindToMessage } = chatRuntime
   const { translateThinkingBlock } = chatRuntime
-  const {
-    setSessionModelSelection,
-    setSessionPermissionApprovalMode,
-    setSessionAutoMemoryEnabled,
-    setSessionGoalMode,
-    setSessionPureChatMode,
-    setSessionWebSearchEnabled,
-    setSessionWorkspaceSandboxEnabled,
-    setSessionRunProfile,
-  } = chatRuntime
+  const { setSessionModelSelection, setSessionGoalMode } = chatRuntime
   const { clearPreflightNotice, validateBeforeSend } = useAgentSurfacePreflight({
     runtimeStatus: runtime.status,
     onOpenSettingsLocation,
@@ -151,13 +143,7 @@ export function useDevWorkbenchPageModel({
     agentSurfaceId: 'dev-workbench',
     developerContext: 'dev-workbench',
     setSessionModelSelection,
-    setSessionPermissionApprovalMode,
-    setSessionAutoMemoryEnabled,
     setSessionGoalMode,
-    setSessionPureChatMode,
-    setSessionWebSearchEnabled,
-    setSessionWorkspaceSandboxEnabled,
-    setSessionRunProfile,
     skills: skills.config.entries,
     stopStreaming,
     validateBeforeSend,

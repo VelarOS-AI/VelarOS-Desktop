@@ -14,6 +14,7 @@ import {
   requiredResultLimit,
 } from '@velaros/core/utils/ToolInputBounds'
 
+import { browserFilesSchema, parseBrowserFilesInput } from './BrowserFilesSchema'
 import { BrowserArtifactReadCapability, BrowserArtifactWriteCapability } from './Capabilities'
 import { createArtifactManager, requireActiveBrowserSite } from './Context'
 import { defineBrowserTool } from './Types'
@@ -360,13 +361,64 @@ const browserSavePageSnapshot = defineBrowserTool<{
   },
 })
 
+/** 浏览器网站工作区文件与结构化 artifact 的统一原语入口。 */
+const browserFiles = defineBrowserTool<z.input<typeof browserFilesSchema>>({
+  name: 'browser_files',
+  role: 'edit',
+  summary: '统一管理当前网站浏览器工作区文件和结构化 artifact。',
+  suitable: [
+    '需要列出、读取或写入当前网站工作区文件。',
+    '需要列出/写入标准 artifact，或保存当前页面快照。',
+  ],
+  forbidden: ['不要用它跨网站访问其他 browser 工作区。', '读取文件必须传 endLine 或 maxChars。'],
+  protocol: [
+    'action=list_files/read_file/write_file 对应普通路径。',
+    'action=list_artifacts/write_artifact/save_page_snapshot 对应标准 artifact 目录。',
+  ],
+  usage: ['传 action，再按 action 提供对应参数；覆盖已有内容必须显式 overwrite=true。'],
+  examples: [
+    { action: 'read_file', path: 'recipes/login.json', maxChars: 12000 },
+    { action: 'write_artifact', kind: 'extract', format: 'json', content: '{...}' },
+  ],
+  notes: ['这是 browser 文件/产物的唯一公开入口；内部仍按 action 复用有界读写实现。'],
+  schema: browserFilesSchema,
+  permissions: ['network', 'fs:read', 'fs:write'],
+  capabilities: BrowserArtifactWriteCapability,
+  isAvailable: (ctx) => ctx.browser.isActive(),
+  isConcurrencySafe: () => false,
+  execute: async (input, ctx) => {
+    const parsed = parseBrowserFilesInput(input)
+    switch (parsed.action) {
+      case 'list_files': {
+        const { action: _action, ...args } = parsed
+        return browserListFiles.execute(args, ctx)
+      }
+      case 'read_file': {
+        const { action: _action, ...args } = parsed
+        return browserReadFile.execute(args, ctx)
+      }
+      case 'write_file': {
+        const { action: _action, ...args } = parsed
+        return browserWriteFile.execute(args, ctx)
+      }
+      case 'list_artifacts': {
+        const { action: _action, ...args } = parsed
+        return browserListArtifacts.execute(args, ctx)
+      }
+      case 'write_artifact': {
+        const { action: _action, ...args } = parsed
+        return browserWriteArtifact.execute(args, ctx)
+      }
+      case 'save_page_snapshot': {
+        const { action: _action, ...args } = parsed
+        return browserSavePageSnapshot.execute(args, ctx)
+      }
+    }
+  },
+})
+
 /** browser 工作区文件/artifact 工具出口。 */
 const browserArtifactTools = {
-  browser_list_files: browserListFiles,
-  browser_list_artifacts: browserListArtifacts,
-  browser_read_file: browserReadFile,
-  browser_write_file: browserWriteFile,
-  browser_write_artifact: browserWriteArtifact,
-  browser_save_page_snapshot: browserSavePageSnapshot,
+  browser_files: browserFiles,
 }
 export { browserArtifactTools }

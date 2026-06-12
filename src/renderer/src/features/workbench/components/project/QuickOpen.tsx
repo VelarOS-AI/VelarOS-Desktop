@@ -1,11 +1,12 @@
+import { type ReactElement, useEffect, useRef, useState } from 'react'
+import { MagnifyingGlassIcon } from '@phosphor-icons/react'
+
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Title } from '@velaros/ui/primitives/display/Title'
 import { Input } from '@velaros/ui/primitives/forms/Input'
-import { type ReactElement, useEffect, useRef, useState } from 'react'
-import { MagnifyingGlassIcon } from '@phosphor-icons/react'
 
 import { useTimerScope } from '@hooks/generic'
 import { useWorkbenchContentSearchController } from '@/features/workbench/hooks/useWorkbenchContentSearchController'
@@ -82,13 +83,9 @@ export function QuickOpen({
   }
 
   function emptyMessage(): string {
-    if (!normalizedQuery) {
-      return t('workbench.quickOpenContentHint')
-    }
+    if (!normalizedQuery) return t('workbench.quickOpenContentHint')
 
-    if (isSearchingContent) {
-      return t('workbench.searching')
-    }
+    if (isSearchingContent) return t('workbench.searching')
 
     return t('workbench.quickOpenEmpty')
   }

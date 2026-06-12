@@ -16,8 +16,23 @@ import type {
   BrowserElementTargetHint,
   BrowserEvaluateScriptOptions,
   BrowserEvaluateScriptResult,
+  BrowserExportPagePdfOptions,
+  BrowserExportPagePdfResult,
+  BrowserFetchResourceOptions,
+  BrowserFetchResourceResult,
+  BrowserHandleDialogOptions,
+  BrowserHandleDialogResult,
+  BrowserHandleDownloadOptions,
+  BrowserHandleDownloadResult,
+  BrowserHandlePermissionOptions,
+  BrowserHandlePermissionResult,
   BrowserInspectPageOptions,
+  BrowserListMediaSourcesOptions,
+  BrowserListMediaSourcesResult,
+  BrowserListPageResourcesOptions,
+  BrowserListPageResourcesResult,
   BrowserLoginDetection,
+  BrowserMediaSourceItem,
   BrowserMouseButton,
   BrowserMoveMouseOptions,
   BrowserMoveMouseResult,
@@ -35,6 +50,7 @@ import type {
   BrowserPageWindowState,
   BrowserPageZoomOptions,
   BrowserPageZoomResult,
+  BrowserPendingEventsResult,
   BrowserPressKeyOptions,
   BrowserPressKeyResult,
   BrowserScreenshotArtifact,
@@ -45,6 +61,7 @@ import type {
   BrowserScreenshotMetadata,
   BrowserScreenshotModelImage,
   BrowserScreenshotModelImageOptions,
+  BrowserScreenshotRegionOptions,
   BrowserSiteContext,
   BrowserTargetActionOptions,
   BrowserTargetActionResult,
@@ -52,23 +69,7 @@ import type {
   BrowserTypeTextResult,
   BrowserUploadFileOptions,
   BrowserUploadFileResult,
-  BrowserFetchResourceOptions,
-  BrowserFetchResourceResult,
-  BrowserListMediaSourcesOptions,
-  BrowserListMediaSourcesResult,
-  BrowserListPageResourcesOptions,
-  BrowserListPageResourcesResult,
-  BrowserExportPagePdfOptions,
-  BrowserExportPagePdfResult,
-  BrowserScreenshotRegionOptions,
-  BrowserMediaSourceItem,
-  BrowserHandleDialogOptions,
-  BrowserHandleDialogResult,
-  BrowserHandleDownloadOptions,
-  BrowserHandleDownloadResult,
-  BrowserHandlePermissionOptions,
-  BrowserHandlePermissionResult,
-  BrowserPendingEventsResult,
+  BrowserUserActivitySummary,
   BrowserViewportOptions,
   BrowserViewportResult,
   BrowserWaitForSelectorOptions,
@@ -81,6 +82,10 @@ import {
 } from '@velaros/core/utils/PathContainmentHelper'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 
+import {
+  BrowserActivityCoordinator,
+  type BrowserUserActivityWaitState,
+} from './BrowserActivityCoordinator'
 import { BrowserDiagnosticsRecorder } from './BrowserDiagnosticsRecorder'
 import { BrowserPageScriptBuilder } from './BrowserPageScriptBuilder'
 import { BrowserPageWaiter } from './BrowserPageWaiter'
@@ -105,6 +110,10 @@ interface BrowserScreenshotDiffFrame {
 interface BrowserScreenshotImageCapture {
   image: Electron.NativeImage
   capture: BrowserScreenshotCaptureRegion
+}
+
+type ElectronNetFetchOptions = Parameters<typeof electron.net.fetch>[1] & {
+  session?: Electron.Session
 }
 
 const DefaultScreenshotModelImageMaxWidth = 1280
@@ -134,6 +143,8 @@ class ElectronBrowserRuntime {
   private readonly scripts = new BrowserPageScriptBuilder()
   /** 会话和 WebContents 事件管理器。 */
   private readonly sessionManager: BrowserSessionManager
+  /** 用户与模型浏览器操作协调器。 */
+  private readonly activityCoordinator = new BrowserActivityCoordinator()
   /** 记录每个 WebContents 的最新页面内指针位置，用于绘制连续轨迹。 */
   private readonly pointerPositions = new Map<number, BrowserPointerPoint>()
   /** 记录上一次截图采样，用于返回轻量 diff 元数据。 */
@@ -141,7 +152,7 @@ class ElectronBrowserRuntime {
 
   constructor(options: ElectronBrowserRuntimeOptions = {}) {
     this.sessionManager = new BrowserSessionManager({
-      callbacks: options,
+      callbacks: this.withActivityCallbacks(options),
       diagnostics: this.diagnostics,
       pageWaiter: this.pageWaiter,
       normalizeUrl: (rawUrl) => this.normalizeUrl(rawUrl),
@@ -150,7 +161,26 @@ class ElectronBrowserRuntime {
 
   /** 更新运行时回调。 */
   public setOptions(options: ElectronBrowserRuntimeOptions): void {
-    this.sessionManager.setCallbacks(options)
+    this.sessionManager.setCallbacks(this.withActivityCallbacks(options))
+  }
+
+  /** 等待用户停止操作当前浏览器页面。 */
+  public waitForUserActivityIdle(
+    sessionId: string,
+    abortSignal?: AbortSignal,
+    onWaitStateChange?: (sessionId: string, state: BrowserUserActivityWaitState) => void
+  ): Promise<{ waited: boolean; waitedMs: number }> {
+    return this.activityCoordinator.waitForUserIdle(sessionId, abortSignal, onWaitStateChange)
+  }
+
+  /** 标记模型浏览器动作租约，避免把模型自身动作记录成用户活动。 */
+  public withModelAction<T>(sessionId: string, action: () => Promise<T>): Promise<T> {
+    return this.activityCoordinator.withModelAction(sessionId, action)
+  }
+
+  /** 消费用户浏览器活动摘要，用于下一轮模型上下文。 */
+  public consumeUserActivitySummary(sessionId: string): Nullable<BrowserUserActivitySummary> {
+    return this.activityCoordinator.consumeActivitySummary(sessionId)
   }
 
   // B1: 轻量页面状态查询（只读，走 runReadOnly）
@@ -239,7 +269,8 @@ class ElectronBrowserRuntime {
     return this.actionQueue.run(sessionId, async () => {
       const session = this.sessionManager.getSession(sessionId)
 
-      if (!session || session.webContents.isDestroyed()) return {
+      if (!session || session.webContents.isDestroyed())
+        return {
           active: false,
           visible: false,
           url: null,
@@ -263,6 +294,7 @@ class ElectronBrowserRuntime {
       this.sessionManager.closeSession(sessionId)
     })
     this.actionQueue.clear(sessionId)
+    this.activityCoordinator.clearSession(sessionId)
   }
 
   /** 释放全部浏览器运行时状态。 */
@@ -270,6 +302,18 @@ class ElectronBrowserRuntime {
     this.actionQueue.clearAll()
     this.pointerPositions.clear()
     this.sessionManager.dispose()
+  }
+
+  private withActivityCallbacks(
+    options: ElectronBrowserRuntimeOptions
+  ): ElectronBrowserRuntimeOptions {
+    return {
+      ...options,
+      onUserActivity: (activity) => {
+        this.activityCoordinator.recordUserActivity(activity)
+        options.onUserActivity?.(activity)
+      },
+    }
   }
 
   /** 检查页面结构。 */
@@ -355,7 +399,9 @@ class ElectronBrowserRuntime {
         const imageSize = image.getSize()
         const bytes = image.toPNG()
         const artifactPath = this.resolveScreenshotPath(context.workspaceRoot, options.path)
-        const diff = optionalWhenLazy(options.compareWithPrevious, () => this.buildScreenshotDiff(sessionId, image, bytes))
+        const diff = optionalWhenLazy(options.compareWithPrevious, () =>
+          this.buildScreenshotDiff(sessionId, image, bytes)
+        )
         const modelImage = await this.buildScreenshotModelImage(
           image,
           options.includeModelImage,
@@ -410,7 +456,11 @@ class ElectronBrowserRuntime {
       )) as BrowserTargetActionResult
 
       if (actionResult.matched) {
-        void this.highlightTarget(session, options.target, actionResult.selector ?? options.target.css)
+        void this.highlightTarget(
+          session,
+          options.target,
+          actionResult.selector ?? options.target.css
+        )
       }
 
       if (actionResult.matched && options.action === 'click') {
@@ -551,11 +601,17 @@ class ElectronBrowserRuntime {
         true
       )) as BrowserElementQueryResult
 
-      const firstElement = result.elements.first
+      const firstElement = result.elements[0]
       if (firstElement?.target?.css || options.selector) {
         void this.highlightTarget(
           session,
-          firstElement?.target ?? { css: options.selector, role: null, text: null, name: null, attributes: {} },
+          firstElement?.target ?? {
+            css: options.selector,
+            role: null,
+            text: null,
+            name: null,
+            attributes: {},
+          },
           firstElement?.text ?? options.selector
         )
       }
@@ -639,25 +695,22 @@ class ElectronBrowserRuntime {
       const targetUrl = this.normalizeFetchResourceUrl(options.url)
       const artifactPath = this.resolveWorkspaceFilePath(context.workspaceRoot, options.savePath)
       const referer =
-        options.referer?.trim() ||
-        this.resolveCurrentPageUrl(session, context.url) ||
-        context.url
+        options.referer?.trim() || this.resolveCurrentPageUrl(session, context.url) || context.url
 
-      const response = await electron.net.fetch(targetUrl, {
+      const fetchOptions: ElectronNetFetchOptions = {
         session: session.webContents.session,
         headers: {
           Referer: referer,
         },
-      })
+      }
+      const response = await electron.net.fetch(targetUrl, fetchOptions)
 
       const status = response.status
       if (!response.ok) {
-        throw new AppError(
-          'VALIDATION',
-          `资源下载失败：HTTP ${status}`,
-          undefined,
-          { url: targetUrl, status }
-        )
+        throw new AppError('VALIDATION', `资源下载失败：HTTP ${status}`, undefined, {
+          url: targetUrl,
+          status,
+        })
       }
 
       const contentLengthHeader = response.headers.get('content-length')
@@ -832,14 +885,13 @@ class ElectronBrowserRuntime {
         true
       )) as { matched: boolean; selector: Nullable<string> }
 
-      if (!locator.matched || !locator.selector) {
+      if (!locator.matched || !locator.selector)
         return {
           matched: false,
           selector: locator.selector ?? null,
           files: [],
           capturedAt: Date.now(),
         }
-      }
 
       const webContents = session.webContents
       const wasAttached = webContents.debugger.isAttached()
@@ -862,14 +914,13 @@ class ElectronBrowserRuntime {
           selector: locator.selector,
         })) as { nodeId?: number }
 
-        if (!isNumber(query.nodeId)) {
+        if (!isNumber(query.nodeId))
           return {
             matched: false,
             selector: locator.selector,
             files: [],
             capturedAt: Date.now(),
           }
-        }
 
         await webContents.debugger.sendCommand('DOM.setFileInputFiles', {
           nodeId: query.nodeId,
@@ -990,9 +1041,7 @@ class ElectronBrowserRuntime {
           tagName: this.readBoundedString(item.tagName, 32),
           attribute: this.readBoundedString(item.attribute, 32),
           alt: this.readBoundedString(item.alt, 240),
-          width: optionalWhen(isFiniteNumber, item.width)
-            ? Math.round(item.width as number)
-            : null,
+          width: optionalWhen(isFiniteNumber, item.width) ? Math.round(item.width as number) : null,
           height: optionalWhen(isFiniteNumber, item.height)
             ? Math.round(item.height as number)
             : null,
@@ -1001,9 +1050,7 @@ class ElectronBrowserRuntime {
       .filter((entry): entry is BrowserMediaSourceItem => !!entry)
   }
 
-  private normalizePageResourceLinks(
-    value: unknown
-  ): BrowserListPageResourcesResult['links'] {
+  private normalizePageResourceLinks(value: unknown): BrowserListPageResourcesResult['links'] {
     if (!isArray(value)) return []
 
     return value
@@ -1017,9 +1064,7 @@ class ElectronBrowserRuntime {
       .filter((entry): entry is BrowserListPageResourcesResult['links'][number] => !!entry)
   }
 
-  private normalizePageResourceIframes(
-    value: unknown
-  ): BrowserListPageResourcesResult['iframes'] {
+  private normalizePageResourceIframes(value: unknown): BrowserListPageResourcesResult['iframes'] {
     if (!isArray(value)) return []
 
     return value
@@ -1306,7 +1351,10 @@ class ElectronBrowserRuntime {
     if (!options) return null
     if (isObject(options) && isFalse(options.enabled)) return null
 
-    const rawMaxElements = optionalWhenLazy(isObject(options), () => (options as BrowserScreenshotElementLabelOptions).maxElements)
+    const rawMaxElements = optionalWhenLazy(
+      isObject(options),
+      () => (options as BrowserScreenshotElementLabelOptions).maxElements
+    )
     return {
       enabled: true,
       maxElements: this.clampInteger(rawMaxElements, 1, 120, DefaultScreenshotElementLabelLimit),
@@ -1379,11 +1427,7 @@ class ElectronBrowserRuntime {
     options: BrowserCaptureScreenshotOptions
   ): Promise<BrowserScreenshotImageCapture> {
     if (options.region) {
-      const regionCapture = await this.tryCaptureRegionScreenshot(
-        session,
-        metadata,
-        options.region
-      )
+      const regionCapture = await this.tryCaptureRegionScreenshot(session, metadata, options.region)
       if (regionCapture) return regionCapture
     }
 
@@ -1474,7 +1518,7 @@ class ElectronBrowserRuntime {
           scale: 1,
         },
       })) as { data?: string }
-      if (!isString(captured.data) || captured.data.isBlank) return null
+      if (!isString(captured.data) || !captured.data.trim()) return null
 
       const image = electron.nativeImage.createFromBuffer(Buffer.from(captured.data, 'base64'))
       if (image.isEmpty()) return null
@@ -1546,7 +1590,7 @@ class ElectronBrowserRuntime {
           scale: 1,
         },
       })) as { data?: string }
-      if (!isString(captured.data) || captured.data.isBlank) return null
+      if (!isString(captured.data) || !captured.data.trim()) return null
 
       const image = electron.nativeImage.createFromBuffer(Buffer.from(captured.data, 'base64'))
       if (image.isEmpty()) return null
@@ -1613,14 +1657,13 @@ class ElectronBrowserRuntime {
         Number.isFinite(resolved.y) &&
         Number.isFinite(resolved.width) &&
         Number.isFinite(resolved.height)
-      ) {
+      )
         return {
           x: resolved.x!,
           y: resolved.y!,
           width: resolved.width!,
           height: resolved.height!,
         }
-      }
       return null
     }
 
@@ -1629,14 +1672,13 @@ class ElectronBrowserRuntime {
       Number.isFinite(region.y) &&
       Number.isFinite(region.width) &&
       Number.isFinite(region.height)
-    ) {
+    )
       return {
         x: region.x!,
         y: region.y!,
         width: region.width!,
         height: region.height!,
       }
-    }
 
     return null
   }
@@ -1792,7 +1834,8 @@ class ElectronBrowserRuntime {
       viewport.height >= height - 2 &&
       viewport.x <= 1 &&
       viewport.y <= 1
-    ) return image
+    )
+      return image
 
     const imageDataUrl = image.toDataURL()
     const viewportStyle = [
@@ -2511,7 +2554,8 @@ class ElectronBrowserRuntime {
 
   /** 根据会话构建窗口状态。 */
   private buildWindowState(session: BrowserSession): BrowserPageWindowState {
-    if (session.webContents.isDestroyed()) return {
+    if (session.webContents.isDestroyed())
+      return {
         active: false,
         visible: false,
         url: null,
@@ -2539,10 +2583,11 @@ class ElectronBrowserRuntime {
     abortSignal?.throwIfAborted()
     if (
       !navigationHistory ||
-      navigationHistory.entries.isEmpty ||
+      navigationHistory.entries.length === 0 ||
       webContents.isDestroyed() ||
       !this.isPlaceholderUrl(webContents.getURL())
-    ) return
+    )
+      return
 
     const entries = navigationHistory.entries
       .map((entry): Nullable<Electron.NavigationEntry> => {
@@ -2798,7 +2843,7 @@ class ElectronBrowserRuntime {
     path: BrowserPointerPoint[],
     pressed: boolean
   ): Promise<void> {
-    if (session.webContents.isDestroyed() || path.isEmpty) return
+    if (session.webContents.isDestroyed() || path.length === 0) return
 
     try {
       await session.webContents.executeJavaScript(

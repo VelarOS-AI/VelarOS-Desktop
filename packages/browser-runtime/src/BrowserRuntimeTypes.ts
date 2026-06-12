@@ -1,6 +1,11 @@
 import type electron from 'electron'
 
-import type { BrowserNavigationHistoryRestore, BrowserPageDiagnosticEntry } from '@velaros/core/types'
+import type {
+  BrowserNavigationHistoryRestore,
+  BrowserPageDiagnosticEntry,
+  BrowserUserActivityEvent,
+  BrowserUserActivitySummary,
+} from '@velaros/core/types'
 
 /** 内嵌浏览器默认视口，和桌面常见窗口比例接近。 */
 export const DEFAULT_BROWSER_VIEWPORT = {
@@ -59,6 +64,9 @@ export interface ElectronBrowserRuntimeOptions {
   ) => void
   onSessionPageReady?: (sessionId: string, url: string) => void
   onSessionClosed?: (sessionId: string) => void
+  onUserActivity?: (activity: BrowserUserActivityEvent) => void
   resolvePermissionRequest?: (input: BrowserPermissionRequest) => boolean
   resolveUnmanagedPermissionRequest?: (input: BrowserUnmanagedPermissionRequest) => boolean
 }
+
+export type { BrowserUserActivityEvent, BrowserUserActivitySummary }

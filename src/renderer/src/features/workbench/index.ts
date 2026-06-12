@@ -2,14 +2,16 @@
 export { ActionPanel } from '@/features/workbench/components/actions/ActionPanel'
 export { RightToolStrip } from '@/features/workbench/components/chrome/RightToolStrip'
 export { StatusBar } from '@/features/workbench/components/chrome/StatusBar'
-export { WorkbenchTopBar } from '@/features/workbench/components/chrome/WorkbenchTopBar'
 export {
   TopToolbar,
   type TopToolbarProps,
   WorkbenchTopLeading,
   WorkbenchTopTrailing,
 } from '@/features/workbench/components/chrome/TopToolbar'
+export { WorkbenchTopBar } from '@/features/workbench/components/chrome/WorkbenchTopBar'
 export { CodeInsightPanel } from '@/features/workbench/components/editor/CodeInsightPanel'
+export { WorkbenchEmbeddedKernel } from '@/features/workbench/components/embedded/WorkbenchEmbeddedKernel'
+export type { WorkbenchEmbeddedKernelLeftMode } from '@/features/workbench/components/embedded/workbenchEmbeddedKernelModel'
 export { FilePanel } from '@/features/workbench/components/files/FilePanel'
 export { ChangesPanel } from '@/features/workbench/components/git/ChangesPanel'
 export { CommitPanel } from '@/features/workbench/components/git/CommitPanel'
@@ -20,6 +22,7 @@ export {
   type LightEditorPageModel,
   useLightEditorPageModel,
 } from '@/features/workbench/hooks/useLightEditorPageModel'
+export { useOpenWorkbenchProjectFromWorkspaceRoot } from '@/features/workbench/hooks/useOpenWorkbenchProjectFromWorkspaceRoot'
 export { useStandaloneWorkbenchPageModel } from '@/features/workbench/hooks/useStandaloneWorkbenchPageModel'
 export { useWorkbenchAgentSurface } from '@/features/workbench/hooks/useWorkbenchAgentSurface'
 export { useWorkbenchAgentWorkspaceSignalsReporting } from '@/features/workbench/hooks/useWorkbenchAgentWorkspaceSignalsReporting'
@@ -40,7 +43,8 @@ export { useWorkbenchStandaloneProjectSync } from '@/features/workbench/hooks/us
 export { useWorkbenchSurfaceState } from '@/features/workbench/hooks/useWorkbenchSurfaceState'
 export { useWorkbenchTopRunControl } from '@/features/workbench/hooks/useWorkbenchTopRunControl'
 export { LightEditorPagePresentation } from '@/features/workbench/LightEditorPagePresentation'
-export { StandaloneWorkbenchPagePresentation } from '@/features/workbench/StandaloneWorkbenchPagePresentation'
-export { WorkbenchPageModelProvider } from '@/features/workbench/WorkbenchPageModelContext'
 export { getWorkbenchCommandStatusLabel } from '@/features/workbench/models/commands/workbenchCommandStatusModel'
 export { buildWorkbenchContentSearchMatches } from '@/features/workbench/models/files/workbenchContentSearchModel'
+export { resolveWorkbenchProjectForRootPath } from '@/features/workbench/models/project/workbenchProjectResolution'
+export { StandaloneWorkbenchPagePresentation } from '@/features/workbench/StandaloneWorkbenchPagePresentation'
+export { WorkbenchPageModelProvider } from '@/features/workbench/WorkbenchPageModelContext'

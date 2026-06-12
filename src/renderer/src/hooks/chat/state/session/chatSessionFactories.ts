@@ -1,21 +1,15 @@
-import {
-  DefaultSessionAutoMemoryEnabled,
-  DefaultSessionPermissionApprovalMode,
-  DefaultSessionWebSearchEnabled,
-  DefaultSystemConfig,
-} from '@velaros/core/constants/config'
-import { DefaultRunProfileSelectionId } from '@velaros/core/constants/runProfiles'
+import { DefaultSystemConfig } from '@velaros/core/constants/config'
 import { DefaultToolSurfaceProfileId } from '@velaros/core/constants/toolSurfaceProfiles'
+import { WorkspaceSpaceKind, type WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@velaros/core/constants/workspaceSpaces'
 import type {
   ChatMessage,
   ChatProviderId,
-  RunProfileSelectionId,
-  SessionPermissionApprovalMode,
   TextBlock,
   ThinkingBlock,
   ThinkingDepth,
   ToolSurfaceProfileId,
 } from '@velaros/core/types'
+
 import type { ChatRuntimeState, ChatSession, ChatSessionKind } from '@hooks/chat'
 
 import { createCheckpointTimeline } from './conversationCheckpoints.pure'
@@ -146,15 +140,18 @@ export function createSession(
   selectedModel = '',
   kind: ChatSessionKind = 'chat',
   selectedProvider: Nullable<ChatProviderId> = null,
-  permissionApprovalMode: SessionPermissionApprovalMode = DefaultSessionPermissionApprovalMode,
   _toolSurfaceProfile: ToolSurfaceProfileId = DefaultToolSurfaceProfileId,
-  runProfile: RunProfileSelectionId = DefaultRunProfileSelectionId,
-  autoMemoryEnabled: boolean = DefaultSessionAutoMemoryEnabled,
+  _legacyRunProfileSelection: unknown = null,
+  _legacyAutoMemorySelection: unknown = null,
   goalMode: boolean = false,
-  workspaceSandboxEnabled: boolean = false,
-  webSearchEnabled: boolean = DefaultSessionWebSearchEnabled,
-  pureChatMode: boolean = false
+  _legacyWorkspaceSandboxSelection: unknown = null,
+  pureChatMode: boolean = false,
+  space: WorkspaceSpaceKindValue = pureChatMode
+    ? WorkspaceSpaceKind.System
+    : WorkspaceSpaceKind.Project,
+  projectRef: Nullable<string> = null
 ): ChatSession {
+  const resolvedPureChatMode = space === WorkspaceSpaceKind.System
   const sessionIdentity = {
     id,
     kind,
@@ -164,15 +161,12 @@ export function createSession(
     updatedAt: createdAt,
   }
   const sessionConfiguration = {
-    autoMemoryEnabled,
-    goalMode,
-    pureChatMode,
-    webSearchEnabled,
-    workspaceSandboxEnabled,
-    runProfile,
-    permissionApprovalMode,
+    goalMode: resolvedPureChatMode ? false : goalMode,
+    space,
+    pureChatMode: resolvedPureChatMode,
     selectedProvider,
     selectedModel,
+    projectRef: toNullable(projectRef?.trim()),
     workspaceVersion: 0,
   }
   const sessionConversation = {
@@ -223,11 +217,10 @@ export interface CreateFreshSessionOptions {
   kind?: ChatSessionKind
   /** @deprecated current sessions derive runtime strategy from runProfile. */
   thinkingDepth?: ThinkingDepth
-  autoMemoryEnabled?: boolean
   goalMode?: boolean
   pureChatMode?: boolean
-  webSearchEnabled?: boolean
-  workspaceSandboxEnabled?: boolean
+  space?: WorkspaceSpaceKindValue
+  projectRef?: Nullable<string>
 }
 
 export function createFreshSession({
@@ -235,11 +228,10 @@ export function createFreshSession({
   createdAt,
   kind = 'chat',
   thinkingDepth: _thinkingDepth = DefaultSystemConfig.thinkingDepth,
-  autoMemoryEnabled = DefaultSessionAutoMemoryEnabled,
   goalMode = false,
   pureChatMode = false,
-  webSearchEnabled = DefaultSessionWebSearchEnabled,
-  workspaceSandboxEnabled = false,
+  space = pureChatMode ? WorkspaceSpaceKind.System : WorkspaceSpaceKind.Project,
+  projectRef = null,
 }: CreateFreshSessionOptions = {}): ChatSession {
   return createSession(
     id,
@@ -248,13 +240,13 @@ export function createFreshSession({
     '',
     kind,
     null,
-    DefaultSessionPermissionApprovalMode,
     DefaultToolSurfaceProfileId,
-    DefaultRunProfileSelectionId,
-    autoMemoryEnabled,
+    null,
+    null,
     goalMode,
-    workspaceSandboxEnabled,
-    webSearchEnabled,
-    pureChatMode
+    null,
+    pureChatMode,
+    space,
+    projectRef
   )
 }

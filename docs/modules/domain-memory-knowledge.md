@@ -51,7 +51,6 @@
 - `packages/memory-knowledge/src/KnowledgeContext.ts`
 - `packages/memory-knowledge/src/MemoryTools.ts`
 - `packages/memory-knowledge/src/KnowledgeTools.ts`
-- `packages/memory-knowledge/src/RecallTools.ts`
 - `src/main/memory/Runtime.ts`
 - `src/main/memory/Service.ts`
 - `src/main/memory/Curation.ts`

@@ -1,15 +1,12 @@
 import type { ToolOrchestratorApi } from '@velaros/agent-runtime'
-import { DefaultSessionPermissionApprovalMode } from '@velaros/core/constants/config'
 import { getToolSpaceCategoriesByScope } from '@velaros/core/constants/toolSpacePolicy'
-import {
-  resolveBrowserControlMode,
-  resolveSessionPermissionApprovalMode,
-} from '@velaros/core/constants/typedFieldAsserts'
+import { resolveBrowserControlMode } from '@velaros/core/constants/typedFieldAsserts'
 import type {
   ChatContextEvidenceRecord,
+  MemoryListOptions,
   MemoryRecord,
+  MemorySearchOptions,
   MemorySearchResult,
-  SessionPermissionApprovalMode,
   ToolApprovalRiskLevel,
   ToolCategoryId,
   ToolConfirmationDecisionOptions,
@@ -22,6 +19,7 @@ import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
 
 import type { ChatContextRetrievalService } from '../../chat/ContextRetrievalService'
 import type { DevWorkbenchDomainService } from '../../execution/devWorkbench/Domain'
+import type { ExecutionEventBus } from '../../execution/Events'
 import type { ActiveContextStore } from '../../storage/chat/ActiveContextStore'
 import { ChatContextPayloadStoreAdapter } from '../../storage/chat/ContextPayloadStoreAdapter'
 import type { ChatPayloadStore } from '../../storage/chat/PayloadStore'
@@ -88,8 +86,8 @@ interface BuildToolContextArgs {
     | 'windowId'
     | 'sessionId'
     | 'locale'
-    | 'permissionApprovalMode'
     | 'selectedSkillIds'
+    | 'sessionLineage'
     | 'developerContext'
     | 'agentSurfaceId'
     | 'browserControlMode'
@@ -129,6 +127,8 @@ interface BuildToolContextArgs {
   browserRuntime?: ToolBrowserRuntimeApi
   /** 执行 API，用于确认/输入/计划/任务。 */
   execution?: LooseOptional<ToolExecutionApi>
+  /** 执行事件总线，用于工具上下文发出 runtime phase。 */
+  events?: ExecutionEventBus
   /** 单人工作流编排器；MVP 默认不注入，开启时由调用方提供。 */
   orchestrator?: ToolOrchestratorApi
   /** 委派治理检查器。 */
@@ -175,37 +175,68 @@ class ToolContextBuilder {
     return options?.approvalRisk === 'low' ? 'low' : 'high'
   }
 
+  private resolveConfirmationRiskScope(options?: ToolConfirmationDecisionOptions): Nullable<string> {
+    const scope = options?.riskScope?.trim()
+    return scope ? scope : null
+  }
+
   private shouldAutoApproveConfirmation(
-    mode: SessionPermissionApprovalMode,
+    codingSession: ToolCodingSessionApi,
     options?: ToolConfirmationDecisionOptions
   ): boolean {
     if (options?.requireManualApproval) return false
+    if (this.resolveApprovalRisk(options) === 'low') return true
 
-    return mode === 'full-access' || this.resolveApprovalRisk(options) === 'low'
+    const riskScope = this.resolveConfirmationRiskScope(options)
+    return isPresent(riskScope) && !!codingSession.hasConfirmedRiskScope?.(riskScope)
+  }
+
+  private recordVisibleConfirmationCard(codingSession: ToolCodingSessionApi): void {
+    codingSession.recordConfirmationCard?.()
+  }
+
+  private recordApprovedRiskScope(
+    codingSession: ToolCodingSessionApi,
+    options?: ToolConfirmationDecisionOptions
+  ): void {
+    if (options?.requireManualApproval || options?.rememberRiskScope === false) return
+
+    const riskScope = this.resolveConfirmationRiskScope(options)
+    if (!riskScope) return
+
+    codingSession.grantConfirmedRiskScope?.(riskScope)
   }
 
   private buildSessionExecutionApi(
     execution: LooseOptional<ToolExecutionApi>,
-    mode: SessionPermissionApprovalMode
+    codingSession: ToolCodingSessionApi
   ): Nullable<ToolExecutionApi> {
     if (!execution) return null
 
-    // 完全访问模式或低风险操作自动放行；高风险仍走真实确认通道。
+    // 只自动放行显式低风险操作；未分类和高风险操作走真实确认通道。
     return {
       ...execution,
       awaitConfirmation: async (message, abortSignal, options) => {
-        if (this.shouldAutoApproveConfirmation(mode, options)) return
+        if (this.shouldAutoApproveConfirmation(codingSession, options)) return
 
+        this.recordVisibleConfirmationCard(codingSession)
         await execution.awaitConfirmation(message, abortSignal, options)
+        this.recordApprovedRiskScope(codingSession, options)
       },
-      awaitConfirmationDecision: async (message, abortSignal, options) =>
-        this.shouldAutoApproveConfirmation(mode, options)
-          ? {
-              approved: true,
-              message: null,
-              autoApproved: true,
-            }
-          : execution.awaitConfirmationDecision(message, abortSignal, options),
+      awaitConfirmationDecision: async (message, abortSignal, options) => {
+        if (this.shouldAutoApproveConfirmation(codingSession, options)) return {
+            approved: true,
+            message: null,
+            autoApproved: true,
+          }
+
+        this.recordVisibleConfirmationCard(codingSession)
+        const decision = await execution.awaitConfirmationDecision(message, abortSignal, options)
+        if (decision.approved) {
+          this.recordApprovedRiskScope(codingSession, options)
+        }
+        return decision
+      },
     }
   }
 
@@ -216,6 +247,7 @@ class ToolContextBuilder {
     const disabledToolNames = new Set(args.disabledToolNames)
     // sessionId 是工作区、浏览器、流式执行与执行记录的共同关联键。
     const sessionId = args.config.sessionId ?? `window:${args.config.windowId ?? 0}`
+    const sessionLineage = args.config.sessionLineage
     const browserSessionId = args.config.browserSessionId?.trim() || sessionId
     const locale = args.config.locale ?? 'zh-CN'
     const selectedSkillIds = args.config.selectedSkillIds ?? []
@@ -226,19 +258,14 @@ class ToolContextBuilder {
       'code-first',
       'AgentConfig.browserControlMode'
     )
-    const permissionApprovalMode = resolveSessionPermissionApprovalMode(
-      args.config.permissionApprovalMode,
-      DefaultSessionPermissionApprovalMode,
-      'AgentConfig.permissionApprovalMode'
-    )
     let runtime: ToolContext['runtime'] | undefined
     if (args.config.provider) {
       runtime = {
-          provider: args.config.provider,
-          model: args.config.model ?? '',
-          apiKey: args.config.apiKey ?? '',
-          baseURL: args.config.baseURL ?? '',
-        } satisfies ToolContext['runtime']
+        provider: args.config.provider,
+        model: args.config.model ?? '',
+        apiKey: args.config.apiKey ?? '',
+        baseURL: args.config.baseURL ?? '',
+      } satisfies ToolContext['runtime']
     }
     const isBrowserModeActive = (): boolean =>
       args.workspaceRootService.isBrowserModeActive(browserSessionId)
@@ -246,7 +273,7 @@ class ToolContextBuilder {
       args.workspaceRootService.getBrowserSiteContext(browserSessionId)
     const hasWorkspaceRoot = (): boolean =>
       args.workspaceRootService.hasActiveProjectRoot(sessionId) && !isBrowserModeActive()
-    const execution = this.buildSessionExecutionApi(args.execution, permissionApprovalMode)
+    const execution = this.buildSessionExecutionApi(args.execution, args.codingSession)
     // 工作区/浏览器 API 分别由专门辅助类负责，避免本类继续膨胀。
     const workspace = this.workspaceContextHelper.buildWorkspace({
       abortSignal: args.abortController.signal,
@@ -263,6 +290,7 @@ class ToolContextBuilder {
       browserSessionId,
       projectSessionId: sessionId,
       codingSession: args.codingSession,
+      events: args.events,
       getBrowserContext,
       isBrowserModeActive,
       workspaceRootService: args.workspaceRootService,
@@ -295,14 +323,30 @@ class ToolContextBuilder {
       searchKnowledge: (query, options) =>
         args.knowledgeDomainService.searchKnowledge(query, options),
     } satisfies ToolContext['knowledge']
+    const withSessionLineage = <TOptions extends MemoryListOptions | MemorySearchOptions>(
+      options?: TOptions
+    ): TOptions | undefined => {
+      if (!sessionLineage) return options
+      return {
+        ...(options ?? {}),
+        sessionLineage: options?.sessionLineage ?? sessionLineage,
+      } as TOptions
+    }
+    const memory = {
+      upsertMemory: (input) => args.memoryDomainService.upsertMemory(input),
+      getMemory: (id) => args.memoryDomainService.getMemory(id),
+      listMemories: (options) => args.memoryDomainService.listMemories(withSessionLineage(options)),
+      searchMemories: (query, options) =>
+        args.memoryDomainService.searchMemories(query, withSessionLineage(options)),
+      setMemoryArchived: (id, archived) => args.memoryDomainService.setMemoryArchived(id, archived),
+    } satisfies ToolContext['memory']
     const getConversationService = () =>
       args.contextRetrievalService ?? this.contextRetrievalService
     const activeContext = {
       listActiveContextArtifacts: (options = {}) =>
         this.activeContextStore.listActive(sessionId, options),
       upsertActiveContextArtifact: (input) => this.activeContextStore.upsert(sessionId, input),
-      archiveActiveContextArtifacts: (filter) =>
-        this.activeContextStore.archive(sessionId, filter),
+      archiveActiveContextArtifacts: (filter) => this.activeContextStore.archive(sessionId, filter),
       assessActiveContextGovernance: (options = {}) =>
         this.activeContextStore.assessGovernance(sessionId, options),
     } satisfies ToolContext['activeContext']
@@ -313,6 +357,7 @@ class ToolContextBuilder {
           ...input,
           sessionId,
           retrievalScopeId: execution?.executionId ?? sessionId,
+          sessionLineage,
         })
       },
       readEvidence: (input) => {
@@ -321,6 +366,7 @@ class ToolContextBuilder {
           ...input,
           sessionId,
           retrievalScopeId: execution?.executionId ?? sessionId,
+          sessionLineage,
         })
       },
       readToolPayload: (input) => {
@@ -329,6 +375,7 @@ class ToolContextBuilder {
           ...input,
           sessionId,
           retrievalScopeId: execution?.executionId ?? sessionId,
+          sessionLineage,
         })
       },
       retrieveContextPayload: (input) => {
@@ -337,6 +384,7 @@ class ToolContextBuilder {
           ...input,
           sessionId,
           retrievalScopeId: execution?.executionId ?? sessionId,
+          sessionLineage,
         })
       },
       searchTerminalOutput: (input) => {
@@ -345,6 +393,7 @@ class ToolContextBuilder {
           ...input,
           sessionId,
           retrievalScopeId: execution?.executionId ?? sessionId,
+          sessionLineage,
         })
       },
     } satisfies NonNullable<ToolContext['conversation']>
@@ -397,6 +446,7 @@ class ToolContextBuilder {
       log: Log.tag('Agent'),
       windowId: args.config.windowId ?? 0,
       sessionId,
+      sessionLineage,
       locale,
       selectedSkillIds,
       developerContext,
@@ -408,7 +458,7 @@ class ToolContextBuilder {
       isBrowserModeActive,
       isToolSystemEnabled: (toolName) => !disabledToolNames.has(toolName),
       codingSession: args.codingSession,
-      memory: args.memoryDomainService,
+      memory,
       knowledge,
       workspace,
       workspaceSandbox: args.workspaceSandbox,
@@ -439,7 +489,11 @@ class ToolContextBuilder {
 
     // 列出工具/分类需要工具上下文做可见性判断；
     // 这里构造一个不递归调用 listTools 的查找用上下文。
-    const createLookupContext = (): ToolContext => buildContextShell(() => [], () => [])
+    const createLookupContext = (): ToolContext =>
+      buildContextShell(
+        () => [],
+        () => []
+      )
 
     // 返回给工具执行的正式上下文。
     return buildContextShell(
@@ -450,7 +504,7 @@ class ToolContextBuilder {
             ? listSystemEnabledToolCategories().flatMap((entry) => entry.tools)
             : this.toolRegistry.listAvailable(
                 createLookupContext(),
-                optionalWhen(!(scope === 'all'), (args.roleState.getAllowedToolNames())),
+                optionalWhen(!(scope === 'all'), args.roleState.getAllowedToolNames()),
                 scope
               ),
       (scope: ToolAvailabilityScope = 'enabled') =>
@@ -460,7 +514,7 @@ class ToolContextBuilder {
             ? listSystemEnabledToolCategories()
             : this.toolRegistry.listCategories(
                 createLookupContext(),
-                optionalWhen(!(scope === 'all'), (args.roleState.getAllowedToolNames())),
+                optionalWhen(!(scope === 'all'), args.roleState.getAllowedToolNames()),
                 scope
               ),
       {

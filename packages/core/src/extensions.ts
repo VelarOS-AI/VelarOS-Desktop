@@ -101,6 +101,50 @@ type VelarosExtensionsGlobal = typeof globalThis & {
 
 const velarosGlobal = globalThis as VelarosExtensionsGlobal
 
+function toNullableValue<T>(value: LooseOptional<T>): Nullable<T> {
+  return value ?? null
+}
+
+function toOptionalValue<T>(value: LooseOptional<T>): T | undefined {
+  return value ?? undefined
+}
+
+function installVelarosGlobalHelpers(): void {
+  Object.assign(globalThis, {
+    AppError: CoreAppError,
+    Log: logRuntime,
+    toNullable: toNullableValue,
+    toOptional: toOptionalValue,
+    optionalWhen,
+    optionalWhenLazy,
+    mapDefined,
+  })
+
+  globalThis.isNull = velarTypeGuards.isNull
+  globalThis.isNotNull = velarTypeGuards.isNotNull
+  globalThis.isUndefined = velarTypeGuards.isUndefined
+  globalThis.isNotUndefined = velarTypeGuards.isNotUndefined
+  globalThis.isPresent = velarTypeGuards.isPresent
+  globalThis.isBoolean = velarTypeGuards.isBoolean
+  globalThis.isTrue = velarTypeGuards.isTrue
+  globalThis.isFalse = velarTypeGuards.isFalse
+  globalThis.isString = velarTypeGuards.isString
+  globalThis.isNonBlankString = velarTypeGuards.isNonBlankString
+  globalThis.trimmedStringOrEmpty = velarTypeGuards.trimmedStringOrEmpty
+  globalThis.isNumber = velarTypeGuards.isNumber
+  globalThis.isPositiveNumber = velarTypeGuards.isPositiveNumber
+  globalThis.numberOrNull = velarTypeGuards.numberOrNull
+  globalThis.isFiniteNumber = velarTypeGuards.isFiniteNumber
+  globalThis.isFunction = velarTypeGuards.isFunction
+  globalThis.isBigInt = velarTypeGuards.isBigInt
+  globalThis.isSymbol = velarTypeGuards.isSymbol
+  globalThis.isObject = velarTypeGuards.isObject
+  globalThis.isRecord = velarTypeGuards.isRecord
+  globalThis.isPlainObject = velarTypeGuards.isPlainObject
+  globalThis.isArray = velarTypeGuards.isArray
+  globalThis.isNonEmptyArray = velarTypeGuards.isNonEmptyArray
+}
+
 if (!velarosGlobal[VelarosExtensionsInstalled]) {
   // ─── Array ───────────────────────────────────────────────────────────────────
 
@@ -305,53 +349,13 @@ if (!velarosGlobal[VelarosExtensionsInstalled]) {
     writable: true,
   })
 
-  function toNullableValue<T>(value: LooseOptional<T>): Nullable<T> {
-    return value ?? null
-  }
-
-  function toOptionalValue<T>(value: LooseOptional<T>): T | undefined {
-    return value ?? undefined
-  }
-
-  Object.assign(globalThis, {
-    AppError: CoreAppError,
-    Log: logRuntime,
-    toNullable: toNullableValue,
-    toOptional: toOptionalValue,
-    optionalWhen,
-    optionalWhenLazy,
-    mapDefined,
-  })
-
-  globalThis.isNull = velarTypeGuards.isNull
-  globalThis.isNotNull = velarTypeGuards.isNotNull
-  globalThis.isUndefined = velarTypeGuards.isUndefined
-  globalThis.isNotUndefined = velarTypeGuards.isNotUndefined
-  globalThis.isPresent = velarTypeGuards.isPresent
-  globalThis.isBoolean = velarTypeGuards.isBoolean
-  globalThis.isTrue = velarTypeGuards.isTrue
-  globalThis.isFalse = velarTypeGuards.isFalse
-  globalThis.isString = velarTypeGuards.isString
-  globalThis.isNonBlankString = velarTypeGuards.isNonBlankString
-  globalThis.trimmedStringOrEmpty = velarTypeGuards.trimmedStringOrEmpty
-  globalThis.isNumber = velarTypeGuards.isNumber
-  globalThis.isPositiveNumber = velarTypeGuards.isPositiveNumber
-  globalThis.numberOrNull = velarTypeGuards.numberOrNull
-  globalThis.isFiniteNumber = velarTypeGuards.isFiniteNumber
-  globalThis.isFunction = velarTypeGuards.isFunction
-  globalThis.isBigInt = velarTypeGuards.isBigInt
-  globalThis.isSymbol = velarTypeGuards.isSymbol
-  globalThis.isObject = velarTypeGuards.isObject
-  globalThis.isRecord = velarTypeGuards.isRecord
-  globalThis.isPlainObject = velarTypeGuards.isPlainObject
-  globalThis.isArray = velarTypeGuards.isArray
-  globalThis.isNonEmptyArray = velarTypeGuards.isNonEmptyArray
-
   Object.defineProperty(globalThis, VelarosExtensionsInstalled, {
     value: true,
     enumerable: false,
     configurable: false,
   })
 }
+
+installVelarosGlobalHelpers()
 
 export {}

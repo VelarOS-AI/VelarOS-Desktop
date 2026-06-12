@@ -1,4 +1,4 @@
-import type { MemorySearchResult, MemoryRecord } from '@velaros/core/types'
+import type { MemoryRecord,MemorySearchResult } from '@velaros/core/types'
 
 export interface MemorySimilarityLink {
   sourceId: string

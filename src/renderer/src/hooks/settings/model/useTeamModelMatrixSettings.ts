@@ -14,13 +14,14 @@ import type {
   TeamWorkerType,
   ThinkingDepth,
 } from '@velaros/core/types'
+
 import type {
   TeamModelMatrixCardProps,
   TeamModelMatrixProviderOption,
   TeamModelMatrixRowViewModel,
   TeamModelMatrixStrategyOption,
 } from '@components/business/model'
-import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
+import { useRendererPreferences, useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { useI18n } from '@/i18n'
 
@@ -161,6 +162,7 @@ function resolveModelOptions(
 
 export function useTeamModelMatrixSettings(): TeamModelMatrixCardProps {
   const { t } = useI18n()
+  const { debugFeaturesEnabled } = useRendererPreferences()
   const { modelProvider, teamModel } = useSystemConfig()
   const { providerRuntimeConfigs } = modelProvider
   const { teamModelMatrix, setTeamWorkerModelConfig } = teamModel
@@ -186,12 +188,19 @@ export function useTeamModelMatrixSettings(): TeamModelMatrixCardProps {
         value: 'chat-config' as const,
         label: t('settings.teamMatrixProviderChatConfig'),
       },
-      ...ChatProviderPresets.map((preset) => ({
+      ...ChatProviderPresets.filter(
+        (preset) =>
+          !preset.debugOnly ||
+          debugFeaturesEnabled ||
+          TeamWorkerOrder.some(
+            (workerType) => teamModelMatrix[editingStrategy][workerType].provider === preset.id
+          )
+      ).map((preset) => ({
         value: preset.id,
         label: preset.label,
       })),
     ],
-    [t]
+    [debugFeaturesEnabled, editingStrategy, t, teamModelMatrix]
   )
 
   const rows = useMemo(

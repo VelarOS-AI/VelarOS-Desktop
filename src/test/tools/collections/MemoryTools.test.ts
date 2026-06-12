@@ -10,10 +10,9 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { AutoMergeCandidateLimit, memoryTools } from '@velaros/memory-knowledge'
-
 import { MemoryKinds, MemoryMatchTypes } from '@velaros/core/constants/storage'
 import type { MemoryRecord, MemorySearchResult, MemoryUpsertInput } from '@velaros/core/types'
+import { AutoMergeCandidateLimit, memoryTools } from '@velaros/memory-knowledge'
 
 function createMemoryRecord(overrides: Partial<MemoryRecord> = {}): MemoryRecord {
   const now = Date.now()
@@ -285,6 +284,104 @@ test('search_memories defaults project and task recall to the active workspace',
   })
   assert.equal(result.workspaceRoot, '/work/project-a')
   assert.equal(result.taskKey, 'memory-autonomy')
+})
+
+test('search_memories absorbs browse entity lookup and user profile recall modes', async () => {
+  const projectMemory = createMemoryRecord({
+    id: 'project-memory',
+    kind: MemoryKinds.PROJECT,
+    title: 'VelarOS auth',
+    summary: 'VelarOS auth decision.',
+    content: 'VelarOS uses the shared auth gateway.',
+  })
+  const userMemory = createMemoryRecord({
+    id: 'user-memory',
+    kind: MemoryKinds.USER,
+    title: '用户偏好',
+    summary: '用户喜欢先给结论。',
+    content: '用户喜欢先给结论，再补充细节。',
+  })
+  const searchCalls: Array<{ query: string; options: unknown }> = []
+  const listCalls: unknown[] = []
+  const ctx = createToolContext({
+    searchMemories: async (query: string, options: unknown) => {
+      searchCalls.push({ query, options })
+      return [createSearchResult(projectMemory)]
+    },
+    listMemories: async (options: unknown) => {
+      listCalls.push(options)
+      return options && typeof options === 'object' && (options as any).kinds?.includes(MemoryKinds.USER)
+        ? [userMemory]
+        : [projectMemory]
+    },
+  })
+
+  assert.equal(
+    memoryTools.search_memories.schema.safeParse({
+      mode: 'browse',
+      kind: MemoryKinds.PROJECT,
+      limit: 5,
+    }).success,
+    true
+  )
+  assert.equal(
+    memoryTools.search_memories.schema.safeParse({
+      mode: 'entity',
+      entityName: 'VelarOS',
+      entityType: 'project',
+    }).success,
+    true
+  )
+  assert.equal(memoryTools.search_memories.schema.safeParse({ mode: 'profile' }).success, true)
+
+  const browse = (await memoryTools.search_memories.execute(
+    {
+      mode: 'browse',
+      kind: MemoryKinds.PROJECT,
+      limit: 5,
+    } as any,
+    ctx
+  )) as { mode: string; memories: Array<{ id: string }> }
+  const entity = (await memoryTools.search_memories.execute(
+    {
+      mode: 'entity',
+      entityName: 'VelarOS',
+      entityType: 'project',
+      limit: 4,
+    } as any,
+    ctx
+  )) as { mode: string; results: Array<{ id: string }> }
+  const profile = (await memoryTools.search_memories.execute(
+    {
+      mode: 'profile',
+    } as any,
+    ctx
+  )) as { mode: string; profile: string; memories: Array<{ id: string }> }
+
+  assert.equal(browse.mode, 'browse')
+  assert.deepEqual(listCalls[0], {
+    kinds: [MemoryKinds.PROJECT],
+    limit: 5,
+    workspaceRoot: '/work/project-a',
+    taskKey: undefined,
+  })
+  assert.equal(browse.memories[0]?.id, projectMemory.id)
+
+  assert.equal(entity.mode, 'entity')
+  assert.deepEqual(searchCalls[0], {
+    query: 'project VelarOS',
+    options: {
+      limit: 4,
+      workspaceRoot: undefined,
+      taskKey: undefined,
+    },
+  })
+  assert.equal(entity.results[0]?.id, projectMemory.id)
+
+  assert.equal(profile.mode, 'profile')
+  assert.deepEqual(listCalls[1], { kinds: [MemoryKinds.USER], limit: 20 })
+  assert.match(profile.profile, /先给结论/)
+  assert.equal(profile.memories[0]?.id, userMemory.id)
 })
 
 test('archive_memory soft-deletes a memory without exposing hard delete', async () => {

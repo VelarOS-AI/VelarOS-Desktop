@@ -11,6 +11,30 @@
  * **`isFiniteNumber`**：`typeof value === 'number' && Number.isFinite(value)`（排除 `NaN` / `±Infinity`）。
  */
 const isRecordGuard = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
+export const VelarosTypeGuardName = Symbol.for('velaros.typeGuard.name');
+export const VelarosRuntimeTypeGuardNames = [
+    'isNull',
+    'isNotNull',
+    'isUndefined',
+    'isNotUndefined',
+    'isPresent',
+    'isBoolean',
+    'isTrue',
+    'isFalse',
+    'isString',
+    'isNonBlankString',
+    'isNumber',
+    'isPositiveNumber',
+    'isFiniteNumber',
+    'isFunction',
+    'isBigInt',
+    'isSymbol',
+    'isObject',
+    'isRecord',
+    'isPlainObject',
+    'isArray',
+    'isNonEmptyArray',
+];
 export const TypeGuards = {
     isNull(value) {
         return value === null;
@@ -90,5 +114,15 @@ export const TypeGuards = {
         return Array.isArray(value) && !value.isEmpty;
     },
 };
+for (const name of VelarosRuntimeTypeGuardNames) {
+    const guard = TypeGuards[name];
+    if (VelarosTypeGuardName in guard)
+        continue;
+    Object.defineProperty(guard, VelarosTypeGuardName, {
+        value: name,
+        enumerable: false,
+        configurable: false,
+    });
+}
 export const { isNull, isNotNull, isUndefined, isNotUndefined, isPresent, isBoolean, isTrue, isFalse, isString, isNonBlankString, trimmedStringOrEmpty, isNumber, isPositiveNumber, numberOrNull, isFiniteNumber, isFunction, isBigInt, isSymbol, isObject, isRecord, isPlainObject, isArray, isNonEmptyArray, } = TypeGuards;
 //# sourceMappingURL=typeGuards.js.map

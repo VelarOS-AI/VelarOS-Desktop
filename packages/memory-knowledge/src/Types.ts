@@ -21,6 +21,7 @@ import type {
   MemorySearchOptions,
   MemorySearchResult,
   MemoryUpsertInput,
+  SessionLineageContext,
   SystemOverview,
   ToolPermission,
 } from '@velaros/core/types'
@@ -144,6 +145,7 @@ export interface MemoryKnowledgeSystemApi {
 export interface MemoryKnowledgeToolContext {
   abortSignal: AbortSignal
   sessionId: string
+  sessionLineage?: LooseOptional<SessionLineageContext>
   memory: MemoryKnowledgeMemoryApi
   knowledge: MemoryKnowledgeKnowledgeApi
   system: MemoryKnowledgeSystemApi

@@ -1,8 +1,10 @@
+import React from 'react'
+import { CaretDownIcon, CaretRightIcon } from '@phosphor-icons/react'
+
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Badge } from '@velaros/ui/primitives/display/Badge'
 import { Text } from '@velaros/ui/primitives/display/Text'
-import React from 'react'
-import { CaretDownIcon, CaretRightIcon } from '@phosphor-icons/react'
+
 import { StyleUtils } from '@utils/style/style.utils'
 
 import styles from '@/styles/components/debug/toolRenders/richOutput/RichOutputToolRender.module.css'

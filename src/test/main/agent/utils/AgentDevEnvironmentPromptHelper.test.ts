@@ -9,9 +9,9 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import { AgentDevEnvironmentPromptHelper } from '@velaros/agent-runtime'
+import type { SystemDevEnvironmentSummary } from '@velaros/core/types'
 
 import type { AgentRoleResolution } from '../../../../main/agent/AgentRoleEngine'
-import type { SystemDevEnvironmentSummary } from '@velaros/core/types'
 
 Reflect.set(globalThis, 'Log', {
   tag: () => ({

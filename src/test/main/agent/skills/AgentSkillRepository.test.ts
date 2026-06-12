@@ -8,13 +8,14 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import type { AgentRoleId } from '@velaros/core/types'
+
 import {
   type AgentSkillProvider,
   AgentSkillRepository,
   BuiltinRoleProvider,
   createSkillDefinition,
 } from '../../../../main/agent/skills'
-import type { AgentRoleId } from '@velaros/core/types'
 
 function createProvider(
   id: string,

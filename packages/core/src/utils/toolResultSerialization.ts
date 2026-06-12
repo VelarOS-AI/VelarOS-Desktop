@@ -210,7 +210,7 @@ function trimToolResultStrings(
 
 function describeSerializationValue(value: unknown): Record<string, unknown> {
   const valueType = isNull(value) ? 'null' : typeof value
-  const constructorName = optionalWhen(isObject, value)?.constructor?.name
+  const constructorName = isObject(value) ? value.constructor?.name : undefined
   return {
     valueType,
     constructorName: toOptional(constructorName),
@@ -507,11 +507,11 @@ function fixReadFilesMetadata(result: unknown, contentBudget: number): unknown {
  */
 export interface SerializationHints {
   /**
-   * run_command 的 maxOutputChars 参数；指定后序列化上限动态扩展到该值加 JSON 封装开销。
+   * bash 的 maxOutputChars 参数；指定后序列化上限动态扩展到该值加 JSON 封装开销。
    */
   maxOutputChars?: number
   /**
-   * read_file / velaros_workspace_read 的 maxChars 或 maxBytes；指定后内容预算随之扩展。
+   * read_file / ws_read 的 maxChars 或 maxBytes；指定后内容预算随之扩展。
    */
   maxChars?: number
 }
@@ -563,7 +563,7 @@ function buildModelLimitsWithHints(
 }
 
 export function serializeToolResultForModel(result: unknown, hints?: SerializationHints): string {
-  // 先修正 read_file / velaros_workspace_read / read_files 等结果的元数据，再进行通用压缩序列化。
+  // 先修正 read_file / ws_read / read_files 等结果的元数据，再进行通用压缩序列化。
   const limits = buildModelLimitsWithHints(hints, result)
   const contentBudget = calcReadFileContentBudget(limits.maxSerializedLength)
   const preprocessed = fixReadFilesMetadata(

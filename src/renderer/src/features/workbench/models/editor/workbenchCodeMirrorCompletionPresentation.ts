@@ -1,5 +1,6 @@
 import type { Completion } from '@codemirror/autocomplete'
-import type { EditorState, EditorView } from '@codemirror/view'
+import type { EditorState } from '@codemirror/state'
+import type { EditorView } from '@codemirror/view'
 
 /** Custom Completion field for the right-aligned return type column. */
 export const WORKBENCH_COMPLETION_RETURN_TYPE = 'workbenchReturnType'
@@ -19,10 +20,10 @@ export function workbenchCompletionOptionClass(completion: Completion): string {
   return `cm-workbenchCompletionOption cm-workbenchCompletionOption-${kind}`
 }
 
-export const workbenchCompletionAddToOptions: {
+export const workbenchCompletionAddToOptions: Array<{
   render: (completion: Completion, state: EditorState, view: EditorView) => Node | null
   position: number
-}[] = [
+}> = [
   {
     position: 100,
     render(completion) {

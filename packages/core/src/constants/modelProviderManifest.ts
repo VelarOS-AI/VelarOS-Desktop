@@ -1,6 +1,7 @@
 import type { ChatProviderId } from '@velaros/core/types'
 
 export const AirJellyGatewayBaseURL = 'https://airjelly-server-production.up.railway.app'
+export const FreeLLMApiDefaultBaseURL = 'http://localhost:3001/v1'
 
 export const OpenRouterCompatibleProviderIds = [
   'openrouter',
@@ -17,6 +18,7 @@ export const DirectOpenAICompatibleProviderIds = [
   'volcengine',
   'ollama',
   'lmstudio',
+  'freellmapi',
 ] as const satisfies readonly ChatProviderId[]
 
 export type ModelProviderAdapterKind =
@@ -48,6 +50,8 @@ export interface ModelProviderOperationalManifest {
   apiKeyOptional?: boolean
   compatibilityNote?: string
   enabledByDefault?: boolean
+  debugOnly?: boolean
+  baseURLConfigurable?: boolean
 }
 
 const BaseModelProviderOperationalManifests = [
@@ -195,6 +199,19 @@ const BaseModelProviderOperationalManifests = [
     validationKind: 'openai-compatible-models',
   },
   {
+    id: 'freellmapi',
+    label: 'FreeLLMAPI',
+    defaultBaseURL: FreeLLMApiDefaultBaseURL,
+    description:
+      '调试：连接本机 FreeLLMAPI 聚合网关，使用 dashboard 生成的统一 freellmapi key。',
+    defaultApiKeyEnv: 'FREELLMAPI_API_KEY',
+    adapterKind: 'openai-compatible',
+    validationKind: 'openai-compatible-models',
+    enabledByDefault: false,
+    debugOnly: true,
+    baseURLConfigurable: true,
+  },
+  {
     id: 'custom',
     label: 'Custom Adapter',
     defaultBaseURL: '',
@@ -202,6 +219,7 @@ const BaseModelProviderOperationalManifests = [
     apiKeyOptional: true,
     adapterKind: 'custom-js',
     validationKind: 'custom-adapter-source',
+    baseURLConfigurable: true,
   },
   {
     id: 'airjelly',

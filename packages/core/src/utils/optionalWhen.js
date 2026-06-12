@@ -1,4 +1,4 @@
-import { TypeGuards } from '../typeGuards.js';
+import { TypeGuards, VelarosRuntimeTypeGuardNames, VelarosTypeGuardName } from '../typeGuards.js';
 const OptionalWhenTypeGuardFunctions = new Set([
     TypeGuards.isNull,
     TypeGuards.isNotNull,
@@ -22,8 +22,14 @@ const OptionalWhenTypeGuardFunctions = new Set([
     TypeGuards.isArray,
     TypeGuards.isNonEmptyArray,
 ]);
+const OptionalWhenTypeGuardNames = new Set(VelarosRuntimeTypeGuardNames);
 function isOptionalWhenTypeGuard(value) {
-    return typeof value === 'function' && OptionalWhenTypeGuardFunctions.has(value);
+    if (typeof value !== 'function')
+        return false;
+    if (OptionalWhenTypeGuardFunctions.has(value))
+        return true;
+    const typeGuardName = value[VelarosTypeGuardName];
+    return typeof typeGuardName === 'string' && OptionalWhenTypeGuardNames.has(typeGuardName);
 }
 function describeOptionalWhenFunction(value) {
     return value.name || '<anonymous>';

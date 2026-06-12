@@ -1,10 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
 
-import {
-  SystemDefaultEditorLightId,
-  SystemDefaultEditorSystemId,
-} from '@shared/constants/defaultEditor'
-import { getSystemDefaultEditorIconDataUrl } from '@shared/constants/defaultEditorIcons'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type {
@@ -13,6 +8,12 @@ import type {
   SystemDefaultEditorId,
   SystemDefaultEditorOption,
 } from '@velaros/core/types'
+
+import {
+  SystemDefaultEditorLightId,
+  SystemDefaultEditorSystemId,
+} from '@shared/constants/defaultEditor'
+import { getSystemDefaultEditorIconDataUrl } from '@shared/constants/defaultEditorIcons'
 import type {
   DefaultEditorSelectOption,
   ProjectDiscoveryRootItem,

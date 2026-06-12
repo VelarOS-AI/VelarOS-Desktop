@@ -1,3 +1,5 @@
+import type { WorkspaceSpaceKind } from '../constants/workspaceSpaces'
+
 import type { ChatContextEvidenceRecord, ChatRuntimeEvent } from './chatRuntime'
 import type {
   ExecutionTaskExecutionAdvice,
@@ -6,13 +8,15 @@ import type {
   ExecutionTaskRecord,
   ExecutionTaskStatus,
 } from './execution'
+import type { RunProfileId, RunProfileSelectionId } from './runProfile'
+import type { SessionLineageContext } from './storage'
+import type { SubAgentTaskResult } from './subAgentTask'
 import type {
   AgentDelegationContract,
   AgentRoleExpectedOutputKind,
   AgentRoleId,
   AppLocale,
   ChatProviderId,
-  SessionPermissionApprovalMode,
   ToolApprovalRiskLevel,
   WorkflowType,
 } from './system'
@@ -24,7 +28,8 @@ import type {
   WorkspaceTaskTarget,
 } from './team'
 import type { ToolCategoryId, ToolPermission, ToolSurfaceProfileId, UserActionCard } from './tool'
-import type { SubAgentTaskResult } from './subAgentTask'
+
+export type { RunProfileId, RunProfileSelectionId } from './runProfile'
 
 export interface DebugModelMessage {
   role: string
@@ -87,8 +92,6 @@ export interface RecalledMemoryTrace {
   score?: LooseOptional<number>
 }
 
-export type RunProfileId = 'tiny' | 'compact' | 'balanced' | 'expanded'
-export type RunProfileSelectionId = 'auto' | RunProfileId
 export type ExperimentalRunFeatureId = 'orchestrator'
 
 export interface RunProfileBudget {
@@ -198,7 +201,23 @@ export interface ToolAllocatorTelemetryPayload {
     code: string
     message: string
   }>
+  enableToolsPerSession: number
+  dedupeHitCount: number
+  invisibleToolCallCount: number
+  confirmCardsPerSession: number
+  toolsBlockCacheInvalidationRate: Nullable<number>
+  turnsPerCompletedTask: Nullable<number>
 }
+
+export type ToolLayerTelemetryMetrics = Pick<
+  ToolAllocatorTelemetryPayload,
+  | 'enableToolsPerSession'
+  | 'dedupeHitCount'
+  | 'invisibleToolCallCount'
+  | 'confirmCardsPerSession'
+  | 'toolsBlockCacheInvalidationRate'
+  | 'turnsPerCompletedTask'
+>
 
 export type ControlPlaneLedgerSource =
   | 'intent'
@@ -349,8 +368,12 @@ export interface ToolExecutionPlanUpdate {
 export interface ToolConfirmationDecisionOptions {
   /** 需要用户亲自点击确认；不能被会话风险确认自动批准短路。 */
   requireManualApproval?: boolean
-  /** 本次确认的风险等级；默认按低风险处理。 */
+  /** 本次确认的风险等级；未声明时按高风险处理。 */
   approvalRisk?: ToolApprovalRiskLevel
+  /** 本会话内可复用的稳定风险分类；相同 scope 用户批准一次后可自动放行。 */
+  riskScope?: string
+  /** 是否在用户批准后记住 riskScope；默认记住，manual confirmation 不会被记住或复用。 */
+  rememberRiskScope?: boolean
   /** 使用一组通用用户动作卡片渲染本次确认。 */
   userActionCards?: UserActionCard[]
 }
@@ -414,14 +437,13 @@ export interface AgentConfig {
   teamModelMatrix?: TeamModelMatrix
   thinkingDepth?: ThinkingDepth
   autoMemoryEnabled?: boolean
-  permissionApprovalMode?: SessionPermissionApprovalMode
+  sessionLineage?: LooseOptional<SessionLineageContext>
   grantedPermissions?: ToolPermission[]
   promptFeatures?: ChatPromptFeatureId[]
   /** 实验能力：主 Agent 在独立 Git worktree 中执行并将变更写回工作区。 */
   workspaceSandboxEnabled?: boolean
-  /** 关闭时禁止启用 web 分类工具（web_search / web_read）。 */
-  webSearchEnabled?: boolean
   goalMode?: boolean
+  space?: WorkspaceSpaceKind
   browserControlMode?: BrowserControlMode
   toolSurfaceProfile?: ToolSurfaceProfileId
   runProfile?: RunProfileSelectionId

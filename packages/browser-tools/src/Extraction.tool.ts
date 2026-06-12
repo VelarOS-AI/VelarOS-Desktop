@@ -4,6 +4,7 @@ import { BrowserPageScriptBuilder } from '@velaros/browser-runtime'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 
+import { browserExtractSchema, parseBrowserExtractInput } from './BrowserExtractSchema'
 import { BrowserArtifactWriteCapability, BrowserControlCapability } from './Capabilities'
 import { createArtifactManager, requireActiveBrowserSite } from './Context'
 import { defineBrowserTool } from './Types'
@@ -80,13 +81,14 @@ const browserExtractTable = defineBrowserTool<{
     // save=true 时把本次提取结果沉淀到当前站点 extracts/ 目录。
     if (save) {
       const context = ctx.browser.getContext()!
-      await createArtifactManager(ctx).writeArtifact({
+      const saved = await createArtifactManager(ctx).writeArtifact({
         context,
         kind: 'extract',
         format: 'json',
         content: `${JSON.stringifyPretty(result)}\n`,
         name,
       })
+      return { ...result, savedPath: saved.path, savedRelativePath: saved.relativePath }
     }
     return result
   },
@@ -154,13 +156,14 @@ const browserExtractList = defineBrowserTool<{
     // 可选保存便于后续 recipe、分析或人工回看。
     if (save) {
       const context = ctx.browser.getContext()!
-      await createArtifactManager(ctx).writeArtifact({
+      const saved = await createArtifactManager(ctx).writeArtifact({
         context,
         kind: 'extract',
         format: 'json',
         content: `${JSON.stringifyPretty(result)}\n`,
         name,
       })
+      return { ...result, savedPath: saved.path, savedRelativePath: saved.relativePath }
     }
     return result
   },
@@ -284,13 +287,14 @@ const browserPaginateExtract = defineBrowserTool<{
     // 默认保存批量提取结果，方便用户后续读取 artifact 而不是重新跑翻页。
     if (save) {
       const context = ctx.browser.getContext()!
-      await createArtifactManager(ctx).writeArtifact({
+      const saved = await createArtifactManager(ctx).writeArtifact({
         context,
         kind: 'extract',
         format: 'json',
         content: `${JSON.stringifyPretty(summary)}\n`,
         name,
       })
+      return { ...summary, savedPath: saved.path, savedRelativePath: saved.relativePath }
     }
     return summary
   },
@@ -320,7 +324,7 @@ const browserExtractPageContent = defineBrowserTool<{
     'format 选 plain/markdown/html；save=true 写入 extracts/。',
   ],
   examples: [{ format: 'markdown', save: true }],
-  notes: ['懒加载内容需先 browser_scroll_page 滚到可见区域。'],
+  notes: ['懒加载内容需先 browser_act action=scroll 滚到可见区域。'],
   schema: z.object({
     format: z.enum(['plain', 'markdown', 'html']).optional().describe(
       parameterDescription({
@@ -396,10 +400,86 @@ const browserExtractPageContent = defineBrowserTool<{
 })
 
 /** 页面结构化抽取工具出口。 */
+const browserExtract = defineBrowserTool<z.input<typeof browserExtractSchema>>({
+  name: 'browser_extract',
+  role: 'inspect',
+  summary: '统一提取当前页面的表格、列表、分页列表或正文。',
+  suitable: [
+    '需要把当前页面内容转为结构化 table/list 结果。',
+    '需要提取正文为 plain/markdown/html，或跨分页收集列表项。',
+  ],
+  forbidden: [
+    '不要用于截图、PDF、媒体或资源清单导出；这些仍用 browser_export_page。',
+    '不要用它操作页面表单或按钮；页面动作使用 browser_act。',
+  ],
+  protocol: ['分页提取会点击下一页，先确认当前页面处于列表第一页。'],
+  usage: ['传 action 选择 table、list、paginate 或 content，再传该动作需要的字段。'],
+  examples: [
+    { action: 'content', format: 'markdown', save: true },
+    { action: 'table', maxRows: 200 },
+  ],
+  notes: ['这是 browser 页面结构化提取的唯一公开入口；内部仍按 action 复用有界提取实现。'],
+  schema: browserExtractSchema,
+  permissions: ['network', 'fs:read', 'fs:write'],
+  capabilities: BrowserArtifactWriteCapability,
+  isAvailable: (ctx) => ctx.browser.isActive(),
+  isConcurrencySafe: () => false,
+  execute: async (input, ctx) => {
+    const parsed = parseBrowserExtractInput(input)
+
+    switch (parsed.action) {
+      case 'table':
+        return browserExtractTable.execute(
+          {
+            selector: parsed.selector,
+            tableIndex: parsed.tableIndex,
+            maxRows: parsed.maxRows,
+            save: parsed.save,
+            name: parsed.name,
+          },
+          ctx
+        )
+      case 'list':
+        return browserExtractList.execute(
+          {
+            selector: parsed.selector,
+            maxItems: parsed.maxItems,
+            save: parsed.save,
+            name: parsed.name,
+          },
+          ctx
+        )
+      case 'paginate':
+        return browserPaginateExtract.execute(
+          {
+            selector: parsed.selector,
+            maxPages: parsed.maxPages,
+            maxItemsPerPage: parsed.maxItemsPerPage,
+            nextPageSelector: parsed.nextPageSelector,
+            save: parsed.save,
+            name: parsed.name,
+          },
+          ctx
+        )
+      case 'content':
+        return browserExtractPageContent.execute(
+          {
+            format: parsed.format,
+            selector: parsed.selector,
+            maxChars: parsed.maxChars,
+            save: parsed.save,
+            name: parsed.name,
+          },
+          ctx
+        )
+      default:
+        parsed satisfies never
+        throw new Error('Unsupported browser_extract action.')
+    }
+  },
+})
+
 const browserExtractionTools = {
-  browser_extract_table: browserExtractTable,
-  browser_extract_list: browserExtractList,
-  browser_paginate_extract: browserPaginateExtract,
-  browser_extract_page_content: browserExtractPageContent,
+  browser_extract: browserExtract,
 }
 export { browserExtractionTools }

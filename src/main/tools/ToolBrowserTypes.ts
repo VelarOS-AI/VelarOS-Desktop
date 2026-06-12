@@ -6,7 +6,21 @@ import type {
   BrowserElementQueryResult,
   BrowserEvaluateScriptOptions,
   BrowserEvaluateScriptResult,
+  BrowserExportPagePdfOptions,
+  BrowserExportPagePdfResult,
+  BrowserFetchResourceOptions,
+  BrowserFetchResourceResult,
+  BrowserHandleDialogOptions,
+  BrowserHandleDialogResult,
+  BrowserHandleDownloadOptions,
+  BrowserHandleDownloadResult,
+  BrowserHandlePermissionOptions,
+  BrowserHandlePermissionResult,
   BrowserInspectPageOptions,
+  BrowserListMediaSourcesOptions,
+  BrowserListMediaSourcesResult,
+  BrowserListPageResourcesOptions,
+  BrowserListPageResourcesResult,
   BrowserMoveMouseOptions,
   BrowserMoveMouseResult,
   BrowserPageDiagnostics,
@@ -21,6 +35,7 @@ import type {
   BrowserPageWindowState,
   BrowserPageZoomOptions,
   BrowserPageZoomResult,
+  BrowserPendingEventsResult,
   BrowserPressKeyOptions,
   BrowserPressKeyResult,
   BrowserScreenshotArtifact,
@@ -29,27 +44,13 @@ import type {
   BrowserTargetActionResult,
   BrowserTypeTextOptions,
   BrowserTypeTextResult,
+  BrowserUploadFileOptions,
+  BrowserUploadFileResult,
+  BrowserUserActivitySummary,
   BrowserViewportOptions,
   BrowserViewportResult,
   BrowserWaitForSelectorOptions,
   BrowserWaitForSelectorResult,
-  BrowserPendingEventsResult,
-  BrowserHandleDialogOptions,
-  BrowserHandleDialogResult,
-  BrowserHandleDownloadOptions,
-  BrowserHandleDownloadResult,
-  BrowserHandlePermissionOptions,
-  BrowserHandlePermissionResult,
-  BrowserUploadFileOptions,
-  BrowserUploadFileResult,
-  BrowserFetchResourceOptions,
-  BrowserFetchResourceResult,
-  BrowserListMediaSourcesOptions,
-  BrowserListMediaSourcesResult,
-  BrowserListPageResourcesOptions,
-  BrowserListPageResourcesResult,
-  BrowserExportPagePdfOptions,
-  BrowserExportPagePdfResult,
   WorkspaceFileEntry,
   WorkspaceListOptions,
   WorkspaceReadFileResult,
@@ -115,7 +116,9 @@ export interface ToolBrowserApi {
   /** 接受或取消待处理下载。 */
   handleDownload: (options: BrowserHandleDownloadOptions) => Promise<BrowserHandleDownloadResult>
   /** 允许或拒绝权限请求。 */
-  handlePermission: (options: BrowserHandlePermissionOptions) => Promise<BrowserHandlePermissionResult>
+  handlePermission: (
+    options: BrowserHandlePermissionOptions
+  ) => Promise<BrowserHandlePermissionResult>
   /** 向 file input 上传文件。 */
   uploadFile: (options: BrowserUploadFileOptions) => Promise<BrowserUploadFileResult>
   /** 用当前会话 cookie 下载远程资源到浏览器工作区。 */
@@ -136,6 +139,8 @@ export interface ToolBrowserApi {
   evaluateScript: (options: BrowserEvaluateScriptOptions) => Promise<BrowserEvaluateScriptResult>
   /** 获取当前页轻量状态，通常用于动作后的确认。 */
   getPageState: () => Promise<BrowserPageState>
+  /** 消费用户在浏览器中手动操作后的后台摘要。 */
+  consumeUserActivitySummary?: () => Nullable<BrowserUserActivitySummary>
   /** 列出 browser 工作区里的私有文件产物。 */
   listFiles: (options?: WorkspaceListOptions) => Promise<WorkspaceFileEntry[]>
   /** 读取 browser 工作区文件，和普通 workspace 隔离。 */
@@ -347,6 +352,16 @@ export interface ToolBrowserRuntimeApi {
     context: BrowserSiteContext,
     abortSignal?: AbortSignal
   ) => Promise<BrowserPageState>
+  /** 等待用户停止操作当前浏览器页面，避免模型基于旧页面状态继续执行。 */
+  waitForUserActivityIdle?: (
+    sessionId: string,
+    abortSignal?: AbortSignal,
+    onWaitStateChange?: (sessionId: string, state: 'waiting' | 'idle') => void
+  ) => Promise<{ waited: boolean; waitedMs: number }>
+  /** 模型浏览器动作租约，用于过滤模型自身触发的页面 bridge 事件。 */
+  withModelAction?: <T>(sessionId: string, action: () => Promise<T>) => Promise<T>
+  /** 消费用户浏览器活动摘要，供下一轮 prompt 注入。 */
+  consumeUserActivitySummary?: (sessionId: string) => Nullable<BrowserUserActivitySummary>
   /** 应用退出或运行时重建时释放全部 browser 资源。 */
   dispose: () => void
 }

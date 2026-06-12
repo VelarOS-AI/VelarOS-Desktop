@@ -1,3 +1,6 @@
+import { type ReactElement, useState } from 'react'
+import { ListChecksIcon } from '@phosphor-icons/react'
+
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
 import { Label } from '@velaros/ui/primitives/display/Label'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
@@ -16,8 +19,6 @@ import { Inline } from '@velaros/ui/primitives/layout/Inline'
 import { Panel } from '@velaros/ui/primitives/layout/Panel'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
 import { SettingsCard, SettingsRow } from '@velaros/ui/product/layout/Settings'
-import { type ReactElement, useState } from 'react'
-import { ListChecksIcon } from '@phosphor-icons/react'
 
 import {
   ChoiceControlsPlayground,

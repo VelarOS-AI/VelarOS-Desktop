@@ -8,8 +8,12 @@ import { lazy, type ReactElement, Suspense, useState } from 'react'
 
 import { useMemoizedFn } from '@hooks/generic'
 import { useChatPageSurface } from '@/features/chat/hooks/useChatPageSurface'
-import { ChatBrowserWindowSurface } from '@/features/chat/surfaces/ChatBrowserWindowSurface'
+import { ChatBrowserStageSurface } from '@/features/chat/surfaces/ChatBrowserStageSurface'
 import { ChatSessionPaneSurface } from '@/features/chat/surfaces/ChatSessionPaneSurface'
+import {
+  type ChatWorkspaceStageFileActions,
+  EmptyChatWorkspaceStageFileActions,
+} from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
 
 const LazyBrowserElementPickerButton = lazy(async () =>
   import('@components/chat/browser/chrome/BrowserElementPickerButton').then((module) => ({
@@ -24,6 +28,11 @@ const LazyBrowserSaveRecipeStepButton = lazy(async () =>
 const LazyChatDebugPaneSurface = lazy(async () =>
   import('@/features/chat/surfaces/ChatDebugPaneSurface').then((module) => ({
     default: module.ChatDebugPaneSurface,
+  }))
+)
+const LazyChatWorkspaceStageChrome = lazy(async () =>
+  import('@/features/chat/surfaces/ChatWorkspaceStageChrome').then((module) => ({
+    default: module.ChatWorkspaceStageChrome,
   }))
 )
 
@@ -52,7 +61,7 @@ function ChatPage({
   onDebugOpenChange,
 }: ChatPageProps): ReactElement {
   markStartupTiming('chat-page:render')
-  const { browser, composer, conversation, session, execution, debug } = useChatPageSurface({
+  const { browser, composer, conversation, session, workspace, execution, debug } = useChatPageSurface({
     onOpenSettingsLocation,
     onBrowserLayoutActiveChange,
     debugOpen,
@@ -71,7 +80,7 @@ function ChatPage({
       `请对 ${relativePath} 执行 browser_run_recipe_skeleton，dryRun=true 预检。`
     )
   })
-  const browserElementPicker = isBrowserLayoutActive ? (
+  const browserStageToolbarSlot = isBrowserLayoutActive ? (
     <Suspense fallback={null}>
       <LazyBrowserElementPickerButton
         stage={browserWorkspace.stage}
@@ -85,21 +94,14 @@ function ChatPage({
       />
     </Suspense>
   ) : null
-  const composerControl = {
-    ...composer.control,
-    bottomSlot: (
-      <>
-        {composer.control.bottomSlot}
-        {browserElementPicker}
-      </>
-    ),
-  }
 
   const chatPaneVariant = isBrowserLayoutActive ? 'side' : 'default'
-  const chatPane = (
+  const renderChatPane = (
+    workspaceStageActions: ChatWorkspaceStageFileActions = EmptyChatWorkspaceStageFileActions
+  ): ReactElement => (
     <ChatSessionPaneSurface
       capabilities={{ composer, execution }}
-      composerControl={composerControl}
+      composerControl={composer.control}
       composerDensity={chromeState.browserChatPopoutOpen ? 'compact' : 'default'}
       conversation={conversation.conversationState}
       conversationRefreshKey={conversationRefreshKey}
@@ -109,7 +111,24 @@ function ChatPage({
       workspaceVersion={session.workspaceVersion}
       variant={chatPaneVariant}
       onOpenBrowserLink={browserWorkspace.openBrowserLink}
+      onOpenFileChange={workspaceStageActions.onOpenFileChange}
+      onOpenWorkspacePath={workspaceStageActions.onOpenWorkspacePath}
+      onReviewFileChanges={workspaceStageActions.onReviewFileChanges}
     />
+  )
+  const chatPane = renderChatPane()
+  const workspaceChromeChatPane = isBrowserLayoutActive ? chatPane : (
+    <Suspense fallback={chatPane}>
+      <LazyChatWorkspaceStageChrome
+        currentSession={session}
+        disabled={execution.isWorkspaceMutating}
+        messages={conversation.conversationState.messages}
+        runtime={session.runtime}
+        workspaceRootPath={workspace.activeProjectRootPath}
+      >
+        {(workspaceStageActions) => renderChatPane(workspaceStageActions)}
+      </LazyChatWorkspaceStageChrome>
+    </Suspense>
   )
   const [debugPanelWidthExpanded, setDebugPanelWidthExpanded] = useState(false)
   const debugPane = optionalWhenLazy(debug.open, () => (
@@ -123,9 +142,7 @@ function ChatPage({
         trace={session.trace}
         executionGraph={session.executionGraph}
         runtime={session.runtime}
-        autoMemoryEnabled={session.autoMemoryEnabled}
         isStreaming={session.isStreaming}
-        runProfile={session.runProfile}
         goalMode={session.goalMode}
         lastContextUsageEstimate={session.runtime.lastContextUsageEstimate}
         contextView={session.contextView}
@@ -136,14 +153,15 @@ function ChatPage({
   ))
 
   return (
-    <ChatBrowserWindowSurface
+    <ChatBrowserStageSurface
       browserSurface={browserWorkspace}
-      chatPane={chatPane}
+      chatPane={workspaceChromeChatPane}
       chromeState={chromeState}
       debugPane={debugPane}
       debugSidePaneExpanded={debugPanelWidthExpanded}
       isWorkspaceMutating={execution.isWorkspaceMutating}
       sessionId={session.id}
+      stageToolbarSlot={browserStageToolbarSlot}
       onDryRunRecipe={handleDryRunRecipe}
     />
   )

@@ -1,6 +1,7 @@
-import { lazy, memo, Suspense, type ReactElement, useEffect, useState } from 'react'
+import { lazy, memo, type ReactElement, Suspense, useEffect, useState } from 'react'
 
 import type { ContentBlock, TextBlock, UserActionCardResult } from '@velaros/core/types'
+
 import { areRunMarkersEqual } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import { shouldRenderToolBlockCompact } from '@components/chat/conversation/models/messageBubbleToolModel'
 import { CapabilityAutoApprovalNoticeCard } from '@components/chat/conversation/tools/CapabilityAutoApprovalNoticeCard'
@@ -9,8 +10,8 @@ import { SystemToolInstallSuggestionCard } from '@components/chat/conversation/t
 import { UserActionCard } from '@components/chat/conversation/tools/UserActionCard'
 import { shouldRenderUserActionCard } from '@components/chat/conversation/tools/userActionCardVisibility'
 import { WorkspaceSwitchSuggestionCard } from '@components/chat/conversation/tools/WorkspaceSwitchSuggestionCard'
-import { useTimerScope } from '@hooks/generic'
 import type { ChatMessageRunMarker } from '@hooks/chat/runtime/models/chatTypes'
+import { useTimerScope } from '@hooks/generic'
 
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
@@ -271,8 +272,7 @@ function MessageContentBlockInner({
 
   if (block.text.isBlank) return null
 
-  if (isStreaming) {
-    return (
+  if (isStreaming) return (
       <Suspense fallback={<PlainTextBlockFallback block={block} />}>
         <LazyStreamingTextBlock
           block={block}
@@ -283,7 +283,6 @@ function MessageContentBlockInner({
         />
       </Suspense>
     )
-  }
 
   return (
     <DeferredMessageMarkdownBlock

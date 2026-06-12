@@ -10,8 +10,8 @@ import { normalizeSessionSearchText } from '@velaros/core/utils/sessionSearchTex
 
 import type { ChatStateStore } from '../storage/chat/StateStore'
 
-import { chatSearchRanking } from './search/Ranking'
 import { chatSearchMessages, type IndexedSessionMessage } from './search/Messages'
+import { chatSearchRanking } from './search/Ranking'
 
 const log = logRuntime.tag('SessionSearchService')
 

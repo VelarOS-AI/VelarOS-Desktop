@@ -6,7 +6,6 @@ import {
 } from '../../storage/chat/ContextRetrievalIndexStore'
 import type { ChatPayloadStore } from '../../storage/chat/PayloadStore'
 import type { ChatStateStore } from '../../storage/chat/StateStore'
-
 import { chatSearchMessages } from '../search/Messages'
 import { chatSearchText } from '../search/Text'
 

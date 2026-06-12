@@ -15,12 +15,11 @@ import {
   chatStreamProtocol,
   ChatStreamSessionLog,
 } from '@velaros/core/chat-stream'
+import type { ChatStreamEvent, StreamStatePayload } from '@velaros/core/types'
 import {
   ALL_STREAM_RUNTIME_STATE_KINDS,
   ChatRuntimeEvents,
-  TERMINAL_STREAM_RUNTIME_STATE_KINDS,
 } from '@velaros/core/types/chatRuntime'
-import type { ChatStreamEvent, StreamStatePayload } from '@velaros/core/types'
 
 const serializeError = (payload: Extract<StreamStatePayload, { kind: 'error' }>) => ({
   code: payload.code ?? 'UNKNOWN',

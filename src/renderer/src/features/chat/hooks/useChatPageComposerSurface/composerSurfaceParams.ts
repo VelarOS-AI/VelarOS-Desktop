@@ -14,6 +14,7 @@ import type {
   ChatPromptFeatureId,
   ChatProviderId,
 } from '@velaros/core/types'
+
 import type { ChatInputManualTestPromptOption } from '@components/chat/composer/chatInputTypes'
 import type {
   ChatComposerSubmission,
@@ -49,13 +50,7 @@ export interface UseChatPageComposerSurfaceParams {
       model: string
     }
   ) => void
-  setSessionPermissionApprovalMode: (mode: ChatSession['permissionApprovalMode']) => void
-  setSessionAutoMemoryEnabled: (enabled: ChatSession['autoMemoryEnabled']) => void
   setSessionGoalMode: (enabled: ChatSession['goalMode']) => void
-  setSessionPureChatMode: (enabled: ChatSession['pureChatMode']) => void
-  setSessionWorkspaceSandboxEnabled: (enabled: ChatSession['workspaceSandboxEnabled']) => void
-  setSessionWebSearchEnabled: (enabled: ChatSession['webSearchEnabled']) => void
-  setSessionRunProfile: (profile: ChatSession['runProfile']) => void
   skills: AgentSkillConfig[]
   stopStreaming: () => void
   validateBeforeSend: () => Promise<boolean>

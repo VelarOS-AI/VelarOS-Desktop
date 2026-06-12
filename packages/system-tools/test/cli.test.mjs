@@ -21,6 +21,11 @@ test('system tools cli lists tools with a stable envelope', async () => {
   assert.equal(parsed.kind, 'velaros.cli.system.tools.list')
   assert.equal(parsed.status, 'ok')
   assert.ok(parsed.result.tools.some((tool) => tool.name === 'get_system_overview'))
+  assert.ok(parsed.result.tools.some((tool) => tool.name === 'bash'))
+  assert.ok(parsed.result.tools.some((tool) => tool.name === 'ps'))
+  assert.ok(parsed.result.tools.some((tool) => tool.name === 'open'))
+  assert.equal(parsed.result.tools.some((tool) => tool.name === 'run_command'), false)
+  assert.equal(parsed.result.tools.some((tool) => tool.name === 'diagnose_dev_runtime'), false)
 })
 
 test('system tools cli calls a local-safe tool', async () => {
@@ -39,6 +44,42 @@ test('system tools cli calls a local-safe tool', async () => {
   assert.equal(parsed.kind, 'velaros.cli.system.tools.call')
   assert.equal(parsed.result.compact, true)
   assert.equal(typeof parsed.result.capabilities.canRunCommands, 'boolean')
+})
+
+test('system tools cli runs local bash commands without an Electron host', async () => {
+  const { runSystemToolsCli } = await import(cliPath.href)
+
+  const result = await runSystemToolsCli([
+    'tools',
+    'call',
+    'bash',
+    '--args-json',
+    '{"command":"printf velaros-kernel","maxOutputChars":2000}',
+  ])
+
+  assert.equal(result.exitCode, 0)
+  const parsed = JSON.parse(result.text)
+  assert.equal(parsed.kind, 'velaros.cli.system.tools.call')
+  assert.equal(parsed.result.success, true)
+  assert.equal(parsed.result.stdout, 'velaros-kernel')
+})
+
+test('system tools cli can sample process state through the local kernel', async () => {
+  const { runSystemToolsCli } = await import(cliPath.href)
+
+  const result = await runSystemToolsCli([
+    'tools',
+    'call',
+    'ps',
+    '--args-json',
+    '{"include":["processes"],"limit":5}',
+  ])
+
+  assert.equal(result.exitCode, 0)
+  const parsed = JSON.parse(result.text)
+  assert.equal(parsed.kind, 'velaros.cli.system.tools.call')
+  assert.equal(typeof parsed.result.processes.count, 'number')
+  assert.ok(Array.isArray(parsed.result.processes.items))
 })
 
 test('system tools cli returns stable unknown tool errors', async () => {

@@ -1,8 +1,9 @@
+import { MagnifyingGlassIcon } from '@phosphor-icons/react'
+import type { ReactElement, RefObject } from 'react'
+
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Input } from '@velaros/ui/primitives/forms/Input'
 import { AnchoredPopover } from '@velaros/ui/primitives/overlays/AnchoredPopover'
-import { MagnifyingGlassIcon } from '@phosphor-icons/react'
-import type { ReactElement, RefObject } from 'react'
 
 import type { MessageKey } from '@/i18n'
 import { useI18n } from '@/i18n'

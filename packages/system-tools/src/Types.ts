@@ -9,6 +9,8 @@ import type {
   SystemBackgroundTaskQueryOptions,
   SystemBackgroundTaskRecord,
   SystemCommandResult,
+  SystemCommandRunQueryOptions,
+  SystemCommandRunRecord,
   SystemDevEnvironmentSummary,
   SystemDevEnvironmentSummaryOptions,
   SystemDevRuntimeDiagnosis,
@@ -24,8 +26,10 @@ import type {
   SystemOpenPortInfo,
   SystemOpenPortQueryOptions,
   SystemOverview,
+  SystemProcessInfo,
   SystemProcessProjectAssociation,
   SystemProcessProjectAssociationOptions,
+  SystemProcessQueryOptions,
   SystemProjectContextOptions,
   SystemProjectContextSummary,
   SystemProjectDiscoveryOptions,
@@ -35,6 +39,10 @@ import type {
   SystemRevealPathResult,
   SystemRunCommandOptions,
   SystemShellEnvironmentRefreshResult,
+  SystemToolInstallRequest,
+  SystemToolInstallResult,
+  SystemToolInstallSuggestion,
+  SystemToolPromptHint,
   ToolCategoryId,
   ToolExecutionApi,
   ToolPermission,
@@ -93,13 +101,24 @@ export interface SystemToolSystemApi {
   diagnoseDevRuntime: (
     options?: SystemDevRuntimeDiagnosisOptions
   ) => Promise<SystemDevRuntimeDiagnosis>
+  listProcesses: (options?: SystemProcessQueryOptions) => Promise<SystemProcessInfo[]>
   listOpenPorts: (options?: SystemOpenPortQueryOptions) => Promise<SystemOpenPortInfo[]>
+  listCommandRuns: (options?: SystemCommandRunQueryOptions) => SystemCommandRunRecord[]
   listBackgroundTasks: (
     options?: SystemBackgroundTaskQueryOptions
   ) => Promise<SystemBackgroundTaskRecord[]>
   listWorkspaceRoots: () => WorkspaceRootEntry[]
+  addWorkspaceRoot: (path: string) => WorkspaceRootEntry[]
   removeWorkspaceRoot: (path: string) => WorkspaceRootEntry[]
+  setActiveWorkspaceRoot: (path: string) => WorkspaceRootEntry[]
   refreshShellEnvironment: () => Promise<SystemShellEnvironmentRefreshResult>
+  getSystemToolPromptHints: () => Promise<SystemToolPromptHint[]>
+  createSystemToolInstallSuggestion: (input: {
+    command: string
+    reason: string
+    scope: 'workspace' | 'system'
+  }) => Nullable<SystemToolInstallSuggestion>
+  installSystemTool: (request: SystemToolInstallRequest) => Promise<SystemToolInstallResult>
   openPath: (path: string) => Promise<SystemOpenPathResult>
   revealPath: (path: string) => Promise<SystemRevealPathResult>
   openApplication: (

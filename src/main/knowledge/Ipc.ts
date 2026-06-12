@@ -1,8 +1,6 @@
 /**
  * KnowledgeIpc — Knowledge 相关 IPC 注册适配器
  */
-import { IpcChannel } from '@velaros/ipc'
-
 import type {
   KnowledgeDiagnostics,
   KnowledgeReindexOptions,
@@ -10,6 +8,7 @@ import type {
   KnowledgeWorkspaceSyncOptions,
   KnowledgeWorkspaceSyncResult,
 } from '@velaros/core/types'
+import { IpcChannel } from '@velaros/ipc'
 
 import { IpcEndpoint } from '../ipc/Base'
 import { embeddingChatProviderContext } from '../memory/EmbeddingChatProviderContext'

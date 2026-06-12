@@ -4,15 +4,15 @@
  * summary: 主进程 · 功能：验证 TypeScript LanguageService 补全项映射与项目配置解析。
  * area: main
  */
+import '@shared/extensions'
+
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { test } from 'bun:test'
 import * as ts from 'typescript'
-
-import '@shared/extensions'
 
 import { buildTypeScriptCompletionItems, mapTypeScriptCompletionKind } from '../../../main/workspace/workbench/TypeScriptCompletions'
 import {
@@ -74,7 +74,3 @@ test('TypeScript project host reads tsconfig compiler options and file names', (
 
   assert.ok(items.some((item) => item.label === 'appTitle'))
 })
-
-function readFile(path: string): string {
-  return readFileSync(path, 'utf8')
-}

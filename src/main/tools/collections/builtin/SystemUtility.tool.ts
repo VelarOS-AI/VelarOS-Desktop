@@ -84,7 +84,10 @@ const suggestSystemToolInstall = defineVelaTool<{ command: string; reason: strin
         installCommand: suggestion.installCommand,
       }),
       ctx.abortSignal,
-      { approvalRisk: 'high' }
+      {
+        approvalRisk: 'high',
+        riskScope: `system-install:${suggestion.command}`,
+      }
     )
 
     // 用户拒绝时返回结构化结果，让模型判断是否还有替代方案。

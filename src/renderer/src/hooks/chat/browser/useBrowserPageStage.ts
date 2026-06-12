@@ -7,6 +7,7 @@ import type {
   BrowserPageZoomOptions,
   BrowserSiteContext,
 } from '@velaros/core/types'
+
 import {
   type BrowserPageDisplayState,
   type BrowserWebviewElement,

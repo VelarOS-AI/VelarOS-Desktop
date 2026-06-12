@@ -1,7 +1,8 @@
-import { CompactToolRow } from '@velaros/ui/product/layout/CompactToolRow'
 import React, { useEffect, useRef, useState } from 'react'
 
 import type { ToolCallBlock } from '@velaros/core/types'
+import { CompactToolRow } from '@velaros/ui/product/layout/CompactToolRow'
+
 import type { RichCardCollapsibleTone } from '@components/debug/toolRenders/richOutput/RichCardCollapsibleShell.section'
 import { RichCardCollapsibleShell } from '@components/debug/toolRenders/richOutput/RichCardCollapsibleShell.section'
 import { useIntersectionObserver } from '@hooks/ui/useIntersectionObserver'

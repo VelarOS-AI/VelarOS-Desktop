@@ -25,7 +25,7 @@ function plannerInput(
 ): Parameters<typeof planToolSpaceBootstrap>[0] {
   return {
     messages: [userMessage(text)],
-    currentVisibleToolNames: ['tool_map', 'tool_find', 'tool_page', 'tool_read', 'tool_replace'],
+    currentVisibleToolNames: ['tool_map', 'tool_replace'],
     enabledToolCategories: ['general'],
     allowedToolCategories: [
       'general',
@@ -61,7 +61,7 @@ test('planToolSpaceBootstrap preloads workspace inspection for code-reading requ
 
   assert.equal(result.decision.kind, 'discover')
   assert.deepEqual(result.pageInCategories, ['workspace-inspect'])
-  assert.equal(result.forcedToolChoice?.toolName, 'tool_find')
+  assert.equal(result.forcedToolChoice?.toolName, 'tool_map')
   assert.match(result.internalReminder ?? '', /workspace-inspect/)
 })
 
@@ -74,7 +74,7 @@ test('planToolSpaceBootstrap adds edit and execute categories for implementation
     'workspace-execute',
     'workspace-inspect',
   ])
-  assert.equal(result.forcedToolChoice?.toolName, 'tool_find')
+  assert.equal(result.forcedToolChoice?.toolName, 'tool_map')
 })
 
 test('planToolSpaceBootstrap preloads execute tools for mutation requests that require verification', () => {
@@ -130,7 +130,7 @@ test('planToolSpaceBootstrap uses global map for complex multi-domain requests',
 
 test('planToolSpaceBootstrap suppresses repeated forced discovery for the same intent', () => {
   const state: ToolSpaceBootstrapState = {
-    lastDecisionFingerprint: 'discover:tool_find:去读代码',
+    lastDecisionFingerprint: 'discover:tool_map:去读代码',
     forcedDiscoveryCount: 2,
   }
   const result = planToolSpaceBootstrap(
@@ -164,7 +164,7 @@ test('markToolSpaceBootstrapDiscoverySatisfied suppresses the next same forced d
     })
   )
 
-  assert.equal(first.forcedToolChoice?.toolName, 'tool_find')
+  assert.equal(first.forcedToolChoice?.toolName, 'tool_map')
   assert.equal(second.decision.kind, 'preload')
   assert.equal(second.forcedToolChoice, null)
 })

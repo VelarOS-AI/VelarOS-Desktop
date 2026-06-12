@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import type { MemoryDiagnostics } from '@velaros/core/types'
+
 import { rendererIpc } from '@/ipc'
 
 const MEMORY_POLL_MS = 8_000

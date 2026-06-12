@@ -13,6 +13,34 @@
 const isRecordGuard = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
+export const VelarosTypeGuardName = Symbol.for('velaros.typeGuard.name')
+
+export const VelarosRuntimeTypeGuardNames = [
+  'isNull',
+  'isNotNull',
+  'isUndefined',
+  'isNotUndefined',
+  'isPresent',
+  'isBoolean',
+  'isTrue',
+  'isFalse',
+  'isString',
+  'isNonBlankString',
+  'isNumber',
+  'isPositiveNumber',
+  'isFiniteNumber',
+  'isFunction',
+  'isBigInt',
+  'isSymbol',
+  'isObject',
+  'isRecord',
+  'isPlainObject',
+  'isArray',
+  'isNonEmptyArray',
+] as const
+
+export type VelarosRuntimeTypeGuardName = (typeof VelarosRuntimeTypeGuardNames)[number]
+
 export const TypeGuards = {
   isNull(value: unknown): value is null {
     return value === null
@@ -114,6 +142,20 @@ export const TypeGuards = {
     return Array.isArray(value) && !value.isEmpty
   },
 } as const
+
+type BrandedTypeGuardFunction = Function & {
+  [VelarosTypeGuardName]?: VelarosRuntimeTypeGuardName
+}
+
+for (const name of VelarosRuntimeTypeGuardNames) {
+  const guard = TypeGuards[name] as BrandedTypeGuardFunction
+  if (VelarosTypeGuardName in guard) continue
+  Object.defineProperty(guard, VelarosTypeGuardName, {
+    value: name,
+    enumerable: false,
+    configurable: false,
+  })
+}
 
 export const {
   isNull,

@@ -10,7 +10,6 @@ import type { ModelMessage } from 'ai'
 import { test } from 'bun:test'
 
 import { ProviderRequestCompiler } from '@velaros/agent-runtime'
-
 import { AppError } from '@velaros/core/error'
 
 test('ProviderRequestCompiler measures final messages and tool schema blocks by zone', () => {
@@ -175,6 +174,108 @@ test('ProviderRequestCompiler rejects orphan tool results before provider send',
       error.message.includes('模型上下文本地校验失败') &&
       error.message.includes('孤儿 tool-result')
   )
+})
+
+test('ProviderRequestCompiler rejects history tool calls missing from provider tools', () => {
+  const compiler = new ProviderRequestCompiler()
+
+  assert.throws(
+    () =>
+      compiler.compile({
+        model: 'unknown-model',
+        systemPrompt: 'system',
+        messages: [
+          {
+            role: 'assistant',
+            content: [
+              {
+                type: 'tool-call',
+                toolCallId: 'call_1',
+                toolName: 'ws_read',
+                input: { paths: ['package.json'] },
+              },
+            ],
+          },
+          {
+            role: 'tool',
+            content: [
+              {
+                type: 'tool-result',
+                toolCallId: 'call_1',
+                toolName: 'ws_read',
+                output: { type: 'text', value: '{"ok":true}' },
+              },
+            ],
+          },
+          { role: 'user', content: 'continue' },
+        ],
+        availableToolNames: ['tool_map'],
+        contextWindow: 100_000,
+      }),
+    (error: any) => {
+      const context = error?.context as {
+        source?: string
+        requestFingerprint?: {
+          missingHistoryToolNames?: string[]
+        }
+      }
+
+      return (
+        error instanceof AppError &&
+        error.code === 'VALIDATION' &&
+        context.source === 'provider-request-invariants' &&
+        context.requestFingerprint?.missingHistoryToolNames?.includes('ws_read') ===
+          true
+      )
+    }
+  )
+})
+
+test('ProviderRequestCompiler fingerprints context refs and tool deltas', () => {
+  const compiler = new ProviderRequestCompiler()
+
+  const result = compiler.compile({
+    model: 'unknown-model',
+    systemPrompt: 'system',
+    messages: [
+      {
+        role: 'assistant',
+        content: [
+          {
+            type: 'tool-call',
+            toolCallId: 'call_1',
+            toolName: 'tool_find',
+            input: { query: 'x' },
+          },
+        ],
+      },
+      {
+        role: 'tool',
+        content: [
+          {
+            type: 'tool-result',
+            toolCallId: 'call_1',
+            toolName: 'tool_find',
+            output: {
+              type: 'text',
+              value: '{"__contextRef":"tool-payload-ref","payloadRef":"ctx-payload:1"}',
+            },
+          },
+        ],
+      },
+      { role: 'user', content: 'continue' },
+    ],
+    availableToolNames: ['tool_find', 'tool_map'],
+    toolChoiceName: 'tool_find',
+    contextWindow: 100_000,
+  })
+
+  assert.equal(result.requestFingerprint.contextRefCount, 1)
+  assert.deepEqual(result.requestFingerprint.historyToolNames, ['tool_find'])
+  assert.deepEqual(result.requestFingerprint.availableToolNames, ['tool_find', 'tool_map'])
+  assert.deepEqual(result.requestFingerprint.missingHistoryToolNames, [])
+  assert.equal(result.requestFingerprint.toolChoiceName, 'tool_find')
+  assert.match(result.requestFingerprint.id, /^[a-f0-9]{16}$/)
 })
 
 test('ProviderRequestCompiler does not blame small tool schemas for message token pressure', () => {

@@ -1,7 +1,3 @@
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { Input } from '@velaros/ui/primitives/forms/Input'
-import { HoverRevealRow } from '@velaros/ui/primitives/layout/HoverRevealRow'
-import { AnchoredPopover } from '@velaros/ui/primitives/overlays/AnchoredPopover'
 import { type CSSProperties, type ReactElement, type ReactNode } from 'react'
 import {
   CaretDownIcon,
@@ -10,9 +6,14 @@ import {
   MagnifyingGlassIcon,
   PlusIcon,
 } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils/style/style.utils'
 
 import type { SystemWorkspaceGitSummary, WorkspaceGitBranch } from '@velaros/core/types'
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { Input } from '@velaros/ui/primitives/forms/Input'
+import { HoverRevealRow } from '@velaros/ui/primitives/layout/HoverRevealRow'
+import { AnchoredPopover } from '@velaros/ui/primitives/overlays/AnchoredPopover'
+
+import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
 import {
@@ -22,7 +23,6 @@ import {
 } from '../topbar'
 
 import { GitChangeStats } from './GitChangeStats'
-
 import type { WorkspaceGitCommitControlLayout } from './WorkspaceGitCommitControl'
 
 import styles from '@/styles/components/business/git/WorkspaceGitControl.module.css'

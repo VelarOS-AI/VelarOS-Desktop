@@ -9,14 +9,16 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 import { z } from 'zod'
 
+import { ResidentControlToolNames } from '@velaros/core/constants/residentTools'
+import { AppError } from '@velaros/core/error'
+import type { ToolSurfaceProfileId } from '@velaros/core/types'
+
 import { BuiltinProvider } from '../../main/tools/BuiltinProvider'
 import type { ToolProvider, ToolRegistration } from '../../main/tools/Provider'
 import { ToolBootstrap } from '../../main/tools/ToolBootstrap'
 import { structureToolDescriptionForModel as toolDescription } from '../../main/tools/ToolDescription'
 import { ToolRegistry } from '../../main/tools/ToolRegistry'
-import type { ToolContext, VelaTool } from '../../main/tools/ToolTypes'
-import { AppError } from '@velaros/core/error'
-import type { ToolSurfaceProfileId } from '@velaros/core/types'
+import { defineVelaTool, type ToolContext, type VelaTool } from '../../main/tools/ToolTypes'
 
 const debugLogEntries: Array<{ message: string; args: unknown[] }> = []
 
@@ -174,6 +176,35 @@ test('ToolRegistry rejects implicit duplicate direct tool registration', () => {
     }
   )
   assert.equal(registry.getDescriptor('shared_tool')?.categoryId, 'general')
+})
+
+test('ToolRegistry rejects runtime specs registered under a different tool name', () => {
+  const registry = new ToolRegistry()
+  const namedTool = defineVelaTool({
+    name: 'contract_tool',
+    role: 'inspect',
+    category: 'general',
+    summary: 'Contract named tool.',
+    suitable: ['用于测试工具名契约。'],
+    forbidden: ['不要用于真实执行。'],
+    usage: ['在单元测试中直接调用。'],
+    examples: [{}],
+    notes: ['测试专用。'],
+    schema: z.object({}),
+    permissions: [],
+    execute: async () => null,
+  })
+
+  assert.throws(
+    () => registry.register('different_tool_name', namedTool, 'general'),
+    (error) => {
+      const appError = AppError.from(error)
+      assert.equal(appError.code, 'VALIDATION')
+      assert.match(appError.message, /contract_tool/)
+      assert.match(appError.message, /different_tool_name/)
+      return true
+    }
+  )
 })
 
 test('ToolRegistry requires explicit override for provider tool replacement', () => {
@@ -395,6 +426,59 @@ test('ToolRegistry preserves record schemas when exposing tools to the model', a
   )
 })
 
+test('ToolRegistry does not throw during request serialization when a schema cannot be converted', () => {
+  const registry = new ToolRegistry()
+  const transformTool: VelaTool<{ value: string }> = {
+    description: createToolDescription('transform tool'),
+    schema: z.object({
+      value: z.string().transform((value) => value.trim()),
+    }),
+    permissions: [],
+    execute: async () => null,
+  }
+
+  registry.register('transform_tool', transformTool, 'general')
+
+  assert.doesNotThrow(() => registry.estimateToolsSerializedChars(createToolContext()))
+  const exposedTool = registry.toAiTools(createToolContext()).transform_tool
+
+  assert.ok(exposedTool?.inputSchema)
+  assert.doesNotThrow(() => JSON.stringify(exposedTool.inputSchema))
+  assert.match(JSON.stringify(exposedTool.inputSchema), /unsupported/)
+})
+
+test('ToolRegistry passes through non-structured provider descriptions at runtime', () => {
+  const registry = new ToolRegistry()
+  const providerTool: VelaTool<Record<string, never>> = {
+    description: 'Plain external tool description',
+    schema: z.object({}),
+    permissions: [],
+    execute: async () => null,
+  }
+
+  registry.registerProvider({
+    id: 'provider:plain-description',
+    kind: 'plugin',
+    label: 'Plain provider',
+    listTools: () => [
+      { name: 'plain_provider_tool', categoryId: 'general', tool: providerTool },
+    ],
+  })
+
+  assert.equal(
+    registry.getDescriptor('plain_provider_tool')?.description,
+    'Plain external tool description'
+  )
+  assert.equal(
+    registry.toAiTools(createToolContext()).plain_provider_tool?.description,
+    'Plain external tool description'
+  )
+  assert.equal(
+    registry.listAvailable(createToolContext())[0]?.description,
+    'Plain external tool description'
+  )
+})
+
 test('ToolRegistry exposes read upper-bound constraints in JSON schema', async () => {
   const registry = new ToolRegistry()
   const readLikeTool: VelaTool<{
@@ -524,6 +608,42 @@ test('ToolRegistry estimates serialized schema bytes for an explicit profile', (
   ])
 
   assert.ok(currentChars < directChars)
+})
+
+test('ToolRegistry exposes compact model descriptions while tool details keep full text', () => {
+  const registry = new ToolRegistry()
+  const fullDescription = toolDescription({
+    categoryId: 'general',
+    description: 'compact description',
+    suitable: ['first suitable', 'second suitable'],
+    forbidden: ['first forbidden', 'second forbidden'],
+    usage: ['first usage', 'second usage'],
+    examples: ['compact_tool({})', 'compact_tool({"deep":true})'],
+    notes: ['first note', 'second note'],
+  })
+  const compactTool: VelaTool<Record<string, never>> = {
+    description: fullDescription,
+    schema: z.object({}),
+    permissions: [],
+    execute: async () => null,
+  }
+
+  registry.register('compact_tool', compactTool, 'general')
+
+  const exposedDescription = String(
+    registry.toAiTools(createToolContext(), ['compact_tool']).compact_tool?.description
+  )
+  const detailDescription = registry.describeToolInputSchema(
+    createToolContext(),
+    'compact_tool'
+  )?.description
+
+  assert.match(exposedDescription, /first suitable/)
+  assert.doesNotMatch(exposedDescription, /second suitable/)
+  assert.match(exposedDescription, /first note/)
+  assert.doesNotMatch(exposedDescription, /second note/)
+  assert.match(detailDescription ?? '', /second suitable/)
+  assert.match(detailDescription ?? '', /second note/)
 })
 
 test('ToolRegistry estimates serialized schema bytes by name without mapping visible entries', () => {
@@ -680,6 +800,71 @@ test('ToolRegistry uses prepared schema chars for prompt-cache breakpoint sizing
   assert.deepEqual(readAnthropicCacheControl(tools.small_tool), { type: 'ephemeral' })
 })
 
+test('ToolRegistry serializes model tools in the prepared allow-list order', () => {
+  const registry = new ToolRegistry()
+  registry.register('resident_first', visibleTool, 'general')
+  registry.register('dynamic_middle_registered', visibleTool, 'general')
+  registry.register('resident_second', visibleTool, 'general')
+
+  const tools = registry.toAiTools(createToolContext(), [
+    'resident_first',
+    'resident_second',
+    'dynamic_middle_registered',
+  ])
+
+  assert.deepEqual(Object.keys(tools), [
+    'resident_first',
+    'resident_second',
+    'dynamic_middle_registered',
+  ])
+})
+
+test('ToolRegistry pins resident controls before dynamic tools for cache-stable prefixes', () => {
+  const registry = new ToolRegistry()
+  registry.register('dynamic_a', visibleTool, 'general')
+  registry.register('tool_replace', visibleTool, 'general')
+  registry.register('workspace_roots', visibleTool, 'general')
+  registry.register('dynamic_b', visibleTool, 'general')
+  registry.register('tool_map', visibleTool, 'general')
+
+  const tools = registry.toAiTools(createToolContext(), [
+    'dynamic_a',
+    'tool_replace',
+    'dynamic_b',
+    'workspace_roots',
+    'tool_map',
+  ])
+
+  const expectedResidentPrefix = ResidentControlToolNames.filter((toolName) =>
+    ['tool_map', 'tool_replace', 'workspace_roots'].includes(toolName)
+  )
+  assert.deepEqual(Object.keys(tools), [
+    ...expectedResidentPrefix,
+    'dynamic_a',
+    'dynamic_b',
+  ])
+})
+
+test('ToolRegistry pins resident controls even without an explicit allow-list', () => {
+  const registry = new ToolRegistry()
+  registry.register('dynamic_a', visibleTool, 'general')
+  registry.register('tool_replace', visibleTool, 'general')
+  registry.register('workspace_roots', visibleTool, 'general')
+  registry.register('dynamic_b', visibleTool, 'general')
+  registry.register('tool_map', visibleTool, 'general')
+
+  const tools = registry.toAiTools(createToolContext())
+
+  const expectedResidentPrefix = ResidentControlToolNames.filter((toolName) =>
+    ['tool_map', 'tool_replace', 'workspace_roots'].includes(toolName)
+  )
+  assert.deepEqual(Object.keys(tools), [
+    ...expectedResidentPrefix,
+    'dynamic_a',
+    'dynamic_b',
+  ])
+})
+
 test('ToolBootstrap registers configured providers only once', () => {
   const registry = new ToolRegistry()
   let calls = 0
@@ -708,10 +893,10 @@ test('ToolBootstrap registers system and workspace command tools without name co
 
   bootstrap.registerDefaults()
 
-  assert.ok(registry.names.includes('run_command'))
-  assert.ok(registry.names.includes('velaros_workspace_run_command'))
-  assert.ok(registry.names.includes('velaros_workspace_read'))
-  assert.ok(registry.names.includes('velaros_workspace_prepare_edit'))
+  assert.ok(registry.names.includes('bash'))
+  assert.ok(registry.names.includes('ws_run_command'))
+  assert.ok(registry.names.includes('ws_read'))
+  assert.ok(registry.names.includes('ws_prepare_edit'))
 })
 
 test('ToolBootstrap logs registered tool summary once', () => {

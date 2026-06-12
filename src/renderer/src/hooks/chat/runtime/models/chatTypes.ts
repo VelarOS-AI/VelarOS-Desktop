@@ -1,9 +1,7 @@
-import type { DebugIpcTapEvent, DebugNetworkEntry } from '@hooks/debug/debugTraceTypes'
-
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
-  BrowserControlMode,
   BrowserElementSelection,
   ChatAttachmentMeta,
   ChatContextCompactionTrigger,
@@ -14,9 +12,7 @@ import type {
   ChatSessionContextView,
   ChatSessionContextViewStore,
   CodingOrchestratorMode,
-  RunProfileSelectionId,
   SerializedMessage,
-  SessionPermissionApprovalMode,
   StreamAssistantRawPayload,
   StreamContextUsageEstimateSource,
   StreamContextUsageLedgerEntry,
@@ -32,6 +28,8 @@ import type {
   WorkspaceCheckpointSnapshot,
 } from '@velaros/core/types'
 import type { TeamExecutionPhase, ThinkingDepth } from '@velaros/core/types'
+
+import type { DebugIpcTapEvent, DebugNetworkEntry } from '@hooks/debug/debugTraceTypes'
 
 export type ChatRunStatus =
   | 'idle'
@@ -313,7 +311,7 @@ export interface ConversationBranch {
   updatedAt: number
   /**
    * @deprecated 已弃用：分支隔离改为「原地多根影子快照」，不再使用 worktree。
-   * 字段保留仅为持久化兼容（始终为 null），底层 worktree 服务保留但不再被分支逻辑调用。
+   * 字段保留仅为持久化兼容（始终为 null）。
    */
   worktreePath: Nullable<string>
   /** null = 当前活动分支（状态即 session 活动字段）；非 null = 归档分支的完整状态。 */
@@ -327,15 +325,13 @@ export interface ChatSession {
   titleManuallyEdited: boolean
   createdAt: number
   updatedAt: number
-  autoMemoryEnabled: boolean
   goalMode: boolean
+  space: WorkspaceSpaceKind
   pureChatMode: boolean
-  webSearchEnabled: boolean
-  workspaceSandboxEnabled: boolean
-  runProfile: RunProfileSelectionId
-  permissionApprovalMode: SessionPermissionApprovalMode
   selectedProvider: Nullable<ChatProviderId>
   selectedModel: string
+  /** 会话绑定的项目 root；首次进入 project 空间时写入，之后跨项目通过切会话完成。 */
+  projectRef: Nullable<string>
   workspaceVersion: number
   messages: ChatMessage[]
   messageRunMarkers: ChatMessageRunMarker[]
@@ -383,14 +379,11 @@ export interface ChatComposerSubmission {
   serialized: SerializedMessage
   isGuidance?: boolean
   promptFeatures?: ChatPromptFeatureId[]
-  browserControlMode?: BrowserControlMode
   orchestratorMode?: CodingOrchestratorMode
   selectedSkillIds?: string[]
-  runProfile?: RunProfileSelectionId
   goalMode?: boolean
+  space?: WorkspaceSpaceKind
   pureChatMode?: boolean
-  webSearchEnabled?: boolean
-  workspaceSandboxEnabled?: boolean
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>
 }
@@ -415,7 +408,6 @@ export type StoredChatSession = Omit<
   | 'turnContexts'
   | 'executionGraph'
   | 'workerThreads'
-  | 'runProfile'
   | 'goalMode'
   | 'pureChatMode'
 > & {
@@ -425,7 +417,6 @@ export type StoredChatSession = Omit<
   thinkingDepth?: ThinkingDepth
   /** @deprecated 旧版持久化的工具参数配置字段；当前会话改由 `runProfile` 推导。 */
   toolSurfaceProfile?: ToolSurfaceProfileId
-  runProfile?: RunProfileSelectionId
   goalMode?: boolean
   pureChatMode?: boolean
   turnContexts?: ChatTurnContextSnapshot[]

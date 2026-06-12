@@ -5,6 +5,9 @@
  * area: main
  */
 import assert from 'node:assert/strict'
+import { readdirSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import type { ModelMessage } from 'ai'
 import { test } from 'bun:test'
@@ -12,6 +15,8 @@ import { test } from 'bun:test'
 import { agentRunPlanComposer } from '@velaros/agent-runtime'
 import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
 import type { ToolCategoryId, ToolDescriptor } from '@velaros/core/types'
+
+const RootDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../..')
 
 function descriptor(name: string, categoryId: ToolCategoryId): ToolDescriptor {
   return {
@@ -26,6 +31,19 @@ function descriptor(name: string, categoryId: ToolCategoryId): ToolDescriptor {
 function user(content: string): ModelMessage {
   return { role: 'user', content }
 }
+
+test('control-plane keeps planner modules consolidated by execution phase', () => {
+  const controlPlaneDir = resolve(RootDir, 'packages/agent-runtime/src/agent/control-plane')
+  const plannerFiles = readdirSync(controlPlaneDir)
+    .filter((file) => file.endsWith('Planner.ts'))
+    .sort()
+
+  assert.deepEqual(plannerFiles, [
+    'AgentRunPlanner.ts',
+    'CapabilityRunPlanner.ts',
+    'RuntimeRunPlanner.ts',
+  ])
+})
 
 test('buildAgentRunPlan composes a workspace discovery run plan', () => {
   const toolSpaceTools = [
@@ -79,7 +97,7 @@ test('buildAgentRunPlan composes a workspace discovery run plan', () => {
 
   assert.equal(plan.turn, 1)
   assert.equal(plan.intent.requiresWorkspaceRead, true)
-  assert.equal(plan.capabilities.forcedToolChoice?.toolName, 'tool_find')
+  assert.equal(plan.capabilities.forcedToolChoice?.toolName, 'tool_map')
   assert.ok(plan.capabilities.residentToolNames.includes(WorkspaceKernelToolNames.read))
   assert.equal(plan.recovery.ignoredToolChoice.enabled, true)
   assert.ok(plan.prompt.internalReminders.some((reminder) => reminder.phase === 'before-model'))
@@ -115,7 +133,7 @@ test('buildAgentRunPlan records capability page faults in the ledger', () => {
   const capabilityEntry = plan.ledger.find((entry) => entry.source === 'capability')
   assert.deepEqual(capabilityEntry?.details?.pageFaults, [
     {
-      toolName: 'tool_find',
+      toolName: 'tool_map',
       reason: 'role-boundary',
       recoveryHint: 'stop',
     },
@@ -125,7 +143,7 @@ test('buildAgentRunPlan records capability page faults in the ledger', () => {
     plan.prompt.internalReminders.some(
       (reminder) =>
         reminder.id === 'capability-page-fault-before-model' &&
-        reminder.text.includes('tool_find') &&
+        reminder.text.includes('tool_map') &&
         reminder.text.includes('role-boundary')
     )
   )
@@ -133,7 +151,7 @@ test('buildAgentRunPlan records capability page faults in the ledger', () => {
   assert.equal(recoveryEntry?.action, 'missing-capability-stop')
   assert.deepEqual(recoveryEntry?.details?.pageFaults, [
     {
-      toolName: 'tool_find',
+      toolName: 'tool_map',
       reason: 'role-boundary',
       recoveryHint: 'stop',
     },

@@ -32,7 +32,7 @@ test('ToolArgsSchemaValidator preserves workspace field-specific recovery instru
   const validator = new ToolArgsSchemaValidator()
 
   const listActions = validator
-    .buildValidationNextActions('velaros_workspace_list_files', [
+    .buildValidationNextActions('ws_list_files', [
       { path: 'limit', message: 'Invalid input: expected number' },
     ])
     .join('\n')
@@ -40,7 +40,7 @@ test('ToolArgsSchemaValidator preserves workspace field-specific recovery instru
   assert.match(listActions, /maxDepth[\s\S]*不是 depth/)
 
   const readActions = validator
-    .buildValidationNextActions('velaros_workspace_read', [
+    .buildValidationNextActions('ws_read', [
       { path: '', message: 'Unrecognized key: "ranges"' },
     ])
     .join('\n')

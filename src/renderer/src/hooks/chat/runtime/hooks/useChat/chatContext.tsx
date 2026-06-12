@@ -12,6 +12,7 @@ import type {
   StreamExecutionGraphPayload,
   UserActionCardResult,
 } from '@velaros/core/types'
+
 import type {
   ChatComposerSubmission,
   ChatRuntimeState,
@@ -59,13 +60,10 @@ export interface UseChatReturn {
   startNewDevSession: () => string
   ensureSessionKind: (kind: ChatSession['kind']) => void
   selectSession: (sessionId: string) => void
-  setSessionAutoMemoryEnabled: (enabled: ChatSession['autoMemoryEnabled']) => void
+  bindActiveSessionProject: (projectRef: string) => boolean
+  openProjectSession: (projectRef: string) => string
   setSessionGoalMode: (enabled: ChatSession['goalMode']) => void
   setSessionPureChatMode: (enabled: ChatSession['pureChatMode']) => void
-  setSessionWorkspaceSandboxEnabled: (enabled: ChatSession['workspaceSandboxEnabled']) => void
-  setSessionWebSearchEnabled: (enabled: ChatSession['webSearchEnabled']) => void
-  setSessionPermissionApprovalMode: (mode: ChatSession['permissionApprovalMode']) => void
-  setSessionRunProfile: (profile: ChatSession['runProfile']) => void
   setSessionModel: (model: string, defaultModel: string) => void
   setSessionModelSelection: (
     provider: ChatProviderId,
@@ -123,13 +121,10 @@ type ChatContextSessionSlice = Pick<
   | 'startNewDevSession'
   | 'ensureSessionKind'
   | 'selectSession'
-  | 'setSessionAutoMemoryEnabled'
+  | 'bindActiveSessionProject'
+  | 'openProjectSession'
   | 'setSessionGoalMode'
   | 'setSessionPureChatMode'
-  | 'setSessionWorkspaceSandboxEnabled'
-  | 'setSessionWebSearchEnabled'
-  | 'setSessionPermissionApprovalMode'
-  | 'setSessionRunProfile'
   | 'setSessionModel'
   | 'setSessionModelSelection'
   | 'renameSession'

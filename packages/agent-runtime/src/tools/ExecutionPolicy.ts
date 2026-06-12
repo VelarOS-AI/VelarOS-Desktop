@@ -84,6 +84,7 @@ interface ToolExecutionPolicyRegistry {
 interface ToolExecutionPolicyCodingSession {
   recordToolResult(toolName: string, output: unknown): void
   recordToolCallResult?: (toolName: string, args: Record<string, unknown>, output: unknown) => void
+  recordInvisibleToolCall?: (toolName: string) => void
   recordToolCallFailure: (
     toolName: string,
     args: Record<string, unknown>,
@@ -261,10 +262,13 @@ class ToolExecutionPolicy {
   /** 准备执行工具；返回 allowed=false 时 ToolExecutor 会把 error 作为 tool result。 */
   public prepareExecution(request: ToolExecutionRequest): ToolExecutionDecision {
     const tool = this.toolRegistry.get(request.toolName)
-    if (!tool) return {
+    if (!tool) {
+      request.baseContext.codingSession.recordInvisibleToolCall?.(request.toolName)
+      return {
         allowed: false,
         error: `No such tool: ${request.toolName}`,
       }
+    }
 
     const toolContext = this.createToolContext(
       request.baseContext,
@@ -300,10 +304,13 @@ class ToolExecutionPolicy {
       [request.toolName],
       request.availabilityScope ?? 'enabled'
     )
-    if (!available.some((entry) => entry.name === request.toolName)) return {
+    if (!available.some((entry) => entry.name === request.toolName)) {
+      toolContext.codingSession.recordInvisibleToolCall?.(request.toolName)
+      return {
         allowed: false,
         error: `Tool is not available in the current context: ${request.toolName}`,
       }
+    }
 
     const normalizedForPolicy = this.validateAndNormalizeToolInput({
       tool,
@@ -593,8 +600,7 @@ class ToolExecutionPolicy {
 
     const categoryLabel = ToolCategoryDefinitions[categoryId]?.label ?? categoryId
     const execution = input.toolContext.execution
-    if (!execution) {
-      return {
+    if (!execution) return {
         approved: false,
         skipped: true,
         changed: false,
@@ -602,7 +608,6 @@ class ToolExecutionPolicy {
         toolName: input.toolName,
         message: `当前运行上下文不支持会话级工具类别授权，已跳过 ${categoryLabel} 工具。`,
       }
-    }
 
     // awaitConfirmationDecision 不会在拒绝时自动终止执行，模型可以拿到拒绝原因继续处理。
     const decision = await execution.awaitConfirmationDecision(

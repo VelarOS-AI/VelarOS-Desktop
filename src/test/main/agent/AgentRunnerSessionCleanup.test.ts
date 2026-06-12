@@ -24,6 +24,7 @@ Reflect.set(globalThis, 'Log', {
 })
 
 const { AgentRunner } = await import('../../../main/agent/AgentRunner')
+const { AgentSurfaceRegistry } = await import('../../../main/agent/AgentSurfaceProfile')
 const { WorkspaceRootService } = await import('../../../main/workspace/domain/Roots')
 
 const RootDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
@@ -122,21 +123,135 @@ test('AgentRunner clears loop session cache and deletes stale approval registry 
     } as any
   )
   const approvalRegistry = (runner as any).sessionApprovalRegistry as Map<string, Set<string>>
-  approvalRegistry.set('memory-manager:session-cleanup', new Set(['office']))
+  const approvalRegistryKey = 'memory-manager:session-cleanup:branch:unknown:head'
+  approvalRegistry.set(approvalRegistryKey, new Set(['office']))
 
   const messages: ModelMessage[] = [{ role: 'user', content: '整理这条记忆' }]
-  await runner.streamSoloWorker(messages, {
-    sessionId,
-    windowId: 1,
-    agentSurfaceId: 'memory-manager',
-    execution: { executionId: 'execution-cleanup' } as any,
-  } as any, {
-    emitState: () => undefined,
-    emitRuntime: () => undefined,
-  } as any)
+  await runner.streamSoloWorker(
+    messages,
+    {
+      sessionId,
+      windowId: 1,
+      agentSurfaceId: 'memory-manager',
+      execution: { executionId: 'execution-cleanup' } as any,
+    } as any,
+    {
+      emitState: () => undefined,
+      emitRuntime: () => undefined,
+    } as any
+  )
 
   assert.deepEqual(clearSessions, [sessionId])
-  assert.equal(approvalRegistry.has('memory-manager:session-cleanup'), false)
+  assert.equal(approvalRegistry.has(approvalRegistryKey), false)
+})
+
+test('AgentRunner consumes the pre-resolved surface profile before entering the loop', async () => {
+  const sessionId = 'session-resolved-surface'
+  const workspaceRootService = new WorkspaceRootService()
+  let executeArgs: any = null
+  const runner = new AgentRunner(
+    {
+      runtimeHelper: {},
+      contextHelper: {
+        buildToolContext: (args: any) => ({
+          abortSignal: args.abortController.signal,
+          sessionId: args.config.sessionId,
+          codingSession: args.codingSession,
+          hasWorkspaceRoot: () => false,
+          isBrowserModeActive: () => false,
+          listTools: () => [],
+          listToolCategories: () => [],
+          getEnabledToolCategories: () => [],
+          getCurrentVisibleToolNames: () => [],
+          setCurrentVisibleToolNames: () => undefined,
+          getCurrentVisibleToolSurfaceProfile: () => null,
+          setCurrentVisibleToolSurfaceProfiles: () => undefined,
+          query: async () => '',
+        }),
+      },
+      codingContextCoordinator: {
+        collectSignals: async () => null,
+      },
+      primaryAgentStreamLoop: {
+        execute: async (args: any) => {
+          executeArgs = args
+          return { status: 'completed' }
+        },
+        clearSession: () => undefined,
+      },
+      queryLoop: { execute: async () => '' },
+      primaryAgentProfile: {
+        resolve: () => ({
+          id: 'solo-agent',
+          label: 'Solo',
+          description: '',
+          nextAllowedRoles: [],
+          allowedTools: [],
+          enabledToolCategories: [],
+        }),
+      },
+      subAgentDispatcher: {
+        dispatch: async () => '',
+        clearExecution: () => undefined,
+      },
+    } as any,
+    {
+      memoryDomainService: {},
+      knowledgeDomainService: {},
+      devWorkbenchDomainService: {},
+      systemDomainService: {},
+      workspaceRootService,
+      workspaceDomainService: {},
+      workspaceKernelRegistry: {},
+      workspaceSandboxService: {
+        createSandbox: async () => {
+          throw new Error('workspace sandbox should not be created')
+        },
+        cleanupSandbox: async () => undefined,
+      },
+      workspaceWritebackCoordinator: {
+        writeBack: async () => ({ status: 'applied', changedPaths: [], conflicts: [] }),
+      },
+    } as any,
+    {
+      browserRuntime: {},
+      configService: {
+        systemConfig: {
+          thinkingDepth: 'balanced',
+          disabledToolNames: [],
+        },
+        chatConfig: {},
+      },
+      toolRegistry: { names: [] },
+      chatStateStore: {
+        loadSessionContextSnapshot: async () => ({
+          contextView: null,
+          evidenceLedger: [],
+        }),
+      },
+    } as any
+  )
+
+  const messages: ModelMessage[] = [{ role: 'user', content: 'hello' }]
+  await runner.streamSoloWorker(
+    messages,
+    {
+      sessionId,
+      windowId: 1,
+      agentSurfaceId: 'memory-manager',
+      developerContext: 'memory-manager',
+      surfaceProfile: AgentSurfaceRegistry.resolve({ agentSurfaceId: 'chat' }),
+      execution: { executionId: 'execution-resolved-surface' } as any,
+    } as any,
+    {
+      emitState: () => undefined,
+      emitRuntime: () => undefined,
+    } as any
+  )
+
+  assert.ok(executeArgs)
+  assert.equal(executeArgs.config.agentSurfaceId, 'chat')
+  assert.equal('surfaceProfile' in executeArgs.config, false)
 })
 
 test('AgentRunner passes runtime browser prompt feature into SoloLoop config', async () => {
@@ -230,15 +345,19 @@ test('AgentRunner passes runtime browser prompt feature into SoloLoop config', a
   )
 
   const messages: ModelMessage[] = [{ role: 'user', content: '操作当前网页' }]
-  await runner.streamSoloWorker(messages, {
-    sessionId,
-    windowId: 1,
-    promptFeatures: [],
-    execution: { executionId: 'execution-runtime-features' } as any,
-  } as any, {
-    emitState: () => undefined,
-    emitRuntime: () => undefined,
-  } as any)
+  await runner.streamSoloWorker(
+    messages,
+    {
+      sessionId,
+      windowId: 1,
+      promptFeatures: [],
+      execution: { executionId: 'execution-runtime-features' } as any,
+    } as any,
+    {
+      emitState: () => undefined,
+      emitRuntime: () => undefined,
+    } as any
+  )
 
   assert.ok(executeArgs)
   assert.deepEqual(executeArgs.config.promptFeatures, ['browser'])
@@ -343,14 +462,18 @@ test('AgentRunner passes coding signal refresher into SoloLoop for project execu
   )
 
   const messages: ModelMessage[] = [{ role: 'user', content: '修改项目代码' }]
-  await runner.streamSoloWorker(messages, {
-    sessionId,
-    windowId: 1,
-    execution: { executionId: 'execution-coding-signal-refresh' } as any,
-  } as any, {
-    emitState: () => undefined,
-    emitRuntime: () => undefined,
-  } as any)
+  await runner.streamSoloWorker(
+    messages,
+    {
+      sessionId,
+      windowId: 1,
+      execution: { executionId: 'execution-coding-signal-refresh' } as any,
+    } as any,
+    {
+      emitState: () => undefined,
+      emitRuntime: () => undefined,
+    } as any
+  )
 
   assert.ok(executeArgs)
   assert.equal(collectedHistories.length, 2)

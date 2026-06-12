@@ -5,6 +5,9 @@
  * area: main
  */
 import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { test } from 'bun:test'
 
@@ -13,6 +16,8 @@ import {
   PromptRegistry,
   type RuntimePromptSnapshot,
 } from '@velaros/agent-runtime'
+
+const RootDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../..')
 
 function createToolSummary(name: string): { name: string; description: string } {
   return {
@@ -39,30 +44,27 @@ function createToolCategorySummary(
 
 const defaultGeneralToolCategory = createToolCategorySummary('general', '通用能力', [
   'tool_map',
+  'tool_replace',
   'tool_reflect',
   'show_user_action_cards',
   'switch_run_profile',
   'list_active_directives',
   'upsert_active_directive',
   'archive_active_directive',
-  'search_conversation_history',
-  'read_evidence',
-  'read_tool_payload',
-  'search_terminal_output',
-  'retrieve_chat_context',
+  'recall_context',
 ])
 
 const workspaceToolCategories = [
   createToolCategorySummary('workspace-inspect', '工作区检索', [
-    'velaros_workspace_status',
-    'velaros_workspace_list_files',
-    'velaros_workspace_search',
-    'velaros_workspace_read',
+    'ws_status',
+    'ws_list_files',
+    'ws_search',
+    'ws_read',
   ]),
   createToolCategorySummary('workspace-edit', '工作区修改', [
-    'velaros_workspace_prepare_edit',
-    'velaros_workspace_diff',
-    'velaros_workspace_apply_edit',
+    'ws_prepare_edit',
+    'ws_diff',
+    'ws_apply_edit',
   ]),
 ]
 
@@ -77,6 +79,7 @@ function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): Runtime
     browserModeActive: false,
     browserUrl: null,
     browserWorkspaceRoot: null,
+    browserUserActivitySummary: null,
     browserIntentHint: null,
     browserAssetSummary: null,
     activeWorkspaceRoot: null,
@@ -127,9 +130,28 @@ function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): Runtime
     devEnvironmentContext: null,
     workspaceFilesystemTouchHint: null,
     workspaceActiveEditorHint: null,
+    workspaceCollaborationHint: null,
     ...overrides,
   }
 }
+
+test('prompt runtime segments live behind a split module boundary', () => {
+  const wrapperPath = resolve(RootDir, 'packages/agent-runtime/src/prompts/segments/index.ts')
+  const runtimePath = resolve(RootDir, 'packages/agent-runtime/src/prompts/segments/runtime.ts')
+  const browserPath = resolve(RootDir, 'packages/agent-runtime/src/prompts/segments/browser.ts')
+  const workspacePath = resolve(RootDir, 'packages/agent-runtime/src/prompts/segments/workspace.ts')
+  const memoryPath = resolve(RootDir, 'packages/agent-runtime/src/prompts/segments/memory.ts')
+  const taskPath = resolve(RootDir, 'packages/agent-runtime/src/prompts/segments/task.ts')
+
+  assert.equal(existsSync(wrapperPath), true)
+  assert.equal(existsSync(runtimePath), true)
+  assert.equal(existsSync(browserPath), true)
+  assert.equal(existsSync(workspacePath), true)
+  assert.equal(existsSync(memoryPath), true)
+  assert.equal(existsSync(taskPath), true)
+  assert.equal(readFileSync(wrapperPath, 'utf8').split('\n').length <= 40, true)
+  assert.equal(readFileSync(runtimePath, 'utf8').split('\n').length <= 700, true)
+})
 
 test('createRuntimePromptSegments injects P0 tool quality guidance only in dev console', () => {
   const chatRegistry = new PromptRegistry(createRuntimePromptSegments(createSnapshot()))
@@ -219,7 +241,7 @@ test('createRuntimePromptSegments injects session active directives as high-prio
   assert.match(segment.text, /Session 活跃约束/)
   assert.match(segment.text, /禁止开分支/)
   assert.match(segment.text, /不要在本 session 开新分支/)
-  assert.match(segment.text, /archive_active_directive/)
+  assert.match(segment.text, /constraints/)
 })
 
 test('createRuntimePromptSegments keeps session active directives under tight prompt budgets', () => {
@@ -253,16 +275,17 @@ test('createRuntimePromptSegments keeps session active directives under tight pr
   assert.equal(segment.priority < 1000, true)
 })
 
-test('createRuntimePromptSegments injects active directive lifecycle guidance before directives exist', () => {
+test('createRuntimePromptSegments injects task constraint lifecycle guidance before directives exist', () => {
   const registry = new PromptRegistry(createRuntimePromptSegments(createSnapshot()))
   const segment = registry
     .compose()
     .dynamicParts.find((part) => part.id === 'runtime.session-active-directive-tools')
 
   assert.ok(segment)
-  assert.match(segment.text, /upsert_active_directive/)
-  assert.match(segment.text, /archive_active_directive/)
-  assert.match(segment.text, /list_active_directives/)
+  assert.match(segment.text, /constraints/)
+  assert.match(segment.text, /create_goal/)
+  assert.match(segment.text, /update_goal/)
+  assert.doesNotMatch(segment.text, /upsert_active_directive|archive_active_directive|list_active_directives/)
   assert.match(segment.text, /禁止/)
   assert.match(segment.text, /不要再/)
   assert.match(segment.text, /取消/)
@@ -277,6 +300,9 @@ test('createRuntimePromptSegments injects goal mode completion guidance when ena
 
   assert.ok(segment)
   assert.match(segment.text, /目标模式/)
+  assert.match(segment.text, /create_goal/)
+  assert.match(segment.text, /get_goal/)
+  assert.match(segment.text, /update_goal/)
   assert.match(segment.text, /不要因为时间或步数预算提前收尾/)
   assert.match(segment.text, /目标已完成/)
   assert.match(segment.text, /明确阻塞/)
@@ -315,9 +341,10 @@ test('createRuntimePromptSegments only injects plan maintenance after explicit p
     .dynamicParts.find((part) => part.id === 'runtime.plan-maintenance')
 
   assert.ok(withPlanSegment)
-  assert.match(withPlanSegment.text, /计划能力/)
-  assert.match(withPlanSegment.text, /只有状态实质变化才更新/)
-  assert.doesNotMatch(withPlanSegment.text, /不要只为了更新计划单独占一轮/)
+  assert.match(withPlanSegment.text, /steps/)
+  assert.match(withPlanSegment.text, /等待用户确认/)
+  assert.match(withPlanSegment.text, /用户确认后/)
+  assert.doesNotMatch(withPlanSegment.text, /能同批/)
 })
 
 test('createRuntimePromptSegments injects dynamic tool capability map', () => {
@@ -329,9 +356,10 @@ test('createRuntimePromptSegments injects dynamic tool capability map', () => {
 
   assert.ok(capabilityMap)
   assert.match(capabilityMap.text, /Agent 工具执行链路/)
-  assert.match(capabilityMap.text, /tool_batch/)
   assert.match(capabilityMap.text, /tool_map/)
-  assert.match(capabilityMap.text, /tool_request/)
+  assert.match(capabilityMap.text, /tool_replace/)
+  assert.doesNotMatch(capabilityMap.text, /tool_request/)
+  assert.doesNotMatch(capabilityMap.text, /tool_batch/)
   assert.doesNotMatch(capabilityMap.text, /tool_reflect/)
   assert.match(capabilityMap.text, /\[动态检索句柄]/)
   assert.match(capabilityMap.text, /风险审批/)
@@ -361,7 +389,7 @@ test('createRuntimePromptSegments injects a system-wide progressive tool protoco
           defaultGeneralToolCategory,
           ...workspaceToolCategories,
           createToolCategorySummary('workspace-execute', '工作区执行', [
-            'velaros_workspace_run_command',
+            'ws_run_command',
             'run_verification_plan',
           ]),
           createToolCategorySummary('browser', '浏览器', [
@@ -390,18 +418,22 @@ test('createRuntimePromptSegments injects a system-wide progressive tool protoco
   )
   assert.match(capabilityMap.text, /复杂工具/)
   assert.match(capabilityMap.text, /schema\/description/)
-  assert.match(capabilityMap.text, /tool_batch/)
-  assert.match(capabilityMap.text, /domainIds\/toolOsStates/)
+  assert.match(capabilityMap.text, /tool_map/)
+  assert.match(capabilityMap.text, /tool_replace/)
+  assert.doesNotMatch(capabilityMap.text, /tool_batch/)
+  assert.doesNotMatch(capabilityMap.text, /tool_request/)
   assert.doesNotMatch(capabilityMap.text, /availability:"all"/)
   assert.match(capabilityMap.text, /toolOsState/)
   assert.match(capabilityMap.text, /resident 可直接调用/)
   assert.match(capabilityMap.text, /needs_setup 先处理 activation\.dependencies/)
-  assert.match(capabilityMap.text, /tool_request/)
-  assert.match(capabilityMap.text, /下一轮发放真实 schema/)
-  assert.doesNotMatch(capabilityMap.text, /tool_read\(ids:\["tool:<name>"\], detail:"schema_preview"\)/)
+  assert.match(capabilityMap.text, /下一轮再调用真实 schema/)
+  assert.doesNotMatch(
+    capabilityMap.text,
+    /tool_read\(ids:\["tool:<name>"\], detail:"schema_preview"\)/
+  )
   assert.match(capabilityMap.text, /只使用当前真实暴露的工具，不要猜工具名/)
-  assert.doesNotMatch(capabilityMap.text, /velaros_workspace_list_files/)
-  assert.doesNotMatch(capabilityMap.text, /velaros_workspace_read[\s\S]*文件正文/)
+  assert.doesNotMatch(capabilityMap.text, /ws_list_files/)
+  assert.doesNotMatch(capabilityMap.text, /ws_read[\s\S]*文件正文/)
   assert.doesNotMatch(capabilityMap.text, /工作区写改/)
   assert.match(capabilityMap.text, /truncated|has_more|next_cursor/)
   assert.match(capabilityMap.text, /browser/)
@@ -418,7 +450,7 @@ test('createRuntimePromptSegments keeps workspace tool protocol in its own segme
           defaultGeneralToolCategory,
           ...workspaceToolCategories,
           createToolCategorySummary('workspace-execute', '工作区执行', [
-            'velaros_workspace_run_command',
+            'ws_run_command',
             'run_verification_plan',
           ]),
         ],
@@ -432,10 +464,10 @@ test('createRuntimePromptSegments keeps workspace tool protocol in its own segme
 
   assert.ok(workspaceProtocol)
   assert.match(workspaceProtocol.text, /Workspace 工具协议/)
-  assert.match(workspaceProtocol.text, /velaros_workspace_list_files[\s\S]*maxDepth/)
-  assert.match(workspaceProtocol.text, /velaros_workspace_list_files[\s\S]*limit[\s\S]*必传/)
+  assert.match(workspaceProtocol.text, /ws_list_files[\s\S]*maxDepth/)
+  assert.match(workspaceProtocol.text, /ws_list_files[\s\S]*limit[\s\S]*必传/)
   assert.match(workspaceProtocol.text, /maxDepth[\s\S]*不是 depth/)
-  assert.match(workspaceProtocol.text, /velaros_workspace_read[\s\S]*文件正文/)
+  assert.match(workspaceProtocol.text, /ws_read[\s\S]*文件正文/)
   assert.match(workspaceProtocol.text, /range:\{startLine,endLine\}/)
   assert.match(workspaceProtocol.text, /不支持 ranges/)
   assert.match(workspaceProtocol.text, /工作区写改/)
@@ -485,6 +517,41 @@ test('createRuntimePromptSegments keeps tiny budget free of tool workflow manual
   assert.equal(session.text, '输出语言：简体中文。')
 })
 
+test('createRuntimePromptSegments keeps dynamic prompt segments within character budgets', () => {
+  const snapshots = [
+    createSnapshot(),
+    createSnapshot({ goalMode: true, userRequestedPlan: true }),
+    createSnapshot({
+      activeWorkspaceRoot: '/tmp/project',
+      activeWorkspaceRootSource: 'project',
+      visibleRoots: ['/tmp/project'],
+      modifiedCount: 3,
+      verificationStatus: '待验证',
+      toolCategories: ['general', 'workspace-inspect', 'workspace-edit', 'memory', 'knowledge'],
+      toolCapabilityCategories: [
+        defaultGeneralToolCategory,
+        ...workspaceToolCategories,
+        createToolCategorySummary('memory', '记忆', ['search_memories', 'save_memory']),
+        createToolCategorySummary('knowledge', '知识', ['search_knowledge']),
+      ],
+    }),
+  ]
+
+  for (const snapshot of snapshots) {
+    const composition = new PromptRegistry(createRuntimePromptSegments(snapshot)).compose()
+    const totalChars = composition.dynamicParts.reduce(
+      (total, part) => total + (part.text?.length ?? 0),
+      0
+    )
+
+    assert.ok(totalChars <= 9_000, `dynamic prompt total should stay <=9000, got ${totalChars}`)
+    for (const part of composition.dynamicParts) {
+      const length = part.text?.length ?? 0
+      assert.ok(length <= 1_800, `${part.id} should stay <=1800 chars, got ${length}`)
+    }
+  }
+})
+
 test('createRuntimePromptSegments injects selected capability labels from composer menu', () => {
   const registry = new PromptRegistry(
     createRuntimePromptSegments(
@@ -502,8 +569,10 @@ test('createRuntimePromptSegments injects selected capability labels from compos
   assert.match(capabilityHints.text, /Office/)
   assert.match(capabilityHints.text, /Browser Use/)
   assert.match(capabilityHints.text, /Widget/)
-  assert.match(capabilityHints.text, /tool_batch/)
   assert.match(capabilityHints.text, /tool_map/)
+  assert.match(capabilityHints.text, /tool_replace/)
+  assert.doesNotMatch(capabilityHints.text, /tool_request/)
+  assert.doesNotMatch(capabilityHints.text, /tool_batch/)
   assert.doesNotMatch(capabilityHints.text, /create_word_document/)
 })
 
@@ -658,8 +727,10 @@ test('createRuntimePromptSegments uses runtime map for granular capability tools
     .dynamicParts.find((part) => part.id === 'runtime.tool-capability-map')
 
   assert.ok(capabilityMap)
-  assert.match(capabilityMap.text, /tool_batch/)
   assert.match(capabilityMap.text, /tool_map/)
+  assert.match(capabilityMap.text, /tool_replace/)
+  assert.doesNotMatch(capabilityMap.text, /tool_request/)
+  assert.doesNotMatch(capabilityMap.text, /tool_batch/)
   assert.match(capabilityMap.text, /工具 schema/)
   assert.doesNotMatch(capabilityMap.text, /create_word_document/)
 })

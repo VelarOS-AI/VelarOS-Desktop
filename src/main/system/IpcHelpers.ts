@@ -1,14 +1,13 @@
 import { app, BrowserWindow, dialog, type IpcMainInvokeEvent,shell } from 'electron'
 
-import { TimerScope } from '@velaros/core/utils/TimerScope'
-import { readStringScalar } from '@velaros/core/utils/unknownJsonRecord'
-
 import { AppError } from '@velaros/core/error'
 import type {
   SystemBrowserScreenshotRequest,
   SystemRelaunchAppRequest,
   SystemWindowScreenshotResult,
 } from '@velaros/core/types'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
+import { readStringScalar } from '@velaros/core/utils/unknownJsonRecord'
 
 import { env } from '../EnvSchema'
 

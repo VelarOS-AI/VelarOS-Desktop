@@ -1,9 +1,9 @@
 import { memo, type ReactElement } from 'react'
 import { CheckIcon, FolderOpenIcon, SpinnerGapIcon, XIcon } from '@phosphor-icons/react'
 
-import { ActionCardIconButton, InteractionSuggestionCard } from '@components/business/chat'
-
 import { type ContentBlock } from '@velaros/core/types'
+
+import { ActionCardIconButton, InteractionSuggestionCard } from '@components/business/chat'
 import { useWorkspaceSwitchSuggestionViewModel } from '@hooks/chat/messages/useWorkspaceSwitchSuggestionViewModel'
 import { useI18n } from '@/i18n'
 

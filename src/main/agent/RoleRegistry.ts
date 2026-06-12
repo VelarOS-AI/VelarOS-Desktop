@@ -1,6 +1,5 @@
 import type { AgentRoleDefinition } from '@velaros/agent-runtime'
 import { BuiltInPromptCatalog } from '@velaros/agent-runtime'
-
 import { BuiltInRoleRouteGraph } from '@velaros/core/constants/agentRoles'
 import type { AgentRoleId, ToolCategoryId } from '@velaros/core/types'
 
@@ -62,7 +61,7 @@ class AgentRoleRegistry {
             include: [
               ...conversationTools,
               ...contextTools,
-              'global_search',
+              'grep',
               'workspace_roots',
             ],
           }),
@@ -87,7 +86,7 @@ class AgentRoleRegistry {
           builtIn: true,
           toolNames: buildRoleToolNames({
             categories: ['browser', 'memory', 'knowledge', 'office', 'system-control'],
-            include: [...conversationTools, 'global_search', 'workspace_roots'],
+            include: [...conversationTools, 'workspace_roots'],
           }),
           workspacePolicy: 'ignore',
           workflowTypes: ['system-task'],
@@ -113,8 +112,8 @@ class AgentRoleRegistry {
             include: [
               ...conversationTools,
               'get_system_overview',
-              'global_search',
-              'refresh_shell_environment',
+              'grep',
+              'bash',
               'workspace_roots',
             ],
           }),
@@ -139,7 +138,7 @@ class AgentRoleRegistry {
           builtIn: true,
           toolNames: buildRoleToolNames({
             categories: ['browser', 'memory', 'knowledge'],
-            include: [...conversationTools, 'global_search'],
+            include: [...conversationTools, 'grep'],
           }),
           workspacePolicy: 'ignore',
           workflowTypes: ['system-task'],
@@ -171,8 +170,8 @@ class AgentRoleRegistry {
             ],
             include: [
               ...conversationTools,
-              'global_search',
-              'refresh_shell_environment',
+              'grep',
+              'bash',
               'workspace_roots',
             ],
           }),

@@ -1,9 +1,3 @@
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
-import { Text } from '@velaros/ui/primitives/display/Text'
-import { Flex } from '@velaros/ui/primitives/layout/Flex'
-import { Stack } from '@velaros/ui/primitives/layout/Stack'
-import { CompactToolRow } from '@velaros/ui/product/layout/CompactToolRow'
-import { ToolDisclosureCard } from '@velaros/ui/product/layout/ToolDisclosureCard'
 import React, { memo, useMemo } from 'react'
 import {
   FileMagnifyingGlassIcon,
@@ -13,6 +7,13 @@ import {
 } from '@phosphor-icons/react'
 
 import type { ToolCallBlock } from '@velaros/core/types'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Flex } from '@velaros/ui/primitives/layout/Flex'
+import { Stack } from '@velaros/ui/primitives/layout/Stack'
+import { CompactToolRow } from '@velaros/ui/product/layout/CompactToolRow'
+import { ToolDisclosureCard } from '@velaros/ui/product/layout/ToolDisclosureCard'
+
 import { useBatchEditPreviews } from '@hooks/chat/toolRender/useBatchEditPreviews'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { getToolDisplayName, getToolStatusLabel } from '@utils/tool/toolCallSummary.utils'

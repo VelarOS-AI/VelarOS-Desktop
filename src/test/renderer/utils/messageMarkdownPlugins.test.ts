@@ -79,8 +79,8 @@ test('renderer markdown guards currency dollars without disabling inline formula
     '未闭合 \\$P(T > t) 和已转义 \\$100 保持字面量。'
   )
   assert.equal(
-    prepareText?.('代码 `$100` 保持。\n```ts\nconst price = \"$250\"\n```\n正文 $999。'),
-    '代码 `$100` 保持。\n```ts\nconst price = \"$250\"\n```\n正文 \\$999。'
+    prepareText?.('代码 `$100` 保持。\n```ts\nconst price = "$250"\n```\n正文 $999。'),
+    '代码 `$100` 保持。\n```ts\nconst price = "$250"\n```\n正文 \\$999。'
   )
   assert.equal(
     prepareText?.('块公式保持：\n$$\nW = \\lambda / \\mu\n$$'),

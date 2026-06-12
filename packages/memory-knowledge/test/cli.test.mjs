@@ -18,13 +18,14 @@ test('memory knowledge cli lists tools', async () => {
   assert.equal(result.exitCode, 0)
   const parsed = JSON.parse(result.text)
   assert.equal(parsed.kind, 'velaros.cli.memory.tools.list')
-  assert.ok(parsed.result.tools.some((tool) => tool.name === 'get_user_profile'))
+  assert.ok(parsed.result.tools.some((tool) => tool.name === 'search_memories'))
+  assert.equal(parsed.result.tools.some((tool) => tool.name === 'get_user_profile'), false)
 })
 
 test('memory knowledge cli reports host capability requirements', async () => {
   const { runMemoryKnowledgeCli } = await import(cliPath.href)
 
-  const result = await runMemoryKnowledgeCli(['tools', 'call', 'get_user_profile'])
+  const result = await runMemoryKnowledgeCli(['tools', 'call', 'search_memories'])
 
   assert.equal(result.exitCode, 1)
   assert.equal(JSON.parse(result.text).error.code, 'HOST_CAPABILITY_REQUIRED')

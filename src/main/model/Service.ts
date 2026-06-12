@@ -1,24 +1,23 @@
 import {
-  OllamaProviderId,
-  resolveOllamaContextWindow,
-  resolveOllamaVisibleChatModels,
-} from '@velaros/core/constants/localModelEnv'
-import { TimerScope } from '@velaros/core/utils/TimerScope'
-import { airJellyGatewayClient, modelAdapterRegistry } from '@velaros/model-runtime'
-
-import {
   getModelProviderManifest,
   getVisibleProviderModels,
   type ModelProviderValidationKind,
   resolveChatBaseURL,
   resolveModelContextWindow,
 } from '@velaros/core/constants/chat'
+import {
+  OllamaProviderId,
+  resolveOllamaContextWindow,
+  resolveOllamaVisibleChatModels,
+} from '@velaros/core/constants/localModelEnv'
 import { AirJellyAutoModelId, getAirJellyModelLabel } from '@velaros/core/constants/modelCatalog'
 import type {
   ChatProviderId,
   ProviderModelCatalog,
   ValidateProviderRuntimeRequest,
 } from '@velaros/core/types'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
+import { airJellyGatewayClient, modelAdapterRegistry } from '@velaros/model-runtime'
 
 interface ModelServiceOptions {
   providerValidationTimeoutMs?: number
@@ -89,9 +88,7 @@ class ModelService {
     })
 
     if (manifest.validationKind === 'custom-adapter-source') {
-      if ((request.adapter?.source ?? '').isBlank) {
-        return { ok: false, message: '请先上传 Custom Adapter JS 文件。' }
-      }
+      if ((request.adapter?.source ?? '').isBlank) return { ok: false, message: '请先上传 Custom Adapter JS 文件。' }
 
       try {
         const factory = modelAdapterRegistry.createLanguageModelFactory({
@@ -137,12 +134,10 @@ class ModelService {
         }
       )
     } catch (error) {
-      if (this.isTimeoutOrAbortError(error)) {
-        return {
+      if (this.isTimeoutOrAbortError(error)) return {
           ok: false,
           message: `${getModelProviderManifest(request.provider).label} 校验请求超时`,
         }
-      }
 
       throw error
     } finally {

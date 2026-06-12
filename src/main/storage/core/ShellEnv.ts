@@ -1,9 +1,8 @@
 import { spawn } from 'node:child_process'
 
-import { TimerScope } from '@velaros/core/utils/TimerScope'
-
 import { AppError } from '@velaros/core/error'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
 
 import { Singleton } from './Singleton'
 

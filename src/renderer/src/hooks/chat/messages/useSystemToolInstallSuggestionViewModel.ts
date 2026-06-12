@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type { ContentBlock } from '@velaros/core/types'
+
 import { useLatest, useLockFn } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { rendererIpc } from '@/ipc'

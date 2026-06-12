@@ -1,3 +1,5 @@
+import { AppError } from '@velaros/core/error'
+import type { Logger } from '@velaros/core/logger'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 import type {
   ApplyResult,
@@ -18,12 +20,9 @@ import { treeSitterPlugin } from '@velaros/workspace/plugins/tree-sitter'
 import type { VelarosWorkspaceBridge } from '@velaros/workspace/velaros'
 import { installApprovalProvider } from '@velaros/workspace/velaros'
 
-import { AppError } from '@velaros/core/error'
-import type { Logger } from '@velaros/core/logger'
-
 import type { CodeIntelligenceService } from '../../codeIntelligence/Service'
-import type { CommandRunner } from '../storage/commands/Runner'
 import type { WorkspacePaths } from '../Paths'
+import type { CommandRunner } from '../storage/commands/Runner'
 
 import type { WorkspaceTransactionPreviewCache } from './PreviewCache'
 
@@ -142,7 +141,7 @@ class WorkspaceKernelRegistry {
         typescriptPlugin({ syntaxValidator: true }),
         validationPlugin({
           // 校验仅跑 tsc：对 TS/JS 改动信息量最大；ESLint/Prettier 单次事务成本过高，
-          // 需要时可由智能体显式通过 velaros_workspace_run_command 运行。
+          // 需要时可由智能体显式通过 ws_run_command 运行。
           // tsc 仅作用于 TypeScript/TSX 等扩展，避免在无关变更（Markdown/JSON 等）上浪费。
           tsc: ['ts', 'tsx', 'mts', 'cts'],
         }),

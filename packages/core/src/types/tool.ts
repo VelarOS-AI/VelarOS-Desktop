@@ -1,4 +1,5 @@
 import type { ChatPromptFeatureId } from './agent'
+import type { RunProfileId } from './runProfile'
 
 export type ToolPermission =
   | 'fs:read'
@@ -200,8 +201,6 @@ export type ToolExposureTier =
   | 'specialized'
   | 'experimental'
 
-export type ToolExposureProfileId = 'tiny' | 'compact' | 'balanced' | 'expanded'
-
 export interface ToolExposureProfilePolicy {
   /** false/discoverable 表示该 profile 下不直接暴露给模型，只能通过其它工具发现或切换模式。 */
   expose?: boolean | 'discoverable'
@@ -222,7 +221,7 @@ export interface ToolExposurePolicy {
    */
   alwaysResident?: boolean
   /** 针对某个运行模式的直接暴露/排序覆盖。 */
-  profiles?: Partial<Record<ToolExposureProfileId, ToolExposureProfilePolicy>>
+  profiles?: Partial<Record<RunProfileId, ToolExposureProfilePolicy>>
 }
 
 export type ToolRenderKind =

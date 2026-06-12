@@ -10,13 +10,13 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import type { ChatStreamEvent } from '@velaros/core/types'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 
 import {
   ChatStreamDisplayQueue,
   shouldApplyStreamEventImmediately,
 } from '../../../renderer/src/hooks/chat/runtime/models/chatStreamDisplayQueue'
-import type { ChatStreamEvent } from '@velaros/core/types'
 
 class ManualFrameHost {
   private nextHandle = 1

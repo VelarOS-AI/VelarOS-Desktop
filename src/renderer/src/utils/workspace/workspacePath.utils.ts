@@ -59,9 +59,7 @@ function resolveCompactPathFromRoot(path: string, workspaceRoot?: string): Nulla
   const suffix = readCompactPathSuffix(path)
   const normalizedRoot = workspaceRoot?.trim()
 
-  if (!suffix || !normalizedRoot || !platformCompatibility.isAbsolutePathText(normalizedRoot)) {
-    return null
-  }
+  if (!suffix || !normalizedRoot || !platformCompatibility.isAbsolutePathText(normalizedRoot)) return null
 
   const rootSegments = normalizePathForMatch(normalizedRoot).split('/').filter((value) => !!value)
   const suffixSegments = normalizePathForMatch(suffix).split('/').filter((value) => !!value)

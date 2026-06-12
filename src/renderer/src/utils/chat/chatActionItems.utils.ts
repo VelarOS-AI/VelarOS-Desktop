@@ -1,6 +1,7 @@
-import { isCommandToolName, isFileChangeToolName } from '@shared/constants/toolRendering'
 import type { ChatMessage, ToolCallBlock } from '@velaros/core/types'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
+
+import { isCommandToolName, isFileChangeToolName } from '@shared/constants/toolRendering'
 
 export interface ChatActionItem {
   key: string
@@ -134,6 +135,16 @@ function extractActionItemsFromTool(block: ToolCallBlock): ChatActionItem[] {
       return targetPath
         ? [buildFileActionItem(`application:${targetPath}`, 'opened', targetPath, targetPath)]
         : []
+    }
+    case 'open': {
+      const targetPath =
+        normalizePathCandidate(readObjectValue(result, 'path')) ??
+        normalizePathCandidate(readObjectValue(result, 'targetPath'))
+      if (!targetPath) return []
+
+      const revealed = readObjectValue(result, 'revealed')
+      const action = isTrue(revealed) ? 'revealed' : 'opened'
+      return [buildFileActionItem(`open:${action}:${targetPath}`, action, targetPath, targetPath)]
     }
     default: {
       const genericPath = normalizePathCandidate(readObjectValue(result, 'path'))

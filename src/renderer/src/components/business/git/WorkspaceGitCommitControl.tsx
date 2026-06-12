@@ -1,6 +1,3 @@
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { AnchoredPopover } from '@velaros/ui/primitives/overlays/AnchoredPopover'
 import { type ReactElement } from 'react'
 import {
   ArrowDownIcon,
@@ -10,10 +7,15 @@ import {
   GitCommitIcon,
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils/style/style.utils'
 
 import type { SystemWorkspaceGitActionRequest, SystemWorkspaceGitSummary, WorkspaceGitBranch } from '@velaros/core/types'
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { AnchoredPopover } from '@velaros/ui/primitives/overlays/AnchoredPopover'
+
+import { useGitCommitPanel } from '@hooks/workspace/useGitCommitPanel'
 import { useWorkspaceGitSummaries } from '@hooks/workspace/useWorkspaceGitSummaries'
+import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
 import {
@@ -25,7 +27,6 @@ import {
 } from '../topbar'
 
 import { GitChangeStats } from './GitChangeStats'
-import { useGitCommitPanel } from '@hooks/workspace/useGitCommitPanel'
 import { WorkspaceGitBranchMenu } from './WorkspaceGitBranchMenu'
 import { WorkspaceGitCreateBranchDialog } from './WorkspaceGitCreateBranchDialog'
 

@@ -10,8 +10,9 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { extractChatActionItems } from '../../../renderer/src/utils/chat/chatActionItems.utils'
 import type { ChatMessage, ToolCallBlock } from '@velaros/core/types'
+
+import { extractChatActionItems } from '../../../renderer/src/utils/chat/chatActionItems.utils'
 
 function createMessage(blocks: ToolCallBlock[]): ChatMessage {
   return {
@@ -35,12 +36,12 @@ function createToolBlock(toolName: string, result: unknown, toolCallId = toolNam
 test('extractChatActionItems skips file-change tools handled by the dedicated renderer', () => {
   const items = extractChatActionItems(
     createMessage([
-      createToolBlock('velaros_workspace_apply_edit', {
+      createToolBlock('ws_apply_edit', {
         status: 'applied',
         transactionId: 'tx-1',
         changedFiles: ['/tmp/project/src/main.ts'],
       }),
-      createToolBlock('velaros_workspace_rollback', {
+      createToolBlock('ws_rollback', {
         status: 'rolled_back',
         transactionId: 'tx-1',
         changedFiles: ['/tmp/project/src/main.ts'],
@@ -55,7 +56,7 @@ test('extractChatActionItems skips background command log files', () => {
   const items = extractChatActionItems(
     createMessage([
       createToolBlock(
-        'run_command',
+        'bash',
         {
           backgroundProcess: {
             logPath: '/tmp/project/.velaros/logs/dev.log',
@@ -64,7 +65,7 @@ test('extractChatActionItems skips background command log files', () => {
         'tool-1'
       ),
       createToolBlock(
-        'run_command',
+        'bash',
         {
           backgroundProcess: {
             logPath: '/tmp/project/.velaros/logs/dev2.log',
@@ -97,6 +98,23 @@ test('extractChatActionItems maps path-oriented system tools into file actions',
       ['opened', 'new.ts', '/tmp/project/new.ts'],
       ['revealed', 'new.ts', '/tmp/project/new.ts'],
       ['opened', 'Preview.app', '/Applications/Preview.app'],
+    ]
+  )
+})
+
+test('extractChatActionItems maps unified open tool results into file actions', () => {
+  const items = extractChatActionItems(
+    createMessage([
+      createToolBlock('open', { path: '/tmp/project/report.pdf', revealed: true }),
+      createToolBlock('open', { targetPath: '/tmp/project/note.txt', opened: true }),
+    ])
+  )
+
+  assert.deepEqual(
+    items.map((item) => [item.action, item.title, item.openPath ?? null]),
+    [
+      ['revealed', 'report.pdf', '/tmp/project/report.pdf'],
+      ['opened', 'note.txt', '/tmp/project/note.txt'],
     ]
   )
 })

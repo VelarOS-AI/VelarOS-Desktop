@@ -1,151 +1,58 @@
 import { z } from 'zod'
 
-import { WorkspaceBundleMemberIds } from '@velaros/core/constants/toolSpacePolicy'
 import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 
 import { defineSystemTool } from './Types'
 
-// 工作区 root 入口：负责 list/add/remove/switch 四种动作。
+// 工作区 root 入口：只列出当前会话可见的项目 root。
 const workspaceRoots = defineSystemTool<{
-  action: 'list' | 'add' | 'remove' | 'switch'
-  path?: string
+  action: 'list'
 }>({
   name: 'workspace_roots',
   role: 'control',
-  summary: '查看、加入、移除或切换当前会话的工作空间 root。',
+  summary: '只读列出当前会话可见的项目工作区 root。',
   suitable: [
-    '需要查看当前可切换 root 和 active root 状态。',
-    '需要把工作重心切换到某个项目 root。',
+    '需要查看当前会话绑定或可见的项目 root。',
+    '需要确认 active root 状态后再选择项目工具。',
   ],
-  forbidden: ['不要在没有目标 path 时执行 add、remove 或 switch。'],
+  forbidden: [
+    '不要用它加入、移除或切换项目 root。',
+    '不要把跨项目任务解释为会话内切换；跨项目需要用户切到对应项目会话。',
+  ],
   protocol: [
-    '修改项目文件前先确认目标项目 root；不是当前 active root 时先 add 或 switch。',
-    'add 和 switch 会改变 activeRoot，调用后读取返回值确认。',
+    '修改项目文件前先确认当前 active root 是否就是目标项目。',
+    '如果目标项目不是当前会话绑定项目，只报告需要切换到对应项目会话。',
   ],
   usage: [
-    'action=list 不传 path，只查看 root 列表。',
-    'action=add、remove、switch 必须传 path；path 支持绝对路径或相对于当前工作区的路径。',
+    '只支持 action=list；不传 path。',
+    '返回值只用于判断 roots、activeRoot 和每个 root 的 source。',
   ],
-  examples: [{ action: "list" }, { action: "switch", path: "/Users/mac/project" }],
-  notes: ['list 返回当前 roots、activeRoot 和每个 root 的 source。'],
-  schema: z
-    .object({
-      action: z
-        .enum(['list', 'add', 'remove', 'switch'])
-        .describe(
-          parameterDescription({
-            description: '要执行的工作区 root 动作。',
-            values: [
-              'list：列出 roots；不需要 path。',
-              'add：加入项目 root 并切换过去；必须提供 path。',
-              'remove：移除已加入的项目工作区 root；必须提供 path。',
-              'switch：切换到已授权 root；必须提供 path。',
-            ],
-            usage: ['根据动作选择是否传 path；除 list 外都必须提供 path。'],
-            notes: ['add 和 switch 会影响 active root。'],
-          })
-        ),
-      path: z
-        .string()
-        .optional()
-        .describe(
-          parameterDescription({
-            description: 'add、remove、switch 动作的目标目录路径。',
-            usage: [
-              'action=list 时不要传 path。',
-              'action=add/remove/switch 时传绝对路径，或传相对于当前 active root 的路径。',
-            ],
-            notes: [
-              '路径会先解析成工作区 root；add 到新项目可能触发一次性用户授权。',
-            ],
-          })
-        ),
-    })
-    .superRefine((value, refinementContext) => {
-      if (value.action !== 'list' && !value.path?.trim()) {
-        // 除 list 外，其余动作都必须知道要操作哪个目录。
-        refinementContext.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['path'],
-          message: `${value.action} 动作必须提供 path`,
-        })
-      }
-    }),
+  examples: [{ action: "list" }],
+  notes: ['项目绑定由会话层负责；模型只能读取当前 root 状态，不能改变会话项目。'],
+  schema: z.object({
+    action: z.enum(['list']).describe(
+      parameterDescription({
+        description: '要执行的工作区 root 动作。',
+        values: ['list：列出当前会话可见的项目 root；不需要 path。'],
+        usage: ['始终传 list。'],
+        notes: ['list 不修改 root 列表，也不会改变 active root。'],
+      })
+    ),
+  }),
   permissions: ['workspace:root'],
   capabilities: {
-    effectKind: 'plan',
+    effectKind: 'read',
     readScopes: ['workspace', 'system'],
     workspace: { mutation: 'none' },
-    concurrency: 'unsafe',
+    concurrency: 'safe',
     phaseHints: ['Discovery', 'Synthesis'],
-    reason: 'workspace root listing and switching',
+    reason: 'read-only workspace root listing',
   },
-  execute: async ({ action, path }, ctx) => {
-    const trimmedPath = path?.trim()
-    // add/switch 可能改变后续所有工具的工作目录，必须先走工作区切换授权。
-    const authorization =
-      action === 'add' || action === 'switch'
-        ? await ctx.workspace.prepareWorkspaceSwitch(
-            trimmedPath!,
-            action === 'add'
-              ? '模型需要添加并切换到该工作区以继续当前任务。'
-              : '模型需要切换到该工作区以继续当前任务。',
-            { action }
-          )
-        : null
-
-    if (authorization && !authorization.approved) {
-      // 用户拒绝时不改变 roots，只把当前状态和拒绝信息返回给调用方。
-      return {
-        action,
-        path: toNullable(trimmedPath),
-        approved: false,
-        switched: false,
-        rejectionMessage: authorization.rejectionMessage,
-        message: authorization.message,
-        roots: ctx.system.listWorkspaceRoots(),
-        activeRoot: ctx.system.getOverview().activeWorkspaceRoot,
-      }
-    }
-
-    const autoEnabledWorkspaceCategories =
-      authorization?.approved && ctx.hasWorkspaceRoot?.()
-        ? (ctx.codingSession?.enableToolCategories?.(
-            [...WorkspaceBundleMemberIds],
-            '已进入项目工作区'
-          ) ?? [])
-        : []
-
-    // 实际 roots 变更统一在这里分发；add/switch 的写入由 prepareWorkspaceSwitch 完成。
-    const roots = (() => {
-      switch (action) {
-        case 'list':
-          return ctx.system.listWorkspaceRoots()
-        case 'add':
-          return ctx.system.listWorkspaceRoots()
-        case 'remove':
-          return ctx.system.removeWorkspaceRoot(trimmedPath!)
-        case 'switch':
-          return ctx.system.listWorkspaceRoots()
-      }
-    })()
-
-    // 返回 activeRoot，方便调用方确认后续命令会在哪个项目里执行。
-    return {
+  execute: async ({ action }, ctx) => ({
       action,
-      path: toNullable(trimmedPath),
-      approved: authorization?.approved ?? true,
-      switched: !!authorization?.switched,
-      deferred: !!authorization?.deferred,
-      autoApproved: !!authorization?.autoApproved,
-      authorizationMessage: toNullable(authorization?.message),
-      workspaceSwitchSuggestion: toNullable(authorization?.workspaceSwitchSuggestion),
-      workspaceAutoApprovalNotice: toNullable(authorization?.workspaceAutoApprovalNotice),
-      autoEnabledWorkspaceCategories,
-      roots,
+      roots: ctx.system.listWorkspaceRoots(),
       activeRoot: ctx.system.getOverview().activeWorkspaceRoot,
-    }
-  },
+    }),
 })
 
 // 用系统默认方式打开路径，通常用于把生成的文档/目录交给用户查看。
@@ -156,9 +63,9 @@ const openPath = defineSystemTool<{ path: string }>({
   suitable: [
       '需要把本地文件或目录交给系统默认应用打开给用户查看。',
       '生成文档、图片或导出产物后需要直接展示结果。',
-    ],
+  ],
   forbidden: [
-      '不要用它读取文件内容；读取内容用 atomic_read 或 workspace inspect。',
+      '不要用它读取文件内容；系统路径内容用 read，工作区内容用 ws_read。',
       '不要用它执行命令或打开需要额外安全确认的脚本。',
     ],
   usage: ['传 path 指向要打开的文件或目录。'],

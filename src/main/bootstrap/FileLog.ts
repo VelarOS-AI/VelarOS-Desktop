@@ -1,11 +1,10 @@
 import { appendFile, mkdir } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
-import type { LogLevel, LogRecord, LogTransport } from '@velaros/core/logger'
-import type { BackendLogNotificationEvent } from '@velaros/core/types'
-
 import { BrowserWindow } from 'electron'
 
+import type { LogLevel, LogRecord, LogTransport } from '@velaros/core/logger'
+import type { BackendLogNotificationEvent } from '@velaros/core/types'
 import { IpcChannel } from '@velaros/ipc'
 
 import { typedIpc } from '../ipc/TypedIpc'
@@ -161,8 +160,8 @@ class BackendLogNotificationTransport {
 const backendLogNotificationTransport = new BackendLogNotificationTransport()
 
 export {
-  backendLogNotificationTransport,
   BackendLogNotificationTransport,
-  mainFileLog,
+  backendLogNotificationTransport,
   MainFileLog,
+  mainFileLog,
 }

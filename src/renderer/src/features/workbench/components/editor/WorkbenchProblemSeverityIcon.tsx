@@ -1,5 +1,5 @@
-import { InfoIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { type ReactElement } from 'react'
+import { InfoIcon, WarningCircleIcon } from '@phosphor-icons/react'
 
 export type WorkbenchProblemSeverityIconKind = 'error' | 'warning' | 'spelling' | 'hint'
 

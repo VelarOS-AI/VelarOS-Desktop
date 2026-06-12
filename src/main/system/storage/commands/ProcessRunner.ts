@@ -1,9 +1,8 @@
 import { spawn } from 'node:child_process'
 import { closeSync, openSync } from 'node:fs'
 
-import { TimerScope } from '@velaros/core/utils/TimerScope'
-
 import { AppError } from '@velaros/core/error'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
 
 import type { CommandHelper } from '../../../workspace/storage/commands/Helpers'
 

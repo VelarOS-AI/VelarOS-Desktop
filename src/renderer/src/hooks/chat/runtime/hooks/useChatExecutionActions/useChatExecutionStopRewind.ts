@@ -1,12 +1,15 @@
 import { AppError } from '@velaros/core/error'
 import type { AppLocale, ChatMessage } from '@velaros/core/types'
+
 import { useMemoizedFn } from '@hooks/ahooks'
+import { restoreWorkspaceCheckpoint } from '@hooks/chat/runtime/effects/chatExecutionCheckpointEffects'
 import {
   deleteMemoriesAfterCheckpoint,
   rollbackRemovedMessageFileChanges,
 } from '@hooks/chat/runtime/effects/chatExecutionRewindEffects'
 import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import { readMessage } from '@/i18n'
+import { resolveHistoryMessageRewindFileEffects } from '@/utils/chat/chatBranchControl.utils'
 
 import {
   getActiveSession,
@@ -57,8 +60,19 @@ export function useChatExecutionStopRewind({
       throw new AppError('NOT_FOUND', readMessage(locale, 'chat.rewindMessageNotFound'))
     }
     const rewoundMessage = (toNullable(checkpoint.removedMessages[0]))
+    const hasWorkspaceCheckpoint =
+      isPresent(checkpoint.workspaceCheckpoint) &&
+      !checkpoint.workspaceCheckpoint.workspaceSnapshot.roots.isEmpty
+    const fileEffects = resolveHistoryMessageRewindFileEffects(currentSession, {
+      hasWorkspaceCheckpoint,
+    })
 
-    await rollbackRemovedMessageFileChanges(currentSession.id, checkpoint.removedMessages)
+    if (fileEffects.restoreCheckpoint && checkpoint.workspaceCheckpoint) {
+      await restoreWorkspaceCheckpoint(currentSession.id, checkpoint.workspaceCheckpoint.workspaceSnapshot)
+    }
+    if (fileEffects.rollbackFileChanges) {
+      await rollbackRemovedMessageFileChanges(currentSession.id, checkpoint.removedMessages)
+    }
     await deleteMemoriesAfterCheckpoint(currentSession.id, checkpoint.cutoffTimestamp)
 
     pendingClientRequestRef.current = null

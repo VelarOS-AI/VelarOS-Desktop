@@ -1,5 +1,6 @@
 import { AppError } from '@velaros/core/error'
 import type { AppLocale } from '@velaros/core/types'
+
 import { useMemoizedFn } from '@hooks/ahooks'
 import {
   captureWorkspaceCheckpoint,
@@ -12,6 +13,7 @@ import type {
   ConversationCheckpoint,
 } from '@hooks/chat/runtime/models/chatTypes'
 import { readMessage } from '@/i18n'
+import { resolveHistoryCheckpointTravelOptions } from '@/utils/chat/chatBranchControl.utils'
 
 import { genId, getActiveSession } from '../../../state/session/chatSessionState'
 import type { HeadWorkspaceCapture } from '../../../state/session/chatSessionTimeTravel.pure'
@@ -31,10 +33,6 @@ import type { WithWorkspaceMutationLock } from './workspaceMutationLock'
 export interface CheckpointTravelOptions {
   /** 是否同时还原工作区文件（false 时仅对话时间旅行，不动文件）。默认 false。 */
   restoreFiles?: boolean
-}
-
-function resolveRestoreFiles(options?: CheckpointTravelOptions): boolean {
-  return !!options?.restoreFiles
 }
 
 export interface UseChatExecutionCheckpointTravelParams {
@@ -137,7 +135,10 @@ export function useChatExecutionCheckpointTravel({
       if (!isPresent(target)) {
         throw new AppError('NOT_FOUND', readMessage(locale, 'chat.rewindMessageNotFound'))
       }
-      await applyTravel(target, resolveRestoreFiles(options))
+      await applyTravel(
+        target,
+        resolveHistoryCheckpointTravelOptions(session, options).restoreFiles
+      )
     }
   )
 
@@ -145,7 +146,10 @@ export function useChatExecutionCheckpointTravel({
     const session = getActiveSession(stateRef.current)
     const result = stepBack(session.checkpoints)
     if (!isPresent(result)) return
-    await applyTravel(result.target, resolveRestoreFiles(options))
+    await applyTravel(
+      result.target,
+      resolveHistoryCheckpointTravelOptions(session, options).restoreFiles
+    )
   })
 
   const travelStepForward = useMemoizedFn(
@@ -153,14 +157,20 @@ export function useChatExecutionCheckpointTravel({
       const session = getActiveSession(stateRef.current)
       const result = stepForward(session.checkpoints)
       if (!isPresent(result)) return
-      await applyTravel(result.target, resolveRestoreFiles(options))
+      await applyTravel(
+        result.target,
+        resolveHistoryCheckpointTravelOptions(session, options).restoreFiles
+      )
     }
   )
 
   const travelToHead = useMemoizedFn(async (options?: CheckpointTravelOptions): Promise<void> => {
     const session = getActiveSession(stateRef.current)
     if (!isPresent(session.headSnapshot)) return
-    await applyTravel(null, resolveRestoreFiles(options))
+    await applyTravel(
+      null,
+      resolveHistoryCheckpointTravelOptions(session, options).restoreFiles
+    )
   })
 
   return { travelToCheckpoint, travelStepBack, travelStepForward, travelToHead }

@@ -4,7 +4,6 @@ import { AiSdkModelRequestTransport } from './AiSdkModelRequestTransport'
 import type {
   ModelRequestGenerateText,
   ModelRequestLanguageModel,
-  ModelRequestMessages,
   ModelRequestObjectInput,
   ModelRequestOpenStreamInput,
   ModelRequestStreamText,
@@ -48,14 +47,6 @@ interface TranslateThinkingTextRequest extends TextStreamAuxiliaryRequest {
 interface GenerateGitCommitMessageRequest extends TextStreamAuxiliaryRequest {
   prompt: string
   locale: string
-}
-
-interface ToolAllocatorAdviceRequest {
-  model: ModelRequestLanguageModel
-  system: string
-  messages: ModelRequestMessages
-  abortSignal?: ModelRequestTextInput['abortSignal']
-  maxOutputTokens?: ModelRequestTextInput['maxOutputTokens']
 }
 
 interface ContextSemanticSummaryRequest {
@@ -189,17 +180,6 @@ class ModelRequestService {
     })
   }
 
-  public requestToolAllocatorAdvice(input: ToolAllocatorAdviceRequest): Promise<string> {
-    return this.requestText({
-      endpoint: 'agent.tool-allocator-advisor',
-      model: input.model,
-      system: input.system,
-      messages: input.messages,
-      abortSignal: input.abortSignal,
-      maxOutputTokens: input.maxOutputTokens,
-    })
-  }
-
   public summarizeContextSemantics(input: ContextSemanticSummaryRequest): Promise<string> {
     return this.requestText({
       endpoint: 'agent.context-semantic-summary',
@@ -269,6 +249,7 @@ class ModelRequestService {
           schemaDescription: input.schemaDescription,
         }),
         maxRetries: input.maxRetries,
+        maxOutputTokens: input.maxOutputTokens,
         abortSignal: input.abortSignal,
       },
     })

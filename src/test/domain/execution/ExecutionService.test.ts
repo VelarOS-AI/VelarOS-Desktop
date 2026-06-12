@@ -15,19 +15,18 @@ import type { ModelMessage } from 'ai'
 import { test } from 'bun:test'
 
 import { ExecutionStore, SubAgentGuidanceRelayRegistry } from '@velaros/agent-runtime'
-
-import type { AgentRunner } from '../../../main/agent/AgentRunner'
-import { ExecutionService } from '../../../main/execution/domain/ExecutionService'
-import { ExecutionEventBus } from '../../../main/execution/Events'
-import { storagePathService } from '../../../main/storage/core/PathService'
-import { WorkspaceRootService } from '../../../main/workspace/domain/Roots'
-import { WorkspaceAgentSignalsCoordinator } from '../../../main/workspace/domain/signals'
 import {
   type AgentEvent,
   ChatRuntimeEvents,
   type StreamStatePayload,
   type StreamTurnContextPayload,
 } from '@velaros/core/types'
+
+import { ExecutionService } from '../../../main/execution/domain/ExecutionService'
+import { ExecutionEventBus } from '../../../main/execution/Events'
+import { storagePathService } from '../../../main/storage/core/PathService'
+import { WorkspaceRootService } from '../../../main/workspace/domain/Roots'
+import { WorkspaceAgentSignalsCoordinator } from '../../../main/workspace/domain/signals'
 
 function setTestLogger(): void {
   Reflect.set(globalThis, 'Log', {
@@ -66,7 +65,7 @@ function createTurnContext(): StreamTurnContextPayload {
     skippedPromptSegments: [],
     recalledMemories: [],
     messages: [],
-    allowedTools: ['velaros_workspace_read'],
+    allowedTools: ['ws_read'],
     enabledToolCategories: ['workspace-inspect'],
   }
 }
@@ -92,11 +91,7 @@ test('ExecutionService mirrors structured agent events into the execution ledger
       async () => undefined,
       () => undefined
     )
-    const service = new ExecutionService(
-      {} as AgentRunner,
-      workspaceRootService,
-      workspaceAgentSignals
-    )
+    const service = new ExecutionService(workspaceRootService, workspaceAgentSignals)
     const forwardedEvents: AgentEvent[] = []
 
     const execution = await service.runManagedExecution({
@@ -109,7 +104,7 @@ test('ExecutionService mirrors structured agent events into the execution ledger
         events.emitTurnContext(createTurnContext())
         events.emitToolStart({
           toolCallId: 'tool-1',
-          toolName: 'velaros_workspace_read',
+          toolName: 'ws_read',
           args: { paths: ['src/main/index.ts'], maxChars: 20_000 },
         })
         events.emitToolDone({
@@ -185,12 +180,7 @@ test('ExecutionService uses an injected execution store for managed execution ev
       async () => undefined,
       () => undefined
     )
-    service = new ExecutionService(
-      {} as AgentRunner,
-      workspaceRootService,
-      workspaceAgentSignals,
-      { store }
-    )
+    service = new ExecutionService(workspaceRootService, workspaceAgentSignals, { store })
     const forwardedEvents: AgentEvent[] = []
 
     const execution = await service.runManagedExecution({
@@ -202,7 +192,7 @@ test('ExecutionService uses an injected execution store for managed execution ev
       run: async ({ events }) => {
         events.emitToolStart({
           toolCallId: 'tool-retention',
-          toolName: 'velaros_workspace_read',
+          toolName: 'ws_read',
           args: { paths: ['src/main/index.ts'] },
         })
         events.emitToolDone({
@@ -247,12 +237,7 @@ test('ExecutionService does not duplicate state aborts for runtime abort events'
     () => undefined
   )
   const store = new ExecutionStore({ persist: false })
-  const service = new ExecutionService(
-    {} as AgentRunner,
-    workspaceRootService,
-    workspaceAgentSignals,
-    { store }
-  )
+  const service = new ExecutionService(workspaceRootService, workspaceAgentSignals, { store })
   const forwardedEvents: AgentEvent[] = []
   const stateEvents: StreamStatePayload[] = []
 
@@ -273,9 +258,7 @@ test('ExecutionService does not duplicate state aborts for runtime abort events'
 
     assert.equal(execution.status, 'aborted')
     assert.equal(
-      forwardedEvents.some(
-        (event) => event.type === 'runtime' && event.payload.kind === 'aborted'
-      ),
+      forwardedEvents.some((event) => event.type === 'runtime' && event.payload.kind === 'aborted'),
       true
     )
     assert.deepEqual(
@@ -297,12 +280,10 @@ test('ExecutionService abortSubAgentWorkerForSourceSession only stops the target
   )
   const guidanceRelayRegistry = new SubAgentGuidanceRelayRegistry()
   const store = new ExecutionStore({ persist: false })
-  const service = new ExecutionService(
-    {} as AgentRunner,
-    workspaceRootService,
-    workspaceAgentSignals,
-    { store, guidanceRelayRegistry }
-  )
+  const service = new ExecutionService(workspaceRootService, workspaceAgentSignals, {
+    store,
+    guidanceRelayRegistry,
+  })
   let runStarted!: () => void
   let capturedExecutionId: Nullable<string> = null
   const runReady = new Promise<void>((resolve) => {
@@ -372,12 +353,7 @@ test('ExecutionService reports whether a source session abort found an active ex
     () => undefined
   )
   const store = new ExecutionStore({ persist: false })
-  const service = new ExecutionService(
-    {} as AgentRunner,
-    workspaceRootService,
-    workspaceAgentSignals,
-    { store }
-  )
+  const service = new ExecutionService(workspaceRootService, workspaceAgentSignals, { store })
   let runStarted!: () => void
   const runReady = new Promise<void>((resolve) => {
     runStarted = resolve
@@ -415,12 +391,7 @@ test('ExecutionService records the supersede abort reason when a newer session r
     () => undefined
   )
   const store = new ExecutionStore({ persist: false })
-  const service = new ExecutionService(
-    {} as AgentRunner,
-    workspaceRootService,
-    workspaceAgentSignals,
-    { store }
-  )
+  const service = new ExecutionService(workspaceRootService, workspaceAgentSignals, { store })
   let firstRunStarted!: () => void
   const firstRunReady = new Promise<void>((resolve) => {
     firstRunStarted = resolve
@@ -466,12 +437,10 @@ test('ExecutionService relaySubAgentGuidanceForSourceSession enqueues guidance f
   )
   const guidanceRelayRegistry = new SubAgentGuidanceRelayRegistry()
   const store = new ExecutionStore({ persist: false })
-  const service = new ExecutionService(
-    {} as AgentRunner,
-    workspaceRootService,
-    workspaceAgentSignals,
-    { store, guidanceRelayRegistry }
-  )
+  const service = new ExecutionService(workspaceRootService, workspaceAgentSignals, {
+    store,
+    guidanceRelayRegistry,
+  })
   let runStarted!: () => void
   let capturedExecutionId: Nullable<string> = null
   const runReady = new Promise<void>((resolve) => {

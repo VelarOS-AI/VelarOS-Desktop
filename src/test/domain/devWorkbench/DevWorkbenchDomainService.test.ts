@@ -13,7 +13,6 @@ import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
-import { DevWorkbenchDomainService } from '../../../main/execution/devWorkbench/Domain'
 import { AppError } from '@velaros/core/error'
 import type {
   DevWorkbenchAppendEventRequest,
@@ -24,6 +23,8 @@ import type {
   DevWorkbenchSnapshotRequest,
   DevWorkbenchUpdateRunRequest,
 } from '@velaros/core/types'
+
+import { DevWorkbenchDomainService } from '../../../main/execution/devWorkbench/Domain'
 
 class FakeDevWorkbenchRunStore {
   readonly runs = new Map<string, DevWorkbenchRunRecord>()

@@ -48,7 +48,7 @@ export interface ResolveCapabilityPageFaultsInput {
 }
 
 class CapabilityRunPlanner {
-  private readonly workspaceExecuteCommandToolName = 'velaros_workspace_run_command'
+  private readonly workspaceExecuteCommandToolName = 'ws_run_command'
   private readonly workspaceCoreProtectedToolNames = new Set<string>([
     WorkspaceKernelToolNames.status,
     WorkspaceKernelToolNames.read,
@@ -67,7 +67,7 @@ class CapabilityRunPlanner {
     const bootstrap = planToolSpaceBootstrap({
       messages: input.messages,
       currentVisibleToolNames: [
-        ...new Set([...input.currentVisibleToolNames, 'tool_map', 'tool_find']),
+        ...new Set([...input.currentVisibleToolNames, 'tool_map']),
       ],
       enabledToolCategories: input.enabledToolCategoryIds,
       allowedToolCategories: input.allowedToolCategoryIds,

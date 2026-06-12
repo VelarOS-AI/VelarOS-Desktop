@@ -1,5 +1,3 @@
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { Text } from '@velaros/ui/primitives/display/Text'
 import React, { memo } from 'react'
 import {
   ArrowClockwiseIcon,
@@ -9,6 +7,9 @@ import {
 } from '@phosphor-icons/react'
 
 import type { ChatMessage } from '@velaros/core/types'
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { Text } from '@velaros/ui/primitives/display/Text'
+
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { FileChangeSummaryList } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { useMessageFileChangeSummaryViewModel } from '@hooks/chat/messages/useMessageFileChangeSummaryViewModel'

@@ -57,6 +57,16 @@ class GitStore {
     return this.gitParser.createStatusResult(output)
   }
 
+  /** 读取当前分支名；比完整 status 更轻，供顶栏 lineStats 快照使用。 */
+  public async getCurrentBranchName(): Promise<Nullable<string>> {
+    try {
+      const branch = (await this.gitCommandRunner.runGit(['rev-parse', '--abbrev-ref', 'HEAD'])).trim()
+      return branch === 'HEAD' ? null : branch
+    } catch {
+      return null
+    }
+  }
+
   /** 快捷返回当前所有变更文件。 */
   public async listChangedFiles(): Promise<WorkspaceGitFileStatusEntry[]> {
     const status = await this.getStatus()

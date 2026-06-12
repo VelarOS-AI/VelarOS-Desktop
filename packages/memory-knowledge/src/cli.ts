@@ -9,14 +9,13 @@ import {
   type VelarosCliRunResult,
 } from '@velaros/core/cli'
 
-import { knowledgeTools, memoryRecallTools, memoryTools } from './index'
+import { knowledgeTools, memoryTools } from './index'
 import type { MemoryKnowledgeToolContext } from './Types'
 
 export type { VelarosCliRunOptions as RunMemoryKnowledgeCliOptions }
 
 const memoryKnowledgeCliTools = {
   ...memoryTools,
-  ...memoryRecallTools,
   ...knowledgeTools,
 }
 

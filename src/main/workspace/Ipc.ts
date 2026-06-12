@@ -1,7 +1,5 @@
 import { BrowserWindow, type IpcMainInvokeEvent } from 'electron'
 
-import { IpcChannel } from '@velaros/ipc'
-
 import type {
   WorkbenchCreateEntryRequest,
   WorkbenchDeleteEntryRequest,
@@ -42,10 +40,10 @@ import type {
   WorkbenchRunCommandResult,
   WorkbenchSaveFileRequest,
   WorkbenchSaveFileResult,
-  WorkbenchSearchEntriesRequest,
-  WorkbenchSearchEntriesResult,
   WorkbenchSearchContentRequest,
   WorkbenchSearchContentResult,
+  WorkbenchSearchEntriesRequest,
+  WorkbenchSearchEntriesResult,
   WorkbenchStartProjectAiIndexRequest,
   WorkbenchStartProjectAiIndexResult,
   WorkbenchTerminalInputRequest,
@@ -54,6 +52,7 @@ import type {
   WorkbenchTerminalStartResult,
   WorkbenchTerminalStopRequest,
 } from '@velaros/core/types'
+import { IpcChannel } from '@velaros/ipc'
 
 import { IpcEndpoint } from '../ipc/Base'
 import { typedIpc } from '../ipc/TypedIpc'

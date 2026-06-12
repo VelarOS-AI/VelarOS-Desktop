@@ -1,6 +1,7 @@
+import { memo, type ReactElement } from 'react'
+
 import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
 import { SettingsRow } from '@velaros/ui/product/layout/Settings'
-import { memo, type ReactElement } from 'react'
 
 import styles from '@/styles/components/business/system/SystemPromptAppendField.module.css'
 

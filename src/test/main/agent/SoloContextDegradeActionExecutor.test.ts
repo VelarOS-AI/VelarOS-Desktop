@@ -32,7 +32,7 @@ test('applySoloContextDegradeAction narrows visible tools for solo context overf
     'tool_reflect',
     'create_word_document',
     'browser_click_coordinates',
-    'velaros_workspace_apply_edit',
+    'ws_apply_edit',
   ]
   const visibleToolSnapshots: string[][] = []
   const narrowedSnapshots: string[][] = []

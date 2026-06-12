@@ -10,13 +10,12 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { Embeddings } from '@velaros/memory-knowledge'
-
 import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
   EmbeddingProviderTarget,
 } from '@velaros/core/types'
+import { Embeddings } from '@velaros/memory-knowledge'
 
 const providerRuntimeConfigs: AgentProviderRuntimeConfig[] = [
   {

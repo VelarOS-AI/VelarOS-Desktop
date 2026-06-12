@@ -3,7 +3,6 @@
  */
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react'
 
-import { getRunProfileSelectionDefaults } from '@velaros/core/constants/runProfiles'
 import type {
   ChatContextCompactionTrigger,
   ChatDevSessionUpsertEvent,
@@ -15,6 +14,7 @@ import type {
   ThinkingDepth,
 } from '@velaros/core/types'
 import { ContextUsageCompactionPercent } from '@velaros/core/utils/contextUsage'
+
 import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { useChatExecutionActions } from '@hooks/chat/runtime/hooks/useChatExecutionActions'
@@ -28,17 +28,17 @@ import type {
   ChatState,
   QueuedChatSubmission,
 } from '@hooks/chat/runtime/models/chatTypes'
+import {
+  registerDebugTracePersistenceSink,
+} from '@hooks/debug/debugTracePersistence'
 import { useLatest, useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { buildChatContextUsageSnapshot } from '@utils/chat/chatContextUsage.utils'
 import { resolveThinkingTranslationClick } from '@utils/chat/thinkingTranslation.utils'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
-import {
-  registerDebugTracePersistenceSink,
-} from '@hooks/debug/debugTracePersistence'
-import { shouldPersistChatSessionToDisk } from '../../../state/session/chatSessionPersistencePolicy.pure'
 import { saveSessionToDisk } from '../../../state/session/chatSessionDiskIO'
+import { shouldPersistChatSessionToDisk } from '../../../state/session/chatSessionPersistencePolicy.pure'
 import {
   appendTraceEvent,
   createFreshSession,
@@ -146,10 +146,10 @@ function updateThinkingBlockInSession(
 }
 
 function deriveSessionRunStrategy(
-  session: ChatSession,
+  _session: ChatSession,
   defaultRunStrategy: ThinkingDepth
 ): ThinkingDepth {
-  return getRunProfileSelectionDefaults(session.runProfile)?.thinkingDepth ?? defaultRunStrategy
+  return defaultRunStrategy
 }
 
 function ChatProvider({ children }: { children: React.ReactNode }): React.ReactElement {
@@ -546,8 +546,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     immediatePersistenceReady: isDiskSessionHydrated,
   })
 
-  useEffect(() => {
-    return registerDebugTracePersistenceSink((sessionId, snapshot) => {
+  useEffect(() => registerDebugTracePersistenceSink((sessionId, snapshot) => {
       updateSession(sessionId, (session) => {
         const nextSession: ChatSession = {
           ...session,
@@ -560,8 +559,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
         }
         return nextSession
       })
-    })
-  }, [updateSession])
+    }), [updateSession])
 
   const {
     sendMessage,

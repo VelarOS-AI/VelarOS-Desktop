@@ -12,7 +12,7 @@ import {
   getWorkbenchViewportProfile,
   resolveWorkbenchLayoutSizesForViewport,
   WORKBENCH_DESKTOP_VIEWPORT,
-} from '../../shared/constants/workbenchViewport'
+} from '@velaros/core/constants/workbenchViewport'
 
 const DEFAULT_WORKBENCH_LAYOUT_SIZES = {
   commandPanelHeight: 210,

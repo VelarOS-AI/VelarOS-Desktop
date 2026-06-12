@@ -1,8 +1,8 @@
+import { cloneElement, isValidElement, type ReactElement } from 'react'
+
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Badge } from '@velaros/ui/primitives/display/Badge'
 import { SettingsPanelDialog } from '@velaros/ui/primitives/overlays/SettingsPanelDialog'
-import { cloneElement, isValidElement, type ReactElement, useMemo } from 'react'
-import { StyleUtils } from '@utils/style/style.utils'
 
 import {
   MemoryRecordDetail,
@@ -11,7 +11,7 @@ import {
   type MemoryRecordDetailProps,
   type MemoryRecordDetailValue,
 } from '@components/business/memory'
-
+import { StyleUtils } from '@utils/style/style.utils'
 import { useIsDarkMode } from '@/hooks/style/useIsDarkMode'
 import { resolveMemoryPillTintedForegroundStyle } from '@/utils/style/tintedSurfacePresets'
 
@@ -63,10 +63,7 @@ function MemoryInspectHeaderStatusBadge({
 }): ReactElement {
   const isDarkMode = useIsDarkMode()
   const pillTone = badge.pillTone ?? 'index-pending'
-  const foregroundStyle = useMemo(
-    () => resolveMemoryPillTintedForegroundStyle(pillTone, isDarkMode),
-    [isDarkMode, pillTone]
-  )
+  const foregroundStyle = resolveMemoryPillTintedForegroundStyle(pillTone, isDarkMode)
 
   return (
     <Badge

@@ -1,7 +1,7 @@
 /**
  * @test-meta
  * title: agent surface 组合器能力
- * summary: 按 surface 解析「+」菜单可见性，纯净聊天仅主聊天页
+ * summary: 按 surface 解析「+」菜单可见性，并验证旧会话参数能力不回潮。
  * area: renderer
  */
 import '../../../../shared/extensions'
@@ -12,19 +12,18 @@ import { test } from 'bun:test'
 
 import { resolveAgentSurfaceComposerCapabilities } from '../../../../renderer/src/features/agentSurface/models/agentSurfaceComposerCapabilities'
 
-test('main chat surface keeps full composer capabilities including pure chat', () => {
-  assert.equal(resolveAgentSurfaceComposerCapabilities(null).pureChat, true)
-  assert.equal(resolveAgentSurfaceComposerCapabilities('chat').pureChat, true)
-  assert.equal(resolveAgentSurfaceComposerCapabilities(null).runProfile, true)
-  assert.equal(resolveAgentSurfaceComposerCapabilities(null).webSearch, true)
+test('main chat surface keeps full composer capabilities without deleted session knobs', () => {
+  assert.equal(Object.hasOwn(resolveAgentSurfaceComposerCapabilities(null), 'pureChat'), false)
+  assert.equal(Object.hasOwn(resolveAgentSurfaceComposerCapabilities(null), 'webSearch'), false)
+  assert.equal(Object.hasOwn(resolveAgentSurfaceComposerCapabilities(null), 'runProfile'), false)
 })
 
-test('dev workbench hides pure chat while keeping other chat controls', () => {
+test('dev workbench keeps chat controls without pure chat capability branching', () => {
   const capabilities = resolveAgentSurfaceComposerCapabilities('dev-workbench')
 
-  assert.equal(capabilities.pureChat, false)
-  assert.equal(capabilities.webSearch, true)
-  assert.equal(capabilities.runProfile, true)
+  assert.equal(Object.hasOwn(capabilities, 'pureChat'), false)
+  assert.equal(Object.hasOwn(capabilities, 'webSearch'), false)
+  assert.equal(Object.hasOwn(capabilities, 'runProfile'), false)
   assert.equal(capabilities.goalMode, true)
   assert.equal(capabilities.orchestrator, true)
 })
@@ -32,9 +31,9 @@ test('dev workbench hides pure chat while keeping other chat controls', () => {
 test('memory manager keeps its reduced composer capability set', () => {
   const capabilities = resolveAgentSurfaceComposerCapabilities('memory-manager')
 
-  assert.equal(capabilities.pureChat, false)
-  assert.equal(capabilities.webSearch, false)
+  assert.equal(Object.hasOwn(capabilities, 'pureChat'), false)
+  assert.equal(Object.hasOwn(capabilities, 'webSearch'), false)
   assert.equal(capabilities.orchestrator, false)
-  assert.equal(capabilities.runProfile, false)
-  assert.equal(capabilities.permissions, true)
+  assert.equal(Object.hasOwn(capabilities, 'runProfile'), false)
+  assert.equal(Object.hasOwn(capabilities, 'permissions'), false)
 })

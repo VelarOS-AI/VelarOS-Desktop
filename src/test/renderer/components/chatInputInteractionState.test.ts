@@ -4,11 +4,11 @@
  * summary: 渲染层 · 组件：验证发送提交与停止请求期间的输入锁定和按钮状态。
  * area: renderer
  */
+import '@shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
-
-import '@shared/extensions'
 
 import {
   resolveChatInputInteractionState,

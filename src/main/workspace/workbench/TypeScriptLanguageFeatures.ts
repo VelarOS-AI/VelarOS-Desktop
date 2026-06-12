@@ -5,7 +5,6 @@ import type {
   WorkbenchLanguageServiceDisplayPartKind,
   WorkbenchLanguageServiceDocumentHighlight,
   WorkbenchLanguageServiceDocumentSymbol,
-  WorkbenchLanguageServiceFileEdit,
   WorkbenchLanguageServiceHoverResult,
   WorkbenchLanguageServiceLocation,
   WorkbenchLanguageServicePosition,
@@ -41,6 +40,7 @@ const DISPLAY_PART_KINDS: readonly WorkbenchLanguageServiceDisplayPartKind[] = [
   'linkName',
   'linkText',
 ]
+const DISPLAY_PART_KIND_SET = new Set<string>(DISPLAY_PART_KINDS)
 
 function displayPartsToText(parts: readonly ts.SymbolDisplayPart[] | undefined): string {
   return parts?.map((part) => part.text).join('') ?? ''
@@ -52,7 +52,9 @@ function mapDisplayParts(
   return (
     parts?.map((part) => ({
       text: part.text,
-      kind: DISPLAY_PART_KINDS[part.kind] ?? 'text',
+      kind: DISPLAY_PART_KIND_SET.has(part.kind)
+        ? (part.kind as WorkbenchLanguageServiceDisplayPartKind)
+        : 'text',
     })) ?? []
   )
 }
@@ -75,9 +77,7 @@ function rangeFromTextSpan(
 }
 
 function offsetFromPosition(content: string, position: WorkbenchLanguageServicePosition): number {
-  if (typeof position.offset === 'number') {
-    return Math.min(Math.max(0, position.offset), content.length)
-  }
+  if (typeof position.offset === 'number') return Math.min(Math.max(0, position.offset), content.length)
 
   const lines = content.split('\n')
   const lineIndex = Math.min(Math.max(0, position.line - 1), Math.max(0, lines.length - 1))
@@ -115,8 +115,6 @@ function mapNavigationBarKind(kind: ts.ScriptElementKind): WorkbenchLanguageServ
     case ts.ScriptElementKind.memberFunctionElement:
     case ts.ScriptElementKind.functionElement:
       return 'function'
-    case ts.ScriptElementKind.methodElement:
-      return 'method'
     case ts.ScriptElementKind.memberVariableElement:
     case ts.ScriptElementKind.variableElement:
       return 'variable'
@@ -232,7 +230,7 @@ export function buildTypeScriptSignatureHelp({
   position: WorkbenchLanguageServicePosition
 }): Nullable<WorkbenchLanguageServiceSignatureHelpResult> {
   const offset = offsetFromPosition(content, position)
-  const help = service.getSignatureHelpItems(fileName, offset, undefined, {
+  const help = service.getSignatureHelpItems(fileName, offset, {
     triggerReason: { kind: 'invoked' },
   })
   if (!help?.items.length) return null
@@ -260,13 +258,14 @@ export function buildTypeScriptFormatEdits({
   fileName: string
   content: string
 }): WorkbenchLanguageServiceTextEdit[] {
-  const edits = service.getFormattingEditsForDocument(fileName, {
-    ConvertTabsToSpaces: true,
-    TabSize: 2,
-    IndentSize: 2,
-    IndentStyle: ts.IndentStyle.Smart,
-    NewLineCharacter: '\n',
-  })
+  const formatSettings: ts.FormatCodeSettings = {
+    convertTabsToSpaces: true,
+    tabSize: 2,
+    indentSize: 2,
+    indentStyle: ts.IndentStyle.Smart,
+    newLineCharacter: '\n',
+  }
+  const edits = service.getFormattingEditsForDocument(fileName, formatSettings)
 
   return edits
     .map((edit) => {

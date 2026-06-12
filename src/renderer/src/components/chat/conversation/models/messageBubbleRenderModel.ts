@@ -8,6 +8,7 @@ import type {
   SerializedImageAttachment,
   ToolCallBlock as ToolCallBlockType,
 } from '@velaros/core/types'
+
 import type { ChatMessageRunMarker } from '@hooks/chat'
 import type { ChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
 import { formatMessageCostEstimate } from '@utils/chat/messageCostEstimate.utils'
@@ -21,8 +22,8 @@ import { formatToolDurationMs } from '@utils/tool/toolCallSummary.utils'
 import { translateMessage } from '@/i18n'
 
 const HiddenToolCallNames = new Set(['visualize_read_me'])
-const WorkspacePrepareEditToolName = 'velaros_workspace_prepare_edit'
-const WorkspaceApplyEditToolName = 'velaros_workspace_apply_edit'
+const WorkspacePrepareEditToolName = 'ws_prepare_edit'
+const WorkspaceApplyEditToolName = 'ws_apply_edit'
 
 export type MessageRenderSegment =
   | {
@@ -70,9 +71,7 @@ export function getAssistantResponseDurationMs(options: {
   const runMarker = options.runMarker
   if (!runMarker) return null
 
-  if (runMarker.status === 'awaiting-input' || runMarker.status === 'awaiting-confirmation') {
-    return null
-  }
+  if (runMarker.status === 'awaiting-input' || runMarker.status === 'awaiting-confirmation') return null
 
   const finishedAt = runMarker.timestamp
   if (!isResponseDurationTimestamp(finishedAt)) return null
@@ -505,11 +504,9 @@ export function getProcessedActivityDisclosureLabel(
   if (isRunning) return translateMessage(locale, 'chat.processedActivity')
 
   const responseDurationMs = options.responseDurationMs
-  if (isPresent(responseDurationMs) && Math.max(0, Math.round(responseDurationMs)) > 0) {
-    return translateMessage(locale, 'chat.processedActivityWithDuration', {
+  if (isPresent(responseDurationMs) && Math.max(0, Math.round(responseDurationMs)) > 0) return translateMessage(locale, 'chat.processedActivityWithDuration', {
       duration: formatToolDurationMs(responseDurationMs, locale),
     })
-  }
 
   return translateMessage(locale, 'chat.processedActivity')
 }

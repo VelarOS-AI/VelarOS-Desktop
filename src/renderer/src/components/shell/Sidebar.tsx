@@ -1,13 +1,15 @@
+import { type ReactElement, useMemo } from 'react'
+
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Divider } from '@velaros/ui/primitives/layout/Divider'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
-import { type ReactElement, useMemo } from 'react'
 
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import { useChat } from '@hooks/chat/runtime/hooks/useChat'
 import { terminateSessionBackgroundTasks } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
 import { useSidebarSessionState } from '@hooks/useSidebarSessionState'
+import { resolveSidebarSessionPane } from '@utils/app/sidebarSessionPane.utils'
 import { StyleUtils } from '@utils/style/style.utils'
 import {
   DefaultPageId,
@@ -26,7 +28,6 @@ import { SidebarHeader } from './sidebar/SidebarHeader'
 import { SidebarNavigation } from './sidebar/SidebarNavigation'
 import { SidebarSessionList } from './sidebar/SidebarSessionList'
 import type { SidebarControl } from './sidebar/sidebarSessionList.shared'
-import { resolveSidebarSessionPane } from '@utils/app/sidebarSessionPane.utils'
 
 import styles from '@/styles/components/shell/Sidebar.module.css'
 

@@ -27,6 +27,7 @@ export interface UseWorkspaceSessionControlViewModelResult {
   isMutating: boolean
   flyoutWorkspace: WorkspaceSessionFlyoutWorkspaceState
   shouldRenderAddOnly: boolean
+  pickProjectDirectory: () => Promise<Nullable<string>>
   pickAndAddRoot: () => Promise<void>
   enterBrowserSite: (url: string) => Promise<void>
   setSystemWorkspaceActive: () => Promise<void>
@@ -46,6 +47,7 @@ export function useWorkspaceSessionControlViewModel({
     isLoading,
     isMutating,
     error,
+    pickProjectDirectory,
     pickAndAddRoot,
     setActiveRoot,
     setSystemWorkspaceActive,
@@ -113,6 +115,7 @@ export function useWorkspaceSessionControlViewModel({
     isMutating,
     flyoutWorkspace,
     shouldRenderAddOnly,
+    pickProjectDirectory,
     pickAndAddRoot,
     enterBrowserSite,
     setSystemWorkspaceActive,

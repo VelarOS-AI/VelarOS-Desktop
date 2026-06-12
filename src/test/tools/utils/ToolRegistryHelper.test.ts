@@ -182,19 +182,19 @@ test('ToolRegistryHelper hides project git tools without an active project root'
   const helper = new ToolRegistryHelper(DesktopPromptFeaturePolicy)
   const registry = new Map([
     ['git_diff', { categoryId: 'workspace-inspect' as const, tool: sessionHiddenGitTool }],
-    ['velaros_workspace_apply_edit', { categoryId: 'workspace-edit' as const, tool: visibleTool }],
+    ['ws_apply_edit', { categoryId: 'workspace-edit' as const, tool: visibleTool }],
   ])
 
   const sessionTools = helper.listAvailable(registry, createContext('none'))
   assert.deepEqual(
     sessionTools.map((tool) => tool.name),
-    ['velaros_workspace_apply_edit']
+    ['ws_apply_edit']
   )
 
   const userTools = helper.listAvailable(registry, createContext('project'))
   assert.deepEqual(
     userTools.map((tool) => tool.name),
-    ['git_diff', 'velaros_workspace_apply_edit']
+    ['git_diff', 'ws_apply_edit']
   )
 })
 
@@ -218,7 +218,7 @@ test('ToolRegistryHelper isolates restricted tools for solo browser sessions', (
   const helper = new ToolRegistryHelper(DesktopPromptFeaturePolicy)
   const registry = new Map([
     ['git_diff', { categoryId: 'workspace-inspect' as const, tool: visibleTool }],
-    ['velaros_workspace_apply_edit', { categoryId: 'workspace-edit' as const, tool: visibleTool }],
+    ['ws_apply_edit', { categoryId: 'workspace-edit' as const, tool: visibleTool }],
     ['enter_browser_site', { categoryId: 'browser' as const, tool: visibleTool }],
     ['inspect_system_environment', { categoryId: 'system-control' as const, tool: visibleTool }],
   ])
@@ -231,10 +231,10 @@ test('ToolRegistryHelper isolates restricted tools for solo browser sessions', (
 test('ToolRegistryHelper injects only active categories for the current turn', () => {
   const helper = new ToolRegistryHelper(DesktopPromptFeaturePolicy)
   const registry = new Map([
-    ['velaros_workspace_read', { categoryId: 'workspace-inspect' as const, tool: visibleTool }],
-    ['velaros_workspace_apply_edit', { categoryId: 'workspace-edit' as const, tool: visibleTool }],
+    ['ws_read', { categoryId: 'workspace-inspect' as const, tool: visibleTool }],
+    ['ws_apply_edit', { categoryId: 'workspace-edit' as const, tool: visibleTool }],
     [
-      'velaros_workspace_run_command',
+      'ws_run_command',
       { categoryId: 'workspace-execute' as const, tool: visibleTool },
     ],
   ])
@@ -246,7 +246,7 @@ test('ToolRegistryHelper injects only active categories for the current turn', (
 
   assert.deepEqual(
     visibleTools.map((tool) => tool.name),
-    ['velaros_workspace_read']
+    ['ws_read']
   )
 })
 
@@ -280,12 +280,12 @@ test('CodingSessionTracker tracks exact tool schema load requests separately fro
 
   assert.deepEqual(tracker.getBudgetOverrideToolNames(), [])
 
-  tracker.enableToolNames(['velaros_workspace_build_evidence', 'velaros_workspace_read'])
-  tracker.enableToolNames(['velaros_workspace_read'])
+  tracker.enableToolNames(['ws_build_evidence', 'ws_read'])
+  tracker.enableToolNames(['ws_read'])
 
   assert.deepEqual(tracker.getBudgetOverrideToolNames(), [
-    'velaros_workspace_build_evidence',
-    'velaros_workspace_read',
+    'ws_build_evidence',
+    'ws_read',
   ])
 })
 

@@ -1,13 +1,14 @@
+import { memo, type ReactElement } from 'react'
+
+import type { TeamModelProviderTarget, ThinkingDepth } from '@velaros/core/types'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { SegmentedControl } from '@velaros/ui/primitives/forms/SegmentedControl'
 import { type SelectOption } from '@velaros/ui/primitives/forms/Select'
 import { Select } from '@velaros/ui/primitives/forms/Select'
 import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
 import { SettingsCard } from '@velaros/ui/product/layout/Settings'
-import { memo, type ReactElement } from 'react'
-import { StyleUtils } from '@utils/style/style.utils'
 
-import type { TeamModelProviderTarget, ThinkingDepth } from '@velaros/core/types'
+import { StyleUtils } from '@utils/style/style.utils'
 
 import styles from '@/styles/components/business/model/TeamModelMatrixCard.module.css'
 

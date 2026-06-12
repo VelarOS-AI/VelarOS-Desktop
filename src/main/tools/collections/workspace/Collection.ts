@@ -1,13 +1,11 @@
 import { structureToolDescriptionsForCategory } from '../../ToolDescription'
 
-import { codingAnalysisTools } from './Analysis.tool'
 import { codeIntelligenceTools } from './CodeIntelligence.tool'
 import { codingSessionEditLogTools } from './EditLog.tool'
 import { codingExecuteTools } from './Execute.tool'
 import { codingGitTools } from './Git.tool'
 import { workspaceKernelTools } from './Kernel.tool'
 import { wsTool } from './KernelToolShared'
-import { codingLanguageNavigationTools } from './LanguageNavigation.tool'
 import { codingProjectInspectTools } from './ProjectInspect.tool'
 import { ideRefactorTools } from './Refactor.tool'
 
@@ -23,14 +21,6 @@ import { ideRefactorTools } from './Refactor.tool'
  * 不再注册旧别名（read_file、list_files 等）。
  */
 const rawWorkspaceInspectTools = {
-  analyze_symbol_impact: codingLanguageNavigationTools.analyze_symbol_impact,
-  find_importers: codingLanguageNavigationTools.find_importers,
-  find_imports: codingLanguageNavigationTools.find_imports,
-  find_references: codingLanguageNavigationTools.find_references,
-  find_symbols: codingLanguageNavigationTools.find_symbols,
-  find_unused_exports: codingAnalysisTools.find_unused_exports,
-  list_exports: codingLanguageNavigationTools.list_exports,
-  read_symbol: codingAnalysisTools.read_symbol,
   get_project_info: codingProjectInspectTools.get_project_info,
   get_session_edit_log: codingSessionEditLogTools.get_session_edit_log,
   git_status: codingGitTools.git_status,
@@ -67,6 +57,7 @@ export const codeIntelligenceWorkspaceTools = structureToolDescriptionsForCatego
  * 工作区编辑工具 —— 基于内核事务模型的写入路径。
  */
 const rawWorkspaceEditTools = {
+  [wsTool.edit]: workspaceKernelTools[wsTool.edit],
   [wsTool.prepareEdit]: workspaceKernelTools[wsTool.prepareEdit],
   [wsTool.amendEdit]: workspaceKernelTools[wsTool.amendEdit],
   [wsTool.commitEdit]: workspaceKernelTools[wsTool.commitEdit],
@@ -86,7 +77,7 @@ export const workspaceEditTools = structureToolDescriptionsForCategory(
 
 /** 工作区执行工具：运行命令与结构化验证计划。 */
 const rawWorkspaceExecuteTools = {
-  velaros_workspace_run_command: codingExecuteTools.velaros_workspace_run_command,
+  ws_run_command: codingExecuteTools.ws_run_command,
   run_verification_plan: codingExecuteTools.run_verification_plan,
 }
 

@@ -10,14 +10,13 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import { MemoryPromotionStates } from '@velaros/core/constants/storage'
 import {
   createDefaultMemoryPromotionMeta,
   normalizeMemoryPromotionMetaForWrite,
   parseMemoryPromotionMeta,
   withMemoryPromotionMetadata,
 } from '@velaros/core/memory/memoryMetadataContract'
-
-import { MemoryPromotionStates } from '@velaros/core/constants/storage'
 
 test('parseMemoryPromotionMeta returns null for missing or invalid blocks', () => {
   assert.equal(parseMemoryPromotionMeta(undefined), null)

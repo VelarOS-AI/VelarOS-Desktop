@@ -1,5 +1,4 @@
 export * from './browser/chrome/BrowserHeaderControls'
-export * from './browser/chrome/browserTopBar'
 export * from './browser/panels/BrowserChatPopoutWindow'
 export * from './browser/panels/BrowserLinkedChatPanels'
 export * from './browser/workspace/BrowserWorkspaceStage'

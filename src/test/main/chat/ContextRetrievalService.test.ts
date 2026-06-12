@@ -13,6 +13,8 @@ import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
+import type { ChatContextEvidenceRecord, ChatMessage } from '@velaros/core/types'
+
 import { contextRetrievalReferences } from '../../../main/chat/contextRetrieval/References'
 import { ChatContextRetrievalService } from '../../../main/chat/ContextRetrievalService'
 import type {
@@ -20,7 +22,6 @@ import type {
   ChatContextRetrievalIndexSnapshot,
   ChatContextRetrievalIndexStore,
 } from '../../../main/storage/chat/ContextRetrievalIndexStore'
-import type { ChatContextEvidenceRecord, ChatMessage } from '@velaros/core/types'
 
 function createEmptyRetrievalIndex(sessionId: string): ChatContextRetrievalIndexSnapshot {
   return {
@@ -227,6 +228,69 @@ test('ChatContextRetrievalService scopes repeated retrieval warnings by executio
   assert.equal(firstNextExecution.retrievalCount, 1)
 })
 
+test('ChatContextRetrievalService scopes repeated retrieval warnings by session lineage', async () => {
+  const service = new ChatContextRetrievalService(
+    {
+      loadSessionPayloads: async () => ({
+        sessionId: 'session-1',
+        userMessages: {},
+        assistantMessages: {},
+        toolResults: {
+          'tool-1': {
+            serializedResult: '{"status":"ok"}',
+            displayResult: { status: 'ok' },
+          },
+        },
+      }),
+    } as any,
+    {
+      loadSessionMessages: async () => [],
+    } as any
+  )
+
+  const firstPastBranch = await service.retrieveContextPayload({
+    sessionId: 'session-1',
+    handleId: 'tool:tool-1',
+    retrievalScopeId: 'execution-a',
+    sessionLineage: {
+      sessionId: 'session-1',
+      activeBranchId: 'branch-old',
+      activeCheckpointId: 'checkpoint-old',
+      cutoffTimestamp: 100,
+    },
+    reason: 'Need prior result',
+  })
+  const firstCurrentBranch = await service.retrieveContextPayload({
+    sessionId: 'session-1',
+    handleId: 'tool:tool-1',
+    retrievalScopeId: 'execution-a',
+    sessionLineage: {
+      sessionId: 'session-1',
+      activeBranchId: 'branch-current',
+      activeCheckpointId: null,
+      cutoffTimestamp: 200,
+    },
+    reason: 'Same execution id after branch switch',
+  })
+  const secondPastBranch = await service.retrieveContextPayload({
+    sessionId: 'session-1',
+    handleId: 'tool:tool-1',
+    retrievalScopeId: 'execution-a',
+    sessionLineage: {
+      sessionId: 'session-1',
+      activeBranchId: 'branch-old',
+      activeCheckpointId: 'checkpoint-old',
+      cutoffTimestamp: 100,
+    },
+    reason: 'Repeated old branch lookup',
+  })
+
+  assert.equal(firstPastBranch.repeated, false)
+  assert.equal(firstCurrentBranch.repeated, false)
+  assert.equal(secondPastBranch.repeated, true)
+  assert.equal(secondPastBranch.retrievalCount, 2)
+})
+
 test('ChatContextRetrievalService bounds in-memory retrieval bookkeeping', async () => {
   const service = new ChatContextRetrievalService(
     {
@@ -348,12 +412,12 @@ test('ContextRetrievalReferences scans truncated JSON previews without parse deb
 })
 
 test('ContextRetrievalReferences rejects artifact paths that escape through parent segments', () => {
-  const escapingArtifactPath = join(
+  const escapingArtifactPath = `${join(
     tmpdir(),
     'velaros-context-artifact-escape',
     '.velaros',
     'artifacts'
-  ) + '/../secret.txt'
+  )  }/../secret.txt`
 
   assert.equal(contextRetrievalReferences.isInternalArtifactPath(escapingArtifactPath), false)
 })
@@ -992,7 +1056,7 @@ test('ChatContextRetrievalService reads evidence from the Context OS snapshot', 
   const evidence: ChatContextEvidenceRecord = {
     id: 'evidence-1',
     toolCallId: 'tool-read',
-    toolName: 'velaros_workspace_read',
+    toolName: 'ws_read',
     kind: 'file-read',
     importance: 'pinned',
     lifecycle: 'reread-required',
@@ -1039,7 +1103,7 @@ test('ChatContextRetrievalService lets runtime evidence replace stale compacted 
   const compactedEvidence: ChatContextEvidenceRecord = {
     id: 'evidence-1',
     toolCallId: 'old-tool-read',
-    toolName: 'velaros_workspace_read',
+    toolName: 'ws_read',
     kind: 'file-read',
     importance: 'pinned',
     lifecycle: 'reread-required',

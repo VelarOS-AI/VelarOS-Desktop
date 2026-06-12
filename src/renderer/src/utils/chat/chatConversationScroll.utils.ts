@@ -1,4 +1,5 @@
 import type { ChatMessage } from '@velaros/core/types'
+
 import type { ChatTurnContextSnapshot } from '@hooks/chat'
 
 export interface OlderMessageSentinelState {

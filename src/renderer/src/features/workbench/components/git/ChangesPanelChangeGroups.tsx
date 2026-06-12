@@ -1,8 +1,3 @@
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
-import { Text } from '@velaros/ui/primitives/display/Text'
 import { memo, type ReactElement } from 'react'
 import {
   ArrowCounterClockwiseIcon,
@@ -12,6 +7,12 @@ import {
 } from '@phosphor-icons/react'
 
 import type { WorkspaceGitFileAction } from '@velaros/core/types'
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Text } from '@velaros/ui/primitives/display/Text'
+
 import {
   WORKBENCH_GIT_CHANGE_GROUPS,
   workbenchGitChangeGroupLabel,

@@ -9,17 +9,17 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import { browserTools } from '@velaros/browser-tools'
-
-import type { ToolContext } from '../../../main/tools/ToolTypes'
 import type {
   BrowserCaptureScreenshotOptions,
   BrowserClickCoordinatesOptions,
   BrowserElementQueryOptions,
   BrowserEvaluateScriptOptions,
+  BrowserFetchResourceOptions,
   BrowserHandleDialogOptions,
   BrowserHandleDownloadOptions,
   BrowserHandlePermissionOptions,
   BrowserInspectPageOptions,
+  BrowserListMediaSourcesOptions,
   BrowserMoveMouseOptions,
   BrowserPageDiagnosticsOptions,
   BrowserPageNavigationOptions,
@@ -29,11 +29,11 @@ import type {
   BrowserPressKeyOptions,
   BrowserTargetActionOptions,
   BrowserUploadFileOptions,
-  BrowserFetchResourceOptions,
-  BrowserListMediaSourcesOptions,
   BrowserViewportOptions,
   BrowserWaitForSelectorOptions,
 } from '@velaros/core/types'
+
+import type { ToolContext } from '../../../main/tools/ToolTypes'
 
 function createBrowserHarness(active = true): {
   ctx: ToolContext
@@ -672,21 +672,41 @@ test('browser_capture_screenshot saves into the active browser workspace', async
 
 test('browser file tools require bounded inputs and forward overwrite intent', async () => {
   const harness = createBrowserHarness(true)
+  assert.ok(browserTools.browser_files)
+  for (const legacyName of [
+    'browser_list_files',
+    'browser_list_artifacts',
+    'browser_read_file',
+    'browser_write_file',
+    'browser_write_artifact',
+    'browser_save_page_snapshot',
+  ]) {
+    assert.equal(
+      (browserTools as Record<string, unknown>)[legacyName],
+      undefined,
+      `${legacyName} should be folded into browser_files`
+    )
+  }
   assert.equal(
-    browserTools.browser_read_file.schema.safeParse({ path: 'snapshot.json' }).success,
+    browserTools.browser_files.schema.safeParse({ action: 'read_file', path: 'snapshot.json' })
+      .success,
     false
   )
   assert.equal(
-    browserTools.browser_read_file.schema.safeParse({ path: 'snapshot.json', maxChars: 200 })
-      .success,
+    browserTools.browser_files.schema.safeParse({
+      action: 'read_file',
+      path: 'snapshot.json',
+      maxChars: 200,
+    }).success,
     true
   )
   assert.equal(
-    browserTools.browser_list_files.schema.safeParse({ recursive: true, limit: 20 }).success,
+    browserTools.browser_files.schema.safeParse({ action: 'list_files', recursive: true, limit: 20 }).success,
     false
   )
   assert.equal(
-    browserTools.browser_list_files.schema.safeParse({
+    browserTools.browser_files.schema.safeParse({
+      action: 'list_files',
       recursive: true,
       maxDepth: 2,
       limit: 20,
@@ -694,8 +714,9 @@ test('browser file tools require bounded inputs and forward overwrite intent', a
     true
   )
 
-  const result = await browserTools.browser_write_file.execute(
+  const result = await browserTools.browser_files.execute(
     {
+      action: 'write_file',
       path: 'recipe.json',
       content: '{}',
       overwrite: true,
@@ -704,14 +725,48 @@ test('browser file tools require bounded inputs and forward overwrite intent', a
   )
 
   assert.equal((result as { created: boolean }).created, true)
+
+  const routedRead = await browserTools.browser_files.execute(
+    {
+      action: 'read_file',
+      path: 'recipe.json',
+      maxChars: 10,
+    },
+    harness.ctx
+  )
+  const routedList = await browserTools.browser_files.execute(
+    {
+      action: 'list_files',
+      limit: 10,
+    },
+    harness.ctx
+  )
+
+  assert.equal((routedRead as { content: string }).content, '{}')
+  assert.equal((routedList as Array<{ path: string }>).some((entry) => entry.path.endsWith('recipe.json')), true)
 })
 
 test('browser target action and recipe runner execute controlled page steps', async () => {
   const harness = createBrowserHarness(true)
 
+  for (const legacyName of [
+    'browser_generate_recipe_skeleton',
+    'browser_generate_recipe_skeleton_from_snapshot',
+    'browser_read_recipe_skeleton',
+    'browser_run_recipe_skeleton',
+    'browser_read_recipe_run',
+    'browser_rerun_recipe_from_run',
+  ]) {
+    assert.equal(
+      (browserTools as Record<string, unknown>)[legacyName],
+      undefined,
+      `${legacyName} should be folded into browser_recipe`
+    )
+  }
   assert.equal(
-    browserTools.browser_perform_target_action.schema.safeParse({
-      action: 'fill',
+    browserTools.browser_act.schema.safeParse({
+      action: 'target',
+      targetAction: 'fill',
       target: {
         css: 'input[name="email"]',
       },
@@ -719,9 +774,10 @@ test('browser target action and recipe runner execute controlled page steps', as
     false
   )
 
-  const directAction = await browserTools.browser_perform_target_action.execute(
+  const directAction = await browserTools.browser_act.execute(
     {
-      action: 'click',
+      action: 'target',
+      targetAction: 'click',
       target: {
         css: 'button[data-testid="sign-in"]',
         role: 'button',
@@ -734,23 +790,26 @@ test('browser target action and recipe runner execute controlled page steps', as
     },
     harness.ctx
   )
-  await browserTools.browser_generate_recipe_skeleton.execute(
+  await browserTools.browser_recipe.execute(
     {
+      action: 'generate_skeleton',
       maxTextChars: 120,
     },
     harness.ctx
   )
   await assert.rejects(
-    browserTools.browser_run_recipe_skeleton.execute(
+    browserTools.browser_recipe.execute(
       {
+        action: 'run_skeleton',
         path: 'pages/example.json',
       },
       harness.ctx
     ),
     /recipes\/ 目录下的 JSON 文件/
   )
-  const dryRun = await browserTools.browser_run_recipe_skeleton.execute(
+  const dryRun = await browserTools.browser_recipe.execute(
     {
+      action: 'run_skeleton',
       path: 'recipes/example-skeleton.json',
       dryRun: true,
       inputs: {
@@ -759,8 +818,9 @@ test('browser target action and recipe runner execute controlled page steps', as
     },
     harness.ctx
   )
-  const recipePreview = await browserTools.browser_read_recipe_skeleton.execute(
+  const recipePreview = await browserTools.browser_recipe.execute(
     {
+      action: 'read_skeleton',
       path: 'recipes/example-skeleton.json',
       inputs: {
         email: 'person@example.com',
@@ -798,8 +858,9 @@ test('browser target action and recipe runner execute controlled page steps', as
     ['click']
   )
   await assert.rejects(
-    browserTools.browser_run_recipe_skeleton.execute(
+    browserTools.browser_recipe.execute(
       {
+        action: 'run_skeleton',
         path: 'recipes/example-skeleton.json',
         inputs: {
           email: 'person@example.com',
@@ -813,8 +874,9 @@ test('browser target action and recipe runner execute controlled page steps', as
     harness.targetActions.map((action) => action.action),
     ['click']
   )
-  const recipeRun = await browserTools.browser_run_recipe_skeleton.execute(
+  const recipeRun = await browserTools.browser_recipe.execute(
     {
+      action: 'run_skeleton',
       path: 'recipes/example-skeleton.json',
       inputs: {
         email: 'person@example.com',
@@ -863,8 +925,9 @@ test('browser target action and recipe runner execute controlled page steps', as
     runRecord.stepResults.map((step) => step.status),
     ['executed', 'executed', 'executed', 'skipped', 'executed', 'executed', 'executed']
   )
-  const readRun = await browserTools.browser_read_recipe_run.execute(
+  const readRun = await browserTools.browser_recipe.execute(
     {
+      action: 'read_run',
       path: runArtifactPath,
     },
     harness.ctx
@@ -878,8 +941,9 @@ test('browser target action and recipe runner execute controlled page steps', as
     6
   )
   const actionCountBeforeRerun = harness.targetActions.length
-  const rerunDryRun = await browserTools.browser_rerun_recipe_from_run.execute(
+  const rerunDryRun = await browserTools.browser_recipe.execute(
     {
+      action: 'rerun_from_run',
       path: runArtifactPath,
       dryRun: true,
       inputs: {
@@ -914,7 +978,7 @@ test('browser page control tools expose navigation, scrolling, element query, an
   const harness = createBrowserHarness(true)
 
   assert.equal(
-    browserTools.browser_navigate_page.schema.safeParse({ action: 'goto' }).success,
+    browserTools.browser_act.schema.safeParse({ action: 'navigate', navigationAction: 'goto' }).success,
     false
   )
   assert.equal(
@@ -922,15 +986,17 @@ test('browser page control tools expose navigation, scrolling, element query, an
     false
   )
 
-  const navigation = await browserTools.browser_navigate_page.execute(
+  const navigation = await browserTools.browser_act.execute(
     {
-      action: 'goto',
+      action: 'navigate',
+      navigationAction: 'goto',
       url: 'https://example.com/settings',
     },
     harness.ctx
   )
-  const scroll = await browserTools.browser_scroll_page.execute(
+  const scroll = await browserTools.browser_act.execute(
     {
+      action: 'scroll',
       direction: 'down',
       amount: 400,
     },
@@ -979,8 +1045,26 @@ test('browser page control tools expose navigation, scrolling, element query, an
 test('browser generic interaction tools expose keyboard, mouse, coordinates, waits, storage, viewport, and evaluation', async () => {
   const harness = createBrowserHarness(true)
 
+  for (const legacyName of [
+    'browser_perform_target_action',
+    'browser_navigate_page',
+    'browser_scroll_page',
+    'browser_type_text',
+    'browser_press_key',
+    'browser_move_mouse',
+    'browser_click_coordinates',
+    'browser_wait_for_selector',
+    'browser_set_viewport',
+    'browser_set_page_zoom',
+  ]) {
+    assert.equal(
+      (browserTools as Record<string, unknown>)[legacyName],
+      undefined,
+      `${legacyName} should be folded into browser_act`
+    )
+  }
   assert.equal(
-    browserTools.browser_type_text.schema.safeParse({ text: '' }).success,
+    browserTools.browser_act.schema.safeParse({ action: 'type', text: '' }).success,
     false
   )
   assert.equal(
@@ -988,29 +1072,33 @@ test('browser generic interaction tools expose keyboard, mouse, coordinates, wai
     true
   )
 
-  const typed = await browserTools.browser_type_text.execute(
+  const typed = await browserTools.browser_act.execute(
     {
+      action: 'type',
       text: 'hello',
     },
     harness.ctx
   )
-  const pressed = await browserTools.browser_press_key.execute(
+  const pressed = await browserTools.browser_act.execute(
     {
+      action: 'press_key',
       key: 'Enter',
       modifiers: ['shift'],
       repeat: 2,
     },
     harness.ctx
   )
-  const moved = await browserTools.browser_move_mouse.execute(
+  const moved = await browserTools.browser_act.execute(
     {
+      action: 'move_mouse',
       x: 80,
       y: 160,
     },
     harness.ctx
   )
-  const clicked = await browserTools.browser_click_coordinates.execute(
+  const clicked = await browserTools.browser_act.execute(
     {
+      action: 'click_coordinates',
       x: 120,
       y: 240,
       button: 'left',
@@ -1018,24 +1106,27 @@ test('browser generic interaction tools expose keyboard, mouse, coordinates, wai
     },
     harness.ctx
   )
-  const waited = await browserTools.browser_wait_for_selector.execute(
+  const waited = await browserTools.browser_act.execute(
     {
+      action: 'wait_for_selector',
       selector: '#ready',
       visible: true,
       timeoutMs: 1000,
     },
     harness.ctx
   )
-  const viewport = await browserTools.browser_set_viewport.execute(
+  const viewport = await browserTools.browser_act.execute(
     {
+      action: 'set_viewport',
       width: 390,
       height: 844,
     },
     harness.ctx
   )
-  const zoom = await browserTools.browser_set_page_zoom.execute(
+  const zoom = await browserTools.browser_act.execute(
     {
-      action: 'set',
+      action: 'set_page_zoom',
+      zoomAction: 'set',
       zoomFactor: 1.25,
     },
     harness.ctx
@@ -1104,47 +1195,21 @@ test('browser generic interaction tools expose keyboard, mouse, coordinates, wai
 })
 
 test('browser tool surfaces accept compact preset and guided inputs', () => {
-  const targetAction = browserTools.browser_perform_target_action.surfaces?.guided?.schema.safeParse(
-    {
-      action: 'fill',
-      css: 'input[name="email"]',
+  assert.equal(
+    browserTools.browser_act.schema.safeParse({
+      action: 'target',
+      targetAction: 'fill',
+      target: { css: 'input[name="email"]' },
       value: 'person@example.com',
-    }
+    }).success,
+    true
   )
-  assert.equal(targetAction?.success, true)
-  if (!targetAction?.success) throw new Error('expected guided target action to parse')
-  assert.deepEqual(
-    browserTools.browser_perform_target_action.surfaces?.guided?.normalize?.(
-      targetAction.data,
-      null as any
-    ),
-    {
-      action: 'fill',
-      value: 'person@example.com',
-      target: {
-        css: 'input[name="email"]',
-        text: undefined,
-        name: undefined,
-        role: undefined,
-        attributes: undefined,
-      },
-    }
-  )
-
-  const navigation = browserTools.browser_navigate_page.surfaces?.preset?.schema.safeParse({
-    url: 'https://example.com/settings',
-  })
-  assert.equal(navigation?.success, true)
-  if (!navigation?.success) throw new Error('expected preset navigation to parse')
-  assert.deepEqual(
-    browserTools.browser_navigate_page.surfaces?.preset?.normalize?.(
-      navigation.data,
-      null as any
-    ),
-    {
-      action: 'goto',
+  assert.equal(
+    browserTools.browser_act.schema.safeParse({
+      action: 'navigate',
       url: 'https://example.com/settings',
-    }
+    }).success,
+    true
   )
 
   const elements = browserTools.browser_query_elements.surfaces?.guided?.schema.safeParse({
@@ -1249,8 +1314,9 @@ test('browser recipe runner skips run artifact when execution switches site orig
     }, null, 2)}\n`
   )
 
-  const result = await browserTools.browser_run_recipe_skeleton.execute(
+  const result = await browserTools.browser_recipe.execute(
     {
+      action: 'run_skeleton',
       path: 'recipes/external-link.json',
     },
     harness.ctx
@@ -1314,8 +1380,9 @@ test('browser recipe tools reject saved artifacts from another site origin', asy
   )
 
   await assert.rejects(
-    browserTools.browser_generate_recipe_skeleton_from_snapshot.execute(
+    browserTools.browser_recipe.execute(
       {
+        action: 'generate_skeleton_from_snapshot',
         path: 'pages/foreign.json',
       },
       harness.ctx
@@ -1323,8 +1390,9 @@ test('browser recipe tools reject saved artifacts from another site origin', asy
     /页面快照 不属于当前网站/
   )
   await assert.rejects(
-    browserTools.browser_run_recipe_skeleton.execute(
+    browserTools.browser_recipe.execute(
       {
+        action: 'run_skeleton',
         path: 'recipes/foreign.json',
       },
       harness.ctx
@@ -1337,14 +1405,16 @@ test('browser recipe tools reject saved artifacts from another site origin', asy
 test('browser artifact tools save structured page and recipe outputs into standard directories', async () => {
   const harness = createBrowserHarness(true)
 
-  const pageSnapshot = await browserTools.browser_save_page_snapshot.execute(
+  const pageSnapshot = await browserTools.browser_files.execute(
     {
+      action: 'save_page_snapshot',
       includeHtml: true,
     },
     harness.ctx
   )
-  const recipeArtifact = await browserTools.browser_write_artifact.execute(
+  const recipeArtifact = await browserTools.browser_files.execute(
     {
+      action: 'write_artifact',
       kind: 'recipe',
       format: 'json',
       name: 'login-flow',
@@ -1352,21 +1422,24 @@ test('browser artifact tools save structured page and recipe outputs into standa
     },
     harness.ctx
   )
-  const generatedSkeleton = await browserTools.browser_generate_recipe_skeleton.execute(
+  const generatedSkeleton = await browserTools.browser_recipe.execute(
     {
+      action: 'generate_skeleton',
       maxTextChars: 120,
     },
     harness.ctx
   )
-  const regeneratedSkeleton = await browserTools.browser_generate_recipe_skeleton_from_snapshot.execute(
+  const regeneratedSkeleton = await browserTools.browser_recipe.execute(
     {
+      action: 'generate_skeleton_from_snapshot',
       path: 'pages/example.json',
       name: 'from-snapshot',
     },
     harness.ctx
   )
-  const artifacts = await browserTools.browser_list_artifacts.execute(
+  const artifacts = await browserTools.browser_files.execute(
     {
+      action: 'list_artifacts',
       limit: 20,
     },
     harness.ctx
@@ -1543,7 +1616,8 @@ test('media_sources evaluate preset builds media enumeration script', () => {
   if (!parsed?.success) throw new Error('expected media_sources preset to parse')
 
   const normalized = browserTools.browser_evaluate_script.surfaces?.preset?.normalize?.(
-    parsed.data
+    parsed.data,
+    {} as any
   )
   if (!normalized) throw new Error('expected media_sources preset normalize')
 

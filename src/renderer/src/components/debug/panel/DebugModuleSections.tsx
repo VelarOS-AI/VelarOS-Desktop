@@ -1,7 +1,5 @@
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
-import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
-import type { ReactElement } from 'react'
 import { useMemo } from 'react'
+import type { ReactElement } from 'react'
 
 import type {
   ActiveContextGovernanceDecision,
@@ -10,28 +8,30 @@ import type {
   ChatContextRetrievalIndexDiagnostics,
   ChatSessionContextView,
 } from '@velaros/core/types'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
+
 import type { ChatRuntimeContextUsageEstimate, ChatTurnContextSnapshot } from '@hooks/chat'
 import {
+  type DebugSessionSnapshot,
   useDebugConsoleEntries,
   useDebugIpcTrace,
   useDebugLogRecords,
   useDebugMemoryDiagnostics,
   useDebugNetworkTrace,
-  type DebugSessionSnapshot,
 } from '@hooks/debug'
+import { isToolRelatedIpcChannel } from '@hooks/debug/debugIpcChannels.utils'
 import type { DebugModuleId } from '@hooks/debug/debugPanelStore'
 import { useDebugPanelStore } from '@hooks/debug/debugPanelStore'
 import { formatTraceTimestamp, getTraceEventMeta } from '@utils/chat/chatTrace.utils'
 import { useI18n } from '@/i18n'
 
 import { buildContextItems } from '../builders/ChatDebugContextBuilders'
+import { buildContextViewItem } from '../builders/ChatDebugContextViewBuilders'
 import { buildExecutionItems } from '../builders/ChatDebugExecutionBuilders'
 import { buildModelContextItems } from '../builders/ChatDebugModelContextBuilders'
-import { buildContextViewItem } from '../builders/ChatDebugContextViewBuilders'
-import { ContextOSTabPanel } from '../context/ContextOSTabPanel'
 import { buildToolItems } from '../builders/ChatDebugToolBuilders'
-
-import { isToolRelatedIpcChannel } from '@hooks/debug/debugIpcChannels.utils'
+import { ContextOSTabPanel } from '../context/ContextOSTabPanel'
 
 import { ChatDebugPromptSection } from './ChatDebugPromptSection'
 import { ChatDebugTimeline } from './ChatDebugTimeline'
@@ -214,9 +214,7 @@ export function DebugModuleSections({
             activeTurn: snapshot.runtime.activeTurn,
             completedTurns: snapshot.runtime.completedTurns,
             isStreaming: snapshot.isStreaming,
-            runProfile: snapshot.runProfile,
             goalMode: snapshot.goalMode,
-            autoMemoryEnabled: snapshot.autoMemoryEnabled,
             lastError: snapshot.runtime.lastError,
             connectionRetryAttempt: snapshot.runtime.connectionRetryAttempt,
             connectionRetryMaxAttempts: snapshot.runtime.connectionRetryMaxAttempts,
@@ -265,7 +263,6 @@ export function DebugModuleSections({
     () =>
       activeModule === 'memory'
         ? {
-            autoMemoryEnabled: snapshot.autoMemoryEnabled,
             evidenceLedger: snapshot.runtime.evidenceLedger,
             lastContextUsageEstimate: snapshot.runtime.lastContextUsageEstimate,
             memoryDiagnostics,
@@ -449,9 +446,7 @@ export function DebugModuleSections({
           </div>
         )
       case 'memory':
-        return !snapshot.memoryEvidenceCount &&
-          !snapshot.autoMemoryEnabled &&
-          !memoryDiagnostics ? (
+        return !snapshot.memoryEvidenceCount && !memoryDiagnostics ? (
           <DebugEmptyLine />
         ) : memoryPayload ? (
           <DebugJsonBlock value={memoryPayload} />

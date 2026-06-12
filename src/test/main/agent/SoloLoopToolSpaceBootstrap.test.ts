@@ -58,7 +58,7 @@ function createToolContext() {
     },
     {
       category: { id: 'workspace-execute' as ToolCategoryId },
-      tools: [descriptor('velaros_workspace_run_command', 'workspace-execute')],
+      tools: [descriptor('ws_run_command', 'workspace-execute')],
     },
   ]
 
@@ -204,20 +204,8 @@ function createEvents(turnContexts: StreamTurnContextPayload[] = [], runtimeEven
   } as any
 }
 
-function createNoopToolAllocatorAdvisor() {
-  return {
-    configure: () => undefined,
-    advise: async () => ({
-      grantedCategoryIds: [],
-      grantedToolNames: [],
-      message: 'noop advisor',
-    }),
-  }
-}
-
 function createLoop(
   turnRunner: any,
-  createToolAllocatorAdvisor: any = createNoopToolAllocatorAdvisor,
   toolRegistry: any = createToolRegistry()
 ) {
   return new SoloStreamLoop(
@@ -225,8 +213,17 @@ function createLoop(
     turnRunner,
     new AgentHistoryHelper(),
     createRunContextHelper(),
-    toolRegistry,
-    createToolAllocatorAdvisor
+    toolRegistry
+  )
+}
+
+function createLoopWithProductionDefaults(turnRunner: any, toolRegistry: any = createToolRegistry()) {
+  return new SoloStreamLoop(
+    createRuntimeHelper(),
+    turnRunner,
+    new AgentHistoryHelper(),
+    createRunContextHelper(),
+    toolRegistry
   )
 }
 
@@ -246,7 +243,7 @@ function createExecuteArgs(
         WorkspaceKernelToolNames.read,
         WorkspaceKernelToolNames.search,
         WorkspaceKernelToolNames.applyEdit,
-        'velaros_workspace_run_command',
+        'ws_run_command',
       ],
     },
     chatConfig: {},
@@ -268,7 +265,7 @@ function createExecuteArgs(
         WorkspaceKernelToolNames.read,
         WorkspaceKernelToolNames.search,
         WorkspaceKernelToolNames.applyEdit,
-        'velaros_workspace_run_command',
+        'ws_run_command',
       ],
       enabledToolCategories: ['general'],
     },
@@ -276,7 +273,7 @@ function createExecuteArgs(
   } as any
 }
 
-test('SoloStreamLoop preloads workspace inspection and forces tool_find discovery', async () => {
+test('SoloStreamLoop preloads workspace inspection and forces tool_map discovery', async () => {
   const streamTurnCalls: any[] = []
   const turnRunner = {
     executeStreamTurn: async (args: any) => {
@@ -299,7 +296,7 @@ test('SoloStreamLoop preloads workspace inspection and forces tool_find discover
   )
 
   assert.deepEqual(result, { status: 'completed' })
-  assert.equal(streamTurnCalls[0]?.toolChoice?.toolName, 'tool_find')
+  assert.equal(streamTurnCalls[0]?.toolChoice?.toolName, 'tool_map')
   assert.equal(streamTurnCalls[1]?.toolChoice, undefined)
   assert.ok(toolContext.codingSession.getEnabledToolCategories().includes('workspace-inspect'))
   assert.ok(streamTurnCalls[0]?.allowTools.includes(WorkspaceKernelToolNames.read))
@@ -323,7 +320,6 @@ test('SoloStreamLoop reuses prepared tool schema chars after run planning', asyn
   }
   const loop = createLoop(
     turnRunner,
-    createNoopToolAllocatorAdvisor,
     createToolRegistry({ estimateByNameCalls, estimateTotalCalls })
   )
 
@@ -355,14 +351,12 @@ test('SoloStreamLoop retries forced discovery once when the model ignores toolCh
 
   assert.deepEqual(result, { status: 'completed' })
   assert.equal(streamTurnCalls.length, 2)
-  assert.equal(streamTurnCalls[0]?.toolChoice?.toolName, 'tool_find')
-  assert.equal(streamTurnCalls[1]?.toolChoice?.toolName, 'tool_find')
+  assert.equal(streamTurnCalls[0]?.toolChoice?.toolName, 'tool_map')
+  assert.equal(streamTurnCalls[1]?.toolChoice?.toolName, 'tool_map')
 })
 
-test('SoloStreamLoop invokes the isolated tool allocator advisor before the main model turn', async () => {
+test('SoloStreamLoop keeps tool allocation deterministic when bootstrap is satisfied', async () => {
   const streamTurnCalls: any[] = []
-  const advisorCalls: any[] = []
-  const runtimeConfigurations: any[] = []
   const runtimeEvents: any[] = []
   const turnContexts: StreamTurnContextPayload[] = []
   const turnRunner = {
@@ -372,19 +366,7 @@ test('SoloStreamLoop invokes the isolated tool allocator advisor before the main
     },
     appendToolResultsToHistory: async () => undefined,
   }
-  const loop = createLoop(turnRunner, () => ({
-    configure: (runtime: any) => {
-      runtimeConfigurations.push(runtime)
-    },
-    advise: async (input: any) => {
-      advisorCalls.push(input)
-      return {
-        grantedCategoryIds: ['workspace-edit'],
-        grantedToolNames: [],
-        message: 'advisor granted workspace edit',
-      }
-    },
-  }))
+  const loop = createLoop(turnRunner)
 
   const result = await loop.execute(
     createExecuteArgs(
@@ -395,22 +377,13 @@ test('SoloStreamLoop invokes the isolated tool allocator advisor before the main
   )
 
   assert.deepEqual(result, { status: 'completed' })
-  assert.equal(runtimeConfigurations.length, streamTurnCalls.length)
-  assert.equal(advisorCalls.length, streamTurnCalls.length)
-  assert.equal(advisorCalls[0].latestUserText, '修改文件')
   assert.ok(
     streamTurnCalls[0]?.allowTools.includes(WorkspaceKernelToolNames.applyEdit)
   )
-  assert.deepEqual(turnContexts[0]?.toolAllocatorTelemetry, {
-    advisorCalled: true,
-    advisorMessage: 'advisor granted workspace edit',
-    advisorError: null,
-    fuseTripped: false,
-    fuseMessage: null,
-    grantedCategoryIds: ['workspace-edit'],
-    grantedToolCount: 1,
-    deniedRequests: [],
-  })
+  assert.equal(turnContexts[0]?.toolAllocatorTelemetry?.advisorCalled, false)
+  assert.equal(turnContexts[0]?.toolAllocatorTelemetry?.advisorMessage, null)
+  assert.equal(turnContexts[0]?.toolAllocatorTelemetry?.advisorError, null)
+  assert.equal(turnContexts[0]?.toolAllocatorTelemetry?.fuseTripped, false)
   assert.equal(
     Object.prototype.hasOwnProperty.call(turnContexts[0]?.toolAllocatorTelemetry ?? {}, 'catalog'),
     false
@@ -430,13 +403,10 @@ test('SoloStreamLoop invokes the isolated tool allocator advisor before the main
   assert.ok(emittedPhases.indexOf('preparing-tools') < emittedPhases.indexOf('building-prompt'))
 })
 
-test('SoloStreamLoop clearSession removes bootstrap state, allocator, and advisor for one session', async () => {
-  const sessionId = 'cleanup-session'
+test('SoloStreamLoop uses deterministic tool allocation by default', async () => {
   const streamTurnCalls: any[] = []
-  const configuredAdvisorIds: number[] = []
-  const advisedByIds: number[] = []
-  const createdAdvisorKeys: string[] = []
-  let nextAdvisorId = 0
+  const runtimeEvents: any[] = []
+  const turnContexts: StreamTurnContextPayload[] = []
   const turnRunner = {
     executeStreamTurn: async (args: any) => {
       streamTurnCalls.push(args)
@@ -444,23 +414,33 @@ test('SoloStreamLoop clearSession removes bootstrap state, allocator, and adviso
     },
     appendToolResultsToHistory: async () => undefined,
   }
-  const loop = createLoop(turnRunner, (key: string) => {
-    const advisorId = ++nextAdvisorId
-    createdAdvisorKeys.push(`${key}:${advisorId}`)
-    return {
-      configure: () => {
-        configuredAdvisorIds.push(advisorId)
-      },
-      advise: async () => {
-        advisedByIds.push(advisorId)
-        return {
-          grantedCategoryIds: [],
-          grantedToolNames: [],
-          message: `advisor ${advisorId}`,
-        }
-      },
-    }
-  })
+  const loop = createLoopWithProductionDefaults(turnRunner)
+
+  const result = await loop.execute(
+    createExecuteArgs(
+      [{ role: 'user', content: '修改文件' }],
+      createToolContext(),
+      createEvents(turnContexts, runtimeEvents)
+    )
+  )
+
+  assert.deepEqual(result, { status: 'completed' })
+  assert.equal(streamTurnCalls.length, 2)
+  assert.deepEqual(turnContexts[0]?.toolAllocatorTelemetry?.advisorCalled, false)
+  assert.equal(turnContexts[0]?.toolAllocatorTelemetry?.advisorMessage, null)
+})
+
+test('SoloStreamLoop clearSession removes bootstrap state and allocator for one session', async () => {
+  const sessionId = 'cleanup-session'
+  const streamTurnCalls: any[] = []
+  const turnRunner = {
+    executeStreamTurn: async (args: any) => {
+      streamTurnCalls.push(args)
+      return { hasToolUse: false }
+    },
+    appendToolResultsToHistory: async () => undefined,
+  }
+  const loop = createLoop(turnRunner)
   const toolContext = createToolContext()
   toolContext.sessionId = sessionId
   const executeDiscovery = () =>
@@ -472,23 +452,15 @@ test('SoloStreamLoop clearSession removes bootstrap state, allocator, and adviso
     )
 
   await executeDiscovery()
-  assert.equal(streamTurnCalls[0]?.toolChoice?.toolName, 'tool_find')
-  assert.equal(streamTurnCalls[1]?.toolChoice?.toolName, 'tool_find')
-  assert.deepEqual(createdAdvisorKeys, [`${sessionId}:1`])
-  assert.deepEqual([...new Set(configuredAdvisorIds)], [1])
-  assert.deepEqual([...new Set(advisedByIds)], [1])
+  assert.equal(streamTurnCalls[0]?.toolChoice?.toolName, 'tool_map')
+  assert.equal(streamTurnCalls[1]?.toolChoice?.toolName, 'tool_map')
 
   streamTurnCalls.length = 0
-  configuredAdvisorIds.length = 0
-  advisedByIds.length = 0
 
   ;(loop as any).clearSession(sessionId)
 
   await executeDiscovery()
 
-  assert.equal(streamTurnCalls[0]?.toolChoice?.toolName, 'tool_find')
-  assert.equal(streamTurnCalls[1]?.toolChoice?.toolName, 'tool_find')
-  assert.deepEqual(createdAdvisorKeys, [`${sessionId}:1`, `${sessionId}:2`])
-  assert.deepEqual([...new Set(configuredAdvisorIds)], [2])
-  assert.deepEqual([...new Set(advisedByIds)], [2])
+  assert.equal(streamTurnCalls[0]?.toolChoice?.toolName, 'tool_map')
+  assert.equal(streamTurnCalls[1]?.toolChoice?.toolName, 'tool_map')
 })

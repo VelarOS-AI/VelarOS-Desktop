@@ -1,141 +1,127 @@
-
 import { DynamicHandlesMarker, PinnedEvidenceMarker } from '@velaros/agent-runtime'
 
 import { defineVelaTool } from '../../ToolTypes'
 
-import type { ReadEvidenceInput, ReadToolPayloadInput, RetrieveChatContextInput, SearchConversationHistoryInput, SearchTerminalOutputInput } from './ContextRetrieval'
-import { readEvidenceSchema, readToolPayloadSchema, retrieveChatContextSchema, searchConversationHistorySchema, searchTerminalOutputSchema } from './ContextRetrieval'
+import type { RecallContextInput } from './ContextRetrieval'
+import { recallContextSchema } from './ContextRetrieval'
 
-const searchConversationHistory = defineVelaTool<SearchConversationHistoryInput>({
-  name: 'search_conversation_history',
+const recallContext = defineVelaTool<RecallContextInput>({
+  name: 'recall_context',
   role: 'inspect',
   category: 'general',
-  summary: '搜索较早的可见聊天记录。',
-  suitable: ['需要从历史对话中找文件名、错误、决策或用户意图。'],
-  forbidden: ['不要用它读取工作区当前文件内容。'],
-  usage: ['传聚焦 query；按需调整 maxResults 和 maxChars。'],
-  examples: [{ query: "auth decision" }],
-  notes: ['只返回匹配消息摘要和 message handle。'],
-  schema: searchConversationHistorySchema,
+  summary: '统一找回本会话之前见过的上下文。',
+  suitable: [
+    '需要找回较早对话、压缩上下文、pinned evidence、历史工具 payload 或终端日志。',
+    '看到动态上下文 handle、evidence id、tool call id 或 ctx-payload:* 引用后需要取回详情。',
+  ],
+  forbidden: [
+    '不要用它读取工作区当前文件内容；当前状态必须用工作区工具重新确认。',
+    '不要重复取回同一个 ref；摘要足够时直接继续。',
+  ],
+  usage: [
+    '搜索未知内容时传 query，kind 默认 all，会同时查会话历史和终端日志。',
+    '精确取回时传 ref + refKind + reason，例如 evidence、tool-payload、payload-ref 或 context-handle。',
+  ],
+  examples: [
+    { query: "BASE_REVISION_MISMATCH", kind: "all" },
+    { ref: "ev_123", refKind: "evidence", reason: "need pinned evidence" },
+    { ref: "call_abc", refKind: "tool-payload", reason: "need full tool result" },
+    { ref: "message:12", refKind: "context-handle", reason: "need prior requirement" },
+  ],
+  notes: [
+    `优先阅读 ${PinnedEvidenceMarker}/${DynamicHandlesMarker} 摘要；不足时再取回详情。`,
+    '返回的是历史上下文，不代表当前文件或终端状态。',
+  ],
+  schema: recallContextSchema,
   permissions: [],
   isConcurrencySafe: () => true,
   execute: async (input, ctx) => {
     const conversation = ctx.conversation
+    const maxChars = toNullable(input.maxChars)
 
-    return conversation.searchConversationHistory({
-      sessionId: ctx.sessionId,
-      query: input.query,
-      maxResults: toNullable(input.maxResults),
-      maxChars: toNullable(input.maxChars),
-    })
+    if (input.ref && input.refKind) {
+      switch (input.refKind) {
+        case 'evidence':
+          return {
+            kind: input.refKind,
+            result: await conversation.readEvidence({
+              sessionId: ctx.sessionId,
+              evidenceId: input.ref,
+              maxChars,
+            }),
+          }
+        case 'tool-payload':
+          return {
+            kind: input.refKind,
+            result: await conversation.readToolPayload({
+              sessionId: ctx.sessionId,
+              toolCallId: input.ref,
+              reason: input.reason!,
+              maxChars,
+            }),
+          }
+        case 'payload-ref':
+          return {
+            kind: input.refKind,
+            result: await conversation.readToolPayload({
+              sessionId: ctx.sessionId,
+              payloadRef: input.ref,
+              reason: input.reason!,
+              maxChars,
+            }),
+          }
+        case 'context-handle':
+          return {
+            kind: input.refKind,
+            result: await conversation.retrieveContextPayload({
+              sessionId: ctx.sessionId,
+              handleId: input.ref,
+              reason: input.reason!,
+              maxChars,
+            }),
+          }
+      }
+    }
+
+    const query = input.query!.trim()
+    const kind = input.kind ?? 'all'
+    const maxResults = toNullable(input.maxResults)
+    const results = []
+
+    if (kind === 'all' || kind === 'conversation') {
+      results.push({
+        kind: 'conversation',
+        result: await conversation.searchConversationHistory({
+          sessionId: ctx.sessionId,
+          query,
+          maxResults,
+          maxChars,
+        }),
+      })
+    }
+
+    if (kind === 'all' || kind === 'terminal') {
+      results.push({
+        kind: 'terminal',
+        result: await conversation.searchTerminalOutput({
+          sessionId: ctx.sessionId,
+          query,
+          maxResults,
+          maxChars,
+        }),
+      })
+    }
+
+    return {
+      kind,
+      query,
+      results,
+    }
   },
 })
 
-const readEvidence = defineVelaTool<ReadEvidenceInput>({
-  name: 'read_evidence',
-  role: 'inspect',
-  category: 'general',
-  summary: '读取 Context OS evidence ledger 记录。',
-  suitable: ['需要查看已固定或调试视图中的证据详情。'],
-  forbidden: ['不要把 stale 或 reread-required evidence 直接用于修改。'],
-  usage: ['传 evidenceId；按需传 maxChars。'],
-  examples: [{ evidenceId: "ev_123" }],
-  notes: ['过期证据必须重新读取工作区文件后再用于编辑。'],
-  schema: readEvidenceSchema,
-  permissions: [],
-  isConcurrencySafe: () => true,
-  execute: async (input, ctx) => {
-    const conversation = ctx.conversation
-
-    return conversation.readEvidence({
-      sessionId: ctx.sessionId,
-      evidenceId: input.evidenceId,
-      maxChars: toNullable(input.maxChars),
-    })
-  },
-})
-
-const readToolPayload = defineVelaTool<ReadToolPayloadInput>({
-  name: 'read_tool_payload',
-  role: 'inspect',
-  category: 'general',
-  summary: '按 toolCallId 或 payloadRef 读取保存的工具 payload。',
-  suitable: ['当前摘要不足，需要查看历史工具结果。'],
-  forbidden: ['不要重复读取同一 payload。'],
-  usage: ['传 toolCallId 或 payloadRef，并说明 reason；按需传 maxChars。'],
-  examples: [{ toolCallId: "call_abc", reason: "need full diff" }],
-  notes: ['toolCallId 不带 tool: 前缀；payloadRef 可直接使用 ctx-payload:*。'],
-  schema: readToolPayloadSchema,
-  permissions: [],
-  isConcurrencySafe: () => true,
-  execute: async (input, ctx) => {
-    const conversation = ctx.conversation
-
-    return conversation.readToolPayload({
-      sessionId: ctx.sessionId,
-      toolCallId: toOptional(input.toolCallId),
-      payloadRef: toOptional(input.payloadRef),
-      reason: input.reason,
-      maxChars: toNullable(input.maxChars),
-    })
-  },
-})
-
-const searchTerminalOutput = defineVelaTool<SearchTerminalOutputInput>({
-  name: 'search_terminal_output',
-  role: 'inspect',
-  category: 'general',
-  summary: '搜索已保存的内部终端日志片段。',
-  suitable: ['需要从历史终端日志中找错误、命令或路径。'],
-  forbidden: ['不要用它确认工作区当前状态。'],
-  usage: ['传聚焦 query；按需调整 maxResults 和 maxChars。'],
-  examples: [{ query: "TypeError" }],
-  notes: ['当前状态仍要用工作区工具确认。'],
-  schema: searchTerminalOutputSchema,
-  permissions: [],
-  isConcurrencySafe: () => true,
-  execute: async (input, ctx) => {
-    const conversation = ctx.conversation
-
-    return conversation.searchTerminalOutput({
-      sessionId: ctx.sessionId,
-      query: input.query,
-      maxResults: toNullable(input.maxResults),
-      maxChars: toNullable(input.maxChars),
-    })
-  },
-})
-
-const retrieveChatContext = defineVelaTool<RetrieveChatContextInput>({
-  name: 'retrieve_chat_context',
-  role: 'inspect',
-  category: 'general',
-  summary: '按需取回已压缩的历史上下文 payload。',
-  suitable: [`${DynamicHandlesMarker} 摘要与 ${PinnedEvidenceMarker} 不足以继续判断。`],
-  forbidden: ['不要重复检索同一个 handle。'],
-  usage: ['传 handleId 和 reason；按需传 maxChars。'],
-  examples: [{ handleId: "message:12", reason: "need prior requirement" }],
-  notes: ['可取回历史会话或工具结果 payload。'],
-  schema: retrieveChatContextSchema,
-  permissions: [],
-  isConcurrencySafe: () => true,
-  execute: async (input, ctx) => {
-    const conversation = ctx.conversation
-
-    return conversation.retrieveContextPayload({
-      sessionId: ctx.sessionId,
-      handleId: input.handleId,
-      reason: input.reason,
-      maxChars: toNullable(input.maxChars),
-    })
-  },
-})
 const contextRetrievalTools = {
-  retrieve_chat_context: retrieveChatContext,
-  search_conversation_history: searchConversationHistory,
-  read_evidence: readEvidence,
-  read_tool_payload: readToolPayload,
-  search_terminal_output: searchTerminalOutput,
+  recall_context: recallContext,
 }
 
 export { contextRetrievalTools }

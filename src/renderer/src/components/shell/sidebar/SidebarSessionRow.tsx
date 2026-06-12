@@ -1,8 +1,3 @@
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Text } from '@velaros/ui/primitives/display/Text'
-import { Input } from '@velaros/ui/primitives/forms/Input'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@velaros/ui/primitives/overlays/Dialog'
 import { type ReactElement, useEffect, useRef, useState } from 'react'
 import {
   DotsThreeIcon,
@@ -13,6 +8,12 @@ import {
 } from '@phosphor-icons/react'
 
 import { AppError } from '@velaros/core/error'
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Input } from '@velaros/ui/primitives/forms/Input'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@velaros/ui/primitives/overlays/Dialog'
+
 import { useLatest, useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { useSidebarSessionRowWorktree } from '@hooks/shell/useSidebarSessionRowWorktree'
 import { SidebarSessionMenuRootAttribute } from '@hooks/useSidebarSessionState'

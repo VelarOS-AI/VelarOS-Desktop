@@ -2,14 +2,14 @@ import { structureToolDescriptionsForCategory } from '@velaros/core/utils/ToolDe
 
 import { browserArtifactTools } from './Artifacts.tool'
 import { browserEventTools } from './Events.tool'
-import { browserExtractionTools } from './Extraction.tool'
 import { browserExportTools } from './Export.tool'
+import { browserExtractionTools } from './Extraction.tool'
+import { browserFetchTools } from './Fetch.tool'
 import { browserInspectionTools } from './Inspection.tool'
 import { browserInteractionTools } from './Interaction.tool'
 import { browserPageDataTools } from './PageData.tool'
 import { browserRecipeTools } from './Recipe.tool'
 import { browserSessionTools } from './Sessions.tool'
-import { browserFetchTools } from './Fetch.tool'
 import { browserUploadTools } from './Upload.tool'
 
 /**
@@ -33,20 +33,11 @@ const rawBrowserTools = {
   browser_inspect_page: browserInspectionTools.browser_inspect_page,
   browser_capture_screenshot: browserInspectionTools.browser_capture_screenshot,
   /** 页面交互动作。 */
-  browser_perform_target_action: browserInteractionTools.browser_perform_target_action,
-  browser_navigate_page: browserInteractionTools.browser_navigate_page,
-  browser_scroll_page: browserInteractionTools.browser_scroll_page,
+  ...browserInteractionTools,
   browser_query_elements: browserInspectionTools.browser_query_elements,
   browser_get_page_diagnostics: browserInspectionTools.browser_get_page_diagnostics,
   /** 精确查询元素视口坐标，用于坐标点击前定位。 */
   browser_get_element_bounds: browserInspectionTools.browser_get_element_bounds,
-  browser_type_text: browserInteractionTools.browser_type_text,
-  browser_press_key: browserInteractionTools.browser_press_key,
-  browser_move_mouse: browserInteractionTools.browser_move_mouse,
-  browser_click_coordinates: browserInteractionTools.browser_click_coordinates,
-  browser_wait_for_selector: browserInteractionTools.browser_wait_for_selector,
-  browser_set_viewport: browserInteractionTools.browser_set_viewport,
-  browser_set_page_zoom: browserInteractionTools.browser_set_page_zoom,
   /** 阻塞事件处理与文件上传。 */
   ...browserEventTools,
   ...browserUploadTools,
@@ -54,10 +45,7 @@ const rawBrowserTools = {
   /** 页面存储读取、脚本评估和结构化抽取。 */
   browser_read_page_storage: browserPageDataTools.browser_read_page_storage,
   browser_evaluate_script: browserPageDataTools.browser_evaluate_script,
-  browser_extract_table: browserExtractionTools.browser_extract_table,
-  browser_extract_list: browserExtractionTools.browser_extract_list,
-  browser_paginate_extract: browserExtractionTools.browser_paginate_extract,
-  browser_extract_page_content: browserExtractionTools.browser_extract_page_content,
+  ...browserExtractionTools,
   /** WYSIWYG 统一导出入口。 */
   browser_export_page: browserExportTools.browser_export_page,
   browser_capture_region: browserInspectionTools.browser_capture_region,

@@ -5,6 +5,7 @@
  * area: main
  */
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 
 import { test } from 'bun:test'
 
@@ -48,6 +49,22 @@ function directlyExposedToolDescriptor(
     },
   })
 }
+
+test('tool exposure policies are keyed by the run profile type', () => {
+  const toolTypesSource = readFileSync('packages/core/src/types/tool.ts', 'utf8')
+  const residentToolsSource = readFileSync('packages/core/src/constants/residentTools.ts', 'utf8')
+  const metadataCatalogSource = readFileSync(
+    'packages/core/src/constants/toolMetadataCatalog.ts',
+    'utf8'
+  )
+
+  assert.doesNotMatch(toolTypesSource, /ToolExposureProfileId/u)
+  assert.match(toolTypesSource, /profiles\?: Partial<Record<RunProfileId, ToolExposureProfilePolicy>>/u)
+  assert.doesNotMatch(residentToolsSource, /ToolExposureProfileId/u)
+  assert.match(residentToolsSource, /Record<RunProfileId, readonly string\[\]>/u)
+  assert.doesNotMatch(metadataCatalogSource, /ToolExposureProfileId/u)
+  assert.match(metadataCatalogSource, /const AllExposureProfiles: RunProfileId\[\]/u)
+})
 
 test('resolveRunProfileForRuntime selects profiles from model-scale context windows', () => {
   assert.equal(resolveRunProfileForRuntime({ contextWindow: 127_999 }).profile, 'tiny')
@@ -96,7 +113,7 @@ test('resolveRunProfileForRuntime falls back to model catalog context windows', 
   })
 })
 
-test('applyRunProfileToolExposure gives tiny models the kernel and workspace bootstrap by default', () => {
+test('applyRunProfileToolExposure gives tiny models the resident primitive bootstrap by default', () => {
   const result = applyRunProfileToolExposure(
     [
       'create_word_document',
@@ -113,12 +130,18 @@ test('applyRunProfileToolExposure gives tiny models the kernel and workspace boo
       'switch_run_profile',
       'update_plan',
       'get_plan',
-      'velaros_workspace_search',
-      'velaros_workspace_read',
-      'velaros_workspace_prepare_edit',
-      'velaros_workspace_apply_edit',
-      'run_command',
-      'atomic_read',
+      'get_goal',
+      'create_goal',
+      'update_goal',
+      'ws_search',
+      'ws_read',
+      'ws_edit',
+      'ws_prepare_edit',
+      'ws_apply_edit',
+      'bash',
+      'read',
+      'list',
+      'grep',
     ],
     'tiny',
     {
@@ -126,11 +149,11 @@ test('applyRunProfileToolExposure gives tiny models the kernel and workspace boo
     }
   )
 
-  assert.ok(result.allowedTools.includes('tool_batch'))
   assert.ok(result.allowedTools.includes('tool_map'))
-  assert.ok(result.allowedTools.includes('tool_find'))
-  assert.ok(result.allowedTools.includes('tool_page'))
   assert.ok(result.allowedTools.includes('tool_replace'))
+  assert.equal(result.allowedTools.includes('tool_batch'), false)
+  assert.equal(result.allowedTools.includes('tool_find'), false)
+  assert.equal(result.allowedTools.includes('tool_page'), false)
   assert.equal(result.allowedTools.includes('tool_read'), false)
   assert.equal(result.allowedTools.includes('tool_reflect'), false)
   assert.ok(result.allowedTools.includes('workspace_roots'))
@@ -138,24 +161,32 @@ test('applyRunProfileToolExposure gives tiny models the kernel and workspace boo
   assert.equal(result.allowedTools.includes('switch_run_profile'), false)
   assert.equal(result.allowedTools.includes('update_plan'), false)
   assert.equal(result.allowedTools.includes('get_plan'), false)
-  assert.equal(result.allowedTools.includes('run_command'), false)
+  assert.ok(result.allowedTools.includes('get_goal'))
+  assert.ok(result.allowedTools.includes('create_goal'))
+  assert.ok(result.allowedTools.includes('update_goal'))
+  assert.ok(result.allowedTools.includes('ws_edit'))
+  assert.ok(result.allowedTools.includes('bash'))
+  assert.ok(result.allowedTools.includes('read'))
+  assert.ok(result.allowedTools.includes('list'))
+  assert.ok(result.allowedTools.includes('grep'))
   assert.deepEqual(
     result.droppedTools.sort(),
     [
       'browser_click_coordinates',
       'create_word_document',
       'get_plan',
-      'atomic_read',
-      'run_command',
+      'update_plan',
       'show_user_action_cards',
       'switch_run_profile',
+      'tool_batch',
+      'tool_find',
+      'tool_page',
       'tool_read',
       'tool_reflect',
-      'update_plan',
-      'velaros_workspace_apply_edit',
-      'velaros_workspace_prepare_edit',
-      'velaros_workspace_read',
-      'velaros_workspace_search',
+      'ws_apply_edit',
+      'ws_prepare_edit',
+      'ws_read',
+      'ws_search',
     ].sort()
   )
 })
@@ -191,16 +222,34 @@ test('applyRunProfileToolExposure reserves progressively larger bootstrap sets b
     'show_user_action_cards',
     'update_plan',
     'get_plan',
+    'get_goal',
+    'create_goal',
+    'update_goal',
+    'request_confirmation',
     'switch_run_profile',
     'workspace_roots',
-    'run_command',
+    'bash',
+    'read',
+    'list',
+    'grep',
+    'edit',
+    'write',
+    'ps',
+    'open',
+    'dispatch_agent',
+    'ws_read',
+    'ws_search',
+    'git_status',
+    'git_diff',
+    'ws_edit',
+    'ws_run_command',
     'suggest_system_tool_install',
     'cold_tool',
   ]
   const options = {
     toolDescriptors: tools.map((name) =>
       toolDescriptor(name, {
-        categoryId: name === 'run_command' ? 'system-control' : 'general',
+        categoryId: name === 'bash' ? 'system-control' : 'general',
         exposure: name === 'cold_tool' ? { tier: 'common', rank: 900 } : undefined,
       })
     ),
@@ -212,31 +261,63 @@ test('applyRunProfileToolExposure reserves progressively larger bootstrap sets b
   const compact = applyRunProfileToolExposure(tools, 'compact', options)
   const balanced = applyRunProfileToolExposure(tools, 'balanced', options)
   const expanded = applyRunProfileToolExposure(tools, 'expanded', options)
-  const kernelTools = [
-    'tool_batch',
-    'tool_map',
-    'tool_find',
-    'tool_page',
-    'tool_replace',
-  ]
-
-  for (const toolName of [...kernelTools, 'workspace_roots']) {
-    assert.ok(tiny.allowedTools.includes(toolName), `tiny should reserve ${toolName}`)
-  }
-  assert.equal(tiny.allowedTools.includes('show_user_action_cards'), false)
-  assert.equal(tiny.allowedTools.includes('run_command'), false)
+  const kernelTools = ['tool_map', 'tool_replace']
+  const nonResidentToolSpaceTools = ['tool_batch', 'tool_find', 'tool_page']
 
   for (const toolName of [
     ...kernelTools,
+    'read',
+    'list',
+    'grep',
+    'bash',
+    'get_goal',
+    'create_goal',
+    'update_goal',
+    'workspace_roots',
+    'ws_edit',
+  ]) {
+    assert.ok(tiny.allowedTools.includes(toolName), `tiny should reserve ${toolName}`)
+  }
+  for (const toolName of nonResidentToolSpaceTools) {
+    assert.equal(tiny.allowedTools.includes(toolName), false, `${toolName} should be on-demand`)
+  }
+  assert.equal(tiny.allowedTools.includes('show_user_action_cards'), false)
+  assert.equal(tiny.allowedTools.includes('update_plan'), false)
+  assert.equal(tiny.allowedTools.includes('get_plan'), false)
+  assert.equal(tiny.allowedTools.includes('edit'), false)
+
+  for (const toolName of [
+    ...kernelTools,
+    'read',
+    'list',
+    'grep',
+    'bash',
+    'edit',
+    'ps',
+    'open',
+    'request_confirmation',
     'workspace_roots',
     'show_user_action_cards',
     'switch_run_profile',
+    'ws_read',
+    'ws_search',
+    'git_status',
+    'git_diff',
+    'ws_edit',
   ]) {
     assert.ok(compact.allowedTools.includes(toolName), `compact should reserve ${toolName}`)
   }
-  assert.equal(compact.allowedTools.includes('run_command'), false)
+  for (const toolName of nonResidentToolSpaceTools) {
+    assert.equal(compact.allowedTools.includes(toolName), false, `${toolName} should be on-demand`)
+  }
+  assert.equal(compact.allowedTools.includes('write'), false)
+  assert.equal(compact.allowedTools.includes('dispatch_agent'), false)
+  assert.equal(compact.allowedTools.includes('ws_run_command'), false)
 
-  assert.ok(balanced.allowedTools.includes('run_command'))
+  assert.ok(balanced.allowedTools.includes('write'))
+  assert.ok(balanced.allowedTools.includes('dispatch_agent'))
+  assert.ok(balanced.allowedTools.includes('ws_edit'))
+  assert.ok(balanced.allowedTools.includes('ws_run_command'))
   assert.equal(balanced.allowedTools.includes('suggest_system_tool_install'), false)
   assert.ok(expanded.allowedTools.includes('suggest_system_tool_install'))
 
@@ -293,7 +374,7 @@ test('applyRunProfileToolExposure applies strict count to pageable tools when sc
   )
 })
 
-test('applyRunProfileToolExposure keeps workspace tools hidden until page-in or capability activation', () => {
+test('applyRunProfileToolExposure keeps nonresident workspace tools hidden until page-in or capability activation', () => {
   const tools = [
     'tool_batch',
     'tool_map',
@@ -302,47 +383,92 @@ test('applyRunProfileToolExposure keeps workspace tools hidden until page-in or 
     'tool_read',
     'tool_replace',
     'tool_reflect',
-    'velaros_workspace_read',
-    'velaros_workspace_apply_edit',
-    'run_command',
+    'ws_read',
+    'ws_apply_edit',
+    'ws_run_command',
     'create_word_document',
   ]
   const result = applyRunProfileToolExposure(tools, 'compact', {
     toolDescriptors: [
       toolDescriptor('create_word_document', { categoryId: 'office' }),
-      toolDescriptor('velaros_workspace_read', { categoryId: 'workspace-inspect' }),
-      toolDescriptor('velaros_workspace_apply_edit', { categoryId: 'workspace-edit' }),
-      toolDescriptor('run_command', { categoryId: 'workspace-execute' }),
+      toolDescriptor('ws_read', { categoryId: 'workspace-inspect' }),
+      toolDescriptor('ws_apply_edit', { categoryId: 'workspace-edit' }),
+      toolDescriptor('ws_run_command', { categoryId: 'workspace-execute' }),
     ],
   })
 
   assert.deepEqual(
     result.allowedTools.sort(),
-    [
-      'tool_batch',
-      'tool_map',
-      'tool_find',
-      'tool_page',
-      'tool_replace',
-    ].sort()
+    ['tool_map', 'tool_replace', 'ws_read'].sort()
   )
-  assert.equal(result.allowedTools.includes('velaros_workspace_read'), false)
-  assert.equal(result.allowedTools.includes('velaros_workspace_apply_edit'), false)
-  assert.equal(result.allowedTools.includes('run_command'), false)
+  assert.equal(result.allowedTools.includes('ws_read'), true)
+  assert.equal(result.allowedTools.includes('ws_apply_edit'), false)
+  assert.equal(result.allowedTools.includes('ws_run_command'), false)
   assert.equal(result.allowedTools.includes('create_word_document'), false)
 
   const prepared = applyRunProfileToolExposure(tools, 'compact', {
-    protectedTools: ['velaros_workspace_read'],
+    protectedTools: ['ws_read'],
     toolDescriptors: [
       toolDescriptor('create_word_document', { categoryId: 'office' }),
-      toolDescriptor('velaros_workspace_read', { categoryId: 'workspace-inspect' }),
-      toolDescriptor('velaros_workspace_apply_edit', { categoryId: 'workspace-edit' }),
-      toolDescriptor('run_command', { categoryId: 'workspace-execute' }),
+      toolDescriptor('ws_read', { categoryId: 'workspace-inspect' }),
+      toolDescriptor('ws_apply_edit', { categoryId: 'workspace-edit' }),
+      toolDescriptor('ws_run_command', { categoryId: 'workspace-execute' }),
     ],
   })
 
-  assert.ok(prepared.allowedTools.includes('velaros_workspace_read'))
-  assert.equal(prepared.allowedTools.includes('velaros_workspace_apply_edit'), false)
+  assert.ok(prepared.allowedTools.includes('ws_read'))
+  assert.equal(prepared.allowedTools.includes('ws_apply_edit'), false)
+})
+
+test('applyRunProfileToolExposure keeps workspace transaction protocol discoverable until page-in', () => {
+  const tools = [
+    'tool_map',
+    'tool_replace',
+    'ws_edit',
+    'ws_prepare_edit',
+    'ws_amend_edit',
+    'ws_commit_edit',
+    'ws_apply_edit',
+    'ws_validate',
+    'ws_rollback',
+    'ws_run_batch',
+  ]
+  const descriptors = tools.map((name) =>
+    toolDescriptor(name, {
+      categoryId: name.startsWith('ws_') ? 'workspace-edit' : 'general',
+    })
+  )
+
+  const result = applyRunProfileToolExposure(tools, 'balanced', {
+    toolDescriptors: descriptors,
+    maxToolSchemaCharsOverride: null,
+  })
+
+  assert.ok(result.allowedTools.includes('ws_edit'))
+  for (const transactionTool of [
+    'ws_prepare_edit',
+    'ws_amend_edit',
+    'ws_commit_edit',
+    'ws_apply_edit',
+    'ws_validate',
+    'ws_rollback',
+    'ws_run_batch',
+  ]) {
+    assert.equal(
+      result.allowedTools.includes(transactionTool),
+      false,
+      `${transactionTool} should require explicit page-in`
+    )
+  }
+
+  const prepared = applyRunProfileToolExposure(tools, 'balanced', {
+    protectedTools: ['ws_prepare_edit'],
+    toolDescriptors: descriptors,
+    maxToolSchemaCharsOverride: null,
+  })
+
+  assert.ok(prepared.allowedTools.includes('ws_prepare_edit'))
+  assert.equal(prepared.allowedTools.includes('ws_commit_edit'), false)
 })
 
 test('applyRunProfileToolExposure keeps uncommon tools discoverable until prepared', () => {

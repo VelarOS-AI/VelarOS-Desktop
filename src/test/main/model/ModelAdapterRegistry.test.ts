@@ -10,9 +10,11 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import { ChatProviderPresets } from '@velaros/core/constants/chat'
+import type { ChatProviderId } from '@velaros/core/types'
 import { modelAdapterRegistry } from '@velaros/model-runtime'
 
-import { ChatProviderPresets } from '@velaros/core/constants/chat'
+const FreeLLMApiProviderId = 'freellmapi' as ChatProviderId
 
 test('model adapter registry supports every configured chat provider', () => {
   ChatProviderPresets.forEach((preset) => {
@@ -22,4 +24,8 @@ test('model adapter registry supports every configured chat provider', () => {
       `${preset.id} should have a model adapter`
     )
   })
+})
+
+test('model adapter registry treats FreeLLMAPI as OpenAI-compatible', () => {
+  assert.equal(modelAdapterRegistry.supportsProvider(FreeLLMApiProviderId), true)
 })

@@ -1,9 +1,9 @@
 import { useCallback, useRef } from 'react'
 
-import type { TimerLease } from '@velaros/core/utils/TimerScope'
-
 import type { Result } from '@velaros/core/result'
 import type { AgentProviderRuntimeConfig, ChatConfig, ChatProviderId } from '@velaros/core/types'
+import type { TimerLease } from '@velaros/core/utils/TimerScope'
+
 import { useLatest, useTimerScope, useUnmount } from '@hooks/generic'
 
 import { SaveDebounceMs } from './chatConfig.shared'

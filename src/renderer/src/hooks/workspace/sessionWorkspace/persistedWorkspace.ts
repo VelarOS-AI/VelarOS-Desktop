@@ -6,12 +6,13 @@
  */
 import { readStringScalar } from '@utils'
 
+import { isProjectWorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
 import type {
   BrowserNavigationHistoryEntry,
   BrowserNavigationHistoryRestore,
   SystemOverview,
 } from '@velaros/core/types'
-import { isProjectWorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
+
 import { getBrowserSiteKey, normalizeBrowserDisplayUrl } from '@utils/browser/browserAddress.utils'
 import { createLocalStorageJsonStore } from '@utils/storage'
 

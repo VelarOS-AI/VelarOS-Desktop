@@ -20,6 +20,46 @@ const VelarosExtensionsInstalled = Symbol.for('velaros.extensions.installed');
  * `mapDefined` 的规范实现在 **`utils/mapDefined`**；`packages/core` 内业务可直 import 该模块，以免未加载本文件的运行时缺少全局。
  */
 const velarosGlobal = globalThis;
+function toNullableValue(value) {
+    return value ?? null;
+}
+function toOptionalValue(value) {
+    return value ?? undefined;
+}
+function installVelarosGlobalHelpers() {
+    Object.assign(globalThis, {
+        AppError: CoreAppError,
+        Log: logRuntime,
+        toNullable: toNullableValue,
+        toOptional: toOptionalValue,
+        optionalWhen,
+        optionalWhenLazy,
+        mapDefined,
+    });
+    globalThis.isNull = velarTypeGuards.isNull;
+    globalThis.isNotNull = velarTypeGuards.isNotNull;
+    globalThis.isUndefined = velarTypeGuards.isUndefined;
+    globalThis.isNotUndefined = velarTypeGuards.isNotUndefined;
+    globalThis.isPresent = velarTypeGuards.isPresent;
+    globalThis.isBoolean = velarTypeGuards.isBoolean;
+    globalThis.isTrue = velarTypeGuards.isTrue;
+    globalThis.isFalse = velarTypeGuards.isFalse;
+    globalThis.isString = velarTypeGuards.isString;
+    globalThis.isNonBlankString = velarTypeGuards.isNonBlankString;
+    globalThis.trimmedStringOrEmpty = velarTypeGuards.trimmedStringOrEmpty;
+    globalThis.isNumber = velarTypeGuards.isNumber;
+    globalThis.isPositiveNumber = velarTypeGuards.isPositiveNumber;
+    globalThis.numberOrNull = velarTypeGuards.numberOrNull;
+    globalThis.isFiniteNumber = velarTypeGuards.isFiniteNumber;
+    globalThis.isFunction = velarTypeGuards.isFunction;
+    globalThis.isBigInt = velarTypeGuards.isBigInt;
+    globalThis.isSymbol = velarTypeGuards.isSymbol;
+    globalThis.isObject = velarTypeGuards.isObject;
+    globalThis.isRecord = velarTypeGuards.isRecord;
+    globalThis.isPlainObject = velarTypeGuards.isPlainObject;
+    globalThis.isArray = velarTypeGuards.isArray;
+    globalThis.isNonEmptyArray = velarTypeGuards.isNonEmptyArray;
+}
 if (!velarosGlobal[VelarosExtensionsInstalled]) {
     // ─── Array ───────────────────────────────────────────────────────────────────
     Object.defineProperties(Array.prototype, {
@@ -212,48 +252,11 @@ if (!velarosGlobal[VelarosExtensionsInstalled]) {
         configurable: true,
         writable: true,
     });
-    function toNullableValue(value) {
-        return value ?? null;
-    }
-    function toOptionalValue(value) {
-        return value ?? undefined;
-    }
-    Object.assign(globalThis, {
-        AppError: CoreAppError,
-        Log: logRuntime,
-        toNullable: toNullableValue,
-        toOptional: toOptionalValue,
-        optionalWhen,
-        optionalWhenLazy,
-        mapDefined,
-    });
-    globalThis.isNull = velarTypeGuards.isNull;
-    globalThis.isNotNull = velarTypeGuards.isNotNull;
-    globalThis.isUndefined = velarTypeGuards.isUndefined;
-    globalThis.isNotUndefined = velarTypeGuards.isNotUndefined;
-    globalThis.isPresent = velarTypeGuards.isPresent;
-    globalThis.isBoolean = velarTypeGuards.isBoolean;
-    globalThis.isTrue = velarTypeGuards.isTrue;
-    globalThis.isFalse = velarTypeGuards.isFalse;
-    globalThis.isString = velarTypeGuards.isString;
-    globalThis.isNonBlankString = velarTypeGuards.isNonBlankString;
-    globalThis.trimmedStringOrEmpty = velarTypeGuards.trimmedStringOrEmpty;
-    globalThis.isNumber = velarTypeGuards.isNumber;
-    globalThis.isPositiveNumber = velarTypeGuards.isPositiveNumber;
-    globalThis.numberOrNull = velarTypeGuards.numberOrNull;
-    globalThis.isFiniteNumber = velarTypeGuards.isFiniteNumber;
-    globalThis.isFunction = velarTypeGuards.isFunction;
-    globalThis.isBigInt = velarTypeGuards.isBigInt;
-    globalThis.isSymbol = velarTypeGuards.isSymbol;
-    globalThis.isObject = velarTypeGuards.isObject;
-    globalThis.isRecord = velarTypeGuards.isRecord;
-    globalThis.isPlainObject = velarTypeGuards.isPlainObject;
-    globalThis.isArray = velarTypeGuards.isArray;
-    globalThis.isNonEmptyArray = velarTypeGuards.isNonEmptyArray;
     Object.defineProperty(globalThis, VelarosExtensionsInstalled, {
         value: true,
         enumerable: false,
         configurable: false,
     });
 }
+installVelarosGlobalHelpers();
 //# sourceMappingURL=extensions.js.map

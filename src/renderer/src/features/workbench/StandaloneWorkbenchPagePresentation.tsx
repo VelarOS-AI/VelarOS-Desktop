@@ -2,11 +2,6 @@
  * 独立工作台主界面拼装：左侧工具栏、文件/提交面板、编辑器、右侧工具、底部命令面板与各对话框。
  * 仅消费 `useWorkbenchPageContext` 的 model，DOM/CSS 与原 WorkbenchPage 逐字一致。
  */
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
-import { Title } from '@velaros/ui/primitives/display/Title'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@velaros/ui/primitives/overlays/Dialog'
 import { type ReactElement } from 'react'
 import {
   FolderIcon,
@@ -16,18 +11,25 @@ import {
   TerminalWindowIcon,
   WarningCircleIcon,
 } from '@phosphor-icons/react'
-import type { WorkbenchLanguageServiceDiagnostic } from '@velaros/core/types'
-import { StyleUtils } from '@utils/style/style.utils'
 
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Title } from '@velaros/ui/primitives/display/Title'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@velaros/ui/primitives/overlays/Dialog'
+
+import { StyleUtils } from '@utils/style/style.utils'
 import { WorkbenchChatPanel } from '@/features/workbench/components/chat/WorkbenchChatPanel'
 import { RightToolStrip } from '@/features/workbench/components/chrome/RightToolStrip'
 import { StatusBar } from '@/features/workbench/components/chrome/StatusBar'
 import { CodeGraphDialog } from '@/features/workbench/components/codeGraph/CodeGraphDialog'
 import { CodeInsightPanel } from '@/features/workbench/components/editor/CodeInsightPanel'
-import { EditorPanel } from '@/features/workbench/components/editor/EditorPanel'
-import { FilePanel } from '@/features/workbench/components/files/FilePanel'
+import { WorkbenchEmbeddedKernel } from '@/features/workbench/components/embedded/WorkbenchEmbeddedKernel'
+import {
+  buildStandaloneWorkbenchEditorChrome,
+  buildStandaloneWorkbenchEmbeddedKernelModel,
+} from '@/features/workbench/components/embedded/workbenchEmbeddedKernelAdapter'
 import { ChangesPanel } from '@/features/workbench/components/git/ChangesPanel'
-import { CommitPanel } from '@/features/workbench/components/git/CommitPanel'
 import { ProjectAiIndexDetailsDialog } from '@/features/workbench/components/project/ProjectAiIndexDetailsDialog'
 import { QuickOpen } from '@/features/workbench/components/project/QuickOpen'
 import { WorkbenchSettingsDialog } from '@/features/workbench/components/settings/WorkbenchSettingsDialog'
@@ -37,9 +39,9 @@ import { useWorkbenchPageContext } from '@/features/workbench/WorkbenchPageModel
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 const cx = StyleUtils.bindCx(styles)
-const EMPTY_FILE_DIAGNOSTICS: readonly WorkbenchLanguageServiceDiagnostic[] = []
 
 export function StandaloneWorkbenchPagePresentation(): ReactElement {
+  const model = useWorkbenchPageContext()
   const {
     workbench,
     surface,
@@ -48,24 +50,18 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
     workbenchPreferences,
     workbenchKeymap,
     gitState,
-    topRunControl,
     editorNavigation,
-    chatChangePreview,
-    gitChangeActions,
     chrome,
     dialogs,
     actions,
-  } = useWorkbenchPageContext()
+  } = model
   const {
     translate,
     locale,
     t,
     globalGitConfig,
-    contentSearchMatches,
-    effectiveGitSshKeyPath,
     shellStyle,
     projectAiIndexSkipped,
-    canOpenCodeGraph,
     macTitleInset,
     commandStatusLabel,
   } = chrome
@@ -80,10 +76,7 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
     setCodeGraphOpen,
   } = dialogs
   const {
-    runTreeMutation,
     refreshGitPanel,
-    refreshGitSnapshot,
-    refreshProjectAndGit,
     handleRepositoryChanged,
     handleWorkbenchChatFileChangeOpen,
     handleWorkbenchChatFileChangesReview,
@@ -94,8 +87,7 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
     createProjectAiRulesFile,
   } = actions
 
-  if (!workbench.activeProject) {
-    return (
+  if (!workbench.activeProject) return (
       <main className={styles.root}>
         <div className={styles.managerShell}>
           <section className={styles.emptyManager}>
@@ -109,7 +101,6 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
         </div>
       </main>
     )
-  }
 
   const bottomToolItems: Array<{
     id: BottomTool
@@ -137,6 +128,8 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
       icon: <GitBranchIcon size={18} />,
     },
   ]
+  const editorChrome = buildStandaloneWorkbenchEditorChrome(model)
+  const embeddedKernelModel = buildStandaloneWorkbenchEmbeddedKernelModel(model, editorChrome)
 
   return (
     <main className={styles.root}>
@@ -207,78 +200,6 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
                 ))}
               </div>
             </div>
-            <div className={styles.leftToolContent}>
-              {surface.activeLeftTool === 'project' ? (
-                <FilePanel
-                  tree={{
-                    project: workbench.activeProject,
-                    rootEntries: workbench.rootEntries,
-                    selectedEntryPath: workbench.selectedEntryPath,
-                    expandedPaths: workbench.expandedPaths,
-                    childrenByPath: workbench.childrenByPath,
-                    isLoadingTree: workbench.isLoadingTree,
-                    isMutatingTree: workbench.isMutatingTree,
-                    gitDecorations: gitState.decorations,
-                  }}
-                  search={{
-                    searchQuery: workbench.searchQuery,
-                    normalizedSearchQuery: workbench.normalizedSearchQuery,
-                    searchResult: workbench.searchResult,
-                    contentSearchMatches,
-                    searchActive: workbench.searchActive,
-                    isSearchingEntries: workbench.isSearchingEntries,
-                    isIndexingProject: workbench.isIndexingProject,
-                  }}
-                  git={{
-                    sessionId: gitState.sessionId,
-                    summary: gitState.topBarSummary,
-                    onRefresh: refreshGitPanel,
-                    gitSshKeyPath: effectiveGitSshKeyPath,
-                    hasRepository: gitState.hasGitRepository,
-                    hasUnsavedOpenTabs: workbench.hasUnsavedOpenTabs,
-                    variant: 'branch-menu-actions',
-                    layout: 'pill',
-                    onRepositoryChanged: handleRepositoryChanged,
-                  }}
-                  handlers={{
-                    onSelectEntryPath: workbench.selectEntryPath,
-                    onCreateEntry: (type, parentEntry, name) =>
-                      runTreeMutation(() => workbench.createTreeEntry(type, parentEntry, name)),
-                    onRenameEntry: (entry, name) =>
-                      runTreeMutation(() => workbench.renameTreeEntry(entry, name)),
-                    onDeleteEntries: (entries) =>
-                      runTreeMutation(() => workbench.deleteTreeEntries(entries)),
-                    onMoveEntries: (entries, parentEntry, _index) =>
-                      runTreeMutation(() => workbench.moveTreeEntries(entries, parentEntry)),
-                    onSearchQueryChange: workbench.setSearchQuery,
-                    onResetSearch: workbench.resetSearch,
-                    onRefreshProject: () => void refreshProjectAndGit(),
-                    onCloseProject: undefined,
-                    onOpenSearchEntry: (entry) => void workbench.openSearchEntry(entry),
-                    onOpenContentSearchMatch: (match) =>
-                      void editorNavigation.goToLocation(match.path, match.line, match.column),
-                    onSetDirectoryOpen: (path, open) => void workbench.setDirectoryOpen(path, open),
-                    onSelectFile: (path) => void editorNavigation.selectFile(path),
-                  }}
-                />
-              ) : (
-                <CommitPanel
-                  git={{
-                    sessionId: gitState.sessionId,
-                    gitSshKeyPath: effectiveGitSshKeyPath,
-                    summary: gitState.summary,
-                    changeItems: gitState.changeItems,
-                    hasUnsavedOpenTabs: workbench.hasUnsavedOpenTabs,
-                    isLoading: gitState.isLoading,
-                    error: gitState.error,
-                    selectedFilePath: workbench.selectedFilePath,
-                    onRefresh: refreshGitPanel,
-                  }}
-                  onOpenDiff={editorNavigation.openDiff}
-                  onOpenFile={(path) => void editorNavigation.selectFile(path)}
-                />
-              )}
-            </div>
           </aside>
           <div
             className={cx('verticalResizeHandle', 'fileResizeHandle')}
@@ -289,110 +210,10 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
             onDoubleClick={() => layout.resetPaneSize('file')}
           />
 
-          <section className={styles.ideMainPane}>
-            <EditorPanel
-              chrome={{
-                gitSessionId: gitState.sessionId,
-                gitSummary: gitState.topBarSummary,
-                onGitRefresh: refreshGitPanel,
-                gitSshKeyPath: effectiveGitSshKeyPath,
-                hasGitRepository: gitState.hasGitRepository,
-                hasUnsavedOpenTabs: workbench.hasUnsavedOpenTabs,
-                onRepositoryChanged: handleRepositoryChanged,
-                onOpenGitBottomTool: () => surface.openBottomTool('git'),
-                onOpenQuickOpen: surface.openQuickOpen,
-                onOpenSettings: () => setSettingsOpen(true),
-                topRun: topRunControl,
-                isRunningCommand: workbench.isRunningCommand,
-                hasActiveRunCommand: workbench.hasActiveRunCommand,
-                projectAiIndexStatus: workbench.projectAiIndexStatus,
-                projectAiIndexSkipped,
-                isStartingProjectAiIndex: workbench.isStartingProjectAiIndex,
-                onStartProjectAiIndex: startProjectAiIndex,
-                onOpenProjectMemory: openProjectMemory,
-                canOpenCodeGraph,
-                onOpenCodeGraph: () => setCodeGraphOpen(true),
-              }}
-              workbenchTheme={workbenchPreferences.preferences.theme}
-              workbenchProject={{
-                name: workbench.activeProject.name,
-                rootPath: workbench.activeProject.rootPath,
-              }}
-              workbenchEditor={{
-                editorContent: workbench.editorContent,
-                openTabs: workbench.openTabs,
-                hasUnsavedChanges: workbench.hasUnsavedChanges,
-                selectedFilePath: workbench.selectedFilePath,
-                selectedFile: workbench.selectedFile,
-                canEditSelectedFile: workbench.canEditSelectedFile,
-                projectContextIndex: workbench.projectContextIndex,
-                isLoadingFile: workbench.isLoadingFile,
-                isSavingFile: workbench.isSavingFile,
-              }}
-              gitDecorations={gitState.decorations}
-              selectedFileDiagnostics={
-                workbench.selectedFilePath
-                  ? (workbench.languageServiceInsights.diagnosticsByPath.get(
-                      workbench.selectedFilePath
-                    ) ?? EMPTY_FILE_DIAGNOSTICS)
-                  : EMPTY_FILE_DIAGNOSTICS
-              }
-              tabs={{
-                onSelectOpenFile: (path) => void editorNavigation.selectFile(path),
-                onCloseOpenFile: workbench.closeOpenFile,
-                onCloseOtherOpenFiles: workbench.closeOtherOpenFiles,
-                onCloseAllOpenFiles: workbench.closeAllOpenFiles,
-                onCloseUnmodifiedOpenFiles: workbench.closeUnmodifiedOpenFiles,
-              }}
-              diff={{
-                diffSessionId: gitState.sessionId,
-                activeDiffItem: editorNavigation.diffItem,
-                chatChangePreview: chatChangePreview.active
-                  ? {
-                      items: chatChangePreview.items,
-                      pendingFileAction: gitChangeActions.pendingFileAction,
-                      onClose: editorNavigation.closeDiff,
-                      onDiscardItem: (item) => void gitChangeActions.runFileAction(item, 'discard'),
-                      onOpenFile: (path) => void editorNavigation.selectFile(path),
-                      onSelectItem: editorNavigation.openDiff,
-                    }
-                  : null,
-                lightTab: editorNavigation.lightTab
-                  ? {
-                      item: editorNavigation.lightTab,
-                      onClose: editorNavigation.closeLightTab,
-                      onSelect: () => undefined,
-                      onContentChange: editorNavigation.updateLightTabContent,
-                      onSave: () => void actions.saveEmbeddedLightTab(),
-                    }
-                  : null,
-                onCloseDiffTab: editorNavigation.closeDiff,
-              }}
-              workspace={{
-                onRevertSelectedFile: workbench.revertSelectedFile,
-                onSaveSelectedFile: () => void workbench.saveSelectedFile(),
-                onSaveAllOpenFiles: () => void workbench.saveAllOpenFiles(),
-                onResolveExternalFileConflict: (resolution) =>
-                  void workbench.resolveSelectedExternalFileConflict(resolution),
-                onEditorContentChange: workbench.setEditorContent,
-                onOpenDirectory: (path) => void workbench.openDirectory(path),
-                onRevealSelectedFile: () => {
-                  if (workbench.selectedFilePath) {
-                    void workbench.revealEntryPath(workbench.selectedFilePath)
-                  }
-                },
-                onGoToDefinition: (path, line, column) =>
-                  void editorNavigation.goToLocation(path, line, column),
-                onApplyLanguageServiceFileChanges: workbench.applyLanguageServiceFileChanges,
-                onOpenQuickOpen: surface.openQuickOpen,
-                onToggleGitTool: () => surface.openBottomTool('git'),
-                onToggleProblems: () => surface.openBottomTool('problems'),
-                onCursorPositionChange: editorNavigation.setCursorPosition,
-                onActiveProblemIdChange: editorNavigation.setActiveProblemId,
-                navigationRequest: editorNavigation.navigationRequest,
-              }}
-            />
-          </section>
+          <WorkbenchEmbeddedKernel
+            model={embeddedKernelModel}
+            leftMode={surface.activeLeftTool === 'project' ? 'files' : 'changes'}
+          />
 
           <div
             className={cx('verticalResizeHandle', 'rightResizeHandle')}

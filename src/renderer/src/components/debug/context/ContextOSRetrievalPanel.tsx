@@ -1,8 +1,9 @@
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
-import { Text } from '@velaros/ui/primitives/display/Text'
 import type { ReactElement } from 'react'
 
 import type { AppLocale, ChatContextRetrievalIndexDiagnostics } from '@velaros/core/types'
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
+import { Text } from '@velaros/ui/primitives/display/Text'
+
 import { translateMessage } from '@/i18n'
 
 import { ContextOSMetricGrid } from './ContextOSMetricGrid'

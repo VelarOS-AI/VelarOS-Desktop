@@ -1,11 +1,4 @@
 import {
-  OllamaProviderId,
-  resolveOllamaBaseURL,
-  resolveOllamaChatModel,
-  resolveOllamaEmbeddingModel,
-} from '@velaros/core/constants/localModelEnv'
-
-import {
   ChatProviderPresets,
   DefaultChatConfig,
   getChatProviderApiKeyEnv,
@@ -16,13 +9,11 @@ import {
 } from '@velaros/core/constants/chat'
 import { type ConfigKey, DefaultSystemConfig } from '@velaros/core/constants/config'
 import {
-  assertAutoVerificationMode,
-  assertThinkingDepth,
-} from '@velaros/core/constants/typedFieldAsserts'
-import {
-  isSystemDefaultEditorId,
-  SystemDefaultEditorSystemId,
-} from '@shared/constants/defaultEditor'
+  OllamaProviderId,
+  resolveOllamaBaseURL,
+  resolveOllamaChatModel,
+  resolveOllamaEmbeddingModel,
+} from '@velaros/core/constants/localModelEnv'
 import {
   AgentSkillRoleIds,
   DefaultAgentSkillPriority,
@@ -33,6 +24,10 @@ import {
   TeamWorkerOrder,
   ThinkingDepthOrder,
 } from '@velaros/core/constants/team'
+import {
+  assertAutoVerificationMode,
+  assertThinkingDepth,
+} from '@velaros/core/constants/typedFieldAsserts'
 import type {
   AgentProviderAdapterConfig,
   AgentProviderRuntimeConfig,
@@ -45,6 +40,11 @@ import type {
   TeamModelProviderTarget,
   TeamWorkerModelConfig,
 } from '@velaros/core/types'
+
+import {
+  isSystemDefaultEditorId,
+  SystemDefaultEditorSystemId,
+} from '@shared/constants/defaultEditor'
 
 import { type PersistedConfigStoreInput, PersistedConfigStoreSchema } from './Schema'
 

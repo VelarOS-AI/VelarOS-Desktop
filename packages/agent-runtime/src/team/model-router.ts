@@ -106,15 +106,13 @@ class TeamRouter {
     )
     const effectiveChatConfig = effectiveRoute.chatConfig
 
-    if (!isOpenRouterCompatibleProvider(effectiveChatConfig.provider)) {
-      return this.resolveSharedChatModelRoute(
+    if (!isOpenRouterCompatibleProvider(effectiveChatConfig.provider)) return this.resolveSharedChatModelRoute(
         workerType,
         category,
         effectiveChatConfig,
         systemConfig,
         effectiveRoute.fallbackReason
       )
-    }
 
     const workerConfig = this.createOpenRouterWorkerConfig(
       systemConfig.teamModelMatrix[systemConfig.thinkingDepth][workerType]
@@ -321,11 +319,9 @@ class TeamRouter {
     providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   ): EffectiveChatRouteConfig {
     const chatRuntimeConfig = this.buildChatRuntimeConfig(chatConfig, providerRuntimeConfigs)
-    if (this.isProviderConfigured(chatRuntimeConfig)) {
-      return {
+    if (this.isProviderConfigured(chatRuntimeConfig)) return {
         chatConfig: this.createChatConfigFromRuntime(chatConfig, chatRuntimeConfig),
       }
-    }
 
     const fallback = getFirstConfiguredProviderRuntimeConfig(providerRuntimeConfigs, {
       env: process.env,

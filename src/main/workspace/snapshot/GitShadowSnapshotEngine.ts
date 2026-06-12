@@ -1,9 +1,12 @@
-import { join } from 'node:path'
+import { createHash } from 'node:crypto'
+import { join, resolve } from 'node:path'
 
 import { execa } from 'execa'
 
 import { AppError } from '@velaros/core/error'
 
+import { ensureStorageDirectory } from '../../storage/core/FileSystem'
+import { storagePathService } from '../../storage/core/PathService'
 import { shellEnvService } from '../../storage/core/ShellEnv'
 import { withTempScratchDir } from '../../storage/core/TempScratch'
 
@@ -12,6 +15,7 @@ import { withTempScratchDir } from '../../storage/core/TempScratch'
  * 每个检查点单独成一个 ref（指向一个 root commit），便于按 id 还原与按会话清理。
  */
 const ShadowRefNamespace = 'refs/velaros/checkpoints'
+const ShadowIndexDirectoryName = 'workspace-snapshot-indexes'
 
 function shadowRef(sessionId: string, checkpointId: string): string {
   return `${ShadowRefNamespace}/${sanitizeRefSegment(sessionId)}/${sanitizeRefSegment(checkpointId)}`
@@ -66,7 +70,7 @@ const defaultGitRunner: GitRunner = async (root, args, extraEnv) => {
  * 基于 git「影子快照」的工作区时间旅行引擎。
  *
  * 设计要点（安全隔离）：
- * - 用独立的临时 `GIT_INDEX_FILE` 暂存整棵工作树（`git add -A`，遵守 .gitignore），写出 tree 与 commit
+ * - 捕获时用每个 `(session, root)` 独立的持久 `GIT_INDEX_FILE` 增量暂存整棵工作树（`git add -A`，遵守 .gitignore），写出 tree 与 commit
  *   对象，再把 commit 挂到私有 ref `refs/velaros/checkpoints/<session>/<id>` 上；**全程不动用户的
  *   真实 index、HEAD、分支与 stash**。
  * - 还原时同样用临时 index：先把当前工作树写成 cur-tree，再 `read-tree -m -u cur target` 把工作树
@@ -92,36 +96,35 @@ class GitShadowSnapshotEngine {
   /**
    * 把当前整棵工作树捕获为一个检查点提交，返回提交 id。
    *
-   * 用临时 index 暂存，绝不污染用户的真实 index/HEAD。
+   * 用持久影子 index 暂存，绝不污染用户的真实 index/HEAD。
    */
   public async capture(input: GitSnapshotCaptureInput): Promise<{ commitId: string }> {
-    return this.withTempIndex(async (indexFile) => {
-      const env = { GIT_INDEX_FILE: indexFile }
-      await this.runGit(input.root, ['add', '-A'], env)
-      const tree = (await this.runGit(input.root, ['write-tree'], env)).trim()
-      if (tree.isEmpty) {
-        throw new AppError('PLATFORM', 'git write-tree 未返回 tree 对象')
-      }
-      const message = input.message?.trim() || `velaros-checkpoint ${input.checkpointId}`
-      const commitId = (
-        await this.runGit(input.root, ['commit-tree', tree, '-m', message], env)
-      ).trim()
-      if (commitId.isEmpty) {
-        throw new AppError('PLATFORM', 'git commit-tree 未返回提交对象')
-      }
-      // 单独成 ref，保证对象可达不被 GC；不挂到任何用户分支上。
-      await this.runGit(input.root, [
-        'update-ref',
-        shadowRef(input.sessionId, input.checkpointId),
-        commitId,
-      ])
-      this.log.debug('captured workspace checkpoint', {
-        sessionId: input.sessionId,
-        checkpointId: input.checkpointId,
-        commitId,
-      })
-      return { commitId }
+    const indexFile = await this.getPersistentCaptureIndexFile(input)
+    const env = { GIT_INDEX_FILE: indexFile }
+    await this.runGit(input.root, ['add', '-A'], env)
+    const tree = (await this.runGit(input.root, ['write-tree'], env)).trim()
+    if (tree.isEmpty) {
+      throw new AppError('PLATFORM', 'git write-tree 未返回 tree 对象')
+    }
+    const message = input.message?.trim() || `velaros-checkpoint ${input.checkpointId}`
+    const commitId = (
+      await this.runGit(input.root, ['commit-tree', tree, '-m', message], env)
+    ).trim()
+    if (commitId.isEmpty) {
+      throw new AppError('PLATFORM', 'git commit-tree 未返回提交对象')
+    }
+    // 单独成 ref，保证对象可达不被 GC；不挂到任何用户分支上。
+    await this.runGit(input.root, [
+      'update-ref',
+      shadowRef(input.sessionId, input.checkpointId),
+      commitId,
+    ])
+    this.log.debug('captured workspace checkpoint', {
+      sessionId: input.sessionId,
+      checkpointId: input.checkpointId,
+      commitId,
     })
+    return { commitId }
   }
 
   /**
@@ -173,6 +176,17 @@ class GitShadowSnapshotEngine {
 
   private async withTempIndex<T>(fn: (indexFile: string) => Promise<T>): Promise<T> {
     return withTempScratchDir('velaros-snap-', (dir) => fn(join(dir, 'index')))
+  }
+
+  private async getPersistentCaptureIndexFile(input: GitSnapshotCaptureInput): Promise<string> {
+    const digest = createHash('sha1').update(resolve(input.root)).digest('hex').slice(0, 12)
+    const dir = join(
+      storagePathService.getSessionWorkspaceDir(input.sessionId),
+      ShadowIndexDirectoryName,
+      `repo-${digest}`
+    )
+    await ensureStorageDirectory(dir)
+    return join(dir, 'index')
   }
 }
 

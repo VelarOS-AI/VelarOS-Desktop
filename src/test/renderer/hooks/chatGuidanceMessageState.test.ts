@@ -10,13 +10,14 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import type { ChatMessage } from '@velaros/core/types'
+
 import { applyGuidanceAcceptedToSession } from '../../../renderer/src/hooks/chat/state/session/chatExecutionActions'
 import {
   createAssistantTextMessage,
   createFreshSession,
   makeTextBlock,
 } from '../../../renderer/src/hooks/chat/state/session/chatSessionState'
-import type { ChatMessage } from '@velaros/core/types'
 
 function createPendingGuidanceMessage(id: string): ChatMessage {
   return {

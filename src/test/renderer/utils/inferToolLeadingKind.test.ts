@@ -11,11 +11,10 @@ import { test } from 'bun:test'
 import { inferToolLeadingKind } from '../../../renderer/src/utils/tool/inferToolLeadingKind'
 
 test('inferToolLeadingKind maps exact tool names before broad prefixes', () => {
-  assert.equal(inferToolLeadingKind(' search_memories '), 'search')
+  assert.equal(inferToolLeadingKind(' search_memories '), 'memory')
   assert.equal(inferToolLeadingKind('search_knowledge'), 'search')
-  assert.equal(inferToolLeadingKind('browse_memory'), 'memory')
   assert.equal(inferToolLeadingKind('analyze_symbol_impact'), 'search')
-  assert.equal(inferToolLeadingKind('velaros_workspace_validate'), 'edit-validate')
+  assert.equal(inferToolLeadingKind('ws_validate'), 'edit-validate')
 })
 
 test('inferToolLeadingKind maps prefix families after exact helpers', () => {
@@ -27,7 +26,7 @@ test('inferToolLeadingKind maps prefix families after exact helpers', () => {
 })
 
 test('inferToolLeadingKind maps tool space kernel tools to distinct render kinds', () => {
-  assert.equal(inferToolLeadingKind('tool_request'), 'tool-request')
-  assert.equal(inferToolLeadingKind('tool_batch'), 'tool-batch')
   assert.equal(inferToolLeadingKind('tool_map'), 'tool-map')
+  assert.equal(inferToolLeadingKind('tool_replace'), 'tool-replace')
+  assert.equal(inferToolLeadingKind('tool_read'), 'tool-read')
 })

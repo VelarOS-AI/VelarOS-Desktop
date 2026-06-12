@@ -10,8 +10,9 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { ExecutionEventBus } from '../../../main/execution/Events'
 import type { AgentEvent, StreamStatePayload } from '@velaros/core/types'
+
+import { ExecutionEventBus } from '../../../main/execution/Events'
 
 test('ExecutionEventBus withAgentTap forwards agent events after tapping them', () => {
   const calls: string[] = []

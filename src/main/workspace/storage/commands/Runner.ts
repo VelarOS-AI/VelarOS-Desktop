@@ -15,6 +15,11 @@ import { systemBackgroundTaskStore } from '../../../system/storage/commands/Back
 import { systemCommandJournalStore } from '../../../system/storage/commands/Journal'
 import { CommandProcessRunner } from '../../../system/storage/commands/ProcessRunner'
 import { systemToolEnvironmentStore } from '../../../system/storage/commands/ToolEnv'
+import {
+  classifyShellCollaborationOperations,
+  type CollaborationLeaseHandle,
+  type WorkspaceCollaborationCoordinator,
+} from '../../collaboration'
 import type { WorkspacePaths } from '../../Paths'
 
 import type { CommandHelper } from './Helpers'
@@ -50,7 +55,8 @@ class CommandRunner {
   constructor(
     private readonly commandHelper: CommandHelper,
     private readonly workspacePaths: WorkspacePaths,
-    private readonly commandVerification: CommandVerification
+    private readonly commandVerification: CommandVerification,
+    private readonly workspaceCollaborationCoordinator?: WorkspaceCollaborationCoordinator
   ) {
     this.processRunner = new CommandProcessRunner(commandHelper)
   }
@@ -76,31 +82,38 @@ class CommandRunner {
     this.workspacePaths.assertPathIsModelVisible(cwdPath)
     const absoluteCwd = this.workspacePaths.toAbsolutePath(cwdPath)
     const timeoutMs = this.commandHelper.normalizeTimeoutMs(options.timeoutMs)
-    const shellEnv = await shellEnvService.getShellEnv()
-    const shellPath = shellEnvService.getShellPath(shellEnv)
-    const startedAt = Date.now()
-    const runId = randomUUID()
     const sessionId = toNullable(options.sessionId?.trim())
-
-    // 命令流水是辅助功能，失败不能影响真实命令执行，所以用 safe 包裹。
-    this.safeRecordCommandStart(
-      runId,
+    const releaseCollaboration = this.acquireCommandCollaborationLeases(
       normalizedCommand,
       absoluteCwd,
-      startedAt,
-      !!options.background,
       sessionId
     )
 
-    log.info('workspace command start', {
-      command: normalizedCommand.truncate(120),
-      cwd: absoluteCwd,
-      timeoutMs,
-      background: !!options.background,
-    })
+    try {
+      const shellEnv = await shellEnvService.getShellEnv()
+      const shellPath = shellEnvService.getShellPath(shellEnv)
+      const startedAt = Date.now()
+      const runId = randomUUID()
 
-    // 后台命令走独立路径：返回 pid、日志路径和终止命令，而不是长时间占住请求。
-    if (options.background) return this.runBackgroundCommand(
+      // 命令流水是辅助功能，失败不能影响真实命令执行，所以用 safe 包裹。
+      this.safeRecordCommandStart(
+        runId,
+        normalizedCommand,
+        absoluteCwd,
+        startedAt,
+        !!options.background,
+        sessionId
+      )
+
+      log.info('workspace command start', {
+        command: normalizedCommand.truncate(120),
+        cwd: absoluteCwd,
+        timeoutMs,
+        background: !!options.background,
+      })
+
+      // 后台命令走独立路径：返回 pid、日志路径和终止命令，而不是长时间占住请求。
+      if (options.background) return await this.runBackgroundCommand(
         runId,
         normalizedCommand,
         cwdPath,
@@ -112,69 +125,119 @@ class CommandRunner {
         sessionId
       )
 
-    const logBaseDir = await this.resolveCommandLogDir()
-    const processResult = await this.processRunner.runForeground({
-      command: normalizedCommand,
-      cwd: cwdPath,
-      shellPath,
-      env: shellEnv,
-      timeoutMs,
-      maxOutputChars: options.maxOutputChars,
-      outputLogPrefix: 'vela-command',
-      outputLogDir: logBaseDir,
-      timerName: 'WorkspaceCommandRunner.runCommand',
-      startedAt,
-      abortSignal,
-    })
-
-    if (processResult.spawnError) {
-      const result = this.buildSpawnFailureResult(
-        normalizedCommand,
-        absoluteCwd,
+      const logBaseDir = await this.resolveCommandLogDir()
+      const processResult = await this.processRunner.runForeground({
+        command: normalizedCommand,
+        cwd: cwdPath,
+        shellPath,
+        env: shellEnv,
+        timeoutMs,
+        maxOutputChars: options.maxOutputChars,
+        outputLogPrefix: 'vela-command',
+        outputLogDir: logBaseDir,
+        timerName: 'WorkspaceCommandRunner.runCommand',
         startedAt,
-        processResult.stdout,
-        processResult.stderr,
-        processResult.spawnError,
-        processResult.truncated,
-        false,
-        processResult.logPath
-      )
+        abortSignal,
+      })
+
+      if (processResult.spawnError) {
+        const result = this.buildSpawnFailureResult(
+          normalizedCommand,
+          absoluteCwd,
+          startedAt,
+          processResult.stdout,
+          processResult.stderr,
+          processResult.spawnError,
+          processResult.truncated,
+          false,
+          processResult.logPath
+        )
+        this.safeCompleteCommandRun(runId, result)
+        throw new AppError(
+          'PLATFORM',
+          `命令执行失败：${processResult.spawnError.message}`,
+          processResult.spawnError
+        )
+      }
+
+      const result = this.buildCommandResult({
+        command: normalizedCommand,
+        cwd: absoluteCwd,
+        exitCode: processResult.exitCode,
+        signal: processResult.signal,
+        stdout: processResult.stdout,
+        stderr: processResult.stderr,
+        logPath: processResult.logPath,
+        durationMs: processResult.durationMs,
+        timedOut: processResult.timedOut,
+        aborted: processResult.aborted,
+        truncated: processResult.truncated,
+        success: processResult.success,
+      })
+
       this.safeCompleteCommandRun(runId, result)
-      throw new AppError(
-        'PLATFORM',
-        `命令执行失败：${processResult.spawnError.message}`,
-        processResult.spawnError
-      )
+
+      log.info('workspace command done', {
+        command: normalizedCommand.truncate(120),
+        cwd: result.cwd,
+        exitCode: result.exitCode,
+        signal: result.signal,
+        durationMs: result.durationMs,
+        timedOut: result.timedOut,
+        truncated: result.truncated,
+      })
+
+      return result
+    } finally {
+      releaseCollaboration()
+    }
+  }
+
+  private acquireCommandCollaborationLeases(
+    command: string,
+    cwd: string,
+    sessionId: Nullable<string>
+  ): () => void {
+    if (!this.workspaceCollaborationCoordinator) return () => undefined
+
+    const rootPath = this.workspacePaths.getRootPath()
+    const operations = classifyShellCollaborationOperations({
+      command,
+      cwd,
+      rootPath,
+    })
+    if (!operations.length) return () => undefined
+
+    const actor = this.workspaceCollaborationCoordinator.registerActor({
+      actorId: `workspace-command:${sessionId ?? 'detached'}:${randomUUID()}`,
+      kind: 'workspace-command',
+      rootPath,
+      sessionId,
+      status: 'mutating',
+      summary: command,
+    })
+    const leases: CollaborationLeaseHandle[] = []
+
+    try {
+      for (const operation of operations) {
+        const acquired = this.workspaceCollaborationCoordinator.tryAcquireLease({
+          actorId: actor.actorId,
+          ...operation,
+        })
+
+        if (!acquired.ok) throw new AppError('CONFLICT', acquired.reason)
+        leases.push(acquired.lease)
+      }
+    } catch (error) {
+      for (const lease of leases.reverse()) lease.release()
+      actor.complete()
+      throw error
     }
 
-    const result = this.buildCommandResult({
-      command: normalizedCommand,
-      cwd: absoluteCwd,
-      exitCode: processResult.exitCode,
-      signal: processResult.signal,
-      stdout: processResult.stdout,
-      stderr: processResult.stderr,
-      logPath: processResult.logPath,
-      durationMs: processResult.durationMs,
-      timedOut: processResult.timedOut,
-      aborted: processResult.aborted,
-      truncated: processResult.truncated,
-      success: processResult.success,
-    })
-
-    this.safeCompleteCommandRun(runId, result)
-
-    log.info('workspace command done', {
-      command: normalizedCommand.truncate(120),
-      cwd: result.cwd,
-      exitCode: result.exitCode,
-      signal: result.signal,
-      durationMs: result.durationMs,
-      timedOut: result.timedOut,
-      truncated: result.truncated,
-    })
-
-    return result
+    return () => {
+      for (const lease of leases.reverse()) lease.release()
+      actor.complete()
+    }
   }
 
   /**

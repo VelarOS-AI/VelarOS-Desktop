@@ -10,10 +10,11 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import type { UserActionCard } from '@velaros/core/types'
+
+import { shouldRenderUserActionCard } from '../../../renderer/src/components/chat/conversation/tools/userActionCardVisibility'
 import { consumedUserActionCardDisplayMode } from '../../../renderer/src/utils/chat/userActionCard.utils'
 import { markUserActionCardConsumed } from '../../../renderer/src/utils/chat/userActionCard.utils'
-import { shouldRenderUserActionCard } from '../../../renderer/src/components/chat/conversation/tools/userActionCardVisibility'
-import type { UserActionCard } from '@velaros/core/types'
 
 function createCard(overrides: Partial<UserActionCard> = {}): UserActionCard {
   return {

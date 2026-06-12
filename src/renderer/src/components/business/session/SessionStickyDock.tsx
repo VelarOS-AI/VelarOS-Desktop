@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CaretDownIcon } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils/style/style.utils'
 import type { ReactElement, ReactNode } from 'react'
 
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
 
 import { useTimerScope } from '@hooks/generic'
+import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/business/session/SessionStickyDock.module.css'

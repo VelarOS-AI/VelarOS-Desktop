@@ -11,6 +11,7 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import type { SystemFileChangePreviewResult, ToolCallBlock } from '@velaros/core/types'
+
 import {
   type BatchEditFileRow,
   buildBatchEditModel,

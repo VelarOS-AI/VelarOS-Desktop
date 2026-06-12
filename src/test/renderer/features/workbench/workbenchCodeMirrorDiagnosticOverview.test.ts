@@ -4,11 +4,11 @@
  * summary: 渲染层 · 功能：验证右侧滚动条诊断标记的合并与过滤规则。
  * area: renderer
  */
+import '@shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
-
-import '@shared/extensions'
 
 import {
   computeWorkbenchDiagnosticOverviewBarLayout,

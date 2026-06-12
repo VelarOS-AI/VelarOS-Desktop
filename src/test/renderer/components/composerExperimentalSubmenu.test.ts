@@ -1,7 +1,7 @@
 /**
  * @test-meta
- * title: Composer 实验功能子菜单
- * summary: 验证实验能力从主面板迁入独立级联子菜单，并在状态 hook 中注册 submenu id
+ * title: Composer 实验功能菜单移除
+ * summary: 验证实验能力不再注册为聊天添加菜单入口，添加菜单只保留当前可达子菜单。
  * area: renderer
  */
 import '../../../shared/extensions'
@@ -34,45 +34,42 @@ const ChatInputTypesPath = resolve(
   '../../../renderer/src/components/chat/composer/chatInputTypes.ts'
 )
 
-test('experimental submenu id is registered across composer menu state', () => {
+test('experimental submenu id is removed from composer menu state', () => {
   const chatInputTypes = readFileSync(ChatInputTypesPath, 'utf8')
   const addMenuState = readFileSync(UseComposerAddMenuStatePath, 'utf8')
 
-  assert.match(chatInputTypes, /'experimental'/u)
-  assert.match(addMenuState, /submenuId === 'experimental'/u)
+  assert.doesNotMatch(chatInputTypes, /'experimental'/u)
+  assert.doesNotMatch(addMenuState, /submenuId === 'experimental'/u)
+  assert.doesNotMatch(addMenuState, /submenuId === 'plugins'/u)
+  assert.doesNotMatch(addMenuState, /submenuId === 'tests'/u)
+  assert.match(addMenuState, /submenuId === 'quick-prompts'/u)
+  assert.match(addMenuState, /submenuId === 'skills'/u)
 })
 
-test('primary panel exposes experimental submenu trigger with localized label', () => {
+test('primary panel no longer exposes experimental submenu trigger', () => {
   const source = readFileSync(ComposerAddMenuPrimaryPanelPath, 'utf8')
 
-  assert.match(source, /label=\{t\('chat\.composerExperimentalFeatures'\)\}/u)
-  assert.match(source, /help=\{t\('chat\.composerExperimentalFeaturesHint'\)\}/u)
-  assert.match(source, /showExperimentalSubmenu/u)
-  assert.match(source, /disabled=\{disabled \|\| !canUseExperimentalFeatures\}/u)
+  assert.doesNotMatch(source, /composerExperimentalFeatures/u)
+  assert.doesNotMatch(source, /showExperimentalSubmenu/u)
+  assert.doesNotMatch(source, /getSubmenuTriggerProps<HTMLButtonElement>\('experimental'/u)
+  assert.doesNotMatch(source, /canUseExperimentalFeatures/u)
+  assert.match(source, /case 'quick-prompts':/u)
+  assert.match(source, /case 'skills':/u)
 })
 
-test('experimental submenu section renders orchestrator and workspace sandbox toggles', () => {
+test('submenu sections only render quick prompts and skills', () => {
   const source = readFileSync(ComposerAddMenuSubmenuSectionsPath, 'utf8')
 
-  assert.match(source, /activeSubmenuId === 'experimental'/u)
-  assert.match(source, /header=\{t\('chat\.composerExperimentalFeatures'\)\}/u)
-  assert.match(source, /data-plugin-id="orchestrator"/u)
-  assert.match(source, /data-plugin-id="workspace-sandbox"/u)
-  assert.match(source, /disabled=\{disabled \|\| !canUseExperimentalFeatures\}/u)
+  assert.match(source, /activeSubmenuId === 'quick-prompts'/u)
+  assert.match(source, /activeSubmenuId === 'skills'/u)
+  assert.doesNotMatch(source, /activeSubmenuId === 'experimental'/u)
+  assert.doesNotMatch(source, /activeSubmenuId === 'plugins'/u)
+  assert.doesNotMatch(source, /activeSubmenuId === 'tests'/u)
+  assert.doesNotMatch(source, /data-plugin-id="orchestrator"/u)
+  assert.doesNotMatch(source, /workspaceSandbox|workspace-sandbox/u)
 })
 
-test('experimental submenu switch rows avoid primary-panel leaf hover handlers', () => {
-  const source = readFileSync(ComposerAddMenuSubmenuSectionsPath, 'utf8')
-  const experimentalSection = source.slice(
-    source.indexOf("activeSubmenuId === 'experimental'"),
-    source.indexOf("activeSubmenuId === 'run-profile'")
-  )
-
-  assert.doesNotMatch(experimentalSection, /getLeafItemProps/u)
-  assert.match(experimentalSection, /className=\{menu\.classes\.item\}/u)
-})
-
-test('experimental submenu copy resolves in supported locales', () => {
+test('legacy experimental copy still resolves in supported locales', () => {
   const keys = [
     'chat.composerExperimentalFeatures',
     'chat.composerExperimentalFeaturesHint',

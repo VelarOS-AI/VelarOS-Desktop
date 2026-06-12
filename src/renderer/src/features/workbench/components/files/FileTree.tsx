@@ -10,6 +10,7 @@ import type { NodeRendererProps, TreeApi } from 'react-arborist'
 import { Tree } from 'react-arborist'
 
 import type { WorkbenchDirectoryEntry } from '@velaros/core/types'
+
 import { FileTreeRow } from '@/features/workbench/components/files/FileTreeRow'
 import { useFileTreeActions } from '@/features/workbench/hooks/useFileTreeActions'
 import {

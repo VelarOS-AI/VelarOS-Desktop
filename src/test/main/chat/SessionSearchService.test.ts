@@ -10,8 +10,9 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { SessionSearchService } from '../../../main/chat/SessionSearchService'
 import type { ChatSessionStateDiskEntry } from '@velaros/core/types'
+
+import { SessionSearchService } from '../../../main/chat/SessionSearchService'
 
 function buildSessionEntry(input: {
   sessionId: string

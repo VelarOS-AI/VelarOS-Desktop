@@ -18,7 +18,7 @@ const ipcSnapshotCache: {
 } = { current: null }
 
 function getStableIpcSnapshot(sessionId?: LooseOptional<string>): DebugIpcTapEvent[] {
-  return readStableDebugTraceSnapshot(sessionId, getDebugIpcEntries, ipcSnapshotCache)
+  return readStableDebugTraceSnapshot(sessionId ?? undefined, getDebugIpcEntries, ipcSnapshotCache)
 }
 
 export function useDebugIpcTrace(

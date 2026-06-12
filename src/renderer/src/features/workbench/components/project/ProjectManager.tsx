@@ -1,10 +1,11 @@
+import { FolderIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react'
+import type { ReactElement } from 'react'
+
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Title } from '@velaros/ui/primitives/display/Title'
-import { FolderIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react'
-import type { ReactElement } from 'react'
 
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
 import { useI18n } from '@/i18n'

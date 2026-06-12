@@ -4,6 +4,7 @@ import type {
   WorkbenchLanguageServiceDiagnostic,
   WorkbenchLanguageServiceDocumentSymbol,
 } from '@velaros/core/types'
+
 import { useLatest } from '@hooks/generic'
 import {
   buildWorkbenchLanguageServiceRequestBase,

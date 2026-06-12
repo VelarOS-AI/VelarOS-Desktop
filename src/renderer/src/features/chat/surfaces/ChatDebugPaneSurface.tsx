@@ -1,8 +1,5 @@
-import type {
-  ChatSessionContextView,
-  RunProfileSelectionId,
-  StreamExecutionGraphPayload,
-} from '@velaros/core/types'
+import type { ChatSessionContextView, StreamExecutionGraphPayload } from '@velaros/core/types'
+
 import { ChatDebugPane } from '@components/chat/panes/ChatDebugPane'
 import type {
   ChatRuntimeContextUsageEstimate,
@@ -30,9 +27,7 @@ interface ChatDebugPaneSurfaceProps {
   trace: ChatTraceEvent[]
   executionGraph?: LooseOptional<StreamExecutionGraphPayload>
   runtime: ChatRuntimeState
-  autoMemoryEnabled?: boolean
   isStreaming?: boolean
-  runProfile?: RunProfileSelectionId
   goalMode?: boolean
   lastContextUsageEstimate?: LooseOptional<ChatRuntimeContextUsageEstimate>
   contextView?: LooseOptional<ChatSessionContextView>
@@ -49,9 +44,7 @@ export function ChatDebugPaneSurface({
   trace,
   executionGraph = null,
   runtime,
-  autoMemoryEnabled = false,
   isStreaming = false,
-  runProfile = 'auto',
   goalMode = false,
   lastContextUsageEstimate = null,
   contextView = null,
@@ -81,8 +74,6 @@ export function ChatDebugPaneSurface({
           isStreaming,
         }),
         configuration: chatDebugPaneConfigurationSlice({
-          autoMemoryEnabled,
-          runProfile,
           goalMode,
         }),
         context: chatDebugPaneContextSlice({

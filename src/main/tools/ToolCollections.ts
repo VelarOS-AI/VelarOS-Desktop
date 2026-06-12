@@ -3,7 +3,7 @@ import { getToolMetadataCategoryId } from '@velaros/core/constants/toolMetadataC
 import { expandToolSpaceCategoryList } from '@velaros/core/constants/toolSpacePolicy'
 import { AppError } from '@velaros/core/error'
 import type { ToolCategoryId } from '@velaros/core/types'
-import { knowledgeTools, memoryRecallTools, memoryTools } from '@velaros/memory-knowledge'
+import { knowledgeTools, memoryTools } from '@velaros/memory-knowledge'
 import { officeTools } from '@velaros/office-tools'
 import { systemTools } from '@velaros/system-tools'
 
@@ -35,10 +35,7 @@ const ToolCollectionsByCategory = {
   },
   web: webTools,
   browser: browserTools,
-  memory: {
-    ...memoryTools,
-    ...memoryRecallTools,
-  },
+  memory: memoryTools,
   knowledge: knowledgeTools,
   office: officeTools,
   'system-control': systemTools,

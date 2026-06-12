@@ -18,19 +18,17 @@ function createComposerWiring(): any {
     draft: {
       input: '',
       files: [],
-      browserControlMode: 'code-first' as const,
       browserElementSelections: [],
       orchestratorMode: 'off' as const,
       promptFeatures: [],
-      runProfile: 'balanced' as const,
       goalMode: true,
+      pureChatMode: false,
       selection: null,
       selectedSkillIds: [],
     },
     setInput: () => undefined,
     setSelection: () => undefined,
     setFiles: () => undefined,
-    setBrowserControlMode: () => undefined,
     setOrchestratorMode: () => undefined,
     setPromptFeatures: () => undefined,
     setRunProfile: () => undefined,
@@ -46,12 +44,7 @@ function createComposerWiring(): any {
     composerOptions: {
       availableSkillOptions: [],
       enabledSkillIds: [],
-      execution: {
-        autoMemoryEnabled: true,
-        permissionApprovalMode: 'low-risk' as const,
-        onPermissionApprovalModeChange: () => undefined,
-        onAutoMemoryEnabledChange: () => undefined,
-      },
+      execution: {},
     },
     handleSend: async () => undefined,
     isAwaitingInput: false,
@@ -74,7 +67,7 @@ function createComposerWiring(): any {
   }
 }
 
-test('default chat composer exposes run profile but not independent thinking or tool surface controls', () => {
+test('default chat composer exposes goal mode but not hidden execution/session controls', () => {
   const control = buildChatPageComposerControl({
     placeholder: 'Message',
     runtime: createRuntimeState(),
@@ -82,12 +75,13 @@ test('default chat composer exposes run profile but not independent thinking or 
     wiring: createComposerWiring(),
   })
 
-  assert.ok(control.input.runProfile)
   const execution = control.input.execution
   assert.ok(execution)
-  assert.equal(control.input.runProfile.runProfile, 'balanced')
   assert.equal(execution.goalMode, true)
   assert.equal(typeof execution.onGoalModeChange, 'function')
+  assert.equal(Object.hasOwn(control.input, 'runProfile'), false)
+  assert.equal('autoMemoryEnabled' in execution, false)
+  assert.equal('workspaceSandboxEnabled' in execution, false)
   assert.equal('toolSurface' in control.input, false)
   assert.equal('onThinkingDepthChange' in execution, false)
 })

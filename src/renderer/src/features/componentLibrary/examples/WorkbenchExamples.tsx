@@ -1,5 +1,6 @@
-import { Stack } from '@velaros/ui/primitives/layout/Stack'
 import { type ReactElement,useState } from 'react'
+
+import { Stack } from '@velaros/ui/primitives/layout/Stack'
 
 import { RightToolStrip } from '@/features/workbench/components/chrome/RightToolStrip'
 import { StatusBar } from '@/features/workbench/components/chrome/StatusBar'

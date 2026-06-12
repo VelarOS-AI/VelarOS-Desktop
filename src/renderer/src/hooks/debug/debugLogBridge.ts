@@ -1,5 +1,5 @@
-import { createCallbackTransport } from '@velaros/core/logger'
 import type { LogRecord } from '@velaros/core/logger'
+import { createCallbackTransport } from '@velaros/core/logger'
 
 export interface DebugLogPanelRecord {
   id: string
@@ -34,8 +34,7 @@ function safeStringify(value: unknown): string {
 }
 
 function formatLogRecord(record: LogRecord, index: number): DebugLogPanelRecord {
-  if (record.kind === 'event') {
-    return {
+  if (record.kind === 'event') return {
       id: `log-event-${record.timestamp.getTime()}-${index}`,
       timestamp: record.timestamp.getTime(),
       scope: record.scope,
@@ -43,7 +42,6 @@ function formatLogRecord(record: LogRecord, index: number): DebugLogPanelRecord 
       message: record.name,
       detail: safeStringify(record.payload),
     }
-  }
 
   const detailParts = [
     ...record.args.map((arg) => safeStringify(arg)),

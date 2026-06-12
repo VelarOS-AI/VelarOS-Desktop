@@ -1,12 +1,13 @@
+import { memo, type ReactElement, useMemo } from 'react'
+
 import { Badge } from '@velaros/ui/primitives/display/Badge'
 import { Switch } from '@velaros/ui/primitives/forms/Switch'
 import { type DataTableColumn, type DataTablePaginationConfig } from '@velaros/ui/primitives/layout/DataTable'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
 import { BusinessDataTable } from '@velaros/ui/product/layout/BusinessDataTable'
-import { memo, type ReactElement, useMemo } from 'react'
-import { StyleUtils } from '@utils/style/style.utils'
 
 import { useSettingsTabTableViewportLayout } from '@hooks/settings/useSettingsTabTableViewportLayout'
+import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
 import { SkillEditorDialog } from './SkillEditorDialog'

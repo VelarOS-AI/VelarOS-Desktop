@@ -109,14 +109,14 @@ test('AgentRunner routes mutation-capable primary execution through a workspace 
           execute: async ({ toolContext }: any) => {
             loopRoot = toolContext.workspace.getRootPath()
             loopSandboxId = toolContext.workspaceSandbox?.current?.id ?? null
-            toolContext.codingSession.recordToolResult('velaros_workspace_apply_edit', {
+            toolContext.codingSession.recordToolResult('ws_apply_edit', {
               status: 'applied',
               changedFiles: ['src/a.ts'],
               oldRevisions: {},
               newRevisions: {},
             })
             toolContext.codingSession.recordToolResult(
-              'run_command',
+              'ws_run_command',
               createPassedCommandResult('bun test')
             )
             return { status: 'completed' }
@@ -262,7 +262,7 @@ test('AgentRunner blocks workspace sandbox writeback when latest edits are not v
         },
         primaryAgentStreamLoop: {
           execute: async ({ toolContext }: any) => {
-            toolContext.codingSession.recordToolResult('velaros_workspace_apply_edit', {
+            toolContext.codingSession.recordToolResult('ws_apply_edit', {
               status: 'applied',
               changedFiles: ['src/a.ts'],
               oldRevisions: {},

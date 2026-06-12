@@ -1,7 +1,7 @@
-import { AirJellyAutoModelId } from '@velaros/core/constants/modelCatalog'
-import { PluginPromptFeatures } from '@velaros/core/constants/promptFeatures'
 import type { ChatStreamConsumer } from '@velaros/core/chat-stream'
 import { chatStreamProtocol } from '@velaros/core/chat-stream'
+import { AirJellyAutoModelId } from '@velaros/core/constants/modelCatalog'
+import { PluginPromptFeatures } from '@velaros/core/constants/promptFeatures'
 import type {
   ChatPromptFeatureId,
   ChatStreamEvent,

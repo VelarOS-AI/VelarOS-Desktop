@@ -1,6 +1,7 @@
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { CaretDownIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
+
+import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 
 import { formatTraceTimestamp } from '@utils/chat/chatTrace.utils'
 import { useI18n } from '@/i18n'
@@ -14,7 +15,7 @@ interface ChatDebugTimelineProps {
 }
 
 export function ChatDebugTimeline({ items }: ChatDebugTimelineProps): ReactElement {
-  const { locale, t } = useI18n()
+  const { locale } = useI18n()
 
   if (!items.length) return (
       <Paragraph spacing="none" className={styles.empty}>

@@ -1,0 +1,333 @@
+import { z } from 'zod'
+
+import { AppError } from '@velaros/core/error'
+
+import { renderParameterDescription as parameterDescription } from '../../ToolDescription'
+import { defineVelaTool } from '../../ToolTypes'
+
+import { directiveTypeSchema } from './ActiveDirectives'
+import {
+  assertCanBlockGoal,
+  buildGoalStateUpsertInput,
+  buildGoalTerminalUpsertInput,
+  buildGoalUpsertInput,
+  findCurrentGoalArtifact,
+  type GoalConstraint,
+  type GoalStep,
+  toGoalSnapshot,
+} from './Goals'
+import { planStatusSchema } from './Plans'
+
+const goalStatusSchema = z.enum(['complete', 'blocked'])
+
+const goalStepSchema = z.object({
+  id: z.string().min(1).max(80).optional().describe(
+    parameterDescription({
+      description: '稳定步骤 ID；已有步骤可复用。',
+    })
+  ),
+  step: z.string().min(1).max(160).describe(
+    parameterDescription({
+      description: '步骤标题。',
+    })
+  ),
+  objective: z.string().min(1).max(300).optional().describe(
+    parameterDescription({
+      description: '可选的步骤目标。',
+    })
+  ),
+  status: planStatusSchema.describe(
+    parameterDescription({
+      description: '步骤状态。',
+      values: [
+        'pending：尚未开始。',
+        'in_progress：正在执行。',
+        'completed：已完成。',
+        'failed：执行失败。',
+        'skipped：已跳过。',
+      ],
+    })
+  ),
+})
+
+const goalConstraintSchema = z.object({
+  id: z.string().min(1).max(120).optional().describe(
+    parameterDescription({
+      description: '可选稳定 ID；更新同一约束时复用。',
+    })
+  ),
+  title: z.string().min(1).max(160).describe(
+    parameterDescription({
+      description: '约束标题，简短描述用户固定的规则。',
+    })
+  ),
+  content: z.string().min(1).max(1000).describe(
+    parameterDescription({
+      description: '后续轮次必须遵守的具体约束内容。',
+    })
+  ),
+  directiveType: directiveTypeSchema.describe(
+    parameterDescription({
+      description: '约束类型。',
+      values: [
+        'prohibition：禁令或不允许做的事。',
+        'preference：用户偏好。',
+        'process：执行流程要求。',
+        'requirement：结果或行为需求。',
+        'other：无法归类但用户明确要求固定。',
+      ],
+    })
+  ),
+  sourceMessageId: z.string().min(1).max(120).optional().describe(
+    parameterDescription({
+      description: '触发该约束的用户消息 ID；没有时省略。',
+    })
+  ),
+})
+
+const getGoal = defineVelaTool<Record<string, never>>({
+  name: 'get_goal',
+  role: 'inspect',
+  category: 'general',
+  summary: '读取当前 session 的目标模式目标状态。',
+  suitable: ['目标模式下需要确认目标是否已创建、完成或进入受阻审计。'],
+  forbidden: ['不要用它修改目标状态。'],
+  usage: ['无需参数。'],
+  examples: [{}],
+  notes: ['目标模式下收尾前应先确认当前目标状态。'],
+  schema: z.object({}),
+  permissions: [],
+  isConcurrencySafe: () => true,
+  execute: async (_input, ctx) => {
+    const artifacts = await ctx.activeContext.listActiveContextArtifacts({
+      status: 'all',
+      kinds: ['requirement'],
+    })
+    const artifact = findCurrentGoalArtifact(artifacts)
+    const goal = artifact ? toGoalSnapshot(artifact) : null
+
+    return {
+      status: goal?.status ?? 'none',
+      goal,
+      minimumBlockedAuditTurns: 3,
+    }
+  },
+})
+
+const createGoal = defineVelaTool<{
+  objective: string
+  token_budget?: number
+  steps?: GoalStep[]
+  constraints?: GoalConstraint[]
+}>({
+  name: 'create_goal',
+  role: 'control',
+  category: 'general',
+  summary: '为目标模式创建一个当前 session 的活动目标。',
+  suitable: ['目标模式刚开始且尚未存在活动目标。'],
+  forbidden: ['不要在已有活动目标时重复创建；改完成/阻塞状态请用 update_goal。'],
+  usage: [
+    'objective 写清本次要达成的结果；token_budget 只有用户明确给预算时才传。',
+    '多步骤计划写入 steps；需要持续遵守的用户约束写入 constraints。',
+  ],
+  examples: [
+    {
+      objective: '修复保存失败并跑验证',
+      steps: [{ step: '定位保存失败路径', status: 'in_progress' }],
+    },
+  ],
+  notes: ['同一 session 同时只允许一个活动目标。'],
+  schema: z.object({
+    objective: z.string().trim().min(1).max(2000).describe(
+      parameterDescription({
+        description: '本次目标模式要达成的具体目标。',
+      })
+    ),
+    token_budget: z
+      .number()
+      .int()
+      .positive()
+      .optional()
+      .describe(
+        parameterDescription({
+          description: '可选 token 预算；只有用户明确要求预算时设置。',
+        })
+      ),
+    steps: z
+      .array(goalStepSchema)
+      .min(1)
+      .max(12)
+      .optional()
+      .describe(
+        parameterDescription({
+          description: '目标拆解出的完整步骤列表；用于替代单独的 plan 状态。',
+        })
+      ),
+    constraints: z
+      .array(goalConstraintSchema)
+      .min(1)
+      .max(20)
+      .optional()
+      .describe(
+        parameterDescription({
+          description: '目标边界内需要持续遵守的完整约束列表；用于替代单独的 active directive 状态。',
+        })
+      ),
+  }),
+  permissions: [],
+  isConcurrencySafe: () => false,
+  execute: async (input, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+    const artifacts = await ctx.activeContext.listActiveContextArtifacts({
+      status: 'all',
+      kinds: ['requirement'],
+    })
+    const current = findCurrentGoalArtifact(artifacts)
+    if (current && toGoalSnapshot(current).status === 'active') {
+      throw new AppError('VALIDATION', 'Active goal already exists. Use get_goal or update_goal.')
+    }
+
+    const artifact = await ctx.activeContext.upsertActiveContextArtifact(
+      buildGoalUpsertInput({
+        objective: input.objective.trim(),
+        tokenBudget: input.token_budget,
+        steps: input.steps,
+        constraints: input.constraints,
+        now: Date.now(),
+      })
+    )
+    const goal = toGoalSnapshot(artifact)
+
+    return {
+      status: goal.status,
+      goal,
+    }
+  },
+})
+
+const updateGoal = defineVelaTool<{
+  status?: 'complete' | 'blocked'
+  objective?: string
+  steps?: GoalStep[]
+  constraints?: GoalConstraint[]
+}>({
+  name: 'update_goal',
+  role: 'control',
+  category: 'general',
+  summary: '更新当前 session 的统一目标状态，或把目标标记为完成/受阻。',
+  suitable: [
+    '需要同步目标、步骤或约束状态。',
+    '目标已实际完成，或同一阻塞条件已经连续审计多轮后仍无法推进。',
+  ],
+  forbidden: ['不要用它创建目标；不要在第一次卡住时直接标记 blocked。'],
+  usage: [
+    '不传 status 时只更新 objective/steps/constraints。',
+    'status=complete 仅在目标真正完成时使用；status=blocked 需要满足连续阻塞审计阈值。',
+  ],
+  examples: [
+    { steps: [{ step: '跑验证', status: 'in_progress' }] },
+    { status: 'complete' },
+    { status: 'blocked' },
+  ],
+  notes: ['目标进入终态后，目标模式收尾门才允许本次执行完成。'],
+  schema: z
+    .object({
+      status: goalStatusSchema
+        .optional()
+        .describe(
+          parameterDescription({
+            description: '目标终态；不传时仅更新目标状态字段。',
+            values: [
+              'complete：目标已经真正完成。',
+              'blocked：连续阻塞审计达到阈值后仍无法推进。',
+            ],
+          })
+        ),
+      objective: z.string().trim().min(1).max(2000).optional().describe(
+        parameterDescription({
+          description: '可选的新目标描述；省略则保留当前目标。',
+        })
+      ),
+      steps: z
+        .array(goalStepSchema)
+        .min(1)
+        .max(12)
+        .optional()
+        .describe(
+          parameterDescription({
+            description: '目标拆解出的完整步骤列表；用于替代单独的 plan 状态。',
+          })
+        ),
+      constraints: z
+        .array(goalConstraintSchema)
+        .min(1)
+        .max(20)
+        .optional()
+        .describe(
+          parameterDescription({
+            description: '目标边界内需要持续遵守的完整约束列表；用于替代单独的 active directive 状态。',
+          })
+        ),
+    })
+    .refine(
+      (input) => !!input.status || !!input.objective || !!input.steps?.length || !!input.constraints?.length,
+      {
+        message: '至少传 status、objective、steps 或 constraints 之一。',
+      }
+    ),
+  permissions: [],
+  isConcurrencySafe: () => false,
+  execute: async (input, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+    const artifacts = await ctx.activeContext.listActiveContextArtifacts({
+      status: 'all',
+      kinds: ['requirement'],
+    })
+    const artifact = findCurrentGoalArtifact(artifacts)
+    if (!artifact || toGoalSnapshot(artifact).status !== 'active') {
+      throw new AppError('VALIDATION', 'No active goal exists. Use create_goal first.')
+    }
+
+    let currentArtifact = artifact
+    if (input.objective || input.steps || input.constraints) {
+      currentArtifact = await ctx.activeContext.upsertActiveContextArtifact(
+        buildGoalStateUpsertInput({
+          artifact,
+          objective: input.objective,
+          steps: input.steps,
+          constraints: input.constraints,
+        })
+      )
+    }
+
+    const current = toGoalSnapshot(currentArtifact)
+    if (input.status === 'blocked') {
+      assertCanBlockGoal(current)
+    }
+
+    const updatedArtifact = input.status
+      ? await ctx.activeContext.upsertActiveContextArtifact(
+          buildGoalTerminalUpsertInput({
+            artifact: currentArtifact,
+            status: input.status,
+            now: Date.now(),
+          })
+        )
+      : currentArtifact
+    const goal = toGoalSnapshot(updatedArtifact)
+
+    return {
+      status: goal.status,
+      goal,
+      finalTokenUsage: null,
+    }
+  },
+})
+
+const goalTools = {
+  get_goal: getGoal,
+  create_goal: createGoal,
+  update_goal: updateGoal,
+}
+
+export { goalTools }

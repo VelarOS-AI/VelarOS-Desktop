@@ -18,37 +18,37 @@ Agents should use a safe workspace loop:
 Use `createAgentTools(workspace)` for an agent-safe tool surface. It exposes:
 
 ```text
-velaros_workspace_status
-velaros_workspace_read
-velaros_workspace_file_stat
-velaros_workspace_list_files
-velaros_workspace_search
-velaros_workspace_symbols
-velaros_workspace_resolve_target
-velaros_workspace_build_evidence
-velaros_workspace_prepare_edit
-velaros_workspace_amend_edit
-velaros_workspace_commit_edit
-velaros_workspace_apply_edit
-velaros_workspace_validate
-velaros_workspace_rollback
-velaros_workspace_diff
-velaros_workspace_run_batch
+ws_status
+ws_read
+ws_file_stat
+ws_list_files
+ws_search
+ws_symbols
+ws_resolve_target
+ws_build_evidence
+ws_prepare_edit
+ws_amend_edit
+ws_commit_edit
+ws_apply_edit
+ws_validate
+ws_rollback
+ws_diff
+ws_run_batch
 ```
 
 Recommended inspect flow:
 
-1. `velaros_workspace_list_files` or `velaros_workspace_search` to locate candidates.
-2. `velaros_workspace_file_stat` for lightweight metadata before content reads.
-3. `velaros_workspace_read` with `range`, `maxBytes`, or pagination for bounded content.
-4. `velaros_workspace_resolve_target` to turn a path/query/range into a target id.
-5. `velaros_workspace_build_evidence` to package nearby context, revision, and citation.
+1. `ws_list_files` or `ws_search` to locate candidates.
+2. `ws_file_stat` for lightweight metadata before content reads.
+3. `ws_read` with `range`, `maxBytes`, or pagination for bounded content.
+4. `ws_resolve_target` to turn a path/query/range into a target id.
+5. `ws_build_evidence` to package nearby context, revision, and citation.
 
-Use `velaros_workspace_build_evidence` after a target is known. It is responsible for nearby context, revision, and citation; it is not a general symbol/import/caller expansion tool.
+Use `ws_build_evidence` after a target is known. It is responsible for nearby context, revision, and citation; it is not a general symbol/import/caller expansion tool.
 
 Do not expose raw `write_file`, `replace_lines` or `overwrite_file` as default model tools.
 
-For `velaros_workspace_prepare_edit`, each item should contain `operation`.
+For `ws_prepare_edit`, each item should contain `operation`.
 Use `targetId` when you already resolved a target. Otherwise put the relative
 path inside `operation.path`, not beside `operation`:
 
@@ -67,8 +67,8 @@ path inside `operation.path`, not beside `operation`:
 }
 ```
 
-Use `velaros_workspace_amend_edit` to repair a prepared transaction, and
-`velaros_workspace_commit_edit` when a caller wants the same runner to prepare,
+Use `ws_amend_edit` to repair a prepared transaction, and
+`ws_commit_edit` when a caller wants the same runner to prepare,
 validate and apply a bounded edit in one call.
 
 ## Concurrent file edits

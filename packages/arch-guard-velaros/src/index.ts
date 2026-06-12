@@ -233,13 +233,13 @@ export {
 export {
   VelarosAliases,
   VelarosAppSharedImplementationAllowlist,
+  VelarosAppSharedImportAllowlist,
   VelarosBarrelImports,
+  VelarosCanonicalCoreDirectImports,
   VelarosForbiddenImports,
   VelarosLayerRules,
   VelarosLayers,
   VelarosNoTailwindMarker,
   VelarosPackageReadmeRequiredSections,
-  VelarosAppSharedImportAllowlist,
-  VelarosCanonicalCoreDirectImports,
   VelarosResponsibilityCommentDriftRules,
 } from './policies'

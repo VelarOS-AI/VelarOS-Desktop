@@ -27,7 +27,6 @@ function createWorkbenchAutocompleteTheme(isDark: boolean) {
   const iconInterface = isDark ? '#56c3d6' : '#4a8bbe'
   const iconVariable = isDark ? '#cf8e00' : '#cf8e00'
   const iconProperty = isDark ? '#cf8e00' : '#cf8e00'
-  const iconKeyword = isDark ? '#cf8efa' : '#1d4ed8'
   const iconType = isDark ? '#56c3d6' : '#4a8bbe'
   const iconConstant = isDark ? '#2aacb8' : '#4a8bbe'
   const iconEnum = isDark ? '#c8a56c' : '#a16207'

@@ -10,16 +10,17 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import {
-  buildMessageFileChangeSummaryModel,
-  extractMessageFileChangeDescriptors,
-  visitFileChangeIdsInToggleOrder,
-} from '../../../renderer/src/utils/chat/messageFileChangeSummary.utils'
 import type {
   ChatMessage,
   SystemFileChangePreviewResult,
   ToolCallBlock,
 } from '@velaros/core/types'
+
+import {
+  buildMessageFileChangeSummaryModel,
+  extractMessageFileChangeDescriptors,
+  visitFileChangeIdsInToggleOrder,
+} from '../../../renderer/src/utils/chat/messageFileChangeSummary.utils'
 
 function createMessage(blocks: ToolCallBlock[]): ChatMessage {
   return {
@@ -58,14 +59,14 @@ function createPreview(
 test('message file change summary extracts primary and per-file descriptors', () => {
   const descriptors = extractMessageFileChangeDescriptors(
     createMessage([
-      createToolBlock('velaros_workspace_apply_edit', {
+      createToolBlock('ws_apply_edit', {
         status: 'applied',
         transactionId: 'change-a',
         changedFiles: ['/repo/a.ts'],
         oldRevisions: {},
         newRevisions: {},
       }),
-      createToolBlock('velaros_workspace_apply_edit', {
+      createToolBlock('ws_apply_edit', {
         status: 'applied',
         transactionId: 'change-bc',
         changedFiles: ['/repo/b.ts', '/repo/c.ts'],
@@ -85,9 +86,9 @@ test('message file change summary extracts primary and per-file descriptors', ()
       toolCallId: descriptor.toolCallId,
     })),
     [
-      { changeId: 'change-a', path: '/repo/a.ts', toolCallId: 'velaros_workspace_apply_edit' },
-      { changeId: 'change-bc', path: '/repo/b.ts', toolCallId: 'velaros_workspace_apply_edit' },
-      { changeId: 'change-bc', path: '/repo/c.ts', toolCallId: 'velaros_workspace_apply_edit' },
+      { changeId: 'change-a', path: '/repo/a.ts', toolCallId: 'ws_apply_edit' },
+      { changeId: 'change-bc', path: '/repo/b.ts', toolCallId: 'ws_apply_edit' },
+      { changeId: 'change-bc', path: '/repo/c.ts', toolCallId: 'ws_apply_edit' },
     ]
   )
 })

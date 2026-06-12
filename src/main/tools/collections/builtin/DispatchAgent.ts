@@ -50,7 +50,7 @@ const dispatchAgentSchema = z.object({
     .describe(
       parameterDescription({
         description:
-          '子 Agent 类型：explore 只读探索、edit 代码编辑、verify 验证、browser 浏览器、general 通用、shell 命令执行、review 只读审查、ci CI 诊断、experiment 隔离试验。',
+          '子 Agent 类型：explore 只读探索、edit 代码编辑、verify 验证、browser 浏览器、general 通用、shell 命令执行、review 只读审查、ci CI 诊断、experiment 隔离试验、office 办公产物、recipe 浏览器流程配方、memory 记忆管理。',
       })
     ),
   tool_scope: z

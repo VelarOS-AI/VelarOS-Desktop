@@ -1,6 +1,8 @@
 import { AppError } from '@velaros/core/error'
+import { ChatRuntimeEvents } from '@velaros/core/types'
 
 import { createBrowserWorkspaceFileAccess } from '../../BrowserWorkspaceFileAccess'
+import type { ExecutionEventBus } from '../../execution/Events'
 import type {
   ToolBrowserApi,
   ToolBrowserRuntimeApi,
@@ -8,10 +10,7 @@ import type {
 } from '../../tools/ToolTypes'
 import type { WorkspaceRootService } from '../../workspace/domain'
 
-import {
-  enterBrowserToolMode,
-  leaveBrowserToolMode,
-} from './ToolCategoryModeSync'
+import { enterBrowserToolMode, leaveBrowserToolMode } from './ToolCategoryModeSync'
 
 interface BuildBrowserToolContextArgs {
   abortSignal: AbortSignal
@@ -19,6 +18,7 @@ interface BuildBrowserToolContextArgs {
   browserSessionId: string
   projectSessionId: string
   codingSession?: ToolCodingSessionApi
+  events?: ExecutionEventBus
   getBrowserContext: ToolBrowserApi['getContext']
   isBrowserModeActive: ToolBrowserApi['isActive']
   workspaceRootService: WorkspaceRootService
@@ -42,12 +42,12 @@ class BrowserToolContext {
       isActive: args.isBrowserModeActive,
       getContext: args.getBrowserContext,
       enterSite: async (url) => {
-        const context = args.workspaceRootService.enterBrowserSiteContext(args.browserSessionId, url)
+        const context = args.workspaceRootService.enterBrowserSiteContext(
+          args.browserSessionId,
+          url
+        )
         if (args.codingSession) {
-          enterBrowserToolMode(
-            args.codingSession,
-            '已进入浏览器网站工作区，自动切换浏览器工具模式'
-          )
+          enterBrowserToolMode(args.codingSession, '已进入浏览器网站工作区，自动切换浏览器工具模式')
         }
         return context
       },
@@ -58,7 +58,9 @@ class BrowserToolContext {
         args.workspaceRootService.clearBrowserSiteContext(args.browserSessionId)
         if (args.codingSession) {
           leaveBrowserToolMode(args.codingSession, {
-            hasProjectWorkspace: args.workspaceRootService.hasActiveProjectRoot(args.projectSessionId),
+            hasProjectWorkspace: args.workspaceRootService.hasActiveProjectRoot(
+              args.projectSessionId
+            ),
             reason: '已退出浏览器网站工作区，自动恢复项目工具模式',
           })
         }
@@ -299,6 +301,8 @@ class BrowserToolContext {
         this.runWithActiveBrowserRuntime(args, (browserContext) =>
           args.browserRuntime!.getPageState(args.browserSessionId, browserContext, args.abortSignal)
         ),
+      consumeUserActivitySummary: () =>
+        args.browserRuntime?.consumeUserActivitySummary?.(args.browserSessionId) ?? null,
       listFiles: (options) => this.getBrowserFileAccess(args).listFiles(options),
       readFile: (path, startLine, endLine, maxChars) =>
         this.getBrowserFileAccess(args).readFile(path, startLine, endLine, maxChars),
@@ -330,8 +334,28 @@ class BrowserToolContext {
       throw new AppError('VALIDATION', '当前还没有激活浏览器网站工作区。')
     }
 
-    await args.browserRuntime!.openPage(args.browserSessionId, browserContext, args.abortSignal)
-    return action(browserContext)
+    await args.browserRuntime!.waitForUserActivityIdle?.(
+      args.browserSessionId,
+      args.abortSignal,
+      (_sessionId, state) => {
+        if (state === 'waiting') {
+          args.events?.emitRuntime(ChatRuntimeEvents.phase('waiting-user-browser'))
+          return
+        }
+
+        args.events?.emitRuntime(ChatRuntimeEvents.phase('executing-tool'))
+      }
+    )
+
+    const runAction = async () => {
+      await args.browserRuntime!.openPage(args.browserSessionId, browserContext, args.abortSignal)
+      return action(browserContext)
+    }
+
+    if (args.browserRuntime!.withModelAction)
+      return args.browserRuntime!.withModelAction(args.browserSessionId, runAction)
+
+    return runAction()
   }
 }
 

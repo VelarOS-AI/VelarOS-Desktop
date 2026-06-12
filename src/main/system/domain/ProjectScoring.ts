@@ -1,5 +1,3 @@
-import { isPathInsideRoot } from '@velaros/core/utils/PathContainmentHelper'
-
 import type {
   SystemActiveProjectInference,
   SystemBackgroundTaskRecord,
@@ -11,6 +9,7 @@ import type {
   SystemRecentProjectEntry,
   WorkspaceGitStatusResult,
 } from '@velaros/core/types'
+import { isPathInsideRoot } from '@velaros/core/utils/PathContainmentHelper'
 
 /** 创建最近项目条目时需要的系统信号。 */
 interface CreateSystemRecentProjectEntryInput {

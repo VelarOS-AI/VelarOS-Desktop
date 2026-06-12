@@ -12,7 +12,6 @@ import type {
   RunProfileId,
   ToolDescriptor,
   ToolExposurePolicy,
-  ToolExposureProfileId,
   ToolExposureProfilePolicy,
   ToolExposureTier,
 } from '@velaros/core/types'
@@ -55,7 +54,7 @@ function mergeToolExposurePolicies(
     if (policy.profiles) {
       merged.profiles ??= {}
       for (const [profile, profilePolicy] of Object.entries(policy.profiles) as Array<
-        [ToolExposureProfileId, ToolExposureProfilePolicy]
+        [RunProfileId, ToolExposureProfilePolicy]
       >) {
         merged.profiles[profile] = {
           ...(merged.profiles[profile] ?? {}),

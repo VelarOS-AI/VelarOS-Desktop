@@ -1,11 +1,10 @@
-import {
-  AgentModelResolver,
-  ModelRequestService,
-  type ModelRequestLanguageModel,
-} from '@velaros/model-runtime'
-
 import { AppError } from '@velaros/core/error'
 import type { AppLocale, WorkspaceGitLineStats, WorkspaceGitStatusResult } from '@velaros/core/types'
+import {
+  AgentModelResolver,
+  type ModelRequestLanguageModel,
+  ModelRequestService,
+} from '@velaros/model-runtime'
 
 import type { ConfigService } from '../../config/Service'
 import { type WorkspaceDomainService, type WorkspaceRootService } from '../../workspace/domain'

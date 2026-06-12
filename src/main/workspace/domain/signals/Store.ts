@@ -125,7 +125,7 @@ class WorkspaceAgentSignalsStore {
           : ''
     return (
       `工作台编辑器焦点：${snap.relativePath}。${selText} ` +
-      `需要文件内容时，优先使用 velaros_workspace_read 读取该区域附近的有界窗口。`
+      `需要文件内容时，优先使用 ws_read 读取该区域附近的有界窗口。`
     )
   }
 
@@ -136,7 +136,7 @@ class WorkspaceAgentSignalsStore {
     const extra = paths.length > preview.length ? `（另有 ${paths.length - preview.length} 项）` : ''
     return (
       `检测到这些路径有文件活动：${preview.join(', ')}${extra}。` +
-      `这些内容可能比旧的 velaros_workspace_read 快照更新，编辑前请重新读取。`
+      `这些内容可能比旧的 ws_read 快照更新，编辑前请重新读取。`
     )
   }
 

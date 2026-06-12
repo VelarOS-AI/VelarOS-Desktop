@@ -36,13 +36,9 @@ export function buildRecipeStepFromElementSelection(input: {
 
 function inferRecipeStepKind(selection: BrowserElementSelection): BrowserRecipeSkeletonStepKind {
   const tagName = selection.tagName.toLowerCase()
-  if (tagName === 'input' || tagName === 'textarea' || tagName === 'select') {
-    return 'fill_field'
-  }
+  if (tagName === 'input' || tagName === 'textarea' || tagName === 'select') return 'fill_field'
 
-  if (tagName === 'a') {
-    return 'follow_link'
-  }
+  if (tagName === 'a') return 'follow_link'
 
   return 'click_action'
 }

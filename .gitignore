@@ -20,7 +20,9 @@ Thumbs.db
 .data
 .idea
 .velaros
+.velaros-workspace
 .cursor
+.claude
 .arch-guard/*
 !.arch-guard/
 !.arch-guard/baseline.json

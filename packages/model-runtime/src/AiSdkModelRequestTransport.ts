@@ -1,6 +1,7 @@
 import { generateText, Output as AiOutput, streamText, type ToolSet } from 'ai'
 
 import type {
+  ModelRequestEnvelope,
   ModelRequestGenerateText,
   ModelRequestGenerateTextInput,
   ModelRequestObjectOutputInput,
@@ -8,7 +9,6 @@ import type {
   ModelRequestStreamTextInput,
   ModelRequestStreamTextResult,
   ModelRequestTransport,
-  ModelRequestEnvelope,
 } from './ModelRequestTypes'
 
 interface AiSdkModelRequestTransportOptions {

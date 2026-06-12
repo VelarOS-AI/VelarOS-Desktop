@@ -10,6 +10,8 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import type { ToolCallBlock } from '@velaros/core/types'
+
 import {
   getMergedToolGroupStatusLabel,
   getToolActivitySummary,
@@ -22,7 +24,6 @@ import {
   getToolStatusLabel,
   isFileChangeToolName,
 } from '../../../renderer/src/utils/tool/toolCallSummary.utils'
-import type { ToolCallBlock } from '@velaros/core/types'
 
 function createToolBlock(
   input: Partial<ToolCallBlock> & Pick<ToolCallBlock, 'toolName'>
@@ -101,8 +102,8 @@ test('tool descriptions fall back to localized static descriptions', () => {
     '连接当前内嵌浏览器页面。'
   )
   assert.equal(
-    getToolDescription(createToolBlock({ toolName: 'browser_navigate_page' }), 'en-US'),
-    'Control current-page back, forward, reload, or navigate to a specific URL.'
+    getToolDescription(createToolBlock({ toolName: 'browser_act' }), 'en-US'),
+    'Execute one browser action: target click/fill, navigation, scroll, keyboard, mouse, wait, viewport, or zoom.'
   )
 })
 
@@ -297,15 +298,15 @@ test('tool group previews dedupe repeated activity labels', () => {
 
 test('tool summary file-change detection mirrors renderer file change tools', () => {
   // @velaros/workspace kernel transaction tools
-  assert.equal(isFileChangeToolName('velaros_workspace_commit_edit'), true)
-  assert.equal(isFileChangeToolName('velaros_workspace_apply_edit'), true)
-  assert.equal(isFileChangeToolName('velaros_workspace_rollback'), true)
-  assert.equal(isFileChangeToolName('velaros_workspace_run_batch'), true)
+  assert.equal(isFileChangeToolName('ws_commit_edit'), true)
+  assert.equal(isFileChangeToolName('ws_apply_edit'), true)
+  assert.equal(isFileChangeToolName('ws_rollback'), true)
+  assert.equal(isFileChangeToolName('ws_run_batch'), true)
   assert.equal(isFileChangeToolName('move_file'), true)
   // these are no longer file-change tools (removed or reclassified)
   assert.equal(isFileChangeToolName('write_file'), false)
   assert.equal(isFileChangeToolName('edit_file'), false)
-  assert.equal(isFileChangeToolName('velaros_workspace_prepare_edit'), false)
-  assert.equal(isFileChangeToolName('velaros_workspace_validate'), false)
+  assert.equal(isFileChangeToolName('ws_prepare_edit'), false)
+  assert.equal(isFileChangeToolName('ws_validate'), false)
   assert.equal(isFileChangeToolName('read_file'), false)
 })

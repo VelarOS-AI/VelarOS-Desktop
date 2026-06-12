@@ -1,4 +1,8 @@
-import type { WorkspaceCheckpointSnapshot } from '@velaros/core/types'
+import type {
+  SystemRestoreWorkspaceCheckpointResult,
+  WorkspaceCheckpointRestoreFailure,
+  WorkspaceCheckpointSnapshot,
+} from '@velaros/core/types'
 
 import { GitShadowSnapshotEngine } from './GitShadowSnapshotEngine'
 
@@ -51,48 +55,63 @@ class WorkspaceSnapshotService {
    * 非 git 根跳过；单根捕获失败不阻断其余根（记录原因）。返回的 `roots` 为空表示无任何可快照根。
    */
   public async capture(input: CaptureCheckpointInput): Promise<WorkspaceCheckpointSnapshot> {
-    const roots: WorkspaceCheckpointSnapshot['roots'] = []
-    for (const root of input.roots) {
-      if (!(await this.isSupported(root))) {
-        continue
-      }
-      try {
-        const { commitId } = await this.gitEngine.capture({
-          root,
-          sessionId: input.sessionId,
-          checkpointId: input.checkpointId,
-          message: input.label,
+    const roots = (
+      await Promise.all(
+        input.roots.map(async (root) => {
+          if (!(await this.isSupported(root))) return null
+          try {
+            const { commitId } = await this.gitEngine.capture({
+              root,
+              sessionId: input.sessionId,
+              checkpointId: input.checkpointId,
+              message: input.label,
+            })
+            return { root, commitId }
+          } catch (error) {
+            // 单根捕获失败不应阻断对话或其余根，跳过并记录原因。
+            this.log.warn('workspace checkpoint capture failed for root; skipping', {
+              sessionId: input.sessionId,
+              checkpointId: input.checkpointId,
+              root,
+              error: String(error),
+            })
+            return null
+          }
         })
-        roots.push({ root, commitId })
-      } catch (error) {
-        // 单根捕获失败不应阻断对话或其余根，跳过并记录原因。
-        this.log.warn('workspace checkpoint capture failed for root; skipping', {
-          sessionId: input.sessionId,
-          checkpointId: input.checkpointId,
-          root,
-          error: String(error),
-        })
-      }
-    }
+      )
+    ).compact()
     return { roots }
   }
 
   /** 按多根快照原地还原各仓库工作树；单根失败不阻断其余根，返回成功还原的根数。 */
-  public async restore(input: RestoreCheckpointInput): Promise<{ restored: boolean; restoredRoots: number }> {
+  public async restore(
+    input: RestoreCheckpointInput
+  ): Promise<SystemRestoreWorkspaceCheckpointResult> {
     let restoredRoots = 0
+    const failedRoots: WorkspaceCheckpointRestoreFailure[] = []
     for (const entry of input.snapshot.roots) {
       try {
         await this.gitEngine.restore({ root: entry.root, commitId: entry.commitId })
         restoredRoots += 1
       } catch (error) {
+        const errorMessage = String(error)
+        failedRoots.push({
+          root: entry.root,
+          commitId: entry.commitId,
+          error: errorMessage,
+        })
         this.log.warn('workspace checkpoint restore failed for root; skipping', {
           root: entry.root,
           commitId: entry.commitId,
-          error: String(error),
+          error: errorMessage,
         })
       }
     }
-    return { restored: restoredRoots > 0, restoredRoots }
+    return {
+      restored: restoredRoots > 0,
+      restoredRoots,
+      failedRoots,
+    }
   }
 
   /** 删除多根快照对应的底层影子 ref（会话/分支删除或超出保留上限时调用，逐根幂等）。 */

@@ -11,6 +11,14 @@ import {
 import { contextEvidenceLedger } from '../agent/ContextEvidenceLedger'
 import { cloneOrchestratorSnapshot, type OrchestratorRuntimeSnapshot } from '../orchestration'
 
+import { BrowserToolResultEnhancer, type ToolResultModelImage } from './BrowserToolResultEnhancer'
+import {
+  isControlToolName,
+  ReflectToolCallToolName,
+  SerialToolChainToolName,
+  TimedToolCallToolName,
+} from './ControlToolInput'
+import { ControlToolRunner } from './ControlToolRunner'
 import type {
   ToolExecutionPolicyContext,
   ToolExecutionPolicyRegistry,
@@ -18,15 +26,7 @@ import type {
   ToolFailureResult,
 } from './ExecutionPolicy'
 import { ToolExecutionPolicy } from './ExecutionPolicy'
-import { BrowserToolResultEnhancer, type ToolResultModelImage } from './BrowserToolResultEnhancer'
-import { ControlToolRunner } from './ControlToolRunner'
 import { resolveToolResultMeta } from './result-effects'
-import {
-  ReflectToolCallToolName,
-  SerialToolChainToolName,
-  TimedToolCallToolName,
-  isControlToolName,
-} from './ControlToolInput'
 
 const log = logRuntime.tag('ToolExecutor')
 

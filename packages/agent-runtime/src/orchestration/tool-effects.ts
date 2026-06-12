@@ -1,4 +1,8 @@
 import { getToolOrchestrationMetadata } from '@velaros/core/constants/toolMetadataCatalog'
+import {
+  WorkspaceDiscoveryToolNames,
+  WorkspaceKernelToolNames,
+} from '@velaros/core/constants/workspaceToolNames'
 import type { ToolCapabilitySchema, ToolCategoryId } from '@velaros/core/types'
 
 import type {
@@ -7,6 +11,11 @@ import type {
   OrchestratorRuntimeSnapshot,
   ToolEffectDescriptor,
 } from './types'
+
+const WorkspaceInspectionToolNames = new Set<string>([
+  WorkspaceKernelToolNames.read,
+  ...WorkspaceDiscoveryToolNames,
+])
 
 export interface ResolveToolEffectInput {
   toolName: string
@@ -380,7 +389,7 @@ function resolveWorkspaceEffect(
     }
 
   switch (toolName) {
-    case 'velaros_workspace_prepare_edit':
+    case 'ws_prepare_edit':
       return {
         effectKind: 'write',
         canReadArbitrarySource: false,
@@ -388,7 +397,7 @@ function resolveWorkspaceEffect(
         reason: 'prepare workspace transaction',
         phaseHints: ['Mutate'],
       }
-    case 'velaros_workspace_amend_edit':
+    case 'ws_amend_edit':
       return {
         effectKind: 'write',
         canReadArbitrarySource: false,
@@ -398,7 +407,7 @@ function resolveWorkspaceEffect(
         reason: 'amend prepared workspace transaction',
         phaseHints: ['Mutate'],
       }
-    case 'velaros_workspace_commit_edit':
+    case 'ws_commit_edit':
       return {
         effectKind: 'write',
         canReadArbitrarySource: false,
@@ -406,7 +415,7 @@ function resolveWorkspaceEffect(
         reason: 'prepare, validate and apply workspace transaction',
         phaseHints: ['Mutate', 'Verify'],
       }
-    case 'velaros_workspace_apply_edit':
+    case 'ws_apply_edit':
       return {
         effectKind: 'write',
         canReadArbitrarySource: false,
@@ -416,7 +425,7 @@ function resolveWorkspaceEffect(
         reason: 'apply workspace transaction',
         phaseHints: ['Mutate'],
       }
-    case 'velaros_workspace_rollback':
+    case 'ws_rollback':
       return {
         effectKind: 'write',
         canReadArbitrarySource: false,
@@ -430,7 +439,7 @@ function resolveWorkspaceEffect(
       break
   }
 
-  if (toolName === 'velaros_workspace_diff') {
+  if (toolName === 'ws_diff') {
     const scopedTransactionIds = extractTransactionIds(args)
     return {
       effectKind: 'transaction_inspect',
@@ -445,7 +454,7 @@ function resolveWorkspaceEffect(
     }
   }
 
-  if (toolName === 'velaros_workspace_validate') {
+  if (toolName === 'ws_validate') {
     const scopedTransactionIds = extractTransactionIds(args)
     const hasPathScope = isArray(args.paths) && args.paths.some((path) => isNonBlankString(path))
     if (!scopedTransactionIds.isEmpty && !hasPathScope) return {
@@ -479,11 +488,7 @@ function resolveWorkspaceEffect(
       phaseHints: ['Mutate', 'Verify'],
     }
 
-  if (
-    toolName.startsWith('velaros_workspace_') ||
-    toolName === 'git_diff' ||
-    toolName === 'git_status'
-  ) return {
+  if (WorkspaceInspectionToolNames.has(toolName) || toolName === 'git_diff' || toolName === 'git_status') return {
       effectKind: 'read',
       canReadArbitrarySource: true,
       canMutateWorkspace: false,

@@ -77,6 +77,7 @@ function createSessionManager(callbacks: {
   siteChanges?: string[]
   pageReadyUrls?: string[]
   historyIndexes?: number[]
+  userActivities?: Array<{ kind: string; url: Nullable<string>; detail: Nullable<string> }>
   resolvePermissionRequest?: (input: {
     sessionId: string
     permission: string
@@ -106,6 +107,12 @@ function createSessionManager(callbacks: {
         }
       },
       onSessionPageReady: (_sessionId, url) => callbacks.pageReadyUrls?.push(url),
+      onUserActivity: (activity) =>
+        callbacks.userActivities?.push({
+          kind: activity.kind,
+          url: activity.url ?? null,
+          detail: activity.detail ?? null,
+        }),
       resolvePermissionRequest: callbacks.resolvePermissionRequest,
       resolveUnmanagedPermissionRequest: callbacks.resolveUnmanagedPermissionRequest,
     },
@@ -199,9 +206,7 @@ test('BrowserSessionManager queues browser permissions for agent handling', () =
 
 test('BrowserSessionManager resolves queued browser permissions via broker', () => {
   const manager = createSessionManager({
-    resolvePermissionRequest: (input) => {
-      return input.permission === 'clipboard-read'
-    },
+    resolvePermissionRequest: (input) => input.permission === 'clipboard-read',
   })
   const webContents = new FakePermissionWebContents()
   manager.attachWebContents('session-1', webContents as any)
@@ -249,4 +254,27 @@ test('BrowserSessionManager delegates unmanaged webContents permission requests 
 
   assert.equal(granted, true)
   assert.deepEqual(seenPermissions, ['media:http://localhost:5173/#/chat'])
+})
+
+test('BrowserSessionManager records user activity from keyboard and page bridge events', () => {
+  const userActivities: Array<{ kind: string; url: Nullable<string>; detail: Nullable<string> }> =
+    []
+  const manager = createSessionManager({ userActivities })
+  const webContents = new FakePermissionWebContents()
+
+  manager.attachWebContents('session-1', webContents as any)
+  webContents.emit('before-input-event', {}, { type: 'keyDown', key: 'a' })
+  webContents.emit('before-input-event', {}, { type: 'keyDown', key: 'Enter' })
+  webContents.emit('console-message', {
+    message: '__VELAROS_BROWSER_USER_ACTIVITY__:{"kind":"click","url":"https://example.com/cart"}',
+    sourceId: 'https://example.com/cart',
+    level: 'info',
+    lineNumber: 1,
+  })
+
+  assert.deepEqual(userActivities, [
+    { kind: 'keyboard', url: 'https://example.com/', detail: null },
+    { kind: 'keyboard', url: 'https://example.com/', detail: 'key=Enter' },
+    { kind: 'click', url: 'https://example.com/cart', detail: null },
+  ])
 })

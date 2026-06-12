@@ -1,3 +1,6 @@
+import { type ReactElement, useCallback, useState } from 'react'
+import { FunnelSimpleIcon } from '@phosphor-icons/react'
+
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Text } from '@velaros/ui/primitives/display/Text'
@@ -5,8 +8,6 @@ import { Checkbox } from '@velaros/ui/primitives/forms/Checkbox'
 import { type SelectOption } from '@velaros/ui/primitives/forms/Select'
 import { type DataTableSelectionHeaderApi } from '@velaros/ui/primitives/layout/DataTable'
 import { AnchoredPopover } from '@velaros/ui/primitives/overlays/AnchoredPopover'
-import { type ReactElement, useCallback, useState } from 'react'
-import { FunnelSimpleIcon } from '@phosphor-icons/react'
 
 import type { MemoryArchiveVisibilityFilter, MemoryFilterKind } from '@components/business/memory'
 import { useI18n } from '@/i18n'

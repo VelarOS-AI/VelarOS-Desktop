@@ -12,6 +12,7 @@ import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
+import { WorkspaceCollaborationCoordinator } from '../../../../main/workspace/collaboration'
 import { WorkbenchService } from '../../../../main/workspace/workbench/Service'
 
 async function withTempProject<T>(fn: (rootPath: string) => Promise<T>): Promise<T> {
@@ -41,7 +42,9 @@ async function waitFor(predicate: () => boolean, timeoutMs = 3000, intervalMs = 
   }
 }
 
-function createWorkbenchService(): WorkbenchService {
+function createWorkbenchService(
+  collaborationCoordinator?: WorkspaceCollaborationCoordinator
+): WorkbenchService {
   return new WorkbenchService(
     {
       recordFromWorkbench: () => undefined,
@@ -70,7 +73,8 @@ function createWorkbenchService(): WorkbenchService {
         sourceRootCount: 0,
         languages: [],
       }),
-    } as unknown as ConstructorParameters<typeof WorkbenchService>[1]
+    } as unknown as ConstructorParameters<typeof WorkbenchService>[1],
+    collaborationCoordinator
   )
 }
 
@@ -269,6 +273,43 @@ test('WorkbenchService saves existing text files with optimistic metadata checks
     assert.equal(saved.content, 'after\n')
     assert.equal(saved.size, Buffer.byteLength('after\n'))
     assert.equal(saved.truncated, false)
+  })
+})
+
+test('WorkbenchService blocks saving files covered by an active collaboration write lease', async () => {
+  await withTempProject(async (rootPath) => {
+    await mkdir(join(rootPath, 'src'), { recursive: true })
+    const filePath = join(rootPath, 'src', 'index.ts')
+    await writeFile(filePath, 'before\n')
+    const collaborationCoordinator = new WorkspaceCollaborationCoordinator()
+    const lease = collaborationCoordinator.tryAcquireLease({
+      actorId: 'agent-edit-1',
+      rootPath,
+      resourceKind: 'path-write',
+      operation: 'edit src/index.ts',
+      paths: [filePath],
+    })
+    assert.equal(lease.ok, true)
+
+    const service = createWorkbenchService(collaborationCoordinator)
+    const loaded = await service.readFile({
+      projectRoot: rootPath,
+      path: 'src/index.ts',
+    })
+
+    await assert.rejects(
+      () =>
+        service.saveFile({
+          projectRoot: rootPath,
+          path: 'src/index.ts',
+          content: 'after\n',
+          expectedModifiedAt: loaded.modifiedAt,
+          expectedSize: loaded.size,
+        }),
+      /协作冲突|agent-edit-1/
+    )
+
+    lease.lease.release()
   })
 })
 

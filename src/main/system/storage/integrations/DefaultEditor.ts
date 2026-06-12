@@ -7,6 +7,10 @@ import { basename, dirname, extname, isAbsolute, join } from 'node:path'
 import { app, type NativeImage } from 'electron'
 import { execa } from 'execa'
 
+import { AppError } from '@velaros/core/error'
+import type { SystemDefaultEditorOption } from '@velaros/core/types'
+import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
+
 import { VelarSailIconDataUrl } from '@shared/constants/brandIcon'
 import {
   type SystemDefaultEditorDefinition,
@@ -15,9 +19,6 @@ import {
   SystemDefaultEditorSystemId,
 } from '@shared/constants/defaultEditor'
 import { getSystemDefaultEditorIconDataUrl } from '@shared/constants/defaultEditorIcons'
-import { AppError } from '@velaros/core/error'
-import type { SystemDefaultEditorOption } from '@velaros/core/types'
-import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
 import { storagePathService } from '../../../storage/core/PathService'
 import type { ShellEnvService } from '../../../storage/core/ShellEnv'

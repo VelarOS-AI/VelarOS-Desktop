@@ -12,8 +12,9 @@ import { test } from 'bun:test'
 
 import { DefaultChatConfig } from '@velaros/core/constants/chat'
 import { DefaultSystemConfig } from '@velaros/core/constants/config'
-import { ChatService } from '../../../main/chat/Service'
 import type { ChatSessionWorkspacePayloadSnapshot } from '@velaros/core/types'
+
+import { ChatService } from '../../../main/chat/Service'
 
 type Deferred<T = void> = {
   promise: Promise<T>
@@ -172,13 +173,13 @@ test('flushPendingWrites waits for writes registered while flushing', async () =
   const releaseFirst = createDeferred()
   const secondStarted = createDeferred()
   const releaseSecond = createDeferred()
-  let service!: ChatService
-  service = createChatService({
+  const serviceRef: { current: Nullable<ChatService> } = { current: null }
+  const service = createChatService({
     workspacePayloadStore: {
       saveSessionPayloads: async () => {
         firstStarted.resolve()
         await releaseFirst.promise
-        void service.handleSaveSessionState({
+        void serviceRef.current?.handleSaveSessionState({
           sessionId: 'session-state-during-flush',
           data: '{"id":"session-state-during-flush"}',
         })
@@ -191,6 +192,7 @@ test('flushPendingWrites waits for writes registered while flushing', async () =
       },
     },
   })
+  serviceRef.current = service
 
   const savePromise = service.handlePersistSessionWorkspacePayloads({
     sessions: [createWorkspacePayloadSnapshot('session-payload-during-flush')],
@@ -289,6 +291,7 @@ test('handleTranslateThinking aborts the model stream when translation timeout e
         observedAbortSignal = args.abortSignal
         return {
           textStream: (async function* () {
+            yield* []
             await new Promise<void>((_resolve, reject) => {
               observedAbortSignal?.addEventListener(
                 'abort',

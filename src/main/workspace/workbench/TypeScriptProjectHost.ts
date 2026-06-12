@@ -97,24 +97,20 @@ function parseTypeScriptProjectConfig(
     target: ts.ScriptTarget.ES2022,
   }
 
-  if (!configPath) {
-    return {
+  if (!configPath) return {
       projectRoot,
       configPath: null,
       compilerOptions: fallbackOptions,
       fileNames: [],
     }
-  }
 
   const configFile = ts.readConfigFile(configPath, ts.sys.readFile)
-  if (configFile.error) {
-    return {
+  if (configFile.error) return {
       projectRoot,
       configPath,
       compilerOptions: fallbackOptions,
       fileNames: [],
     }
-  }
 
   const parsed = ts.parseJsonConfigFileContent(
     configFile.config,
@@ -262,7 +258,6 @@ function createLanguageServiceHost(project: PooledTypeScriptProject): ts.Languag
     useCaseSensitiveFileNames: () => ts.sys.useCaseSensitiveFileNames,
     getNewLine: () => ts.sys.newLine,
     getProjectReferences: () => undefined,
-    getResolvedProjectReferences: () => undefined,
   }
 }
 
@@ -335,4 +330,4 @@ export function acquireTypeScriptLanguageService(
   }
 }
 
-export { TypeScriptExtensions, extensionWithDot, safeReadFile }
+export { extensionWithDot, safeReadFile,TypeScriptExtensions }

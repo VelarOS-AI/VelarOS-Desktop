@@ -4,7 +4,6 @@ import {
   getToolCategoriesForPromptFeatures,
   PluginPromptFeatures,
 } from '@velaros/core/constants/promptFeatures'
-
 import type {
   ChatPromptFeatureId,
   UserActionCard,
@@ -17,7 +16,6 @@ import { renderParameterDescription as parameterDescription } from '../../ToolDe
 import type { ToolContext } from '../../ToolTypes'
 
 import { getUserActionFormPreset, UserActionFormPresetIds } from './UserActionFormPresets'
-import { parseUserActionFormXml } from './UserActionFormXml'
 
 interface ParsedUserActionCardResults {
   userActionCardResults?: any
@@ -41,6 +39,74 @@ export const actionInputSchema = z
   })
   .optional()
 export const formPresetSchema = z.enum(UserActionFormPresetIds)
+const userActionFormOptionSchema = z.object({
+  value: z.string().trim().min(1).max(120),
+  label: z.string().trim().min(1).max(120),
+  description: z.string().trim().min(1).max(240).optional(),
+})
+const userActionFormFieldSchema = z
+  .object({
+    id: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z][\w-]{0,63}$/u, 'id 必须以字母开头，只能包含字母、数字、下划线或短横线。'),
+    type: z.enum(['text', 'textarea', 'number', 'select', 'radio', 'checkbox', 'checkboxes']),
+    label: z.string().trim().min(1).max(120),
+    required: z.boolean().optional(),
+    placeholder: z.string().trim().min(1).max(160).optional(),
+    help: z.string().trim().min(1).max(240).optional(),
+    options: z.array(userActionFormOptionSchema).min(1).max(12).optional(),
+    min: z.number().optional(),
+    max: z.number().optional(),
+    step: z.number().positive().optional(),
+    maxLength: z.number().int().min(1).max(2000).optional(),
+    defaultValue: z.union([z.string(), z.number(), z.boolean(), z.array(z.string())]).optional(),
+  })
+  .superRefine((value, ctx) => {
+    const needsOptions =
+      value.type === 'select' || value.type === 'radio' || value.type === 'checkboxes'
+    if (needsOptions && !value.options?.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['options'],
+        message: `${value.type} 字段必须提供 options。`,
+      })
+    }
+    if (!needsOptions && value.options?.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['options'],
+        message: `${value.type} 字段不能提供 options。`,
+      })
+    }
+    if (value.type !== 'number' && (isNumber(value.min) || isNumber(value.max) || isNumber(value.step))) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['type'],
+        message: 'min/max/step 只适用于 number 字段。',
+      })
+    }
+    if (value.type !== 'text' && value.type !== 'textarea' && isNumber(value.maxLength)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['maxLength'],
+        message: 'maxLength 只适用于 text 或 textarea 字段。',
+      })
+    }
+    if (isNumber(value.min) && isNumber(value.max) && value.min > value.max) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['min'],
+        message: 'min 不能大于 max。',
+      })
+    }
+  })
+const userActionFormSchema = z.object({
+  layout: z.enum(['stack', 'grid']).default('stack'),
+  submitLabel: z.string().trim().min(1).max(40).optional(),
+  cancelLabel: z.string().trim().min(1).max(40).optional(),
+  fields: z.array(userActionFormFieldSchema).min(1).max(12),
+})
 export const presetCardKindSchema = z.enum(['info', 'plugin', 'form', 'confirm']).default('info')
 export const DefaultNonBlockingCardTimeoutMs = 20_000
 export const cardActionSchema = z.discriminatedUnion('kind', [
@@ -179,17 +245,13 @@ export const userActionCardSchema = z
           notes: ['纯信息卡可为空。'],
         })
       ),
-    formXml: z
-      .string()
-      .trim()
-      .min(1)
-      .max(8000)
+    form: userActionFormSchema
       .optional()
       .describe(
         parameterDescription({
-          description: '可选表单 XML。',
+          description: '可选结构化表单配置。',
           usage: ['仅当 actions 包含 submit_form 时使用。'],
-          notes: ['根节点为 <form>，子节点为 <field>。'],
+          notes: ['复杂自由表单使用受限 JSON 字段，不再使用 XML。'],
         })
       ),
     formPreset: formPresetSchema
@@ -198,7 +260,7 @@ export const userActionCardSchema = z
         parameterDescription({
           description: '内置表单预设。',
           usage: ['适合低成本模型直接使用。'],
-          notes: ['与 formXml 二选一。'],
+          notes: ['与 form 二选一。'],
         })
       ),
     timeoutMs: z
@@ -223,21 +285,21 @@ export const userActionCardSchema = z
       })
     }
     const hasSubmitFormAction = value.actions.some((action) => action.kind === 'submit_form')
-    if (value.formXml && value.formPreset) {
+    if (value.form && value.formPreset) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['formPreset'],
-        message: 'formXml 和 formPreset 只能二选一。',
+        message: 'form 和 formPreset 只能二选一。',
       })
     }
-    if (hasSubmitFormAction && !value.formXml && !value.formPreset) {
+    if (hasSubmitFormAction && !value.form && !value.formPreset) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        path: ['formXml'],
-        message: 'actions 包含 submit_form 时必须提供 formXml 或 formPreset。',
+        path: ['form'],
+        message: 'actions 包含 submit_form 时必须提供 form 或 formPreset。',
       })
     }
-    if ((value.formXml || value.formPreset) && !hasSubmitFormAction) {
+    if ((value.form || value.formPreset) && !hasSubmitFormAction) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['actions'],
@@ -395,9 +457,11 @@ export type BuildCardFormResult =
   | BuildUserActionCardsError
 
 export function buildCardForm(input: {
-  formXml: Nullable<string>
+  form: Nullable<UserActionForm>
   formPreset: Nullable<string>
 }): BuildCardFormResult {
+  if (input.form) return { ok: true, form: input.form }
+
   if (input.formPreset) {
     const preset = getUserActionFormPreset(input.formPreset)
     if (!preset) return {
@@ -409,19 +473,7 @@ export function buildCardForm(input: {
 
     return { ok: true, form: preset }
   }
-
-  const formXml = input.formXml
-  if (!formXml) return { ok: true }
-
-  const parsed = parseUserActionFormXml(formXml)
-  if (!parsed.ok) return {
-      ok: false,
-      error: 'invalid_form_xml',
-      reason: parsed.reason,
-      details: parsed.details,
-    }
-
-  return { ok: true, form: parsed.form }
+  return { ok: true }
 }
 
 export function buildUserActionCards(input: ShowUserActionCardsInput): BuildUserActionCardsResult {
@@ -430,7 +482,7 @@ export function buildUserActionCards(input: ShowUserActionCardsInput): BuildUser
 
   for (const [index, card] of input.cards.entries()) {
     const formResult = buildCardForm({
-      formXml: toNullable(card.formXml),
+      form: toNullable(card.form),
       formPreset: toNullable(card.formPreset),
     })
     if (!formResult.ok) return formResult

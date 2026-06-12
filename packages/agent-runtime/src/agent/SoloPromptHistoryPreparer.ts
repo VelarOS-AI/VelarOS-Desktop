@@ -82,7 +82,7 @@ async function prepareSoloPromptHistory<
       input.history.length
     )
   ) {
-    const { loopHistory, toolContext, ...semanticCompactInput } = input
+    const { loopHistory, ...semanticCompactInput } = input
     const semantic = await loopHistory.semanticCompact({
       ...semanticCompactInput,
       mode: 'solo',

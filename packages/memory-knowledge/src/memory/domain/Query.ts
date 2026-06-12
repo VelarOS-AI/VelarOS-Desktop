@@ -6,6 +6,7 @@ import type {
   MemoryRecord,
   MemorySearchOptions,
   MemorySearchResult,
+  SessionLineageContext,
 } from '@velaros/core/types'
 
 import { logVectorFailureOnce } from '../../VectorFailureLog'
@@ -107,7 +108,7 @@ export class MemoryQuery {
         MemoryConfig.VECTOR_FILTER_MEMORY_ID_LIMIT
       )
 
-      if (candidateMemoryIds.isEmpty) return this.buildResults(limit, textScores, vectorScores, now)
+      if (candidateMemoryIds.isEmpty) return this.buildResults(limit, textScores, vectorScores, now, options)
 
       // 先用 SQLite 找出当前 embedding runtime 下可搜索的记忆 id，再去 LanceDB 做向量召回。
       const queryVector = await this.embeddingService.embedText(query)
@@ -135,7 +136,7 @@ export class MemoryQuery {
       vectorScores = new Map()
     }
 
-    return this.buildResults(limit, textScores, vectorScores, now)
+    return this.buildResults(limit, textScores, vectorScores, now, options)
   }
 
   /**
@@ -148,7 +149,8 @@ export class MemoryQuery {
     limit: number,
     textScores: Map<string, RankedMemoryCandidate>,
     vectorScores: Map<string, RankedMemoryCandidate>,
-    now: number
+    now: number,
+    options: MemorySearchOptions
   ): MemorySearchResult[] {
     const merged = new Map<string, RankedMemoryCandidate>()
 
@@ -178,7 +180,11 @@ export class MemoryQuery {
 
     const memoryIds = mergedCandidates.map((candidate) => candidate.memoryId)
     const memories = this.repository.findMemoriesByIds(memoryIds)
-    const memoryMap = new Map(memories.map((memory) => [memory.id, memory]))
+    const memoryMap = new Map(
+      memories
+        .filter((memory) => this.isVisibleForSessionLineage(memory, options.sessionLineage))
+        .map((memory) => [memory.id, memory])
+    )
     const rankedCandidates = mergedCandidates
       .map((candidate) => {
         const memory = memoryMap.get(candidate.memoryId)
@@ -216,6 +222,41 @@ export class MemoryQuery {
         }
       })
       .compact()
+  }
+
+  private isVisibleForSessionLineage(
+    memory: MemoryRecord,
+    lineage: LooseOptional<SessionLineageContext>
+  ): boolean {
+    const activeLineage = lineage ?? null
+    const sessionId = activeLineage?.sessionId?.trim()
+    if (!activeLineage || !sessionId) return true
+
+    const metadata = memory.metadata as Record<string, unknown>
+    const sourceSessionId =
+      trimmedStringOrEmpty(metadata.sourceSessionId) || trimmedStringOrEmpty(metadata.sessionId)
+    if (sourceSessionId !== sessionId) return true
+
+    const memoryLineage = isObject(metadata.sessionLineage)
+      ? (metadata.sessionLineage as Record<string, unknown>)
+      : null
+    if (!memoryLineage) return true
+
+    const visibleBranchIds = new Set(
+      (activeLineage.visibleBranchIds?.length
+        ? activeLineage.visibleBranchIds
+        : [activeLineage.activeBranchId]
+      )
+        .map((branchId) => branchId?.trim() ?? '')
+        .filter((branchId) => !branchId.isBlank)
+    )
+    const memoryBranchId = trimmedStringOrEmpty(memoryLineage.branchId)
+    if (memoryBranchId && visibleBranchIds.size > 0 && !visibleBranchIds.has(memoryBranchId)) return false
+
+    const cutoffTimestamp = numberOrNull(activeLineage.cutoffTimestamp)
+    if (isPositiveNumber(cutoffTimestamp)) return Math.max(memory.createdAt, memory.updatedAt) <= cutoffTimestamp
+
+    return true
   }
 
   private touchMemories(memoryIds: string[], now: number): void {

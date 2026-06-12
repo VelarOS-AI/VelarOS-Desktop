@@ -4,13 +4,12 @@ import type {
   AgentDeveloperContext,
   AgentSurfaceId,
   AppLocale,
-  BrowserControlMode,
   BrowserElementSelection,
   BrowserElementSelectionStep,
   ChatPromptFeatureId,
   CodingOrchestratorMode,
-  RunProfileSelectionId,
 } from '@velaros/core/types'
+
 import { useLatest } from '@hooks/generic'
 import { buildComposerMessage } from '@utils/chat/chatComposer.utils'
 import {
@@ -24,17 +23,12 @@ import type { ChatComposerSubmission } from '../runtime/models/chatTypes'
 
 interface SubmitComposerDraftInput {
   files: readonly File[]
-  browserControlMode: BrowserControlMode
   browserElementSelections: readonly BrowserElementSelection[]
   input: string
   isGuidance?: boolean
   orchestratorMode: CodingOrchestratorMode
   promptFeatures: ChatPromptFeatureId[]
-  runProfile: RunProfileSelectionId
   goalMode: boolean
-  pureChatMode: boolean
-  webSearchEnabled: boolean
-  workspaceSandboxEnabled: boolean
   selectedSkillIds: readonly string[]
   workbenchActionRunId: Nullable<string>
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
@@ -160,16 +154,11 @@ export function useChatComposerSubmission({
     async ({
       input,
       files,
-      browserControlMode,
       browserElementSelections,
       isGuidance = false,
       orchestratorMode,
       promptFeatures,
-      runProfile,
       goalMode,
-      pureChatMode,
-      webSearchEnabled,
-      workspaceSandboxEnabled,
       selectedSkillIds,
       workbenchActionRunId,
       agentSurfaceId,
@@ -205,16 +194,11 @@ export function useChatComposerSubmission({
         },
         orchestratorMode,
         promptFeatures,
-        runProfile,
         goalMode,
-        pureChatMode,
-        webSearchEnabled: pureChatMode ? false : webSearchEnabled,
-        workspaceSandboxEnabled,
         selectedSkillIds: [...selectedSkillIds],
         agentSurfaceId: toNullable(agentSurfaceId),
         developerContext: toNullable(developerContext),
         isGuidance,
-        browserControlMode,
       }
       if (
         submission.displayText.isBlank &&

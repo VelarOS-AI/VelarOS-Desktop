@@ -31,33 +31,33 @@ const tools = createAgentTools(workspace)
 The tool names are:
 
 ```text
-velaros_workspace_status
-velaros_workspace_read
-velaros_workspace_file_stat
-velaros_workspace_list_files
-velaros_workspace_search
-velaros_workspace_symbols
-velaros_workspace_resolve_target
-velaros_workspace_build_evidence
-velaros_workspace_prepare_edit
-velaros_workspace_amend_edit
-velaros_workspace_commit_edit
-velaros_workspace_apply_edit
-velaros_workspace_validate
-velaros_workspace_rollback
-velaros_workspace_diff
-velaros_workspace_run_batch
+ws_status
+ws_read
+ws_file_stat
+ws_list_files
+ws_search
+ws_symbols
+ws_resolve_target
+ws_build_evidence
+ws_prepare_edit
+ws_amend_edit
+ws_commit_edit
+ws_apply_edit
+ws_validate
+ws_rollback
+ws_diff
+ws_run_batch
 ```
 
 Recommended inspect sequence:
 
 ```json
 [
-  { "tool": "velaros_workspace_search", "input": { "query": "buildEvidencePack", "maxResults": 5 } },
-  { "tool": "velaros_workspace_file_stat", "input": { "path": "packages/workspace/src/core/workspace.ts" } },
-  { "tool": "velaros_workspace_read", "input": { "path": "packages/workspace/src/core/workspace.ts", "range": { "startLine": 450, "endLine": 540 } } },
-  { "tool": "velaros_workspace_resolve_target", "input": { "path": "packages/workspace/src/core/workspace.ts", "target": { "exactSnippet": "buildEvidencePack" } } },
-  { "tool": "velaros_workspace_build_evidence", "input": { "target": { "targetId": "target_x" }, "include": { "currentWindow": true } } }
+  { "tool": "ws_search", "input": { "query": "buildEvidencePack", "maxResults": 5 } },
+  { "tool": "ws_file_stat", "input": { "path": "packages/workspace/src/core/workspace.ts" } },
+  { "tool": "ws_read", "input": { "path": "packages/workspace/src/core/workspace.ts", "range": { "startLine": 450, "endLine": 540 } } },
+  { "tool": "ws_resolve_target", "input": { "path": "packages/workspace/src/core/workspace.ts", "target": { "exactSnippet": "buildEvidencePack" } } },
+  { "tool": "ws_build_evidence", "input": { "target": { "targetId": "target_x" }, "include": { "currentWindow": true } } }
 ]
 ```
 

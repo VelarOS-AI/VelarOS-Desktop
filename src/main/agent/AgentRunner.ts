@@ -25,10 +25,7 @@ import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
 import type { ConfigService } from '../config/Service'
 import type { DevWorkbenchDomainService } from '../execution/devWorkbench/Domain'
 import type { ExecutionEventBus } from '../execution/Events'
-import {
-  type HostExecutionSandbox,
-  HostExecutionSandboxService,
-} from '../execution/sandbox'
+import { type HostExecutionSandbox, HostExecutionSandboxService } from '../execution/sandbox'
 import type { ChatStateStore } from '../storage/chat/StateStore'
 import type { SystemDomainService } from '../system/domain/Service'
 import type { ToolRegistry } from '../tools/ToolRegistry'
@@ -60,6 +57,7 @@ import type {
 } from './AgentRunnerTypes'
 import {
   activateToolCategoriesForTurnIntent,
+  type AgentSurfaceProfile,
   AgentSurfaceRegistry,
 } from './AgentSurfaceProfile'
 import { CodingSessionTracker } from './CodingSessionTracker'
@@ -67,6 +65,11 @@ import { type ModelRuntime } from './ModelRuntime'
 import { type SubAgentDispatcher } from './SubAgentDispatcher'
 
 const BrowserPromptFeatureId = 'browser' satisfies ChatPromptFeatureId
+interface AgentRunnerConfig extends AgentConfig {
+  /** Coordinator 预解析出的单次执行 surface，进入 loop 前会被消费并移出通用 AgentConfig。 */
+  surfaceProfile?: AgentSurfaceProfile
+}
+
 interface StreamSoloWorkerOptions {
   consumeGuidance?: () => Nullable<ModelMessage>
 }
@@ -167,20 +170,10 @@ class AgentRunner {
   }
 
   // ─── 主智能体：流式模式 ──────────────────────────────────────────────────
-  /** 兼容旧入口；当前主流式执行直接等价于单人工作线程流。 */
-  public async stream(
-    messages: ModelMessage[],
-    config: AgentConfig,
-    events: ExecutionEventBus,
-    options: StreamSoloWorkerOptions = {}
-  ): Promise<void> {
-    return this.streamSoloWorker(messages, config, events, options)
-  }
-
   /** 创建单人工作线程的执行参数快照，然后进入单人循环。 */
   public async streamSoloWorker(
     messages: ModelMessage[],
-    config: AgentConfig,
+    config: AgentRunnerConfig,
     events: ExecutionEventBus,
     options: StreamSoloWorkerOptions = {}
   ): Promise<void> {
@@ -205,7 +198,7 @@ class AgentRunner {
 
   private async streamPrimaryAgent(
     messages: ModelMessage[],
-    config: AgentConfig,
+    config: AgentRunnerConfig,
     systemConfig: ConfigService['systemConfig'],
     abortController: AbortController,
     sessionId: string,
@@ -214,22 +207,21 @@ class AgentRunner {
   ): Promise<void> {
     // TODO[主链路-24]: 主 Agent 先建立 session 上下文、角色/工具能力和工具上下文，然后把 history 交给 SoloStreamLoop。
     return this.workspaceRootService.runWithSessionContext(sessionId, async () => {
+      const { surfaceProfile: resolvedSurfaceProfile, ...runtimeConfig } = config
       const browserModeActive = this.workspaceRootService.isBrowserModeActive(sessionId)
       // promptFeatures 会打开额外工具类别；运行态事实（如浏览器模式）在这里统一补齐。
       const requestedPromptFeatures = this.resolveRuntimePromptFeatures({
-        promptFeatures: config.promptFeatures,
+        promptFeatures: runtimeConfig.promptFeatures,
         browserModeActive,
       })
-      const surfaceProfile = AgentSurfaceRegistry.resolve({
-        agentSurfaceId: config.agentSurfaceId,
-        developerContext: config.developerContext,
-      })
+      const surfaceProfile =
+        resolvedSurfaceProfile ?? this.resolveAgentSurfaceProfile(runtimeConfig)
       const loopConfig: AgentConfig = {
-        ...config,
+        ...runtimeConfig,
         sessionId,
         agentSurfaceId: surfaceProfile.id,
         abortController,
-        execution: config.execution,
+        execution: runtimeConfig.execution,
         promptFeatures: requestedPromptFeatures,
       }
       const hasProjectWorkspace =
@@ -238,17 +230,22 @@ class AgentRunner {
       const tinyRunProfileRequested = loopConfig.runProfile === 'tiny'
       // 编码会话追踪器记录本次执行中启用过的工具类别和编码上下文信号。
       // 恢复跨轮次的工具类别授权状态，避免用户每次发消息都要重新批准。
-      const approvalRegistryKey = `${surfaceProfile.id}:${sessionId}`
-      const webSearchEnabled = config.webSearchEnabled === true
+      const approvalRegistryKey = buildApprovalRegistryKey(
+        surfaceProfile.id,
+        sessionId,
+        runtimeConfig.sessionLineage
+      )
       const previousApprovedCategories = this.sessionApprovalRegistry.get(approvalRegistryKey)
       const surfaceRunPolicy = AgentSurfaceRegistry.deriveRunPolicy({
         profile: surfaceProfile,
         hasProjectWorkspace,
         browserModeActive,
         promptFeatures: requestedPromptFeatures,
-        previousApprovedCategories: (previousApprovedCategories ? [...previousApprovedCategories] : [])
-          .filter((categoryId) => webSearchEnabled || categoryId !== 'web'),
-        autoMemoryEnabled: config.autoMemoryEnabled ?? true,
+        previousApprovedCategories: (previousApprovedCategories
+          ? [...previousApprovedCategories]
+          : []
+        ),
+        autoMemoryEnabled: loopConfig.autoMemoryEnabled ?? true,
       })
       const latestUserText = extractLatestUserTextFromMessages(messages) ?? ''
       const initialActiveToolCategories = activateToolCategoriesForTurnIntent({
@@ -263,7 +260,6 @@ class AgentRunner {
         undefined,
         {
           allowedToolCategories: surfaceRunPolicy.allowedToolCategories,
-          deniedToolCategories: webSearchEnabled ? undefined : (['web'] as const),
           memoryAutonomyEnabled: surfaceRunPolicy.memoryAutonomyEnabled,
           thinkingDepth,
           toolSurfaceProfile: loopConfig.toolSurfaceProfile,
@@ -271,13 +267,15 @@ class AgentRunner {
           activeToolCategories: initialActiveToolCategories,
         }
       )
-      const orchestrator =
-        optionalWhen((config.orchestratorMode === 'on'), (createOrchestratorRuntimeState({
-              mode: 'on',
-              phase: 'Discovery',
-              phaseRunId: `solo:${sessionId}:${randomUUID()}`,
-              workUnitId: 'solo-work-unit-1',
-            })))
+      const orchestrator = optionalWhen(
+        loopConfig.orchestratorMode === 'on',
+        createOrchestratorRuntimeState({
+          mode: 'on',
+          phase: 'Discovery',
+          phaseRunId: `solo:${sessionId}:${randomUUID()}`,
+          workUnitId: 'solo-work-unit-1',
+        })
+      )
       // 角色配置解析决定主 Agent 允许暴露给模型的工具和角色提示。
       const resolution = this.primaryAgentProfile.resolve({
         browserModeActive,
@@ -299,11 +297,11 @@ class AgentRunner {
       const executionTimers = new TimerScope({ name: `AgentRunner.execution.${sessionId}` })
       try {
         hostSandbox = await this.createPrimaryHostSandbox({
-          config,
+          config: loopConfig,
           sessionId,
         })
         workspaceSandbox = await this.tryCreatePrimaryWorkspaceSandbox({
-          config,
+          config: loopConfig,
           hasProjectWorkspace,
           sessionId,
         })
@@ -311,7 +309,8 @@ class AgentRunner {
         const workspaceSandboxApi = workspaceSandbox
           ? this.createWorkspaceSandboxApi(workspaceSandbox, 'primary')
           : undefined
-        const sessionContextSnapshot = await this.chatStateStore.loadSessionContextSnapshot(sessionId)
+        const sessionContextSnapshot =
+          await this.chatStateStore.loadSessionContextSnapshot(sessionId)
         const toolContext = this.contextHelper.buildToolContext({
           abortController,
           config: loopConfig,
@@ -337,6 +336,7 @@ class AgentRunner {
           hostSandbox: hostSandboxApi,
           browserRuntime: this.browserRuntime,
           execution: loopConfig.execution,
+          events,
           orchestrator,
           query: async (task, opts) => this.query(task, toolContext, opts),
           dispatchSubAgent: async (input) =>
@@ -362,6 +362,7 @@ class AgentRunner {
         const codingSignals = shouldCollectCodingContext
           ? await this.codingContextCoordinator.collectSignals(messages, {
               developerContext: loopConfig.developerContext,
+              sessionLineage: loopConfig.sessionLineage,
               thinkingDepth: loopConfig.thinkingDepth ?? systemConfig.thinkingDepth,
             })
           : null
@@ -374,7 +375,9 @@ class AgentRunner {
         })
         // 循环会向 history 追加 assistant/tool 结果；复制数组避免修改调用方消息对象。
         const history: ModelMessage[] = [...messages]
-        const executionWallClockDeadlineMs = resolveExecutionWallClockDeadlineMs(config.goalMode)
+        const executionWallClockDeadlineMs = resolveExecutionWallClockDeadlineMs(
+          loopConfig.goalMode
+        )
         executionTimers.after(
           executionWallClockDeadlineMs,
           () => {
@@ -399,13 +402,12 @@ class AgentRunner {
             toolContext,
             resolution,
             codingSignals,
-            refreshCodingSignals: optionalWhen(
-              shouldCollectCodingContext,
-              (nextHistory) =>
-                this.codingContextCoordinator.collectSignals(nextHistory, {
-                  developerContext: loopConfig.developerContext,
-                  thinkingDepth: loopConfig.thinkingDepth ?? systemConfig.thinkingDepth,
-                })
+            refreshCodingSignals: optionalWhen(shouldCollectCodingContext, (nextHistory) =>
+              this.codingContextCoordinator.collectSignals(nextHistory, {
+                developerContext: loopConfig.developerContext,
+                sessionLineage: loopConfig.sessionLineage,
+                thinkingDepth: loopConfig.thinkingDepth ?? systemConfig.thinkingDepth,
+              })
             ),
             events,
             consumeGuidance: options.consumeGuidance,
@@ -461,9 +463,16 @@ class AgentRunner {
           await this.hostSandboxService.cleanupSandbox(hostSandbox)
         }
         // 释放本次执行的子智能体派发计数，避免 dispatchCountByExecution 无界增长。
-        this.subAgentDispatcher.clearExecution(config.execution?.executionId ?? sessionId)
+        this.subAgentDispatcher.clearExecution(loopConfig.execution?.executionId ?? sessionId)
       }
     })
+  }
+
+  private resolveAgentSurfaceProfile(config: AgentConfig): AgentSurfaceProfile {
+    if (config.agentSurfaceId)
+      return AgentSurfaceRegistry.resolve({ agentSurfaceId: config.agentSurfaceId })
+
+    return AgentSurfaceRegistry.resolve({ developerContext: config.developerContext })
   }
 
   private createPrimaryHostSandbox(args: {
@@ -547,20 +556,15 @@ class AgentRunner {
     const result = await this.workspaceWritebackCoordinator.writeBack({ sandbox, verify })
     if (result.status === 'applied' || result.status === 'noop') return
 
-    throw new AppError(
-      'VALIDATION',
-      `${owner} sandbox 写回失败：${result.status}`,
-      undefined,
-      {
-        sandboxId: sandbox.id,
-        sandboxRoot: sandbox.root,
-        sourceRoot: sandbox.sourceRoot,
-        changedPaths: result.changedPaths,
-        conflicts: result.conflicts,
-        verification: result.verification,
-        errorMessage: result.errorMessage,
-      }
-    )
+    throw new AppError('VALIDATION', `${owner} sandbox 写回失败：${result.status}`, undefined, {
+      sandboxId: sandbox.id,
+      sandboxRoot: sandbox.root,
+      sourceRoot: sandbox.sourceRoot,
+      changedPaths: result.changedPaths,
+      conflicts: result.conflicts,
+      verification: result.verification,
+      errorMessage: result.errorMessage,
+    })
   }
 
   private createWorkspaceSandboxWritebackVerifier(
@@ -572,25 +576,29 @@ class AgentRunner {
       const changedPathSummary = changedPaths.slice(0, 12).join(', ')
       const logs = changedPathSummary ? [`changed paths: ${changedPathSummary}`] : []
 
-      if (!snapshot.hasWorkspaceEdits) return {
+      if (!snapshot.hasWorkspaceEdits)
+        return {
           passed: false,
           summary: `${owner} sandbox changed files but no workspace edit was recorded`,
           logs,
         }
 
-      if (snapshot.needsVerificationCommand) return {
+      if (snapshot.needsVerificationCommand)
+        return {
           passed: false,
           summary: `${owner} workspace edits have not been verified after the latest changes`,
           logs,
         }
 
-      if (snapshot.activeVerificationFailure) return {
+      if (snapshot.activeVerificationFailure)
+        return {
           passed: false,
           summary: `${owner} latest verification failed: ${snapshot.activeVerificationFailure.command}`,
           logs: [...logs, ...snapshot.activeVerificationFailure.issues.slice(0, 5)],
         }
 
-      if (snapshot.latestVerificationStatus !== 'passed') return {
+      if (snapshot.latestVerificationStatus !== 'passed')
+        return {
           passed: false,
           summary: `${owner} latest verification status is ${snapshot.latestVerificationStatus ?? 'missing'}`,
           logs,
@@ -674,6 +682,7 @@ class AgentRunner {
           collectCodingContextSignals: (messages) =>
             this.codingContextCoordinator.collectSignals(messages, {
               developerContext: subAgentParentCtx.developerContext,
+              sessionLineage: subAgentParentCtx.sessionLineage,
               thinkingDepth: opts.runtimeOverride?.thinkingDepth ?? systemConfig.thinkingDepth,
             }),
         })
@@ -699,10 +708,19 @@ class AgentRunner {
   }
 }
 
+function buildApprovalRegistryKey(
+  surfaceId: string,
+  sessionId: string,
+  lineage: AgentRunnerConfig['sessionLineage']
+): string {
+  const branchId = lineage?.activeBranchId?.trim() || 'branch:unknown'
+  const checkpointId = lineage?.activeCheckpointId?.trim() || 'head'
+  return `${surfaceId}:${sessionId}:${branchId}:${checkpointId}`
+}
+
 function resolveExecutionWallClockDeadlineMs(goalMode?: AgentConfig['goalMode']): number {
-  return isTrue(goalMode)
-    ? GoalExecutionWallClockDeadlineMs
-    : DefaultExecutionWallClockDeadlineMs
+  return isTrue(goalMode) ? GoalExecutionWallClockDeadlineMs : DefaultExecutionWallClockDeadlineMs
 }
 
 export { AgentRunner }
+export type { AgentRunnerConfig }

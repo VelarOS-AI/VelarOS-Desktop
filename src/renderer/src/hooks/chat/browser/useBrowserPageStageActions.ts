@@ -8,8 +8,6 @@ import {
   useState,
 } from 'react'
 
-import { buildBrowserScreenshotOptions } from '@velaros/core/utils/BrowserScreenshotPolicy'
-
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type {
@@ -18,6 +16,8 @@ import type {
   BrowserPageZoomOptions,
   BrowserSiteContext,
 } from '@velaros/core/types'
+import { buildBrowserScreenshotOptions } from '@velaros/core/utils/BrowserScreenshotPolicy'
+
 import {
   BrowserElementPickerConsolePrefix,
   BrowserPageZoomDefaultFactor,

@@ -1,6 +1,5 @@
 import { type ReactElement, type ReactNode, useCallback } from 'react'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils/style/style.utils'
 
 import {
   extractSessionSearchTerms,
@@ -18,9 +17,8 @@ import {
 
 import type { ChatSession } from '@hooks/chat'
 import { type SidebarSessionSearchGroupView, useSidebarSessionSearch } from '@hooks/shell/useSidebarSessionSearch'
+import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
-
-import { getSidebarSessionDisplayTitle } from './sidebarSessionList.shared'
 
 import styles from '@/styles/components/shell/Sidebar.module.css'
 
@@ -87,7 +85,6 @@ export function SidebarSessionSearchDialog({
     query,
     setQuery,
     searching,
-    normalizedQuery,
     hasContentQuery,
     localResults,
     groupedResults,

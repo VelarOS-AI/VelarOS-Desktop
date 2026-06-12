@@ -1,9 +1,9 @@
 import { memo, type ReactElement, type ReactNode } from 'react'
 
+import { ChatInteractionNotice } from '@components/business/chat'
 import { type ChatRuntimeState } from '@hooks/chat'
 import type { ChatNoticeMeta } from '@utils/chat/chatStatus.utils'
 import { getChatNoticeMeta } from '@utils/chat/chatStatus.utils'
-import { ChatInteractionNotice } from '@components/business/chat'
 import { useI18n } from '@/i18n'
 
 interface ChatNoticeCardProps {

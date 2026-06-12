@@ -124,6 +124,12 @@ test('TurnPayload preserves tool allocator and turn planning telemetry', () => {
       grantedCategoryIds: ['workspace-inspect'],
       grantedToolCount: 1,
       deniedRequests: [],
+      enableToolsPerSession: 2,
+      dedupeHitCount: 3,
+      invisibleToolCallCount: 4,
+      confirmCardsPerSession: 5,
+      toolsBlockCacheInvalidationRate: 0.5,
+      turnsPerCompletedTask: 6,
     },
     turnPlanningTelemetry: {
       turn: 3,
@@ -156,6 +162,12 @@ test('TurnPayload preserves tool allocator and turn planning telemetry', () => {
 
   assert.deepEqual(payload.allowedTools, ['tool_request'])
   assert.equal(payload.toolAllocatorTelemetry?.advisorCalled, true)
+  assert.equal(payload.toolAllocatorTelemetry?.enableToolsPerSession, 2)
+  assert.equal(payload.toolAllocatorTelemetry?.dedupeHitCount, 3)
+  assert.equal(payload.toolAllocatorTelemetry?.invisibleToolCallCount, 4)
+  assert.equal(payload.toolAllocatorTelemetry?.confirmCardsPerSession, 5)
+  assert.equal(payload.toolAllocatorTelemetry?.toolsBlockCacheInvalidationRate, 0.5)
+  assert.equal(payload.toolAllocatorTelemetry?.turnsPerCompletedTask, 6)
   assert.equal(payload.turnPlanningTelemetry?.cacheHit, true)
   assert.equal(payload.turnPlanningTelemetry?.estimatedToolSchemaChars, 100)
   assert.equal(payload.turnPlanningTelemetry?.categorySummary[0]?.toolCount, 1)

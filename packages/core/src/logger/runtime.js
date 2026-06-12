@@ -16,7 +16,7 @@ export class LogRuntime {
         });
     }
     init(options) {
-        if (isBoolean(options)) {
+        if (typeof options === 'boolean') {
             this.configure({
                 environment: options ? 'development' : 'production',
                 level: options ? 'debug' : 'info',
@@ -168,6 +168,7 @@ export class LogRuntime {
         const timestamp = formatTimestamp(record.timestamp);
         const tag = `${timestamp} ${LEVEL_TO_PREFIX[record.level]} [${record.scope}]`;
         const payload = buildConsolePayload(record);
+        // eslint-disable-next-line no-console -- runtime console transport writes to the configured console method.
         console[method](tag, ...payload);
     }
     track(task, transportId = INTERNAL_CONSOLE_TRANSPORT_ID) {

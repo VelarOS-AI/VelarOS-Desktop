@@ -82,9 +82,11 @@ function buildMicroCompactToolResultReference(slot: ToolResultSlot): string {
     excerpt,
     originalLength: slot.value.length,
     retrieval: {
-      tool: 'read_tool_payload',
+      tool: 'recall_context',
       args: {
-        toolCallId: slot.toolCallId,
+        ref: slot.toolCallId,
+        refKind: 'tool-payload',
+        reason: 'need full historical tool result',
         maxChars: 8_000,
       },
     },
@@ -96,9 +98,10 @@ function collectToolResultSlots(history: ModelMessage[], slice: ConversationSlic
 
   for (let messageIndex = slice.startIndex; messageIndex < slice.endIndex; messageIndex += 1) {
     const message = history[messageIndex]
-    if (!isArray(message.content)) continue
+    if (!Array.isArray(message.content)) continue
 
-    message.content.forEach((part, partIndex) => {
+    const content: unknown[] = message.content
+    content.forEach((part, partIndex) => {
       const value = readTextToolResultValue(part)
       if (!isPresent(value) || !isRecord(part)) return
 
@@ -127,7 +130,7 @@ export interface ConversationScopedToolCompactionResult {
 
 /**
  * conversation 级 micro-compact：每个 user conversation 内只保留最近 K 条工具结果全文，
- * 更早结果替换为 excerpt + read_tool_payload 句柄。
+ * 更早结果替换为 excerpt + recall_context 句柄。
  */
 export function enforceConversationScopedToolResultBudget(
   history: ModelMessage[],
@@ -152,16 +155,15 @@ export function enforceConversationScopedToolResultBudget(
     }
   }
 
-  if (!replacements.size) {
-    return { history, changedMessages: 0, compactedCount: 0 }
-  }
+  if (!replacements.size) return { history, changedMessages: 0, compactedCount: 0 }
 
   let changedMessages = 0
   const nextHistory = history.map((message, messageIndex) => {
-    if (!isArray(message.content)) return message
+    if (!Array.isArray(message.content)) return message
 
     let changed = false
-    const nextContent = message.content.map((part, partIndex) => {
+    const content: unknown[] = message.content
+    const nextContent = content.map((part, partIndex) => {
       const replacement = replacements.get(`${messageIndex}:${partIndex}`)
       if (!replacement || !isRecord(part) || !isRecord(part.output)) return part
 
@@ -204,7 +206,7 @@ function buildTruncatedUserTextReference(
 ): string {
   const storageHint = payloadRef
     ? `[user text stored at ${payloadRef}; originalLength=${originalLength}; use conversation.retrieveContextPayload to recover full text.]`
-    : `[user text truncated before provider replay; originalLength=${originalLength}; use read_tool_payload or retrieve_chat_context if the full text was stored.]`
+    : `[user text truncated before provider replay; originalLength=${originalLength}; use recall_context(ref, refKind:"context-handle") if the full text was stored.]`
 
   return [excerpt, '', storageHint].join('\n')
 }

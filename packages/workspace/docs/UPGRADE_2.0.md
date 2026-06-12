@@ -10,9 +10,9 @@
 
 ## 0. 给执行者的须知（务必先读）
 
-1. **这是大版本升级，允许破坏对外类型契约，但不允许破坏「面向模型的工具契约」**：
+1. **这是大版本升级，允许破坏对外类型契约，但不允许破坏「面向模型的工具语义契约」**：
    - ✅ 可以改：内核内部实现、`WorkspaceKernel` TS 类型、错误类型、`packages/workspace` 内部结构。
-   - ❌ 不可以改：`velaros_workspace_*` 这些 agent 工具的**名字、参数语义、调用流程**（保持向后兼容）。桌面端 `src/main/tools/collections/workspace/` 依赖它们。
+   - ❌ 不可以改：`ws_*` 这些 agent 工具的**参数语义、调用流程**。工具名已从旧的 `velaros_workspace_*` 收敛为 `ws_*`，不要恢复旧别名或旧长名前缀。桌面端 `src/main/tools/collections/workspace/` 依赖当前常量源。
 
 2. **项目级规则红线（违反会被门禁拦截，且属于明令禁止）**：
    - `preserve-global-extensions`：**严禁**修改 `packages/core/src/extensions.ts`（`Array.prototype.isEmpty/first/last/unique/...`、`String.prototype.*`、`Number.prototype.clamp/...`、全局 `isPresent`、`Log`、`optionalWhen`、`isString` 等）。内核大量使用这些扩展，**继续照常用**即可，不要「等价替换」成标准库写法，也不要在库包入口再写 `import '@velaros/core/extensions'`。
@@ -369,4 +369,4 @@
 - [ ] 阶段 4c：telemetry span（S）+ 测试绿
 - [ ] 阶段 5：文档（T）、版本 2.0.0、preflight:2.0（U）
 - [ ] 全量门禁：`build` / `test` / `test:eval` / `bun run check:architecture` 全绿
-- [ ] 面向模型的 `velaros_workspace_*` 工具契约未变（向后兼容）
+- [ ] 面向模型的 `ws_*` 工具语义契约未变，且没有恢复旧 `velaros_workspace_*` 别名

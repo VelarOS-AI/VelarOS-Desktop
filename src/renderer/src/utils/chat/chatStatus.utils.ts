@@ -1,4 +1,5 @@
 import type { TeamExecutionPhase } from '@velaros/core/types'
+
 import { type ChatRunStatus, type ChatRuntimeState } from '@hooks/chat'
 import type { MessageKey } from '@/i18n'
 
@@ -71,6 +72,7 @@ const TEAM_PHASE_LABEL_KEYS: Record<TeamExecutionPhase, MessageKey> = {
   researching: 'status.phaseResearching',
   executing: 'status.phaseExecuting',
   'executing-tool': 'status.phaseExecutingTool',
+  'waiting-user-browser': 'status.phaseWaitingUserBrowser',
   'capturing-browser-screenshot': 'status.phaseCapturingBrowserScreenshot',
   verifying: 'status.phaseVerifying',
   synthesizing: 'status.phaseSynthesizing',
@@ -95,7 +97,8 @@ export function isContextCompactionVisible(
 function getReconnectingLabel(runtime: ChatRuntimeState, t: Translate): string {
   const attempt = runtime.connectionRetryAttempt ?? 1
 
-  if (isPresent(runtime.connectionRetryMaxAttempts)) return t('status.reconnecting', {
+  if (isPresent(runtime.connectionRetryMaxAttempts))
+    return t('status.reconnecting', {
       attempt,
       count: runtime.connectionRetryMaxAttempts,
     })
@@ -113,7 +116,8 @@ export function getChatStatusMeta(runtime: ChatRuntimeState, t: Translate): Chat
 }
 
 function getChatStatusDetail(runtime: ChatRuntimeState, t: Translate): string | undefined {
-  if (runtime.status === 'running' && isPresent(runtime.connectionRetryAttempt)) return getReconnectingLabel(runtime, t)
+  if (runtime.status === 'running' && isPresent(runtime.connectionRetryAttempt))
+    return getReconnectingLabel(runtime, t)
 
   if (isContextCompactionVisible(runtime)) return t('status.contextCompacting')
 
@@ -125,7 +129,9 @@ function getChatStatusDetail(runtime: ChatRuntimeState, t: Translate): string | 
         t('status.turn', { count: runtime.activeTurn! })
       )
     case 'completed':
-      return optionalWhenLazy(runtime.completedTurns, () => t('status.totalTurns', { count: runtime.completedTurns }))
+      return optionalWhenLazy(runtime.completedTurns, () =>
+        t('status.totalTurns', { count: runtime.completedTurns })
+      )
     case 'aborted':
       return t('status.stoppedRun')
     case 'awaiting-confirmation':
@@ -146,7 +152,8 @@ export function getChatNoticeMeta(
   runtime: ChatRuntimeState,
   t: Translate
 ): Nullable<ChatNoticeMeta> {
-  if (runtime.status === 'running' && isPresent(runtime.connectionRetryAttempt)) return {
+  if (runtime.status === 'running' && isPresent(runtime.connectionRetryAttempt))
+    return {
       title: t('status.reconnectingTitle'),
       description: isPresent(runtime.connectionRetryMaxAttempts)
         ? t('status.reconnectingDescription', {
@@ -207,7 +214,8 @@ function formatRunningElapsedShort(startedAt: number, now: number, t: Translate)
 
   const elapsedMinutes = Math.floor(elapsedSeconds / 60)
   const remainingSeconds = elapsedSeconds % 60
-  if (elapsedMinutes < 60) return t('status.elapsedMinutesSeconds', {
+  if (elapsedMinutes < 60)
+    return t('status.elapsedMinutesSeconds', {
       minutes: elapsedMinutes,
       seconds: remainingSeconds,
     })
@@ -235,7 +243,9 @@ function buildRunningInlineNoticeText(
 
   appendPart(liveSummary)
   appendPart(!liveSummary && runtime.teamPhase ? t(TEAM_PHASE_LABEL_KEYS[runtime.teamPhase]) : null)
-  appendPart(!liveSummary && runtime.activeTurn ? t('status.turn', { count: runtime.activeTurn }) : null)
+  appendPart(
+    !liveSummary && runtime.activeTurn ? t('status.turn', { count: runtime.activeTurn }) : null
+  )
   appendPart(
     runtime.lastRunStartedAt
       ? formatRunningElapsedShort(runtime.lastRunStartedAt, options?.now ?? Date.now(), t)
@@ -250,12 +260,14 @@ export function getChatInlineNoticeMeta(
   t: Translate,
   options?: ChatInlineNoticeOptions
 ): Nullable<ChatInlineNoticeMeta> {
-  if (runtime.status === 'running' && isPresent(runtime.connectionRetryAttempt)) return {
+  if (runtime.status === 'running' && isPresent(runtime.connectionRetryAttempt))
+    return {
       tone: 'running',
       text: getReconnectingLabel(runtime, t),
     }
 
-  if (runtime.status === 'running') return {
+  if (runtime.status === 'running')
+    return {
       tone: 'running',
       text: buildRunningInlineNoticeText(runtime, t, options),
     }

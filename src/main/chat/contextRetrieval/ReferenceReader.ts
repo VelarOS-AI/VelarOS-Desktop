@@ -2,9 +2,10 @@ import { lstat, open } from 'node:fs/promises'
 import { basename } from 'node:path'
 
 import { chatSearchText } from '../search/Text'
+
 import {
-  contextRetrievalReferences,
   type ArtifactManifestSnippet,
+  contextRetrievalReferences,
   type LogReadSnippet,
   type ReferencedArtifactPath,
   type ReferencedLogPath,

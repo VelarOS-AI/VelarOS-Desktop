@@ -1,0 +1,28 @@
+@reference "../../../index.css";
+
+.topBarWorkspaceControls {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.overflowButton {
+  @apply shrink-0 shadow-none;
+}
+
+.overflowAnchor {
+  @apply shrink-0;
+}
+
+.overflowPanel {
+  min-width: 168px;
+}
+
+.overflowMenuList {
+  display: flex;
+  min-width: 168px;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+}

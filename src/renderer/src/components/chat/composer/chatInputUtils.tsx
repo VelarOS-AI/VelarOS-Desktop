@@ -291,12 +291,8 @@ export function normalizeIncomingFile(file: File, index: number): File {
 // ─── Submenu helpers ──────────────────────────────────────────────────────────
 
 export const ComposerSubmenuIds: ComposerSubmenuId[] = [
-  'plugins',
+  'quick-prompts',
   'skills',
-  'run-profile',
-  'permissions',
-  'tests',
-  'experimental',
 ]
 
 // ─── Skill helpers ────────────────────────────────────────────────────────────

@@ -1,3 +1,4 @@
+import type { WorkspaceSpaceKind } from '../constants/workspaceSpaces'
 import type { SerializedError } from '../error'
 import type { ContextUsageEstimate } from '../utils/contextUsage'
 
@@ -8,7 +9,6 @@ import type {
   ChatPromptFeatureId,
   CodingOrchestratorMode,
   DebugModelMessage,
-  RunProfileSelectionId,
   StreamAssistantRawPayload,
   StreamToolResultEffects,
   StreamTurnContextPayload,
@@ -27,14 +27,13 @@ import type {
   ExecutionTaskExecutionAdvice,
   ExecutionTaskRecord,
 } from './execution'
-import type { MemorySaveCardBlock } from './storage'
+import type { MemorySaveCardBlock, SessionLineageContext } from './storage'
 import type {
-  AgentRoleId,
   AgentProviderAdapterConfig,
+  AgentRoleId,
   AppLocale,
   BrowserElementSelection,
   ChatProviderId,
-  SessionPermissionApprovalMode,
 } from './system'
 import type { SystemToolInstallSuggestionBlock } from './systemTool'
 import type { ThinkingDepth } from './team'
@@ -47,14 +46,15 @@ import type {
 import type { WorkspaceAutoApprovalNoticeBlock, WorkspaceSwitchSuggestionBlock } from './workspace'
 
 export * from './agent'
-export * from './subAgentTask'
 export * from './chatRuntime'
 export * from './codeIntelligence'
 export * from './devWorkbench'
 export * from './execution'
 export * from './knowledge'
+export * from './runProfile'
 export * from './skill'
 export * from './storage'
+export * from './subAgentTask'
 export * from './system'
 export * from './systemTool'
 export * from './team'
@@ -192,22 +192,18 @@ export interface ChatSendRequest {
   sessionId: string
   messages: SerializedMessage[]
   modelContextView?: LooseOptional<ChatSendContextView>
+  sessionLineage?: LooseOptional<SessionLineageContext>
   locale?: AppLocale
   provider?: ChatProviderId
   thinkingDepth?: ThinkingDepth
-  autoMemoryEnabled?: boolean
-  permissionApprovalMode?: SessionPermissionApprovalMode
   model?: string
   promptFeatures?: ChatPromptFeatureId[]
-  workspaceSandboxEnabled?: boolean
-  webSearchEnabled?: boolean
   goalMode?: boolean
-  pureChatMode?: boolean
+  space?: WorkspaceSpaceKind
   browserControlMode?: BrowserControlMode
   orchestratorMode?: CodingOrchestratorMode
   selectedSkillIds?: string[]
   toolSurfaceProfile?: ToolSurfaceProfileId
-  runProfile?: RunProfileSelectionId
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>
 }
@@ -357,6 +353,7 @@ export interface ChatContextRetrievePayloadRequest {
   sessionId: string
   handleId: string
   retrievalScopeId?: LooseOptional<string>
+  sessionLineage?: LooseOptional<SessionLineageContext>
   reason?: LooseOptional<string>
   maxChars?: LooseOptional<number>
 }
@@ -377,6 +374,7 @@ export interface ChatContextSearchConversationHistoryRequest {
   sessionId: string
   query: string
   retrievalScopeId?: LooseOptional<string>
+  sessionLineage?: LooseOptional<SessionLineageContext>
   maxResults?: LooseOptional<number>
   maxChars?: LooseOptional<number>
 }
@@ -411,6 +409,7 @@ export interface ChatContextReadEvidenceRequest {
   sessionId: string
   evidenceId: string
   retrievalScopeId?: LooseOptional<string>
+  sessionLineage?: LooseOptional<SessionLineageContext>
   maxChars?: LooseOptional<number>
 }
 
@@ -430,6 +429,7 @@ export interface ChatContextReadToolPayloadRequest {
   toolCallId?: string
   payloadRef?: string
   retrievalScopeId?: LooseOptional<string>
+  sessionLineage?: LooseOptional<SessionLineageContext>
   reason?: LooseOptional<string>
   maxChars?: LooseOptional<number>
 }
@@ -438,6 +438,7 @@ export interface ChatContextSearchTerminalOutputRequest {
   sessionId: string
   query: string
   retrievalScopeId?: LooseOptional<string>
+  sessionLineage?: LooseOptional<SessionLineageContext>
   maxResults?: LooseOptional<number>
   maxChars?: LooseOptional<number>
 }
@@ -825,16 +826,13 @@ export interface StoredChatSession {
   createdAt: number
   updatedAt: number
   thinkingDepth?: ThinkingDepth
-  autoMemoryEnabled?: boolean
   goalMode?: boolean
+  space?: WorkspaceSpaceKind
   pureChatMode?: boolean
-  workspaceSandboxEnabled?: boolean
-  webSearchEnabled?: boolean
   toolSurfaceProfile?: ToolSurfaceProfileId
-  runProfile?: RunProfileSelectionId
-  permissionApprovalMode?: SessionPermissionApprovalMode
   selectedProvider?: LooseOptional<string>
   selectedModel?: string
+  projectRef?: LooseOptional<string>
   workspaceVersion?: number
   messages: ChatMessage[]
   messageRunMarkers?: unknown[]

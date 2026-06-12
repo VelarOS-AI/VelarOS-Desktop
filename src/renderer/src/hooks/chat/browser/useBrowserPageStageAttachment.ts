@@ -1,10 +1,10 @@
 import { type MutableRefObject, type RefObject, useCallback, useRef } from 'react'
 
-import type { TimerLease } from '@velaros/core/utils/TimerScope'
-
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type { BrowserNavigationHistoryRestore } from '@velaros/core/types'
+import type { TimerLease } from '@velaros/core/utils/TimerScope'
+
 import type {
   BrowserPageDisplayState,
   BrowserWebviewElement,

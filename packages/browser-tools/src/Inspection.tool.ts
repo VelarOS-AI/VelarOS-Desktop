@@ -376,7 +376,7 @@ const browserGetElementBounds = defineBrowserTool<{
   role: 'inspect',
   summary: '查询元素的精确视口坐标。',
   suitable: ['需要在坐标点击前定位元素的边界和中心点。'],
-  forbidden: ['不要用它执行点击；点击用 browser_click_coordinates 或 target action。'],
+  forbidden: ['不要用它执行点击；点击用 browser_act action=click_coordinates 或 action=target。'],
   usage: ['传 CSS selector。'],
   examples: [{ selector: "button[type=submit]" }],
   notes: ['未匹配时返回 found=false。'],

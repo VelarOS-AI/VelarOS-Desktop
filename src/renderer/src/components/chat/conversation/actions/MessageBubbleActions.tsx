@@ -1,7 +1,3 @@
-import { Button } from '@velaros/ui/primitives/buttons/Button'
-import { IconButton, type IconButtonPresetSize } from '@velaros/ui/primitives/buttons/IconButton'
-import { DialogDescription, DialogFooter, Dialog, DialogContent, DialogHeader, DialogTitle } from '@velaros/ui/primitives/overlays/Dialog'
-import { CopyButton } from '@velaros/ui/product/buttons/CopyButton'
 import { type ReactElement, useState } from 'react'
 import {
   CheckIcon,
@@ -12,7 +8,12 @@ import {
 } from '@phosphor-icons/react'
 
 import { AppError } from '@velaros/core/error'
-import type { AppLocale } from '@velaros/core/types'
+import type { AppLocale, SessionLineageContext } from '@velaros/core/types'
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { IconButton, type IconButtonPresetSize } from '@velaros/ui/primitives/buttons/IconButton'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@velaros/ui/primitives/overlays/Dialog'
+import { CopyButton } from '@velaros/ui/product/buttons/CopyButton'
+
 import {
   formatMessageDateTime,
   formatMessageTime,
@@ -206,12 +207,14 @@ export function MessageCostEstimate({
 
 export function MessageMemoryButton({
   sessionId,
+  sessionLineage,
   questionMessageId,
   assistantMessageId,
   question,
   answer,
 }: {
   sessionId: string
+  sessionLineage?: LooseOptional<SessionLineageContext>
   questionMessageId: string
   assistantMessageId: string
   question: string
@@ -223,6 +226,7 @@ export function MessageMemoryButton({
     question,
     questionMessageId,
     sessionId,
+    sessionLineage,
   })
 
   if (!memoryAction.isVisible) return null

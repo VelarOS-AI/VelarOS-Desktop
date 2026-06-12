@@ -40,16 +40,50 @@ interface RunSoloFinishingGateInput<
     events: TEvents
   }): Promise<AutoVerificationGateResult>
   consumeGuidance?: () => Nullable<ModelMessage> | Promise<Nullable<ModelMessage>>
+  goalMode?: boolean
+  inspectGoalState?: () => Promise<SoloGoalFinishingState>
+  recordGoalCompletionAttempt?: (state: SoloGoalFinishingState) => Promise<void>
   log: Pick<ScopedLog, 'debug' | 'info' | 'warn'>
 }
 
 type SoloFinishingGateResult =
   | {
       status: 'continue'
-      reason: 'finishing-reminder' | 'verification-followup' | 'user-guidance'
+      reason:
+        | 'finishing-reminder'
+        | 'verification-followup'
+        | 'user-guidance'
+        | 'goal-status-required'
     }
   | { status: 'aborted' }
   | { status: 'completed' }
+
+type SoloGoalFinishingStatus = 'missing' | 'active' | 'complete' | 'blocked'
+
+interface SoloGoalFinishingState {
+  exists: boolean
+  terminal: boolean
+  status: SoloGoalFinishingStatus
+  objective?: LooseOptional<string>
+  blockedAuditTurns?: LooseOptional<number>
+}
+
+function buildGoalStatusRequiredReminder(state: SoloGoalFinishingState): string {
+  const objective = state.objective?.trim()
+  const statusLine = state.exists
+    ? `当前目标状态：${state.status}${objective ? `；目标：${objective}` : ''}。`
+    : '当前还没有活动目标。'
+
+  return [
+    '[系统] 目标模式收尾检查未通过。',
+    statusLine,
+    '必须继续推进，不能直接结束本次回复：',
+    '- 如果还没有目标，先调用 create_goal 创建本次目标。',
+    '- 如果目标尚未完成，继续读取、修改、执行或验证。',
+    '- 如果目标已经真正完成，调用 update_goal({status:"complete"}) 后再收尾。',
+    '- 如果确实受阻，必须满足连续 blocked audit 后才能调用 update_goal({status:"blocked"})。',
+  ].join('\n')
+}
 
 async function runSoloFinishingGate<
   TToolContext,
@@ -105,10 +139,29 @@ async function runSoloFinishingGate<
     return { status: 'continue', reason: 'user-guidance' }
   }
 
+  if (input.goalMode && input.inspectGoalState) {
+    const goalState = await input.inspectGoalState()
+    if (!goalState.terminal) {
+      await input.recordGoalCompletionAttempt?.(goalState)
+      input.history.push(createInternalFollowUpMessage(buildGoalStatusRequiredReminder(goalState)))
+      input.events.emitRuntime(ChatRuntimeEvents.turnEnd(input.turn))
+      input.log.debug('turn continued by goal status gate', {
+        turn: input.turn,
+        status: goalState.status,
+      })
+      return { status: 'continue', reason: 'goal-status-required' }
+    }
+  }
+
   input.events.emitRuntime(ChatRuntimeEvents.turnEnd(input.turn))
   input.log.debug('agent done', { turns: input.turn })
   return { status: 'completed' }
 }
 
 export { runSoloFinishingGate }
-export type { RunSoloFinishingGateInput, SoloFinishingGateEvents, SoloFinishingGateResult }
+export type {
+  RunSoloFinishingGateInput,
+  SoloFinishingGateEvents,
+  SoloFinishingGateResult,
+  SoloGoalFinishingState,
+}

@@ -1,4 +1,5 @@
 import type { ChatPromptFeatureId } from '@velaros/core/types'
+
 import type { ChatInputPromptFeatureGroupOption } from '@components/chat/composer/chatInputTypes'
 import {
   ChatPromptFeatureOptions,

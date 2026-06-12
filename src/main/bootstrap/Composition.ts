@@ -121,7 +121,8 @@ class MainComposition {
         workspaceRuntime.workspaceRootService,
         workspaceRuntime.workspaceDomainService,
         executionRuntime.browserRuntime,
-        configService
+        configService,
+        workspaceRuntime.workspaceCollaborationCoordinator
       ),
       workbenchService: new WorkbenchService(
         workspaceRuntime.workspaceAgentSignals,
@@ -130,11 +131,10 @@ class MainComposition {
           knowledgeRuntime.knowledgeDomainService,
           configService,
           codeIntelligenceService
-        )
+        ),
+        workspaceRuntime.workspaceCollaborationCoordinator
       ),
-      devWorkbenchService: new DevWorkbenchService(
-        devWorkbenchRuntime.devWorkbenchDomainService
-      ),
+      devWorkbenchService: new DevWorkbenchService(devWorkbenchRuntime.devWorkbenchDomainService),
       knowledgeService: new KnowledgeService(knowledgeRuntime.knowledgeDomainService),
       memoryService: new MemoryService(
         memoryRuntime.memoryDomainService,
@@ -144,7 +144,7 @@ class MainComposition {
       modelService: new ModelService(),
       toolService: new ToolService(toolBootstrap, toolRegistry, configService),
       // ExecutionService 暴露给 bundle 只是为了在 disposeAsync 时 flush 节流写盘，
-      // IPC 链路仍然走 chatService -> ChatExecutionCoordinator -> SoloExecution/TeamExecution。
+      // IPC 链路仍然走 chatService -> ChatExecutionCoordinator -> SoloExecutionService。
       executionService: executionRuntime.executionService,
       executionRuntime: {
         browserRuntime: executionRuntime.browserRuntime,

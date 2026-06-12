@@ -1,6 +1,3 @@
-import { List } from '@velaros/ui/primitives/layout/List'
-import { Stack } from '@velaros/ui/primitives/layout/Stack'
-import { CompactToolRow } from '@velaros/ui/product/layout/CompactToolRow'
 import { memo, type ReactElement, type ReactNode } from 'react'
 import {
   ArchiveBoxIcon,
@@ -44,6 +41,10 @@ import {
   TreeEvergreenIcon,
   WrenchIcon,
 } from '@phosphor-icons/react'
+
+import { List } from '@velaros/ui/primitives/layout/List'
+import { Stack } from '@velaros/ui/primitives/layout/Stack'
+import { CompactToolRow } from '@velaros/ui/product/layout/CompactToolRow'
 
 import type { ToolLeadingKind } from '@utils/tool/inferToolLeadingKind'
 

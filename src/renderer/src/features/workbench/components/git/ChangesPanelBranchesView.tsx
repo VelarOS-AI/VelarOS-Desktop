@@ -1,9 +1,10 @@
-import { Text } from '@velaros/ui/primitives/display/Text'
-import { type SelectOption } from '@velaros/ui/primitives/forms/Select'
 import { type FormEvent, memo, type ReactElement } from 'react'
 import { GitBranchIcon } from '@phosphor-icons/react'
 
 import type { SystemWorkspaceGitSummary, WorkspaceGitBranch } from '@velaros/core/types'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { type SelectOption } from '@velaros/ui/primitives/forms/Select'
+
 import { ChangesPanelBranchBox } from '@/features/workbench/components/git/ChangesPanelBranchBox'
 import { ChangesPanelBranchList } from '@/features/workbench/components/git/ChangesPanelBranchList'
 import type { I18nContextValue } from '@/i18n'

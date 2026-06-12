@@ -188,7 +188,6 @@ class ChatStateStore {
       return
     }
     const next = await this.buildNextSavePlan({
-      dir,
       existing: manifest,
       session: parsed.session,
       timelineInputs,
@@ -197,7 +196,7 @@ class ChatStateStore {
     if (this.manifestContentFingerprint(manifest) === this.manifestContentFingerprint(next.manifest)) return
 
     await mkdir(this.getMessageChunkDir(dir), { recursive: true })
-    await this.writeChangedChunks(dir, next)
+    await this.writeChangedChunks(dir, next, manifest)
     await this.deleteUnreferencedTimelines(dir, next.manifest.timelines)
     await writeJsonFileAtomically(this.getManifestPath(sessionId), next.manifest)
   }
@@ -241,7 +240,6 @@ class ChatStateStore {
       return
     }
     const next = this.buildNextSavePlanSync({
-      dir,
       existing: manifest,
       session: parsed.session,
       timelineInputs,
@@ -249,7 +247,7 @@ class ChatStateStore {
 
     if (this.manifestContentFingerprint(manifest) === this.manifestContentFingerprint(next.manifest)) return
 
-    this.writeChangedChunksSync(dir, next)
+    this.writeChangedChunksSync(dir, next, manifest)
     this.deleteUnreferencedTimelinesSync(dir, next.manifest.timelines)
     writeJsonFileAtomicallySync(this.getManifestPath(sessionId), next.manifest)
   }
@@ -465,13 +463,12 @@ class ChatStateStore {
    * 若磁盘已有 `manifest`，会先 `load` 各 `timeline` 完整消息用于 `partial merge`。
    */
   private async buildNextSavePlan(args: {
-    dir: string
     existing: Nullable<SessionManifestV3>
     session: Record<string, any>
     timelineInputs: TimelineSaveInput[]
   }): Promise<SessionSavePlan> {
     const existingTimelines = args.existing
-      ? await this.loadTimelineMessagesForManifest(args.existing)
+      ? await this.loadTimelineMessagesForPartialInputs(args.existing, args.timelineInputs)
       : new Map<string, ChatMessage[]>()
     const timelines = this.buildNextTimelineMessages(
       args.timelineInputs,
@@ -486,13 +483,12 @@ class ChatStateStore {
 
   /** {@link buildNextSavePlan} 的同步版本，供 beforeunload 路径使用。 */
   private buildNextSavePlanSync(args: {
-    dir: string
     existing: Nullable<SessionManifestV3>
     session: Record<string, any>
     timelineInputs: TimelineSaveInput[]
   }): SessionSavePlan {
     const existingTimelines = args.existing
-      ? this.loadTimelineMessagesForManifestSync(args.existing)
+      ? this.loadTimelineMessagesForPartialInputsSync(args.existing, args.timelineInputs)
       : new Map<string, ChatMessage[]>()
     const timelines = this.buildNextTimelineMessages(
       args.timelineInputs,
@@ -763,17 +759,20 @@ class ChatStateStore {
     return isArray(value) ? (value.filter((item) => !!item && isObject(item)) as ChatMessage[]) : []
   }
 
-  /** 增量写 chunk：内容 hash 与磁盘相同则 skip；写完清理 orphan chunk 文件。 */
-  private async writeChangedChunks(dir: string, plan: SessionSavePlan): Promise<void> {
+  /** 增量写 chunk：内容 hash 与旧 manifest 相同则 skip；写完清理 orphan chunk 文件。 */
+  private async writeChangedChunks(
+    dir: string,
+    plan: SessionSavePlan,
+    existing: Nullable<SessionManifestV3>
+  ): Promise<void> {
     for (const timeline of plan.manifest.timelines) {
       const messagesForTimeline = plan.timelines.get(timeline.key) ?? []
       for (const ref of timeline.chunks) {
-        const chunkPath = this.getChunkPath(dir, timeline.key, ref.id)
-        const existing = await this.readChunkFile(chunkPath).catch(() => null)
-        const messages = messagesForTimeline.slice(ref.start, ref.end)
-        if (existing && this.hashJson(existing.messages) === this.hashJson(messages)) {
+        if (this.findExistingChunkRef(existing, timeline.key, ref)?.hash === ref.hash) {
           continue
         }
+        const chunkPath = this.getChunkPath(dir, timeline.key, ref.id)
+        const messages = messagesForTimeline.slice(ref.start, ref.end)
         await writeJsonFileAtomically(chunkPath, {
           version: MessageChunkSchemaVersion,
           sessionId: plan.manifest.sessionId,
@@ -789,16 +788,19 @@ class ChatStateStore {
   }
 
   /** {@link writeChangedChunks} 同步版。 */
-  private writeChangedChunksSync(dir: string, plan: SessionSavePlan): void {
+  private writeChangedChunksSync(
+    dir: string,
+    plan: SessionSavePlan,
+    existing: Nullable<SessionManifestV3>
+  ): void {
     for (const timeline of plan.manifest.timelines) {
       const messagesForTimeline = plan.timelines.get(timeline.key) ?? []
       for (const ref of timeline.chunks) {
-        const chunkPath = this.getChunkPath(dir, timeline.key, ref.id)
-        const existing = this.readChunkFileSync(chunkPath)
-        const messages = messagesForTimeline.slice(ref.start, ref.end)
-        if (existing && this.hashJson(existing.messages) === this.hashJson(messages)) {
+        if (this.findExistingChunkRef(existing, timeline.key, ref)?.hash === ref.hash) {
           continue
         }
+        const chunkPath = this.getChunkPath(dir, timeline.key, ref.id)
+        const messages = messagesForTimeline.slice(ref.start, ref.end)
         writeJsonFileAtomicallySync(chunkPath, {
           version: MessageChunkSchemaVersion,
           sessionId: plan.manifest.sessionId,
@@ -811,6 +813,22 @@ class ChatStateStore {
       }
       this.deleteUnreferencedChunksSync(dir, timeline)
     }
+  }
+
+  private findExistingChunkRef(
+    manifest: Nullable<SessionManifestV3>,
+    timelineKey: string,
+    ref: MessageChunkRef
+  ): Nullable<MessageChunkRef> {
+    const timeline = manifest?.timelines.find((entry) => entry.key === timelineKey)
+    return toNullable(
+      timeline?.chunks.find((chunk) =>
+        chunk.id === ref.id &&
+        chunk.start === ref.start &&
+        chunk.end === ref.end &&
+        chunk.count === ref.count
+      )
+    )
   }
 
   /**
@@ -855,12 +873,20 @@ class ChatStateStore {
       .map((entry) => entry.message)
   }
 
-  /** 加载 manifest 下全部 timeline 的完整消息，供 partial save merge。 */
-  private async loadTimelineMessagesForManifest(
-    manifest: SessionManifestV3
+  /** 只加载本次 partial save 需要合并的 timeline 完整消息。 */
+  private async loadTimelineMessagesForPartialInputs(
+    manifest: SessionManifestV3,
+    inputs: TimelineSaveInput[]
   ): Promise<Map<string, ChatMessage[]>> {
+    const partialKeys = new Set(
+      inputs
+        .filter((input) => input.partial)
+        .map((input) => input.key)
+    )
+    if (partialKeys.size === 0) return new Map()
+
     const entries = await Promise.all(
-      manifest.timelines.map(async (timeline) => [
+      manifest.timelines.filter((timeline) => partialKeys.has(timeline.key)).map(async (timeline) => [
         timeline.key,
         await this.loadMessageRange(manifest, timeline, 0, timeline.messageCount),
       ] as const)
@@ -868,21 +894,33 @@ class ChatStateStore {
     return new Map(entries)
   }
 
-  /** {@link loadTimelineMessagesForManifest} 同步版。 */
-  private loadTimelineMessagesForManifestSync(manifest: SessionManifestV3): Map<string, ChatMessage[]> {
+  /** {@link loadTimelineMessagesForPartialInputs} 同步版。 */
+  private loadTimelineMessagesForPartialInputsSync(
+    manifest: SessionManifestV3,
+    inputs: TimelineSaveInput[]
+  ): Map<string, ChatMessage[]> {
+    const partialKeys = new Set(
+      inputs
+        .filter((input) => input.partial)
+        .map((input) => input.key)
+    )
+    if (partialKeys.size === 0) return new Map()
+
     return new Map(
-      manifest.timelines.map((timeline) => [
-        timeline.key,
-        timeline.chunks
-          .flatMap((ref) =>
-            this.loadChunkSync(manifest.sessionId, timeline.key, ref).messages.map((message, offset) => ({
-              index: ref.start + offset,
-              message,
-            }))
-          )
-          .sort((left, right) => left.index - right.index)
-          .map((entry) => entry.message),
-      ])
+      manifest.timelines
+        .filter((timeline) => partialKeys.has(timeline.key))
+        .map((timeline) => [
+          timeline.key,
+          timeline.chunks
+            .flatMap((ref) =>
+              this.loadChunkSync(manifest.sessionId, timeline.key, ref).messages.map((message, offset) => ({
+                index: ref.start + offset,
+                message,
+              }))
+            )
+            .sort((left, right) => left.index - right.index)
+            .map((entry) => entry.message),
+        ])
     )
   }
 

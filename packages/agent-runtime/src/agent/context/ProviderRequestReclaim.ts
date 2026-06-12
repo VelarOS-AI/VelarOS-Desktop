@@ -173,43 +173,33 @@ export function resolveNextReclaimState(
       if (action === 'keep') continue
 
       if (action === 'reference') {
-        if (current.referenceBudgetChars > 0) {
-          return mergeReclaimState(current, {
+        if (current.referenceBudgetChars > 0) return mergeReclaimState(current, {
             referenceBudgetChars: Math.max(0, Math.floor(current.referenceBudgetChars / 2)),
             recentToolResultsPerConversation: Math.max(
               1,
               current.recentToolResultsPerConversation - 1
             ),
           })
-        }
       }
 
       if (action === 'summarize') {
-        if (current.maxUserMessageInlineChars > 8_000) {
-          return mergeReclaimState(current, {
+        if (current.maxUserMessageInlineChars > 8_000) return mergeReclaimState(current, {
             maxUserMessageInlineChars: Math.max(8_000, Math.floor(current.maxUserMessageInlineChars / 2)),
             recentToolResultsPerConversation: Math.max(
               1,
               current.recentToolResultsPerConversation - 1
             ),
           })
-        }
       }
 
       if (action === 'evict') {
-        if (!current.stripRetrievalIndex) {
-          return mergeReclaimState(current, { stripRetrievalIndex: true })
-        }
+        if (!current.stripRetrievalIndex) return mergeReclaimState(current, { stripRetrievalIndex: true })
 
-        if (!current.stripSemanticSummary) {
-          return mergeReclaimState(current, { stripSemanticSummary: true })
-        }
+        if (!current.stripSemanticSummary) return mergeReclaimState(current, { stripSemanticSummary: true })
       }
 
       if (action === 'page-out') {
-        if (current.referenceBudgetChars > 0) {
-          return mergeReclaimState(current, { referenceBudgetChars: 0 })
-        }
+        if (current.referenceBudgetChars > 0) return mergeReclaimState(current, { referenceBudgetChars: 0 })
       }
     }
   }

@@ -1,7 +1,7 @@
 /**
  * @test-meta
- * title: ExecutionCoordinator 纯净聊天分支
- * summary: pureChatMode 时走 PureChatExecutionService，默认仍走 Solo
+ * title: ExecutionCoordinator system space branch
+ * summary: system space 时走 PureChatExecutionService，默认仍走 Solo
  * area: main
  */
 import assert from 'node:assert/strict'
@@ -10,12 +10,12 @@ import { test } from 'bun:test'
 import type { BrowserWindow } from 'electron'
 
 import { ChatMessageHelper } from '@velaros/agent-runtime'
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import type { ChatSendRequest, SerializedMessage } from '@velaros/core/types'
 
 import { ChatExecutionCoordinator } from '../../../main/chat/ExecutionCoordinator'
 import type { PureChatExecutionService } from '../../../main/chat/PureChatExecutionService'
 import type { SoloExecutionService } from '../../../main/execution/Solo'
-import type { ChatSendRequest, SerializedMessage } from '@velaros/core/types'
-
 import { embeddingChatProviderContext } from '../../../main/memory/EmbeddingChatProviderContext'
 
 function createUserMessage(text: string): SerializedMessage {
@@ -87,7 +87,7 @@ Reflect.set(globalThis, 'Log', {
   }),
 })
 
-test('pureChatMode routes to PureChatExecutionService', async () => {
+test('system space routes to PureChatExecutionService', async () => {
   let soloCalls = 0
   let pureCalls = 0
   const coordinator = createCoordinator({
@@ -105,7 +105,7 @@ test('pureChatMode routes to PureChatExecutionService', async () => {
     await coordinator.run(
       createWindow(),
       createSendRequest({
-        pureChatMode: true,
+        space: WorkspaceSpaceKind.System,
         agentSurfaceId: 'chat',
       })
     )
@@ -137,7 +137,7 @@ test('default send still routes to SoloExecutionService', async () => {
   assert.equal(pureCalls, 0)
 })
 
-test('pureChatMode on non-chat surface falls back to SoloExecutionService', async () => {
+test('system space on non-chat surface falls back to SoloExecutionService', async () => {
   let soloCalls = 0
   let pureCalls = 0
   const coordinator = createCoordinator({
@@ -155,7 +155,7 @@ test('pureChatMode on non-chat surface falls back to SoloExecutionService', asyn
     await coordinator.run(
       createWindow(),
       createSendRequest({
-        pureChatMode: true,
+        space: WorkspaceSpaceKind.System,
         agentSurfaceId: 'memory-manager',
       })
     )

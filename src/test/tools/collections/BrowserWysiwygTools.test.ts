@@ -9,15 +9,21 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import { browserTools } from '@velaros/browser-tools'
-
-import type { ToolContext } from '../../../main/tools/ToolTypes'
 import type {
   BrowserCaptureScreenshotOptions,
+  BrowserClickCoordinatesOptions,
+  BrowserEvaluateScriptOptions,
   BrowserExportPagePdfOptions,
   BrowserFetchResourceOptions,
   BrowserListMediaSourcesOptions,
   BrowserListPageResourcesOptions,
+  BrowserMoveMouseOptions,
+  BrowserPressKeyOptions,
+  BrowserTypeTextOptions,
+  BrowserWaitForSelectorOptions,
 } from '@velaros/core/types'
+
+import type { ToolContext } from '../../../main/tools/ToolTypes'
 
 function createWysiwygHarness() {
   const fetchedResources: BrowserFetchResourceOptions[] = []
@@ -25,10 +31,10 @@ function createWysiwygHarness() {
   const listedResources: BrowserListPageResourcesOptions[] = []
   const screenshots: BrowserCaptureScreenshotOptions[] = []
   const pdfExports: BrowserExportPagePdfOptions[] = []
-  const evaluatedScripts: { script: string }[] = []
-  const writtenArtifacts: { kind: string; format: string; content: string }[] = []
+  const evaluatedScripts: Array<{ script: string }> = []
+  const writtenArtifacts: Array<{ kind: string; format: string; content: string }> = []
 
-  const ctx: ToolContext = {
+  const ctx = {
     abortSignal: new AbortController().signal,
     browser: {
       isActive: () => true,
@@ -82,10 +88,17 @@ function createWysiwygHarness() {
         action: 'click',
         matched: false,
         url: 'https://example.com/article',
+        selector: null,
+        text: null,
         capturedAt: Date.now(),
       }),
       navigatePage: async () => ({
+        action: 'reload',
+        navigated: true,
         url: 'https://example.com/article',
+        title: 'Article',
+        canGoBack: false,
+        canGoForward: false,
         capturedAt: Date.now(),
       }),
       scrollPage: async () => ({
@@ -113,20 +126,67 @@ function createWysiwygHarness() {
         entries: [],
         capturedAt: Date.now(),
       }),
-      typeText: async () => ({ typed: true, capturedAt: Date.now() }),
-      pressKey: async () => ({ pressed: true, capturedAt: Date.now() }),
-      moveMouse: async () => ({ moved: true, capturedAt: Date.now() }),
-      clickCoordinates: async () => ({ clicked: true, capturedAt: Date.now() }),
-      waitForSelector: async () => ({ found: true, capturedAt: Date.now() }),
+      typeText: async (options: BrowserTypeTextOptions) => ({
+        url: 'https://example.com/article',
+        textLength: options.text.length,
+        capturedAt: Date.now(),
+      }),
+      pressKey: async (options: BrowserPressKeyOptions) => ({
+        url: 'https://example.com/article',
+        key: options.key,
+        repeat: options.repeat ?? 1,
+        capturedAt: Date.now(),
+      }),
+      moveMouse: async (options: BrowserMoveMouseOptions) => ({
+        url: 'https://example.com/article',
+        x: options.x,
+        y: options.y,
+        capturedAt: Date.now(),
+      }),
+      clickCoordinates: async (options: BrowserClickCoordinatesOptions) => ({
+        url: 'https://example.com/article',
+        x: options.x,
+        y: options.y,
+        button: options.button ?? 'left',
+        clickCount: options.clickCount ?? 1,
+        capturedAt: Date.now(),
+      }),
+      waitForSelector: async (options: BrowserWaitForSelectorOptions) => ({
+        url: 'https://example.com/article',
+        selector: options.selector,
+        matched: true,
+        visible: options.visible ?? true,
+        count: 1,
+        elapsedMs: 1,
+        target: null,
+        capturedAt: Date.now(),
+      }),
       setViewport: async () => ({
+        url: 'https://example.com/article',
         width: 1365,
         height: 768,
         capturedAt: Date.now(),
       }),
-      setPageZoom: async () => ({ zoom: 1, capturedAt: Date.now() }),
-      listPendingEvents: async () => ({ events: [], capturedAt: Date.now() }),
-      handleDialog: async () => ({ handled: true, eventId: '1', action: 'accept', capturedAt: Date.now() }),
-      handleDownload: async () => ({ handled: true, eventId: '1', action: 'accept', capturedAt: Date.now() }),
+      setPageZoom: async () => ({
+        url: 'https://example.com/article',
+        zoomFactor: 1,
+        previousZoomFactor: 1,
+        capturedAt: Date.now(),
+      }),
+      listPendingEvents: async () => ({ pending: [], capturedAt: Date.now() }),
+      handleDialog: async () => ({
+        handled: true,
+        eventId: '1',
+        accept: true,
+        promptText: '',
+      }),
+      handleDownload: async () => ({
+        handled: true,
+        eventId: '1',
+        action: 'accept',
+        savePath: null,
+        state: null,
+      }),
       handlePermission: async () => ({ handled: true, eventId: '1', granted: true, capturedAt: Date.now() }),
       uploadFile: async () => ({ matched: true, selector: 'input', files: [], capturedAt: Date.now() }),
       fetchResource: async (options: BrowserFetchResourceOptions) => {
@@ -173,23 +233,42 @@ function createWysiwygHarness() {
       },
       readPageStorage: async () => ({
         url: 'https://example.com/article',
-        localStorage: {},
-        sessionStorage: {},
-        cookies: null,
+        localStorage: [],
+        sessionStorage: [],
+        cookies: [],
         capturedAt: Date.now(),
       }),
-      evaluateScript: async (options) => {
+      evaluateScript: async (options: BrowserEvaluateScriptOptions) => {
         evaluatedScripts.push({ script: options.script })
-        if (options.script.includes('headers')) {
-          return { ok: true, headers: ['A'], rows: [['1']], rowCount: 1 }
-        }
-        return {
+        const base = {
+          url: 'https://example.com/article',
           ok: true,
+          mode: options.mode ?? 'expression',
+          error: undefined,
+          durationMs: 1,
+          capturedAt: Date.now(),
+        }
+        if (options.script.includes('headers')) {
+          const result = { headers: ['A'], rows: [['1']], rowCount: 1 }
+          return {
+            ...base,
+            ...result,
+            result,
+            resultText: JSON.stringify(result),
+            resultTruncated: false,
+          }
+        }
+        const result = {
           format: 'markdown',
           content: '# Title\n\nBody text',
           truncated: false,
-          url: 'https://example.com/article',
-          capturedAt: Date.now(),
+        }
+        return {
+          ...base,
+          ...result,
+          result,
+          resultText: JSON.stringify(result),
+          resultTruncated: false,
         }
       },
       getPageState: async () => ({
@@ -212,10 +291,11 @@ function createWysiwygHarness() {
       writeFile: async () => ({
         path: 'notes/x.txt',
         created: true,
+        changed: true,
         bytes: 1,
       }),
     },
-  }
+  } as unknown as ToolContext
 
   return {
     ctx,
@@ -234,7 +314,7 @@ test('browser_fetch_resource forwards url and savePath', async () => {
   const result = await browserTools.browser_fetch_resource.execute(
     { url: 'https://example.com/a.jpg', savePath: 'downloads/a.jpg' },
     ctx
-  )
+  ) as { relativePath: string }
   assert.equal(fetchedResources.length, 1)
   assert.equal(fetchedResources[0]?.savePath, 'downloads/a.jpg')
   assert.equal(result.relativePath, 'downloads/a.jpg')
@@ -242,18 +322,42 @@ test('browser_fetch_resource forwards url and savePath', async () => {
 
 test('browser_list_page_resources returns link inventory', async () => {
   const { ctx, listedResources } = createWysiwygHarness()
-  const result = await browserTools.browser_list_page_resources.execute({ limit: 40 }, ctx)
+  const result = await browserTools.browser_list_page_resources.execute({ limit: 40 }, ctx) as {
+    links: unknown[]
+    mediaCount: number
+  }
   assert.equal(listedResources.length, 1)
   assert.equal(result.links.length, 1)
   assert.equal(result.mediaCount, 3)
 })
 
-test('browser_extract_page_content evaluates extraction script', async () => {
+test('browser_extract routes structured page extraction actions', async () => {
   const { ctx, evaluatedScripts } = createWysiwygHarness()
-  const result = await browserTools.browser_extract_page_content.execute(
-    { format: 'markdown', save: false },
-    ctx
+  for (const legacyName of [
+    'browser_extract_table',
+    'browser_extract_list',
+    'browser_paginate_extract',
+    'browser_extract_page_content',
+  ]) {
+    assert.equal(
+      (browserTools as Record<string, unknown>)[legacyName],
+      undefined,
+      `${legacyName} should be folded into browser_extract`
+    )
+  }
+  assert.equal(
+    browserTools.browser_extract.schema.safeParse({ action: 'content', format: 'markdown' }).success,
+    true
   )
+  assert.equal(
+    browserTools.browser_extract.schema.safeParse({ action: 'table', maxRows: 0 }).success,
+    false
+  )
+
+  const result = await browserTools.browser_extract.execute(
+    { action: 'content', format: 'markdown', save: false },
+    ctx
+  ) as { content: string }
   assert.ok(evaluatedScripts.length >= 1)
   assert.match(evaluatedScripts[0]?.script ?? '', /markdown/)
   assert.equal(result.content, '# Title\n\nBody text')
@@ -271,7 +375,7 @@ test('browser_export_page routes pdf kind to exportPagePdf', async () => {
   const result = await browserTools.browser_export_page.execute(
     { kind: 'pdf', savePath: 'artifacts/exports/article.pdf' },
     ctx
-  )
+  ) as { kind: string }
   assert.equal(pdfExports.length, 1)
   assert.equal(pdfExports[0]?.savePath, 'artifacts/exports/article.pdf')
   assert.equal(result.kind, 'pdf')

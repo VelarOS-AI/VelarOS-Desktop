@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 
 import { type AppLocale } from '@velaros/core/types'
+
 import { type ChatTraceEvent } from '@hooks/chat'
 import { formatDebugValue } from '@utils/chat/chatTrace.utils'
 import { getToolDisplayName } from '@utils/tool/toolCallSummary.utils'

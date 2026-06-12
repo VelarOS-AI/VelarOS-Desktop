@@ -12,8 +12,6 @@ import {
 
 const IDEMPOTENT_TOOL_CALLS = new Set([
   'tool_map',
-  'tool_find',
-  'tool_page',
   'tool_read',
   'tool_replace',
   'update_plan',
@@ -136,7 +134,7 @@ function collectWorkspaceEditFailurePaths(args: Record<string, unknown>): string
 /**
  * ToolCallDeduper — 拦截幂等工具的“重复刷屏”行为。
  *
- * 背景：模型有时会连续多次发出完全相同的 tool_replace/read/page/find/map / update_plan，
+ * 背景：模型有时会连续多次发出完全相同的 tool_replace/read/map / update_plan，
  * 既浪费 token 又会让用户看到大段重复输出。这里基于规范化后的入参指纹来：
  *  - 命中相同 fingerprint：返回提示文案，由调用方写入工具结果替代真正的执行；
  *  - tool_replace 还会判断本次申请的能力是否其实已经开启（包含 office 的会话级授权），
@@ -164,7 +162,7 @@ class ToolCallDeduper {
    *
    * 失败记忆会在两种时机清掉：
    *  1. 用同名工具但**不同参数**成功调用（说明模型已经按 hint 走了新路径）；
-   *  2. 同 path 的 `velaros_workspace_read` 成功返回新 snapshot（模型显式重读了）。
+   *  2. 同 path 的 `ws_read` 成功返回新 snapshot（模型显式重读了）。
    * 这样保证拦截只针对"原封不动重试"，不影响真正的"先重读再换 revision 重新 prepare"。
    */
   private readonly lastWorkspaceEditFailures = new Map<string, WorkspaceEditFailureMemory>()
@@ -242,13 +240,13 @@ class ToolCallDeduper {
     if (toolName === WorkspaceKernelToolNames.applyEdit) return [
         `已拦截重复的 ${toolName}：上一次已经因为 ${memory.reason} 失败。`,
         '不要原封不动重试同一个 transactionId——该事务的 baseRevision 已经过期。',
-        '请先 velaros_workspace_read 取最新 snapshot.revision，再 velaros_workspace_prepare_edit 准备新事务，再 apply。',
+        '请先 ws_read 取最新 snapshot.revision，再 ws_prepare_edit 准备新事务，再 apply。',
       ].join('\n')
 
     return [
       `已拦截重复的 ${toolName}：上一次已经因为 ${memory.reason} 失败。`,
       '不要继续用同一组 baseRevision/path/operation 重试。',
-      '请先 velaros_workspace_read（带 range 或 maxChars/maxBytes 上界）取最新 snapshot.revision，再用它作为 baseRevision 重新准备/提交编辑。',
+      '请先 ws_read（带 range 或 maxChars/maxBytes 上界）取最新 snapshot.revision，再用它作为 baseRevision 重新准备/提交编辑。',
     ].join('\n')
   }
 
@@ -266,7 +264,7 @@ class ToolCallDeduper {
   }
 
   /**
-   * 成功的 velaros_workspace_read 会清掉相关路径的所有编辑失败记忆——
+   * 成功的 ws_read 会清掉相关路径的所有编辑失败记忆——
    * 这表示模型已经按 hint 显式重读，可以让后续 prepare/apply 重新尝试。
    *
    * 两侧 path 都先走 `normalizeWorkspacePathForDedupe`，避免 read 返回 `foo.ts`、

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 
 import type { ModelMessage } from 'ai'
 
+import { AppError } from '@velaros/core/error'
 import {
   ContextUsageCompactionPercent,
   type ContextUsageEstimate,
@@ -32,6 +33,8 @@ export interface CompileProviderRequestInput {
   model: string
   systemPrompt: string
   messages: ModelMessage[]
+  availableToolNames?: readonly string[]
+  toolChoiceName?: LooseOptional<string>
   toolSchemaChars?: Record<string, number>
   toolPayloadRefsByToolCallId?: Record<string, string>
   toolPayloadReferenceBudgetChars?: LooseOptional<number>
@@ -71,7 +74,22 @@ export interface CompiledProviderRequest {
   ledger: ContextLedgerEntry[]
   estimate: ContextUsageEstimate
   decision: ProviderRequestCompileDecision
+  requestFingerprint: ProviderRequestFingerprint
   reclaimAttempts?: number
+}
+
+export interface ProviderRequestFingerprint {
+  id: string
+  messageCount: number
+  roleSequence: string[]
+  availableToolNames: string[]
+  historyToolNames: string[]
+  missingHistoryToolNames: string[]
+  toolChoiceName: Nullable<string>
+  toolChoiceVisible: Nullable<boolean>
+  contextRefCount: number
+  historyToolCallIds: string[]
+  historyToolResultIds: string[]
 }
 
 interface ToolResultPayloadIdentity {
@@ -95,6 +113,13 @@ interface ToolResultDedupeResult {
 interface ToolResultRewriteOptions {
   payloadRefsByToolCallId?: Record<string, string>
   referenceBudgetChars: number
+}
+
+interface ToolReferenceScan {
+  toolNames: Set<string>
+  toolCallIds: Set<string>
+  toolResultIds: Set<string>
+  contextRefCount: number
 }
 
 function sumPositive(values: Iterable<number>): number {
@@ -159,6 +184,172 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
 function sha256(text: string): string {
   return createHash('sha256').update(text).digest('hex')
 }
+
+function shortHash(text: string): string {
+  return sha256(text).slice(0, 16)
+}
+
+function sortedStrings(values: Iterable<string>): string[] {
+  return [...new Set([...values].filter((value) => value.trim()).map((value) => value.trim()))].sort(
+    (left, right) => left.localeCompare(right)
+  )
+}
+
+function readStringField(record: Record<string, unknown>, key: string): Nullable<string> {
+  const value = record[key]
+  if (!isString(value)) return null
+
+  const trimmed = value.trim()
+  return trimmed || null
+}
+
+function countContextRefs(value: unknown, visited: WeakSet<object> = new WeakSet()): number {
+  if (isString(value)) {
+    const trimmed = value.trim()
+    if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) return 0
+
+    try {
+      return countContextRefs(JSON.parse(trimmed), visited)
+    } catch {
+      return 0
+    }
+  }
+
+  if (!value || typeof value !== 'object') return 0
+  if (visited.has(value)) return 0
+  visited.add(value)
+
+  if (Array.isArray(value)) return value.reduce<number>((count, item) => count + countContextRefs(item, visited), 0)
+
+  const record = value as Record<string, unknown>
+  const ownRef = Object.prototype.hasOwnProperty.call(record, '__contextRef') ? 1 : 0
+  return Object.values(record).reduce<number>(
+    (count, item) => count + countContextRefs(item, visited),
+    ownRef
+  )
+}
+
+function scanProviderMessages(messages: readonly ModelMessage[]): ToolReferenceScan {
+  const scan: ToolReferenceScan = {
+    toolNames: new Set(),
+    toolCallIds: new Set(),
+    toolResultIds: new Set(),
+    contextRefCount: 0,
+  }
+
+  messages.forEach((message) => {
+    scan.contextRefCount += countContextRefs(message.content)
+    if (!Array.isArray(message.content)) return
+
+    const content: unknown[] = message.content
+    content.forEach((part) => {
+      if (!isPlainRecord(part)) return
+
+      if (part.type === 'tool-call') {
+        const toolName = readStringField(part, 'toolName')
+        const toolCallId = readStringField(part, 'toolCallId')
+        if (toolName) scan.toolNames.add(toolName)
+        if (toolCallId) scan.toolCallIds.add(toolCallId)
+        return
+      }
+
+      if (part.type !== 'tool-result') return
+
+      const toolName = readStringField(part, 'toolName')
+      const toolCallId = readStringField(part, 'toolCallId')
+      if (toolName) scan.toolNames.add(toolName)
+      if (toolCallId) scan.toolResultIds.add(toolCallId)
+    })
+  })
+
+  return scan
+}
+
+export function collectProviderRequestHistoryToolNames(
+  messages: readonly ModelMessage[]
+): string[] {
+  return sortedStrings(scanProviderMessages(messages).toolNames)
+}
+
+function resolveAvailableToolNames(input: CompileProviderRequestInput): string[] {
+  if (input.availableToolNames) return sortedStrings(input.availableToolNames)
+
+  return sortedStrings(Object.keys(input.toolSchemaChars ?? {}))
+}
+
+function buildProviderRequestFingerprint(
+  input: CompileProviderRequestInput,
+  messages: readonly ModelMessage[]
+): ProviderRequestFingerprint {
+  const scan = scanProviderMessages(messages)
+  const availableToolNames = resolveAvailableToolNames(input)
+  const availableToolNameSet = new Set(availableToolNames)
+  const historyToolNames = sortedStrings(scan.toolNames)
+  const missingHistoryToolNames = input.availableToolNames
+    ? historyToolNames.filter((toolName) => !availableToolNameSet.has(toolName))
+    : []
+  const toolChoiceName = input.toolChoiceName?.trim() || null
+  const toolChoiceVisible = toolChoiceName ? availableToolNameSet.has(toolChoiceName) : null
+  const roleSequence = messages.map((message) => message.role)
+  const fingerprintSeed = JSON.stringify({
+    roles: roleSequence,
+    availableToolNames,
+    historyToolNames,
+    missingHistoryToolNames,
+    toolChoiceName,
+    toolChoiceVisible,
+    contextRefCount: scan.contextRefCount,
+    historyToolCallIds: sortedStrings(scan.toolCallIds),
+    historyToolResultIds: sortedStrings(scan.toolResultIds),
+  })
+
+  return {
+    id: shortHash(fingerprintSeed),
+    messageCount: messages.length,
+    roleSequence,
+    availableToolNames,
+    historyToolNames,
+    missingHistoryToolNames,
+    toolChoiceName,
+    toolChoiceVisible,
+    contextRefCount: scan.contextRefCount,
+    historyToolCallIds: sortedStrings(scan.toolCallIds),
+    historyToolResultIds: sortedStrings(scan.toolResultIds),
+  }
+}
+
+function assertProviderRequestInvariants(
+  requestFingerprint: ProviderRequestFingerprint,
+  phase: AssertProviderRequestInvariantPhase
+): void {
+  const issues: string[] = []
+
+  if (!requestFingerprint.missingHistoryToolNames.isEmpty) {
+    issues.push(
+      `history references tools missing from provider tool set: ${requestFingerprint.missingHistoryToolNames.join(', ')}`
+    )
+  }
+
+  if (requestFingerprint.toolChoiceName && requestFingerprint.toolChoiceVisible === false) {
+    issues.push(`toolChoice points to hidden tool: ${requestFingerprint.toolChoiceName}`)
+  }
+
+  if (issues.isEmpty) return
+
+  throw new AppError(
+    'VALIDATION',
+    `模型请求不变量校验失败，已取消发送请求：${issues.join('；')}`,
+    undefined,
+    {
+      source: 'provider-request-invariants',
+      phase,
+      requestFingerprint,
+      issues,
+    }
+  )
+}
+
+type AssertProviderRequestInvariantPhase = 'compile'
 
 function readToolResultPayload(part: unknown): Nullable<ToolResultPayloadIdentity> {
   if (!isPlainRecord(part) || part.type !== 'tool-result') return null
@@ -389,6 +580,8 @@ export class ProviderRequestCompiler {
       ),
     })
     assertValidModelHistory(toolResultDedupe.messages, { phase: 'compile', turn: null })
+    const requestFingerprint = buildProviderRequestFingerprint(input, toolResultDedupe.messages)
+    assertProviderRequestInvariants(requestFingerprint, 'compile')
     const classified = this.memoryOS.classify({
       systemPrompt: input.systemPrompt,
       messages: toolResultDedupe.messages,
@@ -446,6 +639,7 @@ export class ProviderRequestCompiler {
           : 'compiled request exceeds send gate',
         zoneDiagnostics: buildZoneDiagnostics(budgetAllocation),
       },
+      requestFingerprint,
     }
   }
 }

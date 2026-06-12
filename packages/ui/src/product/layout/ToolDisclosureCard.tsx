@@ -1,8 +1,8 @@
 import React, { memo } from 'react'
 
+import { cn } from '@velaros/ui/lib/cn'
 import type { DisclosureProps } from '@velaros/ui/primitives/layout/Disclosure'
 import { Disclosure } from '@velaros/ui/primitives/layout/Disclosure'
-import { cn } from '@velaros/ui/lib/cn'
 type ToolDisclosureTone = 'neutral' | 'running' | 'success' | 'warning' | 'error'
 const DEFAULT_TOOL_DISCLOSURE_CONTENT_MAX_HEIGHT = 420
 

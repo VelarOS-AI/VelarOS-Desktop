@@ -257,9 +257,7 @@ class KnowledgeWorkspace {
       const content =
         code ??
         (await readFile(resolve(workspaceRoot, node.filePath), 'utf-8').catch(() => ''))
-      if (content.isBlank) {
-        return null
-      }
+      if (content.isBlank) return null
       const absolutePath = resolve(workspaceRoot, node.filePath)
       const fileStats = await stat(absolutePath).catch(() => null)
       return {

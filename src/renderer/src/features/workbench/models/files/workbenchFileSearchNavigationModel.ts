@@ -1,4 +1,5 @@
 import type { WorkbenchDirectoryEntry } from '@velaros/core/types'
+
 import type { WorkbenchContentSearchMatch } from '@/features/workbench/models/files/workbenchContentSearchModel'
 
 export type WorkbenchFileSearchNavigationItem =

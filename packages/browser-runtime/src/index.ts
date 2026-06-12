@@ -1,3 +1,9 @@
+export {
+  BrowserActivityCoordinator,
+  type BrowserActivityCoordinatorOptions,
+  type BrowserUserActivityWaitResult,
+  type BrowserUserActivityWaitState,
+} from './BrowserActivityCoordinator'
 export { BrowserDiagnosticsRecorder } from './BrowserDiagnosticsRecorder'
 export { BrowserElementQueryScriptBuilder } from './BrowserElementQueryScriptBuilder'
 export { BrowserEvaluateScriptBuilder } from './BrowserEvaluateScriptBuilder'

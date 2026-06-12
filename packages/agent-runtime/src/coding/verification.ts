@@ -27,7 +27,7 @@ interface CodingVerificationCollectionResult {
  * 3) `isVerificationCommand`：用启发式正则识别“看起来像验证”的命令，
  *    非验证类命令结果不会推进验证版本。
  */
-const VerificationCommandToolNames = new Set(['run_command', 'velaros_workspace_run_command'])
+const VerificationCommandToolNames = new Set(['bash', 'ws_run_command'])
 
 class Verification {
   public collectVerificationToolResult(

@@ -72,7 +72,7 @@ ChatExecutionCoordinator
 
 - 默认最多 **4** 个并发子 Agent（semaphore）。
 - 单次执行最多 **16** 次派发（安全阀）。
-- **删除了可调 maxSteps**（不再暴露为配置/prompt 信号）；子 Agent 跑到模型自主收手为止。两道运行软上限**先到先触发、均不硬杀**：①时间满 5 分钟（`DefaultSubAgentSoftDeadlineMs`）；②步数到 `SubAgentMaxTurnsHardCap`（80）的软线（隐藏步数熔断，兜「快转」）。触发后子 Agent 被要求收尾并带当前进展返回父 Agent，由父 Agent 决定续派或接手；整次执行墙钟到 `DefaultExecutionWallClockDeadlineMs`（普通 20 分钟）或 `GoalExecutionWallClockDeadlineMs`（目标模式 60 分钟）才硬中断整条链路。中断权在父线程，人类只控制父。
+- **删除了可调 maxSteps**（不再暴露为配置/prompt 信号）；子 Agent 跑到模型自主收手为止。两道运行软上限**先到先触发、均不硬杀**：①时间满 5 分钟（`DefaultSubAgentSoftDeadlineMs`）；②步数到 `SubAgentMaxTurnsHardCap`（80）的软线（隐藏步数熔断，兜「快转」）。触发后子 Agent 被要求收尾并带当前进展返回父 Agent，由父 Agent 决定续派或接手；整次执行墙钟到 `DefaultExecutionWallClockDeadlineMs`（普通 20 分钟）或 `GoalExecutionWallClockDeadlineMs`（目标模式 60 分钟）才硬中断整条链路。目标模式的完成/受阻判定由父 Solo 收尾门和 `get_goal` / `create_goal` / `update_goal` 生命周期工具负责，不会关闭子 Agent 软上限。中断权在父线程，人类只控制父。
 - Workspace 文件写入仍由 workspace kernel per-file queue 协调；非 workspace 写范围使用 `WriteLeaseCoordinator`。
 
 ## 测试锚点

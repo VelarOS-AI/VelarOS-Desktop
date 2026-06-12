@@ -1,16 +1,9 @@
 import { createDefaultProviderRuntimeConfigs } from '@velaros/core/constants/chat'
 import { createDefaultTeamModelMatrix } from '@velaros/core/constants/team'
 import { WorkspaceInternalEntryNameList } from '@velaros/core/constants/workspaceVisibility'
-import type {
-  ChatConfig,
-  RendererPreferences,
-  SessionPermissionApprovalMode,
-  SystemConfig,
-} from '@velaros/core/types'
+import type { ChatConfig, RendererPreferences, SystemConfig } from '@velaros/core/types'
 
-export const DefaultSessionPermissionApprovalMode: SessionPermissionApprovalMode = 'low-risk'
 export const DefaultSessionAutoMemoryEnabled = true
-export const DefaultSessionWebSearchEnabled = false
 
 export const DefaultSystemConfig: SystemConfig = {
   thinkingDepth: 'balanced',

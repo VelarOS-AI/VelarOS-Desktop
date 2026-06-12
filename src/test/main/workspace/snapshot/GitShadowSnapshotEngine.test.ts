@@ -27,6 +27,7 @@ Reflect.set(globalThis, 'Log', {
 const { GitShadowSnapshotEngine } = await import(
   '../../../../main/workspace/snapshot/GitShadowSnapshotEngine'
 )
+const { storagePathService } = await import('../../../../main/storage/core/PathService')
 
 type GitRunner = (root: string, args: string[], extraEnv?: Record<string, string>) => Promise<string>
 
@@ -143,5 +144,37 @@ test('GitShadowSnapshotEngine.isAvailable 区分 git 工作树与普通目录', 
     assert.equal(await engine.isAvailable(plain), false)
   } finally {
     await rm(plain, { recursive: true, force: true })
+  }
+})
+
+test('GitShadowSnapshotEngine reuses a persistent shadow index per session and root', async () => {
+  const storageRoot = await mkdtemp(join(tmpdir(), 'vela-shadow-index-'))
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+  try {
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(storageRoot, sessionId)
+    const addIndexFiles: string[] = []
+    const engine = new GitShadowSnapshotEngine(async (_root, args, extraEnv) => {
+      if (args[0] === 'add') {
+        addIndexFiles.push(extraEnv?.GIT_INDEX_FILE ?? '')
+        return ''
+      }
+      if (args[0] === 'write-tree') return `tree-${addIndexFiles.length}`
+      if (args[0] === 'commit-tree') return `commit-${args[1]}`
+      if (args[0] === 'update-ref') return ''
+      throw new Error(`unexpected git args: ${args.join(' ')}`)
+    })
+
+    await engine.capture({ root: '/repo/a', sessionId: 's1', checkpointId: 'cp1' })
+    await engine.capture({ root: '/repo/a', sessionId: 's1', checkpointId: 'cp2' })
+    await engine.capture({ root: '/repo/a', sessionId: 's2', checkpointId: 'cp1' })
+    await engine.capture({ root: '/repo/b', sessionId: 's1', checkpointId: 'cp1' })
+
+    assert.equal(addIndexFiles[0], addIndexFiles[1])
+    assert.notEqual(addIndexFiles[0], addIndexFiles[2])
+    assert.notEqual(addIndexFiles[0], addIndexFiles[3])
+  } finally {
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(storageRoot, { recursive: true, force: true })
   }
 })

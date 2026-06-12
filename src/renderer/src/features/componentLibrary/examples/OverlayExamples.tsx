@@ -1,16 +1,17 @@
+import { type ReactElement, useState } from 'react'
+import { CaretRightIcon, DotsThreeIcon } from '@phosphor-icons/react'
+
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Inline } from '@velaros/ui/primitives/layout/Inline'
 import { Panel } from '@velaros/ui/primitives/layout/Panel'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
 import { AnchoredPopover } from '@velaros/ui/primitives/overlays/AnchoredPopover'
 import { CascadingMenu } from '@velaros/ui/primitives/overlays/CascadingMenu'
-import { DialogTrigger, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@velaros/ui/primitives/overlays/Dialog'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,DialogTrigger } from '@velaros/ui/primitives/overlays/Dialog'
 import { ImagePreviewDialog } from '@velaros/ui/primitives/overlays/ImagePreviewDialog'
 import { Popover, PopoverAnchor, PopoverContent } from '@velaros/ui/primitives/overlays/Popover'
 import { SettingsPanelDialog } from '@velaros/ui/primitives/overlays/SettingsPanelDialog'
-import { TooltipContent, TooltipProvider, TooltipTrigger, Tooltip } from '@velaros/ui/primitives/overlays/Tooltip'
-import { type ReactElement, useState } from 'react'
-import { CaretRightIcon, DotsThreeIcon } from '@phosphor-icons/react'
+import { Tooltip,TooltipContent, TooltipProvider, TooltipTrigger } from '@velaros/ui/primitives/overlays/Tooltip'
 
 import { useI18n } from '@/i18n'
 

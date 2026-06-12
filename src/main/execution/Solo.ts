@@ -1,8 +1,8 @@
 import type { ModelMessage } from 'ai'
 
-import type { AgentConfig, ExecutionRecord } from '@velaros/core/types'
+import type { ExecutionRecord } from '@velaros/core/types'
 
-import type { AgentRunner } from '../agent/AgentRunner'
+import type { AgentRunner, AgentRunnerConfig } from '../agent/AgentRunner'
 
 import type { ExecutionService } from './domain/ExecutionService'
 import type { ExecutionEventBus } from './Events'
@@ -16,7 +16,7 @@ interface RunSoloExecutionParams {
   /** 已由 {@link ChatExecutionCoordinator} 转换的历史。 */
   messages: ModelMessage[]
   /** 模型、权限、skills、surface、abortController（由 ManagedRunner 注入）等。 */
-  config: AgentConfig
+  config: AgentRunnerConfig
   /** 事件出口；Coordinator 绑到 {@link ChatStreamBridge}。 */
   events: ExecutionEventBus
 }
@@ -54,7 +54,7 @@ class SoloExecutionService {
       messages: params.messages,
       events: params.events,
       run: async ({ execution, abortController, executionApi, events, consumeGuidance }) => {
-        const soloWorkerConfig: AgentConfig = {
+        const soloWorkerConfig: AgentRunnerConfig = {
           ...params.config,
           sessionId: execution.sourceSessionId,
           abortController,

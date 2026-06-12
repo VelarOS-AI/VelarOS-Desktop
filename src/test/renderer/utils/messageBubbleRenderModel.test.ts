@@ -13,6 +13,8 @@ import { fileURLToPath } from 'node:url'
 
 import { test } from 'bun:test'
 
+import type { ChatMessage, ContentBlock, ToolCallBlock } from '@velaros/core/types'
+
 import {
   buildMessageRenderSegments,
   getAssistantResponseDurationMs,
@@ -34,7 +36,6 @@ import {
   isToolActivitySummaryExcludedToolCall,
   type ToolActivitySummaryExclusionPredicate,
 } from '../../../renderer/src/utils/tool/toolCallRenderGrouping.utils'
-import type { ChatMessage, ContentBlock, ToolCallBlock } from '@velaros/core/types'
 
 const TestDir = dirname(fileURLToPath(import.meta.url))
 const MessageBubbleRenderModelSourcePath = resolve(

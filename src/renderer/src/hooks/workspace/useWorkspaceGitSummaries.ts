@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type { SystemWorkspaceGitSummariesResult, SystemWorkspaceGitSummary } from '@velaros/core/types'
+
 import { useMonotonicAsyncRequest, useTimerScope } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'
 
@@ -11,12 +12,12 @@ import { useSessionWorkspaceChangedRefresh } from './useSessionWorkspaceChangedR
 import { useWorkspaceFilesChangedRefresh } from './useWorkspaceFilesChangedRefresh'
 import { getActiveProjectWorkspaceRootPath } from './workspaceGitActiveRoot'
 import {
-  type WorkspaceGitSummariesRefreshCompletion,
-  type WorkspaceGitSummariesRefreshReason,
-  type WorkspaceGitSummariesRefreshRequest,
   normalizeGitSummariesRootPath,
   shouldSkipGitSummariesRefresh,
   WORKSPACE_GIT_FILES_CHANGED_DEBOUNCE_MS,
+  type WorkspaceGitSummariesRefreshCompletion,
+  type WorkspaceGitSummariesRefreshReason,
+  type WorkspaceGitSummariesRefreshRequest,
 } from './workspaceGitSummariesRefreshPolicy'
 
 const log = Log.tag('workspace-git-summaries')

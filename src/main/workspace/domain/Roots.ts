@@ -25,11 +25,6 @@ interface WorkspaceSessionState {
   roots: string[]
   /** 当前默认项目根，工具和 Workbench 默认从这里解析相对路径。 */
   activeRoot: Nullable<string>
-  /**
-   * 会话分支 worktree 受管活动根：切非 main 分支时指向独立 worktree，不写入 `roots` 列表，
-   * 避免污染公开项目根枚举；回到 main 或显式 `setActiveRoot` 时清空。
-   */
-  branchManagedRoot: Nullable<string>
   /** 单次执行临时覆盖的根目录，例如 browser workspace 或显式 root override。 */
   executionRootOverride: Nullable<string>
   /** 单次执行任务的 sandbox 根目录；只覆盖 execution root，不改变 active root。 */
@@ -56,7 +51,6 @@ interface ForkWorkspaceSessionContextOptions {
 type WorkspaceRootKind = 'project' | 'system' | 'browser' | 'sandbox' | 'detached'
 type WorkspaceRootResolutionSource =
   | 'active-root'
-  | 'branch-managed-root'
   | 'browser-workspace'
   | 'execution-root-override'
   | 'none'
@@ -64,7 +58,6 @@ type WorkspaceRootResolutionSource =
   | 'system-workspace'
 type WorkspaceRootResolutionReason =
   | 'active-root-selected'
-  | 'branch-managed-root-selected'
   | 'browser-workspace-override'
   | 'execution-root-override'
   | 'root-unavailable'
@@ -165,8 +158,6 @@ class WorkspaceRootService {
 
     targetState.roots = [...sourceState.roots]
     targetState.activeRoot = sourceState.activeRoot
-    // 继承父会话的分支 worktree 受管根：子 Agent 应在同一 worktree 内执行，且保持 project 分类。
-    targetState.branchManagedRoot = sourceState.branchManagedRoot
     targetState.executionRootOverride = null
     targetState.sandboxRootOverride = options.sandboxRootOverride?.trim()
       ? resolve(options.sandboxRootOverride)
@@ -182,9 +173,8 @@ class WorkspaceRootService {
     this.notifyWorkspaceRootsChanged()
 
     if (options.activeRootOverride?.trim()) {
-      // 显式 override：作为项目根加入 roots，并清掉继承来的受管根，避免 branchManagedRoot 盖过 override。
+      // 显式 override：作为项目根加入 roots。
       const activeRootOverride = resolve(options.activeRootOverride)
-      targetState.branchManagedRoot = null
       targetState.roots = this.mergeRoots(targetState.roots, activeRootOverride)
       targetState.activeRoot = activeRootOverride
     }
@@ -280,10 +270,7 @@ class WorkspaceRootService {
     if (!state?.activeRoot) return null
 
     const activeRoot = resolve(state.activeRoot)
-    // 分支 worktree 受管根不进 roots 列表，但同样是有效的活动项目根（需被 FS watcher 监听）。
-    const isBranchManaged =
-      isPresent(state.branchManagedRoot) && resolve(state.branchManagedRoot) === activeRoot
-    if (!isBranchManaged && !state.roots.some((rootPath) => resolve(rootPath) === activeRoot)) return null
+    if (!state.roots.some((rootPath) => resolve(rootPath) === activeRoot)) return null
 
     return existsSync(activeRoot) ? activeRoot : null
   }
@@ -465,34 +452,10 @@ class WorkspaceRootService {
     return roots
   }
 
-  /**
-   * 切换会话分支 worktree 活动根：授权读写但不写入用户 `roots` 列表，避免 worktree 路径永久残留。
-   */
-  public setBranchManagedActiveRoot(sessionId: string, path: string): WorkspaceRootEntry[] {
-    const state = this.ensureSessionState(sessionId)
-    const resolvedPath = resolve(path)
-    if (
-      isPresent(state.branchManagedRoot) &&
-      resolve(state.branchManagedRoot) !== resolvedPath
-    ) {
-      this.revokeManagedRootAuthorization(state, resolve(state.branchManagedRoot))
-    }
-    state.branchManagedRoot = resolvedPath
-    state.activeRoot = resolvedPath
-    state.browserSiteContext = null
-    const roots = this.listRoots(sessionId)
-    this.notifyWorkspaceRootsChanged()
-    return roots
-  }
-
   /** 选择 active root；未在 roots 中的路径会被校验后加入 roots。 */
   public setActiveRoot(sessionId: string, path: string): WorkspaceRootEntry[] {
     const state = this.ensureSessionState(sessionId)
     const resolvedPath = resolve(path)
-    if (isPresent(state.branchManagedRoot)) {
-      this.revokeManagedRootAuthorization(state, resolve(state.branchManagedRoot))
-      state.branchManagedRoot = null
-    }
     this.assertRootPathIsSelectable(state, resolvedPath)
     state.roots = this.mergeRoots(state.roots, resolvedPath)
     state.activeRoot = resolvedPath
@@ -505,10 +468,6 @@ class WorkspaceRootService {
   /** 切回系统工作区：系统工作区是隐藏 shared space，不进入公开 roots 列表。 */
   public setSystemWorkspaceActive(sessionId: string): WorkspaceRootEntry[] {
     const state = this.ensureSessionState(sessionId)
-    if (isPresent(state.branchManagedRoot)) {
-      this.revokeManagedRootAuthorization(state, resolve(state.branchManagedRoot))
-    }
-    state.branchManagedRoot = null
     state.activeRoot = null
     state.browserSiteContext = null
     const roots = this.listRoots(sessionId)
@@ -569,7 +528,6 @@ class WorkspaceRootService {
       systemWorkspaceRoot: storagePathService.getSessionWorkspaceDir(sessionId),
       roots: [],
       activeRoot: null,
-      branchManagedRoot: null,
       executionRootOverride: null,
       sandboxRootOverride: null,
       browserSiteContext: null,
@@ -588,21 +546,12 @@ class WorkspaceRootService {
       systemWorkspaceRoot: null,
       roots: [],
       activeRoot: null,
-      branchManagedRoot: null,
       executionRootOverride: null,
       sandboxRootOverride: null,
       browserSiteContext: null,
       switchAuthorizedRoots: [],
       mutationAuthorizedRoots: [],
     }
-  }
-
-  /** 撤销某受管 worktree 根的显式切换/写入授权（分支删除或切走时使用）。 */
-  private revokeManagedRootAuthorization(
-    state: WorkspaceSessionState,
-    managedPath: string
-  ): void {
-    this.revokeWorkspaceAuthorizationScope(state, managedPath)
   }
 
   /**
@@ -612,7 +561,6 @@ class WorkspaceRootService {
   private listProjectWorkspaceAuthorizationRoots(state: WorkspaceSessionState): string[] {
     return [
       ...state.roots,
-      state.branchManagedRoot,
       state.executionRootOverride,
       state.sandboxRootOverride,
     ]
@@ -718,11 +666,6 @@ class WorkspaceRootService {
     if (state.roots.some((rootPath) => this.isSameOrChild(rootPath, resolvedPath))) return 'project'
 
     if (
-      state.branchManagedRoot &&
-      this.isSameOrChild(state.branchManagedRoot, resolvedPath)
-    ) return 'project'
-
-    if (
       state.systemWorkspaceRoot &&
       this.isSameOrChild(state.systemWorkspaceRoot, resolvedPath)
     ) return 'system'
@@ -740,13 +683,6 @@ class WorkspaceRootService {
   }
 
   private resolveActiveWorkspaceRoot(state: WorkspaceSessionState): WorkspaceResolvedRoot {
-    if (state.branchManagedRoot) return this.createResolvedRoot(
-        state,
-        state.branchManagedRoot,
-        'branch-managed-root',
-        'branch-managed-root-selected'
-      )
-
     if (state.activeRoot) return this.createResolvedRoot(
         state,
         state.activeRoot,

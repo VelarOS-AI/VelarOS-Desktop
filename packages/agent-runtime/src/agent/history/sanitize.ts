@@ -702,7 +702,7 @@ function buildStaleWorkspaceReadReplacement(
     path,
     obsoleteRevision,
     currentRevision,
-    hint: '请重新读取该路径（带 range.maxBytes/maxChars 等上界）；随后若调用 velaros_workspace_prepare_edit，必须以最新读返回的正文与 snapshot.revision 为依据。仅靠对话里 stale:true 占位无法生成文本补丁。',
+    hint: '请重新读取该路径（带 range.maxBytes/maxChars 等上界）；随后若调用 ws_prepare_edit，必须以最新读返回的正文与 snapshot.revision 为依据。仅靠对话里 stale:true 占位无法生成文本补丁。',
   }
 }
 
@@ -716,7 +716,7 @@ function buildExternalFilesystemStaleReplacement(
     path,
     obsoleteRevision,
     currentRevision: 'external-filesystem-change',
-    hint: '请重新读取该路径（带 range.maxBytes/maxChars 等上界）；随后若调用 velaros_workspace_prepare_edit，必须以最新读返回的正文与 snapshot.revision 为依据。仅靠对话里 stale:true 占位无法生成文本补丁。',
+    hint: '请重新读取该路径（带 range.maxBytes/maxChars 等上界）；随后若调用 ws_prepare_edit，必须以最新读返回的正文与 snapshot.revision 为依据。仅靠对话里 stale:true 占位无法生成文本补丁。',
   }
 }
 

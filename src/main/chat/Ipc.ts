@@ -17,8 +17,6 @@
  */
 import { BrowserWindow } from 'electron'
 
-import { IpcChannel } from '@velaros/ipc'
-
 import type {
   ChatAbortRequest,
   ChatActiveContextRequest,
@@ -38,13 +36,14 @@ import type {
   ChatSessionWorkspacePayloadSnapshot,
   ChatStreamSnapshotRequest,
   ChatTranslateThinkingRequest,
-  ExecutionHasPendingInteractionRequest,
   ExecutionAbortSubAgentWorkerRequest,
-  ExecutionRelaySubAgentGuidanceRequest,
+  ExecutionHasPendingInteractionRequest,
   ExecutionProvideGuidanceRequest,
   ExecutionProvideInputRequest,
+  ExecutionRelaySubAgentGuidanceRequest,
   ExecutionResolveConfirmationRequest,
 } from '@velaros/core/types'
+import { IpcChannel } from '@velaros/ipc'
 
 import { IpcEndpoint } from '../ipc/Base'
 

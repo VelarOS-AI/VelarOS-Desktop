@@ -94,7 +94,7 @@ class BrowserTargetHighlightScriptBuilder {
     }
 
     return this.buildHighlightScript({
-      selector: selectors.first ?? null,
+      selector: selectors[0] ?? null,
       label: label ?? target.text ?? target.name ?? 'Agent target',
     })
   }

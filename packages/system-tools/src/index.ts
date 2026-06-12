@@ -1,4 +1,6 @@
-export { systemTools } from './Collection'
+export { systemExtensionTools, systemTools } from './Collection'
+export { createLocalSystemKernel } from './kernel/LocalSystemKernel'
+export { systemPrimitiveTools } from './Primitive.tool'
 export type {
   SystemToolContext,
   ToolContext,

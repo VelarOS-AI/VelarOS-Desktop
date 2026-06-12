@@ -7,13 +7,14 @@ import type {
   WorkbenchLanguageServiceFileEdit,
   WorkbenchReadFileResult,
 } from '@velaros/core/types'
+
 import { useLatest, useMemoizedFn, useMonotonicAsyncRequest, useTimerScope } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { useWorkspaceFilesChangedRefresh } from '@hooks/workspace/useWorkspaceFilesChangedRefresh'
 import { useWorkbenchEditorAutosave } from '@/features/workbench/hooks/useWorkbenchEditorAutosave'
+import { applyWorkbenchLanguageServiceEditsToContent } from '@/features/workbench/models/editor/workbenchCodeMirrorLanguageService'
 import type { WorkbenchOpenFileSnapshot } from '@/features/workbench/models/project/workbenchProjectContextIndex'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
-import { applyWorkbenchLanguageServiceEditsToContent } from '@/features/workbench/models/editor/workbenchCodeMirrorLanguageService'
 import { fileLanguage, isSameOrChildPath } from '@/features/workbench/models/shared/workbenchUtils'
 import type {
   WorkbenchOpenEditorExternalChange,

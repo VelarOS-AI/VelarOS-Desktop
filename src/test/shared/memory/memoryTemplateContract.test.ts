@@ -10,6 +10,7 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import { MemoryKinds } from '@velaros/core/constants/storage'
 import {
   buildMemoryTemplateMetadata,
   MemoryTemplateCategories,
@@ -18,8 +19,6 @@ import {
   normalizeMemoryTemplateConfidence,
   normalizeMemoryTemplateEvidence,
 } from '@velaros/core/memory/memoryTemplateContract'
-
-import { MemoryKinds } from '@velaros/core/constants/storage'
 
 test('buildMemoryTemplateMetadata infers qa template fields and evidence', () => {
   const metadata = buildMemoryTemplateMetadata({

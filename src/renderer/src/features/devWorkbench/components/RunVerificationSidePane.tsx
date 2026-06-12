@@ -1,13 +1,14 @@
+import { type ReactElement } from 'react'
+import { ArrowsClockwiseIcon, CheckCircleIcon, XCircleIcon, XIcon } from '@phosphor-icons/react'
+
+import type { DevWorkbenchEventRecord, DevWorkbenchRunRecord } from '@velaros/core/types'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Inline } from '@velaros/ui/primitives/layout/Inline'
-import { type ReactElement } from 'react'
-import { ArrowsClockwiseIcon, CheckCircleIcon, XCircleIcon, XIcon } from '@phosphor-icons/react'
-import { StyleUtils } from '@utils/style/style.utils'
 
-import type { DevWorkbenchEventRecord, DevWorkbenchRunRecord } from '@velaros/core/types'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { StyleUtils } from '@utils/style/style.utils'
 
 import styles from '@/styles/features/devWorkbench/DevWorkbenchPage.module.css'
 

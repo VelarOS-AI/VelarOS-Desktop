@@ -96,6 +96,47 @@ test('runSoloFinishingGate continues when verification needs a follow-up', async
   assert.deepEqual(emitted, [{ kind: 'turn-end', turn: 4 }])
 })
 
+test('runSoloFinishingGate keeps goal mode running until the goal reaches a terminal state', async () => {
+  const history: ModelMessage[] = [user('目标模式完整实现')]
+  const emitted: unknown[] = []
+  const { log, logs } = logSink()
+  let recordedAttempts = 0
+
+  const result = await runSoloFinishingGate({
+    turn: 7,
+    history,
+    autoVerificationMode: 'off',
+    toolContext: {},
+    events: { emitRuntime: (payload) => emitted.push(payload) },
+    abortSignal: new AbortController().signal,
+    emitAbort: () => {
+      throw new Error('abort should not be emitted')
+    },
+    tickLoopReminders: async () => [],
+    runAutomaticVerification: async () => ({ followupMessage: null, result: null }),
+    goalMode: true,
+    inspectGoalState: async () => ({
+      exists: true,
+      terminal: false,
+      status: 'active',
+      objective: '完整实现目标模式',
+      blockedAuditTurns: 1,
+    }),
+    recordGoalCompletionAttempt: async () => {
+      recordedAttempts += 1
+    },
+    log,
+  })
+
+  assert.deepEqual(result, { status: 'continue', reason: 'goal-status-required' })
+  assert.equal(recordedAttempts, 1)
+  assert.equal(history.at(-1)?.role, 'system')
+  assert.match(String(history.at(-1)?.content), /update_goal/)
+  assert.match(String(history.at(-1)?.content), /complete|blocked/)
+  assert.deepEqual(emitted, [{ kind: 'turn-end', turn: 7 }])
+  assert.equal(logs.at(-1)?.message, 'turn continued by goal status gate')
+})
+
 test('runSoloFinishingGate rechecks abort before completing', async () => {
   const history: ModelMessage[] = [user('继续')]
   const emitted: unknown[] = []

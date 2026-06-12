@@ -3,8 +3,6 @@
  */
 import { BrowserWindow } from 'electron'
 
-import { IpcChannel, type IpcEventChannel, type IpcEventPayload } from '@velaros/ipc'
-
 import type {
   ChatDevSessionUpsertEvent,
   DevWorkbenchAbortRunRequest,
@@ -20,6 +18,7 @@ import type {
   DevWorkbenchSnapshotRequest,
   DevWorkbenchUpdateRunRequest,
 } from '@velaros/core/types'
+import { IpcChannel, type IpcEventChannel, type IpcEventPayload } from '@velaros/ipc'
 
 import { IpcEndpoint } from '../../ipc/Base'
 import { typedIpc } from '../../ipc/TypedIpc'

@@ -27,6 +27,7 @@ import type { SystemService } from '../system/service/SystemService'
 import type { ToolService } from '../tools/Service'
 import type {
   WorkspaceAgentSignalsCoordinator,
+  WorkspaceCollaborationCoordinator,
   WorkspaceDomainService,
   WorkspaceKernelRegistry,
   WorkspaceRootService,
@@ -69,6 +70,7 @@ interface WorkspaceRuntime {
   workspaceDomainService: WorkspaceDomainService
   workspaceKernelRegistry: WorkspaceKernelRegistry
   workspaceAgentSignals: WorkspaceAgentSignalsCoordinator
+  workspaceCollaborationCoordinator: WorkspaceCollaborationCoordinator
   workspaceSandboxService: WorkspaceSandboxService
   workspaceWritebackCoordinator: WorkspaceWritebackCoordinator
 }

@@ -1,6 +1,5 @@
-import { TimerScope } from '@velaros/core/utils/TimerScope'
-
 import { AppError } from '@velaros/core/error'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
 
 import { Singleton } from './Singleton'
 

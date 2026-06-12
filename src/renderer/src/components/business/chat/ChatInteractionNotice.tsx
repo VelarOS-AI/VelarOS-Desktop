@@ -1,12 +1,12 @@
-import { Inline } from '@velaros/ui/primitives/layout/Inline'
 import { type ReactElement, type ReactNode } from 'react'
 
-import { StyleUtils } from '@utils/style/style.utils'
+import { Inline } from '@velaros/ui/primitives/layout/Inline'
 
 import {
   type ChatNoticeTone,
   renderChatNoticeToneIcon,
 } from '@components/business/chat/chatNoticePresentation'
+import { StyleUtils } from '@utils/style/style.utils'
 
 import styles from '@/styles/components/business/chat/ChatInteractionNotice.module.css'
 

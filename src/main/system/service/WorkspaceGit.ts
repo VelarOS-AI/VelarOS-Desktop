@@ -1,5 +1,9 @@
-import { existsSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
 
+import {
+  isProjectWorkspaceRootSource,
+  WorkspaceRootSource,
+} from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import type {
   AppLocale,
@@ -13,6 +17,7 @@ import type {
   SystemWorkspaceGitDiffResult,
   SystemWorkspaceGitFileActionRequest,
   SystemWorkspaceGitFileActionResult,
+  SystemWorkspaceGitLineStatsSnapshot,
   SystemWorkspaceGitLogRequest,
   SystemWorkspaceGitLogResult,
   SystemWorkspaceGitSummariesResult,
@@ -22,12 +27,13 @@ import type {
   WorkspaceGitRemoteActionOptions,
   WorkspaceRootEntry,
 } from '@velaros/core/types'
-import {
-  isProjectWorkspaceRootSource,
-  WorkspaceRootSource,
-} from '@velaros/core/constants/workspaceSpaces'
 
 import type { ConfigService } from '../../config/Service'
+import { storagePathExistsSync } from '../../storage/core/FileSystem'
+import type {
+  CollaborationResourceKind,
+  WorkspaceCollaborationCoordinator,
+} from '../../workspace/collaboration'
 import { type WorkspaceDomainService, type WorkspaceRootService } from '../../workspace/domain'
 import { type SystemDomainService } from '../domain/Service'
 
@@ -52,7 +58,8 @@ class WorkspaceGitService {
     private readonly systemDomainService: SystemDomainService,
     private readonly workspaceRootService: WorkspaceRootService,
     private readonly workspaceDomainService: WorkspaceDomainService,
-    private readonly configService: ConfigService
+    private readonly configService: ConfigService,
+    private readonly workspaceCollaborationCoordinator?: WorkspaceCollaborationCoordinator
   ) {
     this.branchService = new GitBranchService(
       workspaceRootService,
@@ -97,6 +104,53 @@ class WorkspaceGitService {
       : null
 
     return { summaries, activeSummary }
+  }
+
+  /**
+   * 轻量 Git 行数统计：只跑 lineStats + 当前分支名，供 Workbench 顶栏 +/- 使用。
+   */
+  public async getWorkspaceGitLineStats(sessionId: string): Promise<SystemWorkspaceGitLineStatsSnapshot> {
+    const overview = this.systemDomainService.getOverview(sessionId)
+    const activeRoot = this.getActiveExistingProjectWorkspaceRoot(overview)
+    const emptyLineStats = { additions: 0, deletions: 0, changedFiles: 0, binaryFiles: 0 }
+
+    if (!activeRoot) return {
+        rootPath: overview.activeWorkspaceRoot,
+        repository: false,
+        checkedAt: Date.now(),
+        lineStats: emptyLineStats,
+        branch: null,
+      }
+
+    try {
+      const { lineStats, branch } = await this.workspaceRootService.runWithRootOverride(
+        sessionId,
+        activeRoot.path,
+        async () => ({
+          lineStats: await this.workspaceDomainService.getGitLineStats(),
+          branch: await this.workspaceDomainService.getGitCurrentBranch(),
+        }),
+      )
+
+      return {
+        rootPath: activeRoot.path,
+        repository: true,
+        checkedAt: Date.now(),
+        lineStats,
+        branch,
+      }
+    } catch (error) {
+      const appError = AppError.from(error)
+      if (appError.code === 'VALIDATION') return {
+          rootPath: activeRoot.path,
+          repository: false,
+          checkedAt: Date.now(),
+          lineStats: emptyLineStats,
+          branch: null,
+        }
+
+      throw error
+    }
   }
 
   /**
@@ -283,8 +337,15 @@ class WorkspaceGitService {
     const activeRoot = this.getActiveProjectWorkspaceRoot(sessionId, '当前没有可提交的 Git 工作区。')
     const commitMessage =
       message?.trim() || (await this.commitMessageGenerator.generate(sessionId, locale, paths))
-    const commit = await this.workspaceRootService.runWithSessionContext(sessionId, () =>
-      this.workspaceDomainService.commitAllGitChanges(commitMessage || undefined, paths)
+    const commit = await this.runGitMutation(
+      activeRoot.path,
+      sessionId,
+      'git-index',
+      'git commit',
+      () => this.workspaceRootService.runWithSessionContext(sessionId, () =>
+        this.workspaceDomainService.commitAllGitChanges(commitMessage || undefined, paths)
+      ),
+      paths
     )
 
     return {
@@ -322,9 +383,16 @@ class WorkspaceGitService {
       '当前没有可执行文件操作的 Git 工作区。'
     )
 
-    const fileAction = await this.workspaceRootService.runWithSessionContext(
+    const fileAction = await this.runGitMutation(
+      activeRoot.path,
       request.sessionId,
-      () => this.workspaceDomainService.performGitFileAction(request.path, request.action)
+      'git-index',
+      `git ${request.action} ${request.path}`,
+      () => this.workspaceRootService.runWithSessionContext(
+        request.sessionId,
+        () => this.workspaceDomainService.performGitFileAction(request.path, request.action)
+      ),
+      [request.path]
     )
 
     return {
@@ -345,12 +413,18 @@ class WorkspaceGitService {
       sessionId,
       '当前没有可切换分支的 Git 工作区。'
     )
-    return this.branchService.switchWorkspaceGitBranch(
-      activeRoot,
+    return this.runGitMutation(
+      activeRoot.path,
       sessionId,
-      branch,
-      createBranch,
-      locale
+      'git-head',
+      createBranch ? `git switch -c ${branch}` : `git switch ${branch}`,
+      () => this.branchService.switchWorkspaceGitBranch(
+        activeRoot,
+        sessionId,
+        branch,
+        createBranch,
+        locale
+      )
     )
   }
 
@@ -363,7 +437,13 @@ class WorkspaceGitService {
       sessionId,
       '当前没有可创建分支的 Git 工作区。'
     )
-    return this.branchService.createWorkspaceGitBranch(activeRoot, sessionId, branch)
+    return this.runGitMutation(
+      activeRoot.path,
+      sessionId,
+      'git-head',
+      `git branch ${branch}`,
+      () => this.branchService.createWorkspaceGitBranch(activeRoot, sessionId, branch)
+    )
   }
 
   /** 执行远程相关 Git 操作，例如 update/pull 或 upload/push。 */
@@ -378,16 +458,22 @@ class WorkspaceGitService {
     )
 
     const remoteOptions = this.resolveRemoteActionOptions(options)
-    const result = await this.workspaceRootService.runWithSessionContext(sessionId, () => {
-      switch (action) {
-        case 'update':
-          return this.workspaceDomainService.updateCurrentGitBranch(remoteOptions)
-        case 'upload':
-          return this.workspaceDomainService.uploadCurrentGitBranch(remoteOptions)
-        default:
-          throw new AppError('VALIDATION', '不支持的 Git 操作。')
-      }
-    })
+    const result = await this.runGitMutation(
+      activeRoot.path,
+      sessionId,
+      'git-head',
+      `git ${action}`,
+      () => this.workspaceRootService.runWithSessionContext(sessionId, () => {
+        switch (action) {
+          case 'update':
+            return this.workspaceDomainService.updateCurrentGitBranch(remoteOptions)
+          case 'upload':
+            return this.workspaceDomainService.uploadCurrentGitBranch(remoteOptions)
+          default:
+            throw new AppError('VALIDATION', '不支持的 Git 操作。')
+        }
+      })
+    )
 
     return {
       rootPath: activeRoot.path,
@@ -427,7 +513,7 @@ class WorkspaceGitService {
   }
 
   private createActiveProjectRootEntry(path: Nullable<string>): Nullable<WorkspaceRootEntry> {
-    if (!path || !existsSync(path)) return null
+    if (!path || !storagePathExistsSync(path)) return null
 
     return {
       path,
@@ -435,6 +521,41 @@ class WorkspaceGitService {
       exists: true,
       removable: false,
       source: WorkspaceRootSource.Project,
+    }
+  }
+
+  private async runGitMutation<T>(
+    rootPath: string,
+    sessionId: string,
+    resourceKind: CollaborationResourceKind,
+    operation: string,
+    action: () => Promise<T>,
+    paths?: readonly string[]
+  ): Promise<T> {
+    if (!this.workspaceCollaborationCoordinator) return action()
+
+    const actor = this.workspaceCollaborationCoordinator.registerActor({
+      actorId: `git-ui:${sessionId}:${randomUUID()}`,
+      kind: 'git-ui',
+      rootPath,
+      sessionId,
+      status: 'mutating',
+      summary: operation,
+    })
+
+    try {
+      return await this.workspaceCollaborationCoordinator.withLease(
+        {
+          actorId: actor.actorId,
+          rootPath,
+          resourceKind,
+          operation,
+          paths,
+        },
+        action
+      )
+    } finally {
+      actor.complete()
     }
   }
 }
