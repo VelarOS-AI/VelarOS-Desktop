@@ -110,3 +110,24 @@
 | 7 | F WaitForObservation/XML 表单 | XML 已删；等待工具已拆为 schema/runner/分类 observer | 已落地 |
 | 8 | G segments 拆分 + 预算测试 | 预算测试 + feature 模块拆分已落地 | 已落地 |
 | 9 | H 原则固化 + 新增评审闸 | 文档 + 模板 | 已落地 |
+
+---
+
+## 复核结论（2026-06-12，独立验证）
+
+A~H 全部经代码逐项核实属实：Planner 3 阶段（AgentRunPlanner/CapabilityRunPlanner/RuntimeRunPlanner）、`recall_context` 单工具、`search_memories` mode 参数、`ToolExposureProfileId` 零残留、`planMode` 删除、XML 表单删除、segments 拆分 feature 模块、design-principles + PR 模板就位。全量测试 **2253/2253 通过**，typecheck 干净。
+
+两条诚实备注：
+1. **F 项是"拆分"不是"瘦身"**：WaitForObservation 由 691 行单文件变为 9 个文件共 **786 行**（总量反增 95 行）。满足"无超重单件"的字面要求，但"这个工具是否值得这么多机器"的原始疑问未被回答 —— 建议后续观察其实际调用率再决定去留。
+2. A 项的旧 plan/directive 工具按计划保留为兼容层（已退出默认注册面与常驻集，resident 中已由 goal 工具接替）。
+
+---
+
+## Chat Shell M5/M6 交叉复核（2026-06-12）
+
+本轮在 `main` 上重新核对聊天壳剩余项，结论是上一版"只剩 M5/M6 且 M5/M6 未做"的派工依据已经滞后；当前代码已包含 M5/M6 主体实现，未发现需要再补建设侧代码的缺口。
+
+- **M5 历史控制分级已落地**：`resolveHistoryControlCapabilities` 以 `space` 解析能力，system 保留分支树，project/browser 只走 checkpoint/timeline；`canMutateSessionBranches` 禁止 project/browser 分支增删改；`rewindToMessage` 通过 `rewindSessionBeforeMessage` 截断对话，并在 project 空间优先 restore workspace checkpoint，browser 仅回退对话。
+- **M6 两级权限与参数瘦身已落地**：`ToolContext` 使用 `approvalRisk: low|high`，低风险自动放行，未分类/high/manual 走确认卡；`riskScope` / `confirmedRiskScopes` 提供本会话同类记住，manual 不复用记忆；renderer 发送路径不再携带 permission/webSearch/autoMemory/workspaceSandbox/runProfile，后端 resolver 默认 auto profile、auto memory 和 workspace sandbox。
+- **设置入口偏差已明确为产品决策**：低频会话项不新建 `SessionSettingsSheet`，由默认自动策略和全局 Settings 逃生门承接；这不是当前 M5/M6 未完成项。
+- **验证**：本轮未做浏览器截图比对；已重跑 M5/M6 聚焦测试 190/190 通过：`ChatBranchControl.pure`、`chatSessionRewind`、`chatExecutionRewindEffects`、`ChatTitlePresentation`、`AppRenderCostBoundary`、`chatStartupImportBoundary`、`AgentContextHelper`、`SubAgentDispatcher`、`resolveChatSendRequest`、`ChatRunPlan`、`ChatExecutionCoordinator`、`composerSessionParameterSlimming`、`composerPermissionModeRemoval`、`chatPageComposerControl`、`chatSessionKind`、`ToolInputBounds`。
