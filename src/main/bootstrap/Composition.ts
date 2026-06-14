@@ -68,7 +68,7 @@ class MainComposition {
     const toolRegistry = new ToolRegistry()
     const toolBootstrap = new ToolBootstrap(toolRegistry, [new BuiltinProvider()])
     // runtime 工厂按领域拆分，便于阅读每个子系统的存储和领域服务组合。
-    const workspaceRuntime = createWorkspaceRuntime()
+    const workspaceRuntime = createWorkspaceRuntime(configStore)
     const systemRuntime = createSystemRuntime(workspaceRuntime, configStore, this.desktopActions)
     const devWorkbenchRuntime = createDevWorkbenchRuntime()
     const memoryRuntime = createMemoryRuntime(configStore, httpClient)

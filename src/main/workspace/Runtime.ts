@@ -5,6 +5,7 @@ import { IpcChannel } from '@velaros/ipc'
 
 import type { WorkspaceRuntime } from '../bootstrap/RuntimeTypes'
 import { codeIntelligenceService } from '../codeIntelligence/Runtime'
+import type { ConfigStore } from '../config/Store'
 import { typedIpc } from '../ipc/TypedIpc'
 import { storagePathService } from '../storage/core/PathService'
 
@@ -52,8 +53,10 @@ function emitWorkspaceFilesChanged(event: SystemWorkspaceFilesChangedEvent): voi
  *
  * 工作区领域服务是暴露内核、版本控制和命令能力的轻量门面。
  */
-function createWorkspaceRuntime(): WorkspaceRuntime {
-  const workspaceRootService = new WorkspaceRootService()
+function createWorkspaceRuntime(configStore?: ConfigStore): WorkspaceRuntime {
+  const workspaceRootService = new WorkspaceRootService({
+    getBrowserSearchEngine: () => configStore?.store.system.browser.searchEngine ?? 'google',
+  })
   const workspaceCollaborationCoordinator = new WorkspaceCollaborationCoordinator()
   const workspacePaths = new WorkspacePaths(workspaceRootService)
   const commandHelper = new CommandHelper()

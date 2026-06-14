@@ -14,6 +14,7 @@ import {
   CompactionSummaryMarker,
   contextPipelineFactory,
 } from '@velaros/agent-runtime'
+import { DefaultSystemConfig } from '@velaros/core/constants/config'
 import type {
   ChatContextEvidenceRecord,
   ChatSendRequest,
@@ -106,6 +107,7 @@ function createUserMessage(text: string): SerializedMessage {
 
 function createSystemConfig(thinkingDepth: 'fast' | 'balanced' | 'deep' = 'balanced') {
   return {
+    ...DefaultSystemConfig,
     thinkingDepth,
   }
 }
@@ -759,7 +761,7 @@ test('ChatExecutionCoordinator ignores stale context view when covered boundary 
   assert.equal(soloParams.messages[1]?.content, 'new user')
 })
 
-test('ChatExecutionCoordinator routes orchestrator requests into SoloExecutionService', async () => {
+test('ChatExecutionCoordinator uses request orchestration mode and request run profile', async () => {
   setTestLogger()
   const captured: { soloParams?: SoloRunParams } = {}
   const coordinator = createCoordinator({
@@ -779,8 +781,8 @@ test('ChatExecutionCoordinator routes orchestrator requests into SoloExecutionSe
   } as any)
 
   assert.equal(captured.soloParams?.sourceSessionId, 'session-solo-coordinator')
-  assert.equal(captured.soloParams?.config.runProfile, 'auto')
-  assert.equal(captured.soloParams?.config.thinkingDepth, 'fast')
+  assert.equal(captured.soloParams?.config.runProfile, 'balanced')
+  assert.equal(captured.soloParams?.config.thinkingDepth, 'balanced')
   assert.equal(captured.soloParams?.config.autoMemoryEnabled, true)
   assert.equal(captured.soloParams?.config.orchestratorMode, 'on')
 })
@@ -847,8 +849,8 @@ test('ChatExecutionCoordinator uses unified execution with system run strategy',
     orchestratorMode: 'on',
   } as any)
 
-  assert.equal(captured.soloParams?.config.runProfile, 'auto')
-  assert.equal(captured.soloParams?.config.thinkingDepth, 'fast')
+  assert.equal(captured.soloParams?.config.runProfile, 'expanded')
+  assert.equal(captured.soloParams?.config.thinkingDepth, 'deep')
   assert.equal(captured.soloParams?.config.orchestratorMode, 'on')
 })
 
@@ -906,7 +908,7 @@ test('ChatExecutionCoordinator derives expanded defaults for auto profile on 1M 
   assert.equal(captured.soloParams?.config.runProfile, 'auto')
   assert.equal(captured.soloParams?.config.thinkingDepth, 'deep')
   assert.equal(captured.soloParams?.config.toolSurfaceProfile, 'expert')
-  assert.equal(captured.soloParams?.config.orchestratorMode, 'on')
+  assert.equal(captured.soloParams?.config.orchestratorMode, 'off')
 })
 
 test('ChatExecutionCoordinator ignores invalid legacy thinkingDepth on send requests', async () => {

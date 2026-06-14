@@ -182,7 +182,7 @@ const workbenchFoldGutter = foldGutter({
     const span = document.createElement('span')
     span.textContent = open ? '▾' : '▸'
     span.style.cssText =
-      'display:inline-flex;align-items:center;justify-content:center;width:100%;font-weight:800;font-size:16px;line-height:18px;color:#64748b'
+      'display:inline-flex;align-items:center;justify-content:center;width:100%;font-weight:800;font-size:13px;line-height:18px;color:#64748b'
     return span
   },
 })
@@ -234,8 +234,8 @@ const workbenchEditorChromeTheme = EditorView.theme(
       borderLeftColor: 'var(--workbench-editor-caret)',
     },
     '.cm-foldGutter .cm-gutterElement': {
-      width: '18px',
-      minWidth: '18px',
+      width: '14px',
+      minWidth: '14px',
     },
     '.cm-tooltip': {
       backgroundColor: 'var(--workbench-editor-tooltip-bg, #ffffff)',
@@ -731,15 +731,6 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       () => getWorkbenchCodeMirrorAutocompleteTheme(workbenchTheme),
       [workbenchTheme]
     )
-    const languageServiceContext = useMemo(
-      () => ({
-        projectRoot,
-        path,
-        language,
-        openTabs,
-      }),
-      [language, openTabs, path, projectRoot]
-    )
     const [contextMenu, setContextMenu] = useState<Nullable<EditorContextMenuState>>(null)
 
     const getDefinitionTarget = (
@@ -761,8 +752,15 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       return getIdentifierAt(view.state, view.state.selection.main.head)
     }
 
-    const languageServiceExtensions = useMemo(
-      () => [
+    const languageServiceExtensions = useMemo(() => {
+      const languageServiceContext = {
+        projectRoot,
+        path,
+        language,
+        openTabs,
+      }
+
+      return [
         createWorkbenchLanguageServiceHoverTooltip(languageServiceContext, (view, position) => {
           const diagnosticRange = collectDiagnosticsAtPosition(view, position)
           const word = getIdentifierAt(view.state, position)
@@ -791,9 +789,8 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
         }),
         createWorkbenchDocumentHighlightsExtension(languageServiceContext),
         createWorkbenchSignatureHelpExtension(languageServiceContext),
-      ],
-      [languageServiceContext]
-    )
+      ]
+    }, [language, openTabs, path, projectRoot])
 
     const openCompletionMenu = (): void => {
       const view = viewRef.current
@@ -868,20 +865,20 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
             position: positionLineColumnFromState(view.state, identifier.from),
             newName: nextName,
           })
-          if (result.ok && result.data.changes.length > 0) {
+          if (result.ok && !result.data.changes.isEmpty) {
             const currentFileChange = pathRef.current
               ? result.data.changes.find((change) => change.path === pathRef.current)
               : null
             const currentFileEdits = currentFileChange?.edits ?? []
             const otherFileChanges = result.data.changes.filter(
-              (change) => change.path !== pathRef.current && change.edits.length > 0
+              (change) => change.path !== pathRef.current && !change.edits.isEmpty
             )
 
-            if (otherFileChanges.length > 0) {
+            if (!otherFileChanges.isEmpty) {
               callbacksRef.current.onApplyLanguageServiceFileChanges?.(otherFileChanges)
             }
 
-            if (currentFileEdits.length > 0) {
+            if (!currentFileEdits.isEmpty) {
               const changes = currentFileEdits
                 .map((edit) => languageServiceEditToCodeMirrorChange(view.state, edit))
                 .sort((a, b) => b.from - a.from)
@@ -894,7 +891,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
               return
             }
 
-            if (otherFileChanges.length > 0) {
+            if (!otherFileChanges.isEmpty) {
               setContextMenu(null)
               view.focus()
               return
@@ -951,14 +948,19 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
 
       const references = await findWorkbenchLanguageServiceReferences({
         view,
-        context: languageServiceContext,
+        context: {
+          projectRoot,
+          path,
+          language,
+          openTabs,
+        },
         position: identifier.from,
       })
       const currentFileReferences = references.filter(
         (location) => location.path === pathRef.current && location.range
       )
 
-      if (currentFileReferences.length > 0) {
+      if (!currentFileReferences.isEmpty) {
         const content = view.state.doc.toString()
         const ranges = currentFileReferences
           .map((location) =>
@@ -1042,7 +1044,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
               ? result.data.changes.find((change) => change.path === pathRef.current)
               : null
 
-          if (currentFileChange && currentFileChange.edits.length > 0) {
+          if (currentFileChange && !currentFileChange.edits.isEmpty) {
             const nextContent = applyWorkbenchLanguageServiceEditsToContent(
               content,
               currentFileChange.edits
@@ -1346,7 +1348,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
           customKeymap,
           ...workbenchCodeMirrorBaseExtensions,
           tooltips({
-            parent: container ?? undefined,
+            parent: toOptional(container),
           }),
           syntaxThemeCompartment.of(getWorkbenchCodeMirrorTheme(workbenchTheme)),
           autocompleteThemeCompartment.of(autocompleteTheme),

@@ -6,6 +6,7 @@ import type {
   BrowserElementSelection,
   ChatPromptFeatureId,
   CodingOrchestratorMode,
+  RunProfileSelectionId,
 } from '@velaros/core/types'
 
 import type { ChatInputQueuedDraft } from '@components/chat/composer/chatInputTypes'
@@ -15,6 +16,7 @@ import { clampChatComposerInput } from '@utils/chat/chatComposerLimits'
 export interface QueuedComposerDraft extends ChatInputQueuedDraft {
   browserElementSelections: BrowserElementSelection[]
   orchestratorMode: CodingOrchestratorMode
+  runProfile: RunProfileSelectionId
   promptFeatures: ChatPromptFeatureId[]
   goalMode: boolean
   selectedSkillIds: string[]
@@ -29,6 +31,7 @@ interface EnqueueQueuedComposerDraftInput {
   files: readonly File[]
   browserElementSelections: readonly BrowserElementSelection[]
   orchestratorMode: CodingOrchestratorMode
+  runProfile: RunProfileSelectionId
   promptFeatures: ChatPromptFeatureId[]
   goalMode: boolean
   selectedSkillIds: readonly string[]

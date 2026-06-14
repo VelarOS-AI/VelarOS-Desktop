@@ -18,18 +18,18 @@ export default defineComponentLibraryEntry({
     domain: 'Brand',
     source: 'components/brand',
     usage:
-      'Product sail mark: StartupIntro in RootRuntime wraps default props inside appStartupSailScene; SidebarHeader uses tiny+steady inside the ghost brand Button when collapsed; EmptyState stacks large+steady above WorkspaceSessionControl.',
+      'Product sail mark: StartupIntro wraps a larger steady mark with sliding wind lines inside appStartupSailScene; SidebarHeader uses tiny+steady inside the ghost brand Button when collapsed; EmptyState stacks large+steady with sliding wind lines above WorkspaceSessionControl.',
     avoid:
-      'Do not stack multiple marks in one dense toolbar row; reserve tiny for rail chrome and large for startup, empty states, and roomy surfaces.',
+      'Do not stack multiple marks in one dense toolbar row; reserve tiny for rail chrome, splash for startup, and large for empty states and roomy surfaces.',
     recommendations: velarSailRecommendations,
     apiComponents: ['VelarSailMark'],
     api: [
       {
         name: 'VelarSailMark.size',
         description: 'Layout preset controlling artboard bounds and stroke scale.',
-        type: "'tiny' | 'small' | 'large'",
+        type: "'tiny' | 'small' | 'large' | 'splash'",
         defaultValue: "'large'",
-        recommended: "'tiny' in collapsed chrome, 'small' in empty states",
+        recommended: "'tiny' in collapsed chrome, 'large' in empty states, 'splash' on startup",
       },
       {
         name: 'VelarSailMark.motion',
@@ -43,6 +43,13 @@ export default defineComponentLibraryEntry({
         description: 'Toggles CSS/SVG motion; false pins the mark to the still frame.',
         type: 'boolean',
         defaultValue: 'true',
+      },
+      {
+        name: 'VelarSailMark.windLineMotion',
+        description: 'Controls whether decorative wind lines use the original fade animation or a steady slide.',
+        type: "'animated' | 'slide'",
+        defaultValue: "'animated'",
+        recommended: "'slide' for persistent splash and empty-state surfaces",
       },
       {
         name: 'VelarSailMark.decorative',

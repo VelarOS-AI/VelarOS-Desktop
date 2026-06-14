@@ -118,9 +118,41 @@ test('space switcher disables missing project and browser targets', () => {
     [
       [WorkspaceSpaceKind.System, true, true, 'System'],
       [WorkspaceSpaceKind.Project, false, true, 'Project'],
-      [WorkspaceSpaceKind.Browser, false, true, 'Browser'],
+      [WorkspaceSpaceKind.Browser, false, false, 'Browser'],
     ]
   )
+})
+
+test('space switcher can activate an empty browser workspace before a site exists', () => {
+  const items = resolveChatSpaceSwitcherItems({
+    t,
+    workspace: {
+      activeBrowserSiteContext: null,
+      activeRootEntry: null,
+      browserSiteUrls: [],
+      isBrowserStartPageActive: true,
+      isMutating: false,
+      isSystemWorkspaceActive: false,
+      workspaceRoots: [],
+    },
+  })
+
+  assert.deepEqual(
+    items.map((item) => [item.space, item.active, item.disabled, item.label, item.targetUrl ?? null]),
+    [
+      [WorkspaceSpaceKind.System, false, false, 'System', null],
+      [WorkspaceSpaceKind.Project, false, true, 'Project', null],
+      [WorkspaceSpaceKind.Browser, true, true, 'Browser', null],
+    ]
+  )
+})
+
+test('space switcher uses a monochrome browser workspace glyph', () => {
+  const source = readFileSync(ChatSpaceSwitcherSourcePath, 'utf8')
+
+  assert.doesNotMatch(source, /ChromeBrowserIcon/u)
+  assert.match(source, /GlobeIcon/u)
+  assert.match(source, /case WorkspaceSpaceKind\.Browser:[\s\S]*<GlobeIcon size=\{13\} weight="bold" \/>/u)
 })
 
 test('space switcher menu exposes all roots, browser sites, and add project action', () => {
@@ -180,6 +212,35 @@ test('space switcher menu exposes all roots, browser sites, and add project acti
   )
 })
 
+test('space switcher menu exposes the empty browser workspace action without saved sites', () => {
+  const actions = resolveChatSpaceSwitcherMenuActions({
+    t,
+    currentSession: {
+      id: 'session-new',
+      kind: 'chat',
+      projectRef: null,
+    },
+    sessions: [],
+    workspace: {
+      activeBrowserSiteContext: null,
+      activeRootEntry: null,
+      browserSiteUrls: [],
+      isBrowserStartPageActive: false,
+      isMutating: false,
+      isSystemWorkspaceActive: true,
+      workspaceRoots: [],
+    },
+  })
+
+  const browserAction = actions.find((action) => action.kind === 'browser-start')
+
+  assert.equal(browserAction?.space, WorkspaceSpaceKind.Browser)
+  assert.equal(browserAction?.label, 'Browser')
+  assert.equal(browserAction?.active, false)
+  assert.equal(browserAction?.disabled, false)
+  assert.equal(browserAction?.targetUrl, undefined)
+})
+
 test('unbound sessions bind the selected project instead of navigating away', () => {
   const actions = resolveChatSpaceSwitcherMenuActions({
     t,
@@ -219,4 +280,12 @@ test('space switcher owns its contextual root and site menu', () => {
     source,
     /import\s+\{[^}]*WorkspaceSessionControl[^}]*\}\s+from ['"]@components\/business\/workspace/u
   )
+})
+
+test('space switcher can run inside the persistent top-center dock', () => {
+  const source = readFileSync(ChatSpaceSwitcherSourcePath, 'utf8')
+
+  assert.match(source, /variant\?:\s*'topbar'\s*\|\s*'dock'/u)
+  assert.match(source, /variant = 'topbar'/u)
+  assert.match(source, /data-variant=\{variant\}/u)
 })

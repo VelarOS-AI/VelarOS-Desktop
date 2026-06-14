@@ -706,9 +706,65 @@
   height: 100%;
 }
 
+.embeddedKernelRoot {
+  @apply relative flex min-h-0 min-w-0 flex-1 overflow-hidden;
+  container-type: inline-size;
+  --workbench-editor-font-size: 11.5px;
+  --workbench-editor-line-height: 18px;
+}
+
+.embeddedFilePane {
+  @apply absolute bottom-0 left-0 top-0 z-20 flex min-h-0 min-w-0 flex-col overflow-hidden shadow-xl;
+  width: var(--workbench-embedded-file-pane-width, 300px);
+  background: var(--workbench-surface-muted);
+}
+
+.embeddedKernelRoot[data-file-panel-open='false'] .embeddedFilePane,
+.embeddedKernelRoot[data-file-panel-open='false'] .embeddedFileResizeHandle {
+  display: none;
+}
+
+.embeddedFileResizeHandle {
+  @apply absolute bottom-0 top-0 z-30 w-2 cursor-col-resize;
+  left: var(--workbench-embedded-file-pane-width, 300px);
+  transform: translateX(-50%);
+  -webkit-app-region: no-drag;
+}
+
+.embeddedFileResizeHandle::before {
+  @apply absolute bottom-0 left-1/2 top-0 w-px -translate-x-1/2;
+  content: "";
+  background: color-mix(in srgb, var(--border) 72%, transparent);
+}
+
+.embeddedFileResizeHandle::after {
+  @apply absolute bottom-0 left-1/2 top-0 w-px -translate-x-1/2 opacity-0 transition-[background,opacity,width];
+  content: "";
+  background: rgba(var(--status-blue-rgb), 0.55);
+}
+
+.embeddedFileResizeHandle:hover::after,
+.embeddedFileResizeHandle:active::after {
+  @apply opacity-100;
+}
+
+.embeddedKernelRoot[data-file-panel-inline='true'] .embeddedFilePane {
+  @apply relative bottom-auto left-auto top-auto z-auto shadow-none;
+  flex: 0 0 var(--workbench-embedded-file-pane-width, 300px);
+  max-width: var(--workbench-embedded-file-pane-width, 300px);
+}
+
+.embeddedKernelRoot[data-file-panel-inline='true'] .embeddedFileResizeHandle {
+  @apply absolute bottom-0 top-0 z-30;
+  left: var(--workbench-embedded-file-pane-width, 300px);
+  transform: translateX(-50%);
+  width: 8px;
+}
+
 .ideMainPane {
   @apply relative min-h-0 min-w-0;
   z-index: 1;
+  flex: 1 1 auto;
   width: 100%;
   height: 100%;
   overflow: hidden;
@@ -859,6 +915,17 @@
   transform: translateX(-50%);
 }
 
+.verticalResizeHandle::before {
+  background:
+    linear-gradient(
+      to right,
+      transparent calc(50% - 0.5px),
+      color-mix(in srgb, var(--border) 72%, transparent) calc(50% - 0.5px),
+      color-mix(in srgb, var(--border) 72%, transparent) calc(50% + 0.5px),
+      transparent calc(50% + 0.5px)
+    );
+}
+
 .horizontalResizeHandle {
   height: 4px;
   flex-shrink: 0;
@@ -894,9 +961,11 @@
 }
 
 .verticalResizeHandle:hover::after,
-.horizontalResizeHandle:hover::after {
+.verticalResizeHandle:active::after,
+.horizontalResizeHandle:hover::after,
+.horizontalResizeHandle:active::after {
   opacity: 1;
-  background: color-mix(in oklab, var(--foreground) 14%, transparent);
+  background: rgba(var(--status-blue-rgb), 0.55);
 }
 
 .ideBody[data-right-tool-open='false'] .rightResizeHandle {
@@ -2196,6 +2265,7 @@ button.statusBarItem:hover {
 .filePanel > .panelHeader {
   justify-content: flex-start;
   gap: 6px;
+  min-height: 34px;
   padding-inline: 2px 4px;
 }
 
@@ -2261,15 +2331,18 @@ button.statusBarItem:hover {
 }
 
 .workbenchShell .filePanelGitControl [class*='gitBranchControlPill'] [class*='gitBranchButton'] {
-  border-color: color-mix(in oklab, var(--workbench-border) 82%, var(--workbench-text) 12%);
-  background: color-mix(in oklab, var(--workbench-control-bg) 50%, var(--workbench-toolbar) 50%);
-  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--workbench-surface) 70%, transparent);
+  height: 26px;
+  min-height: 26px;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
 }
 
 .workbenchShell .filePanelGitControl [class*='gitBranchControlPill'] [class*='gitBranchButton']:hover:not(:disabled),
 .workbenchShell .filePanelGitControl [class*='gitBranchControlPill'] [class*='gitBranchButton']:focus-visible {
-  background: color-mix(in oklab, var(--workbench-hover) 70%, var(--workbench-toolbar) 30%);
-  border-color: color-mix(in oklab, var(--workbench-border) 70%, var(--workbench-text) 18%);
+  border-color: transparent;
+  background: var(--chrome-rail-hover-bg);
+  box-shadow: none;
 }
 
 .filePanelGitControl > * {
@@ -2338,6 +2411,18 @@ button.statusBarItem:hover {
   border: 0;
   background: transparent;
   box-shadow: none;
+}
+
+.searchInputClearButton {
+  @apply shrink-0 text-muted-foreground;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--workbench-radius);
+}
+
+.searchInputClearButton:hover {
+  color: var(--workbench-text);
+  background: var(--chrome-rail-hover-bg);
 }
 
 .treeScroll {
@@ -3743,10 +3828,30 @@ button.statusBarItem:hover {
   color: var(--workbench-editor-muted);
 }
 
+.codeMirrorEditor :global(.cm-workbenchLineNumberMarkerGutter) {
+  min-width: 10px;
+}
+
+.codeMirrorEditor :global(.cm-workbenchLineNumberMarkerGutter .cm-gutterElement) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 10px;
+  padding: 0;
+}
+
+.codeMirrorEditor :global(.cm-workbenchLineNumberMarkerDot) {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--status-red);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--status-red) 14%, transparent);
+}
+
 .codeMirrorEditor :global(.cm-lineNumbers .cm-gutterElement) {
-  min-width: 34px;
-  padding: 0 6px 0 4px;
-  font-size: 12px;
+  min-width: 22px;
+  padding-inline: 2px 5px;
+  font-size: 11.5px;
   cursor: default;
   user-select: none;
 }
@@ -4219,6 +4324,12 @@ button.statusBarItem:hover {
   border-radius: var(--workbench-radius-lg);
   background: var(--workbench-surface);
   box-shadow: 0 12px 32px color-mix(in oklab, var(--foreground) 5%, transparent);
+}
+
+.editorEmpty[data-embedded='true'] .editorEmptyCard {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
 }
 
 .workbenchShell[data-standalone='true'] .editorEmptyCard {

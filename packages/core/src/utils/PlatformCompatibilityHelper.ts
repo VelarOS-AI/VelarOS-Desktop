@@ -285,9 +285,12 @@ export class PlatformCompatibility {
   }
 
   public getDefaultInspectableCommands(): string[] {
-    const defaults = ['git', 'rg', 'python3', 'pip', 'node']
+    const defaults = ['git', 'gh', 'rg', 'python3', 'pip', 'node']
 
-    return this.isMacOS() ? [...defaults, 'brew'] : defaults
+    if (this.isMacOS()) return [...defaults, 'brew']
+    if (this.isWindows()) return [...defaults, 'winget', 'choco', 'scoop']
+
+    return defaults
   }
 
   public handleAllWindowsClosed(quit: () => void): void {

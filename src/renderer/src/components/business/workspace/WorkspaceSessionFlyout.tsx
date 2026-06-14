@@ -44,6 +44,7 @@ interface WorkspaceSessionFlyoutProps {
   variant?: WorkspaceSessionControlVariant
   workspace: WorkspaceSessionFlyoutWorkspaceState
   onSelectSystemWorkspace: () => void
+  onSelectBrowserStartPage: () => void
   onSelectRoot: (path: string) => void
   onSelectBrowserSite: (url: string) => void
 }
@@ -53,6 +54,7 @@ export function WorkspaceSessionFlyout({
   variant = 'default',
   workspace,
   onSelectSystemWorkspace,
+  onSelectBrowserStartPage,
   onSelectRoot,
   onSelectBrowserSite,
 }: WorkspaceSessionFlyoutProps): ReactElement {
@@ -65,6 +67,7 @@ export function WorkspaceSessionFlyout({
     activeRootLabel,
     browserSiteUrls,
     error,
+    isBrowserStartPageActive = false,
     isSystemWorkspaceActive,
     isMutating,
     workspaceRoots,
@@ -72,13 +75,16 @@ export function WorkspaceSessionFlyout({
   const projectRoots = workspaceRoots.filter((root) => isProjectWorkspaceRootSource(root.source))
   const hasProjectRoots = !projectRoots.isEmpty
   const hasBrowserSiteUrls = !browserSiteUrls.isEmpty
+  const hasBrowserWorkspaceEntry = true
   const shouldShowEmptyState = false
-  const isBrowserModeActive = !!activeBrowserSiteContext
-  const workspaceItemCount = 1 + projectRoots.length + browserSiteUrls.length
+  const isBrowserModeActive = !!activeBrowserSiteContext || isBrowserStartPageActive
+  const workspaceItemCount = 1 + projectRoots.length + Math.max(1, browserSiteUrls.length)
   const shouldUseGroupedLayout = workspaceItemCount > FlatWorkspaceMenuMaxItems
   const activeDetailKind: Nullable<WorkspaceDetailKind> = activeBrowserSiteContext
     ? 'browser'
-    : activeRootEntry
+    : isBrowserStartPageActive
+      ? 'browser'
+      : activeRootEntry
       ? 'project'
       : null
   const selectedDetailItems =
@@ -99,7 +105,8 @@ export function WorkspaceSessionFlyout({
     setOpen(nextOpen)
     setSelectedDetailKind(nextOpen && shouldUseGroupedLayout ? activeDetailKind : null)
   }
-  const shouldShowTriggerLabel = !!activeBrowserSiteContext || !!activeRootEntry || isSystemWorkspaceActive
+  const shouldShowTriggerLabel =
+    !!activeBrowserSiteContext || isBrowserStartPageActive || !!activeRootEntry || isSystemWorkspaceActive
   const triggerDisplayLabel = activeRootLabel
 
   const trigger = (anchorProps?: ComponentPropsWithoutRef<'button'>): ReactElement => (
@@ -115,7 +122,7 @@ export function WorkspaceSessionFlyout({
       title={anchorProps?.title}
     >
       {shouldShowTriggerLabel && <span className={styles.triggerLabel}>{triggerDisplayLabel}</span>}
-      {!!activeBrowserSiteContext && (
+      {(!!activeBrowserSiteContext || isBrowserStartPageActive) && (
         <span className={`${styles.sourceTag} ${styles.sourceTagBrowser}`}>
           {t('workspace.browserSite')}
         </span>
@@ -317,6 +324,54 @@ export function WorkspaceSessionFlyout({
           </HoverRevealRow>
         )
       })}
+
+      {!hasBrowserSiteUrls && (
+        <HoverRevealRow<HTMLButtonElement>
+          disabled={isMutating}
+          revealClassName={styles.workspaceHoverPreview}
+          reveal={renderWorkspaceRevealContent({
+            label: t('workspace.browserSite'),
+            selected: isBrowserStartPageActive,
+            sourceClassName: styles.sourceTagBrowser,
+            sourceLabel: t('workspace.browserSite'),
+          })}
+        >
+          {(hoverRevealProps) => (
+            <Button
+              {...menu.getLeafItemProps<HTMLButtonElement>({
+                className: `${menu.classes.item} ${styles.menuItemButton}`,
+                role: 'menuitem',
+              })}
+              {...hoverRevealProps}
+              variant="ghost"
+              size="sm"
+              data-selected={optionalWhenLazy(isBrowserStartPageActive, () => 'true')}
+              aria-current={optionalWhenLazy(isBrowserStartPageActive, () => 'true')}
+              aria-disabled={isBrowserStartPageActive}
+              disabled={isMutating}
+              title={t('workspace.browserSite')}
+              onClick={() => {
+                if (isBrowserStartPageActive) return
+
+                menu.close()
+                onSelectBrowserStartPage()
+              }}
+            >
+              <span className={`${menu.classes.itemLabel} ${styles.menuItemLabel}`}>
+                {t('workspace.browserSite')}
+              </span>
+              <span
+                className={`${styles.sourceTag} ${styles.sourceTagBrowser} ${styles.menuSourceTag}`}
+              >
+                {t('workspace.browserSite')}
+              </span>
+              {isBrowserStartPageActive && (
+                <BusinessCascadingMenuSelectedIndicator menu={menu} size={12} />
+              )}
+            </Button>
+          )}
+        </HoverRevealRow>
+      )}
     </>
   )
 
@@ -422,21 +477,47 @@ export function WorkspaceSessionFlyout({
               </Button>
             )}
 
-            {hasBrowserSiteUrls && (
-              <Button
-                variant="ghost"
-                size="sm"
-                {...menu.getSubmenuTriggerProps<HTMLButtonElement>('browser', {
-                  className: `${menu.classes.item} ${styles.menuItemButton}`,
-                  role: 'menuitem',
-                })}
-                disabled={isMutating}
-              >
-                <span className={menu.classes.itemLabel}>{t('workspace.browserSite')}</span>
-                <span className={menu.classes.count}>{browserSiteUrls.length}</span>
-                <CaretRightIcon size={12} className={menu.classes.disclosure} />
-              </Button>
-            )}
+            {hasBrowserWorkspaceEntry ? (
+              hasBrowserSiteUrls ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  {...menu.getSubmenuTriggerProps<HTMLButtonElement>('browser', {
+                    className: `${menu.classes.item} ${styles.menuItemButton}`,
+                    role: 'menuitem',
+                  })}
+                  disabled={isMutating}
+                >
+                  <span className={menu.classes.itemLabel}>{t('workspace.browserSite')}</span>
+                  <span className={menu.classes.count}>{browserSiteUrls.length}</span>
+                  <CaretRightIcon size={12} className={menu.classes.disclosure} />
+                </Button>
+              ) : (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  {...menu.getLeafItemProps<HTMLButtonElement>({
+                    className: `${menu.classes.item} ${styles.menuItemButton}`,
+                    role: 'menuitem',
+                  })}
+                  data-selected={optionalWhenLazy(isBrowserStartPageActive, () => 'true')}
+                  aria-current={optionalWhenLazy(isBrowserStartPageActive, () => 'true')}
+                  aria-disabled={isBrowserStartPageActive}
+                  disabled={isMutating}
+                  onClick={() => {
+                    if (isBrowserStartPageActive) return
+
+                    menu.close()
+                    onSelectBrowserStartPage()
+                  }}
+                >
+                  <span className={menu.classes.itemLabel}>{t('workspace.browserSite')}</span>
+                  {isBrowserStartPageActive && (
+                    <BusinessCascadingMenuSelectedIndicator menu={menu} size={12} />
+                  )}
+                </Button>
+              )
+            ) : null}
 
             {shouldShowEmptyState && (
               <p className={styles.emptyText}>{t('workspace.empty')}</p>

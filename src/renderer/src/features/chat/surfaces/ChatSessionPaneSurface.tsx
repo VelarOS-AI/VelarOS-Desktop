@@ -18,6 +18,7 @@ import {
 
 import type { ChatMessage, UserActionCard, UserActionCardResult } from '@velaros/core/types'
 
+import type { WorkspaceSessionControlProps } from '@components/business/workspace/workspaceSessionControl.shared'
 import type { ChatComposerControl } from '@components/chat/composer/ChatComposer'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import type {
@@ -94,6 +95,16 @@ export interface ChatSessionPaneSurfaceProps {
   composerDensity?: 'default' | 'compact'
   conversation: ChatConversationState
   isLanding: boolean
+  landingWorkspaceControl?: Pick<
+    WorkspaceSessionControlProps,
+    | 'browserStartPageActive'
+    | 'mode'
+    | 'onCloseBrowserStartPage'
+    | 'onOpenBrowserStartPage'
+    | 'readOnly'
+    | 'showAddButton'
+    | 'variant'
+  >
   landingSideLayout?: 'default' | 'center' | 'centerDock'
   showLandingWorkspaceControl?: boolean
   scrollRef: RefObject<Nullable<HTMLDivElement>>
@@ -117,6 +128,7 @@ export function ChatSessionPaneSurface({
   composerDensity = 'default',
   conversation,
   isLanding,
+  landingWorkspaceControl,
   landingSideLayout = 'default',
   showLandingWorkspaceControl = true,
   scrollRef,
@@ -149,6 +161,7 @@ export function ChatSessionPaneSurface({
         conversationRefreshKey={conversationRefreshKey}
         isLanding={isLanding}
         landingSideLayout={landingSideLayout}
+        workspaceControl={landingWorkspaceControl}
         preflightUserActionCard={capabilities.composer.planModePreflightCard}
         showLandingWorkspaceControl={showLandingWorkspaceControl}
         scrollRef={scrollRef}

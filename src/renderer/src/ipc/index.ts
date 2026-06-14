@@ -173,8 +173,7 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.Execution_ResolveConfirmation, request),
     hasPendingExecutionInteraction: (request) =>
       invokeIpc(IpcChannel.Execution_HasPendingInteraction, request),
-    abortSubAgentWorker: (request) =>
-      invokeIpc(IpcChannel.Execution_AbortSubAgentWorker, request),
+    abortSubAgentWorker: (request) => invokeIpc(IpcChannel.Execution_AbortSubAgentWorker, request),
     relaySubAgentGuidance: (request) =>
       invokeIpc(IpcChannel.Execution_RelaySubAgentGuidance, request),
     onStreamDelta: (listener) => onIpc(IpcChannel.Chat_StreamDelta, listener),
@@ -387,6 +386,8 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.System_PerformWorkspaceGitAction, {
         sessionId,
         action,
+        sshCommand: options?.sshCommand,
+        privateKeyPath: options?.privateKeyPath,
         sshKeyPath: options?.sshKeyPath,
       }),
     performWorkspaceGitFileAction: (sessionId, path, action) =>

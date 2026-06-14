@@ -237,8 +237,19 @@ test('disk persistence skips fresh placeholder sessions', () => {
   )
   assert.deepEqual(
     chooseRestoredChatSessionsForStartup([placeholder]).map((session) => session.id),
-    ['placeholder-1']
+    []
   )
+})
+
+test('startup restore ignores empty dev sessions without persisted conversation', () => {
+  const devPlaceholder = createFreshSession({
+    id: 'dev-placeholder-1',
+    createdAt: 100,
+    kind: 'dev',
+  })
+
+  assert.equal(sessionHasPersistableConversation(devPlaceholder), false)
+  assert.deepEqual(chooseRestoredChatSessionsForStartup([devPlaceholder]), [])
 })
 
 test('persisted legacy sessions without a kind restore as normal chat sessions', () => {

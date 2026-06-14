@@ -16,7 +16,14 @@ import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Title } from '@velaros/ui/primitives/display/Title'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@velaros/ui/primitives/overlays/Dialog'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@velaros/ui/primitives/overlays/Dialog'
 
 import { StyleUtils } from '@utils/style/style.utils'
 import { WorkbenchChatPanel } from '@/features/workbench/components/chat/WorkbenchChatPanel'
@@ -33,7 +40,10 @@ import { ChangesPanel } from '@/features/workbench/components/git/ChangesPanel'
 import { ProjectAiIndexDetailsDialog } from '@/features/workbench/components/project/ProjectAiIndexDetailsDialog'
 import { QuickOpen } from '@/features/workbench/components/project/QuickOpen'
 import { WorkbenchSettingsDialog } from '@/features/workbench/components/settings/WorkbenchSettingsDialog'
-import { type BottomTool,CommandPanel } from '@/features/workbench/components/terminal/CommandPanel'
+import {
+  type BottomTool,
+  CommandPanel,
+} from '@/features/workbench/components/terminal/CommandPanel'
 import { useWorkbenchPageContext } from '@/features/workbench/WorkbenchPageModelContext'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
@@ -87,7 +97,8 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
     createProjectAiRulesFile,
   } = actions
 
-  if (!workbench.activeProject) return (
+  if (!workbench.activeProject)
+    return (
       <main className={styles.root}>
         <div className={styles.managerShell}>
           <section className={styles.emptyManager}>
@@ -414,7 +425,7 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
         <WorkbenchSettingsDialog
           open={settingsOpen}
           preferences={workbenchPreferences.preferences}
-          globalGitSshKeyPath={globalGitConfig.sshKeyPath}
+          globalGitSshKeyPath={globalGitConfig.privateKeyPath || globalGitConfig.sshKeyPath}
           projectGitSshKeyPath={projectGitSettings.settings.gitSshKeyPath}
           keymap={workbenchKeymap.keymap}
           conflicts={workbenchKeymap.conflicts}

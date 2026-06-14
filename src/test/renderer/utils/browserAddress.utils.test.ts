@@ -15,6 +15,8 @@ import {
   normalizeBrowserDisplayUrl,
   resolveBrowserAddressUrl,
   resolveBrowserNavigationInput,
+  resolveBrowserSearchFallbackUrl,
+  resolveBrowserSearchOrNavigationInput,
 } from '../../../renderer/src/utils/browser/browserAddress.utils'
 
 test('browser address label ignores placeholder pages before formatting', () => {
@@ -54,7 +56,39 @@ test('browser navigation input accepts page addresses and rejects unsupported va
   assert.equal(resolveBrowserNavigationInput('file:///tmp/index.html'), 'file:///tmp/index.html')
   assert.equal(resolveBrowserNavigationInput('ftp://example.com'), undefined)
   assert.equal(resolveBrowserNavigationInput('about:blank'), undefined)
+  assert.equal(resolveBrowserNavigationInput('bili'), undefined)
   assert.equal(resolveBrowserNavigationInput('not a url'), undefined)
+})
+
+test('browser omnibox input searches keywords and preserves navigable addresses', () => {
+  assert.equal(
+    resolveBrowserSearchOrNavigationInput('example.com/path'),
+    'https://example.com/path'
+  )
+  assert.equal(
+    resolveBrowserSearchOrNavigationInput('VelarOS browser workspace'),
+    'https://www.google.com/search?q=VelarOS%20browser%20workspace'
+  )
+  assert.equal(
+    resolveBrowserSearchOrNavigationInput('bili'),
+    'https://www.google.com/search?q=bili'
+  )
+  assert.equal(resolveBrowserSearchOrNavigationInput('   '), undefined)
+})
+
+test('browser omnibox input supports configurable search engines and google fallback', () => {
+  assert.equal(
+    resolveBrowserSearchOrNavigationInput('VelarOS browser workspace', { searchEngine: 'bing' }),
+    'https://www.bing.com/search?q=VelarOS%20browser%20workspace'
+  )
+  assert.equal(
+    resolveBrowserSearchFallbackUrl('https://www.google.com/search?q=bili'),
+    'https://www.bing.com/search?q=bili'
+  )
+  assert.equal(
+    resolveBrowserSearchFallbackUrl('https://www.bing.com/search?q=bili'),
+    undefined
+  )
 })
 
 test('browser site key groups addresses by primary site', () => {

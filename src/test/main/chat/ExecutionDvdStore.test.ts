@@ -7,13 +7,15 @@
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdirSync } from 'node:fs'
+import { mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
 import { ExecutionDvdStore } from '../../../main/storage/chat/ExecutionDvdStore'
+import { storagePathService } from '../../../main/storage/core/PathService'
 
 function summarizeRecordingEntries(
   entries: NonNullable<Awaited<ReturnType<ExecutionDvdStore['finalizeRecording']>>>['entries']
@@ -110,10 +112,45 @@ test('dvd store treats a missing dvd directory as an empty recording list', asyn
 
   try {
     const triggerMessageIds = await store.listTriggerMessageIds('empty-session')
+    const recording = await store.loadRecording({
+      sessionId: 'empty-session',
+      triggerMessageId: 'message-1',
+    })
 
     assert.deepEqual(triggerMessageIds, [])
+    assert.equal(recording, null)
     assert.deepEqual(warnings, [])
   } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('dvd store read paths do not create empty session workspace directories', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'velaros-dvd-store-'))
+  const originalGetSessionWorkspacePath =
+    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(dir, sessionId)
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => {
+      const sessionDir = join(dir, sessionId)
+      mkdirSync(sessionDir, { recursive: true })
+      return sessionDir
+    }
+
+    const store = new ExecutionDvdStore()
+
+    assert.deepEqual(await store.listTriggerMessageIds('empty-session'), [])
+    assert.equal(await store.loadRecording({
+      sessionId: 'empty-session',
+      triggerMessageId: 'message-1',
+    }), null)
+    assert.deepEqual(await readdir(dir), [])
+  } finally {
+    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
     await rm(dir, { recursive: true, force: true })
   }
 })

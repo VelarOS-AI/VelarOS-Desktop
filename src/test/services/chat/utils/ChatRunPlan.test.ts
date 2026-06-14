@@ -29,9 +29,18 @@ function createChatConfig(): ChatConfig {
   }
 }
 
-function createSystemConfig(): Pick<SystemConfig, 'providerRuntimeConfigs'> {
+function createSystemConfig(
+  advancedRuntime: Partial<SystemConfig['advancedRuntime']> = {}
+): Pick<SystemConfig, 'providerRuntimeConfigs' | 'advancedRuntime'> {
   return {
     providerRuntimeConfigs: [],
+    advancedRuntime: {
+      runProfileOverride: 'auto',
+      autoMemoryEnabled: true,
+      workspaceSandboxEnabled: true,
+      permissionConfirmationMode: 'standard-open',
+      ...advancedRuntime,
+    },
   }
 }
 
@@ -49,7 +58,7 @@ test('resolveChatRunPlan gates orchestrator defaults through the resolved surfac
   })
 
   assert.equal(plan.surfaceProfile.id, 'memory-manager')
-  assert.equal(plan.requestOptions.runProfile, 'auto')
+  assert.equal(plan.requestOptions.runProfile, 'expanded')
   assert.equal(plan.orchestratorMode, 'off')
 })
 
@@ -68,6 +77,57 @@ test('resolveChatRunPlan treats explicit agentSurfaceId as the canonical surface
 
   assert.equal(plan.surfaceProfile.id, 'chat')
   assert.equal(plan.orchestratorMode, 'on')
+})
+
+test('resolveChatRunPlan uses the project-scoped request orchestrator selection', () => {
+  const projectOn = resolveChatRunPlan({
+    request: requestWithSpace(
+      {
+        sessionId: 'session-project-orchestrator-on',
+        messages: [],
+        agentSurfaceId: 'chat',
+        orchestratorMode: 'on',
+      } satisfies ChatSendRequest,
+      'project'
+    ),
+    chatConfig: createChatConfig(),
+    systemConfig: createSystemConfig(),
+  })
+  const projectOff = resolveChatRunPlan({
+    request: requestWithSpace(
+      {
+        sessionId: 'session-project-orchestrator-off',
+        messages: [],
+        agentSurfaceId: 'chat',
+        orchestratorMode: 'off',
+      } satisfies ChatSendRequest,
+      'project'
+    ),
+    chatConfig: createChatConfig(),
+    systemConfig: createSystemConfig(),
+  })
+
+  assert.equal(projectOn.orchestratorMode, 'on')
+  assert.equal(projectOff.orchestratorMode, 'off')
+})
+
+test('resolveChatRunPlan disables orchestrator outside the project workspace space', () => {
+  const browserPlan = resolveChatRunPlan({
+    request: requestWithSpace(
+      {
+        sessionId: 'session-browser-orchestrator',
+        messages: [],
+        agentSurfaceId: 'chat',
+        orchestratorMode: 'on',
+      } satisfies ChatSendRequest,
+      'browser'
+    ),
+    chatConfig: createChatConfig(),
+    systemConfig: createSystemConfig(),
+  })
+
+  assert.equal(browserPlan.requestOptions.space, 'browser')
+  assert.equal(browserPlan.orchestratorMode, 'off')
 })
 
 test('resolveChatRunPlan derives pure chat from system space', () => {
@@ -114,7 +174,7 @@ test('resolveChatRunPlan keeps workspace space on the agent path and ignores old
   assert.equal(plan.requestOptions.autoMemoryEnabled, true)
   assert.equal(plan.requestOptions.workspaceSandboxEnabled, true)
   assert.equal(Object.hasOwn(plan.requestOptions, 'webSearchEnabled'), false)
-  assert.equal(plan.requestOptions.runProfile, 'auto')
+  assert.equal(plan.requestOptions.runProfile, 'tiny')
   assert.equal(plan.requestOptions.goalMode, true)
   assert.deepEqual(plan.requestOptions.promptFeatures, ['plan'])
 })
@@ -136,4 +196,29 @@ test('resolveChatRunPlan preserves browser space while leaving browser control a
   assert.equal(plan.requestOptions.space, 'browser')
   assert.equal(plan.requestOptions.pureChatMode, false)
   assert.equal(plan.requestOptions.browserControlMode, 'code-first')
+})
+
+test('resolveChatRunPlan preserves run profile while applying global advanced runtime booleans', () => {
+  const plan = resolveChatRunPlan({
+    request: requestWithSpace(
+      {
+        sessionId: 'session-project-advanced-runtime',
+        messages: [],
+        autoMemoryEnabled: true,
+        workspaceSandboxEnabled: true,
+        runProfile: 'tiny',
+      } as ChatSendRequest,
+      'project'
+    ),
+    chatConfig: createChatConfig(),
+    systemConfig: createSystemConfig({
+      runProfileOverride: 'compact',
+      autoMemoryEnabled: false,
+      workspaceSandboxEnabled: false,
+    }),
+  })
+
+  assert.equal(plan.requestOptions.runProfile, 'tiny')
+  assert.equal(plan.requestOptions.autoMemoryEnabled, false)
+  assert.equal(plan.requestOptions.workspaceSandboxEnabled, false)
 })

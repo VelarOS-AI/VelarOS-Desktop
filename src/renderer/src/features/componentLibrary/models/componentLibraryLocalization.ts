@@ -103,9 +103,9 @@ const zhRecommendationPatches: Record<string, LocalizedRecommendationPatch> = {
     description: '与 SettingsPage 相同：ScrollArea + Stack + Tabs；请复用 SettingsTabsFrame 避免复制外壳。',
   },
   'velar-sail-mark:startup-intro': {
-    title: '开屏（intro 动效）',
+    title: '开屏（steady 船标）',
     description:
-      'RootRuntime 的 StartupIntro 将船标放在 appStartupSailScene 内且不传 props（默认 large + intro）；外层容器在开屏阶段设置 aria-busy。',
+      'StartupIntro 将放大的 steady 船标放在 appStartupSailScene 内，并使用滑动风线；外层容器在开屏阶段设置 aria-busy。',
   },
   'velar-sail-mark:sidebar-tiny': {
     title: '侧栏收起时的船标',
@@ -177,8 +177,8 @@ const zhEntryPatches: Record<string, LocalizedEntryPatch> = {
   'velar-sail-mark': {
     domain: '品牌',
     usage:
-      '船标：RootRuntime 的 StartupIntro 在 appStartupSailScene 内使用默认 props；侧栏收起时 SidebarHeader 在 ghost 品牌 Button 内用 tiny+steady；EmptyState 在 WorkspaceSessionControl 之上叠 large+steady。',
-    avoid: '不要在单行密集工具栏里堆多个船标；tiny 留给轨道 chrome，large 留给开屏、空状态与大面积留白。',
+      '船标：StartupIntro 在 appStartupSailScene 内使用放大的 steady 船标与滑动风线；侧栏收起时 SidebarHeader 在 ghost 品牌 Button 内用 tiny+steady；EmptyState 在 WorkspaceSessionControl 之上叠 large+steady 与滑动风线。',
+    avoid: '不要在单行密集工具栏里堆多个船标；tiny 留给轨道 chrome，splash 留给开屏，large 留给空状态与大面积留白。',
   },
   overlays: {
     domain: '主窗口',

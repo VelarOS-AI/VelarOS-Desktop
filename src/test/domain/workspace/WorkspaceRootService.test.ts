@@ -7,7 +7,7 @@
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
+import { existsSync, mkdirSync } from 'node:fs'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -92,6 +92,32 @@ test('WorkspaceRootService can temporarily execute inside a per-site browser wor
   }
 })
 
+test('WorkspaceRootService session state initialization does not create empty system workspaces', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetSessionWorkspacePath =
+    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => {
+      const dir = join(rootDir, sessionId)
+      mkdirSync(dir, { recursive: true })
+      return dir
+    }
+
+    const service = new WorkspaceRootService()
+
+    assert.equal(service.getSystemWorkspaceRootPath('session-lazy'), join(rootDir, 'session-lazy'))
+    assert.equal(existsSync(join(rootDir, 'session-lazy')), false)
+  } finally {
+    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
 test('WorkspaceRootService enters and leaves browser mode without changing the stored active root', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
   const originalGetSessionWorkspacePath =
@@ -121,6 +147,30 @@ test('WorkspaceRootService enters and leaves browser mode without changing the s
     assert.equal(service.getBrowserSiteContext('session-1'), null)
     assert.equal(service.getActiveRootPath('session-1'), null)
     assert.equal(service.getExecutionRootPath('session-1'), systemWorkspaceRoot)
+  } finally {
+    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('WorkspaceRootService treats bare browser words as search queries', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetSessionWorkspacePath =
+    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+
+    const service = new WorkspaceRootService()
+    const browserContext = service.enterBrowserSiteContext('session-1', 'bili')
+    const expectedSearchUrl = 'https://www.google.com/search?q=bili'
+
+    assert.equal(browserContext.url, expectedSearchUrl)
+    assert.equal(service.getBrowserSiteContext('session-1')?.url, expectedSearchUrl)
   } finally {
     storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
     storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
@@ -314,8 +364,8 @@ test('WorkspaceRootService forks worker session roots without sharing browser mo
 
     service.enterBrowserSiteContext('session-1::worker::a', 'https://example.com')
 
-    assert.equal(service.getBrowserSiteContext('session-1')?.url, 'https://docs.openai.com')
-    assert.equal(service.getBrowserSiteContext('session-1::worker::a')?.url, 'https://example.com')
+    assert.equal(service.getBrowserSiteContext('session-1')?.url, 'https://docs.openai.com/')
+    assert.equal(service.getBrowserSiteContext('session-1::worker::a')?.url, 'https://example.com/')
   } finally {
     storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
     storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir

@@ -10,6 +10,7 @@ import { test } from 'bun:test'
 import type { BrowserWindow } from 'electron'
 
 import { ChatMessageHelper } from '@velaros/agent-runtime'
+import { DefaultSystemConfig } from '@velaros/core/constants/config'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { ChatSendRequest, SerializedMessage } from '@velaros/core/types'
 
@@ -51,8 +52,7 @@ function createCoordinator(input: {
       },
       get systemConfig() {
         return {
-          thinkingDepth: 'balanced',
-          contextSummarizer: null,
+          ...DefaultSystemConfig,
         }
       },
     } as any

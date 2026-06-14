@@ -242,6 +242,11 @@ export function FilePanel({
     })
   }
 
+  function clearSearchInput(): void {
+    setActiveSearchResultIndex(0)
+    onResetSearch()
+  }
+
   function scrollSearchResultIntoView(id: string): void {
     requestScrollIntoView(
       () =>
@@ -354,16 +359,20 @@ export function FilePanel({
               }}
               onKeyDown={handleSearchInputKeyDown}
             />
+            {searchQuery ? (
+              <IconButton
+                variant="ghost"
+                size="icon-xs"
+                className={styles.searchInputClearButton}
+                label={t('workbench.clearSearch')}
+                title={t('workbench.clearSearch')}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={clearSearchInput}
+              >
+                <XIcon size={12} />
+              </IconButton>
+            ) : null}
           </div>
-          <IconButton
-            variant="ghost"
-            size="icon-sm"
-            label={t('common.cancel')}
-            title={t('common.cancel')}
-            onClick={toggleSearch}
-          >
-            <XIcon size={14} />
-          </IconButton>
         </div>
       ) : null}
       <div className={styles.filePanelBody}>

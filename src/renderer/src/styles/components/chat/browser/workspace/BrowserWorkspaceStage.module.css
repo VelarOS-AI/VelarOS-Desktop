@@ -7,18 +7,9 @@
 }
 
 .topBarChrome {
-  @apply grid min-w-0 max-w-none flex-1 items-center;
-  --browser-address-min-width: 18rem;
-  --browser-address-max-width: 54rem;
-  --browser-address-preferred-width: 52vw;
+  @apply flex min-w-0 max-w-none flex-1 items-center;
+  display: flex;
   width: 100%;
-  grid-template-columns:
-    minmax(0, 1fr)
-    minmax(
-      var(--browser-address-min-width),
-      min(var(--browser-address-max-width), var(--browser-address-preferred-width))
-    )
-    minmax(0, 1fr);
   gap: var(--ui-space-control-x);
 }
 
@@ -52,7 +43,9 @@
 }
 
 .addressForm {
-  @apply relative flex min-w-0 items-center justify-self-center;
+  @apply relative flex min-w-0 items-center justify-self-stretch;
+  flex: 1 1 auto;
+  justify-self: stretch;
   width: 100%;
   height: var(--ui-control-height-xs);
   border-radius: var(--ui-radius-control);
@@ -351,83 +344,99 @@
   line-height: 1;
 }
 
-.errorOverlay {
+.browserErrorPage {
   @apply absolute inset-0 flex bg-card text-foreground;
   z-index: 3;
+  align-items: flex-start;
+  justify-content: center;
+  padding: clamp(3rem, 11vh, 6.5rem) clamp(1.5rem, 8vw, 5rem);
+}
+
+.browserErrorBody {
+  display: grid;
+  width: min(100%, 42rem);
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  column-gap: 1.4rem;
+  row-gap: 0.75rem;
+  align-items: start;
+}
+
+.browserErrorFileIcon {
+  grid-row: 1 / span 5;
+  display: inline-flex;
+  width: 4.5rem;
+  height: 4.5rem;
   align-items: center;
   justify-content: center;
-  padding: clamp(1.5rem, 5vw, 4rem);
+  color: color-mix(in srgb, var(--muted-foreground) 82%, transparent);
 }
 
-.errorBody {
-  @apply flex w-full max-w-[32rem] flex-col items-start;
-  gap: 1rem;
+.browserErrorFileIcon svg {
+  width: 4rem;
+  height: 4rem;
 }
 
-.errorIconFrame {
-  @apply inline-flex items-center justify-center;
-  width: 3rem;
-  height: 3rem;
-  color: var(--status-blue);
-}
-
-.errorIcon {
-  width: 2.4rem;
-  height: 2.4rem;
-}
-
-.errorTitle {
+.browserErrorTitle {
   @apply m-0 font-bold text-foreground;
-  font-size: clamp(1.35rem, 2.4vw, 1.7rem);
-  line-height: 1.2;
+  font-size: clamp(1.45rem, 2.7vw, 1.9rem);
+  line-height: 1.18;
 }
 
-.errorDescription {
-  @apply m-0 text-base font-semibold text-muted-foreground;
-  line-height: 1.5;
-}
-
-.errorHelp {
-  @apply text-sm font-medium text-muted-foreground;
+.browserErrorDescription {
+  @apply m-0 text-sm font-medium text-muted-foreground;
   line-height: 1.55;
 }
 
-.errorHelp span {
+.browserErrorSuggestions {
+  @apply text-sm font-medium text-muted-foreground;
+  line-height: 1.55;
+  margin-top: 0.2rem;
+}
+
+.browserErrorSuggestions span {
   @apply block;
   margin-bottom: 0.35rem;
 }
 
-.errorHelp ul {
+.browserErrorSuggestions ul {
   @apply m-0;
   padding-left: 1.4rem;
 }
 
-.errorCode {
+.browserErrorCode {
   @apply m-0 text-xs font-semibold uppercase tracking-normal text-muted-foreground;
   letter-spacing: 0;
 }
 
-.errorReloadButton {
+.browserErrorActions {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.65rem;
+  margin-top: 0.35rem;
+}
+
+.browserErrorReloadButton {
   @apply inline-flex items-center justify-center gap-2 border-0 px-4 text-sm font-semibold text-foreground outline-none transition-colors;
   min-height: var(--ui-control-height-sm);
   border-radius: var(--ui-radius-control);
   background: var(--background-muted);
 }
 
-.errorReloadButton:hover:not(:disabled) {
+.browserErrorReloadButton:hover:not(:disabled) {
   background: var(--background-muted-strong);
 }
 
-.errorReloadButton:focus-visible {
+.browserErrorReloadButton:focus-visible {
   box-shadow: 0 0 0 3px rgba(var(--status-blue-rgb), 0.16);
 }
 
-.errorReloadButton:disabled {
+.browserErrorReloadButton:disabled {
   @apply cursor-default text-muted-foreground;
   opacity: 0.52;
 }
 
-.errorReloadIcon {
+.browserErrorReloadIcon {
   width: var(--ui-font-body-lg);
   height: var(--ui-font-body-lg);
 }
@@ -504,6 +513,81 @@
   width: min(42%, 24rem);
 }
 
+.startPage {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(2rem, 8vw, 6rem);
+  color: var(--foreground);
+  background: var(--card);
+}
+
+.startPageForm {
+  display: flex;
+  width: min(36rem, 100%);
+  flex-direction: column;
+  align-items: center;
+  gap: 1.8rem;
+}
+
+.startPageBrand {
+  font-size: clamp(2.4rem, 7vw, 4.6rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+.startSearchBox {
+  display: flex;
+  width: 100%;
+  min-height: 3.25rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding-inline: 1.1rem 1.25rem;
+  border-radius: var(--ui-radius-round);
+  background: var(--background-elevated);
+  box-shadow:
+    0 1.25rem 3.5rem color-mix(in srgb, var(--foreground) 8%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--border) 74%, transparent);
+  transition:
+    background-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.startSearchBox:focus-within {
+  background: var(--card);
+  box-shadow:
+    0 1.5rem 4rem color-mix(in srgb, var(--foreground) 10%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--border) 82%, transparent),
+    0 0 0 3px rgba(var(--status-blue-rgb), 0.1);
+}
+
+.startSearchIcon {
+  width: var(--ui-font-heading);
+  height: var(--ui-font-heading);
+  flex: 0 0 auto;
+  color: var(--muted-foreground);
+}
+
+.startSearchInput {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  background: transparent;
+  padding-inline: 0;
+  font-size: var(--ui-font-body-lg);
+  font-weight: 500;
+  color: var(--foreground);
+  outline: none;
+}
+
+.startSearchInput::placeholder {
+  color: var(--muted-foreground);
+}
+
 .browserSkeletonGrid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -532,7 +616,6 @@
 
 @media (max-width: 768px) {
   .topBarChrome {
-    grid-template-columns: auto minmax(0, 1fr) auto;
     gap: var(--ui-space-control-x-sm);
   }
 
@@ -584,5 +667,19 @@
 
   .browserSkeletonGrid {
     grid-template-columns: 1fr;
+  }
+
+  .startPage {
+    align-items: flex-start;
+    padding: clamp(4rem, 16vh, 7rem) 1.25rem 2rem;
+  }
+
+  .startPageForm {
+    gap: 1.35rem;
+  }
+
+  .startSearchBox {
+    min-height: 3rem;
+    padding-inline: 1rem;
   }
 }

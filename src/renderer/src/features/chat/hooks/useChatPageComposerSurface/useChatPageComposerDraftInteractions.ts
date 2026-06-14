@@ -4,6 +4,7 @@ import type {
   BrowserElementSelection,
   ChatPromptFeatureId,
   CodingOrchestratorMode,
+  RunProfileSelectionId,
 } from '@velaros/core/types'
 
 import type { QueuedComposerDraft } from '@hooks/chat/composer/useQueuedComposerDrafts'
@@ -14,6 +15,7 @@ interface ComposerDraftSlice {
   files: readonly File[]
   browserElementSelections: readonly BrowserElementSelection[]
   orchestratorMode: CodingOrchestratorMode
+  runProfile: RunProfileSelectionId
   promptFeatures: ChatPromptFeatureId[]
   goalMode: boolean
   selectedSkillIds: readonly string[]
@@ -34,6 +36,7 @@ interface QueuedComposerDraftsLike {
     files: readonly File[]
     browserElementSelections: readonly BrowserElementSelection[]
     orchestratorMode: CodingOrchestratorMode
+    runProfile: RunProfileSelectionId
     promptFeatures: ChatPromptFeatureId[]
     goalMode: boolean
     selectedSkillIds: readonly string[]
@@ -56,6 +59,7 @@ interface SubmitComposerDraftFn {
     browserElementSelections: readonly BrowserElementSelection[]
     isGuidance?: boolean
     orchestratorMode: CodingOrchestratorMode
+    runProfile: RunProfileSelectionId
     promptFeatures: ChatPromptFeatureId[]
     goalMode: boolean
     selectedSkillIds: readonly string[]
@@ -68,7 +72,7 @@ interface SubmitComposerDraftFn {
 interface UseChatPageComposerDraftInteractionsParams {
   draft: ComposerDraftSlice
   canQueueComposerDraft: boolean
-  canUseExperimentalFeatures: boolean
+  canUseOrchestrator: boolean
   composerDraftLatest: { current: ComposerDraftMutableLike }
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>
@@ -81,7 +85,7 @@ interface UseChatPageComposerDraftInteractionsParams {
 export function useChatPageComposerDraftInteractions({
   draft,
   canQueueComposerDraft,
-  canUseExperimentalFeatures,
+  canUseOrchestrator,
   composerDraftLatest,
   agentSurfaceId = null,
   developerContext = null,
@@ -107,7 +111,8 @@ export function useChatPageComposerDraftInteractions({
           value: input,
           files: [...files],
           browserElementSelections,
-          orchestratorMode: canUseExperimentalFeatures ? draft.orchestratorMode : 'off',
+          orchestratorMode: canUseOrchestrator ? draft.orchestratorMode : 'off',
+          runProfile: draft.runProfile,
           promptFeatures: resolvePromptFeatures(draft.promptFeatures),
           goalMode: draft.goalMode,
           selectedSkillIds: draft.selectedSkillIds,
@@ -128,7 +133,8 @@ export function useChatPageComposerDraftInteractions({
         input,
         files,
         browserElementSelections,
-        orchestratorMode: canUseExperimentalFeatures ? draft.orchestratorMode : 'off',
+        orchestratorMode: canUseOrchestrator ? draft.orchestratorMode : 'off',
+        runProfile: draft.runProfile,
         promptFeatures: resolvePromptFeatures(draft.promptFeatures),
         goalMode: draft.goalMode,
         selectedSkillIds: draft.selectedSkillIds,
@@ -154,7 +160,7 @@ export function useChatPageComposerDraftInteractions({
       promptFeatures: resolvePromptFeatures(item.promptFeatures),
     }
     composerDraftLatest.current.mergeQueuedDraftToInput(
-      canUseExperimentalFeatures ? resolvedItem : { ...resolvedItem, orchestratorMode: 'off' }
+      canUseOrchestrator ? resolvedItem : { ...resolvedItem, orchestratorMode: 'off' }
     )
     if (item.workbenchActionRunId) {
       workbenchActionBridge.setPendingActionRunId(item.workbenchActionRunId)
@@ -172,7 +178,8 @@ export function useChatPageComposerDraftInteractions({
       files: item.files,
       browserElementSelections: item.browserElementSelections,
       isGuidance: true,
-      orchestratorMode: canUseExperimentalFeatures ? item.orchestratorMode : 'off',
+      orchestratorMode: canUseOrchestrator ? item.orchestratorMode : 'off',
+      runProfile: item.runProfile,
       promptFeatures: resolvePromptFeatures(item.promptFeatures),
       goalMode: item.goalMode,
       selectedSkillIds: item.selectedSkillIds,
@@ -188,6 +195,7 @@ export function useChatPageComposerDraftInteractions({
       files: item.files,
       browserElementSelections: item.browserElementSelections,
       orchestratorMode: item.orchestratorMode,
+      runProfile: item.runProfile,
       promptFeatures: resolvePromptFeatures(item.promptFeatures),
       goalMode: item.goalMode,
       selectedSkillIds: item.selectedSkillIds,

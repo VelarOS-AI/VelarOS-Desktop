@@ -17,6 +17,7 @@ import type {
   AgentRoleId,
   AppLocale,
   ChatProviderId,
+  PermissionConfirmationMode,
   ToolApprovalRiskLevel,
   WorkflowType,
 } from './system'
@@ -110,7 +111,6 @@ export interface RunProfileBudget {
 export interface RunProfileDefaults {
   thinkingDepth: ThinkingDepth
   toolSurfaceProfile: ToolSurfaceProfileId
-  orchestratorMode: CodingOrchestratorMode
 }
 
 export interface RunProfileDefinition {
@@ -335,13 +335,13 @@ export interface StreamWorkerThreadPayload {
   summary?: LooseOptional<string>
   error?: LooseOptional<string>
   chatEvent?: LooseOptional<StreamWorkerThreadChatEvent>
-  /** dispatch schema v2: sub-agent type id for worker thread projection. */
+  /** dispatch schema v2：worker thread 投影使用的 sub-agent 类型 id。 */
   subagentType?: LooseOptional<string>
-  /** dispatch schema v2: sync waits for completion; async returns immediately. */
+  /** dispatch schema v2：sync 等待完成，async 立即返回。 */
   mode?: LooseOptional<'sync' | 'async'>
-  /** dispatch schema v2: resolved or overridden model id. */
+  /** dispatch schema v2：已解析或覆写后的 model id。 */
   model?: LooseOptional<string>
-  /** dispatch schema v2: structured task result when available. */
+  /** dispatch schema v2：可用时写入结构化任务结果。 */
   result?: LooseOptional<SubAgentTaskResult>
 }
 
@@ -447,6 +447,7 @@ export interface AgentConfig {
   browserControlMode?: BrowserControlMode
   toolSurfaceProfile?: ToolSurfaceProfileId
   runProfile?: RunProfileSelectionId
+  permissionConfirmationMode?: PermissionConfirmationMode
   windowId?: number
   abortController?: AbortController
   execution?: LooseOptional<ToolExecutionApi>

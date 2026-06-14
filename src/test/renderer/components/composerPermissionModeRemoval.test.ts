@@ -42,13 +42,11 @@ const RuntimePermissionSetterSurfacePaths = [
   '../../../renderer/src/features/chat/hooks/useChatPageSurface/useChatPageSessionVmSlice.ts',
   '../../../renderer/src/features/agentSurface/hooks/useAgentSurfaceRuntimeContext.ts',
   '../../../renderer/src/features/agentSurface/hooks/useAgentSurfaceSession.ts',
-  '../../../renderer/src/features/devWorkbench/hooks/useDevWorkbenchPageModel.tsx',
 ].map((relativePath) => resolve(TestDir, relativePath))
 
 test('composer primary panel order no longer contains permission mode slot', async () => {
-  const { COMPOSER_PRIMARY_PANEL_SLOT_ORDER } = await import(
-    '../../../renderer/src/components/chat/composer/composerPrimaryPanelOrder'
-  )
+  const { COMPOSER_PRIMARY_PANEL_SLOT_ORDER } =
+    await import('../../../renderer/src/components/chat/composer/composerPrimaryPanelOrder')
 
   assert.equal(COMPOSER_PRIMARY_PANEL_SLOT_ORDER.includes('permissions' as never), false)
 })

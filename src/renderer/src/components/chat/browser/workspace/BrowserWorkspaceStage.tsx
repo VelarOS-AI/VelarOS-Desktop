@@ -10,9 +10,10 @@ import {
 import {
   ArrowCounterClockwiseIcon,
   ArrowsClockwiseIcon,
+  FileXIcon,
+  MagnifyingGlassIcon,
   MagnifyingGlassMinusIcon,
   MagnifyingGlassPlusIcon,
-  WifiSlashIcon,
 } from '@phosphor-icons/react'
 
 import type { BrowserPageZoomOptions } from '@velaros/core/types'
@@ -20,9 +21,14 @@ import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
+import { Input } from '@velaros/ui/primitives/forms/Input'
 
+import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import type { BrowserWebviewElement } from '@hooks/chat/browser/useBrowserPageStage'
-import { formatBrowserAddressLabel } from '@utils/browser/browserAddress.utils'
+import {
+  formatBrowserAddressLabel,
+  resolveBrowserSearchOrNavigationInput,
+} from '@utils/browser/browserAddress.utils'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/browser/workspace/BrowserWorkspaceStage.module.css'
@@ -42,6 +48,7 @@ interface BrowserWorkspaceStageProps {
   isZoomOverlayVisible?: boolean
   pageZoomFactor?: number
   onReload?: () => void
+  onNavigateAddress?: (url: string) => void
   onPageZoom?: (options: BrowserPageZoomOptions) => Promise<void> | void
   presentationError?: LooseOptional<string>
   toolbarSlot?: ReactNode
@@ -60,17 +67,23 @@ export function BrowserWorkspaceStage({
   isZoomOverlayVisible = false,
   pageZoomFactor = 1,
   onReload,
+  onNavigateAddress,
   onPageZoom,
   presentationError,
   toolbarSlot,
 }: BrowserWorkspaceStageProps): ReactElement {
   const { t } = useI18n()
+  const {
+    browser: { config: browserConfig },
+  } = useSystemConfig()
   const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 })
+  const [startPageDraft, setStartPageDraft] = useState('')
   const errorSiteLabel = currentUrl
     ? formatBrowserAddressLabel(currentUrl, currentUrl)
     : currentUrlLabel || t('browser.stageTitle')
   const errorCode = toNullable(presentationError?.match(/\b[A-Z][A-Z0-9_]{2,}\b/)?.[0])
   const showLoading = isPagePending && !presentationError
+  const showStartPage = !currentUrl && !showLoading && !presentationError
   const normalizedZoomPercent = Math.round(pageZoomFactor * 100)
   const showZoomOverlay = !!onPageZoom && (isZoomOverlayVisible || isZooming)
   const shouldFitViewport = fitViewportWidth && viewportSize.width > 0
@@ -97,6 +110,14 @@ export function BrowserWorkspaceStage({
     const webview = element as Nullable<BrowserWebviewElement>
     webviewRef.current = webview
     webview?.setAttribute('allowpopups', 'true')
+  }
+  const submitStartPage = (): void => {
+    const nextUrl = resolveBrowserSearchOrNavigationInput(startPageDraft, {
+      searchEngine: browserConfig.searchEngine,
+    })
+    if (!nextUrl) return
+
+    onNavigateAddress?.(nextUrl)
   }
 
   useEffect(() => {
@@ -207,16 +228,16 @@ export function BrowserWorkspaceStage({
             </div>
           )}
           {presentationError && (
-            <div className={styles.errorOverlay} role="status" aria-live="polite">
-              <div className={styles.errorBody}>
-                <span className={styles.errorIconFrame} aria-hidden="true">
-                  <WifiSlashIcon className={styles.errorIcon} />
+            <div className={styles.browserErrorPage} role="status" aria-live="polite">
+              <div className={styles.browserErrorBody}>
+                <span className={styles.browserErrorFileIcon} aria-hidden="true">
+                  <FileXIcon weight="light" />
                 </span>
-                <h2 className={styles.errorTitle}>{t('browser.pageUnavailable')}</h2>
-                <Paragraph spacing="none" className={styles.errorDescription}>
+                <h2 className={styles.browserErrorTitle}>{t('browser.pageUnavailable')}</h2>
+                <Paragraph spacing="none" className={styles.browserErrorDescription}>
                   {t('browser.pageUnavailableDescription', { site: errorSiteLabel })}
                 </Paragraph>
-                <div className={styles.errorHelp}>
+                <div className={styles.browserErrorSuggestions}>
                   <Text>{t('browser.pageUnavailableTry')}</Text>
                   <ul>
                     <li>{t('browser.pageUnavailableCheckNetwork')}</li>
@@ -224,21 +245,50 @@ export function BrowserWorkspaceStage({
                   </ul>
                 </div>
                 {errorCode && (
-                  <Paragraph spacing="none" className={styles.errorCode}>
+                  <Paragraph spacing="none" className={styles.browserErrorCode}>
                     {errorCode}
                   </Paragraph>
                 )}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className={styles.errorReloadButton}
-                  disabled={isNavigating || !onReload}
-                  onClick={() => onReload?.()}
-                >
-                  <ArrowsClockwiseIcon className={styles.errorReloadIcon} />
-                  <Text>{t('browser.reload')}</Text>
-                </Button>
+                <div className={styles.browserErrorActions}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className={styles.browserErrorReloadButton}
+                    disabled={isNavigating || !onReload}
+                    onClick={() => onReload?.()}
+                  >
+                    <ArrowsClockwiseIcon className={styles.browserErrorReloadIcon} />
+                    <Text>{t('browser.reload')}</Text>
+                  </Button>
+                </div>
               </div>
+            </div>
+          )}
+          {showStartPage && (
+            <div className={styles.startPage} role="region" aria-label={t('browser.startPage')}>
+              <form
+                className={styles.startPageForm}
+                aria-label={t('browser.startSearchInput')}
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  submitStartPage()
+                }}
+              >
+                <div className={styles.startPageBrand}>VelarOS</div>
+                <label className={styles.startSearchBox}>
+                  <MagnifyingGlassIcon className={styles.startSearchIcon} aria-hidden="true" />
+                  <Input
+                    variant="ghost"
+                    size="default"
+                    className={styles.startSearchInput}
+                    value={startPageDraft}
+                    aria-label={t('browser.startSearchInput')}
+                    placeholder={t('browser.startSearchPlaceholder')}
+                    spellCheck={false}
+                    onChange={(event) => setStartPageDraft(event.target.value)}
+                  />
+                </label>
+              </form>
             </div>
           )}
           <div className={styles.fallback} aria-hidden="true" />

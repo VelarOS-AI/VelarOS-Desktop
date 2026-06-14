@@ -24,8 +24,11 @@ import { storagePathService } from '../core/PathService'
 
 /** v3 会话状态 manifest 文件名（位于隐藏系统工作区根目录）。 */
 const ChatSessionStateFileName = 'manifest-v3.json'
+/** 记录 renderer 最后 active session 的轻量元数据文件。 */
+const ChatActiveSessionStateFileName = 'active-session-v1.json'
 /** manifest  schema 版本；与 renderer 保存的 ChatSessionStateSaveSnapshot.version 对齐。 */
 const SessionStateSchemaVersion = 3
+const ActiveSessionStateSchemaVersion = 1
 /** 单 chunk 最多消息条数；影响随机读放大与 manifest.chunks 数量。 */
 const MessageChunkSize = 64
 /** message chunk 文件目录名（相对隐藏系统工作区）。 */
@@ -73,6 +76,16 @@ interface SessionManifestV3 {
   timelines: MessageTimelineRef[]
   /** StoredChatSession 元数据（title、contextView、branches 等），messages 已 strip。 */
   session: Record<string, any>
+}
+
+interface ActiveSessionStateV1 {
+  version: typeof ActiveSessionStateSchemaVersion
+  activeSessionId: string
+  updatedAt: number
+}
+
+interface ChatSessionStateSaveOptions {
+  activeSessionId?: LooseOptional<string>
 }
 
 /** 单个 chunk 文件 on-disk 格式。 */
@@ -166,20 +179,26 @@ class ChatStateStore {
    */
   public async saveSession(
     sessionId: string,
-    input: string | ChatSessionStateSaveSnapshot
+    input: string | ChatSessionStateSaveSnapshot,
+    options: ChatSessionStateSaveOptions = {}
   ): Promise<void> {
-    return this.runSerializedSessionWrite(sessionId, () => this.saveSessionNow(sessionId, input))
+    return this.runSerializedSessionWrite(sessionId, () =>
+      this.saveSessionNow(sessionId, input, options)
+    )
   }
 
   private async saveSessionNow(
     sessionId: string,
-    input: string | ChatSessionStateSaveSnapshot
+    input: string | ChatSessionStateSaveSnapshot,
+    options: ChatSessionStateSaveOptions
   ): Promise<void> {
     const parsed = this.parseSessionSaveInput(sessionId, input)
     if (!parsed) return
+    await this.saveActiveSessionState(options.activeSessionId)
 
     const dir = storagePathService.getSessionWorkspaceDir(sessionId)
-    const manifest = await this.loadManifest(sessionId)
+    const manifestPath = this.getManifestPathInDir(dir)
+    const manifest = await this.loadManifestFromPath(manifestPath)
     const timelineInputs = parsed.timelines ?? this.collectTimelineSaveInputs(parsed.session)
     if (this.shouldIgnoreDestructiveEmptySave(timelineInputs, manifest)) {
       Log.tag('ChatStateStore').warn('ignored empty session snapshot over existing messages', {
@@ -198,7 +217,7 @@ class ChatStateStore {
     await mkdir(this.getMessageChunkDir(dir), { recursive: true })
     await this.writeChangedChunks(dir, next, manifest)
     await this.deleteUnreferencedTimelines(dir, next.manifest.timelines)
-    await writeJsonFileAtomically(this.getManifestPath(sessionId), next.manifest)
+    await writeJsonFileAtomically(manifestPath, next.manifest)
   }
 
   private async runSerializedSessionWrite<T>(
@@ -226,12 +245,18 @@ class ChatStateStore {
   }
 
   /** beforeunload 同步保存；逻辑同 {@link saveSession}，使用 sync IO。 */
-  public saveSessionSync(sessionId: string, input: string | ChatSessionStateSaveSnapshot): void {
+  public saveSessionSync(
+    sessionId: string,
+    input: string | ChatSessionStateSaveSnapshot,
+    options: ChatSessionStateSaveOptions = {}
+  ): void {
     const parsed = this.parseSessionSaveInput(sessionId, input)
     if (!parsed) return
+    this.saveActiveSessionStateSync(options.activeSessionId)
 
     const dir = storagePathService.getSessionWorkspaceDir(sessionId)
-    const manifest = this.loadManifestSync(sessionId)
+    const manifestPath = this.getManifestPathInDir(dir)
+    const manifest = this.loadManifestFromPathSync(manifestPath)
     const timelineInputs = parsed.timelines ?? this.collectTimelineSaveInputs(parsed.session)
     if (this.shouldIgnoreDestructiveEmptySave(timelineInputs, manifest)) {
       Log.tag('ChatStateStore').warn('ignored empty session snapshot over existing messages', {
@@ -249,7 +274,7 @@ class ChatStateStore {
 
     this.writeChangedChunksSync(dir, next, manifest)
     this.deleteUnreferencedTimelinesSync(dir, next.manifest.timelines)
-    writeJsonFileAtomicallySync(this.getManifestPath(sessionId), next.manifest)
+    writeJsonFileAtomicallySync(manifestPath, next.manifest)
   }
 
   /**
@@ -300,9 +325,12 @@ class ChatStateStore {
       )
     )
       .flatMap((result) => (result.status === 'fulfilled' && result.value ? [result.value] : []))
-      .sort((left, right) => this.manifestUpdatedAt(right.manifest) - this.manifestUpdatedAt(left.manifest))
+    const activeSessionId = await this.loadActiveSessionId()
+    const startupManifests = activeSessionId
+      ? manifests.filter(({ manifest }) => manifest.sessionId === activeSessionId)
+      : []
 
-    for (const { dirName, manifest } of manifests) {
+    for (const { dirName, manifest } of startupManifests) {
       try {
         const session = await this.rehydrateStartupSessionForRenderer(manifest)
         return {
@@ -322,7 +350,7 @@ class ChatStateStore {
 
   /** 删除整个隐藏系统工作区目录。 */
   public async deleteSession(sessionId: string): Promise<void> {
-    await rm(storagePathService.getSessionWorkspaceDir(sessionId), { recursive: true, force: true })
+    await rm(storagePathService.getSessionWorkspacePath(sessionId), { recursive: true, force: true })
   }
 
   /**
@@ -1040,6 +1068,10 @@ class ChatStateStore {
   /** {@link loadManifest} 同步版。 */
   private loadManifestSync(sessionId: string): Nullable<SessionManifestV3> {
     const path = this.getManifestPath(sessionId)
+    return this.loadManifestFromPathSync(path)
+  }
+
+  private loadManifestFromPathSync(path: string): Nullable<SessionManifestV3> {
     if (!existsSync(path)) return null
     return this.normalizeManifest(readFileSync(path, 'utf-8'))
   }
@@ -1060,11 +1092,6 @@ class ChatStateStore {
       Log.tag('ChatStateStore').error('failed to read sessions base dir', { error })
       return []
     }
-  }
-
-  private manifestUpdatedAt(manifest: SessionManifestV3): number {
-    const sessionUpdatedAt = numberOrNull(manifest.session.updatedAt)
-    return isPresent(sessionUpdatedAt) ? sessionUpdatedAt : manifest.savedAt
   }
 
   /** 校验 manifest schema version 与必填字段，归一化 timelines 数组。 */
@@ -1342,7 +1369,11 @@ class ChatStateStore {
 
   /** manifest-v3.json 绝对路径。 */
   private getManifestPath(sessionId: string): string {
-    return join(storagePathService.getSessionWorkspaceDir(sessionId), ChatSessionStateFileName)
+    return this.getManifestPathInDir(storagePathService.getSessionWorkspacePath(sessionId))
+  }
+
+  private getManifestPathInDir(sessionDir: string): string {
+    return join(sessionDir, ChatSessionStateFileName)
   }
 
   /** 隐藏系统工作区下 messages/ chunk 根目录。 */
@@ -1363,6 +1394,70 @@ class ChatStateStore {
   /** 所有隐藏系统工作区的父目录（loadAllSessions 扫描用）。 */
   private getSessionsBaseDir(): string {
     return join(storagePathService.getRootDir(), StoragePaths.SESSION_WORKSPACE_DIR)
+  }
+
+  private getActiveSessionStatePath(): string {
+    return join(this.getSessionsBaseDir(), ChatActiveSessionStateFileName)
+  }
+
+  private normalizeActiveSessionId(value: unknown): Nullable<string> {
+    if (!isString(value)) return null
+    const trimmed = value.trim()
+    return trimmed.isBlank ? null : trimmed
+  }
+
+  private normalizeActiveSessionState(raw: string): Nullable<ActiveSessionStateV1> {
+    try {
+      const parsed = asRecord(JSON.parse(raw))
+      if (!parsed || parsed.version !== ActiveSessionStateSchemaVersion) return null
+
+      const activeSessionId = this.normalizeActiveSessionId(parsed.activeSessionId)
+      if (!activeSessionId) return null
+
+      return {
+        version: ActiveSessionStateSchemaVersion,
+        activeSessionId,
+        updatedAt: isNumber(parsed.updatedAt) ? parsed.updatedAt : 0,
+      }
+    } catch (error) {
+      Log.tag('ChatStateStore').warn('failed to parse active session state', { error })
+      return null
+    }
+  }
+
+  private async loadActiveSessionId(): Promise<Nullable<string>> {
+    const raw = await readFile(this.getActiveSessionStatePath(), 'utf-8').catch(() => null)
+    return raw ? toNullable(this.normalizeActiveSessionState(raw)?.activeSessionId) : null
+  }
+
+  private async saveActiveSessionState(activeSessionId: LooseOptional<string>): Promise<void> {
+    const normalizedActiveSessionId = this.normalizeActiveSessionId(activeSessionId)
+    if (!normalizedActiveSessionId) return
+
+    await writeJsonFileAtomically(
+      this.getActiveSessionStatePath(),
+      {
+        version: ActiveSessionStateSchemaVersion,
+        activeSessionId: normalizedActiveSessionId,
+        updatedAt: Date.now(),
+      } satisfies ActiveSessionStateV1,
+      { trailingNewline: true }
+    )
+  }
+
+  private saveActiveSessionStateSync(activeSessionId: LooseOptional<string>): void {
+    const normalizedActiveSessionId = this.normalizeActiveSessionId(activeSessionId)
+    if (!normalizedActiveSessionId) return
+
+    writeJsonFileAtomicallySync(
+      this.getActiveSessionStatePath(),
+      {
+        version: ActiveSessionStateSchemaVersion,
+        activeSessionId: normalizedActiveSessionId,
+        updatedAt: Date.now(),
+      } satisfies ActiveSessionStateV1,
+      { trailingNewline: true }
+    )
   }
 }
 

@@ -436,6 +436,22 @@
   background: var(--status-emerald-soft);
 }
 
+.composerModelRunSelectorButton {
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: 178px;
+  gap: 5px;
+  padding-inline: 8px;
+}
+
+.composerModelRunSelectorModelLabel {
+  max-width: 7rem;
+}
+
+.composerModelRunSelectorRunLabel {
+  max-width: 4.5rem;
+}
+
 .activePluginChip {
   @apply inline-flex min-w-0 items-center font-medium outline-none;
   gap: var(--chat-input-menu-item-gap);
@@ -733,6 +749,20 @@
   width: 100%;
 }
 
+.composerModelRunMenuPrimary {
+  width: 13rem;
+  padding: var(--ui-space-control-y-sm);
+}
+
+.composerModelRunMenuHeader {
+  display: block;
+  padding: 5px var(--ui-space-control-x-sm) 6px;
+  color: var(--foreground-tertiary);
+  font-size: var(--ui-font-caption);
+  font-weight: 600;
+  line-height: var(--ui-line-compact);
+}
+
 .composerPluginHeader {
   color: var(--foreground-tertiary);
   font-size: var(--ui-font-caption);
@@ -853,15 +883,7 @@
 }
 
 .composerPluginMenu {
-  position: absolute;
-  bottom: 0;
-  left: calc(100% + var(--chat-input-menu-flyout-gap));
-  z-index: 1;
   width: var(--chat-input-menu-plugin-width);
-  border: 1px solid var(--chat-input-menu-divider);
-  border-radius: var(--ui-radius-overlay);
-  background: var(--card);
-  box-shadow: 0 18px 44px color-mix(in srgb, var(--foreground) 10%, transparent);
 }
 
 .composerPluginItem[data-plugin-id='office'] {
@@ -879,12 +901,14 @@
   --composer-plugin-bg: var(--status-violet-soft);
 }
 
-.composerPluginItem.selected {
+.composerPluginItem.selected,
+.composerPluginItem[data-selected='true'] {
   color: var(--composer-plugin-fg);
   background: var(--composer-plugin-bg);
 }
 
-.composerPluginItem.selected .composerPluginIcon {
+.composerPluginItem.selected .composerPluginIcon,
+.composerPluginItem[data-selected='true'] .composerPluginIcon {
   color: var(--primary-foreground);
   background: var(--composer-plugin-fg);
 }
@@ -901,33 +925,33 @@
 
 .composerOfficeDetailMenu {
   @apply flex flex-col gap-1;
-  position: absolute;
-  bottom: 0;
-  left: calc(100% + var(--chat-input-menu-flyout-gap));
-  z-index: 2;
-  width: 10rem;
-  padding: var(--ui-space-control-y-sm);
-  border: 1px solid var(--chat-input-menu-divider);
-  border-radius: var(--ui-radius-overlay);
-  background: var(--card);
-  box-shadow: 0 18px 44px color-mix(in srgb, var(--foreground) 10%, transparent);
 }
 
-.composerOfficeDetailList {
-  @apply flex flex-col gap-1;
+.composerOfficeDetailMenu::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(-1 * var(--cascading-menu-flyout-gap));
+  width: var(--cascading-menu-flyout-gap);
 }
 
 .composerOfficeDetailItem {
   @apply inline-flex w-full items-center border bg-transparent text-left font-medium transition-colors;
   --composer-plugin-fg: var(--status-blue);
   --composer-plugin-bg: var(--status-blue-soft);
+  --cascading-menu-item-bg: var(--composer-plugin-bg);
+  --cascading-menu-item-fg: var(--composer-plugin-fg);
+  --cascading-menu-item-hover-bg: var(--composer-plugin-bg);
+  --cascading-menu-selected-bg: var(--composer-plugin-bg);
+  --cascading-menu-selected-fg: var(--composer-plugin-fg);
   min-width: 0;
   min-height: calc(var(--ui-control-height-xs) - 2px);
   gap: var(--chat-input-menu-item-gap);
   padding: var(--chat-input-menu-item-gap) var(--ui-space-control-x-sm);
   border-radius: var(--ui-radius-control-sm);
   border-color: transparent;
-  color: var(--foreground);
+  color: var(--composer-plugin-fg);
   font-size: var(--ui-font-caption);
   line-height: var(--ui-line-compact);
   cursor: pointer;
@@ -959,7 +983,7 @@
 }
 
 .composerOfficeDetailItem:hover {
-  background: var(--background-muted);
+  background: var(--composer-plugin-bg);
 }
 
 .composerOfficeDetailItem[data-selected='true'] {

@@ -101,7 +101,11 @@ class SystemIpc extends IpcEndpoint {
     this.systemService.subscribeBackgroundTaskChanges((payload) => {
       for (const window of BrowserWindow.getAllWindows()) {
         if (window.isDestroyed() || window.webContents.isDestroyed()) continue
-        typedIpc.renderer.send(window.webContents, IpcChannel.System_BackgroundTasksChanged, payload)
+        typedIpc.renderer.send(
+          window.webContents,
+          IpcChannel.System_BackgroundTasksChanged,
+          payload
+        )
       }
     })
   }
@@ -147,10 +151,7 @@ class SystemIpc extends IpcEndpoint {
 
     this.handleResult(
       IpcChannel.System_TerminateBackgroundTask,
-      (
-        event,
-        request: SystemBackgroundTaskTerminateRequest
-      ): SystemBackgroundTaskTerminateResult =>
+      (event, request: SystemBackgroundTaskTerminateRequest): SystemBackgroundTaskTerminateResult =>
         this.systemService.terminateBackgroundTask(withResolvedSystemSession(event, request))
     )
 
@@ -213,8 +214,13 @@ class SystemIpc extends IpcEndpoint {
 
     this.handleResult(
       IpcChannel.System_SaveBrowserRecipeStepFromSelection,
-      (event, request: SystemBrowserSaveRecipeStepRequest): Promise<SystemBrowserSaveRecipeStepResult> =>
-        this.systemService.saveBrowserRecipeStepFromSelection(withResolvedSystemSession(event, request))
+      (
+        event,
+        request: SystemBrowserSaveRecipeStepRequest
+      ): Promise<SystemBrowserSaveRecipeStepResult> =>
+        this.systemService.saveBrowserRecipeStepFromSelection(
+          withResolvedSystemSession(event, request)
+        )
     )
 
     this.handleResult(
@@ -328,7 +334,6 @@ class SystemIpc extends IpcEndpoint {
       (event, request: SystemDeleteWorkspaceCheckpointRequest): Promise<void> =>
         this.systemService.deleteWorkspaceCheckpoint(withResolvedSystemSession(event, request))
     )
-
   }
 
   private registerAppIpc(): void {
@@ -515,6 +520,8 @@ class SystemIpc extends IpcEndpoint {
           normalized.sessionId,
           normalized.action,
           {
+            sshCommand: normalized.sshCommand,
+            privateKeyPath: normalized.privateKeyPath,
             sshKeyPath: normalized.sshKeyPath,
           }
         )

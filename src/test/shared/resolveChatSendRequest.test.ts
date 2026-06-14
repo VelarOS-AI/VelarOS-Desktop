@@ -31,6 +31,16 @@ test('resolveChatSendRequestOptions preserves explicit goal mode', () => {
   assert.equal(resolved.goalMode, true)
 })
 
+test('resolveChatSendRequestOptions preserves explicit run profile', () => {
+  const resolved = resolveChatSendRequestOptions({
+    sessionId: 'session-run-profile',
+    messages: [],
+    runProfile: 'expanded',
+  })
+
+  assert.equal(resolved.runProfile, 'expanded')
+})
+
 test('resolveChatSendRequestOptions omits web search from control output', () => {
   const resolved = resolveChatSendRequestOptions({
     sessionId: 'session-default-web-search',

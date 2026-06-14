@@ -43,7 +43,7 @@ export interface SidebarSessionListState {
 export interface SidebarSessionListActions {
   onNavigateChat: () => void
   onNavigateDev: () => void
-  onStartNewSession: () => string
+  onStartNewSession: (kind?: ChatSessionKind) => string
   onSelectSession: (sessionId: string) => void
   onDeleteSession: (sessionId: string) => Promise<void>
   onTerminateSessionBackgroundTasks: (sessionId: string) => Promise<number>
@@ -60,6 +60,7 @@ export interface SidebarSessionListControl {
   sessions: ChatSession[]
   knownSessionIds: readonly string[]
   newSessionKind: ChatSessionKind
+  canCreateDevSession: boolean
   activeSessionId: string
   isDeleteDisabled: boolean
   deletingSessionId: Nullable<string>

@@ -1,4 +1,5 @@
 import { resolveRunProfilePolicyForRuntime } from '@velaros/core/constants/runProfiles'
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
   ChatConfig,
   ChatSendRequest,
@@ -17,7 +18,7 @@ import { resolveExecutionChatConfig } from '../model/ExecutionChatConfig'
 interface ResolveChatRunPlanInput {
   request: ChatSendRequest
   chatConfig: ChatConfig
-  systemConfig: Pick<SystemConfig, 'providerRuntimeConfigs'>
+  systemConfig: Pick<SystemConfig, 'providerRuntimeConfigs' | 'advancedRuntime'>
 }
 
 interface ChatRunPlan {
@@ -42,24 +43,28 @@ function resolveChatRunPlan({
     developerContext: request.developerContext,
   })
   const requestOptions = resolveChatSendRequestOptions(request)
+  const resolvedRequestOptions: ResolvedChatSendRequestOptions = {
+    ...requestOptions,
+    autoMemoryEnabled: systemConfig.advancedRuntime.autoMemoryEnabled,
+    workspaceSandboxEnabled: systemConfig.advancedRuntime.workspaceSandboxEnabled,
+  }
   const runProfilePolicy = resolveRunProfilePolicyForRuntime({
-    requested: requestOptions.runProfile,
+    requested: resolvedRequestOptions.runProfile,
     model: effectiveChatConfig.model,
   })
   const requestedOrchestratorMode: CodingOrchestratorMode =
-    requestOptions.requestedOrchestratorMode === 'on' ||
-    runProfilePolicy.defaults.orchestratorMode === 'on'
-      ? 'on'
-      : 'off'
+    resolvedRequestOptions.requestedOrchestratorMode === 'on' ? 'on' : 'off'
   const orchestratorMode: CodingOrchestratorMode =
-    requestedOrchestratorMode === 'on' && surfaceProfile.modelPolicy.allowOrchestratorMode
+    requestedOrchestratorMode === 'on' &&
+    resolvedRequestOptions.space === WorkspaceSpaceKind.Project &&
+    surfaceProfile.modelPolicy.allowOrchestratorMode
       ? 'on'
       : 'off'
 
   return {
     chatConfig: effectiveChatConfig,
     surfaceProfile,
-    requestOptions,
+    requestOptions: resolvedRequestOptions,
     runProfilePolicy,
     orchestratorMode,
   }

@@ -68,6 +68,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     sessions,
     knownSessionIds,
     newSessionKind,
+    canCreateDevSession,
     activeSessionId,
     isDeleteDisabled,
     deletingSessionId,
@@ -503,7 +504,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
     <>
       {!collapsed && (
         <SidebarSessionHeader
-          mode={newSessionKind}
+          canCreateDevSession={canCreateDevSession}
           keyboardNavigationActive={keyboardNavigationActive}
           keyboardNavigationVisualActive={visualKeyboardNavigationActive}
           sessionsLabelId={sessionsLabelId}

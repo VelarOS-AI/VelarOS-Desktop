@@ -17,7 +17,6 @@ const RendererDir = resolve(TestDir, '../../../renderer/src')
 const BooleanCoercionBoundaryFiles = [
   'hooks/chat/runtime/hooks/useChatExecutionActions/useChatExecutionBranches.ts',
   'hooks/chat/runtime/hooks/useChatExecutionActions/useChatExecutionCheckpointTravel.ts',
-  'features/devWorkbench/DevWorkbenchPagePresentation.tsx',
 ] as const
 
 const ForbiddenBooleanCoercionPatterns = [

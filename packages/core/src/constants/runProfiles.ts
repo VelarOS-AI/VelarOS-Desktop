@@ -63,7 +63,6 @@ const RunProfileDefinitions: Record<
     defaults: {
       thinkingDepth: 'fast',
       toolSurfaceProfile: 'preset',
-      orchestratorMode: 'off',
     },
     automaticToolCategories: [],
   },
@@ -80,7 +79,6 @@ const RunProfileDefinitions: Record<
     defaults: {
       thinkingDepth: 'fast',
       toolSurfaceProfile: 'guided',
-      orchestratorMode: 'off',
     },
     automaticToolCategories: [],
   },
@@ -99,7 +97,6 @@ const RunProfileDefinitions: Record<
     defaults: {
       thinkingDepth: 'balanced',
       toolSurfaceProfile: 'direct',
-      orchestratorMode: 'off',
     },
     automaticToolCategories: [],
   },
@@ -116,7 +113,6 @@ const RunProfileDefinitions: Record<
     defaults: {
       thinkingDepth: 'deep',
       toolSurfaceProfile: 'expert',
-      orchestratorMode: 'on',
     },
     automaticToolCategories: ['web', 'knowledge'],
   },

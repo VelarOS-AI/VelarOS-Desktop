@@ -1,26 +1,23 @@
-import {
-  type ChatInputManualTestPromptOption,
-  type ChatInputSkillOption,
-} from '@components/chat/composer/chatInputTypes'
 import { type ComposerAddMenuProps } from '@components/chat/composer/ComposerAddMenu'
 import type { MessageKey } from '@/i18n'
 
 export interface ChatInputComposerAddMenuBridgeInput {
-  disabled: boolean
-  t: (key: MessageKey, params?: Record<string, string | number>) => string
-  menuOpen: boolean
-  onMenuOpenChange: (open: boolean) => void
-  activeSubmenuId: ComposerAddMenuProps['menu']['activeSubmenuId']
-  onActiveSubmenuChangeFromCascading: ComposerAddMenuProps['menu']['onActiveSubmenuChangeFromCascading']
-  onCloseSubmenus: ComposerAddMenuProps['menu']['onCloseSubmenus']
-  onSelectFilesClick: () => void
-  canAttachFiles: boolean
-  canToggleSkills: boolean
-  quickPrompts: ChatInputManualTestPromptOption[]
-  availableSkills: ChatInputSkillOption[]
-  selectedSkillIdSet: ReadonlySet<string>
-  updateSelectedSkill: ComposerAddMenuProps['features']['updateSelectedSkill']
-  handleSelectQuickPrompt: ComposerAddMenuProps['features']['handleSelectQuickPrompt']
+  chrome: {
+    disabled: boolean
+    t: (key: MessageKey, params?: Record<string, string | number>) => string
+  }
+  menu: ComposerAddMenuProps['menu']
+  attachments: {
+    onSelectFilesClick: () => void
+    canAttachFiles: boolean
+  }
+  features: Omit<
+    ComposerAddMenuProps['features'],
+    'showSkillsSubmenu' | 'showQuickPromptsSubmenu' | 'showPluginsSubmenu'
+  > & {
+    canTogglePlugins: boolean
+    canToggleSkills: boolean
+  }
 }
 
 export function buildChatInputComposerAddMenuProps(
@@ -28,32 +25,27 @@ export function buildChatInputComposerAddMenuProps(
   input: ChatInputComposerAddMenuBridgeInput
 ): Nullable<ComposerAddMenuProps> {
   if (!canShowComposerMenu) return null
+  const { chrome, menu, attachments, features } = input
+  const { canTogglePlugins, canToggleSkills, pluginOptions, quickPrompts, ...featureControls } =
+    features
 
   return {
     chrome: {
-      disabled: input.disabled,
-      t: input.t,
-      anchorMenuLabel: input.t('chat.composerAddMenu'),
+      ...chrome,
+      anchorMenuLabel: chrome.t('chat.composerAddMenu'),
     },
-    menu: {
-      menuOpen: input.menuOpen,
-      onMenuOpenChange: input.onMenuOpenChange,
-      activeSubmenuId: input.activeSubmenuId,
-      onActiveSubmenuChangeFromCascading: input.onActiveSubmenuChangeFromCascading,
-      onCloseSubmenus: input.onCloseSubmenus,
-    },
+    menu,
     attachments: {
-      showAddFilesItem: input.canAttachFiles,
-      onSelectFilesClick: input.onSelectFilesClick,
+      showAddFilesItem: attachments.canAttachFiles,
+      onSelectFilesClick: attachments.onSelectFilesClick,
     },
     features: {
-      showSkillsSubmenu: input.canToggleSkills,
-      showQuickPromptsSubmenu: !input.quickPrompts.isEmpty,
-      availableSkills: input.availableSkills,
-      quickPrompts: input.quickPrompts,
-      selectedSkillIdSet: input.selectedSkillIdSet,
-      updateSelectedSkill: input.updateSelectedSkill,
-      handleSelectQuickPrompt: input.handleSelectQuickPrompt,
+      ...featureControls,
+      showSkillsSubmenu: canToggleSkills,
+      showQuickPromptsSubmenu: !quickPrompts.isEmpty,
+      showPluginsSubmenu: canTogglePlugins && !pluginOptions.isEmpty,
+      quickPrompts,
+      pluginOptions,
     },
   }
 }

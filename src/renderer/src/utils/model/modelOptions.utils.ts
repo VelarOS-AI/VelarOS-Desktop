@@ -176,10 +176,16 @@ export function resolveEffectiveProviderModelSelection({
   const provider = selectedProvider ?? config.provider
   const runtimeConfig = resolveRuntimeConfig(provider, config, providerRuntimeConfigs)
   const defaultModel = provider === config.provider ? config.model : runtimeConfig.defaultModel
+  const selectedModelValue = selectedModel.trim()
+  const staleConfigModel =
+    provider !== config.provider &&
+    !selectedModelValue.isBlank &&
+    selectedModelValue === config.model.trim()
+  const requestedModel = staleConfigModel ? defaultModel : selectedModelValue || defaultModel
 
   return {
     provider,
-    model: getResolvedProviderModel(provider, selectedModel || defaultModel || undefined),
+    model: getResolvedProviderModel(provider, requestedModel || undefined),
   }
 }
 

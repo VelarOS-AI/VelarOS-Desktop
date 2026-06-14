@@ -1,0 +1,278 @@
+import { memo, type ReactElement, useCallback, useMemo, useState } from 'react'
+import { CaretDownIcon, CaretRightIcon } from '@phosphor-icons/react'
+
+import type { RunProfileSelectionId } from '@velaros/core/types'
+import { Button } from '@velaros/ui/primitives/buttons/Button'
+import { Text } from '@velaros/ui/primitives/display/Text'
+import { Switch } from '@velaros/ui/primitives/forms/Switch'
+
+import {
+  BusinessCascadingMenu,
+  BusinessCascadingMenuItem,
+  BusinessCascadingSubmenuSection,
+} from '@components/business/menu'
+import type { ModelSelectOption, ProviderModelSelectOption } from '@utils/model/modelOptions.utils'
+import type { MessageKey } from '@/i18n'
+
+import type { ChatComposerModelSelectorControl } from './ChatComposer'
+import type {
+  ChatInputPureChatControl,
+  ChatInputRunProfileControl,
+} from './chatInputTypes'
+
+import styles from '@/styles/components/chat/composer/ChatInput.module.css'
+
+interface ComposerRunProfileOption {
+  value: RunProfileSelectionId
+  labelKey: MessageKey
+}
+
+export interface ComposerModelRunSelectorProps {
+  t: (key: MessageKey) => string
+  modelSelector?: ChatComposerModelSelectorControl
+  runProfile?: ChatInputRunProfileControl
+  pureChat?: ChatInputPureChatControl
+}
+
+const RunProfileOptions: ComposerRunProfileOption[] = [
+  { value: 'auto', labelKey: 'chat.composerRunProfile_auto' },
+  { value: 'tiny', labelKey: 'chat.composerRunProfile_tiny' },
+  { value: 'compact', labelKey: 'chat.composerRunProfile_compact' },
+  { value: 'balanced', labelKey: 'chat.composerRunProfile_balanced' },
+  { value: 'expanded', labelKey: 'chat.composerRunProfile_expanded' },
+]
+
+function getSelectedModelLabel(
+  providerOption: Nullable<ProviderModelSelectOption>,
+  model: string
+): string {
+  const selectedModel = providerOption?.models.find((option) => option.value === model)
+  return selectedModel?.label ?? model
+}
+
+function getProviderModelDisplayLabel(
+  providerOption: ProviderModelSelectOption,
+  visibleProvider: Nullable<ProviderModelSelectOption>,
+  selectedModel: string
+): string {
+  const model = resolveVisibleProviderModel(providerOption, visibleProvider, selectedModel)
+
+  return getSelectedModelLabel(providerOption, model)
+}
+
+function resolveVisibleProviderModel(
+  providerOption: ProviderModelSelectOption,
+  visibleProvider: Nullable<ProviderModelSelectOption>,
+  selectedModel: string
+): string {
+  const candidate =
+    visibleProvider?.value === providerOption.value
+      ? selectedModel.trim() || providerOption.defaultModel
+      : providerOption.defaultModel
+
+  if (providerOption.models.some((option) => option.value === candidate)) return candidate
+
+  return providerOption.defaultModel || providerOption.models.first?.value || candidate
+}
+
+function ComposerModelRunSelectorImpl({
+  t,
+  modelSelector,
+  runProfile,
+  pureChat,
+}: ComposerModelRunSelectorProps): ReactElement {
+  const [open, setOpen] = useState(false)
+  const [activeProvider, setActiveProvider] = useState<Nullable<string>>(null)
+  const selectedProvider = useMemo(
+    () =>
+      toNullable(
+        modelSelector?.providers.find((option) => option.value === modelSelector.provider)
+      ),
+    [modelSelector?.provider, modelSelector?.providers]
+  )
+  const fallbackProvider = toNullable(modelSelector?.providers[0])
+  const visibleProvider = selectedProvider ?? fallbackProvider
+  const activeProviderOption = toNullable(
+    modelSelector?.providers.find((option) => option.value === activeProvider)
+  )
+  const visibleModel =
+    visibleProvider && modelSelector
+      ? resolveVisibleProviderModel(visibleProvider, visibleProvider, modelSelector.model)
+      : ''
+  const selectedModelLabel = modelSelector
+    ? getSelectedModelLabel(visibleProvider, visibleModel)
+    : t('chat.selectModel')
+  const selectedModelDisplayLabel =
+    modelSelector && visibleProvider
+      ? `${visibleProvider.label} / ${selectedModelLabel}`
+      : selectedModelLabel
+  const selectedRunProfileLabel = runProfile
+    ? t(
+        RunProfileOptions.find((option) => option.value === runProfile.value)?.labelKey ??
+          'chat.composerRunProfile_auto'
+      )
+    : t('chat.composerRunProfile_auto')
+  const disabled =
+    (!modelSelector || modelSelector.disabled || modelSelector.providers.isEmpty) &&
+    (!runProfile || runProfile.disabled) &&
+    (!pureChat || pureChat.disabled)
+  const handleOpenChange = useCallback(
+    (nextOpen: boolean): void => {
+      setOpen(nextOpen)
+      if (!nextOpen) setActiveProvider(null)
+    },
+    []
+  )
+
+  return (
+    <BusinessCascadingMenu
+      open={open}
+      onOpenChange={handleOpenChange}
+      activeSubmenuId={activeProvider}
+      onActiveSubmenuChange={setActiveProvider}
+      onCloseSubmenus={() => setActiveProvider(null)}
+      side="top"
+      align="end"
+      sideOffset={8}
+      widthStrategy="content"
+      anchor={({ getAnchorProps }) => (
+        <Button
+          variant="ghost"
+          size="sm"
+          {...getAnchorProps<HTMLButtonElement>({ disabled })}
+          disabled={disabled}
+          className={styles.composerModelRunSelectorButton}
+          title={`${selectedModelDisplayLabel} / ${selectedRunProfileLabel}`}
+        >
+          <Text tone="strong" truncate className={styles.composerModelRunSelectorModelLabel}>
+            {selectedModelDisplayLabel}
+          </Text>
+          <Text tone="caption" truncate className={styles.composerModelRunSelectorRunLabel}>
+            {selectedRunProfileLabel}
+          </Text>
+          <CaretDownIcon size={12} />
+        </Button>
+      )}
+    >
+      {(menu) => (
+        <>
+          <div
+            {...menu.getPrimaryPanelProps({
+              role: 'menu',
+              className: styles.composerModelRunMenuPrimary,
+            })}
+          >
+            <Text className={styles.composerModelRunMenuHeader}>
+              {t('chat.composerRunProfile')}
+            </Text>
+            {runProfile
+              ? RunProfileOptions.map((option) => (
+                  <BusinessCascadingMenuItem
+                    key={option.value}
+                    menu={menu}
+                    interaction="leaf"
+                    selected={runProfile.value === option.value}
+                    label={t(option.labelKey)}
+                    disabled={runProfile.disabled}
+                    onClick={() => {
+                      runProfile.onChange(option.value)
+                      menu.close()
+                    }}
+                  />
+                ))
+              : null}
+
+            {modelSelector ? (
+              <Text className={styles.composerModelRunMenuHeader}>
+                {t('chat.composerModelSection')}
+              </Text>
+            ) : null}
+
+            {modelSelector
+              ? modelSelector.providers.map((providerOption) => {
+                  const modelLabel = getProviderModelDisplayLabel(
+                    providerOption,
+                    visibleProvider,
+                    modelSelector.model
+                  )
+                  const selected = providerOption.value === visibleProvider?.value
+
+                  return (
+                    <BusinessCascadingMenuItem
+                      key={providerOption.value}
+                      menu={menu}
+                      submenuId={providerOption.value}
+                      selected={selected}
+                      label={`${providerOption.label} / ${modelLabel}`}
+                      title={providerOption.description || `${providerOption.label} / ${modelLabel}`}
+                      disabled={modelSelector.disabled || providerOption.models.isEmpty}
+                      trailing={<CaretRightIcon size={12} className={menu.classes.disclosure} />}
+                    />
+                  )
+                })
+              : null}
+
+            {pureChat ? (
+              <BusinessCascadingMenuItem
+                menu={menu}
+                interaction="leaf"
+                selected={pureChat.value}
+                showSelectedIndicator={false}
+                label={t('chat.composerPureChatMode')}
+                disabled={pureChat.disabled}
+                onClick={() => pureChat.onChange(!pureChat.value)}
+                trailing={
+                  <Switch
+                    size="xs"
+                    checked={pureChat.value}
+                    disabled={pureChat.disabled}
+                    className={styles.composerMenuSwitch}
+                    onClick={(event) => event.stopPropagation()}
+                    onCheckedChange={pureChat.onChange}
+                  />
+                }
+              />
+            ) : null}
+          </div>
+
+          {modelSelector && activeProviderOption ? (
+            <BusinessCascadingSubmenuSection
+              menu={menu}
+              header={<Text tone="caption">{activeProviderOption.label}</Text>}
+              submenuWidth="16rem"
+            >
+              {activeProviderOption.models.map((option: ModelSelectOption) => {
+                const activeProviderVisibleModel = resolveVisibleProviderModel(
+                  activeProviderOption,
+                  visibleProvider,
+                  modelSelector.model
+                )
+                const selected =
+                  activeProviderOption.value === visibleProvider?.value &&
+                  option.value === activeProviderVisibleModel
+
+                return (
+                  <BusinessCascadingMenuItem
+                    key={option.value}
+                    menu={menu}
+                    selected={selected}
+                    title={option.description || option.label}
+                    onClick={() => {
+                      modelSelector.onChange(activeProviderOption.value, option.value)
+                      menu.close()
+                    }}
+                  >
+                    <Text className={menu.classes.itemLabel}>{option.label}</Text>
+                  </BusinessCascadingMenuItem>
+                )
+              })}
+            </BusinessCascadingSubmenuSection>
+          ) : null}
+        </>
+      )}
+    </BusinessCascadingMenu>
+  )
+}
+
+export const ComposerModelRunSelector = memo(ComposerModelRunSelectorImpl)
+ComposerModelRunSelector.displayName = 'ComposerModelRunSelector'

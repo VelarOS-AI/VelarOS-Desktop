@@ -27,6 +27,7 @@ import {
 import {
   assertAutoVerificationMode,
   assertThinkingDepth,
+  resolveRunProfileSelectionId,
 } from '@velaros/core/constants/typedFieldAsserts'
 import type {
   AgentProviderAdapterConfig,
@@ -62,6 +63,9 @@ type PersistedMemoryEmbeddingConfigInput =
   NonNullable<PersistedSystemConfigInput>['memoryEmbedding']
 type PersistedContextSummarizerConfigInput =
   NonNullable<PersistedSystemConfigInput>['contextSummarizer']
+type PersistedBrowserConfigInput = NonNullable<PersistedSystemConfigInput>['browser']
+type PersistedAdvancedRuntimeConfigInput =
+  NonNullable<PersistedSystemConfigInput>['advancedRuntime']
 type PersistedTeamModelMatrixInput = NonNullable<
   NonNullable<PersistedSystemConfigInput>['teamModelMatrix']
 >
@@ -175,17 +179,12 @@ class ConfigNormalizer {
     chatConfig: ChatConfig
   ): SystemConfig {
     return {
-      thinkingDepth:
-        isNotUndefined(input?.thinkingDepth)
-          ? assertThinkingDepth(input.thinkingDepth, 'system.thinkingDepth')
-          : DefaultSystemConfig.thinkingDepth,
-      autoVerificationMode:
-        isNotUndefined(input?.autoVerificationMode)
-          ? assertAutoVerificationMode(
-              input.autoVerificationMode,
-              'system.autoVerificationMode'
-            )
-          : DefaultSystemConfig.autoVerificationMode,
+      thinkingDepth: isNotUndefined(input?.thinkingDepth)
+        ? assertThinkingDepth(input.thinkingDepth, 'system.thinkingDepth')
+        : DefaultSystemConfig.thinkingDepth,
+      autoVerificationMode: isNotUndefined(input?.autoVerificationMode)
+        ? assertAutoVerificationMode(input.autoVerificationMode, 'system.autoVerificationMode')
+        : DefaultSystemConfig.autoVerificationMode,
       defaultEditor:
         isSystemDefaultEditorId(input?.defaultEditor) &&
         input.defaultEditor !== SystemDefaultEditorSystemId
@@ -204,6 +203,8 @@ class ConfigNormalizer {
       openRouter: this.normalizeOpenRouterConfig(input?.openRouter),
       memoryEmbedding: this.normalizeMemoryEmbeddingConfig(input?.memoryEmbedding),
       contextSummarizer: this.normalizeContextSummarizerConfig(input?.contextSummarizer),
+      browser: this.normalizeBrowserConfig(input?.browser),
+      advancedRuntime: this.normalizeAdvancedRuntimeConfig(input?.advancedRuntime),
     }
   }
 
@@ -389,8 +390,15 @@ class ConfigNormalizer {
 
   /** 归一化 Git 全局配置。 */
   private normalizeGitConfig(input: PersistedGitConfigInput): SystemConfig['git'] {
+    const privateKeyPath =
+      input?.privateKeyPath?.trim() ||
+      input?.sshKeyPath?.trim() ||
+      DefaultSystemConfig.git.privateKeyPath
+
     return {
-      sshKeyPath: input?.sshKeyPath?.trim() ?? DefaultSystemConfig.git.sshKeyPath,
+      sshCommand: input?.sshCommand?.trim() || DefaultSystemConfig.git.sshCommand,
+      privateKeyPath,
+      sshKeyPath: input?.sshKeyPath?.trim() || privateKeyPath,
     }
   }
 
@@ -511,7 +519,8 @@ class ConfigNormalizer {
 
     if (raw === 'auto' || raw === 'chat-config') return { provider: raw, model }
 
-    if (KnownProviderIds.has(raw as ChatProviderId)) return { provider: raw as ChatProviderId, model }
+    if (KnownProviderIds.has(raw as ChatProviderId))
+      return { provider: raw as ChatProviderId, model }
 
     return { provider: fallback, model }
   }
@@ -525,9 +534,66 @@ class ConfigNormalizer {
     const fallback = DefaultSystemConfig.contextSummarizer.provider
     if (!raw || raw === 'chat-config') return { provider: 'chat-config', model }
 
-    if (KnownProviderIds.has(raw as ChatProviderId)) return { provider: raw as ChatProviderId, model }
+    if (KnownProviderIds.has(raw as ChatProviderId))
+      return { provider: raw as ChatProviderId, model }
 
     return { provider: fallback, model }
+  }
+
+  /** 归一化浏览器配置。 */
+  private normalizeBrowserConfig(input: PersistedBrowserConfigInput): SystemConfig['browser'] {
+    const searchEngine = input?.searchEngine
+
+    return {
+      searchEngine:
+        searchEngine === 'google' || searchEngine === 'bing'
+          ? searchEngine
+          : DefaultSystemConfig.browser.searchEngine,
+    }
+  }
+
+  /** 归一化高级运行时控制。 */
+  private normalizeAdvancedRuntimeConfig(
+    input: PersistedAdvancedRuntimeConfigInput
+  ): SystemConfig['advancedRuntime'] {
+    return {
+      runProfileOverride: resolveRunProfileSelectionId(
+        input?.runProfileOverride,
+        DefaultSystemConfig.advancedRuntime.runProfileOverride,
+        'system.advancedRuntime.runProfileOverride'
+      ),
+      autoMemoryEnabled: isBoolean(input?.autoMemoryEnabled)
+        ? input.autoMemoryEnabled
+        : DefaultSystemConfig.advancedRuntime.autoMemoryEnabled,
+      workspaceSandboxEnabled: isBoolean(input?.workspaceSandboxEnabled)
+        ? input.workspaceSandboxEnabled
+        : DefaultSystemConfig.advancedRuntime.workspaceSandboxEnabled,
+      permissionConfirmationMode: this.resolvePermissionConfirmationMode(input),
+    }
+  }
+
+  private resolvePermissionConfirmationMode(
+    input: PersistedAdvancedRuntimeConfigInput
+  ): SystemConfig['advancedRuntime']['permissionConfirmationMode'] {
+    switch (input?.permissionConfirmationMode) {
+      case 'standard-open':
+      case 'never-ask':
+      case 'ask-every-time':
+        return input.permissionConfirmationMode
+      default:
+        break
+    }
+
+    switch (true) {
+      case isTrue(input?.cautiousPermissionMode):
+        return 'ask-every-time'
+      case isFalse(input?.cautiousPermissionMode):
+        return 'standard-open'
+      default:
+        break
+    }
+
+    return DefaultSystemConfig.advancedRuntime.permissionConfirmationMode
   }
 
   /** 过滤空字符串并去重。 */

@@ -4,6 +4,8 @@ import { spawn } from 'node:child_process'
 
 import { getFullRootScriptCommand, getFullRootScriptEntries } from './full-root-scripts.mjs'
 
+const TerminationEscalationDelayMs = 5_000
+
 function quoteShellArg(value) {
   return `'${String(value).replaceAll("'", "'\\''")}'`
 }
@@ -34,15 +36,68 @@ function printList() {
 function parseArgs(argv) {
   const [scriptName, ...scriptArgs] = argv
 
-  if (!scriptName || scriptName === '--help' || scriptName === '-h') {
-    return { mode: 'help', scriptArgs: [], scriptName: null }
+  if (!scriptName || scriptName === '--help' || scriptName === '-h') return {
+    mode: 'help',
+    scriptArgs: [],
+    scriptName: null,
   }
 
-  if (scriptName === '--list') {
-    return { mode: 'list', scriptArgs: [], scriptName: null }
+  if (scriptName === '--list') return {
+    mode: 'list',
+    scriptArgs: [],
+    scriptName: null,
   }
 
   return { mode: 'run', scriptArgs, scriptName }
+}
+
+function isChildRunning(child) {
+  return child.exitCode === null && child.signalCode === null
+}
+
+function signalChildProcessGroup(child, signal) {
+  if (!child.pid || !isChildRunning(child)) return
+
+  if (process.platform !== 'win32') {
+    try {
+      process.kill(-child.pid, signal)
+      return
+    } catch (error) {
+      if (error?.code !== 'ESRCH') {
+        throw error
+      }
+    }
+  }
+
+  child.kill(signal)
+}
+
+function forceKillChildProcessGroup(child) {
+  if (!child.pid || !isChildRunning(child)) return
+
+  if (process.platform !== 'win32') {
+    try {
+      process.kill(-child.pid, 'SIGKILL')
+      return
+    } catch (error) {
+      if (error?.code !== 'ESRCH') {
+        throw error
+      }
+    }
+  }
+
+  child.kill('SIGKILL')
+}
+
+function getSignalExitCode(signal) {
+  switch (signal) {
+    case 'SIGINT':
+      return 130
+    case 'SIGTERM':
+      return 143
+    default:
+      return 1
+  }
 }
 
 function runCommand(command, args) {
@@ -52,12 +107,43 @@ function runCommand(command, args) {
 
   const child = spawn(commandWithArgs, {
     cwd: process.cwd(),
+    detached: process.platform !== 'win32',
     env: process.env,
     shell: true,
     stdio: 'inherit',
   })
 
+  let forwardedSignal = null
+  let escalationTimer = null
+
+  const clearEscalationTimer = () => {
+    if (escalationTimer) {
+      clearTimeout(escalationTimer)
+      escalationTimer = null
+    }
+  }
+
+  const terminateChild = (signal) => {
+    if (forwardedSignal) return
+
+    forwardedSignal = signal
+    signalChildProcessGroup(child, signal)
+    escalationTimer = setTimeout(() => {
+      forceKillChildProcessGroup(child)
+    }, TerminationEscalationDelayMs)
+  }
+
+  process.once('SIGTERM', () => terminateChild('SIGTERM'))
+  process.once('SIGINT', () => terminateChild('SIGINT'))
+
   child.on('exit', (code, signal) => {
+    clearEscalationTimer()
+
+    if (forwardedSignal) {
+      process.exitCode = getSignalExitCode(forwardedSignal)
+      return
+    }
+
     if (signal) {
       process.kill(process.pid, signal)
       return

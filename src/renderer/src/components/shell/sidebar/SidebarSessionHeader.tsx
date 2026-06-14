@@ -1,4 +1,10 @@
-import { FolderPlusIcon, KeyboardIcon, MagnifyingGlassIcon, PlusIcon } from '@phosphor-icons/react'
+import {
+  FolderPlusIcon,
+  KeyboardIcon,
+  MagnifyingGlassIcon,
+  PlusIcon,
+  TerminalWindowIcon,
+} from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
@@ -11,10 +17,10 @@ import { useI18n } from '@/i18n'
 import styles from '@/styles/components/shell/Sidebar.module.css'
 
 interface SidebarSessionHeaderProps {
-  mode: ChatSessionKind
+  canCreateDevSession: boolean
   keyboardNavigationActive: boolean
   keyboardNavigationVisualActive?: boolean
-  onStartNewSession: () => void
+  onStartNewSession: (kind?: ChatSessionKind) => void
   onCreateFolder: () => void
   onOpenSearch: () => void
   onToggleKeyboardNavigation: () => void
@@ -22,7 +28,7 @@ interface SidebarSessionHeaderProps {
 }
 
 export function SidebarSessionHeader({
-  mode,
+  canCreateDevSession,
   keyboardNavigationActive,
   keyboardNavigationVisualActive = keyboardNavigationActive,
   onStartNewSession,
@@ -32,7 +38,10 @@ export function SidebarSessionHeader({
   sessionsLabelId,
 }: SidebarSessionHeaderProps): ReactElement {
   const { t } = useI18n()
-  const isDevMode = mode === 'dev'
+
+  const startNewSession = (kind: ChatSessionKind): void => {
+    onStartNewSession(kind)
+  }
 
   return (
     <Inline className={styles.sessionHeader} justify="between">
@@ -79,13 +88,23 @@ export function SidebarSessionHeader({
           <FolderPlusIcon size={13} />
         </IconButton>
         <IconButton
-          label={isDevMode ? t('sidebar.newDevSession') : t('sidebar.newChat')}
+          label={t('sidebar.newChat')}
           size="icon-sm"
           className={styles.sessionNewButton}
-          onClick={onStartNewSession}
+          onClick={() => startNewSession('chat')}
         >
           <PlusIcon size={13} />
         </IconButton>
+        {canCreateDevSession ? (
+          <IconButton
+            label={t('sidebar.newDevSession')}
+            size="icon-sm"
+            className={styles.sessionNewButton}
+            onClick={() => startNewSession('dev')}
+          >
+            <TerminalWindowIcon size={13} />
+          </IconButton>
+        ) : null}
       </span>
     </Inline>
   )

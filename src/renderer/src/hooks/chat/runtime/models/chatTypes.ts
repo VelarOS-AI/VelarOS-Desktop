@@ -12,6 +12,7 @@ import type {
   ChatSessionContextView,
   ChatSessionContextViewStore,
   CodingOrchestratorMode,
+  RunProfileSelectionId,
   SerializedMessage,
   StreamAssistantRawPayload,
   StreamContextUsageEstimateSource,
@@ -380,6 +381,7 @@ export interface ChatComposerSubmission {
   isGuidance?: boolean
   promptFeatures?: ChatPromptFeatureId[]
   orchestratorMode?: CodingOrchestratorMode
+  runProfile?: RunProfileSelectionId
   selectedSkillIds?: string[]
   goalMode?: boolean
   space?: WorkspaceSpaceKind

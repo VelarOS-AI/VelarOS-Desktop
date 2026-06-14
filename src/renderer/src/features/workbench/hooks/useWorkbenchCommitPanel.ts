@@ -314,7 +314,7 @@ export function useWorkbenchCommitPanel({
       setCommitAction('push')
       const uploadResult = Result.unwrap(
         await rendererIpc.workspace.performWorkspaceGitAction(sessionId, 'upload', {
-          sshKeyPath: gitSshKeyPath,
+          privateKeyPath: gitSshKeyPath,
         })
       )
       await onRefreshLatest.current()

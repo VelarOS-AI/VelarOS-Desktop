@@ -1,0 +1,171 @@
+@reference "../../../index.css";
+
+.topBarButton {
+  @apply shrink-0;
+}
+
+.topBarButton[data-active='true'] {
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+
+.panel {
+  @apply fixed z-50 flex min-w-0 flex-col overflow-hidden border bg-card shadow-xl;
+  top: 3.75rem;
+  right: 1.5rem;
+  width: min(42rem, calc(100vw - 3rem));
+  max-height: min(72vh, 38rem);
+  border-radius: var(--ui-radius-panel);
+  border-color: color-mix(in srgb, var(--border) 78%, transparent);
+  background: color-mix(in srgb, var(--card) 98%, transparent);
+  backdrop-filter: blur(16px);
+  -webkit-app-region: no-drag;
+}
+
+.panelHeader {
+  @apply flex min-w-0 shrink-0 cursor-move select-none items-center gap-3 border-b px-4 py-3;
+  border-color: color-mix(in srgb, var(--border) 72%, transparent);
+  touch-action: none;
+}
+
+.panelTitle {
+  @apply flex min-w-0 flex-1 items-center gap-2 font-semibold text-foreground;
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-compact);
+}
+
+.panelTitle svg {
+  @apply shrink-0 text-muted-foreground;
+}
+
+.panelCount {
+  @apply shrink-0 rounded-full bg-muted px-2 py-0.5 font-medium text-muted-foreground;
+  font-size: 10px;
+  line-height: var(--ui-line-tight);
+}
+
+.panelHeaderActions {
+  @apply ml-auto flex shrink-0 items-center gap-1;
+}
+
+.closeButton {
+  @apply shrink-0 cursor-pointer text-muted-foreground;
+}
+
+.commandList {
+  @apply flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3;
+}
+
+.commandRow {
+  @apply min-w-0 scroll-m-12;
+}
+
+.commandRow[data-active='true'] {
+  @apply rounded-md;
+  outline: 1px solid color-mix(in srgb, var(--foreground) 16%, transparent);
+  outline-offset: 2px;
+}
+
+.commandCard :global(.velar-tool-disclosure-card-title-label) {
+  @apply min-w-0 truncate font-mono;
+  font-size: 11px;
+  line-height: var(--ui-line-compact);
+}
+
+.leadingIcon {
+  @apply relative inline-flex h-4 w-5 shrink-0 items-center justify-end text-muted-foreground;
+}
+
+.leadingIcon[data-running='true'] {
+  color: var(--foreground);
+}
+
+.runningDot {
+  @apply absolute left-0 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full;
+  background: rgb(var(--status-green-rgb));
+  box-shadow: 0 0 0 3px rgba(var(--status-green-rgb), 0.14);
+}
+
+.purpose,
+.summary {
+  @apply min-w-0 text-muted-foreground;
+  font-size: var(--ui-font-caption);
+  line-height: var(--ui-line-compact);
+}
+
+.summary {
+  @apply truncate;
+}
+
+.cardMeta {
+  @apply flex min-w-0 shrink-0 items-center gap-2;
+}
+
+.terminateButton {
+  @apply inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border px-2 py-1 font-medium text-foreground transition-colors;
+  border-color: color-mix(in srgb, var(--foreground) 16%, transparent);
+  background: color-mix(in srgb, var(--foreground) 4%, transparent);
+  font-size: 10px;
+  line-height: 1;
+}
+
+.terminateButton:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+
+.terminateButton:disabled {
+  @apply cursor-default opacity-60;
+}
+
+.spinIcon {
+  animation: command-console-spin 900ms linear infinite;
+}
+
+.statusBadge {
+  @apply inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 font-medium;
+  font-size: 10px;
+  line-height: var(--ui-line-tight);
+}
+
+.statusBadge.running {
+  color: rgb(var(--status-green-rgb));
+  border-color: rgba(var(--status-green-rgb), 0.28);
+  background: rgba(var(--status-green-rgb), 0.08);
+}
+
+.statusBadge.success {
+  color: var(--muted-foreground);
+  border-color: color-mix(in srgb, var(--border) 82%, transparent);
+  background: color-mix(in srgb, var(--muted) 54%, transparent);
+}
+
+.statusBadge.warning {
+  color: rgb(var(--status-amber-rgb));
+  border-color: rgba(var(--status-amber-rgb), 0.26);
+  background: rgba(var(--status-amber-rgb), 0.08);
+}
+
+.statusBadge.error {
+  color: rgb(var(--status-red-rgb));
+  border-color: rgba(var(--status-red-rgb), 0.26);
+  background: rgba(var(--status-red-rgb), 0.08);
+}
+
+.emptyState {
+  @apply flex min-h-32 items-center justify-center px-4 py-10 text-center text-muted-foreground;
+  font-size: var(--ui-font-caption);
+}
+
+@keyframes command-console-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 720px) {
+  .panel {
+    left: 0.75rem;
+    right: 0.75rem;
+    width: auto;
+  }
+}

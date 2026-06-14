@@ -72,7 +72,7 @@ class ExecutionDvdStore {
   constructor(options: ExecutionDvdStoreOptions = {}) {
     this.getSessionWorkspaceDir =
       options.getSessionWorkspaceDir ??
-      ((sessionId) => storagePathService.getSessionWorkspaceDir(sessionId))
+      ((sessionId) => storagePathService.getSessionWorkspacePath(sessionId))
     this.logger = options.logger ?? log
   }
 
@@ -157,6 +157,8 @@ class ExecutionDvdStore {
       const raw = JSON.parse(await readFile(path, 'utf8')) as unknown
       return isChatExecutionDvdRecording(raw) ? raw : null
     } catch (error) {
+      if (isMissingPathError(error)) return null
+
       this.logger.warn('failed to load execution dvd recording', {
         sessionId: input.sessionId,
         triggerMessageId: input.triggerMessageId,

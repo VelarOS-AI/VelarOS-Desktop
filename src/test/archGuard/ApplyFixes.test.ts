@@ -106,3 +106,39 @@ test('arch-guard fix reruns between file phases before applying later stale offs
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('arch-guard fix skips duplicate same-pass file offsets before they corrupt rewritten text', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'velaros-arch-guard-duplicate-fixes-'))
+  try {
+    writeFileSync(join(root, TestFile), "const label = 'old'\n")
+
+    const result = await runArchGuard({
+      config: {
+        rootDir: root,
+        plugins: [],
+        checks: [
+          createOffsetReplaceCheck({
+            id: 'test/replace-old-a',
+            phase: 0,
+            needle: "'old'",
+            replacement: "'newer'",
+          }),
+          createOffsetReplaceCheck({
+            id: 'test/replace-old-b',
+            phase: 0,
+            needle: "'old'",
+            replacement: "'newer'",
+          }),
+        ],
+        fix: true,
+      },
+      reporters: [],
+      logLevel: 'silent',
+    })
+
+    assert.equal(result.exitCode, 0)
+    assert.equal(readFileSync(join(root, TestFile), 'utf-8'), "const label = 'newer'\n")
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})

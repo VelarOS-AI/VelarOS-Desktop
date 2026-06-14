@@ -128,7 +128,7 @@ git commit 控件、browser 顶栏控件、元素选取、recipe 按钮 → 全�
 | **执行前确认**（一张卡）| `analyzeCommandExecution` 判定的危险命令；工作区外写路径；外发动作（push/发布/发送）；首次进入新 root/新站点（并入 SpaceSwitcher 切换流，不再单独弹授权卡）| 一次确认，本会话内同类记住 |
 
 **删除**：`SessionPermissionApprovalMode` 及其选择 UI；工具类别审批（旧租约时代遗物，工具层常驻化后已无意义）；`ComposerAddMenuFullAccessDialog`。
-**保留逃生门**：Settings 全局「谨慎模式」开关（高风险之外连工作区写也要确认），默认关。
+**全局确认策略**：Settings 使用三选一「权限确认策略」：`standard-open`（标准开放，默认：低风险/可回退操作自动放行，高风险/外发/明确人工确认仍弹卡）、`never-ask`（完全放开：确认请求也自动批准）、`ask-every-time`（手动确认：所有确认请求都弹卡）。
 **后端适配**：`ExecutionPolicyOrchestrator` 收敛为 `riskLevel: 'safe' | 'confirm'` 单判定函数；`prepareWorkspaceSwitch` 的授权决策合并进 `switchSpace`；确认卡复用现 `request_confirmation`/UserActionCard 通道；"本会话同类记住"持久在 session context（一个 `confirmedRiskScopes: string[]`）。
 
 ---
@@ -191,7 +191,7 @@ git commit 控件、browser 顶栏控件、元素选取、recipe 按钮 → 全�
 | 指标 | 现状 | 目标 |
 |---|---|---|
 | 会话参数（用户可调）| 12+ | 4（space/model/plan/goal）+ 抽屉低频 2 组 |
-| 审批概念 | 5 套面 + 模式选择 | 2 级风险 + 1 个全局谨慎开关 |
+| 审批概念 | 5 套面 + 模式选择 | 2 级风险 + 1 个全局三档确认策略 |
 | Composer「+」槽位 | 13 | 3 |
 | 输入框承载功能件 | 菜单+芯片+开关混杂 | 0（功能全部外置 FunctionBar/抽屉）|
 | 顶栏元素 | 条件拼装 5+ 处 | 固定 5 个轻量件 |
@@ -204,7 +204,7 @@ git commit 控件、browser 顶栏控件、元素选取、recipe 按钮 → 全�
 
 **风险**：
 1. workbench 内核抽取与其活跃开发冲突 → M2 先立嵌入 contract，workbench 侧只认 contract；
-2. 权限放开的安全边界 → 危险判定沿用 `analyzeCommandExecution` 且工作区外写恒确认；谨慎模式作为回退阀；上线观测 `confirm_cards_per_session` 与误放行报告；
+2. 权限放开的安全边界 → 危险判定沿用 `analyzeCommandExecution`；默认 `standard-open` 保持危险/外发确认，`never-ask` 作为显式完全放开策略，`ask-every-time` 作为手动确认策略；上线观测 `confirm_cards_per_session` 与误放行报告；
 3. 参数删除的隐性读点 → 兼容期派生 + arch-guard 禁新增读点（与工具层同一打法）；
 4. rewind 原子性 → checkpoint restore 失败时整体中止并保留对话（事务语义，单测覆盖）。
 

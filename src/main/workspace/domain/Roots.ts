@@ -9,7 +9,8 @@ import {
   WorkspaceInternalEntryNameSet,
 } from '@velaros/core/constants/workspaceVisibility'
 import { AppError } from '@velaros/core/error'
-import type { BrowserSiteContext, WorkspaceRootEntry } from '@velaros/core/types'
+import type { BrowserSearchEngineId, BrowserSiteContext, WorkspaceRootEntry } from '@velaros/core/types'
+import { resolveBrowserSearchOrNavigationInput } from '@velaros/core/utils/BrowserAddressHelper'
 import { getRelativePathInsideRoot, isPathInsideRoot } from '@velaros/core/utils/PathContainmentHelper'
 
 import { storagePathService } from '../../storage/core/PathService'
@@ -46,6 +47,10 @@ interface ForkWorkspaceSessionContextOptions {
   inheritSandboxRoot?: boolean
   /** 子会话可指定独立 sandbox root。 */
   sandboxRootOverride?: LooseOptional<string>
+}
+
+interface WorkspaceRootServiceOptions {
+  getBrowserSearchEngine?: () => BrowserSearchEngineId
 }
 
 type WorkspaceRootKind = 'project' | 'system' | 'browser' | 'sandbox' | 'detached'
@@ -96,6 +101,8 @@ class WorkspaceRootService {
   private readonly parentSessionIds = new Map<string, string>()
   /** 当前 async 调用链上的会话状态。 */
   private readonly contextStorage = new AsyncLocalStorage<WorkspaceSessionState>()
+
+  constructor(private readonly options: WorkspaceRootServiceOptions = {}) {}
 
   /** 在指定 session 上下文中运行回调，深层 workspace 代码可直接读取当前状态。 */
   public runWithSessionContext<T>(sessionId: string, callback: () => T): T {
@@ -443,7 +450,7 @@ class WorkspaceRootService {
     this.revokeWorkspaceAuthorizationScope(state, resolvedPath)
 
     if (state.activeRoot === resolvedPath) {
-      state.activeRoot = state.roots[0] ?? null
+      state.activeRoot = toNullable(state.roots[0])
       state.browserSiteContext = null
     }
 
@@ -525,7 +532,7 @@ class WorkspaceRootService {
 
     const nextState: WorkspaceSessionState = {
       sessionId,
-      systemWorkspaceRoot: storagePathService.getSessionWorkspaceDir(sessionId),
+      systemWorkspaceRoot: storagePathService.getSessionWorkspacePath(sessionId),
       roots: [],
       activeRoot: null,
       executionRootOverride: null,
@@ -753,9 +760,19 @@ class WorkspaceRootService {
 
   /** 根据 URL 生成浏览器站点专属工作区。 */
   private createBrowserSiteContext(sessionId: string, url: string): BrowserSiteContext {
+    const normalizedUrl = resolveBrowserSearchOrNavigationInput(url, {
+      searchEngine: this.options.getBrowserSearchEngine?.(),
+    })
+    if (!normalizedUrl) {
+      throw new AppError('VALIDATION', '浏览器网站 URL 不能为空。')
+    }
+
     return {
-      url,
-      workspaceRoot: storagePathService.getSessionBrowserSiteWorkspaceDir(sessionId, url),
+      url: normalizedUrl,
+      workspaceRoot: storagePathService.getSessionBrowserSiteWorkspaceDir(
+        sessionId,
+        normalizedUrl
+      ),
     }
   }
 

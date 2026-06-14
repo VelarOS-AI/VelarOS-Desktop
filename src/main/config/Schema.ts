@@ -48,6 +48,25 @@ export const PersistedContextSummarizerConfigSchema = z.object({
   model: z.string().default(''),
 })
 
+/** 高级运行时控制。 */
+export const PersistedAdvancedRuntimeConfigSchema = z
+  .object({
+    runProfileOverride: z.enum(['auto', 'tiny', 'compact', 'balanced', 'expanded']).optional(),
+    autoMemoryEnabled: z.boolean().optional(),
+    workspaceSandboxEnabled: z.boolean().optional(),
+    permissionConfirmationMode: z.enum(['standard-open', 'never-ask', 'ask-every-time']).optional(),
+    /** 旧版 boolean，仅用于 ConfigNormalizer 迁移历史持久化配置。 */
+    cautiousPermissionMode: z.boolean().optional(),
+  })
+  .partial()
+
+/** 浏览器默认行为配置。 */
+export const PersistedBrowserConfigSchema = z
+  .object({
+    searchEngine: z.enum(['google', 'bing']).optional(),
+  })
+  .partial()
+
 /** 提示词段启用状态覆盖。 */
 export const PersistedPromptSegmentOverrideSchema = z.object({
   id: z.string().trim(),
@@ -89,61 +108,63 @@ export const PersistedChatConfigSchema = z.object({
  *
  * looseObject 允许旧版本/未来版本字段留在文件里，真正使用时由 ConfigNormalizer 过滤。
  */
-export const PersistedSystemConfigSchema = z
-  .looseObject({
-    thinkingDepth: z.enum(['fast', 'balanced', 'deep']).optional(),
-    autoVerificationMode: z.enum(['off', 'remind', 'quick', 'standard']).optional(),
-    defaultEditor: z
-      .enum(
-        SystemDefaultEditorDefinitions.map((definition) => definition.id) as [string, ...string[]]
-      )
-      .optional(),
-    teamModelMatrix: z
-      .object({
-        fast: z.record(z.string(), PersistedTeamWorkerModelConfigSchema).optional(),
-        balanced: z.record(z.string(), PersistedTeamWorkerModelConfigSchema).optional(),
-        deep: z.record(z.string(), PersistedTeamWorkerModelConfigSchema).optional(),
-      })
-      .optional(),
-    disabledToolNames: z.array(z.string()).optional(),
-    projectDiscovery: z
-      .object({
-        scanRoots: z.array(z.string().trim()).optional(),
-        maxDepth: z.number().int().min(0).max(12).optional(),
-        excludeNames: z.array(z.string().trim()).optional(),
-      })
-      .partial()
-      .optional(),
-    git: z
-      .object({
-        sshKeyPath: z.string().optional(),
-      })
-      .partial()
-      .optional(),
-    skills: z
-      .object({
-        entries: z.array(PersistedAgentSkillConfigSchema).optional(),
-      })
-      .partial()
-      .optional(),
-    prompt: z
-      .object({
-        segmentOverrides: z.array(PersistedPromptSegmentOverrideSchema).optional(),
-      })
-      .partial()
-      .optional(),
-    providerRuntimeConfigs: z.array(PersistedProviderRuntimeConfigSchema).optional(),
-    openRouter: PersistedOpenRouterRoutingConfigSchema.optional(),
-    memoryEmbedding: PersistedMemoryEmbeddingConfigSchema.optional(),
-    contextSummarizer: PersistedContextSummarizerConfigSchema.optional(),
-  })
+export const PersistedSystemConfigSchema = z.looseObject({
+  thinkingDepth: z.enum(['fast', 'balanced', 'deep']).optional(),
+  autoVerificationMode: z.enum(['off', 'remind', 'quick', 'standard']).optional(),
+  defaultEditor: z
+    .enum(
+      SystemDefaultEditorDefinitions.map((definition) => definition.id) as [string, ...string[]]
+    )
+    .optional(),
+  teamModelMatrix: z
+    .object({
+      fast: z.record(z.string(), PersistedTeamWorkerModelConfigSchema).optional(),
+      balanced: z.record(z.string(), PersistedTeamWorkerModelConfigSchema).optional(),
+      deep: z.record(z.string(), PersistedTeamWorkerModelConfigSchema).optional(),
+    })
+    .optional(),
+  disabledToolNames: z.array(z.string()).optional(),
+  projectDiscovery: z
+    .object({
+      scanRoots: z.array(z.string().trim()).optional(),
+      maxDepth: z.number().int().min(0).max(12).optional(),
+      excludeNames: z.array(z.string().trim()).optional(),
+    })
+    .partial()
+    .optional(),
+  git: z
+    .object({
+      sshCommand: z.string().optional(),
+      privateKeyPath: z.string().optional(),
+      sshKeyPath: z.string().optional(),
+    })
+    .partial()
+    .optional(),
+  skills: z
+    .object({
+      entries: z.array(PersistedAgentSkillConfigSchema).optional(),
+    })
+    .partial()
+    .optional(),
+  prompt: z
+    .object({
+      segmentOverrides: z.array(PersistedPromptSegmentOverrideSchema).optional(),
+    })
+    .partial()
+    .optional(),
+  providerRuntimeConfigs: z.array(PersistedProviderRuntimeConfigSchema).optional(),
+  openRouter: PersistedOpenRouterRoutingConfigSchema.optional(),
+  memoryEmbedding: PersistedMemoryEmbeddingConfigSchema.optional(),
+  contextSummarizer: PersistedContextSummarizerConfigSchema.optional(),
+  browser: PersistedBrowserConfigSchema.optional(),
+  advancedRuntime: PersistedAdvancedRuntimeConfigSchema.optional(),
+})
 
 /** 完整 settings 文件 schema。 */
-export const PersistedConfigStoreSchema = z
-  .looseObject({
-    chat: PersistedChatConfigSchema.optional(),
-    system: PersistedSystemConfigSchema.optional(),
-  })
+export const PersistedConfigStoreSchema = z.looseObject({
+  chat: PersistedChatConfigSchema.optional(),
+  system: PersistedSystemConfigSchema.optional(),
+})
 
 export type PersistedConfigStoreInput = z.infer<typeof PersistedConfigStoreSchema>
 export type PersistedRoleProfileInput = z.infer<typeof PersistedRoleProfileSchema>

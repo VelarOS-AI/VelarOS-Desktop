@@ -4,6 +4,8 @@
  * summary: 开启纯净模式会清空编排/目标/计划/技能
  * area: renderer
  */
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'

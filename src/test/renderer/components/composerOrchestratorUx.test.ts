@@ -1,7 +1,7 @@
 /**
  * @test-meta
  * title: 编排模式 Composer UX
- * summary: 验证编排模式不再占用添加菜单入口，激活状态仍以 FunctionBar 芯片展示。
+ * summary: 验证编排模式回到添加菜单入口，激活状态仍以 FunctionBar 芯片展示。
  * area: renderer
  */
 import assert from 'node:assert/strict'
@@ -20,10 +20,18 @@ const ComposerActiveChipsBarPath = resolve(
   TestDir,
   '../../../renderer/src/components/chat/composer/ComposerActiveChipsBar.tsx'
 )
+const UseChatPageComposerDraftQueueSubmissionPath = resolve(
+  TestDir,
+  '../../../renderer/src/features/chat/hooks/useChatPageComposerSurface/useChatPageComposerDraftQueueSubmission.ts'
+)
+const UseChatComposerDraftStatePath = resolve(
+  TestDir,
+  '../../../renderer/src/hooks/chat/composer/useChatComposerDraftState.ts'
+)
 const ZhCnMessagesPath = resolve(TestDir, '../../../renderer/src/i18n/messages/zh-CN.ts')
 const EnUsMessagesPath = resolve(TestDir, '../../../renderer/src/i18n/messages/en-US.ts')
 
-test('orchestrator no longer has an add-menu experimental trigger', async () => {
+test('orchestrator is a project-scoped add-menu toggle, not an experimental submenu', async () => {
   const {
     COMPOSER_FUNCTION_BAR_CHIP_ORDER,
     COMPOSER_PRIMARY_PANEL_SLOT_ORDER,
@@ -33,12 +41,18 @@ test('orchestrator no longer has an add-menu experimental trigger', async () => 
   assert.deepEqual(COMPOSER_PRIMARY_PANEL_SLOT_ORDER, [
     'quick-prompts',
     'attachments',
+    'plan',
+    'goal',
+    'orchestrator',
+    'plugins',
     'skills',
   ])
   assert.equal(COMPOSER_FUNCTION_BAR_CHIP_ORDER.includes('experimental'), true)
   assert.doesNotMatch(primaryPanel, /case 'experimental':/u)
   assert.doesNotMatch(primaryPanel, /getSubmenuTriggerProps<HTMLButtonElement>\('experimental'/u)
-  assert.doesNotMatch(primaryPanel, /case 'orchestrator':/u)
+  assert.match(primaryPanel, /case 'orchestrator':/u)
+  assert.match(primaryPanel, /checked=\{orchestratorModeActive\}/u)
+  assert.match(primaryPanel, /onCheckedChange=\{updateOrchestratorMode\}/u)
 })
 
 test('orchestrator active chip uses flow arrow icon and experimental tooltip', () => {
@@ -47,6 +61,18 @@ test('orchestrator active chip uses flow arrow icon and experimental tooltip', (
   assert.match(source, /FlowArrowIcon size=\{12\} weight="bold"/u)
   assert.match(source, /formatComposerMenuItemHelp\(t\('chat\.composerOrchestratorModeHint'\)/u)
   assert.match(source, /chipDataPluginId="orchestrator"[\s\S]*?tone="experimental"/u)
+})
+
+test('composer scopes orchestrator mode to the active project workspace root', () => {
+  const surfaceHook = readFileSync(UseChatPageComposerDraftQueueSubmissionPath, 'utf8')
+  const draftHook = readFileSync(UseChatComposerDraftStatePath, 'utf8')
+
+  assert.match(surfaceHook, /WorkspaceSpaceKind\.Project/u)
+  assert.match(surfaceHook, /loadPersistedSessionWorkspace\(currentSession\.id\)\.activeRoot/u)
+  assert.match(surfaceHook, /orchestratorScopeKey:\s*activeOrchestratorProjectKey/u)
+  assert.match(surfaceHook, /canUseOrchestrator\s*=\s*isPresent\(activeOrchestratorProjectKey\)/u)
+  assert.match(draftHook, /orchestratorScopeKey/u)
+  assert.match(draftHook, /composerOrchestratorModesByScopeCache/u)
 })
 
 test('orchestrator i18n labels drop redundant experimental prefix from main label and hint', () => {

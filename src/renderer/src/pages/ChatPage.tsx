@@ -4,11 +4,14 @@
  * 阅读流向：先看聊天页表面钩子，再看分组字段：
  * 浏览器、组合器、会话区、会话、执行和调试。
  */
-import { lazy, type ReactElement, Suspense, useState } from 'react'
+import { lazy, type ReactElement, Suspense, useEffect, useState } from 'react'
+
+import type { AgentDeveloperContext, AgentSurfaceId } from '@velaros/core/types'
 
 import { useMemoizedFn } from '@hooks/generic'
 import { useChatPageSurface } from '@/features/chat/hooks/useChatPageSurface'
 import { ChatBrowserStageSurface } from '@/features/chat/surfaces/ChatBrowserStageSurface'
+import { ChatCommandConsoleSurface } from '@/features/chat/surfaces/ChatCommandConsoleSurface'
 import { ChatSessionPaneSurface } from '@/features/chat/surfaces/ChatSessionPaneSurface'
 import {
   type ChatWorkspaceStageFileActions,
@@ -47,28 +50,57 @@ function markStartupTiming(label: string): void {
 
 interface ChatPageProps {
   conversationRefreshKey: number
+  browserStartPageActive?: boolean
+  agentSurfaceId?: LooseOptional<AgentSurfaceId>
+  developerContext?: LooseOptional<AgentDeveloperContext>
+  composerPlaceholder?: string
   onOpenSettingsLocation?: (tab: 'system' | 'model' | 'tools', focus: 'provider') => void
   onBrowserLayoutActiveChange?: (active: boolean) => void
+  onCloseBrowserStartPage?: () => void
+  onOpenBrowserStartPage?: () => void
   debugOpen?: boolean
   onDebugOpenChange?: (open: boolean) => void
 }
 
 function ChatPage({
   conversationRefreshKey,
+  browserStartPageActive = false,
+  agentSurfaceId = null,
+  developerContext = null,
+  composerPlaceholder,
   onOpenSettingsLocation,
   onBrowserLayoutActiveChange,
+  onCloseBrowserStartPage,
+  onOpenBrowserStartPage,
   debugOpen = false,
   onDebugOpenChange,
 }: ChatPageProps): ReactElement {
   markStartupTiming('chat-page:render')
-  const { browser, composer, conversation, session, workspace, execution, debug } = useChatPageSurface({
-    onOpenSettingsLocation,
-    onBrowserLayoutActiveChange,
-    debugOpen,
-    onDebugOpenChange,
-  })
+  const { browser, composer, conversation, session, workspace, execution, debug } =
+    useChatPageSurface({
+      onOpenSettingsLocation,
+      onBrowserLayoutActiveChange,
+      browserStartPageActive,
+      debugOpen,
+      onDebugOpenChange,
+      agentSurfaceId,
+      developerContext,
+      composerPlaceholder,
+    })
   const { workspace: browserWorkspace, chrome: chromeState } = browser
-  const { isBrowserLayoutActive } = browserWorkspace
+  const isBrowserLayoutActive = browserWorkspace.isBrowserLayoutActive || browserStartPageActive
+  const browserSurface =
+    isBrowserLayoutActive === browserWorkspace.isBrowserLayoutActive
+      ? browserWorkspace
+      : {
+          ...browserWorkspace,
+          isBrowserLayoutActive,
+        }
+  useEffect(() => {
+    if (browserStartPageActive && browserWorkspace.browserContext) {
+      onCloseBrowserStartPage?.()
+    }
+  }, [browserStartPageActive, browserWorkspace.browserContext, onCloseBrowserStartPage])
   if (!conversation.isLanding) {
     markStartupTiming('chat-page:has-restored-content')
   }
@@ -109,28 +141,35 @@ function ChatPage({
       scrollRef={conversation.scrollRef}
       sessionId={session.id}
       workspaceVersion={session.workspaceVersion}
+      landingWorkspaceControl={{
+        browserStartPageActive,
+        onCloseBrowserStartPage,
+        onOpenBrowserStartPage,
+      }}
       variant={chatPaneVariant}
-      onOpenBrowserLink={browserWorkspace.openBrowserLink}
+      onOpenBrowserLink={browserSurface.openBrowserLink}
       onOpenFileChange={workspaceStageActions.onOpenFileChange}
       onOpenWorkspacePath={workspaceStageActions.onOpenWorkspacePath}
       onReviewFileChanges={workspaceStageActions.onReviewFileChanges}
     />
   )
   const chatPane = renderChatPane()
-  const workspaceChromeChatPane = isBrowserLayoutActive ? chatPane : (
+  const workspaceChromeChatPane = isBrowserLayoutActive ? (
+    chatPane
+  ) : (
     <Suspense fallback={chatPane}>
       <LazyChatWorkspaceStageChrome
-        currentSession={session}
-        disabled={execution.isWorkspaceMutating}
+        debugOpen={debug.open}
         messages={conversation.conversationState.messages}
-        runtime={session.runtime}
         workspaceRootPath={workspace.activeProjectRootPath}
+        onDebugOpenChange={debug.onOpenChange}
       >
         {(workspaceStageActions) => renderChatPane(workspaceStageActions)}
       </LazyChatWorkspaceStageChrome>
     </Suspense>
   )
   const [debugPanelWidthExpanded, setDebugPanelWidthExpanded] = useState(false)
+  const [commandConsoleOpen, setCommandConsoleOpen] = useState(false)
   const debugPane = optionalWhenLazy(debug.open, () => (
     <Suspense fallback={null}>
       <LazyChatDebugPaneSurface
@@ -153,17 +192,28 @@ function ChatPage({
   ))
 
   return (
-    <ChatBrowserStageSurface
-      browserSurface={browserWorkspace}
-      chatPane={workspaceChromeChatPane}
-      chromeState={chromeState}
-      debugPane={debugPane}
-      debugSidePaneExpanded={debugPanelWidthExpanded}
-      isWorkspaceMutating={execution.isWorkspaceMutating}
-      sessionId={session.id}
-      stageToolbarSlot={browserStageToolbarSlot}
-      onDryRunRecipe={handleDryRunRecipe}
-    />
+    <>
+      <ChatCommandConsoleSurface
+        messages={conversation.conversationState.messages}
+        open={commandConsoleOpen}
+        sessionId={session.id}
+        onOpenChange={setCommandConsoleOpen}
+      />
+      <ChatBrowserStageSurface
+        browserSurface={browserSurface}
+        chatPane={workspaceChromeChatPane}
+        chromeState={chromeState}
+        debugOpen={debug.open}
+        debugPane={debugPane}
+        debugSidePaneExpanded={debugPanelWidthExpanded}
+        isWorkspaceMutating={execution.isWorkspaceMutating}
+        sessionId={session.id}
+        stageToolbarSlot={browserStageToolbarSlot}
+        onDryRunRecipe={handleDryRunRecipe}
+        onDebugOpenChange={debug.onOpenChange}
+        onOpenBrowserHome={onOpenBrowserStartPage}
+      />
+    </>
   )
 }
 

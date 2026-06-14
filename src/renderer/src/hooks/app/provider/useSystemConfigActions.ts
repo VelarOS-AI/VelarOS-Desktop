@@ -6,6 +6,7 @@ import {
   DefaultAgentSkillPriority,
   DefaultAgentSkillRoleId,
 } from '@velaros/core/constants/skills'
+import { resolveRunProfileSelectionId } from '@velaros/core/constants/typedFieldAsserts'
 import type { Result } from '@velaros/core/result'
 import type {
   AgentProviderRuntimeConfig,
@@ -14,6 +15,8 @@ import type {
   ContextSummarizerConfig,
   MemoryEmbeddingConfig,
   OpenRouterRoutingConfig,
+  SystemAdvancedRuntimeConfig,
+  SystemBrowserConfig,
   SystemConfig,
   SystemDefaultEditorId,
   SystemGitConfig,
@@ -52,6 +55,8 @@ export interface UseSystemConfigActionsReturn {
     provider: AgentProviderRuntimeConfig['provider'],
     patch: Partial<AgentProviderRuntimeConfig>
   ) => Promise<Result<void>>
+  setBrowserConfig: (patch: Partial<SystemBrowserConfig>) => Promise<Result<void>>
+  setAdvancedRuntimeConfig: (patch: Partial<SystemAdvancedRuntimeConfig>) => Promise<Result<void>>
   isToolEnabled: (toolName: string) => boolean
   setToolEnabled: (toolName: string, enabled: boolean) => Promise<Result<void>>
 }
@@ -115,6 +120,8 @@ export function useSystemConfigActions({
         git: {
           ...current.git,
           ...patch,
+          sshCommand: patch.sshCommand?.trim() ?? current.git.sshCommand,
+          privateKeyPath: patch.privateKeyPath?.trim() ?? current.git.privateKeyPath,
           sshKeyPath: patch.sshKeyPath?.trim() ?? current.git.sshKeyPath,
         },
       })),
@@ -240,6 +247,47 @@ export function useSystemConfigActions({
     [persistConfig]
   )
 
+  const setBrowserConfig = useCallback(
+    async (patch: Partial<SystemBrowserConfig>): Promise<Result<void>> =>
+      persistConfig((current) => ({
+        ...current,
+        browser: {
+          ...current.browser,
+          ...patch,
+          searchEngine:
+            patch.searchEngine === 'google' || patch.searchEngine === 'bing'
+              ? patch.searchEngine
+              : current.browser.searchEngine,
+        },
+      })),
+    [persistConfig]
+  )
+
+  const setAdvancedRuntimeConfig = useCallback(
+    async (patch: Partial<SystemAdvancedRuntimeConfig>): Promise<Result<void>> =>
+      persistConfig((current) => ({
+        ...current,
+        advancedRuntime: {
+          ...current.advancedRuntime,
+          ...patch,
+          runProfileOverride: resolveRunProfileSelectionId(
+            patch.runProfileOverride,
+            current.advancedRuntime.runProfileOverride,
+            'advancedRuntime.runProfileOverride'
+          ),
+          autoMemoryEnabled: isBoolean(patch.autoMemoryEnabled)
+            ? patch.autoMemoryEnabled
+            : current.advancedRuntime.autoMemoryEnabled,
+          workspaceSandboxEnabled: isBoolean(patch.workspaceSandboxEnabled)
+            ? patch.workspaceSandboxEnabled
+            : current.advancedRuntime.workspaceSandboxEnabled,
+          permissionConfirmationMode:
+            patch.permissionConfirmationMode ?? current.advancedRuntime.permissionConfirmationMode,
+        },
+      })),
+    [persistConfig]
+  )
+
   const isToolEnabled = useCallback(
     (toolName: string): boolean => !runtimeConfig.disabledToolNames.includes(toolName),
     [runtimeConfig.disabledToolNames]
@@ -275,6 +323,8 @@ export function useSystemConfigActions({
     setTeamModelMatrix,
     setTeamWorkerModelConfig,
     setProviderRuntimeConfig,
+    setBrowserConfig,
+    setAdvancedRuntimeConfig,
     isToolEnabled,
     setToolEnabled,
   }

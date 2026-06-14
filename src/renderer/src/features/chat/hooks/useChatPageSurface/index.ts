@@ -49,6 +49,7 @@ export interface UseChatPageSurfaceResult {
 interface UseChatPageSurfaceParams {
   onOpenSettingsLocation?: (tab: 'system' | 'model' | 'tools', focus: 'provider') => void
   onBrowserLayoutActiveChange?: (active: boolean) => void
+  browserStartPageActive?: boolean
   debugOpen?: boolean
   onDebugOpenChange?: (open: boolean) => void
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
@@ -59,6 +60,7 @@ interface UseChatPageSurfaceParams {
 export function useChatPageSurface({
   onOpenSettingsLocation,
   onBrowserLayoutActiveChange,
+  browserStartPageActive = false,
   debugOpen = false,
   onDebugOpenChange,
   agentSurfaceId = null,
@@ -74,6 +76,7 @@ export function useChatPageSurface({
     chat: chatContext,
     workspaceBrowser,
     onBrowserLayoutActiveChange,
+    browserStartPageActive,
     agentSurfaceId,
     developerContext,
     composerPlaceholder,

@@ -56,7 +56,9 @@ import {
 import { ChatInputQueuePanel } from './ChatInputQueuePanel'
 import type {
   ChatInputManualTestPromptOption,
+  ChatInputPureChatControl,
   ChatInputQueuedDraft,
+  ChatInputRunProfileControl,
   ChatInputSelectionRange,
   ChatInputSendDraft,
   ChatInputSkillOption,
@@ -97,7 +99,6 @@ export interface ChatInputQueueControl {
 
 export interface ChatInputOrchestratorControl {
   orchestratorMode?: CodingOrchestratorMode
-  canUseExperimentalFeatures?: boolean
   canUseOrchestrator?: boolean
   onOrchestratorModeChange?: (mode: CodingOrchestratorMode) => void
 }
@@ -140,6 +141,8 @@ export interface ChatInputControl {
   queue?: ChatInputQueueControl
   execution?: ChatInputExecutionControl
   orchestrator?: ChatInputOrchestratorControl
+  runProfile?: ChatInputRunProfileControl
+  pureChat?: ChatInputPureChatControl
   features?: ChatInputFeaturesControl
   chrome?: ChatInputChromeControl
   streaming?: ChatInputStreamingControl
@@ -226,7 +229,7 @@ export function ChatInput({
     onOrchestratorModeChange,
   } = control.orchestrator ?? {}
   const executionControl = control.execution
-  const goalMode = executionControl?.goalMode ?? false
+  const goalMode = !!executionControl?.goalMode
   const onGoalModeChange = executionControl?.onGoalModeChange
   // 按「数据 vs 回调」拆成两组取用：features 域字段较多，混取会把状态与动作摊平成一大坨局部变量。
   const {
@@ -389,6 +392,7 @@ export function ChatInput({
 
   const {
     selectedPromptFeatures,
+    pluginOptions,
     activePluginOptions,
     updatePromptFeature,
     updatePromptFeatureGroup,
@@ -412,7 +416,13 @@ export function ChatInput({
     selectedSkillIds,
     onSelectedSkillIdsChange,
   })
-  const { isOrchestratorModeActive, updateOrchestratorMode } = useComposerOrchestratorMode({
+  const {
+    isOrchestratorModeActive,
+    updateOrchestratorMode,
+    orchestratorModeSelection,
+    hasOrchestratorControl,
+    canUseOrchestratorMode,
+  } = useComposerOrchestratorMode({
     orchestratorMode,
     canUseOrchestrator,
     onOrchestratorModeChange,
@@ -462,6 +472,9 @@ export function ChatInput({
 
   const canShowComposerMenu =
     !!onFilesChange ||
+    !!onPromptFeaturesChange ||
+    !!onGoalModeChange ||
+    hasOrchestratorControl ||
     (!!onSelectedSkillIdsChange && !!availableSkills.length) ||
     !!quickPrompts.length
   const showVoiceInput = !hideSubmit
@@ -675,6 +688,21 @@ export function ChatInput({
     canAttachFiles: !!onFilesChange,
   }
   const composerAddMenuFeatureInput = {
+    canTogglePlanFeature: !!onPromptFeaturesChange,
+    planModeActive: selectedPromptFeatures.has('plan'),
+    updatePlanMode: handlePlanModeChange,
+    canToggleGoalMode: !!onGoalModeChange,
+    goalModeActive: goalMode,
+    updateGoalMode: onGoalModeChange ?? (() => {}),
+    canToggleOrchestratorMode: hasOrchestratorControl,
+    canUseOrchestratorMode,
+    orchestratorModeActive: isOrchestratorModeActive,
+    updateOrchestratorMode,
+    orchestratorModeSelection,
+    canTogglePlugins: !!onPromptFeaturesChange,
+    pluginOptions,
+    selectedPromptFeatures,
+    updatePromptFeatureGroup,
     canToggleSkills: !!onSelectedSkillIdsChange && !availableSkills.isEmpty,
     quickPrompts,
     availableSkills,
@@ -683,10 +711,10 @@ export function ChatInput({
     handleSelectQuickPrompt: handleSelectManualTestPrompt,
   }
   const composerAddMenuProps = buildChatInputComposerAddMenuProps(canShowComposerMenu, {
-    ...composerAddMenuChromeInput,
-    ...composerAddMenuNavigationInput,
-    ...composerAddMenuAttachmentInput,
-    ...composerAddMenuFeatureInput,
+    chrome: composerAddMenuChromeInput,
+    menu: composerAddMenuNavigationInput,
+    attachments: composerAddMenuAttachmentInput,
+    features: composerAddMenuFeatureInput,
   })
 
   return (
@@ -844,7 +872,6 @@ export function ChatInput({
       <ChatInputActionRow
         leading={
           <ComposerToolbarLeading
-            t={t}
             disabled={composerDisabled}
             fileInputRef={fileInputRef}
             onHiddenFileInputChange={handleHiddenFileInputChange}
@@ -853,12 +880,6 @@ export function ChatInput({
             addMenuProps={composerAddMenuProps}
             attachFileLabel={t('chat.attachFile')}
             onFallbackAttachClick={handleSelectFiles}
-            canTogglePlanFeature={!!onPromptFeaturesChange}
-            planModeActive={selectedPromptFeatures.has('plan')}
-            onPlanModeChange={handlePlanModeChange}
-            canToggleGoalMode={!!onGoalModeChange}
-            goalModeActive={goalMode}
-            onGoalModeChange={onGoalModeChange}
             leftActions={leftActions}
             bottomSlot={bottomSlot}
           />

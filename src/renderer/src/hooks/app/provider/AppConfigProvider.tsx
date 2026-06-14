@@ -99,6 +99,14 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
       isEnabled: systemConfigActions.isToolEnabled,
       setEnabled: systemConfigActions.setToolEnabled,
     },
+    browser: {
+      config: runtimeConfig.browser,
+      setConfig: systemConfigActions.setBrowserConfig,
+    },
+    advancedRuntime: {
+      config: runtimeConfig.advancedRuntime,
+      setConfig: systemConfigActions.setAdvancedRuntimeConfig,
+    },
   }
 
   return (

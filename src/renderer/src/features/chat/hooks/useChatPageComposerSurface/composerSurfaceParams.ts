@@ -51,6 +51,7 @@ export interface UseChatPageComposerSurfaceParams {
     }
   ) => void
   setSessionGoalMode: (enabled: ChatSession['goalMode']) => void
+  setSessionPureChatMode?: (enabled: ChatSession['pureChatMode']) => void
   skills: AgentSkillConfig[]
   stopStreaming: () => void
   validateBeforeSend: () => Promise<boolean>

@@ -7,6 +7,13 @@
   gap: 8px;
 }
 
+.spaceDockControls {
+  display: inline-flex;
+  width: 100%;
+  min-width: 0;
+  justify-content: center;
+}
+
 .overflowButton {
   @apply shrink-0 shadow-none;
 }

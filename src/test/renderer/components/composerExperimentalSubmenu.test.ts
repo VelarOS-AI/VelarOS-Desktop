@@ -1,7 +1,7 @@
 /**
  * @test-meta
  * title: Composer 实验功能菜单移除
- * summary: 验证实验能力不再注册为聊天添加菜单入口，添加菜单只保留当前可达子菜单。
+ * summary: 验证实验能力不再注册为聊天添加菜单入口，插件子菜单保留为可达入口。
  * area: renderer
  */
 import '../../../shared/extensions'
@@ -34,15 +34,15 @@ const ChatInputTypesPath = resolve(
   '../../../renderer/src/components/chat/composer/chatInputTypes.ts'
 )
 
-test('experimental submenu id is removed from composer menu state', () => {
+test('experimental submenu id is removed while plugin submenu remains available', () => {
   const chatInputTypes = readFileSync(ChatInputTypesPath, 'utf8')
   const addMenuState = readFileSync(UseComposerAddMenuStatePath, 'utf8')
 
   assert.doesNotMatch(chatInputTypes, /'experimental'/u)
   assert.doesNotMatch(addMenuState, /submenuId === 'experimental'/u)
-  assert.doesNotMatch(addMenuState, /submenuId === 'plugins'/u)
   assert.doesNotMatch(addMenuState, /submenuId === 'tests'/u)
   assert.match(addMenuState, /submenuId === 'quick-prompts'/u)
+  assert.match(addMenuState, /submenuId === 'plugins'/u)
   assert.match(addMenuState, /submenuId === 'skills'/u)
 })
 
@@ -54,16 +54,17 @@ test('primary panel no longer exposes experimental submenu trigger', () => {
   assert.doesNotMatch(source, /getSubmenuTriggerProps<HTMLButtonElement>\('experimental'/u)
   assert.doesNotMatch(source, /canUseExperimentalFeatures/u)
   assert.match(source, /case 'quick-prompts':/u)
+  assert.match(source, /case 'plugins':/u)
   assert.match(source, /case 'skills':/u)
 })
 
-test('submenu sections only render quick prompts and skills', () => {
+test('submenu sections render quick prompts, plugins, and skills only', () => {
   const source = readFileSync(ComposerAddMenuSubmenuSectionsPath, 'utf8')
 
   assert.match(source, /activeSubmenuId === 'quick-prompts'/u)
+  assert.match(source, /activeSubmenuId === 'plugins'/u)
   assert.match(source, /activeSubmenuId === 'skills'/u)
   assert.doesNotMatch(source, /activeSubmenuId === 'experimental'/u)
-  assert.doesNotMatch(source, /activeSubmenuId === 'plugins'/u)
   assert.doesNotMatch(source, /activeSubmenuId === 'tests'/u)
   assert.doesNotMatch(source, /data-plugin-id="orchestrator"/u)
   assert.doesNotMatch(source, /workspaceSandbox|workspace-sandbox/u)

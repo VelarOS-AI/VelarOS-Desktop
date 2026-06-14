@@ -16,6 +16,7 @@ import {
   buildAvailableProviderModelOptions,
   buildComposerModelOptions,
   createModelSelectOption,
+  resolveEffectiveProviderModelSelection,
 } from '../../../renderer/src/utils/model/modelOptions.utils'
 import {
   getProviderValidationSignature,
@@ -265,6 +266,48 @@ test('available provider model options only expose configured Ollama chat model'
       ollamaOptions?.models.map((model) => model.value),
       ['qwen2.5-coder:7b']
     )
+  } finally {
+    if (previousChatModel === undefined) {
+      delete process.env.VELAROS_OLLAMA_CHAT_MODEL
+    } else {
+      process.env.VELAROS_OLLAMA_CHAT_MODEL = previousChatModel
+    }
+  }
+})
+
+test('effective provider model selection ignores stale config model after provider switch', () => {
+  const previousChatModel = process.env.VELAROS_OLLAMA_CHAT_MODEL
+  process.env.VELAROS_OLLAMA_CHAT_MODEL = 'qwen2.5-coder:7b'
+
+  try {
+    const config: ChatConfig = {
+      provider: 'openrouter',
+      apiKey: 'openrouter-key',
+      baseURL: 'https://openrouter.ai/api/v1',
+      model: 'openrouter/auto',
+      systemPromptAppend: '',
+    }
+    const providerRuntimeConfigs: AgentProviderRuntimeConfig[] = [
+      {
+        provider: 'ollama',
+        enabled: true,
+        apiKey: 'ollama',
+        baseURL: 'http://localhost:11434/v1',
+        defaultModel: 'qwen2.5-coder:7b',
+      },
+    ]
+
+    const selection = resolveEffectiveProviderModelSelection({
+      config,
+      providerRuntimeConfigs,
+      selectedProvider: 'ollama',
+      selectedModel: 'openrouter/auto',
+    })
+
+    assert.deepEqual(selection, {
+      provider: 'ollama',
+      model: 'qwen2.5-coder:7b',
+    })
   } finally {
     if (previousChatModel === undefined) {
       delete process.env.VELAROS_OLLAMA_CHAT_MODEL

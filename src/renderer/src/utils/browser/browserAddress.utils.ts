@@ -1,7 +1,11 @@
+import type { BrowserSearchEngineId } from '@velaros/core/types'
 import {
   getBrowserSiteHost,
   getBrowserUrlCandidate,
   isLocalBrowserUrl,
+  resolveBrowserNavigationInput as resolveCoreBrowserNavigationInput,
+  resolveBrowserSearchFallbackUrl as resolveCoreBrowserSearchFallbackUrl,
+  resolveBrowserSearchOrNavigationInput as resolveCoreBrowserSearchOrNavigationInput,
 } from '@velaros/core/utils/BrowserAddressHelper'
 
 const BrowserPlaceholderUrls = new Set(['about:blank', 'about:srcdoc'])
@@ -43,21 +47,27 @@ export function resolveBrowserNavigationInput(
   const value = normalizeBrowserDisplayUrl(input)
   if (!value) return undefined
 
-  const candidate = getBrowserUrlCandidate(value)
+  const url = resolveCoreBrowserNavigationInput(value)
+  if (!url) getBrowserAddressLog()?.debug('解析浏览器导航输入失败', { input })
+  return url
+}
 
-  try {
-    const parsedUrl = new URL(candidate)
-    const supportedProtocol =
-      parsedUrl.protocol === 'http:' ||
-      parsedUrl.protocol === 'https:' ||
-      parsedUrl.protocol === 'file:'
+export function resolveBrowserSearchOrNavigationInput(
+  input?: LooseOptional<string>,
+  options: {
+    searchEngine?: BrowserSearchEngineId
+  } = {}
+): LooseOptional<string> {
+  const value = input?.trim()
+  if (!value) return undefined
 
-    return optionalWhenLazy(supportedProtocol, () => parsedUrl.toString())
-  } catch (error) {
-    // arch-guard:silent-catch-ok 地址输入解析失败是可恢复分支，会降级为不导航。
-    getBrowserAddressLog()?.debug('解析浏览器导航输入失败', { input, candidate, error })
-    return undefined
-  }
+  return resolveCoreBrowserSearchOrNavigationInput(value, options)
+}
+
+export function resolveBrowserSearchFallbackUrl(
+  url?: LooseOptional<string>
+): LooseOptional<string> {
+  return resolveCoreBrowserSearchFallbackUrl(url)
 }
 
 export function getBrowserSiteKey(url?: LooseOptional<string>): LooseOptional<string> {

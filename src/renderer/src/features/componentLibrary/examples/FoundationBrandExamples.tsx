@@ -15,6 +15,7 @@ const velarSailSizeOptions: Array<{ value: VelarSailMarkSize; label: string }> =
   { value: 'tiny', label: 'tiny' },
   { value: 'small', label: 'small' },
   { value: 'large', label: 'large' },
+  { value: 'splash', label: 'splash' },
 ]
 
 const velarSailMotionOptions: Array<{ value: VelarSailMarkMotion; label: string }> = [
@@ -44,6 +45,7 @@ export function VelarSailMarkPlayground() {
               { value: 'tiny', label: 'tiny' },
               { value: 'small', label: 'small' },
               { value: 'large', label: 'large' },
+              { value: 'splash', label: 'splash' },
             ]}
             onChange={(value) => setSize(value as VelarSailMarkSize)}
           />
@@ -131,18 +133,24 @@ export function VelarSailMarkPlayground(): ReactElement {
 export const velarSailRecommendations = [
   {
     id: 'startup-intro',
-    title: 'Startup splash (intro)',
+    title: 'Startup splash (steady)',
     description:
-      'StartupIntro in RootRuntime.tsx places the mark inside appStartupSailScene with no props—defaults are large size and intro motion while the startup shell runs.',
+      'StartupIntro places a larger steady mark inside appStartupSailScene so the splash icon stays visible without the intro fade loop.',
     preview: (
       <Center className="p-3">
-        <VelarSailMark size="large" motion="intro" animated decorative />
+        <VelarSailMark
+          size="splash"
+          motion="steady"
+          windLineMotion="slide"
+          animated
+          decorative
+        />
       </Center>
     ),
     code: `// RootRuntime.tsx — StartupIntro
 <div className={className} aria-busy={!isReady}>
   <div className="appStartupSailScene">
-    <VelarSailMark />
+    <VelarSailMark motion="steady" size="splash" windLineMotion="slide" />
   </div>
   {/* progress + wordmark follow */}
 </div>`,
@@ -154,13 +162,13 @@ export const velarSailRecommendations = [
       'SidebarHeader shows a tiny steady mark inside the ghost brand Button when the rail is collapsed.',
     preview: (
       <Center className="p-3">
-        <VelarSailMark size="tiny" motion="steady" showWaves={false} animated decorative />
+        <VelarSailMark size="tiny" motion="steady" animated decorative />
       </Center>
     ),
     code: `// components/shell/sidebar/SidebarHeader.tsx
 <Button variant="ghost" size={collapsed ? 'icon-sm' : 'sm'} className={cx('brandButton', collapsed && 'collapsed')} ...>
   {collapsed ? (
-    <VelarSailMark className={styles.collapsedBrandMark} motion="steady" showWaves={false} size="tiny" />
+    <VelarSailMark className={styles.collapsedBrandMark} motion="steady" size="tiny" />
   ) : (
     <p className={styles.brandTitle}>VelarOS</p>
   )}
@@ -170,19 +178,24 @@ export const velarSailRecommendations = [
     id: 'empty-state-large',
     title: 'Chat empty state',
     description:
-      'EmptyState stacks a large steady mark at the top of a centered Stack, above WorkspaceSessionControl.',
+      'EmptyState stacks a large steady mark with sliding wind lines above WorkspaceSessionControl.',
     preview: (
       <Center className="p-3">
-        <VelarSailMark motion="steady" size="large" animated decorative />
+        <VelarSailMark motion="steady" size="large" windLineMotion="slide" animated decorative />
       </Center>
     ),
     code: `// components/chat/panes/EmptyState.tsx
 <Stack className={styles.root} align="center" gap="lg">
-  <VelarSailMark className={styles.brandMark} motion="steady" size="large" />
+  <VelarSailMark
+    className={styles.brandMark}
+    motion="steady"
+    size="large"
+    windLineMotion="slide"
+  />
   <WorkspaceSessionControl
     sessionId={sessionId}
     refreshKey={refreshKey}
-    mode={workspaceControl?.mode ?? 'add-only'}
+    mode={workspaceControl?.mode ?? 'default'}
     readOnly={workspaceControl?.readOnly}
     showAddButton={workspaceControl?.showAddButton}
     variant={workspaceControl?.variant}

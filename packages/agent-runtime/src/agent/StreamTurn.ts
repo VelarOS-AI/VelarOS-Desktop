@@ -18,9 +18,6 @@ import {
 import type { ToolExecutionPolicyRegistry } from '../tools'
 
 import {
-  buildToolPayloadRefsForProviderMessages,
-  collectProviderRequestHistoryToolNames,
-  type CompiledProviderRequest,
   compileProviderSendRequest,
   type ContextPayloadStore,
   ProviderRequestCompiler,
@@ -30,6 +27,7 @@ import {
   type AgentTurnHistoryHelper,
   type AssistantContentPart,
 } from './history'
+import { ProviderTurnRequestHelper } from './ProviderTurnRequestHelper'
 import {
   type AgentConnectionRetryHelper,
   AiSdkMaxRetries,
@@ -162,6 +160,7 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
   private readonly streamConsumerHelper: StreamConsumer
   private readonly requestCompiler = new ProviderRequestCompiler()
   private readonly log = logRuntime.tag('StreamTurn')
+  private readonly turnRequestHelper = new ProviderTurnRequestHelper(this.log, 'stream')
 
   constructor(
     /** 用于生成当前可见 AI tools。 */
@@ -202,7 +201,10 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
           })
           const systemDelivery = buildSystemPromptDelivery(args.systemPrompt, args.stableCutoff)
           const providerSystem = systemDelivery.system ?? ''
-          const providerToolNames = this.resolveProviderToolNames(args.history, args.allowTools)
+          const providerToolNames = this.turnRequestHelper.resolveProviderToolNames(
+            args.history,
+            args.allowTools
+          )
           const aiTools = this.toolRegistry.toAiTools(args.toolContext, providerToolNames, {
             toolSchemaChars: args.toolSchemaChars,
           })
@@ -220,7 +222,8 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
               toolContext: args.toolContext,
               model: args.model,
               systemPrompt: providerSystem,
-              toolSchemaChars: this.resolveToolSchemaChars(
+              toolSchemaChars: this.turnRequestHelper.resolveToolSchemaChars(
+                this.toolRegistry,
                 args.toolContext,
                 providerAvailableToolNames,
                 aiTools,
@@ -232,12 +235,16 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
               contextWindow: args.contextWindow ?? args.contextUsageOptions?.contextWindow,
               contextUsageOptions: args.contextUsageOptions,
               buildToolPayloadRefs: (providerMessages) =>
-                this.buildToolPayloadRefs(args.toolContext, providerMessages),
+                this.turnRequestHelper.buildToolPayloadRefs(args.toolContext, providerMessages),
             },
             this.requestCompiler
           )
-          this.emitContextUsageEstimate(compiledRequest, args)
-          this.assertProviderRequestAllowed(compiledRequest, args.turn)
+          this.turnRequestHelper.emitContextUsageEstimate(compiledRequest, {
+            events: args.events,
+            turn: args.turn,
+            model: args.model,
+          })
+          this.turnRequestHelper.assertProviderRequestAllowed(compiledRequest, args.turn)
           const stream = this.modelRequestService.openAgentStreamTurn<ToolSet>({
             model: args.provider(args.model, args.modelRequestOptions),
             system: compiledRequest.system,
@@ -341,19 +348,8 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
     turnState.hasVisibleOutput = false
   }
 
-  private resolveProviderToolNames(
-    history: readonly ModelMessage[],
-    allowTools?: string[]
-  ): string[] | undefined {
-    if (!allowTools) return undefined
-
-    return [
-      ...new Set([...allowTools, ...collectProviderRequestHistoryToolNames(history)]),
-    ].sort((left, right) => left.localeCompare(right))
-  }
-
   private resolveToolChoiceName(toolChoice?: ToolChoice<ToolSet>): LooseOptional<string> {
-    if (!toolChoice || typeof toolChoice !== 'object') return undefined
+    if (!toolChoice || !isObject(toolChoice) ) return undefined
 
     const candidate = (toolChoice as { type?: unknown; toolName?: unknown })
     if (candidate.type !== 'tool' || !isString(candidate.toolName)) return undefined
@@ -362,105 +358,6 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
     return trimmed || undefined
   }
 
-  private resolveToolSchemaChars(
-    toolContext: TToolContext,
-    allowTools: string[] | undefined,
-    tools: ToolSet,
-    preparedToolSchemaChars?: Readonly<Record<string, number>>
-  ): Record<string, number> {
-    const toolNames = allowTools ?? Object.keys(tools)
-    if (
-      preparedToolSchemaChars &&
-      toolNames.every((toolName) =>
-        Object.prototype.hasOwnProperty.call(preparedToolSchemaChars, toolName)
-      )
-    ) return Object.fromEntries(
-        toolNames.map((toolName) => [toolName, Math.max(0, preparedToolSchemaChars[toolName] ?? 0)])
-      )
-    const measured = this.toolRegistry.estimateToolSerializedCharsByName?.(toolContext, toolNames)
-
-    if (measured) return measured
-
-    return Object.fromEntries(
-      Object.entries(tools).map(([toolName, tool]) => [
-        toolName,
-        this.estimateSerializedChars(tool),
-      ])
-    )
-  }
-
-  private async buildToolPayloadRefs(
-    toolContext: TToolContext,
-    messages: ModelMessage[]
-  ): Promise<Record<string, string> | undefined> {
-    if (!toolContext.sessionId || !toolContext.contextPayloadStore) return undefined
-
-    const refs = await buildToolPayloadRefsForProviderMessages({
-      sessionId: toolContext.sessionId,
-      messages,
-      store: toolContext.contextPayloadStore,
-    })
-
-    return Object.keys(refs).isEmpty ? undefined : refs
-  }
-
-  private estimateSerializedChars(value: unknown): number {
-    try {
-      return JSON.stringify(value)?.length ?? String(value).length
-    } catch (error) {
-      this.log.warn('estimateSerializedChars JSON.stringify failed, using string length fallback', {
-        error,
-      })
-      return String(value).length
-    }
-  }
-
-  private assertProviderRequestAllowed(
-    compiledRequest: CompiledProviderRequest,
-    turn: number
-  ): void {
-    if (compiledRequest.decision.okToSend) return
-
-    this.log.warn('compiled stream request blocked before provider send', {
-      turn,
-      percent: compiledRequest.estimate.percent,
-      tokenPercent: compiledRequest.estimate.tokenPercent,
-      payloadPercent: compiledRequest.estimate.payloadPercent,
-      pressureKind: compiledRequest.decision.pressureKind,
-      ledgerEntries: compiledRequest.ledger.length,
-    })
-    throw new AppError(
-      'context_length_exceeded',
-      compiledRequest.decision.reason,
-      undefined,
-      {
-        source: 'provider-request-compiler',
-        turn,
-        percent: compiledRequest.estimate.percent,
-        pressureKind: compiledRequest.decision.pressureKind,
-        requestFingerprint: compiledRequest.requestFingerprint,
-      }
-    )
-  }
-
-  private emitContextUsageEstimate(
-    compiledRequest: CompiledProviderRequest,
-    args: ExecuteStreamTurnArgs<TToolContext>
-  ): void {
-    args.events.emitRuntime(
-      ChatRuntimeEvents.contextUsageEstimate({
-        ...compiledRequest.estimate,
-        turn: args.turn,
-        model: args.model,
-        source: 'provider-request-compiler',
-        pressureKind: compiledRequest.decision.pressureKind,
-        ledger: compiledRequest.ledger,
-        zoneDiagnostics: compiledRequest.decision.zoneDiagnostics,
-        reclaimAttempts: compiledRequest.reclaimAttempts ?? 0,
-        requestFingerprint: compiledRequest.requestFingerprint,
-      })
-    )
-  }
 }
 
 export { buildSystemPromptDelivery, PromptCacheMinStableSystemChars,StreamTurn }

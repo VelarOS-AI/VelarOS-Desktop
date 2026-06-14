@@ -1,0 +1,160 @@
+/**
+ * @test-meta
+ * title: Settings advanced runtime controls
+ * summary: 渲染层 · 设置页：验证低频运行时设置保留全局入口，项目编排模式不再作为全局入口。
+ * area: renderer
+ */
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { test } from 'bun:test'
+
+const TestDir = dirname(fileURLToPath(import.meta.url))
+const RepoRoot = resolve(TestDir, '../../../..')
+
+function readRepoFile(path: string): string {
+  return readFileSync(resolve(RepoRoot, path), 'utf8')
+}
+
+test('system config stores global runtime defaults for advanced settings', () => {
+  const types = readRepoFile('packages/core/src/types/system.ts')
+  const defaults = readRepoFile('packages/core/src/constants/config.ts')
+  const schema = readRepoFile('src/main/config/Schema.ts')
+  const normalizer = readRepoFile('src/main/config/Normalizer.ts')
+
+  for (const field of [
+    'runProfileOverride',
+    'autoMemoryEnabled',
+    'workspaceSandboxEnabled',
+    'permissionConfirmationMode',
+  ]) {
+    assert.match(types, new RegExp(`${field}:`, 'u'))
+    assert.match(defaults, new RegExp(`${field}:`, 'u'))
+    assert.match(schema, new RegExp(`${field}:`, 'u'))
+    assert.match(normalizer, new RegExp(`${field}:`, 'u'))
+  }
+})
+
+test('settings provider exposes advanced runtime config setters', () => {
+  const context = readRepoFile('src/renderer/src/hooks/app/provider/appContext.shared.ts')
+  const actions = readRepoFile('src/renderer/src/hooks/app/provider/useSystemConfigActions.ts')
+  const provider = readRepoFile('src/renderer/src/hooks/app/provider/AppConfigProvider.tsx')
+
+  assert.match(context, /advancedRuntime:/u)
+  assert.match(actions, /setAdvancedRuntimeConfig/u)
+  assert.match(provider, /runtimeConfig\.advancedRuntime/u)
+  assert.match(provider, /systemConfigActions\.setAdvancedRuntimeConfig/u)
+})
+
+test('settings pages render runtime memory, sandbox, and open permission controls', () => {
+  const systemSection = readRepoFile(
+    'src/renderer/src/components/settings/sections/SystemSettingsSection.tsx'
+  )
+  const permissionSection = readRepoFile(
+    'src/renderer/src/components/settings/sections/PermissionsSettingsSection.tsx'
+  )
+  const settingsHook = readRepoFile('src/renderer/src/hooks/settings/useSystemSettings.ts')
+  const permissionHook = readRepoFile('src/renderer/src/hooks/settings/usePermissionSettings.ts')
+  const zhMessages = readRepoFile('src/renderer/src/i18n/messages/zh-CN.ts')
+  const enMessages = readRepoFile('src/renderer/src/i18n/messages/en-US.ts')
+
+  assert.doesNotMatch(systemSection, /runProfileOverride/u)
+  assert.doesNotMatch(systemSection, /advancedRuntime\.description/u)
+  assert.match(systemSection, /SettingsSection title=\{settings\.advancedRuntime\.title\}/u)
+  assert.doesNotMatch(systemSection, /orchestratorMode/u)
+  assert.match(systemSection, /autoMemoryEnabled/u)
+  assert.match(systemSection, /workspaceSandboxEnabled/u)
+  assert.doesNotMatch(settingsHook, /orchestratorMode/u)
+  assert.doesNotMatch(settingsHook, /runProfileOverrideOptions/u)
+  assert.match(permissionSection, /Select/u)
+  assert.doesNotMatch(permissionSection, /SegmentedControl/u)
+  assert.match(permissionHook, /permissionConfirmationModeOptions/u)
+  assert.match(permissionHook, /advancedRuntime\.permissionConfirmationMode/u)
+  assert.match(permissionHook, /setAdvancedRuntimeConfig\(\{ permissionConfirmationMode \}\)/u)
+  assert.match(zhMessages, /permissionConfirmationModeStandardOpenLabel: '标准开放'/u)
+  assert.match(zhMessages, /permissionConfirmationModeNeverAskLabel: '完全放开'/u)
+  assert.match(zhMessages, /permissionConfirmationModeAskEveryTimeLabel: '手动确认'/u)
+  assert.match(enMessages, /permissionConfirmationModeStandardOpenLabel: 'Standard open'/u)
+  assert.match(enMessages, /permissionConfirmationModeNeverAskLabel: 'Never ask'/u)
+  assert.match(enMessages, /permissionConfirmationModeAskEveryTimeLabel: 'Manual confirm'/u)
+})
+
+test('settings page exposes browser search engine select with google and bing icons', () => {
+  const types = readRepoFile('packages/core/src/types/system.ts')
+  const defaults = readRepoFile('packages/core/src/constants/config.ts')
+  const schema = readRepoFile('src/main/config/Schema.ts')
+  const normalizer = readRepoFile('src/main/config/Normalizer.ts')
+  const context = readRepoFile('src/renderer/src/hooks/app/provider/appContext.shared.ts')
+  const actions = readRepoFile('src/renderer/src/hooks/app/provider/useSystemConfigActions.ts')
+  const provider = readRepoFile('src/renderer/src/hooks/app/provider/AppConfigProvider.tsx')
+  const systemSection = readRepoFile(
+    'src/renderer/src/components/settings/sections/SystemSettingsSection.tsx'
+  )
+  const settingsHook = readRepoFile('src/renderer/src/hooks/settings/useSystemSettings.ts')
+  const zhMessages = readRepoFile('src/renderer/src/i18n/messages/zh-CN.ts')
+  const enMessages = readRepoFile('src/renderer/src/i18n/messages/en-US.ts')
+
+  assert.match(types, /BrowserSearchEngineId/u)
+  assert.match(types, /browser:\s*SystemBrowserConfig/u)
+  assert.match(defaults, /browser:\s*\{[\s\S]*searchEngine:\s*'google'/u)
+  assert.match(schema, /PersistedBrowserConfigSchema/u)
+  assert.match(schema, /searchEngine:\s*z\.enum\(\['google', 'bing'\]/u)
+  assert.match(schema, /browser:\s*PersistedBrowserConfigSchema\.optional\(\)/u)
+  assert.match(normalizer, /normalizeBrowserConfig/u)
+  assert.match(context, /SystemConfigBrowserContextValue/u)
+  assert.match(actions, /setBrowserConfig/u)
+  assert.match(provider, /runtimeConfig\.browser/u)
+  assert.match(systemSection, /settings\.browserSearchEngine/u)
+  assert.match(settingsHook, /browserSearchEngineOptions/u)
+  assert.match(settingsHook, /GoogleLogoIcon/u)
+  assert.match(settingsHook, /BingLogoIcon/u)
+  assert.doesNotMatch(settingsHook, /fill:\s*'#008373'|fill:\s*'#00a4ef'/u)
+  assert.match(settingsHook, /function BingLogoIcon\(\): ReactElement \{[\s\S]*useId\(\)/u)
+  assert.match(settingsHook, /radialGradient/u)
+  assert.match(settingsHook, /linearGradient/u)
+  assert.match(settingsHook, /#00bbec/u)
+  assert.match(settingsHook, /#2756a9/u)
+  assert.match(settingsHook, /#00cacc/u)
+  assert.match(zhMessages, /browserSearchEngineGoogleLabel: 'Google'/u)
+  assert.match(zhMessages, /browserSearchEngineBingLabel: 'Bing'/u)
+  assert.match(enMessages, /browserSearchEngineGoogleLabel: 'Google'/u)
+  assert.match(enMessages, /browserSearchEngineBingLabel: 'Bing'/u)
+})
+
+test('settings page groups git config and exposes ssh command plus private key path', () => {
+  const types = readRepoFile('packages/core/src/types/system.ts')
+  const defaults = readRepoFile('packages/core/src/constants/config.ts')
+  const schema = readRepoFile('src/main/config/Schema.ts')
+  const normalizer = readRepoFile('src/main/config/Normalizer.ts')
+  const systemSection = readRepoFile(
+    'src/renderer/src/components/settings/sections/SystemSettingsSection.tsx'
+  )
+  const settingsHook = readRepoFile('src/renderer/src/hooks/settings/useSystemSettings.ts')
+  const zhMessages = readRepoFile('src/renderer/src/i18n/messages/zh-CN.ts')
+  const enMessages = readRepoFile('src/renderer/src/i18n/messages/en-US.ts')
+
+  assert.match(types, /sshCommand:\s*string/u)
+  assert.match(types, /privateKeyPath:\s*string/u)
+  assert.match(defaults, /git:\s*\{[\s\S]*sshCommand:\s*''[\s\S]*privateKeyPath:\s*''/u)
+  assert.match(schema, /sshCommand:\s*z\.string\(\)\.optional\(\)/u)
+  assert.match(schema, /privateKeyPath:\s*z\.string\(\)\.optional\(\)/u)
+  assert.match(normalizer, /sshCommand:\s*input\?\.sshCommand\?\.trim\(\)/u)
+  assert.match(normalizer, /input\?\.privateKeyPath\?\.trim\(\)\s*\|\|/u)
+  assert.match(normalizer, /input\?\.sshKeyPath\?\.trim\(\)\s*\|\|/u)
+  assert.match(systemSection, /SettingsSection title=\{gitSettings\.title\}/u)
+  assert.match(systemSection, /gitSettings\.sshCommand/u)
+  assert.match(systemSection, /gitSettings\.privateKeyPath/u)
+  assert.doesNotMatch(systemSection, /title=\{gitSettings\.sshKeyPath\.label\}/u)
+  assert.match(settingsHook, /sshCommand:\s*\{/u)
+  assert.match(settingsHook, /privateKeyPath:\s*\{/u)
+  assert.match(settingsHook, /setConfig\(\{ sshCommand \}\)/u)
+  assert.match(settingsHook, /setConfig\(\{ privateKeyPath, sshKeyPath: privateKeyPath \}\)/u)
+  assert.match(zhMessages, /gitSettingsTitle: 'Git'/u)
+  assert.match(zhMessages, /gitSshCommandLabel: 'Git SSH 命令'/u)
+  assert.match(zhMessages, /gitPrivateKeyPathLabel: 'Git 私钥路径'/u)
+  assert.match(enMessages, /gitSettingsTitle: 'Git'/u)
+  assert.match(enMessages, /gitSshCommandLabel: 'Git SSH command'/u)
+  assert.match(enMessages, /gitPrivateKeyPathLabel: 'Git private key path'/u)
+})

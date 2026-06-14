@@ -555,7 +555,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
           updatedAt: Date.now(),
         }
         if (shouldPersistChatSessionToDisk(nextSession)) {
-          saveSessionToDisk(nextSession)
+          saveSessionToDisk(nextSession, { activeSessionId: stateRef.current.activeSessionId })
         }
         return nextSession
       })
@@ -642,7 +642,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
         })
 
         if (nextSessionForDisk) {
-          saveSessionToDisk(nextSessionForDisk)
+          saveSessionToDisk(nextSessionForDisk, { activeSessionId: stateRef.current.activeSessionId })
         }
         return
       }
@@ -691,7 +691,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       })
 
       if (nextSessionForDisk) {
-        saveSessionToDisk(nextSessionForDisk)
+        saveSessionToDisk(nextSessionForDisk, { activeSessionId: stateRef.current.activeSessionId })
       }
     }
   )

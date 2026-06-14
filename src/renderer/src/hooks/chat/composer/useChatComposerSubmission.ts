@@ -8,6 +8,7 @@ import type {
   BrowserElementSelectionStep,
   ChatPromptFeatureId,
   CodingOrchestratorMode,
+  RunProfileSelectionId,
 } from '@velaros/core/types'
 
 import { useLatest } from '@hooks/generic'
@@ -27,6 +28,7 @@ interface SubmitComposerDraftInput {
   input: string
   isGuidance?: boolean
   orchestratorMode: CodingOrchestratorMode
+  runProfile: RunProfileSelectionId
   promptFeatures: ChatPromptFeatureId[]
   goalMode: boolean
   selectedSkillIds: readonly string[]
@@ -157,6 +159,7 @@ export function useChatComposerSubmission({
       browserElementSelections,
       isGuidance = false,
       orchestratorMode,
+      runProfile,
       promptFeatures,
       goalMode,
       selectedSkillIds,
@@ -193,6 +196,7 @@ export function useChatComposerSubmission({
             : baseSubmission.serialized.textBlocks,
         },
         orchestratorMode,
+        runProfile,
         promptFeatures,
         goalMode,
         selectedSkillIds: [...selectedSkillIds],

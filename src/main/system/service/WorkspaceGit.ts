@@ -37,6 +37,7 @@ import type {
 import { type WorkspaceDomainService, type WorkspaceRootService } from '../../workspace/domain'
 import { type SystemDomainService } from '../domain/Service'
 
+import { type GitHubCliAuthProbe, isGitHubCliAuthenticated } from './GitAuthentication'
 import { GitBranchService } from './GitBranch'
 import { GitMessageGenerator } from './GitMessage'
 
@@ -59,7 +60,8 @@ class WorkspaceGitService {
     private readonly workspaceRootService: WorkspaceRootService,
     private readonly workspaceDomainService: WorkspaceDomainService,
     private readonly configService: ConfigService,
-    private readonly workspaceCollaborationCoordinator?: WorkspaceCollaborationCoordinator
+    private readonly workspaceCollaborationCoordinator?: WorkspaceCollaborationCoordinator,
+    private readonly gitHubCliAuthProbe: GitHubCliAuthProbe = isGitHubCliAuthenticated
   ) {
     this.branchService = new GitBranchService(
       workspaceRootService,
@@ -82,8 +84,8 @@ class WorkspaceGitService {
     sessionId: string
   ): Promise<SystemWorkspaceGitSummariesResult> {
     const overview = this.systemDomainService.getOverview(sessionId)
-    const projectRoots = overview.workspaceRoots.filter((r) =>
-      isProjectWorkspaceRootSource(r.source) && r.exists
+    const projectRoots = overview.workspaceRoots.filter(
+      (r) => isProjectWorkspaceRootSource(r.source) && r.exists
     )
     const activeProjectRoot = this.getActiveExistingProjectWorkspaceRoot(overview)
     const rootsForSummaries =
@@ -109,12 +111,15 @@ class WorkspaceGitService {
   /**
    * 轻量 Git 行数统计：只跑 lineStats + 当前分支名，供 Workbench 顶栏 +/- 使用。
    */
-  public async getWorkspaceGitLineStats(sessionId: string): Promise<SystemWorkspaceGitLineStatsSnapshot> {
+  public async getWorkspaceGitLineStats(
+    sessionId: string
+  ): Promise<SystemWorkspaceGitLineStatsSnapshot> {
     const overview = this.systemDomainService.getOverview(sessionId)
     const activeRoot = this.getActiveExistingProjectWorkspaceRoot(overview)
     const emptyLineStats = { additions: 0, deletions: 0, changedFiles: 0, binaryFiles: 0 }
 
-    if (!activeRoot) return {
+    if (!activeRoot)
+      return {
         rootPath: overview.activeWorkspaceRoot,
         repository: false,
         checkedAt: Date.now(),
@@ -129,7 +134,7 @@ class WorkspaceGitService {
         async () => ({
           lineStats: await this.workspaceDomainService.getGitLineStats(),
           branch: await this.workspaceDomainService.getGitCurrentBranch(),
-        }),
+        })
       )
 
       return {
@@ -141,7 +146,8 @@ class WorkspaceGitService {
       }
     } catch (error) {
       const appError = AppError.from(error)
-      if (appError.code === 'VALIDATION') return {
+      if (appError.code === 'VALIDATION')
+        return {
           rootPath: activeRoot.path,
           repository: false,
           checkedAt: Date.now(),
@@ -174,7 +180,8 @@ class WorkspaceGitService {
       return { rootPath, repository: true, checkedAt: Date.now(), status, branches, lineStats }
     } catch (error) {
       const appError = AppError.from(error)
-      if (appError.code === 'VALIDATION') return {
+      if (appError.code === 'VALIDATION')
+        return {
           rootPath,
           repository: false,
           checkedAt: Date.now(),
@@ -205,7 +212,8 @@ class WorkspaceGitService {
     rootPath: string
   ): Promise<SystemWorkspaceGitSummary> {
     const trimmed = rootPath.trim()
-    if (!trimmed) return {
+    if (!trimmed)
+      return {
         rootPath: null,
         repository: false,
         checkedAt: Date.now(),
@@ -231,7 +239,8 @@ class WorkspaceGitService {
       binaryFiles: 0,
     }
 
-    if (!activeRoot) return {
+    if (!activeRoot)
+      return {
         rootPath: overview.activeWorkspaceRoot,
         repository: false,
         checkedAt: Date.now(),
@@ -262,7 +271,8 @@ class WorkspaceGitService {
     } catch (error) {
       const appError = AppError.from(error)
       // GitStore 会把"不是 Git 仓库"归为 VALIDATION，这里转成空摘要。
-      if (appError.code === 'VALIDATION') return {
+      if (appError.code === 'VALIDATION')
+        return {
           rootPath: activeRoot.path,
           repository: false,
           checkedAt: Date.now(),
@@ -334,7 +344,10 @@ class WorkspaceGitService {
     message?: string,
     paths?: readonly string[]
   ): Promise<SystemWorkspaceGitCommitResult> {
-    const activeRoot = this.getActiveProjectWorkspaceRoot(sessionId, '当前没有可提交的 Git 工作区。')
+    const activeRoot = this.getActiveProjectWorkspaceRoot(
+      sessionId,
+      '当前没有可提交的 Git 工作区。'
+    )
     const commitMessage =
       message?.trim() || (await this.commitMessageGenerator.generate(sessionId, locale, paths))
     const commit = await this.runGitMutation(
@@ -342,9 +355,10 @@ class WorkspaceGitService {
       sessionId,
       'git-index',
       'git commit',
-      () => this.workspaceRootService.runWithSessionContext(sessionId, () =>
-        this.workspaceDomainService.commitAllGitChanges(commitMessage || undefined, paths)
-      ),
+      () =>
+        this.workspaceRootService.runWithSessionContext(sessionId, () =>
+          this.workspaceDomainService.commitAllGitChanges(commitMessage || undefined, paths)
+        ),
       paths
     )
 
@@ -388,10 +402,10 @@ class WorkspaceGitService {
       request.sessionId,
       'git-index',
       `git ${request.action} ${request.path}`,
-      () => this.workspaceRootService.runWithSessionContext(
-        request.sessionId,
-        () => this.workspaceDomainService.performGitFileAction(request.path, request.action)
-      ),
+      () =>
+        this.workspaceRootService.runWithSessionContext(request.sessionId, () =>
+          this.workspaceDomainService.performGitFileAction(request.path, request.action)
+        ),
       [request.path]
     )
 
@@ -418,13 +432,14 @@ class WorkspaceGitService {
       sessionId,
       'git-head',
       createBranch ? `git switch -c ${branch}` : `git switch ${branch}`,
-      () => this.branchService.switchWorkspaceGitBranch(
-        activeRoot,
-        sessionId,
-        branch,
-        createBranch,
-        locale
-      )
+      () =>
+        this.branchService.switchWorkspaceGitBranch(
+          activeRoot,
+          sessionId,
+          branch,
+          createBranch,
+          locale
+        )
     )
   }
 
@@ -437,12 +452,8 @@ class WorkspaceGitService {
       sessionId,
       '当前没有可创建分支的 Git 工作区。'
     )
-    return this.runGitMutation(
-      activeRoot.path,
-      sessionId,
-      'git-head',
-      `git branch ${branch}`,
-      () => this.branchService.createWorkspaceGitBranch(activeRoot, sessionId, branch)
+    return this.runGitMutation(activeRoot.path, sessionId, 'git-head', `git branch ${branch}`, () =>
+      this.branchService.createWorkspaceGitBranch(activeRoot, sessionId, branch)
     )
   }
 
@@ -457,22 +468,23 @@ class WorkspaceGitService {
       '当前没有可执行 Git 操作的工作区。'
     )
 
-    const remoteOptions = this.resolveRemoteActionOptions(options)
+    const remoteOptions = await this.resolveRemoteActionOptions(options)
     const result = await this.runGitMutation(
       activeRoot.path,
       sessionId,
       'git-head',
       `git ${action}`,
-      () => this.workspaceRootService.runWithSessionContext(sessionId, () => {
-        switch (action) {
-          case 'update':
-            return this.workspaceDomainService.updateCurrentGitBranch(remoteOptions)
-          case 'upload':
-            return this.workspaceDomainService.uploadCurrentGitBranch(remoteOptions)
-          default:
-            throw new AppError('VALIDATION', '不支持的 Git 操作。')
-        }
-      })
+      () =>
+        this.workspaceRootService.runWithSessionContext(sessionId, () => {
+          switch (action) {
+            case 'update':
+              return this.workspaceDomainService.updateCurrentGitBranch(remoteOptions)
+            case 'upload':
+              return this.workspaceDomainService.uploadCurrentGitBranch(remoteOptions)
+            default:
+              throw new AppError('VALIDATION', '不支持的 Git 操作。')
+          }
+        })
     )
 
     return {
@@ -482,11 +494,24 @@ class WorkspaceGitService {
     }
   }
 
-  private resolveRemoteActionOptions(
+  private async resolveRemoteActionOptions(
     options: WorkspaceGitRemoteActionOptions
-  ): WorkspaceGitRemoteActionOptions {
-    const sshKeyPath = options.sshKeyPath?.trim() || this.configService.systemConfig.git.sshKeyPath
-    return sshKeyPath ? { sshKeyPath } : {}
+  ): Promise<WorkspaceGitRemoteActionOptions> {
+    if (await this.gitHubCliAuthProbe()) return {}
+
+    const optionSshCommand = options.sshCommand?.trim() ?? ''
+    if (optionSshCommand) return { sshCommand: optionSshCommand }
+
+    const optionPrivateKeyPath = options.privateKeyPath?.trim() || options.sshKeyPath?.trim() || ''
+    if (optionPrivateKeyPath) return { privateKeyPath: optionPrivateKeyPath }
+
+    const globalGitConfig = this.configService.systemConfig.git
+    const globalSshCommand = globalGitConfig.sshCommand?.trim() ?? ''
+    if (globalSshCommand) return { sshCommand: globalSshCommand }
+
+    const globalPrivateKeyPath =
+      globalGitConfig.privateKeyPath?.trim() || globalGitConfig.sshKeyPath?.trim() || ''
+    return globalPrivateKeyPath ? { privateKeyPath: globalPrivateKeyPath } : {}
   }
 
   /** 获取当前活动项目工作区；系统/浏览器 root 不能执行普通 Git UI 操作。 */

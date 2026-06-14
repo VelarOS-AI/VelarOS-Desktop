@@ -2,6 +2,7 @@ import type { ReactElement } from 'react'
 
 import { Input } from '@velaros/ui/primitives/forms/Input'
 import { Select } from '@velaros/ui/primitives/forms/Select'
+import { Switch } from '@velaros/ui/primitives/forms/Switch'
 import { SettingsCard, SettingsRow, SettingsSection } from '@velaros/ui/product/layout/Settings'
 
 import {
@@ -44,6 +45,74 @@ export function SystemSettingsSection(): ReactElement {
           />
         </SettingsRow>
 
+        <SettingsRow
+          title={settings.browserSearchEngine.label}
+          description={settings.browserSearchEngine.hint}
+        >
+          <Select
+            size="sm"
+            value={settings.browserSearchEngine.value}
+            options={settings.browserSearchEngine.options}
+            onChange={settings.browserSearchEngine.onChange}
+          />
+        </SettingsRow>
+      </SettingsCard>
+
+      <SettingsSection title={settings.advancedRuntime.title} data-settings-advanced-runtime>
+        <SettingsCard aria-label={settings.advancedRuntime.title}>
+          <SettingsRow
+            title={settings.advancedRuntime.autoMemoryEnabled.label}
+            description={settings.advancedRuntime.autoMemoryEnabled.hint}
+          >
+            <Switch
+              size="sm"
+              checked={settings.advancedRuntime.autoMemoryEnabled.value}
+              onCheckedChange={settings.advancedRuntime.autoMemoryEnabled.onChange}
+            />
+          </SettingsRow>
+
+          <SettingsRow
+            title={settings.advancedRuntime.workspaceSandboxEnabled.label}
+            description={settings.advancedRuntime.workspaceSandboxEnabled.hint}
+          >
+            <Switch
+              size="sm"
+              checked={settings.advancedRuntime.workspaceSandboxEnabled.value}
+              onCheckedChange={settings.advancedRuntime.workspaceSandboxEnabled.onChange}
+            />
+          </SettingsRow>
+        </SettingsCard>
+      </SettingsSection>
+
+      <SettingsSection title={gitSettings.title}>
+        <SettingsCard>
+          <SettingsRow
+            title={gitSettings.sshCommand.label}
+            description={gitSettings.sshCommand.hint}
+          >
+            <Input
+              size="sm"
+              value={gitSettings.sshCommand.value}
+              placeholder={gitSettings.sshCommand.placeholder}
+              onChange={(event) => gitSettings.sshCommand.onChange(event.target.value)}
+            />
+          </SettingsRow>
+
+          <SettingsRow
+            title={gitSettings.privateKeyPath.label}
+            description={gitSettings.privateKeyPath.hint}
+          >
+            <Input
+              size="sm"
+              value={gitSettings.privateKeyPath.value}
+              placeholder={gitSettings.privateKeyPath.placeholder}
+              onChange={(event) => gitSettings.privateKeyPath.onChange(event.target.value)}
+            />
+          </SettingsRow>
+        </SettingsCard>
+      </SettingsSection>
+
+      <SettingsCard>
         <DefaultEditorSelectRow
           title={defaultEditor.label}
           description={defaultEditor.hint}
@@ -51,15 +120,6 @@ export function SystemSettingsSection(): ReactElement {
           options={defaultEditor.options}
           onChange={defaultEditor.onChange}
         />
-
-        <SettingsRow title={gitSettings.sshKeyPath.label} description={gitSettings.sshKeyPath.hint}>
-          <Input
-            size="sm"
-            value={gitSettings.sshKeyPath.value}
-            placeholder={gitSettings.sshKeyPath.placeholder}
-            onChange={(event) => gitSettings.sshKeyPath.onChange(event.target.value)}
-          />
-        </SettingsRow>
 
         <ProjectDiscoveryRootsPanel {...settings.projectDiscoveryRoots} />
 

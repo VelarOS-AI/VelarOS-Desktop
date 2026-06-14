@@ -2,11 +2,23 @@ import type { IconWeight } from '@phosphor-icons/react'
 import type React from 'react'
 
 import type { PromptFeatureLabelKey } from '@velaros/core/constants/promptFeatures'
-import type { ChatPromptFeatureId } from '@velaros/core/types'
+import type { ChatPromptFeatureId, RunProfileSelectionId } from '@velaros/core/types'
 
 export interface ChatInputSendDraft {
   value?: string
   files?: File[]
+}
+
+export interface ChatInputRunProfileControl {
+  value: RunProfileSelectionId
+  disabled?: boolean
+  onChange: (value: RunProfileSelectionId) => void
+}
+
+export interface ChatInputPureChatControl {
+  value: boolean
+  disabled?: boolean
+  onChange: (enabled: boolean) => void
 }
 
 export interface ChatInputSelectionRange {
@@ -18,6 +30,7 @@ export interface ChatInputSelectionRange {
 
 export type ComposerSubmenuId =
   | 'quick-prompts'
+  | 'plugins'
   | 'skills'
 
 // ─── Prompt feature label keys ───────────────────────────────────────────────

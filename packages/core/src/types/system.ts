@@ -1,5 +1,6 @@
 import type { WorkspaceRootSource } from '../constants/workspaceSpaces'
 
+import type { RunProfileSelectionId } from './runProfile'
 import type { SystemSkillsConfig } from './skill'
 import type { AutoVerificationMode, TeamModelMatrix, ThinkingDepth } from './team'
 import type { ToolCategoryId } from './tool'
@@ -193,7 +194,25 @@ export interface SystemPromptConfig {
 }
 
 export interface SystemGitConfig {
+  sshCommand: string
+  privateKeyPath: string
+  /** @deprecated 请使用 privateKeyPath；保留给旧持久化配置与项目级调用方迁移。 */
   sshKeyPath: string
+}
+
+export type BrowserSearchEngineId = 'google' | 'bing'
+
+export interface SystemBrowserConfig {
+  searchEngine: BrowserSearchEngineId
+}
+
+export type PermissionConfirmationMode = 'standard-open' | 'never-ask' | 'ask-every-time'
+
+export interface SystemAdvancedRuntimeConfig {
+  runProfileOverride: RunProfileSelectionId
+  autoMemoryEnabled: boolean
+  workspaceSandboxEnabled: boolean
+  permissionConfirmationMode: PermissionConfirmationMode
 }
 
 export interface SystemConfig {
@@ -210,6 +229,8 @@ export interface SystemConfig {
   openRouter: OpenRouterRoutingConfig
   memoryEmbedding: MemoryEmbeddingConfig
   contextSummarizer: ContextSummarizerConfig
+  browser: SystemBrowserConfig
+  advancedRuntime: SystemAdvancedRuntimeConfig
 }
 
 export interface RendererPreferences {
@@ -1257,11 +1278,15 @@ export interface SystemWorkspaceGitFileActionRequest extends SystemSessionReques
 }
 
 export interface WorkspaceGitRemoteActionOptions {
+  sshCommand?: string
+  privateKeyPath?: string
   sshKeyPath?: string
 }
 
 export interface SystemWorkspaceGitActionRequest extends SystemSessionRequest {
   action: WorkspaceGitRemoteAction
+  sshCommand?: string
+  privateKeyPath?: string
   sshKeyPath?: string
 }
 

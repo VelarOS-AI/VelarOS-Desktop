@@ -28,6 +28,7 @@ export interface UseChatPageSessionVmSliceParams {
   chat: UseChatPageChatContextSliceResult
   workspaceBrowser: UseChatPageWorkspaceBrowserSliceResult
   onBrowserLayoutActiveChange?: (active: boolean) => void
+  browserStartPageActive?: boolean
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>
   composerPlaceholder?: string
@@ -43,12 +44,13 @@ export function useChatPageSessionVmSlice({
   chat,
   workspaceBrowser,
   onBrowserLayoutActiveChange,
+  browserStartPageActive = false,
   agentSurfaceId = null,
   developerContext = null,
   composerPlaceholder,
 }: UseChatPageSessionVmSliceParams): UseChatPageSessionVmSliceResult {
   const { browserSurface, workspaceOverview } = workspaceBrowser
-  const { isBrowserLayoutActive } = browserSurface
+  const isBrowserLayoutActive = browserSurface.isBrowserLayoutActive || browserStartPageActive
   const lockedPromptFeatures: ChatPromptFeatureId[] = isBrowserLayoutActive
     ? BrowserWorkspaceLockedPromptFeatures
     : EmptyLockedPromptFeatures
@@ -78,6 +80,7 @@ export function useChatPageSessionVmSlice({
     developerContext,
     setSessionModelSelection: chat.chatRuntime.setSessionModelSelection,
     setSessionGoalMode: chat.chatRuntime.setSessionGoalMode,
+    setSessionPureChatMode: chat.chatRuntime.setSessionPureChatMode,
     skills: chat.system.skillsEntries,
     stopStreaming: chat.chatRuntime.stopStreaming,
     validateBeforeSend: chat.preflight.validateBeforeSend,

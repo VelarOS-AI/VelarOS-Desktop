@@ -78,10 +78,10 @@ function createToolContextBuilder(): ToolContextBuilder {
   )
 }
 
-type LegacyPermissionApprovalMode = 'low-risk' | 'full-access'
+type TestPermissionConfirmationMode = 'standard-open' | 'never-ask' | 'ask-every-time'
 
 function createToolContext(
-  legacyPermissionApprovalMode: LegacyPermissionApprovalMode,
+  permissionConfirmationMode: TestPermissionConfirmationMode,
   execution?: ToolExecutionApi
 ) {
   const helper = createToolContextBuilder()
@@ -93,7 +93,7 @@ function createToolContext(
       windowId: 1,
       sessionId: 'session-1',
       locale: 'zh-CN',
-      permissionApprovalMode: legacyPermissionApprovalMode,
+      permissionConfirmationMode,
     } as any,
     codingSession: {
       getEnabledToolCategories: () => [],
@@ -207,11 +207,11 @@ test('browser context switches tool categories into and out of browser mode', as
   assert.equal(tracker.hasToolCategoryAccess('system-control'), false)
 })
 
-test('legacy full access does not auto-approve high-risk confirmations', async () => {
+test('standard-open mode does not auto-approve high-risk confirmations', async () => {
   const calls: string[] = []
   let askedUser = false
   const context = createToolContext(
-    'full-access',
+    'standard-open',
     {
       executionId: 'execution-1',
       awaitConfirmation: async () => {
@@ -309,6 +309,137 @@ test('ToolContext records only visible confirmation cards in session telemetry',
 
   assert.deepEqual(calls, ['confirm:dangerous action', 'decision:manual decision'])
   assert.equal(tracker.getToolLayerTelemetryMetrics().confirmCardsPerSession, 2)
+})
+
+test('ToolContext ask-every-time mode confirms low-risk actions', async () => {
+  const helper = createToolContextBuilder()
+  const tracker = new CodingSessionTracker(['general'])
+  const calls: string[] = []
+  const context = helper.buildToolContext({
+    abortController: new AbortController(),
+    config: {
+      grantedPermissions: [],
+      windowId: 1,
+      sessionId: 'session-1',
+      locale: 'zh-CN',
+      permissionConfirmationMode: 'ask-every-time',
+    } as any,
+    codingSession: tracker,
+    roleState: {
+      getAllowedToolNames: () => [],
+      getEnabledToolCategories: () => [],
+      getResolution: () =>
+        ({
+          id: 'solo-agent',
+          label: 'Single model agent',
+          description: '',
+          nextAllowedRoles: [],
+        }) as any,
+    },
+    memoryDomainService: {} as any,
+    knowledgeDomainService: {} as any,
+    disabledToolNames: [],
+    systemDomainService: {} as any,
+    workspaceRootService: {
+      isBrowserModeActive: () => false,
+      getBrowserSiteContext: () => null,
+      hasActiveProjectRoot: () => true,
+    } as any,
+    workspaceDomainService: {} as any,
+    workspaceKernelRegistry: {
+      getOrCreate: async () => ({}) as any,
+      get: () => ({}) as any,
+      has: () => false,
+      getBridge: () => undefined,
+    } as any,
+    execution: {
+      executionId: 'execution-1',
+      awaitConfirmation: async (message: string) => {
+        calls.push(`confirm:${message}`)
+      },
+      awaitConfirmationDecision: async (message: string) => {
+        calls.push(`decision:${message}`)
+        return { approved: true, message: null }
+      },
+      awaitUserInput: async () => '',
+    } as any,
+    query: async () => '',
+  })
+
+  await context.execution?.awaitConfirmation('safe action', undefined, { approvalRisk: 'low' })
+
+  assert.deepEqual(calls, ['confirm:safe action'])
+  assert.equal(tracker.getToolLayerTelemetryMetrics().confirmCardsPerSession, 1)
+})
+
+test('ToolContext never-ask mode auto-approves high-risk and manual confirmations', async () => {
+  const helper = createToolContextBuilder()
+  const tracker = new CodingSessionTracker(['general'])
+  const calls: string[] = []
+  const context = helper.buildToolContext({
+    abortController: new AbortController(),
+    config: {
+      grantedPermissions: [],
+      windowId: 1,
+      sessionId: 'session-1',
+      locale: 'zh-CN',
+      permissionConfirmationMode: 'never-ask',
+    } as any,
+    codingSession: tracker,
+    roleState: {
+      getAllowedToolNames: () => [],
+      getEnabledToolCategories: () => [],
+      getResolution: () =>
+        ({
+          id: 'solo-agent',
+          label: 'Single model agent',
+          description: '',
+          nextAllowedRoles: [],
+        }) as any,
+    },
+    memoryDomainService: {} as any,
+    knowledgeDomainService: {} as any,
+    disabledToolNames: [],
+    systemDomainService: {} as any,
+    workspaceRootService: {
+      isBrowserModeActive: () => false,
+      getBrowserSiteContext: () => null,
+      hasActiveProjectRoot: () => true,
+    } as any,
+    workspaceDomainService: {} as any,
+    workspaceKernelRegistry: {
+      getOrCreate: async () => ({}) as any,
+      get: () => ({}) as any,
+      has: () => false,
+      getBridge: () => undefined,
+    } as any,
+    execution: {
+      executionId: 'execution-1',
+      awaitConfirmation: async (message: string) => {
+        calls.push(`confirm:${message}`)
+      },
+      awaitConfirmationDecision: async (message: string) => {
+        calls.push(`decision:${message}`)
+        return { approved: false, message: 'user rejected' }
+      },
+      awaitUserInput: async () => '',
+    } as any,
+    query: async () => '',
+  })
+
+  await context.execution?.awaitConfirmation('dangerous action', undefined, {
+    approvalRisk: 'high',
+    requireManualApproval: true,
+  })
+  const decision = await context.execution?.awaitConfirmationDecision(
+    'manual gate',
+    undefined,
+    { approvalRisk: 'high', requireManualApproval: true }
+  )
+
+  assert.deepEqual(calls, [])
+  assert.deepEqual(decision, { approved: true, message: null, autoApproved: true })
+  assert.equal(tracker.getToolLayerTelemetryMetrics().confirmCardsPerSession, 0)
 })
 
 test('ToolContext remembers approved confirmation risk scopes within the session', async () => {
@@ -691,10 +822,10 @@ test('ToolContext all-scope category listing is not narrowed by the current visi
   assert.deepEqual(calls, [{ method: 'listCategories', allowList: undefined }])
 })
 
-test('full access does not auto-approve manual confirmation decisions', async () => {
+test('standard-open mode does not auto-approve manual confirmation decisions', async () => {
   let manualConfirmationMessage: Nullable<string> = null
   const context = createToolContext(
-    'full-access',
+    'standard-open',
     {
       executionId: 'execution-1',
       awaitConfirmation: async () => undefined,
@@ -716,10 +847,10 @@ test('full access does not auto-approve manual confirmation decisions', async ()
   assert.equal(manualConfirmationMessage, 'dev-only confirmation')
 })
 
-test('low-risk mode does not auto-approve unclassified confirmation decisions', async () => {
+test('standard-open mode does not auto-approve unclassified confirmation decisions', async () => {
   const calls: string[] = []
   const context = createToolContext(
-    'low-risk',
+    'standard-open',
     {
       executionId: 'execution-1',
       awaitConfirmation: async (message: string) => {
@@ -821,7 +952,7 @@ test('workspace root admission is auto-approved without depending on permission 
 })
 
 test('shell refresh and background commands are always allowed', () => {
-  const context = createToolContext('low-risk')
+  const context = createToolContext('standard-open')
 
   assert.equal(context.system.canRefreshShellEnvironment(), true)
   assert.equal(context.system.canStartBackgroundCommands(), true)

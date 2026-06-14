@@ -21,7 +21,13 @@ interface ChatLandingPaneProps {
   variant?: 'default' | 'side'
   workspaceControl?: Pick<
     WorkspaceSessionControlProps,
-    'mode' | 'readOnly' | 'showAddButton' | 'variant'
+    | 'browserStartPageActive'
+    | 'mode'
+    | 'onCloseBrowserStartPage'
+    | 'onOpenBrowserStartPage'
+    | 'readOnly'
+    | 'showAddButton'
+    | 'variant'
   >
 }
 
@@ -34,7 +40,9 @@ export function ChatLandingPane({
   variant = 'default',
   workspaceControl,
 }: ChatLandingPaneProps): ReactElement {
-  const isSideDock = variant === 'side' && sideLayout === 'centerDock'
+  const resolvedSideLayout =
+    variant === 'side' && sideLayout === 'default' ? 'centerDock' : sideLayout
+  const isSideDock = variant === 'side' && resolvedSideLayout === 'centerDock'
   const emptyState = (
     <EmptyState
       sessionId={sessionId}
@@ -51,7 +59,7 @@ export function ChatLandingPane({
           className={cx(
             'landingInner',
             variant === 'side' && 'landingInnerSide',
-            variant === 'side' && sideLayout === 'center' && 'landingInnerSideCentered',
+            variant === 'side' && resolvedSideLayout === 'center' && 'landingInnerSideCentered',
             isSideDock && 'landingInnerSideDock'
           )}
           align="center"

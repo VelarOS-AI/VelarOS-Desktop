@@ -55,6 +55,51 @@ const ElectronStoreCtor: typeof ElectronStoreImport =
 
 const SystemToolDefinitions: SystemToolDefinition[] = [
   {
+    id: 'homebrew',
+    label: 'Homebrew',
+    commands: ['brew'],
+    packageName: 'homebrew',
+    prompt:
+      'macOS 上安装缺失开发工具时优先使用 brew；如果 brew 不存在，需要先引导用户安装 Homebrew。',
+    installCommands: {},
+  },
+  {
+    id: 'winget',
+    label: 'Windows Package Manager (winget)',
+    commands: ['winget'],
+    packageName: 'winget',
+    prompt: 'Windows 上安装缺失开发工具时优先使用 winget；如果不可用，再考虑其他包管理器。',
+    installCommands: {},
+  },
+  {
+    id: 'chocolatey',
+    label: 'Chocolatey',
+    commands: ['choco'],
+    packageName: 'chocolatey',
+    prompt: 'Windows 上 winget 不可用但 choco 存在时，可以使用 Chocolatey 安装开发工具。',
+    installCommands: {},
+  },
+  {
+    id: 'scoop',
+    label: 'Scoop',
+    commands: ['scoop'],
+    packageName: 'scoop',
+    prompt: 'Windows 上 winget/choco 不可用但 scoop 存在时，可以使用 Scoop 安装开发工具。',
+    installCommands: {},
+  },
+  {
+    id: 'github-cli',
+    label: 'GitHub CLI (gh)',
+    commands: ['gh'],
+    packageName: 'gh',
+    prompt:
+      'GitHub 远端认证优先使用 gh；只有 gh auth status 成功时才视为可免 SSH 配置，缺失或未登录时需要引导安装或登录。',
+    installCommands: {
+      darwin: 'brew install gh',
+      win32: 'winget install --id GitHub.cli --exact',
+    },
+  },
+  {
     id: 'ripgrep',
     label: 'ripgrep (rg)',
     commands: ['rg'],

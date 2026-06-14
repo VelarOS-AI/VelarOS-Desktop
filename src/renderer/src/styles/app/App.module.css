@@ -7,6 +7,60 @@
   min-height: 0;
 }
 
+.appHeaderLayer {
+  position: relative;
+  z-index: 40;
+  flex: 0 0 auto;
+}
+
+.chatSpaceDock {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 30;
+  display: flex;
+  width: min(560px, calc(100% - 32px));
+  height: 32px;
+  align-items: flex-start;
+  justify-content: center;
+  pointer-events: auto;
+  transform: translateX(-50%);
+  -webkit-app-region: no-drag;
+}
+
+.chatSpaceDock::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  width: 34px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--foreground);
+  transform: translateX(-50%);
+}
+
+.chatSpaceDock > * {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  opacity: 0;
+  pointer-events: auto;
+  transform: translate3d(0, calc(-100% - 6px), 0);
+  -webkit-app-region: no-drag;
+  transition:
+    transform 180ms ease,
+    opacity 180ms ease;
+}
+
+.chatSpaceDock:hover > *,
+.chatSpaceDock:has(:focus-visible) > *,
+.chatSpaceDock:has([data-space-dock-menu-open='true']) > * {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
 .pageTransitionSweep {
   position: absolute;
   inset: 0;
@@ -57,6 +111,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .chatSpaceDock > * {
+    transition: none;
+  }
+
   .pageTransitionSweep {
     display: none;
   }

@@ -17,6 +17,8 @@ export const DefaultSystemConfig: SystemConfig = {
     excludeNames: [...WorkspaceInternalEntryNameList],
   },
   git: {
+    sshCommand: '',
+    privateKeyPath: '',
     sshKeyPath: '',
   },
   skills: {
@@ -36,6 +38,15 @@ export const DefaultSystemConfig: SystemConfig = {
   contextSummarizer: {
     provider: 'chat-config',
     model: '',
+  },
+  browser: {
+    searchEngine: 'google',
+  },
+  advancedRuntime: {
+    runProfileOverride: 'auto',
+    autoMemoryEnabled: true,
+    workspaceSandboxEnabled: true,
+    permissionConfirmationMode: 'standard-open',
   },
 }
 

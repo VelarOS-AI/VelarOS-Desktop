@@ -19,13 +19,16 @@ const suggestSystemToolInstall = defineVelaTool<{ command: string; reason: strin
   forbidden: ['不要为了普通偏好或可轻松绕开的情况申请安装。'],
   protocol: ['先确认命令不可用；提交申请；用户拒绝后评估替代方案。'],
   usage: ['传缺失命令名和具体用途 reason。'],
-  examples: [{ command: "rg", reason: "需要快速搜索代码" }],
-  notes: ['用户同意后会执行稳定安装命令，并返回安装结果。'],
+  examples: [
+    { command: 'rg', reason: '需要快速搜索代码' },
+    { command: 'gh', reason: '需要使用 GitHub CLI 完成远端 Git 认证' },
+  ],
+  notes: ['用户同意后会执行当前系统适配的稳定安装命令，并返回安装结果。'],
   schema: z.object({
     command: z.string().min(1).max(80).describe(
       parameterDescription({
         description: '缺失但适合当前任务的命令名。',
-        notes: ['例如 rg、python3、uv。'],
+        notes: ['例如 rg、python3、uv、gh。'],
       })
     ),
     reason: z.string().min(1).max(300).describe(

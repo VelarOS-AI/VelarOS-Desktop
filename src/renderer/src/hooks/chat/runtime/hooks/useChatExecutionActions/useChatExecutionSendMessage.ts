@@ -371,6 +371,7 @@ export function useChatExecutionSendMessage({
 
     const sessionSpace = currentSession.space ?? WorkspaceSpaceKind.Project
     const isSystemSpace = sessionSpace === WorkspaceSpaceKind.System
+    const isProjectSpace = sessionSpace === WorkspaceSpaceKind.Project
 
     void sendChatExecutionRequest({
       sessionId,
@@ -385,8 +386,9 @@ export function useChatExecutionSendMessage({
       goalMode: isSystemSpace ? false : submission.goalMode ?? currentSession.goalMode,
       space: sessionSpace,
       model: currentSession.selectedModel || undefined,
+      runProfile: isSystemSpace ? 'auto' : submission.runProfile,
       promptFeatures: isSystemSpace ? [] : submission.promptFeatures,
-      orchestratorMode: isSystemSpace ? 'off' : submission.orchestratorMode,
+      orchestratorMode: isProjectSpace ? submission.orchestratorMode : 'off',
       selectedSkillIds: isSystemSpace ? [] : submission.selectedSkillIds,
       agentSurfaceId: toNullable(submission.agentSurfaceId),
       developerContext: toNullable(submission.developerContext),

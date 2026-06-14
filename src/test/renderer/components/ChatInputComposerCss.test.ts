@@ -41,6 +41,18 @@ test('active composer chips keep per-plugin background tokens and use tinted for
   assert.match(officeDocumentRule, /--composer-plugin-bg:\s*var\(--status-blue-soft\)/u)
 })
 
+test('Office detail plugin rows use semantic colors for hover and Word stays blue', () => {
+  const styles = readChatInputStyles()
+  const detailItemRule = readRule(styles, '.composerOfficeDetailItem')
+  const detailHoverRule = readRule(styles, '.composerOfficeDetailItem:hover')
+  const officeDocumentRule = readRule(styles, `.composerOfficeDetailItem[data-plugin-id='office-document']`)
+
+  assert.match(detailItemRule, /color:\s*var\(--composer-plugin-fg\)/u)
+  assert.match(detailHoverRule, /background:\s*var\(--composer-plugin-bg\)/u)
+  assert.match(officeDocumentRule, /--composer-plugin-fg:\s*var\(--status-blue\)/u)
+  assert.match(officeDocumentRule, /--composer-plugin-bg:\s*var\(--status-blue-soft\)/u)
+})
+
 test('active skill chips and file chips do not force muted gray icon color', () => {
   const styles = readChatInputStyles()
   const activeSkillRule = readRule(styles, '.activeSkillChip')

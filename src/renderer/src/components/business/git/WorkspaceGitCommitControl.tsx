@@ -38,7 +38,7 @@ export interface WorkspaceGitCommitControlProps {
   sessionId: string
   refreshKey?: number | string
   /** 由上层 hook 提供摘要时传入，避免重复 IPC / git 轮询。 */
-  summary?: Nullable<SystemWorkspaceGitSummary>
+  summary?: LooseOptional<SystemWorkspaceGitSummary>
   /** 与 `summary` 配套；传入后组件不再自行订阅 Git 摘要。 */
   onRefresh?: () => Promise<void>
   disabled?: boolean
@@ -169,7 +169,7 @@ export function WorkspaceGitCommitControl({
   onRepositoryChanged,
 }: WorkspaceGitCommitControlProps): Nullable<ReactElement> {
   const { t } = useI18n()
-  const usesExternalGitSummaries = externalRefresh !== undefined
+  const usesExternalGitSummaries = isPresent(externalRefresh)
 
   const {
     activeSummary: fetchedSummary,
@@ -185,7 +185,7 @@ export function WorkspaceGitCommitControl({
   const refresh = usesExternalGitSummaries ? externalRefresh : fetchedRefresh
 
   const panel = useGitCommitPanel(sessionId, refresh ?? (async () => undefined), onRepositoryChanged, {
-    sshKeyPath: gitSshKeyPath,
+    privateKeyPath: gitSshKeyPath,
   })
 
   const status = toNullable(summary?.status)
@@ -283,7 +283,7 @@ export function WorkspaceGitCommitControl({
         aria-label={tooltip}
         accent={layout !== 'pill'}
         plain={layout === 'pill'}
-        className={layout === 'pill' ? cx('gitBranchControlPill') : undefined}
+        className={optionalWhen(layout === 'pill', cx('gitBranchControlPill'))}
       >
         {/* 分支菜单 */}
         <WorkspaceGitBranchMenu

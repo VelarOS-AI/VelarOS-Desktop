@@ -22,7 +22,7 @@ export function StartupIntro({ isReady, isRevealing }: StartupIntroProps): React
       aria-busy={!isReady}
     >
       <div className="appStartupSailScene">
-        <VelarSailMark />
+        <VelarSailMark motion="steady" size="splash" windLineMotion="slide" />
       </div>
       {isReady ? <div className="appStartupIntroWord">VelarOS</div> : null}
       <div className="appStartupProgress" aria-hidden="true">

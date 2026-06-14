@@ -22,7 +22,7 @@ function createComposerWiring(): any {
       orchestratorMode: 'off' as const,
       promptFeatures: [],
       goalMode: true,
-      pureChatMode: false,
+      runProfile: 'auto' as const,
       selection: null,
       selectedSkillIds: [],
     },
@@ -38,9 +38,12 @@ function createComposerWiring(): any {
   }
 
   return {
-    canUseExperimentalFeatures: false,
     canUseOrchestrator: false,
     composerDraft,
+    composerModeControls: {
+      pureChatMode: false,
+      setPureChatMode: () => undefined,
+    },
     composerOptions: {
       availableSkillOptions: [],
       enabledSkillIds: [],
@@ -79,7 +82,12 @@ test('default chat composer exposes goal mode but not hidden execution/session c
   assert.ok(execution)
   assert.equal(execution.goalMode, true)
   assert.equal(typeof execution.onGoalModeChange, 'function')
-  assert.equal(Object.hasOwn(control.input, 'runProfile'), false)
+  assert.ok(control.input.runProfile)
+  assert.equal(control.input.runProfile.value, 'auto')
+  assert.equal(typeof control.input.runProfile.onChange, 'function')
+  assert.ok(control.input.pureChat)
+  assert.equal(control.input.pureChat.value, false)
+  assert.equal(typeof control.input.pureChat.onChange, 'function')
   assert.equal('autoMemoryEnabled' in execution, false)
   assert.equal('workspaceSandboxEnabled' in execution, false)
   assert.equal('toolSurface' in control.input, false)

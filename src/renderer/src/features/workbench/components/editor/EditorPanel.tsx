@@ -213,6 +213,12 @@ export function EditorPanel({
   const [activeDiagnosticIndex, setActiveDiagnosticIndex] = useState(-1)
   const onActiveProblemIdChangeLatest = useLatest(onActiveProblemIdChange)
   const lastSyncedProblemIdRef = useRef<Nullable<string>>(null)
+  const emptyTitle = showTopBar
+    ? t('workbench.editorEmptyTitle')
+    : t('workbench.embeddedEditorEmptyTitle')
+  const emptyDescription = showTopBar
+    ? t('workbench.editorEmptyDescription')
+    : t('workbench.embeddedEditorEmptyDescription')
 
   const selectedLanguage = selectedFile ? fileLanguage(selectedFile.path) : ''
   const editorLineCount = useMemo(() => getWorkbenchEditorLineCount(editorContent), [editorContent])
@@ -710,30 +716,35 @@ export function EditorPanel({
                     />
                   </Suspense>
                 ) : (
-                  <div className={styles.editorEmpty}>
+                  <div
+                    className={styles.editorEmpty}
+                    data-embedded={showTopBar ? 'false' : 'true'}
+                  >
                     <div className={styles.editorEmptyCard}>
                       <FileIcon size={28} />
                       <div className={styles.editorEmptyCopy}>
-                        <Title level={5}>{t('workbench.editorEmptyTitle')}</Title>
-                        <Text tone="secondary">{t('workbench.editorEmptyDescription')}</Text>
+                        <Title level={5}>{emptyTitle}</Title>
+                        <Text tone="secondary">{emptyDescription}</Text>
                       </div>
-                      <div className={styles.editorEmptyShortcuts}>
-                        <Button variant="ghost" size="sm" onClick={onOpenQuickOpen}>
-                          <MagnifyingGlassIcon size={15} />
-                          <Text truncate>{t('workbench.globalSearchFiles')}</Text>
-                          <kbd>{shortcutModifier} P</kbd>
-                        </Button>
-                        <Button variant="ghost" size="sm" onClick={onToggleProblems}>
-                          <WarningCircleIcon size={15} />
-                          <Text truncate>{t('workbench.editorEmptyProblems')}</Text>
-                          <kbd>{shortcutModifier} Shift I</kbd>
-                        </Button>
-                        <Button variant="ghost" size="sm" onClick={onToggleGitTool}>
-                          <GitBranchIcon size={15} />
-                          <Text truncate>{t('workbench.editorEmptyGit')}</Text>
-                          <kbd>{shortcutModifier} Shift G</kbd>
-                        </Button>
-                      </div>
+                      {showTopBar ? (
+                        <div className={styles.editorEmptyShortcuts}>
+                          <Button variant="ghost" size="sm" onClick={onOpenQuickOpen}>
+                            <MagnifyingGlassIcon size={15} />
+                            <Text truncate>{t('workbench.globalSearchFiles')}</Text>
+                            <kbd>{shortcutModifier} P</kbd>
+                          </Button>
+                          <Button variant="ghost" size="sm" onClick={onToggleProblems}>
+                            <WarningCircleIcon size={15} />
+                            <Text truncate>{t('workbench.editorEmptyProblems')}</Text>
+                            <kbd>{shortcutModifier} Shift I</kbd>
+                          </Button>
+                          <Button variant="ghost" size="sm" onClick={onToggleGitTool}>
+                            <GitBranchIcon size={15} />
+                            <Text truncate>{t('workbench.editorEmptyGit')}</Text>
+                            <kbd>{shortcutModifier} Shift G</kbd>
+                          </Button>
+                        </div>
+                      ) : null}
                     </div>
                   </div>
                 )}

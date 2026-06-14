@@ -2,7 +2,10 @@
  * 草稿状态、进程通信与组件桥接、草稿队列、发送交互和恢复消息接线。
  * 这里集中组装组合器提交路径的各个子钩子，避免页面表面层直接感知细节。
  */
+import { useEffect, useState } from 'react'
+
 import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
   ChatMessage,
   ChatPromptFeatureId,
@@ -23,6 +26,10 @@ import {
   useQueuedComposerDrafts,
 } from '@hooks/chat/composer/useQueuedComposerDrafts'
 import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
+import {
+  loadPersistedSessionWorkspace,
+  subscribeSessionWorkspaceChanged,
+} from '@hooks/workspace/sessionWorkspacePersistence'
 import { useWorkbenchChatActionBridge } from '@/features/workbench'
 
 import type { UseChatPageComposerSurfaceParams } from './composerSurfaceParams'
@@ -32,8 +39,11 @@ import { useChatPageComposerMonotonicSessionSync } from './useChatPageComposerMo
 import { useChatPageComposerRestoreMessage } from './useChatPageComposerRestoreMessage'
 
 export interface UseChatPageComposerDraftQueueSubmissionReturn {
-  canUseExperimentalFeatures: boolean
   canUseOrchestrator: boolean
+  composerModeControls: {
+    pureChatMode: boolean
+    setPureChatMode?: (enabled: boolean) => void
+  }
   composerDraft: ReturnType<typeof useChatComposerDraftState>
   composerOptions: ReturnType<typeof useChatComposerOptions>
   handleSend: (nextDraft?: { value?: string; files?: File[] }) => Promise<void>
@@ -74,6 +84,7 @@ export function useChatPageComposerDraftQueueSubmission({
   agentSurfaceId = null,
   developerContext = null,
   setSessionGoalMode,
+  setSessionPureChatMode,
   setSessionModelSelection,
   skills,
   validateBeforeSend,
@@ -88,6 +99,17 @@ export function useChatPageComposerDraftQueueSubmission({
   const hasActiveRun = isStreaming || runtime.status === 'running'
   const hasDeferredQueuedMessages = queuedMessages.length > 0
   const canQueueComposerDraft = hasActiveRun && !isAwaitingInteraction
+  const [, setWorkspaceScopeRevision] = useState(0)
+
+  useEffect(
+    () =>
+      subscribeSessionWorkspaceChanged((detail) => {
+        if (detail.sessionId !== currentSession.id) return
+
+        setWorkspaceScopeRevision((revision) => revision + 1)
+      }),
+    [currentSession.id]
+  )
 
   const handleComposerModelSelectionChange = useMemoizedFn(
     (provider: ChatProviderId, model: string): void => {
@@ -110,16 +132,21 @@ export function useChatPageComposerDraftQueueSubmission({
     skills,
   })
 
+  const activeProjectRoot = loadPersistedSessionWorkspace(currentSession.id).activeRoot
+  const activeOrchestratorProjectKey =
+    currentSession.space === WorkspaceSpaceKind.Project && !currentSession.pureChatMode
+      ? activeProjectRoot?.trim() || currentSession.projectRef?.trim() || null
+      : null
   const composerDraft = useChatComposerDraftState({
     defaultGoalMode: currentSession.goalMode,
     enabledSkillIds: composerOptions.enabledSkillIds,
     isAwaitingInput,
+    orchestratorScopeKey: activeOrchestratorProjectKey,
     sessionId: currentSession.id,
   })
   const composerDraftLatest = useLatest(composerDraft)
   const { draft } = composerDraft
-  const canUseExperimentalFeatures = true
-  const canUseOrchestrator = canUseExperimentalFeatures
+  const canUseOrchestrator = isPresent(activeOrchestratorProjectKey)
   const resolveLockedPromptFeatures = useMemoizedFn(
     (promptFeatures: readonly ChatPromptFeatureId[]): ChatPromptFeatureId[] =>
       mergeLockedPromptFeatures(promptFeatures, lockedPromptFeatures)
@@ -131,6 +158,16 @@ export function useChatPageComposerDraftQueueSubmission({
       composerDraft.setGoalMode(enabled)
     }
   )
+  const setPureChatMode = useMemoizedFn((enabled: boolean): void => {
+    if (!setSessionPureChatMode) return
+
+    setSessionPureChatMode(enabled)
+    if (!enabled) return
+
+    composerDraft.setPromptFeatures([])
+    composerDraft.setGoalMode(false)
+    composerDraft.setSelectedSkillIds([])
+  })
   const workbenchActionBridge = useWorkbenchChatActionBridge({
     messages,
     onDraftHandoff: composerDraft.appendPrompt,
@@ -211,7 +248,8 @@ export function useChatPageComposerDraftQueueSubmission({
         files: item.files,
         browserElementSelections: item.browserElementSelections,
         isGuidance: true,
-        orchestratorMode: canUseExperimentalFeatures ? item.orchestratorMode : 'off',
+        orchestratorMode: canUseOrchestrator ? item.orchestratorMode : 'off',
+        runProfile: item.runProfile,
         promptFeatures: resolveLockedPromptFeatures(item.promptFeatures),
         goalMode: item.goalMode,
         selectedSkillIds: item.selectedSkillIds,
@@ -232,7 +270,7 @@ export function useChatPageComposerDraftQueueSubmission({
     useChatPageComposerDraftInteractions({
       draft,
       canQueueComposerDraft,
-      canUseExperimentalFeatures,
+      canUseOrchestrator,
       composerDraftLatest,
       developerContext,
       agentSurfaceId,
@@ -254,8 +292,11 @@ export function useChatPageComposerDraftQueueSubmission({
   })
 
   return {
-    canUseExperimentalFeatures,
     canUseOrchestrator,
+    composerModeControls: {
+      pureChatMode: currentSession.pureChatMode,
+      setPureChatMode: optionalWhen(isPresent(setSessionPureChatMode), setPureChatMode),
+    },
     composerDraft: {
       ...composerDraft,
       setGoalMode: setComposerGoalMode,

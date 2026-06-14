@@ -7,10 +7,15 @@
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'
+import { mkdirSync } from 'node:fs'
+import { mkdtemp, readdir, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
 import { ActiveContextStore } from '../../../main/storage/chat/ActiveContextStore'
+import { storagePathService } from '../../../main/storage/core/PathService'
 
 const globalWithLog = globalThis as any
 
@@ -38,6 +43,63 @@ function createDeferred<T = void>(): Deferred<T> {
   })
   return { promise, resolve, reject }
 }
+
+test('ActiveContextStore read paths do not create empty session workspace directories', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-active-context-'))
+  const originalGetSessionWorkspacePath =
+    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => {
+      const dir = join(rootDir, sessionId)
+      mkdirSync(dir, { recursive: true })
+      return dir
+    }
+
+    const store = new ActiveContextStore()
+    assert.deepEqual(await store.listActive('session-missing', { status: 'all' }), [])
+    assert.deepEqual(await readdir(rootDir), [])
+  } finally {
+    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('ActiveContextStore deleteSession removes empty session workspace directories', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-active-context-'))
+  const originalGetSessionWorkspacePath =
+    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => {
+      const dir = join(rootDir, sessionId)
+      mkdirSync(dir, { recursive: true })
+      return dir
+    }
+
+    const store = new ActiveContextStore()
+    await store.upsert('session-active-context', {
+      id: 'first',
+      kind: 'plan',
+      title: 'First',
+      content: 'First content.',
+    })
+    await store.deleteSession('session-active-context')
+
+    assert.deepEqual(await readdir(rootDir), [])
+  } finally {
+    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
 
 test('ActiveContextStore serializes mutating writes for the same session', async () => {
   const store = new ActiveContextStore()

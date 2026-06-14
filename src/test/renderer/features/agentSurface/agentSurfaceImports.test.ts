@@ -29,8 +29,8 @@ const WorkbenchAgentSurfaceSource = readFileSync(
   'src/renderer/src/features/workbench/hooks/useWorkbenchAgentSurface.ts',
   'utf8'
 )
-const DevWorkbenchPageModelSource = readFileSync(
-  'src/renderer/src/features/devWorkbench/hooks/useDevWorkbenchPageModel.tsx',
+const PageDefinitionsSource = readFileSync(
+  'src/renderer/src/pages/registry/pageDefinitions.tsx',
   'utf8'
 )
 
@@ -49,19 +49,22 @@ test('agent surface session does not depend on the chat page aggregate hook', ()
   assert.doesNotMatch(AgentSurfaceSessionSource, /useChatPageChatContextSlice/)
 })
 
+test('agent surface composer receives the shared pure chat mode control', () => {
+  assert.match(
+    AgentSurfaceSessionSource,
+    /setSessionPureChatMode: chat\.chatRuntime\.setSessionPureChatMode/
+  )
+})
+
 test('workbench assistant uses the isolated workbench agent surface', () => {
   assert.match(WorkbenchChatPanelSource, /useWorkbenchAgentSurface/)
   assert.doesNotMatch(WorkbenchChatPanelSource, /useChatPageSurface/)
   assert.match(WorkbenchAgentSurfaceSource, /agentSurfaceId: 'workbench-ai'/)
 })
 
-test('dev console uses agent surface adapters instead of chat page private wiring', () => {
-  assert.match(DevWorkbenchPageModelSource, /useAgentSurfaceComposer/)
-  assert.match(DevWorkbenchPageModelSource, /useAgentSurfaceWorkspaceBrowser/)
-  assert.match(DevWorkbenchPageModelSource, /agentSurfaceWorkspaceRefreshKey/)
-  assert.match(DevWorkbenchPageModelSource, /resolveAgentSurfaceComposerCapabilities/)
-  assert.doesNotMatch(DevWorkbenchPageModelSource, /setSessionPureChatMode/)
-  assert.doesNotMatch(DevWorkbenchPageModelSource, /useChatPageComposerSurface/)
-  assert.doesNotMatch(DevWorkbenchPageModelSource, /useChatPageWorkspaceBrowserSlice/)
-  assert.doesNotMatch(DevWorkbenchPageModelSource, /chatPageWorkspaceRefreshKey/)
+test('dev console route is folded into the shared chat page surface', () => {
+  assert.doesNotMatch(PageDefinitionsSource, /LazyDevWorkbenchPage/)
+  assert.match(PageDefinitionsSource, /agentSurfaceId="dev-workbench"/)
+  assert.match(PageDefinitionsSource, /developerContext="dev-workbench"/)
+  assert.match(PageDefinitionsSource, /showInSidebar: false/)
 })

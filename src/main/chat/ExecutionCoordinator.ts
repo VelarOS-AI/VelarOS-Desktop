@@ -166,6 +166,8 @@ class ChatExecutionCoordinator {
           browserControlMode: resolved.browserControlMode,
           toolSurfaceProfile: runProfilePolicy.defaults.toolSurfaceProfile,
           runProfile: resolved.runProfile,
+          permissionConfirmationMode:
+            this.configService.systemConfig.advancedRuntime.permissionConfirmationMode,
           agentSurfaceId: surfaceProfile.id,
           surfaceProfile,
           developerContext: toNullable(request.developerContext),

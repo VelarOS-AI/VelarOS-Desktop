@@ -66,6 +66,20 @@ function sessionData(count: number): string {
   })
 }
 
+function sessionDataWithIdentity(
+  sessionId: string,
+  count: number,
+  kind: 'chat' | 'dev' = 'chat'
+): string {
+  return JSON.stringify({
+    id: sessionId,
+    kind,
+    title: sessionId,
+    updatedAt: count,
+    messages: Array.from({ length: count }, (_, index) => message(index, sessionId)),
+  })
+}
+
 function branchSessionData(activeCount: number, branchCount: number): string {
   return JSON.stringify({
     id: 'session-1',
@@ -340,11 +354,14 @@ test('ChatStateStore skips sync writes when session state data is unchanged', as
 
 test('ChatStateStore restores latest message window and loads older messages from chunks', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-chat-state-'))
+  const originalGetSessionWorkspacePath =
+    storagePathService.getSessionWorkspacePath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
     storagePathService.getSessionWorkspaceDir.bind(storagePathService)
   const originalGetRootDir = storagePathService.getRootDir.bind(storagePathService)
 
   try {
+    storagePathService.getSessionWorkspacePath = (sessionId: string) => sessionDir(rootDir, sessionId)
     storagePathService.getSessionWorkspaceDir = (sessionId: string) => sessionDir(rootDir, sessionId)
     storagePathService.getRootDir = () => rootDir
 
@@ -368,7 +385,28 @@ test('ChatStateStore restores latest message window and loads older messages fro
     assert.equal(older.messages.at(-1)?.id, 'msg-69')
     assert.equal(older.hasMore, true)
   } finally {
+    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
     storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getRootDir = originalGetRootDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('ChatStateStore read paths do not create empty session workspace directories', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-chat-state-'))
+  const originalGetRootDir = storagePathService.getRootDir.bind(storagePathService)
+
+  try {
+    storagePathService.getRootDir = () => rootDir
+
+    const store = new ChatStateStore()
+    await store.loadSessionMessages('session-missing')
+    await store.loadOlderMessages('session-missing', 10, 5)
+    await store.loadSessionContextSnapshot('session-missing')
+
+    const sessionDirs = await readdir(join(rootDir, 'sessions')).catch(() => [])
+    assert.deepEqual(sessionDirs, [])
+  } finally {
     storagePathService.getRootDir = originalGetRootDir
     await rm(rootDir, { recursive: true, force: true })
   }
@@ -386,7 +424,9 @@ test('ChatStateStore startup hydrate restores only the latest active session win
 
     const store = new ChatStateStore()
     await store.saveSession('session-old', sessionData(3))
-    await store.saveSession('session-active', branchSessionData(130, 95))
+    await store.saveSession('session-active', branchSessionData(130, 95), {
+      activeSessionId: 'session-active',
+    })
 
     const startup = await store.loadStartupSessionState()
 
@@ -406,6 +446,60 @@ test('ChatStateStore startup hydrate restores only the latest active session win
     assert.ok(archived?.state)
     assert.deepEqual(archived.state.messages, [])
     assert.equal(archived.state.messagePaging, null)
+  } finally {
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getRootDir = originalGetRootDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('ChatStateStore startup hydrate prefers the last active session over newer dev sessions', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-chat-state-'))
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+  const originalGetRootDir = storagePathService.getRootDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => sessionDir(rootDir, sessionId)
+    storagePathService.getRootDir = () => rootDir
+
+    const store = new ChatStateStore()
+    await store.saveSession('session-chat', sessionDataWithIdentity('session-chat', 3), {
+      activeSessionId: 'session-chat',
+    })
+    await store.saveSession('session-dev', sessionDataWithIdentity('session-dev', 9, 'dev'), {
+      activeSessionId: 'session-chat',
+    })
+
+    const startup = await store.loadStartupSessionState()
+
+    assert.equal(startup.activeEntry?.sessionId, 'session-chat')
+    assert.equal(startup.sessionCount, 2)
+  } finally {
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getRootDir = originalGetRootDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('ChatStateStore startup hydrate does not infer an active session from legacy manifests', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-chat-state-'))
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+  const originalGetRootDir = storagePathService.getRootDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => sessionDir(rootDir, sessionId)
+    storagePathService.getRootDir = () => rootDir
+
+    const store = new ChatStateStore()
+    await store.saveSession('session-chat', sessionDataWithIdentity('session-chat', 3))
+    await store.saveSession('session-dev', sessionDataWithIdentity('session-dev', 0, 'dev'))
+
+    const startup = await store.loadStartupSessionState()
+
+    assert.equal(startup.activeEntry, null)
+    assert.equal(startup.sessionCount, 2)
   } finally {
     storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
     storagePathService.getRootDir = originalGetRootDir
@@ -572,11 +666,14 @@ test('ChatStateStore ignores sync empty snapshots over existing messages', async
 
 test('ChatStateStore chunks archived branch states and pages them by branch id', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-chat-state-'))
+  const originalGetSessionWorkspacePath =
+    storagePathService.getSessionWorkspacePath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
     storagePathService.getSessionWorkspaceDir.bind(storagePathService)
   const originalGetRootDir = storagePathService.getRootDir.bind(storagePathService)
 
   try {
+    storagePathService.getSessionWorkspacePath = (sessionId: string) => sessionDir(rootDir, sessionId)
     storagePathService.getSessionWorkspaceDir = (sessionId: string) => sessionDir(rootDir, sessionId)
     storagePathService.getRootDir = () => rootDir
 
@@ -619,6 +716,7 @@ test('ChatStateStore chunks archived branch states and pages them by branch id',
     await store.saveSession('session-1', entry.data)
     assert.equal(await readFile(manifestPath, 'utf-8'), firstManifest)
   } finally {
+    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
     storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
     storagePathService.getRootDir = originalGetRootDir
     await rm(rootDir, { recursive: true, force: true })

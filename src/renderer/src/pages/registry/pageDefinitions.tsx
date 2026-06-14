@@ -14,7 +14,6 @@ import { definePage, type PageDefinition } from './pageTypes'
 const LazyChatPage = lazy(() => import('../ChatPage'))
 const LazyWorkbenchPage = lazy(() => import('../WorkbenchPage'))
 const LazyMemoryPage = lazy(() => import('../MemoryPage'))
-const LazyDevWorkbenchPage = lazy(() => import('../DevWorkbenchPage'))
 const LazySettingsPage = lazy(() => import('../SettingsPage'))
 
 export const PageDefinitionList = [
@@ -30,10 +29,13 @@ export const PageDefinitionList = [
       <Suspense fallback={<ChatConversationSkeleton />}>
         <LazyChatPage
           conversationRefreshKey={chat.conversationVersion}
+          browserStartPageActive={chat.browserStartPageActive}
           onOpenSettingsLocation={chat.onOpenSettingsLocation}
+          onCloseBrowserStartPage={chat.onCloseBrowserStartPage}
           onBrowserLayoutActiveChange={chat.onBrowserLayoutActiveChange}
           debugOpen={chat.debugOpen}
           onDebugOpenChange={chat.onDebugOpenChange}
+          onOpenBrowserStartPage={chat.onOpenBrowserStartPage}
         />
       </Suspense>
     ),
@@ -70,16 +72,22 @@ export const PageDefinitionList = [
     labelKey: 'common.devWorkbench',
     icon: TerminalWindowIcon,
     order: 30,
-    showInSidebar: true,
+    showInSidebar: false,
     devGate: 'debugFeatures',
     sessionKind: 'dev',
-    render: ({ devWorkbench }) => (
+    render: ({ chat }) => (
       <Suspense fallback={<ChatConversationSkeleton />}>
-        <LazyDevWorkbenchPage
-          debugOpen={devWorkbench.debugOpen}
-          onBrowserLayoutActiveChange={devWorkbench.onBrowserLayoutActiveChange}
-          onDebugOpenChange={devWorkbench.onDebugOpenChange}
-          onOpenSettingsLocation={devWorkbench.onOpenSettingsLocation}
+        <LazyChatPage
+          conversationRefreshKey={chat.conversationVersion}
+          browserStartPageActive={chat.browserStartPageActive}
+          agentSurfaceId="dev-workbench"
+          developerContext="dev-workbench"
+          onOpenSettingsLocation={chat.onOpenSettingsLocation}
+          onCloseBrowserStartPage={chat.onCloseBrowserStartPage}
+          onBrowserLayoutActiveChange={chat.onBrowserLayoutActiveChange}
+          debugOpen={chat.debugOpen}
+          onDebugOpenChange={chat.onDebugOpenChange}
+          onOpenBrowserStartPage={chat.onOpenBrowserStartPage}
         />
       </Suspense>
     ),

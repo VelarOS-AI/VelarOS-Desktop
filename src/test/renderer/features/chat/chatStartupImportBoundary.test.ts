@@ -49,10 +49,7 @@ const StartupPureRoutingFiles = [
   'utils/settings/settingsRouteGuards/index.ts',
 ]
 
-const DebugPaneConsumers = [
-  'pages/ChatPage.tsx',
-  'features/devWorkbench/DevWorkbenchPagePresentation.tsx',
-]
+const DebugPaneConsumers = ['pages/ChatPage.tsx']
 const StartupChatAggregateConsumers = [
   'App.tsx',
   'runtime/AppRuntime.tsx',
@@ -110,8 +107,7 @@ test('debug pane consumers avoid static debug surface imports', () => {
   const violations = DebugPaneConsumers.flatMap((relativePath) => {
     const source = readFileSync(resolve(RendererDir, relativePath), 'utf8')
     const hasStaticFeatureBarrelImport =
-      /from ['"]@\/features\/chat['"]/u.test(source) &&
-      /ChatDebugPaneSurface/u.test(source)
+      /from ['"]@\/features\/chat['"]/u.test(source) && /ChatDebugPaneSurface/u.test(source)
     const hasStaticDebugSurfaceImport =
       /import\s+\{[^}]*ChatDebugPaneSurface[^}]*\}\s+from/u.test(source) ||
       /import\s+ChatDebugPaneSurface\s+from/u.test(source)
@@ -132,7 +128,10 @@ test('App keeps standalone page and heavy topbar controls out of the startup mod
     /import\s+WorkbenchPage\s+from/u,
   ]
 
-  assert.equal(staticStartupHeavyImports.some((pattern) => pattern.test(source)), false)
+  assert.equal(
+    staticStartupHeavyImports.some((pattern) => pattern.test(source)),
+    false
+  )
 })
 
 test('ChatSessionPaneSurface keeps the composer module off the restored transcript path', () => {
@@ -205,12 +204,18 @@ test('restored transcript tool activity disclosures lazy-render collapsed conten
   assert.match(disclosureSource, /SpinnerGapIcon/u)
   assert.match(disclosureSource, /toolActivityLoadingIcon/u)
   assert.doesNotMatch(disclosureSource, /from ['"]@components\/debug['"]/u)
-  assert.match(disclosureSource, /import\(['"]@components\/debug\/toolRenders\/ToolCallBlock['"]\)/u)
+  assert.match(
+    disclosureSource,
+    /import\(['"]@components\/debug\/toolRenders\/ToolCallBlock['"]\)/u
+  )
 
   assert.match(segmentsSource, /renderActivityGroupChildren/u)
   assert.match(segmentsSource, /inlineActivityRenderers/u)
   assert.match(segmentsSource, /processedActivityRenderers/u)
-  assert.doesNotMatch(segmentsSource, /const processedActivitySegments:\s*ReactNode\[\]\s*=\s*\[\]/u)
+  assert.doesNotMatch(
+    segmentsSource,
+    /const processedActivitySegments:\s*ReactNode\[\]\s*=\s*\[\]/u
+  )
   assert.match(segmentsSource, /\{\(\)\s*=>\s*renderActivityGroupChildren\(\)\}/u)
 })
 
@@ -268,9 +273,18 @@ test('ChatBrowserStageSurface keeps browser-only panes out of the plain transcri
     /from ['"]@components\/chat\/browser\/workspace\/BrowserWorkspaceStage['"]/u,
   ]
 
-  assert.equal(staticBrowserImports.some((pattern) => pattern.test(source)), false)
-  assert.match(source, /import\(['"]@components\/chat\/browser\/workspace\/BrowserWorkspaceStage['"]\)/u)
-  assert.match(source, /import\(['"]@components\/chat\/browser\/panels\/BrowserLinkedChatPanels['"]\)/u)
+  assert.equal(
+    staticBrowserImports.some((pattern) => pattern.test(source)),
+    false
+  )
+  assert.match(
+    source,
+    /import\(['"]@components\/chat\/browser\/workspace\/BrowserWorkspaceStage['"]\)/u
+  )
+  assert.match(
+    source,
+    /import\(['"]@components\/chat\/browser\/panels\/BrowserLinkedChatPanels['"]\)/u
+  )
 })
 
 test('startup chat runtime avoids the aggregate chat hooks barrel', () => {
@@ -295,7 +309,9 @@ test('ChatProvider keeps non-visual bridges out of the initial provider module g
     const source = readFileSync(resolve(RendererDir, relativePath), 'utf8')
     const hasStaticBridgeImport =
       /from ['"]@hooks\/chat\/messages\/memoryBackgroundJobFinishedRegistry['"]/u.test(source) ||
-      /from ['"]@hooks\/workspace\/sessionWorkspace\/chatSessionWorkspaceBridge['"]/u.test(source) ||
+      /from ['"]@hooks\/workspace\/sessionWorkspace\/chatSessionWorkspaceBridge['"]/u.test(
+        source
+      ) ||
       /from ['"]@hooks\/chat\/runtime\/ipc\/chatWorkspaceIpcEffects['"]/u.test(source)
 
     return hasStaticBridgeImport ? [relativePath] : []

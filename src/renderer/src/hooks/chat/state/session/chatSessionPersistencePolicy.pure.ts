@@ -49,12 +49,7 @@ export function getPersistableChatSessionsForDisk(
   return sessions.filter(shouldPersistChatSessionToDisk)
 }
 
-export function chooseRestoredChatSessionsForStartup(
-  sessions: readonly ChatSession[]
-): ChatSession[] {
-  const persistableSessions = getPersistableChatSessionsForDisk(sessions)
-  return !persistableSessions.isEmpty ? persistableSessions : [...sessions]
-}
+export { getPersistableChatSessionsForDisk as chooseRestoredChatSessionsForStartup }
 
 function buildTimelineStructureFingerprint(
   messages: ReadonlyArray<ChatSession['messages'][number]>,

@@ -1,10 +1,20 @@
 import { type ReactElement, useState } from 'react'
-import { CaretDownIcon, CheckIcon } from '@phosphor-icons/react'
+import {
+  CaretDownIcon,
+  CheckIcon,
+  FolderOpenIcon,
+  GlobeIcon,
+  HouseIcon,
+  PlusIcon,
+} from '@phosphor-icons/react'
 
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 
-import { BusinessCascadingMenu } from '@components/business/menu'
+import {
+  BusinessCascadingMenu,
+  type BusinessCascadingMenuRenderProps,
+} from '@components/business/menu'
 import {
   getTopBarControlMainButtonClassName,
   getTopBarControlPanelClassName,
@@ -31,36 +41,47 @@ interface ChatSpaceSwitcherProps {
   sessions: readonly ChatSpaceSwitcherSessionContext[]
   refreshKey?: number
   readOnly?: boolean
+  variant?: 'topbar' | 'dock'
+  browserStartPageActive?: boolean
   onBindActiveSessionProject: (projectRef: string) => boolean
+  onCloseBrowserStartPage?: () => void
+  onOpenBrowserStartPage?: () => void
   onOpenProjectSession: (projectRef: string) => string
 }
 
-function getSpaceGlyph(space: WorkspaceSpaceKind): string {
+function renderSpaceIcon(space: WorkspaceSpaceKind): ReactElement {
   switch (space) {
     case WorkspaceSpaceKind.System:
-      return '⌂'
+      return <HouseIcon size={13} weight="bold" />
     case WorkspaceSpaceKind.Project:
-      return '▣'
+      return <FolderOpenIcon size={13} weight="bold" />
     case WorkspaceSpaceKind.Browser:
-      return '◎'
+      return <GlobeIcon size={13} weight="bold" />
   }
 }
 
-function getMenuActionGlyph(action: ChatSpaceSwitcherMenuAction): string {
-  if (action.kind === 'add-project') return '+'
+function renderMenuActionIcon(action: ChatSpaceSwitcherMenuAction): ReactElement {
+  if (action.kind === 'add-project' || action.kind === 'browser-start')
+    return <PlusIcon size={12} weight="bold" />
 
-  return getSpaceGlyph(action.space)
+  return renderSpaceIcon(action.space)
 }
 
 export function ChatSpaceSwitcher({
   currentSession,
   refreshKey,
   sessions,
+  browserStartPageActive = false,
   onBindActiveSessionProject,
+  onCloseBrowserStartPage,
+  onOpenBrowserStartPage,
   onOpenProjectSession,
   readOnly = false,
+  variant = 'topbar',
 }: ChatSpaceSwitcherProps): ReactElement {
   const [menuOpen, setMenuOpen] = useState(false)
+  const [projectMenuOpen, setProjectMenuOpen] = useState(false)
+  const [browserMenuOpen, setBrowserMenuOpen] = useState(false)
   const {
     t,
     flyoutWorkspace,
@@ -76,15 +97,43 @@ export function ChatSpaceSwitcher({
   const items = resolveChatSpaceSwitcherItems({
     currentSession,
     sessions,
-    workspace: flyoutWorkspace,
+    workspace: {
+      ...flyoutWorkspace,
+      isBrowserStartPageActive: browserStartPageActive,
+    },
     t,
   })
   const menuActions = resolveChatSpaceSwitcherMenuActions({
     currentSession,
     sessions,
-    workspace: flyoutWorkspace,
+    workspace: {
+      ...flyoutWorkspace,
+      isBrowserStartPageActive: browserStartPageActive,
+    },
     t,
   })
+  const systemItem = items.find((item) => item.space === WorkspaceSpaceKind.System)
+  const projectItem = items.find((item) => item.space === WorkspaceSpaceKind.Project)
+  const browserItem = items.find((item) => item.space === WorkspaceSpaceKind.Browser)
+  const projectMenuActions = menuActions.filter(
+    (action) => action.kind === 'project-root' || action.kind === 'add-project'
+  )
+  const activeBrowserUrl = flyoutWorkspace.activeBrowserSiteContext?.url
+  const browserStartAction: ChatSpaceSwitcherMenuAction = {
+    kind: 'browser-start',
+    space: WorkspaceSpaceKind.Browser,
+    label: t('workspace.add'),
+    detail: t('workspace.browserSite'),
+    active: browserStartPageActive && !activeBrowserUrl,
+    disabled:
+      flyoutWorkspace.isMutating ||
+      (browserStartPageActive && !activeBrowserUrl) ||
+      !onOpenBrowserStartPage,
+  }
+  const browserMenuActions = [
+    browserStartAction,
+    ...menuActions.filter((action) => action.kind === 'browser-site'),
+  ]
 
   const openProjectTarget = (targetPath: string): void => {
     const currentProjectRef = currentSession.projectRef?.trim() || null
@@ -104,14 +153,19 @@ export function ChatSpaceSwitcher({
 
     switch (item.space) {
       case WorkspaceSpaceKind.System:
+        onCloseBrowserStartPage?.()
         void setSystemWorkspaceActive()
         return
       case WorkspaceSpaceKind.Project:
         if (!item.targetPath) return
+        onCloseBrowserStartPage?.()
         openProjectTarget(item.targetPath)
         return
       case WorkspaceSpaceKind.Browser:
-        if (!item.targetUrl) return
+        if (!item.targetUrl) {
+          onOpenBrowserStartPage?.()
+          return
+        }
         void enterBrowserSite(item.targetUrl)
     }
   }
@@ -120,11 +174,16 @@ export function ChatSpaceSwitcher({
 
     switch (action.kind) {
       case 'system':
+        onCloseBrowserStartPage?.()
         void setSystemWorkspaceActive()
         return
       case 'project-root':
         if (!action.targetPath) return
+        onCloseBrowserStartPage?.()
         openProjectTarget(action.targetPath)
+        return
+      case 'browser-start':
+        onOpenBrowserStartPage?.()
         return
       case 'browser-site':
         if (!action.targetUrl) return
@@ -140,95 +199,215 @@ export function ChatSpaceSwitcher({
           .catch(() => undefined)
     }
   }
+  const renderSegmentButton = (item: ChatSpaceSwitcherItem): ReactElement => {
+    const disabled =
+      readOnly ||
+      (item.disabled && !item.active) ||
+      (item.space === WorkspaceSpaceKind.Browser && !item.targetUrl && !onOpenBrowserStartPage)
+
+    return (
+      <Button
+        key={item.space}
+        variant="ghost"
+        size="sm"
+        className={getTopBarControlMainButtonClassName(
+          cx('segment', item.active && 'segmentActive')
+        )}
+        aria-pressed={item.active}
+        disabled={disabled}
+        title={`${item.detail}: ${item.label}`}
+        onClick={() => switchSpace(item)}
+      >
+        <span className={styles.segmentGlyph} aria-hidden="true">
+          {renderSpaceIcon(item.space)}
+        </span>
+        <span className={styles.segmentLabel}>{item.label}</span>
+      </Button>
+    )
+  }
+  const renderMenuItems = (
+    menu: BusinessCascadingMenuRenderProps,
+    actions: readonly ChatSpaceSwitcherMenuAction[]
+  ): ReactElement => (
+    <div {...menu.getPrimaryPanelProps({ role: 'menu', className: styles.menuList })}>
+      {actions.map((action) => {
+        const disabled =
+          action.disabled || (action.kind === 'browser-start' && !onOpenBrowserStartPage)
+
+        return (
+          <Button
+            key={`${action.kind}:${action.targetPath ?? action.targetUrl ?? action.space}`}
+            variant="ghost"
+            size="sm"
+            {...menu.getLeafItemProps<HTMLButtonElement>({
+              className: `${menu.classes.item} ${styles.menuItem}`,
+              role: 'menuitem',
+            })}
+            data-selected={optionalWhen(action.active, 'true')}
+            disabled={disabled}
+            title={action.targetPath ?? action.targetUrl ?? action.detail}
+            onClick={() => {
+              if (disabled) return
+
+              menu.close()
+              executeMenuAction(action)
+            }}
+          >
+            <span className={styles.menuGlyph} aria-hidden="true">
+              {renderMenuActionIcon(action)}
+            </span>
+            <span className={menu.classes.itemLabel}>{action.label}</span>
+            <span className={styles.menuDetail}>{action.detail}</span>
+            {action.active ? <CheckIcon size={12} weight="bold" /> : null}
+          </Button>
+        )
+      })}
+    </div>
+  )
+  const renderSegmentMenu = ({
+    actions,
+    dataMenuKind,
+    item,
+    open,
+    setOpen,
+    title,
+  }: {
+    actions: readonly ChatSpaceSwitcherMenuAction[]
+    dataMenuKind: 'project' | 'browser'
+    item: ChatSpaceSwitcherItem
+    open: boolean
+    setOpen: (open: boolean) => void
+    title: string
+  }): ReactElement => (
+    <BusinessCascadingMenu
+      open={open}
+      onOpenChange={setOpen}
+      activeSubmenuId={null}
+      onActiveSubmenuChange={() => undefined}
+      onCloseSubmenus={() => undefined}
+      anchorClassName={styles.segmentMenuAnchor}
+      className={getTopBarControlPanelClassName(styles.menuPanel)}
+      side="bottom"
+      align="center"
+      sideOffset={6}
+      widthStrategy="content"
+      anchor={({ getAnchorProps }) => (
+        <Button
+          {...getAnchorProps<HTMLButtonElement>({
+            disabled: readOnly || flyoutWorkspace.isMutating,
+          })}
+          key={item.space}
+          variant="ghost"
+          size="sm"
+          className={getTopBarControlMainButtonClassName(
+            cx('segment', item.active && 'segmentActive')
+          )}
+          data-menu-kind={dataMenuKind}
+          aria-pressed={item.active}
+          title={`${item.detail}: ${item.label}`}
+          aria-label={title}
+        >
+          <span className={styles.segmentGlyph} aria-hidden="true">
+            {renderSpaceIcon(item.space)}
+          </span>
+          <span className={styles.segmentLabel}>{item.label}</span>
+          <CaretDownIcon
+            className={styles.segmentChevron}
+            size={12}
+            weight="bold"
+            aria-hidden="true"
+          />
+        </Button>
+      )}
+    >
+      {(menu) => renderMenuItems(menu, actions)}
+    </BusinessCascadingMenu>
+  )
 
   return (
-    <TopBarControlFrame className={styles.root} title={items.find((item) => item.active)?.label}>
+    <TopBarControlFrame
+      className={styles.root}
+      accent={variant !== 'dock'}
+      data-variant={variant}
+      data-space-dock-menu-open={
+        optionalWhen(variant === 'dock' && (projectMenuOpen || browserMenuOpen), 'true')
+      }
+      title={items.find((item) => item.active)?.label}
+    >
       <TopBarControlMain className={styles.main}>
         <div className={styles.segmentGroup} role="group" aria-label={t('workspace.systemRoot')}>
-          {items.map((item) => {
-            const disabled = readOnly || item.disabled
-
-            return (
-              <Button
-                key={item.space}
-                variant="ghost"
-                size="sm"
-                className={getTopBarControlMainButtonClassName(
-                  cx('segment', item.active && 'segmentActive')
-                )}
-                aria-pressed={item.active}
-                disabled={disabled}
-                title={`${item.detail}: ${item.label}`}
-                onClick={() => switchSpace(item)}
-              >
-                <span className={styles.segmentGlyph} aria-hidden="true">
-                  {getSpaceGlyph(item.space)}
-                </span>
-                <span className={styles.segmentLabel}>{item.label}</span>
-              </Button>
-            )
-          })}
-          {!readOnly ? (
-            <BusinessCascadingMenu
-              open={menuOpen}
-              onOpenChange={setMenuOpen}
-              activeSubmenuId={null}
-              onActiveSubmenuChange={() => undefined}
-              onCloseSubmenus={() => undefined}
-              anchorClassName={styles.menuAnchor}
-              className={getTopBarControlPanelClassName(styles.menuPanel)}
-              side="bottom"
-              align="start"
-              sideOffset={10}
-              widthStrategy="content"
-              anchor={({ getAnchorProps }) => (
-                <Button
-                  {...getAnchorProps<HTMLButtonElement>({
-                    disabled: flyoutWorkspace.isMutating,
-                  })}
-                  variant="ghost"
-                  size="sm"
-                  className={getTopBarControlMainButtonClassName(styles.menuButton)}
-                  title={t('workspace.select')}
-                  aria-label={t('workspace.select')}
-                >
-                  <CaretDownIcon size={13} />
-                </Button>
-              )}
-            >
-              {(menu) => (
-                <div {...menu.getPrimaryPanelProps({ role: 'menu', className: styles.menuList })}>
-                  {menuActions.map((action) => (
+          {variant === 'dock' ? (
+            <>
+              {systemItem ? (
+                <div className={cx('workspaceCell', 'workspaceCellSystem')}>
+                  {renderSegmentButton(systemItem)}
+                </div>
+              ) : null}
+              {projectItem ? (
+                <div className={styles.workspaceCell} data-menu-kind="project">
+                  {!readOnly
+                    ? renderSegmentMenu({
+                        actions: projectMenuActions,
+                        dataMenuKind: 'project',
+                        item: projectItem,
+                        open: projectMenuOpen,
+                        setOpen: setProjectMenuOpen,
+                        title: t('workspace.projectRoot'),
+                      })
+                    : renderSegmentButton(projectItem)}
+                </div>
+              ) : null}
+              {browserItem ? (
+                <div className={styles.workspaceCell} data-menu-kind="browser">
+                  {!readOnly
+                    ? renderSegmentMenu({
+                        actions: browserMenuActions,
+                        dataMenuKind: 'browser',
+                        item: browserItem,
+                        open: browserMenuOpen,
+                        setOpen: setBrowserMenuOpen,
+                        title: t('workspace.browserSite'),
+                      })
+                    : renderSegmentButton(browserItem)}
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <>
+              {items.map((item) => renderSegmentButton(item))}
+              {!readOnly ? (
+                <BusinessCascadingMenu
+                  open={menuOpen}
+                  onOpenChange={setMenuOpen}
+                  activeSubmenuId={null}
+                  onActiveSubmenuChange={() => undefined}
+                  onCloseSubmenus={() => undefined}
+                  anchorClassName={styles.menuAnchor}
+                  className={getTopBarControlPanelClassName(styles.menuPanel)}
+                  side="bottom"
+                  align="start"
+                  sideOffset={10}
+                  widthStrategy="content"
+                  anchor={({ getAnchorProps }) => (
                     <Button
-                      key={`${action.kind}:${action.targetPath ?? action.targetUrl ?? action.space}`}
+                      {...getAnchorProps<HTMLButtonElement>({
+                        disabled: flyoutWorkspace.isMutating,
+                      })}
                       variant="ghost"
                       size="sm"
-                      {...menu.getLeafItemProps<HTMLButtonElement>({
-                        className: `${menu.classes.item} ${styles.menuItem}`,
-                        role: 'menuitem',
-                      })}
-                      data-selected={action.active ? 'true' : undefined}
-                      disabled={action.disabled}
-                      title={action.targetPath ?? action.targetUrl ?? action.detail}
-                      onClick={() => {
-                        if (action.disabled) return
-
-                        menu.close()
-                        executeMenuAction(action)
-                      }}
+                      className={getTopBarControlMainButtonClassName(styles.menuButton)}
+                      title={t('workspace.select')}
+                      aria-label={t('workspace.select')}
                     >
-                      <span className={styles.menuGlyph} aria-hidden="true">
-                        {getMenuActionGlyph(action)}
-                      </span>
-                      <span className={menu.classes.itemLabel}>{action.label}</span>
-                      <span className={styles.menuDetail}>{action.detail}</span>
-                      {action.active ? <CheckIcon size={12} weight="bold" /> : null}
+                      <CaretDownIcon size={13} />
                     </Button>
-                  ))}
-                </div>
-              )}
-            </BusinessCascadingMenu>
-          ) : null}
+                  )}
+                >
+                  {(menu) => renderMenuItems(menu, menuActions)}
+                </BusinessCascadingMenu>
+              ) : null}
+            </>
+          )}
         </div>
       </TopBarControlMain>
     </TopBarControlFrame>

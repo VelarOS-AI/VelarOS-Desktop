@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
-import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
-import { mkdir, readdir, readFile, rm } from 'node:fs/promises'
+import { existsSync, readdirSync, readFileSync, rmdirSync, rmSync } from 'node:fs'
+import { mkdir, readdir, readFile, rm,rmdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import type {
@@ -101,25 +101,29 @@ class ChatPayloadStore {
 
     if (this.isEmptySnapshot(normalized)) {
       await rm(root, { recursive: true, force: true })
+      await this.removeSessionWorkspaceIfEmpty(normalized.sessionId)
       return
     }
 
     await Promise.all([
-      mkdir(this.getUserMessagePayloadDir(normalized.sessionId), { recursive: true }),
-      mkdir(this.getAssistantMessagePayloadDir(normalized.sessionId), { recursive: true }),
-      mkdir(this.getToolPayloadDir(normalized.sessionId), { recursive: true }),
+      mkdir(this.getUserMessagePayloadDir(normalized.sessionId, { ensureSessionDir: true }), { recursive: true }),
+      mkdir(this.getAssistantMessagePayloadDir(normalized.sessionId, { ensureSessionDir: true }), { recursive: true }),
+      mkdir(this.getToolPayloadDir(normalized.sessionId, { ensureSessionDir: true }), { recursive: true }),
     ])
 
     await Promise.all([
       this.writeMessageBlobs(
-        this.getUserMessagePayloadDir(normalized.sessionId),
+        this.getUserMessagePayloadDir(normalized.sessionId, { ensureSessionDir: true }),
         normalized.userMessages
       ),
       this.writeMessageBlobs(
-        this.getAssistantMessagePayloadDir(normalized.sessionId),
+        this.getAssistantMessagePayloadDir(normalized.sessionId, { ensureSessionDir: true }),
         normalized.assistantMessages
       ),
-      this.writeToolBlobs(this.getToolPayloadDir(normalized.sessionId), normalized.toolResults),
+      this.writeToolBlobs(
+        this.getToolPayloadDir(normalized.sessionId, { ensureSessionDir: true }),
+        normalized.toolResults
+      ),
     ])
   }
 
@@ -157,18 +161,22 @@ class ChatPayloadStore {
 
     if (this.isEmptySnapshot(normalized)) {
       rmSync(root, { recursive: true, force: true })
+      this.removeSessionWorkspaceIfEmptySync(normalized.sessionId)
       return
     }
 
     this.writeMessageBlobsSync(
-      this.getUserMessagePayloadDir(normalized.sessionId),
+      this.getUserMessagePayloadDir(normalized.sessionId, { ensureSessionDir: true }),
       normalized.userMessages
     )
     this.writeMessageBlobsSync(
-      this.getAssistantMessagePayloadDir(normalized.sessionId),
+      this.getAssistantMessagePayloadDir(normalized.sessionId, { ensureSessionDir: true }),
       normalized.assistantMessages
     )
-    this.writeToolBlobsSync(this.getToolPayloadDir(normalized.sessionId), normalized.toolResults)
+    this.writeToolBlobsSync(
+      this.getToolPayloadDir(normalized.sessionId, { ensureSessionDir: true }),
+      normalized.toolResults
+    )
   }
 
   /**
@@ -448,20 +456,47 @@ class ChatPayloadStore {
   }
 
   /** 隐藏系统工作区下 payloads/ 根路径。 */
-  private getPayloadRootPath(sessionId: string): string {
-    return join(storagePathService.getSessionWorkspaceDir(sessionId), PayloadRootDirectoryName)
+  private getPayloadRootPath(
+    sessionId: string,
+    options: { ensureSessionDir?: boolean } = {}
+  ): string {
+    const sessionRoot = options.ensureSessionDir
+      ? storagePathService.getSessionWorkspaceDir(sessionId)
+      : storagePathService.getSessionWorkspacePath(sessionId)
+    return join(sessionRoot, PayloadRootDirectoryName)
   }
 
-  private getUserMessagePayloadDir(sessionId: string): string {
-    return join(this.getPayloadRootPath(sessionId), UserMessagePayloadDirectoryName)
+  private getUserMessagePayloadDir(
+    sessionId: string,
+    options: { ensureSessionDir?: boolean } = {}
+  ): string {
+    return join(this.getPayloadRootPath(sessionId, options), UserMessagePayloadDirectoryName)
   }
 
-  private getAssistantMessagePayloadDir(sessionId: string): string {
-    return join(this.getPayloadRootPath(sessionId), AssistantMessagePayloadDirectoryName)
+  private getAssistantMessagePayloadDir(
+    sessionId: string,
+    options: { ensureSessionDir?: boolean } = {}
+  ): string {
+    return join(this.getPayloadRootPath(sessionId, options), AssistantMessagePayloadDirectoryName)
   }
 
-  private getToolPayloadDir(sessionId: string): string {
-    return join(this.getPayloadRootPath(sessionId), ToolPayloadDirectoryName)
+  private getToolPayloadDir(
+    sessionId: string,
+    options: { ensureSessionDir?: boolean } = {}
+  ): string {
+    return join(this.getPayloadRootPath(sessionId, options), ToolPayloadDirectoryName)
+  }
+
+  private async removeSessionWorkspaceIfEmpty(sessionId: string): Promise<void> {
+    await rmdir(storagePathService.getSessionWorkspacePath(sessionId)).catch(() => undefined)
+  }
+
+  private removeSessionWorkspaceIfEmptySync(sessionId: string): void {
+    try {
+      rmdirSync(storagePathService.getSessionWorkspacePath(sessionId))
+    } catch {
+      // arch-guard:silent-catch-ok 非空或已删除的 session workspace 仍可能由其他 store 持有。
+    }
   }
 
   /** 三表均为空时视为 empty snapshot，save 会 rm 整个 payloads 目录。 */

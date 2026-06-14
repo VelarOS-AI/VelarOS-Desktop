@@ -9,6 +9,34 @@ import type { WorkspaceGitRemoteActionOptions } from '@velaros/core/types'
 import { shellEnvService } from '../../../storage/core/ShellEnv'
 import type { WorkspacePaths } from '../../Paths'
 
+function normalizeGitPrivateKeyPath(privateKeyPath: LooseOptional<string>): string {
+  const trimmed = privateKeyPath?.trim() ?? ''
+  if (!trimmed) return ''
+
+  if (trimmed === '~') return homedir()
+
+  if (trimmed.startsWith('~/')) return join(homedir(), trimmed.slice(2))
+
+  return trimmed
+}
+
+function quoteShellArg(value: string): string {
+  return `'${value.replaceAll("'", "'\\''")}'`
+}
+
+export function resolveGitSshCommand(options: WorkspaceGitRemoteActionOptions = {}): string {
+  const sshCommand = options.sshCommand?.trim() ?? ''
+  if (sshCommand) return sshCommand
+
+  const privateKeyPath = options.privateKeyPath?.trim()
+    ? options.privateKeyPath
+    : options.sshKeyPath
+  const normalizedPrivateKeyPath = normalizeGitPrivateKeyPath(privateKeyPath)
+  if (!normalizedPrivateKeyPath) return ''
+
+  return `ssh -i ${quoteShellArg(normalizedPrivateKeyPath)} -o IdentitiesOnly=yes`
+}
+
 /**
  * 低层 Git 命令执行器。
  *
@@ -28,7 +56,7 @@ class GitCommandRunner {
   ): Promise<string> {
     const cwd = this.workspacePaths.getRootPath()
     const shellEnv = await shellEnvService.getShellEnv()
-    const env = this.applySshKeyPath(shellEnv, options.sshKeyPath)
+    const env = this.applyGitSshAuth(shellEnv, options)
     this.log.debug('git command start', { args })
 
     try {
@@ -72,32 +100,17 @@ class GitCommandRunner {
     return output ? output.truncate(260) : null
   }
 
-  private applySshKeyPath(
+  private applyGitSshAuth(
     env: NodeJS.ProcessEnv,
-    sshKeyPath: LooseOptional<string>
+    options: WorkspaceGitRemoteActionOptions
   ): NodeJS.ProcessEnv {
-    const normalizedPath = this.normalizeSshKeyPath(sshKeyPath)
-    if (!normalizedPath) return env
+    const sshCommand = resolveGitSshCommand(options)
+    if (!sshCommand) return env
 
     return {
       ...env,
-      GIT_SSH_COMMAND: `ssh -i ${this.quoteShellArg(normalizedPath)} -o IdentitiesOnly=yes`,
+      GIT_SSH_COMMAND: sshCommand,
     }
-  }
-
-  private normalizeSshKeyPath(sshKeyPath: LooseOptional<string>): string {
-    const trimmed = sshKeyPath?.trim() ?? ''
-    if (!trimmed) return ''
-
-    if (trimmed === '~') return homedir()
-
-    if (trimmed.startsWith('~/')) return join(homedir(), trimmed.slice(2))
-
-    return trimmed
-  }
-
-  private quoteShellArg(value: string): string {
-    return `'${value.replaceAll("'", "'\\''")}'`
   }
 }
 

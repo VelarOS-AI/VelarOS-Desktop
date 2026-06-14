@@ -9,12 +9,16 @@
 export const COMPOSER_PRIMARY_PANEL_SLOT_ORDER = [
   'quick-prompts',
   'attachments',
+  'plan',
+  'goal',
+  'orchestrator',
+  'plugins',
   'skills',
 ] as const
 
 export type ComposerPrimaryPanelSlotId = (typeof COMPOSER_PRIMARY_PANEL_SLOT_ORDER)[number]
 
-/** FunctionBar 活动芯片顺序；plan / goal 已提升为显式开关，不再以可移除芯片呈现。 */
+/** FunctionBar 活动芯片顺序；仅展示已启用且适合快速关闭的能力。 */
 export const COMPOSER_FUNCTION_BAR_CHIP_ORDER = [
   'experimental',
   'browser-elements',

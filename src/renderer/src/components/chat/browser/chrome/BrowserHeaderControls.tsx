@@ -17,6 +17,7 @@ import {
   CameraIcon,
   CaretDownIcon,
   FolderOpenIcon,
+  HouseIcon,
   SignOutIcon,
 } from '@phosphor-icons/react'
 
@@ -27,6 +28,7 @@ import { Text } from '@velaros/ui/primitives/display/Text'
 import { Input } from '@velaros/ui/primitives/forms/Input'
 import { Popover, PopoverAnchor, PopoverContent } from '@velaros/ui/primitives/overlays/Popover'
 
+import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import type { BrowserPageStageController } from '@hooks/chat/browser/useBrowserPageStage'
 import { useTimerScope } from '@hooks/generic'
 import {
@@ -34,6 +36,7 @@ import {
   getBrowserSiteKey,
   normalizeBrowserWorkspaceUrls,
   resolveBrowserNavigationInput,
+  resolveBrowserSearchOrNavigationInput,
 } from '@utils/browser/browserAddress.utils'
 import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
@@ -48,6 +51,7 @@ interface BrowserHeaderControlsProps {
   browserSiteUrls?: string[]
   isSwitchingBrowserSite?: boolean
   onSelectBrowserSite?: (url: string) => void
+  onOpenBrowserHome?: () => Promise<void> | void
   artifactsPanelOpen?: boolean
   onToggleArtifactsPanel?: () => void
 }
@@ -57,10 +61,14 @@ function BrowserHeaderControlsInner({
   browserSiteUrls = EmptyBrowserSiteUrls,
   isSwitchingBrowserSite = false,
   onSelectBrowserSite,
+  onOpenBrowserHome,
   artifactsPanelOpen = false,
   onToggleArtifactsPanel,
 }: BrowserHeaderControlsProps): ReactElement {
   const { t } = useI18n()
+  const {
+    browser: { config: browserConfig },
+  } = useSystemConfig()
   const timers = useTimerScope('BrowserHeaderControls')
   const {
     browserContext,
@@ -129,7 +137,9 @@ function BrowserHeaderControlsInner({
       return
     }
 
-    const nextUrl = resolveBrowserNavigationInput(addressDraft)
+    const nextUrl = resolveBrowserSearchOrNavigationInput(addressDraft, {
+      searchEngine: browserConfig.searchEngine,
+    })
     if (!nextUrl) {
       resetAddressDraft()
       return
@@ -143,7 +153,7 @@ function BrowserHeaderControlsInner({
     if (nextUrl !== currentUrl) {
       void navigate('goto', nextUrl)
     }
-  }, [addressDraft, addressUrl, controlsDisabled, navigate, resetAddressDraft])
+  }, [addressDraft, addressUrl, browserConfig.searchEngine, controlsDisabled, navigate, resetAddressDraft])
 
   const handleAddressFocus = useCallback((): void => {
     if (controlsDisabled) return
@@ -168,6 +178,13 @@ function BrowserHeaderControlsInner({
     onSelectBrowserSite?.(url)
   }, [onSelectBrowserSite])
 
+  const handleOpenHome = useCallback((): void => {
+    if (controlsDisabled || !onOpenBrowserHome) return
+
+    setSiteMenuOpen(false)
+    void onOpenBrowserHome()
+  }, [controlsDisabled, onOpenBrowserHome])
+
   const handleCaptureScreenshot = useCallback((): void => {
     void captureScreenshot()
   }, [captureScreenshot])
@@ -179,6 +196,17 @@ function BrowserHeaderControlsInner({
   return (
     <div className={styles.topBarChrome} aria-label={t('browser.stageTitle')}>
       <div className={styles.navControls}>
+        <IconButton
+          variant="ghost"
+          size="icon-sm"
+          className={styles.navButton}
+          title={t('browser.home')}
+          label={t('browser.home')}
+          disabled={controlsDisabled || !onOpenBrowserHome}
+          onClick={handleOpenHome}
+        >
+          <HouseIcon className={styles.chromeIcon} />
+        </IconButton>
         <IconButton
           variant="ghost"
           size="icon-sm"

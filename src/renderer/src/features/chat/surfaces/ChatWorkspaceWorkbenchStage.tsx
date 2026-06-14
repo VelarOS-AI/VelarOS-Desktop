@@ -1,8 +1,6 @@
-import { type ReactElement, useEffect, useRef, useState } from 'react'
-import { FolderIcon, GitCommitIcon } from '@phosphor-icons/react'
+import { type PointerEvent as ReactPointerEvent, type ReactElement, useEffect, useRef, useState } from 'react'
 
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 
 import { useLatest, useMemoizedFn } from '@hooks/generic'
 import {
@@ -14,10 +12,7 @@ import {
   buildStandaloneWorkbenchEditorChrome,
   buildStandaloneWorkbenchEmbeddedKernelModel,
 } from '@/features/workbench/components/embedded/workbenchEmbeddedKernelAdapter'
-import type {
-  WorkbenchEmbeddedKernelLeftMode,
-  WorkbenchEmbeddedSessionChangeItem,
-} from '@/features/workbench/components/embedded/workbenchEmbeddedKernelModel'
+import type { WorkbenchEmbeddedSessionChangeItem } from '@/features/workbench/components/embedded/workbenchEmbeddedKernelModel'
 import { useStandaloneWorkbenchPageModel } from '@/features/workbench/hooks/useStandaloneWorkbenchPageModel'
 import { resolveWorkbenchProjectForRootPath } from '@/features/workbench/models/project/workbenchProjectResolution'
 import {
@@ -25,7 +20,6 @@ import {
   saveWorkbenchProjects,
   type WorkbenchProject,
 } from '@/features/workbench/models/project/workbenchProjects'
-import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/chat/ChatWorkspaceStageChrome.module.css'
 
@@ -49,6 +43,12 @@ function resolveStageWorkbenchRelativePath(
 
 interface ChatWorkspaceWorkbenchStageProps {
   activeWorkspacePath?: LooseOptional<string>
+  embeddedChrome: {
+    filePanelWidth: number
+    isFilePanelInline: boolean
+    isFilePanelOpen: boolean
+    onFilePanelResizePointerDown: (event: ReactPointerEvent<HTMLDivElement>) => void
+  }
   onFileActionsChange: (actions: ChatWorkspaceStageFileActions) => void
   sessionChangeEntries: WorkbenchEmbeddedSessionChangeItem[]
   workspaceRootPath: string
@@ -56,6 +56,7 @@ interface ChatWorkspaceWorkbenchStageProps {
 
 export function ChatWorkspaceWorkbenchStage({
   activeWorkspacePath = null,
+  embeddedChrome,
   onFileActionsChange,
   sessionChangeEntries,
   workspaceRootPath,
@@ -68,6 +69,7 @@ export function ChatWorkspaceWorkbenchStage({
     <ChatWorkspaceWorkbenchStageContent
       key={project.id}
       activeWorkspacePath={activeWorkspacePath}
+      embeddedChrome={embeddedChrome}
       project={project}
       sessionChangeEntries={sessionChangeEntries}
       onFileActionsChange={onFileActionsChange}
@@ -94,17 +96,17 @@ function useWorkspaceWorkbenchProject(rootPath: string): Nullable<WorkbenchProje
 
 function ChatWorkspaceWorkbenchStageContent({
   activeWorkspacePath,
+  embeddedChrome,
   onFileActionsChange,
   project,
   sessionChangeEntries,
 }: {
   activeWorkspacePath?: LooseOptional<string>
+  embeddedChrome: ChatWorkspaceWorkbenchStageProps['embeddedChrome']
   onFileActionsChange: (actions: ChatWorkspaceStageFileActions) => void
   project: WorkbenchProject
   sessionChangeEntries: WorkbenchEmbeddedSessionChangeItem[]
 }): ReactElement {
-  const { t } = useI18n()
-  const [leftMode, setLeftMode] = useState<WorkbenchEmbeddedKernelLeftMode>('files')
   const lastAutoOpenedPathRef = useRef<Nullable<string>>(null)
   const model = useStandaloneWorkbenchPageModel({
     lockedProjectId: project.id,
@@ -169,31 +171,11 @@ function ChatWorkspaceWorkbenchStageContent({
 
   return (
     <div className={styles.embeddedWorkbench}>
-      <div className={styles.stageModeRail} role="toolbar" aria-label={t('workbench.leftToolWindows')}>
-        <IconButton
-          variant="ghost"
-          size="icon-sm"
-          className={styles.stageModeButton}
-          title={t('workbench.projectView')}
-          label={t('workbench.projectView')}
-          data-active={leftMode === 'files' ? 'true' : 'false'}
-          onClick={() => setLeftMode('files')}
-        >
-          <FolderIcon size={18} weight="duotone" />
-        </IconButton>
-        <IconButton
-          variant="ghost"
-          size="icon-sm"
-          className={styles.stageModeButton}
-          title={t('workbench.commitToolWindow')}
-          label={t('workbench.commitToolWindow')}
-          data-active={leftMode === 'changes' ? 'true' : 'false'}
-          onClick={() => setLeftMode('changes')}
-        >
-          <GitCommitIcon size={18} />
-        </IconButton>
-      </div>
-      <WorkbenchEmbeddedKernel model={embeddedModel} leftMode={leftMode} />
+      <WorkbenchEmbeddedKernel
+        model={embeddedModel}
+        leftMode="files"
+        embeddedChrome={embeddedChrome}
+      />
     </div>
   )
 }

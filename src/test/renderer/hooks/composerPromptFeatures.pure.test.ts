@@ -10,7 +10,11 @@ import { test } from 'bun:test'
 
 import type { ChatPromptFeatureId } from '@velaros/core/types'
 
-import { buildActivePluginOptions } from '../../../renderer/src/hooks/chat/composer/useComposerPromptFeatures.pure'
+import {
+  applyPromptFeatureGroupSelection,
+  buildActivePluginOptions,
+  buildAvailablePluginOptions,
+} from '../../../renderer/src/hooks/chat/composer/useComposerPromptFeatures.pure'
 
 function activePluginIds(features: ChatPromptFeatureId[]): string[] {
   return buildActivePluginOptions(new Set(features)).map((option) => option.id)
@@ -37,4 +41,41 @@ test('active plugin chips keep prompt feature order across Office children and o
 
 test('workspace sandbox is not modeled as an active plugin chip', () => {
   assert.deepEqual(activePluginIds(['workspace-sandbox' as ChatPromptFeatureId]), [])
+})
+
+test('available plugin options include Office parent and child plugin groups', () => {
+  const optionIds = buildAvailablePluginOptions().map((option) => option.id)
+
+  assert.equal(optionIds.includes('office'), true)
+  assert.equal(optionIds.includes('office-pdf'), true)
+  assert.equal(optionIds.includes('browser'), true)
+})
+
+test('selecting full Office plugin clears Office child selections', () => {
+  const officeOption = buildAvailablePluginOptions().find((option) => option.id === 'office')
+
+  assert.ok(officeOption)
+  assert.deepEqual(
+    applyPromptFeatureGroupSelection({
+      promptFeatures: ['office-document', 'office-pdf-convert'],
+      option: officeOption,
+      enabled: true,
+    }),
+    ['office']
+  )
+})
+
+test('locked plugin feature remains selected when disabling a plugin group', () => {
+  const pdfOption = buildAvailablePluginOptions().find((option) => option.id === 'office-pdf')
+
+  assert.ok(pdfOption)
+  assert.deepEqual(
+    applyPromptFeatureGroupSelection({
+      promptFeatures: ['office-pdf-convert', 'office-pdf-edit'],
+      lockedPromptFeatures: ['office-pdf-edit'],
+      option: pdfOption,
+      enabled: false,
+    }),
+    ['office-pdf-edit']
+  )
 })

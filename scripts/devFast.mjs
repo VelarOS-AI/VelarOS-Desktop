@@ -29,6 +29,7 @@ const WorkspaceAliases = {
 const FastDevFallbackArgs = ['node_modules/.bin/electron-vite', 'dev']
 const ElectronStopTimeoutMs = 5_000
 const ElectronKillTimeoutMs = 1_000
+const DevFastElectronPidFile = join(process.cwd(), 'node_modules/.cache/velaros-dev/electron.pid')
 
 function parseArgs(argv) {
   const options = {
@@ -128,12 +129,10 @@ function parseArgs(argv) {
 
 function parseValueOption(argv, index, arg) {
   const equalIndex = arg.indexOf('=')
-  if (arg.startsWith('--') && equalIndex !== -1) {
-    return {
-      name: arg.slice(2, equalIndex),
-      nextIndex: index,
-      value: arg.slice(equalIndex + 1),
-    }
+  if (arg.startsWith('--') && equalIndex !== -1) return {
+    name: arg.slice(2, equalIndex),
+    nextIndex: index,
+    value: arg.slice(equalIndex + 1),
   }
 
   const longOptions = new Set([
@@ -164,12 +163,10 @@ function parseValueOption(argv, index, arg) {
     '-m': 'mode',
   }
   const shortName = shortOptions[arg]
-  if (shortName) {
-    return {
-      name: shortName,
-      nextIndex: index + 1,
-      value: argv[index + 1],
-    }
+  if (shortName) return {
+    name: shortName,
+    nextIndex: index + 1,
+    value: argv[index + 1],
   }
 
   return undefined
@@ -351,9 +348,7 @@ function toInlineConfig(options) {
 }
 
 function resolveRendererHost(host) {
-  if (host === true || host === '0.0.0.0' || host === '::') {
-    return 'localhost'
-  }
+  if (host === true || host === '0.0.0.0' || host === '::') return 'localhost'
   return host || 'localhost'
 }
 
@@ -374,6 +369,96 @@ function getElectronArgs() {
   return args
 }
 
+async function cleanupStaleElectronProcessGroup() {
+  let rawPid
+  try {
+    rawPid = await readFile(DevFastElectronPidFile, 'utf8')
+  } catch (error) {
+    if (error?.code !== 'ENOENT') {
+      console.warn(`failed to read stale Electron pid file: ${error.message}`)
+    }
+    return
+  }
+
+  await rm(DevFastElectronPidFile, { force: true })
+
+  const pid = Number.parseInt(rawPid.trim(), 10)
+  if (!Number.isInteger(pid) || pid <= 1 || pid === process.pid) return
+
+  terminateStaleElectronProcessGroup(pid)
+  await delay(750)
+  killStaleElectronProcessGroup(pid)
+}
+
+function terminateStaleElectronProcessGroup(pid) {
+  if (process.platform !== 'win32') {
+    try {
+      process.kill(-pid, 'SIGTERM')
+      return
+    } catch (error) {
+      if (error?.code !== 'ESRCH') {
+        console.warn(`failed to SIGTERM stale Electron process group ${pid}: ${error.message}`)
+      }
+      return
+    }
+  }
+
+  try {
+    process.kill(pid, 'SIGTERM')
+  } catch (error) {
+    if (error?.code !== 'ESRCH') {
+      console.warn(`failed to SIGTERM stale Electron process ${pid}: ${error.message}`)
+    }
+  }
+}
+
+function killStaleElectronProcessGroup(pid) {
+  if (process.platform !== 'win32') {
+    try {
+      process.kill(-pid, 'SIGKILL')
+      return
+    } catch (error) {
+      if (error?.code !== 'ESRCH') {
+        console.warn(`failed to SIGKILL stale Electron process group ${pid}: ${error.message}`)
+      }
+      return
+    }
+  }
+
+  try {
+    process.kill(pid, 'SIGKILL')
+  } catch (error) {
+    if (error?.code !== 'ESRCH') {
+      console.warn(`failed to SIGKILL stale Electron process ${pid}: ${error.message}`)
+    }
+  }
+}
+
+async function rememberElectronProcess(child) {
+  if (!child.pid) return
+
+  await mkdir(dirname(DevFastElectronPidFile), { recursive: true })
+  await writeFile(DevFastElectronPidFile, String(child.pid), 'utf8')
+}
+
+async function forgetElectronProcess(child) {
+  if (!child.pid) return
+
+  let rawPid
+  try {
+    rawPid = await readFile(DevFastElectronPidFile, 'utf8')
+  } catch (error) {
+    if (error?.code !== 'ENOENT') {
+      console.warn(`failed to read Electron pid file before cleanup: ${error.message}`)
+    }
+    return
+  }
+
+  if (rawPid.trim() === String(child.pid)) {
+    await rm(DevFastElectronPidFile, { force: true })
+  }
+}
+
 function startElectron(root, electronArgs, onClose) {
   const electronPath = require('electron')
   const entry = process.env.ELECTRON_ENTRY || '.'
@@ -383,7 +468,14 @@ function startElectron(root, electronArgs, onClose) {
     stdio: 'inherit',
   })
 
+  void rememberElectronProcess(child).catch((error) => {
+    console.warn(`failed to persist Electron pid: ${error.message}`)
+  })
+
   child.on('close', (code) => {
+    void forgetElectronProcess(child).catch((error) => {
+      console.warn(`failed to cleanup Electron pid: ${error.message}`)
+    })
     onClose?.(code)
   })
 
@@ -391,9 +483,7 @@ function startElectron(root, electronArgs, onClose) {
 }
 
 async function stopElectron(child) {
-  if (!child) {
-    return
-  }
+  if (!child) return
 
   const isRunning = child.exitCode === null && child.signalCode === null
   const closePromise = isRunning
@@ -415,9 +505,7 @@ async function stopElectron(child) {
 }
 
 function signalElectronProcessGroup(child, signal) {
-  if (!child.pid) {
-    return
-  }
+  if (!child.pid) return
 
   if (process.platform !== 'win32') {
     try {
@@ -465,9 +553,7 @@ async function startRendererAndElectron(options) {
   let isClosing = false
   let isRestarting = false
   const onElectronClose = (code) => {
-    if (isClosing || isRestarting) {
-      return
-    }
+    if (isClosing || isRestarting) return
     process.exit(code ?? 0)
   }
   let child = startElectron(options.root, options.electronArgs, onElectronClose)
@@ -522,9 +608,7 @@ function watchElectronEntrypoints(options, server, electronRuntime) {
   let rebuildChain = Promise.resolve()
 
   const scheduleRebuild = (filePath) => {
-    if (!shouldRebuild(filePath)) {
-      return
-    }
+    if (!shouldRebuild(filePath)) return
 
     clearTimeout(timer)
     timer = setTimeout(() => {
@@ -540,9 +624,7 @@ function watchElectronEntrypoints(options, server, electronRuntime) {
 }
 
 function setupManualElectronRestart(server, electronRuntime) {
-  if (!process.stdin.isTTY) {
-    return
-  }
+  if (!process.stdin.isTTY) return
 
   server.config.logger.info(
     'main/preload changes rebuild without killing the app; type "r" + Enter to restart Electron.\n'
@@ -551,9 +633,7 @@ function setupManualElectronRestart(server, electronRuntime) {
   process.stdin.resume()
   process.stdin.on('data', (chunk) => {
     const command = chunk.trim().toLowerCase()
-    if (command !== 'r' && command !== 'rs' && command !== 'restart') {
-      return
-    }
+    if (command !== 'r' && command !== 'rs' && command !== 'restart') return
 
     void electronRuntime.restart()
   })
@@ -625,10 +705,9 @@ async function main() {
   const elapsedMs = await buildElectronEntrypoints(options)
   logger.info(`electron main/preload built with esbuild in ${elapsedMs}ms`)
 
-  if (options.buildOnly) {
-    return
-  }
+  if (options.buildOnly) return
 
+  await cleanupStaleElectronProcessGroup()
   await startRendererAndElectron(options)
 }
 

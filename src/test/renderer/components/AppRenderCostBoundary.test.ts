@@ -22,7 +22,7 @@ const ChatWorkspaceStageChromeSourcePath = resolve(
   '../../../renderer/src/features/chat/surfaces/ChatWorkspaceStageChrome.tsx'
 )
 
-test('main app resolves the latest user message without clone-reversing messages', () => {
+test('main app chat surfaces avoid clone-reversing messages during render', () => {
   const appSource = readFileSync(AppSourcePath, 'utf8')
   const controlsSource = readFileSync(ChatTopBarControlsSourcePath, 'utf8')
   const stageChromeSource = readFileSync(ChatWorkspaceStageChromeSourcePath, 'utf8')
@@ -30,37 +30,81 @@ test('main app resolves the latest user message without clone-reversing messages
   assert.equal(/\[\s*\.\.\.messages\s*\]\.reverse\(\)\.find/u.test(appSource), false)
   assert.equal(/\[\s*\.\.\.messages\s*\]\.reverse\(\)\.find/u.test(controlsSource), false)
   assert.equal(/\[\s*\.\.\.messages\s*\]\.reverse\(\)\.find/u.test(stageChromeSource), false)
-  assert.match(stageChromeSource, /function\s+getLatestUserMessageId/u)
-  assert.match(stageChromeSource, /for\s*\(\s*let\s+index\s*=\s*messages\.length\s*-\s*1/u)
+  assert.doesNotMatch(stageChromeSource, /WorkspaceGitCommitControl/u)
+  assert.doesNotMatch(stageChromeSource, /getLatestUserMessageId/u)
 })
 
-test('App shell delegates chat topbar overflow and avoids direct chat debug controls', () => {
+test('App shell delegates chat debug controls to the workspace stage boundary', () => {
   const appSource = readFileSync(AppSourcePath, 'utf8')
   const controlsSource = readFileSync(ChatTopBarControlsSourcePath, 'utf8')
-  const allowedChatTopBarControlMarkers = [
-    /ChatSpaceSwitcher/u,
-    /LazyChatSessionBranchTopBarControl/u,
-    /ChatContextUsageIndicator/u,
-    /BusinessCascadingMenu/u,
-    /DotsThreeIcon/u,
-  ]
+  const stageChromeSource = readFileSync(ChatWorkspaceStageChromeSourcePath, 'utf8')
 
   assert.doesNotMatch(appSource, /BugIcon/u)
   assert.doesNotMatch(appSource, /debug\.openPanel/u)
   assert.doesNotMatch(appSource, /<IconButton/u)
-  assert.match(appSource, /debugOpen=\{chatDebugPanelOpen\}/u)
-  assert.match(appSource, /onDebugOpenChange=\{setChatDebugPanelOpen\}/u)
-  assert.match(controlsSource, /DotsThree/u)
-  assert.match(controlsSource, /onDebugOpenChange/u)
-  assert.match(controlsSource, /ChatContextUsageIndicator[\s\S]*variant="icon"/u)
-  assert.match(controlsSource, /BusinessCascadingMenu/u)
-  assert.match(controlsSource, /navigate\('\/settings\?tab=permissions'\)/u)
-  assert.match(controlsSource, /debug\.openPanel/u)
-  assert.equal(
-    allowedChatTopBarControlMarkers.filter((pattern) => pattern.test(controlsSource)).length,
-    5
-  )
+  assert.match(appSource, /CHAT_WORKSPACE_STAGE_TOPBAR_CONTROLS_ID/u)
+  assert.match(appSource, /id=\{CHAT_WORKSPACE_STAGE_TOPBAR_CONTROLS_ID\}/u)
+  assert.match(appSource, /debugOpen:\s*chatDebugPanelOpen/u)
+  assert.match(appSource, /onDebugOpenChange:\s*setChatDebugPanelOpen/u)
+  assert.match(appSource, /region="context"/u)
+  assert.match(appSource, /region="actions"/u)
+  assert.doesNotMatch(controlsSource, /DotsThree/u)
+  assert.doesNotMatch(controlsSource, /BusinessCascadingMenu/u)
+  assert.doesNotMatch(controlsSource, /ChatContextUsageIndicator/u)
+  assert.match(controlsSource, /region === 'actions'/u)
+  assert.doesNotMatch(controlsSource, /navigate\('\/settings\?tab=permissions'\)/u)
   assert.doesNotMatch(controlsSource, /WorkspaceGitCommitControl/u)
   assert.doesNotMatch(controlsSource, /WorkspaceSessionControl/u)
   assert.doesNotMatch(controlsSource, /BrowserWorkspaceStage|ElementSelection|Recipe/u)
+  assert.match(stageChromeSource, /useRendererPreferences/u)
+  assert.match(stageChromeSource, /debugFeaturesEnabled/u)
+  assert.match(stageChromeSource, /WrenchIcon/u)
+  assert.match(stageChromeSource, /onDebugOpenChange/u)
+})
+
+test('App shell renders the workspace switcher as a persistent top-center dock', () => {
+  const appSource = readFileSync(AppSourcePath, 'utf8')
+  const controlsSource = readFileSync(ChatTopBarControlsSourcePath, 'utf8')
+  const appStyles = readFileSync(
+    resolve(TestDir, '../../../renderer/src/styles/app/App.module.css'),
+    'utf8'
+  )
+
+  assert.match(appSource, /chatSpaceDock/u)
+  assert.match(appSource, /appHeaderLayer/u)
+  assert.match(appSource, /<div className=\{styles\.appHeaderLayer\}>[\s\S]*<TopBar/u)
+  assert.match(appSource, /<TopBar[\s\S]*\/>[\s\S]*\{chatSpaceDock\}[\s\S]*<\/div>/u)
+  assert.match(appSource, /region="dock"/u)
+  assert.doesNotMatch(appSource, /<div className=\{styles\.pageTransitionRoot\}>\s*\{chatSpaceDock\}/u)
+  assert.match(controlsSource, /region:\s*'context'\s*\|\s*'actions'\s*\|\s*'dock'/u)
+  assert.match(controlsSource, /variant="dock"/u)
+  assert.match(appStyles, /\.appHeaderLayer/u)
+  assert.match(appStyles, /position:\s*relative/u)
+  assert.match(appStyles, /\.chatSpaceDock/u)
+  assert.match(appStyles, /\.chatSpaceDock:hover/u)
+  assert.match(appStyles, /\.chatSpaceDock:has\(:focus-visible\)/u)
+  assert.doesNotMatch(appStyles, /\.chatSpaceDock:focus-within/u)
+  assert.match(appStyles, /height:\s*32px/u)
+  assert.match(appStyles, /pointer-events:\s*auto/u)
+  assert.match(appStyles, /-webkit-app-region:\s*no-drag/u)
+  assert.match(appStyles, /\.chatSpaceDock\s*>\s*\*\s*\{[\s\S]*opacity:\s*0/u)
+  assert.match(appStyles, /translate3d\(0,\s*calc\(-100%\s*-\s*6px\),\s*0\)/u)
+})
+
+test('App shell hides the top-center workspace switcher until the chat session starts', () => {
+  const appSource = readFileSync(AppSourcePath, 'utf8')
+  const controlsSource = readFileSync(ChatTopBarControlsSourcePath, 'utf8')
+
+  assert.match(appSource, /const hasStartedChatSession =[\s\S]*!currentSession\.messages\.isEmpty/u)
+  assert.match(
+    appSource,
+    /const hasStartedChatSession =[\s\S]*\(currentSession\.messagePaging\?\.totalCount \?\? 0\) > 0/u
+  )
+  assert.match(
+    appSource,
+    /const chatSpaceDock = optionalWhen\(\s*isBrowserLayoutCapablePage && hasStartedChatSession,/u
+  )
+  assert.match(appSource, /showWorkspaceSwitcher=\{hasStartedChatSession\}/u)
+  assert.match(controlsSource, /showWorkspaceSwitcher:\s*boolean/u)
+  assert.match(controlsSource, /if \(region === 'dock' && !showWorkspaceSwitcher\) return null/u)
 })

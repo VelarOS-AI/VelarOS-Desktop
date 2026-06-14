@@ -117,6 +117,10 @@ interface RuntimeInternals {
     context: BrowserSiteContext,
     abortSignal?: AbortSignal
   ) => Promise<unknown>
+  pageWaiter: {
+    loadUrl: (webContents: WebContents, url: string, abortSignal?: AbortSignal) => Promise<void>
+  }
+  probeUrlLoad: (url: string, abortSignal?: AbortSignal) => Promise<void>
   sessionManager: {
     attachWebContents: (sessionId: string, webContents: WebContents) => { url: Nullable<string> }
   }
@@ -169,6 +173,56 @@ test('ElectronBrowserRuntime still loads explicit context switches', async () =>
 
   assert.equal(webContents.loadUrlCalls, 1)
   assert.equal(webContents.currentUrl, targetUrl)
+})
+
+test('ElectronBrowserRuntime falls back from blocked google search to bing during presentation', async () => {
+  const runtime = new ElectronBrowserRuntime()
+  const internals = getRuntimeInternals(runtime)
+  const webContents = new FakeWebContents()
+  const googleSearchUrl = 'https://www.google.com/search?q=bili'
+  const bingSearchUrl = 'https://www.bing.com/search?q=bili'
+
+  internals.sessionManager.attachWebContents('session-1', webContents as any)
+  internals.pageWaiter.loadUrl = async (targetWebContents, url) => {
+    if (url === googleSearchUrl) throw new Error('ERR_CONNECTION_TIMED_OUT')
+
+    await (targetWebContents as any).loadURL(url)
+  }
+
+  await internals.ensureContextPageUnlocked('session-1', {
+    url: googleSearchUrl,
+    workspaceRoot: '/tmp/browser-workspace',
+  })
+
+  assert.equal(webContents.currentUrl, bingSearchUrl)
+})
+
+test('ElectronBrowserRuntime falls back from blocked google search to bing during goto', async () => {
+  const runtime = new ElectronBrowserRuntime()
+  const internals = getRuntimeInternals(runtime)
+  const webContents = new FakeWebContents()
+  const googleSearchUrl = 'https://www.google.com/search?q=bili'
+  const bingSearchUrl = 'https://www.bing.com/search?q=bili'
+  const probedUrls: string[] = []
+
+  internals.sessionManager.attachWebContents('session-1', webContents as any)
+  internals.probeUrlLoad = async (url) => {
+    probedUrls.push(url)
+    if (url === googleSearchUrl) throw new Error('ERR_CONNECTION_TIMED_OUT')
+  }
+
+  const result = await runtime.navigatePage(
+    'session-1',
+    {
+      url: 'https://www.bilibili.com/',
+      workspaceRoot: '/tmp/browser-workspace',
+    },
+    { action: 'goto', url: googleSearchUrl }
+  )
+
+  assert.deepEqual(probedUrls, [googleSearchUrl, bingSearchUrl])
+  assert.equal(webContents.currentUrl, bingSearchUrl)
+  assert.equal(result.url, bingSearchUrl)
 })
 
 test('ElectronBrowserRuntime skips placeholder history entries when navigating back', async () => {

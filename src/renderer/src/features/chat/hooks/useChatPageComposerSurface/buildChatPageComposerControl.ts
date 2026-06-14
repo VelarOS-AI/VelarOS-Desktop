@@ -45,9 +45,9 @@ export interface BuildChatPageComposerControlArgs {
   stopStreaming: () => void
   wiring: Pick<
     UseChatPageComposerDraftQueueSubmissionReturn,
-    | 'canUseExperimentalFeatures'
     | 'canUseOrchestrator'
     | 'composerDraft'
+    | 'composerModeControls'
     | 'composerOptions'
     | 'handleSend'
     | 'isAwaitingInput'
@@ -118,9 +118,24 @@ export function buildChatPageComposerControl({
         goalMode: draft.goalMode,
         onGoalModeChange: optionalWhen(capabilities.goalMode, wiring.composerDraft.setGoalMode),
       },
+      runProfile: {
+        value: draft.runProfile,
+        disabled:
+          wiring.isStreaming ||
+          wiring.isAwaitingInteraction ||
+          wiring.isPlanModePreflightPending,
+        onChange: wiring.composerDraft.setRunProfile,
+      },
+      pureChat: optionalWhen(isPresent(wiring.composerModeControls.setPureChatMode), {
+        value: wiring.composerModeControls.pureChatMode,
+        disabled:
+          wiring.isStreaming ||
+          wiring.isAwaitingInteraction ||
+          wiring.isPlanModePreflightPending,
+        onChange: wiring.composerModeControls.setPureChatMode!,
+      }),
       orchestrator: {
         orchestratorMode: draft.orchestratorMode,
-        canUseExperimentalFeatures: wiring.canUseExperimentalFeatures,
         canUseOrchestrator: wiring.canUseOrchestrator,
         onOrchestratorModeChange: optionalWhen(
           capabilities.orchestrator,

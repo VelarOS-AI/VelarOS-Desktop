@@ -37,7 +37,6 @@ export function SidebarHeader({ control }: SidebarHeaderProps): ReactElement {
             animated={false}
             className={styles.collapsedBrandMark}
             motion="steady"
-            showWaves={false}
             size="tiny"
           />
         ) : (

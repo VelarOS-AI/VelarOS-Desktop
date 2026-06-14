@@ -2,12 +2,13 @@ import { type ReactElement } from 'react'
 
 import type { ChatProviderId } from '@velaros/core/types'
 
-import { ProviderModelSelectionControl } from '@components/business/model/ProviderModelSelectionControl'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import type { ProviderModelSelectOption } from '@utils/model/modelOptions.utils'
 
 import { ChatContextUsageIndicator } from '../ChatContextUsageIndicator'
 
 import { ChatInput, type ChatInputChromeControl, type ChatInputControl } from './ChatInput'
+import { ComposerModelRunSelector } from './ComposerModelRunSelector'
 
 export interface ChatComposerModelSelectorControl {
   label: string
@@ -40,43 +41,43 @@ export function ChatComposer({
   control,
   density = 'default',
 }: ChatComposerProps): ReactElement {
+  const { t } = useStableGlobalMessageTranslate()
   const { input, modelSelector, leftSlot, rightSlot, bottomSlot } = control
 
-  const modelSelectorAction = modelSelector ? (
-    <ProviderModelSelectionControl
-      label={modelSelector.label}
-      provider={modelSelector.provider}
-      model={modelSelector.model}
-      providers={modelSelector.providers}
-      disabled={modelSelector.disabled}
-      onChange={modelSelector.onChange}
-    />
-  ) : null
-  const leftActions = (
-    <>
-      {leftSlot}
-    </>
-  )
-  const rightActions = (
-    <>
-      {rightSlot}
-      {modelSelectorAction}
-      <ChatContextUsageIndicator variant="icon" />
-    </>
-  )
+  const combinedModelRunSelectorAction =
+    modelSelector || input.runProfile || input.pureChat ? (
+      <ComposerModelRunSelector
+        t={t}
+        modelSelector={modelSelector}
+        runProfile={input.runProfile}
+        pureChat={input.pureChat}
+      />
+    ) : null
+
+  const chatInputControl: ChatInputControl = {
+    ...input,
+    chrome: {
+      ...input.chrome,
+      leftActions: (
+        <>
+          {combinedModelRunSelectorAction}
+          {leftSlot}
+        </>
+      ),
+      rightActions: (
+        <>
+          {rightSlot}
+          <ChatContextUsageIndicator variant="icon" />
+        </>
+      ),
+      bottomSlot,
+    },
+  }
 
   return (
     <ChatInput
       density={density}
-      control={{
-        ...input,
-        chrome: {
-          ...input.chrome,
-          leftActions,
-          rightActions,
-          bottomSlot,
-        },
-      }}
+      control={chatInputControl}
     />
   )
 }

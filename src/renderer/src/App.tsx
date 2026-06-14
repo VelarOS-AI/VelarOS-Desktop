@@ -2,15 +2,7 @@
  * 应用壳：侧边栏与顶栏、主路由组合、独立工作台模式，
  * 以及「页面 ↔ 会话 kind」单向同步与安全重定向。
  */
-import {
-  lazy,
-  type ReactElement,
-  Suspense,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from 'react'
+import { lazy, type ReactElement, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 
 import { AppShell } from '@velaros/ui/product/layout/AppShell'
@@ -49,7 +41,7 @@ import { ChatProvider, useChat } from './hooks/chat/runtime/hooks/useChat'
 import styles from '@/styles/app/App.module.css'
 
 const settingsSearchParamKeys = ['tab', 'focus', 'request'] as const
-const DEV_WORKBENCH_TOPBAR_CONTROLS_ID = 'dev-workbench-topbar-controls'
+const CHAT_WORKSPACE_STAGE_TOPBAR_CONTROLS_ID = 'chat-workspace-stage-topbar-controls'
 const LazyChatTopBarControls = lazy(async () =>
   import('@/features/chat/surfaces/ChatTopBarControls').then((module) => ({
     default: module.ChatTopBarControls,
@@ -85,7 +77,8 @@ function App(): ReactElement {
 
   if (location.pathname === '/light') return <LightEditorApp />
 
-  if (isStandaloneWorkbenchRoute(location.pathname, location.search)) return (
+  if (isStandaloneWorkbenchRoute(location.pathname, location.search))
+    return (
       <StandaloneWorkbenchApp lockedProjectId={getStandaloneWorkbenchProjectId(location.search)} />
     )
 
@@ -102,11 +95,11 @@ function LightEditorApp(): ReactElement {
       <Routes>
         <Route
           path="/light"
-          element={(
+          element={
             <Suspense fallback={null}>
               <LazyLightEditorPage />
             </Suspense>
-          )}
+          }
         />
         <Route path="*" element={<Navigate to="/light" replace />} />
       </Routes>
@@ -124,11 +117,11 @@ function StandaloneWorkbenchApp({
       <Routes>
         <Route
           path={getPagePath('workbench')}
-          element={(
+          element={
             <Suspense fallback={null}>
               <LazyWorkbenchPage standalone lockedProjectId={lockedProjectId} />
             </Suspense>
-          )}
+          }
         />
         <Route path="*" element={<Navigate to={getPagePath('workbench')} replace />} />
       </Routes>
@@ -143,8 +136,8 @@ function MainApp(): ReactElement {
   const [chatDebugPanelOpen, setChatDebugPanelOpenState] = useState(false)
   const { debugFeaturesEnabled } = useRendererPreferences()
   const [browserLayoutActive, setBrowserLayoutActive] = useState(false)
+  const [browserStartPageActive, setBrowserStartPageActive] = useState(false)
   const {
-    messages,
     sessions,
     currentSession,
     conversationVersion,
@@ -165,8 +158,9 @@ function MainApp(): ReactElement {
   const isDevWorkbenchPage =
     page === 'devWorkbench' && devWorkbenchEnabled && currentSession.kind === 'dev'
   const isBrowserLayoutCapablePage = isChatPage || isDevWorkbenchPage
-  const isChatBrowserLayoutActive = isBrowserLayoutCapablePage && browserLayoutActive
-  const showDevWorkbenchTopActions = isDevWorkbenchPage
+  const effectiveBrowserStartPageActive = isBrowserLayoutCapablePage && browserStartPageActive
+  const isChatBrowserLayoutActive =
+    isBrowserLayoutCapablePage && (browserLayoutActive || effectiveBrowserStartPageActive)
   const {
     tab: requestedTabParam,
     focus: requestedFocusParam,
@@ -208,6 +202,12 @@ function MainApp(): ReactElement {
 
   const setChatDebugPanelOpen = useCallback((next: boolean | ((open: boolean) => boolean)) => {
     setChatDebugPanelOpenState((previous) => (isFunction(next) ? next(previous) : next))
+  }, [])
+  const openBrowserStartPage = useCallback((): void => {
+    setBrowserStartPageActive(true)
+  }, [])
+  const closeBrowserStartPage = useCallback((): void => {
+    setBrowserStartPageActive(false)
   }, [])
 
   const handleBrowserLayoutActiveChange = useCallback(
@@ -277,31 +277,109 @@ function MainApp(): ReactElement {
     runtime.status === 'running' ||
     runtime.status === 'awaiting-confirmation' ||
     runtime.status === 'awaiting-input'
+  const hasStartedChatSession =
+    !currentSession.messages.isEmpty || (currentSession.messagePaging?.totalCount ?? 0) > 0
 
-  const devWorkbenchTopActions = showDevWorkbenchTopActions ? (
-    <div id={DEV_WORKBENCH_TOPBAR_CONTROLS_ID} className={styles.emptyTopBarControlsHost} />
+  const chatWorkspaceStageTopActions = isBrowserLayoutCapablePage ? (
+    <div id={CHAT_WORKSPACE_STAGE_TOPBAR_CONTROLS_ID} className={styles.emptyTopBarControlsHost} />
   ) : null
+  const chatTopBarActions = optionalWhen(
+    isBrowserLayoutCapablePage,
+    <Suspense fallback={null}>
+      <LazyChatTopBarControls
+        currentSession={currentSession}
+        enabled={isBrowserLayoutCapablePage}
+        isBrowserLayoutActive={isChatBrowserLayoutActive}
+        isChatPage={isBrowserLayoutCapablePage}
+        isWorkspaceSwitchLocked={isChatWorkspaceSwitchLocked}
+        region="actions"
+        showWorkspaceSwitcher={hasStartedChatSession}
+        sessions={sessions}
+        browserStartPageActive={effectiveBrowserStartPageActive}
+        onBindActiveSessionProject={bindActiveSessionProject}
+        onCloseBrowserStartPage={closeBrowserStartPage}
+        onOpenBrowserStartPage={optionalWhen(isBrowserLayoutCapablePage, openBrowserStartPage)}
+        onOpenProjectSession={openProjectSession}
+      />
+    </Suspense>
+  )
+  const chatSpaceDock = optionalWhen(
+    isBrowserLayoutCapablePage && hasStartedChatSession,
+    <div className={styles.chatSpaceDock} data-chat-space-dock>
+      <Suspense fallback={null}>
+        <LazyChatTopBarControls
+          currentSession={currentSession}
+          enabled={isBrowserLayoutCapablePage}
+          isBrowserLayoutActive={isChatBrowserLayoutActive}
+          isChatPage={isBrowserLayoutCapablePage}
+          isWorkspaceSwitchLocked={isChatWorkspaceSwitchLocked}
+          region="dock"
+          showWorkspaceSwitcher={hasStartedChatSession}
+          sessions={sessions}
+          browserStartPageActive={effectiveBrowserStartPageActive}
+          onBindActiveSessionProject={bindActiveSessionProject}
+          onCloseBrowserStartPage={closeBrowserStartPage}
+          onOpenBrowserStartPage={optionalWhen(isBrowserLayoutCapablePage, openBrowserStartPage)}
+          onOpenProjectSession={openProjectSession}
+        />
+      </Suspense>
+    </div>
+  )
   const topBarRightSlot = optionalWhenLazy(
-    !isChatBrowserLayoutActive && devWorkbenchTopActions,
+    chatTopBarActions || chatWorkspaceStageTopActions,
     () => (
       <>
-        {!isChatBrowserLayoutActive && devWorkbenchTopActions}
+        {chatWorkspaceStageTopActions}
+        {!isChatBrowserLayoutActive && chatTopBarActions}
       </>
     )
+  )
+  const appHeader = (
+    <div className={styles.appHeaderLayer}>
+      <TopBar
+        meta={{
+          contextControl: optionalWhen(
+            isBrowserLayoutCapablePage,
+            <Suspense fallback={null}>
+              <LazyChatTopBarControls
+                currentSession={currentSession}
+                enabled={isBrowserLayoutCapablePage}
+                isBrowserLayoutActive={isChatBrowserLayoutActive}
+                isChatPage={isBrowserLayoutCapablePage}
+                isWorkspaceSwitchLocked={isChatWorkspaceSwitchLocked}
+                region="context"
+                showWorkspaceSwitcher={hasStartedChatSession}
+                sessions={sessions}
+                browserStartPageActive={effectiveBrowserStartPageActive}
+                onBindActiveSessionProject={bindActiveSessionProject}
+                onCloseBrowserStartPage={closeBrowserStartPage}
+                onOpenBrowserStartPage={optionalWhen(
+                  isBrowserLayoutCapablePage,
+                  openBrowserStartPage
+                )}
+                onOpenProjectSession={openProjectSession}
+              />
+            </Suspense>
+          ),
+          contextControlLayout: isChatBrowserLayoutActive ? 'fill' : 'auto',
+        }}
+        actions={{
+          rightSlot: topBarRightSlot,
+        }}
+      />
+      {chatSpaceDock}
+    </div>
   )
   const routeRenderContext: PageRouteRenderContext = {
     currentSessionKind: currentSession.kind,
     chat: {
       conversationVersion,
+      browserStartPageActive: effectiveBrowserStartPageActive,
       debugOpen: chatDebugPanelOpen,
+      onCloseBrowserStartPage: closeBrowserStartPage,
       onBrowserLayoutActiveChange: handleBrowserLayoutActiveChange,
       onDebugOpenChange: setChatDebugPanelOpen,
-      onOpenSettingsLocation: openSettingsLocation,
-    },
-    devWorkbench: {
-      debugOpen: chatDebugPanelOpen,
-      onBrowserLayoutActiveChange: handleBrowserLayoutActiveChange,
-      onDebugOpenChange: setChatDebugPanelOpen,
+      onOpenBrowserStartPage: openBrowserStartPage,
       onOpenSettingsLocation: openSettingsLocation,
     },
     settings: {
@@ -325,34 +403,7 @@ function MainApp(): ReactElement {
             }}
           />
         }
-        header={
-          <TopBar
-            meta={{
-              contextControl: optionalWhen(
-                isBrowserLayoutCapablePage,
-                <Suspense fallback={null}>
-                  <LazyChatTopBarControls
-                    currentSession={currentSession}
-                    debugOpen={chatDebugPanelOpen}
-                    enabled={isBrowserLayoutCapablePage}
-                    isBrowserLayoutActive={isChatBrowserLayoutActive}
-                    isChatPage={isChatPage}
-                    isWorkspaceSwitchLocked={isChatWorkspaceSwitchLocked}
-                    messages={messages}
-                    sessions={sessions}
-                    onBindActiveSessionProject={bindActiveSessionProject}
-                    onDebugOpenChange={setChatDebugPanelOpen}
-                    onOpenProjectSession={openProjectSession}
-                  />
-                </Suspense>
-              ),
-              contextControlLayout: isChatBrowserLayoutActive ? 'fill' : 'auto',
-            }}
-            actions={{
-              rightSlot: topBarRightSlot,
-            }}
-          />
-        }
+        header={appHeader}
       >
         <div className={styles.pageTransitionRoot}>
           <Routes>

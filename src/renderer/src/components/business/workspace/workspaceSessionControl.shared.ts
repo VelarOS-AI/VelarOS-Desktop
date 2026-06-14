@@ -15,12 +15,16 @@ export interface WorkspaceSessionControlProps {
   showAddButton?: boolean
   mode?: 'default' | 'add-only'
   readOnly?: boolean
+  browserStartPageActive?: boolean
+  onCloseBrowserStartPage?: () => void
+  onOpenBrowserStartPage?: () => void
 }
 
 export interface WorkspaceSessionFlyoutWorkspaceState {
   activeRootEntry: Nullable<WorkspaceRootEntry>
   activeRootLabel: string
   activeBrowserSiteContext: Nullable<BrowserSiteContext>
+  isBrowserStartPageActive?: boolean
   isSystemWorkspaceActive: boolean
   browserSiteUrls: string[]
   error?: LooseOptional<string>

@@ -23,6 +23,7 @@ export interface ChatBrowserWorkspaceSurfaceModel {
   browserContext: Nullable<BrowserSiteContext>
   browserSiteUrls: string[]
   isBrowserLayoutActive: boolean
+  openBrowserHome: () => Promise<void>
   openBrowserLink: (url: string) => void
   selectBrowserSite: (url: string) => void
   stage: BrowserPageStageController

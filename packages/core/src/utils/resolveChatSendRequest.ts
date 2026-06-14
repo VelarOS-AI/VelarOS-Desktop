@@ -2,6 +2,7 @@ import { DefaultRunProfileSelectionId } from '../constants/runProfiles'
 import {
   assertChatPromptFeatureIds,
   resolveCodingOrchestratorMode,
+  resolveRunProfileSelectionId,
   resolveWorkspaceSpaceKind,
 } from '../constants/typedFieldAsserts'
 import { WorkspaceSpaceKind } from '../constants/workspaceSpaces'
@@ -39,7 +40,11 @@ function resolveChatSendRequestOptions(request: ChatSendRequest): ResolvedChatSe
 
   return {
     browserControlMode: 'code-first',
-    runProfile: DefaultRunProfileSelectionId,
+    runProfile: resolveRunProfileSelectionId(
+      request.runProfile,
+      DefaultRunProfileSelectionId,
+      'ChatSendRequest.runProfile'
+    ),
     requestedOrchestratorMode: resolveCodingOrchestratorMode(
       request.orchestratorMode,
       'off',

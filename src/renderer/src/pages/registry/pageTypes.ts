@@ -5,13 +5,7 @@ import type { MessageKey } from '@/i18n'
 
 import type { SettingsFocusTarget, SettingsTab } from './settingsRouteContract'
 
-export const PageIds = [
-  'chat',
-  'workbench',
-  'memory',
-  'devWorkbench',
-  'settings',
-] as const
+export const PageIds = ['chat', 'workbench', 'memory', 'devWorkbench', 'settings'] as const
 
 export type PageId = (typeof PageIds)[number]
 export type PagePath = `/${string}`
@@ -26,15 +20,12 @@ export interface PageRouteRenderContext {
   currentSessionKind: PageSessionKind
   chat: {
     conversationVersion: number
+    browserStartPageActive: boolean
     debugOpen: boolean
+    onCloseBrowserStartPage: () => void
     onBrowserLayoutActiveChange: (active: boolean) => void
     onDebugOpenChange: (open: boolean | ((previous: boolean) => boolean)) => void
-    onOpenSettingsLocation: (tab: SettingsTab, focus: SettingsFocusTarget) => void
-  }
-  devWorkbench: {
-    debugOpen: boolean
-    onBrowserLayoutActiveChange: (active: boolean) => void
-    onDebugOpenChange: (open: boolean | ((previous: boolean) => boolean)) => void
+    onOpenBrowserStartPage: () => void
     onOpenSettingsLocation: (tab: SettingsTab, focus: SettingsFocusTarget) => void
   }
   settings: {

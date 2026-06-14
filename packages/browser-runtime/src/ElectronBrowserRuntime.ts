@@ -75,7 +75,10 @@ import type {
   BrowserWaitForSelectorOptions,
   BrowserWaitForSelectorResult,
 } from '@velaros/core/types'
-import { getBrowserUrlCandidate } from '@velaros/core/utils/BrowserAddressHelper'
+import {
+  getBrowserUrlCandidate,
+  resolveBrowserSearchFallbackUrl,
+} from '@velaros/core/utils/BrowserAddressHelper'
 import {
   getRelativePathInsideRoot,
   toPortableRelativePath,
@@ -499,7 +502,7 @@ class ElectronBrowserRuntime {
 
         const previousCommittedUrl = this.getLoadedPageUrl(session) ?? session.url
         const previousUrl = previousCommittedUrl ?? this.normalizeUrl(context.url)
-        const targetUrl = this.normalizeUrl(options.url)
+        let targetUrl = this.normalizeUrl(options.url)
         if (previousUrl === targetUrl) {
           // 目标 URL 已加载时避免重复 loadURL 打断页面状态。
           return this.buildNavigationResult(session, options.action, false)
@@ -507,7 +510,7 @@ class ElectronBrowserRuntime {
 
         try {
           // 先用隐藏窗口探测，避免失败导航污染当前受控 WebContents。
-          await this.probeUrlLoad(targetUrl, abortSignal)
+          targetUrl = await this.probeUrlLoadWithSearchFallback(targetUrl, abortSignal)
           await this.pageWaiter.loadUrl(session.webContents, targetUrl, abortSignal)
         } catch (error) {
           if (!session.webContents.isDestroyed()) {
@@ -794,7 +797,7 @@ class ElectronBrowserRuntime {
       abortSignal?.throwIfAborted()
       const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
       const limit = this.clampInteger(options.limit, 1, 500, 120)
-      const includeIframes = options.includeIframes !== false
+      const includeIframes = !isFalse(options.includeIframes)
 
       const result = (await session.webContents.executeJavaScript(
         this.scripts.buildPageResourcesScript({ limit, includeIframes }),
@@ -828,7 +831,7 @@ class ElectronBrowserRuntime {
       abortSignal?.throwIfAborted()
       const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
       const pdfBuffer = await session.webContents.printToPDF({
-        printBackground: options.printBackground !== false,
+        printBackground: !isFalse(options.printBackground),
       })
       const defaultPath = `artifacts/exports/page-${new Date().toISOString().replace(/[:.]/g, '-')}.pdf`
       const artifactPath = this.resolveWorkspaceFilePath(
@@ -888,7 +891,7 @@ class ElectronBrowserRuntime {
       if (!locator.matched || !locator.selector)
         return {
           matched: false,
-          selector: locator.selector ?? null,
+          selector: toNullable(locator.selector),
           files: [],
           capturedAt: Date.now(),
         }
@@ -950,7 +953,7 @@ class ElectronBrowserRuntime {
   private async highlightTarget(
     session: BrowserSession,
     target: BrowserElementTargetHint,
-    label?: Nullable<string>
+    label?: LooseOptional<string>
   ): Promise<void> {
     if (session.webContents.isDestroyed()) return
 
@@ -958,7 +961,7 @@ class ElectronBrowserRuntime {
       await session.webContents.executeJavaScript(
         label && target.css
           ? this.scripts.buildTargetHighlightScript({ selector: target.css, label })
-          : this.scripts.buildTargetHighlightFromTargetScript(target, label ?? undefined),
+          : this.scripts.buildTargetHighlightFromTargetScript(target, toOptional(label)),
         true
       )
     } catch (error) {
@@ -2547,9 +2550,52 @@ class ElectronBrowserRuntime {
       return session
     }
 
-    await this.pageWaiter.loadUrl(session.webContents, url, abortSignal)
-    session.url = this.getLoadedPageUrl(session) ?? url
+    const loadedUrl = await this.loadUrlWithSearchFallback(session.webContents, url, abortSignal)
+    session.url = this.getLoadedPageUrl(session) ?? loadedUrl
     return session
+  }
+
+  private async loadUrlWithSearchFallback(
+    webContents: electron.WebContents,
+    url: string,
+    abortSignal?: AbortSignal
+  ): Promise<string> {
+    try {
+      await this.pageWaiter.loadUrl(webContents, url, abortSignal)
+      return url
+    } catch (error) {
+      const fallbackUrl = resolveBrowserSearchFallbackUrl(url)
+      if (!fallbackUrl) throw error
+
+      this.log.debug('浏览器搜索加载失败，回退到备用搜索引擎', {
+        url,
+        fallbackUrl,
+        error: AppError.from(error).message,
+      })
+      await this.pageWaiter.loadUrl(webContents, fallbackUrl, abortSignal)
+      return fallbackUrl
+    }
+  }
+
+  private async probeUrlLoadWithSearchFallback(
+    url: string,
+    abortSignal?: AbortSignal
+  ): Promise<string> {
+    try {
+      await this.probeUrlLoad(url, abortSignal)
+      return url
+    } catch (error) {
+      const fallbackUrl = resolveBrowserSearchFallbackUrl(url)
+      if (!fallbackUrl) throw error
+
+      this.log.debug('浏览器搜索预探测失败，回退到备用搜索引擎', {
+        url,
+        fallbackUrl,
+        error: AppError.from(error).message,
+      })
+      await this.probeUrlLoad(fallbackUrl, abortSignal)
+      return fallbackUrl
+    }
   }
 
   /** 根据会话构建窗口状态。 */
@@ -2583,7 +2629,7 @@ class ElectronBrowserRuntime {
     abortSignal?.throwIfAborted()
     if (
       !navigationHistory ||
-      navigationHistory.entries.length === 0 ||
+      navigationHistory.entries.isEmpty ||
       webContents.isDestroyed() ||
       !this.isPlaceholderUrl(webContents.getURL())
     )
@@ -2843,7 +2889,7 @@ class ElectronBrowserRuntime {
     path: BrowserPointerPoint[],
     pressed: boolean
   ): Promise<void> {
-    if (session.webContents.isDestroyed() || path.length === 0) return
+    if (session.webContents.isDestroyed() || path.isEmpty) return
 
     try {
       await session.webContents.executeJavaScript(

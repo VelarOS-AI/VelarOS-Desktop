@@ -300,7 +300,8 @@ export const enUSMessages = {
     },
     brandExample: {
       sizeTitle: 'Size',
-      sizeDescription: 'tiny: collapsed rail; small: empty states; large: splash surfaces.',
+      sizeDescription:
+        'tiny: collapsed rail; small: compact empty states; large: roomy surfaces; splash: startup.',
       motionTitle: 'Motion',
       motionDescription: 'Applied when animated is true; turning animation off pins still frames.',
       animatedTitle: 'Animated',
@@ -494,8 +495,12 @@ export const enUSMessages = {
     stageTitle: 'Browser',
     stageSubtitle: 'Controlled web session',
     stageLoading: 'Mounting the controlled browser here…',
+    startPage: 'Browser start page',
+    startSearchInput: 'Search or enter address',
+    startSearchPlaceholder: 'Search or enter address',
     inactive: 'Inactive',
     active: 'Active',
+    home: 'Home',
     goBack: 'Back',
     goForward: 'Forward',
     reload: 'Reload',
@@ -856,6 +861,7 @@ export const enUSMessages = {
       'Keeps this session running without time or step caps until the goal is complete, you stop it, or it reaches a clear blocker.',
     composerPureChatMode: 'Pure chat',
     composerPureChatModeHint: 'No tools, minimal context, fastest response.',
+    composerModelSection: 'Model',
     goalModePreflightTitle: 'Enable goal mode?',
     goalModePreflightDescription:
       'This message looks like a goal that should keep running until completion. Goal mode removes time and step caps, so it may run for a long time and consume significant tokens and cost. Confirm before using it.',
@@ -864,6 +870,8 @@ export const enUSMessages = {
     goalModePreflightEnabledDescription:
       'Goal mode is enabled for this task and will keep going until completion, a manual stop, or a clear blocker.',
     goalModePreflightCancel: 'Send normally',
+    composerRunMode: 'Run mode',
+    composerRunModeHint: 'Switch how this message is organized for execution.',
     composerOrchestratorMode: 'Orchestration',
     composerOrchestratorModeHint:
       'When on, the primary agent runs through Discovery→Mutate→Verify orchestration phases instead of a single direct edit loop.',
@@ -889,7 +897,7 @@ export const enUSMessages = {
       'Open batch, structured form, script, and other advanced entrances for strong models.',
     composerRunProfile: 'Run mode',
     composerRunProfileHint:
-      'Presets tool count, system-prompt budget, run strategy, tool parameter complexity, and orchestration. Team and experimental orchestration unlock only in Experimental mode.',
+      'Presets tool count, system-prompt budget, run strategy, and tool parameter complexity.',
     composerRunProfile_auto: 'Smart',
     composerRunProfile_auto_hint:
       'Choose automatically from model context: small models stay compact, 1M+ models can use Experimental.',
@@ -904,11 +912,12 @@ export const enUSMessages = {
       'Stable mode for 192k-1M context. Preserves most context and capabilities.',
     composerRunProfile_expanded: 'Experimental',
     composerRunProfile_expanded_hint:
-      'For 1M+ context or explicit experimental use: no tool or prompt caps, experimental orchestration on by default, and higher uncertainty allowed.',
+      'For 1M+ context or explicit experimental use: no tool or prompt caps and higher uncertainty allowed.',
     composerPlugins: 'Plugins',
     composerPluginsHint:
       'Enables plugin capabilities such as Office, Browser Use, and Widget so their tool entrances can appear to the model.',
-    composerPluginCount: '2 available plugins',
+    composerPluginCount: '{count} available plugins',
+    composerRunModeDefault: 'Default',
     composerSkills: 'Skills',
     composerSkillCount: '{count} available skills',
     composerTests: 'Tests',
@@ -1522,6 +1531,8 @@ export const enUSMessages = {
     selectFile: 'Select a file to preview it',
     editorEmptyTitle: 'Select a file to start editing',
     editorEmptyDescription: 'You can also use shortcuts for common workbench actions.',
+    embeddedEditorEmptyTitle: 'Select a file from the project tree',
+    embeddedEditorEmptyDescription: 'File previews and edits will open here during this chat.',
     globalSearchFiles: 'Search file contents',
     editorEmptyProblems: 'View problems',
     editorEmptyGit: 'View Git log',
@@ -1639,6 +1650,7 @@ export const enUSMessages = {
     quickOpenTitle: 'Global search',
     searchFiles: 'Search in project',
     searchFilesHint: 'Filter the project tree and search file names and contents',
+    clearSearch: 'Clear search',
     quickOpenAlreadyOpen: 'Open',
     quickOpenEmpty: 'No matching content',
     quickOpenContentHint: 'Type to search file contents',
@@ -2298,14 +2310,44 @@ export const enUSMessages = {
     autoVerificationRemind: 'Remind only',
     autoVerificationQuick: 'Quick',
     autoVerificationStandard: 'Standard',
+    browserSearchEngineLabel: 'Browser search engine',
+    browserSearchEngineHint:
+      'Used for keyword input in the address bar. Failed Google searches fall back to Bing.',
+    browserSearchEngineGoogleLabel: 'Google',
+    browserSearchEngineBingLabel: 'Bing',
+    advancedRuntimeLabel: 'Advanced runtime',
+    advancedRuntimeHint:
+      'Low-frequency runtime parameters live here so the composer stays focused on common actions.',
+    runProfileOverrideLabel: 'Experimental runProfile override',
+    runProfileOverrideHint:
+      'Leave on automatic unless you are debugging tool budgets or context budgets.',
+    runProfileOverrideAuto: 'Automatic',
+    runProfileTiny: 'Minimal',
+    runProfileCompact: 'Light',
+    runProfileBalanced: 'Balanced',
+    runProfileExpanded: 'Experimental',
+    orchestratorModeLabel: 'Orchestration mode',
+    orchestratorModeHint:
+      'When enabled, the primary agent runs through Discovery→Mutate→Verify phases; otherwise it uses the default direct loop.',
+    autoMemoryEnabledLabel: 'Auto memory',
+    autoMemoryEnabledHint:
+      'Allow the runtime to write and reuse project/session memory when appropriate.',
+    workspaceSandboxEnabledLabel: 'Workspace sandbox',
+    workspaceSandboxEnabledHint:
+      'Allow the primary agent to run code changes in an isolated workspace before writing results back.',
     defaultEditorLabel: 'Default editor',
     defaultEditorHint:
       'Use the selected editor first when opening files, paths, or reviewing changes from chat.',
     defaultEditorSystem: 'System default',
-    gitSshKeyPathLabel: 'Git SSH key',
-    gitSshKeyPathHint:
-      'Global SSH private key path for Git pull and push. Leave empty to use the system or external Git defaults.',
-    gitSshKeyPathPlaceholder: '~/.ssh/id_ed25519',
+    gitSettingsTitle: 'Git',
+    gitSshCommandLabel: 'Git SSH command',
+    gitSshCommandHint:
+      'Preferred GIT_SSH_COMMAND for Git pull and push. Leave empty to use the private key path below or system defaults.',
+    gitSshCommandPlaceholder: 'ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes',
+    gitPrivateKeyPathLabel: 'Git private key path',
+    gitPrivateKeyPathHint:
+      'Private key path used to build the SSH command. Leave empty to use system or external Git defaults.',
+    gitPrivateKeyPathPlaceholder: '~/.ssh/id_ed25519',
     providerValidationChecking: 'Validating API key…',
     providerValidationValid: 'API key is valid',
     providerValidationInvalid: 'API key is invalid',
@@ -2317,6 +2359,12 @@ export const enUSMessages = {
     debugFeaturesLabel: 'Debug features',
     debugFeaturesHint:
       'Controls whether debug view, tool panel, and runtime inspection entry points are visible in the UI.',
+    permissionConfirmationModeLabel: 'Permission confirmation strategy',
+    permissionConfirmationModeHint:
+      'Choose how strongly tool execution asks for confirmation. Standard open is the default; never ask automatically approves confirmation requests.',
+    permissionConfirmationModeStandardOpenLabel: 'Standard open',
+    permissionConfirmationModeNeverAskLabel: 'Never ask',
+    permissionConfirmationModeAskEveryTimeLabel: 'Manual confirm',
     languageTranslationKeysOption: 'Translation keys',
     projectDiscoveryRootsLabel: 'Common folders',
     projectDiscoveryRootsHint:
@@ -2420,7 +2468,7 @@ export const enUSMessages = {
       'This text is appended after the built-in prompt for your long-term preferences or rules.',
     systemPromptAppendPlaceholder: 'Add extra rules you want to keep applying…',
     permissionSectionDescription:
-      'Controls debug surfaces. Per-session permissions and automatic memory live in the composer plus menu.',
+      'Permissions are open by default for low-risk capabilities; you can also fully open confirmation requests or confirm every request manually.',
   },
   memory: {
     panelDescription:

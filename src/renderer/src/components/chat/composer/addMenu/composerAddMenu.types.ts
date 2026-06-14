@@ -1,7 +1,11 @@
+import type { ChatPromptFeatureId } from '@velaros/core/types'
+import type { CodingOrchestratorMode } from '@velaros/core/types'
+
 import type { MessageKey } from '@/i18n'
 
 import type {
   ChatInputManualTestPromptOption,
+  ChatInputPromptFeatureGroupOption,
   ChatInputSkillOption,
   ComposerSubmenuId,
 } from '../chatInputTypes'
@@ -28,8 +32,23 @@ export interface ComposerAddMenuAttachmentsProps {
 export interface ComposerAddMenuFeaturesProps {
   showSkillsSubmenu: boolean
   showQuickPromptsSubmenu: boolean
+  showPluginsSubmenu: boolean
+  canTogglePlanFeature: boolean
+  planModeActive: boolean
+  updatePlanMode: (enabled: boolean) => void
+  canToggleGoalMode: boolean
+  goalModeActive: boolean
+  updateGoalMode: (enabled: boolean) => void
+  canToggleOrchestratorMode: boolean
+  canUseOrchestratorMode: boolean
+  orchestratorModeActive: boolean
+  updateOrchestratorMode: (enabled: boolean) => void
+  orchestratorModeSelection: CodingOrchestratorMode
   availableSkills: ChatInputSkillOption[]
   quickPrompts: ChatInputManualTestPromptOption[]
+  pluginOptions: ChatInputPromptFeatureGroupOption[]
+  selectedPromptFeatures: ReadonlySet<ChatPromptFeatureId>
+  updatePromptFeatureGroup: (option: ChatInputPromptFeatureGroupOption, enabled: boolean) => void
   selectedSkillIdSet: ReadonlySet<string>
   updateSelectedSkill: (skillId: string, enabled: boolean) => void
   handleSelectQuickPrompt: (option: ChatInputManualTestPromptOption) => void

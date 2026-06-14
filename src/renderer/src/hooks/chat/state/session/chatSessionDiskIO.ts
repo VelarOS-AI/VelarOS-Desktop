@@ -23,16 +23,28 @@ interface RestoredStartupChatDiskState {
   sessionCount: number
 }
 
-export function saveSessionToDisk(session: ChatSession): void {
+interface SaveChatSessionToDiskOptions {
+  activeSessionId?: LooseOptional<string>
+}
+
+export function saveSessionToDisk(
+  session: ChatSession,
+  options: SaveChatSessionToDiskOptions = {}
+): void {
   void rendererIpc.chat.saveSessionState({
     sessionId: session.id,
+    activeSessionId: toOptional(options.activeSessionId),
     snapshot: serializeSessionForDiskSnapshot(session),
   })
 }
 
-export function saveSessionToDiskSync(session: ChatSession): void {
+export function saveSessionToDiskSync(
+  session: ChatSession,
+  options: SaveChatSessionToDiskOptions = {}
+): void {
   rendererIpc.chat.saveSessionStateSync({
     sessionId: session.id,
+    activeSessionId: toOptional(options.activeSessionId),
     snapshot: serializeSessionForDiskSnapshot(session),
   })
 }

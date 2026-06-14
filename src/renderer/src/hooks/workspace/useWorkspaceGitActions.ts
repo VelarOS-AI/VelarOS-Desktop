@@ -17,7 +17,7 @@ export interface WorkspaceGitActions {
   createBranch: (branchName: string) => Promise<SystemWorkspaceGitCreateBranchResult>
   performRemoteAction: (
     action: SystemWorkspaceGitActionRequest['action'],
-    options?: Pick<SystemWorkspaceGitActionRequest, 'sshKeyPath'>
+    options?: Pick<SystemWorkspaceGitActionRequest, 'sshCommand' | 'privateKeyPath' | 'sshKeyPath'>
   ) => Promise<SystemWorkspaceGitActionResult>
   switchBranch: (
     targetBranch: string,
@@ -43,7 +43,7 @@ export function useWorkspaceGitActions(sessionId: string): WorkspaceGitActions {
   const performRemoteAction = useCallback(
     async (
       action: SystemWorkspaceGitActionRequest['action'],
-      options?: Pick<SystemWorkspaceGitActionRequest, 'sshKeyPath'>
+      options?: Pick<SystemWorkspaceGitActionRequest, 'sshCommand' | 'privateKeyPath' | 'sshKeyPath'>
     ): Promise<SystemWorkspaceGitActionResult> =>
       Result.unwrap(
         await rendererIpc.workspace.performWorkspaceGitAction(sessionId, action, options)

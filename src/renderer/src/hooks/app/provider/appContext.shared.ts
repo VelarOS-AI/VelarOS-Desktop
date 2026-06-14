@@ -6,6 +6,8 @@ import type {
   ContextSummarizerConfig,
   MemoryEmbeddingConfig,
   OpenRouterRoutingConfig,
+  SystemAdvancedRuntimeConfig,
+  SystemBrowserConfig,
   SystemDefaultEditorId,
   SystemGitConfig,
   SystemProjectDiscoveryConfig,
@@ -79,6 +81,16 @@ export interface SystemConfigToolsContextValue {
   setEnabled: (toolName: string, enabled: boolean) => Promise<Result<void>>
 }
 
+export interface SystemConfigAdvancedRuntimeContextValue {
+  config: SystemAdvancedRuntimeConfig
+  setConfig: (patch: Partial<SystemAdvancedRuntimeConfig>) => Promise<Result<void>>
+}
+
+export interface SystemConfigBrowserContextValue {
+  config: SystemBrowserConfig
+  setConfig: (patch: Partial<SystemBrowserConfig>) => Promise<Result<void>>
+}
+
 export interface SystemConfigContextValue {
   execution: SystemConfigExecutionContextValue
   teamModel: SystemConfigTeamModelContextValue
@@ -87,4 +99,6 @@ export interface SystemConfigContextValue {
   skills: SystemConfigSkillsContextValue
   modelProvider: SystemConfigModelProviderContextValue
   tools: SystemConfigToolsContextValue
+  browser: SystemConfigBrowserContextValue
+  advancedRuntime: SystemConfigAdvancedRuntimeContextValue
 }

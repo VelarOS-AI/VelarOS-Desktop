@@ -4,40 +4,74 @@
   @apply flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-card;
 }
 
-.toolbar {
-  @apply flex h-10 shrink-0 items-center justify-end gap-2 border-b px-3;
-  border-color: color-mix(in srgb, var(--border) 72%, transparent);
-}
-
-.toolbar:empty {
-  display: none;
-}
-
-.toolbarButton {
-  @apply shrink-0;
-}
-
-.toolbarIcon {
-  width: var(--ui-font-heading);
-  height: var(--ui-font-heading);
-}
-
 .content {
-  @apply flex min-h-0 min-w-0 flex-1 overflow-hidden;
+  @apply relative flex min-h-0 min-w-0 flex-1 overflow-hidden;
 }
 
 .stagePane {
-  @apply flex min-h-0 min-w-0 flex-1 overflow-hidden border-r;
+  @apply flex min-h-0 min-w-0 flex-1 overflow-hidden;
   border-color: color-mix(in srgb, var(--border) 72%, transparent);
+}
+
+.content[data-workspace-stage-open="false"] .stagePane,
+.content[data-workspace-stage-open="false"] .workspaceStageSplitter {
+  @apply hidden;
+}
+
+.content[data-workspace-stage-open="false"] .chatRail,
+.content[data-workspace-stage-expanded="true"] .stagePane {
+  flex: 1 1 auto;
+}
+
+.content[data-workspace-stage-expanded="true"] .chatRail,
+.content[data-workspace-stage-expanded="true"] .workspaceStageSplitter {
+  @apply hidden;
 }
 
 .chatRail {
   @apply flex min-h-0 min-w-0 overflow-hidden;
-  flex: 0 0 clamp(22rem, 38vw, 32rem);
+  flex: 0 0 var(--chat-workspace-rail-width, clamp(22rem, 38vw, 32rem));
 }
 
 .content[data-has-stage="false"] .chatRail {
   flex: 1 1 auto;
+}
+
+.workspaceStageControls {
+  display: contents;
+  -webkit-app-region: no-drag;
+}
+
+.workspaceStageControlButton {
+  @apply shrink-0;
+}
+
+.workspaceStageControlButton[data-active="true"] {
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+}
+
+.workspaceStageSplitter {
+  @apply absolute bottom-0 top-0 z-30 flex w-2 cursor-col-resize items-stretch justify-center;
+  left: var(--chat-workspace-rail-width, clamp(22rem, 38vw, 32rem));
+  transform: translateX(-50%);
+  -webkit-app-region: no-drag;
+}
+
+.workspaceStageSplitter::before {
+  @apply absolute bottom-0 left-1/2 top-0 w-px -translate-x-1/2;
+  content: "";
+  background: color-mix(in srgb, var(--border) 72%, transparent);
+}
+
+.workspaceStageSplitterBar {
+  @apply absolute bottom-0 left-1/2 top-0 w-px -translate-x-1/2 opacity-0 transition-[background,opacity,width];
+  background: rgba(var(--status-blue-rgb), 0.55);
+}
+
+.workspaceStageSplitter:hover .workspaceStageSplitterBar,
+.workspaceStageSplitter:active .workspaceStageSplitterBar {
+  @apply opacity-100;
 }
 
 .stageLoading {
@@ -58,21 +92,6 @@
   @apply flex min-h-0 min-w-0 flex-1 overflow-hidden;
 }
 
-.stageModeRail {
-  @apply flex w-10 shrink-0 flex-col items-center gap-1 border-r px-1 py-2;
-  border-color: color-mix(in srgb, var(--border) 72%, transparent);
-  background: color-mix(in srgb, var(--card) 92%, var(--muted));
-}
-
-.stageModeButton {
-  @apply shrink-0;
-}
-
-.stageModeButton[data-active="true"] {
-  color: var(--primary);
-  background: color-mix(in srgb, var(--primary) 10%, transparent);
-}
-
 @keyframes chat-workspace-stage-loading {
   from {
     background-position: 120% 0, 0 0;
@@ -89,11 +108,19 @@
   }
 
   .content[data-has-stage="true"] .stagePane {
-    @apply border-b border-r-0;
+    @apply border-t;
     flex: 0 0 min(48vh, 28rem);
+  }
+
+  .content[data-has-stage="true"] .workspaceStageSplitter {
+    @apply hidden;
   }
 
   .content[data-has-stage="true"] .chatRail {
     flex: 1 1 auto;
+  }
+
+  .content[data-workspace-stage-expanded="true"] .chatRail {
+    @apply hidden;
   }
 }

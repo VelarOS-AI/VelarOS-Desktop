@@ -9,7 +9,11 @@ import {
   OfficePromptFeatureIds,
 } from '@components/chat/composer/chatInputUtils'
 
-import { buildActivePluginOptions } from './useComposerPromptFeatures.pure'
+import {
+  applyPromptFeatureGroupSelection,
+  buildActivePluginOptions,
+  buildAvailablePluginOptions,
+} from './useComposerPromptFeatures.pure'
 
 interface UseComposerPromptFeaturesArgs {
   promptFeatures: ChatPromptFeatureId[]
@@ -19,6 +23,7 @@ interface UseComposerPromptFeaturesArgs {
 
 interface UseComposerPromptFeaturesResult {
   selectedPromptFeatures: ReadonlySet<ChatPromptFeatureId>
+  pluginOptions: ChatInputPromptFeatureGroupOption[]
   activePluginOptions: ChatInputPromptFeatureGroupOption[]
   hasOfficeFeatureSelected: boolean
   updatePromptFeature: (feature: ChatPromptFeatureId, enabled: boolean) => void
@@ -62,6 +67,7 @@ export function useComposerPromptFeatures({
     () => buildActivePluginOptions(selectedPromptFeatures),
     [selectedPromptFeatures]
   )
+  const pluginOptions = useMemo(() => buildAvailablePluginOptions(), [])
 
   const hasOfficeFeatureSelected = useMemo(
     () =>
@@ -114,31 +120,21 @@ export function useComposerPromptFeatures({
     (option: ChatInputPromptFeatureGroupOption, enabled: boolean): void => {
       if (!onPromptFeaturesChange) return
 
-      const nextFeatures = buildPromptFeatureSet(promptFeatures, lockedPromptFeatures)
-      const touchesOffice = option.featureIds.some((feature: ChatPromptFeatureId) =>
-        isOfficePromptFeature(feature),
+      onPromptFeaturesChange(
+        applyPromptFeatureGroupSelection({
+          promptFeatures,
+          lockedPromptFeatures,
+          option,
+          enabled,
+        })
       )
-
-      if (touchesOffice) {
-        nextFeatures.delete('office')
-      }
-
-      option.featureIds.forEach((feature: ChatPromptFeatureId) => {
-        if (enabled) {
-          nextFeatures.add(feature)
-        } else if (!lockedPromptFeatureSet.has(feature)) {
-          nextFeatures.delete(feature)
-        }
-      })
-
-      lockedPromptFeatureSet.forEach((lockedFeature) => nextFeatures.add(lockedFeature))
-      onPromptFeaturesChange(emitOrderedFeatures(nextFeatures))
     },
-    [lockedPromptFeatureSet, lockedPromptFeatures, onPromptFeaturesChange, promptFeatures]
+    [lockedPromptFeatures, onPromptFeaturesChange, promptFeatures]
   )
 
   return {
     selectedPromptFeatures,
+    pluginOptions,
     activePluginOptions,
     hasOfficeFeatureSelected,
     updatePromptFeature,

@@ -27,6 +27,7 @@ import type {
   ExecutionTaskExecutionAdvice,
   ExecutionTaskRecord,
 } from './execution'
+import type { RunProfileSelectionId } from './runProfile'
 import type { MemorySaveCardBlock, SessionLineageContext } from './storage'
 import type {
   AgentProviderAdapterConfig,
@@ -202,6 +203,7 @@ export interface ChatSendRequest {
   space?: WorkspaceSpaceKind
   browserControlMode?: BrowserControlMode
   orchestratorMode?: CodingOrchestratorMode
+  runProfile?: RunProfileSelectionId
   selectedSkillIds?: string[]
   toolSurfaceProfile?: ToolSurfaceProfileId
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
@@ -866,6 +868,8 @@ export interface ChatSessionStateSaveSnapshot {
 export interface ChatSaveSessionStateRequest {
   sessionId: string
   snapshot?: LooseOptional<ChatSessionStateSaveSnapshot>
+  /** Renderer 当前 active session；用于下次启动恢复关闭前所在会话。 */
+  activeSessionId?: LooseOptional<string>
   /** @deprecated JSON-serialized StoredChatSession legacy fallback. */
   data?: LooseOptional<string>
 }

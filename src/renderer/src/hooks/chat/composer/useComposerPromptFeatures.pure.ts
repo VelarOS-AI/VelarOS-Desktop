@@ -4,7 +4,9 @@ import type { ChatInputPromptFeatureGroupOption } from '@components/chat/compose
 import {
   ChatPromptFeatureOptions,
   ChatPromptFeatureOrder,
+  isOfficePromptFeature,
   NonOfficePromptFeatureOptions,
+  OfficePromptFeatureIds,
   OfficePromptFeatureOptions,
 } from '@components/chat/composer/chatInputUtils'
 
@@ -25,6 +27,59 @@ function getPromptFeatureRank(option: ChatInputPromptFeatureGroupOption): number
   const validRanks = ranks.filter((rank) => rank >= 0)
 
   return !validRanks.isEmpty ? Math.min(...validRanks) : 999_999
+}
+
+function emitOrderedFeatures(nextFeatures: Set<ChatPromptFeatureId>): ChatPromptFeatureId[] {
+  return ChatPromptFeatureOrder.filter((candidate) => nextFeatures.has(candidate))
+}
+
+export function applyPromptFeatureGroupSelection(input: {
+  promptFeatures: readonly ChatPromptFeatureId[]
+  lockedPromptFeatures?: readonly ChatPromptFeatureId[]
+  option: ChatInputPromptFeatureGroupOption
+  enabled: boolean
+}): ChatPromptFeatureId[] {
+  const lockedPromptFeatures = input.lockedPromptFeatures ?? []
+  const lockedPromptFeatureSet = new Set<ChatPromptFeatureId>(lockedPromptFeatures)
+  const nextFeatures = new Set<ChatPromptFeatureId>(input.promptFeatures)
+  const togglesFullOffice = input.option.featureIds.includes('office')
+
+  if (togglesFullOffice) {
+    nextFeatures.delete('office')
+    OfficePromptFeatureIds.forEach((feature) => nextFeatures.delete(feature))
+
+    if (input.enabled) {
+      nextFeatures.add('office')
+    }
+  } else {
+    const touchesOffice = input.option.featureIds.some((feature) => isOfficePromptFeature(feature))
+
+    if (touchesOffice) {
+      nextFeatures.delete('office')
+    }
+
+    input.option.featureIds.forEach((feature) => {
+      if (input.enabled) {
+        nextFeatures.add(feature)
+      } else if (!lockedPromptFeatureSet.has(feature)) {
+        nextFeatures.delete(feature)
+      }
+    })
+  }
+
+  lockedPromptFeatureSet.forEach((lockedFeature) => nextFeatures.add(lockedFeature))
+  return emitOrderedFeatures(nextFeatures)
+}
+
+export function buildAvailablePluginOptions(): ChatInputPromptFeatureGroupOption[] {
+  const topLevelOptions = ChatPromptFeatureOptions.map((option) => ({
+    ...option,
+    featureIds: [option.id],
+  }))
+
+  return [...topLevelOptions, ...OfficePromptFeatureOptions.map(clonePromptFeatureOption)].sort(
+    (a, b) => getPromptFeatureRank(a) - getPromptFeatureRank(b)
+  )
 }
 
 export function buildActivePluginOptions(

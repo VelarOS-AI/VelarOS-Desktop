@@ -56,6 +56,7 @@ import type { CodingVerificationFailure } from '../reminders/types'
 import { defaultRuntimePromptFeaturePolicy, type RuntimePromptFeaturePolicy } from '../tools'
 
 import type { ToolAllocatorRequest } from './control-plane'
+import { SessionTelemetryCounters } from './SessionTelemetryCounters'
 
 type CodingSessionToolCategoryToolNames = Partial<Record<ToolCategoryId, readonly string[]>>
 
@@ -139,10 +140,7 @@ class CodingSessionTracker {
    * 淘汰从未被调用的冷工具——类似操作系统按访问频率/近度做页面置换。
    */
   private readonly toolUsageCounts = new Map<string, number>()
-  private toolReplaceCallCount = 0
-  private dedupeHitCount = 0
-  private invisibleToolCallCount = 0
-  private confirmCardCount = 0
+  private readonly telemetryCounters = new SessionTelemetryCounters()
   /**
    * 本轮模型「输入侧真正可用窗口」（`token`），由 `agent loop` 解析模型上下文窗口后写入
    * （见 `SoloLoop`/`QueryLoop` 的 `ContextOS budget governor` / `resolveContextWindowBudget`）。
@@ -584,7 +582,7 @@ class CodingSessionTracker {
     result: unknown
   ): void {
     if (toolName === 'tool_replace') {
-      this.toolReplaceCallCount += 1
+      this.telemetryCounters.recordToolReplaceCall()
     }
     this.toolCallDeduper.recordIdempotentToolCall(toolName, args)
     // 工作区编辑工具成功后，如果上次同工具同参数刚失败过，那条失败记忆已经无意义——
@@ -634,7 +632,7 @@ class CodingSessionTracker {
   }
 
   private recordDedupeHit(message: string): string {
-    this.dedupeHitCount += 1
+    this.telemetryCounters.recordDedupeHit()
     return message
   }
 
@@ -1221,11 +1219,11 @@ class CodingSessionTracker {
   }
 
   public recordInvisibleToolCall(_toolName: string): void {
-    this.invisibleToolCallCount += 1
+    this.telemetryCounters.recordInvisibleToolCall()
   }
 
   public recordConfirmationCard(): void {
-    this.confirmCardCount += 1
+    this.telemetryCounters.recordConfirmationCard()
   }
 
   public grantConfirmedRiskScope(scope: string, _reason?: string): string[] {
@@ -1247,10 +1245,10 @@ class CodingSessionTracker {
 
   public getToolLayerTelemetryMetrics(turnsPerCompletedTask?: number): ToolLayerTelemetryMetrics {
     return {
-      enableToolsPerSession: this.toolReplaceCallCount,
-      dedupeHitCount: this.dedupeHitCount,
-      invisibleToolCallCount: this.invisibleToolCallCount,
-      confirmCardsPerSession: this.confirmCardCount,
+      enableToolsPerSession: this.telemetryCounters.enableToolsPerSession,
+      dedupeHitCount: this.telemetryCounters.dedupeHitCount,
+      invisibleToolCallCount: this.telemetryCounters.invisibleToolCallCount,
+      confirmCardsPerSession: this.telemetryCounters.confirmCardsPerSession,
       toolsBlockCacheInvalidationRate: this.getToolsBlockCacheInvalidationRate(),
       turnsPerCompletedTask: isFiniteNumber(turnsPerCompletedTask)
         ? Math.max(0, Math.floor(turnsPerCompletedTask))

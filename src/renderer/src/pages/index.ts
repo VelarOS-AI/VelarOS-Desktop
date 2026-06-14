@@ -1,5 +1,4 @@
 export { default as ChatPage } from './ChatPage'
-export { default as DevWorkbenchPage } from './DevWorkbenchPage'
 export * from './LightEditorPage'
 export { default as MemoryPage } from './MemoryPage'
 export * from './registry/pageRegistry'

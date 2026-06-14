@@ -12,17 +12,47 @@
 import {
   type CSSProperties,
   lazy,
+  type PointerEvent as ReactPointerEvent,
   type ReactElement,
   type ReactNode,
   Suspense,
+  useCallback,
+  useEffect,
+  useRef,
   useState,
 } from 'react'
+import { createPortal } from 'react-dom'
+import { SidebarSimpleIcon, WrenchIcon } from '@phosphor-icons/react'
+
+import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 
 import { ChatWindow } from '@components/chat/ChatWindow'
+import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import type { ChatBrowserWorkspaceSurfaceModel } from '@hooks/chat/browser/useChatBrowserWorkspaceSurface'
 import type { useChatPageChromeState } from '@hooks/chat/browser/useChatPageChromeState'
 import { useMemoizedFn } from '@hooks/generic'
 import { computeChatBrowserWindowLayout } from '@/features/chat/surfaces/computeChatBrowserWindowLayout'
+
+import chatWindowStyles from '@/styles/components/chat/ChatWindow.module.css'
+import workspaceStageStyles from '@/styles/features/chat/ChatWorkspaceStageChrome.module.css'
+
+const ChatWorkspaceStageTopBarControlsId = 'chat-workspace-stage-topbar-controls'
+const DefaultBrowserSideChatWidth = 456
+const MinimumBrowserSideChatWidth = 352
+const MaximumBrowserSideChatWidth = 720
+const MinimumBrowserMainPaneWidth = 520
+
+function clampBrowserSideChatWidth(width: number, containerWidth = window.innerWidth): number {
+  const availableMaximumWidth =
+    containerWidth > 0
+      ? Math.max(
+          MinimumBrowserSideChatWidth,
+          Math.min(MaximumBrowserSideChatWidth, containerWidth - MinimumBrowserMainPaneWidth)
+        )
+      : MaximumBrowserSideChatWidth
+
+  return Math.max(MinimumBrowserSideChatWidth, Math.min(availableMaximumWidth, width))
+}
 
 const LazyBrowserHeaderControls = lazy(async () =>
   import('@components/chat/browser/chrome/BrowserHeaderControls').then((module) => ({
@@ -56,6 +86,7 @@ interface ChatBrowserStageSurfaceProps {
   browserSurface: ChatBrowserWorkspaceSurfaceModel
   chatPane: ReactNode
   chromeState: ChatPageChromeStateModel
+  debugOpen?: boolean
   debugPane?: ReactNode
   debugSidePaneExpanded?: boolean
   isWorkspaceMutating: boolean
@@ -63,6 +94,8 @@ interface ChatBrowserStageSurfaceProps {
   sessionId: string
   stageToolbarSlot?: ReactNode
   onDryRunRecipe?: (relativePath: string) => void
+  onDebugOpenChange?: (open: boolean) => void
+  onOpenBrowserHome?: () => void
   sidePaneOverride?: ReactNode
   sidePaneOverrideClassName?: string
   sidePaneOverrideStyle?: CSSProperties
@@ -72,6 +105,7 @@ export function ChatBrowserStageSurface({
   browserSurface,
   chatPane,
   chromeState,
+  debugOpen = false,
   debugPane,
   debugSidePaneExpanded = false,
   isWorkspaceMutating,
@@ -79,12 +113,23 @@ export function ChatBrowserStageSurface({
   sessionId,
   stageToolbarSlot,
   onDryRunRecipe,
+  onDebugOpenChange,
+  onOpenBrowserHome,
   sidePaneOverride,
   sidePaneOverrideClassName,
   sidePaneOverrideStyle,
 }: ChatBrowserStageSurfaceProps): ReactElement {
   const { isBrowserLayoutActive } = browserSurface
+  const { debugFeaturesEnabled } = useRendererPreferences()
+  const [topBarControlsHost, setTopBarControlsHost] = useState<Nullable<HTMLElement>>(null)
   const [artifactsPanelOpen, setArtifactsPanelOpen] = useState(false)
+  const [browserSideChatOpen, setBrowserSideChatOpen] = useState(true)
+  const [browserSideChatWidth, setBrowserSideChatWidth] = useState(DefaultBrowserSideChatWidth)
+  const browserSideChatWidthRef = useRef(browserSideChatWidth)
+  const handleOpenBrowserHome = useMemoizedFn(async (): Promise<void> => {
+    await browserSurface.openBrowserHome()
+    onOpenBrowserHome?.()
+  })
 
   const layout = computeChatBrowserWindowLayout({
     browserChatPopoutOpen: chromeState.browserChatPopoutOpen,
@@ -93,6 +138,78 @@ export function ChatBrowserStageSurface({
     isBrowserLayoutActive,
     showSessionTransition: chromeState.showSessionTransition,
   })
+  const showBrowserSidePane = layout.showBrowserSidePane && browserSideChatOpen
+  const hasInlineRightPane = !!debugPane || !!sidePaneOverride || showBrowserSidePane
+
+  useEffect(() => {
+    setTopBarControlsHost(document.getElementById(ChatWorkspaceStageTopBarControlsId))
+  }, [])
+
+  useEffect(() => {
+    browserSideChatWidthRef.current = browserSideChatWidth
+  }, [browserSideChatWidth])
+
+  const syncBrowserSideChatWidth = useCallback((): void => {
+    setBrowserSideChatWidth((currentWidth) => {
+      const nextWidth = clampBrowserSideChatWidth(currentWidth)
+      browserSideChatWidthRef.current = nextWidth
+      return nextWidth
+    })
+  }, [])
+
+  useEffect(() => {
+    syncBrowserSideChatWidth()
+
+    window.addEventListener('resize', syncBrowserSideChatWidth)
+    return () => {
+      window.removeEventListener('resize', syncBrowserSideChatWidth)
+    }
+  }, [isBrowserLayoutActive, syncBrowserSideChatWidth])
+
+  const handleBrowserSideChatResizePointerDown = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>): void => {
+      event.preventDefault()
+
+      const startX = event.clientX
+      const startWidth = browserSideChatWidthRef.current
+      const containerWidth = window.innerWidth
+      const previousCursor = document.body.style.cursor
+      const previousUserSelect = document.body.style.userSelect
+      document.body.style.cursor = 'col-resize'
+      document.body.style.userSelect = 'none'
+
+      const handlePointerMove = (moveEvent: PointerEvent): void => {
+        const nextWidth = clampBrowserSideChatWidth(
+          startWidth - (moveEvent.clientX - startX),
+          containerWidth
+        )
+        browserSideChatWidthRef.current = nextWidth
+        setBrowserSideChatWidth(nextWidth)
+      }
+
+      const handlePointerUp = (): void => {
+        document.body.style.cursor = previousCursor
+        document.body.style.userSelect = previousUserSelect
+        document.removeEventListener('pointermove', handlePointerMove)
+        document.removeEventListener('pointerup', handlePointerUp)
+        document.removeEventListener('pointercancel', handlePointerUp)
+      }
+
+      document.addEventListener('pointermove', handlePointerMove)
+      document.addEventListener('pointerup', handlePointerUp)
+      document.addEventListener('pointercancel', handlePointerUp)
+    },
+    []
+  )
+
+  const toggleBrowserSideChat = useCallback((): void => {
+    setBrowserSideChatOpen((current) => !current)
+  }, [])
+
+  const toggleDebugPane = useCallback((): void => {
+    onDebugOpenChange?.(!debugOpen)
+  }, [debugOpen, onDebugOpenChange])
+
   const browserHeaderControls = optionalWhenLazy(isBrowserLayoutActive, () => (
     <Suspense fallback={null}>
       <LazyBrowserHeaderControls
@@ -100,6 +217,7 @@ export function ChatBrowserStageSurface({
         browserSiteUrls={browserSurface.browserSiteUrls}
         isSwitchingBrowserSite={browserSurface.stage.isNavigating || isWorkspaceMutating}
         onSelectBrowserSite={browserSurface.selectBrowserSite}
+        onOpenBrowserHome={handleOpenBrowserHome}
         artifactsPanelOpen={artifactsPanelOpen}
         onToggleArtifactsPanel={() => setArtifactsPanelOpen((previous) => !previous)}
       />
@@ -117,7 +235,7 @@ export function ChatBrowserStageSurface({
       <ChatBrowserMainPane
         browserSurface={browserSurface}
         fallbackChatPane={chatPane}
-        fitViewportWidth={layout.showBrowserSidePane || artifactsPanelOpen}
+        fitViewportWidth={hasInlineRightPane || artifactsPanelOpen}
         stageToolbarSlot={browserStageToolbarSlot}
       />
       {isBrowserLayoutActive ? (
@@ -133,11 +251,20 @@ export function ChatBrowserStageSurface({
     </div>
   )
 
-  const browserSidePane = optionalWhenLazy(layout.showBrowserSidePane, () => (
+  const browserSidePane = optionalWhenLazy(showBrowserSidePane, () => (
     <Suspense fallback={null}>
+      <div
+        className={chatWindowStyles.browserSideChatResizeHandle}
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize browser linked chat"
+        onPointerDown={handleBrowserSideChatResizePointerDown}
+      >
+        <span className={chatWindowStyles.browserSideChatResizeHandleBar} />
+      </div>
       <LazyBrowserLinkedChatPane
         chatPane={chatPane}
-        isVisible={layout.showBrowserSidePane}
+        isVisible={showBrowserSidePane}
         onOpenPopout={chromeState.openBrowserChatPopout}
       />
     </Suspense>
@@ -148,8 +275,47 @@ export function ChatBrowserStageSurface({
     ? layout.sidePaneClassName
     : sidePaneOverride
       ? sidePaneOverrideClassName
-      : layout.sidePaneClassName
-  const sidePaneStyle = optionalWhenLazy(!debugPane, () => optionalWhen(sidePaneOverride, sidePaneOverrideStyle))
+      : browserSidePane
+        ? chatWindowStyles.browserResizableSidePane
+        : layout.sidePaneClassName
+  const sidePaneStyle = optionalWhenLazy(!debugPane, () =>
+    optionalWhen(sidePaneOverride, sidePaneOverrideStyle)
+  )
+  const resolvedSidePaneStyle =
+    !debugPane && !sidePaneOverride && browserSidePane
+      ? ({
+          '--browser-side-chat-width': `${browserSideChatWidth}px`,
+        } as CSSProperties)
+      : sidePaneStyle
+
+  const topBarControls = optionalWhenLazy(isBrowserLayoutActive, () => (
+    <div className={workspaceStageStyles.workspaceStageControls}>
+      <IconButton
+        variant="ghost"
+        size="icon-sm"
+        className={workspaceStageStyles.workspaceStageControlButton}
+        title={browserSideChatOpen ? 'Hide linked chat' : 'Show linked chat'}
+        label={browserSideChatOpen ? 'Hide linked chat' : 'Show linked chat'}
+        data-active={browserSideChatOpen ? 'true' : 'false'}
+        onClick={toggleBrowserSideChat}
+      >
+        <SidebarSimpleIcon size={18} />
+      </IconButton>
+      {debugFeaturesEnabled && onDebugOpenChange ? (
+        <IconButton
+          variant="ghost"
+          size="icon-sm"
+          className={workspaceStageStyles.workspaceStageControlButton}
+          title={debugOpen ? 'Hide debug panel' : 'Show debug panel'}
+          label={debugOpen ? 'Hide debug panel' : 'Show debug panel'}
+          data-active={debugOpen ? 'true' : 'false'}
+          onClick={toggleDebugPane}
+        >
+          <WrenchIcon size={18} weight="bold" />
+        </IconButton>
+      ) : null}
+    </div>
+  ))
 
   const browserChatPopout = optionalWhenLazy(layout.browserPopoutOpen, () => (
     <Suspense fallback={null}>
@@ -163,11 +329,14 @@ export function ChatBrowserStageSurface({
 
   return (
     <>
+      {topBarControlsHost && topBarControls
+        ? createPortal(topBarControls, topBarControlsHost)
+        : null}
       <ChatWindow
         mainPane={mainPane}
         sidePane={sidePane}
         sidePaneClassName={sidePaneClassName}
-        sidePaneStyle={sidePaneStyle}
+        sidePaneStyle={resolvedSidePaneStyle}
         overlay={
           <>
             <div className={layout.sessionTransitionOverlayClassName} aria-hidden="true" />
@@ -217,6 +386,7 @@ function ChatBrowserMainPane({
         presentationError={stage.presentationError}
         toolbarSlot={stageToolbarSlot}
         webviewPartition={browserSurface.webviewPartition}
+        onNavigateAddress={browserSurface.openBrowserLink}
         onReload={onReload}
         onPageZoom={stage.setPageZoom}
       />

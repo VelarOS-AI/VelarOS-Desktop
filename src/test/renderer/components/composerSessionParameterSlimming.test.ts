@@ -1,7 +1,7 @@
 /**
  * @test-meta
  * title: Composer session parameter slimming
- * summary: 渲染层 · 聊天输入框：验证旧会话级 autoMemory/workspaceSandbox/runProfile 控制不再外露。
+ * summary: 渲染层 · 聊天输入框：验证旧会话级 autoMemory/workspaceSandbox 控制不再外露。
  * area: renderer
  */
 import assert from 'node:assert/strict'
@@ -87,16 +87,17 @@ test('chat input and add-menu bridge do not expose deleted session parameter con
 
   assert.doesNotMatch(
     combinedSource,
-    /autoMemoryEnabled|onAutoMemoryEnabledChange|workspaceSandboxEnabled|onWorkspaceSandboxEnabledChange|runProfile|onRunProfileChange|browserControlMode|onBrowserControlModeChange/u
+    /autoMemoryEnabled|onAutoMemoryEnabledChange|workspaceSandboxEnabled|onWorkspaceSandboxEnabledChange|browserControlMode|onBrowserControlModeChange/u
   )
 })
 
-test('composer draft, queue, and submission payloads do not carry deleted session parameters', () => {
+test('composer draft, queue, and submission payloads do not carry deleted non-run-profile parameters', () => {
   const combinedSource = [paths.draftState, paths.queuedDrafts, paths.submission]
     .map((path) => readFileSync(path, 'utf8'))
     .join('\n')
 
-  assert.doesNotMatch(combinedSource, /workspaceSandboxEnabled|runProfile|browserControlMode/u)
+  assert.doesNotMatch(combinedSource, /workspaceSandboxEnabled|browserControlMode/u)
+  assert.match(combinedSource, /runProfile/u)
 })
 
 test('renderer runtime no longer stores setters for deleted session parameters', () => {
@@ -113,15 +114,20 @@ test('renderer runtime no longer stores setters for deleted session parameters',
 test('renderer send request no longer includes deleted session parameter fields', () => {
   const source = readFileSync(paths.sendMessage, 'utf8')
 
-  assert.doesNotMatch(source, /autoMemoryEnabled|workspaceSandboxEnabled|runProfile|toolSurfaceProfile|browserControlMode/u)
+  assert.doesNotMatch(source, /autoMemoryEnabled|workspaceSandboxEnabled|toolSurfaceProfile|browserControlMode/u)
+  assert.match(source, /runProfile/u)
 })
 
 test('renderer ChatSession no longer persists deleted session parameter fields', () => {
   const chatTypesSource = readFileSync(paths.chatTypes, 'utf8')
   const factorySource = readFileSync(paths.factories, 'utf8')
+  const chatSessionSource = chatTypesSource.match(
+    /export interface ChatSession \{(?<body>[\s\S]*?)\n\}/u
+  )?.groups?.body
 
+  assert.ok(chatSessionSource)
   assert.doesNotMatch(
-    chatTypesSource,
+    chatSessionSource,
     /autoMemoryEnabled: boolean|workspaceSandboxEnabled: boolean|runProfile: RunProfileSelectionId|runProfile\?: RunProfileSelectionId/u
   )
   assert.doesNotMatch(

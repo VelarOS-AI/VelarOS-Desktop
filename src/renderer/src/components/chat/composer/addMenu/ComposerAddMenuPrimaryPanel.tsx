@@ -2,11 +2,16 @@ import { type ComponentType, Fragment, type ReactElement, type ReactNode } from 
 import {
   ChatsCircleIcon,
   FileCodeIcon,
+  FlowArrowIcon,
+  ListChecksIcon,
   PaperclipIcon,
+  PuzzlePieceIcon,
+  TargetIcon,
 } from '@phosphor-icons/react'
 
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Text } from '@velaros/ui/primitives/display/Text'
+import { Switch } from '@velaros/ui/primitives/forms/Switch'
 
 import type { BusinessCascadingMenuRenderProps } from '@components/business/menu'
 import type { MessageKey } from '@/i18n'
@@ -20,6 +25,8 @@ import type {
   ComposerAddMenuAttachmentsProps,
   ComposerAddMenuFeaturesProps,
 } from './composerAddMenu.types'
+
+import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 
 export interface ComposerAddMenuPrimaryPanelProps {
   menu: BusinessCascadingMenuRenderProps
@@ -39,6 +46,17 @@ export function ComposerAddMenuPrimaryPanel({
   features: {
     showSkillsSubmenu,
     showQuickPromptsSubmenu,
+    showPluginsSubmenu,
+    canTogglePlanFeature,
+    planModeActive,
+    updatePlanMode,
+    canToggleGoalMode,
+    goalModeActive,
+    updateGoalMode,
+    canToggleOrchestratorMode,
+    canUseOrchestratorMode,
+    orchestratorModeActive,
+    updateOrchestratorMode,
   },
 }: ComposerAddMenuPrimaryPanelProps): ReactElement {
   function primaryPanelSlotNode(slot: ComposerPrimaryPanelSlotId): ReactNode {
@@ -71,6 +89,98 @@ export function ComposerAddMenuPrimaryPanel({
           >
             <PaperclipIcon size={14} />
             <Text className={menu.classes.itemLabel}>{t('chat.composerAddFiles')}</Text>
+          </Button>
+        ) : null
+      case 'plan':
+        return canTogglePlanFeature ? (
+          <Button
+            variant="ghost"
+            size="block"
+            {...menu.getLeafItemProps<HTMLButtonElement>({
+              className: menu.classes.item,
+            })}
+            aria-pressed={planModeActive}
+            data-active={planModeActive ? 'true' : 'false'}
+            onClick={() => updatePlanMode(!planModeActive)}
+            disabled={disabled}
+          >
+            <ListChecksIcon size={14} />
+            <Text className={menu.classes.itemLabel}>{t('chat.composerPlanMode')}</Text>
+            <Switch
+              size="xs"
+              checked={planModeActive}
+              disabled={disabled}
+              className={styles.composerMenuSwitch}
+              onClick={(event) => event.stopPropagation()}
+              onCheckedChange={updatePlanMode}
+            />
+          </Button>
+        ) : null
+      case 'goal':
+        return canToggleGoalMode ? (
+          <Button
+            variant="ghost"
+            size="block"
+            {...menu.getLeafItemProps<HTMLButtonElement>({
+              className: menu.classes.item,
+            })}
+            aria-pressed={goalModeActive}
+            data-active={goalModeActive ? 'true' : 'false'}
+            onClick={() => updateGoalMode(!goalModeActive)}
+            disabled={disabled}
+          >
+            <TargetIcon size={14} />
+            <Text className={menu.classes.itemLabel}>{t('chat.composerGoalMode')}</Text>
+            <Switch
+              size="xs"
+              checked={goalModeActive}
+              disabled={disabled}
+              className={styles.composerMenuSwitch}
+              onClick={(event) => event.stopPropagation()}
+              onCheckedChange={updateGoalMode}
+            />
+          </Button>
+        ) : null
+      case 'orchestrator': {
+        const orchestratorDisabled = disabled || !canUseOrchestratorMode
+        return canToggleOrchestratorMode ? (
+          <Button
+            variant="ghost"
+            size="block"
+            {...menu.getLeafItemProps<HTMLButtonElement>({
+              className: menu.classes.item,
+            })}
+            aria-pressed={orchestratorModeActive}
+            data-active={orchestratorModeActive ? 'true' : 'false'}
+            onClick={() => updateOrchestratorMode(!orchestratorModeActive)}
+            disabled={orchestratorDisabled}
+          >
+            <FlowArrowIcon size={14} />
+            <Text className={menu.classes.itemLabel}>{t('chat.composerOrchestratorMode')}</Text>
+            <Switch
+              size="xs"
+              checked={orchestratorModeActive}
+              disabled={orchestratorDisabled}
+              className={styles.composerMenuSwitch}
+              onClick={(event) => event.stopPropagation()}
+              onCheckedChange={updateOrchestratorMode}
+            />
+          </Button>
+        ) : null
+      }
+      case 'plugins':
+        return showPluginsSubmenu ? (
+          <Button
+            variant="ghost"
+            size="block"
+            {...menu.getSubmenuTriggerProps<HTMLButtonElement>('plugins', {
+              className: menu.classes.item,
+            })}
+            disabled={disabled}
+          >
+            <PuzzlePieceIcon size={14} />
+            <Text className={menu.classes.itemLabel}>{t('chat.composerPlugins')}</Text>
+            <SubmenuDisclosureIcon size={12} className={menu.classes.disclosure} />
           </Button>
         ) : null
       case 'skills':

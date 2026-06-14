@@ -445,7 +445,9 @@ class ChatService {
     const write = (async () => {
       const input = payload.snapshot ?? payload.data
       if (!input) return
-      await this.sessionStateStore.saveSession(payload.sessionId, input)
+      await this.sessionStateStore.saveSession(payload.sessionId, input, {
+        activeSessionId: payload.activeSessionId,
+      })
     })()
     return this.trackPendingWrite(write)
   }
@@ -455,7 +457,9 @@ class ChatService {
     try {
       const input = payload.snapshot ?? payload.data
       if (!input) return
-      this.sessionStateStore.saveSessionSync(payload.sessionId, input)
+      this.sessionStateStore.saveSessionSync(payload.sessionId, input, {
+        activeSessionId: payload.activeSessionId,
+      })
     } catch (error) {
       this.log.error('session state sync write failed', { error, sessionId: payload.sessionId })
     }

@@ -23,6 +23,14 @@ const ComposerAddMenuPrimaryPanelPath = resolve(
   TestDir,
   '../../../renderer/src/components/chat/composer/addMenu/ComposerAddMenuPrimaryPanel.tsx'
 )
+const ComposerAddMenuSubmenuSectionsPath = resolve(
+  TestDir,
+  '../../../renderer/src/components/chat/composer/addMenu/ComposerAddMenuSubmenuSections.tsx'
+)
+const ChatInputStylesPath = resolve(
+  TestDir,
+  '../../../renderer/src/styles/components/chat/composer/ChatInput.module.css'
+)
 const WorkspaceSessionControlViewModelPath = resolve(
   TestDir,
   '../../../renderer/src/hooks/workspace/useWorkspaceSessionControlViewModel.ts'
@@ -30,6 +38,10 @@ const WorkspaceSessionControlViewModelPath = resolve(
 const WorkspaceSessionFlyoutPath = resolve(
   TestDir,
   '../../../renderer/src/components/business/workspace/WorkspaceSessionFlyout.tsx'
+)
+const EmptyStatePath = resolve(
+  TestDir,
+  '../../../renderer/src/components/chat/panes/EmptyState.tsx'
 )
 
 function readComposerAddMenuPrimaryPanelSource(): string {
@@ -40,6 +52,15 @@ function readRendererSource(path: string): string {
   return readFileSync(path, 'utf8')
 }
 
+function readCssRule(styles: string, selector: string): string {
+  const escapedSelector = selector.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
+  const match = styles.match(new RegExp(`${escapedSelector}\\s*\\{(?<body>[^}]*)\\}`, 'u'))
+
+  assert.ok(match?.groups?.body, `expected ${selector} rule to exist`)
+
+  return match.groups.body
+}
+
 const ComposerAddMenuHiddenCapabilityHints = [
   'chat.composerGoalModeHint',
   'chat.composerPlanModeHint',
@@ -47,7 +68,7 @@ const ComposerAddMenuHiddenCapabilityHints = [
   'chat.composerTestsHint',
 ] as const satisfies MessageKey[]
 
-test('composer add menu primary panel is reduced to quick prompts, attachments, and skills', async () => {
+test('composer add menu primary panel includes plan, goal, orchestration, plugins, and skills', async () => {
   const { COMPOSER_PRIMARY_PANEL_SLOT_ORDER } = await import(
     '../../../renderer/src/components/chat/composer/composerPrimaryPanelOrder'
   )
@@ -56,16 +77,76 @@ test('composer add menu primary panel is reduced to quick prompts, attachments, 
   assert.deepEqual(COMPOSER_PRIMARY_PANEL_SLOT_ORDER, [
     'quick-prompts',
     'attachments',
+    'plan',
+    'goal',
+    'orchestrator',
+    'plugins',
     'skills',
   ])
   assert.match(source, /case 'quick-prompts':/u)
   assert.match(source, /case 'attachments':/u)
+  assert.match(source, /case 'plan':/u)
+  assert.match(source, /case 'goal':/u)
+  assert.match(source, /case 'orchestrator':/u)
+  assert.match(source, /case 'plugins':/u)
   assert.match(source, /case 'skills':/u)
-  assert.doesNotMatch(source, /case 'goal-mode':/u)
-  assert.doesNotMatch(source, /case 'plan':/u)
   assert.doesNotMatch(source, /case 'experimental':/u)
-  assert.doesNotMatch(source, /case 'plugins':/u)
   assert.doesNotMatch(source, /case 'tests':/u)
+})
+
+test('composer plan and goal rows expose right-side switches', () => {
+  const source = readComposerAddMenuPrimaryPanelSource()
+
+  assert.match(source, /import \{ Switch \} from '@velaros\/ui\/primitives\/forms\/Switch'/u)
+  assert.match(source, /checked=\{planModeActive\}/u)
+  assert.match(source, /checked=\{goalModeActive\}/u)
+  assert.match(source, /checked=\{orchestratorModeActive\}/u)
+  assert.match(source, /className=\{styles\.composerMenuSwitch\}/u)
+  assert.match(source, /onCheckedChange=\{updatePlanMode\}/u)
+  assert.match(source, /onCheckedChange=\{updateGoalMode\}/u)
+  assert.match(source, /onCheckedChange=\{updateOrchestratorMode\}/u)
+})
+
+test('composer plugin submenu keeps the legacy three-column plugin layout', () => {
+  const source = readRendererSource(ComposerAddMenuSubmenuSectionsPath)
+  const styles = readRendererSource(ChatInputStylesPath)
+  const pluginMenuBlocks = [...styles.matchAll(/\.composerPluginMenu\s*\{(?<body>[\s\S]*?)\n\}/gu)]
+    .map((match) => match.groups?.body ?? '')
+    .filter(Boolean)
+
+  assert.match(source, /data-plugin-layout="three-column"/u)
+  assert.match(source, /styles\.composerPluginMenu/u)
+  assert.match(source, /menu\.classes\.allowOverflowPanel/u)
+  assert.match(source, /activePluginDetailId === 'office'/u)
+  assert.match(source, /onPointerMove=\{handlePluginPanelPointerMove\}/u)
+  assert.doesNotMatch(source, /onPointerLeave=\{\(\) => setActivePluginDetailId\(null\)\}/u)
+  assert.match(source, /<BusinessCascadingSubmenuSection[\s\S]*placementLevel=\{2\}/u)
+  assert.match(source, /className=\{cn\(styles\.composerOfficeDetailMenu, menu\.classes\.nestedSubmenuPanel\)\}/u)
+  assert.match(source, /hideHeader/u)
+  assert.match(source, /submenuWidth="10rem"/u)
+  assert.match(source, /onPointerEnter=\{\(\) => setActivePluginDetailId\('office'\)\}/u)
+  assert.match(source, /data-plugin-detail-menu="true"/u)
+  assert.doesNotMatch(source, /<div\s+className=\{styles\.composerOfficeDetailMenu\}/u)
+  assert.match(source, /styles\.composerPluginItem/u)
+  assert.match(source, /<BusinessCascadingMenuItem[\s\S]*className=\{styles\.composerOfficeDetailItem\}/u)
+  assert.match(source, /styles\.composerOfficeDetailMenu/u)
+  assert.match(source, /styles\.composerOfficeDetailItem/u)
+  assert.doesNotMatch(source, /\{officeDetailOptions\.length \? \(/u)
+  assert.ok(pluginMenuBlocks.length > 0)
+  assert.match(styles, /\.composerPluginMenu[\s\S]*width: var\(--chat-input-menu-plugin-width\)/u)
+  for (const pluginMenuBlock of pluginMenuBlocks) {
+    assert.doesNotMatch(pluginMenuBlock, /position:\s*absolute/u)
+    assert.doesNotMatch(pluginMenuBlock, /left:\s*calc\(100%/u)
+    assert.doesNotMatch(pluginMenuBlock, /bottom:\s*0/u)
+    assert.doesNotMatch(pluginMenuBlock, /box-shadow:/u)
+  }
+  const officeDetailMenuRule = readCssRule(styles, '.composerOfficeDetailMenu')
+  assert.doesNotMatch(officeDetailMenuRule, /position:\s*absolute/u)
+  assert.doesNotMatch(officeDetailMenuRule, /left:\s*calc\(100%/u)
+  assert.doesNotMatch(officeDetailMenuRule, /bottom:\s*0/u)
+  const officeDetailBridgeRule = readCssRule(styles, '.composerOfficeDetailMenu::before')
+  assert.match(officeDetailBridgeRule, /left:\s*calc\(-1 \* var\(--cascading-menu-flyout-gap\)\)/u)
+  assert.match(officeDetailBridgeRule, /width:\s*var\(--cascading-menu-flyout-gap\)/u)
 })
 
 test('removed composer add menu capability hints still resolve in supported locales', () => {
@@ -113,9 +194,11 @@ test('workspace source copy names the hidden root as the system workspace', () =
 test('workspace session control presents the system workspace instead of an empty state by default', () => {
   const viewModelSource = readRendererSource(WorkspaceSessionControlViewModelPath)
   const flyoutSource = readRendererSource(WorkspaceSessionFlyoutPath)
+  const emptyStateSource = readRendererSource(EmptyStatePath)
 
   assert.match(viewModelSource, /t\('workspace\.systemRoot'\)/u)
   assert.match(flyoutSource, /systemRoot/u)
+  assert.match(emptyStateSource, /mode=\{workspaceControl\?\.mode \?\? 'default'\}/u)
   assert.doesNotMatch(
     flyoutSource,
     /const shouldShowEmptyState = !hasProjectRoots && !hasBrowserSiteUrls/u

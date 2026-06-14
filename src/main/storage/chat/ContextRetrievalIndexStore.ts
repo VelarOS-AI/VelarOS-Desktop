@@ -388,7 +388,7 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
   private async readSourceFingerprint(
     sessionId: string
   ): Promise<ChatContextRetrievalIndexSourceFingerprint> {
-    const sessionDir = storagePathService.getSessionWorkspaceDir(sessionId)
+    const sessionDir = storagePathService.getSessionWorkspacePath(sessionId)
     const pending = this.sourceFingerprintReads.get(sessionDir)
     if (pending) return pending
 
@@ -454,7 +454,7 @@ class ChatContextRetrievalIndexFileStore implements ChatContextRetrievalIndexSto
 
   private getIndexFilePath(sessionId: string): string {
     return join(
-      storagePathService.getSessionWorkspaceDir(sessionId),
+      storagePathService.getSessionWorkspacePath(sessionId),
       WorkspaceInternalEntryNames.CHAT_RETRIEVAL_INDEX
     )
   }

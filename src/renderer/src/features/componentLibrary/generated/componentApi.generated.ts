@@ -2309,11 +2309,6 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "defaultValue": "'intro'"
     },
     {
-      "name": "VelarSailMark.showWaves",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "boolean"
-    },
-    {
       "name": "VelarSailMark.showWindLines",
       "description": "Auto-generated from TypeScript props.",
       "type": "boolean",
@@ -2324,6 +2319,12 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "description": "Auto-generated from TypeScript props.",
       "type": "VelarSailMarkSize",
       "defaultValue": "'large'"
+    },
+    {
+      "name": "VelarSailMark.windLineMotion",
+      "description": "Auto-generated from TypeScript props.",
+      "type": "VelarSailMarkWindLineMotion",
+      "defaultValue": "'animated'"
     }
   ],
 }

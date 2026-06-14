@@ -1,5 +1,5 @@
-import { existsSync, rmSync } from 'node:fs'
-import { readFile, rm } from 'node:fs/promises'
+import { existsSync, rmdirSync, rmSync } from 'node:fs'
+import { readFile, rm,rmdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { AppError } from '@velaros/core/error'
@@ -298,11 +298,13 @@ class ActiveContextStore {
   /** 删除 session 时清理活动上下文文件。 */
   public async deleteSession(sessionId: string): Promise<void> {
     await rm(this.getFilePath(sessionId), { force: true })
+    await this.removeSessionWorkspaceIfEmpty(sessionId)
   }
 
   /** 同步删除指定会话的活动上下文持久化文件，供关闭流程使用。 */
   public deleteSessionSync(sessionId: string): void {
     rmSync(this.getFilePath(sessionId), { force: true })
+    this.removeSessionWorkspaceIfEmptySync(sessionId)
   }
 
   /** 从磁盘读取并 normalize 全部 artifact；文件缺失或损坏返回 []。 */
@@ -339,6 +341,7 @@ class ActiveContextStore {
 
     if (normalizedArtifacts.isEmpty) {
       await rm(filePath, { force: true })
+      await this.removeSessionWorkspaceIfEmpty(sessionId)
       return
     }
 
@@ -358,6 +361,7 @@ class ActiveContextStore {
 
     if (normalizedArtifacts.isEmpty) {
       rmSync(filePath, { force: true })
+      this.removeSessionWorkspaceIfEmptySync(sessionId)
       return
     }
 
@@ -803,9 +807,21 @@ class ActiveContextStore {
   /** 隐藏系统工作区下 active-context 文件绝对路径。 */
   private getFilePath(sessionId: string): string {
     return join(
-      storagePathService.getSessionWorkspaceDir(sessionId.trim()),
+      storagePathService.getSessionWorkspacePath(sessionId.trim()),
       activeContextStoreFile.fileName
     )
+  }
+
+  private async removeSessionWorkspaceIfEmpty(sessionId: string): Promise<void> {
+    await rmdir(storagePathService.getSessionWorkspacePath(sessionId.trim())).catch(() => undefined)
+  }
+
+  private removeSessionWorkspaceIfEmptySync(sessionId: string): void {
+    try {
+      rmdirSync(storagePathService.getSessionWorkspacePath(sessionId.trim()))
+    } catch {
+      // arch-guard:silent-catch-ok 非空或已删除的 session workspace 仍可能由其他 store 持有。
+    }
   }
 
   /** kind 枚举白名单校验。 */

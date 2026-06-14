@@ -87,6 +87,9 @@ export function WorkspaceSessionControl({
   showAddButton = true,
   mode = 'default',
   readOnly = false,
+  browserStartPageActive = false,
+  onCloseBrowserStartPage,
+  onOpenBrowserStartPage,
 }: WorkspaceSessionControlProps): ReactElement {
   const {
     t,
@@ -104,6 +107,18 @@ export function WorkspaceSessionControl({
     mode,
     readOnly,
   })
+  const displayedWorkspace = browserStartPageActive
+    ? {
+        ...flyoutWorkspace,
+        activeRootEntry: null,
+        activeRootLabel: t('workspace.browserSite'),
+        isBrowserStartPageActive: true,
+        isSystemWorkspaceActive: false,
+      }
+    : {
+        ...flyoutWorkspace,
+        isBrowserStartPageActive: false,
+      }
 
   if (shouldRenderAddOnly) return (
       <div className={styles.root}>
@@ -123,18 +138,24 @@ export function WorkspaceSessionControl({
         <WorkspaceSessionFlyout
           readOnly={readOnly}
           variant={variant}
-          workspace={flyoutWorkspace}
+          workspace={displayedWorkspace}
           onSelectRoot={(path) => {
             if (readOnly) return
 
+            onCloseBrowserStartPage?.()
             void selectWorkspaceRootAndLeaveBrowserSite(path).catch(() => undefined)
           }}
           onSelectBrowserSite={(url) => {
             if (readOnly) return
             void enterBrowserSite(url)
           }}
+          onSelectBrowserStartPage={() => {
+            if (readOnly) return
+            onOpenBrowserStartPage?.()
+          }}
           onSelectSystemWorkspace={() => {
             if (readOnly) return
+            onCloseBrowserStartPage?.()
             void setSystemWorkspaceActive()
           }}
         />

@@ -10,6 +10,7 @@ import { areBrowserSiteUrlsEquivalent } from '@utils/browser/browserAddress.util
 export type ChatSpaceSwitcherMenuActionKind =
   | 'system'
   | 'project-root'
+  | 'browser-start'
   | 'browser-site'
   | 'add-project'
 
@@ -58,6 +59,7 @@ interface ResolveChatSpaceSwitcherItemsInput {
     | 'activeBrowserSiteContext'
     | 'activeRootEntry'
     | 'browserSiteUrls'
+    | 'isBrowserStartPageActive'
     | 'isMutating'
     | 'isSystemWorkspaceActive'
     | 'workspaceRoots'
@@ -125,11 +127,15 @@ export function resolveChatSpaceSwitcherItems({
   workspace,
 }: ResolveChatSpaceSwitcherItemsInput): ChatSpaceSwitcherItem[] {
   const activeBrowserUrl = toNullable(workspace.activeBrowserSiteContext?.url)
+  const isBrowserStartPageActive = !!workspace.isBrowserStartPageActive && !activeBrowserUrl
+  const isBrowserWorkspaceActive = !!activeBrowserUrl || isBrowserStartPageActive
   const currentProjectRef = normalizeProjectRef(currentSession?.projectRef)
   const boundProjectRoot = currentProjectRef
     ? toNullable(workspace.workspaceRoots.find((root) => root.path === currentProjectRef))
     : null
-  const activeProjectRoot = !activeBrowserUrl ? (boundProjectRoot ?? workspace.activeRootEntry) : null
+  const activeProjectRoot = !isBrowserWorkspaceActive
+    ? (boundProjectRoot ?? workspace.activeRootEntry)
+    : null
   const projectRoot =
     activeProjectRoot ??
     boundProjectRoot ??
@@ -147,8 +153,8 @@ export function resolveChatSpaceSwitcherItems({
       space: WorkspaceSpaceKind.System,
       label: t('workspace.systemRoot'),
       detail: t('workspace.systemRoot'),
-      active: workspace.isSystemWorkspaceActive,
-      disabled: workspace.isMutating || workspace.isSystemWorkspaceActive,
+      active: workspace.isSystemWorkspaceActive && !isBrowserWorkspaceActive,
+      disabled: workspace.isMutating || (workspace.isSystemWorkspaceActive && !isBrowserWorkspaceActive),
     },
     {
       space: WorkspaceSpaceKind.Project,
@@ -162,9 +168,9 @@ export function resolveChatSpaceSwitcherItems({
       space: WorkspaceSpaceKind.Browser,
       label: browserLabel,
       detail: t('workspace.browserSite'),
-      active: !!activeBrowserUrl,
-      disabled: workspace.isMutating || !browserUrl || !!activeBrowserUrl,
-      ...(browserUrl ? { targetUrl: browserUrl } : {}),
+      active: isBrowserWorkspaceActive,
+      disabled: workspace.isMutating || isBrowserWorkspaceActive,
+      targetUrl: toOptional(browserUrl),
     },
   ]
 }
@@ -176,6 +182,8 @@ export function resolveChatSpaceSwitcherMenuActions({
   workspace,
 }: ResolveChatSpaceSwitcherItemsInput): ChatSpaceSwitcherMenuAction[] {
   const activeBrowserUrl = toNullable(workspace.activeBrowserSiteContext?.url)
+  const isBrowserStartPageActive = !!workspace.isBrowserStartPageActive && !activeBrowserUrl
+  const isBrowserWorkspaceActive = !!activeBrowserUrl || isBrowserStartPageActive
   const currentProjectRef = normalizeProjectRef(currentSession?.projectRef)
   const projectRoots = workspace.workspaceRoots.filter((root) => root.source === 'project')
   const actions: ChatSpaceSwitcherMenuAction[] = [
@@ -184,8 +192,8 @@ export function resolveChatSpaceSwitcherMenuActions({
       space: WorkspaceSpaceKind.System,
       label: t('workspace.systemRoot'),
       detail: t('workspace.systemRoot'),
-      active: workspace.isSystemWorkspaceActive,
-      disabled: workspace.isMutating || workspace.isSystemWorkspaceActive,
+      active: workspace.isSystemWorkspaceActive && !isBrowserWorkspaceActive,
+      disabled: workspace.isMutating || (workspace.isSystemWorkspaceActive && !isBrowserWorkspaceActive),
     },
   ]
 
@@ -207,6 +215,17 @@ export function resolveChatSpaceSwitcherMenuActions({
       }),
     })
   })
+
+  if (workspace.browserSiteUrls.isEmpty) {
+    actions.push({
+      kind: 'browser-start',
+      space: WorkspaceSpaceKind.Browser,
+      label: t('workspace.browserSite'),
+      detail: t('workspace.browserSite'),
+      active: isBrowserStartPageActive,
+      disabled: workspace.isMutating || isBrowserStartPageActive,
+    })
+  }
 
   workspace.browserSiteUrls.forEach((url) => {
     const active = areBrowserSiteUrlsEquivalent(activeBrowserUrl, url)

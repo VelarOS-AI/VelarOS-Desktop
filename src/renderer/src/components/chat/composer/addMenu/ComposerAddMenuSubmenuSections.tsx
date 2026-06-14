@@ -1,6 +1,7 @@
-import { ChatsCircleIcon, FileCodeIcon } from '@phosphor-icons/react'
-import type { ReactElement } from 'react'
+import { type PointerEvent, type ReactElement, useEffect, useState } from 'react'
+import { CaretRightIcon, ChatsCircleIcon, CheckIcon, FileCodeIcon } from '@phosphor-icons/react'
 
+import { cn } from '@velaros/ui/lib/cn'
 import { Text } from '@velaros/ui/primitives/display/Text'
 
 import {
@@ -10,9 +11,18 @@ import {
 } from '@components/business/menu'
 import type { MessageKey } from '@/i18n'
 
-import type { ComposerSubmenuId } from '../chatInputTypes'
+import type { ChatInputPromptFeatureGroupOption, ComposerSubmenuId } from '../chatInputTypes'
 
 import type { ComposerAddMenuFeaturesProps } from './composerAddMenu.types'
+
+import styles from '@/styles/components/chat/composer/ChatInput.module.css'
+
+function isOfficeDetailPluginOption(option: ChatInputPromptFeatureGroupOption): boolean {
+  return (
+    option.id !== 'office' &&
+    option.featureIds.some((featureId) => featureId.startsWith('office-'))
+  )
+}
 
 export interface ComposerAddMenuSubmenuSectionsProps {
   menu: BusinessCascadingMenuRenderProps
@@ -30,13 +40,42 @@ export function ComposerAddMenuSubmenuSections({
   features: {
     showSkillsSubmenu,
     showQuickPromptsSubmenu,
+    showPluginsSubmenu,
     availableSkills,
     quickPrompts,
+    pluginOptions,
+    selectedPromptFeatures,
+    updatePromptFeatureGroup,
     selectedSkillIdSet,
     updateSelectedSkill,
     handleSelectQuickPrompt,
   },
 }: ComposerAddMenuSubmenuSectionsProps): ReactElement {
+  const [activePluginDetailId, setActivePluginDetailId] = useState<Nullable<string>>(null)
+  const topLevelPluginOptions = pluginOptions.filter(
+    (option) => option.id === 'office' || !isOfficeDetailPluginOption(option)
+  )
+  const officeDetailOptions = pluginOptions.filter(isOfficeDetailPluginOption)
+  const showOfficeDetailMenu = activePluginDetailId === 'office' && !officeDetailOptions.isEmpty
+
+  useEffect(() => {
+    if (activeSubmenuId !== 'plugins') setActivePluginDetailId(null)
+  }, [activeSubmenuId])
+
+  function isPluginOptionSelected(option: ChatInputPromptFeatureGroupOption): boolean {
+    return option.featureIds.every((featureId) => selectedPromptFeatures.has(featureId))
+  }
+
+  function handlePluginPanelPointerMove(event: PointerEvent<HTMLDivElement>): void {
+    const target = event.target
+    if (!(target instanceof Element)) return
+    if (target.closest('[data-plugin-detail-menu="true"]')) return
+
+    const pluginItem = target.closest('[data-plugin-item="true"]') as Nullable<HTMLElement>
+    const pluginId = pluginItem?.dataset.pluginId
+    setActivePluginDetailId(pluginId === 'office' ? 'office' : null)
+  }
+
   return (
     <>
       {showQuickPromptsSubmenu && activeSubmenuId === 'quick-prompts' && (
@@ -59,6 +98,93 @@ export function ComposerAddMenuSubmenuSections({
               <Text className={menu.classes.itemLabel}>{option.title}</Text>
             </BusinessCascadingMenuItem>
           ))}
+        </BusinessCascadingSubmenuSection>
+      )}
+
+      {showPluginsSubmenu && activeSubmenuId === 'plugins' && (
+        <BusinessCascadingSubmenuSection
+          menu={menu}
+          className={cn(styles.composerPluginMenu, menu.classes.allowOverflowPanel)}
+          data-plugin-layout="three-column"
+          onPointerMove={handlePluginPanelPointerMove}
+          submenuWidth="var(--chat-input-menu-plugin-width)"
+          header={t('chat.composerPluginCount', { count: topLevelPluginOptions.length })}
+        >
+          {topLevelPluginOptions.map((option) => {
+            const selected = isPluginOptionSelected(option)
+            const Icon = option.icon
+
+            return (
+              <button
+                type="button"
+                key={option.id}
+                className={styles.composerPluginItem}
+                data-plugin-id={option.id}
+                data-plugin-item="true"
+                data-selected={optionalWhen(selected, 'true')}
+                aria-pressed={selected}
+                title={t(option.labelKey)}
+                onClick={() => updatePromptFeatureGroup(option, !selected)}
+                disabled={disabled}
+              >
+                <span className={styles.composerPluginIcon}>
+                  <Icon size={13} weight="fill" />
+                </span>
+                <span>{t(option.labelKey)}</span>
+                {selected ? (
+                  <CheckIcon size={11} weight="bold" className={styles.composerPluginCheck} />
+                ) : null}
+                {option.id === 'office' && !officeDetailOptions.isEmpty ? (
+                  <CaretRightIcon size={11} className={styles.composerPluginDisclosure} />
+                ) : null}
+              </button>
+            )
+          })}
+          {showOfficeDetailMenu ? (
+            <BusinessCascadingSubmenuSection
+              menu={menu}
+              className={cn(styles.composerOfficeDetailMenu, menu.classes.nestedSubmenuPanel)}
+              data-plugin-detail-menu="true"
+              hideHeader
+              onPointerEnter={() => setActivePluginDetailId('office')}
+              placementLevel={2}
+              submenuWidth="10rem"
+            >
+              {officeDetailOptions.map((option) => {
+                const selected = isPluginOptionSelected(option)
+                const Icon = option.icon
+
+                return (
+                  <BusinessCascadingMenuItem
+                    menu={menu}
+                    key={option.id}
+                    className={styles.composerOfficeDetailItem}
+                    data-plugin-id={option.id}
+                    data-plugin-detail-item="true"
+                    selected={selected}
+                    selectedIndicator={
+                      <CheckIcon
+                        size={11}
+                        weight="bold"
+                        className={styles.composerOfficeDetailCheck}
+                      />
+                    }
+                    aria-pressed={selected}
+                    title={t(option.labelKey)}
+                    onClick={() => updatePromptFeatureGroup(option, !selected)}
+                    disabled={disabled}
+                  >
+                    <span className={styles.composerOfficeDetailIcon}>
+                      <Icon size={13} weight="fill" />
+                    </span>
+                    <Text className={cn(menu.classes.itemLabel, styles.composerOfficeDetailLabel)}>
+                      {t(option.labelKey)}
+                    </Text>
+                  </BusinessCascadingMenuItem>
+                )
+              })}
+            </BusinessCascadingSubmenuSection>
+          ) : null}
         </BusinessCascadingSubmenuSection>
       )}
 

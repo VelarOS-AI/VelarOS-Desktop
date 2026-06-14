@@ -45,6 +45,10 @@ function fixSortKey(violation: Violation): number {
   return line * 1_000_000 + column
 }
 
+function fixPassOffsetKey(violation: Violation): string {
+  return `${violation.fixPhase ?? DEFAULT_FIX_PHASE}:${fixSortKey(violation)}`
+}
+
 /** 未声明 {@link Violation.fixPhase} 的修复：排在所有显式阶段之后。 */
 const DEFAULT_FIX_PHASE = 1000
 
@@ -67,11 +71,17 @@ function collectCurrentFixPass(violations: readonly Violation[]): Violation[] {
   const result: Violation[] = []
   for (const list of grouped.values()) {
     const minPhase = Math.min(...list.map((violation) => violation.fixPhase ?? DEFAULT_FIX_PHASE))
-    result.push(
-      ...list
-        .filter((violation) => (violation.fixPhase ?? DEFAULT_FIX_PHASE) === minPhase)
-        .sort((a, b) => fixSortKey(b) - fixSortKey(a))
-    )
+    const seenOffsets = new Set<string>()
+    const currentPhaseViolations = list
+      .filter((violation) => (violation.fixPhase ?? DEFAULT_FIX_PHASE) === minPhase)
+      .sort((a, b) => fixSortKey(b) - fixSortKey(a))
+    for (const violation of currentPhaseViolations) {
+      const offsetKey = fixPassOffsetKey(violation)
+      if (seenOffsets.has(offsetKey)) continue
+
+      seenOffsets.add(offsetKey)
+      result.push(violation)
+    }
   }
   return result
 }

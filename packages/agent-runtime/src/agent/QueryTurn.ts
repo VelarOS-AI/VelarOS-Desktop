@@ -25,9 +25,6 @@ import {
 import { ToolExecutor, type ToolExecutorEvents } from '../tools'
 
 import {
-  buildToolPayloadRefsForProviderMessages,
-  collectProviderRequestHistoryToolNames,
-  type CompiledProviderRequest,
   compileProviderSendRequest,
   type ContextPayloadStore,
   ProviderRequestCompiler,
@@ -37,6 +34,7 @@ import {
   type AgentTurnHistoryHelper,
   type AssistantContentPart,
 } from './history'
+import { ProviderTurnRequestHelper } from './ProviderTurnRequestHelper'
 import { AgentConnectionRetryHelper, AiSdkMaxRetries, MaxConnectionRetryAttempts } from './retry'
 import {
   AgentStreamDiagnosticHelper,
@@ -124,6 +122,7 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
   private readonly streamDiagnosticHelper = new AgentStreamDiagnosticHelper()
   private readonly requestCompiler = new ProviderRequestCompiler()
   private readonly log = logRuntime.tag('QueryTurn')
+  private readonly turnRequestHelper = new ProviderTurnRequestHelper(this.log, 'query')
 
   constructor(
     private readonly toolRegistry: QueryTurnToolRegistry<TToolContext>,
@@ -174,7 +173,8 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
     })
 
     try {
-      const providerToolNames = this.resolveProviderToolNames(args.history, args.allowedTools)
+      const providerToolNames =
+        this.turnRequestHelper.resolveProviderToolNames(args.history, args.allowedTools) ?? []
       const aiTools = this.toolRegistry.toAiTools(args.toolContext, providerToolNames, {
         toolSchemaChars: args.toolSchemaChars,
       })
@@ -191,7 +191,8 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
           toolContext: args.toolContext,
           model: args.model,
           systemPrompt: args.systemPrompt,
-          toolSchemaChars: this.resolveToolSchemaChars(
+          toolSchemaChars: this.turnRequestHelper.resolveToolSchemaChars(
+            this.toolRegistry,
             args.toolContext,
             providerAvailableToolNames,
             aiTools,
@@ -202,12 +203,16 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
           contextWindow: args.contextWindow ?? args.contextUsageOptions?.contextWindow,
           contextUsageOptions: args.contextUsageOptions,
           buildToolPayloadRefs: (providerMessages) =>
-            this.buildToolPayloadRefs(args.toolContext, providerMessages),
+            this.turnRequestHelper.buildToolPayloadRefs(args.toolContext, providerMessages),
         },
         this.requestCompiler
       )
-      this.emitContextUsageEstimate(compiledRequest, args)
-      this.assertProviderRequestAllowed(compiledRequest, args.turn)
+      this.turnRequestHelper.emitContextUsageEstimate(compiledRequest, {
+        events: args.events,
+        turn: args.turn,
+        model: args.model,
+      })
+      this.turnRequestHelper.assertProviderRequestAllowed(compiledRequest, args.turn)
       const stream = this.modelRequestService.openAgentQueryTurn<ToolSet>({
         model: args.provider(args.model, args.modelRequestOptions),
         system: compiledRequest.system,
@@ -457,118 +462,6 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
       }
       throw error
     }
-  }
-
-  private async buildToolPayloadRefs(
-    toolContext: TToolContext,
-    messages: ModelMessage[]
-  ): Promise<Record<string, string> | undefined> {
-    if (!toolContext.sessionId || !toolContext.contextPayloadStore) return undefined
-
-    const refs = await buildToolPayloadRefsForProviderMessages({
-      sessionId: toolContext.sessionId,
-      messages,
-      store: toolContext.contextPayloadStore,
-    })
-
-    return Object.keys(refs).isEmpty ? undefined : refs
-  }
-
-  private resolveProviderToolNames(
-    history: readonly ModelMessage[],
-    allowedTools: readonly string[]
-  ): string[] {
-    return [
-      ...new Set([...allowedTools, ...collectProviderRequestHistoryToolNames(history)]),
-    ].sort((left, right) => left.localeCompare(right))
-  }
-
-  private resolveToolSchemaChars(
-    toolContext: TToolContext,
-    allowedTools: string[],
-    tools: ToolSet,
-    preparedToolSchemaChars?: Readonly<Record<string, number>>
-  ): Record<string, number> {
-    if (
-      preparedToolSchemaChars &&
-      allowedTools.every((toolName) =>
-        Object.prototype.hasOwnProperty.call(preparedToolSchemaChars, toolName)
-      )
-    ) return Object.fromEntries(
-        allowedTools.map((toolName) => [
-          toolName,
-          Math.max(0, preparedToolSchemaChars[toolName] ?? 0),
-        ])
-      )
-
-    const measured = this.toolRegistry.estimateToolSerializedCharsByName?.(toolContext, allowedTools)
-
-    if (measured) return measured
-
-    return Object.fromEntries(
-      Object.entries(tools).map(([toolName, tool]) => [
-        toolName,
-        this.estimateSerializedChars(tool),
-      ])
-    )
-  }
-
-  private estimateSerializedChars(value: unknown): number {
-    try {
-      return JSON.stringify(value)?.length ?? String(value).length
-    } catch (error) {
-      this.log.warn('estimateSerializedChars JSON.stringify failed, using string length fallback', {
-        error,
-      })
-      return String(value).length
-    }
-  }
-
-  private assertProviderRequestAllowed(
-    compiledRequest: CompiledProviderRequest,
-    turn: LooseOptional<number>
-  ): void {
-    if (compiledRequest.decision.okToSend) return
-
-    this.log.warn('compiled query request blocked before provider send', {
-      turn: toNullable(turn),
-      percent: compiledRequest.estimate.percent,
-      tokenPercent: compiledRequest.estimate.tokenPercent,
-      payloadPercent: compiledRequest.estimate.payloadPercent,
-      pressureKind: compiledRequest.decision.pressureKind,
-      ledgerEntries: compiledRequest.ledger.length,
-    })
-    throw new AppError(
-      'context_length_exceeded',
-      compiledRequest.decision.reason,
-      undefined,
-      {
-        source: 'provider-request-compiler',
-        turn: toNullable(turn),
-        percent: compiledRequest.estimate.percent,
-        pressureKind: compiledRequest.decision.pressureKind,
-        requestFingerprint: compiledRequest.requestFingerprint,
-      }
-    )
-  }
-
-  private emitContextUsageEstimate(
-    compiledRequest: CompiledProviderRequest,
-    args: ExecuteQueryTurnArgs<TToolContext>
-  ): void {
-    args.events?.emitRuntime(
-      ChatRuntimeEvents.contextUsageEstimate({
-        ...compiledRequest.estimate,
-        turn: toNullable(args.turn),
-        model: args.model,
-        source: 'provider-request-compiler',
-        pressureKind: compiledRequest.decision.pressureKind,
-        ledger: compiledRequest.ledger,
-        zoneDiagnostics: compiledRequest.decision.zoneDiagnostics,
-        reclaimAttempts: compiledRequest.reclaimAttempts ?? 0,
-        requestFingerprint: compiledRequest.requestFingerprint,
-      })
-    )
   }
 
   private emitUsageTelemetry(

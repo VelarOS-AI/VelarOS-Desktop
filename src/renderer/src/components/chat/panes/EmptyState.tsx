@@ -14,7 +14,13 @@ interface EmptyStateProps {
   showWorkspaceControl?: boolean
   workspaceControl?: Pick<
     WorkspaceSessionControlProps,
-    'mode' | 'readOnly' | 'showAddButton' | 'variant'
+    | 'browserStartPageActive'
+    | 'mode'
+    | 'onCloseBrowserStartPage'
+    | 'onOpenBrowserStartPage'
+    | 'readOnly'
+    | 'showAddButton'
+    | 'variant'
   >
 }
 
@@ -28,14 +34,17 @@ export const EmptyState = ({
     <VelarSailMark
       className={styles.brandMark}
       motion="steady"
-      showWindLines={false}
       size="large"
+      windLineMotion="slide"
     />
     {showWorkspaceControl ? (
       <WorkspaceSessionControl
         sessionId={sessionId}
         refreshKey={refreshKey}
-        mode={workspaceControl?.mode ?? 'add-only'}
+        mode={workspaceControl?.mode ?? 'default'}
+        browserStartPageActive={workspaceControl?.browserStartPageActive}
+        onCloseBrowserStartPage={workspaceControl?.onCloseBrowserStartPage}
+        onOpenBrowserStartPage={workspaceControl?.onOpenBrowserStartPage}
         readOnly={workspaceControl?.readOnly}
         showAddButton={workspaceControl?.showAddButton}
         variant={workspaceControl?.variant}

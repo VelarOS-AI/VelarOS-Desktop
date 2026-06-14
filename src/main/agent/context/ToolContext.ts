@@ -7,6 +7,7 @@ import type {
   MemoryRecord,
   MemorySearchOptions,
   MemorySearchResult,
+  PermissionConfirmationMode,
   ToolApprovalRiskLevel,
   ToolCategoryId,
   ToolConfirmationDecisionOptions,
@@ -91,6 +92,7 @@ interface BuildToolContextArgs {
     | 'developerContext'
     | 'agentSurfaceId'
     | 'browserControlMode'
+    | 'permissionConfirmationMode'
   > &
     Partial<Pick<AgentConfig, 'provider' | 'model' | 'apiKey' | 'baseURL'>> & {
       browserSessionId?: LooseOptional<string>
@@ -182,8 +184,18 @@ class ToolContextBuilder {
 
   private shouldAutoApproveConfirmation(
     codingSession: ToolCodingSessionApi,
+    permissionConfirmationMode: PermissionConfirmationMode,
     options?: ToolConfirmationDecisionOptions
   ): boolean {
+    switch (permissionConfirmationMode) {
+      case 'never-ask':
+        return true
+      case 'ask-every-time':
+        return false
+      default:
+        break
+    }
+
     if (options?.requireManualApproval) return false
     if (this.resolveApprovalRisk(options) === 'low') return true
 
@@ -199,7 +211,7 @@ class ToolContextBuilder {
     codingSession: ToolCodingSessionApi,
     options?: ToolConfirmationDecisionOptions
   ): void {
-    if (options?.requireManualApproval || options?.rememberRiskScope === false) return
+    if (options?.requireManualApproval || isFalse(options?.rememberRiskScope)) return
 
     const riskScope = this.resolveConfirmationRiskScope(options)
     if (!riskScope) return
@@ -209,22 +221,25 @@ class ToolContextBuilder {
 
   private buildSessionExecutionApi(
     execution: LooseOptional<ToolExecutionApi>,
-    codingSession: ToolCodingSessionApi
+    codingSession: ToolCodingSessionApi,
+    permissionConfirmationMode: PermissionConfirmationMode
   ): Nullable<ToolExecutionApi> {
     if (!execution) return null
 
-    // 只自动放行显式低风险操作；未分类和高风险操作走真实确认通道。
+    // 标准开放模式只自动放行显式低风险和已确认同类风险；其它模式在同一入口调整确认强度。
     return {
       ...execution,
       awaitConfirmation: async (message, abortSignal, options) => {
-        if (this.shouldAutoApproveConfirmation(codingSession, options)) return
+        if (this.shouldAutoApproveConfirmation(codingSession, permissionConfirmationMode, options))
+          return
 
         this.recordVisibleConfirmationCard(codingSession)
         await execution.awaitConfirmation(message, abortSignal, options)
         this.recordApprovedRiskScope(codingSession, options)
       },
       awaitConfirmationDecision: async (message, abortSignal, options) => {
-        if (this.shouldAutoApproveConfirmation(codingSession, options)) return {
+        if (this.shouldAutoApproveConfirmation(codingSession, permissionConfirmationMode, options))
+          return {
             approved: true,
             message: null,
             autoApproved: true,
@@ -273,7 +288,11 @@ class ToolContextBuilder {
       args.workspaceRootService.getBrowserSiteContext(browserSessionId)
     const hasWorkspaceRoot = (): boolean =>
       args.workspaceRootService.hasActiveProjectRoot(sessionId) && !isBrowserModeActive()
-    const execution = this.buildSessionExecutionApi(args.execution, args.codingSession)
+    const execution = this.buildSessionExecutionApi(
+      args.execution,
+      args.codingSession,
+      args.config.permissionConfirmationMode ?? 'standard-open'
+    )
     // 工作区/浏览器 API 分别由专门辅助类负责，避免本类继续膨胀。
     const workspace = this.workspaceContextHelper.buildWorkspace({
       abortSignal: args.abortController.signal,

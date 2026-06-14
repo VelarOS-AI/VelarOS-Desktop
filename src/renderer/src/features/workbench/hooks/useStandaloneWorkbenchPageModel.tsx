@@ -138,9 +138,8 @@ function getFileChangeOpenPath(entry: FileChangeSummaryListEntry): string {
 export function useStandaloneWorkbenchPageModel(
   options: LooseOptional<string> | UseStandaloneWorkbenchPageModelOptions = null
 ) {
-  const optionRecord = options && typeof options === 'object' ? options : null
-  const lockedProjectId =
-    typeof options === 'string' ? options : (optionRecord?.lockedProjectId ?? null)
+  const optionRecord = options && isObject(options) ? options : null
+  const lockedProjectId = isString(options) ? options : toNullable(optionRecord?.lockedProjectId)
   const surfaceMode = optionRecord?.surface ?? 'standalone'
   const translate = useStableGlobalMessageTranslate()
   const { locale, t } = translate
@@ -188,7 +187,7 @@ export function useStandaloneWorkbenchPageModel(
     onSelectFile: workbench.selectFile,
   })
   useWorkbenchProjectSessionPersistence({
-    projectId: workbench.activeProject?.id ?? null,
+    projectId: toNullable(workbench.activeProject?.id),
     expandedPaths: workbench.expandedPaths,
     selectedEntryPath: workbench.selectedEntryPath,
     openTabs: workbench.openTabs,
@@ -203,11 +202,9 @@ export function useStandaloneWorkbenchPageModel(
     const selectedFilePath = workbench.selectedFilePath
     if (!pending || !selectedFilePath) return
 
-    void goToLocationLatest
-      .current(selectedFilePath, pending.line, pending.column)
-      .finally(() => {
-        workbench.clearPendingSessionNavigation()
-      })
+    void goToLocationLatest.current(selectedFilePath, pending.line, pending.column).finally(() => {
+      workbench.clearPendingSessionNavigation()
+    })
   }, [
     goToLocationLatest,
     workbench.clearPendingSessionNavigation,
@@ -222,7 +219,9 @@ export function useStandaloneWorkbenchPageModel(
     enabled: workbench.searchActive,
   })
   const effectiveGitSshKeyPath =
-    projectGitSettings.settings.gitSshKeyPath.trim() || globalGitConfig.sshKeyPath
+    projectGitSettings.settings.gitSshKeyPath.trim() ||
+    globalGitConfig.privateKeyPath ||
+    globalGitConfig.sshKeyPath
   const shellStyle: CSSProperties = {
     ...layout.style,
     ...workbenchPreferences.style,
@@ -273,7 +272,8 @@ export function useStandaloneWorkbenchPageModel(
       workbench.projectAiIndexStatus.status !== 'not-indexed' ||
       projectAiIndexSkipped ||
       workbench.isStartingProjectAiIndex
-    ) return
+    )
+      return
 
     setAiIndexPromptOpen(true)
   }, [

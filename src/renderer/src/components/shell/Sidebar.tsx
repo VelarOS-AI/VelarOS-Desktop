@@ -9,6 +9,10 @@ import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import { useChat } from '@hooks/chat/runtime/hooks/useChat'
 import { terminateSessionBackgroundTasks } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
 import { useSidebarSessionState } from '@hooks/useSidebarSessionState'
+import {
+  resolveSidebarNewSessionKind,
+  shouldShowSidebarDevSessionAction,
+} from '@utils/app/sidebarNewSession.utils'
 import { resolveSidebarSessionPane } from '@utils/app/sidebarSessionPane.utils'
 import { StyleUtils } from '@utils/style/style.utils'
 import {
@@ -178,19 +182,27 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     sessions,
   })
   const activeSessionKind = sessionPane.mode
+  const canCreateDevSession = shouldShowSidebarDevSessionAction(debugFeaturesEnabled)
+  const startNewSessionByKind = (kind: PageSessionKind): string => {
+    if (kind === 'dev') {
+      const sessionId = startNewDevSession()
+      routeToSessionKind('dev')
+      return sessionId
+    }
+
+    const sessionId = startNewChat()
+    routeToSessionKind('chat')
+    return sessionId
+  }
   const sessionListActions = {
     onNavigateChat: () => routeToSessionKind('chat'),
     onNavigateDev: () => routeToSessionKind('dev'),
-    onStartNewSession: (): string => {
-      if (activeSessionKind === 'dev') {
-        const sessionId = startNewDevSession()
-        routeToSessionKind('dev')
-        return sessionId
-      }
-
-      const sessionId = startNewChat()
-      routeToSessionKind('chat')
-      return sessionId
+    onStartNewSession: (requestedKind?: PageSessionKind): string => {
+      const kind = resolveSidebarNewSessionKind({
+        debugFeaturesEnabled,
+        requestedKind: requestedKind ?? activeSessionKind ?? 'chat',
+      })
+      return startNewSessionByKind(kind)
     },
     onSelectSession: selectSession,
     onDeleteSession: deleteSession,
@@ -236,6 +248,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
                 sessions: sessionPane.sessions,
                 knownSessionIds,
                 newSessionKind: activeSessionKind,
+                canCreateDevSession,
                 activeSessionId,
                 isDeleteDisabled: isStreaming,
                 deletingSessionId,
