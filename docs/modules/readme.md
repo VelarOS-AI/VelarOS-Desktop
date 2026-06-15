@@ -22,7 +22,7 @@
 | --- | --- | --- |
 | Execution | `src/main/execution/**`、`packages/agent-runtime/src/execution/**` | [domain-execution.md](./domain-execution.md) |
 | Workspace | `src/main/workspace/domain/**`、`src/main/workspace/storage/**`、`packages/workspace*` | [domain-workspace.md](./domain-workspace.md) |
-| Memory / Knowledge | `src/main/{memory,knowledge}/**`、`packages/memory-knowledge/src/**` | [domain-memory-knowledge.md](./domain-memory-knowledge.md) |
+| Memory / Knowledge | `src/main/{memory,knowledge}/**`、`packages/memory/src/**` | [domain-memory.md](./domain-memory.md) |
 | System | `src/main/system/**`、`packages/system-tools/src/**` | [domain-system.md](./domain-system.md) |
 | Browser runtime | `packages/browser-runtime/src/**`、`packages/browser-tools/src/**` | [infrastructure-browser.md](./infrastructure-browser.md) |
 | Storage | `src/main/storage/**`、feature storage 子目录 | [storage.md](./storage.md) |

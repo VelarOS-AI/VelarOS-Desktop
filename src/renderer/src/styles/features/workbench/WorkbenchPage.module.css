@@ -550,58 +550,6 @@
   @apply text-muted-foreground;
 }
 
-.topRunSelect {
-  width: min(12vw, 108px);
-  max-width: min(12vw, 108px);
-  min-width: 0;
-  border-color: var(--workbench-border);
-  background: var(--workbench-surface);
-  color: var(--workbench-text);
-  font-size: 12px;
-  font-weight: 500;
-  box-shadow: none;
-  transition:
-    border-color 120ms ease,
-    background 120ms ease;
-}
-
-.topRunSelect:hover {
-  border-color: var(--border-strong);
-  background: var(--muted);
-  box-shadow: none;
-}
-
-.topRunSelect[data-state='open'],
-.topRunSelect:focus-visible {
-  outline: none;
-  border-color: var(--status-blue);
-  background: var(--workbench-surface);
-  box-shadow: none;
-}
-
-.topRunSelect[data-disabled] {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
-.topGitFallback {
-  @apply inline-flex shrink-0 items-center justify-center border bg-transparent text-muted-foreground;
-  height: 24px;
-  border-color: transparent;
-  border-radius: var(--workbench-radius);
-  font-size: 12px;
-}
-
-.topGitFallback {
-  gap: 5px;
-  padding-inline: 7px;
-}
-
-.topGitFallback:hover {
-  color: var(--workbench-text);
-  background: var(--workbench-hover);
-}
-
 .topRunButton {
   color: var(--status-green);
   border-radius: var(--workbench-radius);
@@ -628,6 +576,83 @@
   color: var(--workbench-text-muted);
 }
 
+.runActionPopover {
+  width: min(280px, calc(100vw - 24px));
+  padding: 5px;
+  border: 1px solid var(--workbench-border);
+  border-radius: 8px;
+  background: var(--workbench-surface-elevated);
+  box-shadow: var(--shadow-lg);
+}
+
+.runActionPanel {
+  display: flex;
+  max-height: min(320px, calc(100vh - 48px));
+  flex-direction: column;
+  gap: 2px;
+  overflow: auto;
+}
+
+.runActionOption {
+  display: grid;
+  width: 100%;
+  min-height: 38px;
+  grid-template-columns: minmax(0, 1fr) 14px;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--workbench-text);
+  text-align: left;
+}
+
+.runActionOption:hover,
+.runActionOption:focus-visible {
+  outline: none;
+  background: var(--workbench-hover);
+}
+
+.runActionOptionActive {
+  background: var(--status-green-soft);
+  color: color-mix(in oklab, var(--status-green) 88%, black);
+}
+
+.runActionOptionMeta,
+.runActionTooltip {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.runActionOptionLabel,
+.runActionTooltipTitle {
+  overflow: hidden;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.runActionOptionDescription,
+.runActionTooltipDescription {
+  overflow: hidden;
+  color: var(--workbench-text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.runActionOptionCheck {
+  color: var(--status-green);
+}
+
 .ideBody {
   @apply grid min-h-0 flex-1;
   position: relative;
@@ -643,6 +668,44 @@
 
 .ideBody[data-right-tool-open='false'] {
   grid-template-columns: var(--workbench-file-pane-width, 260px) 0 minmax(0, 1fr) 0 0 36px;
+}
+
+.workbenchShell[data-standalone='true'] .ideBody {
+  grid-template-columns:
+    38px
+    minmax(0, 1fr)
+    0
+    minmax(0, var(--workbench-right-pane-width, 420px))
+    36px;
+}
+
+.workbenchShell[data-standalone='true'] .ideBody[data-right-tool-open='false'] {
+  grid-template-columns: 38px minmax(0, 1fr) 0 0 36px;
+}
+
+.workbenchShell[data-standalone='true'] .leftToolPane {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.workbenchShell[data-standalone='true'] .embeddedKernelRoot {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.workbenchShell[data-standalone='true'] .rightResizeHandle {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.workbenchShell[data-standalone='true'] .rightToolPanel {
+  grid-column: 4;
+  grid-row: 1;
+}
+
+.workbenchShell[data-standalone='true'] .rightToolRail {
+  grid-column: 5;
+  grid-row: 1;
 }
 
 .ideMainPane,
@@ -733,13 +796,13 @@
 
 .embeddedFileResizeHandle::before {
   @apply absolute bottom-0 left-1/2 top-0 w-px -translate-x-1/2;
-  content: "";
+  content: '';
   background: color-mix(in srgb, var(--border) 72%, transparent);
 }
 
 .embeddedFileResizeHandle::after {
   @apply absolute bottom-0 left-1/2 top-0 w-px -translate-x-1/2 opacity-0 transition-[background,opacity,width];
-  content: "";
+  content: '';
   background: rgba(var(--status-blue-rgb), 0.55);
 }
 
@@ -841,18 +904,8 @@
   display: none;
 }
 
-.workbenchShell[data-workbench-viewport='compact'] .topRunSelect {
-  width: min(10vw, 96px);
-  max-width: min(10vw, 96px);
-}
-
 .workbenchShell[data-workbench-viewport='narrow'] .ideUnifiedTopTrailing {
   gap: 4px;
-}
-
-.workbenchShell[data-workbench-viewport='narrow'] .topRunSelect {
-  width: min(9vw, 88px);
-  max-width: min(9vw, 88px);
 }
 
 .workbenchShell[data-workbench-viewport='narrow'] .bottomToolWindowSlot {
@@ -916,14 +969,13 @@
 }
 
 .verticalResizeHandle::before {
-  background:
-    linear-gradient(
-      to right,
-      transparent calc(50% - 0.5px),
-      color-mix(in srgb, var(--border) 72%, transparent) calc(50% - 0.5px),
-      color-mix(in srgb, var(--border) 72%, transparent) calc(50% + 0.5px),
-      transparent calc(50% + 0.5px)
-    );
+  background: linear-gradient(
+    to right,
+    transparent calc(50% - 0.5px),
+    color-mix(in srgb, var(--border) 72%, transparent) calc(50% - 0.5px),
+    color-mix(in srgb, var(--border) 72%, transparent) calc(50% + 0.5px),
+    transparent calc(50% + 0.5px)
+  );
 }
 
 .horizontalResizeHandle {
@@ -1000,13 +1052,36 @@
 }
 
 .rightToolStrip {
-  @apply flex min-h-0 shrink-0 flex-col items-center gap-1 border-l;
+  @apply flex min-h-0 shrink-0 flex-col items-center border-l;
   position: relative;
   z-index: 2;
   height: 100%;
   padding: 5px 4px;
   border-color: var(--workbench-border);
   background: var(--workbench-toolbar);
+}
+
+.rightToolActionGroup,
+.rightToolWindowGroup {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+
+.rightToolActionGroup {
+  padding-bottom: 6px;
+  margin-bottom: 5px;
+  border-bottom: 1px solid color-mix(in srgb, var(--workbench-border) 72%, transparent);
+}
+
+.rightToolRunButton {
+  color: var(--status-green);
+}
+
+.rightToolRunButton:hover:not(.rightToolButtonActive) {
+  color: color-mix(in oklab, var(--status-green) 94%, black);
+  background: var(--status-green-soft);
 }
 
 .rightToolButton {
@@ -2338,8 +2413,14 @@ button.statusBarItem:hover {
   box-shadow: none;
 }
 
-.workbenchShell .filePanelGitControl [class*='gitBranchControlPill'] [class*='gitBranchButton']:hover:not(:disabled),
-.workbenchShell .filePanelGitControl [class*='gitBranchControlPill'] [class*='gitBranchButton']:focus-visible {
+.workbenchShell
+  .filePanelGitControl
+  [class*='gitBranchControlPill']
+  [class*='gitBranchButton']:hover:not(:disabled),
+.workbenchShell
+  .filePanelGitControl
+  [class*='gitBranchControlPill']
+  [class*='gitBranchButton']:focus-visible {
   border-color: transparent;
   background: var(--chrome-rail-hover-bg);
   box-shadow: none;
@@ -3829,23 +3910,71 @@ button.statusBarItem:hover {
 }
 
 .codeMirrorEditor :global(.cm-workbenchLineNumberMarkerGutter) {
-  min-width: 10px;
+  min-width: 18px;
+}
+
+.codeMirrorEditor :global(.cm-workbenchPackageScriptRunGutter) {
+  min-width: 20px;
+}
+
+.codeMirrorEditor :global(.cm-workbenchPackageScriptRunGutter .cm-gutterElement) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  padding: 0;
+}
+
+.codeMirrorEditor :global(.cm-workbenchPackageScriptRunButton) {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--status-green);
+  cursor: pointer;
+}
+
+.codeMirrorEditor :global(.cm-workbenchPackageScriptRunButton:hover),
+.codeMirrorEditor :global(.cm-workbenchPackageScriptRunButton:focus-visible) {
+  outline: none;
+  background: var(--status-green-soft);
+  color: color-mix(in oklab, var(--status-green) 88%, black);
+}
+
+.codeMirrorEditor :global(.cm-workbenchPackageScriptRunButton:disabled) {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.codeMirrorEditor :global(.cm-workbenchPackageScriptRunIcon) {
+  width: 0;
+  height: 0;
+  margin-left: 2px;
+  border-block: 5px solid transparent;
+  border-left: 8px solid currentColor;
 }
 
 .codeMirrorEditor :global(.cm-workbenchLineNumberMarkerGutter .cm-gutterElement) {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-width: 10px;
+  min-width: 18px;
   padding: 0;
 }
 
 .codeMirrorEditor :global(.cm-workbenchLineNumberMarkerDot) {
-  width: 6px;
-  height: 6px;
+  width: 14px;
+  height: 14px;
   border-radius: 999px;
   background: var(--status-red);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--status-red) 14%, transparent);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--status-red) 88%, #000000),
+    0 0 0 2px color-mix(in srgb, var(--status-red) 10%, transparent);
 }
 
 .codeMirrorEditor :global(.cm-lineNumbers .cm-gutterElement) {
@@ -3882,9 +4011,44 @@ button.statusBarItem:hover {
   background: var(--workbench-editor-active-line);
 }
 
+.codeMirrorEditor :global(.cm-line.cm-workbenchLineNumberMarkerLine) {
+  background: color-mix(in srgb, var(--status-red) 10%, transparent);
+}
+
+.codeMirrorEditor :global(.cm-line.cm-workbenchLineNumberMarkerLine.cm-activeLine) {
+  background: color-mix(in srgb, var(--status-red) 12%, var(--workbench-editor-active-line));
+}
+
 .codeMirrorEditor :global(.cm-activeLineGutter) {
   background: var(--workbench-editor-active-gutter);
   color: var(--workbench-editor-fg);
+}
+
+.codeMirrorEditor :global(.cm-workbenchLineNumberMarkerOverview) {
+  position: absolute;
+  top: 0;
+  right: 2px;
+  bottom: 0;
+  z-index: 8;
+  width: 4px;
+  pointer-events: none;
+}
+
+.codeMirrorEditor :global(.cm-workbenchLineNumberMarkerOverviewMark) {
+  position: absolute;
+  right: 0;
+  width: 4px;
+  min-height: 2px;
+  border-radius: 999px 0 0 999px;
+  background: color-mix(in srgb, var(--status-red) 72%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--status-red) 16%, transparent);
+}
+
+.codeMirrorEditor :global(.cm-workbenchDefinitionHoverLink) {
+  cursor: pointer;
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
 }
 
 .codeMirrorEditor :global(.cm-selectionBackground),
@@ -4320,38 +4484,21 @@ button.statusBarItem:hover {
   @apply flex w-full min-w-0 max-w-[420px] flex-col items-center text-center;
   gap: 12px;
   padding: 28px 32px;
-  border: 1px solid var(--workbench-border);
-  border-radius: var(--workbench-radius-lg);
-  background: var(--workbench-surface);
-  box-shadow: 0 12px 32px color-mix(in oklab, var(--foreground) 5%, transparent);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .editorEmpty[data-embedded='true'] .editorEmptyCard {
-  border-color: transparent;
+  border: 0;
   background: transparent;
   box-shadow: none;
 }
 
 .workbenchShell[data-standalone='true'] .editorEmptyCard {
-  border-color: var(--workbench-card-border);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--workbench-card-border) 45%, transparent),
-    0 12px 32px color-mix(in oklab, var(--foreground) 5%, transparent);
-}
-
-.editorEmptyCopy {
-  @apply flex flex-col items-center gap-1;
-}
-
-.editorEmptyCopy [data-slot='title'] {
-  @apply m-0 font-medium text-foreground;
-  font-size: 13px;
-}
-
-.editorEmptyCopy [data-slot='text'],
-.editorEmptyCopy [data-slot='paragraph'] {
-  @apply text-muted-foreground;
-  font-size: 12px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .editorEmptyShortcuts {
@@ -4378,7 +4525,6 @@ button.statusBarItem:hover {
   @apply min-w-0 truncate;
 }
 
-.editorEmptyShortcuts kbd,
 .quickOpenHeader kbd {
   @apply shrink-0 border text-muted-foreground;
   min-width: 0;
@@ -4386,6 +4532,15 @@ button.statusBarItem:hover {
   border-color: var(--workbench-border);
   border-radius: var(--workbench-radius-xs);
   background: var(--workbench-control-bg);
+  font-family: inherit;
+  font-size: 10.5px;
+}
+
+.editorEmptyShortcuts kbd {
+  @apply shrink-0 text-muted-foreground;
+  min-width: 0;
+  padding: 1px 0;
+  background: transparent;
   font-family: inherit;
   font-size: 10.5px;
 }
@@ -5419,19 +5574,80 @@ button.statusBarItem:hover {
 }
 
 .workbenchSettingsSidebar {
+  display: flex;
   min-height: 0;
+  flex-direction: column;
+  gap: 4px;
   padding: 10px 8px;
   border-right: 1px solid var(--workbench-border);
   background: var(--workbench-surface-muted);
 }
 
+.workbenchSettingsProjectContext {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 8px;
+  margin-bottom: 6px;
+  padding: 9px;
+  border: 1px solid var(--workbench-border-soft);
+  border-radius: var(--workbench-radius);
+  background: color-mix(in srgb, var(--workbench-surface) 72%, transparent);
+}
+
+.workbenchSettingsProjectContextIcon {
+  display: flex;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--workbench-radius);
+  color: var(--workbench-active-fg);
+  background: var(--workbench-active-soft);
+}
+
+.workbenchSettingsProjectContextCopy {
+  min-width: 0;
+}
+
+.workbenchSettingsProjectContextLabel {
+  display: block;
+  color: var(--workbench-text-muted);
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 13px;
+}
+
+.workbenchSettingsProjectContextName {
+  display: block;
+  margin-top: 2px;
+  overflow: hidden;
+  color: var(--workbench-text);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workbenchSettingsProjectContextPath {
+  display: block;
+  margin-top: 1px;
+  overflow: hidden;
+  color: var(--workbench-text-muted);
+  font-size: 11px;
+  line-height: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .workbenchSettingsNavItem {
   display: flex;
   width: 100%;
-  height: 32px;
-  align-items: center;
+  min-height: 46px;
+  align-items: flex-start;
   gap: 9px;
-  padding-inline: 10px;
+  padding: 7px 9px;
   border: 0;
   border-radius: var(--workbench-radius);
   color: var(--workbench-text-muted);
@@ -5439,6 +5655,11 @@ button.statusBarItem:hover {
   font-size: 12px;
   line-height: 16px;
   text-align: left;
+}
+
+.workbenchSettingsNavItem > svg {
+  flex-shrink: 0;
+  margin-top: 1px;
 }
 
 .workbenchSettingsNavItem:hover {
@@ -5452,6 +5673,31 @@ button.statusBarItem:hover {
   font-weight: 600;
 }
 
+.workbenchSettingsNavCopy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.workbenchSettingsNavLabel {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workbenchSettingsNavDescription {
+  display: block;
+  overflow: hidden;
+  color: var(--workbench-text-muted);
+  font-size: 10.5px;
+  font-weight: 400;
+  line-height: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .workbenchSettingsContent {
   display: flex;
   min-width: 0;
@@ -5462,18 +5708,45 @@ button.statusBarItem:hover {
 
 .workbenchSettingsContentHeader {
   display: flex;
-  min-height: 44px;
+  min-height: 62px;
   flex-shrink: 0;
   align-items: center;
-  padding-inline: 16px;
+  gap: 10px;
+  padding: 10px 16px;
   border-bottom: 1px solid var(--workbench-border);
   background: var(--workbench-surface);
 }
 
+.workbenchSettingsContentHeaderIcon {
+  display: flex;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--workbench-radius);
+  color: var(--workbench-active-fg);
+  background: var(--workbench-active-soft);
+}
+
+.workbenchSettingsContentHeaderCopy {
+  min-width: 0;
+}
+
 .workbenchSettingsContentTitle {
+  display: block;
   color: var(--workbench-text);
   font-size: 13px;
   font-weight: 650;
+  line-height: 17px;
+}
+
+.workbenchSettingsContentDescription {
+  display: block;
+  margin-top: 2px;
+  color: var(--workbench-text-muted);
+  font-size: 11px;
+  line-height: 15px;
 }
 
 .workbenchSettingsSectionPanel {
@@ -5592,11 +5865,19 @@ button.statusBarItem:hover {
 }
 
 .workbenchSettingsThemeButton[data-theme-option='graphite'] .workbenchSettingsThemeSwatch {
-  background: linear-gradient(90deg, var(--workbench-toolbar) 0 32%, var(--workbench-surface) 32% 100%);
+  background: linear-gradient(
+    90deg,
+    var(--workbench-toolbar) 0 32%,
+    var(--workbench-surface) 32% 100%
+  );
 }
 
 .workbenchSettingsThemeButton[data-theme-option='darcula'] .workbenchSettingsThemeSwatch {
-  background: linear-gradient(90deg, var(--workbench-toolbar) 0 32%, var(--workbench-surface) 32% 100%);
+  background: linear-gradient(
+    90deg,
+    var(--workbench-toolbar) 0 32%,
+    var(--workbench-surface) 32% 100%
+  );
 }
 
 .workbenchSettingsThemeCopy {
@@ -6182,9 +6463,18 @@ button.statusBarItem:hover {
     border-bottom: 1px solid var(--workbench-border);
   }
 
+  .workbenchSettingsProjectContext {
+    min-width: 210px;
+    margin-bottom: 0;
+  }
+
   .workbenchSettingsNavItem {
     width: auto;
-    min-width: max-content;
+    min-width: 132px;
+  }
+
+  .workbenchSettingsNavDescription {
+    display: none;
   }
 
   .workbenchSettingsRow {

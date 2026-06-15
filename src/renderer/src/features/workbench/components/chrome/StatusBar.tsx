@@ -149,12 +149,15 @@ function projectAiIndexPhaseKey(
   phase: WorkbenchProjectAiIndexStatus['phase']
 ):
   | 'workbench.aiIndexPreparingStatus'
+  | 'workbench.aiIndexBuildingCodeGraphStatus'
   | 'workbench.aiIndexSyncingKnowledgeStatus'
   | 'workbench.aiIndexWritingMemoryStatus'
   | 'workbench.aiIndexing' {
   switch (phase) {
     case 'scanning-project':
       return 'workbench.aiIndexPreparingStatus'
+    case 'building-codegraph':
+      return 'workbench.aiIndexBuildingCodeGraphStatus'
     case 'syncing-knowledge':
       return 'workbench.aiIndexSyncingKnowledgeStatus'
     case 'writing-memory':

@@ -158,28 +158,40 @@ class WorkbenchService {
 
   public async saveFile(request: WorkbenchSaveFileRequest): Promise<WorkbenchSaveFileResult> {
     // 保存文件走冲突检查，避免覆盖掉编辑器外部的改动。
-    return this.parts.files.saveFile(request)
+    const result = await this.parts.files.saveFile(request)
+    this.scheduleProjectCodeGraphSync(result.projectRoot)
+    return result
   }
 
   public saveFileSync(request: WorkbenchSaveFileRequest): WorkbenchSaveFileResult {
     // beforeunload 兜底路径：同步落盘，仍走同样的冲突检查。
-    return this.parts.files.saveFileSync(request)
+    const result = this.parts.files.saveFileSync(request)
+    this.scheduleProjectCodeGraphSync(result.projectRoot)
+    return result
   }
 
   public async createEntry(request: WorkbenchCreateEntryRequest): Promise<WorkbenchEntryMutationResult> {
-    return this.parts.files.createEntry(request)
+    const result = await this.parts.files.createEntry(request)
+    this.scheduleProjectCodeGraphSync(result.projectRoot)
+    return result
   }
 
   public async renameEntry(request: WorkbenchRenameEntryRequest): Promise<WorkbenchEntryMutationResult> {
-    return this.parts.files.renameEntry(request)
+    const result = await this.parts.files.renameEntry(request)
+    this.scheduleProjectCodeGraphSync(result.projectRoot)
+    return result
   }
 
   public async moveEntry(request: WorkbenchMoveEntryRequest): Promise<WorkbenchMoveEntryResult> {
-    return this.parts.files.moveEntry(request)
+    const result = await this.parts.files.moveEntry(request)
+    this.scheduleProjectCodeGraphSync(result.projectRoot)
+    return result
   }
 
   public async deleteEntry(request: WorkbenchDeleteEntryRequest): Promise<WorkbenchDeleteEntryResult> {
-    return this.parts.files.deleteEntry(request)
+    const result = await this.parts.files.deleteEntry(request)
+    this.scheduleProjectCodeGraphSync(result.projectRoot)
+    return result
   }
 
   public async searchEntries(
@@ -296,6 +308,10 @@ class WorkbenchService {
    */
   public async closeAllTerminalSessions(): Promise<void> {
     await this.parts.terminal.closeAllSessions()
+  }
+
+  private scheduleProjectCodeGraphSync(projectRoot: string): void {
+    this.projectMemoryLifecycle.scheduleProjectCodeGraphSync(projectRoot)
   }
 }
 

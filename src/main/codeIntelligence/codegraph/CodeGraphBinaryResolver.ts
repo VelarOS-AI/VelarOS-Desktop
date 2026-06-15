@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 
 import { asRecord, readString } from '@velaros/core/utils/unknownJsonRecord'
 
@@ -12,25 +12,57 @@ export interface CodeGraphLaunchSpec {
   version: string
 }
 
+export interface CodeGraphBinaryResolverOptions {
+  packageResolver?: (specifier: string) => Nullable<string>
+  resourceRoots?: string[]
+}
+
 const require = createRequire(typeof __filename === 'string' ? __filename : import.meta.url)
 const log = Log.tag('CodeGraphBinaryResolver')
+
+function defaultPackageResolver(specifier: string): Nullable<string> {
+  try {
+    return require.resolve(specifier)
+  } catch {
+    return null
+  }
+}
+
+function readElectronResourcesPath(): Nullable<string> {
+  const resourcesPath = (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath
+  return resourcesPath?.trim() ? resourcesPath : null
+}
+
+function buildDefaultResourceRoots(): string[] {
+  const roots = new Set<string>()
+  const resourcesPath = readElectronResourcesPath()
+  if (resourcesPath) {
+    roots.add(resourcesPath)
+    roots.add(join(resourcesPath, 'app.asar.unpacked'))
+  }
+  roots.add(resolve(process.cwd(), 'out', 'resources'))
+  return [...roots]
+}
 
 /**
  * 从本仓库 node_modules 解析 CodeGraph 平台包，不经过顶层 shim 的运行期下载。
  */
 class CodeGraphBinaryResolver {
+  private readonly packageResolver: (specifier: string) => Nullable<string>
+  private readonly resourceRoots: string[]
+
+  constructor(options: CodeGraphBinaryResolverOptions = {}) {
+    this.packageResolver = options.packageResolver ?? defaultPackageResolver
+    this.resourceRoots = options.resourceRoots ?? buildDefaultResourceRoots()
+  }
+
   public resolve(): Nullable<CodeGraphLaunchSpec> {
     const platform = process.platform
     const arch = process.arch
     const packageName = `@colbymchenry/codegraph-${platform}-${arch}`
 
-    let packageRoot: string
-    try {
-      packageRoot = join(require.resolve(`${packageName}/package.json`), '..')
-    } catch (error) {
-      log.debug('CodeGraph 平台包未解析', { packageName, error })
-      return null
-    }
+    const packageRoot = this.resolvePlatformPackageRoot(packageName)
+    if (!packageRoot) return null
 
     const version = this.readPackageVersion(packageRoot)
     const env = {
@@ -63,6 +95,46 @@ class CodeGraphBinaryResolver {
     }
   }
 
+  private resolvePlatformPackageRoot(packageName: string): Nullable<string> {
+    const packageJsonPath = this.packageResolver(`${packageName}/package.json`)
+    if (packageJsonPath) return join(packageJsonPath, '..')
+
+    const hostPackageJsonPath = this.packageResolver('@colbymchenry/codegraph/package.json')
+    if (!hostPackageJsonPath) return this.resolveBundledPackageRoot(packageName)
+
+    const hostRequire = createRequire(hostPackageJsonPath)
+    const nestedPackageJsonPath = this.resolvePackageJson(packageName, hostRequire)
+    if (nestedPackageJsonPath) return join(nestedPackageJsonPath, '..')
+
+    return this.resolveBundledPackageRoot(packageName)
+  }
+
+  private resolveBundledPackageRoot(packageName: string): Nullable<string> {
+    for (const root of this.resourceRoots) {
+      const candidates = [
+        join(root, 'codegraph', packageName),
+        join(root, packageName),
+      ]
+      const packageRoot = candidates.find((candidate) =>
+        existsSync(join(candidate, 'package.json'))
+      )
+      if (packageRoot) return packageRoot
+    }
+
+    return null
+  }
+
+  private resolvePackageJson(
+    packageName: string,
+    resolver: Pick<NodeRequire, 'resolve'>
+  ): Nullable<string> {
+    try {
+      return resolver.resolve(`${packageName}/package.json`)
+    } catch {
+      return null
+    }
+  }
+
   private readPackageVersion(packageRoot: string): string {
     try {
       const pkg = require(join(packageRoot, 'package.json')) as Record<string, unknown>
@@ -74,4 +146,5 @@ class CodeGraphBinaryResolver {
   }
 }
 
+export { CodeGraphBinaryResolver }
 export const codeGraphBinaryResolver = new CodeGraphBinaryResolver()

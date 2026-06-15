@@ -9,6 +9,7 @@ import type {
 
 import {
   buildWorkbenchGitTopBarSummary,
+  resolveWorkbenchCanShowGitBranchControl,
   resolveWorkbenchHasGitRepository,
 } from '../../../../renderer/src/features/workbench/models/git/workbenchGitTopBarModel'
 
@@ -50,6 +51,21 @@ const fullSummary: SystemWorkspaceGitSummary = {
   },
 }
 
+const branchlessLineStatsSnapshot: SystemWorkspaceGitLineStatsSnapshot = {
+  ...lineStatsSnapshot,
+  branch: null,
+}
+
+const branchlessFullSummary: SystemWorkspaceGitSummary = {
+  ...fullSummary,
+  branches: [],
+  status: {
+    ...fullSummary.status!,
+    branch: null,
+    upstream: null,
+  },
+}
+
 test('buildWorkbenchGitTopBarSummary overlays lineStats onto full summary', () => {
   const merged = buildWorkbenchGitTopBarSummary(fullSummary, lineStatsSnapshot)
 
@@ -67,6 +83,19 @@ test('buildWorkbenchGitTopBarSummary builds partial summary from line stats only
   assert.equal(merged?.lineStats.additions, 12)
   assert.equal(merged?.status?.branch, 'main')
   assert.equal(merged?.branches.length, 1)
+})
+
+test('buildWorkbenchGitTopBarSummary skips partial line stats without branch', () => {
+  const merged = buildWorkbenchGitTopBarSummary(null, branchlessLineStatsSnapshot)
+
+  assert.equal(merged, null)
+})
+
+test('resolveWorkbenchCanShowGitBranchControl requires a displayable branch', () => {
+  assert.equal(resolveWorkbenchCanShowGitBranchControl(fullSummary, null), true)
+  assert.equal(resolveWorkbenchCanShowGitBranchControl(null, branchlessLineStatsSnapshot), false)
+  assert.equal(resolveWorkbenchCanShowGitBranchControl(branchlessFullSummary, null), false)
+  assert.equal(resolveWorkbenchCanShowGitBranchControl(null, null), false)
 })
 
 test('resolveWorkbenchHasGitRepository prefers either snapshot source', () => {

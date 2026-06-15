@@ -11,7 +11,15 @@ import { AppError } from '@velaros/core/error'
 import type { AppLocale, SessionLineageContext } from '@velaros/core/types'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton, type IconButtonPresetSize } from '@velaros/ui/primitives/buttons/IconButton'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@velaros/ui/primitives/overlays/Dialog'
+import { Checkbox } from '@velaros/ui/primitives/forms/Checkbox'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@velaros/ui/primitives/overlays/Dialog'
 import { CopyButton } from '@velaros/ui/product/buttons/CopyButton'
 
 import {
@@ -59,14 +67,17 @@ export function MessageRewindButton({
   messageId,
   disabled = false,
   onRewind,
+  canChooseRewindFiles = false,
 }: {
   messageId: string
   disabled?: boolean
-  onRewind?: (messageId: string) => Promise<void>
+  onRewind?: (messageId: string, options?: { restoreFiles?: boolean }) => Promise<void>
+  canChooseRewindFiles?: boolean
 }): Nullable<ReactElement> {
   const { t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const [open, setOpen] = useState(false)
   const [isRewinding, setIsRewinding] = useState(false)
+  const [restoreFiles, setRestoreFiles] = useState(false)
   const onRewindLatest = useLatest(onRewind)
 
   const handleConfirm = useLockFn(async (): Promise<void> => {
@@ -76,8 +87,11 @@ export function MessageRewindButton({
 
     try {
       setIsRewinding(true)
-      await rewind(messageId)
+      await rewind(messageId, {
+        restoreFiles: canChooseRewindFiles && restoreFiles,
+      })
       setOpen(false)
+      setRestoreFiles(false)
       messageLatest.current.success({
         title: tLatest.current('chat.rewindSuccessTitle'),
         description: tLatest.current('chat.rewindSuccessDescription'),
@@ -107,7 +121,10 @@ export function MessageRewindButton({
         shape="round"
         className={styles.messageRewindButton}
         disabled={isRewinding}
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setRestoreFiles(false)
+          setOpen(true)
+        }}
       >
         <ClockCounterClockwiseIcon size={14} />
       </IconButton>
@@ -116,6 +133,9 @@ export function MessageRewindButton({
         onOpenChange={(nextOpen) => {
           if (!isRewinding) {
             setOpen(nextOpen)
+            if (!nextOpen) {
+              setRestoreFiles(false)
+            }
           }
         }}
       >
@@ -130,6 +150,18 @@ export function MessageRewindButton({
             <DialogTitle>{t('chat.rewindDialogTitle')}</DialogTitle>
             <DialogDescription>{t('chat.rewindDialogDescription')}</DialogDescription>
           </DialogHeader>
+          {canChooseRewindFiles ? (
+            <label className={styles.rewindFileChoice}>
+              <Checkbox
+                size="sm"
+                checked={restoreFiles}
+                disabled={isRewinding}
+                aria-label={t('chat.rewindDialogRestoreFiles')}
+                onCheckedChange={setRestoreFiles}
+              />
+              <span>{t('chat.rewindDialogRestoreFiles')}</span>
+            </label>
+          ) : null}
           <DialogFooter>
             <Button
               variant="outline"
@@ -177,7 +209,7 @@ export function MessageTimestamp({
 
   return (
     <time
-      className={StyleUtils.cn(cx("messageTimestamp"), className)}
+      className={StyleUtils.cn(cx('messageTimestamp'), className)}
       dateTime={date.toISOString()}
       title={title}
     >

@@ -20,7 +20,6 @@ export function ProjectAiIndexDetailsDialog({
   skipped,
   isStarting,
   onOpenChange,
-  onOpenProjectMemory,
   onStartProjectAiIndex,
 }: {
   open: boolean
@@ -30,7 +29,6 @@ export function ProjectAiIndexDetailsDialog({
   skipped: boolean
   isStarting: boolean
   onOpenChange: (open: boolean) => void
-  onOpenProjectMemory: () => void
   onStartProjectAiIndex: () => void
 }): ReactElement {
   const { locale, t } = useI18n()
@@ -54,10 +52,6 @@ export function ProjectAiIndexDetailsDialog({
             skipped: status.skippedFiles,
           })
         : null,
-    },
-    {
-      label: t('workbench.aiIndexDetailsMemoryId'),
-      value: status?.memoryId,
     },
     {
       label: t('workbench.aiIndexDetailsIndexedAt'),
@@ -110,7 +104,7 @@ export function ProjectAiIndexDetailsDialog({
             value: status.codeIndex.initialized ? 'yes' : 'no',
           },
           {
-            label: 'Code index skipped (below line threshold)',
+            label: 'Code index skipped (incomplete project)',
             value: status.codeIndex.skipped ? 'yes' : null,
           },
           {
@@ -178,9 +172,6 @@ export function ProjectAiIndexDetailsDialog({
           ) : null}
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={onOpenProjectMemory}>
-            {t('workbench.openProjectMemory')}
-          </Button>
           <Button disabled={actionDisabled} onClick={onStartProjectAiIndex}>
             {running
               ? t('workbench.aiIndexing')
@@ -231,6 +222,8 @@ function getProjectAiIndexDetailsPhaseLabel(
   switch (phase) {
     case 'scanning-project':
       return t('workbench.aiIndexPreparing')
+    case 'building-codegraph':
+      return t('workbench.aiIndexBuildingCodeGraph')
     case 'syncing-knowledge':
       return t('workbench.aiIndexSyncingKnowledge')
     case 'writing-memory':

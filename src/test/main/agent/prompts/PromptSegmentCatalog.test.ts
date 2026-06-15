@@ -153,6 +153,26 @@ test('prompt runtime segments live behind a split module boundary', () => {
   assert.equal(readFileSync(runtimePath, 'utf8').split('\n').length <= 700, true)
 })
 
+test('active prompt sources do not route through retired ToolOS helpers', () => {
+  const promptSourcePaths = [
+    'packages/agent-runtime/src/prompts/catalog.ts',
+    'packages/agent-runtime/src/prompts/segments/runtime.ts',
+    'packages/agent-runtime/src/prompts/segments/workspace.ts',
+    'packages/agent-runtime/src/prompts/segments/task.ts',
+    'packages/agent-runtime/src/agent/ToolSpaceBootstrapPlanner.ts',
+  ]
+
+  for (const relativePath of promptSourcePaths) {
+    const source = readFileSync(resolve(RootDir, relativePath), 'utf8')
+
+    assert.doesNotMatch(
+      source,
+      /tool_request|tool_batch|tool_find|tool_page|availability:"all"|availability 使用/,
+      `${relativePath} should only describe the current tool_map/tool_replace flow`
+    )
+  }
+})
+
 test('createRuntimePromptSegments injects P0 tool quality guidance only in dev console', () => {
   const chatRegistry = new PromptRegistry(createRuntimePromptSegments(createSnapshot()))
   const chatSegment = chatRegistry
@@ -591,7 +611,7 @@ test('createRuntimePromptSegments lets model decide memory writes when memory to
     (part) => part.id === 'runtime.memory-autonomy'
   )
   const routing = composition.dynamicParts.find(
-    (part) => part.id === 'runtime.memory-knowledge-routing'
+    (part) => part.id === 'runtime.memory-routing'
   )
 
   assert.ok(memoryAutonomy)
@@ -616,7 +636,7 @@ test('createRuntimePromptSegments injects memory knowledge routing after verific
 
   const composition = registry.compose()
   const routing = composition.dynamicParts.find(
-    (part) => part.id === 'runtime.memory-knowledge-routing'
+    (part) => part.id === 'runtime.memory-routing'
   )
 
   assert.ok(routing)
@@ -640,7 +660,7 @@ test('createRuntimePromptSegments keeps knowledge routing gated before task is v
 
   assert.ok(composition.dynamicParts.find((part) => part.id === 'runtime.memory-autonomy'))
   assert.equal(
-    composition.dynamicParts.find((part) => part.id === 'runtime.memory-knowledge-routing'),
+    composition.dynamicParts.find((part) => part.id === 'runtime.memory-routing'),
     undefined
   )
 })
@@ -664,10 +684,10 @@ test('createRuntimePromptSegments keeps memory autonomy independent from verific
   ).compose()
 
   assert.ok(withVerification.dynamicParts.find((p) => p.id === 'runtime.memory-autonomy'))
-  assert.ok(withVerification.dynamicParts.find((p) => p.id === 'runtime.memory-knowledge-routing'))
+  assert.ok(withVerification.dynamicParts.find((p) => p.id === 'runtime.memory-routing'))
   assert.ok(withoutVerification.dynamicParts.find((p) => p.id === 'runtime.memory-autonomy'))
   assert.equal(
-    withoutVerification.dynamicParts.find((p) => p.id === 'runtime.memory-knowledge-routing'),
+    withoutVerification.dynamicParts.find((p) => p.id === 'runtime.memory-routing'),
     undefined
   )
 })

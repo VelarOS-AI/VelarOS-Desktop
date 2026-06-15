@@ -1,7 +1,11 @@
 import { memo, type ReactElement, useEffect, useMemo, useState } from 'react'
 import { CursorClickIcon, PlayCircleIcon, SignpostIcon } from '@phosphor-icons/react'
 
-import type { ChatAttachmentMeta, ChatMessage, SerializedImageAttachment } from '@velaros/core/types'
+import type {
+  ChatAttachmentMeta,
+  ChatMessage,
+  SerializedImageAttachment,
+} from '@velaros/core/types'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
@@ -40,9 +44,7 @@ function formatBrowserElementChipTitle(
 
   appendPart(selection.label)
   appendPart(
-    selection.interactionSteps?.length
-      ? `${selection.interactionSteps.length} ${stepLabel}`
-      : null
+    selection.interactionSteps?.length ? `${selection.interactionSteps.length} ${stepLabel}` : null
   )
   appendPart(`${selection.rect.centerX},${selection.rect.centerY}`)
 
@@ -55,6 +57,7 @@ function UserMessageBubbleInner({
   dvdAction,
   onRewindToMessage,
   canRewindToMessage = true,
+  canChooseRewindFiles = false,
 }: {
   message: ChatMessage
   isGuidedInput?: boolean
@@ -63,16 +66,16 @@ function UserMessageBubbleInner({
     disabled?: boolean
     onPlay: (messageId: string) => void | Promise<void>
   }>
-  onRewindToMessage?: (messageId: string) => Promise<void>
+  onRewindToMessage?: (messageId: string, options?: { restoreFiles?: boolean }) => Promise<void>
   canRewindToMessage?: boolean
+  canChooseRewindFiles?: boolean
 }): ReactElement {
   const { t, locale } = useI18n()
   const imagePreviewMessages = useImagePreviewDialogMessages()
   const copyText = useMemo(() => extractMessageText(message), [message])
   const attachments = message.attachments ?? EmptyAttachments
   const imageAttachments = message.serialized?.imageAttachments ?? EmptyImageAttachments
-  const browserElementSelections =
-    message.browserElementSelections ?? EmptyBrowserElementSelections
+  const browserElementSelections = message.browserElementSelections ?? EmptyBrowserElementSelections
   const [previewOpenIndex, setPreviewOpenIndex] = useState<Nullable<number>>(null)
   const previewItems = useMemo(
     () => buildPreviewItems(attachments, imageAttachments),
@@ -132,6 +135,7 @@ function UserMessageBubbleInner({
                     messageId={message.id}
                     disabled={!canRewindToMessage}
                     onRewind={onRewindToMessage}
+                    canChooseRewindFiles={canChooseRewindFiles}
                   />
                 )}
                 {!copyText.isBlank && (

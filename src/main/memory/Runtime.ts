@@ -1,7 +1,7 @@
 import {
-  createMemoryRuntime as createMemoryKnowledgeRuntime,
+  createMemoryRuntime as createMemoryPackageRuntime,
   type MemoryRuntime,
-} from '@velaros/memory-knowledge'
+} from '@velaros/memory'
 import { modelAdapterRegistry } from '@velaros/model-runtime'
 
 import type { ConfigStore } from '../config/Store'
@@ -18,7 +18,7 @@ import { embeddingChatProviderContext } from './EmbeddingChatProviderContext'
  * Mutation/Query/Maintenance 三个领域服务共享这两类存储和同一个 embedding 服务。
  */
 function createMemoryRuntime(configStore: ConfigStore, httpClient: HttpClient): MemoryRuntime {
-  return createMemoryKnowledgeRuntime({
+  return createMemoryPackageRuntime({
     configStore: {
       get store() {
         return configStore.store

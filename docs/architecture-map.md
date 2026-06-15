@@ -34,12 +34,12 @@ shared + packages/core 被 main / preload / renderer / packages 共享
 | `packages/browser-tools`               | `src/Collection.ts`                        | browser 工具集合                                                                   | Electron browser session 实现 |
 | `packages/browser-runtime`             | `src/ElectronBrowserRuntime.ts`            | Electron browser session、脚本构建、artifact 管理                                  | LLM 工具 schema               |
 | `src/main/tools/collections/workspace` | `src/Collection.ts`                        | workspace inspect/edit/execute/refactor 工具                                       | workspace root/session 状态   |
-| `packages/memory-knowledge`            | `src/Runtime.ts`                           | memory/knowledge domain、storage、工具集合                                         | Electron IPC                  |
+| `packages/memory`            | `src/runtime/Runtime.ts`                   | memory/knowledge domain、storage、ingestion、工具集合                              | Electron IPC                  |
 | `src/main/workspace/`                  | `Runtime.ts`、`domain/Service.ts`          | workspace root、kernel、文件/git/命令域能力                                        | agent prompt                  |
 | `src/main/system/`                     | `Runtime.ts`、`domain/Service.ts`          | 系统概览、项目发现、Git/Browser/System façade                                      | 工具 schema                   |
 | `src/renderer/`                        | `pages/ChatPage.tsx`、feature hooks        | 产品 UI、stream 状态归并、工具结果展示                                             | 直接读写 main/domain          |
 
-- Memory curation pipeline and merge policy: `packages/memory-knowledge/src/memory/curation/**`
+- Memory curation pipeline and merge policy: `packages/memory/src/memory/curation/**`
 
 ## 启动装配
 
@@ -134,7 +134,7 @@ ToolService.warmup()
 | browser                                 | `packages/browser-tools/src/**`           |
 | workspace inspect/edit/execute/refactor | `src/main/tools/collections/workspace/**` |
 | system-control                          | `packages/system-tools/src/**`            |
-| memory / knowledge / recall             | `packages/memory-knowledge/src/**`        |
+| memory / knowledge / recall             | `packages/memory/src/**`        |
 | office                                  | `packages/office-tools/src/**`            |
 
 工具执行策略、orchestrator gate、result effects 在 `packages/agent-runtime/src/tools/**`。

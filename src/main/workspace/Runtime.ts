@@ -33,6 +33,10 @@ import {
 
 const log = Log.tag('createWorkspaceRuntime')
 
+interface CreateWorkspaceRuntimeOptions {
+  onWorkspaceFilesChanged?: (event: SystemWorkspaceFilesChangedEvent) => void
+}
+
 function emitWorkspaceFilesChanged(event: SystemWorkspaceFilesChangedEvent): void {
   for (const window of BrowserWindow.getAllWindows()) {
     if (!window.isDestroyed()) {
@@ -53,7 +57,10 @@ function emitWorkspaceFilesChanged(event: SystemWorkspaceFilesChangedEvent): voi
  *
  * 工作区领域服务是暴露内核、版本控制和命令能力的轻量门面。
  */
-function createWorkspaceRuntime(configStore?: ConfigStore): WorkspaceRuntime {
+function createWorkspaceRuntime(
+  configStore?: ConfigStore,
+  options: CreateWorkspaceRuntimeOptions = {}
+): WorkspaceRuntime {
   const workspaceRootService = new WorkspaceRootService({
     getBrowserSearchEngine: () => configStore?.store.system.browser.searchEngine ?? 'google',
   })
@@ -131,10 +138,12 @@ function createWorkspaceRuntime(configStore?: ConfigStore): WorkspaceRuntime {
       await gitNewFileTracker.trackNewFiles(rootPath, paths)
     },
     (event) => {
-      emitWorkspaceFilesChanged({
+      const changeEvent: SystemWorkspaceFilesChangedEvent = {
         kind: 'velaros.systemWorkspaceFilesChanged',
         ...event,
-      })
+      }
+      options.onWorkspaceFilesChanged?.(changeEvent)
+      emitWorkspaceFilesChanged(changeEvent)
     },
     workspaceCollaborationCoordinator,
   )

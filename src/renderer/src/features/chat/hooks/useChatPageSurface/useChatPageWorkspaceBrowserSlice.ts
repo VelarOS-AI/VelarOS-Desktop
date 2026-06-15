@@ -21,6 +21,7 @@ export interface UseChatPageWorkspaceBrowserSliceResult {
   isWorkspaceMutating: ReturnType<typeof useSessionWorkspace>['isMutating']
   enterBrowserSite: ReturnType<typeof useSessionWorkspace>['enterBrowserSite']
   leaveBrowserSite: ReturnType<typeof useSessionWorkspace>['leaveBrowserSite']
+  setActiveRoot: ReturnType<typeof useSessionWorkspace>['setActiveRoot']
   setSystemWorkspaceActive: ReturnType<typeof useSessionWorkspace>['setSystemWorkspaceActive']
   browserSurface: ChatBrowserWorkspaceSurfaceModel
 }
@@ -35,6 +36,7 @@ export function useChatPageWorkspaceBrowserSlice({
     isMutating: isWorkspaceMutating,
     enterBrowserSite,
     leaveBrowserSite,
+    setActiveRoot,
     setSystemWorkspaceActive,
   } = useSessionWorkspace(sessionId, workspaceRefreshKey)
 
@@ -54,6 +56,7 @@ export function useChatPageWorkspaceBrowserSlice({
     isWorkspaceMutating,
     enterBrowserSite,
     leaveBrowserSite,
+    setActiveRoot,
     setSystemWorkspaceActive,
     browserSurface,
   }

@@ -9,7 +9,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['dev:startup-profile', 'node scripts/devStartupProfile.mjs'],
   ['dev:sourcemap', 'node scripts/devFast.mjs --sourcemap'],
   ['dev:vite-main', 'node scripts/devFast.mjs --vite-main'],
-  ['build', 'bun run check && electron-vite build'],
+  ['build', 'bun run check && electron-vite build && node scripts/packageCodeGraphResources.mjs'],
   ['scripts:help', 'node scripts/package-scripts/help.mjs'],
   ['scripts:run', 'node scripts/package-scripts/run.mjs'],
   ['component-library:api', 'node scripts/generateComponentApi.mjs'],

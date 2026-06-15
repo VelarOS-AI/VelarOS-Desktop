@@ -13,6 +13,7 @@ import { test } from 'bun:test'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
 import {
+  findWorkspaceRootForPath,
   formatWorkspacePathForDisplay,
   resolveWorkspacePath,
 } from '../../../renderer/src/utils/workspace/workspacePath.utils'
@@ -177,6 +178,43 @@ test('formatWorkspacePathForDisplay prefixes inactive workspace root paths with 
     ]),
     'project'
   )
+})
+
+test('findWorkspaceRootForPath returns the most specific existing project root', () => {
+  const roots = [
+    {
+      path: '/Users/mac/project',
+      active: false,
+      exists: true,
+      removable: true,
+      source: 'project' as const,
+    },
+    {
+      path: '/Users/mac/project/packages/app',
+      active: true,
+      exists: true,
+      removable: true,
+      source: 'project' as const,
+    },
+    {
+      path: '/Users/mac/project/packages/missing',
+      active: false,
+      exists: false,
+      removable: true,
+      source: 'project' as const,
+    },
+  ]
+
+  assert.equal(
+    findWorkspaceRootForPath('/Users/mac/project/packages/app/src/main.ts', roots)?.path,
+    '/Users/mac/project/packages/app'
+  )
+  assert.equal(
+    findWorkspaceRootForPath('/Users/mac/project/packages/missing/src/main.ts', roots)?.path,
+    '/Users/mac/project'
+  )
+  assert.equal(findWorkspaceRootForPath('src/main.ts', roots), null)
+  assert.equal(findWorkspaceRootForPath('/Users/mac/other/src/main.ts', roots), null)
 })
 
 test('formatWorkspacePathForDisplay uses the most specific workspace name for nested roots', () => {

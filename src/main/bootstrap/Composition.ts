@@ -67,8 +67,13 @@ class MainComposition {
     const configService = new ConfigService(configStore)
     const toolRegistry = new ToolRegistry()
     const toolBootstrap = new ToolBootstrap(toolRegistry, [new BuiltinProvider()])
+    const projectMemoryLifecycle = new ProjectMemoryLifecycle(codeIntelligenceService)
     // runtime 工厂按领域拆分，便于阅读每个子系统的存储和领域服务组合。
-    const workspaceRuntime = createWorkspaceRuntime(configStore)
+    const workspaceRuntime = createWorkspaceRuntime(configStore, {
+      onWorkspaceFilesChanged: (event) => {
+        projectMemoryLifecycle.scheduleProjectCodeGraphSync(event.rootPath)
+      },
+    })
     const systemRuntime = createSystemRuntime(workspaceRuntime, configStore, this.desktopActions)
     const devWorkbenchRuntime = createDevWorkbenchRuntime()
     const memoryRuntime = createMemoryRuntime(configStore, httpClient)
@@ -126,12 +131,7 @@ class MainComposition {
       ),
       workbenchService: new WorkbenchService(
         workspaceRuntime.workspaceAgentSignals,
-        new ProjectMemoryLifecycle(
-          memoryRuntime.memoryDomainService,
-          knowledgeRuntime.knowledgeDomainService,
-          configService,
-          codeIntelligenceService
-        ),
+        projectMemoryLifecycle,
         workspaceRuntime.workspaceCollaborationCoordinator
       ),
       devWorkbenchService: new DevWorkbenchService(devWorkbenchRuntime.devWorkbenchDomainService),

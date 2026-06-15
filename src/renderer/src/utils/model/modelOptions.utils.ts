@@ -59,12 +59,14 @@ export function createModelSelectOption(
   model: string,
   t: Translate
 ): ModelSelectOption {
-  if (provider === 'airjelly' && isAirJellyCatalogModel(model)) return {
+  if (provider === 'airjelly' && isAirJellyCatalogModel(model))
+    return {
       value: model,
       label: getAirJellyModelLabel(model),
     }
 
-  if (isOpenRouterCompatibleProvider(provider) && model === OpenRouterFreeModelId) return {
+  if (isOpenRouterCompatibleProvider(provider) && model === OpenRouterFreeModelId)
+    return {
       value: model,
       label: t('settings.openRouterFreeDebugLabel'),
       description: t('settings.openRouterFreeDebugHint'),
@@ -89,7 +91,8 @@ export function buildComposerModelOptions({
     provider !== 'airjelly' ||
     resolvedSelectedModel.isBlank ||
     isAirJellyCatalogModel(resolvedSelectedModel)
-  ) return options
+  )
+    return options
 
   return [
     {
@@ -106,6 +109,25 @@ function shouldIncludeRuntimeDefaultModel(provider: ChatProviderId, model: strin
   if (!CustomModelProviderIds.includes(provider)) return false
 
   return provider !== 'airjelly' || !isAirJellyCatalogModel(model)
+}
+
+function isProviderRuntimeSelectableInChat(runtimeConfig: AgentProviderRuntimeConfig): boolean {
+  if (!runtimeConfig.enabled) return false
+
+  const manifest = getModelProviderManifest(runtimeConfig.provider)
+  if (manifest.adapterKind === 'custom-js') return !(runtimeConfig.adapter?.source ?? '').isBlank
+
+  if (runtimeConfig.provider === OllamaProviderId && manifest.apiKeyOptional) {
+    const configuredModel = resolveOllamaChatModel() || runtimeConfig.defaultModel.trim()
+    return (
+      !runtimeConfig.baseURL.isBlank &&
+      !configuredModel.isBlank &&
+      configuredModel !== manifest.defaultModel
+    )
+  }
+
+  const effectiveApiKey = runtimeConfig.apiKey || manifest.defaultApiKey || ''
+  return manifest.apiKeyOptional || !effectiveApiKey.isBlank
 }
 
 function mergeChatConfigRuntime(
@@ -136,20 +158,9 @@ function resolveRuntimeConfig(
 }
 
 export function isProviderRuntimeVisibleInChat(runtimeConfig: AgentProviderRuntimeConfig): boolean {
-  if (!runtimeConfig.enabled) return false
+  if (!isProviderRuntimeSelectableInChat(runtimeConfig)) return false
 
   const manifest = getModelProviderManifest(runtimeConfig.provider)
-  if (manifest.adapterKind === 'custom-js') return !(runtimeConfig.adapter?.source ?? '').isBlank
-
-  if (runtimeConfig.provider === OllamaProviderId && manifest.apiKeyOptional) {
-    const configuredModel = resolveOllamaChatModel() || runtimeConfig.defaultModel.trim()
-    return (
-      !runtimeConfig.baseURL.isBlank &&
-      !configuredModel.isBlank &&
-      configuredModel !== manifest.defaultModel
-    )
-  }
-
   const effectiveApiKey = runtimeConfig.apiKey || manifest.defaultApiKey || ''
   if (effectiveApiKey.isBlank) return false
 
@@ -211,7 +222,12 @@ export function buildAvailableProviderModelOptions({
 
   return ChatProviderPresets.flatMap((preset): ProviderModelSelectOption[] => {
     const runtimeConfig = resolveRuntimeConfig(preset.id, config, providerRuntimeConfigs)
-    if (!isProviderRuntimeVisibleInChat(runtimeConfig)) return []
+    const isEffectiveSelectionProvider = effectiveSelection.provider === preset.id
+    if (
+      !isProviderRuntimeVisibleInChat(runtimeConfig) &&
+      (!isEffectiveSelectionProvider || !isProviderRuntimeSelectableInChat(runtimeConfig))
+    )
+      return []
 
     const defaultModel = getResolvedProviderModel(
       preset.id,

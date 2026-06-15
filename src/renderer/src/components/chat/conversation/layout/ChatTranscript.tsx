@@ -67,19 +67,20 @@ interface ChatTranscriptProps {
   }>
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
-  onOpenWorkspacePath?: (path: string) => void | Promise<void>
+  onOpenWorkspacePath?: (path: string) => unknown
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
   getCanCreateBranch?: (message: ChatMessage) => boolean
   onCreateBranch?: (messageId: string, name: string) => void | Promise<void>
   activeUserActionCardIds?: readonly string[]
   onResolveUserActionCard?: (request: UserActionCardResult) => void | Promise<void>
-  onRewindToMessage?: (messageId: string) => Promise<void>
+  onRewindToMessage?: (messageId: string, options?: { restoreFiles?: boolean }) => Promise<void>
   onTranslateThinkingBlock?: (request: {
     messageId: string
     blockIndex: number
     text: string
   }) => Promise<void>
   canRewindToMessage?: boolean
+  canChooseRewindFiles?: boolean
 }
 
 function ChatTranscriptInner({
@@ -116,6 +117,7 @@ function ChatTranscriptInner({
   onRewindToMessage,
   onTranslateThinkingBlock,
   canRewindToMessage,
+  canChooseRewindFiles,
 }: ChatTranscriptProps): ReactElement {
   markStartupTiming('chat-transcript:render')
   const renderMessageItem = useCallback(
@@ -123,10 +125,7 @@ function ChatTranscriptInner({
       const inlineNotice = toNullable(getInlineNotice?.(message))
 
       return (
-        <div
-          className={itemClassName}
-          data-chat-message={message.id}
-        >
+        <div className={itemClassName} data-chat-message={message.id}>
           <MessageBubble
             message={message}
             browserScreenshotDisplayMode={browserScreenshotDisplayMode}
@@ -158,6 +157,7 @@ function ChatTranscriptInner({
             onRewindToMessage={onRewindToMessage}
             onTranslateThinkingBlock={onTranslateThinkingBlock}
             canRewindToMessage={canRewindToMessage}
+            canChooseRewindFiles={canChooseRewindFiles}
           />
         </div>
       )
@@ -168,6 +168,7 @@ function ChatTranscriptInner({
       billingModel,
       browserScreenshotDisplayMode,
       canRewindToMessage,
+      canChooseRewindFiles,
       getCanCreateBranch,
       getDvdAction,
       getGoalCompletionSummary,
@@ -201,14 +202,9 @@ function ChatTranscriptInner({
   }, [])
 
   return (
-    <div
-      className={className}
-      data-chat-transcript={sessionId}
-    >
+    <div className={className} data-chat-transcript={sessionId}>
       {messages.map((message) => (
-        <Fragment key={getChatTranscriptMessageKey(message)}>
-          {renderMessageItem(message)}
-        </Fragment>
+        <Fragment key={getChatTranscriptMessageKey(message)}>{renderMessageItem(message)}</Fragment>
       ))}
     </div>
   )

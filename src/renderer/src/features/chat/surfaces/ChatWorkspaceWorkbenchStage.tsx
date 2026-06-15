@@ -50,6 +50,8 @@ interface ChatWorkspaceWorkbenchStageProps {
     onFilePanelResizePointerDown: (event: ReactPointerEvent<HTMLDivElement>) => void
   }
   onFileActionsChange: (actions: ChatWorkspaceStageFileActions) => void
+  onRequestedWorkspacePathConsumed?: () => void
+  requestedWorkspacePath?: LooseOptional<string>
   sessionChangeEntries: WorkbenchEmbeddedSessionChangeItem[]
   workspaceRootPath: string
 }
@@ -58,6 +60,8 @@ export function ChatWorkspaceWorkbenchStage({
   activeWorkspacePath = null,
   embeddedChrome,
   onFileActionsChange,
+  onRequestedWorkspacePathConsumed,
+  requestedWorkspacePath = null,
   sessionChangeEntries,
   workspaceRootPath,
 }: ChatWorkspaceWorkbenchStageProps): ReactElement {
@@ -71,8 +75,10 @@ export function ChatWorkspaceWorkbenchStage({
       activeWorkspacePath={activeWorkspacePath}
       embeddedChrome={embeddedChrome}
       project={project}
+      requestedWorkspacePath={requestedWorkspacePath}
       sessionChangeEntries={sessionChangeEntries}
       onFileActionsChange={onFileActionsChange}
+      onRequestedWorkspacePathConsumed={onRequestedWorkspacePathConsumed}
     />
   )
 }
@@ -98,13 +104,17 @@ function ChatWorkspaceWorkbenchStageContent({
   activeWorkspacePath,
   embeddedChrome,
   onFileActionsChange,
+  onRequestedWorkspacePathConsumed,
   project,
+  requestedWorkspacePath,
   sessionChangeEntries,
 }: {
   activeWorkspacePath?: LooseOptional<string>
   embeddedChrome: ChatWorkspaceWorkbenchStageProps['embeddedChrome']
   onFileActionsChange: (actions: ChatWorkspaceStageFileActions) => void
+  onRequestedWorkspacePathConsumed?: () => void
   project: WorkbenchProject
+  requestedWorkspacePath?: LooseOptional<string>
   sessionChangeEntries: WorkbenchEmbeddedSessionChangeItem[]
 }): ReactElement {
   const lastAutoOpenedPathRef = useRef<Nullable<string>>(null)
@@ -149,8 +159,16 @@ function ChatWorkspaceWorkbenchStageContent({
     if (lastAutoOpenedPathRef.current === autoOpenKey) return
     lastAutoOpenedPathRef.current = autoOpenKey
 
-    void handleWorkbenchChatWorkspacePathOpen(path)
-  }, [activeProjectRootPath, activeWorkspacePath, handleWorkbenchChatWorkspacePathOpen])
+    const requestedPath = requestedWorkspacePath?.trim()
+    const consumeRequestedPath = requestedPath === path ? onRequestedWorkspacePathConsumed : null
+    void handleWorkbenchChatWorkspacePathOpen(path).then(() => consumeRequestedPath?.())
+  }, [
+    activeProjectRootPath,
+    activeWorkspacePath,
+    handleWorkbenchChatWorkspacePathOpen,
+    onRequestedWorkspacePathConsumed,
+    requestedWorkspacePath,
+  ])
 
   if (!model.workbench.activeProject) return <div className={styles.stageLoading} aria-busy="true" />
 

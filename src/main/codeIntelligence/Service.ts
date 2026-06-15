@@ -38,20 +38,6 @@ class CodeIntelligenceService implements CodeIntelligenceHostApi {
     return this.config.provider === 'codegraph'
   }
 
-  /**
-   * 根据项目「有效代码行数」规模判断是否值得自动构建 CodeGraph。
-   *
-   * 扫描被截断（说明项目很大）时直接返回 true；否则仅当有效代码行数达到
-   * `minLinesForIndex` 门槛才返回 true。小项目返回 false → 跳过建图。
-   */
-  public shouldIndexProjectScale(metrics: {
-    effectiveLines: number
-    scanComplete: boolean
-  }): boolean {
-    if (!metrics.scanComplete) return true
-    return metrics.effectiveLines >= this.config.minLinesForIndex
-  }
-
   public isProjectEnabled(projectRoot: string): boolean {
     return this.available && this.enabledProjects.has(resolve(projectRoot))
   }
@@ -80,6 +66,17 @@ class CodeIntelligenceService implements CodeIntelligenceHostApi {
 
   public async getStatus(input: CodeProjectInput) {
     return this.getProvider(input.projectRoot).getStatus(input)
+  }
+
+  public async syncProject(input: CodeProjectInput) {
+    const key = resolve(input.projectRoot)
+    const result = await this.resolveProvider(input.projectRoot).syncProject(input)
+    if (result.diagnostics.initialized) {
+      this.enabledProjects.add(key)
+    } else {
+      this.enabledProjects.delete(key)
+    }
+    return result
   }
 
   public async listSymbols(input: Parameters<CodeIntelligenceHostApi['listSymbols']>[0]) {

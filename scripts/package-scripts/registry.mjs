@@ -31,7 +31,7 @@ const PACKAGE_ROLE_HINTS = {
   '@velaros/cli': 'VelarOS 统一命令行门面，内置路由 workspace/system/browser/office/memory/quality/agent。',
   '@velaros/core': '共享契约、错误、常量和运行时工具。',
   '@velaros/ipc': '桌面 IPC channel、类型契约和 renderer IPC surface。',
-  '@velaros/memory-knowledge': '记忆、知识召回和上下文工具集合。',
+  '@velaros/memory': '记忆、知识召回和上下文工具集合。',
   '@velaros/model-runtime': '模型供应商适配器和运行时模型解析。',
   '@velaros/office-tools': '文档、表格、演示、LaTeX/PDF 和 PDF 编辑工具。',
   '@velaros/system-tools': '系统控制、项目发现、运行诊断、workspace root 和开发工作台工具。',

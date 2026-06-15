@@ -61,7 +61,7 @@ test('app top bar does not render a session title before the workspace control',
   assert.doesNotMatch(styles, /topbar-session-title/u)
 })
 
-test('app top bar scopes the branch name to system history control only', () => {
+test('app top bar shows branch history when the session branch tree is available', () => {
   const source = readRendererFile('App.tsx')
   const controls = readRendererFile('features/chat/surfaces/ChatTopBarControls.tsx')
   const control = readRendererFile('components/chat/ChatSessionBranchTopBarControl.tsx')
@@ -165,7 +165,9 @@ test('sail mark removes wave rendering globally', () => {
   const source = readRendererFile('components/brand/VelarSailMark.tsx')
   const styles = readRendererFile('styles/components/brand/VelarSailMark.module.css')
   const sidebar = readRendererFile('components/shell/sidebar/SidebarHeader.tsx')
-  const examples = readRendererFile('features/componentLibrary/examples/FoundationBrandExamples.tsx')
+  const examples = readRendererFile(
+    'features/componentLibrary/examples/FoundationBrandExamples.tsx'
+  )
 
   assert.doesNotMatch(source, /showWaves/u)
   assert.doesNotMatch(source, /shouldShowWaves/u)
@@ -199,13 +201,40 @@ test('completed assistant footer exposes a create branch action next to copy and
   assert.match(bubbleActions, /GitBranchIcon/u)
 })
 
-test('assistant footer create branch action is scoped by session space', () => {
+test('assistant footer create branch action is not scoped to system space', () => {
   const viewModel = readRendererFile('hooks/chat/conversation/useChatConversationViewModel.ts')
   const pane = readRendererFile('components/chat/conversation/layout/ChatConversationPane.tsx')
 
   assert.match(viewModel, /space:\s*currentSession\.space/u)
-  assert.match(pane, /canMutateSessionBranches/u)
-  assert.match(pane, /canMutateSessionBranches\(\{\s*space\s*\}\)/u)
+  assert.doesNotMatch(pane, /canMutateSessionBranches/u)
+  assert.doesNotMatch(pane, /canMutateSessionBranches\(\{\s*space\s*\}\)/u)
+})
+
+test('message rewind dialog keeps file rollback choice scoped and concise', () => {
+  const actions = readRendererFile('components/chat/conversation/actions/MessageBubbleActions.tsx')
+  const pane = readRendererFile('components/chat/conversation/layout/ChatConversationPane.tsx')
+  const transcript = readRendererFile('components/chat/conversation/layout/ChatTranscript.tsx')
+  const bubble = readRendererFile('components/chat/conversation/bubbles/MessageBubble.tsx')
+  const userBubble = readRendererFile('components/chat/conversation/bubbles/UserMessageBubble.tsx')
+  const runtime = readRendererFile(
+    'hooks/chat/runtime/hooks/useChatExecutionActions/useChatExecutionStopRewind.ts'
+  )
+  const zhMessages = readRendererFile('i18n/messages/zh-CN.ts')
+  const enMessages = readRendererFile('i18n/messages/en-US.ts')
+
+  assert.match(pane, /space === WorkspaceSpaceKind\.Project/u)
+  assert.match(transcript, /canChooseRewindFiles/u)
+  assert.match(bubble, /canChooseRewindFiles/u)
+  assert.match(userBubble, /canChooseRewindFiles/u)
+  assert.match(actions, /Checkbox/u)
+  assert.match(actions, /rewindDialogRestoreFiles/u)
+  assert.match(actions, /restoreFiles/u)
+  assert.match(runtime, /options\?:\s*\{\s*restoreFiles\?: boolean\s*\}/u)
+  assert.match(zhMessages, /rewindDialogDescription:\s*'会删除这轮之后的对话和记忆。'/u)
+  assert.match(
+    enMessages,
+    /rewindDialogDescription:\s*'Deletes conversation and memories after this turn.'/u
+  )
 })
 
 test('browser companion controls live in the browser stage toolbar', () => {
@@ -262,7 +291,7 @@ test('browser stage owns a browser-style error page for failed loads', () => {
   assert.match(browserStageStyles, /\.browserErrorCode/u)
 })
 
-test('branch control keeps the tree and moves timeline details into a right-side hierarchy panel', () => {
+test('branch control keeps the persistent tree and moves timeline details into a right-side hierarchy panel', () => {
   const source = readRendererFile('components/chat/ChatBranchControl.tsx')
   const panelSource = readRendererFile('components/chat/ChatBranchControlPanel.tsx')
   const viewModel = readRendererFile('hooks/chat/state/useChatBranchControlViewModel.ts')
@@ -279,19 +308,18 @@ test('branch control keeps the tree and moves timeline details into a right-side
   assert.match(panelSource, /StructureTreeView/u)
   assert.match(
     viewModel,
-    /setSelectedBranchId\(\(current\) => current === branchId \? null : branchId\)/u
+    /setSelectedBranchId\(\(current\) => \(current === branchId \? null : branchId\)\)/u
   )
   assert.match(panelSource, /onSelectNode=\{viewModel\.handleSelectBranchNode\}/u)
   assert.match(panelSource, /showTimeline && selectedTimeline \? \(/u)
   assert.match(panelSource, /className=\{styles\.timelineFlyout\}/u)
   assert.doesNotMatch(panelSource, /BusinessCascadingMenu/u)
-  const footerIndex = panelSource.indexOf('className={styles.panelFooter}')
-  const flyoutIndex = panelSource.indexOf('className={styles.timelineFlyout}')
-  assert.ok(footerIndex > 0, 'restore files footer should still be rendered')
-  assert.ok(
-    flyoutIndex > footerIndex,
-    'restore files footer should live in the left panel before the timeline flyout'
-  )
+  assert.doesNotMatch(panelSource, /className=\{styles\.panelFooter\}/u)
+  assert.doesNotMatch(panelSource, /forms\/Switch/u)
+  assert.doesNotMatch(panelSource, /<Switch/u)
+  assert.doesNotMatch(viewModel, /showRestoreFilesControl/u)
+  assert.doesNotMatch(viewModel, /canToggleRestoreFiles/u)
+  assert.doesNotMatch(viewModel, /setRestoreFiles/u)
   assert.doesNotMatch(panelSource, /timelineFlyout[\s\S]*panelFooter/u)
   assert.match(styles, /\.timelineFlyout/u)
   assert.match(styles, /overflow:\s*visible/u)

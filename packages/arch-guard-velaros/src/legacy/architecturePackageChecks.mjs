@@ -415,7 +415,7 @@ function checkPackageSourceImports(packageContext, report) {
         relativeAgentRuntimePath.startsWith('knowledge/')
       ) {
         sourceSection.add(
-          `${file}: memory/knowledge chunking, query, and indexing helpers belong in @velaros/memory-knowledge, not @velaros/agent-runtime.`
+          `${file}: memory/knowledge chunking, query, and indexing helpers belong in @velaros/memory, not @velaros/agent-runtime.`
         )
       }
 
@@ -612,7 +612,7 @@ function checkPublishedPackageArtifacts(packageContext, report) {
 
       if (
         (relativePath.startsWith('packages/browser-tools/dist/') ||
-          relativePath.startsWith('packages/memory-knowledge/dist/') ||
+          relativePath.startsWith('packages/memory/dist/') ||
           relativePath.startsWith('packages/system-tools/dist/')) &&
         (specifier === '@velaros/agent-runtime' || specifier.startsWith('@velaros/agent-runtime/'))
       ) {

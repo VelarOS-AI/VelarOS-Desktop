@@ -53,11 +53,14 @@ function useDeferredComposerMount(defer: boolean): boolean {
 
     setMounted(false)
     let secondFrame: Nullable<ReturnType<typeof timers.nextFrame>> = null
-    const firstFrame = timers.nextFrame(() => {
-      secondFrame = timers.nextFrame(() => setMounted(true), {
-        label: 'chat.composer.ready',
-      })
-    }, { label: 'chat.composer.afterTranscriptPaint' })
+    const firstFrame = timers.nextFrame(
+      () => {
+        secondFrame = timers.nextFrame(() => setMounted(true), {
+          label: 'chat.composer.ready',
+        })
+      },
+      { label: 'chat.composer.afterTranscriptPaint' }
+    )
 
     return () => {
       firstFrame.cancel()
@@ -79,7 +82,10 @@ export interface ChatSessionPaneExecutionCapabilities {
   createSessionBranch?: (name: string) => Promise<void>
   dismissStickyDockItem: (itemId: string) => void
   resolveConfirmation: (...args: ResolveConfirmationArgs) => void | Promise<void>
-  rewindToMessage: (messageId: string) => Promise<Nullable<ChatMessage>>
+  rewindToMessage: (
+    messageId: string,
+    options?: { restoreFiles?: boolean }
+  ) => Promise<Nullable<ChatMessage>>
   translateThinkingBlock: NonNullable<ChatConversationPaneProps['onTranslateThinkingBlock']>
 }
 
@@ -116,7 +122,7 @@ export interface ChatSessionPaneSurfaceProps {
   variant?: 'default' | 'side'
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
-  onOpenWorkspacePath?: (path: string) => void | Promise<void>
+  onOpenWorkspacePath?: (path: string) => unknown
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
   getDvdAction?: ChatConversationPaneProps['getDvdAction']
 }
@@ -147,10 +153,10 @@ export function ChatSessionPaneSurface({
   const toolRenderCapabilities = useMemo(() => createLiveChatToolRenderCapabilities(), [])
   const composerMounted = useDeferredComposerMount(!isLanding && !conversation.messages.isEmpty)
   const composer = composerMounted ? (
-      <Suspense fallback={null}>
-        <LazyChatComposer control={composerControl} density={composerDensity} />
-      </Suspense>
-    ) : null
+    <Suspense fallback={null}>
+      <LazyChatComposer control={composerControl} density={composerDensity} />
+    </Suspense>
+  ) : null
 
   return (
     <ChatToolRenderCapabilitiesProvider value={toolRenderCapabilities}>
@@ -184,8 +190,8 @@ export function ChatSessionPaneSurface({
           !conversationReadOnly,
           capabilities.composer.submitAwaitingInput
         )}
-        onRewindToMessage={optionalWhen(!conversationReadOnly, async (messageId) => {
-          const rewoundMessage = await capabilities.execution.rewindToMessage(messageId)
+        onRewindToMessage={optionalWhen(!conversationReadOnly, async (messageId, options) => {
+          const rewoundMessage = await capabilities.execution.rewindToMessage(messageId, options)
           await capabilities.composer.restoreMessageToInput(rewoundMessage)
         })}
         onTranslateThinkingBlock={optionalWhen(

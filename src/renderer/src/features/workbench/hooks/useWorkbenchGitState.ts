@@ -10,9 +10,13 @@ import {
 } from '@/features/workbench/models/git/workbenchGitModel'
 import {
   buildWorkbenchGitTopBarSummary,
+  resolveWorkbenchCanShowGitBranchControl,
   resolveWorkbenchHasGitRepository,
 } from '@/features/workbench/models/git/workbenchGitTopBarModel'
-import { getWorkbenchSessionId, type WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
+import {
+  getWorkbenchSessionId,
+  type WorkbenchProject,
+} from '@/features/workbench/models/project/workbenchProjects'
 
 interface UseWorkbenchGitStateOptions {
   activeProject: Nullable<WorkbenchProject>
@@ -59,20 +63,23 @@ export function useWorkbenchGitState({
 
   const topBarSummary = useMemo(
     () => buildWorkbenchGitTopBarSummary(summary, lineStatsSnapshot),
-    [lineStatsSnapshot, summary],
+    [lineStatsSnapshot, summary]
+  )
+  const canShowGitBranchControl = resolveWorkbenchCanShowGitBranchControl(
+    summary,
+    lineStatsSnapshot
   )
   const hasGitRepository = resolveWorkbenchHasGitRepository(summary, lineStatsSnapshot)
   const changeItems = useMemo(
-    () =>
-      summary?.repository
-        ? buildWorkbenchGitChangeItems(summary.status?.entries ?? [])
-        : [],
-    [summary?.repository, summary?.status?.entries],
+    () => (summary?.repository ? buildWorkbenchGitChangeItems(summary.status?.entries ?? []) : []),
+    [summary?.repository, summary?.status?.entries]
   )
   const decorations = useMemo(
     () =>
-      summary?.repository ? buildWorkbenchGitDecorationMap(changeItems) : EMPTY_WORKBENCH_GIT_DECORATIONS,
-    [changeItems, summary?.repository],
+      summary?.repository
+        ? buildWorkbenchGitDecorationMap(changeItems)
+        : EMPTY_WORKBENCH_GIT_DECORATIONS,
+    [changeItems, summary?.repository]
   )
 
   useEffect(() => {
@@ -88,7 +95,7 @@ export function useWorkbenchGitState({
         refreshLineStats({ reason: 'git-action', force: true }),
       ])
     },
-    [refreshLineStats, refreshSummary],
+    [refreshLineStats, refreshSummary]
   )
 
   const refreshAfterAgentRun = useMemo(
@@ -98,7 +105,7 @@ export function useWorkbenchGitState({
         refreshLineStats({ reason: 'files-changed' }),
       ])
     },
-    [refreshLineStats, refreshSummary],
+    [refreshLineStats, refreshSummary]
   )
 
   const refreshGitPanel = useMemo(
@@ -108,11 +115,12 @@ export function useWorkbenchGitState({
         refreshLineStats({ reason: 'manual', force: true }),
       ])
     },
-    [refreshLineStats, refreshSummary],
+    [refreshLineStats, refreshSummary]
   )
 
   return {
     changeItems,
+    canShowGitBranchControl,
     decorations,
     error: summaryError ?? lineStatsError,
     hasGitRepository,

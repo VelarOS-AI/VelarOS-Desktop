@@ -19,7 +19,7 @@ const WorkspaceAliases = {
   '@velaros/core': './packages/core/src',
   '@velaros/ipc': './packages/ipc/src',
   '@velaros/model-runtime': './packages/model-runtime/src',
-  '@velaros/memory-knowledge': './packages/memory-knowledge/src',
+  '@velaros/memory': './packages/memory/src',
   '@velaros/office-tools': './packages/office-tools/src',
   '@velaros/system-tools': './packages/system-tools/src',
   '@velaros/workspace': './packages/workspace/src',

@@ -94,8 +94,10 @@ interface ChatWorkspaceStageChromeProps {
   children: ChatWorkspaceStageChromeChildren
   debugOpen: boolean
   messages: ChatMessage[]
+  requestedWorkspacePath?: LooseOptional<string>
   workspaceRootPath?: LooseOptional<string>
   onDebugOpenChange?: (open: boolean) => void
+  onRequestedWorkspacePathConsumed?: () => void
 }
 
 export function ChatWorkspaceStageChrome({
@@ -103,6 +105,8 @@ export function ChatWorkspaceStageChrome({
   debugOpen,
   messages,
   onDebugOpenChange,
+  onRequestedWorkspacePathConsumed,
+  requestedWorkspacePath = null,
   workspaceRootPath = null,
 }: ChatWorkspaceStageChromeProps): ReactElement {
   const { debugFeaturesEnabled } = useRendererPreferences()
@@ -123,7 +127,7 @@ export function ChatWorkspaceStageChrome({
   const isWorkspaceStageFilePanelInlineRef = useRef(isWorkspaceStageFilePanelInline)
   const hasWorkspaceStage = !!workspaceRootPath
   const chatRail = isFunction(children) ? children(stageFileActions) : children
-  const activeWorkspacePath = resolveChatWorkspaceStageActivePath(messages)
+  const activeWorkspacePath = requestedWorkspacePath ?? resolveChatWorkspaceStageActivePath(messages)
   const sessionChangeEntries = resolveChatWorkspaceStageSessionChanges(messages)
   const contentStyle = optionalWhen(hasWorkspaceStage, {
     '--chat-workspace-rail-width': `${chatRailWidth}px`,
@@ -367,6 +371,7 @@ export function ChatWorkspaceStageChrome({
                 <LazyChatWorkspaceWorkbenchStage
                   workspaceRootPath={workspaceRootPath}
                   activeWorkspacePath={activeWorkspacePath}
+                  requestedWorkspacePath={requestedWorkspacePath}
                   embeddedChrome={{
                     filePanelWidth,
                     isFilePanelInline: isWorkspaceStageFilePanelInline,
@@ -375,6 +380,7 @@ export function ChatWorkspaceStageChrome({
                   }}
                   sessionChangeEntries={sessionChangeEntries}
                   onFileActionsChange={setStageFileActions}
+                  onRequestedWorkspacePathConsumed={onRequestedWorkspacePathConsumed}
                 />
               </Suspense>
             </div>

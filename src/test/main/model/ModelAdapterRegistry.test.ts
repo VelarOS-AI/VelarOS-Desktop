@@ -14,7 +14,7 @@ import { ChatProviderPresets } from '@velaros/core/constants/chat'
 import type { ChatProviderId } from '@velaros/core/types'
 import { modelAdapterRegistry } from '@velaros/model-runtime'
 
-const FreeLLMApiProviderId = 'freellmapi' as ChatProviderId
+const GenericGatewayProviderId = 'freellmapi' as ChatProviderId
 
 test('model adapter registry supports every configured chat provider', () => {
   ChatProviderPresets.forEach((preset) => {
@@ -26,6 +26,6 @@ test('model adapter registry supports every configured chat provider', () => {
   })
 })
 
-test('model adapter registry treats FreeLLMAPI as OpenAI-compatible', () => {
-  assert.equal(modelAdapterRegistry.supportsProvider(FreeLLMApiProviderId), true)
+test('model adapter registry treats the generic gateway as OpenAI-compatible', () => {
+  assert.equal(modelAdapterRegistry.supportsProvider(GenericGatewayProviderId), true)
 })

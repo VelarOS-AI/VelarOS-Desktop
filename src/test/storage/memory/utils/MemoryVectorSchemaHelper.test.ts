@@ -11,10 +11,11 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import {
+  buildVectorStoreStats,
   findSingleColumnIndex,
   isMatchingScalarIndexType,
   MemoryVectorQuery,
-} from '@velaros/memory-knowledge'
+} from '@velaros/memory'
 
 test('MemoryVectorQuery builds bool-based active search filters', () => {
   const helper = new MemoryVectorQuery()
@@ -41,4 +42,28 @@ test('MemoryVectorSchemaHelper matches current scalar index descriptors', () => 
   assert.equal(isMatchingScalarIndexType('BTree', 'btree'), true)
   assert.equal(isMatchingScalarIndexType('Bitmap', 'bitmap'), true)
   assert.equal(isMatchingScalarIndexType('BTree', 'bitmap'), false)
+})
+
+test('shared vector stats helper maps LanceDB index descriptors', () => {
+  const stats = buildVectorStoreStats({
+    path: '/tmp/lance',
+    tableName: 'memory_chunks',
+    rowCount: 12,
+    dimensions: 1536,
+    indices: [
+      { name: 'idx_memory_id', indexType: 'BTree', columns: ['memory_id'] },
+      { name: 'idx_vector', indexType: 'IvfPq', columns: ['vector'] },
+    ],
+  })
+
+  assert.deepEqual(stats, {
+    path: '/tmp/lance',
+    tableName: 'memory_chunks',
+    rowCount: 12,
+    dimensions: 1536,
+    indices: [
+      { name: 'idx_memory_id', type: 'BTree', columns: ['memory_id'] },
+      { name: 'idx_vector', type: 'IvfPq', columns: ['vector'] },
+    ],
+  })
 })

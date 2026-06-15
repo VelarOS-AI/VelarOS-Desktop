@@ -50,7 +50,7 @@ type MessageContentBlockRenderContext = {
   blockIndex?: number
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
-  onOpenWorkspacePath?: (path: string) => void | Promise<void>
+  onOpenWorkspacePath?: (path: string) => unknown
   activeUserActionCardIds?: readonly string[]
   onResolveUserActionCard?: (request: UserActionCardResult) => void | Promise<void>
   onTranslateThinkingBlock?: (request: {
@@ -77,7 +77,7 @@ interface MessageContentBlockProps {
   blockIndex?: number
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
-  onOpenWorkspacePath?: (path: string) => void | Promise<void>
+  onOpenWorkspacePath?: (path: string) => unknown
   activeUserActionCardIds?: readonly string[]
   onResolveUserActionCard?: (request: UserActionCardResult) => void | Promise<void>
   onTranslateThinkingBlock?: (request: {
@@ -212,7 +212,7 @@ function DeferredMessageMarkdownBlock({
   tailMarker?: LooseOptional<ChatMessageRunMarker>
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
-  onOpenWorkspacePath?: (path: string) => void | Promise<void>
+  onOpenWorkspacePath?: (path: string) => unknown
 }): ReactElement {
   const richRendererReady = useAfterFirstPaint()
   const fallback = <PlainTextBlockFallback block={block} />

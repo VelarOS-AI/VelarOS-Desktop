@@ -5,10 +5,22 @@
  * area: main
  */
 import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
 import { parseCodeGraphSearchResults, parseCodeGraphStatus } from '../../../main/codeIntelligence/codegraph/normalize'
+
+async function withTempDir<T>(fn: (dir: string) => Promise<T>): Promise<T> {
+    const dir = await mkdtemp(join(tmpdir(), 'vela-codegraph-bundled-'))
+    try {
+      return await fn(dir)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+}
 
 test('CodeGraph normalization parses status JSON from fixture shape', () => {
     const parsed = parseCodeGraphStatus('/tmp/project', {
@@ -56,8 +68,31 @@ test('CodeGraphBinaryResolver resolve returns launch spec when platform package 
       '../../../main/codeIntelligence/codegraph/CodeGraphBinaryResolver'
     )
     const spec = codeGraphBinaryResolver.resolve()
-  if (spec) {
+    assert.ok(spec, 'expected resolver to find the installed platform package')
     assert.ok(spec.command)
     assert.equal(spec.env.CODEGRAPH_NO_DOWNLOAD, '1')
-  }
+})
+
+test('CodeGraphBinaryResolver resolve can use bundled app resources without node_modules resolution', async () => {
+    await withTempDir(async (resourcesRoot) => {
+      const packageName = `@colbymchenry/codegraph-${process.platform}-${process.arch}`
+      const packageRoot = join(resourcesRoot, 'codegraph', packageName)
+      await mkdir(join(packageRoot, 'bin'), { recursive: true })
+      await writeFile(join(packageRoot, 'package.json'), JSON.stringify({ version: '9.9.9' }))
+      await writeFile(join(packageRoot, 'bin', 'codegraph'), '#!/bin/sh\n')
+
+      const { CodeGraphBinaryResolver } = await import(
+        '../../../main/codeIntelligence/codegraph/CodeGraphBinaryResolver'
+      )
+      const resolver = new CodeGraphBinaryResolver({
+        packageResolver: () => null,
+        resourceRoots: [resourcesRoot],
+      })
+      const spec = resolver.resolve()
+
+      assert.ok(spec, 'expected resolver to find bundled CodeGraph resource')
+      assert.equal(spec.packageRoot, packageRoot)
+      assert.equal(spec.version, '9.9.9')
+      assert.equal(spec.command, join(packageRoot, 'bin', 'codegraph'))
+    })
 })

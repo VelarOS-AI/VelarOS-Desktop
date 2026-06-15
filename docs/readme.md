@@ -49,7 +49,7 @@
 | [modules/tools.md](./modules/tools.md) | 工具系统 |
 | [modules/domain-execution.md](./modules/domain-execution.md) | Execution domain |
 | [modules/domain-workspace.md](./modules/domain-workspace.md) | Workspace domain |
-| [modules/domain-memory-knowledge.md](./modules/domain-memory-knowledge.md) | Memory / Knowledge domain |
+| [modules/domain-memory.md](./modules/domain-memory.md) | Memory / Knowledge domain |
 | [modules/domain-system.md](./modules/domain-system.md) | System domain |
 | [modules/infrastructure-browser.md](./modules/infrastructure-browser.md) | Browser runtime |
 | [modules/storage.md](./modules/storage.md) | Storage 与基础设施 |

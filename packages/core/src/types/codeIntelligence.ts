@@ -353,14 +353,6 @@ export interface CodeIntelligenceConfig {
   fallbackToLocalAdapters: boolean
   maxContextChars: number
   maxExploreFiles: number
-  /**
-   * 自动构建 CodeGraph 的最小「有效代码行数」门槛。
-   *
-   * 仅当项目扫描的有效代码行数（非空行）达到该值，或扫描已被截断（说明项目很大）时，
-   * 才在 AI 索引预热阶段自动启动 CodeGraph 建图；低于该门槛的小项目跳过建图，
-   * 用 grep/read 已足够廉价。仅控制 CodeGraph，不影响项目记忆/知识同步与前端弹窗。
-   */
-  minLinesForIndex: number
 }
 
 export const CodeIntelligenceCapabilityIds = {
@@ -406,7 +398,6 @@ export const DefaultCodeIntelligenceConfig: CodeIntelligenceConfig = {
   fallbackToLocalAdapters: true,
   maxContextChars: 30_000,
   maxExploreFiles: 12,
-  minLinesForIndex: 20_000,
 }
 
 /** 供无法导入 `main` 的包使用的收窄 API 表面。 */
@@ -415,7 +406,7 @@ export interface CodeIntelligenceHostApi {
   /**
    * 代码智能是否已对该项目启用。
    *
-   * 边界约定：仅 Workbench 的「项目 AI 索引」会激活项目（warmupProject）。
+   * 边界约定：仅 Workbench 的「代码图谱构建」会激活项目（warmupProject）。
    * 聊天页不会激活，因此其经由共享内核的符号/定义查询不应走代码智能，
    * 而是回退本地 adapter，且不会触发后端服务启动。
    */

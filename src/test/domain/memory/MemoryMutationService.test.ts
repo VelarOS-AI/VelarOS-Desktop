@@ -13,7 +13,7 @@ import { test } from 'bun:test'
 import { MemoryKinds } from '@velaros/core/constants/storage'
 import { AppError } from '@velaros/core/error'
 import type { MemoryRecord } from '@velaros/core/types'
-import { MemoryChunkBuilder, MemoryMutation, memoryMutationHelper } from '@velaros/memory-knowledge'
+import { MemoryChunkBuilder, MemoryMutation, memoryMutationHelper } from '@velaros/memory'
 
 function createMemoryRecord(overrides: Partial<MemoryRecord> = {}): MemoryRecord {
   const now = Date.now()
@@ -167,8 +167,8 @@ test('upsertMemory indexes structured memory chunks for vector retrieval', async
       '把记忆向量索引改成结构化分块。',
       '',
       '最新变更路径',
-      'packages/memory-knowledge/src/memory/domain/Mutation.ts',
-      'packages/memory-knowledge/src/memory/storage/Vectors.ts',
+      'packages/memory/src/memory/domain/Mutation.ts',
+      'packages/memory/src/memory/storage/Vectors.ts',
       '',
       '任务符号',
       '- MemoryMutation.indexMemoryRecord',

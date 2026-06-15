@@ -129,7 +129,7 @@ export function AssistantMessageBubble({
   goalCompletionSummary?: LooseOptional<GoalCompletionActivitySummary>
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
-  onOpenWorkspacePath?: (path: string) => void | Promise<void>
+  onOpenWorkspacePath?: (path: string) => unknown
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
   onCreateBranch?: (name: string) => void | Promise<void>
   activeUserActionCardIds?: readonly string[]

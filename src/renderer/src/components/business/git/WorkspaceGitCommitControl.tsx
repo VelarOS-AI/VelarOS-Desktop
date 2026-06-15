@@ -8,7 +8,11 @@ import {
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
 
-import type { SystemWorkspaceGitActionRequest, SystemWorkspaceGitSummary, WorkspaceGitBranch } from '@velaros/core/types'
+import type {
+  SystemWorkspaceGitActionRequest,
+  SystemWorkspaceGitSummary,
+  WorkspaceGitBranch,
+} from '@velaros/core/types'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { AnchoredPopover } from '@velaros/ui/primitives/overlays/AnchoredPopover'
@@ -171,35 +175,39 @@ export function WorkspaceGitCommitControl({
   const { t } = useI18n()
   const usesExternalGitSummaries = isPresent(externalRefresh)
 
-  const {
-    activeSummary: fetchedSummary,
-    refresh: fetchedRefresh,
-  } = useWorkspaceGitSummaries(sessionId, {
-    refreshKey,
-    enabled: !usesExternalGitSummaries,
-    refreshOnMount: true,
-    watchFileChanges: true,
-    watchSessionWorkspace: true,
-  })
+  const { activeSummary: fetchedSummary, refresh: fetchedRefresh } = useWorkspaceGitSummaries(
+    sessionId,
+    {
+      refreshKey,
+      enabled: !usesExternalGitSummaries,
+      refreshOnMount: true,
+      watchFileChanges: true,
+      watchSessionWorkspace: true,
+    }
+  )
   const summary = usesExternalGitSummaries ? externalSummary : fetchedSummary
   const refresh = usesExternalGitSummaries ? externalRefresh : fetchedRefresh
 
-  const panel = useGitCommitPanel(sessionId, refresh ?? (async () => undefined), onRepositoryChanged, {
-    privateKeyPath: gitSshKeyPath,
-  })
+  const panel = useGitCommitPanel(
+    sessionId,
+    refresh ?? (async () => undefined),
+    onRepositoryChanged,
+    {
+      privateKeyPath: gitSshKeyPath,
+    }
+  )
 
   const status = toNullable(summary?.status)
 
-  if (!summary?.repository || !status) return null
+  if (!summary?.repository || !status?.branch) return null
 
   const isDirty = !status.isClean
   const isDisabled = disabled || !isDirty || panel.isBusy
-  const branch = status.branch ?? t('common.unknown')
+  const branch = status.branch
 
-  const branches: WorkspaceGitBranch[] =
-    !summary.branches.isEmpty || !status.branch
-      ? summary.branches
-      : [{ name: status.branch, current: true, upstream: status.upstream }]
+  const branches: WorkspaceGitBranch[] = !summary.branches.isEmpty
+    ? summary.branches
+    : [{ name: branch, current: true, upstream: status.upstream }]
 
   const tooltip = panel.isSwitching
     ? t('topBar.gitSwitchPendingTooltip', { branch: panel.pendingBranch ?? branch })

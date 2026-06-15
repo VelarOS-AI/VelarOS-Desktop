@@ -28,10 +28,10 @@ export function shouldSyncRuntimeModelToSession(
 ): boolean {
   return (
     !!runtimeModel &&
-    (!!runtimeModel.fallbackReason ||
-      (runtimeModel.provider === 'airjelly' &&
-        !runtimeModel.model.isBlank &&
-        runtimeModel.model !== AirJellyAutoModelId))
+    runtimeModel.resolutionSource === 'chat-config' &&
+    runtimeModel.provider === 'airjelly' &&
+    !runtimeModel.model.isBlank &&
+    runtimeModel.model !== AirJellyAutoModelId
   )
 }
 

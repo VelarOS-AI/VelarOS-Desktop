@@ -5,7 +5,8 @@
  * 对外按浏览器、组合器、会话区、会话、执行和调试分组，让页面只做布局拼装。
  */
 
-import type { AgentDeveloperContext, AgentSurfaceId } from '@velaros/core/types'
+import { WorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
+import type { AgentDeveloperContext, AgentSurfaceId, WorkspaceRootEntry } from '@velaros/core/types'
 
 import { type useChat } from '@hooks/chat'
 import type { ChatBrowserWorkspaceSurfaceModel } from '@hooks/chat/browser/useChatBrowserWorkspaceSurface'
@@ -30,6 +31,10 @@ export interface UseChatPageSurfaceResult {
   session: ChatSession
   workspace: {
     activeProjectRootPath: Nullable<string>
+    projectRoots: WorkspaceRootEntry[]
+    setActiveProjectRootPath: ReturnType<
+      typeof useChatPageWorkspaceBrowserSlice
+    >['setActiveRoot']
     setSystemWorkspaceActive: ReturnType<
       typeof useChatPageWorkspaceBrowserSlice
     >['setSystemWorkspaceActive']
@@ -97,6 +102,10 @@ export function useChatPageSurface({
       activeProjectRootPath: workspaceBrowser.workspaceOverview
         ? getActiveProjectWorkspaceRootPath(workspaceBrowser.workspaceOverview)
         : null,
+      projectRoots: workspaceBrowser.workspaceOverview?.workspaceRoots.filter(
+        (root) => root.source === WorkspaceRootSource.Project
+      ) ?? [],
+      setActiveProjectRootPath: workspaceBrowser.setActiveRoot,
       setSystemWorkspaceActive: workspaceBrowser.setSystemWorkspaceActive,
     },
     execution: {

@@ -32,11 +32,10 @@ import type {
 } from '@velaros/core/types'
 import {
   findProviderRuntimeConfig,
-  getFirstConfiguredProviderRuntimeConfig,
   isProviderRuntimeConfigured,
 } from '@velaros/core/utils/ProviderRuntimeAvailability'
 
-import { type AirJellyAgentModelConfig,airJellyGatewayClient } from './AirJellyGatewayClient'
+import { type AirJellyAgentModelConfig, airJellyGatewayClient } from './AirJellyGatewayClient'
 import type { LanguageModelFactory } from './ModelAdapter'
 import { modelAdapterRegistry } from './ModelAdapterRegistry'
 import { createThinkingDepthProviderOptions } from './ThinkingDepthModelOptions'
@@ -75,7 +74,7 @@ type ResolutionTraceEntry = ResolvedAgentModelRuntime['resolutionTrace'][number]
  *     模型是否仍在服务商的可选列表里；不可用时走模型选择回退。
  *  2. AirJelly 网关：调用网关接口拿到具体可用模型和上下文窗口，必要时回退到内置常量。
  *  3. OpenRouter 自动/免费模型：填充路由参数，透传给模型适配层。
- *  4. 兜底：若聊天配置不可用，从服务商运行配置池中按顺序挑选第一个可用服务商。
+ *  4. 若聊天配置不可用，直接报错；运行时不会静默切换到其它 provider。
  *
  * 解析过程会留下轨迹，标记每个候选服务商是选中还是跳过及原因，
  * 这条轨迹会随本轮消息一起发到界面用于调试面板。
@@ -133,7 +132,8 @@ class AgentModelResolver {
         chatProviderEnabled,
         providerRuntimeConfigs
       )
-    ) return this.createRuntime(
+    )
+      return this.createRuntime(
         chatConfig.provider,
         chatModelResolution.model,
         this.resolveRuntimeApiKey(chatConfig.apiKey, chatRuntimeConfig),
@@ -147,35 +147,7 @@ class AgentModelResolver {
         chatModelFallbackReason
       )
 
-    const fallback = this.getFirstAvailableProviderConfig(providerRuntimeConfigs)
-    if (fallback) {
-      const fallbackModel = getResolvedProviderModel(fallback.provider, fallback.defaultModel)
-      const fallbackReason = '当前聊天 provider 不可用'
-      return this.createRuntime(
-        fallback.provider,
-        fallbackModel,
-        fallback.apiKey,
-        fallback.baseURL,
-        chatConfig.thinkingDepth,
-        chatConfig.runProfile,
-        openRouterConfig,
-        toNullable(fallback.adapter),
-        'provider-pool',
-        this.buildProviderPoolFallbackTrace(
-          chatConfig.provider,
-          chatConfig.model,
-          fallback.provider,
-          fallbackModel,
-          fallbackReason
-        ),
-        `${fallbackReason}，已从 provider-pool 回退到 ${fallback.provider} / ${fallbackModel}`
-      )
-    }
-
-    throw new AppError(
-      'VALIDATION',
-      '当前聊天 provider 不可用，provider-pool 中没有可用 provider。请启用当前 provider，或在模型设置中启用至少一个可用 fallback provider。'
-    )
+    throw this.createUnavailableProviderError()
   }
 
   private buildChatModelResolutionTrace(
@@ -189,19 +161,6 @@ class AgentModelResolver {
     return [
       this.buildSkippedTraceEntry(provider, requestedModel, '当前聊天模型已不在可用列表中'),
       this.buildSelectedTraceEntry(provider, selectedModel),
-    ]
-  }
-
-  private buildProviderPoolFallbackTrace(
-    skippedProvider: ChatProviderId,
-    skippedModel: string,
-    selectedProvider: ChatProviderId,
-    selectedModel: string,
-    skippedReason: string
-  ): ResolutionTraceEntry[] {
-    return [
-      this.buildSkippedTraceEntry(skippedProvider, skippedModel, skippedReason),
-      this.buildSelectedTraceEntry(selectedProvider, selectedModel),
     ]
   }
 
@@ -224,15 +183,6 @@ class AgentModelResolver {
       status: 'skipped',
       reason,
     }
-  }
-
-  private getFirstAvailableProviderConfig(
-    providerRuntimeConfigs: AgentProviderRuntimeConfig[]
-  ): Nullable<AgentProviderRuntimeConfig> {
-    return getFirstConfiguredProviderRuntimeConfig(providerRuntimeConfigs, {
-      env: process.env,
-      supportsProvider: (provider) => modelAdapterRegistry.supportsProvider(provider),
-    })
   }
 
   private getProviderRuntimeConfig(
@@ -275,6 +225,13 @@ class AgentModelResolver {
       env: process.env,
       supportsProvider: (provider) => modelAdapterRegistry.supportsProvider(provider),
     })
+  }
+
+  private createUnavailableProviderError(): AppError {
+    return new AppError(
+      'VALIDATION',
+      '当前聊天 provider 不可用。请检查当前 provider 是否启用，并确认 API Key、Base URL 或自定义 adapter 配置有效。系统不会自动切换到其它 provider。'
+    )
   }
 
   private async createRuntime(
@@ -381,7 +338,8 @@ class AgentModelResolver {
     model: string,
     openRouterConfig: OpenRouterRoutingConfig
   ): { model: string; requestOptions?: ModelRequestOptions } {
-    if (!isOpenRouterCompatibleProvider(providerId)) return {
+    if (!isOpenRouterCompatibleProvider(providerId))
+      return {
         model: getResolvedProviderModel(providerId, model),
       }
 
@@ -390,7 +348,8 @@ class AgentModelResolver {
       requestedModel === OpenRouterFreeModelId ||
       (openRouterConfig.useFreeModelsForDebug &&
         (requestedModel.isBlank || requestedModel === OpenRouterAutoModelId))
-    ) return {
+    )
+      return {
         model: OpenRouterFreeModelId,
         requestOptions: {
           openRouter: {
@@ -399,7 +358,8 @@ class AgentModelResolver {
         },
       }
 
-    if (requestedModel.isBlank || requestedModel === OpenRouterAutoModelId) return {
+    if (requestedModel.isBlank || requestedModel === OpenRouterAutoModelId)
+      return {
         model: OpenRouterAutoModelId,
         requestOptions: {
           openRouter: {
@@ -433,8 +393,7 @@ class AgentModelResolver {
           resolveAirJellyAutoContextWindow(contextModel, providerPrefix),
       }
     } catch (error) {
-      const fallbackReason =
-        `AirJelly Gateway metadata unavailable: ${AppError.getMessage(error)}`
+      const fallbackReason = `AirJelly Gateway metadata unavailable: ${AppError.getMessage(error)}`
       this.log.warn('airjelly agent model context fallback', {
         error: AppError.getMessage(error),
       })
@@ -462,7 +421,8 @@ class AgentModelResolver {
       !Number.isFinite(config.contextWindow) ||
       !config.contextWindow ||
       config.contextWindow <= 0
-    ) return undefined
+    )
+      return undefined
 
     return Math.floor(config.contextWindow)
   }

@@ -14,25 +14,25 @@ export interface HistoryControlCapabilities {
   restoreWorkspaceFiles: boolean
 }
 
-export function canMutateSessionBranches(session: Pick<HistoryControlSessionLike, 'space'>): boolean {
-  return (session.space ?? WorkspaceSpaceKind.System) === WorkspaceSpaceKind.System
+export function canMutateSessionBranches(
+  session: Pick<HistoryControlSessionLike, 'space'>
+): boolean {
+  return isPresent(session)
 }
 
 export function resolveHistoryControlCapabilities(
   session: HistoryControlSessionLike
 ): HistoryControlCapabilities {
-  const space = session.space ?? WorkspaceSpaceKind.System
   const hasCheckpoints = !session.checkpoints.checkpoints.isEmpty
   const branchingSupported = isPresent(session.workspaceSourceRoot)
   const hasBranches = branchingSupported && !session.branches.isEmpty
-  const hasBranchAlternatives = hasBranches && session.branches.length > 1
-  const showBranchTree = space === WorkspaceSpaceKind.System && hasBranches
+  const showBranchTree = hasBranches
 
   return {
-    showControl: hasCheckpoints || (space === WorkspaceSpaceKind.System && hasBranchAlternatives),
+    showControl: hasCheckpoints || showBranchTree,
     showBranchTree,
     showTimeline: hasCheckpoints || showBranchTree,
-    restoreWorkspaceFiles: space === WorkspaceSpaceKind.Project,
+    restoreWorkspaceFiles: false,
   }
 }
 
@@ -52,7 +52,7 @@ export function resolveHistoryCheckpointTravelOptions(
 
   switch (space) {
     case WorkspaceSpaceKind.Project:
-      return { restoreFiles: true }
+      return { restoreFiles: !!options?.restoreFiles }
     case WorkspaceSpaceKind.Browser:
       return { restoreFiles: false }
     case WorkspaceSpaceKind.System:
@@ -66,6 +66,10 @@ export interface HistoryMessageRewindContext {
   hasWorkspaceCheckpoint: boolean
 }
 
+export interface HistoryMessageRewindOptions {
+  restoreFiles?: boolean
+}
+
 export interface HistoryMessageRewindFileEffects {
   restoreCheckpoint: boolean
   rollbackFileChanges: boolean
@@ -73,12 +77,18 @@ export interface HistoryMessageRewindFileEffects {
 
 export function resolveHistoryMessageRewindFileEffects(
   session: Pick<HistoryControlSessionLike, 'space'>,
-  context: HistoryMessageRewindContext
+  context: HistoryMessageRewindContext,
+  options?: HistoryMessageRewindOptions
 ): HistoryMessageRewindFileEffects {
   const space = session.space ?? WorkspaceSpaceKind.System
 
   switch (space) {
     case WorkspaceSpaceKind.Project:
+      if (!options?.restoreFiles)
+        return {
+          restoreCheckpoint: false,
+          rollbackFileChanges: false,
+        }
       return {
         restoreCheckpoint: context.hasWorkspaceCheckpoint,
         rollbackFileChanges: !context.hasWorkspaceCheckpoint,
@@ -91,12 +101,12 @@ export function resolveHistoryMessageRewindFileEffects(
     case WorkspaceSpaceKind.System:
       return {
         restoreCheckpoint: false,
-        rollbackFileChanges: true,
+        rollbackFileChanges: false,
       }
     default:
       return {
         restoreCheckpoint: false,
-        rollbackFileChanges: true,
+        rollbackFileChanges: false,
       }
   }
 }

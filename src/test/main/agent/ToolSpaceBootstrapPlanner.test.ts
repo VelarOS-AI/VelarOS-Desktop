@@ -98,6 +98,17 @@ test('planToolSpaceBootstrap forces global discovery for uncertain capability re
   assert.match(result.internalReminder ?? '', /tool_map/)
 })
 
+test('planToolSpaceBootstrap points discovery at current tool_map filters', () => {
+  const result = planToolSpaceBootstrap(
+    plannerInput('需要浏览器截图并生成 PPT')
+  )
+
+  assert.equal(result.forcedToolChoice?.toolName, 'tool_map')
+  assert.match(result.internalReminder ?? '', /op="find"|op="map"/)
+  assert.match(result.internalReminder ?? '', /domainIds|toolOsStates|categoryIds/)
+  assert.doesNotMatch(result.internalReminder ?? '', /availability/)
+})
+
 test('planToolSpaceBootstrap uses global map while preloading concrete uncertain workspace requests', () => {
   const result = planToolSpaceBootstrap(
     plannerInput('我不确定怎么修这个复杂 bug，然后跑测试验证')

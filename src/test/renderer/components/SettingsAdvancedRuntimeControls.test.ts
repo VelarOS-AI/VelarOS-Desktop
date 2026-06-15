@@ -81,6 +81,23 @@ test('settings pages render runtime memory, sandbox, and open permission control
   assert.match(enMessages, /permissionConfirmationModeAskEveryTimeLabel: 'Manual confirm'/u)
 })
 
+test('settings page folds editor roots and prompt appendix into the primary system card', () => {
+  const systemSection = readRepoFile(
+    'src/renderer/src/components/settings/sections/SystemSettingsSection.tsx'
+  )
+  const beforeAdvancedRuntime =
+    systemSection.split('<SettingsSection title={settings.advancedRuntime.title}')[0] ?? ''
+  const afterGitSection = systemSection.split('<SettingsSection title={gitSettings.title}>')[1] ?? ''
+
+  assert.match(beforeAdvancedRuntime, /<DefaultEditorSelectRow/u)
+  assert.match(beforeAdvancedRuntime, /<ProjectDiscoveryRootsPanel/u)
+  assert.match(beforeAdvancedRuntime, /<SystemPromptAppendField/u)
+  assert.doesNotMatch(
+    afterGitSection,
+    /<DefaultEditorSelectRow|<ProjectDiscoveryRootsPanel|<SystemPromptAppendField/u
+  )
+})
+
 test('settings page exposes browser search engine select with google and bing icons', () => {
   const types = readRepoFile('packages/core/src/types/system.ts')
   const defaults = readRepoFile('packages/core/src/constants/config.ts')

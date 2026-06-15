@@ -12,7 +12,7 @@ import { test } from 'bun:test'
 
 import { MemoryKinds, MemoryMatchTypes } from '@velaros/core/constants/storage'
 import type { MemoryRecord, MemorySearchResult, MemoryUpsertInput } from '@velaros/core/types'
-import { AutoMergeCandidateLimit, memoryTools } from '@velaros/memory-knowledge'
+import { AutoMergeCandidateLimit, memoryTools } from '@velaros/memory'
 
 function createMemoryRecord(overrides: Partial<MemoryRecord> = {}): MemoryRecord {
   const now = Date.now()

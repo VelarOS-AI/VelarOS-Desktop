@@ -1,6 +1,6 @@
 import { lazy, type ReactElement, type ReactNode, Suspense, useCallback, useMemo } from 'react'
 
-import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
   ChatMessage,
   ChatProviderId,
@@ -38,7 +38,6 @@ import type {
   ChatTurnContextSnapshot,
   ChatWorkerThread,
 } from '@hooks/chat/runtime/models/chatTypes'
-import { canMutateSessionBranches } from '@utils/chat/chatBranchControl.utils'
 import { getChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
 import { StyleUtils } from '@utils/style/style.utils'
 import { getPlanToolBlockSignature, isPlanToolBlockComplete } from '@utils/tool/planToolBlock.utils'
@@ -127,7 +126,7 @@ export interface ChatConversationPaneProps {
   variant?: 'default' | 'side'
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
-  onOpenWorkspacePath?: (path: string) => void | Promise<void>
+  onOpenWorkspacePath?: (path: string) => unknown
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
   onCreateSessionBranch?: (name: string) => Promise<void>
   onResolveConfirmation?: (
@@ -136,7 +135,7 @@ export interface ChatConversationPaneProps {
     options?: { userActionCardResults?: UserActionCardResult[] }
   ) => void
   onSubmitInput?: (answer: string) => void | Promise<void>
-  onRewindToMessage?: (messageId: string) => Promise<void>
+  onRewindToMessage?: (messageId: string, options?: { restoreFiles?: boolean }) => Promise<void>
   onTranslateThinkingBlock?: (request: {
     messageId: string
     blockIndex: number
@@ -408,14 +407,12 @@ export function ChatConversationPane({
     (message: ChatMessage) =>
       !!onCreateSessionBranch &&
       !!workspaceSourceRoot &&
-      canMutateSessionBranches({ space }) &&
       canRewindToMessage &&
       message.id === latestCompletedAssistantMessageId,
     [
       canRewindToMessage,
       latestCompletedAssistantMessageId,
       onCreateSessionBranch,
-      space,
       workspaceSourceRoot,
     ]
   )
@@ -485,6 +482,7 @@ export function ChatConversationPane({
               onRewindToMessage={onRewindToMessage}
               onTranslateThinkingBlock={onTranslateThinkingBlock}
               canRewindToMessage={canRewindToMessage}
+              canChooseRewindFiles={space === WorkspaceSpaceKind.Project}
               getDvdAction={getDvdAction}
             />
             {!workerThreads.isEmpty && (

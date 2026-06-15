@@ -27,12 +27,12 @@
     "clean": "rm -rf dist",
     "build": "bun run clean && tsc -p tsconfig.build.json && node ../../scripts/fix-esm-extensions.mjs dist && chmod +x dist/cli.js && node ../../scripts/copy-velaros-globals-to-dist.mjs",
     "test": "bun run build && node --test test/*.mjs",
-    "prepack": "bun run --cwd ../core build && bun run --cwd ../workspace build && bun run --cwd ../system-tools build && bun run --cwd ../browser-runtime build && bun run --cwd ../browser-tools build && bun run --cwd ../office-tools build && bun run --cwd ../memory-knowledge build && bun run build"
+    "prepack": "bun run --cwd ../core build && bun run --cwd ../workspace build && bun run --cwd ../system-tools build && bun run --cwd ../browser-runtime build && bun run --cwd ../browser-tools build && bun run --cwd ../office-tools build && bun run --cwd ../memory build && bun run build"
   },
   "dependencies": {
     "@velaros/browser-tools": "workspace:*",
     "@velaros/core": "workspace:*",
-    "@velaros/memory-knowledge": "workspace:*",
+    "@velaros/memory": "workspace:*",
     "@velaros/office-tools": "workspace:*",
     "@velaros/system-tools": "workspace:*",
     "@velaros/workspace": "workspace:*"

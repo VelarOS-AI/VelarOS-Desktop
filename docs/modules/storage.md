@@ -30,13 +30,13 @@
 - `src/main/workspace/storage/**`
 - `src/main/system/storage/**`
 - `src/main/execution/devWorkbench/{RunStore,RuntimeWorkspace,TargetWorkspace}.ts`
-- `packages/memory-knowledge/src/**`
+- `packages/memory/src/**`
 
 ## 主流程示例
 
 ```text
 MemoryDomainService
-  -> packages/memory-knowledge Runtime
+  -> packages/memory Runtime
   -> SQLite / LanceDB / EmbeddingService
 ```
 

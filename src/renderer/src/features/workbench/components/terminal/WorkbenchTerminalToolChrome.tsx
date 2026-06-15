@@ -6,13 +6,7 @@ import {
   useEffect,
   useRef,
 } from 'react'
-import {
-  CaretDownIcon,
-  MinusIcon,
-  PlusIcon,
-  StopIcon,
-  XIcon,
-} from '@phosphor-icons/react'
+import { MinusIcon, PlusIcon, XIcon } from '@phosphor-icons/react'
 
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
@@ -36,7 +30,6 @@ interface WorkbenchTerminalToolHeaderProps {
   onCreateTerminalSession: () => void
   onActiveTerminalSessionChange: (sessionId: string) => void
   onCloseTerminalSession: (sessionId: string) => void
-  onStopTerminalSession: (sessionId: string) => void
   onToggleCollapsed: () => void
 }
 
@@ -47,7 +40,6 @@ export function WorkbenchTerminalToolHeader({
   onCreateTerminalSession,
   onActiveTerminalSessionChange,
   onCloseTerminalSession,
-  onStopTerminalSession,
   onToggleCollapsed,
 }: WorkbenchTerminalToolHeaderProps): ReactElement {
   const { t } = useI18n()
@@ -77,7 +69,9 @@ export function WorkbenchTerminalToolHeader({
               >
                 <span className={styles.terminalSessionTabLabel}>{session.title}</span>
                 {!session.isRunning ? (
-                  <span className={styles.terminalSessionTabMeta}>{t('workbench.terminalExited')}</span>
+                  <span className={styles.terminalSessionTabMeta}>
+                    {t('workbench.terminalExited')}
+                  </span>
                 ) : null}
                 <span
                   className={styles.terminalSessionTabClose}
@@ -105,44 +99,16 @@ export function WorkbenchTerminalToolHeader({
           >
             <PlusIcon size={13} />
           </IconButton>
-          <IconButton
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className={styles.terminalToolHeaderIconButton}
-            title={t('workbench.terminalNew')}
-            label={t('workbench.terminalNew')}
-            onClick={onCreateTerminalSession}
-          >
-            <CaretDownIcon size={12} />
-          </IconButton>
         </div>
       </div>
       <div className={styles.terminalToolHeaderTrailing}>
-        {activeTerminalSession?.isRunning ? (
-          <IconButton
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className={styles.terminalToolHeaderIconButton}
-            title={t('workbench.terminalStop')}
-            label={t('workbench.terminalStop')}
-            onClick={() => onStopTerminalSession(activeTerminalSession.id)}
-          >
-            <StopIcon size={14} />
-          </IconButton>
-        ) : null}
         <IconButton
           type="button"
           variant="ghost"
           size="icon-sm"
           className={styles.terminalToolHeaderIconButton}
-          title={
-            isCollapsed ? t('workbench.expandToolWindow') : t('workbench.collapseToolWindow')
-          }
-          label={
-            isCollapsed ? t('workbench.expandToolWindow') : t('workbench.collapseToolWindow')
-          }
+          title={isCollapsed ? t('workbench.expandToolWindow') : t('workbench.collapseToolWindow')}
+          label={isCollapsed ? t('workbench.expandToolWindow') : t('workbench.collapseToolWindow')}
           onClick={onToggleCollapsed}
         >
           <MinusIcon size={14} />
@@ -175,15 +141,16 @@ export function WorkbenchTerminalToolPane({
 }: WorkbenchTerminalToolPaneProps): ReactElement {
   const { t } = useI18n()
   const inputRef = useRef<HTMLInputElement>(null)
-  const { activeTerminalSession, handleTerminalKeyDown } = useWorkbenchTerminalCompletionInteractions({
-    terminalSessions,
-    activeTerminalSessionId,
-    commandHistory,
-    projectFiles,
-    runConfigurations,
-    onTerminalInputChange,
-    onRunTerminalInput,
-  })
+  const { activeTerminalSession, handleTerminalKeyDown } =
+    useWorkbenchTerminalCompletionInteractions({
+      terminalSessions,
+      activeTerminalSessionId,
+      commandHistory,
+      projectFiles,
+      runConfigurations,
+      onTerminalInputChange,
+      onRunTerminalInput,
+    })
 
   useEffect(() => {
     inputRef.current?.focus()
@@ -200,7 +167,8 @@ export function WorkbenchTerminalToolPane({
     handleTerminalKeyDown(event)
   }
 
-  if (!activeTerminalSession) return (
+  if (!activeTerminalSession)
+    return (
       <Paragraph spacing="none" className={styles.commandEmpty}>
         {t('workbench.terminalEmpty')}
       </Paragraph>

@@ -49,7 +49,10 @@ export interface UseChatReturn {
     blockIndex: number
     text: string
   }) => Promise<void>
-  rewindToMessage: (messageId: string) => Promise<Nullable<ChatMessage>>
+  rewindToMessage: (
+    messageId: string,
+    options?: { restoreFiles?: boolean }
+  ) => Promise<Nullable<ChatMessage>>
   travelToCheckpoint: (checkpointId: string, options?: { restoreFiles?: boolean }) => Promise<void>
   travelStepBack: (options?: { restoreFiles?: boolean }) => Promise<void>
   travelStepForward: (options?: { restoreFiles?: boolean }) => Promise<void>

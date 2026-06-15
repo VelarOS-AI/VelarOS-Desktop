@@ -18,7 +18,7 @@ const OfficePattern =
   /(ppt|powerpoint|演示文稿|word|docx|excel|xlsx|表格|pdf|幻灯片|presentation|spreadsheet|document)/i
 const WebKnowledgePattern =
   /(联网|网页搜索|网上|最新|新闻|资料|web\s*search|latest|news|search\s+the\s+web)/i
-const MemoryKnowledgePattern = /(记忆|知识库|知识|memory|knowledge)/i
+const MemoryOrKnowledgePattern = /(记忆|知识库|知识|memory|knowledge)/i
 const CapabilityUncertaintyPattern =
   /(不确定.*(怎么|如何|工具|能力|处理|修|实现|改|查|做)|不知道.*(怎么|如何|工具|能力|处理|修|实现|改|查|做)|需要哪个工具|用什么工具|哪些工具|复杂(任务|问题|场景|bug|缺陷|错误|issue)|意外情况|异常情况|uncertain|not\s+sure|which\s+tool|what\s+tool|complex\s+(task|problem|bug|issue)|unexpected|edge\s+case)/i
 
@@ -156,7 +156,7 @@ function detectAgentIntentSignals(
   if (WebKnowledgePattern.test(text)) {
     pushDomain(domains, { id: 'web', categories: [], requiresDiscovery: true })
   }
-  if (MemoryKnowledgePattern.test(text)) {
+  if (MemoryOrKnowledgePattern.test(text)) {
     pushDomain(domains, { id: 'memory', categories: [], requiresDiscovery: true })
   }
   if (hasCapabilityUncertainty) {

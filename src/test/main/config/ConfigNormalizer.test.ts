@@ -1,7 +1,7 @@
 /**
  * @test-meta
  * title: 配置归一化器
- * summary: 主进程 · 配置：验证 provider runtime 启用状态不会被当前聊天配置反向强制开启。
+ * summary: 主进程 · 配置：验证当前聊天 provider 的旧禁用状态会被迁移为可用。
  * area: main
  */
 import assert from 'node:assert/strict'
@@ -10,7 +10,7 @@ import { test } from 'bun:test'
 
 import { ConfigStoreNormalizer } from '../../../main/config/Normalizer'
 
-test('ConfigStoreNormalizer preserves disabled state for the current chat provider runtime', () => {
+test('ConfigStoreNormalizer enables the current chat provider runtime during normalization', () => {
   const normalizer = new ConfigStoreNormalizer()
   const normalized = normalizer.normalizeStore({
     chat: {
@@ -36,7 +36,7 @@ test('ConfigStoreNormalizer preserves disabled state for the current chat provid
     (config) => config.provider === 'anthropic'
   )
 
-  assert.equal(runtimeConfig?.enabled, false)
+  assert.equal(runtimeConfig?.enabled, true)
   assert.equal(runtimeConfig?.apiKey, 'chat-anthropic-key')
 })
 

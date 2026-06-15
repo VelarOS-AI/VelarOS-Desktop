@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
@@ -7,8 +7,10 @@ import type { WorkbenchIndexProjectResult, WorkbenchProjectAiIndexStatus } from 
 import { useLatest, useMonotonicAsyncRequest } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import type { WorkbenchOpenFileSnapshot } from '@/features/workbench/models/project/workbenchProjectContextIndex'
+import { getWorkbenchProjectAiIndexNotice } from '@/features/workbench/models/project/workbenchProjectIndexNotice'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
 import { fileLanguage } from '@/features/workbench/models/shared/workbenchUtils'
+import type { MessageKey } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
 const log = Log.tag('workbench-project-index-controller')
@@ -35,6 +37,7 @@ export function useWorkbenchProjectIndexController({
   const [isStartingProjectAiIndex, setIsStartingProjectAiIndex] = useState(false)
   const { completeIfActive, abandonInFlightRequests, start, isActive } = useMonotonicAsyncRequest()
   const activeProjectRef = useLatest(activeProject)
+  const announcedProjectAiIndexNoticeKeysRef = useRef(new Set<string>())
 
   const indexedFileSnapshots = useMemo<WorkbenchOpenFileSnapshot[]>(
     () =>
@@ -54,6 +57,35 @@ export function useWorkbenchProjectIndexController({
     setIsStartingProjectAiIndex(false)
   }, [abandonInFlightRequests])
 
+  const notifyProjectAiIndexNotice = useCallback(
+    (status: WorkbenchProjectAiIndexStatus): void => {
+      const notice = getWorkbenchProjectAiIndexNotice(status)
+      if (!notice) return
+
+      const announced = announcedProjectAiIndexNoticeKeysRef.current
+      if (announced.has(notice.key)) return
+
+      announced.add(notice.key)
+      const notify =
+        notice.severity === 'error'
+          ? messageLatest.current.error
+          : messageLatest.current.warning
+      notify({
+        title: tLatest.current(notice.titleKey as MessageKey),
+        description: notice.description ?? undefined,
+      })
+    },
+    [messageLatest, tLatest]
+  )
+
+  const applyProjectAiIndexStatus = useCallback(
+    (status: WorkbenchProjectAiIndexStatus): void => {
+      setProjectAiIndexStatus(status)
+      notifyProjectAiIndexNotice(status)
+    },
+    [notifyProjectAiIndexNotice]
+  )
+
   const refreshProjectAiIndexStatus = useCallback(async (): Promise<void> => {
     const owningProject = activeProjectRef.current
     if (!owningProject) {
@@ -70,7 +102,7 @@ export function useWorkbenchProjectIndexController({
 
       if (activeProjectRef.current?.id !== owningProject.id) return
 
-      setProjectAiIndexStatus(result)
+      applyProjectAiIndexStatus(result)
     } catch (error) {
       log.debug('刷新项目 AI 索引状态失败，清空当前状态', {
         projectId: owningProject.id,
@@ -81,7 +113,7 @@ export function useWorkbenchProjectIndexController({
         setProjectAiIndexStatus(null)
       }
     }
-  }, [activeProjectRef])
+  }, [activeProjectRef, applyProjectAiIndexStatus])
 
   const refreshProjectIndex = useCallback(async (): Promise<void> => {
     if (!activeProject) {
@@ -170,7 +202,7 @@ export function useWorkbenchProjectIndexController({
         if (activeProjectRef.current?.id !== owningProject.id) return
 
         setProjectIndexResult(result.projectIndex)
-        setProjectAiIndexStatus(result.status)
+        applyProjectAiIndexStatus(result.status)
       } catch (error) {
         const appError = AppError.from(error)
         if (activeProjectRef.current?.id !== owningProject.id) return
@@ -186,7 +218,7 @@ export function useWorkbenchProjectIndexController({
         }
       }
     },
-    [activeProjectRef, messageLatest, refreshProjectAiIndexStatus, tLatest]
+    [activeProjectRef, applyProjectAiIndexStatus, messageLatest, refreshProjectAiIndexStatus, tLatest]
   )
 
   useEffect(() => {
@@ -208,9 +240,9 @@ export function useWorkbenchProjectIndexController({
             normalizeProjectRoot(event.status.projectRoot)
         ) return
 
-        setProjectAiIndexStatus(event.status)
+        applyProjectAiIndexStatus(event.status)
       }),
-    [activeProjectRef]
+    [activeProjectRef, applyProjectAiIndexStatus]
   )
 
   return {

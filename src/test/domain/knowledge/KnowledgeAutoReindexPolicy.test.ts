@@ -14,12 +14,12 @@ import type {
   KnowledgeFileIndexRecord,
   KnowledgeRecord,
   KnowledgeWorkspaceFileEntry,
-} from '@velaros/memory-knowledge'
+} from '@velaros/memory'
 import {
   KnowledgeDomain,
   KnowledgeIngestion,
   KnowledgeMaintenance,
-} from '@velaros/memory-knowledge'
+} from '@velaros/memory'
 
 function createKnowledgeRecord(overrides: Partial<KnowledgeRecord> = {}): KnowledgeRecord {
   const now = Date.now()

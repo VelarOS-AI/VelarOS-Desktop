@@ -25,6 +25,7 @@ interface UseWorkbenchLayoutControllerOptions {
 export interface WorkbenchLayoutController {
   style: CSSProperties
   viewportProfile: WorkbenchViewportProfile
+  filePaneWidth: number
   beginResizePane: PointerResizeStarter<WorkbenchResizablePane>
   resetPaneSize: (pane: WorkbenchResizablePane) => void
 }
@@ -145,6 +146,7 @@ export function useWorkbenchLayoutController(
   return {
     style,
     viewportProfile,
+    filePaneWidth: effectiveSizes.filePaneWidth,
     beginResizePane,
     resetPaneSize,
   }

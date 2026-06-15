@@ -3,7 +3,6 @@
  * 供 `StandaloneWorkbenchPagePresentation` 通过 context 消费。从 WorkbenchPage 抽出，逻辑逐字保留。
  */
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
@@ -17,7 +16,6 @@ import { useChat } from '@hooks/chat/runtime/hooks/useChat'
 import { useLatest } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { useWorkspaceFilesChangedRefresh } from '@hooks/workspace/useWorkspaceFilesChangedRefresh'
-import { getPagePath } from '@utils/app/layout.utils'
 import { useWorkbenchAgentWorkspaceSignalsReporting } from '@/features/workbench/hooks/useWorkbenchAgentWorkspaceSignalsReporting'
 import { useWorkbenchChatChangePreview } from '@/features/workbench/hooks/useWorkbenchChatChangePreview'
 import { useWorkbenchContentSearchController } from '@/features/workbench/hooks/useWorkbenchContentSearchController'
@@ -147,7 +145,6 @@ export function useStandaloneWorkbenchPageModel(
     execution: { defaultEditor },
     git: { config: globalGitConfig },
   } = useSystemConfig()
-  const navigate = useNavigate()
   const { currentSession } = useChat()
   const sessionCursorByPathRef = useRef<Record<string, PersistedWorkbenchEditorCursor>>({})
   const workbench = useWorkbenchController({ lockedProjectId, sessionCursorByPathRef })
@@ -501,23 +498,6 @@ export function useStandaloneWorkbenchPageModel(
     void workbench.startProjectAiIndex(true)
   }
 
-  function openProjectMemory(): void {
-    const project = workbench.activeProject
-    if (!project) return
-
-    setAiIndexDetailsOpen(false)
-
-    const searchParams = new URLSearchParams({
-      workspaceRoot: project.rootPath,
-      projectName: project.name,
-    })
-
-    void navigate({
-      pathname: getPagePath('memory'),
-      search: searchParams.toString(),
-    })
-  }
-
   async function createProjectAiRulesFile(): Promise<void> {
     const project = workbench.activeProject
     if (!project) return
@@ -645,7 +625,6 @@ export function useStandaloneWorkbenchPageModel(
       toggleBottomTool,
       skipProjectAiIndex,
       startProjectAiIndex,
-      openProjectMemory,
       createProjectAiRulesFile,
     },
   }

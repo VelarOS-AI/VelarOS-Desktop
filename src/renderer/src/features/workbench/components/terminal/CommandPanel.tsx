@@ -1,9 +1,5 @@
 import { type ReactElement, useEffect, useRef } from 'react'
-import {
-  CaretDownIcon,
-  CaretUpIcon,
-  GitBranchIcon,
-} from '@phosphor-icons/react'
+import { CaretDownIcon, CaretUpIcon, GitBranchIcon } from '@phosphor-icons/react'
 
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
@@ -37,7 +33,6 @@ interface CommandPanelProps {
   onActiveTerminalSessionChange: (sessionId: string) => void
   onTerminalInputChange: (sessionId: string, input: string) => void
   onRunTerminalInput: (sessionId: string) => void
-  onStopTerminalSession: (sessionId: string) => void
   onCloseTerminalSession: (sessionId: string) => void
 }
 
@@ -53,7 +48,6 @@ export function CommandPanel({
   onActiveTerminalSessionChange,
   onTerminalInputChange,
   onRunTerminalInput,
-  onStopTerminalSession,
   onCloseTerminalSession,
 }: CommandPanelProps): ReactElement {
   const { t } = useI18n()
@@ -112,7 +106,6 @@ export function CommandPanel({
             onCreateTerminalSession={onCreateTerminalSession}
             onActiveTerminalSessionChange={onActiveTerminalSessionChange}
             onCloseTerminalSession={onCloseTerminalSession}
-            onStopTerminalSession={onStopTerminalSession}
             onToggleCollapsed={onToggleCollapsed}
           />
         ) : (

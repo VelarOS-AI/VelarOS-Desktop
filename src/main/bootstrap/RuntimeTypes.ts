@@ -7,7 +7,7 @@ import type {
   KnowledgeVectors,
   MemoryDomain,
   MemoryVectors,
-} from '@velaros/memory-knowledge'
+} from '@velaros/memory'
 
 import type { RunContext } from '../agent/context/RunContext'
 import type { ToolContextBuilder } from '../agent/context/ToolContext'

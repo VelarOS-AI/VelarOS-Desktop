@@ -54,12 +54,12 @@ interface ChatConversationSurfaceProps {
   workspaceControl?: ComponentProps<typeof ChatLandingPane>['workspaceControl']
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
-  onOpenWorkspacePath?: (path: string) => void | Promise<void>
+  onOpenWorkspacePath?: (path: string) => unknown
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
   onCreateSessionBranch?: ChatConversationPaneProps['onCreateSessionBranch']
   onResolveConfirmation?: ChatConversationPaneProps['onResolveConfirmation']
   onSubmitInput?: (answer: string) => void | Promise<void>
-  onRewindToMessage?: (messageId: string) => Promise<void>
+  onRewindToMessage?: ChatConversationPaneProps['onRewindToMessage']
   onTranslateThinkingBlock?: (request: {
     messageId: string
     blockIndex: number
@@ -115,7 +115,8 @@ export function ChatConversationSurface({
     return scheduleChatConversationPanePreload()
   }, [scheduleConversationPanePreload])
 
-  if (isLanding && !preflightUserActionCard) return (
+  if (isLanding && !preflightUserActionCard)
+    return (
       <ChatLandingPane
         sessionId={sessionId}
         workspaceVersion={workspaceVersion}

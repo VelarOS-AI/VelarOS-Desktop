@@ -10,7 +10,7 @@ import {
   type MemoryCurationWriteOptions,
   type MemoryCurationWriteResult,
   type MemoryDomain,
-} from '@velaros/memory-knowledge'
+} from '@velaros/memory'
 import { AgentModelResolver, ModelRequestService } from '@velaros/model-runtime'
 
 import type { ConfigService } from '../config/Service'

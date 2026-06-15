@@ -28,9 +28,7 @@ import type {
   ChatState,
   QueuedChatSubmission,
 } from '@hooks/chat/runtime/models/chatTypes'
-import {
-  registerDebugTracePersistenceSink,
-} from '@hooks/debug/debugTracePersistence'
+import { registerDebugTracePersistenceSink } from '@hooks/debug/debugTracePersistence'
 import { useLatest, useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { buildChatContextUsageSnapshot } from '@utils/chat/chatContextUsage.utils'
 import { resolveThinkingTranslationClick } from '@utils/chat/thinkingTranslation.utils'
@@ -85,17 +83,20 @@ function getContextViewRestoreBlocker(
   session: ChatSession,
   view: ChatSessionContextView
 ): Nullable<string> {
-  if (view.sourceMessageCount > session.messages.length) return '视图覆盖的消息数量超过当前可见会话。'
+  if (view.sourceMessageCount > session.messages.length)
+    return '视图覆盖的消息数量超过当前可见会话。'
 
   if (view.sourceMessageCount <= 0) return null
 
   const boundaryMessage = toNullable(session.messages[view.sourceMessageCount - 1])
-  if (view.sourceLastMessageId && boundaryMessage?.id !== view.sourceLastMessageId) return '视图源消息边界已经变化。'
+  if (view.sourceLastMessageId && boundaryMessage?.id !== view.sourceLastMessageId)
+    return '视图源消息边界已经变化。'
 
   if (
     isNumber(view.sourceLastMessageTimestamp) &&
     boundaryMessage?.timestamp !== view.sourceLastMessageTimestamp
-  ) return '视图源消息时间戳已经变化。'
+  )
+    return '视图源消息时间戳已经变化。'
 
   return null
 }
@@ -440,7 +441,8 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     updateSession(event.input.sessionId, (session) => {
       let didAppend = false
       const messages = session.messages.map((message) => {
-        if (message.id !== event.input.assistantMessageId || message.role !== 'assistant') return message
+        if (message.id !== event.input.assistantMessageId || message.role !== 'assistant')
+          return message
 
         const hasSameCard = message.blocks.some(
           (item) =>
@@ -546,20 +548,24 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     immediatePersistenceReady: isDiskSessionHydrated,
   })
 
-  useEffect(() => registerDebugTracePersistenceSink((sessionId, snapshot) => {
-      updateSession(sessionId, (session) => {
-        const nextSession: ChatSession = {
-          ...session,
-          debugNetworkTrace: snapshot.debugNetworkTrace,
-          debugIpcTrace: snapshot.debugIpcTrace,
-          updatedAt: Date.now(),
-        }
-        if (shouldPersistChatSessionToDisk(nextSession)) {
-          saveSessionToDisk(nextSession, { activeSessionId: stateRef.current.activeSessionId })
-        }
-        return nextSession
-      })
-    }), [updateSession])
+  useEffect(
+    () =>
+      registerDebugTracePersistenceSink((sessionId, snapshot) => {
+        updateSession(sessionId, (session) => {
+          const nextSession: ChatSession = {
+            ...session,
+            debugNetworkTrace: snapshot.debugNetworkTrace,
+            debugIpcTrace: snapshot.debugIpcTrace,
+            updatedAt: Date.now(),
+          }
+          if (shouldPersistChatSessionToDisk(nextSession)) {
+            saveSessionToDisk(nextSession, { activeSessionId: stateRef.current.activeSessionId })
+          }
+          return nextSession
+        })
+      }),
+    [updateSession]
+  )
 
   const {
     sendMessage,
@@ -590,9 +596,12 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   const sendMessageRef = useLatest(sendMessage)
 
   const rewindToMessage = useCallback(
-    async (messageId: string): Promise<Nullable<ChatMessage>> => {
+    async (
+      messageId: string,
+      options?: { restoreFiles?: boolean }
+    ): Promise<Nullable<ChatMessage>> => {
       const sessionId = stateRef.current.activeSessionId
-      const rewoundMessage = await rewindSessionToMessage(messageId)
+      const rewoundMessage = await rewindSessionToMessage(messageId, options)
       clearQueuedSubmissionsForSession(sessionId)
 
       return rewoundMessage
@@ -642,7 +651,9 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
         })
 
         if (nextSessionForDisk) {
-          saveSessionToDisk(nextSessionForDisk, { activeSessionId: stateRef.current.activeSessionId })
+          saveSessionToDisk(nextSessionForDisk, {
+            activeSessionId: stateRef.current.activeSessionId,
+          })
         }
         return
       }

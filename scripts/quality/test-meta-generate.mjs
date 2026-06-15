@@ -365,7 +365,7 @@ const PACKAGE_FILE_META = {
     title: '桌面命令行工具',
     summary: '发布契约：构建后验证命令行分发产物与帮助信息。',
   },
-  'packages/memory-knowledge/test/cli.test.mjs': {
+  'packages/memory/test/cli.test.mjs': {
     title: '记忆知识包命令行',
     summary: '发布契约：构建后验证记忆知识包命令行与退出码。',
   },

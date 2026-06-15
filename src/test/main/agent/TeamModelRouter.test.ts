@@ -28,7 +28,7 @@ const openRouterChatConfig: ChatConfig = {
   systemPromptAppend: '',
 }
 
-test('TeamRouter falls back before creating a sub-agent runtimeOverride when the shared chat provider is unavailable', () => {
+test('TeamRouter rejects before creating a sub-agent runtimeOverride when the shared chat provider is unavailable', () => {
   const router = new TeamRouter()
   const systemConfig = {
     providerRuntimeConfigs: [
@@ -55,12 +55,10 @@ test('TeamRouter falls back before creating a sub-agent runtimeOverride when the
     'providerRuntimeConfigs' | 'thinkingDepth' | 'teamModelMatrix' | 'openRouter'
   >
 
-  const route = router.resolve('coder', 'writer', anthropicChatConfig, systemConfig)
-
-  assert.equal(route.runtimeOverride.provider, 'openai')
-  assert.equal(route.runtimeOverride.model, 'openai/gpt-5.5')
-  assert.equal(route.runtimeOverride.apiKey, 'fallback-openai-key')
-  assert.match(route.trace.reason, /provider-pool fallback/)
+  assert.throws(
+    () => router.resolve('coder', 'writer', anthropicChatConfig, systemConfig),
+    /系统不会自动切换到其它 provider/
+  )
 })
 
 test('TeamRouter keeps the active chat OpenRouter runtime over stale provider settings', () => {
@@ -123,19 +121,20 @@ test('TeamRouter does not treat a Custom Adapter provider without source as conf
     'providerRuntimeConfigs' | 'thinkingDepth' | 'teamModelMatrix' | 'openRouter'
   >
 
-  const route = router.resolve(
-    'coder',
-    'writer',
-    {
-      provider: 'custom',
-      model: 'custom-model',
-      apiKey: '',
-      baseURL: '',
-      systemPromptAppend: '',
-    },
-    systemConfig
+  assert.throws(
+    () =>
+      router.resolve(
+        'coder',
+        'writer',
+        {
+          provider: 'custom',
+          model: 'custom-model',
+          apiKey: '',
+          baseURL: '',
+          systemPromptAppend: '',
+        },
+        systemConfig
+      ),
+    /系统不会自动切换到其它 provider/
   )
-
-  assert.equal(route.runtimeOverride.provider, 'openai')
-  assert.match(route.trace.reason, /provider-pool fallback from custom to openai/)
 })

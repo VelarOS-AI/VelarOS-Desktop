@@ -173,19 +173,6 @@
   @apply shrink-0 text-[8px] leading-3 text-muted-foreground;
 }
 
-.panelFooter {
-  @apply flex shrink-0 items-center justify-between gap-2 border-t px-2.5 py-1;
-  border-color: color-mix(in srgb, var(--border) 67%, transparent);
-}
-
-.restoreRow {
-  @apply flex min-w-0 items-center gap-1;
-}
-
-.restoreLabel {
-  @apply text-[10px] font-medium leading-4 text-foreground;
-}
-
 .contextMenu {
   @apply fixed z-[200] flex items-center gap-0.5 rounded-lg border p-0.5 shadow-md backdrop-blur-sm;
   background: color-mix(in srgb, var(--card) 95%, transparent);

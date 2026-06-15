@@ -22,13 +22,13 @@ export {
 export {
   AirJellyGatewayBaseURL,
   DirectOpenAICompatibleProviderIds,
-  FreeLLMApiDefaultBaseURL,
   getModelProviderIdsByAdapterKind,
   getModelProviderOperationalManifest,
   type ModelProviderAdapterKind,
   type ModelProviderOperationalManifest,
   ModelProviderOperationalManifests,
   type ModelProviderValidationKind,
+  OpenAICompatibleGatewayDefaultBaseURL,
   OpenRouterCompatibleProviderIds,
 } from './modelProviderManifest'
 

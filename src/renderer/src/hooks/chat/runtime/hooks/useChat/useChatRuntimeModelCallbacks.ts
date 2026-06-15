@@ -1,8 +1,12 @@
 import type { MutableRefObject } from 'react'
 
 import {
-  type ChatConfig, type ChatPromptFeatureId, type StreamTurnContextPayload, } from '@velaros/core/types'
+  type ChatConfig,
+  type ChatPromptFeatureId,
+  type StreamTurnContextPayload,
+} from '@velaros/core/types'
 
+import { shouldSyncRuntimeModelToSession } from '@hooks/chat/runtime/models/chatStreamingEventModel'
 import { type ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 import { useMemoizedFn } from '@hooks/generic'
 
@@ -25,13 +29,7 @@ export function useChatRuntimeModelSyncCallbacks(params: {
       if (!runtimeModel) return
 
       const currentConfig = chatConfigRef.current
-      const shouldSyncAirJellyRuntimeModel =
-        currentConfig.provider === 'airjelly' &&
-        runtimeModel.provider === 'airjelly' &&
-        !runtimeModel.model.isBlank &&
-        runtimeModel.model !== currentConfig.model
-
-      if (!runtimeModel.fallbackReason && !shouldSyncAirJellyRuntimeModel) return
+      if (!shouldSyncRuntimeModelToSession(runtimeModel)) return
 
       updateSession(sessionId, (session) =>
         session.selectedProvider ===
@@ -45,28 +43,30 @@ export function useChatRuntimeModelSyncCallbacks(params: {
               selectedModel: runtimeModel.model,
               contextView: null,
               contextViewStore: {
-                  ...session.contextViewStore,
-                  activeViewId: null,
-                  views: [],
-                },
-                updatedAt: Date.now(),
-              }
+                ...session.contextViewStore,
+                activeViewId: null,
+                views: [],
+              },
+              updatedAt: Date.now(),
+            }
       )
     }
   )
 
-  const emitPromptFeaturesEnabled = useMemoizedFn((features: ChatPromptFeatureId[], sessionId: string): void => {
-    if (features.isEmpty) return
+  const emitPromptFeaturesEnabled = useMemoizedFn(
+    (features: ChatPromptFeatureId[], sessionId: string): void => {
+      if (features.isEmpty) return
 
-    window.dispatchEvent(
-      new CustomEvent(PromptFeaturesEnabledEventName, {
-        detail: {
-          sessionId,
-          promptFeatures: features,
-        },
-      })
-    )
-  })
+      window.dispatchEvent(
+        new CustomEvent(PromptFeaturesEnabledEventName, {
+          detail: {
+            sessionId,
+            promptFeatures: features,
+          },
+        })
+      )
+    }
+  )
 
   return { syncFallbackRuntimeModel, emitPromptFeaturesEnabled }
 }

@@ -59,11 +59,6 @@ export function useWorkbenchKeyboardShortcuts({
       return
     }
 
-    if (action === 'toggle-outline') {
-      onToggleRightTool('outline')
-      return
-    }
-
     if (action === 'toggle-problems') {
       onOpenBottomTool('problems')
       return

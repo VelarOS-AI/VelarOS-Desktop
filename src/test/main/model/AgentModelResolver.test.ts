@@ -81,7 +81,52 @@ test('AgentModelResolver honors explicit thinking depth over run profile default
   assert.equal(anthropicOptions?.effort, 'low')
 })
 
-test('AgentModelResolver traces provider-pool fallback when current chat provider is unavailable', async () => {
+test('AgentModelResolver keeps the configured OpenAI-compatible gateway and custom model', async () => {
+  const resolver = new AgentModelResolver()
+  const providerRuntimeConfigs: AgentProviderRuntimeConfig[] = [
+    {
+      provider: 'freellmapi',
+      enabled: true,
+      apiKey: 'gateway-key',
+      baseURL: 'http://localhost:3001/v1',
+      defaultModel: 'gateway/custom-model',
+    },
+    {
+      provider: 'openai',
+      enabled: true,
+      apiKey: 'fallback-openai-key',
+      baseURL: 'https://api.openai.com/v1',
+      defaultModel: 'gpt-5.5',
+    },
+  ]
+
+  const runtime = await resolver.resolve(
+    {
+      provider: 'freellmapi',
+      model: 'gateway/custom-model',
+      apiKey: 'gateway-key',
+      baseURL: 'http://localhost:3001/v1',
+      runProfile: 'auto',
+    },
+    {
+      providerRuntimeConfigs,
+      openRouter: DefaultSystemConfig.openRouter,
+    }
+  )
+
+  assert.equal(runtime.providerId, 'freellmapi')
+  assert.equal(runtime.model, 'gateway/custom-model')
+  assert.equal(runtime.resolutionSource, 'chat-config')
+  assert.deepEqual(runtime.resolutionTrace, [
+    {
+      provider: 'freellmapi',
+      model: 'gateway/custom-model',
+      status: 'selected',
+    },
+  ])
+})
+
+test('AgentModelResolver rejects instead of falling back when current chat provider is unavailable', async () => {
   const resolver = new AgentModelResolver()
   const providerRuntimeConfigs: AgentProviderRuntimeConfig[] = [
     {
@@ -100,42 +145,25 @@ test('AgentModelResolver traces provider-pool fallback when current chat provide
     },
   ]
 
-  const runtime = await withTemporaryEnvUnset('ANTHROPIC_API_KEY', () =>
-    resolver.resolve(
-      {
-        provider: 'anthropic',
-        model: 'claude-sonnet-4-6',
-        apiKey: '',
-        baseURL: 'https://api.anthropic.com/v1',
-        runProfile: 'auto',
-      },
-      {
-        providerRuntimeConfigs,
-        openRouter: DefaultSystemConfig.openRouter,
-      }
-    )
+  await assert.rejects(
+    () =>
+      withTemporaryEnvUnset('ANTHROPIC_API_KEY', () =>
+        resolver.resolve(
+          {
+            provider: 'anthropic',
+            model: 'claude-sonnet-4-6',
+            apiKey: '',
+            baseURL: 'https://api.anthropic.com/v1',
+            runProfile: 'auto',
+          },
+          {
+            providerRuntimeConfigs,
+            openRouter: DefaultSystemConfig.openRouter,
+          }
+        )
+      ),
+    /系统不会自动切换到其它 provider/
   )
-
-  assert.equal(runtime.providerId, 'openai')
-  assert.equal(runtime.model, 'openai/gpt-5.5')
-  assert.equal(runtime.resolutionSource, 'provider-pool')
-  assert.equal(
-    runtime.fallbackReason,
-    '当前聊天 provider 不可用，已从 provider-pool 回退到 openai / openai/gpt-5.5'
-  )
-  assert.deepEqual(runtime.resolutionTrace, [
-    {
-      provider: 'anthropic',
-      model: 'claude-sonnet-4-6',
-      status: 'skipped',
-      reason: '当前聊天 provider 不可用',
-    },
-    {
-      provider: 'openai',
-      model: 'openai/gpt-5.5',
-      status: 'selected',
-    },
-  ])
 })
 
 test('AgentModelResolver treats disabled current chat provider as unavailable', async () => {
@@ -157,29 +185,26 @@ test('AgentModelResolver treats disabled current chat provider as unavailable', 
     },
   ]
 
-  const runtime = await resolver.resolve(
-    {
-      provider: 'anthropic',
-      model: 'claude-sonnet-4-6',
-      apiKey: 'disabled-anthropic-key',
-      baseURL: 'https://api.anthropic.com/v1',
-      runProfile: 'auto',
-    },
-    {
-      providerRuntimeConfigs,
-      openRouter: DefaultSystemConfig.openRouter,
-    }
-  )
-
-  assert.equal(runtime.providerId, 'openai')
-  assert.equal(runtime.resolutionSource, 'provider-pool')
-  assert.equal(
-    runtime.fallbackReason,
-    '当前聊天 provider 不可用，已从 provider-pool 回退到 openai / openai/gpt-5.5'
+  await assert.rejects(
+    () =>
+      resolver.resolve(
+        {
+          provider: 'anthropic',
+          model: 'claude-sonnet-4-6',
+          apiKey: 'disabled-anthropic-key',
+          baseURL: 'https://api.anthropic.com/v1',
+          runProfile: 'auto',
+        },
+        {
+          providerRuntimeConfigs,
+          openRouter: DefaultSystemConfig.openRouter,
+        }
+      ),
+    /系统不会自动切换到其它 provider/
   )
 })
 
-test('AgentModelResolver fails before model calls when current provider and provider pool are unavailable', async () => {
+test('AgentModelResolver fails before model calls when current provider is unavailable', async () => {
   const resolver = new AgentModelResolver()
   const providerRuntimeConfigs: AgentProviderRuntimeConfig[] = ChatProviderPresets.map(
     ({ id: provider }) => ({
@@ -204,7 +229,7 @@ test('AgentModelResolver fails before model calls when current provider and prov
           openRouter: DefaultSystemConfig.openRouter,
         }
       ),
-    /当前聊天 provider 不可用，provider-pool 中没有可用 provider/
+    /当前聊天 provider 不可用。请检查当前 provider 是否启用/
   )
 })
 
@@ -292,10 +317,7 @@ test('AgentModelResolver reuses AirJelly Gateway config for the resolved runtime
     const model = runtime.provider(runtime.model) as unknown as {
       doGenerate: (options: unknown) => Promise<unknown>
     }
-    await assert.rejects(
-      () => model.doGenerate({}),
-      /未知 provider/
-    )
+    await assert.rejects(() => model.doGenerate({}), /未知 provider/)
     assert.equal(gatewayConfigReads, 1)
   } finally {
     airJellyGatewayClient.getAgentModelConfig = originalGetAgentModelConfig

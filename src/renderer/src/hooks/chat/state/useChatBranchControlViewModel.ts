@@ -1,12 +1,8 @@
 import { type MouseEvent, type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 
-import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
-
 import { useChat } from '@hooks/chat/runtime/hooks/useChat'
 import type { ConversationBranch } from '@hooks/chat/runtime/models/chatTypes'
-import {
-  isTimeTraveling,
-} from '@hooks/chat/state/session/conversationCheckpoints.pure'
+import { isTimeTraveling } from '@hooks/chat/state/session/conversationCheckpoints.pure'
 import { getBranchDisplayName } from '@hooks/chat/state/session/sessionBranches.pure'
 import {
   buildSessionBranchTree,
@@ -41,7 +37,10 @@ function toLayoutInput(node: SessionBranchTreeNode): {
   }
 }
 
-function isOverlayTarget(target: Nullable<EventTarget>, menuRef: Nullable<HTMLDivElement>): boolean {
+function isOverlayTarget(
+  target: Nullable<EventTarget>,
+  menuRef: Nullable<HTMLDivElement>
+): boolean {
   if (!(target instanceof Node)) return false
   return !!menuRef?.contains(target)
 }
@@ -51,10 +50,6 @@ export interface UseChatBranchControlViewModelReturn {
   currentSession: ReturnType<typeof useChat>['currentSession']
   open: boolean
   setOpen: (open: boolean) => void
-  restoreFiles: boolean
-  setRestoreFiles: (value: boolean) => void
-  canToggleRestoreFiles: boolean
-  showRestoreFilesControl: boolean
   selectedBranchId: Nullable<string>
   contextMenu: Nullable<BranchContextMenuState>
   setContextMenu: (state: Nullable<BranchContextMenuState>) => void
@@ -106,18 +101,11 @@ export function useChatBranchControlViewModel({
     travelToCheckpoint,
     sessionBranchActions,
   } = useChat()
-  const {
-    createSessionBranch,
-    switchSessionBranch,
-    renameSessionBranch,
-    deleteSessionBranch,
-  } = sessionBranchActions
+  const { createSessionBranch, switchSessionBranch, renameSessionBranch, deleteSessionBranch } =
+    sessionBranchActions
   const historyCapabilities = resolveHistoryControlCapabilities(currentSession)
 
   const [open, setOpen] = useState(initialOpen)
-  const [restoreFiles, setRestoreFiles] = useState(
-    resolveHistoryCheckpointTravelOptions(currentSession).restoreFiles
-  )
   const [selectedBranchId, setSelectedBranchId] = useState<Nullable<string>>(null)
   const [contextMenu, setContextMenu] = useState<Nullable<BranchContextMenuState>>(null)
   const [namePrompt, setNamePrompt] = useState<Nullable<NamePromptState>>(null)
@@ -128,10 +116,6 @@ export function useChatBranchControlViewModel({
   useEffect(() => {
     setSelectedBranchId(null)
   }, [currentSession.id])
-
-  useEffect(() => {
-    setRestoreFiles(resolveHistoryCheckpointTravelOptions(currentSession).restoreFiles)
-  }, [currentSession.id, currentSession.space])
 
   useEffect(() => {
     if (!open) {
@@ -164,9 +148,7 @@ export function useChatBranchControlViewModel({
   const showTimeline = historyCapabilities.showTimeline && isPresent(detailBranchId)
   const selectedBranch = useMemo(
     () =>
-      detailBranchId
-        ? toNullable(branches.find((branch) => branch.id === detailBranchId))
-        : null,
+      detailBranchId ? toNullable(branches.find((branch) => branch.id === detailBranchId)) : null,
     [branches, detailBranchId]
   )
   const isSelectedActive = detailBranchId === currentSession.activeBranchId
@@ -202,22 +184,16 @@ export function useChatBranchControlViewModel({
 
   const run = (action: () => Promise<void>): void => {
     action().catch((error: unknown) => {
-      Log.tag('ChatBranchControl').warn('branch/time travel action failed', { error: String(error) })
+      Log.tag('ChatBranchControl').warn('branch/time travel action failed', {
+        error: String(error),
+      })
     })
   }
 
-  const space = currentSession.space ?? WorkspaceSpaceKind.System
-  const canToggleRestoreFiles = space === WorkspaceSpaceKind.System
-  const showRestoreFilesControl = space !== WorkspaceSpaceKind.Browser
-  const setResolvedRestoreFiles = (value: boolean): void => {
-    setRestoreFiles(
-      resolveHistoryCheckpointTravelOptions(currentSession, { restoreFiles: value }).restoreFiles
-    )
-  }
-  const options = resolveHistoryCheckpointTravelOptions(currentSession, { restoreFiles })
+  const options = resolveHistoryCheckpointTravelOptions(currentSession)
 
   const handleSelectBranchNode = (branchId: string): void => {
-    setSelectedBranchId((current) => current === branchId ? null : branchId)
+    setSelectedBranchId((current) => (current === branchId ? null : branchId))
   }
 
   const openContextMenu = (branchId: string, event: MouseEvent<SVGGElement>): void => {
@@ -271,10 +247,6 @@ export function useChatBranchControlViewModel({
     currentSession,
     open,
     setOpen,
-    restoreFiles,
-    setRestoreFiles: setResolvedRestoreFiles,
-    canToggleRestoreFiles,
-    showRestoreFilesControl,
     selectedBranchId,
     contextMenu,
     setContextMenu,

@@ -203,29 +203,60 @@ test('available provider model options only expose validated runtime providers',
   }
 })
 
+test('available provider model options keep the effective selection visible before validation', () => {
+  const config: ChatConfig = {
+    provider: 'freellmapi',
+    apiKey: 'gateway-key',
+    baseURL: 'http://localhost:3001/v1',
+    model: 'auto',
+    systemPromptAppend: '',
+  }
+  const providerRuntimeConfigs: AgentProviderRuntimeConfig[] = [
+    {
+      provider: 'freellmapi',
+      enabled: true,
+      apiKey: 'gateway-key',
+      baseURL: 'http://localhost:3001/v1',
+      defaultModel: 'auto',
+    },
+    {
+      provider: 'openai',
+      enabled: true,
+      apiKey: 'openai-key',
+      baseURL: 'https://api.openai.com/v1',
+      defaultModel: 'gpt-5.5',
+    },
+  ]
+
+  const options = buildAvailableProviderModelOptions({
+    config,
+    providerRuntimeConfigs,
+    selectedProvider: null,
+    selectedModel: '',
+    t,
+  })
+
+  assert.ok(options.some((option) => option.value === 'freellmapi'))
+  assert.equal(options.find((option) => option.value === 'freellmapi')?.defaultModel, 'auto')
+  assert.equal(
+    options.some((option) => option.value === 'openai'),
+    false
+  )
+})
+
 test('provider validation signature changes when custom adapter source changes', () => {
-  const firstSignature = getProviderValidationSignature(
-    'custom',
-    '',
-    '',
-    {
-      kind: 'js',
-      providerId: 'custom',
-      filename: 'adapter.js',
-      source: 'module.exports.createLanguageModelFactory = () => () => ({})',
-    }
-  )
-  const secondSignature = getProviderValidationSignature(
-    'custom',
-    '',
-    '',
-    {
-      kind: 'js',
-      providerId: 'custom',
-      filename: 'adapter.js',
-      source: 'module.exports.createLanguageModelFactory = () => 123',
-    }
-  )
+  const firstSignature = getProviderValidationSignature('custom', '', '', {
+    kind: 'js',
+    providerId: 'custom',
+    filename: 'adapter.js',
+    source: 'module.exports.createLanguageModelFactory = () => () => ({})',
+  })
+  const secondSignature = getProviderValidationSignature('custom', '', '', {
+    kind: 'js',
+    providerId: 'custom',
+    filename: 'adapter.js',
+    source: 'module.exports.createLanguageModelFactory = () => 123',
+  })
 
   assert.notEqual(firstSignature, secondSignature)
   assert.doesNotMatch(firstSignature, /createLanguageModelFactory/)

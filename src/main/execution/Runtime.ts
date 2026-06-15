@@ -16,7 +16,7 @@ import {
 import { ElectronBrowserRuntime } from '@velaros/browser-runtime'
 import type { SystemBrowserSiteChangedEvent } from '@velaros/core/types'
 import { IpcChannel } from '@velaros/ipc'
-import { KnowledgeContext } from '@velaros/memory-knowledge'
+import { KnowledgeContext } from '@velaros/memory'
 
 import { AgentRoleEngine } from '../agent/AgentRoleEngine'
 import { AgentRunner } from '../agent/AgentRunner'

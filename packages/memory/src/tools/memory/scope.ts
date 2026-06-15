@@ -1,0 +1,132 @@
+import { MemoryKinds } from '@velaros/core/constants/storage'
+import type { MemoryKind, MemoryRecord, SessionLineageContext } from '@velaros/core/types'
+import { readStringScalar } from '@velaros/core/utils/unknownJsonRecord'
+
+import type { MemoryScope, MemoryToolContext, SaveMemoryInput, SearchMemoriesInput } from './schema'
+
+function buildSessionMemoryMetadata(
+  metadata: Record<string, unknown> | undefined,
+  sessionId: string,
+  lineage?: LooseOptional<SessionLineageContext>
+): Record<string, unknown> {
+  const normalizedSessionId = sessionId.trim()
+  if (normalizedSessionId.isBlank) return metadata ?? {}
+  const normalizedLineage = buildSessionLineageMetadata(lineage, normalizedSessionId)
+
+  return {
+    ...metadata,
+    sessionId: readStringScalar(metadata?.sessionId) ?? normalizedSessionId,
+    sourceSessionId: readStringScalar(metadata?.sourceSessionId) ?? normalizedSessionId,
+    sessionLineage: metadata?.sessionLineage ?? normalizedLineage,
+  }
+}
+
+function buildSessionLineageMetadata(
+  lineage: LooseOptional<SessionLineageContext>,
+  fallbackSessionId: string
+): Record<string, unknown> {
+  const sessionId = lineage?.sessionId?.trim() || fallbackSessionId
+  const branchId = lineage?.activeBranchId?.trim()
+  const visibleBranchIds = (lineage?.visibleBranchIds ?? [])
+    .map((id) => id.trim())
+    .filter((id) => !id.isBlank)
+    .unique()
+  const activeCheckpointId = lineage?.activeCheckpointId?.trim()
+  const cutoffTimestamp = numberOrNull(lineage?.cutoffTimestamp)
+
+  return {
+    schemaVersion: 1,
+    sessionId,
+    branchId: toOptional(branchId),
+    visibleBranchIds,
+    activeCheckpointId: toOptional(activeCheckpointId),
+    cutoffTimestamp: toOptional(cutoffTimestamp),
+  }
+}
+
+function readStringMetadata(metadata: Record<string, unknown> | undefined, key: string): string {
+  const value = metadata?.[key]
+  return trimmedStringOrEmpty(value)
+}
+
+function getActiveWorkspaceRoot(ctx: MemoryToolContext): string {
+  return ctx.system.getOverview().activeWorkspaceRoot?.trim() ?? ''
+}
+
+function shouldDefaultWorkspaceScopeForKind(kind: MemoryKind): boolean {
+  return kind === MemoryKinds.PROJECT || kind === MemoryKinds.TASK || kind === MemoryKinds.SESSION
+}
+
+function resolveSaveMemoryScope(input: SaveMemoryInput, ctx: MemoryToolContext): MemoryScope {
+  const explicitWorkspaceRoot = input.workspaceRoot?.trim()
+  const metadataWorkspaceRoot = readStringMetadata(input.metadata, 'workspaceRoot')
+  const defaultWorkspaceRoot = shouldDefaultWorkspaceScopeForKind(input.kind)
+    ? getActiveWorkspaceRoot(ctx)
+    : ''
+  const workspaceRoot = explicitWorkspaceRoot || metadataWorkspaceRoot || defaultWorkspaceRoot
+  const taskKey = input.taskKey?.trim() || readStringMetadata(input.metadata, 'taskKey')
+
+  return {
+    workspaceRoot: workspaceRoot || undefined,
+    taskKey: taskKey || undefined,
+  }
+}
+
+function shouldDefaultWorkspaceScopeForSearch(kinds: MemoryKind[] | undefined): boolean {
+  return (
+    !!kinds?.length &&
+    kinds.every(
+      (kind) =>
+        kind === MemoryKinds.PROJECT || kind === MemoryKinds.TASK || kind === MemoryKinds.SESSION
+    )
+  )
+}
+
+function resolveSearchMemoryScope(
+  input: Pick<SearchMemoriesInput, 'kinds' | 'workspaceRoot' | 'taskKey'>,
+  ctx: MemoryToolContext
+): MemoryScope {
+  const explicitWorkspaceRoot = input.workspaceRoot?.trim()
+  const defaultWorkspaceRoot = shouldDefaultWorkspaceScopeForSearch(input.kinds)
+    ? getActiveWorkspaceRoot(ctx)
+    : ''
+  const workspaceRoot = explicitWorkspaceRoot || defaultWorkspaceRoot
+  const taskKey = input.taskKey?.trim()
+
+  return {
+    workspaceRoot: workspaceRoot || undefined,
+    taskKey: taskKey || undefined,
+  }
+}
+
+function applyMemoryScopeMetadata(
+  metadata: Record<string, unknown>,
+  scope: MemoryScope
+): Record<string, unknown> {
+  return {
+    ...metadata,
+    workspaceRoot: toOptional(scope.workspaceRoot),
+    taskKey: toOptional(scope.taskKey),
+  }
+}
+
+function ensureMemoryScopeCompatible(existing: MemoryRecord, scope: MemoryScope): void {
+  if (!scope.workspaceRoot) return
+
+  const existingWorkspaceRoot = readStringMetadata(existing.metadata, 'workspaceRoot')
+  if (!existingWorkspaceRoot || existingWorkspaceRoot === scope.workspaceRoot) return
+
+  throw new Error('mergeWithMemoryId 指向了其他工作区的记忆，已阻止跨项目合并。')
+}
+
+export {
+  applyMemoryScopeMetadata,
+  buildSessionMemoryMetadata,
+  ensureMemoryScopeCompatible,
+  getActiveWorkspaceRoot,
+  readStringMetadata,
+  resolveSaveMemoryScope,
+  resolveSearchMemoryScope,
+  shouldDefaultWorkspaceScopeForKind,
+  shouldDefaultWorkspaceScopeForSearch,
+}

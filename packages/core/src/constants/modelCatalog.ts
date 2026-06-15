@@ -336,7 +336,7 @@ const LmStudioProviderCatalog = {
   ],
 } satisfies SharedProviderCatalog
 
-const FreeLLMApiProviderCatalog = {
+const OpenAICompatibleGatewayProviderCatalog = {
   provider: 'freellmapi',
   defaultModel: AirJellyAutoModelId,
   models: [{ id: AirJellyAutoModelId, contextWindow: AirJellyAutoFallbackContextWindow }],
@@ -378,7 +378,7 @@ const sharedProviderCatalogs = [
   VolcengineProviderCatalog,
   OllamaProviderCatalog,
   LmStudioProviderCatalog,
-  FreeLLMApiProviderCatalog,
+  OpenAICompatibleGatewayProviderCatalog,
   CustomProviderCatalog,
   AirJellySharedProviderCatalog,
 ] as const satisfies readonly SharedProviderCatalog[]

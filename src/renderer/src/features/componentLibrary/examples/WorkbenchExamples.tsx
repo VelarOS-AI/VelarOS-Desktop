@@ -1,13 +1,16 @@
-import { type ReactElement,useState } from 'react'
+import { type ReactElement, useState } from 'react'
 
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
 
-import { RightToolStrip } from '@/features/workbench/components/chrome/RightToolStrip'
+import {
+  RightToolStrip,
+  type RightToolWindow,
+} from '@/features/workbench/components/chrome/RightToolStrip'
 import { StatusBar } from '@/features/workbench/components/chrome/StatusBar'
 import { EditorBreadcrumbBar } from '@/features/workbench/components/editor/EditorBreadcrumbBar'
 
 export function WorkbenchChromeExample(): ReactElement {
-  const [activeTool, setActiveTool] = useState<Nullable<'outline' | 'chat'>>('chat')
+  const [activeTool, setActiveTool] = useState<Nullable<RightToolWindow>>('chat')
 
   return (
     <div data-library-workbench-shell>

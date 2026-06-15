@@ -9,6 +9,7 @@ import { lazy, type ReactElement, Suspense, useEffect, useState } from 'react'
 import type { AgentDeveloperContext, AgentSurfaceId } from '@velaros/core/types'
 
 import { useMemoizedFn } from '@hooks/generic'
+import { findWorkspaceRootForPath } from '@utils/workspace/workspacePath.utils'
 import { useChatPageSurface } from '@/features/chat/hooks/useChatPageSurface'
 import { ChatBrowserStageSurface } from '@/features/chat/surfaces/ChatBrowserStageSurface'
 import { ChatCommandConsoleSurface } from '@/features/chat/surfaces/ChatCommandConsoleSurface'
@@ -132,6 +133,27 @@ function ChatPage({
   ) : null
 
   const chatPaneVariant = isBrowserLayoutActive ? 'side' : 'default'
+  const [requestedWorkspacePath, setRequestedWorkspacePath] = useState<Nullable<string>>(null)
+  const [requestedWorkspaceRootPath, setRequestedWorkspaceRootPath] =
+    useState<Nullable<string>>(null)
+  const openWorkspacePathInProjectStage = useMemoizedFn(async (path: string): Promise<boolean> => {
+    const projectRoot = findWorkspaceRootForPath(path, workspace.projectRoots)
+    if (!projectRoot) return false
+
+    setRequestedWorkspacePath(path)
+    setRequestedWorkspaceRootPath(projectRoot.path)
+    if (workspace.activeProjectRootPath !== projectRoot.path) {
+      await workspace.setActiveProjectRootPath(projectRoot.path)
+    }
+
+    return true
+  })
+  const activeRequestedWorkspacePath =
+    requestedWorkspaceRootPath === workspace.activeProjectRootPath ? requestedWorkspacePath : null
+  const clearRequestedWorkspacePath = useMemoizedFn((): void => {
+    setRequestedWorkspacePath(null)
+    setRequestedWorkspaceRootPath(null)
+  })
   const renderChatPane = (
     workspaceStageActions: ChatWorkspaceStageFileActions = EmptyChatWorkspaceStageFileActions
   ): ReactElement => (
@@ -153,7 +175,7 @@ function ChatPage({
       variant={chatPaneVariant}
       onOpenBrowserLink={browserSurface.openBrowserLink}
       onOpenFileChange={workspaceStageActions.onOpenFileChange}
-      onOpenWorkspacePath={workspaceStageActions.onOpenWorkspacePath}
+      onOpenWorkspacePath={openWorkspacePathInProjectStage}
       onReviewFileChanges={workspaceStageActions.onReviewFileChanges}
     />
   )
@@ -165,8 +187,10 @@ function ChatPage({
       <LazyChatWorkspaceStageChrome
         debugOpen={debug.open}
         messages={conversation.conversationState.messages}
+        requestedWorkspacePath={activeRequestedWorkspacePath}
         workspaceRootPath={workspace.activeProjectRootPath}
         onDebugOpenChange={debug.onOpenChange}
+        onRequestedWorkspacePathConsumed={clearRequestedWorkspacePath}
       >
         {(workspaceStageActions) => renderChatPane(workspaceStageActions)}
       </LazyChatWorkspaceStageChrome>

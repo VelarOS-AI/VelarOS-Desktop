@@ -12,7 +12,7 @@
 | LLM 可见工具契约 | `src/main/tools/**`、`packages/*-tools/src/**` |
 | 模型 provider/gateway | `packages/model-runtime/src/**` |
 | Browser runtime | `packages/browser-runtime/src/**` |
-| Memory / Knowledge | `packages/memory-knowledge/src/**`、main façade 在 `src/main/{memory,knowledge}/**` |
+| Memory / Knowledge | `packages/memory/src/**`、main façade 在 `src/main/{memory,knowledge}/**` |
 | Workspace domain/storage/workbench | `src/main/workspace/**`、`packages/workspace*` |
 | Renderer | `src/renderer/src/**` |
 

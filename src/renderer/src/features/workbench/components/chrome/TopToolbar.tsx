@@ -1,18 +1,16 @@
+import { type MouseEvent, type ReactElement, type ReactNode, useMemo, useState } from 'react'
 import {
-  ArchiveBoxIcon,
   BrainIcon,
+  CheckIcon,
   GearSixIcon,
   GraphIcon,
   PlayIcon,
   SpinnerGapIcon,
-  WarningCircleIcon,
 } from '@phosphor-icons/react'
-import type { ReactElement, ReactNode } from 'react'
 
-import type { SystemWorkspaceGitSummary,WorkbenchProjectAiIndexStatus } from '@velaros/core/types'
-import { Button } from '@velaros/ui/primitives/buttons/Button'
+import type { SystemWorkspaceGitSummary, WorkbenchProjectAiIndexStatus } from '@velaros/core/types'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Select } from '@velaros/ui/primitives/forms/Select'
+import { AnchoredPopover } from '@velaros/ui/primitives/overlays/AnchoredPopover'
 import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
 
 import {
@@ -43,10 +41,11 @@ export interface TopToolbarProps {
   projectAiIndexSkipped: boolean
   isStartingProjectAiIndex: boolean
   onStartProjectAiIndex: () => void
-  onOpenProjectMemory: () => void
   canOpenCodeGraph: boolean
   onOpenCodeGraph: () => void
 }
+
+type WorkbenchTopTrailingPlacement = 'rail' | 'top'
 
 export function WorkbenchTopLeading({
   gitSessionId,
@@ -57,7 +56,6 @@ export function WorkbenchTopLeading({
   hasUnsavedOpenTabs,
   gitControlVariant,
   onRepositoryChanged,
-  onOpenGitBottomTool,
 }: Pick<
   TopToolbarProps,
   | 'gitSessionId'
@@ -68,40 +66,26 @@ export function WorkbenchTopLeading({
   | 'hasUnsavedOpenTabs'
   | 'gitControlVariant'
   | 'onRepositoryChanged'
-  | 'onOpenGitBottomTool'
->): ReactElement {
-  const { t } = useI18n()
+>): Nullable<ReactElement> {
+  if (!hasGitRepository) return null
 
   return (
-    <>
-      {hasGitRepository ? (
-        <div className={styles.topGitControl}>
-          <WorkspaceGitCommitControl
-            sessionId={gitSessionId}
-            summary={gitSummary}
-            onRefresh={onGitRefresh}
-            gitSshKeyPath={gitSshKeyPath}
-            disabled={hasUnsavedOpenTabs}
-            variant={gitControlVariant ?? 'branch-menu-actions'}
-            onRepositoryChanged={onRepositoryChanged}
-          />
-        </div>
-      ) : (
-        <Button
-          variant="ghost"
-          size="sm"
-          className={styles.topGitFallback}
-          onClick={onOpenGitBottomTool}
-        >
-          <WarningCircleIcon size={15} />
-          {t('workbench.gitChanges')}
-        </Button>
-      )}
-    </>
+    <div className={styles.topGitControl}>
+      <WorkspaceGitCommitControl
+        sessionId={gitSessionId}
+        summary={gitSummary}
+        onRefresh={onGitRefresh}
+        gitSshKeyPath={gitSshKeyPath}
+        disabled={hasUnsavedOpenTabs}
+        variant={gitControlVariant ?? 'branch-menu-actions'}
+        onRepositoryChanged={onRepositoryChanged}
+      />
+    </div>
   )
 }
 
 export function WorkbenchTopTrailing({
+  placement = 'top',
   onOpenSettings,
   topRun,
   isRunningCommand,
@@ -110,7 +94,6 @@ export function WorkbenchTopTrailing({
   projectAiIndexSkipped,
   isStartingProjectAiIndex,
   onStartProjectAiIndex,
-  onOpenProjectMemory,
   canOpenCodeGraph,
   onOpenCodeGraph,
 }: Pick<
@@ -123,13 +106,21 @@ export function WorkbenchTopTrailing({
   | 'projectAiIndexSkipped'
   | 'isStartingProjectAiIndex'
   | 'onStartProjectAiIndex'
-  | 'onOpenProjectMemory'
   | 'canOpenCodeGraph'
   | 'onOpenCodeGraph'
->): ReactElement {
+> & {
+  placement?: WorkbenchTopTrailingPlacement
+}): ReactElement {
   const { t } = useI18n()
+  const isRailPlacement = placement === 'rail'
+  const actionButtonClassName = isRailPlacement
+    ? styles.rightToolButton
+    : styles.topToolbarIconButton
+  const runButtonClassName = isRailPlacement
+    ? `${styles.rightToolButton} ${styles.rightToolRunButton}`
+    : styles.topRunButton
+  const tooltipSide = isRailPlacement ? 'left' : 'top'
   const aiIndexRunning = isStartingProjectAiIndex || projectAiIndexStatus?.status === 'indexing'
-  const projectMemoryLabel = t('workbench.openProjectMemoryTitle')
   const aiIndexTooltip = aiIndexRunning
     ? getProjectAiIndexActionLabel({
         status: projectAiIndexStatus,
@@ -151,17 +142,28 @@ export function WorkbenchTopTrailing({
   return (
     <>
       <WorkbenchTopIconAction
-        tooltip={projectMemoryLabel}
-        label={projectMemoryLabel}
-        className={styles.topToolbarIconButton}
-        onClick={onOpenProjectMemory}
+        tooltip={settingsLabel}
+        label={settingsLabel}
+        className={actionButtonClassName}
+        tooltipSide={tooltipSide}
+        onClick={onOpenSettings}
       >
-        <ArchiveBoxIcon size={17} />
+        <GearSixIcon size={17} />
       </WorkbenchTopIconAction>
+      <WorkbenchRunAction
+        topRun={topRun}
+        label={runCommandLabel}
+        placeholder={t('workbench.runConfigurationPlaceholder')}
+        className={runButtonClassName}
+        tooltipSide={tooltipSide}
+        isRunningCommand={isRunningCommand}
+        hasActiveRunCommand={hasActiveRunCommand}
+      />
       <WorkbenchTopIconAction
         tooltip={aiIndexTooltip}
         label={aiIndexTooltip}
-        className={styles.topToolbarIconButton}
+        className={actionButtonClassName}
+        tooltipSide={tooltipSide}
         disabled={aiIndexRunning}
         onClick={onStartProjectAiIndex}
       >
@@ -174,43 +176,133 @@ export function WorkbenchTopTrailing({
       <WorkbenchTopIconAction
         tooltip={codeGraphLabel}
         label={codeGraphLabel}
-        className={styles.topToolbarIconButton}
+        className={actionButtonClassName}
+        tooltipSide={tooltipSide}
         disabled={!canOpenCodeGraph}
         onClick={onOpenCodeGraph}
       >
         <GraphIcon size={17} />
       </WorkbenchTopIconAction>
-      <Select
-        className={styles.topRunSelect}
-        size="sm"
-        value={topRun.activeCommand || undefined}
-        options={topRun.options}
-        placeholder={t('workbench.runConfigurationPlaceholder')}
-        disabled={topRun.options.isEmpty || isRunningCommand || hasActiveRunCommand}
-        onChange={(value) => topRun.setSelectedCommand(value)}
-      />
-      <WorkbenchTopIconAction
-        tooltip={runCommandLabel}
-        label={runCommandLabel}
-        className={styles.topRunButton}
-        disabled={!topRun.activeCommand || isRunningCommand || hasActiveRunCommand}
-        onClick={topRun.run}
-      >
-        {isRunningCommand ? (
-          <SpinnerGapIcon size={17} className={styles.spinIcon} />
-        ) : (
-          <PlayIcon size={17} weight="regular" />
-        )}
-      </WorkbenchTopIconAction>
-      <WorkbenchTopIconAction
-        tooltip={settingsLabel}
-        label={settingsLabel}
-        className={styles.topToolbarIconButton}
-        onClick={onOpenSettings}
-      >
-        <GearSixIcon size={17} />
-      </WorkbenchTopIconAction>
     </>
+  )
+}
+
+function WorkbenchRunAction({
+  topRun,
+  label,
+  placeholder,
+  className,
+  tooltipSide,
+  isRunningCommand,
+  hasActiveRunCommand,
+}: {
+  topRun: WorkbenchTopRunControl
+  label: string
+  placeholder: string
+  className?: string
+  tooltipSide: 'bottom' | 'left' | 'right' | 'top'
+  isRunningCommand: boolean
+  hasActiveRunCommand: boolean
+}): ReactElement {
+  const [menuOpen, setMenuOpen] = useState(false)
+  const activeOption = useMemo(
+    () => topRun.options.find((option) => option.value === topRun.activeCommand) ?? null,
+    [topRun.activeCommand, topRun.options]
+  )
+  const activeDescription = activeOption?.description?.trim()
+  const actionLabel = [label, activeOption?.label ?? placeholder, activeDescription]
+    .filter(Boolean)
+    .join(' · ')
+  const disabled =
+    !topRun.activeCommand || topRun.options.length === 0 || isRunningCommand || hasActiveRunCommand
+
+  function handleRunContextMenu(event: MouseEvent<HTMLButtonElement>): void {
+    event.preventDefault()
+    event.stopPropagation()
+    if (topRun.options.length === 0 || isRunningCommand || hasActiveRunCommand) return
+    setMenuOpen(true)
+  }
+
+  function handleRunClick(): void {
+    setMenuOpen(false)
+    topRun.run()
+  }
+
+  return (
+    <AnchoredPopover
+      open={menuOpen}
+      onOpenChange={setMenuOpen}
+      className={styles.runActionPopover}
+      side="left"
+      align="start"
+      sideOffset={8}
+      widthStrategy="content"
+      anchor={({ getAnchorProps }) => (
+        <BubbleTooltip
+          content={
+            <span className={styles.runActionTooltip}>
+              <span className={styles.runActionTooltipTitle}>
+                {activeOption?.label ?? placeholder}
+              </span>
+              {activeDescription ? (
+                <span className={styles.runActionTooltipDescription}>{activeDescription}</span>
+              ) : null}
+            </span>
+          }
+          ariaLabel={actionLabel}
+          side={tooltipSide}
+          sideOffset={6}
+          delayDuration={80}
+        >
+          <IconButton
+            {...getAnchorProps<HTMLButtonElement>({ disabled: true, onClick: handleRunClick })}
+            variant="ghost"
+            size="icon-sm"
+            className={className}
+            label={actionLabel}
+            disabled={disabled}
+            onContextMenu={handleRunContextMenu}
+          >
+            {isRunningCommand ? (
+              <SpinnerGapIcon size={17} className={styles.spinIcon} />
+            ) : (
+              <PlayIcon size={17} weight="regular" />
+            )}
+          </IconButton>
+        </BubbleTooltip>
+      )}
+    >
+      <div className={styles.runActionPanel} role="menu" aria-label={placeholder}>
+        {topRun.options.map((option) => {
+          const active = option.value === topRun.activeCommand
+          return (
+            <button
+              key={option.value}
+              type="button"
+              className={`${styles.runActionOption} ${active ? styles.runActionOptionActive : ''}`}
+              data-active={active ? 'true' : 'false'}
+              role="menuitemradio"
+              aria-checked={active}
+              title={option.description || option.label}
+              onClick={() => {
+                topRun.setSelectedCommand(option.value)
+                setMenuOpen(false)
+              }}
+            >
+              <span className={styles.runActionOptionMeta}>
+                <span className={styles.runActionOptionLabel}>{option.label}</span>
+                {option.description ? (
+                  <span className={styles.runActionOptionDescription}>{option.description}</span>
+                ) : null}
+              </span>
+              {active ? (
+                <CheckIcon size={13} weight="bold" className={styles.runActionOptionCheck} />
+              ) : null}
+            </button>
+          )
+        })}
+      </div>
+    </AnchoredPopover>
   )
 }
 
@@ -218,6 +310,7 @@ function WorkbenchTopIconAction({
   tooltip,
   label,
   className,
+  tooltipSide = 'top',
   disabled,
   onClick,
   children,
@@ -225,12 +318,19 @@ function WorkbenchTopIconAction({
   tooltip: string
   label: string
   className?: string
+  tooltipSide?: 'bottom' | 'left' | 'right' | 'top'
   disabled?: boolean
   onClick?: () => void
   children: ReactNode
 }): ReactElement {
   return (
-    <BubbleTooltip content={tooltip} ariaLabel={tooltip} delayDuration={80} sideOffset={6}>
+    <BubbleTooltip
+      content={tooltip}
+      ariaLabel={tooltip}
+      delayDuration={80}
+      side={tooltipSide}
+      sideOffset={6}
+    >
       <IconButton
         variant="ghost"
         size="icon-sm"
@@ -280,14 +380,16 @@ function getProjectAiIndexActionTitle({
   skipped: boolean
   t: ReturnType<typeof useI18n>['t']
 }): string {
-  if (status?.status === 'ready' && status.indexedAt) return t('workbench.aiIndexReadyTitle', {
+  if (status?.status === 'ready' && status.indexedAt)
+    return t('workbench.aiIndexReadyTitle', {
       time: new Intl.DateTimeFormat(undefined, {
         dateStyle: 'short',
         timeStyle: 'short',
       }).format(status.indexedAt),
     })
 
-  if (status?.status === 'failed' && status.error) return t('workbench.aiIndexFailedWithReason', { reason: status.error })
+  if (status?.status === 'failed' && status.error)
+    return t('workbench.aiIndexFailedWithReason', { reason: status.error })
 
   if (skipped) return t('workbench.aiIndexSkippedTitle')
 
@@ -298,12 +400,15 @@ function projectAiIndexPhaseKey(
   phase: WorkbenchProjectAiIndexStatus['phase']
 ):
   | 'workbench.aiIndexPreparing'
+  | 'workbench.aiIndexBuildingCodeGraph'
   | 'workbench.aiIndexSyncingKnowledge'
   | 'workbench.aiIndexWritingMemory'
   | 'workbench.aiIndexing' {
   switch (phase) {
     case 'scanning-project':
       return 'workbench.aiIndexPreparing'
+    case 'building-codegraph':
+      return 'workbench.aiIndexBuildingCodeGraph'
     case 'syncing-knowledge':
       return 'workbench.aiIndexSyncingKnowledge'
     case 'writing-memory':

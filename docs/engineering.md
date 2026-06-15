@@ -67,7 +67,7 @@ src/renderer/src/features/devWorkbench/
 | --------------------------- | --------------------------------------------------------------------------- |
 | `@velaros/agent-runtime`    | agent loop、history、prompt、execution helpers、tool executor、team helpers |
 | `@velaros/model-runtime`    | model resolver、provider adapter、AirJelly gateway、embedding factory       |
-| `@velaros/memory-knowledge` | memory/knowledge domain、storage、runtime、tools                            |
+| `@velaros/memory` | memory/knowledge domain、storage、runtime、tools                            |
 | `@velaros/browser-runtime`  | Electron browser session、脚本构建、artifact 管理                           |
 | `@velaros/browser-tools`    | browser LLM tools                                                           |
 | `@velarosDesktop workspace collection`  | workspace inspect/edit/execute/refactor tools                               |
@@ -101,7 +101,7 @@ src/renderer/src/features/devWorkbench/
 
 ## Storage
 
-`src/main/storage/core/**` 只放数据库、路径、HTTP、shell env、singleton 等基础设施。Feature storage 跟随 feature 或 package 归属：workspace storage 在 `src/main/workspace/storage/**`，memory/knowledge storage 在 `packages/memory-knowledge`。
+`src/main/storage/core/**` 只放数据库、路径、HTTP、shell env、singleton 等基础设施。Feature storage 跟随 feature 或 package 归属：workspace storage 在 `src/main/workspace/storage/**`，memory/knowledge storage 在 `packages/memory`。
 
 ## Shared
 

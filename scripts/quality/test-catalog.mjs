@@ -40,7 +40,7 @@ function groupSortKey(group) {
     '@velaros/workspace',
     '@velaros/cli',
     '@velaros/browser-tools',
-    '@velaros/memory-knowledge',
+    '@velaros/memory',
     '@velaros/office-tools',
     '@velaros/system-tools',
   ]

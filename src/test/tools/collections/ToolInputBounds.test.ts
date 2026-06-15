@@ -23,7 +23,7 @@ import {
 import { browserTools } from '@velaros/browser-tools'
 import { DefaultToolContractExampleRegistry } from '@velaros/core/tool-contract'
 import { withReadBoundJsonSchemaConstraints } from '@velaros/core/utils/ToolInputBounds'
-import { knowledgeTools, memoryTools } from '@velaros/memory-knowledge'
+import { knowledgeTools, memoryTools } from '@velaros/memory'
 import { officeTools } from '@velaros/office-tools'
 import { systemTools } from '@velaros/system-tools'
 
@@ -60,7 +60,7 @@ const allBuiltinToolDefinitions = {
 
 const toolSourceRoots = [
   'packages/browser-tools/src',
-  'packages/memory-knowledge/src',
+  'packages/memory/src',
   'packages/office-tools/src',
   'packages/system-tools/src',
   'src/main/tools/collections',

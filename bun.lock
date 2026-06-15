@@ -47,7 +47,7 @@
         "@velaros/cli": "workspace:*",
         "@velaros/core": "workspace:*",
         "@velaros/ipc": "workspace:*",
-        "@velaros/memory-knowledge": "workspace:*",
+        "@velaros/memory": "workspace:*",
         "@velaros/model-runtime": "workspace:*",
         "@velaros/office-tools": "workspace:*",
         "@velaros/system-tools": "workspace:*",
@@ -197,7 +197,7 @@
       "dependencies": {
         "@velaros/browser-tools": "workspace:*",
         "@velaros/core": "workspace:*",
-        "@velaros/memory-knowledge": "workspace:*",
+        "@velaros/memory": "workspace:*",
         "@velaros/office-tools": "workspace:*",
         "@velaros/system-tools": "workspace:*",
         "@velaros/workspace": "workspace:*",
@@ -230,8 +230,8 @@
         "typescript": "^5.7.0",
       },
     },
-    "packages/memory-knowledge": {
-      "name": "@velaros/memory-knowledge",
+    "packages/memory": {
+      "name": "@velaros/memory",
       "version": "0.1.0",
       "bin": {
         "velaros-memory": "./dist/cli.js",
@@ -1013,7 +1013,7 @@
 
     "@velaros/ipc": ["@velaros/ipc@workspace:packages/ipc"],
 
-    "@velaros/memory-knowledge": ["@velaros/memory-knowledge@workspace:packages/memory-knowledge"],
+    "@velaros/memory": ["@velaros/memory@workspace:packages/memory"],
 
     "@velaros/model-runtime": ["@velaros/model-runtime@workspace:packages/model-runtime"],
 

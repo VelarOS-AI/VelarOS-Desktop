@@ -129,6 +129,23 @@ function getSortedWorkspaceRoots(
     .sort(compareRootLengthDescending)
 }
 
+export function findWorkspaceRootForPath(
+  path: string,
+  workspaceRoots: readonly WorkspaceRootEntry[],
+  source?: WorkspaceRootEntry['source']
+): Nullable<WorkspaceRootEntry> {
+  const normalizedPath = path.trim()
+  if (
+    !normalizedPath ||
+    looksLikeShellCommandText(normalizedPath) ||
+    !platformCompatibility.isAbsolutePathText(normalizedPath)
+  ) return null
+
+  return getSortedWorkspaceRoots(workspaceRoots, source).find(
+    (root) => root.exists && isPathInsideRoot(normalizedPath, root.path)
+  ) ?? null
+}
+
 function getRelativePath(path: string, root: string): string {
   const normalizedPath = normalizePathForMatch(path)
   const normalizedRoot = normalizePathForMatch(root)
@@ -231,8 +248,10 @@ export function formatWorkspacePathForDisplay(
     !platformCompatibility.isAbsolutePathText(normalizedPath)
   ) return formatEmbeddedWorkspacePathsForDisplay(normalizedPath, workspaceRoots)
 
-  const projectRoot = getSortedWorkspaceRoots(workspaceRoots, WorkspaceRootSource.Project).find(
-    (root) => isPathInsideRoot(normalizedPath, root.path)
+  const projectRoot = findWorkspaceRootForPath(
+    normalizedPath,
+    workspaceRoots,
+    WorkspaceRootSource.Project
   )
 
   if (projectRoot) return formatWorkspacePath(normalizedPath, projectRoot)

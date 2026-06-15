@@ -5,7 +5,6 @@
  * area: tools
  */
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -233,51 +232,34 @@ test('ToolCollections keeps legacy ToolOS lease helpers out of the default built
   assert.ok(generalToolNames.includes('tool_read'))
 })
 
-test('ToolCollections restores legacy ToolOS lease helpers behind the explicit env switch', () => {
-  const probe = spawnSync(
-    process.execPath,
-    [
-      '--eval',
-      [
-        "import { ToolCollectionsByCategory } from './src/main/tools/ToolCollections.ts'",
-        "const names = Object.keys(ToolCollectionsByCategory.general).filter((name) => name.startsWith('tool_') || name.startsWith('call_tool_')).sort()",
-        "console.log(JSON.stringify(names))",
-      ].join(';'),
-    ],
-    {
-      cwd: process.cwd(),
-      env: {
-        ...process.env,
-        VELAROS_LEGACY_TOOL_LEASE: '1',
-      },
-      encoding: 'utf8',
-    }
+test('ToolCollections does not keep an env switch for retired ToolOS helpers', () => {
+  const collectionSource = readFileSync(
+    join(process.cwd(), 'src/main/tools/collections/builtin/Collection.ts'),
+    'utf8'
   )
-  assert.equal(probe.status, 0, probe.stderr)
 
-  const toolNames = JSON.parse(probe.stdout.trim()) as string[]
-  assert.deepEqual(
-    toolNames.filter((toolName) =>
-      [
-        'tool_request',
-        'tool_batch',
-        'tool_find',
-        'tool_page',
-        'tool_reflect',
-        'call_tool_chain',
-        'call_tool_with_timeout',
-      ].includes(toolName)
-    ),
-    [
-      'call_tool_chain',
-      'call_tool_with_timeout',
-      'tool_batch',
-      'tool_find',
-      'tool_page',
-      'tool_reflect',
-      'tool_request',
-    ]
-  )
+  assert.doesNotMatch(collectionSource, /VELAROS_LEGACY_TOOL_LEASE/)
+  assert.doesNotMatch(collectionSource, /CategoriesLegacy\.tool/)
+  assert.doesNotMatch(collectionSource, /TimedToolCall\.tool/)
+  assert.doesNotMatch(collectionSource, /legacyCategoriesTools|timedToolCallTools/)
+})
+
+test('current tool docs do not advertise retired ToolOS entrypoints', () => {
+  const docs = [
+    'docs/run-profiles.md',
+    'docs/prompt-architecture.md',
+    'docs/modules/tools.md',
+  ]
+
+  for (const relativePath of docs) {
+    const source = readFileSync(join(process.cwd(), relativePath), 'utf8')
+
+    assert.doesNotMatch(
+      source,
+      /tool_request|tool_batch|tool_find|tool_page|availability:"all"|availability 使用/,
+      `${relativePath} should describe tool_map/tool_replace instead of retired helper entrypoints`
+    )
+  }
 })
 
 test('ToolCollections applies category overrides consistently', () => {

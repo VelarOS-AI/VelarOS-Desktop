@@ -3,6 +3,7 @@ import { AppError } from '@velaros/core/error'
 import type { TopToolbarProps } from '@/features/workbench/components/chrome/TopToolbar'
 import type { WorkbenchEmbeddedKernelModel } from '@/features/workbench/components/embedded/workbenchEmbeddedKernelModel'
 import type { StandaloneWorkbenchPageModel } from '@/features/workbench/hooks/useStandaloneWorkbenchPageModel'
+import { inferPackageManagerCommand } from '@/features/workbench/models/commands/workbenchCommandSuggestions'
 
 export interface BuildStandaloneWorkbenchEmbeddedKernelModelOptions {
   showEditorTopBar?: boolean
@@ -19,7 +20,7 @@ export function buildStandaloneWorkbenchEditorChrome(
     gitSessionId: gitState.sessionId,
     gitSummary: gitState.topBarSummary,
     gitSshKeyPath: chrome.effectiveGitSshKeyPath,
-    hasGitRepository: gitState.hasGitRepository,
+    hasGitRepository: gitState.canShowGitBranchControl,
     hasUnsavedOpenTabs: workbench.hasUnsavedOpenTabs,
   }
   const editorChromeProject = {
@@ -37,7 +38,6 @@ export function buildStandaloneWorkbenchEditorChrome(
     onOpenQuickOpen: model.surface.openQuickOpen,
     onOpenSettings: () => model.dialogs.setSettingsOpen(true),
     onStartProjectAiIndex: model.actions.startProjectAiIndex,
-    onOpenProjectMemory: model.actions.openProjectMemory,
     onOpenCodeGraph: () => model.dialogs.setCodeGraphOpen(true),
   }
 
@@ -99,7 +99,7 @@ export function buildStandaloneWorkbenchEmbeddedKernelModel(
         summary: gitState.topBarSummary,
         onRefresh: model.actions.refreshGitPanel,
         gitSshKeyPath: model.chrome.effectiveGitSshKeyPath,
-        hasRepository: gitState.hasGitRepository,
+        hasRepository: gitState.canShowGitBranchControl,
         hasUnsavedOpenTabs: workbench.hasUnsavedOpenTabs,
         variant: 'branch-menu-actions',
         layout: 'pill',
@@ -210,6 +210,11 @@ export function buildStandaloneWorkbenchEmbeddedKernelModel(
         onGoToDefinition: (path, line, column) =>
           void editorNavigation.goToLocation(path, line, column),
         onApplyLanguageServiceFileChanges: workbench.applyLanguageServiceFileChanges,
+        packageManager: inferPackageManagerCommand(workbench.rootEntries),
+        onRunPackageScript: (command) => {
+          model.surface.openBottomTool('run')
+          void workbench.runCommand(command)
+        },
         onOpenQuickOpen: model.surface.openQuickOpen,
         onToggleGitTool: () => model.surface.openBottomTool('git'),
         onToggleProblems: () => model.surface.openBottomTool('problems'),

@@ -16,7 +16,7 @@ import type {
 } from '@velaros/core/types'
 import type { ToolAvailabilityScope } from '@velaros/core/types'
 import type { KnowledgeSearchResult } from '@velaros/core/types'
-import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
+import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory'
 
 import type { ChatContextRetrievalService } from '../../chat/ContextRetrievalService'
 import type { DevWorkbenchDomainService } from '../../execution/devWorkbench/Domain'

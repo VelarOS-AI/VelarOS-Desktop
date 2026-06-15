@@ -11,7 +11,7 @@
     "paths": {
       "@velaros/browser-tools/cli": ["./packages/browser-tools/src/cli.ts"],
       "@velaros/core/*": ["./packages/core/src/*"],
-      "@velaros/memory-knowledge/cli": ["./packages/memory-knowledge/src/cli.ts"],
+      "@velaros/memory/cli": ["./packages/memory/src/cli.ts"],
       "@velaros/office-tools/cli": ["./packages/office-tools/src/cli.ts"],
       "@velaros/system-tools/cli": ["./packages/system-tools/src/cli.ts"],
       "@velaros/workspace/cli": ["./packages/workspace/src/cli.ts"]

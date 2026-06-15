@@ -23,7 +23,7 @@
       "@velaros/browser-tools": ["./packages/browser-tools/src/index.ts"],
       "@velaros/core": ["./packages/core/src/index.ts"],
       "@velaros/core/*": ["./packages/core/src/*"],
-      "@velaros/memory-knowledge": ["./packages/memory-knowledge/src/index.ts"],
+      "@velaros/memory": ["./packages/memory/src/index.ts"],
       "@velaros/model-runtime": ["./packages/model-runtime/src/index.ts"],
       "@velaros/office-tools": ["./packages/office-tools/src/index.ts"],
       "@velaros/system-tools": ["./packages/system-tools/src/index.ts"],

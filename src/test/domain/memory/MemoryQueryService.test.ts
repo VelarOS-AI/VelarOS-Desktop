@@ -10,8 +10,9 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import { MemoryConfig } from '@velaros/core/constants/storage'
 import type { MemoryRecord } from '@velaros/core/types'
-import { MemoryQuery } from '@velaros/memory-knowledge'
+import { MemoryQuery, mergeHybridCandidates } from '@velaros/memory'
 
 function createMemoryRecord(overrides: Partial<MemoryRecord> = {}): MemoryRecord {
   const now = Date.now()
@@ -38,6 +39,30 @@ function createMemoryRecord(overrides: Partial<MemoryRecord> = {}): MemoryRecord
     ...overrides,
   }
 }
+
+test('shared hybrid query helper merges text and vector candidates by id', () => {
+  const merged = mergeHybridCandidates(
+    new Map([
+      [
+        'memory-1',
+        { id: 'memory-1', score: 0.6, snippet: 'text snippet', matchType: 'text' },
+      ],
+    ]),
+    new Map([
+      [
+        'memory-1',
+        { id: 'memory-1', score: 0.8, snippet: 'vector snippet', matchType: 'vector' },
+      ],
+    ])
+  )
+
+  assert.equal(merged.get('memory-1')?.matchType, 'hybrid')
+  assert.equal(merged.get('memory-1')?.snippet, 'text snippet')
+  assert.equal(
+    Number(merged.get('memory-1')?.score.toFixed(3)),
+    Number((0.8 * MemoryConfig.VECTOR_WEIGHT + 0.6 * MemoryConfig.TEXT_WEIGHT).toFixed(3))
+  )
+})
 
 test('searchMemories pushes filtered candidate ids into vector search', async () => {
   let receivedSearchOptions: unknown = null

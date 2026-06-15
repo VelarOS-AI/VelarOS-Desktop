@@ -62,7 +62,7 @@ export function createMemoryRuntimePromptSegments(
         ].join('\n'),
     },
     {
-      id: 'runtime.memory-knowledge-routing',
+      id: 'runtime.memory-routing',
       label: 'Memory Knowledge Routing',
       stability: 'dynamic',
       source: 'knowledge',

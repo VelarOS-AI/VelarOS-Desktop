@@ -56,6 +56,25 @@ export function SystemSettingsSection(): ReactElement {
             onChange={settings.browserSearchEngine.onChange}
           />
         </SettingsRow>
+
+        <DefaultEditorSelectRow
+          title={defaultEditor.label}
+          description={defaultEditor.hint}
+          value={defaultEditor.value}
+          options={defaultEditor.options}
+          onChange={defaultEditor.onChange}
+        />
+
+        <ProjectDiscoveryRootsPanel {...settings.projectDiscoveryRoots} />
+
+        <SystemPromptAppendField
+          title={settings.systemPromptAppend.label}
+          description={settings.systemPromptAppend.hint}
+          value={settings.systemPromptAppend.value}
+          rows={2}
+          placeholder={settings.systemPromptAppend.placeholder}
+          onChange={settings.systemPromptAppend.onChange}
+        />
       </SettingsCard>
 
       <SettingsSection title={settings.advancedRuntime.title} data-settings-advanced-runtime>
@@ -112,27 +131,6 @@ export function SystemSettingsSection(): ReactElement {
           </SettingsRow>
         </SettingsCard>
       </SettingsSection>
-
-      <SettingsCard>
-        <DefaultEditorSelectRow
-          title={defaultEditor.label}
-          description={defaultEditor.hint}
-          value={defaultEditor.value}
-          options={defaultEditor.options}
-          onChange={defaultEditor.onChange}
-        />
-
-        <ProjectDiscoveryRootsPanel {...settings.projectDiscoveryRoots} />
-
-        <SystemPromptAppendField
-          title={settings.systemPromptAppend.label}
-          description={settings.systemPromptAppend.hint}
-          value={settings.systemPromptAppend.value}
-          rows={2}
-          placeholder={settings.systemPromptAppend.placeholder}
-          onChange={settings.systemPromptAppend.onChange}
-        />
-      </SettingsCard>
     </SettingsSection>
   )
 }

@@ -52,8 +52,8 @@
       "@velaros/model-runtime": [
         "./packages/model-runtime/src/index.ts"
       ],
-      "@velaros/memory-knowledge": [
-        "./packages/memory-knowledge/src/index.ts"
+      "@velaros/memory": [
+        "./packages/memory/src/index.ts"
       ],
       "@velaros/office-tools": [
         "./packages/office-tools/src/index.ts"

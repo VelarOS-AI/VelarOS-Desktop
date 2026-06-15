@@ -268,7 +268,7 @@ class ConfigNormalizer {
    * 归一化所有模型供应商运行配置。
    *
    * 以默认供应商列表为基准，磁盘配置只覆盖已知供应商；
-   * 当前聊天供应商会继承聊天配置中的密钥、基础地址和默认模型，但不会覆盖显式启用状态。
+   * 当前聊天供应商会继承聊天配置中的密钥、基础地址和默认模型，并迁移为启用状态。
    */
   private normalizeProviderRuntimeConfigs(
     providerRuntimeConfigs: PersistedProviderRuntimeConfigInput[],
@@ -328,6 +328,7 @@ class ConfigNormalizer {
 
     return this.applyApiKeyFallback({
       ...envAwareBaseConfig,
+      enabled: true,
       apiKey: envAwareBaseConfig.apiKey || chatConfig.apiKey,
       baseURL: chatConfig.baseURL || envAwareBaseConfig.baseURL,
       defaultModel: getResolvedProviderModel(

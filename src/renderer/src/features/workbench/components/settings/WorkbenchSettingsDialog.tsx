@@ -13,6 +13,7 @@ import {
   CheckCircleIcon,
   DownloadSimpleIcon,
   FileTextIcon,
+  FolderIcon,
   GearSixIcon,
   GlobeHemisphereWestIcon,
   GraphIcon,
@@ -121,7 +122,6 @@ const ShortcutLabelKeys: Record<WorkbenchKeyboardShortcutAction, MessageKey> = {
   'save-current': 'workbench.settingsShortcutSaveCurrent',
   'toggle-actions': 'workbench.settingsShortcutToggleActions',
   'toggle-changes': 'workbench.settingsShortcutToggleChanges',
-  'toggle-outline': 'workbench.settingsShortcutToggleOutline',
   'toggle-problems': 'workbench.settingsShortcutToggleProblems',
 }
 
@@ -133,7 +133,6 @@ const ShortcutDescriptionKeys: Record<WorkbenchKeyboardShortcutAction, MessageKe
   'save-current': 'workbench.settingsShortcutSaveCurrentDescription',
   'toggle-actions': 'workbench.settingsShortcutToggleActionsDescription',
   'toggle-changes': 'workbench.settingsShortcutToggleChangesDescription',
-  'toggle-outline': 'workbench.settingsShortcutToggleOutlineDescription',
   'toggle-problems': 'workbench.settingsShortcutToggleProblemsDescription',
 }
 
@@ -265,41 +264,49 @@ export function WorkbenchSettingsDialog({
         id: 'appearance' as const,
         icon: <PaintBrushIcon size={17} />,
         label: t('workbench.settingsAppearance'),
+        description: t('workbench.settingsAppearanceDescription'),
       },
       {
         id: 'editor' as const,
         icon: <TextAaIcon size={17} />,
         label: t('workbench.settingsEditor'),
+        description: t('workbench.settingsEditorDescription'),
       },
       {
         id: 'ai-rules' as const,
         icon: <SparkleIcon size={17} />,
         label: t('workbench.settingsAiRules'),
+        description: t('workbench.settingsAiRulesDescription'),
       },
       {
         id: 'code-graph' as const,
         icon: <GraphIcon size={17} />,
         label: t('workbench.settingsCodeGraph'),
+        description: t('workbench.settingsCodeGraphDescription'),
       },
       {
         id: 'keymap' as const,
         icon: <KeyboardIcon size={17} />,
         label: t('workbench.settingsKeymap'),
+        description: t('workbench.settingsKeymapDescription'),
       },
       {
         id: 'language' as const,
         icon: <GlobeHemisphereWestIcon size={17} />,
         label: t('workbench.settingsLanguage'),
+        description: t('workbench.settingsLanguageDescription'),
       },
       {
         id: 'plugins' as const,
         icon: <PlugsConnectedIcon size={17} />,
         label: t('workbench.settingsPlugins'),
+        description: t('workbench.settingsPluginsDescription'),
       },
       {
         id: 'advanced' as const,
         icon: <SlidersHorizontalIcon size={17} />,
         label: t('workbench.settingsAdvanced'),
+        description: t('workbench.settingsAdvancedDescription'),
       },
     ],
     [t]
@@ -1041,6 +1048,22 @@ export function WorkbenchSettingsDialog({
             className={styles.workbenchSettingsSidebar}
             aria-label={t('workbench.settingsTitle')}
           >
+            <div className={styles.workbenchSettingsProjectContext}>
+              <span className={styles.workbenchSettingsProjectContextIcon}>
+                <FolderIcon size={15} />
+              </span>
+              <div className={styles.workbenchSettingsProjectContextCopy}>
+                <Text className={styles.workbenchSettingsProjectContextLabel}>
+                  {t('workbench.settingsProjectContext')}
+                </Text>
+                <Text className={styles.workbenchSettingsProjectContextName}>
+                  {project?.name ?? t('workbench.settingsProjectContextNoProject')}
+                </Text>
+                <Text tone="caption" className={styles.workbenchSettingsProjectContextPath}>
+                  {project?.rootPath ?? t('workbench.settingsProjectContextNoProjectDescription')}
+                </Text>
+              </div>
+            </div>
             {sections.map((section) => (
               <button
                 key={section.id}
@@ -1050,15 +1073,28 @@ export function WorkbenchSettingsDialog({
                 onClick={() => setActiveSection(section.id)}
               >
                 {section.icon}
-                <span>{section.label}</span>
+                <span className={styles.workbenchSettingsNavCopy}>
+                  <span className={styles.workbenchSettingsNavLabel}>{section.label}</span>
+                  <span className={styles.workbenchSettingsNavDescription}>
+                    {section.description}
+                  </span>
+                </span>
               </button>
             ))}
           </nav>
           <section className={styles.workbenchSettingsContent}>
             <div className={styles.workbenchSettingsContentHeader}>
-              <Text className={styles.workbenchSettingsContentTitle}>
-                {activeSectionMeta.label}
-              </Text>
+              <span className={styles.workbenchSettingsContentHeaderIcon}>
+                {activeSectionMeta.icon}
+              </span>
+              <div className={styles.workbenchSettingsContentHeaderCopy}>
+                <Text className={styles.workbenchSettingsContentTitle}>
+                  {activeSectionMeta.label}
+                </Text>
+                <Text tone="caption" className={styles.workbenchSettingsContentDescription}>
+                  {activeSectionMeta.description}
+                </Text>
+              </div>
             </div>
             {renderActiveSection()}
           </section>

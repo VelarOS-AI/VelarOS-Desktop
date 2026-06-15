@@ -15,7 +15,7 @@ import type {
   ChatProviderId,
   EmbeddingProviderTarget,
 } from '@velaros/core/types'
-import { Embeddings } from '@velaros/memory-knowledge'
+import { Embeddings } from '@velaros/memory'
 
 const providerRuntimeConfigs: AgentProviderRuntimeConfig[] = [
   {

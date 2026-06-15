@@ -1,44 +1,96 @@
 /**
  * @test-meta
  * title: Provider model settings options
- * summary: Renderer · 设置：验证调试 provider 只在调试入口中展示。
+ * summary: Renderer · 设置：验证 provider 列表的可见性和默认配置补全。
  * area: renderer
  */
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { test } from 'bun:test'
 
-import { ChatProviderPresets } from '@velaros/core/constants/chat'
-import type { ChatProviderId } from '@velaros/core/types'
+import { AirJellyGatewayBaseURL, ChatProviderPresets } from '@velaros/core/constants/chat'
+import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros/core/types'
 
-import { buildProviderSettingsOptions } from '../../../renderer/src/hooks/settings/model/useProviderModelSettings'
+import {
+  buildProviderPresetChatConfigPatch,
+  buildProviderSettingsOptions,
+} from '../../../renderer/src/hooks/settings/model/useProviderModelSettings'
 
-const FreeLLMApiProviderId = 'freellmapi' as ChatProviderId
+const GenericGatewayProviderId = 'freellmapi' as ChatProviderId
+const TestDir = dirname(fileURLToPath(import.meta.url))
+const RepoRoot = resolve(TestDir, '../../../..')
 
-test('provider settings hides debug providers until debug features are enabled', () => {
+function readRepoFile(path: string): string {
+  return readFileSync(resolve(RepoRoot, path), 'utf8')
+}
+
+test('provider settings keeps AirJelly and the OpenAI-compatible gateway visible without debug features', () => {
   const hiddenOptions = buildProviderSettingsOptions({
     presets: ChatProviderPresets,
     selectedProvider: 'airjelly',
     includeDebugProviders: false,
   })
-  const visibleOptions = buildProviderSettingsOptions({
-    presets: ChatProviderPresets,
-    selectedProvider: 'airjelly',
-    includeDebugProviders: true,
-  })
 
-  assert.equal(hiddenOptions.some((option) => option.value === FreeLLMApiProviderId), false)
-  assert.equal(visibleOptions.some((option) => option.value === FreeLLMApiProviderId), true)
+  assert.equal(
+    hiddenOptions.some((option) => option.value === 'airjelly'),
+    true
+  )
+  assert.equal(
+    hiddenOptions.some((option) => option.value === GenericGatewayProviderId),
+    true
+  )
 })
 
-test('provider settings keeps the selected debug provider visible so users can leave it', () => {
+test('provider settings keeps the selected gateway provider visible without debug features', () => {
   const options = buildProviderSettingsOptions({
     presets: ChatProviderPresets,
-    selectedProvider: FreeLLMApiProviderId,
+    selectedProvider: GenericGatewayProviderId,
     includeDebugProviders: false,
   })
 
-  assert.equal(options.some((option) => option.value === FreeLLMApiProviderId), true)
+  assert.equal(
+    options.some((option) => option.value === GenericGatewayProviderId),
+    true
+  )
+})
+
+test('model settings persists provider changes through chat config immediately', () => {
+  const source = readRepoFile('src/renderer/src/hooks/settings/model/useModelSettings.ts')
+
+  assert.match(source, /updateConfig/u)
+  assert.match(source, /persist:\s*'immediate'/u)
+  assert.match(source, /buildProviderPresetChatConfigPatch/u)
+})
+
+test('provider preset patch falls back to AirJelly defaults for persistence', () => {
+  assert.deepEqual(buildProviderPresetChatConfigPatch('airjelly', []), {
+    provider: 'airjelly',
+    apiKey: 'airjelly-dev',
+    baseURL: AirJellyGatewayBaseURL,
+    model: 'auto',
+  })
+})
+
+test('provider preset patch persists the selected provider runtime values', () => {
+  const providerRuntimeConfigs: AgentProviderRuntimeConfig[] = [
+    {
+      provider: 'airjelly',
+      enabled: true,
+      apiKey: 'airjelly-team-key',
+      baseURL: 'https://airjelly.example/v1',
+      defaultModel: 'pro',
+    },
+  ]
+
+  assert.deepEqual(buildProviderPresetChatConfigPatch('airjelly', providerRuntimeConfigs), {
+    provider: 'airjelly',
+    apiKey: 'airjelly-team-key',
+    baseURL: 'https://airjelly.example/v1',
+    model: 'pro',
+  })
 })

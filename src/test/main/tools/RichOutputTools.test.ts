@@ -20,7 +20,7 @@ import {
   MemoryKinds,
   MemoryMatchTypes,
 } from '@velaros/core/constants/storage'
-import { memoryTools } from '@velaros/memory-knowledge'
+import { memoryTools } from '@velaros/memory'
 import { airJellyGatewayClient } from '@velaros/model-runtime'
 
 import { richOutputTools } from '../../../main/tools/collections/richOutput/Collection'

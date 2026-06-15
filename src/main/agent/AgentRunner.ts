@@ -20,7 +20,7 @@ import type { ChatPromptFeatureId } from '@velaros/core/types'
 import type { ToolCategoryId } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
-import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
+import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory'
 
 import type { ConfigService } from '../config/Service'
 import type { DevWorkbenchDomainService } from '../execution/devWorkbench/Domain'

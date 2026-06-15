@@ -69,9 +69,9 @@ export interface WorkbenchIndexProjectResult {
 export interface WorkbenchStartProjectAiIndexRequest extends WorkbenchIndexProjectRequest {
   force?: boolean
   /**
-   * 强制构建 CodeGraph，绕过「有效代码行数门槛」的默认跳过。
+   * 强制构建 CodeGraph，绕过「项目完整性检查」的默认跳过。
    *
-   * 默认按规模自动决定是否建图；置 true 时即使是小项目也强制建图。
+   * 默认按项目结构完整性自动决定是否建图；置 true 时即使结构不完整也强制建图。
    */
   forceCodeGraph?: boolean
 }
@@ -90,6 +90,7 @@ export type WorkbenchProjectAiIndexState =
 export type WorkbenchProjectAiIndexPhase =
   | 'not-indexed'
   | 'scanning-project'
+  | 'building-codegraph'
   | 'syncing-knowledge'
   | 'writing-memory'
   | 'ready'
@@ -114,7 +115,7 @@ export interface WorkbenchProjectAiCodeIndexDiagnostics {
   journalMode: Nullable<string>
   pendingFileCount: number
   lastError: Nullable<string>
-  /** 因有效代码行数未达门槛而跳过 CodeGraph 建图（additive，旧 renderer 可忽略）。 */
+  /** 因项目结构不完整而跳过 CodeGraph 建图（additive，旧 renderer 可忽略）。 */
   skipped?: boolean
 }
 

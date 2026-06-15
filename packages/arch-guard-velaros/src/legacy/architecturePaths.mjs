@@ -35,12 +35,12 @@ const AGENT_RUNTIME_PROMPT_FEATURES_FILE = resolve(
 )
 const AGENT_RUNTIME_DECOUPLED_PACKAGE_NAMES = new Set([
   '@velaros/browser-tools',
-  '@velaros/memory-knowledge',
+  '@velaros/memory',
   '@velaros/system-tools',
 ])
 const AGENT_RUNTIME_DECOUPLED_PACKAGE_SOURCE_DIRS = [
   'browser-tools',
-  'memory-knowledge',
+  'memory',
   'system-tools',
 ].map((packageName) => resolve(PACKAGES_DIR, packageName, 'src'))
 

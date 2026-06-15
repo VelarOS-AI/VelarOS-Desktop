@@ -25,7 +25,7 @@ const ToolRuntimeTypePaths = [
   resolve(RootDir, 'packages/browser-tools/src/Types.ts'),
   resolve(RootDir, 'packages/office-tools/src/officeShared.ts'),
   resolve(RootDir, 'packages/system-tools/src/Types.ts'),
-  resolve(RootDir, 'packages/memory-knowledge/src/Types.ts'),
+  resolve(RootDir, 'packages/memory/src/Types.ts'),
 ]
 const ExternalToolDefinitionGlobs = [
   {
@@ -45,8 +45,8 @@ const ExternalToolDefinitionGlobs = [
     helper: 'defineSystemTool',
   },
   {
-    dir: 'packages/memory-knowledge/src',
-    helper: 'defineMemoryKnowledgeTool',
+    dir: 'packages/memory/src',
+    helper: 'defineMemoryTool',
   },
 ]
 const ToolSourceDirs = ExternalToolDefinitionGlobs.map(({ dir }) => dir)
@@ -72,6 +72,67 @@ const ExtractedRegistryMembers = [
   'shouldDemoteLargeToolSurface',
   'resolveManifestFirstSurface',
 ]
+
+test('memory package uses the short package name without legacy alias', () => {
+  const rootPackageJson = readFileSync(resolve(RootDir, 'package.json'), 'utf-8')
+  const rootTsconfig = readFileSync(resolve(RootDir, 'tsconfig.json'), 'utf-8')
+  const nodeTsconfig = readFileSync(resolve(RootDir, 'tsconfig.node.json'), 'utf-8')
+  const viteConfig = readFileSync(resolve(RootDir, 'electron.vite.config.ts'), 'utf-8')
+  const memoryPackageJson = readFileSync(
+    resolve(RootDir, 'packages/memory/package.json'),
+    'utf-8'
+  )
+
+  for (const source of [
+    rootPackageJson,
+    rootTsconfig,
+    nodeTsconfig,
+    viteConfig,
+    memoryPackageJson,
+  ]) {
+    assert.equal(source.includes('@velaros/memory-knowledge'), false)
+    assert.equal(source.includes('packages/memory-knowledge'), false)
+  }
+
+  assert.match(rootPackageJson, /"@velaros\/memory": "workspace:\*"/)
+  assert.match(rootTsconfig, /"@velaros\/memory": \["\.\/packages\/memory\/src\/index\.ts"\]/)
+  assert.match(nodeTsconfig, /"@velaros\/memory":/)
+  assert.match(viteConfig, /'@velaros\/memory'/)
+  assert.match(memoryPackageJson, /"name": "@velaros\/memory"/)
+})
+
+test('memory package keeps tool implementations under src/tools', () => {
+  const oldFiles = [
+    'packages/memory/src/Memory.tool.ts',
+    'packages/memory/src/MemoryTools.ts',
+    'packages/memory/src/Knowledge.tool.ts',
+    'packages/memory/src/KnowledgeTools.ts',
+  ]
+
+  for (const file of oldFiles) {
+    assert.equal(existsSync(resolve(RootDir, file)), false, `${file} should move under src/tools`)
+  }
+
+  assert.equal(existsSync(resolve(RootDir, 'packages/memory/src/tools/memory/index.ts')), true)
+  assert.equal(existsSync(resolve(RootDir, 'packages/memory/src/tools/memory/Memory.tool.ts')), true)
+  assert.equal(existsSync(resolve(RootDir, 'packages/memory/src/tools/knowledge/index.ts')), true)
+  assert.equal(
+    existsSync(resolve(RootDir, 'packages/memory/src/tools/knowledge/Knowledge.tool.ts')),
+    true
+  )
+})
+
+test('memory package source uses short package-local API names', () => {
+  const sourceFiles = listFilesRecursive(resolve(RootDir, 'packages/memory/src')).filter((file) =>
+    file.endsWith('.ts')
+  )
+
+  for (const file of sourceFiles) {
+    const source = readFileSync(file, 'utf-8')
+    assert.equal(source.includes('MemoryKnowledge'), false, file)
+    assert.equal(source.includes('memoryKnowledge'), false, file)
+  }
+})
 
 test('ToolRegistry delegates surface selection and schema caching to ToolSurfaceCatalog', () => {
   const registrySource = readFileSync(ToolRegistryPath, 'utf-8')

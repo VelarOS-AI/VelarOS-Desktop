@@ -1,7 +1,7 @@
 import {
-  createKnowledgeRuntime as createMemoryKnowledgeRuntime,
+  createKnowledgeRuntime as createKnowledgePackageRuntime,
   type KnowledgeRuntime,
-} from '@velaros/memory-knowledge'
+} from '@velaros/memory'
 import { modelAdapterRegistry } from '@velaros/model-runtime'
 
 import { codeIntelligenceService } from '../codeIntelligence/Runtime'
@@ -24,7 +24,7 @@ function createKnowledgeRuntime(
   configStore: ConfigStore,
   httpClient: HttpClient
 ): KnowledgeRuntime {
-  return createMemoryKnowledgeRuntime({
+  return createKnowledgePackageRuntime({
     configStore: {
       get store() {
         return configStore.store

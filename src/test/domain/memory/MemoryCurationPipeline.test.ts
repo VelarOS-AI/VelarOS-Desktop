@@ -14,6 +14,7 @@ import { MemoryKinds } from '@velaros/core/constants/storage'
 import type { MemoryRecord, MemoryUpsertInput } from '@velaros/core/types'
 import {
   buildDeterministicMemoryDrafts,
+  buildIndexTextHash,
   buildMergedMemoryInput,
   findAutoMergeCandidate,
   MemoryCurationPipeline,
@@ -21,7 +22,12 @@ import {
   mergeMemoryContent,
   mergeMemorySummary,
   normalizeMemoryCurationInput,
-} from '@velaros/memory-knowledge'
+} from '@velaros/memory'
+
+test('shared indexing helper produces stable sha1 hashes', () => {
+  assert.equal(buildIndexTextHash('same input'), buildIndexTextHash('same input'))
+  assert.notEqual(buildIndexTextHash('same input'), buildIndexTextHash('different input'))
+})
 
 test('deterministic memory curation redacts obvious secrets', () => {
   const input = normalizeMemoryCurationInput({

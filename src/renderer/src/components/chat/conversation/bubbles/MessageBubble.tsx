@@ -56,18 +56,19 @@ interface MessageBubbleProps {
   }>
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
-  onOpenWorkspacePath?: (path: string) => void | Promise<void>
+  onOpenWorkspacePath?: (path: string) => unknown
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
   onCreateBranch?: (messageId: string, name: string) => void | Promise<void>
   activeUserActionCardIds?: readonly string[]
   onResolveUserActionCard?: (request: UserActionCardResult) => void | Promise<void>
-  onRewindToMessage?: (messageId: string) => Promise<void>
+  onRewindToMessage?: (messageId: string, options?: { restoreFiles?: boolean }) => Promise<void>
   onTranslateThinkingBlock?: (request: {
     messageId: string
     blockIndex: number
     text: string
   }) => Promise<void>
   canRewindToMessage?: boolean
+  canChooseRewindFiles?: boolean
 }
 
 const UserActionCardPresenceByMessage = new WeakMap<ChatMessage, boolean>()
@@ -107,6 +108,7 @@ function MessageBubbleInner(props: MessageBubbleProps): Nullable<ReactElement> {
       dvdAction={props.getDvdAction?.(props.message)}
       onRewindToMessage={props.onRewindToMessage}
       canRewindToMessage={props.canRewindToMessage}
+      canChooseRewindFiles={props.canChooseRewindFiles}
     />
   ) : (
     <AssistantMessageBubble
@@ -173,6 +175,7 @@ function areMessageBubblePropsEqual(
     prev.onRewindToMessage === next.onRewindToMessage &&
     prev.onTranslateThinkingBlock === next.onTranslateThinkingBlock &&
     prev.canRewindToMessage === next.canRewindToMessage &&
+    prev.canChooseRewindFiles === next.canChooseRewindFiles &&
     areUserActionCardRenderPropsEqual(prev, next) &&
     areRunMarkersEqual(prev.runMarker, next.runMarker) &&
     areInlineNoticesEqual(prev.inlineNotice, next.inlineNotice)

@@ -15,7 +15,6 @@ import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Input } from '@velaros/ui/primitives/forms/Input'
-import { Switch } from '@velaros/ui/primitives/forms/Switch'
 import { AnchoredPopover } from '@velaros/ui/primitives/overlays/AnchoredPopover'
 import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
 
@@ -23,10 +22,7 @@ import {
   activeCheckpointIndex,
   isTimeTraveling,
 } from '@hooks/chat/state/session/conversationCheckpoints.pure'
-import {
-  getBranchDisplayName,
-  isMainBranch,
-} from '@hooks/chat/state/session/sessionBranches.pure'
+import { getBranchDisplayName, isMainBranch } from '@hooks/chat/state/session/sessionBranches.pure'
 import {
   branchHasChildren,
   canCreateBranchFrom,
@@ -34,7 +30,10 @@ import {
   SessionBranchMaxRetained,
 } from '@hooks/chat/state/session/sessionBranchTree.pure'
 import { useChatBranchControlViewModel } from '@hooks/chat/state/useChatBranchControlViewModel'
-import { mapBranchTimelineLatestFirst, shouldShowBranchControl } from '@utils/chat/chatBranchControl.utils'
+import {
+  mapBranchTimelineLatestFirst,
+  shouldShowBranchControl,
+} from '@utils/chat/chatBranchControl.utils'
 import { StyleUtils } from '@utils/style/style.utils'
 import { StructureTreeView } from '@/components/tree/StructureTreeView'
 import { useI18n } from '@/i18n'
@@ -90,7 +89,10 @@ export function ChatBranchControlPanel({
     const isActive = branch.id === viewModel.currentSession.activeBranchId
     const forkLimit = canCreateBranchFrom(viewModel.currentSession, branch.id)
     const canDelete =
-      !viewModel.locked && !isMainBranch(branch) && !isActive && !branchHasChildren(viewModel.currentSession.branches, branch.id)
+      !viewModel.locked &&
+      !isMainBranch(branch) &&
+      !isActive &&
+      !branchHasChildren(viewModel.currentSession.branches, branch.id)
 
     return (
       <div
@@ -208,7 +210,9 @@ export function ChatBranchControlPanel({
                 </span>
               </BubbleTooltip>
             </div>
-            {viewModel.traveling ? <span className={styles.travelingBadge}>{t('chat.checkpointTravelingShort')}</span> : null}
+            {viewModel.traveling ? (
+              <span className={styles.travelingBadge}>{t('chat.checkpointTravelingShort')}</span>
+            ) : null}
           </div>
 
           <div className={styles.panelBody}>
@@ -234,38 +238,13 @@ export function ChatBranchControlPanel({
             ) : null}
           </div>
 
-          {viewModel.showRestoreFilesControl ? (
-            <div className={styles.panelFooter}>
-              <div className={styles.restoreRow}>
-                <Text className={styles.restoreLabel}>{t('chat.checkpointRestoreFilesShort')}</Text>
-                <BubbleTooltip
-                  content={t('chat.branchControlHelpRestore')}
-                  ariaLabel={t('chat.branchControlHelpRestore')}
-                  side="top"
-                  align="center"
-                  sideOffset={6}
-                >
-                  <span className={styles.helpButton} tabIndex={0}>
-                    <QuestionMarkIcon size={10} weight="bold" />
-                  </span>
-                </BubbleTooltip>
-              </div>
-              <Switch
-                size="xs"
-                tone="default"
-                checked={viewModel.restoreFiles}
-                disabled={viewModel.locked || !viewModel.canToggleRestoreFiles}
-                aria-label={t('chat.checkpointRestoreFiles')}
-                onCheckedChange={viewModel.setRestoreFiles}
-              />
-            </div>
-          ) : null}
-
           {viewModel.showTimeline && selectedTimeline ? (
             <div className={styles.timelineFlyout}>
               <div className={styles.timelineHeader}>
                 <Text className={styles.timelineBranchName} truncate>
-                  {viewModel.selectedBranch ? getBranchDisplayName(viewModel.selectedBranch) : t('chat.branchMenu')}
+                  {viewModel.selectedBranch
+                    ? getBranchDisplayName(viewModel.selectedBranch)
+                    : t('chat.branchMenu')}
                 </Text>
                 {!viewModel.isSelectedActive ? (
                   <button
@@ -277,7 +256,9 @@ export function ChatBranchControlPanel({
                     onClick={() => {
                       const detailBranchId = viewModel.detailBranchId
                       if (!detailBranchId) return
-                      viewModel.run(() => viewModel.switchSessionBranch(detailBranchId, viewModel.options))
+                      viewModel.run(() =>
+                        viewModel.switchSessionBranch(detailBranchId, viewModel.options)
+                      )
                     }}
                   >
                     <ArrowsLeftRightIcon size={12} weight="bold" />
@@ -291,20 +272,36 @@ export function ChatBranchControlPanel({
                 ) : (
                   <ul className={styles.timeline}>
                     <li className={styles.timelineItem}>
-                      <span className={cx('railDot', 'railDotHead', viewModel.isSelectedActive && !viewModel.traveling && 'railDotActive')} />
+                      <span
+                        className={cx(
+                          'railDot',
+                          'railDotHead',
+                          viewModel.isSelectedActive && !viewModel.traveling && 'railDotActive'
+                        )}
+                      />
                       <button
                         type="button"
-                        className={cx('timelineRow', viewModel.isSelectedActive && !viewModel.traveling && 'timelineRowActive')}
+                        className={cx(
+                          'timelineRow',
+                          viewModel.isSelectedActive && !viewModel.traveling && 'timelineRowActive'
+                        )}
                         disabled={!viewModel.timelineInteractive || !viewModel.traveling}
-                        onClick={() => viewModel.run(() => viewModel.travelToHead(viewModel.options))}
+                        onClick={() =>
+                          viewModel.run(() => viewModel.travelToHead(viewModel.options))
+                        }
                       >
-                        <span className={styles.timelineLabel}>{t('chat.branchControlHeadLabel')}</span>
-                        {viewModel.isSelectedActive && !viewModel.traveling ? <CheckIcon size={10} weight="bold" /> : null}
+                        <span className={styles.timelineLabel}>
+                          {t('chat.branchControlHeadLabel')}
+                        </span>
+                        {viewModel.isSelectedActive && !viewModel.traveling ? (
+                          <CheckIcon size={10} weight="bold" />
+                        ) : null}
                       </button>
                     </li>
                     {mapBranchTimelineLatestFirst(selectedTimeline.checkpoints, (checkpoint) => {
                       const isActive =
-                        viewModel.isSelectedActive && checkpoint.id === selectedTimeline.activeCheckpointId
+                        viewModel.isSelectedActive &&
+                        checkpoint.id === selectedTimeline.activeCheckpointId
                       return (
                         <li key={checkpoint.id} className={styles.timelineItem}>
                           <span className={cx('railDot', isActive && 'railDotActive')} />
@@ -312,12 +309,18 @@ export function ChatBranchControlPanel({
                             type="button"
                             className={cx('timelineRow', isActive && 'timelineRowActive')}
                             disabled={!viewModel.timelineInteractive}
-                            onClick={() => viewModel.run(() => viewModel.travelToCheckpoint(checkpoint.id, viewModel.options))}
+                            onClick={() =>
+                              viewModel.run(() =>
+                                viewModel.travelToCheckpoint(checkpoint.id, viewModel.options)
+                              )
+                            }
                           >
                             <span className={styles.timelineLabel} title={checkpoint.label}>
                               {checkpoint.label}
                             </span>
-                            <span className={styles.timelineMeta}>{formatTimelineTime(checkpoint.createdAt)}</span>
+                            <span className={styles.timelineMeta}>
+                              {formatTimelineTime(checkpoint.createdAt)}
+                            </span>
                             {isActive ? <CheckIcon size={10} weight="bold" /> : null}
                           </button>
                         </li>
@@ -372,7 +375,9 @@ export function ChatBranchControlPanel({
                     disabled={viewModel.nameDraft.replace(/\s+/g, ' ').trim().isBlank}
                     onClick={viewModel.submitNamePrompt}
                   >
-                    {viewModel.namePrompt.kind === 'rename' ? t('chat.branchRename') : t('chat.branchCreate')}
+                    {viewModel.namePrompt.kind === 'rename'
+                      ? t('chat.branchRename')
+                      : t('chat.branchCreate')}
                   </Button>
                 </div>
               </div>
@@ -381,7 +386,9 @@ export function ChatBranchControlPanel({
         </div>
       </AnchoredPopover>
 
-      {viewModel.contextMenu && viewModel.contextBranch ? createPortal(renderContextMenu(), document.body) : null}
+      {viewModel.contextMenu && viewModel.contextBranch
+        ? createPortal(renderContextMenu(), document.body)
+        : null}
     </>
   )
 }

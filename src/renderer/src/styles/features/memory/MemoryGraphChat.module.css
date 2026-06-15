@@ -9,8 +9,10 @@
 }
 
 .chatIdleMarkIcon {
-  color: var(--memory-accent);
-  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--memory-accent) 42%, transparent));
+  color: var(--memory-chat-idle-mark, #3f9c8b);
+  filter: drop-shadow(
+    0 0 10px color-mix(in srgb, var(--memory-chat-idle-mark, #3f9c8b) 42%, transparent)
+  );
 }
 
 .chatStack {

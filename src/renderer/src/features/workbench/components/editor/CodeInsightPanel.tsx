@@ -1,7 +1,6 @@
 import { type ReactElement, useEffect, useMemo, useState } from 'react'
-import { CaretDownIcon, CaretRightIcon, ListBulletsIcon, WarningCircleIcon } from '@phosphor-icons/react'
+import { CaretDownIcon, CaretRightIcon, WarningCircleIcon } from '@phosphor-icons/react'
 
-import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
@@ -18,10 +17,6 @@ import {
   type WorkbenchProblemLocationKind,
   type WorkbenchProblemLocationSeverity,
 } from '@/features/workbench/models/editor/workbenchCodeInsightModel'
-import {
-  buildWorkbenchEditorOutline,
-  type WorkbenchEditorOutlineKind,
-} from '@/features/workbench/models/editor/workbenchEditorModel'
 import type {
   WorkbenchCommandBundle,
   WorkbenchEditorDocumentBundle,
@@ -31,12 +26,9 @@ import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
-export type CodeInsightMode = 'outline' | 'problems'
-
 interface CodeInsightPanelProps {
-  mode: CodeInsightMode
   workbenchSelection: WorkbenchSelectionBundle
-  workbenchEditor: Pick<WorkbenchEditorDocumentBundle, 'editorContent' | 'openTabs'>
+  workbenchEditor: Pick<WorkbenchEditorDocumentBundle, 'openTabs'>
   workbenchCommand: Pick<WorkbenchCommandBundle, 'commandResult'>
   languageServiceInsights?: LooseOptional<WorkbenchLanguageServiceInsights>
   projectRoot?: LooseOptional<string>
@@ -53,9 +45,8 @@ export interface EditorNavigationRequest {
 }
 
 export function CodeInsightPanel({
-  mode,
   workbenchSelection: { selectedFile, selectedFilePath },
-  workbenchEditor: { editorContent, openTabs },
+  workbenchEditor: { openTabs },
   workbenchCommand: { commandResult },
   languageServiceInsights = null,
   projectRoot = null,
@@ -66,17 +57,6 @@ export function CodeInsightPanel({
 }: CodeInsightPanelProps): ReactElement {
   const { t } = useI18n()
   const [collapsedFilePaths, setCollapsedFilePaths] = useState<ReadonlySet<string>>(() => new Set())
-  const outlineItems = useMemo(
-    () =>
-      selectedFile
-        ? buildWorkbenchEditorOutline(
-            editorContent,
-            selectedFile.path,
-            languageServiceInsights?.documentSymbols
-          )
-        : [],
-    [editorContent, languageServiceInsights?.documentSymbols, selectedFile]
-  )
   const problemLocations = useMemo(
     () =>
       buildWorkbenchProblemLocations({
@@ -91,42 +71,11 @@ export function CodeInsightPanel({
     () => groupWorkbenchProblemsByFile(problemLocations, projectRoot),
     [problemLocations, projectRoot]
   )
-  const isOutline = mode === 'outline'
-  const title = isOutline ? t('workbench.editorOutline') : t('workbench.editorProblems')
-  const count = isOutline ? outlineItems.length : problemLocations.length
+  const count = problemLocations.length
 
   useEffect(() => {
     setCollapsedFilePaths(new Set())
   }, [selectedFilePath])
-
-  function outlineKindLabel(kind: WorkbenchEditorOutlineKind): string {
-    switch (kind) {
-      case 'class': {
-        return t('workbench.outlineKindClass')
-      }
-      case 'constant': {
-        return t('workbench.outlineKindConstant')
-      }
-      case 'enum': {
-        return t('workbench.outlineKindEnum')
-      }
-      case 'function': {
-        return t('workbench.outlineKindFunction')
-      }
-      case 'heading': {
-        return t('workbench.outlineKindHeading')
-      }
-      case 'interface': {
-        return t('workbench.outlineKindInterface')
-      }
-      case 'method': {
-        return t('workbench.outlineKindMethod')
-      }
-      default: {
-        return t('workbench.outlineKindType')
-      }
-    }
-  }
 
   function problemKindLabel(kind: WorkbenchProblemLocationKind): string {
     switch (kind) {
@@ -201,15 +150,13 @@ export function CodeInsightPanel({
       {hideHeader ? null : (
         <div className={styles.toolWindowHeader}>
           <div className={styles.toolWindowTitleGroup}>
-            {isOutline ? <ListBulletsIcon size={15} /> : <WarningCircleIcon size={15} />}
+            <WarningCircleIcon size={15} />
             <Title level={5} className={styles.toolWindowTitle}>
-              {title}
+              {t('workbench.editorProblems')}
             </Title>
-            {isOutline && !selectedFile ? null : (
-              <Text className={styles.toolWindowMeta} tone="caption">
-                {count}
-              </Text>
-            )}
+            <Text className={styles.toolWindowMeta} tone="caption">
+              {count}
+            </Text>
           </div>
         </div>
       )}
@@ -219,42 +166,6 @@ export function CodeInsightPanel({
           <Paragraph tone="muted" spacing="none" className={styles.insightEmpty}>
             {t('workbench.selectFile')}
           </Paragraph>
-        ) : isOutline ? (
-          outlineItems.length ? (
-            <div className={styles.insightList}>
-              {outlineItems.map((item) => (
-                <Button
-                  key={item.id}
-                  variant="ghost"
-                  size="block"
-                  className={styles.insightItem}
-                  title={t('workbench.goToLine', { line: item.line })}
-                  onClick={() =>
-                    selectedFile ? onGoToLocation(selectedFile.path, item.line, item.column) : null
-                  }
-                >
-                  <span
-                    className={styles.insightItemMain}
-                    style={item.depth ? { paddingLeft: `${Math.min(item.depth, 6) * 12}px` } : undefined}
-                  >
-                    <Text truncate className={styles.insightItemLabel}>
-                      {item.label}
-                    </Text>
-                    <Text truncate tone="caption" className={styles.insightItemDetail}>
-                      {outlineKindLabel(item.kind)}
-                    </Text>
-                  </span>
-                  <Text className={styles.insightLine} tone="caption">
-                    {item.line}
-                  </Text>
-                </Button>
-              ))}
-            </div>
-          ) : (
-            <Paragraph tone="muted" spacing="none" className={styles.insightEmpty}>
-              {t('workbench.noEditorOutline')}
-            </Paragraph>
-          )
         ) : problemLocations.length ? (
           <div className={styles.problemTree}>
             {problemFileGroups.map((group) => {

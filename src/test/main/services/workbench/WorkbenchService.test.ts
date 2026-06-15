@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -43,7 +43,8 @@ async function waitFor(predicate: () => boolean, timeoutMs = 3000, intervalMs = 
 }
 
 function createWorkbenchService(
-  collaborationCoordinator?: WorkspaceCollaborationCoordinator
+  collaborationCoordinator?: WorkspaceCollaborationCoordinator,
+  lifecycleOverrides: Partial<ConstructorParameters<typeof WorkbenchService>[1]> = {}
 ): WorkbenchService {
   return new WorkbenchService(
     {
@@ -73,6 +74,8 @@ function createWorkbenchService(
         sourceRootCount: 0,
         languages: [],
       }),
+      scheduleProjectCodeGraphSync: () => undefined,
+      ...lifecycleOverrides,
     } as unknown as ConstructorParameters<typeof WorkbenchService>[1],
     collaborationCoordinator
   )
@@ -384,6 +387,62 @@ test('WorkbenchService creates, renames, moves, and deletes visible entries', as
       () => service.readFile({ projectRoot: rootPath, path: 'app/app.ts' }),
       /no such file|ENOENT/
     )
+  })
+})
+
+test('WorkbenchService schedules CodeGraph sync after successful project file mutations', async () => {
+  await withTempProject(async (rootPath) => {
+    await mkdir(join(rootPath, 'src'), { recursive: true })
+    await mkdir(join(rootPath, 'app'), { recursive: true })
+    await writeFile(join(rootPath, 'src', 'index.ts'), 'before\n')
+
+    const scheduledRoots: string[] = []
+    const service = createWorkbenchService(undefined, {
+      scheduleProjectCodeGraphSync: (projectRoot: string) => {
+        scheduledRoots.push(projectRoot)
+      },
+    })
+    const loaded = await service.readFile({
+      projectRoot: rootPath,
+      path: 'src/index.ts',
+    })
+
+    await service.saveFile({
+      projectRoot: rootPath,
+      path: 'src/index.ts',
+      content: 'after\n',
+      expectedModifiedAt: loaded.modifiedAt,
+      expectedSize: loaded.size,
+    })
+    await service.createEntry({
+      projectRoot: rootPath,
+      parentPath: 'src',
+      name: 'new.ts',
+      type: 'file',
+    })
+    await service.renameEntry({
+      projectRoot: rootPath,
+      path: 'src/new.ts',
+      newName: 'renamed.ts',
+    })
+    await service.moveEntry({
+      projectRoot: rootPath,
+      path: 'src/renamed.ts',
+      parentPath: 'app',
+    })
+    await service.deleteEntry({
+      projectRoot: rootPath,
+      path: 'app/renamed.ts',
+    })
+
+    const canonicalRootPath = await realpath(rootPath)
+    assert.deepEqual(scheduledRoots, [
+      canonicalRootPath,
+      canonicalRootPath,
+      canonicalRootPath,
+      canonicalRootPath,
+      canonicalRootPath,
+    ])
   })
 })
 

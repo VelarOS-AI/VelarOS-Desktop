@@ -38,7 +38,7 @@ import {
 } from '@velaros/core/types'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 import { isRecord } from '@velaros/core/utils/unknownJsonRecord'
-import type { MemoryDomain, MemoryVectors } from '@velaros/memory-knowledge'
+import type { MemoryDomain, MemoryVectors } from '@velaros/memory'
 import {
   AgentModelResolver,
   type ModelRequestLanguageModel,

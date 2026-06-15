@@ -93,7 +93,6 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
     toggleBottomTool,
     skipProjectAiIndex,
     startProjectAiIndex,
-    openProjectMemory,
     createProjectAiRulesFile,
   } = actions
 
@@ -212,18 +211,15 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
               </div>
             </div>
           </aside>
-          <div
-            className={cx('verticalResizeHandle', 'fileResizeHandle')}
-            role="separator"
-            aria-orientation="vertical"
-            aria-label={t('workbench.resizeFilePane')}
-            onPointerDown={(event) => layout.beginResizePane('file', event)}
-            onDoubleClick={() => layout.resetPaneSize('file')}
-          />
-
           <WorkbenchEmbeddedKernel
             model={embeddedKernelModel}
             leftMode={surface.activeLeftTool === 'project' ? 'files' : 'changes'}
+            embeddedChrome={{
+              filePanelWidth: layout.filePaneWidth,
+              isFilePanelOpen: true,
+              isFilePanelInline: true,
+              onFilePanelResizePointerDown: (event) => layout.beginResizePane('file', event),
+            }}
           />
 
           <div
@@ -248,31 +244,12 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
                   }
                 />
               </div>
-            ) : surface.activeRightTool === 'outline' && surface.isRightToolOpen ? (
-              <div className={styles.rightToolContent} data-tool-window="outline">
-                <CodeInsightPanel
-                  mode="outline"
-                  workbenchSelection={{
-                    selectedEntry: workbench.selectedEntry,
-                    selectedFilePath: workbench.selectedFilePath,
-                    selectedFile: workbench.selectedFile,
-                  }}
-                  workbenchEditor={{
-                    editorContent: workbench.editorContent,
-                    openTabs: workbench.openTabs,
-                  }}
-                  workbenchCommand={{ commandResult: workbench.commandResult }}
-                  languageServiceInsights={workbench.languageServiceInsights}
-                  onGoToLocation={(path, line, column) =>
-                    void editorNavigation.goToLocation(path, line, column)
-                  }
-                />
-              </div>
             ) : null}
           </div>
           <aside className={styles.rightToolRail} aria-label={t('workbench.rightToolWindows')}>
             <RightToolStrip
               activeTool={surface.activeRightTool}
+              topActions={editorChrome}
               onToggleTool={surface.toggleRightTool}
             />
           </aside>
@@ -319,7 +296,6 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
               }
               problemsPanel={
                 <CodeInsightPanel
-                  mode="problems"
                   hideHeader
                   projectRoot={workbench.activeProject.rootPath}
                   activeProblemId={editorNavigation.activeProblemId}
@@ -332,7 +308,6 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
                     selectedFile: workbench.selectedFile,
                   }}
                   workbenchEditor={{
-                    editorContent: workbench.editorContent,
                     openTabs: workbench.openTabs,
                   }}
                   workbenchCommand={{ commandResult: workbench.commandResult }}
@@ -347,7 +322,6 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
               onActiveTerminalSessionChange={workbench.setActiveTerminalSessionId}
               onTerminalInputChange={workbench.setTerminalInput}
               onRunTerminalInput={(sessionId) => void workbench.runTerminalInput(sessionId)}
-              onStopTerminalSession={(sessionId) => void workbench.stopTerminalSession(sessionId)}
               onCloseTerminalSession={workbench.closeTerminalSession}
             />
           </section>
@@ -380,7 +354,6 @@ export function StandaloneWorkbenchPagePresentation(): ReactElement {
           skipped={projectAiIndexSkipped}
           isStarting={workbench.isStartingProjectAiIndex}
           onOpenChange={setAiIndexDetailsOpen}
-          onOpenProjectMemory={openProjectMemory}
           onStartProjectAiIndex={startProjectAiIndex}
         />
         <CodeGraphDialog

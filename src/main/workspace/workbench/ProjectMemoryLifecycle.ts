@@ -3,12 +3,8 @@ import { existsSync } from 'node:fs'
 import { realpath, stat } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 
-import { AgentMemoryHelper } from '@velaros/agent-runtime'
-import { MemoryKinds } from '@velaros/core/constants/storage'
 import type {
-  JsonObject,
-  MemoryRecord,
-  MemoryUpsertInput,
+  CodeIndexDiagnostics,
   WorkbenchGetCodeGraphRequest,
   WorkbenchGetCodeGraphResult,
   WorkbenchIndexedTextFile,
@@ -17,33 +13,67 @@ import type {
   WorkbenchProjectAiIndexPhase,
   WorkbenchProjectAiIndexStatus,
 } from '@velaros/core/types'
-import { readStringScalar } from '@velaros/core/utils/unknownJsonRecord'
-import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory-knowledge'
+import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
+import { isCodeIntelligenceError } from '../../codeIntelligence/errors'
 import type { CodeIntelligenceService } from '../../codeIntelligence/Service'
-import type { ConfigService } from '../../config/Service'
 
 const log = Log.tag('ProjectMemoryLifecycle')
-const ProjectIndexSchemaVersion = 1
-const MaxProjectContentChars = 10_000
+const DefaultCodeGraphSyncDebounceMs = 750
 
-/**
- * 统计扫描结果的「有效代码行数」——即所有已扫描文件去除空白行后的行数之和。
- *
- * 不做按语言剥离注释（跨语言成本高且收益有限），仅排除纯空白行；
- * 用于判定项目规模是否值得自动构建 CodeGraph。
- */
-function countEffectiveCodeLines(files: readonly WorkbenchIndexedTextFile[]): number {
-  let total = 0
-  for (const file of files) {
-    for (const line of file.content.split('\n')) {
-      if (!line.isBlank) {
-        total += 1
-      }
-    }
-  }
-  return total
-}
+const CodeGraphCodeFileExtensions = new Set([
+  'ts',
+  'tsx',
+  'js',
+  'jsx',
+  'mjs',
+  'cjs',
+  'mts',
+  'cts',
+  'vue',
+  'svelte',
+  'astro',
+  'py',
+  'go',
+  'rs',
+  'java',
+  'kt',
+  'kts',
+  'rb',
+  'php',
+  'cs',
+  'c',
+  'h',
+  'cpp',
+  'hpp',
+  'cc',
+  'hh',
+  'swift',
+  'dart',
+])
+
+const CodeGraphProjectManifestPatterns = [
+  /^package\.json$/i,
+  /^tsconfig(?:\..*)?\.json$/i,
+  /^(?:bun\.lockb?|pnpm-lock\.yaml|yarn\.lock|package-lock\.json)$/i,
+  /^(?:vite|electron\.vite|next|nuxt|svelte|astro|webpack|rollup|tailwind|postcss|eslint|prettier)\.config\.[cm]?[jt]s$/i,
+  /^deno\.jsonc?$/i,
+  /^nx\.json$/i,
+  /^turbo\.json$/i,
+  /^Cargo\.toml$/i,
+  /^go\.mod$/i,
+  /^pyproject\.toml$/i,
+  /^requirements(?:-[\w.-]+)?\.txt$/i,
+  /^setup\.py$/i,
+  /^Pipfile$/i,
+  /^pom\.xml$/i,
+  /^build\.gradle(?:\.kts)?$/i,
+  /^gradlew$/i,
+  /^composer\.json$/i,
+  /^Gemfile$/i,
+  /^CMakeLists\.txt$/i,
+  /^Makefile$/i,
+]
 
 interface ProjectIdentity {
   projectId: string
@@ -68,8 +98,12 @@ interface ProjectScanProfile {
 
 interface ProjectMemoryIndexOptions {
   force?: boolean
-  /** 强制构建 CodeGraph，绕过有效代码行数门槛的默认跳过。 */
+  /** 强制构建 CodeGraph，绕过项目完整性检查的默认跳过。 */
   forceCodeGraph?: boolean
+}
+
+interface ProjectMemoryLifecycleOptions {
+  codeGraphSyncDebounceMs?: number
 }
 
 type ProjectMemoryLifecycleStatusListener = (status: WorkbenchProjectAiIndexStatus) => void
@@ -84,26 +118,39 @@ interface ProjectMemoryIndexProgress {
   error: Nullable<string>
 }
 
+interface ProjectCodeIndexSnapshot {
+  indexedAt: number
+  scanProfile: ProjectScanProfile
+}
+
+type CodeGraphWarmupOutcome = 'built' | 'unavailable' | 'failed'
+
 /**
- * Workbench 项目记忆生命周期。
+ * Workbench 项目代码索引生命周期。
  *
- * 第一阶段把“打开项目时的轻量索引”接入长期 AI 上下文：
- * - 解析稳定项目身份，写入 project memory metadata；
- * - 触发 Knowledge 工作区同步，让文档/配置进入向量与 FTS；
- * - 生成一次可审计的项目初始扫描记忆，后续编码沉淀会继续合并到同一条 project memory。
+ * Workbench 的项目预热入口只负责 CodeGraph/代码智能索引。
+ * 项目记忆写入由记忆审批、手动保存或回答生成链路负责，避免打开项目时隐式写入长期记忆。
  */
 class ProjectMemoryLifecycle {
-  private readonly memoryHelper = new AgentMemoryHelper()
   private readonly inFlightWorkspaceRoots = new Map<string, ProjectMemoryIndexProgress>()
   private readonly lastFailuresByWorkspaceRoot = new Map<string, ProjectMemoryIndexProgress>()
   private readonly statusListeners = new Set<ProjectMemoryLifecycleStatusListener>()
+  private readonly codeIndexSnapshots = new Map<string, ProjectCodeIndexSnapshot>()
+  private readonly timers = new TimerScope({ name: 'ProjectMemoryLifecycle' })
+  private readonly codeGraphSyncTimers = new Map<string, TimerLease>()
+  private readonly inFlightCodeGraphSyncRoots = new Set<string>()
+  private readonly pendingCodeGraphSyncRoots = new Set<string>()
+  private readonly codeGraphSyncDebounceMs: number
 
   constructor(
-    private readonly memoryDomainService: MemoryDomain,
-    private readonly knowledgeDomainService: KnowledgeDomain,
-    private readonly configService: ConfigService,
-    private readonly codeIntelligenceService?: CodeIntelligenceService
-  ) {}
+    private readonly codeIntelligenceService?: CodeIntelligenceService,
+    options: ProjectMemoryLifecycleOptions = {}
+  ) {
+    this.codeGraphSyncDebounceMs = Math.max(
+      0,
+      Math.round(options.codeGraphSyncDebounceMs ?? DefaultCodeGraphSyncDebounceMs)
+    )
+  }
 
   public addStatusListener(listener: ProjectMemoryLifecycleStatusListener): () => void {
     this.statusListeners.add(listener)
@@ -118,7 +165,7 @@ class ProjectMemoryLifecycle {
     if (this.inFlightWorkspaceRoots.has(workspaceRoot)) return
 
     this.setProgress(workspaceRoot, {
-      phase: 'syncing-knowledge',
+      phase: 'building-codegraph',
       scannedFiles: result.scannedFiles,
       indexedFiles: result.files.length,
       skippedFiles: result.skippedFiles,
@@ -136,7 +183,7 @@ class ProjectMemoryLifecycle {
           skippedFiles: result.skippedFiles,
           error: message,
         })
-        log.warn('project memory lifecycle failed', {
+        log.warn('project code index lifecycle failed', {
           workspaceRoot,
           error: message,
         })
@@ -144,26 +191,85 @@ class ProjectMemoryLifecycle {
       .finally(() => {
         this.inFlightWorkspaceRoots.delete(workspaceRoot)
         this.emitStatusChanged(workspaceRoot)
+        if (this.pendingCodeGraphSyncRoots.delete(workspaceRoot)) {
+          this.scheduleProjectCodeGraphSync(workspaceRoot)
+        }
       })
+  }
+
+  public scheduleProjectCodeGraphSync(projectRoot: string): void {
+    void this.resolveProjectIdentity(projectRoot)
+      .then((identity) => {
+        const workspaceRoot = identity.workspaceRoot
+        if (!this.shouldSyncCodeGraph(workspaceRoot)) return
+
+        this.codeGraphSyncTimers.get(workspaceRoot)?.cancel()
+
+        const timer = this.timers.after(this.codeGraphSyncDebounceMs, () => {
+          this.codeGraphSyncTimers.delete(workspaceRoot)
+          void this.syncProjectCodeGraph(workspaceRoot)
+        })
+        this.codeGraphSyncTimers.set(workspaceRoot, timer)
+      })
+      .catch((error) => {
+        log.debug('schedule code graph sync failed', {
+          workspaceRoot: projectRoot,
+          error: String(error),
+        })
+      })
+  }
+
+  public async syncProjectCodeGraph(projectRoot: string): Promise<void> {
+    const identity = await this.resolveProjectIdentity(projectRoot)
+    const workspaceRoot = identity.workspaceRoot
+    if (!this.shouldSyncCodeGraph(workspaceRoot)) return
+
+    if (this.inFlightWorkspaceRoots.has(workspaceRoot)) {
+      this.pendingCodeGraphSyncRoots.add(workspaceRoot)
+      return
+    }
+    if (this.inFlightCodeGraphSyncRoots.has(workspaceRoot)) {
+      this.pendingCodeGraphSyncRoots.add(workspaceRoot)
+      return
+    }
+
+    const codeIntelligence = this.codeIntelligenceService
+    if (!codeIntelligence) return
+
+    this.inFlightCodeGraphSyncRoots.add(workspaceRoot)
+    try {
+      const sync = await codeIntelligence.syncProject({ projectRoot: workspaceRoot })
+      this.recordCodeIndexDiagnostics(workspaceRoot, sync.diagnostics)
+      this.touchCodeIndexSnapshot(workspaceRoot)
+      this.emitStatusChanged(workspaceRoot)
+    } catch (error) {
+      const message = AppError.getMessage(error)
+      this.recordCodeIndexSyncFailure(workspaceRoot, message)
+      log.warn('code intelligence sync failed', { workspaceRoot, error: message })
+    } finally {
+      this.inFlightCodeGraphSyncRoots.delete(workspaceRoot)
+      if (this.pendingCodeGraphSyncRoots.delete(workspaceRoot)) {
+        this.scheduleProjectCodeGraphSync(workspaceRoot)
+      }
+    }
   }
 
   public async getProjectAiIndexStatus(projectRoot: string): Promise<WorkbenchProjectAiIndexStatus> {
     const identity = await this.resolveProjectIdentity(projectRoot)
-    const memoryId = this.memoryHelper.getProjectMemoryId(identity.workspaceRoot)
-    const memory = await this.getMemoryByIdOrNull(memoryId)
-    const initialIndex = this.readInitialIndexMetadata(memory)
+    const codeIndexSnapshot = this.codeIndexSnapshots.get(identity.workspaceRoot)
+    const scanProfile = codeIndexSnapshot?.scanProfile
     const progress = this.inFlightWorkspaceRoots.get(identity.workspaceRoot)
     const failure = this.lastFailuresByWorkspaceRoot.get(identity.workspaceRoot)
     const status = progress
       ? 'indexing'
-      : initialIndex
+      : codeIndexSnapshot
         ? 'ready'
         : failure
           ? 'failed'
           : 'not-indexed'
     const phase =
       progress?.phase ??
-      (initialIndex ? 'ready' : failure?.phase ?? 'not-indexed')
+      (codeIndexSnapshot ? 'ready' : failure?.phase ?? 'not-indexed')
 
     return {
       projectRoot: identity.workspaceRoot,
@@ -171,26 +277,30 @@ class ProjectMemoryLifecycle {
       projectName: identity.projectName,
       status,
       phase,
-      memoryId: memory ? memory.id : null,
-      indexedAt: this.readNumber(initialIndex?.indexedAt),
+      memoryId: null,
+      indexedAt: codeIndexSnapshot?.indexedAt ?? null,
       startedAt: toNullable(progress?.startedAt ?? failure?.startedAt),
-      updatedAt: progress?.updatedAt ?? failure?.updatedAt ?? this.readNumber(initialIndex?.indexedAt),
+      updatedAt:
+        progress?.updatedAt ??
+        failure?.updatedAt ??
+        codeIndexSnapshot?.indexedAt ??
+        null,
       scannedFiles: progress?.scannedFiles ?? failure?.scannedFiles ?? 0,
       indexedFiles: progress?.indexedFiles ?? failure?.indexedFiles ?? 0,
       skippedFiles: progress?.skippedFiles ?? failure?.skippedFiles ?? 0,
       error: progress ? null : (toNullable(failure?.error)),
-      packageName: this.readString(initialIndex?.packageName),
-      packageManager: this.readString(initialIndex?.packageManager),
-      keyFileCount: this.readStringArray(initialIndex?.keyFiles).length,
-      likelyCommandCount: this.readStringArray(initialIndex?.likelyCommands).length,
-      sourceRootCount: this.readStringArray(initialIndex?.sourceRoots).length,
-      languages: this.readStringArray(initialIndex?.languages).slice(0, 8),
+      packageName: scanProfile?.packageName ?? null,
+      packageManager: scanProfile?.packageManager ?? null,
+      keyFileCount: scanProfile?.keyFiles.length ?? 0,
+      likelyCommandCount: scanProfile?.likelyCommands.length ?? 0,
+      sourceRootCount: scanProfile?.sourceRoots.length ?? 0,
+      languages: scanProfile?.languages.slice(0, 8) ?? [],
       codeIndex: toNullable(this.codeIndexCache.get(identity.workspaceRoot)),
     }
   }
 
   /**
-   * 文件依赖图（Workbench 可视化）。仅对已激活（完成 AI 索引）的项目返回数据；
+   * 文件依赖图（Workbench 可视化）。仅对已激活（完成 CodeGraph 构建）的项目返回数据；
    * 未激活时返回空图，绝不在聊天/未索引场景触发后端启动。
    */
   public async getCodeGraph(
@@ -244,63 +354,57 @@ class ProjectMemoryLifecycle {
     const identity = await this.resolveProjectIdentity(result.projectRoot)
     this.lastFailuresByWorkspaceRoot.delete(identity.workspaceRoot)
     this.setProgress(identity.workspaceRoot, {
-      phase: 'syncing-knowledge',
+      phase: 'building-codegraph',
       scannedFiles: result.scannedFiles,
       indexedFiles: result.files.length,
       skippedFiles: result.skippedFiles,
     })
-    const projectMemoryId = this.memoryHelper.getProjectMemoryId(identity.workspaceRoot)
-    const existingProjectMemory = await this.getMemoryByIdOrNull(projectMemoryId)
     const scanProfile = this.buildScanProfile(identity, result)
-    const previousFingerprint = this.readInitialIndexFingerprint(existingProjectMemory)
+    const previousFingerprint =
+      this.codeIndexSnapshots.get(identity.workspaceRoot)?.scanProfile.fingerprint
     const isFirstScan = !previousFingerprint
 
     const codeIntelligence = this.codeIntelligenceService
-    if (codeIntelligence?.available) {
+    if (!codeIntelligence?.available) {
+      this.recordUnavailableCodeIndex(identity.workspaceRoot, '代码智能不可用。')
+      throw new AppError('PLATFORM', '代码智能不可用。')
+    }
+
+    if (!options.force && previousFingerprint === scanProfile.fingerprint) return
+
+    let codeGraphBuilt = false
+    {
       const shouldIndex =
         !!options.forceCodeGraph ||
-        codeIntelligence.shouldIndexProjectScale({
-          effectiveLines: countEffectiveCodeLines(result.files),
-          scanComplete: !result.truncated,
-        })
+        this.isCompleteProjectForCodeGraph(scanProfile, result)
       if (shouldIndex) {
-        await this.warmupCodeGraphIndex(
+        const warmupOutcome = await this.warmupCodeGraphIndex(
           codeIntelligence,
           identity.workspaceRoot,
           isFirstScan || !!options.force
         )
+        if (warmupOutcome === 'failed') {
+          const lastError = this.codeIndexCache.get(identity.workspaceRoot)?.lastError
+          throw new AppError('PLATFORM', lastError ?? 'CodeGraph 建图失败。')
+        }
+        codeGraphBuilt = warmupOutcome === 'built'
       } else {
         this.recordSkippedCodeIndex(identity.workspaceRoot, result.scannedFiles)
       }
     }
 
-    await this.knowledgeDomainService.ensureWorkspaceSynced(identity.workspaceRoot, {
-      force: isFirstScan || options.force,
+    this.codeIndexSnapshots.set(identity.workspaceRoot, {
+      indexedAt: Date.now(),
+      scanProfile,
     })
 
-    if (!options.force && previousFingerprint === scanProfile.fingerprint) return
-
-    this.setProgress(identity.workspaceRoot, {
-      phase: 'writing-memory',
-      scannedFiles: result.scannedFiles,
-      indexedFiles: result.files.length,
-      skippedFiles: result.skippedFiles,
-    })
-    await this.memoryDomainService.upsertMemory(
-      this.buildProjectMemoryInput({
-        identity,
-        scanProfile,
-        existingProjectMemory,
-        projectMemoryId,
-      })
-    )
-
-    log.info('project memory indexed', {
+    log.info('project code index lifecycle completed', {
       workspaceRoot: identity.workspaceRoot,
       projectId: identity.projectId,
       scannedFiles: result.scannedFiles,
       indexedFiles: result.files.length,
       firstScan: isFirstScan,
+      codeGraphBuilt,
     })
   }
 
@@ -308,27 +412,13 @@ class ProjectMemoryLifecycle {
     codeIntelligence: CodeIntelligenceService,
     workspaceRoot: string,
     force: boolean
-  ): Promise<void> {
+  ): Promise<CodeGraphWarmupOutcome> {
     try {
       const warmup = await codeIntelligence.warmupProject({ projectRoot: workspaceRoot, force })
       const diag = warmup.diagnostics
-      this.codeIndexCache.set(workspaceRoot, {
-        providerId: diag.providerId,
-        providerLabel: diag.providerLabel,
-        version: toNullable(diag.version),
-        initialized: diag.initialized,
-        indexing: diag.indexing,
-        watching: diag.watching,
-        fileCount: diag.stats?.fileCount ?? 0,
-        nodeCount: diag.stats?.nodeCount ?? 0,
-        edgeCount: diag.stats?.edgeCount ?? 0,
-        frameworks: diag.stats?.frameworks ?? [],
-        backend: toNullable(diag.backend),
-        journalMode: toNullable(diag.journalMode),
-        pendingFileCount: diag.pendingFiles.length,
-        lastError: toNullable(diag.lastError),
-      })
+      this.recordCodeIndexDiagnostics(workspaceRoot, diag)
       this.emitStatusChanged(workspaceRoot)
+      return diag.initialized ? 'built' : 'failed'
     } catch (error) {
       const message = AppError.getMessage(error)
       this.codeIndexCache.set(workspaceRoot, {
@@ -348,11 +438,102 @@ class ProjectMemoryLifecycle {
         lastError: message,
       })
       this.emitStatusChanged(workspaceRoot)
+      if (this.isCodeIntelligenceProviderUnavailable(error)) return 'unavailable'
       log.warn('code intelligence warmup failed', { workspaceRoot, error: message })
+      return 'failed'
     }
   }
 
-  /** 有效代码行数未达门槛的小项目：记录 skipped 诊断，图谱入口保持禁用且状态可解释。 */
+  private recordUnavailableCodeIndex(workspaceRoot: string, message: string): void {
+    this.codeIndexCache.set(workspaceRoot, {
+      providerId: 'codegraph',
+      providerLabel: 'CodeGraph',
+      version: null,
+      initialized: false,
+      indexing: false,
+      watching: false,
+      fileCount: 0,
+      nodeCount: 0,
+      edgeCount: 0,
+      frameworks: [],
+      backend: null,
+      journalMode: null,
+      pendingFileCount: 0,
+      lastError: message,
+    })
+    this.emitStatusChanged(workspaceRoot)
+  }
+
+  private recordCodeIndexDiagnostics(
+    workspaceRoot: string,
+    diag: CodeIndexDiagnostics,
+    patch: Partial<WorkbenchProjectAiCodeIndexDiagnostics> = {}
+  ): void {
+    this.codeIndexCache.set(workspaceRoot, {
+      providerId: diag.providerId,
+      providerLabel: diag.providerLabel,
+      version: toNullable(diag.version),
+      initialized: diag.initialized,
+      indexing: diag.indexing,
+      watching: diag.watching,
+      fileCount: diag.stats?.fileCount ?? 0,
+      nodeCount: diag.stats?.nodeCount ?? 0,
+      edgeCount: diag.stats?.edgeCount ?? 0,
+      frameworks: diag.stats?.frameworks ?? [],
+      backend: toNullable(diag.backend),
+      journalMode: toNullable(diag.journalMode),
+      pendingFileCount: diag.pendingFiles.length,
+      lastError: toNullable(diag.lastError),
+      ...patch,
+    })
+  }
+
+  private recordCodeIndexSyncFailure(workspaceRoot: string, message: string): void {
+    const previous = this.codeIndexCache.get(workspaceRoot)
+    this.codeIndexCache.set(workspaceRoot, {
+      providerId: previous?.providerId ?? 'codegraph',
+      providerLabel: previous?.providerLabel ?? 'CodeGraph',
+      version: previous?.version ?? null,
+      initialized: previous?.initialized ?? false,
+      indexing: false,
+      watching: previous?.watching ?? false,
+      fileCount: previous?.fileCount ?? 0,
+      nodeCount: previous?.nodeCount ?? 0,
+      edgeCount: previous?.edgeCount ?? 0,
+      frameworks: previous?.frameworks ?? [],
+      backend: previous?.backend ?? null,
+      journalMode: previous?.journalMode ?? null,
+      pendingFileCount: previous?.pendingFileCount ?? 0,
+      lastError: message,
+      skipped: previous?.skipped,
+    })
+    this.emitStatusChanged(workspaceRoot)
+  }
+
+  private touchCodeIndexSnapshot(workspaceRoot: string): void {
+    const previous = this.codeIndexSnapshots.get(workspaceRoot)
+    if (!previous) return
+
+    this.codeIndexSnapshots.set(workspaceRoot, {
+      ...previous,
+      indexedAt: Date.now(),
+    })
+  }
+
+  private shouldSyncCodeGraph(workspaceRoot: string): boolean {
+    const codeIntelligence = this.codeIntelligenceService
+    if (!codeIntelligence?.available) return false
+    if (!codeIntelligence.isProjectEnabled(workspaceRoot)) return false
+    if (this.codeIndexCache.get(workspaceRoot)?.skipped) return false
+    return true
+  }
+
+  private isCodeIntelligenceProviderUnavailable(error: unknown): boolean {
+    return isCodeIntelligenceError(error)
+      && error.context?.codeIntelligence === 'provider-unavailable'
+  }
+
+  /** 项目结构不完整：记录 skipped 诊断，图谱入口保持禁用且状态可解释。 */
   private recordSkippedCodeIndex(workspaceRoot: string, scannedFiles: number): void {
     this.codeIndexCache.set(workspaceRoot, {
       providerId: 'codegraph',
@@ -372,7 +553,7 @@ class ProjectMemoryLifecycle {
       skipped: true,
     })
     this.emitStatusChanged(workspaceRoot)
-    log.info('skip code graph index for small project', { workspaceRoot, scannedFiles })
+    log.info('skip code graph index for incomplete project', { workspaceRoot, scannedFiles })
   }
 
   private setProgress(
@@ -490,115 +671,6 @@ class ProjectMemoryLifecycle {
     }
   }
 
-  private buildProjectMemoryInput(input: {
-    identity: ProjectIdentity
-    scanProfile: ProjectScanProfile
-    existingProjectMemory: Nullable<MemoryRecord>
-    projectMemoryId: string
-  }): MemoryUpsertInput {
-    const { identity, scanProfile, existingProjectMemory, projectMemoryId } = input
-    const now = Date.now()
-    const existingMetadata = this.readExistingMetadata(existingProjectMemory)
-    const initialIndexContent = this.buildInitialIndexContent(identity, scanProfile)
-    const content = this.mergeInitialIndexContent(existingProjectMemory?.content, initialIndexContent)
-    const projectIdentity = {
-      schemaVersion: ProjectIndexSchemaVersion,
-      projectId: identity.projectId,
-      projectName: identity.projectName,
-      workspaceRoot: identity.workspaceRoot,
-      canonicalRoot: identity.canonicalRoot,
-      identityRoot: identity.identityRoot,
-      gitRoot: toOptional(identity.gitRoot),
-    }
-
-    return {
-      id: projectMemoryId,
-      kind: MemoryKinds.PROJECT,
-      title: existingProjectMemory?.title || `项目：${scanProfile.projectName}`.truncate(96),
-      summary:
-        existingProjectMemory?.summary ||
-        `项目初始扫描：${scanProfile.keyFiles.slice(0, 4).join(', ') || identity.workspaceRoot}`.truncate(220),
-      content,
-      source: 'agent:project-memory',
-      tags: [
-        'coding',
-        'project-memory',
-        'project-index',
-        scanProfile.projectName,
-        ...(existingProjectMemory?.tags ?? []),
-      ].filter((tag, index, tags) => tag.trim() && tags.indexOf(tag) === index),
-      metadata: {
-        ...existingMetadata,
-        workspaceRoot: identity.workspaceRoot,
-        projectName: scanProfile.projectName,
-        projectId: identity.projectId,
-        projectIdentity,
-        projectInitialIndex: {
-          schemaVersion: ProjectIndexSchemaVersion,
-          fingerprint: scanProfile.fingerprint,
-          indexedAt: now,
-          packageName: scanProfile.packageName,
-          packageManager: scanProfile.packageManager,
-          scripts: scanProfile.scripts,
-          likelyCommands: scanProfile.likelyCommands,
-          sourceRoots: scanProfile.sourceRoots,
-          keyFiles: scanProfile.keyFiles,
-          languages: scanProfile.languages,
-        },
-        focusPaths: this.mergeStringArrays(
-          this.readStringArrayMetadata(existingProjectMemory, 'focusPaths'),
-          scanProfile.sourceRoots,
-          12
-        ),
-        verificationCommands: this.mergeStringArrays(
-          this.readStringArrayMetadata(existingProjectMemory, 'verificationCommands'),
-          scanProfile.likelyCommands,
-          8
-        ),
-      },
-    }
-  }
-
-  private buildInitialIndexContent(
-    identity: ProjectIdentity,
-    scanProfile: ProjectScanProfile
-  ): string {
-    return [
-      '项目初始索引',
-      `项目名称\n${scanProfile.projectName}`,
-      `项目身份\n${identity.projectId}`,
-      `工作区\n${identity.workspaceRoot}`,
-      scanProfile.packageName ? `包名\n${scanProfile.packageName}` : null,
-      scanProfile.packageManager ? `包管理器\n${scanProfile.packageManager}` : null,
-      !scanProfile.languages.isEmpty
-        ? `主要文件类型\n${scanProfile.languages.join(', ')}`
-        : null,
-      !scanProfile.sourceRoots.isEmpty
-        ? `关键目录\n${scanProfile.sourceRoots.map((path) => `- ${path}`).join('\n')}`
-        : null,
-      !scanProfile.keyFiles.isEmpty
-        ? `关键文件\n${scanProfile.keyFiles.map((path) => `- ${path}`).join('\n')}`
-        : null,
-      !scanProfile.likelyCommands.isEmpty
-        ? `常用命令\n${scanProfile.likelyCommands.map((command) => `- ${command}`).join('\n')}`
-        : null,
-    ].filter((part): part is string => !!part).join('\n\n')
-  }
-
-  private mergeInitialIndexContent(existingContent: string | undefined, nextContent: string): string {
-    if (!existingContent?.trim()) return nextContent.truncate(MaxProjectContentChars)
-
-    const marker = '项目初始索引'
-    const markerIndex = existingContent.indexOf(marker)
-    const preservedContent =
-      markerIndex >= 0 ? existingContent.slice(0, markerIndex).trim() : existingContent.trim()
-
-    return [preservedContent, nextContent]
-      .filter((part) => part.trim())
-      .join('\n\n')
-      .truncate(MaxProjectContentChars)
-  }
-
   private parsePackageJson(file: Nullable<WorkbenchIndexedTextFile>): Nullable<Record<string, any>> {
     if (!file) return null
 
@@ -607,8 +679,8 @@ class ProjectMemoryLifecycle {
       return isObject(parsed)
         ? parsed
         : null
-    } catch (error) {
-      log.debug('解析项目 package.json 以建立记忆索引失败', { error })
+    } catch {
+      // arch-guard:silent-catch-ok package metadata is optional for CodeGraph warmup.
       return null
     }
   }
@@ -698,68 +770,40 @@ class ProjectMemoryLifecycle {
       .map(([extension, count]) => `${extension}:${count}`)
   }
 
-  private readInitialIndexFingerprint(memory: Nullable<MemoryRecord>): Nullable<string> {
-    const projectInitialIndex = this.readInitialIndexMetadata(memory)
-    if (!projectInitialIndex) return null
-
-    return readStringScalar(projectInitialIndex.fingerprint)
+  private isCompleteProjectForCodeGraph(
+    scanProfile: ProjectScanProfile,
+    result: WorkbenchIndexProjectResult
+  ): boolean {
+    if (!this.hasCodeFile(result.files)) return false
+    return this.hasProjectStructureSignal(scanProfile, result.files)
   }
 
-  private readInitialIndexMetadata(memory: Nullable<MemoryRecord>): Nullable<Record<string, any>> {
-    const projectInitialIndex = memory?.metadata?.projectInitialIndex
-    return projectInitialIndex && isObject(projectInitialIndex)
-      ? projectInitialIndex as Record<string, any>
-      : null
+  private hasCodeFile(files: readonly WorkbenchIndexedTextFile[]): boolean {
+    return files.some((file) => {
+      const extension = file.path.split('.').pop()?.toLowerCase()
+      return !!extension && CodeGraphCodeFileExtensions.has(extension)
+    })
   }
 
-  private readStringArrayMetadata(memory: Nullable<MemoryRecord>, key: string): string[] {
-    const value = memory?.metadata?.[key]
-    if (!isArray(value)) return []
+  private hasProjectStructureSignal(
+    scanProfile: ProjectScanProfile,
+    files: readonly WorkbenchIndexedTextFile[]
+  ): boolean {
+    const hasPackageSignal =
+      !!scanProfile.packageManager ||
+      !!scanProfile.packageName ||
+      !scanProfile.likelyCommands.isEmpty
+    if (hasPackageSignal) return true
 
-    return value.filter((item): item is string => isNonBlankString(item))
-  }
+    if (scanProfile.sourceRoots.some((root) => root !== 'docs')) return true
 
-  private readExistingMetadata(memory: Nullable<MemoryRecord>): JsonObject {
-    return memory?.metadata && isObject(memory.metadata)
-      ? { ...memory.metadata }
-      : {}
-  }
-
-  private mergeStringArrays(existing: string[], incoming: string[], limit: number): string[] {
-    return [...existing, ...incoming]
-      .map((value) => value.trim())
-      .filter((value, index, values) => value && values.indexOf(value) === index)
-      .slice(0, limit)
+    return files.some((file) =>
+      CodeGraphProjectManifestPatterns.some((pattern) => pattern.test(file.path))
+    )
   }
 
   private normalizeRank(rank: number): number {
     return rank < 0 ? Number.MAX_SAFE_INTEGER : rank
-  }
-
-  private readString(value: any): Nullable<string> {
-    return readStringScalar(value)
-  }
-
-  private readNumber(value: any): Nullable<number> {
-    return isFiniteNumber(value) ? value : null
-  }
-
-  private readStringArray(value: any): string[] {
-    return isArray(value)
-      ? value.filter((item): item is string => isNonBlankString(item))
-      : []
-  }
-
-  private async getMemoryByIdOrNull(id: string): Promise<Nullable<MemoryRecord>> {
-    try {
-      return await this.memoryDomainService.getMemory(id)
-    } catch (error) {
-      const code = AppError.from(error).code
-      if (code !== 'NOT_FOUND') {
-        log.debug('读取已有项目记忆失败', { id, code })
-      }
-      return null
-    }
   }
 
   private hashKey(value: string): string {

@@ -10,9 +10,20 @@
   @apply absolute inset-0 h-full w-full select-none;
 }
 
-.loadingState {
-  @apply flex flex-1 items-center justify-center text-sm text-muted-foreground;
-  min-height: 360px;
+.stateLayer {
+  @apply absolute inset-0 z-0 flex items-center justify-center px-6 text-center text-sm;
+  padding: 8rem 18rem 11rem;
+  pointer-events: none;
+}
+
+.stateText {
+  max-width: 28rem;
+  line-height: var(--ui-line-relaxed);
+}
+
+.loadingState,
+.emptyState {
+  @apply text-muted-foreground;
 }
 
 .controls {
@@ -306,6 +317,11 @@
 @media (max-width: 960px) {
   .controls {
     width: 188px;
+  }
+
+  .stateLayer {
+    align-items: flex-start;
+    padding: 18rem 2rem 9rem;
   }
 
   .detailPanel {

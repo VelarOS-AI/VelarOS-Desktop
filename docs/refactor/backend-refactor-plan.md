@@ -8,7 +8,7 @@ main 已收敛为按能力聚合的 `src/main/*`，通用实现进入可独立�
 
 - agent loop/history/prompt/tool executor/team helpers -> `packages/agent-runtime`
 - model provider/resolver/AirJelly gateway -> `packages/model-runtime`
-- memory/knowledge domain/storage/tools -> `packages/memory-knowledge`
+- memory/knowledge domain/storage/tools -> `packages/memory`
 - browser runtime -> `packages/browser-runtime`
 - browser/workspace/system/office tools -> `packages/*-tools`
 
@@ -19,7 +19,7 @@ main 现在主要负责 Electron 宿主装配、IPC、feature façade 和 worksp
 - 旧 `src/main/services/**`、`src/main/domain/**`、`src/main/infrastructure/browser/**`、`src/main/events/**` 退场。
 - 旧 agent utils/prompts/reminders/roles 大量迁入 `packages/agent-runtime`。
 - model provider 实现迁入 `packages/model-runtime`。
-- memory/knowledge domain/storage/tools 迁入 `packages/memory-knowledge`。
+- memory/knowledge domain/storage/tools 迁入 `packages/memory`。
 - browser runtime 和 browser tools 分离到 `packages/browser-runtime` / `packages/browser-tools`。
 - workspace/system/office 工具抽到对应 package。
 - 每包一层的 main 桥接和纯转发 index 已清掉。

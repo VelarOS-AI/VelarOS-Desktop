@@ -410,7 +410,7 @@ function useBaseMarkdownComponents({
   externalOpenLabel = 'Open in external browser',
 }: {
   onOpenBrowserLink?: (url: string) => void | Promise<void>
-  onOpenWorkspacePath?: (path: string) => void | Promise<void>
+  onOpenWorkspacePath?: (path: string) => unknown
   externalOpenLabel?: string
 }): StreamdownComponents {
   return useMemo(() => {
@@ -654,7 +654,7 @@ function MessageMarkdownBlockInner({
   tailMarker?: LooseOptional<ChatMessageRunMarker>
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
-  onOpenWorkspacePath?: (path: string) => void | Promise<void>
+  onOpenWorkspacePath?: (path: string) => unknown
 }): Nullable<ReactElement> {
   const { t } = useI18n()
   const tailUiSlotRef = useRef<MarkdownTailUiSlot>(null)
@@ -704,7 +704,7 @@ function StreamingTextBlockInner({
   showCaret: boolean
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
-  onOpenWorkspacePath?: (path: string) => void | Promise<void>
+  onOpenWorkspacePath?: (path: string) => unknown
 }): Nullable<ReactElement> {
   const { t } = useI18n()
   const streamdownText = useMemo(() => prepareStreamdownMarkdownText(block.text), [block.text])

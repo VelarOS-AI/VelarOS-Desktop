@@ -6,7 +6,7 @@ import {
   type VelarosCliRunOptions,
   type VelarosCliRunResult,
 } from '@velaros/core/cli'
-import { runMemoryKnowledgeCli } from '@velaros/memory-knowledge/cli'
+import { runMemoryCli } from '@velaros/memory/cli'
 import { runOfficeToolsCli } from '@velaros/office-tools/cli'
 import { runSystemToolsCli } from '@velaros/system-tools/cli'
 import { runWorkspaceCli } from '@velaros/workspace/cli'
@@ -37,7 +37,7 @@ const NamespaceRunners: Record<
   system: runSystemToolsCli,
   browser: runBrowserToolsCli,
   office: runOfficeToolsCli,
-  memory: runMemoryKnowledgeCli,
+  memory: runMemoryCli,
   quality: runQualityCli,
   agent: runAgentCli,
 }

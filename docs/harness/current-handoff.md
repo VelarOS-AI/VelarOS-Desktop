@@ -6,7 +6,7 @@ main 已从旧的 `services/domain/infrastructure` 大目录和多层桥接文�
 
 - Agent loop / history / prompt / tool executor / team helpers：`packages/agent-runtime`
 - Model provider / resolver / AirJelly gateway：`packages/model-runtime`
-- Memory / Knowledge domain、storage、tools：`packages/memory-knowledge`
+- Memory / Knowledge domain、storage、tools：`packages/memory`
 - Browser runtime：`packages/browser-runtime`
 - Browser / Workspace / System / Office 工具：`packages/*-tools`
 - Main 宿主装配和 Electron façade：`src/main/**`

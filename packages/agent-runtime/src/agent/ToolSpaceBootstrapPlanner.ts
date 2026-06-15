@@ -146,7 +146,7 @@ function buildDiscoveryReminder(input: {
   return [
     `[系统] ContextOS 工具空间启动：${scopeText}`,
     categoryText,
-    `本轮必须先调用 ${input.toolName}，availability 使用 "all"，query/筛选依据最近用户意图：${input.intentText}。`,
+    `本轮必须先调用 ${input.toolName}，按最近用户意图选择 op="find" 或 op="map"，必要时用 domainIds、toolOsStates 或 categoryIds 收窄：${input.intentText}。`,
     '不要在未确认工具页状态、依赖和 schema 前直接用现有工具凑答案。',
   ].join('\n')
 }

@@ -34,7 +34,7 @@ import {
   indentUnit,
   unfoldAll,
 } from '@codemirror/language'
-import { type Diagnostic,linter, lintKeymap } from '@codemirror/lint'
+import { type Diagnostic, linter, lintKeymap } from '@codemirror/lint'
 import { searchKeymap, selectNextOccurrence } from '@codemirror/search'
 import type { Extension } from '@codemirror/state'
 import {
@@ -65,12 +65,18 @@ import type { WorkbenchLanguageServiceFileEdit } from '@velaros/core/types'
 
 import { useLatest, useTimerScope } from '@hooks/generic'
 import { useDismissOnWindowInteract } from '@hooks/ui/useDismissOnWindowInteract'
+import type { PackageManagerCommand } from '@/features/workbench/models/commands/workbenchPackageScriptCommand'
 import { getWorkbenchCodeMirrorAutocompleteTheme } from '@/features/workbench/models/editor/workbenchCodeMirrorAutocompleteTheme'
 import {
   workbenchCompletionAddToOptions,
   workbenchCompletionOptionClass,
 } from '@/features/workbench/models/editor/workbenchCodeMirrorCompletionPresentation'
 import { buildWorkbenchCodeMirrorCompletionResult } from '@/features/workbench/models/editor/workbenchCodeMirrorCompletions'
+import {
+  setWorkbenchDefinitionHoverRange,
+  workbenchDefinitionHoverExtension,
+  type WorkbenchDefinitionHoverRange,
+} from '@/features/workbench/models/editor/workbenchCodeMirrorDefinitionHover'
 import {
   buildWorkbenchIdentifierSpellDiagnostics,
   createWorkbenchDiagnosticForegroundExtension,
@@ -115,6 +121,7 @@ import {
   getWorkbenchLanguageServiceFormat,
   getWorkbenchLanguageServiceRename,
 } from '@/features/workbench/models/editor/workbenchLanguageServiceIpc'
+import { createWorkbenchPackageScriptRunGutterExtension } from '@/features/workbench/models/editor/workbenchPackageScriptRunGutter'
 import type { WorkbenchProjectContextIndex } from '@/features/workbench/models/project/workbenchProjectContextIndex'
 import type { WorkbenchThemeId } from '@/features/workbench/models/settings/workbenchPreferences'
 import type { WorkbenchOpenEditorTab } from '@/features/workbench/types/workbenchTypes'
@@ -138,6 +145,7 @@ interface CodeMirrorEditorProps {
   disabled: boolean
   projectContextIndex: WorkbenchProjectContextIndex
   openTabs?: WorkbenchOpenEditorTab[]
+  packageManager?: PackageManagerCommand
   workbenchTheme: WorkbenchThemeId
   onChange: (content: string) => void
   onCursorPositionChange?: (position: {
@@ -154,6 +162,7 @@ interface CodeMirrorEditorProps {
   onOpenGoToLine: () => void
   onGoToDefinition: (path: string, line: number, column?: number) => void
   onApplyLanguageServiceFileChanges?: (changes: WorkbenchLanguageServiceFileEdit[]) => void
+  onRunPackageScript?: (command: string) => void
   onSave: () => void
 }
 
@@ -215,6 +224,7 @@ const workbenchCodeMirrorBaseExtensions: Extension[] = [
   highlightActiveLine(),
   workbenchSelectionMatchHighlight,
   workbenchCodeMirrorSelectionMatchTheme,
+  workbenchDefinitionHoverExtension,
   keymap.of([
     ...closeBracketsKeymap,
     ...defaultKeymap,
@@ -316,11 +326,12 @@ function findWorkbenchDefinitionTarget({
   projectContextIndex: WorkbenchProjectContextIndex
 }): Nullable<{ path: string; line: number; column: number }> {
   const candidates = projectContextIndex.symbols.filter((symbol) => symbol.label === word)
-  const target =
-    toNullable(candidates.find((symbol) => symbol.kind === 'declaration' && symbol.path === path) ??
-    candidates.find((symbol) => symbol.kind === 'declaration' && symbol.path !== path) ??
-    candidates.find((symbol) => symbol.path === path) ??
-    candidates.find((symbol) => symbol.path !== path))
+  const target = toNullable(
+    candidates.find((symbol) => symbol.kind === 'declaration' && symbol.path === path) ??
+      candidates.find((symbol) => symbol.kind === 'declaration' && symbol.path !== path) ??
+      candidates.find((symbol) => symbol.path === path) ??
+      candidates.find((symbol) => symbol.path !== path)
+  )
 
   if (!target) return null
 
@@ -377,7 +388,12 @@ function findImportFoldRange(state: EditorState): Nullable<{ from: number; to: n
     lineNumber += 1
   }
 
-  if (!isPresent(firstImportLine) || !isPresent(lastImportLine) || lastImportLine <= firstImportLine) return null
+  if (
+    !isPresent(firstImportLine) ||
+    !isPresent(lastImportLine) ||
+    lastImportLine <= firstImportLine
+  )
+    return null
 
   const firstLine = state.doc.line(firstImportLine)
   const lastLine = state.doc.line(lastImportLine)
@@ -417,13 +433,12 @@ function emitCursorPosition(
 ): void {
   const sel = view.state.selection.main
   const headInfo = positionLineColumn(view, sel.head)
-  let selection:
-    LooseOptional<{
-        startLine: number
-        endLine: number
-        startColumn: number
-        endColumn: number
-      }>
+  let selection: LooseOptional<{
+    startLine: number
+    endLine: number
+    startColumn: number
+    endColumn: number
+  }>
   if (!sel.empty) {
     const startPos = Math.min(sel.anchor, sel.head)
     const endPos = Math.max(sel.anchor, sel.head)
@@ -481,9 +496,7 @@ function createWorkbenchCompletionSource({
     const triggerIndex = (before?.from ?? selection.head) - 1
     const triggerChar = triggerIndex >= 0 ? content[triggerIndex] : ''
     const shouldQueryLanguageService =
-      context.explicit ||
-      ['.', '@', '/', '<'].includes(triggerChar) ||
-      prefix.length >= 2
+      context.explicit || ['.', '@', '/', '<'].includes(triggerChar) || prefix.length >= 2
 
     if (!shouldQueryLanguageService || context.aborted) return localResult || null
 
@@ -664,6 +677,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       disabled,
       projectContextIndex,
       openTabs = [],
+      packageManager = 'npm',
       workbenchTheme,
       onChange,
       onCursorPositionChange,
@@ -671,6 +685,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       onOpenGoToLine,
       onGoToDefinition,
       onApplyLanguageServiceFileChanges,
+      onRunPackageScript,
       onSave,
     },
     ref
@@ -690,12 +705,14 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       onOpenGoToLine,
       onGoToDefinition,
       onApplyLanguageServiceFileChanges,
+      onRunPackageScript,
       onSave,
     })
     const languageCompartment = useMemo(() => new Compartment(), [])
     const readOnlyCompartment = useMemo(() => new Compartment(), [])
     const completionCompartment = useMemo(() => new Compartment(), [])
     const lintCompartment = useMemo(() => new Compartment(), [])
+    const packageScriptRunCompartment = useMemo(() => new Compartment(), [])
     const autocompleteThemeCompartment = useMemo(() => new Compartment(), [])
     const languageServiceCompartment = useMemo(() => new Compartment(), [])
     const syntaxThemeCompartment = useMemo(() => new Compartment(), [])
@@ -722,6 +739,17 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
     const languageServiceLinter = useMemo(
       () => createWorkbenchLanguageServiceLinter({ projectRoot, path, language, openTabs }),
       [language, openTabs, path, projectRoot]
+    )
+    const packageScriptRunExtension = useMemo(
+      () =>
+        createWorkbenchPackageScriptRunGutterExtension({
+          content: value,
+          disabled: disabled || !callbacksRef.current.onRunPackageScript,
+          onRunScript: (command) => callbacksRef.current.onRunPackageScript?.(command),
+          packageManager,
+          path: onRunPackageScript ? path : null,
+        }),
+      [disabled, onRunPackageScript, packageManager, path, value]
     )
     const diagnosticForegroundExtension = useMemo(
       () => createWorkbenchDiagnosticForegroundExtension(),
@@ -801,7 +829,9 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
       startCompletion(view)
     }
 
-    const goToDefinitionForWord = async (word: Nullable<WorkbenchIdentifierRange>): Promise<void> => {
+    const goToDefinitionForWord = async (
+      word: Nullable<WorkbenchIdentifierRange>
+    ): Promise<void> => {
       const view = viewRef.current
       const identifier = word ?? getCurrentIdentifier()
 
@@ -1328,7 +1358,69 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
         indentWithTab,
       ])
 
+      let activeDefinitionHoverRange: Nullable<WorkbenchDefinitionHoverRange> = null
+      let lastDefinitionHoverCoords: Nullable<{ x: number; y: number }> = null
+      const setDefinitionHoverRange = (
+        view: EditorView,
+        range: Nullable<WorkbenchDefinitionHoverRange>
+      ): void => {
+        if (
+          activeDefinitionHoverRange?.from === range?.from &&
+          activeDefinitionHoverRange?.to === range?.to
+        )
+          return
+
+        activeDefinitionHoverRange = range
+        view.dispatch({ effects: setWorkbenchDefinitionHoverRange.of(range) })
+      }
+      const updateDefinitionHoverFromCoords = (
+        view: EditorView,
+        coords: Nullable<{ x: number; y: number }>,
+        isModifierActive: boolean
+      ): void => {
+        if (!isModifierActive || !coords) {
+          setDefinitionHoverRange(view, null)
+          return
+        }
+
+        const position = view.posAtCoords(coords)
+        const word = !isPresent(position) ? null : getIdentifierAt(view.state, position)
+        setDefinitionHoverRange(view, word ? { from: word.from, to: word.to } : null)
+      }
+
       const mouseHandlers = EditorView.domEventHandlers({
+        mousemove: (event, view) => {
+          lastDefinitionHoverCoords = { x: event.clientX, y: event.clientY }
+          updateDefinitionHoverFromCoords(
+            view,
+            lastDefinitionHoverCoords,
+            event.metaKey || event.ctrlKey
+          )
+          return false
+        },
+        mouseleave: (_event, view) => {
+          lastDefinitionHoverCoords = null
+          setDefinitionHoverRange(view, null)
+          return false
+        },
+        keydown: (event, view) => {
+          updateDefinitionHoverFromCoords(
+            view,
+            lastDefinitionHoverCoords,
+            event.metaKey || event.ctrlKey
+          )
+          return false
+        },
+        keyup: (event, view) => {
+          if (!event.metaKey && !event.ctrlKey) {
+            setDefinitionHoverRange(view, null)
+          }
+          return false
+        },
+        blur: (_event, view) => {
+          setDefinitionHoverRange(view, null)
+          return false
+        },
         mousedown: (event, view) => {
           if (event.button !== 0 || (!event.metaKey && !event.ctrlKey)) return false
 
@@ -1357,6 +1449,7 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
           workbenchIndentGuideExtension,
           mouseHandlers,
           languageServiceCompartment.of(languageServiceExtensions),
+          packageScriptRunCompartment.of(packageScriptRunExtension),
           updateListener,
           languageCompartment.of(languageExtension),
           readOnlyCompartment.of(buildReadOnlyExtensions(readOnly, disabled)),
@@ -1445,6 +1538,12 @@ export const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEdi
         effects: languageServiceCompartment.reconfigure(languageServiceExtensions),
       })
     }, [languageServiceCompartment, languageServiceExtensions])
+
+    useEffect(() => {
+      viewRef.current?.dispatch({
+        effects: packageScriptRunCompartment.reconfigure(packageScriptRunExtension),
+      })
+    }, [packageScriptRunCompartment, packageScriptRunExtension])
 
     useEffect(() => {
       viewRef.current?.dispatch({

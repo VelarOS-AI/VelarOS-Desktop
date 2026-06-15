@@ -45,6 +45,13 @@ export interface UseProviderModelSettingsReturn {
   handleProviderValidationAction: () => void
 }
 
+export interface ProviderPresetChatConfigPatch {
+  provider: ChatProviderId
+  apiKey: string
+  baseURL: string
+  model: string
+}
+
 function resolveRuntimeConfig(
   provider: ChatProviderId,
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
@@ -60,6 +67,21 @@ function resolveRuntimeDefaultModel(
   runtimeConfig: AgentProviderRuntimeConfig
 ): string {
   return getResolvedProviderModel(provider, runtimeConfig.defaultModel || undefined)
+}
+
+export function buildProviderPresetChatConfigPatch(
+  provider: ChatProviderId,
+  providerRuntimeConfigs: AgentProviderRuntimeConfig[]
+): ProviderPresetChatConfigPatch {
+  const providerPreset = getModelProviderManifest(provider)
+  const runtimeConfig = resolveRuntimeConfig(provider, providerRuntimeConfigs)
+
+  return {
+    provider,
+    apiKey: runtimeConfig.apiKey || providerPreset.defaultApiKey || '',
+    baseURL: runtimeConfig.baseURL || providerPreset.defaultBaseURL,
+    model: resolveRuntimeDefaultModel(provider, runtimeConfig),
+  }
 }
 
 export function buildProviderSettingsOptions({
@@ -229,7 +251,8 @@ export function useProviderModelSettings({
       providerPreset.apiKeyOptional ||
       apiKeyValue.isBlank ||
       currentProviderValidationState?.status === 'valid'
-    ) return
+    )
+      return
 
     validateCurrentProvider()
   }, [

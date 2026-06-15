@@ -53,12 +53,23 @@ test('stream event model ignores missing or malformed prompt feature payloads', 
   assert.deepEqual(readEnabledPromptFeatures({ enabledPromptFeatures: 'office' }), [])
 })
 
-test('stream event model syncs runtime model only for fallback or resolved AirJelly models', () => {
+test('stream event model syncs runtime model only for resolved AirJelly models', () => {
   assert.equal(shouldSyncRuntimeModelToSession(null), false)
   assert.equal(shouldSyncRuntimeModelToSession(createRuntimeModel()), false)
   assert.equal(
-    shouldSyncRuntimeModelToSession(createRuntimeModel({ fallbackReason: 'provider failed' })),
-    true
+    shouldSyncRuntimeModelToSession(
+      createRuntimeModel({
+        provider: 'openai',
+        model: 'gpt-5.5',
+        resolutionSource: 'provider-pool',
+        resolutionTrace: [
+          { provider: 'freellmapi', model: 'auto', status: 'skipped', reason: 'provider failed' },
+          { provider: 'openai', model: 'gpt-5.5', status: 'selected' },
+        ],
+        fallbackReason: 'provider failed',
+      })
+    ),
+    false
   )
   assert.equal(
     shouldSyncRuntimeModelToSession(

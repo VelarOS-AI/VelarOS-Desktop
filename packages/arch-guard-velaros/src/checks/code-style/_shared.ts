@@ -28,7 +28,7 @@ const RuntimeSourceRoots: readonly string[] = [
   'packages/browser-tools/src/',
   'packages/cli/src/',
   'packages/core/src/',
-  'packages/memory-knowledge/src/',
+  'packages/memory/src/',
   'packages/model-runtime/src/',
   'packages/office-tools/src/',
   'packages/system-tools/src/',

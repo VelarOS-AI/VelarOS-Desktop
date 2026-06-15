@@ -7,10 +7,35 @@
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { test } from 'bun:test'
 
-import { KnowledgeWorkspace } from '@velaros/memory-knowledge'
+import { KnowledgeWorkspace } from '@velaros/memory'
+
+const RootDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
+
+test('knowledge workspace ingestion code lives under knowledge/ingestion', () => {
+  const oldFiles = [
+    'packages/memory/src/knowledge/domain/Ingestion.ts',
+    'packages/memory/src/knowledge/storage/WorkspaceStore.ts',
+  ]
+
+  for (const file of oldFiles) {
+    assert.equal(existsSync(resolve(RootDir, file)), false, `${file} should move to ingestion`)
+  }
+
+  assert.equal(
+    existsSync(resolve(RootDir, 'packages/memory/src/knowledge/ingestion/Ingestion.ts')),
+    true
+  )
+  assert.equal(
+    existsSync(resolve(RootDir, 'packages/memory/src/knowledge/ingestion/WorkspaceStore.ts')),
+    true
+  )
+})
 
 async function runTracked<T>(
   tracker: { active: number; peak: number },

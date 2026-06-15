@@ -654,6 +654,10 @@
   outline-offset: 2px;
 }
 
+.rewindFileChoice {
+  @apply inline-flex items-center gap-2 text-[12px] font-medium text-foreground;
+}
+
 .assistantMemoryButton:hover,
 .assistantBranchButton:hover {
   background: var(--background-muted);

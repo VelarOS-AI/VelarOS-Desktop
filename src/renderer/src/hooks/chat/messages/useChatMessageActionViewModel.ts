@@ -21,7 +21,7 @@ export interface ChatMessageActionRowViewModel {
 interface UseChatMessageActionViewModelOptions {
   activeWorkspaceRoot: Nullable<string>
   message: ChatMessage
-  onOpenWorkspacePath?: (path: string) => void | Promise<void>
+  onOpenWorkspacePath?: (path: string) => unknown
   sessionId: string
   workspaceRoots: WorkspaceRootEntry[]
 }
@@ -77,8 +77,8 @@ export function useChatMessageActionViewModel({
     async (path: string): Promise<void> => {
       const resolvedPath = resolveMessagePath(path)
       if (onOpenWorkspacePath) {
-        await onOpenWorkspacePath(resolvedPath)
-        return
+        const workspacePathHandled = await onOpenWorkspacePath(resolvedPath)
+        if (workspacePathHandled !== false) return
       }
 
       Result.unwrap(

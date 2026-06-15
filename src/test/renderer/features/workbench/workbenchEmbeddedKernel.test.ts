@@ -18,10 +18,40 @@ function readRendererFile(path: string): string {
   return readFileSync(resolve(RendererRoot, path), 'utf8')
 }
 
+function readCssRule(source: string, selector: string): string {
+  const selectorIndex = source.indexOf(selector)
+  assert.notEqual(selectorIndex, -1)
+
+  const blockStart = source.indexOf('{', selectorIndex)
+  assert.notEqual(blockStart, -1)
+
+  const blockEnd = source.indexOf('}', blockStart)
+  assert.notEqual(blockEnd, -1)
+
+  return source.slice(selectorIndex, blockEnd + 1)
+}
+
+function readLastCssRule(source: string, selector: string): string {
+  const selectorIndex = source.lastIndexOf(selector)
+  assert.notEqual(selectorIndex, -1)
+
+  const blockStart = source.indexOf('{', selectorIndex)
+  assert.notEqual(blockStart, -1)
+
+  const blockEnd = source.indexOf('}', blockStart)
+  assert.notEqual(blockEnd, -1)
+
+  return source.slice(selectorIndex, blockEnd + 1)
+}
+
 test('WorkbenchEmbeddedKernel owns only the embeddable file editor and change panels', () => {
-  const kernel = readRendererFile('features/workbench/components/embedded/WorkbenchEmbeddedKernel.tsx')
+  const kernel = readRendererFile(
+    'features/workbench/components/embedded/WorkbenchEmbeddedKernel.tsx'
+  )
   const standalone = readRendererFile('features/workbench/StandaloneWorkbenchPagePresentation.tsx')
-  const adapter = readRendererFile('features/workbench/components/embedded/workbenchEmbeddedKernelAdapter.ts')
+  const adapter = readRendererFile(
+    'features/workbench/components/embedded/workbenchEmbeddedKernelAdapter.ts'
+  )
   const filePanel = readRendererFile('features/workbench/components/files/FilePanel.tsx')
   const styles = readRendererFile('styles/features/workbench/WorkbenchPage.module.css')
 
@@ -40,20 +70,35 @@ test('WorkbenchEmbeddedKernel owns only the embeddable file editor and change pa
   assert.match(kernel, /embeddedKernelRoot/u)
   assert.match(kernel, /embeddedFilePane/u)
   assert.match(kernel, /embeddedFileResizeHandle/u)
-  assert.match(styles, /\.embeddedFilePane\s*\{[^}]*width: var\(--workbench-embedded-file-pane-width/u)
+  assert.match(
+    styles,
+    /\.embeddedFilePane\s*\{[^}]*width: var\(--workbench-embedded-file-pane-width/u
+  )
   assert.doesNotMatch(styles, /\.embeddedFilePane\s*\{[^}]*border-r/u)
   assert.doesNotMatch(styles, /\.embeddedFilePane\s*\{[^}]*max-width: min\(80%/u)
   assert.match(styles, /\.filePanel > \.panelHeader\s*\{[^}]*min-height: 34px;/u)
   assert.match(styles, /\.editorTabBar\s*\{[^}]*min-height: 34px;/u)
-  assert.match(styles, /\.filePanelGitControl \[class\*='gitBranchControlPill'\] \[class\*='gitBranchButton'\]\s*\{[^}]*height: 26px;[^}]*border-color: transparent;[^}]*background: transparent;[^}]*box-shadow: none;/u)
+  assert.match(
+    styles,
+    /\.filePanelGitControl \[class\*='gitBranchControlPill'\] \[class\*='gitBranchButton'\]\s*\{[^}]*height: 26px;[^}]*border-color: transparent;[^}]*background: transparent;[^}]*box-shadow: none;/u
+  )
   assert.match(styles, /\.embeddedFileResizeHandle::after\s*\{[^}]*bottom-0[^}]*top-0/u)
   assert.doesNotMatch(styles, /\.embeddedFileResizeHandle::after\s*\{[^}]*bottom-3[^}]*top-3/u)
   assert.match(styles, /\.embeddedFileResizeHandle::before/u)
   assert.match(styles, /background: color-mix\(in srgb, var\(--border\) 72%, transparent\);/u)
   assert.match(styles, /background: rgba\(var\(--status-blue-rgb\), 0\.55\);/u)
-  assert.match(styles, /\.embeddedKernelRoot\[data-file-panel-inline='true'\] \.embeddedFileResizeHandle\s*\{[^}]*absolute/u)
-  assert.match(styles, /\.embeddedKernelRoot\[data-file-panel-inline='true'\] \.embeddedFileResizeHandle\s*\{[^}]*left: var\(--workbench-embedded-file-pane-width/u)
-  assert.doesNotMatch(styles, /\.embeddedKernelRoot\[data-file-panel-inline='true'\] \.embeddedFileResizeHandle\s*\{[^}]*shrink-0/u)
+  assert.match(
+    styles,
+    /\.embeddedKernelRoot\[data-file-panel-inline='true'\] \.embeddedFileResizeHandle\s*\{[^}]*absolute/u
+  )
+  assert.match(
+    styles,
+    /\.embeddedKernelRoot\[data-file-panel-inline='true'\] \.embeddedFileResizeHandle\s*\{[^}]*left: var\(--workbench-embedded-file-pane-width/u
+  )
+  assert.doesNotMatch(
+    styles,
+    /\.embeddedKernelRoot\[data-file-panel-inline='true'\] \.embeddedFileResizeHandle\s*\{[^}]*shrink-0/u
+  )
   assert.match(filePanel, /function clearSearchInput\(\): void/u)
   assert.match(filePanel, /className=\{styles\.searchInputClearButton\}/u)
   assert.match(filePanel, /label=\{t\('workbench\.clearSearch'\)\}/u)
@@ -61,9 +106,128 @@ test('WorkbenchEmbeddedKernel owns only the embeddable file editor and change pa
   assert.doesNotMatch(filePanel, /label=\{t\('common\.cancel'\)\}[\s\S]*?onClick=\{toggleSearch\}/u)
   assert.match(adapter, /StandaloneWorkbenchPageModel/u)
   assert.match(adapter, /buildStandaloneWorkbenchEmbeddedKernelModel/u)
+  assert.match(adapter, /hasGitRepository: gitState\.canShowGitBranchControl/u)
+  assert.match(adapter, /hasRepository: gitState\.canShowGitBranchControl/u)
   assert.match(standalone, /WorkbenchEmbeddedKernel/u)
   assert.match(standalone, /buildStandaloneWorkbenchEmbeddedKernelModel/u)
-  assert.match(standalone, /leftMode=\{surface\.activeLeftTool === 'project' \? 'files' : 'changes'\}/u)
+  assert.match(
+    standalone,
+    /leftMode=\{surface\.activeLeftTool === 'project' \? 'files' : 'changes'\}/u
+  )
+})
+
+test('standalone workbench mounts embedded kernel as one grid item after the tool rail', () => {
+  const standalone = readRendererFile('features/workbench/StandaloneWorkbenchPagePresentation.tsx')
+  const layoutController = readRendererFile(
+    'features/workbench/hooks/useWorkbenchLayoutController.ts'
+  )
+  const styles = readRendererFile('styles/features/workbench/WorkbenchPage.module.css')
+
+  assert.match(layoutController, /filePaneWidth: effectiveSizes\.filePaneWidth/u)
+  assert.match(
+    standalone,
+    /embeddedChrome=\{\{[\s\S]*filePanelWidth: layout\.filePaneWidth[\s\S]*isFilePanelOpen: true[\s\S]*isFilePanelInline: true[\s\S]*onFilePanelResizePointerDown: \(event\) => layout\.beginResizePane\('file', event\)[\s\S]*\}\}/u
+  )
+  assert.doesNotMatch(standalone, /aria-label=\{t\('workbench\.resizeFilePane'\)\}/u)
+
+  const standaloneGridRule = readCssRule(styles, ".workbenchShell[data-standalone='true'] .ideBody")
+  assert.match(standaloneGridRule, /grid-template-columns:/u)
+  assert.match(standaloneGridRule, /38px/u)
+  assert.match(standaloneGridRule, /minmax\(0, 1fr\)/u)
+  assert.match(standaloneGridRule, /minmax\(0, var\(--workbench-right-pane-width/u)
+
+  const kernelGridRule = readCssRule(
+    styles,
+    ".workbenchShell[data-standalone='true'] .embeddedKernelRoot"
+  )
+  assert.match(kernelGridRule, /grid-column: 2;/u)
+})
+
+test('standalone workbench puts editor action buttons in the right rail', () => {
+  const topBar = readRendererFile('features/workbench/components/chrome/WorkbenchTopBar.tsx')
+  const rightToolStrip = readRendererFile('features/workbench/components/chrome/RightToolStrip.tsx')
+  const standalone = readRendererFile('features/workbench/StandaloneWorkbenchPagePresentation.tsx')
+  const standaloneModel = readRendererFile(
+    'features/workbench/hooks/useStandaloneWorkbenchPageModel.tsx'
+  )
+  const aiIndexDetails = readRendererFile(
+    'features/workbench/components/project/ProjectAiIndexDetailsDialog.tsx'
+  )
+  const codeInsightPanel = readRendererFile(
+    'features/workbench/components/editor/CodeInsightPanel.tsx'
+  )
+  const topToolbar = readRendererFile('features/workbench/components/chrome/TopToolbar.tsx')
+  const styles = readRendererFile('styles/features/workbench/WorkbenchPage.module.css')
+
+  assert.doesNotMatch(topBar, /WorkbenchTopTrailing/u)
+  assert.match(rightToolStrip, /topActions\?: TopToolbarProps/u)
+  assert.match(rightToolStrip, /<WorkbenchTopTrailing \{\.\.\.topActions\} placement="rail" \/>/u)
+  assert.match(standalone, /topActions=\{editorChrome\}/u)
+  assert.doesNotMatch(topToolbar, /ArchiveBoxIcon/u)
+  assert.doesNotMatch(topToolbar, /WarningCircleIcon/u)
+  assert.doesNotMatch(topToolbar, /topGitFallback/u)
+  assert.doesNotMatch(topToolbar, /openProjectMemory/u)
+  assert.doesNotMatch(rightToolStrip, /ListBulletsIcon/u)
+  assert.doesNotMatch(rightToolStrip, /editorOutline/u)
+  assert.doesNotMatch(rightToolStrip, /'outline'/u)
+  assert.doesNotMatch(standalone, /data-tool-window="outline"/u)
+  assert.doesNotMatch(standalone, /mode="outline"/u)
+  assert.doesNotMatch(standalone, /openProjectMemory/u)
+  assert.doesNotMatch(standaloneModel, /openProjectMemory/u)
+  assert.doesNotMatch(aiIndexDetails, /onOpenProjectMemory/u)
+  assert.doesNotMatch(codeInsightPanel, /ListBulletsIcon/u)
+  assert.doesNotMatch(codeInsightPanel, /editorOutline/u)
+  assert.doesNotMatch(codeInsightPanel, /buildWorkbenchEditorOutline/u)
+  assert.match(topToolbar, /placement = 'top'/u)
+  assert.match(topToolbar, /const isRailPlacement = placement === 'rail'/u)
+  assert.match(topToolbar, /\? styles\.rightToolButton\s*: styles\.topToolbarIconButton/u)
+  assert.match(topToolbar, /AnchoredPopover/u)
+  assert.match(topToolbar, /side="left"/u)
+  assert.match(topToolbar, /onContextMenu=\{handleRunContextMenu\}/u)
+  assert.doesNotMatch(topToolbar, /<Select/u)
+  assert.doesNotMatch(topToolbar, /rightToolRunSelect/u)
+  assert.doesNotMatch(topToolbar, /topRunSelect/u)
+  assert.doesNotMatch(styles, /\.rightToolRunSelect/u)
+
+  const settingsActionIndex = topToolbar.indexOf('tooltip={settingsLabel}')
+  const runActionIndex = topToolbar.indexOf('<WorkbenchRunAction')
+  const aiIndexActionIndex = topToolbar.indexOf('tooltip={aiIndexTooltip}')
+  const codeGraphActionIndex = topToolbar.indexOf('tooltip={codeGraphLabel}')
+  assert.ok(settingsActionIndex >= 0)
+  assert.ok(runActionIndex > settingsActionIndex)
+  assert.ok(aiIndexActionIndex > runActionIndex)
+  assert.ok(codeGraphActionIndex > aiIndexActionIndex)
+
+  const actionGroupRule = readCssRule(styles, '.rightToolActionGroup')
+  assert.match(actionGroupRule, /flex-direction: column;/u)
+  assert.match(actionGroupRule, /align-items: center;/u)
+})
+
+test('standalone workbench empty editor has unframed shortcuts', () => {
+  const styles = readRendererFile('styles/features/workbench/WorkbenchPage.module.css')
+
+  const emptyCardRule = readLastCssRule(styles, '.editorEmptyCard')
+  assert.match(emptyCardRule, /border: 0;/u)
+  assert.match(emptyCardRule, /background: transparent;/u)
+  assert.match(emptyCardRule, /box-shadow: none;/u)
+
+  const standaloneEmptyCardRule = readCssRule(
+    styles,
+    ".workbenchShell[data-standalone='true'] .editorEmptyCard"
+  )
+  assert.match(standaloneEmptyCardRule, /border: 0;/u)
+  assert.match(standaloneEmptyCardRule, /background: transparent;/u)
+  assert.match(standaloneEmptyCardRule, /box-shadow: none;/u)
+  assert.doesNotMatch(standaloneEmptyCardRule, /workbench-card-border/u)
+
+  const emptyShortcutKeyRule = readCssRule(styles, '.editorEmptyShortcuts kbd')
+  assert.doesNotMatch(emptyShortcutKeyRule, /border/u)
+  assert.match(emptyShortcutKeyRule, /background: transparent;/u)
+  assert.match(emptyShortcutKeyRule, /padding: 1px 0;/u)
+
+  const quickOpenKeyRule = readCssRule(styles, '.quickOpenHeader kbd')
+  assert.match(quickOpenKeyRule, /border/u)
+  assert.match(quickOpenKeyRule, /background: var\(--workbench-control-bg\);/u)
 })
 
 test('chat workspace embedded editor keeps code and gutters compact', () => {
@@ -72,10 +236,19 @@ test('chat workspace embedded editor keeps code and gutters compact', () => {
 
   assert.match(styles, /\.embeddedKernelRoot\s*\{[^}]*--workbench-editor-font-size: 11\.5px;/u)
   assert.match(styles, /\.embeddedKernelRoot\s*\{[^}]*--workbench-editor-line-height: 18px;/u)
-  assert.match(styles, /\.cm-workbenchLineNumberMarkerGutter\)\s*\{[^}]*min-width: 10px;/u)
-  assert.match(styles, /\.cm-workbenchLineNumberMarkerDot\)\s*\{[^}]*width: 6px;[^}]*height: 6px;/u)
-  assert.match(styles, /\.cm-lineNumbers \.cm-gutterElement\)\s*\{[^}]*min-width: 22px;[^}]*padding-inline: 2px 5px;/u)
-  assert.match(editor, /\.cm-foldGutter \.cm-gutterElement'[\s\S]*width: '14px'[\s\S]*minWidth: '14px'/u)
+  assert.match(styles, /\.cm-workbenchLineNumberMarkerGutter\)\s*\{[^}]*min-width: 18px;/u)
+  assert.match(
+    styles,
+    /\.cm-workbenchLineNumberMarkerDot\)\s*\{[^}]*width: 14px;[^}]*height: 14px;/u
+  )
+  assert.match(
+    styles,
+    /\.cm-lineNumbers \.cm-gutterElement\)\s*\{[^}]*min-width: 22px;[^}]*padding-inline: 2px 5px;/u
+  )
+  assert.match(
+    editor,
+    /\.cm-foldGutter \.cm-gutterElement'[\s\S]*width: '14px'[\s\S]*minWidth: '14px'/u
+  )
 })
 
 test('chat workspace stage lazy-loads the embedded workbench companion', () => {
@@ -92,16 +265,25 @@ test('chat workspace stage lazy-loads the embedded workbench companion', () => {
   assert.match(chrome, /sessionChangeEntries=\{sessionChangeEntries\}/u)
   assert.match(chrome, /stagePane/u)
   assert.match(chrome, /chatRail/u)
-  assert.match(chrome, /<div className=\{styles\.chatRail\}>\{chatRail\}<\/div>[\s\S]*workspaceRootPath \? \(/u)
+  assert.match(
+    chrome,
+    /<div className=\{styles\.chatRail\}>\{chatRail\}<\/div>[\s\S]*workspaceRootPath \? \(/u
+  )
   assert.match(chrome, /workspaceStageSplitter/u)
   assert.match(chrome, /onPointerDown=\{handleWorkspaceStageResizePointerDown\}/u)
   assert.match(chrome, /--chat-workspace-rail-width/u)
   assert.match(chrome, /clampWorkspaceStageChatRailWidth/u)
   assert.match(chrome, /syncWorkspaceStageLayout/u)
   assert.match(chrome, /ResizeObserver/u)
-  assert.match(chrome, /\[debugOpen, isWorkspaceStageExpanded, isWorkspaceStageOpen, syncWorkspaceStageLayout\]/u)
+  assert.match(
+    chrome,
+    /\[debugOpen, isWorkspaceStageExpanded, isWorkspaceStageOpen, syncWorkspaceStageLayout\]/u
+  )
   assert.match(chromeStyles, /\.workspaceStageSplitter\s*\{[^}]*absolute/u)
-  assert.match(chromeStyles, /\.workspaceStageSplitter\s*\{[^}]*left: var\(--chat-workspace-rail-width/u)
+  assert.match(
+    chromeStyles,
+    /\.workspaceStageSplitter\s*\{[^}]*left: var\(--chat-workspace-rail-width/u
+  )
   assert.doesNotMatch(chromeStyles, /\.workspaceStageSplitter\s*\{[^}]*shrink-0/u)
   assert.match(chromeStyles, /\.workspaceStageSplitter::before/u)
   assert.match(chromeStyles, /\.workspaceStageSplitterBar\s*\{[^}]*bottom-0[^}]*top-0/u)
@@ -116,7 +298,10 @@ test('chat workspace stage lazy-loads the embedded workbench companion', () => {
   assert.match(chrome, /debugFeaturesEnabled && onDebugOpenChange/u)
   assert.match(chrome, /WrenchIcon/u)
   assert.match(chrome, /disabled=\{!hasWorkspaceStage\}[\s\S]*SidebarSimpleIcon/u)
-  assert.match(chrome, /hasWorkspaceStage && isWorkspaceStageOpen \? \([\s\S]*CornersOutIcon[\s\S]*FolderIcon[\s\S]*SidebarSimpleIcon[\s\S]*WrenchIcon/u)
+  assert.match(
+    chrome,
+    /hasWorkspaceStage && isWorkspaceStageOpen \? \([\s\S]*CornersOutIcon[\s\S]*FolderIcon[\s\S]*SidebarSimpleIcon[\s\S]*WrenchIcon/u
+  )
   assert.match(chrome, /toggleWorkspaceStageFilePanel/u)
   assert.match(chrome, /toggleWorkspaceStageOpen/u)
   assert.match(chrome, /toggleWorkspaceStageExpanded/u)
@@ -137,14 +322,27 @@ test('chat workspace stage lazy-loads the embedded workbench companion', () => {
   assert.match(stage, /changes: \{\s*kind: 'session'/u)
   assert.doesNotMatch(stage, /changeItems: gitState\.changeItems/u)
   assert.match(stage, /resolveWorkbenchProjectForRootPath/u)
-  assert.match(stage, /useStandaloneWorkbenchPageModel\(\{\s*lockedProjectId: project\.id,\s*surface: 'embedded'/u)
+  assert.match(
+    stage,
+    /useStandaloneWorkbenchPageModel\(\{\s*lockedProjectId: project\.id,\s*surface: 'embedded'/u
+  )
   assert.match(stage, /buildStandaloneWorkbenchEmbeddedKernelModel/u)
   assert.match(stage, /showEditorTopBar: false/u)
-  assert.match(editorPanel, /const emptyTitle = showTopBar[\s\S]*t\('workbench\.editorEmptyTitle'\)[\s\S]*t\('workbench\.embeddedEditorEmptyTitle'\)/u)
-  assert.match(editorPanel, /const emptyDescription = showTopBar[\s\S]*t\('workbench\.editorEmptyDescription'\)[\s\S]*t\('workbench\.embeddedEditorEmptyDescription'\)/u)
+  assert.doesNotMatch(editorPanel, /FileIcon/u)
+  assert.doesNotMatch(editorPanel, /editorEmptyCopy/u)
+  assert.doesNotMatch(editorPanel, /editorEmptyTitle/u)
+  assert.doesNotMatch(editorPanel, /embeddedEditorEmptyTitle/u)
+  assert.doesNotMatch(editorPanel, /editorEmptyDescription/u)
+  assert.doesNotMatch(editorPanel, /embeddedEditorEmptyDescription/u)
   assert.match(editorPanel, /\{showTopBar \? \([\s\S]*editorEmptyShortcuts/u)
   assert.match(editorPanel, /data-embedded=\{showTopBar \? 'false' : 'true'\}/u)
-  assert.match(workbenchStyles, /\.editorEmpty\[data-embedded='true'\] \.editorEmptyCard\s*\{[\s\S]*border-color: transparent;[\s\S]*background: transparent;[\s\S]*box-shadow: none;/u)
+  const embeddedEmptyCardRule = readCssRule(
+    workbenchStyles,
+    ".editorEmpty[data-embedded='true'] .editorEmptyCard"
+  )
+  assert.match(embeddedEmptyCardRule, /border: 0;/u)
+  assert.match(embeddedEmptyCardRule, /background: transparent;/u)
+  assert.match(embeddedEmptyCardRule, /box-shadow: none;/u)
   assert.doesNotMatch(stage, /useState<WorkbenchEmbeddedKernelLeftMode>/u)
   assert.match(stage, /lastAutoOpenedPathRef/u)
   assert.match(stage, /void handleWorkbenchChatWorkspacePathOpen\(path\)/u)
@@ -161,7 +359,7 @@ test('chat workspace stage routes conversation file actions into the embedded wo
 
   assert.match(chrome, /ChatWorkspaceStageFileActions/u)
   assert.match(chrome, /onFileActionsChange=\{setStageFileActions\}/u)
-  assert.match(chrome, /typeof children === 'function' \? children\(stageFileActions\) : children/u)
+  assert.match(chrome, /isFunction\(children\) \? children\(stageFileActions\) : children/u)
   assert.match(stage, /onFileActionsChange/u)
   assert.match(stage, /handleWorkbenchChatFileChangeOpen/u)
   assert.match(stage, /handleWorkbenchChatFileChangesReview/u)
@@ -169,7 +367,7 @@ test('chat workspace stage routes conversation file actions into the embedded wo
   assert.match(chatPage, /workspaceStageActions/u)
   assert.match(chatPage, /onOpenFileChange=\{workspaceStageActions\.onOpenFileChange\}/u)
   assert.match(chatPage, /onReviewFileChanges=\{workspaceStageActions\.onReviewFileChanges\}/u)
-  assert.match(chatPage, /onOpenWorkspacePath=\{workspaceStageActions\.onOpenWorkspacePath\}/u)
+  assert.match(chatPage, /onOpenWorkspacePath=\{openWorkspacePathInProjectStage\}/u)
 })
 
 test('ordinary workspace file links prefer the workspace stage opener before light editor', () => {
@@ -178,7 +376,9 @@ test('ordinary workspace file links prefer the workspace stage opener before lig
   const surface = readRendererFile('features/chat/surfaces/ChatConversationSurface.tsx')
   const transcript = readRendererFile('components/chat/conversation/layout/ChatTranscript.tsx')
   const bubble = readRendererFile('components/chat/conversation/bubbles/MessageBubble.tsx')
-  const assistant = readRendererFile('components/chat/conversation/bubbles/AssistantMessageBubble.tsx')
+  const assistant = readRendererFile(
+    'components/chat/conversation/bubbles/AssistantMessageBubble.tsx'
+  )
   const viewModel = readRendererFile('hooks/chat/messages/useChatMessageActionViewModel.ts')
 
   assert.match(actions, /onOpenWorkspacePath\?: \(path: string\)/u)
@@ -190,4 +390,30 @@ test('ordinary workspace file links prefer the workspace stage opener before lig
   assert.match(viewModel, /onOpenWorkspacePath\?: \(path: string\)/u)
   assert.match(viewModel, /await onOpenWorkspacePath\(resolvedPath\)/u)
   assert.match(viewModel, /rendererIpc\.workspace\.openPath\(sessionId, resolvedPath/u)
+})
+
+test('project workspace file links activate the matching right workspace stage before light fallback', () => {
+  const chatPage = readRendererFile('pages/ChatPage.tsx')
+  const surface = readRendererFile('features/chat/hooks/useChatPageSurface/index.ts')
+  const chrome = readRendererFile('features/chat/surfaces/ChatWorkspaceStageChrome.tsx')
+  const viewModel = readRendererFile('hooks/chat/messages/useChatMessageActionViewModel.ts')
+  const workspacePathUtils = readRendererFile('utils/workspace/workspacePath.utils.ts')
+
+  assert.match(workspacePathUtils, /findWorkspaceRootForPath/u)
+  assert.match(surface, /projectRoots: WorkspaceRootEntry\[\]/u)
+  assert.match(surface, /setActiveProjectRootPath/u)
+  assert.match(chatPage, /requestedWorkspacePath/u)
+  assert.match(chatPage, /requestedWorkspaceRootPath/u)
+  assert.match(chatPage, /openWorkspacePathInProjectStage/u)
+  assert.match(chatPage, /findWorkspaceRootForPath\(path, workspace\.projectRoots\)/u)
+  assert.match(chatPage, /await workspace\.setActiveProjectRootPath\(projectRoot\.path\)/u)
+  assert.match(chatPage, /activeRequestedWorkspacePath/u)
+  assert.match(chatPage, /return false/u)
+  assert.match(chatPage, /requestedWorkspacePath=\{activeRequestedWorkspacePath\}/u)
+  assert.match(chatPage, /onRequestedWorkspacePathConsumed=\{clearRequestedWorkspacePath\}/u)
+  assert.match(chrome, /requestedWorkspacePath\?: LooseOptional<string>/u)
+  assert.match(chrome, /onRequestedWorkspacePathConsumed\?: \(\) => void/u)
+  assert.match(chrome, /requestedWorkspacePath \?\? resolveChatWorkspaceStageActivePath\(messages\)/u)
+  assert.match(viewModel, /const workspacePathHandled = await onOpenWorkspacePath\(resolvedPath\)/u)
+  assert.match(viewModel, /if \(workspacePathHandled !== false\) return/u)
 })

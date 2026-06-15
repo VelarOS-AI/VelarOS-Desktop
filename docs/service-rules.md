@@ -51,7 +51,7 @@
 | 应用服务编排                                    | `src/main/{chat,config,execution,knowledge,memory,model,devWorkbench,system,tools,workspace}/**` |
 | 通用 agent loop/history/tool policy/team helper | `packages/agent-runtime/src/**`                                                                   |
 | 模型 provider/gateway/resolver                  | `packages/model-runtime/src/**`                                                                   |
-| memory/knowledge domain/storage/tools           | `packages/memory-knowledge/src/**`                                                                |
+| memory/knowledge domain/storage/tools           | `packages/memory/src/**`                                                                |
 | browser runtime                                 | `packages/browser-runtime/src/**`                                                                 |
 | browser/workspace/system/office 工具            | 对应 `packages/*-tools/src/**`                                                                    |
 | 文件、命令、数据库等 main 基础设施              | `src/main/storage/**` 或 feature storage                                                          |

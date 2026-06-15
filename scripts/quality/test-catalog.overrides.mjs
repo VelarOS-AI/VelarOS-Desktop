@@ -49,7 +49,7 @@ export const GROUP_LABELS = {
   eval: '智能体评估',
   '@velaros/browser-tools': '发布包 · 浏览器工具',
   '@velaros/cli': '发布包 · 命令行',
-  '@velaros/memory-knowledge': '发布包 · 记忆知识',
+  '@velaros/memory': '发布包 · 记忆知识',
   '@velaros/office-tools': '发布包 · 办公工具',
   '@velaros/system-tools': '发布包 · 系统工具',
   '@velaros/workspace': '发布包 · 工作区',

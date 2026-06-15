@@ -9,12 +9,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import {
-  FileIcon,
-  GitBranchIcon,
-  MagnifyingGlassIcon,
-  WarningCircleIcon,
-} from '@phosphor-icons/react'
+import { GitBranchIcon, MagnifyingGlassIcon, WarningCircleIcon } from '@phosphor-icons/react'
 
 import type {
   WorkbenchLanguageServiceDiagnostic,
@@ -23,8 +18,14 @@ import type {
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
-import { Title } from '@velaros/ui/primitives/display/Title'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@velaros/ui/primitives/overlays/Dialog'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@velaros/ui/primitives/overlays/Dialog'
 
 import { useLatest, useTimerScope } from '@hooks/generic'
 import { useDismissOnWindowInteract } from '@hooks/ui/useDismissOnWindowInteract'
@@ -39,6 +40,7 @@ import { EditorTabBar } from '@/features/workbench/components/editor/EditorTabBa
 import { WorkbenchChatChangePreviewPanel } from '@/features/workbench/components/editor/WorkbenchChatChangePreviewPanel'
 import { WorkbenchLightFilePanel } from '@/features/workbench/components/editor/WorkbenchLightFilePanel'
 import { GitDiffEditorPanel } from '@/features/workbench/components/git/GitDiffEditorPanel'
+import type { PackageManagerCommand } from '@/features/workbench/models/commands/workbenchPackageScriptCommand'
 import {
   buildWorkbenchDiagnosticProblemId,
   findWorkbenchDiagnosticIndexAtPosition,
@@ -111,6 +113,8 @@ export interface WorkbenchEditorPanelWorkspaceProps {
   onRevealSelectedFile: () => void
   onGoToDefinition: (path: string, line: number, column?: number) => void
   onApplyLanguageServiceFileChanges?: (changes: WorkbenchLanguageServiceFileEdit[]) => void
+  packageManager: PackageManagerCommand
+  onRunPackageScript: (command: string) => void
   onOpenQuickOpen: () => void
   onToggleGitTool: () => void
   onToggleProblems: () => void
@@ -171,6 +175,8 @@ export function EditorPanel({
     onOpenQuickOpen,
     onGoToDefinition,
     onApplyLanguageServiceFileChanges,
+    packageManager,
+    onRunPackageScript,
     onToggleGitTool,
     onToggleProblems,
     onCursorPositionChange,
@@ -201,24 +207,19 @@ export function EditorPanel({
   const timers = useTimerScope('EditorPanel')
   const [goToLineInput, setGoToLineInput] = useState('')
   const [externalConflictDialogOpen, setExternalConflictDialogOpen] = useState(false)
-  const [dismissedExternalConflictKey, setDismissedExternalConflictKey] = useState<Nullable<string>>(
-    null
-  )
-  const [tabContextMenu, setTabContextMenu] = useState<Nullable<{
-    path: string
-    x: number
-    y: number
-  }>>(null)
+  const [dismissedExternalConflictKey, setDismissedExternalConflictKey] =
+    useState<Nullable<string>>(null)
+  const [tabContextMenu, setTabContextMenu] = useState<
+    Nullable<{
+      path: string
+      x: number
+      y: number
+    }>
+  >(null)
   const [cursorPosition, setCursorPosition] = useState({ line: 1, column: 1 })
   const [activeDiagnosticIndex, setActiveDiagnosticIndex] = useState(-1)
   const onActiveProblemIdChangeLatest = useLatest(onActiveProblemIdChange)
   const lastSyncedProblemIdRef = useRef<Nullable<string>>(null)
-  const emptyTitle = showTopBar
-    ? t('workbench.editorEmptyTitle')
-    : t('workbench.embeddedEditorEmptyTitle')
-  const emptyDescription = showTopBar
-    ? t('workbench.editorEmptyDescription')
-    : t('workbench.embeddedEditorEmptyDescription')
 
   const selectedLanguage = selectedFile ? fileLanguage(selectedFile.path) : ''
   const editorLineCount = useMemo(() => getWorkbenchEditorLineCount(editorContent), [editorContent])
@@ -258,10 +259,7 @@ export function EditorPanel({
       if (indexAtCursor < 0) return
 
       const problemId = selectedFilePath
-        ? buildWorkbenchDiagnosticProblemId(
-            selectedFilePath,
-            sortedFileDiagnostics[indexAtCursor]
-          )
+        ? buildWorkbenchDiagnosticProblemId(selectedFilePath, sortedFileDiagnostics[indexAtCursor])
         : null
       applyDiagnosticSelection(indexAtCursor, problemId)
     },
@@ -314,10 +312,7 @@ export function EditorPanel({
         ? buildWorkbenchDiagnosticProblemId(selectedFilePath, diagnostic)
         : null
       applyDiagnosticSelection(nextIndex, problemId)
-      editorRef.current?.moveToLine(
-        diagnostic.range.startLine,
-        diagnostic.range.startColumn
-      )
+      editorRef.current?.moveToLine(diagnostic.range.startLine, diagnostic.range.startColumn)
       onCursorPositionLatest.current?.({
         line: diagnostic.range.startLine,
         column: diagnostic.range.startColumn,
@@ -464,7 +459,8 @@ export function EditorPanel({
       !shouldShowExternalConflictDialog ||
       !selectedExternalConflictKey ||
       selectedExternalConflictKey === dismissedExternalConflictKey
-    ) return
+    )
+      return
 
     setExternalConflictDialogOpen(true)
   }, [dismissedExternalConflictKey, selectedExternalConflictKey, shouldShowExternalConflictDialog])
@@ -705,6 +701,7 @@ export function EditorPanel({
                       disabled={false}
                       projectContextIndex={projectContextIndex}
                       openTabs={openTabs}
+                      packageManager={packageManager}
                       workbenchTheme={workbenchTheme}
                       onChange={onEditorContentChange}
                       onCursorPositionChange={handleCursorPositionChange}
@@ -712,20 +709,13 @@ export function EditorPanel({
                       onOpenGoToLine={openGoToLineBar}
                       onGoToDefinition={onGoToDefinition}
                       onApplyLanguageServiceFileChanges={onApplyLanguageServiceFileChanges}
+                      onRunPackageScript={onRunPackageScript}
                       onSave={onSaveSelectedFile}
                     />
                   </Suspense>
                 ) : (
-                  <div
-                    className={styles.editorEmpty}
-                    data-embedded={showTopBar ? 'false' : 'true'}
-                  >
+                  <div className={styles.editorEmpty} data-embedded={showTopBar ? 'false' : 'true'}>
                     <div className={styles.editorEmptyCard}>
-                      <FileIcon size={28} />
-                      <div className={styles.editorEmptyCopy}>
-                        <Title level={5}>{emptyTitle}</Title>
-                        <Text tone="secondary">{emptyDescription}</Text>
-                      </div>
                       {showTopBar ? (
                         <div className={styles.editorEmptyShortcuts}>
                           <Button variant="ghost" size="sm" onClick={onOpenQuickOpen}>

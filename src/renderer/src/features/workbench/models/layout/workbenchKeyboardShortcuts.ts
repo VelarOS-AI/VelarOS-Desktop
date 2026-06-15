@@ -23,7 +23,6 @@ export type WorkbenchKeyboardShortcutAction =
   | 'save-current'
   | 'toggle-actions'
   | 'toggle-changes'
-  | 'toggle-outline'
   | 'toggle-problems'
 
 export interface WorkbenchKeyboardShortcutDefinition {
@@ -66,7 +65,6 @@ export const WORKBENCH_KEYBOARD_SHORTCUT_DEFINITIONS: WorkbenchKeyboardShortcutD
   { action: 'save-current', defaultShortcut: 'Mod+S' },
   { action: 'save-all', defaultShortcut: 'Mod+Shift+S' },
   { action: 'run-last-command', defaultShortcut: 'Mod+Enter' },
-  { action: 'toggle-outline', defaultShortcut: 'Mod+Shift+O' },
   { action: 'toggle-problems', defaultShortcut: 'Mod+Shift+I' },
   { action: 'toggle-changes', defaultShortcut: 'Mod+Shift+G' },
   { action: 'toggle-actions', defaultShortcut: 'Mod+Shift+A' },

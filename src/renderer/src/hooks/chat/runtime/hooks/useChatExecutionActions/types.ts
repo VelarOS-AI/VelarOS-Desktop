@@ -33,11 +33,11 @@ export interface UseChatExecutionActionsReturn {
     options?: { userActionCardResults?: UserActionCardResult[] }
   ) => Promise<void>
   stopStreaming: () => void
-  rewindToMessage: (messageId: string) => Promise<Nullable<ChatMessage>>
-  travelToCheckpoint: (
-    checkpointId: string,
+  rewindToMessage: (
+    messageId: string,
     options?: { restoreFiles?: boolean }
-  ) => Promise<void>
+  ) => Promise<Nullable<ChatMessage>>
+  travelToCheckpoint: (checkpointId: string, options?: { restoreFiles?: boolean }) => Promise<void>
   travelStepBack: (options?: { restoreFiles?: boolean }) => Promise<void>
   travelStepForward: (options?: { restoreFiles?: boolean }) => Promise<void>
   travelToHead: (options?: { restoreFiles?: boolean }) => Promise<void>

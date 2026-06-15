@@ -27,7 +27,7 @@ import type {
   SkippedPromptSegmentTrace,
   SystemConfig,
 } from '@velaros/core/types'
-import { type KnowledgeContext } from '@velaros/memory-knowledge'
+import { type KnowledgeContext } from '@velaros/memory'
 
 import type { ToolContext } from '../../tools/ToolTypes'
 import type { WorkspaceAgentSignalsCoordinator } from '../../workspace/domain/signals'
@@ -402,7 +402,7 @@ class RunContext {
       'runtime.run-profile',
       'runtime.memory-autonomy',
       'runtime.memory-manual-only',
-      'runtime.memory-knowledge-routing',
+      'runtime.memory-routing',
       'runtime.selected-capability-hints',
       'runtime.office-authoring-guidance',
       'runtime.system-tools',

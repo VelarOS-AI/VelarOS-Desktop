@@ -256,7 +256,7 @@ function useBaseMarkdownComponents({
   externalOpenLabel = 'Open in external browser',
 }: {
   onOpenBrowserLink?: (url: string) => void | Promise<void>
-  onOpenWorkspacePath?: (path: string) => void | Promise<void>
+  onOpenWorkspacePath?: (path: string) => unknown
   externalOpenLabel?: string
 }): StreamdownComponents {
   return useMemo(() => {
@@ -371,7 +371,7 @@ export function useMessageMarkdownComponents(
   sourceText: string,
   tailNode?: LooseOptional<ReactElement>,
   onOpenBrowserLink?: (url: string) => void | Promise<void>,
-  onOpenWorkspacePath?: (path: string) => void | Promise<void>,
+  onOpenWorkspacePath?: (path: string) => unknown,
   externalOpenLabel = 'Open in external browser',
   tailUiSlotRef?: React.RefObject<Nullable<MarkdownTailUiSlot>>
 ): StreamdownComponents {

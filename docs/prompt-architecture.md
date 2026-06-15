@@ -18,7 +18,7 @@ VelarOS 的 system prompt 由 `packages/agent-runtime/src/prompts/**` 和 `packa
 
 ## 工具索引提示
 
-工具名、参数、可见性和可申请能力不写进稳定 prompt。当前 `runtime.tool-capability-map` 是运行态工具执行链路提示：模型通过 `tool_request` 提交压缩后的用户意图、期望能力和目标对象，由工具分配器基于轻量目录维护工具工作集；也可以通过 `tool_find/tool_page/tool_replace` 查询页摘要并换入工具。`replace`/`batch import` 后，目标工具会在下一轮 AI SDK tools 中以完整 schema 真实暴露。主模型路径不暴露 `tool_read`/`tool_reflect`；工具增删改时优先维护工具注册表、类别、描述和 feature 映射，而不是复制到角色 prompt 或 skill。
+工具名、参数、可见性和可申请能力不写进稳定 prompt。当前 `runtime.tool-capability-map` 是运行态工具执行链路提示：模型通过 `tool_map` 查询分类、完整工具名索引、工具页状态和 activation 信息，再通过 `tool_replace` 换入需要的能力或工具。换入后，目标工具会在下一轮 AI SDK tools 中以完整 schema 真实暴露。主模型路径不暴露隐藏读页和反射代理入口；工具增删改时优先维护工具注册表、类别、描述和 feature 映射，而不是复制到角色 prompt 或 skill。
 
 ## Prompt Feature Manifest
 

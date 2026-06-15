@@ -30,7 +30,7 @@ const ContextSemanticSummarizerPath = resolve(
 )
 const EmbeddingsPath = resolve(
   RootDir,
-  'packages/memory-knowledge/src/memory/storage/Embeddings.ts'
+  'packages/memory/src/memory/storage/Embeddings.ts'
 )
 
 test('model runtime helpers use the shared provider runtime availability helper', () => {

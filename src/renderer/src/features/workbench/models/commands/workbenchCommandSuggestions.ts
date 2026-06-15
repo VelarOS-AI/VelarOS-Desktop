@@ -1,9 +1,12 @@
 import type { WorkbenchDirectoryEntry } from '@velaros/core/types'
 
+import {
+  formatWorkbenchPackageScriptName,
+  type PackageManagerCommand,
+} from '@/features/workbench/models/commands/workbenchPackageScriptCommand'
+
 const COMMON_SCRIPT_PRIORITY = ['check', 'typecheck', 'test', 'lint', 'build', 'dev']
 const log = Log.tag('workbench-command-suggestions')
-
-type PackageManagerCommand = 'bun' | 'npm' | 'pnpm' | 'yarn'
 
 export interface WorkbenchCommandSuggestion {
   command: string
@@ -29,14 +32,13 @@ function compareScriptNames(left: string, right: string): number {
   const leftPriority = COMMON_SCRIPT_PRIORITY.indexOf(left)
   const rightPriority = COMMON_SCRIPT_PRIORITY.indexOf(right)
 
-  if (leftPriority !== -1 || rightPriority !== -1) return (leftPriority === -1 ? COMMON_SCRIPT_PRIORITY.length : leftPriority) -
+  if (leftPriority !== -1 || rightPriority !== -1)
+    return (
+      (leftPriority === -1 ? COMMON_SCRIPT_PRIORITY.length : leftPriority) -
       (rightPriority === -1 ? COMMON_SCRIPT_PRIORITY.length : rightPriority)
+    )
 
   return left.localeCompare(right)
-}
-
-function formatScriptName(scriptName: string): string {
-  return /^[\w:-]+$/.test(scriptName) ? scriptName : JSON.stringify(scriptName)
 }
 
 export function buildPackageScriptCommandSuggestions(
@@ -65,7 +67,7 @@ export function buildPackageScriptCommandSuggestions(
     .sort(compareScriptNames)
     .slice(0, limit)
     .map((name) => ({
-      command: `${packageManager} run ${formatScriptName(name)}`,
+      command: `${packageManager} run ${formatWorkbenchPackageScriptName(name)}`,
       label: name,
       source: 'package.json',
     }))

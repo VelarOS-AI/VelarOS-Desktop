@@ -47,7 +47,6 @@ interface WorkbenchCommandPanelProps {
   onActiveTerminalSessionChange: (sessionId: string) => void
   onTerminalInputChange: (sessionId: string, input: string) => void
   onRunTerminalInput: (sessionId: string) => void
-  onStopTerminalSession: (sessionId: string) => void
   onCloseTerminalSession: (sessionId: string) => void
 }
 
@@ -67,7 +66,6 @@ export function WorkbenchCommandPanel({
   onActiveTerminalSessionChange,
   onTerminalInputChange,
   onRunTerminalInput,
-  onStopTerminalSession,
   onCloseTerminalSession,
 }: WorkbenchCommandPanelProps): ReactElement {
   const { t } = useI18n()
@@ -153,7 +151,6 @@ export function WorkbenchCommandPanel({
               onCreateTerminalSession={onCreateTerminalSession}
               onActiveTerminalSessionChange={onActiveTerminalSessionChange}
               onCloseTerminalSession={onCloseTerminalSession}
-              onStopTerminalSession={onStopTerminalSession}
               onToggleCollapsed={onToggleCollapsed}
             />
           ) : (
@@ -179,10 +176,14 @@ export function WorkbenchCommandPanel({
                   variant="ghost"
                   size="icon-sm"
                   title={
-                    isCollapsed ? t('workbench.expandToolWindow') : t('workbench.collapseToolWindow')
+                    isCollapsed
+                      ? t('workbench.expandToolWindow')
+                      : t('workbench.collapseToolWindow')
                   }
                   label={
-                    isCollapsed ? t('workbench.expandToolWindow') : t('workbench.collapseToolWindow')
+                    isCollapsed
+                      ? t('workbench.expandToolWindow')
+                      : t('workbench.collapseToolWindow')
                   }
                   onClick={onToggleCollapsed}
                 >

@@ -1,9 +1,11 @@
+import { useCallback } from 'react'
+
 import {
   getModelProviderIdsByAdapterKind,
   getModelProviderManifest,
 } from '@velaros/core/constants/chat'
 import { isOpenRouterCompatibleProvider } from '@velaros/core/constants/modelCatalog'
-import type { AgentProviderAdapterConfig } from '@velaros/core/types'
+import type { AgentProviderAdapterConfig, ChatProviderId } from '@velaros/core/types'
 
 import type {
   ContextSummarizerModelSettingsCardProps,
@@ -16,6 +18,7 @@ import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { useContextSummarizerModelSettings } from '@hooks/settings/model/useContextSummarizerModelSettings'
 import { useEmbeddingModelSettings } from '@hooks/settings/model/useEmbeddingModelSettings'
 import {
+  buildProviderPresetChatConfigPatch,
   type ProviderValidationState,
   useProviderModelSettings,
 } from '@hooks/settings/model/useProviderModelSettings'
@@ -59,11 +62,7 @@ export function useModelSettings(): UseModelSettingsReturn {
   const { debugFeaturesEnabled } = useRendererPreferences()
   const { modelProvider } = useSystemConfig()
   const { providerRuntimeConfigs, setProviderRuntimeConfig } = modelProvider
-  const {
-    config: cfg,
-    error: chatConfigError,
-    saveState,
-  } = useChatConfig()
+  const { config: cfg, error: chatConfigError, saveState, updateConfig } = useChatConfig()
   const providerSettings = useProviderModelSettings({
     initialProvider: cfg.provider,
     providerRuntimeConfigs,
@@ -80,17 +79,27 @@ export function useModelSettings(): UseModelSettingsReturn {
   const canConfigureTeamModel = isOpenRouterCompatibleProvider(providerSettings.selectedProvider)
   const customAdapterProviderId = getModelProviderIdsByAdapterKind('custom-js').first ?? 'custom'
   const isCustomAdapterProvider = providerManifest.adapterKind === 'custom-js'
-  const canConfigureBaseURL = isCustomAdapterProvider || providerManifest.baseURLConfigurable === true
+  const canConfigureBaseURL =
+    isCustomAdapterProvider || providerManifest.baseURLConfigurable === true
   const customRuntimeConfig = providerRuntimeConfigs.find(
     (item) => item.provider === customAdapterProviderId
   )
-  const customAdapter = (toNullable(customRuntimeConfig?.adapter))
+  const customAdapter = toNullable(customRuntimeConfig?.adapter)
+  const handleProviderChange = useCallback(
+    (provider: ChatProviderId): void => {
+      providerSettings.applyProviderPreset(provider)
+      void updateConfig(buildProviderPresetChatConfigPatch(provider, providerRuntimeConfigs), {
+        persist: 'immediate',
+      })
+    },
+    [providerRuntimeConfigs, providerSettings.applyProviderPreset, updateConfig]
+  )
 
   const providerCardControl: ModelProviderConfigCardControl = {
     provider: {
       value: providerSettings.selectedProvider,
       options: providerSettings.providerOptions,
-      onChange: providerSettings.applyProviderPreset,
+      onChange: handleProviderChange,
     },
     apiKey: {
       value: providerSettings.apiKeyValue,
@@ -108,43 +117,43 @@ export function useModelSettings(): UseModelSettingsReturn {
       visible: canConfigureBaseURL,
       onChange: providerSettings.updateBaseURL,
     },
-    adapter: optionalWhen(isCustomAdapterProvider, ({
-          providerId: customAdapter?.providerId ?? '',
+    adapter: optionalWhen(isCustomAdapterProvider, {
+      providerId: customAdapter?.providerId ?? '',
+      filename: customAdapter?.filename ?? '',
+      onProviderIdChange: (providerId: string) => {
+        const nextAdapter: AgentProviderAdapterConfig = {
+          kind: 'js',
+          providerId,
           filename: customAdapter?.filename ?? '',
-          onProviderIdChange: (providerId: string) => {
-            const nextAdapter: AgentProviderAdapterConfig = {
+          source: customAdapter?.source ?? '',
+        }
+        void setProviderRuntimeConfig(customAdapterProviderId, {
+          enabled: true,
+          adapter: nextAdapter,
+        })
+      },
+      onFileImport: (file: File) => {
+        const reader = new FileReader()
+        reader.onload = (): void => {
+          const source = String(reader.result ?? '')
+          void setProviderRuntimeConfig(customAdapterProviderId, {
+            enabled: true,
+            adapter: {
               kind: 'js',
-              providerId,
-              filename: customAdapter?.filename ?? '',
-              source: customAdapter?.source ?? '',
-            }
-            void setProviderRuntimeConfig(customAdapterProviderId, {
-              enabled: true,
-              adapter: nextAdapter,
-            })
-          },
-          onFileImport: (file: File) => {
-            const reader = new FileReader()
-            reader.onload = (): void => {
-              const source = String(reader.result ?? '')
-              void setProviderRuntimeConfig(customAdapterProviderId, {
-                enabled: true,
-                adapter: {
-                  kind: 'js',
-                  providerId: customAdapter?.providerId ?? '',
-                  filename: file.name,
-                  source,
-                },
-              })
-            }
-            reader.readAsText(file, 'UTF-8')
-          },
-          onDownloadTemplate: () => {
-            downloadTextFile(CustomAdapterTemplateFilename, createCustomAdapterTemplate(), {
-              mimeType: 'text/javascript;charset=utf-8',
-            })
-          },
-        })),
+              providerId: customAdapter?.providerId ?? '',
+              filename: file.name,
+              source,
+            },
+          })
+        }
+        reader.readAsText(file, 'UTF-8')
+      },
+      onDownloadTemplate: () => {
+        downloadTextFile(CustomAdapterTemplateFilename, createCustomAdapterTemplate(), {
+          mimeType: 'text/javascript;charset=utf-8',
+        })
+      },
+    }),
   }
 
   return {

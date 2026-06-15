@@ -30,6 +30,8 @@ export interface MemoryGraphProps {
   onRefresh?: () => void
 }
 
+type GraphStateKind = 'loading' | 'empty'
+
 export function MemoryGraph({
   memories,
   loading = false,
@@ -206,8 +208,7 @@ export function MemoryGraph({
     if (searchQuery.isEmpty) return [] as GraphNode[]
     return nodes
       .filter(
-        (node) =>
-          node.alive && nodeMatchesSearchQuery(node, memoryById.get(node.id), searchQuery)
+        (node) => node.alive && nodeMatchesSearchQuery(node, memoryById.get(node.id), searchQuery)
       )
       .sort(rankSearchNodes)
       .slice(0, 8)
@@ -265,6 +266,18 @@ export function MemoryGraph({
       </div>
     ) : null
 
+  const renderGraphState = (label: string, kind: GraphStateKind): ReactElement => (
+    <div
+      className={`${styles.stateLayer} ${
+        kind === 'loading' ? styles.loadingState : styles.emptyState
+      }`}
+      role={kind === 'loading' ? 'status' : 'note'}
+      aria-live="polite"
+    >
+      <span className={styles.stateText}>{label}</span>
+    </div>
+  )
+
   const renderControls = (): ReactElement => (
     <div className={styles.controls}>
       <div className={`mg-control-panel mg-search-control ${styles.controlPanel}`}>
@@ -288,7 +301,10 @@ export function MemoryGraph({
           ) : null}
         </div>
         <div className={`mg-search-field ${styles.searchField}`}>
-          <MagnifyingGlassIcon size={14} className={cueText ? styles.searchIconActive : undefined} />
+          <MagnifyingGlassIcon
+            size={14}
+            className={cueText ? styles.searchIconActive : undefined}
+          />
           <input
             value={cueText}
             onChange={(event) => onCue(event.target.value)}
@@ -299,7 +315,9 @@ export function MemoryGraph({
         {searchQuery ? (
           <div className={styles.searchResults}>
             {searchResults.isEmpty ? (
-              <div className={styles.searchResultsEmpty}>{t('memoryPage.graphSearchNoResults')}</div>
+              <div className={styles.searchResultsEmpty}>
+                {t('memoryPage.graphSearchNoResults')}
+              </div>
             ) : (
               searchResults.map((node) => (
                 <button
@@ -396,38 +414,35 @@ export function MemoryGraph({
     </div>
   )
 
-  if (loading) return (
+  if (loading)
+    return (
       <div className={styles.root}>
         <MemoryGraphStyles />
         {renderControls()}
         {renderRefreshButton()}
-        <div className={styles.loadingState}>
-          <span>{t('memoryPage.graphLoading')}</span>
-        </div>
+        {renderGraphState(t('memoryPage.graphLoading'), 'loading')}
         {renderChatPanel()}
       </div>
     )
 
-  if (memories.isEmpty) return (
+  if (memories.isEmpty)
+    return (
       <div className={styles.root}>
         <MemoryGraphStyles />
         {renderControls()}
         {renderRefreshButton()}
-        <div className={styles.loadingState}>
-          <span>{t('memoryPage.graphEmpty')}</span>
-        </div>
+        {renderGraphState(t('memoryPage.graphEmpty'), 'empty')}
         {renderChatPanel()}
       </div>
     )
 
-  if (nodes.isEmpty) return (
+  if (nodes.isEmpty)
+    return (
       <div className={styles.root}>
         <MemoryGraphStyles />
         {renderControls()}
         {renderRefreshButton()}
-        <div className={styles.loadingState}>
-          <span>{t('memoryPage.graphInsufficient')}</span>
-        </div>
+        {renderGraphState(t('memoryPage.graphInsufficient'), 'empty')}
         {renderChatPanel()}
       </div>
     )
@@ -442,7 +457,9 @@ export function MemoryGraph({
 
       {selected && selectedMemory ? (
         <div className={`mg-panel mg-detail ${styles.detailPanel}`}>
-          <div className={`${styles.detailHeader} ${memoryActions ? styles.detailHeaderWithMenu : ''}`}>
+          <div
+            className={`${styles.detailHeader} ${memoryActions ? styles.detailHeaderWithMenu : ''}`}
+          >
             <div className={styles.detailHeaderActions}>
               <button
                 type="button"

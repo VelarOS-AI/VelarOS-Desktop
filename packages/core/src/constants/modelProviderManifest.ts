@@ -1,7 +1,7 @@
 import type { ChatProviderId } from '@velaros/core/types'
 
 export const AirJellyGatewayBaseURL = 'https://airjelly-server-production.up.railway.app'
-export const FreeLLMApiDefaultBaseURL = 'http://localhost:3001/v1'
+export const OpenAICompatibleGatewayDefaultBaseURL = 'http://localhost:3001/v1'
 
 export const OpenRouterCompatibleProviderIds = [
   'openrouter',
@@ -200,15 +200,13 @@ const BaseModelProviderOperationalManifests = [
   },
   {
     id: 'freellmapi',
-    label: 'FreeLLMAPI',
-    defaultBaseURL: FreeLLMApiDefaultBaseURL,
+    label: 'OpenAI-compatible Gateway',
+    defaultBaseURL: OpenAICompatibleGatewayDefaultBaseURL,
     description:
-      '调试：连接本机 FreeLLMAPI 聚合网关，使用 dashboard 生成的统一 freellmapi key。',
-    defaultApiKeyEnv: 'FREELLMAPI_API_KEY',
+      '连接任意 OpenAI-compatible 聚合网关或本地服务，默认示例地址兼容本机 FreeLLMAPI。',
+    defaultApiKeyEnv: 'OPENAI_COMPATIBLE_GATEWAY_API_KEY',
     adapterKind: 'openai-compatible',
     validationKind: 'openai-compatible-models',
-    enabledByDefault: false,
-    debugOnly: true,
     baseURLConfigurable: true,
   },
   {

@@ -1,7 +1,10 @@
-import type { SystemWorkspaceGitLineStatsSnapshot, SystemWorkspaceGitSummary } from '@velaros/core/types'
+import type {
+  SystemWorkspaceGitLineStatsSnapshot,
+  SystemWorkspaceGitSummary,
+} from '@velaros/core/types'
 
 function buildPartialTopBarStatus(
-  snapshot: SystemWorkspaceGitLineStatsSnapshot,
+  snapshot: SystemWorkspaceGitLineStatsSnapshot
 ): NonNullable<SystemWorkspaceGitSummary['status']> {
   const changedFiles = snapshot.lineStats.changedFiles
 
@@ -24,7 +27,7 @@ function buildPartialTopBarStatus(
  */
 export function buildWorkbenchGitTopBarSummary(
   fullSummary: Nullable<SystemWorkspaceGitSummary>,
-  lineStatsSnapshot: Nullable<SystemWorkspaceGitLineStatsSnapshot>,
+  lineStatsSnapshot: Nullable<SystemWorkspaceGitLineStatsSnapshot>
 ): Nullable<SystemWorkspaceGitSummary> {
   if (fullSummary?.repository && fullSummary.status) {
     if (!lineStatsSnapshot?.repository) return fullSummary
@@ -42,6 +45,7 @@ export function buildWorkbenchGitTopBarSummary(
   }
 
   if (!lineStatsSnapshot?.repository) return fullSummary
+  if (!lineStatsSnapshot.branch) return null
 
   const status = buildPartialTopBarStatus(lineStatsSnapshot)
   const branch = status.branch
@@ -58,7 +62,15 @@ export function buildWorkbenchGitTopBarSummary(
 
 export function resolveWorkbenchHasGitRepository(
   fullSummary: Nullable<SystemWorkspaceGitSummary>,
-  lineStatsSnapshot: Nullable<SystemWorkspaceGitLineStatsSnapshot>,
+  lineStatsSnapshot: Nullable<SystemWorkspaceGitLineStatsSnapshot>
 ): boolean {
   return !!(fullSummary?.repository || lineStatsSnapshot?.repository)
+}
+
+export function resolveWorkbenchCanShowGitBranchControl(
+  fullSummary: Nullable<SystemWorkspaceGitSummary>,
+  lineStatsSnapshot: Nullable<SystemWorkspaceGitLineStatsSnapshot>
+): boolean {
+  const summary = buildWorkbenchGitTopBarSummary(fullSummary, lineStatsSnapshot)
+  return !!(summary?.repository && summary.status?.branch)
 }
