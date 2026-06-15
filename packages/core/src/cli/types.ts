@@ -6,6 +6,17 @@ export interface VelarosCliRunOptions {
   cwd?: string
 }
 
+export type VelarosCliToolAvailabilityReason =
+  | 'available'
+  | 'host-runtime-required'
+  | 'tool-state-unavailable'
+
+export interface VelarosCliToolAvailability {
+  available: boolean
+  reason: VelarosCliToolAvailabilityReason
+  message?: string
+}
+
 export interface VelarosCliSuccessEnvelope {
   schemaVersion: 1
   kind: string
@@ -63,6 +74,12 @@ export interface VelarosCliToolLike<TContext = unknown> {
 }
 
 export type VelarosCliToolMap<TContext = unknown> = Record<string, VelarosCliToolLike<TContext>>
+
+export type VelarosCliToolAvailabilityResolver<TContext = unknown> = (input: {
+  name: string
+  tool: VelarosCliToolLike<TContext>
+  context: TContext
+}) => VelarosCliToolAvailability | undefined
 
 export interface VelarosCliWorkflowStep {
   id?: string

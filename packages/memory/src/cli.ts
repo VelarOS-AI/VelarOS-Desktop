@@ -38,6 +38,11 @@ export async function runMemoryCli(
       knowledge: createHostRequiredProxy('knowledge') as any,
       system: createHostRequiredProxy('system') as any,
     }),
+    resolveToolAvailability: ({ name }) => ({
+      available: false,
+      reason: 'host-runtime-required',
+      message: `Tool requires host capability: ${name}`,
+    }),
   })
 }
 

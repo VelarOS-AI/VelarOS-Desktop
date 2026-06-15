@@ -49,19 +49,23 @@ function readStringMetadata(metadata: Record<string, unknown> | undefined, key: 
   return trimmedStringOrEmpty(value)
 }
 
-function getActiveWorkspaceRoot(ctx: MemoryToolContext): string {
-  return ctx.system.getOverview().activeWorkspaceRoot?.trim() ?? ''
+async function getActiveWorkspaceRoot(ctx: MemoryToolContext): Promise<string> {
+  const overview = await ctx.system.getOverview()
+  return overview.activeWorkspaceRoot?.trim() ?? ''
 }
 
 function shouldDefaultWorkspaceScopeForKind(kind: MemoryKind): boolean {
   return kind === MemoryKinds.PROJECT || kind === MemoryKinds.TASK || kind === MemoryKinds.SESSION
 }
 
-function resolveSaveMemoryScope(input: SaveMemoryInput, ctx: MemoryToolContext): MemoryScope {
+async function resolveSaveMemoryScope(
+  input: SaveMemoryInput,
+  ctx: MemoryToolContext
+): Promise<MemoryScope> {
   const explicitWorkspaceRoot = input.workspaceRoot?.trim()
   const metadataWorkspaceRoot = readStringMetadata(input.metadata, 'workspaceRoot')
   const defaultWorkspaceRoot = shouldDefaultWorkspaceScopeForKind(input.kind)
-    ? getActiveWorkspaceRoot(ctx)
+    ? await getActiveWorkspaceRoot(ctx)
     : ''
   const workspaceRoot = explicitWorkspaceRoot || metadataWorkspaceRoot || defaultWorkspaceRoot
   const taskKey = input.taskKey?.trim() || readStringMetadata(input.metadata, 'taskKey')
@@ -82,13 +86,13 @@ function shouldDefaultWorkspaceScopeForSearch(kinds: MemoryKind[] | undefined): 
   )
 }
 
-function resolveSearchMemoryScope(
+async function resolveSearchMemoryScope(
   input: Pick<SearchMemoriesInput, 'kinds' | 'workspaceRoot' | 'taskKey'>,
   ctx: MemoryToolContext
-): MemoryScope {
+): Promise<MemoryScope> {
   const explicitWorkspaceRoot = input.workspaceRoot?.trim()
   const defaultWorkspaceRoot = shouldDefaultWorkspaceScopeForSearch(input.kinds)
-    ? getActiveWorkspaceRoot(ctx)
+    ? await getActiveWorkspaceRoot(ctx)
     : ''
   const workspaceRoot = explicitWorkspaceRoot || defaultWorkspaceRoot
   const taskKey = input.taskKey?.trim()

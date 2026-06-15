@@ -139,7 +139,7 @@ export interface KnowledgeApi {
 }
 
 export interface MemorySystemApi {
-  getOverview: () => SystemOverview
+  getOverview: () => Promise<SystemOverview> | SystemOverview
 }
 
 export interface MemoryToolContext {

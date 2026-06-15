@@ -13,6 +13,9 @@ import {
   VelarosCliError,
   type VelarosCliRunOptions,
   type VelarosCliRunResult,
+  type VelarosCliToolAvailability,
+  type VelarosCliToolAvailabilityResolver,
+  type VelarosCliToolLike,
   type VelarosCliToolMap,
   type VelarosCliWorkflowStep,
 } from './types.js'
@@ -22,6 +25,7 @@ export interface RunToolCollectionCliOptions<TContext> extends VelarosCliRunOpti
   binName: string
   tools: VelarosCliToolMap<TContext>
   createContext: (input: { cwd: string }) => Promise<TContext> | TContext
+  resolveToolAvailability?: VelarosCliToolAvailabilityResolver<TContext>
   helpText?: string
 }
 
@@ -116,7 +120,7 @@ async function runParsedToolCollectionCommand<TContext>(input: {
         booleanFlags: new Set(['--json']),
         valueFlags: new Set(['--cwd']),
       })
-      return { result: { tools: Object.entries(input.options.tools).map(([name, tool]) => toolDescriptor(name, tool)) } }
+      return { result: { tools: await listToolDescriptors(input.options, input.cwd) } }
     case 'tools.call':
       return runToolCall(input)
     case 'tools.workflow':
@@ -216,10 +220,17 @@ async function executeTool<TContext>(
   }
 
   const context = await options.createContext({ cwd })
-  if (tool.isAvailable && !tool.isAvailable(context)) {
-    throw new VelarosCliError('HOST_CAPABILITY_REQUIRED', `Tool requires host capability: ${toolName}`, 1, {
-      toolName,
-    })
+  const availability = resolveToolAvailability(options, toolName, tool, context)
+  if (!availability.available) {
+    throw new VelarosCliError(
+      'HOST_CAPABILITY_REQUIRED',
+      availability.message ?? `Tool requires host capability: ${toolName}`,
+      1,
+      {
+        toolName,
+        availabilityReason: availability.reason,
+      }
+    )
   }
 
   const parsed = tool.schema.safeParse(args)
@@ -261,20 +272,60 @@ function validateWorkflowStep(step: unknown, stepIndex: number): VelarosCliWorkf
   }
 }
 
-function toolDescriptor(name: string, tool: { description: string; schema: unknown; permissions?: readonly string[]; capabilities?: unknown; exposure?: unknown }) {
+async function listToolDescriptors<TContext>(
+  options: RunToolCollectionCliOptions<TContext>,
+  cwd: string
+): Promise<unknown[]> {
+  const context = await options.createContext({ cwd })
+  return Object.entries(options.tools).map(([name, tool]) =>
+    toolDescriptor(name, tool, resolveToolAvailability(options, name, tool, context))
+  )
+}
+
+function resolveToolAvailability<TContext>(
+  options: RunToolCollectionCliOptions<TContext>,
+  name: string,
+  tool: VelarosCliToolLike<TContext>,
+  context: TContext
+): VelarosCliToolAvailability {
+  const explicitAvailability = options.resolveToolAvailability?.({ name, tool, context })
+  if (explicitAvailability) return explicitAvailability
+
+  const available = tool.isAvailable ? tool.isAvailable(context) : true
+  return available
+    ? { available: true, reason: 'available' }
+    : {
+        available: false,
+        reason: 'tool-state-unavailable',
+        message: `Tool is not available in the current CLI context: ${name}`,
+      }
+}
+
+function toolDescriptor(
+  name: string,
+  tool: {
+    description: string
+    schema: unknown
+    permissions?: readonly string[]
+    capabilities?: unknown
+    exposure?: unknown
+  },
+  availability: VelarosCliToolAvailability
+) {
   return {
     name,
     description: tool.description,
     permissions: tool.permissions ?? [],
     capabilities: toNullable(tool.capabilities),
     exposure: toNullable(tool.exposure),
+    availability,
     inputSchema: schemaToJson(tool.schema),
   }
 }
 
 function schemaToJson(schema: unknown): unknown {
   try {
-    return z.toJSONSchema(schema as any)
+    return z.toJSONSchema(schema as any, { io: 'input' })
   } catch (error) {
     Log.tag('VelarosCli').debug('Zod schema 转 JSON schema 失败', { error })
     return null

@@ -5,6 +5,7 @@ import { renderParameterDescription as parameterDescription } from '@velaros/cor
 
 import { MemoryReadCapability, MemoryWriteCapability } from '../../Capabilities'
 import { defineMemoryTool } from '../../Types'
+
 import { compactMemory, compactRelatedMemory } from './format'
 import { buildMergedMemoryInput, resolveMemoryMergeDecision } from './merge'
 import type { ArchiveMemoryInput, SaveMemoryInput, SearchMemoriesInput } from './schema'
@@ -112,7 +113,7 @@ const saveMemory = defineMemoryTool<SaveMemoryInput>({
   isConcurrencySafe: () => false,
   execute: async (input, ctx) => {
     ctx.abortSignal.throwIfAborted()
-    const scope = resolveSaveMemoryScope(input, ctx)
+    const scope = await resolveSaveMemoryScope(input, ctx)
     const metadata = applyMemoryScopeMetadata(
       buildSessionMemoryMetadata(input.metadata, ctx.sessionId, ctx.sessionLineage),
       scope
@@ -299,7 +300,7 @@ const searchMemories = defineMemoryTool<SearchMemoriesInput>({
 
     if (mode === 'browse') {
       const kinds = input.kinds ?? optionalWhenLazy(input.kind, () => [input.kind!])
-      const scope = resolveSearchMemoryScope(
+      const scope = await resolveSearchMemoryScope(
         { kinds, workspaceRoot: input.workspaceRoot, taskKey: input.taskKey },
         ctx
       )
@@ -319,7 +320,7 @@ const searchMemories = defineMemoryTool<SearchMemoriesInput>({
     }
 
     if (mode === 'entity') {
-      const scope = resolveSearchMemoryScope(
+      const scope = await resolveSearchMemoryScope(
         { workspaceRoot: input.workspaceRoot, taskKey: input.taskKey },
         ctx
       )
@@ -345,7 +346,7 @@ const searchMemories = defineMemoryTool<SearchMemoriesInput>({
     const { query, kinds, limit, createdAfter, workspaceRoot, taskKey } = input
     // createdAfter 用毫秒时间戳传给 memory 层；非法日期视为未设置过滤。
     const createdAfterMs = optionalWhenLazy(createdAfter, () => new Date(createdAfter as string).getTime())
-    const scope = resolveSearchMemoryScope({ kinds, workspaceRoot, taskKey }, ctx)
+    const scope = await resolveSearchMemoryScope({ kinds, workspaceRoot, taskKey }, ctx)
     const results = await ctx.memory.searchMemories(query!.trim(), {
       kinds,
       limit,

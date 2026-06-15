@@ -21,6 +21,21 @@ test('browser tools cli lists tools', async () => {
   assert.ok(parsed.result.tools.some((tool) => tool.name === 'browser_get_page_state'))
 })
 
+test('browser tools cli lists host availability so agents can avoid unavailable calls', async () => {
+  const { runBrowserToolsCli } = await import(cliPath.href)
+
+  const result = await runBrowserToolsCli(['tools', 'list'])
+
+  assert.equal(result.exitCode, 0)
+  const parsed = JSON.parse(result.text)
+  const pageStateTool = parsed.result.tools.find((tool) => tool.name === 'browser_get_page_state')
+  const contextTool = parsed.result.tools.find((tool) => tool.name === 'get_browser_site_context')
+
+  assert.equal(pageStateTool.availability.available, false)
+  assert.equal(pageStateTool.availability.reason, 'host-runtime-required')
+  assert.equal(contextTool.availability.available, true)
+})
+
 test('browser tools cli reports host capability requirements', async () => {
   const { runBrowserToolsCli } = await import(cliPath.href)
 

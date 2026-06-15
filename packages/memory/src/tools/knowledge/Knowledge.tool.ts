@@ -5,6 +5,7 @@ import { renderParameterDescription as parameterDescription } from '@velaros/cor
 
 import { KnowledgeReadCapability, KnowledgeWriteCapability } from '../../Capabilities'
 import { defineMemoryTool } from '../../Types'
+
 import { knowledgeSourceKindSchema } from './schema'
 import { resolveWorkspaceRoot } from './workspace'
 
@@ -70,7 +71,7 @@ const syncKnowledgeWorkspace = defineMemoryTool<{
   execute: async ({ workspaceRoot, force }, ctx) => {
     ctx.abortSignal.throwIfAborted()
     // 同步前先确定工作区根路径，再把 force 作为增量扫描选项传给服务层。
-    const effectiveWorkspaceRoot = resolveWorkspaceRoot(workspaceRoot, ctx)
+    const effectiveWorkspaceRoot = await resolveWorkspaceRoot(workspaceRoot, ctx)
     const result = await ctx.knowledge.ensureWorkspaceSynced(effectiveWorkspaceRoot, { force })
 
     return {
@@ -174,7 +175,7 @@ const searchKnowledge = defineMemoryTool<{
   ) => {
     ctx.abortSignal.throwIfAborted()
     // 搜索同样绑定工作区，避免跨项目召回污染回答。
-    const effectiveWorkspaceRoot = resolveWorkspaceRoot(workspaceRoot, ctx)
+    const effectiveWorkspaceRoot = await resolveWorkspaceRoot(workspaceRoot, ctx)
     const results = await ctx.knowledge.searchKnowledge(query, {
       workspaceRoot: effectiveWorkspaceRoot,
       sourceKinds,

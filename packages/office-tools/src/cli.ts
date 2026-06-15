@@ -32,6 +32,11 @@ export async function runOfficeToolsCli(
       workspace: createHostRequiredProxy('workspace') as any,
       system: createHostRequiredProxy('system') as any,
     }),
+    resolveToolAvailability: ({ name }) => ({
+      available: false,
+      reason: 'host-runtime-required',
+      message: `Tool requires host capability: ${name}`,
+    }),
   })
 }
 

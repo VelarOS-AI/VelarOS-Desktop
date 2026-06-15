@@ -22,6 +22,19 @@ test('memory cli lists tools', async () => {
   assert.equal(parsed.result.tools.some((tool) => tool.name === 'get_user_profile'), false)
 })
 
+test('memory cli lists host availability so agents can avoid unavailable calls', async () => {
+  const { runMemoryCli } = await import(cliPath.href)
+
+  const result = await runMemoryCli(['tools', 'list'])
+
+  assert.equal(result.exitCode, 0)
+  const parsed = JSON.parse(result.text)
+  const searchTool = parsed.result.tools.find((tool) => tool.name === 'search_memories')
+
+  assert.equal(searchTool.availability.available, false)
+  assert.equal(searchTool.availability.reason, 'host-runtime-required')
+})
+
 test('memory cli reports host capability requirements', async () => {
   const { runMemoryCli } = await import(cliPath.href)
 
@@ -29,6 +42,27 @@ test('memory cli reports host capability requirements', async () => {
 
   assert.equal(result.exitCode, 1)
   assert.equal(JSON.parse(result.text).error.code, 'HOST_CAPABILITY_REQUIRED')
+})
+
+test('memory cli reports save_memory host requirements without secondary stderr noise', () => {
+  const result = spawnSync(
+    process.execPath,
+    [
+      cliPath.pathname,
+      'tools',
+      'call',
+      'save_memory',
+      '--json',
+      '--args-json',
+      '{"kind":"session","title":"audit","content":"audit"}',
+    ],
+    { encoding: 'utf8' }
+  )
+
+  assert.equal(result.status, 1)
+  assert.equal(JSON.parse(result.stderr).error.code, 'HOST_CAPABILITY_REQUIRED')
+  assert.doesNotMatch(result.stderr, /system\.getOverview/)
+  assert.doesNotMatch(result.stderr, /VelarosCliError:/)
 })
 
 test('memory cli returns stable unknown tool errors', async () => {

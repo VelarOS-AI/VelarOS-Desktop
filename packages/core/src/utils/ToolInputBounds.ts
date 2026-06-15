@@ -2,7 +2,10 @@ import { z } from 'zod'
 
 import { isArray, isNumber, isPlainObject, isString } from '../typeGuards'
 
-import { renderParameterDescription as parameterDescription } from './ToolDescription'
+import {
+  isStructuredParameterDescription,
+  renderParameterDescription as parameterDescription,
+} from './ToolDescription'
 
 /**
  * 工具输入边界校验文案。
@@ -156,33 +159,45 @@ function addCustomIssue(refinementContext: z.RefinementCtx, path: string[], mess
 }
 
 /** 必填正整数结果上限，常用于 maxResults。 */
+function normalizeParameterDescription(description: string): string {
+  return isStructuredParameterDescription(description)
+    ? description
+    : parameterDescription({ description })
+}
+
 function requiredResultLimit(max: number, description: string) {
-  return z.number().int().positive().max(max).describe(parameterDescription({ description }))
+  return z.number().int().positive().max(max).describe(normalizeParameterDescription(description))
 }
 
 /** 必填正整数递归深度，适合要求至少进入一层子目录的工具。 */
 function requiredPositiveMaxDepth(max: number, description: string) {
-  return z.number().int().positive().max(max).describe(parameterDescription({ description }))
+  return z.number().int().positive().max(max).describe(normalizeParameterDescription(description))
 }
 
 /** 必填非负递归深度，允许 maxDepth=0 表示只处理当前层。 */
 function requiredNonNegativeMaxDepth(max: number, description: string) {
-  return z.number().int().min(0).max(max).describe(parameterDescription({ description }))
+  return z.number().int().min(0).max(max).describe(normalizeParameterDescription(description))
 }
 
 /** 可选起始行 schema，统一要求正整数。 */
 function optionalReadStartLine(description: string) {
-  return z.number().int().positive().optional().describe(parameterDescription({ description }))
+  return z.number().int().positive().optional().describe(normalizeParameterDescription(description))
 }
 
 /** 可选结束行 schema，统一要求正整数。 */
 function optionalReadEndLine(description: string) {
-  return z.number().int().positive().optional().describe(parameterDescription({ description }))
+  return z.number().int().positive().optional().describe(normalizeParameterDescription(description))
 }
 
 /** 可选字符上限 schema，工具可传入各自的最大值。 */
 function optionalReadMaxChars(max: number, description: string) {
-  return z.number().int().positive().max(max).optional().describe(parameterDescription({ description }))
+  return z
+    .number()
+    .int()
+    .positive()
+    .max(max)
+    .optional()
+    .describe(normalizeParameterDescription(description))
 }
 
 /** 校验读文件输入必须有上界，并且 startLine <= endLine。 */

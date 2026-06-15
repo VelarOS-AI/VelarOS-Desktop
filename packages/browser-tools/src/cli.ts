@@ -30,6 +30,15 @@ export async function runBrowserToolsCli(
       abortSignal: new AbortController().signal,
       browser: createHostRequiredProxy('browser') as any,
     }),
+    resolveToolAvailability: ({ name }) => (
+      name === 'get_browser_site_context'
+        ? { available: true, reason: 'available' }
+        : {
+            available: false,
+            reason: 'host-runtime-required',
+            message: `Tool requires host capability: ${name}`,
+          }
+    ),
   })
 }
 

@@ -28,6 +28,24 @@ test('system tools cli lists tools with a stable envelope', async () => {
   assert.equal(parsed.result.tools.some((tool) => tool.name === 'diagnose_dev_runtime'), false)
 })
 
+test('system tools cli lists model-facing schemas without default-required conflicts or duplicated description prefixes', async () => {
+  const { runSystemToolsCli } = await import(cliPath.href)
+
+  const result = await runSystemToolsCli(['tools', 'list'])
+
+  assert.equal(result.exitCode, 0)
+  const parsed = JSON.parse(result.text)
+  const writeTool = parsed.result.tools.find((tool) => tool.name === 'write')
+  const editTool = parsed.result.tools.find((tool) => tool.name === 'edit')
+  const serializedTools = JSON.stringify(parsed.result.tools)
+
+  assert.ok(writeTool)
+  assert.ok(editTool)
+  assert.deepEqual(writeTool.inputSchema.required, ['path', 'content'])
+  assert.deepEqual(editTool.inputSchema.required, ['path', 'oldText', 'newText'])
+  assert.doesNotMatch(serializedTools, /描述：描述：/)
+})
+
 test('system tools cli calls a local-safe tool', async () => {
   const { runSystemToolsCli } = await import(cliPath.href)
 

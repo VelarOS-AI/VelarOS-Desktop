@@ -21,6 +21,19 @@ test('office tools cli lists tools', async () => {
   assert.ok(parsed.result.tools.some((tool) => tool.name === 'create_word_document'))
 })
 
+test('office tools cli lists host availability so agents can avoid unavailable calls', async () => {
+  const { runOfficeToolsCli } = await import(cliPath.href)
+
+  const result = await runOfficeToolsCli(['tools', 'list'])
+
+  assert.equal(result.exitCode, 0)
+  const parsed = JSON.parse(result.text)
+  const createTool = parsed.result.tools.find((tool) => tool.name === 'create_word_document')
+
+  assert.equal(createTool.availability.available, false)
+  assert.equal(createTool.availability.reason, 'host-runtime-required')
+})
+
 test('office tools cli reports host capability requirements', async () => {
   const { runOfficeToolsCli } = await import(cliPath.href)
 
