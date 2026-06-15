@@ -7,7 +7,7 @@
  *   └─ useChatConversationViewModel     → 会话状态和滚动
  */
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 
 import type { AgentDeveloperContext, AgentSurfaceId, ChatPromptFeatureId } from '@velaros/core/types'
 
@@ -85,6 +85,13 @@ export function useChatPageSessionVmSlice({
     stopStreaming: chat.chatRuntime.stopStreaming,
     validateBeforeSend: chat.preflight.validateBeforeSend,
   })
+  const conversationQueuedMessages = useMemo(
+    () =>
+      composer.preflightDecisionMessages.length
+        ? [...chat.chatRuntime.queuedMessages, ...composer.preflightDecisionMessages]
+        : chat.chatRuntime.queuedMessages,
+    [chat.chatRuntime.queuedMessages, composer.preflightDecisionMessages]
+  )
   const { clearBrowserElementSelections } = composer
   const composerPromptFeatures = composer.control.input.features?.promptFeatures ?? []
   const setComposerPromptFeatures = composer.control.input.features?.onPromptFeaturesChange
@@ -131,7 +138,8 @@ export function useChatPageSessionVmSlice({
     locale: chat.i18n.locale,
     messages: chat.chatRuntime.messages,
     queuedComposerDrafts: composer.queuedDrafts,
-    queuedMessages: chat.chatRuntime.queuedMessages,
+    queuedMessages: conversationQueuedMessages,
+    preflightUserActionCardId: composer.planModePreflightCard?.id ?? null,
     runningLabel: chat.i18n.t('chat.running'),
     runtime: chat.chatRuntime.runtime,
     trace: chat.chatRuntime.trace,

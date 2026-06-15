@@ -6,6 +6,7 @@ import type {
   ChatMessage,
   ContentBlock,
   SerializedImageAttachment,
+  TextBlock,
   ToolCallBlock as ToolCallBlockType,
 } from '@velaros/core/types'
 
@@ -54,8 +55,27 @@ export interface ProcessedActivityDisclosureLabelOptions {
   isRunning?: boolean
 }
 
+export interface ProcessedActivitySummaryBoundaryOptions {
+  allowTrailingActivity?: boolean
+}
+
+export interface ProcessedActivitySummaryBoundarySignalOptions {
+  isStreaming: boolean
+  runMarker?: LooseOptional<Pick<ChatMessageRunMarker, 'status'>>
+}
+
 function isResponseDurationTimestamp(value: LooseOptional<number>): value is number {
   return isFiniteNumber(value) && value >= 0
+}
+
+export function shouldUseProcessedActivitySummaryBoundary({
+  isStreaming,
+  runMarker,
+}: ProcessedActivitySummaryBoundarySignalOptions): boolean {
+  if (isStreaming) return false
+  if (!runMarker) return true
+
+  return runMarker.status !== 'awaiting-confirmation' && runMarker.status !== 'awaiting-input'
 }
 
 export function getAssistantResponseDurationMs(options: {
@@ -143,6 +163,56 @@ function coalesceWorkspaceEditToolBlocks(blocks: ContentBlock[]): ContentBlock[]
   return result
 }
 
+function getTextBlockTone(block: TextBlock): NonNullable<TextBlock['tone']> {
+  return block.tone ?? 'default'
+}
+
+function coalesceTextBlocksAcrossThinking(blocks: ContentBlock[]): ContentBlock[] {
+  const result: ContentBlock[] = []
+
+  for (let index = 0; index < blocks.length; index += 1) {
+    const block = blocks[index]
+    if (!block) continue
+
+    if (block.type !== 'text') {
+      result.push(block)
+      continue
+    }
+
+    let textBlock: TextBlock = block
+    const deferredThinkingBlocks: ContentBlock[] = []
+    let cursor = index + 1
+
+    for (; cursor < blocks.length; cursor += 1) {
+      const nextBlock = blocks[cursor]
+      if (!nextBlock) continue
+
+      if (nextBlock.type === 'thinking') {
+        deferredThinkingBlocks.push(nextBlock)
+        continue
+      }
+
+      if (
+        nextBlock.type === 'text' &&
+        getTextBlockTone(nextBlock) === getTextBlockTone(textBlock)
+      ) {
+        textBlock = {
+          ...textBlock,
+          text: textBlock.text + nextBlock.text,
+        }
+        continue
+      }
+
+      break
+    }
+
+    result.push(textBlock, ...deferredThinkingBlocks)
+    index = cursor - 1
+  }
+
+  return result
+}
+
 export function extractMessageText(message: ChatMessage): string {
   let result = ''
 
@@ -211,7 +281,7 @@ export function getVisibleMessageBlocks(
     if (showToolDetails && !HiddenToolCallNames.has(block.toolName)) visibleBlocks.push(block)
   }
 
-  return coalesceWorkspaceEditToolBlocks(visibleBlocks)
+  return coalesceTextBlocksAcrossThinking(coalesceWorkspaceEditToolBlocks(visibleBlocks))
 }
 
 export function hasVisibleSegmentContent(segment: ToolRenderSegment): boolean {
@@ -355,25 +425,60 @@ export function hasVisibleTextSegment(segments: MessageRenderSegment[]): boolean
   return segments.some(messageSegmentHasStartedText)
 }
 
+function messageSegmentIsThinking(segment: MessageRenderSegment): boolean {
+  return (
+    segment.kind === 'segment' &&
+    segment.segment.kind === 'block' &&
+    segment.segment.block.type === 'thinking' &&
+    !segment.segment.block.text.isBlank
+  )
+}
+
 function messageRenderSegmentHasVisibleContent(segment: MessageRenderSegment): boolean {
   if (segment.kind === 'activity-group') return segment.segments.some(hasVisibleSegmentContent)
 
   return hasVisibleSegmentContent(segment.segment)
 }
 
+function messageRenderSegmentIsTrailingActivity(segment: MessageRenderSegment): boolean {
+  return (
+    (segment.kind === 'activity-group' && !segment.blocks.isEmpty) ||
+    messageSegmentIsThinking(segment)
+  )
+}
+
 export function getProcessedActivitySummaryBoundaryIndex(
-  segments: MessageRenderSegment[]
+  segments: MessageRenderSegment[],
+  options: ProcessedActivitySummaryBoundaryOptions = {}
 ): number {
+  let summaryTextIndex = -1
+
   for (let index = segments.length - 1; index >= 0; index -= 1) {
     const segment = segments[index]
     if (!segment || !messageRenderSegmentHasVisibleContent(segment)) {
       continue
     }
 
-    return messageSegmentHasStartedText(segment) ? index : -1
+    if (messageSegmentHasStartedText(segment)) {
+      summaryTextIndex = index
+      break
+    }
+
+    if (options.allowTrailingActivity && messageRenderSegmentIsTrailingActivity(segment)) {
+      continue
+    }
+
+    return -1
   }
 
-  return -1
+  if (summaryTextIndex < 0) return -1
+
+  for (let index = 0; index <= summaryTextIndex; index += 1) {
+    const segment = segments[index]
+    if (segment && messageSegmentHasStartedText(segment)) return index
+  }
+
+  return summaryTextIndex
 }
 
 export function hasStartedTextAfterSegment(
@@ -392,15 +497,6 @@ export function hasStartedToolActivityAfterSegment(
   index: number
 ): boolean {
   return hasLaterMessageSegment(segments, index, messageSegmentHasStartedToolActivity)
-}
-
-function messageSegmentIsThinking(segment: MessageRenderSegment): boolean {
-  return (
-    segment.kind === 'segment' &&
-    segment.segment.kind === 'block' &&
-    segment.segment.block.type === 'thinking' &&
-    !segment.segment.block.text.isBlank
-  )
 }
 
 export function hasStartedThinkingAfterSegment(

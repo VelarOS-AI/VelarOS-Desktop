@@ -29,6 +29,8 @@ import type {
   ChatLoadExecutionDvdRequest,
   ChatLoadOlderMessagesRequest,
   ChatLoadOlderMessagesResponse,
+  ChatLoadWorkerThreadDetailRequest,
+  ChatLoadWorkerThreadDetailResponse,
   ChatPersistSessionWorkspacePayloadsRequest,
   ChatSaveSessionStateRequest,
   ChatSendRequest,
@@ -214,6 +216,9 @@ export interface RendererIpcMethodTable {
   loadOlderMessages: (
     request: ChatLoadOlderMessagesRequest
   ) => Promise<Result<ChatLoadOlderMessagesResponse>>
+  loadWorkerThreadDetail: (
+    request: ChatLoadWorkerThreadDetailRequest
+  ) => Promise<Result<ChatLoadWorkerThreadDetailResponse>>
   persistChatSessionWorkspacePayloads: (
     request: ChatPersistSessionWorkspacePayloadsRequest
   ) => Promise<Result<void>>
@@ -604,6 +609,7 @@ export interface RendererIpcApi {
     | 'loadStartupSessionState'
     | 'searchSessions'
     | 'loadOlderMessages'
+    | 'loadWorkerThreadDetail'
     | 'persistChatSessionWorkspacePayloads'
     | 'persistChatSessionWorkspacePayloadsSync'
     | 'loadChatSessionWorkspacePayloads'

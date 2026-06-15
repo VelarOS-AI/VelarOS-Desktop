@@ -87,6 +87,7 @@ const SubAgentToolNamesByType: Partial<Record<SubAgentTypeId, readonly string[]>
     'create_latex_pdf',
     'edit_pdf_document',
     'preview_office_document',
+    'convert_document_to_markdown',
   ],
   recipe: [
     'tool_map',

@@ -24,6 +24,10 @@ import { storagePathService } from '../core/PathService'
 
 /** v3 会话状态 manifest 文件名（位于隐藏系统工作区根目录）。 */
 const ChatSessionStateFileName = 'manifest-v3.json'
+/** 子 Agent 执行线程独立文件名（位于隐藏系统工作区根目录）。 */
+const ChatWorkerThreadsFileName = 'worker-threads-v1.json'
+/** 子 Agent 执行线程详情目录名（每个线程一个文件，按需加载）。 */
+const WorkerThreadDetailDirectoryName = 'worker-thread-details'
 /** 记录 renderer 最后 active session 的轻量元数据文件。 */
 const ChatActiveSessionStateFileName = 'active-session-v1.json'
 /** manifest  schema 版本；与 renderer 保存的 ChatSessionStateSaveSnapshot.version 对齐。 */
@@ -99,6 +103,19 @@ interface StoredMessageChunk {
   messages: ChatMessage[]
 }
 
+interface StoredWorkerThreadsFile {
+  version: 1
+  sessionId: string
+  workerThreads: unknown[]
+}
+
+interface StoredWorkerThreadDetailFile {
+  version: 1
+  sessionId: string
+  threadId: string
+  workerThread: Record<string, unknown>
+}
+
 /**
  * {@link loadSessionContextSnapshot} 返回值。
  * 供 {@link ContextRetrievalIndexBuilder} 合并 evidenceLedger。
@@ -112,6 +129,8 @@ interface StoredSessionContextSnapshot {
 interface SessionSavePlan {
   manifest: SessionManifestV3
   timelines: Map<string, ChatMessage[]>
+  workerThreads: Array<Record<string, unknown>>
+  workerThreadSummaries: Array<Record<string, unknown>>
 }
 
 /** renderer 传入的单条 timeline 窗口（支持 partial + messagePaging 合并）。 */
@@ -135,6 +154,7 @@ interface TimelineWindow {
 interface ParsedSessionSaveInput {
   session: Record<string, any>
   timelines: Nullable<TimelineSaveInput[]>
+  workerThreads: Array<Record<string, unknown>>
 }
 
 interface EvidenceLedgerCandidate {
@@ -210,14 +230,32 @@ class ChatStateStore {
       existing: manifest,
       session: parsed.session,
       timelineInputs,
+      workerThreads: parsed.workerThreads,
     })
 
-    if (this.manifestContentFingerprint(manifest) === this.manifestContentFingerprint(next.manifest)) return
+    const workerThreadsPath = this.getWorkerThreadsPathInDir(dir)
+    const workerThreadSummariesChanged =
+      this.hashJson(await this.loadWorkerThreadSummariesFromPath(workerThreadsPath)) !==
+      this.hashJson(next.workerThreadSummaries)
+    const workerThreadDetailsChanged =
+      this.hashJson(await this.loadWorkerThreadDetailsFromDir(dir)) !==
+      this.hashJson(next.workerThreads)
+    const manifestChanged =
+      this.manifestContentFingerprint(manifest) !== this.manifestContentFingerprint(next.manifest)
+    if (!manifestChanged && !workerThreadSummariesChanged && !workerThreadDetailsChanged) return
 
     await mkdir(this.getMessageChunkDir(dir), { recursive: true })
-    await this.writeChangedChunks(dir, next, manifest)
-    await this.deleteUnreferencedTimelines(dir, next.manifest.timelines)
-    await writeJsonFileAtomically(manifestPath, next.manifest)
+    if (manifestChanged) {
+      await this.writeChangedChunks(dir, next, manifest)
+      await this.deleteUnreferencedTimelines(dir, next.manifest.timelines)
+      await writeJsonFileAtomically(manifestPath, next.manifest)
+    }
+    if (workerThreadSummariesChanged) {
+      await this.writeWorkerThreadsFile(workerThreadsPath, sessionId, next.workerThreadSummaries)
+    }
+    if (workerThreadDetailsChanged) {
+      await this.writeWorkerThreadDetailFiles(dir, sessionId, next.workerThreads)
+    }
   }
 
   private async runSerializedSessionWrite<T>(
@@ -268,13 +306,31 @@ class ChatStateStore {
       existing: manifest,
       session: parsed.session,
       timelineInputs,
+      workerThreads: parsed.workerThreads,
     })
 
-    if (this.manifestContentFingerprint(manifest) === this.manifestContentFingerprint(next.manifest)) return
+    const workerThreadsPath = this.getWorkerThreadsPathInDir(dir)
+    const workerThreadSummariesChanged =
+      this.hashJson(this.loadWorkerThreadSummariesFromPathSync(workerThreadsPath)) !==
+      this.hashJson(next.workerThreadSummaries)
+    const workerThreadDetailsChanged =
+      this.hashJson(this.loadWorkerThreadDetailsFromDirSync(dir)) !==
+      this.hashJson(next.workerThreads)
+    const manifestChanged =
+      this.manifestContentFingerprint(manifest) !== this.manifestContentFingerprint(next.manifest)
+    if (!manifestChanged && !workerThreadSummariesChanged && !workerThreadDetailsChanged) return
 
-    this.writeChangedChunksSync(dir, next, manifest)
-    this.deleteUnreferencedTimelinesSync(dir, next.manifest.timelines)
-    writeJsonFileAtomicallySync(manifestPath, next.manifest)
+    if (manifestChanged) {
+      this.writeChangedChunksSync(dir, next, manifest)
+      this.deleteUnreferencedTimelinesSync(dir, next.manifest.timelines)
+      writeJsonFileAtomicallySync(manifestPath, next.manifest)
+    }
+    if (workerThreadSummariesChanged) {
+      this.writeWorkerThreadsFileSync(workerThreadsPath, sessionId, next.workerThreadSummaries)
+    }
+    if (workerThreadDetailsChanged) {
+      this.writeWorkerThreadDetailFilesSync(dir, sessionId, next.workerThreads)
+    }
   }
 
   /**
@@ -293,7 +349,10 @@ class ChatStateStore {
         if (!manifest) return
 
         try {
-          const session = await this.rehydrateSessionForRenderer(manifest)
+          const session = await this.rehydrateSessionForRenderer(
+            manifest,
+            join(sessionsBaseDir, dirName)
+          )
           results.push({
             sessionId: manifest.sessionId,
             data: JSON.stringify(session),
@@ -332,7 +391,10 @@ class ChatStateStore {
 
     for (const { dirName, manifest } of startupManifests) {
       try {
-        const session = await this.rehydrateStartupSessionForRenderer(manifest)
+        const session = await this.rehydrateStartupSessionForRenderer(
+          manifest,
+          join(sessionsBaseDir, dirName)
+        )
         return {
           activeEntry: {
             sessionId: manifest.sessionId,
@@ -386,6 +448,32 @@ class ChatStateStore {
       loadedFromIndex,
       hasMore: loadedFromIndex > 0,
     }
+  }
+
+  /** 按需加载单个子 Agent 执行线程详情；复盘首屏只恢复摘要，点击卡片后调用。 */
+  public async loadWorkerThreadDetail(
+    sessionId: string,
+    threadId: string
+  ): Promise<Nullable<Record<string, unknown>>> {
+    const normalizedThreadId = threadId.trim()
+    if (normalizedThreadId.isBlank) return null
+
+    const dir = storagePathService.getSessionWorkspaceDir(sessionId)
+    const detail = await this.loadWorkerThreadDetailFromPath(
+      this.getWorkerThreadDetailPath(dir, normalizedThreadId)
+    )
+    if (detail) return detail
+
+    const summary = (await this.loadWorkerThreadSummariesFromPath(
+      this.getWorkerThreadsPathInDir(dir)
+    )).find((thread) => readStringScalar(thread.threadId) === normalizedThreadId)
+    if (summary) return summary
+
+    const manifest = await this.loadManifest(sessionId)
+    return toNullable(
+      this.createWorkerThreadSummaries(this.normalizeWorkerThreads(manifest?.session.workerThreads))
+        .find((thread) => readStringScalar(thread.threadId) === normalizedThreadId)
+    )
   }
 
   /** 加载活跃 timeline 的全部消息（索引构建、payload retrieve 用）。 */
@@ -448,6 +536,7 @@ class ChatStateStore {
         return {
           session: this.withSessionId(session as Record<string, any>, sessionId),
           timelines: null,
+          workerThreads: this.normalizeWorkerThreads((session as Record<string, any>).workerThreads),
         }
       } catch (error) {
         Log.tag('ChatStateStore').error('failed to parse session state for save', { error, sessionId })
@@ -462,6 +551,7 @@ class ChatStateStore {
       timelines: isArray(input.timelines)
         ? input.timelines.flatMap((timeline) => this.normalizeTimelineSaveInput(timeline))
         : [],
+      workerThreads: this.normalizeWorkerThreads(input.workerThreads),
     }
   }
 
@@ -494,6 +584,7 @@ class ChatStateStore {
     existing: Nullable<SessionManifestV3>
     session: Record<string, any>
     timelineInputs: TimelineSaveInput[]
+    workerThreads: Array<Record<string, unknown>>
   }): Promise<SessionSavePlan> {
     const existingTimelines = args.existing
       ? await this.loadTimelineMessagesForPartialInputs(args.existing, args.timelineInputs)
@@ -506,6 +597,8 @@ class ChatStateStore {
     return {
       manifest: this.buildManifest(args.session, timelines),
       timelines,
+      workerThreads: args.workerThreads,
+      workerThreadSummaries: this.createWorkerThreadSummaries(args.workerThreads),
     }
   }
 
@@ -514,6 +607,7 @@ class ChatStateStore {
     existing: Nullable<SessionManifestV3>
     session: Record<string, any>
     timelineInputs: TimelineSaveInput[]
+    workerThreads: Array<Record<string, unknown>>
   }): SessionSavePlan {
     const existingTimelines = args.existing
       ? this.loadTimelineMessagesForPartialInputsSync(args.existing, args.timelineInputs)
@@ -526,6 +620,8 @@ class ChatStateStore {
     return {
       manifest: this.buildManifest(args.session, timelines),
       timelines,
+      workerThreads: args.workerThreads,
+      workerThreadSummaries: this.createWorkerThreadSummaries(args.workerThreads),
     }
   }
 
@@ -730,7 +826,6 @@ class ChatStateStore {
       messages: [],
       messagePaging: null,
       executionGraph: null,
-      workerThreads: [],
     }
   }
 
@@ -785,6 +880,274 @@ class ChatStateStore {
   /** 过滤掉非对象的 message 条目，保留 ChatMessage 形状。 */
   private normalizeMessages(value: unknown): ChatMessage[] {
     return isArray(value) ? (value.filter((item) => !!item && isObject(item)) as ChatMessage[]) : []
+  }
+
+  /** 过滤掉无 threadId 的子 Agent 线程，并保留原始详情形状。 */
+  private normalizeWorkerThreads(value: unknown): Array<Record<string, unknown>> {
+    if (!isArray(value)) return []
+
+    return value.flatMap((item) => {
+      const record = asRecord(item)
+      const threadId = readStringScalar(record?.threadId)
+      if (!record || !threadId) return []
+
+      return [{ ...record, threadId }]
+    })
+  }
+
+  /** 摘要文件只保存卡片需要的信息，完整 messages 留到详情文件按需读取。 */
+  private createWorkerThreadSummaries(
+    workerThreads: Array<Record<string, unknown>>
+  ): Array<Record<string, unknown>> {
+    return workerThreads.map((thread) => {
+      const { messages: _messages, ...summary } = thread
+      return {
+        ...summary,
+        messages: [],
+      }
+    })
+  }
+
+  private async loadWorkerThreadSummariesFromPath(
+    path: string
+  ): Promise<Array<Record<string, unknown>>> {
+    const raw = await readFile(path, 'utf-8').catch(() => null)
+    if (!raw) return []
+
+    try {
+      const parsed = asRecord(JSON.parse(raw))
+      if (!parsed || parsed.version !== 1) return []
+      return this.normalizeWorkerThreads(parsed.workerThreads)
+    } catch (error) {
+      Log.tag('ChatStateStore').warn('failed to parse worker thread summaries', { path, error })
+      return []
+    }
+  }
+
+  private loadWorkerThreadSummariesFromPathSync(path: string): Array<Record<string, unknown>> {
+    if (!existsSync(path)) return []
+
+    try {
+      const parsed = asRecord(JSON.parse(readFileSync(path, 'utf-8')))
+      if (!parsed || parsed.version !== 1) return []
+      return this.normalizeWorkerThreads(parsed.workerThreads)
+    } catch (error) {
+      Log.tag('ChatStateStore').warn('failed to parse worker thread summaries', { path, error })
+      return []
+    }
+  }
+
+  private async loadWorkerThreadDetailFromPath(
+    path: string
+  ): Promise<Nullable<Record<string, unknown>>> {
+    const raw = await readFile(path, 'utf-8').catch(() => null)
+    if (!raw) return null
+    return this.normalizeWorkerThreadDetailFile(raw, path)
+  }
+
+  private loadWorkerThreadDetailFromPathSync(path: string): Nullable<Record<string, unknown>> {
+    if (!existsSync(path)) return null
+    return this.normalizeWorkerThreadDetailFile(readFileSync(path, 'utf-8'), path)
+  }
+
+  private normalizeWorkerThreadDetailFile(
+    raw: string,
+    path: string
+  ): Nullable<Record<string, unknown>> {
+    try {
+      const parsed = asRecord(JSON.parse(raw))
+      if (!parsed || parsed.version !== 1) return null
+      return toNullable(this.normalizeWorkerThreads([parsed.workerThread])[0])
+    } catch (error) {
+      Log.tag('ChatStateStore').warn('failed to parse worker thread detail', { path, error })
+      return null
+    }
+  }
+
+  private async loadWorkerThreadDetailsFromDir(
+    sessionDir: string
+  ): Promise<Array<Record<string, unknown>>> {
+    const summaries = await this.loadWorkerThreadSummariesFromPath(
+      this.getWorkerThreadsPathInDir(sessionDir)
+    )
+    const detailDir = this.getWorkerThreadDetailsDir(sessionDir)
+    const names = await readdir(detailDir).catch(() => [])
+    const details = await Promise.all(
+      names
+        .filter((name) => name.endsWith('.json'))
+        .sort()
+        .map((name) => this.loadWorkerThreadDetailFromPath(join(detailDir, name)))
+    )
+    return this.mergeWorkerThreadSummariesWithDetails(
+      summaries,
+      details.filter((thread): thread is Record<string, unknown> => !!thread)
+    )
+  }
+
+  private loadWorkerThreadDetailsFromDirSync(sessionDir: string): Array<Record<string, unknown>> {
+    const summaries = this.loadWorkerThreadSummariesFromPathSync(
+      this.getWorkerThreadsPathInDir(sessionDir)
+    )
+    const detailDir = this.getWorkerThreadDetailsDir(sessionDir)
+    if (!existsSync(detailDir)) return summaries
+
+    const details = readdirSync(detailDir)
+      .filter((name) => name.endsWith('.json'))
+      .sort()
+      .map((name) => this.loadWorkerThreadDetailFromPathSync(join(detailDir, name)))
+      .filter((thread): thread is Record<string, unknown> => !!thread)
+
+    return this.mergeWorkerThreadSummariesWithDetails(summaries, details)
+  }
+
+  private mergeWorkerThreadSummariesWithDetails(
+    summaries: Array<Record<string, unknown>>,
+    details: Array<Record<string, unknown>>
+  ): Array<Record<string, unknown>> {
+    const detailsById = new Map(
+      details.flatMap((detail) => {
+        const threadId = readStringScalar(detail.threadId)
+        return threadId ? [[threadId, detail] as const] : []
+      })
+    )
+    if (summaries.isEmpty) return details
+
+    const ordered = summaries.map((summary) => {
+      const threadId = readStringScalar(summary.threadId)
+      return (threadId ? detailsById.get(threadId) : null) ?? summary
+    })
+    const summaryIds = new Set(
+      summaries.flatMap((summary) => {
+        const threadId = readStringScalar(summary.threadId)
+        return threadId ? [threadId] : []
+      })
+    )
+    const extras = details.filter((detail) => {
+      const threadId = readStringScalar(detail.threadId)
+      return !!threadId && !summaryIds.has(threadId)
+    })
+
+    return [...ordered, ...extras]
+  }
+
+  private async writeWorkerThreadsFile(
+    path: string,
+    sessionId: string,
+    workerThreads: Array<Record<string, unknown>>
+  ): Promise<void> {
+    await writeJsonFileAtomically(
+      path,
+      {
+        version: 1,
+        sessionId,
+        workerThreads,
+      } satisfies StoredWorkerThreadsFile,
+      { trailingNewline: true }
+    )
+  }
+
+  private writeWorkerThreadsFileSync(
+    path: string,
+    sessionId: string,
+    workerThreads: Array<Record<string, unknown>>
+  ): void {
+    writeJsonFileAtomicallySync(
+      path,
+      {
+        version: 1,
+        sessionId,
+        workerThreads,
+      } satisfies StoredWorkerThreadsFile,
+      { trailingNewline: true }
+    )
+  }
+
+  private async writeWorkerThreadDetailFiles(
+    sessionDir: string,
+    sessionId: string,
+    workerThreads: Array<Record<string, unknown>>
+  ): Promise<void> {
+    const detailDir = this.getWorkerThreadDetailsDir(sessionDir)
+    if (workerThreads.isEmpty) {
+      await rm(detailDir, { recursive: true, force: true })
+      return
+    }
+
+    const referenced = new Set<string>()
+    await Promise.all(
+      workerThreads.map(async (thread) => {
+        const threadId = readStringScalar(thread.threadId)
+        if (!threadId) return
+
+        referenced.add(this.workerThreadDetailFileName(threadId))
+        await writeJsonFileAtomically(
+          this.getWorkerThreadDetailPath(sessionDir, threadId),
+          {
+            version: 1,
+            sessionId,
+            threadId,
+            workerThread: thread,
+          } satisfies StoredWorkerThreadDetailFile,
+          { trailingNewline: true }
+        )
+      })
+    )
+    await this.deleteUnreferencedWorkerThreadDetailFiles(detailDir, referenced)
+  }
+
+  private writeWorkerThreadDetailFilesSync(
+    sessionDir: string,
+    sessionId: string,
+    workerThreads: Array<Record<string, unknown>>
+  ): void {
+    const detailDir = this.getWorkerThreadDetailsDir(sessionDir)
+    if (workerThreads.isEmpty) {
+      rmSync(detailDir, { recursive: true, force: true })
+      return
+    }
+
+    const referenced = new Set<string>()
+    for (const thread of workerThreads) {
+      const threadId = readStringScalar(thread.threadId)
+      if (!threadId) continue
+
+      referenced.add(this.workerThreadDetailFileName(threadId))
+      writeJsonFileAtomicallySync(
+        this.getWorkerThreadDetailPath(sessionDir, threadId),
+        {
+          version: 1,
+          sessionId,
+          threadId,
+          workerThread: thread,
+        } satisfies StoredWorkerThreadDetailFile,
+        { trailingNewline: true }
+      )
+    }
+    this.deleteUnreferencedWorkerThreadDetailFilesSync(detailDir, referenced)
+  }
+
+  private async deleteUnreferencedWorkerThreadDetailFiles(
+    detailDir: string,
+    referenced: Set<string>
+  ): Promise<void> {
+    const names = await readdir(detailDir).catch(() => [])
+    await Promise.all(
+      names
+        .filter((name) => name.endsWith('.json') && !referenced.has(name))
+        .map((name) => rm(join(detailDir, name), { force: true }))
+    )
+  }
+
+  private deleteUnreferencedWorkerThreadDetailFilesSync(
+    detailDir: string,
+    referenced: Set<string>
+  ): void {
+    if (!existsSync(detailDir)) return
+    for (const name of readdirSync(detailDir)) {
+      if (name.endsWith('.json') && !referenced.has(name)) {
+        rmSync(join(detailDir, name), { force: true })
+      }
+    }
   }
 
   /** 增量写 chunk：内容 hash 与旧 manifest 相同则 skip；写完清理 orphan chunk 文件。 */
@@ -953,32 +1316,56 @@ class ChatStateStore {
   }
 
   /** 将 manifest 还原为首屏可用的 StoredChatSession 形状，只附加当前 active timeline 窗口。 */
-  private async rehydrateStartupSessionForRenderer(manifest: SessionManifestV3): Promise<Record<string, any>> {
+  private async rehydrateStartupSessionForRenderer(
+    manifest: SessionManifestV3,
+    sessionDir = storagePathService.getSessionWorkspaceDir(manifest.sessionId)
+  ): Promise<Record<string, any>> {
     const activeWindow = await this.loadLatestTimelineWindow(
       manifest,
       this.resolveTimelineRef(manifest)
     )
+    const workerThreads = await this.loadWorkerThreadSummariesForManifest(manifest, sessionDir)
     return {
       ...manifest.session,
       id: manifest.sessionId,
       messages: activeWindow.messages,
       messagePaging: activeWindow.messagePaging,
+      workerThreads,
     }
   }
 
   /** 将 manifest 还原为 renderer 可用的 StoredChatSession 形状（含活跃 timeline 窗口）。 */
-  private async rehydrateSessionForRenderer(manifest: SessionManifestV3): Promise<Record<string, any>> {
+  private async rehydrateSessionForRenderer(
+    manifest: SessionManifestV3,
+    sessionDir = storagePathService.getSessionWorkspaceDir(manifest.sessionId)
+  ): Promise<Record<string, any>> {
     const activeWindow = await this.loadLatestTimelineWindow(
       manifest,
       this.resolveTimelineRef(manifest)
     )
     const session = await this.rehydrateNestedTimelineWindows(manifest, manifest.session)
+    const workerThreads = await this.loadWorkerThreadSummariesForManifest(manifest, sessionDir)
     return {
       ...session,
       id: manifest.sessionId,
       messages: activeWindow.messages,
       messagePaging: activeWindow.messagePaging,
+      workerThreads,
     }
+  }
+
+  private async loadWorkerThreadSummariesForManifest(
+    manifest: SessionManifestV3,
+    sessionDir: string
+  ): Promise<Array<Record<string, unknown>>> {
+    const summaries = await this.loadWorkerThreadSummariesFromPath(
+      this.getWorkerThreadsPathInDir(sessionDir)
+    )
+    if (!summaries.isEmpty) return summaries
+
+    return this.createWorkerThreadSummaries(
+      this.normalizeWorkerThreads(manifest.session.workerThreads)
+    )
   }
 
   /** 为 session.branches 与各 headSnapshot 附加对应 timeline 窗口。 */
@@ -1376,6 +1763,22 @@ class ChatStateStore {
     return join(sessionDir, ChatSessionStateFileName)
   }
 
+  private getWorkerThreadsPathInDir(sessionDir: string): string {
+    return join(sessionDir, ChatWorkerThreadsFileName)
+  }
+
+  private getWorkerThreadDetailsDir(sessionDir: string): string {
+    return join(sessionDir, WorkerThreadDetailDirectoryName)
+  }
+
+  private workerThreadDetailFileName(threadId: string): string {
+    return `${this.hashJson(threadId)}.json`
+  }
+
+  private getWorkerThreadDetailPath(sessionDir: string, threadId: string): string {
+    return join(this.getWorkerThreadDetailsDir(sessionDir), this.workerThreadDetailFileName(threadId))
+  }
+
   /** 隐藏系统工作区下 messages/ chunk 根目录。 */
   private getMessageChunkDir(sessionDir: string): string {
     return join(sessionDir, MessageChunkDirectoryName)
@@ -1464,6 +1867,8 @@ class ChatStateStore {
 export {
   ChatSessionStateFileName,
   ChatStateStore,
+  ChatWorkerThreadsFileName,
   MessageChunkDirectoryName,
   MessageChunkSize,
+  WorkerThreadDetailDirectoryName,
 }

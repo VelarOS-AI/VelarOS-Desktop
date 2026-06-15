@@ -29,6 +29,7 @@ import type {
   ChatLoadExecutionDvdRequest,
   ChatLoadOlderMessagesRequest,
   ChatLoadSessionWorkspacePayloadRequest,
+  ChatLoadWorkerThreadDetailRequest,
   ChatPersistSessionWorkspacePayloadsRequest,
   ChatSaveSessionStateRequest,
   ChatSendRequest,
@@ -192,6 +193,12 @@ class ChatIpc extends IpcEndpoint {
       IpcChannel.Chat_LoadOlderMessages,
       (_event, payload: ChatLoadOlderMessagesRequest) =>
         this.chatService.handleLoadOlderMessages(payload)
+    )
+
+    this.handleResult(
+      IpcChannel.Chat_LoadWorkerThreadDetail,
+      (_event, payload: ChatLoadWorkerThreadDetailRequest) =>
+        this.chatService.handleLoadWorkerThreadDetail(payload)
     )
 
     this.handleResult(

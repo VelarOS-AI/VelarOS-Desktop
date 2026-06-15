@@ -48,6 +48,11 @@ test('file presentation gives Word documents a blue accent', () => {
   )
 })
 
+test('file presentation gives plain and generic files a blue accent instead of muted gray', () => {
+  assert.equal(getFilePresentationColor({ fileName: 'hello.txt' }), '#2563eb')
+  assert.equal(getFilePresentationColor({ fileName: 'unknown-file' }), '#2563eb')
+})
+
 test('file presentation gives TypeScript and JSON distinct accents', () => {
   assert.equal(getFilePresentationColor({ fileName: 'app.ts' }), '#3178c6')
   assert.equal(getFilePresentationColor({ fileName: 'package.json' }), '#cbaf31')

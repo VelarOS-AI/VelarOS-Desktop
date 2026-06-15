@@ -1,5 +1,7 @@
 import type { ModelMessage } from 'ai'
 
+import { isContextOSGeneratedAssistantMessage } from './contextOSMessage'
+
 const InternalFollowUpPrefix = '[VelarOS internal follow-up]\n'
 const InternalFollowUpTagName = 'sys_note'
 
@@ -44,7 +46,7 @@ function mapInternalFollowUpsForProvider(history: ModelMessage[]): {
 } {
   let changedMessages = 0
   const providerHistory = history.map((message) => {
-    if (!isInternalFollowUpMessage(message)) return message
+    if (!isInternalFollowUpMessage(message) && !isContextOSGeneratedAssistantMessage(message)) return message
 
     changedMessages += 1
     return {

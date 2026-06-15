@@ -53,7 +53,7 @@ interface AgentTurnHelperInspection {
 }
 
 function createInspector(): AgentTurnHelperInspection {
-  return new TurnRunner({} as any) as any
+  return new TurnRunner({ get: () => null, getDescriptor: () => null } as any) as any
 }
 
 async function* createEmptyStream(): AsyncIterable<unknown> {}
@@ -150,6 +150,23 @@ async function* createRawAndSdkTextStream(): AsyncIterable<unknown> {
   yield {
     type: 'text-delta',
     text: 'Hello',
+  }
+}
+
+async function* createTextToolTextStream(): AsyncIterable<unknown> {
+  yield {
+    type: 'text-delta',
+    text: '缺少 maxChars 参数，',
+  }
+  yield {
+    type: 'tool-call',
+    toolCallId: 'read-1',
+    toolName: 'read',
+    input: { path: '/tmp/tool_map.txt', maxChars: 2000 },
+  }
+  yield {
+    type: 'text-delta',
+    text: ' payload:',
   }
 }
 
@@ -536,6 +553,61 @@ test('TurnRunner does not duplicate raw text that the SDK already emitted', asyn
 
   assert.deepEqual(content, [{ type: 'text', text: 'Hello' }])
   assert.deepEqual(textDeltas, ['Hello'])
+})
+
+test('TurnRunner delays tool execution until same-step trailing text has streamed', async () => {
+  const inspector = createInspector()
+  const emitted: string[] = []
+  const enqueued: string[] = []
+
+  const content = await inspector.consumeAssistantStream(
+    createTextToolTextStream(),
+    {
+      turn: 1,
+      hasToolUse: false,
+      accumulatedText: '',
+      hasVisibleOutput: false,
+    },
+    {
+      abortSignal: new AbortController().signal,
+      model: 'test-model',
+      executor: {
+        enqueue: (toolCallId: string) => {
+          enqueued.push(toolCallId)
+          emitted.push(`enqueue:${toolCallId}`)
+        },
+      },
+      events: {
+        emitTextDelta: (text: string) => {
+          emitted.push(`text:${text}`)
+        },
+        emitRuntime: (event: { kind?: string }) => {
+          emitted.push(`runtime:${event.kind}`)
+        },
+        emitToolStart: (payload: { toolCallId: string }) => {
+          emitted.push(`tool:${payload.toolCallId}`)
+        },
+      },
+    }
+  )
+
+  assert.deepEqual(emitted, [
+    'text:缺少 maxChars 参数，',
+    'text: payload:',
+    'runtime:phase',
+    'tool:read-1',
+    'enqueue:read-1',
+  ])
+  assert.deepEqual(enqueued, ['read-1'])
+  assert.deepEqual(content, [
+    { type: 'text', text: '缺少 maxChars 参数， payload:' },
+    {
+      type: 'tool-call',
+      toolCallId: 'read-1',
+      toolName: 'read',
+      input: { path: '/tmp/tool_map.txt', maxChars: 2000 },
+    },
+  ])
 })
 
 test('TurnRunner rejects non-displayable provider streams in the current locale', async () => {

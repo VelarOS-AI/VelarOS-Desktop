@@ -363,12 +363,13 @@
   border-radius: var(--ui-radius-chip);
   padding-inline: var(--ui-space-control-x-sm);
   padding-block: 6px;
-  background: var(--background-muted);
-  border: 1px solid var(--secondary);
+  background: color-mix(in srgb, var(--status-blue) 12%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--status-blue) 28%, transparent);
 }
 
 .fileChipIcon {
   @apply shrink-0;
+  color: var(--status-blue);
 }
 
 .fileChipMeta {

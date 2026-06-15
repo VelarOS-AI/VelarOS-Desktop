@@ -44,6 +44,7 @@ interface UseChatConversationViewModelOptions {
   messages: ChatMessage[]
   queuedComposerDrafts: QueuedComposerDraftSummary[]
   queuedMessages: ChatMessage[]
+  preflightUserActionCardId?: LooseOptional<string>
   runningLabel: string
   runtime: ChatRuntimeState
   trace: ChatTraceEvent[]
@@ -73,6 +74,7 @@ export function useChatConversationViewModel({
   messages,
   queuedComposerDrafts,
   queuedMessages,
+  preflightUserActionCardId = null,
   runningLabel,
   runtime,
   trace,
@@ -89,6 +91,8 @@ export function useChatConversationViewModel({
   const lastMessage = messages.last
   const lastBlock = lastMessage?.blocks.last
   const lastQueuedMessage = queuedMessages.last
+  const lastStickyDockItem = runtime.stickyDockItems.last
+  const lastAwaitingConfirmationUserActionCard = runtime.awaitingConfirmationUserActionCards.last
   const scrollKey = [
     currentSession.id,
     messages.length,
@@ -100,6 +104,13 @@ export function useChatConversationViewModel({
     lastQueuedMessage?.id ?? '',
     queuedComposerDrafts.length,
     queuedComposerDrafts[0]?.id ?? '',
+    preflightUserActionCardId ?? '',
+    runtime.stickyDockItems.length,
+    lastStickyDockItem?.id ?? '',
+    lastStickyDockItem?.createdAt ?? '',
+    runtime.awaitingConfirmationUserActionCards.length,
+    lastAwaitingConfirmationUserActionCard?.id ?? '',
+    lastAwaitingConfirmationUserActionCard?.createdAt ?? '',
     runtime.status,
     runtime.awaitingInputQuestion ?? '',
     runtime.awaitingConfirmationMessage ?? '',

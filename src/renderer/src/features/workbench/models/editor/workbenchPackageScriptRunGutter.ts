@@ -3,7 +3,7 @@ import { type Extension, RangeSetBuilder } from '@codemirror/state'
 import { gutter, GutterMarker } from '@codemirror/view'
 
 import {
-  formatWorkbenchPackageScriptName,
+  buildWorkbenchPackageScriptRunCommand,
   type PackageManagerCommand,
 } from '@/features/workbench/models/commands/workbenchPackageScriptCommand'
 
@@ -124,7 +124,8 @@ function buildLineResolver(content: string): (offset: number) => number {
 }
 
 export function shouldShowWorkbenchPackageScriptRunGutter(path: Nullable<string>): boolean {
-  return path?.replace(/\\/g, '/') === 'package.json'
+  const normalized = path?.replace(/\\/g, '/').replace(/^\.\/+/, '')
+  return normalized === 'package.json' || normalized?.endsWith('/package.json') === true
 }
 
 export function buildWorkbenchPackageScriptRunActions({
@@ -134,6 +135,7 @@ export function buildWorkbenchPackageScriptRunActions({
 }: WorkbenchPackageScriptRunGutterOptions): WorkbenchPackageScriptRunAction[] {
   if (!shouldShowWorkbenchPackageScriptRunGutter(path)) return []
 
+  const packageJsonPath = path ?? 'package.json'
   const root = snapshotJsonTree(content)
   const scriptsObject = findScriptsObject(root, content)
   if (!scriptsObject) return []
@@ -148,7 +150,11 @@ export function buildWorkbenchPackageScriptRunActions({
     if (!name || value?.name !== 'String') continue
 
     actions.push({
-      command: `${packageManager} run ${formatWorkbenchPackageScriptName(name)}`,
+      command: buildWorkbenchPackageScriptRunCommand({
+        packageJsonPath,
+        packageManager,
+        scriptName: name,
+      }),
       label: name,
       line: lineForOffset(property.from),
     })

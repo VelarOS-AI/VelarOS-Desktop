@@ -75,9 +75,13 @@ test('composer plugin menu icons do not render their own background block', () =
 test('active skill chips and file chips do not force muted gray icon color', () => {
   const styles = readChatInputStyles()
   const activeSkillRule = readRule(styles, '.activeSkillChip')
+  const fileChipRule = readRule(styles, '.fileChip')
   const fileChipIconRule = readRule(styles, '.fileChipIcon')
 
   assert.match(activeSkillRule, /--status-teal-soft/u, 'active skill chips should keep teal soft bg')
+  assert.match(fileChipRule, /background:\s*color-mix\(in srgb, var\(--status-blue\) 12%, var\(--card\)\)/u)
+  assert.match(fileChipRule, /border:\s*1px solid color-mix\(in srgb, var\(--status-blue\) 28%, transparent\)/u)
+  assert.match(fileChipIconRule, /color:\s*var\(--status-blue\)/u)
   assert.doesNotMatch(fileChipIconRule, /text-muted-foreground/u)
 })
 

@@ -15,6 +15,7 @@ import {
   type GoalCompletionActivitySummary,
   type MessageRenderSegment,
   messageSegmentHasSupersededPlanUpdate,
+  shouldUseProcessedActivitySummaryBoundary,
 } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import {
   MergedToolCallRow,
@@ -179,7 +180,16 @@ function AssistantMessageSegmentsInner({
     () => getProcessedActivitySummaryBoundaryIndex(messageRenderSegments),
     [messageRenderSegments]
   )
-  const hasFinalSummaryText = processedActivitySummaryBoundaryIndex > 0
+  const shouldUseProcessedActivityBoundary = useMemo(
+    () =>
+      shouldUseProcessedActivitySummaryBoundary({
+        isStreaming,
+        runMarker,
+      }),
+    [isStreaming, runMarker]
+  )
+  const hasFinalSummaryText =
+    shouldUseProcessedActivityBoundary && processedActivitySummaryBoundaryIndex > 0
   const segmentSuffixStates = useMemo(
     () => buildMessageSegmentSuffixStates(messageRenderSegments),
     [messageRenderSegments]

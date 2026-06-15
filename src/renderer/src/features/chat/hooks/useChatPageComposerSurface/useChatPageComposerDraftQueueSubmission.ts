@@ -2,7 +2,7 @@
  * 草稿状态、进程通信与组件桥接、草稿队列、发送交互和恢复消息接线。
  * 这里集中组装组合器提交路径的各个子钩子，避免页面表面层直接感知细节。
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
@@ -33,6 +33,7 @@ import {
 import { useWorkbenchChatActionBridge } from '@/features/workbench'
 
 import type { UseChatPageComposerSurfaceParams } from './composerSurfaceParams'
+import { createPreflightDecisionPendingMessage } from './pendingPreflightDecisionMessage.pure'
 import { useChatPageComposerCheckpointPromptRestore } from './useChatPageComposerCheckpointPromptRestore'
 import { useChatPageComposerDraftInteractions } from './useChatPageComposerDraftInteractions'
 import { useChatPageComposerMonotonicSessionSync } from './useChatPageComposerMonotonicSessionSync'
@@ -55,6 +56,7 @@ export interface UseChatPageComposerDraftQueueSubmissionReturn {
   guideQueuedComposerDraft: (id: string) => Promise<void>
   isPlanModePreflightPending: boolean
   planModePreflightCard: Nullable<UserActionCard>
+  preflightDecisionMessages: ChatMessage[]
   restoreMessageToInput: (message: Nullable<ChatMessage>) => Promise<void>
   resolvePlanModePreflightCard: (result: UserActionCardResult) => void
   returnQueuedComposerDraftToInput: (id: string) => void
@@ -100,6 +102,8 @@ export function useChatPageComposerDraftQueueSubmission({
   const hasDeferredQueuedMessages = queuedMessages.length > 0
   const canQueueComposerDraft = hasActiveRun && !isAwaitingInteraction
   const [, setWorkspaceScopeRevision] = useState(0)
+  const [pendingPreflightDecisionMessage, setPendingPreflightDecisionMessage] =
+    useState<Nullable<ChatMessage>>(null)
 
   useEffect(
     () =>
@@ -192,6 +196,27 @@ export function useChatPageComposerDraftQueueSubmission({
     enabled: agentSurfaceId !== 'memory-manager',
     locale,
   })
+  const planModePreflightCard =
+    goalModePreflight.goalModePreflightCard ?? planModePreflight.planModePreflightCard
+  const preflightDecisionMessages = useMemo(
+    () =>
+      planModePreflightCard && pendingPreflightDecisionMessage
+        ? [pendingPreflightDecisionMessage]
+        : [],
+    [pendingPreflightDecisionMessage, planModePreflightCard]
+  )
+  const showPendingPreflightDecision = useMemoizedFn((input: string): void => {
+    setPendingPreflightDecisionMessage(
+      createPreflightDecisionPendingMessage({
+        id: `preflight-decision-${currentSession.id}-${Date.now()}`,
+        input,
+        createdAt: Date.now(),
+      })
+    )
+  })
+  const clearPendingPreflightDecision = useMemoizedFn((): void => {
+    setPendingPreflightDecisionMessage(null)
+  })
   const resolveComposerOptionsBeforeSend = useMemoizedFn(
     async ({
       input,
@@ -278,6 +303,8 @@ export function useChatPageComposerDraftQueueSubmission({
       resolvePromptFeatures: resolveLockedPromptFeatures,
       submitComposerDraft,
       workbenchActionBridge,
+      onPendingPreflightDecision: showPendingPreflightDecision,
+      onPendingPreflightDecisionSettled: clearPendingPreflightDecision,
     })
 
   const restoreMessageToInput = useChatPageComposerRestoreMessage({
@@ -312,8 +339,8 @@ export function useChatPageComposerDraftQueueSubmission({
     isPlanModePreflightPending:
       planModePreflight.isPlanModePreflightPending ||
       goalModePreflight.isGoalModePreflightPending,
-    planModePreflightCard:
-      goalModePreflight.goalModePreflightCard ?? planModePreflight.planModePreflightCard,
+    planModePreflightCard,
+    preflightDecisionMessages,
     restoreMessageToInput,
     resolvePlanModePreflightCard: (result) => {
       goalModePreflight.resolveGoalModePreflightCard(result)

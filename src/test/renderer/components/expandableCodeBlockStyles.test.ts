@@ -67,4 +67,6 @@ test('expandable code block styles include clipping, gradient overlay, and actio
   assert.match(styles, /\.expandableCodeBlockCollapseButton[\s\S]*cursor\s*:\s*pointer/u)
   assert.match(styles, /\.expandableCodeBlockCollapseButton[\s\S]*background\s*:\s*transparent/u)
   assert.match(styles, /\.expandableCodeBlockCollapseButton[\s\S]*border\s*:\s*0/u)
+  assert.match(styles, /\.expandableCodeBlockCollapseButton[\s\S]*border-radius\s*:\s*0/u)
+  assert.match(styles, /\.expandableCodeBlockCollapseButton[\s\S]*box-shadow\s*:\s*none/u)
 })

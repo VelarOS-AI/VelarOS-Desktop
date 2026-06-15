@@ -560,6 +560,10 @@ const DefaultToolMetadataByName = Object.fromEntries([
   metadataEntry('preview_office_document', {
     render: { leadingKind: 'office-doc' },
   }),
+  metadataEntry('convert_document_to_markdown', {
+    promptFeatureGate: 'office',
+    render: { leadingKind: 'office-doc' },
+  }),
 
   metadataEntry('infer_active_project', {
     render: { leadingKind: 'active-project-infer' },

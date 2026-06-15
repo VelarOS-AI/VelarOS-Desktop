@@ -35,6 +35,8 @@ import type {
   ChatLoadOlderMessagesRequest,
   ChatLoadOlderMessagesResponse,
   ChatLoadSessionWorkspacePayloadRequest,
+  ChatLoadWorkerThreadDetailRequest,
+  ChatLoadWorkerThreadDetailResponse,
   ChatPersistSessionWorkspacePayloadsRequest,
   ChatSaveSessionStateRequest,
   ChatSendRequest,
@@ -299,6 +301,10 @@ export type IpcRequestContracts = {
   [IpcChannel.Chat_LoadOlderMessages]: IpcRequestContract<
     ChatLoadOlderMessagesRequest,
     Result<ChatLoadOlderMessagesResponse>
+  >
+  [IpcChannel.Chat_LoadWorkerThreadDetail]: IpcRequestContract<
+    ChatLoadWorkerThreadDetailRequest,
+    Result<ChatLoadWorkerThreadDetailResponse>
   >
   [IpcChannel.Chat_ListActiveContext]: IpcRequestContract<
     ChatActiveContextRequest,

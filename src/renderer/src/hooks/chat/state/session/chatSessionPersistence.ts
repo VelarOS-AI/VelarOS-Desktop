@@ -969,8 +969,10 @@ function stripBranchMessages(value: unknown): unknown {
 }
 
 function stripSessionSnapshotMessages(stored: Record<string, unknown>): Record<string, unknown> {
+  const { workerThreads: _workerThreads, ...sessionMetadata } = stored
+
   return {
-    ...stored,
+    ...sessionMetadata,
     messages: [],
     messagePaging: null,
     headSnapshot: stripHeadSnapshotMessages(stored.headSnapshot),
@@ -978,7 +980,6 @@ function stripSessionSnapshotMessages(stored: Record<string, unknown>): Record<s
       ? stored.branches.map((branch) => stripBranchMessages(branch))
       : stored.branches,
     executionGraph: null,
-    workerThreads: [],
   }
 }
 
@@ -1020,6 +1021,7 @@ export function serializeSessionForDiskSnapshot(
     version: 3,
     session: stripSessionSnapshotMessages(stored),
     timelines,
+    workerThreads: isArray(stored.workerThreads) ? stored.workerThreads : [],
   }
 }
 

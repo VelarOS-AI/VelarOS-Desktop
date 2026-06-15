@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import type { ThinkingBlock } from '@velaros/core/types'
+import type { TextBlock, ThinkingBlock } from '@velaros/core/types'
 
 import { createSession } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
 import {
@@ -24,6 +24,50 @@ function getThinkingBlocks(session: ReturnType<typeof createSession>): ThinkingB
     .flatMap((message) => message.blocks)
     .filter((block): block is ThinkingBlock => block.type === 'thinking')
 }
+
+function getTextBlocks(session: ReturnType<typeof createSession>): TextBlock[] {
+  return session.messages
+    .flatMap((message) => message.blocks)
+    .filter((block): block is TextBlock => block.type === 'text')
+}
+
+test('visible text deltas continue the current text block across trailing reasoning', () => {
+  const session = createSession('session-text-reasoning-text', 1)
+  const firstText = applyDeltaToSession(session, '当前目标活')
+  const reasoning = applyReasoningDeltaToSession(firstText, {
+    id: 'reasoning-1',
+    text: '检查当前目标状态。',
+  })
+  const secondText = applyDeltaToSession(reasoning, '跃，s2 还在进行中。')
+  const blocks = secondText.messages.last?.blocks ?? []
+  const textBlocks = getTextBlocks(secondText)
+
+  assert.deepEqual(
+    blocks.map((block) => block.type),
+    ['text', 'thinking']
+  )
+  assert.equal(textBlocks.length, 1)
+  assert.equal(textBlocks[0]?.text, '当前目标活跃，s2 还在进行中。')
+})
+
+test('visible text deltas do not merge across tool calls', () => {
+  const session = createSession('session-text-tool-text', 1)
+  const firstText = applyDeltaToSession(session, '先检查 scratch。')
+  const tool = applyToolCallToSession(firstText, {
+    toolCallId: 'tool-1',
+    toolName: 'run_command',
+    args: { cmd: 'ls scratch' },
+  })
+  const secondText = applyDeltaToSession(tool, 'scratch 目录已创建。')
+  const blocks = secondText.messages.last?.blocks ?? []
+  const textBlocks = getTextBlocks(secondText)
+
+  assert.deepEqual(
+    blocks.map((block) => block.type),
+    ['text', 'tool-call', 'text']
+  )
+  assert.equal(textBlocks.length, 2)
+})
 
 test('reasoning deltas ignore repeated cumulative prefixes', () => {
   const session = createSession('session-reasoning-cumulative', 1)

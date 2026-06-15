@@ -170,13 +170,13 @@
   @apply flex max-w-[260px] items-center gap-2;
   border-radius: var(--ui-radius-chip);
   padding: 8px 10px;
-  background: color-mix(in srgb, var(--card) 82%, transparent);
-  border: 1px solid color-mix(in srgb, var(--border) 67%, transparent);
+  background: color-mix(in srgb, var(--status-blue) 10%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--status-blue) 24%, transparent);
 }
 
 .userFileIcon {
   @apply shrink-0;
-  color: var(--foreground-secondary);
+  color: var(--status-blue);
 }
 
 .userFileMeta {
@@ -1187,10 +1187,12 @@
     height: 24px;
     padding: 0;
     border: 0;
+    border-radius: 0;
     background: transparent;
     color: color-mix(in srgb, var(--foreground-secondary) 88%, transparent);
     cursor: pointer;
     line-height: 1;
+    box-shadow: none;
     transition:
       color 140ms ease,
       transform 140ms ease;

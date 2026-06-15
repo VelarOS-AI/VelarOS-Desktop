@@ -595,6 +595,29 @@ test('session disk snapshot separates metadata from message timelines', () => {
     activeBranchId: 'branch-main',
     messages: [message('active-1'), message('active-2')],
     messagePaging: { loadedFromIndex: 70, totalCount: 72 },
+    workerThreads: [
+      {
+        threadId: 'thread-snapshot-1',
+        taskId: 'task-1',
+        nodeId: 'discover',
+        title: '探索上下文',
+        agentName: 'Scout',
+        roleId: 'operator',
+        phase: 'researching',
+        status: 'completed',
+        workspaceTarget: null,
+        dag: null,
+        subagentType: null,
+        mode: null,
+        model: null,
+        startedAt: 90,
+        updatedAt: 120,
+        output: 'thread output',
+        summary: 'thread summary',
+        error: null,
+        messages: [message('thread-message-1')],
+      },
+    ],
     headSnapshot: {
       messages: [message('head-1')],
       messagePaging: null,
@@ -641,6 +664,10 @@ test('session disk snapshot separates metadata from message timelines', () => {
   const metadata = snapshot.session as any
   assert.deepEqual(metadata.messages, [])
   assert.equal(metadata.messagePaging, null)
+  assert.equal('workerThreads' in metadata, false)
+  assert.equal(snapshot.workerThreads?.length, 1)
+  assert.equal((snapshot.workerThreads?.[0] as any).threadId, 'thread-snapshot-1')
+  assert.equal((snapshot.workerThreads?.[0] as any).messages[0].id, 'thread-message-1')
   assert.deepEqual(metadata.headSnapshot.messages, [])
   assert.deepEqual(metadata.branches[1].state.messages, [])
 

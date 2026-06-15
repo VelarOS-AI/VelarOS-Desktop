@@ -33,6 +33,9 @@ import { useWorkbenchStandaloneProjectSync } from '@/features/workbench/hooks/us
 import { useWorkbenchSurfaceState } from '@/features/workbench/hooks/useWorkbenchSurfaceState'
 import { useWorkbenchTopRunControl } from '@/features/workbench/hooks/useWorkbenchTopRunControl'
 import { getWorkbenchCommandStatusLabel } from '@/features/workbench/models/commands/workbenchCommandStatusModel'
+import { inferPackageManagerCommand } from '@/features/workbench/models/commands/workbenchCommandSuggestions'
+import { inferWorkbenchPackageManagerForPackageJsonPath } from '@/features/workbench/models/commands/workbenchPackageScriptCommand'
+import { buildWorkbenchPackageScriptRunActions } from '@/features/workbench/models/editor/workbenchPackageScriptRunGutter'
 import { saveLightEditorTab } from '@/features/workbench/models/lightEditorModel'
 import {
   clearWorkbenchProjectAiIndexDecision,
@@ -170,11 +173,35 @@ export function useStandaloneWorkbenchPageModel(
     activeProject: workbench.activeProject,
     gitSurfacesActive,
   })
+  const activePackageScriptRunConfigurations = useMemo(() => {
+    if (!workbench.selectedFilePath) return []
+
+    const fallbackPackageManager = inferPackageManagerCommand(workbench.rootEntries)
+    const packageManager = inferWorkbenchPackageManagerForPackageJsonPath(
+      workbench.selectedFilePath,
+      workbench.projectContextIndex.files,
+      fallbackPackageManager
+    )
+
+    return buildWorkbenchPackageScriptRunActions({
+      content: workbench.editorContent,
+      packageManager,
+      path: workbench.selectedFilePath,
+    }).map((action) => ({
+      command: action.command,
+      label: action.label,
+    }))
+  }, [
+    workbench.editorContent,
+    workbench.projectContextIndex.files,
+    workbench.rootEntries,
+    workbench.selectedFilePath,
+  ])
   const topRunControl = useWorkbenchTopRunControl({
     commandHistory: workbench.commandHistory,
     hasActiveRunCommand: workbench.hasActiveRunCommand,
     isRunningCommand: workbench.isRunningCommand,
-    runConfigurations: workbench.runConfigurations,
+    runConfigurations: [...activePackageScriptRunConfigurations, ...workbench.runConfigurations],
     onOpenRunTool: () => surface.openBottomTool('run'),
     onRunCommand: workbench.runCommand,
   })

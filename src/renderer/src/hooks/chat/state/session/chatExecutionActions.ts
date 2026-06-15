@@ -77,6 +77,22 @@ function applySendStartToSession(
   }
 }
 
+function applyOptimisticUserMessageToSession(
+  session: ChatSession,
+  userMessage: ChatMessage
+): ChatSession {
+  if (session.messages.some((message) => message.id === userMessage.id)) return session
+
+  const nextMessages = [...session.messages, userMessage]
+
+  return {
+    ...session,
+    title: session.titleManuallyEdited ? session.title : deriveSessionTitle(nextMessages),
+    updatedAt: Date.now(),
+    messages: nextMessages,
+  }
+}
+
 function applyGuidanceAcceptedToSession(session: ChatSession, message: ChatMessage): ChatSession {
   const acceptedMessage: ChatMessage = {
     ...message,
@@ -214,6 +230,7 @@ export {
   applyConfirmationResolveToSession,
   applyExecutionFailureToSession,
   applyGuidanceAcceptedToSession,
+  applyOptimisticUserMessageToSession,
   applySendStartToSession,
   applyStalePendingInteractionNoticeToSession,
 }

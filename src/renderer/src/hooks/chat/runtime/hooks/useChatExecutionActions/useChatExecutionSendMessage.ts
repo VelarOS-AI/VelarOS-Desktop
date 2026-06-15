@@ -34,6 +34,7 @@ import { loadPersistedSessionWorkspace } from '@hooks/workspace/sessionWorkspace
 import {
   applyAwaitingInputSubmitToSession,
   applyGuidanceAcceptedToSession,
+  applyOptimisticUserMessageToSession,
   applySendStartToSession,
 } from '../../../state/session/chatExecutionActions'
 import {
@@ -272,6 +273,12 @@ export function useChatExecutionSendMessage({
       optionalWhenLazy(submission.isGuidance, () => 'sent'),
       createRunScope()
     )
+    const nextMessages = [...currentSession.messages, userMessage]
+    const requestPayload = serializeMessages(nextMessages)
+
+    updateSession(sessionId, (session) =>
+      applyOptimisticUserMessageToSession(session, userMessage)
+    )
 
     try {
       await prepareWorkspaceForOutboundMessage(sessionId, {
@@ -281,9 +288,6 @@ export function useChatExecutionSendMessage({
       handleExecutionFailureForSession(sessionId, error)
       return
     }
-
-    const nextMessages = [...currentSession.messages, userMessage]
-    const requestPayload = serializeMessages(nextMessages)
 
     // 会话级时间旅行：本回合开始前（编辑发生前）全自动捕获工作区 + 对话边界检查点（自动命名）。
     const checkpointId = genId()

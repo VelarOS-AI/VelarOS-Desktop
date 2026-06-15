@@ -41,6 +41,7 @@ import { WorkbenchChatChangePreviewPanel } from '@/features/workbench/components
 import { WorkbenchLightFilePanel } from '@/features/workbench/components/editor/WorkbenchLightFilePanel'
 import { GitDiffEditorPanel } from '@/features/workbench/components/git/GitDiffEditorPanel'
 import type { PackageManagerCommand } from '@/features/workbench/models/commands/workbenchPackageScriptCommand'
+import { inferWorkbenchPackageManagerForPackageJsonPath } from '@/features/workbench/models/commands/workbenchPackageScriptCommand'
 import {
   buildWorkbenchDiagnosticProblemId,
   findWorkbenchDiagnosticIndexAtPosition,
@@ -222,6 +223,17 @@ export function EditorPanel({
   const lastSyncedProblemIdRef = useRef<Nullable<string>>(null)
 
   const selectedLanguage = selectedFile ? fileLanguage(selectedFile.path) : ''
+  const selectedPackageManager = useMemo(
+    () =>
+      selectedFilePath
+        ? inferWorkbenchPackageManagerForPackageJsonPath(
+            selectedFilePath,
+            projectContextIndex.files,
+            packageManager
+          )
+        : packageManager,
+    [packageManager, projectContextIndex.files, selectedFilePath]
+  )
   const editorLineCount = useMemo(() => getWorkbenchEditorLineCount(editorContent), [editorContent])
   const findMatches = useMemo(
     () => buildWorkbenchEditorFindMatches(editorContent, findQuery),
@@ -701,7 +713,7 @@ export function EditorPanel({
                       disabled={false}
                       projectContextIndex={projectContextIndex}
                       openTabs={openTabs}
-                      packageManager={packageManager}
+                      packageManager={selectedPackageManager}
                       workbenchTheme={workbenchTheme}
                       onChange={onEditorContentChange}
                       onCursorPositionChange={handleCursorPositionChange}

@@ -5,7 +5,7 @@
  * area: tools
  */
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, extname, join, resolve } from 'node:path'
 
@@ -291,11 +291,47 @@ function extractMockOutDir(command: string): string {
   return tempArg
 }
 
+async function withMarkItDownResourceRoot<T>(
+  resourceRoot: string,
+  action: () => Promise<T>
+): Promise<T> {
+  const previous = process.env.VELAROS_MARKITDOWN_RESOURCE_ROOT
+  process.env.VELAROS_MARKITDOWN_RESOURCE_ROOT = resourceRoot
+  try {
+    return await action()
+  } finally {
+    if (previous === undefined) {
+      delete process.env.VELAROS_MARKITDOWN_RESOURCE_ROOT
+    } else {
+      process.env.VELAROS_MARKITDOWN_RESOURCE_ROOT = previous
+    }
+  }
+}
+
+async function writeMarkItDownResourcePackage(resourceRoot: string): Promise<string> {
+  const packageRoot = join(
+    resourceRoot,
+    'markitdown',
+    `markitdown-${process.platform}-${process.arch}`
+  )
+  const binDir = join(packageRoot, 'bin')
+  await mkdir(binDir, { recursive: true })
+  await writeFile(join(packageRoot, 'package.json'), JSON.stringify({ version: '9.9.9' }))
+  const launcher = join(binDir, process.platform === 'win32' ? 'markitdown.cmd' : 'markitdown')
+  await writeFile(launcher, process.platform === 'win32' ? '@echo off\r\n' : '#!/bin/sh\n')
+  if (process.platform !== 'win32') {
+    await chmod(launcher, 0o755)
+  }
+  return packageRoot
+}
+
 // ─────────────────────────────────────────────
 // Word
 // ─────────────────────────────────────────────
 
 test('Office creation tools expose compact preset and guided surfaces', () => {
+  assert.ok(officeTools.convert_document_to_markdown)
+
   const wordPreset = officeTools.create_word_document.surfaces?.preset?.schema.safeParse({
     outputPath: 'out/brief.docx',
     title: 'Brief',
@@ -353,6 +389,98 @@ test('Office creation tools expose compact preset and guided surfaces', () => {
       overwrite: undefined,
     }
   )
+})
+
+test('Office markdown: reports missing bundled MarkItDown runtime without install suggestion', async () => {
+  const rootPath = await mkdtemp(join(tmpdir(), 'velaros-office-markitdown-missing-'))
+  const resourceRoot = await mkdtemp(join(tmpdir(), 'velaros-office-markitdown-resource-missing-'))
+  const ctx = createToolContext(rootPath)
+  try {
+    const sourcePath = join(rootPath, 'source.pdf')
+    await writeSamplePdf(sourcePath)
+
+    const result = (await withMarkItDownResourceRoot(resourceRoot, async () =>
+      officeTools.convert_document_to_markdown.execute(
+        {
+          inputPath: 'source.pdf',
+        },
+        ctx
+      )
+    )) as {
+      changed: boolean
+      skipped: boolean
+      missingRuntime: string
+      message: string
+      systemToolSuggestion: null
+    }
+
+    assert.equal(result.changed, false)
+    assert.equal(result.skipped, true)
+    assert.equal(result.missingRuntime, 'markitdown')
+    assert.match(result.message, /内置 MarkItDown runtime/)
+    assert.equal(result.systemToolSuggestion, null)
+  } finally {
+    await rm(rootPath, { recursive: true, force: true })
+    await rm(resourceRoot, { recursive: true, force: true })
+  }
+})
+
+test('Office markdown: converts workspace document with bundled MarkItDown resource', async () => {
+  const rootPath = await mkdtemp(join(tmpdir(), 'velaros-office-markitdown-convert-'))
+  const resourceRoot = await mkdtemp(join(tmpdir(), 'velaros-office-markitdown-resource-'))
+  const packageRoot = await writeMarkItDownResourcePackage(resourceRoot)
+  const commands: string[] = []
+  const ctx = createToolContext(rootPath, {
+    onRunCommand: async (command) => {
+      commands.push(command)
+      assert.match(command, /markitdown/)
+      assert.match(command, new RegExp(packageRoot.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+      assert.match(command, /source\.pdf/)
+      const outputPath = extractQuotedArgs(command).find((arg) => arg.endsWith('.md'))
+      const markdown = '# Source PDF\n\nConverted by MarkItDown.\n'
+      if (outputPath) {
+        await writeFile(outputPath, markdown)
+        return
+      }
+      return { stdout: markdown }
+    },
+  })
+  try {
+    const sourcePath = join(rootPath, 'source.pdf')
+    await writeSamplePdf(sourcePath)
+
+    const result = (await withMarkItDownResourceRoot(resourceRoot, async () =>
+      officeTools.convert_document_to_markdown.execute(
+        {
+          inputPath: 'source.pdf',
+          outputPath: 'out/source.md',
+        },
+        ctx
+      )
+    )) as {
+      changed: boolean
+      inputPath: string
+      kind: string
+      markdown: string
+      output: { path: string; kind: string; created: boolean; bytes: number }
+    }
+
+    assert.equal(result.changed, true)
+    assert.equal(result.kind, 'markdown')
+    assert.equal(result.inputPath, sourcePath)
+    assert.match(result.markdown, /# Source PDF/)
+    assert.equal(result.output.kind, 'markdown')
+    assert.equal(result.output.created, true)
+    assert.ok(result.output.bytes > 0)
+    assert.equal(
+      await readFile(result.output.path, 'utf8'),
+      '# Source PDF\n\nConverted by MarkItDown.\n'
+    )
+    assert.equal(commands.length, 1)
+  } finally {
+    await rm(rootPath, { recursive: true, force: true })
+    await rm(resourceRoot, { recursive: true, force: true })
+  }
 })
 
 test('Word: generates docx with rich runs, table cell styles, and page break', async () => {

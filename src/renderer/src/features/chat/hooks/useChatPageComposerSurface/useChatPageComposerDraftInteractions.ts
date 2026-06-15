@@ -80,6 +80,8 @@ interface UseChatPageComposerDraftInteractionsParams {
   resolvePromptFeatures: (features: readonly ChatPromptFeatureId[]) => ChatPromptFeatureId[]
   submitComposerDraft: SubmitComposerDraftFn
   workbenchActionBridge: WorkbenchBridgeLike
+  onPendingPreflightDecision?: (input: string) => void
+  onPendingPreflightDecisionSettled?: () => void
 }
 
 export function useChatPageComposerDraftInteractions({
@@ -93,6 +95,8 @@ export function useChatPageComposerDraftInteractions({
   resolvePromptFeatures,
   submitComposerDraft,
   workbenchActionBridge,
+  onPendingPreflightDecision,
+  onPendingPreflightDecisionSettled,
 }: UseChatPageComposerDraftInteractionsParams): {
   guideQueuedComposerDraft: (id: string) => Promise<void>
   handleSend: (nextDraft?: { value?: string; files?: File[] }) => Promise<void>
@@ -129,19 +133,25 @@ export function useChatPageComposerDraftInteractions({
 
       composerDraftLatest.current.clearMessageDraft()
 
-      const sent = await submitComposerDraft({
-        input,
-        files,
-        browserElementSelections,
-        orchestratorMode: canUseOrchestrator ? draft.orchestratorMode : 'off',
-        runProfile: draft.runProfile,
-        promptFeatures: resolvePromptFeatures(draft.promptFeatures),
-        goalMode: draft.goalMode,
-        selectedSkillIds: draft.selectedSkillIds,
-        workbenchActionRunId: workbenchActionBridge.pendingActionRunId,
-        agentSurfaceId: workbenchActionBridge.pendingAgentSurfaceId ?? toNullable(agentSurfaceId),
-        developerContext: workbenchActionBridge.pendingDeveloperContext ?? developerContext,
-      })
+      onPendingPreflightDecision?.(input)
+      let sent = false
+      try {
+        sent = await submitComposerDraft({
+          input,
+          files,
+          browserElementSelections,
+          orchestratorMode: canUseOrchestrator ? draft.orchestratorMode : 'off',
+          runProfile: draft.runProfile,
+          promptFeatures: resolvePromptFeatures(draft.promptFeatures),
+          goalMode: draft.goalMode,
+          selectedSkillIds: draft.selectedSkillIds,
+          workbenchActionRunId: workbenchActionBridge.pendingActionRunId,
+          agentSurfaceId: workbenchActionBridge.pendingAgentSurfaceId ?? toNullable(agentSurfaceId),
+          developerContext: workbenchActionBridge.pendingDeveloperContext ?? developerContext,
+        })
+      } finally {
+        onPendingPreflightDecisionSettled?.()
+      }
 
       if (!sent) return
 

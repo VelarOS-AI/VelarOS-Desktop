@@ -19,6 +19,7 @@ test('office tools cli lists tools', async () => {
   const parsed = JSON.parse(result.text)
   assert.equal(parsed.kind, 'velaros.cli.office.tools.list')
   assert.ok(parsed.result.tools.some((tool) => tool.name === 'create_word_document'))
+  assert.ok(parsed.result.tools.some((tool) => tool.name === 'convert_document_to_markdown'))
 })
 
 test('office tools cli lists host availability so agents can avoid unavailable calls', async () => {

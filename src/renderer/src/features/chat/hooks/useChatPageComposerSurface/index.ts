@@ -28,6 +28,9 @@ export interface UseChatPageComposerSurfaceReturn {
   planModePreflightCard: ReturnType<
     typeof useChatPageComposerDraftQueueSubmission
   >['planModePreflightCard']
+  preflightDecisionMessages: ReturnType<
+    typeof useChatPageComposerDraftQueueSubmission
+  >['preflightDecisionMessages']
   queuedDrafts: QueuedComposerDraft[]
   restoreMessageToInput: (message: Nullable<ChatMessage>) => Promise<void>
   resolvePlanModePreflightCard: (result: UserActionCardResult) => void
@@ -54,6 +57,7 @@ export function useChatPageComposerSurface(
     clearBrowserElementSelections: wiring.composerDraft.clearBrowserElementSelections,
     control,
     planModePreflightCard: wiring.planModePreflightCard,
+    preflightDecisionMessages: wiring.preflightDecisionMessages,
     queuedDrafts: wiring.queuedDrafts,
     restoreMessageToInput: wiring.restoreMessageToInput,
     resolvePlanModePreflightCard: wiring.resolvePlanModePreflightCard,

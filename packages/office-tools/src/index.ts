@@ -64,6 +64,7 @@ export type {
   PdfMetadataInput,
   PdfTextStampInput,
 } from './pdfTools'
+export type { ConvertDocumentToMarkdownInput } from './markitdownTool'
 export type {
   CreatePresentationInput,
   PptElement,
@@ -92,6 +93,7 @@ export type {
 } from './wordTool'
 
 import { pdfTools } from './pdf.tool'
+import { convertDocumentToMarkdown } from './markitdownTool'
 import { presentationTools } from './presentation.tool'
 import { previewTools } from './preview.tool'
 import { spreadsheetTools } from './spreadsheet.tool'
@@ -104,6 +106,7 @@ const rawOfficeTools = {
   ...spreadsheetTools,
   ...pdfTools,
   ...previewTools,
+  convert_document_to_markdown: convertDocumentToMarkdown,
 }
 
 export const officeTools = structureToolDescriptionsForCategory(rawOfficeTools, 'office')

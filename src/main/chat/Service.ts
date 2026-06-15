@@ -23,6 +23,8 @@ import type {
   ChatLoadOlderMessagesRequest,
   ChatLoadOlderMessagesResponse,
   ChatLoadSessionWorkspacePayloadRequest,
+  ChatLoadWorkerThreadDetailRequest,
+  ChatLoadWorkerThreadDetailResponse,
   ChatPersistSessionWorkspacePayloadsRequest,
   ChatSaveSessionStateRequest,
   ChatSendRequest,
@@ -488,6 +490,17 @@ class ChatService {
       payload.count,
       payload.branchId
     )
+  }
+
+  public async handleLoadWorkerThreadDetail(
+    payload: ChatLoadWorkerThreadDetailRequest
+  ): Promise<ChatLoadWorkerThreadDetailResponse> {
+    return {
+      workerThread: await this.sessionStateStore.loadWorkerThreadDetail(
+        payload.sessionId,
+        payload.threadId
+      ),
+    }
   }
 
   /** 加载单会话 workspace payload 快照；空 sessionId 由 Store 返回空结构。 */

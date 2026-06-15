@@ -93,7 +93,9 @@ function UserMessageBubbleInner({
   const hasUserActions = hasDvdAction || canShowRewindAction || !copyText.isBlank
   const guidanceStatus = message.guidanceStatus ?? (isGuidedInput ? 'sent' : null)
   const guidanceLabel =
-    guidanceStatus === 'pending'
+    guidanceStatus === 'awaiting-decision'
+      ? t('chat.awaitingUserDecision')
+      : guidanceStatus === 'pending'
       ? t('chat.guidingConversation')
       : guidanceStatus === 'sent'
         ? t('chat.guidedConversation')

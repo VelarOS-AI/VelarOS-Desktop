@@ -19,6 +19,19 @@ function updateLastTextBlock(lastBlock: TextBlock, chunk: string): TextBlock {
   }
 }
 
+export function findCurrentVisibleTextBlockIndex(blocks: readonly ContentBlock[]): number {
+  for (let index = blocks.length - 1; index >= 0; index -= 1) {
+    const block = blocks[index]
+    if (!block) continue
+
+    if (block.type === 'text') return index
+
+    if (block.type !== 'thinking') return -1
+  }
+
+  return -1
+}
+
 const MAX_REASONING_OVERLAP_SCAN_LENGTH = 4096
 
 function findSuffixPrefixOverlap(left: string, right: string): number {
@@ -84,12 +97,14 @@ export function applyDeltaToSession(session: ChatSession, chunk: string): ChatSe
       appendAssistantMessage(session, createAssistantMessage([makeTextBlock(chunk)]))
     )
 
-  const lastBlock = lastMessage.blocks.last
+  const textBlockIndex = findCurrentVisibleTextBlockIndex(lastMessage.blocks)
 
-  if (lastBlock?.type === 'text') return clearConnectionRetryState(
+  if (textBlockIndex >= 0) return clearConnectionRetryState(
       replaceLastAssistantMessage(session, {
         ...lastMessage,
-        blocks: [...lastMessage.blocks.slice(0, -1), updateLastTextBlock(lastBlock, chunk)],
+        blocks: lastMessage.blocks.map((block, index) =>
+          index === textBlockIndex ? updateLastTextBlock(block as TextBlock, chunk) : block
+        ),
       })
     )
 

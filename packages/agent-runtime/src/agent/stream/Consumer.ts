@@ -60,6 +60,12 @@ interface ConsumeAssistantStreamArgs {
   }
 }
 
+interface PendingStreamToolCall {
+  toolCallId: string
+  toolName: string
+  input: Record<string, unknown>
+}
+
 /**
  * StreamConsumer — AI SDK `fullStream` 的消费者。
  *
@@ -95,6 +101,7 @@ class StreamConsumer {
     let currentText = ''
     let pendingRawTextFallback = ''
     let hasTextOutput = false
+    const pendingToolCalls: PendingStreamToolCall[] = []
     const flushPendingRawTextFallback = (): void => {
       if (hasTextOutput || !pendingRawTextFallback) return
 
@@ -103,6 +110,48 @@ class StreamConsumer {
         currentText += text
       })
       pendingRawTextFallback = ''
+    }
+    const flushCurrentText = (): void => {
+      if (!currentText) return
+
+      assistantContent.push({ type: 'text', text: currentText })
+      currentText = ''
+    }
+    const flushPendingToolCalls = (): void => {
+      if (pendingToolCalls.isEmpty || args.abortSignal.aborted) return
+
+      flushCurrentText()
+
+      for (const toolCall of pendingToolCalls) {
+        assistantContent.push({
+          type: 'tool-call',
+          toolCallId: toolCall.toolCallId,
+          toolName: toolCall.toolName,
+          input: toolCall.input,
+        })
+
+        args.events.emitRuntime?.(ChatRuntimeEvents.phase('executing-tool'))
+        this.log.info('tool call received', {
+          turn: turnState.turn,
+          toolName: toolCall.toolName,
+          toolCallId: toolCall.toolCallId,
+        })
+        args.events.emitToolStart({
+          toolCallId: toolCall.toolCallId,
+          toolName: toolCall.toolName,
+          args: toolCall.input,
+          categoryId: this.executionPolicy.getToolCategoryId(toolCall.toolName) || undefined,
+        })
+
+        args.executor.enqueue(
+          toolCall.toolCallId,
+          toolCall.toolName,
+          toolCall.input,
+          this.isToolConcurrencySafe(toolCall.toolName, toolCall.input)
+        )
+      }
+
+      pendingToolCalls.length = 0
     }
 
     // TODO[主链路-44]: 消费 AI SDK fullStream；文本/reasoning 直接变成 UI 增量，tool-call 会进入 ToolExecutor。
@@ -168,49 +217,20 @@ class StreamConsumer {
 
       flushPendingRawTextFallback()
 
-      if (currentText) {
-        assistantContent.push({ type: 'text', text: currentText })
-        currentText = ''
-      }
-
       const input = (part.input ?? {}) as Record<string, unknown>
       turnState.hasVisibleOutput = true
       diagnostics.toolCallCount += 1
-      assistantContent.push({
-        type: 'tool-call',
+      pendingToolCalls.push({
         toolCallId: part.toolCallId,
         toolName: part.toolName,
         input,
       })
-
-      // TODO[主链路-46]: 模型流里出现 tool-call 时立即通知 UI 并入队执行；工具结果稍后作为 tool result 回写 history。
-      args.events.emitRuntime?.(ChatRuntimeEvents.phase('executing-tool'))
-      this.log.info('tool call received', {
-        turn: turnState.turn,
-        toolName: part.toolName,
-        toolCallId: part.toolCallId,
-      })
-      args.events.emitToolStart({
-        toolCallId: part.toolCallId,
-        toolName: part.toolName,
-        args: input,
-        categoryId: this.executionPolicy.getToolCategoryId(part.toolName) || undefined,
-      })
-
-      args.executor.enqueue(
-        part.toolCallId,
-        part.toolName,
-        input,
-        this.isToolConcurrencySafe(part.toolName, input)
-      )
       turnState.hasToolUse = true
     }
 
     flushPendingRawTextFallback()
-
-    if (currentText) {
-      assistantContent.push({ type: 'text', text: currentText })
-    }
+    flushCurrentText()
+    flushPendingToolCalls()
 
     if (!args.abortSignal.aborted && !turnState.hasVisibleOutput && !turnState.hasToolUse) {
       if (diagnostics.totalChunks > 0) {

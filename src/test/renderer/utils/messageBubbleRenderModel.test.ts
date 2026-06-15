@@ -30,6 +30,7 @@ import {
   messageSegmentHasSupersededPlanUpdate,
   shouldAutoCollapseThinkingSegment,
   shouldCollapseActivityGroupSegment,
+  shouldUseProcessedActivitySummaryBoundary,
 } from '../../../renderer/src/components/chat/conversation/models/messageBubbleRenderModel'
 import {
   buildToolRenderSegments,
@@ -41,6 +42,10 @@ const TestDir = dirname(fileURLToPath(import.meta.url))
 const MessageBubbleRenderModelSourcePath = resolve(
   TestDir,
   '../../../renderer/src/components/chat/conversation/models/messageBubbleRenderModel.ts'
+)
+const AssistantMessageSegmentsSourcePath = resolve(
+  TestDir,
+  '../../../renderer/src/components/chat/conversation/bubbles/AssistantMessageSegments.tsx'
 )
 
 function createToolBlock(
@@ -361,6 +366,119 @@ test('processed activity boundary only exists when the last visible segment is s
   assert.equal(getProcessedActivitySummaryBoundaryIndex(waitingForActionSegments), -1)
 })
 
+test('processed activity boundary signal is stable across streaming and waiting states', () => {
+  assert.equal(shouldUseProcessedActivitySummaryBoundary({ isStreaming: true }), false)
+  assert.equal(
+    shouldUseProcessedActivitySummaryBoundary({
+      isStreaming: false,
+      runMarker: { status: 'awaiting-confirmation' },
+    }),
+    false
+  )
+  assert.equal(
+    shouldUseProcessedActivitySummaryBoundary({
+      isStreaming: false,
+      runMarker: { status: 'awaiting-input' },
+    }),
+    false
+  )
+  assert.equal(
+    shouldUseProcessedActivitySummaryBoundary({
+      isStreaming: false,
+      runMarker: { status: 'completed' },
+    }),
+    true
+  )
+})
+
+test('streaming processed activity boundary tolerates trailing tool activity after answer text', () => {
+  const messageSegments = buildMessageRenderSegments(
+    buildToolRenderSegments([
+      createToolBlock('read_file', 'read-1'),
+      {
+        type: 'text',
+        text: 'I found the relevant code.',
+      },
+      createToolBlock('run_command', 'run-1', { isRunning: true }),
+    ])
+  )
+  const waitingForActionSegments = buildMessageRenderSegments(
+    buildToolRenderSegments([
+      createToolBlock('read_file', 'read-1'),
+      {
+        type: 'text',
+        text: 'Need confirmation.',
+      },
+      {
+        type: 'user-action-card',
+        card: {
+          id: 'card-1',
+          createdAt: 1,
+          title: '等待确认',
+          description: '需要切换项目根目录。',
+          tone: 'warning',
+          icon: 'workspace',
+          blocking: true,
+          actions: [],
+        },
+      },
+    ])
+  )
+
+  assert.equal(getProcessedActivitySummaryBoundaryIndex(messageSegments), -1)
+  assert.equal(
+    getProcessedActivitySummaryBoundaryIndex(messageSegments, {
+      allowTrailingActivity: true,
+    }),
+    1
+  )
+  assert.equal(
+    getProcessedActivitySummaryBoundaryIndex(waitingForActionSegments, {
+      allowTrailingActivity: true,
+    }),
+    -1
+  )
+})
+
+test('streaming messages do not use the final processed activity boundary signal', () => {
+  const source = readFileSync(AssistantMessageSegmentsSourcePath, 'utf8')
+
+  assert.doesNotMatch(source, /allowTrailingActivity:\s*isStreaming/u)
+})
+
+test('processed activity boundary keeps earlier answer text visible during resumed activity', () => {
+  const messageSegments = buildMessageRenderSegments(
+    buildToolRenderSegments([
+      createToolBlock('read_file', 'read-1'),
+      {
+        type: 'text',
+        text: 'I found the likely issue.',
+      },
+      createToolBlock('run_command', 'run-1'),
+      {
+        type: 'text',
+        text: 'The fix is ready.',
+      },
+    ])
+  )
+
+  assert.equal(
+    getProcessedActivitySummaryBoundaryIndex(messageSegments, {
+      allowTrailingActivity: true,
+    }),
+    1
+  )
+})
+
+test('assistant segments gate processed activity boundary behind a stable run signal', () => {
+  const source = readFileSync(AssistantMessageSegmentsSourcePath, 'utf8')
+
+  assert.match(
+    source,
+    /shouldUseProcessedActivitySummaryBoundary\(\{\s*isStreaming,\s*runMarker,/u
+  )
+})
+
 test('unknown persisted structured blocks are not treated as visible text', () => {
   const legacyBlock = {
     type: 'plugin-enable-suggestion',
@@ -414,4 +532,93 @@ test('blocking user action cards suppress stale assistant prose in the same mess
 
   assert.equal(visibleBlocks.length, 1)
   assert.equal(visibleBlocks[0]?.type, 'user-action-card')
+})
+
+test('visible message blocks coalesce text split by trailing thinking blocks', () => {
+  const message: ChatMessage = {
+    id: 'msg-split-text-thinking',
+    role: 'assistant',
+    blocks: [
+      {
+        type: 'text',
+        text: '当前目标活',
+      },
+      {
+        type: 'thinking',
+        text: '检查当前目标状态。',
+      },
+      {
+        type: 'text',
+        text: '跃，s2 还在进行中。',
+      },
+    ],
+    timestamp: 1,
+  }
+
+  const visibleBlocks = getVisibleMessageBlocks(message, true)
+
+  assert.deepEqual(
+    visibleBlocks.map((block) => block.type),
+    ['text', 'thinking']
+  )
+  assert.equal(
+    visibleBlocks[0]?.type === 'text' ? visibleBlocks[0].text : null,
+    '当前目标活跃，s2 还在进行中。'
+  )
+})
+
+test('visible message blocks do not coalesce text across tool calls', () => {
+  const message: ChatMessage = {
+    id: 'msg-text-tool-text',
+    role: 'assistant',
+    blocks: [
+      {
+        type: 'text',
+        text: '先检查 scratch。',
+      },
+      createToolBlock('run_command', 'run-1'),
+      {
+        type: 'text',
+        text: 'scratch 目录已创建。',
+      },
+    ],
+    timestamp: 1,
+  }
+
+  const visibleBlocks = getVisibleMessageBlocks(message, true)
+
+  assert.deepEqual(
+    visibleBlocks.map((block) => block.type),
+    ['text', 'tool-call', 'text']
+  )
+})
+
+test('visible message blocks do not coalesce text with different tones', () => {
+  const message: ChatMessage = {
+    id: 'msg-text-thinking-error-text',
+    role: 'assistant',
+    blocks: [
+      {
+        type: 'text',
+        text: '普通正文。',
+      },
+      {
+        type: 'thinking',
+        text: '检查错误。',
+      },
+      {
+        type: 'text',
+        text: '出错了。',
+        tone: 'error',
+      },
+    ],
+    timestamp: 1,
+  }
+
+  const visibleBlocks = getVisibleMessageBlocks(message, true)
+
+  assert.deepEqual(
+    visibleBlocks.map((block) => block.type),
+    ['text', 'thinking', 'text']
+  )
 })

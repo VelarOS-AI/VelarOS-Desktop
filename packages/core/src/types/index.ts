@@ -153,7 +153,7 @@ export interface ChatMessage {
   /** 用户原始 serialized payload 已移到隐藏系统工作区文件中 */
   serializedStoredInWorkspace?: boolean
   /** 用户在运行中补充给下一轮的引导消息状态。 */
-  guidanceStatus?: 'pending' | 'sent'
+  guidanceStatus?: 'awaiting-decision' | 'pending' | 'sent'
   /** 毫秒时间戳，由客户端本地生成 */
   timestamp: number
 }
@@ -858,6 +858,8 @@ export interface ChatSessionStateSaveSnapshot {
   /** 已移除时间线消息数组的 `StoredChatSession` 元数据。 */
   session: Record<string, unknown>
   timelines: ChatSessionStateTimelineSnapshot[]
+  /** 子 Agent 执行线程独立保存，不写入 session manifest。 */
+  workerThreads?: unknown[]
 }
 
 /**
@@ -916,6 +918,16 @@ export interface ChatLoadOlderMessagesResponse {
   loadedFromIndex: number
   /** 是否还有更老的消息 */
   hasMore: boolean
+}
+
+/** 按需加载子 Agent 执行线程详情。 */
+export interface ChatLoadWorkerThreadDetailRequest {
+  sessionId: string
+  threadId: string
+}
+
+export interface ChatLoadWorkerThreadDetailResponse {
+  workerThread: Nullable<Record<string, unknown>>
 }
 
 // ─── Session Search ───────────────────────────────────────────────────────────

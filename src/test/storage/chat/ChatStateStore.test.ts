@@ -19,7 +19,9 @@ import type { ChatMessage, ChatSessionStateSaveSnapshot } from '@velaros/core/ty
 import {
   ChatSessionStateFileName,
   ChatStateStore,
+  ChatWorkerThreadsFileName,
   MessageChunkDirectoryName,
+  WorkerThreadDetailDirectoryName,
 } from '../../../main/storage/chat/StateStore'
 import { storagePathService } from '../../../main/storage/core/PathService'
 
@@ -152,6 +154,35 @@ function sessionSnapshot(count: number): ChatSessionStateSaveSnapshot {
         key: 'branch:branch-main',
         messages: Array.from({ length: count }, (_, index) => message(index)),
         messagePaging: null,
+      },
+    ],
+  }
+}
+
+function workerThreadSessionSnapshot(): ChatSessionStateSaveSnapshot {
+  return {
+    ...sessionSnapshot(1),
+    workerThreads: [
+      {
+        threadId: 'thread-1',
+        taskId: 'task-1',
+        nodeId: 'discover',
+        title: '探索上下文',
+        agentName: 'Scout',
+        roleId: 'operator',
+        phase: 'researching',
+        status: 'completed',
+        workspaceTarget: null,
+        dag: null,
+        subagentType: null,
+        mode: null,
+        model: null,
+        startedAt: 10,
+        updatedAt: 20,
+        output: 'thread output',
+        summary: 'thread summary',
+        error: null,
+        messages: [message(1, 'thread-message')],
       },
     ],
   }
@@ -541,6 +572,57 @@ test('ChatStateStore saves renderer split session snapshots', async () => {
       worktreePath: null,
       state: null,
     })
+  } finally {
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getRootDir = originalGetRootDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('ChatStateStore stores worker thread summaries separately and lazy-loads details', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-chat-state-'))
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+  const originalGetRootDir = storagePathService.getRootDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => sessionDir(rootDir, sessionId)
+    storagePathService.getRootDir = () => rootDir
+
+    const store = new ChatStateStore()
+    await store.saveSession('session-1', workerThreadSessionSnapshot())
+
+    const baseDir = sessionDir(rootDir, 'session-1')
+    const manifest = JSON.parse(
+      await readFile(join(baseDir, ChatSessionStateFileName), 'utf-8')
+    ) as { session: { workerThreads?: unknown } }
+    const summaryFile = JSON.parse(
+      await readFile(join(baseDir, ChatWorkerThreadsFileName), 'utf-8')
+    ) as { workerThreads: Array<{ threadId: string; messages: unknown[] }> }
+    const detailFileNames = await readdir(join(baseDir, WorkerThreadDetailDirectoryName))
+    const detailFile = JSON.parse(
+      await readFile(join(baseDir, WorkerThreadDetailDirectoryName, detailFileNames[0]!), 'utf-8')
+    ) as { workerThread: { threadId: string; messages: ChatMessage[] } }
+
+    assert.equal('workerThreads' in manifest.session, false)
+    assert.equal(summaryFile.workerThreads[0]?.threadId, 'thread-1')
+    assert.deepEqual(summaryFile.workerThreads[0]?.messages, [])
+    assert.equal(detailFile.workerThread.threadId, 'thread-1')
+    assert.equal(detailFile.workerThread.messages[0]?.id, 'thread-message-1')
+
+    const [entry] = await store.loadAllSessions()
+    assert.ok(entry)
+    const restored = JSON.parse(entry.data) as {
+      workerThreads: Array<{ threadId: string; messages: ChatMessage[] }>
+    }
+
+    assert.equal(restored.workerThreads[0]?.threadId, 'thread-1')
+    assert.deepEqual(restored.workerThreads[0]?.messages, [])
+
+    const detail = await store.loadWorkerThreadDetail('session-1', 'thread-1')
+
+    assert.equal(detail?.threadId, 'thread-1')
+    assert.equal((detail?.messages as ChatMessage[] | undefined)?.[0]?.id, 'thread-message-1')
   } finally {
     storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
     storagePathService.getRootDir = originalGetRootDir

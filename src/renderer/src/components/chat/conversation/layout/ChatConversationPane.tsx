@@ -28,6 +28,7 @@ import { ChatScrollNavigator } from '@components/chat/conversation/layout/ChatSc
 import { ChatTranscript } from '@components/chat/conversation/layout/ChatTranscript'
 import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
 import { UserActionCard } from '@components/chat/conversation/tools/UserActionCard'
+import { groupWorkerThreadsByTranscriptAnchor } from '@components/chat/conversation/worker-threads/workerThreadTimeline.pure'
 import { useAwaitingConfirmationUserActionCards } from '@hooks/chat/conversation/useAwaitingConfirmationUserActionCards'
 import { useChatConversationScroll } from '@hooks/chat/conversation/useChatConversationScroll'
 import { useChatConversationTranscriptModel } from '@hooks/chat/conversation/useChatConversationTranscriptModel'
@@ -420,6 +421,43 @@ export function ChatConversationPane({
     (_messageId: string, name: string) => onCreateSessionBranch?.(name),
     [onCreateSessionBranch]
   )
+  const workerThreadPlacement = useMemo(
+    () => groupWorkerThreadsByTranscriptAnchor(visibleMessages, workerThreads),
+    [visibleMessages, workerThreads]
+  )
+  const renderWorkerThreadPanel = useCallback(
+    (threads: ChatWorkerThread[]) => (
+      <Suspense fallback={null}>
+        <LazyWorkerThreadPanel
+          threads={threads}
+          sessionId={sessionId}
+          variant={variant}
+          activeWorkspaceRoot={activeWorkspaceRoot}
+          workspaceRoots={workspaceRoots}
+          onOpenBrowserLink={onOpenBrowserLink}
+          onOpenFileChange={onOpenFileChange}
+          onReviewFileChanges={onReviewFileChanges}
+        />
+      </Suspense>
+    ),
+    [
+      activeWorkspaceRoot,
+      onOpenBrowserLink,
+      onOpenFileChange,
+      onReviewFileChanges,
+      sessionId,
+      variant,
+      workspaceRoots,
+    ]
+  )
+  const renderWorkerThreadsAfterMessage = useCallback(
+    (message: ChatMessage) => {
+      const threads = workerThreadPlacement.afterMessageId.get(message.id)
+
+      return threads && !threads.isEmpty ? renderWorkerThreadPanel(threads) : null
+    },
+    [renderWorkerThreadPanel, workerThreadPlacement]
+  )
 
   return (
     <section className={cx('chatPane', variant === 'side' && 'chatPaneSide')}>
@@ -449,6 +487,9 @@ export function ChatConversationPane({
               }
             />
             <MemoryRecallGroup memories={latestRecalledMemories} variant={variant} />
+            {!workerThreadPlacement.beforeTranscript.isEmpty
+              ? renderWorkerThreadPanel(workerThreadPlacement.beforeTranscript)
+              : null}
             <ChatTranscript
               messages={visibleMessages}
               browserScreenshotDisplayMode={browserScreenshotDisplayMode}
@@ -471,6 +512,7 @@ export function ChatConversationPane({
               billingModel={billingModel}
               getRuntimeCostContexts={getTranscriptRuntimeCostContexts}
               getGoalCompletionSummary={getTranscriptGoalCompletionSummary}
+              renderAfterMessage={renderWorkerThreadsAfterMessage}
               onOpenBrowserLink={onOpenBrowserLink}
               onOpenFileChange={onOpenFileChange}
               onOpenWorkspacePath={onOpenWorkspacePath}
@@ -485,20 +527,6 @@ export function ChatConversationPane({
               canChooseRewindFiles={space === WorkspaceSpaceKind.Project}
               getDvdAction={getDvdAction}
             />
-            {!workerThreads.isEmpty && (
-              <Suspense fallback={null}>
-                <LazyWorkerThreadPanel
-                  threads={workerThreads}
-                  sessionId={sessionId}
-                  variant={variant}
-                  activeWorkspaceRoot={activeWorkspaceRoot}
-                  workspaceRoots={workspaceRoots}
-                  onOpenBrowserLink={onOpenBrowserLink}
-                  onOpenFileChange={onOpenFileChange}
-                  onReviewFileChanges={onReviewFileChanges}
-                />
-              </Suspense>
-            )}
             {streamSlot ? <div className={styles.streamSlot}>{streamSlot}</div> : null}
             {!inlineNoticeMessageId && inlineNotice && (
               <MessageBubble

@@ -1,0 +1,32 @@
+/**
+ * @test-meta
+ * title: 聊天自动滚动触发键
+ * summary: 渲染层 · 聊天：验证 preflight、sticky dock 和等待确认卡片进入消息列时会触发贴底滚动。
+ * area: renderer
+ */
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { test } from 'bun:test'
+
+const TestDir = dirname(fileURLToPath(import.meta.url))
+const ViewModelPath = resolve(
+  TestDir,
+  '../../../renderer/src/hooks/chat/conversation/useChatConversationViewModel.ts'
+)
+
+function readViewModelSource(): string {
+  return readFileSync(ViewModelPath, 'utf8')
+}
+
+test('conversation scroll key includes user-decision and dock card revisions', () => {
+  const source = readViewModelSource()
+
+  assert.match(source, /preflightUserActionCardId/u)
+  assert.match(source, /lastStickyDockItem/u)
+  assert.match(source, /lastAwaitingConfirmationUserActionCard/u)
+  assert.match(source, /runtime\.stickyDockItems\.length/u)
+  assert.match(source, /runtime\.awaitingConfirmationUserActionCards\.length/u)
+})

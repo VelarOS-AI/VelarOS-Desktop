@@ -16,6 +16,7 @@ import {
   findLastAssistantMessage,
   getRunMarkerTurnMeta,
 } from '../../../state/stream/chatStreamRuntime.shared'
+import { findCurrentVisibleTextBlockIndex } from '../../../state/stream/chatStreamTextState'
 import { markRunningToolCallsFinishedOnInterrupt } from '../../../state/stream/chatStreamToolState'
 
 import type { ChatStreamingSessionRegistry } from './types'
@@ -146,12 +147,13 @@ export function useChatStreamingLifecycle({
 
       const lastMsg = messages[lastMsgIndex]
       const blocks = lastMsg.blocks
-      const lastBlockIndex = blocks.length - 1
-      if (lastBlockIndex < 0 || blocks[lastBlockIndex].type !== 'text') {
-        continue
-      }
+      const textBlockIndex = findCurrentVisibleTextBlockIndex(blocks)
 
-      ;(blocks[lastBlockIndex] as { type: 'text'; text: string }).text += remainingText
+      if (textBlockIndex >= 0) {
+        ;(blocks[textBlockIndex] as { type: 'text'; text: string }).text += remainingText
+      } else {
+        blocks.push({ type: 'text', text: remainingText })
+      }
 
       pending.pendingTextDelta = ''
       pending.pendingMarkdownBlock = null

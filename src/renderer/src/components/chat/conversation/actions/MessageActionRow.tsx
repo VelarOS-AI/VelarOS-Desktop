@@ -20,6 +20,7 @@ interface MessageActionRowProps {
 }
 
 const cx = StyleUtils.bindCx(styles)
+const ActionFileIconColor = 'var(--icon-fg)'
 
 function getActionFileName(item: ChatActionItem): string {
   return item.openPath ?? item.detail ?? item.title
@@ -29,7 +30,12 @@ function getActionIcon(item: ChatActionItem): ReactElement {
   return item.action === 'log' ? (
     <TerminalWindowIcon size={14} weight="duotone" />
   ) : (
-    <FileTypeIcon fileName={getActionFileName(item)} size={14} weight="duotone" />
+    <FileTypeIcon
+      fileName={getActionFileName(item)}
+      size={14}
+      weight="duotone"
+      color={ActionFileIconColor}
+    />
   )
 }
 

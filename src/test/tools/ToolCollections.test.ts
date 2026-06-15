@@ -724,6 +724,13 @@ test('prompt feature manifests only reference registered tools and categories', 
     'office-pdf-convert'
   )
   assert.equal(
+    getRequiredPromptFeatureForTool(
+      'convert_document_to_markdown',
+      getToolCategoryId('convert_document_to_markdown')
+    ),
+    'office'
+  )
+  assert.equal(
     getRequiredPromptFeatureForTool('show_widget', getToolCategoryId('show_widget')),
     null
   )

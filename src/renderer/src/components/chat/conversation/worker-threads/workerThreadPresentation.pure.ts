@@ -66,6 +66,76 @@ export function isWorkerThreadActive(thread: ChatWorkerThread): boolean {
   return thread.status !== 'completed' && thread.status !== 'failed' && thread.status !== 'aborted'
 }
 
+export type WorkerThreadSummaryTone = 'running' | 'completed' | 'failed' | 'waiting'
+
+function normalizeSummaryText(value: Nullable<string> | undefined): Nullable<string> {
+  const normalized = value?.replace(/\s+/gu, ' ').trim()
+  return normalized ? normalized : null
+}
+
+function firstSummarySentence(value: string): string {
+  const sentenceMatch = value.match(/^(.+?[.!?。！？])(?:\s|$)/u)
+  const sentence = sentenceMatch?.[1]?.trim() || value
+
+  return sentence.length > 140 ? `${sentence.slice(0, 137).trimEnd()}...` : sentence
+}
+
+function getFirstSummaryCandidate(values: Array<Nullable<string> | undefined>): Nullable<string> {
+  for (const value of values) {
+    const normalized = normalizeSummaryText(value)
+    if (normalized) return normalized
+  }
+
+  return null
+}
+
+export function resolveWorkerThreadSummaryTone(thread: ChatWorkerThread): WorkerThreadSummaryTone {
+  switch (thread.status) {
+    case 'completed':
+      return 'completed'
+    case 'failed':
+    case 'aborted':
+      return 'failed'
+    case 'awaiting_confirmation':
+    case 'awaiting_input':
+    case 'pending':
+      return 'waiting'
+    default:
+      return 'running'
+  }
+}
+
+export function getWorkerThreadSummaryLabel(
+  thread: ChatWorkerThread,
+  t: (key: MessageKey, params?: Record<string, string | number>) => string
+): string {
+  return isWorkerThreadActive(thread)
+    ? t('chat.workerThreadCurrentAction')
+    : t('chat.workerThreadResultSummary')
+}
+
+export function getWorkerThreadSummaryText(
+  thread: ChatWorkerThread,
+  t: (key: MessageKey, params?: Record<string, string | number>) => string
+): string {
+  if (thread.status === 'failed' || thread.status === 'aborted') {
+    const failureText = getFirstSummaryCandidate([thread.error, thread.summary, thread.output])
+    return failureText ? firstSummarySentence(failureText) : t('chat.workerThreadWaitingForOutput')
+  }
+
+  if (isWorkerThreadActive(thread)) return (
+    getFirstSummaryCandidate([
+      thread.dag?.latestSummary,
+      thread.output,
+      thread.phase,
+      thread.summary,
+    ]) ?? t('chat.workerThreadWaitingForOutput')
+  )
+
+  const finalText = getFirstSummaryCandidate([thread.summary, thread.dag?.latestSummary, thread.output])
+  return finalText ? firstSummarySentence(finalText) : t('chat.workerThreadWaitingForOutput')
+}
+
 function formatWorkerThreadList(
   label: string,
   items: readonly string[],

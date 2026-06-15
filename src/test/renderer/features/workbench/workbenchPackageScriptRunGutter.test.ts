@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url'
 
 import { test } from 'bun:test'
 
+import { inferWorkbenchPackageManagerForPackageJsonPath } from '../../../../renderer/src/features/workbench/models/commands/workbenchPackageScriptCommand'
 import {
   buildWorkbenchPackageScriptRunActions,
   shouldShowWorkbenchPackageScriptRunGutter,
@@ -56,16 +57,30 @@ test('workbench package script run actions expose command and line for root pack
   ])
 })
 
-test('workbench package script run gutter is limited to root package.json', () => {
+test('workbench package script run gutter supports nested package.json files', () => {
   assert.equal(shouldShowWorkbenchPackageScriptRunGutter('package.json'), true)
-  assert.equal(shouldShowWorkbenchPackageScriptRunGutter('apps/web/package.json'), false)
-  assert.deepEqual(
+  assert.equal(shouldShowWorkbenchPackageScriptRunGutter('apps/web/package.json'), true)
+  assert.equal(
     buildWorkbenchPackageScriptRunActions({
       content: packageJson,
       packageManager: 'bun',
       path: 'apps/web/package.json',
-    }),
-    []
+    })[0]?.command,
+    'cd apps/web && bun run dev'
+  )
+})
+
+test('workbench package script run actions infer package manager from package directory locks', () => {
+  assert.equal(
+    inferWorkbenchPackageManagerForPackageJsonPath(
+      'apps/web/package.json',
+      [
+        { path: 'bun.lock', name: 'bun.lock' },
+        { path: 'apps/web/package-lock.json', name: 'package-lock.json' },
+      ],
+      'bun'
+    ),
+    'npm'
   )
 })
 
@@ -91,6 +106,13 @@ test('workbench editor wires package script run gutter into the existing run com
     ),
     'utf8'
   )
+  const standaloneModelSource = readFileSync(
+    resolve(
+      testDirectory,
+      '../../../../renderer/src/features/workbench/hooks/useStandaloneWorkbenchPageModel.tsx'
+    ),
+    'utf8'
+  )
 
   assert.match(codeMirrorEditorSource, /createWorkbenchPackageScriptRunGutterExtension/u)
   assert.match(codeMirrorEditorSource, /packageScriptRunCompartment/u)
@@ -98,4 +120,10 @@ test('workbench editor wires package script run gutter into the existing run com
   assert.match(editorPanelSource, /onRunPackageScript=\{onRunPackageScript\}/u)
   assert.match(adapterSource, /openBottomTool\('run'\)/u)
   assert.match(adapterSource, /runCommand\(command\)/u)
+  assert.match(standaloneModelSource, /activePackageScriptRunConfigurations/u)
+  assert.match(standaloneModelSource, /buildWorkbenchPackageScriptRunActions/u)
+  assert.match(
+    standaloneModelSource,
+    /activePackageScriptRunConfigurations,[\s\S]*workbench\.runConfigurations/u
+  )
 })

@@ -1,4 +1,4 @@
-import { Fragment, memo, type ReactElement, useCallback, useEffect } from 'react'
+import { Fragment, memo, type ReactElement, type ReactNode, useCallback, useEffect } from 'react'
 
 import type {
   ChatMessage,
@@ -60,6 +60,7 @@ interface ChatTranscriptProps {
   }>
   getRuntimeCostContexts?: (message: ChatMessage) => ChatTurnContextSnapshot[]
   getGoalCompletionSummary?: (message: ChatMessage) => Nullable<GoalCompletionActivitySummary>
+  renderAfterMessage?: (message: ChatMessage) => Nullable<ReactNode>
   getDvdAction?: (message: ChatMessage) => LooseOptional<{
     label: string
     disabled?: boolean
@@ -105,6 +106,7 @@ function ChatTranscriptInner({
   billingModel,
   getRuntimeCostContexts,
   getGoalCompletionSummary,
+  renderAfterMessage,
   getDvdAction,
   onOpenBrowserLink,
   onOpenFileChange,
@@ -203,9 +205,16 @@ function ChatTranscriptInner({
 
   return (
     <div className={className} data-chat-transcript={sessionId}>
-      {messages.map((message) => (
-        <Fragment key={getChatTranscriptMessageKey(message)}>{renderMessageItem(message)}</Fragment>
-      ))}
+      {messages.map((message) => {
+        const afterMessage = renderAfterMessage?.(message)
+
+        return (
+          <Fragment key={getChatTranscriptMessageKey(message)}>
+            {renderMessageItem(message)}
+            {afterMessage}
+          </Fragment>
+        )
+      })}
     </div>
   )
 }

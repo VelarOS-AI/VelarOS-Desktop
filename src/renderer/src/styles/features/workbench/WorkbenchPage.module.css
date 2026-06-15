@@ -159,8 +159,10 @@
   --workbench-file-swift: #f05138;
   --workbench-file-vue: #42b883;
   --workbench-file-sql: #e38c00;
+  --workbench-file-document: var(--status-blue);
+  --workbench-file-text: var(--status-blue);
   --workbench-file-code: #6e7681;
-  --workbench-file-generic: var(--workbench-text-muted);
+  --workbench-file-generic: var(--status-blue);
   --workbench-selection-bg: var(--chrome-rail-selected-bg);
   --workbench-selection-secondary-bg: var(--background-muted);
   --workbench-editor-bg: var(--card);
@@ -335,8 +337,10 @@
   --workbench-file-swift: #ff7b54;
   --workbench-file-vue: #6aab73;
   --workbench-file-sql: #f0a070;
+  --workbench-file-document: var(--status-blue);
+  --workbench-file-text: var(--status-blue);
   --workbench-file-code: #9aa1ad;
-  --workbench-file-generic: var(--workbench-text-muted);
+  --workbench-file-generic: var(--status-blue);
   --workbench-editor-diagnostic-error-fg: #b71c1c;
   --workbench-editor-diagnostic-error-underline: #f14c4c;
   --workbench-editor-diagnostic-warning-underline: #cca700;
@@ -2715,10 +2719,13 @@ button.statusBarItem:hover {
 }
 
 .treeFileIcon[data-kind='document'],
+.commitFileIcon[data-kind='document'] {
+  color: var(--workbench-file-document);
+}
+
 .treeFileIcon[data-kind='text'],
-.commitFileIcon[data-kind='document'],
 .commitFileIcon[data-kind='text'] {
-  color: var(--muted-foreground);
+  color: var(--workbench-file-text);
 }
 
 .treeFileIcon[data-kind='html'],

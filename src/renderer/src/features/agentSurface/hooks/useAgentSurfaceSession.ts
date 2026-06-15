@@ -1,3 +1,5 @@
+import { useMemo } from 'react'
+
 import type { AgentDeveloperContext, AgentSurfaceId, WorkspaceRootEntry } from '@velaros/core/types'
 
 import { type useChat } from '@hooks/chat'
@@ -79,6 +81,13 @@ export function useAgentSurfaceSessionFromRuntimeContext({
     stopStreaming: chat.chatRuntime.stopStreaming,
     validateBeforeSend: chat.preflight.validateBeforeSend,
   })
+  const conversationQueuedMessages = useMemo(
+    () =>
+      composer.preflightDecisionMessages.length
+        ? [...chat.chatRuntime.queuedMessages, ...composer.preflightDecisionMessages]
+        : chat.chatRuntime.queuedMessages,
+    [chat.chatRuntime.queuedMessages, composer.preflightDecisionMessages]
+  )
 
   const conversation = useChatConversationViewModel({
     activeWorkspaceRoot: toNullable(conversationWorkspace?.activeWorkspaceRoot),
@@ -91,7 +100,8 @@ export function useAgentSurfaceSessionFromRuntimeContext({
     locale: chat.i18n.locale,
     messages: chat.chatRuntime.messages,
     queuedComposerDrafts: composer.queuedDrafts,
-    queuedMessages: chat.chatRuntime.queuedMessages,
+    queuedMessages: conversationQueuedMessages,
+    preflightUserActionCardId: composer.planModePreflightCard?.id ?? null,
     runningLabel: chat.i18n.t('chat.running'),
     runtime: chat.chatRuntime.runtime,
     trace: chat.chatRuntime.trace,
