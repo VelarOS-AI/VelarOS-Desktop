@@ -32,15 +32,20 @@ export function useMemoryGraphChat({
     currentSession,
     runtime,
   } = useChat()
-  const preflight = useAgentSurfacePreflight({ runtimeStatus: runtime.status })
+  const sessionReady = currentSession.kind === 'memory'
+  const visibleMessages = sessionReady ? messages : []
+  const visibleIsStreaming = sessionReady && isStreaming
+  const preflight = useAgentSurfacePreflight({
+    runtimeStatus: sessionReady ? runtime.status : 'idle',
+  })
   const [note, setNote] = useState('')
   const chatEndRef = useRef<HTMLDivElement>(null)
   const composerRef = useRef<HTMLTextAreaElement>(null)
   const wasStreamingRef = useRef(false)
 
   useEffect(() => {
-    if (currentSession.kind !== 'chat') {
-      ensureSessionKind('chat')
+    if (currentSession.kind !== 'memory') {
+      ensureSessionKind('memory')
     }
   }, [currentSession.kind, ensureSessionKind])
 
@@ -52,19 +57,19 @@ export function useMemoryGraphChat({
   })
 
   useEffect(() => {
-    if (wasStreamingRef.current && !isStreaming) {
+    if (wasStreamingRef.current && !visibleIsStreaming) {
       onGraphDataChanged?.()
     }
-    wasStreamingRef.current = isStreaming
-  }, [isStreaming, onGraphDataChanged])
+    wasStreamingRef.current = visibleIsStreaming
+  }, [onGraphDataChanged, visibleIsStreaming])
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
-  }, [isStreaming, messages.length])
+  }, [visibleIsStreaming, visibleMessages.length])
 
   const sendChatMessage = useCallback(async () => {
     const visibleMessage = note.trim()
-    if (!visibleMessage || isStreaming) return
+    if (!sessionReady || !visibleMessage || visibleIsStreaming) return
 
     const canProceed = await preflight.validateBeforeSend()
     if (!canProceed) return
@@ -86,7 +91,7 @@ export function useMemoryGraphChat({
 
     setNote('')
     await sendMessage(submission)
-  }, [isStreaming, note, preflight, prompt, sendMessage])
+  }, [note, preflight, prompt, sendMessage, sessionReady, visibleIsStreaming])
 
   const queueDraft = useCallback((draft: string) => {
     const text = draft.trim()
@@ -102,12 +107,12 @@ export function useMemoryGraphChat({
   }, [])
 
   const initError = preflight.preflightNotice?.description ?? preflight.preflightNotice?.title ?? null
-  const hasChatActivity = messages.length > 0 || isStreaming || !!initError
+  const hasChatActivity = visibleMessages.length > 0 || visibleIsStreaming || !!initError
   const isChatExpanded = hasChatActivity || !note.trim().isEmpty
 
   return {
-    messages,
-    isStreaming,
+    messages: visibleMessages,
+    isStreaming: visibleIsStreaming,
     initError,
     note,
     setNote,
@@ -118,6 +123,7 @@ export function useMemoryGraphChat({
     stopChat: stopStreaming,
     hasChatActivity,
     isChatExpanded,
+    sessionReady,
     placeholder: selectedMemory
       ? t('memoryPage.graphChatPlaceholderSelected', { title: selectedMemory.title })
       : t('memoryPage.graphChatPlaceholderDefault'),

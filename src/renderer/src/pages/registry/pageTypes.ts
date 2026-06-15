@@ -10,6 +10,7 @@ export const PageIds = ['chat', 'workbench', 'memory', 'devWorkbench', 'settings
 export type PageId = (typeof PageIds)[number]
 export type PagePath = `/${string}`
 export type PageSessionKind = 'chat' | 'dev'
+export type PageRuntimeSessionKind = PageSessionKind | 'memory'
 export type PageDevGate = 'debugFeatures'
 
 export interface PageGateContext {
@@ -17,7 +18,7 @@ export interface PageGateContext {
 }
 
 export interface PageRouteRenderContext {
-  currentSessionKind: PageSessionKind
+  currentSessionKind: PageRuntimeSessionKind
   chat: {
     conversationVersion: number
     browserStartPageActive: boolean

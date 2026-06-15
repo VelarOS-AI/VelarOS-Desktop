@@ -1,11 +1,16 @@
 import type { ChatSession } from '@hooks/chat'
-import { isPageVisible, type PageDefinition, type PageGateContext } from '@/config/pages.config'
+import {
+  isPageVisible,
+  type PageDefinition,
+  type PageGateContext,
+  type PageSessionKind,
+} from '@/config/pages.config'
 
 type SidebarPaneSession = Pick<ChatSession, 'kind'>
 
 export interface SidebarSessionPaneState<TSession extends SidebarPaneSession> {
   visible: boolean
-  mode: Nullable<ChatSession['kind']>
+  mode: Nullable<PageSessionKind>
   sessions: TSession[]
 }
 

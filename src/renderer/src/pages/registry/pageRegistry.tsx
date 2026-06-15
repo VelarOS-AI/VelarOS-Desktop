@@ -113,5 +113,6 @@ export type {
   PageId,
   PagePath,
   PageRouteRenderContext,
+  PageRuntimeSessionKind,
   PageSessionKind,
 } from './pageTypes'

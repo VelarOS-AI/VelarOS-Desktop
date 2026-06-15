@@ -28,6 +28,7 @@ import {
   type PageGateContext,
   type PageId,
   type PageRouteRenderContext,
+  type PageSessionKind,
   renderPageRoute,
 } from '@/config/pages.config'
 
@@ -70,6 +71,10 @@ function preloadChatPageRoute(): Promise<unknown> {
   })
 
   return chatPagePreload
+}
+
+function isPageSessionKind(kind: string): kind is PageSessionKind {
+  return kind === 'chat' || kind === 'dev'
 }
 
 function App(): ReactElement {
@@ -240,7 +245,9 @@ function MainApp(): ReactElement {
 
     // 仅让 URL 跟随会话类型，避免反向改 kind；首屏恢复会话时常用 navigate 规避路由竞态。
     if (pageDefinition.sessionKind && currentSession.kind !== pageDefinition.sessionKind) {
-      const sessionPageDefinition = getPageDefinitionForSessionKind(currentSession.kind)
+      const sessionPageDefinition = isPageSessionKind(currentSession.kind)
+        ? getPageDefinitionForSessionKind(currentSession.kind)
+        : null
       if (sessionPageDefinition && isPageVisible(sessionPageDefinition, pageGateContext)) {
         void navigate(sessionPageDefinition.path, { replace: true })
         return
@@ -270,15 +277,23 @@ function MainApp(): ReactElement {
     runtime.status === 'awaiting-input'
   const hasStartedChatSession =
     !currentSession.messages.isEmpty || (currentSession.messagePaging?.totalCount ?? 0) > 0
+  const chatTopBarSession = isPageSessionKind(currentSession.kind)
+    ? {
+        id: currentSession.id,
+        kind: currentSession.kind,
+        projectRef: currentSession.projectRef,
+        workspaceVersion: currentSession.workspaceVersion,
+      }
+    : null
 
   const chatWorkspaceStageTopActions = isBrowserLayoutCapablePage ? (
     <div id={CHAT_WORKSPACE_STAGE_TOPBAR_CONTROLS_ID} className={styles.emptyTopBarControlsHost} />
   ) : null
   const chatTopBarActions = optionalWhen(
-    isBrowserLayoutCapablePage,
+    isBrowserLayoutCapablePage && !!chatTopBarSession,
     <Suspense fallback={null}>
       <LazyChatTopBarControls
-        currentSession={currentSession}
+        currentSession={chatTopBarSession!}
         enabled={isBrowserLayoutCapablePage}
         isBrowserLayoutActive={isChatBrowserLayoutActive}
         isChatPage={isBrowserLayoutCapablePage}
@@ -293,11 +308,11 @@ function MainApp(): ReactElement {
     </Suspense>
   )
   const chatSpaceDock = optionalWhen(
-    isBrowserLayoutCapablePage && hasStartedChatSession,
+    isBrowserLayoutCapablePage && hasStartedChatSession && !!chatTopBarSession,
     <div className={styles.chatSpaceDock} data-chat-space-dock>
       <Suspense fallback={null}>
         <LazyChatTopBarControls
-          currentSession={currentSession}
+          currentSession={chatTopBarSession!}
           enabled={isBrowserLayoutCapablePage}
           isBrowserLayoutActive={isChatBrowserLayoutActive}
           isChatPage={isBrowserLayoutCapablePage}
@@ -326,10 +341,10 @@ function MainApp(): ReactElement {
       <TopBar
         meta={{
           contextControl: optionalWhen(
-            isBrowserLayoutCapablePage,
+            isBrowserLayoutCapablePage && !!chatTopBarSession,
             <Suspense fallback={null}>
               <LazyChatTopBarControls
-                currentSession={currentSession}
+                currentSession={chatTopBarSession!}
                 enabled={isBrowserLayoutCapablePage}
                 isBrowserLayoutActive={isChatBrowserLayoutActive}
                 isChatPage={isBrowserLayoutCapablePage}

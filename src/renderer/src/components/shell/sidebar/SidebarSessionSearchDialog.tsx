@@ -18,6 +18,7 @@ import {
 import type { ChatSession } from '@hooks/chat'
 import { type SidebarSessionSearchGroupView, useSidebarSessionSearch } from '@hooks/shell/useSidebarSessionSearch'
 import { StyleUtils } from '@utils/style/style.utils'
+import type { PageSessionKind } from '@/config/pages.config'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/shell/Sidebar.module.css'
@@ -27,7 +28,7 @@ const cx = StyleUtils.bindCx(styles)
 interface SidebarSessionSearchDialogProps {
   open: boolean
   sessions: ChatSession[]
-  sessionKind: ChatSession['kind']
+  sessionKind: PageSessionKind
   activeSessionId: string
   onOpenChange: (open: boolean) => void
   onNavigateChat: () => void

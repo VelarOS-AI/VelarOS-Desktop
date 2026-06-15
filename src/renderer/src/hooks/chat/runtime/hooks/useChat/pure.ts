@@ -138,6 +138,7 @@ export function buildMemorySaveCardBlock(
 }
 
 export function buildAutoMemoryRequestPlan(session: ChatSession): Nullable<AutoMemoryRequestPlan> {
+  if (session.kind === 'memory') return null
   if (session.runtime.status !== 'completed' || session.isStreaming) return null
 
   const workspaceRoot = session.workspaceSourceRoot?.trim() ?? ''

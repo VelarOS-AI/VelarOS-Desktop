@@ -31,6 +31,7 @@ export interface UseChatPageSurfaceResult {
   session: ChatSession
   workspace: {
     activeProjectRootPath: Nullable<string>
+    isSystemWorkspaceActive: boolean
     projectRoots: WorkspaceRootEntry[]
     setActiveProjectRootPath: ReturnType<
       typeof useChatPageWorkspaceBrowserSlice
@@ -102,6 +103,10 @@ export function useChatPageSurface({
       activeProjectRootPath: workspaceBrowser.workspaceOverview
         ? getActiveProjectWorkspaceRootPath(workspaceBrowser.workspaceOverview)
         : null,
+      isSystemWorkspaceActive: workspaceBrowser.workspaceOverview
+        ? !workspaceBrowser.workspaceOverview.browserSiteContext &&
+          !workspaceBrowser.workspaceOverview.workspaceRoots.some((root) => root.active)
+        : false,
       projectRoots: workspaceBrowser.workspaceOverview?.workspaceRoots.filter(
         (root) => root.source === WorkspaceRootSource.Project
       ) ?? [],

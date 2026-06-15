@@ -822,7 +822,7 @@ export interface ChatMessagePaging {
  */
 export interface StoredChatSession {
   id: string
-  kind?: LooseOptional<'chat' | 'dev'>
+  kind?: LooseOptional<'chat' | 'dev' | 'memory'>
   title: string
   titleManuallyEdited?: boolean
   createdAt: number
@@ -937,7 +937,7 @@ export type ChatSessionSearchMatchType = 'keyword'
 export interface ChatSessionSearchRequest {
   query: string
   limit?: LooseOptional<number>
-  kinds?: LooseOptional<Array<'chat' | 'dev'>>
+  kinds?: LooseOptional<Array<'chat' | 'dev' | 'memory'>>
 }
 
 export interface ChatSessionSearchMatch {
@@ -953,7 +953,7 @@ export interface ChatSessionSearchMatch {
 export interface ChatSessionSearchResultGroup {
   sessionId: string
   title: string
-  kind: 'chat' | 'dev'
+  kind: 'chat' | 'dev' | 'memory'
   createdAt: number
   updatedAt: number
   topScore: number

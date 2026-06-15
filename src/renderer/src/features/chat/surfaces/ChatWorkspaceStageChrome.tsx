@@ -14,6 +14,7 @@ import { createPortal } from 'react-dom'
 import {
   CornersInIcon,
   CornersOutIcon,
+  FileIcon,
   FolderIcon,
   SidebarSimpleIcon,
   WrenchIcon,
@@ -35,6 +36,11 @@ const ChatWorkspaceStageTopBarControlsId = 'chat-workspace-stage-topbar-controls
 const LazyChatWorkspaceWorkbenchStage = lazy(async () =>
   import('@/features/chat/surfaces/ChatWorkspaceWorkbenchStage').then((module) => ({
     default: module.ChatWorkspaceWorkbenchStage,
+  }))
+)
+const LazyChatSystemWorkspaceStage = lazy(async () =>
+  import('@/features/chat/surfaces/ChatSystemWorkspaceStage').then((module) => ({
+    default: module.ChatSystemWorkspaceStage,
   }))
 )
 
@@ -93,20 +99,28 @@ type ChatWorkspaceStageChromeChildren =
 interface ChatWorkspaceStageChromeProps {
   children: ChatWorkspaceStageChromeChildren
   debugOpen: boolean
+  isSystemWorkspaceActive?: boolean
   messages: ChatMessage[]
   requestedWorkspacePath?: LooseOptional<string>
+  requestedSystemWorkspacePath?: LooseOptional<string>
+  sessionId: string
   workspaceRootPath?: LooseOptional<string>
   onDebugOpenChange?: (open: boolean) => void
+  onRequestedSystemWorkspacePathConsumed?: () => void
   onRequestedWorkspacePathConsumed?: () => void
 }
 
 export function ChatWorkspaceStageChrome({
   children,
   debugOpen,
+  isSystemWorkspaceActive = false,
   messages,
   onDebugOpenChange,
+  onRequestedSystemWorkspacePathConsumed,
   onRequestedWorkspacePathConsumed,
   requestedWorkspacePath = null,
+  requestedSystemWorkspacePath = null,
+  sessionId,
   workspaceRootPath = null,
 }: ChatWorkspaceStageChromeProps): ReactElement {
   const { debugFeaturesEnabled } = useRendererPreferences()
@@ -125,7 +139,9 @@ export function ChatWorkspaceStageChrome({
   const chatRailWidthRef = useRef(chatRailWidth)
   const filePanelWidthRef = useRef(filePanelWidth)
   const isWorkspaceStageFilePanelInlineRef = useRef(isWorkspaceStageFilePanelInline)
-  const hasWorkspaceStage = !!workspaceRootPath
+  const hasProjectStage = !!workspaceRootPath
+  const hasSystemFileStage = isSystemWorkspaceActive
+  const hasWorkspaceStage = hasProjectStage || hasSystemFileStage
   const chatRail = isFunction(children) ? children(stageFileActions) : children
   const activeWorkspacePath = requestedWorkspacePath ?? resolveChatWorkspaceStageActivePath(messages)
   const sessionChangeEntries = resolveChatWorkspaceStageSessionChanges(messages)
@@ -187,7 +203,7 @@ export function ChatWorkspaceStageChrome({
       resizeObserver?.disconnect()
       window.removeEventListener('resize', syncWorkspaceStageLayout)
     }
-  }, [syncWorkspaceStageLayout, workspaceRootPath])
+  }, [hasWorkspaceStage, syncWorkspaceStageLayout])
 
   useEffect(() => {
     syncWorkspaceStageLayout()
@@ -287,6 +303,7 @@ export function ChatWorkspaceStageChrome({
     onDebugOpenChange?.(!debugOpen)
   }, [debugOpen, onDebugOpenChange])
 
+  const filePanelToggleLabel = hasProjectStage ? 'Toggle file tree' : 'Toggle file panel'
   const topBarControls = (
     <div className={styles.workspaceStageControls}>
       {hasWorkspaceStage && isWorkspaceStageOpen ? (
@@ -306,12 +323,16 @@ export function ChatWorkspaceStageChrome({
             variant="ghost"
             size="icon-sm"
             className={styles.workspaceStageControlButton}
-            title="Toggle file tree"
-            label="Toggle file tree"
+            title={filePanelToggleLabel}
+            label={filePanelToggleLabel}
             data-active={isWorkspaceStageFilePanelOpen ? 'true' : 'false'}
             onClick={toggleWorkspaceStageFilePanel}
           >
-            <FolderIcon size={18} weight="duotone" />
+            {hasProjectStage ? (
+              <FolderIcon size={18} weight="duotone" />
+            ) : (
+              <FileIcon size={18} weight="duotone" />
+            )}
           </IconButton>
         </>
       ) : null}
@@ -355,7 +376,7 @@ export function ChatWorkspaceStageChrome({
         style={contentStyle}
       >
         <div className={styles.chatRail}>{chatRail}</div>
-        {workspaceRootPath ? (
+        {hasWorkspaceStage ? (
           <>
             <div
               className={styles.workspaceStageSplitter}
@@ -368,20 +389,35 @@ export function ChatWorkspaceStageChrome({
             </div>
             <div ref={stagePaneRef} className={styles.stagePane}>
               <Suspense fallback={<div className={styles.stageLoading} aria-busy="true" />}>
-                <LazyChatWorkspaceWorkbenchStage
-                  workspaceRootPath={workspaceRootPath}
-                  activeWorkspacePath={activeWorkspacePath}
-                  requestedWorkspacePath={requestedWorkspacePath}
-                  embeddedChrome={{
-                    filePanelWidth,
-                    isFilePanelInline: isWorkspaceStageFilePanelInline,
-                    isFilePanelOpen: isWorkspaceStageFilePanelOpen,
-                    onFilePanelResizePointerDown: handleWorkspaceFilePanelResizePointerDown,
-                  }}
-                  sessionChangeEntries={sessionChangeEntries}
-                  onFileActionsChange={setStageFileActions}
-                  onRequestedWorkspacePathConsumed={onRequestedWorkspacePathConsumed}
-                />
+                {workspaceRootPath ? (
+                  <LazyChatWorkspaceWorkbenchStage
+                    workspaceRootPath={workspaceRootPath}
+                    activeWorkspacePath={activeWorkspacePath}
+                    requestedWorkspacePath={requestedWorkspacePath}
+                    embeddedChrome={{
+                      filePanelWidth,
+                      isFilePanelInline: isWorkspaceStageFilePanelInline,
+                      isFilePanelOpen: isWorkspaceStageFilePanelOpen,
+                      onFilePanelResizePointerDown: handleWorkspaceFilePanelResizePointerDown,
+                    }}
+                    sessionChangeEntries={sessionChangeEntries}
+                    onFileActionsChange={setStageFileActions}
+                    onRequestedWorkspacePathConsumed={onRequestedWorkspacePathConsumed}
+                  />
+                ) : (
+                  <LazyChatSystemWorkspaceStage
+                    sessionId={sessionId}
+                    requestedWorkspacePath={requestedSystemWorkspacePath}
+                    embeddedChrome={{
+                      filePanelWidth,
+                      isFilePanelInline: isWorkspaceStageFilePanelInline,
+                      isFilePanelOpen: isWorkspaceStageFilePanelOpen,
+                      onFilePanelResizePointerDown: handleWorkspaceFilePanelResizePointerDown,
+                    }}
+                    onFileActionsChange={setStageFileActions}
+                    onRequestedWorkspacePathConsumed={onRequestedSystemWorkspacePathConsumed}
+                  />
+                )}
               </Suspense>
             </div>
           </>

@@ -242,7 +242,7 @@ export function MemoryGraph({
       placeholder={chat.placeholder}
       isChatExpanded={chat.isChatExpanded}
       hasChatActivity={chat.hasChatActivity}
-      sessionReady
+      sessionReady={chat.sessionReady}
       onSend={() => {
         void chat.sendChatMessage()
       }}

@@ -1,5 +1,5 @@
-import type { ChatSession, ChatSessionKind } from '@hooks/chat'
-import type { PageDefinition, PageId } from '@/config/pages.config'
+import type { ChatSession } from '@hooks/chat'
+import type { PageDefinition, PageId, PageSessionKind } from '@/config/pages.config'
 
 import type { SidebarSessionFolder } from './sidebarSessionFolders'
 
@@ -43,7 +43,7 @@ export interface SidebarSessionListState {
 export interface SidebarSessionListActions {
   onNavigateChat: () => void
   onNavigateDev: () => void
-  onStartNewSession: (kind?: ChatSessionKind) => string
+  onStartNewSession: (kind?: PageSessionKind) => string
   onSelectSession: (sessionId: string) => void
   onDeleteSession: (sessionId: string) => Promise<void>
   onTerminateSessionBackgroundTasks: (sessionId: string) => Promise<number>
@@ -59,7 +59,7 @@ export interface SidebarSessionListControl {
   collapsed: boolean
   sessions: ChatSession[]
   knownSessionIds: readonly string[]
-  newSessionKind: ChatSessionKind
+  newSessionKind: PageSessionKind
   activeSessionId: string
   isDeleteDisabled: boolean
   deletingSessionId: Nullable<string>

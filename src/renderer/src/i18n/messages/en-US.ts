@@ -380,7 +380,7 @@ export const enUSMessages = {
     debugView: 'Debug view',
     moreActions: 'More actions',
     contextUsage: 'Context',
-    contextUsageEstimate: 'Current context usage (estimate)',
+    contextUsageEstimate: 'Current request context usage (estimate)',
     contextUsagePressure: 'Compaction pressure',
     contextTokenEstimate: 'Tokens',
     contextPayloadEstimate: 'Payload',
@@ -460,7 +460,7 @@ export const enUSMessages = {
     contextUsageSourceEarlyShort: 'Pre-send estimate',
     contextUsageSourceRuntimeShort: 'Runtime estimate',
     contextUsageSourceFallbackShort: 'Session estimate',
-    contextUsageThresholds: 'Manual compaction above 50%; auto compaction at 80%.',
+    contextUsageThresholds: 'Measured against the usable input window; manual compaction above 50%; auto compaction at 80%.',
     contextUsageModel: 'Estimated against the {model} context window',
     contextUsageCompactingShort: 'Compacting',
     contextUsageCompactingDetail:

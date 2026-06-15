@@ -147,7 +147,7 @@ export function formatChatContextUsagePercent(percent: number): string {
 export function buildChatContextUsageDisplayMetrics(
   usage: Pick<
     ContextUsageEstimate,
-    'contextWindow' | 'estimatedTokens' | 'percent' | 'tokenPercent'
+    'contextWindow' | 'usableContextWindow' | 'estimatedTokens' | 'percent' | 'tokenPercent'
   >,
   locale: string,
   runtimeEstimate?: LooseOptional<
@@ -159,7 +159,7 @@ export function buildChatContextUsageDisplayMetrics(
     pressurePercentLabel: formatChatContextUsagePercent(usage.percent),
     tokenPercentLabel: formatChatContextUsagePercent(usage.tokenPercent),
     usedTokenLabel: formatRoundedKNumber(locale, usage.estimatedTokens),
-    totalTokenLabel: formatRoundedKNumber(locale, usage.contextWindow),
+    totalTokenLabel: formatRoundedKNumber(locale, usage.usableContextWindow),
     zoneBreakdownLabel: buildZoneBreakdownLabel(runtimeEstimate?.zoneDiagnostics, locale),
     zoneRows,
   }

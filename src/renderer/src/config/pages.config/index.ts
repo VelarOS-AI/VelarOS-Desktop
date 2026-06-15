@@ -5,6 +5,7 @@ export type {
   PageId,
   PagePath,
   PageRouteRenderContext,
+  PageRuntimeSessionKind,
   PageSessionKind,
 } from '@/pages/registry/pageRegistry'
 export {

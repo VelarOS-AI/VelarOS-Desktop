@@ -1,11 +1,11 @@
-import type { ChatSessionKind } from '@hooks/chat'
+import type { PageSessionKind } from '@/config/pages.config'
 
 interface SidebarNewSessionKindInput {
-  requestedKind?: LooseOptional<ChatSessionKind>
+  requestedKind?: LooseOptional<PageSessionKind>
 }
 
 export function resolveSidebarNewSessionKind({
   requestedKind,
-}: SidebarNewSessionKindInput): ChatSessionKind {
+}: SidebarNewSessionKindInput): PageSessionKind {
   return requestedKind ?? 'chat'
 }

@@ -80,6 +80,13 @@ function completedProjectSessionWithTurns(turns: Array<[string, string]>) {
   return completedSessionWithTurns(turns, '/work/velaros')
 }
 
+function completedMemoryGraphSessionWithTurns(turns: Array<[string, string]>) {
+  return {
+    ...completedProjectSessionWithTurns(turns),
+    kind: 'memory' as const,
+  }
+}
+
 test('buildAutoMemoryRequestPlan skips before the automatic memory window is full', () => {
   const plan = buildAutoMemoryRequestPlan(
     completedSession('记住我以后默认用中文回答', '好的，我会记住这个偏好。')
@@ -111,6 +118,19 @@ test('buildAutoMemoryRequestPlan skips when no project workspace is active', () 
       ['记录任务状态', '自动记忆正在重构。'],
       ['记录验证方式', '后续会运行 targeted tests。'],
       ['记录实现结论', '项目记忆应按工作区写入。'],
+    ])
+  )
+
+  assert.equal(plan, null)
+})
+
+test('buildAutoMemoryRequestPlan skips memory graph chat sessions', () => {
+  const plan = buildAutoMemoryRequestPlan(
+    completedMemoryGraphSessionWithTurns([
+      ['解释这个记忆节点', '这个节点来自项目记忆。'],
+      ['继续分析关联节点', '关联节点描述了上下文预算。'],
+      ['给出建议', '建议按项目作用域合并。'],
+      ['总结一下', '这是记忆图谱内的局部问答，不应再次自动写入记忆。'],
     ])
   )
 

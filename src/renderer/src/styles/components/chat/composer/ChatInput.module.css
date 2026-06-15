@@ -4,8 +4,8 @@
   @apply relative overflow-hidden border bg-card;
   --chat-input-radius: var(--ui-radius-overlay);
   --chat-input-menu-divider: var(--border);
-  --chat-input-accent-blue: var(--status-blue);
-  --chat-input-accent-blue-soft: var(--status-blue-soft);
+  --chat-input-accent-blue: #2563eb;
+  --chat-input-accent-blue-soft: rgba(37, 99, 235, 0.12);
   --chat-input-menu-selected-bg: var(--chat-input-accent-blue-soft);
   --chat-input-menu-selected-fg: var(--chat-input-accent-blue);
   --chat-input-menu-icon-bg: var(--background-muted);
@@ -937,8 +937,8 @@
 
 .composerOfficeDetailItem {
   @apply inline-flex w-full items-center border bg-transparent text-left font-medium transition-colors;
-  --composer-plugin-fg: var(--status-blue);
-  --composer-plugin-bg: var(--status-blue-soft);
+  --composer-plugin-fg: var(--chat-input-accent-blue);
+  --composer-plugin-bg: var(--chat-input-accent-blue-soft);
   --cascading-menu-item-bg: var(--composer-plugin-bg);
   --cascading-menu-item-fg: var(--composer-plugin-fg);
   --cascading-menu-item-hover-bg: var(--composer-plugin-bg);
@@ -957,8 +957,8 @@
 }
 
 .composerOfficeDetailItem[data-plugin-id='office-document'] {
-  --composer-plugin-fg: var(--status-blue);
-  --composer-plugin-bg: var(--status-blue-soft);
+  --composer-plugin-fg: var(--chat-input-accent-blue);
+  --composer-plugin-bg: var(--chat-input-accent-blue-soft);
 }
 
 .composerOfficeDetailItem[data-plugin-id='office-spreadsheet'] {

@@ -67,11 +67,17 @@ export function useChatMessageActionViewModel({
     (path: string) => formatWorkspacePathForDisplay(resolveMessagePath(path), workspaceRoots),
     [resolveMessagePath, workspaceRoots]
   )
-  const openMessagePath = useCallback(
+  const openWorkspaceStageOrMessagePath = useCallback(
     async (path: string): Promise<void> => {
-      Result.unwrap(await rendererIpc.workspace.openPath(sessionId, resolveMessagePath(path)))
+      const resolvedPath = resolveMessagePath(path)
+      if (onOpenWorkspacePath) {
+        const workspacePathHandled = await onOpenWorkspacePath(resolvedPath)
+        if (workspacePathHandled !== false) return
+      }
+
+      Result.unwrap(await rendererIpc.workspace.openPath(sessionId, resolvedPath))
     },
-    [resolveMessagePath, sessionId]
+    [onOpenWorkspacePath, resolveMessagePath, sessionId]
   )
   const openPathInLight = useCallback(
     async (path: string): Promise<void> => {
@@ -98,10 +104,10 @@ export function useChatMessageActionViewModel({
   const handleOpenAction = useCallback(
     (item: ChatActionItem): void => {
       if (item.openPath) {
-        void openMessagePath(item.openPath)
+        void openWorkspaceStageOrMessagePath(item.openPath)
       }
     },
-    [openMessagePath]
+    [openWorkspaceStageOrMessagePath]
   )
   const handleRevealAction = useCallback(
     (item: ChatActionItem): void => {

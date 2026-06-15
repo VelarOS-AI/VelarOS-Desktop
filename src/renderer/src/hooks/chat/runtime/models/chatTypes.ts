@@ -43,7 +43,7 @@ export type ChatRunStatus =
 
 export type ChatMessageRunMarkerStatus = Exclude<ChatRunStatus, 'idle' | 'running'>
 export type ChatMessageRunMarkerTurnKind = 'turn' | 'totalTurns'
-export type ChatSessionKind = 'chat' | 'dev'
+export type ChatSessionKind = 'chat' | 'dev' | 'memory'
 export type ChatRuntimeContextUsageEstimateSource =
   | StreamContextUsageEstimateSource
   | 'context-view-compaction'

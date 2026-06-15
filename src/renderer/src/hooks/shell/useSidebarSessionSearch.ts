@@ -9,6 +9,7 @@ import type { ChatSession } from '@hooks/chat'
 import { searchChatSessions } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
 import { useTimerScope } from '@hooks/generic'
 import { getSidebarSessionDisplayTitle } from '@/components/shell/sidebar/sidebarSessionList.shared'
+import type { PageSessionKind } from '@/config/pages.config'
 
 const SearchDebounceMs = 250
 
@@ -33,7 +34,7 @@ export interface UseSidebarSessionSearchLabels {
 export interface UseSidebarSessionSearchOptions extends UseSidebarSessionSearchLabels {
   open: boolean
   sessions: ChatSession[]
-  sessionKind: ChatSession['kind']
+  sessionKind: PageSessionKind
 }
 
 export interface UseSidebarSessionSearchResult {

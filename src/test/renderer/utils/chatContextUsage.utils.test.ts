@@ -354,6 +354,7 @@ test('chat context usage display uses one token occupancy percent', () => {
     {
       estimatedTokens: 72_000,
       contextWindow: 200_000,
+      usableContextWindow: 200_000,
       tokenPercent: 36,
       percent: 36,
     },
@@ -369,11 +370,29 @@ test('chat context usage display uses one token occupancy percent', () => {
   assert.deepEqual(metrics.zoneRows, [])
 })
 
+test('chat context usage display labels the same usable window used by token percent', () => {
+  const metrics = buildChatContextUsageDisplayMetrics(
+    {
+      estimatedTokens: 90_000,
+      contextWindow: 200_000,
+      usableContextWindow: 180_000,
+      tokenPercent: 50,
+      percent: 50,
+    },
+    'en-US'
+  )
+
+  assert.equal(metrics.tokenPercentLabel, '50%')
+  assert.equal(metrics.usedTokenLabel, '90k')
+  assert.equal(metrics.totalTokenLabel, '180k')
+})
+
 test('chat context usage display builds categorized zone rows', () => {
   const metrics = buildChatContextUsageDisplayMetrics(
     {
       estimatedTokens: 72_000,
       contextWindow: 200_000,
+      usableContextWindow: 200_000,
       tokenPercent: 36,
       percent: 36,
     },

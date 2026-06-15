@@ -7,6 +7,7 @@
   --row-border: color-mix(in srgb, var(--icon-fg) 18%, transparent);
   --icon-fg: var(--status-green);
   --icon-bg: color-mix(in srgb, var(--icon-fg) 12%, var(--card));
+  --message-action-file-blue: #2563eb;
   position: relative;
   overflow: hidden;
   border: 1px solid var(--row-border);
@@ -161,10 +162,8 @@
 }
 
 .fileKindGeneric {
-  --row-bg: color-mix(in srgb, var(--status-blue) 14%, var(--card));
-  --row-bg-hover: color-mix(in srgb, var(--status-blue) 19%, var(--card));
-  --icon-fg: var(--status-blue);
-  --icon-bg: color-mix(in srgb, var(--icon-fg) 18%, var(--card));
+  --row-border: transparent;
+  --icon-fg: var(--message-action-file-blue);
 }
 
 .fileKindArchive {
@@ -196,10 +195,8 @@
 }
 
 .fileKindDocument {
-  --row-bg: color-mix(in srgb, var(--status-blue) 14%, var(--card));
-  --row-bg-hover: color-mix(in srgb, var(--status-blue) 19%, var(--card));
-  --icon-fg: var(--status-blue);
-  --icon-bg: color-mix(in srgb, var(--icon-fg) 18%, var(--card));
+  --row-border: transparent;
+  --icon-fg: var(--message-action-file-blue);
 }
 
 .fileKindHtml {
@@ -245,10 +242,8 @@
 }
 
 .fileKindText {
-  --row-bg: color-mix(in srgb, var(--status-blue) 14%, var(--card));
-  --row-bg-hover: color-mix(in srgb, var(--status-blue) 19%, var(--card));
-  --icon-fg: var(--status-blue);
-  --icon-bg: color-mix(in srgb, var(--icon-fg) 18%, var(--card));
+  --row-border: transparent;
+  --icon-fg: var(--message-action-file-blue);
 }
 
 .fileKindVideo {

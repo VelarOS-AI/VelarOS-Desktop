@@ -37,15 +37,18 @@ import {
 test('chat sessions keep chat and dev kinds separate', () => {
   const chatSession = createSession('chat-1', 100, 'balanced', '', 'chat')
   const devSession = createSession('dev-1', 200, 'deep', '', 'dev')
+  const memorySession = createSession('memory-1', 300, 'balanced', '', 'memory')
   const state: ChatState = {
-    sessions: [devSession, chatSession],
+    sessions: [memorySession, devSession, chatSession],
     activeSessionId: devSession.id,
   }
 
   assert.equal(chatSession.kind, 'chat')
   assert.equal(devSession.kind, 'dev')
+  assert.equal(memorySession.kind, 'memory')
   assert.equal(getMostRecentSessionByKind(state, 'chat')?.id, 'chat-1')
   assert.equal(getMostRecentSessionByKind(state, 'dev')?.id, 'dev-1')
+  assert.equal(getMostRecentSessionByKind(state, 'memory')?.id, 'memory-1')
 })
 
 test('fresh sessions reset chip-producing configuration to defaults', () => {
@@ -264,6 +267,16 @@ test('persisted legacy sessions without a kind restore as normal chat sessions',
 
   assert.equal(restored.id, 'legacy-1')
   assert.equal(restored.kind, 'chat')
+})
+
+test('memory graph sessions survive disk restore without becoming normal chat sessions', () => {
+  const memorySession = createSession('memory-restore-1', 100, 'balanced', '', 'memory')
+  const restored = restoreSessionFromDisk(
+    JSON.parse(serializeSessionForDisk(memorySession)) as StoredChatSession
+  )
+
+  assert.equal(restored.id, 'memory-restore-1')
+  assert.equal(restored.kind, 'memory')
 })
 
 test('disk-restored running sessions clear stale streaming runtime state', () => {

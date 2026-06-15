@@ -24,10 +24,12 @@ interface WorkbenchLightFilePanelProps {
   workbenchTheme?: WorkbenchThemeId
   onContentChange?: (content: string) => void
   onSave?: () => void
+  readOnly?: boolean
 }
 
 export function WorkbenchLightFilePanel({
   tab,
+  readOnly = false,
   workbenchTheme = 'light',
   onContentChange,
   onSave,
@@ -51,7 +53,7 @@ export function WorkbenchLightFilePanel({
             path={languagePath}
             language={language}
             value={tab.content}
-            readOnly={tab.truncated}
+            readOnly={readOnly || tab.truncated}
             disabled={false}
             projectContextIndex={EMPTY_LIGHT_EDITOR_PROJECT_CONTEXT_INDEX}
             workbenchTheme={workbenchTheme}

@@ -6,6 +6,7 @@ import {
   deleteSessionWorktree,
   getWorktreeStatus,
 } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
+import type { ChatSessionKind } from '@hooks/chat/runtime/models/chatTypes'
 import { useLatest } from '@hooks/generic'
 import { loadPersistedSessionWorkspace } from '@hooks/workspace/sessionWorkspacePersistence'
 
@@ -19,7 +20,7 @@ export interface SidebarSessionRowDeleteActions {
 
 export interface SidebarSessionRowWorktreeSession {
   id: string
-  kind: 'chat' | 'dev'
+  kind: ChatSessionKind
 }
 
 export interface UseSidebarSessionRowWorktreeParams {

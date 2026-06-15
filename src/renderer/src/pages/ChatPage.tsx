@@ -136,9 +136,18 @@ function ChatPage({
   const [requestedWorkspacePath, setRequestedWorkspacePath] = useState<Nullable<string>>(null)
   const [requestedWorkspaceRootPath, setRequestedWorkspaceRootPath] =
     useState<Nullable<string>>(null)
-  const openWorkspacePathInProjectStage = useMemoizedFn(async (path: string): Promise<boolean> => {
+  const [requestedSystemWorkspacePath, setRequestedSystemWorkspacePath] =
+    useState<Nullable<string>>(null)
+  const openWorkspacePathInStage = useMemoizedFn(async (path: string): Promise<boolean> => {
     const projectRoot = findWorkspaceRootForPath(path, workspace.projectRoots)
-    if (!projectRoot) return false
+    if (!projectRoot) {
+      if (workspace.isSystemWorkspaceActive) {
+        setRequestedSystemWorkspacePath(path)
+        return true
+      }
+
+      return false
+    }
 
     setRequestedWorkspacePath(path)
     setRequestedWorkspaceRootPath(projectRoot.path)
@@ -153,6 +162,9 @@ function ChatPage({
   const clearRequestedWorkspacePath = useMemoizedFn((): void => {
     setRequestedWorkspacePath(null)
     setRequestedWorkspaceRootPath(null)
+  })
+  const clearRequestedSystemWorkspacePath = useMemoizedFn((): void => {
+    setRequestedSystemWorkspacePath(null)
   })
   const renderChatPane = (
     workspaceStageActions: ChatWorkspaceStageFileActions = EmptyChatWorkspaceStageFileActions
@@ -175,7 +187,7 @@ function ChatPage({
       variant={chatPaneVariant}
       onOpenBrowserLink={browserSurface.openBrowserLink}
       onOpenFileChange={workspaceStageActions.onOpenFileChange}
-      onOpenWorkspacePath={openWorkspacePathInProjectStage}
+      onOpenWorkspacePath={openWorkspacePathInStage}
       onReviewFileChanges={workspaceStageActions.onReviewFileChanges}
     />
   )
@@ -186,10 +198,14 @@ function ChatPage({
     <Suspense fallback={chatPane}>
       <LazyChatWorkspaceStageChrome
         debugOpen={debug.open}
+        isSystemWorkspaceActive={workspace.isSystemWorkspaceActive}
         messages={conversation.conversationState.messages}
         requestedWorkspacePath={activeRequestedWorkspacePath}
+        requestedSystemWorkspacePath={requestedSystemWorkspacePath}
+        sessionId={session.id}
         workspaceRootPath={workspace.activeProjectRootPath}
         onDebugOpenChange={debug.onOpenChange}
+        onRequestedSystemWorkspacePathConsumed={clearRequestedSystemWorkspacePath}
         onRequestedWorkspacePathConsumed={clearRequestedWorkspacePath}
       >
         {(workspaceStageActions) => renderChatPane(workspaceStageActions)}

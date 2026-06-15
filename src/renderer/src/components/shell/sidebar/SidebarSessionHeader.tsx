@@ -10,7 +10,7 @@ import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { Inline } from '@velaros/ui/primitives/layout/Inline'
 
-import { type ChatSessionKind } from '@hooks/chat'
+import type { PageSessionKind } from '@/config/pages.config'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/shell/Sidebar.module.css'
@@ -18,7 +18,7 @@ import styles from '@/styles/components/shell/Sidebar.module.css'
 interface SidebarSessionHeaderProps {
   keyboardNavigationActive: boolean
   keyboardNavigationVisualActive?: boolean
-  onStartNewSession: (kind?: ChatSessionKind) => void
+  onStartNewSession: (kind?: PageSessionKind) => void
   onCreateFolder: () => void
   onOpenSearch: () => void
   onToggleKeyboardNavigation: () => void

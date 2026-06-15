@@ -10,8 +10,8 @@ import type { AutoVerificationMode, ThinkingDepth } from '../types/team'
 
 import { WorkspaceSpaceKind, type WorkspaceSpaceKind as WorkspaceSpaceKindValue } from './workspaceSpaces'
 
-/** 磁盘 session kind：`chat` 普通会话，`dev` 开发工作台会话。 */
-export type StoredChatSessionKind = 'chat' | 'dev'
+/** 磁盘 session kind：`chat` 普通会话，`dev` 开发工作台会话，`memory` 记忆页图谱问答。 */
+export type StoredChatSessionKind = 'chat' | 'dev' | 'memory'
 
 interface TypedEnumAsserts<T extends string> {
   values: readonly T[]
@@ -71,7 +71,11 @@ const orchestratorModeField = createTypedEnumAsserts(
   'orchestratorMode'
 )
 
-const StoredChatSessionKindValues = ['chat', 'dev'] as const satisfies readonly StoredChatSessionKind[]
+const StoredChatSessionKindValues = [
+  'chat',
+  'dev',
+  'memory',
+] as const satisfies readonly StoredChatSessionKind[]
 const storedChatSessionKindField = createTypedEnumAsserts(
   StoredChatSessionKindValues,
   'sessionKind'
