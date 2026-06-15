@@ -11,10 +11,11 @@
 
 .panel {
   @apply fixed z-50 flex min-w-0 flex-col overflow-hidden border bg-card shadow-xl;
-  top: 3.75rem;
-  right: 1.5rem;
+  top: 50%;
+  left: 50%;
   width: min(42rem, calc(100vw - 3rem));
   max-height: min(72vh, 38rem);
+  transform: translate(-50%, -50%);
   border-radius: var(--ui-radius-panel);
   border-color: color-mix(in srgb, var(--border) 78%, transparent);
   background: color-mix(in srgb, var(--card) 98%, transparent);
@@ -23,7 +24,7 @@
 }
 
 .panelHeader {
-  @apply flex min-w-0 shrink-0 cursor-move select-none items-center gap-3 border-b px-4 py-3;
+  @apply flex min-w-0 shrink-0 cursor-move select-none items-center gap-3 border-b px-3 py-2;
   border-color: color-mix(in srgb, var(--border) 72%, transparent);
   touch-action: none;
 }
@@ -36,12 +37,6 @@
 
 .panelTitle svg {
   @apply shrink-0 text-muted-foreground;
-}
-
-.panelCount {
-  @apply shrink-0 rounded-full bg-muted px-2 py-0.5 font-medium text-muted-foreground;
-  font-size: 10px;
-  line-height: var(--ui-line-tight);
 }
 
 .panelHeaderActions {
@@ -164,8 +159,6 @@
 
 @media (max-width: 720px) {
   .panel {
-    left: 0.75rem;
-    right: 0.75rem;
-    width: auto;
+    width: calc(100vw - 1.5rem);
   }
 }

@@ -575,7 +575,10 @@ export interface RendererIpcMethodTable {
   performWorkspaceGitAction: (
     sessionId: string,
     action: SystemWorkspaceGitActionRequest['action'],
-    options?: Pick<SystemWorkspaceGitActionRequest, 'sshCommand' | 'privateKeyPath' | 'sshKeyPath'>
+    options?: Pick<
+      SystemWorkspaceGitActionRequest,
+      'githubToken' | 'privateKeyPath' | 'sshKeyPath'
+    >
   ) => Promise<Result<SystemWorkspaceGitActionResult>>
 }
 

@@ -30,6 +30,9 @@ export interface UseChatPageSurfaceResult {
   session: ChatSession
   workspace: {
     activeProjectRootPath: Nullable<string>
+    setSystemWorkspaceActive: ReturnType<
+      typeof useChatPageWorkspaceBrowserSlice
+    >['setSystemWorkspaceActive']
   }
   execution: {
     createSessionBranch: ReturnType<typeof useChat>['sessionBranchActions']['createSessionBranch']
@@ -94,6 +97,7 @@ export function useChatPageSurface({
       activeProjectRootPath: workspaceBrowser.workspaceOverview
         ? getActiveProjectWorkspaceRootPath(workspaceBrowser.workspaceOverview)
         : null,
+      setSystemWorkspaceActive: workspaceBrowser.setSystemWorkspaceActive,
     },
     execution: {
       createSessionBranch: chatContext.chatRuntime.sessionBranchActions.createSessionBranch,

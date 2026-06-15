@@ -93,7 +93,7 @@ test('ConfigStoreNormalizer defaults browser search to google and normalizes unk
   assert.equal(unknownStore.system.browser.searchEngine, 'google')
 })
 
-test('ConfigStoreNormalizer migrates git private key config and preserves ssh command', () => {
+test('ConfigStoreNormalizer migrates git private key config and preserves auth fields', () => {
   const normalizer = new ConfigStoreNormalizer()
   const legacyStore = normalizer.normalizeStore({
     system: {
@@ -105,7 +105,7 @@ test('ConfigStoreNormalizer migrates git private key config and preserves ssh co
   const explicitStore = normalizer.normalizeStore({
     system: {
       git: {
-        sshCommand: ' ssh -F ~/.ssh/config.velaros ',
+        githubToken: ' ghp_test_token ',
         privateKeyPath: ' ~/.ssh/new_key ',
         sshKeyPath: ' ~/.ssh/legacy_key ',
       },
@@ -114,7 +114,7 @@ test('ConfigStoreNormalizer migrates git private key config and preserves ssh co
 
   assert.equal(legacyStore.system.git.privateKeyPath, '~/.ssh/legacy_key')
   assert.equal(legacyStore.system.git.sshKeyPath, '~/.ssh/legacy_key')
-  assert.equal(explicitStore.system.git.sshCommand, 'ssh -F ~/.ssh/config.velaros')
+  assert.equal(explicitStore.system.git.githubToken, 'ghp_test_token')
   assert.equal(explicitStore.system.git.privateKeyPath, '~/.ssh/new_key')
   assert.equal(explicitStore.system.git.sshKeyPath, '~/.ssh/legacy_key')
 })

@@ -396,7 +396,7 @@ class ConfigNormalizer {
       DefaultSystemConfig.git.privateKeyPath
 
     return {
-      sshCommand: input?.sshCommand?.trim() || DefaultSystemConfig.git.sshCommand,
+      githubToken: input?.githubToken?.trim() || DefaultSystemConfig.git.githubToken,
       privateKeyPath,
       sshKeyPath: input?.sshKeyPath?.trim() || privateKeyPath,
     }

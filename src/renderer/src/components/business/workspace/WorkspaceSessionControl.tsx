@@ -15,7 +15,10 @@ import {
 } from '../topbar'
 
 import { WorkspaceSessionAddButton } from './WorkspaceSessionAddButton'
-import { type WorkspaceSessionControlProps } from './workspaceSessionControl.shared'
+import {
+  resolveWorkspaceSourceTagLabel,
+  type WorkspaceSessionControlProps,
+} from './workspaceSessionControl.shared'
 import { WorkspaceSessionFlyout } from './WorkspaceSessionFlyout'
 
 import styles from '@/styles/components/business/workspace/WorkspaceSessionControl.module.css'
@@ -46,6 +49,7 @@ export function WorkspaceSessionControlPreview({
     source === 'browser'
       ? styles.sourceTagBrowser
       : styles.sourceTagProject
+  const visibleSourceLabel = resolveWorkspaceSourceTagLabel(activeLabel, sourceLabel)
 
   return (
     <div className={styles.root}>
@@ -61,7 +65,11 @@ export function WorkspaceSessionControlPreview({
             aria-haspopup="menu"
           >
             <span className={styles.triggerLabel}>{activeLabel}</span>
-            <span className={`${styles.sourceTag} ${sourceClassName}`}>{sourceLabel}</span>
+            {visibleSourceLabel ? (
+              <span className={`${styles.sourceTag} ${sourceClassName}`}>
+                {visibleSourceLabel}
+              </span>
+            ) : null}
             {!readOnly && <CaretDownIcon size={14} className={styles.triggerCaret} />}
           </Button>
         </TopBarControlMain>

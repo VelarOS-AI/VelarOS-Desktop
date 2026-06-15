@@ -87,14 +87,15 @@ export function SystemSettingsSection(): ReactElement {
       <SettingsSection title={gitSettings.title}>
         <SettingsCard>
           <SettingsRow
-            title={gitSettings.sshCommand.label}
-            description={gitSettings.sshCommand.hint}
+            title={gitSettings.githubToken.label}
+            description={gitSettings.githubToken.hint}
           >
             <Input
               size="sm"
-              value={gitSettings.sshCommand.value}
-              placeholder={gitSettings.sshCommand.placeholder}
-              onChange={(event) => gitSettings.sshCommand.onChange(event.target.value)}
+              type="password"
+              value={gitSettings.githubToken.value}
+              placeholder={gitSettings.githubToken.placeholder}
+              onChange={(event) => gitSettings.githubToken.onChange(event.target.value)}
             />
           </SettingsRow>
 

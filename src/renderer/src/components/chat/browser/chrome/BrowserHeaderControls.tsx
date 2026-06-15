@@ -3,6 +3,7 @@ import {
   memo,
   type MouseEvent,
   type ReactElement,
+  type ReactNode,
   useCallback,
   useEffect,
   useMemo,
@@ -52,8 +53,10 @@ interface BrowserHeaderControlsProps {
   isSwitchingBrowserSite?: boolean
   onSelectBrowserSite?: (url: string) => void
   onOpenBrowserHome?: () => Promise<void> | void
+  onExitBrowserWorkspace?: () => Promise<void> | void
   artifactsPanelOpen?: boolean
   onToggleArtifactsPanel?: () => void
+  trailingActions?: ReactNode
 }
 
 function BrowserHeaderControlsInner({
@@ -62,8 +65,10 @@ function BrowserHeaderControlsInner({
   isSwitchingBrowserSite = false,
   onSelectBrowserSite,
   onOpenBrowserHome,
+  onExitBrowserWorkspace,
   artifactsPanelOpen = false,
   onToggleArtifactsPanel,
+  trailingActions,
 }: BrowserHeaderControlsProps): ReactElement {
   const { t } = useI18n()
   const {
@@ -110,6 +115,7 @@ function BrowserHeaderControlsInner({
     !!switchableBrowserSiteUrls.length &&
     !controlsDisabled &&
     !isSwitchingBrowserSite
+  const canExitBrowserWorkspace = !!onExitBrowserWorkspace || !!browserContext
 
   useEffect(() => {
     if (!isAddressEditing) {
@@ -189,9 +195,15 @@ function BrowserHeaderControlsInner({
     void captureScreenshot()
   }, [captureScreenshot])
 
-  const handleExitBrowser = useCallback((): void => {
+  const handleExitBrowserWorkspace = useCallback((): void => {
+    setSiteMenuOpen(false)
+    if (onExitBrowserWorkspace) {
+      void onExitBrowserWorkspace()
+      return
+    }
+
     void exitBrowser()
-  }, [exitBrowser])
+  }, [exitBrowser, onExitBrowserWorkspace])
 
   return (
     <div className={styles.topBarChrome} aria-label={t('browser.stageTitle')}>
@@ -383,14 +395,15 @@ function BrowserHeaderControlsInner({
         >
           <CameraIcon className={styles.chromeIcon} />
         </IconButton>
+        {trailingActions}
         <IconButton
           variant="ghost"
           size="icon-sm"
           label={t('browser.exit')}
           className={cx('chromeActionButton', isExiting && 'pending')}
           title={t('browser.exit')}
-          disabled={!browserContext || isExiting}
-          onClick={handleExitBrowser}
+          disabled={isExiting || !canExitBrowserWorkspace}
+          onClick={handleExitBrowserWorkspace}
         >
           <SignOutIcon className={styles.chromeIcon} />
         </IconButton>

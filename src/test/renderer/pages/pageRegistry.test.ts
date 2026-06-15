@@ -16,6 +16,7 @@ import {
   getPageDefinition,
   getPageDefinitionForSessionKind,
   getVisibleNavigationPageDefinitions,
+  isPageVisible,
   PageDefinitions,
   PageIds,
   PagePathById,
@@ -35,12 +36,17 @@ test('page registry binds ids, paths, and session kind rules', () => {
   assert.equal(getPageDefinitionForSessionKind('dev')?.id, 'devWorkbench')
 })
 
-test('page registry filters dev-gated navigation outside Vite dev runtime', () => {
-  const visiblePageIds = getVisibleNavigationPageDefinitions({ debugFeaturesEnabled: true }).map(
+test('page registry exposes the dev session route in navigation', () => {
+  assert.equal(
+    isPageVisible(getPageDefinition('devWorkbench'), { debugFeaturesEnabled: false }),
+    true
+  )
+
+  const visiblePageIds = getVisibleNavigationPageDefinitions({ debugFeaturesEnabled: false }).map(
     (definition) => definition.id
   )
 
-  assert.deepEqual(visiblePageIds, ['chat', 'workbench', 'memory', 'settings'])
+  assert.deepEqual(visiblePageIds, ['chat', 'workbench', 'memory', 'devWorkbench', 'settings'])
 })
 
 test('page registry fallback components avoid the renderer utility barrel', () => {

@@ -497,17 +497,17 @@ class WorkspaceGitService {
   private async resolveRemoteActionOptions(
     options: WorkspaceGitRemoteActionOptions
   ): Promise<WorkspaceGitRemoteActionOptions> {
-    if (await this.gitHubCliAuthProbe()) return {}
+    const optionGithubToken = options.githubToken?.trim() ?? ''
+    if (optionGithubToken) return { githubToken: optionGithubToken }
 
-    const optionSshCommand = options.sshCommand?.trim() ?? ''
-    if (optionSshCommand) return { sshCommand: optionSshCommand }
+    if (await this.gitHubCliAuthProbe()) return {}
 
     const optionPrivateKeyPath = options.privateKeyPath?.trim() || options.sshKeyPath?.trim() || ''
     if (optionPrivateKeyPath) return { privateKeyPath: optionPrivateKeyPath }
 
     const globalGitConfig = this.configService.systemConfig.git
-    const globalSshCommand = globalGitConfig.sshCommand?.trim() ?? ''
-    if (globalSshCommand) return { sshCommand: globalSshCommand }
+    const globalGithubToken = globalGitConfig.githubToken?.trim() ?? ''
+    if (globalGithubToken) return { githubToken: globalGithubToken }
 
     const globalPrivateKeyPath =
       globalGitConfig.privateKeyPath?.trim() || globalGitConfig.sshKeyPath?.trim() || ''

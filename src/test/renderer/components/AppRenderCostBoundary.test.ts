@@ -62,6 +62,15 @@ test('App shell delegates chat debug controls to the workspace stage boundary', 
   assert.match(stageChromeSource, /onDebugOpenChange/u)
 })
 
+test('browser workspace keeps the debug panel toggle under stage control', () => {
+  const appSource = readFileSync(AppSourcePath, 'utf8')
+
+  assert.doesNotMatch(
+    appSource,
+    /isChatBrowserLayoutActive\s*&&\s*chatDebugPanelOpen[\s\S]*?setChatDebugPanelOpen\(false\)/u
+  )
+})
+
 test('App shell renders the workspace switcher as a persistent top-center dock', () => {
   const appSource = readFileSync(AppSourcePath, 'utf8')
   const controlsSource = readFileSync(ChatTopBarControlsSourcePath, 'utf8')

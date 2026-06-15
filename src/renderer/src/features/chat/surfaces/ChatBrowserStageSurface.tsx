@@ -95,6 +95,7 @@ interface ChatBrowserStageSurfaceProps {
   stageToolbarSlot?: ReactNode
   onDryRunRecipe?: (relativePath: string) => void
   onDebugOpenChange?: (open: boolean) => void
+  onExitBrowserWorkspace?: () => Promise<void> | void
   onOpenBrowserHome?: () => void
   sidePaneOverride?: ReactNode
   sidePaneOverrideClassName?: string
@@ -114,6 +115,7 @@ export function ChatBrowserStageSurface({
   stageToolbarSlot,
   onDryRunRecipe,
   onDebugOpenChange,
+  onExitBrowserWorkspace,
   onOpenBrowserHome,
   sidePaneOverride,
   sidePaneOverrideClassName,
@@ -139,7 +141,8 @@ export function ChatBrowserStageSurface({
     showSessionTransition: chromeState.showSessionTransition,
   })
   const showBrowserSidePane = layout.showBrowserSidePane && browserSideChatOpen
-  const hasInlineRightPane = !!debugPane || !!sidePaneOverride || showBrowserSidePane
+  const shouldFitBrowserViewportWidth =
+    artifactsPanelOpen || (!debugPane && (!!sidePaneOverride || showBrowserSidePane))
 
   useEffect(() => {
     setTopBarControlsHost(document.getElementById(ChatWorkspaceStageTopBarControlsId))
@@ -218,16 +221,15 @@ export function ChatBrowserStageSurface({
         isSwitchingBrowserSite={browserSurface.stage.isNavigating || isWorkspaceMutating}
         onSelectBrowserSite={browserSurface.selectBrowserSite}
         onOpenBrowserHome={handleOpenBrowserHome}
+        onExitBrowserWorkspace={onExitBrowserWorkspace}
         artifactsPanelOpen={artifactsPanelOpen}
         onToggleArtifactsPanel={() => setArtifactsPanelOpen((previous) => !previous)}
+        trailingActions={stageToolbarSlot}
       />
     </Suspense>
   ))
   const browserStageToolbarSlot = optionalWhenLazy(isBrowserLayoutActive, () => (
-    <>
-      {browserHeaderControls}
-      {stageToolbarSlot}
-    </>
+    <>{browserHeaderControls}</>
   ))
 
   const mainPane = (
@@ -235,7 +237,7 @@ export function ChatBrowserStageSurface({
       <ChatBrowserMainPane
         browserSurface={browserSurface}
         fallbackChatPane={chatPane}
-        fitViewportWidth={hasInlineRightPane || artifactsPanelOpen}
+        fitViewportWidth={shouldFitBrowserViewportWidth}
         stageToolbarSlot={browserStageToolbarSlot}
       />
       {isBrowserLayoutActive ? (

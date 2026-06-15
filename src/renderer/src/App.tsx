@@ -138,14 +138,12 @@ function MainApp(): ReactElement {
   const [browserLayoutActive, setBrowserLayoutActive] = useState(false)
   const [browserStartPageActive, setBrowserStartPageActive] = useState(false)
   const {
-    sessions,
     currentSession,
     conversationVersion,
     isStreaming,
     runtime,
     ensureSessionKind,
     bindActiveSessionProject,
-    openProjectSession,
   } = useChat()
   const browserLayoutWasActiveRef = useRef(false)
   const previousPagePathRef = useRef(location.pathname)
@@ -222,13 +220,6 @@ function MainApp(): ReactElement {
     [setSidebarCollapsed, sidebarCollapsed]
   )
 
-  // 嵌入浏览器布局时关闭调试抽屉，避免与全屏视图争用可视区域。
-  useEffect(() => {
-    if (isChatBrowserLayoutActive && chatDebugPanelOpen) {
-      setChatDebugPanelOpen(false)
-    }
-  }, [chatDebugPanelOpen, isChatBrowserLayoutActive, setChatDebugPanelOpen])
-
   useEffect(() => {
     if (previousPagePathRef.current === location.pathname) return
 
@@ -294,12 +285,10 @@ function MainApp(): ReactElement {
         isWorkspaceSwitchLocked={isChatWorkspaceSwitchLocked}
         region="actions"
         showWorkspaceSwitcher={hasStartedChatSession}
-        sessions={sessions}
         browserStartPageActive={effectiveBrowserStartPageActive}
         onBindActiveSessionProject={bindActiveSessionProject}
         onCloseBrowserStartPage={closeBrowserStartPage}
         onOpenBrowserStartPage={optionalWhen(isBrowserLayoutCapablePage, openBrowserStartPage)}
-        onOpenProjectSession={openProjectSession}
       />
     </Suspense>
   )
@@ -315,12 +304,10 @@ function MainApp(): ReactElement {
           isWorkspaceSwitchLocked={isChatWorkspaceSwitchLocked}
           region="dock"
           showWorkspaceSwitcher={hasStartedChatSession}
-          sessions={sessions}
           browserStartPageActive={effectiveBrowserStartPageActive}
           onBindActiveSessionProject={bindActiveSessionProject}
           onCloseBrowserStartPage={closeBrowserStartPage}
           onOpenBrowserStartPage={optionalWhen(isBrowserLayoutCapablePage, openBrowserStartPage)}
-          onOpenProjectSession={openProjectSession}
         />
       </Suspense>
     </div>
@@ -349,7 +336,6 @@ function MainApp(): ReactElement {
                 isWorkspaceSwitchLocked={isChatWorkspaceSwitchLocked}
                 region="context"
                 showWorkspaceSwitcher={hasStartedChatSession}
-                sessions={sessions}
                 browserStartPageActive={effectiveBrowserStartPageActive}
                 onBindActiveSessionProject={bindActiveSessionProject}
                 onCloseBrowserStartPage={closeBrowserStartPage}
@@ -357,7 +343,6 @@ function MainApp(): ReactElement {
                   isBrowserLayoutCapablePage,
                   openBrowserStartPage
                 )}
-                onOpenProjectSession={openProjectSession}
               />
             </Suspense>
           ),

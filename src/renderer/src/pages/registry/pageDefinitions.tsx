@@ -72,8 +72,7 @@ export const PageDefinitionList = [
     labelKey: 'common.devWorkbench',
     icon: TerminalWindowIcon,
     order: 30,
-    showInSidebar: false,
-    devGate: 'debugFeatures',
+    showInSidebar: true,
     sessionKind: 'dev',
     render: ({ chat }) => (
       <Suspense fallback={<ChatConversationSkeleton />}>

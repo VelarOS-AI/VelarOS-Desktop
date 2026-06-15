@@ -1,7 +1,7 @@
 /**
  * @test-meta
  * title: 工作区 Git 鉴权配置
- * summary: 主进程 · System Git：验证远端 Git 操作会按本次调用配置和全局 Git 配置解析 SSH 命令/私钥路径。
+ * summary: 主进程 · System Git：验证远端 Git 操作会按本次调用配置和全局 Git 配置解析 Access Token/SSH 私钥。
  * area: main
  */
 import assert from 'node:assert/strict'
@@ -65,7 +65,7 @@ test('WorkspaceGitService skips ssh options when GitHub CLI is authenticated', a
   let remoteOptions: WorkspaceGitRemoteActionOptions = { privateKeyPath: 'unexpected' }
   const service = createWorkspaceGitService({
     globalGitConfig: {
-      sshCommand: 'ssh -F ~/.ssh/config.velaros',
+      githubToken: '',
       privateKeyPath: '~/.ssh/id_ed25519',
       sshKeyPath: '',
     },
@@ -82,29 +82,11 @@ test('WorkspaceGitService skips ssh options when GitHub CLI is authenticated', a
   assert.deepEqual(remoteOptions, {})
 })
 
-test('WorkspaceGitService uses global ssh command for remote git actions', async () => {
-  let remoteOptions: WorkspaceGitRemoteActionOptions = {}
-  const service = createWorkspaceGitService({
-    globalGitConfig: {
-      sshCommand: 'ssh -F ~/.ssh/config.velaros',
-      privateKeyPath: '~/.ssh/id_ed25519',
-      sshKeyPath: '',
-    },
-    onRemoteAction: (options) => {
-      remoteOptions = options
-    },
-  })
-
-  await service.performWorkspaceGitAction('sess-a', 'update')
-
-  assert.deepEqual(remoteOptions, { sshCommand: 'ssh -F ~/.ssh/config.velaros' })
-})
-
 test('WorkspaceGitService falls back to global private key path for remote git actions', async () => {
   let remoteOptions: WorkspaceGitRemoteActionOptions = {}
   const service = createWorkspaceGitService({
     globalGitConfig: {
-      sshCommand: '',
+      githubToken: '',
       privateKeyPath: '~/.ssh/id_ed25519',
       sshKeyPath: '',
     },
@@ -118,11 +100,11 @@ test('WorkspaceGitService falls back to global private key path for remote git a
   assert.deepEqual(remoteOptions, { privateKeyPath: '~/.ssh/id_ed25519' })
 })
 
-test('WorkspaceGitService lets per-call private key override global ssh command', async () => {
+test('WorkspaceGitService lets per-call private key override global github token', async () => {
   let remoteOptions: WorkspaceGitRemoteActionOptions = {}
   const service = createWorkspaceGitService({
     globalGitConfig: {
-      sshCommand: 'ssh -F ~/.ssh/config.velaros',
+      githubToken: 'ghp_global_token',
       privateKeyPath: '',
       sshKeyPath: '',
     },
@@ -136,4 +118,43 @@ test('WorkspaceGitService lets per-call private key override global ssh command'
   })
 
   assert.deepEqual(remoteOptions, { privateKeyPath: '~/.ssh/project_key' })
+})
+
+test('WorkspaceGitService uses global github token before ssh config for remote git actions', async () => {
+  let remoteOptions: WorkspaceGitRemoteActionOptions = {}
+  const service = createWorkspaceGitService({
+    globalGitConfig: {
+      githubToken: 'ghp_global_token',
+      privateKeyPath: '~/.ssh/id_ed25519',
+      sshKeyPath: '',
+    },
+    onRemoteAction: (options) => {
+      remoteOptions = options
+    },
+  })
+
+  await service.performWorkspaceGitAction('sess-a', 'update')
+
+  assert.deepEqual(remoteOptions, { githubToken: 'ghp_global_token' })
+})
+
+test('WorkspaceGitService lets per-call github token override GitHub CLI auth', async () => {
+  let remoteOptions: WorkspaceGitRemoteActionOptions = {}
+  const service = createWorkspaceGitService({
+    globalGitConfig: {
+      githubToken: '',
+      privateKeyPath: '',
+      sshKeyPath: '',
+    },
+    githubCliAuthenticated: true,
+    onRemoteAction: (options) => {
+      remoteOptions = options
+    },
+  })
+
+  await service.performWorkspaceGitAction('sess-a', 'update', {
+    githubToken: 'ghp_project_token',
+  })
+
+  assert.deepEqual(remoteOptions, { githubToken: 'ghp_project_token' })
 })

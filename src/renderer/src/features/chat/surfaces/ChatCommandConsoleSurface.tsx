@@ -406,7 +406,6 @@ export function ChatCommandConsoleSurface({
               <Text>{t('devWorkbench.backgroundConsoleTitle')}</Text>
             </div>
             <div className={styles.panelHeaderActions}>
-              <Text className={styles.panelCount}>{entries.length}</Text>
               <IconButton
                 variant="ghost"
                 size="icon-sm"

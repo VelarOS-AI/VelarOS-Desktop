@@ -25,6 +25,7 @@ import type {
   ComposerAddMenuAttachmentsProps,
   ComposerAddMenuFeaturesProps,
 } from './composerAddMenu.types'
+import { ComposerMenuItemBody } from './ComposerMenuItemChrome'
 
 import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 
@@ -105,7 +106,10 @@ export function ComposerAddMenuPrimaryPanel({
             disabled={disabled}
           >
             <ListChecksIcon size={14} />
-            <Text className={menu.classes.itemLabel}>{t('chat.composerPlanMode')}</Text>
+            <ComposerMenuItemBody
+              label={t('chat.composerPlanMode')}
+              help={t('chat.composerPlanModeHint')}
+            />
             <Switch
               size="xs"
               checked={planModeActive}
@@ -130,7 +134,10 @@ export function ComposerAddMenuPrimaryPanel({
             disabled={disabled}
           >
             <TargetIcon size={14} />
-            <Text className={menu.classes.itemLabel}>{t('chat.composerGoalMode')}</Text>
+            <ComposerMenuItemBody
+              label={t('chat.composerGoalMode')}
+              help={t('chat.composerGoalModeHint')}
+            />
             <Switch
               size="xs"
               checked={goalModeActive}
@@ -156,7 +163,10 @@ export function ComposerAddMenuPrimaryPanel({
             disabled={orchestratorDisabled}
           >
             <FlowArrowIcon size={14} />
-            <Text className={menu.classes.itemLabel}>{t('chat.composerOrchestratorMode')}</Text>
+            <ComposerMenuItemBody
+              label={t('chat.composerOrchestratorMode')}
+              help={t('chat.composerOrchestratorModeHint')}
+            />
             <Switch
               size="xs"
               checked={orchestratorModeActive}

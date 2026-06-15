@@ -120,7 +120,7 @@ export function useSystemConfigActions({
         git: {
           ...current.git,
           ...patch,
-          sshCommand: patch.sshCommand?.trim() ?? current.git.sshCommand,
+          githubToken: patch.githubToken?.trim() ?? current.git.githubToken,
           privateKeyPath: patch.privateKeyPath?.trim() ?? current.git.privateKeyPath,
           sshKeyPath: patch.sshKeyPath?.trim() ?? current.git.sshKeyPath,
         },

@@ -386,7 +386,7 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.System_PerformWorkspaceGitAction, {
         sessionId,
         action,
-        sshCommand: options?.sshCommand,
+        githubToken: options?.githubToken,
         privateKeyPath: options?.privateKeyPath,
         sshKeyPath: options?.sshKeyPath,
       }),

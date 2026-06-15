@@ -297,7 +297,7 @@ git commit 控件、browser 顶栏控件、元素选取、recipe 按钮 → 全�
 | 场景 | 策略 |
 |---|---|
 | 同会话空间升级/往返（system↔workspace↔browser）| 默认行为：保历史 + §12.2 定向压缩 |
-| **project root 之间切换** | **不存在"会话内切项目"**（§12.6 一个项目一个上下文）：跨项目 = 切会话。SpaceSwitcher 的 root 菜单本质是**会话导航**：选另一个项目 → 跳到该项目最近会话（无则新建）|
+| **project root 之间切换** | **会话内多 root 切换（模型 A，2026-06-12 定向修正，见 §12.6）**：一个会话挂多个 root，用户手动切 activeRoot；切换时环境（工具面/Stage/提示词）按当前 root 重建 + 对离开 root 的大工具结果做 §12.2 定向压缩 + 注入 §12.3 切换简报。对话主线连续，工作环境与工具结果上下文独立。|
 | 改码途中要查文档/操作网页 | **不切换，派子代理**（browser 子代理已有，R7）。立为使用规则：切空间 = 换工作场所；借用能力 = dispatch_agent |
 
 ### 12.5 归属与后端清单
@@ -306,27 +306,28 @@ git commit 控件、browser 顶栏控件、元素选取、recipe 按钮 → 全�
 - 后端：① switchSpace 钩子（压缩 pass + 简报注入 + 环境重建，单事务）；② 遥测 `space_switch_compaction_saved_chars`、`cross_space_return_rate`。
 - **不做**：per-space 独立消息流、双 Stage 并行（复杂度爆炸；跨空间并行需求由子代理覆盖）。
 
-### 12.6 项目工作区特例：一个项目一个上下文（会话绑定项目）
+### 12.6 项目工作区模型：会话内多 root 切换（模型 A）— 2026-06-12 定向修正
 
-项目工作区与另外两个空间有本质差异：system 是无状态的轻环境、browser 站点上下文很小，但**项目自带重上下文**（代码结构、约定、改动历史），且两个项目的上下文互为纯噪声。因此：
+> ⚠️ **本节曾写成"一个项目一个上下文（会话绑定单一项目，换项目=换会话）"，方向错误，已废止。** 该设计与产品方向（一个会话可在多个工作区间切换、上下文独立）直接冲突，并曾部分落地到代码。本节记录正确模型与从半执行状态的回退路径。
 
-**规则：会话的项目绑定是一次性的。** 会话首次进入 workspace 空间时绑定该 root（`projectRef`，写后不可变）；此后该会话的 workspace 空间恒指向这个项目。要去另一个项目 = 切到那个项目的会话。
+**正确模型（A）**：一个会话可挂多个 workspace root，用户手动切 activeRoot。切换时**工作环境与工具结果上下文独立**（工具面/Stage/提示词按当前 root 重建；离开 root 的大工具结果按 §12.2 定向压缩），但**对话主线连续**（用户意图与模型结论永不压缩）。即"一个助手跟着你在多个项目间走动"，而非"每个项目各开一个会话"。
 
-**三个层面的落地：**
+废止理由：硬绑定单一项目会砍掉"会话跨工作区"这一核心价值；而"上下文独立"的真实痛点是避免项目 A 的代码上下文污染 B（由 §12.2 解决），不是清空对话记忆。
 
-1. **会话层**：`session.projectRef: Nullable<string>`（首次进 workspace 时写入，不可变）。Sidebar 按项目分组显示工作区会话（项目名为分组头），系统/浏览器会话照旧平铺。
-2. **交互层**：SpaceSwitcher 的 project 段菜单 = 项目列表 + 各项目最近会话；选中其他项目 → 跳转该项目最近会话或新建（带转场），**当前会话不发生任何变化**。"会话内换 root" 的交互彻底删除。
-3. **项目层（持久上下文）**：会话是对话，项目是容器 —— 项目级持久沉淀（记忆/约定/edit log/checkpoint 链）挂在项目而非会话上，同项目的新会话自动继承（memory-knowledge 已有项目作用域机制，对齐即可）。
+**当前代码半执行状态甄别（2026-06-12 核实）** —— 错误方向已部分落地，需按下表回退：
 
-**当前实现状态**：
-- `projectRef` 已进入 renderer/core session 类型、fresh session 默认值、disk restore/serialize 与 session persistence fingerprint；旧会话无 `projectRef` 时按 `workspaceSourceRoot` 回填。
-- SpaceSwitcher project root action 已带 `navigationKind` / `targetSessionId`：空会话首次选择项目会绑定当前会话；同项目选择只恢复/离开 browser；跨项目选择调用 `openProjectSession`，优先跳最近同 kind 项目会话，无则创建新会话。`add-project` 只做目录选择，再进入会话导航。
-- `workspace_roots` 已改成只读 `action=list`，说明、schema、执行结果和 tool-result effects 都不再包含 add/remove/switch 或 workspace mutation 语义；相关 prompt / manual test 文案已同步。
+| 已落地的改动 | 处置 | 说明 |
+|---|---|---|
+| `workspace_roots` 工具改只读 `action=list`，移除 add/remove/switch | **保留** | 模型 A 下模型本就不该自己换项目（污染源）；只读 + 用户手动切，正合模型 A |
+| SpaceSwitcher 跨项目 → `openProjectSession` 跳转/新建会话（`navigationKind`/`targetSessionId`，App.tsx / chatSpaceSwitcherModel / useChatSessionActions）| **撤销** | 这是挡住"会话内切换"的主障碍；改回"会话内切 activeRoot（带环境重建 + 定向压缩 + 简报）" |
+| `projectRef` 进 session 类型 + 回填 | **改语义** | 从"不可变单一绑定"改为"当前 active project（可变，跟随 activeRoot）"；多 root 列表仍由 `WorkspaceSessionState.roots` 持有 |
+| 后端 `setActiveWorkspaceRoot`（17→6 处，核心健在）、`prepareWorkspaceSwitch`、`restoreProjectWorkspaceToolMode` | **保留** | 模型 A 需要的会话内切换基础设施，**不退役**（上一版"后端大幅简化"建议一并作废）|
 
-**后端大幅简化（本规则最大的红利）**：会话内 root 切换机制整体退役 ——
-- `prepareWorkspaceSwitch` 的授权决策面（approved/switched/alreadyAuthorized/deferred/workspaceSwitchSuggestion/workspaceAutoApprovalNotice/autoApproved/authorizationScope，见 system-tools `Types.ts:44-56`）收缩为"首次绑定确认"一个动作；
-- `restoreProjectWorkspaceToolMode`、workspace switch suggestion 卡片、`setActiveWorkspaceRoot` 的会话内变更路径、相应 IPC 与提示词分支全部删除；
-- 模型侧 `workspace_roots` 工具的"切换 root"语义移除（只读列出），杜绝模型自行换项目带来的上下文污染。
-- checkpoint/rewind 与项目 1:1 对应，§3 的 workspace 回退语义更干净。
+**回到模型 A 的后端 backlog**：
+1. **撤销 SpaceSwitcher 跨项目跳转** → 改回调 `setActiveWorkspaceRoot`（会话内切，前端为主，后端入口已在）。
+2. **环境重建钩子（§12.1）**：`SystemTools.ts` setActiveWorkspaceRoot 钩子已存在（现挂工具模式恢复），补齐提示词/Stage 的 root 重建。大部分随 activeRoot 已生效，验证为主。
+3. **定向压缩（§12.2）—— 唯一缺前提**：工具结果消息当前**不记录 root 归属**（microCompaction 无 root 字段）。需先在工具结果上锚定执行时的 root，再让 `enforceConversationScopedToolResultBudget` 加 root 谓词、由切换钩子触发。这是模型 A 最核心的后端新工作。
+4. **切换简报（§12.3）**：切 root 时注入"来自项目 X · N 条结论"卡片。
+5. **sidebar 项目分组（§12.6 旧设计唯一可复用块）**：会话列表按 project 归类**展示**（不绑定会话），纯 UI。
 
 **迁移**：存量会话按"最后活跃 root"回填 `projectRef`；曾跨多 root 的旧会话标记 legacy（只读不再切换）。

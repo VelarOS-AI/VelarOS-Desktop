@@ -194,7 +194,7 @@ export interface UseDefaultEditorSettingsReturn {
 
 export interface UseGitSettingsReturn {
   title: string
-  sshCommand: {
+  githubToken: {
     label: string
     hint: string
     placeholder: string
@@ -302,13 +302,13 @@ export function useGitSettings(): UseGitSettingsReturn {
 
   return {
     title: t('settings.gitSettingsTitle'),
-    sshCommand: {
-      label: t('settings.gitSshCommandLabel'),
-      hint: t('settings.gitSshCommandHint'),
-      placeholder: t('settings.gitSshCommandPlaceholder'),
-      value: config.sshCommand,
-      onChange: (sshCommand) => {
-        void setConfig({ sshCommand })
+    githubToken: {
+      label: t('settings.gitGithubTokenLabel'),
+      hint: t('settings.gitGithubTokenHint'),
+      placeholder: t('settings.gitGithubTokenPlaceholder'),
+      value: config.githubToken,
+      onChange: (githubToken) => {
+        void setConfig({ githubToken })
       },
     },
     privateKeyPath: {

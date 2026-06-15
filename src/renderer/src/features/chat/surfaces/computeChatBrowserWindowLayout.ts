@@ -37,7 +37,7 @@ export function computeChatBrowserWindowLayout(input: {
     sessionTransitionOverlayClassName: `${styles.sessionTransitionOverlay} ${
       showSessionTransition ? styles.sessionTransitionOverlayActive : ''
     }`.trim(),
-    showBrowserSidePane: isBrowserLayoutActive && !browserChatPopoutOpen,
+    showBrowserSidePane: isBrowserLayoutActive && !browserChatPopoutOpen && !hasDebugPane,
     sidePaneClassName: debugSidePaneClassName,
   }
 }

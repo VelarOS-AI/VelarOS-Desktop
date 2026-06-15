@@ -25,12 +25,10 @@ interface ChatTopBarControlsProps {
   isWorkspaceSwitchLocked: boolean
   region: 'context' | 'actions' | 'dock'
   showWorkspaceSwitcher: boolean
-  sessions: ChatTopBarControlsSession[]
   browserStartPageActive?: boolean
   onBindActiveSessionProject: (projectRef: string) => boolean
   onCloseBrowserStartPage?: () => void
   onOpenBrowserStartPage?: () => void
-  onOpenProjectSession: (projectRef: string) => string
 }
 
 export function ChatTopBarControls({
@@ -41,12 +39,10 @@ export function ChatTopBarControls({
   isWorkspaceSwitchLocked,
   region,
   showWorkspaceSwitcher,
-  sessions,
   browserStartPageActive = false,
   onBindActiveSessionProject,
   onCloseBrowserStartPage,
   onOpenBrowserStartPage,
-  onOpenProjectSession,
 }: ChatTopBarControlsProps): Nullable<ReactElement> {
   if (!enabled) return null
 
@@ -60,13 +56,11 @@ export function ChatTopBarControls({
         currentSession={currentSession}
         refreshKey={currentSession.workspaceVersion}
         readOnly={isWorkspaceSwitchLocked}
-        sessions={sessions}
         variant="dock"
         browserStartPageActive={browserStartPageActive}
         onBindActiveSessionProject={onBindActiveSessionProject}
         onCloseBrowserStartPage={onCloseBrowserStartPage}
         onOpenBrowserStartPage={onOpenBrowserStartPage}
-        onOpenProjectSession={onOpenProjectSession}
       />
     </div>
   )

@@ -38,7 +38,6 @@ const cx = StyleUtils.bindCx(styles)
 
 interface ChatSpaceSwitcherProps {
   currentSession: ChatSpaceSwitcherSessionContext
-  sessions: readonly ChatSpaceSwitcherSessionContext[]
   refreshKey?: number
   readOnly?: boolean
   variant?: 'topbar' | 'dock'
@@ -46,7 +45,6 @@ interface ChatSpaceSwitcherProps {
   onBindActiveSessionProject: (projectRef: string) => boolean
   onCloseBrowserStartPage?: () => void
   onOpenBrowserStartPage?: () => void
-  onOpenProjectSession: (projectRef: string) => string
 }
 
 function renderSpaceIcon(space: WorkspaceSpaceKind): ReactElement {
@@ -67,15 +65,30 @@ function renderMenuActionIcon(action: ChatSpaceSwitcherMenuAction): ReactElement
   return renderSpaceIcon(action.space)
 }
 
+function normalizeMenuActionText(value: string): string {
+  return value.trim().replace(/\s+/gu, ' ')
+}
+
+function resolveChatSpaceSwitcherMenuActionPresentation(action: ChatSpaceSwitcherMenuAction): {
+  label: string
+  detail: Nullable<string>
+} {
+  const label = normalizeMenuActionText(action.label)
+  const detail = normalizeMenuActionText(action.detail)
+
+  return {
+    label: action.label,
+    detail: label !== detail ? action.detail : null,
+  }
+}
+
 export function ChatSpaceSwitcher({
   currentSession,
   refreshKey,
-  sessions,
   browserStartPageActive = false,
   onBindActiveSessionProject,
   onCloseBrowserStartPage,
   onOpenBrowserStartPage,
-  onOpenProjectSession,
   readOnly = false,
   variant = 'topbar',
 }: ChatSpaceSwitcherProps): ReactElement {
@@ -85,7 +98,7 @@ export function ChatSpaceSwitcher({
   const {
     t,
     flyoutWorkspace,
-    pickProjectDirectory,
+    pickAndAddRoot,
     selectWorkspaceRootAndLeaveBrowserSite,
     enterBrowserSite,
     setSystemWorkspaceActive,
@@ -96,7 +109,6 @@ export function ChatSpaceSwitcher({
   })
   const items = resolveChatSpaceSwitcherItems({
     currentSession,
-    sessions,
     workspace: {
       ...flyoutWorkspace,
       isBrowserStartPageActive: browserStartPageActive,
@@ -105,7 +117,6 @@ export function ChatSpaceSwitcher({
   })
   const menuActions = resolveChatSpaceSwitcherMenuActions({
     currentSession,
-    sessions,
     workspace: {
       ...flyoutWorkspace,
       isBrowserStartPageActive: browserStartPageActive,
@@ -136,14 +147,9 @@ export function ChatSpaceSwitcher({
   ]
 
   const openProjectTarget = (targetPath: string): void => {
-    const currentProjectRef = currentSession.projectRef?.trim() || null
-
-    if (currentProjectRef && currentProjectRef !== targetPath) {
-      onOpenProjectSession(targetPath)
-      return
-    }
-
-    if (!currentProjectRef && !onBindActiveSessionProject(targetPath)) return
+    // 模型 A（§12.6 修正）：在当前会话内切换 activeRoot，不再跳转/新建会话。
+    // 首次进入项目时记录 projectRef（持久化用），之后切换由 activeRoot 驱动。
+    if (!currentSession.projectRef?.trim() && !onBindActiveSessionProject(targetPath)) return
 
     void selectWorkspaceRootAndLeaveBrowserSite(targetPath).catch(() => undefined)
   }
@@ -190,13 +196,8 @@ export function ChatSpaceSwitcher({
         void enterBrowserSite(action.targetUrl)
         return
       case 'add-project':
-        void pickProjectDirectory()
-          .then((pickedPath) => {
-            if (pickedPath) {
-              onOpenProjectSession(pickedPath)
-            }
-          })
-          .catch(() => undefined)
+        // 模型 A（§12.6 修正）：把新项目挂载到当前会话并切过去，不再跳转/新建会话。
+        void pickAndAddRoot().catch(() => undefined)
     }
   }
   const renderSegmentButton = (item: ChatSpaceSwitcherItem): ReactElement => {
@@ -233,6 +234,7 @@ export function ChatSpaceSwitcher({
       {actions.map((action) => {
         const disabled =
           action.disabled || (action.kind === 'browser-start' && !onOpenBrowserStartPage)
+        const presentation = resolveChatSpaceSwitcherMenuActionPresentation(action)
 
         return (
           <Button
@@ -256,8 +258,10 @@ export function ChatSpaceSwitcher({
             <span className={styles.menuGlyph} aria-hidden="true">
               {renderMenuActionIcon(action)}
             </span>
-            <span className={menu.classes.itemLabel}>{action.label}</span>
-            <span className={styles.menuDetail}>{action.detail}</span>
+            <span className={menu.classes.itemLabel}>{presentation.label}</span>
+            {presentation.detail ? (
+              <span className={styles.menuDetail}>{presentation.detail}</span>
+            ) : null}
             {action.active ? <CheckIcon size={12} weight="bold" /> : null}
           </Button>
         )

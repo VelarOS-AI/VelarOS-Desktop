@@ -112,6 +112,10 @@ function ChatPage({
       `请对 ${relativePath} 执行 browser_run_recipe_skeleton，dryRun=true 预检。`
     )
   })
+  const handleExitBrowserWorkspace = useMemoizedFn(async (): Promise<void> => {
+    onCloseBrowserStartPage?.()
+    await workspace.setSystemWorkspaceActive()
+  })
   const browserStageToolbarSlot = isBrowserLayoutActive ? (
     <Suspense fallback={null}>
       <LazyBrowserElementPickerButton
@@ -211,6 +215,7 @@ function ChatPage({
         stageToolbarSlot={browserStageToolbarSlot}
         onDryRunRecipe={handleDryRunRecipe}
         onDebugOpenChange={debug.onOpenChange}
+        onExitBrowserWorkspace={handleExitBrowserWorkspace}
         onOpenBrowserHome={onOpenBrowserStartPage}
       />
     </>

@@ -33,6 +33,9 @@ const PageDefinitionsSource = readFileSync(
   'src/renderer/src/pages/registry/pageDefinitions.tsx',
   'utf8'
 )
+const DevWorkbenchDefinitionSource =
+  PageDefinitionsSource.match(/definePage\(\{\n {4}id: 'devWorkbench'[\s\S]*?\n {2}\}\),/)
+    ?.[0] ?? ''
 
 test('memory graph chat uses the memory-manager agent surface profile', () => {
   assert.match(MemoryGraphChatSource, /agentSurfaceId: 'memory-manager'/)
@@ -64,7 +67,7 @@ test('workbench assistant uses the isolated workbench agent surface', () => {
 
 test('dev console route is folded into the shared chat page surface', () => {
   assert.doesNotMatch(PageDefinitionsSource, /LazyDevWorkbenchPage/)
-  assert.match(PageDefinitionsSource, /agentSurfaceId="dev-workbench"/)
-  assert.match(PageDefinitionsSource, /developerContext="dev-workbench"/)
-  assert.match(PageDefinitionsSource, /showInSidebar: false/)
+  assert.match(DevWorkbenchDefinitionSource, /agentSurfaceId="dev-workbench"/)
+  assert.match(DevWorkbenchDefinitionSource, /developerContext="dev-workbench"/)
+  assert.match(DevWorkbenchDefinitionSource, /showInSidebar: true/)
 })

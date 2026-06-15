@@ -72,6 +72,8 @@ export function ComposerAddMenuSubmenuSections({
     if (target.closest('[data-plugin-detail-menu="true"]')) return
 
     const pluginItem = target.closest('[data-plugin-item="true"]') as Nullable<HTMLElement>
+    if (!pluginItem && activePluginDetailId === 'office') return
+
     const pluginId = pluginItem?.dataset.pluginId
     setActivePluginDetailId(pluginId === 'office' ? 'office' : null)
   }

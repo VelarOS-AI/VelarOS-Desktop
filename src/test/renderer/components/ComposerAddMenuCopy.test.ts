@@ -15,6 +15,7 @@ import { test } from 'bun:test'
 
 import type { AppLocale } from '@velaros/core/types'
 
+import { resolveWorkspaceSourceTagLabel } from '../../../renderer/src/components/business/workspace/workspaceSessionControl.shared'
 import type { MessageKey } from '../../../renderer/src/i18n'
 import { readMessage } from '../../../renderer/src/i18n/core/i18n.shared'
 
@@ -107,6 +108,24 @@ test('composer plan and goal rows expose right-side switches', () => {
   assert.match(source, /onCheckedChange=\{updateOrchestratorMode\}/u)
 })
 
+test('composer plan, goal, and orchestration rows expose help slots', () => {
+  const source = readComposerAddMenuPrimaryPanelSource()
+
+  assert.match(source, /import \{ ComposerMenuItemBody \} from '\.\/ComposerMenuItemChrome'/u)
+  assert.match(
+    source,
+    /<ComposerMenuItemBody[\s\S]*?label=\{t\('chat\.composerPlanMode'\)\}[\s\S]*?help=\{t\('chat\.composerPlanModeHint'\)\}/u
+  )
+  assert.match(
+    source,
+    /<ComposerMenuItemBody[\s\S]*?label=\{t\('chat\.composerGoalMode'\)\}[\s\S]*?help=\{t\('chat\.composerGoalModeHint'\)\}/u
+  )
+  assert.match(
+    source,
+    /<ComposerMenuItemBody[\s\S]*?label=\{t\('chat\.composerOrchestratorMode'\)\}[\s\S]*?help=\{t\('chat\.composerOrchestratorModeHint'\)\}/u
+  )
+})
+
 test('composer plugin submenu keeps the legacy three-column plugin layout', () => {
   const source = readRendererSource(ComposerAddMenuSubmenuSectionsPath)
   const styles = readRendererSource(ChatInputStylesPath)
@@ -119,6 +138,7 @@ test('composer plugin submenu keeps the legacy three-column plugin layout', () =
   assert.match(source, /menu\.classes\.allowOverflowPanel/u)
   assert.match(source, /activePluginDetailId === 'office'/u)
   assert.match(source, /onPointerMove=\{handlePluginPanelPointerMove\}/u)
+  assert.match(source, /if \(!pluginItem && activePluginDetailId === 'office'\) return/u)
   assert.doesNotMatch(source, /onPointerLeave=\{\(\) => setActivePluginDetailId\(null\)\}/u)
   assert.match(source, /<BusinessCascadingSubmenuSection[\s\S]*placementLevel=\{2\}/u)
   assert.match(source, /className=\{cn\(styles\.composerOfficeDetailMenu, menu\.classes\.nestedSubmenuPanel\)\}/u)
@@ -189,6 +209,23 @@ test('non-composer permission copy still uses standard permission wording', () =
 test('workspace source copy names the hidden root as the system workspace', () => {
   assert.equal(readMessage('zh-CN', 'workspace.systemRoot'), '系统工作区')
   assert.equal(readMessage('en-US', 'workspace.systemRoot'), 'System workspace')
+})
+
+test('workspace source tags are hidden when they duplicate the visible workspace label', () => {
+  assert.equal(resolveWorkspaceSourceTagLabel('系统工作区', '系统工作区'), null)
+  assert.equal(resolveWorkspaceSourceTagLabel('浏览器工作区', '浏览器工作区'), null)
+  assert.equal(resolveWorkspaceSourceTagLabel('VelarOS-Desktop', '项目工作区'), '项目工作区')
+  assert.equal(resolveWorkspaceSourceTagLabel('example.com', '浏览器工作区'), '浏览器工作区')
+})
+
+test('workspace session flyout uses the duplicate label guard for source tags', () => {
+  const flyoutSource = readRendererSource(WorkspaceSessionFlyoutPath)
+
+  assert.match(flyoutSource, /resolveWorkspaceSourceTagLabel/u)
+  assert.match(flyoutSource, /function renderSourceTag/u)
+  assert.match(flyoutSource, /renderSourceTag\(\{\s*label: triggerDisplayLabel/u)
+  assert.match(flyoutSource, /renderSourceTag\(\{[\s\S]*?label: t\('workspace\.systemRoot'\)/u)
+  assert.match(flyoutSource, /renderSourceTag\(\{[\s\S]*?label: t\('workspace\.browserSite'\)/u)
 })
 
 test('workspace session control presents the system workspace instead of an empty state by default', () => {

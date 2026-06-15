@@ -61,7 +61,6 @@ export interface UseChatReturn {
   ensureSessionKind: (kind: ChatSession['kind']) => void
   selectSession: (sessionId: string) => void
   bindActiveSessionProject: (projectRef: string) => boolean
-  openProjectSession: (projectRef: string) => string
   setSessionGoalMode: (enabled: ChatSession['goalMode']) => void
   setSessionPureChatMode: (enabled: ChatSession['pureChatMode']) => void
   setSessionModel: (model: string, defaultModel: string) => void
@@ -122,7 +121,6 @@ type ChatContextSessionSlice = Pick<
   | 'ensureSessionKind'
   | 'selectSession'
   | 'bindActiveSessionProject'
-  | 'openProjectSession'
   | 'setSessionGoalMode'
   | 'setSessionPureChatMode'
   | 'setSessionModel'

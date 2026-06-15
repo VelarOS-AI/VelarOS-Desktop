@@ -879,7 +879,6 @@
   height: var(--chat-input-menu-icon-size);
   border-radius: var(--ui-radius-chip);
   color: var(--composer-plugin-fg, var(--chat-input-menu-icon-fg));
-  background: var(--composer-plugin-bg, var(--chat-input-menu-icon-bg));
 }
 
 .composerPluginMenu {
@@ -909,8 +908,7 @@
 
 .composerPluginItem.selected .composerPluginIcon,
 .composerPluginItem[data-selected='true'] .composerPluginIcon {
-  color: var(--primary-foreground);
-  background: var(--composer-plugin-fg);
+  color: var(--composer-plugin-fg);
 }
 
 .composerPluginCheck {
@@ -1007,12 +1005,10 @@
   height: var(--chat-input-menu-icon-size);
   border-radius: var(--ui-radius-chip);
   color: var(--composer-plugin-fg);
-  background: var(--composer-plugin-bg);
 }
 
 .composerOfficeDetailItem[data-selected='true'] .composerOfficeDetailIcon {
-  color: var(--primary-foreground);
-  background: var(--composer-plugin-fg);
+  color: var(--composer-plugin-fg);
 }
 
 .composerOfficeDetailLabel {

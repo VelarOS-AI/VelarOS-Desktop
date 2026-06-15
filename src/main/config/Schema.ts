@@ -134,7 +134,7 @@ export const PersistedSystemConfigSchema = z.looseObject({
     .optional(),
   git: z
     .object({
-      sshCommand: z.string().optional(),
+      githubToken: z.string().optional(),
       privateKeyPath: z.string().optional(),
       sshKeyPath: z.string().optional(),
     })

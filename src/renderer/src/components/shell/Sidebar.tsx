@@ -9,10 +9,7 @@ import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import { useChat } from '@hooks/chat/runtime/hooks/useChat'
 import { terminateSessionBackgroundTasks } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
 import { useSidebarSessionState } from '@hooks/useSidebarSessionState'
-import {
-  resolveSidebarNewSessionKind,
-  shouldShowSidebarDevSessionAction,
-} from '@utils/app/sidebarNewSession.utils'
+import { resolveSidebarNewSessionKind } from '@utils/app/sidebarNewSession.utils'
 import { resolveSidebarSessionPane } from '@utils/app/sidebarSessionPane.utils'
 import { StyleUtils } from '@utils/style/style.utils'
 import {
@@ -41,9 +38,7 @@ interface SidebarProps {
 
 export function SidebarPreview(): ReactElement {
   const { t } = useI18n()
-  const navItems = PageDefinitions.filter(
-    (page) => page.showInSidebar && page.id !== 'devWorkbench'
-  ).map((page) => ({
+  const navItems = PageDefinitions.filter((page) => page.showInSidebar).map((page) => ({
     id: page.id,
     label: t(page.labelKey),
     icon: page.icon,
@@ -182,7 +177,6 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     sessions,
   })
   const activeSessionKind = sessionPane.mode
-  const canCreateDevSession = shouldShowSidebarDevSessionAction(debugFeaturesEnabled)
   const startNewSessionByKind = (kind: PageSessionKind): string => {
     if (kind === 'dev') {
       const sessionId = startNewDevSession()
@@ -199,7 +193,6 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     onNavigateDev: () => routeToSessionKind('dev'),
     onStartNewSession: (requestedKind?: PageSessionKind): string => {
       const kind = resolveSidebarNewSessionKind({
-        debugFeaturesEnabled,
         requestedKind: requestedKind ?? activeSessionKind ?? 'chat',
       })
       return startNewSessionByKind(kind)
@@ -248,7 +241,6 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
                 sessions: sessionPane.sessions,
                 knownSessionIds,
                 newSessionKind: activeSessionKind,
-                canCreateDevSession,
                 activeSessionId,
                 isDeleteDisabled: isStreaming,
                 deletingSessionId,

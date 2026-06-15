@@ -64,7 +64,10 @@ export function useGitCommitPanel(
   sessionId: string,
   refresh: () => Promise<void>,
   onRepositoryChanged?: () => Promise<void> | void,
-  options: Pick<SystemWorkspaceGitActionRequest, 'sshCommand' | 'privateKeyPath' | 'sshKeyPath'> = {}
+  options: Pick<
+    SystemWorkspaceGitActionRequest,
+    'githubToken' | 'privateKeyPath' | 'sshKeyPath'
+  > = {}
 ): GitCommitPanelState & GitCommitPanelActions {
   const { locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const gitActions = useWorkspaceGitActions(sessionId)

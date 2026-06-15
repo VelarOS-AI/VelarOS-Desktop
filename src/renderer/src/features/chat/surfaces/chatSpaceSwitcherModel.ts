@@ -14,11 +14,6 @@ export type ChatSpaceSwitcherMenuActionKind =
   | 'browser-site'
   | 'add-project'
 
-export type ChatSpaceSwitcherProjectNavigationKind =
-  | 'bind-current'
-  | 'select-session'
-  | 'create-session'
-
 export interface ChatSpaceSwitcherItem {
   space: WorkspaceSpaceKind
   label: string
@@ -27,8 +22,6 @@ export interface ChatSpaceSwitcherItem {
   disabled: boolean
   targetPath?: string
   targetUrl?: string
-  targetSessionId?: string
-  navigationKind?: ChatSpaceSwitcherProjectNavigationKind
 }
 
 export interface ChatSpaceSwitcherMenuAction {
@@ -40,20 +33,21 @@ export interface ChatSpaceSwitcherMenuAction {
   disabled: boolean
   targetPath?: string
   targetUrl?: string
-  targetSessionId?: string
-  navigationKind?: ChatSpaceSwitcherProjectNavigationKind
 }
 
 export interface ChatSpaceSwitcherSessionContext {
   id: string
   kind: 'chat' | 'dev'
+  /**
+   * 会话最初进入的项目（持久化记录）。模型 A（§12.6 修正）下不再驱动 active/切换判断 ——
+   * 那些由真实 activeRoot 决定。仅用于无 activeRoot 时的项目段标签 fallback。
+   */
   projectRef: Nullable<string>
   updatedAt?: number
 }
 
 interface ResolveChatSpaceSwitcherItemsInput {
   currentSession?: LooseOptional<ChatSpaceSwitcherSessionContext>
-  sessions?: readonly ChatSpaceSwitcherSessionContext[]
   workspace: Pick<
     WorkspaceSessionFlyoutWorkspaceState,
     | 'activeBrowserSiteContext'
@@ -78,49 +72,6 @@ function normalizeProjectRef(projectRef: LooseOptional<string>): Nullable<string
   return normalized ? normalized : null
 }
 
-function findMostRecentProjectSession(
-  sessions: readonly ChatSpaceSwitcherSessionContext[],
-  currentSession: ChatSpaceSwitcherSessionContext,
-  projectRef: string
-): Nullable<ChatSpaceSwitcherSessionContext> {
-  const candidates = sessions
-    .filter(
-      (session) =>
-        session.kind === currentSession.kind &&
-        normalizeProjectRef(session.projectRef) === projectRef
-    )
-    .sort((left, right) => (right.updatedAt ?? 0) - (left.updatedAt ?? 0))
-
-  return toNullable(candidates[0])
-}
-
-function resolveProjectNavigation(input: {
-  currentSession?: LooseOptional<ChatSpaceSwitcherSessionContext>
-  sessions?: readonly ChatSpaceSwitcherSessionContext[]
-  targetPath: string
-}): Pick<ChatSpaceSwitcherMenuAction, 'targetSessionId' | 'navigationKind'> {
-  const currentSession = input.currentSession
-  if (!currentSession) return { navigationKind: 'create-session' }
-
-  const currentProjectRef = normalizeProjectRef(currentSession.projectRef)
-  if (!currentProjectRef) return {
-      navigationKind: 'bind-current',
-      targetSessionId: currentSession.id,
-    }
-
-  const existingSession = findMostRecentProjectSession(
-    input.sessions ?? [],
-    currentSession,
-    input.targetPath
-  )
-  if (existingSession) return {
-      navigationKind: 'select-session',
-      targetSessionId: existingSession.id,
-    }
-
-  return { navigationKind: 'create-session' }
-}
-
 export function resolveChatSpaceSwitcherItems({
   currentSession,
   t,
@@ -133,9 +84,9 @@ export function resolveChatSpaceSwitcherItems({
   const boundProjectRoot = currentProjectRef
     ? toNullable(workspace.workspaceRoots.find((root) => root.path === currentProjectRef))
     : null
-  const activeProjectRoot = !isBrowserWorkspaceActive
-    ? (boundProjectRoot ?? workspace.activeRootEntry)
-    : null
+  // 模型 A（§12.6 修正）：active 由真实 activeRoot 驱动，不再用 projectRef 绑定判断，
+  // 否则会话内切到另一个 root 后 UI 仍标在旧项目。
+  const activeProjectRoot = !isBrowserWorkspaceActive ? workspace.activeRootEntry : null
   const projectRoot =
     activeProjectRoot ??
     boundProjectRoot ??
@@ -176,15 +127,12 @@ export function resolveChatSpaceSwitcherItems({
 }
 
 export function resolveChatSpaceSwitcherMenuActions({
-  currentSession,
-  sessions = [],
   t,
   workspace,
 }: ResolveChatSpaceSwitcherItemsInput): ChatSpaceSwitcherMenuAction[] {
   const activeBrowserUrl = toNullable(workspace.activeBrowserSiteContext?.url)
   const isBrowserStartPageActive = !!workspace.isBrowserStartPageActive && !activeBrowserUrl
   const isBrowserWorkspaceActive = !!activeBrowserUrl || isBrowserStartPageActive
-  const currentProjectRef = normalizeProjectRef(currentSession?.projectRef)
   const projectRoots = workspace.workspaceRoots.filter((root) => root.source === 'project')
   const actions: ChatSpaceSwitcherMenuAction[] = [
     {
@@ -198,8 +146,8 @@ export function resolveChatSpaceSwitcherMenuActions({
   ]
 
   projectRoots.forEach((root) => {
-    const active =
-      !activeBrowserUrl && (currentProjectRef ? currentProjectRef === root.path : root.active)
+    // 模型 A（§12.6 修正）：active 由真实 activeRoot 驱动；选中即在当前会话内切 activeRoot。
+    const active = !activeBrowserUrl && root.active
     actions.push({
       kind: 'project-root',
       space: WorkspaceSpaceKind.Project,
@@ -208,11 +156,6 @@ export function resolveChatSpaceSwitcherMenuActions({
       active,
       disabled: workspace.isMutating || active,
       targetPath: root.path,
-      ...resolveProjectNavigation({
-        currentSession,
-        sessions,
-        targetPath: root.path,
-      }),
     })
   })
 
@@ -247,7 +190,6 @@ export function resolveChatSpaceSwitcherMenuActions({
     detail: t('workspace.projectRoot'),
     active: false,
     disabled: workspace.isMutating,
-    navigationKind: 'create-session',
   })
 
   return actions

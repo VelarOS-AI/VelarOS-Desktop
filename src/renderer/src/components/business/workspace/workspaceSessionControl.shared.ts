@@ -44,6 +44,21 @@ export function getBrowserWorkspaceLabel(url: string): string {
   return formatBrowserAddressLabel(url, url)
 }
 
+function normalizeWorkspaceSourceTagText(value: string): string {
+  return value.trim().replace(/\s+/gu, ' ')
+}
+
+export function resolveWorkspaceSourceTagLabel(
+  label: string,
+  sourceLabel: string
+): Nullable<string> {
+  const normalizedSourceLabel = normalizeWorkspaceSourceTagText(sourceLabel)
+  if (!normalizedSourceLabel) return null
+
+  const normalizedLabel = normalizeWorkspaceSourceTagText(label)
+  return normalizedLabel === normalizedSourceLabel ? null : sourceLabel
+}
+
 export function getWorkspaceSourceLabel(
   root: WorkspaceRootEntry,
   t: (key: MessageKey) => string

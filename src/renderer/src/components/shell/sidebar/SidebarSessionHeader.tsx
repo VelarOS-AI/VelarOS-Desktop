@@ -3,7 +3,6 @@ import {
   KeyboardIcon,
   MagnifyingGlassIcon,
   PlusIcon,
-  TerminalWindowIcon,
 } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
@@ -17,7 +16,6 @@ import { useI18n } from '@/i18n'
 import styles from '@/styles/components/shell/Sidebar.module.css'
 
 interface SidebarSessionHeaderProps {
-  canCreateDevSession: boolean
   keyboardNavigationActive: boolean
   keyboardNavigationVisualActive?: boolean
   onStartNewSession: (kind?: ChatSessionKind) => void
@@ -28,7 +26,6 @@ interface SidebarSessionHeaderProps {
 }
 
 export function SidebarSessionHeader({
-  canCreateDevSession,
   keyboardNavigationActive,
   keyboardNavigationVisualActive = keyboardNavigationActive,
   onStartNewSession,
@@ -39,8 +36,8 @@ export function SidebarSessionHeader({
 }: SidebarSessionHeaderProps): ReactElement {
   const { t } = useI18n()
 
-  const startNewSession = (kind: ChatSessionKind): void => {
-    onStartNewSession(kind)
+  const startNewSession = (): void => {
+    onStartNewSession()
   }
 
   return (
@@ -91,20 +88,10 @@ export function SidebarSessionHeader({
           label={t('sidebar.newChat')}
           size="icon-sm"
           className={styles.sessionNewButton}
-          onClick={() => startNewSession('chat')}
+          onClick={() => startNewSession()}
         >
           <PlusIcon size={13} />
         </IconButton>
-        {canCreateDevSession ? (
-          <IconButton
-            label={t('sidebar.newDevSession')}
-            size="icon-sm"
-            className={styles.sessionNewButton}
-            onClick={() => startNewSession('dev')}
-          >
-            <TerminalWindowIcon size={13} />
-          </IconButton>
-        ) : null}
       </span>
     </Inline>
   )

@@ -48,7 +48,6 @@ export interface UseChatSessionActionsReturn {
   ensureSessionKind: (kind: ChatSessionKind) => void
   selectSession: (sessionId: string) => void
   bindActiveSessionProject: (projectRef: string) => boolean
-  openProjectSession: (projectRef: string) => string
   setSessionGoalMode: (enabled: ChatSessionGoalMode) => void
   setSessionPureChatMode: (enabled: ChatSessionPureChatMode) => void
   setSessionModel: (model: string, defaultModel: string) => void
@@ -190,53 +189,6 @@ export function useChatSessionActions({
       return true
     },
     [bumpConversationVersion, persistProjectBindingWorkspace, setState, stateRef]
-  )
-
-  const openProjectSession = useCallback(
-    (projectRef: string): string => {
-      const normalizedProjectRef = projectRef.trim()
-      if (!normalizedProjectRef) return stateRef.current.activeSessionId
-
-      const currentState = stateRef.current
-      const currentSession = getActiveSession(currentState)
-      if (!currentSession.projectRef) {
-        bindActiveSessionProject(normalizedProjectRef)
-        return currentSession.id
-      }
-
-      const existingSession = currentState.sessions.find(
-        (session) =>
-          session.kind === currentSession.kind &&
-          session.projectRef === normalizedProjectRef
-      )
-      if (existingSession) {
-        selectSession(existingSession.id)
-        return existingSession.id
-      }
-
-      const nextSession = createFreshSession({
-        kind: currentSession.kind,
-        space: WorkspaceSpaceKind.Project,
-        projectRef: normalizedProjectRef,
-      })
-      persistProjectBindingWorkspace(nextSession.id, normalizedProjectRef)
-      setState((prev) => ({
-        sessions: sortSessions([nextSession, ...prev.sessions]),
-        activeSessionId: nextSession.id,
-      }))
-      bumpConversationVersion()
-      flushSessionCache(nextSession.id)
-      return nextSession.id
-    },
-    [
-      bindActiveSessionProject,
-      bumpConversationVersion,
-      flushSessionCache,
-      persistProjectBindingWorkspace,
-      selectSession,
-      setState,
-      stateRef,
-    ]
   )
 
   const setSessionGoalMode = useCallback(
@@ -457,7 +409,6 @@ export function useChatSessionActions({
     ensureSessionKind,
     selectSession,
     bindActiveSessionProject,
-    openProjectSession,
     setSessionGoalMode,
     setSessionPureChatMode,
     setSessionModel,

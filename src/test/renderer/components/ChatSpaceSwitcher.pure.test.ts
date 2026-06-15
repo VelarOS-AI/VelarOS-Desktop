@@ -163,20 +163,6 @@ test('space switcher menu exposes all roots, browser sites, and add project acti
       kind: 'chat',
       projectRef: '/repo-a',
     },
-    sessions: [
-      {
-        id: 'session-a',
-        kind: 'chat',
-        projectRef: '/repo-a',
-        updatedAt: 100,
-      },
-      {
-        id: 'session-b',
-        kind: 'chat',
-        projectRef: '/repo-b',
-        updatedAt: 200,
-      },
-    ],
     workspace: {
       activeBrowserSiteContext: {
         url: 'https://docs.example.com/path',
@@ -198,16 +184,14 @@ test('space switcher menu exposes all roots, browser sites, and add project acti
       action.active,
       action.disabled,
       action.targetPath ?? action.targetUrl ?? null,
-      action.targetSessionId ?? null,
-      action.navigationKind ?? null,
     ]),
     [
-      ['system', WorkspaceSpaceKind.System, 'System', false, false, null, null, null],
-      ['project-root', WorkspaceSpaceKind.Project, 'repo-a', false, false, '/repo-a', 'session-a', 'select-session'],
-      ['project-root', WorkspaceSpaceKind.Project, 'repo-b', false, false, '/repo-b', 'session-b', 'select-session'],
-      ['browser-site', WorkspaceSpaceKind.Browser, 'docs.example.com', true, true, 'https://docs.example.com/path', null, null],
-      ['browser-site', WorkspaceSpaceKind.Browser, 'app.other.com', false, false, 'https://app.other.com', null, null],
-      ['add-project', WorkspaceSpaceKind.Project, 'Add', false, false, null, null, 'create-session'],
+      ['system', WorkspaceSpaceKind.System, 'System', false, false, null],
+      ['project-root', WorkspaceSpaceKind.Project, 'repo-a', false, false, '/repo-a'],
+      ['project-root', WorkspaceSpaceKind.Project, 'repo-b', false, false, '/repo-b'],
+      ['browser-site', WorkspaceSpaceKind.Browser, 'docs.example.com', true, true, 'https://docs.example.com/path'],
+      ['browser-site', WorkspaceSpaceKind.Browser, 'app.other.com', false, false, 'https://app.other.com'],
+      ['add-project', WorkspaceSpaceKind.Project, 'Add', false, false, null],
     ]
   )
 })
@@ -220,7 +204,6 @@ test('space switcher menu exposes the empty browser workspace action without sav
       kind: 'chat',
       projectRef: null,
     },
-    sessions: [],
     workspace: {
       activeBrowserSiteContext: null,
       activeRootEntry: null,
@@ -241,7 +224,7 @@ test('space switcher menu exposes the empty browser workspace action without sav
   assert.equal(browserAction?.targetUrl, undefined)
 })
 
-test('unbound sessions bind the selected project instead of navigating away', () => {
+test('project-root action targets the root for in-session switching', () => {
   const actions = resolveChatSpaceSwitcherMenuActions({
     t,
     currentSession: {
@@ -249,7 +232,6 @@ test('unbound sessions bind the selected project instead of navigating away', ()
       kind: 'chat',
       projectRef: null,
     },
-    sessions: [],
     workspace: {
       activeBrowserSiteContext: null,
       activeRootEntry: null,
@@ -262,9 +244,10 @@ test('unbound sessions bind the selected project instead of navigating away', ()
 
   const projectAction = actions.find((action) => action.kind === 'project-root')
 
+  // 模型 A（§12.6 修正）：project-root 仅暴露 targetPath 供当前会话内切 activeRoot，
+  // 不再产出跨会话导航信息；active 由 root.active 驱动。
   assert.equal(projectAction?.targetPath, '/repo-a')
-  assert.equal(projectAction?.navigationKind, 'bind-current')
-  assert.equal(projectAction?.targetSessionId, 'session-new')
+  assert.equal(projectAction?.active, false)
 })
 
 test('space switcher owns its contextual root and site menu', () => {
@@ -272,13 +255,25 @@ test('space switcher owns its contextual root and site menu', () => {
 
   assert.match(source, /BusinessCascadingMenu/u)
   assert.match(source, /resolveChatSpaceSwitcherMenuActions/u)
-  assert.match(source, /pickProjectDirectory/u)
-  assert.match(source, /onOpenProjectSession/u)
+  assert.match(source, /pickAndAddRoot/u)
   assert.match(source, /executeMenuAction/u)
-  assert.doesNotMatch(source, /case 'project-root':[\s\S]{0,240}selectWorkspaceRootAndLeaveBrowserSite/u)
+  // 模型 A（§12.6 修正）：project 切换走会话内 activeRoot 切换。
+  assert.match(source, /selectWorkspaceRootAndLeaveBrowserSite/u)
   assert.doesNotMatch(
     source,
     /import\s+\{[^}]*WorkspaceSessionControl[^}]*\}\s+from ['"]@components\/business\/workspace/u
+  )
+})
+
+test('space switcher hides the right-side detail when it duplicates the left label', () => {
+  const source = readFileSync(ChatSpaceSwitcherSourcePath, 'utf8')
+
+  assert.match(source, /resolveChatSpaceSwitcherMenuActionPresentation/u)
+  assert.match(source, /detail:\s*Nullable<string>/u)
+  assert.match(source, /label:\s*action\.label/u)
+  assert.match(
+    source,
+    /\{presentation\.detail \? \(\s*<span className=\{styles\.menuDetail\}>\{presentation\.detail\}<\/span>\s*\) : null\}/u
   )
 })
 

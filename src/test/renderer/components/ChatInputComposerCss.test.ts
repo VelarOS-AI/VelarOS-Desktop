@@ -53,6 +53,25 @@ test('Office detail plugin rows use semantic colors for hover and Word stays blu
   assert.match(officeDocumentRule, /--composer-plugin-bg:\s*var\(--status-blue-soft\)/u)
 })
 
+test('composer plugin menu icons do not render their own background block', () => {
+  const styles = readChatInputStyles()
+  const pluginIconRule = readRule(styles, '.composerPluginIcon')
+  const selectedPluginIconRule = readRule(
+    styles,
+    `.composerPluginItem[data-selected='true'] .composerPluginIcon`
+  )
+  const officeDetailIconRule = readRule(styles, '.composerOfficeDetailIcon')
+  const selectedOfficeDetailIconRule = readRule(
+    styles,
+    `.composerOfficeDetailItem[data-selected='true'] .composerOfficeDetailIcon`
+  )
+
+  assert.doesNotMatch(pluginIconRule, /background:/u)
+  assert.doesNotMatch(selectedPluginIconRule, /background:/u)
+  assert.doesNotMatch(officeDetailIconRule, /background:/u)
+  assert.doesNotMatch(selectedOfficeDetailIconRule, /background:/u)
+})
+
 test('active skill chips and file chips do not force muted gray icon color', () => {
   const styles = readChatInputStyles()
   const activeSkillRule = readRule(styles, '.activeSkillChip')

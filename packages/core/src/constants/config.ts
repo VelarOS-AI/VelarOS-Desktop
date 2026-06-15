@@ -17,7 +17,7 @@ export const DefaultSystemConfig: SystemConfig = {
     excludeNames: [...WorkspaceInternalEntryNameList],
   },
   git: {
-    sshCommand: '',
+    githubToken: '',
     privateKeyPath: '',
     sshKeyPath: '',
   },

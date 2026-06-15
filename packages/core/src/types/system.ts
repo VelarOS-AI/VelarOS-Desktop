@@ -194,7 +194,7 @@ export interface SystemPromptConfig {
 }
 
 export interface SystemGitConfig {
-  sshCommand: string
+  githubToken: string
   privateKeyPath: string
   /** @deprecated 请使用 privateKeyPath；保留给旧持久化配置与项目级调用方迁移。 */
   sshKeyPath: string
@@ -1278,14 +1278,14 @@ export interface SystemWorkspaceGitFileActionRequest extends SystemSessionReques
 }
 
 export interface WorkspaceGitRemoteActionOptions {
-  sshCommand?: string
+  githubToken?: string
   privateKeyPath?: string
   sshKeyPath?: string
 }
 
 export interface SystemWorkspaceGitActionRequest extends SystemSessionRequest {
   action: WorkspaceGitRemoteAction
-  sshCommand?: string
+  githubToken?: string
   privateKeyPath?: string
   sshKeyPath?: string
 }

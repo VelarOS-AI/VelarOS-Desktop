@@ -520,7 +520,7 @@ class SystemIpc extends IpcEndpoint {
           normalized.sessionId,
           normalized.action,
           {
-            sshCommand: normalized.sshCommand,
+            githubToken: normalized.githubToken,
             privateKeyPath: normalized.privateKeyPath,
             sshKeyPath: normalized.sshKeyPath,
           }

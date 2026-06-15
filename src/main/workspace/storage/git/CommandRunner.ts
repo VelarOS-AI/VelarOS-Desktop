@@ -25,9 +25,6 @@ function quoteShellArg(value: string): string {
 }
 
 export function resolveGitSshCommand(options: WorkspaceGitRemoteActionOptions = {}): string {
-  const sshCommand = options.sshCommand?.trim() ?? ''
-  if (sshCommand) return sshCommand
-
   const privateKeyPath = options.privateKeyPath?.trim()
     ? options.privateKeyPath
     : options.sshKeyPath
@@ -35,6 +32,27 @@ export function resolveGitSshCommand(options: WorkspaceGitRemoteActionOptions = 
   if (!normalizedPrivateKeyPath) return ''
 
   return `ssh -i ${quoteShellArg(normalizedPrivateKeyPath)} -o IdentitiesOnly=yes`
+}
+
+export function applyGitHubTokenAuthEnv(
+  env: NodeJS.ProcessEnv,
+  options: WorkspaceGitRemoteActionOptions = {}
+): NodeJS.ProcessEnv {
+  const githubToken = options.githubToken?.trim() ?? ''
+  if (!githubToken) return env
+
+  const baseIndex = Number.isFinite(Number(env.GIT_CONFIG_COUNT))
+    ? Number(env.GIT_CONFIG_COUNT)
+    : 0
+  const encodedToken = encodeURIComponent(githubToken)
+
+  return {
+    ...env,
+    GIT_TERMINAL_PROMPT: '0',
+    GIT_CONFIG_COUNT: String(baseIndex + 1),
+    [`GIT_CONFIG_KEY_${baseIndex}`]: `url.https://x-access-token:${encodedToken}@github.com/.insteadOf`,
+    [`GIT_CONFIG_VALUE_${baseIndex}`]: 'https://github.com/',
+  }
 }
 
 /**
@@ -56,7 +74,7 @@ class GitCommandRunner {
   ): Promise<string> {
     const cwd = this.workspacePaths.getRootPath()
     const shellEnv = await shellEnvService.getShellEnv()
-    const env = this.applyGitSshAuth(shellEnv, options)
+    const env = this.applyGitRemoteAuth(shellEnv, options)
     this.log.debug('git command start', { args })
 
     try {
@@ -100,16 +118,17 @@ class GitCommandRunner {
     return output ? output.truncate(260) : null
   }
 
-  private applyGitSshAuth(
+  private applyGitRemoteAuth(
     env: NodeJS.ProcessEnv,
     options: WorkspaceGitRemoteActionOptions
   ): NodeJS.ProcessEnv {
-    const sshCommand = resolveGitSshCommand(options)
-    if (!sshCommand) return env
+    const envWithToken = applyGitHubTokenAuthEnv(env, options)
+    const generatedSshAuthCommand = resolveGitSshCommand(options)
+    if (!generatedSshAuthCommand) return envWithToken
 
     return {
-      ...env,
-      GIT_SSH_COMMAND: sshCommand,
+      ...envWithToken,
+      GIT_SSH_COMMAND: generatedSshAuthCommand,
     }
   }
 }

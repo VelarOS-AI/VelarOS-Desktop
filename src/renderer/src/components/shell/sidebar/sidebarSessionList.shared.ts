@@ -60,7 +60,6 @@ export interface SidebarSessionListControl {
   sessions: ChatSession[]
   knownSessionIds: readonly string[]
   newSessionKind: ChatSessionKind
-  canCreateDevSession: boolean
   activeSessionId: string
   isDeleteDisabled: boolean
   deletingSessionId: Nullable<string>

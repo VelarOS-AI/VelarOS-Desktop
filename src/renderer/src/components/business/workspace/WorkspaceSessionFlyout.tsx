@@ -27,6 +27,7 @@ import {
   getBrowserWorkspaceLabel,
   getWorkspaceRootDisplayName,
   getWorkspaceSourceLabel,
+  resolveWorkspaceSourceTagLabel,
   type WorkspaceSessionControlVariant,
   type WorkspaceSessionFlyoutWorkspaceState,
 } from './workspaceSessionControl.shared'
@@ -109,6 +110,27 @@ export function WorkspaceSessionFlyout({
     !!activeBrowserSiteContext || isBrowserStartPageActive || !!activeRootEntry || isSystemWorkspaceActive
   const triggerDisplayLabel = activeRootLabel
 
+  function renderSourceTag({
+    className,
+    label,
+    sourceClassName,
+    sourceLabel,
+  }: {
+    className?: string
+    label: string
+    sourceClassName: string
+    sourceLabel: string
+  }): Nullable<ReactElement> {
+    const visibleSourceLabel = resolveWorkspaceSourceTagLabel(label, sourceLabel)
+    if (!visibleSourceLabel) return null
+
+    return (
+      <span className={`${styles.sourceTag} ${sourceClassName}${className ? ` ${className}` : ''}`}>
+        {visibleSourceLabel}
+      </span>
+    )
+  }
+
   const trigger = (anchorProps?: ComponentPropsWithoutRef<'button'>): ReactElement => (
     <Button
       {...anchorProps}
@@ -122,23 +144,24 @@ export function WorkspaceSessionFlyout({
       title={anchorProps?.title}
     >
       {shouldShowTriggerLabel && <span className={styles.triggerLabel}>{triggerDisplayLabel}</span>}
-      {(!!activeBrowserSiteContext || isBrowserStartPageActive) && (
-        <span className={`${styles.sourceTag} ${styles.sourceTagBrowser}`}>
-          {t('workspace.browserSite')}
-        </span>
-      )}
-      {isSystemWorkspaceActive && (
-        <span className={`${styles.sourceTag} ${styles.sourceTagSession}`}>
-          {t('workspace.systemRoot')}
-        </span>
-      )}
-      {!activeBrowserSiteContext && !!activeRootEntry && (
-        <span
-          className={`${styles.sourceTag} ${styles.sourceTagProject}`}
-        >
-          {getWorkspaceSourceLabel(activeRootEntry, t)}
-        </span>
-      )}
+      {(!!activeBrowserSiteContext || isBrowserStartPageActive) &&
+        renderSourceTag({
+          label: triggerDisplayLabel,
+          sourceClassName: styles.sourceTagBrowser,
+          sourceLabel: t('workspace.browserSite'),
+        })}
+      {isSystemWorkspaceActive &&
+        renderSourceTag({
+          label: triggerDisplayLabel,
+          sourceClassName: styles.sourceTagSession,
+          sourceLabel: t('workspace.systemRoot'),
+        })}
+      {!activeBrowserSiteContext && !!activeRootEntry &&
+        renderSourceTag({
+          label: triggerDisplayLabel,
+          sourceClassName: styles.sourceTagProject,
+          sourceLabel: getWorkspaceSourceLabel(activeRootEntry, t),
+        })}
       {!readOnly && <CaretDownIcon size={14} className={styles.triggerCaret} />}
     </Button>
   )
@@ -157,13 +180,14 @@ export function WorkspaceSessionFlyout({
     return (
       <>
         <span className={styles.workspaceHoverPreviewLabel}>{label}</span>
-        {sourceLabel && sourceClassName ? (
-          <span
-            className={`${styles.sourceTag} ${sourceClassName} ${styles.workspaceHoverPreviewTag}`}
-          >
-            {sourceLabel}
-          </span>
-        ) : null}
+        {sourceLabel && sourceClassName
+          ? renderSourceTag({
+              className: styles.workspaceHoverPreviewTag,
+              label,
+              sourceClassName,
+              sourceLabel,
+            })
+          : null}
         {selected ? (
           <CheckIcon size={12} weight="bold" className={styles.workspaceHoverPreviewCheck} />
         ) : null}
@@ -207,11 +231,12 @@ export function WorkspaceSessionFlyout({
             <span className={`${menu.classes.itemLabel} ${styles.menuItemLabel}`}>
               {t('workspace.systemRoot')}
             </span>
-            <span
-              className={`${styles.sourceTag} ${styles.sourceTagSession} ${styles.menuSourceTag}`}
-            >
-              {t('workspace.systemRoot')}
-            </span>
+            {renderSourceTag({
+              className: styles.menuSourceTag,
+              label: t('workspace.systemRoot'),
+              sourceClassName: styles.sourceTagSession,
+              sourceLabel: t('workspace.systemRoot'),
+            })}
             {isSystemWorkspaceActive && (
               <BusinessCascadingMenuSelectedIndicator menu={menu} size={12} />
             )}
@@ -260,11 +285,12 @@ export function WorkspaceSessionFlyout({
                 <span className={`${menu.classes.itemLabel} ${styles.menuItemLabel}`}>
                   {label}
                 </span>
-                <span
-                  className={`${styles.sourceTag} ${styles.sourceTagProject} ${styles.menuSourceTag}`}
-                >
-                  {sourceLabel}
-                </span>
+                {renderSourceTag({
+                  className: styles.menuSourceTag,
+                  label,
+                  sourceClassName: styles.sourceTagProject,
+                  sourceLabel,
+                })}
                 {selected && <BusinessCascadingMenuSelectedIndicator menu={menu} size={12} />}
               </Button>
             )}
@@ -313,11 +339,12 @@ export function WorkspaceSessionFlyout({
                 <span className={`${menu.classes.itemLabel} ${styles.menuItemLabel}`}>
                   {label}
                 </span>
-                <span
-                  className={`${styles.sourceTag} ${styles.sourceTagBrowser} ${styles.menuSourceTag}`}
-                >
-                  {sourceLabel}
-                </span>
+                {renderSourceTag({
+                  className: styles.menuSourceTag,
+                  label,
+                  sourceClassName: styles.sourceTagBrowser,
+                  sourceLabel,
+                })}
                 {active && <BusinessCascadingMenuSelectedIndicator menu={menu} size={12} />}
               </Button>
             )}
@@ -360,11 +387,12 @@ export function WorkspaceSessionFlyout({
               <span className={`${menu.classes.itemLabel} ${styles.menuItemLabel}`}>
                 {t('workspace.browserSite')}
               </span>
-              <span
-                className={`${styles.sourceTag} ${styles.sourceTagBrowser} ${styles.menuSourceTag}`}
-              >
-                {t('workspace.browserSite')}
-              </span>
+              {renderSourceTag({
+                className: styles.menuSourceTag,
+                label: t('workspace.browserSite'),
+                sourceClassName: styles.sourceTagBrowser,
+                sourceLabel: t('workspace.browserSite'),
+              })}
               {isBrowserStartPageActive && (
                 <BusinessCascadingMenuSelectedIndicator menu={menu} size={12} />
               )}
