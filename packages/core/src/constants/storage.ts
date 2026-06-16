@@ -26,6 +26,10 @@ export const MemoryKinds = {
   USER: 'user',
   PROJECT: 'project',
   TASK: 'task',
+  /** 用户对「你该怎么工作」的纠正/确认（含 Why / How to apply），驱动 agent 自我改进。 */
+  FEEDBACK: 'feedback',
+  /** 指向外部资源的指针（dashboard / ticket / URL 等），本身不是事实而是入口。 */
+  REFERENCE: 'reference',
 } as const
 
 const MEMORY_KIND_VALUE_SET = new Set<string>(Object.values(MemoryKinds))

@@ -9,19 +9,21 @@ export * from './knowledge/storage'
 export { AgentKnowledgeHelper, KnowledgeContext } from './KnowledgeContext'
 export * from './memory/curation'
 export * from './memory/domain'
+export * from './memory/overview'
+export * from './memory/relevance'
 export * from './memory/storage'
-export * from './shared'
 export type { KnowledgeRuntime, MemoryRuntime } from './runtime/Runtime'
 export { createKnowledgeRuntime, createMemoryRuntime } from './runtime/Runtime'
+export * from './shared'
 export type {
   EmbeddingRequest,
   EmbeddingRequestConfig,
   EmbeddingRequestFactory,
+  KnowledgeApi,
+  MemoryApi,
   MemoryConfigStore,
   MemoryDatabaseProvider,
   MemoryHttpClient,
-  KnowledgeApi,
-  MemoryApi,
   MemoryRuntimeProviders,
   MemoryStoragePathProvider,
   MemorySystemApi,

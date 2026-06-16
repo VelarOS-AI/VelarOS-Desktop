@@ -16,7 +16,7 @@ import {
 import { ElectronBrowserRuntime } from '@velaros/browser-runtime'
 import type { SystemBrowserSiteChangedEvent } from '@velaros/core/types'
 import { IpcChannel } from '@velaros/ipc'
-import { KnowledgeContext } from '@velaros/memory'
+import { KnowledgeContext, type MemoryRelevanceReranker } from '@velaros/memory'
 
 import { AgentRoleEngine } from '../agent/AgentRoleEngine'
 import { AgentRunner } from '../agent/AgentRunner'
@@ -91,14 +91,16 @@ function createExecutionRuntime(
   activeContextStore: ActiveContextStore,
   chatPayloadStore: ChatPayloadStore,
   contextRetrievalService: ChatContextRetrievalService,
-  chatStateStore: ChatStateStore
+  chatStateStore: ChatStateStore,
+  memoryRelevanceReranker?: MemoryRelevanceReranker
 ): ExecutionRuntime {
   const contextBuilder = new ContextBuilder()
   const contextHelper = new ToolContextBuilder(
     toolRegistry,
     activeContextStore,
     chatPayloadStore,
-    contextRetrievalService
+    contextRetrievalService,
+    memoryRelevanceReranker
   )
   const memoryHelper = new AgentMemoryHelper()
   const knowledgeHelper = new KnowledgeContext()

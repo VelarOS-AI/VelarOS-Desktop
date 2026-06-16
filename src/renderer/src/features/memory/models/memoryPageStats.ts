@@ -70,6 +70,8 @@ export function buildMemoryPageStats(
     [MemoryKinds.USER]: 0,
     [MemoryKinds.PROJECT]: 0,
     [MemoryKinds.TASK]: 0,
+    [MemoryKinds.FEEDBACK]: 0,
+    [MemoryKinds.REFERENCE]: 0,
   }
   const projectScopeCounts = new Map<string, number>()
   const taskScopes = new Set<string>()
@@ -93,6 +95,8 @@ export function buildMemoryPageStats(
     [MemoryKinds.USER]: t('memory.kindUser'),
     [MemoryKinds.PROJECT]: t('memory.kindProject'),
     [MemoryKinds.TASK]: t('memory.kindTask'),
+    [MemoryKinds.FEEDBACK]: t('memory.kindFeedback'),
+    [MemoryKinds.REFERENCE]: t('memory.kindReference'),
   }
   const kindMetrics = Object.values(MemoryKinds).map((kind) => ({
     kind,

@@ -13,6 +13,7 @@ import { DevWorkbenchService } from '../execution/devWorkbench/Service'
 import { createExecutionRuntime } from '../execution/Runtime'
 import { createKnowledgeRuntime } from '../knowledge/Runtime'
 import { KnowledgeService } from '../knowledge/Service'
+import { createMemoryRelevanceReranker } from '../memory/RelevanceRerankerFactory'
 import { createMemoryRuntime } from '../memory/Runtime'
 import { MemoryService } from '../memory/Service'
 import { ModelService } from '../model/Service'
@@ -86,6 +87,8 @@ class MainComposition {
       chatStateStore
     )
     const sessionSearchService = new SessionSearchService(chatStateStore)
+    // agent 记忆搜索在向量/文本召回之上叠加一层 LLM 相关性重排；失败安全降级。
+    const memoryRelevanceReranker = createMemoryRelevanceReranker(configService)
     // TODO[主链路-04]: 构建 Agent 执行 runtime；里面会 new AgentRunner、ExecutionService、SoloExecutionService，是模型一轮执行的核心对象池。
     const executionRuntime = createExecutionRuntime(
       workspaceRuntime,
@@ -98,7 +101,8 @@ class MainComposition {
       activeContextStore,
       chatPayloadStore,
       contextRetrievalService,
-      chatStateStore
+      chatStateStore,
+      memoryRelevanceReranker
     )
 
     // Service 层只拿自己需要的领域对象；IPC 适配器会在 MainServices 中注册。

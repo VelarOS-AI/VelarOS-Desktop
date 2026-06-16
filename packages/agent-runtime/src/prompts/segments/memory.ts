@@ -103,10 +103,11 @@ export function createKnowledgePromptSegment(
 }
 
 export function createMemoryPromptSegment(
-  id: 'coding-memory' | 'coding-strategy' | 'coding-guardrail',
+  id: 'memory-overview' | 'coding-memory' | 'coding-strategy' | 'coding-guardrail',
   text: string
 ): PromptSegmentDefinition {
   const priorities = {
+    'memory-overview': PromptSegmentPriority.memoryOverview,
     'coding-memory': PromptSegmentPriority.memory,
     'coding-strategy': PromptSegmentPriority.strategy,
     'coding-guardrail': PromptSegmentPriority.guardrail,

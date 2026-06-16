@@ -119,6 +119,31 @@ class ModelRequestService {
     })
   }
 
+  public selectRelevantMemories<TOutput = unknown>(
+    input: ObjectAuxiliaryRequest<TOutput>
+  ): Promise<TOutput> {
+    return this.requestObject({
+      endpoint: 'memory.relevance-select',
+      model: input.model,
+      system: [
+        'You select which stored memories will be useful for processing the user query.',
+        'You are given the query, a list of candidate memories (id, title, summary), and recently used tools.',
+        'Return the ids of memories that are clearly useful (up to the requested maximum), ordered most relevant first.',
+        '- Be selective: if you are unsure a memory helps, leave it out. Returning an empty list is fine.',
+        '- If a memory is just usage reference / API docs for a recently used tool, do NOT select it — the tool is already in use.',
+        '- DO still select memories containing warnings, gotchas, or known issues about those tools; active use is exactly when those matter.',
+        'Return structured JSON only.',
+      ].join('\n'),
+      messages: [{ role: 'user', content: input.prompt }],
+      schema: input.schema,
+      schemaName: input.schemaName,
+      schemaDescription: input.schemaDescription,
+      maxRetries: input.maxRetries,
+      abortSignal: input.abortSignal,
+      mapOutput: input.mapOutput,
+    })
+  }
+
   public planSubAgentGuidanceRelay<TOutput = unknown>(
     input: ObjectAuxiliaryRequest<TOutput>
   ): Promise<TOutput> {

@@ -2615,6 +2615,8 @@ export const enUSMessages = {
     kindUser: 'User',
     kindProject: 'Project',
     kindTask: 'Task',
+    kindFeedback: 'Feedback',
+    kindReference: 'Reference',
     statusPending: 'Pending',
     statusReady: 'Ready',
     statusPartial: 'Partial',

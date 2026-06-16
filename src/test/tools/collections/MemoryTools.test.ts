@@ -384,6 +384,58 @@ test('search_memories absorbs browse entity lookup and user profile recall modes
   assert.equal(profile.memories[0]?.id, userMemory.id)
 })
 
+test('save_memory accepts feedback/reference kinds and keeps them globally scoped', async () => {
+  for (const kind of [MemoryKinds.FEEDBACK, MemoryKinds.REFERENCE] as const) {
+    const searchOptions: unknown[] = []
+    const upserts: MemoryUpsertInput[] = []
+    const ctx = createToolContext({
+      searchMemories: async (_query: string, options: unknown) => {
+        searchOptions.push(options)
+        return []
+      },
+      listMemories: async () => [],
+      getMemory: async () => {
+        throw new Error('getMemory should not be called')
+      },
+      upsertMemory: async (input: MemoryUpsertInput) => {
+        upserts.push(input)
+        return createSavedRecord(input)
+      },
+    })
+
+    assert.equal(memoryTools.save_memory.schema.safeParse({ kind, title: 't', content: 'c' }).success, true)
+
+    const result = (await memoryTools.save_memory.execute(
+      { kind, title: `标题-${kind}`, content: `内容-${kind}` },
+      ctx
+    )) as { action: string; workspaceRoot: Nullable<string> }
+
+    // feedback/reference 与 user 一样是全局记忆，保存/查重不应默认绑定到当前工作区。
+    assert.equal((searchOptions[0] as { workspaceRoot?: string })?.workspaceRoot, undefined)
+    assert.equal(upserts[0]?.kind, kind)
+    assert.equal(upserts[0]?.metadata?.workspaceRoot, undefined)
+    assert.equal(result.action, 'created')
+    assert.equal(result.workspaceRoot, null)
+  }
+})
+
+test('search_memories accepts feedback/reference kind filters', async () => {
+  assert.equal(
+    memoryTools.search_memories.schema.safeParse({
+      query: '该怎么写测试',
+      kinds: [MemoryKinds.FEEDBACK, MemoryKinds.REFERENCE],
+    }).success,
+    true
+  )
+  assert.equal(
+    memoryTools.search_memories.schema.safeParse({
+      mode: 'browse',
+      kind: MemoryKinds.FEEDBACK,
+    }).success,
+    true
+  )
+})
+
 test('archive_memory soft-deletes a memory without exposing hard delete', async () => {
   const archived = createMemoryRecord({ archived: true })
   const archiveCalls: Array<{ id: string; archived: boolean }> = []

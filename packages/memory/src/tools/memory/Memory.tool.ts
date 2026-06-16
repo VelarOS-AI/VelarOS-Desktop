@@ -22,9 +22,17 @@ const saveMemory = defineMemoryTool<SaveMemoryInput>({
   role: 'memory',
   category: 'memory',
   summary: '保存可长期复用的信息到记忆。',
-  suitable: ['需要保存稳定用户偏好、项目事实、决策、纠错或任务上下文。'],
-  forbidden: ['不要保存无意义寒暄、一次性填充内容或未经确认的临时猜测。'],
-  protocol: ['保存前先考虑是否已有同主题记忆；找到候选时传 mergeWithMemoryId 合并。'],
+  suitable: ['需要保存稳定用户偏好、项目事实、决策、对你工作方式的反馈、外部资源指针或任务上下文。'],
+  forbidden: [
+    '不要保存无意义寒暄、一次性填充内容或未经确认的临时猜测。',
+    '不要保存可从代码、git 历史或 CLAUDE.md 派生的信息（代码结构、架构、过往修复、文件布局）——这些用 grep/git 就能查到。',
+    '不要把只在当前会话有用的信息写进记忆：拆解步骤/进度用 tasks，方案对齐用 plan，记忆只留对未来会话仍有价值的内容。',
+  ],
+  protocol: [
+    '保存前先用 search_memories 查是否已有同主题记忆；找到候选时传 mergeWithMemoryId 合并，避免重复记忆。',
+    '按主题语义组织，而非按时间顺序堆叠；保持 title 与 content 同步，发现过时就更新或归档。',
+    'feedback 记忆要写清 Why（为什么这样要求）与 How to apply（以后如何执行），而不只是结论。',
+  ],
   usage: ['传 kind、title 和 content；项目或任务记忆按需传 workspaceRoot、taskKey。'],
   examples: [{ kind: "project", title: "API auth decision", content: "..." }],
   notes: ['未传 mergeWithMemoryId 时也会自动查找高置信候选，减少重复记忆。'],
@@ -34,9 +42,11 @@ const saveMemory = defineMemoryTool<SaveMemoryInput>({
         description: '记忆类型。',
         values: [
           'session：当前会话相关记忆。',
-          'user：稳定用户偏好或个人事实。',
+          'user：稳定用户偏好或个人事实（用户是谁、角色、长期偏好）。',
           'project：项目级事实或决策。',
           'task：项目内具体任务上下文。',
+          'feedback：用户对你工作方式的纠正或确认（含 Why 与 How to apply），用于指导以后的行为。',
+          'reference：指向外部资源的指针（dashboard、ticket、文档、URL 等）。',
         ],
       })
     ),
@@ -206,6 +216,8 @@ const searchMemories = defineMemoryTool<SearchMemoriesInput>({
           'user：用户记忆。',
           'project：项目记忆。',
           'task：任务记忆。',
+          'feedback：工作方式反馈记忆。',
+          'reference：外部资源指针记忆。',
         ],
       })
     ),
@@ -217,6 +229,8 @@ const searchMemories = defineMemoryTool<SearchMemoriesInput>({
           'user：用户记忆。',
           'project：项目记忆。',
           'task：任务记忆。',
+          'feedback：工作方式反馈记忆。',
+          'reference：外部资源指针记忆。',
         ],
       })
     ),

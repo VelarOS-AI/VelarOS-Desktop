@@ -16,6 +16,7 @@ import {
   PromptStateBuilder,
 } from '@velaros/agent-runtime'
 import { type AgentMemoryHelper } from '@velaros/agent-runtime'
+import { AppError } from '@velaros/core/error'
 import type {
   ChatConfig,
   ChatPromptFeatureId,
@@ -27,7 +28,11 @@ import type {
   SkippedPromptSegmentTrace,
   SystemConfig,
 } from '@velaros/core/types'
-import { type KnowledgeContext } from '@velaros/memory'
+import {
+  buildMemoryOverviewSection,
+  type KnowledgeContext,
+  MemoryOverviewKinds,
+} from '@velaros/memory'
 
 import type { ToolContext } from '../../tools/ToolTypes'
 import type { WorkspaceAgentSignalsCoordinator } from '../../workspace/domain/signals'
@@ -38,6 +43,11 @@ import { DesktopPromptFeaturePolicy } from '../PromptFeaturePolicy'
 import type { CodingContextSignals } from './ToolContext'
 import { type ToolContextBuilder } from './ToolContext'
 import { type BuildTurnContextPayloadArgs, TurnPayload } from './TurnPayload'
+
+const runContextLog = Log.tag('RunContext')
+
+/** 常驻记忆总览每次最多拉取的记忆条数；再由构建器按行/字节双上限截断。 */
+const MemoryOverviewFetchLimit = 80
 
 interface BuildSystemPromptArgs {
   /** 聊天模型配置。 */
@@ -308,6 +318,11 @@ class RunContext {
       builder = this.applyTinyPromptSuppressions(builder)
     }
 
+    // 常驻记忆总览：user/feedback/reference 的紧凑索引，始终注入（非编码任务也需要）。
+    if (!isTinyRunProfile) {
+      builder = await this.registerMemoryOverviewSegment(builder, toolContext)
+    }
+
     const effectiveCodingSignals = isTinyRunProfile ? null : codingSignals
     const codingContext = effectiveCodingSignals
       ? this.createCodingContext(messages, effectiveCodingSignals)
@@ -419,6 +434,33 @@ class RunContext {
         current.withoutPromptSegment(segmentId, '精简运行配置已抑制该片段'),
       builder
     )
+  }
+
+  /**
+   * 注入常驻记忆总览段。
+   *
+   * 拉取 user/feedback/reference 记忆压成紧凑索引常驻 system prompt；失败只记日志并跳过，
+   * 绝不阻断提示词构建。
+   */
+  private async registerMemoryOverviewSegment(
+    builder: ContextBuilder,
+    toolContext: ToolContext
+  ): Promise<ContextBuilder> {
+    try {
+      const memories = await toolContext.memory.listMemories({
+        kinds: [...MemoryOverviewKinds],
+        limit: MemoryOverviewFetchLimit,
+      })
+      const section = buildMemoryOverviewSection(memories)
+      if (!section) return builder
+
+      return builder.registerPromptSegment(createMemoryPromptSegment('memory-overview', section))
+    } catch (error) {
+      runContextLog.debug('failed to build memory overview segment; skipping', {
+        error: AppError.getMessage(error),
+      })
+      return builder
+    }
   }
 
   /** 如果任务明显涉及代码但还没检查工作区，生成预检提醒。 */

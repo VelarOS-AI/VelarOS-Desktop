@@ -16,7 +16,7 @@ import type {
 } from '@velaros/core/types'
 import type { ToolAvailabilityScope } from '@velaros/core/types'
 import type { KnowledgeSearchResult } from '@velaros/core/types'
-import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory'
+import type { KnowledgeDomain, MemoryDomain, MemoryRelevanceReranker } from '@velaros/memory'
 
 import type { ChatContextRetrievalService } from '../../chat/ContextRetrievalService'
 import type { DevWorkbenchDomainService } from '../../execution/devWorkbench/Domain'
@@ -76,6 +76,9 @@ interface CodingContextSignals {
   /** 建议验证计划。 */
   verificationPlan: Nullable<WorkspaceVerificationPlan>
 }
+
+/** 启用相关性重排时，向召回层过取候选的倍数（再由重排器截断回 limit）。 */
+const MemorySearchRerankCandidateMultiplier = 3
 
 interface BuildToolContextArgs {
   /** 本次执行的中止控制器。 */
@@ -164,6 +167,8 @@ class ToolContextBuilder {
     chatPayloadStore: ChatPayloadStore,
     /** 历史会话/工具载荷的按需检索服务。 */
     private readonly contextRetrievalService: ChatContextRetrievalService,
+    /** 记忆相关性重排器；未注入时记忆搜索保持纯向量/文本召回顺序。 */
+    private readonly memoryRelevanceReranker?: MemoryRelevanceReranker,
     /** 工作区工具上下文构建辅助。 */
     private readonly workspaceContextHelper = new WorkspaceToolContext(),
     /** 浏览器工具上下文构建辅助。 */
@@ -351,12 +356,28 @@ class ToolContextBuilder {
         sessionLineage: options?.sessionLineage ?? sessionLineage,
       } as TOptions
     }
+    const reranker = this.memoryRelevanceReranker
     const memory = {
       upsertMemory: (input) => args.memoryDomainService.upsertMemory(input),
       getMemory: (id) => args.memoryDomainService.getMemory(id),
       listMemories: (options) => args.memoryDomainService.listMemories(withSessionLineage(options)),
-      searchMemories: (query, options) =>
-        args.memoryDomainService.searchMemories(query, withSessionLineage(options)),
+      searchMemories: async (query, options) => {
+        // 无重排器或空查询时，保持原始向量/文本召回，不引入额外模型调用。
+        if (!reranker || query.trim().isBlank) return args.memoryDomainService.searchMemories(query, withSessionLineage(options))
+        // 有 limit 时过取候选，让重排器在更大候选池里挑选后再截断回 limit。
+        const limit = options?.limit
+        const searchOptions = isPositiveNumber(limit)
+          ? { ...options, limit: limit * MemorySearchRerankCandidateMultiplier }
+          : options
+        const results = await args.memoryDomainService.searchMemories(
+          query,
+          withSessionLineage(searchOptions)
+        )
+        return reranker.rerank(query, results, {
+          limit,
+          signal: args.abortController.signal,
+        })
+      },
       setMemoryArchived: (id, archived) => args.memoryDomainService.setMemoryArchived(id, archived),
     } satisfies ToolContext['memory']
     const getConversationService = () =>

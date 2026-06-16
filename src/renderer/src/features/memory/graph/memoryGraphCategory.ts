@@ -7,6 +7,8 @@ export type MemoryGraphCategory = 'project' | 'about' | 'task' | 'session'
 export function resolveMemoryGraphCategory(memory: MemoryRecord): MemoryGraphCategory {
   switch (memory.kind) {
     case MemoryKinds.USER:
+    case MemoryKinds.FEEDBACK:
+    case MemoryKinds.REFERENCE:
       return 'about'
     case MemoryKinds.PROJECT:
       return 'project'

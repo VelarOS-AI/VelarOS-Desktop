@@ -2513,6 +2513,8 @@ export const zhCNMessages = {
     kindUser: '用户',
     kindProject: '项目',
     kindTask: '任务',
+    kindFeedback: '反馈',
+    kindReference: '资源',
     statusPending: '待索引',
     statusReady: '正常',
     statusPartial: '部分可用',

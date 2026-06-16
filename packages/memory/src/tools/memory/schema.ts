@@ -16,6 +16,8 @@ const memoryKindSchema = z.enum([
   MemoryKinds.USER,
   MemoryKinds.PROJECT,
   MemoryKinds.TASK,
+  MemoryKinds.FEEDBACK,
+  MemoryKinds.REFERENCE,
 ])
 
 interface SaveMemoryInput extends Record<string, unknown> {
@@ -79,12 +81,12 @@ export { memoryKindSchema }
 export type {
   ArchiveMemoryInput,
   MemoryMergeDecision,
+  MemoryRecord,
   MemoryScope,
+  MemorySearchResult,
   MemoryToolContext,
   RichMemoryRecord,
   SaveMemoryInput,
   SearchMemoriesInput,
   SessionLineageContext,
-  MemoryRecord,
-  MemorySearchResult,
 }

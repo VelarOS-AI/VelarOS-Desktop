@@ -125,6 +125,7 @@ export const PromptSegmentPriority = {
   runtime: 1_000,
   runtimeAdvice: 1_500,
   devEnvironment: 2_000,
+  memoryOverview: 2_900,
   knowledge: 3_000,
   memory: 3_200,
   strategy: 3_400,

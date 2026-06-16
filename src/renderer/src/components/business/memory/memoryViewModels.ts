@@ -39,6 +39,8 @@ export const KIND_KEYS: Record<MemoryKind, MessageKey> = {
   [MemoryKinds.USER]: 'memory.kindUser',
   [MemoryKinds.PROJECT]: 'memory.kindProject',
   [MemoryKinds.TASK]: 'memory.kindTask',
+  [MemoryKinds.FEEDBACK]: 'memory.kindFeedback',
+  [MemoryKinds.REFERENCE]: 'memory.kindReference',
 }
 
 export const STATUS_KEYS: Record<MemoryRecord['indexStatus'], MessageKey> = {
