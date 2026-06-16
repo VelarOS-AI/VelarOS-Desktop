@@ -21,7 +21,6 @@ import {
   useRef,
   useState,
 } from 'react'
-import { createPortal } from 'react-dom'
 import { SidebarSimpleIcon, WrenchIcon } from '@phosphor-icons/react'
 
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
@@ -36,7 +35,6 @@ import { computeChatBrowserWindowLayout } from '@/features/chat/surfaces/compute
 import chatWindowStyles from '@/styles/components/chat/ChatWindow.module.css'
 import workspaceStageStyles from '@/styles/features/chat/ChatWorkspaceStageChrome.module.css'
 
-const ChatWorkspaceStageTopBarControlsId = 'chat-workspace-stage-topbar-controls'
 const DefaultBrowserSideChatWidth = 456
 const MinimumBrowserSideChatWidth = 352
 const MaximumBrowserSideChatWidth = 720
@@ -123,7 +121,6 @@ export function ChatBrowserStageSurface({
 }: ChatBrowserStageSurfaceProps): ReactElement {
   const { isBrowserLayoutActive } = browserSurface
   const { debugFeaturesEnabled } = useRendererPreferences()
-  const [topBarControlsHost, setTopBarControlsHost] = useState<Nullable<HTMLElement>>(null)
   const [artifactsPanelOpen, setArtifactsPanelOpen] = useState(false)
   const [browserSideChatOpen, setBrowserSideChatOpen] = useState(true)
   const [browserSideChatWidth, setBrowserSideChatWidth] = useState(DefaultBrowserSideChatWidth)
@@ -143,10 +140,6 @@ export function ChatBrowserStageSurface({
   const showBrowserSidePane = layout.showBrowserSidePane && browserSideChatOpen
   const shouldFitBrowserViewportWidth =
     artifactsPanelOpen || (!debugPane && (!!sidePaneOverride || showBrowserSidePane))
-
-  useEffect(() => {
-    setTopBarControlsHost(document.getElementById(ChatWorkspaceStageTopBarControlsId))
-  }, [])
 
   useEffect(() => {
     browserSideChatWidthRef.current = browserSideChatWidth
@@ -213,6 +206,40 @@ export function ChatBrowserStageSurface({
     onDebugOpenChange?.(!debugOpen)
   }, [debugOpen, onDebugOpenChange])
 
+  const topBarControls = optionalWhenLazy(isBrowserLayoutActive, () => (
+    <div className={workspaceStageStyles.workspaceStageControls}>
+      <IconButton
+        variant="ghost"
+        size="icon-sm"
+        className={workspaceStageStyles.workspaceStageControlButton}
+        title={browserSideChatOpen ? 'Hide linked chat' : 'Show linked chat'}
+        label={browserSideChatOpen ? 'Hide linked chat' : 'Show linked chat'}
+        data-active={browserSideChatOpen ? 'true' : 'false'}
+        onClick={toggleBrowserSideChat}
+      >
+        <SidebarSimpleIcon size={18} />
+      </IconButton>
+      {debugFeaturesEnabled && onDebugOpenChange ? (
+        <IconButton
+          variant="ghost"
+          size="icon-sm"
+          className={workspaceStageStyles.workspaceStageControlButton}
+          title={debugOpen ? 'Hide debug panel' : 'Show debug panel'}
+          label={debugOpen ? 'Hide debug panel' : 'Show debug panel'}
+          data-active={debugOpen ? 'true' : 'false'}
+          onClick={toggleDebugPane}
+        >
+          <WrenchIcon size={18} weight="bold" />
+        </IconButton>
+      ) : null}
+    </div>
+  ))
+  const browserHeaderTrailingActions = optionalWhenLazy(isBrowserLayoutActive, () => (
+    <>
+      {stageToolbarSlot}
+      {topBarControls}
+    </>
+  ))
   const browserHeaderControls = optionalWhenLazy(isBrowserLayoutActive, () => (
     <Suspense fallback={null}>
       <LazyBrowserHeaderControls
@@ -224,7 +251,7 @@ export function ChatBrowserStageSurface({
         onExitBrowserWorkspace={onExitBrowserWorkspace}
         artifactsPanelOpen={artifactsPanelOpen}
         onToggleArtifactsPanel={() => setArtifactsPanelOpen((previous) => !previous)}
-        trailingActions={stageToolbarSlot}
+        trailingActions={browserHeaderTrailingActions}
       />
     </Suspense>
   ))
@@ -290,35 +317,6 @@ export function ChatBrowserStageSurface({
         } as CSSProperties)
       : sidePaneStyle
 
-  const topBarControls = optionalWhenLazy(isBrowserLayoutActive, () => (
-    <div className={workspaceStageStyles.workspaceStageControls}>
-      <IconButton
-        variant="ghost"
-        size="icon-sm"
-        className={workspaceStageStyles.workspaceStageControlButton}
-        title={browserSideChatOpen ? 'Hide linked chat' : 'Show linked chat'}
-        label={browserSideChatOpen ? 'Hide linked chat' : 'Show linked chat'}
-        data-active={browserSideChatOpen ? 'true' : 'false'}
-        onClick={toggleBrowserSideChat}
-      >
-        <SidebarSimpleIcon size={18} />
-      </IconButton>
-      {debugFeaturesEnabled && onDebugOpenChange ? (
-        <IconButton
-          variant="ghost"
-          size="icon-sm"
-          className={workspaceStageStyles.workspaceStageControlButton}
-          title={debugOpen ? 'Hide debug panel' : 'Show debug panel'}
-          label={debugOpen ? 'Hide debug panel' : 'Show debug panel'}
-          data-active={debugOpen ? 'true' : 'false'}
-          onClick={toggleDebugPane}
-        >
-          <WrenchIcon size={18} weight="bold" />
-        </IconButton>
-      ) : null}
-    </div>
-  ))
-
   const browserChatPopout = optionalWhenLazy(layout.browserPopoutOpen, () => (
     <Suspense fallback={null}>
       <LazyBrowserLinkedChatPopout
@@ -331,9 +329,6 @@ export function ChatBrowserStageSurface({
 
   return (
     <>
-      {topBarControlsHost && topBarControls
-        ? createPortal(topBarControls, topBarControlsHost)
-        : null}
       <ChatWindow
         mainPane={mainPane}
         sidePane={sidePane}

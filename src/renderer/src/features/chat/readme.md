@@ -7,7 +7,7 @@ stateful to live in `pages/ChatPage.tsx`.
 ## Public Surface
 
 - `ChatBrowserStageSurface`: composes `ChatWindow`, browser stage, browser header
-  portal, linked chat side pane and linked chat popout.
+  toolbar, linked chat side pane and linked chat popout.
 - `ChatSessionPaneSurface`: composes the composer with the conversation surface.
 - `ChatConversationSurface`: switches between landing state, lazy conversation pane
   and loading skeleton.

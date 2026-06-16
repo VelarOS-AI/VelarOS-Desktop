@@ -14,6 +14,7 @@ import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
 
+import { VelarSailMark } from '@components/brand'
 import {
   SessionStickyDock,
   type SessionStickyDockItem,
@@ -570,7 +571,12 @@ export function ChatConversationPane({
             {isStreaming && !hasStreamingThinkingBlock && !inlineNotice && (
               <div className={styles.thinkingRow}>
                 <div className={styles.thinkingText}>
-                  <span className={styles.thinkingDot} />
+                  <VelarSailMark
+                    className={styles.thinkingSailIcon}
+                    size="tiny"
+                    motion="steady"
+                    showWindLines={false}
+                  />
                   <Paragraph spacing="none">{displayedLiveTraceSummary ?? runningLabel}</Paragraph>
                 </div>
               </div>
