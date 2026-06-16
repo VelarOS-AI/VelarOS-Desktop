@@ -157,6 +157,7 @@ import type {
   SystemWorkspaceGitSwitchBranchRequest,
   SystemWorkspaceGitSwitchBranchResult,
   SystemWorkspaceRootMutationRequest,
+  SystemWorkspaceRootsChangedEvent,
   ToolOverview,
   ValidateProviderRuntimeRequest,
   WorkbenchCreateEntryRequest,
@@ -758,6 +759,7 @@ export type IpcEventContracts = {
   [IpcChannel.Workbench_TerminalOutput]: IpcEventContract<WorkbenchTerminalOutputEvent>
   [IpcChannel.Workbench_ProjectAiIndexStatusChanged]: IpcEventContract<WorkbenchProjectAiIndexStatusChangedEvent>
   [IpcChannel.System_BrowserSiteChanged]: IpcEventContract<SystemBrowserSiteChangedEvent>
+  [IpcChannel.System_WorkspaceRootsChanged]: IpcEventContract<SystemWorkspaceRootsChangedEvent>
   [IpcChannel.System_WorkspaceFilesChanged]: IpcEventContract<SystemWorkspaceFilesChangedEvent>
   [IpcChannel.System_BackgroundTasksChanged]: IpcEventContract<SystemBackgroundTasksChangedEvent>
 }

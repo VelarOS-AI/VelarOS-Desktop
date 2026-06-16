@@ -657,6 +657,39 @@ test('WorkspaceRootService authorizes user-selected workspace roots for the sess
   }
 })
 
+test('WorkspaceRootService reports affected session ids for root changes', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
+  const originalGetSessionWorkspacePath =
+    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+
+    const service = new WorkspaceRootService()
+    const affectedSessionIds: string[][] = []
+    service.addWorkspaceRootsListener((event) => {
+      affectedSessionIds.push(event.sessionIds)
+    })
+
+    service.addRoot('session-1', join(rootDir, 'project-a'))
+    service.setActiveRoot('session-1', join(rootDir, 'project-b'))
+    service.setSystemWorkspaceActive('session-1')
+
+    assert.deepEqual(affectedSessionIds, [
+      ['session-1'],
+      ['session-1'],
+      ['session-1'],
+    ])
+  } finally {
+    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
 test('WorkspaceRootService revokes user root authorization when the root is removed', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
   const originalGetSessionWorkspacePath =

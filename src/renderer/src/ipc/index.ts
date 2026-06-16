@@ -326,6 +326,8 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.System_EnterBrowserSite, { sessionId, url }),
     leaveBrowserSite: (sessionId) => invokeIpc(IpcChannel.System_LeaveBrowserSite, { sessionId }),
     onBrowserSiteChanged: (listener) => onIpc(IpcChannel.System_BrowserSiteChanged, listener),
+    onWorkspaceRootsChanged: (listener) =>
+      onIpc(IpcChannel.System_WorkspaceRootsChanged, listener),
     onWorkspaceFilesChanged: (listener) => onIpc(IpcChannel.System_WorkspaceFilesChanged, listener),
     rescanProjectDiscovery: (sessionId?) =>
       invokeIpc(

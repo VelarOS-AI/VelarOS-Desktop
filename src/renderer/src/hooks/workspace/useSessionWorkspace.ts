@@ -242,6 +242,14 @@ export function useSessionWorkspace(
       setError(null)
     }), [sessionId])
 
+  useEffect(() => rendererIpc.workspace.onWorkspaceRootsChanged((event) => {
+      if (event.sessionId !== sessionId) return
+
+      setPersistedWorkspace(persistSessionWorkspaceOverview(sessionId, event.overview))
+      setOverview(event.overview)
+      setError(null)
+    }), [sessionId])
+
   return {
     overview,
     persistedWorkspace,

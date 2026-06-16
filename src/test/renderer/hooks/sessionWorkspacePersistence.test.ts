@@ -7,6 +7,9 @@
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { afterEach, beforeEach, test } from 'bun:test'
 
@@ -39,6 +42,10 @@ const fakeLocalStorage = {
 const fakeDispatchEvent = () => true
 
 const globals = globalThis as Record<string, unknown>
+const UseSessionWorkspaceSourcePath = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  '../../../renderer/src/hooks/workspace/useSessionWorkspace.ts'
+)
 
 beforeEach(() => {
   fakeStorage.clear()
@@ -170,4 +177,12 @@ test('ensureSessionWorkspaceHydrated does not revert to system root when main pi
 
   assert.deepEqual(overviewRef.selectedRoots, [])
   assert.equal(overview.activeWorkspaceRoot, '/brand-new-project')
+})
+
+test('useSessionWorkspace subscribes to main-process workspace root changes', () => {
+  const source = readFileSync(UseSessionWorkspaceSourcePath, 'utf8')
+
+  assert.match(source, /onWorkspaceRootsChanged/u)
+  assert.match(source, /persistSessionWorkspaceOverview\(sessionId,\s*event\.overview/u)
+  assert.match(source, /setOverview\(event\.overview\)/u)
 })

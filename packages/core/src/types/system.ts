@@ -1185,6 +1185,11 @@ export interface SystemBrowserSiteChangedEvent {
   navigationHistory?: LooseOptional<BrowserNavigationHistoryRestore>
 }
 
+export interface SystemWorkspaceRootsChangedEvent {
+  sessionId: string
+  overview: SystemOverview
+}
+
 export interface SystemWorkspaceFilesChangedEvent {
   kind: 'velaros.systemWorkspaceFilesChanged'
   rootPath: string

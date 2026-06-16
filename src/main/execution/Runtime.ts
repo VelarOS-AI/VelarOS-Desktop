@@ -14,7 +14,10 @@ import {
   WriteLeaseCoordinator,
 } from '@velaros/agent-runtime'
 import { ElectronBrowserRuntime } from '@velaros/browser-runtime'
-import type { SystemBrowserSiteChangedEvent } from '@velaros/core/types'
+import type {
+  SystemBrowserSiteChangedEvent,
+  SystemWorkspaceRootsChangedEvent,
+} from '@velaros/core/types'
 import { IpcChannel } from '@velaros/ipc'
 import { KnowledgeContext, type MemoryRelevanceReranker } from '@velaros/memory'
 
@@ -58,6 +61,15 @@ function emitBrowserSiteChanged(event: SystemBrowserSiteChangedEvent): void {
   for (const window of BrowserWindow.getAllWindows()) {
     if (!window.isDestroyed()) {
       typedIpc.renderer.send(window.webContents, IpcChannel.System_BrowserSiteChanged, event)
+    }
+  }
+}
+
+/** 把模型工具或主进程触发的 workspace root 变化广播给 renderer。 */
+function emitWorkspaceRootsChanged(event: SystemWorkspaceRootsChangedEvent): void {
+  for (const window of BrowserWindow.getAllWindows()) {
+    if (!window.isDestroyed()) {
+      typedIpc.renderer.send(window.webContents, IpcChannel.System_WorkspaceRootsChanged, event)
     }
   }
 }
@@ -125,6 +137,17 @@ function createExecutionRuntime(
     workspaceRuntime.workspaceRootService,
     browserRuntime
   )
+  workspaceRuntime.workspaceRootService.addWorkspaceRootsListener((event) => {
+    const liveSessionIds = new Set(workspaceRuntime.workspaceRootService.listSessionIds())
+    for (const sessionId of event.sessionIds) {
+      if (!liveSessionIds.has(sessionId)) continue
+
+      emitWorkspaceRootsChanged({
+        sessionId,
+        overview: systemRuntime.systemDomainService.getOverview(sessionId),
+      })
+    }
+  })
   browserRuntime.setOptions({
     onSessionSiteChange: (sessionId, url, navigationHistory) => {
       workspaceRuntime.workspaceRootService.enterBrowserSiteContext(sessionId, url)

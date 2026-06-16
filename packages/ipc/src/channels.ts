@@ -142,6 +142,7 @@ export enum IpcChannel {
   System_NavigateBrowserPage = 'system:navigate-browser-page',
   System_EnterBrowserSite = 'system:enter-browser-site',
   System_BrowserSiteChanged = 'system:browser-site-changed',
+  System_WorkspaceRootsChanged = 'system:workspace-roots-changed',
   System_WorkspaceFilesChanged = 'system:workspace-files-changed',
   System_CaptureBrowserPageScreenshot = 'system:capture-browser-page-screenshot',
   System_LeaveBrowserSite = 'system:leave-browser-site',

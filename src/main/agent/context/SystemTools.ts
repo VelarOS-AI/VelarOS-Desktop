@@ -39,7 +39,16 @@ class SystemToolContext {
       listBackgroundTasks: (options) =>
         systemDomainService.listBackgroundTasks({ ...options, sessionId }),
       listWorkspaceRoots: () => systemDomainService.listWorkspaceRoots(sessionId),
-      addWorkspaceRoot: (path: string) => systemDomainService.addWorkspaceRoot(sessionId, path),
+      addWorkspaceRoot: (path: string) => {
+        const roots = systemDomainService.addWorkspaceRoot(sessionId, path)
+        if (args.codingSession) {
+          restoreProjectWorkspaceToolMode(
+            args.codingSession,
+            '已加入项目工作区，自动恢复项目工具模式'
+          )
+        }
+        return roots
+      },
       removeWorkspaceRoot: (path: string) =>
         systemDomainService.removeWorkspaceRoot(sessionId, path),
       setActiveWorkspaceRoot: (path) => {

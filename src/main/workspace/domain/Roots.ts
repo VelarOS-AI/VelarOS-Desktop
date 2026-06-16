@@ -53,6 +53,12 @@ interface WorkspaceRootServiceOptions {
   getBrowserSearchEngine?: () => BrowserSearchEngineId
 }
 
+interface WorkspaceRootsChangedEvent {
+  sessionIds: string[]
+}
+
+type WorkspaceRootsListener = (event: WorkspaceRootsChangedEvent) => void
+
 type WorkspaceRootKind = 'project' | 'system' | 'browser' | 'sandbox' | 'detached'
 type WorkspaceRootResolutionSource =
   | 'active-root'
@@ -94,7 +100,7 @@ class WorkspaceRootService {
   /** 所有会话的工作区状态。 */
   private readonly sessionStates = new Map<string, WorkspaceSessionState>()
   /** 根目录集合变化时通知（例如启动/刷新 FS watcher）。 */
-  private readonly workspaceRootsListeners = new Set<() => void>()
+  private readonly workspaceRootsListeners = new Set<WorkspaceRootsListener>()
   /** 父会话 -> 子会话，用于删除父会话时递归清理派生会话。 */
   private readonly childSessionIds = new Map<string, Set<string>>()
   /** 子会话 -> 父会话，用于重新 fork 时解除旧父子关系。 */
@@ -116,15 +122,16 @@ class WorkspaceRootService {
   }
 
   /** 监听 workspace roots/active root 变更（添加、移除、切换活动根）。 */
-  public addWorkspaceRootsListener(listener: () => void): () => void {
+  public addWorkspaceRootsListener(listener: WorkspaceRootsListener): () => void {
     this.workspaceRootsListeners.add(listener)
     return () => this.workspaceRootsListeners.delete(listener)
   }
 
-  private notifyWorkspaceRootsChanged(): void {
+  private notifyWorkspaceRootsChanged(sessionIds: readonly string[]): void {
+    const event = { sessionIds: [...new Set(sessionIds)] }
     for (const listener of this.workspaceRootsListeners) {
       try {
-        listener()
+        listener(event)
       } catch (error) {
         log.debug('workspace roots listener failed', { error })
         // 监听器失败不能影响工作区根目录变更。
@@ -177,14 +184,14 @@ class WorkspaceRootService {
     targetState.switchAuthorizedRoots = [...sourceState.switchAuthorizedRoots]
     targetState.mutationAuthorizedRoots = [...sourceState.mutationAuthorizedRoots]
 
-    this.notifyWorkspaceRootsChanged()
-
     if (options.activeRootOverride?.trim()) {
       // 显式 override：作为项目根加入 roots。
       const activeRootOverride = resolve(options.activeRootOverride)
       targetState.roots = this.mergeRoots(targetState.roots, activeRootOverride)
       targetState.activeRoot = activeRootOverride
     }
+
+    this.notifyWorkspaceRootsChanged([targetSessionId])
   }
 
   /** 临时把某个路径当作执行根运行回调，不改写 session 的持久 active root。 */
@@ -438,7 +445,7 @@ class WorkspaceRootService {
     state.activeRoot = resolvedPath
     state.browserSiteContext = null
     const roots = this.listRoots(sessionId)
-    this.notifyWorkspaceRootsChanged()
+    this.notifyWorkspaceRootsChanged([sessionId])
     return roots
   }
 
@@ -455,7 +462,7 @@ class WorkspaceRootService {
     }
 
     const roots = this.listRoots(sessionId)
-    this.notifyWorkspaceRootsChanged()
+    this.notifyWorkspaceRootsChanged([sessionId])
     return roots
   }
 
@@ -468,7 +475,7 @@ class WorkspaceRootService {
     state.activeRoot = resolvedPath
     state.browserSiteContext = null
     const roots = this.listRoots(sessionId)
-    this.notifyWorkspaceRootsChanged()
+    this.notifyWorkspaceRootsChanged([sessionId])
     return roots
   }
 
@@ -478,7 +485,7 @@ class WorkspaceRootService {
     state.activeRoot = null
     state.browserSiteContext = null
     const roots = this.listRoots(sessionId)
-    this.notifyWorkspaceRootsChanged()
+    this.notifyWorkspaceRootsChanged([sessionId])
     return roots
   }
 
@@ -507,7 +514,7 @@ class WorkspaceRootService {
     } finally {
       this.detachFromParent(sessionId)
       this.sessionStates.delete(sessionId)
-      this.notifyWorkspaceRootsChanged()
+      this.notifyWorkspaceRootsChanged([sessionId])
     }
 
     if (firstFailure?.status === 'rejected') {

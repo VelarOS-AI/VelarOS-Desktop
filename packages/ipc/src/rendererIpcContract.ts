@@ -135,6 +135,7 @@ import type {
   SystemWorkspaceGitSummariesResult,
   SystemWorkspaceGitSummary,
   SystemWorkspaceGitSwitchBranchResult,
+  SystemWorkspaceRootsChangedEvent,
   SystemWorkspaceRootScope,
   ToolOverview,
   ValidateProviderRuntimeRequest,
@@ -342,6 +343,7 @@ export interface RendererIpcMethodTable {
     cb: (event: WorkbenchProjectAiIndexStatusChangedEvent) => void
   ) => () => void
   onWorkspaceFilesChanged: (cb: (event: SystemWorkspaceFilesChangedEvent) => void) => () => void
+  onWorkspaceRootsChanged: (cb: (event: SystemWorkspaceRootsChangedEvent) => void) => () => void
   createDevWorkbenchRun: (
     request: DevWorkbenchCreateRunRequest
   ) => Promise<Result<DevWorkbenchRunRecord>>
@@ -689,6 +691,7 @@ export interface RendererIpcApi {
     | 'leaveBrowserSite'
     | 'onBrowserSiteChanged'
     | 'onWorkspaceFilesChanged'
+    | 'onWorkspaceRootsChanged'
     | 'rescanProjectDiscovery'
     | 'openPath'
     | 'revealPath'
