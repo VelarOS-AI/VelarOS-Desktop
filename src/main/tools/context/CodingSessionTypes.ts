@@ -160,6 +160,12 @@ export interface ToolCodingSessionApi {
   setToolSurfaceProfile: (profile: ToolSurfaceProfileId, reason?: string) => ToolSurfaceProfileId
   /** 当前会话的综合运行模式。 */
   getRunProfile: () => RunProfileSelectionId
+  /** 临时切换运行模式时应恢复到的目标模式；为空表示当前无需恢复提示。 */
+  getRunProfileRestoreTarget?: () => Nullable<RunProfileSelectionId>
+  /** 记录或清除临时运行模式恢复目标。 */
+  setRunProfileRestoreTarget?: (
+    profile: Nullable<RunProfileSelectionId>
+  ) => Nullable<RunProfileSelectionId>
   /** 用户显式开启、应覆盖预算裁剪的工具类别。 */
   getBudgetOverrideToolCategories: () => ToolCategoryId[]
   /** 用户显式加载、应覆盖预算裁剪的工具名。 */

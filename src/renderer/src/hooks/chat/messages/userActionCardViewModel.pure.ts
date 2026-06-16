@@ -249,6 +249,8 @@ function normalizeActionIcon(value: unknown): UserActionCardActionIcon | undefin
   const icons = new Set<UserActionCardActionIcon>([
     'confirm',
     'plugin',
+    'plan',
+    'target',
     'open',
     'send',
     'reject',

@@ -1,10 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-import type {
-  AppLocale,
-  UserActionCard,
-  UserActionCardResult,
-} from '@velaros/core/types'
+import type { AppLocale, UserActionCard, UserActionCardResult } from '@velaros/core/types'
 
 import { useMemoizedFn } from '@hooks/generic'
 import { shouldRequestGoalModePreflight } from '@utils/chat/planModePromptIntent.utils'
@@ -39,7 +35,7 @@ function buildGoalModePreflightCard(locale: AppLocale): UserActionCard {
     title: translateMessage(locale, 'chat.goalModePreflightTitle'),
     description: translateMessage(locale, 'chat.goalModePreflightDescription'),
     tone: 'warning',
-    icon: 'warning',
+    icon: 'target',
     blocking: true,
     createdAt,
     actions: [
@@ -66,8 +62,7 @@ export function useGoalModePreflight({
   locale,
 }: UseGoalModePreflightOptions): UseGoalModePreflightResult {
   const pendingRef = useRef<Nullable<PendingGoalModePreflight>>(null)
-  const [goalModePreflightCard, setGoalModePreflightCard] =
-    useState<Nullable<UserActionCard>>(null)
+  const [goalModePreflightCard, setGoalModePreflightCard] = useState<Nullable<UserActionCard>>(null)
 
   const finishPending = useMemoizedFn((enableGoalMode: boolean): void => {
     const pending = pendingRef.current

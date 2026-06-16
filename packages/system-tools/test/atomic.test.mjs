@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -92,6 +92,13 @@ test('primitive filesystem tools are exported from the built package', async () 
   assert.equal(systemExtensionTools.atomic_write, undefined)
   assert.equal(systemExtensionTools.atomic_grep, undefined)
   assert.equal(systemExtensionTools.atomic_list_dir, undefined)
+})
+
+test('ps description scopes tasks to managed background commands', async () => {
+  const { systemTools } = await import(new URL('../dist/index.js', import.meta.url).href)
+
+  assert.match(systemTools.ps.description, /后台系统命令/)
+  assert.match(systemTools.ps.description, /不包含 sub-agent/)
 })
 
 test('edit performs exact replacement outside workspace', async () => {
@@ -235,6 +242,50 @@ test('list lists immediate children with limit', async () => {
       result.entries.map((entry) => entry.path).sort(),
       ['a.txt', 'child']
     )
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('list follows a directory symlink at the requested root', async () => {
+  const { systemTools } = await import(new URL('../dist/index.js', import.meta.url).href)
+  const root = await mkdtemp(join(tmpdir(), 'velaros-atomic-list-symlink-'))
+
+  try {
+    const realDir = join(root, 'real')
+    const linkedDir = join(root, 'linked')
+    await mkdir(realDir, { recursive: true })
+    await writeFile(join(realDir, 'a.txt'), 'a', 'utf8')
+    await symlink(realDir, linkedDir, 'dir')
+
+    const result = await systemTools.list.execute({ path: linkedDir, limit: 10 }, null)
+
+    assert.equal(result.rootPath, await realpath(realDir))
+    assert.equal(result.count, 1)
+    assert.deepEqual(result.entries, [{ path: 'a.txt', type: 'file' }])
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('list reports symlink children without recursively entering them', async () => {
+  const { systemTools } = await import(new URL('../dist/index.js', import.meta.url).href)
+  const root = await mkdtemp(join(tmpdir(), 'velaros-atomic-list-child-symlink-'))
+
+  try {
+    const realDir = join(root, 'real')
+    const linkedDir = join(root, 'linked')
+    await mkdir(realDir, { recursive: true })
+    await writeFile(join(realDir, 'nested.txt'), 'nested', 'utf8')
+    await symlink(realDir, linkedDir, 'dir')
+
+    const result = await systemTools.list.execute({ path: root, recursive: true, maxDepth: 2, limit: 10 }, null)
+
+    assert.deepEqual(result.entries, [
+      { path: 'linked', type: 'symlink' },
+      { path: 'real', type: 'directory' },
+      { path: 'real/nested.txt', type: 'file' },
+    ])
   } finally {
     await rm(root, { recursive: true, force: true })
   }

@@ -34,12 +34,10 @@ test('add menu owns plan and goal shortcuts while function bar stays chip-only',
   const functionBar = readRendererFile('components/chat/composer/ChatInputFunctionBar.tsx')
   const toolbarLeading = readRendererFile('components/chat/composer/ComposerToolbarLeading.tsx')
   const addMenuTypes = readRendererFile('components/chat/composer/addMenu/composerAddMenu.types.ts')
-  const functionBarInvocation = chatInput.match(
-    /<ChatInputFunctionBar(?<body>[\s\S]*?)\/>/u
-  )?.groups?.body
-  const toolbarLeadingInvocation = chatInput.match(
-    /<ComposerToolbarLeading(?<body>[\s\S]*?)\/>/u
-  )?.groups?.body
+  const functionBarInvocation = chatInput.match(/<ChatInputFunctionBar(?<body>[\s\S]*?)\/>/u)
+    ?.groups?.body
+  const toolbarLeadingInvocation = chatInput.match(/<ComposerToolbarLeading(?<body>[\s\S]*?)\/>/u)
+    ?.groups?.body
 
   assert.ok(functionBarInvocation)
   assert.ok(toolbarLeadingInvocation)
@@ -61,18 +59,14 @@ test('add menu owns plan and goal shortcuts while function bar stays chip-only',
 
 test('chat composer places the combined model and run-profile selector in the action row left side', () => {
   const source = readRendererFile('components/chat/composer/ChatComposer.tsx')
-  const combinedSelector = readRendererFile(
-    'components/chat/composer/ComposerModelRunSelector.tsx'
-  )
+  const combinedSelector = readRendererFile('components/chat/composer/ComposerModelRunSelector.tsx')
   const chatInputControl = source.match(
     /const chatInputControl: ChatInputControl = \{(?<body>[\s\S]*?)\n {2}\}/u
   )?.groups?.body
-  const leftActions = chatInputControl?.match(
-    /leftActions: \((?<body>[\s\S]*?)\n {6}\),/u
-  )?.groups?.body
-  const rightActions = chatInputControl?.match(
-    /rightActions: \((?<body>[\s\S]*?)\n {6}\),/u
-  )?.groups?.body
+  const leftActions = chatInputControl?.match(/leftActions: \((?<body>[\s\S]*?)\n {6}\),/u)?.groups
+    ?.body
+  const rightActions = chatInputControl?.match(/rightActions: \((?<body>[\s\S]*?)\n {6}\),/u)
+    ?.groups?.body
   const modelSubmenuItems = combinedSelector.match(
     /activeProviderOption\.models\.map\([\s\S]*?(?<body><BusinessCascadingMenuItem[\s\S]*?<\/BusinessCascadingMenuItem>)/u
   )?.groups?.body
@@ -99,8 +93,13 @@ test('chat composer places the combined model and run-profile selector in the ac
   assert.match(combinedSelector, /const selectedModelDisplayLabel =[\s\S]*visibleProvider\.label/u)
   assert.match(
     combinedSelector,
+    /title=\{`\$\{selectedModelDisplayLabel\} \/ \$\{selectedRunProfileLabel\}`\}/u
+  )
+  assert.match(
+    combinedSelector,
     /className=\{styles\.composerModelRunSelectorModelLabel\}>\s*\{selectedModelDisplayLabel\}/u
   )
+  assert.match(combinedSelector, /<CaretDownIcon size=\{12\}/u)
   assert.match(combinedSelector, /activeSubmenuId=\{activeProvider\}/u)
   assert.match(combinedSelector, /onCloseSubmenus=\{\(\) => setActiveProvider\(null\)\}/u)
   assert.match(combinedSelector, /useState<Nullable<string>>\(null\)/u)
@@ -113,27 +112,20 @@ test('chat composer places the combined model and run-profile selector in the ac
 })
 
 test('composer add menu primary surface owns content, plan, goal, orchestration, plugins, and skills', async () => {
-  const { COMPOSER_PRIMARY_PANEL_SLOT_ORDER } = await import(
-    '../../../renderer/src/components/chat/composer/composerPrimaryPanelOrder'
-  )
+  const { COMPOSER_PRIMARY_PANEL_SLOT_ORDER } =
+    await import('../../../renderer/src/components/chat/composer/composerPrimaryPanelOrder')
 
-  assert.deepEqual([...COMPOSER_PRIMARY_PANEL_SLOT_ORDER], [
-    'quick-prompts',
-    'attachments',
-    'plan',
-    'goal',
-    'orchestrator',
-    'plugins',
-    'skills',
-  ])
+  assert.deepEqual(
+    [...COMPOSER_PRIMARY_PANEL_SLOT_ORDER],
+    ['quick-prompts', 'attachments', 'plan', 'goal', 'orchestrator', 'plugins', 'skills']
+  )
 })
 
 test('composer toolbar leading keeps only the add menu and custom left actions', () => {
   const toolbarLeading = readRendererFile('components/chat/composer/ComposerToolbarLeading.tsx')
   const chatInput = readRendererFile('components/chat/composer/ChatInput.tsx')
-  const toolbarLeadingInvocation = chatInput.match(
-    /<ComposerToolbarLeading(?<body>[\s\S]*?)\/>/u
-  )?.groups?.body
+  const toolbarLeadingInvocation = chatInput.match(/<ComposerToolbarLeading(?<body>[\s\S]*?)\/>/u)
+    ?.groups?.body
 
   assert.ok(toolbarLeadingInvocation)
   assert.doesNotMatch(toolbarLeading, /Select<RunProfileSelectionId>/u)

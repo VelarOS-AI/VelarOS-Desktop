@@ -6,9 +6,11 @@ import {
   DatabaseIcon,
   FolderOpenIcon,
   InfoIcon,
+  ListChecksIcon,
   PaperPlaneTiltIcon,
   PencilSimpleLineIcon,
   PuzzlePieceIcon,
+  TargetIcon,
   WarningCircleIcon,
   WrenchIcon,
   XCircleIcon,
@@ -69,6 +71,10 @@ function renderCardIcon(icon: UserActionCardVisualIcon): ReactElement {
       return <WarningCircleIcon size={17} weight="fill" />
     case 'plugin':
       return <PuzzlePieceIcon size={17} weight="fill" />
+    case 'plan':
+      return <ListChecksIcon size={17} weight="bold" />
+    case 'target':
+      return <TargetIcon size={17} weight="bold" />
     case 'tool':
       return <WrenchIcon size={17} weight="duotone" />
     case 'workspace':
@@ -91,6 +97,10 @@ function renderActionIcon(action: UserActionCardAction, completed: boolean): Rea
   switch (icon) {
     case 'plugin':
       return <PuzzlePieceIcon size={15} weight="bold" />
+    case 'plan':
+      return <ListChecksIcon size={15} weight="bold" />
+    case 'target':
+      return <TargetIcon size={15} weight="bold" />
     case 'reject':
       return <XIcon size={15} weight="bold" />
     case 'tool':
@@ -264,7 +274,9 @@ function UserActionFormFields({
                         <span className={styles.formOptionText}>
                           <span className={styles.formOptionLabel}>{option.label}</span>
                           {option.description ? (
-                            <span className={styles.formOptionDescription}>{option.description}</span>
+                            <span className={styles.formOptionDescription}>
+                              {option.description}
+                            </span>
                           ) : null}
                         </span>
                       </div>
@@ -342,7 +354,9 @@ export function UserActionCard({
         variant="ghost"
         hoverBackground={false}
         className={className}
-        disabled={viewModel.interactionDisabled || viewModel.settled || !!viewModel.pendingActionKey}
+        disabled={
+          viewModel.interactionDisabled || viewModel.settled || !!viewModel.pendingActionKey
+        }
         onClick={viewModel.skipCard}
       >
         {t('common.skip')}
@@ -367,7 +381,10 @@ export function UserActionCard({
         icon={renderCardIcon(cardVisualIcon)}
         iconClassName={cardIconClassName}
         title={viewModel.card.title}
-        description={viewModel.completedEntry?.action.completedDescription ?? viewModel.card.description}
+        description={
+          viewModel.completedEntry?.action.completedDescription ?? viewModel.card.description
+        }
+        actionsClassName={styles.actions}
         actions={
           viewModel.shouldShowCardActions ? (
             <>
@@ -381,7 +398,8 @@ export function UserActionCard({
                     : action.label
                 const buttonDisabled = viewModel.isActionButtonDisabled(entry)
 
-                if (shouldRenderTextAction(action)) return (
+                if (shouldRenderTextAction(action))
+                  return (
                     <Button
                       key={entry.key}
                       size="sm"
@@ -390,6 +408,9 @@ export function UserActionCard({
                       disabled={buttonDisabled}
                       onClick={() => viewModel.submitAction(entry)}
                     >
+                      <span className={styles.actionTextButtonIcon} aria-hidden="true">
+                        {renderActionIcon(action, isCompleted)}
+                      </span>
                       {label}
                     </Button>
                   )
@@ -453,7 +474,11 @@ export function UserActionCard({
               )}
               onChange={(event) => viewModel.setInputValue(event.currentTarget.value)}
               onKeyDown={(event) => {
-                if (event.key !== 'Enter' || viewModel.isInputSubmitDisabled(viewModel.activeInputEntry!)) return
+                if (
+                  event.key !== 'Enter' ||
+                  viewModel.isInputSubmitDisabled(viewModel.activeInputEntry!)
+                )
+                  return
                 viewModel.submitAction(viewModel.activeInputEntry!, viewModel.inputValue)
               }}
               autoFocus

@@ -18,12 +18,16 @@ const suggestSystemToolInstall = defineVelaTool<{ command: string; reason: strin
   suitable: ['某个未安装系统命令明显是当前任务最合适的工具。'],
   forbidden: ['不要为了普通偏好或可轻松绕开的情况申请安装。'],
   protocol: ['先确认命令不可用；提交申请；用户拒绝后评估替代方案。'],
-  usage: ['传缺失命令名和具体用途 reason。'],
+  usage: ['传缺失命令名和具体用途 reason；仅预定义常用命令会生成自动安装建议。'],
   examples: [
     { command: 'rg', reason: '需要快速搜索代码' },
+    { command: 'pv', reason: '需要监控长时间文件流进度' },
     { command: 'gh', reason: '需要使用 GitHub CLI 完成远端 Git 认证' },
   ],
-  notes: ['用户同意后会执行当前系统适配的稳定安装命令，并返回安装结果。'],
+  notes: [
+    '用户同意后会执行当前系统适配的稳定安装命令，并返回安装结果。',
+    '不在预定义清单中的命令会返回 suggested: false；不要让模型猜测任意包名或安装命令。',
+  ],
   schema: z.object({
     command: z.string().min(1).max(80).describe(
       parameterDescription({
@@ -66,7 +70,7 @@ const suggestSystemToolInstall = defineVelaTool<{ command: string; reason: strin
         suggested: false,
         available: false,
         command,
-        message: `当前还没有 ${command} 的自动安装建议定义；请改用 show_user_action_cards 向用户收集替代方案。`,
+        message: `当前仅支持预定义常用命令的自动安装建议，尚未为 ${command} 定义稳定安装方案；请改用 show_user_action_cards 向用户收集替代方案。`,
       }
 
     // 有建议但当前平台没有自动安装命令时，引导模型改走用户动作卡。

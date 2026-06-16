@@ -58,12 +58,44 @@ function collectThreadIdsFromString(value: string, threadIds: Set<string>): void
 }
 
 function collectThreadIdsFromRecord(value: Record<string, unknown>, threadIds: Set<string>): void {
-  const directThreadId = readThreadId(value.thread_id) ?? readThreadId(value.threadId)
+  const directThreadId =
+    readThreadId(value.thread_id) ??
+    readThreadId(value.threadId) ??
+    readThreadId(value.worker_thread_id) ??
+    readThreadId(value.workerThreadId)
   if (directThreadId) {
     threadIds.add(directThreadId)
   }
 
-  for (const nestedKey of ['result', 'data', 'payload', 'workerThread', 'worker_thread']) {
+  for (const directListKey of [
+    'thread_ids',
+    'threadIds',
+    'worker_thread_ids',
+    'workerThreadIds',
+  ]) {
+    const directListValue = value[directListKey]
+
+    if (!isArray(directListValue)) continue
+
+    directListValue.forEach((item) => {
+      const threadId = readThreadId(item)
+
+      if (threadId) threadIds.add(threadId)
+    })
+  }
+
+  for (const nestedKey of [
+    'result',
+    'data',
+    'payload',
+    'threads',
+    'workerThread',
+    'workerThreads',
+    'worker_thread',
+    'worker_threads',
+    'subagents',
+    'agents',
+  ]) {
     if (nestedKey in value) {
       collectThreadIdsFromValue(value[nestedKey], threadIds)
     }
@@ -102,8 +134,12 @@ function findWorkerThreadAnchorToolCallId(
 ): Nullable<string> {
   let exactToolCallId: Nullable<string> = null
   let exactTimestamp = Number.NEGATIVE_INFINITY
+  let futureExactToolCallId: Nullable<string> = null
+  let futureExactTimestamp = Number.POSITIVE_INFINITY
   let fallbackToolCallId: Nullable<string> = null
   let fallbackTimestamp = Number.NEGATIVE_INFINITY
+  let futureFallbackToolCallId: Nullable<string> = null
+  let futureFallbackTimestamp = Number.POSITIVE_INFINITY
 
   messages.forEach((message) => {
     message.blocks.forEach((block) => {
@@ -115,18 +151,28 @@ function findWorkerThreadAnchorToolCallId(
         if (anchorTimestamp <= thread.startedAt && anchorTimestamp >= exactTimestamp) {
           exactToolCallId = block.toolCallId
           exactTimestamp = anchorTimestamp
+        } else if (anchorTimestamp > thread.startedAt && anchorTimestamp < futureExactTimestamp) {
+          futureExactToolCallId = block.toolCallId
+          futureExactTimestamp = anchorTimestamp
         }
         return
       }
 
-      if (anchorTimestamp > thread.startedAt || anchorTimestamp < fallbackTimestamp) return
+      if (anchorTimestamp > thread.startedAt) {
+        if (anchorTimestamp < futureFallbackTimestamp) {
+          futureFallbackToolCallId = block.toolCallId
+          futureFallbackTimestamp = anchorTimestamp
+        }
+        return
+      }
+      if (anchorTimestamp < fallbackTimestamp) return
 
       fallbackToolCallId = block.toolCallId
       fallbackTimestamp = anchorTimestamp
     })
   })
 
-  return exactToolCallId ?? fallbackToolCallId
+  return exactToolCallId ?? futureExactToolCallId ?? fallbackToolCallId ?? futureFallbackToolCallId
 }
 
 function findWorkerThreadAnchorMessageId(

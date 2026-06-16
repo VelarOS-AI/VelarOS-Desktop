@@ -213,7 +213,12 @@ export const toolSpaceMapSchema = toolSpaceBaseSchema.extend({
     .min(1)
     .max(120)
     .default(8)
-    .describe(parameterDescription({ description: '每个分类最多展开多少个工具页，避免一次返回过大。' })),
+    .describe(
+      parameterDescription({
+        description:
+          '每个分类最多展开多少个工具页，避免一次返回过大；map 会按 category_row_budget 动态降低实际值，并在返回 filters.parameterAdjusted/parameterAdjustments 中说明。',
+      })
+    ),
 }).strict()
 export const toolSpaceMapMethodSchema = toolSpaceMapSchema.omit({ op: true }).strict()
 
@@ -346,7 +351,12 @@ const toolSpaceQueryMethodObjectSchema = z.object({
     .min(1)
     .max(120)
     .optional()
-    .describe(parameterDescription({ description: 'map/batch 模式每个分类最多展开多少个工具页。' })),
+    .describe(
+      parameterDescription({
+        description:
+          'map/batch 模式每个分类最多展开多少个工具页；map 可能按 category_row_budget 动态降低实际值，并通过 parameterAdjusted/parameterAdjustments 返回调整详情。',
+      })
+    ),
 }).strict()
 
 function stripUndefinedFields(input: Record<string, unknown>): Record<string, unknown> {
@@ -512,7 +522,12 @@ const toolBatchSchema = z.object({
     .min(1)
     .max(40)
     .default(12)
-    .describe(parameterDescription({ description: '每个分类最多返回多少个工具页。' })),
+    .describe(
+      parameterDescription({
+        description:
+          '每个分类最多返回多少个工具页；map 路径可能按 category_row_budget 动态降低实际值，并通过 parameterAdjusted/parameterAdjustments 返回调整详情。',
+      })
+    ),
   dryRun: z
     .boolean()
     .default(false)

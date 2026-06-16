@@ -29,7 +29,11 @@
   --chat-input-send-hover: var(--status-blue);
   --chat-input-send-disabled: var(--status-blue-selection-bg);
   --chat-input-stop-bg: var(--background-muted);
-  --chat-input-stop-surface-hover: color-mix(in srgb, var(--background-muted) 72%, var(--foreground) 8%);
+  --chat-input-stop-surface-hover: color-mix(
+    in srgb,
+    var(--background-muted) 72%,
+    var(--foreground) 8%
+  );
   --chat-input-stop-hover: color-mix(in srgb, var(--foreground) 84%, var(--card));
   border-radius: var(--chat-input-radius);
   border-color: var(--border);

@@ -460,7 +460,8 @@ export const enUSMessages = {
     contextUsageSourceEarlyShort: 'Pre-send estimate',
     contextUsageSourceRuntimeShort: 'Runtime estimate',
     contextUsageSourceFallbackShort: 'Session estimate',
-    contextUsageThresholds: 'Measured against the usable input window; manual compaction above 50%; auto compaction at 80%.',
+    contextUsageThresholds:
+      'Measured against the usable input window; manual compaction above 50%; auto compaction at 80%.',
     contextUsageModel: 'Estimated against the {model} context window',
     contextUsageCompactingShort: 'Compacting',
     contextUsageCompactingDetail:
@@ -855,7 +856,7 @@ export const enUSMessages = {
     planModePreflightTitle: 'Enable plan mode?',
     planModePreflightDescription:
       'This message appears to mention a plan. Enable plan mode to let the model maintain a visible plan; after 5 seconds it will send normally.',
-    planModePreflightEnable: 'Enable plan mode',
+    planModePreflightEnable: 'Confirm',
     planModePreflightEnabled: 'Enabled',
     planModePreflightEnabledDescription:
       'Plan mode is enabled, and this message will include planning capability.',
@@ -871,11 +872,11 @@ export const enUSMessages = {
     goalModePreflightTitle: 'Enable goal mode?',
     goalModePreflightDescription:
       'This message looks like a goal that should keep running until completion. Goal mode removes time and step caps, so it may run for a long time and consume significant tokens and cost. Confirm before using it.',
-    goalModePreflightEnable: 'Enable goal mode',
+    goalModePreflightEnable: 'Confirm',
     goalModePreflightEnabled: 'Goal mode enabled',
     goalModePreflightEnabledDescription:
       'Goal mode is enabled for this task and will keep going until completion, a manual stop, or a clear blocker.',
-    goalModePreflightCancel: 'Send normally',
+    goalModePreflightCancel: 'Cancel',
     composerRunMode: 'Run mode',
     composerRunModeHint: 'Switch how this message is organized for execution.',
     composerOrchestratorMode: 'Orchestration',

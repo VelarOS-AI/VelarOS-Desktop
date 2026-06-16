@@ -49,7 +49,7 @@ function buildPlanModePreflightCard(locale: AppLocale): UserActionCard {
     title: translateMessage(locale, 'chat.planModePreflightTitle'),
     description: translateMessage(locale, 'chat.planModePreflightDescription'),
     tone: 'info',
-    icon: 'info',
+    icon: 'plan',
     blocking: true,
     timeoutMs: PlanModePreflightTimeoutMs,
     createdAt,
@@ -78,8 +78,7 @@ export function usePlanModePreflight({
   locale,
 }: UsePlanModePreflightOptions): UsePlanModePreflightResult {
   const pendingRef = useRef<Nullable<PendingPlanModePreflight>>(null)
-  const [planModePreflightCard, setPlanModePreflightCard] =
-    useState<Nullable<UserActionCard>>(null)
+  const [planModePreflightCard, setPlanModePreflightCard] = useState<Nullable<UserActionCard>>(null)
 
   const finishPending = useMemoizedFn((enablePlanMode: boolean): void => {
     const pending = pendingRef.current
@@ -106,7 +105,8 @@ export function usePlanModePreflight({
         !enabled ||
         promptFeatures.includes(PlanModeFeatureId) ||
         !detectPlanModePromptHint(input)
-      ) return promptFeatures
+      )
+        return promptFeatures
 
       finishPending(false)
 

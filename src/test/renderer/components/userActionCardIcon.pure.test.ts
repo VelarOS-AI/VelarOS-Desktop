@@ -10,10 +10,25 @@ import { test } from 'bun:test'
 
 import type { UserActionCard } from '@velaros/core/types'
 
-import {
-  resolveUserActionCardVisualIcon,
-  userActionCardVisualIconClassName,
-} from '../../../renderer/src/utils/chat/userActionCard.utils'
+const logStub = {
+  debug: () => undefined,
+  error: () => undefined,
+  info: () => undefined,
+  warn: () => undefined,
+}
+
+const testGlobals = globalThis as unknown as {
+  isTrue?: (value: unknown) => boolean
+  Log?: { tag: () => typeof logStub }
+}
+
+testGlobals.Log ??= {
+  tag: () => logStub,
+}
+testGlobals.isTrue ??= (value) => value === true
+
+const { resolveUserActionCardVisualIcon, userActionCardVisualIconClassName } =
+  await import('../../../renderer/src/utils/chat/userActionCard.utils')
 
 function createCard(overrides: Partial<UserActionCard> = {}): UserActionCard {
   return {
@@ -86,5 +101,7 @@ test('resolveUserActionCardVisualIcon maps actions to distinct visuals', () => {
 
 test('userActionCardVisualIconClassName maps every visual icon to a css token', () => {
   assert.equal(userActionCardVisualIconClassName('plugin'), 'cardIconPlugin')
+  assert.equal(userActionCardVisualIconClassName('plan'), 'cardIconPlan')
+  assert.equal(userActionCardVisualIconClassName('target'), 'cardIconTarget')
   assert.equal(userActionCardVisualIconClassName('input'), 'cardIconInput')
 })

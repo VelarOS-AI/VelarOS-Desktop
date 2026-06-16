@@ -1345,6 +1345,10 @@
   @apply flex min-w-0 flex-col;
 }
 
+.streamingMarkdownChunk {
+  animation: streaming-text-block-fade-in 180ms ease-out both;
+}
+
 .streamingMarkdownChunk + .streamingMarkdownChunk {
   margin-top: 0.85rem;
 }
@@ -1355,6 +1359,8 @@
   .inlineNoticeRunning .inlineNoticeText,
   .runningStatusDot,
   .assistantMemorySpinIcon,
+  .streamingMarkdownChunk,
+  .thinkingPlainTextStreaming,
   .expandableCodeBlock[data-collapsed='true'] [data-streamdown='code-block-body'] {
     animation: none;
     transition: none;
@@ -1367,6 +1373,16 @@
 
   .toolActivityBodyShell {
     transition: none;
+  }
+}
+
+@keyframes streaming-text-block-fade-in {
+  from {
+    opacity: 0.28;
+  }
+
+  to {
+    opacity: 1;
   }
 }
 
@@ -1551,6 +1567,10 @@
   line-height: 1.65;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.thinkingPlainTextStreaming {
+  animation: streaming-text-block-fade-in 140ms ease-out both;
 }
 
 .thinkingTranslateRow {

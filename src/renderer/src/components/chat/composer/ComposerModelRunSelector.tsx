@@ -15,10 +15,7 @@ import type { ModelSelectOption, ProviderModelSelectOption } from '@utils/model/
 import type { MessageKey } from '@/i18n'
 
 import type { ChatComposerModelSelectorControl } from './ChatComposer'
-import type {
-  ChatInputPureChatControl,
-  ChatInputRunProfileControl,
-} from './chatInputTypes'
+import type { ChatInputPureChatControl, ChatInputRunProfileControl } from './chatInputTypes'
 
 import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 
@@ -116,13 +113,10 @@ function ComposerModelRunSelectorImpl({
     (!modelSelector || modelSelector.disabled || modelSelector.providers.isEmpty) &&
     (!runProfile || runProfile.disabled) &&
     (!pureChat || pureChat.disabled)
-  const handleOpenChange = useCallback(
-    (nextOpen: boolean): void => {
-      setOpen(nextOpen)
-      if (!nextOpen) setActiveProvider(null)
-    },
-    []
-  )
+  const handleOpenChange = useCallback((nextOpen: boolean): void => {
+    setOpen(nextOpen)
+    if (!nextOpen) setActiveProvider(null)
+  }, [])
 
   return (
     <BusinessCascadingMenu
@@ -204,7 +198,9 @@ function ComposerModelRunSelectorImpl({
                       submenuId={providerOption.value}
                       selected={selected}
                       label={`${providerOption.label} / ${modelLabel}`}
-                      title={providerOption.description || `${providerOption.label} / ${modelLabel}`}
+                      title={
+                        providerOption.description || `${providerOption.label} / ${modelLabel}`
+                      }
                       disabled={modelSelector.disabled || providerOption.models.isEmpty}
                       trailing={<CaretRightIcon size={12} className={menu.classes.disclosure} />}
                     />

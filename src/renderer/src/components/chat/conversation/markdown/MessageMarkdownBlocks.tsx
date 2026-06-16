@@ -63,9 +63,9 @@ const cx = StyleUtils.bindCx(styles)
 const MESSAGE_STREAMDOWN_CLASS_NAME = 'space-y-0'
 const MESSAGE_STREAMDOWN_ANIMATION = {
   animation: 'fadeIn',
-  duration: 120,
+  duration: 180,
   sep: 'word',
-  stagger: 18,
+  stagger: 0,
 } as const
 const CodeLanguageClassPattern = /(?:^|\s)language-([^\s]+)/u
 const NonExpandableCodeBlockLanguages = new Set(['mermaid'])
@@ -178,7 +178,12 @@ function ThinkingBlockInner({
         >
           <div className={styles.toolActivityBodyFrame}>
             <div className={styles.toolActivityBody}>
-              <pre className={styles.thinkingPlainText}>{displayText}</pre>
+              <pre
+                key={isStreaming ? `${block.streamId ?? 'thinking'}-${displayText.length}` : 'static'}
+                className={cx('thinkingPlainText', isStreaming && 'thinkingPlainTextStreaming')}
+              >
+                {displayText}
+              </pre>
               {canTranslate ? (
                 <div className={styles.thinkingTranslateRow}>
                   <button

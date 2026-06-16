@@ -112,11 +112,17 @@ test('copy button sizing defers to icon-sm instead of hard-coded dimensions', ()
   assert.doesNotMatch(productStyles, /\.velar-copy-button\s*\{[^}]*height\s*:/u)
 })
 
-test('streaming markdown keeps fade animation without rendering a caret marker', () => {
+test('streaming markdown fades incoming text without caret or staggered typing', () => {
   const source = readMessageMarkdownBlocksSource()
+  const styles = readMessageBubbleStyles()
+  const streamingChunk = extractCssRuleBlock(styles, '.streamingMarkdownChunk')
 
+  assert.match(source, /stagger:\s*0/u)
   assert.match(source, /animated=\{isStreaming \? MESSAGE_STREAMDOWN_ANIMATION : false\}/u)
   assert.doesNotMatch(source, /\bcaret=/u)
+  assert.match(streamingChunk, /animation\s*:\s*streaming-text-block-fade-in\b/u)
+  assert.match(styles, /@keyframes\s+streaming-text-block-fade-in[\s\S]*opacity\s*:\s*0\.28/u)
+  assert.match(styles, /\.thinkingPlainTextStreaming\s*\{[\s\S]*streaming-text-block-fade-in/u)
 })
 
 test('chat markdown overrides Streamdown block nodes with compact local styling', () => {

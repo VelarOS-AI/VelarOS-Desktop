@@ -83,10 +83,16 @@ const write = defineSystemTool<{
   forbidden: ['不要覆盖已有文件而不显式设置 overwrite=true。'],
   usage: ['传 path 和 content；覆盖已有文件时必须传 overwrite=true。'],
   examples: [{ path: '/tmp/agent-note.txt', content: 'hello\n', overwrite: true }],
-  notes: ['只接受文本内容；二进制写入不在本工具范围内。'],
+  notes: [
+    '只接受文本内容；二进制写入不在本工具范围内。',
+    'content 是 JSON 解析后的原始字符串：需要换行时传真实换行字符；字面 \\n 会按两个字符写入。',
+  ],
   schema: z.object({
     path: z.string().min(1).describe(parameterDescription({ description: '目标文件路径。' })),
-    content: z.string().max(1_000_000).describe(parameterDescription({ description: '要写入的文本内容。' })),
+    content: z.string().max(1_000_000).describe(parameterDescription({
+      description: '要写入的文本内容。',
+      notes: ['不会对字面 \\n 做二次反转义；模型工具调用里的 JSON 转义换行会由 provider 正常解析成真实换行。'],
+    })),
     overwrite: z.boolean().optional().describe(
       parameterDescription({
         description: '是否覆盖已有文件。',
@@ -183,7 +189,7 @@ const list = defineSystemTool<{
   forbidden: ['不要省略 limit 做开放式递归枚举。'],
   usage: ['传 path 和 limit；recursive=true 时必须传 maxDepth。'],
   examples: [{ path: '~/.config', recursive: true, maxDepth: 2, limit: 100 }],
-  notes: ['不会进入符号链接目录做额外展开。'],
+  notes: ['请求入口如果是目录符号链接会解析到真实目录；遍历子项时会以 type="symlink" 标出符号链接，不会进入符号链接目录做额外展开。'],
   schema: z
     .object({
       path: z.string().min(1).describe(parameterDescription({ description: '要列出的目录路径。' })),
@@ -354,12 +360,15 @@ const ps = defineSystemTool<{
 }>({
   name: 'ps',
   role: 'inspect',
-  summary: '查看进程、监听端口和当前产品记录的后台任务。',
+  summary: '查看进程、监听端口和当前产品记录的后台系统命令任务。',
   suitable: ['排查本机进程、端口占用、dev server 或后台 watch 任务。'],
   forbidden: ['不要用它终止进程；本工具只查询。'],
   usage: ['include 默认同时返回 processes、ports、tasks；用 limit 控制每类数量。'],
   examples: [{ include: ['processes', 'ports'], processName: 'node', limit: 20 }],
-  notes: ['CLI kernel 下进程 cwd 通常不可用；Electron host 可提供更完整进程归属。'],
+  notes: [
+    'tasks 只包含产品通过系统命令运行器登记的后台系统命令，不包含 sub-agent、模型执行计划或短生命周期工具调用。',
+    'CLI kernel 下进程 cwd 通常不可用；Electron host 可提供更完整进程归属。',
+  ],
   schema: z.object({
     include: z.array(z.enum(['processes', 'ports', 'tasks'])).max(3).optional().describe(
       parameterDescription({ description: '要返回的运行态类别。' })

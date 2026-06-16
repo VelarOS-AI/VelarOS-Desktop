@@ -13,8 +13,7 @@ export const consumedUserActionCardDisplayMode: ConsumedUserActionCardDisplayMod
 
 export type UserActionCardVisualIcon = UserActionCardIcon | 'input'
 
-const PATH_HINT_PATTERN =
-  /路径|path|workspace|工作区|项目|目录|folder|repository|repo|root/i
+const PATH_HINT_PATTERN = /路径|path|workspace|工作区|项目|目录|folder|repository|repo|root/i
 
 const CARD_ICON_CLASS: Record<UserActionCardVisualIcon, string> = {
   info: 'cardIconInfo',
@@ -22,6 +21,8 @@ const CARD_ICON_CLASS: Record<UserActionCardVisualIcon, string> = {
   success: 'cardIconSuccess',
   danger: 'cardIconDanger',
   plugin: 'cardIconPlugin',
+  plan: 'cardIconPlan',
+  target: 'cardIconTarget',
   tool: 'cardIconTool',
   workspace: 'cardIconWorkspace',
   memory: 'cardIconMemory',
@@ -152,7 +153,8 @@ export function isUserActionCardConsumed(
   card: Pick<UserActionCard, 'id' | 'actions' | 'blocking'>
 ): boolean {
   const cardKey = buildCardConsumptionKey(sessionId, card.id)
-  if (consumedCardKeys.has(cardKey) || readStorageFlag(ConsumedCardStoragePrefix, cardKey)) return true
+  if (consumedCardKeys.has(cardKey) || readStorageFlag(ConsumedCardStoragePrefix, cardKey))
+    return true
 
   const actions = card.actions ?? []
   for (let index = 0; index < actions.length; index += 1) {

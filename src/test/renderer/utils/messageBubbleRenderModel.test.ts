@@ -30,6 +30,7 @@ import {
   messageSegmentHasSupersededPlanUpdate,
   shouldAutoCollapseThinkingSegment,
   shouldCollapseActivityGroupSegment,
+  shouldShowAssistantGeneratedArtifacts,
   shouldUseProcessedActivitySummaryBoundary,
 } from '../../../renderer/src/components/chat/conversation/models/messageBubbleRenderModel'
 import {
@@ -406,6 +407,58 @@ test('processed activity boundary uses completed run marker as the stable finish
   )
 })
 
+test('assistant generated artifacts wait for a completed run marker while streaming', () => {
+  assert.equal(
+    shouldShowAssistantGeneratedArtifacts({
+      isStreaming: true,
+      runMarker: { status: 'completed' },
+    }),
+    false
+  )
+  assert.equal(
+    shouldShowAssistantGeneratedArtifacts({
+      isStreaming: false,
+      runMarker: { status: 'awaiting-input' },
+    }),
+    false
+  )
+  assert.equal(
+    shouldShowAssistantGeneratedArtifacts({
+      isStreaming: false,
+      runMarker: { status: 'awaiting-confirmation' },
+    }),
+    false
+  )
+  assert.equal(
+    shouldShowAssistantGeneratedArtifacts({
+      isStreaming: false,
+      runMarker: { status: 'failed' },
+    }),
+    false
+  )
+  assert.equal(
+    shouldShowAssistantGeneratedArtifacts({
+      isStreaming: false,
+      runMarker: { status: 'aborted' },
+    }),
+    false
+  )
+  assert.equal(
+    shouldShowAssistantGeneratedArtifacts({
+      isStreaming: false,
+      runMarker: { status: 'completed' },
+    }),
+    true
+  )
+  assert.equal(
+    shouldShowAssistantGeneratedArtifacts({
+      isStreaming: false,
+      runMarker: null,
+    }),
+    true
+  )
+})
+
 test('streaming processed activity boundary tolerates trailing tool activity after answer text', () => {
   const messageSegments = buildMessageRenderSegments(
     buildToolRenderSegments([
@@ -461,7 +514,7 @@ test('streaming messages do not use the final processed activity boundary signal
   assert.doesNotMatch(source, /allowTrailingActivity:\s*isStreaming/u)
 })
 
-test('processed activity boundary keeps earlier answer text visible during resumed activity', () => {
+test('processed activity boundary folds all prior content before the final summary', () => {
   const messageSegments = buildMessageRenderSegments(
     buildToolRenderSegments([
       createToolBlock('read_file', 'read-1'),
@@ -481,7 +534,7 @@ test('processed activity boundary keeps earlier answer text visible during resum
     getProcessedActivitySummaryBoundaryIndex(messageSegments, {
       allowTrailingActivity: true,
     }),
-    1
+    3
   )
 })
 

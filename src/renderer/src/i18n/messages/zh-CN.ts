@@ -826,7 +826,7 @@ export const zhCNMessages = {
     planModePreflightTitle: '开启计划模式？',
     planModePreflightDescription:
       '检测到这次输入提到了计划。开启后模型会先维护可见计划；5 秒内未选择会按普通模式发送。',
-    planModePreflightEnable: '开启计划模式',
+    planModePreflightEnable: '确认',
     planModePreflightEnabled: '已开启',
     planModePreflightEnabledDescription: '计划模式已开启，这次消息会带上计划能力。',
     planModePreflightCancel: '取消',
@@ -840,11 +840,11 @@ export const zhCNMessages = {
     goalModePreflightTitle: '开启目标模式？',
     goalModePreflightDescription:
       '检测到这次输入像是一个需要持续推进到完成的目标。开启后系统不会按时间或步骤上限提前停下，可能运行很久并消耗大量 token 和费用；请确认这是你想要的执行方式。',
-    goalModePreflightEnable: '开启目标模式',
+    goalModePreflightEnable: '确认',
     goalModePreflightEnabled: '已开启目标模式',
     goalModePreflightEnabledDescription:
       '目标模式已开启，本次任务会持续推进直到完成、你手动停止或出现明确阻塞。',
-    goalModePreflightCancel: '按普通模式发送',
+    goalModePreflightCancel: '取消',
     composerRunMode: '运行模式',
     composerRunModeHint: '切换本次消息的执行组织方式。',
     composerOrchestratorMode: '编排模式',

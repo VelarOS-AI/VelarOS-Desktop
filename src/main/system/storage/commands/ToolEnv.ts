@@ -110,6 +110,16 @@ const SystemToolDefinitions: SystemToolDefinition[] = [
     },
   },
   {
+    id: 'pipe-viewer',
+    label: 'Pipe Viewer (pv)',
+    commands: ['pv'],
+    packageName: 'pv',
+    prompt: '需要观察长时间管道或文件流进度时可以使用 pv；只在任务确实需要流量/进度反馈时建议安装。',
+    installCommands: {
+      darwin: 'brew install pv',
+    },
+  },
+  {
     id: 'python',
     label: 'Python',
     commands: ['python3', 'python'],

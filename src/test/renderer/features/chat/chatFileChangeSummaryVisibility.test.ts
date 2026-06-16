@@ -31,5 +31,22 @@ test('message file change summary is scoped to project workspace conversations',
   assert.match(pane, /canShowFileChangeSummary=\{space === WorkspaceSpaceKind\.Project\}/u)
   assert.match(transcript, /canShowFileChangeSummary/u)
   assert.match(bubble, /canShowFileChangeSummary/u)
-  assert.match(assistant, /canShowFileChangeSummary && !isStreaming/u)
+  assert.match(assistant, /canShowFileChangeSummary && showGeneratedArtifacts/u)
+})
+
+test('assistant generated cards and footer wait for completed execution', () => {
+  const assistant = readRendererFile(
+    'components/chat/conversation/bubbles/AssistantMessageBubble.tsx'
+  )
+
+  assert.match(assistant, /shouldShowAssistantGeneratedArtifacts/u)
+  assert.match(
+    assistant,
+    /const showGeneratedArtifacts = shouldShowAssistantGeneratedArtifacts\(\{\s*isStreaming,\s*runMarker,\s*\}\)/u
+  )
+  assert.match(assistant, /\{hasActionItems && showGeneratedArtifacts && \(/u)
+  assert.match(assistant, /\{canShowFileChangeSummary && showGeneratedArtifacts && \(/u)
+  assert.match(assistant, /\{showGeneratedArtifacts && \(/u)
+  assert.doesNotMatch(assistant, /\{hasActionItems && \(/u)
+  assert.doesNotMatch(assistant, /\{!isStreaming && !isPausedRunMarker\(runMarker\) && \(/u)
 })

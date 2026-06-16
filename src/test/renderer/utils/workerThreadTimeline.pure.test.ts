@@ -28,7 +28,8 @@ function dispatchAgentMessage(
   id: string,
   timestamp: number,
   toolCallId: string,
-  threadId: string
+  threadId: string,
+  result: unknown = { thread_id: threadId, status: 'completed', summary: 'done' }
 ): ChatMessage {
   return {
     id,
@@ -43,7 +44,7 @@ function dispatchAgentMessage(
           'done',
           '',
           '<subagent-result type="application/json">',
-          JSON.stringify({ thread_id: threadId, status: 'completed', summary: 'done' }),
+          JSON.stringify(result),
           '</subagent-result>',
         ].join('\n'),
       },
@@ -132,4 +133,50 @@ test('worker thread dispatch anchors prefer the matching call nearest to the thr
     ['subagent:thread-1']
   )
   assert.equal(placement.afterToolCallId.has('dispatch-tool-2'), false)
+})
+
+test('worker thread dispatch anchors parse nested worker thread result arrays before fallback', () => {
+  const placement = groupWorkerThreadsByTranscriptAnchor(
+    [
+      dispatchAgentMessage(
+        'assistant-dispatch-1',
+        100,
+        'dispatch-tool-1',
+        'subagent:thread-1',
+        { worker_threads: [{ thread_id: 'subagent:thread-1' }] }
+      ),
+      dispatchAgentMessage('assistant-dispatch-2', 200, 'dispatch-tool-2', 'subagent:thread-2'),
+    ],
+    [thread('subagent:thread-1', 350)]
+  )
+
+  assert.deepEqual(
+    placement.afterToolCallId.get('dispatch-tool-1')?.map((item) => item.threadId),
+    ['subagent:thread-1']
+  )
+  assert.equal(placement.afterToolCallId.has('dispatch-tool-2'), false)
+})
+
+test('worker thread dispatch fallback survives assistant message timestamp drift after thread start', () => {
+  const placement = groupWorkerThreadsByTranscriptAnchor(
+    [
+      message('assistant-before-dispatch', 100),
+      dispatchAgentMessage(
+        'assistant-dispatch',
+        500,
+        'dispatch-tool-1',
+        'subagent:unknown-result',
+        { status: 'running' }
+      ),
+      message('assistant-summary', 600),
+    ],
+    [thread('subagent:thread-1', 350)]
+  )
+
+  assert.deepEqual(
+    placement.afterToolCallId.get('dispatch-tool-1')?.map((item) => item.threadId),
+    ['subagent:thread-1']
+  )
+  assert.equal(placement.afterMessageId.has('assistant-before-dispatch'), false)
+  assert.equal(placement.afterMessageId.has('assistant-summary'), false)
 })

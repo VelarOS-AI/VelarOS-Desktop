@@ -23,6 +23,7 @@ import {
   getVisibleMessageBlocks,
   type GoalCompletionActivitySummary,
   hasVisibleSegmentContent,
+  shouldShowAssistantGeneratedArtifacts,
 } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import {
   type BrowserScreenshotDisplayMode,
@@ -64,10 +65,6 @@ function createPlanAwareToolActivityExclusionPredicate(
 
     return isToolActivitySummaryExcludedToolCall(block)
   }
-}
-
-function isPausedRunMarker(runMarker: LooseOptional<ChatMessageRunMarker>): boolean {
-  return runMarker?.status === 'awaiting-confirmation' || runMarker?.status === 'awaiting-input'
 }
 
 function getLastTextSegmentKey(segments: readonly ToolRenderSegment[]): string | undefined {
@@ -236,8 +233,13 @@ export function AssistantMessageBubble({
   )
   const showInlineNotice =
     !!inlineNotice && (!hasRenderableContent || inlineNotice.tone === 'running')
+  const showGeneratedArtifacts = shouldShowAssistantGeneratedArtifacts({
+    isStreaming,
+    runMarker,
+  })
+  const hasVisibleActionItems = hasActionItems && showGeneratedArtifacts
 
-  if (!hasRenderableContent && !hasActionItems && !showInlineNotice) return null
+  if (!hasRenderableContent && !hasVisibleActionItems && !showInlineNotice) return null
 
   return (
     <div
@@ -270,7 +272,7 @@ export function AssistantMessageBubble({
             renderAfterToolCall={renderAfterToolCall}
           />
 
-          {canShowFileChangeSummary && !isStreaming && (
+          {canShowFileChangeSummary && showGeneratedArtifacts && (
             <MessageFileChangeSummary
               message={message}
               sessionId={sessionId}
@@ -280,7 +282,7 @@ export function AssistantMessageBubble({
             />
           )}
 
-          {hasActionItems && (
+          {hasActionItems && showGeneratedArtifacts && (
             <MessageActionList rows={actionRows} revealLabel={t('chat.openContainingFolder')} />
           )}
 
@@ -291,7 +293,7 @@ export function AssistantMessageBubble({
             />
           )}
         </div>
-        {!isStreaming && !isPausedRunMarker(runMarker) && (
+        {showGeneratedArtifacts && (
           <AssistantMessageFooter
             message={message}
             sessionId={sessionId}

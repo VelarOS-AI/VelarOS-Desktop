@@ -176,6 +176,7 @@ class CodingSessionTracker {
   private readonly promptFeaturePolicy: RuntimePromptFeaturePolicy
   private activeToolSurfaceProfile: ToolSurfaceProfileId = DefaultToolSurfaceProfileId
   private activeRunProfile: RunProfileSelectionId = DefaultRunProfileSelectionId
+  private runProfileRestoreTarget: Nullable<RunProfileSelectionId> = null
   private readonly memoryAutonomyEnabled: boolean
   private thinkingDepth: ThinkingDepth
   private readonly workspaceKernelExternalTouchCooldownMs: number
@@ -1223,6 +1224,19 @@ class CodingSessionTracker {
 
   public getRunProfile(): RunProfileSelectionId {
     return this.activeRunProfile
+  }
+
+  public getRunProfileRestoreTarget(): Nullable<RunProfileSelectionId> {
+    return this.runProfileRestoreTarget
+  }
+
+  public setRunProfileRestoreTarget(
+    profile: Nullable<RunProfileSelectionId>
+  ): Nullable<RunProfileSelectionId> {
+    this.runProfileRestoreTarget = profile
+      ? assertRunProfileSelectionId(profile, 'CodingSessionTracker.runProfileRestoreTarget')
+      : null
+    return this.runProfileRestoreTarget
   }
 
   public getBudgetOverrideToolCategories(): ToolCategoryId[] {

@@ -64,6 +64,21 @@ export interface ProcessedActivitySummaryBoundarySignalOptions {
   runMarker?: LooseOptional<Pick<ChatMessageRunMarker, 'status' | 'turnKind'>>
 }
 
+export interface AssistantGeneratedArtifactsVisibilityOptions {
+  isStreaming: boolean
+  runMarker?: LooseOptional<Pick<ChatMessageRunMarker, 'status'>>
+}
+
+export function shouldShowAssistantGeneratedArtifacts({
+  isStreaming,
+  runMarker,
+}: AssistantGeneratedArtifactsVisibilityOptions): boolean {
+  if (isStreaming) return false
+  if (!runMarker) return true
+
+  return runMarker.status === 'completed'
+}
+
 function isResponseDurationTimestamp(value: LooseOptional<number>): value is number {
   return isFiniteNumber(value) && value >= 0
 }
@@ -473,11 +488,6 @@ export function getProcessedActivitySummaryBoundaryIndex(
   }
 
   if (summaryTextIndex < 0) return -1
-
-  for (let index = 0; index <= summaryTextIndex; index += 1) {
-    const segment = segments[index]
-    if (segment && messageSegmentHasStartedText(segment)) return index
-  }
 
   return summaryTextIndex
 }

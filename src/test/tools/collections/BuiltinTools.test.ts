@@ -517,6 +517,26 @@ test('tool space protocol replaces retired discovery tools', () => {
   assert.equal('disable_tool_categories' in builtinTools, false)
 })
 
+test('tool_replace description advertises workspace root setup before page-in', () => {
+  assert.match(builtinTools.tool_replace.description, /active workspace root/)
+  assert.match(builtinTools.tool_replace.description, /workspace_roots/)
+})
+
+test('suggest_system_tool_install description advertises predefined command support', () => {
+  assert.match(builtinTools.suggest_system_tool_install.description, /预定义/)
+  assert.match(builtinTools.suggest_system_tool_install.description, /suggested:\s*false/)
+})
+
+test('tool_map maxToolsPerCategory schema documents dynamic row budget cap', () => {
+  const schema = builtinTools.tool_map.schema as unknown as {
+    shape: { maxToolsPerCategory: { description?: string } }
+  }
+  const description = schema.shape.maxToolsPerCategory.description ?? ''
+
+  assert.match(description, /category_row_budget/)
+  assert.match(description, /parameterAdjusted/)
+})
+
 test('tool_batch is registered as the ToolOS batch manager', () => {
   assert.ok(legacyBuiltinTools.tool_batch)
 
@@ -4523,6 +4543,19 @@ test('show_user_action_cards requires an explicit blocking mode', () => {
 
 test('switch_run_profile updates the current coding session run mode', async () => {
   let activeProfile: RunProfileSelectionId = 'auto'
+  let restoreTarget: Nullable<RunProfileSelectionId> = null
+  const codingSession = {
+    getRunProfile: () => activeProfile,
+    setRunProfile: (profile: RunProfileSelectionId) => {
+      activeProfile = profile
+      return activeProfile
+    },
+    getRunProfileRestoreTarget: () => restoreTarget,
+    setRunProfileRestoreTarget: (profile: Nullable<RunProfileSelectionId>) => {
+      restoreTarget = profile
+      return restoreTarget
+    },
+  }
   const result = (await builtinTools.switch_run_profile.execute(
     {
       profile: 'tiny',
@@ -4530,13 +4563,7 @@ test('switch_run_profile updates the current coding session run mode', async () 
     },
     {
       abortSignal: new AbortController().signal,
-      codingSession: {
-        getRunProfile: () => activeProfile,
-        setRunProfile: (profile: RunProfileSelectionId) => {
-          activeProfile = profile
-          return activeProfile
-        },
-      },
+      codingSession,
     } as any
   )) as {
     changed: boolean
@@ -4559,4 +4586,22 @@ test('switch_run_profile updates the current coding session run mode', async () 
   })
   assert.match(result.message, /Tiny/)
   assert.match(result.message, /切回 Auto/)
+
+  const restored = (await builtinTools.switch_run_profile.execute(
+    {
+      profile: 'auto',
+      reason: '临时诊断结束。',
+    },
+    {
+      abortSignal: new AbortController().signal,
+      codingSession,
+    } as any
+  )) as typeof result
+
+  assert.equal(restored.changed, true)
+  assert.equal(restored.previousProfile, 'tiny')
+  assert.equal(restored.activeProfile, 'auto')
+  assert.equal(activeProfile, 'auto')
+  assert.equal(restored.restoreHint, null)
+  assert.doesNotMatch(restored.message, /切回 Tiny/)
 })

@@ -1,4 +1,4 @@
-import { lstat, readdir } from 'node:fs/promises'
+import { lstat, readdir, realpath, stat } from 'node:fs/promises'
 import { join, relative } from 'node:path'
 
 import { AppError } from '@velaros/core/error'
@@ -14,7 +14,7 @@ export interface AtomicListDirInput {
 
 export interface AtomicListDirEntry {
   path: string
-  type: 'file' | 'directory'
+  type: 'file' | 'directory' | 'symlink'
 }
 
 export interface AtomicListDirResult {
@@ -55,10 +55,10 @@ async function collectEntries(
     if (entries.length >= limit) return true
 
     const absolutePath = join(currentPath, name)
-    let entryType: 'file' | 'directory'
+    let entryType: AtomicListDirEntry['type']
     try {
       const stats = await lstat(absolutePath)
-      entryType = stats.isDirectory() ? 'directory' : 'file'
+      entryType = stats.isSymbolicLink() ? 'symlink' : stats.isDirectory() ? 'directory' : 'file'
     } catch {
       continue
     }
@@ -86,15 +86,16 @@ async function collectEntries(
 }
 
 export async function executeAtomicListDir(input: AtomicListDirInput): Promise<AtomicListDirResult> {
-  const rootPath = resolveSystemPathInput(input.path)
-  const stats = await lstat(rootPath).catch(() => null)
+  const requestedRootPath = resolveSystemPathInput(input.path)
+  const stats = await stat(requestedRootPath).catch(() => null)
   if (!stats) {
-    throw new AppError('NOT_FOUND', `Directory not found: ${rootPath}`)
+    throw new AppError('NOT_FOUND', `Directory not found: ${requestedRootPath}`)
   }
   if (!stats.isDirectory()) {
-    throw new AppError('VALIDATION', `Path is not a directory: ${rootPath}`)
+    throw new AppError('VALIDATION', `Path is not a directory: ${requestedRootPath}`)
   }
 
+  const rootPath = await realpath(requestedRootPath).catch(() => requestedRootPath)
   const entries: AtomicListDirEntry[] = []
   const maxDepth = input.maxDepth ?? (input.recursive ? 4 : 0)
   const truncated = await collectEntries(

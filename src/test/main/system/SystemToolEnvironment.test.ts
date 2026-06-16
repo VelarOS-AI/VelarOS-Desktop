@@ -19,6 +19,10 @@ const GitHubCliInstallCommands: Partial<Record<NodeJS.Platform, Nullable<string>
   win32: 'winget install --id GitHub.cli --exact',
 }
 
+const PipeViewerInstallCommands: Partial<Record<NodeJS.Platform, Nullable<string>>> = {
+  darwin: 'brew install pv',
+}
+
 test('system tool environment can suggest GitHub CLI installation', () => {
   const suggestion = systemToolEnvironmentStore.createSuggestionForCommand({
     command: 'gh',
@@ -31,6 +35,20 @@ test('system tool environment can suggest GitHub CLI installation', () => {
   assert.equal(suggestion.command, 'gh')
   assert.equal(suggestion.packageName, 'gh')
   assert.equal(suggestion.installCommand, GitHubCliInstallCommands[process.platform] ?? null)
+})
+
+test('system tool environment can suggest pipe viewer installation', () => {
+  const suggestion = systemToolEnvironmentStore.createSuggestionForCommand({
+    command: 'pv',
+    reason: '需要监控长时间文件流进度。',
+    scope: 'system',
+  })
+
+  assert.ok(suggestion)
+  assert.equal(suggestion.toolId, 'pipe-viewer')
+  assert.equal(suggestion.command, 'pv')
+  assert.equal(suggestion.packageName, 'pv')
+  assert.equal(suggestion.installCommand, PipeViewerInstallCommands[process.platform] ?? null)
 })
 
 test('system tool environment knows platform package managers', () => {

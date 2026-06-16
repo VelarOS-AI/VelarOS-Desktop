@@ -19,6 +19,7 @@
 }
 
 .cardIcon:global(.velar-action-card-icon) {
+  align-self: center;
   width: 28px;
   height: 28px;
   border-radius: 8px;
@@ -47,6 +48,16 @@
 .cardIconPlugin:global(.velar-action-card-icon) {
   background: var(--status-amber-soft);
   color: var(--status-amber);
+}
+
+.cardIconPlan:global(.velar-action-card-icon) {
+  background: var(--status-blue-soft);
+  color: var(--status-blue);
+}
+
+.cardIconTarget:global(.velar-action-card-icon) {
+  background: var(--status-emerald-soft);
+  color: var(--status-emerald);
 }
 
 .cardIconTool:global(.velar-action-card-icon) {
@@ -140,14 +151,43 @@
   @apply flex items-center justify-end gap-1.5;
 }
 
+.actions {
+  gap: 8px;
+}
+
+.actionTextButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 64px;
+  height: 30px;
+  padding-inline: 10px;
+  border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+  border-radius: var(--ui-radius-control);
+  background: color-mix(in srgb, var(--foreground) 3%, transparent);
+  box-shadow: var(--shadow-xs);
+}
+
 .actionTextButton,
 .inputTextButton,
 .skipTextButton {
-  min-width: 48px;
   justify-content: center;
   font-weight: 650;
   text-align: center;
   white-space: nowrap;
+}
+
+.actionTextButton:global(.velar-button):hover:not(:disabled),
+.actionTextButton:global(.velar-button):focus-visible {
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+  transform: none;
+}
+
+.actionTextButtonIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: currentColor;
 }
 
 .actions .skipTextButton:global(.velar-button) {
