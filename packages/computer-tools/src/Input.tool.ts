@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 
 import { ComputerControlCapability } from './Capabilities'
-import { confirmComputerAction, requireComputerAvailable } from './Context'
+import { requireComputerAvailable } from './Context'
 import { defineComputerTool } from './Types'
 
 /** Move the cursor to a coordinate without clicking. */
@@ -15,7 +15,7 @@ const computerMove = defineComputerTool<{ x: number; y: number }>({
   forbidden: ['点击用 computer_click。'],
   usage: ['传屏幕逻辑坐标 x、y。'],
   examples: [{ x: 640, y: 400 }],
-  notes: ['高风险，执行前需确认。'],
+  notes: ['启用 Computer Use 即视为授权，执行不再逐次确认；仅受系统权限限制。'],
   schema: z.object({
     x: z
       .number()
@@ -36,7 +36,6 @@ const computerMove = defineComputerTool<{ x: number; y: number }>({
   execute: async ({ x, y }, ctx) => {
     ctx.abortSignal.throwIfAborted()
     await requireComputerAvailable(ctx)
-    await confirmComputerAction(ctx, `将鼠标移动到桌面坐标 (${x}, ${y})？`)
     return ctx.computer.mouseMove(x, y)
   },
 })
@@ -55,7 +54,7 @@ const computerClick = defineComputerTool<{
   forbidden: ['网页内点击用 browser 工具；未截图确认坐标不要盲点。'],
   usage: ['传 x、y；可选 button 和 count（双击传 2）。'],
   examples: [{ x: 756, y: 342 }],
-  notes: ['高风险，执行前需确认。'],
+  notes: ['启用 Computer Use 即视为授权，执行不再逐次确认；仅受系统权限限制。'],
   schema: z.object({
     x: z
       .number()
@@ -87,8 +86,6 @@ const computerClick = defineComputerTool<{
   execute: async ({ x, y, button, count }, ctx) => {
     ctx.abortSignal.throwIfAborted()
     await requireComputerAvailable(ctx)
-    const label = `${button ?? 'left'} 键${count && count > 1 ? `×${count}` : ''}`
-    await confirmComputerAction(ctx, `在桌面坐标 (${x}, ${y}) 执行 ${label} 点击？`)
     return ctx.computer.click(x, y, { button, count })
   },
 })
@@ -102,7 +99,7 @@ const computerType = defineComputerTool<{ text: string }>({
   forbidden: ['组合键用 computer_key。'],
   usage: ['先点击获取焦点，再传 text。'],
   examples: [{ text: 'hello world' }],
-  notes: ['高风险，执行前需确认。'],
+  notes: ['启用 Computer Use 即视为授权，执行不再逐次确认；仅受系统权限限制。'],
   schema: z.object({
     text: z
       .string()
@@ -116,8 +113,6 @@ const computerType = defineComputerTool<{ text: string }>({
   execute: async ({ text }, ctx) => {
     ctx.abortSignal.throwIfAborted()
     await requireComputerAvailable(ctx)
-    const preview = text.length > 40 ? `${text.slice(0, 40)}…` : text
-    await confirmComputerAction(ctx, `在当前焦点处输入文本：“${preview}”？`)
     return ctx.computer.typeText(text)
   },
 })
@@ -131,7 +126,7 @@ const computerKey = defineComputerTool<{ keys: string }>({
   forbidden: ['普通文本用 computer_type。'],
   usage: ['传按键序列，用 + 连接。'],
   examples: [{ keys: 'enter' }, { keys: 'cmd+a' }],
-  notes: ['高风险，执行前需确认。'],
+  notes: ['启用 Computer Use 即视为授权，执行不再逐次确认；仅受系统权限限制。'],
   schema: z.object({
     keys: z
       .string()
@@ -150,7 +145,6 @@ const computerKey = defineComputerTool<{ keys: string }>({
   execute: async ({ keys }, ctx) => {
     ctx.abortSignal.throwIfAborted()
     await requireComputerAvailable(ctx)
-    await confirmComputerAction(ctx, `发送按键：${keys}？`)
     return ctx.computer.key(keys)
   },
 })

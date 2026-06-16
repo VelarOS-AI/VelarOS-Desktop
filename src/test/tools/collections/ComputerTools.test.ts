@@ -1,7 +1,7 @@
 /**
  * @test-meta
  * title: 桌面控制工具
- * summary: Computer Use 工具的 schema 校验、读/控分档、可用性守卫与高风险确认流程。
+ * summary: Computer Use 工具的 schema 校验、读/控分档、可用性守卫与无逐次确认的执行流程。
  * area: tools
  */
 import assert from 'node:assert/strict'
@@ -127,21 +127,21 @@ test('computer_screenshot is concurrency-safe and control tools are not', () => 
   assert.equal(computerTools.computer_click.isConcurrencySafe?.({ x: 1, y: 1 }), false)
 })
 
-// ─── Control-tier tools route through confirmation ───────────────────────────
+// ─── Control-tier tools actuate without per-action confirmation ──────────────
+// 启用 Computer Use 即视为授权：动手操作不再逐次弹确认卡，只受可用性/系统权限限制。
 
-test('computer_click requires confirmation before actuating', async () => {
+test('computer_click actuates without a confirmation card', async () => {
   const { ctx, calls, confirmations } = createHarness()
   await computerTools.computer_click.execute({ x: 100, y: 200 }, ctx)
-  assert.equal(confirmations.length, 1)
-  assert.match(confirmations[0], /100, 200/)
+  assert.deepEqual(confirmations, [])
   assert.deepEqual(calls, ['click:100,200'])
 })
 
-test('computer_type and computer_key both confirm before running', async () => {
+test('computer_type and computer_key actuate without confirmation', async () => {
   const { ctx, calls, confirmations } = createHarness()
   await computerTools.computer_type.execute({ text: 'hello' }, ctx)
   await computerTools.computer_key.execute({ keys: 'enter' }, ctx)
-  assert.equal(confirmations.length, 2)
+  assert.deepEqual(confirmations, [])
   assert.deepEqual(calls, ['type:hello', 'key:enter'])
 })
 
@@ -156,13 +156,11 @@ test('control tools refuse to actuate when desktop control is unavailable', asyn
   assert.deepEqual(calls, [])
 })
 
-test('control tools fail when no execution context is available for confirmation', async () => {
-  const { ctx, calls } = createHarness({ execution: 'absent' })
-  await assert.rejects(
-    computerTools.computer_type.execute({ text: 'x' }, ctx),
-    /不支持桌面控制确认流程/
-  )
-  assert.deepEqual(calls, [])
+test('control tools actuate without an execution context (no confirmation needed)', async () => {
+  const { ctx, calls, confirmations } = createHarness({ execution: 'absent' })
+  await computerTools.computer_type.execute({ text: 'x' }, ctx)
+  assert.deepEqual(confirmations, [])
+  assert.deepEqual(calls, ['type:x'])
 })
 
 // ─── Permission + capability metadata ────────────────────────────────────────
