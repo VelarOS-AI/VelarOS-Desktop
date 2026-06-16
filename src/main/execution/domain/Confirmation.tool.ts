@@ -13,7 +13,10 @@ const requestConfirmationTool: VelaTool<{ message: string }> = {
     forbidden: ['不要用于普通说明或不需要用户决策的信息提示。'],
     usage: ['传 message 描述待确认动作；工具会暂停当前 execution。'],
     examples: ['请求确认即将运行可能写文件的命令。'],
-    notes: ['用户批准后继续，拒绝时终止本次 execution。'],
+    notes: [
+      '用户批准后继续，拒绝时终止本次 execution。',
+      '表单/多卡改用 show_user_action_cards。',
+    ],
   }),
   schema: z.object({
     message: z.string().min(1).describe(

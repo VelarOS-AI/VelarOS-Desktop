@@ -85,7 +85,7 @@ const write = defineSystemTool<{
   examples: [{ path: '/tmp/agent-note.txt', content: 'hello\n', overwrite: true }],
   notes: [
     '只接受文本内容；二进制写入不在本工具范围内。',
-    'content 是 JSON 解析后的原始字符串：需要换行时传真实换行字符；字面 \\n 会按两个字符写入。',
+    'content 是 JSON 解析后的原始字符串；字面 \\n 按两个字符写入。',
   ],
   schema: z.object({
     path: z.string().min(1).describe(parameterDescription({ description: '目标文件路径。' })),
@@ -189,7 +189,7 @@ const list = defineSystemTool<{
   forbidden: ['不要省略 limit 做开放式递归枚举。'],
   usage: ['传 path 和 limit；recursive=true 时必须传 maxDepth。'],
   examples: [{ path: '~/.config', recursive: true, maxDepth: 2, limit: 100 }],
-  notes: ['请求入口如果是目录符号链接会解析到真实目录；遍历子项时会以 type="symlink" 标出符号链接，不会进入符号链接目录做额外展开。'],
+  notes: ['入口目录 symlink 会解析到真实目录；子项 symlink 标为 type="symlink"，且不递归展开。'],
   schema: z
     .object({
       path: z.string().min(1).describe(parameterDescription({ description: '要列出的目录路径。' })),
@@ -272,12 +272,13 @@ const bash = defineSystemTool<{
   forbidden: ['不要执行危险写命令、长期服务或重复命令，除非已有用户意图或确认。'],
   protocol: [
     '属于当前项目的命令必须使用 ws_run_command。',
+    '默认 sandbox cwd；非项目 root、/tmp。',
     '长期服务传 background=true；危险命令会走确认流程。',
     '输出可能很长时设置 maxOutputChars，并用返回的 logPath 续读完整日志。',
   ],
   usage: ['传 command；需要特定目录时传 cwd。'],
   examples: [{ command: 'git --version', maxOutputChars: 2000 }],
-  notes: ['cwd 只影响本次命令，不改变当前工作重心。'],
+  notes: ['cwd 只影响本次命令；项目内命令优先用 ws_run_command。'],
   schema: z.object({
     command: z.string().min(1).describe(parameterDescription({ description: '要执行的 shell 命令。' })),
     cwd: z.string().optional().describe(parameterDescription({ description: '可选系统工作目录。' })),
@@ -366,7 +367,7 @@ const ps = defineSystemTool<{
   usage: ['include 默认同时返回 processes、ports、tasks；用 limit 控制每类数量。'],
   examples: [{ include: ['processes', 'ports'], processName: 'node', limit: 20 }],
   notes: [
-    'tasks 只包含产品通过系统命令运行器登记的后台系统命令，不包含 sub-agent、模型执行计划或短生命周期工具调用。',
+    'tasks 只含产品登记的后台系统命令，不包含 sub-agent、模型执行计划或短生命周期工具调用。',
     'CLI kernel 下进程 cwd 通常不可用；Electron host 可提供更完整进程归属。',
   ],
   schema: z.object({

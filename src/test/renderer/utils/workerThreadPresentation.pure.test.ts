@@ -11,6 +11,7 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import {
+  createWorkerThreadTranscriptMessages,
   getWorkerThreadSummaryLabel,
   getWorkerThreadSummaryText,
   resolveWorkerThreadSummaryTone,
@@ -23,6 +24,8 @@ function t(key: MessageKey): string {
     'chat.workerThreadCurrentAction': 'Current action',
     'chat.workerThreadResultSummary': 'Summary',
     'chat.workerThreadWaitingForOutput': 'Waiting for thread output...',
+    'chat.workerThreadInputs': 'Inputs',
+    'chat.workerThreadNoItems': 'None',
   }
 
   return labels[key] ?? key
@@ -99,4 +102,39 @@ test('failed worker summary uses the error and failed tone', () => {
 
   assert.equal(getWorkerThreadSummaryText(value, t), 'Model request failed before dispatch.')
   assert.equal(resolveWorkerThreadSummaryTone(value), 'failed')
+})
+
+test('worker transcript prepends the dispatch input before streamed assistant output', () => {
+  const value = thread({
+    title: 'Read the scratch file and return a concise summary.',
+    status: 'completed',
+    dag: {
+      nodeId: 'node-1',
+      dependencies: [],
+      dependencySummaries: [],
+      inputs: ['scratch/general.txt'],
+      expectedOutputs: [],
+      artifactSchema: 'structured-task-result@v1',
+      summaryPrompt: 'Summarize the output.',
+      latestSummary: 'The file was summarized.',
+    },
+    messages: [
+      {
+        id: 'worker-1:assistant:1',
+        role: 'assistant',
+        blocks: [{ type: 'text', text: 'The file was summarized.' }],
+        timestamp: 20,
+      },
+    ],
+  })
+
+  const messages = createWorkerThreadTranscriptMessages(value, t)
+  const firstBlock = messages[0]?.blocks[0]
+
+  assert.equal(messages.length, 2)
+  assert.equal(messages[0]?.role, 'user')
+  assert.equal(firstBlock?.type, 'text')
+  assert.match(firstBlock?.type === 'text' ? firstBlock.text : '', /Read the scratch file/u)
+  assert.match(firstBlock?.type === 'text' ? firstBlock.text : '', /scratch\/general\.txt/u)
+  assert.equal(messages[1]?.role, 'assistant')
 })

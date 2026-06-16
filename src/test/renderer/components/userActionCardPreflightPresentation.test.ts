@@ -50,19 +50,30 @@ test('preflight action copy uses confirm and cancel labels', () => {
   assert.equal(enUSMessages.chat.goalModePreflightEnable, 'Confirm')
 })
 
-test('user action card renders text actions as visible icon buttons', () => {
+test('preflight card icons and actions use compact semantic icon styling', () => {
   const source = readRendererFile('components/chat/conversation/tools/UserActionCard.tsx')
   const styles = readRendererFile(
     'styles/components/chat/conversation/tools/UserActionCard.module.css'
   )
-  const iconRule = readRule(styles, '.cardIcon:global(.velar-action-card-icon)')
-  const buttonRule = readRule(styles, '.actionTextButton')
-  const buttonIconRule = readRule(styles, '.actionTextButtonIcon')
+  const planIconRule = readRule(styles, '.cardIconPlan:global(.velar-action-card-icon)')
+  const targetIconRule = readRule(styles, '.cardIconTarget:global(.velar-action-card-icon)')
+  const preflightButtonRule = readRule(
+    styles,
+    '.preflightActionButton:global(.velar-action-card-action-button)'
+  )
+  const rejectButtonRule = readRule(
+    styles,
+    '.preflightActionButtonReject:global(.velar-action-card-action-button)'
+  )
 
-  assert.match(source, /styles\.actionTextButtonIcon/u)
-  assert.match(iconRule, /align-self:\s*center/u)
-  assert.match(buttonRule, /border:/u)
-  assert.match(buttonRule, /background:/u)
-  assert.match(buttonRule, /gap:/u)
-  assert.match(buttonIconRule, /display:\s*inline-flex/u)
+  assert.match(source, /isModePreflightCard/u)
+  assert.match(source, /'preflightActionButton'/u)
+  assert.match(source, /'preflightActionButtonReject'/u)
+  assert.match(planIconRule, /background:\s*var\(--status-green-soft\)/u)
+  assert.match(planIconRule, /color:\s*var\(--status-green\)/u)
+  assert.match(targetIconRule, /background:\s*var\(--status-red-soft\)/u)
+  assert.match(targetIconRule, /color:\s*var\(--status-red\)/u)
+  assert.match(preflightButtonRule, /color:\s*var\(--status-green\)/u)
+  assert.match(preflightButtonRule, /border-color:\s*transparent/u)
+  assert.match(rejectButtonRule, /color:\s*var\(--status-red\)/u)
 })

@@ -336,6 +336,9 @@ class SubAgentDispatcher {
       dispatchMode,
       resolvedModel,
     }
+
+    this.emitWorkerStatus({ ...statusBase, status: 'pending', summary: title })
+
     const initialToolCategories = this.resolveInitialToolCategories(
       request,
       typeConfig,
@@ -384,6 +387,13 @@ class SubAgentDispatcher {
         })
         this.sessionStore.appendRunResult(threadId, taskResult)
         this.sessionStore.setStatus(threadId, 'failed')
+        this.emitWorkerStatus({
+          ...statusBase,
+          status: 'failed',
+          summary: authorizationError.truncate(200),
+          error: authorizationError,
+          result: taskResult,
+        })
         return this.formatTaskResult(taskResult)
       }
     } catch (error) {
@@ -400,13 +410,21 @@ class SubAgentDispatcher {
         this.emitWorkerStatus({ ...statusBase, status: 'aborted', summary: '子智能体已中断。' })
         throw appError
       }
-      return this.formatTaskResult(
-        buildSubAgentTaskResult({
-          threadId,
-          text: `子智能体执行失败：${appError.message}\n请根据错误调整策略，或自行完成剩余步骤。`,
-          status: 'failed',
-        })
-      )
+      const taskResult = buildSubAgentTaskResult({
+        threadId,
+        text: `子智能体执行失败：${appError.message}\n请根据错误调整策略，或自行完成剩余步骤。`,
+        status: 'failed',
+      })
+      this.sessionStore.appendRunResult(threadId, taskResult)
+      this.sessionStore.setStatus(threadId, 'failed')
+      this.emitWorkerStatus({
+        ...statusBase,
+        status: 'failed',
+        summary: appError.message.truncate(200),
+        error: appError.message,
+        result: taskResult,
+      })
+      return this.formatTaskResult(taskResult)
     }
 
     if (!isResume) {

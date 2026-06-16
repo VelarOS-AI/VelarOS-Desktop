@@ -112,17 +112,19 @@ test('copy button sizing defers to icon-sm instead of hard-coded dimensions', ()
   assert.doesNotMatch(productStyles, /\.velar-copy-button\s*\{[^}]*height\s*:/u)
 })
 
-test('streaming markdown fades incoming text without caret or staggered typing', () => {
+test('streaming markdown and thinking text use character streaming without block fade', () => {
   const source = readMessageMarkdownBlocksSource()
   const styles = readMessageBubbleStyles()
-  const streamingChunk = extractCssRuleBlock(styles, '.streamingMarkdownChunk')
 
-  assert.match(source, /stagger:\s*0/u)
+  assert.match(source, /sep:\s*'char'/u)
+  assert.match(source, /stagger:\s*12/u)
   assert.match(source, /animated=\{isStreaming \? MESSAGE_STREAMDOWN_ANIMATION : false\}/u)
   assert.doesNotMatch(source, /\bcaret=/u)
-  assert.match(streamingChunk, /animation\s*:\s*streaming-text-block-fade-in\b/u)
-  assert.match(styles, /@keyframes\s+streaming-text-block-fade-in[\s\S]*opacity\s*:\s*0\.28/u)
-  assert.match(styles, /\.thinkingPlainTextStreaming\s*\{[\s\S]*streaming-text-block-fade-in/u)
+  assert.match(source, /renderStreamingThinkingText\(displayText\)/u)
+  assert.doesNotMatch(styles, /\.streamingMarkdownChunk\s*\{[\s\S]*streaming-text-block-fade-in/u)
+  assert.doesNotMatch(styles, /\.thinkingPlainTextStreaming\s*\{/u)
+  assert.match(styles, /\.thinkingPlainTextStreamingChar\s*\{[\s\S]*thinking-text-char-in/u)
+  assert.match(styles, /@keyframes\s+thinking-text-char-in[\s\S]*opacity\s*:\s*0/u)
 })
 
 test('chat markdown overrides Streamdown block nodes with compact local styling', () => {

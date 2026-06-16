@@ -109,6 +109,14 @@ test('planToolSpaceBootstrap points discovery at current tool_map filters', () =
   assert.doesNotMatch(result.internalReminder ?? '', /availability/)
 })
 
+test('planToolSpaceBootstrap does not duplicate the raw user message in hidden reminders', () => {
+  const userText = '分析这份报告并修复 sys_note 拼接 bug，然后跑测试验证'
+  const result = planToolSpaceBootstrap(plannerInput(userText))
+
+  assert.equal(result.forcedToolChoice?.toolName, 'tool_map')
+  assert.doesNotMatch(result.internalReminder ?? '', new RegExp(userText))
+})
+
 test('planToolSpaceBootstrap uses global map while preloading concrete uncertain workspace requests', () => {
   const result = planToolSpaceBootstrap(
     plannerInput('我不确定怎么修这个复杂 bug，然后跑测试验证')

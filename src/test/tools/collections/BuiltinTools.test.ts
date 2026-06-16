@@ -481,6 +481,54 @@ test('archive_active_directive only archives matching active directives', async 
   assert.deepEqual((result as { archivedIds: string[] }).archivedIds, ['directive-1'])
 })
 
+test('archive_active_directive explains goal constraint ids are not session directives', async () => {
+  const result = await builtinTools.archive_active_directive.execute(
+    {
+      ids: ['c-test-1'],
+    },
+    {
+      activeContext: {
+        listActiveContextArtifacts: async () => [
+          {
+            id: 'goal-active',
+            kind: 'requirement',
+            scope: 'session',
+            status: 'active',
+            sessionId: 'session-1',
+            title: '当前目标',
+            content: '目标说明',
+            metadata: {
+              goal: true,
+              constraints: [
+                {
+                  id: 'c-test-1',
+                  title: '不要修改系统配置',
+                  content: '测试目标约束。',
+                  directiveType: 'prohibition',
+                },
+              ],
+            },
+            createdAt: 1,
+            updatedAt: 1,
+          },
+        ],
+      },
+    } as any
+  ) as {
+    archivedCount: number
+    diagnostic?: {
+      reason: string
+      possibleGoalConstraintIds: string[]
+      message: string
+    }
+  }
+
+  assert.equal(result.archivedCount, 0)
+  assert.equal(result.diagnostic?.reason, 'goal_constraint')
+  assert.deepEqual(result.diagnostic?.possibleGoalConstraintIds, ['c-test-1'])
+  assert.match(result.diagnostic?.message ?? '', /update_goal/)
+})
+
 test('tool_reflect is registered as a hidden reflection proxy', () => {
   assert.ok(legacyBuiltinTools.tool_reflect)
 
@@ -520,6 +568,10 @@ test('tool space protocol replaces retired discovery tools', () => {
 test('tool_replace description advertises workspace root setup before page-in', () => {
   assert.match(builtinTools.tool_replace.description, /active workspace root/)
   assert.match(builtinTools.tool_replace.description, /workspace_roots/)
+})
+
+test('request_confirmation description routes complex cards to user action cards', () => {
+  assert.match(builtinTools.request_confirmation.description, /show_user_action_cards/)
 })
 
 test('suggest_system_tool_install description advertises predefined command support', () => {
@@ -3362,18 +3414,18 @@ test('tool_map page returns a cursor-paged tool table', async () => {
 test('tool_read reads details without mutating session state', async () => {
   let enableToolNamesCalls = 0
   const result = (await builtinTools.tool_read.execute(
-    { ids: ['tool:ws_read', 'tool:missing'], detail: 'full' },
+    { ids: ['tool:ws_read', 'tool:memory_save'], detail: 'full' },
     {
       codingSession: {
         getEnabledPromptFeatures: () => [],
-        getEnabledToolCategories: () => ['general', 'workspace-inspect'],
+        getEnabledToolCategories: () => ['general', 'workspace-inspect', 'memory'],
         getBudgetOverrideToolNames: () => [],
         enableToolNames: () => {
           enableToolNamesCalls += 1
           return []
         },
         hasToolCategoryAccess: (category: ToolCategoryId) =>
-          ['general', 'workspace-inspect'].includes(category),
+          ['general', 'workspace-inspect', 'memory'].includes(category),
         ...stubCodingReminderSessionApis,
       },
       getCurrentVisibleToolNames: () => ['tool_map'],
@@ -3389,17 +3441,79 @@ test('tool_read reads details without mutating session state', async () => {
             },
           ],
         },
+        {
+          category: { id: 'memory', label: '记忆' },
+          enabled: true,
+          tools: [
+            {
+              name: 'save_memory',
+              description: '保存长期记忆。',
+              permissions: [],
+            },
+            {
+              name: 'search_memories',
+              description: '搜索长期记忆。',
+              permissions: [],
+            },
+          ],
+        },
       ],
     } as any
   )) as {
     pages: Array<{ id: string; description: string; availability: string }>
     missingIds: string[]
+    missingSuggestions: Array<{
+      requestedId: string
+      suggestions: Array<{ id: string; name: string }>
+    }>
   }
 
   assert.equal(result.pages[0]?.id, 'tool:ws_read')
   assert.match(result.pages[0]?.description ?? '', /读取工作区/)
-  assert.deepEqual(result.missingIds, ['tool:missing'])
+  assert.deepEqual(result.missingIds, ['tool:memory_save'])
+  assert.equal(result.missingSuggestions[0]?.requestedId, 'tool:memory_save')
+  assert.equal(result.missingSuggestions[0]?.suggestions[0]?.id, 'tool:save_memory')
   assert.equal(enableToolNamesCalls, 0)
+})
+
+test('tool_read scores deprecated office ids as strong category aliases', async () => {
+  const result = (await builtinTools.tool_read.execute(
+    { ids: ['tool:office_create_document'], detail: 'brief' },
+    {
+      codingSession: {
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => ['general', 'office'],
+        getBudgetOverrideToolNames: () => [],
+        enableToolNames: () => [],
+        hasToolCategoryAccess: (category: ToolCategoryId) =>
+          ['general', 'office'].includes(category),
+        ...stubCodingReminderSessionApis,
+      },
+      getCurrentVisibleToolNames: () => ['tool_map'],
+      listToolCategories: () => [
+        {
+          category: { id: 'office', label: '办公文档' },
+          enabled: true,
+          tools: [
+            {
+              name: 'create_word_document',
+              description: '生成 Word 文档。',
+              permissions: [],
+            },
+          ],
+        },
+      ],
+    } as any
+  )) as {
+    missingSuggestions: Array<{
+      requestedId: string
+      suggestions: Array<{ id: string; score: number }>
+    }>
+  }
+
+  assert.equal(result.missingSuggestions[0]?.requestedId, 'tool:office_create_document')
+  assert.equal(result.missingSuggestions[0]?.suggestions[0]?.id, 'tool:create_word_document')
+  assert.ok((result.missingSuggestions[0]?.suggestions[0]?.score ?? 0) >= 50)
 })
 
 test('tool_read returns authoritative inputSchema for reflect-eligible tools', async () => {

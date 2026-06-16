@@ -15,6 +15,8 @@ import { formatUnknownPayload, truncateLocalizedCommandOutput } from '@utils/too
 import type { MessageKey } from '@/i18n'
 import { useI18n } from '@/i18n'
 
+import { buildSystemToolInstallCompactLine } from './systemToolInstallRenderModel'
+
 import styles from '@/styles/components/debug/toolRenders/command/CommandToolRender.module.css'
 
 const cx = StyleUtils.bindCx(styles)
@@ -71,19 +73,22 @@ function getStatus(
 ): { tone: 'running' | 'success' | 'warning' | 'error'; label: string; summary: string } {
   const toolLabel = result?.label ?? result?.command ?? t('systemToolInstall.defaultTool')
 
-  if (block.isRunning) return {
+  if (block.isRunning)
+    return {
       tone: 'running',
       label: t('systemToolInstall.awaitingOrInstalling'),
       summary: t('systemToolInstall.awaitingOrInstallingSummary'),
     }
 
-  if (block.error || result?.error) return {
+  if (block.error || result?.error)
+    return {
       tone: 'error',
       label: t('systemToolInstall.installFailed'),
       summary: block.error ?? result?.error ?? '',
     }
 
-  if (result?.available) return {
+  if (result?.available)
+    return {
       tone: 'success',
       label: t('systemToolInstall.alreadyAvailable'),
       summary: t('systemToolInstall.availableSummary', {
@@ -103,19 +108,22 @@ function getStatus(
     }
   }
 
-  if (result?.installed) return {
+  if (result?.installed)
+    return {
       tone: 'success',
       label: t('systemToolInstall.installed'),
       summary: t('systemToolInstall.installedSummary', { label: toolLabel }),
     }
 
-  if (result?.approved) return {
+  if (result?.approved)
+    return {
       tone: 'error',
       label: t('systemToolInstall.notCompleted'),
       summary: t('systemToolInstall.commandStillMissingDescription', { label: toolLabel }),
     }
 
-  if (isPresent(result) && isFalse(result.suggested) && isFalse(result.available)) return {
+  if (isPresent(result) && isFalse(result.suggested) && isFalse(result.available))
+    return {
       tone: 'warning',
       label: t('systemToolInstall.notCompleted'),
       summary: result.label
@@ -138,9 +146,11 @@ function getStatusIcon(
 ): React.ReactElement {
   if (block.isRunning) return <span className={styles.runningStatusDot} aria-hidden="true" />
 
-  if (block.error || result?.error || (!!result?.approved && !result.installed)) return <XCircleIcon size={13} weight="fill" />
+  if (block.error || result?.error || (!!result?.approved && !result.installed))
+    return <XCircleIcon size={13} weight="fill" />
 
-  if (isPresent(result) && isFalse(result.approved)) return <WarningCircleIcon size={13} weight="fill" />
+  if (isPresent(result) && isFalse(result.approved))
+    return <WarningCircleIcon size={13} weight="fill" />
 
   return <CheckCircleIcon size={13} weight="fill" />
 }
@@ -157,11 +167,14 @@ const SystemToolInstallToolRender = memo(
     const installCommand = result?.installCommand ?? ''
     const commandResult = toNullable(result?.commandResult)
     const status = getStatus(block, result, t)
-    const compactLine = [label, installCommand || command, status.summary]
-      .filter((value): value is string => isNonBlankString(value))
-      .join(' · ')
+    const compactLine = buildSystemToolInstallCompactLine([
+      label,
+      installCommand || command,
+      status.summary,
+    ])
 
-    if (compact) return (
+    if (compact)
+      return (
         <CompactToolRow
           tone={status.tone}
           icon={<WrenchIcon size={12} />}

@@ -353,14 +353,14 @@
 .workerThreadSummaryCard {
   @apply relative min-w-0 overflow-hidden rounded-md;
   border: 0;
-  background: color-mix(in srgb, var(--foreground) 4%, var(--background)) !important;
+  background: color-mix(in srgb, var(--foreground) 2%, var(--background)) !important;
   box-shadow: none !important;
   transition: background 160ms ease;
 }
 
 .workerThreadSummaryCardSelected,
 .workerThreadSummaryCard:hover {
-  background: color-mix(in srgb, var(--foreground) 6%, var(--background)) !important;
+  background: color-mix(in srgb, var(--foreground) 3%, var(--background)) !important;
 }
 
 .workerThreadSummaryCard :global(.velar-disclosure-summary) {

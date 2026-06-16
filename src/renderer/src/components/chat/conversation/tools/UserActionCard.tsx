@@ -342,6 +342,7 @@ export function UserActionCard({
     () => cx('cardIcon', userActionCardVisualIconClassName(cardVisualIcon)),
     [cardVisualIcon]
   )
+  const isModePreflightCard = cardVisualIcon === 'plan' || cardVisualIcon === 'target'
 
   if (viewModel.isHidden) return null
 
@@ -397,6 +398,22 @@ export function UserActionCard({
                     ? action.completedLabel
                     : action.label
                 const buttonDisabled = viewModel.isActionButtonDisabled(entry)
+
+                if (isModePreflightCard && shouldRenderTextAction(action))
+                  return (
+                    <ActionCardIconButton
+                      key={entry.key}
+                      label={label}
+                      disabled={buttonDisabled}
+                      className={cx(
+                        'preflightActionButton',
+                        action.kind === 'reject' && 'preflightActionButtonReject'
+                      )}
+                      onClick={() => viewModel.submitAction(entry)}
+                    >
+                      {renderActionIcon(action, isCompleted)}
+                    </ActionCardIconButton>
+                  )
 
                 if (shouldRenderTextAction(action))
                   return (

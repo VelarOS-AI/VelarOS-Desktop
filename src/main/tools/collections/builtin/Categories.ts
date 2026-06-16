@@ -1482,6 +1482,93 @@ function isReflectEligibleToolCard(card: ToolDiscoveryCard): boolean {
   return isReflectEligibleToolSpacePage(card)
 }
 
+interface ToolReadMissingSuggestion {
+  requestedId: string
+  suggestions: Array<{
+    id: string
+    kind: ToolDiscoveryKind
+    name: string
+    categoryId: ToolCategoryId
+    summary: string
+    score: number
+  }>
+}
+
+function normalizeMissingToolSpaceId(id: string): string {
+  const trimmed = id.trim().toLowerCase()
+  const separatorIndex = trimmed.indexOf(':')
+
+  return separatorIndex >= 0 ? trimmed.slice(separatorIndex + 1) : trimmed
+}
+
+function readRequestedToolDiscoveryKind(id: string): Nullable<ToolDiscoveryKind> {
+  const prefix = id.trim().toLowerCase().split(':', 1)[0]
+
+  return ToolDiscoveryKindValues.includes(prefix as ToolDiscoveryKind)
+    ? prefix as ToolDiscoveryKind
+    : null
+}
+
+function tokenSetForToolSpaceId(value: string): Set<string> {
+  return new Set(splitIdentifierSearchTerm(normalizeMissingToolSpaceId(value)))
+}
+
+function scoreMissingToolSpaceId(requestedId: string, card: ToolDiscoveryCard): number {
+  const requested = normalizeMissingToolSpaceId(requestedId)
+  const candidateId = normalizeMissingToolSpaceId(card.id)
+  const candidateName = card.name.toLowerCase()
+  const requestedKind = readRequestedToolDiscoveryKind(requestedId)
+  if (!requested) return 0
+  if (requested === candidateId || requested === candidateName) return 100
+  if (candidateId.includes(requested) || candidateName.includes(requested)) return 80
+
+  const requestedTokens = tokenSetForToolSpaceId(requested)
+  const candidateTokens = new Set([
+    ...tokenSetForToolSpaceId(candidateId),
+    ...tokenSetForToolSpaceId(candidateName),
+    ...tokenSetForToolSpaceId(card.categoryId),
+  ])
+  const overlap = [...requestedTokens].filter((token) => candidateTokens.has(token)).length
+  if (overlap === 0) return 0
+
+  const sameTokenSet = requestedTokens.size === candidateTokens.size && overlap === requestedTokens.size
+  let score = overlap * 10
+  if (sameTokenSet) score = 70
+  else if (overlap === requestedTokens.size) score = 60 + overlap
+
+  if (requestedKind === card.kind) score += 15
+  else if (requestedKind) score = Math.max(1, score - 15)
+
+  return score
+}
+
+function suggestMissingToolSpaceIds(
+  missingIds: readonly string[],
+  cards: readonly ToolDiscoveryCard[]
+): ToolReadMissingSuggestion[] {
+  return missingIds.map((requestedId) => ({
+    requestedId,
+    suggestions: cards
+      .map((card) => ({
+        card,
+        score: scoreMissingToolSpaceId(requestedId, card),
+      }))
+      .filter((candidate) => candidate.score > 0)
+      .sort((left, right) =>
+        right.score - left.score || left.card.id.localeCompare(right.card.id, 'en')
+      )
+      .slice(0, 5)
+      .map(({ card, score }) => ({
+        id: card.id,
+        kind: card.kind,
+        name: card.name,
+        categoryId: card.categoryId,
+        summary: card.summary,
+        score,
+      })),
+  }))
+}
+
 export function describeToolDiscoveryCards(
   ctx: ToolContext,
   input: z.output<typeof toolSpaceReadSchema>
@@ -1509,6 +1596,7 @@ export function describeToolDiscoveryCards(
     nextAction: ToolNextAction
   }> = []
   const missingIds: string[] = []
+  const cards = [...cardsById.values()]
 
   for (const id of input.ids) {
     const card = cardsById.get(id)
@@ -1557,9 +1645,11 @@ export function describeToolDiscoveryCards(
     op: 'read' as const,
     pages,
     missingIds,
+    missingSuggestions: suggestMissingToolSpaceIds(missingIds, cards)
+      .filter((entry) => !entry.suggestions.isEmpty),
     message: missingIds.isEmpty
       ? '已读取工具页详情；该路径仅保留给内部诊断或兼容调用。'
-      : '部分工具页 id 不存在；请回到 tool_map(op:"find") 重新选择。',
+      : '部分工具页 id 不存在；请查看 missingSuggestions 或回到 tool_map(op:"find") 重新选择。',
   }
 }
 

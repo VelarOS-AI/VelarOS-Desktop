@@ -3,19 +3,15 @@ import { WrenchIcon } from '@phosphor-icons/react'
 
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Label } from '@velaros/ui/primitives/display/Label'
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
-import { Text } from '@velaros/ui/primitives/display/Text'
 import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
 import { Inline } from '@velaros/ui/primitives/layout/Inline'
+import { ActionCard } from '@velaros/ui/product/layout/ActionCard'
 
 import { useSuggestionCardRejection } from '@hooks/chat/messages/useSuggestionCardRejection'
-import { StyleUtils } from '@utils/style/style.utils'
 import type { MessageKey } from '@/i18n'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/conversation/cards/ChatConfirmationCard.module.css'
-
-const cx = StyleUtils.bindCx(styles)
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
 
@@ -26,11 +22,8 @@ interface ChatConfirmationCardProps {
 }
 
 interface InstallConfirmationDetail {
-  tool: Nullable<string>
-  command: Nullable<string>
   reason: Nullable<string>
   installCommand: Nullable<string>
-  notes: string[]
 }
 
 function getMessageLines(message: Nullable<string>): string[] {
@@ -50,28 +43,20 @@ function readPrefixedLine(lines: string[], prefix: string): Nullable<string> {
   return value && !value.isBlank ? value : null
 }
 
-function parseInstallConfirmationMessage(message: Nullable<string>): Nullable<InstallConfirmationDetail> {
+function parseInstallConfirmationMessage(
+  message: Nullable<string>
+): Nullable<InstallConfirmationDetail> {
   const lines = getMessageLines(message)
   const title = lines.find((line) => !line.isBlank)
 
   if (title !== '系统工具安装申请') return null
 
   const installLabelIndex = lines.findIndex((line) => line === '安装命令：')
-  const installCommand = installLabelIndex >= 0
-    ? (toNullable(lines[installLabelIndex + 1]))
-    : null
-  const notes: string[] = []
-  for (let index = installLabelIndex >= 0 ? installLabelIndex + 2 : 1; index < lines.length; index += 1) {
-    const line = lines[index]
-    if (line && !line.isBlank) notes.push(line)
-  }
+  const installCommand = installLabelIndex >= 0 ? toNullable(lines[installLabelIndex + 1]) : null
 
   return {
-    tool: readPrefixedLine(lines, '工具：'),
-    command: readPrefixedLine(lines, '缺失命令：'),
     reason: readPrefixedLine(lines, '用途：'),
     installCommand,
-    notes,
   }
 }
 
@@ -161,108 +146,78 @@ function ChatConfirmationCardInner({
     [message, t]
   )
 
-  if (isInstallRequest && installDetail) return (
-      <div
-        className={cx("root", "installRoot")}
-        role="group"
-        aria-label={t('systemToolInstall.requestTitle')}
-      >
-        <div className={cx("icon", "installIcon")}>
-          <WrenchIcon size={18} weight="duotone" />
-        </div>
-        <div className={styles.body}>
-          <div className={styles.headerRow}>
-            <div>
-              <div className={styles.title}>{t('systemToolInstall.requestTitle')}</div>
-              <div className={styles.installSubtitle}>{t('systemToolInstall.requestSubtitle')}</div>
-            </div>
-          </div>
+  if (isInstallRequest && installDetail) {
+    const installExplanation = installDetail.reason
+    const installTitle = (
+      <div className={styles.installTitleLine}>
+        <span>{t('systemToolInstall.requestTitle')}</span>
+        {installDetail.installCommand ? (
+          <code className={styles.installCommand}>{installDetail.installCommand}</code>
+        ) : null}
+      </div>
+    )
 
-          <div className={styles.installMetaGrid}>
-            {installDetail.tool ? (
-              <div className={styles.installMetaItem}>
-                <Text>{t('systemToolInstall.tool')}</Text>
-                <strong>{installDetail.tool}</strong>
-              </div>
-            ) : null}
-            {installDetail.command ? (
-              <div className={styles.installMetaItem}>
-                <Text>{t('systemToolInstall.missingCommand')}</Text>
-                <strong>{installDetail.command}</strong>
-              </div>
-            ) : null}
-          </div>
-
-          {installDetail.reason ? (
-            <Paragraph spacing="none" className={styles.installReason}>
-              {installDetail.reason}
-            </Paragraph>
-          ) : null}
-
-          {installDetail.installCommand ? (
-            <code className={styles.installCommand}>{installDetail.installCommand}</code>
-          ) : null}
-
-          {!installDetail.notes.isEmpty ? (
-            <div className={styles.installNotes}>
-              {installDetail.notes.map((note) => (
-                <Paragraph key={note} spacing="none">
-                  {note}
-                </Paragraph>
-              ))}
-            </div>
-          ) : null}
-
-          {isRejecting ? (
-            <div className={styles.rejectPanel}>
-              <Label className={styles.rejectLabel} htmlFor="install-rejection-message">
-                {t('confirmation.optionalNote')}
-              </Label>
-              <Textarea
-                id="install-rejection-message"
-                size="sm"
-                className={styles.rejectTextarea}
-                value={rejectionMessage}
-                placeholder={t('systemToolInstall.installRejectionPlaceholder')}
-                onChange={(event) => setRejectionMessage(event.currentTarget.value)}
-                autoFocus
-              />
-              <Inline className={styles.actions} gap="sm" justify="end">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={cancelReject}
-                >
-                  {t('confirmation.back')}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className={styles.reject}
-                  onClick={() => onReject(rejectionMessage)}
-                >
-                  {t('confirmation.confirmRejection')}
-                </Button>
-              </Inline>
-            </div>
-          ) : (
-            <Inline className={styles.actions} gap="sm" justify="end">
+    return (
+      <ActionCard
+        className={styles.installRoot}
+        icon={<WrenchIcon size={18} weight="duotone" />}
+        iconClassName={styles.installIcon}
+        title={installTitle}
+        actionsClassName={styles.actions}
+        actions={
+          isRejecting ? (
+            <>
+              <Button size="sm" variant="ghost" onClick={cancelReject}>
+                {t('confirmation.back')}
+              </Button>
               <Button
                 size="sm"
                 variant="outline"
                 className={styles.reject}
-                onClick={beginReject}
+                onClick={() => onReject(rejectionMessage)}
               >
+                {t('confirmation.confirmRejection')}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button size="sm" variant="outline" className={styles.reject} onClick={beginReject}>
                 {t('common.reject')}
               </Button>
-              <Button size="sm" className={styles.approve} onClick={onApprove}>
-                {t('systemToolInstall.approveAndInstall')}
+              <Button size="sm" variant="outline" className={styles.approve} onClick={onApprove}>
+                {t('common.approve')}
               </Button>
-            </Inline>
-          )}
-        </div>
-      </div>
+            </>
+          )
+        }
+        role="group"
+        aria-label={t('systemToolInstall.requestTitle')}
+      >
+        {isRejecting ? (
+          <div className={styles.rejectPanel}>
+            <Label className={styles.rejectLabel} htmlFor="install-rejection-message">
+              {t('confirmation.optionalNote')}
+            </Label>
+            <Textarea
+              id="install-rejection-message"
+              size="sm"
+              className={styles.rejectTextarea}
+              value={rejectionMessage}
+              placeholder={t('systemToolInstall.installRejectionPlaceholder')}
+              onChange={(event) => setRejectionMessage(event.currentTarget.value)}
+              autoFocus
+            />
+          </div>
+        ) : (
+          <div className={styles.installDetailRow}>
+            {installExplanation ? (
+              <div className={styles.installExplanation}>{installExplanation}</div>
+            ) : null}
+          </div>
+        )}
+      </ActionCard>
     )
+  }
 
   return (
     <div className={styles.root} role="group" aria-label={t('status.awaitingConfirmation')}>

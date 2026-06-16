@@ -370,6 +370,7 @@ test('overlapping tool descriptions draw callable bidirectional boundaries', () 
   assert.match(systemTools.grep.description, /ws_search/)
   assert.match(workspaceInspect.ws_search.description, /\bgrep\b/)
   assert.match(systemTools.bash.description, /ws_run_command/)
+  assert.match(systemTools.bash.description, /sandbox/)
   assert.match(workspaceExecute.ws_run_command.description, /\bbash\b/)
 
   assert.doesNotMatch(

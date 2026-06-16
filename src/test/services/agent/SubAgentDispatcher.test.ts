@@ -65,6 +65,15 @@ function createStubEvents(): any {
   }
 }
 
+function createRecordingWorkerEvents(events: any[]): any {
+  return {
+    emitWorkerThread: (payload: any) => events.push(payload),
+    forWorkerExecution: () => ({
+      emitWorkerThread: (payload: any) => events.push(payload),
+    }),
+  }
+}
+
 function createParentCtx(aborted = false): any {
   const controller = new AbortController()
   if (aborted) {
@@ -793,6 +802,34 @@ test('SubAgentDispatcher async mode returns running payload immediately', async 
   assert.ok(payload.thread_id.startsWith('subagent:'))
   await new Promise((resolve) => setTimeout(resolve, 80))
   assert.equal(queryStarted, true)
+})
+
+test('SubAgentDispatcher emits pending worker status as soon as a dispatch thread is created', async () => {
+  installLogStub()
+  const { router } = createStubModelRouter()
+  const dispatcher = createDispatcher(router)
+  const workerEvents: any[] = []
+  dispatcher.bindAgentRunner({
+    query: async () => 'done',
+  } as any)
+
+  await dispatcher.dispatch({
+    input: {
+      agentName: 'Scout',
+      subagentType: 'explore',
+      prompt: 'scan src/auth',
+      description: 'Scan auth module',
+    },
+    parentCtx: createParentCtx(),
+    events: createRecordingWorkerEvents(workerEvents),
+    config: baseConfig as any,
+  })
+
+  assert.equal(workerEvents[0]?.event, 'status')
+  assert.equal(workerEvents[0]?.status, 'pending')
+  assert.equal(workerEvents[0]?.title, 'Scan auth module')
+  assert.equal(workerEvents[0]?.agentName, 'Scout')
+  assert.equal(workerEvents[0]?.subagentType, 'explore')
 })
 
 test('SubAgentDispatcher resumes an existing thread with stored history', async () => {

@@ -9,23 +9,12 @@
   box-shadow: none;
 }
 
-.installRoot {
-  @apply items-start border;
-  align-items: stretch;
-  gap: 12px;
-  padding: 16px;
+.installRoot:global(.velar-action-card) {
+  padding: 10px 12px;
   border-radius: var(--ui-radius-control);
-  background:
-    linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--card) 96%, transparent),
-      color-mix(in srgb, var(--background-panel) 96%, transparent)
-    ),
-    var(--status-green-soft);
-  border-color: color-mix(in srgb, var(--status-green) 18%, transparent);
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--card) 82%, transparent),
-    var(--shadow-xs);
+  border: 0;
+  background: var(--surface-interaction-card);
+  box-shadow: none;
 }
 
 .icon {
@@ -35,29 +24,13 @@
   color: var(--status-amber);
 }
 
-.installIcon {
-  margin-top: 1px;
-  background: var(--status-green-soft);
-  color: var(--status-green);
-}
-
 .body {
   @apply min-w-0 flex-1;
-}
-
-.headerRow {
-  @apply flex min-w-0 items-start justify-between gap-3;
 }
 
 .title {
   @apply font-semibold text-foreground;
   font-size: var(--ui-font-body);
-}
-
-.installSubtitle {
-  @apply mt-1 text-muted-foreground;
-  font-size: var(--ui-font-body-sm);
-  line-height: var(--ui-line-default);
 }
 
 .description {
@@ -66,44 +39,55 @@
   line-height: 18px;
 }
 
-.installMetaGrid {
-  @apply mt-3 grid gap-2;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+.installIcon:global(.velar-action-card-icon) {
+  align-self: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--status-blue) 10%, var(--card));
+  color: var(--status-blue);
 }
 
-.installMetaItem {
-  @apply min-w-0;
+.installTitleLine {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 8px;
 }
 
-.installMetaItem span {
-  @apply block text-muted-foreground;
-  font-size: 11px;
-  line-height: 16px;
+.installTitleLine span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.installMetaItem strong {
-  @apply mt-0.5 block overflow-hidden text-ellipsis whitespace-nowrap font-semibold text-foreground;
-  font-size: var(--ui-font-body-sm);
-  line-height: var(--ui-line-default);
-}
-
-.installReason {
-  @apply mt-3 text-foreground;
-  font-size: var(--ui-font-body-sm);
-  line-height: var(--ui-line-default);
+.installDetailRow {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
 .installCommand {
-  @apply mt-3 block whitespace-pre-wrap break-all px-3 py-2 font-mono text-foreground;
-  border-radius: 8px;
-  border: 1px solid color-mix(in srgb, var(--status-green) 14%, transparent);
-  background: color-mix(in srgb, var(--status-green) 5.5%, transparent);
+  @apply min-w-0 font-mono;
+  flex: 0 1 auto;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--foreground-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 12px;
-  line-height: 20px;
+  line-height: var(--ui-line-xs);
 }
 
-.installNotes {
-  @apply mt-3 space-y-1 text-muted-foreground;
+.installExplanation {
+  @apply min-w-0 text-muted-foreground;
+  flex: 1 1 18rem;
   font-size: var(--ui-font-body-sm);
   line-height: var(--ui-line-default);
 }
@@ -111,10 +95,6 @@
 .actions {
   @apply shrink-0;
   margin-left: auto;
-}
-
-.installRoot .actions {
-  @apply mt-3;
 }
 
 .rejectPanel {

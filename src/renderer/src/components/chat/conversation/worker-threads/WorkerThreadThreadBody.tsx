@@ -10,7 +10,7 @@ import type { MessageKey } from '@/i18n'
 
 import { WorkerThreadGuidanceInput } from './WorkerThreadGuidanceInput'
 import {
-  createWorkerThreadMessages,
+  createWorkerThreadTranscriptMessages,
   getEmptyRuntimeCostContexts,
 } from './workerThreadPresentation.pure'
 
@@ -50,9 +50,7 @@ export function WorkerThreadThreadBody({
   }, [])
 
   const threadMessages = useMemo(() => {
-    const baseMessages = !thread.messages.isEmpty
-      ? thread.messages
-      : createWorkerThreadMessages(thread, t)
+    const baseMessages = createWorkerThreadTranscriptMessages(thread, t)
 
     if (localGuidanceMessages.isEmpty) return baseMessages
 

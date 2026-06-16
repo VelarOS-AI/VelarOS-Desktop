@@ -27,6 +27,9 @@ test('worker thread panel uses disclosure cards and renders completed detail inl
   const stage = readRendererFile(
     'components/chat/conversation/worker-threads/WorkerThreadStage.tsx'
   )
+  const body = readRendererFile(
+    'components/chat/conversation/worker-threads/WorkerThreadThreadBody.tsx'
+  )
   const chrome = readRendererFile('features/chat/surfaces/ChatWorkspaceStageChrome.tsx')
   const styles = readRendererFile('styles/components/chat/ChatWindow.module.css')
   const stageStyles = readRendererFile('styles/features/chat/ChatWorkspaceStageChrome.module.css')
@@ -112,7 +115,7 @@ test('worker thread panel uses disclosure cards and renders completed detail inl
   assert.doesNotMatch(styles, /\.workerThreadSummaryCardRunning::before/su)
   assert.match(styles, /\.workerThreadSummaryCard\s*\{[^}]*border:\s*0/su)
   assert.doesNotMatch(styles, /\.workerThreadSummaryCard(?:\[[^\]]+\]|:hover)?\s*\{[^}]*border-color/su)
-  assert.match(styles, /\.workerThreadSummaryCard\s*\{[^}]*background:\s*color-mix\(in srgb, var\(--foreground\) 4%, var\(--background\)\) !important/su)
+  assert.match(styles, /\.workerThreadSummaryCard\s*\{[^}]*background:\s*color-mix\(in srgb, var\(--foreground\) 2%, var\(--background\)\) !important/su)
   assert.doesNotMatch(styles, /--worker-thread-accent/su)
   assert.doesNotMatch(styles, /--worker-thread-surface/su)
   assert.doesNotMatch(styles, /\.workerThreadSummaryCard\[data-status='completed'\]\s*\{/su)
@@ -136,6 +139,9 @@ test('worker thread panel uses disclosure cards and renders completed detail inl
   assert.doesNotMatch(stageStyles, /\.workerThreadStageHeader/su)
   assert.doesNotMatch(stageStyles, /\.workerThreadStageTitle/su)
   assert.doesNotMatch(stageStyles, /\.workerThreadStageMeta/su)
+  assert.match(body, /import \{ ChatTranscript \} from '@components\/chat\/conversation\/layout\/ChatTranscript'/u)
+  assert.match(body, /createWorkerThreadTranscriptMessages/u)
+  assert.match(body, /<ChatTranscript/u)
 
   const summaryIndex = source.indexOf("'workerThreadSummaryGrid'")
   const bodyIndex = stage.indexOf('<WorkerThreadThreadBody')

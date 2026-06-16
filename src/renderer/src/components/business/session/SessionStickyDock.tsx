@@ -2,9 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { CaretDoubleDownIcon } from '@phosphor-icons/react'
 import type { ReactElement, ReactNode } from 'react'
 
-import type { TimerLease } from '@velaros/core/utils/TimerScope'
-
-import { useTimerScope } from '@hooks/generic'
 import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
@@ -12,7 +9,6 @@ import styles from '@/styles/components/business/session/SessionStickyDock.modul
 
 const cx = StyleUtils.bindCx(styles)
 
-const PeekCollapseMs = 4200
 const EmptySpotlightItemIds: string[] = []
 
 export interface SessionStickyDockItem {
@@ -27,7 +23,7 @@ export interface SessionStickyDockProps {
   initialCollapsed?: boolean
   /** 变化时自动展开一次；用于计划更新这类临时顶层提示。 */
   autoRevealKey?: string
-  /** 自动展开的持续时间。 */
+  /** @deprecated 保留兼容；dock 有内容时不再自动收起。 */
   autoRevealDurationMs?: number
   /** 自动展开期间只展示这些条目；用户手动展开时仍展示全部。 */
   spotlightItemIds?: string[]
@@ -36,7 +32,6 @@ export interface SessionStickyDockProps {
 }
 
 export function SessionStickyDock({
-  autoRevealDurationMs = PeekCollapseMs,
   autoRevealKey,
   initialCollapsed = true,
   items,
@@ -46,8 +41,6 @@ export function SessionStickyDock({
   const { t } = useI18n()
   const [collapsed, setCollapsed] = useState(initialCollapsed)
   const [spotlightActive, setSpotlightActive] = useState(false)
-  const timers = useTimerScope('SessionStickyDock')
-  const peekTimerRef = useRef<TimerLease>(null)
   const prevLenRef = useRef(0)
   const prevAutoRevealKeyRef = useRef<string | undefined>(autoRevealKey)
   const skipMountPeekRef = useRef(true)
@@ -73,20 +66,9 @@ export function SessionStickyDock({
     if (items.length > prevLenRef.current) {
       setCollapsed(false)
       setSpotlightActive(false)
-      if (peekTimerRef.current) {
-        peekTimerRef.current.cancel()
-      }
-      peekTimerRef.current = timers.after(PeekCollapseMs, () => setCollapsed(true), {
-        label: 'sessionStickyDock.peekCollapse',
-      })
     }
     prevLenRef.current = items.length
-    return () => {
-      if (peekTimerRef.current) {
-        peekTimerRef.current.cancel()
-      }
-    }
-  }, [autoRevealKey, items.length, timers])
+  }, [autoRevealKey, items.length])
 
   useEffect(() => {
     if (!autoRevealKey) {
@@ -100,34 +82,11 @@ export function SessionStickyDock({
     prevAutoRevealKeyRef.current = autoRevealKey
     setCollapsed(false)
     setSpotlightActive(spotlightIdSet.size > 0)
-    if (peekTimerRef.current) {
-      peekTimerRef.current.cancel()
-    }
-    peekTimerRef.current = timers.after(
-      autoRevealDurationMs,
-      () => {
-        setCollapsed(true)
-        setSpotlightActive(false)
-      },
-      {
-        label: 'sessionStickyDock.autoReveal',
-      }
-    )
-
-    return () => {
-      if (peekTimerRef.current) {
-        peekTimerRef.current.cancel()
-      }
-    }
-  }, [autoRevealDurationMs, autoRevealKey, spotlightIdSet, timers])
+  }, [autoRevealKey, spotlightIdSet])
 
   if (items.length === 0) return null
 
   const handleTriggerClick = (): void => {
-    if (peekTimerRef.current) {
-      peekTimerRef.current.cancel()
-      peekTimerRef.current = null
-    }
     if (!collapsed && spotlightActive) {
       setSpotlightActive(false)
       return

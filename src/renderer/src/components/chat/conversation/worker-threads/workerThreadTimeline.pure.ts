@@ -2,6 +2,8 @@ import type { ChatMessage } from '@velaros/core/types'
 
 import type { ChatWorkerThread } from '@hooks/chat'
 
+type ToolCallBlock = Extract<ChatMessage['blocks'][number], { type: 'tool-call' }>
+
 export interface WorkerThreadTranscriptPlacement {
   beforeTranscript: ChatWorkerThread[]
   afterMessageId: Map<string, ChatWorkerThread[]>
@@ -28,6 +30,53 @@ function readThreadId(value: unknown): Nullable<string> {
   const threadId = value.trim()
 
   return threadId.isEmpty ? null : threadId
+}
+
+function truncateDispatchTitle(value: string): string {
+  return value.length > 80 ? `${value.slice(0, 77).trimEnd()}...` : value
+}
+
+function readDispatchArg(args: Record<string, unknown>, key: string): Nullable<string> {
+  return readThreadId(args[key])
+}
+
+function readDispatchMode(value: unknown): Nullable<ChatWorkerThread['mode']> {
+  return value === 'async' || value === 'sync' ? value : null
+}
+
+function createPendingWorkerThreadFromDispatchToolCall(
+  message: ChatMessage,
+  block: ToolCallBlock
+): Nullable<ChatWorkerThread> {
+  if (block.toolName !== 'dispatch_agent' || !block.isRunning) return null
+
+  const args = isRecord(block.args) ? block.args : {}
+  const prompt = readDispatchArg(args, 'prompt')
+  const description = readDispatchArg(args, 'description')
+  const title = truncateDispatchTitle(description ?? prompt ?? 'Sub-agent run')
+  const startedAt = readFiniteTimestamp(block.startedAt) ?? message.timestamp
+
+  return {
+    threadId: readDispatchArg(args, 'thread_id') ?? `dispatch:${block.toolCallId}`,
+    taskId: null,
+    nodeId: null,
+    title,
+    agentName: readDispatchArg(args, 'agent_name'),
+    roleId: null,
+    phase: null,
+    status: 'pending',
+    workspaceTarget: null,
+    dag: null,
+    subagentType: readDispatchArg(args, 'subagent_type'),
+    mode: readDispatchMode(args.mode),
+    model: readDispatchArg(args, 'model'),
+    startedAt,
+    updatedAt: startedAt,
+    output: null,
+    summary: title,
+    error: null,
+    messages: [],
+  }
 }
 
 function collectThreadIdsFromString(value: string, threadIds: Set<string>): void {
@@ -118,7 +167,7 @@ function collectThreadIdsFromValue(value: unknown, threadIds: Set<string>): void
   }
 }
 
-function getDispatchAgentThreadIds(block: Extract<ChatMessage['blocks'][number], { type: 'tool-call' }>): Set<string> {
+function getDispatchAgentThreadIds(block: ToolCallBlock): Set<string> {
   const threadIds = new Set<string>()
 
   collectThreadIdsFromValue(block.args, threadIds)
@@ -193,6 +242,23 @@ function findWorkerThreadAnchorMessageId(
   return anchorMessageId
 }
 
+function appendPendingDispatchAgentPlaceholders(
+  messages: readonly ChatMessage[],
+  afterToolCallId: Map<string, ChatWorkerThread[]>
+): void {
+  messages.forEach((message) => {
+    message.blocks.forEach((block) => {
+      if (block.type !== 'tool-call' || block.toolName !== 'dispatch_agent') return
+      if (afterToolCallId.has(block.toolCallId)) return
+
+      const pendingThread = createPendingWorkerThreadFromDispatchToolCall(message, block)
+      if (!pendingThread) return
+
+      afterToolCallId.set(block.toolCallId, [pendingThread])
+    })
+  })
+}
+
 export function groupWorkerThreadsByTranscriptAnchor(
   messages: readonly ChatMessage[],
   threads: readonly ChatWorkerThread[]
@@ -232,6 +298,8 @@ export function groupWorkerThreadsByTranscriptAnchor(
 
     afterMessageId.set(anchorMessageId, [thread])
   })
+
+  appendPendingDispatchAgentPlaceholders(messages, afterToolCallId)
 
   return { beforeTranscript, afterMessageId, afterToolCallId }
 }

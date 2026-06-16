@@ -57,3 +57,12 @@ test('session sticky dock exposes a centered flipping double-chevron trigger', (
   assert.doesNotMatch(triggerRule, /right:\s*var\(--sticky-dock-toggle-right\)/u)
   assert.match(triggerFlipOpenRule, /rotateX\(180deg\)/u)
 })
+
+test('session sticky dock does not schedule auto-collapse while items remain present', () => {
+  const source = readStickyDockSource()
+
+  assert.match(source, /items\.length === 0[\s\S]*setCollapsed\(true\)/u)
+  assert.doesNotMatch(source, /timers\.after/u)
+  assert.doesNotMatch(source, /sessionStickyDock\.peekCollapse/u)
+  assert.doesNotMatch(source, /sessionStickyDock\.autoReveal/u)
+})

@@ -146,41 +146,45 @@ function formatWorkerThreadList(
   return [label, ...items.map((item) => `- ${item}`)].join('\n')
 }
 
-export function createWorkerThreadMessages(
+function createWorkerThreadInputMessage(
   thread: ChatWorkerThread,
   t: (key: MessageKey, params?: Record<string, string | number>) => string
-): ChatMessage[] {
+): Nullable<ChatMessage> {
   const dag = thread.dag
-  const dependencyLines =
-    dag && !dag.dependencySummaries.isEmpty
-      ? dag.dependencySummaries.map((entry) => `${entry.nodeId}: ${entry.summary}`)
-      : (dag?.dependencies ?? [])
-  const coordinatorText = [
-    `${t('chat.workerThreadCoordinatorRole')}: ${thread.title}`,
-    thread.summary?.trim() ? thread.summary.trim() : null,
-    dag
-      ? [
-          formatWorkerThreadList(
-            t('chat.workerThreadInputs'),
-            dag.inputs,
-            t('chat.workerThreadNoItems')
-          ),
-          formatWorkerThreadList(
-            t('chat.workerThreadDependencies'),
-            dependencyLines,
-            t('chat.workerThreadNoItems')
-          ),
-          formatWorkerThreadList(
-            t('chat.workerThreadExpectedOutputs'),
-            dag.expectedOutputs,
-            t('chat.workerThreadNoItems')
-          ),
-        ].join('\n\n')
+  const inputText = [
+    thread.title.trim(),
+    dag && !dag.inputs.isEmpty
+      ? formatWorkerThreadList(
+          t('chat.workerThreadInputs'),
+          dag.inputs,
+          t('chat.workerThreadNoItems')
+        )
       : null,
   ]
     .filter((line): line is string => !!line)
     .join('\n\n')
 
+  if (!inputText) return null
+
+  return {
+    id: `${thread.threadId}:coordinator`,
+    role: 'user',
+    blocks: [{ type: 'text', text: inputText }],
+    timestamp: thread.startedAt,
+  }
+}
+
+function hasWorkerThreadInputMessage(
+  threadId: string,
+  messages: readonly ChatMessage[]
+): boolean {
+  return messages.some((message) => message.id === `${threadId}:coordinator`)
+}
+
+function createWorkerThreadOutputMessage(
+  thread: ChatWorkerThread,
+  t: (key: MessageKey, params?: Record<string, string | number>) => string
+): ChatMessage {
   const workerText = thread.error
     ? `${t('chat.workerThreadWorkerRole')}: ${t('chat.workerThreadFailed')}\n\n${thread.error}`
     : thread.output?.trim() ||
@@ -188,25 +192,43 @@ export function createWorkerThreadMessages(
       thread.summary?.trim() ||
       t('chat.workerThreadWaitingForOutput')
 
+  return {
+    id: `${thread.threadId}:worker`,
+    role: 'assistant',
+    blocks: [
+      {
+        type: 'text',
+        text: workerText,
+        tone: thread.error ? 'error' : 'default',
+      },
+    ],
+    timestamp: thread.updatedAt,
+  }
+}
+
+export function createWorkerThreadMessages(
+  thread: ChatWorkerThread,
+  t: (key: MessageKey, params?: Record<string, string | number>) => string
+): ChatMessage[] {
+  const inputMessage = createWorkerThreadInputMessage(thread, t)
+  const outputMessage = createWorkerThreadOutputMessage(thread, t)
+
+  return inputMessage ? [inputMessage, outputMessage] : [outputMessage]
+}
+
+export function createWorkerThreadTranscriptMessages(
+  thread: ChatWorkerThread,
+  t: (key: MessageKey, params?: Record<string, string | number>) => string
+): ChatMessage[] {
+  if (thread.messages.isEmpty) return createWorkerThreadMessages(thread, t)
+  if (hasWorkerThreadInputMessage(thread.threadId, thread.messages)) return thread.messages
+
+  const inputMessage = createWorkerThreadInputMessage(thread, t)
+  if (!inputMessage) return thread.messages
+
   return [
-    {
-      id: `${thread.threadId}:coordinator`,
-      role: 'user',
-      blocks: [{ type: 'text', text: coordinatorText }],
-      timestamp: thread.startedAt,
-    },
-    {
-      id: `${thread.threadId}:worker`,
-      role: 'assistant',
-      blocks: [
-        {
-          type: 'text',
-          text: workerText,
-          tone: thread.error ? 'error' : 'default',
-        },
-      ],
-      timestamp: thread.updatedAt,
-    },
+    inputMessage,
+    ...thread.messages,
   ]
 }
 

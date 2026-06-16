@@ -53,6 +53,29 @@ function dispatchAgentMessage(
   }
 }
 
+function runningDispatchAgentMessage(
+  id: string,
+  timestamp: number,
+  toolCallId: string,
+  args: Record<string, unknown>
+): ChatMessage {
+  return {
+    id,
+    role: 'assistant',
+    blocks: [
+      {
+        type: 'tool-call',
+        toolName: 'dispatch_agent',
+        toolCallId,
+        args,
+        isRunning: true,
+        startedAt: timestamp,
+      },
+    ],
+    timestamp,
+  }
+}
+
 function thread(threadId: string, startedAt: number): ChatWorkerThread {
   return {
     threadId,
@@ -179,4 +202,45 @@ test('worker thread dispatch fallback survives assistant message timestamp drift
   )
   assert.equal(placement.afterMessageId.has('assistant-before-dispatch'), false)
   assert.equal(placement.afterMessageId.has('assistant-summary'), false)
+})
+
+test('running dispatch_agent tool call creates a pending worker thread placeholder before worker events arrive', () => {
+  const placement = groupWorkerThreadsByTranscriptAnchor(
+    [
+      runningDispatchAgentMessage('assistant-dispatch', 100, 'dispatch-tool-1', {
+        agent_name: 'Scout',
+        subagent_type: 'explore',
+        description: 'Scan auth module',
+        prompt: 'Read src/auth and summarize login flow.',
+        mode: 'sync',
+      }),
+    ],
+    []
+  )
+  const anchoredThreads = placement.afterToolCallId.get('dispatch-tool-1') ?? []
+
+  assert.equal(anchoredThreads.length, 1)
+  assert.equal(anchoredThreads[0]?.threadId, 'dispatch:dispatch-tool-1')
+  assert.equal(anchoredThreads[0]?.title, 'Scan auth module')
+  assert.equal(anchoredThreads[0]?.agentName, 'Scout')
+  assert.equal(anchoredThreads[0]?.subagentType, 'explore')
+  assert.equal(anchoredThreads[0]?.status, 'pending')
+})
+
+test('running dispatch_agent placeholder is skipped after the real worker thread anchors', () => {
+  const placement = groupWorkerThreadsByTranscriptAnchor(
+    [
+      runningDispatchAgentMessage('assistant-dispatch', 100, 'dispatch-tool-1', {
+        description: 'Scan auth module',
+        prompt: 'Read src/auth and summarize login flow.',
+      }),
+    ],
+    [thread('subagent:thread-1', 150)]
+  )
+  const anchoredThreads = placement.afterToolCallId.get('dispatch-tool-1') ?? []
+
+  assert.deepEqual(
+    anchoredThreads.map((item) => item.threadId),
+    ['subagent:thread-1']
+  )
 })

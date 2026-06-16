@@ -51,13 +51,13 @@
 }
 
 .cardIconPlan:global(.velar-action-card-icon) {
-  background: var(--status-blue-soft);
-  color: var(--status-blue);
+  background: var(--status-green-soft);
+  color: var(--status-green);
 }
 
 .cardIconTarget:global(.velar-action-card-icon) {
-  background: var(--status-emerald-soft);
-  color: var(--status-emerald);
+  background: var(--status-red-soft);
+  color: var(--status-red);
 }
 
 .cardIconTool:global(.velar-action-card-icon) {
@@ -153,6 +153,29 @@
 
 .actions {
   gap: 8px;
+}
+
+.preflightActionButton:global(.velar-action-card-action-button) {
+  color: var(--status-green);
+  background: transparent !important;
+  border-color: transparent;
+  box-shadow: none !important;
+}
+
+.preflightActionButton:global(.velar-action-card-action-button:hover),
+.preflightActionButton:global(.velar-action-card-action-button:focus-visible) {
+  color: color-mix(in srgb, var(--status-green) 82%, var(--foreground));
+  background: transparent !important;
+  transform: none;
+}
+
+.preflightActionButtonReject:global(.velar-action-card-action-button) {
+  color: var(--status-red);
+}
+
+.preflightActionButtonReject:global(.velar-action-card-action-button:hover),
+.preflightActionButtonReject:global(.velar-action-card-action-button:focus-visible) {
+  color: color-mix(in srgb, var(--status-red) 86%, var(--foreground));
 }
 
 .actionTextButton {

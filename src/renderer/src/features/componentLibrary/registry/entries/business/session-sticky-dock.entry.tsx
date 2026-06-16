@@ -37,9 +37,8 @@ export default defineComponentLibraryEntry({
       },
       {
         name: 'SessionStickyDock.autoRevealDurationMs',
-        description: '自动展开持续时间；计划更新场景使用 2000ms。',
+        description: '兼容旧调用；dock 有内容时不再按时长自动收起。',
         type: 'number',
-        defaultValue: '4200',
       },
       {
         name: 'SessionStickyDock.spotlightItemIds',

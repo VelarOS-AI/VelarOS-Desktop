@@ -18,7 +18,7 @@ const suggestSystemToolInstall = defineVelaTool<{ command: string; reason: strin
   suitable: ['某个未安装系统命令明显是当前任务最合适的工具。'],
   forbidden: ['不要为了普通偏好或可轻松绕开的情况申请安装。'],
   protocol: ['先确认命令不可用；提交申请；用户拒绝后评估替代方案。'],
-  usage: ['传缺失命令名和具体用途 reason；仅预定义常用命令会生成自动安装建议。'],
+  usage: ['传缺失命令和 reason；仅预定义命令会生成安装建议。'],
   examples: [
     { command: 'rg', reason: '需要快速搜索代码' },
     { command: 'pv', reason: '需要监控长时间文件流进度' },
@@ -26,7 +26,7 @@ const suggestSystemToolInstall = defineVelaTool<{ command: string; reason: strin
   ],
   notes: [
     '用户同意后会执行当前系统适配的稳定安装命令，并返回安装结果。',
-    '不在预定义清单中的命令会返回 suggested: false；不要让模型猜测任意包名或安装命令。',
+    '未知命令返回 suggested:false；勿猜包名或安装命令。',
   ],
   schema: z.object({
     command: z.string().min(1).max(80).describe(
