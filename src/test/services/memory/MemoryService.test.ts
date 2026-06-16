@@ -319,6 +319,80 @@ test('createMemoryFromChatQa generates memory draft through structured model out
   ])
 })
 
+test('createMemoryFromChatQa promotes a working-agreement draft to global feedback', async () => {
+  const captured: { input?: MemoryUpsertInput } = {}
+  const memoryDomainService = {
+    searchMemories: async () => [],
+    upsertMemory: async (input: MemoryUpsertInput) => {
+      captured.input = input
+      return createMemoryRecord(input)
+    },
+  }
+  // workingAgreement + projectRelevant:false：没有提升时会被项目相关性判定直接跳过，
+  // 提升后应改写入全局 feedback。
+  const generatedJson = JSON.stringify({
+    shouldRemember: true,
+    title: '协作约定：提交前先跑测试',
+    summary: '以后提交前必须先运行测试',
+    content: '用户要求：以后每次提交前都要先跑测试，再提交。',
+    tags: ['workflow'],
+    memoryCategory: 'procedural',
+    memorySubtype: 'correction',
+    confidence: 0.9,
+    sensitivity: 'internal',
+    projectRelevant: false,
+    workingAgreement: true,
+  })
+  const model = new MockLanguageModelV3({
+    doGenerate: async () => createMockGenerateResult(generatedJson),
+    doStream: async () => {
+      throw new Error('streaming generation should not be used')
+    },
+  })
+  const service = new MemoryService(
+    memoryDomainService as any,
+    {} as any,
+    {
+      get chatConfig() {
+        return { provider: 'openai', model: 'gpt-4o-mini', apiKey: '', baseURL: '' }
+      },
+      get systemConfig() {
+        return {
+          providerRuntimeConfigs: [],
+          openRouter: { useFreeModelsForDebug: false, allowedModels: [] },
+        }
+      },
+    } as any
+  )
+
+  ;(service as any).modelResolver = {
+    resolve: async () => ({
+      provider: () => model,
+      providerId: 'openai',
+      model: 'mock-model',
+      resolutionSource: 'chat-config',
+      resolutionTrace: [],
+    }),
+  }
+
+  const result = await service.createMemoryFromChatQa({
+    sessionId: 'session-1',
+    userMessageId: 'user-1',
+    assistantMessageId: 'assistant-1',
+    question: '提交流程要注意什么？',
+    answer: '以后提交前都要先跑测试再提交。',
+    targetKind: 'project',
+    workspaceRoot: '/work/project-a',
+    trigger: 'model',
+  })
+
+  assert.ok(result.memory)
+  assert.ok(captured.input)
+  assert.equal(captured.input.kind, MemoryKinds.FEEDBACK)
+  assert.ok(captured.input.tags?.includes('feedback'))
+  assert.equal(captured.input.metadata?.['workspaceRoot'], undefined)
+})
+
 test('createMemoryFromChatQa falls back when chat QA draft generation times out', async () => {
   const captured: { input?: MemoryUpsertInput } = {}
   const memoryDomainService = {

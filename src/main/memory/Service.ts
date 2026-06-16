@@ -55,6 +55,8 @@ const ChatQaSummaryMaxQuestionChars = 8_000
 const ChatQaSummaryMaxAnswerChars = 20_000
 const ChatQaMemoryDraftTimeoutMs = 45_000
 const AiSdkMaxRetries = 0
+/** 自动记忆提升为全局 feedback 的最低置信度，避免把低置信内容写进会跨会话生效的行为记忆。 */
+const FeedbackAutoMemoryMinConfidence = 0.7
 const ApprovedCodingRecentSessionLimit = 8
 const ApprovedCodingPathLimit = 12
 const ApprovedCodingCommandLimit = 8
@@ -78,6 +80,7 @@ const ChatQaMemoryDraftOutputSchema = z
     sensitivity: z.string().optional(),
     projectRelevant: z.boolean().optional(),
     projectRelevanceReason: z.string().optional(),
+    workingAgreement: z.boolean().optional(),
     metadataPatch: z.record(z.string(), z.unknown()).optional(),
   })
   .passthrough()
@@ -95,6 +98,7 @@ interface ChatQaMemoryDraft {
   sensitivity?: MemoryTemplateSensitivity
   projectRelevant?: boolean
   projectRelevanceReason?: string
+  workingAgreement?: boolean
   metadataPatch?: JsonObject
 }
 
@@ -304,8 +308,11 @@ class MemoryService {
       }
 
     const generatedAt = Date.now()
+    // 工作约定/对“怎么协作”的纠正属于全局 feedback，与项目无关：提升前先跳过项目相关性判定，
+    // 否则这类内容会因为“与当前项目无关”被直接丢弃。
+    const routeToFeedback = this.shouldRouteChatQaToFeedback(draft, normalizedConfidence)
     const projectRelevanceSkipReason =
-      allowSkip && projectContext
+      !routeToFeedback && allowSkip && projectContext
         ? this.getProjectRelevanceSkipReason(draft, projectContext)
         : null
     if (projectRelevanceSkipReason) return {
@@ -313,7 +320,7 @@ class MemoryService {
         skipReason: projectRelevanceSkipReason,
       }
 
-    const target = await this.resolveChatQaMemoryTarget(input, generatedAt)
+    const target = await this.resolveChatQaMemoryTarget(input, generatedAt, routeToFeedback)
     const source = target.source
     const tags = this.normalizeTags([...target.tags, ...draft.tags])
     const content =
@@ -452,10 +459,27 @@ class MemoryService {
     return this.memoryDomainService.optimizeVectorStore()
   }
 
+  /** 工作约定/对“怎么协作”的纠正属于全局 feedback，自动记忆时从 project/session 提升到 feedback。 */
+  private shouldRouteChatQaToFeedback(draft: ChatQaMemoryDraft, confidence: number): boolean {
+    return draft.workingAgreement === true && confidence >= FeedbackAutoMemoryMinConfidence
+  }
+
   private async resolveChatQaMemoryTarget(
     input: MemoryCreateFromChatQaInput,
-    generatedAt: number
+    generatedAt: number,
+    routeToFeedback = false
   ): Promise<ChatQaMemoryTarget> {
+    // feedback 是全局行为记忆，不绑定工作区，直接走 session 同款的去重合并通道。
+    if (routeToFeedback) return {
+        kind: MemoryKinds.FEEDBACK,
+        source: 'agent:feedback-memory',
+        tags: ['chat', 'qa', 'feedback', 'correction'],
+        metadata: {},
+        existingMemory: null,
+        curationSource: 'chat-qa-feedback',
+        autoMerge: true,
+      }
+
     const targetKind = input.targetKind ?? MemoryKinds.SESSION
     if (targetKind === MemoryKinds.PROJECT) {
       const workspaceRoot = input.workspaceRoot?.trim() ?? ''
@@ -717,6 +741,7 @@ class MemoryService {
       projectContext
         ? '- projectRelevanceReason：一句话说明内容为什么属于或不属于当前项目。'
         : '- projectRelevanceReason：可省略。',
+      '- workingAgreement：boolean；仅当这条是关于「助手以后该怎么工作/协作」的持久指令或纠正时为 true（例如“别再总结 diff”“一律用 bun 不用 npm”“提交前先跑测试”）。这类是跨项目的全局行为约定；项目事实、一次性任务、具体代码结论一律为 false。',
       '- metadataPatch：可选对象，只放 evidence、mergeKey、expiresAt、reviewAfter 等追溯/生命周期字段，不要放大段原文。',
       '',
       projectContext
@@ -732,7 +757,7 @@ class MemoryService {
             '',
           ].join('\n')
         : '',
-      '返回格式：{"shouldRemember":true,"skipReason":"","title":"...","summary":"...","content":"...","tags":["..."],"memoryCategory":"semantic","memorySubtype":"qa_summary","confidence":0.82,"sensitivity":"internal","projectRelevant":true,"projectRelevanceReason":"...","metadataPatch":{"evidence":[{"type":"chat-message"}],"mergeKey":"..."}}',
+      '返回格式：{"shouldRemember":true,"skipReason":"","title":"...","summary":"...","content":"...","tags":["..."],"memoryCategory":"semantic","memorySubtype":"qa_summary","confidence":0.82,"sensitivity":"internal","projectRelevant":true,"projectRelevanceReason":"...","workingAgreement":false,"metadataPatch":{"evidence":[{"type":"chat-message"}],"mergeKey":"..."}}',
       '',
       '用户消息或窗口用户侧内容：',
       this.truncateText(question, ChatQaSummaryMaxQuestionChars),
@@ -792,6 +817,7 @@ class MemoryService {
       ),
       projectRelevant: isBoolean(parsed.projectRelevant) ? parsed.projectRelevant : undefined,
       projectRelevanceReason: projectRelevanceReason || undefined,
+      workingAgreement: isBoolean(parsed.workingAgreement) ? parsed.workingAgreement : undefined,
       metadataPatch,
     }
   }
