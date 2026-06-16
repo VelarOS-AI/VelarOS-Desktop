@@ -47,7 +47,7 @@ export interface UseChatPageComposerDraftQueueSubmissionReturn {
   }
   composerDraft: ReturnType<typeof useChatComposerDraftState>
   composerOptions: ReturnType<typeof useChatComposerOptions>
-  handleSend: (nextDraft?: { value?: string; files?: File[] }) => Promise<void>
+  handleSend: ReturnType<typeof useChatPageComposerDraftInteractions>['handleSend']
   isAwaitingInput: boolean
   isAwaitingInteraction: boolean
   isStreaming: boolean
@@ -156,12 +156,10 @@ export function useChatPageComposerDraftQueueSubmission({
       mergeLockedPromptFeatures(promptFeatures, lockedPromptFeatures)
   )
 
-  const setComposerGoalMode = useMemoizedFn(
-    (enabled: typeof draft.goalMode) => {
-      setSessionGoalMode(enabled)
-      composerDraft.setGoalMode(enabled)
-    }
-  )
+  const setComposerGoalMode = useMemoizedFn((enabled: typeof draft.goalMode) => {
+    setSessionGoalMode(enabled)
+    composerDraft.setGoalMode(enabled)
+  })
   const setPureChatMode = useMemoizedFn((enabled: boolean): void => {
     if (!setSessionPureChatMode) return
 
@@ -278,6 +276,7 @@ export function useChatPageComposerDraftQueueSubmission({
         promptFeatures: resolveLockedPromptFeatures(item.promptFeatures),
         goalMode: item.goalMode,
         selectedSkillIds: item.selectedSkillIds,
+        virtualPasteReferences: item.virtualPasteReferences,
         workbenchActionRunId: item.workbenchActionRunId,
         agentSurfaceId: item.agentSurfaceId,
         developerContext: item.developerContext,
@@ -337,8 +336,7 @@ export function useChatPageComposerDraftQueueSubmission({
     queuedDrafts,
     guideQueuedComposerDraft,
     isPlanModePreflightPending:
-      planModePreflight.isPlanModePreflightPending ||
-      goalModePreflight.isGoalModePreflightPending,
+      planModePreflight.isPlanModePreflightPending || goalModePreflight.isGoalModePreflightPending,
     planModePreflightCard,
     preflightDecisionMessages,
     restoreMessageToInput,

@@ -11,6 +11,7 @@ import { test } from 'bun:test'
 
 import {
   assertValidModelHistoryForProvider,
+  buildContextOSGeneratedAssistantMessage,
   createInternalFollowUpMessage,
   sanitizeHistoryForProvider,
   validateModelHistoryForProvider,
@@ -180,6 +181,22 @@ test('sanitizeHistoryForProvider downgrades internal system follow-up for provid
   assert.match(String(providerHistory.at(-1)?.content), /<sys_note/)
   assert.match(String(providerHistory.at(-1)?.content), /role="system"/)
   assert.match(String(providerHistory.at(-1)?.content), /请检查刚才的改动/)
+})
+
+test('sanitizeHistoryForProvider downgrades ContextOS generated assistant blocks before provider send', () => {
+  const generatedSummary = buildContextOSGeneratedAssistantMessage({
+    summaryText: '[自动压缩的早期上下文]\n历史摘要。',
+    evidenceText: null,
+    handlesText: null,
+  })
+  assert.ok(generatedSummary)
+  const history: ModelMessage[] = [generatedSummary]
+
+  const providerHistory = sanitizeHistoryForProvider(history, 'stream', 3)
+
+  assert.equal(history.at(-1)?.role, 'assistant')
+  assert.equal(providerHistory.at(-1)?.role, 'user')
+  assert.match(String(providerHistory.at(-1)?.content), /自动压缩的早期上下文/)
 })
 
 test('validateModelHistoryForProvider rejects orphan tool results', () => {

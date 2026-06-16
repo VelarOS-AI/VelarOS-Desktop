@@ -94,12 +94,15 @@ export function buildChatPageComposerControl({
         disabled: wiring.isAwaitingInteraction || wiring.isPlanModePreflightPending,
         onValueChange: wiring.composerDraft.setInput,
         onSelectionChange: wiring.composerDraft.setSelection,
+        virtualPasteReferences: draft.virtualPasteReferences,
+        onVirtualPasteReferencesChange: wiring.composerDraft.setVirtualPasteReferences,
         onSend: wiring.handleSend,
       },
       attachments: {
         files: draft.files,
         onFilesChange: optionalWhen(
-          capabilities.attachFiles && !(wiring.isAwaitingInput || wiring.isPlanModePreflightPending),
+          capabilities.attachFiles &&
+            !(wiring.isAwaitingInput || wiring.isPlanModePreflightPending),
           wiring.composerDraft.setFiles
         ),
       },
@@ -121,17 +124,13 @@ export function buildChatPageComposerControl({
       runProfile: {
         value: draft.runProfile,
         disabled:
-          wiring.isStreaming ||
-          wiring.isAwaitingInteraction ||
-          wiring.isPlanModePreflightPending,
+          wiring.isStreaming || wiring.isAwaitingInteraction || wiring.isPlanModePreflightPending,
         onChange: wiring.composerDraft.setRunProfile,
       },
       pureChat: optionalWhen(isPresent(wiring.composerModeControls.setPureChatMode), {
         value: wiring.composerModeControls.pureChatMode,
         disabled:
-          wiring.isStreaming ||
-          wiring.isAwaitingInteraction ||
-          wiring.isPlanModePreflightPending,
+          wiring.isStreaming || wiring.isAwaitingInteraction || wiring.isPlanModePreflightPending,
         onChange: wiring.composerModeControls.setPureChatMode!,
       }),
       orchestrator: {

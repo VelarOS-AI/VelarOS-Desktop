@@ -72,6 +72,7 @@ function createPendingWorkerThreadFromDispatchToolCall(
     model: readDispatchArg(args, 'model'),
     startedAt,
     updatedAt: startedAt,
+    input: prompt ?? description ?? null,
     output: null,
     summary: title,
     error: null,
@@ -302,4 +303,32 @@ export function groupWorkerThreadsByTranscriptAnchor(
   appendPendingDispatchAgentPlaceholders(messages, afterToolCallId)
 
   return { beforeTranscript, afterMessageId, afterToolCallId }
+}
+
+export function listWorkerThreadsFromTranscriptPlacement(
+  placement: WorkerThreadTranscriptPlacement
+): ChatWorkerThread[] {
+  const byThreadId = new Map<string, ChatWorkerThread>()
+  const appendThreads = (threads: readonly ChatWorkerThread[]): void => {
+    threads.forEach((thread) => {
+      if (!byThreadId.has(thread.threadId)) {
+        byThreadId.set(thread.threadId, thread)
+      }
+    })
+  }
+
+  appendThreads(placement.beforeTranscript)
+  placement.afterMessageId.forEach(appendThreads)
+  placement.afterToolCallId.forEach(appendThreads)
+
+  return sortWorkerThreadsByStartTime([...byThreadId.values()])
+}
+
+export function listWorkerThreadsForTranscriptStage(
+  messages: readonly ChatMessage[],
+  threads: readonly ChatWorkerThread[]
+): ChatWorkerThread[] {
+  return listWorkerThreadsFromTranscriptPlacement(
+    groupWorkerThreadsByTranscriptAnchor(messages, threads)
+  )
 }

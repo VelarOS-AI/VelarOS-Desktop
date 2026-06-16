@@ -12,6 +12,7 @@ import type {
 import type { ChatInputQueuedDraft } from '@components/chat/composer/chatInputTypes'
 import { useLatest } from '@hooks/generic'
 import { clampChatComposerInput } from '@utils/chat/chatComposerLimits'
+import type { ChatVirtualPasteReference } from '@utils/chat/chatVirtualPasteReferences'
 
 export interface QueuedComposerDraft extends ChatInputQueuedDraft {
   browserElementSelections: BrowserElementSelection[]
@@ -20,6 +21,7 @@ export interface QueuedComposerDraft extends ChatInputQueuedDraft {
   promptFeatures: ChatPromptFeatureId[]
   goalMode: boolean
   selectedSkillIds: string[]
+  virtualPasteReferences: ChatVirtualPasteReference[]
   workbenchActionRunId: Nullable<string>
   agentSurfaceId: Nullable<AgentSurfaceId>
   developerContext: Nullable<AgentDeveloperContext>
@@ -35,6 +37,7 @@ interface EnqueueQueuedComposerDraftInput {
   promptFeatures: ChatPromptFeatureId[]
   goalMode: boolean
   selectedSkillIds: readonly string[]
+  virtualPasteReferences: readonly ChatVirtualPasteReference[]
   workbenchActionRunId: Nullable<string>
   agentSurfaceId: Nullable<AgentSurfaceId>
   developerContext: Nullable<AgentDeveloperContext>
@@ -100,6 +103,7 @@ export function useQueuedComposerDrafts({
         files: [...input.files],
         browserElementSelections: [...input.browserElementSelections],
         selectedSkillIds: [...input.selectedSkillIds],
+        virtualPasteReferences: [...input.virtualPasteReferences],
         createdAt: Date.now(),
       },
     ])

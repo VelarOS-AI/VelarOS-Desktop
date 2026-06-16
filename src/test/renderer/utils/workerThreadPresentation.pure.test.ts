@@ -48,6 +48,7 @@ function thread(overrides: Partial<ChatWorkerThread>): ChatWorkerThread {
     model: null,
     startedAt: 10,
     updatedAt: 20,
+    input: null,
     output: null,
     summary: null,
     error: null,
@@ -106,7 +107,11 @@ test('failed worker summary uses the error and failed tone', () => {
 
 test('worker transcript prepends the dispatch input before streamed assistant output', () => {
   const value = thread({
-    title: 'Read the scratch file and return a concise summary.',
+    title: 'Short thread title',
+    input: [
+      'Read the scratch file and return a concise summary.',
+      'Keep the second step visible: tool_map should be inspected before answering.',
+    ].join('\n'),
     status: 'completed',
     dag: {
       nodeId: 'node-1',
@@ -135,6 +140,8 @@ test('worker transcript prepends the dispatch input before streamed assistant ou
   assert.equal(messages[0]?.role, 'user')
   assert.equal(firstBlock?.type, 'text')
   assert.match(firstBlock?.type === 'text' ? firstBlock.text : '', /Read the scratch file/u)
+  assert.match(firstBlock?.type === 'text' ? firstBlock.text : '', /tool_map/u)
+  assert.doesNotMatch(firstBlock?.type === 'text' ? firstBlock.text : '', /Short thread title/u)
   assert.match(firstBlock?.type === 'text' ? firstBlock.text : '', /scratch\/general\.txt/u)
   assert.equal(messages[1]?.role, 'assistant')
 })

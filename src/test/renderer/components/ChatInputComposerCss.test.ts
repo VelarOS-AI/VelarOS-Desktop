@@ -47,7 +47,10 @@ test('Office detail plugin rows use semantic colors for hover and Word stays blu
   const menuContentRule = readRule(styles, `.composerMenuContent[data-slot='popover-content']`)
   const detailItemRule = readRule(styles, '.composerOfficeDetailItem')
   const detailHoverRule = readRule(styles, '.composerOfficeDetailItem:hover')
-  const officeDocumentRule = readRule(styles, `.composerOfficeDetailItem[data-plugin-id='office-document']`)
+  const officeDocumentRule = readRule(
+    styles,
+    `.composerOfficeDetailItem[data-plugin-id='office-document']`
+  )
 
   assert.match(rootRule, /--chat-input-accent-blue:\s*#2563eb/u)
   assert.match(rootRule, /--chat-input-accent-blue-soft:\s*rgba\(37,\s*99,\s*235,\s*0\.12\)/u)
@@ -96,9 +99,19 @@ test('active skill chips and file chips do not force muted gray icon color', () 
   const fileChipRule = readRule(styles, '.fileChip')
   const fileChipIconRule = readRule(styles, '.fileChipIcon')
 
-  assert.match(activeSkillRule, /--status-teal-soft/u, 'active skill chips should keep teal soft bg')
-  assert.match(fileChipRule, /background:\s*color-mix\(in srgb, var\(--status-blue\) 12%, var\(--card\)\)/u)
-  assert.match(fileChipRule, /border:\s*1px solid color-mix\(in srgb, var\(--status-blue\) 28%, transparent\)/u)
+  assert.match(
+    activeSkillRule,
+    /--status-teal-soft/u,
+    'active skill chips should keep teal soft bg'
+  )
+  assert.match(
+    fileChipRule,
+    /background:\s*color-mix\(in srgb, var\(--status-blue\) 12%, var\(--card\)\)/u
+  )
+  assert.match(
+    fileChipRule,
+    /border:\s*1px solid color-mix\(in srgb, var\(--status-blue\) 28%, transparent\)/u
+  )
   assert.match(fileChipIconRule, /color:\s*var\(--status-blue\)/u)
   assert.doesNotMatch(fileChipIconRule, /text-muted-foreground/u)
 })
@@ -108,4 +121,16 @@ test('composer textarea uses bold input text', () => {
   const textareaRule = readRule(styles, '.textareaWrapper .textarea')
 
   assert.match(textareaRule, /font-weight:\s*600\b/u)
+})
+
+test('virtual paste reference cards keep stable compact sizing', () => {
+  const styles = readChatInputStyles()
+  const listRule = readRule(styles, '.virtualPasteList')
+  const cardRule = readRule(styles, '.virtualPasteCard')
+  const titleRule = readRule(styles, '.virtualPasteTitle')
+
+  assert.match(listRule, /padding-inline:\s*var\(--chat-input-content-pad-x\)/u)
+  assert.match(cardRule, /max-width:\s*26rem/u)
+  assert.match(cardRule, /border-radius:\s*var\(--ui-radius-overlay\)/u)
+  assert.match(titleRule, /overflow-wrap:\s*anywhere/u)
 })

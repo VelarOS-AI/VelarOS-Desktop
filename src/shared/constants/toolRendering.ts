@@ -23,6 +23,7 @@ const WorkspacePrepareEditToolNames = getToolNamesByRenderKind('edit-preview').f
   hasDedicatedToolRender
 )
 const PlanToolNames = getToolNamesByRenderKind('plan').filter(hasDedicatedToolRender)
+const GoalToolNames = getToolNamesByRenderKind('goal').filter(hasDedicatedToolRender)
 const SearchResultRenderToolNames = getToolNamesByRenderKind('search').filter(hasDedicatedToolRender)
 const WebReadRenderToolNames = getToolNamesByRenderKind('browse-remote').filter(hasDedicatedToolRender)
 const ArtifactRenderToolNames = getToolNamesByRenderKind('artifact').filter(hasDedicatedToolRender)
@@ -89,6 +90,7 @@ export {
   FileChangeToolNames,
   FileMoveLegacyActivityToolNames,
   GitCommitsRenderToolNames,
+  GoalToolNames,
   isCommandToolName,
   isDirectFileReadActivityToolName,
   isFileChangeToolName,

@@ -492,6 +492,7 @@ test('worker thread logs survive session disk serialization', () => {
         model: null,
         startedAt: 10,
         updatedAt: 20,
+        input: 'Scan the project and keep the full prompt.',
         output: 'done',
         summary: 'summary',
         error: null,
@@ -505,6 +506,7 @@ test('worker thread logs survive session disk serialization', () => {
   assert.equal(restored.workerThreads.length, 1)
   assert.equal(restored.workerThreads[0]?.threadId, 'thread-1')
   assert.equal(restored.workerThreads[0]?.agentName, 'Scout')
+  assert.equal(restored.workerThreads[0]?.input, 'Scan the project and keep the full prompt.')
   assert.equal(restored.workerThreads[0]?.output, 'done')
 })
 
@@ -529,6 +531,7 @@ test('all worker thread chat transcripts survive session disk serialization', ()
         model: null,
         startedAt: 10,
         updatedAt: 20,
+        input: null,
         output: 'first summary',
         summary: 'first',
         error: null,
@@ -557,6 +560,7 @@ test('all worker thread chat transcripts survive session disk serialization', ()
         model: null,
         startedAt: 30,
         updatedAt: 40,
+        input: null,
         output: 'second summary',
         summary: 'second',
         error: null,
@@ -625,6 +629,7 @@ test('session disk snapshot separates metadata from message timelines', () => {
         model: null,
         startedAt: 90,
         updatedAt: 120,
+        input: null,
         output: 'thread output',
         summary: 'thread summary',
         error: null,

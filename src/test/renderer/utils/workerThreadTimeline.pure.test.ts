@@ -12,7 +12,10 @@ import { test } from 'bun:test'
 
 import type { ChatMessage } from '@velaros/core/types'
 
-import { groupWorkerThreadsByTranscriptAnchor } from '../../../renderer/src/components/chat/conversation/worker-threads/workerThreadTimeline.pure'
+import {
+  groupWorkerThreadsByTranscriptAnchor,
+  listWorkerThreadsForTranscriptStage,
+} from '../../../renderer/src/components/chat/conversation/worker-threads/workerThreadTimeline.pure'
 import type { ChatWorkerThread } from '../../../renderer/src/hooks/chat'
 
 function message(id: string, timestamp: number): ChatMessage {
@@ -93,6 +96,7 @@ function thread(threadId: string, startedAt: number): ChatWorkerThread {
     model: null,
     startedAt,
     updatedAt: startedAt,
+    input: null,
     output: null,
     summary: null,
     error: null,
@@ -225,6 +229,7 @@ test('running dispatch_agent tool call creates a pending worker thread placehold
   assert.equal(anchoredThreads[0]?.agentName, 'Scout')
   assert.equal(anchoredThreads[0]?.subagentType, 'explore')
   assert.equal(anchoredThreads[0]?.status, 'pending')
+  assert.equal(anchoredThreads[0]?.input, 'Read src/auth and summarize login flow.')
 })
 
 test('running dispatch_agent placeholder is skipped after the real worker thread anchors', () => {
@@ -243,4 +248,20 @@ test('running dispatch_agent placeholder is skipped after the real worker thread
     anchoredThreads.map((item) => item.threadId),
     ['subagent:thread-1']
   )
+})
+
+test('transcript stage thread list includes running dispatch_agent placeholders', () => {
+  const threads = listWorkerThreadsForTranscriptStage(
+    [
+      runningDispatchAgentMessage('assistant-dispatch', 100, 'dispatch-tool-1', {
+        agent_name: 'Scout',
+        description: 'Scan auth module',
+      }),
+    ],
+    []
+  )
+
+  assert.equal(threads.length, 1)
+  assert.equal(threads[0]?.threadId, 'dispatch:dispatch-tool-1')
+  assert.equal(threads[0]?.status, 'pending')
 })

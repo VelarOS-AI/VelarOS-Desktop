@@ -151,8 +151,9 @@ function createWorkerThreadInputMessage(
   t: (key: MessageKey, params?: Record<string, string | number>) => string
 ): Nullable<ChatMessage> {
   const dag = thread.dag
+  const taskInput = thread.input?.trim() || thread.title.trim()
   const inputText = [
-    thread.title.trim(),
+    taskInput,
     dag && !dag.inputs.isEmpty
       ? formatWorkerThreadList(
           t('chat.workerThreadInputs'),

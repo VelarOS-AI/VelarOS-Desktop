@@ -60,6 +60,7 @@ function normalizeLoadedWorkerThread(value: unknown): Nullable<ChatWorkerThread>
     model: candidate.model ?? null,
     startedAt: typeof candidate.startedAt === 'number' ? candidate.startedAt : 0,
     updatedAt: typeof candidate.updatedAt === 'number' ? candidate.updatedAt : 0,
+    input: candidate.input ?? null,
     output: candidate.output ?? null,
     summary: candidate.summary ?? null,
     error: candidate.error ?? null,

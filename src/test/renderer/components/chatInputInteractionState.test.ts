@@ -46,6 +46,36 @@ test('chat input keeps normal send behavior when not submitting', () => {
   assert.equal(state.sendButtonTone, 'active')
 })
 
+test('chat input can send a draft that only contains virtual paste references', () => {
+  const state = resolveChatInputInteractionState({
+    disabled: false,
+    fileCount: 0,
+    hideSubmit: false,
+    isStreaming: false,
+    isSubmitting: false,
+    value: '',
+    virtualPasteReferenceCount: 1,
+  })
+
+  assert.equal(state.canSend, true)
+  assert.equal(state.sendButtonTone, 'active')
+
+  const primary = resolveChatInputPrimaryActionState({
+    disabled: false,
+    fileCount: 0,
+    hideSubmit: false,
+    isRunActive: false,
+    isStopAvailable: false,
+    isStopPending: false,
+    isSubmitting: false,
+    value: '',
+    virtualPasteReferenceCount: 1,
+  })
+
+  assert.equal(primary.canSend, true)
+  assert.equal(primary.disabled, false)
+})
+
 test('chat input primary action keeps sending state while a run is not stoppable yet', () => {
   const state = resolveChatInputPrimaryActionState({
     disabled: false,

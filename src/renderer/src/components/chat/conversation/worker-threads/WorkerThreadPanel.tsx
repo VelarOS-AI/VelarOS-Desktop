@@ -217,7 +217,18 @@ export function WorkerThreadPanel({
                   </div>
                 }
                 open={!threadIsActive && !collapsedCompletedThreadIds.has(thread.threadId)}
-                onOpenChange={(open) => handleWorkerThreadOpenChange(thread, open)}
+                onOpenChange={
+                  threadIsActive
+                    ? undefined
+                    : (open) => handleWorkerThreadOpenChange(thread, open)
+                }
+                onClick={
+                  threadIsActive
+                    ? () => {
+                        onOpenThread?.(thread.threadId)
+                      }
+                    : undefined
+                }
                 contentMaxHeight={variant === 'side' ? 360 : 420}
               >
                 {!threadIsActive ? (

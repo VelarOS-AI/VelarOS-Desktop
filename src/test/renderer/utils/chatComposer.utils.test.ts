@@ -84,6 +84,53 @@ test('buildComposerMessage sends regular files as paths and metadata only', asyn
   assert.doesNotMatch(text, /do not inline this content/)
 })
 
+test('buildComposerMessage sends virtual paste index summaries without pasted content', async () => {
+  const pastedContent = 'SECRET COPIED CONTENT\n'.repeat(600)
+  const virtualPasteReferences = [
+    {
+      id: 'paste-1',
+      marker: '{{paste:paste-1}}',
+      title: '索引状态确认',
+      charCount: pastedContent.length,
+      lineCount: 600,
+      createdAt: 1234,
+    },
+  ]
+
+  const submission = await buildComposerMessage('', [], 'zh-CN', virtualPasteReferences)
+  const text = submission.serialized.textBlocks.join('\n')
+
+  assert.match(text, /粘贴索引 paste-1/u)
+  assert.match(text, /索引状态确认/u)
+  assert.match(text, /13200/u)
+  assert.doesNotMatch(text, /SECRET COPIED CONTENT/u)
+})
+
+test('buildComposerMessage expands virtual paste markers into index summaries', async () => {
+  const virtualPasteReferences = [
+    {
+      id: 'paste-1',
+      marker: '{{paste:paste-1}}',
+      title: 'workspace report',
+      charCount: 12_345,
+      lineCount: 42,
+      createdAt: 1234,
+    },
+  ]
+
+  const submission = await buildComposerMessage(
+    '请根据 {{paste:paste-1}} 继续',
+    [],
+    'zh-CN',
+    virtualPasteReferences
+  )
+  const text = submission.serialized.textBlocks.join('\n')
+
+  assert.match(text, /请根据 粘贴索引 paste-1: workspace report/u)
+  assert.doesNotMatch(text, /\{\{paste:paste-1\}\}/u)
+  assert.equal(submission.displayText, text)
+})
+
 test('getChatComposerDraftLimitViolation rejects oversized images', () => {
   const file = new File([new Uint8Array(ChatComposerImageMaxBytesPerFile + 1)], 'large.png', {
     type: 'image/png',

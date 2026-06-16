@@ -734,6 +734,7 @@ class SubAgentDispatcher {
       phase: args.workerPhase,
       status: args.status,
       timestamp: Date.now(),
+      input: args.request.input.prompt,
       summary: args.summary,
       error: args.error,
       subagentType: args.typeConfig.subagentType,

@@ -25,10 +25,21 @@ function createComposerWiring(): any {
       runProfile: 'auto' as const,
       selection: null,
       selectedSkillIds: [],
+      virtualPasteReferences: [
+        {
+          id: 'paste-1',
+          marker: '{{paste:paste-1}}',
+          title: 'large paste',
+          charCount: 9000,
+          lineCount: 20,
+          createdAt: 1,
+        },
+      ],
     },
     setInput: () => undefined,
     setSelection: () => undefined,
     setFiles: () => undefined,
+    setVirtualPasteReferences: () => undefined,
     setOrchestratorMode: () => undefined,
     setPromptFeatures: () => undefined,
     setRunProfile: () => undefined,
@@ -88,6 +99,11 @@ test('default chat composer exposes goal mode but not hidden execution/session c
   assert.ok(control.input.pureChat)
   assert.equal(control.input.pureChat.value, false)
   assert.equal(typeof control.input.pureChat.onChange, 'function')
+  assert.deepEqual(
+    control.input.input.virtualPasteReferences?.map((reference) => reference.id),
+    ['paste-1']
+  )
+  assert.equal(typeof control.input.input.onVirtualPasteReferencesChange, 'function')
   assert.equal('autoMemoryEnabled' in execution, false)
   assert.equal('workspaceSandboxEnabled' in execution, false)
   assert.equal('toolSurface' in control.input, false)

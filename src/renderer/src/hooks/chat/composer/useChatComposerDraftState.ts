@@ -9,6 +9,7 @@ import type {
 
 import type { ChatInputSelectionRange } from '@components/chat/composer/chatInputTypes'
 import { clampChatComposerInput } from '@utils/chat/chatComposerLimits'
+import type { ChatVirtualPasteReference } from '@utils/chat/chatVirtualPasteReferences'
 
 interface ComposerDraftState {
   files: File[]
@@ -20,6 +21,7 @@ interface ComposerDraftState {
   goalMode: boolean
   selection: Nullable<ChatInputSelectionRange>
   selectedSkillIds: string[]
+  virtualPasteReferences: ChatVirtualPasteReference[]
 }
 
 interface ComposerQueuedDraftLike {
@@ -30,6 +32,7 @@ interface ComposerQueuedDraftLike {
   promptFeatures: ChatPromptFeatureId[]
   goalMode: boolean
   selectedSkillIds: string[]
+  virtualPasteReferences?: ChatVirtualPasteReference[]
   value: string
 }
 
@@ -59,6 +62,7 @@ export interface UseChatComposerDraftStateReturn {
   setGoalMode: (enabled: boolean) => void
   setSelection: (selection: ChatInputSelectionRange) => void
   setSelectedSkillIds: (selectedSkillIds: string[]) => void
+  setVirtualPasteReferences: (references: ChatVirtualPasteReference[]) => void
 }
 
 let composerDraftsBySessionCache: Record<string, ComposerDraftState> = {}
@@ -94,10 +98,12 @@ function normalizeBrowserElementSelections(
   return [...latestByKey.values()].slice(-BrowserElementSelectionLimit)
 }
 
-function createEmptyComposerDraftState(input: {
-  goalMode?: boolean
-  orchestratorMode?: CodingOrchestratorMode
-} = {}): ComposerDraftState {
+function createEmptyComposerDraftState(
+  input: {
+    goalMode?: boolean
+    orchestratorMode?: CodingOrchestratorMode
+  } = {}
+): ComposerDraftState {
   return {
     input: '',
     files: [],
@@ -108,6 +114,7 @@ function createEmptyComposerDraftState(input: {
     goalMode: isTrue(input.goalMode),
     selection: null,
     selectedSkillIds: [],
+    virtualPasteReferences: [],
   }
 }
 
@@ -150,6 +157,7 @@ function normalizeComposerDraftState(draft: ComposerDraftState): ComposerDraftSt
     ...draft,
     input,
     browserElementSelections: normalizeBrowserElementSelections(draft.browserElementSelections),
+    virtualPasteReferences: draft.virtualPasteReferences ?? [],
     selection: normalizeComposerDraftSelection(draft.selection, input.length),
   }
 }
@@ -164,28 +172,20 @@ export function useChatComposerDraftState({
   const [draftsBySession, setDraftsBySession] = useState<Record<string, ComposerDraftState>>(
     () => composerDraftsBySessionCache
   )
-  const draft = useMemo(
-    () => {
-      const orchestratorMode = readScopedOrchestratorMode(orchestratorScopeKey)
-      const baseDraft =
-        draftsBySession[sessionId] ??
-        createEmptyComposerDraftState({
-          goalMode: defaultGoalMode,
-          orchestratorMode,
-        })
-
-      return normalizeComposerDraftState({
-        ...baseDraft,
+  const draft = useMemo(() => {
+    const orchestratorMode = readScopedOrchestratorMode(orchestratorScopeKey)
+    const baseDraft =
+      draftsBySession[sessionId] ??
+      createEmptyComposerDraftState({
+        goalMode: defaultGoalMode,
         orchestratorMode,
       })
-    },
-    [
-      defaultGoalMode,
-      draftsBySession,
-      orchestratorScopeKey,
-      sessionId,
-    ]
-  )
+
+    return normalizeComposerDraftState({
+      ...baseDraft,
+      orchestratorMode,
+    })
+  }, [defaultGoalMode, draftsBySession, orchestratorScopeKey, sessionId])
 
   const setDraft = useCallback(
     (
@@ -260,7 +260,9 @@ export function useChatComposerDraftState({
   const removeBrowserElementSelection = useCallback(
     (id: string): void => {
       setDraft((previous) => ({
-        browserElementSelections: previous.browserElementSelections.filter((item) => item.id !== id),
+        browserElementSelections: previous.browserElementSelections.filter(
+          (item) => item.id !== id
+        ),
       }))
     },
     [setDraft]
@@ -275,6 +277,7 @@ export function useChatComposerDraftState({
         input,
         files: [],
         browserElementSelections: [],
+        virtualPasteReferences: [],
         selection: {
           start: input.length,
           end: input.length,
@@ -288,6 +291,7 @@ export function useChatComposerDraftState({
       input: '',
       files: [],
       browserElementSelections: [],
+      virtualPasteReferences: [],
       selection: null,
     })
   }, [setDraft])
@@ -315,6 +319,10 @@ export function useChatComposerDraftState({
             ...previous.browserElementSelections,
             ...(item.browserElementSelections ?? []),
           ]),
+          virtualPasteReferences: [
+            ...previous.virtualPasteReferences,
+            ...(item.virtualPasteReferences ?? []),
+          ],
           orchestratorMode: item.orchestratorMode === 'on' ? 'on' : previous.orchestratorMode,
           runProfile: item.runProfile,
           promptFeatures: uniqueValues([...previous.promptFeatures, ...item.promptFeatures]),
@@ -377,6 +385,12 @@ export function useChatComposerDraftState({
     },
     [setDraft]
   )
+  const setVirtualPasteReferences = useCallback(
+    (virtualPasteReferences: ChatVirtualPasteReference[]): void => {
+      setDraft({ virtualPasteReferences })
+    },
+    [setDraft]
+  )
   useEffect(() => {
     const enabledIds = new Set(enabledSkillIds)
     const nextSelectedSkillIds = draft.selectedSkillIds.filter((id) => enabledIds.has(id))
@@ -410,5 +424,6 @@ export function useChatComposerDraftState({
     setGoalMode,
     setSelection,
     setSelectedSkillIds,
+    setVirtualPasteReferences,
   }
 }

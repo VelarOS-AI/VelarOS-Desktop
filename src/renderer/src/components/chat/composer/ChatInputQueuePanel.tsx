@@ -119,12 +119,7 @@ export const ChatInputQueuePanel = memo(function ChatInputQueuePanel({
       queuedDraftIds.push(queuedDraft.id)
     }
     const placement = resolveDropPlacement(event)
-    const moves = resolveQueuedDraftDragMoves(
-      queuedDraftIds,
-      draggedId,
-      targetId,
-      placement
-    )
+    const moves = resolveQueuedDraftDragMoves(queuedDraftIds, draggedId, targetId, placement)
     for (const move of moves) {
       onQueuedDraftMove(move.id, move.direction)
     }
@@ -135,6 +130,9 @@ export const ChatInputQueuePanel = memo(function ChatInputQueuePanel({
     const text = item.value.trim()
 
     if (!text.isBlank) return text
+
+    const firstVirtualPasteReference = item.virtualPasteReferences?.[0]
+    if (firstVirtualPasteReference) return `${firstVirtualPasteReference.id}: ${firstVirtualPasteReference.title}`
 
     if (!item.files.isEmpty) {
       let fileSummary = ''
@@ -199,7 +197,8 @@ export const ChatInputQueuePanel = memo(function ChatInputQueuePanel({
               }}
               onDragLeave={(event) => {
                 const relatedTarget = event.relatedTarget
-                if (relatedTarget instanceof Node && event.currentTarget.contains(relatedTarget)) return
+                if (relatedTarget instanceof Node && event.currentTarget.contains(relatedTarget))
+                  return
 
                 setDragOverQueuedDraft((current) => (current?.id === item.id ? null : current))
               }}

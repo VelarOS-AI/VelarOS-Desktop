@@ -51,6 +51,7 @@ interface ChatTranscriptProps {
   inlineNoticeRuntimeSource?: LooseOptional<ChatInlineNoticeRuntimeSource>
   showToolDetails?: boolean
   hidePlanToolBlocks?: boolean
+  hideGoalToolBlocks?: boolean
   planUpdateIndexByToolCallId?: ReadonlyMap<string, number>
   latestPlanUpdateToolCallId?: LooseOptional<string>
   activeWorkspaceRoot?: LooseOptional<string>
@@ -102,6 +103,7 @@ function ChatTranscriptInner({
   inlineNoticeRuntimeSource = null,
   showToolDetails = true,
   hidePlanToolBlocks = false,
+  hideGoalToolBlocks = false,
   planUpdateIndexByToolCallId,
   latestPlanUpdateToolCallId,
   activeWorkspaceRoot,
@@ -146,6 +148,7 @@ function ChatTranscriptInner({
             inlineNoticeRuntimeSource={inlineNotice ? inlineNoticeRuntimeSource : null}
             showToolDetails={showToolDetails}
             hidePlanToolBlocks={hidePlanToolBlocks}
+            hideGoalToolBlocks={hideGoalToolBlocks}
             planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
             latestPlanUpdateToolCallId={latestPlanUpdateToolCallId}
             activeWorkspaceRoot={activeWorkspaceRoot}
@@ -188,6 +191,7 @@ function ChatTranscriptInner({
       getQuestionMessage,
       getRunMarker,
       getRuntimeCostContexts,
+      hideGoalToolBlocks,
       hidePlanToolBlocks,
       inlineNoticeRuntimeSource,
       itemClassName,

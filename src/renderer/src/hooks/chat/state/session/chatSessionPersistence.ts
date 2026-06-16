@@ -582,6 +582,7 @@ function normalizeStoredWorkerThreads(value: unknown): ChatWorkerThread[] {
       model: isString(thread.model) ? thread.model : null,
       startedAt: isNumber(thread.startedAt) ? thread.startedAt : 0,
       updatedAt: isNumber(thread.updatedAt) ? thread.updatedAt : 0,
+      input: isString(thread.input) ? thread.input : null,
       output: normalizeStoredWorkerThreadOutput(thread.output),
       summary: isString(thread.summary) ? thread.summary : null,
       error: isString(thread.error) ? thread.error : null,

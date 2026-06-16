@@ -11,6 +11,11 @@ import type {
 import type { ChatComposerSubmission } from '@hooks/chat/runtime/models/chatTypes'
 import { translateMessage } from '@/i18n'
 
+import {
+  type ChatVirtualPasteReference,
+  formatVirtualPasteReferencesForMessage,
+} from './chatVirtualPasteReferences'
+
 export function getChatMessageComposerDraftText(message: ChatMessage | undefined): string {
   if (!message || message.role !== 'user') return ''
 
@@ -132,7 +137,7 @@ function buildAttachmentMetas(files: File[]): ChatAttachmentMeta[] {
       name: file.name,
       mediaType: file.type || 'application/octet-stream',
       size: file.size,
-      lastModified: optionalWhen((Number.isFinite(file.lastModified)), file.lastModified),
+      lastModified: optionalWhen(Number.isFinite(file.lastModified), file.lastModified),
     }
     const path = getLocalFilePath(file)
     if (isPresent(path)) {
@@ -158,9 +163,14 @@ function buildSummary(input: string, attachments: ChatAttachmentMeta[]): string 
 export async function buildComposerMessage(
   input: string,
   files: File[],
-  locale: AppLocale
+  locale: AppLocale,
+  virtualPasteReferences: readonly ChatVirtualPasteReference[] = []
 ): Promise<ChatComposerSubmission> {
-  const normalizedInput = input.trim()
+  const normalizedInput = formatVirtualPasteReferencesForMessage({
+    text: input,
+    references: virtualPasteReferences,
+    locale,
+  }).trim()
   const attachments = buildAttachmentMetas(files)
   const imageAttachments = await buildSerializedImageAttachments(files, attachments)
 

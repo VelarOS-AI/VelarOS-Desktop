@@ -830,6 +830,7 @@ test('SubAgentDispatcher emits pending worker status as soon as a dispatch threa
   assert.equal(workerEvents[0]?.title, 'Scan auth module')
   assert.equal(workerEvents[0]?.agentName, 'Scout')
   assert.equal(workerEvents[0]?.subagentType, 'explore')
+  assert.equal(workerEvents[0]?.input, 'scan src/auth')
 })
 
 test('SubAgentDispatcher resumes an existing thread with stored history', async () => {

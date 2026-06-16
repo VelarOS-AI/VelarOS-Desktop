@@ -3,6 +3,7 @@ import {
   CheckCircleIcon,
   CircleIcon,
   ListChecksIcon,
+  TargetIcon,
   WarningCircleIcon,
   XCircleIcon,
 } from '@phosphor-icons/react'
@@ -15,8 +16,11 @@ import { ToolDisclosureCard } from '@velaros/ui/product/layout/ToolDisclosureCar
 import { StyleUtils } from '@utils/style/style.utils'
 import {
   arePlanToolStepsCompleted,
+  getGoalToolBlockObjective,
+  getGoalToolBlockStatus,
   getPlanToolBlockExplanation,
   getPlanToolBlockSteps,
+  isGoalToolStateToolName,
   type PlanToolStepPreview,
 } from '@utils/tool/planToolBlock.utils'
 import { getToolDisplayName, normalizeInline } from '@utils/tool/toolCallSummary.utils'
@@ -32,8 +36,19 @@ type PlanStepPreview = PlanToolStepPreview
 
 const cx = StyleUtils.bindCx(styles)
 
-function getToolTone(block: ToolCallBlock, steps: readonly PlanToolStepPreview[]): PlanToolTone {
+function getToolTone(
+  block: ToolCallBlock,
+  steps: readonly PlanToolStepPreview[],
+  isGoalBlock: boolean
+): PlanToolTone {
   if (block.error) return 'error'
+
+  if (isGoalBlock) {
+    const status = getGoalToolBlockStatus(block)
+    if (status === 'blocked') return 'error'
+    if (status === 'complete') return 'success'
+    return 'running'
+  }
 
   return arePlanToolStepsCompleted(steps) ? 'success' : 'running'
 }
@@ -122,28 +137,34 @@ function getVisiblePlanDetail(detail: Nullable<string>): Nullable<string> {
 }
 
 function getCurrentPlanStep(steps: PlanStepPreview[]): Nullable<PlanStepPreview> {
-  return (
-    toNullable(steps.find((step) => getStepTone(step.status) === 'running') ??
-    steps.find((step) => getStepTone(step.status) === 'pending'))
+  return toNullable(
+    steps.find((step) => getStepTone(step.status) === 'running') ??
+      steps.find((step) => getStepTone(step.status) === 'pending')
   )
 }
 
 function PlanToolSubtitle({
   currentStep,
   explanation,
+  objective = null,
 }: {
   currentStep: Nullable<PlanStepPreview>
   explanation: Nullable<string>
+  objective?: Nullable<string>
 }): Nullable<React.ReactElement> {
   const visibleExplanation = getVisiblePlanDetail(explanation)
 
-  if (!currentStep) return visibleExplanation ? (
-      <Paragraph spacing="none" className={styles.currentDetail} title={visibleExplanation}>
-        {visibleExplanation}
+  if (!currentStep) {
+    const detail = visibleExplanation ?? objective
+
+    return detail ? (
+      <Paragraph spacing="none" className={styles.currentDetail} title={detail}>
+        {detail}
       </Paragraph>
     ) : null
+  }
 
-  const detail = getVisibleStepObjective(currentStep) ?? visibleExplanation
+  const detail = getVisibleStepObjective(currentStep) ?? visibleExplanation ?? objective
 
   return detail ? (
     <Paragraph spacing="none" className={styles.currentDetail} title={detail}>
@@ -154,13 +175,14 @@ function PlanToolSubtitle({
 
 function getPlanInlineDetail(
   currentStep: Nullable<PlanStepPreview>,
-  explanation: Nullable<string>
+  explanation: Nullable<string>,
+  objective: Nullable<string> = null
 ): Nullable<string> {
   const visibleExplanation = getVisiblePlanDetail(explanation)
 
-  if (!currentStep) return visibleExplanation
+  if (!currentStep) return visibleExplanation ?? objective
 
-  return getVisibleStepObjective(currentStep) ?? visibleExplanation
+  return getVisibleStepObjective(currentStep) ?? visibleExplanation ?? objective
 }
 
 function PlanStepsPreview({
@@ -172,7 +194,8 @@ function PlanStepsPreview({
 }): Nullable<React.ReactElement> {
   const { t } = useI18n()
 
-  if (steps.isEmpty) return (
+  if (steps.isEmpty)
+    return (
       <Paragraph spacing="none" className={styles.empty}>
         {t('toolSummary.planNoSteps')}
       </Paragraph>
@@ -225,29 +248,44 @@ const PlanToolRender = memo(
     planUpdateIndex?: number
   }): React.ReactElement => {
     const { locale } = useI18n()
+    const isGoalBlock = isGoalToolStateToolName(block.toolName)
     const steps = getPlanToolBlockSteps(block)
     const explanation = getPlanToolBlockExplanation(block)
-    const tone = getToolTone(block, steps)
+    const objective = isGoalBlock ? getGoalToolBlockObjective(block) : null
+    const tone = getToolTone(block, steps, isGoalBlock)
     const displayName = getToolDisplayName(block.toolName, locale)
     const hasError = !!block.error
     const currentStep = hasError ? null : getCurrentPlanStep(steps)
-    const inlineDetail = hasError ? null : getPlanInlineDetail(currentStep, explanation)
+    const headerSummary = currentStep?.title ?? objective
+    const inlineDetail = hasError ? null : getPlanInlineDetail(currentStep, explanation, objective)
+    const leadingIcon = isGoalBlock ? (
+      <TargetIcon size={14} weight="regular" />
+    ) : (
+      <ListChecksIcon size={14} weight="bold" />
+    )
+    const cardLeadingIcon = isGoalBlock ? (
+      <TargetIcon size={12} className={styles.toolIcon} />
+    ) : (
+      <ListChecksIcon size={12} className={styles.toolIcon} />
+    )
+    const shouldRenderSteps = !hasError && (!isGoalBlock || !steps.isEmpty)
 
-    if (variant === 'plain') return (
+    if (variant === 'plain')
+      return (
         <section
           className={cx('plainRoot', tone, compact && 'plainRootCompact')}
           aria-label={displayName}
         >
           <div className={styles.plainHeader}>
             <span className={styles.plainIcon} aria-hidden="true">
-              <ListChecksIcon size={14} weight="bold" />
+              {leadingIcon}
             </span>
             <div className={styles.plainTitleGroup}>
               <div className={styles.plainTitleRow}>
                 <Text className={styles.plainTitle}>{displayName}</Text>
-                {currentStep ? (
-                  <Text className={styles.currentHeaderSummary} title={currentStep.title}>
-                    {currentStep.title}
+                {headerSummary ? (
+                  <Text className={styles.currentHeaderSummary} title={headerSummary}>
+                    {headerSummary}
                   </Text>
                 ) : null}
                 {inlineDetail ? (
@@ -263,7 +301,7 @@ const PlanToolRender = memo(
               ) : null}
             </div>
           </div>
-          {!hasError && (
+          {shouldRenderSteps && (
             <div className={styles.plainBody}>
               <PlanStepsPreview steps={steps} compact={compact} />
             </div>
@@ -275,29 +313,31 @@ const PlanToolRender = memo(
       <ToolDisclosureCard
         className={cx('root', tone, compact && 'compactRoot')}
         statusTone={tone}
-        defaultOpen
-        showCaret
+        defaultOpen={shouldRenderSteps}
+        showCaret={shouldRenderSteps}
         contentMaxHeight={optionalWhenLazy(compact, () => 360)}
-        leadingIcon={<ListChecksIcon size={12} className={styles.toolIcon} />}
+        leadingIcon={cardLeadingIcon}
         title={displayName}
-        meta={
-          optionalWhenLazy(currentStep, () => (
-            <Text className={styles.currentHeaderSummary} title={currentStep!.title}>
-              {currentStep!.title}
-            </Text>
-          ))
-        }
+        meta={optionalWhenLazy(headerSummary, () => (
+          <Text className={styles.currentHeaderSummary} title={headerSummary!}>
+            {headerSummary!}
+          </Text>
+        ))}
         subtitle={
           hasError ? (
             <Paragraph spacing="none" className={styles.errorText} title={block.error}>
               {block.error}
             </Paragraph>
           ) : (
-            <PlanToolSubtitle currentStep={currentStep} explanation={explanation} />
+            <PlanToolSubtitle
+              currentStep={currentStep}
+              explanation={explanation}
+              objective={objective}
+            />
           )
         }
       >
-        {!hasError && (
+        {shouldRenderSteps && (
           <div className={styles.body}>
             <PlanStepsPreview steps={steps} compact={compact} />
           </div>

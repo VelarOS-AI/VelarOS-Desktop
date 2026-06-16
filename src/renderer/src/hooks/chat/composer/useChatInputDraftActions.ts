@@ -9,6 +9,7 @@ import type {
   ChatInputManualTestPromptOption,
   ChatInputSelectionRange,
   ChatInputSendDraft,
+  ChatVirtualPasteReference,
 } from '@components/chat/composer/chatInputTypes'
 import { useLatest, useMemoizedFn } from '@hooks/generic'
 import { clampChatComposerInput } from '@utils/chat/chatComposerLimits'
@@ -26,6 +27,8 @@ export interface UseChatInputDraftActionsParams {
   onSelectionChange?: (selection: ChatInputSelectionRange) => void
   files: File[]
   filesRef: MutableRefObject<File[]>
+  virtualPasteReferences: readonly ChatVirtualPasteReference[]
+  virtualPasteReferencesRef: MutableRefObject<readonly ChatVirtualPasteReference[]>
   textareaRef: RefObject<Nullable<HTMLTextAreaElement>>
   disabled: boolean
   hideSubmit: boolean
@@ -57,6 +60,8 @@ export function useChatInputDraftActions({
   onSelectionChange,
   files,
   filesRef,
+  virtualPasteReferences,
+  virtualPasteReferencesRef,
   textareaRef,
   disabled,
   hideSubmit,
@@ -85,6 +90,7 @@ export function useChatInputDraftActions({
     const sendDraft = draft ?? {
       value: valueRef.current,
       files: filesRef.current,
+      virtualPasteReferences: [...virtualPasteReferencesRef.current],
     }
     const limitedValue = clampChatComposerInput(sendDraft.value ?? '')
     if (limitedValue.truncated) {
@@ -111,20 +117,28 @@ export function useChatInputDraftActions({
       isStreamingLatest.current ||
       hideSubmitLatest.current ||
       isSubmittingRef.current
-    ) return
+    )
+      return
 
     const nextFiles = filesRef.current
+    const nextVirtualPasteReferences = virtualPasteReferencesRef.current
 
     const limitedValue = clampChatComposerInput(nextValue)
     if (limitedValue.truncated) {
       onInputLimitExceededLatest.current?.()
     }
 
-    if (limitedValue.value.trim().isBlank && !nextFiles.length) return
+    if (
+      limitedValue.value.trim().isBlank &&
+      !nextFiles.length &&
+      nextVirtualPasteReferences.isEmpty
+    )
+      return
 
     void requestSend({
       value: limitedValue.value,
       files: nextFiles,
+      virtualPasteReferences: [...nextVirtualPasteReferences],
     })
   })
 
@@ -173,7 +187,12 @@ export function useChatInputDraftActions({
     if (isComposing.current) return
     if (!hideSubmit && e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
-      if (!disabled && !isSubmitting && (!value.isBlank || !!files.length)) void requestSend()
+      if (
+        !disabled &&
+        !isSubmitting &&
+        (!value.isBlank || !!files.length || !virtualPasteReferences.isEmpty)
+      )
+        void requestSend()
     }
   }
 
@@ -203,6 +222,7 @@ export function useChatInputDraftActions({
     isStreaming,
     isSubmitting,
     value,
+    virtualPasteReferenceCount: virtualPasteReferences.length,
   })
   const sendButtonTitle = isSubmitting ? t('chat.sendingMessage') : t('chat.sendMessage')
 

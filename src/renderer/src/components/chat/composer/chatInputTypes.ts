@@ -4,9 +4,12 @@ import type React from 'react'
 import type { PromptFeatureLabelKey } from '@velaros/core/constants/promptFeatures'
 import type { ChatPromptFeatureId, RunProfileSelectionId } from '@velaros/core/types'
 
+import type { ChatVirtualPasteReference } from '@utils/chat/chatVirtualPasteReferences'
+
 export interface ChatInputSendDraft {
   value?: string
   files?: File[]
+  virtualPasteReferences?: ChatVirtualPasteReference[]
 }
 
 export interface ChatInputRunProfileControl {
@@ -28,10 +31,7 @@ export interface ChatInputSelectionRange {
 
 // ─── Composer submenu ────────────────────────────────────────────────────────
 
-export type ComposerSubmenuId =
-  | 'quick-prompts'
-  | 'plugins'
-  | 'skills'
+export type ComposerSubmenuId = 'quick-prompts' | 'plugins' | 'skills'
 
 // ─── Prompt feature label keys ───────────────────────────────────────────────
 
@@ -63,6 +63,7 @@ export interface ChatInputQueuedDraft {
   id: string
   value: string
   files: File[]
+  virtualPasteReferences?: ChatVirtualPasteReference[]
 }
 
 export interface ChatInputSkillOption {
@@ -120,3 +121,5 @@ export interface BrowserSpeechRecognition {
 }
 
 export type BrowserSpeechRecognitionConstructor = new () => BrowserSpeechRecognition
+
+export type { ChatVirtualPasteReference }

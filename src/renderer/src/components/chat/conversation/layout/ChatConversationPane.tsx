@@ -42,7 +42,13 @@ import type {
 } from '@hooks/chat/runtime/models/chatTypes'
 import { getChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
 import { StyleUtils } from '@utils/style/style.utils'
-import { getPlanToolBlockSignature, isPlanToolBlockComplete } from '@utils/tool/planToolBlock.utils'
+import {
+  getGoalToolBlockSignature,
+  getPlanToolBlockSignature,
+  isGoalToolBlockActive,
+  isGoalToolStateToolName,
+  isPlanToolBlockComplete,
+} from '@utils/tool/planToolBlock.utils'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/ChatWindow.module.css'
@@ -162,6 +168,24 @@ function getLatestPlanToolBlock(messages: ChatMessage[]): Nullable<ToolCallBlock
       const block = message.blocks[blockIndex]
 
       if (block.type === 'tool-call' && block.toolName === 'update_plan') return block
+    }
+  }
+
+  return null
+}
+
+function getLatestGoalToolBlock(messages: ChatMessage[]): Nullable<ToolCallBlockType> {
+  for (let messageIndex = messages.length - 1; messageIndex >= 0; messageIndex -= 1) {
+    const message = messages[messageIndex]
+
+    if (message.role !== 'assistant') {
+      continue
+    }
+
+    for (let blockIndex = message.blocks.length - 1; blockIndex >= 0; blockIndex -= 1) {
+      const block = message.blocks[blockIndex]
+
+      if (block.type === 'tool-call' && isGoalToolStateToolName(block.toolName)) return block
     }
   }
 
@@ -288,9 +312,18 @@ export function ChatConversationPane({
 
     return latestPlanBlock && !isPlanToolBlockComplete(latestPlanBlock) ? latestPlanBlock : null
   }, [messages])
+  const activeDockGoalBlock = useMemo(() => {
+    const latestGoalBlock = getLatestGoalToolBlock(messages)
+
+    return latestGoalBlock && isGoalToolBlockActive(latestGoalBlock) ? latestGoalBlock : null
+  }, [messages])
   const activeDockPlanItemId = optionalWhenLazy(
     activeDockPlanBlock,
     () => `plan-update:${activeDockPlanBlock!.toolCallId}`
+  )
+  const activeDockGoalItemId = optionalWhenLazy(
+    activeDockGoalBlock,
+    () => `goal-update:${activeDockGoalBlock!.toolCallId}`
   )
   const preflightDockItemId = optionalWhenLazy(
     preflightUserActionCard,
@@ -299,9 +332,12 @@ export function ChatConversationPane({
   const activeDockPlanRevealKey = optionalWhenLazy(activeDockPlanBlock, () =>
     getPlanToolBlockSignature(activeDockPlanBlock!)
   )
-  const activeDockPlanSpotlightItemIds = useMemo(
-    () => (activeDockPlanItemId ? [activeDockPlanItemId] : []),
-    [activeDockPlanItemId]
+  const activeDockGoalRevealKey = optionalWhenLazy(activeDockGoalBlock, () =>
+    getGoalToolBlockSignature(activeDockGoalBlock!)
+  )
+  const activeDockStatusSpotlightItemIds = useMemo(
+    () => [activeDockGoalItemId, activeDockPlanItemId].filter(isPresent),
+    [activeDockGoalItemId, activeDockPlanItemId]
   )
   const inlineNoticeMessageId = isStreaming
     ? streamingAssistantMessageId
@@ -358,6 +394,18 @@ export function ChatConversationPane({
       })
     }
 
+    if (activeDockGoalBlock && activeDockGoalItemId) {
+      dockItems.push({
+        id: activeDockGoalItemId,
+        createdAt: activeDockGoalBlock.finishedAt ?? activeDockGoalBlock.startedAt,
+        content: (
+          <Suspense fallback={null}>
+            <LazyPlanToolRender block={activeDockGoalBlock} compact variant="plain" />
+          </Suspense>
+        ),
+      })
+    }
+
     if (activeDockPlanBlock && activeDockPlanItemId) {
       dockItems.push({
         id: activeDockPlanItemId,
@@ -372,6 +420,8 @@ export function ChatConversationPane({
 
     return dockItems
   }, [
+    activeDockGoalBlock,
+    activeDockGoalItemId,
     activeDockPlanBlock,
     activeDockPlanItemId,
     onDismissStickyDockItem,
@@ -487,10 +537,12 @@ export function ChatConversationPane({
             <SessionStickyDock
               variant={variant}
               items={stickyDockItems}
-              autoRevealKey={preflightDockItemId ?? activeDockPlanRevealKey}
+              autoRevealKey={
+                preflightDockItemId ?? activeDockGoalRevealKey ?? activeDockPlanRevealKey
+              }
               autoRevealDurationMs={2000}
               spotlightItemIds={
-                preflightDockItemId ? [preflightDockItemId] : activeDockPlanSpotlightItemIds
+                preflightDockItemId ? [preflightDockItemId] : activeDockStatusSpotlightItemIds
               }
             />
             <MemoryRecallGroup memories={latestRecalledMemories} variant={variant} />
@@ -511,6 +563,7 @@ export function ChatConversationPane({
               getInlineNotice={getTranscriptInlineNotice}
               inlineNoticeRuntimeSource={inlineNoticeRuntimeSource}
               showToolDetails
+              hideGoalToolBlocks={!!activeDockGoalBlock}
               hidePlanToolBlocks={!!activeDockPlanBlock}
               planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
               latestPlanUpdateToolCallId={latestPlanUpdateToolCallId}
@@ -545,6 +598,7 @@ export function ChatConversationPane({
                 inlineNotice={inlineNotice}
                 inlineNoticeRuntimeSource={inlineNoticeRuntimeSource}
                 showToolDetails
+                hideGoalToolBlocks={!!activeDockGoalBlock}
                 hidePlanToolBlocks={!!activeDockPlanBlock}
                 planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
                 latestPlanUpdateToolCallId={latestPlanUpdateToolCallId}

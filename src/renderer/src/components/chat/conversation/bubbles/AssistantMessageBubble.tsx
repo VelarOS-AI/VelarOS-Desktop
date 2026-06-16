@@ -59,11 +59,11 @@ function createPlanAwareToolActivityExclusionPredicate(
   latestPlanUpdateToolCallId?: LooseOptional<string>
 ): ToolActivitySummaryExclusionPredicate {
   return (block) => {
-    if (block.toolName === 'update_plan') return latestPlanUpdateToolCallId
-        ? block.toolCallId === latestPlanUpdateToolCallId
-        : isToolActivitySummaryExcludedToolCall(block)
+    const isExcluded = isToolActivitySummaryExcludedToolCall(block)
 
-    return isToolActivitySummaryExcludedToolCall(block)
+    if (block.toolName === 'update_plan') return latestPlanUpdateToolCallId ? block.toolCallId === latestPlanUpdateToolCallId : isExcluded
+
+    return isExcluded
   }
 }
 
@@ -88,6 +88,7 @@ export function AssistantMessageBubble({
   inlineNoticeRuntimeSource = null,
   showToolDetails = true,
   hidePlanToolBlocks = false,
+  hideGoalToolBlocks = false,
   planUpdateIndexByToolCallId,
   latestPlanUpdateToolCallId,
   activeWorkspaceRoot = null,
@@ -117,6 +118,7 @@ export function AssistantMessageBubble({
   inlineNoticeRuntimeSource?: LooseOptional<ChatInlineNoticeRuntimeSource>
   showToolDetails?: boolean
   hidePlanToolBlocks?: boolean
+  hideGoalToolBlocks?: boolean
   planUpdateIndexByToolCallId?: ReadonlyMap<string, number>
   latestPlanUpdateToolCallId?: LooseOptional<string>
   activeWorkspaceRoot?: LooseOptional<string>
@@ -197,6 +199,7 @@ export function AssistantMessageBubble({
   } = useMemo(() => {
     const visibleBlocks = getVisibleMessageBlocks(message, showToolDetails, {
       hidePlanToolBlocks,
+      hideGoalToolBlocks,
     })
     const isPlanAwareToolActivityExcluded = createPlanAwareToolActivityExclusionPredicate(
       latestPlanUpdateToolCallId
@@ -215,7 +218,7 @@ export function AssistantMessageBubble({
       streamingTextSegmentKey: getStreamingTextSegmentKey(nextRenderableSegments),
       lastTextSegmentKey: getLastTextSegmentKey(nextRenderableSegments),
     }
-  }, [hidePlanToolBlocks, latestPlanUpdateToolCallId, message, showToolDetails])
+  }, [hideGoalToolBlocks, hidePlanToolBlocks, latestPlanUpdateToolCallId, message, showToolDetails])
   const hasBrowserScreenshotGroup = useMemo(
     () => hasVisibleBrowserScreenshots(visibleBlocks),
     [visibleBlocks]

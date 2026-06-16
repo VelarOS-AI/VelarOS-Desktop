@@ -14,6 +14,7 @@ import type { ChatMessageRunMarker } from '@hooks/chat'
 import type { ChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
 import { formatMessageCostEstimate } from '@utils/chat/messageCostEstimate.utils'
 import { formatExactNumber } from '@utils/format/numberFormat.utils'
+import { isGoalToolStateToolName } from '@utils/tool/planToolBlock.utils'
 import {
   isToolActivitySummaryExcludedToolCall,
   type ToolActivitySummaryExclusionPredicate,
@@ -41,6 +42,7 @@ export interface MessageRenderSegmentOptions {
 
 export interface VisibleMessageBlockOptions {
   hidePlanToolBlocks?: boolean
+  hideGoalToolBlocks?: boolean
 }
 
 export interface GoalCompletionActivitySummary {
@@ -293,6 +295,7 @@ export function getVisibleMessageBlocks(
     }
 
     if (options.hidePlanToolBlocks && block.toolName === 'update_plan') continue
+    if (options.hideGoalToolBlocks && isGoalToolStateToolName(block.toolName)) continue
 
     if (showToolDetails && !HiddenToolCallNames.has(block.toolName)) visibleBlocks.push(block)
   }

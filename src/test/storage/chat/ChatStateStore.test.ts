@@ -179,6 +179,7 @@ function workerThreadSessionSnapshot(): ChatSessionStateSaveSnapshot {
         model: null,
         startedAt: 10,
         updatedAt: 20,
+        input: null,
         output: 'thread output',
         summary: 'thread summary',
         error: null,

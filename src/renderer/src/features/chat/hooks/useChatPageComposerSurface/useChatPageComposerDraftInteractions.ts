@@ -9,6 +9,7 @@ import type {
 
 import type { QueuedComposerDraft } from '@hooks/chat/composer/useQueuedComposerDrafts'
 import { useMemoizedFn } from '@hooks/generic'
+import type { ChatVirtualPasteReference } from '@utils/chat/chatVirtualPasteReferences'
 
 interface ComposerDraftSlice {
   input: string
@@ -19,6 +20,7 @@ interface ComposerDraftSlice {
   promptFeatures: ChatPromptFeatureId[]
   goalMode: boolean
   selectedSkillIds: readonly string[]
+  virtualPasteReferences: readonly ChatVirtualPasteReference[]
 }
 
 interface WorkbenchBridgeLike {
@@ -40,6 +42,7 @@ interface QueuedComposerDraftsLike {
     promptFeatures: ChatPromptFeatureId[]
     goalMode: boolean
     selectedSkillIds: readonly string[]
+    virtualPasteReferences: readonly ChatVirtualPasteReference[]
     workbenchActionRunId: Nullable<string>
     agentSurfaceId: Nullable<AgentSurfaceId>
     developerContext: Nullable<AgentDeveloperContext>
@@ -63,6 +66,7 @@ interface SubmitComposerDraftFn {
     promptFeatures: ChatPromptFeatureId[]
     goalMode: boolean
     selectedSkillIds: readonly string[]
+    virtualPasteReferences: readonly ChatVirtualPasteReference[]
     workbenchActionRunId: Nullable<string>
     agentSurfaceId?: LooseOptional<AgentSurfaceId>
     developerContext?: LooseOptional<AgentDeveloperContext>
@@ -99,22 +103,39 @@ export function useChatPageComposerDraftInteractions({
   onPendingPreflightDecisionSettled,
 }: UseChatPageComposerDraftInteractionsParams): {
   guideQueuedComposerDraft: (id: string) => Promise<void>
-  handleSend: (nextDraft?: { value?: string; files?: File[] }) => Promise<void>
+  handleSend: (nextDraft?: {
+    value?: string
+    files?: File[]
+    virtualPasteReferences?: ChatVirtualPasteReference[]
+  }) => Promise<void>
   returnQueuedComposerDraftToInput: (id: string) => void
 } {
   const handleSend = useMemoizedFn(
-    async (nextDraft?: { value?: string; files?: File[] }): Promise<void> => {
+    async (nextDraft?: {
+      value?: string
+      files?: File[]
+      virtualPasteReferences?: ChatVirtualPasteReference[]
+    }): Promise<void> => {
       const input = nextDraft?.value ?? draft.input
       const files = nextDraft?.files ?? draft.files
+      const virtualPasteReferences =
+        nextDraft?.virtualPasteReferences ?? draft.virtualPasteReferences
       const browserElementSelections = draft.browserElementSelections
 
-      if (input.isBlank && files.length === 0 && browserElementSelections.isEmpty) return
+      if (
+        input.isBlank &&
+        files.length === 0 &&
+        browserElementSelections.isEmpty &&
+        virtualPasteReferences.isEmpty
+      )
+        return
 
       if (canQueueComposerDraft) {
         queuedComposerDrafts.enqueueDraft({
           value: input,
           files: [...files],
           browserElementSelections,
+          virtualPasteReferences,
           orchestratorMode: canUseOrchestrator ? draft.orchestratorMode : 'off',
           runProfile: draft.runProfile,
           promptFeatures: resolvePromptFeatures(draft.promptFeatures),
@@ -140,6 +161,7 @@ export function useChatPageComposerDraftInteractions({
           input,
           files,
           browserElementSelections,
+          virtualPasteReferences,
           orchestratorMode: canUseOrchestrator ? draft.orchestratorMode : 'off',
           runProfile: draft.runProfile,
           promptFeatures: resolvePromptFeatures(draft.promptFeatures),
@@ -187,6 +209,7 @@ export function useChatPageComposerDraftInteractions({
       input: item.value,
       files: item.files,
       browserElementSelections: item.browserElementSelections,
+      virtualPasteReferences: item.virtualPasteReferences,
       isGuidance: true,
       orchestratorMode: canUseOrchestrator ? item.orchestratorMode : 'off',
       runProfile: item.runProfile,
@@ -204,6 +227,7 @@ export function useChatPageComposerDraftInteractions({
       value: item.value,
       files: item.files,
       browserElementSelections: item.browserElementSelections,
+      virtualPasteReferences: item.virtualPasteReferences,
       orchestratorMode: item.orchestratorMode,
       runProfile: item.runProfile,
       promptFeatures: resolvePromptFeatures(item.promptFeatures),

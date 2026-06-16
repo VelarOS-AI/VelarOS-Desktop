@@ -17,6 +17,7 @@ import {
   formatChatComposerLimitViolation,
   getChatComposerDraftLimitViolation,
 } from '@utils/chat/chatComposerLimits'
+import type { ChatVirtualPasteReference } from '@utils/chat/chatVirtualPasteReferences'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { translateMessage } from '@/i18n'
 
@@ -32,6 +33,7 @@ interface SubmitComposerDraftInput {
   promptFeatures: ChatPromptFeatureId[]
   goalMode: boolean
   selectedSkillIds: readonly string[]
+  virtualPasteReferences: readonly ChatVirtualPasteReference[]
   workbenchActionRunId: Nullable<string>
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>
@@ -120,10 +122,15 @@ function formatBrowserElementSelectionsForPrompt(
   ].join('\n')
 }
 
-function buildBrowserElementDisplayFallback(selections: readonly BrowserElementSelection[]): string {
+function buildBrowserElementDisplayFallback(
+  selections: readonly BrowserElementSelection[]
+): string {
   if (selections.isEmpty) return ''
 
-  return `已选择页面元素：${selections.map((selection) => selection.label).join('、').truncate(120)}`
+  return `已选择页面元素：${selections
+    .map((selection) => selection.label)
+    .join('、')
+    .truncate(120)}`
 }
 
 export function useChatComposerSubmission({
@@ -163,6 +170,7 @@ export function useChatComposerSubmission({
       promptFeatures,
       goalMode,
       selectedSkillIds,
+      virtualPasteReferences,
       workbenchActionRunId,
       agentSurfaceId,
       developerContext,
@@ -180,15 +188,23 @@ export function useChatComposerSubmission({
         return false
       }
 
-      const baseSubmission = await buildComposerMessage(input, [...files], locale)
-      const browserElementContext = formatBrowserElementSelectionsForPrompt(browserElementSelections)
+      const baseSubmission = await buildComposerMessage(
+        input,
+        [...files],
+        locale,
+        virtualPasteReferences
+      )
+      const browserElementContext =
+        formatBrowserElementSelectionsForPrompt(browserElementSelections)
       const submission = {
         ...baseSubmission,
         displayText: baseSubmission.displayText,
         summary: baseSubmission.summary.isBlank
           ? buildBrowserElementDisplayFallback(browserElementSelections)
           : baseSubmission.summary,
-        browserElementSelections: optionalWhenLazy(!browserElementSelections.isEmpty, () => [...browserElementSelections!]),
+        browserElementSelections: optionalWhenLazy(!browserElementSelections.isEmpty, () => [
+          ...browserElementSelections!,
+        ]),
         serialized: {
           ...baseSubmission.serialized,
           textBlocks: browserElementContext
@@ -208,17 +224,17 @@ export function useChatComposerSubmission({
         submission.displayText.isBlank &&
         submission.attachments.isEmpty &&
         submission.serialized.textBlocks.isEmpty
-      ) return false
+      )
+        return false
 
       const canProceed = await validateBeforeSendLatest.current()
       if (!canProceed) return false
 
-      const resolvedOptions =
-        (await resolveComposerOptionsBeforeSendLatest.current?.({
-          input,
-          promptFeatures,
-          goalMode,
-        })) ?? { promptFeatures, goalMode }
+      const resolvedOptions = (await resolveComposerOptionsBeforeSendLatest.current?.({
+        input,
+        promptFeatures,
+        goalMode,
+      })) ?? { promptFeatures, goalMode }
 
       clearPreflightNoticeLatest.current()
       await sendMessageLatest.current({

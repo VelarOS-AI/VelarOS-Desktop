@@ -8,6 +8,7 @@ export interface ChatInputInteractionStateInput {
   isStreaming: boolean
   isSubmitting: boolean
   value: string
+  virtualPasteReferenceCount?: number
 }
 
 export interface ChatInputInteractionState {
@@ -25,6 +26,7 @@ export interface ChatInputPrimaryActionStateInput {
   isStopPending: boolean
   isSubmitting: boolean
   value: string
+  virtualPasteReferenceCount?: number
 }
 
 export interface ChatInputPrimaryActionState {
@@ -40,8 +42,12 @@ export interface ChatInputPrimaryActionStopHandlerInput {
   handleStopRequest: () => void
 }
 
-function hasDraftContent(value: string, fileCount: number): boolean {
-  return !value.isBlank || fileCount > 0
+function hasDraftContent(
+  value: string,
+  fileCount: number,
+  virtualPasteReferenceCount = 0
+): boolean {
+  return !value.isBlank || fileCount > 0 || virtualPasteReferenceCount > 0
 }
 
 export function resolveChatInputInteractionState({
@@ -51,13 +57,14 @@ export function resolveChatInputInteractionState({
   isStreaming,
   isSubmitting,
   value,
+  virtualPasteReferenceCount = 0,
 }: ChatInputInteractionStateInput): ChatInputInteractionState {
   const canSend =
     !hideSubmit &&
     !disabled &&
     !isStreaming &&
     !isSubmitting &&
-    hasDraftContent(value, fileCount)
+    hasDraftContent(value, fileCount, virtualPasteReferenceCount)
 
   return {
     canSend,
@@ -75,6 +82,7 @@ export function resolveChatInputPrimaryActionState({
   isStopPending,
   isSubmitting,
   value,
+  virtualPasteReferenceCount = 0,
 }: ChatInputPrimaryActionStateInput): ChatInputPrimaryActionState {
   const showButton = !hideSubmit
   const canSend =
@@ -82,7 +90,7 @@ export function resolveChatInputPrimaryActionState({
     !disabled &&
     !isRunActive &&
     !isSubmitting &&
-    hasDraftContent(value, fileCount)
+    hasDraftContent(value, fileCount, virtualPasteReferenceCount)
 
   if (!showButton)
     return {

@@ -578,6 +578,23 @@
 
 .workerThreadNestedChat :global([data-message-role='user']) {
   font-size: 12px;
+  justify-content: flex-start;
+}
+
+.workerThreadNestedChat :global([data-message-role='user'] > div) {
+  width: 100%;
+  max-width: 100%;
+  align-items: flex-start;
+}
+
+.workerThreadNestedChat :global([data-message-role='user'] > div > div) {
+  max-width: 100%;
+}
+
+.workerThreadNestedChat :global([data-message-role='user'] p) {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .workerThreadNestedChat :global([data-message-role='assistant']) {

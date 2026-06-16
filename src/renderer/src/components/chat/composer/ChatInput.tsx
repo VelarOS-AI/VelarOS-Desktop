@@ -1,11 +1,4 @@
-import React, {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import type {
   BrowserElementSelection,
@@ -43,6 +36,10 @@ import {
   clampChatComposerInput,
   formatChatComposerLimitViolation,
 } from '@utils/chat/chatComposerLimits'
+import {
+  createVirtualPasteReference,
+  shouldVirtualizePastedText,
+} from '@utils/chat/chatVirtualPasteReferences'
 import { StyleUtils } from '@utils/style/style.utils'
 
 import { ChatInputActionRow } from './ChatInputActionRow'
@@ -62,12 +59,14 @@ import type {
   ChatInputSelectionRange,
   ChatInputSendDraft,
   ChatInputSkillOption,
+  ChatVirtualPasteReference,
 } from './chatInputTypes'
 import { formatChatInputFileSize, hasDraggedFiles } from './chatInputUtils'
 import { ComposerDropOverlay } from './ComposerDropOverlay'
 import { ComposerFilePreview } from './ComposerFilePreview'
 import { ComposerToolbarLeading } from './ComposerToolbarLeading'
 import { ComposerToolbarRight } from './ComposerToolbarRight'
+import { ComposerVirtualPastePreview } from './ComposerVirtualPastePreview'
 
 import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 
@@ -78,6 +77,8 @@ export interface ChatInputFieldControl {
   disabled?: boolean
   onValueChange: (value: string) => void
   onSelectionChange?: (selection: ChatInputSelectionRange) => void
+  virtualPasteReferences?: ChatVirtualPasteReference[]
+  onVirtualPasteReferencesChange?: (references: ChatVirtualPasteReference[]) => void
   onSend: (draft?: ChatInputSendDraft) => void | Promise<void>
 }
 
@@ -167,6 +168,7 @@ const EmptyPromptFeatures: ChatPromptFeatureId[] = []
 const EmptyAvailableSkills: ChatInputSkillOption[] = []
 const EmptySelectedSkillIds: string[] = []
 const EmptyManualTestPrompts: ChatInputManualTestPromptOption[] = []
+const EmptyVirtualPasteReferences: ChatVirtualPasteReference[] = []
 
 function clampChatInputSelection(
   selection: ChatInputSelectionRange,
@@ -191,11 +193,33 @@ function readTextareaSelection(
   )
 }
 
+function createNextVirtualPasteReferenceId(
+  references: readonly ChatVirtualPasteReference[]
+): string {
+  const usedIds = new Set(references.map((reference) => reference.id))
+  let nextIndex = references.length + 1
+
+  while (usedIds.has(`paste-${nextIndex}`)) {
+    nextIndex += 1
+  }
+
+  return `paste-${nextIndex}`
+}
+
+function readClipboardFiles(dataTransfer: DataTransfer): File[] {
+  const files: File[] = []
+  for (const item of dataTransfer.items) {
+    if (item.kind !== 'file') continue
+
+    const file = item.getAsFile()
+    if (isPresent(file)) files.push(file)
+  }
+
+  return files
+}
+
 // ── 主组件 ──────────────────────────────────────────────────────────────────
-export function ChatInput({
-  control,
-  density = 'default',
-}: ChatInputProps): React.ReactElement {
+export function ChatInput({ control, density = 'default' }: ChatInputProps): React.ReactElement {
   const {
     t,
     locale,
@@ -210,6 +234,8 @@ export function ChatInput({
     disabled = false,
     onValueChange,
     onSelectionChange,
+    virtualPasteReferences = EmptyVirtualPasteReferences,
+    onVirtualPasteReferencesChange,
     onSend,
   } = control.input
   const { files, onFilesChange } = control.attachments
@@ -240,11 +266,8 @@ export function ChatInput({
     selectedSkillIds = EmptySelectedSkillIds,
     quickPrompts = EmptyManualTestPrompts,
   } = control.features ?? {}
-  const {
-    onRemoveBrowserElementSelection,
-    onPromptFeaturesChange,
-    onSelectedSkillIdsChange,
-  } = control.features ?? {}
+  const { onRemoveBrowserElementSelection, onPromptFeaturesChange, onSelectedSkillIdsChange } =
+    control.features ?? {}
   const {
     leftActions,
     rightActions,
@@ -258,6 +281,8 @@ export function ChatInput({
   const dragDepthRef = useRef(0)
   const valueRef = useRef(value)
   const filesRef = useRef(files)
+  const virtualPasteReferencesRef =
+    useRef<readonly ChatVirtualPasteReference[]>(virtualPasteReferences)
   const onValueChangeLatest = useLatest(onValueChange)
   const timers = useTimerScope('ChatInput')
   const isCompact = density === 'compact'
@@ -345,6 +370,8 @@ export function ChatInput({
     onSelectionChange,
     files,
     filesRef,
+    virtualPasteReferences,
+    virtualPasteReferencesRef,
     textareaRef,
     disabled,
     hideSubmit,
@@ -364,6 +391,7 @@ export function ChatInput({
     isStreaming,
     isSubmitting,
     value,
+    virtualPasteReferenceCount: virtualPasteReferences.length,
   })
   const composerDisabled = interactionState.composerDisabled
 
@@ -513,7 +541,52 @@ export function ChatInput({
     isStopPending,
     isSubmitting,
     value,
+    virtualPasteReferenceCount: virtualPasteReferences.length,
   })
+
+  function appendVirtualPasteReference(pastedText: string): void {
+    if (!onVirtualPasteReferencesChange) return
+
+    const nextReference = createVirtualPasteReference({
+      id: createNextVirtualPasteReferenceId(virtualPasteReferencesRef.current),
+      text: pastedText,
+    })
+    const nextReferences = [...virtualPasteReferencesRef.current, nextReference]
+
+    virtualPasteReferencesRef.current = nextReferences
+    onVirtualPasteReferencesChange(nextReferences)
+    if (draftLimitError) setDraftLimitError(null)
+  }
+
+  function removeVirtualPasteReference(id: string): void {
+    if (!onVirtualPasteReferencesChange) return
+
+    const target = virtualPasteReferencesRef.current.find((reference) => reference.id === id)
+    const nextReferences = virtualPasteReferencesRef.current.filter(
+      (reference) => reference.id !== id
+    )
+
+    virtualPasteReferencesRef.current = nextReferences
+    onVirtualPasteReferencesChange(nextReferences)
+
+    if (target && valueRef.current.includes(target.marker)) {
+      applyTextareaValue(
+        valueRef.current.split(target.marker).join(''),
+        textareaRef.current ?? undefined
+      )
+    }
+  }
+
+  function insertVirtualPasteReferenceMarker(reference: ChatVirtualPasteReference): void {
+    insertTextAtCursor(reference.marker)
+  }
+
+  function formatVirtualPasteMeta(reference: ChatVirtualPasteReference): string {
+    return t('chat.composerVirtualPasteMeta', {
+      chars: reference.charCount,
+      lines: reference.lineCount,
+    })
+  }
 
   const handleStopRequest = useCallback((): void => {
     if (!onStop || primaryActionState.kind !== 'stop' || primaryActionState.disabled) return
@@ -584,9 +657,7 @@ export function ChatInput({
           ? styles.stopButton
           : cx(
               'sendButton',
-              primaryActionState.kind === 'sending'
-                ? 'submitting'
-                : interactionState.sendButtonTone
+              primaryActionState.kind === 'sending' ? 'submitting' : interactionState.sendButtonTone
             ),
       onSendClick: handleSendClick,
       onStop: resolveChatInputPrimaryActionStopHandler({
@@ -612,6 +683,10 @@ export function ChatInput({
     valueRef.current = value
   }, [value])
 
+  useEffect(() => {
+    virtualPasteReferencesRef.current = virtualPasteReferences
+  }, [virtualPasteReferences])
+
   useLayoutEffect(() => {
     if (!selection) return
 
@@ -622,7 +697,8 @@ export function ChatInput({
     if (
       textarea.selectionStart === nextSelection.start &&
       textarea.selectionEnd === nextSelection.end
-    ) return
+    )
+      return
 
     textarea.setSelectionRange(nextSelection.start, nextSelection.end)
   }, [selection, textareaRef, value.length])
@@ -641,34 +717,31 @@ export function ChatInput({
     }
   }, [isStopPending, isStreaming])
 
-  const previewItems = useMemo(
-    () => {
-      const items: Array<{
-        id: string
-        src: string
-        alt: string
-        title: string
-        description: string
-      }> = []
+  const previewItems = useMemo(() => {
+    const items: Array<{
+      id: string
+      src: string
+      alt: string
+      title: string
+      description: string
+    }> = []
 
-      imageSourceFiles.forEach((file, index) => {
-        const src = imagePreviewUrls[index]
+    imageSourceFiles.forEach((file, index) => {
+      const src = imagePreviewUrls[index]
 
-        if (!src) return
+      if (!src) return
 
-        items.push({
-          id: `${file.name}-${file.size}-${file.lastModified}`,
-          src,
-          alt: file.name,
-          title: file.name,
-          description: formatChatInputFileSize(file.size),
-        })
+      items.push({
+        id: `${file.name}-${file.size}-${file.lastModified}`,
+        src,
+        alt: file.name,
+        title: file.name,
+        description: formatChatInputFileSize(file.size),
       })
+    })
 
-      return items
-    },
-    [imagePreviewUrls, imageSourceFiles]
-  )
+    return items
+  }, [imagePreviewUrls, imageSourceFiles])
 
   const composerAddMenuDisabled = composerDisabled
 
@@ -801,6 +874,15 @@ export function ChatInput({
         }
         inputArea={
           <>
+            <ComposerVirtualPastePreview
+              references={virtualPasteReferences}
+              disabled={composerDisabled}
+              showInInputLabel={t('chat.composerVirtualPasteShowInInput')}
+              removeLabel={t('chat.composerVirtualPasteRemove')}
+              formatMeta={formatVirtualPasteMeta}
+              onInsertMarker={insertVirtualPasteReferenceMarker}
+              onRemove={removeVirtualPasteReference}
+            />
             <Textarea
               ref={textareaRef}
               variant="bare"
@@ -816,25 +898,30 @@ export function ChatInput({
                 const pastedText = event.clipboardData.getData('text/plain')
                 const selectionStart = event.currentTarget.selectionStart ?? value.length
                 const selectionEnd = event.currentTarget.selectionEnd ?? value.length
+                const nextRawValue = `${value.slice(0, selectionStart)}${pastedText}${value.slice(selectionEnd)}`
+                const shouldVirtualizePaste =
+                  !!onVirtualPasteReferencesChange &&
+                  shouldVirtualizePastedText({
+                    pastedText,
+                    nextInputLength: nextRawValue.length,
+                    maxInputChars: ChatComposerInputMaxChars,
+                  })
+                const pastedFiles = canAcceptFiles ? readClipboardFiles(event.clipboardData) : []
+
+                if (shouldVirtualizePaste) {
+                  event.preventDefault()
+                  if (!pastedFiles.isEmpty) appendFiles(pastedFiles)
+                  appendVirtualPasteReference(pastedText)
+                  return
+                }
+
                 const wouldExceedInputLimit =
-                  !!pastedText &&
-                  `${value.slice(0, selectionStart)}${pastedText}${value.slice(selectionEnd)}`
-                    .length > ChatComposerInputMaxChars
+                  !!pastedText && nextRawValue.length > ChatComposerInputMaxChars
 
                 if (wouldExceedInputLimit) {
                   event.preventDefault()
                   insertTextAtCursor(pastedText)
                   return
-                }
-
-                if (!canAcceptFiles) return
-
-                const pastedFiles: File[] = []
-                for (const item of event.clipboardData.items) {
-                  if (item.kind !== 'file') continue
-
-                  const file = item.getAsFile()
-                  if (isPresent(file)) pastedFiles.push(file)
                 }
 
                 if (pastedFiles.isEmpty) return

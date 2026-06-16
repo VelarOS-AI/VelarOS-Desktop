@@ -24,6 +24,7 @@ import type { ChatMessage, WorkspaceRootEntry } from '@velaros/core/types'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
+import { listWorkerThreadsForTranscriptStage } from '@components/chat/conversation/worker-threads/workerThreadTimeline.pure'
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import type { ChatWorkerThread } from '@hooks/chat'
 import { resolveChatWorkspaceStageActivePath } from '@/features/chat/surfaces/chatWorkspaceStageActivePath'
@@ -170,16 +171,20 @@ export function ChatWorkspaceStageChrome({
   const isWorkspaceStageFilePanelInlineRef = useRef(isWorkspaceStageFilePanelInline)
   const hasProjectStage = !!workspaceRootPath
   const hasSystemFileStage = isSystemWorkspaceActive
+  const stageWorkerThreads = useMemo(
+    () => listWorkerThreadsForTranscriptStage(messages, workerThreads),
+    [messages, workerThreads]
+  )
   const visibleWorkerThreads = useMemo(
     () =>
-      workerThreads.filter(
+      stageWorkerThreads.filter(
         (thread) =>
           thread.threadId === selectedWorkerThreadId || !closedWorkerThreadIds.has(thread.threadId)
       ),
-    [closedWorkerThreadIds, selectedWorkerThreadId, workerThreads]
+    [closedWorkerThreadIds, selectedWorkerThreadId, stageWorkerThreads]
   )
   const selectedWorkerThread = selectedWorkerThreadId
-    ? (workerThreads.find((thread) => thread.threadId === selectedWorkerThreadId) ?? null)
+    ? (stageWorkerThreads.find((thread) => thread.threadId === selectedWorkerThreadId) ?? null)
     : null
   const hasWorkerThreadStage = !!selectedWorkerThread
   const isWorkerThreadPaneActive = !!selectedWorkerThread
@@ -240,6 +245,13 @@ export function ChatWorkspaceStageChrome({
     if (!selectedWorkerThreadId) return
 
     if (!selectedWorkerThread) {
+      const replacementThread =
+        selectedWorkerThreadId.startsWith('dispatch:') ? (visibleWorkerThreads[0] ?? null) : null
+      if (replacementThread) {
+        onSelectedWorkerThreadIdChange?.(replacementThread.threadId)
+        return
+      }
+
       onSelectedWorkerThreadIdChange?.(null)
       return
     }
@@ -253,7 +265,12 @@ export function ChatWorkspaceStageChrome({
     })
     setIsWorkspaceStageOpen(true)
     setIsWorkspaceStageExpanded(false)
-  }, [onSelectedWorkerThreadIdChange, selectedWorkerThread, selectedWorkerThreadId])
+  }, [
+    onSelectedWorkerThreadIdChange,
+    selectedWorkerThread,
+    selectedWorkerThreadId,
+    visibleWorkerThreads,
+  ])
 
   useEffect(() => {
     chatRailWidthRef.current = chatRailWidth

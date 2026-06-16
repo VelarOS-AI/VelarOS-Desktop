@@ -38,6 +38,7 @@ test('worker thread deltas append output and final output replaces it', () => {
       latestSummary: '理解代码',
     },
     timestamp: 10,
+    input: 'Full dispatch prompt that should stay visible in the nested transcript.',
   })
   const second = applyWorkerThreadEventToSession(first, {
     kind: 'worker-thread',
@@ -66,6 +67,10 @@ test('worker thread deltas append output and final output replaces it', () => {
 
   assert.equal(final.workerThreads.length, 1)
   assert.equal(final.workerThreads[0]?.agentName, 'Scout')
+  assert.equal(
+    final.workerThreads[0]?.input,
+    'Full dispatch prompt that should stay visible in the nested transcript.'
+  )
   assert.equal(final.workerThreads[0]?.output, 'hello final')
   assert.equal(final.workerThreads[0]?.dag?.nodeId, 'discover')
   assert.deepEqual(final.workerThreads[0]?.dag?.expectedOutputs, ['相关文件摘要'])

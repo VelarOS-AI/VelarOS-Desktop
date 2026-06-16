@@ -164,6 +164,36 @@ test('message render segments fold superseded plan updates and leave the latest 
   )
 })
 
+test('visible message blocks can hide active goal state tools while docked', () => {
+  const message: ChatMessage = {
+    id: 'assistant-goal',
+    role: 'assistant',
+    blocks: [
+      createToolBlock('create_goal', 'goal-1', {
+        result: {
+          status: 'active',
+          goal: { objective: '完成目标模式顶部卡片', status: 'active' },
+        },
+      }),
+      createToolBlock('read_file', 'read-1'),
+    ],
+    timestamp: 1,
+  }
+
+  assert.deepEqual(
+    getVisibleMessageBlocks(message, true, { hideGoalToolBlocks: true })
+      .filter((block) => block.type === 'tool-call')
+      .map((block) => block.toolName),
+    ['read_file']
+  )
+  assert.deepEqual(
+    getVisibleMessageBlocks(message, true)
+      .filter((block) => block.type === 'tool-call')
+      .map((block) => block.toolName),
+    ['create_goal', 'read_file']
+  )
+})
+
 test('thinking segments auto-collapse once visible text has started', () => {
   const blocks: ContentBlock[] = [
     {
@@ -291,7 +321,10 @@ test('processed activity disclosure label uses response duration when available'
   assert.equal(getProcessedActivityDisclosureLabel(blocks, 'zh-CN'), '已处理')
   assert.equal(getProcessedActivityDisclosureLabel([], 'zh-CN'), '已处理')
   assert.equal(
-    getProcessedActivityDisclosureLabel([createToolBlock('read_file', 'read-1', { isRunning: true })], 'zh-CN'),
+    getProcessedActivityDisclosureLabel(
+      [createToolBlock('read_file', 'read-1', { isRunning: true })],
+      'zh-CN'
+    ),
     '已处理'
   )
 })
@@ -541,10 +574,7 @@ test('processed activity boundary folds all prior content before the final summa
 test('assistant segments gate processed activity boundary behind the completed run signal', () => {
   const source = readFileSync(AssistantMessageSegmentsSourcePath, 'utf8')
 
-  assert.match(
-    source,
-    /shouldUseProcessedActivitySummaryBoundary\(\{\s*isStreaming,\s*runMarker,/u
-  )
+  assert.match(source, /shouldUseProcessedActivitySummaryBoundary\(\{\s*isStreaming,\s*runMarker,/u)
   assert.doesNotMatch(source, /hasFinalSummaryText:\s*hasStableFinalSummaryText/u)
 })
 

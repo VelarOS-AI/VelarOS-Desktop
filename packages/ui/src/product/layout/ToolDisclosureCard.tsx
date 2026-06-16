@@ -18,6 +18,7 @@ interface ToolDisclosureCardProps extends Pick<
   | 'lazyRootMargin'
   | 'showCaret'
   | 'disabled'
+  | 'onClick'
 > {
   statusTone?: ToolDisclosureTone
   statusIcon?: React.ReactNode
@@ -45,6 +46,7 @@ export const ToolDisclosureCard = memo(
     lazyRootMargin,
     showCaret,
     disabled,
+    onClick,
   }: ToolDisclosureCardProps): React.ReactElement => (
       <Disclosure
         className={cn('velar-tool-disclosure-card', className)}
@@ -58,6 +60,7 @@ export const ToolDisclosureCard = memo(
         showDot={false}
         showCaret={showCaret}
         disabled={disabled}
+        onClick={onClick}
         title={
           <div className={'velar-tool-disclosure-card-header-layout'}>
             <div className={'velar-tool-disclosure-card-header-main'}>

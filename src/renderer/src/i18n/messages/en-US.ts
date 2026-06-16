@@ -970,6 +970,9 @@ export const enUSMessages = {
     composerImagesTooLarge: 'Attached images are {size} total. The limit is {max}.',
     composerRequestTooLong:
       'This message would add {count} characters to the model request. The limit is {max}.',
+    composerVirtualPasteMeta: '{chars} chars / {lines} lines',
+    composerVirtualPasteShowInInput: 'Show in input',
+    composerVirtualPasteRemove: 'Remove paste index',
     composerQueueNext: 'Up next',
     composerQueueQueued: 'Queued',
     composerQueueDispatching: 'Sending',

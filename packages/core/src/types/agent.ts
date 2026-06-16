@@ -331,6 +331,7 @@ export interface StreamWorkerThreadPayload {
   workspaceTarget?: LooseOptional<WorkspaceTaskTarget>
   dag?: LooseOptional<PlanTaskDagContract>
   timestamp: number
+  input?: LooseOptional<string>
   text?: LooseOptional<string>
   summary?: LooseOptional<string>
   error?: LooseOptional<string>

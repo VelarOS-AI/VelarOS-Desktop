@@ -223,6 +223,7 @@ export interface ChatWorkerThread {
   model: Nullable<string>
   startedAt: number
   updatedAt: number
+  input: Nullable<string>
   output: Nullable<string>
   summary: Nullable<string>
   error: Nullable<string>

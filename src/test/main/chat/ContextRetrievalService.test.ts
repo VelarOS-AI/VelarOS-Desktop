@@ -439,6 +439,33 @@ test('ContextRetrievalReferences ignores depth-limited placeholders without pars
   }
 })
 
+test('ContextRetrievalReferences ignores depth-limited string placeholders on both reference paths', () => {
+  const debugCalls: unknown[][] = []
+  const originalLog = globalThis.Log
+
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: (...args: unknown[]) => debugCalls.push(args),
+      info: () => undefined,
+      warn: () => undefined,
+      error: () => undefined,
+    }),
+  })
+
+  try {
+    const placeholder = '[Depth limit reached while serializing display result]'
+
+    assert.deepEqual(contextRetrievalReferences.collectReferencedLogPaths(placeholder, placeholder), [])
+    assert.deepEqual(
+      contextRetrievalReferences.collectReferencedArtifactPaths(placeholder, placeholder),
+      []
+    )
+    assert.equal(debugCalls.length, 0)
+  } finally {
+    Reflect.set(globalThis, 'Log', originalLog)
+  }
+})
+
 test('ContextRetrievalReferences rejects artifact paths that escape through parent segments', () => {
   const escapingArtifactPath = `${join(
     tmpdir(),
