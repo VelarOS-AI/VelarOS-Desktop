@@ -143,7 +143,7 @@ test('composer plugin submenu keeps the legacy three-column plugin layout', () =
   assert.match(source, /<BusinessCascadingSubmenuSection[\s\S]*placementLevel=\{2\}/u)
   assert.match(source, /className=\{cn\(styles\.composerOfficeDetailMenu, menu\.classes\.nestedSubmenuPanel\)\}/u)
   assert.match(source, /hideHeader/u)
-  assert.match(source, /submenuWidth="10rem"/u)
+  assert.match(source, /submenuWidth="var\(--chat-input-menu-office-detail-width\)"/u)
   assert.match(source, /onPointerEnter=\{\(\) => setActivePluginDetailId\('office'\)\}/u)
   assert.match(source, /data-plugin-detail-menu="true"/u)
   assert.doesNotMatch(source, /<div\s+className=\{styles\.composerOfficeDetailMenu\}/u)

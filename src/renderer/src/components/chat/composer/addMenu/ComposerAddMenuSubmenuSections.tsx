@@ -150,7 +150,7 @@ export function ComposerAddMenuSubmenuSections({
               hideHeader
               onPointerEnter={() => setActivePluginDetailId('office')}
               placementLevel={2}
-              submenuWidth="10rem"
+              submenuWidth="var(--chat-input-menu-office-detail-width)"
             >
               {officeDetailOptions.map((option) => {
                 const selected = isPluginOptionSelected(option)

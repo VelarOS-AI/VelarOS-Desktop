@@ -62,6 +62,15 @@ test('Office detail plugin rows use semantic colors for hover and Word stays blu
   assert.match(officeDocumentRule, /--composer-plugin-bg:\s*var\(--chat-input-accent-blue-soft\)/u)
 })
 
+test('composer add plugin menus use compact panel widths', () => {
+  const styles = readChatInputStyles()
+  const menuContentRule = readRule(styles, `.composerMenuContent[data-slot='popover-content']`)
+
+  assert.match(menuContentRule, /--chat-input-menu-primary-width:\s*11\.75rem/u)
+  assert.match(menuContentRule, /--chat-input-menu-plugin-width:\s*10rem/u)
+  assert.match(menuContentRule, /--chat-input-menu-office-detail-width:\s*9rem/u)
+})
+
 test('composer plugin menu icons do not render their own background block', () => {
   const styles = readChatInputStyles()
   const pluginIconRule = readRule(styles, '.composerPluginIcon')

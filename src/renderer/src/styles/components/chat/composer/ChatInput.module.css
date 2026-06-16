@@ -13,9 +13,10 @@
   --chat-input-menu-icon-size: calc(
     var(--ui-icon-button-sm) - var(--ui-space-control-y-sm) - var(--ui-space-control-y-sm)
   );
-  --chat-input-menu-primary-width: 13rem;
-  --chat-input-menu-plugin-width: 13rem;
-  --chat-input-menu-skill-width: 12rem;
+  --chat-input-menu-primary-width: 11.75rem;
+  --chat-input-menu-plugin-width: 10rem;
+  --chat-input-menu-office-detail-width: 9rem;
+  --chat-input-menu-skill-width: 11rem;
   --chat-input-menu-flyout-gap: 2px;
   --chat-input-menu-item-gap: calc(var(--ui-space-control-y-sm) - 2px);
   --chat-input-chip-bg: var(--chat-input-accent-blue-soft);
@@ -708,9 +709,10 @@
   --chat-input-menu-icon-size: calc(
     var(--ui-icon-button-sm) - var(--ui-space-control-y-sm) - var(--ui-space-control-y-sm)
   );
-  --chat-input-menu-primary-width: 13rem;
-  --chat-input-menu-plugin-width: 13rem;
-  --chat-input-menu-skill-width: 12rem;
+  --chat-input-menu-primary-width: 11.75rem;
+  --chat-input-menu-plugin-width: 10rem;
+  --chat-input-menu-office-detail-width: 9rem;
+  --chat-input-menu-skill-width: 11rem;
   --chat-input-menu-flyout-gap: 2px;
   --chat-input-menu-item-gap: calc(var(--ui-space-control-y-sm) - 2px);
   --cascading-menu-divider: var(--chat-input-menu-divider);
