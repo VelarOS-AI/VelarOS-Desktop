@@ -224,8 +224,8 @@ class ContextRetrievalReferences {
         return paths
       }
 
-      for (const match of value.matchAll(/"logPath"\s*:\s*"([^"]+)"/g)) {
-        const path = match[1]
+      for (const match of value.matchAll(/"logPath"\s*:\s*"((?:\\.|[^"\\])*)"/g)) {
+        const path = this.decodeJsonStringContent(match[1] ?? '')
         if (path && this.isInternalCommandLogPath(path)) {
           paths.push({ path, source })
         }
@@ -287,6 +287,17 @@ class ContextRetrievalReferences {
         return paths
       }
 
+      for (const match of value.matchAll(/"(?:path|artifactPath)"\s*:\s*"((?:\\.|[^"\\])*)"/g)) {
+        const path = this.decodeJsonStringContent(match[1] ?? '')
+        if (path && this.isInternalArtifactPath(path)) {
+          paths.push({ path, source })
+        }
+        if (paths.length >= this.maxReferencedArtifacts) {
+          break
+        }
+      }
+      if (paths.length >= this.maxReferencedArtifacts) return paths
+
       if (this.isInternalArtifactPath(value)) {
         paths.push({ path: value, source })
       }
@@ -338,9 +349,31 @@ class ContextRetrievalReferences {
     try {
       return JSON.parse(trimmed)
     } catch (error) {
-      Log.tag('ContextRetrievalReferences').debug('解析上下文检索引用 JSON 失败', { error })
+      if (!this.isExpectedPreviewJsonParseFailure(trimmed, error)) {
+        Log.tag('ContextRetrievalReferences').debug('解析上下文检索引用 JSON 失败', { error })
+      }
       return null
     }
+  }
+
+  private decodeJsonStringContent(value: string): string {
+    try {
+      return JSON.parse(`"${value}"`)
+    } catch {
+      return value
+    }
+  }
+
+  private isExpectedPreviewJsonParseFailure(trimmed: string, error: unknown): boolean {
+    if (!(error instanceof SyntaxError)) return false
+
+    const looksConcatenated = /[\]}]\s*[[{]/.test(trimmed)
+    if (!looksConcatenated) return false
+
+    return (
+      error.message.includes('Unexpected non-whitespace character after JSON') ||
+      error.message.includes('Unable to parse JSON string')
+    )
   }
 
   private looksLikeJsonContainer(trimmed: string): boolean {

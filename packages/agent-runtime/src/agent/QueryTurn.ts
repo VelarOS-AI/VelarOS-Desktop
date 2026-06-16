@@ -58,7 +58,10 @@ interface QueryTurnToolRegistry<
   toAiTools(
     toolContext: TToolContext,
     allowList: string[],
-    options?: { toolSchemaChars?: Readonly<Record<string, number>> }
+    options?: {
+      toolSchemaChars?: Readonly<Record<string, number>>
+      historyToolNames?: readonly string[]
+    }
   ): ToolSet
   estimateToolSerializedCharsByName?: (
     toolContext: TToolContext,
@@ -173,10 +176,14 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
     })
 
     try {
-      const providerToolNames =
-        this.turnRequestHelper.resolveProviderToolNames(args.history, args.allowedTools) ?? []
+      const providerToolNamePlan = this.turnRequestHelper.resolveProviderToolNamePlan(
+        args.history,
+        args.allowedTools
+      )
+      const providerToolNames = providerToolNamePlan.providerToolNames ?? []
       const aiTools = this.toolRegistry.toAiTools(args.toolContext, providerToolNames, {
         toolSchemaChars: args.toolSchemaChars,
+        historyToolNames: providerToolNamePlan.historyToolNames,
       })
       const providerAvailableToolNames = Object.keys(aiTools).sort((left, right) =>
         left.localeCompare(right)

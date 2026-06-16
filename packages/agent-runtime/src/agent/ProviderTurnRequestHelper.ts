@@ -38,6 +38,11 @@ interface ContextUsageEmitTarget {
   model: string
 }
 
+interface ProviderToolNamePlan {
+  providerToolNames: string[] | undefined
+  historyToolNames: string[]
+}
+
 class ProviderTurnRequestHelper {
   constructor(
     private readonly log: ScopedLog,
@@ -61,11 +66,25 @@ class ProviderTurnRequestHelper {
     history: readonly ModelMessage[],
     allowTools?: readonly string[]
   ): string[] | undefined {
-    if (!allowTools) return undefined
+    return this.resolveProviderToolNamePlan(history, allowTools).providerToolNames
+  }
 
-    return [
-      ...new Set([...allowTools, ...collectProviderRequestHistoryToolNames(history)]),
-    ].sort((left, right) => left.localeCompare(right))
+  public resolveProviderToolNamePlan(
+    history: readonly ModelMessage[],
+    allowTools?: readonly string[]
+  ): ProviderToolNamePlan {
+    const historyToolNames = collectProviderRequestHistoryToolNames(history)
+    if (!allowTools) return {
+        providerToolNames: undefined,
+        historyToolNames,
+      }
+
+    return {
+      providerToolNames: [...new Set([...allowTools, ...historyToolNames])].sort((left, right) =>
+        left.localeCompare(right)
+      ),
+      historyToolNames,
+    }
   }
 
   /**
@@ -166,4 +185,4 @@ class ProviderTurnRequestHelper {
 }
 
 export { ProviderTurnRequestHelper }
-export type { ProviderTurnPayloadContext }
+export type { ProviderToolNamePlan, ProviderTurnPayloadContext }

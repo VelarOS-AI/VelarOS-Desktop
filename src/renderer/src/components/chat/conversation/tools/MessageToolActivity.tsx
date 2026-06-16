@@ -23,6 +23,7 @@ import type { ToolCallBlock } from '@components/debug/toolRenders/ToolCallBlock'
 import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
 import { StyleUtils } from '@utils/style/style.utils'
 import { inferToolLeadingKind } from '@utils/tool/inferToolLeadingKind'
+import { resolveToolActivityDisclosureLifecycle } from '@utils/tool/toolActivityDisclosure.utils'
 import { getToolActivityGroupSummary } from '@utils/tool/toolActivitySummary.utils'
 import {
   type MergedToolCallGroup,
@@ -98,13 +99,15 @@ export function ToolActivityDisclosure({
   label?: string
 }): ReactElement {
   const { t, locale } = useI18n()
-  const [expanded, setExpanded] = useState(defaultExpanded)
-  const [contentRequested, setContentRequested] = useState(defaultExpanded)
-  const [contentLoadPending, setContentLoadPending] = useState(false)
-  const mountedRef = useRef(true)
-  const { mounted: isMounted, visible: isVisible } = useDisclosurePresence(expanded)
   const activityBlocks = blocks ?? EmptyToolActivityBlocks
   const hasRunningTool = isRunning ?? activityBlocks.some((block) => block.isRunning)
+  const shouldInitiallyExpand = defaultExpanded || hasRunningTool
+  const [expanded, setExpanded] = useState(shouldInitiallyExpand)
+  const [contentRequested, setContentRequested] = useState(shouldInitiallyExpand)
+  const [contentLoadPending, setContentLoadPending] = useState(false)
+  const mountedRef = useRef(true)
+  const lastHasRunningToolRef = useRef(hasRunningTool)
+  const { mounted: isMounted, visible: isVisible } = useDisclosurePresence(expanded)
   const contentIsLazy = isLazyToolActivityChildren(children)
   const shouldShowContentSpinner = contentLoadPending
   const summary = useMemo(
@@ -121,6 +124,29 @@ export function ToolActivityDisclosure({
       mountedRef.current = false
     }
   }, [])
+
+  useEffect(() => {
+    const nextLifecycle = resolveToolActivityDisclosureLifecycle({
+      currentExpanded: expanded,
+      currentContentRequested: contentRequested,
+      wasRunning: lastHasRunningToolRef.current,
+      hasRunningTool,
+    })
+
+    lastHasRunningToolRef.current = hasRunningTool
+
+    if (nextLifecycle.expanded !== expanded) {
+      setExpanded(nextLifecycle.expanded)
+    }
+
+    if (nextLifecycle.contentRequested !== contentRequested) {
+      setContentRequested(nextLifecycle.contentRequested)
+
+      if (nextLifecycle.contentRequested && contentIsLazy) {
+        void preloadToolActivityRenderer()
+      }
+    }
+  }, [contentIsLazy, contentRequested, expanded, hasRunningTool])
 
   const requestToolActivityContent = (): void => {
     if (!contentIsLazy || contentRequested) return

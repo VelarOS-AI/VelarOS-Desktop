@@ -16,6 +16,7 @@ import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
 import { Text } from '@velaros/ui/primitives/display/Text'
 
 import { useDismissOnWindowInteract } from '@hooks/ui/useDismissOnWindowInteract'
+import { useWorkbenchEditorTabOverflow } from '@/features/workbench/hooks/useWorkbenchEditorTabOverflow'
 import {
   getWorkbenchGitChangeDisplayPath,
   type WorkbenchGitChangeItem,
@@ -89,12 +90,21 @@ export function EditorTabBar({
 }: EditorTabBarProps): Nullable<ReactElement> {
   const { t } = useI18n()
   const [openMenu, setOpenMenu] = useState<Nullable<'tabs' | 'actions'>>(null)
-  const [tabScrollerOverflow, setTabScrollerOverflow] = useState(false)
-  const tabScrollerRef = useRef<HTMLDivElement>(null)
   const tabListButtonRef = useRef<HTMLButtonElement>(null)
   const actionsButtonRef = useRef<HTMLButtonElement>(null)
   const tabListMenuRef = useRef<HTMLDivElement>(null)
   const actionsMenuRef = useRef<HTMLDivElement>(null)
+  const tabOverflowKey = [
+    openTabs
+      .map(
+        (tab) =>
+          `${tab.path}:${tab.content === tab.file.content}:${tab.externalChange?.status ?? ''}`
+      )
+      .join('\u001f'),
+    diffTabItem ? getWorkbenchGitChangeDisplayPath(diffTabItem) : '',
+    lightTabItem?.id ?? '',
+  ].join('\u001e')
+  const { tabScrollerOverflow, tabScrollerRef } = useWorkbenchEditorTabOverflow(tabOverflowKey)
 
   function getMenuStyle(kind: 'tabs' | 'actions'): { right: number; top: number } {
     const anchor = kind === 'tabs' ? tabListButtonRef.current : actionsButtonRef.current
@@ -113,23 +123,6 @@ export function EditorTabBar({
   }
 
   const menuOpenKind = isPresent(openMenu)
-
-  useEffect(() => {
-    const scroller = tabScrollerRef.current
-    if (!scroller) return
-
-    const syncOverflow = (): void => {
-      setTabScrollerOverflow(scroller.scrollWidth > scroller.clientWidth + 1)
-    }
-
-    syncOverflow()
-    const observer = new ResizeObserver(syncOverflow)
-    observer.observe(scroller)
-    const tabBar = scroller.parentElement
-    if (tabBar) observer.observe(tabBar)
-
-    return () => observer.disconnect()
-  }, [openTabs, diffTabItem, lightTabItem])
 
   useEffect(() => {
     if (!tabScrollerOverflow && openMenu === 'tabs') {

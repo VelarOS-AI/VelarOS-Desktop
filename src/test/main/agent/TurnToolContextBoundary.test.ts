@@ -29,10 +29,10 @@ test('turn helpers pass prepared tool schema chars into toAiTools', () => {
 
   assert.match(
     streamTurnSource,
-    /toAiTools\(\s*args\.toolContext,\s*providerToolNames,\s*\{\s*toolSchemaChars:\s*args\.toolSchemaChars,?\s*\}/s
+    /toAiTools\(\s*args\.toolContext,\s*providerToolNamePlan\.providerToolNames,\s*\{\s*toolSchemaChars:\s*args\.toolSchemaChars,\s*historyToolNames:\s*providerToolNamePlan\.historyToolNames,?\s*\}/s
   )
   assert.match(
     queryTurnSource,
-    /toAiTools\(\s*args\.toolContext,\s*providerToolNames,\s*\{\s*toolSchemaChars:\s*args\.toolSchemaChars,?\s*\}/s
+    /toAiTools\(\s*args\.toolContext,\s*providerToolNames,\s*\{\s*toolSchemaChars:\s*args\.toolSchemaChars,\s*historyToolNames:\s*providerToolNamePlan\.historyToolNames,?\s*\}/s
   )
 })

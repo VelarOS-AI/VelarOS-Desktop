@@ -65,6 +65,15 @@ export function hasActiveStreamingThinkingBlock(message?: LooseOptional<ChatMess
   return message?.role === 'assistant' && lastBlock?.type === 'thinking' && !lastBlock.text.isBlank
 }
 
+function findLastUserMessage(messages: readonly ChatMessage[]): Nullable<ChatMessage> {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index]
+    if (message?.role === 'user') return message
+  }
+
+  return null
+}
+
 export function useChatConversationViewModel({
   activeWorkspaceRoot,
   billingModel,
@@ -91,6 +100,7 @@ export function useChatConversationViewModel({
   const lastMessage = messages.last
   const lastBlock = lastMessage?.blocks.last
   const lastQueuedMessage = queuedMessages.last
+  const lastOutboundMessage = findLastUserMessage(queuedMessages) ?? findLastUserMessage(messages)
   const lastStickyDockItem = runtime.stickyDockItems.last
   const lastAwaitingConfirmationUserActionCard = runtime.awaitingConfirmationUserActionCards.last
   const scrollKey = [
@@ -117,7 +127,12 @@ export function useChatConversationViewModel({
     currentSession.workerThreads.length,
     currentSession.workerThreads.last?.updatedAt ?? '',
   ].join(':')
-  const scrollRef = useScrollToBottom<HTMLDivElement>(scrollKey, currentSession.id)
+  const autoScrollResetKey = [
+    currentSession.id,
+    lastOutboundMessage?.id ?? '',
+    lastOutboundMessage?.timestamp ?? '',
+  ].join(':')
+  const scrollRef = useScrollToBottom<HTMLDivElement>(scrollKey, autoScrollResetKey)
   const liveTraceSummary = useMemo(
     () =>
       getLiveTraceSummary(

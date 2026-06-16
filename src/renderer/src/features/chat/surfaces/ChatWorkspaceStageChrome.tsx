@@ -1,7 +1,6 @@
 import {
   type CSSProperties,
   lazy,
-  type PointerEvent as ReactPointerEvent,
   type ReactElement,
   type ReactNode,
   Suspense,
@@ -27,12 +26,14 @@ import type { FileChangeSummaryListEntry } from '@components/chat/conversation/f
 import { listWorkerThreadsForTranscriptStage } from '@components/chat/conversation/worker-threads/workerThreadTimeline.pure'
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import type { ChatWorkerThread } from '@hooks/chat'
+import { usePointerResize } from '@hooks/ui/usePointerResize'
 import { resolveChatWorkspaceStageActivePath } from '@/features/chat/surfaces/chatWorkspaceStageActivePath'
 import type { ChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
 import { EmptyChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
 import { resolveChatWorkspaceStageSessionChanges } from '@/features/chat/surfaces/chatWorkspaceStageSessionChanges'
 
 import styles from '@/styles/features/chat/ChatWorkspaceStageChrome.module.css'
+import workbenchStyles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 const ChatWorkspaceStageTopBarControlsId = 'chat-workspace-stage-topbar-controls'
 
@@ -61,6 +62,14 @@ const MinimumWorkspaceStageFilePanelWidth = 220
 const MaximumWorkspaceStageFilePanelWidth = 440
 const MinimumInlineWorkspaceStageWidth = 920
 const EmptyWorkerThreads: ChatWorkerThread[] = []
+type WorkspaceStageResizablePane = 'stage' | 'file'
+
+interface WorkspaceStageResizeContext {
+  containerWidth: number
+  isFilePanelInline: boolean
+  stageWidth: number
+  startWidth: number
+}
 
 function clampWorkspaceStageChatRailWidth(
   width: number,
@@ -169,6 +178,7 @@ export function ChatWorkspaceStageChrome({
   const chatRailWidthRef = useRef(chatRailWidth)
   const filePanelWidthRef = useRef(filePanelWidth)
   const isWorkspaceStageFilePanelInlineRef = useRef(isWorkspaceStageFilePanelInline)
+  const selectedWorkerThreadAutoOpenRef = useRef<Nullable<string>>(null)
   const hasProjectStage = !!workspaceRootPath
   const hasSystemFileStage = isSystemWorkspaceActive
   const stageWorkerThreads = useMemo(
@@ -192,10 +202,12 @@ export function ChatWorkspaceStageChrome({
   const hasWorkspaceStage = hasWorkspaceStageControls || hasWorkerThreadStage
   const hasRequestedWorkspaceStagePath =
     !!requestedWorkspacePath?.trim() || !!requestedSystemWorkspacePath?.trim()
-  const activeWorkspacePath = requestedWorkspacePath ?? resolveChatWorkspaceStageActivePath(messages)
+  const activeWorkspacePath =
+    requestedWorkspacePath ?? resolveChatWorkspaceStageActivePath(messages)
   const sessionChangeEntries = resolveChatWorkspaceStageSessionChanges(messages)
   const contentStyle = optionalWhen(hasWorkspaceStage, {
     '--chat-workspace-rail-width': `${chatRailWidth}px`,
+    '--workbench-embedded-file-pane-width': `${chatRailWidth}px`,
   } as CSSProperties)
 
   const handleChatRailFileChangeOpen = useCallback(
@@ -242,19 +254,26 @@ export function ChatWorkspaceStageChrome({
   }, [hasRequestedWorkspaceStagePath, onSelectedWorkerThreadIdChange])
 
   useEffect(() => {
-    if (!selectedWorkerThreadId) return
+    if (!selectedWorkerThreadId) {
+      selectedWorkerThreadAutoOpenRef.current = null
+      return
+    }
 
     if (!selectedWorkerThread) {
-      const replacementThread =
-        selectedWorkerThreadId.startsWith('dispatch:') ? (visibleWorkerThreads[0] ?? null) : null
+      const replacementThread = selectedWorkerThreadId.startsWith('dispatch:')
+        ? (visibleWorkerThreads[0] ?? null)
+        : null
       if (replacementThread) {
         onSelectedWorkerThreadIdChange?.(replacementThread.threadId)
         return
       }
 
       onSelectedWorkerThreadIdChange?.(null)
+      selectedWorkerThreadAutoOpenRef.current = null
       return
     }
+
+    if (selectedWorkerThreadAutoOpenRef.current === selectedWorkerThreadId) return
 
     setClosedWorkerThreadIds((current) => {
       if (!current.has(selectedWorkerThreadId)) return current
@@ -265,6 +284,7 @@ export function ChatWorkspaceStageChrome({
     })
     setIsWorkspaceStageOpen(true)
     setIsWorkspaceStageExpanded(false)
+    selectedWorkerThreadAutoOpenRef.current = selectedWorkerThreadId
   }, [
     onSelectedWorkerThreadIdChange,
     selectedWorkerThread,
@@ -328,78 +348,50 @@ export function ChatWorkspaceStageChrome({
     syncWorkspaceStageLayout()
   }, [debugOpen, isWorkspaceStageExpanded, isWorkspaceStageOpen, syncWorkspaceStageLayout])
 
-  const handleWorkspaceStageResizePointerDown = useCallback(
-    (event: ReactPointerEvent<HTMLDivElement>): void => {
-      event.preventDefault()
-
-      const startX = event.clientX
-      const startWidth = chatRailWidthRef.current
-      const containerWidth = contentRef.current?.getBoundingClientRect().width ?? window.innerWidth
-      const previousCursor = document.body.style.cursor
-      const previousUserSelect = document.body.style.userSelect
-      document.body.style.cursor = 'col-resize'
-      document.body.style.userSelect = 'none'
-
-      const handlePointerMove = (moveEvent: PointerEvent): void => {
+  const beginWorkspaceStageResize = usePointerResize<
+    WorkspaceStageResizablePane,
+    WorkspaceStageResizeContext
+  >({
+    cursor: 'col-resize',
+    onResizeStart: (pane) => ({
+      containerWidth: contentRef.current?.getBoundingClientRect().width ?? window.innerWidth,
+      isFilePanelInline: isWorkspaceStageFilePanelInlineRef.current,
+      stageWidth: stagePaneRef.current?.getBoundingClientRect().width ?? window.innerWidth,
+      startWidth: pane === 'stage' ? chatRailWidthRef.current : filePanelWidthRef.current,
+    }),
+    onResize: (pane, move, context) => {
+      if (pane === 'stage') {
         const nextWidth = clampWorkspaceStageChatRailWidth(
-          startWidth + moveEvent.clientX - startX,
-          containerWidth
+          context.startWidth + move.deltaX,
+          context.containerWidth
         )
         chatRailWidthRef.current = nextWidth
         setChatRailWidth(nextWidth)
+        return
       }
 
-      const handlePointerUp = (): void => {
-        document.body.style.cursor = previousCursor
-        document.body.style.userSelect = previousUserSelect
-        document.removeEventListener('pointermove', handlePointerMove)
-        document.removeEventListener('pointerup', handlePointerUp)
-        document.removeEventListener('pointercancel', handlePointerUp)
-      }
-
-      document.addEventListener('pointermove', handlePointerMove)
-      document.addEventListener('pointerup', handlePointerUp)
-      document.addEventListener('pointercancel', handlePointerUp)
+      const nextWidth = clampWorkspaceStageFilePanelWidth(
+        context.startWidth + move.deltaX,
+        context.stageWidth,
+        context.isFilePanelInline
+      )
+      filePanelWidthRef.current = nextWidth
+      setFilePanelWidth(nextWidth)
     },
-    []
+  })
+
+  const handleWorkspaceStageResizePointerDown = useCallback(
+    (event: Parameters<typeof beginWorkspaceStageResize>[1]): void => {
+      beginWorkspaceStageResize('stage', event)
+    },
+    [beginWorkspaceStageResize]
   )
 
   const handleWorkspaceFilePanelResizePointerDown = useCallback(
-    (event: ReactPointerEvent<HTMLDivElement>): void => {
-      event.preventDefault()
-
-      const startX = event.clientX
-      const startWidth = filePanelWidthRef.current
-      const stageWidth = stagePaneRef.current?.getBoundingClientRect().width ?? window.innerWidth
-      const isInline = isWorkspaceStageFilePanelInlineRef.current
-      const previousCursor = document.body.style.cursor
-      const previousUserSelect = document.body.style.userSelect
-      document.body.style.cursor = 'col-resize'
-      document.body.style.userSelect = 'none'
-
-      const handlePointerMove = (moveEvent: PointerEvent): void => {
-        const nextWidth = clampWorkspaceStageFilePanelWidth(
-          startWidth + moveEvent.clientX - startX,
-          stageWidth,
-          isInline
-        )
-        filePanelWidthRef.current = nextWidth
-        setFilePanelWidth(nextWidth)
-      }
-
-      const handlePointerUp = (): void => {
-        document.body.style.cursor = previousCursor
-        document.body.style.userSelect = previousUserSelect
-        document.removeEventListener('pointermove', handlePointerMove)
-        document.removeEventListener('pointerup', handlePointerUp)
-        document.removeEventListener('pointercancel', handlePointerUp)
-      }
-
-      document.addEventListener('pointermove', handlePointerMove)
-      document.addEventListener('pointerup', handlePointerUp)
-      document.addEventListener('pointercancel', handlePointerUp)
+    (event: Parameters<typeof beginWorkspaceStageResize>[1]): void => {
+      beginWorkspaceStageResize('file', event)
     },
-    []
+    [beginWorkspaceStageResize]
   )
 
   const toggleWorkspaceStageFilePanel = useCallback((): void => {
@@ -521,14 +513,13 @@ export function ChatWorkspaceStageChrome({
         {hasWorkspaceStage ? (
           <>
             <div
-              className={styles.workspaceStageSplitter}
+              className={workbenchStyles.embeddedFileResizeHandle}
+              data-chat-workspace-stage-splitter="true"
               role="separator"
               aria-orientation="vertical"
               aria-label="Resize workspace stage panes"
               onPointerDown={handleWorkspaceStageResizePointerDown}
-            >
-              <span className={styles.workspaceStageSplitterBar} />
-            </div>
+            />
             <div ref={stagePaneRef} className={styles.stagePane}>
               <Suspense fallback={<div className={styles.stageLoading} aria-busy="true" />}>
                 {isWorkerThreadPaneActive ? (

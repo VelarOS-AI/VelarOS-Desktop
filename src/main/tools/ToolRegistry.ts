@@ -1,5 +1,6 @@
 import type { ToolSet } from 'ai'
 import { tool } from 'ai'
+import { z } from 'zod'
 
 import {
   type RegisteredTool,
@@ -33,6 +34,7 @@ interface ToolRegistrationOptions {
 
 interface ToAiToolsOptions {
   toolSchemaChars?: Readonly<Record<string, number>>
+  historyToolNames?: readonly string[]
 }
 
 /**
@@ -43,6 +45,10 @@ interface ToAiToolsOptions {
  * 既避免浪费缓存写入额度，也跨模型留足余量。
  */
 const PromptCacheMinToolSchemaChars = 8000
+const HistoryOnlyToolPlaceholderDescription =
+  'Historical tool schema placeholder for earlier tool calls in this conversation. Do not call this tool in the current turn; use the currently available tools instead.'
+const HistoryCompatibleToolDescriptionPrefix =
+  'History-compatible schema for an earlier tool call. This tool is not currently resident; if it is still unavailable in the current context, execution will return availability guidance.'
 
 /**
  * 工具注册表。
@@ -238,6 +244,14 @@ class ToolRegistry {
       })
       orderedToolNames.push(name)
     }
+    this.appendHistoryOnlyToolPlaceholders(
+      result,
+      orderedToolNames,
+      visibleSurfaceProfiles,
+      ctx,
+      allowList,
+      options
+    )
     ctx.setCurrentVisibleToolSurfaceProfiles(visibleSurfaceProfiles)
     this.applyToolPrefixCacheBreakpoint(
       result,
@@ -248,6 +262,48 @@ class ToolRegistry {
     )
 
     return result
+  }
+
+  private appendHistoryOnlyToolPlaceholders(
+    tools: ToolSet,
+    orderedToolNames: string[],
+    visibleSurfaceProfiles: Record<string, ToolSurfaceProfileId | 'base'>,
+    ctx: ToolContext,
+    allowList: string[] | undefined,
+    options: ToAiToolsOptions
+  ): void {
+    const historyToolNames = new Set(
+      (options.historyToolNames ?? []).map((toolName) => toolName.trim()).filter(Boolean)
+    )
+    if (historyToolNames.size === 0) return
+
+    const requestOrder = allowList ?? [...historyToolNames].sort((left, right) =>
+      left.localeCompare(right)
+    )
+    for (const toolName of requestOrder) {
+      if (!historyToolNames.has(toolName) || tools[toolName]) continue
+
+      const entry = this.registry.get(toolName)
+      if (entry) {
+        const selectedSurface = this.surfaceCatalog.selectForContext(toolName, entry.tool, ctx)
+        visibleSurfaceProfiles[toolName] = selectedSurface.profileId
+        tools[toolName] = tool({
+          description: this.structureDescription(
+            entry.categoryId,
+            `${HistoryCompatibleToolDescriptionPrefix}\n\n${this.compactModelDescription(selectedSurface.description)}`
+          ),
+          inputSchema: this.surfaceCatalog.createInputSchema(toolName, selectedSurface),
+        })
+        orderedToolNames.push(toolName)
+        continue
+      }
+
+      tools[toolName] = tool({
+        description: HistoryOnlyToolPlaceholderDescription,
+        inputSchema: z.object({}),
+      })
+      orderedToolNames.push(toolName)
+    }
   }
 
   /**

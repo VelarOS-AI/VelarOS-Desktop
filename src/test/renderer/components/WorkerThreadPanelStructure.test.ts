@@ -37,7 +37,10 @@ test('worker thread panel uses disclosure cards and renders completed detail inl
   assert.match(source, /selectedThreadId\?: LooseOptional<string>/u)
   assert.match(source, /onOpenThread\?: \(threadId: string\) => void/u)
   assert.match(source, /'workerThreadSummaryGrid'/u)
-  assert.match(source, /import \{ ToolDisclosureCard \} from '@velaros\/ui\/product\/layout\/ToolDisclosureCard'/u)
+  assert.match(
+    source,
+    /import \{ ToolDisclosureCard \} from '@velaros\/ui\/product\/layout\/ToolDisclosureCard'/u
+  )
   assert.match(source, /import \{ WorkerThreadThreadBody \} from '\.\/WorkerThreadThreadBody'/u)
   assert.match(source, /<ToolDisclosureCard/u)
   assert.match(source, /'workerThreadSummaryCard'/u)
@@ -45,8 +48,14 @@ test('worker thread panel uses disclosure cards and renders completed detail inl
   assert.match(source, /statusTone="neutral"/u)
   assert.match(source, /className=\{styles\.workerThreadTarget\}/u)
   assert.match(source, /const threadIsActive = isWorkerThreadActive\(thread\)/u)
-  assert.match(source, /open=\{!threadIsActive && !collapsedCompletedThreadIds\.has\(thread\.threadId\)\}/u)
-  assert.match(source, /onOpenChange=\{\s*threadIsActive\s*\?\s*undefined\s*:\s*\(open\) => handleWorkerThreadOpenChange\(thread, open\)\s*\}/u)
+  assert.match(
+    source,
+    /open=\{!threadIsActive && !collapsedCompletedThreadIds\.has\(thread\.threadId\)\}/u
+  )
+  assert.match(
+    source,
+    /onOpenChange=\{\s*threadIsActive\s*\?\s*undefined\s*:\s*\(open\) => handleWorkerThreadOpenChange\(thread, open\)\s*\}/u
+  )
   assert.match(source, /onClick=\{\s*threadIsActive\s*\?/u)
   assert.match(source, /if \(isWorkerThreadActive\(thread\)\)/u)
   assert.match(source, /onOpenThread\?\.\(thread\.threadId\)/u)
@@ -67,18 +76,23 @@ test('worker thread panel uses disclosure cards and renders completed detail inl
   assert.doesNotMatch(source, /WorkerThreadDagView/u)
 
   assert.match(stage, /loadWorkerThreadDetail/u)
+  assert.match(stage, /useWorkbenchEditorTabOverflow/u)
   assert.match(stage, /className=\{stageStyles\.workerThreadStage\}/u)
   assert.match(stage, /className=\{workbenchStyles\.editorTabBar\}/u)
   assert.match(stage, /className=\{workbenchStyles\.editorTabScroller\}/u)
+  assert.match(stage, /className=\{workbenchStyles\.editorTabActions\}/u)
+  assert.match(stage, /className=\{workbenchStyles\.editorTabActionButton\}/u)
   assert.match(stage, /role="tablist"/u)
   assert.match(stage, /threads\.map/u)
   assert.match(stage, /const isRunning = resolveWorkerThreadSummaryTone\(thread\) === 'running'/u)
-  assert.match(stage, /onSelectThread\(thread\.threadId\)/u)
+  assert.match(stage, /function selectThreadTab\(threadId: string\): void/u)
+  assert.match(stage, /onClick=\{\(\) => selectThreadTab\(thread\.threadId\)\}/u)
   assert.match(stage, /className=\{workbenchStyles\.editorTabClose\}/u)
-  assert.match(stage, /onClick=\{\(\) => onCloseThread\(thread\.threadId\)\}/u)
+  assert.match(stage, /function closeThreadTab\(threadId: string\): void/u)
+  assert.match(stage, /onClick=\{\(\) => closeThreadTab\(thread\.threadId\)\}/u)
   assert.match(stage, /<WorkerThreadThreadBody/u)
   assert.match(stage, /shouldScrollThreadBody/u)
-  assert.doesNotMatch(stage, /className=\{workbenchStyles\.editorTabActions\}/u)
+  assert.doesNotMatch(stage, /workerThreadStageBody\} \$\{chatStyles\.workerThreadDetailBody/u)
   assert.doesNotMatch(stage, /workerThreadStageHeader/u)
   assert.doesNotMatch(stage, /workerThreadStageTitle/u)
   assert.doesNotMatch(stage, /workerThreadStageMeta/u)
@@ -93,19 +107,38 @@ test('worker thread panel uses disclosure cards and renders completed detail inl
   assert.match(chrome, /const stageWorkerThreads = useMemo/u)
   assert.match(chrome, /const visibleWorkerThreads = useMemo/u)
   assert.match(chrome, /stageWorkerThreads\.filter/u)
-  assert.match(chrome, /stageWorkerThreads\.find\(\(thread\) => thread\.threadId === selectedWorkerThreadId\)/u)
+  assert.match(
+    chrome,
+    /stageWorkerThreads\.find\(\(thread\) => thread\.threadId === selectedWorkerThreadId\)/u
+  )
   assert.match(chrome, /selectedWorkerThreadId\.startsWith\('dispatch:'\)/u)
   assert.match(chrome, /const hasWorkerThreadStage = !!selectedWorkerThread/u)
   assert.match(chrome, /const isWorkerThreadPaneActive = !!selectedWorkerThread/u)
-  assert.match(chrome, /const hasWorkspaceStageControls = hasProjectStage \|\| hasSystemFileStage \|\| hasWorkerThreadStage/u)
-  assert.match(chrome, /const \[isWorkspaceStageFilePanelOpen,\s*setIsWorkspaceStageFilePanelOpen\] = useState\(false\)/u)
-  assert.match(chrome, /const \[isWorkspaceStageOpen,\s*setIsWorkspaceStageOpen\] = useState\(false\)/u)
+  assert.match(
+    chrome,
+    /const hasWorkspaceStageControls = hasProjectStage \|\| hasSystemFileStage \|\| hasWorkerThreadStage/u
+  )
+  assert.match(
+    chrome,
+    /const \[isWorkspaceStageFilePanelOpen,\s*setIsWorkspaceStageFilePanelOpen\] = useState\(false\)/u
+  )
+  assert.match(
+    chrome,
+    /const \[isWorkspaceStageOpen,\s*setIsWorkspaceStageOpen\] = useState\(false\)/u
+  )
   assert.match(chrome, /setIsWorkspaceStageOpen\(true\)/u)
+  assert.match(chrome, /usePointerResize/u)
+  assert.match(chrome, /selectedWorkerThreadAutoOpenRef/u)
+  assert.match(chrome, /className=\{workbenchStyles\.embeddedFileResizeHandle\}/u)
   assert.match(chrome, /<LazyChatWorkerThreadStage/u)
   assert.match(chrome, /threads=\{visibleWorkerThreads\}/u)
   assert.match(chrome, /onCloseThread=\{handleWorkerThreadClose\}/u)
-  assert.match(chrome, /data-active=\{hasWorkspaceStage && isWorkspaceStageOpen \? 'true' : 'false'\}/u)
+  assert.match(
+    chrome,
+    /data-active=\{hasWorkspaceStage && isWorkspaceStageOpen \? 'true' : 'false'\}/u
+  )
   assert.match(chrome, /disabled=\{!hasWorkspaceStage\}/u)
+  assert.doesNotMatch(chrome, /document\.addEventListener\('pointermove'/u)
   assert.doesNotMatch(chrome, /!hasWorkerThreadStage && hasWorkspaceStageControls/u)
   assert.doesNotMatch(chrome, /!hasWorkerThreadStage \? \(/u)
   assert.doesNotMatch(chrome, /data-active=\{hasWorkerThreadStage/u)
@@ -119,35 +152,81 @@ test('worker thread panel uses disclosure cards and renders completed detail inl
   assert.doesNotMatch(styles, /\.workerThreadSummaryCard::before/su)
   assert.doesNotMatch(styles, /\.workerThreadSummaryCardRunning::before/su)
   assert.match(styles, /\.workerThreadSummaryCard\s*\{[^}]*border:\s*0/su)
-  assert.doesNotMatch(styles, /\.workerThreadSummaryCard(?:\[[^\]]+\]|:hover)?\s*\{[^}]*border-color/su)
-  assert.match(styles, /\.workerThreadSummaryCard\s*\{[^}]*background:\s*color-mix\(in srgb, var\(--foreground\) 2%, var\(--background\)\) !important/su)
+  assert.doesNotMatch(
+    styles,
+    /\.workerThreadSummaryCard(?:\[[^\]]+\]|:hover)?\s*\{[^}]*border-color/su
+  )
+  assert.match(
+    styles,
+    /\.workerThreadSummaryCard\s*\{[^}]*background:\s*color-mix\(in srgb, var\(--foreground\) 2%, var\(--background\)\) !important/su
+  )
   assert.doesNotMatch(styles, /--worker-thread-accent/su)
   assert.doesNotMatch(styles, /--worker-thread-surface/su)
   assert.doesNotMatch(styles, /\.workerThreadSummaryCard\[data-status='completed'\]\s*\{/su)
   assert.doesNotMatch(styles, /\.workerThreadSummaryCard\[data-status='failed'\]\s*\{/su)
   assert.doesNotMatch(styles, /\.workerThreadSummaryCard\[data-status='waiting'\]\s*\{/su)
-  assert.match(styles, /\.workerThreadSummaryCard\s+:global\(\.velar-tool-disclosure-card-meta\)\s*\{[^}]*margin-left:\s*auto/su)
-  assert.match(styles, /\.workerThreadSummaryCard\s+:global\(\.velar-disclosure-content-inner-scrollable\)\s*\{[^}]*overflow-x:\s*hidden/su)
-  assert.match(styles, /\.workerThreadSummaryCard\s+\.workerThreadNestedChat\s*\{[^}]*overflow-x:\s*hidden/su)
-  assert.match(styles, /\.workerThreadNestedChat\s+:global\(\[data-message-role='user'\]\)\s*\{[^}]*justify-content:\s*flex-start/su)
-  assert.match(styles, /\.workerThreadNestedChat\s+:global\(\[data-message-role='user'\]\s*>\s*div\)\s*\{[^}]*width:\s*100%/su)
-  assert.match(styles, /\.workerThreadNestedChat\s+:global\(\[data-message-role='user'\]\s+p\)\s*\{[^}]*overflow-wrap:\s*anywhere/su)
+  assert.match(
+    styles,
+    /\.workerThreadSummaryCard\s+:global\(\.velar-tool-disclosure-card-meta\)\s*\{[^}]*margin-left:\s*auto/su
+  )
+  assert.match(
+    styles,
+    /\.workerThreadSummaryCard\s+:global\(\.velar-tool-disclosure-card-subtitle\)\s*\{[^}]*overflow:\s*hidden/su
+  )
+  assert.match(
+    styles,
+    /\.workerThreadSummaryCard\s+:global\(\.velar-tool-disclosure-card-subtitle\)\s*\{[^}]*width:\s*100%/su
+  )
+  assert.match(
+    styles,
+    /\.workerThreadSummaryCard\s+:global\(\.velar-disclosure-content-inner-scrollable\)\s*\{[^}]*overflow-x:\s*hidden/su
+  )
+  assert.match(
+    styles,
+    /\.workerThreadSummaryCard\s+\.workerThreadNestedChat\s*\{[^}]*overflow-x:\s*hidden/su
+  )
+  assert.match(
+    styles,
+    /\.workerThreadNestedChat\s+:global\(\[data-message-role='user'\]\)\s*\{[^}]*justify-content:\s*flex-start/su
+  )
+  assert.match(
+    styles,
+    /\.workerThreadNestedChat\s+:global\(\[data-message-role='user'\]\s*>\s*div\)\s*\{[^}]*width:\s*100%/su
+  )
+  assert.match(
+    styles,
+    /\.workerThreadNestedChat\s+:global\(\[data-message-role='user'\]\s+p\)\s*\{[^}]*overflow-wrap:\s*anywhere/su
+  )
   assert.match(styles, /\.workerThreadTitleGroup\s*\{[^}]*flex-1/su)
   assert.match(styles, /\.workerThreadTarget\s*\{[^}]*color:\s*var\(--foreground-secondary\)/su)
+  assert.match(styles, /\.workerThreadSummaryText\s*\{[^}]*width:\s*100%/su)
+  assert.match(styles, /\.workerThreadSummaryText\s*\{[^}]*max-width:\s*100%/su)
   assert.doesNotMatch(styles, /\.workerThreadTarget\s*\{[^}]*background:/su)
   assert.doesNotMatch(styles, /\.workerThreadTarget\s*\{[^}]*var\(--worker-thread-accent\)/su)
   assert.match(styles, /\.workerThreadStatus\s*\{[^}]*margin-left:\s*auto/su)
   assert.doesNotMatch(styles, /\.workerThreadStatusCompleted\s*\{[^}]*var\(--status-green\)/su)
   assert.match(stageStyles, /\.workerThreadStage\s*\{[^}]*flex-1/su)
-  assert.match(stageStyles, /\.workerThreadStageTabDot\s*\{[^}]*background:\s*var\(--status-green\)/su)
+  assert.match(
+    stageStyles,
+    /\.workerThreadStageTabDot\s*\{[^}]*background:\s*var\(--status-green\)/su
+  )
   assert.doesNotMatch(stageStyles, /data-status='completed'[\s\S]*workerThreadStageTabDot/u)
   assert.doesNotMatch(stageStyles, /data-status='failed'[\s\S]*workerThreadStageTabDot/u)
   assert.doesNotMatch(stageStyles, /data-status='waiting'[\s\S]*workerThreadStageTabDot/u)
-  assert.match(stageStyles, /\.workerThreadStageBody\s*\{[^}]*overflow:\s*hidden/su)
+  assert.match(stageStyles, /\.workerThreadStageBody\s*\{[^}]*overflow-hidden/su)
+  assert.match(
+    stageStyles,
+    /\.workerThreadStageBody\s+:global\(\.workerThreadNestedChatScrollable\)\s*\{[^}]*max-height:\s*none/su
+  )
+  assert.doesNotMatch(stageStyles, /\.workspaceStageSplitter\s*\{/su)
+  assert.doesNotMatch(stageStyles, /\.workspaceStageSplitterBar/su)
   assert.doesNotMatch(stageStyles, /\.workerThreadStageHeader/su)
   assert.doesNotMatch(stageStyles, /\.workerThreadStageTitle/su)
   assert.doesNotMatch(stageStyles, /\.workerThreadStageMeta/su)
-  assert.match(body, /import \{ ChatTranscript \} from '@components\/chat\/conversation\/layout\/ChatTranscript'/u)
+  assert.match(
+    body,
+    /import \{ ChatTranscript \} from '@components\/chat\/conversation\/layout\/ChatTranscript'/u
+  )
   assert.match(body, /createWorkerThreadTranscriptMessages/u)
   assert.match(body, /<ChatTranscript/u)
 

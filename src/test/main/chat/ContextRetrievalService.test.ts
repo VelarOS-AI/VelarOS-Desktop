@@ -439,6 +439,54 @@ test('ContextRetrievalReferences scans truncated JSON previews without parse deb
   }
 })
 
+test('ContextRetrievalReferences scans concatenated JSON previews without parse debug noise', () => {
+  const logPath = join(tmpdir(), 'vela-command-234567-fedcba.log')
+  const artifactPath = join(
+    tmpdir(),
+    'velaros-context-concat',
+    '.velaros',
+    'artifacts',
+    'markdown',
+    'report.md'
+  )
+  const concatenated = [
+    JSON.stringify({ ok: true, logPath, artifactPath }),
+    JSON.stringify({ ok: true, path: artifactPath }),
+  ].join('\n')
+  const debugCalls: unknown[][] = []
+  const originalLog = globalThis.Log
+
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: (...args: unknown[]) => debugCalls.push(args),
+      info: () => undefined,
+      warn: () => undefined,
+      error: () => undefined,
+    }),
+  })
+
+  try {
+    assert.deepEqual(contextRetrievalReferences.collectReferencedLogPaths(concatenated, null), [
+      {
+        path: logPath,
+        source: 'serializedResult',
+      },
+    ])
+    assert.deepEqual(
+      contextRetrievalReferences.collectReferencedArtifactPaths(concatenated, null),
+      [
+        {
+          path: artifactPath,
+          source: 'serializedResult',
+        },
+      ]
+    )
+    assert.equal(debugCalls.length, 0)
+  } finally {
+    Reflect.set(globalThis, 'Log', originalLog)
+  }
+})
+
 test('ContextRetrievalReferences ignores depth-limited placeholders without parse debug noise', () => {
   const debugCalls: unknown[][] = []
   const originalLog = globalThis.Log

@@ -382,6 +382,9 @@
 
 .workerThreadSummaryCard :global(.velar-tool-disclosure-card-subtitle) {
   margin-top: 2px;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .workerThreadSummaryCard :global(.velar-disclosure-caret-wrap) {
@@ -399,6 +402,8 @@
 
 .workerThreadSummaryText {
   @apply flex min-w-0 items-center text-[12px] leading-5;
+  width: 100%;
+  max-width: 100%;
   color: var(--foreground-secondary);
   overflow: hidden;
   white-space: nowrap;

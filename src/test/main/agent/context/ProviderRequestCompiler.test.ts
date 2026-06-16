@@ -357,6 +357,67 @@ test('ProviderRequestCompiler rewrites duplicate tool results to shared referenc
   )
 })
 
+test('ProviderRequestCompiler keeps workspace root snapshots inline even when repeated', () => {
+  const compiler = new ProviderRequestCompiler()
+
+  const result = compiler.compile({
+    model: 'unknown-model',
+    systemPrompt: 'system',
+    messages: [
+      {
+        role: 'assistant',
+        content: [
+          {
+            type: 'tool-call',
+            toolCallId: 'call_1',
+            toolName: 'workspace_roots',
+            input: { action: 'list' },
+          },
+          {
+            type: 'tool-call',
+            toolCallId: 'call_2',
+            toolName: 'workspace_roots',
+            input: { action: 'list' },
+          },
+        ],
+      },
+      {
+        role: 'tool',
+        content: [
+          {
+            type: 'tool-result',
+            toolCallId: 'call_1',
+            toolName: 'workspace_roots',
+            output: { type: 'text', value: '{"activeRoot":null,"roots":[]}' },
+          },
+          {
+            type: 'tool-result',
+            toolCallId: 'call_2',
+            toolName: 'workspace_roots',
+            output: { type: 'text', value: '{"activeRoot":null,"roots":[]}' },
+          },
+        ],
+      },
+    ],
+    contextWindow: 100_000,
+  })
+
+  const toolMessage = result.messages[1]
+  assert.equal(toolMessage.role, 'tool')
+  assert.ok(Array.isArray(toolMessage.content))
+  const part = toolMessage.content[1] as {
+    output: { value: string }
+  }
+
+  assert.equal(part.output.value, '{"activeRoot":null,"roots":[]}')
+  assert.equal(
+    result.ledger.some(
+      (entry) => entry.action === 'dedupe-reference' && entry.toolName === 'workspace_roots'
+    ),
+    false
+  )
+})
+
 test('ProviderRequestCompiler rewrites large stored tool results to payload refs', () => {
   const compiler = new ProviderRequestCompiler()
 

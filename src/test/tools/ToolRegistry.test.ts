@@ -800,6 +800,38 @@ test('ToolRegistry uses prepared schema chars for prompt-cache breakpoint sizing
   assert.deepEqual(readAnthropicCacheControl(tools.small_tool), { type: 'ephemeral' })
 })
 
+test('ToolRegistry emits history-compatible schemas for registered unavailable historical tools', () => {
+  const registry = new ToolRegistry()
+  const bashTool: VelaTool<{ command: string }> = {
+    description: createToolDescription('shell command'),
+    schema: z.object({
+      command: z.string(),
+    }),
+    permissions: [],
+    execute: async () => null,
+  }
+  registry.register('bash', bashTool, 'system-control')
+
+  const context = {
+    ...createToolContext(),
+    hasWorkspaceRoot: () => true,
+    codingSession: {
+      ...createToolContext().codingSession,
+      hasActiveToolCategoryAccess: (categoryId: string) => categoryId !== 'system-control',
+    },
+  } as ToolContext
+
+  assert.deepEqual(Object.keys(registry.toAiTools(context, ['bash'])), [])
+
+  const tools = registry.toAiTools(context, ['bash'], {
+    historyToolNames: ['bash'],
+  } as any)
+
+  assert.deepEqual(Object.keys(tools), ['bash'])
+  assert.match(tools.bash.description ?? '', /history-compatible/i)
+  assert.match(JSON.stringify(tools.bash.inputSchema), /command/)
+})
+
 test('ToolRegistry serializes model tools in the prepared allow-list order', () => {
   const registry = new ToolRegistry()
   registry.register('resident_first', visibleTool, 'general')

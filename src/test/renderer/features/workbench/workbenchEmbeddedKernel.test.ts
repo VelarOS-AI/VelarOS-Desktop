@@ -269,9 +269,11 @@ test('chat workspace stage lazy-loads the embedded workbench companion', () => {
     chrome,
     /<div className=\{styles\.chatRail\}>\{chatRail\}<\/div>[\s\S]*workspaceRootPath \? \(/u
   )
-  assert.match(chrome, /workspaceStageSplitter/u)
+  assert.match(chrome, /workbenchStyles\.embeddedFileResizeHandle/u)
+  assert.match(chrome, /data-chat-workspace-stage-splitter="true"/u)
   assert.match(chrome, /onPointerDown=\{handleWorkspaceStageResizePointerDown\}/u)
   assert.match(chrome, /--chat-workspace-rail-width/u)
+  assert.match(chrome, /--workbench-embedded-file-pane-width/u)
   assert.match(chrome, /clampWorkspaceStageChatRailWidth/u)
   assert.match(chrome, /syncWorkspaceStageLayout/u)
   assert.match(chrome, /ResizeObserver/u)
@@ -279,16 +281,11 @@ test('chat workspace stage lazy-loads the embedded workbench companion', () => {
     chrome,
     /\[debugOpen, isWorkspaceStageExpanded, isWorkspaceStageOpen, syncWorkspaceStageLayout\]/u
   )
-  assert.match(chromeStyles, /\.workspaceStageSplitter\s*\{[^}]*absolute/u)
-  assert.match(
-    chromeStyles,
-    /\.workspaceStageSplitter\s*\{[^}]*left: var\(--chat-workspace-rail-width/u
-  )
-  assert.doesNotMatch(chromeStyles, /\.workspaceStageSplitter\s*\{[^}]*shrink-0/u)
-  assert.match(chromeStyles, /\.workspaceStageSplitter::before/u)
-  assert.match(chromeStyles, /\.workspaceStageSplitterBar\s*\{[^}]*bottom-0[^}]*top-0/u)
-  assert.match(chromeStyles, /background: rgba\(var\(--status-blue-rgb\), 0\.55\);/u)
-  assert.doesNotMatch(chromeStyles, /\.workspaceStageSplitterBar\s*\{[^}]*my-3/u)
+  assert.doesNotMatch(chromeStyles, /\.workspaceStageSplitter/u)
+  assert.doesNotMatch(chromeStyles, /\.workspaceStageSplitterBar/u)
+  assert.match(workbenchStyles, /\.embeddedFileResizeHandle\s*\{[^}]*absolute/u)
+  assert.match(workbenchStyles, /\.embeddedFileResizeHandle::before/u)
+  assert.match(workbenchStyles, /\.embeddedFileResizeHandle::after/u)
   assert.match(chrome, /workspaceStageControls/u)
   assert.match(chromeStyles, /\.workspaceStageControls\s*\{[^}]*display:\s*contents/u)
   assert.doesNotMatch(chromeStyles, /\.workspaceStageControls\s*\{[^}]*rounded-md/u)

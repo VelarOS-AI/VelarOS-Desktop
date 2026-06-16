@@ -122,6 +122,10 @@ interface ToolReferenceScan {
   contextRefCount: number
 }
 
+const StatefulToolResultNames = new Set([
+  'workspace_roots',
+])
+
 function sumPositive(values: Iterable<number>): number {
   let total = 0
 
@@ -436,6 +440,7 @@ function dedupeToolResultMessages(
     const content = message.content.map((part, partIndex) => {
       const payload = readToolResultPayload(part)
       if (!payload) return part
+      if (StatefulToolResultNames.has(payload.toolName)) return part
 
       const hash = sha256(payload.value)
       const payloadRef = options.payloadRefsByToolCallId?.[payload.toolCallId]

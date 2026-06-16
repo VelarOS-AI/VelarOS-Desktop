@@ -30,3 +30,14 @@ test('conversation scroll key includes user-decision and dock card revisions', (
   assert.match(source, /runtime\.stickyDockItems\.length/u)
   assert.match(source, /runtime\.awaitingConfirmationUserActionCards\.length/u)
 })
+
+test('conversation auto-scroll reset key includes the latest outbound user message', () => {
+  const source = readViewModelSource()
+
+  assert.match(source, /lastOutboundMessage/u)
+  assert.match(source, /autoScrollResetKey/u)
+  assert.match(
+    source,
+    /useScrollToBottom<HTMLDivElement>\(scrollKey,\s*autoScrollResetKey\)/u
+  )
+})

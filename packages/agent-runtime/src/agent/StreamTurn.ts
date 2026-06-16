@@ -89,7 +89,10 @@ interface StreamTurnToolRegistry<
   toAiTools(
     toolContext: TToolContext,
     allowList?: string[],
-    options?: { toolSchemaChars?: Readonly<Record<string, number>> }
+    options?: {
+      toolSchemaChars?: Readonly<Record<string, number>>
+      historyToolNames?: readonly string[]
+    }
   ): ToolSet
   estimateToolSerializedCharsByName?: (
     toolContext: TToolContext,
@@ -201,13 +204,18 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
           })
           const systemDelivery = buildSystemPromptDelivery(args.systemPrompt, args.stableCutoff)
           const providerSystem = systemDelivery.system ?? ''
-          const providerToolNames = this.turnRequestHelper.resolveProviderToolNames(
+          const providerToolNamePlan = this.turnRequestHelper.resolveProviderToolNamePlan(
             args.history,
             args.allowTools
           )
-          const aiTools = this.toolRegistry.toAiTools(args.toolContext, providerToolNames, {
-            toolSchemaChars: args.toolSchemaChars,
-          })
+          const aiTools = this.toolRegistry.toAiTools(
+            args.toolContext,
+            providerToolNamePlan.providerToolNames,
+            {
+              toolSchemaChars: args.toolSchemaChars,
+              historyToolNames: providerToolNamePlan.historyToolNames,
+            }
+          )
           const providerAvailableToolNames = Object.keys(aiTools).sort((left, right) =>
             left.localeCompare(right)
           )
