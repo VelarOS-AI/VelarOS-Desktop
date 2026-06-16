@@ -113,6 +113,7 @@ function createToolContext(args: {
         throw new Error('dev environment summary unavailable in this unit test')
       },
     } as any,
+    computer: {} as any,
     governance: {} as any,
     activeContext: {} as any,
     conversation: {} as any,

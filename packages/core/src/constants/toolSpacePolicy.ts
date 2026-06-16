@@ -49,6 +49,7 @@ const ToolSpaceConcreteCategoryOrder: ToolCategoryId[] = [
   'knowledge',
   'office',
   'system-control',
+  'computer-control',
   ...WorkspaceBundleMemberIds,
   'code-intelligence',
 ]
@@ -90,6 +91,15 @@ const ToolSpaceCategoryRules = {
     categoryId: 'system-control',
     scope: 'system',
     tier: 'space-base',
+  },
+  'computer-control': {
+    // OS-level desktop control lives in the system space but is an opt-in
+    // extension (not space-base), so it is never auto-enabled when entering the
+    // system space — the user must turn it on explicitly.
+    categoryId: 'computer-control',
+    scope: 'system',
+    tier: 'space-extension',
+    parentCategoryId: 'system-control',
   },
   workspace: {
     categoryId: 'workspace',

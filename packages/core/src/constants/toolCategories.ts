@@ -94,6 +94,16 @@ const ToolCategoryDefinitions: Record<ToolCategoryId, ToolCategoryDefinition> = 
       defaultState: 'needs_setup',
     },
   },
+  'computer-control': {
+    id: 'computer-control',
+    label: '桌面控制',
+    description:
+      'OS 级桌面控制（Computer Use）：截图并用鼠标/键盘操作任意原生应用。高风险，默认关闭，需显式启用。',
+    toolOs: {
+      domain: 'system',
+      defaultState: 'needs_setup',
+    },
+  },
   /**
    * 工作区一键总开关：不挂载具体工具，仅用于 tool_replace 一次展开为
    * workspace-inspect、workspace-edit、workspace-execute。

@@ -98,6 +98,10 @@ const DefaultToolMetadataByCategory: Record<ToolCategoryId, ToolMetadata> = {
   web: { exposure: { tier: 'situational', rank: 750 } },
   office: { exposure: { tier: 'specialized', rank: 800 } },
   'system-control': { exposure: { tier: 'specialized', rank: 900 } },
+  'computer-control': {
+    exposure: { tier: 'specialized', rank: 950 },
+    promptFeatureGate: 'computer-use',
+  },
 }
 
 function metadataEntry(toolName: string, metadata: ToolMetadata): readonly [string, ToolMetadata] {

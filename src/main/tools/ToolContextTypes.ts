@@ -58,6 +58,7 @@ import type {
 
 import type { ToolActiveContextApi } from './context/ActiveContextTypes'
 import type { ToolCodingSessionApi } from './context/CodingSessionTypes'
+import type { ToolComputerApi } from './context/ComputerContextTypes'
 import type { ToolConversationContextApi } from './context/ConversationContextTypes'
 import type { ToolGovernanceApi } from './context/GovernanceContextTypes'
 import type { ToolKnowledgeApi } from './context/KnowledgeContextTypes'
@@ -73,6 +74,7 @@ export type {
   CodingVerificationFailure,
   ToolCodingSessionApi,
 } from './context/CodingSessionTypes'
+export type { ToolComputerApi } from './context/ComputerContextTypes'
 export type { ToolConversationContextApi } from './context/ConversationContextTypes'
 export type {
   DelegationInspectionInput,
@@ -295,6 +297,8 @@ export interface ToolContext {
   browser: ToolBrowserApi
   /** 系统 API。 */
   system: ToolSystemApi
+  /** 桌面控制（Computer Use）API。 */
+  computer: ToolComputerApi
   /** 委派治理 API。 */
   governance: ToolGovernanceApi
   /** 活跃上下文 API。 */

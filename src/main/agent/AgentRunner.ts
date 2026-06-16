@@ -10,6 +10,7 @@ import {
   type SoloStreamLoop,
 } from '@velaros/agent-runtime'
 import { createOrchestratorRuntimeState } from '@velaros/agent-runtime'
+import { ComputerSidecarManager } from '@velaros/computer-runtime'
 import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
 import {
   DefaultExecutionWallClockDeadlineMs,
@@ -133,6 +134,9 @@ class AgentRunner {
   private readonly workspaceWritebackCoordinator: WorkspaceWritebackCoordinator
   /** 工具使用的浏览器运行时 API。 */
   private readonly browserRuntime: ToolBrowserRuntimeApi
+  /** 桌面控制 sidecar；可注入，否则首次使用时懒创建进程级单例。 */
+  private injectedComputerRuntime?: ComputerSidecarManager
+  private lazyComputerRuntime?: ComputerSidecarManager
   /** 宿主/系统命令沙盒生命周期。 */
   private readonly hostSandboxService = new HostExecutionSandboxService()
   /** 每次执行开始时读取系统/聊天配置。 */
@@ -165,9 +169,24 @@ class AgentRunner {
     this.workspaceSandboxService = domainServices.workspaceSandboxService
     this.workspaceWritebackCoordinator = domainServices.workspaceWritebackCoordinator
     this.browserRuntime = infrastructure.browserRuntime
+    this.injectedComputerRuntime = infrastructure.computerRuntime
     this.configService = infrastructure.configService
     this.toolRegistry = infrastructure.toolRegistry
     this.chatStateStore = infrastructure.chatStateStore
+  }
+
+  /**
+   * 解析桌面控制 sidecar：优先用注入实例，否则懒创建一个进程级单例。
+   * 只构造管理器对象，不在此处启动子进程；真正的启动由首个工具调用触发。
+   */
+  private resolveComputerRuntime(): ComputerSidecarManager {
+    if (this.injectedComputerRuntime) return this.injectedComputerRuntime
+    if (!this.lazyComputerRuntime) {
+      this.lazyComputerRuntime = new ComputerSidecarManager({
+        onLog: (message) => this.log.debug(message),
+      })
+    }
+    return this.lazyComputerRuntime
   }
 
   // ─── 主智能体：流式模式 ──────────────────────────────────────────────────
@@ -336,6 +355,7 @@ class AgentRunner {
           workspaceSandbox: workspaceSandboxApi,
           hostSandbox: hostSandboxApi,
           browserRuntime: this.browserRuntime,
+          computerRuntime: this.resolveComputerRuntime(),
           execution: loopConfig.execution,
           events,
           orchestrator,

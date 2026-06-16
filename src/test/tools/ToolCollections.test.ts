@@ -182,8 +182,8 @@ test('ToolCollections keeps the catalog bounded and balanced model face under bu
   )
   assert.equal(snapshot.totalCount, registry.names.length)
   assert.ok(
-    snapshot.totalDescriptionChars <= 33_500,
-    `registered tool descriptions should stay <=33500 chars, got ${snapshot.totalDescriptionChars}`
+    snapshot.totalDescriptionChars <= 34_500,
+    `registered tool descriptions should stay <=34500 chars, got ${snapshot.totalDescriptionChars}`
   )
   assert.ok(
     balancedExposure.allowedTools.length <= 100,

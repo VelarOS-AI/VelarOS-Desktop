@@ -112,6 +112,15 @@ const PromptFeatureManifestDefinitions = [
     categoryDefault: true,
   },
   {
+    id: 'computer-use',
+    label: 'Computer Use',
+    labelKey: 'chat.composerPluginComputerUse',
+    iconId: 'browser',
+    toolCategoryIds: ['computer-control'],
+    pluginFeature: true,
+    categoryDefault: true,
+  },
+  {
     id: 'widget',
     label: 'Widget',
     labelKey: 'chat.composerPluginWidget',

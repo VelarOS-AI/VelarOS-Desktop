@@ -161,6 +161,8 @@ export type ToolCategoryId =
   | 'knowledge'
   | 'office'
   | 'system-control'
+  /** OS 级桌面控制（Computer Use）：截图/鼠标/键盘控制任意应用，默认关闭。 */
+  | 'computer-control'
   /** 虚拟总开关：在 tool_replace 中展开为 workspace-inspect / edit / execute。 */
   | 'workspace'
   | 'workspace-inspect'
