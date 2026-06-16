@@ -379,7 +379,7 @@ test('search_memories absorbs browse entity lookup and user profile recall modes
   assert.equal(entity.results[0]?.id, projectMemory.id)
 
   assert.equal(profile.mode, 'profile')
-  assert.deepEqual(listCalls[1], { kinds: [MemoryKinds.USER], limit: 20 })
+  assert.deepEqual(listCalls[1], { kinds: [MemoryKinds.USER, MemoryKinds.FEEDBACK], limit: 20 })
   assert.match(profile.profile, /先给结论/)
   assert.equal(profile.memories[0]?.id, userMemory.id)
 })

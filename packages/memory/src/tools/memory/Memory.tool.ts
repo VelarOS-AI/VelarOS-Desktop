@@ -197,7 +197,7 @@ const searchMemories = defineMemoryTool<SearchMemoriesInput>({
             'search：按 query 做语义和文本搜索。',
             'browse：不传语义 query，按类型浏览近期记忆。',
             'entity：按实体名查找相关记忆。',
-            'profile：读取 user 类型记忆形成用户画像。',
+            'profile：读取 user 与 feedback 记忆形成用户与协作画像。',
           ],
           notes: ['默认根据参数推断：有 entityName 用 entity；有 query 用 search；否则 browse。'],
         })
@@ -300,7 +300,10 @@ const searchMemories = defineMemoryTool<SearchMemoriesInput>({
     const mode = input.mode ?? (input.entityName ? 'entity' : input.query ? 'search' : 'browse')
 
     if (mode === 'profile') {
-      const memories = await ctx.memory.listMemories({ kinds: [MemoryKinds.USER], limit: 20 })
+      const memories = await ctx.memory.listMemories({
+        kinds: [MemoryKinds.USER, MemoryKinds.FEEDBACK],
+        limit: 20,
+      })
       return {
         mode,
         count: memories.length,
