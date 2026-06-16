@@ -12,6 +12,7 @@ import { TimerScope } from '@velaros/core/utils/TimerScope'
 import { AgentModelResolver, ModelRequestService } from '@velaros/model-runtime'
 
 import type { ConfigService } from '../config/Service'
+import { resolveAuxiliaryModelRuntime } from '../model/AuxiliaryModelRuntime'
 
 const AiSdkMaxRetries = 0
 const GuidanceRelayTimeoutMs = 15_000
@@ -80,7 +81,12 @@ class SubAgentGuidanceRelayService {
   ): Promise<unknown> {
     const chatConfig = this.configService.chatConfig
     const systemConfig = this.configService.systemConfig
-    const runtime = await this.modelResolver.resolve(chatConfig, systemConfig)
+    const runtime = await resolveAuxiliaryModelRuntime({
+      taskId: 'subAgentGuidanceRelay',
+      chatConfig,
+      systemConfig,
+      modelResolver: this.modelResolver,
+    })
     return this.modelRequestService.planSubAgentGuidanceRelay<unknown>({
       model: runtime.provider(runtime.model, runtime.modelRequestOptions),
       prompt: buildGuidanceRelayPrompt({

@@ -230,9 +230,12 @@ function isFiniteTimestamp(value: any): value is number {
 export function getToolDurationMs(
   block: Pick<ToolCallBlock, 'startedAt' | 'finishedAt' | 'result'>
 ): Nullable<number> {
+  const resultDurationMs = readDurationFromResult(block.result)
+  if (isPresent(resultDurationMs)) return resultDurationMs
+
   if (isFiniteTimestamp(block.startedAt) && isFiniteTimestamp(block.finishedAt)) return Math.max(0, block.finishedAt - block.startedAt)
 
-  return readDurationFromResult(block.result)
+  return null
 }
 
 function shouldShowToolDurationMs(durationMs: Nullable<number>): durationMs is number {

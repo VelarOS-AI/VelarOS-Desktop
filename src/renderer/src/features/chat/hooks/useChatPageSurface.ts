@@ -5,7 +5,6 @@
  * 中文：薄重导出层；具体实现见目录内 `index`，保留此路径以避免解析优先级问题。
  */
 
-export type { UseChatPagePreflightBridgeParams } from './useChatPagePreflightBridge'
 export { chatPageWorkspaceRefreshKey } from './useChatPageSurface/chatPageWorkspaceRefreshKey'
 export {
   type UseChatPageChatContextSliceParams,

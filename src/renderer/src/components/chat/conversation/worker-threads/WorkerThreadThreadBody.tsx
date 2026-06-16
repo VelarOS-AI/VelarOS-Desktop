@@ -1,4 +1,4 @@
-import { type ReactElement,useCallback, useMemo, useState } from 'react'
+import { type ReactElement, useCallback, useMemo, useState } from 'react'
 
 import type { ChatMessage, WorkspaceRootEntry } from '@velaros/core/types'
 
@@ -27,6 +27,7 @@ export interface WorkerThreadThreadBodyProps {
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
+  showGuidanceInput?: boolean
   t: (key: MessageKey, params?: Record<string, string | number>) => string
 }
 
@@ -39,6 +40,7 @@ export function WorkerThreadThreadBody({
   onOpenBrowserLink,
   onOpenFileChange,
   onReviewFileChanges,
+  showGuidanceInput = true,
   t,
 }: WorkerThreadThreadBodyProps): ReactElement {
   const [localGuidanceMessages, setLocalGuidanceMessages] = useState<ChatMessage[]>([])
@@ -79,11 +81,13 @@ export function WorkerThreadThreadBody({
           canRewindToMessage={false}
         />
       </div>
-      <WorkerThreadGuidanceInput
-        sessionId={sessionId}
-        thread={thread}
-        onGuidanceSent={handleGuidanceSent}
-      />
+      {showGuidanceInput ? (
+        <WorkerThreadGuidanceInput
+          sessionId={sessionId}
+          thread={thread}
+          onGuidanceSent={handleGuidanceSent}
+        />
+      ) : null}
     </>
   )
 }

@@ -1,7 +1,7 @@
 /**
  * @test-meta
  * title: 聊天代码块渐进展开
- * summary: 渲染层 · 聊天：验证长代码块默认折叠并按固定步长逐段展开。
+ * summary: 渲染层 · 聊天：验证长代码块只在完成后折叠，并按指数步长逐段展开。
  * area: renderer
  */
 import assert from 'node:assert/strict'
@@ -23,6 +23,33 @@ test('code block line counting ignores trailing fence newline', () => {
 test('short code blocks stay fully visible', () => {
   assert.equal(shouldCollapseCodeBlock({ totalLines: 12, visibleLines: 12 }), false)
   assert.equal(shouldCollapseCodeBlock({ totalLines: 13, visibleLines: 12 }), true)
+})
+
+test('streaming code blocks stay fully visible until the final render', () => {
+  assert.equal(
+    shouldCollapseCodeBlock({
+      isStreaming: true,
+      totalLines: 96,
+      visibleLines: 12,
+    }),
+    false
+  )
+  assert.equal(
+    shouldShowCodeBlockCollapseButton({
+      isStreaming: true,
+      totalLines: 96,
+      visibleLines: 96,
+    }),
+    false
+  )
+  assert.equal(
+    shouldCollapseCodeBlock({
+      isStreaming: false,
+      totalLines: 96,
+      visibleLines: 12,
+    }),
+    true
+  )
 })
 
 test('long code blocks expand exponentially until complete', () => {

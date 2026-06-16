@@ -20,13 +20,17 @@ function readRendererFile(relativePath: string): string {
   return readFileSync(resolve(RendererDir, relativePath), 'utf8')
 }
 
-test('ChatConversationPane renders worker threads through the transcript after-message slot', () => {
+test('ChatConversationPane renders worker threads through transcript slots', () => {
   const pane = readRendererFile('components/chat/conversation/layout/ChatConversationPane.tsx')
   const transcript = readRendererFile('components/chat/conversation/layout/ChatTranscript.tsx')
+  const segments = readRendererFile('components/chat/conversation/bubbles/AssistantMessageSegments.tsx')
 
   assert.match(pane, /groupWorkerThreadsByTranscriptAnchor/u)
   assert.match(pane, /renderAfterMessage=\{renderWorkerThreadsAfterMessage\}/u)
+  assert.match(pane, /renderAfterToolCall=\{renderWorkerThreadsAfterToolCall\}/u)
   assert.match(transcript, /renderAfterMessage/u)
+  assert.match(transcript, /renderAfterToolCall/u)
+  assert.match(segments, /renderAfterToolCall/u)
 
   const transcriptIndex = pane.indexOf('<ChatTranscript')
   const legacyPanelIndex = pane.indexOf('{!workerThreads.isEmpty && (')

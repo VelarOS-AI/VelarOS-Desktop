@@ -112,44 +112,9 @@
   width: 7px;
   height: 7px;
   border-radius: var(--ui-radius-round);
-  background: var(--status-blue);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--status-blue) 12%, transparent);
-  flex-shrink: 0;
-}
-
-.workerThreadStage :global([data-status='completed']) .workerThreadStageTabDot {
   background: var(--status-green);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--status-green) 12%, transparent);
-}
-
-.workerThreadStage :global([data-status='failed']) .workerThreadStageTabDot {
-  background: var(--status-red);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--status-red) 12%, transparent);
-}
-
-.workerThreadStage :global([data-status='waiting']) .workerThreadStageTabDot {
-  background: var(--status-amber);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--status-amber) 12%, transparent);
-}
-
-.workerThreadStageHeader {
-  @apply flex shrink-0 items-start justify-between gap-3 border-b px-4 py-3;
-  border-color: var(--input);
-  background: var(--dt-header-bg);
-}
-
-.workerThreadStageTitleGroup {
-  @apply flex min-w-0 flex-col gap-1;
-}
-
-.workerThreadStageTitle {
-  @apply min-w-0 truncate text-[13px] font-semibold;
-  color: var(--foreground);
-}
-
-.workerThreadStageMeta {
-  @apply min-w-0 truncate text-[11px];
-  color: var(--foreground-tertiary);
+  flex-shrink: 0;
 }
 
 .workerThreadStageBody {

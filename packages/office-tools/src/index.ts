@@ -6,6 +6,7 @@ import { structureToolDescriptionsForCategory } from '@velaros/core/utils/ToolDe
  * 聚合 Word / PPT / Excel / PDF 四个工具模块，对外暴露 officeTools 对象。
  */
 
+export type { ConvertDocumentToMarkdownInput } from './markitdownTool'
 export type {
   NormalizedWordInput,
   NormalizeWordInputResult,
@@ -64,7 +65,6 @@ export type {
   PdfMetadataInput,
   PdfTextStampInput,
 } from './pdfTools'
-export type { ConvertDocumentToMarkdownInput } from './markitdownTool'
 export type {
   CreatePresentationInput,
   PptElement,
@@ -92,8 +92,8 @@ export type {
   WordTextRun,
 } from './wordTool'
 
-import { pdfTools } from './pdf.tool'
 import { convertDocumentToMarkdown } from './markitdownTool'
+import { pdfTools } from './pdf.tool'
 import { presentationTools } from './presentation.tool'
 import { previewTools } from './preview.tool'
 import { spreadsheetTools } from './spreadsheet.tool'

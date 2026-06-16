@@ -297,10 +297,10 @@ test('chat workspace stage lazy-loads the embedded workbench companion', () => {
   assert.match(chrome, /createPortal\(topBarControls, topBarControlsHost\)/u)
   assert.match(chrome, /debugFeaturesEnabled && onDebugOpenChange/u)
   assert.match(chrome, /WrenchIcon/u)
-  assert.match(chrome, /disabled=\{!hasWorkspaceStageControls\}[\s\S]*SidebarSimpleIcon/u)
+  assert.match(chrome, /disabled=\{!hasWorkspaceStage\}[\s\S]*SidebarSimpleIcon/u)
   assert.match(
     chrome,
-    /!hasWorkerThreadStage && hasWorkspaceStageControls && isWorkspaceStageOpen \? \([\s\S]*CornersOutIcon[\s\S]*hasProjectStage \? \([\s\S]*FolderIcon[\s\S]*SidebarSimpleIcon[\s\S]*WrenchIcon/u
+    /hasWorkspaceStage && isWorkspaceStageOpen \? \([\s\S]*CornersOutIcon[\s\S]*!isWorkerThreadPaneActive && hasProjectStage \? \([\s\S]*FolderIcon[\s\S]*SidebarSimpleIcon[\s\S]*WrenchIcon/u
   )
   assert.match(chrome, /const \[isWorkspaceStageFilePanelOpen,\s*setIsWorkspaceStageFilePanelOpen\] = useState\(false\)/u)
   assert.match(chrome, /const \[isWorkspaceStageOpen,\s*setIsWorkspaceStageOpen\] = useState\(false\)/u)
@@ -361,10 +361,20 @@ test('chat workspace stage routes conversation file actions into the embedded wo
 
   assert.match(chrome, /ChatWorkspaceStageFileActions/u)
   assert.match(chrome, /onFileActionsChange=\{setStageFileActions\}/u)
-  assert.match(chrome, /isFunction\(children\) \? children\(stageFileActions\) : children/u)
+  assert.match(chrome, /isFunction\(children\) \? children\(chatRailFileActions\) : children/u)
+  assert.match(chrome, /const \[pendingFileChangeEntry,\s*setPendingFileChangeEntry\] =\s*useState/u)
+  assert.match(chrome, /const \[pendingReviewFileChangeEntries,\s*setPendingReviewFileChangeEntries\] =\s*useState/u)
+  assert.match(chrome, /const chatRailFileActions = useMemo/u)
+  assert.match(chrome, /onSelectedWorkerThreadIdChange\?\.\(null\)[\s\S]*setIsWorkspaceStageOpen\(true\)[\s\S]*setPendingFileChangeEntry\(entry\)/u)
+  assert.match(chrome, /requestedFileChangeEntry=\{pendingFileChangeEntry\}/u)
+  assert.match(chrome, /requestedReviewFileChangeEntries=\{pendingReviewFileChangeEntries\}/u)
   assert.match(stage, /onFileActionsChange/u)
+  assert.match(stage, /requestedFileChangeEntry\?: LooseOptional<FileChangeSummaryListEntry>/u)
+  assert.match(stage, /requestedReviewFileChangeEntries\?: LooseOptional<FileChangeSummaryListEntry\[\]>/u)
   assert.match(stage, /handleWorkbenchChatFileChangeOpen/u)
   assert.match(stage, /handleWorkbenchChatFileChangesReview/u)
+  assert.match(stage, /handleWorkbenchChatFileChangeOpen\(requestedFileChangeEntry\)/u)
+  assert.match(stage, /handleWorkbenchChatFileChangesReview\(requestedReviewFileChangeEntries\)/u)
   assert.match(stage, /handleWorkbenchChatWorkspacePathOpen/u)
   assert.match(chatPage, /workspaceStageActions/u)
   assert.match(chatPage, /onOpenFileChange=\{workspaceStageActions\.onOpenFileChange\}/u)
@@ -413,6 +423,8 @@ test('workspace file links activate project or system workspace stages before fa
   assert.match(chatPage, /requestedSystemWorkspacePath/u)
   assert.match(chatPage, /openWorkspacePathInStage/u)
   assert.match(chatPage, /findWorkspaceRootForPath\(path, workspace\.projectRoots\)/u)
+  assert.match(chatPage, /setSelectedWorkerThreadId\(null\)[\s\S]*setRequestedSystemWorkspacePath\(path\)/u)
+  assert.match(chatPage, /setSelectedWorkerThreadId\(null\)[\s\S]*setRequestedWorkspacePath\(path\)/u)
   assert.match(chatPage, /await workspace\.setActiveProjectRootPath\(projectRoot\.path\)/u)
   assert.match(chatPage, /if \(workspace\.isSystemWorkspaceActive\)/u)
   assert.match(chatPage, /setRequestedSystemWorkspacePath\(path\)/u)

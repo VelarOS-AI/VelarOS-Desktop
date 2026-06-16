@@ -126,7 +126,7 @@ const DefaultToolMetadataByName = Object.fromEntries([
   metadataEntry('show_user_action_cards', {
     exposure: residentToolExposure(10, CompactAndLargerExposureProfiles),
     render: {
-      leadingKind: 'system-tools',
+      leadingKind: 'user-action',
       activityKinds: ['user-input'],
       dedicatedRender: true,
     },
@@ -141,40 +141,40 @@ const DefaultToolMetadataByName = Object.fromEntries([
   }),
   metadataEntry('get_goal', {
     exposure: residentToolExposure(31),
-    render: { leadingKind: 'tool-catalog' },
+    render: { leadingKind: 'goal' },
   }),
   metadataEntry('create_goal', {
     exposure: residentToolExposure(32),
-    render: { leadingKind: 'tool-catalog' },
+    render: { leadingKind: 'goal' },
   }),
   metadataEntry('update_goal', {
     exposure: residentToolExposure(33),
-    render: { leadingKind: 'tool-catalog' },
+    render: { leadingKind: 'goal' },
   }),
   metadataEntry('list_active_directives', {
     exposure: {
       tier: 'essential',
       rank: 34,
     },
-    render: { leadingKind: 'tool-catalog' },
+    render: { leadingKind: 'active-directive' },
   }),
   metadataEntry('upsert_active_directive', {
     exposure: {
       tier: 'essential',
       rank: 35,
     },
-    render: { leadingKind: 'tool-catalog' },
+    render: { leadingKind: 'active-directive' },
   }),
   metadataEntry('archive_active_directive', {
     exposure: {
       tier: 'essential',
       rank: 36,
     },
-    render: { leadingKind: 'tool-catalog' },
+    render: { leadingKind: 'archive' },
   }),
   metadataEntry('switch_run_profile', {
     exposure: residentToolExposure(40, CompactAndLargerExposureProfiles),
-    render: { leadingKind: 'tool-catalog' },
+    render: { leadingKind: 'run-profile' },
   }),
   metadataEntry('bash', {
     exposure: residentToolExposure(50),
@@ -205,7 +205,7 @@ const DefaultToolMetadataByName = Object.fromEntries([
   }),
   metadataEntry('dispatch_agent', {
     exposure: residentToolExposure(70, BalancedAndLargerExposureProfiles),
-    render: { leadingKind: 'system-tools' },
+    render: { leadingKind: 'agent-dispatch' },
   }),
 
   metadataEntry(wsTool.status, {
@@ -474,6 +474,9 @@ const DefaultToolMetadataByName = Object.fromEntries([
   metadataEntry('get_memory', {
     render: { leadingKind: 'memory' },
   }),
+  metadataEntry('archive_memory', {
+    render: { leadingKind: 'archive' },
+  }),
   ...metadataEntries(['get_knowledge_diagnostics', 'sync_knowledge_workspace'], {
     render: { leadingKind: 'knowledge' },
   }),
@@ -493,9 +496,33 @@ const DefaultToolMetadataByName = Object.fromEntries([
   metadataEntry('request_confirmation', {
     exposure: residentToolExposure(45, CompactAndLargerExposureProfiles),
     render: {
-      leadingKind: 'system-tools',
+      leadingKind: 'user-confirmation',
       activityKinds: ['user-confirmation'],
     },
+  }),
+  metadataEntry('wait_for_observation', {
+    render: { leadingKind: 'wait' },
+  }),
+  metadataEntry('call_tool_with_timeout', {
+    render: { leadingKind: 'wait' },
+  }),
+  metadataEntry('call_tool_chain', {
+    render: { leadingKind: 'tool-batch' },
+  }),
+  metadataEntry('tool_request', {
+    render: { leadingKind: 'tool-request' },
+  }),
+  metadataEntry('tool_batch', {
+    render: { leadingKind: 'tool-batch' },
+  }),
+  metadataEntry('tool_find', {
+    render: { leadingKind: 'tool-find' },
+  }),
+  metadataEntry('tool_page', {
+    render: { leadingKind: 'tool-page' },
+  }),
+  metadataEntry('tool_reflect', {
+    render: { leadingKind: 'tool-reflect' },
   }),
   metadataEntry('ps', {
     exposure: residentToolExposure(52, CompactAndLargerExposureProfiles),

@@ -679,6 +679,8 @@ export const enUSMessages = {
     widgetReload: 'Rerun',
     widgetExpand: 'Expand widget',
     widgetCollapse: 'Collapse widget',
+    widgetCopyCode: 'Copy widget source',
+    widgetDownloadHtml: 'Download widget HTML',
     widgetShowCode: 'Show source',
     widgetHideCode: 'Hide source',
     richExpand: 'Expand',
@@ -2476,6 +2478,36 @@ export const enUSMessages = {
     summarizerModelLabel: 'Summarizer model',
     summarizerModelHint: 'Pick a cheaper/faster model to lower the cost of semantic compaction.',
     summarizerModelPlaceholder: 'For example gpt-4o-mini',
+    auxiliaryModelModelLabel: '{task} model',
+    auxiliaryModelModelHint:
+      'Leave empty to use the selected provider default. Falls back to the main chat model when unavailable.',
+    auxiliaryModelModelPlaceholder: 'For example gpt-4o-mini',
+    auxiliaryModelTask: {
+      thinkingTranslation: {
+        label: 'Thinking translation',
+        hint: 'Translates model reasoning into the interface language.',
+      },
+      gitCommitMessage: {
+        label: 'Git commit subject',
+        hint: 'Generates a one-line commit message from Git status and diff.',
+      },
+      memoryChatDraft: {
+        label: 'Chat memory draft',
+        hint: 'Extracts automatic memory drafts from QA turns or multi-turn windows.',
+      },
+      memoryCuration: {
+        label: 'Memory curation',
+        hint: 'Cleans manual or feedback input into bounded long-term memories.',
+      },
+      memoryRelevance: {
+        label: 'Memory relevance',
+        hint: 'Selects which candidate memories should be injected into the current turn.',
+      },
+      subAgentGuidanceRelay: {
+        label: 'Sub-agent guidance relay',
+        hint: 'Rewrites appended user guidance for the relevant running sub-agents.',
+      },
+    },
     embeddingRebuildLabel: 'Rebuild vector index',
     embeddingRebuildHint:
       'After switching the embedding model, manually rebuild the vector index for memories and knowledge.',
@@ -2807,6 +2839,7 @@ export const enUSMessages = {
       create_latex_pdf: 'LaTeX to PDF',
       edit_pdf_document: 'Edit PDF',
       preview_office_document: 'Office preview',
+      convert_document_to_markdown: 'Document to Markdown',
       enter_browser_site: 'Enter site',
       leave_browser_site: 'Leave site',
       browser_show_page: 'Show page',
@@ -2974,6 +3007,8 @@ export const enUSMessages = {
       edit_pdf_document: 'Edit pages, stamps, rotation, and metadata in an existing PDF.',
       preview_office_document:
         'Parse Office documents and optionally generate browser HTML previews.',
+      convert_document_to_markdown:
+        'Convert Office, PDF, or text-like documents into Markdown with MarkItDown.',
       enter_browser_site:
         'Open a URL in the internal controlled browser and bind the current session to that site browser workspace.',
       leave_browser_site: 'Leave the current site browser workspace and close the page session.',

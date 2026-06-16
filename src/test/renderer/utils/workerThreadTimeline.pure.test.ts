@@ -24,6 +24,34 @@ function message(id: string, timestamp: number): ChatMessage {
   }
 }
 
+function dispatchAgentMessage(
+  id: string,
+  timestamp: number,
+  toolCallId: string,
+  threadId: string
+): ChatMessage {
+  return {
+    id,
+    role: 'assistant',
+    blocks: [
+      {
+        type: 'tool-call',
+        toolName: 'dispatch_agent',
+        toolCallId,
+        args: {},
+        result: [
+          'done',
+          '',
+          '<subagent-result type="application/json">',
+          JSON.stringify({ thread_id: threadId, status: 'completed', summary: 'done' }),
+          '</subagent-result>',
+        ].join('\n'),
+      },
+    ],
+    timestamp,
+  }
+}
+
 function thread(threadId: string, startedAt: number): ChatWorkerThread {
   return {
     threadId,
@@ -72,4 +100,36 @@ test('worker threads anchor to the prior transcript message instead of the strea
     ['after-third']
   )
   assert.equal(placement.afterMessageId.has('assistant-1'), false)
+})
+
+test('worker threads anchor to their dispatch_agent tool call before timestamp fallback', () => {
+  const placement = groupWorkerThreadsByTranscriptAnchor(
+    [
+      dispatchAgentMessage('assistant-dispatch', 100, 'dispatch-tool-1', 'subagent:thread-1'),
+      message('assistant-summary', 300),
+    ],
+    [thread('subagent:thread-1', 350)]
+  )
+
+  assert.deepEqual(
+    placement.afterToolCallId.get('dispatch-tool-1')?.map((item) => item.threadId),
+    ['subagent:thread-1']
+  )
+  assert.equal(placement.afterMessageId.has('assistant-summary'), false)
+})
+
+test('worker thread dispatch anchors prefer the matching call nearest to the thread start', () => {
+  const placement = groupWorkerThreadsByTranscriptAnchor(
+    [
+      dispatchAgentMessage('assistant-dispatch-1', 100, 'dispatch-tool-1', 'subagent:thread-1'),
+      dispatchAgentMessage('assistant-dispatch-2', 500, 'dispatch-tool-2', 'subagent:thread-1'),
+    ],
+    [thread('subagent:thread-1', 350)]
+  )
+
+  assert.deepEqual(
+    placement.afterToolCallId.get('dispatch-tool-1')?.map((item) => item.threadId),
+    ['subagent:thread-1']
+  )
+  assert.equal(placement.afterToolCallId.has('dispatch-tool-2'), false)
 })

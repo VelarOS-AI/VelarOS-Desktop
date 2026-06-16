@@ -5,14 +5,55 @@
   min-width: 0;
 }
 
+.shell {
+  overflow: hidden;
+  width: 100%;
+  min-width: 0;
+  border-radius: var(--ui-radius-panel);
+  background: var(--background-panel-strong, var(--background));
+}
+
+.header {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 12px;
+  background: color-mix(in srgb, var(--background-panel) 92%, var(--background-panel-strong, var(--background)));
+}
+
+.title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--foreground);
+  font-size: var(--ui-font-body-md);
+  font-weight: 600;
+  line-height: var(--ui-line-compact);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.body {
+  min-width: 0;
+  padding: 0;
+}
+
+.actions {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+}
+
 .actionButton {
   flex: 0 0 auto;
   opacity: 0.72;
   transition: opacity 150ms ease;
 }
 
-.root:hover .actionButton,
-.root:focus-within .actionButton {
+.shell:hover .actionButton,
+.shell:focus-within .actionButton {
   opacity: 1;
 }
 

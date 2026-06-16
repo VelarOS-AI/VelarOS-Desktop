@@ -111,7 +111,7 @@ test('App shell hides the top-center workspace switcher until the chat session s
   )
   assert.match(
     appSource,
-    /const chatSpaceDock = optionalWhen\(\s*isBrowserLayoutCapablePage && hasStartedChatSession,/u
+    /const chatSpaceDock = optionalWhen\(\s*isBrowserLayoutCapablePage && hasStartedChatSession && !!chatTopBarSession,/u
   )
   assert.match(appSource, /showWorkspaceSwitcher=\{hasStartedChatSession\}/u)
   assert.match(controlsSource, /showWorkspaceSwitcher:\s*boolean/u)

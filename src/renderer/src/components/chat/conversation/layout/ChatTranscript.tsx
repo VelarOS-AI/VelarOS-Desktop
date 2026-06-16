@@ -4,6 +4,7 @@ import type {
   ChatMessage,
   ChatProviderId,
   SessionLineageContext,
+  ToolCallBlock as ToolCallBlockType,
   UserActionCardResult,
   WorkspaceRootEntry,
 } from '@velaros/core/types'
@@ -62,6 +63,7 @@ interface ChatTranscriptProps {
   getRuntimeCostContexts?: (message: ChatMessage) => ChatTurnContextSnapshot[]
   getGoalCompletionSummary?: (message: ChatMessage) => Nullable<GoalCompletionActivitySummary>
   renderAfterMessage?: (message: ChatMessage) => Nullable<ReactNode>
+  renderAfterToolCall?: (block: ToolCallBlockType) => Nullable<ReactNode>
   getDvdAction?: (message: ChatMessage) => LooseOptional<{
     label: string
     disabled?: boolean
@@ -109,6 +111,7 @@ function ChatTranscriptInner({
   getRuntimeCostContexts,
   getGoalCompletionSummary,
   renderAfterMessage,
+  renderAfterToolCall,
   getDvdAction,
   onOpenBrowserLink,
   onOpenFileChange,
@@ -151,6 +154,7 @@ function ChatTranscriptInner({
             billingModel={billingModel}
             runtimeCostContexts={getRuntimeCostContexts?.(message) ?? EmptyRuntimeCostContexts}
             goalCompletionSummary={toNullable(getGoalCompletionSummary?.(message))}
+            renderAfterToolCall={renderAfterToolCall}
             getDvdAction={getDvdAction}
             onOpenBrowserLink={onOpenBrowserLink}
             onOpenFileChange={onOpenFileChange}
@@ -197,6 +201,7 @@ function ChatTranscriptInner({
       onRewindToMessage,
       onTranslateThinkingBlock,
       planUpdateIndexByToolCallId,
+      renderAfterToolCall,
       sessionId,
       showToolDetails,
       workspaceRoots,

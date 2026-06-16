@@ -45,8 +45,7 @@ async function observeFile(
   ctx: ToolContext,
   startedAt: number
 ): Promise<Observation> {
-  const rootPath = requireWorkspaceRoot(ctx)
-  const filePath = resolveWorkspaceFilePath(rootPath, target.path)
+  const filePath = resolveObservationFilePath(ctx, target.path)
 
   try {
     const fileStat = await stat(filePath)
@@ -80,12 +79,15 @@ async function observeFile(
   }
 }
 
-function requireWorkspaceRoot(ctx: ToolContext): string {
-  if (!ctx.hasWorkspaceRoot()) {
-    throw new AppError('VALIDATION', 'File observation requires an active workspace root.')
-  }
+function resolveObservationFilePath(ctx: ToolContext, inputPath: string): string {
+  if (ctx.hasWorkspaceRoot()) return resolveWorkspaceFilePath(ctx.workspace.getRootPath(), inputPath)
 
-  return ctx.workspace.getRootPath()
+  if (isAbsolute(inputPath)) return resolve(inputPath)
+
+  throw new AppError(
+    'VALIDATION',
+    'Relative file observation paths require an active workspace root; pass an absolute path for system scratch files.'
+  )
 }
 
 function resolveWorkspaceFilePath(rootPath: string, inputPath: string): string {

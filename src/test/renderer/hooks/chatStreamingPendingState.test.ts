@@ -14,7 +14,7 @@ import {
   STREAM_TYPING_INTERVAL_MS,
 } from '../../../renderer/src/hooks/chat/runtime/models/chatStreamingPendingState'
 
-test('streaming pending state creates a clean typewriter buffer', () => {
+test('streaming pending state creates a clean text flush buffer', () => {
   const state = createPendingStreamSessionState()
 
   assert.equal(state.pendingTextDelta, '')

@@ -411,6 +411,34 @@ test('ContextRetrievalReferences scans truncated JSON previews without parse deb
   }
 })
 
+test('ContextRetrievalReferences ignores depth-limited placeholders without parse debug noise', () => {
+  const debugCalls: unknown[][] = []
+  const originalLog = globalThis.Log
+
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: (...args: unknown[]) => debugCalls.push(args),
+      info: () => undefined,
+      warn: () => undefined,
+      error: () => undefined,
+    }),
+  })
+
+  try {
+    const artifactReferences = contextRetrievalReferences.collectReferencedArtifactPaths(
+      '',
+      {
+        preview: '[Depth limit reached while serializing display result]',
+      }
+    )
+
+    assert.deepEqual(artifactReferences, [])
+    assert.equal(debugCalls.length, 0)
+  } finally {
+    Reflect.set(globalThis, 'Log', originalLog)
+  }
+})
+
 test('ContextRetrievalReferences rejects artifact paths that escape through parent segments', () => {
   const escapingArtifactPath = `${join(
     tmpdir(),

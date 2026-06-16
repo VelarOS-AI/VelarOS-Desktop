@@ -42,7 +42,6 @@ const LazyToolCallBlock = lazy(async () =>
 type MessageContentBlockRenderContext = {
   isStreaming: boolean
   autoCollapseThinking: boolean
-  showStreamingCaret: boolean
   sessionId: string
   messageId: string
   runMarker: LooseOptional<ChatMessageRunMarker>
@@ -69,7 +68,7 @@ interface MessageContentBlockProps {
   block: ContentBlock
   isStreaming: boolean
   autoCollapseThinking?: boolean
-  showStreamingCaret: boolean
+  animateStreamingText: boolean
   sessionId: string
   messageId: string
   runMarker?: LooseOptional<ChatMessageRunMarker>
@@ -236,7 +235,7 @@ function MessageContentBlockInner({
   block,
   isStreaming,
   autoCollapseThinking = false,
-  showStreamingCaret,
+  animateStreamingText,
   sessionId,
   messageId,
   runMarker = null,
@@ -256,7 +255,6 @@ function MessageContentBlockInner({
     return renderer(block, {
       isStreaming,
       autoCollapseThinking,
-      showStreamingCaret,
       sessionId,
       messageId,
       runMarker,
@@ -276,7 +274,7 @@ function MessageContentBlockInner({
       <Suspense fallback={<PlainTextBlockFallback block={block} />}>
         <LazyStreamingTextBlock
           block={block}
-          showCaret={showStreamingCaret}
+          animateText={animateStreamingText}
           formatPathForDisplay={formatPathForDisplay}
           onOpenBrowserLink={onOpenBrowserLink}
           onOpenWorkspacePath={onOpenWorkspacePath}
@@ -305,7 +303,7 @@ function areTextBlockPropsEqual(
     prev.formatPathForDisplay === next.formatPathForDisplay &&
     prev.onOpenBrowserLink === next.onOpenBrowserLink &&
     prev.onOpenWorkspacePath === next.onOpenWorkspacePath &&
-    (!prev.isStreaming || prev.showStreamingCaret === next.showStreamingCaret) &&
+    (!prev.isStreaming || prev.animateStreamingText === next.animateStreamingText) &&
     (prev.isStreaming || areRunMarkersEqual(prev.runMarker, next.runMarker))
   )
 }

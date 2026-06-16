@@ -102,7 +102,10 @@ export const fileTargetSchema = z.object({
   path: z.string().min(1).max(1_000).describe(
     parameterDescription({
       description: '要观察的文件路径。',
-      usage: ['传工作区相对路径，或当前工作区 root 内的绝对路径。'],
+      usage: [
+        '有工作区时传工作区相对路径，或当前工作区 root 内的绝对路径。',
+        '无工作区时必须传绝对路径，适合观察 /tmp 等系统 scratch 文件。',
+      ],
     })
   ),
   expected: z.enum(['exists', 'modified']).describe(

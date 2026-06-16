@@ -8,6 +8,7 @@ import { isOpenRouterCompatibleProvider } from '@velaros/core/constants/modelCat
 import type { AgentProviderAdapterConfig, ChatProviderId } from '@velaros/core/types'
 
 import type {
+  AuxiliaryModelSettingsCardProps,
   ContextSummarizerModelSettingsCardProps,
   EmbeddingModelSettingsCardProps,
   ModelProviderConfigCardControl,
@@ -15,6 +16,7 @@ import type {
 } from '@components/business/model'
 import { useRendererPreferences, useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
+import { useAuxiliaryModelSettings } from '@hooks/settings/model/useAuxiliaryModelSettings'
 import { useContextSummarizerModelSettings } from '@hooks/settings/model/useContextSummarizerModelSettings'
 import { useEmbeddingModelSettings } from '@hooks/settings/model/useEmbeddingModelSettings'
 import {
@@ -50,6 +52,7 @@ export interface UseModelSettingsReturn {
   }
   embeddingCard: EmbeddingModelSettingsCardProps
   summarizerCard: ContextSummarizerModelSettingsCardProps
+  auxiliaryCard: AuxiliaryModelSettingsCardProps
   teamConfigImport: Nullable<TeamModelConfigImportCardProps>
   footer: {
     saveState: ReturnType<typeof useChatConfig>['saveState']
@@ -72,6 +75,7 @@ export function useModelSettings(): UseModelSettingsReturn {
   })
   const embeddingCard = useEmbeddingModelSettings()
   const summarizerCard = useContextSummarizerModelSettings()
+  const auxiliaryCard = useAuxiliaryModelSettings()
   const teamConfigImport = useTeamModelConfigImportSettings()
   const providerPreset = getModelProviderManifest(providerSettings.selectedProvider)
   const providerManifest = getModelProviderManifest(providerSettings.selectedProvider)
@@ -163,6 +167,7 @@ export function useModelSettings(): UseModelSettingsReturn {
     },
     embeddingCard,
     summarizerCard,
+    auxiliaryCard,
     teamConfigImport: canConfigureTeamModel ? teamConfigImport : null,
     footer: {
       saveState,

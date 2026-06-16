@@ -1,12 +1,12 @@
-import React, { memo, useMemo, useState } from 'react'
+import React, { memo, useCallback, useMemo, useState } from 'react'
 import { WarningCircleIcon } from '@phosphor-icons/react'
 import { Streamdown } from 'streamdown'
 
 import type { ToolCallBlock } from '@velaros/core/types'
 import { Text } from '@velaros/ui/primitives/display/Text'
-import { CollapsibleBlockFrame } from '@velaros/ui/primitives/layout/CollapsibleBlockFrame'
 import { CopyButton } from '@velaros/ui/product/buttons/CopyButton'
 
+import { downloadTextFile } from '@utils/dom/download.utils'
 import {
   buildStreamdownCodeFence,
   resolveStreamdownMarkdownMode,
@@ -21,8 +21,19 @@ import { WidgetFrame } from './WidgetFrame'
 import { buildWidgetHtml, getWidgetCodeLanguage } from './widgetHtmlDocument'
 import { WidgetToolbarSection } from './WidgetToolbarSection'
 import { DEFAULT_WIDGET_HEIGHT } from './widgetToolConstants'
+import { WidgetToolShell } from './WidgetToolShell'
 
 import styles from '@/styles/components/debug/toolRenders/widget/WidgetToolRender.module.css'
+
+function buildWidgetDownloadFilename(title: string): string {
+  const baseName = title
+    .trim()
+    .replace(/[^\p{L}\p{N}._-]+/gu, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80)
+
+  return `${baseName || 'widget'}.html`
+}
 
 const WidgetToolRender = memo(function WidgetToolRender({
   block,
@@ -32,7 +43,6 @@ const WidgetToolRender = memo(function WidgetToolRender({
   sessionId?: string
 }): React.ReactElement {
   const { locale, t } = useI18n()
-  const [isExpanded, setIsExpanded] = useState(false)
   const [showCode, setShowCode] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
   const title = resolveWidgetTitle(block.args, locale, t('chat.widgetDefaultTitle'))
@@ -50,39 +60,38 @@ const WidgetToolRender = memo(function WidgetToolRender({
     [widgetCode]
   )
   const hasRenderableWidget = !!html && !!widgetCode && !block.error
-  const headerMeta = optionalWhenLazy((!hasRenderableWidget && !block.error), () => t('chat.widgetLoading'))
+  const handleDownload = useCallback((): void => {
+    if (!html) return
+
+    downloadTextFile(buildWidgetDownloadFilename(title), html, {
+      mimeType: 'text/html;charset=utf-8',
+    })
+  }, [html, title])
+
+  const actions = hasRenderableWidget ? (
+    <WidgetToolbarSection
+      copyLabel={t('chat.widgetCopyCode')}
+      copiedLabel={t('chat.codeBlockCopied')}
+      copyValue={widgetCode}
+      downloadLabel={t('chat.widgetDownloadHtml')}
+      reloadLabel={t('chat.widgetReload')}
+      showCode={showCode}
+      showCodeLabel={t('chat.widgetShowCode')}
+      hideCodeLabel={t('chat.widgetHideCode')}
+      actionButtonClassName={styles.actionButton}
+      onDownload={handleDownload}
+      onReload={() => {
+        setShowCode(false)
+        setReloadKey((value) => value + 1)
+      }}
+      onToggleCode={() => {
+        setShowCode((value) => !value)
+      }}
+    />
+  ) : null
 
   return (
-    <CollapsibleBlockFrame
-      className={styles.root}
-      open={isExpanded}
-      title={title}
-      meta={headerMeta}
-      titleTooltip={title}
-      expandLabel={t('chat.widgetExpand')}
-      collapseLabel={t('chat.widgetCollapse')}
-      onOpenChange={setIsExpanded}
-      actions={
-        optionalWhen(hasRenderableWidget, ((
-          <WidgetToolbarSection
-            reloadLabel={t('chat.widgetReload')}
-            showCode={showCode}
-            showCodeLabel={t('chat.widgetShowCode')}
-            hideCodeLabel={t('chat.widgetHideCode')}
-            actionButtonClassName={styles.actionButton}
-            onReload={() => {
-              setIsExpanded(true)
-              setShowCode(false)
-              setReloadKey((value) => value + 1)
-            }}
-            onToggleCode={() => {
-              setIsExpanded(true)
-              setShowCode((value) => !value)
-            }}
-          />
-        )))
-      }
-    >
+    <WidgetToolShell title={title} actions={actions}>
       {block.error ? (
         <div className={styles.stateRoot}>
           <WarningCircleIcon size={14} weight="fill" />
@@ -121,7 +130,7 @@ const WidgetToolRender = memo(function WidgetToolRender({
           />
         </div>
       )}
-    </CollapsibleBlockFrame>
+    </WidgetToolShell>
   )
 })
 

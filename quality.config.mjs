@@ -144,7 +144,7 @@ const qualityConfig = {
         'src/test/domain/devWorkbench/**',
         'src/test/domain/knowledge/**',
       ],
-      relatedDocs: ['docs/modules/domain-execution.md', 'docs/modules/domain-memory-knowledge.md'],
+      relatedDocs: ['docs/modules/domain-execution.md', 'docs/modules/domain-memory.md'],
       canRunInParallel: true,
       reports: [{ type: 'junit' }],
       timeoutMs: 180_000,
@@ -241,7 +241,7 @@ const qualityConfig = {
       ],
       relatedDocs: [
         'docs/modules/storage.md',
-        'docs/modules/domain-memory-knowledge.md',
+        'docs/modules/domain-memory.md',
       ],
       canRunInParallel: false,
       resourceLocks: ['sqlite', 'filesystem-workspace'],

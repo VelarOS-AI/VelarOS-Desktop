@@ -48,6 +48,12 @@ export const PersistedContextSummarizerConfigSchema = z.object({
   model: z.string().default(''),
 })
 
+/** 后台辅助任务模型配置。 */
+export const PersistedAuxiliaryModelConfigSchema = z.object({
+  provider: z.string().trim().optional(),
+  model: z.string().default(''),
+})
+
 /** 高级运行时控制。 */
 export const PersistedAdvancedRuntimeConfigSchema = z
   .object({
@@ -156,6 +162,7 @@ export const PersistedSystemConfigSchema = z.looseObject({
   openRouter: PersistedOpenRouterRoutingConfigSchema.optional(),
   memoryEmbedding: PersistedMemoryEmbeddingConfigSchema.optional(),
   contextSummarizer: PersistedContextSummarizerConfigSchema.optional(),
+  auxiliaryModels: z.record(z.string(), PersistedAuxiliaryModelConfigSchema).optional(),
   browser: PersistedBrowserConfigSchema.optional(),
   advancedRuntime: PersistedAdvancedRuntimeConfigSchema.optional(),
 })

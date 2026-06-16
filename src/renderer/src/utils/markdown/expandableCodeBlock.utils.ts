@@ -23,26 +23,34 @@ export function countCodeBlockLines(code: string): number {
 }
 
 export function shouldCollapseCodeBlock({
+  isStreaming = false,
   measuredTotalLines,
   totalLines,
   visibleLines,
 }: {
+  isStreaming?: boolean
   measuredTotalLines?: LooseOptional<number>
   totalLines: number
   visibleLines: number
 }): boolean {
+  if (isStreaming) return false
+
   return getEffectiveCodeBlockTotalLines({ measuredTotalLines, totalLines }) > visibleLines
 }
 
 export function shouldShowCodeBlockCollapseButton({
+  isStreaming = false,
   measuredTotalLines,
   totalLines,
   visibleLines,
 }: {
+  isStreaming?: boolean
   measuredTotalLines?: LooseOptional<number>
   totalLines: number
   visibleLines: number
 }): boolean {
+  if (isStreaming) return false
+
   const effectiveTotalLines = getEffectiveCodeBlockTotalLines({ measuredTotalLines, totalLines })
 
   return (

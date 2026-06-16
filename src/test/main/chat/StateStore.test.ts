@@ -23,16 +23,20 @@ async function withTempSessionStorage<T>(
 ): Promise<T> {
   const dir = await mkdtemp(join(tmpdir(), 'velaros-chat-state-'))
   const originalGetRootDir = storagePathService.getRootDir.bind(storagePathService)
+  const originalGetSessionWorkspacePath =
+    storagePathService.getSessionWorkspacePath.bind(storagePathService)
   const originalGetSessionWorkspaceDir =
     storagePathService.getSessionWorkspaceDir.bind(storagePathService)
 
   storagePathService.getRootDir = () => dir
+  storagePathService.getSessionWorkspacePath = (sessionId: string) => join(dir, 'sessions', sessionId)
   storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(dir, 'sessions', sessionId)
 
   try {
     return await run(dir)
   } finally {
     storagePathService.getRootDir = originalGetRootDir
+    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
     storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
     await rm(dir, { recursive: true, force: true })
   }

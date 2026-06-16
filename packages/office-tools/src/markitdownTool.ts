@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 
+import { markItDownBinaryResolver, type MarkItDownLaunchSpec } from './markitdownResolver'
 import {
   buildWorkspaceMutationSkippedResult,
   defineOfficeTool,
@@ -20,7 +21,6 @@ import {
   toolRequiresWorkspace,
 } from './officeShared'
 import { basename, extname, join } from './officeShared'
-import { markItDownBinaryResolver, type MarkItDownLaunchSpec } from './markitdownResolver'
 
 const DEFAULT_MAX_CHARS = 60_000
 const MAX_RETURN_CHARS = 200_000
@@ -91,9 +91,7 @@ function truncateMarkdown(
   markdown: string,
   maxChars: number
 ): { markdown: string; truncated: boolean } {
-  if (markdown.length <= maxChars) {
-    return { markdown, truncated: false }
-  }
+  if (markdown.length <= maxChars) return { markdown, truncated: false }
 
   return {
     markdown: `${markdown.slice(0, maxChars)}\n\n<!-- MarkItDown output truncated by VelarOS -->`,
@@ -160,15 +158,13 @@ async function runMarkItDownToStdout(input: {
     false
   )
 
-  if (!commandResult.success) {
-    return {
-      changed: false,
-      inputPath: input.inputPath,
-      kind: 'markdown',
-      markdown: '',
-      truncated: false,
-      commandResult,
-    }
+  if (!commandResult.success) return {
+    changed: false,
+    inputPath: input.inputPath,
+    kind: 'markdown',
+    markdown: '',
+    truncated: false,
+    commandResult,
   }
 
   return {
@@ -209,16 +205,14 @@ async function runMarkItDownToFile(input: {
       false
     )
 
-    if (!commandResult.success) {
-      return {
-        changed: false,
-        inputPath: input.inputPath,
-        kind: 'markdown',
-        markdown: '',
-        truncated: false,
-        commandResult,
-        message: `MarkItDown 转换失败：外部命令退出码 ${commandResult.exitCode ?? 'unknown'}。请查看 stdout/stderr。`,
-      }
+    if (!commandResult.success) return {
+      changed: false,
+      inputPath: input.inputPath,
+      kind: 'markdown',
+      markdown: '',
+      truncated: false,
+      commandResult,
+      message: `MarkItDown 转换失败：外部命令退出码 ${commandResult.exitCode ?? 'unknown'}。请查看 stdout/stderr。`,
     }
 
     const output = await prepareOfficeOutputPath(
@@ -288,16 +282,14 @@ export const convertDocumentToMarkdown = defineOfficeTool<ConvertDocumentToMarkd
       const launch = markItDownBinaryResolver.resolve()
       if (!launch) return buildBundledRuntimeUnavailableResult()
 
-      if (input.outputPath) {
-        return runMarkItDownToFile({
-          ctx,
-          launch,
-          inputPath,
-          outputPath: input.outputPath,
-          overwrite: input.overwrite,
-          maxChars,
-        })
-      }
+      if (input.outputPath) return runMarkItDownToFile({
+        ctx,
+        launch,
+        inputPath,
+        outputPath: input.outputPath,
+        overwrite: input.overwrite,
+        maxChars,
+      })
 
       return runMarkItDownToStdout({
         ctx,

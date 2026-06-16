@@ -278,7 +278,7 @@ const toolSpaceQueryMethodObjectSchema = z.object({
     .string()
     .trim()
     .min(2)
-    .max(120)
+    .max(240)
     .refine((value) => ToolFindQueryHasSearchLanguage.test(value), {
       message: 'tool_find query 必须包含中文或英文搜索词。',
     })

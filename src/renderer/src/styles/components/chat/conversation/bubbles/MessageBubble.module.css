@@ -1425,18 +1425,6 @@
   }
 }
 
-@keyframes caret-blink {
-  0%,
-  48% {
-    opacity: 0.82;
-  }
-
-  49%,
-  100% {
-    opacity: 0.18;
-  }
-}
-
 .statusMarker {
   @apply inline-flex items-center justify-center outline-none transition-all;
   width: 0.95rem;

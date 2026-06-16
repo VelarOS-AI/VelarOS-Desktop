@@ -62,7 +62,9 @@ import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.
 const cx = StyleUtils.bindCx(styles)
 const MESSAGE_STREAMDOWN_CLASS_NAME = 'space-y-0'
 const MESSAGE_STREAMDOWN_ANIMATION = {
+  animation: 'fadeIn',
   duration: 120,
+  sep: 'word',
   stagger: 18,
 } as const
 const CodeLanguageClassPattern = /(?:^|\s)language-([^\s]+)/u
@@ -536,7 +538,6 @@ function MessageStreamdownInner({
       plugins={STREAMDOWN_MARKDOWN_PLUGINS}
       linkSafety={STREAMDOWN_MARKDOWN_LINK_SAFETY}
       controls={STREAMDOWN_MARKDOWN_CONTROLS}
-      caret={optionalWhen(isStreaming, 'block')}
       className={MESSAGE_STREAMDOWN_CLASS_NAME}
       components={components}
     >
@@ -679,7 +680,8 @@ function MessageMarkdownBlockInner({
     onOpenBrowserLink,
     onOpenWorkspacePath,
     t('browser.openExternal'),
-    optionalWhen(tailMarker, tailUiSlotRef)
+    optionalWhen(tailMarker, tailUiSlotRef),
+    { isStreaming: false }
   )
 
   if (block.text.isBlank) return null
@@ -696,12 +698,12 @@ MessageMarkdownBlock.displayName = 'MessageMarkdownBlock'
 
 function StreamingTextBlockInner({
   block,
-  showCaret,
+  animateText,
   onOpenBrowserLink,
   onOpenWorkspacePath,
 }: {
   block: TextBlock
-  showCaret: boolean
+  animateText: boolean
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenWorkspacePath?: (path: string) => unknown
@@ -713,7 +715,9 @@ function StreamingTextBlockInner({
     null,
     onOpenBrowserLink,
     onOpenWorkspacePath,
-    t('browser.openExternal')
+    t('browser.openExternal'),
+    undefined,
+    { isStreaming: animateText }
   )
 
   if (block.text.isBlank) return null
@@ -721,7 +725,11 @@ function StreamingTextBlockInner({
   return (
     <div className={styles.streamingMarkdownStack}>
       <div className={cx('markdownContent', 'streamingMarkdownChunk')}>
-        <MessageStreamdown text={streamdownText} isStreaming={showCaret} components={components} />
+        <MessageStreamdown
+          text={streamdownText}
+          isStreaming={animateText}
+          components={components}
+        />
       </div>
     </div>
   )

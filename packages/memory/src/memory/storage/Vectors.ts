@@ -11,8 +11,8 @@ import type {
   MemoryVectorStoreStats,
 } from '@velaros/core/types'
 
-import type { MemoryStoragePathProvider } from '../../Types'
 import { buildVectorStoreStats } from '../../shared'
+import type { MemoryStoragePathProvider } from '../../Types'
 
 import type { MemoryChunkRecord } from './RepositoryRows'
 import {

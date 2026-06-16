@@ -14,6 +14,7 @@ import {
 import { AgentModelResolver, ModelRequestService } from '@velaros/model-runtime'
 
 import type { ConfigService } from '../config/Service'
+import { resolveAuxiliaryModelRuntime } from '../model/AuxiliaryModelRuntime'
 
 const log = Log.tag('MemoryCurationService')
 const AiSdkMaxRetries = 0
@@ -83,7 +84,12 @@ class MemoryCurationService {
         async (abortSignal) => {
           const chatConfig = this.configService.chatConfig
           const systemConfig = this.configService.systemConfig
-          const runtime = await this.modelResolver.resolve(chatConfig, systemConfig)
+          const runtime = await resolveAuxiliaryModelRuntime({
+            taskId: 'memoryCuration',
+            chatConfig,
+            systemConfig,
+            modelResolver: this.modelResolver,
+          })
           return this.modelRequestService.curateMemoryDrafts<MemoryCurationModelOutput>({
             model: runtime.provider(runtime.model, runtime.modelRequestOptions),
             prompt,

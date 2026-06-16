@@ -1,4 +1,5 @@
 import {
+  ArchiveIcon,
   ArrowCounterClockwiseIcon,
   ArrowsClockwiseIcon,
   BinocularsIcon,
@@ -16,6 +17,7 @@ import {
   GitBranchIcon,
   GitDiffIcon,
   GlobeIcon,
+  HourglassIcon,
   InfoIcon,
   LayoutIcon,
   ListBulletsIcon,
@@ -27,13 +29,17 @@ import {
   PathIcon,
   PlugsConnectedIcon,
   PlugsIcon,
+  RobotIcon,
+  SealQuestionIcon,
   SelectionPlusIcon,
   ShieldCheckIcon,
+  SlidersHorizontalIcon,
   StackIcon,
   TargetIcon,
   TerminalWindowIcon,
   TrayArrowUpIcon,
   TreeEvergreenIcon,
+  UserFocusIcon,
   WrenchIcon,
 } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
@@ -114,9 +120,25 @@ export function toolLeadingPhosphorIcon(
     case 'tool-read':
       return <BookOpenTextIcon size={s} weight="regular" className={cn} />
     case 'tool-replace':
-      return <ArrowsClockwiseIcon size={s} weight="regular" className={cn} />
+      return <TrayArrowUpIcon size={s} weight="regular" className={cn} />
     case 'tool-reflect':
       return <PlugsConnectedIcon size={s} weight="regular" className={cn} />
+    case 'goal':
+      return <TargetIcon size={s} weight="regular" className={cn} />
+    case 'active-directive':
+      return <ShieldCheckIcon size={s} weight="regular" className={cn} />
+    case 'archive':
+      return <ArchiveIcon size={s} weight="regular" className={cn} />
+    case 'run-profile':
+      return <SlidersHorizontalIcon size={s} weight="regular" className={cn} />
+    case 'user-confirmation':
+      return <SealQuestionIcon size={s} weight="regular" className={cn} />
+    case 'user-action':
+      return <UserFocusIcon size={s} weight="regular" className={cn} />
+    case 'wait':
+      return <HourglassIcon size={s} weight="regular" className={cn} />
+    case 'agent-dispatch':
+      return <RobotIcon size={s} weight="regular" className={cn} />
     case 'active-project-infer':
       return <CrosshairSimpleIcon size={s} weight="regular" className={cn} />
     case 'dev-environment-summary':

@@ -129,7 +129,6 @@ export function useChatPageSurface({
   }
 }
 
-export type { UseChatPagePreflightBridgeParams } from '../useChatPagePreflightBridge'
 export { chatPageWorkspaceRefreshKey } from './chatPageWorkspaceRefreshKey'
 export type {
   UseChatPageChatContextSliceParams,

@@ -761,6 +761,21 @@ test('tool_find query accepts only Chinese or English search text', () => {
   }
 })
 
+test('tool_map find query accepts normal diagnostic prompts up to the tool_find limit', () => {
+  const longDiagnosticQuery =
+    'tool_read update_plan produce_artifact wait_for_observation switch_run_profile '.repeat(2).trim()
+
+  assert.ok(longDiagnosticQuery.length > 120)
+  assert.ok(longDiagnosticQuery.length <= 240)
+  assert.equal(
+    builtinTools.tool_map.schema.safeParse({
+      op: 'find',
+      query: longDiagnosticQuery,
+    }).success,
+    true
+  )
+})
+
 test('tool category filters accept workspace child category ids emitted by tool pages', () => {
   const cases = [
     {
@@ -4527,6 +4542,10 @@ test('switch_run_profile updates the current coding session run mode', async () 
     changed: boolean
     previousProfile: RunProfileSelectionId
     activeProfile: RunProfileSelectionId
+    restoreHint: Nullable<{
+      profile: RunProfileSelectionId
+      command: string
+    }>
     message: string
   }
 
@@ -4534,5 +4553,10 @@ test('switch_run_profile updates the current coding session run mode', async () 
   assert.equal(result.previousProfile, 'auto')
   assert.equal(result.activeProfile, 'tiny')
   assert.equal(activeProfile, 'tiny')
+  assert.deepEqual(result.restoreHint, {
+    profile: 'auto',
+    command: 'switch_run_profile({ profile: "auto" })',
+  })
   assert.match(result.message, /Tiny/)
+  assert.match(result.message, /切回 Auto/)
 })

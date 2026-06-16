@@ -171,31 +171,32 @@ export const disclosureRecommendations = [
   {
     id: 'widget-debug-frame',
     title: 'Widget debug frame',
-    description: 'WidgetToolRender wraps the iframe/code toggle in CollapsibleBlockFrame with expand labels and header actions.',
+    description: 'WidgetToolRender uses a shell header with a muted background, larger title, and copy/download/reload/source actions.',
     preview: (
-      <CollapsibleBlockFrame
-        open
-        title="Widget"
-        meta="preview"
-        expandLabel="Expand"
-        collapseLabel="Collapse"
-        onOpenChange={() => undefined}
-      >
-        <Text tone="caption">WidgetFrame / Streamdown …</Text>
-      </CollapsibleBlockFrame>
+      <div className="overflow-hidden rounded-[var(--ui-radius-panel)] border border-border/60 bg-background">
+        <div className="flex items-center justify-between gap-2 border-b border-border/50 bg-[var(--background-panel)] px-3 py-2">
+          <Text className="truncate text-[var(--ui-font-body-md)] font-semibold">Widget</Text>
+          <Text tone="caption">copy / download / reload / source</Text>
+        </div>
+        <div className="p-3">
+          <Text tone="caption">WidgetFrame / Streamdown …</Text>
+        </div>
+      </div>
     ),
     code: `// components/debug/toolRenders/widget/WidgetToolRender.tsx
-<CollapsibleBlockFrame
-  className={styles.root}
-  open={isExpanded}
-  title={title}
-  meta={headerMeta}
-  expandLabel={t('chat.widgetExpand')}
-  collapseLabel={t('chat.widgetCollapse')}
-  onOpenChange={setIsExpanded}
-  actions={hasRenderableWidget ? <>...</> : undefined}
->
-  ...
-</CollapsibleBlockFrame>`,
+<WidgetToolShell title={title} actions={<WidgetToolbarSection ... />}>
+  <div className={styles.frameShell}>
+    <WidgetFrame ... />
+  </div>
+</WidgetToolShell>
+
+// components/debug/toolRenders/widget/WidgetToolShell.tsx
+<div className={styles.shell}>
+  <header className={styles.header}>
+    <div className={styles.title}>{title}</div>
+    <div className={styles.actions}>{actions}</div>
+  </header>
+  <div className={styles.body}>{children}</div>
+</div>`,
   },
 ]

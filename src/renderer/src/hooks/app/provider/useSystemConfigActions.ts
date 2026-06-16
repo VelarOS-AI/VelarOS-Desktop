@@ -12,6 +12,8 @@ import type {
   AgentProviderRuntimeConfig,
   AgentRoleId,
   AutoVerificationMode,
+  AuxiliaryModelConfig,
+  AuxiliaryModelTaskId,
   ContextSummarizerConfig,
   MemoryEmbeddingConfig,
   OpenRouterRoutingConfig,
@@ -45,6 +47,10 @@ export interface UseSystemConfigActionsReturn {
   setOpenRouterConfig: (patch: Partial<OpenRouterRoutingConfig>) => Promise<Result<void>>
   setMemoryEmbeddingConfig: (patch: Partial<MemoryEmbeddingConfig>) => Promise<Result<void>>
   setContextSummarizerConfig: (patch: Partial<ContextSummarizerConfig>) => Promise<Result<void>>
+  setAuxiliaryModelConfig: (
+    taskId: AuxiliaryModelTaskId,
+    patch: Partial<AuxiliaryModelConfig>
+  ) => Promise<Result<void>>
   setTeamModelMatrix: (teamModelMatrix: TeamModelMatrix) => Promise<Result<void>>
   setTeamWorkerModelConfig: (
     strategy: ThinkingDepth,
@@ -170,6 +176,27 @@ export function useSystemConfigActions({
           ...current.contextSummarizer,
           ...patch,
           model: isUndefined(patch.model) ? current.contextSummarizer.model : patch.model.trim(),
+        },
+      })),
+    [persistConfig]
+  )
+
+  const setAuxiliaryModelConfig = useCallback(
+    async (
+      taskId: AuxiliaryModelTaskId,
+      patch: Partial<AuxiliaryModelConfig>
+    ): Promise<Result<void>> =>
+      persistConfig((current) => ({
+        ...current,
+        auxiliaryModels: {
+          ...current.auxiliaryModels,
+          [taskId]: {
+            ...current.auxiliaryModels[taskId],
+            ...patch,
+            model: isUndefined(patch.model)
+              ? current.auxiliaryModels[taskId].model
+              : patch.model.trim(),
+          },
         },
       })),
     [persistConfig]
@@ -320,6 +347,7 @@ export function useSystemConfigActions({
     setOpenRouterConfig,
     setMemoryEmbeddingConfig,
     setContextSummarizerConfig,
+    setAuxiliaryModelConfig,
     setTeamModelMatrix,
     setTeamWorkerModelConfig,
     setProviderRuntimeConfig,

@@ -102,7 +102,11 @@ test('read tool and run_batch read task share executeWorkspaceRead aggregation s
     assert.equal(batchRead.count, 1)
     assert.match(batchRead.files[0]?.content ?? '', /export const value = 1/)
 
-    const defaultBoundedRead = await executeWorkspaceRead(kernel, { paths: ['src/large.txt'] }, { rootPath: root })
+    const defaultBoundedRead = await executeWorkspaceRead(
+      kernel,
+      { paths: ['src/large.txt'], allowUnbounded: true },
+      { rootPath: root }
+    )
     assert.equal(defaultBoundedRead.files[0]?.content?.length, 500_000)
     assert.equal(defaultBoundedRead.files[0]?.truncated, true)
   } finally {

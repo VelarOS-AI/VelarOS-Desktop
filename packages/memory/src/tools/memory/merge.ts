@@ -66,15 +66,13 @@ async function resolveMemoryMergeDecision(
   }
 
   const autoMergeDecision = findAutoMergeCandidate(input, candidates)
-  if (autoMergeDecision) {
-    return {
-      decision: {
-        ...autoMergeDecision,
-        action: 'merged',
-      },
-      candidates,
-      searched: true,
-    }
+  if (autoMergeDecision) return {
+    decision: {
+      ...autoMergeDecision,
+      action: 'merged',
+    },
+    candidates,
+    searched: true,
   }
 
   if (input.upsertByTitle) {
@@ -86,17 +84,15 @@ async function resolveMemoryMergeDecision(
     const match = existing.find(
       (memory) => memory.title.trim().toLowerCase() === input.title.trim().toLowerCase()
     )
-    if (match) {
-      return {
-        decision: {
-          existing: match,
-          action: 'updated-by-title',
-          reason: 'title-exact-list-fallback',
-          confidence: 1,
-        },
-        candidates,
-        searched: true,
-      }
+    if (match) return {
+      decision: {
+        existing: match,
+        action: 'updated-by-title',
+        reason: 'title-exact-list-fallback',
+        confidence: 1,
+      },
+      candidates,
+      searched: true,
     }
   }
 

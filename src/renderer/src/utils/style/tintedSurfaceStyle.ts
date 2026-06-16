@@ -203,14 +203,3 @@ export function getTintedSurfaceForeground(
   foregroundCache.set(cacheKey, style)
   return style
 }
-
-/** @deprecated 使用 {@link getTintedSurfaceForeground}；保留别名避免误用 bg。 */
-export function getTintedSurfaceStyle(
-  accentColor: string | undefined,
-  backgroundColor: string | undefined,
-  isDarkMode: boolean
-): TintedSurfaceForegroundStyle {
-  return getTintedSurfaceForeground(accentColor, backgroundColor, isDarkMode)
-}
-
-export type TintedSurfaceStyle = TintedSurfaceForegroundStyle

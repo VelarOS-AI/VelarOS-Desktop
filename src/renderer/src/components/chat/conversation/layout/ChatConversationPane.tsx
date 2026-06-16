@@ -457,6 +457,14 @@ export function ChatConversationPane({
     },
     [renderWorkerThreadPanel, workerThreadPlacement]
   )
+  const renderWorkerThreadsAfterToolCall = useCallback(
+    (block: ToolCallBlockType) => {
+      const threads = workerThreadPlacement.afterToolCallId.get(block.toolCallId)
+
+      return threads && !threads.isEmpty ? renderWorkerThreadPanel(threads) : null
+    },
+    [renderWorkerThreadPanel, workerThreadPlacement]
+  )
 
   return (
     <section className={cx('chatPane', variant === 'side' && 'chatPaneSide')}>
@@ -513,6 +521,7 @@ export function ChatConversationPane({
               getRuntimeCostContexts={getTranscriptRuntimeCostContexts}
               getGoalCompletionSummary={getTranscriptGoalCompletionSummary}
               renderAfterMessage={renderWorkerThreadsAfterMessage}
+              renderAfterToolCall={renderWorkerThreadsAfterToolCall}
               onOpenBrowserLink={onOpenBrowserLink}
               onOpenFileChange={onOpenFileChange}
               onOpenWorkspacePath={onOpenWorkspacePath}

@@ -21,7 +21,7 @@ interface StreamingMarkdownFlushResult {
 const MAX_EMITTED_TEXT_TAIL_LENGTH = 512
 
 /**
- * 非 force flush 时每次释放的标量数量：积压少时保持逐字「打字机」观感；
+ * 结构化 Markdown 渐进释放时的标量数量：积压少时保持细粒度；
  * 积压大时加大步长，减少富文本渲染器全量重解析次数（长回复卡顿的主要来源）。
  */
 export function resolveStreamingFlushChunkSize(backlogScalars: number): number {
@@ -39,6 +39,22 @@ function splitTextForStreamingFlush(text: string): [string, string] {
 
   const take = Math.min(resolveStreamingFlushChunkSize(backlog), backlog)
   return [scalars.slice(0, take).join(''), scalars.slice(take).join('')]
+}
+
+function hasLeadingPipeMarkdownLine(text: string): boolean {
+  return splitMarkdownLines(text).some((line) =>
+    stripMarkdownLineEnding(line).trimStart().startsWith('|')
+  )
+}
+
+function hasMarkdownFenceLine(text: string): boolean {
+  return /(^|\n)[ \t]{0,3}(`{3,}|~{3,})/u.test(text)
+}
+
+function shouldUseProgressiveMarkdownFlush(text: string): boolean {
+  return (
+    containsMarkdownTable(text) || hasLeadingPipeMarkdownLine(text) || hasMarkdownFenceLine(text)
+  )
 }
 
 export function appendStreamingMarkdownTextTail(tail: string, text: string): string {
@@ -139,8 +155,17 @@ export function takeNextStreamingMarkdownFlush({
   }
 
   const text = `${blockBuffer?.text ?? ''}${pendingText}`
-  if (!text) return {
+  if (!text)
+    return {
       emitText: null,
+      pendingText: '',
+      blockBuffer: null,
+      waitingForBlock: false,
+    }
+
+  if (!shouldUseProgressiveMarkdownFlush(text))
+    return {
+      emitText: text,
       pendingText: '',
       blockBuffer: null,
       waitingForBlock: false,

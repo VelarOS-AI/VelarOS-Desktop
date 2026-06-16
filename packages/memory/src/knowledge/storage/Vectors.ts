@@ -6,8 +6,8 @@ import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type { KnowledgeRecord, KnowledgeVectorStoreStats } from '@velaros/core/types'
 
-import type { MemoryStoragePathProvider } from '../../Types'
 import { buildVectorStoreStats } from '../../shared'
+import type { MemoryStoragePathProvider } from '../../Types'
 
 import type { KnowledgeChunkRecord } from './RepositoryRows'
 import {

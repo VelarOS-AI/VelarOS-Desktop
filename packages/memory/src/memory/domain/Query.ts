@@ -9,8 +9,11 @@ import type {
   SessionLineageContext,
 } from '@velaros/core/types'
 
+import {
+  type HybridCandidate,
+  mergeHybridCandidates,
+} from '../../shared'
 import { logVectorFailureOnce } from '../../VectorFailureLog'
-import { mergeHybridCandidates, type HybridCandidate } from '../../shared'
 import type { Embeddings } from '../storage'
 import type { MemoryRepo } from '../storage'
 import type { MemoryVectors } from '../storage'

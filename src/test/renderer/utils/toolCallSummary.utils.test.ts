@@ -133,6 +133,30 @@ test('tool status labels show running or elapsed duration', () => {
   assert.equal(
     getToolStatusLabel(
       createToolBlock({
+        toolName: 'run_command',
+        startedAt: 1000,
+        finishedAt: 1_201_000,
+        result: { durationMs: 50 },
+      }),
+      'zh-CN'
+    ),
+    '50ms'
+  )
+  assert.equal(
+    getToolStatusLabel(
+      createToolBlock({
+        toolName: 'run_command',
+        startedAt: 1000,
+        finishedAt: 1_201_000,
+        result: { elapsedMs: 83 },
+      }),
+      'en-US'
+    ),
+    '83ms'
+  )
+  assert.equal(
+    getToolStatusLabel(
+      createToolBlock({
         toolName: 'browser_navigate_page',
         startedAt: 1000,
         finishedAt: 1000,
@@ -167,6 +191,26 @@ test('tool status labels show running or elapsed duration', () => {
       'en-US'
     ),
     '2s'
+  )
+  assert.equal(
+    getToolGroupStatusLabel(
+      [
+        createToolBlock({
+          toolName: 'run_command',
+          startedAt: 1000,
+          finishedAt: 1_201_000,
+          result: { durationMs: 50 },
+        }),
+        createToolBlock({
+          toolName: 'run_command',
+          startedAt: 2000,
+          finishedAt: 1_201_000,
+          result: { durationMs: 83 },
+        }),
+      ],
+      'zh-CN'
+    ),
+    '133ms'
   )
   assert.equal(
     getToolGroupStatusLabel(

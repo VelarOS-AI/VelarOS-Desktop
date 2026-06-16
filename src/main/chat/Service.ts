@@ -59,6 +59,7 @@ import {
 import type { ConfigService } from '../config/Service'
 import { type ExecutionService } from '../execution/domain/ExecutionService'
 import { typedIpc } from '../ipc/TypedIpc'
+import { resolveAuxiliaryModelRuntime } from '../model/AuxiliaryModelRuntime'
 import { resolveExecutionChatConfig } from '../model/ExecutionChatConfig'
 import type { ActiveContextStore } from '../storage/chat/ActiveContextStore'
 import { executionDvdStore } from '../storage/chat/ExecutionDvdStore'
@@ -285,17 +286,17 @@ class ChatService {
       provider: payload.provider,
       model: payload.model,
     })
-    const runtime = await this.modelResolver.resolve(
-      {
-        ...effectiveChatConfig,
-        thinkingDepth: resolveThinkingDepth(
-          payload.thinkingDepth,
-          systemConfig.thinkingDepth,
-          'ChatTranslateThinkingRequest.thinkingDepth'
-        ),
-      },
-      systemConfig
-    )
+    const runtime = await resolveAuxiliaryModelRuntime({
+      taskId: 'thinkingTranslation',
+      chatConfig: effectiveChatConfig,
+      systemConfig,
+      modelResolver: this.modelResolver,
+      thinkingDepth: resolveThinkingDepth(
+        payload.thinkingDepth,
+        systemConfig.thinkingDepth,
+        'ChatTranslateThinkingRequest.thinkingDepth'
+      ),
+    })
     const translatedText = await this.generateThinkingTranslationText({
       model: runtime.provider(runtime.model, runtime.modelRequestOptions),
       sourceText: sourceText.truncate(ThinkingTranslationMaxChars),

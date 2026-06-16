@@ -121,9 +121,11 @@ function measureRenderedCodeBlockLines(container: Nullable<HTMLDivElement>): Nul
 function ExpandableCodeBlockFrame({
   children,
   code,
+  isStreaming = false,
 }: {
   children: ReactElement
   code: string
+  isStreaming?: boolean
 }): ReactElement {
   const { t } = useI18n()
   const codeBlockRef = useRef<HTMLDivElement>(null)
@@ -171,8 +173,14 @@ function ExpandableCodeBlockFrame({
     [code]
   )
 
-  const collapsed = shouldCollapseCodeBlock({ measuredTotalLines, totalLines, visibleLines })
+  const collapsed = shouldCollapseCodeBlock({
+    isStreaming,
+    measuredTotalLines,
+    totalLines,
+    visibleLines,
+  })
   const showCollapseButton = shouldShowCodeBlockCollapseButton({
+    isStreaming,
     measuredTotalLines,
     totalLines,
     visibleLines,
@@ -228,7 +236,8 @@ function ExpandableCodeBlockFrame({
 
 function MarkdownPreWithExpandableCode({
   children,
-}: React.ComponentPropsWithoutRef<'pre'>): ReactElement {
+  isStreaming = false,
+}: React.ComponentPropsWithoutRef<'pre'> & { isStreaming?: boolean }): ReactElement {
   if (!React.isValidElement(children)) return <>{children}</>
 
   const childElement = children as React.ReactElement<Record<string, unknown>>
@@ -244,24 +253,28 @@ function MarkdownPreWithExpandableCode({
   if (NonExpandableCodeBlockLanguages.has(language)) return blockChild
 
   return (
-    <ExpandableCodeBlockFrame code={readCodeText(childProps.children)}>
+    <ExpandableCodeBlockFrame code={readCodeText(childProps.children)} isStreaming={isStreaming}>
       {blockChild}
     </ExpandableCodeBlockFrame>
   )
 }
 
 function useBaseMarkdownComponents({
+  isStreaming = false,
   onOpenBrowserLink,
   onOpenWorkspacePath,
   externalOpenLabel = 'Open in external browser',
 }: {
+  isStreaming?: boolean
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenWorkspacePath?: (path: string) => unknown
   externalOpenLabel?: string
 }): StreamdownComponents {
   return useMemo(() => {
     const baseMarkdownComponents: StreamdownComponents = {}
-    baseMarkdownComponents.pre = MarkdownPreWithExpandableCode as StreamdownComponents['pre']
+    baseMarkdownComponents.pre = ((props: React.ComponentPropsWithoutRef<'pre'>) => (
+      <MarkdownPreWithExpandableCode {...props} isStreaming={isStreaming} />
+    )) as StreamdownComponents['pre']
     baseMarkdownComponents.inlineCode = (({
       children,
       className,
@@ -364,7 +377,7 @@ function useBaseMarkdownComponents({
     }
 
     return baseMarkdownComponents
-  }, [externalOpenLabel, onOpenBrowserLink, onOpenWorkspacePath])
+  }, [externalOpenLabel, isStreaming, onOpenBrowserLink, onOpenWorkspacePath])
 }
 
 export function useMessageMarkdownComponents(
@@ -373,9 +386,11 @@ export function useMessageMarkdownComponents(
   onOpenBrowserLink?: (url: string) => void | Promise<void>,
   onOpenWorkspacePath?: (path: string) => unknown,
   externalOpenLabel = 'Open in external browser',
-  tailUiSlotRef?: React.RefObject<Nullable<MarkdownTailUiSlot>>
+  tailUiSlotRef?: React.RefObject<Nullable<MarkdownTailUiSlot>>,
+  options?: { isStreaming?: boolean }
 ): StreamdownComponents {
   const baseMarkdownComponents = useBaseMarkdownComponents({
+    isStreaming: options?.isStreaming ?? false,
     onOpenBrowserLink,
     onOpenWorkspacePath,
     externalOpenLabel,

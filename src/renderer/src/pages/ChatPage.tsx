@@ -143,6 +143,7 @@ function ChatPage({
     const projectRoot = findWorkspaceRootForPath(path, workspace.projectRoots)
     if (!projectRoot) {
       if (workspace.isSystemWorkspaceActive) {
+        setSelectedWorkerThreadId(null)
         setRequestedSystemWorkspacePath(path)
         return true
       }
@@ -150,6 +151,7 @@ function ChatPage({
       return false
     }
 
+    setSelectedWorkerThreadId(null)
     setRequestedWorkspacePath(path)
     setRequestedWorkspaceRootPath(projectRoot.path)
     if (workspace.activeProjectRootPath !== projectRoot.path) {

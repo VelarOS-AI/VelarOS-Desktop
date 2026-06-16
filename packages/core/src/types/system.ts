@@ -53,6 +53,14 @@ export type ChatProviderId =
   | 'airjelly'
   | 'custom'
 export type EmbeddingProviderTarget = 'auto' | 'chat-config' | ChatProviderId
+export type AuxiliaryModelProviderTarget = 'chat-config' | ChatProviderId
+export type AuxiliaryModelTaskId =
+  | 'thinkingTranslation'
+  | 'gitCommitMessage'
+  | 'memoryChatDraft'
+  | 'memoryCuration'
+  | 'memoryRelevance'
+  | 'subAgentGuidanceRelay'
 export type SystemDefaultEditorId =
   | 'velaros-light'
   | 'system'
@@ -158,6 +166,13 @@ export interface ContextSummarizerConfig {
   model: string
 }
 
+export interface AuxiliaryModelConfig {
+  provider: AuxiliaryModelProviderTarget
+  model: string
+}
+
+export type AuxiliaryModelConfigs = Record<AuxiliaryModelTaskId, AuxiliaryModelConfig>
+
 export type ToolApprovalRiskLevel = 'low' | 'high'
 
 export interface SystemProjectDiscoveryConfig {
@@ -229,6 +244,7 @@ export interface SystemConfig {
   openRouter: OpenRouterRoutingConfig
   memoryEmbedding: MemoryEmbeddingConfig
   contextSummarizer: ContextSummarizerConfig
+  auxiliaryModels: AuxiliaryModelConfigs
   browser: SystemBrowserConfig
   advancedRuntime: SystemAdvancedRuntimeConfig
 }

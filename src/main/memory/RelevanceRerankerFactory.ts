@@ -7,6 +7,7 @@ import {
 } from '@velaros/model-runtime'
 
 import type { ConfigService } from '../config/Service'
+import { resolveAuxiliaryModelRuntime } from '../model/AuxiliaryModelRuntime'
 
 const MaxSelectedMemories = 8
 const SelectModelMaxRetries = 0
@@ -35,10 +36,12 @@ export function createMemoryRelevanceReranker(
   const modelRequestService = deps.modelRequestService ?? new ModelRequestService()
 
   const select: MemorySelectFn = async ({ query, manifest, candidateIds, recentTools, signal }) => {
-    const runtime = await modelResolver.resolve(
-      configService.chatConfig,
-      configService.systemConfig
-    )
+    const runtime = await resolveAuxiliaryModelRuntime({
+      taskId: 'memoryRelevance',
+      chatConfig: configService.chatConfig,
+      systemConfig: configService.systemConfig,
+      modelResolver,
+    })
     const result = await modelRequestService.selectRelevantMemories<{ selected_ids?: string[] }>({
       model: runtime.provider(runtime.model, runtime.modelRequestOptions),
       prompt: buildSelectionPrompt(query, manifest, recentTools),

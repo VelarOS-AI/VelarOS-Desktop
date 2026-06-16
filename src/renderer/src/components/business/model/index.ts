@@ -1,3 +1,4 @@
+export * from './AuxiliaryModelSettingsCard'
 export * from './ContextSummarizerModelSettingsCard'
 export * from './EmbeddingModelSettingsCard'
 export * from './ModelProviderConfigCard'

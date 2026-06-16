@@ -20,6 +20,10 @@ const MessageMarkdownBlocksPath = resolve(
   TestDir,
   '../../../renderer/src/components/chat/conversation/markdown/MessageMarkdownBlocks.tsx'
 )
+const MessageMarkdownComponentsPath = resolve(
+  TestDir,
+  '../../../renderer/src/hooks/chat/messages/useMessageMarkdownComponents.tsx'
+)
 
 function readMessageBubbleStyles(): string {
   return readFileSync(MessageBubbleStylesPath, 'utf8')
@@ -29,8 +33,12 @@ function readMessageMarkdownBlocksSource(): string {
   return readFileSync(MessageMarkdownBlocksPath, 'utf8')
 }
 
+function readMessageMarkdownComponentsSource(): string {
+  return readFileSync(MessageMarkdownComponentsPath, 'utf8')
+}
+
 test('expandable code block affordance uses a clickable overlay and double-chevron icon', () => {
-  const source = readMessageMarkdownBlocksSource()
+  const source = readMessageMarkdownComponentsSource()
 
   assert.match(source, /CaretDoubleDownIcon/u)
   assert.match(source, /CaretDoubleUpIcon/u)
@@ -44,6 +52,17 @@ test('expandable code block affordance uses a clickable overlay and double-chevr
     /className=\{styles\.expandableCodeBlockCollapseButton\}[\s\S]*onClick=\{\(\) => setVisibleLines\(EXPANDABLE_CODE_BLOCK_INITIAL_VISIBLE_LINES\)\}/u
   )
   assert.doesNotMatch(source, /<div className=\{styles\.expandableCodeBlockOverlay\}/u)
+})
+
+test('streaming markdown wires code block expansion through the streaming state', () => {
+  const componentSource = readMessageMarkdownComponentsSource()
+  const blocksSource = readMessageMarkdownBlocksSource()
+
+  assert.match(componentSource, /function MarkdownPreWithExpandableCode\([\s\S]*isStreaming/u)
+  assert.match(componentSource, /<ExpandableCodeBlockFrame[\s\S]*isStreaming=\{isStreaming\}/u)
+  assert.match(componentSource, /shouldCollapseCodeBlock\(\{[\s\S]*isStreaming/u)
+  assert.match(componentSource, /shouldShowCodeBlockCollapseButton\(\{[\s\S]*isStreaming/u)
+  assert.match(blocksSource, /useMessageMarkdownComponents\([\s\S]*isStreaming:\s*animateText/u)
 })
 
 test('expandable code block styles include clipping, gradient overlay, and action button', () => {

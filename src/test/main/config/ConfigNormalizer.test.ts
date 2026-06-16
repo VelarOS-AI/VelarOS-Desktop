@@ -93,6 +93,32 @@ test('ConfigStoreNormalizer defaults browser search to google and normalizes unk
   assert.equal(unknownStore.system.browser.searchEngine, 'google')
 })
 
+test('ConfigStoreNormalizer defaults and normalizes auxiliary model configs', () => {
+  const normalizer = new ConfigStoreNormalizer()
+  const defaultStore = normalizer.normalizeStore({} as any)
+  const customStore = normalizer.normalizeStore({
+    system: {
+      auxiliaryModels: {
+        gitCommitMessage: {
+          provider: 'anthropic',
+          model: ' claude-haiku-4-6 ',
+        },
+        memoryRelevance: {
+          provider: 'unknown-provider',
+          model: ' ignored-model ',
+        },
+      },
+    },
+  } as any)
+
+  assert.equal(defaultStore.system.auxiliaryModels.gitCommitMessage.provider, 'chat-config')
+  assert.equal(defaultStore.system.auxiliaryModels.memoryChatDraft.provider, 'chat-config')
+  assert.equal(customStore.system.auxiliaryModels.gitCommitMessage.provider, 'anthropic')
+  assert.equal(customStore.system.auxiliaryModels.gitCommitMessage.model, 'claude-haiku-4-6')
+  assert.equal(customStore.system.auxiliaryModels.memoryRelevance.provider, 'chat-config')
+  assert.equal(customStore.system.auxiliaryModels.memoryRelevance.model, 'ignored-model')
+})
+
 test('ConfigStoreNormalizer migrates git private key config and preserves auth fields', () => {
   const normalizer = new ConfigStoreNormalizer()
   const legacyStore = normalizer.normalizeStore({

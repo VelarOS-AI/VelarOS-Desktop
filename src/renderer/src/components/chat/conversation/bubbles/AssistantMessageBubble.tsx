@@ -1,10 +1,11 @@
-import { type ReactElement, useCallback, useMemo } from 'react'
+import { type ReactElement, type ReactNode, useCallback, useMemo } from 'react'
 
 import type {
   ChatMessage,
   ChatProviderId,
   ContentBlock,
   SessionLineageContext,
+  ToolCallBlock as ToolCallBlockType,
   UserActionCardResult,
   WorkspaceRootEntry,
 } from '@velaros/core/types'
@@ -98,6 +99,7 @@ export function AssistantMessageBubble({
   billingModel = null,
   runtimeCostContexts = EmptyRuntimeCostContexts,
   goalCompletionSummary = null,
+  renderAfterToolCall,
   onOpenBrowserLink,
   onOpenFileChange,
   onOpenWorkspacePath,
@@ -129,6 +131,7 @@ export function AssistantMessageBubble({
   }>
   runtimeCostContexts?: ChatTurnContextSnapshot[]
   goalCompletionSummary?: LooseOptional<GoalCompletionActivitySummary>
+  renderAfterToolCall?: (block: ToolCallBlockType) => Nullable<ReactNode>
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onOpenWorkspacePath?: (path: string) => unknown
@@ -264,6 +267,7 @@ export function AssistantMessageBubble({
             goalCompletionSummary={goalCompletionSummary}
             questionMessage={questionMessage}
             activityTrailingElement={activityTrailingElement}
+            renderAfterToolCall={renderAfterToolCall}
           />
 
           {canShowFileChangeSummary && !isStreaming && (

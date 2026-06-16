@@ -46,6 +46,7 @@ import {
 } from '@velaros/model-runtime'
 
 import type { ConfigService } from '../config/Service'
+import { resolveAuxiliaryModelRuntime } from '../model/AuxiliaryModelRuntime'
 import { databaseManager } from '../storage/core/Database'
 
 import { MemoryCurationService } from './Curation'
@@ -605,7 +606,12 @@ class MemoryService {
         async (abortSignal) => {
           const chatConfig = this.configService.chatConfig
           const systemConfig = this.configService.systemConfig
-          const runtime = await this.modelResolver.resolve(chatConfig, systemConfig)
+          const runtime = await resolveAuxiliaryModelRuntime({
+            taskId: 'memoryChatDraft',
+            chatConfig,
+            systemConfig,
+            modelResolver: this.modelResolver,
+          })
 
           return this.generateChatQaMemoryDraftObject({
             model: runtime.provider(runtime.model, runtime.modelRequestOptions),

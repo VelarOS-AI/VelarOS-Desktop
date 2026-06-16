@@ -23,7 +23,10 @@ import {
   ToolCallGroup,
 } from '@components/chat/conversation/tools/MessageToolActivity'
 import type { ChatMessageRunMarker } from '@hooks/chat/runtime/models/chatTypes'
-import type { ToolRenderSegment } from '@utils/tool/toolCallRenderGrouping.utils'
+import {
+  isToolActivitySummaryExcludedToolCall,
+  type ToolRenderSegment,
+} from '@utils/tool/toolCallRenderGrouping.utils'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
@@ -121,6 +124,46 @@ function shouldCollapseActivityGroupSegmentFromSuffixState(
   )
 }
 
+function shouldRenderOutsideProcessedActivityDisclosure(segment: MessageRenderSegment): boolean {
+  return (
+    segment.kind === 'segment' &&
+    segment.segment.kind === 'block' &&
+    segment.segment.block.type === 'tool-call' &&
+    isToolActivitySummaryExcludedToolCall(segment.segment.block)
+  )
+}
+
+function collectToolCallBlocksFromToolRenderSegment(
+  segment: ToolRenderSegment,
+  blocks: ToolCallBlockType[]
+): void {
+  switch (segment.kind) {
+    case 'tool-group':
+      blocks.push(...segment.blocks)
+      return
+    case 'merged-tool':
+      blocks.push(...segment.group.blocks)
+      return
+    case 'block':
+      if (segment.block.type === 'tool-call') {
+        blocks.push(segment.block)
+      }
+      return
+  }
+}
+
+function collectToolCallBlocksFromMessageRenderSegment(
+  segment: MessageRenderSegment,
+  blocks: ToolCallBlockType[]
+): void {
+  if (segment.kind === 'activity-group') {
+    blocks.push(...segment.blocks)
+    return
+  }
+
+  collectToolCallBlocksFromToolRenderSegment(segment.segment, blocks)
+}
+
 function AssistantMessageSegmentsInner({
   messageRenderSegments,
   isStreaming,
@@ -141,6 +184,7 @@ function AssistantMessageSegmentsInner({
   activityTrailingElement = null,
   goalCompletionSummary = null,
   questionMessage = null,
+  renderAfterToolCall,
 }: {
   messageRenderSegments: MessageRenderSegment[]
   isStreaming: boolean
@@ -165,6 +209,7 @@ function AssistantMessageSegmentsInner({
   }) => Promise<void>
   activityTrailingElement?: LooseOptional<ReactElement>
   goalCompletionSummary?: LooseOptional<GoalCompletionActivitySummary>
+  renderAfterToolCall?: (block: ToolCallBlockType) => Nullable<ReactNode>
 }): ReactElement {
   const { locale } = useI18n()
   const responseDurationMs = useMemo(
@@ -194,6 +239,24 @@ function AssistantMessageSegmentsInner({
     () => buildMessageSegmentSuffixStates(messageRenderSegments),
     [messageRenderSegments]
   )
+
+  const renderAfterToolCallElements = (
+    segment: MessageRenderSegment,
+    keyPrefix: string
+  ): ReactNode[] => {
+    if (!renderAfterToolCall) return []
+
+    const toolCallBlocks: ToolCallBlockType[] = []
+    collectToolCallBlocksFromMessageRenderSegment(segment, toolCallBlocks)
+
+    return toolCallBlocks.flatMap((block) => {
+      const element = renderAfterToolCall(block)
+
+      return isPresent(element)
+        ? [<React.Fragment key={`${keyPrefix}:after-tool:${block.toolCallId}`}>{element}</React.Fragment>]
+        : []
+    })
+  }
 
   const renderToolRenderSegment = (
     segment: ToolRenderSegment,
@@ -235,7 +298,7 @@ function AssistantMessageSegmentsInner({
           block={segment.block}
           isStreaming={isStreaming}
           autoCollapseThinking={options.autoCollapseThinking}
-          showStreamingCaret={segment.key === streamingTextSegmentKey}
+          animateStreamingText={segment.key === streamingTextSegmentKey}
           sessionId={sessionId}
           messageId={messageId}
           runMarker={
@@ -312,29 +375,25 @@ function AssistantMessageSegmentsInner({
     const renderedSegments: ReactNode[] = []
     let inlineActivityRenderers: ActivitySegmentRenderer[] = []
     let inlineActivityBlocks: ToolCallBlockType[] = []
+    let inlineActivityAfterToolCallElements: ReactNode[] = []
     let inlineActivityKey: Nullable<string> = null
     let trailingActivityElementRendered = false
 
     const collectActivityBlocks = (
       segment: MessageRenderSegment,
       targetBlocks: ToolCallBlockType[]
-    ): void => {
-      if (segment.kind === 'activity-group') {
-        targetBlocks.push(...segment.blocks)
-        return
-      }
+    ): void => collectToolCallBlocksFromMessageRenderSegment(segment, targetBlocks)
 
-      if (
-        segment.segment.kind === 'block' &&
-        segment.segment.block.type === 'tool-call'
-      ) {
-        targetBlocks.push(segment.segment.block)
-      }
+    const pushAfterToolCallElements = (segment: MessageRenderSegment): void => {
+      renderedSegments.push(
+        ...renderAfterToolCallElements(segment, `message-segment:${segment.key}`)
+      )
     }
 
     const flushInlineActivitySegments = (options: { includeTrailing?: boolean } = {}): void => {
       const renderers = [...inlineActivityRenderers]
       const blocks = [...inlineActivityBlocks]
+      const afterToolCallElements = [...inlineActivityAfterToolCallElements]
       const key = inlineActivityKey
       const includeTrailingElement = Boolean(
         options.includeTrailing &&
@@ -342,7 +401,7 @@ function AssistantMessageSegmentsInner({
         !trailingActivityElementRendered
       )
 
-      if (renderers.isEmpty && !includeTrailingElement) return
+      if (renderers.isEmpty && !includeTrailingElement && afterToolCallElements.isEmpty) return
 
       if (includeTrailingElement) {
         trailingActivityElementRendered = true
@@ -350,6 +409,7 @@ function AssistantMessageSegmentsInner({
 
       inlineActivityRenderers = []
       inlineActivityBlocks = []
+      inlineActivityAfterToolCallElements = []
       inlineActivityKey = null
 
       const renderSegments = (): ReactNode[] => {
@@ -376,14 +436,19 @@ function AssistantMessageSegmentsInner({
             {() => renderSegments()}
           </ToolActivityDisclosure>
         )
+        renderedSegments.push(...afterToolCallElements)
         return
       }
 
       const segments = renderSegments()
-      if (segments.isEmpty) return
+      if (segments.isEmpty) {
+        renderedSegments.push(...afterToolCallElements)
+        return
+      }
 
       if (segments.length === 1) {
         renderedSegments.push(segments[0])
+        renderedSegments.push(...afterToolCallElements)
         return
       }
 
@@ -395,48 +460,46 @@ function AssistantMessageSegmentsInner({
           {segments}
         </div>
       )
+      renderedSegments.push(...afterToolCallElements)
     }
 
     if (hasFinalSummaryText) {
       const processedActivityRenderers: ActivitySegmentRenderer[] = []
       const processedActivityBlocks: ToolCallBlockType[] = []
+      let processedActivityAfterToolCallElements: ReactNode[] = []
       let trailingActivityElementRendered = false
 
-      messageRenderSegments.forEach((segment, index) => {
-        if (index < processedActivitySummaryBoundaryIndex) {
-          processedActivityRenderers.push(() => renderMessageRenderSegment(segment, index))
-          collectActivityBlocks(segment, processedActivityBlocks)
+      const flushProcessedActivityDisclosure = (): void => {
+        if (processedActivityRenderers.isEmpty && processedActivityAfterToolCallElements.isEmpty)
           return
+
+        const renderers = [...processedActivityRenderers]
+        const blocks = [...processedActivityBlocks]
+        const afterToolCallElements = [...processedActivityAfterToolCallElements]
+        const includeTrailingElement = Boolean(
+          activityTrailingElement && !trailingActivityElementRendered
+        )
+        if (includeTrailingElement) {
+          trailingActivityElementRendered = true
+        }
+        processedActivityRenderers.length = 0
+        processedActivityBlocks.length = 0
+        processedActivityAfterToolCallElements = []
+
+        const renderProcessedActivitySegments = (): ReactNode[] => {
+          const segments = renderers.map((renderSegment) => renderSegment()).filter(isPresent)
+
+          if (includeTrailingElement && activityTrailingElement) {
+            segments.push(activityTrailingElement)
+          }
+
+          return segments
         }
 
-        const renderedSegment = renderMessageRenderSegment(segment, index)
-        if (!renderedSegment) return
-
-        if (
-          index === processedActivitySummaryBoundaryIndex &&
-          !processedActivityRenderers.isEmpty
-        ) {
-          const renderers = [...processedActivityRenderers]
-          const blocks = [...processedActivityBlocks]
-          const includeTrailingElement = Boolean(
-            activityTrailingElement && !trailingActivityElementRendered
-          )
-          if (includeTrailingElement) {
-            trailingActivityElementRendered = true
-          }
-          const renderProcessedActivitySegments = (): ReactNode[] => {
-            const segments = renderers.map((renderSegment) => renderSegment()).filter(isPresent)
-
-            if (includeTrailingElement && activityTrailingElement) {
-              segments.push(activityTrailingElement)
-            }
-
-            return segments
-          }
-
+        if (!renderers.isEmpty) {
           renderedSegments.push(
             <ToolActivityDisclosure
-              key="processed-activity:summary"
+              key={`processed-activity:${renderedSegments.length}`}
               blocks={blocks}
               label={getProcessedActivityDisclosureLabel(blocks, locale, {
                 goalCompletionSummary,
@@ -449,7 +512,41 @@ function AssistantMessageSegmentsInner({
           )
         }
 
+        renderedSegments.push(...afterToolCallElements)
+      }
+
+      messageRenderSegments.forEach((segment, index) => {
+        if (index < processedActivitySummaryBoundaryIndex) {
+          if (shouldRenderOutsideProcessedActivityDisclosure(segment)) {
+            flushProcessedActivityDisclosure()
+            const renderedSegment = renderMessageRenderSegment(segment, index)
+            if (renderedSegment) {
+              renderedSegments.push(renderedSegment)
+            }
+            pushAfterToolCallElements(segment)
+            return
+          }
+
+          processedActivityRenderers.push(() => renderMessageRenderSegment(segment, index))
+          collectActivityBlocks(segment, processedActivityBlocks)
+          processedActivityAfterToolCallElements.push(
+            ...renderAfterToolCallElements(segment, `processed-segment:${segment.key}`)
+          )
+          return
+        }
+
+        const renderedSegment = renderMessageRenderSegment(segment, index)
+        if (!renderedSegment) return
+
+        if (
+          index === processedActivitySummaryBoundaryIndex &&
+          !processedActivityRenderers.isEmpty
+        ) {
+          flushProcessedActivityDisclosure()
+        }
+
         renderedSegments.push(renderedSegment)
+        pushAfterToolCallElements(segment)
       })
 
       return renderedSegments
@@ -460,6 +557,9 @@ function AssistantMessageSegmentsInner({
         inlineActivityKey ??= segment.key
         inlineActivityRenderers.push(() => renderMessageRenderSegment(segment, index))
         collectActivityBlocks(segment, inlineActivityBlocks)
+        inlineActivityAfterToolCallElements.push(
+          ...renderAfterToolCallElements(segment, `inline-segment:${segment.key}`)
+        )
         return
       }
 
@@ -470,6 +570,7 @@ function AssistantMessageSegmentsInner({
         includeTrailing: !inlineActivityRenderers.isEmpty,
       })
       renderedSegments.push(renderedSegment)
+      pushAfterToolCallElements(segment)
     })
 
     flushInlineActivitySegments({ includeTrailing: true })

@@ -7,6 +7,7 @@ import {
 } from '@velaros/model-runtime'
 
 import type { ConfigService } from '../../config/Service'
+import { resolveAuxiliaryModelRuntime } from '../../model/AuxiliaryModelRuntime'
 import { type WorkspaceDomainService, type WorkspaceRootService } from '../../workspace/domain'
 
 const AiSdkMaxRetries = 0
@@ -59,10 +60,15 @@ class GitMessageGenerator {
 
       if (snapshot.status.isClean) return null
 
-      // 模型配置沿用聊天配置；这里只请求一行短文本，不进行重试。
+      // 默认沿用聊天配置；设置页可为 Git 提交标题指定独立小模型。
       const chatConfig = this.configService.chatConfig
       const systemConfig = this.configService.systemConfig
-      const runtime = await this.modelResolver.resolve(chatConfig, systemConfig)
+      const runtime = await resolveAuxiliaryModelRuntime({
+        taskId: 'gitCommitMessage',
+        chatConfig,
+        systemConfig,
+        modelResolver: this.modelResolver,
+      })
       return this.normalizeCommitMessage(
         await this.generateCommitMessageText({
           model: runtime.provider(runtime.model, runtime.modelRequestOptions),

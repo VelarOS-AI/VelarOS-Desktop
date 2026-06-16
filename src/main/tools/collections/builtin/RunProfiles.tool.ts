@@ -15,7 +15,7 @@ const switchRunProfile = defineVelaTool<SwitchRunProfileInput>({
   forbidden: ['不要用它开启 Browser/Office 等插件或跳过权限批准。'],
   usage: ['传 profile；可传 reason 说明切换原因。'],
   examples: [{ profile: "expanded", reason: "需要更大上下文" }],
-  notes: ['会影响后续请求的工具暴露、提示词预算和运行默认值。'],
+  notes: ['会影响后续请求的工具暴露、提示词预算和运行默认值；临时诊断切换完成后应按返回的 restoreHint 切回 previousProfile。'],
   schema: switchRunProfileSchema,
   permissions: [],
   isConcurrencySafe: () => true,
@@ -25,16 +25,28 @@ const switchRunProfile = defineVelaTool<SwitchRunProfileInput>({
     const label = activeProfile === 'auto' ? 'Auto' : RunProfileDefinitions[activeProfile].label
     const previousLabel =
       previousProfile === 'auto' ? 'Auto' : RunProfileDefinitions[previousProfile].label
+    const changed = activeProfile !== previousProfile
+    const restoreHint = changed
+      ? {
+          profile: previousProfile,
+          command: `switch_run_profile({ profile: "${previousProfile}" })`,
+        }
+      : null
 
     return {
-      changed: activeProfile !== previousProfile,
+      changed,
       previousProfile,
       activeProfile,
       label,
       reason: toNullable(reason),
+      restoreHint,
       message:
         activeProfile === profile
-          ? `运行模式已切换为 ${label}；后续模型请求会按该模式调整工具、提示词和运行默认值。`
+          ? `运行模式已切换为 ${label}；后续模型请求会按该模式调整工具、提示词和运行默认值。${
+              restoreHint
+                ? ` 如本次只是临时诊断，结束前请切回 ${previousLabel}：${restoreHint.command}。`
+                : ''
+            }`
           : `当前运行时未能切换运行模式，仍为 ${previousLabel}。`,
     }
   },

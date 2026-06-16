@@ -73,9 +73,10 @@ export function shouldUseProcessedActivitySummaryBoundary({
   runMarker,
 }: ProcessedActivitySummaryBoundarySignalOptions): boolean {
   if (isStreaming) return false
-  if (!runMarker) return false
+  if (runMarker?.status === 'awaiting-confirmation' || runMarker?.status === 'awaiting-input')
+    return false
 
-  return runMarker.status === 'completed' && runMarker.turnKind === 'totalTurns'
+  return runMarker?.status === 'completed'
 }
 
 export function getAssistantResponseDurationMs(options: {

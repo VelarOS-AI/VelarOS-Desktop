@@ -366,7 +366,7 @@ test('processed activity boundary only exists when the last visible segment is s
   assert.equal(getProcessedActivitySummaryBoundaryIndex(waitingForActionSegments), -1)
 })
 
-test('processed activity boundary only uses the final summary turn signal', () => {
+test('processed activity boundary uses completed run marker as the stable finish signal', () => {
   assert.equal(shouldUseProcessedActivitySummaryBoundary({ isStreaming: true }), false)
   assert.equal(shouldUseProcessedActivitySummaryBoundary({ isStreaming: false }), false)
   assert.equal(
@@ -388,14 +388,14 @@ test('processed activity boundary only uses the final summary turn signal', () =
       isStreaming: false,
       runMarker: { status: 'completed', turnKind: null },
     }),
-    false
+    true
   )
   assert.equal(
     shouldUseProcessedActivitySummaryBoundary({
       isStreaming: false,
       runMarker: { status: 'completed', turnKind: 'turn' },
     }),
-    false
+    true
   )
   assert.equal(
     shouldUseProcessedActivitySummaryBoundary({
@@ -485,13 +485,14 @@ test('processed activity boundary keeps earlier answer text visible during resum
   )
 })
 
-test('assistant segments gate processed activity boundary behind a stable run signal', () => {
+test('assistant segments gate processed activity boundary behind the completed run signal', () => {
   const source = readFileSync(AssistantMessageSegmentsSourcePath, 'utf8')
 
   assert.match(
     source,
     /shouldUseProcessedActivitySummaryBoundary\(\{\s*isStreaming,\s*runMarker,/u
   )
+  assert.doesNotMatch(source, /hasFinalSummaryText:\s*hasStableFinalSummaryText/u)
 })
 
 test('unknown persisted structured blocks are not treated as visible text', () => {

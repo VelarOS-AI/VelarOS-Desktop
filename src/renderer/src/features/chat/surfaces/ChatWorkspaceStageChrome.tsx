@@ -7,6 +7,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -157,25 +158,72 @@ export function ChatWorkspaceStageChrome({
   const [isWorkspaceStageFilePanelOpen, setIsWorkspaceStageFilePanelOpen] = useState(false)
   const [isWorkspaceStageFilePanelInline, setIsWorkspaceStageFilePanelInline] = useState(false)
   const [isWorkspaceStageOpen, setIsWorkspaceStageOpen] = useState(false)
+  const [closedWorkerThreadIds, setClosedWorkerThreadIds] = useState<ReadonlySet<string>>(
+    () => new Set()
+  )
+  const [pendingFileChangeEntry, setPendingFileChangeEntry] =
+    useState<Nullable<FileChangeSummaryListEntry>>(null)
+  const [pendingReviewFileChangeEntries, setPendingReviewFileChangeEntries] =
+    useState<Nullable<FileChangeSummaryListEntry[]>>(null)
   const chatRailWidthRef = useRef(chatRailWidth)
   const filePanelWidthRef = useRef(filePanelWidth)
   const isWorkspaceStageFilePanelInlineRef = useRef(isWorkspaceStageFilePanelInline)
   const hasProjectStage = !!workspaceRootPath
   const hasSystemFileStage = isSystemWorkspaceActive
+  const visibleWorkerThreads = useMemo(
+    () =>
+      workerThreads.filter(
+        (thread) =>
+          thread.threadId === selectedWorkerThreadId || !closedWorkerThreadIds.has(thread.threadId)
+      ),
+    [closedWorkerThreadIds, selectedWorkerThreadId, workerThreads]
+  )
   const selectedWorkerThread = selectedWorkerThreadId
     ? (workerThreads.find((thread) => thread.threadId === selectedWorkerThreadId) ?? null)
     : null
   const hasWorkerThreadStage = !!selectedWorkerThread
-  const hasWorkspaceStageControls = hasProjectStage || hasSystemFileStage
+  const isWorkerThreadPaneActive = !!selectedWorkerThread
+  const hasWorkspaceStageControls = hasProjectStage || hasSystemFileStage || hasWorkerThreadStage
   const hasWorkspaceStage = hasWorkspaceStageControls || hasWorkerThreadStage
   const hasRequestedWorkspaceStagePath =
     !!requestedWorkspacePath?.trim() || !!requestedSystemWorkspacePath?.trim()
-  const chatRail = isFunction(children) ? children(stageFileActions) : children
   const activeWorkspacePath = requestedWorkspacePath ?? resolveChatWorkspaceStageActivePath(messages)
   const sessionChangeEntries = resolveChatWorkspaceStageSessionChanges(messages)
   const contentStyle = optionalWhen(hasWorkspaceStage, {
     '--chat-workspace-rail-width': `${chatRailWidth}px`,
   } as CSSProperties)
+
+  const handleChatRailFileChangeOpen = useCallback(
+    (entry: FileChangeSummaryListEntry): void => {
+      onSelectedWorkerThreadIdChange?.(null)
+      setIsWorkspaceStageOpen(true)
+      setIsWorkspaceStageExpanded(false)
+      setPendingReviewFileChangeEntries(null)
+      setPendingFileChangeEntry(entry)
+    },
+    [onSelectedWorkerThreadIdChange]
+  )
+
+  const handleChatRailFileChangesReview = useCallback(
+    (entries: FileChangeSummaryListEntry[]): void => {
+      onSelectedWorkerThreadIdChange?.(null)
+      setIsWorkspaceStageOpen(true)
+      setIsWorkspaceStageExpanded(false)
+      setPendingFileChangeEntry(null)
+      setPendingReviewFileChangeEntries(entries)
+    },
+    [onSelectedWorkerThreadIdChange]
+  )
+
+  const chatRailFileActions = useMemo<ChatWorkspaceStageFileActions>(
+    () => ({
+      ...stageFileActions,
+      onOpenFileChange: handleChatRailFileChangeOpen,
+      onReviewFileChanges: handleChatRailFileChangesReview,
+    }),
+    [handleChatRailFileChangeOpen, handleChatRailFileChangesReview, stageFileActions]
+  )
+  const chatRail = isFunction(children) ? children(chatRailFileActions) : children
 
   useEffect(() => {
     setTopBarControlsHost(document.getElementById(ChatWorkspaceStageTopBarControlsId))
@@ -184,8 +232,9 @@ export function ChatWorkspaceStageChrome({
   useEffect(() => {
     if (!hasRequestedWorkspaceStagePath) return
 
+    onSelectedWorkerThreadIdChange?.(null)
     setIsWorkspaceStageOpen(true)
-  }, [hasRequestedWorkspaceStagePath])
+  }, [hasRequestedWorkspaceStagePath, onSelectedWorkerThreadIdChange])
 
   useEffect(() => {
     if (!selectedWorkerThreadId) return
@@ -195,6 +244,13 @@ export function ChatWorkspaceStageChrome({
       return
     }
 
+    setClosedWorkerThreadIds((current) => {
+      if (!current.has(selectedWorkerThreadId)) return current
+
+      const next = new Set(current)
+      next.delete(selectedWorkerThreadId)
+      return next
+    })
     setIsWorkspaceStageOpen(true)
     setIsWorkspaceStageExpanded(false)
   }, [onSelectedWorkerThreadIdChange, selectedWorkerThread, selectedWorkerThreadId])
@@ -345,13 +401,39 @@ export function ChatWorkspaceStageChrome({
     setIsWorkspaceStageExpanded((current) => !current)
   }, [])
 
+  const handleWorkerThreadClose = useCallback(
+    (threadId: string): void => {
+      setClosedWorkerThreadIds((current) => {
+        if (current.has(threadId)) return current
+
+        const next = new Set(current)
+        next.add(threadId)
+        return next
+      })
+
+      if (threadId !== selectedWorkerThreadId) return
+
+      const currentIndex = visibleWorkerThreads.findIndex((thread) => thread.threadId === threadId)
+      const candidateThreads =
+        currentIndex >= 0
+          ? [
+              ...visibleWorkerThreads.slice(currentIndex + 1),
+              ...visibleWorkerThreads.slice(0, currentIndex),
+            ]
+          : visibleWorkerThreads
+      const nextThread = candidateThreads.find((thread) => thread.threadId !== threadId) ?? null
+      onSelectedWorkerThreadIdChange?.(nextThread?.threadId ?? null)
+    },
+    [onSelectedWorkerThreadIdChange, selectedWorkerThreadId, visibleWorkerThreads]
+  )
+
   const toggleDebugPane = useCallback((): void => {
     onDebugOpenChange?.(!debugOpen)
   }, [debugOpen, onDebugOpenChange])
 
   const topBarControls = (
     <div className={styles.workspaceStageControls}>
-      {!hasWorkerThreadStage && hasWorkspaceStageControls && isWorkspaceStageOpen ? (
+      {hasWorkspaceStage && isWorkspaceStageOpen ? (
         <>
           <IconButton
             variant="ghost"
@@ -364,7 +446,7 @@ export function ChatWorkspaceStageChrome({
           >
             {isWorkspaceStageExpanded ? <CornersInIcon size={18} /> : <CornersOutIcon size={18} />}
           </IconButton>
-          {hasProjectStage ? (
+          {!isWorkerThreadPaneActive && hasProjectStage ? (
             <IconButton
               variant="ghost"
               size="icon-sm"
@@ -379,20 +461,18 @@ export function ChatWorkspaceStageChrome({
           ) : null}
         </>
       ) : null}
-      {!hasWorkerThreadStage ? (
-        <IconButton
-          variant="ghost"
-          size="icon-sm"
-          className={styles.workspaceStageControlButton}
-          title={isWorkspaceStageOpen ? 'Hide workspace stage' : 'Show workspace stage'}
-          label={isWorkspaceStageOpen ? 'Hide workspace stage' : 'Show workspace stage'}
-          disabled={!hasWorkspaceStageControls}
-          data-active={hasWorkspaceStageControls && isWorkspaceStageOpen ? 'true' : 'false'}
-          onClick={toggleWorkspaceStageOpen}
-        >
-          <SidebarSimpleIcon size={18} />
-        </IconButton>
-      ) : null}
+      <IconButton
+        variant="ghost"
+        size="icon-sm"
+        className={styles.workspaceStageControlButton}
+        title={isWorkspaceStageOpen ? 'Hide workspace stage' : 'Show workspace stage'}
+        label={isWorkspaceStageOpen ? 'Hide workspace stage' : 'Show workspace stage'}
+        disabled={!hasWorkspaceStage}
+        data-active={hasWorkspaceStage && isWorkspaceStageOpen ? 'true' : 'false'}
+        onClick={toggleWorkspaceStageOpen}
+      >
+        <SidebarSimpleIcon size={18} />
+      </IconButton>
       {debugFeaturesEnabled && onDebugOpenChange ? (
         <IconButton
           variant="ghost"
@@ -434,14 +514,14 @@ export function ChatWorkspaceStageChrome({
             </div>
             <div ref={stagePaneRef} className={styles.stagePane}>
               <Suspense fallback={<div className={styles.stageLoading} aria-busy="true" />}>
-                {selectedWorkerThread ? (
+                {isWorkerThreadPaneActive ? (
                   <LazyChatWorkerThreadStage
-                    threads={workerThreads}
+                    threads={visibleWorkerThreads}
                     selectedThreadId={selectedWorkerThread.threadId}
                     sessionId={sessionId}
                     activeWorkspaceRoot={workspaceRootPath}
                     workspaceRoots={workspaceRoots}
-                    onClose={() => onSelectedWorkerThreadIdChange?.(null)}
+                    onCloseThread={handleWorkerThreadClose}
                     onSelectThread={(threadId) => onSelectedWorkerThreadIdChange?.(threadId)}
                     onOpenBrowserLink={onOpenBrowserLink}
                     onOpenFileChange={onOpenFileChange ?? stageFileActions.onOpenFileChange}
@@ -453,6 +533,8 @@ export function ChatWorkspaceStageChrome({
                   <LazyChatWorkspaceWorkbenchStage
                     workspaceRootPath={workspaceRootPath}
                     activeWorkspacePath={activeWorkspacePath}
+                    requestedFileChangeEntry={pendingFileChangeEntry}
+                    requestedReviewFileChangeEntries={pendingReviewFileChangeEntries}
                     requestedWorkspacePath={requestedWorkspacePath}
                     embeddedChrome={{
                       filePanelWidth,
@@ -462,6 +544,10 @@ export function ChatWorkspaceStageChrome({
                     }}
                     sessionChangeEntries={sessionChangeEntries}
                     onFileActionsChange={setStageFileActions}
+                    onRequestedFileChangeConsumed={() => setPendingFileChangeEntry(null)}
+                    onRequestedReviewFileChangesConsumed={() =>
+                      setPendingReviewFileChangeEntries(null)
+                    }
                     onRequestedWorkspacePathConsumed={onRequestedWorkspacePathConsumed}
                   />
                 ) : (

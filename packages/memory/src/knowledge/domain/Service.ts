@@ -1,6 +1,6 @@
+import type { KnowledgeIngestion } from '../ingestion'
 import type { KnowledgeVectors } from '../storage'
 
-import type { KnowledgeIngestion } from '../ingestion'
 import type { KnowledgeMaintenance } from './Maintenance'
 import type { KnowledgeStartupMaintenanceResult } from './Maintenance'
 import type { KnowledgeQuery } from './Query'

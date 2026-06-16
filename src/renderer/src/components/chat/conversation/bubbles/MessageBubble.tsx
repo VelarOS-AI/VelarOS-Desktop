@@ -1,9 +1,10 @@
-import { memo, type ReactElement } from 'react'
+import { memo, type ReactElement, type ReactNode } from 'react'
 
 import type {
   ChatMessage,
   ChatProviderId,
   SessionLineageContext,
+  ToolCallBlock as ToolCallBlockType,
   UserActionCardResult,
   WorkspaceRootEntry,
 } from '@velaros/core/types'
@@ -50,6 +51,7 @@ interface MessageBubbleProps {
   }>
   runtimeCostContexts?: ChatTurnContextSnapshot[]
   goalCompletionSummary?: LooseOptional<GoalCompletionActivitySummary>
+  renderAfterToolCall?: (block: ToolCallBlockType) => Nullable<ReactNode>
   getDvdAction?: (message: ChatMessage) => LooseOptional<{
     label: string
     disabled?: boolean
@@ -132,6 +134,7 @@ function MessageBubbleInner(props: MessageBubbleProps): Nullable<ReactElement> {
       billingModel={props.billingModel}
       runtimeCostContexts={props.runtimeCostContexts}
       goalCompletionSummary={props.goalCompletionSummary}
+      renderAfterToolCall={props.renderAfterToolCall}
       onOpenBrowserLink={props.onOpenBrowserLink}
       onOpenFileChange={props.onOpenFileChange}
       onOpenWorkspacePath={props.onOpenWorkspacePath}
@@ -169,6 +172,7 @@ function areMessageBubblePropsEqual(
     prev.billingModel?.model === next.billingModel?.model &&
     prev.runtimeCostContexts === next.runtimeCostContexts &&
     prev.goalCompletionSummary === next.goalCompletionSummary &&
+    prev.renderAfterToolCall === next.renderAfterToolCall &&
     prev.getDvdAction === next.getDvdAction &&
     prev.onOpenBrowserLink === next.onOpenBrowserLink &&
     prev.onOpenFileChange === next.onOpenFileChange &&

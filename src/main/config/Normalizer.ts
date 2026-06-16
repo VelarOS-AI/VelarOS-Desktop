@@ -63,6 +63,8 @@ type PersistedMemoryEmbeddingConfigInput =
   NonNullable<PersistedSystemConfigInput>['memoryEmbedding']
 type PersistedContextSummarizerConfigInput =
   NonNullable<PersistedSystemConfigInput>['contextSummarizer']
+type PersistedAuxiliaryModelConfigsInput =
+  NonNullable<PersistedSystemConfigInput>['auxiliaryModels']
 type PersistedBrowserConfigInput = NonNullable<PersistedSystemConfigInput>['browser']
 type PersistedAdvancedRuntimeConfigInput =
   NonNullable<PersistedSystemConfigInput>['advancedRuntime']
@@ -203,6 +205,7 @@ class ConfigNormalizer {
       openRouter: this.normalizeOpenRouterConfig(input?.openRouter),
       memoryEmbedding: this.normalizeMemoryEmbeddingConfig(input?.memoryEmbedding),
       contextSummarizer: this.normalizeContextSummarizerConfig(input?.contextSummarizer),
+      auxiliaryModels: this.normalizeAuxiliaryModelConfigs(input?.auxiliaryModels),
       browser: this.normalizeBrowserConfig(input?.browser),
       advancedRuntime: this.normalizeAdvancedRuntimeConfig(input?.advancedRuntime),
     }
@@ -539,6 +542,27 @@ class ConfigNormalizer {
       return { provider: raw as ChatProviderId, model }
 
     return { provider: fallback, model }
+  }
+
+  /** 归一化后台辅助任务模型配置。 */
+  private normalizeAuxiliaryModelConfigs(
+    input: PersistedAuxiliaryModelConfigsInput
+  ): SystemConfig['auxiliaryModels'] {
+    const defaults = DefaultSystemConfig.auxiliaryModels
+    const entries = Object.entries(defaults).map(([taskId, defaultConfig]) => {
+      const rawInput = input?.[taskId]
+      const rawProvider = rawInput?.provider?.trim()
+      const model = rawInput?.model?.trim() ?? defaultConfig.model
+      if (!rawProvider || rawProvider === 'chat-config')
+        return [taskId, { provider: 'chat-config', model }] as const
+
+      if (KnownProviderIds.has(rawProvider as ChatProviderId))
+        return [taskId, { provider: rawProvider as ChatProviderId, model }] as const
+
+      return [taskId, { provider: defaultConfig.provider, model }] as const
+    })
+
+    return Object.fromEntries(entries) as SystemConfig['auxiliaryModels']
   }
 
   /** 归一化浏览器配置。 */

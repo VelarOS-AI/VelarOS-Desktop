@@ -5,6 +5,35 @@ import type { ChatConfig, RendererPreferences, SystemConfig } from '@velaros/cor
 
 export const DefaultSessionAutoMemoryEnabled = true
 
+function createDefaultAuxiliaryModelConfigs(): SystemConfig['auxiliaryModels'] {
+  return {
+    thinkingTranslation: {
+      provider: 'chat-config',
+      model: '',
+    },
+    gitCommitMessage: {
+      provider: 'chat-config',
+      model: '',
+    },
+    memoryChatDraft: {
+      provider: 'chat-config',
+      model: '',
+    },
+    memoryCuration: {
+      provider: 'chat-config',
+      model: '',
+    },
+    memoryRelevance: {
+      provider: 'chat-config',
+      model: '',
+    },
+    subAgentGuidanceRelay: {
+      provider: 'chat-config',
+      model: '',
+    },
+  }
+}
+
 export const DefaultSystemConfig: SystemConfig = {
   thinkingDepth: 'balanced',
   autoVerificationMode: 'quick',
@@ -39,6 +68,7 @@ export const DefaultSystemConfig: SystemConfig = {
     provider: 'chat-config',
     model: '',
   },
+  auxiliaryModels: createDefaultAuxiliaryModelConfigs(),
   browser: {
     searchEngine: 'google',
   },

@@ -333,11 +333,7 @@ class ContextRetrievalReferences {
    */
   private maybeParseJson(value: string): any {
     const trimmed = value.trim()
-    if (
-      !trimmed ||
-      !((trimmed.startsWith('{') && trimmed.endsWith('}')) ||
-        (trimmed.startsWith('[') && trimmed.endsWith(']')))
-    ) return null
+    if (!this.looksLikeJsonContainer(trimmed)) return null
 
     try {
       return JSON.parse(trimmed)
@@ -345,6 +341,30 @@ class ContextRetrievalReferences {
       Log.tag('ContextRetrievalReferences').debug('解析上下文检索引用 JSON 失败', { error })
       return null
     }
+  }
+
+  private looksLikeJsonContainer(trimmed: string): boolean {
+    if (!trimmed) return false
+
+    if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+      const firstPayloadChar = trimmed.slice(1).trimStart()[0]
+      return firstPayloadChar === '"' || firstPayloadChar === '}'
+    }
+
+    if (!trimmed.startsWith('[') || !trimmed.endsWith(']')) return false
+
+    const firstPayloadChar = trimmed.slice(1).trimStart()[0]
+    return (
+      firstPayloadChar === '[' ||
+      firstPayloadChar === ']' ||
+      firstPayloadChar === '"' ||
+      firstPayloadChar === '-' ||
+      firstPayloadChar === '{' ||
+      firstPayloadChar === 'f' ||
+      firstPayloadChar === 'n' ||
+      firstPayloadChar === 't' ||
+      (isPresent(firstPayloadChar) && firstPayloadChar >= '0' && firstPayloadChar <= '9')
+    )
   }
 }
 

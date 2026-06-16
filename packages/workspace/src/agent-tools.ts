@@ -71,9 +71,10 @@ export async function executeWorkspaceRead(
   options: ExecuteWorkspaceRunBatchOptions = {}
 ) {
   const { paths, baseRevisions, allowUnbounded: _allowUnbounded, ...rest } = input
-  const readInput = hasAgentReadBound(input)
-    ? rest
-    : { ...rest, maxChars: DefaultAgentReadMaxChars }
+  assertAgentReadBound(input)
+  const readInput = input.allowUnbounded && !input.maxBytes && !input.maxChars
+    ? { ...rest, maxChars: DefaultAgentReadMaxChars }
+    : rest
   const files = await Promise.all(
     paths.map((path: string) => workspace.read({
       ...readInput,
@@ -85,13 +86,16 @@ export async function executeWorkspaceRead(
   return { rootPath, count: files.length, files }
 }
 
-function hasAgentReadBound(input: AgentReadInput): boolean {
-  return Boolean(
+function assertAgentReadBound(input: AgentReadInput): void {
+  const hasBound = Boolean(
     input.range?.endLine ||
     input.maxBytes ||
     input.maxChars ||
     input.allowUnbounded
   )
+  if (hasBound) return
+
+  throw new Error('Workspace read must be bounded: pass range, maxBytes, maxChars, or allowUnbounded:true.')
 }
 
 export async function executeWorkspaceRunBatch(

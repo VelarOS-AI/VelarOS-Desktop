@@ -11,8 +11,8 @@ import type {
   MemoryUpsertInput,
 } from '@velaros/core/types'
 
-import { logVectorFailureOnce } from '../../VectorFailureLog'
 import { buildIndexTextHash, canReuseReadyEmbeddingIndex } from '../../shared'
+import { logVectorFailureOnce } from '../../VectorFailureLog'
 import type { EmbeddingRuntimeSelection, Embeddings } from '../storage'
 import type { MemoryRepo } from '../storage'
 import type { MemoryVectors } from '../storage'

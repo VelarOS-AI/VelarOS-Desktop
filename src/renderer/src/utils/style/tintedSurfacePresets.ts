@@ -139,18 +139,6 @@ export function resolveComposerChipTintedForegroundStyle(
   return buildTintedSurfaceForegroundStyle(resolveComposerChipTintedPreset(input), isDarkMode)
 }
 
-/** @deprecated 使用 {@link resolveComposerChipTintedForegroundStyle} */
-export function resolveComposerChipTintedStyle(
-  input: {
-    chipDataPluginId?: string
-    chipDataSkillId?: string
-    tone?: 'default' | 'experimental'
-  },
-  isDarkMode: boolean
-): TintedSurfaceForegroundStyle {
-  return resolveComposerChipTintedForegroundStyle(input, isDarkMode)
-}
-
 export function resolveMemoryPillTintedPreset(
   pillTone: MemoryRecordListPillTone
 ): TintedSurfacePreset {
@@ -207,33 +195,9 @@ export function resolveMemoryPillTintedForegroundStyle(
   return buildTintedSurfaceForegroundStyle(resolveMemoryPillTintedPreset(pillTone), isDarkMode)
 }
 
-/** @deprecated 使用 {@link resolveMemoryPillTintedForegroundStyle} */
-export function resolveMemoryPillTintedStyle(
-  pillTone: MemoryRecordListPillTone,
-  isDarkMode: boolean
-): TintedSurfaceForegroundStyle {
-  return resolveMemoryPillTintedForegroundStyle(pillTone, isDarkMode)
-}
-
 export function mergeTintedSurfaceForegroundStyle(
   style: TintedSurfaceForegroundStyle,
   extra?: CSSProperties
 ): TintedSurfaceForegroundStyle {
   return extra ? { ...style, ...extra } : style
-}
-
-/** @deprecated 使用 {@link mergeTintedSurfaceForegroundStyle} */
-export function mergeTintedSurfaceStyle(
-  style: TintedSurfaceForegroundStyle,
-  extra?: CSSProperties
-): TintedSurfaceForegroundStyle {
-  return mergeTintedSurfaceForegroundStyle(style, extra)
-}
-
-/** @deprecated 使用 {@link buildTintedSurfaceForegroundStyle} */
-export function buildTintedSurfaceStyle(
-  preset: TintedSurfacePreset,
-  isDarkMode: boolean
-): TintedSurfaceForegroundStyle {
-  return buildTintedSurfaceForegroundStyle(preset, isDarkMode)
 }

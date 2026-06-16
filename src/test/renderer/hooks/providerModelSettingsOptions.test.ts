@@ -67,6 +67,17 @@ test('model settings persists provider changes through chat config immediately',
   assert.match(source, /buildProviderPresetChatConfigPatch/u)
 })
 
+test('model settings exposes auxiliary model task controls', () => {
+  const hookSource = readRepoFile('src/renderer/src/hooks/settings/model/useModelSettings.ts')
+  const sectionSource = readRepoFile('src/renderer/src/components/settings/model/ModelSettingsSection.tsx')
+  const contextSource = readRepoFile('src/renderer/src/hooks/app/provider/appContext.shared.ts')
+
+  assert.match(contextSource, /auxiliaryModels/u)
+  assert.match(contextSource, /setAuxiliaryModelConfig/u)
+  assert.match(hookSource, /useAuxiliaryModelSettings/u)
+  assert.match(sectionSource, /AuxiliaryModelSettingsCard/u)
+})
+
 test('provider preset patch falls back to AirJelly defaults for persistence', () => {
   assert.deepEqual(buildProviderPresetChatConfigPatch('airjelly', []), {
     provider: 'airjelly',

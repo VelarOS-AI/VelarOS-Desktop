@@ -17,20 +17,20 @@ import {
   takeNextStreamingMarkdownFlush,
 } from '../../../renderer/src/utils/markdown/streamingMarkdownFlush.utils'
 
-test('streaming markdown flush keeps normal text on the typewriter path', () => {
+test('streaming markdown flush releases normal text as one incoming fade block', () => {
   const result = takeNextStreamingMarkdownFlush({
     pendingText: 'hello',
     blockBuffer: null,
     emittedTextTail: '',
   })
 
-  assert.equal(result.emitText, 'h')
-  assert.equal(result.pendingText, 'ello')
+  assert.equal(result.emitText, 'hello')
+  assert.equal(result.pendingText, '')
   assert.equal(result.blockBuffer, null)
   assert.equal(result.waitingForBlock, false)
 })
 
-test('streaming markdown flush streams a complete pipe table through the typewriter path', () => {
+test('streaming markdown flush streams a complete pipe table through the progressive path', () => {
   const table = '| Name | Status |\n| --- | --- |\n| API | Done |\n\n'
   const result = takeNextStreamingMarkdownFlush({
     pendingText: `${table}Next paragraph`,
@@ -94,7 +94,7 @@ test('streaming markdown flush does not wait for a table terminator before rende
   assert.equal(result.waitingForBlock, false)
 })
 
-test('streaming markdown flush returns invalid pipe lines to typewriter rendering', () => {
+test('streaming markdown flush only keeps structural leading pipe lines on the progressive path', () => {
   let blockBuffer: ReturnType<typeof takeNextStreamingMarkdownFlush>['blockBuffer'] = null
   let pendingText = '| just a normal line\nnot a delimiter\n'
 
@@ -117,7 +117,8 @@ test('streaming markdown flush returns invalid pipe lines to typewriter renderin
     emittedTextTail: appendStreamingMarkdownTextTail('', first.emitText ?? ''),
   })
 
-  assert.equal(second.emitText, ' ')
+  assert.equal(second.emitText, ' just a normal line\nnot a delimiter\n')
+  assert.equal(second.pendingText, '')
 })
 
 test('resolveStreamingFlushChunkSize stays at 1 for small backlog', () => {
@@ -125,7 +126,7 @@ test('resolveStreamingFlushChunkSize stays at 1 for small backlog', () => {
   assert.equal(resolveStreamingFlushChunkSize(96), 1)
 })
 
-test('takeNextStreamingMarkdownFlush batches when backlog is large', () => {
+test('takeNextStreamingMarkdownFlush releases large normal text as one fade block', () => {
   const pendingText = 'x'.repeat(200)
   const result = takeNextStreamingMarkdownFlush({
     pendingText,
@@ -133,12 +134,28 @@ test('takeNextStreamingMarkdownFlush batches when backlog is large', () => {
     emittedTextTail: '',
   })
 
-  assert.equal(result.emitText?.length, 24)
-  assert.equal(result.pendingText.length, 200 - 24)
+  assert.equal(result.emitText?.length, 200)
+  assert.equal(result.pendingText.length, 0)
 })
 
-test('takeNextStreamingMarkdownFlush uses mid tier for multi-kilobyte backlog', () => {
-  const pendingText = 'y'.repeat(5000)
+test('takeNextStreamingMarkdownFlush keeps table backlogs on the progressive batch path', () => {
+  const pendingText = `| Name | Status |
+| --- | --- |
+${Array.from({ length: 40 }, (_, index) => `| API ${index} | Done |\n`).join('')}`
+  const result = takeNextStreamingMarkdownFlush({
+    pendingText,
+    blockBuffer: null,
+    emittedTextTail: '',
+  })
+
+  assert.equal(result.emitText?.length, 24)
+  assert.equal(result.pendingText.length, pendingText.length - 24)
+})
+
+test('takeNextStreamingMarkdownFlush uses mid tier for multi-kilobyte table backlog', () => {
+  const pendingText = `| Name | Status |
+| --- | --- |
+${Array.from({ length: 160 }, (_, index) => `| API ${index} | ${'y'.repeat(12)} |\n`).join('')}`
   const result = takeNextStreamingMarkdownFlush({
     pendingText,
     blockBuffer: null,
@@ -146,7 +163,7 @@ test('takeNextStreamingMarkdownFlush uses mid tier for multi-kilobyte backlog', 
   })
 
   assert.equal(result.emitText?.length, 96)
-  assert.equal(result.pendingText.length, 5000 - 96)
+  assert.equal(result.pendingText.length, pendingText.length - 96)
 })
 
 test('complete markdown table detection ignores surrounding blank lines only', () => {

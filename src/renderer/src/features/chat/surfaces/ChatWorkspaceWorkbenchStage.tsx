@@ -2,6 +2,7 @@ import { type PointerEvent as ReactPointerEvent, type ReactElement, useEffect, u
 
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
+import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { useLatest, useMemoizedFn } from '@hooks/generic'
 import {
   type ChatWorkspaceStageFileActions,
@@ -50,7 +51,11 @@ interface ChatWorkspaceWorkbenchStageProps {
     onFilePanelResizePointerDown: (event: ReactPointerEvent<HTMLDivElement>) => void
   }
   onFileActionsChange: (actions: ChatWorkspaceStageFileActions) => void
+  onRequestedFileChangeConsumed?: () => void
+  onRequestedReviewFileChangesConsumed?: () => void
   onRequestedWorkspacePathConsumed?: () => void
+  requestedFileChangeEntry?: LooseOptional<FileChangeSummaryListEntry>
+  requestedReviewFileChangeEntries?: LooseOptional<FileChangeSummaryListEntry[]>
   requestedWorkspacePath?: LooseOptional<string>
   sessionChangeEntries: WorkbenchEmbeddedSessionChangeItem[]
   workspaceRootPath: string
@@ -60,7 +65,11 @@ export function ChatWorkspaceWorkbenchStage({
   activeWorkspacePath = null,
   embeddedChrome,
   onFileActionsChange,
+  onRequestedFileChangeConsumed,
+  onRequestedReviewFileChangesConsumed,
   onRequestedWorkspacePathConsumed,
+  requestedFileChangeEntry = null,
+  requestedReviewFileChangeEntries = null,
   requestedWorkspacePath = null,
   sessionChangeEntries,
   workspaceRootPath,
@@ -75,9 +84,13 @@ export function ChatWorkspaceWorkbenchStage({
       activeWorkspacePath={activeWorkspacePath}
       embeddedChrome={embeddedChrome}
       project={project}
+      requestedFileChangeEntry={requestedFileChangeEntry}
+      requestedReviewFileChangeEntries={requestedReviewFileChangeEntries}
       requestedWorkspacePath={requestedWorkspacePath}
       sessionChangeEntries={sessionChangeEntries}
       onFileActionsChange={onFileActionsChange}
+      onRequestedFileChangeConsumed={onRequestedFileChangeConsumed}
+      onRequestedReviewFileChangesConsumed={onRequestedReviewFileChangesConsumed}
       onRequestedWorkspacePathConsumed={onRequestedWorkspacePathConsumed}
     />
   )
@@ -104,16 +117,24 @@ function ChatWorkspaceWorkbenchStageContent({
   activeWorkspacePath,
   embeddedChrome,
   onFileActionsChange,
+  onRequestedFileChangeConsumed,
+  onRequestedReviewFileChangesConsumed,
   onRequestedWorkspacePathConsumed,
   project,
+  requestedFileChangeEntry,
+  requestedReviewFileChangeEntries,
   requestedWorkspacePath,
   sessionChangeEntries,
 }: {
   activeWorkspacePath?: LooseOptional<string>
   embeddedChrome: ChatWorkspaceWorkbenchStageProps['embeddedChrome']
   onFileActionsChange: (actions: ChatWorkspaceStageFileActions) => void
+  onRequestedFileChangeConsumed?: () => void
+  onRequestedReviewFileChangesConsumed?: () => void
   onRequestedWorkspacePathConsumed?: () => void
   project: WorkbenchProject
+  requestedFileChangeEntry?: LooseOptional<FileChangeSummaryListEntry>
+  requestedReviewFileChangeEntries?: LooseOptional<FileChangeSummaryListEntry[]>
   requestedWorkspacePath?: LooseOptional<string>
   sessionChangeEntries: WorkbenchEmbeddedSessionChangeItem[]
 }): ReactElement {
@@ -150,6 +171,22 @@ function ChatWorkspaceWorkbenchStageContent({
       onFileActionsChange(EmptyChatWorkspaceStageFileActions)
     }
   }, [actionsLatest, handleWorkbenchChatWorkspacePathOpen, onFileActionsChange])
+
+  useEffect(() => {
+    if (!requestedFileChangeEntry) return
+
+    void actionsLatest.current
+      .handleWorkbenchChatFileChangeOpen(requestedFileChangeEntry)
+      .finally(() => onRequestedFileChangeConsumed?.())
+  }, [actionsLatest, onRequestedFileChangeConsumed, requestedFileChangeEntry])
+
+  useEffect(() => {
+    if (!requestedReviewFileChangeEntries?.length) return
+
+    void actionsLatest.current
+      .handleWorkbenchChatFileChangesReview(requestedReviewFileChangeEntries)
+      .finally(() => onRequestedReviewFileChangesConsumed?.())
+  }, [actionsLatest, onRequestedReviewFileChangesConsumed, requestedReviewFileChangeEntries])
 
   useEffect(() => {
     const path = activeWorkspacePath?.trim()

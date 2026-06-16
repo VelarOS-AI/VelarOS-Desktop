@@ -5,6 +5,7 @@ import type { ChatWorkerThread } from '@hooks/chat'
 export interface WorkerThreadTranscriptPlacement {
   beforeTranscript: ChatWorkerThread[]
   afterMessageId: Map<string, ChatWorkerThread[]>
+  afterToolCallId: Map<string, ChatWorkerThread[]>
 }
 
 function sortWorkerThreadsByStartTime(threads: readonly ChatWorkerThread[]): ChatWorkerThread[] {
@@ -15,6 +16,117 @@ function sortWorkerThreadsByStartTime(threads: readonly ChatWorkerThread[]): Cha
 
     return left.threadId.localeCompare(right.threadId)
   })
+}
+
+function readFiniteTimestamp(value: unknown): Nullable<number> {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+function readThreadId(value: unknown): Nullable<string> {
+  if (!isString(value)) return null
+
+  const threadId = value.trim()
+
+  return threadId.isEmpty ? null : threadId
+}
+
+function collectThreadIdsFromString(value: string, threadIds: Set<string>): void {
+  const trimmed = value.trim()
+  if (trimmed.isEmpty) return
+
+  const subAgentResultPattern =
+    /<subagent-result type="application\/json">\s*([\s\S]*?)\s*<\/subagent-result>/gu
+  let match: Nullable<RegExpExecArray>
+
+  while ((match = subAgentResultPattern.exec(trimmed))) {
+    if (!match[1]) continue
+
+    try {
+      collectThreadIdsFromValue(JSON.parse(match[1]), threadIds)
+    } catch {
+      // Ignore malformed historical tool payloads and keep the timestamp fallback.
+    }
+  }
+
+  if (trimmed[0] !== '{' && trimmed[0] !== '[') return
+
+  try {
+    collectThreadIdsFromValue(JSON.parse(trimmed), threadIds)
+  } catch {
+    // Ignore non-JSON textual summaries.
+  }
+}
+
+function collectThreadIdsFromRecord(value: Record<string, unknown>, threadIds: Set<string>): void {
+  const directThreadId = readThreadId(value.thread_id) ?? readThreadId(value.threadId)
+  if (directThreadId) {
+    threadIds.add(directThreadId)
+  }
+
+  for (const nestedKey of ['result', 'data', 'payload', 'workerThread', 'worker_thread']) {
+    if (nestedKey in value) {
+      collectThreadIdsFromValue(value[nestedKey], threadIds)
+    }
+  }
+}
+
+function collectThreadIdsFromValue(value: unknown, threadIds: Set<string>): void {
+  if (isString(value)) {
+    collectThreadIdsFromString(value, threadIds)
+    return
+  }
+
+  if (isArray(value)) {
+    value.forEach((item) => collectThreadIdsFromValue(item, threadIds))
+    return
+  }
+
+  if (isRecord(value)) {
+    collectThreadIdsFromRecord(value, threadIds)
+  }
+}
+
+function getDispatchAgentThreadIds(block: Extract<ChatMessage['blocks'][number], { type: 'tool-call' }>): Set<string> {
+  const threadIds = new Set<string>()
+
+  collectThreadIdsFromValue(block.args, threadIds)
+  collectThreadIdsFromValue(block.result, threadIds)
+  collectThreadIdsFromValue(block.serializedResult, threadIds)
+
+  return threadIds
+}
+
+function findWorkerThreadAnchorToolCallId(
+  messages: readonly ChatMessage[],
+  thread: ChatWorkerThread
+): Nullable<string> {
+  let exactToolCallId: Nullable<string> = null
+  let exactTimestamp = Number.NEGATIVE_INFINITY
+  let fallbackToolCallId: Nullable<string> = null
+  let fallbackTimestamp = Number.NEGATIVE_INFINITY
+
+  messages.forEach((message) => {
+    message.blocks.forEach((block) => {
+      if (block.type !== 'tool-call' || block.toolName !== 'dispatch_agent') return
+
+      const anchorTimestamp = readFiniteTimestamp(block.startedAt) ?? message.timestamp
+
+      if (getDispatchAgentThreadIds(block).has(thread.threadId)) {
+        if (anchorTimestamp <= thread.startedAt && anchorTimestamp >= exactTimestamp) {
+          exactToolCallId = block.toolCallId
+          exactTimestamp = anchorTimestamp
+        }
+        return
+      }
+
+      if (anchorTimestamp > thread.startedAt || anchorTimestamp < fallbackTimestamp) return
+
+      fallbackToolCallId = block.toolCallId
+      fallbackTimestamp = anchorTimestamp
+    })
+  })
+
+  return exactToolCallId ?? fallbackToolCallId
 }
 
 function findWorkerThreadAnchorMessageId(
@@ -41,8 +153,23 @@ export function groupWorkerThreadsByTranscriptAnchor(
 ): WorkerThreadTranscriptPlacement {
   const beforeTranscript: ChatWorkerThread[] = []
   const afterMessageId = new Map<string, ChatWorkerThread[]>()
+  const afterToolCallId = new Map<string, ChatWorkerThread[]>()
 
   sortWorkerThreadsByStartTime(threads).forEach((thread) => {
+    const anchorToolCallId = findWorkerThreadAnchorToolCallId(messages, thread)
+
+    if (anchorToolCallId) {
+      const anchoredThreads = afterToolCallId.get(anchorToolCallId)
+
+      if (anchoredThreads) {
+        anchoredThreads.push(thread)
+        return
+      }
+
+      afterToolCallId.set(anchorToolCallId, [thread])
+      return
+    }
+
     const anchorMessageId = findWorkerThreadAnchorMessageId(messages, thread)
 
     if (!anchorMessageId) {
@@ -60,5 +187,5 @@ export function groupWorkerThreadsByTranscriptAnchor(
     afterMessageId.set(anchorMessageId, [thread])
   })
 
-  return { beforeTranscript, afterMessageId }
+  return { beforeTranscript, afterMessageId, afterToolCallId }
 }

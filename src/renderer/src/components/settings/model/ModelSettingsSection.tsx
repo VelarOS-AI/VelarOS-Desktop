@@ -3,6 +3,7 @@ import type { ReactElement, RefObject } from 'react'
 import { SettingsSection } from '@velaros/ui/product/layout/Settings'
 
 import {
+  AuxiliaryModelSettingsCard,
   ContextSummarizerModelSettingsCard,
   EmbeddingModelSettingsCard,
   ModelProviderConfigCard,
@@ -18,7 +19,7 @@ interface ModelSettingsSectionProps {
 
 export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionProps): ReactElement {
   const { t } = useI18n()
-  const { providerCard, embeddingCard, summarizerCard, teamConfigImport, footer } =
+  const { providerCard, embeddingCard, summarizerCard, auxiliaryCard, teamConfigImport, footer } =
     useModelSettings()
 
   return (
@@ -47,6 +48,8 @@ export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionPr
       <EmbeddingModelSettingsCard {...embeddingCard} />
 
       <ContextSummarizerModelSettingsCard {...summarizerCard} />
+
+      <AuxiliaryModelSettingsCard {...auxiliaryCard} />
 
       {teamConfigImport && <TeamModelConfigImportCard {...teamConfigImport} />}
 

@@ -26,7 +26,9 @@ test('browser exit action renders after injected toolbar actions', () => {
   )?.groups?.body
 
   assert.ok(chromeActions)
-  assert.match(browserSurface, /trailingActions=\{stageToolbarSlot\}/u)
+  assert.match(browserSurface, /const browserHeaderTrailingActions = optionalWhenLazy/u)
+  assert.match(browserSurface, /\{stageToolbarSlot\}[\s\S]*\{topBarControls\}/u)
+  assert.match(browserSurface, /trailingActions=\{browserHeaderTrailingActions\}/u)
   assert.doesNotMatch(browserSurface, /\{browserHeaderControls\}\s*\{stageToolbarSlot\}/u)
   assert.match(browserHeader, /trailingActions\?: ReactNode/u)
   assert.ok(

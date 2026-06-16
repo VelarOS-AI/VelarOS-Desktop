@@ -67,6 +67,8 @@ const LARGE_TOOL_INPUT_KEYS = new Set([
   'replace',
 ])
 
+const TOOL_INPUT_KEYS_WITHOUT_PREVIEW = new Set(['widget_code'])
+
 function isToolSpaceProtocolResult(result: unknown): boolean {
   if (!isPlainObject(result)) return false
 
@@ -282,6 +284,8 @@ function looksLikeBinaryPayload(value: string): boolean {
 
 function summarizeToolInputString(value: string, key: string | undefined): string {
   const field = key ? `"${key}"` : 'string'
+  if (key && TOOL_INPUT_KEYS_WITHOUT_PREVIEW.has(key)) return `[omitted ${value.length} chars from ${field}]`
+
   const preview = value.slice(0, 160).replaceAll(/\s+/g, ' ').trim()
 
   return preview

@@ -6,8 +6,8 @@ import { logRuntime } from '@velaros/core/logger'
 import { Result } from '@velaros/core/result'
 
 import type { EmbeddingRuntimeSelection, Embeddings } from '../../memory/storage'
-import { logVectorFailureOnce } from '../../VectorFailureLog'
 import { buildIndexTextHash, canReuseReadyEmbeddingIndex } from '../../shared'
+import { logVectorFailureOnce } from '../../VectorFailureLog'
 import type { KnowledgeRepo } from '../storage'
 import type { KnowledgeVectors } from '../storage'
 

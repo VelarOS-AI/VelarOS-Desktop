@@ -1,3 +1,4 @@
+export { KnowledgeIngestion } from '../ingestion'
 export {
   type KnowledgeChunk,
   KnowledgeChunkBuilder,
@@ -12,7 +13,6 @@ export {
   isLikelyTextFile,
   scorePathMatch,
 } from './CodeHelper'
-export { KnowledgeIngestion } from '../ingestion'
 export { KnowledgeMaintenance } from './Maintenance'
 export { KnowledgeMutation } from './Mutation'
 export { KnowledgeQuery } from './Query'

@@ -39,7 +39,7 @@ function sanitizeSerializedMessageToolInputs(message: SerializedMessage): Serial
 function sanitizeToolCallBlockInput(block: ToolCallBlock): ToolCallBlock {
   return {
     ...block,
-    args: compactToolInputForModel(block.args),
+    args: block.toolName === 'show_widget' ? block.args : compactToolInputForModel(block.args),
   }
 }
 

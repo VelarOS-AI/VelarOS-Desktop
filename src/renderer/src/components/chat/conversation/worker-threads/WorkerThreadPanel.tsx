@@ -1,9 +1,10 @@
 import { type ReactElement, useCallback, useState } from 'react'
-import { CaretRightIcon, StopIcon } from '@phosphor-icons/react'
+import { StopIcon } from '@phosphor-icons/react'
 
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
+import { ToolDisclosureCard } from '@velaros/ui/product/layout/ToolDisclosureCard'
 
 import type { ChatWorkerThread } from '@hooks/chat'
 import { formatWorkerThreadDisplayName } from '@utils/chat/workerThreadDisplay.utils'
@@ -12,15 +13,13 @@ import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
 import {
-  formatWorkerThreadKindMeta,
   formatWorkerThreadTarget,
   getWorkerThreadStatusLabel,
-  getWorkerThreadSummaryLabel,
   getWorkerThreadSummaryText,
   isWorkerThreadActive,
   resolveWorkerThreadLayoutKind,
-  resolveWorkerThreadSummaryTone,
 } from './workerThreadPresentation.pure'
+import { WorkerThreadThreadBody } from './WorkerThreadThreadBody'
 
 import styles from '@/styles/components/chat/ChatWindow.module.css'
 
@@ -74,7 +73,9 @@ function WorkerThreadStopButton({
       label={t('chat.workerThreadStop')}
       title={t('chat.workerThreadStop')}
       disabled={isAborting}
-      onClick={() => {
+      onClick={(event) => {
+        event.preventDefault()
+        event.stopPropagation()
         void handleAbort()
       }}
     >
@@ -91,6 +92,31 @@ export function WorkerThreadPanel({
   onOpenThread,
 }: WorkerThreadPanelProps): Nullable<ReactElement> {
   const { t } = useI18n()
+  const [collapsedCompletedThreadIds, setCollapsedCompletedThreadIds] = useState<Set<string>>(
+    () => new Set()
+  )
+
+  const handleWorkerThreadOpenChange = useCallback(
+    (thread: ChatWorkerThread, open: boolean): void => {
+      if (isWorkerThreadActive(thread)) {
+        if (open) onOpenThread?.(thread.threadId)
+        return
+      }
+
+      setCollapsedCompletedThreadIds((current) => {
+        const next = new Set(current)
+
+        if (open) {
+          next.delete(thread.threadId)
+        } else {
+          next.add(thread.threadId)
+        }
+
+        return next
+      })
+    },
+    [onOpenThread]
+  )
 
   if (threads.length === 0) return null
 
@@ -132,19 +158,16 @@ export function WorkerThreadPanel({
         >
           {threads.map((thread, index) => {
             const targetLabel = formatWorkerThreadTarget(thread)
-            const kindMeta = formatWorkerThreadKindMeta(thread)
+            const targetText = thread.title?.trim() || targetLabel
             const displayName = formatWorkerThreadDisplayName(thread, index, t)
             const statusLabel = getWorkerThreadStatusLabel(thread, t)
-            const summaryLabel = getWorkerThreadSummaryLabel(thread, t)
             const summaryText = getWorkerThreadSummaryText(thread, t)
-            const metaLabel = [thread.title, kindMeta, targetLabel]
-              .filter((value): value is string => !!value)
-              .join(' · ')
-            const activityLabel = metaLabel
+            const threadIsActive = isWorkerThreadActive(thread)
+            const activityLabel = targetText
               ? t('chat.workerThreadActivityLabelWithMeta', {
                   name: displayName,
                   status: statusLabel,
-                  meta: metaLabel,
+                  meta: targetText,
                 })
               : t('chat.workerThreadActivityLabel', {
                   name: displayName,
@@ -153,29 +176,28 @@ export function WorkerThreadPanel({
             const isSelected = selectedThreadId === thread.threadId
 
             return (
-              <article
+              <ToolDisclosureCard
                 key={thread.threadId}
                 className={cx(
                   'workerThreadSummaryCard',
-                  isWorkerThreadActive(thread) && 'workerThreadSummaryCardRunning'
+                  isSelected && 'workerThreadSummaryCardSelected'
                 )}
-                data-active={isSelected ? 'true' : 'false'}
-                data-status={resolveWorkerThreadSummaryTone(thread)}
-              >
-                <button
-                  type="button"
-                  className={styles.workerThreadSummaryCardButton}
-                  aria-label={activityLabel}
-                  title={activityLabel}
-                  onClick={() => onOpenThread?.(thread.threadId)}
-                >
-                  <div className={styles.workerThreadSummaryHeader}>
-                    <div className={styles.workerThreadTitleGroup}>
-                      <div className={styles.workerThreadTitle}>{displayName}</div>
-                      {metaLabel ? (
-                        <div className={styles.workerThreadMeta}>{metaLabel}</div>
-                      ) : null}
-                    </div>
+                statusTone="neutral"
+                statusIcon={
+                  threadIsActive ? (
+                    <span className={styles.workerThreadRunningDot} aria-hidden="true" />
+                  ) : null
+                }
+                title={
+                  <div className={styles.workerThreadTitleGroup} title={activityLabel}>
+                    <div className={styles.workerThreadTitle}>{displayName}</div>
+                    {targetText ? (
+                      <span className={styles.workerThreadTarget}>{targetText}</span>
+                    ) : null}
+                  </div>
+                }
+                meta={
+                  <div className={styles.workerThreadHeaderActions}>
                     <span
                       className={cx(
                         'workerThreadStatus',
@@ -186,20 +208,28 @@ export function WorkerThreadPanel({
                     >
                       {statusLabel}
                     </span>
+                    <WorkerThreadStopButton sessionId={sessionId} thread={thread} />
                   </div>
+                }
+                subtitle={
                   <div className={styles.workerThreadSummaryText}>
-                    <span className={styles.workerThreadSummaryLabel}>{summaryLabel}</span>
                     <span>{summaryText}</span>
                   </div>
-                  <div className={styles.workerThreadSummaryFooter}>
-                    <span>{targetLabel || kindMeta || t('chat.workerThreadsTitle')}</span>
-                    <CaretRightIcon size={14} aria-hidden="true" />
-                  </div>
-                </button>
-                <div className={styles.workerThreadSummaryActions}>
-                  <WorkerThreadStopButton sessionId={sessionId} thread={thread} />
-                </div>
-              </article>
+                }
+                open={!threadIsActive && !collapsedCompletedThreadIds.has(thread.threadId)}
+                onOpenChange={(open) => handleWorkerThreadOpenChange(thread, open)}
+                contentMaxHeight={variant === 'side' ? 360 : 420}
+              >
+                {!threadIsActive ? (
+                  <WorkerThreadThreadBody
+                    sessionId={sessionId}
+                    thread={thread}
+                    shouldScrollThreadBody={false}
+                    showGuidanceInput={false}
+                    t={t}
+                  />
+                ) : null}
+              </ToolDisclosureCard>
             )
           })}
         </div>

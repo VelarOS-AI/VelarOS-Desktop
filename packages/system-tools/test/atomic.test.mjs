@@ -198,6 +198,28 @@ test('write creates files and rejects overwrite without flag', async () => {
   }
 })
 
+test('write default byte limit accepts diagnostic text larger than 10KB', async () => {
+  const { systemTools } = await import(new URL('../dist/index.js', import.meta.url).href)
+  const root = await mkdtemp(join(tmpdir(), 'velaros-atomic-write-large-'))
+  const ctx = createSystemToolContext()
+
+  try {
+    const targetPath = join(root, 'debug.txt')
+    const content = `${'x'.repeat(12_000)}\n`
+
+    const created = await systemTools.write.execute(
+      { path: targetPath, content },
+      ctx
+    )
+
+    assert.equal(created.created, true)
+    assert.equal(created.bytes, Buffer.byteLength(content, 'utf8'))
+    assert.equal(await readFile(targetPath, 'utf8'), content)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
 test('list lists immediate children with limit', async () => {
   const { systemTools } = await import(new URL('../dist/index.js', import.meta.url).href)
   const root = await mkdtemp(join(tmpdir(), 'velaros-atomic-list-'))

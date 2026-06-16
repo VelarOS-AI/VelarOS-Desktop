@@ -6,7 +6,9 @@
  */
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { test } from 'bun:test'
@@ -117,6 +119,50 @@ test('wait_for_observation waits for the requested duration target', async () =>
   assert.equal(result.observation.matched, true)
   assert.ok(Date.now() - startedAt >= 8)
   assert.ok(result.elapsedMs >= 8)
+})
+
+test('wait_for_observation observes absolute file targets without a workspace root', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'velaros-observe-file-'))
+  const targetPath = join(root, 'general.txt')
+
+  try {
+    await writeFile(targetPath, 'ready\n', 'utf8')
+
+    const result = (await waitForObservation.execute(
+      {
+        reason: 'Wait for a system scratch file created by another tool.',
+        timeoutMs: 20,
+        intervalMs: 5,
+        target: {
+          kind: 'file',
+          path: targetPath,
+          expected: 'exists',
+        },
+      },
+      {
+        abortSignal: new AbortController().signal,
+        hasWorkspaceRoot: () => false,
+        workspace: {
+          getRootPath: () => {
+            throw new Error('workspace root should not be required for absolute file targets')
+          },
+        },
+      } as any
+    )) as {
+      status: string
+      observation: {
+        matched: boolean
+        evidence: { path?: string; exists?: boolean }
+      }
+    }
+
+    assert.equal(result.status, 'observed')
+    assert.equal(result.observation.matched, true)
+    assert.equal(result.observation.evidence.exists, true)
+    assert.equal(result.observation.evidence.path, targetPath)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test('wait_for_observation observes a background task after polling', async () => {

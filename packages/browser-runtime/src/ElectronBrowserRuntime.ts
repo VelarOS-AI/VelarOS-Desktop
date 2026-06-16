@@ -2629,7 +2629,7 @@ class ElectronBrowserRuntime {
     abortSignal?.throwIfAborted()
     if (
       !navigationHistory ||
-      navigationHistory.entries.isEmpty ||
+      navigationHistory.entries.length === 0 ||
       webContents.isDestroyed() ||
       !this.isPlaceholderUrl(webContents.getURL())
     )
@@ -2889,7 +2889,7 @@ class ElectronBrowserRuntime {
     path: BrowserPointerPoint[],
     pressed: boolean
   ): Promise<void> {
-    if (session.webContents.isDestroyed() || path.isEmpty) return
+    if (session.webContents.isDestroyed() || path.length === 0) return
 
     try {
       await session.webContents.executeJavaScript(

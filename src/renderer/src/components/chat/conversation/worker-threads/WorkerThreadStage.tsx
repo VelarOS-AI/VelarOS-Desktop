@@ -9,13 +9,10 @@ import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import type { ChatWorkerThread } from '@hooks/chat'
 import { formatWorkerThreadDisplayName } from '@utils/chat/workerThreadDisplay.utils'
-import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
 import {
-  formatWorkerThreadKindMeta,
-  formatWorkerThreadTarget,
   getWorkerThreadStatusLabel,
   resolveWorkerThreadSummaryTone,
 } from './workerThreadPresentation.pure'
@@ -25,8 +22,6 @@ import chatStyles from '@/styles/components/chat/ChatWindow.module.css'
 import stageStyles from '@/styles/features/chat/ChatWorkspaceStageChrome.module.css'
 import workbenchStyles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
-const cx = StyleUtils.bindCx(chatStyles)
-
 type WorkerThreadDetailStatus = 'loading' | 'loaded' | 'failed'
 
 export interface WorkerThreadStageProps {
@@ -35,7 +30,7 @@ export interface WorkerThreadStageProps {
   sessionId: string
   activeWorkspaceRoot?: LooseOptional<string>
   workspaceRoots?: WorkspaceRootEntry[]
-  onClose: () => void
+  onCloseThread: (threadId: string) => void
   onSelectThread: (threadId: string) => void
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
@@ -78,7 +73,7 @@ export function WorkerThreadStage({
   sessionId,
   activeWorkspaceRoot,
   workspaceRoots,
-  onClose,
+  onCloseThread,
   onSelectThread,
   onOpenBrowserLink,
   onOpenFileChange,
@@ -106,26 +101,11 @@ export function WorkerThreadStage({
   const selectedThreadStatusLabel = selectedThreadForDetail
     ? getWorkerThreadStatusLabel(selectedThreadForDetail, t)
     : ''
-  const selectedThreadMetaLabel = selectedThreadForDetail
-    ? [
-        selectedThreadForDetail.title,
-        formatWorkerThreadKindMeta(selectedThreadForDetail),
-        formatWorkerThreadTarget(selectedThreadForDetail),
-      ]
-        .filter((value): value is string => !!value)
-        .join(' · ')
-    : ''
   const selectedThreadActivityLabel = selectedThreadForDetail
-    ? selectedThreadMetaLabel
-      ? t('chat.workerThreadActivityLabelWithMeta', {
-          name: selectedThreadDisplayName,
-          status: selectedThreadStatusLabel,
-          meta: selectedThreadMetaLabel,
-        })
-      : t('chat.workerThreadActivityLabel', {
-          name: selectedThreadDisplayName,
-          status: selectedThreadStatusLabel,
-        })
+    ? t('chat.workerThreadActivityLabel', {
+        name: selectedThreadDisplayName,
+        status: selectedThreadStatusLabel,
+      })
     : t('chat.workerThreadsGroupTitle')
 
   const tabLabelsByThreadId = useMemo(() => {
@@ -196,6 +176,7 @@ export function WorkerThreadStage({
         <div className={workbenchStyles.editorTabScroller}>
           {threads.map((thread) => {
             const isActive = thread.threadId === selectedThreadId
+            const isRunning = resolveWorkerThreadSummaryTone(thread) === 'running'
             const tabLabel = tabLabelsByThreadId.get(thread.threadId) ?? thread.title
             const statusLabel = getWorkerThreadStatusLabel(thread, t)
 
@@ -218,52 +199,26 @@ export function WorkerThreadStage({
                   })}
                   onClick={() => onSelectThread(thread.threadId)}
                 >
-                  <span className={stageStyles.workerThreadStageTabDot} aria-hidden="true" />
+                  {isRunning ? (
+                    <span className={stageStyles.workerThreadStageTabDot} aria-hidden="true" />
+                  ) : null}
                   <span className={workbenchStyles.editorTabName}>{tabLabel}</span>
                 </Button>
+                <IconButton
+                  size="icon-sm"
+                  className={workbenchStyles.editorTabClose}
+                  title={t('common.close')}
+                  label={t('common.close')}
+                  onClick={() => onCloseThread(thread.threadId)}
+                >
+                  <XIcon size={12} />
+                </IconButton>
               </div>
             )
           })}
         </div>
-        <div className={workbenchStyles.editorTabActions}>
-          <IconButton
-            size="icon-sm"
-            className={workbenchStyles.editorTabActionButton}
-            title={t('common.close')}
-            label={t('common.close')}
-            onClick={onClose}
-          >
-            <XIcon size={13} />
-          </IconButton>
-        </div>
       </div>
-      {selectedThreadForDetail ? (
-        <header className={stageStyles.workerThreadStageHeader}>
-          <div className={stageStyles.workerThreadStageTitleGroup}>
-            <div className={stageStyles.workerThreadStageTitle}>{selectedThreadDisplayName}</div>
-            {selectedThreadMetaLabel ? (
-              <div className={stageStyles.workerThreadStageMeta}>{selectedThreadMetaLabel}</div>
-            ) : null}
-          </div>
-          <span
-            className={cx(
-              'workerThreadStatus',
-              selectedThreadForDetail.status === 'completed' && 'workerThreadStatusCompleted',
-              (selectedThreadForDetail.status === 'failed' ||
-                selectedThreadForDetail.status === 'aborted') &&
-                'workerThreadStatusFailed'
-            )}
-          >
-            {selectedThreadStatusLabel}
-          </span>
-        </header>
-      ) : null}
       <div className={`${stageStyles.workerThreadStageBody} ${chatStyles.workerThreadDetailBody}`}>
-        {selectedThreadDetailStatus === 'loading' ? (
-          <div className={chatStyles.workerThreadDetailLoading}>
-            {t('chat.workerThreadLoadingDetail')}
-          </div>
-        ) : null}
         {selectedThreadForDetail ? (
           <WorkerThreadThreadBody
             sessionId={sessionId}

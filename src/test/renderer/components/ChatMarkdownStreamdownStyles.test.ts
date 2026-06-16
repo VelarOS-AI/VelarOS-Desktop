@@ -20,6 +20,10 @@ const MessageBubbleActionsPath = resolve(
   TestDir,
   '../../../renderer/src/components/chat/conversation/actions/MessageBubbleActions.tsx'
 )
+const MessageMarkdownBlocksPath = resolve(
+  TestDir,
+  '../../../renderer/src/components/chat/conversation/markdown/MessageMarkdownBlocks.tsx'
+)
 const ProductStylesPath = resolve(
   TestDir,
   '../../../../packages/ui/src/styles/components/product.css'
@@ -31,6 +35,10 @@ function readMessageBubbleStyles(): string {
 
 function readMessageBubbleActionsSource(): string {
   return readFileSync(MessageBubbleActionsPath, 'utf8')
+}
+
+function readMessageMarkdownBlocksSource(): string {
+  return readFileSync(MessageMarkdownBlocksPath, 'utf8')
 }
 
 function readProductStyles(): string {
@@ -102,6 +110,13 @@ test('copy button sizing defers to icon-sm instead of hard-coded dimensions', ()
 
   assert.doesNotMatch(productStyles, /\.velar-copy-button\s*\{[^}]*width\s*:/u)
   assert.doesNotMatch(productStyles, /\.velar-copy-button\s*\{[^}]*height\s*:/u)
+})
+
+test('streaming markdown keeps fade animation without rendering a caret marker', () => {
+  const source = readMessageMarkdownBlocksSource()
+
+  assert.match(source, /animated=\{isStreaming \? MESSAGE_STREAMDOWN_ANIMATION : false\}/u)
+  assert.doesNotMatch(source, /\bcaret=/u)
 })
 
 test('chat markdown overrides Streamdown block nodes with compact local styling', () => {

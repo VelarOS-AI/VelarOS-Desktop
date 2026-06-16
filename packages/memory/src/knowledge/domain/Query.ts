@@ -3,8 +3,11 @@ import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 
 import type { Embeddings } from '../../memory/storage'
+import {
+  type HybridCandidate,
+  mergeHybridCandidates,
+} from '../../shared'
 import { logVectorFailureOnce } from '../../VectorFailureLog'
-import { mergeHybridCandidates, type HybridCandidate } from '../../shared'
 import type { KnowledgeRepo } from '../storage'
 import type { KnowledgeVectors } from '../storage'
 
