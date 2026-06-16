@@ -19,6 +19,8 @@
       "@velaros/browser-tools": ["./packages/browser-tools/src/index.ts"],
       "@velaros/cli": ["./packages/cli/src/index.ts"],
       "@velaros/cli/*": ["./packages/cli/src/*"],
+      "@velaros/computer-runtime": ["./packages/computer-runtime/src/index.ts"],
+      "@velaros/computer-tools": ["./packages/computer-tools/src/index.ts"],
       "@velaros/core": ["./packages/core/src/index.ts"],
       "@velaros/core/*": ["./packages/core/src/*"],
       "@velaros/ipc": ["./packages/ipc/src/index.ts"],

@@ -1,4 +1,5 @@
 import type { ToolOrchestratorApi } from '@velaros/agent-runtime'
+import type { ComputerSidecarManager } from '@velaros/computer-runtime'
 import { getToolSpaceCategoriesByScope } from '@velaros/core/constants/toolSpacePolicy'
 import { resolveBrowserControlMode } from '@velaros/core/constants/typedFieldAsserts'
 import type {
@@ -47,6 +48,7 @@ import type {
 import type { AgentRoleResolution } from '../AgentRoleEngine'
 
 import { BrowserToolContext } from './BrowserTools'
+import { ComputerToolContext } from './ComputerTools'
 import { SystemToolContext } from './SystemTools'
 import { WorkspaceToolContext } from './WorkspaceTools'
 
@@ -130,6 +132,8 @@ interface BuildToolContextArgs {
   hostSandbox?: ToolContext['hostSandbox']
   /** 浏览器运行时；没有时浏览器工具会不可用或报错。 */
   browserRuntime?: ToolBrowserRuntimeApi
+  /** 桌面控制 sidecar；没有时 Computer Use 工具返回不可用。 */
+  computerRuntime?: ComputerSidecarManager
   /** 执行 API，用于确认/输入/计划/任务。 */
   execution?: LooseOptional<ToolExecutionApi>
   /** 执行事件总线，用于工具上下文发出 runtime phase。 */
@@ -173,6 +177,8 @@ class ToolContextBuilder {
     private readonly workspaceContextHelper = new WorkspaceToolContext(),
     /** 浏览器工具上下文构建辅助。 */
     private readonly browserContextHelper = new BrowserToolContext(),
+    /** 桌面控制工具上下文构建辅助。 */
+    private readonly computerContextHelper = new ComputerToolContext(),
     /** 系统工具上下文构建辅助。 */
     private readonly systemContextHelper = new SystemToolContext(),
     private readonly contextPayloadStore = new ChatContextPayloadStoreAdapter(chatPayloadStore)
@@ -325,6 +331,10 @@ class ToolContextBuilder {
       systemDomainService: args.systemDomainService,
       codingSession: args.codingSession,
       hostSandbox: args.hostSandbox,
+    })
+    const computer = this.computerContextHelper.buildComputer({
+      abortSignal: args.abortController.signal,
+      computerRuntime: args.computerRuntime,
     })
     // 没有治理检查器时默认放行，便于 solo/测试环境运行。
     const governance = {
@@ -506,6 +516,7 @@ class ToolContextBuilder {
       hostSandbox: args.hostSandbox,
       browser,
       system,
+      computer,
       governance,
       activeContext,
       conversation,

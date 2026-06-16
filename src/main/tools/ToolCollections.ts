@@ -1,4 +1,5 @@
 import { browserTools } from '@velaros/browser-tools'
+import { computerTools } from '@velaros/computer-tools'
 import { getToolMetadataCategoryId } from '@velaros/core/constants/toolMetadataCatalog'
 import { expandToolSpaceCategoryList } from '@velaros/core/constants/toolSpacePolicy'
 import { AppError } from '@velaros/core/error'
@@ -39,6 +40,7 @@ const ToolCollectionsByCategory = {
   knowledge: knowledgeTools,
   office: officeTools,
   'system-control': systemTools,
+  'computer-control': computerTools,
   /** 虚拟 bundle：无直接挂载工具，由 expandToolSpaceCategoryList 映射到三个子类。 */
   workspace: {},
   'workspace-inspect': workspaceInspectTools,

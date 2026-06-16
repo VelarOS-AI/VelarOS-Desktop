@@ -31,6 +31,12 @@
       "@velaros/cli/*": [
         "./packages/cli/src/*"
       ],
+      "@velaros/computer-runtime": [
+        "./packages/computer-runtime/src/index.ts"
+      ],
+      "@velaros/computer-tools": [
+        "./packages/computer-tools/src/index.ts"
+      ],
       "@velaros/core": [
         "./packages/core/src/index.ts"
       ],

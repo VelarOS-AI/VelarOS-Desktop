@@ -109,11 +109,13 @@ test('ToolSpacePolicy derives default categories and switch disable sets', () =>
     'browser',
     'office',
     'system-control',
+    'computer-control',
   ])
   assert.deepEqual(getToolCategoriesDisabledBySpaceSwitch(WorkspaceSpaceKind.Browser), [
     'web',
     'office',
     'system-control',
+    'computer-control',
     'workspace-inspect',
     'workspace-edit',
     'workspace-execute',

@@ -3141,6 +3141,7 @@ test('tool_map default category page stays within model serialization budget', a
   const categoryIds: ToolCategoryId[] = [
     'browser',
     'code-intelligence',
+    'computer-control',
     'general',
     'knowledge',
     'memory',
@@ -3271,7 +3272,7 @@ test('tool_map large continuation page stays serializable and points to per-cate
   const categoryWithMoreTools = result.categories.find((category) => category.hasMoreTools)
 
   assert.equal(parsed.__truncated, undefined)
-  assert.equal(result.page.returnedCategoryCount, 5)
+  assert.equal(result.page.returnedCategoryCount, 6)
   assert.equal(result.filters.maxToolsPerCategory, 8)
   assert.equal(result.filters.effectiveMaxToolsPerCategory, 4)
   assert.equal(result.filters.parameterAdjusted, true)

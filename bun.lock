@@ -45,6 +45,8 @@
         "@velaros/browser-runtime": "workspace:*",
         "@velaros/browser-tools": "workspace:*",
         "@velaros/cli": "workspace:*",
+        "@velaros/computer-runtime": "workspace:*",
+        "@velaros/computer-tools": "workspace:*",
         "@velaros/core": "workspace:*",
         "@velaros/ipc": "workspace:*",
         "@velaros/memory": "workspace:*",
@@ -201,6 +203,30 @@
         "@velaros/office-tools": "workspace:*",
         "@velaros/system-tools": "workspace:*",
         "@velaros/workspace": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/node": "^22.19.17",
+        "typescript": "^5.7.0",
+      },
+    },
+    "packages/computer-runtime": {
+      "name": "@velaros/computer-runtime",
+      "version": "0.1.0",
+      "dependencies": {
+        "@velaros/core": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/node": "^22.19.17",
+        "typescript": "^5.7.0",
+      },
+    },
+    "packages/computer-tools": {
+      "name": "@velaros/computer-tools",
+      "version": "0.1.0",
+      "dependencies": {
+        "@velaros/computer-runtime": "workspace:*",
+        "@velaros/core": "workspace:*",
+        "zod": "^4.3.6",
       },
       "devDependencies": {
         "@types/node": "^22.19.17",
@@ -1008,6 +1034,10 @@
     "@velaros/browser-tools": ["@velaros/browser-tools@workspace:packages/browser-tools"],
 
     "@velaros/cli": ["@velaros/cli@workspace:packages/cli"],
+
+    "@velaros/computer-runtime": ["@velaros/computer-runtime@workspace:packages/computer-runtime"],
+
+    "@velaros/computer-tools": ["@velaros/computer-tools@workspace:packages/computer-tools"],
 
     "@velaros/core": ["@velaros/core@workspace:packages/core"],
 

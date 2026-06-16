@@ -71,6 +71,7 @@ function createContext(
             ]
           : [],
     } as any,
+    computer: {} as any,
     governance: {} as any,
     activeContext: {} as any,
     conversation: {} as any,

@@ -213,6 +213,7 @@ function createToolContext(rootPath: string, options: ToolContextOptions = {}): 
         )
       },
     } as any,
+    computer: {} as any,
     governance: {} as any,
     activeContext: {} as any,
     conversation: {} as any,
