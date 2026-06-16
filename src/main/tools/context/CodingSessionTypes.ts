@@ -82,6 +82,8 @@ export interface ToolCodingSessionApi {
    * verificationReminderIssued 等 tracker 旁路状态（与 per-edit-version scope 互补）。
    */
   finalizeReminderConsumeResult: (result: Nullable<RuntimeReminderConsumeResult>) => void
+  /** 最近使用过的工具名（最新在前、去重）；供记忆召回过滤"正在用的工具的用法文档"噪声。 */
+  getRecentToolNames?: () => string[]
   /** 获取本 agent run 内所有已记录文件变更（供 get_session_edit_log 工具使用）。 */
   getRecentFileChanges: () => Array<{
     toolName: string

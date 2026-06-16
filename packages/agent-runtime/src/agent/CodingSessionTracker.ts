@@ -109,6 +109,7 @@ function normalizeWorkspaceRelativePathForTracker(raw: string): LooseOptional<st
 class CodingSessionTracker {
   private static readonly DefaultToolNameLeaseTurns = 64
   private static readonly DefaultMaxTurnPlanningSnapshots = 8
+  private static readonly MaxRecentToolNames = 12
   private static readonly MaxTurnPlanningTelemetryEntries = 8
 
   /** 当前编辑批次版本号；每次成功的 workspace-edit 工具结果 +1。 */
@@ -140,6 +141,8 @@ class CodingSessionTracker {
    * 淘汰从未被调用的冷工具——类似操作系统按访问频率/近度做页面置换。
    */
   private readonly toolUsageCounts = new Map<string, number>()
+  /** 最近使用过的工具名（最新在前、去重、上限 MaxRecentToolNames），供记忆召回过滤噪声。 */
+  private readonly recentToolNames: string[] = []
   private readonly telemetryCounters = new SessionTelemetryCounters()
   /**
    * 本轮模型「输入侧真正可用窗口」（`token`），由 `agent loop` 解析模型上下文窗口后写入
@@ -533,9 +536,26 @@ class CodingSessionTracker {
     return [...this.recentFileChanges]
   }
 
+  /** 最近使用过的工具名（最新在前、去重）。供记忆召回过滤"正在用的工具的用法文档"噪声。 */
+  public getRecentToolNames(): string[] {
+    return [...this.recentToolNames]
+  }
+
+  private trackRecentToolName(toolName: string): void {
+    const existingIndex = this.recentToolNames.indexOf(toolName)
+    if (existingIndex >= 0) {
+      this.recentToolNames.splice(existingIndex, 1)
+    }
+    this.recentToolNames.unshift(toolName)
+    if (this.recentToolNames.length > CodingSessionTracker.MaxRecentToolNames) {
+      this.recentToolNames.length = CodingSessionTracker.MaxRecentToolNames
+    }
+  }
+
   public recordToolResult(toolName: string, result: unknown): void {
     // 工作集计数：无论结果是否“有效编辑”，工具被实际调用就记一次热度。
     this.toolUsageCounts.set(toolName, (this.toolUsageCounts.get(toolName) ?? 0) + 1)
+    this.trackRecentToolName(toolName)
     if (this.budgetOverrideToolNames.has(toolName)) {
       this.budgetOverrideToolNameTouchedAtTurn.set(toolName, this.currentToolLeaseTurn)
     }

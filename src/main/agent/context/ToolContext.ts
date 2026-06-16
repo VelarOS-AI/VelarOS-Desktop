@@ -375,6 +375,7 @@ class ToolContextBuilder {
         )
         return reranker.rerank(query, results, {
           limit,
+          recentTools: args.codingSession.getRecentToolNames?.() ?? [],
           signal: args.abortController.signal,
         })
       },
