@@ -411,7 +411,7 @@ test('capability auto approval notices append once', () => {
   assert.deepEqual(noticeBlocks[0]?.notice.categories, ['workspace-execute'])
 })
 
-test('non-blocking user action card notices move into sticky dock', () => {
+test('non-blocking user action card notices render in-place and mirror into sticky dock', () => {
   const card = {
     id: 'user-action-card:browser:123',
     title: '开启 Browser Use',
@@ -442,7 +442,13 @@ test('non-blocking user action card notices move into sticky dock', () => {
     payload: card,
   })
 
-  assert.equal(repeatedSession.messages.length, 0)
+  const cardBlocks = repeatedSession.messages.flatMap((message) =>
+    message.blocks.filter((block) => block.type === 'user-action-card')
+  )
+
+  assert.equal(repeatedSession.messages.length, 1)
+  assert.equal(cardBlocks.length, 1)
+  assert.equal(cardBlocks[0]?.type === 'user-action-card' ? cardBlocks[0].card.id : null, card.id)
   assert.equal(repeatedSession.runtime.stickyDockItems.length, 1)
   assert.equal(repeatedSession.runtime.stickyDockItems[0]?.kind, 'user-action-card')
   assert.equal(

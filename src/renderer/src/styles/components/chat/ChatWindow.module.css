@@ -658,10 +658,13 @@
   animation: thinking-text-shine 4.2s ease-in-out infinite;
 }
 
-.thinkingSailIcon {
-  width: 28px;
-  height: 28px;
-  color: var(--foreground-tertiary);
+.thinkingDot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--ui-radius-round);
+  background: color-mix(in srgb, var(--foreground-tertiary) 78%, transparent);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--foreground-tertiary) 28%, transparent);
+  animation: thinking-dot-pulse 2.2s ease-in-out infinite;
   flex-shrink: 0;
 }
 
@@ -725,6 +728,7 @@
   .sessionTransitionOverlay::before,
   .inputDockInner,
   .landingInner,
+  .thinkingDot,
   .thinkingText p {
     animation: none;
   }
@@ -769,6 +773,19 @@
 
   44% {
     background-position: -120% 0;
+  }
+}
+
+@keyframes thinking-dot-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--foreground-tertiary) 18%, transparent);
+    opacity: 0.76;
+  }
+
+  50% {
+    box-shadow: 0 0 0 10px color-mix(in srgb, var(--foreground-tertiary) 0%, transparent);
+    opacity: 1;
   }
 }
 

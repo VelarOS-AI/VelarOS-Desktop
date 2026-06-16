@@ -282,6 +282,18 @@
   z-index: 1;
 }
 
+.inlineNoticeSailIcon {
+  width: 22px;
+  height: 22px;
+  color: var(--foreground-tertiary);
+  flex-shrink: 0;
+}
+
+.inlineNoticeSailIcon :global(svg) {
+  width: 22px;
+  height: 22px;
+}
+
 .inlineNoticeText {
   @apply min-w-0 overflow-hidden text-ellipsis whitespace-nowrap;
   position: relative;

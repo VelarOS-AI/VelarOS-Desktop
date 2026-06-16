@@ -185,10 +185,10 @@
   min-width: 64px;
   height: 30px;
   padding-inline: 10px;
-  border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+  border: 0;
   border-radius: var(--ui-radius-control);
-  background: color-mix(in srgb, var(--foreground) 3%, transparent);
-  box-shadow: var(--shadow-xs);
+  background: transparent;
+  box-shadow: none;
 }
 
 .actionTextButton,
@@ -202,7 +202,7 @@
 
 .actionTextButton:global(.velar-button):hover:not(:disabled),
 .actionTextButton:global(.velar-button):focus-visible {
-  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+  background: transparent;
   transform: none;
 }
 

@@ -10,6 +10,7 @@ import type {
   SessionLineageContext,
 } from '@velaros/core/types'
 import type { ChatProviderId } from '@velaros/core/types'
+import { normalizeSessionLineageIdList } from '@velaros/core/utils/sessionLineage'
 
 const log = logRuntime.tag('MemoryRepositoryRows')
 
@@ -210,13 +211,10 @@ export class MemoryRows {
     const sessionId = lineage?.sessionId?.trim()
     if (!lineage || !sessionId) return { sql: '', params: [] }
 
-    const visibleBranchIds = (lineage.visibleBranchIds?.length
-      ? lineage.visibleBranchIds
-      : [lineage.activeBranchId]
+    const visibleBranchIds = normalizeSessionLineageIdList(
+      lineage.visibleBranchIds,
+      lineage.activeBranchId
     )
-      .map((branchId) => branchId?.trim() ?? '')
-      .filter((branchId) => !branchId.isBlank)
-      .unique()
     const cutoffTimestamp = numberOrNull(lineage.cutoffTimestamp)
     const metadata = `${prefix}metadata_json`
     const sameSessionClause = `(

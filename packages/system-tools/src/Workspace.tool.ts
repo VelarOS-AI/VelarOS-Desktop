@@ -10,32 +10,20 @@ const workspaceRoots = defineSystemTool<{
 }>({
   name: 'workspace_roots',
   role: 'control',
-  summary: '只读列出当前会话可见的项目工作区 root。',
-  suitable: [
-    '需要查看当前会话绑定或可见的项目 root。',
-    '需要确认 active root 状态后再选择项目工具。',
-  ],
-  forbidden: [
-    '不要用它加入、移除或切换项目 root。',
-    '不要把跨项目任务解释为会话内切换；跨项目需要用户切到对应项目会话。',
-  ],
-  protocol: [
-    '修改项目文件前先确认当前 active root 是否就是目标项目。',
-    '如果目标项目不是当前会话绑定项目，只报告需要切换到对应项目会话。',
-  ],
-  usage: [
-    '只支持 action=list；不传 path。',
-    '返回值只用于判断 roots、activeRoot 和每个 root 的 source。',
-  ],
+  summary: '只读列出 roots 和 activeRoot。',
+  suitable: ['确认项目 root。'],
+  forbidden: ['不要改 root；改用 workspace_add_root/workspace_switch_root。'],
+  protocol: ['改项目前确认 activeRoot。'],
+  usage: ['只传 action=list；不传 path。'],
   examples: [{ action: "list" }],
-  notes: ['项目绑定由会话层负责；模型只能读取当前 root 状态，不能改变会话项目。'],
+  notes: ['返回 roots、activeRoot、source。'],
   schema: z.object({
     action: z.enum(['list']).describe(
       parameterDescription({
-        description: '要执行的工作区 root 动作。',
-        values: ['list：列出当前会话可见的项目 root；不需要 path。'],
+        description: '工作区 root 动作。',
+        values: ['list：列出 roots；不需要 path。'],
         usage: ['始终传 list。'],
-        notes: ['list 不修改 root 列表，也不会改变 active root。'],
+        notes: ['list 不修改 root。'],
       })
     ),
   }),
@@ -53,6 +41,116 @@ const workspaceRoots = defineSystemTool<{
       roots: ctx.system.listWorkspaceRoots(),
       activeRoot: ctx.system.getOverview().activeWorkspaceRoot,
     }),
+})
+
+const workspaceAddRoot = defineSystemTool<{ path: string; reason?: string }>({
+  name: 'workspace_add_root',
+  role: 'control',
+  summary: '加入并激活项目 root。',
+  suitable: ['用户给出目录或缺 activeRoot。'],
+  forbidden: ['不要加入无关目录。'],
+  protocol: ['确认 path 后调用。'],
+  usage: ['path 必填；reason 可选。'],
+  examples: [{ path: "/repo/app" }],
+  notes: ['成功后重读项目证据。'],
+  schema: z.object({
+    path: z.string().min(1).describe(
+      parameterDescription({
+        description: '项目根目录。',
+      })
+    ),
+    reason: z.string().optional().describe(
+      parameterDescription({
+        description: '原因。',
+      })
+    ),
+  }),
+  permissions: ['workspace:root'],
+  capabilities: {
+    effectKind: 'write',
+    readScopes: ['workspace', 'system'],
+    writeScopes: ['workspace'],
+    workspace: { mutation: 'none' },
+    concurrency: 'unsafe',
+    phaseHints: ['Discovery'],
+    reason: 'add and activate a project workspace root',
+  },
+  execute: async ({ path, reason }, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+    const authorization = await ctx.workspace.prepareWorkspaceSwitch(
+      path,
+      reason?.trim() || `加入并切换到项目工作区：${path}`,
+      { action: 'add' }
+    )
+    const roots = authorization.approved
+      ? ctx.system.addWorkspaceRoot(authorization.rootPath)
+      : ctx.system.listWorkspaceRoots()
+    const activeRoot = ctx.system.getOverview().activeWorkspaceRoot
+
+    return {
+      action: 'add',
+      approved: authorization.approved,
+      activeRoot,
+      roots,
+      authorization,
+      message: authorization.message,
+    }
+  },
+})
+
+const workspaceSwitchRoot = defineSystemTool<{ path: string; reason?: string }>({
+  name: 'workspace_switch_root',
+  role: 'control',
+  summary: '切换 activeRoot。',
+  suitable: ['目标项目已知，但 activeRoot 不是该项目。'],
+  forbidden: ['不要无目标切换。'],
+  protocol: ['确认 path；成功后重读证据。'],
+  usage: ['path 必填；reason 可选。'],
+  examples: [{ path: "/repo/api" }],
+  notes: ['目标未登记时会校验并加入 roots。'],
+  schema: z.object({
+    path: z.string().min(1).describe(
+      parameterDescription({
+        description: '目标项目根目录。',
+      })
+    ),
+    reason: z.string().optional().describe(
+      parameterDescription({
+        description: '原因。',
+      })
+    ),
+  }),
+  permissions: ['workspace:root'],
+  capabilities: {
+    effectKind: 'write',
+    readScopes: ['workspace', 'system'],
+    writeScopes: ['workspace'],
+    workspace: { mutation: 'none' },
+    concurrency: 'unsafe',
+    phaseHints: ['Discovery'],
+    reason: 'switch active project workspace root',
+  },
+  execute: async ({ path, reason }, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+    const authorization = await ctx.workspace.prepareWorkspaceSwitch(
+      path,
+      reason?.trim() || `切换到项目工作区：${path}`,
+      { action: 'switch' }
+    )
+    const roots = authorization.approved
+      ? ctx.system.setActiveWorkspaceRoot(authorization.rootPath)
+      : ctx.system.listWorkspaceRoots()
+    const activeRoot = ctx.system.getOverview().activeWorkspaceRoot
+
+    return {
+      action: 'switch',
+      approved: authorization.approved,
+      activeRoot,
+      roots,
+      authorization,
+      message: authorization.message,
+    }
+  },
 })
 
 // 用系统默认方式打开路径，通常用于把生成的文档/目录交给用户查看。
@@ -195,6 +293,8 @@ const openApplication = defineSystemTool<{ application: string; targetPath?: str
 // 对外注册的工作区/系统打开类工具集合。
 const systemWorkspaceTools = {
   workspace_roots: workspaceRoots,
+  workspace_add_root: workspaceAddRoot,
+  workspace_switch_root: workspaceSwitchRoot,
   open_path: openPath,
   reveal_path: revealPath,
   open_application: openApplication,

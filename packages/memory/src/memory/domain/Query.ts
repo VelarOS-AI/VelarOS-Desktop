@@ -8,6 +8,7 @@ import type {
   MemorySearchResult,
   SessionLineageContext,
 } from '@velaros/core/types'
+import { normalizeSessionLineageIdList } from '@velaros/core/utils/sessionLineage'
 
 import {
   type HybridCandidate,
@@ -257,12 +258,7 @@ export class MemoryQuery {
     if (!memoryLineage) return true
 
     const visibleBranchIds = new Set(
-      (activeLineage.visibleBranchIds?.length
-        ? activeLineage.visibleBranchIds
-        : [activeLineage.activeBranchId]
-      )
-        .map((branchId) => branchId?.trim() ?? '')
-        .filter((branchId) => !branchId.isBlank)
+      normalizeSessionLineageIdList(activeLineage.visibleBranchIds, activeLineage.activeBranchId)
     )
     const memoryBranchId = trimmedStringOrEmpty(memoryLineage.branchId)
     if (memoryBranchId && visibleBranchIds.size > 0 && !visibleBranchIds.has(memoryBranchId)) return false

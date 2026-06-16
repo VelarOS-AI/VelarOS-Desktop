@@ -284,11 +284,39 @@ test('ChatContextRetrievalService scopes repeated retrieval warnings by session 
     },
     reason: 'Repeated old branch lookup',
   })
+  const firstDepthLimitedVisibleBranches = await service.retrieveContextPayload({
+    sessionId: 'session-1',
+    handleId: 'tool:tool-1',
+    retrievalScopeId: 'execution-b',
+    sessionLineage: {
+      sessionId: 'session-1',
+      activeBranchId: 'branch-old',
+      activeCheckpointId: 'checkpoint-old',
+      visibleBranchIds: ['[Depth limit reached]'],
+      cutoffTimestamp: 100,
+    },
+    reason: 'Depth-limited visible branch metadata',
+  })
+  const secondWithoutVisibleBranches = await service.retrieveContextPayload({
+    sessionId: 'session-1',
+    handleId: 'tool:tool-1',
+    retrievalScopeId: 'execution-b',
+    sessionLineage: {
+      sessionId: 'session-1',
+      activeBranchId: 'branch-old',
+      activeCheckpointId: 'checkpoint-old',
+      cutoffTimestamp: 100,
+    },
+    reason: 'Equivalent lookup without placeholder metadata',
+  })
 
   assert.equal(firstPastBranch.repeated, false)
   assert.equal(firstCurrentBranch.repeated, false)
   assert.equal(secondPastBranch.repeated, true)
   assert.equal(secondPastBranch.retrievalCount, 2)
+  assert.equal(firstDepthLimitedVisibleBranches.repeated, false)
+  assert.equal(secondWithoutVisibleBranches.repeated, true)
+  assert.equal(secondWithoutVisibleBranches.retrievalCount, 2)
 })
 
 test('ChatContextRetrievalService bounds in-memory retrieval bookkeeping', async () => {

@@ -14,7 +14,6 @@ import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
 
-import { VelarSailMark } from '@components/brand'
 import {
   SessionStickyDock,
   type SessionStickyDockItem,
@@ -44,11 +43,10 @@ import { getChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
 import { StyleUtils } from '@utils/style/style.utils'
 import {
   getGoalToolBlockSignature,
-  getPlanToolBlockSignature,
   isGoalToolBlockActive,
   isGoalToolStateToolName,
-  isPlanToolBlockComplete,
-} from '@utils/tool/planToolBlock.utils'
+} from '@utils/tool/goalToolBlock.utils'
+import { getPlanToolBlockSignature, isPlanToolBlockComplete } from '@utils/tool/planToolBlock.utils'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/ChatWindow.module.css'
@@ -68,6 +66,12 @@ const RuntimeInlineNoticeMessage = {
 const LazyPlanToolRender = lazy(async () =>
   import('@components/debug/toolRenders/plan/PlanToolRender').then((module) => ({
     default: module.PlanToolRender,
+  }))
+)
+
+const LazyGoalToolRender = lazy(async () =>
+  import('@components/debug/toolRenders/goal/GoalToolRender').then((module) => ({
+    default: module.GoalToolRender,
   }))
 )
 
@@ -273,6 +277,19 @@ export function ChatConversationPane({
     shouldRenderAwaitingInputCard ||
     shouldRenderAwaitingConfirmationCard ||
     !activeUserActionCardIds.isEmpty
+  const stickyUserActionCardIds = useMemo(
+    () =>
+      runtime.stickyDockItems
+        .filter((item) => item.kind === 'user-action-card')
+        .map((item) => item.card.id),
+    [runtime.stickyDockItems]
+  )
+  const transcriptActiveUserActionCardIds = useMemo(() => {
+    if (stickyUserActionCardIds.isEmpty) return activeUserActionCardIds
+    if (activeUserActionCardIds.isEmpty) return stickyUserActionCardIds
+
+    return [...activeUserActionCardIds, ...stickyUserActionCardIds]
+  }, [activeUserActionCardIds, stickyUserActionCardIds])
   const canRewindToMessage =
     !isStreaming && runtime.status !== 'running' && !isAwaitingInput && !isAwaitingConfirmation
   const inlineNotice = shouldHideInlineNoticeForAwaitingInteraction
@@ -400,7 +417,7 @@ export function ChatConversationPane({
         createdAt: activeDockGoalBlock.finishedAt ?? activeDockGoalBlock.startedAt,
         content: (
           <Suspense fallback={null}>
-            <LazyPlanToolRender block={activeDockGoalBlock} compact variant="plain" />
+            <LazyGoalToolRender block={activeDockGoalBlock} compact variant="plain" />
           </Suspense>
         ),
       })
@@ -492,12 +509,7 @@ export function ChatConversationPane({
         />
       </Suspense>
     ),
-    [
-      onOpenWorkerThread,
-      selectedWorkerThreadId,
-      sessionId,
-      variant,
-    ]
+    [onOpenWorkerThread, selectedWorkerThreadId, sessionId, variant]
   )
   const renderWorkerThreadsAfterMessage = useCallback(
     (message: ChatMessage) => {
@@ -581,7 +593,7 @@ export function ChatConversationPane({
               onReviewFileChanges={onReviewFileChanges}
               getCanCreateBranch={getTranscriptCanCreateBranch}
               onCreateBranch={handleTranscriptCreateBranch}
-              activeUserActionCardIds={activeUserActionCardIds}
+              activeUserActionCardIds={transcriptActiveUserActionCardIds}
               onResolveUserActionCard={resolveUserActionCard}
               onRewindToMessage={onRewindToMessage}
               onTranslateThinkingBlock={onTranslateThinkingBlock}
@@ -611,7 +623,7 @@ export function ChatConversationPane({
                 onOpenFileChange={onOpenFileChange}
                 onOpenWorkspacePath={onOpenWorkspacePath}
                 onReviewFileChanges={onReviewFileChanges}
-                activeUserActionCardIds={activeUserActionCardIds}
+                activeUserActionCardIds={transcriptActiveUserActionCardIds}
                 onResolveUserActionCard={resolveUserActionCard}
                 onRewindToMessage={onRewindToMessage}
                 onTranslateThinkingBlock={onTranslateThinkingBlock}
@@ -634,12 +646,7 @@ export function ChatConversationPane({
             {isStreaming && !hasStreamingThinkingBlock && !inlineNotice && (
               <div className={styles.thinkingRow}>
                 <div className={styles.thinkingText}>
-                  <VelarSailMark
-                    className={styles.thinkingSailIcon}
-                    size="tiny"
-                    motion="steady"
-                    showWindLines={false}
-                  />
+                  <span className={styles.thinkingDot} />
                   <Paragraph spacing="none">{displayedLiveTraceSummary ?? runningLabel}</Paragraph>
                 </div>
               </div>

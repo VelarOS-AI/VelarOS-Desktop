@@ -1954,13 +1954,20 @@ test('tool_batch import preserves workspace root recommendation for blocked work
       role: { id: 'solo-agent' },
       hasWorkspaceRoot: () => false,
       isBrowserModeActive: () => false,
-      getCurrentVisibleToolNames: () => ['tool_batch', 'workspace_roots'],
+      getCurrentVisibleToolNames: () => [
+        'tool_batch',
+        'workspace_roots',
+        'workspace_add_root',
+        'workspace_switch_root',
+      ],
       listToolCategories: () => [
         {
           category: { id: 'general', label: '通用能力' },
           enabled: true,
           tools: [
             { name: 'workspace_roots', description: 'Manage workspace roots.', permissions: [] },
+            { name: 'workspace_add_root', description: 'Add workspace root.', permissions: [] },
+            { name: 'workspace_switch_root', description: 'Switch workspace root.', permissions: [] },
           ],
         },
         {
@@ -1980,9 +1987,14 @@ test('tool_batch import preserves workspace root recommendation for blocked work
     replaceResult: { recommendedTools: string[]; blockedBy: string[]; nextTurnHint: string }
   }
 
-  assert.deepEqual(result.replaceResult.recommendedTools, ['workspace_roots'])
+  assert.deepEqual(result.replaceResult.recommendedTools, [
+    'workspace_roots',
+    'workspace_add_root',
+    'workspace_switch_root',
+  ])
   assert.ok(result.replaceResult.blockedBy.includes('workspace.missing_root'))
   assert.match(result.replaceResult.nextTurnHint, /workspace_roots/)
+  assert.match(result.replaceResult.nextTurnHint, /workspace_add_root/)
 })
 
 test('tool_replace page-in directly enableable tools enables their category and tool', async () => {
@@ -2426,13 +2438,21 @@ test('tool_map find keeps workspace pages discoverable before a workspace root e
   )
   assert.match(result.pages[0]?.reasons[0]?.message ?? '', /工作区 root/)
   assert.equal(result.pages[0]?.activation.method, 'request_user_action')
-  assert.deepEqual(result.pages[0]?.activation.pageIn, ['tool:workspace_roots'])
+  assert.deepEqual(result.pages[0]?.activation.pageIn, [
+    'tool:workspace_roots',
+    'tool:workspace_add_root',
+    'tool:workspace_switch_root',
+  ])
   const workspaceDependency = result.pages[0]?.activation.dependencies[0]
   assert.equal(workspaceDependency?.id, 'workspace_root')
   assert.equal(workspaceDependency?.kind, 'workspace_root')
   assert.equal(workspaceDependency?.state, 'requires_user_action')
-  assert.deepEqual(workspaceDependency?.pageIn, ['tool:workspace_roots'])
-  assert.equal(workspaceDependency?.nextTool, 'workspace_roots')
+  assert.deepEqual(workspaceDependency?.pageIn, [
+    'tool:workspace_roots',
+    'tool:workspace_add_root',
+    'tool:workspace_switch_root',
+  ])
+  assert.equal(workspaceDependency?.nextTool, 'workspace_add_root')
   assert.deepEqual(workspaceDependency?.reasonKeys, ['workspace.missing_root'])
   assert.equal('read' in (result.pages[0] ?? {}), false)
   assert.equal('activationFlow' in (result.pages[0]?.activation as any), false)
@@ -2631,7 +2651,14 @@ test('tool_map returns structured dependency guide for workspace prerequisites',
       role: { id: 'solo-agent' },
       hasWorkspaceRoot: () => false,
       isBrowserModeActive: () => false,
-      getCurrentVisibleToolNames: () => ['tool_map', 'tool_find', 'tool_reflect'],
+      getCurrentVisibleToolNames: () => [
+        'tool_map',
+        'tool_find',
+        'tool_reflect',
+        'workspace_roots',
+        'workspace_add_root',
+        'workspace_switch_root',
+      ],
       listToolCategories: () => [
         {
           category: { id: 'general', label: '通用能力' },
@@ -2640,6 +2667,16 @@ test('tool_map returns structured dependency guide for workspace prerequisites',
             {
               name: 'workspace_roots',
               description: '只读列出当前会话可见的项目工作区 root。',
+              permissions: ['workspace:root'],
+            },
+            {
+              name: 'workspace_add_root',
+              description: '将项目目录加入当前会话。',
+              permissions: ['workspace:root'],
+            },
+            {
+              name: 'workspace_switch_root',
+              description: '切换当前会话 active workspace root。',
               permissions: ['workspace:root'],
             },
           ],
@@ -2740,17 +2777,21 @@ test('tool_map returns structured dependency guide for workspace prerequisites',
     (rule) => rule.id === 'workspace-root-before-workspace-tools'
   )
   assert.equal(workspaceRule?.status, 'requires_user_action')
-  assert.equal(workspaceRule?.prerequisite.pageId, 'tool:workspace_roots')
-  assert.deepEqual(workspaceRule?.prerequisite.pageIn, ['tool:workspace_roots'])
-  assert.equal(workspaceRule?.prerequisite.nextTool, 'workspace_roots')
+  assert.equal(workspaceRule?.prerequisite.pageId, 'tool:workspace_add_root')
+  assert.deepEqual(workspaceRule?.prerequisite.pageIn, [])
+  assert.equal(workspaceRule?.prerequisite.nextTool, 'workspace_add_root')
 
   const workspaceTool = result.categories
     .flatMap((category) => category.tools)
     .find((tool) => tool.id === 'tool:ws_read')
   assert.equal(workspaceTool?.toolOsState, 'needs_setup')
   assert.equal(workspaceTool?.activation.dependencies[0]?.id, 'workspace_root')
-  assert.deepEqual(workspaceTool?.activation.dependencies[0]?.pageIn, ['tool:workspace_roots'])
-  assert.equal(workspaceTool?.activation.dependencies[0]?.nextTool, 'workspace_roots')
+  assert.deepEqual(workspaceTool?.activation.dependencies[0]?.pageIn, [
+    'tool:workspace_roots',
+    'tool:workspace_add_root',
+    'tool:workspace_switch_root',
+  ])
+  assert.equal(workspaceTool?.activation.dependencies[0]?.nextTool, 'workspace_add_root')
   assert.equal('read' in (workspaceTool ?? {}), false)
 })
 
@@ -2773,6 +2814,8 @@ test('tool_map guide lists resident bootstrap tools in the fixed tool space', as
         'tool_replace',
         'tool_reflect',
         'workspace_roots',
+        'workspace_add_root',
+        'workspace_switch_root',
         'show_user_action_cards',
         'switch_run_profile',
       ],
@@ -2783,6 +2826,8 @@ test('tool_map guide lists resident bootstrap tools in the fixed tool space', as
           tools: [
             { name: 'tool_map', description: '工具地图。', permissions: [] },
             { name: 'workspace_roots', description: '只读列出工作区 root。', permissions: [] },
+            { name: 'workspace_add_root', description: '加入工作区 root。', permissions: [] },
+            { name: 'workspace_switch_root', description: '切换工作区 root。', permissions: [] },
             { name: 'show_user_action_cards', description: '请求用户动作。', permissions: [] },
             { name: 'switch_run_profile', description: '切换运行模式。', permissions: [] },
           ],
@@ -2801,6 +2846,8 @@ test('tool_map guide lists resident bootstrap tools in the fixed tool space', as
     result.guide.fixedToolSpace.kernelTools.map((tool) => [tool.name, tool.visible])
   )
   assert.equal(residentTools.get('workspace_roots'), true)
+  assert.equal(residentTools.get('workspace_add_root'), true)
+  assert.equal(residentTools.get('workspace_switch_root'), true)
   assert.equal(residentTools.get('show_user_action_cards'), true)
   assert.equal(residentTools.get('switch_run_profile'), true)
   assert.equal(residentTools.has('switch_tool_surface_profile'), false)
@@ -4015,6 +4062,16 @@ test('tool_replace explains missing workspace root with a concrete bootstrap too
               description: '只读列出当前会话可见的项目工作区 root。',
               permissions: ['workspace:root'],
             },
+            {
+              name: 'workspace_add_root',
+              description: '将项目目录加入当前会话。',
+              permissions: ['workspace:root'],
+            },
+            {
+              name: 'workspace_switch_root',
+              description: '切换当前会话 active workspace root。',
+              permissions: ['workspace:root'],
+            },
           ],
         },
         {
@@ -4045,8 +4102,13 @@ test('tool_replace explains missing workspace root with a concrete bootstrap too
     result.requiresUserActionDetails[0]?.reasons.map((reason) => `${reason.layer}.${reason.code}`),
     ['workspace.missing_root']
   )
-  assert.deepEqual(result.recommendedPageIn, ['tool:workspace_roots'])
+  assert.deepEqual(result.recommendedPageIn, [
+    'tool:workspace_roots',
+    'tool:workspace_add_root',
+    'tool:workspace_switch_root',
+  ])
   assert.match(result.nextTurnHint, /workspace_roots/)
+  assert.match(result.nextTurnHint, /workspace_add_root/)
   assert.match(result.nextTurnHint, /不要重复/)
 })
 

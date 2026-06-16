@@ -72,6 +72,59 @@ function createSystemToolContext(activeWorkspaceRoot = null) {
   }
 }
 
+function createWorkspaceRootControlContext() {
+  let activeWorkspaceRoot = null
+  const roots = []
+  const switchRequests = []
+
+  function upsertRoot(path) {
+    activeWorkspaceRoot = path
+    const existing = roots.find((root) => root.path === path)
+    if (!existing) {
+      roots.push({ path, active: true, exists: true, removable: true, source: 'project' })
+    }
+    for (const root of roots) {
+      root.active = root.path === activeWorkspaceRoot
+    }
+    return roots.map((root) => ({ ...root }))
+  }
+
+  return {
+    switchRequests,
+    context: {
+      abortSignal: new AbortController().signal,
+      hasWorkspaceRoot: () => Boolean(activeWorkspaceRoot),
+      workspace: {
+        prepareWorkspaceSwitch: async (path, reason, options = {}) => {
+          switchRequests.push({ path, reason, action: options.action ?? null })
+          return {
+            approved: true,
+            rootPath: path,
+            switched: true,
+            alreadyAuthorized: false,
+            rejectionMessage: null,
+            message: `approved ${path}`,
+            autoApproved: true,
+            authorizationScope: 'workspace',
+          }
+        },
+      },
+      system: {
+        getOverview: () => ({
+          activeWorkspaceRoot,
+          workspaceRoots: roots.map((root) => ({ ...root })),
+          providers: [],
+          browserSiteContext: null,
+        }),
+        listWorkspaceRoots: () => roots.map((root) => ({ ...root })),
+        addWorkspaceRoot: (path) => upsertRoot(path),
+        setActiveWorkspaceRoot: (path) => upsertRoot(path),
+      },
+      execution: null,
+    },
+  }
+}
+
 test('primitive filesystem tools are exported from the built package', async () => {
   const { systemExtensionTools, systemTools } = await import(
     new URL('../dist/index.js', import.meta.url).href
@@ -92,6 +145,53 @@ test('primitive filesystem tools are exported from the built package', async () 
   assert.equal(systemExtensionTools.atomic_write, undefined)
   assert.equal(systemExtensionTools.atomic_grep, undefined)
   assert.equal(systemExtensionTools.atomic_list_dir, undefined)
+})
+
+test('workspace root control tools authorize and mutate active root state', async () => {
+  const { systemTools } = await import(new URL('../dist/index.js', import.meta.url).href)
+  const { context, switchRequests } = createWorkspaceRootControlContext()
+
+  assert.ok(systemTools.workspace_add_root)
+  assert.ok(systemTools.workspace_switch_root)
+
+  const added = await systemTools.workspace_add_root.execute(
+    { path: '/tmp/project-a', reason: '测试加入项目' },
+    context
+  )
+
+  assert.equal(added.action, 'add')
+  assert.equal(added.approved, true)
+  assert.equal(added.activeRoot, '/tmp/project-a')
+  assert.deepEqual(
+    added.roots.map((root) => [root.path, root.active]),
+    [['/tmp/project-a', true]]
+  )
+  assert.deepEqual(switchRequests[0], {
+    path: '/tmp/project-a',
+    reason: '测试加入项目',
+    action: 'add',
+  })
+
+  const switched = await systemTools.workspace_switch_root.execute(
+    { path: '/tmp/project-b', reason: '测试切换项目' },
+    context
+  )
+
+  assert.equal(switched.action, 'switch')
+  assert.equal(switched.approved, true)
+  assert.equal(switched.activeRoot, '/tmp/project-b')
+  assert.deepEqual(
+    switched.roots.map((root) => [root.path, root.active]),
+    [
+      ['/tmp/project-a', false],
+      ['/tmp/project-b', true],
+    ]
+  )
+  assert.deepEqual(switchRequests[1], {
+    path: '/tmp/project-b',
+    reason: '测试切换项目',
+    action: 'switch',
+  })
 })
 
 test('ps description scopes tasks to managed background commands', async () => {

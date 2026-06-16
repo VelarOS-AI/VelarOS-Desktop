@@ -13,6 +13,10 @@ import type {
   ChatContextSearchTerminalOutputResult,
   SessionLineageContext,
 } from '@velaros/core/types'
+import {
+  normalizeSessionLineageId,
+  normalizeSessionLineageIdList,
+} from '@velaros/core/utils/sessionLineage'
 
 import {
   type ChatContextRetrievalIndexDiagnostics,
@@ -646,15 +650,11 @@ class ChatContextRetrievalService {
     const lineageSessionId = lineage?.sessionId?.trim()
     if (!lineage || !lineageSessionId || lineageSessionId !== sessionId) return null
 
-    const branchId = lineage.activeBranchId?.trim() || 'branch:unknown'
-    const checkpointId = lineage.activeCheckpointId?.trim() || 'head'
+    const branchId = normalizeSessionLineageId(lineage.activeBranchId) || 'branch:unknown'
+    const checkpointId = normalizeSessionLineageId(lineage.activeCheckpointId) || 'head'
     const cutoffTimestamp = numberOrNull(lineage.cutoffTimestamp)
     const cutoff = isPositiveNumber(cutoffTimestamp) ? String(cutoffTimestamp) : 'none'
-    const visibleBranchKey = (lineage.visibleBranchIds ?? [])
-      .map((branchId) => branchId.trim())
-      .filter((branchId) => !branchId.isBlank)
-      .unique()
-      .join(',')
+    const visibleBranchKey = normalizeSessionLineageIdList(lineage.visibleBranchIds).join(',')
 
     return [
       `branch=${branchId}`,

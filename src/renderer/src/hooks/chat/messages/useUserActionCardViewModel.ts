@@ -4,16 +4,16 @@ import type { ContentBlock } from '@velaros/core/types'
 
 import { useTimerScope } from '@hooks/generic'
 import {
+  cardHasRejectAction as hasRejectActionEntry,
+  isUserActionCardConsumed,
+  isUserActionCardTimedOut,
+  markActionCompleted,
+  markUserActionCardConsumed,
+  markUserActionCardTimedOut,
+  shouldDisableAfterCompletion,
   shouldForceDisableConsumedUserActionCard,
   shouldHideConsumedUserActionCard,
 } from '@utils/chat/userActionCard.utils'
-import {
-  isUserActionCardConsumed,
-  markActionCompleted,
-  markUserActionCardConsumed,
-  shouldDisableAfterCompletion,
-} from '@utils/chat/userActionCard.utils'
-import { cardHasRejectAction as hasRejectActionEntry } from '@utils/chat/userActionCard.utils'
 import { useI18n } from '@/i18n'
 
 import {
@@ -48,6 +48,7 @@ export interface UseUserActionCardViewModelReturn {
   card: Extract<ContentBlock, { type: 'user-action-card' }>['card']
   isHidden: boolean
   isConsumed: boolean
+  isTimedOut: boolean
   interactionDisabled: boolean
   formFields: ReturnType<typeof getFormFields>
   actionEntries: UserActionEntry[]
@@ -114,6 +115,7 @@ export function useUserActionCardViewModel({
   const cardRef = useRef(card)
   const actionEntriesRef = useRef(actionEntries)
   const formFieldsRef = useRef(formFields)
+  const sessionIdRef = useRef(sessionId)
   const completedActionKeyRef = useRef(completedActionKey)
   const pendingActionKeyRef = useRef<Nullable<string>>(pendingActionKey)
   const timeoutRemainingMsRef = useRef<Nullable<number>>(null)
@@ -123,6 +125,7 @@ export function useUserActionCardViewModel({
   cardRef.current = card
   actionEntriesRef.current = actionEntries
   formFieldsRef.current = formFields
+  sessionIdRef.current = sessionId
 
   const effectiveTimeoutMs = resolveEffectiveTimeoutMs(card)
   const [timeoutPaused, setTimeoutPaused] = useState(false)
@@ -138,7 +141,9 @@ export function useUserActionCardViewModel({
     setFormValues(buildInitialFormValues(formFieldsRef.current))
     setFormErrors({})
     setTimeoutPaused(false)
-    const hasSettledAction = !!nextCompletedActionKey
+    const hasSettledAction =
+      !!nextCompletedActionKey ||
+      isUserActionCardTimedOut(sessionIdRef.current, cardRef.current.id)
     settledRef.current = hasSettledAction
     setSettled(hasSettledAction)
   }, [cardStateKey])
@@ -169,6 +174,7 @@ export function useUserActionCardViewModel({
       timeoutRemainingMsRef.current = 0
       settledRef.current = true
       setSettled(true)
+      markUserActionCardTimedOut(sessionId, card.id)
       markUserActionCardConsumed(sessionId, card.id)
       resolveUserActionCardTimeout({ onActionComplete, onDismiss })
     })
@@ -185,8 +191,10 @@ export function useUserActionCardViewModel({
   }, [card.id, effectiveTimeoutMs, timeoutPaused, onActionComplete, onDismiss, timers])
 
   const isConsumed = isUserActionCardConsumed(sessionId, card)
-  const interactionDisabled = disabled || shouldForceDisableConsumedUserActionCard(isConsumed)
-  const isHidden = shouldHideConsumedUserActionCard(isConsumed)
+  const isTimedOut = isUserActionCardTimedOut(sessionId, card.id)
+  const interactionDisabled =
+    disabled || shouldForceDisableConsumedUserActionCard(isConsumed, isTimedOut)
+  const isHidden = shouldHideConsumedUserActionCard(isConsumed, isTimedOut)
 
   const activeInputEntry = toNullable(actionEntries.find((entry) => entry.key === inputActionKey))
   const completedEntry = toNullable(actionEntries.find((entry) => entry.key === completedActionKey))
@@ -339,6 +347,7 @@ export function useUserActionCardViewModel({
 
     return (
       disabled ||
+      interactionDisabled ||
       settled ||
       !!pendingActionKey ||
       (action.kind === 'enable_prompt_features' &&
@@ -347,13 +356,15 @@ export function useUserActionCardViewModel({
     )
   }
 
-  const isFormDisabled = disabled || settled || !!pendingActionKey || !!completedActionKey
-  const isInputPanelDisabled = settled || !!pendingActionKey
+  const isFormDisabled =
+    interactionDisabled || disabled || settled || !!pendingActionKey || !!completedActionKey
+  const isInputPanelDisabled = interactionDisabled || settled || !!pendingActionKey
 
   return {
     card,
     isHidden,
     isConsumed,
+    isTimedOut,
     interactionDisabled,
     formFields,
     actionEntries,

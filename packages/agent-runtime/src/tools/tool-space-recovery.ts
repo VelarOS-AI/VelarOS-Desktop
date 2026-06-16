@@ -18,18 +18,18 @@ function buildToolSpaceRecoveryGuide(input: {
     : `tool:${input.toolName}`
   const nextActions = [
     `先用 tool_map(kind:"all") 查看系统工具地图和 guide.dependencyRules；或用 tool_map(op:"find", query:"${input.toolName}") 定位目标工具状态和功能摘要。需要缩小范围时使用 domainIds/toolOsStates。`,
-    `先满足 ${target} 的 activation.dependencies；例如 workspace.missing_root 优先直接调用已预驻留的 workspace_roots，插件缺失优先直接用已预驻留的用户动作入口，不要重复调用原工具。`,
+    `先满足 ${target} 的 activation.dependencies；例如 workspace.missing_root 优先用已预驻留的 workspace_roots 确认 roots，再用 workspace_add_root 或 workspace_switch_root 进入目标项目，插件缺失优先直接用已预驻留的用户动作入口，不要重复调用原工具。`,
     `如果 ${target} 是 visible，直接调用真实工具；如果是 loadable，先 tool_replace(pageIn:["tool:${input.toolName}"])，下一轮通过真实 schema 调用。`,
     `如果 ${target} 是 requires_approval，用 tool_replace(pageIn:["${capabilityId ?? `tool:${input.toolName}`}"]) 做一类能力激活；如果是 requires_user_action，先按 activation.dependencies 处理工作区、插件或连接器前置步骤。`,
   ]
 
   if (input.unavailableReason === 'missing-workspace') {
     nextActions.push(
-      '如果 reasons 包含 workspace.missing_root，先用外层预驻留的 workspace_roots(action:list) 确认当前项目绑定；如果没有 active root，请用户切到目标项目会话，不要重复调用原工具。'
+      '如果 reasons 包含 workspace.missing_root，先用外层预驻留的 workspace_roots(action:list) 确认当前项目绑定；如果用户已给目标目录，直接调用 workspace_add_root 或 workspace_switch_root 进入目标项目，不要重复调用原工具。'
     )
   } else if (input.unavailableReason === 'browser-mode-isolation') {
     nextActions.push(
-      '如果 reasons 包含 browser_mode.isolated，先请求用户切回当前项目空间；workspace_roots 只能只读确认项目绑定，不要重复调用被隔离的本地工具。'
+      '如果 reasons 包含 browser_mode.isolated，先请求用户切回当前项目空间；workspace_roots 只读确认项目绑定，必要时再用 workspace_switch_root 切回项目，不要重复调用被隔离的本地工具。'
     )
   }
 

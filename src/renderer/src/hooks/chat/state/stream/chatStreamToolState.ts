@@ -373,15 +373,22 @@ export function applyNoticeToSession(
       if (!card?.id) return session
       if (!card.blocking) {
         const dockId = `user-action-card:${card.id}`
-        if (session.runtime.stickyDockItems.some((item) => item.id === dockId)) return session
+        const sessionWithMessage = hasShownUserActionCard(session, card)
+          ? session
+          : appendAssistantBlock(session, {
+              type: 'user-action-card',
+              card,
+            })
+        if (sessionWithMessage.runtime.stickyDockItems.some((item) => item.id === dockId))
+          return sessionWithMessage
 
         return {
-          ...session,
+          ...sessionWithMessage,
           updatedAt: Date.now(),
           runtime: {
-            ...session.runtime,
+            ...sessionWithMessage.runtime,
             stickyDockItems: [
-              ...session.runtime.stickyDockItems,
+              ...sessionWithMessage.runtime.stickyDockItems,
               {
                 kind: 'user-action-card',
                 id: dockId,

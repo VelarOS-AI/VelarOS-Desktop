@@ -30,6 +30,8 @@ function buildRoleToolNames(args: {
 const conversationTools = Object.keys(builtinTools)
 /** 记忆和知识工具通常作为上下文能力一起给角色。 */
 const contextTools = getToolNamesForCategories(['memory', 'knowledge'])
+/** 项目 root 导航工具物理来自 system-control，但模型应在各角色里直接可用。 */
+const workspaceRootTools = ['workspace_roots', 'workspace_add_root', 'workspace_switch_root']
 
 /**
  * 内置角色注册表。
@@ -62,7 +64,7 @@ class AgentRoleRegistry {
               ...conversationTools,
               ...contextTools,
               'grep',
-              'workspace_roots',
+              ...workspaceRootTools,
             ],
           }),
           workspacePolicy: 'ignore',
@@ -86,7 +88,7 @@ class AgentRoleRegistry {
           builtIn: true,
           toolNames: buildRoleToolNames({
             categories: ['browser', 'memory', 'knowledge', 'office', 'system-control'],
-            include: [...conversationTools, 'workspace_roots'],
+            include: [...conversationTools, ...workspaceRootTools],
           }),
           workspacePolicy: 'ignore',
           workflowTypes: ['system-task'],
@@ -114,7 +116,7 @@ class AgentRoleRegistry {
               'get_system_overview',
               'grep',
               'bash',
-              'workspace_roots',
+              ...workspaceRootTools,
             ],
           }),
           workspacePolicy: 'prefer',
@@ -172,7 +174,7 @@ class AgentRoleRegistry {
               ...conversationTools,
               'grep',
               'bash',
-              'workspace_roots',
+              ...workspaceRootTools,
             ],
           }),
           workspacePolicy: 'prefer',

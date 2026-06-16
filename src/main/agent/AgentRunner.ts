@@ -19,6 +19,7 @@ import { AppError } from '@velaros/core/error'
 import type { ChatPromptFeatureId } from '@velaros/core/types'
 import type { ToolCategoryId } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
+import { normalizeSessionLineageId } from '@velaros/core/utils/sessionLineage'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory'
 
@@ -713,8 +714,8 @@ function buildApprovalRegistryKey(
   sessionId: string,
   lineage: AgentRunnerConfig['sessionLineage']
 ): string {
-  const branchId = lineage?.activeBranchId?.trim() || 'branch:unknown'
-  const checkpointId = lineage?.activeCheckpointId?.trim() || 'head'
+  const branchId = normalizeSessionLineageId(lineage?.activeBranchId) || 'branch:unknown'
+  const checkpointId = normalizeSessionLineageId(lineage?.activeCheckpointId) || 'head'
   return `${surfaceId}:${sessionId}:${branchId}:${checkpointId}`
 }
 

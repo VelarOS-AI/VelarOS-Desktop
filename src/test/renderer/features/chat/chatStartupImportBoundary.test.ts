@@ -250,7 +250,7 @@ test('restored text message path keeps rich markdown renderer lazy with a visibl
   assert.equal(source.includes('fallback={<PlainTextBlockFallback block={block} />}'), true)
 })
 
-test('ChatConversationPane keeps optional worker and plan dock renders lazy', () => {
+test('ChatConversationPane keeps optional worker, plan dock, and goal dock renders lazy', () => {
   const source = readFileSync(
     resolve(RendererDir, 'components/chat/conversation/layout/ChatConversationPane.tsx'),
     'utf8'
@@ -264,11 +264,16 @@ test('ChatConversationPane keeps optional worker and plan dock renders lazy', ()
     source,
     /import\s+\{[^}]*PlanToolRender[^}]*\}\s+from\s+['"]@components\/debug\/toolRenders\/plan\/PlanToolRender['"]/u
   )
+  assert.doesNotMatch(
+    source,
+    /import\s+\{[^}]*GoalToolRender[^}]*\}\s+from\s+['"]@components\/debug\/toolRenders\/goal\/GoalToolRender['"]/u
+  )
   assert.match(
     source,
     /import\(['"]@components\/chat\/conversation\/worker-threads\/WorkerThreadPanel['"]\)/u
   )
   assert.match(source, /import\(['"]@components\/debug\/toolRenders\/plan\/PlanToolRender['"]\)/u)
+  assert.match(source, /import\(['"]@components\/debug\/toolRenders\/goal\/GoalToolRender['"]\)/u)
 })
 
 test('ChatBrowserStageSurface keeps browser-only panes out of the plain transcript path', () => {

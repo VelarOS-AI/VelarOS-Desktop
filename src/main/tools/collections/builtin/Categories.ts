@@ -348,6 +348,26 @@ function isControlRoleToolPage(card: ToolDiscoveryCard): boolean {
   return card.kind === 'tool' && hasReason(card, 'runtime', 'control_tool')
 }
 
+const WorkspaceRootSetupToolNames = [
+  'workspace_roots',
+  'workspace_add_root',
+  'workspace_switch_root',
+] as const
+const WorkspaceRootSetupPageIds = WorkspaceRootSetupToolNames.map((name) => `tool:${name}`)
+
+function workspaceRootSetupPageIn(cardsById: ReadonlyMap<string, ToolDiscoveryCard>): string[] {
+  return WorkspaceRootSetupPageIds.filter((pageId) => {
+    const card = cardsById.get(pageId)
+    return card && card.availability !== 'visible'
+  })
+}
+
+function visibleWorkspaceRootSetupTools(cardsById: ReadonlyMap<string, ToolDiscoveryCard>): string[] {
+  return WorkspaceRootSetupToolNames.filter(
+    (toolName) => cardsById.get(`tool:${toolName}`)?.availability === 'visible'
+  )
+}
+
 function buildToolDependencyGuides(card: ToolDiscoveryCard): ToolDependencyGuide[] {
   const dependencies: ToolDependencyGuide[] = []
   const capabilityId = activationCapabilityIdForCard(card)
@@ -359,13 +379,13 @@ function buildToolDependencyGuides(card: ToolDiscoveryCard): ToolDependencyGuide
       state: 'requires_user_action',
       required: true,
       summary:
-        '工作区类工具必须先有 active workspace root；这是调用工作区读写/执行工具前的硬前置条件。',
-      pageId: 'tool:workspace_roots',
-      pageIn: ['tool:workspace_roots'],
-      nextTool: 'workspace_roots',
+        '工作区类工具必须先有 active workspace root；先确认 roots，用户已给目标路径时可直接加入或切换项目。',
+      pageId: 'tool:workspace_add_root',
+      pageIn: WorkspaceRootSetupPageIds,
+      nextTool: 'workspace_add_root',
       reasonKeys: ['workspace.missing_root'],
       activationHint:
-        '先 tool_replace(pageIn:["tool:workspace_roots"])；下一轮用 workspace_roots(action:list) 确认当前项目 root；如果没有 active root，请用户切到目标项目会话或新建项目会话。',
+        '先 tool_replace(pageIn:["tool:workspace_roots","tool:workspace_add_root","tool:workspace_switch_root"])；下一轮用 workspace_roots(action:list) 确认 roots。若用户已给目标目录，直接调用 workspace_add_root 或 workspace_switch_root。',
     })
   }
 
@@ -606,18 +626,18 @@ function buildToolActivationGuide(card: ToolDiscoveryCard): ToolActivationGuide 
     return withActivationDependencies(card, {
       method: 'request_user_action',
       summary: missingWorkspaceRoot
-        ? '缺少 active workspace root；先用 workspace_roots(action:list) 确认项目绑定，再请求用户切到目标项目会话。'
+        ? '缺少 active workspace root；先确认 roots，用户已给目标目录时调用 workspace_add_root 或 workspace_switch_root。'
         : pluginUserAction
           ? '外部连接器或用户侧动作尚未完成；先用 show_user_action_cards 请求用户动作。'
           : '需要先完成用户动作；查看 reasons 决定是工作区、插件还是连接器。',
       pageIn: missingWorkspaceRoot
-        ? ['tool:workspace_roots']
+        ? WorkspaceRootSetupPageIds
         : pluginUserAction
           ? ['tool:show_user_action_cards']
           : [],
       capabilityId: activationCapabilityIdForCard(card),
       nextTool: missingWorkspaceRoot
-        ? 'workspace_roots'
+        ? 'workspace_add_root'
         : pluginUserAction
           ? 'show_user_action_cards'
           : null,
@@ -1251,7 +1271,9 @@ function buildToolSpaceMapGuide(ctx: ToolContext, cards: readonly ToolDiscoveryC
   const visibleToolNames = new Set(ctx.getCurrentVisibleToolNames?.() ?? [])
   const hasWorkspaceRoot = ctx.hasWorkspaceRoot?.() ?? true
   const browserModeActive = !!ctx.isBrowserModeActive?.()
-  const workspaceRootTool = cards.find((card) => card.id === 'tool:workspace_roots')
+  const cardsById = new Map(cards.map((card) => [card.id, card]))
+  const workspaceRootTool = cardsById.get('tool:workspace_roots')
+  const workspaceAddRootTool = cardsById.get('tool:workspace_add_root')
   const showUserActionTool = cards.find((card) => card.id === 'tool:show_user_action_cards')
   const kernelTools = ResidentControlToolNames.map((name) => ({
     name,
@@ -1295,13 +1317,11 @@ function buildToolSpaceMapGuide(ctx: ToolContext, cards: readonly ToolDiscoveryC
         prerequisite: {
           id: 'workspace_root',
           kind: 'workspace_root',
-          pageId: workspaceRootTool?.id ?? 'tool:workspace_roots',
-          availability: workspaceRootTool?.availability ?? 'unavailable',
-          pageIn:
-            workspaceRootTool && workspaceRootTool.availability !== 'visible'
-              ? ['tool:workspace_roots']
-              : [],
-          nextTool: 'workspace_roots',
+          pageId: workspaceAddRootTool?.id ?? workspaceRootTool?.id ?? 'tool:workspace_add_root',
+          availability:
+            workspaceAddRootTool?.availability ?? workspaceRootTool?.availability ?? 'unavailable',
+          pageIn: hasWorkspaceRoot ? [] : workspaceRootSetupPageIn(cardsById),
+          nextTool: hasWorkspaceRoot ? 'workspace_roots' : 'workspace_add_root',
         },
       },
       {
@@ -1752,20 +1772,17 @@ function resolveWorkspaceRootBootstrapRecommendation(
       userActionHint: null,
     }
 
-  const workspaceRootTool = cardsById.get('tool:workspace_roots')
-  if (workspaceRootTool?.availability === 'visible') return {
+  const visibleSetupTools = visibleWorkspaceRootSetupTools(cardsById)
+  if (!visibleSetupTools.isEmpty) return {
       missingWorkspaceRoot: true,
       recommendedPageIn: [],
-      recommendedTools: ['workspace_roots'],
+      recommendedTools: visibleSetupTools,
       userActionHint: null,
     }
-  if (
-    workspaceRootTool &&
-    (workspaceRootTool.availability === 'loadable' ||
-      workspaceRootTool.availability === 'requires_approval')
-  ) return {
+  const setupPageIn = workspaceRootSetupPageIn(cardsById)
+  if (!setupPageIn.isEmpty) return {
       missingWorkspaceRoot: true,
-      recommendedPageIn: ['tool:workspace_roots'],
+      recommendedPageIn: setupPageIn,
       recommendedTools: [],
       userActionHint: null,
     }
@@ -1790,9 +1807,9 @@ function buildReplaceNextTurnHint(input: {
   missingWorkspaceRoot: boolean
 }): string {
   if (input.missingWorkspaceRoot) {
-    if (!input.recommendedTools.isEmpty) return '检测到目标工具缺少 active workspace root；不要重复 page-in 原工具，也不要只发 acknowledge。下一步直接调用 workspace_roots(action=list) 确认当前项目绑定；如果没有 active root，请用户切到目标项目会话或新建项目会话。'
-    if (!input.recommendedPageIn.isEmpty) return `检测到目标工具缺少 active workspace root；不要重复 page-in 原工具，也不要只发 acknowledge。先换入 ${input.recommendedPageIn.join(', ')}，下一轮用 workspace_roots(action=list) 确认当前项目绑定；如果没有 active root，请用户切到目标项目会话或新建项目会话。`
-    return `检测到目标工具缺少 active workspace root；不要重复 page-in 原工具，也不要只发 acknowledge。${input.userActionHint ?? '请先让用户切到目标项目会话或新建项目会话。'}`
+    if (!input.recommendedTools.isEmpty) return '检测到目标工具缺少 active workspace root；不要重复 page-in 原工具，也不要只发 acknowledge。下一步先调用 workspace_roots(action=list) 确认 roots；如果用户已给目标目录，直接调用 workspace_add_root 或 workspace_switch_root 进入目标项目。'
+    if (!input.recommendedPageIn.isEmpty) return `检测到目标工具缺少 active workspace root；不要重复 page-in 原工具，也不要只发 acknowledge。先换入 ${input.recommendedPageIn.join(', ')}；下一轮确认 roots，或在用户已给目标目录时调用 workspace_add_root/workspace_switch_root。`
+    return `检测到目标工具缺少 active workspace root；不要重复 page-in 原工具，也不要只发 acknowledge。${input.userActionHint ?? '请用户提供目标项目目录，或先在界面中加入/切换 active workspace root。'}`
   }
 
   if (!input.preparedTools.isEmpty || !input.enabledCapabilities.isEmpty) return '工具页替换已记录；下一轮 AI SDK tools 会按动态工具空间预算暴露实际可调用工具 schema。'

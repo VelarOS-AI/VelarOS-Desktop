@@ -182,8 +182,8 @@ test('ToolCollections keeps the catalog bounded and balanced model face under bu
   )
   assert.equal(snapshot.totalCount, registry.names.length)
   assert.ok(
-    snapshot.totalDescriptionChars <= 33_000,
-    `registered tool descriptions should stay <=33000 chars, got ${snapshot.totalDescriptionChars}`
+    snapshot.totalDescriptionChars <= 33_500,
+    `registered tool descriptions should stay <=33500 chars, got ${snapshot.totalDescriptionChars}`
   )
   assert.ok(
     balancedExposure.allowedTools.length <= 100,
@@ -275,8 +275,22 @@ test('ToolCollections applies category overrides consistently', () => {
   assert.equal(getToolMetadataCategoryId('workspace_roots'), 'general')
   assert.equal(getToolCategoryId('workspace_roots'), 'general')
   assert.ok(getToolNamesForCategories(['general']).includes('workspace_roots'))
+  assert.equal(getToolMetadataCategoryId('workspace_add_root'), 'general')
+  assert.equal(getToolCategoryId('workspace_add_root'), 'general')
+  assert.ok(getToolNamesForCategories(['general']).includes('workspace_add_root'))
+  assert.equal(getToolMetadataCategoryId('workspace_switch_root'), 'general')
+  assert.equal(getToolCategoryId('workspace_switch_root'), 'general')
+  assert.ok(getToolNamesForCategories(['general']).includes('workspace_switch_root'))
   assert.equal(
     getToolNamesForCategories(['system-control']).includes('workspace_roots'),
+    false
+  )
+  assert.equal(
+    getToolNamesForCategories(['system-control']).includes('workspace_add_root'),
+    false
+  )
+  assert.equal(
+    getToolNamesForCategories(['system-control']).includes('workspace_switch_root'),
     false
   )
 
@@ -545,6 +559,8 @@ test('resident tool constants are backed by profile exposure metadata', () => {
     'show_user_action_cards',
     'dispatch_agent',
     'workspace_roots',
+    'workspace_add_root',
+    'workspace_switch_root',
     'switch_run_profile',
     'ws_read',
     'ws_search',
@@ -570,6 +586,8 @@ test('resident tool constants are backed by profile exposure metadata', () => {
     'create_goal',
     'update_goal',
     'workspace_roots',
+    'workspace_add_root',
+    'workspace_switch_root',
     'ws_edit',
   ])
   assert.equal(ResidentBootstrapToolNamesByProfile.tiny.includes('update_plan' as never), false)
@@ -615,6 +633,14 @@ test('Agent role allow-lists keep workspace root entry directly available', () =
     assert.ok(
       roles.get(roleId)?.toolNames.includes('workspace_roots'),
       `${roleId} should include workspace_roots`
+    )
+    assert.ok(
+      roles.get(roleId)?.toolNames.includes('workspace_add_root'),
+      `${roleId} should include workspace_add_root`
+    )
+    assert.ok(
+      roles.get(roleId)?.toolNames.includes('workspace_switch_root'),
+      `${roleId} should include workspace_switch_root`
     )
   }
 })

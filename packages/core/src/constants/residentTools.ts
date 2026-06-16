@@ -21,6 +21,8 @@ const TinyResidentBootstrapToolNames = [
   'create_goal',
   'update_goal',
   'workspace_roots',
+  'workspace_add_root',
+  'workspace_switch_root',
   'ws_edit',
 ] as const
 
@@ -73,6 +75,8 @@ const ResidentBootstrapToolNames = [
   'show_user_action_cards',
   'dispatch_agent',
   'workspace_roots',
+  'workspace_add_root',
+  'workspace_switch_root',
   'switch_run_profile',
   'ws_read',
   'ws_search',

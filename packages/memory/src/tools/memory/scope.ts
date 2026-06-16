@@ -1,5 +1,9 @@
 import { MemoryKinds } from '@velaros/core/constants/storage'
 import type { MemoryKind, MemoryRecord, SessionLineageContext } from '@velaros/core/types'
+import {
+  normalizeSessionLineageId,
+  normalizeSessionLineageIdList,
+} from '@velaros/core/utils/sessionLineage'
 import { readStringScalar } from '@velaros/core/utils/unknownJsonRecord'
 
 import type { MemoryScope, MemoryToolContext, SaveMemoryInput, SearchMemoriesInput } from './schema'
@@ -26,20 +30,17 @@ function buildSessionLineageMetadata(
   fallbackSessionId: string
 ): Record<string, unknown> {
   const sessionId = lineage?.sessionId?.trim() || fallbackSessionId
-  const branchId = lineage?.activeBranchId?.trim()
-  const visibleBranchIds = (lineage?.visibleBranchIds ?? [])
-    .map((id) => id.trim())
-    .filter((id) => !id.isBlank)
-    .unique()
-  const activeCheckpointId = lineage?.activeCheckpointId?.trim()
+  const branchId = normalizeSessionLineageId(lineage?.activeBranchId)
+  const visibleBranchIds = normalizeSessionLineageIdList(lineage?.visibleBranchIds)
+  const activeCheckpointId = normalizeSessionLineageId(lineage?.activeCheckpointId)
   const cutoffTimestamp = numberOrNull(lineage?.cutoffTimestamp)
 
   return {
     schemaVersion: 1,
     sessionId,
-    branchId: toOptional(branchId),
+    branchId: branchId || undefined,
     visibleBranchIds,
-    activeCheckpointId: toOptional(activeCheckpointId),
+    activeCheckpointId: activeCheckpointId || undefined,
     cutoffTimestamp: toOptional(cutoffTimestamp),
   }
 }

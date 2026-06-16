@@ -15,10 +15,10 @@ import type { ToolCallBlock } from '@velaros/core/types'
 import {
   getGoalToolBlockObjective,
   getGoalToolBlockSignature,
-  getPlanToolBlockSteps,
   isGoalToolBlockActive,
   isGoalToolStateToolName,
-} from '../../../renderer/src/utils/tool/planToolBlock.utils'
+} from '../../../renderer/src/utils/tool/goalToolBlock.utils'
+import { getPlanToolBlockSteps } from '../../../renderer/src/utils/tool/planToolBlock.utils'
 
 function createToolBlock(
   toolName: string,
@@ -34,7 +34,7 @@ function createToolBlock(
   }
 }
 
-test('goal tool blocks expose objective and steps for the dock card', () => {
+test('goal tool blocks expose one objective for the dock card', () => {
   const block = createToolBlock('create_goal', 'goal-1', {
     args: {
       objective: '修复目标模式顶部卡片',
@@ -54,12 +54,30 @@ test('goal tool blocks expose objective and steps for the dock card', () => {
   })
 
   assert.equal(getGoalToolBlockObjective(block), '让目标模式复用顶部消息栏卡片')
+})
+
+test('plan helpers do not coerce goal steps into plan phases', () => {
+  const block = createToolBlock('create_goal', 'goal-1', {
+    args: {
+      objective: '修复目标模式顶部卡片',
+      steps: [{ step: '定位现有计划卡', status: 'completed' }],
+    },
+    result: {
+      status: 'active',
+      goal: {
+        objective: '让目标模式复用顶部消息栏卡片',
+        status: 'active',
+        steps: [
+          { step: '定位现有计划卡', status: 'completed' },
+          { step: '接入目标工具块', status: 'in_progress' },
+        ],
+      },
+    },
+  })
+
   assert.deepEqual(
     getPlanToolBlockSteps(block).map((step) => [step.title, step.status]),
-    [
-      ['定位现有计划卡', 'completed'],
-      ['接入目标工具块', 'in_progress'],
-    ]
+    []
   )
 })
 

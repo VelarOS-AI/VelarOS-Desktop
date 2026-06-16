@@ -31,9 +31,11 @@ const CARD_ICON_CLASS: Record<UserActionCardVisualIcon, string> = {
 
 const CompletedActionStoragePrefix = 'velaros:user-action-card-completed:'
 const ConsumedCardStoragePrefix = 'velaros:user-action-card-consumed:'
+const TimedOutCardStoragePrefix = 'velaros:user-action-card-timeout:'
 
 const completedActionKeys = new Set<string>()
 const consumedCardKeys = new Set<string>()
+const timedOutCardKeys = new Set<string>()
 const log = Log.tag('UserActionCard')
 
 function primaryAction(card: Pick<UserActionCard, 'actions'>): UserActionCardAction | undefined {
@@ -77,12 +79,12 @@ export function cardHasRejectAction(
   return entries.some((entry) => entry.action.kind === 'reject')
 }
 
-export function shouldHideConsumedUserActionCard(consumed: boolean): boolean {
-  return consumed && consumedUserActionCardDisplayMode === 'hide'
+export function shouldHideConsumedUserActionCard(consumed: boolean, timedOut = false): boolean {
+  return consumed && !timedOut && consumedUserActionCardDisplayMode === 'hide'
 }
 
-export function shouldForceDisableConsumedUserActionCard(consumed: boolean): boolean {
-  return consumed && consumedUserActionCardDisplayMode === 'disable'
+export function shouldForceDisableConsumedUserActionCard(consumed: boolean, timedOut = false): boolean {
+  return timedOut || (consumed && consumedUserActionCardDisplayMode === 'disable')
 }
 
 /** 根据卡片语义与主操作推断左侧展示图标，避免模型一律填 workspace/info。 */
@@ -146,6 +148,17 @@ export function markUserActionCardConsumed(sessionId: string, cardId: string): v
   const key = buildCardConsumptionKey(sessionId, cardId)
   consumedCardKeys.add(key)
   writeStorageFlag(ConsumedCardStoragePrefix, key)
+}
+
+export function markUserActionCardTimedOut(sessionId: string, cardId: string): void {
+  const key = buildCardConsumptionKey(sessionId, cardId)
+  timedOutCardKeys.add(key)
+  writeStorageFlag(TimedOutCardStoragePrefix, key)
+}
+
+export function isUserActionCardTimedOut(sessionId: string, cardId: string): boolean {
+  const cardKey = buildCardConsumptionKey(sessionId, cardId)
+  return timedOutCardKeys.has(cardKey) || readStorageFlag(TimedOutCardStoragePrefix, cardKey)
 }
 
 export function isUserActionCardConsumed(

@@ -370,7 +370,7 @@ export function UserActionCard({
       className={cx(
         'cardFrame',
         viewModel.isConsumed &&
-          shouldForceDisableConsumedUserActionCard(viewModel.isConsumed) &&
+          shouldForceDisableConsumedUserActionCard(viewModel.isConsumed, viewModel.isTimedOut) &&
           styles.cardConsumed
       )}
       onMouseEnter={() => viewModel.setTimeoutPaused(true)}

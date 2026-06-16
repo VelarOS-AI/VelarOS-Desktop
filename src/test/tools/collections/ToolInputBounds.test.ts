@@ -684,6 +684,40 @@ test('workspace_roots is a read-only project root listing tool', () => {
   assert.equal(systemTools.workspace_roots.schema.safeParse({ action: 'switch' }).success, false)
 })
 
+test('workspace root mutation tools expose explicit add and switch schemas', () => {
+  assert.equal(
+    systemTools.workspace_add_root.schema.safeParse({
+      path: '/repo/app',
+      reason: '进入用户指定项目',
+    }).success,
+    true
+  )
+  assert.equal(
+    systemTools.workspace_switch_root.schema.safeParse({
+      path: '/repo/api',
+      reason: '切换到 API 项目',
+    }).success,
+    true
+  )
+  assert.equal(systemTools.workspace_add_root.schema.safeParse({ reason: 'missing path' }).success, false)
+  assert.match(systemTools.workspace_add_root.description, /加入/)
+  assert.match(systemTools.workspace_switch_root.description, /切换/)
+  assert.match(systemTools.workspace_roots.description, /workspace_add_root/)
+  assert.match(systemTools.workspace_roots.description, /workspace_switch_root/)
+})
+
+test('search_knowledge describes the no-active-root requirement', () => {
+  const description = knowledgeTools.search_knowledge.description
+  const workspaceRootDescription = (
+    knowledgeTools.search_knowledge.schema as any
+  ).shape.workspaceRoot.description
+
+  assert.match(description, /active workspace root/)
+  assert.match(description, /workspace_add_root/)
+  assert.match(description, /workspace_switch_root/)
+  assert.match(workspaceRootDescription, /active workspace root/)
+})
+
 test('ws_prepare_edit schema accepts wrapped operations only', () => {
   const wrapped = workspaceEditTools.ws_prepare_edit.schema.safeParse({
     operations: [

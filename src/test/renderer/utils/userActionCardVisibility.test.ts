@@ -8,13 +8,38 @@ import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'
 
-import { test } from 'bun:test'
+import { beforeEach, test } from 'bun:test'
 
 import type { UserActionCard } from '@velaros/core/types'
 
 import { shouldRenderUserActionCard } from '../../../renderer/src/components/chat/conversation/tools/userActionCardVisibility'
 import { consumedUserActionCardDisplayMode } from '../../../renderer/src/utils/chat/userActionCard.utils'
-import { markUserActionCardConsumed } from '../../../renderer/src/utils/chat/userActionCard.utils'
+import {
+  markUserActionCardConsumed,
+  markUserActionCardTimedOut,
+} from '../../../renderer/src/utils/chat/userActionCard.utils'
+
+const fakeStorage = new Map<string, string>()
+const fakeLocalStorage = {
+  getItem: (key: string) => fakeStorage.get(key) ?? null,
+  setItem: (key: string, value: string) => {
+    fakeStorage.set(key, value)
+  },
+  removeItem: (key: string) => {
+    fakeStorage.delete(key)
+  },
+}
+const globals = globalThis as Record<string, unknown>
+
+beforeEach(() => {
+  fakeStorage.clear()
+  if (!globals.window) {
+    globals.window = { localStorage: fakeLocalStorage }
+    return
+  }
+
+  ;(globals.window as Record<string, unknown>).localStorage = fakeLocalStorage
+})
 
 function createCard(overrides: Partial<UserActionCard> = {}): UserActionCard {
   return {
@@ -47,10 +72,24 @@ test('shouldRenderUserActionCard keeps non-blocking cards visible', () => {
   assert.equal(shouldRenderUserActionCard(createCard({ blocking: false }), 'session-1', []), true)
 })
 
+test('shouldRenderUserActionCard hides active non-blocking dock cards from transcript', () => {
+  const card = createCard({ id: 'card-active-dock', blocking: false })
+
+  assert.equal(shouldRenderUserActionCard(card, 'session-active-dock', [card.id]), false)
+})
+
 test('shouldRenderUserActionCard hides consumed cards when display mode is hide', () => {
   if (consumedUserActionCardDisplayMode !== 'hide') return
 
   const card = createCard()
   markUserActionCardConsumed('session-consumed', card.id)
   assert.equal(shouldRenderUserActionCard(card, 'session-consumed', []), false)
+})
+
+test('shouldRenderUserActionCard keeps timed out cards visible in their original message', () => {
+  const card = createCard({ id: 'card-timeout-visible' })
+  markUserActionCardTimedOut('session-timeout-visible', card.id)
+  markUserActionCardConsumed('session-timeout-visible', card.id)
+
+  assert.equal(shouldRenderUserActionCard(card, 'session-timeout-visible', []), true)
 })

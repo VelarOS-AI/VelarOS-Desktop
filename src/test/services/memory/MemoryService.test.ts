@@ -680,6 +680,40 @@ test('createMemoryFromChatQa stores session lineage metadata for recall filterin
   })
 })
 
+test('createMemoryFromChatQa drops depth-limited session lineage placeholders', async () => {
+  const captured: { input?: MemoryUpsertInput } = {}
+  const memoryDomainService = {
+    searchMemories: async () => [],
+    upsertMemory: async (input: MemoryUpsertInput) => {
+      captured.input = input
+      return createMemoryRecord(input)
+    },
+  }
+  const service = new MemoryService(memoryDomainService as any, {} as any, {} as any)
+
+  await service.createMemoryFromChatQa({
+    sessionId: 'session-1',
+    userMessageId: 'user-1',
+    assistantMessageId: 'assistant-1',
+    sourceMessageIds: ['user-1', 'assistant-1'],
+    question: '这条记忆属于哪个分支？',
+    answer: '它属于 branch-child。',
+    trigger: 'manual',
+    sessionLineage: {
+      sessionId: 'session-1',
+      activeBranchId: 'branch-child',
+      visibleBranchIds: ['[Depth limit reached]', 'branch-main', ' branch-main '],
+      activeCheckpointId: '[Depth limit reached]',
+      cutoffTimestamp: 200,
+    },
+  })
+
+  const lineage = captured.input?.metadata?.sessionLineage as Record<string, unknown>
+  assert.equal(lineage.branchId, 'branch-child')
+  assert.deepEqual(lineage.visibleBranchIds, ['branch-main'])
+  assert.equal(lineage.activeCheckpointId, undefined)
+})
+
 test('createMemoryFromChatQa stores automatic project windows into the scoped project memory without merge search', async () => {
   const captured: { input?: MemoryUpsertInput } = {}
   let searchCalls = 0

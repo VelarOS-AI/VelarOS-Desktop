@@ -90,7 +90,7 @@ const toolSpaceReplace = defineVelaTool<z.input<typeof toolSpaceReplaceMethodSch
   forbidden: ['不要用它执行目标工具；replace 后下一轮再调用真实工具。'],
   protocol: [
     'pageIn 可传 tool:* 或 capability:*；capability:* 表示一类激活。',
-    'capability:workspace 或 workspace 工具需要 active workspace root；没有 root 时会返回 requiresUserActionDetails 并建议 workspace_roots。',
+    'capability:workspace 或 workspace 工具需要 active workspace root；没有 root 时会返回 requiresUserActionDetails 并建议 workspace_roots、workspace_add_root、workspace_switch_root。',
     'requiresUserActionDetails / requiresApprovalDetails 会说明阻塞原因和下一步。',
   ],
   usage: ['传 pageIn/pageOut 和 reason。'],

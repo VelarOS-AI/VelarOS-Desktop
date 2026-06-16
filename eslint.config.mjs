@@ -184,6 +184,7 @@ export default [
   {
     ignores: [
       '**/.git/**',
+      '**/.claude/**',
       '**/.husky/_/**',
       '**/.vite/**',
       '**/.velaros/**',

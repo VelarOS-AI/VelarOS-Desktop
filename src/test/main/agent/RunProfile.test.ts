@@ -126,6 +126,8 @@ test('applyRunProfileToolExposure gives tiny models the resident primitive boots
       'tool_replace',
       'tool_reflect',
       'workspace_roots',
+      'workspace_add_root',
+      'workspace_switch_root',
       'show_user_action_cards',
       'switch_run_profile',
       'update_plan',
@@ -157,6 +159,8 @@ test('applyRunProfileToolExposure gives tiny models the resident primitive boots
   assert.equal(result.allowedTools.includes('tool_read'), false)
   assert.equal(result.allowedTools.includes('tool_reflect'), false)
   assert.ok(result.allowedTools.includes('workspace_roots'))
+  assert.ok(result.allowedTools.includes('workspace_add_root'))
+  assert.ok(result.allowedTools.includes('workspace_switch_root'))
   assert.equal(result.allowedTools.includes('show_user_action_cards'), false)
   assert.equal(result.allowedTools.includes('switch_run_profile'), false)
   assert.equal(result.allowedTools.includes('update_plan'), false)
@@ -228,6 +232,8 @@ test('applyRunProfileToolExposure reserves progressively larger bootstrap sets b
     'request_confirmation',
     'switch_run_profile',
     'workspace_roots',
+    'workspace_add_root',
+    'workspace_switch_root',
     'bash',
     'read',
     'list',
@@ -274,6 +280,8 @@ test('applyRunProfileToolExposure reserves progressively larger bootstrap sets b
     'create_goal',
     'update_goal',
     'workspace_roots',
+    'workspace_add_root',
+    'workspace_switch_root',
     'ws_edit',
   ]) {
     assert.ok(tiny.allowedTools.includes(toolName), `tiny should reserve ${toolName}`)
@@ -297,6 +305,8 @@ test('applyRunProfileToolExposure reserves progressively larger bootstrap sets b
     'open',
     'request_confirmation',
     'workspace_roots',
+    'workspace_add_root',
+    'workspace_switch_root',
     'show_user_action_cards',
     'switch_run_profile',
     'ws_read',

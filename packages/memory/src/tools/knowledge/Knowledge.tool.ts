@@ -94,12 +94,12 @@ const searchKnowledge = defineMemoryTool<{
   name: 'search_knowledge',
   role: 'memory',
   category: 'knowledge',
-  summary: '按文本和语义相关性搜索工作区 knowledge。',
-  suitable: ['需要显式召回文档知识、代码知识，或解释命中的知识片段。'],
-  forbidden: ['不要用它代替直接读取已知文件。'],
-  usage: ['传 query；可用 sourceKinds、pathHints、symbolHints 或 documentIds 缩小范围。'],
+  summary: '搜索工作区 knowledge。',
+  suitable: ['召回文档或代码知识。'],
+  forbidden: ['不要替代读取已知文件。'],
+  usage: ['传 query；无 active workspace root 时传 workspaceRoot，或先 workspace_add_root/workspace_switch_root。'],
   examples: [{ query: "auth token refresh", limit: 5 }],
-  notes: ['搜索绑定一个明确工作区。'],
+  notes: ['绑定工作区；不跨项目兜底。'],
   schema: z.object({
     query: z.string().trim().min(1).describe(
       parameterDescription({
@@ -112,7 +112,10 @@ const searchKnowledge = defineMemoryTool<{
       .describe(
         parameterDescription({
           description: '可选的工作区根目录。',
-          notes: ['省略时默认使用当前激活工作区。'],
+          notes: [
+            '省略时默认用 active workspace root。',
+            '没有 active workspace root 时必须传入，或先切换/加入项目。',
+          ],
         })
       ),
     sourceKinds: z

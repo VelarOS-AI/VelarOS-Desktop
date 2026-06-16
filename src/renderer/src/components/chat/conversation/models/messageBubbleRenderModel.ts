@@ -14,7 +14,7 @@ import type { ChatMessageRunMarker } from '@hooks/chat'
 import type { ChatInlineNoticeMeta } from '@utils/chat/chatStatus.utils'
 import { formatMessageCostEstimate } from '@utils/chat/messageCostEstimate.utils'
 import { formatExactNumber } from '@utils/format/numberFormat.utils'
-import { isGoalToolStateToolName } from '@utils/tool/planToolBlock.utils'
+import { isGoalToolStateToolName } from '@utils/tool/goalToolBlock.utils'
 import {
   isToolActivitySummaryExcludedToolCall,
   type ToolActivitySummaryExclusionPredicate,
@@ -109,7 +109,8 @@ export function getAssistantResponseDurationMs(options: {
   const runMarker = options.runMarker
   if (!runMarker) return null
 
-  if (runMarker.status === 'awaiting-input' || runMarker.status === 'awaiting-confirmation') return null
+  if (runMarker.status === 'awaiting-input' || runMarker.status === 'awaiting-confirmation')
+    return null
 
   const finishedAt = runMarker.timestamp
   if (!isResponseDurationTimestamp(finishedAt)) return null
@@ -171,10 +172,8 @@ function coalesceWorkspaceEditToolBlocks(blocks: ContentBlock[]): ContentBlock[]
       }
     }
 
-    if (
-      block.toolName === WorkspaceApplyEditToolName &&
-      previewTransactionIds.has(transactionId)
-    ) continue
+    if (block.toolName === WorkspaceApplyEditToolName && previewTransactionIds.has(transactionId))
+      continue
 
     result.push(block)
   }
@@ -608,13 +607,15 @@ export function getProcessedActivityDisclosureLabel(
   locale: AppLocale,
   options: ProcessedActivityDisclosureLabelOptions = {}
 ): string {
-  if (options.goalCompletionSummary) return formatGoalCompletionActivityLabel(options.goalCompletionSummary, locale)
+  if (options.goalCompletionSummary)
+    return formatGoalCompletionActivityLabel(options.goalCompletionSummary, locale)
 
   const isRunning = options.isRunning || blocks.some((block) => block.isRunning)
   if (isRunning) return translateMessage(locale, 'chat.processedActivity')
 
   const responseDurationMs = options.responseDurationMs
-  if (isPresent(responseDurationMs) && Math.max(0, Math.round(responseDurationMs)) > 0) return translateMessage(locale, 'chat.processedActivityWithDuration', {
+  if (isPresent(responseDurationMs) && Math.max(0, Math.round(responseDurationMs)) > 0)
+    return translateMessage(locale, 'chat.processedActivityWithDuration', {
       duration: formatToolDurationMs(responseDurationMs, locale),
     })
 

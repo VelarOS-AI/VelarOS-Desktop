@@ -36,6 +36,10 @@ import {
   type MemorySearchResult,
   type MemoryUpsertInput,
 } from '@velaros/core/types'
+import {
+  normalizeSessionLineageId,
+  normalizeSessionLineageIdList,
+} from '@velaros/core/utils/sessionLineage'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 import { isRecord } from '@velaros/core/utils/unknownJsonRecord'
 import type { MemoryDomain, MemoryVectors } from '@velaros/memory'
@@ -678,20 +682,17 @@ class MemoryService {
   ): JsonObject {
     const lineage = input.sessionLineage
     const sessionId = lineage?.sessionId?.trim() || input.sessionId.trim()
-    const branchId = lineage?.activeBranchId?.trim()
-    const visibleBranchIds = (lineage?.visibleBranchIds ?? [])
-      .map((id) => id.trim())
-      .filter((id) => !id.isBlank)
-      .unique()
-    const activeCheckpointId = lineage?.activeCheckpointId?.trim()
+    const branchId = normalizeSessionLineageId(lineage?.activeBranchId)
+    const visibleBranchIds = normalizeSessionLineageIdList(lineage?.visibleBranchIds)
+    const activeCheckpointId = normalizeSessionLineageId(lineage?.activeCheckpointId)
     const cutoffTimestamp = numberOrNull(lineage?.cutoffTimestamp)
 
     return {
       schemaVersion: 1,
       sessionId,
-      branchId: toOptional(branchId),
+      branchId: branchId || undefined,
       visibleBranchIds,
-      activeCheckpointId: toOptional(activeCheckpointId),
+      activeCheckpointId: activeCheckpointId || undefined,
       cutoffTimestamp: toOptional(cutoffTimestamp),
       sourceMessageIds,
     } satisfies JsonObject

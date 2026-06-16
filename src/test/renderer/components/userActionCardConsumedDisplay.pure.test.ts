@@ -6,13 +6,37 @@
  */
 import assert from 'node:assert/strict'
 
-import { test } from 'bun:test'
+import { beforeEach, test } from 'bun:test'
 
 import {
   consumedUserActionCardDisplayMode,
+  isUserActionCardTimedOut,
+  markUserActionCardTimedOut,
   shouldForceDisableConsumedUserActionCard,
   shouldHideConsumedUserActionCard,
 } from '../../../renderer/src/utils/chat/userActionCard.utils'
+
+const fakeStorage = new Map<string, string>()
+const fakeLocalStorage = {
+  getItem: (key: string) => fakeStorage.get(key) ?? null,
+  setItem: (key: string, value: string) => {
+    fakeStorage.set(key, value)
+  },
+  removeItem: (key: string) => {
+    fakeStorage.delete(key)
+  },
+}
+const globals = globalThis as Record<string, unknown>
+
+beforeEach(() => {
+  fakeStorage.clear()
+  if (!globals.window) {
+    globals.window = { localStorage: fakeLocalStorage }
+    return
+  }
+
+  ;(globals.window as Record<string, unknown>).localStorage = fakeLocalStorage
+})
 
 test('consumedUserActionCardDisplayMode defaults to hide', () => {
   assert.equal(consumedUserActionCardDisplayMode, 'hide')
@@ -29,4 +53,15 @@ test('shouldForceDisableConsumedUserActionCard follows internal display mode', (
     shouldForceDisableConsumedUserActionCard(true),
     consumedUserActionCardDisplayMode === 'disable'
   )
+})
+
+test('timed out user action cards stay visible but read-only', () => {
+  const sessionId = 'session-timeout-consumed-display'
+  const cardId = 'card-timeout-consumed-display'
+
+  markUserActionCardTimedOut(sessionId, cardId)
+
+  assert.equal(isUserActionCardTimedOut(sessionId, cardId), true)
+  assert.equal(shouldHideConsumedUserActionCard(true, true), false)
+  assert.equal(shouldForceDisableConsumedUserActionCard(true, true), true)
 })

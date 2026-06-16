@@ -77,3 +77,19 @@ test('preflight card icons and actions use compact semantic icon styling', () =>
   assert.match(preflightButtonRule, /border-color:\s*transparent/u)
   assert.match(rejectButtonRule, /color:\s*var\(--status-red\)/u)
 })
+
+test('model generated text action buttons are chromeless', () => {
+  const styles = readRendererFile(
+    'styles/components/chat/conversation/tools/UserActionCard.module.css'
+  )
+  const actionTextButtonRule = readRule(styles, '.actionTextButton')
+  const actionTextButtonHoverRule = readRule(
+    styles,
+    '.actionTextButton:global(.velar-button):hover:not(:disabled),\n.actionTextButton:global(.velar-button):focus-visible'
+  )
+
+  assert.match(actionTextButtonRule, /border:\s*0/u)
+  assert.match(actionTextButtonRule, /background:\s*transparent/u)
+  assert.match(actionTextButtonRule, /box-shadow:\s*none/u)
+  assert.match(actionTextButtonHoverRule, /background:\s*transparent/u)
+})

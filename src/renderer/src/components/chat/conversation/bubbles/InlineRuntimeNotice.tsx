@@ -2,6 +2,7 @@ import { memo, type ReactElement, useMemo, useState } from 'react'
 
 import { Text } from '@velaros/ui/primitives/display/Text'
 
+import { VelarSailMark } from '@components/brand'
 import { renderChatNoticeToneIcon } from '@components/business/chat/chatNoticePresentation'
 import { useInterval } from '@hooks/generic'
 import {
@@ -48,7 +49,17 @@ function InlineRuntimeNoticeInner({
     )
   }, [clock, notice, runtimeSource, shouldRefreshRunningNotice, t])
 
-  const icon = renderChatNoticeToneIcon(displayNotice.tone, 12)
+  const noticeIcon =
+    displayNotice.tone === 'running' ? (
+      <VelarSailMark
+        className={styles.inlineNoticeSailIcon}
+        size="tiny"
+        motion="steady"
+        showWindLines={false}
+      />
+    ) : (
+      renderChatNoticeToneIcon(displayNotice.tone, 12)
+    )
 
   return (
     <div
@@ -60,7 +71,9 @@ function InlineRuntimeNoticeInner({
       )}
       title={displayNotice.text}
     >
-      {icon && <span className={styles.inlineNoticeIcon}>{icon}</span>}
+      {displayNotice.tone === 'running'
+        ? noticeIcon
+        : noticeIcon && <span className={styles.inlineNoticeIcon}>{noticeIcon}</span>}
       <Text className={styles.inlineNoticeText}>{displayNotice.text}</Text>
     </div>
   )
