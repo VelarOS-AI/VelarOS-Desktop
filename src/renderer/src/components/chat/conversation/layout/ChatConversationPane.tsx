@@ -127,6 +127,8 @@ export interface ChatConversationPaneProps {
   variant?: 'default' | 'side'
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
+  selectedWorkerThreadId?: LooseOptional<string>
+  onOpenWorkerThread?: (threadId: string) => void
   onOpenWorkspacePath?: (path: string) => unknown
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
   onCreateSessionBranch?: (name: string) => Promise<void>
@@ -176,6 +178,8 @@ export function ChatConversationPane({
   variant = 'default',
   onOpenBrowserLink,
   onOpenFileChange,
+  selectedWorkerThreadId = null,
+  onOpenWorkerThread,
   onOpenWorkspacePath,
   onReviewFileChanges,
   onCreateSessionBranch,
@@ -432,22 +436,16 @@ export function ChatConversationPane({
           threads={threads}
           sessionId={sessionId}
           variant={variant}
-          activeWorkspaceRoot={activeWorkspaceRoot}
-          workspaceRoots={workspaceRoots}
-          onOpenBrowserLink={onOpenBrowserLink}
-          onOpenFileChange={onOpenFileChange}
-          onReviewFileChanges={onReviewFileChanges}
+          selectedThreadId={selectedWorkerThreadId}
+          onOpenThread={onOpenWorkerThread}
         />
       </Suspense>
     ),
     [
-      activeWorkspaceRoot,
-      onOpenBrowserLink,
-      onOpenFileChange,
-      onReviewFileChanges,
+      onOpenWorkerThread,
+      selectedWorkerThreadId,
       sessionId,
       variant,
-      workspaceRoots,
     ]
   )
   const renderWorkerThreadsAfterMessage = useCallback(
@@ -509,6 +507,7 @@ export function ChatConversationPane({
               latestPlanUpdateToolCallId={latestPlanUpdateToolCallId}
               activeWorkspaceRoot={activeWorkspaceRoot}
               workspaceRoots={workspaceRoots}
+              canShowFileChangeSummary={space === WorkspaceSpaceKind.Project}
               billingModel={billingModel}
               getRuntimeCostContexts={getTranscriptRuntimeCostContexts}
               getGoalCompletionSummary={getTranscriptGoalCompletionSummary}
@@ -541,6 +540,7 @@ export function ChatConversationPane({
                 latestPlanUpdateToolCallId={latestPlanUpdateToolCallId}
                 activeWorkspaceRoot={activeWorkspaceRoot}
                 workspaceRoots={workspaceRoots}
+                canShowFileChangeSummary={space === WorkspaceSpaceKind.Project}
                 billingModel={billingModel}
                 runtimeCostContexts={EmptyRuntimeCostContexts}
                 onOpenBrowserLink={onOpenBrowserLink}

@@ -237,6 +237,7 @@ export interface RendererPreferences {
   locale: AppLocale
   debugFeaturesEnabled: boolean
   showTranslationKeys: boolean
+  primaryColor: string
 }
 
 export interface BrowserSiteContext {

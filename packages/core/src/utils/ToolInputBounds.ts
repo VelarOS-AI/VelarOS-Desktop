@@ -23,7 +23,7 @@ const ToolInputBoundMessages = {
 
 /** 带上界的文件读取输入。 */
 interface BoundedReadInput {
-  /** 可选起始行；没有 endLine/maxChars 时不能单独构成安全范围。 */
+  /** 可选起始行。 */
   startLine?: number
   /** 读取结束行。 */
   endLine?: number
@@ -200,7 +200,7 @@ function optionalReadMaxChars(max: number, description: string) {
     .describe(normalizeParameterDescription(description))
 }
 
-/** 校验读文件输入必须有上界，并且 startLine <= endLine。 */
+/** 校验读文件行号顺序；模型可见的上界要求由 JSON schema 注入，执行层负责兜底默认上界。 */
 function refineBoundedReadInput(value: BoundedReadInput, refinementContext: z.RefinementCtx): void {
   // 行号范围倒置时直接指出 endLine，方便模型修正参数。
   if (
@@ -209,11 +209,6 @@ function refineBoundedReadInput(value: BoundedReadInput, refinementContext: z.Re
     value.startLine > value.endLine
   ) {
     addCustomIssue(refinementContext, ['endLine'], ToolInputBoundMessages.lineRangeOrder)
-  }
-
-  // endLine 或 maxChars 至少要有一个，防止无边界读取大文件。
-  if (!isNumber(value.endLine) && !isNumber(value.maxChars)) {
-    addCustomIssue(refinementContext, ['endLine'], ToolInputBoundMessages.readUpperBoundRequired)
   }
 }
 

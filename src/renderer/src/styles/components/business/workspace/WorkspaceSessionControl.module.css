@@ -75,8 +75,8 @@
 }
 
 .sourceTagProject {
-  background: color-mix(in srgb, var(--status-teal) 12%, transparent);
-  color: var(--status-emerald);
+  background: var(--status-blue-soft);
+  color: var(--status-blue-contrast);
 }
 
 .sourceTagBrowser {

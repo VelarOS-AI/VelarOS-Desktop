@@ -12,6 +12,7 @@ import {
 import {
   resolveHistoryCheckpointTravelOptions,
   resolveHistoryControlCapabilities,
+  resolveHistoryTurnUserTitle,
 } from '@utils/chat/chatBranchControl.utils'
 import { buildStructureTreeLayout } from '@/components/tree/structureTreeLayout.pure'
 
@@ -66,6 +67,7 @@ export interface UseChatBranchControlViewModelReturn {
   selectedBranch: Nullable<ConversationBranch>
   isSelectedActive: boolean
   selectedTimeline: Nullable<ReturnType<typeof resolveBranchCheckpoints>>
+  historyTurnTitle: string
   branchTree: ReturnType<typeof buildSessionBranchTree>
   treeLayout: ReturnType<typeof buildStructureTreeLayout>
   locked: boolean
@@ -155,6 +157,23 @@ export function useChatBranchControlViewModel({
   const selectedTimeline = useMemo(
     () => (detailBranchId ? resolveBranchCheckpoints(currentSession, detailBranchId) : null),
     [currentSession, detailBranchId]
+  )
+  const titleBranchId = detailBranchId ?? currentSession.activeBranchId
+  const titleBranch = useMemo(
+    () => toNullable(branches.find((branch) => branch.id === titleBranchId)),
+    [branches, titleBranchId]
+  )
+  const titleTimeline = useMemo(
+    () => resolveBranchCheckpoints(currentSession, titleBranchId),
+    [currentSession, titleBranchId]
+  )
+  const titleMessages =
+    titleBranchId === currentSession.activeBranchId
+      ? (currentSession.headSnapshot?.messages ?? currentSession.messages)
+      : (titleBranch?.state?.headSnapshot?.messages ?? titleBranch?.state?.messages ?? [])
+  const historyTurnTitle = useMemo(
+    () => resolveHistoryTurnUserTitle({ messages: titleMessages, timeline: titleTimeline }),
+    [titleMessages, titleTimeline]
   )
   const branchTree = useMemo(() => buildSessionBranchTree(branches), [branches])
   const treeLayout = useMemo(
@@ -263,6 +282,7 @@ export function useChatBranchControlViewModel({
     selectedBranch,
     isSelectedActive,
     selectedTimeline,
+    historyTurnTitle,
     branchTree,
     treeLayout,
     locked,

@@ -61,7 +61,7 @@ export interface ProcessedActivitySummaryBoundaryOptions {
 
 export interface ProcessedActivitySummaryBoundarySignalOptions {
   isStreaming: boolean
-  runMarker?: LooseOptional<Pick<ChatMessageRunMarker, 'status'>>
+  runMarker?: LooseOptional<Pick<ChatMessageRunMarker, 'status' | 'turnKind'>>
 }
 
 function isResponseDurationTimestamp(value: LooseOptional<number>): value is number {
@@ -73,9 +73,9 @@ export function shouldUseProcessedActivitySummaryBoundary({
   runMarker,
 }: ProcessedActivitySummaryBoundarySignalOptions): boolean {
   if (isStreaming) return false
-  if (!runMarker) return true
+  if (!runMarker) return false
 
-  return runMarker.status !== 'awaiting-confirmation' && runMarker.status !== 'awaiting-input'
+  return runMarker.status === 'completed' && runMarker.turnKind === 'totalTurns'
 }
 
 export function getAssistantResponseDurationMs(options: {

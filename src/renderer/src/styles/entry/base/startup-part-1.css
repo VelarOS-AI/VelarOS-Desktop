@@ -286,8 +286,8 @@
     width: 8px;
     height: 8px;
     border-radius: 999px;
-    background: #45a66a;
-    box-shadow: 0 0 0 7px rgba(69, 166, 106, 0.1);
+    background: var(--primary);
+    box-shadow: 0 0 0 7px rgba(var(--primary-rgb), 0.1);
   }
 
   .appStartupSessionDotMuted {

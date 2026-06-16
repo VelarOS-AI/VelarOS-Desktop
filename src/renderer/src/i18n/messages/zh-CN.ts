@@ -2247,6 +2247,8 @@ export const zhCNMessages = {
     browserSearchEngineHint: '地址栏输入关键词时使用；Google 搜索加载失败会自动回退到 Bing。',
     browserSearchEngineGoogleLabel: 'Google',
     browserSearchEngineBingLabel: 'Bing',
+    primaryColorLabel: '主色',
+    primaryColorHint: '用于系统界面强调色；编辑器继续使用自己的配色体系。',
     advancedRuntimeLabel: '高级运行时',
     advancedRuntimeHint: '低频运行参数放在这里统一管理，不占用聊天输入区的常用操作空间。',
     runProfileOverrideLabel: '实验 runProfile override',

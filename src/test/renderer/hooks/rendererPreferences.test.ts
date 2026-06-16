@@ -58,6 +58,7 @@ test('renderer preferences persist through the provided storage and broadcast sa
     locale: 'en-US' as const,
     debugFeaturesEnabled: true,
     showTranslationKeys: true,
+    primaryColor: '#2f6fed',
   }
 
   saveRendererPreferences(preferences, rendererStorage, target as any)
@@ -75,10 +76,29 @@ test('renderer preferences fall back to defaults when stored values are malforme
       locale: 'definitely-not-a-locale',
       debugFeaturesEnabled: 'yes',
       showTranslationKeys: 1,
+      primaryColor: 'blue',
     })
   )
 
   assert.deepEqual(loadRendererPreferences(rendererStorage), DefaultRendererPreferences)
+})
+
+test('renderer preferences normalize primary color hex values', () => {
+  const rendererStorage = storage()
+  rendererStorage.setItem(
+    RENDERER_PREFERENCES_STORAGE_KEY,
+    JSON.stringify({
+      locale: 'zh-CN',
+      debugFeaturesEnabled: false,
+      showTranslationKeys: false,
+      primaryColor: '#ABCDEF',
+    })
+  )
+
+  assert.deepEqual(loadRendererPreferences(rendererStorage), {
+    ...DefaultRendererPreferences,
+    primaryColor: '#abcdef',
+  })
 })
 
 test('renderer preferences state listens for local and cross-window persistence changes', () => {

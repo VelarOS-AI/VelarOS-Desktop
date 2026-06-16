@@ -18,6 +18,7 @@ import {
   resolveHistoryCheckpointTravelOptions,
   resolveHistoryControlCapabilities,
   resolveHistoryMessageRewindFileEffects,
+  resolveHistoryTurnUserTitle,
   shouldShowBranchControl,
 } from '../../../renderer/src/utils/chat/chatBranchControl.utils'
 
@@ -36,6 +37,43 @@ test('branch timeline maps checkpoints latest-first without mutating source orde
     checkpoints.map((checkpoint) => checkpoint.id),
     ['old', 'middle', 'latest']
   )
+})
+
+test('history title uses the user message for the current checkpoint turn', () => {
+  const title = resolveHistoryTurnUserTitle({
+    messages: [
+      { role: 'user', blocks: [{ type: 'text', text: '第一轮问题' }] },
+      { role: 'assistant', blocks: [{ type: 'text', text: '第一轮回答' }] },
+      {
+        role: 'user',
+        blocks: [{ type: 'text', text: '  第二轮   用户对话内容很长  ' }],
+      },
+      { role: 'assistant', blocks: [{ type: 'text', text: '第二轮回答' }] },
+    ],
+    timeline: {
+      activeCheckpointId: 'checkpoint-2',
+      checkpoints: [{ id: 'checkpoint-2', messageCount: 2 }],
+    },
+  })
+
+  assert.equal(title, '第二轮 用户对话内容很长')
+})
+
+test('history title uses the latest user message at branch head', () => {
+  const title = resolveHistoryTurnUserTitle({
+    messages: [
+      { role: 'user', blocks: [{ type: 'text', text: '第一轮问题' }] },
+      { role: 'assistant', blocks: [{ type: 'text', text: '第一轮回答' }] },
+      { role: 'user', blocks: [{ type: 'text', text: '最新一轮用户对话' }] },
+      { role: 'assistant', blocks: [{ type: 'text', text: '最新回答' }] },
+    ],
+    timeline: {
+      activeCheckpointId: null,
+      checkpoints: [{ id: 'checkpoint-1', messageCount: 0 }],
+    },
+  })
+
+  assert.equal(title, '最新一轮用户对话')
 })
 
 test('history control keeps the session branch tree available across spaces', () => {
@@ -77,6 +115,20 @@ test('history control keeps the session branch tree available across spaces', ()
       checkpoints: { checkpoints: [] },
       branches: [{ id: 'main' }],
       workspaceSourceRoot: '/repo',
+      space: WorkspaceSpaceKind.Project,
+    }),
+    {
+      showControl: true,
+      showBranchTree: true,
+      showTimeline: true,
+      restoreWorkspaceFiles: false,
+    }
+  )
+  assert.deepEqual(
+    resolveHistoryControlCapabilities({
+      checkpoints: { checkpoints: [{ id: 'checkpoint-1' }] },
+      branches: [{ id: 'main' }],
+      workspaceSourceRoot: null,
       space: WorkspaceSpaceKind.Project,
     }),
     {

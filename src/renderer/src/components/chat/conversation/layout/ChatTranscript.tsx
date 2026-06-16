@@ -54,6 +54,7 @@ interface ChatTranscriptProps {
   latestPlanUpdateToolCallId?: LooseOptional<string>
   activeWorkspaceRoot?: LooseOptional<string>
   workspaceRoots?: WorkspaceRootEntry[]
+  canShowFileChangeSummary?: boolean
   billingModel?: LooseOptional<{
     provider: ChatProviderId
     model: string
@@ -103,6 +104,7 @@ function ChatTranscriptInner({
   latestPlanUpdateToolCallId,
   activeWorkspaceRoot,
   workspaceRoots,
+  canShowFileChangeSummary = true,
   billingModel,
   getRuntimeCostContexts,
   getGoalCompletionSummary,
@@ -145,6 +147,7 @@ function ChatTranscriptInner({
             latestPlanUpdateToolCallId={latestPlanUpdateToolCallId}
             activeWorkspaceRoot={activeWorkspaceRoot}
             workspaceRoots={workspaceRoots}
+            canShowFileChangeSummary={canShowFileChangeSummary}
             billingModel={billingModel}
             runtimeCostContexts={getRuntimeCostContexts?.(message) ?? EmptyRuntimeCostContexts}
             goalCompletionSummary={toNullable(getGoalCompletionSummary?.(message))}
@@ -171,6 +174,7 @@ function ChatTranscriptInner({
       browserScreenshotDisplayMode,
       canRewindToMessage,
       canChooseRewindFiles,
+      canShowFileChangeSummary,
       getCanCreateBranch,
       getDvdAction,
       getGoalCompletionSummary,

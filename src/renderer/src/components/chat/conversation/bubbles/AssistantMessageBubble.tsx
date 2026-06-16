@@ -94,6 +94,7 @@ export function AssistantMessageBubble({
   latestPlanUpdateToolCallId,
   activeWorkspaceRoot = null,
   workspaceRoots = EmptyWorkspaceRoots,
+  canShowFileChangeSummary = true,
   billingModel = null,
   runtimeCostContexts = EmptyRuntimeCostContexts,
   goalCompletionSummary = null,
@@ -121,6 +122,7 @@ export function AssistantMessageBubble({
   latestPlanUpdateToolCallId?: LooseOptional<string>
   activeWorkspaceRoot?: LooseOptional<string>
   workspaceRoots?: WorkspaceRootEntry[]
+  canShowFileChangeSummary?: boolean
   billingModel?: LooseOptional<{
     provider: ChatProviderId
     model: string
@@ -264,7 +266,7 @@ export function AssistantMessageBubble({
             activityTrailingElement={activityTrailingElement}
           />
 
-          {!isStreaming && (
+          {canShowFileChangeSummary && !isStreaming && (
             <MessageFileChangeSummary
               message={message}
               sessionId={sessionId}

@@ -16,6 +16,7 @@ export { createWorkspaceToolSchemaBundle, schemaToInputSchema } from './tool-sch
 
 export const CommitEditFinalizerCheckIds = new Set(['external.prettier', 'external.eslint'])
 export const CommitEditNoDefaultValidatorCheck = '__velaros_commit_edit_no_default_finalizers__'
+const DefaultAgentReadMaxChars = 500_000
 
 type AgentReadInput = Omit<ReadInput, 'path' | 'baseRevision'> & {
   paths: string[]
@@ -70,11 +71,27 @@ export async function executeWorkspaceRead(
   options: ExecuteWorkspaceRunBatchOptions = {}
 ) {
   const { paths, baseRevisions, allowUnbounded: _allowUnbounded, ...rest } = input
+  const readInput = hasAgentReadBound(input)
+    ? rest
+    : { ...rest, maxChars: DefaultAgentReadMaxChars }
   const files = await Promise.all(
-    paths.map((path: string) => workspace.read({ ...rest, path, baseRevision: baseRevisions?.[path] }))
+    paths.map((path: string) => workspace.read({
+      ...readInput,
+      path,
+      baseRevision: baseRevisions?.[path],
+    }))
   )
   const rootPath = options.rootPath ?? (await workspace.status()).root
   return { rootPath, count: files.length, files }
+}
+
+function hasAgentReadBound(input: AgentReadInput): boolean {
+  return Boolean(
+    input.range?.endLine ||
+    input.maxBytes ||
+    input.maxChars ||
+    input.allowUnbounded
+  )
 }
 
 export async function executeWorkspaceRunBatch(

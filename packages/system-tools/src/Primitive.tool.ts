@@ -25,6 +25,8 @@ import { assertBashCwdOutsideActiveWorkspace } from './atomic/WorkspaceBoundary.
 import { executeAtomicWrite } from './atomic/Write.js'
 import { defineSystemTool } from './Types.js'
 
+const SystemReadDefaultMaxChars = 200_000
+
 const read = defineSystemTool<{
   path: string
   startLine?: number
@@ -62,7 +64,10 @@ const read = defineSystemTool<{
     reason: 'system text file read primitive',
   },
   isConcurrencySafe: () => true,
-  execute: async (input) => executeAtomicRead(input),
+  execute: async (input) => executeAtomicRead({
+    ...input,
+    maxChars: input.endLine || input.maxChars ? input.maxChars : SystemReadDefaultMaxChars,
+  }),
 })
 
 const write = defineSystemTool<{

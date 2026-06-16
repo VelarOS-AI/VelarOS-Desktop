@@ -699,8 +699,8 @@
 
 .composerMenuContent[data-slot='popover-content'] {
   --chat-input-menu-divider: var(--border);
-  --chat-input-accent-blue: var(--status-blue);
-  --chat-input-accent-blue-soft: var(--status-blue-soft);
+  --chat-input-accent-blue: #2563eb;
+  --chat-input-accent-blue-soft: rgba(37, 99, 235, 0.12);
   --chat-input-menu-selected-bg: var(--chat-input-accent-blue-soft);
   --chat-input-menu-selected-fg: var(--chat-input-accent-blue);
   --chat-input-menu-icon-bg: var(--background-muted);

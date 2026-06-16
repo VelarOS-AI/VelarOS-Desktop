@@ -122,6 +122,8 @@ export interface ChatSessionPaneSurfaceProps {
   variant?: 'default' | 'side'
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
+  selectedWorkerThreadId?: LooseOptional<string>
+  onOpenWorkerThread?: ChatConversationPaneProps['onOpenWorkerThread']
   onOpenWorkspacePath?: (path: string) => unknown
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
   getDvdAction?: ChatConversationPaneProps['getDvdAction']
@@ -146,6 +148,8 @@ export function ChatSessionPaneSurface({
   variant = 'default',
   onOpenBrowserLink,
   onOpenFileChange,
+  selectedWorkerThreadId = null,
+  onOpenWorkerThread,
   onOpenWorkspacePath,
   onReviewFileChanges,
   getDvdAction,
@@ -177,6 +181,8 @@ export function ChatSessionPaneSurface({
         variant={variant}
         onOpenBrowserLink={onOpenBrowserLink}
         onOpenFileChange={onOpenFileChange}
+        selectedWorkerThreadId={selectedWorkerThreadId}
+        onOpenWorkerThread={onOpenWorkerThread}
         onOpenWorkspacePath={onOpenWorkspacePath}
         onReviewFileChanges={onReviewFileChanges}
         onCreateSessionBranch={optionalWhen(

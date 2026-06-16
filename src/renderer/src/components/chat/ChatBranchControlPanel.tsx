@@ -8,7 +8,6 @@ import {
   PlusIcon,
   QuestionMarkIcon,
   TrashIcon,
-  TreeStructureIcon,
 } from '@phosphor-icons/react'
 
 import { Button } from '@velaros/ui/primitives/buttons/Button'
@@ -69,11 +68,12 @@ export function ChatBranchControlPanel({
 
   if (!viewModel.visible) return null
 
-  const historyTitle = viewModel.showBranches
+  const fallbackHistoryTitle = viewModel.showBranches
     ? t('chat.branchControlTitle')
     : t('chat.checkpointHistory', {
         total: String(viewModel.currentSession.checkpoints.checkpoints.length),
       })
+  const historyTitle = viewModel.historyTurnTitle || fallbackHistoryTitle
   const anchorLabel = isTimeTraveling(viewModel.currentSession.checkpoints)
     ? `${historyTitle} · ${t('chat.checkpointTraveling', {
         position: String(activeCheckpointIndex(viewModel.currentSession.checkpoints) + 1),
@@ -81,7 +81,6 @@ export function ChatBranchControlPanel({
       })}`
     : historyTitle
   const selectedTimeline = viewModel.selectedTimeline
-  const AnchorIcon = viewModel.showBranches ? TreeStructureIcon : ClockCounterClockwiseIcon
 
   const renderContextMenu = (): Nullable<ReactElement> => {
     if (!viewModel.contextMenu || !viewModel.contextBranch) return null
@@ -190,14 +189,16 @@ export function ChatBranchControlPanel({
               isTimeTraveling(viewModel.currentSession.checkpoints) && 'anchorTraveling'
             )}
           >
-            <AnchorIcon size={16} weight="bold" className={styles.anchorIcon} />
+            <ClockCounterClockwiseIcon size={16} weight="bold" className={styles.anchorIcon} />
           </IconButton>
         )}
       >
         <div className={styles.panelShell}>
           <div className={styles.panelHeader}>
             <div className={styles.panelTitleRow}>
-              <Text className={styles.panelTitle}>{historyTitle}</Text>
+              <Text className={styles.panelTitle} title={historyTitle}>
+                {historyTitle}
+              </Text>
               <BubbleTooltip
                 content={t('chat.branchControlHelpCombined')}
                 ariaLabel={t('chat.branchControlHelpAria')}

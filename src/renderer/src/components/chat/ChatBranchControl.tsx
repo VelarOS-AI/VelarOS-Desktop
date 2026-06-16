@@ -1,5 +1,5 @@
 import { lazy, type ReactElement, Suspense, useState } from 'react'
-import { ClockCounterClockwiseIcon, TreeStructureIcon } from '@phosphor-icons/react'
+import { ClockCounterClockwiseIcon } from '@phosphor-icons/react'
 
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 
@@ -34,7 +34,6 @@ interface BranchControlAnchorProps {
   anchorLabel: string
   currentSession: ReturnType<typeof useChat>['currentSession']
   onClick: () => void
-  showBranchTree: boolean
   variant: 'composer' | 'topbar'
 }
 
@@ -61,11 +60,8 @@ function BranchControlAnchor({
   anchorLabel,
   currentSession,
   onClick,
-  showBranchTree,
   variant,
 }: BranchControlAnchorProps): ReactElement {
-  const Icon = showBranchTree ? TreeStructureIcon : ClockCounterClockwiseIcon
-
   return (
     <IconButton
       label={anchorLabel}
@@ -77,7 +73,7 @@ function BranchControlAnchor({
       )}
       onClick={onClick}
     >
-      <Icon size={16} weight="bold" className={styles.anchorIcon} />
+      <ClockCounterClockwiseIcon size={16} weight="bold" className={styles.anchorIcon} />
     </IconButton>
   )
 }
@@ -102,7 +98,6 @@ export function ChatBranchControl({
       <BranchControlAnchor
         anchorLabel={anchorLabel}
         currentSession={currentSession}
-        showBranchTree={historyCapabilities.showBranchTree}
         variant={variant}
         onClick={() => setPanelRequested(true)}
       />
@@ -114,7 +109,6 @@ export function ChatBranchControl({
         <BranchControlAnchor
           anchorLabel={anchorLabel}
           currentSession={currentSession}
-          showBranchTree={historyCapabilities.showBranchTree}
           variant={variant}
           onClick={() => setPanelRequested(true)}
         />

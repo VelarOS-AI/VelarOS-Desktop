@@ -44,12 +44,18 @@ test('active composer chips keep per-plugin background tokens and use tinted for
 test('Office detail plugin rows use semantic colors for hover and Word stays blue', () => {
   const styles = readChatInputStyles()
   const rootRule = readRule(styles, '.root')
+  const menuContentRule = readRule(styles, `.composerMenuContent[data-slot='popover-content']`)
   const detailItemRule = readRule(styles, '.composerOfficeDetailItem')
   const detailHoverRule = readRule(styles, '.composerOfficeDetailItem:hover')
   const officeDocumentRule = readRule(styles, `.composerOfficeDetailItem[data-plugin-id='office-document']`)
 
   assert.match(rootRule, /--chat-input-accent-blue:\s*#2563eb/u)
   assert.match(rootRule, /--chat-input-accent-blue-soft:\s*rgba\(37,\s*99,\s*235,\s*0\.12\)/u)
+  assert.match(menuContentRule, /--chat-input-accent-blue:\s*#2563eb/u)
+  assert.match(
+    menuContentRule,
+    /--chat-input-accent-blue-soft:\s*rgba\(37,\s*99,\s*235,\s*0\.12\)/u
+  )
   assert.match(detailItemRule, /color:\s*var\(--composer-plugin-fg\)/u)
   assert.match(detailHoverRule, /background:\s*var\(--composer-plugin-bg\)/u)
   assert.match(officeDocumentRule, /--composer-plugin-fg:\s*var\(--chat-input-accent-blue\)/u)

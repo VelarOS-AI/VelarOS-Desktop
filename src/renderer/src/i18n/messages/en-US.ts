@@ -2334,6 +2334,8 @@ export const enUSMessages = {
       'Used for keyword input in the address bar. Failed Google searches fall back to Bing.',
     browserSearchEngineGoogleLabel: 'Google',
     browserSearchEngineBingLabel: 'Bing',
+    primaryColorLabel: 'Primary color',
+    primaryColorHint: 'Used for system UI accents. The editor keeps its own color system.',
     advancedRuntimeLabel: 'Advanced runtime',
     advancedRuntimeHint:
       'Low-frequency runtime parameters live here so the composer stays focused on common actions.',

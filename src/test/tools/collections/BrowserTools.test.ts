@@ -54,6 +54,7 @@ function createBrowserHarness(active = true): {
   fetchedResources: BrowserFetchResourceOptions[]
   listedMediaSources: BrowserListMediaSourcesOptions[]
   pageVisibilityEvents: string[]
+  fileReads: Array<{ path: string; startLine?: number; endLine?: number; maxChars?: number }>
 } {
   const files = new Map<string, string>()
   const targetActions: BrowserTargetActionOptions[] = []
@@ -72,6 +73,7 @@ function createBrowserHarness(active = true): {
   const fetchedResources: BrowserFetchResourceOptions[] = []
   const listedMediaSources: BrowserListMediaSourcesOptions[] = []
   const pageVisibilityEvents: string[] = []
+  const fileReads: Array<{ path: string; startLine?: number; endLine?: number; maxChars?: number }> = []
   let isActive = active
   let isVisible = false
   let browserContext = active
@@ -545,23 +547,26 @@ function createBrowserHarness(active = true): {
           })),
       readFile: async (
         path: string,
-        _startLine?: number,
-        _endLine?: number,
+        startLine?: number,
+        endLine?: number,
         maxChars?: number
-      ) => ({
-        path,
-        content:
-          files.get(path)?.slice(0, maxChars ?? Number.POSITIVE_INFINITY)
-          ?? (() => {
-            throw new Error(`missing file: ${path}`)
-          })(),
-        totalLines: 1,
-        startLine: 1,
-        endLine: 1,
-        totalChars: 12,
-        returnedChars: 12,
-        truncated: false,
-      }),
+      ) => {
+        fileReads.push({ path, startLine, endLine, maxChars })
+        return {
+          path,
+          content:
+            files.get(path)?.slice(0, maxChars ?? Number.POSITIVE_INFINITY)
+            ?? (() => {
+              throw new Error(`missing file: ${path}`)
+            })(),
+          totalLines: 1,
+          startLine: 1,
+          endLine: 1,
+          totalChars: 12,
+          returnedChars: 12,
+          truncated: false,
+        }
+      },
       writeFile: async (path: string, content: string, options?: { overwrite?: boolean }) => {
         const created = !files.has(path)
         if (!created && options?.overwrite !== true) {
@@ -597,6 +602,7 @@ function createBrowserHarness(active = true): {
     fetchedResources,
     listedMediaSources,
     pageVisibilityEvents,
+    fileReads,
   }
 }
 
@@ -690,7 +696,7 @@ test('browser file tools require bounded inputs and forward overwrite intent', a
   assert.equal(
     browserTools.browser_files.schema.safeParse({ action: 'read_file', path: 'snapshot.json' })
       .success,
-    false
+    true
   )
   assert.equal(
     browserTools.browser_files.schema.safeParse({
@@ -744,6 +750,21 @@ test('browser file tools require bounded inputs and forward overwrite intent', a
 
   assert.equal((routedRead as { content: string }).content, '{}')
   assert.equal((routedList as Array<{ path: string }>).some((entry) => entry.path.endsWith('recipe.json')), true)
+
+  const defaultBoundedRead = await browserTools.browser_files.execute(
+    {
+      action: 'read_file',
+      path: 'recipe.json',
+    },
+    harness.ctx
+  )
+  assert.equal((defaultBoundedRead as { content: string }).content, '{}')
+  assert.deepEqual(harness.fileReads.at(-1), {
+    path: 'recipe.json',
+    startLine: undefined,
+    endLine: undefined,
+    maxChars: 200_000,
+  })
 })
 
 test('browser target action and recipe runner execute controlled page steps', async () => {

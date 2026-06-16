@@ -43,6 +43,7 @@ interface MessageBubbleProps {
   latestPlanUpdateToolCallId?: LooseOptional<string>
   activeWorkspaceRoot?: LooseOptional<string>
   workspaceRoots?: WorkspaceRootEntry[]
+  canShowFileChangeSummary?: boolean
   billingModel?: LooseOptional<{
     provider: ChatProviderId
     model: string
@@ -127,6 +128,7 @@ function MessageBubbleInner(props: MessageBubbleProps): Nullable<ReactElement> {
       latestPlanUpdateToolCallId={props.latestPlanUpdateToolCallId}
       activeWorkspaceRoot={props.activeWorkspaceRoot}
       workspaceRoots={props.workspaceRoots}
+      canShowFileChangeSummary={props.canShowFileChangeSummary}
       billingModel={props.billingModel}
       runtimeCostContexts={props.runtimeCostContexts}
       goalCompletionSummary={props.goalCompletionSummary}
@@ -162,6 +164,7 @@ function areMessageBubblePropsEqual(
     prev.latestPlanUpdateToolCallId === next.latestPlanUpdateToolCallId &&
     prev.activeWorkspaceRoot === next.activeWorkspaceRoot &&
     prev.workspaceRoots === next.workspaceRoots &&
+    prev.canShowFileChangeSummary === next.canShowFileChangeSummary &&
     prev.billingModel?.provider === next.billingModel?.provider &&
     prev.billingModel?.model === next.billingModel?.model &&
     prev.runtimeCostContexts === next.runtimeCostContexts &&

@@ -105,15 +105,15 @@
 }
 
 .badgeWrap .memoryTag.memoryTagKindUser {
-  background: var(--status-violet-soft);
+  background: var(--memory-accent-soft);
 }
 
 .badgeWrap .memoryTag.memoryTagKindProject {
-  background: var(--status-teal-soft);
+  background: var(--memory-accent-soft);
 }
 
 .badgeWrap .memoryTag.memoryTagKindTask {
-  background: color-mix(in srgb, var(--ui-metric-kind-task) 18%, transparent);
+  background: var(--memory-accent-soft);
 }
 
 .badgeWrap .memoryTag.memoryTagIndexPending {

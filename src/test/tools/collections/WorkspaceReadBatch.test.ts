@@ -72,6 +72,7 @@ test('read tool and run_batch read task share executeWorkspaceRead aggregation s
   try {
     await mkdir(path.join(root, 'src'), { recursive: true })
     await writeFile(path.join(root, 'src/demo.ts'), 'export const value = 1\n')
+    await writeFile(path.join(root, 'src/large.txt'), 'x'.repeat(500_100))
 
     const kernel = await createWorkspace({ root })
     const ctx = createToolContext(root, kernel)
@@ -100,6 +101,10 @@ test('read tool and run_batch read task share executeWorkspaceRead aggregation s
     assert.equal(batchRead.rootPath, root)
     assert.equal(batchRead.count, 1)
     assert.match(batchRead.files[0]?.content ?? '', /export const value = 1/)
+
+    const defaultBoundedRead = await executeWorkspaceRead(kernel, { paths: ['src/large.txt'] }, { rootPath: root })
+    assert.equal(defaultBoundedRead.files[0]?.content?.length, 500_000)
+    assert.equal(defaultBoundedRead.files[0]?.truncated, true)
   } finally {
     await rm(root, { recursive: true, force: true })
   }

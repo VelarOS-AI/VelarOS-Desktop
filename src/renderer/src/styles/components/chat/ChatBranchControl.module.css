@@ -24,11 +24,11 @@
 }
 
 .panelTitleRow {
-  @apply flex min-w-0 items-center gap-1;
+  @apply flex min-w-0 flex-1 items-center gap-1;
 }
 
 .panelTitle {
-  @apply text-[12px] font-semibold leading-4 text-foreground;
+  @apply min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[12px] font-semibold leading-4 text-foreground;
 }
 
 .helpButton {
@@ -227,10 +227,10 @@
 }
 
 .anchorTopBar {
-  height: 100%;
-  min-height: 0;
-  width: 30px;
-  min-width: 30px;
+  width: var(--ui-icon-button-sm);
+  min-width: var(--ui-icon-button-sm);
+  height: var(--ui-icon-button-sm);
+  min-height: var(--ui-icon-button-sm);
   border: 0;
   border-radius: var(--ui-radius-control-sm);
   background: transparent;

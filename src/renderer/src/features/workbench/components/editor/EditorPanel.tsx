@@ -100,6 +100,7 @@ export interface WorkbenchEditorPanelDiffProps {
     onSelect: () => void
     onContentChange: (content: string) => void
     onSave: () => void
+    readOnly?: boolean
   }>
   onCloseDiffTab?: () => void
 }
@@ -612,6 +613,7 @@ export function EditorPanel({
           ) : lightTab ? (
             <WorkbenchLightFilePanel
               tab={lightTab.item}
+              readOnly={lightTab.readOnly}
               workbenchTheme={workbenchTheme}
               onContentChange={lightTab.onContentChange}
               onSave={lightTab.onSave}

@@ -358,7 +358,7 @@ test('tool source descriptions do not spread category defaults', () => {
   assert.deepEqual(defaultSpreads, [])
 })
 
-test('ws_read external schema only accepts paths with an upper bound', () => {
+test('ws_read external schema advertises bounded reads while runtime tolerates missing bounds', () => {
   const readJsonSchema = withReadBoundJsonSchemaConstraints(z.toJSONSchema(
     workspaceInspectTools.ws_read.schema,
     { target: 'draft-7', io: 'input' }
@@ -394,7 +394,7 @@ test('ws_read external schema only accepts paths with an upper bound', () => {
     workspaceInspectTools.ws_read.schema.safeParse({
       paths: ['src/index.ts'],
     }).success,
-    false
+    true
   )
 
   assert.equal(
@@ -444,6 +444,46 @@ test('ws_read external schema only accepts paths with an upper bound', () => {
   )
 })
 
+test('read tools keep external bounded schema but tolerate missing runtime bounds', () => {
+  const workspaceReadJsonSchema = withReadBoundJsonSchemaConstraints(z.toJSONSchema(
+    workspaceInspectTools.ws_read.schema,
+    { target: 'draft-7', io: 'input' }
+  ))
+
+  assert.equal(hasJsonReadBoundRequirement(workspaceReadJsonSchema), true)
+  assert.equal(
+    workspaceInspectTools.ws_read.schema.safeParse({
+      paths: ['src/index.ts'],
+    }).success,
+    true
+  )
+  assert.equal(
+    systemTools.read.schema.safeParse({
+      path: '/tmp/build.log',
+    }).success,
+    true
+  )
+})
+
+test('system read defaults missing runtime bounds to the internal max chars', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'velaros-system-read-'))
+
+  try {
+    const targetPath = join(root, 'large.log')
+    await writeFile(targetPath, 'x'.repeat(200_100), 'utf8')
+
+    const result = await systemTools.read.execute({ path: targetPath }, {} as any) as {
+      returnedChars: number
+      truncated: boolean
+    }
+
+    assert.equal(result.returnedChars, 200_000)
+    assert.equal(result.truncated, true)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
 test('ws_run_batch external schema has per-operation read structure', () => {
   const batchSchema = workspaceEditTools.ws_run_batch.schema
   const jsonSchema = withReadBoundJsonSchemaConstraints(z.toJSONSchema(batchSchema)) as any
@@ -491,7 +531,7 @@ test('ws_run_batch external schema has per-operation read structure', () => {
         },
       ],
     }).success,
-    false
+    true
   )
   assert.equal(
     batchSchema.safeParse({

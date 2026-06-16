@@ -61,25 +61,29 @@ test('app top bar does not render a session title before the workspace control',
   assert.doesNotMatch(styles, /topbar-session-title/u)
 })
 
-test('app top bar shows branch history when the session branch tree is available', () => {
+test('app top bar renders branch history as a single slot button', () => {
   const source = readRendererFile('App.tsx')
   const controls = readRendererFile('features/chat/surfaces/ChatTopBarControls.tsx')
   const control = readRendererFile('components/chat/ChatSessionBranchTopBarControl.tsx')
-  const styles = readRendererFile(
-    'styles/components/chat/ChatSessionBranchTopBarControl.module.css'
-  )
+  const styles = readRendererFile('styles/components/chat/ChatBranchControl.module.css')
+  const topBarAnchorRule = readCssRuleBody(styles, '.anchorTopBar')
 
   assert.match(source, /LazyChatTopBarControls/u)
   assert.match(controls, /region === 'dock'[\s\S]*ChatSpaceSwitcher/u)
   assert.match(controls, /topBarWorkspaceControls[\s\S]*ChatSessionBranchTopBarControl/u)
-  assert.match(control, /TopBarControlFrame/u)
-  assert.match(control, /resolveHistoryControlCapabilities/u)
-  assert.match(control, /historyCapabilities\.showBranchTree/u)
-  assert.match(control, /checkpointHistory/u)
-  assert.match(control, /currentSession\.branches\.find/u)
-  assert.match(control, /currentSession\.activeBranchId/u)
+  assert.doesNotMatch(control, /TopBarControlFrame/u)
+  assert.doesNotMatch(control, /TopBarControlMain/u)
+  assert.doesNotMatch(control, /TopBarControlActionGroup/u)
+  assert.doesNotMatch(control, /resolveHistoryTurnUserTitle/u)
+  assert.doesNotMatch(control, /getBranchDisplayName/u)
+  assert.doesNotMatch(control, /checkpointHistory/u)
+  assert.doesNotMatch(control, /styles\/components\/chat\/ChatSessionBranchTopBarControl\.module\.css/u)
   assert.match(control, /<ChatBranchControl variant="topbar" \/>/u)
-  assert.match(styles, /\.name/u)
+  assert.match(topBarAnchorRule, /width:\s*var\(--ui-icon-button-sm\)/u)
+  assert.match(topBarAnchorRule, /height:\s*var\(--ui-icon-button-sm\)/u)
+  assert.match(topBarAnchorRule, /min-width:\s*var\(--ui-icon-button-sm\)/u)
+  assert.match(topBarAnchorRule, /min-height:\s*var\(--ui-icon-button-sm\)/u)
+  assert.doesNotMatch(topBarAnchorRule, /height:\s*100%/u)
 })
 
 test('app delegates chat top bar business controls to the chat surface boundary', () => {
@@ -305,6 +309,16 @@ test('branch control keeps the persistent tree and moves timeline details into a
     /const showTimeline = historyCapabilities\.showTimeline && isPresent\(detailBranchId\)/u
   )
   assert.match(source, /LazyChatBranchControlPanel/u)
+  assert.match(source, /ClockCounterClockwiseIcon/u)
+  assert.doesNotMatch(source, /TreeStructureIcon/u)
+  assert.doesNotMatch(source, /const Icon = showBranchTree \?/u)
+  assert.match(panelSource, /ClockCounterClockwiseIcon/u)
+  assert.doesNotMatch(panelSource, /TreeStructureIcon/u)
+  assert.doesNotMatch(panelSource, /AnchorIcon/u)
+  assert.match(panelSource, /const historyTitle = viewModel\.historyTurnTitle \|\| fallbackHistoryTitle/u)
+  assert.match(panelSource, /title=\{historyTitle\}/u)
+  assert.match(viewModel, /resolveHistoryTurnUserTitle/u)
+  assert.match(viewModel, /historyTurnTitle/u)
   assert.match(panelSource, /StructureTreeView/u)
   assert.match(
     viewModel,
@@ -323,6 +337,10 @@ test('branch control keeps the persistent tree and moves timeline details into a
   assert.doesNotMatch(panelSource, /timelineFlyout[\s\S]*panelFooter/u)
   assert.match(styles, /\.timelineFlyout/u)
   assert.match(styles, /overflow:\s*visible/u)
+  assert.match(
+    styles,
+    /\.panelTitle\s*\{[\s\S]*overflow-hidden[\s\S]*text-ellipsis[\s\S]*whitespace-nowrap/u
+  )
   assert.match(styles, /\.panelShell\s*\{[\s\S]*border-radius:\s*inherit/u)
   assert.match(styles, /\.timelineFlyout\s*\{[\s\S]*border-radius:\s*inherit/u)
   assert.doesNotMatch(styles, /\.panelExpanded\[data-slot='popover-content'\]/u)

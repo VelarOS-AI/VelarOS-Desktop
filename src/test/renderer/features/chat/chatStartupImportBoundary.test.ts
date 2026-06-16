@@ -201,8 +201,19 @@ test('restored transcript tool activity disclosures lazy-render collapsed conten
 
   assert.match(disclosureSource, /children:\s*ReactNode\s*\|\s*\(\(\)\s*=>\s*ReactNode\)/u)
   assert.match(disclosureSource, /isFunction\(children\)/u)
+  assert.match(disclosureSource, /function preloadToolActivityRenderer/u)
+  assert.match(disclosureSource, /loadToolCallBlockModule/u)
+  assert.match(disclosureSource, /onPointerEnter=\{requestToolActivityContent\}/u)
+  assert.match(disclosureSource, /onPointerDown=\{requestToolActivityContent\}/u)
+  assert.match(disclosureSource, /onFocus=\{requestToolActivityContent\}/u)
+  assert.match(disclosureSource, /setContentLoadPending\(true\)/u)
+  assert.match(
+    disclosureSource,
+    /preloadToolActivityRenderer\(\)\s*\.then\(\(\)\s*=>\s*\{[\s\S]*setExpanded\(true\)/u
+  )
   assert.match(disclosureSource, /SpinnerGapIcon/u)
   assert.match(disclosureSource, /toolActivityLoadingIcon/u)
+  assert.doesNotMatch(disclosureSource, /onClick=\{\(\) => setExpanded\(\(value\) => !value\)\}/u)
   assert.doesNotMatch(disclosureSource, /from ['"]@components\/debug['"]/u)
   assert.match(
     disclosureSource,

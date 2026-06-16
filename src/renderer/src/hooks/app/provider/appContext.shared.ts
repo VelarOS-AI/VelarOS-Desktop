@@ -22,9 +22,11 @@ export interface RendererPreferencesContextValue {
   locale: AppLocale
   debugFeaturesEnabled: boolean
   showTranslationKeys: boolean
+  primaryColor: string
   setLocale: (locale: AppLocale) => Promise<void>
   setDebugFeaturesEnabled: (enabled: boolean) => Promise<void>
   setShowTranslationKeys: (enabled: boolean) => Promise<void>
+  setPrimaryColor: (color: string) => Promise<void>
 }
 
 export interface SystemConfigExecutionContextValue {

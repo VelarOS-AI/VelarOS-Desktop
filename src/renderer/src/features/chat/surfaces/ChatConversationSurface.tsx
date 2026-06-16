@@ -54,6 +54,8 @@ interface ChatConversationSurfaceProps {
   workspaceControl?: ComponentProps<typeof ChatLandingPane>['workspaceControl']
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
+  selectedWorkerThreadId?: LooseOptional<string>
+  onOpenWorkerThread?: ChatConversationPaneProps['onOpenWorkerThread']
   onOpenWorkspacePath?: (path: string) => unknown
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
   onCreateSessionBranch?: ChatConversationPaneProps['onCreateSessionBranch']
@@ -87,6 +89,8 @@ export function ChatConversationSurface({
   workspaceControl,
   onOpenBrowserLink,
   onOpenFileChange,
+  selectedWorkerThreadId = null,
+  onOpenWorkerThread,
   onOpenWorkspacePath,
   onReviewFileChanges,
   onCreateSessionBranch,
@@ -140,6 +144,8 @@ export function ChatConversationSurface({
       variant={variant}
       onOpenBrowserLink={onOpenBrowserLink}
       onOpenFileChange={onOpenFileChange}
+      selectedWorkerThreadId={selectedWorkerThreadId}
+      onOpenWorkerThread={onOpenWorkerThread}
       onOpenWorkspacePath={onOpenWorkspacePath}
       onReviewFileChanges={onReviewFileChanges}
       onCreateSessionBranch={onCreateSessionBranch}

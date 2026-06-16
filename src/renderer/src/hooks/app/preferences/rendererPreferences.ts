@@ -2,6 +2,7 @@ import { DefaultRendererPreferences } from '@velaros/core/constants/config'
 import type { AppLocale, RendererPreferences } from '@velaros/core/types'
 
 import { createLocalStorageJsonStore, type StorageLike } from '@utils/storage'
+import { normalizePrimaryColor } from '@utils/style/primaryColorTheme'
 
 export const RENDERER_PREFERENCES_STORAGE_KEY = 'renderer-preferences'
 export const RENDERER_PREFERENCES_CHANGED_EVENT = 'velaros:renderer-preferences-changed'
@@ -36,6 +37,7 @@ export function normalizeRendererPreferences(
       isBoolean(preferences?.showTranslationKeys)
         ? preferences.showTranslationKeys
         : DefaultRendererPreferences.showTranslationKeys,
+    primaryColor: normalizePrimaryColor(preferences?.primaryColor),
   }
 }
 

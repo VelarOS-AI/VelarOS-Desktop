@@ -138,6 +138,7 @@ function ChatPage({
     useState<Nullable<string>>(null)
   const [requestedSystemWorkspacePath, setRequestedSystemWorkspacePath] =
     useState<Nullable<string>>(null)
+  const [selectedWorkerThreadId, setSelectedWorkerThreadId] = useState<Nullable<string>>(null)
   const openWorkspacePathInStage = useMemoizedFn(async (path: string): Promise<boolean> => {
     const projectRoot = findWorkspaceRootForPath(path, workspace.projectRoots)
     if (!projectRoot) {
@@ -187,6 +188,8 @@ function ChatPage({
       variant={chatPaneVariant}
       onOpenBrowserLink={browserSurface.openBrowserLink}
       onOpenFileChange={workspaceStageActions.onOpenFileChange}
+      selectedWorkerThreadId={selectedWorkerThreadId}
+      onOpenWorkerThread={setSelectedWorkerThreadId}
       onOpenWorkspacePath={openWorkspacePathInStage}
       onReviewFileChanges={workspaceStageActions.onReviewFileChanges}
     />
@@ -203,8 +206,13 @@ function ChatPage({
         requestedWorkspacePath={activeRequestedWorkspacePath}
         requestedSystemWorkspacePath={requestedSystemWorkspacePath}
         sessionId={session.id}
+        selectedWorkerThreadId={selectedWorkerThreadId}
+        workerThreads={conversation.conversationState.workerThreads}
+        workspaceRoots={workspace.projectRoots}
         workspaceRootPath={workspace.activeProjectRootPath}
         onDebugOpenChange={debug.onOpenChange}
+        onOpenBrowserLink={browserSurface.openBrowserLink}
+        onSelectedWorkerThreadIdChange={setSelectedWorkerThreadId}
         onRequestedSystemWorkspacePathConsumed={clearRequestedSystemWorkspacePath}
         onRequestedWorkspacePathConsumed={clearRequestedWorkspacePath}
       >

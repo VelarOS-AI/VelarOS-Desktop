@@ -150,6 +150,12 @@ export interface UseSystemSettingsReturn {
     label: string
     hint: string
   }
+  primaryColor: {
+    label: string
+    hint: string
+    value: string
+    onChange: (value: string) => void
+  }
   advancedRuntime: {
     title: string
     autoMemoryEnabled: {
@@ -325,7 +331,13 @@ export function useGitSettings(): UseGitSettingsReturn {
 
 export function useSystemSettings(): UseSystemSettingsReturn {
   const { locale, setLocale, t, messageLatest } = useStableGlobalMessageTranslate()
-  const { debugFeaturesEnabled, showTranslationKeys, setShowTranslationKeys } =
+  const {
+    debugFeaturesEnabled,
+    primaryColor,
+    setPrimaryColor,
+    showTranslationKeys,
+    setShowTranslationKeys,
+  } =
     useRendererPreferences()
   const systemConfig = useSystemConfig()
   const { autoVerificationMode, setAutoVerificationMode } = systemConfig.execution
@@ -469,6 +481,14 @@ export function useSystemSettings(): UseSystemSettingsReturn {
       options: browserSearchEngineOptions,
       onChange: (searchEngine) => {
         void setBrowserConfig({ searchEngine })
+      },
+    },
+    primaryColor: {
+      label: t('settings.primaryColorLabel'),
+      hint: t('settings.primaryColorHint'),
+      value: primaryColor,
+      onChange: (color) => {
+        void setPrimaryColor(color)
       },
     },
     advancedRuntime: {

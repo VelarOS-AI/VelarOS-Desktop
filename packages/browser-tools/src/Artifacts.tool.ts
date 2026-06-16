@@ -19,6 +19,8 @@ import { BrowserArtifactReadCapability, BrowserArtifactWriteCapability } from '.
 import { createArtifactManager, requireActiveBrowserSite } from './Context'
 import { defineBrowserTool } from './Types'
 
+const BrowserReadDefaultMaxChars = 200_000
+
 /** 列出当前站点 browser 工作区文件。 */
 const browserListFiles = defineBrowserTool<{
   path?: string
@@ -107,10 +109,10 @@ const browserReadFile = defineBrowserTool<{
   isConcurrencySafe: () => true,
   execute: async ({ path, startLine, endLine, maxChars }, ctx) => {
     ctx.abortSignal.throwIfAborted()
-    // schema 强制 endLine/maxChars 至少有一个，避免无边界读取大文件。
+    const readMaxChars = endLine || maxChars ? maxChars : BrowserReadDefaultMaxChars
     requireActiveBrowserSite(ctx)
 
-    return ctx.browser.readFile(path, startLine, endLine, maxChars)
+    return ctx.browser.readFile(path, startLine, endLine, readMaxChars)
   },
 })
 

@@ -21,7 +21,8 @@
   --card-foreground: oklch(0.18 0 0);
   --popover: #ffffff;
   --popover-foreground: oklch(0.18 0 0);
-  --primary: oklch(0.17 0 0);
+  --primary: #111111;
+  --primary-rgb: 17, 17, 17;
   --primary-foreground: #ffffff;
   --secondary: rgba(17, 17, 17, 0.04);
   --secondary-foreground: oklch(0.24 0 0);
@@ -33,7 +34,7 @@
   --border: rgba(15, 15, 15, 0.09);
   --border-strong: rgba(15, 15, 15, 0.14);
   --input: rgba(15, 15, 15, 0.08);
-  --ring: rgba(var(--status-blue-rgb), 0.3);
+  --ring: rgba(var(--primary-rgb), 0.3);
 
   --ui-radius-overlay: 12px;
   --ui-radius-panel: 10px;
@@ -53,10 +54,10 @@
   --ui-transition-default: 200ms ease;
   --ui-transition-slow: 300ms ease;
 
-  --status-blue-rgb: 107, 114, 128;
-  --status-blue-contrast-rgb: 75, 85, 99;
-  --status-blue-strong-rgb: 55, 65, 81;
-  --status-blue-muted-rgb: 156, 163, 175;
+  --status-blue-rgb: var(--primary-rgb);
+  --status-blue-contrast-rgb: var(--primary-rgb);
+  --status-blue-strong-rgb: var(--primary-rgb);
+  --status-blue-muted-rgb: var(--primary-rgb);
   --status-blue: rgb(var(--status-blue-rgb));
   --status-blue-contrast: rgb(var(--status-blue-contrast-rgb));
   --status-blue-strong: rgb(var(--status-blue-strong-rgb));
@@ -65,14 +66,14 @@
   --status-blue-selection-bg: #e5e7eb;
   --status-blue-selection-inactive: #f0f1f3;
   --status-blue-soft: rgba(var(--status-blue-rgb), 0.11);
-  --control-checked-rgb: 37, 99, 235;
-  --control-checked: rgb(var(--control-checked-rgb));
-  --control-checked-border: #86a8ef;
-  --control-checked-surface: #edf4ff;
-  --control-switch-checked: #3b82f6;
-  --control-switch-checked-hover: #2563eb;
-  --memory-accent-rgb: 59, 130, 246;
-  --memory-accent-contrast-rgb: 29, 78, 216;
+  --control-checked-rgb: var(--primary-rgb);
+  --control-checked: var(--primary);
+  --control-checked-border: color-mix(in srgb, var(--primary) 34%, white);
+  --control-checked-surface: color-mix(in srgb, var(--primary) 10%, white);
+  --control-switch-checked: var(--primary);
+  --control-switch-checked-hover: color-mix(in srgb, var(--primary) 88%, black);
+  --memory-accent-rgb: var(--primary-rgb);
+  --memory-accent-contrast-rgb: var(--primary-rgb);
   --memory-accent: rgb(var(--memory-accent-rgb));
   --memory-accent-contrast: rgb(var(--memory-accent-contrast-rgb));
   --memory-accent-soft: rgba(var(--memory-accent-rgb), 0.2);
@@ -189,10 +190,10 @@
   --ui-metric-warn: var(--status-amber);
   --ui-metric-hot: #f97316;
   --ui-metric-muted: var(--foreground-tertiary);
-  --ui-metric-chunks: var(--status-violet);
-  --ui-metric-kind-user: var(--status-violet);
-  --ui-metric-kind-project: var(--status-teal);
-  --ui-metric-kind-task: var(--ui-metric-hot);
+  --ui-metric-chunks: var(--memory-accent);
+  --ui-metric-kind-user: var(--memory-accent);
+  --ui-metric-kind-project: var(--memory-accent);
+  --ui-metric-kind-task: var(--memory-accent);
 
   --surface-subtle: rgba(15, 15, 15, 0.055);
   --surface-settings-card: rgba(17, 17, 17, 0.028);

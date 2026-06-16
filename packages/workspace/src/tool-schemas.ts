@@ -1067,17 +1067,6 @@ function defineReadInputSchema(description: string) {
         message: 'range.startLine 不能大于 range.endLine',
       })
     }
-    const hasBound =
-      isNumber(endLine) ||
-      isNumber(value.maxBytes) ||
-      isNumber(value.maxChars)
-    if (!hasBound && !value.allowUnbounded) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['allowUnbounded'],
-        message: '无界读取必须显式传 allowUnbounded:true',
-      })
-    }
     for (const path of Object.keys(value.baseRevisions ?? {})) {
       if (!value.paths.includes(path)) {
         ctx.addIssue({

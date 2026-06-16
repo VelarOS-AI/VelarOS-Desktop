@@ -7,6 +7,7 @@ import type {
 } from '@hooks/app/provider/appContext.shared'
 import { useSystemConfigActions } from '@hooks/app/provider/useSystemConfigActions'
 import { useSystemConfigState } from '@hooks/app/provider/useSystemConfigState'
+import { usePrimaryColorTheme } from '@hooks/style/usePrimaryColorTheme'
 
 import {
   RendererPreferencesContext,
@@ -18,6 +19,7 @@ import {
 function AppConfigProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const { rendererPreferences, updateRendererPreferences } = useRendererPreferencesState()
   const { runtimeConfig, persistConfig } = useSystemConfigState()
+  usePrimaryColorTheme(rendererPreferences.primaryColor)
   const setLocale = useCallback(
     async (locale: RendererPreferencesContextValue['locale']): Promise<void> => {
       await updateRendererPreferences((current) => ({
@@ -45,6 +47,15 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
     },
     [updateRendererPreferences]
   )
+  const setPrimaryColor = useCallback(
+    async (color: string): Promise<void> => {
+      await updateRendererPreferences((current) => ({
+        ...current,
+        primaryColor: color,
+      }))
+    },
+    [updateRendererPreferences]
+  )
   const systemConfigActions = useSystemConfigActions({
     runtimeConfig,
     persistConfig,
@@ -54,9 +65,11 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
     locale: rendererPreferences.locale,
     debugFeaturesEnabled: rendererPreferences.debugFeaturesEnabled,
     showTranslationKeys: rendererPreferences.showTranslationKeys,
+    primaryColor: rendererPreferences.primaryColor,
     setLocale,
     setDebugFeaturesEnabled,
     setShowTranslationKeys,
+    setPrimaryColor,
   }
   const systemConfigValue: SystemConfigContextValue = {
     execution: {

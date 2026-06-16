@@ -72,7 +72,7 @@ export function MemoryGraphStyles() {
   box-shadow:0 10px 32px rgba(0,0,0,.46);
 }
 .mg-chat-send-button{
-  background-image:linear-gradient(color-mix(in srgb,var(--semantic-surface-l1) 92%,transparent),color-mix(in srgb,var(--semantic-surface-l1) 92%,transparent)),linear-gradient(135deg,#B7F0CD,#FFB3BF,#FF88BA,#9EE3FF,#89B8FF);
+  background-image:linear-gradient(color-mix(in srgb,var(--semantic-surface-l1) 92%,transparent),color-mix(in srgb,var(--semantic-surface-l1) 92%,transparent)),linear-gradient(135deg,var(--memory-page-violet,#7c3aed),var(--memory-page-rose,#be3455),var(--memory-page-amber,#b7791f),var(--memory-page-stone,#57534e));
   background-origin:border-box;
   background-clip:padding-box,border-box;
   border:1.5px solid transparent;
@@ -111,8 +111,8 @@ export function MemoryGraphStyles() {
 }
 .mg-search-field:focus-within{
   background:var(--mg-search-field-active,rgba(255,255,255,.82));
-  border-color:rgba(63,156,139,.45);
-  box-shadow:0 0 0 3px rgba(63,156,139,.12);
+  border-color:var(--memory-page-accent-border,color-mix(in srgb,var(--memory-page-rose,#be3455) 45%,transparent));
+  box-shadow:0 0 0 3px var(--memory-page-accent-ring,color-mix(in srgb,var(--memory-page-rose,#be3455) 22%,transparent));
 }
 [data-theme="dark"] .mg-search-field{
   --mg-search-field:rgba(255,255,255,.055);
@@ -120,11 +120,11 @@ export function MemoryGraphStyles() {
   border-color:rgba(255,255,255,.11);
 }
 .mg-cue-dot{width:7px;height:7px;border-radius:50%;background:var(--content-tertiary,#b3b3af);transition:.3s}
-.mg-cue-dot.live{background:#3F9C8B;box-shadow:0 0 0 4px rgba(63,156,139,.22)}
+.mg-cue-dot.live{background:var(--memory-page-rose,#be3455);box-shadow:0 0 0 4px var(--memory-page-accent-ring,color-mix(in srgb,var(--memory-page-rose,#be3455) 22%,transparent))}
 .mg-chip{background:rgba(255,255,255,.3);border:1px solid rgba(0,0,0,.055);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);cursor:pointer}
 [data-theme="dark"] .mg-chip{background:rgba(32,32,31,.38);border-color:rgba(255,255,255,.065)}
 .mg-range{-webkit-appearance:none;appearance:none;height:3px;border-radius:3px;background:var(--border-primary,rgba(0,0,0,.12));outline:none}
-.mg-range::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:#3F9C8B;cursor:pointer}
+.mg-range::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--memory-page-rose,#be3455);cursor:pointer}
 
 .mg-detail{transition:opacity .3s,transform .3s}
 

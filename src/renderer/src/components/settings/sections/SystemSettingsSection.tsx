@@ -57,6 +57,16 @@ export function SystemSettingsSection(): ReactElement {
           />
         </SettingsRow>
 
+        <SettingsRow title={settings.primaryColor.label} description={settings.primaryColor.hint}>
+          <Input
+            aria-label={settings.primaryColor.label}
+            size="sm"
+            type="color"
+            value={settings.primaryColor.value}
+            onChange={(event) => settings.primaryColor.onChange(event.target.value)}
+          />
+        </SettingsRow>
+
         <DefaultEditorSelectRow
           title={defaultEditor.label}
           description={defaultEditor.hint}

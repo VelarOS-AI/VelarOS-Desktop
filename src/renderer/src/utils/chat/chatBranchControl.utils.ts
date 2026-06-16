@@ -14,6 +14,27 @@ export interface HistoryControlCapabilities {
   restoreWorkspaceFiles: boolean
 }
 
+export interface HistoryTurnTitleTextBlockLike {
+  type: string
+  text?: string
+}
+
+export interface HistoryTurnTitleMessageLike {
+  role: string
+  blocks?: readonly HistoryTurnTitleTextBlockLike[]
+  attachments?: ReadonlyArray<{ name?: string }>
+}
+
+export interface HistoryTurnTitleCheckpointLike {
+  id: string
+  messageCount: number
+}
+
+export interface HistoryTurnTitleTimelineLike {
+  checkpoints: readonly HistoryTurnTitleCheckpointLike[]
+  activeCheckpointId: Nullable<string>
+}
+
 export function canMutateSessionBranches(
   session: Pick<HistoryControlSessionLike, 'space'>
 ): boolean {
@@ -24,8 +45,7 @@ export function resolveHistoryControlCapabilities(
   session: HistoryControlSessionLike
 ): HistoryControlCapabilities {
   const hasCheckpoints = !session.checkpoints.checkpoints.isEmpty
-  const branchingSupported = isPresent(session.workspaceSourceRoot)
-  const hasBranches = branchingSupported && !session.branches.isEmpty
+  const hasBranches = !session.branches.isEmpty
   const showBranchTree = hasBranches
 
   return {
@@ -60,6 +80,50 @@ export function resolveHistoryCheckpointTravelOptions(
     default:
       return { restoreFiles: false }
   }
+}
+
+function normalizeHistoryTurnTitleText(text: LooseOptional<string>): string {
+  return (text ?? '').replace(/\s+/g, ' ').trim()
+}
+
+function getHistoryUserMessageTitle(message: LooseOptional<HistoryTurnTitleMessageLike>): string {
+  if (message?.role !== 'user') return ''
+
+  const text = normalizeHistoryTurnTitleText(
+    (message.blocks ?? [])
+      .filter((block) => block.type === 'text')
+      .map((block) => block.text ?? '')
+      .join(' ')
+  )
+  if (!text.isBlank) return text
+
+  return normalizeHistoryTurnTitleText(
+    (message.attachments ?? [])
+      .map((attachment) => attachment.name ?? '')
+      .find((name) => !normalizeHistoryTurnTitleText(name).isBlank)
+  )
+}
+
+export function resolveHistoryTurnUserTitle(input: {
+  messages: readonly HistoryTurnTitleMessageLike[]
+  timeline: HistoryTurnTitleTimelineLike
+}): string {
+  if (isPresent(input.timeline.activeCheckpointId)) {
+    const checkpoint = input.timeline.checkpoints.find(
+      (item) => item.id === input.timeline.activeCheckpointId
+    )
+    if (checkpoint) {
+      const checkpointTitle = getHistoryUserMessageTitle(input.messages[checkpoint.messageCount])
+      if (!checkpointTitle.isBlank) return checkpointTitle
+    }
+  }
+
+  for (let index = input.messages.length - 1; index >= 0; index -= 1) {
+    const title = getHistoryUserMessageTitle(input.messages[index])
+    if (!title.isBlank) return title
+  }
+
+  return ''
 }
 
 export interface HistoryMessageRewindContext {

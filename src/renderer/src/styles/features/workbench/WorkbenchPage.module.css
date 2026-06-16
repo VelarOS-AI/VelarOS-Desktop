@@ -175,7 +175,7 @@
   --workbench-editor-selection: rgba(var(--status-blue-rgb), 0.28);
   --workbench-editor-occurrence-match: rgba(56, 139, 253, 0.14);
   --workbench-editor-occurrence-match-active: rgba(56, 139, 253, 0.28);
-  --workbench-editor-caret: var(--primary);
+  --workbench-editor-caret: #111111;
   --workbench-editor-tooltip-bg: #ffffff;
   --workbench-editor-hover-keyword: #0033b3;
   --workbench-editor-hover-type: #007070;
@@ -3358,7 +3358,7 @@ button.statusBarItem:hover {
   --workbench-editor-selection: rgba(var(--status-blue-rgb), 0.28);
   --workbench-editor-occurrence-match: rgba(56, 139, 253, 0.14);
   --workbench-editor-occurrence-match-active: rgba(56, 139, 253, 0.28);
-  --workbench-editor-caret: var(--primary);
+  --workbench-editor-caret: #111111;
   --workbench-editor-tooltip-bg: #ffffff;
   --workbench-editor-hover-keyword: #0033b3;
   --workbench-editor-hover-type: #007070;

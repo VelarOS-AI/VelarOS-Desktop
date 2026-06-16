@@ -1,12 +1,10 @@
-import { type ReactElement, useCallback, useEffect, useState } from 'react'
-import { CaretRightIcon, StopIcon, XIcon } from '@phosphor-icons/react'
+import { type ReactElement, useCallback, useState } from 'react'
+import { CaretRightIcon, StopIcon } from '@phosphor-icons/react'
 
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
-import type { WorkspaceRootEntry } from '@velaros/core/types'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 
-import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import type { ChatWorkerThread } from '@hooks/chat'
 import { formatWorkerThreadDisplayName } from '@utils/chat/workerThreadDisplay.utils'
 import { StyleUtils } from '@utils/style/style.utils'
@@ -23,23 +21,17 @@ import {
   resolveWorkerThreadLayoutKind,
   resolveWorkerThreadSummaryTone,
 } from './workerThreadPresentation.pure'
-import { WorkerThreadThreadBody } from './WorkerThreadThreadBody'
 
 import styles from '@/styles/components/chat/ChatWindow.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 
-type WorkerThreadDetailStatus = 'loading' | 'loaded' | 'failed'
-
 export interface WorkerThreadPanelProps {
   threads: ChatWorkerThread[]
   sessionId: string
   variant?: 'default' | 'side'
-  activeWorkspaceRoot?: LooseOptional<string>
-  workspaceRoots?: WorkspaceRootEntry[]
-  onOpenBrowserLink?: (url: string) => void | Promise<void>
-  onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
-  onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
+  selectedThreadId?: LooseOptional<string>
+  onOpenThread?: (threadId: string) => void
 }
 
 function WorkerThreadStopButton({
@@ -91,141 +83,14 @@ function WorkerThreadStopButton({
   )
 }
 
-function normalizeLoadedWorkerThread(value: unknown): Nullable<ChatWorkerThread> {
-  if (!value || typeof value !== 'object') return null
-
-  const candidate = value as Partial<ChatWorkerThread>
-  if (!candidate.threadId || !candidate.title) return null
-
-  return {
-    ...candidate,
-    threadId: candidate.threadId,
-    title: candidate.title,
-    taskId: candidate.taskId ?? null,
-    nodeId: candidate.nodeId ?? null,
-    agentName: candidate.agentName ?? null,
-    roleId: candidate.roleId ?? null,
-    phase: candidate.phase ?? null,
-    status: candidate.status ?? null,
-    workspaceTarget: candidate.workspaceTarget ?? null,
-    dag: candidate.dag ?? null,
-    subagentType: candidate.subagentType ?? null,
-    mode: candidate.mode ?? null,
-    model: candidate.model ?? null,
-    startedAt: typeof candidate.startedAt === 'number' ? candidate.startedAt : 0,
-    updatedAt: typeof candidate.updatedAt === 'number' ? candidate.updatedAt : 0,
-    output: candidate.output ?? null,
-    summary: candidate.summary ?? null,
-    error: candidate.error ?? null,
-    messages: Array.isArray(candidate.messages) ? candidate.messages : [],
-  }
-}
-
 export function WorkerThreadPanel({
   threads,
   sessionId,
   variant,
-  activeWorkspaceRoot,
-  workspaceRoots,
-  onOpenBrowserLink,
-  onOpenFileChange,
-  onReviewFileChanges,
+  selectedThreadId = null,
+  onOpenThread,
 }: WorkerThreadPanelProps): Nullable<ReactElement> {
   const { t } = useI18n()
-  const [selectedThreadId, setSelectedThreadId] = useState<Nullable<string>>(null)
-  const [threadDetailsById, setThreadDetailsById] = useState<Record<string, ChatWorkerThread>>({})
-  const [threadDetailStatusById, setThreadDetailStatusById] = useState<
-    Record<string, WorkerThreadDetailStatus>
-  >({})
-
-  const selectedThread = selectedThreadId
-    ? (threads.find((thread) => thread.threadId === selectedThreadId) ?? null)
-    : null
-  const selectedThreadDetail = selectedThreadId ? (threadDetailsById[selectedThreadId] ?? null) : null
-  const selectedThreadForDetail = selectedThreadDetail ?? selectedThread
-  const selectedThreadDetailStatus = selectedThreadId
-    ? (threadDetailStatusById[selectedThreadId] ?? null)
-    : null
-  const selectedThreadIndex = selectedThreadForDetail
-    ? Math.max(threads.findIndex((thread) => thread.threadId === selectedThreadForDetail.threadId), 0)
-    : 0
-  const selectedThreadDisplayName = selectedThreadForDetail
-    ? formatWorkerThreadDisplayName(selectedThreadForDetail, selectedThreadIndex, t)
-    : ''
-  const selectedThreadStatusLabel = selectedThreadForDetail
-    ? getWorkerThreadStatusLabel(selectedThreadForDetail, t)
-    : ''
-  const selectedThreadMetaLabel = selectedThreadForDetail
-    ? [
-        selectedThreadForDetail.title,
-        formatWorkerThreadKindMeta(selectedThreadForDetail),
-        formatWorkerThreadTarget(selectedThreadForDetail),
-      ]
-        .filter((value): value is string => !!value)
-        .join(' · ')
-    : ''
-  const selectedThreadActivityLabel = selectedThread
-    ? selectedThreadMetaLabel
-      ? t('chat.workerThreadActivityLabelWithMeta', {
-          name: selectedThreadDisplayName,
-          status: selectedThreadStatusLabel,
-          meta: selectedThreadMetaLabel,
-        })
-      : t('chat.workerThreadActivityLabel', {
-          name: selectedThreadDisplayName,
-          status: selectedThreadStatusLabel,
-        })
-    : ''
-
-  useEffect(() => {
-    if (
-      !selectedThread ||
-      !selectedThread.messages.isEmpty ||
-      selectedThreadDetailStatus
-    ) return
-
-    let cancelled = false
-    const threadId = selectedThread.threadId
-    setThreadDetailStatusById((current) => ({
-      ...current,
-      [threadId]: 'loading',
-    }))
-
-    void (async (): Promise<void> => {
-      try {
-        const response = Result.unwrap(
-          await rendererIpc.chat.loadWorkerThreadDetail({
-            sessionId,
-            threadId,
-          })
-        )
-        const loadedThread = normalizeLoadedWorkerThread(response.workerThread)
-        if (!cancelled && loadedThread) {
-          setThreadDetailsById((current) => ({
-            ...current,
-            [threadId]: loadedThread,
-          }))
-        }
-        if (!cancelled) {
-          setThreadDetailStatusById((current) => ({
-            ...current,
-            [threadId]: 'loaded',
-          }))
-        }
-      } catch {
-        if (!cancelled) {
-          setThreadDetailStatusById((current) => ({
-            ...current,
-            [threadId]: 'failed',
-          }))
-        }
-      }
-    })()
-
-    return () => {
-      cancelled = true
-    }
-  }, [selectedThread, selectedThreadDetailStatus, sessionId])
 
   if (threads.length === 0) return null
 
@@ -302,7 +167,7 @@ export function WorkerThreadPanel({
                   className={styles.workerThreadSummaryCardButton}
                   aria-label={activityLabel}
                   title={activityLabel}
-                  onClick={() => setSelectedThreadId(thread.threadId)}
+                  onClick={() => onOpenThread?.(thread.threadId)}
                 >
                   <div className={styles.workerThreadSummaryHeader}>
                     <div className={styles.workerThreadTitleGroup}>
@@ -339,68 +204,6 @@ export function WorkerThreadPanel({
           })}
         </div>
       </div>
-      {selectedThreadForDetail ? (
-        <div className={styles.workerThreadDetailOverlay}>
-          <button
-            type="button"
-            className={styles.workerThreadDetailBackdrop}
-            aria-label={t('common.close')}
-            onClick={() => setSelectedThreadId(null)}
-          />
-          <aside
-            className={styles.workerThreadDetailPanel}
-            aria-label={selectedThreadActivityLabel}
-          >
-            <header className={styles.workerThreadDetailHeader}>
-              <div className={styles.workerThreadDetailTitleGroup}>
-                <div className={styles.workerThreadDetailTitle}>{selectedThreadDisplayName}</div>
-                {selectedThreadMetaLabel ? (
-                  <div className={styles.workerThreadDetailMeta}>{selectedThreadMetaLabel}</div>
-                ) : null}
-              </div>
-              <div className={styles.workerThreadDetailActions}>
-                <span
-                  className={cx(
-                    'workerThreadStatus',
-                    selectedThreadForDetail.status === 'completed' && 'workerThreadStatusCompleted',
-                    (selectedThreadForDetail.status === 'failed' || selectedThreadForDetail.status === 'aborted') &&
-                      'workerThreadStatusFailed'
-                  )}
-                >
-                  {selectedThreadStatusLabel}
-                </span>
-                <IconButton
-                  className={styles.workerThreadDetailCloseButton}
-                  size="icon-sm"
-                  label={t('common.close')}
-                  title={t('common.close')}
-                  onClick={() => setSelectedThreadId(null)}
-                >
-                  <XIcon size={14} />
-                </IconButton>
-              </div>
-            </header>
-            <div className={styles.workerThreadDetailBody}>
-              {selectedThreadDetailStatus === 'loading' ? (
-                <div className={styles.workerThreadDetailLoading}>
-                  {t('chat.workerThreadLoadingDetail')}
-                </div>
-              ) : null}
-              <WorkerThreadThreadBody
-                sessionId={sessionId}
-                thread={selectedThreadForDetail}
-                shouldScrollThreadBody
-                activeWorkspaceRoot={activeWorkspaceRoot}
-                workspaceRoots={workspaceRoots}
-                onOpenBrowserLink={onOpenBrowserLink}
-                onOpenFileChange={onOpenFileChange}
-                onReviewFileChanges={onReviewFileChanges}
-                t={t}
-              />
-            </div>
-          </aside>
-        </div>
-      ) : null}
     </section>
   )
 }

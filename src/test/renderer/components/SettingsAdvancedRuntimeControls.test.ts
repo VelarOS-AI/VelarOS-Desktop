@@ -140,6 +140,42 @@ test('settings page exposes browser search engine select with google and bing ic
   assert.match(enMessages, /browserSearchEngineBingLabel: 'Bing'/u)
 })
 
+test('settings page exposes system primary color without touching editor color settings', () => {
+  const types = readRepoFile('packages/core/src/types/system.ts')
+  const defaults = readRepoFile('packages/core/src/constants/config.ts')
+  const context = readRepoFile('src/renderer/src/hooks/app/provider/appContext.shared.ts')
+  const provider = readRepoFile('src/renderer/src/hooks/app/provider/AppConfigProvider.tsx')
+  const componentLibraryProvider = readRepoFile(
+    'src/renderer/src/features/componentLibrary/providers/ComponentLibraryPreferencesProvider.tsx'
+  )
+  const systemSection = readRepoFile(
+    'src/renderer/src/components/settings/sections/SystemSettingsSection.tsx'
+  )
+  const settingsHook = readRepoFile('src/renderer/src/hooks/settings/useSystemSettings.ts')
+  const workbenchStyles = readRepoFile(
+    'src/renderer/src/styles/features/workbench/WorkbenchPage.module.css'
+  )
+  const zhMessages = readRepoFile('src/renderer/src/i18n/messages/zh-CN.ts')
+  const enMessages = readRepoFile('src/renderer/src/i18n/messages/en-US.ts')
+
+  assert.match(types, /primaryColor:\s*string/u)
+  assert.match(defaults, /primaryColor:\s*'#111111'/u)
+  assert.match(context, /primaryColor:\s*string/u)
+  assert.match(context, /setPrimaryColor:\s*\(color:\s*string\) => Promise<void>/u)
+  assert.match(provider, /usePrimaryColorTheme\(rendererPreferences\.primaryColor\)/u)
+  assert.match(provider, /setPrimaryColor/u)
+  assert.match(componentLibraryProvider, /usePrimaryColorTheme\(rendererPreferences\.primaryColor\)/u)
+  assert.match(systemSection, /settings\.primaryColor/u)
+  assert.match(systemSection, /type="color"/u)
+  assert.match(settingsHook, /primaryColor:/u)
+  assert.match(settingsHook, /setPrimaryColor/u)
+  assert.match(zhMessages, /primaryColorLabel: '主色'/u)
+  assert.match(zhMessages, /primaryColorHint: '用于系统界面强调色/u)
+  assert.match(enMessages, /primaryColorLabel: 'Primary color'/u)
+  assert.match(enMessages, /primaryColorHint: 'Used for system UI accents/u)
+  assert.match(workbenchStyles, /--workbench-editor-caret:\s*#111111;/u)
+})
+
 test('settings page groups git config and exposes access token plus ssh private key path', () => {
   const types = readRepoFile('packages/core/src/types/system.ts')
   const defaults = readRepoFile('packages/core/src/constants/config.ts')

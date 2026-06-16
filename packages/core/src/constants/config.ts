@@ -54,6 +54,7 @@ export const DefaultRendererPreferences: RendererPreferences = {
   locale: 'zh-CN',
   debugFeaturesEnabled: false,
   showTranslationKeys: false,
+  primaryColor: '#111111',
 }
 
 export interface AppConfigMap {

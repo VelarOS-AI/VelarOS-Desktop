@@ -49,8 +49,8 @@
 }
 
 .promptToneViolet {
-  color: var(--status-violet);
-  background: color-mix(in srgb, var(--status-violet) 12%, transparent);
+  color: var(--status-blue);
+  background: var(--status-blue-soft);
 }
 
 .promptToneRed {

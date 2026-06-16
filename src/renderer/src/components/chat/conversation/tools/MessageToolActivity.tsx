@@ -6,6 +6,7 @@ import {
   Suspense,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react'
 import { CaretRightIcon, SpinnerGapIcon } from '@phosphor-icons/react'
@@ -18,6 +19,7 @@ import {
   getMergedCommandCopyValue,
   getMergedToolDetails,
 } from '@components/chat/conversation/models/messageBubbleToolModel'
+import type { ToolCallBlock } from '@components/debug/toolRenders/ToolCallBlock'
 import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
 import { StyleUtils } from '@utils/style/style.utils'
 import { inferToolLeadingKind } from '@utils/tool/inferToolLeadingKind'
@@ -39,8 +41,37 @@ const cx = StyleUtils.bindCx(styles)
 const MERGED_TOOL_DETAIL_PREVIEW_LIMIT = 3
 const EmptyToolActivityBlocks: ToolCallBlockType[] = []
 
+type ToolCallBlockModule = {
+  ToolCallBlock: typeof ToolCallBlock
+}
+
+let toolCallBlockModulePromise: Nullable<Promise<ToolCallBlockModule>> = null
+let toolCallBlockModuleLoaded = false
+
+function loadToolCallBlockModule(): Promise<ToolCallBlockModule> {
+  toolCallBlockModulePromise ??= import('@components/debug/toolRenders/ToolCallBlock')
+    .then((module) => {
+      toolCallBlockModuleLoaded = true
+      return module
+    })
+    .catch((error: unknown) => {
+      toolCallBlockModulePromise = null
+      throw error
+    })
+
+  return toolCallBlockModulePromise
+}
+
+function preloadToolActivityRenderer(): Promise<void> {
+  return loadToolCallBlockModule().then(() => undefined)
+}
+
+function isToolActivityRendererLoaded(): boolean {
+  return toolCallBlockModuleLoaded
+}
+
 const LazyToolCallBlock = lazy(async () =>
-  import('@components/debug/toolRenders/ToolCallBlock').then((module) => ({
+  loadToolCallBlockModule().then((module) => ({
     default: module.ToolCallBlock,
   }))
 )
@@ -69,11 +100,13 @@ export function ToolActivityDisclosure({
   const { t, locale } = useI18n()
   const [expanded, setExpanded] = useState(defaultExpanded)
   const [contentRequested, setContentRequested] = useState(defaultExpanded)
+  const [contentLoadPending, setContentLoadPending] = useState(false)
+  const mountedRef = useRef(true)
   const { mounted: isMounted, visible: isVisible } = useDisclosurePresence(expanded)
   const activityBlocks = blocks ?? EmptyToolActivityBlocks
   const hasRunningTool = isRunning ?? activityBlocks.some((block) => block.isRunning)
   const contentIsLazy = isLazyToolActivityChildren(children)
-  const shouldShowContentSpinner = expanded && contentIsLazy && !contentRequested
+  const shouldShowContentSpinner = contentLoadPending
   const summary = useMemo(
     () =>
       activityBlocks.length > 0 ? getToolActivityGroupSummary(activityBlocks, locale) : undefined,
@@ -82,10 +115,56 @@ export function ToolActivityDisclosure({
   const displayLabel = label || summary || t('chat.toolCalls')
 
   useEffect(() => {
-    if (!expanded || contentRequested || !contentIsLazy) return
+    mountedRef.current = true
+
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+
+  const requestToolActivityContent = (): void => {
+    if (!contentIsLazy || contentRequested) return
 
     setContentRequested(true)
-  }, [contentIsLazy, contentRequested, expanded])
+    void preloadToolActivityRenderer()
+  }
+
+  const handleToggleClick = (): void => {
+    if (expanded) {
+      setExpanded(false)
+      return
+    }
+
+    if (!contentIsLazy) {
+      setExpanded(true)
+      return
+    }
+
+    setContentRequested(true)
+
+    if (isToolActivityRendererLoaded()) {
+      setExpanded(true)
+      return
+    }
+
+    setContentLoadPending(true)
+    preloadToolActivityRenderer()
+      .then(() => {
+        if (!mountedRef.current) return
+
+        setExpanded(true)
+      })
+      .catch(() => {
+        if (!mountedRef.current) return
+
+        setExpanded(true)
+      })
+      .finally(() => {
+        if (!mountedRef.current) return
+
+        setContentLoadPending(false)
+      })
+  }
 
   return (
     <div className={styles.toolActivityDisclosure}>
@@ -94,7 +173,10 @@ export function ToolActivityDisclosure({
         className={cx('toolActivityToggle', hasRunningTool && 'toolActivityToggleRunning')}
         aria-expanded={expanded}
         title={displayLabel}
-        onClick={() => setExpanded((value) => !value)}
+        onPointerEnter={requestToolActivityContent}
+        onPointerDown={requestToolActivityContent}
+        onFocus={requestToolActivityContent}
+        onClick={handleToggleClick}
       >
         {hasRunningTool && <span className={styles.runningStatusDot} aria-hidden="true" />}
         {shouldShowContentSpinner && (

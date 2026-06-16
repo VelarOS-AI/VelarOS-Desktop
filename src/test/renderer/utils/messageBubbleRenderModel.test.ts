@@ -366,26 +366,41 @@ test('processed activity boundary only exists when the last visible segment is s
   assert.equal(getProcessedActivitySummaryBoundaryIndex(waitingForActionSegments), -1)
 })
 
-test('processed activity boundary signal is stable across streaming and waiting states', () => {
+test('processed activity boundary only uses the final summary turn signal', () => {
   assert.equal(shouldUseProcessedActivitySummaryBoundary({ isStreaming: true }), false)
+  assert.equal(shouldUseProcessedActivitySummaryBoundary({ isStreaming: false }), false)
   assert.equal(
     shouldUseProcessedActivitySummaryBoundary({
       isStreaming: false,
-      runMarker: { status: 'awaiting-confirmation' },
+      runMarker: { status: 'awaiting-confirmation', turnKind: null },
     }),
     false
   )
   assert.equal(
     shouldUseProcessedActivitySummaryBoundary({
       isStreaming: false,
-      runMarker: { status: 'awaiting-input' },
+      runMarker: { status: 'awaiting-input', turnKind: null },
     }),
     false
   )
   assert.equal(
     shouldUseProcessedActivitySummaryBoundary({
       isStreaming: false,
-      runMarker: { status: 'completed' },
+      runMarker: { status: 'completed', turnKind: null },
+    }),
+    false
+  )
+  assert.equal(
+    shouldUseProcessedActivitySummaryBoundary({
+      isStreaming: false,
+      runMarker: { status: 'completed', turnKind: 'turn' },
+    }),
+    false
+  )
+  assert.equal(
+    shouldUseProcessedActivitySummaryBoundary({
+      isStreaming: false,
+      runMarker: { status: 'completed', turnKind: 'totalTurns' },
     }),
     true
   )
