@@ -18,7 +18,7 @@ const computerScreenshot = defineComputerTool<{
   forbidden: ['网页内容用 browser 工具，不要用桌面截图替代。'],
   usage: ['无需参数；可传 targetWidth/targetHeight 缩小。'],
   examples: [{}],
-  notes: ['返回 base64 JPEG 与屏幕几何。'],
+  notes: ['返回屏幕几何，并把截图作为图片直接呈现给模型（base64 不进文本，避免上下文膨胀）。'],
   schema: z.object({
     targetWidth: z
       .number()
@@ -41,7 +41,16 @@ const computerScreenshot = defineComputerTool<{
   execute: async ({ targetWidth, targetHeight }, ctx) => {
     ctx.abortSignal.throwIfAborted()
     await requireComputerAvailable(ctx)
-    return ctx.computer.screenshot({ targetWidth, targetHeight })
+    const { base64, format, ...geometry } = await ctx.computer.screenshot({
+      targetWidth,
+      targetHeight,
+    })
+    // base64 不放进文本结果；executor 的 liftGenericModelImage 会把 modelImage 提升成模型可见图片。
+    return {
+      ...geometry,
+      format,
+      modelImage: { data: base64, mediaType: `image/${format}` as const },
+    }
   },
 })
 

@@ -122,6 +122,18 @@ test('computer_screenshot runs without confirmation (read tier)', async () => {
   assert.deepEqual(confirmations, [])
 })
 
+test('computer_screenshot returns a liftable modelImage and keeps base64 out of the text result', async () => {
+  const { ctx } = createHarness()
+  const result = (await computerTools.computer_screenshot.execute({}, ctx)) as Record<
+    string,
+    unknown
+  >
+  // 图片走 modelImage（executor 会提升为模型可见图片），文本结果只保留几何元数据
+  assert.deepEqual(result.modelImage, { data: 'AAAA', mediaType: 'image/jpeg' })
+  assert.equal(result.base64, undefined)
+  assert.equal(result.width, 1440)
+})
+
 test('computer_screenshot is concurrency-safe and control tools are not', () => {
   assert.equal(computerTools.computer_screenshot.isConcurrencySafe?.({}), true)
   assert.equal(computerTools.computer_click.isConcurrencySafe?.({ x: 1, y: 1 }), false)

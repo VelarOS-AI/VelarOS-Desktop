@@ -63,6 +63,7 @@ export {
   TimedToolCallToolName,
   ToolExecutor,
 } from './Executor'
+export { liftGenericModelImage } from './modelImageLift'
 export {
   defaultRuntimePromptFeaturePolicy,
   type RuntimePromptFeaturePolicy,

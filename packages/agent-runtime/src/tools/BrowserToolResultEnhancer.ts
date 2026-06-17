@@ -64,7 +64,11 @@ const BrowserScreenFollowupTools = new Set([
 interface ToolResultModelImage {
   data: string
   mediaType: 'image/png' | 'image/jpeg'
-  artifact: BrowserScreenshotArtifact
+  /**
+   * 浏览器截图工件，仅 browser 工具会附带，用于 UI 侧呈现。模型/历史链路只消费
+   * data + mediaType；其它工具（如 Computer Use 桌面截图）走通用 modelImage 提升时不带 artifact。
+   */
+  artifact?: BrowserScreenshotArtifact
 }
 
 interface BrowserLoginGateMetadata {

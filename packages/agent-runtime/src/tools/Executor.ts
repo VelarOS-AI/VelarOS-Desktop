@@ -26,6 +26,7 @@ import type {
   ToolFailureResult,
 } from './ExecutionPolicy'
 import { ToolExecutionPolicy } from './ExecutionPolicy'
+import { liftGenericModelImage } from './modelImageLift'
 import { resolveToolResultMeta } from './result-effects'
 
 const log = logRuntime.tag('ToolExecutor')
@@ -431,7 +432,9 @@ export class ToolExecutor {
     toolName: string
   ): Promise<ToolResult> {
     const output = await this.executionPolicy.executePrepared(prepared, args, toolName)
-    return this.browserToolResultEnhancer.enhance(tool, output)
+    const enhanced = await this.browserToolResultEnhancer.enhance(tool, output)
+    // 通用模型图片提升：非 browser 工具（如 Computer Use 桌面截图）通过返回 modelImage 让模型看到图。
+    return liftGenericModelImage(enhanced, output)
   }
 
   private finalizeResult(tool: PendingTool, result: ToolResult): ToolResult {
