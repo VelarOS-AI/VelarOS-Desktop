@@ -5,6 +5,7 @@ import { logRuntime } from '@velaros/core/logger'
 import type {
   AppLocale,
   ChatRuntimeEvent,
+  ContextAttentionRouterMode,
   ModelRequestOptions,
   StreamAssistantRawPayload,
 } from '@velaros/core/types'
@@ -127,6 +128,10 @@ export interface ExecuteStreamTurnArgs<
   contextWindow?: LooseOptional<number>
   /** loop 侧已经带上输出预留、安全余量和校准系数的估算配置。 */
   contextUsageOptions?: EstimateContextUsageOptions
+  /** 实验性 ContextOS 注意力式路由开关。 */
+  contextAttentionRouterEnabled?: boolean
+  /** 实验性 ContextOS 注意力式路由模式。 */
+  contextAttentionRouterMode?: ContextAttentionRouterMode
   /** 工具执行上下文。 */
   toolContext: TToolContext
   /** 本轮允许暴露给模型的工具名。 */
@@ -204,9 +209,16 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
           })
           const systemDelivery = buildSystemPromptDelivery(args.systemPrompt, args.stableCutoff)
           const providerSystem = systemDelivery.system ?? ''
+          const contextAttentionEnabled =
+            args.contextAttentionRouterEnabled ||
+            Boolean(args.contextAttentionRouterMode && args.contextAttentionRouterMode !== 'off')
+          const recallContextRequired =
+            contextAttentionEnabled || Boolean(args.toolContext.contextPayloadStore)
           const providerToolNamePlan = this.turnRequestHelper.resolveProviderToolNamePlan(
             args.history,
-            args.allowTools
+            recallContextRequired && args.allowTools
+              ? [...args.allowTools, 'recall_context']
+              : args.allowTools
           )
           const aiTools = this.toolRegistry.toAiTools(
             args.toolContext,
@@ -218,6 +230,9 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
           )
           const providerAvailableToolNames = Object.keys(aiTools).sort((left, right) =>
             left.localeCompare(right)
+          )
+          const contextMemoryInputs = await this.turnRequestHelper.resolveContextMemoryInputs(
+            args.toolContext
           )
           const compiledRequest = await compileProviderSendRequest(
             {
@@ -240,8 +255,12 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
               availableToolNames: providerAvailableToolNames,
               toolChoiceName: this.resolveToolChoiceName(args.toolChoice),
               toolPayloadReferenceBudgetChars: 8_000,
+              activeTask: contextMemoryInputs.activeTask,
+              pinnedEvidence: contextMemoryInputs.pinnedEvidence,
               contextWindow: args.contextWindow ?? args.contextUsageOptions?.contextWindow,
               contextUsageOptions: args.contextUsageOptions,
+              contextAttentionRouterEnabled: args.contextAttentionRouterEnabled,
+              contextAttentionRouterMode: args.contextAttentionRouterMode,
               buildToolPayloadRefs: (providerMessages) =>
                 this.turnRequestHelper.buildToolPayloadRefs(args.toolContext, providerMessages),
             },
@@ -253,6 +272,9 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
             model: args.model,
           })
           this.turnRequestHelper.assertProviderRequestAllowed(compiledRequest, args.turn)
+          args.executor.configureContextAttentionGuard?.({
+            providerMessages: compiledRequest.messages,
+          })
           const stream = this.modelRequestService.openAgentStreamTurn<ToolSet>({
             model: args.provider(args.model, args.modelRequestOptions),
             system: compiledRequest.system,

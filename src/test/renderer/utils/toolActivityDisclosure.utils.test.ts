@@ -1,14 +1,27 @@
 /**
  * @test-meta
  * title: 工具调用折叠生命周期
- * summary: 渲染层 · 工具函数：验证工具调用发起时自动展开，全部结束后自动折叠。
+ * summary: 渲染层 · 工具函数：验证工具调用发起时自动展开，后续内容出现后自动折叠。
  * area: renderer
  */
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { test } from 'bun:test'
 
 import { resolveToolActivityDisclosureLifecycle } from '../../../renderer/src/utils/tool/toolActivityDisclosure.utils'
+
+const TestDir = dirname(fileURLToPath(import.meta.url))
+const AssistantMessageSegmentsSourcePath = resolve(
+  TestDir,
+  '../../../renderer/src/components/chat/conversation/bubbles/AssistantMessageSegments.tsx'
+)
+const MessageToolActivitySourcePath = resolve(
+  TestDir,
+  '../../../renderer/src/components/chat/conversation/tools/MessageToolActivity.tsx'
+)
 
 test('tool activity disclosure expands and requests content while a tool is running', () => {
   assert.deepEqual(
@@ -17,6 +30,7 @@ test('tool activity disclosure expands and requests content while a tool is runn
       currentContentRequested: false,
       wasRunning: false,
       hasRunningTool: true,
+      hasFollowingContent: false,
     }),
     {
       expanded: true,
@@ -25,13 +39,30 @@ test('tool activity disclosure expands and requests content while a tool is runn
   )
 })
 
-test('tool activity disclosure collapses when the running tools all finish', () => {
+test('tool activity disclosure stays expanded when running tools finish before following content appears', () => {
   assert.deepEqual(
     resolveToolActivityDisclosureLifecycle({
       currentExpanded: true,
       currentContentRequested: true,
       wasRunning: true,
       hasRunningTool: false,
+      hasFollowingContent: false,
+    }),
+    {
+      expanded: true,
+      contentRequested: true,
+    }
+  )
+})
+
+test('tool activity disclosure collapses after running tools finish and following content appears', () => {
+  assert.deepEqual(
+    resolveToolActivityDisclosureLifecycle({
+      currentExpanded: true,
+      currentContentRequested: true,
+      wasRunning: true,
+      hasRunningTool: false,
+      hasFollowingContent: true,
     }),
     {
       expanded: false,
@@ -47,10 +78,19 @@ test('tool activity disclosure preserves manual state when no running transition
       currentContentRequested: true,
       wasRunning: false,
       hasRunningTool: false,
+      hasFollowingContent: true,
     }),
     {
       expanded: true,
       contentRequested: true,
     }
   )
+})
+
+test('assistant activity disclosure passes following-content state to delayed auto-collapse', () => {
+  const segmentsSource = readFileSync(AssistantMessageSegmentsSourcePath, 'utf8')
+  const activitySource = readFileSync(MessageToolActivitySourcePath, 'utf8')
+
+  assert.match(activitySource, /\bhasFollowingContent\b/u)
+  assert.match(segmentsSource, /hasFollowingContent=\{hasFollowingActivityContent\}/u)
 })

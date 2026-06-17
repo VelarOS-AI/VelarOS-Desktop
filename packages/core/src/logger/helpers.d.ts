@@ -10,6 +10,7 @@ export declare function mergeContext(...parts: Array<LogContext | undefined>): L
 export declare function mergeErrorOptions(baseContext: LogContext, options: LogErrorOptions): LogErrorOptions;
 export declare function buildConsolePayload(record: LogMessageRecord): unknown[];
 export declare function formatTimestamp(date: Date): string;
+export declare function formatConsoleTag(level: LogLevel, timestamp: Date, scope: string): string;
 export declare function getGlobalProcess(): LooseOptional<{
     env?: Record<string, string>;
     versions?: Record<string, string>;

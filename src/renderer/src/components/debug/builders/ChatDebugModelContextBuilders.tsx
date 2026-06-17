@@ -15,6 +15,52 @@ import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
 
 const log = Log.tag('chat-debug-model-context-builders')
 
+const RedactedSecret = '[REDACTED_SECRET]'
+const SensitiveKeyPattern =
+  /(?:api[_-]?key|access[_-]?token|auth[_-]?token|authorization|bearer|password|passwd|secret|private[_-]?key|client[_-]?secret|refresh[_-]?token)/iu
+const SecretValuePatterns: readonly RegExp[] = [
+  /\b(api[_-]?key|access[_-]?token|auth[_-]?token|password|passwd|secret|client[_-]?secret|refresh[_-]?token)\s*(?:=|:|\bis\b)\s*[^,\n"'}\]]+/giu,
+  /\bsk-[A-Za-z0-9_-]{8,}\b/gu,
+  /\bgh[pousr]_[A-Za-z0-9_]{8,}\b/gu,
+  /\bBearer\s+[A-Za-z0-9._~+/-]+=*\b/giu,
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/gu,
+]
+
+function redactSecretText(value: string): string {
+  return SecretValuePatterns.reduce(
+    (current, pattern) =>
+      current.replace(pattern, (match: string, key?: string) =>
+        key ? `${key}=${RedactedSecret}` : RedactedSecret
+      ),
+    value
+  )
+}
+
+function redactDebugSnapshotSecrets(value: unknown, seen: WeakSet<object> = new WeakSet()): unknown {
+  if (isString(value)) return redactSecretText(value)
+  if (!isObject(value)) return value
+  if (seen.has(value)) return '[Circular]'
+  seen.add(value)
+
+  if (isArray(value)) {
+    const redacted = value.map((item) => redactDebugSnapshotSecrets(item, seen))
+    seen.delete(value)
+    return redacted
+  }
+
+  const record = value as Record<string, unknown>
+  const redacted = Object.fromEntries(
+    Object.entries(record).map(([key, entry]) => [
+      key,
+      SensitiveKeyPattern.test(key)
+        ? RedactedSecret
+        : redactDebugSnapshotSecrets(entry, seen),
+    ])
+  )
+  seen.delete(value)
+  return redacted
+}
+
 function renderValueBlock(value: any): ReactElement {
   return <pre className={styles.code}>{formatDebugValue(value)}</pre>
 }
@@ -120,6 +166,8 @@ export interface ProviderRequestLedgerDetails {
   payloadPercent: number
   zoneTotals: ProviderRequestLedgerZoneTotal[]
   topLedgerEntries: NonNullable<ChatRuntimeContextUsageEstimate['ledger']>
+  attentionActionTotals: Array<{ action: string; entries: number }>
+  topAttentionEntries: NonNullable<ChatRuntimeContextUsageEstimate['attentionTrace']>
 }
 
 export function buildProviderRequestLedgerDetails(
@@ -128,6 +176,14 @@ export function buildProviderRequestLedgerDetails(
   if (!estimate?.ledger?.length) return null
 
   const totalsByZone = new Map<string, ProviderRequestLedgerZoneTotal>()
+  const attentionActionTotalsByAction = new Map<string, number>()
+  for (const entry of estimate.attentionTrace ?? []) {
+    attentionActionTotalsByAction.set(
+      entry.action,
+      (attentionActionTotalsByAction.get(entry.action) ?? 0) + 1
+    )
+  }
+
   for (const entry of estimate.ledger) {
     const current = totalsByZone.get(entry.zone) ?? {
       zone: entry.zone,
@@ -184,6 +240,12 @@ export function buildProviderRequestLedgerDetails(
     topLedgerEntries: [...estimate.ledger]
       .sort((left, right) => right.estimatedTokens - left.estimatedTokens)
       .slice(0, 12),
+    attentionActionTotals: [...attentionActionTotalsByAction.entries()]
+      .map(([action, entries]) => ({ action, entries }))
+      .sort((left, right) => right.entries - left.entries || left.action.localeCompare(right.action)),
+    topAttentionEntries: [...(estimate.attentionTrace ?? [])]
+      .sort((left, right) => (right.score ?? 0) - (left.score ?? 0))
+      .slice(0, 12),
   }
 }
 
@@ -222,6 +284,24 @@ function formatProviderRequestLedgerTitle(locale: AppLocale): string {
   return translateMessage(locale, 'debug.providerRequestLedger')
 }
 
+function formatProviderRequestRawSnapshotTitle(locale: AppLocale): string {
+  return translateMessage(locale, 'debug.providerRequestRawSnapshot')
+}
+
+function hasProviderRequestDebugData(
+  estimate: Nullable<ChatRuntimeContextUsageEstimate>
+): estimate is ChatRuntimeContextUsageEstimate {
+  return !!(
+    estimate &&
+      (
+        !estimate.ledger.isEmpty ||
+        !!(estimate.attentionTrace && !estimate.attentionTrace.isEmpty) ||
+        !!(estimate.zoneDiagnostics && !estimate.zoneDiagnostics.isEmpty) ||
+        isNumber(estimate.reclaimAttempts)
+      )
+  )
+}
+
 function formatDownloadMessageSections(
   snapshot: ChatTurnContextSnapshot,
   locale: AppLocale
@@ -235,7 +315,7 @@ function formatDownloadMessageSections(
           index: index + 1,
           role: message.role,
         })}`,
-        formatDebugValue(message),
+        formatDebugValue(redactDebugSnapshotSecrets(message)),
       ].join('\n')
     )
     .join('\n\n')
@@ -275,7 +355,13 @@ function buildSnapshotDownloadText(
     providerRequestEstimate?.ledger?.length
       ? formatDownloadSection(
           formatProviderRequestLedgerTitle(locale),
-          buildProviderRequestLedgerDetails(providerRequestEstimate)
+          redactDebugSnapshotSecrets(buildProviderRequestLedgerDetails(providerRequestEstimate))
+        )
+      : null,
+    hasProviderRequestDebugData(providerRequestEstimate)
+      ? formatDownloadSection(
+          formatProviderRequestRawSnapshotTitle(locale),
+          redactDebugSnapshotSecrets(providerRequestEstimate)
         )
       : null,
     formatDownloadSection(
@@ -284,7 +370,7 @@ function buildSnapshotDownloadText(
     ),
     formatDownloadSection(
       translateMessage(locale, 'debug.modelContextSystem'),
-      snapshot.systemPrompt
+      redactDebugSnapshotSecrets(snapshot.systemPrompt)
     ),
     [
       `## ${translateMessage(locale, 'debug.modelContextMessages')}`,
@@ -504,7 +590,7 @@ export function buildModelContextDownloadText(
 ): string {
   const sorted = sortTurnContextSnapshots(turnContexts)
   if (sorted.isEmpty) {
-    if (!providerRequestEstimate?.ledger?.length) return ''
+    if (!hasProviderRequestDebugData(providerRequestEstimate)) return ''
 
     return [
       `# ${translateMessage(locale, 'debug.modelContextDownloadTitle')}`,
@@ -515,7 +601,11 @@ export function buildModelContextDownloadText(
       '',
       formatDownloadSection(
         formatProviderRequestLedgerTitle(locale),
-        buildProviderRequestLedgerDetails(providerRequestEstimate)
+        redactDebugSnapshotSecrets(buildProviderRequestLedgerDetails(providerRequestEstimate))
+      ),
+      formatDownloadSection(
+        formatProviderRequestRawSnapshotTitle(locale),
+        redactDebugSnapshotSecrets(providerRequestEstimate)
       ),
     ].join('\n')
   }

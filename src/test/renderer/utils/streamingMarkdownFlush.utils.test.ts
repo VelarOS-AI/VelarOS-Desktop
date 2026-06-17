@@ -13,6 +13,7 @@ import { test } from 'bun:test'
 import {
   appendStreamingMarkdownTextTail,
   isCompleteMarkdownTableBlock,
+  resolvePlainTextStreamingFlushChunkSize,
   resolveStreamingFlushChunkSize,
   takeNextStreamingMarkdownFlush,
 } from '../../../renderer/src/utils/markdown/streamingMarkdownFlush.utils'
@@ -126,16 +127,18 @@ test('resolveStreamingFlushChunkSize stays at 1 for small backlog', () => {
   assert.equal(resolveStreamingFlushChunkSize(96), 1)
 })
 
-test('takeNextStreamingMarkdownFlush does not release large normal text as one block', () => {
+test('takeNextStreamingMarkdownFlush accelerates large normal text backlogs', () => {
   const pendingText = 'x'.repeat(200)
   const result = takeNextStreamingMarkdownFlush({
     pendingText,
     blockBuffer: null,
     emittedTextTail: '',
   })
+  const chunkSize = resolvePlainTextStreamingFlushChunkSize(pendingText.length)
 
-  assert.equal(result.emitText?.length, 1)
-  assert.equal(result.pendingText.length, pendingText.length - 1)
+  assert.equal(chunkSize, 4)
+  assert.equal(result.emitText?.length, chunkSize)
+  assert.equal(result.pendingText.length, pendingText.length - chunkSize)
 })
 
 test('takeNextStreamingMarkdownFlush keeps table backlogs on the progressive batch path', () => {

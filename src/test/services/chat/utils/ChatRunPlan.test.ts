@@ -38,6 +38,8 @@ function createSystemConfig(
       runProfileOverride: 'auto',
       autoMemoryEnabled: true,
       workspaceSandboxEnabled: true,
+      contextAttentionRouterEnabled: false,
+      contextAttentionRouterMode: 'off',
       permissionConfirmationMode: 'standard-open',
       ...advancedRuntime,
     },

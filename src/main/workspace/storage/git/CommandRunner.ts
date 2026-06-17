@@ -75,7 +75,7 @@ class GitCommandRunner {
     const cwd = this.workspacePaths.getRootPath()
     const shellEnv = await shellEnvService.getShellEnv()
     const env = this.applyGitRemoteAuth(shellEnv, options)
-    this.log.debug('git command start', { args })
+    this.log.trace('git command start', { args })
 
     try {
       const { stdout, stderr } = await execa('git', args, {

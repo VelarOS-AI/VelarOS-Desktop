@@ -371,6 +371,19 @@ test('disk restore preserves complete runtime context usage estimates', () => {
             reason: 'recent user message',
           },
         ],
+        attentionTrace: [
+          {
+            stage: 'context-attention',
+            action: 'handle',
+            target: 'message:2',
+            reason: 'old payload selected for handle',
+            score: 0.42,
+            metadata: {
+              actionCandidates: [{ action: 'handle', expectedValue: 0.4 }],
+              routeValidation: { passed: true },
+            },
+          },
+        ],
         timestamp: 123,
       },
     },
@@ -379,6 +392,11 @@ test('disk restore preserves complete runtime context usage estimates', () => {
   assert.equal(restored.runtime.lastContextUsageEstimate?.source, 'provider-request-compiler')
   assert.equal(restored.runtime.lastContextUsageEstimate?.usableContextWindow, 180_000)
   assert.equal(restored.runtime.lastContextUsageEstimate?.ledger[0]?.zone, 'recent-turns')
+  assert.equal(restored.runtime.lastContextUsageEstimate?.attentionTrace?.[0]?.target, 'message:2')
+  assert.deepEqual(
+    restored.runtime.lastContextUsageEstimate?.attentionTrace?.[0]?.metadata?.routeValidation,
+    { passed: true }
+  )
 })
 
 test('disk restore drops incomplete runtime context usage estimates', () => {

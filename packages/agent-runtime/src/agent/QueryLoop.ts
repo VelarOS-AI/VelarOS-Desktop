@@ -252,11 +252,13 @@ class QueryLoop<
       parentRoleId: args.parentCtx.role.id,
     })
     const delegatedInstruction = buildSubAgentInstruction(delegation)
+    const initialHistory = args.opts.initialHistory ?? []
+    const hasInitialHistory = !initialHistory.isEmpty
     const history: ModelMessage[] =
-      args.opts.initialHistory && args.opts.initialHistory.length > 0
-        ? [...args.opts.initialHistory]
+      hasInitialHistory
+        ? [...initialHistory]
         : [{ role: 'user', content: delegatedInstruction }]
-    if (args.opts.initialHistory && args.opts.initialHistory.length > 0) {
+    if (hasInitialHistory) {
       history.push(createInternalFollowUpMessage(delegatedInstruction))
     }
     // 子 Agent 锁定目标角色，角色决定默认工具、prompt 和下一步委派方向。
@@ -470,6 +472,10 @@ class QueryLoop<
             history,
             contextWindow: roleRuntime.contextWindow,
             contextUsageOptions,
+            contextAttentionRouterEnabled:
+              args.systemConfig.advancedRuntime.contextAttentionRouterEnabled,
+            contextAttentionRouterMode:
+              args.systemConfig.advancedRuntime.contextAttentionRouterMode,
             toolSchemaChars,
             toolContext: childCtx,
             allowedTools: allowedToolsForTurn,
@@ -561,7 +567,7 @@ class QueryLoop<
                 autoVerificationMode: args.systemConfig.autoVerificationMode,
               })
             : []
-        if (finishingReminders.length > 0) {
+        if (!finishingReminders.isEmpty) {
           for (const reminder of finishingReminders) {
             history.push(createInternalFollowUpMessage(reminder))
           }

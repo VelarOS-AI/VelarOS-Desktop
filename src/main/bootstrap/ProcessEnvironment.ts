@@ -70,7 +70,11 @@ class MainProcessEnvironment {
     if (is.dev) {
       Log.tryAddTransport(backendLogNotificationTransport.createTransport())
     }
-    this.log.info('file logging enabled', { path: mainLogPath, level: logLevel })
+    this.log.info('file logging enabled', {
+      path: mainFileLog.resolveDatedFilePath(mainLogPath),
+      basePath: mainLogPath,
+      level: logLevel,
+    })
   }
 
   private configureApplicationMetadata(applyDockIcon?: () => void): void {

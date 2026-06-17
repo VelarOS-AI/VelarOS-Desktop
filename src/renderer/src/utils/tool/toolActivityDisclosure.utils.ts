@@ -3,6 +3,7 @@ export interface ToolActivityDisclosureLifecycleInput {
   currentContentRequested: boolean
   wasRunning: boolean
   hasRunningTool: boolean
+  hasFollowingContent: boolean
 }
 
 export interface ToolActivityDisclosureLifecycleState {
@@ -15,13 +16,14 @@ export function resolveToolActivityDisclosureLifecycle({
   currentContentRequested,
   wasRunning,
   hasRunningTool,
+  hasFollowingContent,
 }: ToolActivityDisclosureLifecycleInput): ToolActivityDisclosureLifecycleState {
   if (hasRunningTool) return {
       expanded: true,
       contentRequested: true,
     }
 
-  if (wasRunning) return {
+  if (wasRunning && hasFollowingContent) return {
       expanded: false,
       contentRequested: currentContentRequested,
     }

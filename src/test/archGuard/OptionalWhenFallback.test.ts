@@ -12,6 +12,7 @@ import { dirname, join } from 'node:path'
 import { test } from 'bun:test'
 
 import { runArchGuard } from '../../../packages/arch-guard/src/core/runner'
+import { forbidSinglePropertyConditionalSpread } from '../../../packages/arch-guard-velaros/src/checks/code-style/forbidSinglePropertyConditionalSpread'
 import { preferOptionalWhenOverConditionalUndefined } from '../../../packages/arch-guard-velaros/src/checks/code-style/preferOptionalWhenOverConditionalUndefined'
 
 const TestFile = 'src/main/sample.ts'
@@ -29,6 +30,32 @@ async function runOptionalWhenFallbackFix(source: string, testFile = TestFile): 
         rootDir: root,
         plugins: [],
         checks: [preferOptionalWhenOverConditionalUndefined as any],
+        fix: true,
+      },
+      reporters: [],
+      logLevel: 'silent',
+      ignoreBaseline: true,
+    })
+
+    assert.equal(result.exitCode, 0)
+    return readFileSync(absoluteFile, 'utf-8')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+}
+
+async function runSinglePropertyConditionalSpreadFix(source: string): Promise<string> {
+  const root = mkdtempSync(join(tmpdir(), 'velaros-optional-when-spread-'))
+  try {
+    const absoluteFile = join(root, TestFile)
+    mkdirSync(dirname(absoluteFile), { recursive: true })
+    writeFileSync(absoluteFile, source)
+
+    const result = await runArchGuard({
+      config: {
+        rootDir: root,
+        plugins: [],
+        checks: [forbidSinglePropertyConditionalSpread as any],
         fix: true,
       },
       reporters: [],
@@ -107,6 +134,59 @@ test('optionalWhen fix preserves ternaries that rely on truthy narrowing', async
     fixed,
     `function normalize(missing: { id: string } | null): Array<{ id: string }> | undefined {
   return missing ? [missing] : undefined
+}
+`
+  )
+})
+
+test('optionalWhen fix preserves callback truthiness ternaries', async () => {
+  const fixed = await runOptionalWhenFallbackFix(`function normalize(onClose: (() => void) | undefined, handleClose: () => void) {
+  return onClose ? handleClose : undefined
+}
+`)
+
+  assert.equal(
+    fixed,
+    `function normalize(onClose: (() => void) | undefined, handleClose: () => void) {
+  return onClose ? handleClose : undefined
+}
+`
+  )
+})
+
+test('conditional spread fix preserves callback truthiness conditions', async () => {
+  const fixed = await runSinglePropertyConditionalSpreadFix(`function normalize(onClose: (() => void) | undefined, handleClose: () => void) {
+  return {
+    ...(onClose ? { onClick: handleClose } : {}),
+  }
+}
+`)
+
+  assert.equal(
+    fixed,
+    `function normalize(onClose: (() => void) | undefined, handleClose: () => void) {
+  return {
+    ...(onClose ? { onClick: handleClose } : {}),
+  }
+}
+`
+  )
+})
+
+test('conditional spread fix uses guard overload for TypeGuards self conditions', async () => {
+  const fixed = await runSinglePropertyConditionalSpreadFix(`function normalize(label: unknown) {
+  return {
+    ...(isString(label) ? { label } : {}),
+  }
+}
+`)
+
+  assert.equal(
+    fixed,
+    `function normalize(label: unknown) {
+  return {
+    label: optionalWhen(isString, label),
+  }
 }
 `
   )

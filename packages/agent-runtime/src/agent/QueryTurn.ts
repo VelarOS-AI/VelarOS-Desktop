@@ -5,6 +5,7 @@ import { logRuntime } from '@velaros/core/logger'
 import type {
   AgentEvent,
   ChatRuntimeEvent,
+  ContextAttentionRouterMode,
   ModelRequestOptions,
   StreamReasoningPayload,
   StreamToolCallPayload,
@@ -94,6 +95,8 @@ export interface ExecuteQueryTurnArgs<
   history: ModelMessage[]
   contextWindow?: LooseOptional<number>
   contextUsageOptions?: EstimateContextUsageOptions
+  contextAttentionRouterEnabled?: boolean
+  contextAttentionRouterMode?: ContextAttentionRouterMode
   toolSchemaChars?: Readonly<Record<string, number>>
   toolContext: TToolContext
   allowedTools: string[]
@@ -176,9 +179,15 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
     })
 
     try {
+      const contextAttentionEnabled =
+        args.contextAttentionRouterEnabled ||
+        Boolean(args.contextAttentionRouterMode && args.contextAttentionRouterMode !== 'off')
+      const recallContextRequired = contextAttentionEnabled || Boolean(args.toolContext.contextPayloadStore)
       const providerToolNamePlan = this.turnRequestHelper.resolveProviderToolNamePlan(
         args.history,
-        args.allowedTools
+        recallContextRequired && args.allowedTools
+          ? [...args.allowedTools, 'recall_context']
+          : args.allowedTools
       )
       const providerToolNames = providerToolNamePlan.providerToolNames ?? []
       const aiTools = this.toolRegistry.toAiTools(args.toolContext, providerToolNames, {
@@ -187,6 +196,9 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
       })
       const providerAvailableToolNames = Object.keys(aiTools).sort((left, right) =>
         left.localeCompare(right)
+      )
+      const contextMemoryInputs = await this.turnRequestHelper.resolveContextMemoryInputs(
+        args.toolContext
       )
       const compiledRequest = await compileProviderSendRequest(
         {
@@ -207,8 +219,12 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
           ),
           availableToolNames: providerAvailableToolNames,
           toolPayloadReferenceBudgetChars: 8_000,
+          activeTask: contextMemoryInputs.activeTask,
+          pinnedEvidence: contextMemoryInputs.pinnedEvidence,
           contextWindow: args.contextWindow ?? args.contextUsageOptions?.contextWindow,
           contextUsageOptions: args.contextUsageOptions,
+          contextAttentionRouterEnabled: args.contextAttentionRouterEnabled,
+          contextAttentionRouterMode: args.contextAttentionRouterMode,
           buildToolPayloadRefs: (providerMessages) =>
             this.turnRequestHelper.buildToolPayloadRefs(args.toolContext, providerMessages),
         },
@@ -241,7 +257,12 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
       const executor = new ToolExecutor(
         args.toolContext,
         this.createToolExecutorEvents(args),
-        this.executionPolicy
+        this.executionPolicy,
+        {
+          contextAttentionGuard: {
+            providerMessages: compiledRequest.messages,
+          },
+        }
       )
       const assistantContent: AssistantContentPart[] = []
       let currentText = ''

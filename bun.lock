@@ -126,11 +126,11 @@
         "@velaros/core": "workspace:*",
         "@velaros/model-runtime": "workspace:*",
         "ai": "^6.0.168",
+        "typescript": "^5.7.0",
         "zod": "^4.3.6",
       },
       "devDependencies": {
         "@types/node": "^22.19.17",
-        "typescript": "^5.7.0",
       },
     },
     "packages/arch-guard": {

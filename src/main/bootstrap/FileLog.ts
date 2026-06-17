@@ -1,10 +1,12 @@
 import { appendFile, mkdir } from 'node:fs/promises'
-import { dirname } from 'node:path'
+import { dirname, extname } from 'node:path'
 
 import { BrowserWindow } from 'electron'
 
+import { isBigInt, isFunction, isNotNull, isObject, isSymbol } from '@velaros/core'
 import type { LogLevel, LogRecord, LogTransport } from '@velaros/core/logger'
 import type { BackendLogNotificationEvent } from '@velaros/core/types'
+import { optionalWhen } from '@velaros/core/utils/optionalWhen'
 import { IpcChannel } from '@velaros/ipc'
 
 import { typedIpc } from '../ipc/TypedIpc'
@@ -20,6 +22,14 @@ export interface FileLogOptions {
 class MainFileLog {
   public resolveMainLogLevel(isDevelopment: boolean): LogLevel {
     return isDevelopment ? 'trace' : 'warn'
+  }
+
+  public resolveDatedFilePath(filePath: string, timestamp = new Date()): string {
+    const extension = extname(filePath)
+    const suffix = this.formatLocalDate(timestamp)
+    if (!extension) return `${filePath}-${suffix}`
+
+    return `${filePath.slice(0, -extension.length)}-${suffix}${extension}`
   }
 
   public createTransport(options: FileLogOptions): LogTransport {
@@ -40,7 +50,11 @@ class MainFileLog {
       write: (record: LogRecord): Promise<void> => {
         queue = queue.then(async () => {
           await ensureDirectory()
-          await appendFile(options.filePath, `${this.serializeRecord(record)}\n`, 'utf8')
+          await appendFile(
+            this.resolveDatedFilePath(options.filePath, record.timestamp),
+            `${this.serializeRecord(record)}\n`,
+            'utf8'
+          )
         })
         return queue
       },
@@ -92,6 +106,13 @@ class MainFileLog {
       message: error.message,
       stack: error.stack,
     }
+  }
+
+  private formatLocalDate(date: Date): string {
+    const year = date.getFullYear()
+    const month = String(date.getMonth() + 1).padStart(2, '0')
+    const day = String(date.getDate()).padStart(2, '0')
+    return `${year}-${month}-${day}`
   }
 }
 

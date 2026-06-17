@@ -161,6 +161,9 @@ type RestoredRuntimeContextUsageEstimate = NonNullable<
 >
 type RestoredRuntimeContextUsageEstimateSource = RestoredRuntimeContextUsageEstimate['source']
 type RestoredRuntimeContextUsagePressureKind = RestoredRuntimeContextUsageEstimate['pressureKind']
+type RestoredRuntimeContextAttentionTraceEntry = NonNullable<
+  RestoredRuntimeContextUsageEstimate['attentionTrace']
+>[number]
 
 const RuntimeContextUsageEstimateSources = new Set<RestoredRuntimeContextUsageEstimateSource>([
   'provider-request-compiler',
@@ -173,6 +176,9 @@ const RuntimeContextUsagePressureKinds = new Set<RestoredRuntimeContextUsagePres
   'tool-schema',
   'mixed',
 ])
+const RuntimeContextAttentionTraceActions = new Set<
+  RestoredRuntimeContextAttentionTraceEntry['action']
+>(['inline', 'summarize', 'handle', 'drop', 'skip', 'estimate', 'retain'])
 
 function isRuntimeContextUsageEstimateSource(
   value: unknown
@@ -226,6 +232,34 @@ function normalizeRuntimeContextUsageLedgerEntry(
   }
 }
 
+function normalizeRuntimeContextAttentionTraceEntry(
+  value: unknown
+): Nullable<RestoredRuntimeContextAttentionTraceEntry> {
+  if (!value || !isObject(value)) return null
+
+  const record = value as Record<string, unknown>
+  if (
+    !isString(record.stage) ||
+    !isString(record.action) ||
+    !RuntimeContextAttentionTraceActions.has(
+      record.action as RestoredRuntimeContextAttentionTraceEntry['action']
+    ) ||
+    !isString(record.target) ||
+    !isString(record.reason)
+  ) return null
+
+  return {
+    stage: record.stage,
+    action: record.action as RestoredRuntimeContextAttentionTraceEntry['action'],
+    target: record.target,
+    reason: record.reason,
+    score: optionalWhen(isFiniteNumber, record.score),
+    metadata: isObject(record.metadata)
+      ? (record.metadata as Record<string, unknown>)
+      : undefined,
+  }
+}
+
 function normalizeRuntimeContextUsageEstimate(
   value: unknown
 ): ChatSession['runtime']['lastContextUsageEstimate'] {
@@ -263,6 +297,7 @@ function normalizeRuntimeContextUsageEstimate(
     source,
     pressureKind,
     ledger,
+    attentionTrace,
     timestamp,
   } = record as {
     turn: Nullable<number>
@@ -278,6 +313,7 @@ function normalizeRuntimeContextUsageEstimate(
     source: RestoredRuntimeContextUsageEstimateSource
     pressureKind: RestoredRuntimeContextUsagePressureKind
     ledger: unknown[]
+    attentionTrace?: unknown[]
     timestamp: number
   }
 
@@ -295,6 +331,9 @@ function normalizeRuntimeContextUsageEstimate(
     source,
     pressureKind,
     ledger: ledger.map(normalizeRuntimeContextUsageLedgerEntry).filter(isPresent),
+    attentionTrace: isArray(attentionTrace)
+      ? attentionTrace.map(normalizeRuntimeContextAttentionTraceEntry).filter(isPresent)
+      : undefined,
     timestamp,
   }
 }

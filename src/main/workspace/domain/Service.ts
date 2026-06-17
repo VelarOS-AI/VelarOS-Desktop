@@ -48,6 +48,10 @@ import type { GitStore } from '../storage/git/Store'
 
 import type { WorkspaceKernelRegistry } from './KernelRegistry'
 import type { WorkspaceTransactionPreviewCache } from './PreviewCache'
+import {
+  createUnknownWorkspaceProjectInfo,
+  readWorkspacePackageJson,
+} from './ProjectMetadata'
 import type { WorkspaceRootService } from './Roots'
 import type { WorkspaceVerificationService } from './Verification'
 
@@ -114,36 +118,21 @@ async function detectProjectInfo(
   kernel: WorkspaceKernel,
   rootPath: string
 ): Promise<WorkspaceProjectInfo> {
-  try {
-    const result = await kernel.read({ path: 'package.json' })
-    const pkg = JSON.parse(result.content ?? '{}')
-    const scripts = Object.keys(pkg.scripts ?? {})
-    return {
-      name: toNullable(pkg.name),
-      version: toNullable(pkg.version),
-      packageManager: detectPackageManager(rootPath),
-      framework: detectFramework(pkg),
-      language: detectJavaScriptLanguage(rootPath, pkg),
-      scripts,
-      hasTests: scripts.some((s: string) => s.includes('test')),
-      hasBuild: scripts.some((s: string) => s.includes('build')),
-      hasLint: scripts.some((s: string) => s.includes('lint')),
-      hasTypeCheck: scripts.some((s: string) => s.includes('typecheck') || s.includes('tsc')),
-    }
-  } catch (error) {
-    log.debug('读取工作区项目包元数据失败', { rootPath, error })
-    return {
-      name: null,
-      version: null,
-      packageManager: null,
-      framework: null,
-      language: 'unknown',
-      scripts: [],
-      hasTests: false,
-      hasBuild: false,
-      hasLint: false,
-      hasTypeCheck: false,
-    }
+  const pkg = await readWorkspacePackageJson(kernel, rootPath, log)
+  if (!pkg) return createUnknownWorkspaceProjectInfo()
+
+  const scripts = Object.keys(pkg.scripts ?? {})
+  return {
+    name: toNullable(pkg.name),
+    version: toNullable(pkg.version),
+    packageManager: detectPackageManager(rootPath),
+    framework: detectFramework(pkg),
+    language: detectJavaScriptLanguage(rootPath, pkg),
+    scripts,
+    hasTests: scripts.some((s: string) => s.includes('test')),
+    hasBuild: scripts.some((s: string) => s.includes('build')),
+    hasLint: scripts.some((s: string) => s.includes('lint')),
+    hasTypeCheck: scripts.some((s: string) => s.includes('typecheck') || s.includes('tsc')),
   }
 }
 

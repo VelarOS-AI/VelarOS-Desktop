@@ -50,3 +50,19 @@ test('assistant generated cards and footer wait for completed execution', () => 
   assert.doesNotMatch(assistant, /\{hasActionItems && \(/u)
   assert.doesNotMatch(assistant, /\{!isStreaming && !isPausedRunMarker\(runMarker\) && \(/u)
 })
+
+test('file change diff row backgrounds share one horizontal scroll width', () => {
+  const list = readRendererFile('components/chat/conversation/files/FileChangeSummaryList.tsx')
+  const styles = readRendererFile(
+    'styles/components/chat/conversation/files/MessageFileChangeSummary.module.css'
+  )
+
+  assert.match(list, /className=\{styles\.diffTableContent\}/u)
+  assert.match(
+    styles,
+    /\.diffTableContent\s*\{[^}]*display:\s*inline-block[^}]*min-width:\s*100%/su
+  )
+  assert.match(styles, /\.diffRow\s*\{[^}]*width:\s*100%[^}]*min-width:\s*max-content/su)
+  assert.match(styles, /\.diffVirtualSpacer\s*\{[^}]*width:\s*100%/su)
+  assert.match(styles, /\.diffSummarySeparator\s*\{[^}]*width:\s*100%/su)
+})

@@ -118,6 +118,15 @@ export interface StreamContextUsageLedgerEntry {
   zoneOverBudgetTokens?: number
 }
 
+export interface StreamContextAttentionTraceEntry {
+  stage: string
+  action: 'inline' | 'summarize' | 'handle' | 'drop' | 'skip' | 'estimate' | 'retain'
+  target: string
+  reason: string
+  score?: LooseOptional<number>
+  metadata?: Record<string, unknown>
+}
+
 export interface StreamContextUsageEstimatePayload extends ContextUsageEstimate {
   kind: 'context-usage-estimate'
   turn: Nullable<number>
@@ -128,6 +137,8 @@ export interface StreamContextUsageEstimatePayload extends ContextUsageEstimate 
   zoneDiagnostics?: StreamContextUsageZoneDiagnostic[]
   reclaimAttempts?: number
   requestFingerprint?: unknown
+  attentionTrace?: StreamContextAttentionTraceEntry[]
+  attentionReplayRecord?: unknown
   timestamp: number
 }
 

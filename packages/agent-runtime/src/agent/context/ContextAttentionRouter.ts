@@ -1,0 +1,565 @@
+import { createHash } from 'node:crypto'
+
+import type { ModelMessage } from 'ai'
+
+import type { ChatContextDebugTraceEntry } from '@velaros/core/types'
+
+import type { ContextEvidenceGraph } from './ContextEvidenceGraph'
+import type { ContextMemoryBlock, ContextLedgerEntry } from './ContextLedger'
+import {
+  ContextAttentionActionOptimizer,
+  type ContextAttentionRouteOptimization,
+} from './ContextAttentionActionOptimizer'
+import {
+  ContextCodeSnippetPruner,
+  type ContextCodePruningTrace,
+} from './ContextCodeSnippetPruner'
+import {
+  ContextAttentionInlineExcerptChars,
+  ContextAttentionPolicyEngine,
+  type ContextAttentionRouterMode,
+  type ContextAttentionDecision,
+  readContextAttentionMessageIndex,
+  readContextAttentionMessageText,
+} from './ContextAttentionPolicyEngine'
+import type { ContextAttentionReplayRecord } from './ContextAttentionReplayRecorder'
+import {
+  ContextAttentionRouteValidator,
+  type ContextAttentionRouteViolation,
+  type ContextAttentionRouteValidation,
+} from './ContextAttentionRouteValidator'
+
+const log = Log.tag('ContextAttentionRouter')
+
+interface ContextAttentionMessagePlan {
+  messageIndex: number
+  blockId: string
+  action: ChatContextDebugTraceEntry['action']
+  reason: string
+  query: string
+  codePruning?: ContextCodePruningTrace
+}
+
+export interface ContextAttentionRouterInput {
+  messages: ModelMessage[]
+  blocks: ContextMemoryBlock[]
+  mode?: ContextAttentionRouterMode
+  budgetTokens?: LooseOptional<number>
+  evidenceGraph?: LooseOptional<ContextEvidenceGraph>
+  queryEmbedding?: LooseOptional<readonly number[]>
+}
+
+export interface ContextAttentionRouterResult {
+  messages: ModelMessage[]
+  trace: ChatContextDebugTraceEntry[]
+  ledgerActionsByBlockId: Map<string, { action: ContextLedgerEntry['action']; reason: string }>
+  replayRecord: ContextAttentionReplayRecord
+}
+
+function shortHash(text: string): string {
+  return createHash('sha256').update(text).digest('hex').slice(0, 16)
+}
+
+function resolveLatestUserIndex(messages: readonly ModelMessage[]): number {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    if (messages[index]?.role === 'user') return index
+  }
+
+  return messages.length - 1
+}
+
+function resolveQuery(messages: readonly ModelMessage[], latestUserIndex: number): string {
+  return readContextAttentionMessageText(messages[latestUserIndex])
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return isPlainObject(value)
+}
+
+function readString(value: unknown): Nullable<string> {
+  return isString(value) ? value : null
+}
+
+function readCodePruningInput(message?: ModelMessage): Nullable<{
+  text: string
+  toolCallId?: string
+  toolName?: string
+}> {
+  if (!message) return null
+
+  if (message.role !== 'tool' || !isArray(message.content)) {
+    const text = readContextAttentionMessageText(message)
+    return text.trim() ? { text } : null
+  }
+
+  const textParts: string[] = []
+  let toolCallId: Nullable<string> = null
+  let toolName: Nullable<string> = null
+
+  for (const part of message.content as unknown[]) {
+    if (!isRecord(part) || part.type !== 'tool-result') continue
+    const output = part.output
+    if (!isRecord(output)) continue
+
+    const value = readString(output.value)
+    if (!value) continue
+
+    textParts.push(value)
+    toolCallId ??= readString(part.toolCallId)
+    toolName ??= readString(part.toolName)
+  }
+
+  const text = textParts.join('\n\n').trim()
+  if (!text) return null
+
+  return {
+    text,
+    toolCallId: toOptional(toolCallId),
+    toolName: toOptional(toolName),
+  }
+}
+
+function buildToolPayloadAttentionHandle(input: {
+  blockId: string
+  toolCallId: string
+  toolName: string
+  value: string
+  reason: string
+  codePruning?: ContextCodePruningTrace
+}): string {
+  if (input.codePruning?.recall && input.codePruning.selectedLines < input.codePruning.originalLines) {
+    return JSON.stringify({
+      __contextRef: 'attention-code-pruned-context-handle',
+      contentKind: 'task-aware-pruned-code',
+      blockId: input.blockId,
+      toolCallId: input.toolCallId,
+      toolName: input.toolName,
+      payloadHash: shortHash(input.value),
+      originalLength: input.value.length,
+      reason: input.reason,
+      prunedCode: input.codePruning.prunedPreview,
+      codePruning: {
+        strategy: input.codePruning.strategy,
+        language: input.codePruning.language,
+        filePaths: input.codePruning.filePaths,
+        originalLines: input.codePruning.originalLines,
+        selectedLines: input.codePruning.selectedLines,
+        prunedLines: input.codePruning.prunedLines,
+        selectedLineNumbers: input.codePruning.selectedLineNumbers,
+        selectedRanges: input.codePruning.selectedRanges,
+        reasons: input.codePruning.reasons,
+        rubricScores: input.codePruning.rubricScores,
+        editGuard: input.codePruning.editGuard,
+        prunedPreview: input.codePruning.prunedPreview,
+        confidence: input.codePruning.confidence,
+        previewTruncated: input.codePruning.previewTruncated,
+        parseDiagnostics: toOptional(input.codePruning.parseDiagnostics),
+      },
+      recall: input.codePruning.recall,
+    })
+  }
+
+  return JSON.stringify({
+    __contextRef: 'attention-context-handle',
+    blockId: input.blockId,
+    toolCallId: input.toolCallId,
+    toolName: input.toolName,
+    payloadHash: shortHash(input.value),
+    originalLength: input.value.length,
+    excerpt: input.value.slice(0, ContextAttentionInlineExcerptChars),
+    reason: input.reason,
+    recall: {
+      tool: 'recall_context',
+      args: {
+        ref: input.toolCallId,
+        refKind: 'tool-payload',
+        reason: 'need full historical tool result',
+        maxChars: 8_000,
+      },
+    },
+  })
+}
+
+function rewriteToolMessageWithHandle(
+  message: ModelMessage,
+  plan: ContextAttentionMessagePlan
+): ModelMessage {
+  if (message.role !== 'tool' || !isArray(message.content)) return message
+
+  let changed = false
+  const content = (message.content as unknown[]).map((part) => {
+    if (!isRecord(part) || part.type !== 'tool-result') return part
+    const output = part.output
+    if (!isRecord(output)) return part
+
+    const toolCallId = readString(part.toolCallId)
+    const toolName = readString(part.toolName)
+    const outputType = output.type
+    const value = readString(output.value)
+    if (!toolCallId || !toolName || !value) return part
+    if (outputType !== 'text' && outputType !== 'error-text') return part
+    if (value.includes('"__contextRef"')) return part
+
+    changed = true
+    return {
+      ...part,
+      output: {
+        ...output,
+        value: buildToolPayloadAttentionHandle({
+          blockId: plan.blockId,
+          toolCallId,
+          toolName,
+          value,
+          reason: plan.reason,
+          codePruning: plan.codePruning,
+        }),
+      },
+    }
+  })
+
+  if (!changed) return message
+
+  return {
+    ...message,
+    content: content as ModelMessage['content'],
+  } as ModelMessage
+}
+
+function summarizeText(value: string): string {
+  const compact = value.replace(/\s+/gu, ' ').trim()
+  if (compact.length <= ContextAttentionInlineExcerptChars) return compact
+  return `${compact.slice(0, ContextAttentionInlineExcerptChars)}...`
+}
+
+function summaryTerms(query: string): string[] {
+  return [
+    ...new Set(
+      (query.toLowerCase().match(/[\p{L}\p{N}_./:-]{3,}/gu) ?? [])
+        .flatMap((term) => term.split(/[./:-]/u).concat(term))
+        .map((term) => term.trim())
+        .filter((term) => term.length >= 3)
+    ),
+  ]
+}
+
+function buildGroundedFacts(text: string, query: string): Array<{ sourceLine: number; text: string }> {
+  const terms = summaryTerms(query)
+  const lines = text.split(/\r?\n/u)
+  const facts = lines
+    .map((line, index) => ({ sourceLine: index + 1, text: line.replace(/\s+/gu, ' ').trim() }))
+    .filter((line) => line.text)
+  const termFacts = terms.isEmpty
+    ? []
+    : facts.filter((line) => {
+        const lower = line.text.toLowerCase()
+        return terms.some((term) => lower.includes(term))
+      })
+  const selected = (termFacts.isEmpty ? facts : termFacts).slice(0, 5)
+
+  return selected.map((fact) => ({
+    sourceLine: fact.sourceLine,
+    text: fact.text.slice(0, 360),
+  }))
+}
+
+function rewriteLongMessageWithSummary(
+  message: ModelMessage,
+  plan: ContextAttentionMessagePlan
+): ModelMessage {
+  if (message.role === 'tool') return message
+  const text = readContextAttentionMessageText(message)
+
+  return {
+    ...message,
+    content: JSON.stringify({
+      __contextSummary: 'attention-grounded-summary',
+      blockId: plan.blockId,
+      reason: plan.reason,
+      source: {
+        messageIndex: plan.messageIndex,
+        role: message.role,
+      },
+      facts: buildGroundedFacts(text, plan.query),
+      excerpt: summarizeText(text),
+      omittedChars: Math.max(0, text.length - ContextAttentionInlineExcerptChars),
+      recall: {
+        tool: 'recall_context',
+        args: {
+          ref: plan.blockId,
+          refKind: 'context-handle',
+          reason: 'need full summarized conversation turn',
+          maxChars: 8_000,
+        },
+      },
+    }),
+  } as ModelMessage
+}
+
+function applyPlans(
+  messages: ModelMessage[],
+  decisions: readonly ContextAttentionDecision[],
+  codePruningByBlockId: ReadonlyMap<string, ContextCodePruningTrace>,
+  query: string
+): ModelMessage[] {
+  const plans: ContextAttentionMessagePlan[] = []
+  decisions.forEach((decision) => {
+    if (isNull(decision.messageIndex)) return
+    plans.push({
+      messageIndex: decision.messageIndex,
+      blockId: decision.blockId,
+      action: decision.action,
+      reason: decision.reason,
+      query,
+      codePruning: toOptional(codePruningByBlockId.get(decision.blockId)),
+    })
+  })
+
+  if (plans.isEmpty) return messages
+
+  const plansByMessage = new Map(plans.map((plan) => [plan.messageIndex, plan]))
+  let changed = false
+  const nextMessages = messages.map((message, index) => {
+    const plan = plansByMessage.get(index)
+    if (!plan) return message
+
+    const nextMessage =
+      plan.action === 'handle'
+        ? rewriteToolMessageWithHandle(message, plan)
+        : plan.action === 'summarize'
+          ? rewriteLongMessageWithSummary(message, plan)
+          : message
+
+    if (nextMessage !== message) changed = true
+    return nextMessage
+  })
+
+  return changed ? nextMessages : messages
+}
+
+function toTraceEntry(
+  decision: ContextAttentionDecision,
+  optimization: ContextAttentionRouteOptimization,
+  validation: ContextAttentionRouteValidation,
+  evidenceGraph?: LooseOptional<ContextEvidenceGraph>,
+  codePruning?: ContextCodePruningTrace
+): ChatContextDebugTraceEntry {
+  const evidence = evidenceGraph?.nodesByBlockId.get(decision.blockId)
+
+  return {
+    stage: 'context-attention',
+    action: decision.action,
+    target: decision.blockId,
+    reason: decision.reason,
+    score: decision.score,
+    metadata: {
+      zone: decision.zone,
+      chars: decision.chars,
+      messageIndex: decision.messageIndex,
+      hardRetained: decision.hardRetained,
+      phases: ['contracts', 'shadow', 'diff', 'guarded-selection'],
+      features: decision.features,
+      routingScores: decision.routingScores,
+      scoreBreakdown: decision.breakdown,
+      actionCandidates: decision.actionCandidates ?? [],
+      routeOptimization: optimization,
+      routeValidation: validation,
+      evidence: toOptional(evidence),
+      codePruning: toOptional(codePruning),
+    },
+  }
+}
+
+function sanitizeReplayMetadata(
+  metadata: LooseOptional<Record<string, unknown>>
+): Record<string, unknown> | undefined {
+  if (!metadata) return undefined
+
+  const { codePruning, ...rest } = metadata
+  const safeMetadata: Record<string, unknown> = { ...rest }
+  if (isPlainObject(codePruning)) {
+    const { prunedPreview: _prunedPreview, ...safeCodePruning } = codePruning
+    safeMetadata.codePruning = safeCodePruning
+  }
+
+  return safeMetadata
+}
+
+function buildReplayRecord(input: {
+  trace: readonly ChatContextDebugTraceEntry[]
+  mode: ContextAttentionRouterMode
+  budgetTokens: Nullable<number>
+}): ContextAttentionReplayRecord {
+  const seed = JSON.stringify({
+    mode: input.mode,
+    budgetTokens: input.budgetTokens,
+    trace: input.trace.map((entry) => [entry.target, entry.action, entry.score]),
+  })
+
+  return {
+    schemaVersion: 1,
+    routeId: `ctx-attn:${shortHash(`${Date.now()}:${seed}`)}`,
+    timestamp: Date.now(),
+    mode: input.mode,
+    budgetTokens: input.budgetTokens,
+    decisions: input.trace.map((entry) => ({
+      blockId: entry.target,
+      action: entry.action,
+      score: toOptional(entry.score),
+      reason: entry.reason,
+      metadata: sanitizeReplayMetadata(entry.metadata),
+    })),
+  }
+}
+
+export class ContextAttentionRouter {
+  private readonly policyEngine = new ContextAttentionPolicyEngine()
+  private readonly actionOptimizer = new ContextAttentionActionOptimizer()
+  private readonly routeValidator = new ContextAttentionRouteValidator()
+  private readonly codeSnippetPruner = new ContextCodeSnippetPruner()
+
+  public route(input: ContextAttentionRouterInput): ContextAttentionRouterResult {
+    try {
+      return this.routeInternal(input)
+    } catch (error) {
+      log.warn('context attention router failed; falling back to original provider messages', {
+        error: String(error),
+      })
+      return buildExceptionFallbackRoute(input, error)
+    }
+  }
+
+  private routeInternal(input: ContextAttentionRouterInput): ContextAttentionRouterResult {
+    const mode = input.mode ?? 'guarded'
+    const latestUserIndex = resolveLatestUserIndex(input.messages)
+    const query = resolveQuery(input.messages, latestUserIndex)
+    const decisions = input.blocks.map((block) => {
+      const messageIndex = readContextAttentionMessageIndex(block.id)
+      const message = isNull(messageIndex) ? undefined : input.messages[messageIndex]
+      return this.policyEngine.decide({
+        block,
+        message,
+        messageIndex,
+        latestUserIndex,
+        query,
+        messageCount: input.messages.length,
+        evidenceGraph: input.evidenceGraph,
+        queryEmbedding: input.queryEmbedding,
+      })
+    })
+    const optimized = this.actionOptimizer.optimize({
+      decisions,
+      mode,
+      budgetTokens: input.budgetTokens,
+    })
+    const validation = this.routeValidator.validate({
+      decisions: optimized.decisions,
+    })
+    const routeValidation: ContextAttentionRouteValidation = validation.passed
+      ? validation
+      : {
+          ...validation,
+          fallbackApplied: true,
+        }
+    const codePruningByBlockId = new Map<string, ContextCodePruningTrace>()
+
+    optimized.decisions.forEach((decision) => {
+      if (isNull(decision.messageIndex)) return
+
+      const pruningInput = readCodePruningInput(input.messages[decision.messageIndex])
+      if (!pruningInput) return
+
+      const codePruning = this.codeSnippetPruner.analyze({
+        blockId: decision.blockId,
+        query,
+        text: pruningInput.text,
+        toolCallId: pruningInput.toolCallId,
+        toolName: pruningInput.toolName,
+      })
+      if (codePruning) codePruningByBlockId.set(decision.blockId, codePruning)
+    })
+    const ledgerActionsByBlockId = new Map<
+      string,
+      { action: ContextLedgerEntry['action']; reason: string }
+    >()
+
+    const shouldApplyRouting = (mode === 'guarded' || mode === 'active') && validation.passed
+
+    if (shouldApplyRouting) {
+      optimized.decisions.forEach((decision) => {
+        ledgerActionsByBlockId.set(decision.blockId, {
+          action: decision.ledgerAction,
+          reason: decision.reason,
+        })
+      })
+    }
+
+    const trace = optimized.decisions.map((decision) =>
+      toTraceEntry(
+        decision,
+        optimized.optimization,
+        routeValidation,
+        input.evidenceGraph,
+        codePruningByBlockId.get(decision.blockId)
+      )
+    )
+
+    return {
+      messages: shouldApplyRouting
+        ? applyPlans(input.messages, optimized.decisions, codePruningByBlockId, query)
+        : input.messages,
+      trace,
+      ledgerActionsByBlockId,
+      replayRecord: buildReplayRecord({
+        trace,
+        mode,
+        budgetTokens: isNumber(input.budgetTokens) ? Math.max(0, input.budgetTokens) : null,
+      }),
+    }
+  }
+}
+
+function buildExceptionFallbackRoute(
+  input: ContextAttentionRouterInput,
+  error: unknown
+): ContextAttentionRouterResult {
+  const mode = input.mode ?? 'guarded'
+  const violation: ContextAttentionRouteViolation = {
+    severity: 'fatal',
+    code: 'router-exception',
+    blockId: 'context-attention-router',
+    message: String(error),
+  }
+  const routeValidation: ContextAttentionRouteValidation = {
+    passed: false,
+    checked: ['router-exception-fallback'],
+    violations: [violation],
+    fatalViolations: [violation],
+    warningViolations: [],
+    fallbackRequired: true,
+    fallbackApplied: true,
+  }
+  const trace: ChatContextDebugTraceEntry[] = [
+    {
+      stage: 'context-attention',
+      action: 'retain',
+      target: 'context-attention-router',
+      reason: 'context attention router failed; original provider messages retained',
+      score: 1,
+      metadata: {
+        routeValidation,
+        error: String(error),
+      },
+    },
+  ]
+
+  return {
+    messages: input.messages,
+    trace,
+    ledgerActionsByBlockId: new Map(),
+    replayRecord: buildReplayRecord({
+      trace,
+      mode,
+      budgetTokens: isNumber(input.budgetTokens) ? Math.max(0, input.budgetTokens) : null,
+    }),
+  }
+}

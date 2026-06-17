@@ -18,7 +18,8 @@ import { VelarosCodeStyleFixPhase } from './fixPhases'
  *
  * `...(x ? { x } : {})` 看起来“函数式”，但对单个可选字段可读性很差。
  * 业务对象需要可选字段时统一写 `field: toOptional(value)`，带条件时写
- * `field: optionalWhen(condition, value)`。
+ * `field: optionalWhen(isX, value)`；普通条件不自动修复，避免把 callback
+ * truthiness 改成 `optionalWhen(callback, value)`。
  */
 const forbidSinglePropertyConditionalSpread = defineCheck({
   id: 'velaros/code-style/forbid-single-property-conditional-spread',
@@ -27,7 +28,7 @@ const forbidSinglePropertyConditionalSpread = defineCheck({
     '单个可选字段不要写成条件对象 spread；使用全局 toOptional(value) 表达 `?? undefined` 语义。',
   verifies: [
     '识别对象字面量中的 `...(cond ? { oneField } : {})`。',
-    '可自动修复为 `oneField: optionalWhen(cond, value)`，避免把对象解构规则机械化。',
+    '可自动修复 self 条件与 TypeGuards self 条件，避免把对象解构规则机械化。',
   ],
   tags: ['code-style', 'object-assembly'],
   defaultSeverity: 'error',
@@ -70,12 +71,32 @@ function readSinglePropertyConditionalSpread(
   return undefined
 }
 
+const NonNullishGuardNames = new Set([
+  'isPresent',
+  'isBoolean',
+  'isTrue',
+  'isFalse',
+  'isString',
+  'isNonBlankString',
+  'isNumber',
+  'isPositiveNumber',
+  'isFiniteNumber',
+  'isFunction',
+  'isBigInt',
+  'isSymbol',
+  'isObject',
+  'isRecord',
+  'isPlainObject',
+  'isArray',
+  'isNonEmptyArray',
+])
+
 function buildReplacement(
   sourceFile: ts.SourceFile,
   condition: ts.Expression,
   property: ts.ObjectLiteralElementLike,
   invertCondition: boolean
-): { propertyName: string; replacement: string } {
+): { propertyName: string; replacement: string } | undefined {
   const propertyName = readPropertyName(property, sourceFile)
   const value = readPropertyValue(property, sourceFile)
   const conditionText = condition.getText(sourceFile)
@@ -83,14 +104,33 @@ function buildReplacement(
       propertyName,
       replacement: `${propertyName}: toOptional(${value})`,
     }
-  const optionalExpression = invertCondition
-    ? `optionalWhen(!(${conditionText}), ${value})`
-    : `optionalWhen(${conditionText}, ${value})`
+
+  const guardSelf = invertCondition ? undefined : readNonNullishGuardSelf(condition, value, sourceFile)
+  if (!guardSelf) return undefined
 
   return {
     propertyName,
-    replacement: `${propertyName}: ${optionalExpression}`,
+    replacement: `${propertyName}: optionalWhen(${guardSelf.guardName}, ${guardSelf.value})`,
   }
+}
+
+function readNonNullishGuardSelf(
+  condition: ts.Expression,
+  value: string,
+  sourceFile: ts.SourceFile
+): { guardName: string; value: string } | undefined {
+  const call = unwrapParensExpression(condition)
+  if (!ts.isCallExpression(call)) return undefined
+  const callee = unwrapParensExpression(call.expression)
+  if (!ts.isIdentifier(callee) || !NonNullishGuardNames.has(callee.text)) return undefined
+  if (call.arguments.length !== 1) return undefined
+
+  const guardArg = call.arguments[0]
+  if (!guardArg) return undefined
+  const candidate = unwrapParensExpression(guardArg).getText(sourceFile)
+  if (candidate !== value) return undefined
+
+  return { guardName: callee.text, value }
 }
 
 function readObjectLiteralShape(

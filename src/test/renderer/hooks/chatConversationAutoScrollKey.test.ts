@@ -38,6 +38,18 @@ test('conversation auto-scroll reset key includes the latest outbound user messa
   assert.match(source, /autoScrollResetKey/u)
   assert.match(
     source,
-    /useScrollToBottom<HTMLDivElement>\(scrollKey,\s*autoScrollResetKey\)/u
+    /useScrollToBottom<HTMLDivElement>\(\s*scrollKey,\s*autoScrollResetKey,/u
+  )
+})
+
+test('conversation scroll position is persisted by active session', () => {
+  const source = readViewModelSource()
+
+  assert.match(source, /readChatConversationScrollPosition/u)
+  assert.match(source, /saveChatConversationScrollPosition/u)
+  assert.match(source, /restoreKey:\s*currentSession\.id/u)
+  assert.match(
+    source,
+    /useScrollToBottom<HTMLDivElement>\(\s*scrollKey,\s*autoScrollResetKey,\s*\{/u
   )
 })

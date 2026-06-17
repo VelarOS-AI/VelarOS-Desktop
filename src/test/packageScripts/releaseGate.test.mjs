@@ -44,6 +44,32 @@ test('dev startup profile is registered as a reproducible measurement command', 
   assert.match(metadata.summary, /启动/)
 })
 
+test('context attention replay harness is registered as a reproducible research command', () => {
+  assert.equal(
+    getFullRootScriptCommand('context:replay'),
+    'bun --conditions=source scripts/contextAttentionReplay.ts'
+  )
+
+  const metadata = getScriptMetadata('velaros-desktop', 'context:replay')
+  assert.equal(metadata.category, 'test')
+  assert.equal(metadata.audience, 'ai')
+  assert.equal(metadata.source, 'root')
+  assert.match(metadata.summary, /context attention/i)
+})
+
+test('context attention benchmark is registered as a reproducible research command', () => {
+  assert.equal(
+    getFullRootScriptCommand('context:benchmark'),
+    'bun --conditions=source scripts/contextAttentionBenchmark.ts'
+  )
+
+  const metadata = getScriptMetadata('velaros-desktop', 'context:benchmark')
+  assert.equal(metadata.category, 'test')
+  assert.equal(metadata.audience, 'ai')
+  assert.equal(metadata.source, 'root')
+  assert.match(metadata.summary, /benchmark/i)
+})
+
 test('root script runner forwards termination signals to the child process group', () => {
   const runnerSource = readFileSync(
     resolve(import.meta.dirname, '../../../scripts/package-scripts/run.mjs'),

@@ -394,6 +394,48 @@ test('SubAgentDispatcher reports provider health on success and failure', async 
   assert.deepEqual(failed.failures, ['openrouter'])
 })
 
+test('SubAgentDispatcher retries transient provider network failures before failing the worker', async () => {
+  installLogStub()
+  const { router, successes, failures } = createStubModelRouter()
+  const dispatcher = createDispatcher(router)
+  const workerEvents: any[] = []
+  let attempts = 0
+  dispatcher.bindAgentRunner({
+    query: async () => {
+      attempts += 1
+      if (attempts === 1) {
+        throw new AppError(
+          'NETWORK',
+          'Cannot connect to API: Client network socket disconnected before secure TLS connection was established'
+        )
+      }
+      return 'retry recovered'
+    },
+  } as any)
+
+  const result = await dispatcher.dispatch({
+    input: { subagentType: 'explore', prompt: 'inspect retry behavior' },
+    parentCtx: createParentCtx(),
+    events: createRecordingWorkerEvents(workerEvents),
+    config: baseConfig as any,
+  })
+
+  const payload = readDispatchPayload(result)
+  assert.equal(payload.status, 'completed')
+  assert.equal(payload.summary, 'retry recovered')
+  assert.equal(attempts, 2)
+  assert.deepEqual(failures, [])
+  assert.deepEqual(successes, ['openrouter'])
+  assert.ok(
+    workerEvents.some(
+      (event) =>
+        event.event === 'status' &&
+        event.status === 'running' &&
+        String(event.summary).includes('网络连接失败，正在重试子 Agent')
+    )
+  )
+})
+
 test('SubAgentDispatcher takes one upfront approval, auto-approves normal ops but still bubbles high-risk', async () => {
   installLogStub()
   const { router } = createStubModelRouter()

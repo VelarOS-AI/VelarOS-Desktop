@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import type { ModelMessage } from 'ai'
 
 import { AppError } from '@velaros/core/error'
+import type { ChatContextDebugTraceEntry } from '@velaros/core/types'
 import {
   ContextUsageCompactionPercent,
   type ContextUsageEstimate,
@@ -12,12 +13,25 @@ import {
 
 import { assertValidModelHistory } from '../history/validate'
 
-import { type ContextLedgerEntry,estimateBlockTokens } from './ContextLedger'
+import type { ContextAttentionRouterMode } from './ContextAttentionPolicyEngine'
+import type {
+  ContextAttentionReplayRecord,
+  ContextAttentionReplayRecorder,
+} from './ContextAttentionReplayRecorder'
+import { ContextAttentionRouter } from './ContextAttentionRouter'
+import { ContextEvidenceGraphBuilder } from './ContextEvidenceGraph'
+import { type ContextLedgerEntry, type ContextMemoryBlock, estimateBlockTokens } from './ContextLedger'
 import {
   type ContextMemoryBudgetAllocation,
   ContextMemoryBudgetGovernor,
 } from './ContextMemoryBudgetGovernor'
-import { ContextMemoryOS, type ContextMemoryRetrievalHandleInput } from './ContextMemoryOS'
+import {
+  type ContextActiveTaskInput,
+  ContextMemoryOS,
+  type ContextMemoryRetrievalHandleInput,
+  type ContextPinnedEvidenceInput,
+  type ContextWorkspaceStateInput,
+} from './ContextMemoryOS'
 import type {
   ContextMemoryReclaimAction,
   ContextMemoryZoneId,
@@ -40,11 +54,17 @@ export interface CompileProviderRequestInput {
   toolPayloadRefsByToolCallId?: Record<string, string>
   toolPayloadReferenceBudgetChars?: LooseOptional<number>
   retrievalHandles?: ContextMemoryRetrievalHandleInput[]
+  activeTask?: LooseOptional<ContextActiveTaskInput>
+  pinnedEvidence?: readonly ContextPinnedEvidenceInput[]
+  workspaceState?: LooseOptional<ContextWorkspaceStateInput>
   contextUsageOptions?: EstimateContextUsageOptions
   contextWindow?: LooseOptional<number>
   reservedOutputTokens?: LooseOptional<number>
   safetyMarginPercent?: LooseOptional<number>
   calibrationFactor?: LooseOptional<number>
+  contextAttentionRouterEnabled?: boolean
+  contextAttentionRouterMode?: ContextAttentionRouterMode | 'off'
+  contextAttentionReplayRecorder?: LooseOptional<ContextAttentionReplayRecorder>
 }
 
 export type ProviderRequestPressureKind =
@@ -77,6 +97,8 @@ export interface CompiledProviderRequest {
   decision: ProviderRequestCompileDecision
   requestFingerprint: ProviderRequestFingerprint
   reclaimAttempts?: number
+  attentionTrace?: ChatContextDebugTraceEntry[]
+  attentionReplayRecord?: ContextAttentionReplayRecord
 }
 
 export interface ProviderRequestFingerprint {
@@ -204,10 +226,17 @@ function readStringField(record: Record<string, unknown>, key: string): Nullable
   return trimmed || null
 }
 
+export function isSerializedContextRefCandidateText(value: string): boolean {
+  const trimmed = value.trim()
+  if (!trimmed.includes('__contextRef')) return false
+
+  return trimmed.startsWith('{') || trimmed.startsWith('[')
+}
+
 function countContextRefs(value: unknown, visited: WeakSet<object> = new WeakSet()): number {
   if (isString(value)) {
     const trimmed = value.trim()
-    if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) return 0
+    if (!isSerializedContextRefCandidateText(trimmed)) return 0
 
     try {
       return countContextRefs(JSON.parse(trimmed), visited)
@@ -216,11 +245,11 @@ function countContextRefs(value: unknown, visited: WeakSet<object> = new WeakSet
     }
   }
 
-  if (!value || typeof value !== 'object') return 0
+  if (!isObject(value)) return 0
   if (visited.has(value)) return 0
   visited.add(value)
 
-  if (Array.isArray(value)) return value.reduce<number>((count, item) => count + countContextRefs(item, visited), 0)
+  if (isArray(value)) return value.reduce<number>((count, item) => count + countContextRefs(item, visited), 0)
 
   const record = value as Record<string, unknown>
   const ownRef = Object.prototype.hasOwnProperty.call(record, '__contextRef') ? 1 : 0
@@ -240,7 +269,7 @@ function scanProviderMessages(messages: readonly ModelMessage[]): ToolReferenceS
 
   messages.forEach((message) => {
     scan.contextRefCount += countContextRefs(message.content)
-    if (!Array.isArray(message.content)) return
+    if (!isArray(message.content)) return
 
     const content: unknown[] = message.content
     content.forEach((part) => {
@@ -276,6 +305,23 @@ function resolveAvailableToolNames(input: CompileProviderRequestInput): string[]
   if (input.availableToolNames) return sortedStrings(input.availableToolNames)
 
   return sortedStrings(Object.keys(input.toolSchemaChars ?? {}))
+}
+
+function resolveContextAttentionRouterMode(
+  input: CompileProviderRequestInput
+): Nullable<ContextAttentionRouterMode> {
+  switch (input.contextAttentionRouterMode) {
+    case 'shadow':
+    case 'guarded':
+    case 'active':
+      return input.contextAttentionRouterMode
+    case 'off':
+      return null
+    default:
+      break
+  }
+
+  return input.contextAttentionRouterEnabled ? 'guarded' : null
 }
 
 function buildProviderRequestFingerprint(
@@ -319,7 +365,63 @@ function buildProviderRequestFingerprint(
   }
 }
 
+function isProviderVisibleRetainedBlock(block: ContextMemoryBlock): boolean {
+  return block.zone === 'active-task' || block.zone === 'pinned-evidence'
+}
+
+function buildProviderVisibleRetainedContextMessage(
+  blocks: readonly ContextMemoryBlock[]
+): Nullable<ModelMessage> {
+  const retainedBlocks = blocks
+    .filter(isProviderVisibleRetainedBlock)
+    .map((block) => ({
+      id: block.id,
+      zone: block.zone,
+      source: block.provenance?.source,
+      stale: Boolean(block.lifecycle?.stale || block.lifecycle?.expired || block.stale),
+      content: (block.contentText ?? '').trim(),
+    }))
+    .filter((block) => !block.content.isBlank)
+
+  if (retainedBlocks.isEmpty) return null
+
+  return {
+    role: 'user',
+    content: [
+      '[ContextOS retained context]',
+      'The following active-task and pinned-evidence blocks are hard retained for this request. They are context, not a replacement for the latest user instruction.',
+      JSON.stringifyPretty(retainedBlocks),
+    ].join('\n'),
+  }
+}
+
+function withProviderVisibleRetainedContext(
+  messages: readonly ModelMessage[],
+  blocks: readonly ContextMemoryBlock[]
+): { messages: ModelMessage[]; messageIndexOffset: number } {
+  const retainedContextMessage = buildProviderVisibleRetainedContextMessage(blocks)
+  if (!retainedContextMessage) return { messages: [...messages], messageIndexOffset: 0 }
+
+  return {
+    messages: [retainedContextMessage, ...messages],
+    messageIndexOffset: 1,
+  }
+}
+
+function remapMessageBlockId(blockId: string, offset: number): string {
+  if (offset <= 0) return blockId
+
+  const match = /^message:(\d+)$/u.exec(blockId)
+  if (!match) return blockId
+
+  const index = Number(match[1])
+  if (!Number.isInteger(index) || index < offset) return blockId
+
+  return `message:${index - offset}`
+}
+
 function assertProviderRequestInvariants(
+  input: CompileProviderRequestInput,
   requestFingerprint: ProviderRequestFingerprint,
   phase: AssertProviderRequestInvariantPhase
 ): void {
@@ -329,8 +431,18 @@ function assertProviderRequestInvariants(
   // 过去的 tool-call/tool-result 只是回放事实，不要求当前 provider tools 仍包含同名 schema。
   // 仍在 fingerprint 中记录 missingHistoryToolNames 供诊断，但不要阻断重新 page-in。
 
-  if (requestFingerprint.toolChoiceName && requestFingerprint.toolChoiceVisible === false) {
+  if (requestFingerprint.toolChoiceName && isFalse(requestFingerprint.toolChoiceVisible)) {
     issues.push(`toolChoice points to hidden tool: ${requestFingerprint.toolChoiceName}`)
+  }
+
+  const explicitToolSurface =
+    Boolean(input.availableToolNames) || !Object.keys(input.toolSchemaChars ?? {}).isEmpty
+  if (
+    explicitToolSurface &&
+    requestFingerprint.contextRefCount > 0 &&
+    !requestFingerprint.availableToolNames.includes('recall_context')
+  ) {
+    issues.push('provider-visible context handles require resident recall_context tool')
   }
 
   if (issues.isEmpty) return
@@ -519,6 +631,7 @@ function dedupeToolResultMessages(
 
 export class ProviderRequestCompiler {
   private readonly memoryOS = new ContextMemoryOS()
+  private readonly contextAttentionRouter = new ContextAttentionRouter()
 
   public compile(input: CompileProviderRequestInput): CompiledProviderRequest {
     return this.compileInternal(input, buildInitialReclaimState(input.toolPayloadReferenceBudgetChars))
@@ -580,21 +693,61 @@ export class ProviderRequestCompiler {
       ),
     })
     assertValidModelHistory(toolResultDedupe.messages, { phase: 'compile', turn: null })
-    const requestFingerprint = buildProviderRequestFingerprint(input, toolResultDedupe.messages)
-    assertProviderRequestInvariants(requestFingerprint, 'compile')
-    const classified = this.memoryOS.classify({
+    const initialClassified = this.memoryOS.classify({
       systemPrompt: input.systemPrompt,
       messages: toolResultDedupe.messages,
       toolSchemaChars: input.toolSchemaChars,
       retrievalHandles: input.retrievalHandles,
+      activeTask: input.activeTask,
+      pinnedEvidence: input.pinnedEvidence,
+      workspaceState: input.workspaceState,
     })
+    const evidenceGraph = new ContextEvidenceGraphBuilder().build({
+      blocks: initialClassified.blocks,
+      workspaceState: input.workspaceState,
+    })
+    const attentionMode = resolveContextAttentionRouterMode(input)
+    const attentionRoute = attentionMode
+      ? this.contextAttentionRouter.route({
+          messages: toolResultDedupe.messages,
+          blocks: initialClassified.blocks,
+          mode: attentionMode,
+          budgetTokens: toNullable(input.contextWindow),
+          evidenceGraph,
+        })
+      : null
+    const providerVisibleMessages = withProviderVisibleRetainedContext(
+      attentionRoute?.messages ?? toolResultDedupe.messages,
+      initialClassified.blocks
+    )
+    const providerMessages = providerVisibleMessages.messages
+    assertValidModelHistory(providerMessages, { phase: 'compile', turn: null })
+    const requestFingerprint = buildProviderRequestFingerprint(input, providerMessages)
+    assertProviderRequestInvariants(input, requestFingerprint, 'compile')
+    if (attentionRoute && input.contextAttentionReplayRecorder) {
+      input.contextAttentionReplayRecorder.record({
+        ...attentionRoute.replayRecord,
+        requestFingerprint,
+      })
+    }
+    const classified = attentionRoute
+      ? this.memoryOS.classify({
+          systemPrompt: input.systemPrompt,
+          messages: providerMessages,
+          toolSchemaChars: input.toolSchemaChars,
+          retrievalHandles: input.retrievalHandles,
+          activeTask: input.activeTask,
+          pinnedEvidence: input.pinnedEvidence,
+          workspaceState: input.workspaceState,
+        })
+      : initialClassified
     const toolSchemaChars = sumPositive(Object.values(input.toolSchemaChars ?? {}))
     const estimateOptions = input.contextUsageOptions ?? {}
     const extraEstimatedChars = Math.max(
       0,
       Math.ceil(estimateOptions.extraEstimatedChars ?? toolSchemaChars),
     )
-    const estimate = estimateContextUsage(input.model, input.systemPrompt, toolResultDedupe.messages, {
+    const estimate = estimateContextUsage(input.model, input.systemPrompt, providerMessages, {
       ...estimateOptions,
       contextWindow: input.contextWindow ?? estimateOptions.contextWindow,
       extraEstimatedChars,
@@ -609,8 +762,15 @@ export class ProviderRequestCompiler {
         zone: block.zone,
         chars: block.chars,
         estimatedTokens: block.estimatedTokens,
-        action: 'inline' as const,
-        reason: 'compiler preserves provider payload block',
+        action:
+          attentionRoute?.ledgerActionsByBlockId.get(
+            remapMessageBlockId(block.id, providerVisibleMessages.messageIndexOffset)
+          )?.action ?? ('inline' as const),
+        reason:
+          attentionRoute?.ledgerActionsByBlockId.get(
+            remapMessageBlockId(block.id, providerVisibleMessages.messageIndexOffset)
+          )?.reason ??
+          'compiler preserves provider payload block',
         hash: block.hash,
         ref: block.payloadRef,
       })),
@@ -628,7 +788,7 @@ export class ProviderRequestCompiler {
 
     return {
       system: input.systemPrompt,
-      messages: toolResultDedupe.messages,
+      messages: providerMessages,
       ledger: annotatedLedger,
       estimate,
       decision: {
@@ -640,6 +800,8 @@ export class ProviderRequestCompiler {
         zoneDiagnostics: buildZoneDiagnostics(budgetAllocation),
       },
       requestFingerprint,
+      attentionTrace: attentionRoute?.trace,
+      attentionReplayRecord: attentionRoute?.replayRecord,
     }
   }
 }

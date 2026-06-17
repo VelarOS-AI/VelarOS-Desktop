@@ -123,6 +123,44 @@ test('planCapabilityRun preloads workspace inspection and forces tool_map', () =
   assert.ok(plan.residentToolNames.includes(WorkspaceKernelToolNames.read))
 })
 
+test('planCapabilityRun exposes individually page-in tools even when their category is not enabled', () => {
+  const runCommand = WorkspaceKernelToolNames.runCommand
+  const categories = [
+    {
+      category: { id: 'general' as ToolCategoryId },
+      tools: ToolSpaceTools.map((name) => descriptor(name, 'general')),
+    },
+    {
+      category: { id: 'workspace-execute' as ToolCategoryId },
+      tools: [descriptor(runCommand, 'workspace-execute')],
+    },
+  ]
+
+  const plan = capabilityRunPlanner.plan({
+    messages: [user('继续')],
+    runProfile: 'balanced',
+    configuredTools: [...ToolSpaceTools, runCommand],
+    roleAllowedTools: [...ToolSpaceTools, runCommand],
+    currentVisibleToolNames: ToolSpaceTools,
+    enabledToolCategoryIds: ['general'],
+    budgetOverrideToolCategoryIds: [],
+    budgetOverrideToolNames: [runCommand],
+    visibleEnabledToolCategories: [categories[0]],
+    runtimeToolCategories: categories,
+    allowedToolCategoryIds: ['general', 'workspace-execute'],
+    hasWorkspaceRoot: true,
+    turn: 2,
+    toolSchemaChars: Object.fromEntries(
+      [...ToolSpaceTools, runCommand].map((name) => [name, 100])
+    ),
+    toolSchemaCharBudget: 100_000,
+    toolUsageScores: {},
+  })
+
+  assert.ok(plan.baseAllowedToolNames.includes(runCommand))
+  assert.ok(plan.residentToolNames.includes(runCommand))
+})
+
 test('planCapabilityRun does not pass illegal forced toolChoice when discovery tool is dropped', () => {
   const plan = capabilityRunPlanner.plan({
     messages: [user('去读代码')],

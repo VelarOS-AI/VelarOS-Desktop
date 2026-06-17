@@ -1045,6 +1045,89 @@ test('ToolExecutor extracts pinned evidence from workspace read results', async 
   assert.deepEqual(events[0]?.evidence, evidence)
 })
 
+test('ToolExecutor blocks workspace edits from pruned code handles until recall_context runs', async () => {
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      error: () => undefined,
+      info: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+  const events: any[] = []
+  const executed: string[] = []
+  const toolRegistry = createToolRegistryStub()
+  toolRegistry.get = (toolName: string) => ({
+    name: toolName,
+    schema: passthroughSchema,
+    isConcurrencySafe: () => true,
+    execute: async (input: Record<string, unknown>) => {
+      executed.push(toolName)
+      return { ok: true, input }
+    },
+  }) as any
+  toolRegistry.getDescriptor = (toolName: string) => ({
+    name: toolName,
+    permissions: toolName === 'ws_apply_edit' ? ['fs:write'] : [],
+  }) as any
+  toolRegistry.listAvailable = () => [
+    { name: 'recall_context' },
+    { name: 'ws_apply_edit' },
+  ] as any
+
+  const executor = new ToolExecutor(
+    createToolExecutorBaseContext() as any,
+    createEventsStub((event) => events.push(event)) as any,
+    toolRegistry as any,
+    {
+      contextAttentionGuard: {
+        providerMessages: [
+          {
+            role: 'tool',
+            content: [
+              {
+                type: 'tool-result',
+                toolCallId: 'call_read_config',
+                toolName: 'read_file',
+                output: {
+                  type: 'text',
+                  value: JSON.stringify({
+                    __contextRef: 'attention-code-pruned-context-handle',
+                    recall: {
+                      tool: 'recall_context',
+                      args: { ref: 'call_read_config', refKind: 'tool-payload' },
+                    },
+                  }),
+                },
+              },
+            ],
+          } as any,
+        ],
+      },
+    }
+  )
+
+  executor.enqueue('edit-1', 'ws_apply_edit', { transactionId: 'tx-1' }, true)
+  let results = await executor.collectAll()
+  assert.equal(results[0]?.error?.includes('recall_context'), true)
+  assert.deepEqual(executed, [])
+
+  executor.enqueue(
+    'recall-1',
+    'recall_context',
+    { ref: 'call_read_config', refKind: 'tool-payload', reason: 'need full code' },
+    true
+  )
+  results = await executor.collectAll()
+  assert.equal(results.at(-1)?.error, undefined)
+
+  executor.enqueue('edit-2', 'ws_apply_edit', { transactionId: 'tx-2' }, true)
+  results = await executor.collectAll()
+  assert.equal(results.at(-1)?.error, undefined)
+  assert.deepEqual(executed, ['recall_context', 'ws_apply_edit'])
+})
+
 test('ToolExecutor re-checks restricted role tool visibility after browser mode changes', async () => {
   Reflect.set(globalThis, 'Log', {
     tag: () => ({

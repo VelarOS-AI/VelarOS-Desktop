@@ -28,6 +28,8 @@ test('system config stores global runtime defaults for advanced settings', () =>
     'runProfileOverride',
     'autoMemoryEnabled',
     'workspaceSandboxEnabled',
+    'contextAttentionRouterEnabled',
+    'contextAttentionRouterMode',
     'permissionConfirmationMode',
   ]) {
     assert.match(types, new RegExp(`${field}:`, 'u'))
@@ -66,8 +68,10 @@ test('settings pages render runtime memory, sandbox, and open permission control
   assert.doesNotMatch(systemSection, /orchestratorMode/u)
   assert.match(systemSection, /autoMemoryEnabled/u)
   assert.match(systemSection, /workspaceSandboxEnabled/u)
+  assert.match(systemSection, /contextAttentionRouterMode/u)
   assert.doesNotMatch(settingsHook, /orchestratorMode/u)
   assert.doesNotMatch(settingsHook, /runProfileOverrideOptions/u)
+  assert.match(settingsHook, /contextAttentionRouterModeOptions/u)
   assert.match(permissionSection, /Select/u)
   assert.doesNotMatch(permissionSection, /SegmentedControl/u)
   assert.match(permissionHook, /permissionConfirmationModeOptions/u)
@@ -76,9 +80,15 @@ test('settings pages render runtime memory, sandbox, and open permission control
   assert.match(zhMessages, /permissionConfirmationModeStandardOpenLabel: '标准开放'/u)
   assert.match(zhMessages, /permissionConfirmationModeNeverAskLabel: '完全放开'/u)
   assert.match(zhMessages, /permissionConfirmationModeAskEveryTimeLabel: '手动确认'/u)
+  assert.match(zhMessages, /contextAttentionRouterModeShadowLabel: '仅记录'/u)
+  assert.match(zhMessages, /contextAttentionRouterModeGuardedLabel: '受控接管'/u)
+  assert.match(zhMessages, /contextAttentionRouterModeActiveLabel: '主动优化'/u)
   assert.match(enMessages, /permissionConfirmationModeStandardOpenLabel: 'Standard open'/u)
   assert.match(enMessages, /permissionConfirmationModeNeverAskLabel: 'Never ask'/u)
   assert.match(enMessages, /permissionConfirmationModeAskEveryTimeLabel: 'Manual confirm'/u)
+  assert.match(enMessages, /contextAttentionRouterModeShadowLabel: 'Trace only'/u)
+  assert.match(enMessages, /contextAttentionRouterModeGuardedLabel: 'Guarded routing'/u)
+  assert.match(enMessages, /contextAttentionRouterModeActiveLabel: 'Active optimization'/u)
 })
 
 test('settings page folds editor roots and prompt appendix into the primary system card', () => {

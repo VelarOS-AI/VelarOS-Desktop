@@ -52,6 +52,7 @@ const SoloLongTaskAnchorMinMessages = 6
 const SoloLongTaskAnchorTargetPercent = 1
 
 interface AgentLoopLogger {
+  debug?(message: string, details?: Record<string, unknown>): void
   info(message: string, details?: Record<string, unknown>): void
   warn(message: string, details?: Record<string, unknown>): void
 }
@@ -220,14 +221,20 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
     )
     if (sanitization.removedMessages > 0 || sanitization.changedMessages > 0) {
       args.history.splice(0, args.history.length, ...sanitization.history)
-      this.log.warn('history sanitized', {
+      const details = {
         mode: args.mode,
         turn: args.turn,
         removedMessages: sanitization.removedMessages,
         changedMessages: sanitization.changedMessages,
         issues: sanitization.issues,
         remainingMessages: args.history.length,
-      })
+      }
+      const hasStructuralIssues = !sanitization.issues.isEmpty || sanitization.removedMessages > 0
+      if (hasStructuralIssues) {
+        this.log.warn('history sanitized', details)
+      } else {
+        this.log.debug?.('history sanitized', details)
+      }
     }
 
     this.ensureNonEmptyHistory(args.history, originalHistory, args.mode, args.turn)

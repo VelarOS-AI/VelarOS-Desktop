@@ -292,26 +292,42 @@ export function useSystemConfigActions({
 
   const setAdvancedRuntimeConfig = useCallback(
     async (patch: Partial<SystemAdvancedRuntimeConfig>): Promise<Result<void>> =>
-      persistConfig((current) => ({
-        ...current,
-        advancedRuntime: {
-          ...current.advancedRuntime,
-          ...patch,
-          runProfileOverride: resolveRunProfileSelectionId(
-            patch.runProfileOverride,
-            current.advancedRuntime.runProfileOverride,
-            'advancedRuntime.runProfileOverride'
-          ),
-          autoMemoryEnabled: isBoolean(patch.autoMemoryEnabled)
-            ? patch.autoMemoryEnabled
-            : current.advancedRuntime.autoMemoryEnabled,
-          workspaceSandboxEnabled: isBoolean(patch.workspaceSandboxEnabled)
-            ? patch.workspaceSandboxEnabled
-            : current.advancedRuntime.workspaceSandboxEnabled,
-          permissionConfirmationMode:
-            patch.permissionConfirmationMode ?? current.advancedRuntime.permissionConfirmationMode,
-        },
-      })),
+      persistConfig((current) => {
+        const contextAttentionRouterMode =
+          patch.contextAttentionRouterMode === 'off' ||
+          patch.contextAttentionRouterMode === 'shadow' ||
+          patch.contextAttentionRouterMode === 'guarded' ||
+          patch.contextAttentionRouterMode === 'active'
+            ? patch.contextAttentionRouterMode
+            : isBoolean(patch.contextAttentionRouterEnabled)
+              ? patch.contextAttentionRouterEnabled
+                ? 'guarded'
+                : 'off'
+              : current.advancedRuntime.contextAttentionRouterMode
+
+        return {
+          ...current,
+          advancedRuntime: {
+            ...current.advancedRuntime,
+            ...patch,
+            runProfileOverride: resolveRunProfileSelectionId(
+              patch.runProfileOverride,
+              current.advancedRuntime.runProfileOverride,
+              'advancedRuntime.runProfileOverride'
+            ),
+            autoMemoryEnabled: isBoolean(patch.autoMemoryEnabled)
+              ? patch.autoMemoryEnabled
+              : current.advancedRuntime.autoMemoryEnabled,
+            workspaceSandboxEnabled: isBoolean(patch.workspaceSandboxEnabled)
+              ? patch.workspaceSandboxEnabled
+              : current.advancedRuntime.workspaceSandboxEnabled,
+            contextAttentionRouterEnabled: contextAttentionRouterMode !== 'off',
+            contextAttentionRouterMode,
+            permissionConfirmationMode:
+              patch.permissionConfirmationMode ?? current.advancedRuntime.permissionConfirmationMode,
+          },
+        }
+      }),
     [persistConfig]
   )
 

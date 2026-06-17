@@ -1,3 +1,5 @@
+import type { ModelMessage } from 'ai'
+
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import {
@@ -9,6 +11,7 @@ import {
 } from '@velaros/core/types'
 
 import { contextEvidenceLedger } from '../agent/ContextEvidenceLedger'
+import { ContextCodeEditRecallGuard } from '../agent/context/ContextCodeEditRecallGuard'
 import { cloneOrchestratorSnapshot, type OrchestratorRuntimeSnapshot } from '../orchestration'
 
 import { BrowserToolResultEnhancer, type ToolResultModelImage } from './BrowserToolResultEnhancer'
@@ -49,6 +52,10 @@ interface ActiveToolExecutionContext {
   args: Record<string, unknown>
   isConcurrencySafe: boolean
   toolContext: ToolExecutionPolicyContext
+}
+
+export interface ToolExecutorContextAttentionGuardInput {
+  providerMessages: readonly ModelMessage[]
 }
 
 export interface PendingTool {
@@ -95,6 +102,9 @@ export class ToolExecutor {
   private readonly executionPolicy: ToolExecutionPolicy
   private readonly browserToolResultEnhancer: BrowserToolResultEnhancer
   private readonly controlToolRunner: ControlToolRunner
+  private readonly codeEditRecallGuard = new ContextCodeEditRecallGuard()
+  private contextAttentionGuardMessages: readonly ModelMessage[] = []
+  private readonly recalledContextRefs = new Set<string>()
 
   constructor(
     ctx: ToolExecutionPolicyContext,
@@ -105,7 +115,10 @@ export class ToolExecutor {
      *   `SoloLoop` / `QueryTurn` 在生产路径都走这条，policy 是无状态的所以共享安全。
      * - 传入 `ToolExecutionPolicyRegistry`：保留旧契约，主要给单测使用。
      */
-    policyOrRegistry: ToolExecutionPolicy | ToolExecutionPolicyRegistry
+    policyOrRegistry: ToolExecutionPolicy | ToolExecutionPolicyRegistry,
+    options: {
+      contextAttentionGuard?: LooseOptional<ToolExecutorContextAttentionGuardInput>
+    } = {}
   ) {
     this.ctx = ctx
     this.events = events
@@ -129,6 +142,13 @@ export class ToolExecutor {
     })
     // 当某个工具出错时只取消兄弟工具，不影响整个 agent
     this.siblingAbort = new AbortController()
+    if (options.contextAttentionGuard) {
+      this.configureContextAttentionGuard(options.contextAttentionGuard)
+    }
+  }
+
+  public configureContextAttentionGuard(input: ToolExecutorContextAttentionGuardInput): void {
+    this.contextAttentionGuardMessages = input.providerMessages
   }
 
   /**
@@ -142,6 +162,11 @@ export class ToolExecutor {
   ): void {
     // TODO[主链路-47]: tool-call 从模型流进入这里；并发安全工具可并行，有副作用工具会排队串行。
     const pendingArgs = args ?? {}
+    const guardDecision = this.codeEditRecallGuard.evaluate({
+      messages: this.contextAttentionGuardMessages,
+      toolName,
+      recalledRefs: [...this.recalledContextRefs],
+    })
     const pending: PendingTool = {
       toolCallId,
       toolName,
@@ -151,6 +176,21 @@ export class ToolExecutor {
       status: 'queued',
     }
     this.tools.push(pending)
+    if (!guardDecision.allowed) {
+      pending.status = 'done'
+      this.finalizeResult(pending, {
+        toolCallId,
+        toolName,
+        args: pendingArgs,
+        error: guardDecision.reason,
+        result: this.buildToolFailureResult(
+          'context_recall_required_before_edit',
+          guardDecision.reason,
+          toolName
+        ),
+      })
+      return
+    }
     this.drainQueue()
   }
 
@@ -478,6 +518,10 @@ export class ToolExecutor {
     })
     if (evidence.length) {
       finalResult.evidence = evidence
+    }
+    if (finalResult.toolName === 'recall_context' && !finalResult.error) {
+      const ref = tool.args.ref
+      if (isString(ref)) this.recalledContextRefs.add(ref)
     }
     tool.result = finalResult
 

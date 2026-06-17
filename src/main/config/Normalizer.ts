@@ -581,6 +581,7 @@ class ConfigNormalizer {
   private normalizeAdvancedRuntimeConfig(
     input: PersistedAdvancedRuntimeConfigInput
   ): SystemConfig['advancedRuntime'] {
+    const contextAttentionRouterMode = this.resolveContextAttentionRouterMode(input)
     return {
       runProfileOverride: resolveRunProfileSelectionId(
         input?.runProfileOverride,
@@ -593,8 +594,29 @@ class ConfigNormalizer {
       workspaceSandboxEnabled: isBoolean(input?.workspaceSandboxEnabled)
         ? input.workspaceSandboxEnabled
         : DefaultSystemConfig.advancedRuntime.workspaceSandboxEnabled,
+      contextAttentionRouterEnabled: contextAttentionRouterMode !== 'off',
+      contextAttentionRouterMode: contextAttentionRouterMode,
       permissionConfirmationMode: this.resolvePermissionConfirmationMode(input),
     }
+  }
+
+  private resolveContextAttentionRouterMode(
+    input: PersistedAdvancedRuntimeConfigInput
+  ): SystemConfig['advancedRuntime']['contextAttentionRouterMode'] {
+    switch (input?.contextAttentionRouterMode) {
+      case 'off':
+      case 'shadow':
+      case 'guarded':
+      case 'active':
+        return input.contextAttentionRouterMode
+      default:
+        break
+    }
+
+    if (isTrue(input?.contextAttentionRouterEnabled)) return 'guarded'
+    if (isFalse(input?.contextAttentionRouterEnabled)) return 'off'
+
+    return DefaultSystemConfig.advancedRuntime.contextAttentionRouterMode
   }
 
   private resolvePermissionConfirmationMode(

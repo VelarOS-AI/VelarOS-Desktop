@@ -1,4 +1,4 @@
-const VectorFailureLogWindowMs = 60_000
+export const VectorFailureLogWindowMs = 10 * 60_000
 
 interface VectorFailureLogger {
   warn(message: string, payload?: unknown): void

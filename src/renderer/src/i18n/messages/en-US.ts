@@ -1369,6 +1369,7 @@ export const enUSMessages = {
     downloadTurnCount: 'Turns',
     modelContextSize: 'Captured snapshot size',
     providerRequestLedger: 'Provider request ledger',
+    providerRequestRawSnapshot: 'Full provider request snapshot',
     toolSchemaSavingsSummary:
       'tool parameters {profile} · schema {current}/{baseline} · saved {percent}%',
     modelContextSystem: 'System',
@@ -2356,6 +2357,16 @@ export const enUSMessages = {
     workspaceSandboxEnabledLabel: 'Workspace sandbox',
     workspaceSandboxEnabledHint:
       'Allow the primary agent to run code changes in an isolated workspace before writing results back.',
+    contextAttentionRouterEnabledLabel: 'Experimental context attention router',
+    contextAttentionRouterEnabledHint:
+      'Score history, evidence, and tool results against the current request. When enabled, only low-risk old context is guardedly downgraded.',
+    contextAttentionRouterModeLabel: 'Experimental context attention router',
+    contextAttentionRouterModeHint:
+      'Choose whether the router only records scores or guardedly downgrades low-risk old context.',
+    contextAttentionRouterModeOffLabel: 'Off',
+    contextAttentionRouterModeShadowLabel: 'Trace only',
+    contextAttentionRouterModeGuardedLabel: 'Guarded routing',
+    contextAttentionRouterModeActiveLabel: 'Active optimization',
     defaultEditorLabel: 'Default editor',
     defaultEditorHint:
       'Use the selected editor first when opening files, paths, or reviewing changes from chat.',

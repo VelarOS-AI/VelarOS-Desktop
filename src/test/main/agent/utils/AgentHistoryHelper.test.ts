@@ -933,6 +933,80 @@ test('prepareHistory logs structural sanitization issues instead of only aggrega
   )
 })
 
+test('prepareHistory keeps non-structural sanitization out of warning logs', () => {
+  const warnings: Array<{ message: string; details?: Record<string, unknown> }> = []
+  const debugs: Array<{ message: string; details?: Record<string, unknown> }> = []
+  const manager = new AgentLoopHistoryManager(
+    new AgentHistoryHelper(),
+    { emitContextCompaction: () => undefined },
+    {
+      listAvailable: () => [],
+      estimateToolsSerializedChars: () => 0,
+    },
+    {
+      debug: (message, details) => debugs.push({ message, details }),
+      info: () => undefined,
+      warn: (message, details) => warnings.push({ message, details }),
+    }
+  )
+  const content = '# Generated artifact\n\n'.repeat(2_000)
+  const history: ModelMessage[] = [
+    {
+      role: 'assistant',
+      content: [
+        {
+          type: 'tool-call',
+          toolCallId: 'tool-1',
+          toolName: 'ws_apply_edit',
+          input: {
+            path: '/tmp/generated.md',
+            content,
+          },
+        },
+      ],
+    },
+    {
+      role: 'tool',
+      content: [
+        {
+          type: 'tool-result',
+          toolCallId: 'tool-1',
+          toolName: 'ws_apply_edit',
+          output: {
+            type: 'text',
+            value: '{"path":"/tmp/generated.md"}',
+          },
+        },
+      ],
+    },
+    {
+      role: 'user',
+      content: '继续',
+    },
+  ]
+
+  manager.prepareHistory({
+    mode: 'solo',
+    model,
+    systemPrompt,
+    history,
+    turn: 1,
+    contextUsageOptions: { contextWindow: 100_000 },
+    toolContext: {
+      codingSession: {
+        getWorkspaceRevisionHints: () => ({}),
+        getWorkspaceExternallyTouchedPaths: () => [],
+      },
+    },
+  })
+
+  assert.equal(warnings.some((entry) => entry.message === 'history sanitized'), false)
+  const sanitizationDebug = debugs.find((entry) => entry.message === 'history sanitized')
+  assert.ok(sanitizationDebug)
+  assert.equal(sanitizationDebug.details?.removedMessages, 0)
+  assert.deepEqual(sanitizationDebug.details?.issues, [])
+})
+
 test('sanitizeHistory prunes historical images while keeping the current turn image', () => {
   const oldImage = 'a'.repeat(120_000)
   const currentImage = 'b'.repeat(120_000)

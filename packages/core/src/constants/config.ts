@@ -76,6 +76,8 @@ export const DefaultSystemConfig: SystemConfig = {
     runProfileOverride: 'auto',
     autoMemoryEnabled: true,
     workspaceSandboxEnabled: true,
+    contextAttentionRouterEnabled: false,
+    contextAttentionRouterMode: 'off',
     permissionConfirmationMode: 'standard-open',
   },
 }

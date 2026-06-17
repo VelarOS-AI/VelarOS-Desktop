@@ -577,8 +577,9 @@ class SoloStreamLoop<
           toolAllocatorPlan,
           args.toolContext.codingSession.getToolLayerTelemetryMetrics?.(turn)
         ),
-        turnPlanningTelemetry:
-          args.toolContext.codingSession.getLastTurnPlanningTelemetry?.() ?? null,
+        turnPlanningTelemetry: toNullable(
+          args.toolContext.codingSession.getLastTurnPlanningTelemetry?.()
+        ),
       })
       args.events.emitTurnContext({
         ...turnContextPayload,
@@ -609,6 +610,10 @@ class SoloStreamLoop<
               history: args.history,
               contextWindow: roleRuntime.contextWindow,
               contextUsageOptions,
+              contextAttentionRouterEnabled:
+                args.systemConfig.advancedRuntime.contextAttentionRouterEnabled,
+              contextAttentionRouterMode:
+                args.systemConfig.advancedRuntime.contextAttentionRouterMode,
               toolContext: args.toolContext,
               allowTools: allowedTools,
               toolSchemaChars,
@@ -760,7 +765,7 @@ function findSoloCurrentGoalArtifact(
     .filter((artifact) => artifact.status !== 'archived')
     .sort((left, right) => right.updatedAt - left.updatedAt)
 
-  return goals.find((artifact) => readSoloGoalStatus(artifact) === 'active') ?? goals[0] ?? null
+  return toNullable(goals.find((artifact) => readSoloGoalStatus(artifact) === 'active') ?? goals[0])
 }
 
 async function inspectSoloGoalState(

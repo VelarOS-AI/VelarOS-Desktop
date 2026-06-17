@@ -137,9 +137,11 @@ log.event('memory_upserted', { memoryId, chunkCount })
 当前主进程默认挂了一个文件 transport：
 
 - 文件实现：[src/main/bootstrap/FileLog.ts](../src/main/bootstrap/FileLog.ts)（`createFileLogTransport`）
-- 文件只持久化 `warn` / `error` / `fatal` 消息，不写入 `debug`、`info` 或事件流水
-- 开发环境输出文件：项目根目录 `.data/logs/main.log`
-- 生产环境输出文件：`app.getPath('logs')/main.log`
+- 文件只持久化消息日志，不写入事件流水；开发环境从 `trace` 起写入，生产环境从 `warn` 起写入
+- 文件按本地日期拆分：基础路径 `main.log` 会写成 `main-YYYY-MM-DD.log`
+- 开发环境输出文件：项目根目录 `.data/logs/main-YYYY-MM-DD.log`
+- 生产环境输出文件：`app.getPath('logs')/main-YYYY-MM-DD.log`
+- 控制台输出会给级别加颜色，时间和 scope 使用灰色；文件日志仍保持纯 JSONL，不写入 ANSI 颜色码
 
 ### 渲染进程
 
@@ -199,6 +201,8 @@ Log.tryAddTransport(createFileLogTransport({
   filePath: '/path/to/main.log',
 }))
 ```
+
+上面的 `filePath` 是基础路径；transport 会按记录时间写入 `/path/to/main-YYYY-MM-DD.log`。
 
 ## 当前约定
 

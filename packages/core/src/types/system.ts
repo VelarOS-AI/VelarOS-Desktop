@@ -222,11 +222,14 @@ export interface SystemBrowserConfig {
 }
 
 export type PermissionConfirmationMode = 'standard-open' | 'never-ask' | 'ask-every-time'
+export type ContextAttentionRouterMode = 'off' | 'shadow' | 'guarded' | 'active'
 
 export interface SystemAdvancedRuntimeConfig {
   runProfileOverride: RunProfileSelectionId
   autoMemoryEnabled: boolean
   workspaceSandboxEnabled: boolean
+  contextAttentionRouterEnabled: boolean
+  contextAttentionRouterMode: ContextAttentionRouterMode
   permissionConfirmationMode: PermissionConfirmationMode
 }
 

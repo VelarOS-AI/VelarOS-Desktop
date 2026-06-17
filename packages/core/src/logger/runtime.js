@@ -1,5 +1,5 @@
 import { LogAssertionError, LogError } from './errors.js';
-import { buildConsolePayload, detectEnvironment, detectLevel, detectPlatform, filterDefined, formatTimestamp, isPromiseLike, LEVEL_TO_CONSOLE_METHOD, LEVEL_TO_NUMERIC, LEVEL_TO_PREFIX, mergeContext, shouldDispatch, } from './helpers.js';
+import { buildConsolePayload, detectEnvironment, detectLevel, detectPlatform, filterDefined, formatConsoleTag, isPromiseLike, LEVEL_TO_CONSOLE_METHOD, LEVEL_TO_NUMERIC, mergeContext, shouldDispatch, } from './helpers.js';
 import { Logger } from './Logger.js';
 const INTERNAL_CONSOLE_TRANSPORT_ID = '__console__';
 export class LogRuntime {
@@ -165,8 +165,7 @@ export class LogRuntime {
         if (!this.state.consoleEnabled || record.kind !== 'message')
             return;
         const method = LEVEL_TO_CONSOLE_METHOD[record.level];
-        const timestamp = formatTimestamp(record.timestamp);
-        const tag = `${timestamp} ${LEVEL_TO_PREFIX[record.level]} [${record.scope}]`;
+        const tag = formatConsoleTag(record.level, record.timestamp, record.scope);
         const payload = buildConsolePayload(record);
         // eslint-disable-next-line no-console -- runtime console transport writes to the configured console method.
         console[method](tag, ...payload);

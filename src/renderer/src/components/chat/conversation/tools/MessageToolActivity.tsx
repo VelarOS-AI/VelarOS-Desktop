@@ -89,12 +89,14 @@ export function ToolActivityDisclosure({
   blocks,
   children,
   defaultExpanded = false,
+  hasFollowingContent = true,
   isRunning,
   label,
 }: {
   blocks?: ToolCallBlockType[]
   children: ReactNode | (() => ReactNode)
   defaultExpanded?: boolean
+  hasFollowingContent?: boolean
   isRunning?: boolean
   label?: string
 }): ReactElement {
@@ -131,9 +133,10 @@ export function ToolActivityDisclosure({
       currentContentRequested: contentRequested,
       wasRunning: lastHasRunningToolRef.current,
       hasRunningTool,
+      hasFollowingContent,
     })
 
-    lastHasRunningToolRef.current = hasRunningTool
+    lastHasRunningToolRef.current = hasRunningTool || (lastHasRunningToolRef.current && !hasFollowingContent)
 
     if (nextLifecycle.expanded !== expanded) {
       setExpanded(nextLifecycle.expanded)
@@ -146,7 +149,7 @@ export function ToolActivityDisclosure({
         void preloadToolActivityRenderer()
       }
     }
-  }, [contentIsLazy, contentRequested, expanded, hasRunningTool])
+  }, [contentIsLazy, contentRequested, expanded, hasFollowingContent, hasRunningTool])
 
   const requestToolActivityContent = (): void => {
     if (!contentIsLazy || contentRequested) return

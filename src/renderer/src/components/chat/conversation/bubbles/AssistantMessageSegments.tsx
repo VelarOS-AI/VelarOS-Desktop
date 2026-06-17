@@ -359,11 +359,19 @@ function AssistantMessageSegmentsInner({
       isStreaming,
       latestPlanUpdateToolCallId
     )
+    const hasFollowingActivityContent =
+      suffixState.hasStartedTextAfter ||
+      suffixState.hasStartedThinkingAfter ||
+      suffixState.hasStartedToolActivityAfter
     const renderActivityGroupChildren = (): ReactNode[] =>
       segment.segments.map((childSegment) => renderToolRenderSegment(childSegment))
 
     return shouldCollapseActivityGroup ? (
-      <ToolActivityDisclosure key={segment.key} blocks={segment.blocks}>
+      <ToolActivityDisclosure
+        key={segment.key}
+        blocks={segment.blocks}
+        hasFollowingContent={hasFollowingActivityContent}
+      >
         {() => renderActivityGroupChildren()}
       </ToolActivityDisclosure>
     ) : (

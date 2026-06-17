@@ -105,6 +105,16 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.rare,
     summary: '运行 scripts/package-scripts/full-root-scripts.mjs 中登记的完整 root 命令。',
   },
+  'context:replay': {
+    category: CATEGORY_LABELS.test,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '汇总 context attention route-only replay JSONL，输出 token、保留率和 validator 指标。',
+  },
+  'context:benchmark': {
+    category: CATEGORY_LABELS.test,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '运行 context attention benchmark manifest，校验 token、保留率、validator 和 case 期望。',
+  },
   'component-library:api': {
     category: CATEGORY_LABELS.componentLibrary,
     audience: AUDIENCE_LABELS.packageMaintainer,

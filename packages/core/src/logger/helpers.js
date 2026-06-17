@@ -26,6 +26,17 @@ export const LEVEL_TO_PREFIX = {
     error: '[ERR]',
     fatal: '[FTL]',
 };
+const ANSI_RESET = '\u001B[0m';
+const ANSI_MUTED = '\u001B[90m';
+const LEVEL_TO_ANSI_COLOR = {
+    trace: ANSI_MUTED,
+    debug: '\u001B[36m',
+    info: '\u001B[34m',
+    success: '\u001B[32m',
+    warn: '\u001B[33m',
+    error: '\u001B[31m',
+    fatal: '\u001B[35m',
+};
 export function detectEnvironment() {
     const metaEnv = import.meta.env;
     const mode = isString(metaEnv?.MODE) ? metaEnv.MODE : undefined;
@@ -85,6 +96,22 @@ export function buildConsolePayload(record) {
 }
 export function formatTimestamp(date) {
     return date.toTimeString().slice(0, 8);
+}
+export function formatConsoleTag(level, timestamp, scope) {
+    return [
+        colorizeMuted(formatTimestamp(timestamp)),
+        colorizeLevel(level, LEVEL_TO_PREFIX[level]),
+        colorizeMuted(`[${scope}]`),
+    ].join(' ');
+}
+function colorizeLevel(level, value) {
+    return colorize(value, LEVEL_TO_ANSI_COLOR[level]);
+}
+function colorizeMuted(value) {
+    return colorize(value, ANSI_MUTED);
+}
+function colorize(value, color) {
+    return `${color}${value}${ANSI_RESET}`;
 }
 export function getGlobalProcess() {
     return globalThis.process;

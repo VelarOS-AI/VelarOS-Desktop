@@ -60,6 +60,8 @@ export const PersistedAdvancedRuntimeConfigSchema = z
     runProfileOverride: z.enum(['auto', 'tiny', 'compact', 'balanced', 'expanded']).optional(),
     autoMemoryEnabled: z.boolean().optional(),
     workspaceSandboxEnabled: z.boolean().optional(),
+    contextAttentionRouterEnabled: z.boolean().optional(),
+    contextAttentionRouterMode: z.enum(['off', 'shadow', 'guarded', 'active']).optional(),
     permissionConfirmationMode: z.enum(['standard-open', 'never-ask', 'ask-every-time']).optional(),
     /** 旧版 boolean，仅用于 ConfigNormalizer 迁移历史持久化配置。 */
     cautiousPermissionMode: z.boolean().optional(),

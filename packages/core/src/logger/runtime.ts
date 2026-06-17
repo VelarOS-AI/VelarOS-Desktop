@@ -5,11 +5,10 @@ import {
   detectLevel,
   detectPlatform,
   filterDefined,
-  formatTimestamp,
+  formatConsoleTag,
   isPromiseLike,
   LEVEL_TO_CONSOLE_METHOD,
   LEVEL_TO_NUMERIC,
-  LEVEL_TO_PREFIX,
   mergeContext,
   shouldDispatch,
 } from './helpers.js'
@@ -260,8 +259,7 @@ export class LogRuntime implements GlobalLog {
     if (!this.state.consoleEnabled || record.kind !== 'message') return
 
     const method = LEVEL_TO_CONSOLE_METHOD[record.level]
-    const timestamp = formatTimestamp(record.timestamp)
-    const tag = `${timestamp} ${LEVEL_TO_PREFIX[record.level]} [${record.scope}]`
+    const tag = formatConsoleTag(record.level, record.timestamp, record.scope)
     const payload = buildConsolePayload(record)
 
     console[method](tag, ...payload)

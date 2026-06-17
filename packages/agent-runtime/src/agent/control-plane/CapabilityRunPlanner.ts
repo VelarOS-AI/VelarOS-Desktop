@@ -213,6 +213,10 @@ class CapabilityRunPlanner {
     }
 
     for (const toolName of input.budgetOverrideToolNames) {
+      if (!enabledToolNameSet.has(toolName)) {
+        enabledToolNames.push(toolName)
+        enabledToolNameSet.add(toolName)
+      }
       protectedTools.add(toolName)
     }
 

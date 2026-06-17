@@ -1,4 +1,4 @@
-import { type RefObject, useMemo } from 'react'
+import { type RefObject, useCallback, useMemo } from 'react'
 
 import type {
   AppLocale,
@@ -17,6 +17,10 @@ import {
 
 import { buildSessionLineageContext } from '../runtime/hooks/useChat/pure'
 import type { ChatRuntimeState, ChatSession, ChatTraceEvent } from '../runtime/models/chatTypes'
+import {
+  readChatConversationScrollPosition,
+  saveChatConversationScrollPosition,
+} from './chatConversationScrollPositionStore'
 
 const EmptyWorkspaceRoots: WorkspaceRootEntry[] = []
 const StartupTimingMarks = new Set<string>()
@@ -132,7 +136,19 @@ export function useChatConversationViewModel({
     lastOutboundMessage?.id ?? '',
     lastOutboundMessage?.timestamp ?? '',
   ].join(':')
-  const scrollRef = useScrollToBottom<HTMLDivElement>(scrollKey, autoScrollResetKey)
+  const readPersistedScrollTop = useCallback(
+    () => readChatConversationScrollPosition(currentSession.id),
+    [currentSession.id]
+  )
+  const savePersistedScrollTop = useCallback(
+    (scrollTop: number) => saveChatConversationScrollPosition(currentSession.id, scrollTop),
+    [currentSession.id]
+  )
+  const scrollRef = useScrollToBottom<HTMLDivElement>(scrollKey, autoScrollResetKey, {
+    restoreKey: currentSession.id,
+    readScrollTop: readPersistedScrollTop,
+    writeScrollTop: savePersistedScrollTop,
+  })
   const liveTraceSummary = useMemo(
     () =>
       getLiveTraceSummary(

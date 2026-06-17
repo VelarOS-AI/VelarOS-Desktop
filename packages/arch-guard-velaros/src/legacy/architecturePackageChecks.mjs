@@ -65,6 +65,8 @@ function collectPackageDistributionFiles() {
 const ROOT_PACKAGE_SCRIPT_CONTRACT = new Map([
   ['scripts:help', 'node scripts/package-scripts/help.mjs'],
   ['scripts:run', 'node scripts/package-scripts/run.mjs'],
+  ['context:replay', 'bun --conditions=source scripts/contextAttentionReplay.ts'],
+  ['context:benchmark', 'bun --conditions=source scripts/contextAttentionBenchmark.ts'],
   ['postinstall', 'electron-rebuild -f -w better-sqlite3'],
   ['prepare', 'husky'],
   ['dev', 'node scripts/devFast.mjs'],

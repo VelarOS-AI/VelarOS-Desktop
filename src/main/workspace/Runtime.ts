@@ -9,6 +9,7 @@ import type { ConfigStore } from '../config/Store'
 import { typedIpc } from '../ipc/TypedIpc'
 import { storagePathService } from '../storage/core/PathService'
 
+import { readWorkspacePackageJson } from './domain/ProjectMetadata'
 import { WorkspaceSnapshotService } from './snapshot/WorkspaceSnapshotService'
 import { CommandHelper } from './storage/commands/Helpers'
 import { CommandRunner } from './storage/commands/Runner'
@@ -35,6 +36,15 @@ const log = Log.tag('createWorkspaceRuntime')
 
 interface CreateWorkspaceRuntimeOptions {
   onWorkspaceFilesChanged?: (event: SystemWorkspaceFilesChangedEvent) => void
+}
+
+function normalizePackageScripts(value: unknown): Record<string, string> {
+  if (!isObject(value)) return {}
+
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter((entry): entry is [string, string] => isString(entry[1]))
+  )
 }
 
 function emitWorkspaceFilesChanged(event: SystemWorkspaceFilesChangedEvent): void {
@@ -106,11 +116,13 @@ function createWorkspaceRuntime(
         const kernel = await workspaceKernelRegistry.getOrCreate(
           workspaceRootService.getExecutionRootPath(),
         )
-        const result = await kernel.read({ path: 'package.json' })
-        const pkg = JSON.parse(result.content ?? '{}')
-        return pkg.scripts ?? {}
-      } catch (error) {
-        log.debug('懒加载检测项目脚本失败', { error })
+        const pkg = await readWorkspacePackageJson(
+          kernel,
+          workspaceRootService.getExecutionRootPath(),
+          log
+        )
+        return normalizePackageScripts(pkg?.scripts)
+      } catch {
         return {}
       }
     },

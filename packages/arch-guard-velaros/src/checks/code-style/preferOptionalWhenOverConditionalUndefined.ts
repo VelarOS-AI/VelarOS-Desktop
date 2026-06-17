@@ -18,10 +18,10 @@ import { matchTrimmedStringOrEmptyTernary } from './nonBlankStringGuardChains'
 /**
  * 禁止内联 **`cond ? value : undefined`**（及反写 **`cond ? undefined : value`**）。
  *
- * - 一般条件 → **`optionalWhen(cond, value)`**
+ * - 一般条件不自动修复，避免把 callback truthiness 改成 `optionalWhen(callback, value)`
  * - **`x ? x : undefined`** → **`toOptional(x)`**（与 **`forbid-nullish-churn`** 分工）
  * - **`isNumber(x) ? x : undefined`** → **`toOptional(numberOrNull(x))`**（与 **`forbid-nullish-churn`** 同相位）
- * - **`toOptional(cond ? value : undefined)`**（非 self/number）→ 整段 **`optionalWhen(...)`**
+ * - **`isString(x) ? x : undefined`** → **`optionalWhen(isString, x)`**
  * - **`optionalWhen(isString, value) ?? fallback`** → **`optionalWhen(isString, value, fallback)`**
  */
 const preferOptionalWhenOverConditionalUndefined = defineCheck({
@@ -129,9 +129,11 @@ function reportToOptionalWrappedTernary(
   if (!shape) return
   if (readTruthySelfUndefinedTernaryFromShape(shape, sourceFile)) return
   if (readNumberGuardUndefinedSelfFromShape(shape, sourceFile)) return
+  const guardSelf = readNonNullishGuardUndefinedSelfFromShape(shape, sourceFile)
+  if (!guardSelf) return
 
   const line = lineOf(sourceFile, call)
-  const replacement = formatOptionalWhenCall(shape, sourceFile)
+  const replacement = `optionalWhen(${guardSelf.guardName}, ${formatOperand(guardSelf.value, sourceFile)})`
   section.add({
     ruleId: 'to-optional-conditional-undefined-to-optional-when',
     file: relativePath,
@@ -207,19 +209,6 @@ function reportBareConditionalUndefinedTernary(
     return
   }
   if (shapeDependsOnConditionNarrowing(shape)) return
-
-  const line = lineOf(sourceFile, node)
-  const replacement = formatOptionalWhenCall(shape, sourceFile)
-  section.add({
-    ruleId: 'conditional-undefined-ternary-to-optional-when',
-    file: relativePath,
-    line,
-    message: `${relativePath}:${line}: "${snippetOf(sourceFile, node)}" — 请写成 **\`${replacement}\`**（可 \`arch-guard run --fix\`）。`,
-    fingerprintInput: `${relativePath}::${line}::conditional-undefined-ternary`,
-    fixPhase: VelarosCodeStyleFixPhase.preferOptionalWhenOverConditionalUndefined,
-    fixStartOffset: node.getStart(sourceFile),
-    applyFix: fixReplaceText(relativePath, sourceFile, node, replacement),
-  })
 }
 
 interface ConditionalUndefinedShape {
@@ -361,24 +350,6 @@ function enclosingToOptionalCall(node: ts.ConditionalExpression): boolean {
   if (!argument) return false
   if (unwrapParensExpression(argument) !== unwrapParensExpression(node)) return false
   return readToOptionalUndefinedTernary(parent) !== undefined
-}
-
-function formatOptionalWhenCall(shape: ConditionalUndefinedShape, sourceFile: ts.SourceFile): string {
-  const conditionText = shape.invert
-    ? formatNegatedCondition(shape.condition, sourceFile)
-    : formatOperand(shape.condition, sourceFile)
-  return `optionalWhen(${conditionText}, ${formatOperand(shape.value, sourceFile)})`
-}
-
-function formatNegatedCondition(expression: ts.Expression, sourceFile: ts.SourceFile): string {
-  const text = expression.getText(sourceFile)
-  if (
-    ts.isIdentifier(expression) ||
-    ts.isPropertyAccessExpression(expression) ||
-    ts.isElementAccessExpression(expression) ||
-    ts.isNonNullExpression(expression)
-  ) return `!${text}`
-  return `!(${text})`
 }
 
 function formatOperand(expression: ts.Expression, sourceFile: ts.SourceFile): string {

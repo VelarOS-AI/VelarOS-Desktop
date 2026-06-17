@@ -3,13 +3,62 @@ import type {
   ContextMemoryZoneId,
 } from './ContextMemoryZones'
 
+export type ContextMemoryBlockSource =
+  | 'system'
+  | 'message'
+  | 'tool-result'
+  | 'tool-schema'
+  | 'retrieval'
+  | 'memory'
+  | 'workspace-state'
+  | 'active-task'
+  | 'pinned-evidence'
+  | 'user-constraint'
+  | 'diagnostics'
+
+export interface ContextMemoryBlockProvenance {
+  source: ContextMemoryBlockSource
+  messageIndex?: number
+  toolCallId?: string
+  toolName?: string
+  payloadRef?: string
+  filePath?: string
+  workspaceRevision?: string
+  contentHash?: string
+}
+
+export interface ContextMemoryBlockLifecycle {
+  pinned: boolean
+  activeTask: boolean
+  consumed: boolean
+  verified: boolean
+  stale: boolean
+  expired: boolean
+  recoverable: boolean
+}
+
+export interface ContextMemoryBlockSafety {
+  containsUserInstruction: boolean
+  containsPermissionDecision: boolean
+  containsFailureCause: boolean
+  containsUntrustedContent: boolean
+  requiresExactQuote: boolean
+  statefulToolResult: boolean
+  containsSecret: boolean
+}
+
 export interface ContextMemoryBlock {
   id: string
   zone: ContextMemoryZoneId
   priority: number
   chars: number
   estimatedTokens: number
+  contentText?: string
+  provenance?: ContextMemoryBlockProvenance
+  lifecycle?: ContextMemoryBlockLifecycle
+  safety?: ContextMemoryBlockSafety
   payloadRef?: string
+  embedding?: number[]
   hash?: string
   stale?: boolean
   reclaim: ContextMemoryReclaimAction

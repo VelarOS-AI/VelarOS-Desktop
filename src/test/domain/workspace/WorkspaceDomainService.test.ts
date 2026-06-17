@@ -10,6 +10,8 @@
  * All file I/O now goes through the workspace kernel.
  * These tests verify that the domain service correctly delegates to the kernel.
  */
+import '../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -30,7 +32,8 @@ import { WorkspaceDomainService } from '../../../main/workspace/domain/Service'
 
 function createMockKernel(
   rootPath: string,
-  onPrepared?: (tx: unknown) => void
+  onPrepared?: (tx: unknown) => void,
+  packageJsonContent = 'test'
 ): WorkspaceKernel & { calls: string[] } {
   const calls: string[] = []
   const txId = 'tx-test-001'
@@ -107,7 +110,7 @@ function createMockKernel(
           mtimeMs: 0,
           adapterIds: [],
         },
-        content: 'test',
+        content: input.path === 'package.json' ? packageJsonContent : 'test',
         totalLines: 1,
       }
     },
@@ -209,11 +212,11 @@ function createMockKernel(
   }
 }
 
-function createDomainService(rootPath: string) {
+function createDomainService(rootPath: string, options: { packageJsonContent?: string } = {}) {
   const txPreviewCache = new WorkspaceTransactionPreviewCache()
   const mockKernel = createMockKernel(rootPath, (tx) => {
     txPreviewCache.recordPrepared(rootPath, tx as any)
-  })
+  }, options.packageJsonContent)
 
   const kernelRegistry: WorkspaceKernelRegistry = {
     getOrCreate: async () => mockKernel,
@@ -284,6 +287,30 @@ test('WorkspaceDomainService: searchInFiles delegates to kernel search', async (
     const { domainService, mockKernel } = createDomainService(tmpDir)
     await domainService.searchInFiles({ query: 'test' })
     assert.ok(mockKernel.calls.includes('search'))
+  } finally {
+    await rm(tmpDir, { recursive: true })
+  }
+})
+
+test('WorkspaceDomainService: getProjectInfo degrades invalid package.json metadata', async () => {
+  const tmpDir = await mkdtemp(join(tmpdir(), 'ws-domain-'))
+  try {
+    const { domainService } = createDomainService(tmpDir, {
+      packageJsonContent: '{"name":"broken","scripts":{"test":"bun test",}',
+    })
+    const info = await domainService.getProjectInfo()
+    assert.deepEqual(info, {
+      name: null,
+      version: null,
+      packageManager: null,
+      framework: null,
+      language: 'unknown',
+      scripts: [],
+      hasTests: false,
+      hasBuild: false,
+      hasLint: false,
+      hasTypeCheck: false,
+    })
   } finally {
     await rm(tmpDir, { recursive: true })
   }

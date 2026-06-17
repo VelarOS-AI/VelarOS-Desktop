@@ -251,6 +251,19 @@ test('chat workspace embedded editor keeps code and gutters compact', () => {
   )
 })
 
+test('workbench editor gutter masks horizontally scrolled code', () => {
+  const styles = readRendererFile('styles/features/workbench/WorkbenchPage.module.css')
+
+  assert.match(
+    styles,
+    /\.codeMirrorEditor :global\(\.cm-content\)\s*\{[^}]*position: relative;[^}]*z-index: 0;/su
+  )
+  assert.match(
+    styles,
+    /\.codeMirrorEditor :global\(\.cm-gutters\)\s*\{[^}]*position: sticky;[^}]*left: 0;[^}]*z-index: 2;[^}]*background: var\(--workbench-editor-gutter-bg\);/su
+  )
+})
+
 test('chat workspace stage lazy-loads the embedded workbench companion', () => {
   const chrome = readRendererFile('features/chat/surfaces/ChatWorkspaceStageChrome.tsx')
   const stage = readRendererFile('features/chat/surfaces/ChatWorkspaceWorkbenchStage.tsx')

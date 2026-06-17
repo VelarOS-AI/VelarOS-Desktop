@@ -24,15 +24,15 @@ export interface CompileProviderSendRequestInput
   rawHistoryMessages: ModelMessage[]
   leadingMessages?: readonly ModelMessage[]
   phase: 'stream' | 'query'
-  turn?: Nullable<number>
-  payloadStore?: Nullable<ContextPayloadStore>
+  turn?: LooseOptional<number>
+  payloadStore?: LooseOptional<ContextPayloadStore>
   toolContext?: AgentHistoryToolContext
   sanitizeOptions?: SanitizeModelHistoryOptions
-  /** When true, skip async user-text persistence (e.g. tests). */
+  /** 为 true 时跳过异步 user-text 持久化，主要用于测试。 */
   skipUserTextPersistence?: boolean
   buildToolPayloadRefs?: (
     providerMessages: ModelMessage[]
-  ) => Promise<Record<string, string> | undefined>
+  ) => Promise<LooseOptional<Record<string, string>>>
 }
 
 export interface CompiledProviderSendRequest extends CompiledProviderRequest {
@@ -44,8 +44,8 @@ export interface CompiledProviderSendRequest extends CompiledProviderRequest {
 const defaultCompiler = new ProviderRequestCompiler()
 
 /**
- * Single send-path owner: persist oversized user text → sanitize → (optional tool refs) → compileWithReclaim.
- * Callers should not duplicate sanitize or user-text valve logic before this.
+ * 统一模型请求发送路径：先持久化超大用户文本，再清洗历史消息，再按需构建工具引用，最后编译可发送请求。
+ * 调用方不应在此之前重复执行历史清洗或用户文本安全阀逻辑。
  */
 export async function compileProviderSendRequest(
   input: CompileProviderSendRequestInput,
@@ -71,14 +71,15 @@ export async function compileProviderSendRequest(
   const sanitizedHistoryMessages = sanitizeHistoryForProvider(
     input.rawHistoryMessages,
     input.phase,
-    input.turn ?? null,
+    toNullable(input.turn),
     mergedSanitizeOptions
   )
   const leadingMessages = input.leadingMessages ?? []
   const providerMessages = [...leadingMessages, ...sanitizedHistoryMessages]
-  const toolPayloadRefsByToolCallId = input.buildToolPayloadRefs
+  const toolPayloadRefsResult = input.buildToolPayloadRefs
     ? await input.buildToolPayloadRefs(providerMessages)
     : undefined
+  const toolPayloadRefsByToolCallId = toOptional(toolPayloadRefsResult)
 
   const compiled = compiler.compileWithReclaim({
     ...input,

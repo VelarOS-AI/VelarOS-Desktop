@@ -350,12 +350,17 @@ function DiffTable({ summaries }: { summaries: readonly FileDiffSummary[] }): Re
       aria-label="file-change-diff"
       onScroll={handleScroll}
     >
-      <div className={styles.diffVirtualSpacer} style={{ height: visibleWindow.topSpacerHeight }} />
-      {renderVisibleDiffItems(items, visibleWindow.startIndex, visibleWindow.endIndex, t)}
-      <div
-        className={styles.diffVirtualSpacer}
-        style={{ height: visibleWindow.bottomSpacerHeight }}
-      />
+      <div className={styles.diffTableContent}>
+        <div
+          className={styles.diffVirtualSpacer}
+          style={{ height: visibleWindow.topSpacerHeight }}
+        />
+        {renderVisibleDiffItems(items, visibleWindow.startIndex, visibleWindow.endIndex, t)}
+        <div
+          className={styles.diffVirtualSpacer}
+          style={{ height: visibleWindow.bottomSpacerHeight }}
+        />
+      </div>
     </div>
   )
 }

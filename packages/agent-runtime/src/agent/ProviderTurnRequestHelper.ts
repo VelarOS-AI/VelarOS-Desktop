@@ -9,6 +9,8 @@ import {
   buildToolPayloadRefsForProviderMessages,
   collectProviderRequestHistoryToolNames,
   type CompiledProviderRequest,
+  type ContextActiveTaskInput,
+  type ContextPinnedEvidenceInput,
   type ContextPayloadStore,
 } from './context'
 
@@ -25,6 +27,48 @@ interface ProviderTurnPayloadContext {
   contextPayloadStore?: ContextPayloadStore
 }
 
+interface ProviderTurnActiveContextArtifact {
+  id: string
+  kind: 'plan' | 'decision' | 'requirement'
+  title?: LooseOptional<string>
+  content: string
+  status?: LooseOptional<string>
+  updatedAt?: LooseOptional<number>
+  metadata?: LooseOptional<Record<string, unknown>>
+}
+
+interface ProviderTurnActiveContextProvider {
+  activeContext?: {
+    listActiveContextArtifacts(options?: {
+      status?: 'active' | 'completed' | 'archived' | 'all'
+      kinds?: Array<'plan' | 'decision' | 'requirement'>
+    }): Promise<ProviderTurnActiveContextArtifact[]>
+  }
+}
+
+interface ProviderTurnContextMemoryInputs {
+  activeTask?: ContextActiveTaskInput
+  pinnedEvidence?: ContextPinnedEvidenceInput[]
+}
+
+type ProviderTurnActiveContext =
+  NonNullable<ProviderTurnActiveContextProvider['activeContext']>
+
+function resolveActiveContextProvider(
+  value: unknown
+): Nullable<ProviderTurnActiveContextProvider['activeContext']> {
+  if (!isPlainObject(value)) return null
+  const activeContext = value.activeContext
+  if (!isPlainObject(activeContext)) return null
+  const listActiveContextArtifacts = activeContext.listActiveContextArtifacts
+  return isFunction(listActiveContextArtifacts)
+    ? {
+        listActiveContextArtifacts:
+          listActiveContextArtifacts as ProviderTurnActiveContext['listActiveContextArtifacts'],
+      }
+    : null
+}
+
 interface ToolSchemaCharEstimatorRegistry<TContext> {
   estimateToolSerializedCharsByName?: (
     toolContext: TContext,
@@ -39,7 +83,7 @@ interface ContextUsageEmitTarget {
 }
 
 interface ProviderToolNamePlan {
-  providerToolNames: string[] | undefined
+  providerToolNames?: string[]
   historyToolNames: string[]
 }
 
@@ -65,7 +109,7 @@ class ProviderTurnRequestHelper {
   public resolveProviderToolNames(
     history: readonly ModelMessage[],
     allowTools?: readonly string[]
-  ): string[] | undefined {
+  ): LooseOptional<string[]> {
     return this.resolveProviderToolNamePlan(history, allowTools).providerToolNames
   }
 
@@ -74,10 +118,7 @@ class ProviderTurnRequestHelper {
     allowTools?: readonly string[]
   ): ProviderToolNamePlan {
     const historyToolNames = collectProviderRequestHistoryToolNames(history)
-    if (!allowTools) return {
-        providerToolNames: undefined,
-        historyToolNames,
-      }
+    if (!allowTools) return { historyToolNames }
 
     return {
       providerToolNames: [...new Set([...allowTools, ...historyToolNames])].sort((left, right) =>
@@ -93,7 +134,7 @@ class ProviderTurnRequestHelper {
   public resolveToolSchemaChars<TContext>(
     toolRegistry: ToolSchemaCharEstimatorRegistry<TContext>,
     toolContext: TContext,
-    allowTools: readonly string[] | undefined,
+    allowTools: LooseOptional<readonly string[]>,
     tools: ToolSet,
     preparedToolSchemaChars?: Readonly<Record<string, number>>
   ): Record<string, number> {
@@ -122,7 +163,7 @@ class ProviderTurnRequestHelper {
   public async buildToolPayloadRefs(
     toolContext: ProviderTurnPayloadContext,
     messages: ModelMessage[]
-  ): Promise<Record<string, string> | undefined> {
+  ): Promise<LooseOptional<Record<string, string>>> {
     if (!toolContext.sessionId || !toolContext.contextPayloadStore) return undefined
 
     const refs = await buildToolPayloadRefsForProviderMessages({
@@ -132,6 +173,64 @@ class ProviderTurnRequestHelper {
     })
 
     return Object.keys(refs).isEmpty ? undefined : refs
+  }
+
+  public async resolveContextMemoryInputs(
+    toolContext: unknown
+  ): Promise<ProviderTurnContextMemoryInputs> {
+    const activeContext = resolveActiveContextProvider(toolContext)
+    if (!activeContext) return {}
+
+    try {
+      const artifacts = await activeContext.listActiveContextArtifacts({
+        status: 'active',
+        kinds: ['requirement', 'decision'],
+      })
+      if (artifacts.isEmpty) return {}
+
+      const sorted = [...artifacts].sort(
+        (left, right) => (right.updatedAt ?? 0) - (left.updatedAt ?? 0)
+      )
+      const activeGoal = sorted.find(
+        (artifact) =>
+          artifact.kind === 'requirement' &&
+          isTrue(artifact.metadata?.goal) &&
+          artifact.metadata?.goalStatus !== 'complete' &&
+          artifact.metadata?.goalStatus !== 'blocked'
+      )
+      const activeTask = activeGoal
+        ? {
+            id: activeGoal.id,
+            title: activeGoal.title ?? 'Active goal',
+            summary: activeGoal.content,
+            state: isString(activeGoal.metadata?.goalStatus)
+              ? activeGoal.metadata.goalStatus
+              : activeGoal.status,
+            metadata: activeGoal.metadata,
+          }
+        : undefined
+      const pinnedEvidence = sorted
+        .filter((artifact) => artifact.id !== activeGoal?.id)
+        .slice(0, 8)
+        .map((artifact): ContextPinnedEvidenceInput => ({
+          id: artifact.id,
+          kind: artifact.kind === 'requirement' ? 'user-constraint' : 'evidence',
+          summary: artifact.title,
+          content: artifact.content,
+          source: `active-context:${artifact.kind}`,
+          recoverable: false,
+        }))
+
+      return {
+        activeTask,
+        pinnedEvidence: pinnedEvidence.isEmpty ? undefined : pinnedEvidence,
+      }
+    } catch (error) {
+      this.log.warn('resolve context memory inputs from active context failed', {
+        error: String(error),
+      })
+      return {}
+    }
   }
 
   /** 编译结果判定为不可发送时抛上下文超限错误，否则放行。 */
@@ -179,6 +278,8 @@ class ProviderTurnRequestHelper {
         zoneDiagnostics: compiledRequest.decision.zoneDiagnostics,
         reclaimAttempts: compiledRequest.reclaimAttempts ?? 0,
         requestFingerprint: compiledRequest.requestFingerprint,
+        attentionTrace: compiledRequest.attentionTrace,
+        attentionReplayRecord: compiledRequest.attentionReplayRecord,
       })
     )
   }

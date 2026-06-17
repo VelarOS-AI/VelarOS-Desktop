@@ -12,6 +12,7 @@ import { test } from 'bun:test'
 
 import {
   alignStreamingThinkingRevealText,
+  resolveStreamingThinkingRevealStepCharacters,
   takeNextStreamingThinkingRevealText,
 } from '../../../renderer/src/utils/chat/streamingThinkingReveal.utils'
 
@@ -28,6 +29,14 @@ test('thinking reveal treats unicode code points as one displayed character', ()
 
   assert.equal(takeNextStreamingThinkingRevealText('', target), '✅')
   assert.equal(takeNextStreamingThinkingRevealText('✅', target), '✅ ')
+})
+
+test('thinking reveal accelerates when the visible text falls behind', () => {
+  const target = '思'.repeat(200)
+  const stepCharacters = resolveStreamingThinkingRevealStepCharacters(target.length)
+
+  assert.equal(stepCharacters, 4)
+  assert.equal(takeNextStreamingThinkingRevealText('', target).length, stepCharacters)
 })
 
 test('thinking reveal alignment keeps already visible prefixes and trims replaced text', () => {

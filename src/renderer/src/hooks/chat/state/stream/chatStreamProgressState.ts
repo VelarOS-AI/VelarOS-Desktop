@@ -139,6 +139,7 @@ export function applyContextUsageEstimateState(
     ledger,
     zoneDiagnostics,
     reclaimAttempts,
+    attentionTrace,
     timestamp,
   } = payload
 
@@ -160,6 +161,7 @@ export function applyContextUsageEstimateState(
         ledger,
         zoneDiagnostics,
         reclaimAttempts,
+        attentionTrace,
         timestamp,
       },
     }),

@@ -5,7 +5,7 @@ import { getToolSurfaceFallbackChain } from '@velaros/core/constants/toolSurface
 import { AppError } from '@velaros/core/error'
 import type { Logger } from '@velaros/core/logger'
 import { schemaToInputSchema } from '@velaros/core/tool-contract'
-import { isArray, isPlainObject, isString } from '@velaros/core/typeGuards'
+import { isArray, isFalse, isPlainObject, isString } from '@velaros/core'
 import type { ToolSurfaceProfileId } from '@velaros/core/types'
 
 import type { ToolContext, VelaTool } from './ToolTypes'
@@ -31,6 +31,7 @@ const UnsupportedToolInputJsonSchema = Object.freeze({
   description:
     'unsupported tool input schema; this tool cannot be safely serialized into provider JSON schema',
 })
+const toolSurfaceCatalogLog = Log.tag('ToolSurfaceCatalog')
 
 function schemaObjectRequiredFields(schema: JsonSchemaObject): string[] {
   return isArray(schema.required) ? schema.required.filter(isString) : []
@@ -48,7 +49,7 @@ function addCommonRequiredFields(
   requiredFields: Set<string>,
   branches: readonly JsonSchemaObject[]
 ): void {
-  if (branches.length === 0) return
+  if (branches.isEmpty) return
   const branchFieldSets = branches.map((branch) => new Set(schemaObjectRequiredFields(branch)))
   for (const field of branchFieldSets[0] ?? []) {
     if (branchFieldSets.every((fields) => fields.has(field))) requiredFields.add(field)
@@ -71,7 +72,8 @@ function uniqueSchemaValues(values: readonly unknown[]): unknown[] {
     let key: string
     try {
       key = JSON.stringify(value)
-    } catch {
+    } catch (error) {
+      toolSurfaceCatalogLog.debug('序列化 schema 枚举值失败，使用字符串形式去重', { error: String(error) })
       key = String(value)
     }
     if (seen.has(key)) continue
@@ -91,7 +93,8 @@ function schemaConstOrEnumValues(schema: JsonSchemaObject): unknown[] {
 function jsonSchemaValuesEqual(left: unknown, right: unknown): boolean {
   try {
     return JSON.stringify(left) === JSON.stringify(right)
-  } catch {
+  } catch (error) {
+    toolSurfaceCatalogLog.debug('比较 JSON schema 值失败，回退到引用相等比较', { error: String(error) })
     return left === right
   }
 }
@@ -104,7 +107,7 @@ function mergePropertySchema(left: unknown, right: unknown): unknown {
     ...schemaConstOrEnumValues(left),
     ...schemaConstOrEnumValues(right),
   ])
-  if (literalValues.length > 0) {
+  if (!literalValues.isEmpty) {
     const merged: JsonSchemaObject = { ...left, ...right, enum: literalValues }
     delete merged.const
     return merged
@@ -145,7 +148,7 @@ function sanitizeProviderTopLevelInputSchema(schema: unknown): unknown {
   if (!isPlainObject(schema)) return schema
 
   const branches = topLevelCompositionBranches(schema)
-  if (branches.length === 0) return schema
+  if (branches.isEmpty) return schema
 
   const sanitized: JsonSchemaObject = { ...schema }
   for (const key of ProviderUnsupportedTopLevelCompositionKeys) {
@@ -159,7 +162,7 @@ function sanitizeProviderTopLevelInputSchema(schema: unknown): unknown {
     mergeSchemaProperties(properties, branch.properties)
     mergeSchemaDefs(sanitized, branch)
   }
-  if (Object.keys(properties).length > 0) {
+  if (!Object.keys(properties).isEmpty) {
     sanitized.type = 'object'
     sanitized.properties = properties
   }
@@ -172,8 +175,8 @@ function sanitizeProviderTopLevelInputSchema(schema: unknown): unknown {
 
   if (
     !Object.hasOwn(sanitized, 'additionalProperties') &&
-    branches.length > 0 &&
-    branches.every((branch) => branch.additionalProperties === false)
+    !branches.isEmpty &&
+    branches.every((branch) => isFalse(branch.additionalProperties))
   ) {
     sanitized.additionalProperties = false
   }
@@ -203,14 +206,14 @@ class ToolSurfaceCatalog {
    */
   private readonly providerSchemaJsonCache = new Map<string, unknown>()
   /**
-   * `${toolName}:${surfaceProfile}` 到 AI SDK input schema wrapper。
+   * `${toolName}:${surfaceProfile}` 到 AI SDK 输入结构包装器。
    *
-   * JSON schema 本体已经缓存；这个 wrapper 也稳定，缓存后每轮暴露工具时不用为每个工具
-   * 重建 getter/validate 闭包。
+   * JSON schema 本体已经缓存；这个包装器也稳定，缓存后每轮暴露工具时不用为每个工具
+   * 重建读取和校验闭包。
    */
   private readonly inputSchemaCache = new Map<string, ReturnType<typeof jsonSchema>>
 
-  constructor(private readonly log: Pick<Logger, 'warn'> = Log.tag('ToolSurfaceCatalog')) {}
+  constructor(private readonly log: Pick<Logger, 'warn'> = toolSurfaceCatalogLog) {}
 
   public selectForContext(
     name: string,

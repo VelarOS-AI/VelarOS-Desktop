@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import type { ModelMessage } from 'ai'
 
 import {
+  AgentConnectionRetryHelper,
   buildSubAgentTaskResult,
   formatSubAgentToolResult,
   isBlockedInReadonlyMode,
@@ -29,6 +30,7 @@ import {
 import { expandToolSpaceCategoryList } from '@velaros/core/constants/toolSpacePolicy'
 import { AppError } from '@velaros/core/error'
 import type {
+  AgentEvent,
   ExecutionTaskStatus,
   SystemConfig,
   TeamExecutionPhase,
@@ -106,6 +108,8 @@ interface ExecuteWithRouteArgs {
   softDeadlineAt: Nullable<number>
   initialHistory?: ModelMessage[]
   onHistoryUpdate?: (history: ModelMessage[]) => void
+  retryState: SubAgentRetryState
+  onTransientRetry?: (error: AppError, attempt: number) => void
   workerAbortSignal?: AbortSignal
   consumeRelayedGuidance?: () => Nullable<string>
 }
@@ -120,10 +124,15 @@ interface WorkerStatusArgs {
   workerPhase: TeamExecutionPhase
   status: ExecutionTaskStatus
   dispatchMode: 'sync' | 'async'
-  resolvedModel?: Nullable<string>
+  resolvedModel?: LooseOptional<string>
   result?: SubAgentTaskResult
   summary?: string
   error?: string
+}
+
+interface SubAgentRetryState {
+  hasVisibleOutput: boolean
+  hasToolUse: boolean
 }
 
 interface SubAgentSandboxScope {
@@ -166,6 +175,8 @@ const FallbackSubAgentCodenames = [
   'Warden',
 ]
 
+const SubAgentTransientRetryMaxAttempts = 2
+
 /**
  * 按需子智能体派发器。
  *
@@ -179,6 +190,7 @@ class SubAgentDispatcher {
   /** 派发进展账本：无进展熔断（A）+ 跨派发发现复用（B），按执行隔离。 */
   private readonly progressLedger = new SubAgentProgressLedger()
   private readonly sessionStore = new SubAgentSessionStore()
+  private readonly connectionRetryHelper = new AgentConnectionRetryHelper()
   private agentRunner: Nullable<AgentRunner> = null
 
   constructor(
@@ -315,14 +327,21 @@ class SubAgentDispatcher {
       threadId
     )
     const workerPhase = mapSubAgentWorkerPhase(typeConfig.subagentType)
-    const workerEvents = request.events.forWorkerExecution({
-      threadId,
-      taskId: executionKey,
-      title,
-      agentName,
-      roleId: typeConfig.roleId,
-      phase: workerPhase,
-    })
+    const retryState: SubAgentRetryState = {
+      hasVisibleOutput: false,
+      hasToolUse: false,
+    }
+    const workerEvents = this.attachRetryProbe(
+      request.events.forWorkerExecution({
+        threadId,
+        taskId: executionKey,
+        title,
+        agentName,
+        roleId: typeConfig.roleId,
+        phase: workerPhase,
+      }),
+      retryState
+    )
 
     const resolvedModel = request.input.model?.trim() || null
     const statusBase = {
@@ -449,6 +468,7 @@ class SubAgentDispatcher {
         isResume,
         readonlyMode,
         resolvedModel,
+        retryState,
       }).catch(() => undefined)
       return this.formatTaskResult(
         buildSubAgentTaskResult({
@@ -474,6 +494,7 @@ class SubAgentDispatcher {
       isResume,
       readonlyMode,
       resolvedModel,
+      retryState,
     })
   }
 
@@ -492,6 +513,7 @@ class SubAgentDispatcher {
     isResume: boolean
     readonlyMode: boolean
     resolvedModel: Nullable<string>
+    retryState: SubAgentRetryState
   }): Promise<string> {
     const executionKey = args.statusBase.executionKey
     const semaphore = this.getSemaphore(executionKey)
@@ -521,7 +543,16 @@ class SubAgentDispatcher {
         args.priorFindingsBriefing,
         relayHandle,
         args.readonlyMode,
-        args.resolvedModel
+        args.resolvedModel,
+        args.retryState,
+        (error, attempt) => {
+          this.emitWorkerStatus({
+            ...args.statusBase,
+            status: 'running',
+            summary: this.formatTransientRetryStatus(error, attempt),
+            error: error.message,
+          })
+        }
       )
 
       const decorated =
@@ -715,6 +746,29 @@ class SubAgentDispatcher {
     return controller.signal
   }
 
+  private attachRetryProbe(
+    workerEvents: ExecutionEventBus,
+    retryState: SubAgentRetryState
+  ): ExecutionEventBus {
+    if (!isFunction(workerEvents.withAgentTap)) return workerEvents
+
+    return workerEvents.withAgentTap((event: AgentEvent) => {
+      if (event.type === 'text-delta' && event.text) {
+        retryState.hasVisibleOutput = true
+        return
+      }
+
+      if (event.type === 'reasoning-delta' && event.text) {
+        retryState.hasVisibleOutput = true
+        return
+      }
+
+      if (event.type === 'tool-start' || event.type === 'tool-done') {
+        retryState.hasToolUse = true
+      }
+    })
+  }
+
   /**
    * 统一发送 worker 线程状态事件。
    *
@@ -739,9 +793,16 @@ class SubAgentDispatcher {
       error: args.error,
       subagentType: args.typeConfig.subagentType,
       mode: args.dispatchMode,
-      model: args.resolvedModel ?? args.request.input.model ?? null,
+      model: toNullable(args.resolvedModel ?? args.request.input.model),
       result: args.result,
     })
+  }
+
+  private formatTransientRetryStatus(error: AppError, attempt: number): string {
+    return [
+      `网络连接失败，正在重试子 Agent（${attempt + 1}/${SubAgentTransientRetryMaxAttempts}）`,
+      error.message.truncate(120),
+    ].join('：')
   }
 
   private resolveAgentName(value: LooseOptional<string>, threadId: string): string {
@@ -824,7 +885,9 @@ class SubAgentDispatcher {
     priorFindingsBriefing: Nullable<string>,
     relayHandle: Nullable<SubAgentGuidanceRelayWorkerHandle>,
     readonlyMode: boolean,
-    resolvedModelOverride: Nullable<string>
+    resolvedModelOverride: Nullable<string>,
+    retryState: SubAgentRetryState,
+    onTransientRetry?: (error: AppError, attempt: number) => void
   ): Promise<string> {
     const systemConfig = this.resolveTeamRuntimeSystemConfig(
       this.configService.systemConfig,
@@ -894,6 +957,8 @@ class SubAgentDispatcher {
             softDeadlineAt,
             initialHistory,
             onHistoryUpdate: (history) => this.sessionStore.setHistory(threadId, history),
+            retryState,
+            onTransientRetry,
             workerAbortSignal: relayHandle?.abortSignal,
             consumeRelayedGuidance: relayHandle?.consumeRelayedGuidance,
           })
@@ -1075,7 +1140,7 @@ class SubAgentDispatcher {
         this.getAgentRunner().query(args.instruction, effectiveParentCtx, {
           roleId: args.typeConfig.roleId,
           toolCategories: args.toolCategories,
-          allowedTools: args.typeConfig.toolNames.length
+          allowedTools: !args.typeConfig.toolNames.isEmpty
             ? [...args.typeConfig.toolNames]
             : undefined,
           requestToolCategories: (categories, reason) =>
@@ -1103,7 +1168,12 @@ class SubAgentDispatcher {
     }
 
     try {
-      const text = await runWithRoute(args.route)
+      const text = await this.runRouteWithTransientRetry(
+        args,
+        effectiveParentCtx,
+        args.route,
+        runWithRoute
+      )
       this.modelRouter.markSuccess(args.route.runtimeOverride.provider)
       return text
     } catch (error) {
@@ -1119,7 +1189,12 @@ class SubAgentDispatcher {
       }
 
       try {
-        const text = await runWithRoute(relaxed)
+        const text = await this.runRouteWithTransientRetry(
+          args,
+          effectiveParentCtx,
+          relaxed,
+          runWithRoute
+        )
         this.modelRouter.markSuccess(relaxed.runtimeOverride.provider)
         return text
       } catch (retryError) {
@@ -1131,6 +1206,47 @@ class SubAgentDispatcher {
         throw retryAppError
       }
     }
+  }
+
+  private async runRouteWithTransientRetry(
+    args: ExecuteWithRouteArgs,
+    effectiveParentCtx: ToolContext,
+    route: TeamModelRouteResult,
+    runWithRoute: (route: TeamModelRouteResult) => Promise<string>
+  ): Promise<string> {
+    let lastError: Nullable<AppError> = null
+
+    for (let attempt = 1; attempt <= SubAgentTransientRetryMaxAttempts; attempt += 1) {
+      try {
+        return await runWithRoute(route)
+      } catch (error) {
+        const appError = AppError.from(error)
+        if (this.isAbortError(appError, effectiveParentCtx)) throw appError
+
+        lastError = appError
+        if (!this.shouldRetrySubAgentConnectionError(appError, attempt, args, effectiveParentCtx)) {
+          throw appError
+        }
+
+        args.onTransientRetry?.(appError, attempt)
+      }
+    }
+
+    throw lastError ?? new AppError('NETWORK', '子智能体网络重试失败。')
+  }
+
+  private shouldRetrySubAgentConnectionError(
+    error: AppError,
+    attempt: number,
+    args: ExecuteWithRouteArgs,
+    effectiveParentCtx: ToolContext
+  ): boolean {
+    if (attempt >= SubAgentTransientRetryMaxAttempts) return false
+    return this.connectionRetryHelper.shouldRetryConnectionError(error, attempt, {
+      abortSignal: effectiveParentCtx.abortSignal,
+      hasToolUse: () => args.retryState.hasToolUse,
+      hasVisibleOutput: () => args.retryState.hasVisibleOutput,
+    })
   }
 
   private isAbortError(error: AppError, parentCtx: ToolContext): boolean {

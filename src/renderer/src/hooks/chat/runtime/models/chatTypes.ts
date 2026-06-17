@@ -15,6 +15,7 @@ import type {
   RunProfileSelectionId,
   SerializedMessage,
   StreamAssistantRawPayload,
+  StreamContextAttentionTraceEntry,
   StreamContextUsageEstimateSource,
   StreamContextUsageLedgerEntry,
   StreamContextUsagePressureKind,
@@ -74,6 +75,9 @@ export interface ChatRuntimeContextUsageEstimate {
   ledger: StreamContextUsageLedgerEntry[]
   zoneDiagnostics?: StreamContextUsageZoneDiagnostic[]
   reclaimAttempts?: number
+  requestFingerprint?: unknown
+  attentionTrace?: StreamContextAttentionTraceEntry[]
+  attentionReplayRecord?: unknown
   timestamp: number
 }
 

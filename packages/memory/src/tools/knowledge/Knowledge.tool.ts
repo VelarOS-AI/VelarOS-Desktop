@@ -6,6 +6,7 @@ import { renderParameterDescription as parameterDescription } from '@velaros/cor
 import { KnowledgeReadCapability, KnowledgeWriteCapability } from '../../Capabilities'
 import { defineMemoryTool } from '../../Types'
 
+import { summarizeKnowledgeIndexIssues } from './IndexIssueSummary'
 import { knowledgeSourceKindSchema } from './schema'
 import { resolveWorkspaceRoot } from './workspace'
 
@@ -192,6 +193,7 @@ const searchKnowledge = defineMemoryTool<{
       query,
       workspaceRoot: effectiveWorkspaceRoot,
       count: results.length,
+      indexIssues: summarizeKnowledgeIndexIssues(results),
       results,
     }
   },

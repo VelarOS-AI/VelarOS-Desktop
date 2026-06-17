@@ -32,6 +32,14 @@ export function resolveStreamingFlushChunkSize(backlogScalars: number): number {
   return Math.min(512, backlogScalars)
 }
 
+export function resolvePlainTextStreamingFlushChunkSize(backlogScalars: number): number {
+  if (backlogScalars <= 96) return 1
+  if (backlogScalars <= 512) return Math.min(4, backlogScalars)
+  if (backlogScalars <= 2048) return Math.min(12, backlogScalars)
+  if (backlogScalars <= 8192) return Math.min(32, backlogScalars)
+  return Math.min(64, backlogScalars)
+}
+
 function splitTextForStreamingFlush(text: string): [string, string] {
   const scalars = Array.from(text)
   const backlog = scalars.length
@@ -43,9 +51,11 @@ function splitTextForStreamingFlush(text: string): [string, string] {
 
 function splitPlainTextForStreamingFlush(text: string): [string, string] {
   const scalars = Array.from(text)
-  if (scalars.length === 0) return ['', '']
+  const backlog = scalars.length
+  if (backlog === 0) return ['', '']
 
-  return [scalars[0] ?? '', scalars.slice(1).join('')]
+  const take = Math.min(resolvePlainTextStreamingFlushChunkSize(backlog), backlog)
+  return [scalars.slice(0, take).join(''), scalars.slice(take).join('')]
 }
 
 function hasLeadingPipeMarkdownLine(text: string): boolean {

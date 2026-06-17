@@ -233,13 +233,20 @@
   line-height: 1.65;
 }
 
+.diffTableContent {
+  display: inline-block;
+  min-width: 100%;
+}
+
 .diffVirtualSpacer {
+  width: 100%;
   min-width: 100%;
   pointer-events: none;
 }
 
 .diffSummarySeparator {
   height: var(--diff-summary-separator-height);
+  width: 100%;
   min-width: 100%;
   background: var(--input);
 }
@@ -250,6 +257,7 @@
   grid-template-columns: 48px 24px minmax(0, 1fr);
   height: var(--diff-row-height);
   overflow: hidden;
+  width: 100%;
   min-width: max-content;
   border-bottom: 1px solid color-mix(in srgb, var(--border) 28%, transparent);
 }

@@ -9,6 +9,7 @@ import { test } from 'bun:test'
 function setTestLogger(): void {
   Reflect.set(globalThis, 'Log', {
     tag: () => ({
+      trace: () => undefined,
       debug: () => undefined,
       info: () => undefined,
       warn: () => undefined,

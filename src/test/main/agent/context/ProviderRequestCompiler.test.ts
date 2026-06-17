@@ -9,7 +9,10 @@ import assert from 'node:assert/strict'
 import type { ModelMessage } from 'ai'
 import { test } from 'bun:test'
 
-import { ProviderRequestCompiler } from '@velaros/agent-runtime'
+import {
+  isSerializedContextRefCandidateText,
+  ProviderRequestCompiler,
+} from '@velaros/agent-runtime'
 import { AppError } from '@velaros/core/error'
 
 test('ProviderRequestCompiler measures final messages and tool schema blocks by zone', () => {
@@ -31,6 +34,202 @@ test('ProviderRequestCompiler measures final messages and tool schema blocks by 
   assert.ok(result.ledger.some((entry) => entry.zone === 'kernel'))
   assert.ok(result.ledger.some((entry) => entry.zone === 'recent-turns'))
   assert.ok(result.ledger.some((entry) => entry.zone === 'tool-schemas'))
+})
+
+test('ProviderRequestCompiler leaves provider payloads unchanged when context attention router is disabled', () => {
+  const compiler = new ProviderRequestCompiler()
+  const longPayload = 'x'.repeat(2_400)
+  const messages: ModelMessage[] = [
+    {
+      role: 'assistant',
+      content: [
+        {
+          type: 'tool-call',
+          toolCallId: 'call_1',
+          toolName: 'tool_find',
+          input: { query: 'older evidence' },
+        },
+      ],
+    },
+    {
+      role: 'tool',
+      content: [
+        {
+          type: 'tool-result',
+          toolCallId: 'call_1',
+          toolName: 'tool_find',
+          output: { type: 'text', value: longPayload },
+        },
+      ],
+    },
+    { role: 'user', content: 'continue with the current request' },
+  ]
+
+  const result = compiler.compile({
+    model: 'unknown-model',
+    systemPrompt: 'system',
+    messages,
+    contextWindow: 100_000,
+  })
+
+  assert.equal((result as any).attentionTrace, undefined)
+  assert.deepEqual(result.messages, messages)
+})
+
+test('ProviderRequestCompiler emits attention trace and guarded handles for old tool payloads', () => {
+  const compiler = new ProviderRequestCompiler()
+  const longPayload = 'x'.repeat(2_400)
+
+  const result = compiler.compile({
+    model: 'unknown-model',
+    systemPrompt: 'system',
+    contextAttentionRouterEnabled: true,
+    messages: [
+      {
+        role: 'assistant',
+        content: [
+          {
+            type: 'tool-call',
+            toolCallId: 'call_1',
+            toolName: 'tool_find',
+            input: { query: 'older evidence' },
+          },
+        ],
+      },
+      {
+        role: 'tool',
+        content: [
+          {
+            type: 'tool-result',
+            toolCallId: 'call_1',
+            toolName: 'tool_find',
+            output: { type: 'text', value: longPayload },
+          },
+        ],
+      },
+      { role: 'assistant', content: 'I inspected older evidence.' },
+      { role: 'user', content: 'continue with the current request' },
+    ],
+    contextWindow: 100_000,
+  } as any)
+
+  const attentionTrace = (result as any).attentionTrace
+  assert.ok(Array.isArray(attentionTrace))
+  assert.ok(attentionTrace.length > 0)
+  const handleTrace = attentionTrace.find(
+    (entry: any) =>
+      entry.stage === 'context-attention' &&
+      entry.target === 'message:1' &&
+      entry.action === 'handle' &&
+      entry.reason.includes('old tool payload')
+  )
+  assert.ok(handleTrace)
+  assert.ok(isPlainObject(handleTrace.metadata?.scoreBreakdown))
+  assert.ok(Array.isArray(handleTrace.metadata.scoreBreakdown.downgradedReasons))
+
+  const toolMessage = result.messages[1]
+  assert.equal(toolMessage.role, 'tool')
+  assert.ok(Array.isArray(toolMessage.content))
+  const toolResult = toolMessage.content[0] as any
+  const reference = JSON.parse(toolResult.output.value)
+  assert.equal(reference.__contextRef, 'attention-context-handle')
+  assert.equal(reference.toolCallId, 'call_1')
+  assert.equal(reference.toolName, 'tool_find')
+  assert.equal(reference.originalLength, longPayload.length)
+  assert.equal(reference.recall?.tool, 'recall_context')
+  assert.equal(reference.recall?.args?.ref, 'call_1')
+  assert.equal(reference.recall?.args?.refKind, 'tool-payload')
+  assert.ok(result.ledger.some((entry) => entry.id === 'message:1' && entry.action === 'reference'))
+})
+
+test('ProviderRequestCompiler can run context attention router in shadow mode without rewriting messages', () => {
+  const compiler = new ProviderRequestCompiler()
+  const longPayload = 'x'.repeat(2_400)
+  const messages: ModelMessage[] = [
+    {
+      role: 'assistant',
+      content: [
+        {
+          type: 'tool-call',
+          toolCallId: 'call_1',
+          toolName: 'tool_find',
+          input: { query: 'older evidence' },
+        },
+      ],
+    },
+    {
+      role: 'tool',
+      content: [
+        {
+          type: 'tool-result',
+          toolCallId: 'call_1',
+          toolName: 'tool_find',
+          output: { type: 'text', value: longPayload },
+        },
+      ],
+    },
+    { role: 'assistant', content: 'I inspected older evidence.' },
+    { role: 'user', content: 'continue with the current request' },
+  ]
+
+  const result = compiler.compile({
+    model: 'unknown-model',
+    systemPrompt: 'system',
+    contextAttentionRouterMode: 'shadow',
+    messages,
+    contextWindow: 100_000,
+  } as any)
+
+  assert.deepEqual(result.messages, messages)
+  assert.ok((result as any).attentionTrace?.some((entry: any) => entry.action === 'handle'))
+  assert.ok(result.ledger.some((entry) => entry.id === 'message:1' && entry.action === 'inline'))
+})
+
+test('ProviderRequestCompiler can run active context attention routing with optimizer trace', () => {
+  const compiler = new ProviderRequestCompiler()
+  const longPayload = 'x'.repeat(2_400)
+
+  const result = compiler.compile({
+    model: 'unknown-model',
+    systemPrompt: 'system',
+    contextAttentionRouterMode: 'active',
+    messages: [
+      {
+        role: 'assistant',
+        content: [
+          {
+            type: 'tool-call',
+            toolCallId: 'call_active',
+            toolName: 'tool_find',
+            input: { query: 'older evidence' },
+          },
+        ],
+      },
+      {
+        role: 'tool',
+        content: [
+          {
+            type: 'tool-result',
+            toolCallId: 'call_active',
+            toolName: 'tool_find',
+            output: { type: 'text', value: longPayload },
+          },
+        ],
+      },
+      { role: 'assistant', content: 'I inspected older evidence.' },
+      { role: 'user', content: 'continue with the current request' },
+    ],
+    contextWindow: 100_000,
+  } as any)
+
+  const handleTrace = (result as any).attentionTrace?.find(
+    (entry: any) => entry.target === 'message:1' && entry.action === 'handle'
+  )
+
+  assert.ok(handleTrace)
+  assert.equal(handleTrace.metadata?.routeOptimization?.mode, 'active')
+  assert.equal(handleTrace.metadata?.routeValidation?.passed, true)
+  assert.ok(result.ledger.some((entry) => entry.id === 'message:1' && entry.action === 'reference'))
 })
 
 test('ProviderRequestCompiler annotates ledger entries with dynamic zone budgets', () => {
@@ -249,17 +448,31 @@ test('ProviderRequestCompiler fingerprints context refs and tool deltas', () => 
       },
       { role: 'user', content: 'continue' },
     ],
-    availableToolNames: ['tool_find', 'tool_map'],
+    availableToolNames: ['recall_context', 'tool_find', 'tool_map'],
     toolChoiceName: 'tool_find',
     contextWindow: 100_000,
   })
 
   assert.equal(result.requestFingerprint.contextRefCount, 1)
   assert.deepEqual(result.requestFingerprint.historyToolNames, ['tool_find'])
-  assert.deepEqual(result.requestFingerprint.availableToolNames, ['tool_find', 'tool_map'])
+  assert.deepEqual(result.requestFingerprint.availableToolNames, ['recall_context', 'tool_find', 'tool_map'])
   assert.deepEqual(result.requestFingerprint.missingHistoryToolNames, [])
   assert.equal(result.requestFingerprint.toolChoiceName, 'tool_find')
   assert.match(result.requestFingerprint.id, /^[a-f0-9]{16}$/)
+})
+
+test('ProviderRequestCompiler only parses serialized context-ref candidates', () => {
+  assert.equal(isSerializedContextRefCandidateText('[ContextOS retained context]\nnot json'), false)
+  assert.equal(isSerializedContextRefCandidateText('[Depth limit reached]'), false)
+  assert.equal(isSerializedContextRefCandidateText('[{"kind":"ordinary"}]'), false)
+  assert.equal(
+    isSerializedContextRefCandidateText('{"__contextRef":"tool-payload-ref","payloadRef":"ctx-payload:1"}'),
+    true
+  )
+  assert.equal(
+    isSerializedContextRefCandidateText('[{"__contextRef":"tool-payload-ref","payloadRef":"ctx-payload:1"}]'),
+    true
+  )
 })
 
 test('ProviderRequestCompiler does not blame small tool schemas for message token pressure', () => {

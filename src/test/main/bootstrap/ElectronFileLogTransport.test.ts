@@ -5,7 +5,7 @@
  * area: main
  */
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -45,7 +45,7 @@ test('main file log policy persists all message levels in development', async ()
 
     await runtime.flush()
 
-    const lines = (await readFile(filePath, 'utf8')).trim().split('\n')
+    const lines = (await readDatedLogFile(filePath)).trim().split('\n')
     assert.equal(lines.length, 5)
     assert.match(lines[0], /trace detail/)
     assert.match(lines[1], /debug detail/)
@@ -89,7 +89,7 @@ test('main file log policy persists only warning and error messages in productio
 
     await runtime.flush()
 
-    const lines = (await readFile(filePath, 'utf8')).trim().split('\n')
+    const lines = (await readDatedLogFile(filePath)).trim().split('\n')
     assert.equal(lines.length, 2)
     assert.match(lines[0], /possible issue/)
     assert.match(lines[1], /actual failure/)
@@ -102,3 +102,46 @@ test('main file log policy persists only warning and error messages in productio
     await rm(rootDir, { recursive: true, force: true })
   }
 })
+
+test('main file log transport stores records in separate files by local date', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-file-log-'))
+  const filePath = join(rootDir, 'main.log')
+  const transport = mainFileLog.createTransport({
+    filePath,
+    minLevel: 'trace',
+    accepts: (record) => record.kind === 'message',
+  })
+
+  try {
+    await transport.write(createMessageRecord('first day', new Date(2026, 5, 17, 10)))
+    await transport.write(createMessageRecord('second day', new Date(2026, 5, 18, 10)))
+    await transport.flush?.()
+
+    const files = (await readdir(rootDir)).sort()
+    assert.deepEqual(files, ['main-2026-06-17.log', 'main-2026-06-18.log'])
+
+    assert.match(await readFile(join(rootDir, 'main-2026-06-17.log'), 'utf8'), /first day/)
+    assert.match(await readFile(join(rootDir, 'main-2026-06-18.log'), 'utf8'), /second day/)
+  } finally {
+    await transport.dispose?.()
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+function readDatedLogFile(filePath: string): Promise<string> {
+  return readFile(mainFileLog.resolveDatedFilePath(filePath), 'utf8')
+}
+
+function createMessageRecord(message: string, timestamp: Date) {
+  return {
+    kind: 'message' as const,
+    scope: 'FileLogTest',
+    level: 'info' as const,
+    message,
+    args: [],
+    timestamp,
+    environment: 'development' as const,
+    platform: 'electron-main' as const,
+    context: {},
+  }
+}
