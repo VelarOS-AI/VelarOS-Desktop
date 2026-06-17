@@ -2,6 +2,7 @@ import React from 'react'
 import {
   CardsIcon,
   ChartBarIcon,
+  DesktopIcon,
   FileCodeIcon,
   FileDocIcon,
   FilePdfIcon,
@@ -119,6 +120,7 @@ export function getManualTestPromptIcon(promptId: string): React.ReactNode {
 const PromptFeatureIconMap: Record<PromptFeatureIconId, ChatInputIconComponent> = {
   office: OfficeSuiteIcon,
   browser: ChromeBrowserIcon,
+  computer: DesktopIcon,
   widget: ChartBarIcon,
   word: FileDocIcon,
   spreadsheet: FileXlsIcon,
