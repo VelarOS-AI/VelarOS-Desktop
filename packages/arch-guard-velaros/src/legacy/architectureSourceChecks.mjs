@@ -65,6 +65,7 @@ const RENDERER_IPC_GROUP_NAMES = new Set([
   'browser',
   'chat',
   'devWorkbench',
+  'scheduler',
   'settings',
   'workbench',
   'workspace',
