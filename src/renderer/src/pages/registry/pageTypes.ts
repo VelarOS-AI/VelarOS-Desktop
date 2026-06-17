@@ -5,7 +5,14 @@ import type { MessageKey } from '@/i18n'
 
 import type { SettingsFocusTarget, SettingsTab } from './settingsRouteContract'
 
-export const PageIds = ['chat', 'workbench', 'memory', 'devWorkbench', 'settings'] as const
+export const PageIds = [
+  'chat',
+  'workbench',
+  'memory',
+  'tasks',
+  'devWorkbench',
+  'settings',
+] as const
 
 export type PageId = (typeof PageIds)[number]
 export type PagePath = `/${string}`

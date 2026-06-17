@@ -81,6 +81,16 @@ export enum IpcChannel {
   Memory_Reindex = 'memory:reindex',
   Memory_Optimize = 'memory:optimize',
 
+  // Scheduler（定时任务）
+  Scheduler_ListTasks = 'scheduler:list-tasks',
+  Scheduler_GetTask = 'scheduler:get-task',
+  Scheduler_CreateTask = 'scheduler:create-task',
+  Scheduler_UpdateTask = 'scheduler:update-task',
+  Scheduler_DeleteTask = 'scheduler:delete-task',
+  Scheduler_RunNow = 'scheduler:run-now',
+  Scheduler_ListRuns = 'scheduler:list-runs',
+  Scheduler_TasksChanged = 'scheduler:tasks-changed',
+
   // Knowledge
   Knowledge_GetDiagnostics = 'knowledge:get-diagnostics',
   Knowledge_Reindex = 'knowledge:reindex',
@@ -164,6 +174,7 @@ export enum IpcChannel {
   System_RescanProjectDiscovery = 'system:rescan-project-discovery',
   System_DeleteSession = 'system:delete-session',
   System_ListBackgroundTasks = 'system:list-background-tasks',
+  System_ListAllBackgroundTasks = 'system:list-all-background-tasks',
   System_BackgroundTasksChanged = 'system:background-tasks-changed',
   System_TerminateBackgroundTask = 'system:terminate-background-task',
   System_TerminateSessionBackgroundTasks = 'system:terminate-session-background-tasks',

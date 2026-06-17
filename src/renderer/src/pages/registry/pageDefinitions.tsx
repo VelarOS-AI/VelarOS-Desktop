@@ -4,6 +4,7 @@ import {
   CodeIcon,
   DatabaseIcon,
   GearSixIcon,
+  ListChecksIcon,
   TerminalWindowIcon,
 } from '@phosphor-icons/react'
 
@@ -14,6 +15,7 @@ import { definePage, type PageDefinition } from './pageTypes'
 const LazyChatPage = lazy(() => import('../ChatPage'))
 const LazyWorkbenchPage = lazy(() => import('../WorkbenchPage'))
 const LazyMemoryPage = lazy(() => import('../MemoryPage'))
+const LazyTasksPage = lazy(() => import('../TasksPage'))
 const LazySettingsPage = lazy(() => import('../SettingsPage'))
 
 export const PageDefinitionList = [
@@ -63,6 +65,19 @@ export const PageDefinitionList = [
     render: () => (
       <Suspense fallback={null}>
         <LazyMemoryPage />
+      </Suspense>
+    ),
+  }),
+  definePage({
+    id: 'tasks',
+    path: '/tasks',
+    labelKey: 'common.tasks',
+    icon: ListChecksIcon,
+    order: 25,
+    showInSidebar: true,
+    render: () => (
+      <Suspense fallback={null}>
+        <LazyTasksPage />
       </Suspense>
     ),
   }),

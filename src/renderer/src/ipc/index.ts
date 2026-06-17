@@ -201,6 +201,8 @@ export const rendererIpc = {
           ? { sessionIds: sessionIdOrSessionIds, ...options }
           : { sessionId: sessionIdOrSessionIds, ...options }
       ),
+    listAllBackgroundTasks: (options?) =>
+      invokeIpc(IpcChannel.System_ListAllBackgroundTasks, options),
     onBackgroundTasksChanged: (listener) =>
       onIpc(IpcChannel.System_BackgroundTasksChanged, listener),
     terminateBackgroundTask: (sessionId, taskId, options?) =>
@@ -217,6 +219,17 @@ export const rendererIpc = {
   },
   devWorkbench: {
     ...devWorkbenchIpc,
+  },
+  scheduler: {
+    listScheduledTasks: () => invokeIpc(IpcChannel.Scheduler_ListTasks),
+    getScheduledTask: (id) => invokeIpc(IpcChannel.Scheduler_GetTask, id),
+    createScheduledTask: (input) => invokeIpc(IpcChannel.Scheduler_CreateTask, input),
+    updateScheduledTask: (input) => invokeIpc(IpcChannel.Scheduler_UpdateTask, input),
+    deleteScheduledTask: (id) => invokeIpc(IpcChannel.Scheduler_DeleteTask, id),
+    runScheduledTaskNow: (id) => invokeIpc(IpcChannel.Scheduler_RunNow, id),
+    listScheduledTaskRuns: (taskId, limit?) =>
+      invokeIpc(IpcChannel.Scheduler_ListRuns, taskId, limit),
+    onScheduledTasksChanged: (listener) => onIpc(IpcChannel.Scheduler_TasksChanged, listener),
   },
   settings: {
     getSystemConfig: () =>

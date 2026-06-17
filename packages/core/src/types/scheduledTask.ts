@@ -83,3 +83,11 @@ export interface ScheduledTaskRunner {
     signal: AbortSignal
   ) => Promise<{ status: ScheduledTaskRunStatus; detail?: string }>
 }
+
+/** 定时任务发生增删改/触发后向 renderer 广播的事件，UI 据此刷新列表。 */
+export interface ScheduledTasksChangedEvent {
+  kind: 'velaros.scheduledTasksChanged'
+  /** 受影响的任务 id（可为空，表示批量变更需整表刷新）。 */
+  taskIds: string[]
+  changedAt: number
+}
