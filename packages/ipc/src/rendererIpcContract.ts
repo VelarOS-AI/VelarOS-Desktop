@@ -84,6 +84,11 @@ import type {
   MemorySearchResult,
   MemoryUpsertInput,
   ProviderModelCatalog,
+  ScheduledTask,
+  ScheduledTaskCreateInput,
+  ScheduledTaskRun,
+  ScheduledTasksChangedEvent,
+  ScheduledTaskUpdateInput,
   SystemBackgroundTaskQueryOptions,
   SystemBackgroundTaskRecord,
   SystemBackgroundTasksChangedEvent,
@@ -414,6 +419,16 @@ export interface RendererIpcMethodTable {
   reindexMemories: (options?: MemoryReindexOptions) => Promise<Result<MemoryReindexResult>>
   optimizeMemoryStore: () => Promise<Result<MemoryOptimizeResult>>
 
+  // Scheduler（定时任务）
+  listScheduledTasks: () => Promise<Result<ScheduledTask[]>>
+  getScheduledTask: (id: string) => Promise<Result<ScheduledTask>>
+  createScheduledTask: (input: ScheduledTaskCreateInput) => Promise<Result<ScheduledTask>>
+  updateScheduledTask: (input: ScheduledTaskUpdateInput) => Promise<Result<ScheduledTask>>
+  deleteScheduledTask: (id: string) => Promise<Result<void>>
+  runScheduledTaskNow: (id: string) => Promise<Result<ScheduledTaskRun>>
+  listScheduledTaskRuns: (taskId: string, limit?: number) => Promise<Result<ScheduledTaskRun[]>>
+  onScheduledTasksChanged: (cb: (event: ScheduledTasksChangedEvent) => void) => () => void
+
   // Knowledge
   getKnowledgeDiagnostics: () => Promise<Result<KnowledgeDiagnostics>>
   reindexKnowledge: (options?: KnowledgeReindexOptions) => Promise<Result<KnowledgeReindexResult>>
@@ -477,6 +492,10 @@ export interface RendererIpcMethodTable {
     sessionIdOrSessionIds: string | string[],
     options?: Omit<SystemBackgroundTaskQueryOptions, 'sessionId' | 'sessionIds'>
   ) => Promise<Result<SystemBackgroundTaskRecord[]>>
+  listAllBackgroundTasks: (options?: {
+    onlyRunning?: boolean
+    limit?: number
+  }) => Promise<Result<SystemBackgroundTaskRecord[]>>
   onBackgroundTasksChanged: (cb: (event: SystemBackgroundTasksChangedEvent) => void) => () => void
   terminateBackgroundTask: (
     sessionId: string,
@@ -630,9 +649,20 @@ export interface RendererIpcApi {
     | 'writeLocalAttachmentFile'
     | 'deleteSession'
     | 'listBackgroundTasks'
+    | 'listAllBackgroundTasks'
     | 'onBackgroundTasksChanged'
     | 'terminateBackgroundTask'
     | 'terminateSessionBackgroundTasks'
+  >
+  scheduler: RendererIpcMethodPick<
+    | 'listScheduledTasks'
+    | 'getScheduledTask'
+    | 'createScheduledTask'
+    | 'updateScheduledTask'
+    | 'deleteScheduledTask'
+    | 'runScheduledTaskNow'
+    | 'listScheduledTaskRuns'
+    | 'onScheduledTasksChanged'
   >
   workbench: RendererIpcMethodPick<
     | 'listWorkbenchDirectory'

@@ -90,6 +90,11 @@ import type {
   MemorySearchResult,
   MemoryUpsertInput,
   ProviderModelCatalog,
+  ScheduledTask,
+  ScheduledTaskCreateInput,
+  ScheduledTaskRun,
+  ScheduledTasksChangedEvent,
+  ScheduledTaskUpdateInput,
   SystemBackgroundTaskQueryOptions,
   SystemBackgroundTaskRecord,
   SystemBackgroundTasksChangedEvent,
@@ -401,6 +406,23 @@ export type IpcRequestContracts = {
   >
   [IpcChannel.Memory_Optimize]: IpcRequestContract<void, Result<MemoryOptimizeResult>>
 
+  [IpcChannel.Scheduler_ListTasks]: IpcRequestContract<void, Result<ScheduledTask[]>>
+  [IpcChannel.Scheduler_GetTask]: IpcRequestContract<string, Result<ScheduledTask>>
+  [IpcChannel.Scheduler_CreateTask]: IpcRequestContract<
+    ScheduledTaskCreateInput,
+    Result<ScheduledTask>
+  >
+  [IpcChannel.Scheduler_UpdateTask]: IpcRequestContract<
+    ScheduledTaskUpdateInput,
+    Result<ScheduledTask>
+  >
+  [IpcChannel.Scheduler_DeleteTask]: IpcRequestContract<string, Result<void>>
+  [IpcChannel.Scheduler_RunNow]: IpcRequestContract<string, Result<ScheduledTaskRun>>
+  [IpcChannel.Scheduler_ListRuns]: IpcRequestContract<
+    [taskId: string, limit?: number],
+    Result<ScheduledTaskRun[]>
+  >
+
   [IpcChannel.Knowledge_GetDiagnostics]: IpcRequestContract<void, Result<KnowledgeDiagnostics>>
   [IpcChannel.Knowledge_Reindex]: IpcRequestContract<
     KnowledgeReindexOptions | undefined,
@@ -656,6 +678,10 @@ export type IpcRequestContracts = {
     SystemBackgroundTaskQueryOptions,
     Result<SystemBackgroundTaskRecord[]>
   >
+  [IpcChannel.System_ListAllBackgroundTasks]: IpcRequestContract<
+    { onlyRunning?: boolean; limit?: number } | undefined,
+    Result<SystemBackgroundTaskRecord[]>
+  >
   [IpcChannel.System_TerminateBackgroundTask]: IpcRequestContract<
     SystemBackgroundTaskTerminateRequest,
     Result<SystemBackgroundTaskTerminateResult>
@@ -743,6 +769,7 @@ export type IpcEventContracts = {
   [IpcChannel.Chat_DevSessionUpsert]: IpcEventContract<ChatDevSessionUpsertEvent>
   [IpcChannel.DevWorkbench_LedgerChanged]: IpcEventContract<DevWorkbenchLedgerChangedEvent>
   [IpcChannel.Memory_BackgroundJobFinished]: IpcEventContract<MemoryBackgroundJobFinishedEvent>
+  [IpcChannel.Scheduler_TasksChanged]: IpcEventContract<ScheduledTasksChangedEvent>
   [IpcChannel.Workbench_RunCommandOutput]: IpcEventContract<WorkbenchRunCommandOutputEvent>
   [IpcChannel.Workbench_TerminalOutput]: IpcEventContract<WorkbenchTerminalOutputEvent>
   [IpcChannel.Workbench_ProjectAiIndexStatusChanged]: IpcEventContract<WorkbenchProjectAiIndexStatusChangedEvent>
