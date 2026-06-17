@@ -22,7 +22,7 @@ export const ModelToolResultMaxSerializedLength = 8_000
 const ModelToolResultLimits: ToolResultCompactionLimits = {
   maxSerializedLength: ModelToolResultMaxSerializedLength,
   maxStringLength: 700,
-  maxDepth: 4,
+  maxDepth: 8,
   maxArrayItems: 12,
   preserveLargeContent: false,
 }
@@ -39,7 +39,7 @@ const ToolSpaceModelResultLimits = {
 const DisplayToolResultLimits: ToolResultCompactionLimits = {
   maxSerializedLength: 60_000,
   maxStringLength: 1_200,
-  maxDepth: 5,
+  maxDepth: 8,
   maxArrayItems: 20,
   preserveLargeContent: true,
 }
@@ -108,23 +108,79 @@ function applyToolSpaceResultLimits(
   }
 }
 
+function appendJsonPathKey(parent: string, key: string): string {
+  if (/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(key)) return `${parent}.${key}`
+
+  return `${parent}[${JSON.stringify(key)}]`
+}
+
+function appendJsonPathIndex(parent: string, index: number): string {
+  return `${parent}[${index}]`
+}
+
+function describeTruncatedValueType(value: unknown): string {
+  if (isArray(value)) return 'array'
+  if (isNull(value)) return 'null'
+  if (isObject(value)) return 'object'
+
+  return typeof value
+}
+
+function buildDepthLimitMarker(value: unknown, jsonPath: string): Record<string, unknown> {
+  const marker: Record<string, unknown> = {
+    __truncated: true,
+    reason: 'depth-limit',
+    jsonPath,
+    omittedType: describeTruncatedValueType(value),
+    recoverWith: {
+      tool: 'recall_context',
+      refKind: 'tool-payload',
+      ref: '<toolCallId>',
+      jsonPath,
+      reason: `Read the full tool result payload and inspect ${jsonPath}.`,
+    },
+  }
+
+  if (isArray(value)) {
+    marker.omittedLength = value.length
+    return marker
+  }
+
+  if (isPlainObject(value)) {
+    const keys = Object.keys(value)
+    marker.omittedKeys = keys.slice(0, 12)
+    if (keys.length > 12) marker.omittedKeyCount = keys.length
+  }
+
+  return marker
+}
+
 function cloneToolResult(
   value: unknown,
   depth: number,
-  limits: ToolResultCompactionLimits
+  limits: ToolResultCompactionLimits,
+  jsonPath = '$'
 ): unknown {
-  if (depth > limits.maxDepth) return '[Depth limit reached]'
+  if (depth > limits.maxDepth) {
+    if (isPresent(value) && isObject(value)) return buildDepthLimitMarker(value, jsonPath)
+
+    return value
+  }
 
   if (!isPresent(value) || !isObject(value)) return value
 
   if (isArray(value)) {
     const items = value
       .slice(0, limits.maxArrayItems)
-      .map((item) => cloneToolResult(item, depth + 1, limits))
+      .map((item, index) =>
+        cloneToolResult(item, depth + 1, limits, appendJsonPathIndex(jsonPath, index))
+      )
 
     if (value.length > limits.maxArrayItems) {
       items.push({
         __truncatedItems: value.length - limits.maxArrayItems,
+        jsonPath,
+        nextOffset: limits.maxArrayItems,
       })
     }
 
@@ -143,7 +199,12 @@ function cloneToolResult(
       continue
     }
 
-    record[key] = cloneToolResult(nestedValue, depth + 1, limits)
+    record[key] = cloneToolResult(
+      nestedValue,
+      depth + 1,
+      limits,
+      appendJsonPathKey(jsonPath, key)
+    )
   }
   return record
 }

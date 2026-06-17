@@ -41,17 +41,27 @@ test('worker thread panel uses disclosure cards and renders completed detail inl
     source,
     /import \{ ToolDisclosureCard \} from '@velaros\/ui\/product\/layout\/ToolDisclosureCard'/u
   )
+  assert.match(source, /CheckCircleIcon/u)
+  assert.match(source, /ClockIcon/u)
+  assert.match(source, /SpinnerGapIcon/u)
+  assert.match(source, /StopCircleIcon/u)
+  assert.match(source, /XCircleIcon/u)
   assert.match(source, /import \{ WorkerThreadThreadBody \} from '\.\/WorkerThreadThreadBody'/u)
   assert.match(source, /<ToolDisclosureCard/u)
   assert.match(source, /'workerThreadSummaryCard'/u)
   assert.match(source, /getWorkerThreadSummaryText/u)
+  assert.match(source, /function renderWorkerThreadStatusIcon/u)
+  assert.match(source, /const isWaitingForUser =/u)
+  assert.match(source, /isWorkerThreadActive\(thread\) && !isWaitingForUser && 'workerThreadStatusIconRunning'/u)
   assert.match(source, /statusTone="neutral"/u)
+  assert.match(source, /statusIcon=\{renderWorkerThreadStatusIcon\(thread, statusLabel\)\}/u)
   assert.match(source, /className=\{styles\.workerThreadTarget\}/u)
   assert.match(source, /const threadIsActive = isWorkerThreadActive\(thread\)/u)
   assert.match(
     source,
     /open=\{!threadIsActive && !collapsedCompletedThreadIds\.has\(thread\.threadId\)\}/u
   )
+  assert.match(source, /showCaret=\{!threadIsActive\}/u)
   assert.match(
     source,
     /onOpenChange=\{\s*threadIsActive\s*\?\s*undefined\s*:\s*\(open\) => handleWorkerThreadOpenChange\(thread, open\)\s*\}/u
@@ -68,6 +78,14 @@ test('worker thread panel uses disclosure cards and renders completed detail inl
   assert.doesNotMatch(source, /workerThreadSummaryFooter/u)
   assert.doesNotMatch(source, /CaretRightIcon/u)
   assert.match(source, /<span className=\{styles\.workerThreadTarget\}>\{targetText\}<\/span>/u)
+  assert.match(
+    source,
+    /meta=\{threadIsActive \? <WorkerThreadStopButton sessionId=\{sessionId\} thread=\{thread\} \/> : undefined\}/u
+  )
+  assert.doesNotMatch(source, /workerThreadHeaderActions/u)
+  assert.doesNotMatch(source, /workerThreadRunningDot/u)
+  assert.doesNotMatch(source, /workerThreadStatusCompleted/u)
+  assert.doesNotMatch(source, /workerThreadStatusFailed/u)
   assert.doesNotMatch(source, /workerThreadSummaryCardButton/u)
   assert.doesNotMatch(source, /loadWorkerThreadDetail/u)
   assert.doesNotMatch(source, /workerThreadDetailOverlay/u)
@@ -171,6 +189,10 @@ test('worker thread panel uses disclosure cards and renders completed detail inl
   )
   assert.match(
     styles,
+    /\.workerThreadSummaryCard\s+:global\(\.velar-tool-disclosure-card-meta\)\s*\{[^}]*align-self:\s*center/su
+  )
+  assert.match(
+    styles,
     /\.workerThreadSummaryCard\s+:global\(\.velar-tool-disclosure-card-subtitle\)\s*\{[^}]*overflow:\s*hidden/su
   )
   assert.match(
@@ -203,8 +225,17 @@ test('worker thread panel uses disclosure cards and renders completed detail inl
   assert.match(styles, /\.workerThreadSummaryText\s*\{[^}]*max-width:\s*100%/su)
   assert.doesNotMatch(styles, /\.workerThreadTarget\s*\{[^}]*background:/su)
   assert.doesNotMatch(styles, /\.workerThreadTarget\s*\{[^}]*var\(--worker-thread-accent\)/su)
-  assert.match(styles, /\.workerThreadStatus\s*\{[^}]*margin-left:\s*auto/su)
-  assert.doesNotMatch(styles, /\.workerThreadStatusCompleted\s*\{[^}]*var\(--status-green\)/su)
+  assert.match(styles, /\.workerThreadStatusIcon\s*\{/u)
+  assert.match(styles, /\.workerThreadStatusIconRunning\s*\{[^}]*color:\s*var\(--status-green\)/su)
+  assert.match(
+    styles,
+    /\.workerThreadStatusIconRunning\s*\{[^}]*animation:\s*worker-thread-status-spin/su
+  )
+  assert.match(styles, /\.workerThreadStatusIconCompleted\s*\{[^}]*color:\s*var\(--status-green\)/su)
+  assert.match(styles, /\.workerThreadStatusIconFailed\s*\{[^}]*color:\s*var\(--status-red\)/su)
+  assert.match(styles, /\.workerThreadStatusIconWaiting\s*\{[^}]*color:\s*var\(--status-amber\)/su)
+  assert.match(styles, /@keyframes worker-thread-status-spin/u)
+  assert.doesNotMatch(styles, /\.workerThreadStatus\s*\{/u)
   assert.match(stageStyles, /\.workerThreadStage\s*\{[^}]*flex-1/su)
   assert.match(
     stageStyles,

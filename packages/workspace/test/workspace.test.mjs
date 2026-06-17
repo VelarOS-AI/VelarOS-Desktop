@@ -174,6 +174,30 @@ test('read/search/resolve/prepare/apply/validate/rollback text transaction', asy
   assert.match(await fs.readFile(path.join(root, 'src/a.ts'), 'utf8'), /x = 1/)
 })
 
+test('workspace status and symbols stay unique when plugins are installed more than once', async () => {
+  const root = await tmp()
+  await fs.mkdir(path.join(root, 'src'), { recursive: true })
+  await fs.writeFile(
+    path.join(root, 'src/symbols.ts'),
+    'export function duplicateCandidate() {\n  return 1\n}\n'
+  )
+  const workspace = await createWorkspace({
+    root,
+    plugins: [corePlugin(), corePlugin()],
+  })
+
+  const status = await workspace.status()
+  assert.equal(
+    status.plugins.filter((name) => name === '@velaros/workspace/core').length,
+    1
+  )
+  assert.equal(status.adapters.length, new Set(status.adapters).size)
+
+  const symbols = await workspace.listSymbols('src/symbols.ts')
+  const duplicateCandidates = symbols.filter((symbol) => symbol.name === 'duplicateCandidate')
+  assert.equal(duplicateCandidates.length, 1)
+})
+
 test('workspace.stat reports text file metadata without body content', async () => {
   const root = await tmp()
   await fs.mkdir(path.join(root, 'src'), { recursive: true })

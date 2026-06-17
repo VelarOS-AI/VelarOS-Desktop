@@ -220,7 +220,7 @@ class ExecutionEventBus {
         if (event.type === 'runtime' && event.payload.kind === 'reconnecting' && options) {
           this.emitWorkerThread({
             kind: 'worker-thread',
-            event: 'status',
+            event: 'chat-event',
             threadId: options.threadId,
             taskId: toNullable(options.taskId),
             nodeId: toNullable(options.nodeId),
@@ -232,7 +232,11 @@ class ExecutionEventBus {
             workspaceTarget: toNullable(options.workspaceTarget),
             dag: toNullable(options.dag),
             timestamp: Date.now(),
-            summary: event.payload.message ?? `Reconnecting (${event.payload.attempt})`,
+            summary: `Reconnecting (${event.payload.attempt})`,
+            chatEvent: {
+              type: 'runtime-state',
+              payload: event.payload,
+            },
           })
           return
         }

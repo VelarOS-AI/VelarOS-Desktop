@@ -98,6 +98,7 @@ interface BuildToolContextArgs {
     | 'agentSurfaceId'
     | 'browserControlMode'
     | 'permissionConfirmationMode'
+    | 'workspaceSandboxEnabled'
   > &
     Partial<Pick<AgentConfig, 'provider' | 'model' | 'apiKey' | 'baseURL'>> & {
       browserSessionId?: LooseOptional<string>
@@ -512,6 +513,7 @@ class ToolContextBuilder {
       memory,
       knowledge,
       workspace,
+      workspaceSandboxEnabled: args.config.workspaceSandboxEnabled,
       workspaceSandbox: args.workspaceSandbox,
       hostSandbox: args.hostSandbox,
       browser,

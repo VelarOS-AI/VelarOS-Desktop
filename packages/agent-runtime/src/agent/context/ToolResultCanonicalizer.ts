@@ -5,6 +5,7 @@ import {
   type ContextPayloadStore,
   createContextPayloadRef,
 } from './ContextPayloadStore'
+import { isStatefulToolResultName } from './StatefulToolResults'
 
 export interface CanonicalizeToolResultInput {
   sessionId: string
@@ -50,6 +51,13 @@ function createBatchKey(sessionId: string, hash: string): string {
   return `${sessionId}\u0000${hash}`
 }
 
+function hashToolResult(input: CanonicalizeToolResultInput): string {
+  const content = isStatefulToolResultName(input.toolName)
+    ? `${input.toolCallId}\u0000${input.serializedResult}`
+    : input.serializedResult
+  return sha256(content)
+}
+
 export class ToolResultCanonicalizer {
   private readonly inlineBudgetChars: number
 
@@ -75,7 +83,7 @@ export class ToolResultCanonicalizer {
 
     const hashedInputs = inputs.map((input) => ({
       input,
-      hash: sha256(input.serializedResult),
+      hash: hashToolResult(input),
     }))
     const firstInputByKey = new Map<string, HashedToolResultInput>()
     const hashesBySessionId = new Map<string, Set<string>>()

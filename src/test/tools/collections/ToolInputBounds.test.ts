@@ -959,6 +959,28 @@ test('tool argument normalizer restores arrays without corrupting string fields'
   }
 })
 
+test('tool argument normalizer unwraps double-encoded scalar strings before schema parse', () => {
+  const normalized = validateToolArgsWithNormalization(
+    z.object({
+      cursor: z.string().regex(/^\d+$/),
+      limit: z.number().int().positive(),
+      includeHidden: z.boolean(),
+    }),
+    {
+      cursor: JSON.stringify('80'),
+      limit: JSON.stringify('12'),
+      includeHidden: JSON.stringify('false'),
+    }
+  )
+
+  assert.equal(normalized.success, true)
+  if (normalized.success) {
+    assert.equal(normalized.args.cursor, '80')
+    assert.equal(normalized.args.limit, 12)
+    assert.equal(normalized.args.includeHidden, false)
+  }
+})
+
 test('tool argument normalizer leaves JSON-looking strings alone when schema accepts them', () => {
   const normalized = validateToolArgsWithNormalization(
     workspaceEditTools.ws_prepare_edit.schema,

@@ -24,6 +24,7 @@ import type {
 import type { WorkspaceKernel } from '@velaros/workspace'
 
 import type { CodingVerificationFailure } from '../../context/CodingSessionTypes'
+import type { ToolWorkspaceSandboxApi } from '../../ToolContextTypes'
 
 interface WorkspaceMutationAuthorizationInput {
   cwd?: string
@@ -119,6 +120,7 @@ export interface WorkspaceToolContext {
   abortSignal: AbortSignal
   codingSession: WorkspaceToolCodingSessionApi
   workspace: WorkspaceToolWorkspaceApi
+  workspaceSandbox?: ToolWorkspaceSandboxApi
   system: WorkspaceToolSystemApi
   execution: Nullable<ToolExecutionApi>
 }

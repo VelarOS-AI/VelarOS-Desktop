@@ -5,7 +5,6 @@
  * 两者必须通过架构检查保持同步。
  */
 
-import type { ChatExecutionDvdRecording } from '@velaros/core/chat-stream'
 import type { AppConfigMap, ConfigKeyValue } from '@velaros/core/constants/config'
 import type { Result } from '@velaros/core/result'
 import type {
@@ -29,9 +28,6 @@ import type {
   ChatContextRetrievalIndexDiagnostics,
   ChatContextRetrievalIndexDiagnosticsRequest,
   ChatDevSessionUpsertEvent,
-  ChatListExecutionDvdsRequest,
-  ChatListExecutionDvdsResponse,
-  ChatLoadExecutionDvdRequest,
   ChatLoadOlderMessagesRequest,
   ChatLoadOlderMessagesResponse,
   ChatLoadSessionWorkspacePayloadRequest,
@@ -260,14 +256,6 @@ export type IpcRequestContracts = {
   [IpcChannel.Chat_GetStreamSnapshots]: IpcRequestContract<
     ChatStreamSnapshotRequest | undefined,
     ChatStreamSnapshot[]
-  >
-  [IpcChannel.Chat_ListExecutionDvds]: IpcRequestContract<
-    ChatListExecutionDvdsRequest,
-    Result<ChatListExecutionDvdsResponse>
-  >
-  [IpcChannel.Chat_LoadExecutionDvd]: IpcRequestContract<
-    ChatLoadExecutionDvdRequest,
-    Result<Nullable<ChatExecutionDvdRecording>>
   >
   [IpcChannel.Chat_PersistSessionWorkspacePayloads]: IpcRequestContract<
     ChatPersistSessionWorkspacePayloadsRequest,

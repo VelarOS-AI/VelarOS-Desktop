@@ -28,6 +28,7 @@ import {
   type ProviderRequestReclaimState,
   resolveNextReclaimState,
 } from './ProviderRequestReclaim'
+import { isStatefulToolResultName } from './StatefulToolResults'
 
 export interface CompileProviderRequestInput {
   model: string
@@ -121,10 +122,6 @@ interface ToolReferenceScan {
   toolResultIds: Set<string>
   contextRefCount: number
 }
-
-const StatefulToolResultNames = new Set([
-  'workspace_roots',
-])
 
 function sumPositive(values: Iterable<number>): number {
   let total = 0
@@ -328,11 +325,9 @@ function assertProviderRequestInvariants(
 ): void {
   const issues: string[] = []
 
-  if (!requestFingerprint.missingHistoryToolNames.isEmpty) {
-    issues.push(
-      `history references tools missing from provider tool set: ${requestFingerprint.missingHistoryToolNames.join(', ')}`
-    )
-  }
+  // 历史里出现过但本轮未暴露的工具是动态工具空间的正常状态：
+  // 过去的 tool-call/tool-result 只是回放事实，不要求当前 provider tools 仍包含同名 schema。
+  // 仍在 fingerprint 中记录 missingHistoryToolNames 供诊断，但不要阻断重新 page-in。
 
   if (requestFingerprint.toolChoiceName && requestFingerprint.toolChoiceVisible === false) {
     issues.push(`toolChoice points to hidden tool: ${requestFingerprint.toolChoiceName}`)
@@ -440,7 +435,7 @@ function dedupeToolResultMessages(
     const content = message.content.map((part, partIndex) => {
       const payload = readToolResultPayload(part)
       if (!payload) return part
-      if (StatefulToolResultNames.has(payload.toolName)) return part
+      if (isStatefulToolResultName(payload.toolName)) return part
 
       const hash = sha256(payload.value)
       const payloadRef = options.payloadRefsByToolCallId?.[payload.toolCallId]

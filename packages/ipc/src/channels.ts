@@ -16,8 +16,6 @@ export enum IpcChannel {
   Chat_TranslateThinking = 'chat:translate-thinking',
   Chat_CompactContext = 'chat:compact-context',
   Chat_GetStreamSnapshots = 'chat:get-stream-snapshots',
-  Chat_ListExecutionDvds = 'chat:list-execution-dvds',
-  Chat_LoadExecutionDvd = 'chat:load-execution-dvd',
   Chat_PersistSessionWorkspacePayloads = 'chat:persist-session-workspace-payloads',
   Chat_PersistSessionWorkspacePayloadsSync = 'chat:persist-session-workspace-payloads-sync',
   Chat_LoadSessionWorkspacePayloads = 'chat:load-session-workspace-payloads',

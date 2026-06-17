@@ -307,12 +307,32 @@ class ToolArgsSchemaValidator {
     }
   }
 
+  private normalizeJsonEncodedStringForExpectedType(
+    value: string,
+    expected: Nullable<string>,
+    depth = 0
+  ): { changed: boolean; value: unknown } {
+    if (depth >= 3) return { changed: false, value }
+
+    const parsed = this.parseJsonString(value.trim())
+    if (!parsed.ok || !isString(parsed.value)) return { changed: false, value }
+
+    const nested = this.normalizeStringForExpectedType(parsed.value, expected, depth + 1)
+    if (nested.changed) return nested
+
+    return { changed: true, value: parsed.value }
+  }
+
   private normalizeStringForExpectedType(
     value: string,
-    expected: Nullable<string>
+    expected: Nullable<string>,
+    depth = 0
   ): { changed: boolean; value: unknown } {
     const trimmed = value.trim()
     if (trimmed.isEmpty) return { changed: false, value }
+
+    const jsonEncodedString = this.normalizeJsonEncodedStringForExpectedType(trimmed, expected, depth)
+    if (jsonEncodedString.changed) return jsonEncodedString
 
     if (expected === 'array' || expected === 'object') {
       const parsed = this.parseJsonString(trimmed)

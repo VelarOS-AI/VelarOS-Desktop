@@ -523,7 +523,9 @@ class ToolExecutionPolicy {
         const unavailableReason =
           access.reason === 'browser-mode-isolation'
             ? `当前处于 browser mode，${categoryLabel}未激活；请先退出浏览器会话或切换到项目工作区。`
-            : `当前未激活项目工作区，${categoryLabel}无法使用；请先切换到项目工作区。`
+            : access.reason === 'workspace-space-isolation'
+              ? `当前已激活项目工作区，${categoryLabel}在项目空间被隔离；项目内命令请使用 workspace 工具。`
+              : `当前未激活项目工作区，${categoryLabel}无法使用；请先切换到项目工作区。`
         return buildToolFailureResult('tool_unavailable', unavailableReason, toolName, {
           details: {
             categoryId,

@@ -17,15 +17,15 @@ import {
   takeNextStreamingMarkdownFlush,
 } from '../../../renderer/src/utils/markdown/streamingMarkdownFlush.utils'
 
-test('streaming markdown flush releases normal text as one incoming fade block', () => {
+test('streaming markdown flush streams normal text one character at a time', () => {
   const result = takeNextStreamingMarkdownFlush({
     pendingText: 'hello',
     blockBuffer: null,
     emittedTextTail: '',
   })
 
-  assert.equal(result.emitText, 'hello')
-  assert.equal(result.pendingText, '')
+  assert.equal(result.emitText, 'h')
+  assert.equal(result.pendingText, 'ello')
   assert.equal(result.blockBuffer, null)
   assert.equal(result.waitingForBlock, false)
 })
@@ -94,7 +94,7 @@ test('streaming markdown flush does not wait for a table terminator before rende
   assert.equal(result.waitingForBlock, false)
 })
 
-test('streaming markdown flush only keeps structural leading pipe lines on the progressive path', () => {
+test('streaming markdown flush falls back to character streaming after pipe text is plain', () => {
   let blockBuffer: ReturnType<typeof takeNextStreamingMarkdownFlush>['blockBuffer'] = null
   let pendingText = '| just a normal line\nnot a delimiter\n'
 
@@ -117,8 +117,8 @@ test('streaming markdown flush only keeps structural leading pipe lines on the p
     emittedTextTail: appendStreamingMarkdownTextTail('', first.emitText ?? ''),
   })
 
-  assert.equal(second.emitText, ' just a normal line\nnot a delimiter\n')
-  assert.equal(second.pendingText, '')
+  assert.equal(second.emitText, ' ')
+  assert.equal(second.pendingText, 'just a normal line\nnot a delimiter\n')
 })
 
 test('resolveStreamingFlushChunkSize stays at 1 for small backlog', () => {
@@ -126,7 +126,7 @@ test('resolveStreamingFlushChunkSize stays at 1 for small backlog', () => {
   assert.equal(resolveStreamingFlushChunkSize(96), 1)
 })
 
-test('takeNextStreamingMarkdownFlush releases large normal text as one fade block', () => {
+test('takeNextStreamingMarkdownFlush does not release large normal text as one block', () => {
   const pendingText = 'x'.repeat(200)
   const result = takeNextStreamingMarkdownFlush({
     pendingText,
@@ -134,8 +134,8 @@ test('takeNextStreamingMarkdownFlush releases large normal text as one fade bloc
     emittedTextTail: '',
   })
 
-  assert.equal(result.emitText?.length, 200)
-  assert.equal(result.pendingText.length, 0)
+  assert.equal(result.emitText?.length, 1)
+  assert.equal(result.pendingText.length, pendingText.length - 1)
 })
 
 test('takeNextStreamingMarkdownFlush keeps table backlogs on the progressive batch path', () => {

@@ -56,6 +56,7 @@ const recallContext = defineVelaTool<RecallContextInput>({
             result: await conversation.readToolPayload({
               sessionId: ctx.sessionId,
               toolCallId: input.ref,
+              jsonPath: input.jsonPath,
               reason: input.reason!,
               maxChars,
             }),
@@ -66,6 +67,7 @@ const recallContext = defineVelaTool<RecallContextInput>({
             result: await conversation.readToolPayload({
               sessionId: ctx.sessionId,
               payloadRef: input.ref,
+              jsonPath: input.jsonPath,
               reason: input.reason!,
               maxChars,
             }),

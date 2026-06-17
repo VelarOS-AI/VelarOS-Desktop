@@ -354,6 +354,7 @@ export interface ChatContextRetrievalHandle {
 export interface ChatContextRetrievePayloadRequest {
   sessionId: string
   handleId: string
+  jsonPath?: LooseOptional<string>
   retrievalScopeId?: LooseOptional<string>
   sessionLineage?: LooseOptional<SessionLineageContext>
   reason?: LooseOptional<string>
@@ -430,6 +431,7 @@ export interface ChatContextReadToolPayloadRequest {
   sessionId: string
   toolCallId?: string
   payloadRef?: string
+  jsonPath?: LooseOptional<string>
   retrievalScopeId?: LooseOptional<string>
   sessionLineage?: LooseOptional<SessionLineageContext>
   reason?: LooseOptional<string>
@@ -1087,19 +1089,6 @@ export interface ChatStreamSnapshot {
   isStreaming: boolean
   latestSequence: number
   items: ChatStreamSnapshotItem[]
-}
-
-export interface ChatListExecutionDvdsRequest {
-  sessionId: string
-}
-
-export interface ChatListExecutionDvdsResponse {
-  triggerMessageIds: string[]
-}
-
-export interface ChatLoadExecutionDvdRequest {
-  sessionId: string
-  triggerMessageId: string
 }
 
 export interface ListProviderModelsRequest {

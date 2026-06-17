@@ -53,11 +53,6 @@ interface MessageBubbleProps {
   runtimeCostContexts?: ChatTurnContextSnapshot[]
   goalCompletionSummary?: LooseOptional<GoalCompletionActivitySummary>
   renderAfterToolCall?: (block: ToolCallBlockType) => Nullable<ReactNode>
-  getDvdAction?: (message: ChatMessage) => LooseOptional<{
-    label: string
-    disabled?: boolean
-    onPlay: (messageId: string) => void | Promise<void>
-  }>
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onOpenWorkspacePath?: (path: string) => unknown
@@ -109,7 +104,6 @@ function MessageBubbleInner(props: MessageBubbleProps): Nullable<ReactElement> {
     <UserMessageBubble
       message={props.message}
       isGuidedInput={props.isGuidedInput}
-      dvdAction={props.getDvdAction?.(props.message)}
       onRewindToMessage={props.onRewindToMessage}
       canRewindToMessage={props.canRewindToMessage}
       canChooseRewindFiles={props.canChooseRewindFiles}
@@ -176,7 +170,6 @@ function areMessageBubblePropsEqual(
     prev.runtimeCostContexts === next.runtimeCostContexts &&
     prev.goalCompletionSummary === next.goalCompletionSummary &&
     prev.renderAfterToolCall === next.renderAfterToolCall &&
-    prev.getDvdAction === next.getDvdAction &&
     prev.onOpenBrowserLink === next.onOpenBrowserLink &&
     prev.onOpenFileChange === next.onOpenFileChange &&
     prev.onOpenWorkspacePath === next.onOpenWorkspacePath &&

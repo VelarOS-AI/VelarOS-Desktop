@@ -273,12 +273,13 @@ const bash = defineSystemTool<{
   protocol: [
     '属于当前项目的命令必须使用 ws_run_command。',
     '默认 sandbox cwd；非项目 root、/tmp。',
+    'workspace-space-isolation 拒绝项目 cwd 时改用 ws_run_command。',
     '长期服务传 background=true；危险命令会走确认流程。',
     '输出可能很长时设置 maxOutputChars，并用返回的 logPath 续读完整日志。',
   ],
   usage: ['传 command；需要特定目录时传 cwd。'],
   examples: [{ command: 'git --version', maxOutputChars: 2000 }],
-  notes: ['cwd 只影响本次命令；项目内命令优先用 ws_run_command。'],
+  notes: ['cwd 只影响本次命令；项目内用 ws_run_command。'],
   schema: z.object({
     command: z.string().min(1).describe(parameterDescription({ description: '要执行的 shell 命令。' })),
     cwd: z.string().optional().describe(parameterDescription({ description: '可选系统工作目录。' })),

@@ -267,7 +267,7 @@ Every sandbox run should attach evidence to the execution graph:
 - conflict packages;
 - final state: `applied`, `rolled_back`, `discarded`, `blocked`, or `cleaned`.
 
-This keeps DVD replay, execution inspection, and future debugging useful without making the user operate the sandbox.
+This keeps execution inspection and future debugging useful without making the user operate the sandbox.
 
 ## Tool And Runtime Integration
 

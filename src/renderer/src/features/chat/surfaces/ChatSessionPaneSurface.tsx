@@ -126,7 +126,6 @@ export interface ChatSessionPaneSurfaceProps {
   onOpenWorkerThread?: ChatConversationPaneProps['onOpenWorkerThread']
   onOpenWorkspacePath?: (path: string) => unknown
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
-  getDvdAction?: ChatConversationPaneProps['getDvdAction']
 }
 
 export function ChatSessionPaneSurface({
@@ -152,7 +151,6 @@ export function ChatSessionPaneSurface({
   onOpenWorkerThread,
   onOpenWorkspacePath,
   onReviewFileChanges,
-  getDvdAction,
 }: ChatSessionPaneSurfaceProps): ReactElement {
   const toolRenderCapabilities = useMemo(() => createLiveChatToolRenderCapabilities(), [])
   const composerMounted = useDeferredComposerMount(!isLanding && !conversation.messages.isEmpty)
@@ -212,7 +210,6 @@ export function ChatSessionPaneSurface({
           !conversationReadOnly,
           capabilities.composer.resolvePlanModePreflightCard
         )}
-        getDvdAction={getDvdAction}
       />
     </ChatToolRenderCapabilitiesProvider>
   )

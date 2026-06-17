@@ -183,6 +183,50 @@ test('ChatContextRetrievalService readToolPayload accepts payloadRef', async () 
   assert.equal(result.metadata?.payloadRef, 'ctx-payload:session-1:hash-2')
 })
 
+test('ChatContextRetrievalService readToolPayload can return a selected JSON path', async () => {
+  const service = new ChatContextRetrievalService(
+    {
+      loadSessionPayloads: async () => ({
+        sessionId: 'session-1',
+        userMessages: {},
+        assistantMessages: {},
+        toolResults: {
+          'tool-1': {
+            serializedResult:
+              '{"status":"ok","deep":{"target":{"value":"needle"},"other":"do-not-return"}}',
+            displayResult: {
+              status: 'ok',
+              deep: {
+                target: { value: 'needle' },
+                other: 'do-not-return',
+              },
+            },
+            toolCallId: 'tool-1',
+            toolName: 'tool_read',
+          },
+        },
+      }),
+    } as any,
+    {
+      loadSessionMessages: async () => [],
+    } as any
+  )
+
+  const result = await service.readToolPayload({
+    sessionId: 'session-1',
+    toolCallId: 'tool-1',
+    jsonPath: '$.deep.target',
+    reason: 'Need selected branch',
+  })
+
+  assert.equal(result.found, true)
+  assert.match(result.content ?? '', /jsonPath: \$\.deep\.target/)
+  assert.match(result.content ?? '', /needle/)
+  assert.doesNotMatch(result.content ?? '', /do-not-return/)
+  assert.equal(result.metadata?.jsonPath, '$.deep.target')
+  assert.equal(result.metadata?.jsonPathFound, true)
+})
+
 test('ChatContextRetrievalService scopes repeated retrieval warnings by execution', async () => {
   const service = new ChatContextRetrievalService(
     {

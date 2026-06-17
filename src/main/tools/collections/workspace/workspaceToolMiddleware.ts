@@ -121,6 +121,25 @@ function buildWorkspaceToolSurfaces<TInput extends Record<string, any>>(
   ) as VelaTool<TInput>['surfaces']
 }
 
+function annotateWorkspaceExecutionResult(
+  result: unknown,
+  ctx: WorkspaceToolContext
+): unknown {
+  if (!isPlainObject(result)) return result
+  const sandbox = ctx.workspaceSandbox?.current
+  if (!sandbox) return result
+  const rootPath = ctx.workspace.getRootPath()
+
+  return {
+    ...result,
+    executionRoot: result.executionRoot ?? rootPath,
+    sourceRoot: result.sourceRoot ?? sandbox.sourceRoot,
+    sandboxRoot: result.sandboxRoot ?? sandbox.root,
+    sandboxId: result.sandboxId ?? sandbox.id,
+    sandboxed: result.sandboxed ?? true,
+  }
+}
+
 function applyRevisionHints(
   error: unknown,
   revisionMismatchHints: WorkspaceToolMiddlewareConfig<any>['revisionMismatchHints']
@@ -150,13 +169,14 @@ export function defineWorkspaceVelaTool<TInput extends Record<string, any>>(
 
   const execute = async (input: TInput, ctx: WorkspaceToolContext): Promise<unknown> => {
     ctx.abortSignal.throwIfAborted()
+    const annotate = (result: unknown) => annotateWorkspaceExecutionResult(result, ctx)
 
     if (middleware?.discoveryPreflight) {
       const preflightInput = isFunction(middleware.discoveryPreflight)
         ? middleware.discoveryPreflight(input)
         : (input as Parameters<typeof buildDiscoveryPreflight>[1])
       const preflight = buildDiscoveryPreflight(middleware.action, preflightInput)
-      if (preflight) return preflight
+      if (preflight) return annotate(preflight)
     }
 
     if (middleware?.editPreflight) {
@@ -164,7 +184,7 @@ export function defineWorkspaceVelaTool<TInput extends Record<string, any>>(
         ? middleware.editPreflight(input)
         : (input as unknown as Parameters<typeof buildEditPreflight>[1])
       const preflight = buildEditPreflight(middleware.action, preflightInput)
-      if (preflight) return preflight
+      if (preflight) return annotate(preflight)
     }
 
     if (middleware?.mutation) {
@@ -172,7 +192,7 @@ export function defineWorkspaceVelaTool<TInput extends Record<string, any>>(
         cwd: (input as { cwd?: string }).cwd,
         operation: middleware.mutation.operation,
       })
-      if (denied) return buildWorkspaceMutationSkippedResult(denied)
+      if (denied) return annotate(buildWorkspaceMutationSkippedResult(denied))
     }
 
     const runBody = async (): Promise<unknown> => {
@@ -182,7 +202,7 @@ export function defineWorkspaceVelaTool<TInput extends Record<string, any>>(
         const transactionId = (input as { transactionId?: string }).transactionId
         if (transactionId) {
           const advisories = transactionPreflightAdvisories(kernel.getTransaction(transactionId))
-          if (!advisories.isEmpty) return buildModelPreflightResult(middleware.action, advisories)
+          if (!advisories.isEmpty) return annotate(buildModelPreflightResult(middleware.action, advisories))
         }
       }
 
@@ -202,15 +222,15 @@ export function defineWorkspaceVelaTool<TInput extends Record<string, any>>(
             message: '当前运行上下文不支持工作区写入审批，已跳过该写操作。',
           }
 
-        return withApprovalContext(
+        return annotate(await withApprovalContext(
           {
             execution,
             abortSignal: ctx.abortSignal,
           },
           run
-        )
+        ))
       }
-      return run()
+      return annotate(await run())
     }
 
     const runScoped = async (): Promise<unknown> => {
@@ -220,26 +240,26 @@ export function defineWorkspaceVelaTool<TInput extends Record<string, any>>(
 
     if (!middleware || isFalse(normalizeErrors)) {
       try {
-        return await runScoped()
+        return annotate(await runScoped())
       } catch (error) {
         applyRevisionHints(error, middleware?.revisionMismatchHints)
         if (isFalse(normalizeErrors)) throw error
-        return buildToolErrorResult(
+        return annotate(buildToolErrorResult(
           middleware?.action ?? 'workspace',
           error,
           resolveErrorExtra(input, middleware?.normalizeErrors)
-        )
+        ))
       }
     }
 
-    return runWorkspaceTool(
+    return annotate(await runWorkspaceTool(
       middleware.action,
       runScoped,
       resolveErrorExtra(input, middleware.normalizeErrors),
       optionalWhen(middleware.revisionMismatchHints === 'prepare', {
         beforeErrorReturn: augmentPrepareEditSnapshotHints,
       })
-    )
+    ))
   }
 
   const description = buildWorkspaceToolDescription(options)

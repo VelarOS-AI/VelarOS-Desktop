@@ -277,6 +277,15 @@ test('recall_context replaces storage-specific context retrieval tools', async (
     { ref: 'call_abc', refKind: 'tool-payload', reason: 'need full tool result' },
     ctx
   )
+  const payloadPathResult = await builtinTools.recall_context.execute(
+    {
+      ref: 'call_abc',
+      refKind: 'tool-payload',
+      jsonPath: '$.deep.target',
+      reason: 'need truncated branch',
+    },
+    ctx
+  )
   const handleResult = await builtinTools.recall_context.execute(
     { ref: 'message:12', refKind: 'context-handle', reason: 'need compacted context' },
     ctx
@@ -287,12 +296,14 @@ test('recall_context replaces storage-specific context retrieval tools', async (
     'terminal:BASE_REVISION_MISMATCH',
     'evidence:ev_123',
     'tool-payload:call_abc',
+    'tool-payload:call_abc',
     'context-handle:message:12',
   ])
   assert.equal((allResult as any).kind, 'all')
   assert.equal((allResult as any).results.length, 2)
   assert.equal((evidenceResult as any).kind, 'evidence')
   assert.equal((payloadResult as any).kind, 'tool-payload')
+  assert.equal((payloadPathResult as any).result.input.jsonPath, '$.deep.target')
   assert.equal((handleResult as any).kind, 'context-handle')
 })
 

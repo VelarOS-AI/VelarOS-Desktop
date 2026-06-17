@@ -173,3 +173,42 @@ test('ExecutionEventBus worker bus forwards worker tool events as thread chat ev
     'tool-done'
   )
 })
+
+test('ExecutionEventBus worker bus maps reconnecting runtime into thread chat events', () => {
+  const events: AgentEvent[] = []
+  const bus = new ExecutionEventBus({
+    agent: (event) => events.push(event),
+  })
+  const workerBus = bus.forWorkerExecution({
+    threadId: 'task-1',
+    taskId: 'task-1',
+    title: '检查网络恢复',
+    agentName: 'Scout',
+    roleId: 'operator',
+    phase: 'researching',
+  })
+
+  workerBus.emitRuntime({
+    kind: 'reconnecting',
+    attempt: 2,
+    maxAttempts: 5,
+    message:
+      'Cannot connect to API: Client network socket disconnected before secure TLS connection was established',
+  })
+
+  assert.equal(events.length, 1)
+  assert.equal(events[0]?.type, 'worker-thread')
+  assert.equal(events[0]?.type === 'worker-thread' ? events[0].payload.event : null, 'chat-event')
+  assert.equal(
+    events[0]?.type === 'worker-thread' ? events[0].payload.chatEvent?.type : null,
+    'runtime-state'
+  )
+  assert.equal(
+    events[0]?.type === 'worker-thread'
+      ? events[0].payload.chatEvent?.type === 'runtime-state'
+        ? events[0].payload.chatEvent.payload.kind
+        : null
+      : null,
+    'reconnecting'
+  )
+})

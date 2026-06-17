@@ -71,6 +71,18 @@ export interface SystemToolWorkspaceApi {
   ) => Promise<WorkspaceAuthorizationDecision>
 }
 
+export type SystemToolWorkspaceSandboxMode = 'primary' | 'shared-child' | 'isolated-child'
+
+export interface SystemToolWorkspaceSandboxApi {
+  mode: SystemToolWorkspaceSandboxMode
+  current: {
+    id: string
+    root: string
+    sourceRoot: string
+    sessionId?: LooseOptional<string>
+  }
+}
+
 export interface SystemToolCodingSessionApi {
   enableToolCategories?: (categories: ToolCategoryId[], reason?: string) => ToolCategoryId[]
   getEnabledToolCategories?: () => ToolCategoryId[]
@@ -139,6 +151,8 @@ export interface SystemToolContext {
   developerContext?: LooseOptional<AgentDeveloperContext>
   hasWorkspaceRoot?: () => boolean
   codingSession?: SystemToolCodingSessionApi
+  workspaceSandboxEnabled?: boolean
+  workspaceSandbox?: SystemToolWorkspaceSandboxApi
   workspace: SystemToolWorkspaceApi
   system: SystemToolSystemApi
   execution: Nullable<ToolExecutionApi>

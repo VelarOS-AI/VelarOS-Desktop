@@ -151,3 +151,50 @@ test('worker thread chat events build nested chat-renderable messages', () => {
   assert.equal(toolBlock?.type === 'tool-call' ? toolBlock.isRunning : null, false)
   assert.deepEqual(toolBlock?.type === 'tool-call' ? toolBlock.result : null, { status: 'passed' })
 })
+
+test('worker thread reconnecting runtime state renders as a bounded status message', () => {
+  const session = createSession('session-worker-thread-reconnect', 1)
+  const withReconnect = applyWorkerThreadEventToSession(session, {
+    kind: 'worker-thread',
+    event: 'chat-event',
+    threadId: 'thread-1',
+    title: '网络恢复测试',
+    timestamp: 10,
+    status: 'running',
+    chatEvent: {
+      type: 'runtime-state',
+      payload: {
+        kind: 'reconnecting',
+        attempt: 2,
+        maxAttempts: 5,
+        message:
+          'Cannot connect to API: Client network socket disconnected before secure TLS connection was established',
+      },
+    },
+  })
+  const withSecondReconnect = applyWorkerThreadEventToSession(withReconnect, {
+    kind: 'worker-thread',
+    event: 'chat-event',
+    threadId: 'thread-1',
+    title: '网络恢复测试',
+    timestamp: 11,
+    status: 'running',
+    chatEvent: {
+      type: 'runtime-state',
+      payload: {
+        kind: 'reconnecting',
+        attempt: 3,
+        maxAttempts: 5,
+      },
+    },
+  })
+
+  const thread = withSecondReconnect.workerThreads[0]
+  const textBlocks = thread?.messages
+    .flatMap((message) => message.blocks)
+    .filter((block) => block.type === 'text')
+
+  assert.equal(textBlocks?.length, 1)
+  assert.equal(textBlocks?.[0]?.type === 'text' ? textBlocks[0].text : null, '重连中 3/5')
+  assert.doesNotMatch(textBlocks?.[0]?.type === 'text' ? textBlocks[0].text : '', /Cannot connect/)
+})

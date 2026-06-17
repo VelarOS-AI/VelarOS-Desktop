@@ -31,6 +31,12 @@ function buildToolSpaceRecoveryGuide(input: {
     nextActions.push(
       '如果 reasons 包含 browser_mode.isolated，先请求用户切回当前项目空间；workspace_roots 只读确认项目绑定，必要时再用 workspace_switch_root 切回项目，不要重复调用被隔离的本地工具。'
     )
+  } else if (input.unavailableReason === 'workspace-space-isolation') {
+    nextActions.push(
+      input.toolName === 'bash'
+        ? '当前已激活项目工作区时 bash 会被 workspace-space-isolation 隐藏；项目内命令、测试和文件相关 shell 操作请改用 ws_run_command，不要重复 page-in 或重试 bash。'
+        : '当前项目空间会隔离部分系统/外部工具；优先使用 workspace 工具族或切回对应空间，不要重复调用被隔离工具。'
+    )
   }
 
   return {

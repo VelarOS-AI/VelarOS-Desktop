@@ -385,7 +385,11 @@ test('overlapping tool descriptions draw callable bidirectional boundaries', () 
   assert.match(workspaceInspect.ws_search.description, /\bgrep\b/)
   assert.match(systemTools.bash.description, /ws_run_command/)
   assert.match(systemTools.bash.description, /sandbox/)
+  assert.match(systemTools.bash.description, /workspace-space-isolation/)
   assert.match(workspaceExecute.ws_run_command.description, /\bbash\b/)
+  assert.match(workspaceInspect.get_project_info.description, /monorepo/)
+  assert.match(workspaceInspect.get_project_info.description, /cwd/)
+  assert.match(workspaceInspect.get_project_info.description, /package\.json/)
 
   assert.doesNotMatch(
     [

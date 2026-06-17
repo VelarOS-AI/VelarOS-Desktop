@@ -21,11 +21,24 @@ import type { ChatSession, ChatWorkerThread } from '@hooks/chat'
 
 const WorkerThreadOutputMaxChars = 8000
 const WorkerThreadOutputTruncatedSuffix = '\n...'
+const WorkerThreadReconnectStatusPattern =
+  /^(?:重连中 \d+\/\d+|等待网络恢复 · 第 \d+ 次重连)$/u
 
 function limitWorkerThreadOutput(value: Nullable<string>): Nullable<string> {
   if (!isPresent(value) || value.length <= WorkerThreadOutputMaxChars) return value
 
   return `${value.slice(0, WorkerThreadOutputMaxChars - WorkerThreadOutputTruncatedSuffix.length).trimEnd()}${WorkerThreadOutputTruncatedSuffix}`
+}
+
+function formatWorkerThreadRuntimeState(
+  event: Extract<StreamWorkerThreadChatEvent, { type: 'runtime-state' }>
+): Nullable<string> {
+  if (event.payload.kind !== 'reconnecting') return null
+
+  const attempt = event.payload.attempt ?? 1
+  if (isPresent(event.payload.maxAttempts)) return `重连中 ${attempt}/${event.payload.maxAttempts}`
+
+  return `等待网络恢复 · 第 ${attempt} 次重连`
 }
 
 function nextWorkerMessageId(
@@ -156,6 +169,37 @@ function appendReasoningDelta(
     { type: 'thinking', text: event.text, streamId: event.id },
     timestamp
   )
+}
+
+function upsertRuntimeStateMessage(
+  messages: ChatMessage[],
+  threadId: string,
+  event: Extract<StreamWorkerThreadChatEvent, { type: 'runtime-state' }>,
+  timestamp: number
+): ChatMessage[] {
+  const text = formatWorkerThreadRuntimeState(event)
+  if (!text) return messages
+
+  const last = messages[messages.length - 1]
+  const lastBlock = last?.blocks[last.blocks.length - 1]
+
+  if (
+    last?.role === 'assistant' &&
+    lastBlock?.type === 'text' &&
+    WorkerThreadReconnectStatusPattern.test(lastBlock.text)
+  ) return replaceLastMessage(messages, {
+      ...last,
+      blocks: [
+        ...last.blocks.slice(0, -1),
+        {
+          ...lastBlock,
+          text,
+        } satisfies TextBlock,
+      ],
+      timestamp,
+    })
+
+  return appendAssistantBlock(messages, threadId, { type: 'text', text }, timestamp)
 }
 
 function hasToolCall(messages: readonly ChatMessage[], toolCallId: string): boolean {
@@ -307,6 +351,8 @@ function applyChatEventToMessages(
   timestamp: number
 ): ChatMessage[] {
   switch (event.type) {
+    case 'runtime-state':
+      return upsertRuntimeStateMessage(messages, threadId, event, timestamp)
     case 'reasoning-delta':
       return appendReasoningDelta(messages, threadId, event, timestamp)
     case 'tool-start':

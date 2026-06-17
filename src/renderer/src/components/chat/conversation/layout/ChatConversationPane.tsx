@@ -120,12 +120,6 @@ export interface ChatConversationState {
   onLoadOlderMessages?: () => void
 }
 
-export interface ChatConversationDvdAction {
-  label: string
-  disabled?: boolean
-  onPlay: (messageId: string) => void | Promise<void>
-}
-
 export interface ChatConversationPaneProps {
   browserScreenshotDisplayMode?: BrowserScreenshotDisplayMode
   conversation: ChatConversationState
@@ -157,7 +151,6 @@ export interface ChatConversationPaneProps {
   }) => Promise<void>
   onDismissStickyDockItem?: (itemId: string) => void
   onResolvePreflightUserActionCard?: (result: UserActionCardResult) => void
-  getDvdAction?: (message: ChatMessage) => LooseOptional<ChatConversationDvdAction>
 }
 
 function getLatestPlanToolBlock(messages: ChatMessage[]): Nullable<ToolCallBlockType> {
@@ -218,7 +211,6 @@ export function ChatConversationPane({
   onTranslateThinkingBlock,
   onDismissStickyDockItem,
   onResolvePreflightUserActionCard,
-  getDvdAction,
 }: ChatConversationPaneProps): ReactElement {
   markStartupTiming('chat-conversation-pane:render')
   const { t } = useI18n()
@@ -599,7 +591,6 @@ export function ChatConversationPane({
               onTranslateThinkingBlock={onTranslateThinkingBlock}
               canRewindToMessage={canRewindToMessage}
               canChooseRewindFiles={space === WorkspaceSpaceKind.Project}
-              getDvdAction={getDvdAction}
             />
             {streamSlot ? <div className={styles.streamSlot}>{streamSlot}</div> : null}
             {!inlineNoticeMessageId && inlineNotice && (

@@ -54,6 +54,12 @@ function createToolDescription(description: string): string {
   })
 }
 
+function assertNoTopLevelCompositionSchema(jsonSchema: Record<string, unknown>): void {
+  assert.equal('anyOf' in jsonSchema, false)
+  assert.equal('oneOf' in jsonSchema, false)
+  assert.equal('allOf' in jsonSchema, false)
+}
+
 function createToolContext(
   profile: ToolSurfaceProfileId = 'guided',
   budgetOverrideToolNames: string[] = []
@@ -67,11 +73,23 @@ function createToolContext(
     isToolSystemEnabled: () => true,
     getEnabledToolCategories: () => ['general'],
     listToolCategories: () => [],
+    system: {
+      listWorkspaceRoots: () => [
+        {
+          path: '/tmp/workspace',
+          active: true,
+          exists: true,
+          removable: true,
+          source: 'project',
+        },
+      ],
+    } as any,
     setCurrentVisibleToolSurfaceProfiles: () => undefined,
     codingSession: {
       hasToolCategoryAccess: () => true,
       isToolCategoryAllowed: () => true,
       hasActiveToolCategoryAccess: () => true,
+      hasPromptFeatureAccess: () => true,
       getToolSurfaceProfile: () => profile,
       getBudgetOverrideToolNames: () => budgetOverrideToolNames,
       recordToolResult: () => undefined,
@@ -479,7 +497,7 @@ test('ToolRegistry passes through non-structured provider descriptions at runtim
   )
 })
 
-test('ToolRegistry exposes read upper-bound constraints in JSON schema', async () => {
+test('ToolRegistry exposes provider-compatible read schemas while runtime validation keeps bounds', async () => {
   const registry = new ToolRegistry()
   const readLikeTool: VelaTool<{
     paths: string[]
@@ -514,15 +532,48 @@ test('ToolRegistry exposes read upper-bound constraints in JSON schema', async (
   registry.register('read_like_tool', readLikeTool, 'general')
 
   const inputSchema = registry.toAiTools(createToolContext()).read_like_tool?.inputSchema as any
-  const requiredFields = new Set(
-    inputSchema.jsonSchema.anyOf.flatMap((branch: any) => branch.required ?? [])
-  )
+  const jsonSchema = inputSchema.jsonSchema as Record<string, unknown>
 
-  assert.equal(requiredFields.has('range'), true)
-  assert.equal(requiredFields.has('maxBytes'), true)
-  assert.equal(requiredFields.has('maxChars'), true)
-  assert.equal(requiredFields.has('allowUnbounded'), true)
+  assertNoTopLevelCompositionSchema(jsonSchema)
   assert.equal((await inputSchema.validate({ paths: ['a.ts'] })).success, false)
+  assert.equal((await inputSchema.validate({ paths: ['a.ts'], maxChars: 100 })).success, true)
+})
+
+test('ToolRegistry exposes provider-compatible top-level discriminated union schemas', async () => {
+  const registry = new ToolRegistry()
+  const unionTool: VelaTool<
+    | { action: 'read'; path: string }
+    | { action: 'write'; path: string; content: string }
+  > = {
+    description: createToolDescription('union tool'),
+    schema: z.discriminatedUnion('action', [
+      z.strictObject({
+        action: z.literal('read'),
+        path: z.string(),
+      }),
+      z.strictObject({
+        action: z.literal('write'),
+        path: z.string(),
+        content: z.string(),
+      }),
+    ]),
+    permissions: [],
+    execute: async () => null,
+  }
+
+  registry.register('union_tool', unionTool, 'general')
+
+  const inputSchema = registry.toAiTools(createToolContext()).union_tool?.inputSchema as any
+  const jsonSchema = inputSchema.jsonSchema as Record<string, unknown>
+  const properties = jsonSchema.properties as Record<string, unknown>
+
+  assertNoTopLevelCompositionSchema(jsonSchema)
+  assert.equal(jsonSchema.type, 'object')
+  assert.ok(properties.action)
+  assert.ok(properties.path)
+  assert.ok(properties.content)
+  assert.equal((await inputSchema.validate({ action: 'write', path: 'a.ts', content: 'x' })).success, true)
+  assert.equal((await inputSchema.validate({ action: 'write', path: 'a.ts' })).success, false)
 })
 
 test('ToolRegistry structures descriptions without injecting category defaults', () => {
@@ -929,6 +980,27 @@ test('ToolBootstrap registers system and workspace command tools without name co
   assert.ok(registry.names.includes('ws_run_command'))
   assert.ok(registry.names.includes('ws_read'))
   assert.ok(registry.names.includes('ws_prepare_edit'))
+})
+
+test('ToolBootstrap exposes provider-compatible schemas for enabled builtin tools', () => {
+  const registry = new ToolRegistry()
+  const bootstrap = new ToolBootstrap(registry, [new BuiltinProvider()])
+
+  bootstrap.registerDefaults()
+
+  const tools = registry.toAiTools(createToolContext(), registry.names)
+  const incompatibleToolNames = Object.entries(tools)
+    .filter(([, exposedTool]: any) => {
+      const jsonSchema = exposedTool.inputSchema?.jsonSchema as Record<string, unknown> | undefined
+      return !!jsonSchema && (
+        'anyOf' in jsonSchema ||
+        'oneOf' in jsonSchema ||
+        'allOf' in jsonSchema
+      )
+    })
+    .map(([name]) => name)
+
+  assert.deepEqual(incompatibleToolNames, [])
 })
 
 test('ToolBootstrap logs registered tool summary once', () => {

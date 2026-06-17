@@ -162,13 +162,14 @@ class ChatContextRetrievalService {
   ): Promise<ChatContextRetrievedPayload> {
     const sessionId = request.sessionId.trim()
     const handleId = request.handleId.trim()
+    const jsonPath = request.jsonPath?.trim() || null
     const retrievalScopeId = this.resolveRetrievalScopeId(
       sessionId,
       request.retrievalScopeId,
       request.sessionLineage
     )
     const maxChars = chatSearchText.clampMaxChars(request.maxChars)
-    const countKey = `${sessionId}:${retrievalScopeId}:${handleId}`
+    const countKey = `${sessionId}:${retrievalScopeId}:${handleId}:${jsonPath ?? ''}`
     const retrievalCount = this.retrievalCounts.increment(countKey)
     const repeated = retrievalCount > 1
 
@@ -177,6 +178,7 @@ class ChatContextRetrievalService {
         handleId,
         retrievalScopeId,
         maxChars,
+        jsonPath,
         repeated,
         retrievalCount,
       })
@@ -382,6 +384,7 @@ class ChatContextRetrievalService {
     return this.retrieveContextPayload({
       sessionId: request.sessionId,
       handleId: payloadRef || `tool:${toolCallId ?? ''}`,
+      jsonPath: request.jsonPath,
       retrievalScopeId: request.retrievalScopeId,
       sessionLineage: request.sessionLineage,
       reason: request.reason ?? '读取指定已保存工具 payload',

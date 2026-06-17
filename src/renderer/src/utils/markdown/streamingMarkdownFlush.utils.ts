@@ -41,6 +41,13 @@ function splitTextForStreamingFlush(text: string): [string, string] {
   return [scalars.slice(0, take).join(''), scalars.slice(take).join('')]
 }
 
+function splitPlainTextForStreamingFlush(text: string): [string, string] {
+  const scalars = Array.from(text)
+  if (scalars.length === 0) return ['', '']
+
+  return [scalars[0] ?? '', scalars.slice(1).join('')]
+}
+
 function hasLeadingPipeMarkdownLine(text: string): boolean {
   return splitMarkdownLines(text).some((line) =>
     stripMarkdownLineEnding(line).trimStart().startsWith('|')
@@ -163,13 +170,15 @@ export function takeNextStreamingMarkdownFlush({
       waitingForBlock: false,
     }
 
-  if (!shouldUseProgressiveMarkdownFlush(text))
+  if (!shouldUseProgressiveMarkdownFlush(text)) {
+    const [first, rest] = splitPlainTextForStreamingFlush(text)
     return {
-      emitText: text,
-      pendingText: '',
+      emitText: first,
+      pendingText: rest,
       blockBuffer: null,
       waitingForBlock: false,
     }
+  }
 
   const [first, rest] = splitTextForStreamingFlush(text)
   return {

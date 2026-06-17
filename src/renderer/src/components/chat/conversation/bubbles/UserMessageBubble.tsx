@@ -1,5 +1,5 @@
 import { memo, type ReactElement, useEffect, useMemo, useState } from 'react'
-import { CursorClickIcon, PlayCircleIcon, SignpostIcon } from '@phosphor-icons/react'
+import { CursorClickIcon, SignpostIcon } from '@phosphor-icons/react'
 
 import type {
   ChatAttachmentMeta,
@@ -54,18 +54,12 @@ function formatBrowserElementChipTitle(
 function UserMessageBubbleInner({
   message,
   isGuidedInput = false,
-  dvdAction,
   onRewindToMessage,
   canRewindToMessage = true,
   canChooseRewindFiles = false,
 }: {
   message: ChatMessage
   isGuidedInput?: boolean
-  dvdAction?: LooseOptional<{
-    label: string
-    disabled?: boolean
-    onPlay: (messageId: string) => void | Promise<void>
-  }>
   onRewindToMessage?: (messageId: string, options?: { restoreFiles?: boolean }) => Promise<void>
   canRewindToMessage?: boolean
   canChooseRewindFiles?: boolean
@@ -89,8 +83,7 @@ function UserMessageBubbleInner({
     }
   }, [previewItems.length, previewOpenIndex])
   const canShowRewindAction = !!onRewindToMessage && canRewindToMessage
-  const hasDvdAction = !!dvdAction
-  const hasUserActions = hasDvdAction || canShowRewindAction || !copyText.isBlank
+  const hasUserActions = canShowRewindAction || !copyText.isBlank
   const guidanceStatus = message.guidanceStatus ?? (isGuidedInput ? 'sent' : null)
   const guidanceLabel =
     guidanceStatus === 'awaiting-decision'
@@ -117,21 +110,6 @@ function UserMessageBubbleInner({
           >
             {hasUserActions && (
               <div className={styles.userCopySlot}>
-                {dvdAction && (
-                  <IconButton
-                    label={dvdAction.label}
-                    variant="ghost"
-                    size="icon-sm"
-                    shape="round"
-                    className={styles.messageRewindButton}
-                    disabled={dvdAction.disabled}
-                    onClick={() => {
-                      void dvdAction.onPlay(message.id)
-                    }}
-                  >
-                    <PlayCircleIcon size={14} />
-                  </IconButton>
-                )}
                 {canShowRewindAction && (
                   <MessageRewindButton
                     messageId={message.id}

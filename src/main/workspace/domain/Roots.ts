@@ -444,6 +444,7 @@ class WorkspaceRootService {
     state.roots = this.mergeRoots(state.roots, resolvedPath)
     state.activeRoot = resolvedPath
     state.browserSiteContext = null
+    this.syncScopedStateAfterRootMutation(sessionId, state)
     const roots = this.listRoots(sessionId)
     this.notifyWorkspaceRootsChanged([sessionId])
     return roots
@@ -461,6 +462,7 @@ class WorkspaceRootService {
       state.browserSiteContext = null
     }
 
+    this.syncScopedStateAfterRootMutation(sessionId, state)
     const roots = this.listRoots(sessionId)
     this.notifyWorkspaceRootsChanged([sessionId])
     return roots
@@ -474,6 +476,7 @@ class WorkspaceRootService {
     state.roots = this.mergeRoots(state.roots, resolvedPath)
     state.activeRoot = resolvedPath
     state.browserSiteContext = null
+    this.syncScopedStateAfterRootMutation(sessionId, state)
     const roots = this.listRoots(sessionId)
     this.notifyWorkspaceRootsChanged([sessionId])
     return roots
@@ -484,6 +487,7 @@ class WorkspaceRootService {
     const state = this.ensureSessionState(sessionId)
     state.activeRoot = null
     state.browserSiteContext = null
+    this.syncScopedStateAfterRootMutation(sessionId, state)
     const roots = this.listRoots(sessionId)
     this.notifyWorkspaceRootsChanged([sessionId])
     return roots
@@ -530,6 +534,20 @@ class WorkspaceRootService {
     if (sessionId) return this.ensureSessionState(sessionId)
 
     return this.createDetachedState()
+  }
+
+  private syncScopedStateAfterRootMutation(
+    sessionId: string,
+    canonicalState: WorkspaceSessionState
+  ): void {
+    const scopedState = this.contextStorage.getStore()
+    if (!scopedState || scopedState.sessionId !== sessionId || scopedState === canonicalState) return
+
+    scopedState.roots = [...canonicalState.roots]
+    scopedState.activeRoot = canonicalState.activeRoot
+    scopedState.browserSiteContext = canonicalState.browserSiteContext
+    scopedState.switchAuthorizedRoots = [...canonicalState.switchAuthorizedRoots]
+    scopedState.mutationAuthorizedRoots = [...canonicalState.mutationAuthorizedRoots]
   }
 
   /** 确保 session 状态存在；普通 session 只默认拥有应用管理的隐藏系统工作区。 */

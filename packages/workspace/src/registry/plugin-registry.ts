@@ -19,9 +19,12 @@ export interface RegistrySink {
 /** 负责安装 plugin，并把 plugin setup 中注册的能力接入内核 registry。 */
 export class PluginRegistry {
   private plugins: WorkspacePlugin[] = [];
+  private pluginNames = new Set<string>();
 
   /** 安装一个插件，并把插件注册的能力写入目标 registry。 */
   public async install(plugin: WorkspacePlugin, sink: RegistrySink): Promise<void> {
+    if (this.pluginNames.has(plugin.name)) return;
+    this.pluginNames.add(plugin.name);
     // 只暴露绑定过的注册函数，避免 plugin 直接依赖 Workspace 具体实现。
     const ctx: WorkspacePluginContext = {
       registerAdapterFactory: sink.registerAdapterFactory.bind(sink),
@@ -31,8 +34,13 @@ export class PluginRegistry {
       registerHook: sink.registerHook.bind(sink),
       registerPipelineStage: sink.registerPipelineStage.bind(sink),
     };
-    await plugin.setup(ctx);
-    this.plugins.push(plugin);
+    try {
+      await plugin.setup(ctx);
+      this.plugins.push(plugin);
+    } catch (error) {
+      this.pluginNames.delete(plugin.name);
+      throw error;
+    }
   }
 
   /** 返回已安装插件的快照列表。 */

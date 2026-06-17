@@ -18,7 +18,11 @@ import { installApprovalProvider } from '@velaros/workspace/velaros'
 import { workspaceKernelTools } from '../../../main/tools/collections/workspace/Kernel.tool'
 import type { ToolContext } from '../../../main/tools/ToolTypes'
 
-function createToolContext(rootPath: string, kernel: WorkspaceKernel): ToolContext {
+function createToolContext(
+  rootPath: string,
+  kernel: WorkspaceKernel,
+  workspaceSandbox?: ToolContext['workspaceSandbox']
+): ToolContext {
   return {
     abortSignal: new AbortController().signal,
     codingSession: {
@@ -56,6 +60,7 @@ function createToolContext(rootPath: string, kernel: WorkspaceKernel): ToolConte
         hasTypeCheck: false,
       }),
     },
+    workspaceSandbox,
     system: {
       listWorkspaceRoots: () => [],
       canStartBackgroundCommands: () => false,
@@ -67,6 +72,55 @@ function createToolContext(rootPath: string, kernel: WorkspaceKernel): ToolConte
     setCurrentVisibleToolSurfaceProfiles: () => undefined,
   } as any
 }
+
+test('workspace middleware annotates sandboxed object results with source and execution roots', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'velaros-mw-sandbox-'))
+  try {
+    const sourceRoot = path.join(root, 'project')
+    const sandboxRoot = path.join(root, 'project-sandbox')
+    const kernel = await createWorkspace({ root: sandboxRoot })
+    const ctx = createToolContext(sandboxRoot, kernel, {
+      mode: 'primary',
+      current: {
+        id: 'sandbox-1',
+        branchKey: 'sandbox-1',
+        root: sandboxRoot,
+        sourceRoot,
+        sessionId: 'session-1',
+        ownerExecutionId: 'execution-1',
+        ownerAgentId: null,
+        ownerTaskId: null,
+        parentSandboxId: null,
+        baseCommit: 'base',
+        baseFingerprint: {
+          sourceRoot,
+          sourceHead: 'head',
+          baseCommit: 'base',
+          pathHashes: {},
+          capturedAt: Date.now(),
+        },
+        createdAt: Date.now(),
+      },
+      createChildSandbox: async () => {
+        throw new Error('not needed')
+      },
+      writeBackSandbox: async () => {
+        throw new Error('not needed')
+      },
+      cleanupSandbox: async () => undefined,
+    })
+
+    const result = await workspaceKernelTools[wsTool.status].execute({}, ctx)
+
+    assert.equal((result as { root?: string }).root, sandboxRoot)
+    assert.equal((result as { executionRoot?: string }).executionRoot, sandboxRoot)
+    assert.equal((result as { sandboxRoot?: string }).sandboxRoot, sandboxRoot)
+    assert.equal((result as { sourceRoot?: string }).sourceRoot, sourceRoot)
+    assert.equal((result as { sandboxed?: boolean }).sandboxed, true)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
 
 test('workspace middleware normalizes kernel errors via runWorkspaceTool', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'velaros-mw-err-'))

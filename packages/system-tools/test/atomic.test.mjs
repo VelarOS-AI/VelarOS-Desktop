@@ -72,7 +72,7 @@ function createSystemToolContext(activeWorkspaceRoot = null) {
   }
 }
 
-function createWorkspaceRootControlContext() {
+function createWorkspaceRootControlContext(options = {}) {
   let activeWorkspaceRoot = null
   const roots = []
   const switchRequests = []
@@ -94,6 +94,8 @@ function createWorkspaceRootControlContext() {
     context: {
       abortSignal: new AbortController().signal,
       hasWorkspaceRoot: () => Boolean(activeWorkspaceRoot),
+      workspaceSandboxEnabled: options.workspaceSandboxEnabled ?? false,
+      workspaceSandbox: options.workspaceSandbox,
       workspace: {
         prepareWorkspaceSwitch: async (path, reason, options = {}) => {
           switchRequests.push({ path, reason, action: options.action ?? null })
@@ -162,6 +164,17 @@ test('workspace root control tools authorize and mutate active root state', asyn
   assert.equal(added.action, 'add')
   assert.equal(added.approved, true)
   assert.equal(added.activeRoot, '/tmp/project-a')
+  assert.deepEqual(added.runtimeEnvironment, {
+    workspaceSandboxEnabled: false,
+    currentToolContextSandboxed: false,
+    sandboxStatus: 'disabled',
+    sandboxMode: null,
+    activeRoot: '/tmp/project-a',
+    sourceRoot: '/tmp/project-a',
+    executionRoot: '/tmp/project-a',
+    sandboxRoot: null,
+    sandboxId: null,
+  })
   assert.deepEqual(
     added.roots.map((root) => [root.path, root.active]),
     [['/tmp/project-a', true]]
@@ -180,6 +193,17 @@ test('workspace root control tools authorize and mutate active root state', asyn
   assert.equal(switched.action, 'switch')
   assert.equal(switched.approved, true)
   assert.equal(switched.activeRoot, '/tmp/project-b')
+  assert.deepEqual(switched.runtimeEnvironment, {
+    workspaceSandboxEnabled: false,
+    currentToolContextSandboxed: false,
+    sandboxStatus: 'disabled',
+    sandboxMode: null,
+    activeRoot: '/tmp/project-b',
+    sourceRoot: '/tmp/project-b',
+    executionRoot: '/tmp/project-b',
+    sandboxRoot: null,
+    sandboxId: null,
+  })
   assert.deepEqual(
     switched.roots.map((root) => [root.path, root.active]),
     [
@@ -191,6 +215,39 @@ test('workspace root control tools authorize and mutate active root state', asyn
     path: '/tmp/project-b',
     reason: '测试切换项目',
     action: 'switch',
+  })
+})
+
+test('workspace root control tools return current sandbox runtime environment', async () => {
+  const { systemTools } = await import(new URL('../dist/index.js', import.meta.url).href)
+  const { context } = createWorkspaceRootControlContext({
+    workspaceSandboxEnabled: true,
+    workspaceSandbox: {
+      mode: 'primary',
+      current: {
+        id: 'sandbox-1',
+        root: '/tmp/project-a-sandbox',
+        sourceRoot: '/tmp/project-a',
+        sessionId: 'session-1',
+      },
+    },
+  })
+
+  const added = await systemTools.workspace_add_root.execute(
+    { path: '/tmp/project-a', reason: '测试加入项目' },
+    context
+  )
+
+  assert.deepEqual(added.runtimeEnvironment, {
+    workspaceSandboxEnabled: true,
+    currentToolContextSandboxed: true,
+    sandboxStatus: 'active',
+    sandboxMode: 'primary',
+    activeRoot: '/tmp/project-a',
+    sourceRoot: '/tmp/project-a',
+    executionRoot: '/tmp/project-a-sandbox',
+    sandboxRoot: '/tmp/project-a-sandbox',
+    sandboxId: 'sandbox-1',
   })
 })
 

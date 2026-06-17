@@ -18,7 +18,10 @@ const getProjectInfo = defineWorkspaceVelaTool<{ cwd?: string }>({
   forbidden: ['不要用它读取具体源码内容。'],
   usage: ['可传 cwd 检查 monorepo 子项目。'],
   examples: [{ cwd: "packages/app" }],
-  notes: ['返回根目录、项目类型和常用脚本摘要。'],
+  notes: [
+    '返回根目录、项目类型和常用脚本摘要。',
+    'monorepo 根无 package.json 时部分字段可能为空；传 cwd 到子包。',
+  ],
   schema: z.object({
     cwd: z.string().optional().describe(
       parameterDescription({

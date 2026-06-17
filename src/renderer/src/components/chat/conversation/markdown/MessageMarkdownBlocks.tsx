@@ -33,6 +33,10 @@ import {
 } from '@hooks/chat/messages/useMessageMarkdownComponents'
 import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
 import {
+  STREAMING_THINKING_REVEAL_INTERVAL_MS,
+  takeNextStreamingThinkingRevealText,
+} from '@utils/chat/streamingThinkingReveal.utils'
+import {
   getThinkingBlockDisplayText,
   getThinkingTranslationButtonKind,
 } from '@utils/chat/thinkingTranslation.utils'
@@ -61,12 +65,6 @@ import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.
 
 const cx = StyleUtils.bindCx(styles)
 const MESSAGE_STREAMDOWN_CLASS_NAME = 'space-y-0'
-const MESSAGE_STREAMDOWN_ANIMATION = {
-  animation: 'fadeIn',
-  duration: 120,
-  sep: 'char',
-  stagger: 12,
-} as const
 const CodeLanguageClassPattern = /(?:^|\s)language-([^\s]+)/u
 const NonExpandableCodeBlockLanguages = new Set(['mermaid'])
 
@@ -82,6 +80,81 @@ function renderStreamingThinkingText(text: string): ReactElement[] {
       {char}
     </span>
   ))
+}
+
+function useStreamingThinkingDisplayText({
+  targetText,
+  isStreaming,
+  revealKey,
+}: {
+  targetText: string
+  isStreaming: boolean
+  revealKey: string
+}): string {
+  const [visibleText, setVisibleText] = useState(() => (isStreaming ? '' : targetText))
+  const targetTextRef = useRef(targetText)
+  const visibleTextRef = useRef(visibleText)
+  const revealKeyRef = useRef(revealKey)
+  const revealTimerRef = useRef<Nullable<number>>(null)
+
+  const clearRevealTimer = useCallback(() => {
+    if (!revealTimerRef.current) return
+
+    window.clearTimeout(revealTimerRef.current)
+    revealTimerRef.current = null
+  }, [])
+
+  const revealNextCharacter = useCallback(() => {
+    revealTimerRef.current = null
+
+    setVisibleText((currentText) => {
+      const nextText = takeNextStreamingThinkingRevealText(currentText, targetTextRef.current)
+      visibleTextRef.current = nextText
+      return nextText
+    })
+  }, [])
+
+  useLayoutEffect(() => {
+    targetTextRef.current = targetText
+
+    if (revealKeyRef.current !== revealKey) {
+      revealKeyRef.current = revealKey
+      clearRevealTimer()
+      const nextText = isStreaming ? '' : targetText
+      visibleTextRef.current = nextText
+      setVisibleText(nextText)
+    }
+
+    if (!isStreaming) {
+      clearRevealTimer()
+      visibleTextRef.current = targetText
+      setVisibleText(targetText)
+      return
+    }
+
+    const alignedText = takeNextStreamingThinkingRevealText(visibleTextRef.current, targetText)
+    if (alignedText === visibleTextRef.current && revealTimerRef.current) return
+
+    if (visibleTextRef.current !== targetText && !revealTimerRef.current) {
+      revealTimerRef.current = window.setTimeout(
+        revealNextCharacter,
+        STREAMING_THINKING_REVEAL_INTERVAL_MS
+      )
+    }
+  }, [clearRevealTimer, isStreaming, revealKey, revealNextCharacter, targetText])
+
+  useEffect(() => clearRevealTimer, [clearRevealTimer])
+
+  useEffect(() => {
+    if (!isStreaming || visibleText === targetText || revealTimerRef.current) return
+
+    revealTimerRef.current = window.setTimeout(
+      revealNextCharacter,
+      STREAMING_THINKING_REVEAL_INTERVAL_MS
+    )
+  }, [isStreaming, revealNextCharacter, targetText, visibleText])
+
+  return visibleText
 }
 
 function ThinkingBlockInner({
@@ -109,6 +182,12 @@ function ThinkingBlockInner({
   const [translateError, setTranslateError] = useState<Nullable<string>>(null)
   const { mounted: isMounted, visible: isVisible } = useDisclosurePresence(expanded)
   const displayText = getThinkingBlockDisplayText(block, locale)
+  const revealKey = `${messageId}:${blockIndex ?? 'thinking'}:${block.streamId ?? 'stream'}`
+  const visibleDisplayText = useStreamingThinkingDisplayText({
+    targetText: displayText,
+    isStreaming,
+    revealKey,
+  })
   const buttonKind = getThinkingTranslationButtonKind(block, locale)
 
   useEffect(() => {
@@ -187,7 +266,7 @@ function ThinkingBlockInner({
           <div className={styles.toolActivityBodyFrame}>
             <div className={styles.toolActivityBody}>
               <pre className={styles.thinkingPlainText}>
-                {isStreaming ? renderStreamingThinkingText(displayText) : displayText}
+                {isStreaming ? renderStreamingThinkingText(visibleDisplayText) : displayText}
               </pre>
               {canTranslate ? (
                 <div className={styles.thinkingTranslateRow}>
@@ -543,8 +622,8 @@ function MessageStreamdownInner({
   return (
     <Streamdown
       mode={resolveStreamdownMarkdownMode({ isStreaming })}
-      isAnimating={isStreaming}
-      animated={isStreaming ? MESSAGE_STREAMDOWN_ANIMATION : false}
+      isAnimating={false}
+      animated={false}
       plugins={STREAMDOWN_MARKDOWN_PLUGINS}
       linkSafety={STREAMDOWN_MARKDOWN_LINK_SAFETY}
       controls={STREAMDOWN_MARKDOWN_CONTROLS}

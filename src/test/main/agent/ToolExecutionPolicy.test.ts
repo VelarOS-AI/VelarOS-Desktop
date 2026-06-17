@@ -160,6 +160,39 @@ test('ToolExecutionPolicy prepares, executes, and records successful tools', asy
   assert.deepEqual(recorded, [['sample_tool', { path: 'src/a.ts' }]])
 })
 
+test('ToolExecutionPolicy tells models to use ws_run_command when bash is workspace-isolated', () => {
+  const registry = new ToolRegistry()
+  const bashTool: VelaTool<{ command: string }> = {
+    description: toolDescription({
+      categoryId: 'system-control',
+      description: '测试 bash 工具。',
+      suitable: ['测试系统命令隔离。'],
+      forbidden: ['不要用于真实执行。'],
+      usage: ['传入 command。'],
+      examples: ['bash({ "command": "pwd" })'],
+      notes: ['仅供单元测试。'],
+    }),
+    schema: z.object({ command: z.string() }),
+    permissions: [],
+    role: 'execute',
+    execute: async () => null,
+  }
+  registry.register(
+    'bash',
+    bashTool,
+    'system-control'
+  )
+  const policy = new ToolExecutionPolicy(registry)
+  const result = policy.buildBlockedFailureResult(
+    'bash',
+    'Tool is not available in the current context: bash',
+    createContext({ hasWorkspaceRoot: true })
+  )
+
+  assert.equal(result.error, 'tool_unavailable')
+  assert.match(JSON.stringify(result.toolSpaceRecovery), /ws_run_command/)
+})
+
 test('ToolExecutionPolicy accepts omitted args for no-arg tools', async () => {
   const registry = new ToolRegistry()
   let receivedInput: unknown = null

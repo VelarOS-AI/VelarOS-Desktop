@@ -228,7 +228,7 @@ test('done event advances the latest checkpoint to the completed assistant reply
   assert.deepEqual(restoredCheckpoint?.workspaceSnapshot, checkpoint.workspaceSnapshot)
 })
 
-test('retrying turn removes the partial assistant message before replay', () => {
+test('retrying a later turn preserves already rendered assistant output', () => {
   const runningSession = createRunningSession('session-retry-partial')
 
   const result = applyStreamStateToSession(runningSession, {
@@ -239,7 +239,8 @@ test('retrying turn removes the partial assistant message before replay', () => 
     message: 'terminated',
   })
 
-  assert.equal(result.session.messages.length, 0)
+  assert.equal(result.session.messages.length, 1)
+  assert.equal(readFirstText(result.session, 0), 'Working...')
   assert.equal(result.session.runtime.status, 'running')
   assert.equal(result.session.runtime.connectionRetryAttempt, 1)
   assert.equal(result.session.runtime.connectionRetryMaxAttempts, 5)

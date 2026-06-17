@@ -2,7 +2,32 @@ import { z } from 'zod'
 
 import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 
-import { defineSystemTool } from './Types'
+import { defineSystemTool, type SystemToolContext } from './Types'
+
+type WorkspaceRuntimeSandboxStatus = 'active' | 'enabled_not_active' | 'disabled'
+
+function buildWorkspaceRuntimeEnvironment(ctx: SystemToolContext, activeRoot: Nullable<string>) {
+  const sandbox = ctx.workspaceSandbox?.current ?? null
+  const workspaceSandboxEnabled = ctx.workspaceSandboxEnabled === true
+  const currentToolContextSandboxed = Boolean(sandbox)
+  const sandboxStatus: WorkspaceRuntimeSandboxStatus = currentToolContextSandboxed
+    ? 'active'
+    : workspaceSandboxEnabled
+      ? 'enabled_not_active'
+      : 'disabled'
+
+  return {
+    workspaceSandboxEnabled,
+    currentToolContextSandboxed,
+    sandboxStatus,
+    sandboxMode: ctx.workspaceSandbox?.mode ?? null,
+    activeRoot,
+    sourceRoot: sandbox?.sourceRoot ?? activeRoot,
+    executionRoot: sandbox?.root ?? activeRoot,
+    sandboxRoot: sandbox?.root ?? null,
+    sandboxId: sandbox?.id ?? null,
+  }
+}
 
 // 工作区 root 入口：只列出当前会话可见的项目 root。
 const workspaceRoots = defineSystemTool<{
@@ -36,11 +61,15 @@ const workspaceRoots = defineSystemTool<{
     phaseHints: ['Discovery', 'Synthesis'],
     reason: 'read-only workspace root listing',
   },
-  execute: async ({ action }, ctx) => ({
+  execute: async ({ action }, ctx) => {
+    const activeRoot = ctx.system.getOverview().activeWorkspaceRoot
+    return {
       action,
       roots: ctx.system.listWorkspaceRoots(),
-      activeRoot: ctx.system.getOverview().activeWorkspaceRoot,
-    }),
+      activeRoot,
+      runtimeEnvironment: buildWorkspaceRuntimeEnvironment(ctx, activeRoot),
+    }
+  },
 })
 
 const workspaceAddRoot = defineSystemTool<{ path: string; reason?: string }>({
@@ -86,11 +115,13 @@ const workspaceAddRoot = defineSystemTool<{ path: string; reason?: string }>({
       ? ctx.system.addWorkspaceRoot(authorization.rootPath)
       : ctx.system.listWorkspaceRoots()
     const activeRoot = ctx.system.getOverview().activeWorkspaceRoot
+    const runtimeEnvironment = buildWorkspaceRuntimeEnvironment(ctx, activeRoot)
 
     return {
       action: 'add',
       approved: authorization.approved,
       activeRoot,
+      runtimeEnvironment,
       roots,
       authorization,
       message: authorization.message,
@@ -141,11 +172,13 @@ const workspaceSwitchRoot = defineSystemTool<{ path: string; reason?: string }>(
       ? ctx.system.setActiveWorkspaceRoot(authorization.rootPath)
       : ctx.system.listWorkspaceRoots()
     const activeRoot = ctx.system.getOverview().activeWorkspaceRoot
+    const runtimeEnvironment = buildWorkspaceRuntimeEnvironment(ctx, activeRoot)
 
     return {
       action: 'switch',
       approved: authorization.approved,
       activeRoot,
+      runtimeEnvironment,
       roots,
       authorization,
       message: authorization.message,

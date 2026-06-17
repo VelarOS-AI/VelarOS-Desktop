@@ -69,7 +69,6 @@ interface ChatConversationSurfaceProps {
   }) => Promise<void>
   onDismissStickyDockItem?: (itemId: string) => void
   onResolvePreflightUserActionCard?: (result: UserActionCardResult) => void
-  getDvdAction?: ChatConversationPaneProps['getDvdAction']
 }
 
 export function ChatConversationSurface({
@@ -100,7 +99,6 @@ export function ChatConversationSurface({
   onTranslateThinkingBlock,
   onDismissStickyDockItem,
   onResolvePreflightUserActionCard,
-  getDvdAction,
 }: ChatConversationSurfaceProps): ReactElement {
   const hasPreflightUserActionCard = !!preflightUserActionCard
   const mountConversationPaneLoader = shouldMountChatConversationPaneLoader({
@@ -155,7 +153,6 @@ export function ChatConversationSurface({
       onTranslateThinkingBlock={onTranslateThinkingBlock}
       onDismissStickyDockItem={onDismissStickyDockItem}
       onResolvePreflightUserActionCard={onResolvePreflightUserActionCard}
-      getDvdAction={getDvdAction}
     />
   ) : (
     <ChatConversationSkeleton variant={variant} composer={composer as Nullable<ReactElement>} />

@@ -378,6 +378,7 @@
 
 .workerThreadSummaryCard :global(.velar-tool-disclosure-card-meta) {
   margin-left: auto;
+  align-self: center;
 }
 
 .workerThreadSummaryCard :global(.velar-tool-disclosure-card-subtitle) {
@@ -413,11 +414,6 @@
   @apply min-w-0 flex-1 truncate;
 }
 
-.workerThreadHeaderActions {
-  @apply flex shrink-0 items-center gap-2;
-  margin-left: auto;
-}
-
 .workerThreadStopButton {
   @apply text-muted-foreground;
 }
@@ -426,9 +422,26 @@
   color: var(--status-red);
 }
 
-.workerThreadRunningDot {
-  @apply inline-block size-2 shrink-0 rounded-full;
-  background: var(--status-green);
+.workerThreadStatusIcon {
+  @apply shrink-0;
+  color: var(--foreground-tertiary);
+}
+
+.workerThreadStatusIconRunning {
+  color: var(--status-green);
+  animation: worker-thread-status-spin 900ms linear infinite;
+}
+
+.workerThreadStatusIconCompleted {
+  color: var(--status-green);
+}
+
+.workerThreadStatusIconFailed {
+  color: var(--status-red);
+}
+
+.workerThreadStatusIconWaiting {
+  color: var(--status-amber);
 }
 
 .workerThreadTitleGroup {
@@ -451,23 +464,15 @@
   color: var(--foreground-tertiary);
 }
 
-.workerThreadStatus {
-  @apply shrink-0 text-[11px] font-medium;
-  margin-left: auto;
-  color: var(--foreground-secondary);
-}
-
-.workerThreadStatusCompleted {
-  color: var(--foreground-secondary);
-}
-
-.workerThreadStatusFailed {
-  color: var(--status-red);
-}
-
 .workerThreadNestedChat {
   @apply flex min-w-0 flex-col gap-2;
   overflow-x: hidden;
+}
+
+@keyframes worker-thread-status-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .workerThreadSummaryCard .workerThreadNestedChat {

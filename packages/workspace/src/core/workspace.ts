@@ -54,6 +54,32 @@ function resolveEvidenceTargetRange(
   return range;
 }
 
+function symbolIdentityKey(symbol: any): string {
+  const range = symbol?.range ?? {};
+  const start = isPresent(range.startOffset)
+    ? String(range.startOffset)
+    : `${range.startLine ?? ""}:${range.startColumn ?? ""}`;
+  return [
+    symbol?.path ?? "",
+    symbol?.kind ?? "",
+    symbol?.container ?? "",
+    symbol?.name ?? "",
+    start,
+  ].join("\u0000");
+}
+
+function uniqueSymbols(symbols: any[]): any[] {
+  const seen = new Set<string>();
+  const unique: any[] = [];
+  for (const symbol of symbols) {
+    const key = symbolIdentityKey(symbol);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(symbol);
+  }
+  return unique;
+}
+
 /** 创建工作区内核的配置；每个内核都锚定在一个根目录下。 */
 export interface CreateWorkspaceOptions {
   root: string;
@@ -544,7 +570,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
           projectRoot: this.root,
           path: snap.path,
         });
-        if (graphSymbols.length > 0) return graphSymbols.map((symbol) => ({
+        if (graphSymbols.length > 0) return uniqueSymbols(graphSymbols.map((symbol) => ({
             name: symbol.name,
             kind: symbol.kind,
             line: symbol.line,
@@ -556,7 +582,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
             signature: symbol.signature,
             adapterId: "code-intelligence",
             path: snap.path,
-          }));
+          })));
       } catch {
         // arch-guard:silent-catch-ok 代码智能不可用时回退本地 adapter 符号解析。
       }
@@ -567,7 +593,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
       const parsed = await adapter.parse?.({ snapshot: snap });
       if (parsed?.symbols) symbols.push(...parsed.symbols.map((s) => ({ ...s, adapterId: adapter.id, path: snap.path })));
     }
-    return symbols;
+    return uniqueSymbols(symbols);
   }
 
   /** 把路径、符号或文本线索解析成可复用的目标引用。 */

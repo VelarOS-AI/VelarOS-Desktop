@@ -2,16 +2,14 @@ import React, { memo } from 'react'
 import { TargetIcon } from '@phosphor-icons/react'
 
 import type { ToolCallBlock } from '@velaros/core/types'
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
-import { ToolDisclosureCard } from '@velaros/ui/product/layout/ToolDisclosureCard'
 
 import { StyleUtils } from '@utils/style/style.utils'
 import { getGoalToolBlockObjective, getGoalToolBlockStatus } from '@utils/tool/goalToolBlock.utils'
 import { getToolDisplayName } from '@utils/tool/toolCallSummary.utils'
 import { useI18n } from '@/i18n'
 
-import styles from '@/styles/components/debug/toolRenders/plan/PlanToolRender.module.css'
+import styles from '@/styles/components/debug/toolRenders/goal/GoalToolRender.module.css'
 
 type GoalToolTone = 'running' | 'success' | 'error'
 type GoalToolRenderVariant = 'card' | 'plain'
@@ -56,65 +54,30 @@ const GoalToolRender = memo(
     const statusLabel = getGoalStatusLabel(status, locale)
     const objective = block.error ? null : getGoalToolBlockObjective(block)
 
-    if (variant === 'plain')
-      return (
-        <section
-          className={cx('plainRoot', tone, compact && 'plainRootCompact')}
-          aria-label={displayName}
-        >
-          <div className={styles.plainHeader}>
-            <span className={styles.plainIcon} aria-hidden="true">
-              <TargetIcon size={14} weight="regular" />
-            </span>
-            <div className={styles.plainTitleGroup}>
-              <div className={styles.plainTitleRow}>
-                <Text className={styles.plainTitle}>{displayName}</Text>
-                {objective ? (
-                  <Text className={styles.currentHeaderSummary} title={objective}>
-                    {objective}
-                  </Text>
-                ) : null}
-                {statusLabel ? (
-                  <Text className={styles.currentInlineDetail} title={statusLabel}>
-                    {statusLabel}
-                  </Text>
-                ) : null}
-              </div>
-              {block.error ? (
-                <Paragraph spacing="none" className={styles.errorText} title={block.error}>
-                  {block.error}
-                </Paragraph>
-              ) : null}
-            </div>
-          </div>
-        </section>
-      )
-
     return (
-      <ToolDisclosureCard
-        className={cx('root', tone, compact && 'compactRoot')}
-        statusTone={tone}
-        defaultOpen={false}
-        showCaret={false}
-        leadingIcon={<TargetIcon size={12} className={styles.toolIcon} />}
-        title={displayName}
-        meta={
-          statusLabel ? <Text className={styles.currentHeaderSummary}>{statusLabel}</Text> : null
-        }
-        subtitle={
-          block.error ? (
-            <Paragraph spacing="none" className={styles.errorText} title={block.error}>
-              {block.error}
-            </Paragraph>
-          ) : objective ? (
-            <Paragraph spacing="none" className={styles.currentDetail} title={objective}>
-              {objective}
-            </Paragraph>
-          ) : null
-        }
+      <section
+        className={cx('root', variant === 'plain' && 'plainRoot', compact && 'compactRoot', tone)}
+        aria-label={displayName}
       >
-        {null}
-      </ToolDisclosureCard>
+        <span className={styles.icon} aria-hidden="true">
+          <TargetIcon size={14} weight="regular" />
+        </span>
+        <Text className={styles.title}>{displayName}</Text>
+        {statusLabel ? (
+          <Text className={styles.status} title={statusLabel}>
+            {statusLabel}
+          </Text>
+        ) : null}
+        {block.error ? (
+          <Text className={styles.errorText} title={block.error}>
+            {block.error}
+          </Text>
+        ) : objective ? (
+          <Text className={styles.objective} title={objective}>
+            {objective}
+          </Text>
+        ) : null}
+      </section>
     )
   }
 )

@@ -175,6 +175,104 @@ test('serializeToolResultForModel preserves ContextOS activation structures', ()
   assert.doesNotMatch(parsed.pages[0]?.activation.activationFlow.join('\n') ?? '', /tool_reflect/)
 })
 
+test('serializeToolResultForModel preserves nested workspace metadata without depth sentinels', () => {
+  const serialized = serializeToolResultForModel({
+    count: 1,
+    files: [
+      {
+        path: 'src/hello.ts',
+        content: 'export const hello = "world"\n',
+        snapshot: {
+          revision: 'rev-1',
+          adapterIds: ['velaros.typescript.ast', 'core.text'],
+        },
+      },
+    ],
+    suggestedReads: [
+      {
+        path: 'src/hello.ts',
+        range: {
+          startLine: 1,
+          endLine: 2,
+        },
+      },
+    ],
+  })
+  const parsed = deserializeSerializedToolResult(serialized) as {
+    files: Array<{ snapshot: { adapterIds: string[] } }>
+    suggestedReads: Array<{ range: { startLine: number; endLine: number } }>
+  }
+
+  assert.doesNotMatch(serialized, /Depth limit reached/)
+  assert.deepEqual(parsed.files[0]?.snapshot.adapterIds, [
+    'velaros.typescript.ast',
+    'core.text',
+  ])
+  assert.deepEqual(parsed.suggestedReads[0]?.range, {
+    startLine: 1,
+    endLine: 2,
+  })
+})
+
+test('serializeToolResultForModel marks depth truncation with a recoverable JSON path', () => {
+  const serialized = serializeToolResultForModel({
+    level1: {
+      level2: {
+        level3: {
+          level4: {
+            level5: {
+              level6: {
+                level7: {
+                  level8: {
+                    level9: {
+                      leaf: 'full value',
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  })
+  const parsed = deserializeSerializedToolResult(serialized) as {
+    level1: {
+      level2: {
+        level3: {
+          level4: {
+            level5: {
+              level6: {
+                level7: {
+                  level8: {
+                    level9: Record<string, unknown>
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  const truncated = parsed.level1.level2.level3.level4.level5.level6.level7.level8.level9
+
+  assert.doesNotMatch(serialized, /Depth limit reached/)
+  assert.equal(truncated.__truncated, true)
+  assert.equal(truncated.reason, 'depth-limit')
+  assert.equal(truncated.jsonPath, '$.level1.level2.level3.level4.level5.level6.level7.level8.level9')
+  assert.equal(truncated.omittedType, 'object')
+  assert.deepEqual(truncated.recoverWith, {
+    tool: 'recall_context',
+    refKind: 'tool-payload',
+    ref: '<toolCallId>',
+    jsonPath:
+      '$.level1.level2.level3.level4.level5.level6.level7.level8.level9',
+    reason:
+      'Read the full tool result payload and inspect $.level1.level2.level3.level4.level5.level6.level7.level8.level9.',
+  })
+})
+
 test('compactToolResultForDisplay keeps large payloads when they fit the display budget', () => {
   const compacted = compactToolResultForDisplay({
     count: 3,
@@ -191,6 +289,27 @@ test('compactToolResultForDisplay keeps large payloads when they fit the display
   assert.equal(compacted.count, 3)
   assert.equal(compacted.stdout.length, 20_000)
   assert.equal(compacted.nested.stderr.length, 20_000)
+})
+
+test('compactToolResultForDisplay preserves nested diagnostic metadata without depth sentinels', () => {
+  const compacted = compactToolResultForDisplay({
+    vectorStore: {
+      indices: [
+        {
+          name: 'knowledge_chunks',
+          type: 'table',
+          columns: [
+            {
+              name: 'embedding',
+              type: 'vector',
+            },
+          ],
+        },
+      ],
+    },
+  })
+
+  assert.doesNotMatch(JSON.stringify(compacted), /Depth limit reached/)
 })
 
 test('compactToolInputForModel summarizes generated file payloads', () => {

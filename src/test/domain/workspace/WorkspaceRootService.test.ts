@@ -890,6 +890,57 @@ test('WorkspaceRootService can route execution through a sandbox root without ch
   }
 })
 
+test('WorkspaceRootService reports canonical roots after switching inside a sandbox scope', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-switch-'))
+  const originalGetSessionWorkspacePath =
+    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspacePath = (sessionId: string) => join(rootDir, sessionId)
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => join(rootDir, sessionId)
+
+    const service = new WorkspaceRootService()
+    const projectA = join(rootDir, 'project-a')
+    const projectB = join(rootDir, 'project-b')
+    const sandboxRoot = join(rootDir, 'project-a-sandbox')
+    service.addRoot('session-1', projectA)
+
+    const switched = service.runWithSandboxRoot('session-1', sandboxRoot, () => {
+      const roots = service.setActiveRoot('session-1', projectB)
+      return {
+        roots,
+        activeRoot: service.getActiveRootPath('session-1'),
+        listedRoots: service.listRoots('session-1'),
+        executionRoot: service.getExecutionRootPath('session-1'),
+      }
+    })
+
+    assert.equal(switched.activeRoot, projectB)
+    assert.equal(switched.executionRoot, sandboxRoot)
+    assert.deepEqual(
+      switched.roots.map((root) => [root.path, root.active]),
+      [
+        [projectA, false],
+        [projectB, true],
+      ]
+    )
+    assert.deepEqual(
+      switched.listedRoots.map((root) => [root.path, root.active]),
+      [
+        [projectA, false],
+        [projectB, true],
+      ]
+    )
+    assert.equal(service.getActiveRootPath('session-1'), projectB)
+  } finally {
+    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
 test('WorkspaceRootService forks worker sessions with shared or isolated sandbox roots', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-workspace-root-'))
   const originalGetSessionWorkspacePath =

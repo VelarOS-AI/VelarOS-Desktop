@@ -32,6 +32,118 @@ interface DirectToolPayloadLookupResult {
   payload: Nullable<ChatSessionWorkspaceToolResultPayload>
 }
 
+type JsonPathSegment = string | number
+
+interface JsonPathSelection {
+  found: boolean
+  value: unknown
+  reason?: string
+}
+
+function readJsonPathIdentifier(path: string, start: number): { key: string; next: number } | null {
+  let index = start
+  while (index < path.length && /[A-Za-z0-9_$]/.test(path[index]!)) {
+    index += 1
+  }
+
+  if (index === start) return null
+
+  return { key: path.slice(start, index), next: index }
+}
+
+function readJsonPathBracket(path: string, start: number): { segment: JsonPathSegment; next: number } | null {
+  const end = path.indexOf(']', start)
+  if (end < 0) return null
+
+  const raw = path.slice(start + 1, end).trim()
+  if (/^\d+$/.test(raw)) return { segment: Number(raw), next: end + 1 }
+
+  if (raw.startsWith('"') && raw.endsWith('"')) {
+    try {
+      const parsed = JSON.parse(raw)
+      return isString(parsed) ? { segment: parsed, next: end + 1 } : null
+    } catch {
+      return null
+    }
+  }
+
+  return null
+}
+
+function parseJsonPath(path: string): Nullable<JsonPathSegment[]> {
+  const trimmed = path.trim()
+  if (trimmed === '$') return []
+  if (!trimmed.startsWith('$')) return null
+
+  const segments: JsonPathSegment[] = []
+  let index = 1
+
+  while (index < trimmed.length) {
+    const char = trimmed[index]
+    if (char === '.') {
+      const identifier = readJsonPathIdentifier(trimmed, index + 1)
+      if (!identifier) return null
+      segments.push(identifier.key)
+      index = identifier.next
+      continue
+    }
+
+    if (char === '[') {
+      const bracket = readJsonPathBracket(trimmed, index)
+      if (!bracket) return null
+      segments.push(bracket.segment)
+      index = bracket.next
+      continue
+    }
+
+    return null
+  }
+
+  return segments
+}
+
+function selectJsonPath(serialized: string, path: string): JsonPathSelection {
+  let root: unknown
+  try {
+    root = JSON.parse(serialized)
+  } catch {
+    return {
+      found: false,
+      value: null,
+      reason: 'serializedResult is not valid JSON.',
+    }
+  }
+
+  const segments = parseJsonPath(path)
+  if (!segments) return {
+      found: false,
+      value: null,
+      reason: 'jsonPath is invalid. Use paths like $.a.b[0] or $["complex.key"].',
+    }
+
+  let current = root
+  for (const segment of segments) {
+    if (isNumber(segment)) {
+      if (!Array.isArray(current) || segment >= current.length) return {
+          found: false,
+          value: null,
+          reason: `jsonPath segment [${segment}] was not found.`,
+        }
+      current = current[segment]
+      continue
+    }
+
+    if (!isPlainObject(current) || !Object.prototype.hasOwnProperty.call(current, segment)) return {
+        found: false,
+        value: null,
+        reason: `jsonPath segment ${segment} was not found.`,
+      }
+    current = current[segment]
+  }
+
+  return { found: true, value: current }
+}
+
 /**
  * 按 **`handle`** 从隐藏系统工作区解析并展开 `payload` 正文。
  *
@@ -100,6 +212,7 @@ class ContextRetrievalPayloadReader {
     handleId: string
     retrievalScopeId: string
     maxChars: number
+    jsonPath?: Nullable<string>
     repeated: boolean
     retrievalCount: number
   }): Promise<ChatContextRetrievedPayload> {
@@ -117,6 +230,43 @@ class ContextRetrievalPayloadReader {
         metadata: this.buildMissingToolPayloadMetadata(input.handleId),
       }
     const { payload, toolCallId, payloadRef, storageKey } = resolved
+    const jsonPath = input.jsonPath?.trim() || null
+    const jsonSelection = jsonPath ? selectJsonPath(payload.serializedResult, jsonPath) : null
+
+    if (jsonPath && jsonSelection?.found) {
+      const content = [
+        toolCallId ? `toolCallId: ${toolCallId}` : null,
+        payload.toolName ? `toolName: ${payload.toolName}` : null,
+        payloadRef ? `payloadRef: ${payloadRef}` : null,
+        `jsonPath: ${jsonPath}`,
+        'serializedResultAtPath:',
+        chatSearchText.stringifyPayload(jsonSelection.value, input.maxChars),
+      ]
+        .filter((item): item is string => Boolean(item))
+        .join('\n')
+
+      return {
+        handleId: input.handleId,
+        sessionId: input.sessionId,
+        found: true,
+        kind: 'tool-result',
+        content,
+        repeated: input.repeated,
+        retrievalCount: input.retrievalCount,
+        warning: input.repeated
+          ? '当前执行范围内已检索过该 handle 和 jsonPath；请先使用已返回内容，避免重复检索。'
+          : null,
+        metadata: {
+          toolCallId,
+          payloadRef,
+          storageKey,
+          hash: toNullable(payload.hash),
+          retrievalScopeId: input.retrievalScopeId,
+          jsonPath,
+          jsonPathFound: true,
+        },
+      }
+    }
 
     const logReferences = contextRetrievalReferences.collectReferencedLogPaths(
       payload.serializedResult,
@@ -165,15 +315,22 @@ class ContextRetrievalPayloadReader {
       content,
       repeated: input.repeated,
       retrievalCount: input.retrievalCount,
-      warning: input.repeated
-        ? '当前执行范围内已检索过该 handle；请先使用已返回内容，避免重复检索。'
-        : null,
+      warning: [
+        jsonPath && jsonSelection && !jsonSelection.found
+          ? `未找到 jsonPath ${jsonPath}：${jsonSelection.reason ?? 'unknown'}；已返回完整 payload 摘要。`
+          : null,
+        input.repeated
+          ? '当前执行范围内已检索过该 handle；请先使用已返回内容，避免重复检索。'
+          : null,
+      ].filter((item): item is string => Boolean(item)).join(' ') || null,
       metadata: {
         toolCallId,
         payloadRef,
         storageKey,
         hash: toNullable(payload.hash),
         retrievalScopeId: input.retrievalScopeId,
+        jsonPath,
+        jsonPathFound: jsonSelection?.found ?? false,
         referencedLogs: logSnippets.map((snippet) => ({
           path: snippet.path,
           source: snippet.source,

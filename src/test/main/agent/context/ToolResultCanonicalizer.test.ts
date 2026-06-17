@@ -99,6 +99,29 @@ test('ToolResultCanonicalizer references duplicate serialized payloads by hash',
   assert.equal((await store.listForSession('s1')).length, 1)
 })
 
+test('ToolResultCanonicalizer does not dedupe workspace root mutation results', async () => {
+  const store = new InMemoryContextPayloadStore()
+  const canonicalizer = new ToolResultCanonicalizer(store)
+
+  const first = await canonicalizer.canonicalize({
+    sessionId: 's1',
+    toolCallId: 'call_1',
+    toolName: 'workspace_add_root',
+    serializedResult: '{"activeRoot":"/tmp/project","approved":true}',
+  })
+  const second = await canonicalizer.canonicalize({
+    sessionId: 's1',
+    toolCallId: 'call_2',
+    toolName: 'workspace_add_root',
+    serializedResult: '{"activeRoot":"/tmp/project","approved":true}',
+  })
+
+  assert.equal(first.action, 'inline')
+  assert.equal(second.action, 'inline')
+  assert.equal(second.visible.sameAsToolCallId, undefined)
+  assert.equal((await store.listForSession('s1')).length, 2)
+})
+
 test('ToolResultCanonicalizer batches store access for multiple serialized payloads', async () => {
   const store = new CountingContextPayloadStore()
   const canonicalizer: BatchToolResultCanonicalizer = new ToolResultCanonicalizer(store)

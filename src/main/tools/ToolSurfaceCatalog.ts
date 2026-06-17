@@ -5,11 +5,13 @@ import { getToolSurfaceFallbackChain } from '@velaros/core/constants/toolSurface
 import { AppError } from '@velaros/core/error'
 import type { Logger } from '@velaros/core/logger'
 import { schemaToInputSchema } from '@velaros/core/tool-contract'
+import { isArray, isPlainObject, isString } from '@velaros/core/typeGuards'
 import type { ToolSurfaceProfileId } from '@velaros/core/types'
 
 import type { ToolContext, VelaTool } from './ToolTypes'
 
 type AnyVelaTool = VelaTool<any>
+type JsonSchemaObject = Record<string, unknown>
 
 interface SelectedToolSurface {
   profileId: ToolSurfaceProfileId | 'base'
@@ -19,6 +21,8 @@ interface SelectedToolSurface {
 
 const ManifestFirstSurfaceThresholdChars = 6_000
 const ManifestFirstSurfaceFallbacks: readonly ToolSurfaceProfileId[] = ['preset', 'guided']
+const ProviderUnsupportedTopLevelCompositionKeys = ['anyOf', 'oneOf', 'allOf'] as const
+type TopLevelCompositionKey = typeof ProviderUnsupportedTopLevelCompositionKeys[number]
 
 const UnsupportedToolInputJsonSchema = Object.freeze({
   type: 'object',
@@ -27,6 +31,155 @@ const UnsupportedToolInputJsonSchema = Object.freeze({
   description:
     'unsupported tool input schema; this tool cannot be safely serialized into provider JSON schema',
 })
+
+function schemaObjectRequiredFields(schema: JsonSchemaObject): string[] {
+  return isArray(schema.required) ? schema.required.filter(isString) : []
+}
+
+function schemaCompositionBranches(
+  schema: JsonSchemaObject,
+  key: TopLevelCompositionKey
+): JsonSchemaObject[] {
+  const branches = schema[key]
+  return isArray(branches) ? branches.filter(isPlainObject) : []
+}
+
+function addCommonRequiredFields(
+  requiredFields: Set<string>,
+  branches: readonly JsonSchemaObject[]
+): void {
+  if (branches.length === 0) return
+  const branchFieldSets = branches.map((branch) => new Set(schemaObjectRequiredFields(branch)))
+  for (const field of branchFieldSets[0] ?? []) {
+    if (branchFieldSets.every((fields) => fields.has(field))) requiredFields.add(field)
+  }
+}
+
+function addUnionRequiredFields(
+  requiredFields: Set<string>,
+  branches: readonly JsonSchemaObject[]
+): void {
+  for (const branch of branches) {
+    for (const field of schemaObjectRequiredFields(branch)) requiredFields.add(field)
+  }
+}
+
+function uniqueSchemaValues(values: readonly unknown[]): unknown[] {
+  const seen = new Set<string>()
+  const unique: unknown[] = []
+  for (const value of values) {
+    let key: string
+    try {
+      key = JSON.stringify(value)
+    } catch {
+      key = String(value)
+    }
+    if (seen.has(key)) continue
+    seen.add(key)
+    unique.push(value)
+  }
+  return unique
+}
+
+function schemaConstOrEnumValues(schema: JsonSchemaObject): unknown[] {
+  const values: unknown[] = []
+  if (isArray(schema.enum)) values.push(...schema.enum)
+  if (Object.hasOwn(schema, 'const')) values.push(schema.const)
+  return uniqueSchemaValues(values)
+}
+
+function jsonSchemaValuesEqual(left: unknown, right: unknown): boolean {
+  try {
+    return JSON.stringify(left) === JSON.stringify(right)
+  } catch {
+    return left === right
+  }
+}
+
+function mergePropertySchema(left: unknown, right: unknown): unknown {
+  if (jsonSchemaValuesEqual(left, right)) return left
+  if (!isPlainObject(left) || !isPlainObject(right)) return left
+
+  const literalValues = uniqueSchemaValues([
+    ...schemaConstOrEnumValues(left),
+    ...schemaConstOrEnumValues(right),
+  ])
+  if (literalValues.length > 0) {
+    const merged: JsonSchemaObject = { ...left, ...right, enum: literalValues }
+    delete merged.const
+    return merged
+  }
+
+  return {
+    ...left,
+    ...right,
+    description: left.description ?? right.description,
+  }
+}
+
+function mergeSchemaProperties(
+  target: JsonSchemaObject,
+  source: unknown
+): void {
+  if (!isPlainObject(source)) return
+  for (const [key, value] of Object.entries(source)) {
+    target[key] = Object.hasOwn(target, key) ? mergePropertySchema(target[key], value) : value
+  }
+}
+
+function mergeSchemaDefs(target: JsonSchemaObject, branch: JsonSchemaObject): void {
+  if (!isPlainObject(branch.$defs)) return
+  target.$defs = {
+    ...(isPlainObject(target.$defs) ? target.$defs : {}),
+    ...branch.$defs,
+  }
+}
+
+function topLevelCompositionBranches(schema: JsonSchemaObject): JsonSchemaObject[] {
+  return ProviderUnsupportedTopLevelCompositionKeys.flatMap((key) =>
+    schemaCompositionBranches(schema, key)
+  )
+}
+
+function sanitizeProviderTopLevelInputSchema(schema: unknown): unknown {
+  if (!isPlainObject(schema)) return schema
+
+  const branches = topLevelCompositionBranches(schema)
+  if (branches.length === 0) return schema
+
+  const sanitized: JsonSchemaObject = { ...schema }
+  for (const key of ProviderUnsupportedTopLevelCompositionKeys) {
+    delete sanitized[key]
+  }
+
+  const properties: JsonSchemaObject = isPlainObject(sanitized.properties)
+    ? { ...sanitized.properties }
+    : {}
+  for (const branch of branches) {
+    mergeSchemaProperties(properties, branch.properties)
+    mergeSchemaDefs(sanitized, branch)
+  }
+  if (Object.keys(properties).length > 0) {
+    sanitized.type = 'object'
+    sanitized.properties = properties
+  }
+
+  const requiredFields = new Set(schemaObjectRequiredFields(sanitized))
+  addCommonRequiredFields(requiredFields, schemaCompositionBranches(schema, 'anyOf'))
+  addCommonRequiredFields(requiredFields, schemaCompositionBranches(schema, 'oneOf'))
+  addUnionRequiredFields(requiredFields, schemaCompositionBranches(schema, 'allOf'))
+  if (requiredFields.size > 0) sanitized.required = [...requiredFields]
+
+  if (
+    !Object.hasOwn(sanitized, 'additionalProperties') &&
+    branches.length > 0 &&
+    branches.every((branch) => branch.additionalProperties === false)
+  ) {
+    sanitized.additionalProperties = false
+  }
+
+  return sanitized
+}
 
 /**
  * 解析要暴露给模型的工具表面，并缓存代价较高的结构推导结果。
@@ -42,9 +195,13 @@ class ToolSurfaceCatalog {
   private readonly serializedCharsCache = new Map<string, number>()
 
   /**
-   * `${toolName}:${surfaceProfile}` 到面向模型发送的结构数据，已应用只读边界改写。
+   * `${toolName}:${surfaceProfile}` 到工具详情和诊断使用的原始结构数据。
    */
   private readonly schemaJsonCache = new Map<string, unknown>()
+  /**
+   * `${toolName}:${surfaceProfile}` 到真正发送给 provider 的兼容结构数据。
+   */
+  private readonly providerSchemaJsonCache = new Map<string, unknown>()
   /**
    * `${toolName}:${surfaceProfile}` 到 AI SDK input schema wrapper。
    *
@@ -71,7 +228,7 @@ class ToolSurfaceCatalog {
 
     const schema = selectedSurface.schema
     const inputSchema = jsonSchema(
-      () => this.schemaJsonForSurface(name, selectedSurface) as any,
+      () => this.providerSchemaJsonForSurface(name, selectedSurface) as any,
       {
         validate: async (value) => {
           const result = await schema.safeParseAsync(value)
@@ -126,6 +283,7 @@ class ToolSurfaceCatalog {
   public clearTool(name: string): void {
     this.serializedCharsCache.delete(name)
     this.schemaJsonCache.delete(name)
+    this.providerSchemaJsonCache.delete(name)
     this.inputSchemaCache.delete(name)
     for (const key of [...this.serializedCharsCache.keys()]) {
       if (key.startsWith(`${name}:`)) {
@@ -135,6 +293,11 @@ class ToolSurfaceCatalog {
     for (const key of [...this.schemaJsonCache.keys()]) {
       if (key.startsWith(`${name}:`)) {
         this.schemaJsonCache.delete(key)
+      }
+    }
+    for (const key of [...this.providerSchemaJsonCache.keys()]) {
+      if (key.startsWith(`${name}:`)) {
+        this.providerSchemaJsonCache.delete(key)
       }
     }
     for (const key of [...this.inputSchemaCache.keys()]) {
@@ -165,6 +328,17 @@ class ToolSurfaceCatalog {
     return computed
   }
 
+  private providerSchemaJsonForSurface(name: string, selectedSurface: SelectedToolSurface): unknown {
+    const cacheKey = `${name}:${selectedSurface.profileId}`
+    if (this.providerSchemaJsonCache.has(cacheKey)) return this.providerSchemaJsonCache.get(cacheKey)
+
+    const computed = sanitizeProviderTopLevelInputSchema(
+      this.schemaJsonForSurface(name, selectedSurface)
+    )
+    this.providerSchemaJsonCache.set(cacheKey, computed)
+    return computed
+  }
+
   private estimateSurface(name: string, selectedSurface: SelectedToolSurface): number {
     const cacheKey = `${name}:${selectedSurface.profileId}`
     const cached = this.serializedCharsCache.get(cacheKey)
@@ -172,7 +346,7 @@ class ToolSurfaceCatalog {
 
     let chars = name.length + (selectedSurface.description?.length ?? 0) + 50
     try {
-      chars += JSON.stringify(this.schemaJsonForSurface(name, selectedSurface)).length
+      chars += JSON.stringify(this.providerSchemaJsonForSurface(name, selectedSurface)).length
     } catch (error) {
       // A few custom schemas cannot be converted to JSON schema. Cache the fallback so one
       // unsupported schema does not warn on every model turn.

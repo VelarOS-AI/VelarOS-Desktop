@@ -4,9 +4,12 @@ import type { FileSnapshot } from "../types/snapshot.js";
 /** 管理文件 adapter factory，并按 priority 创建适合某个 snapshot 的 adapter。 */
 export class AdapterRegistry {
   private factories: FileAdapterFactory[] = [];
+  private factoryIds = new Set<string>();
 
   /** 注册一个文件适配器工厂。 */
   public register(factory: FileAdapterFactory): void {
+    if (this.factoryIds.has(factory.id)) return;
+    this.factoryIds.add(factory.id);
     this.factories.push(factory);
   }
 

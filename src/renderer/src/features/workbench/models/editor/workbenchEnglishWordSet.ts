@@ -2793,8 +2793,6 @@ export const WORKBENCH_ENGLISH_WORD_SET = new Set<string>([
   'duties',
   'duty',
   'dv',
-  'dvd',
-  'dvds',
   'dx',
   'dying',
   'dylan',

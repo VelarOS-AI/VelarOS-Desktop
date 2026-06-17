@@ -176,59 +176,43 @@ test('ProviderRequestCompiler rejects orphan tool results before provider send',
   )
 })
 
-test('ProviderRequestCompiler rejects history tool calls missing from provider tools', () => {
+test('ProviderRequestCompiler fingerprints history tool calls missing from current provider tools without rejecting', () => {
   const compiler = new ProviderRequestCompiler()
 
-  assert.throws(
-    () =>
-      compiler.compile({
-        model: 'unknown-model',
-        systemPrompt: 'system',
-        messages: [
+  const result = compiler.compile({
+    model: 'unknown-model',
+    systemPrompt: 'system',
+    messages: [
+      {
+        role: 'assistant',
+        content: [
           {
-            role: 'assistant',
-            content: [
-              {
-                type: 'tool-call',
-                toolCallId: 'call_1',
-                toolName: 'ws_read',
-                input: { paths: ['package.json'] },
-              },
-            ],
+            type: 'tool-call',
+            toolCallId: 'call_1',
+            toolName: 'ws_read',
+            input: { paths: ['package.json'] },
           },
-          {
-            role: 'tool',
-            content: [
-              {
-                type: 'tool-result',
-                toolCallId: 'call_1',
-                toolName: 'ws_read',
-                output: { type: 'text', value: '{"ok":true}' },
-              },
-            ],
-          },
-          { role: 'user', content: 'continue' },
         ],
-        availableToolNames: ['tool_map'],
-        contextWindow: 100_000,
-      }),
-    (error: any) => {
-      const context = error?.context as {
-        source?: string
-        requestFingerprint?: {
-          missingHistoryToolNames?: string[]
-        }
-      }
+      },
+      {
+        role: 'tool',
+        content: [
+          {
+            type: 'tool-result',
+            toolCallId: 'call_1',
+            toolName: 'ws_read',
+            output: { type: 'text', value: '{"ok":true}' },
+          },
+        ],
+      },
+      { role: 'user', content: 'continue' },
+    ],
+    availableToolNames: ['tool_map', 'tool_replace'],
+    contextWindow: 100_000,
+  })
 
-      return (
-        error instanceof AppError &&
-        error.code === 'VALIDATION' &&
-        context.source === 'provider-request-invariants' &&
-        context.requestFingerprint?.missingHistoryToolNames?.includes('ws_read') ===
-          true
-      )
-    }
-  )
+  assert.deepEqual(result.requestFingerprint.missingHistoryToolNames, ['ws_read'])
+  assert.deepEqual(result.requestFingerprint.availableToolNames, ['tool_map', 'tool_replace'])
 })
 
 test('ProviderRequestCompiler fingerprints context refs and tool deltas', () => {
@@ -413,6 +397,67 @@ test('ProviderRequestCompiler keeps workspace root snapshots inline even when re
   assert.equal(
     result.ledger.some(
       (entry) => entry.action === 'dedupe-reference' && entry.toolName === 'workspace_roots'
+    ),
+    false
+  )
+})
+
+test('ProviderRequestCompiler keeps workspace root mutation results inline even when repeated', () => {
+  const compiler = new ProviderRequestCompiler()
+
+  const result = compiler.compile({
+    model: 'unknown-model',
+    systemPrompt: 'system',
+    messages: [
+      {
+        role: 'assistant',
+        content: [
+          {
+            type: 'tool-call',
+            toolCallId: 'call_1',
+            toolName: 'workspace_add_root',
+            input: { path: '/tmp/project' },
+          },
+          {
+            type: 'tool-call',
+            toolCallId: 'call_2',
+            toolName: 'workspace_add_root',
+            input: { path: '/tmp/project' },
+          },
+        ],
+      },
+      {
+        role: 'tool',
+        content: [
+          {
+            type: 'tool-result',
+            toolCallId: 'call_1',
+            toolName: 'workspace_add_root',
+            output: { type: 'text', value: '{"activeRoot":"/tmp/project","approved":true}' },
+          },
+          {
+            type: 'tool-result',
+            toolCallId: 'call_2',
+            toolName: 'workspace_add_root',
+            output: { type: 'text', value: '{"activeRoot":"/tmp/project","approved":true}' },
+          },
+        ],
+      },
+    ],
+    contextWindow: 100_000,
+  })
+
+  const toolMessage = result.messages[1]
+  assert.equal(toolMessage.role, 'tool')
+  assert.ok(Array.isArray(toolMessage.content))
+  const part = toolMessage.content[1] as {
+    output: { value: string }
+  }
+
+  assert.equal(part.output.value, '{"activeRoot":"/tmp/project","approved":true}')
+  assert.equal(
+    result.ledger.some(
+      (entry) => entry.action === 'dedupe-reference' && entry.toolName === 'workspace_add_root'
     ),
     false
   )

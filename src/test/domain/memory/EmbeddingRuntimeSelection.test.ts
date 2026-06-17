@@ -21,7 +21,7 @@ const providerRuntimeConfigs: AgentProviderRuntimeConfig[] = [
   {
     provider: 'openai',
     enabled: true,
-    apiKey: 'eyJinvalid-jwt',
+    apiKey: 'sk-test-openai',
     baseURL: 'https://api.openai.com/v1',
     defaultModel: '',
   },
@@ -181,6 +181,30 @@ test('embedding generation rejects a disabled fixed provider before building a r
   })
 
   await assert.rejects(() => service.embedTexts(['hello']), /运行配置不可用/)
+  assert.equal(buildCalls, 0)
+})
+
+test('embedding generation rejects JWT credentials for the official OpenAI endpoint before building a request', async () => {
+  let buildCalls = 0
+  const service = createEmbeddingService({
+    embeddingProvider: 'openai',
+    chatProvider: 'openrouter',
+    manualEmbeddingAllowed: true,
+    providerRuntimeConfigs: [
+      {
+        provider: 'openai',
+        enabled: true,
+        apiKey: 'eyJinvalid-jwt',
+        baseURL: 'https://api.openai.com/v1',
+        defaultModel: '',
+      },
+    ],
+    onBuildEmbeddingRequest: () => {
+      buildCalls += 1
+    },
+  })
+
+  await assert.rejects(() => service.embedTexts(['hello']), /OpenAI.*JWT|JWT.*OpenAI/)
   assert.equal(buildCalls, 0)
 })
 

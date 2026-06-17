@@ -65,11 +65,6 @@ interface ChatTranscriptProps {
   getGoalCompletionSummary?: (message: ChatMessage) => Nullable<GoalCompletionActivitySummary>
   renderAfterMessage?: (message: ChatMessage) => Nullable<ReactNode>
   renderAfterToolCall?: (block: ToolCallBlockType) => Nullable<ReactNode>
-  getDvdAction?: (message: ChatMessage) => LooseOptional<{
-    label: string
-    disabled?: boolean
-    onPlay: (messageId: string) => void | Promise<void>
-  }>
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onOpenWorkspacePath?: (path: string) => unknown
@@ -114,7 +109,6 @@ function ChatTranscriptInner({
   getGoalCompletionSummary,
   renderAfterMessage,
   renderAfterToolCall,
-  getDvdAction,
   onOpenBrowserLink,
   onOpenFileChange,
   onOpenWorkspacePath,
@@ -158,7 +152,6 @@ function ChatTranscriptInner({
             runtimeCostContexts={getRuntimeCostContexts?.(message) ?? EmptyRuntimeCostContexts}
             goalCompletionSummary={toNullable(getGoalCompletionSummary?.(message))}
             renderAfterToolCall={renderAfterToolCall}
-            getDvdAction={getDvdAction}
             onOpenBrowserLink={onOpenBrowserLink}
             onOpenFileChange={onOpenFileChange}
             onOpenWorkspacePath={onOpenWorkspacePath}
@@ -183,7 +176,6 @@ function ChatTranscriptInner({
       canChooseRewindFiles,
       canShowFileChangeSummary,
       getCanCreateBranch,
-      getDvdAction,
       getGoalCompletionSummary,
       getInlineNotice,
       getIsGuidedInput,

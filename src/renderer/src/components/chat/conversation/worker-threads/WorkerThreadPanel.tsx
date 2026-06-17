@@ -1,5 +1,12 @@
 import { type ReactElement, useCallback, useState } from 'react'
-import { StopIcon } from '@phosphor-icons/react'
+import {
+  CheckCircleIcon,
+  ClockIcon,
+  SpinnerGapIcon,
+  StopCircleIcon,
+  StopIcon,
+  XCircleIcon,
+} from '@phosphor-icons/react'
 
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
@@ -82,6 +89,41 @@ function WorkerThreadStopButton({
       <StopIcon size={14} />
     </IconButton>
   )
+}
+
+function renderWorkerThreadStatusIcon(
+  thread: ChatWorkerThread,
+  statusLabel: string
+): ReactElement {
+  const isWaitingForUser =
+    thread.status === 'awaiting_confirmation' || thread.status === 'awaiting_input'
+  const statusIconClassName = cx(
+    'workerThreadStatusIcon',
+    isWorkerThreadActive(thread) && !isWaitingForUser && 'workerThreadStatusIconRunning',
+    thread.status === 'completed' && 'workerThreadStatusIconCompleted',
+    (thread.status === 'failed' || thread.status === 'aborted') && 'workerThreadStatusIconFailed',
+    isWaitingForUser && 'workerThreadStatusIconWaiting'
+  )
+  const iconProps = {
+    size: 14,
+    weight: 'bold' as const,
+    className: statusIconClassName,
+    'aria-label': statusLabel,
+  }
+
+  switch (thread.status) {
+    case 'completed':
+      return <CheckCircleIcon {...iconProps} />
+    case 'failed':
+      return <XCircleIcon {...iconProps} />
+    case 'aborted':
+      return <StopCircleIcon {...iconProps} />
+    case 'awaiting_confirmation':
+    case 'awaiting_input':
+      return <ClockIcon {...iconProps} />
+    default:
+      return <SpinnerGapIcon {...iconProps} />
+  }
 }
 
 export function WorkerThreadPanel({
@@ -183,11 +225,7 @@ export function WorkerThreadPanel({
                   isSelected && 'workerThreadSummaryCardSelected'
                 )}
                 statusTone="neutral"
-                statusIcon={
-                  threadIsActive ? (
-                    <span className={styles.workerThreadRunningDot} aria-hidden="true" />
-                  ) : null
-                }
+                statusIcon={renderWorkerThreadStatusIcon(thread, statusLabel)}
                 title={
                   <div className={styles.workerThreadTitleGroup} title={activityLabel}>
                     <div className={styles.workerThreadTitle}>{displayName}</div>
@@ -196,27 +234,14 @@ export function WorkerThreadPanel({
                     ) : null}
                   </div>
                 }
-                meta={
-                  <div className={styles.workerThreadHeaderActions}>
-                    <span
-                      className={cx(
-                        'workerThreadStatus',
-                        thread.status === 'completed' && 'workerThreadStatusCompleted',
-                        (thread.status === 'failed' || thread.status === 'aborted') &&
-                          'workerThreadStatusFailed'
-                      )}
-                    >
-                      {statusLabel}
-                    </span>
-                    <WorkerThreadStopButton sessionId={sessionId} thread={thread} />
-                  </div>
-                }
+                meta={threadIsActive ? <WorkerThreadStopButton sessionId={sessionId} thread={thread} /> : undefined}
                 subtitle={
                   <div className={styles.workerThreadSummaryText}>
                     <span>{summaryText}</span>
                   </div>
                 }
                 open={!threadIsActive && !collapsedCompletedThreadIds.has(thread.threadId)}
+                showCaret={!threadIsActive}
                 onOpenChange={
                   threadIsActive
                     ? undefined

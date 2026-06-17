@@ -1,4 +1,7 @@
-import { getModelProviderManifest } from '@velaros/core/constants/chat'
+import {
+  getModelProviderManifest,
+  normalizeChatBaseURLValue,
+} from '@velaros/core/constants/chat'
 import { MemoryConfig } from '@velaros/core/constants/storage'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
@@ -17,6 +20,7 @@ import type { MemoryConfigStore, MemoryHttpClient } from '../../Types'
 import type { EmbeddingApi } from './EmbeddingApi'
 
 const log = logRuntime.tag('Embeddings')
+const OfficialOpenAIEmbeddingBaseURL = 'https://api.openai.com/v1'
 
 /** 实际用于生成 embedding 的 provider/model 组合。 */
 interface EmbeddingRuntimeSelection {
@@ -28,6 +32,11 @@ interface EmbeddingRuntimeSelection {
 interface EmbeddingRuntimeConfig extends EmbeddingRuntimeSelection {
   apiKey: string
   baseURL: string
+}
+
+function looksLikeJwtToken(value: string): boolean {
+  const token = value.trim()
+  return token.startsWith('eyJ') || /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token)
 }
 
 /**
@@ -120,6 +129,7 @@ class Embeddings {
       const providerLabel = getModelProviderManifest(provider).label
       throw new AppError('VALIDATION', `${providerLabel} 运行配置不可用，无法生成向量。`)
     }
+    this.assertEmbeddingRuntimeCredentialMatchesProvider(providerRuntime)
 
     return {
       provider,
@@ -127,6 +137,21 @@ class Embeddings {
       apiKey: providerRuntime.apiKey,
       baseURL: providerRuntime.baseURL,
     }
+  }
+
+  private assertEmbeddingRuntimeCredentialMatchesProvider(
+    runtimeConfig: AgentProviderRuntimeConfig
+  ): void {
+    if (runtimeConfig.provider !== 'openai') return
+    if (
+      normalizeChatBaseURLValue(runtimeConfig.baseURL) !== OfficialOpenAIEmbeddingBaseURL ||
+      !looksLikeJwtToken(runtimeConfig.apiKey)
+    ) return
+
+    throw new AppError(
+      'VALIDATION',
+      'OpenAI embedding provider 配置了 JWT/Gateway token。请改用 OpenAI sk- key，或把向量供应商切到 AirJelly/OpenRouter。'
+    )
   }
 
   /** 只有用户动作或回答生成链路进入的显式上下文才允许生成 embedding。 */

@@ -87,6 +87,17 @@ export const readToolPayloadSchema = z.object({
         notes: ['例如 ctx-payload:session:hash；优先于 toolCallId。'],
       })
     ),
+  jsonPath: z
+    .string()
+    .min(1)
+    .max(1_000)
+    .optional()
+    .describe(
+      parameterDescription({
+        description: '只取回工具 payload 内某个 JSON path 对应的子树。',
+        notes: ['用于读取序列化截断节点给出的 jsonPath，例如 $.files[0].snapshot。'],
+      })
+    ),
   reason: z
     .string()
     .min(1)
@@ -230,6 +241,17 @@ export const recallContextSchema = z
             'context-handle：按动态上下文 handle 取回压缩上下文。',
           ],
           notes: ['传 ref 时必须传 refKind。'],
+        })
+      ),
+    jsonPath: z
+      .string()
+      .min(1)
+      .max(1_000)
+      .optional()
+      .describe(
+        parameterDescription({
+          description: '精确 ref 读取工具 payload 时，只取回该 JSON path 子树。',
+          notes: ['用于读取工具结果截断节点上的 jsonPath。'],
         })
       ),
     reason: z

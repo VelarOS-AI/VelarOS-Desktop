@@ -1,7 +1,7 @@
 /**
  * @test-meta
  * title: 聊天流桥接
- * summary: 主进程 · 聊天：验证聊天流终态会收口 execution DVD 录制。
+ * summary: 主进程 · 聊天：验证聊天流终态会发送 abort/end 事件。
  * area: main
  */
 import '../../../shared/extensions'
@@ -39,22 +39,10 @@ function createFakeWindow(sentEvents: ChatStreamEventEnvelope[] = []) {
 }
 
 test('ChatStreamBridge materializes execution state aborts with an end marker', async () => {
-  let finalizeCalls = 0
   const sentEvents: ChatStreamEventEnvelope[] = []
   const bridge = new ChatStreamBridge({
     window: createFakeWindow(sentEvents),
     sourceSessionId: 'session-1',
-    triggerMessageId: 'message-1',
-    dvdStore: {
-      startRecording: () => ({
-        appendDelta: () => undefined,
-        appendEvent: () => undefined,
-        finalize: async () => {
-          finalizeCalls += 1
-          return null
-        },
-      }),
-    },
   })
 
   bridge.handleExecutionState({
@@ -64,7 +52,6 @@ test('ChatStreamBridge materializes execution state aborts with an end marker', 
   })
   await Promise.resolve()
 
-  assert.equal(finalizeCalls, 1)
   assert.deepEqual(
     sentEvents.map((envelope) => envelope.event.type),
     ['state', 'end']

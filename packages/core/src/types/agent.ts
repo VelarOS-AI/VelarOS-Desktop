@@ -1,6 +1,10 @@
 import type { WorkspaceSpaceKind } from '../constants/workspaceSpaces'
 
-import type { ChatContextEvidenceRecord, ChatRuntimeEvent } from './chatRuntime'
+import type {
+  ChatContextEvidenceRecord,
+  ChatRuntimeEvent,
+  StreamReconnectingPayload,
+} from './chatRuntime'
 import type {
   ExecutionTaskExecutionAdvice,
   ExecutionTaskPlanStep,
@@ -291,6 +295,7 @@ export type StreamWorkerThreadEventKind =
   | 'failed'
 
 export type StreamWorkerThreadChatEvent =
+  | { type: 'runtime-state'; payload: StreamReconnectingPayload }
   | { type: 'reasoning-delta'; id: string; text: string }
   | {
       type: 'tool-start'

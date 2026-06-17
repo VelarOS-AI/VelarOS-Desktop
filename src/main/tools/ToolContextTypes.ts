@@ -289,6 +289,8 @@ export interface ToolContext {
   knowledge: ToolKnowledgeApi
   /** 工作区 API。 */
   workspace: ToolWorkspaceApi
+  /** 系统设置中 workspace sandbox 是否启用；实际本轮是否已进入 sandbox 见 workspaceSandbox。 */
+  workspaceSandboxEnabled?: boolean
   /** 当前任务级 workspace sandbox scope；仅宿主和子 Agent 派发器使用。 */
   workspaceSandbox?: ToolWorkspaceSandboxApi
   /** 当前任务级 host execution sandbox scope；系统命令未指定 cwd 时使用。 */

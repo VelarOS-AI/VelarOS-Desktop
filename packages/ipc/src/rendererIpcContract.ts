@@ -1,4 +1,3 @@
-import type { ChatExecutionDvdRecording } from '@velaros/core/chat-stream'
 import type { AppConfigMap, ConfigKeyValue } from '@velaros/core/constants/config'
 import type { Result } from '@velaros/core/result'
 import type {
@@ -25,8 +24,6 @@ import type {
   ChatConfig,
   ChatContextRetrievalIndexDiagnostics,
   ChatDevSessionUpsertEvent,
-  ChatListExecutionDvdsResponse,
-  ChatLoadExecutionDvdRequest,
   ChatLoadOlderMessagesRequest,
   ChatLoadOlderMessagesResponse,
   ChatLoadWorkerThreadDetailRequest,
@@ -380,11 +377,6 @@ export interface RendererIpcMethodTable {
   onStreamEvent: (cb: (envelope: ChatStreamEventEnvelope) => void) => () => void
   onDevSessionUpsert: (cb: (event: ChatDevSessionUpsertEvent) => void) => () => void
   getChatStreamSnapshots: (request?: ChatStreamSnapshotRequest) => Promise<ChatStreamSnapshot[]>
-  listExecutionDvds: (sessionId: string) => Promise<Result<ChatListExecutionDvdsResponse>>
-  loadExecutionDvd: (
-    sessionId: string,
-    triggerMessageId: ChatLoadExecutionDvdRequest['triggerMessageId']
-  ) => Promise<Result<Nullable<ChatExecutionDvdRecording>>>
   onBrowserSiteChanged: (cb: (event: SystemBrowserSiteChangedEvent) => void) => () => void
 
   // Config
@@ -630,8 +622,6 @@ export interface RendererIpcApi {
     | 'onStreamEvent'
     | 'onDevSessionUpsert'
     | 'getChatStreamSnapshots'
-    | 'listExecutionDvds'
-    | 'loadExecutionDvd'
     | 'onMemoryBackgroundJobFinished'
     | 'createMemoryFromChatQa'
     | 'createMemoryFromChatQaBackground'
