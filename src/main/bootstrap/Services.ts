@@ -30,6 +30,8 @@ class MainServices {
   /** 应用 ready 后的预热入口：注册内置工具并恢复知识/记忆索引。 */
   public async warmup(): Promise<void> {
     this.services.toolService.warmup()
+    // 定时任务调度 tick：start 幂等，失败不应阻塞其它预热。
+    this.services.scheduledTaskService.start()
     await Promise.all([
       this.services.knowledgeService.warmup(),
       this.services.memoryService.warmup(),
@@ -62,6 +64,7 @@ class MainServices {
   public dispose(): void {
     this.disposeBrowserSessions()
     this.services.devWorkbenchService.dispose()
+    this.services.scheduledTaskService.stop()
     this.services.knowledgeService.close()
     this.services.memoryService.close()
   }

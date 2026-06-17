@@ -17,6 +17,9 @@ import { createMemoryRelevanceReranker } from '../memory/RelevanceRerankerFactor
 import { createMemoryRuntime } from '../memory/Runtime'
 import { MemoryService } from '../memory/Service'
 import { ModelService } from '../model/Service'
+import { AgentScheduledTaskRunner } from '../scheduler/AgentTaskRunner'
+import { ScheduledTaskRepository } from '../scheduler/ScheduledTaskRepository'
+import { ScheduledTaskService } from '../scheduler/ScheduledTaskService'
 import { ActiveContextStore } from '../storage/chat/ActiveContextStore'
 import { ChatPayloadStore } from '../storage/chat/PayloadStore'
 import { ChatStateStore } from '../storage/chat/StateStore'
@@ -105,6 +108,12 @@ class MainComposition {
       memoryRelevanceReranker
     )
 
+    // 定时任务：SQLite 存储 + 无头 agent 执行器 + 调度服务。tick 在 MainServices.warmup 启动。
+    const scheduledTaskService = new ScheduledTaskService(
+      new ScheduledTaskRepository(),
+      new AgentScheduledTaskRunner(executionRuntime.soloExecutionService, configService)
+    )
+
     // Service 层只拿自己需要的领域对象；IPC 适配器会在 MainServices 中注册。
     return {
       configService,
@@ -146,6 +155,7 @@ class MainComposition {
         configService
       ),
       modelService: new ModelService(),
+      scheduledTaskService,
       toolService: new ToolService(toolBootstrap, toolRegistry, configService),
       // ExecutionService 暴露给 bundle 只是为了在 disposeAsync 时 flush 节流写盘，
       // IPC 链路仍然走 chatService -> ChatExecutionCoordinator -> SoloExecutionService。

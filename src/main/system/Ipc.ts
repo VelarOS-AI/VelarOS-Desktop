@@ -150,6 +150,19 @@ class SystemIpc extends IpcEndpoint {
     )
 
     this.handleResult(
+      IpcChannel.System_ListAllBackgroundTasks,
+      (
+        _event,
+        request?: { onlyRunning?: boolean; limit?: number }
+      ): Promise<SystemBackgroundTaskRecord[]> =>
+        // 不绑定会话，列出全部受管后台任务，供「任务」面板做全局视图。
+        this.systemService.listBackgroundTasks({
+          onlyRunning: request?.onlyRunning,
+          limit: request?.limit,
+        })
+    )
+
+    this.handleResult(
       IpcChannel.System_TerminateBackgroundTask,
       (event, request: SystemBackgroundTaskTerminateRequest): SystemBackgroundTaskTerminateResult =>
         this.systemService.terminateBackgroundTask(withResolvedSystemSession(event, request))

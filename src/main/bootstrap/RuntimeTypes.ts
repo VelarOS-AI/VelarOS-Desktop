@@ -22,6 +22,7 @@ import type { SoloExecutionService } from '../execution/Solo'
 import type { KnowledgeService } from '../knowledge/Service'
 import type { MemoryService } from '../memory/Service'
 import type { ModelService } from '../model/Service'
+import type { ScheduledTaskService } from '../scheduler/ScheduledTaskService'
 import type { SystemDomainService } from '../system/domain/Service'
 import type { SystemService } from '../system/service/SystemService'
 import type { ToolService } from '../tools/Service'
@@ -56,6 +57,8 @@ interface ServiceBundle {
   memoryService: MemoryService
   /** 模型供应商配置与校验。 */
   modelService: ModelService
+  /** 定时任务 CRUD、调度 tick 和立即运行。 */
+  scheduledTaskService: ScheduledTaskService
   /** 工具注册、目录和启用状态。 */
   toolService: ToolService
   /** Agent 执行入口；需要在进程退出前 flush 节流持久化。 */
