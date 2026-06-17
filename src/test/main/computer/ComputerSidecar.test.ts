@@ -20,10 +20,10 @@ import {
 // ─── Protocol codec ────────────────────────────────────────────────────────
 
 test('encodeComputerRequest produces newline-terminated JSON', () => {
-  const line = encodeComputerRequest(7, 'screenshot', { targetWidth: 100 })
+  const line = encodeComputerRequest(7, 'left_click', { x: 100, y: 200 })
   assert.equal(line.endsWith('\n'), true)
   const parsed = JSON.parse(line.trim())
-  assert.deepEqual(parsed, { id: 7, command: 'screenshot', payload: { targetWidth: 100 } })
+  assert.deepEqual(parsed, { id: 7, command: 'left_click', payload: { x: 100, y: 200 } })
 })
 
 test('decodeComputerResponse parses success and failure envelopes', () => {

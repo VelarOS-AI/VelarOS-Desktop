@@ -119,10 +119,10 @@ def screenshot(payload: "dict[str, Any]") -> "dict[str, Any]":
         raw = sct.grab(region)
         image = Image.frombytes("RGB", raw.size, raw.rgb)
 
-    target_width = payload.get("targetWidth")
-    target_height = payload.get("targetHeight")
-    if target_width and target_height:
-        image = image.resize((int(target_width), int(target_height)), Image.Resampling.LANCZOS)
+    # 统一到逻辑坐标空间：mss 在缩放屏上抓的是物理像素，这里缩放到逻辑宽高，
+    # 使「图片像素 = 逻辑点 = pyautogui 点击坐标」三者 1:1，避免模型按物理像素挑坐标导致点击错位。
+    if image.width != display["width"] or image.height != display["height"]:
+        image = image.resize((display["width"], display["height"]), Image.Resampling.LANCZOS)
 
     buffer = BytesIO()
     image.save(buffer, format="JPEG", quality=int(payload.get("quality") or 75), optimize=True)

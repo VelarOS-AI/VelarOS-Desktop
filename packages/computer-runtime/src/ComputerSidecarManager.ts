@@ -155,10 +155,9 @@ export class ComputerSidecarManager {
     return this.request<ComputerScreenSize>('screen_size', {})
   }
 
-  public async screenshot(
-    options: { targetWidth?: number; targetHeight?: number; quality?: number } = {}
-  ): Promise<ComputerScreenshot> {
-    return this.request<ComputerScreenshot>('screenshot', { ...options })
+  public async screenshot(): Promise<ComputerScreenshot> {
+    // 不暴露自定义缩放：截图统一返回逻辑分辨率，保证与点击坐标空间 1:1 一致。
+    return this.request<ComputerScreenshot>('screenshot', {})
   }
 
   public async mouseMove(x: number, y: number): Promise<ComputerMoveResult> {

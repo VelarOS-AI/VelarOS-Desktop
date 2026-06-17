@@ -34,7 +34,7 @@ class ComputerToolContext {
         return args.computerRuntime.ensureAvailable()
       },
       screenSize: () => requireRuntime().screenSize(),
-      screenshot: (options) => requireRuntime().screenshot(options),
+      screenshot: () => requireRuntime().screenshot(),
       mouseMove: (x, y) => requireRuntime().mouseMove(x, y),
       click: (x, y, options) => requireRuntime().leftClick(x, y, options),
       typeText: (text) => requireRuntime().typeText(text),

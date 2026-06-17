@@ -1,50 +1,30 @@
 import { z } from 'zod'
 
-import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
-
 import { ComputerObserveCapability } from './Capabilities'
 import { requireComputerAvailable } from './Context'
 import { defineComputerTool } from './Types'
 
 /** Capture the primary display so the model can visually locate UI elements. */
-const computerScreenshot = defineComputerTool<{
-  targetWidth?: number
-  targetHeight?: number
-}>({
+const computerScreenshot = defineComputerTool<Record<string, never>>({
   name: 'computer_screenshot',
   role: 'inspect',
   summary: '截取桌面主屏幕，用于定位原生应用 UI。',
   suitable: ['执行桌面点击/输入前确认界面并获取坐标。'],
   forbidden: ['网页内容用 browser 工具，不要用桌面截图替代。'],
-  usage: ['无需参数；可传 targetWidth/targetHeight 缩小。'],
+  usage: ['无需参数。'],
   examples: [{}],
-  notes: ['返回屏幕几何，并把截图作为图片直接呈现给模型（base64 不进文本，避免上下文膨胀）。'],
-  schema: z.object({
-    targetWidth: z
-      .number()
-      .int()
-      .min(320)
-      .max(3840)
-      .optional()
-      .describe(parameterDescription({ description: '可选：缩放后图像宽度。' })),
-    targetHeight: z
-      .number()
-      .int()
-      .min(240)
-      .max(2160)
-      .optional()
-      .describe(parameterDescription({ description: '可选：缩放后图像高度。' })),
-  }),
+  notes: [
+    '返回屏幕几何，并把截图作为图片直接呈现给模型（base64 不进文本，避免上下文膨胀）。',
+    '截图为逻辑分辨率，width/height 即逻辑坐标系；图上量出的像素坐标可直接用于 computer_click。',
+  ],
+  schema: z.object({}),
   permissions: ['screen:capture'],
   capabilities: ComputerObserveCapability,
   isConcurrencySafe: () => true,
-  execute: async ({ targetWidth, targetHeight }, ctx) => {
+  execute: async (_args, ctx) => {
     ctx.abortSignal.throwIfAborted()
     await requireComputerAvailable(ctx)
-    const { base64, format, ...geometry } = await ctx.computer.screenshot({
-      targetWidth,
-      targetHeight,
-    })
+    const { base64, format, ...geometry } = await ctx.computer.screenshot()
     // base64 不放进文本结果；executor 的 liftGenericModelImage 会把 modelImage 提升成模型可见图片。
     return {
       ...geometry,

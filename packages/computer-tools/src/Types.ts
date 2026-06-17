@@ -25,12 +25,8 @@ export interface ToolComputerApi {
   ensureAvailable: () => Promise<ComputerAvailability>
   /** Logical screen geometry of the primary display. */
   screenSize: () => Promise<ComputerScreenSize>
-  /** Capture the primary display. */
-  screenshot: (options?: {
-    targetWidth?: number
-    targetHeight?: number
-    quality?: number
-  }) => Promise<ComputerScreenshot>
+  /** Capture the primary display (always at logical resolution for 1:1 click coords). */
+  screenshot: () => Promise<ComputerScreenshot>
   /** Move the cursor without clicking. */
   mouseMove: (x: number, y: number) => Promise<ComputerMoveResult>
   /** Click at a coordinate. */
