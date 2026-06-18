@@ -30,6 +30,9 @@ export function scheduleToFormDraft(schedule: ScheduledTaskSchedule): ScheduleFo
     const minutes = Math.max(MinIntervalMinutes, Math.round(schedule.everyMs / 60_000))
     return { kind: 'interval', intervalMinutes: minutes, dailyHour: 9, dailyMinute: 0 }
   }
+  // rrule 调度暂无 interval/daily 表单编辑模式（后续阶段补 RRULE/自然语言编辑）；
+  // 回退到默认每日草稿，避免在旧表单里编辑 rrule 任务时类型不符或丢值。
+  if (schedule.kind === 'rrule') return defaultScheduleFormDraft()
   const clampedMinuteOfDay = clamp(schedule.minuteOfDay, 0, HoursPerDay * MinutesPerHour - 1)
   return {
     kind: 'daily',

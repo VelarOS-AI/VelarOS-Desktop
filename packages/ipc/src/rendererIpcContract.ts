@@ -63,6 +63,8 @@ import type {
   ExecutionRelaySubAgentGuidanceRequest,
   ExecutionRelaySubAgentGuidanceResult,
   ExecutionResolveConfirmationRequest,
+  GeneratedScheduleRule,
+  GenerateScheduleRuleInput,
   KnowledgeDiagnostics,
   KnowledgeReindexOptions,
   KnowledgeReindexResult,
@@ -427,6 +429,9 @@ export interface RendererIpcMethodTable {
   deleteScheduledTask: (id: string) => Promise<Result<void>>
   runScheduledTaskNow: (id: string) => Promise<Result<ScheduledTaskRun>>
   listScheduledTaskRuns: (taskId: string, limit?: number) => Promise<Result<ScheduledTaskRun[]>>
+  generateScheduleRule: (
+    input: GenerateScheduleRuleInput
+  ) => Promise<Result<GeneratedScheduleRule>>
   onScheduledTasksChanged: (cb: (event: ScheduledTasksChangedEvent) => void) => () => void
 
   // Knowledge
@@ -662,6 +667,7 @@ export interface RendererIpcApi {
     | 'deleteScheduledTask'
     | 'runScheduledTaskNow'
     | 'listScheduledTaskRuns'
+    | 'generateScheduleRule'
     | 'onScheduledTasksChanged'
   >
   workbench: RendererIpcMethodPick<

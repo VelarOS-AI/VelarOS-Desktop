@@ -189,6 +189,7 @@ export class ScheduledTaskRepository implements ScheduledTaskStore {
       const parsed = JSON.parse(raw) as ScheduledTaskSchedule
       if (parsed.kind === 'interval' && Number.isFinite(parsed.everyMs)) return parsed
       if (parsed.kind === 'daily' && Number.isFinite(parsed.minuteOfDay)) return parsed
+      if (parsed.kind === 'rrule' && !!parsed.rrule && !!parsed.timezone) return parsed
     } catch {
       // fall through
     }

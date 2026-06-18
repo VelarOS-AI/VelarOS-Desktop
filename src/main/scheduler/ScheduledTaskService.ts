@@ -12,7 +12,13 @@ import type {
 } from '@velaros/core/types'
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
-import { advanceNextRunAt, computeNextRunAt, isScheduledTaskDue } from './ScheduleComputation'
+import {
+  advanceNextRunAt,
+  assertValidTimezone,
+  computeNextRunAt,
+  isScheduledTaskDue,
+  normalizeRRuleBody,
+} from './ScheduleComputation'
 import type { ScheduledTaskStore } from './ScheduledTaskRepository'
 
 const log = Log.tag('ScheduledTaskService')
@@ -271,6 +277,18 @@ export class ScheduledTaskService {
         schedule.minuteOfDay > MinutesPerDay - 1
       ) {
         throw new AppError('VALIDATION', '每日触发时间必须是 0–1439 之间的分钟数。')
+      }
+      return
+    }
+    if (schedule.kind === 'rrule') {
+      if (!Number.isFinite(schedule.startAt) || schedule.startAt < 0) {
+        throw new AppError('VALIDATION', 'RRULE 调度需要合法的起算时间 startAt。')
+      }
+      try {
+        assertValidTimezone(schedule.timezone)
+        normalizeRRuleBody(schedule.rrule)
+      } catch (error) {
+        throw new AppError('VALIDATION', `RRULE 非法：${AppError.getMessage(error)}`)
       }
       return
     }

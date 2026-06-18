@@ -126,6 +126,7 @@
     "react-arborist": "^3.5.0",
     "react-dom": "^19.2.5",
     "react-router-dom": "^7.14.2",
+    "rrule": "^2.8.1",
     "sonner": "^2.0.7",
     "streamdown": "^2.5.0",
     "tailwind-merge": "^3.5.0",

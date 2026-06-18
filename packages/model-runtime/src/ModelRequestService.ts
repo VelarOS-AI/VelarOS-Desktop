@@ -144,6 +144,34 @@ class ModelRequestService {
     })
   }
 
+  public generateScheduleRule<TOutput = unknown>(
+    input: ObjectAuxiliaryRequest<TOutput>
+  ): Promise<TOutput> {
+    return this.requestObject({
+      endpoint: 'scheduler.rule-generate',
+      model: input.model,
+      system: [
+        'You convert a user\'s natural-language schedule request into one RFC 5545 RRULE body.',
+        'Return one RRULE body only (no "RRULE:" prefix, no DTSTART/RDATE/EXDATE/timezone — the app stores start time and timezone separately).',
+        'Prefer constructs supported by rrule.js: FREQ, INTERVAL, BYDAY, BYMONTHDAY, BYHOUR, BYMINUTE, BYSECOND, COUNT.',
+        '- "every N minutes" -> FREQ=MINUTELY;INTERVAL=N; "every N hours" -> FREQ=HOURLY;INTERVAL=N.',
+        '- "every Wednesday" -> FREQ=WEEKLY;BYDAY=WE; "every weekday at 9am" -> FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=9;BYMINUTE=0.',
+        '- "1st of each month at 10:00" -> FREQ=MONTHLY;BYMONTHDAY=1;BYHOUR=10;BYMINUTE=0.',
+        '- Use BYHOUR/BYMINUTE only when the user states an explicit time. Do not use COUNT/UNTIL unless the user asks for a finite/ending schedule.',
+        'If the input is NOT about a schedule, recurrence, time, date, or cadence, return status "unknown", rrule null, and a short description saying so.',
+        'Otherwise return status "ok". The description must be a concise natural-language interpretation of the rule, in the same language as the user input.',
+        'Return structured JSON only.',
+      ].join('\n'),
+      messages: [{ role: 'user', content: input.prompt }],
+      schema: input.schema,
+      schemaName: input.schemaName,
+      schemaDescription: input.schemaDescription,
+      maxRetries: input.maxRetries,
+      abortSignal: input.abortSignal,
+      mapOutput: input.mapOutput,
+    })
+  }
+
   public planSubAgentGuidanceRelay<TOutput = unknown>(
     input: ObjectAuxiliaryRequest<TOutput>
   ): Promise<TOutput> {

@@ -8,6 +8,8 @@
 import { BrowserWindow } from 'electron'
 
 import type {
+  GeneratedScheduleRule,
+  GenerateScheduleRuleInput,
   ScheduledTask,
   ScheduledTaskCreateInput,
   ScheduledTaskRun,
@@ -18,10 +20,14 @@ import { IpcChannel } from '@velaros/ipc'
 import { IpcEndpoint } from '../ipc/Base'
 import { typedIpc } from '../ipc/TypedIpc'
 
+import type { ScheduleRuleGenerator } from './ScheduleRuleGenerator'
 import type { ScheduledTaskService } from './ScheduledTaskService'
 
 class SchedulerIpc extends IpcEndpoint {
-  constructor(private readonly scheduledTaskService: ScheduledTaskService) {
+  constructor(
+    private readonly scheduledTaskService: ScheduledTaskService,
+    private readonly scheduleRuleGenerator: ScheduleRuleGenerator
+  ) {
     super()
   }
 
@@ -71,6 +77,12 @@ class SchedulerIpc extends IpcEndpoint {
       IpcChannel.Scheduler_ListRuns,
       (_event, taskId: string, limit?: number): ScheduledTaskRun[] =>
         this.scheduledTaskService.listRuns(taskId, limit)
+    )
+    this.handleResult(
+      IpcChannel.Scheduler_GenerateRule,
+      (_event, input: GenerateScheduleRuleInput): Promise<GeneratedScheduleRule> =>
+        // 自然语言 → RRULE；生成失败/非时间输入由 generator 内部降级为 unknown。
+        this.scheduleRuleGenerator.generate(input)
     )
   }
 

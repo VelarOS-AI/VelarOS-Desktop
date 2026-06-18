@@ -6,6 +6,7 @@ import { KnowledgeIpc } from '../knowledge/Ipc'
 import { MemoryIpc } from '../memory/Ipc'
 import { ModelIpc } from '../model/Ipc'
 import { SchedulerIpc } from '../scheduler/Ipc'
+import { ScheduleRuleGenerator } from '../scheduler/ScheduleRuleGenerator'
 import { SystemIpc } from '../system/Ipc'
 import { ToolIpc } from '../tools/Ipc'
 import { WorkbenchIpc } from '../workspace/Ipc'
@@ -61,7 +62,11 @@ const IpcDefinitions = [
   },
   {
     id: 'scheduler',
-    create: (services): IpcAdapter => new SchedulerIpc(services.scheduledTaskService),
+    create: (services): IpcAdapter =>
+      new SchedulerIpc(
+        services.scheduledTaskService,
+        new ScheduleRuleGenerator(services.configService)
+      ),
   },
   {
     id: 'tool',

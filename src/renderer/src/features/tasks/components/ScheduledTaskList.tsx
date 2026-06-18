@@ -42,6 +42,10 @@ export function ScheduledTaskList({
       const minutes = Math.max(1, Math.round(task.schedule.everyMs / 60_000))
       return t('tasksPage.summaryInterval', { minutes })
     }
+    if (task.schedule.kind === 'rrule') {
+      const description = task.schedule.description?.trim()
+      return description && !description.isBlank ? description : `RRULE：${task.schedule.rrule}`
+    }
     return t('tasksPage.summaryDaily', { time: minuteOfDayToTime(task.schedule.minuteOfDay) })
   }
 

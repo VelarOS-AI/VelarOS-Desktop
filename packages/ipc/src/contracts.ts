@@ -68,6 +68,8 @@ import type {
   ExecutionRelaySubAgentGuidanceRequest,
   ExecutionRelaySubAgentGuidanceResult,
   ExecutionResolveConfirmationRequest,
+  GeneratedScheduleRule,
+  GenerateScheduleRuleInput,
   KnowledgeDiagnostics,
   KnowledgeReindexOptions,
   KnowledgeReindexResult,
@@ -421,6 +423,10 @@ export type IpcRequestContracts = {
   [IpcChannel.Scheduler_ListRuns]: IpcRequestContract<
     [taskId: string, limit?: number],
     Result<ScheduledTaskRun[]>
+  >
+  [IpcChannel.Scheduler_GenerateRule]: IpcRequestContract<
+    GenerateScheduleRuleInput,
+    Result<GeneratedScheduleRule>
   >
 
   [IpcChannel.Knowledge_GetDiagnostics]: IpcRequestContract<void, Result<KnowledgeDiagnostics>>

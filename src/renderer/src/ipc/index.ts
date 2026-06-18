@@ -229,6 +229,7 @@ export const rendererIpc = {
     runScheduledTaskNow: (id) => invokeIpc(IpcChannel.Scheduler_RunNow, id),
     listScheduledTaskRuns: (taskId, limit?) =>
       invokeIpc(IpcChannel.Scheduler_ListRuns, taskId, limit),
+    generateScheduleRule: (input) => invokeIpc(IpcChannel.Scheduler_GenerateRule, input),
     onScheduledTasksChanged: (listener) => onIpc(IpcChannel.Scheduler_TasksChanged, listener),
   },
   settings: {
