@@ -535,16 +535,12 @@ function hasLaterMessageSegment(
 export function shouldAutoCollapseThinkingSegment(
   segments: MessageRenderSegment[],
   index: number,
-  isStreaming: boolean
+  _isStreaming: boolean
 ): boolean {
   const segment = segments[index]
   if (!segment || !messageSegmentIsThinking(segment)) return false
 
-  return (
-    !isStreaming ||
-    hasStartedTextAfterSegment(segments, index) ||
-    hasStartedToolActivityAfterSegment(segments, index)
-  )
+  return false
 }
 
 export function shouldCollapseActivityGroupSegment(
@@ -556,7 +552,7 @@ export function shouldCollapseActivityGroupSegment(
   const segment = segments[index]
   if (!segment || segment.kind !== 'activity-group' || segment.blocks.isEmpty) return false
 
-  return !segment.blocks.some((block) => block.isRunning)
+  return false
 }
 
 function formatGoalCompletionActivityLabel(

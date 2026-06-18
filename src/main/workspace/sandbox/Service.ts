@@ -133,7 +133,9 @@ class WorkspaceSandboxService {
   }
 
   private async getSourceBranch(sourceRoot: string): Promise<Nullable<string>> {
-    const branch = (await this.git.tryRun(sourceRoot, ['rev-parse', '--abbrev-ref', 'HEAD']))?.trim()
+    const branch =
+      (await this.git.tryRun(sourceRoot, ['rev-parse', '--abbrev-ref', 'HEAD']))?.trim() ||
+      (await this.git.tryRun(sourceRoot, ['symbolic-ref', '--short', 'HEAD']))?.trim()
     return branch && branch !== 'HEAD' ? branch : null
   }
 

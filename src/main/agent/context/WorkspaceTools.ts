@@ -36,11 +36,13 @@ class WorkspaceToolContext {
         const rootPath = args.workspaceDomainService.getRootPath()
         return args.workspaceKernelRegistry.getOrCreate(rootPath)
       },
+      kernelForRoot: (rootPath) => args.workspaceKernelRegistry.getOrCreate(rootPath),
       prepareWorkspaceSwitch: authorization.prepareWorkspaceSwitch,
       prepareMutationWorkspace: authorization.prepareMutationWorkspace,
       listFiles: (options) => args.workspaceDomainService.listFiles(options),
       findFiles: (options) => args.workspaceDomainService.findFiles(options),
       getProjectInfo: () => args.workspaceDomainService.getProjectInfo(),
+      getProjectInfoForRoot: (rootPath) => args.workspaceDomainService.getProjectInfoForRoot(rootPath),
       runVerificationPlan: (options, abortSignal) =>
         args.workspaceDomainService.runVerificationPlan(options, abortSignal ?? args.abortSignal),
       readFile: (path, startLine, endLine, maxChars) =>

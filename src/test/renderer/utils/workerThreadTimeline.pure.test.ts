@@ -7,6 +7,9 @@
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { test } from 'bun:test'
 
@@ -17,6 +20,12 @@ import {
   listWorkerThreadsForTranscriptStage,
 } from '../../../renderer/src/components/chat/conversation/worker-threads/workerThreadTimeline.pure'
 import type { ChatWorkerThread } from '../../../renderer/src/hooks/chat'
+
+const TestDir = dirname(fileURLToPath(import.meta.url))
+const WorkerThreadTimelineSourcePath = resolve(
+  TestDir,
+  '../../../renderer/src/components/chat/conversation/worker-threads/workerThreadTimeline.pure.ts'
+)
 
 function message(id: string, timestamp: number): ChatMessage {
   return {
@@ -184,6 +193,37 @@ test('worker thread dispatch anchors parse nested worker thread result arrays be
   assert.equal(placement.afterToolCallId.has('dispatch-tool-2'), false)
 })
 
+test('worker thread placement parses each dispatch payload once per grouping', () => {
+  const originalParse = JSON.parse
+  let parseCount = 0
+
+  JSON.parse = ((text: string, reviver?: Parameters<typeof JSON.parse>[1]) => {
+    parseCount += 1
+    return originalParse(text, reviver)
+  }) as typeof JSON.parse
+
+  try {
+    const placement = groupWorkerThreadsByTranscriptAnchor(
+      [
+        dispatchAgentMessage('assistant-dispatch', 100, 'dispatch-tool-1', 'subagent:thread-1'),
+      ],
+      [
+        thread('subagent:thread-1', 150),
+        thread('subagent:thread-2', 250),
+        thread('subagent:thread-3', 350),
+      ]
+    )
+
+    assert.deepEqual(
+      placement.afterToolCallId.get('dispatch-tool-1')?.map((item) => item.threadId),
+      ['subagent:thread-1', 'subagent:thread-2', 'subagent:thread-3']
+    )
+    assert.equal(parseCount, 1)
+  } finally {
+    JSON.parse = originalParse
+  }
+})
+
 test('worker thread dispatch fallback survives assistant message timestamp drift after thread start', () => {
   const placement = groupWorkerThreadsByTranscriptAnchor(
     [
@@ -264,4 +304,13 @@ test('transcript stage thread list includes running dispatch_agent placeholders'
   assert.equal(threads.length, 1)
   assert.equal(threads[0]?.threadId, 'dispatch:dispatch-tool-1')
   assert.equal(threads[0]?.status, 'pending')
+})
+
+test('worker thread placement builds transcript anchors before grouping threads', () => {
+  const source = readFileSync(WorkerThreadTimelineSourcePath, 'utf8')
+
+  assert.match(source, /createWorkerThreadTranscriptAnchorIndex/u)
+  assert.doesNotMatch(source, /findWorkerThreadAnchorToolCallId\(messages,\s*thread\)/u)
+  assert.doesNotMatch(source, /findWorkerThreadAnchorMessageId\(messages,\s*thread\)/u)
+  assert.doesNotMatch(source, /appendPendingDispatchAgentPlaceholders\(messages,/u)
 })

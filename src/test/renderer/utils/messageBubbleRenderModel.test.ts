@@ -194,7 +194,7 @@ test('visible message blocks can hide active goal state tools while docked', () 
   )
 })
 
-test('thinking segments collapse once visible text starts before final processed boundary', () => {
+test('thinking segments do not collapse just because visible text starts before final processed boundary', () => {
   const blocks: ContentBlock[] = [
     {
       type: 'thinking',
@@ -207,11 +207,11 @@ test('thinking segments collapse once visible text starts before final processed
   ]
   const messageSegments = buildMessageRenderSegments(buildToolRenderSegments(blocks))
 
-  assert.equal(shouldAutoCollapseThinkingSegment(messageSegments, 0, true), true)
-  assert.equal(shouldAutoCollapseThinkingSegment(messageSegments, 0, false), true)
+  assert.equal(shouldAutoCollapseThinkingSegment(messageSegments, 0, true), false)
+  assert.equal(shouldAutoCollapseThinkingSegment(messageSegments, 0, false), false)
 })
 
-test('thinking segments stay expanded while streaming before visible text starts', () => {
+test('thinking segments do not collapse just because streaming finishes before final processed boundary', () => {
   const blocks: ContentBlock[] = [
     {
       type: 'thinking',
@@ -221,10 +221,10 @@ test('thinking segments stay expanded while streaming before visible text starts
   const messageSegments = buildMessageRenderSegments(buildToolRenderSegments(blocks))
 
   assert.equal(shouldAutoCollapseThinkingSegment(messageSegments, 0, true), false)
-  assert.equal(shouldAutoCollapseThinkingSegment(messageSegments, 0, false), true)
+  assert.equal(shouldAutoCollapseThinkingSegment(messageSegments, 0, false), false)
 })
 
-test('thinking segments collapse once tool activity starts before final processed boundary', () => {
+test('thinking segments do not collapse just because tool activity starts before final processed boundary', () => {
   const blocks: ContentBlock[] = [
     {
       type: 'thinking',
@@ -234,8 +234,8 @@ test('thinking segments collapse once tool activity starts before final processe
   ]
   const messageSegments = buildMessageRenderSegments(buildToolRenderSegments(blocks))
 
-  assert.equal(shouldAutoCollapseThinkingSegment(messageSegments, 0, true), true)
-  assert.equal(shouldAutoCollapseThinkingSegment(messageSegments, 0, false), true)
+  assert.equal(shouldAutoCollapseThinkingSegment(messageSegments, 0, true), false)
+  assert.equal(shouldAutoCollapseThinkingSegment(messageSegments, 0, false), false)
 })
 
 test('tool activity suffix detection still sees later thinking without collapsing', () => {
@@ -267,7 +267,7 @@ test('running multi-tool activity stays inline before final processed boundary',
   assert.equal(shouldCollapseActivityGroupSegment(messageSegments, 1, false), false)
 })
 
-test('completed multi-tool activity collapses before final processed boundary', () => {
+test('completed multi-tool activity stays inline before final processed boundary', () => {
   const blocks: ContentBlock[] = [
     {
       type: 'thinking',
@@ -279,8 +279,8 @@ test('completed multi-tool activity collapses before final processed boundary', 
   const messageSegments = buildMessageRenderSegments(buildToolRenderSegments(blocks))
 
   assert.equal(messageSegments[1]?.kind, 'activity-group')
-  assert.equal(shouldCollapseActivityGroupSegment(messageSegments, 1, true), true)
-  assert.equal(shouldCollapseActivityGroupSegment(messageSegments, 1, false), true)
+  assert.equal(shouldCollapseActivityGroupSegment(messageSegments, 1, true), false)
+  assert.equal(shouldCollapseActivityGroupSegment(messageSegments, 1, false), false)
 })
 
 test('single current running tool activity stays inline while streaming', () => {

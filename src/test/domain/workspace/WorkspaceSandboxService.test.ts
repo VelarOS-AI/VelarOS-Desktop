@@ -106,3 +106,23 @@ test('WorkspaceSandboxService creates a worktree from the dirty source snapshot 
     assert.equal(existsSync(sandbox.root), false)
   })
 })
+
+test('WorkspaceSandboxService records source branch for an unborn git repository', async () => {
+  await withRepo(async (root) => {
+    await writeFile(join(root, 'package.json'), '{"name":"unborn"}\n')
+    const sourceBranch = (await runGit(root, ['symbolic-ref', '--short', 'HEAD'])).trim()
+
+    const service = new WorkspaceSandboxService()
+    const sandbox = await service.createSandbox({
+      sourceRoot: root,
+      sessionId: 'session-unborn',
+      ownerExecutionId: 'execution-unborn',
+      ownerAgentId: 'agent-unborn',
+    })
+
+    assert.equal(sandbox.sourceBranch, sourceBranch)
+    assert.equal(sandbox.baseFingerprint.sourceHead, null)
+
+    await service.cleanupSandbox(sandbox)
+  })
+})

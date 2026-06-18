@@ -79,12 +79,14 @@ export interface WorkspaceToolWorkspaceApi {
   getRootPath: () => string
   runInDirectory: <T>(path: string, action: () => Promise<T>) => Promise<T>
   kernel: () => Promise<WorkspaceKernel>
+  kernelForRoot: (rootPath: string) => Promise<WorkspaceKernel>
   prepareMutationWorkspace: (
     input: WorkspaceMutationAuthorizationInput
   ) => Promise<WorkspaceAuthorizationDecision>
   listFiles: (options?: WorkspaceListOptions) => Promise<WorkspaceFileEntry[]>
   findFiles: (options: WorkspaceFindFilesOptions) => Promise<WorkspaceFileEntry[]>
   getProjectInfo: () => Promise<WorkspaceProjectInfo>
+  getProjectInfoForRoot: (rootPath: string) => Promise<WorkspaceProjectInfo>
   runVerificationPlan: (
     options?: WorkspaceRunVerificationOptions,
     abortSignal?: AbortSignal

@@ -5,7 +5,11 @@ import {
 } from '../../ToolDescription'
 
 import { runWithDirectory } from './Helpers'
-import { buildJsTsProjectProfile } from './ProjectInspect'
+import {
+  buildJsTsProjectProfile,
+  buildJsTsProjectProfileForRoot,
+  resolveSandboxSourceProjectRoot,
+} from './ProjectInspect'
 import { defineWorkspaceVelaTool } from './workspaceToolMiddleware'
 
 /** 获取当前项目类型、脚本和包管理器等基础信息。 */
@@ -34,6 +38,18 @@ const getProjectInfo = defineWorkspaceVelaTool<{ cwd?: string }>({
   isConcurrencySafe: () => true,
   execute: async ({ cwd }, ctx) => {
     ctx.abortSignal.throwIfAborted()
+    const sourceProjectRoot = resolveSandboxSourceProjectRoot(ctx, cwd)
+    if (sourceProjectRoot) {
+      const info = await ctx.workspace.getProjectInfoForRoot(sourceProjectRoot)
+      return {
+        ...info,
+        rootPath: sourceProjectRoot,
+        executionRoot: ctx.workspace.getRootPath(),
+        sourceRoot: ctx.workspaceSandbox?.current.sourceRoot,
+        jsTs: await buildJsTsProjectProfileForRoot(ctx, sourceProjectRoot, info.packageManager),
+      }
+    }
+
     // 项目信息按 cwd 视角检测，可用于 monorepo 子项目。
     return runWithDirectory(ctx, cwd, async () => {
       const info = await ctx.workspace.getProjectInfo()

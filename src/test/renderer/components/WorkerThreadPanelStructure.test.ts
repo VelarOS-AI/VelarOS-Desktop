@@ -52,7 +52,10 @@ test('worker thread panel uses disclosure cards and renders completed detail inl
   assert.match(source, /getWorkerThreadSummaryText/u)
   assert.match(source, /function renderWorkerThreadStatusIcon/u)
   assert.match(source, /const isWaitingForUser =/u)
-  assert.match(source, /isWorkerThreadActive\(thread\) && !isWaitingForUser && 'workerThreadStatusIconRunning'/u)
+  assert.match(
+    source,
+    /isWorkerThreadActive\(thread\) && !isWaitingForUser && 'workerThreadStatusIconRunning'/u
+  )
   assert.match(source, /statusTone="neutral"/u)
   assert.match(source, /statusIcon=\{renderWorkerThreadStatusIcon\(thread, statusLabel\)\}/u)
   assert.match(source, /className=\{styles\.workerThreadTarget\}/u)
@@ -95,7 +98,11 @@ test('worker thread panel uses disclosure cards and renders completed detail inl
 
   assert.match(detailPanel, /loadWorkerThreadDetail/u)
   assert.match(detailPanel, /normalizeLoadedWorkerThread/u)
-  assert.match(detailPanel, /className=\{stageStyles\.workerThreadStageBody\}/u)
+  assert.match(detailPanel, /styles\/components\/chat\/ChatWindow\.module\.css/u)
+  assert.match(
+    detailPanel,
+    /className=\{`\$\{stageStyles\.workerThreadStageBody\} \$\{chatStyles\.workerThreadDetailBody\}`\}/u
+  )
   assert.match(detailPanel, /<WorkerThreadThreadBody/u)
   assert.match(detailPanel, /shouldScrollThreadBody/u)
   assert.doesNotMatch(detailPanel, /useWorkbenchEditorTabOverflow/u)
@@ -112,9 +119,20 @@ test('worker thread panel uses disclosure cards and renders completed detail inl
   assert.match(chrome, /selectedWorkerThreadId\?: LooseOptional<string>/u)
   assert.match(chrome, /workerThreads\?: ChatWorkerThread\[\]/u)
   assert.match(chrome, /const \[closedWorkerThreadIds,\s*setClosedWorkerThreadIds\] = useState/u)
+  assert.match(
+    chrome,
+    /const \[openedWorkspaceStageWorkerThreadIds,\s*setOpenedWorkspaceStageWorkerThreadIds\]\s*=\s*useState<\s*ReadonlySet<string>\s*>/u
+  )
   assert.match(chrome, /listWorkerThreadsForTranscriptStage\(messages, workerThreads\)/u)
   assert.match(chrome, /const stageWorkerThreads = useMemo/u)
   assert.match(chrome, /const visibleWorkerThreads = useMemo/u)
+  assert.match(
+    chrome,
+    /function openWorkspaceStageWorkerThread\(\s*threadId: string\s*\): void/u
+  )
+  assert.match(chrome, /const workspaceStageWorkerThreads = useMemo/u)
+  assert.match(chrome, /openedWorkspaceStageWorkerThreadIds\.has\(thread\.threadId\)/u)
+  assert.doesNotMatch(chrome, /selectedWorkerThread \? \[selectedWorkerThread\] : \[\]/u)
   assert.match(chrome, /stageWorkerThreads\.filter/u)
   assert.match(
     chrome,
@@ -147,9 +165,11 @@ test('worker thread panel uses disclosure cards and renders completed detail inl
   assert.match(chrome, /setIsWorkspaceStageOpen\(true\)/u)
   assert.match(chrome, /usePointerResize/u)
   assert.match(chrome, /selectedWorkerThreadAutoOpenRef/u)
+  assert.match(chrome, /openWorkspaceStageWorkerThread\(selectedWorkerThreadId\)/u)
   assert.match(chrome, /className=\{styles\.workspaceStageResizeHandle\}/u)
   assert.match(chrome, /<LazyWorkerThreadEditorPanel/u)
   assert.match(chrome, /thread=\{thread\}/u)
+  assert.match(chrome, /visibleWorkerThreads: workspaceStageWorkerThreads/u)
   assert.match(chrome, /onSelectedWorkerThreadIdChange\?\.\(thread\.threadId\)/u)
   assert.match(chrome, /auxiliaryTabs=\{workspaceStageAuxiliaryTabs\}/u)
   assert.doesNotMatch(chrome, /<LazyChatWorkerThreadStage/u)
@@ -255,7 +275,10 @@ test('worker thread panel uses disclosure cards and renders completed detail inl
     styles,
     /\.workerThreadStatusIconRunning\s*\{[^}]*animation:\s*worker-thread-status-spin/su
   )
-  assert.match(styles, /\.workerThreadStatusIconCompleted\s*\{[^}]*color:\s*var\(--status-green\)/su)
+  assert.match(
+    styles,
+    /\.workerThreadStatusIconCompleted\s*\{[^}]*color:\s*var\(--status-green\)/su
+  )
   assert.match(styles, /\.workerThreadStatusIconFailed\s*\{[^}]*color:\s*var\(--status-red\)/su)
   assert.match(styles, /\.workerThreadStatusIconWaiting\s*\{[^}]*color:\s*var\(--status-amber\)/su)
   assert.match(styles, /@keyframes worker-thread-status-spin/u)

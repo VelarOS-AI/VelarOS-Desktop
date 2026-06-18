@@ -4,10 +4,8 @@ import type { ChatMessage, ChatProviderId } from '@velaros/core/types'
 
 import type { GoalCompletionActivitySummary } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import type { ChatMessageRunMarker, ChatRuntimeState, ChatTurnContextSnapshot } from '@hooks/chat'
-import {
-  buildConversationRecalledMemoryMap,
-  findLatestAssistantConversationMessage,
-} from '@utils/chat/chatConversationScroll.utils'
+import { buildConversationRecalledMemoryMap } from '@utils/chat/chatConversationScroll.utils'
+import { buildChatTranscriptDerivedIndexes } from '@utils/chat/chatTranscriptDerivedIndexes.utils'
 import { estimateSessionCost } from '@utils/chat/messageCostEstimate.utils'
 
 type RuntimeUsageTelemetryEntry = ChatRuntimeState['usageTelemetry'][number]
@@ -136,19 +134,27 @@ export function useChatConversationTranscriptModel({
 
     return nextMessageRunMarkerMap
   }, [messageRunMarkers])
-  const latestCompletedAssistantMessageId = useMemo(() => {
-    for (let index = messages.length - 1; index >= 0; index -= 1) {
-      const message = messages[index]
-      if (message.role !== 'assistant') {
-        continue
-      }
-      if (messageRunMarkerMap.get(message.id)?.status === 'completed') return message.id
-    }
-    return null
-  }, [messageRunMarkerMap, messages])
+  const {
+    latestAssistantMessage,
+    latestCompletedAssistantMessage,
+    latestCompletedAssistantMessageId,
+    planUpdateIndexByToolCallId,
+    latestPlanUpdateToolCallId,
+    assistantQuestionMap,
+    guidedInputMessageIds,
+    activeAwaitingInputMessageId,
+  } = useMemo(
+    () =>
+      buildChatTranscriptDerivedIndexes({
+        messages,
+        messageRunMarkerMap,
+        shouldRenderAwaitingInputCard,
+        awaitingInputQuestion: runtime.awaitingInputQuestion,
+      }),
+    [messageRunMarkerMap, messages, runtime.awaitingInputQuestion, shouldRenderAwaitingInputCard]
+  )
   const runtimeCostContextMap = useMemo(() => {
     const nextMap = new Map<string, ChatTurnContextSnapshot[]>()
-    const latestAssistantMessage = findLatestAssistantConversationMessage(messages)
 
     if (!latestAssistantMessage || turnContexts.isEmpty) return nextMap
 
@@ -168,7 +174,13 @@ export function useChatConversationTranscriptModel({
     }
 
     return nextMap
-  }, [messageRunMarkerMap, messages, runtime.activeTurn, runtime.completedTurns, turnContexts])
+  }, [
+    latestAssistantMessage,
+    messageRunMarkerMap,
+    runtime.activeTurn,
+    runtime.completedTurns,
+    turnContexts,
+  ])
   const recalledMemoryMap = useMemo(
     () =>
       buildConversationRecalledMemoryMap({
@@ -178,43 +190,6 @@ export function useChatConversationTranscriptModel({
       }),
     [messageRunMarkers, messages, turnContexts]
   )
-  const { planUpdateIndexByToolCallId, latestPlanUpdateToolCallId } = useMemo(() => {
-    const nextMap = new Map<string, number>()
-    let planUpdateIndex = 0
-    let latestToolCallId: Nullable<string> = null
-
-    messages.forEach((message) => {
-      message.blocks.forEach((block) => {
-        if (block.type !== 'tool-call' || block.toolName !== 'update_plan') return
-
-        nextMap.set(block.toolCallId, planUpdateIndex)
-        latestToolCallId = block.toolCallId
-        planUpdateIndex += 1
-      })
-    })
-
-    return {
-      planUpdateIndexByToolCallId: nextMap,
-      latestPlanUpdateToolCallId: latestToolCallId,
-    }
-  }, [messages])
-  const assistantQuestionMap = useMemo(() => {
-    const nextMap = new Map<string, ChatMessage>()
-    let latestUserMessage: Nullable<ChatMessage> = null
-
-    messages.forEach((message) => {
-      if (message.role === 'user') {
-        latestUserMessage = message
-        return
-      }
-
-      if (message.role === 'assistant' && latestUserMessage) {
-        nextMap.set(message.id, latestUserMessage)
-      }
-    })
-
-    return nextMap
-  }, [messages])
   const goalCompletionSummaryByMessageId = useMemo(() => {
     const nextMap = new Map<string, GoalCompletionActivitySummary>()
     if (!latestCompletedAssistantMessageId) return nextMap
@@ -232,9 +207,7 @@ export function useChatConversationTranscriptModel({
       runtime.lastRunStartedAt,
       finishedAt
     )
-    const assistantMessage = messages.find(
-      (message) => message.id === latestCompletedAssistantMessageId
-    )
+    const assistantMessage = latestCompletedAssistantMessage
     const questionMessage = assistantQuestionMap.get(latestCompletedAssistantMessageId)
     const costEstimate = billingModel
       ? estimateSessionCost({
@@ -261,55 +234,14 @@ export function useChatConversationTranscriptModel({
   }, [
     assistantQuestionMap,
     billingModel,
+    latestCompletedAssistantMessage,
     latestCompletedAssistantMessageId,
     messageRunMarkerMap,
-    messages,
     runtime.lastRunFinishedAt,
     runtime.lastRunStartedAt,
     runtime.usageTelemetry,
     runtimeCostContextMap,
   ])
-  const guidedInputMessageIds = useMemo(() => {
-    const nextIds = new Set<string>()
-    let previousMessage: Nullable<ChatMessage> = null
-
-    messages.forEach((message) => {
-      if (message.role === 'user' && previousMessage?.role === 'assistant') {
-        const previousMarker = messageRunMarkerMap.get(previousMessage.id)
-
-        if (previousMarker?.status === 'awaiting-input') {
-          nextIds.add(message.id)
-        }
-      }
-
-      previousMessage = message
-    })
-
-    return nextIds
-  }, [messageRunMarkerMap, messages])
-  const activeAwaitingInputMessageId = useMemo(() => {
-    if (!shouldRenderAwaitingInputCard) return null
-
-    const expectedQuestion = toNullable(runtime.awaitingInputQuestion?.trim())
-
-    for (let index = messages.length - 1; index >= 0; index -= 1) {
-      const message = messages[index]
-
-      if (message.role !== 'assistant') {
-        continue
-      }
-
-      const marker = messageRunMarkerMap.get(message.id)
-
-      if (marker?.status !== 'awaiting-input') {
-        continue
-      }
-
-      if (!expectedQuestion || marker.detail?.trim() === expectedQuestion) return message.id
-    }
-
-    return null
-  }, [messageRunMarkerMap, messages, runtime.awaitingInputQuestion, shouldRenderAwaitingInputCard])
   const visibleMessages = useMemo(() => {
     const baseMessages = activeAwaitingInputMessageId
       ? messages.filter((message) => message.id !== activeAwaitingInputMessageId)

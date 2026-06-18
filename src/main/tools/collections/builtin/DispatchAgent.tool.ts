@@ -1,4 +1,3 @@
-
 import { AppError } from '@velaros/core/error'
 
 import { defineVelaTool } from '../../ToolTypes'
@@ -27,7 +26,7 @@ const dispatchAgent = defineVelaTool<DispatchAgentInput>({
     'thread_id 续跑已有 worker；mode=async 后台运行；interrupt 配合 thread_id 中断运行中 worker。',
     'agent_name 必须是英文代号名，不要带数字，例如 Atlas、Forge、Scout、Beacon。',
     'tool_scope 可用 type_default、inherit 或 custom；custom 时填写 tool_categories。',
-    'prompt 必须自洽；description 用于 UI 展示。',
+    'prompt 必须自洽：写清目标、已知事实、范围边界、成功标准和输出长度；不要把理解外包给子 Agent，主 Agent 负责综合与收口。description 用于 UI 展示。',
   ],
   examples: [
     {

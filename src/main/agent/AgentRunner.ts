@@ -330,7 +330,10 @@ class AgentRunner {
           sessionId,
         })
         workspaceSandboxWasPreservedAtStart = workspaceSandbox
-          ? this.isPreservedWorkspaceSandbox(workspaceSandbox)
+          ? this.isPreservedWorkspaceSandbox(workspaceSandbox, {
+              sessionId,
+              lineage: loopConfig.sessionLineage,
+            })
           : false
         const hostSandboxApi = this.createHostSandboxApi(hostSandbox)
         const workspaceSandboxApi = workspaceSandbox
@@ -495,10 +498,16 @@ class AgentRunner {
           preserveWorkspaceSandboxReason ??= 'reused_preserved_sandbox_not_written_back'
         }
         if (workspaceSandbox && !preserveWorkspaceSandbox) {
-          this.forgetPreservedWorkspaceSandbox(workspaceSandbox)
+          this.forgetPreservedWorkspaceSandbox(workspaceSandbox, {
+            sessionId,
+            lineage: loopConfig.sessionLineage,
+          })
           await this.workspaceSandboxService.cleanupSandbox(workspaceSandbox)
         } else if (workspaceSandbox) {
-          this.rememberPreservedWorkspaceSandbox(workspaceSandbox)
+          this.rememberPreservedWorkspaceSandbox(workspaceSandbox, {
+            sessionId,
+            lineage: loopConfig.sessionLineage,
+          })
           this.log.warn('workspace sandbox preserved', {
             sessionId,
             sandboxId: workspaceSandbox.id,
@@ -558,7 +567,11 @@ class AgentRunner {
 
     const sourceRoot = this.workspaceRootService.getExecutionRootPath(args.sessionId)
     const preserved = this.preservedWorkspaceSandboxes.get(
-      this.createWorkspaceSandboxRegistryKey(args.sessionId, sourceRoot)
+      this.createWorkspaceSandboxRegistryKey({
+        sessionId: args.sessionId,
+        sourceRoot,
+        lineage: args.config.sessionLineage,
+      })
     )
     if (preserved) return preserved
 
@@ -579,26 +592,66 @@ class AgentRunner {
     return isTrue(args.config.workspaceSandboxEnabled)
   }
 
-  private createWorkspaceSandboxRegistryKey(sessionId: string, sourceRoot: string): string {
-    return `${sessionId}\u0000${sourceRoot}`
+  private createWorkspaceSandboxRegistryKey(args: {
+    sessionId: string
+    sourceRoot: string
+    lineage?: AgentRunnerConfig['sessionLineage']
+  }): string {
+    const branchId = normalizeSessionLineageId(args.lineage?.activeBranchId)
+    const checkpointId = normalizeSessionLineageId(args.lineage?.activeCheckpointId) || 'head'
+    if (branchId) {
+      return `lineage:${branchId}:${checkpointId}\u0000${args.sourceRoot}`
+    }
+
+    return `session:${args.sessionId}\u0000${args.sourceRoot}`
   }
 
-  private rememberPreservedWorkspaceSandbox(sandbox: WorkspaceSandbox): void {
+  private rememberPreservedWorkspaceSandbox(
+    sandbox: WorkspaceSandbox,
+    scope: {
+      sessionId: string
+      lineage?: AgentRunnerConfig['sessionLineage']
+    }
+  ): void {
     this.preservedWorkspaceSandboxes.set(
-      this.createWorkspaceSandboxRegistryKey(sandbox.sessionId, sandbox.sourceRoot),
+      this.createWorkspaceSandboxRegistryKey({
+        sessionId: scope.sessionId,
+        sourceRoot: sandbox.sourceRoot,
+        lineage: scope.lineage,
+      }),
       sandbox
     )
   }
 
-  private forgetPreservedWorkspaceSandbox(sandbox: WorkspaceSandbox): void {
-    const key = this.createWorkspaceSandboxRegistryKey(sandbox.sessionId, sandbox.sourceRoot)
+  private forgetPreservedWorkspaceSandbox(
+    sandbox: WorkspaceSandbox,
+    scope: {
+      sessionId: string
+      lineage?: AgentRunnerConfig['sessionLineage']
+    }
+  ): void {
+    const key = this.createWorkspaceSandboxRegistryKey({
+      sessionId: scope.sessionId,
+      sourceRoot: sandbox.sourceRoot,
+      lineage: scope.lineage,
+    })
     if (this.preservedWorkspaceSandboxes.get(key)?.id === sandbox.id) {
       this.preservedWorkspaceSandboxes.delete(key)
     }
   }
 
-  private isPreservedWorkspaceSandbox(sandbox: WorkspaceSandbox): boolean {
-    const key = this.createWorkspaceSandboxRegistryKey(sandbox.sessionId, sandbox.sourceRoot)
+  private isPreservedWorkspaceSandbox(
+    sandbox: WorkspaceSandbox,
+    scope: {
+      sessionId: string
+      lineage?: AgentRunnerConfig['sessionLineage']
+    }
+  ): boolean {
+    const key = this.createWorkspaceSandboxRegistryKey({
+      sessionId: scope.sessionId,
+      sourceRoot: sandbox.sourceRoot,
+      lineage: scope.lineage,
+    })
     return this.preservedWorkspaceSandboxes.get(key)?.id === sandbox.id
   }
 

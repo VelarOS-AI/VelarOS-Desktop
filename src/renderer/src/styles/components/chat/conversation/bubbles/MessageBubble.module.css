@@ -394,6 +394,7 @@
   overflow: hidden;
   opacity: 0;
   transform: translateY(-4px);
+  visibility: hidden;
   transition:
     grid-template-rows 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
     opacity 160ms ease,
@@ -405,6 +406,7 @@
   grid-template-rows: 1fr;
   opacity: 1;
   transform: translateY(0);
+  visibility: visible;
   pointer-events: auto;
 }
 

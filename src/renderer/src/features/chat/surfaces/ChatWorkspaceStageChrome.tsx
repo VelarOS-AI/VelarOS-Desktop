@@ -24,21 +24,21 @@ import type { ChatMessage, RecalledMemoryTrace, WorkspaceRootEntry } from '@vela
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
-import { listWorkerThreadsForTranscriptStage } from '@components/chat/conversation/worker-threads/workerThreadTimeline.pure'
 import {
   getWorkerThreadStatusLabel,
   resolveWorkerThreadSummaryTone,
 } from '@components/chat/conversation/worker-threads/workerThreadPresentation.pure'
+import { listWorkerThreadsForTranscriptStage } from '@components/chat/conversation/worker-threads/workerThreadTimeline.pure'
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import type { ChatWorkerThread } from '@hooks/chat'
 import { usePointerResize } from '@hooks/ui/usePointerResize'
+import { formatRecalledMemoryCardTitle } from '@utils/chat/memoryRecallPresentation.utils'
+import { formatWorkerThreadDisplayName } from '@utils/chat/workerThreadDisplay.utils'
 import type { ChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
 import { EmptyChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
 import { resolveChatWorkspaceStageSessionChanges } from '@/features/chat/surfaces/chatWorkspaceStageSessionChanges'
 import type { WorkbenchEditorPanelAuxiliaryTab } from '@/features/workbench/components/editor/EditorPanel'
 import { useI18n } from '@/i18n'
-import { formatRecalledMemoryCardTitle } from '@utils/chat/memoryRecallPresentation.utils'
-import { formatWorkerThreadDisplayName } from '@utils/chat/workerThreadDisplay.utils'
 
 import styles from '@/styles/features/chat/ChatWorkspaceStageChrome.module.css'
 
@@ -92,12 +92,13 @@ interface ChatWorkspaceStageAuxiliaryTabsInput {
   onSelectedWorkerThreadIdChange?: (threadId: Nullable<string>) => void
   activeAuxiliaryTabId: Nullable<string>
   onActiveAuxiliaryTabIdChange: (tabId: Nullable<string>) => void
-  selectedRecalledMemory: Nullable<RecalledMemoryTrace>
+  openedRecalledMemories: RecalledMemoryTrace[]
   sessionId: string
   stageFileActions: ChatWorkspaceStageFileActions
   t: ReturnType<typeof useI18n>['t']
   visibleWorkerThreads: ChatWorkerThread[]
   workspaceRoots?: WorkspaceRootEntry[]
+  onCloseRecalledMemory: (memory: RecalledMemoryTrace) => void
   onCloseWorkerThread: (threadId: string) => void
 }
 
@@ -125,6 +126,7 @@ function getRecalledMemorySourceRoleLabel(
 
 function buildChatWorkspaceStageAuxiliaryTabs({
   activeWorkspaceRoot,
+  onCloseRecalledMemory,
   onCloseWorkerThread,
   onOpenBrowserLink,
   onOpenFileChange,
@@ -133,7 +135,7 @@ function buildChatWorkspaceStageAuxiliaryTabs({
   onActiveAuxiliaryTabIdChange,
   onSelectedRecalledMemoryChange,
   onSelectedWorkerThreadIdChange,
-  selectedRecalledMemory,
+  openedRecalledMemories,
   sessionId,
   stageFileActions,
   t,
@@ -179,18 +181,12 @@ function buildChatWorkspaceStageAuxiliaryTabs({
     }
   })
 
-  if (!selectedRecalledMemory) return workerThreadTabs
+  const memoryTabs = openedRecalledMemories.map((memory) => {
+    const sourceRoleLabel = getRecalledMemorySourceRoleLabel(memory.sourceRole, t)
+    const memoryTitle = formatRecalledMemoryCardTitle(memory.title, sourceRoleLabel)
+    const memoryTabId = buildMemoryRecallTabId(memory)
 
-  const sourceRoleLabel = getRecalledMemorySourceRoleLabel(selectedRecalledMemory.sourceRole, t)
-  const memoryTitle = formatRecalledMemoryCardTitle(
-    selectedRecalledMemory.title,
-    sourceRoleLabel
-  )
-  const memoryTabId = buildMemoryRecallTabId(selectedRecalledMemory)
-
-  return [
-    ...workerThreadTabs,
-    {
+    return {
       id: memoryTabId,
       title: memoryTitle,
       label: memoryTitle,
@@ -199,18 +195,18 @@ function buildChatWorkspaceStageAuxiliaryTabs({
       kind: 'memory',
       onSelect: () => {
         onActiveAuxiliaryTabIdChange(memoryTabId)
+        onSelectedRecalledMemoryChange?.(memory)
       },
-      onClose: () => {
-        onActiveAuxiliaryTabIdChange(null)
-        onSelectedRecalledMemoryChange?.(null)
-      },
+      onClose: () => onCloseRecalledMemory(memory),
       content: (
         <Suspense fallback={<div className={styles.stageLoading} aria-busy="true" />}>
-          <LazyChatMemoryRecallDetailPanel memory={selectedRecalledMemory} />
+          <LazyChatMemoryRecallDetailPanel memory={memory} />
         </Suspense>
       ),
-    },
-  ]
+    }
+  })
+
+  return [...workerThreadTabs, ...memoryTabs]
 }
 
 function clampWorkspaceStageChatRailWidth(
@@ -319,6 +315,12 @@ export function ChatWorkspaceStageChrome({
   const [closedWorkerThreadIds, setClosedWorkerThreadIds] = useState<ReadonlySet<string>>(
     () => new Set()
   )
+  const [openedWorkspaceStageWorkerThreadIds, setOpenedWorkspaceStageWorkerThreadIds] = useState<
+    ReadonlySet<string>
+  >(() => new Set())
+  const [openedWorkspaceStageMemories, setOpenedWorkspaceStageMemories] = useState<
+    RecalledMemoryTrace[]
+  >([])
   const [pendingFileChangeEntry, setPendingFileChangeEntry] =
     useState<Nullable<FileChangeSummaryListEntry>>(null)
   const [pendingReviewFileChangeEntries, setPendingReviewFileChangeEntries] =
@@ -346,12 +348,99 @@ export function ChatWorkspaceStageChrome({
   const selectedWorkerThread = selectedWorkerThreadId
     ? toNullable(stageWorkerThreads.find((thread) => thread.threadId === selectedWorkerThreadId))
     : null
+  const workspaceStageWorkerThreads = useMemo(
+    () =>
+      stageWorkerThreads.filter((thread) =>
+        openedWorkspaceStageWorkerThreadIds.has(thread.threadId)
+      ),
+    [openedWorkspaceStageWorkerThreadIds, stageWorkerThreads]
+  )
+  const workspaceStageAuxiliaryTabIds = useMemo(
+    () => [
+      ...workspaceStageWorkerThreads.map((thread) => buildWorkerThreadTabId(thread.threadId)),
+      ...openedWorkspaceStageMemories.map((memory) => buildMemoryRecallTabId(memory)),
+    ],
+    [openedWorkspaceStageMemories, workspaceStageWorkerThreads]
+  )
+  const resolveNextWorkspaceStageAuxiliaryTabId = useCallback(
+    (closedTabId: string): Nullable<string> => {
+      const closedIndex = workspaceStageAuxiliaryTabIds.indexOf(closedTabId)
+      const remainingTabIds = workspaceStageAuxiliaryTabIds.filter((tabId) => tabId !== closedTabId)
+
+      if (remainingTabIds.isEmpty) return null
+      if (closedIndex < 0) return toNullable(remainingTabIds[0])
+
+      return toNullable(remainingTabIds[Math.min(closedIndex, remainingTabIds.length - 1)])
+    },
+    [workspaceStageAuxiliaryTabIds]
+  )
+  const openWorkspaceStageWorkerThread = useCallback(function openWorkspaceStageWorkerThread(
+    threadId: string
+  ): void {
+    setOpenedWorkspaceStageWorkerThreadIds((current) => {
+      if (current.has(threadId)) return current
+
+      const next = new Set(current)
+      next.add(threadId)
+      return next
+    })
+    setClosedWorkerThreadIds((current) => {
+      if (!current.has(threadId)) return current
+
+      const next = new Set(current)
+      next.delete(threadId)
+      return next
+    })
+  }, [])
+  const openWorkspaceStageMemory = useCallback(function openWorkspaceStageMemory(
+    memory: RecalledMemoryTrace
+  ): void {
+    const memoryTabId = buildMemoryRecallTabId(memory)
+
+    setOpenedWorkspaceStageMemories((current) => {
+      const existingIndex = current.findIndex(
+        (item) => buildMemoryRecallTabId(item) === memoryTabId
+      )
+      if (existingIndex < 0) return [...current, memory]
+      if (current[existingIndex] === memory) return current
+
+      const next = [...current]
+      next[existingIndex] = memory
+      return next
+    })
+  }, [])
   const deactivateWorkspaceStageAuxiliaryTab = useCallback((): void => {
     setActiveWorkspaceStageAuxiliaryTabId(null)
   }, [])
+  const handleRecalledMemoryClose = useCallback(
+    (memory: RecalledMemoryTrace): void => {
+      const closedTabId = buildMemoryRecallTabId(memory)
+      const nextActiveTabId = resolveNextWorkspaceStageAuxiliaryTabId(closedTabId)
+
+      setOpenedWorkspaceStageMemories((current) =>
+        current.filter((item) => buildMemoryRecallTabId(item) !== closedTabId)
+      )
+      setActiveWorkspaceStageAuxiliaryTabId((current) =>
+        current === closedTabId ? nextActiveTabId : current
+      )
+
+      if (
+        selectedRecalledMemory &&
+        buildMemoryRecallTabId(selectedRecalledMemory) === closedTabId
+      ) {
+        onSelectedRecalledMemoryChange?.(null)
+      }
+    },
+    [
+      onSelectedRecalledMemoryChange,
+      resolveNextWorkspaceStageAuxiliaryTabId,
+      selectedRecalledMemory,
+    ]
+  )
   const handleWorkerThreadClose = useCallback(
     (threadId: string): void => {
       const closedTabId = buildWorkerThreadTabId(threadId)
+      const nextActiveTabId = resolveNextWorkspaceStageAuxiliaryTabId(closedTabId)
       setClosedWorkerThreadIds((current) => {
         if (current.has(threadId)) return current
 
@@ -359,34 +448,35 @@ export function ChatWorkspaceStageChrome({
         next.add(threadId)
         return next
       })
+      setOpenedWorkspaceStageWorkerThreadIds((current) => {
+        if (!current.has(threadId)) return current
 
-      if (threadId !== selectedWorkerThreadId) return
-
-      const currentIndex = visibleWorkerThreads.findIndex((thread) => thread.threadId === threadId)
-      const candidateThreads =
-        currentIndex >= 0
-          ? [
-              ...visibleWorkerThreads.slice(currentIndex + 1),
-              ...visibleWorkerThreads.slice(0, currentIndex),
-            ]
-          : visibleWorkerThreads
-      const nextThread = toNullable(candidateThreads.find((thread) => thread.threadId !== threadId))
-      const nextThreadId = toNullable(nextThread?.threadId)
+        const next = new Set(current)
+        next.delete(threadId)
+        return next
+      })
       setActiveWorkspaceStageAuxiliaryTabId((current) =>
-        current === closedTabId
-          ? nextThreadId
-            ? buildWorkerThreadTabId(nextThreadId)
-            : null
-          : current
+        current === closedTabId ? nextActiveTabId : current
       )
-      onSelectedWorkerThreadIdChange?.(nextThreadId)
+
+      if (threadId === selectedWorkerThreadId) {
+        const nextWorkerThreadId = nextActiveTabId?.startsWith('worker-thread:')
+          ? nextActiveTabId.slice('worker-thread:'.length)
+          : null
+        onSelectedWorkerThreadIdChange?.(nextWorkerThreadId)
+      }
     },
-    [onSelectedWorkerThreadIdChange, selectedWorkerThreadId, visibleWorkerThreads]
+    [
+      onSelectedWorkerThreadIdChange,
+      resolveNextWorkspaceStageAuxiliaryTabId,
+      selectedWorkerThreadId,
+    ]
   )
   const workspaceStageAuxiliaryTabs = useMemo(
     () =>
       buildChatWorkspaceStageAuxiliaryTabs({
         activeWorkspaceRoot: workspaceRootPath,
+        onCloseRecalledMemory: handleRecalledMemoryClose,
         onCloseWorkerThread: handleWorkerThreadClose,
         onOpenBrowserLink,
         onOpenFileChange,
@@ -395,26 +485,27 @@ export function ChatWorkspaceStageChrome({
         onActiveAuxiliaryTabIdChange: setActiveWorkspaceStageAuxiliaryTabId,
         onSelectedRecalledMemoryChange,
         onSelectedWorkerThreadIdChange,
-        selectedRecalledMemory,
+        openedRecalledMemories: openedWorkspaceStageMemories,
         sessionId,
         stageFileActions,
         t,
-        visibleWorkerThreads,
+        visibleWorkerThreads: workspaceStageWorkerThreads,
         workspaceRoots,
       }),
     [
       activeWorkspaceStageAuxiliaryTabId,
+      handleRecalledMemoryClose,
       handleWorkerThreadClose,
       onOpenBrowserLink,
       onOpenFileChange,
       onReviewFileChanges,
       onSelectedRecalledMemoryChange,
       onSelectedWorkerThreadIdChange,
-      selectedRecalledMemory,
+      openedWorkspaceStageMemories,
       sessionId,
       stageFileActions,
       t,
-      visibleWorkerThreads,
+      workspaceStageWorkerThreads,
       workspaceRootPath,
       workspaceRoots,
     ]
@@ -478,10 +569,18 @@ export function ChatWorkspaceStageChrome({
   useEffect(() => {
     if (!selectedRecalledMemory) return
 
+    openWorkspaceStageMemory(selectedRecalledMemory)
     setActiveWorkspaceStageAuxiliaryTabId(buildMemoryRecallTabId(selectedRecalledMemory))
     setIsWorkspaceStageOpen(true)
     setIsWorkspaceStageExpanded(false)
-  }, [selectedRecalledMemory])
+  }, [openWorkspaceStageMemory, selectedRecalledMemory])
+
+  useEffect(() => {
+    if (!activeWorkspaceStageAuxiliaryTabId) return
+    if (workspaceStageAuxiliaryTabIds.includes(activeWorkspaceStageAuxiliaryTabId)) return
+
+    setActiveWorkspaceStageAuxiliaryTabId(null)
+  }, [activeWorkspaceStageAuxiliaryTabId, workspaceStageAuxiliaryTabIds])
 
   useEffect(() => {
     if (!isWorkspaceStageOpen) return
@@ -519,19 +618,14 @@ export function ChatWorkspaceStageChrome({
 
     if (selectedWorkerThreadAutoOpenRef.current === selectedWorkerThreadId) return
 
-    setClosedWorkerThreadIds((current) => {
-      if (!current.has(selectedWorkerThreadId)) return current
-
-      const next = new Set(current)
-      next.delete(selectedWorkerThreadId)
-      return next
-    })
+    openWorkspaceStageWorkerThread(selectedWorkerThreadId)
     setIsWorkspaceStageOpen(true)
     setIsWorkspaceStageExpanded(false)
     setActiveWorkspaceStageAuxiliaryTabId(buildWorkerThreadTabId(selectedWorkerThreadId))
     selectedWorkerThreadAutoOpenRef.current = selectedWorkerThreadId
   }, [
     onSelectedWorkerThreadIdChange,
+    openWorkspaceStageWorkerThread,
     selectedWorkerThread,
     selectedWorkerThreadId,
     visibleWorkerThreads,

@@ -4,6 +4,32 @@ import type { ChatWorkerThread } from '@hooks/chat'
 
 type ToolCallBlock = Extract<ChatMessage['blocks'][number], { type: 'tool-call' }>
 
+interface WorkerThreadTimestampAnchor {
+  timestamp: number
+  order: number
+}
+
+interface WorkerThreadMessageAnchor extends WorkerThreadTimestampAnchor {
+  messageId: string
+}
+
+interface WorkerThreadDispatchAnchor extends WorkerThreadTimestampAnchor {
+  toolCallId: string
+  threadIds: ReadonlySet<string>
+}
+
+interface PendingDispatchPlaceholder {
+  toolCallId: string
+  thread: ChatWorkerThread
+}
+
+interface WorkerThreadTranscriptAnchorIndex {
+  messageAnchors: WorkerThreadMessageAnchor[]
+  dispatchAnchors: WorkerThreadDispatchAnchor[]
+  dispatchAnchorsByThreadId: Map<string, WorkerThreadDispatchAnchor[]>
+  pendingDispatchPlaceholders: PendingDispatchPlaceholder[]
+}
+
 export interface WorkerThreadTranscriptPlacement {
   beforeTranscript: ChatWorkerThread[]
   afterMessageId: Map<string, ChatWorkerThread[]>
@@ -178,85 +204,161 @@ function getDispatchAgentThreadIds(block: ToolCallBlock): Set<string> {
   return threadIds
 }
 
-function findWorkerThreadAnchorToolCallId(
-  messages: readonly ChatMessage[],
-  thread: ChatWorkerThread
-): Nullable<string> {
-  let exactToolCallId: Nullable<string> = null
-  let exactTimestamp = Number.NEGATIVE_INFINITY
-  let futureExactToolCallId: Nullable<string> = null
-  let futureExactTimestamp = Number.POSITIVE_INFINITY
-  let fallbackToolCallId: Nullable<string> = null
-  let fallbackTimestamp = Number.NEGATIVE_INFINITY
-  let futureFallbackToolCallId: Nullable<string> = null
-  let futureFallbackTimestamp = Number.POSITIVE_INFINITY
+function sortTimestampAnchors<T extends WorkerThreadTimestampAnchor>(anchors: readonly T[]): T[] {
+  return [...anchors].sort((left, right) => {
+    const timestampDelta = left.timestamp - right.timestamp
 
-  messages.forEach((message) => {
+    return timestampDelta !== 0 ? timestampDelta : left.order - right.order
+  })
+}
+
+function findAnchorAtOrBefore<T extends WorkerThreadTimestampAnchor>(
+  anchors: readonly T[],
+  timestamp: number
+): Nullable<T> {
+  let low = 0
+  let high = anchors.length - 1
+  let anchor: Nullable<T> = null
+
+  while (low <= high) {
+    const middle = Math.floor((low + high) / 2)
+    const middleAnchor = anchors[middle]
+
+    if (!middleAnchor) break
+
+    if (middleAnchor.timestamp <= timestamp) {
+      anchor = middleAnchor
+      low = middle + 1
+    } else {
+      high = middle - 1
+    }
+  }
+
+  return anchor
+}
+
+function findAnchorAfter<T extends WorkerThreadTimestampAnchor>(
+  anchors: readonly T[],
+  timestamp: number
+): Nullable<T> {
+  let low = 0
+  let high = anchors.length - 1
+  let anchor: Nullable<T> = null
+
+  while (low <= high) {
+    const middle = Math.floor((low + high) / 2)
+    const middleAnchor = anchors[middle]
+
+    if (!middleAnchor) break
+
+    if (middleAnchor.timestamp > timestamp) {
+      anchor = middleAnchor
+      high = middle - 1
+    } else {
+      low = middle + 1
+    }
+  }
+
+  return anchor
+}
+
+function findNearestTranscriptAnchor<T extends WorkerThreadTimestampAnchor>(
+  anchors: readonly T[],
+  timestamp: number
+): Nullable<T> {
+  return findAnchorAtOrBefore(anchors, timestamp) ?? findAnchorAfter(anchors, timestamp)
+}
+
+function createWorkerThreadTranscriptAnchorIndex(
+  messages: readonly ChatMessage[]
+): WorkerThreadTranscriptAnchorIndex {
+  const messageAnchors: WorkerThreadMessageAnchor[] = []
+  const dispatchAnchors: WorkerThreadDispatchAnchor[] = []
+  const pendingDispatchPlaceholders: PendingDispatchPlaceholder[] = []
+  let dispatchOrder = 0
+
+  messages.forEach((message, messageOrder) => {
+    messageAnchors.push({
+      messageId: message.id,
+      timestamp: message.timestamp,
+      order: messageOrder,
+    })
+
     message.blocks.forEach((block) => {
       if (block.type !== 'tool-call' || block.toolName !== 'dispatch_agent') return
 
-      const anchorTimestamp = readFiniteTimestamp(block.startedAt) ?? message.timestamp
+      const timestamp = readFiniteTimestamp(block.startedAt) ?? message.timestamp
+      dispatchAnchors.push({
+        toolCallId: block.toolCallId,
+        timestamp,
+        order: dispatchOrder,
+        threadIds: getDispatchAgentThreadIds(block),
+      })
 
-      if (getDispatchAgentThreadIds(block).has(thread.threadId)) {
-        if (anchorTimestamp <= thread.startedAt && anchorTimestamp >= exactTimestamp) {
-          exactToolCallId = block.toolCallId
-          exactTimestamp = anchorTimestamp
-        } else if (anchorTimestamp > thread.startedAt && anchorTimestamp < futureExactTimestamp) {
-          futureExactToolCallId = block.toolCallId
-          futureExactTimestamp = anchorTimestamp
-        }
-        return
+      const pendingThread = createPendingWorkerThreadFromDispatchToolCall(message, block)
+      if (pendingThread) {
+        pendingDispatchPlaceholders.push({
+          toolCallId: block.toolCallId,
+          thread: pendingThread,
+        })
       }
 
-      if (anchorTimestamp > thread.startedAt) {
-        if (anchorTimestamp < futureFallbackTimestamp) {
-          futureFallbackToolCallId = block.toolCallId
-          futureFallbackTimestamp = anchorTimestamp
-        }
-        return
-      }
-      if (anchorTimestamp < fallbackTimestamp) return
-
-      fallbackToolCallId = block.toolCallId
-      fallbackTimestamp = anchorTimestamp
+      dispatchOrder += 1
     })
   })
 
-  return exactToolCallId ?? futureExactToolCallId ?? fallbackToolCallId ?? futureFallbackToolCallId
+  const sortedDispatchAnchors = sortTimestampAnchors(dispatchAnchors)
+  const dispatchAnchorsByThreadId = new Map<string, WorkerThreadDispatchAnchor[]>()
+
+  sortedDispatchAnchors.forEach((anchor) => {
+    anchor.threadIds.forEach((threadId) => {
+      const anchors = dispatchAnchorsByThreadId.get(threadId)
+
+      if (anchors) {
+        anchors.push(anchor)
+        return
+      }
+
+      dispatchAnchorsByThreadId.set(threadId, [anchor])
+    })
+  })
+
+  return {
+    messageAnchors: sortTimestampAnchors(messageAnchors),
+    dispatchAnchors: sortedDispatchAnchors,
+    dispatchAnchorsByThreadId,
+    pendingDispatchPlaceholders,
+  }
+}
+
+function findWorkerThreadAnchorToolCallId(
+  anchorIndex: WorkerThreadTranscriptAnchorIndex,
+  thread: ChatWorkerThread
+): Nullable<string> {
+  const exactAnchor = findNearestTranscriptAnchor(
+    anchorIndex.dispatchAnchorsByThreadId.get(thread.threadId) ?? [],
+    thread.startedAt
+  )
+  if (exactAnchor) return exactAnchor.toolCallId
+
+  return findNearestTranscriptAnchor(anchorIndex.dispatchAnchors, thread.startedAt)?.toolCallId ?? null
 }
 
 function findWorkerThreadAnchorMessageId(
-  messages: readonly ChatMessage[],
+  anchorIndex: WorkerThreadTranscriptAnchorIndex,
   thread: ChatWorkerThread
 ): Nullable<string> {
-  let anchorMessageId: Nullable<string> = null
-  let anchorTimestamp = Number.NEGATIVE_INFINITY
-
-  messages.forEach((message) => {
-    if (message.timestamp > thread.startedAt) return
-    if (message.timestamp < anchorTimestamp) return
-
-    anchorMessageId = message.id
-    anchorTimestamp = message.timestamp
-  })
-
-  return anchorMessageId
+  return findAnchorAtOrBefore(anchorIndex.messageAnchors, thread.startedAt)?.messageId ?? null
 }
 
 function appendPendingDispatchAgentPlaceholders(
-  messages: readonly ChatMessage[],
+  pendingDispatchPlaceholders: readonly PendingDispatchPlaceholder[],
   afterToolCallId: Map<string, ChatWorkerThread[]>
 ): void {
-  messages.forEach((message) => {
-    message.blocks.forEach((block) => {
-      if (block.type !== 'tool-call' || block.toolName !== 'dispatch_agent') return
-      if (afterToolCallId.has(block.toolCallId)) return
+  pendingDispatchPlaceholders.forEach(({ toolCallId, thread }) => {
+    if (afterToolCallId.has(toolCallId)) return
 
-      const pendingThread = createPendingWorkerThreadFromDispatchToolCall(message, block)
-      if (!pendingThread) return
-
-      afterToolCallId.set(block.toolCallId, [pendingThread])
-    })
+    afterToolCallId.set(toolCallId, [thread])
   })
 }
 
@@ -267,9 +369,10 @@ export function groupWorkerThreadsByTranscriptAnchor(
   const beforeTranscript: ChatWorkerThread[] = []
   const afterMessageId = new Map<string, ChatWorkerThread[]>()
   const afterToolCallId = new Map<string, ChatWorkerThread[]>()
+  const anchorIndex = createWorkerThreadTranscriptAnchorIndex(messages)
 
   sortWorkerThreadsByStartTime(threads).forEach((thread) => {
-    const anchorToolCallId = findWorkerThreadAnchorToolCallId(messages, thread)
+    const anchorToolCallId = findWorkerThreadAnchorToolCallId(anchorIndex, thread)
 
     if (anchorToolCallId) {
       const anchoredThreads = afterToolCallId.get(anchorToolCallId)
@@ -283,7 +386,7 @@ export function groupWorkerThreadsByTranscriptAnchor(
       return
     }
 
-    const anchorMessageId = findWorkerThreadAnchorMessageId(messages, thread)
+    const anchorMessageId = findWorkerThreadAnchorMessageId(anchorIndex, thread)
 
     if (!anchorMessageId) {
       beforeTranscript.push(thread)
@@ -300,7 +403,7 @@ export function groupWorkerThreadsByTranscriptAnchor(
     afterMessageId.set(anchorMessageId, [thread])
   })
 
-  appendPendingDispatchAgentPlaceholders(messages, afterToolCallId)
+  appendPendingDispatchAgentPlaceholders(anchorIndex.pendingDispatchPlaceholders, afterToolCallId)
 
   return { beforeTranscript, afterMessageId, afterToolCallId }
 }

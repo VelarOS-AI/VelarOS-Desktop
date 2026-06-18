@@ -111,6 +111,8 @@ export interface ToolWorkspaceApi {
    * 注意：内核是异步懒初始化的，首次调用可能触发实例创建。
    */
   kernel: () => Promise<WorkspaceKernel>
+  /** 返回指定 root 的工作区内核实例，用于只读跨执行根画像。 */
+  kernelForRoot: (rootPath: string) => Promise<WorkspaceKernel>
   /** 写入/切换工作区前的授权检查。 */
   prepareWorkspaceSwitch: (
     path: string,
@@ -127,6 +129,8 @@ export interface ToolWorkspaceApi {
   findFiles: (options: WorkspaceFindFilesOptions) => Promise<WorkspaceFileEntry[]>
   /** 获取项目类型、包管理器、脚本等基础信息。 */
   getProjectInfo: () => Promise<WorkspaceProjectInfo>
+  /** 获取指定 root 的项目类型、包管理器、脚本等基础信息。 */
+  getProjectInfoForRoot: (rootPath: string) => Promise<WorkspaceProjectInfo>
   /** 执行验证计划并返回结构化结果。 */
   runVerificationPlan: (
     options?: WorkspaceRunVerificationOptions,

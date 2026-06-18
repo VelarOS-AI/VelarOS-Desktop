@@ -1,4 +1,6 @@
 
+import { isAbsolute, relative, resolve, sep } from 'node:path'
+
 import { logRuntime } from '@velaros/core/logger'
 
 import type { VelaTool } from './Types'
@@ -6,6 +8,44 @@ import type { VelaTool } from './Types'
 export const log = logRuntime.tag('ProjectInspectTools')
 
 export type JsonObject = Record<string, any>
+type ProjectInfoToolContext = Parameters<VelaTool<Record<string, never>>['execute']>[1]
+
+function isSameOrChild(rootPath: string, targetPath: string): boolean {
+  const rel = relative(resolve(rootPath), resolve(targetPath))
+  return rel.isEmpty || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
+}
+
+export function resolveSandboxSourceProjectRoot(
+  ctx: ProjectInfoToolContext,
+  cwd: string | undefined
+): Nullable<string> {
+  const sandbox = ctx.workspaceSandbox?.current
+  if (!sandbox || !cwd) return null
+
+  const requestedRoot = isAbsolute(cwd)
+    ? resolve(cwd)
+    : resolve(ctx.workspace.getRootPath(), cwd)
+  const sourceRoot = resolve(sandbox.sourceRoot)
+  return isSameOrChild(sourceRoot, requestedRoot) ? requestedRoot : null
+}
+
+export async function buildJsTsProjectProfileForRoot(
+  ctx: ProjectInfoToolContext,
+  rootPath: string,
+  packageManager: Nullable<string>
+): Promise<Record<string, any>> {
+  return buildJsTsProjectProfile(
+    {
+      ...ctx,
+      workspace: {
+        ...ctx.workspace,
+        getRootPath: () => rootPath,
+        kernel: () => ctx.workspace.kernelForRoot(rootPath),
+      },
+    },
+    packageManager
+  )
+}
 
 export async function readJsonFile(
   ctx: Parameters<VelaTool<Record<string, never>>['execute']>[1],

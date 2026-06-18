@@ -28,6 +28,10 @@ const ChatMessagePagingSourcePath = resolve(
   TestDir,
   '../../../renderer/src/hooks/chat/runtime/hooks/useChatMessagePaging.ts'
 )
+const ChatTranscriptModelSourcePath = resolve(
+  TestDir,
+  '../../../renderer/src/hooks/chat/conversation/useChatConversationTranscriptModel.ts'
+)
 const ScrollBehaviorUtilsSourcePath = resolve(
   TestDir,
   '../../../renderer/src/utils/dom/scrollBehavior.utils.ts'
@@ -261,13 +265,22 @@ test('virtual section navigation avoids post-scroll reconciliation that can shif
   assert.match(transcript, /messageId:\s*message\.id/u)
   assert.match(
     transcript,
-    /const messageIndex = messages\.findIndex\(\(message\) => message\.id === targetMetric\.messageId\)/u
+    /const messageIndex = messageIndexById\.get\(targetMetric\.messageId\)/u
   )
   assert.doesNotMatch(transcript, /VirtualSectionScrollReconcilePasses/u)
   assert.doesNotMatch(transcript, /VirtualSectionScrollStableFrames/u)
   assert.doesNotMatch(sectionNavigationSource, /scheduleVirtualSectionTargetReconcile/u)
   assert.doesNotMatch(sectionNavigationSource, /virtualEdgeScrollTimers\.after/u)
   assert.doesNotMatch(sectionNavigationSource, /virtualEdgeScrollTimers\.nextFrame/u)
+})
+
+test('virtual transcript reuses a message id index for anchor lookups', () => {
+  const transcript = readFileSync(ChatTranscriptSourcePath, 'utf8')
+
+  assert.match(transcript, /messageIndexById\s*=\s*useMemo/u)
+  assert.match(transcript, /messageIndexById\.get\(targetMetric\.messageId\)/u)
+  assert.match(transcript, /messageIndexById\.get\(anchor\.messageId\)/u)
+  assert.doesNotMatch(transcript, /messages\.findIndex\(\(message\) => message\.id ===/u)
 })
 
 test('virtual bottom edge navigation keeps smooth scroll before delayed reconciliation', () => {
@@ -320,6 +333,16 @@ test('older-message prepend state updates run in a transition', () => {
   assert.match(paging, /startTransition/u)
   assert.match(paging, /startTransition\(\(\)\s*=>\s*\{/u)
   assert.match(paging, /messages:\s*\[\.\.\.olderMessages,\s*\.\.\.prev\.messages\]/u)
+})
+
+test('chat transcript model derives message indexes with a shared pass', () => {
+  const transcriptModel = readFileSync(ChatTranscriptModelSourcePath, 'utf8')
+
+  assert.match(transcriptModel, /buildChatTranscriptDerivedIndexes/u)
+  assert.doesNotMatch(transcriptModel, /findLatestAssistantConversationMessage/u)
+  assert.doesNotMatch(transcriptModel, /const assistantQuestionMap = useMemo/u)
+  assert.doesNotMatch(transcriptModel, /const guidedInputMessageIds = useMemo/u)
+  assert.doesNotMatch(transcriptModel, /const activeAwaitingInputMessageId = useMemo/u)
 })
 
 test('virtual prepend preserves the visible message anchor', () => {

@@ -201,7 +201,7 @@ function ThinkingBlockInner({
 }): Nullable<ReactElement> {
   const { t, locale } = useI18n()
   const { autoTranslateThinking } = useSystemConfig().modelProvider
-  const [expanded, setExpanded] = useState(isStreaming && !autoCollapse)
+  const [expanded, setExpanded] = useState(() => isStreaming && !autoCollapse)
   const [isTranslating, setIsTranslating] = useState(false)
   const [translateError, setTranslateError] = useState<Nullable<string>>(null)
   const autoTranslateRequestKeyRef = useRef<Nullable<string>>(null)
@@ -218,13 +218,10 @@ function ThinkingBlockInner({
     !isStreaming && !!onTranslateThinkingBlock && isPresent(blockIndex) && buttonKind !== 'hidden'
 
   useEffect(() => {
-    if (autoCollapse || !isStreaming) {
+    if (autoCollapse) {
       setExpanded(false)
-      return
     }
-
-    setExpanded(true)
-  }, [autoCollapse, isStreaming])
+  }, [autoCollapse])
 
   useEffect(() => {
     if (buttonKind !== 'translate') {

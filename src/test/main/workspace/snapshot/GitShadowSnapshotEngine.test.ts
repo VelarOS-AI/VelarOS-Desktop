@@ -178,3 +178,24 @@ test('GitShadowSnapshotEngine reuses a persistent shadow index per session and r
     await rm(storageRoot, { recursive: true, force: true })
   }
 })
+
+test('GitShadowSnapshotEngine uses stable VelarOS identity for shadow commits', async () => {
+  const commitEnv: Array<Record<string, string> | undefined> = []
+  const engine = new GitShadowSnapshotEngine(async (_root, args, extraEnv) => {
+    if (args[0] === 'add') return ''
+    if (args[0] === 'write-tree') return 'tree-id'
+    if (args[0] === 'commit-tree') {
+      commitEnv.push(extraEnv)
+      return 'commit-id'
+    }
+    if (args[0] === 'update-ref') return ''
+    throw new Error(`unexpected git args: ${args.join(' ')}`)
+  })
+
+  await engine.capture({ root: '/repo/a', sessionId: 's1', checkpointId: 'cp1' })
+
+  assert.equal(commitEnv[0]?.GIT_AUTHOR_NAME, 'VelarOS')
+  assert.equal(commitEnv[0]?.GIT_AUTHOR_EMAIL, 'velaros@local')
+  assert.equal(commitEnv[0]?.GIT_COMMITTER_NAME, 'VelarOS')
+  assert.equal(commitEnv[0]?.GIT_COMMITTER_EMAIL, 'velaros@local')
+})

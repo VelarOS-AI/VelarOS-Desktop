@@ -1,4 +1,4 @@
-import { lazy, memo, type ReactElement, Suspense, useEffect, useState } from 'react'
+import { lazy, memo, type ReactElement, Suspense, useEffect, useRef, useState } from 'react'
 
 import type { ContentBlock, TextBlock, UserActionCardResult } from '@velaros/core/types'
 
@@ -12,6 +12,7 @@ import { shouldRenderUserActionCard } from '@components/chat/conversation/tools/
 import { WorkspaceSwitchSuggestionCard } from '@components/chat/conversation/tools/WorkspaceSwitchSuggestionCard'
 import type { ChatMessageRunMarker } from '@hooks/chat/runtime/models/chatTypes'
 import { useTimerScope } from '@hooks/generic'
+import { shouldUseLiveTextRenderer } from '@utils/chat/liveTextRendererMode.utils'
 
 import styles from '@/styles/components/chat/conversation/bubbles/MessageBubble.module.css'
 
@@ -248,6 +249,8 @@ function MessageContentBlockInner({
   onResolveUserActionCard,
   onTranslateThinkingBlock,
 }: MessageContentBlockProps): Nullable<ReactElement> {
+  const hasRenderedLiveTextRef = useRef(false)
+
   if (block.type !== 'text') {
     const renderer = getStructuredBlockRenderer(block.type)
     if (!renderer) return null
@@ -270,7 +273,15 @@ function MessageContentBlockInner({
 
   if (block.text.isBlank) return null
 
-  if (isStreaming || animateStreamingText)
+  const useLiveTextRenderer = shouldUseLiveTextRenderer({
+    isStreaming,
+    animateStreamingText,
+    hasRenderedLiveText: hasRenderedLiveTextRef.current,
+  })
+
+  if (useLiveTextRenderer) {
+    hasRenderedLiveTextRef.current = true
+
     return (
       <Suspense fallback={<PlainTextBlockFallback block={block} />}>
         <LazyStreamingTextBlock
@@ -283,6 +294,7 @@ function MessageContentBlockInner({
         />
       </Suspense>
     )
+  }
 
   return (
     <DeferredMessageMarkdownBlock

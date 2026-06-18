@@ -1,7 +1,7 @@
 /**
  * @test-meta
  * title: 工具调用折叠生命周期
- * summary: 渲染层 · 工具函数：验证工具调用发起时自动展开，结束和历史恢复时折叠。
+ * summary: 渲染层 · 工具函数：验证工具调用发起时自动展开，运行结束不自动折叠，历史恢复保持初始折叠。
  * area: renderer
  */
 import assert from 'node:assert/strict'
@@ -29,6 +29,7 @@ test('tool activity disclosure expands and requests content while a tool is runn
       currentExpanded: false,
       currentContentRequested: false,
       wasRunning: false,
+      userInteracted: false,
       hasRunningTool: true,
       hasFollowingContent: false,
     }),
@@ -39,14 +40,15 @@ test('tool activity disclosure expands and requests content while a tool is runn
   )
 })
 
-test('tool activity disclosure collapses when running tools finish before following content appears', () => {
+test('tool activity disclosure does not override a manual collapse while a tool is still running', () => {
   assert.deepEqual(
     resolveToolActivityDisclosureLifecycle({
-      currentExpanded: true,
+      currentExpanded: false,
       currentContentRequested: true,
       wasRunning: true,
-      hasRunningTool: false,
-      hasFollowingContent: false,
+      userInteracted: true,
+      hasRunningTool: true,
+      hasFollowingContent: true,
     }),
     {
       expanded: false,
@@ -55,17 +57,35 @@ test('tool activity disclosure collapses when running tools finish before follow
   )
 })
 
-test('tool activity disclosure collapses after running tools finish and following content appears', () => {
+test('tool activity disclosure stays expanded when running tools finish before following content appears', () => {
   assert.deepEqual(
     resolveToolActivityDisclosureLifecycle({
       currentExpanded: true,
       currentContentRequested: true,
       wasRunning: true,
+      userInteracted: false,
+      hasRunningTool: false,
+      hasFollowingContent: false,
+    }),
+    {
+      expanded: true,
+      contentRequested: true,
+    }
+  )
+})
+
+test('tool activity disclosure stays expanded after running tools finish and following content appears', () => {
+  assert.deepEqual(
+    resolveToolActivityDisclosureLifecycle({
+      currentExpanded: true,
+      currentContentRequested: true,
+      wasRunning: true,
+      userInteracted: false,
       hasRunningTool: false,
       hasFollowingContent: true,
     }),
     {
-      expanded: false,
+      expanded: true,
       contentRequested: true,
     }
   )
@@ -77,6 +97,7 @@ test('restored completed tool activity stays collapsed on initial entry', () => 
       currentExpanded: false,
       currentContentRequested: false,
       wasRunning: false,
+      userInteracted: false,
       hasRunningTool: false,
       hasFollowingContent: false,
     }),
@@ -93,6 +114,7 @@ test('tool activity disclosure preserves manual state when no running transition
       currentExpanded: true,
       currentContentRequested: true,
       wasRunning: false,
+      userInteracted: true,
       hasRunningTool: false,
       hasFollowingContent: true,
     }),

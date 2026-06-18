@@ -16,6 +16,12 @@ import { withTempScratchDir } from '../../storage/core/TempScratch'
  */
 const ShadowRefNamespace = 'refs/velaros/checkpoints'
 const ShadowIndexDirectoryName = 'workspace-snapshot-indexes'
+const ShadowCommitIdentityEnv = {
+  GIT_AUTHOR_NAME: 'VelarOS',
+  GIT_AUTHOR_EMAIL: 'velaros@local',
+  GIT_COMMITTER_NAME: 'VelarOS',
+  GIT_COMMITTER_EMAIL: 'velaros@local',
+}
 
 function shadowRef(sessionId: string, checkpointId: string): string {
   return `${ShadowRefNamespace}/${sanitizeRefSegment(sessionId)}/${sanitizeRefSegment(checkpointId)}`
@@ -108,7 +114,10 @@ class GitShadowSnapshotEngine {
     }
     const message = input.message?.trim() || `velaros-checkpoint ${input.checkpointId}`
     const commitId = (
-      await this.runGit(input.root, ['commit-tree', tree, '-m', message], env)
+      await this.runGit(input.root, ['commit-tree', tree, '-m', message], {
+        ...env,
+        ...ShadowCommitIdentityEnv,
+      })
     ).trim()
     if (commitId.isEmpty) {
       throw new AppError('PLATFORM', 'git commit-tree 未返回提交对象')

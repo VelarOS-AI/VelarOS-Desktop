@@ -208,6 +208,10 @@ class WorkspaceDomainService {
     return this.kernelRegistry.getOrCreate(this.getRootPath())
   }
 
+  public async getKernelForRoot(rootPath: string): Promise<WorkspaceKernel> {
+    return this.kernelRegistry.getOrCreate(rootPath)
+  }
+
   // ── Root ───────────────────────────────────────────────────────────────
 
   public getRootPath(): string {
@@ -319,6 +323,10 @@ class WorkspaceDomainService {
   /** 读取当前工作区的项目类型、包管理器和常用脚本信息。 */
   public async getProjectInfo(): Promise<WorkspaceProjectInfo> {
     return detectProjectInfo(await this.getKernel(), this.getRootPath())
+  }
+
+  public async getProjectInfoForRoot(rootPath: string): Promise<WorkspaceProjectInfo> {
+    return detectProjectInfo(await this.getKernelForRoot(rootPath), rootPath)
   }
 
   public async suggestVerification(

@@ -450,6 +450,15 @@ function ChatTranscriptInner({
   const virtualScrollTop =
     messageVirtualizer.scrollOffset ?? scrollContainerRef?.current?.scrollTop ?? 0
   const virtualOlderLoadKey = `${sessionId}:${messages[0]?.id ?? 'empty'}`
+  const messageIndexById = useMemo(() => {
+    const nextIndexById = new Map<string, number>()
+
+    messages.forEach((message, index) => {
+      nextIndexById.set(message.id, index)
+    })
+
+    return nextIndexById
+  }, [messages])
   const userSectionIndexes = useMemo(
     () =>
       messages.reduce<number[]>((indexes, message, index) => {
@@ -543,8 +552,8 @@ function ChatTranscriptInner({
   )
   const scrollToVirtualSectionTarget = useCallback(
     (targetMetric: ChatVirtualSectionMetric, behavior: ScrollBehavior): boolean => {
-      const messageIndex = messages.findIndex((message) => message.id === targetMetric.messageId)
-      if (messageIndex < 0) return false
+      const messageIndex = messageIndexById.get(targetMetric.messageId)
+      if (!isNumber(messageIndex)) return false
 
       const virtualIndex = messageIndex + virtualMessageIndexOffset
       const offset = messageVirtualizer.getOffsetForIndex(virtualIndex, 'start')?.[0]
@@ -556,7 +565,7 @@ function ChatTranscriptInner({
       })
       return true
     },
-    [messageVirtualizer, messages, virtualMessageIndexOffset]
+    [messageIndexById, messageVirtualizer, virtualMessageIndexOffset]
   )
   const captureVirtualPrependAnchor = useCallback((): Nullable<ChatVirtualPrependAnchor> => {
     const container = scrollContainerRef?.current
@@ -581,8 +590,8 @@ function ChatTranscriptInner({
       const container = scrollContainerRef?.current
       if (!shouldVirtualize || !container) return false
 
-      const anchorMessageIndex = messages.findIndex((message) => message.id === anchor.messageId)
-      if (anchorMessageIndex < 0) return false
+      const anchorMessageIndex = messageIndexById.get(anchor.messageId)
+      if (!isNumber(anchorMessageIndex)) return false
 
       const virtualIndex = anchorMessageIndex + virtualMessageIndexOffset
       const nextAnchorOffset = messageVirtualizer.getOffsetForIndex(virtualIndex, 'start')?.[0]
@@ -597,7 +606,13 @@ function ChatTranscriptInner({
       })
       return true
     },
-    [messageVirtualizer, messages, scrollContainerRef, shouldVirtualize, virtualMessageIndexOffset]
+    [
+      messageIndexById,
+      messageVirtualizer,
+      scrollContainerRef,
+      shouldVirtualize,
+      virtualMessageIndexOffset,
+    ]
   )
   const scheduleVirtualUserLayoutAnchorRestore = useCallback(
     (remainingPasses = VirtualUserLayoutAnchorRestorePasses): void => {
@@ -838,9 +853,9 @@ function ChatTranscriptInner({
       isPresent(previousFirstMessageId) && previousFirstMessageId !== currentFirstMessageId
 
     if (didPrependMessages && anchor) {
-      const anchorMessageIndex = messages.findIndex((message) => message.id === anchor.messageId)
+      const anchorMessageIndex = messageIndexById.get(anchor.messageId)
 
-      if (anchorMessageIndex >= 0) {
+      if (isNumber(anchorMessageIndex)) {
         const virtualIndex = anchorMessageIndex + virtualMessageIndexOffset
         const nextAnchorOffset = messageVirtualizer.getOffsetForIndex(virtualIndex, 'start')?.[0]
 
@@ -861,6 +876,7 @@ function ChatTranscriptInner({
     previousVirtualFirstMessageIdRef.current = currentFirstMessageId
   }, [
     captureVirtualPrependAnchor,
+    messageIndexById,
     messageVirtualizer,
     messages,
     scrollContainerRef,

@@ -12,6 +12,7 @@ import { rendererIpc } from '@/ipc'
 import { getWorkerThreadStatusLabel } from './workerThreadPresentation.pure'
 import { WorkerThreadThreadBody } from './WorkerThreadThreadBody'
 
+import chatStyles from '@/styles/components/chat/ChatWindow.module.css'
 import stageStyles from '@/styles/features/chat/ChatWorkspaceStageChrome.module.css'
 
 const log = Log.tag('worker-thread-editor-panel')
@@ -131,7 +132,10 @@ export function WorkerThreadEditorPanel({
   }, [sessionId, thread, threadDetailStatus])
 
   return (
-    <section className={stageStyles.workerThreadStageBody} aria-label={threadActivityLabel}>
+    <section
+      className={`${stageStyles.workerThreadStageBody} ${chatStyles.workerThreadDetailBody}`}
+      aria-label={threadActivityLabel}
+    >
       <WorkerThreadThreadBody
         sessionId={sessionId}
         thread={threadForDetail}

@@ -91,8 +91,14 @@ test('memory recall cards open a right-side detail tab without repeating the sou
 
   assert.match(pane, /onOpenRecalledMemory\?: \(memory: RecalledMemoryTrace\) => void/u)
   assert.match(pane, /onOpenMemory=\{onOpenRecalledMemory\}/u)
-  assert.match(surface, /onOpenRecalledMemory\?: ChatConversationPaneProps\['onOpenRecalledMemory'\]/u)
-  assert.match(sessionPane, /onOpenRecalledMemory\?: ChatConversationPaneProps\['onOpenRecalledMemory'\]/u)
+  assert.match(
+    surface,
+    /onOpenRecalledMemory\?: ChatConversationPaneProps\['onOpenRecalledMemory'\]/u
+  )
+  assert.match(
+    sessionPane,
+    /onOpenRecalledMemory\?: ChatConversationPaneProps\['onOpenRecalledMemory'\]/u
+  )
   assert.match(page, /selectedRecalledMemory/u)
   assert.match(page, /onOpenRecalledMemory=\{openRecalledMemoryInStage\}/u)
   assert.doesNotMatch(page, /openWorkerThreadInStage[\s\S]*setSelectedRecalledMemory\(null\)/u)
@@ -102,14 +108,21 @@ test('memory recall cards open a right-side detail tab without repeating the sou
   assert.match(stageChrome, /LazyChatMemoryRecallDetailPanel/u)
   assert.match(stageChrome, /buildChatWorkspaceStageAuxiliaryTabs/u)
   assert.match(stageChrome, /workspaceStageAuxiliaryTabs/u)
+  assert.match(
+    stageChrome,
+    /const \[openedWorkspaceStageMemories,\s*setOpenedWorkspaceStageMemories\]\s*=\s*useState<\s*RecalledMemoryTrace\[\]\s*>/u
+  )
+  assert.match(
+    stageChrome,
+    /function openWorkspaceStageMemory\(\s*memory: RecalledMemoryTrace\s*\): void/u
+  )
+  assert.match(stageChrome, /openedRecalledMemories\.map/u)
   assert.match(stageChrome, /kind: 'memory'/u)
   assert.match(stageChrome, /active: activeAuxiliaryTabId === memoryTabId/u)
   assert.match(stageChrome, /onActiveAuxiliaryTabIdChange\(memoryTabId\)/u)
   assert.match(stageChrome, /deactivateWorkspaceStageAuxiliaryTab/u)
-  assert.match(
-    stageChrome,
-    /onClose: \(\) => \{[\s\S]*onActiveAuxiliaryTabIdChange\(null\)[\s\S]*onSelectedRecalledMemoryChange\?\.\(null\)/u
-  )
+  assert.match(stageChrome, /onClose: \(\) => onCloseRecalledMemory\(memory\)/u)
+  assert.doesNotMatch(stageChrome, /if \(!selectedRecalledMemory\) return workerThreadTabs/u)
   assert.doesNotMatch(stageChrome, /const clearWorkspaceStageAuxiliaryTabs/u)
   assert.doesNotMatch(stageChrome, /LazyChatMemoryRecallDetailStage/u)
   assert.doesNotMatch(stageChrome, /isMemoryDetailPaneActive/u)

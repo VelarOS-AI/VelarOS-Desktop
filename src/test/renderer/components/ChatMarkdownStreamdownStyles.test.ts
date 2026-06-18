@@ -81,6 +81,14 @@ function extractCssRuleBlock(styles: string, selector: string): string {
   throw new Error(`unterminated ${selector} rule block`)
 }
 
+function extractExactCssRuleBlock(styles: string, selector: string): string {
+  const selectorPattern = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const match = new RegExp(`(?:^|\\n)${selectorPattern}\\s*\\{`, 'u').exec(styles)
+  assert.ok(match?.index !== undefined, `expected exact ${selector} rule block`)
+
+  return extractCssRuleBlock(styles.slice(match.index), selector)
+}
+
 function assertHasStreamdownRule(styles: string, nodeName: string): void {
   assert.match(
     styles,
@@ -150,12 +158,33 @@ test('streaming markdown and thinking text use character streaming without block
     segmentsSource,
     /shouldRevealStreamingText && segment\.key === streamingTextSegmentKey/u
   )
-  assert.match(contentBlockSource, /if\s*\(isStreaming\s*\|\|\s*animateStreamingText\)\s*return/u)
+  assert.match(contentBlockSource, /shouldUseLiveTextRenderer/u)
+  assert.match(contentBlockSource, /hasRenderedLiveTextRef/u)
+  assert.match(contentBlockSource, /if\s*\(useLiveTextRenderer\)\s*\{/u)
   assert.match(contentBlockSource, /animateText=\{isStreaming && animateStreamingText\}/u)
   assert.doesNotMatch(styles, /\.streamingMarkdownChunk\s*\{[\s\S]*streaming-text-block-fade-in/u)
   assert.doesNotMatch(styles, /\.thinkingPlainTextStreaming\s*\{/u)
   assert.match(styles, /\.thinkingPlainTextStreamingChar\s*\{[\s\S]*thinking-text-char-in/u)
   assert.match(styles, /@keyframes\s+thinking-text-char-in[\s\S]*opacity\s*:\s*0/u)
+})
+
+test('collapsed activity bodies do not paint retained thinking content', () => {
+  const styles = readMessageBubbleStyles()
+  const collapsedShell = extractExactCssRuleBlock(styles, '.toolActivityBodyShell')
+  const expandedShell = extractExactCssRuleBlock(styles, '.toolActivityBodyShellExpanded')
+
+  assert.match(collapsedShell, /visibility\s*:\s*hidden/u)
+  assert.match(expandedShell, /visibility\s*:\s*visible/u)
+})
+
+test('processed activity disclosure uses stable segment keys across streaming rerenders', () => {
+  const segmentsSource = readAssistantMessageSegmentsSource()
+
+  assert.match(segmentsSource, /processedActivityKey/u)
+  assert.doesNotMatch(
+    segmentsSource,
+    /key=\{`processed-activity:\$\{renderedSegments\.length\}`\}/u
+  )
 })
 
 test('chat markdown overrides Streamdown block nodes with compact local styling', () => {

@@ -50,22 +50,36 @@ const SubAgentWriteScopeByType: Partial<Record<SubAgentTypeId, string>> = {
   experiment: 'workspace-mutate',
 }
 
+const ReadonlyWorkspaceBoundary = [
+  '只读边界：不得创建/新建文件，不得修改文件，不得删除文件，不得移动或复制文件。',
+  '命令只能用于观察：ls、git status、git log、git diff、find、grep、cat、head、tail 等；不要运行会改变状态的命令、重定向、heredoc、安装依赖或 git 写操作。',
+  '输出聚焦可复用发现：关键文件/符号、证据、风险、后续建议；不要生成临时文件或文档。',
+].join('\n')
+
+const VerificationEvidenceProtocol = [
+  '验证模式：只运行能证明结果的检查，目标是尝试发现问题，而不是替实现背书。',
+  '不要修改项目文件，不安装依赖，不执行 git add/commit/push 等写操作；如确需临时脚本，只能放系统临时目录并在结果中说明。',
+  '每个检查必须包含命令证据：检查目标、Command run、Output observed、Result=PASS/FAIL；只读代码不是 PASS 证据。',
+  '结尾单独输出一行 verdict：VERDICT: PASS、VERDICT: FAIL 或 VERDICT: PARTIAL。',
+].join('\n')
+
 const SubAgentPromptAppends: Partial<Record<SubAgentTypeId, string>> = {
-  explore:
-    '只读探索：不要修改任何文件。返回结构化发现（关键文件、符号、风险）。',
+  explore: ['只读探索：快速搜索、阅读和归纳代码结构。', ReadonlyWorkspaceBoundary].join('\n'),
   shell: '专注终端/命令执行；改动应最小且可解释。',
-  review:
-    '代码审查模式：只读，不修改文件。按 severity 列出 findings（file/line/issue/suggestion）。',
-  ci: 'CI/测试失败诊断：只读分析日志与失败根因，给出修复建议。',
-  verify: '验证模式：运行测试/校验命令，报告 pass/fail 与关键输出。',
-  experiment:
-    '隔离试验：在 sandbox 内尝试方案；完成后给出可合并建议与风险。',
+  review: [
+    '代码审查模式：只读审查，不修改文件。按 severity 列出 findings（file/line/issue/suggestion）。',
+    ReadonlyWorkspaceBoundary,
+  ].join('\n'),
+  ci: [
+    'CI/测试失败诊断：只读分析日志、配置和失败根因，给出修复建议。',
+    ReadonlyWorkspaceBoundary,
+  ].join('\n'),
+  verify: VerificationEvidenceProtocol,
+  experiment: '隔离试验：在 sandbox 内尝试方案；完成后给出可合并建议与风险。',
   office:
     '办公产物模式：只使用固定 Office 工具面生成、转换、预览或轻量编辑交付物；不要扩展到代码改动。',
-  recipe:
-    '浏览器流程配方模式：专注 browser_recipe 和站点私有工区文件；优先预演，再执行受控流程。',
-  memory:
-    '记忆管理模式：先搜索/读取已有记忆，再合并保存或归档；避免创建平行重复记忆。',
+  recipe: '浏览器流程配方模式：专注 browser_recipe 和站点私有工区文件；优先预演，再执行受控流程。',
+  memory: '记忆管理模式：先搜索/读取已有记忆，再合并保存或归档；避免创建平行重复记忆。',
 }
 
 function mapTeamWorkerRole(workerType: TeamWorkerType): AgentRoleId {
@@ -126,9 +140,9 @@ function resolveSubAgentTypeDefinition(subagentType: SubAgentTypeId): SubAgentTy
     routeCategory: mapTeamWorkerRouteCategory(workerType),
     toolCategories: SubAgentToolCategoriesByType[subagentType],
     toolNames: SubAgentToolNamesByType[subagentType] ?? [],
-    writeScope: SubAgentWriteScopeByType[subagentType] ?? null,
-    readonlyDefault: SubAgentReadonlyDefaults[subagentType] ?? false,
-    promptAppend: SubAgentPromptAppends[subagentType] ?? null,
+    writeScope: toNullable(SubAgentWriteScopeByType[subagentType]),
+    readonlyDefault: !!SubAgentReadonlyDefaults[subagentType],
+    promptAppend: toNullable(SubAgentPromptAppends[subagentType]),
   }
 }
 

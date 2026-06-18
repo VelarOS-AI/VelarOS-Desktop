@@ -112,6 +112,7 @@ export function ToolActivityDisclosure({
   const { mounted: isMounted, visible: isVisible } = useDisclosurePresence(expanded)
   const contentIsLazy = isLazyToolActivityChildren(children)
   const shouldShowContentSpinner = contentLoadPending
+  const userInteractedRef = useRef(false)
   const summary = useMemo(
     () =>
       activityBlocks.length > 0 ? getToolActivityGroupSummary(activityBlocks, locale) : undefined,
@@ -128,10 +129,16 @@ export function ToolActivityDisclosure({
   }, [])
 
   useEffect(() => {
+    const startedRunning = hasRunningTool && !lastHasRunningToolRef.current
+    if (startedRunning) {
+      userInteractedRef.current = false
+    }
+
     const nextLifecycle = resolveToolActivityDisclosureLifecycle({
       currentExpanded: expanded,
       currentContentRequested: contentRequested,
       wasRunning: lastHasRunningToolRef.current,
+      userInteracted: userInteractedRef.current,
       hasRunningTool,
       hasFollowingContent,
     })
@@ -159,6 +166,8 @@ export function ToolActivityDisclosure({
   }
 
   const handleToggleClick = (): void => {
+    userInteractedRef.current = true
+
     if (expanded) {
       setExpanded(false)
       return
