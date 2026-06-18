@@ -9,6 +9,12 @@ export interface BuildToolPayloadRefsForProviderMessagesInput {
   store: ContextPayloadStore
 }
 
+const ToolPayloadRefOccurrenceKeyPrefix = '\u0000tool-result-occurrence:'
+
+export function buildToolPayloadRefOccurrenceKey(messageIndex: number, partIndex: number): string {
+  return `${ToolPayloadRefOccurrenceKeyPrefix}${messageIndex}:${partIndex}`
+}
+
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && isPlainObject(value)
 }
@@ -42,36 +48,51 @@ export async function buildToolPayloadRefsForProviderMessages(
   const canonicalizer = new ToolResultCanonicalizer(input.store)
   const refs: Record<string, string> = {}
   const toolResults: Array<{
+    occurrenceKey: string
     sessionId: string
     toolCallId: string
     toolName: string
     serializedResult: string
   }> = []
 
-  for (const message of input.messages) {
+  input.messages.forEach((message, messageIndex) => {
     if (message.role !== 'tool' || !isArray(message.content)) {
-      continue
+      return
     }
 
-    for (const part of message.content) {
+    message.content.forEach((part, partIndex) => {
       const result = readTextToolResult(part)
       if (!result) {
-        continue
+        return
       }
 
       toolResults.push({
+        occurrenceKey: buildToolPayloadRefOccurrenceKey(messageIndex, partIndex),
         sessionId,
         toolCallId: result.toolCallId,
         toolName: result.toolName,
         serializedResult: result.serializedResult,
       })
-    }
-  }
+    })
+  })
 
   const canonicalResults = await canonicalizer.canonicalizeMany(toolResults)
+  const payloadRefsByToolCallId = new Map<string, Set<string>>()
 
-  for (const canonical of canonicalResults) {
-    refs[canonical.visible.toolCallId] = canonical.payloadRef
+  canonicalResults.forEach((canonical, index) => {
+    const inputToolResult = toolResults[index]
+    if (!inputToolResult) return
+
+    refs[inputToolResult.occurrenceKey] = canonical.payloadRef
+    const payloadRefs = payloadRefsByToolCallId.get(inputToolResult.toolCallId) ?? new Set<string>()
+    payloadRefs.add(canonical.payloadRef)
+    payloadRefsByToolCallId.set(inputToolResult.toolCallId, payloadRefs)
+  })
+
+  for (const [toolCallId, payloadRefs] of payloadRefsByToolCallId) {
+    if (payloadRefs.size === 1) {
+      refs[toolCallId] = [...payloadRefs][0]!
+    }
   }
 
   return refs

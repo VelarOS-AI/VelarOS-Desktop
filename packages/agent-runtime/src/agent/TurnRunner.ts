@@ -148,8 +148,8 @@ class TurnRunner<TToolContext extends TurnRunnerToolContext = TurnRunnerToolCont
     return this.connectionRetryHelper.buildErrorFingerprint(error, depth)
   }
 
-  private getRetryDelayMs(_attempt: number): number {
-    return this.connectionRetryHelper.getRetryDelayMs(_attempt)
+  private getRetryDelayMs(_attempt: number, error?: unknown): number {
+    return this.connectionRetryHelper.getRetryDelayMs(_attempt, error)
   }
 
   private appendAssistantMessage(

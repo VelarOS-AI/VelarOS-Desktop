@@ -56,6 +56,17 @@ interface AggregateToolResultBudgetResult {
   bytesSaved: number
 }
 
+interface AssistantToolCallNameCandidate {
+  partIndex: number
+  toolCallId: string
+  toolName: Nullable<string>
+}
+
+interface ToolResultNameReference {
+  toolCallId: string
+  toolName: string
+}
+
 /** `sanitizeModelHistory` 的选项。 */
 export interface SanitizeModelHistoryOptions {
   /** 成功变更后，工作区内核已知的各路径最新文件修订。 */
@@ -189,6 +200,135 @@ function isToolResultPart(part: unknown): part is ToolResultPart {
     isString(part.toolName) &&
     isRecord(part.output)
   )
+}
+
+function readNonBlankString(value: unknown): Nullable<string> {
+  if (!isString(value)) return null
+  const trimmed = value.trim()
+  return trimmed || null
+}
+
+function readAssistantToolCallNameCandidates(
+  message: ModelMessage
+): AssistantToolCallNameCandidate[] {
+  if (message.role !== 'assistant' || !isArray(message.content)) return []
+
+  const candidates: AssistantToolCallNameCandidate[] = []
+  message.content.forEach((part, partIndex) => {
+    if (!isRecord(part)) return
+
+    const record = part as Record<string, unknown>
+    if (record.type !== 'tool-call') return
+
+    const toolCallId = readNonBlankString(record.toolCallId)
+    if (!toolCallId) return
+
+    candidates.push({
+      partIndex,
+      toolCallId,
+      toolName: readNonBlankString(record.toolName),
+    })
+  })
+
+  return candidates
+}
+
+function readToolResultNameReferences(message: ModelMessage): ToolResultNameReference[] {
+  if (message.role !== 'tool' || !isArray(message.content)) return []
+
+  const references: ToolResultNameReference[] = []
+  message.content.forEach((part) => {
+    if (!isRecord(part)) return
+
+    const record = part as Record<string, unknown>
+    if (record.type !== 'tool-result') return
+
+    const toolCallId = readNonBlankString(record.toolCallId)
+    const toolName = readNonBlankString(record.toolName)
+    if (!toolCallId || !toolName) return
+
+    references.push({ toolCallId, toolName })
+  })
+
+  return references
+}
+
+function collectFollowingToolResultNameReferences(
+  history: readonly ModelMessage[],
+  assistantIndex: number
+): ToolResultNameReference[] {
+  const references: ToolResultNameReference[] = []
+  for (let index = assistantIndex + 1; index < history.length; index += 1) {
+    const message = history[index]!
+    if (message.role !== 'tool') break
+
+    references.push(...readToolResultNameReferences(message))
+  }
+
+  return references
+}
+
+function hasDistinctNonEmptyToolCallIds(
+  calls: readonly AssistantToolCallNameCandidate[]
+): boolean {
+  const seen = new Set<string>()
+  for (const call of calls) {
+    if (!call.toolCallId || seen.has(call.toolCallId)) return false
+    seen.add(call.toolCallId)
+  }
+
+  return seen.size > 0
+}
+
+function backfillAssistantToolCallNamesFromResults(
+  history: ModelMessage[]
+): ModelHistorySanitizationResult {
+  let changedMessages = 0
+  const nextHistory = history.map((message, messageIndex) => {
+    const calls = readAssistantToolCallNameCandidates(message)
+    if (calls.isEmpty || calls.every((call) => !!call.toolName)) return message
+
+    const references = collectFollowingToolResultNameReferences(history, messageIndex)
+    if (references.isEmpty || !isArray(message.content)) return message
+
+    const useIdLookup = hasDistinctNonEmptyToolCallIds(calls)
+    const resultNameById = new Map<string, string>()
+    references.forEach((reference) => {
+      if (!resultNameById.has(reference.toolCallId)) {
+        resultNameById.set(reference.toolCallId, reference.toolName)
+      }
+    })
+
+    let changed = false
+    const nextContent = message.content.map((part, partIndex) => {
+      const callIndex = calls.findIndex((call) => call.partIndex === partIndex)
+      if (callIndex < 0) return part
+
+      const call = calls[callIndex]
+      if (call.toolName) return part
+
+      const toolName = useIdLookup
+        ? resultNameById.get(call.toolCallId)
+        : references[callIndex]?.toolName
+      if (!toolName) return part
+
+      changed = true
+      return { ...part, toolName }
+    })
+
+    if (!changed) return message
+
+    changedMessages += 1
+    return {
+      ...message,
+      content: nextContent as ModelMessage['content'],
+    } as ModelMessage
+  })
+
+  return {
+    history: changedMessages > 0 ? nextHistory : history,
+    changedMessages,
+  }
 }
 
 function hasEffectiveAssistantPart(part: unknown): boolean {
@@ -434,7 +574,7 @@ function readTextToolResultValue(part: unknown): Nullable<string> {
 
   const outputType = part.output.type
   const outputValue = part.output.value
-  if ((outputType !== 'text' && outputType !== 'error-text') || !isString(outputValue)) return null
+  if (outputType !== 'text' || !isString(outputValue)) return null
 
   return outputValue
 }
@@ -942,7 +1082,10 @@ export function sanitizeModelHistory(
     return result.message
   })
 
-  let workingHistory = sanitizedHistory
+  const backfilledToolCallNames = backfillAssistantToolCallNamesFromResults(sanitizedHistory)
+  changedMessages += backfilledToolCallNames.changedMessages
+
+  let workingHistory = backfilledToolCallNames.history
   const revisionMap = options?.workspaceRevisionByPath ?? {}
   const externalList = options?.workspaceExternallyTouchedPaths
   const externallyTouched =

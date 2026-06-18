@@ -6,6 +6,8 @@ import type {
   StreamReasoningPayload,
   StreamStatePayload,
   StreamToolCallPayload,
+  StreamToolMetadataPayload,
+  StreamToolProgressPayload,
   StreamToolResultPayload,
 } from '../types'
 import {
@@ -170,6 +172,39 @@ export class ChatStreamProtocol {
                   args: event.args,
                   categoryId: event.categoryId,
                 } satisfies StreamToolCallPayload,
+              },
+            ],
+          },
+        ]
+      case 'tool-progress':
+        return [
+          {
+            kind: 'events',
+            events: [
+              {
+                type: 'tool-progress',
+                payload: {
+                  toolCallId: event.toolCallId,
+                  chunk: event.chunk,
+                  timestamp: event.timestamp,
+                } satisfies StreamToolProgressPayload,
+              },
+            ],
+          },
+        ]
+      case 'tool-metadata':
+        return [
+          {
+            kind: 'events',
+            events: [
+              {
+                type: 'tool-metadata',
+                payload: {
+                  toolCallId: event.toolCallId,
+                  title: event.title,
+                  metadata: event.metadata,
+                  timestamp: event.timestamp,
+                } satisfies StreamToolMetadataPayload,
               },
             ],
           },

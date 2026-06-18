@@ -4,6 +4,8 @@ import type {
   ConversationCheckpoint,
 } from '../../runtime/models/chatTypes'
 
+import { AppError } from '@velaros/core/error'
+
 import { createRuntimeState } from './chatSessionFactories'
 import { forkAtCheckpoint } from './conversationCheckpoints.pure'
 
@@ -65,7 +67,15 @@ function sliceHeadMessagesToCheckpoint(
 ): Pick<ChatSession, 'messages' | 'messagePaging'> {
   const headPaging = head.messagePaging?.loadedFromIndex ? head.messagePaging : null
   const headTotalCount = headPaging?.totalCount ?? head.messages.length
-  const messageCount = Math.min(Math.max(0, Math.floor(checkpointMessageCount)), headTotalCount)
+  const requestedMessageCount = Math.floor(checkpointMessageCount)
+  if (requestedMessageCount > headTotalCount) {
+    throw new AppError(
+      'VALIDATION',
+      'checkpoint boundary is no longer available because the conversation head was compacted or truncated.'
+    )
+  }
+
+  const messageCount = Math.max(0, requestedMessageCount)
   if (!headPaging) return {
       messages: head.messages.slice(0, messageCount),
       messagePaging: null,

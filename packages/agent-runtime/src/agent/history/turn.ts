@@ -11,6 +11,7 @@ interface AgentTurnToolResult {
   toolName: string
   args?: Record<string, unknown>
   result?: unknown
+  modelResult?: unknown
   error?: LooseOptional<string>
   modelImage?: {
     data: string
@@ -84,7 +85,7 @@ class TurnHistory {
           ? {
               type: 'error-text' as const,
               value: agentToolResultHelper.serializeForModel(
-                toNullable(result.result) ?? {
+                toNullable(result.modelResult ?? result.result) ?? {
                   error: 'tool_execution_failed',
                   reason: result.error,
                   toolName: result.toolName,
@@ -99,7 +100,7 @@ class TurnHistory {
                   {
                     type: 'text' as const,
                     text: agentToolResultHelper.serializeForModel(
-                      toNullable(result.result),
+                      toNullable(result.modelResult ?? result.result),
                       result.args
                     ),
                   },
@@ -113,7 +114,7 @@ class TurnHistory {
             : {
                 type: 'text' as const,
                 value: agentToolResultHelper.serializeForModel(
-                  toNullable(result.result),
+                  toNullable(result.modelResult ?? result.result),
                   result.args
                 ),
               },

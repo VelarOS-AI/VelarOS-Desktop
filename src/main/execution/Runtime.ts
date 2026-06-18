@@ -5,6 +5,7 @@ import {
   AgentMemoryHelper,
   CodingContextCoordinator,
   ContextBuilder,
+  KernelBackgroundJobManager,
   QueryLoop,
   SoloProfile,
   SoloStreamLoop,
@@ -55,6 +56,8 @@ import type { ToolContext } from '../tools/ToolTypes'
 import { ExecutionService } from './domain/ExecutionService'
 import type { ExecutionEventBus } from './Events'
 import { SoloExecutionService } from './Solo'
+
+const KernelBackgroundJobStalledAfterMs = 120_000
 
 /** 把浏览器站点变化广播给所有 renderer 窗口，保持侧边栏/状态栏同步。 */
 function emitBrowserSiteChanged(event: SystemBrowserSiteChangedEvent): void {
@@ -184,12 +187,16 @@ function createExecutionRuntime(
   const writeLeaseCoordinator = new WriteLeaseCoordinator()
   const guidanceRelayRegistry = new SubAgentGuidanceRelayRegistry()
   const guidanceRelayService = new SubAgentGuidanceRelayService(configService)
+  const backgroundJobManager = new KernelBackgroundJobManager({
+    stalledAfterMs: KernelBackgroundJobStalledAfterMs,
+  })
   const subAgentDispatcher = new SubAgentDispatcher(
     modelRouter,
     writeLeaseCoordinator,
     configService,
     guidanceRelayRegistry,
-    workspaceRuntime.workspaceCollaborationCoordinator
+    workspaceRuntime.workspaceCollaborationCoordinator,
+    backgroundJobManager
   )
   const agentRunner = new AgentRunner(
     {
@@ -256,6 +263,7 @@ function createExecutionRuntime(
     runtimeHelper,
     primaryAgentProfile,
     browserRuntime,
+    backgroundJobManager,
     dispose: () => {
       workspaceRuntime.workspaceAgentSignals.dispose()
       browserAutoSnapshotService.dispose()

@@ -58,7 +58,7 @@ function readTextToolResultValue(part: unknown): Nullable<string> {
 
   const outputType = part.output.type
   const outputValue = part.output.value
-  if ((outputType !== 'text' && outputType !== 'error-text') || !isString(outputValue)) return null
+  if (outputType !== 'text' || !isString(outputValue)) return null
 
   return outputValue
 }
@@ -98,7 +98,7 @@ function collectToolResultSlots(history: ModelMessage[], slice: ConversationSlic
 
   for (let messageIndex = slice.startIndex; messageIndex < slice.endIndex; messageIndex += 1) {
     const message = history[messageIndex]
-    if (!Array.isArray(message.content)) continue
+    if (!isArray(message.content)) continue
 
     const content: unknown[] = message.content
     content.forEach((part, partIndex) => {
@@ -159,7 +159,7 @@ export function enforceConversationScopedToolResultBudget(
 
   let changedMessages = 0
   const nextHistory = history.map((message, messageIndex) => {
-    if (!Array.isArray(message.content)) return message
+    if (!isArray(message.content)) return message
 
     let changed = false
     const content: unknown[] = message.content

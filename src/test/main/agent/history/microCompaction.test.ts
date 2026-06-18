@@ -15,7 +15,11 @@ import {
   sanitizeModelHistory,
 } from '@velaros/agent-runtime'
 
-function createToolResultMessage(toolCallId: string, value: string): ModelMessage {
+function createToolResultMessage(
+  toolCallId: string,
+  value: string,
+  outputType: 'text' | 'error-text' = 'text'
+): ModelMessage {
   return {
     role: 'tool',
     content: [
@@ -23,7 +27,7 @@ function createToolResultMessage(toolCallId: string, value: string): ModelMessag
         type: 'tool-result',
         toolCallId,
         toolName: 'tool_find',
-        output: { type: 'text', value },
+        output: { type: outputType, value },
       },
     ],
   }
@@ -59,6 +63,29 @@ test('enforceConversationScopedToolResultBudget keeps recent tool results per co
   const recentPart = (result.history.at(-1) as { content: Array<{ output: { value: string } }> })
     .content[0]
   assert.ok(recentPart.output.value.includes('payload-recent'))
+})
+
+test('enforceConversationScopedToolResultBudget keeps error tool results visible', () => {
+  const errorValue = `error: build failed\n${'diagnostic '.repeat(120)}`
+  const history: ModelMessage[] = [
+    { role: 'user', content: 'turn-1' },
+    createToolResultMessage('call_error', errorValue, 'error-text'),
+    ...Array.from({ length: 4 }, (_, index) =>
+      createToolResultMessage(`call_${index + 1}`, `payload-${index + 1}-${'x'.repeat(200)}`)
+    ),
+  ]
+
+  const result = enforceConversationScopedToolResultBudget(history, 1)
+  assert.ok(result.compactedCount > 0)
+
+  const errorPart = (result.history[1] as { content: Array<{ output: { value: string } }> })
+    .content[0]
+  assert.equal(errorPart.output.value, errorValue)
+
+  const compactedSuccess = (result.history[2] as { content: Array<{ output: { value: string } }> })
+    .content[0]
+  const parsed = JSON.parse(compactedSuccess.output.value)
+  assert.equal(parsed.__contextRef, 'micro-compacted-tool-result')
 })
 
 test('enforceOversizedUserTextSafetyValve truncates giant user messages', () => {

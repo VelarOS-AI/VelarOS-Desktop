@@ -63,3 +63,33 @@ test('system tool context injects sessionId into runCommand options', async () =
     sessionId: 'session-system',
   })
 })
+
+test('system tool context injects sessionId into background task termination requests', () => {
+  let capturedRequest: unknown
+  const system = new SystemToolContext().buildSystem({
+    sessionId: 'session-system',
+    systemDomainService: {
+      terminateBackgroundTask: (request: unknown) => {
+        capturedRequest = request
+        return {
+          taskId: 'task-1',
+          sessionId: 'session-system',
+          pid: 123,
+          signal: 'SIGTERM',
+          statusBefore: 'running',
+          statusAfter: 'exited',
+          terminated: true,
+          message: 'terminated',
+        }
+      },
+    },
+  } as any)
+
+  const result = (system as any).terminateBackgroundTask({ taskId: 'task-1' })
+
+  assert.deepEqual(capturedRequest, {
+    taskId: 'task-1',
+    sessionId: 'session-system',
+  })
+  assert.equal(result.terminated, true)
+})

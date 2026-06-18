@@ -137,10 +137,25 @@ test('worker thread chat events build nested chat-renderable messages', () => {
       result: { status: 'passed' },
     },
   })
+  const withToolProgress = applyWorkerThreadEventToSession(withToolCall, {
+    kind: 'worker-thread',
+    event: 'chat-event',
+    threadId: 'thread-1',
+    title: '检查实现',
+    timestamp: 12,
+    chatEvent: {
+      type: 'tool-progress',
+      toolCallId: 'worker-tool-1',
+      chunk: 'running tests',
+    },
+  })
 
   const thread = withToolResult.workerThreads[0]
   const assistantMessage = thread?.messages.find((message) => message.role === 'assistant')
   const toolBlock = assistantMessage?.blocks.find((block) => block.type === 'tool-call')
+  const progressToolBlock = withToolProgress.workerThreads[0]?.messages
+    .flatMap((message) => message.blocks)
+    .find((block) => block.type === 'tool-call')
 
   assert.equal(assistantMessage?.blocks[0]?.type, 'text')
   assert.equal(
@@ -150,6 +165,10 @@ test('worker thread chat events build nested chat-renderable messages', () => {
   assert.equal(toolBlock?.type === 'tool-call' ? toolBlock.toolName : null, 'run_command')
   assert.equal(toolBlock?.type === 'tool-call' ? toolBlock.isRunning : null, false)
   assert.deepEqual(toolBlock?.type === 'tool-call' ? toolBlock.result : null, { status: 'passed' })
+  assert.equal(
+    progressToolBlock?.type === 'tool-call' ? progressToolBlock.progress : null,
+    'running tests'
+  )
 })
 
 test('worker thread reconnecting runtime state renders as a bounded status message', () => {

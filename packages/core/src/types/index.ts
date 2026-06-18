@@ -102,6 +102,12 @@ export interface ToolCallBlock {
   startedAt?: number
   /** 工具结束执行的客户端时间戳 */
   finishedAt?: number
+  /** 工具执行期间流式上报的进度文本，不进入模型历史 */
+  progress?: string
+  /** 工具执行期间上报的结构化展示标题，不进入模型历史 */
+  title?: string
+  /** 工具执行期间上报的结构化展示元数据，不进入模型历史 */
+  metadata?: Record<string, unknown>
   /** 工具副作用语义，由后端计算后附加，前端无需解析结果 */
   effects?: StreamToolResultEffects
 }
@@ -1003,6 +1009,19 @@ export interface StreamToolResultPayload {
   evidence?: ChatContextEvidenceRecord[]
 }
 
+export interface StreamToolProgressPayload {
+  toolCallId: string
+  chunk: string
+  timestamp?: number
+}
+
+export interface StreamToolMetadataPayload {
+  toolCallId: string
+  title?: string
+  metadata?: Record<string, unknown>
+  timestamp?: number
+}
+
 export interface StreamExecutionGraphPayload {
   kind: 'execution-graph'
   executionId: string
@@ -1037,6 +1056,8 @@ export type ChatStreamNoticeEvent = {
 export type ChatStreamEvent =
   | { type: 'reasoning'; payload: StreamReasoningPayload }
   | { type: 'tool-call'; payload: StreamToolCallPayload }
+  | { type: 'tool-progress'; payload: StreamToolProgressPayload }
+  | { type: 'tool-metadata'; payload: StreamToolMetadataPayload }
   | { type: 'tool-result'; payload: StreamToolResultPayload }
   | { type: 'worker-thread'; payload: StreamWorkerThreadPayload }
   | { type: 'state'; payload: StreamStatePayload }

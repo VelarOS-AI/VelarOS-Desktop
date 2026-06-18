@@ -54,8 +54,6 @@ export function validateModelHistory(
 ): ModelHistoryValidationResult {
   const issues: ModelHistoryValidationIssue[] = []
   const pendingToolCalls = new Map<string, ToolCallReference>()
-  const seenToolCallIds = new Set<string>()
-  const seenToolResultIds = new Set<string>()
 
   const closePendingBefore = (messageIndex: number, role: string): void => {
     if (!pendingToolCalls.size) return
@@ -97,12 +95,11 @@ export function validateModelHistory(
           addIssue(issues, messageIndex, role, 'tool-call 缺少 toolName', toolCallId)
         }
 
-        if (seenToolCallIds.has(toolCallId)) {
+        if (pendingToolCalls.has(toolCallId)) {
           addIssue(issues, messageIndex, role, '重复 replay 同一个 tool-call', toolCallId)
           return
         }
 
-        seenToolCallIds.add(toolCallId)
         pendingToolCalls.set(toolCallId, { messageIndex, toolName })
       })
       return
@@ -125,6 +122,7 @@ export function validateModelHistory(
     }
 
     const content: unknown[] = message.content
+    const seenToolResultIds = new Set<string>()
     content.forEach((part) => {
       if (!isRecord(part) || part.type !== 'tool-result') {
         addIssue(issues, messageIndex, role, 'tool 消息只能包含 tool-result')

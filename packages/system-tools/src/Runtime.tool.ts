@@ -214,7 +214,7 @@ const globalSearch = defineSystemTool<{
   isConcurrencySafe: () => true,
   execute: async (input, ctx) =>
     // refineContentSearchInput 已确保 content 模式下 maxResultsPerFile 等参数齐全。
-    ctx.system.globalSearch(input),
+    ctx.system.globalSearch(input, ctx.abortSignal),
 })
 
 // 系统级命令执行：不进入 workspace 授权/切换链路，cwd 由系统运行时解析。
@@ -360,7 +360,8 @@ const runCommand = defineSystemTool<{
     const result = await ctx.system.runCommand(
       command,
       { cwd, timeoutMs, background: shouldRunInBackground, maxOutputChars },
-      plan.isDangerous
+      plan.isDangerous,
+      ctx.abortSignal
     )
 
     if (!result.backgroundProcess) return result
@@ -418,33 +419,21 @@ const listBackgroundTasks = defineSystemTool<{
 }>({
   name: 'list_background_tasks',
   role: 'inspect',
-  summary: '列出当前产品启动过的后台任务。',
-  suitable: [
-      '确认当前产品启动的 dev server、watcher 或长任务是否仍在运行。',
-      '排查后台任务对应的端口、日志路径和退出状态。',
-    ],
-  forbidden: [
-      '不要用它查看系统所有进程；本工具只列出产品记录的后台任务。',
-      '不要把历史任务视为当前运行状态；需要时传 onlyRunning=true。',
-    ],
-  protocol: [
-      '排查服务是否活着时先传 onlyRunning=true。',
-      '需要查看失败原因时结合返回的日志路径或 read_recent_logs 继续诊断。',
-    ],
-  usage: ['传 limit 控制结果数量；传 onlyRunning=true 过滤已结束任务。'],
-  examples: [{ onlyRunning: true, limit: 20 }],
-  notes: ['任务列表来自当前产品记录，不代表系统进程全集。'],
+  summary: '列出后台任务。',
+  suitable: ['查 dev server、watcher 或长任务状态。'],
+  forbidden: ['不要查系统全部进程。'],
+  usage: ['传 limit/onlyRunning。'],
+  examples: [{ onlyRunning: true }],
+  notes: ['只返回产品记录。'],
   schema: z.object({
     limit: z.number().int().positive().max(100).optional().describe(
       parameterDescription({
-        description: '最多返回的后台任务数。',
-        usage: ['用于限制返回体积，最大 100。'],
+        description: '最多返回数量。',
       })
     ),
     onlyRunning: z.boolean().optional().describe(
       parameterDescription({
-        description: '是否只返回运行中的任务。',
-        usage: ['排查服务是否仍活着时传 true。'],
+        description: '是否只返回运行中任务。',
       })
     ),
   }),
@@ -462,11 +451,53 @@ const listBackgroundTasks = defineSystemTool<{
   },
 })
 
+// 终止当前产品记录的受管后台任务。
+const terminateBackgroundTask = defineSystemTool<{
+  taskId: string
+  force?: boolean
+}>({
+  name: 'terminate_background_task',
+  role: 'control',
+  summary: '终止后台任务。',
+  suitable: ['后台任务不再需要或卡住。'],
+  forbidden: ['不要猜 taskId。'],
+  usage: ['传 taskId；强制时传 force=true。'],
+  examples: [{ taskId: 'task-abc123' }],
+  notes: ['仅限当前会话可控任务。'],
+  schema: z.object({
+    taskId: z.string().min(1).max(120).describe(
+      parameterDescription({
+        description: '后台任务 id。',
+      })
+    ),
+    force: z.boolean().optional().describe(
+      parameterDescription({
+        description: '是否强制终止。',
+      })
+    ),
+  }),
+  permissions: ['process:exec'],
+  capabilities: {
+    effectKind: 'execute',
+    filesystem: { read: 'none', write: 'none' },
+    concurrency: 'unsafe',
+    phaseHints: ['Mutate', 'Verify'],
+    reason: 'terminate managed background task',
+  },
+  isConcurrencySafe: () => false,
+  execute: async ({ taskId, force }, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+
+    return ctx.system.terminateBackgroundTask({ taskId, force })
+  },
+})
+
 const systemRuntimeTools = {
   run_command: runCommand,
   list_open_ports: listOpenPorts,
   global_search: globalSearch,
   refresh_shell_environment: refreshShellEnvironment,
   list_background_tasks: listBackgroundTasks,
+  terminate_background_task: terminateBackgroundTask,
 }
 export { systemRuntimeTools }

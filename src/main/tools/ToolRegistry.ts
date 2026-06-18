@@ -382,12 +382,12 @@ class ToolRegistry {
         return leftResident ? -1 : 1
       }
 
-      if (!order) return 0
+      if (!order) return left.localeCompare(right)
 
       const leftIndex = order.get(left) ?? Number.MAX_SAFE_INTEGER
       const rightIndex = order.get(right) ?? Number.MAX_SAFE_INTEGER
       if (leftIndex !== rightIndex) return leftIndex - rightIndex
-      return 0
+      return left.localeCompare(right)
     })
   }
 
@@ -447,6 +447,31 @@ class ToolRegistry {
     }
 
     return charsByName
+  }
+
+  /** 估算每个当前可见工具的 provider schema 摘要，用于 prefix-cache 诊断。 */
+  public estimateToolSchemaHashesByName(
+    ctx: ToolContext,
+    allowList?: string[]
+  ): Record<string, string> {
+    const activeProfile = ctx.codingSession.getToolSurfaceProfile()
+    const hashesByName: Record<string, string> = {}
+
+    for (const [name, entry] of this.helper.listAvailableEntries(
+      this.registry,
+      ctx,
+      allowList,
+      'enabled'
+    )) {
+      hashesByName[name] = this.surfaceCatalog.hashForContext(
+        name,
+        entry.tool,
+        ctx,
+        activeProfile
+      )
+    }
+
+    return hashesByName
   }
 
   /**

@@ -30,6 +30,12 @@ function limitWorkerThreadOutput(value: Nullable<string>): Nullable<string> {
   return `${value.slice(0, WorkerThreadOutputMaxChars - WorkerThreadOutputTruncatedSuffix.length).trimEnd()}${WorkerThreadOutputTruncatedSuffix}`
 }
 
+function limitToolProgress(value: string): string {
+  if (value.length <= WorkerThreadOutputMaxChars) return value
+
+  return `${value.slice(0, WorkerThreadOutputMaxChars - WorkerThreadOutputTruncatedSuffix.length).trimEnd()}${WorkerThreadOutputTruncatedSuffix}`
+}
+
 function formatWorkerThreadRuntimeState(
   event: Extract<StreamWorkerThreadChatEvent, { type: 'runtime-state' }>
 ): Nullable<string> {
@@ -232,6 +238,61 @@ function appendToolCall(
   )
 }
 
+function applyToolProgress(
+  messages: ChatMessage[],
+  event: Extract<StreamWorkerThreadChatEvent, { type: 'tool-progress' }>
+): ChatMessage[] {
+  if (!event.chunk) return messages
+  let changed = false
+
+  const nextMessages = messages.map((message) => {
+    let messageChanged = false
+    const blocks = message.blocks.map((block): ContentBlock => {
+      if (block.type !== 'tool-call' || block.toolCallId !== event.toolCallId) return block
+
+      messageChanged = true
+      changed = true
+      return {
+        ...block,
+        progress: limitToolProgress(`${block.progress ?? ''}${event.chunk}`),
+      } satisfies ToolCallBlock
+    })
+
+    return messageChanged ? { ...message, blocks } : message
+  })
+
+  return changed ? nextMessages : messages
+}
+
+function applyToolMetadata(
+  messages: ChatMessage[],
+  event: Extract<StreamWorkerThreadChatEvent, { type: 'tool-metadata' }>
+): ChatMessage[] {
+  const title = event.title?.trim()
+  const metadata = event.metadata
+  if (!title && !metadata) return messages
+  let changed = false
+
+  const nextMessages = messages.map((message) => {
+    let messageChanged = false
+    const blocks = message.blocks.map((block): ContentBlock => {
+      if (block.type !== 'tool-call' || block.toolCallId !== event.toolCallId) return block
+
+      messageChanged = true
+      changed = true
+      return {
+        ...block,
+        title: title || block.title,
+        metadata: metadata ?? block.metadata,
+      } satisfies ToolCallBlock
+    })
+
+    return messageChanged ? { ...message, blocks } : message
+  })
+
+  return changed ? nextMessages : messages
+}
+
 function applyToolResult(
   messages: ChatMessage[],
   event: Extract<StreamWorkerThreadChatEvent, { type: 'tool-done' }>,
@@ -357,6 +418,10 @@ function applyChatEventToMessages(
       return appendReasoningDelta(messages, threadId, event, timestamp)
     case 'tool-start':
       return appendToolCall(messages, threadId, event, timestamp)
+    case 'tool-progress':
+      return applyToolProgress(messages, event)
+    case 'tool-metadata':
+      return applyToolMetadata(messages, event)
     case 'tool-done':
       return applyToolResult(messages, event, timestamp)
     case 'notice':

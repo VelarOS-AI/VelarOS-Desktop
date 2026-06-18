@@ -21,15 +21,17 @@ const systemProjectExtensionTools = {
 /**
  * 默认系统控制工具集合。
  *
- * 默认模型工具面收敛为少量正交 primitive。高层项目发现、运行时诊断留在
- * systemExtensionTools 单独启用；旧 atomic 名称已经退出注册面。
+ * 默认模型工具面收敛为少量正交基础工具。高层项目发现、运行时诊断留在
+ * 扩展工具面单独启用；旧原子工具名已经退出注册面。
  *
- * 注意：system-control 的 shell primitive 名为 bash；项目工作区命令使用
+ * 注意：系统控制里的 shell 基础工具名为 bash；项目工作区命令使用
  * ws_run_command。
  */
 const rawSystemTools = {
   ...systemPrimitiveTools,
   get_system_overview: systemOverviewTools.get_system_overview,
+  list_background_tasks: systemRuntimeTools.list_background_tasks,
+  terminate_background_task: systemRuntimeTools.terminate_background_task,
   workspace_roots: systemWorkspaceTools.workspace_roots,
   workspace_add_root: systemWorkspaceTools.workspace_add_root,
   workspace_switch_root: systemWorkspaceTools.workspace_switch_root,

@@ -1,2 +1,8 @@
 export { applyDeltaToSession, applyReasoningDeltaToSession } from './chatStreamTextState'
-export { applyNoticeToSession,applyToolCallToSession, applyToolResultToSession } from './chatStreamToolState'
+export {
+  applyNoticeToSession,
+  applyToolCallToSession,
+  applyToolMetadataToSession,
+  applyToolProgressToSession,
+  applyToolResultToSession,
+} from './chatStreamToolState'

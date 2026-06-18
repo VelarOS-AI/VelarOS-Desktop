@@ -6,6 +6,8 @@ import type {
   StreamReasoningPayload,
   StreamStatePayload,
   StreamToolCallPayload,
+  StreamToolMetadataPayload,
+  StreamToolProgressPayload,
   StreamToolResultPayload,
   StreamTurnContextPayload,
   StreamWorkerThreadPayload,
@@ -142,6 +144,57 @@ class ExecutionEventBus {
               toolName: event.toolName,
               args: event.args,
               categoryId: event.categoryId,
+            },
+          })
+          return
+        }
+
+        if (event.type === 'tool-progress' && options) {
+          this.emitWorkerThread({
+            kind: 'worker-thread',
+            event: 'chat-event',
+            threadId: options.threadId,
+            taskId: toNullable(options.taskId),
+            nodeId: toNullable(options.nodeId),
+            title: options.title,
+            agentName: toNullable(options.agentName),
+            roleId: toNullable(options.roleId),
+            phase: toNullable(options.phase),
+            status: 'running',
+            workspaceTarget: toNullable(options.workspaceTarget),
+            dag: toNullable(options.dag),
+            timestamp: event.timestamp ?? Date.now(),
+            chatEvent: {
+              type: 'tool-progress',
+              toolCallId: event.toolCallId,
+              chunk: event.chunk,
+              timestamp: event.timestamp,
+            },
+          })
+          return
+        }
+
+        if (event.type === 'tool-metadata' && options) {
+          this.emitWorkerThread({
+            kind: 'worker-thread',
+            event: 'chat-event',
+            threadId: options.threadId,
+            taskId: toNullable(options.taskId),
+            nodeId: toNullable(options.nodeId),
+            title: options.title,
+            agentName: toNullable(options.agentName),
+            roleId: toNullable(options.roleId),
+            phase: toNullable(options.phase),
+            status: 'running',
+            workspaceTarget: toNullable(options.workspaceTarget),
+            dag: toNullable(options.dag),
+            timestamp: event.timestamp ?? Date.now(),
+            chatEvent: {
+              type: 'tool-metadata',
+              toolCallId: event.toolCallId,
+              title: event.title,
+              metadata: event.metadata,
+              timestamp: event.timestamp,
             },
           })
           return
@@ -310,6 +363,27 @@ class ExecutionEventBus {
       toolName: payload.toolName,
       args: payload.args,
       categoryId: payload.categoryId,
+    })
+  }
+
+  /** 工具执行期间的增量进度。 */
+  public emitToolProgress(payload: StreamToolProgressPayload): void {
+    this.emitAgent({
+      type: 'tool-progress',
+      toolCallId: payload.toolCallId,
+      chunk: payload.chunk,
+      timestamp: payload.timestamp,
+    })
+  }
+
+  /** 工具执行期间的结构化展示元数据。 */
+  public emitToolMetadata(payload: StreamToolMetadataPayload): void {
+    this.emitAgent({
+      type: 'tool-metadata',
+      toolCallId: payload.toolCallId,
+      title: payload.title,
+      metadata: payload.metadata,
+      timestamp: payload.timestamp,
     })
   }
 

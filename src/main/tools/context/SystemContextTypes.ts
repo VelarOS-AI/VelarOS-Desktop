@@ -2,6 +2,8 @@ import type {
   SystemActiveProjectInference,
   SystemBackgroundTaskQueryOptions,
   SystemBackgroundTaskRecord,
+  SystemBackgroundTaskTerminateRequest,
+  SystemBackgroundTaskTerminateResult,
   SystemCommandResult,
   SystemCommandRunQueryOptions,
   SystemCommandRunRecord,
@@ -47,7 +49,10 @@ export interface ToolSystemApi {
   /** 检查 shell、PATH、常用命令是否可用。 */
   inspectEnvironment: (commands?: string[]) => Promise<SystemEnvironmentInspection>
   /** 在系统范围搜索项目、文件或应用线索。 */
-  globalSearch: (options: SystemGlobalSearchOptions) => Promise<SystemGlobalSearchResult>
+  globalSearch: (
+    options: SystemGlobalSearchOptions,
+    abortSignal?: AbortSignal
+  ) => Promise<SystemGlobalSearchResult>
   /** 读取 CPU/内存等系统指标快照。 */
   getSystemMetrics: () => Promise<SystemMetricsSnapshot>
   /** 扫描本机可识别的项目目录。 */
@@ -88,6 +93,10 @@ export interface ToolSystemApi {
   listBackgroundTasks: (
     options?: SystemBackgroundTaskQueryOptions
   ) => Promise<SystemBackgroundTaskRecord[]>
+  /** 终止当前会话可控制的后台任务。 */
+  terminateBackgroundTask: (
+    request: Omit<SystemBackgroundTaskTerminateRequest, 'sessionId'>
+  ) => SystemBackgroundTaskTerminateResult
   /** 列出已授权工作区 root。 */
   listWorkspaceRoots: () => WorkspaceRootEntry[]
   /** 新增工作区 root。 */
@@ -121,7 +130,8 @@ export interface ToolSystemApi {
   runCommand: (
     command: string,
     options?: SystemRunCommandOptions,
-    allowDangerous?: boolean
+    allowDangerous?: boolean,
+    abortSignal?: AbortSignal
   ) => Promise<SystemCommandResult>
   /** 当前平台是否支持刷新 shell 环境。 */
   canRefreshShellEnvironment: () => boolean

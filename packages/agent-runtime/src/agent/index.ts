@@ -98,6 +98,10 @@ export {
   isLowSignalIntentText,
   normalizeIntentText,
 } from './IntentSignals'
+export {
+  mergeSessionPromptCacheProviderOptions,
+  resolveSessionPromptCacheKey,
+} from './model-request-options'
 export type {
   AgentLoopContextCompactionPayload,
   AgentLoopLogger,
@@ -178,6 +182,8 @@ export {
   AiSdkMaxRetries,
   type ConnectionRetryOptions,
   isContextOverflowError,
+  isContextOverflowReplayUnsafe,
+  markContextOverflowReplayUnsafe,
   MaxConnectionRetryAttempts,
   AgentConnectionRetryHelper as RetryPolicy,
 } from './retry'

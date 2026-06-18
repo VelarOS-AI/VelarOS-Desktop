@@ -16,6 +16,15 @@ import {
   type ModelRequestStreamTextInput,
 } from '@velaros/model-runtime'
 
+import {
+  buildKernelContextEpoch,
+  buildKernelPrefixShape,
+  completeProviderTurnSnapshot,
+  KernelPrefixShapeTracker,
+  ProviderTurnEventReducer,
+  type ProviderTurnSnapshot,
+  recordKernelPrefixShapeDiagnostic,
+} from '../kernel'
 import type { ToolExecutionPolicyRegistry } from '../tools'
 
 import {
@@ -24,6 +33,7 @@ import {
   ProviderRequestCompiler,
 } from './context'
 import {
+  createInternalFollowUpMessage,
   type AgentHistoryToolContext,
   type AgentTurnHistoryHelper,
   type AssistantContentPart,
@@ -32,17 +42,22 @@ import { ProviderTurnRequestHelper } from './ProviderTurnRequestHelper'
 import {
   type AgentConnectionRetryHelper,
   AiSdkMaxRetries,
+  isContextOverflowError,
+  markContextOverflowReplayUnsafe,
   MaxConnectionRetryAttempts,
 } from './retry'
 import {
   type ConsumeAssistantStreamArgs,
+  type InterruptedStreamPartial,
   StreamConsumer,
   type StreamConsumerEvents,
   type StreamConsumerToolExecutor,
   type StreamConsumerTurnState,
 } from './stream'
+import { mergeSessionPromptCacheProviderOptions } from './model-request-options'
 
 const PromptCacheMinStableSystemChars = 2000
+const MaxStreamContinuationRecoveryAttempts = 1
 
 interface SystemPromptDelivery {
   system?: string
@@ -99,6 +114,10 @@ interface StreamTurnToolRegistry<
     toolContext: TToolContext,
     allowedTools?: string[]
   ) => Record<string, number>
+  estimateToolSchemaHashesByName?: (
+    toolContext: TToolContext,
+    allowedTools?: string[]
+  ) => Record<string, string>
 }
 
 interface StreamTurnEvents extends StreamConsumerEvents {
@@ -148,6 +167,7 @@ export interface ExecuteStreamTurnArgs<
   abortSignal: AbortSignal
   /** 当前轮次。 */
   turn: number
+  onProviderTurnSnapshot?: LooseOptional<(snapshot: ProviderTurnSnapshot) => void>
 }
 
 export interface StreamTurnResult {
@@ -169,6 +189,7 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
   private readonly requestCompiler = new ProviderRequestCompiler()
   private readonly log = logRuntime.tag('StreamTurn')
   private readonly turnRequestHelper = new ProviderTurnRequestHelper(this.log, 'stream')
+  private readonly prefixShapeTracker = new KernelPrefixShapeTracker()
 
   constructor(
     /** 用于生成当前可见 AI tools。 */
@@ -190,6 +211,8 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
     const turnState = this.createTurnState(args.turn)
     const startedAt = Date.now()
     let didLogTurnEnd = false
+    let providerTurnReducer: LooseOptional<ProviderTurnEventReducer> = null
+    let streamContinuationRecoveries = 0
     this.log.info('model stream turn start', {
       turn: args.turn,
       model: args.model,
@@ -197,131 +220,230 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
 
     try {
       // TODO[主链路-40]: 连接重试包住真正的模型请求；只有还没产生可见输出/工具副作用时才允许重试。
-      const assistantContent = await this.connectionRetryHelper.runWithConnectionRetry(
-        async () => {
-          this.resetTurnState(turnState)
-          // TODO[主链路-41]: 本轮真正发起 LLM 流式请求；system/history/tools/model 都在这里交给统一请求层，重试边界由 AgentConnectionRetryHelper 控制。
-          args.events.emitRuntime(ChatRuntimeEvents.phase('requesting-model'))
-          this.log.info('model request start', {
-            turn: args.turn,
-            model: args.model,
-            historyMessages: args.history.length,
-          })
-          const systemDelivery = buildSystemPromptDelivery(args.systemPrompt, args.stableCutoff)
-          const providerSystem = systemDelivery.system ?? ''
-          const contextAttentionEnabled =
-            args.contextAttentionRouterEnabled ||
-            Boolean(args.contextAttentionRouterMode && args.contextAttentionRouterMode !== 'off')
-          const recallContextRequired =
-            contextAttentionEnabled || Boolean(args.toolContext.contextPayloadStore)
-          const providerToolNamePlan = this.turnRequestHelper.resolveProviderToolNamePlan(
-            args.history,
-            recallContextRequired && args.allowTools
-              ? [...args.allowTools, 'recall_context']
-              : args.allowTools
-          )
-          const aiTools = this.toolRegistry.toAiTools(
-            args.toolContext,
-            providerToolNamePlan.providerToolNames,
-            {
-              toolSchemaChars: args.toolSchemaChars,
-              historyToolNames: providerToolNamePlan.historyToolNames,
-            }
-          )
-          const providerAvailableToolNames = Object.keys(aiTools).sort((left, right) =>
-            left.localeCompare(right)
-          )
-          const contextMemoryInputs = await this.turnRequestHelper.resolveContextMemoryInputs(
-            args.toolContext
-          )
-          const compiledRequest = await compileProviderSendRequest(
-            {
-              sessionId: args.toolContext.sessionId?.trim() || 'unknown-session',
-              rawHistoryMessages: args.history,
-              leadingMessages: systemDelivery.leadingMessages,
-              phase: 'stream',
-              turn: args.turn,
-              payloadStore: args.toolContext.contextPayloadStore,
-              toolContext: args.toolContext,
-              model: args.model,
-              systemPrompt: providerSystem,
-              toolSchemaChars: this.turnRequestHelper.resolveToolSchemaChars(
+      let assistantContent: AssistantContentPart[] = []
+      while (true) {
+        const interrupted = { partial: null as Nullable<InterruptedStreamPartial> }
+        try {
+          assistantContent = await this.connectionRetryHelper.runWithConnectionRetry(
+            async () => {
+              this.resetTurnState(turnState)
+              // TODO[主链路-41]: 本轮真正发起 LLM 流式请求；system/history/tools/model 都在这里交给统一请求层，重试边界由 AgentConnectionRetryHelper 控制。
+              args.events.emitRuntime(ChatRuntimeEvents.phase('requesting-model'))
+              this.log.info('model request start', {
+                turn: args.turn,
+                model: args.model,
+                historyMessages: args.history.length,
+              })
+              const systemDelivery = buildSystemPromptDelivery(
+                args.systemPrompt,
+                args.stableCutoff
+              )
+              const providerSystem = systemDelivery.system ?? ''
+              const contextAttentionEnabled =
+                args.contextAttentionRouterEnabled ||
+                Boolean(
+                  args.contextAttentionRouterMode &&
+                    args.contextAttentionRouterMode !== 'off'
+                )
+              const recallContextRequired =
+                contextAttentionEnabled || Boolean(args.toolContext.contextPayloadStore)
+              const providerToolNamePlan = this.turnRequestHelper.resolveProviderToolNamePlan(
+                args.history,
+                recallContextRequired && args.allowTools
+                  ? [...args.allowTools, 'recall_context']
+                  : args.allowTools
+              )
+              const aiTools = this.toolRegistry.toAiTools(
+                args.toolContext,
+                providerToolNamePlan.providerToolNames,
+                {
+                  toolSchemaChars: args.toolSchemaChars,
+                  historyToolNames: providerToolNamePlan.historyToolNames,
+                }
+              )
+              const providerAvailableToolNames = Object.keys(aiTools).sort((left, right) =>
+                left.localeCompare(right)
+              )
+              const contextMemoryInputs = await this.turnRequestHelper.resolveContextMemoryInputs(
+                args.toolContext
+              )
+              const toolSchemaChars = this.turnRequestHelper.resolveToolSchemaChars(
                 this.toolRegistry,
                 args.toolContext,
                 providerAvailableToolNames,
                 aiTools,
                 args.toolSchemaChars
-              ),
-              availableToolNames: providerAvailableToolNames,
-              toolChoiceName: this.resolveToolChoiceName(args.toolChoice),
-              toolPayloadReferenceBudgetChars: 8_000,
-              activeTask: contextMemoryInputs.activeTask,
-              pinnedEvidence: contextMemoryInputs.pinnedEvidence,
-              contextWindow: args.contextWindow ?? args.contextUsageOptions?.contextWindow,
-              contextUsageOptions: args.contextUsageOptions,
-              contextAttentionRouterEnabled: args.contextAttentionRouterEnabled,
-              contextAttentionRouterMode: args.contextAttentionRouterMode,
-              buildToolPayloadRefs: (providerMessages) =>
-                this.turnRequestHelper.buildToolPayloadRefs(args.toolContext, providerMessages),
-            },
-            this.requestCompiler
-          )
-          this.turnRequestHelper.emitContextUsageEstimate(compiledRequest, {
-            events: args.events,
-            turn: args.turn,
-            model: args.model,
-          })
-          this.turnRequestHelper.assertProviderRequestAllowed(compiledRequest, args.turn)
-          args.executor.configureContextAttentionGuard?.({
-            providerMessages: compiledRequest.messages,
-          })
-          const stream = this.modelRequestService.openAgentStreamTurn<ToolSet>({
-            model: args.provider(args.model, args.modelRequestOptions),
-            system: compiledRequest.system,
-            messages: compiledRequest.messages,
-            tools: aiTools,
-            toolChoice: args.toolChoice,
-            providerOptions: args.modelRequestOptions
-              ?.providerOptions as ModelRequestStreamTextInput<ToolSet>['providerOptions'],
-            abortSignal: args.abortSignal,
-            maxRetries: AiSdkMaxRetries,
-            includeRawChunks: true,
-            onError: ({ error }) => {
-              const appError = AppError.from(error)
-              this.log.warn('streamText error event', {
-                code: appError.code,
+              )
+              const toolSchemaHashes = this.toolRegistry.estimateToolSchemaHashesByName?.(
+                args.toolContext,
+                providerAvailableToolNames
+              )
+              const compiledRequest = await compileProviderSendRequest(
+                {
+                  sessionId: args.toolContext.sessionId?.trim() || 'unknown-session',
+                  rawHistoryMessages: args.history,
+                  leadingMessages: systemDelivery.leadingMessages,
+                  phase: 'stream',
+                  turn: args.turn,
+                  payloadStore: args.toolContext.contextPayloadStore,
+                  toolContext: args.toolContext,
+                  model: args.model,
+                  systemPrompt: providerSystem,
+                  toolSchemaChars,
+                  availableToolNames: providerAvailableToolNames,
+                  toolChoiceName: this.resolveToolChoiceName(args.toolChoice),
+                  toolPayloadReferenceBudgetChars: 8_000,
+                  activeTask: contextMemoryInputs.activeTask,
+                  pinnedEvidence: contextMemoryInputs.pinnedEvidence,
+                  contextWindow: args.contextWindow ?? args.contextUsageOptions?.contextWindow,
+                  contextUsageOptions: args.contextUsageOptions,
+                  contextAttentionRouterEnabled: args.contextAttentionRouterEnabled,
+                  contextAttentionRouterMode: args.contextAttentionRouterMode,
+                  buildToolPayloadRefs: (providerMessages) =>
+                    this.turnRequestHelper.buildToolPayloadRefs(
+                      args.toolContext,
+                      providerMessages
+                    ),
+                },
+                this.requestCompiler
+              )
+              this.turnRequestHelper.emitContextUsageEstimate(compiledRequest, {
+                events: args.events,
+                turn: args.turn,
+                model: args.model,
+              })
+              this.turnRequestHelper.assertProviderRequestAllowed(compiledRequest, args.turn)
+              args.executor.configureContextAttentionGuard?.({
+                providerMessages: compiledRequest.messages,
+              })
+              providerTurnReducer = this.createProviderTurnReducer(args)
+              const prefixShapeRecord = this.prefixShapeTracker.record({
+                sessionId: args.toolContext.sessionId,
+                phase: 'stream',
+                model: args.model,
+                current: buildKernelPrefixShape({
+                  systemPrompt: args.systemPrompt,
+                  availableToolNames: providerAvailableToolNames,
+                  toolSchemaChars,
+                  toolSchemaHashes,
+                }),
+              })
+              recordKernelPrefixShapeDiagnostic(providerTurnReducer, prefixShapeRecord)
+              args.executor.configureProviderTurnReducer?.(
+                providerTurnReducer,
+                args.onProviderTurnSnapshot
+              )
+              const stream = this.modelRequestService.openAgentStreamTurn<ToolSet>({
+                model: args.provider(args.model, args.modelRequestOptions),
+                system: compiledRequest.system,
+                messages: compiledRequest.messages,
+                tools: aiTools,
+                toolChoice: args.toolChoice,
+                providerOptions: mergeSessionPromptCacheProviderOptions(
+                  args.modelRequestOptions,
+                  args.toolContext.sessionId
+                ) as ModelRequestStreamTextInput<ToolSet>['providerOptions'],
+                abortSignal: args.abortSignal,
+                maxRetries: AiSdkMaxRetries,
+                includeRawChunks: true,
+                onError: ({ error }) => {
+                  const appError = AppError.from(error)
+                  this.log.warn('streamText error event', {
+                    code: appError.code,
+                  })
+                },
+              })
+
+              // TODO[主链路-42]: fullStream 消费阶段会把文本增量发给 UI，并在遇到 tool-call 时立即 enqueue 工具执行。
+              return this.consumeAssistantStream(stream.fullStream, turnState, {
+                ...args,
+                contextPressure: {
+                  percent: compiledRequest.estimate.percent,
+                  usableContextWindow: compiledRequest.estimate.usableContextWindow,
+                },
+                requestFingerprint: compiledRequest.requestFingerprint,
+                contextEpoch: buildKernelContextEpoch({
+                  sessionId: args.toolContext.sessionId?.trim() || 'unknown-session',
+                  phase: 'stream',
+                  turn: args.turn,
+                  model: args.model,
+                  messageCount: compiledRequest.messages.length,
+                  availableToolNames: providerAvailableToolNames,
+                  requestFingerprint: compiledRequest.requestFingerprint,
+                  contextUsage: {
+                    estimatedTokens: compiledRequest.estimate.estimatedTokens,
+                    tokenPercent: compiledRequest.estimate.tokenPercent,
+                    usableContextWindow: compiledRequest.estimate.usableContextWindow,
+                  },
+                }),
+                providerTurnReducer,
+                onInterruptedPartial: (partial) => {
+                  interrupted.partial = partial
+                },
               })
             },
-          })
-
-          // TODO[主链路-42]: fullStream 消费阶段会把文本增量发给 UI，并在遇到 tool-call 时立即 enqueue 工具执行。
-          return this.consumeAssistantStream(stream.fullStream, turnState, {
-            ...args,
-            contextPressure: {
-              percent: compiledRequest.estimate.percent,
-              usableContextWindow: compiledRequest.estimate.usableContextWindow,
-            },
-            requestFingerprint: compiledRequest.requestFingerprint,
-          })
-        },
-        {
-          phase: 'stream',
-          turn: args.turn,
-          abortSignal: args.abortSignal,
-          hasVisibleOutput: () => turnState.hasVisibleOutput,
-          hasToolUse: () => turnState.hasToolUse,
-          onRetry: (error, attempt) => {
-            args.events.emitRuntime(
-              ChatRuntimeEvents.retryingTurn(
-                args.turn,
-                attempt,
-                MaxConnectionRetryAttempts,
-                error.message
-              )
+            {
+              phase: 'stream',
+              turn: args.turn,
+              abortSignal: args.abortSignal,
+              hasVisibleOutput: () => turnState.hasVisibleOutput,
+              hasToolUse: () => turnState.hasToolUse,
+              onRetry: (error, attempt) => {
+                args.events.emitRuntime(
+                  ChatRuntimeEvents.retryingTurn(
+                    args.turn,
+                    attempt,
+                    MaxConnectionRetryAttempts,
+                    error.message
+                  )
+                )
+              },
+            }
+          )
+          break
+        } catch (error) {
+          const interruptedPartial = interrupted.partial
+          if (
+            !this.shouldRecoverInterruptedStream(
+              error,
+              args,
+              interruptedPartial,
+              streamContinuationRecoveries
             )
-          },
+          ) {
+            throw error
+          }
+
+          streamContinuationRecoveries += 1
+          this.emitProviderTurnSnapshot(args, providerTurnReducer, { requirePendingTools: true })
+          providerTurnReducer = null
+          const appendedAssistant = this.appendInterruptedStreamRecoveryMessages(
+            args.history,
+            interruptedPartial
+          )
+          const appError = AppError.from(error)
+          args.events.emitRuntime(
+            ChatRuntimeEvents.retryingTurn(
+              args.turn,
+              streamContinuationRecoveries,
+              MaxStreamContinuationRecoveryAttempts,
+              appError.message
+            )
+          )
+          this.log.warn(
+            'model stream interrupted after partial output, requesting continuation',
+            {
+              turn: args.turn,
+              model: args.model,
+              recoveryAttempt: streamContinuationRecoveries,
+              assistantContentParts: interruptedPartial.assistantContent.length,
+              appendedAssistant,
+              hasPendingToolCalls: interruptedPartial.hasPendingToolCalls,
+              code: appError.code,
+            }
+          )
         }
-      )
+      }
 
       this.log.info('model stream turn end', {
         turn: args.turn,
@@ -330,10 +452,16 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
       })
       didLogTurnEnd = true
       // 取消时丢弃尚未完成的 assistantContent；否则会写入孤儿 tool-call 而后续不会再追加 tool-result，破坏 history 的成对结构。
-      if (args.abortSignal.aborted) return { hasToolUse: false }
+      if (args.abortSignal.aborted) {
+        this.emitProviderTurnSnapshot(args, providerTurnReducer, { requirePendingTools: true })
+        return { hasToolUse: false }
+      }
 
       // TODO[主链路-43]: stream 结束后把 assistant 文本/tool-call 写回 history；如果有工具，外层 loop 会继续追加 tool result。
       this.turnHistoryHelper.appendAssistantMessage(args.history, assistantContent)
+      if (!turnState.hasToolUse) {
+        this.emitProviderTurnSnapshot(args, providerTurnReducer)
+      }
       args.events.emitAssistantRaw({
         kind: 'assistant-raw',
         turn: args.turn,
@@ -341,6 +469,12 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
       })
       return { hasToolUse: turnState.hasToolUse, inputTokens: toNullable(turnState.inputTokens) }
     } catch (error) {
+      if (isContextOverflowError(error) && (turnState.hasVisibleOutput || turnState.hasToolUse)) {
+        markContextOverflowReplayUnsafe(error, {
+          hasVisibleOutput: turnState.hasVisibleOutput,
+          hasToolUse: turnState.hasToolUse,
+        })
+      }
       if (!didLogTurnEnd) {
         this.log.info('model stream turn end', {
           turn: args.turn,
@@ -348,6 +482,7 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
           durationMs: Date.now() - startedAt,
         })
       }
+      this.emitProviderTurnSnapshot(args, providerTurnReducer, { requirePendingTools: true })
       throw error
     }
   }
@@ -378,8 +513,77 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
     turnState.hasVisibleOutput = false
   }
 
+  private shouldRecoverInterruptedStream(
+    error: unknown,
+    args: ExecuteStreamTurnArgs<TToolContext>,
+    partial: Nullable<InterruptedStreamPartial>,
+    recoveryAttempts: number
+  ): partial is InterruptedStreamPartial {
+    if (!partial) return false
+    if (args.abortSignal.aborted) return false
+    if (recoveryAttempts >= MaxStreamContinuationRecoveryAttempts) return false
+    if (partial.assistantContent.isEmpty && !partial.hasPendingToolCalls) return false
+
+    return this.connectionRetryHelper.isTransientConnectionError(AppError.from(error))
+  }
+
+  private appendInterruptedStreamRecoveryMessages(
+    history: ModelMessage[],
+    partial: InterruptedStreamPartial
+  ): boolean {
+    const beforeLength = history.length
+    this.turnHistoryHelper.appendAssistantMessage(history, partial.assistantContent)
+    const appendedAssistant = history.length > beforeLength
+
+    history.push(
+      createInternalFollowUpMessage(
+        this.buildInterruptedStreamRecoveryPrompt(partial, appendedAssistant)
+      )
+    )
+    return appendedAssistant
+  }
+
+  private buildInterruptedStreamRecoveryPrompt(
+    partial: InterruptedStreamPartial,
+    appendedAssistant: boolean
+  ): string {
+    const lines = [
+      'The previous assistant stream was interrupted by a transient provider connection failure.',
+    ]
+
+    if (appendedAssistant) {
+      lines.push(
+        [
+          'The visible assistant text that was already streamed has been preserved in the conversation history.',
+          'Continue from that point.',
+          'Do not repeat the already streamed text.',
+        ].join(' ')
+      )
+    } else if (!partial.hasPendingToolCalls) {
+      lines.push(
+        [
+          'Continue the answer now.',
+          'Do not repeat any visible text that may already have been streamed.',
+        ].join(' ')
+      )
+    }
+
+    if (partial.hasPendingToolCalls) {
+      lines.push(
+        [
+          'A tool call was started but the stream ended before VelarOS accepted it.',
+          'It was not executed and no tool result exists.',
+          'If a tool is still needed, emit a fresh complete tool call with full valid arguments.',
+        ].join(' ')
+      )
+    }
+
+    lines.push('Continue now.')
+    return lines.join('\n')
+  }
+
   private resolveToolChoiceName(toolChoice?: ToolChoice<ToolSet>): LooseOptional<string> {
-    if (!toolChoice || !isObject(toolChoice) ) return undefined
+    if (!toolChoice || !isObject(toolChoice)) return undefined
 
     const candidate = (toolChoice as { type?: unknown; toolName?: unknown })
     if (candidate.type !== 'tool' || !isString(candidate.toolName)) return undefined
@@ -388,8 +592,39 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
     return trimmed || undefined
   }
 
+  private createProviderTurnReducer(
+    args: ExecuteStreamTurnArgs<TToolContext>
+  ): ProviderTurnEventReducer {
+    const sessionId = args.toolContext.sessionId?.trim() || 'unknown-session'
+    return new ProviderTurnEventReducer({
+      turnId: `${sessionId}:stream:${args.turn}`,
+    })
+  }
+
+  private emitProviderTurnSnapshot(
+    args: ExecuteStreamTurnArgs<TToolContext>,
+    reducer: LooseOptional<ProviderTurnEventReducer>,
+    options: { requirePendingTools?: boolean } = {}
+  ): void {
+    if (!reducer || !args.onProviderTurnSnapshot) return
+    if (options.requirePendingTools && reducer.pendingToolCallIds().isEmpty) return
+
+    try {
+      const completion = completeProviderTurnSnapshot(reducer, { interruptPendingTools: true })
+      if (!completion.interruptedToolCallIds.isEmpty) {
+        this.log.warn('provider turn snapshot interrupted pending tools', {
+          toolCallIds: completion.interruptedToolCallIds,
+        })
+      }
+      args.onProviderTurnSnapshot(completion.snapshot)
+    } catch (error) {
+      this.log.warn('provider turn snapshot completion failed', {
+        error: AppError.getMessage(error),
+      })
+    }
+  }
 }
 
-export { buildSystemPromptDelivery, PromptCacheMinStableSystemChars,StreamTurn }
+export { buildSystemPromptDelivery, PromptCacheMinStableSystemChars, StreamTurn }
 export { StreamTurn as AgentStreamTurnHelper }
 export type { StreamTurnEvents, StreamTurnProvider, StreamTurnToolContext, StreamTurnToolRegistry }

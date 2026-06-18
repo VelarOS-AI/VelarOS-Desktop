@@ -1160,6 +1160,65 @@ test('default system tool surface does not register global_search', () => {
   assert.equal(systemTools.grep.schema instanceof z.ZodObject, true)
 })
 
+test('default system tool surface exposes background task control', async () => {
+  const tools = systemTools as Record<string, any>
+
+  assert.equal(tools.list_background_tasks.schema.safeParse({ onlyRunning: true, limit: 20 }).success, true)
+  assert.equal(tools.terminate_background_task.schema.safeParse({ taskId: 'task-1' }).success, true)
+
+  const calls: unknown[] = []
+  const context = {
+    abortSignal: new AbortController().signal,
+    system: {
+      listBackgroundTasks: async (options: unknown) => {
+        calls.push(['list', options])
+        return [{ id: 'task-1', status: 'running' }]
+      },
+      terminateBackgroundTask: async (request: unknown) => {
+        calls.push(['terminate', request])
+        return {
+          taskId: 'task-1',
+          sessionId: 'session-a',
+          pid: 123,
+          signal: 'SIGTERM',
+          statusBefore: 'running',
+          statusAfter: 'exited',
+          terminated: true,
+          message: '后台进程已发送终止信号。',
+        }
+      },
+    },
+  } as any
+
+  const listResult = await tools.list_background_tasks.execute(
+    { onlyRunning: true, limit: 20 },
+    context
+  )
+  const terminateResult = await tools.terminate_background_task.execute(
+    { taskId: 'task-1' },
+    context
+  )
+
+  assert.deepEqual(calls, [
+    ['list', { limit: 20, onlyRunning: true }],
+    ['terminate', { taskId: 'task-1', force: undefined }],
+  ])
+  assert.deepEqual(listResult, {
+    count: 1,
+    tasks: [{ id: 'task-1', status: 'running' }],
+  })
+  assert.deepEqual(terminateResult, {
+    taskId: 'task-1',
+    sessionId: 'session-a',
+    pid: 123,
+    signal: 'SIGTERM',
+    statusBefore: 'running',
+    statusAfter: 'exited',
+    terminated: true,
+    message: '后台进程已发送终止信号。',
+  })
+})
+
 test('all bundled tool schemas stay top-level object schemas', () => {
   for (const [name, tool] of Object.entries(allBuiltinToolDefinitions)) {
     assert.equal(

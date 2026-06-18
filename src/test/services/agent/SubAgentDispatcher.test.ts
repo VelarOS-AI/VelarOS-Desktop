@@ -8,8 +8,13 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { parseSubAgentToolResult,resolveSubAgentTypeConfig, SubAgentGuidanceRelayRegistry } from '@velaros/agent-runtime'
-import { type SubAgentTypeId,SubAgentTypeIds } from '@velaros/core/constants/subAgent'
+import {
+  KernelBackgroundJobManager,
+  parseSubAgentToolResult,
+  resolveSubAgentTypeConfig,
+  SubAgentGuidanceRelayRegistry,
+} from '@velaros/agent-runtime'
+import { type SubAgentTypeId, SubAgentTypeIds } from '@velaros/core/constants/subAgent'
 import { AppError } from '@velaros/core/error'
 
 import { CodingSessionTracker } from '../../../main/agent/CodingSessionTracker'
@@ -119,7 +124,8 @@ function createRecordingExecution(
 function createDispatcher(
   router: any,
   registry = new SubAgentGuidanceRelayRegistry(),
-  collaborationCoordinator?: any
+  collaborationCoordinator?: any,
+  backgroundJobManager?: KernelBackgroundJobManager
 ): SubAgentDispatcher {
   return new SubAgentDispatcher(
     router as any,
@@ -129,7 +135,8 @@ function createDispatcher(
       chatConfig: baseConfig,
     } as any,
     registry,
-    collaborationCoordinator
+    collaborationCoordinator,
+    backgroundJobManager
   )
 }
 
@@ -203,7 +210,13 @@ test('resolveSubAgentTypeConfig exposes long-tail presets as fixed small tool fa
 test('SubAgentDispatcher projects long-tail preset toolNames into child query options', async () => {
   installLogStub()
   const { router } = createStubModelRouter()
-  const dispatcher = createDispatcher(router)
+  const backgroundJobs = new KernelBackgroundJobManager()
+  const dispatcher = createDispatcher(
+    router,
+    new SubAgentGuidanceRelayRegistry(),
+    undefined,
+    backgroundJobs
+  )
   const captured: Record<string, { toolCategories: string[]; toolNames: string[] }> = {}
   dispatcher.bindAgentRunner({
     query: async (_instruction: string, _ctx: any, opts: any) => {
@@ -822,7 +835,13 @@ test('SubAgentDispatcher blocks isolated sandbox writeback when child edits are 
 test('SubAgentDispatcher async mode returns running payload immediately', async () => {
   installLogStub()
   const { router } = createStubModelRouter()
-  const dispatcher = createDispatcher(router)
+  const backgroundJobs = new KernelBackgroundJobManager()
+  const dispatcher = createDispatcher(
+    router,
+    new SubAgentGuidanceRelayRegistry(),
+    undefined,
+    backgroundJobs
+  )
   let queryStarted = false
   dispatcher.bindAgentRunner({
     query: async () => {
@@ -842,8 +861,105 @@ test('SubAgentDispatcher async mode returns running payload immediately', async 
   const payload = readDispatchPayload(result)
   assert.equal(payload.status, 'running')
   assert.ok(payload.thread_id.startsWith('subagent:'))
+  assert.match(payload.summary, /后台运行/)
+  assert.match(payload.summary, /后台 job id:/)
+  assert.match(payload.summary, /read_background_job_output/)
+  const [job] = backgroundJobs.runningForSession('session-1')
+  assert.ok(job)
+  assert.match(payload.summary, new RegExp(job.id.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')))
+  assert.match(payload.summary, /不要 sleep/)
   await new Promise((resolve) => setTimeout(resolve, 80))
   assert.equal(queryStarted, true)
+})
+
+test('SubAgentDispatcher async mode reports completion through background job notes', async () => {
+  installLogStub()
+  const { router } = createStubModelRouter()
+  const backgroundJobs = new KernelBackgroundJobManager()
+  const dispatcher = createDispatcher(
+    router,
+    new SubAgentGuidanceRelayRegistry(),
+    undefined,
+    backgroundJobs
+  )
+  dispatcher.bindAgentRunner({
+    query: async () => 'async done',
+  } as any)
+
+  const result = await dispatcher.dispatch({
+    input: {
+      subagentType: 'explore',
+      prompt: 'background scan src/',
+      description: 'Background scan',
+      mode: 'async',
+    },
+    parentCtx: createParentCtx(),
+    events: createStubEvents(),
+    config: baseConfig as any,
+  })
+
+  const payload = readDispatchPayload(result)
+  assert.equal(payload.status, 'running')
+  const [job] = backgroundJobs.runningForSession('session-1')
+  assert.ok(job)
+  assert.match(payload.summary, new RegExp(job.id.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')))
+
+  await new Promise((resolve) => setTimeout(resolve, 20))
+
+  const note = backgroundJobs.drainCompletedNote('session-1')
+  assert.match(String(note), /Background scan/)
+  assert.match(String(note), /async done/)
+  assert.match(String(note), new RegExp(job.id.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')))
+  assert.match(
+    backgroundJobs.snapshotOutputForSession('session-1', job.id)?.output ?? '',
+    /async done/
+  )
+  assert.equal(backgroundJobs.runningForSession('session-1').length, 0)
+})
+
+test('SubAgentDispatcher async mode reports failure through background job notes', async () => {
+  installLogStub()
+  const { router } = createStubModelRouter()
+  const backgroundJobs = new KernelBackgroundJobManager()
+  const dispatcher = createDispatcher(
+    router,
+    new SubAgentGuidanceRelayRegistry(),
+    undefined,
+    backgroundJobs
+  )
+  dispatcher.bindAgentRunner({
+    query: async () => {
+      throw new AppError('NETWORK', 'upstream unavailable')
+    },
+  } as any)
+
+  const result = await dispatcher.dispatch({
+    input: {
+      subagentType: 'explore',
+      prompt: 'background scan src/',
+      description: 'Background scan',
+      mode: 'async',
+    },
+    parentCtx: createParentCtx(),
+    events: createStubEvents(),
+    config: baseConfig as any,
+  })
+
+  assert.equal(readDispatchPayload(result).status, 'running')
+  const [job] = backgroundJobs.runningForSession('session-1')
+  assert.ok(job)
+
+  await new Promise((resolve) => setTimeout(resolve, 20))
+
+  const note = backgroundJobs.drainCompletedNote('session-1')
+  assert.match(String(note), /Background scan/)
+  assert.match(String(note), /upstream unavailable/)
+  assert.match(String(note), new RegExp(job.id.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')))
+  assert.match(
+    backgroundJobs.snapshotOutputForSession('session-1', job.id)?.output ?? '',
+    /upstream unavailable/
+  )
+  assert.equal(backgroundJobs.runningForSession('session-1').length, 0)
 })
 
 test('SubAgentDispatcher emits pending worker status as soon as a dispatch thread is created', async () => {

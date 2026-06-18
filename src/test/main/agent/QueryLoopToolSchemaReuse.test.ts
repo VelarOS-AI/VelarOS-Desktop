@@ -155,6 +155,10 @@ test('QueryLoop reuses prepared tool schema chars for context planning and query
       providerRuntimeConfigs: {},
       openRouter: {},
       autoVerificationMode: 'off',
+      advancedRuntime: {
+        contextAttentionRouterEnabled: false,
+        contextAttentionRouterMode: 'off',
+      },
     } as any,
     collectCodingContextSignals: async () => null,
   })

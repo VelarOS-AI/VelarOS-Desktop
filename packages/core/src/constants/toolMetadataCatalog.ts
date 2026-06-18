@@ -545,6 +545,7 @@ const DefaultToolMetadataByName = Object.fromEntries([
       'open_application',
       'refresh_shell_environment',
       'list_background_tasks',
+      'terminate_background_task',
       'associate_processes_with_projects',
       'list_open_ports',
       'get_session_edit_log',
@@ -645,7 +646,7 @@ function normalizeToolName(toolName: string): string {
 }
 
 function nullableValue<T>(value: LooseOptional<T>): Nullable<T> {
-  return value ?? null
+  return toNullable(value)
 }
 
 function pickExposureByCategory(

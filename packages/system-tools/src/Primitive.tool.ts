@@ -25,8 +25,6 @@ import { assertBashCwdOutsideActiveWorkspace } from './atomic/WorkspaceBoundary.
 import { executeAtomicWrite } from './atomic/Write.js'
 import { defineSystemTool } from './Types.js'
 
-const SystemReadDefaultMaxChars = 200_000
-
 const read = defineSystemTool<{
   path: string
   startLine?: number
@@ -66,7 +64,7 @@ const read = defineSystemTool<{
   isConcurrencySafe: () => true,
   execute: async (input) => executeAtomicRead({
     ...input,
-    maxChars: input.endLine || input.maxChars ? input.maxChars : SystemReadDefaultMaxChars,
+    maxChars: input.endLine || input.maxChars ? input.maxChars : 200_000,
   }),
 })
 
@@ -335,7 +333,8 @@ const bash = defineSystemTool<{
     const result = await ctx.system.runCommand(
       command,
       { cwd, timeoutMs, background: shouldRunInBackground, maxOutputChars },
-      plan.isDangerous
+      plan.isDangerous,
+      ctx.abortSignal
     )
 
     if (!result.backgroundProcess) return result
@@ -471,9 +470,14 @@ const open = defineSystemTool<{
     reason: 'system open primitive',
   },
   execute: async ({ action, path, application, targetPath, args }, ctx) => {
-    if (action === 'open') return ctx.system.openPath(path!)
-    if (action === 'reveal') return ctx.system.revealPath(path!)
-    return ctx.system.openApplication(application!, { targetPath, args })
+    switch (action) {
+      case 'open':
+        return ctx.system.openPath(path!)
+      case 'reveal':
+        return ctx.system.revealPath(path!)
+      case 'application':
+        return ctx.system.openApplication(application!, { targetPath, args })
+    }
   },
 })
 

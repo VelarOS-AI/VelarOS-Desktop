@@ -9,7 +9,11 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 import { z } from 'zod'
 
-import { createToolSchemaBundle, schemaToInputSchema } from '@velaros/core/tool-contract'
+import {
+  canonicalizeProviderInputSchema,
+  createToolSchemaBundle,
+  schemaToInputSchema,
+} from '@velaros/core/tool-contract'
 
 function collectRefs(value: unknown, refs: string[] = []): string[] {
   if (Array.isArray(value)) {
@@ -79,4 +83,43 @@ test('schemaToInputSchema adds model-visible read bounds for read-like schemas',
   assert.equal(requiredFields.has('maxBytes'), true)
   assert.equal(requiredFields.has('maxChars'), true)
   assert.equal(requiredFields.has('allowUnbounded'), true)
+})
+
+test('canonicalizeProviderInputSchema stabilizes provider JSON schema payloads', () => {
+  const schema = canonicalizeProviderInputSchema({
+    required: ['zeta', 'alpha'],
+    type: 'object',
+    properties: {
+      zeta: { type: 'string', required: true },
+      alpha: { enum: ['b', 'a'] },
+    },
+    dependentRequired: {
+      zeta: ['beta', 'alpha'],
+      alpha: true,
+    },
+    $defs: {
+      target: {
+        required: ['path', 'revision'],
+        type: 'object',
+        properties: {
+          revision: { type: 'string' },
+          path: { type: 'string' },
+        },
+      },
+    },
+  })
+
+  assert.deepEqual(Object.keys(schema), ['$defs', 'dependentRequired', 'properties', 'required', 'type'])
+  assert.deepEqual(schema.required, ['alpha', 'zeta'])
+  assert.deepEqual(schema.dependentRequired, { zeta: ['alpha', 'beta'] })
+  assert.deepEqual(Object.keys(schema.properties as Record<string, unknown>), ['alpha', 'zeta'])
+  assert.deepEqual(
+    ((schema.properties as any).zeta),
+    { type: 'string' }
+  )
+  assert.deepEqual(Object.keys((schema.$defs as any).target.properties), ['path', 'revision'])
+})
+
+test('canonicalizeProviderInputSchema returns a valid empty object schema for missing input', () => {
+  assert.deepEqual(canonicalizeProviderInputSchema(undefined), { type: 'object' })
 })

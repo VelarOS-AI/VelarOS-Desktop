@@ -98,7 +98,8 @@ export interface WorkspaceToolWorkspaceApi {
   runCommand: (
     command: string,
     options?: WorkspaceRunCommandOptions,
-    allowDangerous?: boolean
+    allowDangerous?: boolean,
+    abortSignal?: AbortSignal
   ) => Promise<WorkspaceCommandResult>
 }
 

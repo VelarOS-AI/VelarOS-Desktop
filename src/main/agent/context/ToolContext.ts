@@ -147,6 +147,8 @@ interface BuildToolContextArgs {
   query: (task: string, opts?: SubAgentOptions) => Promise<string>
   /** 主智能体按需派发子智能体。 */
   dispatchSubAgent?: (input: SubAgentDispatchInput) => Promise<string>
+  /** 读取当前会话拥有的内核后台 job 输出。 */
+  readBackgroundJobOutput?: ToolContext['readBackgroundJobOutput']
   /** 已压缩会话上下文的按需检索服务。 */
   contextRetrievalService?: ChatContextRetrievalService
   /** Context OS runtime evidence ledger，供 LoopHistory rehydration。 */
@@ -194,6 +196,12 @@ class ToolContextBuilder {
     return scope ? scope : null
   }
 
+  private resolveReusableConfirmationKey(options?: ToolConfirmationDecisionOptions): Nullable<string> {
+    if (options?.requireManualApproval) return null
+    if (options?.userActionCards && !options.userActionCards.isEmpty) return null
+    return this.resolveConfirmationRiskScope(options)
+  }
+
   private shouldAutoApproveConfirmation(
     codingSession: ToolCodingSessionApi,
     permissionConfirmationMode: PermissionConfirmationMode,
@@ -238,6 +246,12 @@ class ToolContextBuilder {
   ): Nullable<ToolExecutionApi> {
     if (!execution) return null
 
+    const pendingConfirmations = new Map<string, Promise<void>>()
+    const pendingConfirmationDecisions = new Map<
+      string,
+      ReturnType<ToolExecutionApi['awaitConfirmationDecision']>
+    >()
+
     // 标准开放模式只自动放行显式低风险和已确认同类风险；其它模式在同一入口调整确认强度。
     return {
       ...execution,
@@ -245,9 +259,21 @@ class ToolContextBuilder {
         if (this.shouldAutoApproveConfirmation(codingSession, permissionConfirmationMode, options))
           return
 
-        this.recordVisibleConfirmationCard(codingSession)
-        await execution.awaitConfirmation(message, abortSignal, options)
-        this.recordApprovedRiskScope(codingSession, options)
+        const reusableKey = this.resolveReusableConfirmationKey(options)
+        const pending = reusableKey ? pendingConfirmations.get(reusableKey) : null
+        if (pending) return pending
+
+        const confirmation = (async () => {
+          try {
+            this.recordVisibleConfirmationCard(codingSession)
+            await execution.awaitConfirmation(message, abortSignal, options)
+            this.recordApprovedRiskScope(codingSession, options)
+          } finally {
+            if (reusableKey) pendingConfirmations.delete(reusableKey)
+          }
+        })()
+        if (reusableKey) pendingConfirmations.set(reusableKey, confirmation)
+        return confirmation
       },
       awaitConfirmationDecision: async (message, abortSignal, options) => {
         if (this.shouldAutoApproveConfirmation(codingSession, permissionConfirmationMode, options))
@@ -257,11 +283,23 @@ class ToolContextBuilder {
             autoApproved: true,
           }
 
-        this.recordVisibleConfirmationCard(codingSession)
-        const decision = await execution.awaitConfirmationDecision(message, abortSignal, options)
-        if (decision.approved) {
-          this.recordApprovedRiskScope(codingSession, options)
-        }
+        const reusableKey = this.resolveReusableConfirmationKey(options)
+        const pending = reusableKey ? pendingConfirmationDecisions.get(reusableKey) : null
+        if (pending) return pending
+
+        const decision = (async () => {
+          try {
+            this.recordVisibleConfirmationCard(codingSession)
+            const result = await execution.awaitConfirmationDecision(message, abortSignal, options)
+            if (result.approved) {
+              this.recordApprovedRiskScope(codingSession, options)
+            }
+            return result
+          } finally {
+            if (reusableKey) pendingConfirmationDecisions.delete(reusableKey)
+          }
+        })()
+        if (reusableKey) pendingConfirmationDecisions.set(reusableKey, decision)
         return decision
       },
     }
@@ -394,6 +432,13 @@ class ToolContextBuilder {
     } satisfies ToolContext['memory']
     const getConversationService = () =>
       args.contextRetrievalService ?? this.contextRetrievalService
+    const runtimeEvidenceRecords: ChatContextEvidenceRecord[] = []
+    const runtimeEvidence = {
+      record: (records: readonly ChatContextEvidenceRecord[]) => {
+        runtimeEvidenceRecords.push(...records)
+      },
+      list: () => [...runtimeEvidenceRecords],
+    } satisfies ToolContext['runtimeEvidence']
     const activeContext = {
       listActiveContextArtifacts: (options = {}) =>
         this.activeContextStore.listActive(sessionId, options),
@@ -527,6 +572,7 @@ class ToolContextBuilder {
       orchestrator: args.orchestrator,
       execution,
       evidenceLedger: args.sessionContext?.evidenceLedger,
+      runtimeEvidence,
       contextViewActive: args.sessionContext?.contextViewActive,
       listTools,
       listToolCategories,
@@ -538,6 +584,7 @@ class ToolContextBuilder {
       setCurrentVisibleToolSurfaceProfiles,
       query: args.query,
       dispatchSubAgent: args.dispatchSubAgent,
+      readBackgroundJobOutput: args.readBackgroundJobOutput,
       requestToolCategoryAccess: undefined,
     })
 

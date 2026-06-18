@@ -8,6 +8,8 @@ import type {
   SystemActiveProjectInference,
   SystemBackgroundTaskQueryOptions,
   SystemBackgroundTaskRecord,
+  SystemBackgroundTaskTerminateRequest,
+  SystemBackgroundTaskTerminateResult,
   SystemCommandResult,
   SystemCommandRunQueryOptions,
   SystemCommandRunRecord,
@@ -92,7 +94,10 @@ export interface SystemToolSystemApi {
   getOverview: () => SystemOverview
   inspectEnvironment: (commands?: string[]) => Promise<SystemEnvironmentInspection>
   getSystemMetrics: () => Promise<SystemMetricsSnapshot>
-  globalSearch: (options: SystemGlobalSearchOptions) => Promise<SystemGlobalSearchResult>
+  globalSearch: (
+    options: SystemGlobalSearchOptions,
+    abortSignal?: AbortSignal
+  ) => Promise<SystemGlobalSearchResult>
   discoverProjects: (options?: SystemProjectDiscoveryOptions) => Promise<SystemDiscoveredProject[]>
   listRecentProjects: (
     options?: SystemProjectDiscoveryOptions
@@ -119,6 +124,9 @@ export interface SystemToolSystemApi {
   listBackgroundTasks: (
     options?: SystemBackgroundTaskQueryOptions
   ) => Promise<SystemBackgroundTaskRecord[]>
+  terminateBackgroundTask: (
+    request: SystemBackgroundTaskTerminateRequest
+  ) => SystemBackgroundTaskTerminateResult
   listWorkspaceRoots: () => WorkspaceRootEntry[]
   addWorkspaceRoot: (path: string) => WorkspaceRootEntry[]
   removeWorkspaceRoot: (path: string) => WorkspaceRootEntry[]
@@ -140,7 +148,8 @@ export interface SystemToolSystemApi {
   runCommand: (
     command: string,
     options?: SystemRunCommandOptions,
-    allowDangerous?: boolean
+    allowDangerous?: boolean,
+    abortSignal?: AbortSignal
   ) => Promise<SystemCommandResult>
   canRefreshShellEnvironment: () => boolean
   canStartBackgroundCommands: () => boolean

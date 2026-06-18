@@ -8,6 +8,7 @@ const ConnectionRetryBaseDelayMs = 3_000
 const ConnectionRetryMaxDelayMs = 30_000
 /** Jitter 上限（±）。多 worker 同时撞到 endpoint 时分散唤醒，避免羊群效应。 */
 const ConnectionRetryJitterMs = 750
+const ConnectionRetryHeaderMaxDelayMs = 2_147_483_647
 const MaxConnectionRetryAttempts = 5
 const AiSdkMaxRetries = 0
 
@@ -56,6 +57,13 @@ const ContextOverflowMessageMatchers: RegExp[] = [
   /input is too long/i,
   /string too long/i,
 ]
+
+interface ContextOverflowReplayUnsafeDetails {
+  hasVisibleOutput: boolean
+  hasToolUse: boolean
+}
+
+const ContextOverflowReplayUnsafeSymbol = Symbol.for('velaros.contextOverflowReplayUnsafe')
 
 /**
  * 命中以下匹配器即视为“鉴权/配额/上下文超限”类错误，不应重试。
@@ -156,8 +164,8 @@ class RetryPolicy {
           throw error
         }
 
-        const delayMs = this.getRetryDelayMs(attempt)
         const appError = AppError.from(error)
+        const delayMs = this.getRetryDelayMs(attempt, error)
         options.onRetry?.(appError, attempt)
         this.log.warn('transient model connection issue, retrying', {
           phase: options.phase,
@@ -244,6 +252,7 @@ class RetryPolicy {
     if (this.hasExplicitNonConnectionApiFailure(error)) return false
 
     if (error.code === 'NETWORK' || error.code === 'TIMEOUT') return true
+    if (this.isRetryableEmptyPreOutputStream(error)) return true
 
     const fingerprint = this.buildErrorFingerprint(error).toLowerCase()
     if (!fingerprint) return false
@@ -340,12 +349,116 @@ class RetryPolicy {
    * 重试间隔：base × 2^(attempt-1) 指数退避，封顶 max；外加 ±jitter 分散并发请求时序。
    * 例：base=3s / max=30s / jitter=±750ms 时第 1/2/3/4/5 次约为 3s / 6s / 12s / 24s / 30s。
    */
-  public getRetryDelayMs(attempt: number): number {
+  public getRetryDelayMs(attempt: number, error?: unknown): number {
+    const headerDelayMs = this.readRetryAfterDelayMs(error)
+    if (isPresent(headerDelayMs)) return headerDelayMs
+
     const exponent = Math.max(0, attempt - 1)
     const exponential = ConnectionRetryBaseDelayMs * 2 ** exponent
     const capped = Math.min(exponential, ConnectionRetryMaxDelayMs)
     const jitter = Math.floor((Math.random() * 2 - 1) * ConnectionRetryJitterMs)
     return Math.max(0, capped + jitter)
+  }
+
+  private readRetryAfterDelayMs(error: unknown, depth = 0): Nullable<number> {
+    if (depth > 5 || !isPresent(error)) return null
+
+    if (error instanceof Error) {
+      const record = error as Error & Record<string, unknown>
+      return (
+        this.readRetryAfterDelayMsFromRecord(record) ??
+        this.readRetryAfterDelayMs(record.cause, depth + 1) ??
+        this.readRetryAfterDelayMs(record.error, depth + 1) ??
+        this.readRetryAfterDelayMs(record.lastError, depth + 1) ??
+        this.readRetryAfterDelayMs(record.errors, depth + 1)
+      )
+    }
+
+    if (isArray(error)) {
+      for (const item of error) {
+        const delay = this.readRetryAfterDelayMs(item, depth + 1)
+        if (isPresent(delay)) return delay
+      }
+      return null
+    }
+
+    if (!isObject(error)) return null
+
+    const record = error as Record<string, unknown>
+    return (
+      this.readRetryAfterDelayMsFromRecord(record) ??
+      this.readRetryAfterDelayMs(record.cause, depth + 1) ??
+      this.readRetryAfterDelayMs(record.error, depth + 1) ??
+      this.readRetryAfterDelayMs(record.lastError, depth + 1) ??
+      this.readRetryAfterDelayMs(record.errors, depth + 1)
+    )
+  }
+
+  private readRetryAfterDelayMsFromRecord(record: Record<string, unknown>): Nullable<number> {
+    const headers =
+      record.responseHeaders ??
+      record.headers ??
+      (isObject(record.response)
+        ? (record.response as Record<string, unknown>).headers
+        : null) ??
+      (isObject(record.data)
+        ? (record.data as Record<string, unknown>).responseHeaders
+        : null)
+    const retryAfterMs = this.parseRetryAfterMsHeader(this.readHeader(headers, 'retry-after-ms'))
+    if (isPresent(retryAfterMs)) return retryAfterMs
+
+    return this.parseRetryAfterHeader(this.readHeader(headers, 'retry-after'))
+  }
+
+  private readHeader(headers: unknown, name: string): Nullable<string> {
+    if (!isPresent(headers)) return null
+    const key = name.toLowerCase()
+
+    if (isObject(headers)) {
+      const get = (headers as { get?: unknown }).get
+      if (isFunction(get)) {
+        const value = get.call(headers, name) ?? get.call(headers, key)
+        if (isPresent(value)) return String(value)
+      }
+    }
+
+    if (isArray(headers)) {
+      for (const entry of headers) {
+        if (!isArray(entry) || entry.length < 2) continue
+        if (String(entry[0]).toLowerCase() === key) return String(entry[1])
+      }
+      return null
+    }
+
+    if (!isObject(headers)) return null
+
+    for (const [candidate, value] of Object.entries(headers as Record<string, unknown>)) {
+      if (candidate.toLowerCase() === key && isPresent(value)) return String(value)
+    }
+    return null
+  }
+
+  private parseRetryAfterMsHeader(value: Nullable<string>): Nullable<number> {
+    if (!value) return null
+
+    const parsed = Number.parseFloat(value)
+    if (!Number.isFinite(parsed) || parsed < 0) return null
+    return Math.min(Math.ceil(parsed), ConnectionRetryHeaderMaxDelayMs)
+  }
+
+  private parseRetryAfterHeader(value: Nullable<string>): Nullable<number> {
+    if (!value) return null
+
+    const seconds = Number.parseFloat(value)
+    if (Number.isFinite(seconds) && seconds >= 0)
+      return Math.min(Math.ceil(seconds * 1_000), ConnectionRetryHeaderMaxDelayMs)
+
+    const timestamp = Date.parse(value)
+    if (!Number.isFinite(timestamp)) return null
+
+    const delay = timestamp - Date.now()
+    if (delay <= 0) return null
+    return Math.min(Math.ceil(delay), ConnectionRetryHeaderMaxDelayMs)
   }
 
   private hasExplicitNonConnectionApiFailure(error: unknown, depth = 0): boolean {
@@ -421,6 +534,16 @@ class RetryPolicy {
     return normalized.includes('abort') || normalized.includes('cancelled')
   }
 
+  private isRetryableEmptyPreOutputStream(error: AppError): boolean {
+    if (error.code !== 'MODEL_EMPTY_RESPONSE') return false
+
+    const source = error.context?.source
+    return (
+      source === 'stream-empty-before-first-chunk' ||
+      source === 'query-empty-before-first-chunk'
+    )
+  }
+
   private async waitForRetry(delayMs: number, abortSignal: AbortSignal): Promise<void> {
     if (abortSignal.aborted) {
       throw new AppError('EXECUTION_ABORTED', '运行被终止')
@@ -444,10 +567,47 @@ function isContextOverflowError(error: unknown): boolean {
   return sharedRetryPolicy.isContextOverflowError(error)
 }
 
+function markContextOverflowReplayUnsafe(
+  error: unknown,
+  details: ContextOverflowReplayUnsafeDetails
+): unknown {
+  if (!isObject(error) && !isFunction(error)) return error
+
+  Reflect.set(error as Record<PropertyKey, unknown>, ContextOverflowReplayUnsafeSymbol, details)
+  return error
+}
+
+function isContextOverflowReplayUnsafe(error: unknown, depth = 0): boolean {
+  if (depth > 5 || !isPresent(error)) return false
+  if (!isObject(error) && !isFunction(error)) return false
+
+  const record = error as Record<PropertyKey, unknown>
+  const details = record[ContextOverflowReplayUnsafeSymbol]
+  if (isContextOverflowReplayUnsafeDetails(details)) return true
+
+  if (isContextOverflowReplayUnsafe(record.cause, depth + 1)) return true
+  const nestedErrors = record.errors
+  if (isArray(nestedErrors)) {
+    return nestedErrors.some((nestedError) => isContextOverflowReplayUnsafe(nestedError, depth + 1))
+  }
+  return false
+}
+
+function isContextOverflowReplayUnsafeDetails(
+  value: unknown
+): value is ContextOverflowReplayUnsafeDetails {
+  if (!isObject(value)) return false
+
+  const record = value as Record<string, unknown>
+  return isBoolean(record.hasVisibleOutput) && isBoolean(record.hasToolUse)
+}
+
 export {
   AiSdkMaxRetries,
   type ConnectionRetryOptions,
   isContextOverflowError,
+  isContextOverflowReplayUnsafe,
+  markContextOverflowReplayUnsafe,
   MaxConnectionRetryAttempts,
   RetryPolicy,
 }

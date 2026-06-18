@@ -359,9 +359,10 @@ class SystemDomainService {
   /** 在指定 session 可访问的根目录内做全局搜索。 */
   public async globalSearch(
     sessionId: string,
-    options: SystemGlobalSearchOptions
+    options: SystemGlobalSearchOptions,
+    abortSignal?: AbortSignal
   ): Promise<SystemGlobalSearchResult> {
-    return this.searchAnalyzer.globalSearch(sessionId, options)
+    return this.searchAnalyzer.globalSearch(sessionId, options, abortSignal)
   }
 
   /** 刷新 shell 环境缓存，解决 PATH 变化后工具不可见的问题。 */

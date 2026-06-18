@@ -9,6 +9,8 @@ import type {
   ModelRequestOptions,
   StreamReasoningPayload,
   StreamToolCallPayload,
+  StreamToolMetadataPayload,
+  StreamToolProgressPayload,
   StreamToolResultPayload,
 } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
@@ -18,6 +20,17 @@ import {
   type ModelRequestStreamTextInput,
 } from '@velaros/model-runtime'
 
+import {
+  buildKernelContextEpoch,
+  buildKernelPrefixShape,
+  completeProviderTurnSnapshot,
+  KernelPrefixShapeTracker,
+  ProviderTurnEventReducer,
+  type ProviderTurnSnapshot,
+  type ProviderTurnUsage,
+  recordKernelContextEpochDiagnostic,
+  recordKernelPrefixShapeDiagnostic,
+} from '../kernel'
 import {
   ToolExecutionPolicy,
   type ToolExecutionPolicyContext,
@@ -37,12 +50,14 @@ import {
 } from './history'
 import { ProviderTurnRequestHelper } from './ProviderTurnRequestHelper'
 import { AgentConnectionRetryHelper, AiSdkMaxRetries, MaxConnectionRetryAttempts } from './retry'
+import { mergeSessionPromptCacheProviderOptions } from './model-request-options'
 import {
   AgentStreamDiagnosticHelper,
   buildEmptyAssistantStreamError,
   shouldRecoverEmptyStreamAsContextPressure,
   type StreamDiagnostics,
 } from './stream'
+import { createProviderTurnToolCallIdAllocator } from './stream/tool-call-id'
 
 type QueryTurnProvider = (modelId: string, options?: ModelRequestOptions) => LanguageModel
 
@@ -68,6 +83,10 @@ interface QueryTurnToolRegistry<
     toolContext: TToolContext,
     allowedTools?: string[]
   ) => Record<string, number>
+  estimateToolSchemaHashesByName?: (
+    toolContext: TToolContext,
+    allowedTools?: string[]
+  ) => Record<string, string>
 }
 
 interface QueryTurnEvents {
@@ -80,6 +99,8 @@ interface QueryTurnEvents {
    */
   emitReasoningDelta?(payload: StreamReasoningPayload): void
   emitToolStart?(payload: StreamToolCallPayload): void
+  emitToolProgress?(payload: StreamToolProgressPayload): void
+  emitToolMetadata?(payload: StreamToolMetadataPayload): void
   emitToolDone?(payload: StreamToolResultPayload): void
   emitNotice?(event: Extract<AgentEvent, { type: 'notice' }>): void
 }
@@ -102,6 +123,7 @@ export interface ExecuteQueryTurnArgs<
   allowedTools: string[]
   events?: QueryTurnEvents
   streamTextDeltas?: boolean
+  onProviderTurnSnapshot?: LooseOptional<(snapshot: ProviderTurnSnapshot) => void>
 }
 
 export interface QueryTurnResult {
@@ -129,6 +151,7 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
   private readonly requestCompiler = new ProviderRequestCompiler()
   private readonly log = logRuntime.tag('QueryTurn')
   private readonly turnRequestHelper = new ProviderTurnRequestHelper(this.log, 'query')
+  private readonly prefixShapeTracker = new KernelPrefixShapeTracker()
 
   constructor(
     private readonly toolRegistry: QueryTurnToolRegistry<TToolContext>,
@@ -173,6 +196,7 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
   ): Promise<QueryTurnResult> {
     const startedAt = Date.now()
     let didLogTurnEnd = false
+    let providerTurnReducer: ProviderTurnEventReducer | undefined
     this.log.info('model query turn start', {
       turn: toNullable(args.turn),
       model: args.model,
@@ -200,6 +224,17 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
       const contextMemoryInputs = await this.turnRequestHelper.resolveContextMemoryInputs(
         args.toolContext
       )
+      const toolSchemaChars = this.turnRequestHelper.resolveToolSchemaChars(
+        this.toolRegistry,
+        args.toolContext,
+        providerAvailableToolNames,
+        aiTools,
+        args.toolSchemaChars
+      )
+      const toolSchemaHashes = this.toolRegistry.estimateToolSchemaHashesByName?.(
+        args.toolContext,
+        providerAvailableToolNames
+      )
       const compiledRequest = await compileProviderSendRequest(
         {
           sessionId: args.toolContext.sessionId?.trim() || 'unknown-session',
@@ -210,13 +245,7 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
           toolContext: args.toolContext,
           model: args.model,
           systemPrompt: args.systemPrompt,
-          toolSchemaChars: this.turnRequestHelper.resolveToolSchemaChars(
-            this.toolRegistry,
-            args.toolContext,
-            providerAvailableToolNames,
-            aiTools,
-            args.toolSchemaChars
-          ),
+          toolSchemaChars,
           availableToolNames: providerAvailableToolNames,
           toolPayloadReferenceBudgetChars: 8_000,
           activeTask: contextMemoryInputs.activeTask,
@@ -236,13 +265,48 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
         model: args.model,
       })
       this.turnRequestHelper.assertProviderRequestAllowed(compiledRequest, args.turn)
+      providerTurnReducer = this.createProviderTurnReducer(args)
+      providerTurnReducer.apply({ type: 'turn-started' })
+      const prefixShapeRecord = this.prefixShapeTracker.record({
+        sessionId: args.toolContext.sessionId,
+        phase: 'query',
+        model: args.model,
+        current: buildKernelPrefixShape({
+          systemPrompt: compiledRequest.system,
+          availableToolNames: providerAvailableToolNames,
+          toolSchemaChars,
+          toolSchemaHashes,
+        }),
+      })
+      recordKernelPrefixShapeDiagnostic(providerTurnReducer, prefixShapeRecord)
+      recordKernelContextEpochDiagnostic(
+        providerTurnReducer,
+        buildKernelContextEpoch({
+          sessionId: args.toolContext.sessionId?.trim() || 'unknown-session',
+          phase: 'query',
+          turn: toNullable(args.turn),
+          model: args.model,
+          messageCount: compiledRequest.messages.length,
+          availableToolNames: providerAvailableToolNames,
+          requestFingerprint: compiledRequest.requestFingerprint,
+          contextUsage: {
+            estimatedTokens: compiledRequest.estimate.estimatedTokens,
+            tokenPercent: compiledRequest.estimate.tokenPercent,
+            usableContextWindow: compiledRequest.estimate.usableContextWindow,
+          },
+        })
+      )
+      const activeProviderTurnReducer = providerTurnReducer
+      const allocateToolCallId = createProviderTurnToolCallIdAllocator()
       const stream = this.modelRequestService.openAgentQueryTurn<ToolSet>({
         model: args.provider(args.model, args.modelRequestOptions),
         system: compiledRequest.system,
         messages: compiledRequest.messages,
         tools: aiTools,
-        providerOptions: args.modelRequestOptions
-          ?.providerOptions as ModelRequestStreamTextInput<ToolSet>['providerOptions'],
+        providerOptions: mergeSessionPromptCacheProviderOptions(
+          args.modelRequestOptions,
+          args.toolContext.sessionId
+        ) as ModelRequestStreamTextInput<ToolSet>['providerOptions'],
         abortSignal: args.toolContext.abortSignal,
         maxRetries: AiSdkMaxRetries,
         includeRawChunks: true,
@@ -262,6 +326,8 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
           contextAttentionGuard: {
             providerMessages: compiledRequest.messages,
           },
+          providerTurnReducer,
+          onProviderTurnSnapshot: args.onProviderTurnSnapshot,
         }
       )
       const assistantContent: AssistantContentPart[] = []
@@ -276,6 +342,7 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
         currentText += text
         accumulatedText += text
         turnState.hasVisibleOutput = true
+        activeProviderTurnReducer.apply({ type: 'assistant-text-delta', text })
         if (args.streamTextDeltas) {
           args.events?.emitTextDelta?.(text)
         }
@@ -308,6 +375,10 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
           // 失败重放/审计时无法复盘"模型当时是怎么想的"。
           turnState.hasVisibleOutput = true
           assistantContent.push({ type: 'reasoning', text: part.text })
+          providerTurnReducer.apply({
+            type: 'assistant-reasoning-delta',
+            text: part.text,
+          })
           args.events?.emitReasoningDelta?.({
             id: part.id,
             text: part.text,
@@ -323,6 +394,10 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
             diagnostics.rawReasoningChars += reasoningText.length
             turnState.hasVisibleOutput = true
             assistantContent.push({ type: 'reasoning', text: reasoningText })
+            providerTurnReducer.apply({
+              type: 'assistant-reasoning-delta',
+              text: reasoningText,
+            })
             args.events?.emitReasoningDelta?.({
               id: 'query-raw-reasoning',
               text: reasoningText,
@@ -356,25 +431,33 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
         }
 
         const input = (part.input ?? {}) as Record<string, unknown>
+        const toolName = this.executionPolicy.resolveCanonicalToolName(part.toolName)
+        const toolCallId = allocateToolCallId(part.toolCallId)
         turnState.hasVisibleOutput = true
         turnState.hasToolUse = true
         assistantContent.push({
           type: 'tool-call',
-          toolCallId: part.toolCallId,
-          toolName: part.toolName,
+          toolCallId,
+          toolName,
           input,
+        })
+        providerTurnReducer.apply({
+          type: 'tool-started',
+          toolCallId,
+          toolName,
+          args: input,
         })
         args.events?.emitToolStart?.({
-          toolCallId: part.toolCallId,
-          toolName: part.toolName,
+          toolCallId,
+          toolName,
           args: input,
-          categoryId: this.executionPolicy.getToolCategoryId(part.toolName) || undefined,
+          categoryId: this.executionPolicy.getToolCategoryId(toolName) || undefined,
         })
         executor.enqueue(
-          part.toolCallId,
-          part.toolName,
+          toolCallId,
+          toolName,
           input,
-          this.executionPolicy.resolveConcurrencySafe(part.toolName, input)
+          this.executionPolicy.resolveConcurrencySafe(toolName, input)
         )
       }
 
@@ -392,6 +475,7 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
           durationMs: Date.now() - startedAt,
         })
         didLogTurnEnd = true
+        this.emitProviderTurnSnapshot(args, providerTurnReducer, { requirePendingTools: true })
         return { hasToolUse: false, text: '' }
       }
 
@@ -412,7 +496,7 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
                 usableContextWindow: compiledRequest.estimate.usableContextWindow,
               },
             })
-            this.emitUsageTelemetry(diagnostics, args)
+            this.emitUsageTelemetry(diagnostics, args, providerTurnReducer)
             throw buildEmptyAssistantStreamError({
               diagnostics,
               contextPressure: {
@@ -434,7 +518,7 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
             model: args.model,
             diagnostics: this.streamDiagnosticHelper.summarizeStreamDiagnostics(diagnostics),
           })
-          this.emitUsageTelemetry(diagnostics, args)
+          this.emitUsageTelemetry(diagnostics, args, providerTurnReducer)
           throw buildEmptyAssistantStreamError({
             diagnostics,
             contextPressure: {
@@ -473,7 +557,10 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
         await this.turnHistoryHelper.appendToolResultsToHistory(args.history, executor)
       }
 
-      this.emitUsageTelemetry(diagnostics, args)
+      this.emitUsageTelemetry(diagnostics, args, providerTurnReducer)
+      if (!turnState.hasToolUse) {
+        this.emitProviderTurnSnapshot(args, providerTurnReducer)
+      }
 
       return {
         hasToolUse: turnState.hasToolUse,
@@ -488,13 +575,15 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
           durationMs: Date.now() - startedAt,
         })
       }
+      this.emitProviderTurnSnapshot(args, providerTurnReducer, { requirePendingTools: true })
       throw error
     }
   }
 
   private emitUsageTelemetry(
     diagnostics: StreamDiagnostics,
-    args: ExecuteQueryTurnArgs<TToolContext>
+    args: ExecuteQueryTurnArgs<TToolContext>,
+    providerTurnReducer?: ProviderTurnEventReducer
   ): void {
     const hasProviderUsage =
       isNotNull(diagnostics.inputTokens) ||
@@ -504,6 +593,21 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
       isNotNull(diagnostics.costUsd)
 
     if (!hasProviderUsage) return
+
+    const usage: ProviderTurnUsage = {}
+    if (isPresent(diagnostics.inputTokens)) {
+      usage.inputTokens = diagnostics.inputTokens
+    }
+    if (isPresent(diagnostics.outputTokens)) {
+      usage.outputTokens = diagnostics.outputTokens
+    }
+    if (isPresent(diagnostics.totalTokens)) {
+      usage.totalTokens = diagnostics.totalTokens
+    }
+    providerTurnReducer?.apply({
+      type: 'usage',
+      ...usage,
+    })
 
     args.events?.emitRuntime(
       ChatRuntimeEvents.usageTelemetry({
@@ -528,7 +632,41 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
       emitRuntime: (event) => args.events?.emitRuntime?.(event),
       emitNotice: (event) => args.events?.emitNotice?.(event),
       emitToolStart: (payload) => args.events?.emitToolStart?.(payload),
+      emitToolProgress: (payload) => args.events?.emitToolProgress?.(payload),
+      emitToolMetadata: (payload) => args.events?.emitToolMetadata?.(payload),
       emitToolDone: (payload) => args.events?.emitToolDone?.(payload),
+    }
+  }
+
+  private createProviderTurnReducer(
+    args: ExecuteQueryTurnArgs<TToolContext>
+  ): ProviderTurnEventReducer {
+    const sessionId = args.toolContext.sessionId?.trim() || 'unknown-session'
+    return new ProviderTurnEventReducer({
+      turnId: `${sessionId}:query:${args.turn ?? 'internal'}`,
+    })
+  }
+
+  private emitProviderTurnSnapshot(
+    args: ExecuteQueryTurnArgs<TToolContext>,
+    reducer?: ProviderTurnEventReducer,
+    options: { requirePendingTools?: boolean } = {}
+  ): void {
+    if (!reducer || !args.onProviderTurnSnapshot) return
+    if (options.requirePendingTools && reducer.pendingToolCallIds().isEmpty) return
+
+    try {
+      const completion = completeProviderTurnSnapshot(reducer, { interruptPendingTools: true })
+      if (!completion.interruptedToolCallIds.isEmpty) {
+        this.log.warn('provider turn snapshot interrupted pending tools', {
+          toolCallIds: completion.interruptedToolCallIds,
+        })
+      }
+      args.onProviderTurnSnapshot(completion.snapshot)
+    } catch (error) {
+      this.log.warn('provider turn snapshot completion failed', {
+        error: AppError.getMessage(error),
+      })
     }
   }
 }

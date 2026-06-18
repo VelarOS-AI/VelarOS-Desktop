@@ -29,7 +29,15 @@ export const WorkspaceToolExcludedDirectoryNames: string[] = [
 export const WorkspaceDiscoverySkippedDirectoryNames: string[] = [
   '.codegraph',
   '.git',
+  '.hg',
+  '.jj',
+  '.svn',
   'node_modules',
+  'vendor',
+  '.venv',
+  '__pycache__',
+  '.mypy_cache',
+  '.pytest_cache',
   '.next',
   '.nuxt',
   '.turbo',
@@ -45,6 +53,19 @@ export const WorkspaceDiscoverySkippedDirectoryNames: string[] = [
 ]
 
 export const WorkspaceHiddenDirectoryAllowlist: string[] = ['.xcodeproj', '.xcworkspace']
+export const MacosTccProtectedSearchDirectoryNames: string[] = [
+  'Music',
+  'Pictures',
+  'Movies',
+  'Library',
+]
+
+export interface SystemSearchProtectedDirectoryInput {
+  platform: string
+  homeDir: string
+  rootPath: string
+  candidatePath: string
+}
 
 export const WorkspaceInternalEntryNameSet = new Set(WorkspaceInternalFileNameList)
 export const WorkspaceInternalDirectoryNameSet = new Set(WorkspaceInternalDirectoryNameList)
@@ -84,4 +105,25 @@ export function shouldSkipSystemSearchEntry(
   if (isDirectory && WorkspaceDiscoverySkippedDirectoryNameSet.has(name)) return true
 
   return false
+}
+
+export function shouldSkipSystemSearchProtectedDirectory(
+  input: SystemSearchProtectedDirectoryInput
+): boolean {
+  if (input.platform !== 'darwin') return false
+
+  const rootPath = normalizePolicyPath(input.rootPath)
+  const candidatePath = normalizePolicyPath(input.candidatePath)
+  if (candidatePath === rootPath) return false
+
+  const homeDir = normalizePolicyPath(input.homeDir)
+  return MacosTccProtectedSearchDirectoryNames.some(
+    (name) => candidatePath === normalizePolicyPath(`${homeDir}/${name}`)
+  )
+}
+
+function normalizePolicyPath(path: string): string {
+  const normalized = path.replaceAll('\\', '/').replace(/\/+/gu, '/')
+  if (normalized.length <= 1) return normalized
+  return normalized.replace(/\/+$/u, '')
 }

@@ -337,6 +337,7 @@ class CodingSessionTracker {
         allowedToolCategories: this.allowedToolCategories
           ? [...this.allowedToolCategories]
           : undefined,
+        deniedToolCategories: [...this.deniedToolCategories],
         toolSurfaceProfile: this.activeToolSurfaceProfile,
         runProfile: this.activeRunProfile,
         activeToolCategories: [...this.activeToolCategories],

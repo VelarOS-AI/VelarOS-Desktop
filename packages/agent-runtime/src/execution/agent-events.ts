@@ -89,6 +89,43 @@ class ExecAgentEvents {
         })
         this.emitExecutionDebug(executionId)
         return
+      case 'tool-progress':
+        this.store.appendEvent(executionId, {
+          kind: 'tool-call-progress',
+          severity: 'info',
+          title: '工具调用进度',
+          message: event.toolCallId,
+          taskId: currentTaskId,
+          planStepId: null,
+          payload: {
+            toolCallId: event.toolCallId,
+            chunk: compactToolResultForDisplay(event.chunk),
+            timestamp: toNullable(event.timestamp),
+          },
+        })
+        this.emitExecutionDebug(executionId)
+        return
+      case 'tool-metadata':
+        this.store.appendEvent(executionId, {
+          kind: 'tool-call-metadata',
+          severity: 'info',
+          title: '工具调用状态',
+          message: event.title ?? event.toolCallId,
+          taskId: currentTaskId,
+          planStepId: null,
+          payload: {
+            toolCallId: event.toolCallId,
+            title: toNullable(event.title),
+            metadata: toNullable(
+              event.metadata
+                ? compactToolResultForDisplay(event.metadata)
+                : null
+            ),
+            timestamp: toNullable(event.timestamp),
+          },
+        })
+        this.emitExecutionDebug(executionId)
+        return
       case 'tool-done':
         this.store.appendEvent(executionId, {
           kind: 'tool-call-completed',

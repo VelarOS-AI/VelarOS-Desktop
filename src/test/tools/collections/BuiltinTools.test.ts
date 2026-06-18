@@ -169,6 +169,71 @@ test('dispatch_agent is available when the runtime can dispatch sub-agents', asy
   ])
 })
 
+test('read_background_job_output reads session-scoped background output incrementally', async () => {
+  const reads: unknown[] = []
+  const context = {
+    readBackgroundJobOutput: async (input: unknown) => {
+      reads.push(input)
+      return {
+        id: 'job-1',
+        sessionId: 'session-1',
+        kind: 'sub-agent',
+        label: 'Scan auth',
+        status: 'running',
+        output: 'ready\nskip me\nfinished\n',
+      }
+    },
+  } as any
+
+  assert.equal(builtinTools.read_background_job_output.isAvailable?.(context), true)
+
+  const result = await builtinTools.read_background_job_output.execute(
+    {
+      job_id: 'job-1',
+      filter: 'ready|finished',
+    },
+    context
+  )
+
+  assert.deepEqual(reads, [{ jobId: 'job-1', mode: 'incremental' }])
+  assert.match(result, /\[job-1\] sub-agent "Scan auth" running/)
+  assert.match(result, /ready/)
+  assert.doesNotMatch(result, /skip me/)
+  assert.match(result, /finished/)
+})
+
+test('read_background_job_output reports missing jobs and empty output clearly', async () => {
+  const missingContext = {
+    readBackgroundJobOutput: async () => null,
+  } as any
+  const emptyContext = {
+    readBackgroundJobOutput: async () => ({
+      id: 'job-1',
+      sessionId: 'session-1',
+      kind: 'sub-agent',
+      label: 'Scan auth',
+      status: 'completed',
+      output: '',
+    }),
+  } as any
+
+  assert.equal(builtinTools.read_background_job_output.isAvailable?.({} as any), false)
+  assert.equal(
+    await builtinTools.read_background_job_output.execute(
+      { job_id: 'job-1', mode: 'snapshot' },
+      missingContext
+    ),
+    'Background job "job-1" was not found for this session.'
+  )
+  assert.match(
+    await builtinTools.read_background_job_output.execute(
+      { job_id: 'job-1', mode: 'incremental' },
+      emptyContext
+    ),
+    /no new output/
+  )
+})
+
 test('call_tool_with_timeout is registered as a builtin control tool', () => {
   assert.ok(legacyBuiltinTools.call_tool_with_timeout)
 
@@ -347,7 +412,7 @@ test('goal tools manage one active session goal through active context', async (
         {
           id: 'inspect',
           step: '核对协议现状',
-          status: 'completed',
+          status: 'in_progress',
         },
         {
           id: 'verify',
@@ -379,6 +444,18 @@ test('goal tools manage one active session goal through active context', async (
   assert.equal((current as any).goal.steps[1].step, '跑回归验证')
   assert.equal((current as any).goal.constraints[0].title, '不做浏览器截图')
 
+  const promotedState = await builtinTools.update_goal.execute(
+    {
+      complete_step: 'inspect',
+    },
+    ctx
+  )
+  assert.equal((promotedState as { status: string }).status, 'active')
+  assert.equal(artifacts[0]?.metadata?.steps[0]?.status, 'completed')
+  assert.equal(artifacts[0]?.metadata?.steps[1]?.status, 'in_progress')
+  assert.equal((promotedState as any).completedStep?.id, 'inspect')
+  assert.equal((promotedState as any).promotedStep?.id, 'verify')
+
   const updatedState = await builtinTools.update_goal.execute(
     {
       steps: [
@@ -395,6 +472,17 @@ test('goal tools manage one active session goal through active context', async (
   assert.equal(artifacts[0]?.status, 'active')
   assert.equal(artifacts[0]?.metadata?.steps[0]?.status, 'in_progress')
 
+  const advancedState = await builtinTools.update_goal.execute(
+    {
+      complete_step: '跑回归验证',
+    },
+    ctx
+  )
+  assert.equal((advancedState as { status: string }).status, 'active')
+  assert.equal(artifacts[0]?.metadata?.steps[0]?.status, 'completed')
+  assert.equal((advancedState as any).completedStep?.id, 'verify')
+  assert.match((advancedState as any).nextAction, /update_goal/)
+
   await assert.rejects(
     () => builtinTools.update_goal.execute({ status: 'blocked' }, ctx),
     /blocked audit/i
@@ -405,6 +493,465 @@ test('goal tools manage one active session goal through active context', async (
   assert.equal((blocked as { status: string }).status, 'blocked')
   assert.equal(artifacts[0]?.status, 'completed')
   assert.equal(artifacts[0]?.metadata?.goalStatus, 'blocked')
+})
+
+test('update_goal complete_step verifies claimed host evidence from runtime evidence', async () => {
+  const artifacts: any[] = []
+  const activeContext = {
+    listActiveContextArtifacts: async ({ status }: { status?: string } = {}) =>
+      artifacts.filter((artifact) => status === 'all' || artifact.status === (status ?? 'active')),
+    upsertActiveContextArtifact: async (input: any) => {
+      const now = Date.now()
+      const artifact = {
+        id: input.id ?? 'active-goal',
+        kind: input.kind,
+        scope: input.scope ?? 'session',
+        status: input.status ?? 'active',
+        sessionId: 'session-goal',
+        title: input.title,
+        content: input.content,
+        metadata: input.metadata ?? {},
+        createdAt: now,
+        updatedAt: now,
+      }
+      const existingIndex = artifacts.findIndex((entry) => entry.id === artifact.id)
+      if (existingIndex >= 0) artifacts[existingIndex] = artifact
+      else artifacts.push(artifact)
+      return artifact
+    },
+  }
+  const runtimeEvidence = [
+    {
+      id: 'tool-1:command-output:0',
+      toolCallId: 'tool-1',
+      toolName: 'bash',
+      kind: 'command-output',
+      importance: 'high',
+      lifecycle: 'active',
+      createdAt: Date.now(),
+      summary: 'cd /repo && bun test src/test/main/agent/ToolExecutor.test.ts -> completed',
+      excerpt: '47 pass',
+      freshness: 'fresh',
+      metadata: { status: 'completed', exitCode: 0 },
+    },
+  ]
+  const ctx = {
+    activeContext,
+    abortSignal: new AbortController().signal,
+    runtimeEvidence: {
+      list: () => runtimeEvidence,
+      record: () => undefined,
+    },
+  } as any
+
+  await builtinTools.create_goal.execute(
+    {
+      objective: '补齐 evidence sign-off',
+      steps: [{ id: 'verify', step: '跑目标验证', status: 'in_progress' }],
+    },
+    ctx
+  )
+
+  const result = await builtinTools.update_goal.execute(
+    {
+      complete_step: 'verify',
+      evidence: [
+        {
+          kind: 'verification',
+          summary: '目标验证通过',
+          command: 'bun test src/test/main/agent/ToolExecutor.test.ts',
+        },
+      ],
+    },
+    ctx
+  )
+
+  assert.equal((result as any).completedStep?.id, 'verify')
+  assert.equal((result as any).hostEvidenceStatus, 'verified')
+  assert.equal((result as any).hostVerifiedEvidenceCount, 1)
+  assert.match((result as any).hostEvidence[0]?.summary ?? '', /ToolExecutor\.test\.ts/)
+  assert.equal(
+    builtinTools.update_goal.schema.safeParse({
+      complete_step: 'verify',
+      evidence: [{ kind: 'verification', summary: 'missing command' }],
+    }).success,
+    false
+  )
+  assert.equal(
+    builtinTools.update_goal.schema.safeParse({
+      complete_step: 'verify',
+      evidence: [{ kind: 'diff', summary: 'missing paths' }],
+    }).success,
+    false
+  )
+
+  artifacts[0].metadata.steps = [{ id: 'missing', step: '跑缺失验证', status: 'in_progress' }]
+
+  await assert.rejects(
+    () =>
+      builtinTools.update_goal.execute(
+        {
+          complete_step: 'missing',
+          evidence: [
+            {
+              kind: 'verification',
+              summary: '缺失验证通过',
+              command: 'bun test src/test/missing.test.ts',
+            },
+          ],
+        },
+        ctx
+      ),
+    /not backed by host-observed evidence/i
+  )
+})
+
+test('update_goal complete_step verifies diff evidence from session evidence ledger', async () => {
+  const artifacts: any[] = []
+  const activeContext = {
+    listActiveContextArtifacts: async ({ status }: { status?: string } = {}) =>
+      artifacts.filter((artifact) => status === 'all' || artifact.status === (status ?? 'active')),
+    upsertActiveContextArtifact: async (input: any) => {
+      const now = Date.now()
+      const artifact = {
+        id: input.id ?? 'active-goal',
+        kind: input.kind,
+        scope: input.scope ?? 'session',
+        status: input.status ?? 'active',
+        sessionId: 'session-goal',
+        title: input.title,
+        content: input.content,
+        metadata: input.metadata ?? {},
+        createdAt: now,
+        updatedAt: now,
+      }
+      const existingIndex = artifacts.findIndex((entry) => entry.id === artifact.id)
+      if (existingIndex >= 0) artifacts[existingIndex] = artifact
+      else artifacts.push(artifact)
+      return artifact
+    },
+  }
+  const now = Date.now()
+  const evidenceLedger = [
+    {
+      id: 'previous-turn:file-change:0',
+      toolCallId: 'previous-turn',
+      toolName: 'ws_apply_edit',
+      kind: 'file-change',
+      importance: 'pinned',
+      lifecycle: 'pinned',
+      createdAt: now - 1_000,
+      summary: 'Updated pkg/x.go',
+      path: 'pkg/x.go',
+      freshness: 'fresh',
+      score: 1,
+    },
+    {
+      id: 'stale-turn:file-change:0',
+      toolCallId: 'stale-turn',
+      toolName: 'ws_apply_edit',
+      kind: 'file-change',
+      importance: 'pinned',
+      lifecycle: 'reread-required',
+      createdAt: now - 2_000,
+      summary: 'Previously changed pkg/stale.go',
+      path: 'pkg/stale.go',
+      freshness: 'stale',
+      score: 1,
+    },
+  ]
+  const ctx = {
+    activeContext,
+    abortSignal: new AbortController().signal,
+    evidenceLedger,
+    runtimeEvidence: {
+      list: () => [],
+      record: () => undefined,
+    },
+  } as any
+
+  await builtinTools.create_goal.execute(
+    {
+      objective: '跨轮次 diff evidence sign-off',
+      steps: [{ id: 'edit-x', step: '修改 pkg/x.go', status: 'in_progress' }],
+    },
+    ctx
+  )
+
+  const result = await builtinTools.update_goal.execute(
+    {
+      complete_step: 'edit-x',
+      evidence: [
+        {
+          kind: 'diff',
+          summary: 'pkg/x.go 已修改',
+          paths: ['pkg/x.go'],
+        },
+      ],
+    },
+    ctx
+  )
+
+  assert.equal((result as any).completedStep?.id, 'edit-x')
+  assert.equal((result as any).hostEvidenceStatus, 'verified')
+  assert.equal((result as any).hostVerifiedEvidenceCount, 1)
+  assert.equal((result as any).hostEvidence[0]?.id, 'previous-turn:file-change:0')
+
+  artifacts[0].metadata.steps = [{ id: 'missing', step: '修改不存在文件', status: 'in_progress' }]
+  await assert.rejects(
+    () =>
+      builtinTools.update_goal.execute(
+        {
+          complete_step: 'missing',
+          evidence: [
+            {
+              kind: 'diff',
+              summary: '不存在文件已修改',
+              paths: ['pkg/missing.go'],
+            },
+          ],
+        },
+        ctx
+      ),
+    /not backed by host-observed evidence/i
+  )
+
+  artifacts[0].metadata.steps = [{ id: 'stale', step: '修改过期文件', status: 'in_progress' }]
+  await assert.rejects(
+    () =>
+      builtinTools.update_goal.execute(
+        {
+          complete_step: 'stale',
+          evidence: [
+            {
+              kind: 'diff',
+              summary: '过期文件已修改',
+              paths: ['pkg/stale.go'],
+            },
+          ],
+        },
+        ctx
+      ),
+    /not backed by host-observed evidence/i
+  )
+})
+
+test('update_goal complete_step requires verification evidence after claimed diff evidence', async () => {
+  const artifacts: any[] = []
+  const activeContext = {
+    listActiveContextArtifacts: async ({ status }: { status?: string } = {}) =>
+      artifacts.filter((artifact) => status === 'all' || artifact.status === (status ?? 'active')),
+    upsertActiveContextArtifact: async (input: any) => {
+      const now = Date.now()
+      const artifact = {
+        id: input.id ?? 'active-goal',
+        kind: input.kind,
+        scope: input.scope ?? 'session',
+        status: input.status ?? 'active',
+        sessionId: 'session-goal',
+        title: input.title,
+        content: input.content,
+        metadata: input.metadata ?? {},
+        createdAt: now,
+        updatedAt: now,
+      }
+      const existingIndex = artifacts.findIndex((entry) => entry.id === artifact.id)
+      if (existingIndex >= 0) artifacts[existingIndex] = artifact
+      else artifacts.push(artifact)
+      return artifact
+    },
+  }
+  const now = Date.now()
+  const evidenceLedger = [
+    {
+      id: 'old-command:command-output:0',
+      toolCallId: 'old-command',
+      toolName: 'ws_run_command',
+      kind: 'command-output',
+      importance: 'high',
+      lifecycle: 'active',
+      createdAt: now - 2_000,
+      summary: 'bun test src/foo.test.ts -> completed',
+      excerpt: '12 pass',
+      freshness: 'fresh',
+      metadata: { status: 'completed', exitCode: 0 },
+    },
+    {
+      id: 'new-diff:file-change:0',
+      toolCallId: 'new-diff',
+      toolName: 'ws_apply_edit',
+      kind: 'file-change',
+      importance: 'pinned',
+      lifecycle: 'pinned',
+      createdAt: now - 1_000,
+      summary: 'Updated src/foo.ts',
+      path: 'src/foo.ts',
+      freshness: 'fresh',
+      score: 1,
+    },
+  ]
+  const ctx = {
+    activeContext,
+    abortSignal: new AbortController().signal,
+    evidenceLedger,
+    runtimeEvidence: {
+      list: () => [],
+      record: () => undefined,
+    },
+  } as any
+
+  await builtinTools.create_goal.execute(
+    {
+      objective: '拒绝旧验证签收新改动',
+      steps: [{ id: 'edit', step: '修改并验证 src/foo.ts', status: 'in_progress' }],
+    },
+    ctx
+  )
+
+  await assert.rejects(
+    () =>
+      builtinTools.update_goal.execute(
+        {
+          complete_step: 'edit',
+          evidence: [
+            {
+              kind: 'diff',
+              summary: 'src/foo.ts 已修改',
+              paths: ['src/foo.ts'],
+            },
+            {
+              kind: 'verification',
+              summary: '测试通过',
+              command: 'bun test src/foo.test.ts',
+            },
+          ],
+        },
+        ctx
+      ),
+    /verification evidence.*after.*diff evidence/i
+  )
+
+  evidenceLedger.push({
+    id: 'new-command:command-output:0',
+    toolCallId: 'new-command',
+    toolName: 'ws_run_command',
+    kind: 'command-output',
+    importance: 'high',
+    lifecycle: 'active',
+    createdAt: now,
+    summary: 'bun test src/foo.test.ts -> completed',
+    excerpt: '12 pass',
+    freshness: 'fresh',
+    metadata: { status: 'completed', exitCode: 0 },
+  })
+
+  const result = await builtinTools.update_goal.execute(
+    {
+      complete_step: 'edit',
+      evidence: [
+        {
+          kind: 'diff',
+          summary: 'src/foo.ts 已修改',
+          paths: ['src/foo.ts'],
+        },
+        {
+          kind: 'verification',
+          summary: '测试通过',
+          command: 'bun test src/foo.test.ts',
+        },
+      ],
+    },
+    ctx
+  )
+
+  assert.equal((result as any).hostEvidenceStatus, 'verified')
+})
+
+test('update_goal complete_step matches command evidence by shell segments', async () => {
+  const artifacts: any[] = []
+  const activeContext = {
+    listActiveContextArtifacts: async ({ status }: { status?: string } = {}) =>
+      artifacts.filter((artifact) => status === 'all' || artifact.status === (status ?? 'active')),
+    upsertActiveContextArtifact: async (input: any) => {
+      const now = Date.now()
+      const artifact = {
+        id: input.id ?? 'active-goal',
+        kind: input.kind,
+        scope: input.scope ?? 'session',
+        status: input.status ?? 'active',
+        sessionId: 'session-goal',
+        title: input.title,
+        content: input.content,
+        metadata: input.metadata ?? {},
+        createdAt: now,
+        updatedAt: now,
+      }
+      const existingIndex = artifacts.findIndex((entry) => entry.id === artifact.id)
+      if (existingIndex >= 0) artifacts[existingIndex] = artifact
+      else artifacts.push(artifact)
+      return artifact
+    },
+  }
+  const runtimeEvidence = [
+    {
+      id: 'tool-1:command-output:0',
+      toolCallId: 'tool-1',
+      toolName: 'bash',
+      kind: 'command-output',
+      importance: 'high',
+      lifecycle: 'active',
+      createdAt: Date.now(),
+      summary:
+        'cd /repo && rm -v scripts/test_lines.txt && ls -la scripts/test_lines.txt 2>&1 || true -> completed',
+      excerpt: 'removed scripts/test_lines.txt',
+      freshness: 'fresh',
+      metadata: { status: 'completed', exitCode: 0 },
+    },
+  ]
+  const ctx = {
+    activeContext,
+    abortSignal: new AbortController().signal,
+    runtimeEvidence: {
+      list: () => runtimeEvidence,
+      record: () => undefined,
+    },
+  } as any
+
+  await builtinTools.create_goal.execute(
+    {
+      objective: '命令证据匹配',
+      steps: [{ id: 'command', step: '核验命令证据', status: 'in_progress' }],
+    },
+    ctx
+  )
+
+  const result = await builtinTools.update_goal.execute(
+    {
+      complete_step: 'command',
+      evidence: [
+        {
+          kind: 'command',
+          summary: '复核文件删除命令',
+          command: 'rm -v scripts/test_lines.txt && ls scripts/test_lines.txt 2>&1',
+        },
+      ],
+    },
+    ctx
+  )
+  assert.equal((result as any).hostEvidenceStatus, 'verified')
+
+  artifacts[0].metadata.steps = [{ id: 'bare', step: '拒绝过宽命令引用', status: 'in_progress' }]
+  await assert.rejects(
+    () =>
+      builtinTools.update_goal.execute(
+        {
+          complete_step: 'bare',
+          evidence: [{ kind: 'command', summary: '过宽命令引用', command: 'ls' }],
+        },
+        ctx
+      ),
+    /not backed by host-observed evidence/i
+  )
 })
 
 test('upsert_active_directive persists session requirement directive', async () => {

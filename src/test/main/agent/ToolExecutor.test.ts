@@ -27,6 +27,17 @@ function createEventsStub(
     toolCallId?: string
     toolName?: string
     args?: Record<string, unknown>
+  }) => void,
+  onToolProgress?: (event: {
+    type: string
+    toolCallId?: string
+    chunk?: string
+  }) => void,
+  onToolMetadata?: (event: {
+    type: string
+    toolCallId?: string
+    title?: string
+    metadata?: Record<string, unknown>
   }) => void
 ) {
   return {
@@ -40,6 +51,25 @@ function createEventsStub(
         toolCallId: event.toolCallId,
         toolName: event.toolName,
         args: event.args,
+      })
+    },
+    emitToolProgress: (event: { toolCallId: string; chunk: string }) => {
+      onToolProgress?.({
+        type: 'tool-progress',
+        toolCallId: event.toolCallId,
+        chunk: event.chunk,
+      })
+    },
+    emitToolMetadata: (event: {
+      toolCallId: string
+      title?: string
+      metadata?: Record<string, unknown>
+    }) => {
+      onToolMetadata?.({
+        type: 'tool-metadata',
+        toolCallId: event.toolCallId,
+        title: event.title,
+        metadata: event.metadata,
       })
     },
     emitToolDone: (event: {
@@ -89,6 +119,11 @@ function createToolRegistryStub(): {
     getDescriptor: (_toolName: string) => null,
     listAvailable: (_ctx: unknown, _allowList?: string[]) => [],
   }
+}
+
+async function createToolExecutionPolicyStub(toolRegistry: unknown) {
+  const { ToolExecutionPolicy } = await import('@velaros/agent-runtime')
+  return new ToolExecutionPolicy(toolRegistry as any)
 }
 
 const passthroughSchema = {
@@ -179,7 +214,7 @@ test('ToolExecutor preserves terminal tool results and surfaces the terminal err
       codingSession: createToolExecutorCodingSession(),
     } as any,
     createEventsStub((event) => events.push(event)) as any,
-    toolRegistry as any
+    await createToolExecutionPolicyStub(toolRegistry)
   )
 
   executor.enqueue('tool-1', 'request_confirmation', {}, false)
@@ -250,7 +285,7 @@ test('ToolExecutor starts multiple concurrency-safe tools without waiting for ea
       codingSession: createToolExecutorCodingSession(),
     } as any,
     createEventsStub() as any,
-    toolRegistry as any
+    await createToolExecutionPolicyStub(toolRegistry)
   )
 
   executor.enqueue('tool-1', 'safe_a', {}, true)
@@ -265,6 +300,788 @@ test('ToolExecutor starts multiple concurrency-safe tools without waiting for ea
   assert.equal(results.length, 2)
   assert.equal(results[0]?.toolName, 'safe_a')
   assert.equal(results[1]?.toolName, 'safe_b')
+})
+
+test('ToolExecutor recomputes concurrency safety after repairing tool-name casing', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  const started: string[] = []
+  const resolvers: Array<() => void> = []
+
+  toolRegistry.get = (toolName: string) => {
+    if (!['safe_tool', 'safe_second'].includes(toolName)) return undefined
+    return {
+      schema: passthroughSchema,
+      isConcurrencySafe: () => true,
+      execute: async () => {
+        started.push(toolName)
+        await new Promise<void>((resolve) => {
+          resolvers.push(resolve)
+        })
+        return { toolName }
+      },
+    } as any
+  }
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
+
+  const executor = new ToolExecutor(
+    {
+      ...createToolExecutorBaseContext(),
+      abortSignal: new AbortController().signal,
+      isBrowserModeActive: () => false,
+      codingSession: createToolExecutorCodingSession(),
+    } as any,
+    createEventsStub() as any,
+    await createToolExecutionPolicyStub(toolRegistry)
+  )
+
+  executor.enqueue('tool-1', 'Safe_Tool', {}, false)
+  executor.enqueue('tool-2', 'safe_second', {}, true)
+  await Promise.resolve()
+
+  assert.deepEqual(started, ['safe_tool', 'safe_second'])
+
+  resolvers.forEach((resolve) => resolve())
+  const results = await executor.collectAll()
+
+  assert.equal(results[0]?.toolName, 'safe_tool')
+  assert.equal(results[1]?.toolName, 'safe_second')
+})
+
+test('ToolExecutor injects a loop guard after repeated identical failure batches', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  toolRegistry.get = () =>
+    ({
+      permissions: [],
+      schema: passthroughSchema,
+      execute: async () => {
+        throw new AppError('VALIDATION', 'unexpected end of JSON input')
+      },
+    }) as any
+  toolRegistry.listAvailable = () =>
+    [
+      {
+        name: 'write_file',
+      },
+    ] as any
+
+  const events: Array<{ type: string; result?: unknown; error?: string }> = []
+  const executor = new ToolExecutor(
+    {
+      ...createToolExecutorBaseContext(),
+      abortSignal: new AbortController().signal,
+      codingSession: createToolExecutorCodingSession(),
+    } as any,
+    createEventsStub((event) => events.push(event)) as any,
+    await createToolExecutionPolicyStub(toolRegistry)
+  )
+
+  for (const [index, content] of ['Mountains are', 'Peaks rise', 'Ridges'].entries()) {
+    executor.enqueue(`tool-${index + 1}`, 'write_file', { content }, true)
+    const results = await executor.collectAll()
+    const latest = results.at(-1)
+
+    assert.equal(latest?.error, 'unexpected end of JSON input')
+    if (index < 2) {
+      assert.doesNotMatch(JSON.stringify(latest?.result), /loop guard/)
+    } else {
+      assert.match(JSON.stringify(latest?.result), /loop guard/)
+      assert.match(JSON.stringify(latest?.result), /failed 3 times in a row/)
+    }
+  }
+
+  assert.doesNotMatch(JSON.stringify(events.at(-1)?.result), /loop guard/)
+})
+
+test('ToolExecutor resets repeated failure batch guard after progress', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  toolRegistry.get = (toolName: string) =>
+    ({
+      permissions: [],
+      schema: passthroughSchema,
+      execute: async () => {
+        if (toolName === 'read_file') return { ok: true }
+        throw new AppError('VALIDATION', 'unexpected end of JSON input')
+      },
+    }) as any
+  toolRegistry.listAvailable = () =>
+    [
+      { name: 'write_file' },
+      { name: 'read_file' },
+    ] as any
+
+  const executor = new ToolExecutor(
+    {
+      ...createToolExecutorBaseContext(),
+      abortSignal: new AbortController().signal,
+      codingSession: createToolExecutorCodingSession(),
+    } as any,
+    createEventsStub() as any,
+    await createToolExecutionPolicyStub(toolRegistry)
+  )
+
+  executor.enqueue('fail-1', 'write_file', { content: 'x' }, true)
+  assert.doesNotMatch(JSON.stringify((await executor.collectAll()).at(-1)?.result), /loop guard/)
+  executor.enqueue('fail-2', 'write_file', { content: 'y' }, true)
+  assert.doesNotMatch(JSON.stringify((await executor.collectAll()).at(-1)?.result), /loop guard/)
+  executor.enqueue('ok-1', 'read_file', { path: 'x' }, true)
+  assert.equal((await executor.collectAll()).at(-1)?.error, undefined)
+  executor.enqueue('fail-3', 'write_file', { content: 'z' }, true)
+  assert.doesNotMatch(JSON.stringify((await executor.collectAll()).at(-1)?.result), /loop guard/)
+  executor.enqueue('fail-4', 'write_file', { content: 'q' }, true)
+  assert.doesNotMatch(JSON.stringify((await executor.collectAll()).at(-1)?.result), /loop guard/)
+})
+
+test('ToolExecutor does not treat policy-blocked tool calls as repeated failure storms', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+
+  for (const scenario of [
+    {
+      blockedCode: 'tool_blocked',
+      codingSession: createToolExecutorCodingSession({
+        getRedundantToolCallMessage: () => 'permission policy blocks this call',
+      }),
+      listAvailable: () => [{ name: 'write_file' }],
+    },
+    {
+      blockedCode: 'tool_unavailable',
+      codingSession: createToolExecutorCodingSession(),
+      listAvailable: () => [],
+    },
+  ]) {
+    const toolRegistry = createToolRegistryStub()
+    toolRegistry.get = () =>
+      ({
+        permissions: ['fs:write'],
+        schema: passthroughSchema,
+        execute: async () => ({ ok: true }),
+      }) as any
+    toolRegistry.listAvailable = scenario.listAvailable as any
+
+    const executor = new ToolExecutor(
+      {
+        ...createToolExecutorBaseContext(),
+        abortSignal: new AbortController().signal,
+        codingSession: scenario.codingSession,
+      } as any,
+      createEventsStub() as any,
+      await createToolExecutionPolicyStub(toolRegistry)
+    )
+
+    for (let index = 0; index < 3; index += 1) {
+      executor.enqueue(`${scenario.blockedCode}-${index}`, 'write_file', { content: 'x' }, false)
+      const latest = (await executor.collectAll()).at(-1)
+      assert.equal((latest?.result as any)?.error, scenario.blockedCode)
+      assert.doesNotMatch(JSON.stringify(latest?.result), /loop guard/)
+    }
+  }
+})
+
+test('ToolExecutor blocks repeated successful mutating shell commands before third execution', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  let executed = 0
+  toolRegistry.get = () =>
+    ({
+      permissions: ['process:exec'],
+      schema: passthroughSchema,
+      execute: async () => {
+        executed += 1
+        return { success: true }
+      },
+    }) as any
+  toolRegistry.listAvailable = () => [{ name: 'ws_run_command' }] as any
+
+  const executor = new ToolExecutor(
+    {
+      ...createToolExecutorBaseContext(),
+      abortSignal: new AbortController().signal,
+      codingSession: createToolExecutorCodingSession(),
+    } as any,
+    createEventsStub() as any,
+    await createToolExecutionPolicyStub(toolRegistry)
+  )
+  const args = { command: 'echo hello > prompt.txt' }
+
+  executor.enqueue('command-1', 'ws_run_command', args, false)
+  assert.equal((await executor.collectAll()).at(-1)?.error, undefined)
+  executor.enqueue('command-2', 'ws_run_command', args, false)
+  assert.equal((await executor.collectAll()).at(-1)?.error, undefined)
+  executor.enqueue('command-3', 'ws_run_command', args, false)
+  const guarded = (await executor.collectAll()).at(-1)
+
+  assert.equal(executed, 2)
+  assert.equal((guarded?.result as any)?.error, 'tool_loop_guard')
+  assert.match((guarded?.result as any)?.reason ?? '', /already succeeded 2 times/)
+})
+
+test('ToolExecutor settles provider turn tool events when a reducer is attached', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ProviderTurnEventReducer, ToolExecutor } = await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  const reducer = new ProviderTurnEventReducer({ turnId: 'turn-tool-settlement' })
+  reducer.apply({ type: 'turn-started' })
+  reducer.apply({
+    type: 'tool-started',
+    toolCallId: 'tool-settled',
+    toolName: 'read_file',
+    args: {},
+  })
+
+  toolRegistry.get = () =>
+    ({
+      schema: passthroughSchema,
+      execute: async () => ({ content: 'settled output' }),
+    }) as any
+  toolRegistry.listAvailable = () =>
+    [
+      {
+        name: 'read_file',
+      },
+    ] as any
+
+  const executor = new ToolExecutor(
+    {
+      ...createToolExecutorBaseContext(),
+      abortSignal: new AbortController().signal,
+      isBrowserModeActive: () => false,
+      codingSession: createToolExecutorCodingSession(),
+    } as any,
+    createEventsStub() as any,
+    await createToolExecutionPolicyStub(toolRegistry),
+    { providerTurnReducer: reducer } as any
+  )
+
+  executor.enqueue('tool-settled', 'read_file', {}, false)
+  await executor.collectAll()
+
+  const snapshot = reducer.complete()
+
+  assert.deepEqual(snapshot.tools, [
+    {
+      toolCallId: 'tool-settled',
+      toolName: 'read_file',
+      status: 'succeeded',
+      args: {},
+      output: { content: 'settled output' },
+    },
+  ])
+})
+
+test('ToolExecutor materializes full display output and projected model output through the kernel store', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { InMemoryKernelToolOutputStore, ToolExecutor } = await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  const outputStore = new InMemoryKernelToolOutputStore({ projectionChars: 5 })
+  const toolDoneResults: unknown[] = []
+
+  toolRegistry.get = () =>
+    ({
+      schema: passthroughSchema,
+      execute: async () => 'abcdefghijklmnopqrstuvwxyz',
+    }) as any
+  toolRegistry.listAvailable = () =>
+    [
+      {
+        name: 'read_file',
+      },
+    ] as any
+
+  const executor = new ToolExecutor(
+    {
+      ...createToolExecutorBaseContext(),
+      sessionId: 'session-output-store',
+      abortSignal: new AbortController().signal,
+      isBrowserModeActive: () => false,
+      codingSession: createToolExecutorCodingSession(),
+    } as any,
+    {
+      ...createEventsStub(),
+      emitToolDone: (event: { result: unknown }) => {
+        toolDoneResults.push(event.result)
+      },
+    } as any,
+    await createToolExecutionPolicyStub(toolRegistry),
+    { outputStore } as any
+  )
+
+  executor.enqueue('tool-output', 'read_file', {}, false)
+  const [result] = await executor.collectAll()
+
+  assert.equal(result?.result, 'abcdefghijklmnopqrstuvwxyz')
+  assert.deepEqual(toolDoneResults, ['abcdefghijklmnopqrstuvwxyz'])
+  assert.deepEqual(result?.modelResult, {
+    __kernelRef: 'tool-output',
+    outputId: outputStore.list()[0]?.outputId,
+    toolCallId: 'tool-output',
+    toolName: 'read_file',
+    chars: 26,
+    preview: 'a...z',
+  })
+  assert.equal(outputStore.list()[0]?.output, 'abcdefghijklmnopqrstuvwxyz')
+})
+
+test('ToolExecutor exposes a per-call progress sink to running tools', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  const events: Array<{ type: string; toolCallId?: string; chunk?: string }> = []
+
+  toolRegistry.get = () =>
+    ({
+      schema: passthroughSchema,
+      execute: async (_args: Record<string, unknown>, ctx: { emitProgress?: (chunk: string) => void }) => {
+        ctx.emitProgress?.('chunk-1')
+        await waitEventLoopTurn()
+        ctx.emitProgress?.('chunk-2')
+        return { ok: true }
+      },
+    }) as any
+  toolRegistry.listAvailable = () =>
+    [
+      {
+        name: 'run_command',
+      },
+    ] as any
+
+  const executor = new ToolExecutor(
+    {
+      ...createToolExecutorBaseContext(),
+      abortSignal: new AbortController().signal,
+      isBrowserModeActive: () => false,
+      codingSession: createToolExecutorCodingSession(),
+    } as any,
+    createEventsStub(
+      (event) => events.push(event),
+      (event) => events.push(event),
+      (event) => events.push(event)
+    ) as any,
+    await createToolExecutionPolicyStub(toolRegistry)
+  )
+
+  executor.enqueue('tool-progress-1', 'run_command', {}, false)
+  await executor.collectAll()
+
+  assert.deepEqual(
+    events.map((event) => [event.type, event.toolCallId, event.chunk]),
+    [
+      ['tool-progress', 'tool-progress-1', 'chunk-1'],
+      ['tool-progress', 'tool-progress-1', 'chunk-2'],
+      ['tool-done', 'tool-progress-1', undefined],
+    ]
+  )
+})
+
+test('ToolExecutor exposes a per-call metadata sink to running tools', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  const events: Array<{
+    type: string
+    toolCallId?: string
+    title?: string
+    metadata?: Record<string, unknown>
+    result?: unknown
+  }> = []
+
+  toolRegistry.get = () =>
+    ({
+      schema: passthroughSchema,
+      execute: async (
+        _args: Record<string, unknown>,
+        ctx: {
+          updateMetadata?: (payload: {
+            title?: string
+            metadata?: Record<string, unknown>
+          }) => void
+        }
+      ) => {
+        ctx.updateMetadata?.({
+          title: 'Reading package manifest',
+          metadata: { path: 'package.json' },
+        })
+        return { ok: true }
+      },
+    }) as any
+  toolRegistry.listAvailable = () =>
+    [
+      {
+        name: 'read_file',
+      },
+    ] as any
+
+  const executor = new ToolExecutor(
+    {
+      ...createToolExecutorBaseContext(),
+      abortSignal: new AbortController().signal,
+      isBrowserModeActive: () => false,
+      codingSession: createToolExecutorCodingSession(),
+    } as any,
+    createEventsStub(
+      (event) => events.push(event),
+      (event) => events.push(event),
+      undefined,
+      (event) => events.push(event)
+    ) as any,
+    await createToolExecutionPolicyStub(toolRegistry)
+  )
+
+  executor.enqueue('tool-metadata-1', 'read_file', {}, false)
+  await executor.collectAll()
+
+  assert.deepEqual(
+    events.map((event) => [event.type, event.toolCallId, event.title, event.metadata]),
+    [
+      [
+        'tool-metadata',
+        'tool-metadata-1',
+        'Reading package manifest',
+        { path: 'package.json' },
+      ],
+      ['tool-done', 'tool-metadata-1', undefined, undefined],
+    ]
+  )
+})
+
+test('ToolExecutor uses the context payload store as the default kernel output store', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { InMemoryContextPayloadStore, ToolExecutor } = await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  const payloadStore = new InMemoryContextPayloadStore()
+  const output = 'abcdefghijklmnopqrstuvwxyz'.repeat(500)
+
+  toolRegistry.get = () =>
+    ({
+      schema: passthroughSchema,
+      execute: async () => output,
+    }) as any
+  toolRegistry.listAvailable = () =>
+    [
+      {
+        name: 'read_file',
+      },
+    ] as any
+
+  const executor = new ToolExecutor(
+    {
+      ...createToolExecutorBaseContext(),
+      sessionId: 'session-context-payload-store',
+      contextPayloadStore: payloadStore,
+      abortSignal: new AbortController().signal,
+      isBrowserModeActive: () => false,
+      codingSession: createToolExecutorCodingSession(),
+    } as any,
+    createEventsStub() as any,
+    await createToolExecutionPolicyStub(toolRegistry)
+  )
+
+  executor.enqueue('tool-output', 'read_file', {}, false)
+  const [result] = await executor.collectAll()
+  const [stored] = await payloadStore.listForSession('session-context-payload-store')
+  const expectedPreview = `${output.slice(0, 5_999)}...${output.slice(-5_998)}`
+
+  assert.equal(result?.result, output)
+  assert.equal(stored?.serializedResult, output)
+  assert.deepEqual(result?.modelResult, {
+    __kernelRef: 'tool-output',
+    outputId: stored?.payloadRef,
+    payloadRef: stored?.payloadRef,
+    hash: stored?.hash,
+    toolCallId: 'tool-output',
+    toolName: 'read_file',
+    chars: output.length,
+    preview: expectedPreview,
+    retrieval: {
+      tool: 'recall_context',
+      args: {
+        ref: stored?.payloadRef,
+        refKind: 'payload-ref',
+        reason: 'need full read_file tool output',
+      },
+    },
+  })
+})
+
+test('ToolExecutor stores oversized failure results through the default context payload store', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { InMemoryContextPayloadStore, ToolExecutor } = await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  const payloadStore = new InMemoryContextPayloadStore()
+  const failureReason = `permission denied ${'权限不足'.repeat(4_000)}`
+  const toolDoneResults: unknown[] = []
+
+  toolRegistry.get = () =>
+    ({
+      schema: passthroughSchema,
+      execute: async () => {
+        throw new AppError('VALIDATION', failureReason)
+      },
+    }) as any
+  toolRegistry.listAvailable = () =>
+    [
+      {
+        name: 'bash',
+      },
+    ] as any
+
+  const executor = new ToolExecutor(
+    {
+      ...createToolExecutorBaseContext(),
+      sessionId: 'session-context-payload-store-errors',
+      contextPayloadStore: payloadStore,
+      abortSignal: new AbortController().signal,
+      isBrowserModeActive: () => false,
+      codingSession: createToolExecutorCodingSession(),
+    } as any,
+    createEventsStub((event) => {
+      toolDoneResults.push(event.result)
+    }) as any,
+    await createToolExecutionPolicyStub(toolRegistry)
+  )
+
+  executor.enqueue('tool-error', 'bash', { command: 'rm protected' }, false)
+  const [result] = await executor.collectAll()
+  const [stored] = await payloadStore.listForSession('session-context-payload-store-errors')
+  const modelResult = result?.modelResult as {
+    __kernelRef?: string
+    payloadRef?: string
+    preview?: string
+    retrieval?: { tool?: string; args?: { ref?: string; refKind?: string; reason?: string } }
+  }
+
+  assert.equal(result?.error, failureReason)
+  assert.equal((result?.result as { reason?: string }).reason, failureReason)
+  assert.deepEqual(toolDoneResults, [result?.result])
+  assert.equal(modelResult.__kernelRef, 'tool-output')
+  assert.equal(modelResult.payloadRef, stored?.payloadRef)
+  assert.deepEqual(modelResult.retrieval, {
+    tool: 'recall_context',
+    args: {
+      ref: stored?.payloadRef,
+      refKind: 'payload-ref',
+      reason: 'need full bash tool output',
+    },
+  })
+  assert.match(modelResult.preview ?? '', /permission denied/)
+  assert.ok((modelResult.preview ?? '').length < JSON.stringify(result?.result).length)
+  assert.equal(stored?.toolCallId, 'tool-error')
+  assert.equal(stored?.toolName, 'bash')
+  assert.equal(stored?.serializedResult, JSON.stringify(result?.result))
+})
+
+test('StreamConsumer and ToolExecutor settle the same provider turn reducer', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  async function* fullStream() {
+    yield {
+      type: 'tool-call',
+      toolCallId: 'tool-from-stream',
+      toolName: 'read_file',
+      input: { path: 'README.md' },
+    } as any
+  }
+
+  const { ProviderTurnEventReducer, StreamConsumer, ToolExecutor } =
+    await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  const reducer = new ProviderTurnEventReducer({ turnId: 'stream-tool-turn' })
+
+  toolRegistry.get = () =>
+    ({
+      schema: passthroughSchema,
+      execute: async (args: Record<string, unknown>) => ({ content: args.path }),
+    }) as any
+  toolRegistry.listAvailable = () =>
+    [
+      {
+        name: 'read_file',
+      },
+    ] as any
+
+  const snapshots: unknown[] = []
+  const executor = new ToolExecutor(
+    {
+      ...createToolExecutorBaseContext(),
+      abortSignal: new AbortController().signal,
+      isBrowserModeActive: () => false,
+      codingSession: createToolExecutorCodingSession(),
+    } as any,
+    createEventsStub() as any,
+    await createToolExecutionPolicyStub(toolRegistry),
+    {
+      onProviderTurnSnapshot: (snapshot: unknown) => {
+        snapshots.push(snapshot)
+      },
+    } as any
+  )
+  const consumer = new StreamConsumer(toolRegistry as any)
+
+  ;(executor as any).configureProviderTurnReducer(reducer)
+  await consumer.consumeAssistantStream(
+    fullStream(),
+    {
+      turn: 1,
+      hasToolUse: false,
+      accumulatedText: '',
+      hasVisibleOutput: false,
+    },
+    {
+      abortSignal: new AbortController().signal,
+      executor,
+      events: {
+        emitTextDelta: () => undefined,
+        emitReasoningDelta: () => undefined,
+        emitToolStart: () => undefined,
+      },
+      model: 'test-model',
+      providerTurnReducer: reducer,
+    } as any
+  )
+  await executor.collectAll()
+
+  const snapshot = reducer.complete()
+
+  assert.deepEqual(snapshot.tools, [
+    {
+      toolCallId: 'tool-from-stream',
+      toolName: 'read_file',
+      status: 'succeeded',
+      args: { path: 'README.md' },
+      output: { content: 'README.md' },
+    },
+  ])
+  assert.deepEqual(snapshots, [snapshot])
+})
+
+test('ToolExecutor emits interrupted provider turn snapshots for stale pending tools', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ProviderTurnEventReducer, ProviderTurnInterruptedToolError, ToolExecutor } =
+    await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  const reducer = new ProviderTurnEventReducer({ turnId: 'stream-tool-turn' })
+  const snapshots: unknown[] = []
+
+  reducer.apply({ type: 'turn-started' })
+  reducer.apply({
+    type: 'tool-started',
+    toolCallId: 'stale-tool',
+    toolName: 'read_file',
+    args: { path: 'README.md' },
+  })
+
+  const executor = new ToolExecutor(
+    {
+      ...createToolExecutorBaseContext(),
+      abortSignal: new AbortController().signal,
+      isBrowserModeActive: () => false,
+      codingSession: createToolExecutorCodingSession(),
+    } as any,
+    createEventsStub() as any,
+    await createToolExecutionPolicyStub(toolRegistry),
+    {
+      providerTurnReducer: reducer,
+      onProviderTurnSnapshot: (snapshot: unknown) => {
+        snapshots.push(snapshot)
+      },
+    } as any
+  )
+
+  await executor.collectAll()
+
+  assert.equal(snapshots.length, 1)
+  assert.deepEqual((snapshots[0] as { tools: unknown[] }).tools, [
+    {
+      toolCallId: 'stale-tool',
+      toolName: 'read_file',
+      status: 'failed',
+      args: { path: 'README.md' },
+      error: ProviderTurnInterruptedToolError,
+    },
+  ])
 })
 
 test('ToolExecutor does not let a safe tool overtake an earlier queued unsafe tool', async () => {
@@ -301,7 +1118,7 @@ test('ToolExecutor does not let a safe tool overtake an earlier queued unsafe to
       codingSession: createToolExecutorCodingSession(),
     } as any,
     createEventsStub() as any,
-    toolRegistry as any
+    await createToolExecutionPolicyStub(toolRegistry)
   )
 
   executor.enqueue('tool-1', 'safe_context_read', {}, true)
@@ -318,10 +1135,7 @@ test('ToolExecutor does not let a safe tool overtake an earlier queued unsafe to
 
   resolvers.get('unsafe_workspace_write')?.()
   await waitEventLoopTurn()
-  assert.equal(
-    started.join('|'),
-    'safe_context_read|unsafe_workspace_write|safe_followup_read'
-  )
+  assert.equal(started.join('|'), 'safe_context_read|unsafe_workspace_write|safe_followup_read')
 
   resolvers.get('safe_followup_read')?.()
   const results = await executor.collectAll()
@@ -352,7 +1166,8 @@ test('ToolExecutor lets a model wrap a visible tool call with an explicit timeou
   }> = []
 
   toolRegistry.get = (toolName: string) => {
-    if (toolName === 'call_tool_with_timeout') return {
+    if (toolName === 'call_tool_with_timeout')
+      return {
         schema: passthroughSchema,
         execute: async () => {
           throw new Error('wrapper should be handled by ToolExecutor')
@@ -404,7 +1219,7 @@ test('ToolExecutor lets a model wrap a visible tool call with an explicit timeou
           toolName: event.toolName,
         })
     ) as any,
-    toolRegistry as any
+    await createToolExecutionPolicyStub(toolRegistry)
   )
 
   executor.enqueue(
@@ -480,7 +1295,8 @@ test('ToolExecutor preserves nested target display when a wrapped tool fails', a
   }> = []
 
   toolRegistry.get = (toolName: string) => {
-    if (toolName === 'call_tool_with_timeout') return {
+    if (toolName === 'call_tool_with_timeout')
+      return {
         schema: passthroughSchema,
         execute: async () => {
           throw new Error('wrapper should be handled by ToolExecutor')
@@ -521,7 +1337,7 @@ test('ToolExecutor preserves nested target display when a wrapped tool fails', a
           toolName: event.toolName,
         })
     ) as any,
-    toolRegistry as any
+    await createToolExecutionPolicyStub(toolRegistry)
   )
 
   executor.enqueue(
@@ -590,7 +1406,8 @@ test('ToolExecutor blocks timeout wrapper targets that are hidden from the curre
   let executed = false
 
   toolRegistry.get = (toolName: string) => {
-    if (toolName === 'call_tool_with_timeout') return {
+    if (toolName === 'call_tool_with_timeout')
+      return {
         schema: passthroughSchema,
         execute: async () => {
           throw new Error('wrapper should be handled by ToolExecutor')
@@ -619,7 +1436,7 @@ test('ToolExecutor blocks timeout wrapper targets that are hidden from the curre
       codingSession: createToolExecutorCodingSession(),
     } as any,
     createEventsStub() as any,
-    toolRegistry as any
+    await createToolExecutionPolicyStub(toolRegistry)
   )
 
   executor.enqueue(
@@ -659,7 +1476,8 @@ test('ToolExecutor lets reflection proxy call an authorized hidden tool', async 
   let executedArgs: unknown = null
 
   toolRegistry.get = (toolName: string) => {
-    if (toolName === ReflectToolCallToolName) return {
+    if (toolName === ReflectToolCallToolName)
+      return {
         schema: passthroughSchema,
         execute: async () => {
           throw new Error('reflection proxy should be handled by ToolExecutor')
@@ -690,7 +1508,7 @@ test('ToolExecutor lets reflection proxy call an authorized hidden tool', async 
       codingSession: createToolExecutorCodingSession(),
     } as any,
     createEventsStub() as any,
-    toolRegistry as any
+    await createToolExecutionPolicyStub(toolRegistry)
   )
 
   executor.enqueue(
@@ -727,7 +1545,8 @@ test('ToolExecutor reflection proxy refuses a control-role target', async () => 
   let executed = false
 
   toolRegistry.get = (toolName: string) => {
-    if (toolName === ReflectToolCallToolName || toolName === 'dispatch_agent') return {
+    if (toolName === ReflectToolCallToolName || toolName === 'dispatch_agent')
+      return {
         schema: passthroughSchema,
         execute: async () => {
           executed = true
@@ -752,7 +1571,7 @@ test('ToolExecutor reflection proxy refuses a control-role target', async () => 
       codingSession: createToolExecutorCodingSession(),
     } as any,
     createEventsStub() as any,
-    toolRegistry as any
+    await createToolExecutionPolicyStub(toolRegistry)
   )
 
   executor.enqueue(
@@ -793,7 +1612,8 @@ test('ToolExecutor lets a model execute a visible serial tool chain', async () =
   }> = []
 
   toolRegistry.get = (toolName: string) => {
-    if (toolName === 'call_tool_chain') return {
+    if (toolName === 'call_tool_chain')
+      return {
         schema: passthroughSchema,
         execute: async () => {
           throw new Error('chain wrapper should be handled by ToolExecutor')
@@ -835,7 +1655,7 @@ test('ToolExecutor lets a model execute a visible serial tool chain', async () =
           toolName: event.toolName,
         })
     ) as any,
-    toolRegistry as any
+    await createToolExecutionPolicyStub(toolRegistry)
   )
 
   executor.enqueue(
@@ -919,7 +1739,8 @@ test('ToolExecutor stops a serial tool chain on the first failed step by default
   const executed: string[] = []
 
   toolRegistry.get = (toolName: string) => {
-    if (toolName === 'call_tool_chain') return {
+    if (toolName === 'call_tool_chain')
+      return {
         schema: passthroughSchema,
         execute: async () => {
           throw new Error('chain wrapper should be handled by ToolExecutor')
@@ -956,7 +1777,7 @@ test('ToolExecutor stops a serial tool chain on the first failed step by default
       codingSession: createToolExecutorCodingSession(),
     } as any,
     createEventsStub() as any,
-    toolRegistry as any
+    await createToolExecutionPolicyStub(toolRegistry)
   )
 
   executor.enqueue(
@@ -999,6 +1820,7 @@ test('ToolExecutor extracts pinned evidence from workspace read results', async 
   const { ToolExecutor } = await import('@velaros/agent-runtime')
   const toolRegistry = createToolRegistryStub()
   const events: Array<{ type: string; evidence?: unknown[] }> = []
+  const runtimeEvidence: unknown[] = []
 
   toolRegistry.get = () =>
     ({
@@ -1022,17 +1844,16 @@ test('ToolExecutor extracts pinned evidence from workspace read results', async 
       abortSignal: new AbortController().signal,
       isBrowserModeActive: () => false,
       codingSession: createToolExecutorCodingSession(),
+      runtimeEvidence: {
+        record: (records: readonly unknown[]) => runtimeEvidence.push(...records),
+        list: () => [...runtimeEvidence],
+      },
     } as any,
     createEventsStub((event) => events.push(event)) as any,
-    toolRegistry as any
+    await createToolExecutionPolicyStub(toolRegistry)
   )
 
-  executor.enqueue(
-    'read-1',
-    'ws_read',
-    { path: '/repo/src/app.ts', maxChars: 2000 },
-    true
-  )
+  executor.enqueue('read-1', 'ws_read', { path: '/repo/src/app.ts', maxChars: 2000 }, true)
   const results = await executor.collectAll()
   const evidence = results[0]?.evidence ?? []
 
@@ -1043,6 +1864,7 @@ test('ToolExecutor extracts pinned evidence from workspace read results', async 
   assert.equal(evidence[0]?.path, '/repo/src/app.ts')
   assert.match(evidence[0]?.excerpt ?? '', /answer = 42/)
   assert.deepEqual(events[0]?.evidence, evidence)
+  assert.deepEqual(runtimeEvidence, evidence)
 })
 
 test('ToolExecutor blocks workspace edits from pruned code handles until recall_context runs', async () => {
@@ -1058,28 +1880,27 @@ test('ToolExecutor blocks workspace edits from pruned code handles until recall_
   const events: any[] = []
   const executed: string[] = []
   const toolRegistry = createToolRegistryStub()
-  toolRegistry.get = (toolName: string) => ({
-    name: toolName,
-    schema: passthroughSchema,
-    isConcurrencySafe: () => true,
-    execute: async (input: Record<string, unknown>) => {
-      executed.push(toolName)
-      return { ok: true, input }
-    },
-  }) as any
-  toolRegistry.getDescriptor = (toolName: string) => ({
-    name: toolName,
-    permissions: toolName === 'ws_apply_edit' ? ['fs:write'] : [],
-  }) as any
-  toolRegistry.listAvailable = () => [
-    { name: 'recall_context' },
-    { name: 'ws_apply_edit' },
-  ] as any
+  toolRegistry.get = (toolName: string) =>
+    ({
+      name: toolName,
+      schema: passthroughSchema,
+      isConcurrencySafe: () => true,
+      execute: async (input: Record<string, unknown>) => {
+        executed.push(toolName)
+        return { ok: true, input }
+      },
+    }) as any
+  toolRegistry.getDescriptor = (toolName: string) =>
+    ({
+      name: toolName,
+      permissions: toolName === 'ws_apply_edit' ? ['fs:write'] : [],
+    }) as any
+  toolRegistry.listAvailable = () => [{ name: 'recall_context' }, { name: 'ws_apply_edit' }] as any
 
   const executor = new ToolExecutor(
     createToolExecutorBaseContext() as any,
     createEventsStub((event) => events.push(event)) as any,
-    toolRegistry as any,
+    await createToolExecutionPolicyStub(toolRegistry),
     {
       contextAttentionGuard: {
         providerMessages: [
@@ -1142,7 +1963,8 @@ test('ToolExecutor re-checks restricted role tool visibility after browser mode 
   let writeToolExecuted = false
 
   toolRegistry.get = (toolName: string) => {
-    if (toolName === 'enter_browser_site') return {
+    if (toolName === 'enter_browser_site')
+      return {
         schema: passthroughSchema,
         execute: async () => {
           browserModeActive = true
@@ -1150,7 +1972,8 @@ test('ToolExecutor re-checks restricted role tool visibility after browser mode 
         },
       } as any
 
-    if (toolName === 'write_file') return {
+    if (toolName === 'write_file')
+      return {
         schema: passthroughSchema,
         execute: async () => {
           writeToolExecuted = true
@@ -1186,7 +2009,7 @@ test('ToolExecutor re-checks restricted role tool visibility after browser mode 
       codingSession: createToolExecutorCodingSession(),
     } as any,
     createEventsStub() as any,
-    toolRegistry as any
+    await createToolExecutionPolicyStub(toolRegistry)
   )
 
   executor.enqueue('tool-1', 'enter_browser_site', { url: 'https://docs.openai.com' }, false)
@@ -1262,7 +2085,7 @@ test('ToolExecutor marks unavailable tools for diagnosis consistently', async ()
       codingSession: createToolExecutorCodingSession(),
     } as any,
     createEventsStub() as any,
-    toolRegistry as any
+    await createToolExecutionPolicyStub(toolRegistry)
   )
 
   executor.enqueue('tool-1', 'write_file', { path: 'demo.txt', content: 'x' }, false)
@@ -1315,7 +2138,7 @@ test('ToolExecutor returns structured output for schema validation failures', as
       codingSession: createToolExecutorCodingSession(),
     } as any,
     createEventsStub() as any,
-    toolRegistry as any
+    await createToolExecutionPolicyStub(toolRegistry)
   )
 
   executor.enqueue('tool-1', 'ws_prepare_edit', { operations: '[]' }, false)
@@ -1364,11 +2187,13 @@ test('ToolExecutor gives schema recovery instructions for reflected validation f
   const toolRegistry = createToolRegistryStub()
 
   toolRegistry.get = (toolName: string) => {
-    if (toolName === 'tool_reflect') return {
+    if (toolName === 'tool_reflect')
+      return {
         schema: passthroughSchema,
         execute: async () => ({ ok: true }),
       } as any
-    if (toolName === 'ws_read') return {
+    if (toolName === 'ws_read')
+      return {
         schema: {
           safeParse: () => ({
             success: false,
@@ -1391,7 +2216,7 @@ test('ToolExecutor gives schema recovery instructions for reflected validation f
       codingSession: createToolExecutorCodingSession(),
     } as any,
     createEventsStub() as any,
-    toolRegistry as any
+    await createToolExecutionPolicyStub(toolRegistry)
   )
 
   executor.enqueue(
@@ -1429,11 +2254,13 @@ test('ToolExecutor marks reflected schema failures for model diagnosis without t
   const toolRegistry = createToolRegistryStub()
 
   toolRegistry.get = (toolName: string) => {
-    if (toolName === 'tool_reflect') return {
+    if (toolName === 'tool_reflect')
+      return {
         schema: passthroughSchema,
         execute: async () => ({ ok: true }),
       } as any
-    if (toolName === 'ws_read') return {
+    if (toolName === 'ws_read')
+      return {
         schema: {
           safeParse: () => ({
             success: false,
@@ -1458,7 +2285,7 @@ test('ToolExecutor marks reflected schema failures for model diagnosis without t
       codingSession: createToolExecutorCodingSession(),
     } as any,
     createEventsStub() as any,
-    toolRegistry as any
+    await createToolExecutionPolicyStub(toolRegistry)
   )
 
   executor.enqueue(
@@ -1479,10 +2306,7 @@ test('ToolExecutor marks reflected schema failures for model diagnosis without t
   assert.equal(failure.error, 'schema_validation_failed')
   assert.equal(failure.toolName, 'ws_read')
   assert.equal(failure.runtimeToolIssue?.severity, 'requires_diagnosis')
-  assert.equal(
-    failure.runtimeToolIssue?.action,
-    'model_report_diagnosis_then_continue_or_stop'
-  )
+  assert.equal(failure.runtimeToolIssue?.action, 'model_report_diagnosis_then_continue_or_stop')
   assert.equal(executor.getTerminalError(), null)
 
   const nextActions = (failure.nextActions ?? []).join('\n')
@@ -1506,7 +2330,8 @@ test('ToolExecutor gives workspace field-specific schema recovery instructions',
   const toolRegistry = createToolRegistryStub()
 
   toolRegistry.get = (toolName: string) => {
-    if (toolName === 'ws_list_files') return {
+    if (toolName === 'ws_list_files')
+      return {
         schema: {
           safeParse: () => ({
             success: false,
@@ -1517,7 +2342,8 @@ test('ToolExecutor gives workspace field-specific schema recovery instructions',
         },
         execute: async () => ({ ok: true }),
       } as any
-    if (toolName === 'ws_read') return {
+    if (toolName === 'ws_read')
+      return {
         schema: {
           safeParse: () => ({
             success: false,
@@ -1530,8 +2356,7 @@ test('ToolExecutor gives workspace field-specific schema recovery instructions',
       } as any
     return undefined
   }
-  toolRegistry.listAvailable = () =>
-    [{ name: 'ws_list_files' }, { name: 'ws_read' }] as any
+  toolRegistry.listAvailable = () => [{ name: 'ws_list_files' }, { name: 'ws_read' }] as any
 
   const executor = new ToolExecutor(
     {
@@ -1541,15 +2366,10 @@ test('ToolExecutor gives workspace field-specific schema recovery instructions',
       codingSession: createToolExecutorCodingSession(),
     } as any,
     createEventsStub() as any,
-    toolRegistry as any
+    await createToolExecutionPolicyStub(toolRegistry)
   )
 
-  executor.enqueue(
-    'list-1',
-    'ws_list_files',
-    { path: '.', depth: 2 },
-    false
-  )
+  executor.enqueue('list-1', 'ws_list_files', { path: '.', depth: 2 }, false)
   executor.enqueue(
     'read-1',
     'ws_read',
@@ -1587,13 +2407,15 @@ test('ToolExecutor aborts pending sibling tools when a terminal error occurs', a
   let siblingObservedAbort = false
 
   toolRegistry.get = (toolName: string) => {
-    if (toolName === 'failing_terminal') return {
+    if (toolName === 'failing_terminal')
+      return {
         schema: passthroughSchema,
         execute: async () => {
           throw new AppError('EXECUTION_DENIED', '用户拒绝了本次确认请求。')
         },
       } as any
-    if (toolName === 'long_running_sibling') return {
+    if (toolName === 'long_running_sibling')
+      return {
         schema: passthroughSchema,
         execute: async (_input: unknown, ctx: { abortSignal: AbortSignal }) =>
           new Promise((resolve) => {
@@ -1617,7 +2439,7 @@ test('ToolExecutor aborts pending sibling tools when a terminal error occurs', a
       codingSession: createToolExecutorCodingSession(),
     } as any,
     createEventsStub() as any,
-    toolRegistry as any
+    await createToolExecutionPolicyStub(toolRegistry)
   )
 
   // 两个 concurrency-safe 工具先并行执行；其中一个抛出终止类错误后，
@@ -1645,7 +2467,8 @@ test('ToolExecutor keeps solo workspace tools available after entering browser m
   let writeToolExecuted = false
 
   toolRegistry.get = (toolName: string) => {
-    if (toolName === 'enter_browser_site') return {
+    if (toolName === 'enter_browser_site')
+      return {
         schema: passthroughSchema,
         execute: async () => {
           browserModeActive = true
@@ -1653,7 +2476,8 @@ test('ToolExecutor keeps solo workspace tools available after entering browser m
         },
       } as any
 
-    if (toolName === 'write_file') return {
+    if (toolName === 'write_file')
+      return {
         schema: passthroughSchema,
         execute: async () => {
           writeToolExecuted = true
@@ -1682,7 +2506,7 @@ test('ToolExecutor keeps solo workspace tools available after entering browser m
       codingSession: createToolExecutorCodingSession(),
     } as any,
     createEventsStub() as any,
-    toolRegistry as any
+    await createToolExecutionPolicyStub(toolRegistry)
   )
 
   executor.enqueue('tool-1', 'enter_browser_site', { url: 'https://docs.openai.com' }, false)
@@ -1742,7 +2566,7 @@ test('ToolExecutor does not apply orchestrator phase gates when mode is off', as
       orchestrator,
     } as any,
     createEventsStub() as any,
-    toolRegistry as any
+    await createToolExecutionPolicyStub(toolRegistry)
   )
 
   executor.enqueue('tool-1', 'ws_search', { query: 'needle' }, true)
@@ -1799,7 +2623,7 @@ test('ToolExecutor blocks arbitrary workspace reads during orchestrator mutate p
       orchestrator,
     } as any,
     createEventsStub() as any,
-    toolRegistry as any
+    await createToolExecutionPolicyStub(toolRegistry)
   )
 
   executor.enqueue('tool-1', 'ws_search', { query: 'needle' }, true)
@@ -1859,7 +2683,7 @@ test('ToolExecutor tracks orchestrator workspace transaction lifecycle', async (
       orchestrator,
     } as any,
     createEventsStub() as any,
-    toolRegistry as any
+    await createToolExecutionPolicyStub(toolRegistry)
   )
 
   executor.enqueue('tool-1', 'ws_prepare_edit', { operations: [] }, false)
@@ -1925,7 +2749,7 @@ test('ToolExecutor allows only scoped workspace diff during orchestrator mutate 
       orchestrator,
     } as any,
     createEventsStub() as any,
-    toolRegistry as any
+    await createToolExecutionPolicyStub(toolRegistry)
   )
 
   executor.enqueue('tool-1', 'ws_diff', {}, true)
@@ -1952,7 +2776,8 @@ test('ToolExecutor freezes orchestrator phase snapshot when enqueueing tools', a
   const executed: string[] = []
 
   toolRegistry.get = (toolName: string) => {
-    if (toolName === 'update_plan') return {
+    if (toolName === 'update_plan')
+      return {
         schema: passthroughSchema,
         permissions: [],
         execute: async () => {
@@ -1996,7 +2821,7 @@ test('ToolExecutor freezes orchestrator phase snapshot when enqueueing tools', a
       orchestrator,
     } as any,
     createEventsStub() as any,
-    toolRegistry as any
+    await createToolExecutionPolicyStub(toolRegistry)
   )
 
   executor.enqueue('tool-1', 'update_plan', {}, false)
@@ -2062,7 +2887,7 @@ test('ToolExecutor restricts memory writes to orchestrator synthesis phase', asy
       orchestrator,
     } as any,
     createEventsStub() as any,
-    toolRegistry as any
+    await createToolExecutionPolicyStub(toolRegistry)
   )
 
   executor.enqueue('tool-1', 'save_memory', { content: 'early' }, false)
@@ -2121,7 +2946,7 @@ test('ToolExecutor rejects batch and non-transactional workspace writes in orche
       orchestrator,
     } as any,
     createEventsStub() as any,
-    toolRegistry as any
+    await createToolExecutionPolicyStub(toolRegistry)
   )
 
   executor.enqueue('tool-1', 'ws_run_batch', { tasks: [] }, false)
@@ -2179,7 +3004,7 @@ test('ToolExecutor classifies validate args for mutate phase', async () => {
       orchestrator,
     } as any,
     createEventsStub() as any,
-    toolRegistry as any
+    await createToolExecutionPolicyStub(toolRegistry)
   )
 
   executor.enqueue('tool-1', 'ws_validate', { paths: ['src/a.ts'] }, true)
@@ -2238,7 +3063,7 @@ test('ToolExecutor records rollback lifecycle in orchestrator runtime state', as
       orchestrator,
     } as any,
     createEventsStub() as any,
-    toolRegistry as any
+    await createToolExecutionPolicyStub(toolRegistry)
   )
 
   executor.enqueue('tool-1', 'ws_rollback', { transactionId: 'tx-1' }, false)
@@ -2296,7 +3121,7 @@ test('ToolExecutor appends orchestrator stable error mapping for revision mismat
       orchestrator,
     } as any,
     createEventsStub() as any,
-    toolRegistry as any
+    await createToolExecutionPolicyStub(toolRegistry)
   )
 
   executor.enqueue('tool-1', 'ws_prepare_edit', { operations: [] }, false)
@@ -2353,7 +3178,7 @@ test('OrchestratorRuntimeState lifecycle status gates tool execution', async () 
       orchestrator,
     } as any,
     createEventsStub() as any,
-    toolRegistry as any
+    await createToolExecutionPolicyStub(toolRegistry)
   )
 
   executor.enqueue('tool-1', 'ws_read', { paths: ['a.ts'], maxChars: 1000 }, true)
@@ -2434,7 +3259,7 @@ test('ToolExecutor only emits non-blocking user action card notices', async () =
         emitNotice: (event: { kind: string; payload: unknown }) => notices.push(event),
         emitToolDone: () => undefined,
       } as any,
-      toolRegistry as any
+      await createToolExecutionPolicyStub(toolRegistry)
     )
 
     executor.enqueue('tool-1', 'show_user_action_cards', {}, false)
@@ -2566,7 +3391,7 @@ test('ToolExecutor attaches a stable browser screenshot for screen-first browser
           toolDoneResults.push(event.result)
         },
       } as any,
-      toolRegistry as any
+      await createToolExecutionPolicyStub(toolRegistry)
     )
 
     executor.enqueue('tool-1', 'browser_scroll_page', { direction: 'down' }, false)
@@ -2713,7 +3538,7 @@ test('ToolExecutor does not auto screenshot browser tools in code-first mode', a
       emitNotice: () => undefined,
       emitToolDone: () => undefined,
     } as any,
-    toolRegistry as any
+    await createToolExecutionPolicyStub(toolRegistry)
   )
 
   executor.enqueue('tool-1', 'browser_scroll_page', { direction: 'down' }, false)
@@ -2830,7 +3655,7 @@ test('ToolExecutor probes read-only browser tools in screen-first mode but skips
       emitNotice: () => undefined,
       emitToolDone: () => undefined,
     } as any,
-    toolRegistry as any
+    await createToolExecutionPolicyStub(toolRegistry)
   )
 
   executor.enqueue('tool-1', 'browser_inspect_page', {}, false)
@@ -2942,7 +3767,7 @@ test('ToolExecutor sends a read-only screen-first screenshot when the browser pa
       emitNotice: () => undefined,
       emitToolDone: () => undefined,
     } as any,
-    toolRegistry as any
+    await createToolExecutionPolicyStub(toolRegistry)
   )
 
   executor.enqueue('tool-1', 'browser_inspect_page', {}, false)
@@ -3059,7 +3884,7 @@ test('ToolExecutor skips unchanged automatic browser screenshots', async () => {
         toolDoneResults.push(event.result)
       },
     } as any,
-    toolRegistry as any
+    await createToolExecutionPolicyStub(toolRegistry)
   )
 
   executor.enqueue('tool-1', 'browser_move_mouse', { x: 10, y: 20 }, false)
@@ -3237,7 +4062,7 @@ test('ToolExecutor pauses screen-first browser flow for detected login and recap
         emitNotice: () => undefined,
         emitToolDone: () => undefined,
       } as any,
-      toolRegistry as any
+      await createToolExecutionPolicyStub(toolRegistry)
     )
 
     executor.enqueue('tool-1', 'browser_click_coordinates', { x: 10, y: 20 }, false)
@@ -3373,7 +4198,7 @@ test('ToolExecutor reports missing confirmation channel for screen-first login g
         emitNotice: () => undefined,
         emitToolDone: () => undefined,
       } as any,
-      toolRegistry as any
+      await createToolExecutionPolicyStub(toolRegistry)
     )
 
     executor.enqueue('tool-1', 'browser_click_coordinates', { x: 10, y: 20 }, false)

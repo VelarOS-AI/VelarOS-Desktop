@@ -1,6 +1,6 @@
 import { AppError } from '@velaros/core/error'
 
-import { readSystemTextFileBuffer, resolveSystemPathInput, truncateToChars } from './Filesystem.js'
+import { readSystemTextFile, resolveSystemPathInput, truncateToChars } from './Filesystem.js'
 
 export interface AtomicReadInput {
   path: string
@@ -20,14 +20,14 @@ export interface AtomicReadResult {
   truncated: boolean
   hasMore: boolean
   remainingLines: number
-  nextStartLine: number | null
+  nextStartLine: Nullable<number>
 }
 
 export async function executeAtomicRead(input: AtomicReadInput): Promise<AtomicReadResult> {
   const resolvedPath = resolveSystemPathInput(input.path)
-  const contentBuffer = await readSystemTextFileBuffer(resolvedPath)
+  const textFile = await readSystemTextFile(resolvedPath)
 
-  const fullContent = contentBuffer.toString('utf-8')
+  const fullContent = textFile.content
   const lines = fullContent.split(/\r?\n/)
   const totalLines = lines.length
   const safeStartLine = input.startLine ? Math.max(1, input.startLine) : 1

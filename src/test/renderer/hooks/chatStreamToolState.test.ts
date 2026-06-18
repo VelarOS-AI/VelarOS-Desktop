@@ -16,6 +16,8 @@ import { createSession } from '../../../renderer/src/hooks/chat/state/session/ch
 import {
   applyNoticeToSession,
   applyToolCallToSession,
+  applyToolMetadataToSession,
+  applyToolProgressToSession,
   applyToolResultToSession,
 } from '../../../renderer/src/hooks/chat/state/stream/chatStreamToolState'
 
@@ -49,6 +51,53 @@ test('duplicate tool-call starts do not append duplicate blocks', () => {
   assert.equal(toolBlocks.length, 1)
   assert.equal(toolBlocks[0]?.toolCallId, 'tool-1')
   assert.equal(secondSession.trace.filter((event) => event.kind === 'tool-start').length, 1)
+})
+
+test('tool progress chunks append to the running tool block', () => {
+  const session = applyToolCallToSession(createSession('session-tool-progress', 1), {
+    toolCallId: 'tool-1',
+    toolName: 'run_command',
+    args: { cmd: 'bun test' },
+  })
+
+  const withFirstChunk = applyToolProgressToSession(session, {
+    toolCallId: 'tool-1',
+    chunk: 'running',
+  })
+  const withSecondChunk = applyToolProgressToSession(withFirstChunk, {
+    toolCallId: 'tool-1',
+    chunk: '\npassed',
+  })
+  const toolBlock = withSecondChunk.messages
+    .flatMap((message) => message.blocks)
+    .find((block): block is ToolCallBlock => block.type === 'tool-call')
+
+  assert.equal(toolBlock?.progress, 'running\npassed')
+})
+
+test('tool metadata updates the matching running tool block', () => {
+  const session = applyToolCallToSession(createSession('session-tool-metadata', 1), {
+    toolCallId: 'tool-1',
+    toolName: 'read_file',
+    args: { path: 'package.json' },
+  })
+
+  const withMetadata = applyToolMetadataToSession(session, {
+    toolCallId: 'tool-1',
+    title: 'Reading package manifest',
+    metadata: { path: 'package.json' },
+  })
+  const unchanged = applyToolMetadataToSession(withMetadata, {
+    toolCallId: 'missing-tool',
+    title: 'Should not render',
+  })
+  const toolBlock = unchanged.messages
+    .flatMap((message) => message.blocks)
+    .find((block): block is ToolCallBlock => block.type === 'tool-call')
+
+  assert.equal(toolBlock?.title, 'Reading package manifest')
+  assert.deepEqual(toolBlock?.metadata, { path: 'package.json' })
+  assert.equal(unchanged.messages.length, withMetadata.messages.length)
 })
 
 test('browser context mutation tools refresh workspace state', () => {

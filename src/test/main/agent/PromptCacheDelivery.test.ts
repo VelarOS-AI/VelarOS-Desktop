@@ -8,7 +8,11 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { buildSystemPromptDelivery, PromptCacheMinStableSystemChars } from '@velaros/agent-runtime'
+import {
+  buildSystemPromptDelivery,
+  mergeSessionPromptCacheProviderOptions,
+  PromptCacheMinStableSystemChars,
+} from '@velaros/agent-runtime'
 
 function readAnthropicCacheControl(message: unknown): unknown {
   const providerOptions = (message as { providerOptions?: Record<string, unknown> } | undefined)
@@ -72,4 +76,39 @@ test('buildSystemPromptDelivery 对越界 stableCutoff 收敛到字符串长度'
 
   assert.equal(delivery.leadingMessages.length, 1)
   assert.equal(delivery.leadingMessages[0]?.content, systemPrompt)
+})
+
+test('mergeSessionPromptCacheProviderOptions 注入稳定 session 级 OpenAI prompt cache key', () => {
+  const providerOptions = mergeSessionPromptCacheProviderOptions(
+    {
+      providerOptions: {
+        anthropic: { cacheControl: { type: 'ephemeral' } },
+        openai: { reasoningEffort: 'medium' },
+      },
+    },
+    'session/cache:key-1'
+  )
+
+  const openai = providerOptions?.openai as Record<string, unknown> | undefined
+  assert.equal(openai?.reasoningEffort, 'medium')
+  assert.match(String(openai?.promptCacheKey), /^session-session-cache-key-1-[a-f0-9]{8}$/)
+  assert.deepEqual(providerOptions?.anthropic, { cacheControl: { type: 'ephemeral' } })
+})
+
+test('mergeSessionPromptCacheProviderOptions keeps an explicit OpenAI prompt cache key', () => {
+  const providerOptions = mergeSessionPromptCacheProviderOptions(
+    {
+      providerOptions: {
+        openai: {
+          promptCacheKey: 'explicit-cache-key',
+          reasoningEffort: 'low',
+        },
+      },
+    },
+    'session/cache:key-2'
+  )
+
+  const openai = providerOptions?.openai as Record<string, unknown> | undefined
+  assert.equal(openai?.promptCacheKey, 'explicit-cache-key')
+  assert.equal(openai?.reasoningEffort, 'low')
 })

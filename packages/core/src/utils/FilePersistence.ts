@@ -24,6 +24,8 @@ interface AtomicJsonFileWriteOptions extends AtomicTextFileWriteOptions {
   trailingNewline?: boolean
 }
 
+type AtomicFileWriteContent = string | Uint8Array
+
 function toWriteFileOptions(options: AtomicTextFileWriteOptions = {}): WriteFileOptions {
   return {
     encoding: options.encoding ?? DefaultEncoding,
@@ -37,12 +39,12 @@ function createAtomicTempPath(filePath: string): string {
 }
 
 /**
- * 原子写文本文件：先写同目录临时文件，再 rename 覆盖正式文件。
+ * 原子写文件：先写同目录临时文件，再 rename 覆盖正式文件。
  * 这样进程在写入中途退出时，正式文件不会留下半截内容。
  */
-async function writeTextFileAtomically(
+async function writeFileAtomically(
   filePath: string,
-  content: string,
+  content: AtomicFileWriteContent,
   options: AtomicTextFileWriteOptions = {}
 ): Promise<void> {
   await mkdir(dirname(filePath), { recursive: true })
@@ -61,10 +63,10 @@ async function writeTextFileAtomically(
   }
 }
 
-/** 同步版原子写入，用于窗口关闭前必须阻塞落盘的 sendSync/beforeunload 流程。 */
-function writeTextFileAtomicallySync(
+/** 同步版原子写文件，用于窗口关闭前必须阻塞落盘的 sendSync/beforeunload 流程。 */
+function writeFileAtomicallySync(
   filePath: string,
-  content: string,
+  content: AtomicFileWriteContent,
   options: AtomicTextFileWriteOptions = {}
 ): void {
   mkdirSync(dirname(filePath), { recursive: true })
@@ -83,6 +85,22 @@ function writeTextFileAtomicallySync(
     }
     throw error
   }
+}
+
+async function writeTextFileAtomically(
+  filePath: string,
+  content: string,
+  options: AtomicTextFileWriteOptions = {}
+): Promise<void> {
+  await writeFileAtomically(filePath, content, options)
+}
+
+function writeTextFileAtomicallySync(
+  filePath: string,
+  content: string,
+  options: AtomicTextFileWriteOptions = {}
+): void {
+  writeFileAtomicallySync(filePath, content, options)
 }
 
 function serializeJsonFileContent<T>(
@@ -110,9 +128,11 @@ function writeJsonFileAtomicallySync<T>(
 }
 
 export {
+  writeFileAtomically,
+  writeFileAtomicallySync,
   writeJsonFileAtomically,
   writeJsonFileAtomicallySync,
   writeTextFileAtomically,
   writeTextFileAtomicallySync,
 }
-export type { AtomicJsonFileWriteOptions, AtomicTextFileWriteOptions }
+export type { AtomicFileWriteContent, AtomicJsonFileWriteOptions, AtomicTextFileWriteOptions }

@@ -10,6 +10,8 @@ import type { ModelMessage } from 'ai'
 import { test } from 'bun:test'
 
 import {
+  buildToolPayloadRefsForProviderMessages,
+  InMemoryContextPayloadStore,
   isSerializedContextRefCandidateText,
   ProviderRequestCompiler,
 } from '@velaros/agent-runtime'
@@ -551,6 +553,95 @@ test('ProviderRequestCompiler rewrites duplicate tool results to shared referenc
     result.ledger.some(
       (entry) => entry.action === 'dedupe-reference' && entry.toolCallId === 'call_2'
     )
+  )
+})
+
+test('ProviderRequestCompiler keeps payload refs distinct for repeated provider-local tool ids', async () => {
+  const compiler = new ProviderRequestCompiler()
+  const store = new InMemoryContextPayloadStore()
+  const messages: ModelMessage[] = [
+    {
+      role: 'assistant',
+      content: [
+        {
+          type: 'tool-call',
+          toolCallId: 'tool_0',
+          toolName: 'tool_find',
+          input: { query: 'first' },
+        },
+      ],
+    },
+    {
+      role: 'tool',
+      content: [
+        {
+          type: 'tool-result',
+          toolCallId: 'tool_0',
+          toolName: 'tool_find',
+          output: { type: 'text', value: '{"pages":["first"]}' },
+        },
+      ],
+    },
+    {
+      role: 'assistant',
+      content: [
+        {
+          type: 'tool-call',
+          toolCallId: 'tool_0',
+          toolName: 'tool_find',
+          input: { query: 'second' },
+        },
+      ],
+    },
+    {
+      role: 'tool',
+      content: [
+        {
+          type: 'tool-result',
+          toolCallId: 'tool_0',
+          toolName: 'tool_find',
+          output: { type: 'text', value: '{"pages":["second"]}' },
+        },
+      ],
+    },
+  ]
+  const refs = await buildToolPayloadRefsForProviderMessages({
+    sessionId: 'session-repeated-tool-id',
+    messages,
+    store,
+  })
+  assert.equal(refs.tool_0, undefined)
+
+  const result = compiler.compile({
+    model: 'unknown-model',
+    systemPrompt: 'system',
+    messages,
+    toolPayloadRefsByToolCallId: refs,
+    toolPayloadReferenceBudgetChars: 0,
+    contextWindow: 100_000,
+  })
+
+  const firstToolMessage = result.messages[1]
+  const secondToolMessage = result.messages[3]
+  assert.equal(firstToolMessage.role, 'tool')
+  assert.equal(secondToolMessage.role, 'tool')
+  assert.ok(Array.isArray(firstToolMessage.content))
+  assert.ok(Array.isArray(secondToolMessage.content))
+
+  const firstReference = JSON.parse((firstToolMessage.content[0] as any).output.value)
+  const secondReference = JSON.parse((secondToolMessage.content[0] as any).output.value)
+  const recordsByRef = new Map(
+    (await store.listForSession('session-repeated-tool-id')).map((record) => [
+      record.payloadRef,
+      record,
+    ])
+  )
+
+  assert.notEqual(firstReference.payloadRef, secondReference.payloadRef)
+  assert.equal(recordsByRef.get(firstReference.payloadRef)?.serializedResult, '{"pages":["first"]}')
+  assert.equal(
+    recordsByRef.get(secondReference.payloadRef)?.serializedResult,
+    '{"pages":["second"]}'
   )
 })
 

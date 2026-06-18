@@ -41,6 +41,14 @@ export function schemaToInputSchema(schema: z.ZodType): Record<string, unknown> 
   ) as Record<string, unknown>
 }
 
+/** 稳定并收紧即将发送给 provider 的工具 JSON schema。 */
+export function canonicalizeProviderInputSchema(schema: unknown): Record<string, unknown> {
+  if (!isRecord(schema) || Object.keys(schema).isEmpty) return { type: 'object' }
+
+  const canonical = canonicalizeSchemaObject(schema)
+  return !Object.keys(canonical).isEmpty ? canonical : { type: 'object' }
+}
+
 /** 生成面向模型的紧凑工具 schema 包；公共结构只放在顶层 $defs 中一次。 */
 export function createToolSchemaBundle(
   tools: readonly ToolSchemaSource[],
@@ -258,6 +266,68 @@ function cloneSchemaValue(value: unknown): unknown {
   if (isArray(value)) return value.map(cloneSchemaValue)
   if (!isRecord(value)) return value
   return Object.fromEntries(Object.entries(value).map(([key, nested]) => [key, cloneSchemaValue(nested)]))
+}
+
+function canonicalizeSchemaValue(value: unknown): unknown {
+  if (isArray(value)) return value.map(canonicalizeSchemaValue)
+  if (!isRecord(value)) return value
+  return canonicalizeSchemaObject(value)
+}
+
+function canonicalizeSchemaObject(value: Record<string, unknown>): Record<string, unknown> {
+  const next: Record<string, unknown> = {}
+  for (const key of Object.keys(value).sort()) {
+    const nested = value[key]
+    switch (key) {
+      case 'properties':
+      case 'patternProperties':
+      case '$defs':
+      case 'definitions':
+      case 'dependentSchemas':
+        next[key] = canonicalizeNamedSchemaMap(nested)
+        break
+      case 'required': {
+        const required = canonicalizeStringArray(nested)
+        if (!required.isEmpty) next[key] = required
+        break
+      }
+      case 'dependentRequired': {
+        const dependentRequired = canonicalizeDependentRequired(nested)
+        if (dependentRequired) next[key] = dependentRequired
+        break
+      }
+      default:
+        next[key] = canonicalizeSchemaValue(nested)
+        break
+    }
+  }
+  return next
+}
+
+function canonicalizeNamedSchemaMap(value: unknown): unknown {
+  if (!isRecord(value)) return canonicalizeSchemaValue(value)
+  return Object.fromEntries(
+    Object.keys(value)
+      .sort()
+      .map((key) => [key, canonicalizeSchemaValue(value[key])])
+  )
+}
+
+function canonicalizeDependentRequired(value: unknown): Nullable<Record<string, string[]>> {
+  if (!isRecord(value)) return null
+
+  const entries = Object.keys(value)
+    .sort()
+    .flatMap((key): Array<[string, string[]]> => {
+      const required = canonicalizeStringArray(value[key])
+      return required.isEmpty ? [] : [[key, required]]
+    })
+  return entries.isEmpty ? null : Object.fromEntries(entries)
+}
+
+function canonicalizeStringArray(value: unknown): string[] {
+  if (!isArray(value)) return []
+  return value.filter(isString).sort()
 }
 
 function stripSchemaMetadata(value: unknown): unknown {

@@ -53,12 +53,12 @@ class WorkspaceToolContext {
       getGitStatus: () => args.workspaceDomainService.getGitStatus(),
       listChangedFiles: () => args.workspaceDomainService.listChangedFiles(),
       getGitDiff: (options) => args.workspaceDomainService.getGitDiff(options),
-      runCommand: (command, options, allowDangerous) =>
+      runCommand: (command, options, allowDangerous, abortSignal) =>
         args.workspaceDomainService.runCommand(
           command,
           { ...options, sessionId: args.sessionId },
           allowDangerous,
-          args.abortSignal
+          abortSignal ?? args.abortSignal
         ),
     }
   }

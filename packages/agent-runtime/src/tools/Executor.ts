@@ -7,11 +7,24 @@ import {
   type ChatContextEvidenceRecord,
   type ChatRuntimeEvent,
   type StreamToolCallPayload,
+  type StreamToolMetadataPayload,
+  type StreamToolProgressPayload,
   type StreamToolResultEffects,
 } from '@velaros/core/types'
 
-import { contextEvidenceLedger } from '../agent/ContextEvidenceLedger'
 import { ContextCodeEditRecallGuard } from '../agent/context/ContextCodeEditRecallGuard'
+import type { ContextPayloadStore } from '../agent/context/ContextPayloadStore'
+import { contextEvidenceLedger } from '../agent/ContextEvidenceLedger'
+import {
+  ContextPayloadKernelToolOutputStore,
+  completeProviderTurnSnapshot,
+  isKernelWriteLikeTool,
+  KernelToolLoopGuard,
+  type KernelToolOutputStore,
+  KernelToolResultMaterializer,
+  type ProviderTurnEventReducer,
+  type ProviderTurnSnapshot,
+} from '../kernel'
 import { cloneOrchestratorSnapshot, type OrchestratorRuntimeSnapshot } from '../orchestration'
 
 import { BrowserToolResultEnhancer, type ToolResultModelImage } from './BrowserToolResultEnhancer'
@@ -23,14 +36,12 @@ import {
 } from './ControlToolInput'
 import { ControlToolRunner } from './ControlToolRunner'
 import type {
+  ToolExecutionPolicy,
   ToolExecutionPolicyContext,
-  ToolExecutionPolicyRegistry,
   ToolExecutionPrepared,
   ToolFailureResult,
 } from './ExecutionPolicy'
-import { ToolExecutionPolicy } from './ExecutionPolicy'
 import { liftGenericModelImage } from './modelImageLift'
-import { resolveToolResultMeta } from './result-effects'
 
 const log = logRuntime.tag('ToolExecutor')
 
@@ -38,6 +49,8 @@ interface ToolExecutorEvents {
   emitRuntime(event: ChatRuntimeEvent): void
   emitNotice(event: Extract<AgentEvent, { type: 'notice' }>): void
   emitToolStart(payload: StreamToolCallPayload): void
+  emitToolProgress?(payload: StreamToolProgressPayload): void
+  emitToolMetadata?(payload: StreamToolMetadataPayload): void
   emitToolDone(payload: {
     toolCallId: string
     result: unknown
@@ -52,6 +65,10 @@ interface ActiveToolExecutionContext {
   args: Record<string, unknown>
   isConcurrencySafe: boolean
   toolContext: ToolExecutionPolicyContext
+}
+
+interface ToolExecutorPayloadContext {
+  contextPayloadStore?: LooseOptional<ContextPayloadStore>
 }
 
 export interface ToolExecutorContextAttentionGuardInput {
@@ -76,6 +93,7 @@ export interface ToolResult {
   toolName: string
   args?: Record<string, unknown>
   result: unknown
+  modelResult?: unknown
   error?: string
   evidence?: ChatContextEvidenceRecord[]
   modelImage?: ToolResultModelImage
@@ -102,30 +120,30 @@ export class ToolExecutor {
   private readonly executionPolicy: ToolExecutionPolicy
   private readonly browserToolResultEnhancer: BrowserToolResultEnhancer
   private readonly controlToolRunner: ControlToolRunner
+  private readonly materializer: KernelToolResultMaterializer
+  private readonly loopGuard = new KernelToolLoopGuard()
   private readonly codeEditRecallGuard = new ContextCodeEditRecallGuard()
   private contextAttentionGuardMessages: readonly ModelMessage[] = []
   private readonly recalledContextRefs = new Set<string>()
+  private failureBatchResultCursor = 0
+  private providerTurnReducer: LooseOptional<ProviderTurnEventReducer>
+  private onProviderTurnSnapshot: LooseOptional<(snapshot: ProviderTurnSnapshot) => void>
+  private providerTurnSnapshotEmitted = false
 
   constructor(
     ctx: ToolExecutionPolicyContext,
     events: ToolExecutorEvents,
-    /**
-     * 第三个参数兼容两种形态：
-     * - 传入 `ToolExecutionPolicy`：直接复用宿主已有的策略实例，避免每轮 new 一个；
-     *   `SoloLoop` / `QueryTurn` 在生产路径都走这条，policy 是无状态的所以共享安全。
-     * - 传入 `ToolExecutionPolicyRegistry`：保留旧契约，主要给单测使用。
-     */
-    policyOrRegistry: ToolExecutionPolicy | ToolExecutionPolicyRegistry,
+    executionPolicy: ToolExecutionPolicy,
     options: {
       contextAttentionGuard?: LooseOptional<ToolExecutorContextAttentionGuardInput>
+      providerTurnReducer?: LooseOptional<ProviderTurnEventReducer>
+      onProviderTurnSnapshot?: LooseOptional<(snapshot: ProviderTurnSnapshot) => void>
+      outputStore?: LooseOptional<KernelToolOutputStore>
     } = {}
   ) {
     this.ctx = ctx
     this.events = events
-    this.executionPolicy =
-      policyOrRegistry instanceof ToolExecutionPolicy
-        ? policyOrRegistry
-        : new ToolExecutionPolicy(policyOrRegistry)
+    this.executionPolicy = executionPolicy
     this.browserToolResultEnhancer = new BrowserToolResultEnhancer({
       ctx: this.ctx,
       events: this.events,
@@ -140,6 +158,11 @@ export class ToolExecutor {
       applyExecutionFailureSideEffects: this.applyExecutionFailureSideEffects.bind(this),
       readTerminalError: () => this.terminalError,
     })
+    this.providerTurnReducer = toNullable(options.providerTurnReducer)
+    this.onProviderTurnSnapshot = toNullable(options.onProviderTurnSnapshot)
+    this.materializer = new KernelToolResultMaterializer({
+      outputStore: toNullable(options.outputStore) ?? this.createContextPayloadOutputStore(),
+    })
     // 当某个工具出错时只取消兄弟工具，不影响整个 agent
     this.siblingAbort = new AbortController()
     if (options.contextAttentionGuard) {
@@ -149,6 +172,17 @@ export class ToolExecutor {
 
   public configureContextAttentionGuard(input: ToolExecutorContextAttentionGuardInput): void {
     this.contextAttentionGuardMessages = input.providerMessages
+  }
+
+  public configureProviderTurnReducer(
+    input: ProviderTurnEventReducer,
+    onSnapshot?: LooseOptional<(snapshot: ProviderTurnSnapshot) => void>
+  ): void {
+    this.providerTurnReducer = input
+    this.providerTurnSnapshotEmitted = false
+    if (onSnapshot) {
+      this.onProviderTurnSnapshot = onSnapshot
+    }
   }
 
   /**
@@ -162,32 +196,40 @@ export class ToolExecutor {
   ): void {
     // TODO[主链路-47]: tool-call 从模型流进入这里；并发安全工具可并行，有副作用工具会排队串行。
     const pendingArgs = args ?? {}
+    const canonicalToolName = this.executionPolicy.resolveCanonicalToolName(toolName)
+    const canonicalConcurrencySafe =
+      canonicalToolName === toolName
+        ? isConcurrencySafe
+        : this.executionPolicy.resolveConcurrencySafe(canonicalToolName, pendingArgs)
     const guardDecision = this.codeEditRecallGuard.evaluate({
       messages: this.contextAttentionGuardMessages,
-      toolName,
+      toolName: canonicalToolName,
       recalledRefs: [...this.recalledContextRefs],
     })
     const pending: PendingTool = {
       toolCallId,
-      toolName,
+      toolName: canonicalToolName,
       args: pendingArgs,
-      isConcurrencySafe,
+      isConcurrencySafe: canonicalConcurrencySafe,
       orchestratorSnapshot: this.captureOrchestratorSnapshot(),
       status: 'queued',
     }
     this.tools.push(pending)
     if (!guardDecision.allowed) {
-      pending.status = 'done'
-      this.finalizeResult(pending, {
+      pending.status = 'executing'
+      pending.promise = this.finalizeResult(pending, {
         toolCallId,
-        toolName,
+        toolName: canonicalToolName,
         args: pendingArgs,
         error: guardDecision.reason,
         result: this.buildToolFailureResult(
           'context_recall_required_before_edit',
           guardDecision.reason,
-          toolName
+          canonicalToolName
         ),
+      }).finally(() => {
+        pending.status = 'done'
+        this.drainQueue()
       })
       return
     }
@@ -229,7 +271,10 @@ export class ToolExecutor {
       await Promise.allSettled(promises)
     }
 
-    return this.tools.filter((t) => isPresent(t.result)).map((t) => t.result!)
+    const results = this.tools.filter((t) => isPresent(t.result)).map((t) => t.result!)
+    this.applyRepeatedFailureBatchGuard(results)
+    this.emitProviderTurnSnapshot()
+    return results
   }
 
   /** 返回本轮工具执行过程中记录的终止错误。 */
@@ -316,35 +361,81 @@ export class ToolExecutor {
           args: tool.args,
           baseContext: this.ctx,
           abortSignal: toolAbort.signal,
+          emitProgress: (chunk) => this.emitToolProgress(tool.toolCallId, chunk),
+          updateMetadata: (payload) => this.emitToolMetadata(tool.toolCallId, payload),
           orchestratorSnapshot: tool.orchestratorSnapshot,
         })
         if (!decision.allowed) {
+          const executionToolName = decision.toolName ?? tool.toolName
           log.warn('tool execute end', {
-            name: tool.toolName,
+            name: executionToolName,
             id: tool.toolCallId,
             status: 'blocked',
             durationMs: Date.now() - startedAt,
           })
-          return this.finalizeResult(tool, {
+          return await this.finalizeResult(tool, {
             toolCallId: tool.toolCallId,
-            toolName: tool.toolName,
+            toolName: executionToolName,
             error: decision.error,
             result: this.executionPolicy.buildBlockedFailureResult(
-              tool.toolName,
+              executionToolName,
               decision.error,
               this.ctx
             ),
           })
         }
 
+        const executionToolName = decision.prepared.toolName
+        const writeLike = isKernelWriteLikeTool({
+          toolName: executionToolName,
+          args: tool.args,
+          permissions: decision.prepared.tool.permissions,
+        })
+        const loopGuardMessage = this.loopGuard.checkRepeatedWriteLikeSuccess({
+          toolName: executionToolName,
+          args: tool.args,
+          writeLike,
+        })
+        if (loopGuardMessage) {
+          log.warn('tool execute end', {
+            name: executionToolName,
+            id: tool.toolCallId,
+            status: 'blocked',
+            reason: 'tool_loop_guard',
+            durationMs: Date.now() - startedAt,
+          })
+          return await this.finalizeResult(tool, {
+            toolCallId: tool.toolCallId,
+            toolName: executionToolName,
+            error: loopGuardMessage,
+            result: this.buildToolFailureResult(
+              'tool_loop_guard',
+              loopGuardMessage,
+              executionToolName
+            ),
+          })
+        }
+
         // TODO[主链路-50]: 工具函数在这里被调用；输出会通过 emitToolDone 推给 UI，并在外层追加进下一轮模型 history。
         activeExecutionContext = {
-          toolName: tool.toolName,
+          toolName: executionToolName,
           args: tool.args,
           isConcurrencySafe: tool.isConcurrencySafe,
           toolContext: decision.prepared.toolContext,
         }
-        result = await this.executePreparedTool(tool, decision.prepared, tool.args, tool.toolName)
+        result = await this.executePreparedTool(
+          tool,
+          decision.prepared,
+          tool.args,
+          executionToolName
+        )
+        if (!result.error) {
+          this.loopGuard.recordSuccess({
+            toolName: executionToolName,
+            args: tool.args,
+            writeLike,
+          })
+        }
       }
       log.info('tool execute end', {
         name: tool.toolName,
@@ -385,7 +476,7 @@ export class ToolExecutor {
       this.siblingAbort.signal.removeEventListener('abort', siblingOff)
     }
 
-    const finalized = this.finalizeResult(tool, result)
+    const finalized = await this.finalizeResult(tool, result)
 
     if (terminalError) {
       throw terminalError
@@ -399,6 +490,32 @@ export class ToolExecutor {
     toolAbort: AbortController
   ): Promise<ToolResult> {
     return this.controlToolRunner.run(wrapperTool, toolAbort)
+  }
+
+  private emitToolProgress(toolCallId: string, chunk: string): void {
+    if (!chunk) return
+
+    this.events.emitToolProgress?.({
+      toolCallId,
+      chunk,
+      timestamp: Date.now(),
+    })
+  }
+
+  private emitToolMetadata(
+    toolCallId: string,
+    payload: { title?: string; metadata?: Record<string, unknown> }
+  ): void {
+    const title = payload.title?.trim()
+    const metadata = payload.metadata
+    if (!title && !metadata) return
+
+    this.events.emitToolMetadata?.({
+      toolCallId,
+      title: toOptional(title),
+      metadata,
+      timestamp: Date.now(),
+    })
   }
 
   private buildExecutionAppError(
@@ -477,13 +594,19 @@ export class ToolExecutor {
     return liftGenericModelImage(enhanced, output)
   }
 
-  private finalizeResult(tool: PendingTool, result: ToolResult): ToolResult {
+  private async finalizeResult(tool: PendingTool, result: ToolResult): Promise<ToolResult> {
     // 提取 notice（user-action-card / workspace-auto-approval / workspace-switch / system-tool-install 等嵌在结果里）、
-    // 计算 effects，清理结果字段
-    const meta = resolveToolResultMeta(result.toolName, result.result, result.error)
+    const materialized = await this.materializer.materialize({
+      sessionId: this.readSessionId(),
+      toolCallId: result.toolCallId,
+      toolName: result.toolName,
+      args: tool.args,
+      result: result.result,
+      error: result.error,
+    })
 
     // 推送结果对象里提取出来的 notice 事件
-    for (const notice of meta.notices) {
+    for (const notice of materialized.notices) {
       this.events.emitNotice(notice)
     }
 
@@ -506,7 +629,8 @@ export class ToolExecutor {
     const finalResult: ToolResult = {
       ...result,
       args: tool.args,
-      result: meta.cleanResult,
+      result: materialized.displayResult,
+      modelResult: materialized.modelResult,
     }
     const evidence = contextEvidenceLedger.extractToolEvidence({
       toolCallId: finalResult.toolCallId,
@@ -514,25 +638,100 @@ export class ToolExecutor {
       args: tool.args,
       result: finalResult.result,
       error: finalResult.error,
-      effects: meta.effects,
+      effects: materialized.effects,
     })
     if (evidence.length) {
       finalResult.evidence = evidence
+      this.ctx.runtimeEvidence?.record(evidence)
     }
     if (finalResult.toolName === 'recall_context' && !finalResult.error) {
       const ref = tool.args.ref
       if (isString(ref)) this.recalledContextRefs.add(ref)
     }
     tool.result = finalResult
+    this.settleProviderTurnTool(finalResult)
 
     this.events.emitToolDone({
       toolCallId: finalResult.toolCallId,
       result: finalResult.result,
       error: finalResult.error,
-      effects: meta.effects,
+      effects: materialized.effects,
       evidence: finalResult.evidence,
     })
     return finalResult
+  }
+
+  private createContextPayloadOutputStore(): Nullable<KernelToolOutputStore> {
+    const payloadStore = (this.ctx as ToolExecutorPayloadContext).contextPayloadStore
+    if (!payloadStore) return null
+
+    return new ContextPayloadKernelToolOutputStore(payloadStore)
+  }
+
+  private settleProviderTurnTool(result: ToolResult): void {
+    if (!this.providerTurnReducer) return
+
+    try {
+      if (isPresent(result.error)) {
+        this.providerTurnReducer.apply({
+          type: 'tool-failed',
+          toolCallId: result.toolCallId,
+          error: result.error,
+        })
+        return
+      }
+
+      this.providerTurnReducer.apply({
+        type: 'tool-succeeded',
+        toolCallId: result.toolCallId,
+        output: result.modelResult ?? result.result,
+      })
+    } catch (error) {
+      log.warn('provider turn tool settlement failed', {
+        toolCallId: result.toolCallId,
+        toolName: result.toolName,
+        error: AppError.getMessage(error),
+      })
+      this.providerTurnReducer.apply({
+        type: 'diagnostic',
+        code: 'tool-settlement-unmatched',
+        message: AppError.getMessage(error),
+        details: {
+          toolCallId: result.toolCallId,
+          toolName: result.toolName,
+        },
+      })
+    }
+  }
+
+  private emitProviderTurnSnapshot(): void {
+    if (!this.providerTurnReducer || !this.onProviderTurnSnapshot) return
+    if (this.providerTurnSnapshotEmitted) return
+
+    try {
+      const completion = completeProviderTurnSnapshot(this.providerTurnReducer, {
+        interruptPendingTools: true,
+      })
+      this.providerTurnSnapshotEmitted = true
+      if (!completion.interruptedToolCallIds.isEmpty) {
+        log.warn('provider turn snapshot interrupted pending tools', {
+          toolCallIds: completion.interruptedToolCallIds,
+        })
+      }
+      this.onProviderTurnSnapshot(completion.snapshot)
+    } catch (error) {
+      log.warn('provider turn snapshot completion failed', {
+        error: AppError.getMessage(error),
+      })
+    }
+  }
+
+  private readSessionId(): Nullable<string> {
+    const candidate = (this.ctx as { sessionId?: unknown }).sessionId
+    if (!isString(candidate)) return null
+
+    const trimmed = candidate.trim()
+    return trimmed || null
   }
 
   private buildToolFailureResult(
@@ -545,6 +744,54 @@ export class ToolExecutor {
       reason,
       toolName,
     }
+  }
+
+  private applyRepeatedFailureBatchGuard(results: ToolResult[]): void {
+    const currentResults = results.slice(this.failureBatchResultCursor)
+    this.failureBatchResultCursor = results.length
+    if (currentResults.isEmpty) {
+      this.loopGuard.recordFailureBatch([])
+      return
+    }
+
+    const failureBatch = this.toLoopGuardFailureBatch(currentResults)
+    const message = this.loopGuard.recordFailureBatch(failureBatch)
+    if (!message || currentResults.isEmpty) return
+
+    const target = currentResults[0]!
+    const reason = [target.error, `[loop guard] ${message}`].filter(isString).join('\n\n')
+    const guardedResult = this.buildToolFailureResult('tool_loop_guard', reason, target.toolName)
+    target.result = guardedResult
+    target.modelResult = guardedResult
+  }
+
+  private toLoopGuardFailureBatch(
+    results: readonly ToolResult[]
+  ): Array<{ toolName: string; error: string }> {
+    if (results.isEmpty) return []
+
+    const failures: Array<{ toolName: string; error: string }> = []
+    for (const result of results) {
+      if (!result.error || this.isLoopGuardBlockedResult(result)) return []
+      failures.push({
+        toolName: result.toolName,
+        error: result.error,
+      })
+    }
+    return failures
+  }
+
+  private isLoopGuardBlockedResult(result: ToolResult): boolean {
+    const record = isPlainObject(result.result) ? result.result : null
+    const error = isString(record?.error) ? record.error : ''
+    return [
+      'context_recall_required_before_edit',
+      'tool_cancelled',
+      'tool_blocked',
+      'tool_denied',
+      'tool_loop_guard',
+      'tool_unavailable',
+    ].includes(error)
   }
 
   private captureOrchestratorSnapshot(): LooseOptional<OrchestratorRuntimeSnapshot> {

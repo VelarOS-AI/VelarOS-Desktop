@@ -11,6 +11,7 @@ import { test } from 'bun:test'
 import type { ContextDegradeAction } from '@velaros/agent-runtime'
 import {
   executeSoloStreamTurnWithContextRecovery,
+  markContextOverflowReplayUnsafe,
   recoveryRunPlanner,
 } from '@velaros/agent-runtime'
 
@@ -53,4 +54,42 @@ test('executeSoloStreamTurnWithContextRecovery retries with a fresh executor aft
     turnResult: { hasToolUse: true, inputTokens: 123 },
     executor: executors[1],
   })
+})
+
+test('executeSoloStreamTurnWithContextRecovery does not replay unsafe context overflow after output', async () => {
+  const recovery = recoveryRunPlanner.plan({ forcedToolChoice: undefined })
+  const error = new Error('This model maximum context length is 128000 tokens')
+  markContextOverflowReplayUnsafe(error, {
+    hasVisibleOutput: true,
+    hasToolUse: false,
+  })
+  let applied = 0
+  let created = 0
+
+  await assert.rejects(
+    executeSoloStreamTurnWithContextRecovery({
+      turn: 8,
+      recovery,
+      abortSignal: new AbortController().signal,
+      initialExecutor: { id: 'initial' },
+      createExecutor: () => {
+        created += 1
+        return { id: 'retry' }
+      },
+      executeStreamTurn: async () => {
+        throw error
+      },
+      applyDegradeAction: async () => {
+        applied += 1
+        return true
+      },
+      log: {
+        error: () => undefined,
+      },
+    }),
+    error
+  )
+
+  assert.equal(applied, 0)
+  assert.equal(created, 0)
 })

@@ -15,6 +15,7 @@ import type {
 import { ChatRuntimeEvents } from '@velaros/core/types'
 
 import type { ConfigService } from '../config/Service'
+import type { ToolContext } from '../tools/ToolTypes'
 import { ExecutionEventBus } from '../execution/Events'
 import { type SoloExecutionService } from '../execution/Solo'
 import { embeddingChatProviderContext } from '../memory/EmbeddingChatProviderContext'
@@ -26,6 +27,11 @@ import {
 import { type PureChatExecutionService } from './PureChatExecutionService'
 import { resolveChatRunPlan } from './RunPlan'
 import { ChatStreamBridge } from './StreamBridge'
+
+interface ChatExecutionCoordinatorRunOptions {
+  internalFollowUps?: readonly ModelMessage[]
+  readBackgroundJobOutput?: ToolContext['readBackgroundJobOutput']
+}
 
 /**
  * 聊天执行协调：run 链路 + context view 压缩。
@@ -63,7 +69,11 @@ class ChatExecutionCoordinator {
     )
   }
 
-  public async run(window: BrowserWindow, request: ChatSendRequest): Promise<void> {
+  public async run(
+    window: BrowserWindow,
+    request: ChatSendRequest,
+    options: ChatExecutionCoordinatorRunOptions = {}
+  ): Promise<void> {
     const streamBridge = new ChatStreamBridge({
       window,
       sourceSessionId: request.sessionId,
@@ -95,7 +105,7 @@ class ChatExecutionCoordinator {
         orchestratorMode,
       } = runPlan
 
-      const modelMessages = this.buildRequestModelMessages(request)
+      const modelMessages = this.buildRequestModelMessages(request, options.internalFollowUps)
       const canUsePureChat =
         resolved.pureChatMode &&
         surfaceProfile.id === 'chat' &&
@@ -161,6 +171,7 @@ class ChatExecutionCoordinator {
           surfaceProfile,
           developerContext: toNullable(request.developerContext),
           grantedPermissions: this.permissionPolicy.resolveGrantedPermissions(),
+          readBackgroundJobOutput: options.readBackgroundJobOutput,
         },
         events,
       }
@@ -191,10 +202,16 @@ class ChatExecutionCoordinator {
     return this.messageHelper.toModelMessages(messages)
   }
 
-  private buildRequestModelMessages(request: ChatSendRequest): ModelMessage[] {
+  private buildRequestModelMessages(
+    request: ChatSendRequest,
+    internalFollowUps: readonly ModelMessage[] = []
+  ): ModelMessage[] {
     const contextView = request.modelContextView
     if (!this.isUsableContextView(contextView, request.messages))
-      return this.messageHelper.toModelMessages(request.messages)
+      return appendInternalFollowUps(
+        this.messageHelper.toModelMessages(request.messages),
+        internalFollowUps
+      )
 
     const contextViewMessages = this.normalizeContextViewMessages(contextView.messages)
     if (!contextViewMessages) {
@@ -202,13 +219,19 @@ class ChatExecutionCoordinator {
         sessionId: request.sessionId,
         viewId: contextView.viewId,
       })
-      return this.messageHelper.toModelMessages(request.messages)
+      return appendInternalFollowUps(
+        this.messageHelper.toModelMessages(request.messages),
+        internalFollowUps
+      )
     }
 
     const appendedMessages = this.messageHelper.toModelMessages(
       request.messages.slice(contextView.coveredMessageCount)
     )
-    return [...contextViewMessages, ...appendedMessages]
+    return appendInternalFollowUps(
+      [...contextViewMessages, ...appendedMessages],
+      internalFollowUps
+    )
   }
 
   private isUsableContextView(
@@ -266,5 +289,15 @@ class ChatExecutionCoordinator {
   }
 }
 
+function appendInternalFollowUps(
+  messages: ModelMessage[],
+  internalFollowUps: readonly ModelMessage[]
+): ModelMessage[] {
+  if (internalFollowUps.isEmpty) return messages
+
+  return [...messages, ...internalFollowUps]
+}
+
 export { ChatExecutionCoordinator }
+export type { ChatExecutionCoordinatorRunOptions }
 export type { ContextViewSemanticSummarizeFn } from './ContextViewCompactionService'

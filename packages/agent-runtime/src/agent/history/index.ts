@@ -1,5 +1,6 @@
 export type {
   ContextUsageEstimate,
+  HistoryCompactionPolicy,
   HistoryCompactionResult,
   HistorySanitizationIssue,
   HistorySanitizationResult,

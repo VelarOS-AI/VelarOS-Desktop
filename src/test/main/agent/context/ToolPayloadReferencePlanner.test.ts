@@ -10,6 +10,7 @@ import type { ModelMessage } from 'ai'
 import { test } from 'bun:test'
 
 import {
+  buildToolPayloadRefOccurrenceKey,
   buildToolPayloadRefsForProviderMessages,
   type ContextPayloadRecord,
   type ContextPayloadStore,
@@ -176,8 +177,11 @@ test('buildToolPayloadRefsForProviderMessages batches store access for multiple 
     store,
   })
 
-  assert.equal(Object.keys(refs).length, 3)
+  assert.equal(Object.keys(refs).length, 6)
   assert.equal(new Set(Object.values(refs)).size, 3)
+  assert.equal(refs[buildToolPayloadRefOccurrenceKey(0, 0)], refs.call_1)
+  assert.equal(refs[buildToolPayloadRefOccurrenceKey(0, 1)], refs.call_2)
+  assert.equal(refs[buildToolPayloadRefOccurrenceKey(1, 0)], refs.call_3)
   assert.equal(store.findManyByHashCalls, 1)
   assert.equal(store.findByHashCalls, 0)
   assert.equal(store.putManyCalls, 1)

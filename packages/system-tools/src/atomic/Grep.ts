@@ -4,7 +4,7 @@ import { AppError } from '@velaros/core/error'
 
 import type { ToolContext } from '../Types.js'
 
-import { readSystemTextFileBuffer, resolveSystemPathInput } from './Filesystem.js'
+import { readSystemTextFile, resolveSystemPathInput } from './Filesystem.js'
 
 export interface AtomicGrepInput {
   path: string
@@ -38,7 +38,7 @@ function buildMatcher(input: AtomicGrepInput): (line: string) => Iterable<number
     try {
       expression = new RegExp(input.pattern, flags)
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err)
+      const message = AppError.getMessage(err)
       throw new AppError('VALIDATION', `Invalid regex pattern: ${message}`)
     }
     return (line) => {
@@ -47,7 +47,7 @@ function buildMatcher(input: AtomicGrepInput): (line: string) => Iterable<number
       let match = expression.exec(line)
       while (match) {
         starts.push(match.index + 1)
-        if (match[0].length === 0) {
+        if (match[0].isEmpty) {
           expression.lastIndex += 1
         }
         match = expression.exec(line)
@@ -112,9 +112,9 @@ export async function executeAtomicGrep(
   const matches: AtomicGrepMatch[] = []
 
   if (stats.isFile()) {
-    const buffer = await readSystemTextFileBuffer(resolvedPath)
+    const textFile = await readSystemTextFile(resolvedPath)
     matches.push(
-      ...grepFileContent(resolvedPath, buffer.toString('utf-8'), matcher, perFileLimit).slice(
+      ...grepFileContent(resolvedPath, textFile.content, matcher, perFileLimit).slice(
         0,
         input.limit
       )
@@ -132,16 +132,19 @@ export async function executeAtomicGrep(
     throw new AppError('VALIDATION', `Path must be a file or directory: ${resolvedPath}`)
   }
 
-  const search = await ctx.system.globalSearch({
-    query: input.pattern,
-    mode: 'content',
-    rootPath: resolvedPath,
-    limit: input.limit,
-    maxDepth: input.maxDepth ?? 8,
-    maxResultsPerFile: perFileLimit,
-    regex: input.regex,
-    caseSensitive: input.caseSensitive,
-  })
+  const search = await ctx.system.globalSearch(
+    {
+      query: input.pattern,
+      mode: 'content',
+      rootPath: resolvedPath,
+      limit: input.limit,
+      maxDepth: input.maxDepth ?? 8,
+      maxResultsPerFile: perFileLimit,
+      regex: input.regex,
+      caseSensitive: input.caseSensitive,
+    },
+    ctx.abortSignal
+  )
 
   for (const hit of search.matches ?? []) {
     matches.push({

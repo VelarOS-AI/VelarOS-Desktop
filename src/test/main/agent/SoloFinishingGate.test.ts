@@ -137,6 +137,49 @@ test('runSoloFinishingGate keeps goal mode running until the goal reaches a term
   assert.equal(logs.at(-1)?.message, 'turn continued by goal status gate')
 })
 
+test('runSoloFinishingGate keeps execution plan running until all steps are terminal', async () => {
+  const history: ModelMessage[] = [user('继续实现这个重构')]
+  const emitted: unknown[] = []
+  const { log, logs } = logSink()
+
+  const result = await runSoloFinishingGate({
+    turn: 8,
+    history,
+    autoVerificationMode: 'off',
+    toolContext: {
+      execution: {
+        getCurrentPlan: () => [
+          {
+            id: 'inspect',
+            title: '审查参考实现',
+            status: 'completed',
+          },
+          {
+            id: 'wire',
+            title: '接入当前内核',
+            status: 'pending',
+          },
+        ],
+      },
+    },
+    events: { emitRuntime: (payload) => emitted.push(payload) },
+    abortSignal: new AbortController().signal,
+    emitAbort: () => {
+      throw new Error('abort should not be emitted')
+    },
+    tickLoopReminders: async () => [],
+    runAutomaticVerification: async () => ({ followupMessage: null, result: null }),
+    log,
+  })
+
+  assert.deepEqual(result, { status: 'continue', reason: 'execution-plan-required' })
+  assert.equal(history.at(-1)?.role, 'system')
+  assert.match(String(history.at(-1)?.content), /update_plan/)
+  assert.match(String(history.at(-1)?.content), /接入当前内核/)
+  assert.deepEqual(emitted, [{ kind: 'turn-end', turn: 8 }])
+  assert.equal(logs.at(-1)?.message, 'turn continued by execution plan gate')
+})
+
 test('runSoloFinishingGate rechecks abort before completing', async () => {
   const history: ModelMessage[] = [user('继续')]
   const emitted: unknown[] = []

@@ -1,10 +1,12 @@
+import { createHash } from 'node:crypto'
+
 import { jsonSchema } from 'ai'
 import type { z } from 'zod'
 
 import { getToolSurfaceFallbackChain } from '@velaros/core/constants/toolSurfaceProfiles'
 import { AppError } from '@velaros/core/error'
 import type { Logger } from '@velaros/core/logger'
-import { schemaToInputSchema } from '@velaros/core/tool-contract'
+import { canonicalizeProviderInputSchema, schemaToInputSchema } from '@velaros/core/tool-contract'
 import { isArray, isFalse, isPlainObject, isString } from '@velaros/core'
 import type { ToolSurfaceProfileId } from '@velaros/core/types'
 
@@ -35,6 +37,10 @@ const toolSurfaceCatalogLog = Log.tag('ToolSurfaceCatalog')
 
 function schemaObjectRequiredFields(schema: JsonSchemaObject): string[] {
   return isArray(schema.required) ? schema.required.filter(isString) : []
+}
+
+function stableDigest(value: unknown): string {
+  return createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 16)
 }
 
 function schemaCompositionBranches(
@@ -206,6 +212,10 @@ class ToolSurfaceCatalog {
    */
   private readonly providerSchemaJsonCache = new Map<string, unknown>()
   /**
+   * `${toolName}:${surfaceProfile}` 到 provider-facing 工具结构摘要。
+   */
+  private readonly providerSchemaHashCache = new Map<string, string>()
+  /**
    * `${toolName}:${surfaceProfile}` 到 AI SDK 输入结构包装器。
    *
    * JSON schema 本体已经缓存；这个包装器也稳定，缓存后每轮暴露工具时不用为每个工具
@@ -255,6 +265,16 @@ class ToolSurfaceCatalog {
     return this.estimateSurface(name, selectedSurface)
   }
 
+  public hashForContext(
+    name: string,
+    vela: AnyVelaTool,
+    ctx: ToolContext,
+    profile: ToolSurfaceProfileId
+  ): string {
+    const selectedSurface = this.selectForContextProfile(name, vela, profile, ctx)
+    return this.hashSurface(name, selectedSurface)
+  }
+
   /**
    * 返回某工具在当前上下文表面下的真实 `JSON input schema`。
    *
@@ -287,6 +307,7 @@ class ToolSurfaceCatalog {
     this.serializedCharsCache.delete(name)
     this.schemaJsonCache.delete(name)
     this.providerSchemaJsonCache.delete(name)
+    this.providerSchemaHashCache.delete(name)
     this.inputSchemaCache.delete(name)
     for (const key of [...this.serializedCharsCache.keys()]) {
       if (key.startsWith(`${name}:`)) {
@@ -301,6 +322,11 @@ class ToolSurfaceCatalog {
     for (const key of [...this.providerSchemaJsonCache.keys()]) {
       if (key.startsWith(`${name}:`)) {
         this.providerSchemaJsonCache.delete(key)
+      }
+    }
+    for (const key of [...this.providerSchemaHashCache.keys()]) {
+      if (key.startsWith(`${name}:`)) {
+        this.providerSchemaHashCache.delete(key)
       }
     }
     for (const key of [...this.inputSchemaCache.keys()]) {
@@ -335,8 +361,8 @@ class ToolSurfaceCatalog {
     const cacheKey = `${name}:${selectedSurface.profileId}`
     if (this.providerSchemaJsonCache.has(cacheKey)) return this.providerSchemaJsonCache.get(cacheKey)
 
-    const computed = sanitizeProviderTopLevelInputSchema(
-      this.schemaJsonForSurface(name, selectedSurface)
+    const computed = canonicalizeProviderInputSchema(
+      sanitizeProviderTopLevelInputSchema(this.schemaJsonForSurface(name, selectedSurface))
     )
     this.providerSchemaJsonCache.set(cacheKey, computed)
     return computed
@@ -361,6 +387,21 @@ class ToolSurfaceCatalog {
     }
     this.serializedCharsCache.set(cacheKey, chars)
     return chars
+  }
+
+  private hashSurface(name: string, selectedSurface: SelectedToolSurface): string {
+    const cacheKey = `${name}:${selectedSurface.profileId}`
+    const cached = this.providerSchemaHashCache.get(cacheKey)
+    if (cached) return cached
+
+    const hash = stableDigest({
+      name,
+      profileId: selectedSurface.profileId,
+      description: selectedSurface.description,
+      schema: this.providerSchemaJsonForSurface(name, selectedSurface),
+    })
+    this.providerSchemaHashCache.set(cacheKey, hash)
+    return hash
   }
 
   private selectForContextProfile(

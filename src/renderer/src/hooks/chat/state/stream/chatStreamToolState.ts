@@ -3,6 +3,8 @@ import type {
   ChatContextEvidenceRecord,
   ChatStreamNoticeEvent,
   ContentBlock,
+  StreamToolMetadataPayload,
+  StreamToolProgressPayload,
   StreamToolResultEffects,
   SystemToolInstallSuggestion,
   ToolCallBlock,
@@ -50,6 +52,14 @@ const suppressCapabilityAutoApprovalNoticeStore = createLocalStorageJsonStore<bo
  * 丢掉、却保留一堆 active 状态的低重要度 evidence 这种倒挂场景。
  */
 const EvidenceLedgerRetentionLimit = 100
+const ToolProgressMaxChars = 8000
+const ToolProgressTruncatedSuffix = '\n...'
+
+function limitToolProgress(value: string): string {
+  if (value.length <= ToolProgressMaxChars) return value
+
+  return `${value.slice(0, ToolProgressMaxChars - ToolProgressTruncatedSuffix.length).trimEnd()}${ToolProgressTruncatedSuffix}`
+}
 
 function selectEvidencePriority(record: ChatContextEvidenceRecord): number {
   switch (record.importance) {
@@ -244,6 +254,73 @@ export function markRunningToolCallsFinishedOnInterrupt(
         })
       ),
     })),
+  }
+}
+
+export function applyToolProgressToSession(
+  session: ChatSession,
+  payload: StreamToolProgressPayload
+): ChatSession {
+  if (!payload.chunk) return session
+  let changed = false
+
+  const messages = session.messages.map((message) => {
+    let messageChanged = false
+    const blocks = message.blocks.map((block): ContentBlock => {
+      if (block.type !== 'tool-call' || block.toolCallId !== payload.toolCallId) return block
+
+      messageChanged = true
+      changed = true
+      return {
+        ...block,
+        progress: limitToolProgress(`${block.progress ?? ''}${payload.chunk}`),
+      } satisfies ToolCallBlock
+    })
+
+    return messageChanged ? { ...message, blocks } : message
+  })
+
+  if (!changed) return session
+
+  return {
+    ...session,
+    updatedAt: Date.now(),
+    messages,
+  }
+}
+
+export function applyToolMetadataToSession(
+  session: ChatSession,
+  payload: StreamToolMetadataPayload
+): ChatSession {
+  const title = payload.title?.trim()
+  const metadata = payload.metadata
+  if (!title && !metadata) return session
+
+  let changed = false
+  const messages = session.messages.map((message) => {
+    let messageChanged = false
+    const blocks = message.blocks.map((block): ContentBlock => {
+      if (block.type !== 'tool-call' || block.toolCallId !== payload.toolCallId) return block
+
+      messageChanged = true
+      changed = true
+      return {
+        ...block,
+        title: title || block.title,
+        metadata: metadata ?? block.metadata,
+      } satisfies ToolCallBlock
+    })
+
+    return messageChanged ? { ...message, blocks } : message
+  })
+
+  if (!changed) return session
+
+  return {
+    ...session,
+    updatedAt: Date.now(),
+    messages,
   }
 }
 

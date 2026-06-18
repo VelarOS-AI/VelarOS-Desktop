@@ -1,10 +1,15 @@
-import { writeFile } from 'node:fs/promises'
-
 import { AppError } from '@velaros/core/error'
 
 import type { ToolContext } from '../Types.js'
 
-import { countOccurrences, readSystemTextFileBuffer, resolveSystemPathInput } from './Filesystem.js'
+import {
+  adaptReplacementLineEndings,
+  countOccurrences,
+  encodeSystemTextContent,
+  readSystemTextFile,
+  resolveSystemPathInput,
+  writeSystemFileAtomically,
+} from './Filesystem.js'
 import { assertAtomicWritePathOutsideActiveWorkspace } from './WorkspaceBoundary.js'
 
 export interface AtomicEditInput {
@@ -29,19 +34,20 @@ export async function executeAtomicEdit(
 ): Promise<AtomicEditResult> {
   assertAtomicWritePathOutsideActiveWorkspace(input.path, ctx)
   const resolvedPath = resolveSystemPathInput(input.path)
-  const contentBuffer = await readSystemTextFileBuffer(resolvedPath)
+  const textFile = await readSystemTextFile(resolvedPath)
   const expectedReplacementCount = input.expectedReplacements ?? 1
   const maxEditableBytes = input.maxFileBytes ?? 500_000
 
-  if (contentBuffer.byteLength > maxEditableBytes) {
+  if (textFile.buffer.byteLength > maxEditableBytes) {
     throw new AppError(
       'VALIDATION',
-      `File is too large for edit: ${contentBuffer.byteLength} bytes > ${maxEditableBytes} bytes`
+      `File is too large for edit: ${textFile.buffer.byteLength} bytes > ${maxEditableBytes} bytes`
     )
   }
 
-  const fullContent = contentBuffer.toString('utf-8')
-  const replacements = countOccurrences(fullContent, input.oldText)
+  const fullContent = textFile.content
+  const replacement = adaptReplacementLineEndings(fullContent, input.oldText, input.newText)
+  const replacements = countOccurrences(fullContent, replacement.oldText)
   if (replacements === 0) {
     throw new AppError('NOT_FOUND', `oldText was not found in file: ${resolvedPath}`)
   }
@@ -52,22 +58,17 @@ export async function executeAtomicEdit(
     )
   }
 
-  const updatedContent = fullContent.split(input.oldText).join(input.newText)
-  try {
-    await writeFile(resolvedPath, updatedContent, 'utf-8')
-  } catch (err) {
-    const code = (err as NodeJS.ErrnoException).code
-    if (code === 'EACCES') {
-      throw new AppError('PERMISSION', `Permission denied writing file: ${resolvedPath}`)
-    }
-    throw err
-  }
+  const updatedContent = fullContent
+    .split(replacement.oldText)
+    .join(replacement.newText)
+  const updatedBuffer = encodeSystemTextContent(updatedContent, textFile.encoding)
+  await writeSystemFileAtomically(resolvedPath, updatedBuffer)
 
   return {
     path: resolvedPath,
     replacements,
-    beforeBytes: contentBuffer.byteLength,
-    afterBytes: Buffer.byteLength(updatedContent, 'utf-8'),
+    beforeBytes: textFile.buffer.byteLength,
+    afterBytes: updatedBuffer.byteLength,
     changed: updatedContent !== fullContent,
   }
 }

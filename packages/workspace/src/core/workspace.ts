@@ -367,6 +367,10 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     await this.hooks.emit("BeforeSearch", this, input);
     await this.decide("search", undefined, input);
     const processed = await this.pipelines.run("search.input", input, this);
+    const rootAccess = processed.root?.trim()
+      ? await this.store.authorize(processed.root, "search", "搜索", { skipFileFilter: true })
+      : null;
+    const authorizedProcessed = rootAccess ? { ...processed, root: rootAccess.rel } : processed;
     const maxResults = processed.maxResults ?? 50;
 
     let backend: SearchResult["backend"];
@@ -382,14 +386,14 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
       try {
         const rgResult = await searchWithRipgrep({
           rootAbs: this.root,
-          subdirRel: processed.root,
-          query: processed.query,
+          subdirRel: authorizedProcessed.root,
+          query: authorizedProcessed.query,
           regex: !!processed.regex,
           caseSensitive: processed.caseSensitive,
           include: processed.include,
           exclude: processed.exclude,
           excludeGitignored:
-            processed.excludeGitignored ?? this.defaultExcludeGitignoredForRoot(processed.root),
+            processed.excludeGitignored ?? this.defaultExcludeGitignoredForRoot(authorizedProcessed.root),
           maxResults,
           command: this.providers.command,
           policy: this.policy,
@@ -436,7 +440,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
           truncated = rgResult.hits.length >= maxResults || enriched.length >= maxResults;
           hits = enriched.slice(0, maxResults);
           const result: SearchResult = {
-            query: processed.query,
+            query: authorizedProcessed.query,
             hits,
             truncated,
             backend,
@@ -447,7 +451,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
             actor: "system",
             action: "search",
             outputSummary: `${result.hits.length} hits`,
-            inputSummary: `${processed.query} [rg]`,
+            inputSummary: `${authorizedProcessed.query} [rg]`,
           });
           return result;
         }
@@ -456,14 +460,14 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
       }
     }
 
-    const adapterSearch = await this.searchViaAdapters(processed, maxResults);
+    const adapterSearch = await this.searchViaAdapters(authorizedProcessed, maxResults);
     backend = "adapters";
     hits = adapterSearch.hits;
     truncated = adapterSearch.truncated;
     const scannedFiles = adapterSearch.scannedFiles;
 
     const result: SearchResult = {
-      query: processed.query,
+      query: authorizedProcessed.query,
       hits,
       truncated,
       backend,
@@ -474,7 +478,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     this.journal.record({
       actor: "system",
       action: "search",
-      inputSummary: processed.query,
+      inputSummary: authorizedProcessed.query,
       outputSummary: `${result.hits.length} hits`,
     });
     return result;

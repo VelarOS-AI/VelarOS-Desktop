@@ -15,6 +15,7 @@ import type {
   BrowserEvaluateScriptResult,
   BrowserScreenshotArtifact,
   CapabilityAutoApprovalNotice,
+  ChatContextEvidenceRecord,
   RunProfileSelectionId,
   ToolAvailabilityScope,
   ToolCapabilitySchema,
@@ -138,6 +139,12 @@ interface ToolExecutionPolicyContext {
   getCurrentVisibleToolNames?: () => string[]
   execution: LooseOptional<ToolExecutionPolicyExecution>
   orchestrator?: LooseOptional<ToolOrchestratorApi>
+  emitProgress?: (chunk: string) => void
+  updateMetadata?: (payload: { title?: string; metadata?: Record<string, unknown> }) => void
+  runtimeEvidence?: {
+    record(records: readonly ChatContextEvidenceRecord[]): void
+    list(): readonly ChatContextEvidenceRecord[]
+  }
 }
 
 type AnyVelaTool = ToolExecutionPolicyTool<any>
@@ -153,6 +160,10 @@ interface ToolExecutionRequest {
   baseContext: ToolExecutionPolicyContext
   /** 当前工具独立的取消信号。 */
   abortSignal: AbortSignal
+  /** 当前 tool call 的进度回调，由 ToolExecutor 按 toolCallId 绑定。 */
+  emitProgress?: (chunk: string) => void
+  /** 当前 tool call 的结构化展示元数据回调，由 ToolExecutor 按 toolCallId 绑定。 */
+  updateMetadata?: (payload: { title?: string; metadata?: Record<string, unknown> }) => void
   /** 模型发出调用时冻结的 orchestrator phase 快照。 */
   orchestratorSnapshot?: LooseOptional<OrchestratorRuntimeSnapshot>
   /** Registry 可用性过滤范围；普通调用只允许 enabled，反射代理可请求 all 以覆盖 loadable 工具。 */
@@ -160,6 +171,8 @@ interface ToolExecutionRequest {
 }
 
 interface ToolExecutionPrepared {
+  /** Registry 中实际执行的 canonical 工具名。 */
+  toolName: string
   /** 通过 Registry 找到的工具定义。 */
   tool: AnyVelaTool
   /** 模型发出调用时激活的工具表面；为空则使用主 schema。 */
@@ -180,6 +193,8 @@ type ToolExecutionDecision =
   | {
       allowed: false
       error: string
+      /** 若模型工具名已修复为 canonical 名，这里用于失败结果继续使用同一个名字。 */
+      toolName?: string
     }
 
 interface ToolExecutionSuccessInput {
@@ -212,6 +227,21 @@ class ToolExecutionPolicy {
   private readonly log = logRuntime.tag('ToolExecutionPolicy')
 
   constructor(private readonly toolRegistry: ToolExecutionPolicyRegistry) {}
+
+  /**
+   * 修复 provider 偶发的工具名大小写漂移。
+   *
+   * 部分模型会把 `bash` 这类已注入工具名输出成 `Bash`。这里只在原名不存在、
+   * lower-case 名称确实存在时修复，避免把两个真实不同名的工具错误合并。
+   */
+  public resolveCanonicalToolName(toolName: string): string {
+    if (this.toolRegistry.get(toolName)) return toolName
+
+    const lowerName = toolName.toLowerCase()
+    if (lowerName !== toolName && this.toolRegistry.get(lowerName)) return lowerName
+
+    return toolName
+  }
 
   private resolveToolSurface(
     tool: AnyVelaTool,
@@ -261,7 +291,9 @@ class ToolExecutionPolicy {
 
   /** 准备执行工具；返回 allowed=false 时 ToolExecutor 会把 error 作为 tool result。 */
   public prepareExecution(request: ToolExecutionRequest): ToolExecutionDecision {
-    const tool = this.toolRegistry.get(request.toolName)
+    const toolName = this.resolveCanonicalToolName(request.toolName)
+    const canonicalNamePatch = toolName === request.toolName ? {} : { toolName }
+    const tool = this.toolRegistry.get(toolName)
     if (!tool) {
       request.baseContext.codingSession.recordInvisibleToolCall?.(request.toolName)
       return {
@@ -272,14 +304,16 @@ class ToolExecutionPolicy {
 
     const toolContext = this.createToolContext(
       request.baseContext,
-      request.toolName,
-      request.abortSignal
+      toolName,
+      request.abortSignal,
+      request.emitProgress,
+      request.updateMetadata
     )
-    const selectedSurface = this.resolveToolSurface(tool, toolContext, request.toolName)
+    const selectedSurface = this.resolveToolSurface(tool, toolContext, toolName)
     const requestArgs = request.args ?? {}
     // 某些工具调用可被 CodingSessionTracker 判定为重复，直接返回提示给模型。
     const redundantToolCallMessage = toolContext.codingSession.getRedundantToolCallMessage(
-      request.toolName,
+      toolName,
       requestArgs
     )
     if (redundantToolCallMessage) {
@@ -287,13 +321,14 @@ class ToolExecutionPolicy {
       // 在 ToolExecutionPolicy 这条 tag 下能直接搜到所有被拦截的调用、message 前缀和
       // toolName。message 截短到 200 字符以免日志膨胀。
       this.log.info('redundant tool call intercepted', {
-        toolName: request.toolName,
+        toolName,
         toolCallId: request.toolCallId,
         message: redundantToolCallMessage.slice(0, 200),
       })
       return {
         allowed: false,
         error: redundantToolCallMessage,
+        ...canonicalNamePatch,
       }
     }
 
@@ -301,14 +336,15 @@ class ToolExecutionPolicy {
     // 反射代理会对 loadable 目标传入 all；普通直接调用仍固定为 enabled。
     const available = this.toolRegistry.listAvailable(
       toolContext,
-      [request.toolName],
+      [toolName],
       request.availabilityScope ?? 'enabled'
     )
-    if (!available.some((entry) => entry.name === request.toolName)) {
-      toolContext.codingSession.recordInvisibleToolCall?.(request.toolName)
+    if (!available.some((entry) => entry.name === toolName)) {
+      toolContext.codingSession.recordInvisibleToolCall?.(toolName)
       return {
         allowed: false,
-        error: `Tool is not available in the current context: ${request.toolName}`,
+        error: `Tool is not available in the current context: ${toolName}`,
+        ...canonicalNamePatch,
       }
     }
 
@@ -329,28 +365,32 @@ class ToolExecutionPolicy {
     }
 
     const orchestratorSnapshot = this.resolveOrchestratorSnapshot(request, toolContext)
-    const descriptor = this.toolRegistry.getDescriptor(request.toolName)
+    const descriptor = this.toolRegistry.getDescriptor(toolName)
     const evaluation = evaluateAndRecordOrchestratorToolPolicy({
       toolCallId: request.toolCallId,
-      toolName: request.toolName,
+      toolName,
       tool,
       args: policyArgs,
       toolContext,
       categoryId: descriptor?.categoryId,
       snapshot: orchestratorSnapshot,
     })
-    if (!evaluation.decision.allowed && orchestratorSnapshot) return {
+    if (!evaluation.decision.allowed && orchestratorSnapshot) {
+      return {
         allowed: false,
         error: formatOrchestratorDenial({
-          toolName: request.toolName,
+          toolName,
           snapshot: orchestratorSnapshot,
           decision: evaluation.decision,
         }),
+        ...canonicalNamePatch,
       }
+    }
 
     return {
       allowed: true,
       prepared: {
+        toolName,
         tool,
         selectedSurface,
         toolContext,
@@ -506,6 +546,7 @@ class ToolExecutionPolicy {
     reason: string,
     toolContext: ToolExecutionPolicyContext
   ): ToolFailureResult {
+    toolName = this.resolveCanonicalToolName(toolName)
     const tool = this.toolRegistry.get(toolName)
     if (!tool) return buildToolFailureResult('tool_not_found', reason, toolName, {
         recovery: buildToolSpaceRecoveryGuide({ toolName }),
@@ -557,6 +598,7 @@ class ToolExecutionPolicy {
 
   /** 获取工具所属类别 ID，供 emitToolStart 携带 categoryId 给前端。 */
   public getToolCategoryId(toolName: string): LooseOptional<ToolCategoryId> {
+    toolName = this.resolveCanonicalToolName(toolName)
     return this.toolRegistry.getDescriptor(toolName)?.categoryId
   }
 
@@ -566,11 +608,13 @@ class ToolExecutionPolicy {
    * 控制/编排类工具（dispatch_agent、update_plan、show_user_action_cards 等）不应被嵌套调用。
    */
   public getToolRole(toolName: string): LooseOptional<ToolRole> {
+    toolName = this.resolveCanonicalToolName(toolName)
     return this.toolRegistry.getDescriptor(toolName)?.role
   }
 
   /** 查询工具自己的并发安全声明；声明抛错时按不安全处理。 */
   public resolveConcurrencySafe(toolName: string, input: Record<string, unknown>): boolean {
+    toolName = this.resolveCanonicalToolName(toolName)
     const definition = this.toolRegistry.get(toolName)
     if (!definition?.isConcurrencySafe) return false
 
@@ -618,7 +662,11 @@ class ToolExecutionPolicy {
         categoryId,
         categoryLabel,
       }),
-      input.toolContext.abortSignal
+      input.toolContext.abortSignal,
+      {
+        riskScope: `tool-category:${categoryId}`,
+        rememberRiskScope: false,
+      }
     )
 
     if (!decision.approved) return {
@@ -657,12 +705,16 @@ class ToolExecutionPolicy {
   private createToolContext(
     baseContext: ToolExecutionPolicyContext,
     toolName: string,
-    abortSignal: AbortSignal
+    abortSignal: AbortSignal,
+    emitProgress?: (chunk: string) => void,
+    updateMetadata?: (payload: { title?: string; metadata?: Record<string, unknown> }) => void
   ): ToolExecutionPolicyContext {
     return {
       ...baseContext,
       abortSignal,
       log: logRuntime.tag(`Tool:${toolName}`),
+      emitProgress: emitProgress ?? baseContext.emitProgress,
+      updateMetadata: updateMetadata ?? baseContext.updateMetadata,
     }
   }
 

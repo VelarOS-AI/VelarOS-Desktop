@@ -22,6 +22,8 @@ import {
   type AgentHistoryHelper,
   type AgentHistoryToolContext,
   buildModelHistorySanitizeOptions,
+  type HistoryCompactionPolicy,
+  type HistoryCompactionResult,
 } from './history'
 
 /**
@@ -50,6 +52,7 @@ const SoloLongTaskAnchorCompactionTurn = 6
 const SoloLongTaskAnchorMinChars = 4_000
 const SoloLongTaskAnchorMinMessages = 6
 const SoloLongTaskAnchorTargetPercent = 1
+const RuleCompactionStallReleaseMessageDelta = 6
 
 interface AgentLoopLogger {
   debug?(message: string, details?: Record<string, unknown>): void
@@ -196,6 +199,8 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
    */
   /** 语义压缩上次"无进展"时的历史长度；非 null 表示处于冷却,直到历史增长足够才解冻。 */
   private semanticStallAtHistoryLength: Nullable<number> = null
+  private ruleCompactionStallAtHistoryLength: Nullable<number> = null
+  private consecutiveIneffectiveRuleCompactions = 0
   private readonly semanticPreSummaryCache = new SemanticPreSummaryCache()
   private semanticPreSummaryInFlightHash: Nullable<string> = null
   private lastUsagePercent: Nullable<number> = null
@@ -239,45 +244,32 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
 
     this.ensureNonEmptyHistory(args.history, originalHistory, args.mode, args.turn)
 
-    const skipConversationCompaction = args.toolContext.contextViewActive === true
+    const skipConversationCompaction = isTrue(args.toolContext.contextViewActive)
     const proactiveSoloCompaction = !skipConversationCompaction && this.shouldProactivelyCompactLongSoloTaskAnchor(args)
     const predictiveTrigger = skipConversationCompaction ? null : this.resolvePredictiveCompactionTrigger()
-    const compaction = skipConversationCompaction
+    const compactionPolicy: HistoryCompactionPolicy = proactiveSoloCompaction
       ? {
-          compacted: false,
-          history: args.history,
-          estimatedBefore: this.historyHelper.estimateContextUsage(
-            args.model,
-            args.systemPrompt,
-            args.history,
-            args.contextUsageOptions
-          ),
-          estimatedAfter: this.historyHelper.estimateContextUsage(
-            args.model,
-            args.systemPrompt,
-            args.history,
-            args.contextUsageOptions
-          ),
-          removedMessages: 0,
-          passes: 0,
-          keptRecentTurns: 0,
-          targetPercent: ContextUsageCompactionPercent,
+          triggerPercent: 0,
+          targetPercent: SoloLongTaskAnchorTargetPercent,
         }
+      : isNumber(predictiveTrigger)
+        ? { triggerPercent: predictiveTrigger }
+        : {}
+    const ruleCompactionPaused =
+      !skipConversationCompaction && this.isRuleCompactionPaused(args.history.length)
+    const compaction = skipConversationCompaction || ruleCompactionPaused
+      ? this.buildNoopCompactionResult(args, compactionPolicy)
       : this.historyHelper.compactHistory(
           args.model,
           args.systemPrompt,
           args.history,
           args.contextUsageOptions,
-          proactiveSoloCompaction
-            ? {
-                triggerPercent: 0,
-                targetPercent: SoloLongTaskAnchorTargetPercent,
-              }
-            : isNumber(predictiveTrigger)
-              ? { triggerPercent: predictiveTrigger }
-              : {}
+          compactionPolicy
         )
     this.updateUsageGrowthTracker(compaction.estimatedBefore.percent)
+    if (!skipConversationCompaction && !ruleCompactionPaused) {
+      this.recordRuleCompactionEffect(compaction, args)
+    }
     if (compaction.compacted) {
       args.history.splice(0, args.history.length, ...compaction.history)
       this.rehydrateCompactedHistory(args)
@@ -335,6 +327,80 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
       estimate: compaction.estimatedBefore,
       semanticPreSummaryArmed: this.shouldArmSemanticPreSummary(compaction.estimatedBefore.percent),
     }
+  }
+
+  private buildNoopCompactionResult(
+    args: PrepareAgentLoopHistoryArgs<TEvents, TToolContext>,
+    policy: HistoryCompactionPolicy = {}
+  ): HistoryCompactionResult {
+    const estimate = this.historyHelper.estimateContextUsage(
+      args.model,
+      args.systemPrompt,
+      args.history,
+      args.contextUsageOptions
+    )
+
+    return {
+      compacted: false,
+      history: args.history,
+      estimatedBefore: estimate,
+      estimatedAfter: estimate,
+      removedMessages: 0,
+      passes: 0,
+      keptRecentTurns: 0,
+      targetPercent: policy.targetPercent ?? policy.triggerPercent ?? ContextUsageCompactionPercent,
+    }
+  }
+
+  private resetRuleCompactionStall(): void {
+    this.ruleCompactionStallAtHistoryLength = null
+    this.consecutiveIneffectiveRuleCompactions = 0
+  }
+
+  private isRuleCompactionPaused(historyLength: number): boolean {
+    const stalledAt = this.ruleCompactionStallAtHistoryLength
+    if (!isNumber(stalledAt)) return false
+
+    if (historyLength > stalledAt + RuleCompactionStallReleaseMessageDelta) {
+      this.resetRuleCompactionStall()
+      return false
+    }
+
+    return true
+  }
+
+  private recordRuleCompactionEffect(
+    compaction: HistoryCompactionResult,
+    args: PrepareAgentLoopHistoryArgs<TEvents, TToolContext>
+  ): void {
+    if (!compaction.compacted) {
+      if (compaction.estimatedBefore.percent < ContextUsageCompactionPercent) {
+        this.resetRuleCompactionStall()
+      }
+      return
+    }
+
+    if (compaction.estimatedAfter.percent < ContextUsageCompactionPercent) {
+      this.resetRuleCompactionStall()
+      return
+    }
+
+    this.consecutiveIneffectiveRuleCompactions += 1
+    if (
+      this.consecutiveIneffectiveRuleCompactions < 2 ||
+      isNumber(this.ruleCompactionStallAtHistoryLength)
+    ) return
+
+    this.ruleCompactionStallAtHistoryLength = args.history.length
+    this.log.warn('rule compaction paused after repeated ineffective compactions', {
+      mode: args.mode,
+      turn: args.turn,
+      historyMessages: args.history.length,
+      percentBefore: compaction.estimatedBefore.percent,
+      percentAfter: compaction.estimatedAfter.percent,
+      triggerPercent: ContextUsageCompactionPercent,
+      releaseAfterNewMessages: RuleCompactionStallReleaseMessageDelta,
+    })
   }
 
   /** 75% 异步语义预摘要提示：尚未到 80% 同步压缩，但已接近阈值。 */

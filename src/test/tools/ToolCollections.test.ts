@@ -65,6 +65,8 @@ import {
   ToolRenderToolNames,
 } from '../../shared/constants/toolRendering'
 
+const MaxRegisteredToolDescriptionChars = 35_000
+
 function createSnapshotToolContext() {
   const activeCategories = Object.keys(ToolCollectionsByCategory) as ToolCategoryId[]
   return {
@@ -182,8 +184,8 @@ test('ToolCollections keeps the catalog bounded and balanced model face under bu
   )
   assert.equal(snapshot.totalCount, registry.names.length)
   assert.ok(
-    snapshot.totalDescriptionChars <= 34_500,
-    `registered tool descriptions should stay <=34500 chars, got ${snapshot.totalDescriptionChars}`
+    snapshot.totalDescriptionChars <= MaxRegisteredToolDescriptionChars,
+    `registered tool descriptions should stay <=${MaxRegisteredToolDescriptionChars} chars, got ${snapshot.totalDescriptionChars}`
   )
   assert.ok(
     balancedExposure.allowedTools.length <= 100,

@@ -4,6 +4,8 @@ export {
   applyNoticeToSession,
   applyReasoningDeltaToSession,
   applyToolCallToSession,
+  applyToolMetadataToSession,
+  applyToolProgressToSession,
   applyToolResultToSession,
 } from './chatStreamMessageState'
 export {

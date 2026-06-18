@@ -34,11 +34,19 @@ export function shouldRecoverEmptyStreamAsContextPressure(
 
 function buildEmptyStreamSource(
   source: EmptyAssistantStreamErrorInput['source'],
-  kind: 'context-pressure' | 'response'
+  kind: 'before-first-chunk' | 'context-pressure' | 'response'
 ): string {
-  if (source === 'query') return kind === 'context-pressure'
+  if (kind === 'before-first-chunk') {
+    return source === 'query'
+      ? 'query-empty-before-first-chunk'
+      : 'stream-empty-before-first-chunk'
+  }
+
+  if (source === 'query') {
+    return kind === 'context-pressure'
       ? 'query-stream-empty-context-pressure'
       : 'query-stream-empty-response'
+  }
 
   return kind === 'context-pressure' ? 'stream-empty-context-pressure' : 'stream-empty-response'
 }
@@ -84,6 +92,7 @@ export function buildEmptyAssistantStreamError(
     undefined,
     {
       turn: input.turn,
+      source: buildEmptyStreamSource(input.source, 'before-first-chunk'),
       requestFingerprint: input.requestFingerprint,
     }
   )

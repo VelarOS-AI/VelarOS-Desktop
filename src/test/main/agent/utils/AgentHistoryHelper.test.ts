@@ -35,6 +35,19 @@ function createLoopHistoryManager(): AgentLoopHistoryManager<any, any> {
   )
 }
 
+function createContextUsageEstimate(percent: number) {
+  return {
+    estimatedTokens: percent * 1_000,
+    estimatedChars: percent * 4_000,
+    contextWindow: 100_000,
+    usableContextWindow: 100_000,
+    reservedOutputTokens: 0,
+    tokenPercent: percent,
+    payloadPercent: 0,
+    percent,
+  }
+}
+
 test('buildContextUsageOptions falls back when prepared tool schema chars are incomplete', () => {
   let estimateCalls = 0
   const manager = new AgentLoopHistoryManager(
@@ -109,6 +122,39 @@ function createAnnotatedTurn(
     {
       role: 'assistant',
       content: `${assistantText} ${'a'.repeat(80)}`,
+    },
+  ]
+}
+
+function createToolResultPair(toolCallId: string, payloadChars: number): ModelMessage[] {
+  return [
+    {
+      role: 'assistant',
+      content: [
+        {
+          type: 'tool-call',
+          toolCallId,
+          toolName: 'ws_read',
+          input: { path: `src/${toolCallId}.ts` },
+        },
+      ],
+    },
+    {
+      role: 'tool',
+      content: [
+        {
+          type: 'tool-result',
+          toolCallId,
+          toolName: 'ws_read',
+          output: {
+            type: 'text',
+            value: serializeToolResultForModel({
+              snapshot: { path: `src/${toolCallId}.ts`, revision: `rev-${toolCallId}` },
+              content: 'x'.repeat(payloadChars),
+            }),
+          },
+        },
+      ],
     },
   ]
 }
@@ -285,6 +331,41 @@ test('compactHistory does not trigger on raw payload pressure with a large token
   assert.ok(compaction.estimatedBefore.tokenPercent < 75)
   assert.ok(compaction.estimatedBefore.payloadPercent >= 75)
   assert.equal(compaction.estimatedBefore.percent, compaction.estimatedBefore.tokenPercent)
+})
+
+test('compactHistory reclaims stale tool results before folding conversations', () => {
+  const history: ModelMessage[] = [
+    { role: 'user', content: 'inspect the files' },
+    ...Array.from({ length: 10 }, (_item, index) =>
+      createToolResultPair(`read-${index + 1}`, 7_000)
+    ).flat(),
+    { role: 'user', content: 'continue with the latest change' },
+  ]
+
+  const compaction = helper.compactHistory(model, systemPrompt, history, {
+    contextWindow: 18_000,
+  })
+  const firstToolMessage = compaction.history[2] as {
+    content: Array<{ output?: { value?: string } }>
+  }
+  const recentToolMessage = compaction.history.at(-2) as {
+    content: Array<{ output?: { value?: string } }>
+  }
+  const reclaimed = JSON.parse(firstToolMessage.content[0]?.output?.value ?? '{}') as {
+    __contextRef?: string
+    retrieval?: { tool?: string }
+  }
+
+  assert.equal(compaction.compacted, true)
+  assert.equal(compaction.passes, 0)
+  assert.equal(compaction.removedMessages, 0)
+  assert.equal(compaction.history.length, history.length)
+  assert.equal(compaction.history[0]?.role, 'user')
+  assert.equal(reclaimed.__contextRef, 'micro-compacted-tool-result')
+  assert.equal(reclaimed.retrieval?.tool, 'recall_context')
+  assert.match(recentToolMessage.content[0]?.output?.value ?? '', /rev-read-10/)
+  assert.ok(compaction.estimatedAfter.estimatedTokens < compaction.estimatedBefore.estimatedTokens)
+  assert.ok(compaction.estimatedAfter.percent < 80)
 })
 
 test('compactHistory emits structured summary sections for key decisions and verification state', () => {
@@ -751,6 +832,56 @@ test('sanitizeHistory enforces an aggregate model tool-result budget', () => {
   )
 })
 
+test('sanitizeHistory preserves error tool results while enforcing aggregate budget', () => {
+  const toolCount = 51
+  const errorValue = `error: failed to apply patch\n${'stack-frame '.repeat(540)}`
+  const history: ModelMessage[] = [
+    {
+      role: 'assistant',
+      content: Array.from({ length: toolCount }, (_, index) => ({
+        type: 'tool-call' as const,
+        toolCallId: `tool-${index}`,
+        toolName: 'run_command',
+        input: { cmd: `command-${index}` },
+      })),
+    },
+    {
+      role: 'tool',
+      content: Array.from({ length: toolCount }, (_, index) => ({
+        type: 'tool-result' as const,
+        toolCallId: `tool-${index}`,
+        toolName: 'run_command',
+        output:
+          index === 0
+            ? {
+                type: 'error-text' as const,
+                value: errorValue,
+              }
+            : {
+                type: 'text' as const,
+                value: `${index}:${'y'.repeat(6_000)}`,
+              },
+      })),
+    },
+  ]
+
+  const sanitization = helper.sanitizeHistory(history, {
+    skipConversationScopedToolCompaction: true,
+  })
+  const toolMessage = sanitization.history[1] as {
+    content: Array<{ output?: { type?: string; value?: string } }>
+  }
+  const values = toolMessage.content.map((part) => part.output?.value ?? '')
+
+  assert.equal(sanitization.removedMessages, 0)
+  assert.equal(toolMessage.content[0]?.output?.type, 'error-text')
+  assert.equal(toolMessage.content[0]?.output?.value, errorValue)
+  assert.ok(
+    values.slice(1).some((value) => value.includes('"__truncated":true')),
+    '成功工具结果仍应在总预算压力下被截断'
+  )
+})
+
 test('sanitizeHistory drops display-only empty-response assistant messages', () => {
   const history: ModelMessage[] = [
     {
@@ -1005,6 +1136,86 @@ test('prepareHistory keeps non-structural sanitization out of warning logs', () 
   assert.ok(sanitizationDebug)
   assert.equal(sanitizationDebug.details?.removedMessages, 0)
   assert.deepEqual(sanitizationDebug.details?.issues, [])
+})
+
+test('prepareHistory pauses automatic rule compaction after repeated ineffective compactions', () => {
+  let compactCalls = 0
+  const warnings: Array<{ message: string; details?: Record<string, unknown> }> = []
+  const highEstimate = createContextUsageEstimate(92)
+  const stillHighEstimate = createContextUsageEstimate(88)
+  const fakeHelper = {
+    sanitizeHistory: (history: ModelMessage[]) => ({
+      history,
+      removedMessages: 0,
+      changedMessages: 0,
+      issues: [],
+    }),
+    estimateContextUsage: () => highEstimate,
+    compactHistory: (
+      _model: string,
+      _systemPrompt: string,
+      history: ModelMessage[]
+    ) => {
+      compactCalls += 1
+      return {
+        compacted: true,
+        history: [...history],
+        estimatedBefore: highEstimate,
+        estimatedAfter: stillHighEstimate,
+        removedMessages: 0,
+        passes: 1,
+        keptRecentTurns: 0,
+        targetPercent: stillHighEstimate.percent,
+      }
+    },
+    getHighWatermarkPercent: () => 50,
+    buildFallbackHistory: (history: ModelMessage[]) => history.slice(-1),
+  } as unknown as AgentHistoryHelper
+  const manager = new AgentLoopHistoryManager(
+    fakeHelper,
+    { emitContextCompaction: () => undefined },
+    {
+      listAvailable: () => [],
+      estimateToolsSerializedChars: () => 0,
+    },
+    {
+      info: () => undefined,
+      warn: (message, details) => warnings.push({ message, details }),
+    }
+  )
+  const toolContext = {
+    codingSession: {
+      getWorkspaceRevisionHints: () => ({}),
+      getWorkspaceExternallyTouchedPaths: () => [],
+    },
+  }
+  const prepare = (turn: number, history: ModelMessage[]) =>
+    manager.prepareHistory({
+      mode: 'solo',
+      model,
+      systemPrompt,
+      history,
+      turn,
+      contextUsageOptions: { contextWindow: 100_000 },
+      toolContext,
+    })
+
+  prepare(1, [{ role: 'user', content: 'turn-1' }])
+  prepare(2, [{ role: 'user', content: 'turn-2' }])
+  prepare(3, [{ role: 'user', content: 'turn-3' }])
+
+  assert.equal(compactCalls, 2)
+  assert.ok(
+    warnings.some((entry) => entry.message === 'rule compaction paused after repeated ineffective compactions')
+  )
+
+  const grownHistory = Array.from({ length: 8 }, (_, index) => ({
+    role: 'user' as const,
+    content: `turn-${index + 4}`,
+  }))
+  prepare(4, grownHistory)
+
+  assert.equal(compactCalls, 3)
 })
 
 test('sanitizeHistory prunes historical images while keeping the current turn image', () => {

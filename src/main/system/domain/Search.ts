@@ -21,13 +21,18 @@ class GlobalSearchAnalyzer {
   /** 全局搜索入口。 */
   public async globalSearch(
     sessionId: string,
-    options: SystemGlobalSearchOptions
+    options: SystemGlobalSearchOptions,
+    abortSignal?: AbortSignal
   ): Promise<SystemGlobalSearchResult> {
+    abortSignal?.throwIfAborted()
     const rootPath = this.resolveGlobalSearchRoot(sessionId, options.rootPath)
-    return this.systemSearchStore.search({
-      ...options,
-      rootPath,
-    })
+    return this.systemSearchStore.search(
+      {
+        ...options,
+        rootPath,
+      },
+      abortSignal
+    )
   }
 
   /** 解析搜索根目录。 */

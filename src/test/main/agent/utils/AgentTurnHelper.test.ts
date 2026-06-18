@@ -10,7 +10,15 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { shouldRecoverEmptyStreamAsContextPressure, TurnRunner } from '@velaros/agent-runtime'
+import {
+  AgentConnectionRetryHelper,
+  AgentTurnHistoryHelper,
+  isContextOverflowReplayUnsafe,
+  PromptCacheMinStableSystemChars,
+  shouldRecoverEmptyStreamAsContextPressure,
+  StreamTurn,
+  TurnRunner,
+} from '@velaros/agent-runtime'
 import { AppError } from '@velaros/core/error'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 
@@ -27,6 +35,7 @@ interface AgentTurnHelperInspection {
       abortSignal: AbortSignal
       model: string
       idleReconnectDelayMs?: number
+      idleStallTimeoutMs?: number
       contextPressure?: {
         percent: number
         usableContextWindow: number
@@ -48,7 +57,7 @@ interface AgentTurnHelperInspection {
       hasToolUse?: () => boolean
     }
   ): boolean
-  getRetryDelayMs(attempt: number): number
+  getRetryDelayMs(attempt: number, error?: unknown): number
   appendAssistantMessage(history: any[], assistantContent: any[]): void
   appendToolResultsToHistory(history: any[], executor: any): Promise<void>
   sanitizeHistoryForProvider(history: any[], phase: 'stream' | 'query', turn: Nullable<number>): any[]
@@ -58,7 +67,117 @@ function createInspector(): AgentTurnHelperInspection {
   return new TurnRunner({ get: () => null, getDescriptor: () => null } as any) as any
 }
 
+function createStreamTurnHarness(streams: Array<AsyncIterable<unknown>>) {
+  const requests: any[] = []
+  const toolRegistry = {
+    get: () => null,
+    getDescriptor: () => null,
+    listAvailable: () => [],
+    toAiTools: () => ({}),
+    estimateToolSerializedCharsByName: () => ({}),
+  } as any
+  const modelRequestService = {
+    openAgentStreamTurn: (input: any) => {
+      requests.push(input)
+      const fullStream = streams.shift()
+      if (!fullStream) throw new Error('unexpected stream request')
+      return { fullStream }
+    },
+  } as any
+
+  return {
+    requests,
+    streamTurn: new StreamTurn(
+      toolRegistry,
+      new AgentConnectionRetryHelper(),
+      new AgentTurnHistoryHelper(),
+      modelRequestService
+    ),
+  }
+}
+
+function createStreamTurnScenario(history: any[] = [{ role: 'user', content: 'continue' }]) {
+  const abortController = new AbortController()
+  const runtimeEvents: any[] = []
+  const assistantRaw: any[] = []
+  const textDeltas: string[] = []
+  const toolStarts: any[] = []
+  const enqueuedToolCalls: any[] = []
+  const executor = {
+    configureContextAttentionGuard: () => undefined,
+    configureProviderTurnReducer: () => undefined,
+    enqueue: (toolCallId: string, toolName: string, input: Record<string, unknown>) => {
+      enqueuedToolCalls.push({ toolCallId, toolName, input })
+    },
+  }
+  const events = {
+    emitRuntime: (event: any) => runtimeEvents.push(event),
+    emitAssistantRaw: (payload: any) => assistantRaw.push(payload),
+    emitTextDelta: (text: string) => textDeltas.push(text),
+    emitReasoningDelta: () => undefined,
+    emitToolStart: (payload: any) => toolStarts.push(payload),
+  }
+
+  return {
+    abortController,
+    assistantRaw,
+    enqueuedToolCalls,
+    events,
+    executor,
+    history,
+    runtimeEvents,
+    textDeltas,
+    toolStarts,
+  }
+}
+
 async function* createEmptyStream(): AsyncIterable<unknown> {}
+
+async function* createInterruptedPartialTextStream(): AsyncIterable<unknown> {
+  yield {
+    type: 'text-delta',
+    text: 'partial ',
+  }
+  yield {
+    type: 'error',
+    error: Object.assign(new Error('unexpected EOF'), {
+      code: 'UND_ERR_SOCKET',
+    }),
+  }
+}
+
+async function* createInterruptedPartialToolCallStream(): AsyncIterable<unknown> {
+  yield {
+    type: 'tool-call',
+    toolCallId: 'partial-tool-1',
+    toolName: 'read',
+    input: { path: '/tmp/file.txt' },
+  }
+  yield {
+    type: 'error',
+    error: Object.assign(new Error('stream closed'), {
+      code: 'UND_ERR_SOCKET',
+    }),
+  }
+}
+
+async function* createVisibleOutputThenContextOverflowStream(error: Error): AsyncIterable<unknown> {
+  yield {
+    type: 'text-delta',
+    text: 'partial visible',
+  }
+  yield {
+    type: 'error',
+    error,
+  }
+}
+
+async function* createTextStream(text: string): AsyncIterable<unknown> {
+  yield {
+    type: 'text-delta',
+    text,
+  }
+}
 
 async function* createDelayedTextStream(delayMs: number): AsyncIterable<unknown> {
   await TimerScope.sleep(delayMs)
@@ -66,6 +185,10 @@ async function* createDelayedTextStream(delayMs: number): AsyncIterable<unknown>
     type: 'text-delta',
     text: 'stream recovered',
   }
+}
+
+async function* createStalledStream(): AsyncIterable<unknown> {
+  await new Promise(() => undefined)
 }
 
 async function* createRawDeepSeekReasoningStream(): AsyncIterable<unknown> {
@@ -345,8 +468,217 @@ test('TurnRunner still does not retry after a tool call was emitted', () => {
   )
 })
 
+test('StreamTurn recovers an interrupted stream after partial text without replaying visible output', async () => {
+  const { requests, streamTurn } = createStreamTurnHarness([
+    createInterruptedPartialTextStream(),
+    createTextStream('continued'),
+  ])
+  const scenario = createStreamTurnScenario()
+
+  const result = await streamTurn.executeStreamTurn({
+    provider: () => ({}) as any,
+    model: 'test-model',
+    systemPrompt: 'You are concise.',
+    history: scenario.history,
+    toolContext: {
+      abortSignal: scenario.abortController.signal,
+      codingSession: {
+        getWorkspaceRevisionHints: () => ({}),
+        getWorkspaceExternallyTouchedPaths: () => [],
+      },
+      sessionId: 'stream-recovery-test',
+    } as any,
+    executor: scenario.executor,
+    events: scenario.events,
+    abortSignal: scenario.abortController.signal,
+    turn: 1,
+  })
+
+  assert.equal(result.hasToolUse, false)
+  assert.deepEqual(scenario.textDeltas, ['partial ', 'continued'])
+  assert.equal(requests.length, 2)
+  assert.equal(scenario.history.length, 4)
+  assert.deepEqual(scenario.history[0], { role: 'user', content: 'continue' })
+  assert.deepEqual(scenario.history[1], {
+    role: 'assistant',
+    content: [{ type: 'text', text: 'partial ' }],
+  })
+  assert.equal(scenario.history[2]?.role, 'system')
+  assert.deepEqual(scenario.history[2]?.velarosInternal, { kind: 'follow-up' })
+  assert.match(String(scenario.history[2]?.content), /Do not repeat/)
+  assert.deepEqual(scenario.history[3], {
+    role: 'assistant',
+    content: [{ type: 'text', text: 'continued' }],
+  })
+  assert.match(String(requests[1]?.messages.at(-1)?.content), /Do not repeat/)
+  assert.deepEqual(scenario.assistantRaw.at(-1)?.content, [
+    { type: 'text', text: 'continued' },
+  ])
+})
+
+test('StreamTurn passes a session prompt cache key through provider options', async () => {
+  const { requests, streamTurn } = createStreamTurnHarness([
+    createTextStream('cached response'),
+  ])
+  const scenario = createStreamTurnScenario()
+
+  await streamTurn.executeStreamTurn({
+    provider: () => ({}) as any,
+    model: 'test-model',
+    modelRequestOptions: {
+      providerOptions: {
+        openai: { reasoningEffort: 'medium' },
+        anthropic: { cacheControl: { type: 'ephemeral' } },
+      },
+    },
+    systemPrompt: 'You are concise.',
+    history: scenario.history,
+    toolContext: {
+      abortSignal: scenario.abortController.signal,
+      codingSession: {
+        getWorkspaceRevisionHints: () => ({}),
+        getWorkspaceExternallyTouchedPaths: () => [],
+      },
+      sessionId: 'stream/cache key',
+    } as any,
+    executor: scenario.executor,
+    events: scenario.events,
+    abortSignal: scenario.abortController.signal,
+    turn: 1,
+  })
+
+  const providerOptions = requests[0]?.providerOptions as Record<string, any>
+  assert.equal(providerOptions.openai.reasoningEffort, 'medium')
+  assert.match(providerOptions.openai.promptCacheKey, /^session-stream-cache-key-[a-f0-9]{8}$/)
+  assert.deepEqual(providerOptions.anthropic, { cacheControl: { type: 'ephemeral' } })
+})
+
+test('StreamTurn compares prefix shape from the full system prompt when cache split uses leading messages', async () => {
+  const { streamTurn } = createStreamTurnHarness([
+    createTextStream('first'),
+    createTextStream('second'),
+  ])
+  const snapshots: any[] = []
+  const stableSystemA = `A ${'stable '.repeat(Math.ceil(PromptCacheMinStableSystemChars / 7) + 4)}`
+  const stableSystemB = `B ${'stable '.repeat(Math.ceil(PromptCacheMinStableSystemChars / 7) + 4)}`
+  const createArgs = (systemPrompt: string, content: string) => {
+    const scenario = createStreamTurnScenario([{ role: 'user', content }])
+    return {
+      provider: () => ({}) as any,
+      model: 'test-model',
+      systemPrompt,
+      stableCutoff: systemPrompt.length,
+      history: scenario.history,
+      toolContext: {
+        abortSignal: scenario.abortController.signal,
+        codingSession: {
+          getWorkspaceRevisionHints: () => ({}),
+          getWorkspaceExternallyTouchedPaths: () => [],
+        },
+        sessionId: 'stream-prefix-cache-split',
+      } as any,
+      executor: scenario.executor,
+      events: scenario.events,
+      abortSignal: scenario.abortController.signal,
+      turn: 1,
+      onProviderTurnSnapshot: (snapshot: unknown) => snapshots.push(snapshot),
+    }
+  }
+
+  await streamTurn.executeStreamTurn(createArgs(stableSystemA, 'first turn'))
+  await streamTurn.executeStreamTurn(createArgs(stableSystemB, 'second turn'))
+
+  const prefixDiagnostic = snapshots
+    .at(-1)
+    ?.diagnostics.find((diagnostic: { code: string }) => diagnostic.code === 'cache-prefix-shape')
+
+  assert.equal(prefixDiagnostic?.details?.prefixChanged, true)
+  assert.deepEqual(prefixDiagnostic?.details?.prefixChangeReasons, ['system'])
+})
+
+test('StreamTurn marks context overflow after visible output as replay-unsafe', async () => {
+  const overflow = Object.assign(
+    new Error('This model maximum context length is 128000 tokens'),
+    {
+      code: 'context_length_exceeded',
+    }
+  )
+  const { streamTurn } = createStreamTurnHarness([
+    createVisibleOutputThenContextOverflowStream(overflow),
+  ])
+  const scenario = createStreamTurnScenario()
+
+  await assert.rejects(
+    streamTurn.executeStreamTurn({
+      provider: () => ({}) as any,
+      model: 'test-model',
+      systemPrompt: 'You are concise.',
+      history: scenario.history,
+      toolContext: {
+        abortSignal: scenario.abortController.signal,
+        codingSession: {
+          getWorkspaceRevisionHints: () => ({}),
+          getWorkspaceExternallyTouchedPaths: () => [],
+        },
+        sessionId: 'unsafe-overflow-test',
+      } as any,
+      executor: scenario.executor,
+      events: scenario.events,
+      abortSignal: scenario.abortController.signal,
+      turn: 1,
+    }),
+    (error) =>
+      error instanceof AppError &&
+      error.code === 'context_length_exceeded' &&
+      isContextOverflowReplayUnsafe(error)
+  )
+
+  assert.deepEqual(scenario.textDeltas, ['partial visible'])
+})
+
+test('StreamTurn recovers an interrupted partial tool call without executing it', async () => {
+  const { requests, streamTurn } = createStreamTurnHarness([
+    createInterruptedPartialToolCallStream(),
+    createTextStream('recovered'),
+  ])
+  const scenario = createStreamTurnScenario()
+
+  const result = await streamTurn.executeStreamTurn({
+    provider: () => ({}) as any,
+    model: 'test-model',
+    systemPrompt: 'You can call tools.',
+    history: scenario.history,
+    toolContext: {
+      abortSignal: scenario.abortController.signal,
+      codingSession: {
+        getWorkspaceRevisionHints: () => ({}),
+        getWorkspaceExternallyTouchedPaths: () => [],
+      },
+      sessionId: 'partial-tool-recovery-test',
+    } as any,
+    executor: scenario.executor,
+    events: scenario.events,
+    abortSignal: scenario.abortController.signal,
+    turn: 1,
+  })
+
+  assert.equal(result.hasToolUse, false)
+  assert.deepEqual(scenario.textDeltas, ['recovered'])
+  assert.deepEqual(scenario.enqueuedToolCalls, [])
+  assert.deepEqual(scenario.toolStarts, [])
+  assert.equal(requests.length, 2)
+  assert.equal(scenario.history[1]?.role, 'system')
+  assert.match(String(scenario.history[1]?.content), /fresh complete tool call/)
+  assert.match(String(requests[1]?.messages.at(-1)?.content), /fresh complete tool call/)
+  assert.deepEqual(scenario.history.at(-1), {
+    role: 'assistant',
+    content: [{ type: 'text', text: 'recovered' }],
+  })
+})
+
 test('TurnRunner rejects empty assistant streams instead of completing silently', async () => {
   const inspector = createInspector()
+  let capturedError: unknown
 
   await assert.rejects(
     () =>
@@ -365,7 +697,23 @@ test('TurnRunner rejects empty assistant streams instead of completing silently'
           events: {},
         }
       ),
-    (error) => error instanceof AppError && error.code === 'MODEL_EMPTY_RESPONSE'
+    (error) => {
+      capturedError = error
+      return (
+        error instanceof AppError &&
+        error.code === 'MODEL_EMPTY_RESPONSE' &&
+        error.context?.source === 'stream-empty-before-first-chunk'
+      )
+    }
+  )
+
+  assert.equal(
+    inspector.shouldRetryConnectionError(capturedError, 1, {
+      abortSignal: new AbortController().signal,
+      hasVisibleOutput: () => false,
+      hasToolUse: () => false,
+    }),
+    true
   )
 })
 
@@ -400,6 +748,37 @@ test('TurnRunner emits reconnecting while the model stream is idle before the ne
   )
   assert.deepEqual(textDeltas, ['stream recovered'])
   assert.deepEqual(content, [{ type: 'text', text: 'stream recovered' }])
+})
+
+test('TurnRunner fails a provider stream that stays stalled past the idle timeout', async () => {
+  const inspector = createInspector()
+
+  const result = await Promise.race([
+    inspector.consumeAssistantStream(
+      createStalledStream(),
+      {
+        turn: 1,
+        hasToolUse: false,
+        accumulatedText: '',
+        hasVisibleOutput: false,
+      },
+      {
+        abortSignal: new AbortController().signal,
+        model: 'test-model',
+        idleStallTimeoutMs: 10,
+        executor: {},
+        events: {},
+      }
+    ).then(
+      () => null,
+      (error) => error
+    ),
+    TimerScope.sleep(60).then(() => new Error('stream stall guard did not fire')),
+  ])
+
+  assert.ok(result instanceof AppError)
+  assert.equal(result.code, 'MODEL_STREAM_STALLED')
+  assert.equal(result.context?.source, 'stream-idle-stall')
 })
 
 test('TurnRunner maps DeepSeek raw reasoning_content into reasoning deltas', async () => {
@@ -690,6 +1069,7 @@ test('TurnRunner rejects low-pressure stop empty streams instead of completing t
     id: 'fingerprint-1',
     missingHistoryToolNames: ['ws_read'],
   }
+  let capturedError: unknown
 
   await assert.rejects(
     () =>
@@ -715,13 +1095,26 @@ test('TurnRunner rejects low-pressure stop empty streams instead of completing t
           },
         }
       ),
-    (error) =>
-      error instanceof AppError &&
-      error.code === 'MODEL_EMPTY_RESPONSE' &&
-      error.context?.source === 'stream-empty-response' &&
-      error.context?.inputTokens === 52_581 &&
-      error.context?.outputTokens === 2 &&
-      error.context?.requestFingerprint === requestFingerprint
+    (error) => {
+      capturedError = error
+      return (
+        error instanceof AppError &&
+        error.code === 'MODEL_EMPTY_RESPONSE' &&
+        error.context?.source === 'stream-empty-response' &&
+        error.context?.inputTokens === 52_581 &&
+        error.context?.outputTokens === 2 &&
+        error.context?.requestFingerprint === requestFingerprint
+      )
+    }
+  )
+
+  assert.equal(
+    inspector.shouldRetryConnectionError(capturedError, 1, {
+      abortSignal: new AbortController().signal,
+      hasVisibleOutput: () => false,
+      hasToolUse: () => false,
+    }),
+    false
   )
 })
 
@@ -1298,6 +1691,29 @@ test('TurnRunner uses exponential backoff with jitter for connection retries (ca
     }),
     false
   )
+})
+
+test('TurnRunner honors provider retry-after headers for retry delay', () => {
+  const inspector = createInspector()
+  const retryAfterMsError = Object.assign(new Error('Service unavailable'), {
+    name: 'AI_APICallError',
+    statusCode: 503,
+    responseHeaders: {
+      'retry-after-ms': '1250',
+    },
+  })
+  const retryAfterSecondsError = Object.assign(new Error('Service unavailable'), {
+    name: 'AI_APICallError',
+    statusCode: 503,
+    data: {
+      responseHeaders: {
+        'retry-after': '2',
+      },
+    },
+  })
+
+  assert.equal(inspector.getRetryDelayMs(1, retryAfterMsError), 1_250)
+  assert.equal(inspector.getRetryDelayMs(1, retryAfterSecondsError), 2_000)
 })
 
 test('TurnRunner retries pure connection failures without API status', () => {

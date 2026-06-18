@@ -70,6 +70,8 @@ const BrowserPromptFeatureId = 'browser' satisfies ChatPromptFeatureId
 interface AgentRunnerConfig extends AgentConfig {
   /** Coordinator 预解析出的单次执行 surface，进入 loop 前会被消费并移出通用 AgentConfig。 */
   surfaceProfile?: AgentSurfaceProfile
+  /** 读取当前 renderer session 拥有的内核后台 job 输出。 */
+  readBackgroundJobOutput?: ToolContext['readBackgroundJobOutput']
 }
 
 interface StreamSoloWorkerOptions {
@@ -237,7 +239,7 @@ class AgentRunner {
       })
       const surfaceProfile =
         resolvedSurfaceProfile ?? this.resolveAgentSurfaceProfile(runtimeConfig)
-      const loopConfig: AgentConfig = {
+      const loopConfig: AgentRunnerConfig = {
         ...runtimeConfig,
         sessionId,
         agentSurfaceId: surfaceProfile.id,
@@ -377,6 +379,7 @@ class AgentRunner {
               events,
               config: dispatchConfig,
             }),
+          readBackgroundJobOutput: loopConfig.readBackgroundJobOutput,
         })
         // 把工具上下文注入追踪器，让提醒调度器可以按工具注册表派生当前可见工具名，
         // 而不是回退到静态 ToolCategoryToolNames（详见 docs/modules/agent-reminders.md）。

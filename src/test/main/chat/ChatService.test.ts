@@ -10,10 +10,15 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import {
+  InMemoryKernelSessionInputStore,
+  KernelBackgroundJobManager,
+} from '@velaros/agent-runtime'
 import { DefaultChatConfig } from '@velaros/core/constants/chat'
 import { DefaultSystemConfig } from '@velaros/core/constants/config'
 import type { ChatSessionWorkspacePayloadSnapshot } from '@velaros/core/types'
 
+import { ChatKernelSessionBridge } from '../../../main/chat/KernelSessionBridge'
 import { ChatService } from '../../../main/chat/Service'
 
 type Deferred<T = void> = {
@@ -62,6 +67,7 @@ function createWorkspacePayloadSnapshot(
 }
 
 function createChatService(overrides: {
+  executionService?: unknown
   executionCoordinator?: unknown
   workspacePayloadStore?: unknown
   sessionStateStore?: unknown
@@ -69,7 +75,7 @@ function createChatService(overrides: {
   serviceOptions?: unknown
 }): ChatService {
   return new ChatService(
-    {} as any,
+    (overrides.executionService ?? {}) as any,
     (overrides.executionCoordinator ?? {}) as any,
     {
       saveSessionPayloads: async () => undefined,
@@ -93,6 +99,22 @@ function createChatService(overrides: {
   )
 }
 
+function createKernelSessionBridge(overrides: {
+  inputStore?: InMemoryKernelSessionInputStore
+  executionService?: unknown
+  executionCoordinator?: unknown
+}): ChatKernelSessionBridge {
+  return new ChatKernelSessionBridge({
+    inputStore: overrides.inputStore,
+    executionService: (overrides.executionService ?? {
+      abortSourceSession: () => false,
+    }) as any,
+    executionCoordinator: (overrides.executionCoordinator ?? {
+      run: async () => undefined,
+    }) as any,
+  })
+}
+
 test('handleSend starts chat execution without waiting for model stream completion', async () => {
   const coordinatorStarted = createDeferred()
   const releaseCoordinator = createDeferred()
@@ -113,6 +135,290 @@ test('handleSend starts chat execution without waiting for model stream completi
   await sendPromise
 
   assert.equal(sendStateBeforeCoordinatorRelease, 'resolved')
+})
+
+test('handleSend admits the latest user message into the kernel input store', async () => {
+  const kernelInputStore = new InMemoryKernelSessionInputStore()
+  const executionCoordinator = {
+    run: async () => undefined,
+  }
+  const service = createChatService({
+    executionCoordinator,
+    serviceOptions: {
+      kernelSessionBridge: createKernelSessionBridge({
+        inputStore: kernelInputStore,
+        executionCoordinator,
+      }),
+    },
+  })
+
+  await service.handleSend({} as any, {
+    sessionId: 'session-kernel-input',
+    messages: [
+      { role: 'assistant', textBlocks: ['old'], toolCalls: [] },
+      {
+        messageId: 'message-1',
+        role: 'user',
+        textBlocks: ['hello', 'world'],
+        toolCalls: [],
+      },
+    ],
+  } as any)
+
+  const admitted = kernelInputStore.list('session-kernel-input')
+
+  assert.equal(admitted.length, 1)
+  assert.equal(admitted[0]?.id, 'message-1')
+  assert.equal(admitted[0]?.content, 'hello\nworld')
+  assert.equal(admitted[0]?.delivery, 'queue')
+})
+
+test('handleSend injects notes from the shared background job manager', async () => {
+  const backgroundJobManager = new KernelBackgroundJobManager()
+  const job = backgroundJobManager.start({
+    sessionId: 'session-service-background',
+    kind: 'sub-agent',
+    label: 'Background scan',
+  })
+  backgroundJobManager.complete(job.id, { result: 'scan done' })
+  const executionStarted = createDeferred()
+  const followUps: unknown[] = []
+  const service = createChatService({
+    executionCoordinator: {
+      run: async (_window: unknown, _payload: unknown, options: any) => {
+        followUps.push(...(options?.internalFollowUps ?? []))
+        executionStarted.resolve()
+      },
+    },
+    serviceOptions: {
+      backgroundJobManager,
+    },
+  })
+
+  await service.handleSend({} as any, {
+    sessionId: 'session-service-background',
+    messages: [
+      {
+        messageId: 'message-background',
+        role: 'user',
+        textBlocks: ['continue'],
+        toolCalls: [],
+      },
+    ],
+  } as any)
+  await executionStarted.promise
+
+  assert.equal(followUps.length, 1)
+  assert.match(JSON.stringify(followUps[0]), /Background scan/)
+  assert.match(JSON.stringify(followUps[0]), /scan done/)
+  assert.equal(backgroundJobManager.drainCompletedNote('session-service-background'), null)
+})
+
+test('handleSend drains sends for the same session through the kernel lane', async () => {
+  const firstStarted = createDeferred()
+  const firstRelease = createDeferred()
+  const secondStarted = createDeferred()
+  const starts: string[] = []
+  const service = createChatService({
+    executionCoordinator: {
+      run: async (_window: unknown, payload: { sessionId: string; messages: Array<{ messageId?: string }> }) => {
+        starts.push(payload.messages[0]?.messageId ?? 'unknown')
+        if (starts.length === 1) {
+          firstStarted.resolve()
+          await firstRelease.promise
+          return
+        }
+        secondStarted.resolve()
+      },
+    },
+  })
+
+  await service.handleSend({} as any, {
+    sessionId: 'session-lane',
+    messages: [{ messageId: 'message-1', role: 'user', textBlocks: ['first'], toolCalls: [] }],
+  } as any)
+  await service.handleSend({} as any, {
+    sessionId: 'session-lane',
+    messages: [{ messageId: 'message-2', role: 'user', textBlocks: ['second'], toolCalls: [] }],
+  } as any)
+  await firstStarted.promise
+
+  assert.deepEqual(starts, ['message-1'])
+
+  firstRelease.resolve()
+  await secondStarted.promise
+
+  assert.deepEqual(starts, ['message-1', 'message-2'])
+})
+
+test('handleAbort clears queued kernel lane sends for the session', async () => {
+  const firstStarted = createDeferred()
+  const firstRelease = createDeferred()
+  const secondStarted = createDeferred()
+  const aborts: string[] = []
+  const starts: string[] = []
+  const service = createChatService({
+    executionService: {
+      abortSourceSession: (sessionId: string) => {
+        aborts.push(sessionId)
+        return true
+      },
+    },
+    executionCoordinator: {
+      run: async (_window: unknown, payload: { messages: Array<{ messageId?: string }> }) => {
+        starts.push(payload.messages[0]?.messageId ?? 'unknown')
+        if (starts.length === 1) {
+          firstStarted.resolve()
+          await firstRelease.promise
+          return
+        }
+        secondStarted.resolve()
+      },
+    },
+  })
+
+  await service.handleSend({} as any, {
+    sessionId: 'session-abort-lane',
+    messages: [{ messageId: 'message-1', role: 'user', textBlocks: ['first'], toolCalls: [] }],
+  } as any)
+  await service.handleSend({} as any, {
+    sessionId: 'session-abort-lane',
+    messages: [{ messageId: 'message-2', role: 'user', textBlocks: ['second'], toolCalls: [] }],
+  } as any)
+  await firstStarted.promise
+
+  service.handleAbort(null, { sessionId: 'session-abort-lane' })
+  firstRelease.resolve()
+
+  const secondState = await observeFlushState(secondStarted.promise)
+
+  assert.deepEqual(aborts, ['session-abort-lane'])
+  assert.deepEqual(starts, ['message-1'])
+  assert.equal(secondState, 'pending')
+})
+
+test('handleSend removes queued kernel payload when admission fails', async () => {
+  const kernelInputStore = new InMemoryKernelSessionInputStore()
+  const secondStarted = createDeferred()
+  const starts: string[] = []
+  const executionCoordinator = {
+    run: async (_window: unknown, payload: { messages: Array<{ messageId?: string }> }) => {
+      starts.push(payload.messages[0]?.messageId ?? 'unknown')
+      if (starts.length === 2) {
+        secondStarted.resolve()
+      }
+    },
+  }
+  const service = createChatService({
+    executionCoordinator,
+    serviceOptions: {
+      kernelSessionBridge: createKernelSessionBridge({
+        inputStore: kernelInputStore,
+        executionCoordinator,
+      }),
+    },
+  })
+
+  await service.handleSend({} as any, {
+    sessionId: 'session-admission-failure',
+    messages: [{ messageId: 'message-1', role: 'user', textBlocks: ['first'], toolCalls: [] }],
+  } as any)
+  await waitEventLoopTurns(3)
+
+  await assert.rejects(
+    service.handleSend({} as any, {
+      sessionId: 'session-admission-failure',
+      messages: [
+        { messageId: 'message-1', role: 'user', textBlocks: ['duplicate'], toolCalls: [] },
+      ],
+    } as any),
+    /already admitted/
+  )
+
+  await service.handleSend({} as any, {
+    sessionId: 'session-admission-failure',
+    messages: [{ messageId: 'message-2', role: 'user', textBlocks: ['second'], toolCalls: [] }],
+  } as any)
+  await secondStarted.promise
+  await waitEventLoopTurns(3)
+
+  assert.deepEqual(starts, ['message-1', 'message-2'])
+})
+
+test('pending interaction handlers route through the kernel session bridge', async () => {
+  const calls: string[] = []
+  const service = createChatService({
+    serviceOptions: {
+      kernelSessionBridge: {
+        answer: async (payload: { sessionId: string; answer: string }) => {
+          calls.push(`answer:${payload.sessionId}:${payload.answer}`)
+        },
+        approve: async (payload: { sessionId: string; approved: boolean }) => {
+          calls.push(`approve:${payload.sessionId}:${payload.approved}`)
+        },
+        runtimeStatus: async (sessionId: string) => {
+          calls.push(`status:${sessionId}`)
+          return {
+            hasPendingConfirmation: true,
+            hasPendingInput: false,
+            running: false,
+            pendingPrompt: true,
+            cancelRequested: false,
+            cancellable: true,
+            queuedInputs: 0,
+            backgroundJobs: 0,
+          }
+        },
+      },
+    },
+  })
+
+  await service.handleProvideInput({ sessionId: 'session-kernel-pending', answer: 'answer' })
+  await service.handleResolveConfirmation({
+    sessionId: 'session-kernel-pending',
+    approved: true,
+  })
+  const status = await service.handleHasPendingInteraction({
+    sessionId: 'session-kernel-pending',
+    kind: 'confirmation',
+  })
+
+  assert.deepEqual(calls, [
+    'answer:session-kernel-pending:answer',
+    'approve:session-kernel-pending:true',
+    'status:session-kernel-pending',
+  ])
+  assert.deepEqual(status, { available: true })
+})
+
+test('handleProvideGuidance admits guidance through the kernel bridge', async () => {
+  const calls: string[] = []
+  const service = createChatService({
+    executionCoordinator: {
+      toModelMessages: () => [{ role: 'user', content: 'extra guidance' }],
+    },
+    serviceOptions: {
+      kernelSessionBridge: {
+        provideGuidance: async (
+          payload: { sessionId: string },
+          message: { role: string; content: string }
+        ) => {
+          calls.push(`guidance:${payload.sessionId}:${message.content}`)
+        },
+      },
+    },
+  })
+
+  await service.handleProvideGuidance({
+    sessionId: 'session-guidance',
+    message: {
+      role: 'user',
+      textBlocks: ['extra guidance'],
+      toolCalls: [],
+    },
+  } as any)
+
+  assert.deepEqual(calls, ['guidance:session-guidance:extra guidance'])
 })
 
 test('flushPendingWrites waits for an in-flight workspace payload save', async () => {

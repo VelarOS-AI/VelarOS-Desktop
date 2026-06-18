@@ -3,7 +3,7 @@ import type { ScopedLog } from '@velaros/core/logger'
 import type { ContextDegradeAction } from './ContextDegradeLadder'
 import type { RecoveryRunPlan } from './control-plane'
 import { recoveryRunPlanner } from './control-plane'
-import { isContextOverflowError } from './retry'
+import { isContextOverflowError, isContextOverflowReplayUnsafe } from './retry'
 import type { StreamTurnResult } from './StreamTurn'
 
 interface ExecuteSoloStreamTurnWithContextRecoveryInput<TExecutor> {
@@ -35,7 +35,11 @@ async function executeSoloStreamTurnWithContextRecovery<TExecutor>(
         executor,
       }
     } catch (error) {
-      if (input.abortSignal.aborted || !isContextOverflowError(error)) {
+      if (
+        input.abortSignal.aborted ||
+        !isContextOverflowError(error) ||
+        isContextOverflowReplayUnsafe(error)
+      ) {
         throw error
       }
 

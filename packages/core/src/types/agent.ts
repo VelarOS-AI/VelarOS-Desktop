@@ -305,6 +305,19 @@ export type StreamWorkerThreadChatEvent =
       categoryId?: ToolCategoryId
     }
   | {
+      type: 'tool-progress'
+      toolCallId: string
+      chunk: string
+      timestamp?: number
+    }
+  | {
+      type: 'tool-metadata'
+      toolCallId: string
+      title?: string
+      metadata?: Record<string, unknown>
+      timestamp?: number
+    }
+  | {
       type: 'tool-done'
       toolCallId: string
       result: unknown
@@ -499,6 +512,19 @@ export type AgentEvent =
       args: Record<string, unknown>
       /** 工具所属类别，后端注入 */
       categoryId?: ToolCategoryId
+    }
+  | {
+      type: 'tool-progress'
+      toolCallId: string
+      chunk: string
+      timestamp?: number
+    }
+  | {
+      type: 'tool-metadata'
+      toolCallId: string
+      title?: string
+      metadata?: Record<string, unknown>
+      timestamp?: number
     }
   | {
       type: 'tool-done'

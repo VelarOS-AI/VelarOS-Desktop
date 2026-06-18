@@ -11,6 +11,13 @@ import type {
 import { ChatRuntimeEvents } from '@velaros/core/types'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 
+import type {
+  KernelContextEpoch,
+  ProviderTurnEventReducer,
+  ProviderTurnSnapshot,
+  ProviderTurnUsage,
+} from '../../kernel'
+import { recordKernelContextEpochDiagnostic } from '../../kernel'
 import { ToolExecutionPolicy, type ToolExecutionPolicyRegistry } from '../../tools'
 import type { AssistantContentPart } from '../history'
 
@@ -19,9 +26,11 @@ import {
   buildEmptyAssistantStreamError,
   shouldRecoverEmptyStreamAsContextPressure,
 } from './EmptyStreamRecovery'
+import { createProviderTurnToolCallIdAllocator } from './tool-call-id'
 import type { StreamDiagnostics } from './types'
 
 const StreamIdleReconnectNoticeDelayMs = 15_000
+const StreamIdleStallTimeoutMs = 120_000
 
 interface StreamConsumerTurnState {
   turn: number
@@ -34,6 +43,10 @@ interface StreamConsumerTurnState {
 
 interface StreamConsumerToolExecutor {
   configureContextAttentionGuard?(input: { providerMessages: readonly ModelMessage[] }): void
+  configureProviderTurnReducer?(
+    input: ProviderTurnEventReducer,
+    onSnapshot?: LooseOptional<(snapshot: ProviderTurnSnapshot) => void>
+  ): void
   enqueue(
     toolCallId: string,
     toolName: string,
@@ -49,26 +62,41 @@ interface StreamConsumerEvents {
   emitToolStart(payload: StreamToolCallPayload): void
 }
 
+interface InterruptedStreamPartial {
+  assistantContent: AssistantContentPart[]
+  hasPendingToolCalls: boolean
+}
+
 interface ConsumeAssistantStreamArgs {
   abortSignal: AbortSignal
   executor: StreamConsumerToolExecutor
   events: StreamConsumerEvents
   idleReconnectDelayMs?: number
+  idleStallTimeoutMs?: number
   model: string
   contextPressure?: {
     percent: number
     usableContextWindow: number
   }
   requestFingerprint?: unknown
+  contextEpoch?: KernelContextEpoch
+  providerTurnReducer?: ProviderTurnEventReducer
   toolContext?: {
     locale?: AppLocale
   }
+  onInterruptedPartial?: (partial: InterruptedStreamPartial) => void
 }
 
 interface PendingStreamToolCall {
   toolCallId: string
   toolName: string
   input: Record<string, unknown>
+}
+
+interface PendingStreamToolInput {
+  id: string
+  toolName: string
+  inputText: string
 }
 
 interface StreamIdleReconnectNotifier {
@@ -113,13 +141,25 @@ class StreamConsumer {
     let pendingRawTextFallback = ''
     let hasTextOutput = false
     const pendingToolCalls: PendingStreamToolCall[] = []
+    const pendingToolInputDrafts = new Map<string, PendingStreamToolInput>()
+    const allocateToolCallId = createProviderTurnToolCallIdAllocator()
+    args.providerTurnReducer?.apply({ type: 'turn-started' })
+    if (args.providerTurnReducer && args.contextEpoch) {
+      recordKernelContextEpochDiagnostic(args.providerTurnReducer, args.contextEpoch)
+    }
     const flushPendingRawTextFallback = (): void => {
       if (hasTextOutput || !pendingRawTextFallback) return
 
       hasTextOutput = true
-      this.appendTextDelta(pendingRawTextFallback, turnState, args.events, (text) => {
-        currentText += text
-      })
+      this.appendTextDelta(
+        pendingRawTextFallback,
+        turnState,
+        args.events,
+        (text) => {
+          currentText += text
+        },
+        args.providerTurnReducer
+      )
       pendingRawTextFallback = ''
     }
     const flushCurrentText = (): void => {
@@ -164,10 +204,31 @@ class StreamConsumer {
 
       pendingToolCalls.length = 0
     }
+    let didCaptureInterruptedPartial = false
+    const captureInterruptedPartial = (): void => {
+      if (didCaptureInterruptedPartial) return
+      didCaptureInterruptedPartial = true
 
+      flushPendingRawTextFallback()
+      flushCurrentText()
+      const hasPendingToolCalls =
+        !pendingToolCalls.isEmpty || pendingToolInputDrafts.size > 0
+      if (assistantContent.isEmpty && !hasPendingToolCalls) return
+
+      args.onInterruptedPartial?.({
+        assistantContent: assistantContent.map((part) => ({ ...part })),
+        hasPendingToolCalls,
+      })
+    }
+
+    const streamIterator = fullStream[Symbol.asyncIterator]()
     try {
       // TODO[主链路-44]: 消费 AI SDK fullStream；文本/reasoning 直接变成 UI 增量，tool-call 会进入 ToolExecutor。
-      for await (const chunk of fullStream) {
+      while (true) {
+        const next = await this.readNextStreamPart(streamIterator, args, turnState)
+        if (next.done) break
+
+        const chunk = next.value
         idleReconnectNotifier.markChunkReceived()
         if (args.abortSignal.aborted) {
           break
@@ -179,15 +240,25 @@ class StreamConsumer {
         if (part.type === 'text-delta') {
           // TODO[主链路-45]: 普通文本增量走 ExecutionEventBus.emitTextDelta，最终由 Desktop stream bridge 发回 renderer。
           hasTextOutput = !!part.text || hasTextOutput
-          this.appendTextDelta(part.text, turnState, args.events, (text) => {
-            currentText += text
-          })
+          this.appendTextDelta(
+            part.text,
+            turnState,
+            args.events,
+            (text) => {
+              currentText += text
+            },
+            args.providerTurnReducer
+          )
           continue
         }
 
         if (part.type === 'reasoning-delta') {
           turnState.hasVisibleOutput = true
           assistantContent.push({ type: 'reasoning', text: part.text })
+          args.providerTurnReducer?.apply({
+            type: 'assistant-reasoning-delta',
+            text: part.text,
+          })
           args.events.emitReasoningDelta({
             id: part.id,
             text: part.text,
@@ -203,6 +274,10 @@ class StreamConsumer {
             diagnostics.rawReasoningChars += reasoningText.length
             turnState.hasVisibleOutput = true
             assistantContent.push({ type: 'reasoning', text: reasoningText })
+            args.providerTurnReducer?.apply({
+              type: 'assistant-reasoning-delta',
+              text: reasoningText,
+            })
             args.events.emitReasoningDelta({
               id: 'deepseek-reasoning',
               text: reasoningText,
@@ -217,11 +292,36 @@ class StreamConsumer {
         }
 
         if (part.type === 'error') {
+          captureInterruptedPartial()
           throw AppError.from(part.error)
         }
 
         if (part.type === 'abort') {
           throw new AppError('EXECUTION_ABORTED', part.reason ?? '运行被终止')
+        }
+
+        if (part.type === 'tool-input-start') {
+          turnState.hasVisibleOutput = true
+          pendingToolInputDrafts.set(part.id, {
+            id: part.id,
+            toolName: this.executionPolicy.resolveCanonicalToolName(part.toolName),
+            inputText: '',
+          })
+          continue
+        }
+
+        if (part.type === 'tool-input-delta') {
+          turnState.hasVisibleOutput = true
+          const draft = pendingToolInputDrafts.get(part.id)
+          if (draft) {
+            draft.inputText += part.delta
+          }
+          continue
+        }
+
+        if (part.type === 'tool-input-end') {
+          turnState.hasVisibleOutput = true
+          continue
         }
 
         if (part.type !== 'tool-call') {
@@ -231,17 +331,48 @@ class StreamConsumer {
         flushPendingRawTextFallback()
 
         const input = (part.input ?? {}) as Record<string, unknown>
+        const toolName = this.executionPolicy.resolveCanonicalToolName(part.toolName)
         turnState.hasVisibleOutput = true
         diagnostics.toolCallCount += 1
+        const toolCallId = allocateToolCallId(part.toolCallId)
+        pendingToolInputDrafts.delete(part.toolCallId)
         pendingToolCalls.push({
-          toolCallId: part.toolCallId,
-          toolName: part.toolName,
+          toolCallId,
+          toolName,
           input,
+        })
+        args.providerTurnReducer?.apply({
+          type: 'tool-started',
+          toolCallId,
+          toolName,
+          args: input,
         })
         turnState.hasToolUse = true
       }
+    } catch (error) {
+      captureInterruptedPartial()
+      throw error
     } finally {
       idleReconnectNotifier.dispose()
+    }
+
+    if (pendingToolInputDrafts.size > 0) {
+      captureInterruptedPartial()
+      throw new AppError(
+        'MODEL_STREAM_INTERRUPTED',
+        '模型流在工具参数生成完成后、工具调用可执行前结束，已中止本轮请求。',
+        undefined,
+        {
+          source: 'stream-tool-input',
+          turn: turnState.turn,
+          model: args.model,
+          pendingToolInputs: [...pendingToolInputDrafts.values()].map((draft) => ({
+            id: draft.id,
+            toolName: draft.toolName,
+            inputChars: draft.inputText.length,
+          })),
+        }
+      )
     }
 
     flushPendingRawTextFallback()
@@ -300,6 +431,82 @@ class StreamConsumer {
     return assistantContent
   }
 
+  private async readNextStreamPart(
+    iterator: AsyncIterator<TextStreamPart<ToolSet>>,
+    args: ConsumeAssistantStreamArgs,
+    turnState: StreamConsumerTurnState
+  ): Promise<IteratorResult<TextStreamPart<ToolSet>>> {
+    if (args.abortSignal.aborted) {
+      return { done: true, value: undefined }
+    }
+
+    const cleanup: Array<() => void> = []
+    let didTimeout = false
+    let didAbort = false
+    const timeoutMs = args.idleStallTimeoutMs ?? StreamIdleStallTimeoutMs
+    const racers: Array<Promise<IteratorResult<TextStreamPart<ToolSet>>>> = [iterator.next()]
+    const timers = new TimerScope({ name: 'StreamConsumer.idleStall' })
+    cleanup.push(() => timers.dispose())
+
+    if (Number.isFinite(timeoutMs) && timeoutMs > 0) {
+      racers.push(new Promise<IteratorResult<TextStreamPart<ToolSet>>>((_resolve, reject) => {
+        timers.after(timeoutMs, () => {
+          didTimeout = true
+          reject(new AppError(
+            'MODEL_STREAM_STALLED',
+            `模型流已超过 ${timeoutMs}ms 没有返回新数据，已中止本轮请求。`,
+            undefined,
+            {
+              source: 'stream-idle-stall',
+              turn: turnState.turn,
+              model: args.model,
+              idleTimeoutMs: timeoutMs,
+              requestFingerprint: args.requestFingerprint,
+            }
+          ))
+        }, {
+          label: 'stream-idle-stall',
+          signal: args.abortSignal,
+          unref: true,
+        })
+      }))
+    }
+
+    racers.push(new Promise<IteratorResult<TextStreamPart<ToolSet>>>((resolve) => {
+      const onAbort = (): void => {
+        didAbort = true
+        resolve({ done: true, value: undefined })
+      }
+      args.abortSignal.addEventListener('abort', onAbort, { once: true })
+      cleanup.push(() => args.abortSignal.removeEventListener('abort', onAbort))
+    }))
+
+    try {
+      const result = await Promise.race(racers)
+      if (didAbort) {
+        void this.returnStreamIterator(iterator)
+      }
+      return result
+    } catch (error) {
+      if (didTimeout) {
+        void this.returnStreamIterator(iterator)
+      }
+      throw error
+    } finally {
+      for (const dispose of cleanup) dispose()
+    }
+  }
+
+  private async returnStreamIterator(iterator: AsyncIterator<TextStreamPart<ToolSet>>): Promise<void> {
+    try {
+      await iterator.return?.()
+    } catch (error) {
+      this.log.warn('stream iterator cleanup failed', {
+        error: AppError.getMessage(error),
+      })
+    }
+  }
+
   private emitUsageTelemetry(
     diagnostics: StreamDiagnostics,
     turnState: StreamConsumerTurnState,
@@ -316,6 +523,20 @@ class StreamConsumer {
 
     // 把真实输入 token 暴露给上层 turn helper，用于 MMU 用量校准反馈。
     turnState.inputTokens = diagnostics.inputTokens
+    const usage: ProviderTurnUsage = {}
+    if (isPresent(diagnostics.inputTokens)) {
+      usage.inputTokens = diagnostics.inputTokens
+    }
+    if (isPresent(diagnostics.outputTokens)) {
+      usage.outputTokens = diagnostics.outputTokens
+    }
+    if (isPresent(diagnostics.totalTokens)) {
+      usage.totalTokens = diagnostics.totalTokens
+    }
+    args.providerTurnReducer?.apply({
+      type: 'usage',
+      ...usage,
+    })
 
     args.events.emitRuntime?.(
       ChatRuntimeEvents.usageTelemetry({
@@ -395,13 +616,15 @@ class StreamConsumer {
     text: string,
     turnState: StreamConsumerTurnState,
     events: Pick<StreamConsumerEvents, 'emitTextDelta'>,
-    appendCurrentText: (text: string) => void
+    appendCurrentText: (text: string) => void,
+    providerTurnReducer?: ProviderTurnEventReducer
   ): void {
     if (!text) return
 
     appendCurrentText(text)
     turnState.accumulatedText += text
     turnState.hasVisibleOutput = true
+    providerTurnReducer?.apply({ type: 'assistant-text-delta', text })
     events.emitTextDelta(text)
   }
 
@@ -413,6 +636,7 @@ class StreamConsumer {
 export { StreamConsumer }
 export type {
   ConsumeAssistantStreamArgs,
+  InterruptedStreamPartial,
   StreamConsumerEvents,
   StreamConsumerToolExecutor,
   StreamConsumerTurnState,

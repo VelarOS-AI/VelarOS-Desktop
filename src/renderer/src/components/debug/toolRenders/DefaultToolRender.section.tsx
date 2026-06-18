@@ -49,11 +49,13 @@ export const DefaultToolRender = memo(
     const { locale, t } = useI18n()
     const hasResult = !block.isRunning && isPresent(block.result)
     const hasError = !block.isRunning && isPresent(block.error)
+    const progressText = block.progress?.trim()
+    const metadata = block.metadata
     const tone = block.isRunning ? 'running' : hasError ? 'error' : 'success'
     const description = getToolDescription(block, locale, formatPathForDisplay)
     const detailSummary = getToolDetailSummary(block, formatPathForDisplay, locale)
     const statusLabel = getToolStatusLabel(block, locale)
-    const displayName = getToolDisplayName(block.toolName, locale)
+    const displayName = block.title?.trim() || getToolDisplayName(block.toolName, locale)
     const argsText = formatUnknownPayload(block.args)
     const formattedArgs = truncateForDisplay(
       argsText,
@@ -71,6 +73,12 @@ export const DefaultToolRender = memo(
       errorText,
       DEFAULT_TOOL_JSON_PREVIEW_MAX_CHARS,
       String(errorText.length)
+    )
+    const metadataText = formatUnknownPayload(metadata)
+    const formattedMetadata = truncateForDisplay(
+      metadataText,
+      DEFAULT_TOOL_JSON_PREVIEW_MAX_CHARS,
+      String(metadataText.length)
     )
     const compactDescription = block.isRunning
       ? (detailSummary ?? description)
@@ -121,6 +129,24 @@ export const DefaultToolRender = memo(
                 {t('debug.toolArgs')}
               </Paragraph>
               <pre className={styles.code}>{formattedArgs}</pre>
+            </Stack>
+          )}
+
+          {!!progressText && (
+            <Stack className={styles.section} gap="xs">
+              <Paragraph spacing="none" className={styles.sectionLabel}>
+                {t('debug.toolProgress')}
+              </Paragraph>
+              <pre className={styles.code}>{progressText}</pre>
+            </Stack>
+          )}
+
+          {isPresent(metadata) && (
+            <Stack className={styles.section} gap="xs">
+              <Paragraph spacing="none" className={styles.sectionLabel}>
+                {t('debug.toolMetadata')}
+              </Paragraph>
+              <pre className={styles.code}>{formattedMetadata}</pre>
             </Stack>
           )}
 

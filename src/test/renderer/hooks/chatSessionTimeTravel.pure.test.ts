@@ -185,6 +185,15 @@ test('restoreSessionToCheckpoint preserves paging when head only has a loaded wi
   assert.deepEqual(beforeWindow.messagePaging, { loadedFromIndex: 50, totalCount: 50 })
 })
 
+test('restoreSessionToCheckpoint rejects checkpoints beyond the available head boundary', () => {
+  const session = headSession()
+
+  assert.throws(
+    () => restoreSessionToCheckpoint(session, checkpoint('stale', 8, 800)),
+    /checkpoint boundary is no longer available/
+  )
+})
+
 test('restoreSessionToHead 恢复完整头部并清空快照', () => {
   const session = headSession()
   const traveled = restoreSessionToCheckpoint(session, checkpoint('cp2', 2, 250))

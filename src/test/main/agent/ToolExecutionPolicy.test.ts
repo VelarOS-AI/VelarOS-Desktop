@@ -41,6 +41,10 @@ function createContext(
     ) => Nullable<string>
     toolSurfaceProfile?: ToolSurfaceProfileId
     visibleToolSurfaceProfiles?: Record<string, ToolSurfaceProfileId | 'base'>
+    setCurrentVisibleToolNames?: (toolNames: string[]) => void
+    setCurrentVisibleToolSurfaceProfiles?: (
+      profiles: Record<string, ToolSurfaceProfileId | 'base'>
+    ) => void
     orchestratorMode?: 'off' | 'on'
     hasWorkspaceRoot?: boolean
   } = {}
@@ -53,6 +57,9 @@ function createContext(
     hasWorkspaceRoot: () => options.hasWorkspaceRoot ?? true,
     isBrowserModeActive: () => false,
     isToolSystemEnabled: () => options.enabled ?? true,
+    setCurrentVisibleToolNames: options.setCurrentVisibleToolNames ?? (() => undefined),
+    setCurrentVisibleToolSurfaceProfiles:
+      options.setCurrentVisibleToolSurfaceProfiles ?? (() => undefined),
     getCurrentVisibleToolSurfaceProfile: (toolName: string) =>
       options.visibleToolSurfaceProfiles?.[toolName] ?? null,
     codingSession: {
@@ -123,6 +130,37 @@ function createTool(
   }
 }
 
+test('ToolRegistry keeps history-only schema placeholders out of executable tool tracking', () => {
+  const registry = new ToolRegistry()
+  const visibleToolNameSnapshots: string[][] = []
+  const visibleSurfaceSnapshots: Array<Record<string, ToolSurfaceProfileId | 'base'>> = []
+  registry.register('sample_tool', createTool(async () => 'ok'), 'general')
+
+  const tools = registry.toAiTools(
+    createContext({
+      setCurrentVisibleToolNames: (toolNames) => {
+        visibleToolNameSnapshots.push([...toolNames])
+      },
+      setCurrentVisibleToolSurfaceProfiles: (profiles) => {
+        visibleSurfaceSnapshots.push({ ...profiles })
+      },
+    }),
+    ['sample_tool', 'retired_tool'],
+    {
+      historyToolNames: ['retired_tool'],
+      toolSchemaChars: {
+        sample_tool: 1,
+        retired_tool: 1,
+      },
+    }
+  )
+
+  assert.deepEqual(Object.keys(tools), ['sample_tool', 'retired_tool'])
+  assert.deepEqual(visibleToolNameSnapshots.at(-1), ['sample_tool'])
+  assert.equal('sample_tool' in (visibleSurfaceSnapshots.at(-1) ?? {}), true)
+  assert.equal('retired_tool' in (visibleSurfaceSnapshots.at(-1) ?? {}), false)
+})
+
 test('ToolExecutionPolicy prepares, executes, and records successful tools', async () => {
   const registry = new ToolRegistry()
   let receivedScope = ''
@@ -158,6 +196,59 @@ test('ToolExecutionPolicy prepares, executes, and records successful tools', asy
   assert.deepEqual(output, { path: 'src/a.ts' })
   assert.equal(receivedScope, 'Tool:sample_tool')
   assert.deepEqual(recorded, [['sample_tool', { path: 'src/a.ts' }]])
+})
+
+test('ToolExecutionPolicy repairs provider tool-name casing before execution', async () => {
+  const registry = new ToolRegistry()
+  const recorded: string[] = []
+  const executed: string[] = []
+  registry.register(
+    'sample_tool',
+    {
+      description: toolDescription({
+        categoryId: 'general',
+        description: '测试工具。',
+        suitable: ['测试工具名大小写修复。'],
+        forbidden: ['不要用于真实执行。'],
+        usage: ['传入 command。'],
+        examples: ['sample_tool({ "command": "pwd" })'],
+        notes: ['仅供单元测试。'],
+      }),
+      schema: z.object({ command: z.string() }),
+      permissions: [],
+      execute: async (input) => {
+        executed.push(input.command)
+        return { ok: true }
+      },
+    },
+    'general'
+  )
+  const policy = new ToolExecutionPolicy(registry)
+  const decision = policy.prepareExecution({
+    toolCallId: 'tool-case-repair',
+    toolName: 'Sample_Tool',
+    args: { command: 'pwd' },
+    baseContext: createContext({
+      recordToolResult: (toolName) => {
+        recorded.push(toolName)
+      },
+    }),
+    abortSignal: new AbortController().signal,
+  })
+
+  assert.equal(decision.allowed, true)
+  if (!decision.allowed) throw new Error('expected cased tool name to prepare')
+  assert.equal(decision.prepared.toolName, 'sample_tool')
+
+  const output = await policy.executePrepared(
+    decision.prepared,
+    { command: 'pwd' },
+    decision.prepared.toolName
+  )
+
+  assert.deepEqual(output, { ok: true })
+  assert.deepEqual(executed, ['pwd'])
+  assert.deepEqual(recorded, ['sample_tool'])
 })
 
 test('ToolExecutionPolicy tells models to use ws_run_command when bash is workspace-isolated', () => {
@@ -428,6 +519,39 @@ test('ToolExecutionPolicy skips session category approval when execution API is 
   assert.equal(executed, false)
   assert.equal((output as { skipped?: boolean }).skipped, true)
   assert.match(String((output as { message?: string }).message), /不支持会话级工具类别授权/)
+})
+
+test('ToolExecutionPolicy tags session category approval with a reusable risk scope', async () => {
+  const registry = new ToolRegistry()
+  registry.register('create_word_document', createTool(async () => ({ path: 'out/a.docx' })), 'office')
+  const policy = new ToolExecutionPolicy(registry)
+  ;(policy as any).sessionApprovalToolCategories.add('office')
+  const seenOptions: Array<{ riskScope?: string; rememberRiskScope?: boolean }> = []
+  const context = createContext({
+    hasWorkspaceRoot: false,
+    execution: {
+      awaitConfirmationDecision: async (_message: string, _signal: AbortSignal, options: any) => {
+        seenOptions.push(options)
+        return { approved: false, message: 'not now' }
+      },
+    } as any,
+  })
+
+  const decision = policy.prepareExecution({
+    toolCallId: 'tool-1',
+    toolName: 'create_word_document',
+    args: {},
+    baseContext: context,
+    abortSignal: new AbortController().signal,
+  })
+  assert.equal(decision.allowed, true)
+  if (!decision.allowed) throw new Error('expected office tool to prepare')
+
+  await policy.executePrepared(decision.prepared, {}, 'create_word_document')
+
+  assert.deepEqual(seenOptions, [
+    { riskScope: 'tool-category:office', rememberRiskScope: false },
+  ])
 })
 
 test('ToolExecutionPolicy denies missing or system-disabled tools before execution', () => {

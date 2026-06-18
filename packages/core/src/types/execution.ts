@@ -168,6 +168,8 @@ export type ExecutionEventKind =
   | 'turn-context-captured'
   | 'assistant-output-captured'
   | 'tool-call-started'
+  | 'tool-call-progress'
+  | 'tool-call-metadata'
   | 'tool-call-completed'
   | 'task-created'
   | 'task-status-changed'

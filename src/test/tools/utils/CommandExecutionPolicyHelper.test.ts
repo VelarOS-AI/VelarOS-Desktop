@@ -11,6 +11,8 @@ import { test } from 'bun:test'
 import {
   analyzeCommandExecution,
   buildBackgroundCommandConfirmationMessage,
+  isShellCommandLikelyMutating,
+  isShellCommandReadOnly,
   isParallelCommandExecutionSafe,
 } from '@velaros/core/utils/CommandExecutionPolicy'
 
@@ -114,4 +116,62 @@ test('isParallelCommandExecutionSafe requires an explicit short safe command', (
     }),
     false
   )
+  assert.equal(
+    isParallelCommandExecutionSafe({
+      command: 'touch generated.txt',
+      parallel: true,
+    }),
+    false
+  )
+  assert.equal(
+    isParallelCommandExecutionSafe({
+      command: 'git diff --output changes.patch',
+      parallel: true,
+    }),
+    false
+  )
+  assert.equal(
+    isParallelCommandExecutionSafe({
+      command: 'find . -name "*.tmp" -delete',
+      parallel: true,
+    }),
+    false
+  )
+})
+
+test('isShellCommandLikelyMutating classifies command-side writes without argument false positives', () => {
+  assert.equal(isShellCommandLikelyMutating('echo ok>prompt.txt'), true)
+  assert.equal(isShellCommandLikelyMutating('python -c "open(\'prompt.txt\', \'w\').write(\'ok\')"'), true)
+  assert.equal(isShellCommandLikelyMutating('npm install'), true)
+  assert.equal(isShellCommandLikelyMutating('echo ok | tee prompt.txt'), true)
+  assert.equal(isShellCommandLikelyMutating('sudo rm generated.txt'), true)
+  assert.equal(isShellCommandLikelyMutating('git diff --output changes.patch'), true)
+  assert.equal(isShellCommandLikelyMutating('sort -o sorted.txt input.txt'), true)
+  assert.equal(isShellCommandLikelyMutating('go env -w GOPROXY=https://proxy.golang.org,direct'), true)
+  assert.equal(isShellCommandLikelyMutating('find . -name "*.tmp" -delete'), true)
+  assert.equal(isShellCommandLikelyMutating('go test ./internal/agent'), false)
+  assert.equal(isShellCommandLikelyMutating('echo install'), false)
+})
+
+test('isShellCommandReadOnly distinguishes inspection commands from hidden writes', () => {
+  assert.equal(isShellCommandReadOnly('git status --short'), true)
+  assert.equal(isShellCommandReadOnly('git status --short && git diff'), true)
+  assert.equal(isShellCommandReadOnly('cat package.json | head -20'), true)
+  assert.equal(isShellCommandReadOnly('command -v bun'), true)
+  assert.equal(isShellCommandReadOnly('find . -name "*.ts"'), true)
+  assert.equal(isShellCommandReadOnly('git diff --output changes.patch'), false)
+  assert.equal(isShellCommandReadOnly('git branch feature/new'), false)
+  assert.equal(isShellCommandReadOnly('sort -o sorted.txt input.txt'), false)
+  assert.equal(isShellCommandReadOnly('go env -w GOPROXY=https://proxy.golang.org,direct'), false)
+  assert.equal(isShellCommandReadOnly('find . -name "*.tmp" -delete'), false)
+  assert.equal(isShellCommandReadOnly('cat package.json > copy.json'), false)
+  assert.equal(isShellCommandReadOnly('ls $(touch generated.txt)'), false)
+})
+
+test('analyzeCommandExecution exposes the shared read-only command decision', () => {
+  const readOnlyPlan = analyzeCommandExecution('git show HEAD')
+  const writeLikePlan = analyzeCommandExecution('git show --output=changes.patch HEAD')
+
+  assert.equal(readOnlyPlan.isReadOnly, true)
+  assert.equal(writeLikePlan.isReadOnly, false)
 })

@@ -132,7 +132,10 @@ class MainComposition {
         activeContextStore,
         contextRetrievalService,
         sessionSearchService,
-        configService
+        configService,
+        {
+          backgroundJobManager: executionRuntime.backgroundJobManager,
+        }
       ),
       systemService: new SystemService(
         systemRuntime.systemDomainService,

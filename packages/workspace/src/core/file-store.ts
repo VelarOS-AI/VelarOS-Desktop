@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, open, readdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import * as path from "node:path";
 
 import { WorkspaceError } from "../errors.js";
@@ -28,7 +28,41 @@ interface ByteLimitedContent {
   lineCount: number;
 }
 
+interface LineWindowReadResult {
+  content: string;
+  range: { startLine: number; endLine: number };
+  hasMore: boolean;
+}
+
 type FileStoreAction = "read" | "write" | "search" | "observe";
+
+function isInsideRoot(rootAbs: string, abs: string): boolean {
+  if (abs === rootAbs) return true;
+  const boundary = rootAbs.endsWith(path.sep) ? rootAbs : rootAbs + path.sep;
+  return abs.startsWith(boundary);
+}
+
+async function realPathPreservingMissing(absPath: string): Promise<string> {
+  let current = path.resolve(absPath);
+  let tail = "";
+  while (true) {
+    try {
+      return path.resolve(await realpath(current), tail);
+    } catch {
+      // arch-guard:silent-catch-ok 路径可能尚未存在；继续向上寻找可 realpath 的祖先。
+      const parent = path.dirname(current);
+      if (parent === current) return path.resolve(absPath);
+      tail = tail ? path.join(path.basename(current), tail) : path.basename(current);
+      current = parent;
+    }
+  }
+}
+
+async function assertConfinedToRoot(realRoot: string, abs: string, inputPath: string): Promise<void> {
+  const realTarget = await realPathPreservingMissing(abs);
+  if (isInsideRoot(realRoot, realTarget)) return;
+  throw new WorkspaceError("PERMISSION_DENIED", `路径解析后越出工作区根目录：${inputPath}`);
+}
 
 /** 按 UTF-8 字节数和字符数截断，优先保留完整行，方便 agent 阅读上下文。 */
 function limitContent(content: string, maxBytes?: number, maxChars?: number): ByteLimitedContent {
@@ -150,6 +184,73 @@ async function readLimitedTextPrefix(
   };
 }
 
+async function readTextLineWindow(
+  absPath: string,
+  range: { startLine?: number; endLine?: number }
+): Promise<LineWindowReadResult> {
+  const startLine = Math.max(1, Math.floor(range.startLine ?? 1));
+  const requestedEndLine = Math.max(
+    startLine,
+    Number.isFinite(range.endLine)
+      ? Math.floor(range.endLine ?? startLine)
+      : Number.MAX_SAFE_INTEGER
+  );
+  const handle = await open(absPath, "r");
+  const decoder = new TextDecoder("utf8");
+  const chunk = new Uint8Array(ReadPrefixChunkBytes);
+  const lines: string[] = [];
+  let pending = "";
+  let currentLine = 1;
+  let hasMore = false;
+  let lastEndedWithNewline = false;
+
+  const acceptLine = (line: string) => {
+    if (currentLine < startLine) {
+      currentLine++;
+      return false;
+    }
+    if (currentLine <= requestedEndLine) {
+      lines.push(line);
+      currentLine++;
+      return false;
+    }
+    hasMore = true;
+    return true;
+  };
+
+  try {
+    while (!hasMore) {
+      const { bytesRead } = await handle.read(chunk, 0, chunk.length, null);
+      if (bytesRead === 0) break;
+
+      const decoded = decoder.decode(chunk.subarray(0, bytesRead), { stream: true });
+      lastEndedWithNewline = decoded.endsWith("\n");
+      pending += decoded;
+      const parts = pending.split("\n");
+      pending = parts.pop() ?? "";
+      for (const line of parts) {
+        if (acceptLine(line)) break;
+      }
+    }
+
+    if (!hasMore) {
+      pending += decoder.decode();
+      if (pending || lastEndedWithNewline) acceptLine(pending);
+    }
+  } finally {
+    await handle.close();
+  }
+
+  return {
+    content: lines.join("\n"),
+    range: {
+      startLine,
+      endLine: Math.max(startLine, startLine + lines.length - 1),
+    },
+    hasMore,
+  };
+}
+
 async function hashFileAndDetectBinary(absPath: string): Promise<{ hash: string; binary: boolean }> {
   const handle = await open(absPath, "r");
   const hash = createHash("sha256");
@@ -198,6 +299,7 @@ export class FileStore {
   private fileFilter?: FileFilterProvider;
   private command: CommandProvider;
   private policy: CorePolicy;
+  private realRoot?: Promise<string>;
 
   constructor(
     root: string,
@@ -224,6 +326,11 @@ export class FileStore {
       !(await this.fileFilter.shouldInclude({ path: rel, action })));
   }
 
+  private getRealRoot(): Promise<string> {
+    this.realRoot ??= realPathPreservingMissing(this.root);
+    return this.realRoot;
+  }
+
   /** 只做路径规范化和可见性判断，不读取或写入文件内容。 */
   public async authorize(
     pathInput: string,
@@ -232,6 +339,7 @@ export class FileStore {
     options?: { skipFileFilter?: boolean }
   ): Promise<{ abs: string; rel: string }> {
     const abs = toAbs(this.root, pathInput);
+    await assertConfinedToRoot(await this.getRealRoot(), abs, pathInput);
     const rel = toRel(this.root, abs);
     if (!(await this.allowed(rel, action, options))) {
       throw new WorkspaceError("PERMISSION_DENIED", `${deniedActionLabel}被拒绝：${rel}`);
@@ -396,6 +504,28 @@ export class FileStore {
         nextStartLine: optionalWhen(truncated, (linesInContent + 1)),
       };
     }
+
+    if (isUndefined(snap.content) && (input.range?.startLine || input.range?.endLine)) {
+      const window = await readTextLineWindow(snap.absPath, {
+        startLine: input.range.startLine,
+        endLine: input.range.endLine,
+      });
+      const limited = limitContent(window.content, input.maxBytes, input.maxChars);
+      const endLine =
+        limited.truncated
+          ? Math.max(window.range.startLine, window.range.startLine + limited.lineCount - 1)
+          : window.range.endLine;
+      const hasMore = limited.truncated || window.hasMore;
+      return {
+        snapshot: snap,
+        content: limited.content,
+        range: { ...window.range, endLine },
+        truncated: limited.truncated || hasMore,
+        hasMore,
+        nextStartLine: optionalWhen(hasMore, (endLine + 1)),
+      };
+    }
+
     const rawContent = snap.content ?? await readFile(snap.absPath, "utf8");
     const allLines = rawContent.split("\n");
     const totalLines = allLines.length;
@@ -564,15 +694,10 @@ export class FileStore {
 
   /** 在工作区内重命名或移动文件。 */
   public async rename(from: string, to: string): Promise<void> {
-    const fromAbs = toAbs(this.root, from);
-    const toAbsPath = toAbs(this.root, to);
-    const fromRel = toRel(this.root, fromAbs);
-    const toRelPath = toRel(this.root, toAbsPath);
-    if (!(await this.allowed(fromRel, "write")) || !(await this.allowed(toRelPath, "write"))) {
-      throw new WorkspaceError("PERMISSION_DENIED", `重命名被拒绝：${fromRel} -> ${toRelPath}`);
-    }
-    await mkdir(path.dirname(toAbsPath), { recursive: true });
-    await rename(fromAbs, toAbsPath);
+    const fromAccess = await this.authorize(from, "write", "重命名");
+    const toAccess = await this.authorize(to, "write", "重命名");
+    await mkdir(path.dirname(toAccess.abs), { recursive: true });
+    await rename(fromAccess.abs, toAccess.abs);
   }
 
   /** 列出工作区内符合过滤条件的文件和目录。 */
@@ -586,9 +711,10 @@ export class FileStore {
     const startPathInput = input.path?.trim();
     const hasExplicitStartPath = !!startPathInput && startPathInput !== ".";
     const excludeGitignored = input.excludeGitignored ?? !hasExplicitStartPath;
-    const startDir = input.path
-      ? path.resolve(this.root, input.path)
-      : this.root;
+    const startAccess = startPathInput
+      ? await this.authorize(startPathInput, "observe", "列出", { skipFileFilter: true })
+      : { abs: this.root, rel: "." };
+    const startDir = startAccess.abs;
     let gitCheckIgnoreUnavailable = false;
 
     const gitCheckIgnoredPaths = async (paths: string[]): Promise<Nullable<Set<string>>> => {
@@ -636,7 +762,7 @@ export class FileStore {
     const rootGitignoreRules = excludeGitignored
       ? await readGitignoreRules(this.root, "")
       : [];
-    const startRel = normalizeRel(path.relative(this.root, startDir)) || ".";
+    const startRel = startAccess.rel;
     if (
       startRel !== "." &&
       (await ignoredPaths([startRel], rootGitignoreRules)).has(startRel)
@@ -675,18 +801,30 @@ export class FileStore {
         if (gitIgnored.has(rel)) continue;
         if (!exclude.isEmpty && matchesAny(rel, exclude)) continue;
         const included = include.isEmpty || matchesAny(rel, include);
+        const action = entry.isDirectory() ? "observe" : "search";
+        let outputRel = rel;
+        if (entry.isSymbolicLink()) {
+          const access = await this.authorize(
+            rel,
+            action,
+            entry.isDirectory() ? "遍历" : "搜索",
+            { skipFileFilter: hasExplicitStartPath }
+          ).catch(() => null);
+          if (!access) continue;
+          outputRel = access.rel;
+        } else if (!(await this.allowed(rel, action, { skipFileFilter: hasExplicitStartPath }))) {
+          continue;
+        }
         if (entry.isDirectory()) {
-          if (!(await this.allowed(rel, "observe", { skipFileFilter: hasExplicitStartPath }))) continue;
           if (included) {
-            out.push({ path: rel, type: "directory" });
+            out.push({ path: outputRel, type: "directory" });
           }
           if (recursive && depth < maxDepth) {
             await visit(abs, depth + 1, gitignoreRules);
           }
         } else {
           if (!included) continue;
-          if (!(await this.allowed(rel, "search", { skipFileFilter: hasExplicitStartPath }))) continue;
-          out.push({ path: rel, type: "file" });
+          out.push({ path: outputRel, type: "file" });
         }
       }
     };

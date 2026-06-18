@@ -20,7 +20,8 @@ class SystemToolContext {
       getOverview: () => systemDomainService.getOverview(sessionId),
       inspectEnvironment: (commands?: string[]) =>
         systemDomainService.inspectEnvironment(sessionId, commands),
-      globalSearch: (options) => systemDomainService.globalSearch(sessionId, options),
+      globalSearch: (options, searchAbortSignal) =>
+        systemDomainService.globalSearch(sessionId, options, searchAbortSignal ?? abortSignal),
       getSystemMetrics: () => systemDomainService.getSystemMetrics(),
       discoverProjects: (options) => systemDomainService.discoverProjects(sessionId, options),
       listRecentProjects: (options) => systemDomainService.listRecentProjects(sessionId, options),
@@ -38,6 +39,8 @@ class SystemToolContext {
         systemDomainService.listCommandRuns({ ...options, sessionId }),
       listBackgroundTasks: (options) =>
         systemDomainService.listBackgroundTasks({ ...options, sessionId }),
+      terminateBackgroundTask: (request) =>
+        systemDomainService.terminateBackgroundTask({ ...request, sessionId }),
       listWorkspaceRoots: () => systemDomainService.listWorkspaceRoots(sessionId),
       addWorkspaceRoot: (path: string) => {
         const roots = systemDomainService.addWorkspaceRoot(sessionId, path)
@@ -70,13 +73,18 @@ class SystemToolContext {
       revealPath: (path: string) => systemDomainService.revealPath(path),
       openApplication: (application, options) =>
         systemDomainService.openApplication(application, options),
-      runCommand: (command: string, options, allowDangerous) => {
+      runCommand: (command: string, options, allowDangerous, commandAbortSignal) => {
         const cwd = options?.cwd ?? args.hostSandbox?.current.root
         const commandOptions = { ...options, sessionId }
         if (isNotUndefined(cwd)) {
           commandOptions.cwd = cwd
         }
-        return systemDomainService.runCommand(command, commandOptions, allowDangerous, abortSignal)
+        return systemDomainService.runCommand(
+          command,
+          commandOptions,
+          allowDangerous,
+          commandAbortSignal ?? abortSignal
+        )
       },
       canRefreshShellEnvironment: () => true,
       canStartBackgroundCommands: () => true,

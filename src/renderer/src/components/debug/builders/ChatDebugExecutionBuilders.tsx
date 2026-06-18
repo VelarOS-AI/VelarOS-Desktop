@@ -327,6 +327,10 @@ function getExecutionEventKindLabel(kind: ExecutionEventRecord['kind'], locale: 
       return translateMessage(locale, 'debug.executionEventKinds.assistantOutputCaptured')
     case 'tool-call-started':
       return translateMessage(locale, 'debug.executionEventKinds.toolCallStarted')
+    case 'tool-call-progress':
+      return translateMessage(locale, 'debug.executionEventKinds.toolCallProgress')
+    case 'tool-call-metadata':
+      return translateMessage(locale, 'debug.executionEventKinds.toolCallMetadata')
     case 'tool-call-completed':
       return translateMessage(locale, 'debug.executionEventKinds.toolCallCompleted')
     case 'task-created':

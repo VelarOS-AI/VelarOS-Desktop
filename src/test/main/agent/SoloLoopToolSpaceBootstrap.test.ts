@@ -251,6 +251,10 @@ function createExecuteArgs(
       providerRuntimeConfigs: {},
       openRouter: {},
       autoVerificationMode: 'off',
+      advancedRuntime: {
+        contextAttentionRouterEnabled: false,
+        contextAttentionRouterMode: 'off',
+      },
     },
     abortController: new AbortController(),
     toolContext,

@@ -61,6 +61,51 @@ test('validateModelHistoryForProvider accepts paired assistant tool calls and to
   })
 })
 
+test('sanitizeHistoryForProvider backfills missing assistant tool-call names from paired results', () => {
+  const history: ModelMessage[] = [
+    {
+      role: 'user',
+      content: '读取文件',
+    },
+    {
+      role: 'assistant',
+      content: [
+        {
+          type: 'tool-call',
+          toolCallId: 'tool-1',
+          toolName: '',
+          input: { path: 'README.md' },
+        },
+      ],
+    },
+    {
+      role: 'tool',
+      content: [
+        {
+          type: 'tool-result',
+          toolCallId: 'tool-1',
+          toolName: 'read_file',
+          output: {
+            type: 'text',
+            value: '{"content":"ok"}',
+          },
+        },
+      ],
+    },
+  ]
+
+  const providerHistory = sanitizeHistoryForProvider(history, 'stream', 1)
+  const assistantMessage = providerHistory[1] as {
+    content: Array<{ toolName?: string }>
+  }
+
+  assert.equal(assistantMessage.content[0]?.toolName, 'read_file')
+  assert.deepEqual(validateModelHistoryForProvider(providerHistory), {
+    valid: true,
+    issues: [],
+  })
+})
+
 test('validateModelHistoryForProvider rejects duplicate tool-call and tool-result ids', () => {
   const history: ModelMessage[] = [
     {
@@ -104,6 +149,68 @@ test('validateModelHistoryForProvider rejects duplicate tool-call and tool-resul
   assert.equal(validation.valid, false)
   assert.ok(validation.issues.some((issue) => issue.message.includes('重复 replay 同一个 tool-call')))
   assert.ok(validation.issues.some((issue) => issue.message.includes('重复 replay 同一个 tool-result')))
+})
+
+test('validateModelHistoryForProvider allows provider-local tool ids to repeat across turns', () => {
+  const history: ModelMessage[] = [
+    {
+      role: 'user',
+      content: 'echo twice',
+    },
+    {
+      role: 'assistant',
+      content: [
+        {
+          type: 'tool-call',
+          toolCallId: 'tool_0',
+          toolName: 'echo',
+          input: { text: 'first' },
+        },
+      ],
+    },
+    {
+      role: 'tool',
+      content: [
+        {
+          type: 'tool-result',
+          toolCallId: 'tool_0',
+          toolName: 'echo',
+          output: { type: 'text', value: '{"text":"first"}' },
+        },
+      ],
+    },
+    {
+      role: 'assistant',
+      content: [
+        {
+          type: 'tool-call',
+          toolCallId: 'tool_0',
+          toolName: 'echo',
+          input: { text: 'second' },
+        },
+      ],
+    },
+    {
+      role: 'tool',
+      content: [
+        {
+          type: 'tool-result',
+          toolCallId: 'tool_0',
+          toolName: 'echo',
+          output: { type: 'text', value: '{"text":"second"}' },
+        },
+      ],
+    },
+    {
+      role: 'assistant',
+      content: 'done',
+    },
+  ]
+
+  assert.deepEqual(validateModelHistoryForProvider(history), {
+    valid: true,
+    issues: [],
+  })
 })
 
 test('assertValidModelHistoryForProvider rejects missing tool results before send', () => {

@@ -63,7 +63,7 @@ interface ControlToolRunnerOptions {
     args: Record<string, unknown> | undefined,
     toolName: string
   ) => Promise<ToolResult>
-  finalizeResult: (tool: PendingTool, result: ToolResult) => ToolResult
+  finalizeResult: (tool: PendingTool, result: ToolResult) => Promise<ToolResult>
   buildExecutionAppError: (
     error: unknown,
     toolContext?: LooseOptional<ToolExecutionPolicyContext>
@@ -94,17 +94,22 @@ class ControlToolRunner {
   }
 
   public run(wrapperTool: PendingTool, toolAbort: AbortController): Promise<ToolResult> {
-    if (wrapperTool.toolName === TimedToolCallToolName) return this.runTimedToolCall(wrapperTool, toolAbort)
+    if (wrapperTool.toolName === TimedToolCallToolName)
+      return this.runTimedToolCall(wrapperTool, toolAbort)
 
-    if (wrapperTool.toolName === SerialToolChainToolName) return this.runToolChainCall(wrapperTool, toolAbort)
+    if (wrapperTool.toolName === SerialToolChainToolName)
+      return this.runToolChainCall(wrapperTool, toolAbort)
 
-    if (wrapperTool.toolName === ReflectToolCallToolName) return this.runReflectToolCall(wrapperTool, toolAbort)
+    if (wrapperTool.toolName === ReflectToolCallToolName)
+      return this.runReflectToolCall(wrapperTool, toolAbort)
 
-    return Promise.resolve(this.buildControlToolFailure(wrapperTool, {
-      error: 'tool_call_invalid',
-      reason: `Unsupported control tool: ${wrapperTool.toolName}`,
-      targetToolName: wrapperTool.toolName,
-    }))
+    return Promise.resolve(
+      this.buildControlToolFailure(wrapperTool, {
+        error: 'tool_call_invalid',
+        reason: `Unsupported control tool: ${wrapperTool.toolName}`,
+        targetToolName: wrapperTool.toolName,
+      })
+    )
   }
 
   private async runTimedToolCall(
@@ -128,9 +133,12 @@ class ControlToolRunner {
       args: wrapperTool.args,
       baseContext: this.ctx,
       abortSignal: toolAbort.signal,
+      emitProgress: (chunk) => this.emitToolProgress(wrapperTool.toolCallId, chunk),
+      updateMetadata: (payload) => this.emitToolMetadata(wrapperTool.toolCallId, payload),
       orchestratorSnapshot: wrapperTool.orchestratorSnapshot,
     })
-    if (!wrapperDecision.allowed) return {
+    if (!wrapperDecision.allowed)
+      return {
         toolCallId: wrapperTool.toolCallId,
         toolName: wrapperTool.toolName,
         error: wrapperDecision.error,
@@ -142,14 +150,16 @@ class ControlToolRunner {
       }
 
     const parsed = parseTimedToolCallInput(wrapperTool.args)
-    if (!parsed.ok) return this.buildControlToolFailure(wrapperTool, {
+    if (!parsed.ok)
+      return this.buildControlToolFailure(wrapperTool, {
         error: 'tool_call_invalid',
         reason: parsed.reason,
         targetToolName: TimedToolCallToolName,
       })
 
     const { toolName, args, timeoutMs, reason } = parsed.input
-    if (this.isForbiddenNestedTarget(toolName)) return this.buildControlToolFailure(wrapperTool, {
+    if (this.isForbiddenNestedTarget(toolName))
+      return this.buildControlToolFailure(wrapperTool, {
         error: 'tool_call_invalid',
         reason: `Control tool "${wrapperTool.toolName}" cannot call another control tool: ${toolName}.`,
         targetToolName: toolName,
@@ -270,9 +280,12 @@ class ControlToolRunner {
       args: wrapperTool.args,
       baseContext: this.ctx,
       abortSignal: toolAbort.signal,
+      emitProgress: (chunk) => this.emitToolProgress(wrapperTool.toolCallId, chunk),
+      updateMetadata: (payload) => this.emitToolMetadata(wrapperTool.toolCallId, payload),
       orchestratorSnapshot: wrapperTool.orchestratorSnapshot,
     })
-    if (!wrapperDecision.allowed) return {
+    if (!wrapperDecision.allowed)
+      return {
         toolCallId: wrapperTool.toolCallId,
         toolName: wrapperTool.toolName,
         error: wrapperDecision.error,
@@ -284,14 +297,16 @@ class ControlToolRunner {
       }
 
     const parsed = parseTimedToolCallInput(wrapperTool.args)
-    if (!parsed.ok) return this.buildControlToolFailure(wrapperTool, {
+    if (!parsed.ok)
+      return this.buildControlToolFailure(wrapperTool, {
         error: 'tool_call_invalid',
         reason: parsed.reason,
         targetToolName: ReflectToolCallToolName,
       })
 
     const { toolName, args, timeoutMs, reason } = parsed.input
-    if (this.isForbiddenNestedTarget(toolName)) return this.buildControlToolFailure(wrapperTool, {
+    if (this.isForbiddenNestedTarget(toolName))
+      return this.buildControlToolFailure(wrapperTool, {
         error: 'tool_call_invalid',
         reason: `Reflection proxy cannot call a control tool: ${toolName}.`,
         targetToolName: toolName,
@@ -397,9 +412,12 @@ class ControlToolRunner {
       args: wrapperTool.args,
       baseContext: this.ctx,
       abortSignal: toolAbort.signal,
+      emitProgress: (chunk) => this.emitToolProgress(wrapperTool.toolCallId, chunk),
+      updateMetadata: (payload) => this.emitToolMetadata(wrapperTool.toolCallId, payload),
       orchestratorSnapshot: wrapperTool.orchestratorSnapshot,
     })
-    if (!wrapperDecision.allowed) return {
+    if (!wrapperDecision.allowed)
+      return {
         toolCallId: wrapperTool.toolCallId,
         toolName: wrapperTool.toolName,
         error: wrapperDecision.error,
@@ -411,7 +429,8 @@ class ControlToolRunner {
       }
 
     const parsed = parseToolChainInput(wrapperTool.args)
-    if (!parsed.ok) return this.buildControlToolFailure(wrapperTool, {
+    if (!parsed.ok)
+      return this.buildControlToolFailure(wrapperTool, {
         error: 'tool_chain_invalid',
         reason: parsed.reason,
         targetToolName: SerialToolChainToolName,
@@ -431,7 +450,8 @@ class ControlToolRunner {
     }
 
     const controlStep = chain.steps.find((step) => this.isForbiddenNestedTarget(step.toolName))
-    if (controlStep) return this.buildControlToolFailure(wrapperTool, {
+    if (controlStep)
+      return this.buildControlToolFailure(wrapperTool, {
         error: 'tool_chain_invalid',
         reason: `Control tool "${wrapperTool.toolName}" cannot include another control tool step: ${controlStep.toolName}.`,
         targetToolName: controlStep.toolName,
@@ -484,9 +504,12 @@ class ControlToolRunner {
     const elapsedMs = Date.now() - startedAt
     const ok = !failedStep
     const stoppedEarly = stepSummaries.length < chain.steps.length
-    const error = optionalWhen(failedStep, (stoppedEarly
+    const error = optionalWhen(
+      failedStep,
+      stoppedEarly
         ? `Tool chain stopped at step ${failedStep.index + 1} (${failedStep.toolName}): ${failedStep.error ?? failedStep.status}`
-        : `Tool chain completed with ${failedSteps.length} failed step(s).`))
+        : `Tool chain completed with ${failedSteps.length} failed step(s).`
+    )
 
     return {
       toolCallId: wrapperTool.toolCallId,
@@ -494,7 +517,7 @@ class ControlToolRunner {
       error,
       result: {
         ok,
-        error: optionalWhen(!ok, ('tool_chain_failed')),
+        error: optionalWhen(!ok, 'tool_chain_failed'),
         reason: toNullable(error),
         toolName: wrapperTool.toolName,
         wrapperToolName: wrapperTool.toolName,
@@ -539,11 +562,12 @@ class ControlToolRunner {
     toolAbort: AbortController
     availabilityScope?: ToolAvailabilityScope
   }): Promise<NestedToolCallResult> {
+    const toolName = this.executionPolicy.resolveCanonicalToolName(input.toolName)
     const nestedTool: PendingTool = {
       toolCallId: input.nestedToolCallId ?? `${input.wrapperTool.toolCallId}:nested`,
-      toolName: input.toolName,
+      toolName,
       args: input.args,
-      isConcurrencySafe: this.executionPolicy.resolveConcurrencySafe(input.toolName, input.args),
+      isConcurrencySafe: this.executionPolicy.resolveConcurrencySafe(toolName, input.args),
       orchestratorSnapshot: input.wrapperTool.orchestratorSnapshot,
       status: 'executing',
     }
@@ -553,6 +577,8 @@ class ControlToolRunner {
       args: nestedTool.args,
       baseContext: this.ctx,
       abortSignal: input.toolAbort.signal,
+      emitProgress: (chunk) => this.emitToolProgress(nestedTool.toolCallId, chunk),
+      updateMetadata: (payload) => this.emitToolMetadata(nestedTool.toolCallId, payload),
       orchestratorSnapshot: nestedTool.orchestratorSnapshot,
       availabilityScope: input.availabilityScope,
     })
@@ -563,7 +589,7 @@ class ControlToolRunner {
       categoryId: this.executionPolicy.getToolCategoryId(nestedTool.toolName) || undefined,
     })
     if (!decision.allowed) {
-      const blocked = this.finalizeResult(nestedTool, {
+      const blocked = await this.finalizeResult(nestedTool, {
         toolCallId: nestedTool.toolCallId,
         toolName: nestedTool.toolName,
         error: decision.error,
@@ -596,7 +622,7 @@ class ControlToolRunner {
         toolContext: decision.prepared.toolContext,
         error: appError,
       })
-      const failed = this.finalizeResult(nestedTool, {
+      const failed = await this.finalizeResult(nestedTool, {
         toolCallId: nestedTool.toolCallId,
         toolName: nestedTool.toolName,
         error: appError.message,
@@ -612,7 +638,7 @@ class ControlToolRunner {
 
     return {
       ...execution,
-      result: this.finalizeResult(nestedTool, execution.result),
+      result: await this.finalizeResult(nestedTool, execution.result),
     }
   }
 
@@ -669,31 +695,37 @@ class ControlToolRunner {
     const timers = new TimerScope({ name: `ToolExecutor.${TimedToolCallToolName}` })
     const startedAt = Date.now()
     const execution = this.executePreparedTool(tool, prepared, tool.args, tool.toolName)
-    const timeout = new Promise<TimedToolCallExecutionResult>((resolve) => {
+    const timeout = new Promise<TimedToolCallExecutionResult>((resolve, reject) => {
       timers.after(
         timeoutMs,
         () => {
-          const message = `Tool "${tool.toolName}" exceeded timeout (${timeoutMs}ms).`
-          const result: ToolResult = {
-            toolCallId: tool.toolCallId,
-            toolName: tool.toolName,
-            error: message,
-            result: {
-              error: 'tool_timeout',
-              reason: message,
+          void (async () => {
+            const message = `Tool "${tool.toolName}" exceeded timeout (${timeoutMs}ms).`
+            const result: ToolResult = {
+              toolCallId: tool.toolCallId,
               toolName: tool.toolName,
-              timeoutMs,
-              elapsedMs: Date.now() - startedAt,
-              timedOut: true,
-            },
-          }
-          this.finalizeResult(tool, result)
-          resolve({
-            status: 'timeout',
-            result,
-            elapsedMs: Date.now() - startedAt,
-          })
-          toolAbort.abort(`tool_timeout:${tool.toolName}:${timeoutMs}`)
+              error: message,
+              result: {
+                error: 'tool_timeout',
+                reason: message,
+                toolName: tool.toolName,
+                timeoutMs,
+                elapsedMs: Date.now() - startedAt,
+                timedOut: true,
+              },
+            }
+            try {
+              resolve({
+                status: 'timeout',
+                result: await this.finalizeResult(tool, result),
+                elapsedMs: Date.now() - startedAt,
+              })
+            } catch (error) {
+              reject(error)
+            } finally {
+              toolAbort.abort(`tool_timeout:${tool.toolName}:${timeoutMs}`)
+            }
+          })()
         },
         { unref: true }
       )
@@ -721,6 +753,32 @@ class ControlToolRunner {
     } finally {
       timers.dispose()
     }
+  }
+
+  private emitToolProgress(toolCallId: string, chunk: string): void {
+    if (!chunk) return
+
+    this.events.emitToolProgress?.({
+      toolCallId,
+      chunk,
+      timestamp: Date.now(),
+    })
+  }
+
+  private emitToolMetadata(
+    toolCallId: string,
+    payload: { title?: string; metadata?: Record<string, unknown> }
+  ): void {
+    const title = payload.title?.trim()
+    const metadata = payload.metadata
+    if (!title && !metadata) return
+
+    this.events.emitToolMetadata?.({
+      toolCallId,
+      title: toOptional(title),
+      metadata,
+      timestamp: Date.now(),
+    })
   }
 
   private buildToolFailureResult(

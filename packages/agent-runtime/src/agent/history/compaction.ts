@@ -14,6 +14,7 @@ import {
 } from './contextOSMessage'
 import { isInternalFollowUpMessage } from './internalMessages'
 import { HistoryMessages } from './messages'
+import { enforceConversationScopedToolResultBudget } from './microCompaction'
 import {
   isReplayUnsafeAssistantMessage,
   sanitizeModelHistory,
@@ -61,6 +62,11 @@ interface HistoryCompactionCandidate {
   history: ModelMessage[]
   estimatedAfter: ContextUsageEstimate
   keptRecentTurns: number
+}
+
+interface HistoryReclaimCandidate {
+  history: ModelMessage[]
+  estimatedAfter: ContextUsageEstimate
 }
 
 interface HistoryCompactionPolicy {
@@ -127,12 +133,11 @@ const CommandAnchorStopWords = new Set([
  *   清洗流程负责修复工具调用与工具结果配对错乱、回放不安全的推理段、
  *   以及超长二进制内容；这一步是请求模型前的强制前置。
  * - 当估算的上下文使用率超过 `ContextUsageCompactionPercent` 时，
- *   触发历史压缩：将较老 conversation 折叠成压缩摘要系统消息，
- *   默认保留最近两个外部用户 conversation 原文；仅 1–2 轮且仍超阈值时可放宽至 1 或 0，
- *   并在空间允许时优先保留更多最近轮次。
+ *   先把旧工具结果替换成可检索引用；若仍超阈值，再将较老 conversation 折叠成压缩摘要系统消息。
+ *   折叠时默认保留最近两个外部用户 conversation 原文；仅 1–2 轮且仍超阈值时可放宽至 1 或 0。
  *
  * 整轮流程：
- *   清洗历史 → 估算上下文用量 → 若超阈值则一次性压缩到固定保留下限
+ *   清洗历史 → 估算上下文用量 → 免费工具结果回收 → 必要时折叠旧 conversation
  *   → 由调用方更新历史引用。
  *
  * 与外部协作：
@@ -311,15 +316,46 @@ class HistoryHelper {
         targetPercent,
       }
 
-    const candidate = this.resolveCompactionCandidate(
+    const reclaimed = this.reclaimToolResultsBeforeCompaction(
       model,
       systemPrompt,
       history,
       estimatedBefore,
       options,
+      triggerPercent,
+    )
+    if (reclaimed && reclaimed.estimatedAfter.percent < triggerPercent) return {
+        compacted: true,
+        history: reclaimed.history,
+        estimatedBefore,
+        estimatedAfter: reclaimed.estimatedAfter,
+        removedMessages: 0,
+        passes: 0,
+        keptRecentTurns: 0,
+        targetPercent: reclaimed.estimatedAfter.percent,
+      }
+
+    const workingHistory = reclaimed?.history ?? history
+    const candidate = this.resolveCompactionCandidate(
+      model,
+      systemPrompt,
+      workingHistory,
+      estimatedBefore,
+      options,
       policy,
       triggerPercent,
     )
+
+    if (!candidate && reclaimed) return {
+        compacted: true,
+        history: reclaimed.history,
+        estimatedBefore,
+        estimatedAfter: reclaimed.estimatedAfter,
+        removedMessages: 0,
+        passes: 0,
+        keptRecentTurns: 0,
+        targetPercent: reclaimed.estimatedAfter.percent,
+      }
 
     if (!candidate) return {
         compacted: false,
@@ -637,6 +673,34 @@ class HistoryHelper {
       selected.estimatedAfter.estimatedTokens < estimatedBefore.estimatedTokens
       || selected.history.length < history.length
     return madeProgress ? selected : null
+  }
+
+  private reclaimToolResultsBeforeCompaction(
+    model: string,
+    systemPrompt: string,
+    history: ModelMessage[],
+    estimatedBefore: ContextUsageEstimate,
+    options: EstimateContextUsageOptions,
+    triggerPercent: number,
+  ): Nullable<HistoryReclaimCandidate> {
+    const reclaimed = enforceConversationScopedToolResultBudget(history)
+    if (reclaimed.changedMessages <= 0) return null
+
+    const estimatedAfter = this.estimateContextUsage(
+      model,
+      systemPrompt,
+      reclaimed.history,
+      options
+    )
+    const madeProgress =
+      estimatedAfter.estimatedTokens < estimatedBefore.estimatedTokens
+      || estimatedAfter.percent < Math.min(estimatedBefore.percent, triggerPercent)
+    if (!madeProgress) return null
+
+    return {
+      history: reclaimed.history,
+      estimatedAfter,
+    }
   }
 
   private isStrongerReductionCandidate(

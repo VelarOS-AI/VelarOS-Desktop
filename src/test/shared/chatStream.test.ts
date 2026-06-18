@@ -224,6 +224,70 @@ test('bridgeAgentEvent derives observability for aborted and error runtime', () 
   assert.equal(failed.observability[0]?.message, 'stream failed')
 })
 
+test('bridgeAgentEvent maps tool progress into chat stream progress events', () => {
+  const output = chatStreamProtocol.bridgeAgentEvent(
+    {
+      type: 'tool-progress',
+      toolCallId: 'tool-1',
+      chunk: 'line 1',
+      timestamp: 123,
+    },
+    { toSerializedError: serializeError }
+  )
+
+  assert.deepEqual(output, {
+    outputs: [
+      {
+        kind: 'events',
+        events: [
+          {
+            type: 'tool-progress',
+            payload: {
+              toolCallId: 'tool-1',
+              chunk: 'line 1',
+              timestamp: 123,
+            },
+          },
+        ],
+      },
+    ],
+    observability: [],
+  })
+})
+
+test('bridgeAgentEvent maps tool metadata into chat stream metadata events', () => {
+  const output = chatStreamProtocol.bridgeAgentEvent(
+    {
+      type: 'tool-metadata',
+      toolCallId: 'tool-1',
+      title: 'Reading package manifest',
+      metadata: { path: 'package.json' },
+      timestamp: 123,
+    },
+    { toSerializedError: serializeError }
+  )
+
+  assert.deepEqual(output, {
+    outputs: [
+      {
+        kind: 'events',
+        events: [
+          {
+            type: 'tool-metadata',
+            payload: {
+              toolCallId: 'tool-1',
+              title: 'Reading package manifest',
+              metadata: { path: 'package.json' },
+              timestamp: 123,
+            },
+          },
+        ],
+      },
+    ],
+    observability: [],
+  })
+})
+
 test('protocol error runtime materializes error envelope', () => {
   const events = chatStreamProtocol.materializeRuntimeEvents(
     { kind: 'error', message: 'failed', code: 'UNKNOWN' },

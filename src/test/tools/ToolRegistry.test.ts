@@ -444,6 +444,53 @@ test('ToolRegistry preserves record schemas when exposing tools to the model', a
   )
 })
 
+test('ToolRegistry exposes canonical provider input schemas without weakening validation', async () => {
+  const registry = new ToolRegistry()
+  const orderedTool: VelaTool<{ zeta: string; alpha: string }> = {
+    description: createToolDescription('ordered schema tool'),
+    schema: z.strictObject({
+      zeta: z.string(),
+      alpha: z.string(),
+    }),
+    permissions: [],
+    execute: async () => null,
+  }
+
+  registry.register('ordered_tool', orderedTool, 'general')
+
+  const inputSchema = registry.toAiTools(createToolContext()).ordered_tool?.inputSchema as any
+  const jsonSchema = inputSchema.jsonSchema as Record<string, unknown>
+
+  assert.deepEqual(jsonSchema.required, ['alpha', 'zeta'])
+  assert.deepEqual(Object.keys(jsonSchema.properties as Record<string, unknown>), ['alpha', 'zeta'])
+  assert.equal((await inputSchema.validate({ alpha: 'a', zeta: 'z' })).success, true)
+  assert.equal((await inputSchema.validate({ alpha: 'a' })).success, false)
+})
+
+test('ToolRegistry exposes provider tools in deterministic name order when no allow list is supplied', () => {
+  const registry = new ToolRegistry()
+  const zetaTool: VelaTool<Record<string, never>> = {
+    description: createToolDescription('zeta tool'),
+    schema: z.strictObject({}),
+    permissions: [],
+    execute: async () => null,
+  }
+  const alphaTool: VelaTool<Record<string, never>> = {
+    description: createToolDescription('alpha tool'),
+    schema: z.strictObject({}),
+    permissions: [],
+    execute: async () => null,
+  }
+
+  registry.register('zeta_tool', zetaTool, 'general')
+  registry.register('alpha_tool', alphaTool, 'general')
+
+  assert.deepEqual(Object.keys(registry.toAiTools(createToolContext())), [
+    'alpha_tool',
+    'zeta_tool',
+  ])
+})
+
 test('ToolRegistry does not throw during request serialization when a schema cannot be converted', () => {
   const registry = new ToolRegistry()
   const transformTool: VelaTool<{ value: string }> = {
@@ -732,6 +779,38 @@ test('ToolRegistry estimates serialized schema bytes by name without mapping vis
   assert.equal(entriesMapCalls, 0)
 })
 
+test('ToolRegistry estimates provider schema hashes by name from the active surface', () => {
+  const registry = new ToolRegistry()
+  registry.register(
+    'hash_tool',
+    {
+      description: createToolDescription('hash tool'),
+      schema: z.object({ value: z.string().describe('same width a') }),
+      permissions: [],
+      execute: async () => null,
+    },
+    'general'
+  )
+  const first = registry.estimateToolSchemaHashesByName(createToolContext(), ['hash_tool'])
+
+  registry.register(
+    'hash_tool',
+    {
+      description: createToolDescription('hash tool changed'),
+      schema: z.object({ value: z.string().describe('same width b') }),
+      permissions: [],
+      execute: async () => null,
+    },
+    'general',
+    undefined,
+    { override: true }
+  )
+  const second = registry.estimateToolSchemaHashesByName(createToolContext(), ['hash_tool'])
+
+  assert.equal(typeof first.hash_tool, 'string')
+  assert.notEqual(first.hash_tool, second.hash_tool)
+})
+
 test('ToolRegistry demotes large direct schemas until exact tools are loaded', () => {
   const registry = new ToolRegistry()
   const largeShape = Object.fromEntries(
@@ -819,14 +898,17 @@ test('ToolRegistry marks an Anthropic prompt-cache breakpoint on the last tool w
   registry.register('large_tool', largeTool, 'general')
 
   const tools = registry.toAiTools(createToolContext('direct'))
-  // 工具按注册顺序序列化，断点只挂在最后一个工具上即可缓存整段工具前缀。
+  // 工具按 provider-facing 稳定顺序序列化，断点只挂在最后一个工具上即可缓存整段工具前缀。
+  const orderedToolNames = Object.keys(tools)
+  const lastToolName = orderedToolNames.at(-1)
   const cacheControlEntries = Object.values(tools).filter(
     (entry) => readAnthropicCacheControl(entry) !== undefined
   )
 
   assert.equal(cacheControlEntries.length, 1)
-  assert.deepEqual(readAnthropicCacheControl(tools.large_tool), { type: 'ephemeral' })
-  assert.equal(readAnthropicCacheControl(tools.small_tool), undefined)
+  assert.equal(lastToolName, 'small_tool')
+  assert.deepEqual(readAnthropicCacheControl(tools[lastToolName]), { type: 'ephemeral' })
+  assert.equal(readAnthropicCacheControl(tools.large_tool), undefined)
 })
 
 test('ToolRegistry skips the prompt-cache breakpoint when the tools block is below the minimum cacheable size', () => {

@@ -555,6 +555,31 @@ test('workspace read and stat honor bounds for files above the full-read limit',
   assert.equal(result.hasMore, true)
 })
 
+test('workspace range read on oversized files does not compute full-file line counts', async () => {
+  const root = await tmp()
+  const content = Array.from({ length: 5000 }, (_, index) => `line ${index + 1}`).join('\n')
+  await fs.writeFile(path.join(root, 'large-window.txt'), content)
+  const workspace = await createWorkspace({
+    root,
+    corePolicy: { maxFileSizeToReadBytes: 64 },
+  })
+
+  const result = await workspace.read({
+    path: 'large-window.txt',
+    range: { startLine: 2, endLine: 3 },
+  })
+
+  assert.equal(result.content, 'line 2\nline 3')
+  assert.deepEqual(result.range, {
+    startLine: 2,
+    endLine: 3,
+  })
+  assert.equal(result.hasMore, true)
+  assert.equal(result.nextStartLine, 4)
+  assert.equal(result.totalLines, undefined)
+  assert.equal(result.remainingLines, undefined)
+})
+
 test('workspace read agent tool requires paths only', async () => {
   const root = await tmp()
   await fs.writeFile(path.join(root, 'a.txt'), 'a\n')
@@ -1588,6 +1613,46 @@ test('workspace permission chain gates normalized visibility before provider pol
   assert.ok(fileFilterIndex >= 0)
   assert.ok(policyIndex > fileFilterIndex)
   assert.ok(approvalIndex > policyIndex)
+})
+
+test('workspace kernel rejects symlink-resolved escapes before reading, searching, or editing', { skip: process.platform === 'win32' }, async () => {
+  const root = await tmp()
+  const outside = await tmp()
+  await fs.mkdir(path.join(root, 'src'), { recursive: true })
+  await fs.writeFile(path.join(root, 'src/inside.txt'), 'inside\n')
+  await fs.writeFile(path.join(outside, 'secret.txt'), 'outside-secret\n')
+  await fs.symlink(outside, path.join(root, 'linked-outside'), 'dir')
+
+  const workspace = await createWorkspace({
+    root,
+    corePolicy: { enableRipgrepSearch: false },
+  })
+
+  await assert.rejects(
+    () => workspace.read({ path: 'linked-outside/secret.txt' }),
+    (err) => err.reason === 'PERMISSION_DENIED' && /越出工作区根目录/.test(err.message)
+  )
+  await assert.rejects(
+    () => workspace.search({ root: path.relative(root, outside), query: 'outside-secret' }),
+    (err) => err.reason === 'PERMISSION_DENIED' && /越出工作区根目录/.test(err.message)
+  )
+  await assert.rejects(
+    () => workspace.prepareEdit({
+      operations: [{
+        operation: {
+          type: 'create_file',
+          path: 'linked-outside/new.txt',
+          content: 'escaped\n',
+        },
+      }],
+    }),
+    (err) => err.reason === 'PERMISSION_DENIED' && /越出工作区根目录/.test(err.message)
+  )
+
+  const files = await workspace.listFiles({ recursive: true, maxDepth: 2 })
+  assert.ok(files.some((file) => file.path === 'src/inside.txt'))
+  assert.equal(files.some((file) => file.path.startsWith('linked-outside')), false)
+  assert.equal(await fs.readFile(path.join(outside, 'secret.txt'), 'utf8'), 'outside-secret\n')
 })
 
 test('workspace providers enforce visibility, approval, redaction, and context sanitization', async () => {

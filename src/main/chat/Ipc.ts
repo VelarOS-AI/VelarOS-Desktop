@@ -63,8 +63,8 @@ class ChatIpc extends IpcEndpoint {
 
     this.handleRaw(
       IpcChannel.Execution_ProvideInput,
-      (_event, payload: ExecutionProvideInputRequest): void => {
-        this.chatService.handleProvideInput(payload)
+      async (_event, payload: ExecutionProvideInputRequest): Promise<void> => {
+        await this.chatService.handleProvideInput(payload)
       }
     )
 
@@ -77,8 +77,8 @@ class ChatIpc extends IpcEndpoint {
 
     this.handleRaw(
       IpcChannel.Execution_ResolveConfirmation,
-      (_event, payload: ExecutionResolveConfirmationRequest): void => {
-        this.chatService.handleResolveConfirmation(payload)
+      async (_event, payload: ExecutionResolveConfirmationRequest): Promise<void> => {
+        await this.chatService.handleResolveConfirmation(payload)
       }
     )
 

@@ -1,5 +1,9 @@
-import type { CodingContextCoordinator, SoloProfile } from '@velaros/agent-runtime'
-import type { WriteLeaseCoordinator } from '@velaros/agent-runtime'
+import type {
+  CodingContextCoordinator,
+  KernelBackgroundJobManager,
+  SoloProfile,
+  WriteLeaseCoordinator,
+} from '@velaros/agent-runtime'
 import type { ElectronBrowserRuntime } from '@velaros/browser-runtime'
 import type {
   Embeddings,
@@ -113,6 +117,7 @@ interface ExecutionRuntime {
   runtimeHelper: ModelRuntime
   primaryAgentProfile: SoloProfile
   browserRuntime: ElectronBrowserRuntime
+  backgroundJobManager: KernelBackgroundJobManager
   dispose: () => void
 }
 

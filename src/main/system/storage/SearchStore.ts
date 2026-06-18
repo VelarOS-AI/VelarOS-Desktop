@@ -1,7 +1,11 @@
 import { readdir, readFile, stat } from 'node:fs/promises'
+import { homedir, platform } from 'node:os'
 import { extname, join, relative, resolve } from 'node:path'
 
-import { shouldSkipSystemSearchEntry } from '@velaros/core/constants/workspaceVisibility'
+import {
+  shouldSkipSystemSearchEntry,
+  shouldSkipSystemSearchProtectedDirectory,
+} from '@velaros/core/constants/workspaceVisibility'
 import { AppError } from '@velaros/core/error'
 import type {
   SystemGlobalSearchOptions,
@@ -11,6 +15,10 @@ import type {
   WorkspaceSearchMatch,
 } from '@velaros/core/types'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
+import {
+  createSystemSearchIgnorePolicy,
+  type SystemSearchIgnorePolicy,
+} from '@velaros/core/utils/SystemSearchIgnorePolicy'
 
 const MAX_SEARCH_FILE_BYTES = 1024 * 1024
 const DEFAULT_LIMIT = 60
@@ -26,6 +34,11 @@ interface PathSearchCandidate {
   score: number
 }
 
+interface SystemSearchOptions {
+  homeDir?: string
+  platform?: string
+}
+
 /**
  * 系统全局搜索存储。
  *
@@ -33,12 +46,20 @@ interface PathSearchCandidate {
  * 支持路径搜索和正文搜索，并提供 includeHidden/unrestricted 控制隐藏目录和内部目录。
  */
 class SystemSearch {
-  constructor() {}
+  private readonly homeDir: string
+  private readonly platform: string
+
+  constructor(options: SystemSearchOptions = {}) {
+    this.homeDir = options.homeDir ?? homedir()
+    this.platform = options.platform ?? platform()
+  }
 
   /** 全局搜索入口，按 mode 分发到路径搜索或内容搜索。 */
   public async search(
-    options: SystemGlobalSearchOptions & { rootPath: string }
+    options: SystemGlobalSearchOptions & { rootPath: string },
+    abortSignal?: AbortSignal
   ): Promise<SystemGlobalSearchResult> {
+    abortSignal?.throwIfAborted()
     const normalizedQuery = options.query.trim()
     if (normalizedQuery.isEmpty) {
       throw new AppError('VALIDATION', '全局搜索内容不能为空')
@@ -52,17 +73,19 @@ class SystemSearch {
       throw new AppError('VALIDATION', `搜索根目录不存在：${rootPath}`)
     }
 
-    if (mode === 'content') return this.searchContent(rootPath, normalizedQuery, options)
+    if (mode === 'content') return this.searchContent(rootPath, normalizedQuery, options, abortSignal)
 
-    return this.searchPaths(rootPath, normalizedQuery, options)
+    return this.searchPaths(rootPath, normalizedQuery, options, abortSignal)
   }
 
   /** 搜索路径名称，使用 WorkspaceSearchHelper 的路径评分逻辑。 */
   private async searchPaths(
     rootPath: string,
     query: string,
-    options: SystemGlobalSearchOptions
+    options: SystemGlobalSearchOptions,
+    abortSignal?: AbortSignal
   ): Promise<SystemGlobalSearchResult> {
+    abortSignal?.throwIfAborted()
     const limit = this.normalizeLimit(options.limit)
     const maxDepth = this.normalizeMaxDepth(options.maxDepth, DEFAULT_PATH_MAX_DEPTH)
     const includeHidden =!!options.includeHidden
@@ -70,6 +93,9 @@ class SystemSearch {
     const extensions = this.createExtensionSet(options.extensions)
     const entryTypes = this.normalizeEntryTypes(options.entryTypes)
     const pathMatchMode = options.pathMatchMode ?? DEFAULT_PATH_MATCH_MODE
+    const ignorePolicy = await createSystemSearchIgnorePolicy(rootPath, {
+      unrestricted: options.unrestricted,
+    })
     const candidates: PathSearchCandidate[] = []
     let matchCount = 0
 
@@ -82,6 +108,8 @@ class SystemSearch {
       extensions,
       includeHidden,
       unrestricted,
+      ignorePolicy,
+      abortSignal,
       maxDepth,
       depth: 0,
       candidates,
@@ -114,8 +142,10 @@ class SystemSearch {
   private async searchContent(
     rootPath: string,
     query: string,
-    options: SystemGlobalSearchOptions
+    options: SystemGlobalSearchOptions,
+    abortSignal?: AbortSignal
   ): Promise<SystemGlobalSearchResult> {
+    abortSignal?.throwIfAborted()
     const limit = this.normalizeLimit(options.limit)
     const maxDepth = this.normalizeMaxDepth(options.maxDepth, DEFAULT_CONTENT_MAX_DEPTH)
     const includeHidden =!!options.includeHidden
@@ -128,6 +158,9 @@ class SystemSearch {
     const caseSensitive =!!options.caseSensitive
     const regex =!!options.regex
     const matcher = regex ? new RegExp(query, caseSensitive ? 'g' : 'gi') : null
+    const ignorePolicy = await createSystemSearchIgnorePolicy(rootPath, {
+      unrestricted: options.unrestricted,
+    })
     const matches: WorkspaceSearchMatch[] = []
 
     const truncated = await this.collectContentMatches({
@@ -140,6 +173,8 @@ class SystemSearch {
       extensions,
       includeHidden,
       unrestricted,
+      ignorePolicy,
+      abortSignal,
       maxDepth,
       limit,
       maxResultsPerFile,
@@ -170,12 +205,15 @@ class SystemSearch {
     extensions: ReadonlySet<string>
     includeHidden: boolean
     unrestricted: boolean
+    ignorePolicy: SystemSearchIgnorePolicy
+    abortSignal?: AbortSignal
     maxDepth: number
     depth: number
     candidates: PathSearchCandidate[]
     limit: number
     onMatch: () => void
   }): Promise<void> {
+    args.abortSignal?.throwIfAborted()
     if (args.depth > args.maxDepth) return
 
     const currentStats = await stat(args.currentPath).catch(() => null)
@@ -200,6 +238,7 @@ class SystemSearch {
     )
 
     for (const entry of sortedEntries) {
+      args.abortSignal?.throwIfAborted()
       if (
         this.shouldSkipEntry(entry.name, entry.isDirectory(), args.includeHidden, args.unrestricted)
       ) {
@@ -211,7 +250,12 @@ class SystemSearch {
       }
 
       const entryPath = join(args.currentPath, entry.name)
+      if (await args.ignorePolicy.shouldSkip(entryPath, entry.isDirectory())) {
+        continue
+      }
+
       if (entry.isDirectory()) {
+        if (this.shouldSkipProtectedDirectory(entryPath, args.rootPath)) continue
         await this.collectMatchingPaths({
           ...args,
           currentPath: entryPath,
@@ -287,12 +331,15 @@ class SystemSearch {
     extensions: ReadonlySet<string>
     includeHidden: boolean
     unrestricted: boolean
+    ignorePolicy: SystemSearchIgnorePolicy
+    abortSignal?: AbortSignal
     maxDepth: number
     limit: number
     maxResultsPerFile: number
     depth: number
     results: WorkspaceSearchMatch[]
   }): Promise<boolean> {
+    args.abortSignal?.throwIfAborted()
     if (args.results.length >= args.limit) return true
 
     if (args.depth > args.maxDepth) return false
@@ -318,6 +365,7 @@ class SystemSearch {
       left.name.localeCompare(right.name, 'en')
     )
     for (const entry of sortedEntries) {
+      args.abortSignal?.throwIfAborted()
       if (args.results.length >= args.limit) return true
 
       if (
@@ -331,7 +379,12 @@ class SystemSearch {
       }
 
       const entryPath = join(args.currentPath, entry.name)
+      if (await args.ignorePolicy.shouldSkip(entryPath, entry.isDirectory())) {
+        continue
+      }
+
       if (entry.isDirectory()) {
+        if (this.shouldSkipProtectedDirectory(entryPath, args.rootPath)) continue
         const truncated = await this.collectContentMatches({
           ...args,
           currentPath: entryPath,
@@ -372,7 +425,9 @@ class SystemSearch {
     maxResultsPerFile: number
     limit: number
     results: WorkspaceSearchMatch[]
+    abortSignal?: AbortSignal
   }): Promise<void> {
+    args.abortSignal?.throwIfAborted()
     const fileStats = await stat(args.currentPath).catch(() => null)
     if (!fileStats || fileStats.size > MAX_SEARCH_FILE_BYTES) return
 
@@ -383,6 +438,7 @@ class SystemSearch {
     let fileResultCount = 0
 
     for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
+      args.abortSignal?.throwIfAborted()
       if (args.results.length >= args.limit || fileResultCount >= args.maxResultsPerFile) return
 
       const line = lines[lineIndex]
@@ -457,6 +513,16 @@ class SystemSearch {
     unrestricted: boolean
   ): boolean {
     return shouldSkipSystemSearchEntry(name, isDirectory, includeHidden, unrestricted)
+  }
+
+  /** 避免递归搜索触发 macOS TCC 保护目录的隐私授权弹窗。 */
+  private shouldSkipProtectedDirectory(candidatePath: string, rootPath: string): boolean {
+    return shouldSkipSystemSearchProtectedDirectory({
+      platform: this.platform,
+      homeDir: this.homeDir,
+      rootPath,
+      candidatePath,
+    })
   }
 
   /** 普通字符串匹配。 */

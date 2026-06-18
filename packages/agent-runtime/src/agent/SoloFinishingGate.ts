@@ -1,13 +1,17 @@
 import type { ModelMessage } from 'ai'
 
+import { AppError } from '@velaros/core/error'
 import type { ScopedLog } from '@velaros/core/logger'
 import type {
   AutoVerificationMode,
+  ExecutionTaskPlanStep,
   StreamTurnEndPayload,
 } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
 
 import type { AutoVerificationGateResult } from '../coding'
+import { evaluateKernelFinalReadiness } from '../kernel'
+import type { CodingSessionSnapshot } from '../reminders'
 
 import { createInternalFollowUpMessage } from './history'
 import { consumeSoloRuntimeGuidance } from './SoloRuntimeGuidance'
@@ -52,7 +56,9 @@ type SoloFinishingGateResult =
       reason:
         | 'finishing-reminder'
         | 'verification-followup'
+        | 'final-readiness'
         | 'user-guidance'
+        | 'execution-plan-required'
         | 'goal-status-required'
     }
   | { status: 'aborted' }
@@ -66,6 +72,29 @@ interface SoloGoalFinishingState {
   status: SoloGoalFinishingStatus
   objective?: LooseOptional<string>
   blockedAuditTurns?: LooseOptional<number>
+}
+
+interface SoloExecutionPlanFinishingState {
+  total: number
+  unresolved: Array<Pick<ExecutionTaskPlanStep, 'id' | 'title' | 'status'>>
+}
+
+function isExecutionPlanStepResolved(step: Pick<ExecutionTaskPlanStep, 'status'>): boolean {
+  return step.status === 'completed' || step.status === 'skipped'
+}
+
+function buildExecutionPlanRequiredReminder(state: SoloExecutionPlanFinishingState): string {
+  const unresolved = state.unresolved
+    .slice(0, 6)
+    .map((step, index) => `${index + 1}. [${step.status}] ${step.title}`)
+    .join('\n')
+
+  return [
+    '[系统] 执行计划收尾检查未通过。',
+    `当前计划共有 ${state.total} 步，仍有 ${state.unresolved.length} 步未收束：`,
+    unresolved,
+    '必须继续推进这些步骤；如果某步已经完成、跳过或废弃，请先调用 update_plan 更新完整计划状态，再尝试收尾。',
+  ].join('\n')
 }
 
 function buildGoalStatusRequiredReminder(state: SoloGoalFinishingState): string {
@@ -120,6 +149,21 @@ async function runSoloFinishingGate<
     return { status: 'continue', reason: 'verification-followup' }
   }
 
+  const snapshot = readCodingSessionSnapshot(input.toolContext, input.log)
+  const finalReadiness = evaluateKernelFinalReadiness({
+    autoVerificationMode: input.autoVerificationMode,
+    snapshot,
+  })
+  if (!finalReadiness.allowed && finalReadiness.followupMessage) {
+    input.history.push(createInternalFollowUpMessage(finalReadiness.followupMessage))
+    input.events.emitRuntime(ChatRuntimeEvents.turnEnd(input.turn))
+    input.log.debug('turn blocked by final readiness gate', {
+      turn: input.turn,
+      reason: finalReadiness.reason,
+    })
+    return { status: 'continue', reason: 'final-readiness' }
+  }
+
   if (input.abortSignal.aborted) {
     input.emitAbort()
     input.events.emitRuntime(ChatRuntimeEvents.turnEnd(input.turn))
@@ -139,6 +183,19 @@ async function runSoloFinishingGate<
     return { status: 'continue', reason: 'user-guidance' }
   }
 
+  const executionPlanState = readExecutionPlanFinishingState(input.toolContext, input.log)
+  if (executionPlanState && !executionPlanState.unresolved.isEmpty) {
+    input.history.push(createInternalFollowUpMessage(
+      buildExecutionPlanRequiredReminder(executionPlanState)
+    ))
+    input.events.emitRuntime(ChatRuntimeEvents.turnEnd(input.turn))
+    input.log.debug('turn continued by execution plan gate', {
+      turn: input.turn,
+      unresolvedSteps: executionPlanState.unresolved.length,
+    })
+    return { status: 'continue', reason: 'execution-plan-required' }
+  }
+
   if (input.goalMode && input.inspectGoalState) {
     const goalState = await input.inspectGoalState()
     if (!goalState.terminal) {
@@ -156,6 +213,54 @@ async function runSoloFinishingGate<
   input.events.emitRuntime(ChatRuntimeEvents.turnEnd(input.turn))
   input.log.debug('agent done', { turns: input.turn })
   return { status: 'completed' }
+}
+
+function readExecutionPlanFinishingState(
+  toolContext: unknown,
+  log: Pick<ScopedLog, 'warn'>
+): Nullable<SoloExecutionPlanFinishingState> {
+  if (!isPlainObject(toolContext)) return null
+  const execution = toolContext.execution
+  if (!isPlainObject(execution) || !isFunction(execution.getCurrentPlan)) return null
+
+  try {
+    const plan = execution.getCurrentPlan() as ExecutionTaskPlanStep[]
+    if (!isArray(plan) || plan.isEmpty) return null
+
+    return {
+      total: plan.length,
+      unresolved: plan
+        .filter((step) => !isExecutionPlanStepResolved(step))
+        .map((step) => ({
+          id: step.id,
+          title: step.title,
+          status: step.status,
+        })),
+    }
+  } catch (error) {
+    log.warn('execution plan readiness read failed', {
+      error: AppError.getMessage(error),
+    })
+    return null
+  }
+}
+
+function readCodingSessionSnapshot(
+  toolContext: unknown,
+  log: Pick<ScopedLog, 'warn'>
+): Nullable<CodingSessionSnapshot> {
+  if (!isPlainObject(toolContext)) return null
+  const codingSession = toolContext.codingSession
+  if (!isPlainObject(codingSession) || !isFunction(codingSession.getSnapshot)) return null
+
+  try {
+    return codingSession.getSnapshot() as CodingSessionSnapshot
+  } catch (error) {
+    log.warn('final readiness snapshot read failed', {
+      error: AppError.getMessage(error),
+    })
+    return null
+  }
 }
 
 export { runSoloFinishingGate }

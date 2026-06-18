@@ -67,6 +67,29 @@ test('forkForSubAgent inherits approval snapshot but isolates later approvals bo
   assert.deepEqual(parentApproved, ['workspace-edit', 'workspace-inspect'])
 })
 
+test('forkForSubAgent inherits parent denied tool categories', () => {
+  const parent = new CodingSessionTracker(
+    ['general'],
+    [],
+    [],
+    [],
+    {
+      deniedToolCategories: ['memory'],
+      toolCategoryToolNames: {
+        general: ['tool_map'],
+        memory: ['save_memory'],
+      },
+    }
+  )
+
+  assert.equal(parent.isToolCategoryAllowed('memory'), false)
+
+  const child = parent.forkForSubAgent()
+  assert.equal(child.isToolCategoryAllowed('memory'), false)
+  assert.deepEqual(child.enableToolCategories(['memory'], 'child request'), ['general'])
+  assert.equal(child.hasToolCategoryAccess('memory'), false)
+})
+
 test('concurrent forks keep independent edit batches', () => {
   const parent = makeTracker()
   const a = parent.forkForSubAgent()

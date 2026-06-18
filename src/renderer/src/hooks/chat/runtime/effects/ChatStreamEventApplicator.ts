@@ -17,6 +17,8 @@ import {
   applyStreamErrorToSession,
   applyStreamStateToSession,
   applyToolCallToSession,
+  applyToolMetadataToSession,
+  applyToolProgressToSession,
   applyToolResultToSession,
   applyWorkerThreadEventToSession,
 } from '../../state/stream/chatStreamState'
@@ -94,6 +96,18 @@ export class ChatStreamEventApplicator {
         if (flushFirst) this.context.flushPendingTextDelta(sessionId, true)
         this.context.updateSession(sessionId, (session) =>
           applyToolCallToSession(session, event.payload)
+        )
+        return
+      case 'tool-progress':
+        if (flushFirst) this.context.flushPendingTextDelta(sessionId, true)
+        this.context.updateSession(sessionId, (session) =>
+          applyToolProgressToSession(session, event.payload)
+        )
+        return
+      case 'tool-metadata':
+        if (flushFirst) this.context.flushPendingTextDelta(sessionId, true)
+        this.context.updateSession(sessionId, (session) =>
+          applyToolMetadataToSession(session, event.payload)
         )
         return
       case 'tool-result':

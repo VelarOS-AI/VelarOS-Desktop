@@ -521,6 +521,84 @@ test('ToolContext remembers approved confirmation risk scopes within the session
   assert.equal(tracker.getToolLayerTelemetryMetrics().confirmCardsPerSession, 1)
 })
 
+test('ToolContext coalesces concurrent confirmation decisions with the same risk scope', async () => {
+  const helper = createToolContextBuilder()
+  const tracker = new CodingSessionTracker(['general'])
+  const calls: string[] = []
+  let resolveDecision: (decision: { approved: boolean; message: Nullable<string> }) => void = () => {
+    throw new Error('pending decision resolver was not initialized')
+  }
+  const pendingDecision = new Promise<{ approved: boolean; message: Nullable<string> }>((resolve) => {
+    resolveDecision = resolve
+  })
+  const context = helper.buildToolContext({
+    abortController: new AbortController(),
+    config: {
+      grantedPermissions: [],
+      windowId: 1,
+      sessionId: 'session-1',
+      locale: 'zh-CN',
+    },
+    codingSession: tracker,
+    roleState: {
+      getAllowedToolNames: () => [],
+      getEnabledToolCategories: () => [],
+      getResolution: () =>
+        ({
+          id: 'solo-agent',
+          label: 'Single model agent',
+          description: '',
+          nextAllowedRoles: [],
+        }) as any,
+    },
+    memoryDomainService: {} as any,
+    knowledgeDomainService: {} as any,
+    disabledToolNames: [],
+    systemDomainService: {} as any,
+    workspaceRootService: {
+      isBrowserModeActive: () => false,
+      getBrowserSiteContext: () => null,
+      hasActiveProjectRoot: () => true,
+    } as any,
+    workspaceDomainService: {} as any,
+    workspaceKernelRegistry: {
+      getOrCreate: async () => ({}) as any,
+      get: () => ({}) as any,
+      has: () => false,
+      getBridge: () => undefined,
+    } as any,
+    execution: {
+      executionId: 'execution-1',
+      awaitConfirmation: async () => undefined,
+      awaitConfirmationDecision: async (message: string) => {
+        calls.push(message)
+        return pendingDecision
+      },
+      awaitUserInput: async () => '',
+    } as any,
+    query: async () => '',
+  })
+
+  const first = context.execution!.awaitConfirmationDecision('dangerous command one', undefined, {
+    approvalRisk: 'high',
+    riskScope: 'command:dangerous',
+  } as any)
+  const second = context.execution!.awaitConfirmationDecision('dangerous command two', undefined, {
+    approvalRisk: 'high',
+    riskScope: 'command:dangerous',
+  } as any)
+
+  await Promise.resolve()
+  assert.deepEqual(calls, ['dangerous command one'])
+  assert.equal(tracker.getToolLayerTelemetryMetrics().confirmCardsPerSession, 1)
+
+  resolveDecision({ approved: true, message: null })
+  assert.deepEqual(await Promise.all([first, second]), [
+    { approved: true, message: null },
+    { approved: true, message: null },
+  ])
+})
+
 test('ToolContext does not let remembered risk scopes bypass manual confirmations', async () => {
   const helper = createToolContextBuilder()
   const tracker = new CodingSessionTracker(['general'])

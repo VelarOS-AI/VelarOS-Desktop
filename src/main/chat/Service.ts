@@ -1,5 +1,6 @@
 import { type BrowserWindow } from 'electron'
 
+import type { KernelBackgroundJobManager } from '@velaros/agent-runtime'
 import { chatStreamProtocol } from '@velaros/core/chat-stream'
 import { resolveThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
 import type { SerializedError } from '@velaros/core/error'
@@ -64,6 +65,7 @@ import type { ChatStateStore } from '../storage/chat/StateStore'
 
 import type { ChatContextRetrievalService } from './ContextRetrievalService'
 import { type ChatExecutionCoordinator } from './ExecutionCoordinator'
+import { ChatKernelSessionBridge } from './KernelSessionBridge'
 import type { SessionSearchService } from './SessionSearchService'
 import { chatStreamSnapshotStore } from './StreamSnapshots'
 
@@ -78,6 +80,8 @@ interface ChatServiceOptions {
   thinkingTranslationTimeoutMs?: number
   modelRequestService?: ModelRequestService
   streamText?: ModelRequestStreamText
+  kernelSessionBridge?: ChatKernelSessionBridge
+  backgroundJobManager?: KernelBackgroundJobManager
 }
 
 /**
@@ -107,6 +111,7 @@ class ChatService {
   private readonly pendingWrites = new Set<Promise<void>>()
   private readonly thinkingTranslationTimeoutMs: number
   private readonly modelRequestService: ModelRequestService
+  private readonly kernelSessionBridge: ChatKernelSessionBridge
 
   constructor(
     /** 执行生命周期：abort、provideInput、confirmation、pending 检测。 */
@@ -133,6 +138,13 @@ class ChatService {
     )
     this.modelRequestService =
       options.modelRequestService ?? new ModelRequestService({ streamText: options.streamText })
+    this.kernelSessionBridge =
+      options.kernelSessionBridge ??
+      new ChatKernelSessionBridge({
+        executionService,
+        executionCoordinator,
+        backgroundJobManager: options.backgroundJobManager,
+      })
   }
 
   /**
@@ -140,9 +152,7 @@ class ChatService {
    * 不 await 模型细节——Coordinator 内部 Solo run + stream 异步完成。
    */
   public async handleSend(win: BrowserWindow, payload: ChatSendRequest): Promise<void> {
-    void this.executionCoordinator.run(win, payload).catch((error) => {
-      this.log.error('聊天执行异步失败', AppError.from(error))
-    })
+    await this.kernelSessionBridge.send(win, payload)
   }
 
   /**
@@ -158,8 +168,8 @@ class ChatService {
    * 恢复「等待用户输入」的执行（表单/选项卡片提交）。
    * 按 sessionId 定位当前活跃 execution。
    */
-  public handleProvideInput(payload: ExecutionProvideInputRequest): void {
-    this.executionService.provideInputForSourceSession(payload)
+  public async handleProvideInput(payload: ExecutionProvideInputRequest): Promise<void> {
+    await this.kernelSessionBridge.answer(payload)
   }
 
   /**
@@ -172,10 +182,7 @@ class ChatService {
       throw new AppError('VALIDATION', '引导消息为空或不是用户消息。')
     }
 
-    await this.executionService.provideGuidanceForSourceSession({
-      sessionId: payload.sessionId,
-      message,
-    })
+    await this.kernelSessionBridge.provideGuidance(payload, message)
   }
 
   /** 中断指定子智能体 worker，不影响主 execution。 */
@@ -195,21 +202,24 @@ class ChatService {
   /**
    * 用户对 permission/confirmation 卡片的 approve/reject。
    */
-  public handleResolveConfirmation(payload: ExecutionResolveConfirmationRequest): void {
-    this.executionService.resolveConfirmationForSourceSession(payload)
+  public async handleResolveConfirmation(
+    payload: ExecutionResolveConfirmationRequest
+  ): Promise<void> {
+    await this.kernelSessionBridge.approve(payload)
   }
 
   /**
    * 查询某 session 是否存在指定 kind 的 pending interaction（UI 禁用发送等）。
    */
-  public handleHasPendingInteraction(
+  public async handleHasPendingInteraction(
     payload: ExecutionHasPendingInteractionRequest
-  ): ExecutionHasPendingInteractionResult {
+  ): Promise<ExecutionHasPendingInteractionResult> {
+    const status = await this.kernelSessionBridge.runtimeStatus(payload.sessionId)
     return {
-      available: this.executionService.hasPendingInteractionForSourceSession(
-        payload.sessionId,
-        payload.kind
-      ),
+      available:
+        payload.kind === 'confirmation'
+          ? status.hasPendingConfirmation
+          : status.hasPendingInput,
     }
   }
 
@@ -220,14 +230,23 @@ class ChatService {
   public handleAbort(window: Nullable<BrowserWindow>, payload: ChatAbortRequest): void {
     if (!payload?.sessionId) return
 
-    const abortedExecutionId = this.executionService.abortSourceSession(payload.sessionId)
-    if (abortedExecutionId && window && !window.isDestroyed()) {
-      this.emitSourceSessionStreamAborted(window, payload.sessionId, '用户停止了运行。')
-    }
+    void this.kernelSessionBridge
+      .cancel(payload.sessionId)
+      .then((result) => {
+        if (result.aborted && window && !window.isDestroyed()) {
+          this.emitSourceSessionStreamAborted(window, payload.sessionId, '用户停止了运行。')
+        }
 
-    if (window && isPresent(window.id)) {
-      this.log.info('stream abort requested', { winId: window.id, sessionId: payload.sessionId })
-    }
+        if (window && isPresent(window.id)) {
+          this.log.info('stream abort requested', {
+            winId: window.id,
+            sessionId: payload.sessionId,
+          })
+        }
+      })
+      .catch((error) => {
+        this.log.error('kernel session cancel failed', AppError.from(error))
+      })
   }
 
   private emitSourceSessionStreamAborted(

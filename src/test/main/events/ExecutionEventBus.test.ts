@@ -64,6 +64,17 @@ test('ExecutionEventBus emits typed tool lifecycle agent events', () => {
     toolName: 'read_file',
     args: { path: 'src/main.ts' },
   })
+  bus.emitToolMetadata({
+    toolCallId: 'tool-1',
+    title: 'Reading source',
+    metadata: { path: 'src/main.ts' },
+    timestamp: 122,
+  })
+  bus.emitToolProgress({
+    toolCallId: 'tool-1',
+    chunk: 'reading file',
+    timestamp: 123,
+  })
   bus.emitToolDone({
     toolCallId: 'tool-1',
     result: { ok: true },
@@ -71,10 +82,15 @@ test('ExecutionEventBus emits typed tool lifecycle agent events', () => {
 
   assert.deepEqual(
     events.map((event) => event.type),
-    ['tool-start', 'tool-done']
+    ['tool-start', 'tool-metadata', 'tool-progress', 'tool-done']
   )
   assert.equal(events[0]?.type === 'tool-start' ? events[0].toolName : null, 'read_file')
-  assert.deepEqual(events[1]?.type === 'tool-done' ? events[1].result : null, { ok: true })
+  assert.equal(
+    events[1]?.type === 'tool-metadata' ? events[1].title : null,
+    'Reading source'
+  )
+  assert.equal(events[2]?.type === 'tool-progress' ? events[2].chunk : null, 'reading file')
+  assert.deepEqual(events[3]?.type === 'tool-done' ? events[3].result : null, { ok: true })
 })
 
 test('ExecutionEventBus worker bus hides worker chatter but forwards workspace refresh effects', () => {
@@ -153,6 +169,17 @@ test('ExecutionEventBus worker bus forwards worker tool events as thread chat ev
     toolName: 'run_command',
     args: { cmd: 'bun test' },
   })
+  workerBus.emitToolProgress({
+    toolCallId: 'worker-tool-1',
+    chunk: 'running test suite',
+    timestamp: 123,
+  })
+  workerBus.emitToolMetadata({
+    toolCallId: 'worker-tool-1',
+    title: 'Running tests',
+    metadata: { command: 'bun test' },
+    timestamp: 124,
+  })
   workerBus.emitToolDone({
     toolCallId: 'worker-tool-1',
     result: { status: 'passed' },
@@ -161,7 +188,7 @@ test('ExecutionEventBus worker bus forwards worker tool events as thread chat ev
 
   const workerEvents = events.filter((event) => event.type === 'worker-thread')
 
-  assert.equal(workerEvents.length, 2)
+  assert.equal(workerEvents.length, 4)
   assert.equal(workerEvents[0]?.type === 'worker-thread' ? workerEvents[0].payload.agentName : null, 'Forge')
   assert.equal(workerEvents[0]?.type === 'worker-thread' ? workerEvents[0].payload.event : null, 'chat-event')
   assert.equal(
@@ -170,6 +197,30 @@ test('ExecutionEventBus worker bus forwards worker tool events as thread chat ev
   )
   assert.equal(
     workerEvents[1]?.type === 'worker-thread' ? workerEvents[1].payload.chatEvent?.type : null,
+    'tool-progress'
+  )
+  assert.equal(
+    workerEvents[1]?.type === 'worker-thread'
+      ? workerEvents[1].payload.chatEvent?.type === 'tool-progress'
+        ? workerEvents[1].payload.chatEvent.chunk
+        : null
+      : null,
+    'running test suite'
+  )
+  assert.equal(
+    workerEvents[2]?.type === 'worker-thread' ? workerEvents[2].payload.chatEvent?.type : null,
+    'tool-metadata'
+  )
+  assert.equal(
+    workerEvents[2]?.type === 'worker-thread'
+      ? workerEvents[2].payload.chatEvent?.type === 'tool-metadata'
+        ? workerEvents[2].payload.chatEvent.title
+        : null
+      : null,
+    'Running tests'
+  )
+  assert.equal(
+    workerEvents[3]?.type === 'worker-thread' ? workerEvents[3].payload.chatEvent?.type : null,
     'tool-done'
   )
 })

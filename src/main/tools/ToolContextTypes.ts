@@ -99,6 +99,28 @@ export type {
   ToolPermission,
 } from '@velaros/core/types'
 
+export interface ToolRuntimeEvidenceApi {
+  /** 记录本次 agent 执行中新产生的 host-observed evidence。 */
+  record: (records: readonly ChatContextEvidenceRecord[]) => void
+  /** 读取本次 agent 执行中已产生的 runtime evidence。 */
+  list: () => readonly ChatContextEvidenceRecord[]
+}
+
+export interface ToolBackgroundJobOutputSnapshot {
+  id: string
+  sessionId: string
+  parentSessionId?: string
+  kind: string
+  label: string
+  status: 'running' | 'completed' | 'failed' | 'cancelled'
+  output: string
+}
+
+export interface ReadToolBackgroundJobOutputInput {
+  jobId: string
+  mode: 'incremental' | 'snapshot'
+}
+
 /** 工具访问工作区文件、代码索引、Git 和命令执行的 API。 */
 export interface ToolWorkspaceApi {
   /** 当前执行根路径。 */
@@ -162,7 +184,8 @@ export interface ToolWorkspaceApi {
   runCommand: (
     command: string,
     options?: WorkspaceRunCommandOptions,
-    allowDangerous?: boolean
+    allowDangerous?: boolean,
+    abortSignal?: AbortSignal
   ) => Promise<WorkspaceCommandResult>
 }
 
@@ -315,6 +338,8 @@ export interface ToolContext {
   contextPayloadStore?: ContextPayloadStore
   /** Context OS evidence ledger；compact 后 rehydration 注入 pinned evidence。 */
   evidenceLedger?: readonly ChatContextEvidenceRecord[]
+  /** 本次 agent 执行内即时增长的 host evidence；供后续同轮控制工具核验 claims。 */
+  runtimeEvidence?: ToolRuntimeEvidenceApi
   /** Context OS 派生视图已激活；为 true 时跳过 conversation 级 fold。 */
   contextViewActive?: boolean
   /** 当前角色信息。 */
@@ -358,6 +383,10 @@ export interface ToolContext {
   query: (task: string, opts?: SubAgentOptions) => Promise<string>
   /** 主 Agent 按需派发子 Agent（dispatch_agent 工具入口）。 */
   dispatchSubAgent?: (input: SubAgentDispatchInput) => Promise<string>
+  /** 读取当前会话拥有的内核后台 job 输出。 */
+  readBackgroundJobOutput?: (
+    input: ReadToolBackgroundJobOutputInput
+  ) => Promise<Nullable<ToolBackgroundJobOutputSnapshot>>
   /** 子 Agent 运行中请求父上下文扩展工具分类。父上下文中为空。 */
   requestToolCategoryAccess?: (
     categories: ToolCategoryId[],

@@ -133,6 +133,17 @@ export function CommandToolRenderDetails({
         </Stack>
       )}
 
+      {!!block.progress?.trim() && (
+        <Stack className={styles.section} gap="xs">
+          <Paragraph spacing="none" className={styles.sectionLabel}>
+            {t('commandTool.sectionProgress')}
+          </Paragraph>
+          <pre className={styles.code}>
+            {truncateLocalizedCommandOutput(block.progress.trim(), locale, 2400)}
+          </pre>
+        </Stack>
+      )}
+
       {!!stdout && (
         <Stack className={styles.section} gap="xs">
           <Paragraph spacing="none" className={styles.sectionLabel}>

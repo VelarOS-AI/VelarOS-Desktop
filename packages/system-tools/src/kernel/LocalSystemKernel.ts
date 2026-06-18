@@ -1,15 +1,22 @@
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { lstat, readdir } from 'node:fs/promises'
-import { cpus,freemem, homedir, loadavg, platform, release, totalmem } from 'node:os'
+import { cpus, freemem, homedir, loadavg, platform, release, totalmem } from 'node:os'
 import { basename, extname, isAbsolute, join, relative, resolve } from 'node:path'
 
 import { WorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
+import {
+  shouldSkipSystemSearchEntry,
+  shouldSkipSystemSearchProtectedDirectory,
+} from '@velaros/core/constants/workspaceVisibility'
 import { AppError } from '@velaros/core/error'
 import type {
   SystemActiveProjectInference,
   SystemBackgroundTaskQueryOptions,
   SystemBackgroundTaskRecord,
+  SystemBackgroundTaskStatus,
+  SystemBackgroundTaskTerminateRequest,
+  SystemBackgroundTaskTerminateResult,
   SystemCapabilityId,
   SystemCommandResult,
   SystemCommandRunQueryOptions,
@@ -49,26 +56,19 @@ import type {
   WorkspaceRootEntry,
   WorkspaceSearchMatch,
 } from '@velaros/core/types'
+import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
+import { createSystemSearchIgnorePolicy } from '@velaros/core/utils/SystemSearchIgnorePolicy'
+import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
-import { readSystemTextFileBuffer } from '../atomic/Filesystem.js'
+import { readSystemTextFile } from '../atomic/Filesystem.js'
 import type { SystemToolSystemApi } from '../Types.js'
 
 const DEFAULT_COMMAND_TIMEOUT_MS = 120_000
 const DEFAULT_OUTPUT_CHARS = 50_000
 const DEFAULT_SEARCH_LIMIT = 60
 const DEFAULT_SEARCH_MAX_DEPTH = 6
+const FORCE_KILL_DELAY_MS = 1_000
 const MAX_SEARCH_FILE_BYTES = 1024 * 1024
-const SKIPPED_SEARCH_NAMES = new Set([
-  '.git',
-  '.hg',
-  '.svn',
-  'node_modules',
-  'dist',
-  'build',
-  '.next',
-  '.turbo',
-  'Library',
-])
 const LOCAL_KERNEL_CAPABILITIES: SystemCapabilityId[] = [
   'workspace-roots',
   'run-command',
@@ -79,9 +79,12 @@ const LOCAL_KERNEL_CAPABILITIES: SystemCapabilityId[] = [
 ]
 
 const localBackgroundTasks = new Map<string, SystemBackgroundTaskRecord>()
+const log = Log.tag('LocalSystemKernel')
 
 interface LocalSystemKernelOptions {
   cwd: string
+  homeDir?: string
+  platform?: string
 }
 
 export function createLocalSystemKernel(options: LocalSystemKernelOptions): SystemToolSystemApi {
@@ -90,10 +93,14 @@ export function createLocalSystemKernel(options: LocalSystemKernelOptions): Syst
 
 class LocalSystemKernel implements SystemToolSystemApi {
   private readonly workspaceRoots: WorkspaceRootEntry[]
+  private readonly homeDir: string
+  private readonly hostPlatform: string
   private activeWorkspaceRoot: Nullable<string>
 
   constructor(options: LocalSystemKernelOptions) {
     const root = resolve(options.cwd)
+    this.homeDir = options.homeDir ?? homedir()
+    this.hostPlatform = options.platform ?? platform()
     this.activeWorkspaceRoot = root
     this.workspaceRoots = [
       {
@@ -183,16 +190,20 @@ class LocalSystemKernel implements SystemToolSystemApi {
     }
   }
 
-  public async globalSearch(options: SystemGlobalSearchOptions): Promise<SystemGlobalSearchResult> {
+  public async globalSearch(
+    options: SystemGlobalSearchOptions,
+    abortSignal?: AbortSignal
+  ): Promise<SystemGlobalSearchResult> {
+    abortSignal?.throwIfAborted()
     const mode = options.mode ?? 'paths'
-    const rootPath = this.resolvePath(options.rootPath ?? this.activeWorkspaceRoot ?? homedir())
+    const rootPath = this.resolvePath(options.rootPath ?? this.activeWorkspaceRoot ?? this.homeDir)
     const rootStats = await lstat(rootPath).catch(() => null)
     if (!rootStats) {
       throw new AppError('NOT_FOUND', `Search root not found: ${rootPath}`)
     }
 
-    if (mode === 'content') return this.searchContent(rootPath, options)
-    return this.searchPaths(rootPath, options)
+    if (mode === 'content') return this.searchContent(rootPath, options, abortSignal)
+    return this.searchPaths(rootPath, options, abortSignal)
   }
 
   public async listProcesses(options: SystemProcessQueryOptions = {}): Promise<SystemProcessInfo[]> {
@@ -255,7 +266,7 @@ class LocalSystemKernel implements SystemToolSystemApi {
   ): Promise<SystemBackgroundTaskRecord[]> {
     const tasks = [...localBackgroundTasks.values()].map((task) => ({
       ...task,
-      status: this.isProcessAlive(task.pid) ? 'running' as const : 'exited' as const,
+      status: this.resolveBackgroundTaskStatus(task),
       updatedAt: Date.now(),
     }))
     const sessionIds = new Set(options.sessionIds ?? [])
@@ -268,6 +279,68 @@ class LocalSystemKernel implements SystemToolSystemApi {
         return true
       })
       .slice(0, options.limit ?? 50)
+  }
+
+  public terminateBackgroundTask(
+    request: SystemBackgroundTaskTerminateRequest
+  ): SystemBackgroundTaskTerminateResult {
+    const taskId = request.taskId.trim()
+    if (!taskId) {
+      throw new AppError('VALIDATION', '后台任务 id 不能为空。')
+    }
+
+    const task = localBackgroundTasks.get(taskId)
+    if (!task) {
+      throw new AppError('NOT_FOUND', `未找到后台任务：${taskId}`)
+    }
+
+    if (request.sessionId && task.sessionId !== request.sessionId) {
+      throw new AppError('PERMISSION', '后台任务不属于当前会话。', undefined, {
+        taskId,
+        sessionId: request.sessionId,
+        ownerSessionId: task.sessionId,
+      })
+    }
+
+    const signal = request.force ? 'SIGKILL' : 'SIGTERM'
+    const statusBefore = this.resolveBackgroundTaskStatus(task)
+    let terminated = false
+    let message = statusBefore === 'running' ? '后台进程已发送终止信号。' : '后台进程已经不在运行。'
+
+    if (statusBefore === 'running') {
+      try {
+        this.killProcessTree(task.pid, signal)
+        terminated = true
+      } catch (error) {
+        if (this.isProcessMissingError(error)) {
+          message = '后台进程已经退出。'
+        } else {
+          throw new AppError('PLATFORM', '终止后台进程失败。', error, {
+            taskId,
+            pid: task.pid,
+            signal,
+          })
+        }
+      }
+    }
+
+    const updatedTask = {
+      ...task,
+      updatedAt: Date.now(),
+      status: this.resolveBackgroundTaskStatus(task),
+    }
+    localBackgroundTasks.set(taskId, updatedTask)
+
+    return {
+      taskId,
+      sessionId: task.sessionId,
+      pid: task.pid,
+      signal,
+      statusBefore,
+      statusAfter: updatedTask.status,
+      terminated,
+      message,
+    }
   }
 
   public listWorkspaceRoots(): WorkspaceRootEntry[] {
@@ -298,7 +371,7 @@ class LocalSystemKernel implements SystemToolSystemApi {
       this.workspaceRoots.splice(index, 1)
     }
     if (this.activeWorkspaceRoot === rootPath) {
-      this.activeWorkspaceRoot = this.workspaceRoots[0]?.path ?? null
+      this.activeWorkspaceRoot = toNullable(this.workspaceRoots[0]?.path)
     }
     return this.listWorkspaceRoots()
   }
@@ -365,7 +438,7 @@ class LocalSystemKernel implements SystemToolSystemApi {
     _allowDangerous = false,
     abortSignal?: AbortSignal
   ): Promise<SystemCommandResult> {
-    const cwd = this.resolvePath(options.cwd ?? this.activeWorkspaceRoot ?? homedir())
+    const cwd = this.resolvePath(options.cwd ?? this.activeWorkspaceRoot ?? this.homeDir)
     const startedAt = Date.now()
     if (options.background) {
       const child = spawn(command, {
@@ -379,13 +452,13 @@ class LocalSystemKernel implements SystemToolSystemApi {
       const taskId = randomUUID()
       const backgroundProcess = {
         taskId,
-        sessionId: options.sessionId ?? null,
+        sessionId: toNullable(options.sessionId),
         pid: child.pid ?? 0,
         logPath: null,
         ports: [],
         reason: null,
-        terminateCommand: child.pid ? `kill ${child.pid}` : null,
-        forceTerminateCommand: child.pid ? `kill -9 ${child.pid}` : null,
+        terminateCommand: child.pid ? this.buildTerminateCommand(child.pid) : null,
+        forceTerminateCommand: child.pid ? this.buildTerminateCommand(child.pid, true) : null,
         fallbackTerminateCommand: null,
         requested: true,
         autoStarted: false,
@@ -393,7 +466,7 @@ class LocalSystemKernel implements SystemToolSystemApi {
       localBackgroundTasks.set(taskId, {
         id: taskId,
         runId: taskId,
-        sessionId: options.sessionId ?? null,
+        sessionId: toNullable(options.sessionId),
         scope: 'system',
         command,
         cwd,
@@ -504,8 +577,10 @@ class LocalSystemKernel implements SystemToolSystemApi {
 
   private async searchPaths(
     rootPath: string,
-    options: SystemGlobalSearchOptions
+    options: SystemGlobalSearchOptions,
+    abortSignal?: AbortSignal
   ): Promise<SystemGlobalSearchResult> {
+    abortSignal?.throwIfAborted()
     const query = options.query.trim()
     const limit = options.limit ?? DEFAULT_SEARCH_LIMIT
     const maxDepth = options.maxDepth ?? DEFAULT_SEARCH_MAX_DEPTH
@@ -514,17 +589,30 @@ class LocalSystemKernel implements SystemToolSystemApi {
     const entryTypes = new Set(options.entryTypes ?? ['file', 'directory'])
     let matched = 0
 
-    await this.walkSearchRoot(rootPath, maxDepth, options, async (absolutePath, type) => {
-      if (!entryTypes.has(type)) return false
-      if (type === 'file' && extensions.size > 0 && !extensions.has(extname(absolutePath).toLowerCase())) return false
-      const relativePath = relative(rootPath, absolutePath) || '.'
-      if (!this.matchesPath(relativePath, query, options.pathMatchMode ?? 'contains')) return false
-      matched += 1
-      if (entries.length < limit) {
-        entries.push({ path: relativePath, type })
+    await this.walkSearchRoot(
+      rootPath,
+      maxDepth,
+      options,
+      abortSignal,
+      async (absolutePath, type) => {
+        if (!entryTypes.has(type)) return false
+        if (
+          type === 'file' &&
+          extensions.size > 0 &&
+          !extensions.has(extname(absolutePath).toLowerCase())
+        ) return false
+
+        const relativePath = relative(rootPath, absolutePath) || '.'
+        if (!this.matchesPath(relativePath, query, options.pathMatchMode ?? 'contains')) {
+          return false
+        }
+        matched += 1
+        if (entries.length < limit) {
+          entries.push({ path: relativePath, type })
+        }
+        return entries.length >= limit
       }
-      return entries.length >= limit
-    })
+    )
 
     entries.sort((left, right) => left.path.localeCompare(right.path, 'en'))
     return {
@@ -538,8 +626,10 @@ class LocalSystemKernel implements SystemToolSystemApi {
 
   private async searchContent(
     rootPath: string,
-    options: SystemGlobalSearchOptions
+    options: SystemGlobalSearchOptions,
+    abortSignal?: AbortSignal
   ): Promise<SystemGlobalSearchResult> {
+    abortSignal?.throwIfAborted()
     const query = options.query.trim()
     const limit = options.limit ?? DEFAULT_SEARCH_LIMIT
     const maxDepth = options.maxDepth ?? DEFAULT_SEARCH_MAX_DEPTH
@@ -548,38 +638,45 @@ class LocalSystemKernel implements SystemToolSystemApi {
     const matches: WorkspaceSearchMatch[] = []
     const matcher = this.createContentMatcher(query, !!options.regex, !!options.caseSensitive)
 
-    const truncated = await this.walkSearchRoot(rootPath, maxDepth, options, async (absolutePath, type) => {
-      if (type !== 'file') return false
-      if (extensions.size > 0 && !extensions.has(extname(absolutePath).toLowerCase())) return false
-      const stats = await lstat(absolutePath).catch(() => null)
-      if (!stats || stats.size > MAX_SEARCH_FILE_BYTES) return false
+    const truncated = await this.walkSearchRoot(
+      rootPath,
+      maxDepth,
+      options,
+      abortSignal,
+      async (absolutePath, type) => {
+        if (type !== 'file') return false
+        if (extensions.size > 0 && !extensions.has(extname(absolutePath).toLowerCase())) {
+          return false
+        }
+        const stats = await lstat(absolutePath).catch(() => null)
+        if (!stats || stats.size > MAX_SEARCH_FILE_BYTES) return false
 
-      let content: string
-      try {
-        content = (await readSystemTextFileBuffer(absolutePath)).toString('utf-8')
-      } catch {
-        return false
-      }
+        abortSignal?.throwIfAborted()
+        const textFile = await readSystemTextFile(absolutePath).catch(() => null)
+        if (!textFile) return false
+        const content = textFile.content
 
-      let perFileMatches = 0
-      const lines = content.split(/\r?\n/)
-      for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
-        const line = lines[lineIndex] ?? ''
-        for (const column of matcher(line)) {
-          matches.push({
-            path: relative(rootPath, absolutePath) || basename(absolutePath),
-            line: lineIndex + 1,
-            column,
-            excerpt: line.trim(),
-          })
-          perFileMatches += 1
+        let perFileMatches = 0
+        const lines = content.split(/\r?\n/)
+        for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
+          abortSignal?.throwIfAborted()
+          const line = lines[lineIndex] ?? ''
+          for (const column of matcher(line)) {
+            matches.push({
+              path: relative(rootPath, absolutePath) || basename(absolutePath),
+              line: lineIndex + 1,
+              column,
+              excerpt: line.trim(),
+            })
+            perFileMatches += 1
+            if (matches.length >= limit || perFileMatches >= maxResultsPerFile) break
+          }
           if (matches.length >= limit || perFileMatches >= maxResultsPerFile) break
         }
-        if (matches.length >= limit || perFileMatches >= maxResultsPerFile) break
-      }
 
-      return matches.length >= limit
-    })
+        return matches.length >= limit
+      }
+    )
 
     return {
       mode: 'content',
@@ -594,21 +691,38 @@ class LocalSystemKernel implements SystemToolSystemApi {
     rootPath: string,
     maxDepth: number,
     options: Pick<SystemGlobalSearchOptions, 'includeHidden' | 'unrestricted'>,
+    abortSignal: AbortSignal | undefined,
     onEntry: (absolutePath: string, type: WorkspaceFileEntry['type']) => Promise<boolean>
   ): Promise<boolean> {
+    abortSignal?.throwIfAborted()
+    const ignorePolicy = await createSystemSearchIgnorePolicy(rootPath, {
+      unrestricted: options.unrestricted,
+    })
     const visit = async (currentPath: string, depth: number): Promise<boolean> => {
+      abortSignal?.throwIfAborted()
       if (depth > maxDepth) return false
       const stats = await lstat(currentPath).catch(() => null)
       if (!stats || stats.isSymbolicLink()) return false
 
       const type = stats.isDirectory() ? 'directory' : 'file'
-      if (currentPath !== rootPath && await onEntry(currentPath, type)) return true
+      if (currentPath !== rootPath) {
+        if (this.shouldSkipSearchEntry(basename(currentPath), type === 'directory', options)) {
+          return false
+        }
+        if (await ignorePolicy.shouldSkip(currentPath, type === 'directory')) {
+          return false
+        }
+        if (type === 'directory' && this.shouldSkipProtectedDirectory(currentPath, rootPath)) {
+          return false
+        }
+        if (await onEntry(currentPath, type)) return true
+      }
       if (type !== 'directory') return false
 
       const names = await readdir(currentPath).catch(() => [])
       names.sort((left, right) => left.localeCompare(right, 'en'))
       for (const name of names) {
-        if (this.shouldSkipSearchName(name, options)) continue
+        abortSignal?.throwIfAborted()
         if (await visit(join(currentPath, name), depth + 1)) return true
       }
       return false
@@ -681,6 +795,7 @@ class LocalSystemKernel implements SystemToolSystemApi {
       const child = spawn(command, {
         cwd,
         shell: this.getShellPath(),
+        detached: platformCompatibility.shouldUseDetachedProcessGroup(),
         env: process.env,
       })
       const maxOutputChars = options.maxOutputChars ?? DEFAULT_OUTPUT_CHARS
@@ -689,6 +804,9 @@ class LocalSystemKernel implements SystemToolSystemApi {
       let timedOut = false
       let aborted = false
       let settled = false
+      const timers = new TimerScope({ name: 'LocalSystemKernel.runShellCapture' })
+      let timeout: Nullable<TimerLease> = null
+      let terminating = false
 
       const finish = (result: {
         exitCode: Nullable<number>
@@ -698,7 +816,8 @@ class LocalSystemKernel implements SystemToolSystemApi {
       }) => {
         if (settled) return
         settled = true
-        if (timeout) clearTimeout(timeout)
+        timeout?.cancel()
+        timers.cancelAll()
         options.abortSignal?.removeEventListener('abort', abort)
         if (!options.tolerateFailure && result.exitCode !== 0 && command.startsWith('lsof ')) {
           resolvePromise({ ...result, timedOut, aborted })
@@ -708,17 +827,35 @@ class LocalSystemKernel implements SystemToolSystemApi {
       }
 
       const abort = () => {
+        if (settled) return
         aborted = true
-        child.kill('SIGTERM')
+        terminateWithEscalation('SIGTERM')
       }
-      const timeout = options.timeoutMs
-        ? setTimeout(() => {
+      const terminateWithEscalation = (signal: NodeJS.Signals) => {
+        if (terminating) return
+        terminating = true
+        this.tryKillProcessTree(child.pid, signal)
+        timers.after(
+          FORCE_KILL_DELAY_MS,
+          () => {
+            if (!settled) this.tryKillProcessTree(child.pid, 'SIGKILL')
+          },
+          { label: 'LocalSystemKernel.runShellCapture.force-kill', unref: true }
+        )
+      }
+      timeout = options.timeoutMs
+        ? timers.after(options.timeoutMs, () => {
+            if (settled) return
             timedOut = true
-            child.kill('SIGTERM')
-          }, options.timeoutMs)
+            terminateWithEscalation('SIGTERM')
+          })
         : null
 
-      options.abortSignal?.addEventListener('abort', abort, { once: true })
+      if (options.abortSignal?.aborted) {
+        abort()
+      } else {
+        options.abortSignal?.addEventListener('abort', abort, { once: true })
+      }
       child.stdout?.on('data', (chunk) => {
         stdout = this.appendOutput(stdout, String(chunk), maxOutputChars)
       })
@@ -728,7 +865,8 @@ class LocalSystemKernel implements SystemToolSystemApi {
       child.on('error', (error) => {
         if (settled) return
         settled = true
-        if (timeout) clearTimeout(timeout)
+        timeout?.cancel()
+        timers.cancelAll()
         options.abortSignal?.removeEventListener('abort', abort)
         rejectPromise(error)
       })
@@ -752,10 +890,52 @@ class LocalSystemKernel implements SystemToolSystemApi {
     })
   }
 
+  private buildTerminateCommand(pid: number, force = false): Nullable<string> {
+    if (this.hostPlatform === 'win32') {
+      return `taskkill /PID ${pid} /T${force ? ' /F' : ''}`
+    }
+
+    const signal = force ? '-KILL' : '-TERM'
+    return `kill ${signal} ${platformCompatibility.getProcessKillPid(pid)}`
+  }
+
+  private killProcessTree(pid: number, signal: NodeJS.Signals): void {
+    if (!pid) return
+
+    const killPid = platformCompatibility.getProcessKillPid(pid)
+    try {
+      process.kill(killPid, signal)
+      return
+    } catch (groupError) {
+      if (killPid === pid) throw groupError
+    }
+
+    process.kill(pid, signal)
+  }
+
+  private tryKillProcessTree(pid: number | undefined, signal: NodeJS.Signals): void {
+    if (!pid) return
+
+    try {
+      this.killProcessTree(pid, signal)
+    } catch (error) {
+      log.warn('failed to terminate command process tree', {
+        pid,
+        signal,
+        error,
+      })
+    }
+  }
+
   private platformOpenCommand(targetPath: string): { command: string; args: string[] } {
-    if (platform() === 'darwin') return { command: 'open', args: [targetPath] }
-    if (platform() === 'win32') return { command: 'cmd', args: ['/c', 'start', '', targetPath] }
-    return { command: 'xdg-open', args: [targetPath] }
+    switch (platform()) {
+      case 'darwin':
+        return { command: 'open', args: [targetPath] }
+      case 'win32':
+        return { command: 'cmd', args: ['/c', 'start', '', targetPath] }
+      default:
+        return { command: 'xdg-open', args: [targetPath] }
+    }
   }
 
   private async resolveCommandAvailability(
@@ -795,7 +975,7 @@ class LocalSystemKernel implements SystemToolSystemApi {
   private parseOpenPortLine(line: string): Nullable<SystemOpenPortInfo> {
     const fields = line.trim().split(/\s+/)
     if (fields.length < 9) return null
-    const processName = fields[0] ?? null
+    const processName = toNullable(fields[0])
     const pid = fields[1] ? Number(fields[1]) : null
     const name = fields.slice(8).join(' ')
     const portMatch = name.match(/:(\d+)\s+\(LISTEN\)$/)
@@ -823,7 +1003,7 @@ class LocalSystemKernel implements SystemToolSystemApi {
       try {
         expression = new RegExp(query, caseSensitive ? 'g' : 'gi')
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error)
+        const message = AppError.getMessage(error)
         throw new AppError('VALIDATION', `Invalid regex pattern: ${message}`)
       }
       return function* matchRegex(line: string) {
@@ -831,7 +1011,7 @@ class LocalSystemKernel implements SystemToolSystemApi {
         let match = expression.exec(line)
         while (match) {
           yield match.index + 1
-          if (match[0].length === 0) expression.lastIndex += 1
+          if (match[0].isEmpty) expression.lastIndex += 1
           match = expression.exec(line)
         }
       }
@@ -865,12 +1045,21 @@ class LocalSystemKernel implements SystemToolSystemApi {
     return path.toLowerCase().includes(query.toLowerCase())
   }
 
-  private shouldSkipSearchName(
+  private shouldSkipSearchEntry(
     name: string,
+    isDirectory: boolean,
     options: Pick<SystemGlobalSearchOptions, 'includeHidden' | 'unrestricted'>
   ): boolean {
-    if (!options.includeHidden && name.startsWith('.')) return true
-    return !options.unrestricted && SKIPPED_SEARCH_NAMES.has(name)
+    return shouldSkipSystemSearchEntry(name, isDirectory, !!options.includeHidden, !!options.unrestricted)
+  }
+
+  private shouldSkipProtectedDirectory(candidatePath: string, rootPath: string): boolean {
+    return shouldSkipSystemSearchProtectedDirectory({
+      platform: this.hostPlatform,
+      homeDir: this.homeDir,
+      rootPath,
+      candidatePath,
+    })
   }
 
   private normalizeExtensions(extensions: string[] | undefined): Set<string> {
@@ -882,10 +1071,10 @@ class LocalSystemKernel implements SystemToolSystemApi {
   }
 
   private resolvePath(path: string): string {
-    const normalizedPath = path.startsWith('~') ? join(homedir(), path.slice(1)) : path
+    const normalizedPath = path.startsWith('~') ? join(this.homeDir, path.slice(1)) : path
     return isAbsolute(normalizedPath)
       ? resolve(normalizedPath)
-      : resolve(this.activeWorkspaceRoot ?? homedir(), normalizedPath)
+      : resolve(this.activeWorkspaceRoot ?? this.homeDir, normalizedPath)
   }
 
   private appendOutput(previous: string, next: string, maxChars: number): string {
@@ -907,9 +1096,27 @@ class LocalSystemKernel implements SystemToolSystemApi {
     try {
       process.kill(pid, 0)
       return true
-    } catch {
+    } catch (error) {
+      if (this.isProcessMissingError(error)) return false
+      if (this.isProcessPermissionError(error)) return true
+      log.debug('检查进程状态失败，按已退出处理', {
+        pid,
+        error: AppError.getMessage(error),
+      })
       return false
     }
+  }
+
+  private resolveBackgroundTaskStatus(task: SystemBackgroundTaskRecord): SystemBackgroundTaskStatus {
+    return this.isProcessAlive(task.pid) ? 'running' : 'exited'
+  }
+
+  private isProcessMissingError(error: unknown): boolean {
+    return isObject(error) && 'code' in error && error.code === 'ESRCH'
+  }
+
+  private isProcessPermissionError(error: unknown): boolean {
+    return isObject(error) && 'code' in error && error.code === 'EPERM'
   }
 
   private async unsupported<T>(capability: string): Promise<T> {

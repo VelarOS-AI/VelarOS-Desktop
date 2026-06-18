@@ -7,6 +7,7 @@ import {
   buildSubAgentTaskResult,
   formatSubAgentToolResult,
   isBlockedInReadonlyMode,
+  type KernelBackgroundJobManager,
   mapSubAgentWorkerPhase,
   preCheckSubAgentDispatch,
   type ResolvedSubAgentTypeConfig,
@@ -191,6 +192,7 @@ class SubAgentDispatcher {
   private readonly progressLedger = new SubAgentProgressLedger()
   private readonly sessionStore = new SubAgentSessionStore()
   private readonly connectionRetryHelper = new AgentConnectionRetryHelper()
+  private readonly log = Log.tag('SubAgentDispatcher')
   private agentRunner: Nullable<AgentRunner> = null
 
   constructor(
@@ -198,7 +200,8 @@ class SubAgentDispatcher {
     private readonly writeLeaseCoordinator: WriteLeaseCoordinator,
     private readonly configService: ConfigService,
     private readonly guidanceRelayRegistry: SubAgentGuidanceRelayRegistry,
-    private readonly workspaceCollaborationCoordinator?: WorkspaceCollaborationCoordinator
+    private readonly workspaceCollaborationCoordinator?: WorkspaceCollaborationCoordinator,
+    private readonly backgroundJobManager?: KernelBackgroundJobManager
   ) {}
 
   public bindAgentRunner(agentRunner: AgentRunner): void {
@@ -453,6 +456,11 @@ class SubAgentDispatcher {
 
     if (dispatchMode === 'async') {
       this.sessionStore.setStatus(threadId, 'running')
+      const backgroundJobId = this.startAsyncBackgroundJob({
+        request,
+        threadId,
+        title,
+      })
       void this.runWorker({
         request,
         autonomousParentCtx,
@@ -469,11 +477,12 @@ class SubAgentDispatcher {
         readonlyMode,
         resolvedModel,
         retryState,
+        backgroundJobId,
       }).catch(() => undefined)
       return this.formatTaskResult(
         buildSubAgentTaskResult({
           threadId,
-          text: title,
+          text: this.formatAsyncSubAgentStartedMessage(title, backgroundJobId),
           status: 'running',
         })
       )
@@ -495,6 +504,7 @@ class SubAgentDispatcher {
       readonlyMode,
       resolvedModel,
       retryState,
+      backgroundJobId: null,
     })
   }
 
@@ -514,6 +524,7 @@ class SubAgentDispatcher {
     readonlyMode: boolean
     resolvedModel: Nullable<string>
     retryState: SubAgentRetryState
+    backgroundJobId: Nullable<string>
   }): Promise<string> {
     const executionKey = args.statusBase.executionKey
     const semaphore = this.getSemaphore(executionKey)
@@ -579,6 +590,7 @@ class SubAgentDispatcher {
         summary: taskResult.summary.trim().truncate(200),
         result: taskResult,
       })
+      this.completeAsyncBackgroundJob(args.backgroundJobId, taskResult.summary)
       return this.formatTaskResult(taskResult)
     } catch (error) {
       const appError = AppError.from(error)
@@ -597,6 +609,7 @@ class SubAgentDispatcher {
           summary: '子智能体已中断。',
           result: taskResult,
         })
+        this.failAsyncBackgroundJob(args.backgroundJobId, '子智能体已中断。')
         if (args.request.parentCtx.abortSignal.aborted || !relayHandle?.abortSignal.aborted) {
           throw appError
         }
@@ -618,6 +631,7 @@ class SubAgentDispatcher {
         error: message,
         result: taskResult,
       })
+      this.failAsyncBackgroundJob(args.backgroundJobId, message)
       return this.formatTaskResult(
         buildSubAgentTaskResult({
           threadId: args.threadId,
@@ -629,6 +643,62 @@ class SubAgentDispatcher {
       relayHandle = null
       this.guidanceRelayRegistry.unregisterWorker(executionKey, args.threadId)
       semaphore.release()
+    }
+  }
+
+  private startAsyncBackgroundJob(args: {
+    request: SubAgentDispatchRequest
+    threadId: string
+    title: string
+  }): Nullable<string> {
+    if (!this.backgroundJobManager) return null
+
+    try {
+      const job = this.backgroundJobManager.start({
+        id: `${args.threadId}:background:${randomUUID()}`,
+        sessionId: args.request.parentCtx.sessionId,
+        kind: 'sub-agent',
+        label: args.title,
+      })
+      return job.id
+    } catch (error) {
+      this.log.warn('async sub-agent background job start failed', AppError.from(error))
+      return null
+    }
+  }
+
+  private completeAsyncBackgroundJob(jobId: Nullable<string>, summary: string): void {
+    if (!jobId || !this.backgroundJobManager) return
+
+    this.appendAsyncBackgroundJobOutput(jobId, summary)
+
+    try {
+      this.backgroundJobManager.complete(jobId, { result: summary.trim().truncate(2_000) })
+    } catch (error) {
+      this.log.warn('async sub-agent background job completion failed', AppError.from(error))
+    }
+  }
+
+  private failAsyncBackgroundJob(jobId: Nullable<string>, errorMessage: string): void {
+    if (!jobId || !this.backgroundJobManager) return
+
+    this.appendAsyncBackgroundJobOutput(jobId, errorMessage)
+
+    try {
+      this.backgroundJobManager.fail(jobId, { error: errorMessage.trim().truncate(2_000) })
+    } catch (error) {
+      this.log.warn('async sub-agent background job failure update failed', AppError.from(error))
+    }
+  }
+
+  private appendAsyncBackgroundJobOutput(jobId: string, output: string): void {
+    const text = output.trim()
+    if (!text || !this.backgroundJobManager) return
+
+    try {
+      this.backgroundJobManager.appendOutput(jobId, `${text}\n`)
+    } catch (error) {
+      this.log.warn('async sub-agent background job output update failed', AppError.from(error))
     }
   }
 
@@ -763,7 +833,15 @@ class SubAgentDispatcher {
         return
       }
 
-      if (event.type === 'tool-start' || event.type === 'tool-done') {
+      if (event.type === 'tool-progress' && event.chunk) {
+        retryState.hasVisibleOutput = true
+      }
+
+      if (
+        event.type === 'tool-start' ||
+        event.type === 'tool-progress' ||
+        event.type === 'tool-done'
+      ) {
         retryState.hasToolUse = true
       }
     })
@@ -1455,6 +1533,21 @@ class SubAgentDispatcher {
 
   private formatTaskResult(result: SubAgentTaskResult): string {
     return formatSubAgentToolResult(result)
+  }
+
+  private formatAsyncSubAgentStartedMessage(title: string, backgroundJobId: Nullable<string>): string {
+    const lines = [
+      title,
+      '子智能体正在后台运行；完成后系统会自动注入结果通知。',
+    ]
+    if (backgroundJobId) {
+      lines.push(`后台 job id: ${backgroundJobId}`)
+      lines.push(`需要查看后台输出时，调用 read_background_job_output(job_id="${backgroundJobId}")。`)
+    }
+    lines.push(
+      '不要 sleep、轮询状态或重复它正在处理的同一文件/主题；继续非重叠任务，或简短告知用户已启动后台任务后收口。'
+    )
+    return lines.join('\n')
   }
 
   private resolveTeamRuntimeSystemConfig(

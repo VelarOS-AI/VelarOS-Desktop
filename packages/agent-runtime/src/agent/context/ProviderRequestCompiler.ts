@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import type { ModelMessage } from 'ai'
 
 import { AppError } from '@velaros/core/error'
+import { logRuntime } from '@velaros/core/logger'
 import type { ChatContextDebugTraceEntry } from '@velaros/core/types'
 import {
   ContextUsageCompactionPercent,
@@ -43,6 +44,9 @@ import {
   resolveNextReclaimState,
 } from './ProviderRequestReclaim'
 import { isStatefulToolResultName } from './StatefulToolResults'
+import { buildToolPayloadRefOccurrenceKey } from './ToolPayloadReferencePlanner'
+
+const log = logRuntime.tag('ProviderRequestCompiler')
 
 export interface CompileProviderRequestInput {
   model: string
@@ -240,7 +244,8 @@ function countContextRefs(value: unknown, visited: WeakSet<object> = new WeakSet
 
     try {
       return countContextRefs(JSON.parse(trimmed), visited)
-    } catch {
+    } catch (error) {
+      log.debug('failed to parse serialized context-ref candidate', { error: String(error) })
       return 0
     }
   }
@@ -534,6 +539,19 @@ function createToolPayloadReferenceLedgerEntry(input: {
   }
 }
 
+function resolveToolPayloadRef(
+  options: ToolResultRewriteOptions,
+  payload: ToolResultPayloadIdentity,
+  messageIndex: number,
+  partIndex: number
+): string | undefined {
+  const occurrenceRef =
+    options.payloadRefsByToolCallId?.[buildToolPayloadRefOccurrenceKey(messageIndex, partIndex)]
+  if (occurrenceRef) return occurrenceRef
+
+  return options.payloadRefsByToolCallId?.[payload.toolCallId]
+}
+
 function dedupeToolResultMessages(
   messages: ModelMessage[],
   options: ToolResultRewriteOptions
@@ -550,7 +568,7 @@ function dedupeToolResultMessages(
       if (isStatefulToolResultName(payload.toolName)) return part
 
       const hash = sha256(payload.value)
-      const payloadRef = options.payloadRefsByToolCallId?.[payload.toolCallId]
+      const payloadRef = resolveToolPayloadRef(options, payload, messageIndex, partIndex)
       const seen = seenByHash.get(hash)
       if (!seen) {
         seenByHash.set(hash, {
