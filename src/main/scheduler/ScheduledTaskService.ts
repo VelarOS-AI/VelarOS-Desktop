@@ -7,10 +7,13 @@ import type {
   ScheduledTaskRun,
   ScheduledTaskRunner,
   ScheduledTaskRunStatus,
+  ScheduledTaskRunTranscript,
   ScheduledTaskSchedule,
   ScheduledTaskUpdateInput,
 } from '@velaros/core/types'
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
+
+import type { ScheduledTaskTranscriptStore } from '../storage/scheduler/ScheduledTaskTranscriptStore'
 
 import {
   advanceNextRunAt,
@@ -38,6 +41,8 @@ interface ScheduledTaskServiceOptions {
   idFactory?: () => string
   /** 计时器作用域，便于单测注入假计时器。 */
   timers?: TimerScope
+  /** 运行 transcript 存储；提供时按运行历史保留集合清理孤儿 transcript。 */
+  transcriptStore?: ScheduledTaskTranscriptStore
 }
 
 /**
@@ -52,6 +57,7 @@ export class ScheduledTaskService {
   private readonly tickIntervalMs: number
   private readonly timers: TimerScope
   private readonly inFlight = new Set<string>()
+  private readonly transcriptStore: Nullable<ScheduledTaskTranscriptStore>
   private tickLease: Nullable<TimerLease> = null
   private ticking = false
 
@@ -64,6 +70,7 @@ export class ScheduledTaskService {
     this.idFactory = options.idFactory ?? (() => randomUUID())
     this.tickIntervalMs = options.tickIntervalMs ?? DefaultTickIntervalMs
     this.timers = options.timers ?? new TimerScope({ name: 'ScheduledTaskService' })
+    this.transcriptStore = options.transcriptStore ?? null
   }
 
   /** 启动周期 tick；幂等。 */
@@ -159,6 +166,13 @@ export class ScheduledTaskService {
 
   public deleteTask(id: string): void {
     this.repository.deleteTask(id)
+    // 删除任务后其运行历史一并消失，对应 transcript 文件成为孤儿，顺手清理。
+    this.pruneTranscripts()
+  }
+
+  /** 读取某次运行的 transcript（供回放）；存储未注入或不存在时返回 null。 */
+  public loadRunTranscript(runId: string): Nullable<ScheduledTaskRunTranscript> {
+    return this.transcriptStore?.load(runId) ?? null
   }
 
   /** 手动立即触发一次（不改变既有调度节奏之外的语义，仍会推进 nextRunAt）。 */
@@ -222,7 +236,7 @@ export class ScheduledTaskService {
     let status: ScheduledTaskRunStatus = 'failed'
     let detail: Nullable<string> = null
     try {
-      const result = await this.runner.run(task, new AbortController().signal)
+      const result = await this.runner.run(task, new AbortController().signal, runId)
       status = result.status
       detail = result.detail ?? null
     } catch (error) {
@@ -254,7 +268,26 @@ export class ScheduledTaskService {
         updatedAt: finishedAt,
       })
     }
+    // transcript 与运行历史保留集合对齐：清理已被滚出历史窗口的孤儿 transcript。
+    this.pruneTranscripts()
     return finishedRun
+  }
+
+  /**
+   * 把 transcript 文件裁剪到与所有任务的运行历史一致；存储未注入时跳过。
+   *
+   * 收集每个任务仍保留的 run id（仓库已按 MaxRunsPerTask 限制运行历史），凡不在集合内的
+   * transcript 文件都是孤儿（任务被删或运行滚出历史窗口），统一删除。
+   */
+  private pruneTranscripts(): void {
+    if (!this.transcriptStore) return
+    const keep = new Set<string>()
+    for (const task of this.repository.listTasks()) {
+      for (const run of this.repository.listRuns(task.id, MaxRunHistoryLimit)) {
+        keep.add(run.id)
+      }
+    }
+    this.transcriptStore.prune(keep)
   }
 
   private requireTask(id: string): ScheduledTask {

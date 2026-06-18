@@ -13,6 +13,7 @@ import type {
   ScheduledTask,
   ScheduledTaskCreateInput,
   ScheduledTaskRun,
+  ScheduledTaskRunTranscript,
   ScheduledTaskUpdateInput,
 } from '@velaros/core/types'
 import { IpcChannel } from '@velaros/ipc'
@@ -20,8 +21,8 @@ import { IpcChannel } from '@velaros/ipc'
 import { IpcEndpoint } from '../ipc/Base'
 import { typedIpc } from '../ipc/TypedIpc'
 
-import type { ScheduleRuleGenerator } from './ScheduleRuleGenerator'
 import type { ScheduledTaskService } from './ScheduledTaskService'
+import type { ScheduleRuleGenerator } from './ScheduleRuleGenerator'
 
 class SchedulerIpc extends IpcEndpoint {
   constructor(
@@ -77,6 +78,11 @@ class SchedulerIpc extends IpcEndpoint {
       IpcChannel.Scheduler_ListRuns,
       (_event, taskId: string, limit?: number): ScheduledTaskRun[] =>
         this.scheduledTaskService.listRuns(taskId, limit)
+    )
+    this.handleResult(
+      IpcChannel.Scheduler_LoadRunTranscript,
+      (_event, runId: string): Nullable<ScheduledTaskRunTranscript> =>
+        this.scheduledTaskService.loadRunTranscript(runId)
     )
     this.handleResult(
       IpcChannel.Scheduler_GenerateRule,

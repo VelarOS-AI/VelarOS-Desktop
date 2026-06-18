@@ -119,7 +119,9 @@ export interface ScheduledTaskUpdateInput {
 export interface ScheduledTaskRunner {
   run: (
     task: ScheduledTask,
-    signal: AbortSignal
+    signal: AbortSignal,
+    /** 本次运行的 id；执行器据此把 transcript 持久化到单文件。 */
+    runId: string
   ) => Promise<{ status: ScheduledTaskRunStatus; detail?: string }>
 }
 
@@ -129,4 +131,65 @@ export interface ScheduledTasksChangedEvent {
   /** 受影响的任务 id（可为空，表示批量变更需整表刷新）。 */
   taskIds: string[]
   changedAt: number
+}
+
+// ─── 运行 transcript（Feature ④：单文件回放） ───────────────────────────────────
+
+/**
+ * 单次定时任务运行的 transcript 区块。
+ *
+ * 以最小可回放形态记录无头执行流：助手文本、思考、工具调用+结果。
+ * 形状是平的纯数据（无 UI 状态），供渲染层适配成 ChatMessage 区块后用既有聊天组件回放。
+ */
+export type ScheduledTaskTranscriptBlock =
+  | { kind: 'text'; text: string }
+  | { kind: 'thinking'; text: string }
+  | {
+      kind: 'tool'
+      toolCallId: string
+      toolName: string
+      args: Record<string, unknown>
+      /** 工具完成后填入；序列化为字符串避免大对象/不可序列化值。 */
+      result?: Nullable<string>
+      /** 工具出错信息。 */
+      error?: Nullable<string>
+    }
+
+/** 单次运行的完整 transcript（单文件持久化的内容）。 */
+export interface ScheduledTaskRunTranscript {
+  /** transcript schema 版本，便于后续演进。 */
+  version: 1
+  runId: string
+  taskId: string
+  taskName: string
+  prompt: string
+  startedAt: number
+  finishedAt: Nullable<number>
+  status: ScheduledTaskRunStatus
+  detail: Nullable<string>
+  blocks: ScheduledTaskTranscriptBlock[]
+}
+
+// ─── 聊天内提议创建定时任务（Feature ③） ───────────────────────────────────────
+
+/**
+ * 模型在对话中提议创建的定时任务草案。
+ *
+ * 由 `propose_scheduled_task` 工具产出，作为可编辑确认卡渲染到对话；
+ * 用户在卡片里复核/修改后确认，才会真正创建任务。模型只负责预填。
+ */
+export interface ScheduledTaskProposal {
+  /** 卡片实例 id，用于去重与状态绑定。 */
+  id: string
+  name: string
+  prompt: string
+  /** 自然语言时间描述（如「每个工作日早 9 点」）；卡片据此生成 rrule。 */
+  scheduleText?: Nullable<string>
+  /** 直接给出的 RRULE body（不含前缀）；与 scheduleText 二选一，rrule 优先。 */
+  rrule?: Nullable<string>
+  /** 解释 rrule 用的时区；省略时卡片用宿主时区。 */
+  timezone?: Nullable<string>
+  /** 关联工作区根目录。 */
+  workspaceRoot?: Nullable<string>
+  createdAt: number
 }

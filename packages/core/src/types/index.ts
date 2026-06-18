@@ -28,7 +28,11 @@ import type {
   ExecutionTaskRecord,
 } from './execution'
 import type { RunProfileSelectionId } from './runProfile'
-import type { MemorySaveCardBlock, SessionLineageContext } from './storage'
+import type {
+  MemorySaveCardBlock,
+  ScheduledTaskProposalBlock,
+  SessionLineageContext,
+} from './storage'
 import type {
   AgentProviderAdapterConfig,
   AgentRoleId,
@@ -122,6 +126,7 @@ export type ContentBlock =
   | WorkspaceSwitchSuggestionBlock
   | WorkspaceAutoApprovalNoticeBlock
   | MemorySaveCardBlock
+  | ScheduledTaskProposalBlock
 
 export interface ChatAttachmentMeta {
   id: string
@@ -1050,6 +1055,7 @@ export type ChatStreamNoticeEvent = {
     | 'workspace-auto-approval'
     | 'workspace-switch'
     | 'system-tool-install'
+    | 'scheduled-task-proposal'
   payload: unknown
 }
 

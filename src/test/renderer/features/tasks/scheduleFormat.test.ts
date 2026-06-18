@@ -10,13 +10,20 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import type { ScheduleFormDraft } from '../../../../renderer/src/features/tasks/models/scheduleFormat'
 import {
   defaultScheduleFormDraft,
   formatTimestamp,
   formDraftToSchedule,
+  isScheduleDraftSubmittable,
   minuteOfDayToTime,
   scheduleToFormDraft,
 } from '../../../../renderer/src/features/tasks/models/scheduleFormat'
+
+/** 构造一个完整草稿，覆盖默认字段后再套用 overrides。 */
+function makeDraft(overrides: Partial<ScheduleFormDraft>): ScheduleFormDraft {
+  return { ...defaultScheduleFormDraft(), ...overrides }
+}
 
 test('scheduleToFormDraft maps an interval schedule to minutes', () => {
   const draft = scheduleToFormDraft({ kind: 'interval', everyMs: 5 * 60_000 })
@@ -32,23 +39,59 @@ test('scheduleToFormDraft maps a daily schedule to hour/minute', () => {
 })
 
 test('formDraftToSchedule round-trips an interval draft (clamped to >=1 minute)', () => {
-  const schedule = formDraftToSchedule({
-    kind: 'interval',
-    intervalMinutes: 0,
-    dailyHour: 9,
-    dailyMinute: 0,
-  })
+  const schedule = formDraftToSchedule(makeDraft({ kind: 'interval', intervalMinutes: 0 }))
   assert.deepEqual(schedule, { kind: 'interval', everyMs: 60_000 })
 })
 
 test('formDraftToSchedule clamps out-of-range daily time', () => {
-  const schedule = formDraftToSchedule({
-    kind: 'daily',
-    intervalMinutes: 30,
-    dailyHour: 30,
-    dailyMinute: 99,
-  })
+  const schedule = formDraftToSchedule(
+    makeDraft({ kind: 'daily', dailyHour: 30, dailyMinute: 99 })
+  )
   assert.deepEqual(schedule, { kind: 'daily', minuteOfDay: 23 * 60 + 59 })
+})
+
+test('formDraftToSchedule builds an rrule schedule, preserving timezone and startAt', () => {
+  const schedule = formDraftToSchedule(
+    makeDraft({
+      kind: 'rrule',
+      rrule: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=9;BYMINUTE=0',
+      timezone: 'Asia/Shanghai',
+      rruleDescription: '每个工作日早 9 点',
+      rruleStartAt: 1_700_000_000_000,
+    })
+  )
+  assert.equal(schedule.kind, 'rrule')
+  if (schedule.kind === 'rrule') {
+    assert.equal(schedule.rrule, 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=9;BYMINUTE=0')
+    assert.equal(schedule.timezone, 'Asia/Shanghai')
+    assert.equal(schedule.startAt, 1_700_000_000_000)
+    assert.equal(schedule.description, '每个工作日早 9 点')
+  }
+})
+
+test('scheduleToFormDraft maps an rrule schedule back to a draft', () => {
+  const draft = scheduleToFormDraft({
+    kind: 'rrule',
+    rrule: 'FREQ=DAILY',
+    timezone: 'Asia/Shanghai',
+    startAt: 123,
+    endAt: null,
+    description: '每天',
+  })
+  assert.equal(draft.kind, 'rrule')
+  assert.equal(draft.rrule, 'FREQ=DAILY')
+  assert.equal(draft.timezone, 'Asia/Shanghai')
+  assert.equal(draft.rruleStartAt, 123)
+  assert.equal(draft.rruleDescription, '每天')
+})
+
+test('isScheduleDraftSubmittable rejects an empty rrule but accepts presets', () => {
+  assert.equal(isScheduleDraftSubmittable(makeDraft({ kind: 'rrule', rrule: '' })), false)
+  assert.equal(
+    isScheduleDraftSubmittable(makeDraft({ kind: 'rrule', rrule: 'FREQ=DAILY' })),
+    true
+  )
+  assert.equal(isScheduleDraftSubmittable(makeDraft({ kind: 'daily' })), true)
 })
 
 test('defaultScheduleFormDraft is a daily 09:00 draft', () => {

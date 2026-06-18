@@ -24,6 +24,7 @@ import { ActiveContextStore } from '../storage/chat/ActiveContextStore'
 import { ChatPayloadStore } from '../storage/chat/PayloadStore'
 import { ChatStateStore } from '../storage/chat/StateStore'
 import { httpClient } from '../storage/core/HttpClient'
+import { ScheduledTaskTranscriptFileStore } from '../storage/scheduler/ScheduledTaskTranscriptStore'
 import { createSystemRuntime, type SystemRuntimeDesktopActions } from '../system/Runtime'
 import { SystemService } from '../system/service/SystemService'
 import { BuiltinProvider } from '../tools/BuiltinProvider'
@@ -109,9 +110,16 @@ class MainComposition {
     )
 
     // 定时任务：SQLite 存储 + 无头 agent 执行器 + 调度服务。tick 在 MainServices.warmup 启动。
+    // transcript 单文件存储在 runner（写入执行流）和 service（按运行历史保留集合清理）间共享。
+    const scheduledTaskTranscriptStore = new ScheduledTaskTranscriptFileStore()
     const scheduledTaskService = new ScheduledTaskService(
       new ScheduledTaskRepository(),
-      new AgentScheduledTaskRunner(executionRuntime.soloExecutionService, configService)
+      new AgentScheduledTaskRunner(
+        executionRuntime.soloExecutionService,
+        configService,
+        scheduledTaskTranscriptStore
+      ),
+      { transcriptStore: scheduledTaskTranscriptStore }
     )
 
     // Service 层只拿自己需要的领域对象；IPC 适配器会在 MainServices 中注册。

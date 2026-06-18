@@ -7,6 +7,7 @@ import type {
 } from '@velaros/core/constants/storage'
 import type { SerializedError } from '@velaros/core/error'
 
+import type { ScheduledTaskProposal } from './scheduledTask'
 import type { ChatProviderId } from './system'
 
 export type JsonObject = Record<string, unknown>
@@ -133,6 +134,17 @@ export interface MemorySaveCardBlock {
     MemoryRecord,
     'id' | 'kind' | 'title' | 'summary' | 'source' | 'tags' | 'updatedAt'
   >
+}
+
+/**
+ * 模型在对话中提议创建定时任务的可编辑确认卡区块。
+ *
+ * 由 `propose_scheduled_task` 工具结果经 notice 通道转成；渲染层用我方稳定表单控件
+ * 渲染卡片，用户复核/修改后确认才真正创建任务。
+ */
+export interface ScheduledTaskProposalBlock {
+  type: 'scheduled-task-proposal'
+  proposal: ScheduledTaskProposal
 }
 
 export interface MemoryDeleteAfterCheckpointInput {

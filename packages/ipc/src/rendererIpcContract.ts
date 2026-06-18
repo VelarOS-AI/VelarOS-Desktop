@@ -89,6 +89,7 @@ import type {
   ScheduledTask,
   ScheduledTaskCreateInput,
   ScheduledTaskRun,
+  ScheduledTaskRunTranscript,
   ScheduledTasksChangedEvent,
   ScheduledTaskUpdateInput,
   SystemBackgroundTaskQueryOptions,
@@ -429,6 +430,9 @@ export interface RendererIpcMethodTable {
   deleteScheduledTask: (id: string) => Promise<Result<void>>
   runScheduledTaskNow: (id: string) => Promise<Result<ScheduledTaskRun>>
   listScheduledTaskRuns: (taskId: string, limit?: number) => Promise<Result<ScheduledTaskRun[]>>
+  loadScheduledTaskRunTranscript: (
+    runId: string
+  ) => Promise<Result<Nullable<ScheduledTaskRunTranscript>>>
   generateScheduleRule: (
     input: GenerateScheduleRuleInput
   ) => Promise<Result<GeneratedScheduleRule>>
@@ -667,6 +671,7 @@ export interface RendererIpcApi {
     | 'deleteScheduledTask'
     | 'runScheduledTaskNow'
     | 'listScheduledTaskRuns'
+    | 'loadScheduledTaskRunTranscript'
     | 'generateScheduleRule'
     | 'onScheduledTasksChanged'
   >

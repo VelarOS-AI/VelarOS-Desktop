@@ -9,6 +9,7 @@ import { dispatchAgentTools } from './DispatchAgent.tool'
 import { goalTools } from './Goals.tool'
 import { plansTools } from './Plans.tool'
 import { runProfilesTools } from './RunProfiles.tool'
+import { scheduledTaskTools } from './ScheduledTask.tool'
 import { systemUtilityTools } from './SystemUtility.tool'
 import { userActionCardTools } from './UserActionCard.tool'
 import { waitForObservationTools } from './WaitForObservation.tool'
@@ -23,6 +24,7 @@ const rawBuiltinTools = {
   ...categoriesTools,
   ...activeDirectiveTools,
   ...userActionCardTools,
+  ...scheduledTaskTools,
   ...dispatchAgentTools,
   ...backgroundJobTools,
   ...contextRetrievalTools,

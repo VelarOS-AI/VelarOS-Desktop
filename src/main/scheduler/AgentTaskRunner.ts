@@ -18,11 +18,18 @@ import type {
   ScheduledTask,
   ScheduledTaskRunStatus,
 } from '@velaros/core/types'
+import type {
+  ScheduledTaskRunTranscript,
+  ScheduledTaskTranscriptBlock,
+} from '@velaros/core/types'
 
 import type { AgentRunnerConfig } from '../agent/AgentRunner'
 import type { ConfigService } from '../config/Service'
 import { ExecutionEventBus } from '../execution/Events'
 import type { SoloExecutionService } from '../execution/Solo'
+import type { ScheduledTaskTranscriptStore } from '../storage/scheduler/ScheduledTaskTranscriptStore'
+
+import { ScheduledTaskTranscriptRecorder } from './ScheduledTaskTranscriptRecorder'
 
 const log = Log.tag('AgentScheduledTaskRunner')
 
@@ -32,37 +39,88 @@ const ScheduledSessionPrefix = 'scheduled-task'
 export class AgentScheduledTaskRunner {
   constructor(
     private readonly soloExecutionService: SoloExecutionService,
-    private readonly configService: ConfigService
+    private readonly configService: ConfigService,
+    /** transcript 存储；提供时把每次运行的执行流写到单文件供回放。 */
+    private readonly transcriptStore?: ScheduledTaskTranscriptStore
   ) {}
 
   public async run(
     task: ScheduledTask,
-    signal: AbortSignal
+    signal: AbortSignal,
+    runId: string
   ): Promise<{ status: ScheduledTaskRunStatus; detail?: string }> {
+    const startedAt = Date.now()
+    const recorder = new ScheduledTaskTranscriptRecorder()
     try {
-      if (signal.aborted) return { status: 'skipped', detail: '执行前已被取消。' }
+      if (signal.aborted) {
+        this.persistTranscript(task, runId, startedAt, 'skipped', '执行前已被取消。', recorder)
+        return { status: 'skipped', detail: '执行前已被取消。' }
+      }
 
       const chatConfig = this.configService.chatConfig
       const hasModelConfig = !chatConfig.provider.isBlank && !chatConfig.model.isBlank
       const missingModelDetail = '尚未配置模型供应商或模型，已跳过本次定时任务。'
-      if (!hasModelConfig) return { status: 'skipped', detail: missingModelDetail }
+      if (!hasModelConfig) {
+        this.persistTranscript(task, runId, startedAt, 'skipped', missingModelDetail, recorder)
+        return { status: 'skipped', detail: missingModelDetail }
+      }
 
       const messages: ModelMessage[] = [{ role: 'user', content: task.prompt }]
       const config = this.buildAgentConfig()
+
+      // 旁路监听执行流累积 transcript；tap 自身被兜底，绝不让记录失败打断执行。
+      const events = ExecutionEventBus.noop().withAgentTap((event) => {
+        try {
+          recorder.handle(event)
+        } catch (tapError) {
+          log.warn('定时任务 transcript 记录失败', {
+            taskId: task.id,
+            error: AppError.getMessage(tapError),
+          })
+        }
+      })
 
       await this.soloExecutionService.run({
         sourceSessionId: `${ScheduledSessionPrefix}:${task.id}`,
         messages,
         config,
-        events: ExecutionEventBus.noop(),
+        events,
       })
 
+      this.persistTranscript(task, runId, startedAt, 'success', null, recorder)
       return { status: 'success' }
     } catch (error) {
       const message = AppError.getMessage(error)
       log.warn('定时任务执行失败', { taskId: task.id, error: message })
+      this.persistTranscript(task, runId, startedAt, 'failed', message, recorder)
       return { status: 'failed', detail: message }
     }
+  }
+
+  /** 把累积的 transcript 写到单文件；存储未注入或写入失败都不影响运行结果。 */
+  private persistTranscript(
+    task: ScheduledTask,
+    runId: string,
+    startedAt: number,
+    status: ScheduledTaskRunTranscript['status'],
+    detail: Nullable<string>,
+    recorder: ScheduledTaskTranscriptRecorder
+  ): void {
+    if (!this.transcriptStore) return
+    const blocks: ScheduledTaskTranscriptBlock[] = recorder.getBlocks()
+    const transcript: ScheduledTaskRunTranscript = {
+      version: 1,
+      runId,
+      taskId: task.id,
+      taskName: task.name,
+      prompt: task.prompt,
+      startedAt,
+      finishedAt: Date.now(),
+      status,
+      detail,
+      blocks,
+    }
+    this.transcriptStore.save(transcript)
   }
 
   /**

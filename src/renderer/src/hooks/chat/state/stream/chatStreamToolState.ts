@@ -3,6 +3,7 @@ import type {
   ChatContextEvidenceRecord,
   ChatStreamNoticeEvent,
   ContentBlock,
+  ScheduledTaskProposal,
   StreamToolMetadataPayload,
   StreamToolProgressPayload,
   StreamToolResultEffects,
@@ -113,6 +114,17 @@ function hasShownSystemToolSuggestion(
     message.blocks.some(
       (block) =>
         block.type === 'system-tool-install-suggestion' && block.suggestion.id === suggestion.id
+    )
+  )
+}
+
+function hasShownScheduledTaskProposal(
+  session: ChatSession,
+  proposal: ScheduledTaskProposal
+): boolean {
+  return session.messages.some((message) =>
+    message.blocks.some(
+      (block) => block.type === 'scheduled-task-proposal' && block.proposal.id === proposal.id
     )
   )
 }
@@ -490,6 +502,15 @@ export function applyNoticeToSession(
       return appendAssistantBlock(session, {
         type: 'system-tool-install-suggestion',
         suggestion,
+      })
+    }
+
+    case 'scheduled-task-proposal': {
+      const proposal = event.payload as ScheduledTaskProposal
+      if (!proposal?.id || hasShownScheduledTaskProposal(session, proposal)) return session
+      return appendAssistantBlock(session, {
+        type: 'scheduled-task-proposal',
+        proposal,
       })
     }
 

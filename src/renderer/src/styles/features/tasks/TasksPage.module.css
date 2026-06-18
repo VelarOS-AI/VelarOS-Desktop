@@ -108,6 +108,26 @@
   @apply w-20;
 }
 
+.rruleFields {
+  @apply flex flex-col gap-3;
+}
+
+.rruleFields .formRow > :global(input) {
+  @apply flex-1;
+}
+
+.rruleHint {
+  @apply text-xs text-muted-foreground;
+}
+
+.rruleHintWarning {
+  @apply text-destructive;
+}
+
+.proposalForm {
+  @apply mt-2 flex flex-col gap-3;
+}
+
 .runHistory {
   @apply mt-1 flex flex-col gap-2 border-t border-border pt-3;
 }
@@ -116,8 +136,16 @@
   @apply flex items-center justify-between gap-3 text-xs text-muted-foreground;
 }
 
+.runRowClickable {
+  @apply w-full cursor-pointer rounded-[var(--ui-radius-control)] px-2 py-1 text-left transition-colors hover:bg-accent/40;
+}
+
 .runDetail {
-  @apply truncate;
+  @apply min-w-0 flex-1 truncate text-right;
+}
+
+.runReplayBody {
+  @apply flex max-h-[60vh] flex-col gap-3 overflow-y-auto;
 }
 
 .emptyState {

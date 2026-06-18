@@ -6,6 +6,7 @@ import { areRunMarkersEqual } from '@components/chat/conversation/models/message
 import { shouldRenderToolBlockCompact } from '@components/chat/conversation/models/messageBubbleToolModel'
 import { CapabilityAutoApprovalNoticeCard } from '@components/chat/conversation/tools/CapabilityAutoApprovalNoticeCard'
 import { MemorySaveCard } from '@components/chat/conversation/tools/MemorySaveCard'
+import { ScheduledTaskProposalCard } from '@components/chat/conversation/tools/ScheduledTaskProposalCard'
 import { SystemToolInstallSuggestionCard } from '@components/chat/conversation/tools/SystemToolInstallSuggestionCard'
 import { UserActionCard } from '@components/chat/conversation/tools/UserActionCard'
 import { shouldRenderUserActionCard } from '@components/chat/conversation/tools/userActionCardVisibility'
@@ -158,6 +159,11 @@ const STRUCTURED_BLOCK_RENDERERS = {
   'workspace-auto-approval': () => null,
   'memory-save-card': (block) => (
     <MemorySaveCard block={block as Extract<ContentBlock, { type: 'memory-save-card' }>} />
+  ),
+  'scheduled-task-proposal': (block) => (
+    <ScheduledTaskProposalCard
+      block={block as Extract<ContentBlock, { type: 'scheduled-task-proposal' }>}
+    />
   ),
 } satisfies Record<Exclude<ContentBlock['type'], 'text'>, StructuredBlockRenderer>
 
@@ -381,6 +387,7 @@ function areMessageContentBlockPropsEqual(
     case 'capability-auto-approval':
     case 'workspace-auto-approval':
     case 'memory-save-card':
+    case 'scheduled-task-proposal':
       return true
   }
 }

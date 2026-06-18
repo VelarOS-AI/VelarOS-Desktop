@@ -89,6 +89,7 @@ export enum IpcChannel {
   Scheduler_DeleteTask = 'scheduler:delete-task',
   Scheduler_RunNow = 'scheduler:run-now',
   Scheduler_ListRuns = 'scheduler:list-runs',
+  Scheduler_LoadRunTranscript = 'scheduler:load-run-transcript',
   Scheduler_GenerateRule = 'scheduler:generate-rule',
   Scheduler_TasksChanged = 'scheduler:tasks-changed',
 

@@ -4,10 +4,10 @@
  * 把 {@link ScheduledTaskSchedule} 与「表单字段」之间互相转换，并生成人类可读摘要。
  * 全部为纯函数，便于在 src/test/renderer 下脱离 React 单测。
  */
-import type { ScheduledTaskSchedule } from '@velaros/core/types'
+import type { ScheduledTaskProposal, ScheduledTaskSchedule } from '@velaros/core/types'
 
-/** 表单里 schedule 的两种模式。 */
-export type ScheduleFormKind = 'interval' | 'daily'
+/** 表单里 schedule 的三种模式。rrule 由自然语言生成或直接给出，表达力最强。 */
+export type ScheduleFormKind = 'interval' | 'daily' | 'rrule'
 
 /** 表单可编辑的 schedule 草稿状态。 */
 export interface ScheduleFormDraft {
@@ -18,25 +18,48 @@ export interface ScheduleFormDraft {
   dailyHour: number
   /** daily 模式：本地时间分钟（0–59）。 */
   dailyMinute: number
+  /** rrule 模式：RRULE body（不含 RRULE: 前缀）。 */
+  rrule: string
+  /** rrule 模式：解释墙钟时间的 IANA 时区。 */
+  timezone: string
+  /** rrule 模式：人类可读描述（生成结果展示用，可为空）。 */
+  rruleDescription: string
+  /** rrule 模式：起算锚点（毫秒）；保留既有任务的 startAt，新建时为 null→运行时取 now。 */
+  rruleStartAt: Nullable<number>
 }
 
 export const MinIntervalMinutes = 1
 const MinutesPerHour = 60
 const HoursPerDay = 24
 
+/** 解析宿主时区，失败回退 UTC。 */
+export function resolveHostTimezone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+  } catch {
+    return 'UTC'
+  }
+}
+
 /** schedule 转换为表单草稿；非法/越界值会被夹紧到合法范围。 */
 export function scheduleToFormDraft(schedule: ScheduledTaskSchedule): ScheduleFormDraft {
+  const base = defaultScheduleFormDraft()
   if (schedule.kind === 'interval') {
     const minutes = Math.max(MinIntervalMinutes, Math.round(schedule.everyMs / 60_000))
-    return { kind: 'interval', intervalMinutes: minutes, dailyHour: 9, dailyMinute: 0 }
+    return { ...base, kind: 'interval', intervalMinutes: minutes }
   }
-  // rrule 调度暂无 interval/daily 表单编辑模式（后续阶段补 RRULE/自然语言编辑）；
-  // 回退到默认每日草稿，避免在旧表单里编辑 rrule 任务时类型不符或丢值。
-  if (schedule.kind === 'rrule') return defaultScheduleFormDraft()
+  if (schedule.kind === 'rrule') return {
+      ...base,
+      kind: 'rrule',
+      rrule: schedule.rrule,
+      timezone: schedule.timezone || base.timezone,
+      rruleDescription: schedule.description ?? '',
+      rruleStartAt: schedule.startAt,
+    }
   const clampedMinuteOfDay = clamp(schedule.minuteOfDay, 0, HoursPerDay * MinutesPerHour - 1)
   return {
+    ...base,
     kind: 'daily',
-    intervalMinutes: 30,
     dailyHour: Math.floor(clampedMinuteOfDay / MinutesPerHour),
     dailyMinute: clampedMinuteOfDay % MinutesPerHour,
   }
@@ -44,7 +67,47 @@ export function scheduleToFormDraft(schedule: ScheduledTaskSchedule): ScheduleFo
 
 /** 新建表单的默认草稿：每天 09:00。 */
 export function defaultScheduleFormDraft(): ScheduleFormDraft {
-  return { kind: 'daily', intervalMinutes: 30, dailyHour: 9, dailyMinute: 0 }
+  return {
+    kind: 'daily',
+    intervalMinutes: 30,
+    dailyHour: 9,
+    dailyMinute: 0,
+    rrule: '',
+    timezone: resolveHostTimezone(),
+    rruleDescription: '',
+    rruleStartAt: null,
+  }
+}
+
+/** rrule 模式草稿是否可提交（必须有非空 rrule）。 */
+export function isScheduleDraftSubmittable(draft: ScheduleFormDraft): boolean {
+  if (draft.kind === 'rrule') return !draft.rrule.trim().isBlank
+  return true
+}
+
+/**
+ * 把模型提议（{@link ScheduledTaskProposal}）映射为初始表单草稿 + 自然语言预填值。
+ *
+ * - 给了 rrule：直接进入 rrule 模式并填入该规则。
+ * - 只给了 scheduleText：进入 rrule 模式，把文字预填到「用文字描述」输入框，
+ *   等待用户点「生成」转成 RRULE（不替用户隐式调用模型）。
+ * - 都没给：回退默认每日草稿。
+ */
+export function proposalToScheduleDraft(proposal: ScheduledTaskProposal): {
+  draft: ScheduleFormDraft
+  initialNlInput: string
+} {
+  const base = defaultScheduleFormDraft()
+  const timezone = proposal.timezone?.trim() || base.timezone
+  if (!proposal.rrule?.trim().isBlank) return {
+      draft: { ...base, kind: 'rrule', rrule: proposal.rrule!.trim(), timezone },
+      initialNlInput: proposal.scheduleText?.trim() ?? '',
+    }
+  if (!proposal.scheduleText?.trim().isBlank) return {
+      draft: { ...base, kind: 'rrule', timezone },
+      initialNlInput: proposal.scheduleText!.trim(),
+    }
+  return { draft: base, initialNlInput: '' }
 }
 
 /** 表单草稿转换为持久化 schedule；调用方负责保证草稿数值已校验。 */
@@ -53,6 +116,15 @@ export function formDraftToSchedule(draft: ScheduleFormDraft): ScheduledTaskSche
     const minutes = Math.max(MinIntervalMinutes, Math.round(draft.intervalMinutes))
     return { kind: 'interval', everyMs: minutes * 60_000 }
   }
+  if (draft.kind === 'rrule') return {
+      kind: 'rrule',
+      rrule: draft.rrule.trim(),
+      timezone: draft.timezone.trim() || resolveHostTimezone(),
+      // 保留既有任务锚点；新建（null）时用 now，运行时按规则推算下一次触发。
+      startAt: draft.rruleStartAt ?? Date.now(),
+      endAt: null,
+      description: draft.rruleDescription.trim() || undefined,
+    }
   const hour = clamp(Math.round(draft.dailyHour), 0, HoursPerDay - 1)
   const minute = clamp(Math.round(draft.dailyMinute), 0, MinutesPerHour - 1)
   return { kind: 'daily', minuteOfDay: hour * MinutesPerHour + minute }

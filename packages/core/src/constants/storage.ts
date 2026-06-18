@@ -15,6 +15,8 @@ export const StoragePaths = {
   SESSION_WORKSPACE_DIR: 'sessions',
   /** 任务级 sandbox worktree 的 app 受管容器目录。 */
   SANDBOX_WORKTREE_DIR: 'sandbox-worktrees',
+  /** 定时任务单次运行 transcript 的单文件存储目录（每个 runId 一个 JSON）。 */
+  SCHEDULED_TASK_RUNS_DIR: 'scheduled-task-runs',
 } as const
 
 /**

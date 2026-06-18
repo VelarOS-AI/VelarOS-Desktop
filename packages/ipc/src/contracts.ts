@@ -95,6 +95,7 @@ import type {
   ScheduledTask,
   ScheduledTaskCreateInput,
   ScheduledTaskRun,
+  ScheduledTaskRunTranscript,
   ScheduledTasksChangedEvent,
   ScheduledTaskUpdateInput,
   SystemBackgroundTaskQueryOptions,
@@ -423,6 +424,10 @@ export type IpcRequestContracts = {
   [IpcChannel.Scheduler_ListRuns]: IpcRequestContract<
     [taskId: string, limit?: number],
     Result<ScheduledTaskRun[]>
+  >
+  [IpcChannel.Scheduler_LoadRunTranscript]: IpcRequestContract<
+    string,
+    Result<Nullable<ScheduledTaskRunTranscript>>
   >
   [IpcChannel.Scheduler_GenerateRule]: IpcRequestContract<
     GenerateScheduleRuleInput,

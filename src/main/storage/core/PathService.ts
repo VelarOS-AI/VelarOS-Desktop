@@ -119,6 +119,16 @@ class StoragePathService extends Singleton {
     return join(this.getExecutionRecordsDir(), StoragePaths.EXECUTION_RECORDS_FILE)
   }
 
+  /** 定时任务运行 transcript 目录（每个 runId 一个 JSON 文件）。 */
+  public getScheduledTaskRunsDir(): string {
+    return this.ensureDir(join(this.getRootDir(), StoragePaths.SCHEDULED_TASK_RUNS_DIR))
+  }
+
+  /** 单次定时任务运行 transcript 的文件路径。runId 已是 UUID，无需再清洗。 */
+  public getScheduledTaskRunTranscriptPath(runId: string): string {
+    return join(this.getScheduledTaskRunsDir(), `${runId}.json`)
+  }
+
   /** 向量存储目录。 */
   public getVectorDir(): string {
     return this.ensureDir(join(this.getRootDir(), StoragePaths.VECTOR_DIR))

@@ -333,6 +333,7 @@ export type StreamWorkerThreadChatEvent =
         | 'workspace-auto-approval'
         | 'workspace-switch'
         | 'system-tool-install'
+        | 'scheduled-task-proposal'
       payload: unknown
     }
 
@@ -545,6 +546,7 @@ export type AgentEvent =
         | 'workspace-auto-approval'
         | 'workspace-switch'
         | 'system-tool-install'
+        | 'scheduled-task-proposal'
       /** notice 载荷，根据 kind 取不同类型 */
       payload: unknown
     }

@@ -7,8 +7,6 @@ import type {
 } from '@velaros/core/types'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Input } from '@velaros/ui/primitives/forms/Input'
-import { NumberInput } from '@velaros/ui/primitives/forms/NumberInput'
-import { SegmentedControl } from '@velaros/ui/primitives/forms/SegmentedControl'
 import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
 
 import { StyleUtils } from '@utils/style/style.utils'
@@ -17,10 +15,12 @@ import { useI18n } from '@/i18n'
 import {
   defaultScheduleFormDraft,
   formDraftToSchedule,
+  isScheduleDraftSubmittable,
   type ScheduleFormDraft,
-  type ScheduleFormKind,
   scheduleToFormDraft,
 } from '../models/scheduleFormat'
+
+import { ScheduleDraftFields } from './ScheduleDraftFields'
 
 import styles from '@/styles/features/tasks/TasksPage.module.css'
 
@@ -59,6 +59,7 @@ export function ScheduledTaskForm({
     const trimmedName = name.trim()
     const trimmedPrompt = prompt.trim()
     if (trimmedName.isBlank || trimmedPrompt.isBlank) return
+    if (!isScheduleDraftSubmittable(draft)) return
     const schedule = formDraftToSchedule(draft)
     const normalizedRoot = workspaceRoot.trim() || null
 
@@ -80,7 +81,11 @@ export function ScheduledTaskForm({
     }
   }
 
-  const canSubmit = !name.trim().isBlank && !prompt.trim().isBlank && !submitting
+  const canSubmit =
+    !name.trim().isBlank &&
+    !prompt.trim().isBlank &&
+    isScheduleDraftSubmittable(draft) &&
+    !submitting
 
   return (
     <div className={cx('formCard')}>
@@ -111,52 +116,7 @@ export function ScheduledTaskForm({
 
       <div className={cx('formField')}>
         <span className={cx('formLabel')}>{t('tasksPage.fieldSchedule')}</span>
-        <div className={cx('scheduleModeRow')}>
-          <SegmentedControl<ScheduleFormKind>
-            value={draft.kind}
-            onChange={(value) => updateDraft({ kind: value })}
-            options={[
-              { value: 'daily', label: t('tasksPage.scheduleDaily') },
-              { value: 'interval', label: t('tasksPage.scheduleInterval') },
-            ]}
-          />
-        </div>
-        {draft.kind === 'interval' ? (
-          <div className={cx('formRow')}>
-            <div className={cx('inlineNumber')}>
-              <NumberInput
-                value={draft.intervalMinutes}
-                min={1}
-                max={10080}
-                onChange={(value) => updateDraft({ intervalMinutes: value })}
-              />
-            </div>
-            <span className={cx('sectionDescription')}>
-              {t('tasksPage.intervalUnitMinutes')}
-            </span>
-          </div>
-        ) : (
-          <div className={cx('timeInputs')}>
-            <div className={cx('timeField')}>
-              <NumberInput
-                value={draft.dailyHour}
-                min={0}
-                max={23}
-                onChange={(value) => updateDraft({ dailyHour: value })}
-              />
-            </div>
-            <span>:</span>
-            <div className={cx('timeField')}>
-              <NumberInput
-                value={draft.dailyMinute}
-                min={0}
-                max={59}
-                onChange={(value) => updateDraft({ dailyMinute: value })}
-              />
-            </div>
-            <span className={cx('sectionDescription')}>{t('tasksPage.dailyTimeHint')}</span>
-          </div>
-        )}
+        <ScheduleDraftFields draft={draft} onChange={updateDraft} idPrefix="scheduled-task" />
       </div>
 
       <div className={cx('formField')}>
