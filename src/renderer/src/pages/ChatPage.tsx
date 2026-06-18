@@ -6,7 +6,7 @@
  */
 import { lazy, type ReactElement, Suspense, useEffect, useState } from 'react'
 
-import type { AgentDeveloperContext, AgentSurfaceId } from '@velaros/core/types'
+import type { AgentDeveloperContext, AgentSurfaceId, RecalledMemoryTrace } from '@velaros/core/types'
 
 import { useMemoizedFn } from '@hooks/generic'
 import { findWorkspaceRootForPath } from '@utils/workspace/workspacePath.utils'
@@ -139,11 +139,12 @@ function ChatPage({
   const [requestedSystemWorkspacePath, setRequestedSystemWorkspacePath] =
     useState<Nullable<string>>(null)
   const [selectedWorkerThreadId, setSelectedWorkerThreadId] = useState<Nullable<string>>(null)
+  const [selectedRecalledMemory, setSelectedRecalledMemory] =
+    useState<Nullable<RecalledMemoryTrace>>(null)
   const openWorkspacePathInStage = useMemoizedFn(async (path: string): Promise<boolean> => {
     const projectRoot = findWorkspaceRootForPath(path, workspace.projectRoots)
     if (!projectRoot) {
       if (workspace.isSystemWorkspaceActive) {
-        setSelectedWorkerThreadId(null)
         setRequestedSystemWorkspacePath(path)
         return true
       }
@@ -151,7 +152,6 @@ function ChatPage({
       return false
     }
 
-    setSelectedWorkerThreadId(null)
     setRequestedWorkspacePath(path)
     setRequestedWorkspaceRootPath(projectRoot.path)
     if (workspace.activeProjectRootPath !== projectRoot.path) {
@@ -159,6 +159,12 @@ function ChatPage({
     }
 
     return true
+  })
+  const openWorkerThreadInStage = useMemoizedFn((threadId: string): void => {
+    setSelectedWorkerThreadId(threadId)
+  })
+  const openRecalledMemoryInStage = useMemoizedFn((memory: RecalledMemoryTrace): void => {
+    setSelectedRecalledMemory(memory)
   })
   const activeRequestedWorkspacePath =
     requestedWorkspaceRootPath === workspace.activeProjectRootPath ? requestedWorkspacePath : null
@@ -191,7 +197,8 @@ function ChatPage({
       onOpenBrowserLink={browserSurface.openBrowserLink}
       onOpenFileChange={workspaceStageActions.onOpenFileChange}
       selectedWorkerThreadId={selectedWorkerThreadId}
-      onOpenWorkerThread={setSelectedWorkerThreadId}
+      onOpenWorkerThread={openWorkerThreadInStage}
+      onOpenRecalledMemory={openRecalledMemoryInStage}
       onOpenWorkspacePath={openWorkspacePathInStage}
       onReviewFileChanges={workspaceStageActions.onReviewFileChanges}
     />
@@ -208,6 +215,7 @@ function ChatPage({
         requestedWorkspacePath={activeRequestedWorkspacePath}
         requestedSystemWorkspacePath={requestedSystemWorkspacePath}
         sessionId={session.id}
+        selectedRecalledMemory={selectedRecalledMemory}
         selectedWorkerThreadId={selectedWorkerThreadId}
         workerThreads={conversation.conversationState.workerThreads}
         workspaceRoots={workspace.projectRoots}
@@ -215,6 +223,7 @@ function ChatPage({
         onDebugOpenChange={debug.onOpenChange}
         onOpenBrowserLink={browserSurface.openBrowserLink}
         onSelectedWorkerThreadIdChange={setSelectedWorkerThreadId}
+        onSelectedRecalledMemoryChange={setSelectedRecalledMemory}
         onRequestedSystemWorkspacePathConsumed={clearRequestedSystemWorkspacePath}
         onRequestedWorkspacePathConsumed={clearRequestedWorkspacePath}
       >

@@ -35,6 +35,9 @@ export function applyPhaseState(
       status: 'running',
       teamPhase: payload.teamPhase ?? session.runtime.teamPhase,
       isContextCompacting: false,
+      connectionRetryAttempt: null,
+      connectionRetryMaxAttempts: null,
+      connectionRetryMessage: null,
     }),
   }
 }
@@ -48,13 +51,13 @@ export function applyContextCompactionState(
     session: appendSessionTrace(
       createRuntimeUpdatedSession(session, {
         status: 'running',
-        isContextCompacting: true,
+        isContextCompacting: false,
         contextCompaction: {
-          status: 'compacting',
+          status: 'completed',
           trigger: 'auto',
           requestedAt: session.runtime.contextCompaction.requestedAt,
-          startedAt: now,
-          finishedAt: null,
+          startedAt: session.runtime.contextCompaction.startedAt ?? now,
+          finishedAt: now,
           error: null,
         },
         lastContextCompactionAt: now,

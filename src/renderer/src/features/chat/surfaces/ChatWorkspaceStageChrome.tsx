@@ -14,26 +14,33 @@ import { createPortal } from 'react-dom'
 import {
   CornersInIcon,
   CornersOutIcon,
+  DatabaseIcon,
   FolderIcon,
   SidebarSimpleIcon,
   WrenchIcon,
 } from '@phosphor-icons/react'
 
-import type { ChatMessage, WorkspaceRootEntry } from '@velaros/core/types'
+import type { ChatMessage, RecalledMemoryTrace, WorkspaceRootEntry } from '@velaros/core/types'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { listWorkerThreadsForTranscriptStage } from '@components/chat/conversation/worker-threads/workerThreadTimeline.pure'
+import {
+  getWorkerThreadStatusLabel,
+  resolveWorkerThreadSummaryTone,
+} from '@components/chat/conversation/worker-threads/workerThreadPresentation.pure'
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import type { ChatWorkerThread } from '@hooks/chat'
 import { usePointerResize } from '@hooks/ui/usePointerResize'
-import { resolveChatWorkspaceStageActivePath } from '@/features/chat/surfaces/chatWorkspaceStageActivePath'
 import type { ChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
 import { EmptyChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
 import { resolveChatWorkspaceStageSessionChanges } from '@/features/chat/surfaces/chatWorkspaceStageSessionChanges'
+import type { WorkbenchEditorPanelAuxiliaryTab } from '@/features/workbench/components/editor/EditorPanel'
+import { useI18n } from '@/i18n'
+import { formatRecalledMemoryCardTitle } from '@utils/chat/memoryRecallPresentation.utils'
+import { formatWorkerThreadDisplayName } from '@utils/chat/workerThreadDisplay.utils'
 
 import styles from '@/styles/features/chat/ChatWorkspaceStageChrome.module.css'
-import workbenchStyles from '@/styles/features/workbench/WorkbenchPage.module.css'
 
 const ChatWorkspaceStageTopBarControlsId = 'chat-workspace-stage-topbar-controls'
 
@@ -42,14 +49,19 @@ const LazyChatWorkspaceWorkbenchStage = lazy(async () =>
     default: module.ChatWorkspaceWorkbenchStage,
   }))
 )
+const LazyChatMemoryRecallDetailPanel = lazy(async () =>
+  import('@/features/chat/surfaces/ChatMemoryRecallDetailPanel').then((module) => ({
+    default: module.ChatMemoryRecallDetailPanel,
+  }))
+)
 const LazyChatSystemWorkspaceStage = lazy(async () =>
   import('@/features/chat/surfaces/ChatSystemWorkspaceStage').then((module) => ({
     default: module.ChatSystemWorkspaceStage,
   }))
 )
-const LazyChatWorkerThreadStage = lazy(async () =>
-  import('@components/chat/conversation/worker-threads/WorkerThreadStage').then((module) => ({
-    default: module.WorkerThreadStage,
+const LazyWorkerThreadEditorPanel = lazy(async () =>
+  import('@components/chat/conversation/worker-threads/WorkerThreadEditorPanel').then((module) => ({
+    default: module.WorkerThreadEditorPanel,
   }))
 )
 
@@ -69,6 +81,136 @@ interface WorkspaceStageResizeContext {
   isFilePanelInline: boolean
   stageWidth: number
   startWidth: number
+}
+
+interface ChatWorkspaceStageAuxiliaryTabsInput {
+  activeWorkspaceRoot?: LooseOptional<string>
+  onOpenBrowserLink?: (url: string) => void | Promise<void>
+  onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
+  onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
+  onSelectedRecalledMemoryChange?: (memory: Nullable<RecalledMemoryTrace>) => void
+  onSelectedWorkerThreadIdChange?: (threadId: Nullable<string>) => void
+  activeAuxiliaryTabId: Nullable<string>
+  onActiveAuxiliaryTabIdChange: (tabId: Nullable<string>) => void
+  selectedRecalledMemory: Nullable<RecalledMemoryTrace>
+  sessionId: string
+  stageFileActions: ChatWorkspaceStageFileActions
+  t: ReturnType<typeof useI18n>['t']
+  visibleWorkerThreads: ChatWorkerThread[]
+  workspaceRoots?: WorkspaceRootEntry[]
+  onCloseWorkerThread: (threadId: string) => void
+}
+
+function buildWorkerThreadTabId(threadId: string): string {
+  return `worker-thread:${threadId}`
+}
+
+function buildMemoryRecallTabId(memory: RecalledMemoryTrace): string {
+  return `memory:${memory.sourceRole}:${memory.id}`
+}
+
+function getRecalledMemorySourceRoleLabel(
+  sourceRole: RecalledMemoryTrace['sourceRole'],
+  t: ReturnType<typeof useI18n>['t']
+): string {
+  switch (sourceRole) {
+    case 'project':
+      return t('chat.recalledMemorySourceProject')
+    case 'task':
+      return t('chat.recalledMemorySourceTask')
+    case 'session':
+      return t('chat.recalledMemorySourceSession')
+  }
+}
+
+function buildChatWorkspaceStageAuxiliaryTabs({
+  activeWorkspaceRoot,
+  onCloseWorkerThread,
+  onOpenBrowserLink,
+  onOpenFileChange,
+  onReviewFileChanges,
+  activeAuxiliaryTabId,
+  onActiveAuxiliaryTabIdChange,
+  onSelectedRecalledMemoryChange,
+  onSelectedWorkerThreadIdChange,
+  selectedRecalledMemory,
+  sessionId,
+  stageFileActions,
+  t,
+  visibleWorkerThreads,
+  workspaceRoots,
+}: ChatWorkspaceStageAuxiliaryTabsInput): WorkbenchEditorPanelAuxiliaryTab[] {
+  const workerThreadTabs = visibleWorkerThreads.map((thread, index) => {
+    const workerThreadTabId = buildWorkerThreadTabId(thread.threadId)
+    const tabLabel = formatWorkerThreadDisplayName(thread, index, t)
+    const statusLabel = getWorkerThreadStatusLabel(thread, t)
+    const isRunning = resolveWorkerThreadSummaryTone(thread) === 'running'
+
+    return {
+      id: workerThreadTabId,
+      title: t('chat.workerThreadActivityLabel', {
+        name: tabLabel,
+        status: statusLabel,
+      }),
+      label: tabLabel,
+      icon: isRunning ? (
+        <span className={styles.workerThreadStageTabDot} aria-hidden="true" />
+      ) : null,
+      active: activeAuxiliaryTabId === workerThreadTabId,
+      kind: 'worker-thread',
+      onSelect: () => {
+        onActiveAuxiliaryTabIdChange(workerThreadTabId)
+        onSelectedWorkerThreadIdChange?.(thread.threadId)
+      },
+      onClose: () => onCloseWorkerThread(thread.threadId),
+      content: (
+        <Suspense fallback={<div className={styles.stageLoading} aria-busy="true" />}>
+          <LazyWorkerThreadEditorPanel
+            thread={thread}
+            sessionId={sessionId}
+            activeWorkspaceRoot={activeWorkspaceRoot}
+            workspaceRoots={workspaceRoots}
+            onOpenBrowserLink={onOpenBrowserLink}
+            onOpenFileChange={onOpenFileChange ?? stageFileActions.onOpenFileChange}
+            onReviewFileChanges={onReviewFileChanges ?? stageFileActions.onReviewFileChanges}
+          />
+        </Suspense>
+      ),
+    }
+  })
+
+  if (!selectedRecalledMemory) return workerThreadTabs
+
+  const sourceRoleLabel = getRecalledMemorySourceRoleLabel(selectedRecalledMemory.sourceRole, t)
+  const memoryTitle = formatRecalledMemoryCardTitle(
+    selectedRecalledMemory.title,
+    sourceRoleLabel
+  )
+  const memoryTabId = buildMemoryRecallTabId(selectedRecalledMemory)
+
+  return [
+    ...workerThreadTabs,
+    {
+      id: memoryTabId,
+      title: memoryTitle,
+      label: memoryTitle,
+      icon: <DatabaseIcon size={14} weight="duotone" />,
+      active: activeAuxiliaryTabId === memoryTabId,
+      kind: 'memory',
+      onSelect: () => {
+        onActiveAuxiliaryTabIdChange(memoryTabId)
+      },
+      onClose: () => {
+        onActiveAuxiliaryTabIdChange(null)
+        onSelectedRecalledMemoryChange?.(null)
+      },
+      content: (
+        <Suspense fallback={<div className={styles.stageLoading} aria-busy="true" />}>
+          <LazyChatMemoryRecallDetailPanel memory={selectedRecalledMemory} />
+        </Suspense>
+      ),
+    },
+  ]
 }
 
 function clampWorkspaceStageChatRailWidth(
@@ -121,6 +263,7 @@ interface ChatWorkspaceStageChromeProps {
   messages: ChatMessage[]
   requestedWorkspacePath?: LooseOptional<string>
   requestedSystemWorkspacePath?: LooseOptional<string>
+  selectedRecalledMemory?: LooseOptional<RecalledMemoryTrace>
   sessionId: string
   selectedWorkerThreadId?: LooseOptional<string>
   workerThreads?: ChatWorkerThread[]
@@ -132,6 +275,7 @@ interface ChatWorkspaceStageChromeProps {
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
   onRequestedSystemWorkspacePathConsumed?: () => void
   onRequestedWorkspacePathConsumed?: () => void
+  onSelectedRecalledMemoryChange?: (memory: Nullable<RecalledMemoryTrace>) => void
   onSelectedWorkerThreadIdChange?: (threadId: Nullable<string>) => void
 }
 
@@ -146,9 +290,11 @@ export function ChatWorkspaceStageChrome({
   onReviewFileChanges,
   onRequestedSystemWorkspacePathConsumed,
   onRequestedWorkspacePathConsumed,
+  onSelectedRecalledMemoryChange,
   onSelectedWorkerThreadIdChange,
   requestedWorkspacePath = null,
   requestedSystemWorkspacePath = null,
+  selectedRecalledMemory = null,
   selectedWorkerThreadId = null,
   sessionId,
   workerThreads = EmptyWorkerThreads,
@@ -156,6 +302,7 @@ export function ChatWorkspaceStageChrome({
   workspaceRootPath = null,
 }: ChatWorkspaceStageChromeProps): ReactElement {
   const { debugFeaturesEnabled } = useRendererPreferences()
+  const { t } = useI18n()
   const [topBarControlsHost, setTopBarControlsHost] = useState<Nullable<HTMLElement>>(null)
   const [stageFileActions, setStageFileActions] = useState<ChatWorkspaceStageFileActions>(
     EmptyChatWorkspaceStageFileActions
@@ -168,6 +315,7 @@ export function ChatWorkspaceStageChrome({
   const [isWorkspaceStageFilePanelOpen, setIsWorkspaceStageFilePanelOpen] = useState(false)
   const [isWorkspaceStageFilePanelInline, setIsWorkspaceStageFilePanelInline] = useState(false)
   const [isWorkspaceStageOpen, setIsWorkspaceStageOpen] = useState(false)
+  const [workspaceStageHasEditorTabs, setWorkspaceStageHasEditorTabs] = useState(false)
   const [closedWorkerThreadIds, setClosedWorkerThreadIds] = useState<ReadonlySet<string>>(
     () => new Set()
   )
@@ -175,6 +323,8 @@ export function ChatWorkspaceStageChrome({
     useState<Nullable<FileChangeSummaryListEntry>>(null)
   const [pendingReviewFileChangeEntries, setPendingReviewFileChangeEntries] =
     useState<Nullable<FileChangeSummaryListEntry[]>>(null)
+  const [activeWorkspaceStageAuxiliaryTabId, setActiveWorkspaceStageAuxiliaryTabId] =
+    useState<Nullable<string>>(null)
   const chatRailWidthRef = useRef(chatRailWidth)
   const filePanelWidthRef = useRef(filePanelWidth)
   const isWorkspaceStageFilePanelInlineRef = useRef(isWorkspaceStageFilePanelInline)
@@ -194,52 +344,124 @@ export function ChatWorkspaceStageChrome({
     [closedWorkerThreadIds, selectedWorkerThreadId, stageWorkerThreads]
   )
   const selectedWorkerThread = selectedWorkerThreadId
-    ? (stageWorkerThreads.find((thread) => thread.threadId === selectedWorkerThreadId) ?? null)
+    ? toNullable(stageWorkerThreads.find((thread) => thread.threadId === selectedWorkerThreadId))
     : null
-  const hasWorkerThreadStage = !!selectedWorkerThread
-  const isWorkerThreadPaneActive = !!selectedWorkerThread
-  const hasWorkspaceStageControls = hasProjectStage || hasSystemFileStage || hasWorkerThreadStage
-  const hasWorkspaceStage = hasWorkspaceStageControls || hasWorkerThreadStage
+  const deactivateWorkspaceStageAuxiliaryTab = useCallback((): void => {
+    setActiveWorkspaceStageAuxiliaryTabId(null)
+  }, [])
+  const handleWorkerThreadClose = useCallback(
+    (threadId: string): void => {
+      const closedTabId = buildWorkerThreadTabId(threadId)
+      setClosedWorkerThreadIds((current) => {
+        if (current.has(threadId)) return current
+
+        const next = new Set(current)
+        next.add(threadId)
+        return next
+      })
+
+      if (threadId !== selectedWorkerThreadId) return
+
+      const currentIndex = visibleWorkerThreads.findIndex((thread) => thread.threadId === threadId)
+      const candidateThreads =
+        currentIndex >= 0
+          ? [
+              ...visibleWorkerThreads.slice(currentIndex + 1),
+              ...visibleWorkerThreads.slice(0, currentIndex),
+            ]
+          : visibleWorkerThreads
+      const nextThread = toNullable(candidateThreads.find((thread) => thread.threadId !== threadId))
+      const nextThreadId = toNullable(nextThread?.threadId)
+      setActiveWorkspaceStageAuxiliaryTabId((current) =>
+        current === closedTabId
+          ? nextThreadId
+            ? buildWorkerThreadTabId(nextThreadId)
+            : null
+          : current
+      )
+      onSelectedWorkerThreadIdChange?.(nextThreadId)
+    },
+    [onSelectedWorkerThreadIdChange, selectedWorkerThreadId, visibleWorkerThreads]
+  )
+  const workspaceStageAuxiliaryTabs = useMemo(
+    () =>
+      buildChatWorkspaceStageAuxiliaryTabs({
+        activeWorkspaceRoot: workspaceRootPath,
+        onCloseWorkerThread: handleWorkerThreadClose,
+        onOpenBrowserLink,
+        onOpenFileChange,
+        onReviewFileChanges,
+        activeAuxiliaryTabId: activeWorkspaceStageAuxiliaryTabId,
+        onActiveAuxiliaryTabIdChange: setActiveWorkspaceStageAuxiliaryTabId,
+        onSelectedRecalledMemoryChange,
+        onSelectedWorkerThreadIdChange,
+        selectedRecalledMemory,
+        sessionId,
+        stageFileActions,
+        t,
+        visibleWorkerThreads,
+        workspaceRoots,
+      }),
+    [
+      activeWorkspaceStageAuxiliaryTabId,
+      handleWorkerThreadClose,
+      onOpenBrowserLink,
+      onOpenFileChange,
+      onReviewFileChanges,
+      onSelectedRecalledMemoryChange,
+      onSelectedWorkerThreadIdChange,
+      selectedRecalledMemory,
+      sessionId,
+      stageFileActions,
+      t,
+      visibleWorkerThreads,
+      workspaceRootPath,
+      workspaceRoots,
+    ]
+  )
+  const hasWorkspaceStageControls =
+    hasProjectStage || hasSystemFileStage || workspaceStageAuxiliaryTabs.length > 0
+  const hasWorkspaceStage = hasWorkspaceStageControls
   const hasRequestedWorkspaceStagePath =
     !!requestedWorkspacePath?.trim() || !!requestedSystemWorkspacePath?.trim()
-  const activeWorkspacePath =
-    requestedWorkspacePath ?? resolveChatWorkspaceStageActivePath(messages)
+  const workspaceStageHasPendingEditorTabs =
+    hasRequestedWorkspaceStagePath ||
+    !!pendingFileChangeEntry ||
+    !!pendingReviewFileChangeEntries?.length ||
+    workspaceStageAuxiliaryTabs.length > 0
+  const activeWorkspacePath = requestedWorkspacePath
   const sessionChangeEntries = resolveChatWorkspaceStageSessionChanges(messages)
   const contentStyle = optionalWhen(hasWorkspaceStage, {
     '--chat-workspace-rail-width': `${chatRailWidth}px`,
-    '--workbench-embedded-file-pane-width': `${chatRailWidth}px`,
   } as CSSProperties)
 
   const handleChatRailFileChangeOpen = useCallback(
     (entry: FileChangeSummaryListEntry): void => {
-      onSelectedWorkerThreadIdChange?.(null)
+      deactivateWorkspaceStageAuxiliaryTab()
       setIsWorkspaceStageOpen(true)
       setIsWorkspaceStageExpanded(false)
       setPendingReviewFileChangeEntries(null)
       setPendingFileChangeEntry(entry)
     },
-    [onSelectedWorkerThreadIdChange]
+    [deactivateWorkspaceStageAuxiliaryTab]
   )
 
   const handleChatRailFileChangesReview = useCallback(
     (entries: FileChangeSummaryListEntry[]): void => {
-      onSelectedWorkerThreadIdChange?.(null)
+      deactivateWorkspaceStageAuxiliaryTab()
       setIsWorkspaceStageOpen(true)
       setIsWorkspaceStageExpanded(false)
       setPendingFileChangeEntry(null)
       setPendingReviewFileChangeEntries(entries)
     },
-    [onSelectedWorkerThreadIdChange]
+    [deactivateWorkspaceStageAuxiliaryTab]
   )
 
-  const chatRailFileActions = useMemo<ChatWorkspaceStageFileActions>(
-    () => ({
-      ...stageFileActions,
-      onOpenFileChange: handleChatRailFileChangeOpen,
-      onReviewFileChanges: handleChatRailFileChangesReview,
-    }),
-    [handleChatRailFileChangeOpen, handleChatRailFileChangesReview, stageFileActions]
-  )
+  const chatRailFileActions: ChatWorkspaceStageFileActions = {
+    ...stageFileActions,
+    onOpenFileChange: handleChatRailFileChangeOpen,
+    onReviewFileChanges: handleChatRailFileChangesReview,
+  }
   const chatRail = isFunction(children) ? children(chatRailFileActions) : children
 
   useEffect(() => {
@@ -249,9 +471,31 @@ export function ChatWorkspaceStageChrome({
   useEffect(() => {
     if (!hasRequestedWorkspaceStagePath) return
 
-    onSelectedWorkerThreadIdChange?.(null)
+    deactivateWorkspaceStageAuxiliaryTab()
     setIsWorkspaceStageOpen(true)
-  }, [hasRequestedWorkspaceStagePath, onSelectedWorkerThreadIdChange])
+  }, [deactivateWorkspaceStageAuxiliaryTab, hasRequestedWorkspaceStagePath])
+
+  useEffect(() => {
+    if (!selectedRecalledMemory) return
+
+    setActiveWorkspaceStageAuxiliaryTabId(buildMemoryRecallTabId(selectedRecalledMemory))
+    setIsWorkspaceStageOpen(true)
+    setIsWorkspaceStageExpanded(false)
+  }, [selectedRecalledMemory])
+
+  useEffect(() => {
+    if (!isWorkspaceStageOpen) return
+    if (!hasWorkspaceStage) return
+    if (workspaceStageHasEditorTabs || workspaceStageHasPendingEditorTabs) return
+
+    setIsWorkspaceStageOpen(false)
+    setIsWorkspaceStageExpanded(false)
+  }, [
+    hasWorkspaceStage,
+    isWorkspaceStageOpen,
+    workspaceStageHasEditorTabs,
+    workspaceStageHasPendingEditorTabs,
+  ])
 
   useEffect(() => {
     if (!selectedWorkerThreadId) {
@@ -261,7 +505,7 @@ export function ChatWorkspaceStageChrome({
 
     if (!selectedWorkerThread) {
       const replacementThread = selectedWorkerThreadId.startsWith('dispatch:')
-        ? (visibleWorkerThreads[0] ?? null)
+        ? toNullable(visibleWorkerThreads[0])
         : null
       if (replacementThread) {
         onSelectedWorkerThreadIdChange?.(replacementThread.threadId)
@@ -284,6 +528,7 @@ export function ChatWorkspaceStageChrome({
     })
     setIsWorkspaceStageOpen(true)
     setIsWorkspaceStageExpanded(false)
+    setActiveWorkspaceStageAuxiliaryTabId(buildWorkerThreadTabId(selectedWorkerThreadId))
     selectedWorkerThreadAutoOpenRef.current = selectedWorkerThreadId
   }, [
     onSelectedWorkerThreadIdChange,
@@ -410,32 +655,6 @@ export function ChatWorkspaceStageChrome({
     setIsWorkspaceStageExpanded((current) => !current)
   }, [])
 
-  const handleWorkerThreadClose = useCallback(
-    (threadId: string): void => {
-      setClosedWorkerThreadIds((current) => {
-        if (current.has(threadId)) return current
-
-        const next = new Set(current)
-        next.add(threadId)
-        return next
-      })
-
-      if (threadId !== selectedWorkerThreadId) return
-
-      const currentIndex = visibleWorkerThreads.findIndex((thread) => thread.threadId === threadId)
-      const candidateThreads =
-        currentIndex >= 0
-          ? [
-              ...visibleWorkerThreads.slice(currentIndex + 1),
-              ...visibleWorkerThreads.slice(0, currentIndex),
-            ]
-          : visibleWorkerThreads
-      const nextThread = candidateThreads.find((thread) => thread.threadId !== threadId) ?? null
-      onSelectedWorkerThreadIdChange?.(nextThread?.threadId ?? null)
-    },
-    [onSelectedWorkerThreadIdChange, selectedWorkerThreadId, visibleWorkerThreads]
-  )
-
   const toggleDebugPane = useCallback((): void => {
     onDebugOpenChange?.(!debugOpen)
   }, [debugOpen, onDebugOpenChange])
@@ -455,7 +674,7 @@ export function ChatWorkspaceStageChrome({
           >
             {isWorkspaceStageExpanded ? <CornersInIcon size={18} /> : <CornersOutIcon size={18} />}
           </IconButton>
-          {!isWorkerThreadPaneActive && hasProjectStage ? (
+          {hasProjectStage ? (
             <IconButton
               variant="ghost"
               size="icon-sm"
@@ -513,7 +732,7 @@ export function ChatWorkspaceStageChrome({
         {hasWorkspaceStage ? (
           <>
             <div
-              className={workbenchStyles.embeddedFileResizeHandle}
+              className={styles.workspaceStageResizeHandle}
               data-chat-workspace-stage-splitter="true"
               role="separator"
               aria-orientation="vertical"
@@ -522,25 +741,11 @@ export function ChatWorkspaceStageChrome({
             />
             <div ref={stagePaneRef} className={styles.stagePane}>
               <Suspense fallback={<div className={styles.stageLoading} aria-busy="true" />}>
-                {isWorkerThreadPaneActive ? (
-                  <LazyChatWorkerThreadStage
-                    threads={visibleWorkerThreads}
-                    selectedThreadId={selectedWorkerThread.threadId}
-                    sessionId={sessionId}
-                    activeWorkspaceRoot={workspaceRootPath}
-                    workspaceRoots={workspaceRoots}
-                    onCloseThread={handleWorkerThreadClose}
-                    onSelectThread={(threadId) => onSelectedWorkerThreadIdChange?.(threadId)}
-                    onOpenBrowserLink={onOpenBrowserLink}
-                    onOpenFileChange={onOpenFileChange ?? stageFileActions.onOpenFileChange}
-                    onReviewFileChanges={
-                      onReviewFileChanges ?? stageFileActions.onReviewFileChanges
-                    }
-                  />
-                ) : workspaceRootPath ? (
+                {workspaceRootPath ? (
                   <LazyChatWorkspaceWorkbenchStage
                     workspaceRootPath={workspaceRootPath}
                     activeWorkspacePath={activeWorkspacePath}
+                    auxiliaryTabs={workspaceStageAuxiliaryTabs}
                     requestedFileChangeEntry={pendingFileChangeEntry}
                     requestedReviewFileChangeEntries={pendingReviewFileChangeEntries}
                     requestedWorkspacePath={requestedWorkspacePath}
@@ -556,13 +761,18 @@ export function ChatWorkspaceStageChrome({
                     onRequestedReviewFileChangesConsumed={() =>
                       setPendingReviewFileChangeEntries(null)
                     }
+                    onStageHasEditorTabsChange={setWorkspaceStageHasEditorTabs}
+                    onStageAuxiliaryTabsInactive={deactivateWorkspaceStageAuxiliaryTab}
                     onRequestedWorkspacePathConsumed={onRequestedWorkspacePathConsumed}
                   />
                 ) : (
                   <LazyChatSystemWorkspaceStage
                     sessionId={sessionId}
+                    auxiliaryTabs={workspaceStageAuxiliaryTabs}
                     requestedWorkspacePath={requestedSystemWorkspacePath}
                     onFileActionsChange={setStageFileActions}
+                    onStageHasEditorTabsChange={setWorkspaceStageHasEditorTabs}
+                    onStageAuxiliaryTabsInactive={deactivateWorkspaceStageAuxiliaryTab}
                     onRequestedWorkspacePathConsumed={onRequestedSystemWorkspacePathConsumed}
                   />
                 )}

@@ -24,6 +24,11 @@ interface UseWorkbenchTreeControllerOptions {
   activeProject: Nullable<WorkbenchProject>
 }
 
+interface WorkbenchTreeLoadOptions {
+  quiet?: boolean
+  replace?: boolean
+}
+
 export function useWorkbenchTreeController({ activeProject }: UseWorkbenchTreeControllerOptions) {
   const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const activeProjectRef = useLatest(activeProject)
@@ -46,7 +51,7 @@ export function useWorkbenchTreeController({ activeProject }: UseWorkbenchTreeCo
     async (
       project: WorkbenchProject,
       path: string,
-      options: { replace?: boolean } = {}
+      options: WorkbenchTreeLoadOptions = {}
     ): Promise<Nullable<WorkbenchListDirectoryResult>> => {
       const owningProjectId = project.id
 
@@ -74,10 +79,12 @@ export function useWorkbenchTreeController({ activeProject }: UseWorkbenchTreeCo
         if (activeProjectRef.current?.id !== owningProjectId) return null
 
         const appError = AppError.from(error)
-        messageLatest.current.error({
-          title: tLatest.current('workbench.loadDirectoryFailed'),
-          description: appError.message,
-        })
+        if (!options.quiet) {
+          messageLatest.current.error({
+            title: tLatest.current('workbench.loadDirectoryFailed'),
+            description: appError.message,
+          })
+        }
         return null
       }
     }
@@ -121,7 +128,10 @@ export function useWorkbenchTreeController({ activeProject }: UseWorkbenchTreeCo
     await Promise.all(loadedPaths.map((path) => loadDirectory(activeProject, path)))
   })
 
-  const restoreExpandedPaths = useMemoizedFn(async (paths: readonly string[]): Promise<void> => {
+  const restoreExpandedPaths = useMemoizedFn(async (
+    paths: readonly string[],
+    options: Pick<WorkbenchTreeLoadOptions, 'quiet'> = {}
+  ): Promise<void> => {
     if (!activeProject) return
 
     const normalized = new Set<string>([ROOT_PATH])
@@ -138,7 +148,7 @@ export function useWorkbenchTreeController({ activeProject }: UseWorkbenchTreeCo
     )
 
     for (const path of sortedPaths) {
-      await loadDirectory(activeProject, path)
+      await loadDirectory(activeProject, path, options)
     }
   })
 
@@ -191,7 +201,10 @@ export function useWorkbenchTreeController({ activeProject }: UseWorkbenchTreeCo
     }
   })
 
-  const revealEntryPath = useMemoizedFn(async (path: string): Promise<void> => {
+  const revealEntryPath = useMemoizedFn(async (
+    path: string,
+    options: Pick<WorkbenchTreeLoadOptions, 'quiet'> = {}
+  ): Promise<void> => {
     if (!activeProject) return
 
     const ancestorDirectories = getWorkbenchPathAncestorDirectories(path)
@@ -203,7 +216,7 @@ export function useWorkbenchTreeController({ activeProject }: UseWorkbenchTreeCo
     })
 
     for (const directoryPath of ancestorDirectories) {
-      await loadDirectory(activeProject, directoryPath)
+      await loadDirectory(activeProject, directoryPath, options)
     }
   })
 

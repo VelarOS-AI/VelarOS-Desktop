@@ -247,7 +247,7 @@ function toolCategorySummary(
   return summary.sort((left, right) => left.id.localeCompare(right.id))
 }
 
-function sumPositiveRecordValues(values?: Nullable<Readonly<Record<string, number>>>): number {
+function sumPositiveRecordValues(values: LooseOptional<Readonly<Record<string, number>>>): number {
   return Object.values(values ?? {}).reduce((sum, value) => sum + Math.max(0, value), 0)
 }
 
@@ -322,6 +322,7 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
       `run profile ${runProfile}`
     )
   }
+  input.toolContext.setCurrentVisibleToolNames([])
 
   const toolAllocatorRequests = input.toolAllocatorRequests
     ? [...input.toolAllocatorRequests]
@@ -517,7 +518,6 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
   const allowedTools = runPlan.capabilities.residentToolNames
   const bootstrapToolChoice = toNullable(runPlan.capabilities.forcedToolChoice)
   input.setBootstrapState(runPlan.capabilities.bootstrapState)
-  input.toolContext.setCurrentVisibleToolNames(allowedTools)
 
   for (const reminder of runPlan.prompt.internalReminders.filter(
     (entry) => entry.phase === 'before-model'

@@ -108,3 +108,14 @@ export function resolveThinkingTranslationClick(
     sourceText,
   }
 }
+
+export function shouldAutoTranslateThinkingBlock(
+  block: ThinkingBlock,
+  locale: AppLocale,
+  enabled: boolean
+): boolean {
+  if (!enabled) return false
+  if (hasThinkingTranslationForLocale(block, locale)) return false
+
+  return resolveThinkingTranslationClick(block, locale).kind === 'request-model'
+}

@@ -9,7 +9,7 @@
  * 调用方在滚动容器顶部挂一个 IntersectionObserver 哨兵，
  * 触发 loadOlderMessages()；本 hook 负责数据层逻辑。
  */
-import { useCallback, useEffect, useState } from 'react'
+import { startTransition, useCallback, useEffect, useState } from 'react'
 
 import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import { MESSAGE_LOAD_CHUNK } from '@hooks/chat/state/session/chatSessionState'
@@ -76,17 +76,19 @@ export function useChatMessagePaging({
       // rawMessages 是从磁盘 JSON 解析出来的 ChatMessage[]（动态数组）
       const olderMessages = rawMessages
 
-      updateSessionLatest.current(sessionId, (prev) => ({
-        ...prev,
-        messages: [...olderMessages, ...prev.messages],
-        messagePaging:
-          newFrom === 0 && !hasMore
-            ? null   // 全部加载完毕，清除分页状态
-            : {
-                loadedFromIndex: newFrom,
-                totalCount: prev.messagePaging?.totalCount ?? prev.messages.length + olderMessages.length,
-              },
-      }))
+      startTransition(() => {
+        updateSessionLatest.current(sessionId, (prev) => ({
+          ...prev,
+          messages: [...olderMessages, ...prev.messages],
+          messagePaging:
+            newFrom === 0 && !hasMore
+              ? null   // 全部加载完毕，清除分页状态
+              : {
+                  loadedFromIndex: newFrom,
+                  totalCount: prev.messagePaging?.totalCount ?? prev.messages.length + olderMessages.length,
+                },
+        }))
+      })
     } finally {
       mono.completeIfActive(generation, () => {
         setIsLoading(false)

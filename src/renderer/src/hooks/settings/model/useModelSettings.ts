@@ -13,6 +13,7 @@ import type {
   EmbeddingModelSettingsCardProps,
   ModelProviderConfigCardControl,
   TeamModelConfigImportCardProps,
+  ThinkingTranslationSettingsCardProps,
 } from '@components/business/model'
 import { useRendererPreferences, useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
@@ -52,6 +53,7 @@ export interface UseModelSettingsReturn {
   }
   embeddingCard: EmbeddingModelSettingsCardProps
   summarizerCard: ContextSummarizerModelSettingsCardProps
+  autoTranslateThinkingCard: ThinkingTranslationSettingsCardProps
   auxiliaryCard: AuxiliaryModelSettingsCardProps
   teamConfigImport: Nullable<TeamModelConfigImportCardProps>
   footer: {
@@ -64,7 +66,12 @@ export function useModelSettings(): UseModelSettingsReturn {
   const { t } = useI18n()
   const { debugFeaturesEnabled } = useRendererPreferences()
   const { modelProvider } = useSystemConfig()
-  const { providerRuntimeConfigs, setProviderRuntimeConfig } = modelProvider
+  const {
+    autoTranslateThinking,
+    providerRuntimeConfigs,
+    setAutoTranslateThinking,
+    setProviderRuntimeConfig,
+  } = modelProvider
   const { config: cfg, error: chatConfigError, saveState, updateConfig } = useChatConfig()
   const providerSettings = useProviderModelSettings({
     initialProvider: cfg.provider,
@@ -84,7 +91,7 @@ export function useModelSettings(): UseModelSettingsReturn {
   const customAdapterProviderId = getModelProviderIdsByAdapterKind('custom-js').first ?? 'custom'
   const isCustomAdapterProvider = providerManifest.adapterKind === 'custom-js'
   const canConfigureBaseURL =
-    isCustomAdapterProvider || providerManifest.baseURLConfigurable === true
+    isCustomAdapterProvider || !!providerManifest.baseURLConfigurable
   const customRuntimeConfig = providerRuntimeConfigs.find(
     (item) => item.provider === customAdapterProviderId
   )
@@ -159,6 +166,16 @@ export function useModelSettings(): UseModelSettingsReturn {
       },
     }),
   }
+  const autoTranslateThinkingCard: ThinkingTranslationSettingsCardProps = {
+    copy: {
+      autoTranslateLabel: t('settings.thinkingAutoTranslateLabel'),
+      autoTranslateHint: t('settings.thinkingAutoTranslateHint'),
+    },
+    autoTranslateThinking,
+    onAutoTranslateThinkingChange: (enabled: boolean) => {
+      void setAutoTranslateThinking(enabled)
+    },
+  }
 
   return {
     providerCard: {
@@ -167,6 +184,7 @@ export function useModelSettings(): UseModelSettingsReturn {
     },
     embeddingCard,
     summarizerCard,
+    autoTranslateThinkingCard,
     auxiliaryCard,
     teamConfigImport: canConfigureTeamModel ? teamConfigImport : null,
     footer: {

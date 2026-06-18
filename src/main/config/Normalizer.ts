@@ -184,6 +184,9 @@ class ConfigNormalizer {
       thinkingDepth: isNotUndefined(input?.thinkingDepth)
         ? assertThinkingDepth(input.thinkingDepth, 'system.thinkingDepth')
         : DefaultSystemConfig.thinkingDepth,
+      autoTranslateThinking: isBoolean(input?.autoTranslateThinking)
+        ? input.autoTranslateThinking
+        : DefaultSystemConfig.autoTranslateThinking,
       autoVerificationMode: isNotUndefined(input?.autoVerificationMode)
         ? assertAutoVerificationMode(input.autoVerificationMode, 'system.autoVerificationMode')
         : DefaultSystemConfig.autoVerificationMode,
@@ -595,7 +598,7 @@ class ConfigNormalizer {
         ? input.workspaceSandboxEnabled
         : DefaultSystemConfig.advancedRuntime.workspaceSandboxEnabled,
       contextAttentionRouterEnabled: contextAttentionRouterMode !== 'off',
-      contextAttentionRouterMode: contextAttentionRouterMode,
+      contextAttentionRouterMode,
       permissionConfirmationMode: this.resolvePermissionConfirmationMode(input),
     }
   }

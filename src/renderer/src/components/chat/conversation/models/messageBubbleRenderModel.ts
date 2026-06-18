@@ -550,19 +550,13 @@ export function shouldAutoCollapseThinkingSegment(
 export function shouldCollapseActivityGroupSegment(
   segments: MessageRenderSegment[],
   index: number,
-  isStreaming: boolean,
-  latestPlanUpdateToolCallId?: LooseOptional<string>
+  _isStreaming: boolean,
+  _latestPlanUpdateToolCallId?: LooseOptional<string>
 ): boolean {
   const segment = segments[index]
-  if (!segment || segment.kind !== 'activity-group') return false
+  if (!segment || segment.kind !== 'activity-group' || segment.blocks.isEmpty) return false
 
-  return (
-    segment.blocks.length > 1 ||
-    !isStreaming ||
-    hasStartedTextAfterSegment(segments, index) ||
-    hasStartedThinkingAfterSegment(segments, index) ||
-    messageSegmentHasSupersededPlanUpdate(segment, latestPlanUpdateToolCallId)
-  )
+  return !segment.blocks.some((block) => block.isRunning)
 }
 
 function formatGoalCompletionActivityLabel(

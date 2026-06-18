@@ -194,7 +194,7 @@ test('visible message blocks can hide active goal state tools while docked', () 
   )
 })
 
-test('thinking segments auto-collapse once visible text has started', () => {
+test('thinking segments collapse once visible text starts before final processed boundary', () => {
   const blocks: ContentBlock[] = [
     {
       type: 'thinking',
@@ -224,7 +224,7 @@ test('thinking segments stay expanded while streaming before visible text starts
   assert.equal(shouldAutoCollapseThinkingSegment(messageSegments, 0, false), true)
 })
 
-test('thinking segments auto-collapse once tool activity has started', () => {
+test('thinking segments collapse once tool activity starts before final processed boundary', () => {
   const blocks: ContentBlock[] = [
     {
       type: 'thinking',
@@ -235,9 +235,10 @@ test('thinking segments auto-collapse once tool activity has started', () => {
   const messageSegments = buildMessageRenderSegments(buildToolRenderSegments(blocks))
 
   assert.equal(shouldAutoCollapseThinkingSegment(messageSegments, 0, true), true)
+  assert.equal(shouldAutoCollapseThinkingSegment(messageSegments, 0, false), true)
 })
 
-test('tool activity can collapse once later thinking has started', () => {
+test('tool activity suffix detection still sees later thinking without collapsing', () => {
   const blocks: ContentBlock[] = [
     createToolBlock('read_file', 'read-1'),
     {
@@ -250,7 +251,23 @@ test('tool activity can collapse once later thinking has started', () => {
   assert.equal(hasStartedThinkingAfterSegment(messageSegments, 0), true)
 })
 
-test('multi-tool activity collapses into one disclosure while streaming', () => {
+test('running multi-tool activity stays inline before final processed boundary', () => {
+  const blocks: ContentBlock[] = [
+    {
+      type: 'thinking',
+      text: 'Collecting context.',
+    },
+    createToolBlock('read_file', 'read-1', { isRunning: true }),
+    createToolBlock('run_command', 'run-1', { isRunning: true }),
+  ]
+  const messageSegments = buildMessageRenderSegments(buildToolRenderSegments(blocks))
+
+  assert.equal(messageSegments[1]?.kind, 'activity-group')
+  assert.equal(shouldCollapseActivityGroupSegment(messageSegments, 1, true), false)
+  assert.equal(shouldCollapseActivityGroupSegment(messageSegments, 1, false), false)
+})
+
+test('completed multi-tool activity collapses before final processed boundary', () => {
   const blocks: ContentBlock[] = [
     {
       type: 'thinking',
@@ -263,15 +280,16 @@ test('multi-tool activity collapses into one disclosure while streaming', () => 
 
   assert.equal(messageSegments[1]?.kind, 'activity-group')
   assert.equal(shouldCollapseActivityGroupSegment(messageSegments, 1, true), true)
+  assert.equal(shouldCollapseActivityGroupSegment(messageSegments, 1, false), true)
 })
 
-test('single current tool activity stays inline while streaming', () => {
+test('single current running tool activity stays inline while streaming', () => {
   const blocks: ContentBlock[] = [
     {
       type: 'thinking',
       text: 'Collecting context.',
     },
-    createToolBlock('read_file', 'read-1'),
+    createToolBlock('read_file', 'read-1', { isRunning: true }),
   ]
   const messageSegments = buildMessageRenderSegments(buildToolRenderSegments(blocks))
 

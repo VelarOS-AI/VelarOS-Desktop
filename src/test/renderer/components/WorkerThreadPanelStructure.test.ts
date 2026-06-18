@@ -24,8 +24,8 @@ test('worker thread panel uses disclosure cards and renders completed detail inl
   const source = readRendererFile(
     'components/chat/conversation/worker-threads/WorkerThreadPanel.tsx'
   )
-  const stage = readRendererFile(
-    'components/chat/conversation/worker-threads/WorkerThreadStage.tsx'
+  const detailPanel = readRendererFile(
+    'components/chat/conversation/worker-threads/WorkerThreadEditorPanel.tsx'
   )
   const body = readRendererFile(
     'components/chat/conversation/worker-threads/WorkerThreadThreadBody.tsx'
@@ -93,31 +93,22 @@ test('worker thread panel uses disclosure cards and renders completed detail inl
   assert.doesNotMatch(source, /ToolActivityDisclosure/u)
   assert.doesNotMatch(source, /WorkerThreadDagView/u)
 
-  assert.match(stage, /loadWorkerThreadDetail/u)
-  assert.match(stage, /useWorkbenchEditorTabOverflow/u)
-  assert.match(stage, /className=\{stageStyles\.workerThreadStage\}/u)
-  assert.match(stage, /className=\{workbenchStyles\.editorTabBar\}/u)
-  assert.match(stage, /className=\{workbenchStyles\.editorTabScroller\}/u)
-  assert.match(stage, /className=\{workbenchStyles\.editorTabActions\}/u)
-  assert.match(stage, /className=\{workbenchStyles\.editorTabActionButton\}/u)
-  assert.match(stage, /role="tablist"/u)
-  assert.match(stage, /threads\.map/u)
-  assert.match(stage, /const isRunning = resolveWorkerThreadSummaryTone\(thread\) === 'running'/u)
-  assert.match(stage, /function selectThreadTab\(threadId: string\): void/u)
-  assert.match(stage, /onClick=\{\(\) => selectThreadTab\(thread\.threadId\)\}/u)
-  assert.match(stage, /className=\{workbenchStyles\.editorTabClose\}/u)
-  assert.match(stage, /function closeThreadTab\(threadId: string\): void/u)
-  assert.match(stage, /onClick=\{\(\) => closeThreadTab\(thread\.threadId\)\}/u)
-  assert.match(stage, /<WorkerThreadThreadBody/u)
-  assert.match(stage, /shouldScrollThreadBody/u)
-  assert.doesNotMatch(stage, /workerThreadStageBody\} \$\{chatStyles\.workerThreadDetailBody/u)
-  assert.doesNotMatch(stage, /workerThreadStageHeader/u)
-  assert.doesNotMatch(stage, /workerThreadStageTitle/u)
-  assert.doesNotMatch(stage, /workerThreadStageMeta/u)
-  assert.doesNotMatch(stage, /workerThreadLoadingDetail/u)
-  assert.doesNotMatch(stage, /workerThreadDetailLoading/u)
+  assert.match(detailPanel, /loadWorkerThreadDetail/u)
+  assert.match(detailPanel, /normalizeLoadedWorkerThread/u)
+  assert.match(detailPanel, /className=\{stageStyles\.workerThreadStageBody\}/u)
+  assert.match(detailPanel, /<WorkerThreadThreadBody/u)
+  assert.match(detailPanel, /shouldScrollThreadBody/u)
+  assert.doesNotMatch(detailPanel, /useWorkbenchEditorTabOverflow/u)
+  assert.doesNotMatch(detailPanel, /workbenchStyles\.editorTabBar/u)
+  assert.doesNotMatch(detailPanel, /role="tablist"/u)
+  assert.doesNotMatch(detailPanel, /threads\.map/u)
+  assert.doesNotMatch(detailPanel, /function selectThreadTab\(threadId: string\): void/u)
+  assert.doesNotMatch(detailPanel, /function closeThreadTab\(threadId: string\): void/u)
+  assert.doesNotMatch(detailPanel, /workerThreadStageHeader/u)
+  assert.doesNotMatch(detailPanel, /workerThreadStageTitle/u)
+  assert.doesNotMatch(detailPanel, /workerThreadStageMeta/u)
 
-  assert.match(chrome, /LazyChatWorkerThreadStage/u)
+  assert.match(chrome, /LazyWorkerThreadEditorPanel/u)
   assert.match(chrome, /selectedWorkerThreadId\?: LooseOptional<string>/u)
   assert.match(chrome, /workerThreads\?: ChatWorkerThread\[\]/u)
   assert.match(chrome, /const \[closedWorkerThreadIds,\s*setClosedWorkerThreadIds\] = useState/u)
@@ -130,11 +121,20 @@ test('worker thread panel uses disclosure cards and renders completed detail inl
     /stageWorkerThreads\.find\(\(thread\) => thread\.threadId === selectedWorkerThreadId\)/u
   )
   assert.match(chrome, /selectedWorkerThreadId\.startsWith\('dispatch:'\)/u)
-  assert.match(chrome, /const hasWorkerThreadStage = !!selectedWorkerThread/u)
-  assert.match(chrome, /const isWorkerThreadPaneActive = !!selectedWorkerThread/u)
+  assert.match(chrome, /buildChatWorkspaceStageAuxiliaryTabs/u)
+  assert.match(chrome, /workspaceStageAuxiliaryTabs/u)
+  assert.match(chrome, /activeWorkspaceStageAuxiliaryTabId/u)
+  assert.match(chrome, /visibleWorkerThreads\.map/u)
+  assert.match(chrome, /kind: 'worker-thread'/u)
+  assert.match(chrome, /active: activeAuxiliaryTabId === workerThreadTabId/u)
+  assert.match(chrome, /onActiveAuxiliaryTabIdChange\(workerThreadTabId\)/u)
+  assert.match(chrome, /content: \(/u)
+  assert.match(chrome, /onClose: \(\) => onCloseWorkerThread\(thread\.threadId\)/u)
+  assert.doesNotMatch(chrome, /const hasWorkerThreadStage = !!selectedWorkerThread/u)
+  assert.doesNotMatch(chrome, /const isWorkerThreadPaneActive = !!selectedWorkerThread/u)
   assert.match(
     chrome,
-    /const hasWorkspaceStageControls = hasProjectStage \|\| hasSystemFileStage \|\| hasWorkerThreadStage/u
+    /const hasWorkspaceStageControls =\s*hasProjectStage \|\| hasSystemFileStage \|\| workspaceStageAuxiliaryTabs\.length > 0/u
   )
   assert.match(
     chrome,
@@ -147,10 +147,14 @@ test('worker thread panel uses disclosure cards and renders completed detail inl
   assert.match(chrome, /setIsWorkspaceStageOpen\(true\)/u)
   assert.match(chrome, /usePointerResize/u)
   assert.match(chrome, /selectedWorkerThreadAutoOpenRef/u)
-  assert.match(chrome, /className=\{workbenchStyles\.embeddedFileResizeHandle\}/u)
-  assert.match(chrome, /<LazyChatWorkerThreadStage/u)
-  assert.match(chrome, /threads=\{visibleWorkerThreads\}/u)
-  assert.match(chrome, /onCloseThread=\{handleWorkerThreadClose\}/u)
+  assert.match(chrome, /className=\{styles\.workspaceStageResizeHandle\}/u)
+  assert.match(chrome, /<LazyWorkerThreadEditorPanel/u)
+  assert.match(chrome, /thread=\{thread\}/u)
+  assert.match(chrome, /onSelectedWorkerThreadIdChange\?\.\(thread\.threadId\)/u)
+  assert.match(chrome, /auxiliaryTabs=\{workspaceStageAuxiliaryTabs\}/u)
+  assert.doesNotMatch(chrome, /<LazyChatWorkerThreadStage/u)
+  assert.doesNotMatch(chrome, /threads=\{visibleWorkerThreads\}/u)
+  assert.doesNotMatch(chrome, /onCloseThread=\{handleWorkerThreadClose\}/u)
   assert.match(
     chrome,
     /data-active=\{hasWorkspaceStage && isWorkspaceStageOpen \? 'true' : 'false'\}/u
@@ -201,6 +205,26 @@ test('worker thread panel uses disclosure cards and renders completed detail inl
   )
   assert.match(
     styles,
+    /\.workerThreadSummaryCard\s+:global\(\.velar-disclosure-summary-main\)\s*\{[^}]*flex:\s*1 1 auto/su
+  )
+  assert.match(
+    styles,
+    /\.workerThreadSummaryCard\s+:global\(\.velar-disclosure-copy\)\s*\{[^}]*overflow:\s*hidden/su
+  )
+  assert.match(
+    styles,
+    /\.workerThreadSummaryCard\s+:global\(\.velar-disclosure-title\)\s*\{[^}]*max-width:\s*100%/su
+  )
+  assert.match(
+    styles,
+    /\.workerThreadSummaryCard\s+:global\(\.velar-tool-disclosure-card-header-main\)\s*\{[^}]*overflow:\s*hidden/su
+  )
+  assert.match(
+    styles,
+    /\.workerThreadSummaryCard\s+:global\(\.velar-tool-disclosure-card-title-row\)\s*\{[^}]*max-width:\s*100%/su
+  )
+  assert.match(
+    styles,
     /\.workerThreadSummaryCard\s+:global\(\.velar-disclosure-content-inner-scrollable\)\s*\{[^}]*overflow-x:\s*hidden/su
   )
   assert.match(
@@ -236,7 +260,7 @@ test('worker thread panel uses disclosure cards and renders completed detail inl
   assert.match(styles, /\.workerThreadStatusIconWaiting\s*\{[^}]*color:\s*var\(--status-amber\)/su)
   assert.match(styles, /@keyframes worker-thread-status-spin/u)
   assert.doesNotMatch(styles, /\.workerThreadStatus\s*\{/u)
-  assert.match(stageStyles, /\.workerThreadStage\s*\{[^}]*flex-1/su)
+  assert.doesNotMatch(stageStyles, /\.workerThreadStage\s*\{/su)
   assert.match(
     stageStyles,
     /\.workerThreadStageTabDot\s*\{[^}]*background:\s*var\(--status-green\)/su
@@ -262,7 +286,7 @@ test('worker thread panel uses disclosure cards and renders completed detail inl
   assert.match(body, /<ChatTranscript/u)
 
   const summaryIndex = source.indexOf("'workerThreadSummaryGrid'")
-  const bodyIndex = stage.indexOf('<WorkerThreadThreadBody')
+  const bodyIndex = detailPanel.indexOf('<WorkerThreadThreadBody')
 
   assert.ok(summaryIndex >= 0)
   assert.ok(bodyIndex >= 0)

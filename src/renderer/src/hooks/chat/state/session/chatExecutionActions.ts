@@ -81,15 +81,43 @@ function applyOptimisticUserMessageToSession(
   session: ChatSession,
   userMessage: ChatMessage
 ): ChatSession {
-  if (session.messages.some((message) => message.id === userMessage.id)) return session
-
-  const nextMessages = [...session.messages, userMessage]
+  const startedAt = Date.now()
+  const baseSession = session.messages.some((message) => message.id === userMessage.id)
+    ? session
+    : {
+        ...session,
+        title: session.titleManuallyEdited
+          ? session.title
+          : deriveSessionTitle([...session.messages, userMessage]),
+        messages: [...session.messages, userMessage],
+      }
 
   return {
-    ...session,
-    title: session.titleManuallyEdited ? session.title : deriveSessionTitle(nextMessages),
-    updatedAt: Date.now(),
-    messages: nextMessages,
+    ...baseSession,
+    updatedAt: startedAt,
+    isStreaming: true,
+    executionGraph: null,
+    workerThreads: [],
+    runtime: {
+      ...baseSession.runtime,
+      status: 'running',
+      teamPhase: 'creating-task',
+      activeTurn: null,
+      isContextCompacting: false,
+      lastContextCompactionAt: null,
+      lastContextUsageEstimate: null,
+      lastError: null,
+      connectionRetryAttempt: null,
+      connectionRetryMaxAttempts: null,
+      connectionRetryMessage: null,
+      awaitingConfirmationExecutionId: null,
+      awaitingConfirmationMessage: null,
+      awaitingConfirmationUserActionCards: [],
+      awaitingInputExecutionId: null,
+      awaitingInputQuestion: null,
+      lastRunStartedAt: startedAt,
+      lastRunFinishedAt: null,
+    },
   }
 }
 

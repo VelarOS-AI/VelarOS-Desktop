@@ -56,6 +56,7 @@ interface ChatConversationSurfaceProps {
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   selectedWorkerThreadId?: LooseOptional<string>
   onOpenWorkerThread?: ChatConversationPaneProps['onOpenWorkerThread']
+  onOpenRecalledMemory?: ChatConversationPaneProps['onOpenRecalledMemory']
   onOpenWorkspacePath?: (path: string) => unknown
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
   onCreateSessionBranch?: ChatConversationPaneProps['onCreateSessionBranch']
@@ -90,6 +91,7 @@ export function ChatConversationSurface({
   onOpenFileChange,
   selectedWorkerThreadId = null,
   onOpenWorkerThread,
+  onOpenRecalledMemory,
   onOpenWorkspacePath,
   onReviewFileChanges,
   onCreateSessionBranch,
@@ -144,6 +146,7 @@ export function ChatConversationSurface({
       onOpenFileChange={onOpenFileChange}
       selectedWorkerThreadId={selectedWorkerThreadId}
       onOpenWorkerThread={onOpenWorkerThread}
+      onOpenRecalledMemory={onOpenRecalledMemory}
       onOpenWorkspacePath={onOpenWorkspacePath}
       onReviewFileChanges={onReviewFileChanges}
       onCreateSessionBranch={onCreateSessionBranch}

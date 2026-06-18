@@ -270,11 +270,13 @@ function MessageContentBlockInner({
 
   if (block.text.isBlank) return null
 
-  if (isStreaming) return (
+  if (isStreaming || animateStreamingText)
+    return (
       <Suspense fallback={<PlainTextBlockFallback block={block} />}>
         <LazyStreamingTextBlock
           block={block}
-          animateText={animateStreamingText}
+          animateText={isStreaming && animateStreamingText}
+          tailMarker={!isStreaming && runMarker ? runMarker : null}
           formatPathForDisplay={formatPathForDisplay}
           onOpenBrowserLink={onOpenBrowserLink}
           onOpenWorkspacePath={onOpenWorkspacePath}

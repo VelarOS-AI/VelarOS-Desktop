@@ -23,13 +23,21 @@ import {
 
 interface UseWorkbenchControllerOptions {
   lockedProjectId?: LooseOptional<string>
+  persistProjectSession?: boolean
+  restoreProjectSession?: boolean
   sessionCursorByPathRef?: React.MutableRefObject<
     Record<string, { line: number; column: number }>
   >
 }
 
+interface WorkbenchSelectFileOptions {
+  quiet?: boolean
+}
+
 export function useWorkbenchController(options: UseWorkbenchControllerOptions = {}) {
   const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const shouldPersistProjectSession = options.persistProjectSession ?? true
+  const shouldRestoreProjectSession = options.restoreProjectSession ?? true
   const [pendingSessionNavigation, setPendingSessionNavigation] =
     useState<Nullable<EditorNavigationRequest>>(null)
   const internalSessionCursorByPathRef = useRef<
@@ -67,9 +75,12 @@ export function useWorkbenchController(options: UseWorkbenchControllerOptions = 
     },
   })
 
-  const selectFile = useMemoizedFn(async (path: string): Promise<void> => {
-    await editor.selectFile(path)
-    await tree.revealEntryPath(path)
+  const selectFile = useMemoizedFn(async (
+    path: string,
+    options: WorkbenchSelectFileOptions = {}
+  ): Promise<void> => {
+    await editor.selectFile(path, options)
+    await tree.revealEntryPath(path, options)
   })
 
   const mutation = useWorkbenchMutationController({
@@ -99,12 +110,14 @@ export function useWorkbenchController(options: UseWorkbenchControllerOptions = 
     [tree.childrenByPath, editor.openedFileSnapshots, projectIndex.indexedFileSnapshots]
   )
   const languageServiceInsights = useWorkbenchLanguageServiceInsights({
-    projectRoot: project.activeProject?.rootPath ?? null,
+    projectRoot: toNullable(project.activeProject?.rootPath),
     openTabs: editor.openTabs,
     selectedFilePath: editor.selectedFilePath,
     editorContent: editor.editorContent,
   })
   const persistActiveProjectSession = useMemoizedFn((): void => {
+    if (!shouldPersistProjectSession) return
+
     const projectId = project.activeProjectId
     if (!projectId) return
 
@@ -131,7 +144,7 @@ export function useWorkbenchController(options: UseWorkbenchControllerOptions = 
       if (
         openedProjectIdRef.current === nextProject.id &&
         project.activeProjectId === nextProject.id &&
-        tree.rootEntries.length > 0
+        !tree.rootEntries.isEmpty
       ) return
 
       if (previousActiveProjectId && previousActiveProjectId !== nextProject.id) {
@@ -152,26 +165,29 @@ export function useWorkbenchController(options: UseWorkbenchControllerOptions = 
 
         await tree.loadRootDirectory(nextProject)
 
-        const session = readWorkbenchProjectSession(nextProject.id)
+        const session = shouldRestoreProjectSession
+          ? readWorkbenchProjectSession(nextProject.id)
+          : null
         if (session) {
           sessionCursorByPathRef.current = { ...session.cursorByPath }
 
-          await tree.restoreExpandedPaths(session.expandedPaths)
+          await tree.restoreExpandedPaths(session.expandedPaths, { quiet: true })
 
           if (session.selectedEntryPath) {
             tree.setSelectedEntryPath(session.selectedEntryPath)
           }
 
-          const hasOpenTabs = session.openTabPaths.length > 0
+          const hasOpenTabs = !session.openTabPaths.isEmpty
           const hasSelectedFile = !!session.selectedFilePath
           if (hasOpenTabs || hasSelectedFile) {
             await editor.restoreEditorSession({
               openTabPaths: session.openTabPaths,
+              options: { quiet: true },
               selectedFilePath: session.selectedFilePath,
             })
           }
 
-          const cursorPath = session.selectedFilePath ?? session.openTabPaths[0] ?? null
+          const cursorPath = session.selectedFilePath ?? toNullable(session.openTabPaths[0])
           const cursor = cursorPath ? session.cursorByPath[cursorPath] : null
           if (cursorPath && cursor) {
             sessionNavigationIdRef.current += 1

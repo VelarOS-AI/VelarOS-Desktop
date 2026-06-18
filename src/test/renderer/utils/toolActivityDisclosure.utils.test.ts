@@ -1,7 +1,7 @@
 /**
  * @test-meta
  * title: 工具调用折叠生命周期
- * summary: 渲染层 · 工具函数：验证工具调用发起时自动展开，后续内容出现后自动折叠。
+ * summary: 渲染层 · 工具函数：验证工具调用发起时自动展开，结束和历史恢复时折叠。
  * area: renderer
  */
 import assert from 'node:assert/strict'
@@ -39,7 +39,7 @@ test('tool activity disclosure expands and requests content while a tool is runn
   )
 })
 
-test('tool activity disclosure stays expanded when running tools finish before following content appears', () => {
+test('tool activity disclosure collapses when running tools finish before following content appears', () => {
   assert.deepEqual(
     resolveToolActivityDisclosureLifecycle({
       currentExpanded: true,
@@ -49,7 +49,7 @@ test('tool activity disclosure stays expanded when running tools finish before f
       hasFollowingContent: false,
     }),
     {
-      expanded: true,
+      expanded: false,
       contentRequested: true,
     }
   )
@@ -71,6 +71,22 @@ test('tool activity disclosure collapses after running tools finish and followin
   )
 })
 
+test('restored completed tool activity stays collapsed on initial entry', () => {
+  assert.deepEqual(
+    resolveToolActivityDisclosureLifecycle({
+      currentExpanded: false,
+      currentContentRequested: false,
+      wasRunning: false,
+      hasRunningTool: false,
+      hasFollowingContent: false,
+    }),
+    {
+      expanded: false,
+      contentRequested: false,
+    }
+  )
+})
+
 test('tool activity disclosure preserves manual state when no running transition happened', () => {
   assert.deepEqual(
     resolveToolActivityDisclosureLifecycle({
@@ -87,10 +103,10 @@ test('tool activity disclosure preserves manual state when no running transition
   )
 })
 
-test('assistant activity disclosure passes following-content state to delayed auto-collapse', () => {
+test('assistant activity disclosure does not wire following content into delayed auto-collapse', () => {
   const segmentsSource = readFileSync(AssistantMessageSegmentsSourcePath, 'utf8')
   const activitySource = readFileSync(MessageToolActivitySourcePath, 'utf8')
 
   assert.match(activitySource, /\bhasFollowingContent\b/u)
-  assert.match(segmentsSource, /hasFollowingContent=\{hasFollowingActivityContent\}/u)
+  assert.doesNotMatch(segmentsSource, /hasFollowingContent=\{hasFollowingActivityContent\}/u)
 })

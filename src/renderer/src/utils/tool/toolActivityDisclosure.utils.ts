@@ -16,14 +16,13 @@ export function resolveToolActivityDisclosureLifecycle({
   currentContentRequested,
   wasRunning,
   hasRunningTool,
-  hasFollowingContent,
 }: ToolActivityDisclosureLifecycleInput): ToolActivityDisclosureLifecycleState {
   if (hasRunningTool) return {
       expanded: true,
       contentRequested: true,
     }
 
-  if (wasRunning && hasFollowingContent) return {
+  if (wasRunning) return {
       expanded: false,
       contentRequested: currentContentRequested,
     }

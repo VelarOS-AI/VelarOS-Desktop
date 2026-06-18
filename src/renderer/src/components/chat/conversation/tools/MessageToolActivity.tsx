@@ -136,7 +136,7 @@ export function ToolActivityDisclosure({
       hasFollowingContent,
     })
 
-    lastHasRunningToolRef.current = hasRunningTool || (lastHasRunningToolRef.current && !hasFollowingContent)
+    lastHasRunningToolRef.current = hasRunningTool
 
     if (nextLifecycle.expanded !== expanded) {
       setExpanded(nextLifecycle.expanded)

@@ -5,6 +5,9 @@
  * area: renderer
  */
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { test } from 'bun:test'
 
@@ -13,6 +16,12 @@ import {
   STREAM_TEXT_TAIL_SEED_LENGTH,
   STREAM_TYPING_INTERVAL_MS,
 } from '../../../renderer/src/hooks/chat/runtime/models/chatStreamingPendingState'
+
+const TestDir = dirname(fileURLToPath(import.meta.url))
+const TypingFlushSourcePath = resolve(
+  TestDir,
+  '../../../renderer/src/hooks/chat/runtime/hooks/useChatStreaming/useChatStreamingTypingFlush.ts'
+)
 
 test('streaming pending state creates a clean text flush buffer', () => {
   const state = createPendingStreamSessionState()
@@ -34,4 +43,14 @@ test('streaming pending state preserves the provided emitted text tail', () => {
 test('streaming pending state exposes stable buffering constants', () => {
   assert.equal(STREAM_TYPING_INTERVAL_MS, 10)
   assert.equal(STREAM_TEXT_TAIL_SEED_LENGTH, 512)
+})
+
+test('immediate text flush releases pending text so terminal state is not delayed', () => {
+  const source = readFileSync(TypingFlushSourcePath, 'utf8')
+
+  assert.match(source, /forceRelease:\s*true/u)
+  assert.doesNotMatch(
+    source,
+    /if\s*\(pending\.pendingTextDelta\s*\|\|\s*pending\.pendingMarkdownBlock\)\s*\{[\s\S]*scheduleTextFlushFrame/u
+  )
 })

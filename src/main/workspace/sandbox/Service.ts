@@ -45,6 +45,7 @@ class WorkspaceSandboxService {
       id,
       checkpoint.commitId
     )
+    const sourceBranch = await this.getSourceBranch(sourceRoot)
     const baseFingerprint = await this.captureBaseFingerprint({
       sourceRoot,
       baseCommit: checkpoint.commitId,
@@ -56,6 +57,7 @@ class WorkspaceSandboxService {
       branchKey: id,
       root: sandboxRoot,
       sourceRoot,
+      sourceBranch,
       sessionId: input.sessionId,
       ownerExecutionId: input.ownerExecutionId,
       ownerAgentId: toNullable(input.ownerAgentId),
@@ -128,6 +130,11 @@ class WorkspaceSandboxService {
       pathHashes,
       capturedAt: input.capturedAt,
     }
+  }
+
+  private async getSourceBranch(sourceRoot: string): Promise<Nullable<string>> {
+    const branch = (await this.git.tryRun(sourceRoot, ['rev-parse', '--abbrev-ref', 'HEAD']))?.trim()
+    return branch && branch !== 'HEAD' ? branch : null
   }
 
   private async listCommitPathHashes(root: string, commitId: string): Promise<Record<string, string>> {

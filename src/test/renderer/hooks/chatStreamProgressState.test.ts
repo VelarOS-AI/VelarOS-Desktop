@@ -165,6 +165,25 @@ test('done event records goal mode on the completed run marker', () => {
   assert.equal(result.session.messageRunMarkers[0]?.goalMode, true)
 })
 
+test('context compaction event records completed compaction state', () => {
+  const result = applyStreamStateToSession(createRunningSession('session-compaction-done'), {
+    kind: 'context-compaction',
+    turn: 1,
+    estimatedTokensBefore: 1,
+    estimatedTokensAfter: 1,
+    percentBefore: 1,
+    percentAfter: 1,
+    removedMessages: 0,
+    passes: 1,
+    targetPercent: 1,
+  })
+
+  assert.equal(result.session.runtime.isContextCompacting, false)
+  assert.equal(result.session.runtime.contextCompaction.status, 'completed')
+  assert.equal(result.session.runtime.contextCompaction.error, null)
+  assert.ok(result.session.runtime.contextCompaction.finishedAt)
+})
+
 test('done event marks the latest assistant message without reverse cloning messages', () => {
   const result = applyStreamStateToSession(
     createSessionWithMultipleAssistantMessages(),
@@ -246,6 +265,25 @@ test('retrying a later turn preserves already rendered assistant output', () => 
   assert.equal(result.session.runtime.connectionRetryMaxAttempts, 5)
   assert.equal(result.session.runtime.connectionRetryMessage, 'terminated')
   assert.equal(result.session.trace.at(-1)?.kind, 'reconnecting')
+})
+
+test('phase updates clear stale reconnecting notices after stream activity resumes', () => {
+  const runningSession = createRunningSession('session-reconnect-resume')
+  const reconnecting = applyStreamStateToSession(runningSession, {
+    kind: 'reconnecting',
+    attempt: 1,
+    maxAttempts: null,
+  }).session
+
+  const result = applyStreamStateToSession(reconnecting, {
+    kind: 'phase',
+    teamPhase: 'executing',
+  })
+
+  assert.equal(result.session.runtime.connectionRetryAttempt, null)
+  assert.equal(result.session.runtime.connectionRetryMaxAttempts, null)
+  assert.equal(result.session.runtime.connectionRetryMessage, null)
+  assert.equal(result.session.runtime.teamPhase, 'executing')
 })
 
 test('provider request context usage updates the runtime estimate before send', () => {

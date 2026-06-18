@@ -3581,14 +3581,9 @@ button.statusBarItem:hover {
   background: transparent;
 }
 
-.editorTab:hover:not([data-active='true']) {
-  background: var(--workbench-surface-muted);
-  box-shadow: none;
-}
-
 .editorTab[data-active='true'] {
   color: var(--workbench-text);
-  background: var(--card);
+  background: transparent;
   box-shadow: none;
 }
 
@@ -3684,12 +3679,8 @@ button.statusBarItem:hover {
   border-radius: var(--workbench-radius);
 }
 
-.editorTabListItem:hover:not([data-active='true']) {
-  background: var(--chrome-rail-hover-bg);
-}
-
 .editorTabListItem[data-active='true'] {
-  background: var(--workbench-selection-bg);
+  background: transparent;
 }
 
 .editorTabListMain {
@@ -6311,6 +6302,11 @@ button.statusBarItem:hover {
   height: 30px;
   justify-content: flex-start;
   padding: 0 4px 0 7px;
+  background: transparent;
+}
+
+.workbenchShell .editorTabMain:hover,
+.workbenchShell .editorTabListMain:hover {
   background: transparent;
 }
 

@@ -1,4 +1,11 @@
-import { type MouseEvent, type ReactElement, useEffect, useRef, useState } from 'react'
+import {
+  type MouseEvent,
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
 import {
   CaretDownIcon,
   DotsThreeVerticalIcon,
@@ -36,6 +43,17 @@ interface WorkbenchEditorTabContextMenuState {
   y: number
 }
 
+export interface WorkbenchEditorAuxiliaryTabItem {
+  id: string
+  title: string
+  label: ReactNode
+  icon?: ReactNode
+  active: boolean
+  kind?: string
+  onSelect: () => void
+  onClose: () => void
+}
+
 interface EditorTabBarProps {
   openTabs: WorkbenchOpenEditorTab[]
   selectedFilePath: Nullable<string>
@@ -47,6 +65,7 @@ interface EditorTabBarProps {
   gitDecorations: WorkbenchGitDecorationMap
   diffTabItem?: LooseOptional<WorkbenchGitChangeItem>
   lightTabItem?: LooseOptional<WorkbenchLightEditorTab>
+  auxiliaryTabItems?: WorkbenchEditorAuxiliaryTabItem[]
   tabContextMenu: Nullable<WorkbenchEditorTabContextMenuState>
   onOpenTabContextMenu: (path: string, event: MouseEvent) => void
   onRunTabContextAction: (action: () => void) => void
@@ -74,6 +93,7 @@ export function EditorTabBar({
   gitDecorations,
   diffTabItem = null,
   lightTabItem = null,
+  auxiliaryTabItems = [],
   tabContextMenu,
   onOpenTabContextMenu,
   onRunTabContextAction,
@@ -94,6 +114,7 @@ export function EditorTabBar({
   const actionsButtonRef = useRef<HTMLButtonElement>(null)
   const tabListMenuRef = useRef<HTMLDivElement>(null)
   const actionsMenuRef = useRef<HTMLDivElement>(null)
+  const hasActiveAuxiliaryTab = auxiliaryTabItems.some((tab) => tab.active)
   const tabOverflowKey = [
     openTabs
       .map(
@@ -103,6 +124,7 @@ export function EditorTabBar({
       .join('\u001f'),
     diffTabItem ? getWorkbenchGitChangeDisplayPath(diffTabItem) : '',
     lightTabItem?.id ?? '',
+    auxiliaryTabItems.map((tab) => `${tab.id}:${tab.title}:${tab.active}`).join('\u001f'),
   ].join('\u001e')
   const { tabScrollerOverflow, tabScrollerRef } = useWorkbenchEditorTabOverflow(tabOverflowKey)
 
@@ -145,7 +167,7 @@ export function EditorTabBar({
     },
   })
 
-  if (!openTabs.length && !diffTabItem && !lightTabItem) return null
+  if (!openTabs.length && !diffTabItem && !lightTabItem && !auxiliaryTabItems.length) return null
 
   const diffTabTitle = diffTabItem ? getWorkbenchGitChangeDisplayPath(diffTabItem) : ''
   const lightTabFileName = lightTabItem ? fileNameFromPath(lightTabItem.path) : ''
@@ -156,7 +178,11 @@ export function EditorTabBar({
         <div ref={tabScrollerRef} className={styles.editorTabScroller}>
           {openTabs.map((tab) => {
             const isDirty = tab.content !== tab.file.content
-            const isActive = !diffTabItem && !lightTabItem && tab.path === selectedFilePath
+            const isActive =
+              !diffTabItem &&
+              !lightTabItem &&
+              !hasActiveAuxiliaryTab &&
+              tab.path === selectedFilePath
             const gitDecoration = gitDecorations.get(tab.path)
             const hasExternalChange = !!tab.externalChange
 
@@ -202,13 +228,17 @@ export function EditorTabBar({
             )
           })}
           {diffTabItem ? (
-            <div className={styles.editorTab} data-active="true" data-kind="diff">
+            <div
+              className={styles.editorTab}
+              data-active={!hasActiveAuxiliaryTab ? 'true' : 'false'}
+              data-kind="diff"
+            >
               <Button
                 variant="ghost"
                 size="block"
                 className={styles.editorTabMain}
                 role="tab"
-                aria-selected="true"
+                aria-selected={!hasActiveAuxiliaryTab}
                 title={diffTabTitle}
                 onClick={onSelectDiffTab}
               >
@@ -229,13 +259,17 @@ export function EditorTabBar({
             </div>
           ) : null}
           {lightTabItem ? (
-            <div className={styles.editorTab} data-active="true" data-kind="light">
+            <div
+              className={styles.editorTab}
+              data-active={!hasActiveAuxiliaryTab ? 'true' : 'false'}
+              data-kind="light"
+            >
               <Button
                 variant="ghost"
                 size="block"
                 className={styles.editorTabMain}
                 role="tab"
-                aria-selected="true"
+                aria-selected={!hasActiveAuxiliaryTab}
                 title={`${lightTabItem.projectRoot}/${lightTabItem.path}`}
                 onClick={onSelectLightTab}
               >
@@ -255,6 +289,36 @@ export function EditorTabBar({
               </IconButton>
             </div>
           ) : null}
+          {auxiliaryTabItems.map((tab) => (
+            <div
+              key={tab.id}
+              className={styles.editorTab}
+              data-active={tab.active ? 'true' : 'false'}
+              data-kind={tab.kind ?? 'auxiliary'}
+            >
+              <Button
+                variant="ghost"
+                size="block"
+                className={styles.editorTabMain}
+                role="tab"
+                aria-selected={tab.active}
+                title={tab.title}
+                onClick={tab.onSelect}
+              >
+                {tab.icon}
+                <span className={styles.editorTabName}>{tab.label}</span>
+              </Button>
+              <IconButton
+                size="icon-sm"
+                className={styles.editorTabClose}
+                title={t('workbench.closeEditorTab')}
+                label={t('workbench.closeEditorTab')}
+                onClick={tab.onClose}
+              >
+                <XIcon size={12} />
+              </IconButton>
+            </div>
+          ))}
         </div>
         <div className={styles.editorTabActions}>
           {tabScrollerOverflow ? (
@@ -291,7 +355,11 @@ export function EditorTabBar({
           onMouseDown={(event) => event.stopPropagation()}
         >
           {openTabs.map((tab) => {
-            const isActive = !diffTabItem && !lightTabItem && tab.path === selectedFilePath
+            const isActive =
+              !diffTabItem &&
+              !lightTabItem &&
+              !hasActiveAuxiliaryTab &&
+              tab.path === selectedFilePath
             const isDirty = tab.content !== tab.file.content
             const gitDecoration = gitDecorations.get(tab.path)
             const hasExternalChange = !!tab.externalChange
@@ -330,7 +398,10 @@ export function EditorTabBar({
             )
           })}
           {diffTabItem ? (
-            <div className={styles.editorTabListItem} data-active="true">
+            <div
+              className={styles.editorTabListItem}
+              data-active={!hasActiveAuxiliaryTab ? 'true' : 'false'}
+            >
               <Button
                 variant="ghost"
                 size="block"
@@ -355,7 +426,10 @@ export function EditorTabBar({
             </div>
           ) : null}
           {lightTabItem ? (
-            <div className={styles.editorTabListItem} data-active="true">
+            <div
+              className={styles.editorTabListItem}
+              data-active={!hasActiveAuxiliaryTab ? 'true' : 'false'}
+            >
               <Button
                 variant="ghost"
                 size="block"
@@ -379,6 +453,33 @@ export function EditorTabBar({
               </IconButton>
             </div>
           ) : null}
+          {auxiliaryTabItems.map((tab) => (
+            <div
+              key={tab.id}
+              className={styles.editorTabListItem}
+              data-active={tab.active ? 'true' : 'false'}
+            >
+              <Button
+                variant="ghost"
+                size="block"
+                className={styles.editorTabListMain}
+                title={tab.title}
+                onClick={() => runToolbarAction(tab.onSelect)}
+              >
+                {tab.icon}
+                <span className={styles.editorTabName}>{tab.label}</span>
+              </Button>
+              <IconButton
+                size="icon-sm"
+                className={styles.editorTabListClose}
+                title={t('workbench.closeEditorTab')}
+                label={t('workbench.closeEditorTab')}
+                onClick={() => runToolbarAction(tab.onClose)}
+              >
+                <XIcon size={13} />
+              </IconButton>
+            </div>
+          ))}
         </div>
       ) : null}
       {openMenu === 'actions' ? (

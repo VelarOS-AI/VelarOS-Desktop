@@ -11,27 +11,24 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import {
-  appendStreamingMarkdownTextTail,
   isCompleteMarkdownTableBlock,
-  resolvePlainTextStreamingFlushChunkSize,
-  resolveStreamingFlushChunkSize,
   takeNextStreamingMarkdownFlush,
 } from '../../../renderer/src/utils/markdown/streamingMarkdownFlush.utils'
 
-test('streaming markdown flush streams normal text one character at a time', () => {
+test('streaming markdown flush releases normal text immediately for display-layer pacing', () => {
   const result = takeNextStreamingMarkdownFlush({
     pendingText: 'hello',
     blockBuffer: null,
     emittedTextTail: '',
   })
 
-  assert.equal(result.emitText, 'h')
-  assert.equal(result.pendingText, 'ello')
+  assert.equal(result.emitText, 'hello')
+  assert.equal(result.pendingText, '')
   assert.equal(result.blockBuffer, null)
   assert.equal(result.waitingForBlock, false)
 })
 
-test('streaming markdown flush streams a complete pipe table through the progressive path', () => {
+test('streaming markdown flush releases a complete pipe table immediately for display-layer pacing', () => {
   const table = '| Name | Status |\n| --- | --- |\n| API | Done |\n\n'
   const result = takeNextStreamingMarkdownFlush({
     pendingText: `${table}Next paragraph`,
@@ -39,13 +36,13 @@ test('streaming markdown flush streams a complete pipe table through the progres
     emittedTextTail: '',
   })
 
-  assert.equal(result.emitText, '|')
-  assert.equal(result.pendingText, `${table.slice(1)}Next paragraph`)
+  assert.equal(result.emitText, `${table}Next paragraph`)
+  assert.equal(result.pendingText, '')
   assert.equal(result.blockBuffer, null)
   assert.equal(result.waitingForBlock, false)
 })
 
-test('streaming markdown flush displays a table as soon as the first pipe arrives', () => {
+test('streaming markdown flush releases available table text without waiting for a terminator', () => {
   const first = takeNextStreamingMarkdownFlush({
     pendingText: '|',
     blockBuffer: null,
@@ -64,11 +61,11 @@ test('streaming markdown flush displays a table as soon as the first pipe arrive
     emittedTextTail: '',
   })
 
-  assert.equal(second.emitText, ' ')
-  assert.equal(second.pendingText, tableRest.slice(1))
+  assert.equal(second.emitText, tableRest)
+  assert.equal(second.pendingText, '')
 })
 
-test('streaming markdown flush streams non-leading-pipe gfm tables', () => {
+test('streaming markdown flush releases non-leading-pipe gfm tables immediately', () => {
   const table = 'Name | Status\n--- | ---\nAPI | Done\n\n'
   const result = takeNextStreamingMarkdownFlush({
     pendingText: `${table}After`,
@@ -76,8 +73,8 @@ test('streaming markdown flush streams non-leading-pipe gfm tables', () => {
     emittedTextTail: '',
   })
 
-  assert.equal(result.emitText, 'N')
-  assert.equal(result.pendingText, `${table.slice(1)}After`)
+  assert.equal(result.emitText, `${table}After`)
+  assert.equal(result.pendingText, '')
   assert.equal(result.blockBuffer, null)
 })
 
@@ -89,59 +86,52 @@ test('streaming markdown flush does not wait for a table terminator before rende
     emittedTextTail: '',
   })
 
-  assert.equal(result.emitText, '|')
-  assert.equal(result.pendingText, table.slice(1))
+  assert.equal(result.emitText, table)
+  assert.equal(result.pendingText, '')
   assert.equal(result.blockBuffer, null)
   assert.equal(result.waitingForBlock, false)
 })
 
-test('streaming markdown flush falls back to character streaming after pipe text is plain', () => {
-  let blockBuffer: ReturnType<typeof takeNextStreamingMarkdownFlush>['blockBuffer'] = null
-  let pendingText = '| just a normal line\nnot a delimiter\n'
+test('streaming markdown flush releases plain pipe text without data-layer pacing', () => {
+  const pendingText = '| just a normal line\nnot a delimiter\n'
 
-  const first = takeNextStreamingMarkdownFlush({
+  const result = takeNextStreamingMarkdownFlush({
     pendingText,
-    blockBuffer,
+    blockBuffer: null,
     emittedTextTail: '',
   })
 
-  assert.equal(first.emitText, '|')
-  assert.equal(first.pendingText, ' just a normal line\nnot a delimiter\n')
-  assert.equal(first.blockBuffer, null)
-
-  blockBuffer = first.blockBuffer
-  pendingText = first.pendingText
-
-  const second = takeNextStreamingMarkdownFlush({
-    pendingText,
-    blockBuffer,
-    emittedTextTail: appendStreamingMarkdownTextTail('', first.emitText ?? ''),
-  })
-
-  assert.equal(second.emitText, ' ')
-  assert.equal(second.pendingText, 'just a normal line\nnot a delimiter\n')
+  assert.equal(result.emitText, pendingText)
+  assert.equal(result.pendingText, '')
+  assert.equal(result.blockBuffer, null)
 })
 
-test('resolveStreamingFlushChunkSize stays at 1 for small backlog', () => {
-  assert.equal(resolveStreamingFlushChunkSize(1), 1)
-  assert.equal(resolveStreamingFlushChunkSize(96), 1)
-})
-
-test('takeNextStreamingMarkdownFlush accelerates large normal text backlogs', () => {
+test('takeNextStreamingMarkdownFlush releases large normal text backlogs immediately', () => {
   const pendingText = 'x'.repeat(200)
   const result = takeNextStreamingMarkdownFlush({
     pendingText,
     blockBuffer: null,
     emittedTextTail: '',
   })
-  const chunkSize = resolvePlainTextStreamingFlushChunkSize(pendingText.length)
 
-  assert.equal(chunkSize, 4)
-  assert.equal(result.emitText?.length, chunkSize)
-  assert.equal(result.pendingText.length, pendingText.length - chunkSize)
+  assert.equal(result.emitText?.length, pendingText.length)
+  assert.equal(result.pendingText.length, 0)
 })
 
-test('takeNextStreamingMarkdownFlush keeps table backlogs on the progressive batch path', () => {
+test('takeNextStreamingMarkdownFlush releases all pending text when forced before stream events', () => {
+  const pendingText = 'x'.repeat(200)
+  const result = takeNextStreamingMarkdownFlush({
+    pendingText,
+    blockBuffer: null,
+    emittedTextTail: '',
+    forceRelease: true,
+  })
+
+  assert.equal(result.emitText?.length, pendingText.length)
+  assert.equal(result.pendingText.length, 0)
+})
+
+test('takeNextStreamingMarkdownFlush releases table backlogs immediately', () => {
   const pendingText = `| Name | Status |
 | --- | --- |
 ${Array.from({ length: 40 }, (_, index) => `| API ${index} | Done |\n`).join('')}`
@@ -151,11 +141,11 @@ ${Array.from({ length: 40 }, (_, index) => `| API ${index} | Done |\n`).join('')
     emittedTextTail: '',
   })
 
-  assert.equal(result.emitText?.length, 24)
-  assert.equal(result.pendingText.length, pendingText.length - 24)
+  assert.equal(result.emitText?.length, pendingText.length)
+  assert.equal(result.pendingText.length, 0)
 })
 
-test('takeNextStreamingMarkdownFlush uses mid tier for multi-kilobyte table backlog', () => {
+test('takeNextStreamingMarkdownFlush releases multi-kilobyte table backlogs immediately', () => {
   const pendingText = `| Name | Status |
 | --- | --- |
 ${Array.from({ length: 160 }, (_, index) => `| API ${index} | ${'y'.repeat(12)} |\n`).join('')}`
@@ -165,8 +155,8 @@ ${Array.from({ length: 160 }, (_, index) => `| API ${index} | ${'y'.repeat(12)} 
     emittedTextTail: '',
   })
 
-  assert.equal(result.emitText?.length, 96)
-  assert.equal(result.pendingText.length, pendingText.length - 96)
+  assert.equal(result.emitText?.length, pendingText.length)
+  assert.equal(result.pendingText.length, 0)
 })
 
 test('complete markdown table detection ignores surrounding blank lines only', () => {

@@ -9,6 +9,7 @@ import type {
   StreamToolCallPayload,
 } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
 
 import { ToolExecutionPolicy, type ToolExecutionPolicyRegistry } from '../../tools'
 import type { AssistantContentPart } from '../history'
@@ -19,6 +20,8 @@ import {
   shouldRecoverEmptyStreamAsContextPressure,
 } from './EmptyStreamRecovery'
 import type { StreamDiagnostics } from './types'
+
+const StreamIdleReconnectNoticeDelayMs = 15_000
 
 interface StreamConsumerTurnState {
   turn: number
@@ -50,6 +53,7 @@ interface ConsumeAssistantStreamArgs {
   abortSignal: AbortSignal
   executor: StreamConsumerToolExecutor
   events: StreamConsumerEvents
+  idleReconnectDelayMs?: number
   model: string
   contextPressure?: {
     percent: number
@@ -65,6 +69,11 @@ interface PendingStreamToolCall {
   toolCallId: string
   toolName: string
   input: Record<string, unknown>
+}
+
+interface StreamIdleReconnectNotifier {
+  dispose(): void
+  markChunkReceived(): void
 }
 
 /**
@@ -99,6 +108,7 @@ class StreamConsumer {
   ): Promise<AssistantContentPart[]> {
     const assistantContent: AssistantContentPart[] = []
     const diagnostics = this.streamDiagnosticHelper.createStreamDiagnostics()
+    const idleReconnectNotifier = this.createIdleReconnectNotifier(args, turnState)
     let currentText = ''
     let pendingRawTextFallback = ''
     let hasTextOutput = false
@@ -155,78 +165,83 @@ class StreamConsumer {
       pendingToolCalls.length = 0
     }
 
-    // TODO[主链路-44]: 消费 AI SDK fullStream；文本/reasoning 直接变成 UI 增量，tool-call 会进入 ToolExecutor。
-    for await (const chunk of fullStream) {
-      if (args.abortSignal.aborted) {
-        break
-      }
-
-      const part = chunk
-      this.streamDiagnosticHelper.recordStreamPartDiagnostics(diagnostics, part)
-
-      if (part.type === 'text-delta') {
-        // TODO[主链路-45]: 普通文本增量走 ExecutionEventBus.emitTextDelta，最终由 Desktop stream bridge 发回 renderer。
-        hasTextOutput = !!part.text || hasTextOutput
-        this.appendTextDelta(part.text, turnState, args.events, (text) => {
-          currentText += text
-        })
-        continue
-      }
-
-      if (part.type === 'reasoning-delta') {
-        turnState.hasVisibleOutput = true
-        assistantContent.push({ type: 'reasoning', text: part.text })
-        args.events.emitReasoningDelta({
-          id: part.id,
-          text: part.text,
-        })
-        continue
-      }
-
-      if (part.type === 'raw') {
-        const reasoningText = this.streamDiagnosticHelper.extractReasoningDeltaFromRawChunk(
-          part.rawValue
-        )
-        if (reasoningText) {
-          diagnostics.rawReasoningChars += reasoningText.length
-          turnState.hasVisibleOutput = true
-          assistantContent.push({ type: 'reasoning', text: reasoningText })
-          args.events.emitReasoningDelta({
-            id: 'deepseek-reasoning',
-            text: reasoningText,
-          })
+    try {
+      // TODO[主链路-44]: 消费 AI SDK fullStream；文本/reasoning 直接变成 UI 增量，tool-call 会进入 ToolExecutor。
+      for await (const chunk of fullStream) {
+        idleReconnectNotifier.markChunkReceived()
+        if (args.abortSignal.aborted) {
+          break
         }
-        const visibleText = this.streamDiagnosticHelper.extractVisibleTextFromRawChunk(
-          part.rawValue
-        )
-        diagnostics.rawVisibleChars += visibleText.length
-        pendingRawTextFallback += visibleText
-        continue
+
+        const part = chunk
+        this.streamDiagnosticHelper.recordStreamPartDiagnostics(diagnostics, part)
+
+        if (part.type === 'text-delta') {
+          // TODO[主链路-45]: 普通文本增量走 ExecutionEventBus.emitTextDelta，最终由 Desktop stream bridge 发回 renderer。
+          hasTextOutput = !!part.text || hasTextOutput
+          this.appendTextDelta(part.text, turnState, args.events, (text) => {
+            currentText += text
+          })
+          continue
+        }
+
+        if (part.type === 'reasoning-delta') {
+          turnState.hasVisibleOutput = true
+          assistantContent.push({ type: 'reasoning', text: part.text })
+          args.events.emitReasoningDelta({
+            id: part.id,
+            text: part.text,
+          })
+          continue
+        }
+
+        if (part.type === 'raw') {
+          const reasoningText = this.streamDiagnosticHelper.extractReasoningDeltaFromRawChunk(
+            part.rawValue
+          )
+          if (reasoningText) {
+            diagnostics.rawReasoningChars += reasoningText.length
+            turnState.hasVisibleOutput = true
+            assistantContent.push({ type: 'reasoning', text: reasoningText })
+            args.events.emitReasoningDelta({
+              id: 'deepseek-reasoning',
+              text: reasoningText,
+            })
+          }
+          const visibleText = this.streamDiagnosticHelper.extractVisibleTextFromRawChunk(
+            part.rawValue
+          )
+          diagnostics.rawVisibleChars += visibleText.length
+          pendingRawTextFallback += visibleText
+          continue
+        }
+
+        if (part.type === 'error') {
+          throw AppError.from(part.error)
+        }
+
+        if (part.type === 'abort') {
+          throw new AppError('EXECUTION_ABORTED', part.reason ?? '运行被终止')
+        }
+
+        if (part.type !== 'tool-call') {
+          continue
+        }
+
+        flushPendingRawTextFallback()
+
+        const input = (part.input ?? {}) as Record<string, unknown>
+        turnState.hasVisibleOutput = true
+        diagnostics.toolCallCount += 1
+        pendingToolCalls.push({
+          toolCallId: part.toolCallId,
+          toolName: part.toolName,
+          input,
+        })
+        turnState.hasToolUse = true
       }
-
-      if (part.type === 'error') {
-        throw AppError.from(part.error)
-      }
-
-      if (part.type === 'abort') {
-        throw new AppError('EXECUTION_ABORTED', part.reason ?? '运行被终止')
-      }
-
-      if (part.type !== 'tool-call') {
-        continue
-      }
-
-      flushPendingRawTextFallback()
-
-      const input = (part.input ?? {}) as Record<string, unknown>
-      turnState.hasVisibleOutput = true
-      diagnostics.toolCallCount += 1
-      pendingToolCalls.push({
-        toolCallId: part.toolCallId,
-        toolName: part.toolName,
-        input,
-      })
-      turnState.hasToolUse = true
+    } finally {
+      idleReconnectNotifier.dispose()
     }
 
     flushPendingRawTextFallback()
@@ -316,6 +331,64 @@ class StreamConsumer {
         confidence: 'high',
       })
     )
+  }
+
+  private createIdleReconnectNotifier(
+    args: ConsumeAssistantStreamArgs,
+    turnState: StreamConsumerTurnState
+  ): StreamIdleReconnectNotifier {
+    const delayMs = args.idleReconnectDelayMs ?? StreamIdleReconnectNoticeDelayMs
+    const emitRuntime = args.events.emitRuntime
+    if (!emitRuntime || delayMs <= 0) return {
+      dispose: () => undefined,
+      markChunkReceived: () => undefined,
+    }
+
+    const timers = new TimerScope({ name: 'StreamConsumer.idleReconnect' })
+    let attempt = 0
+    let idleNoticeActive = false
+    let lease: Nullable<ReturnType<TimerScope['after']>> = null
+
+    const cancelLease = (): void => {
+      lease?.cancel()
+      lease = null
+    }
+    const schedule = (): void => {
+      cancelLease()
+      if (args.abortSignal.aborted || timers.isDisposed) return
+
+      lease = timers.after(delayMs, () => {
+        if (args.abortSignal.aborted || timers.isDisposed) return
+
+        attempt += 1
+        idleNoticeActive = true
+        this.log.warn('model stream idle while waiting for provider chunks', {
+          turn: turnState.turn,
+          attempt,
+          delayMs,
+        })
+        emitRuntime(ChatRuntimeEvents.reconnecting(attempt))
+        schedule()
+      }, {
+        label: 'stream-idle-reconnect',
+        signal: args.abortSignal,
+        unref: true,
+      })
+    }
+
+    schedule()
+
+    return {
+      dispose: () => timers.dispose(),
+      markChunkReceived: () => {
+        const shouldClearNotice = idleNoticeActive
+        idleNoticeActive = false
+        schedule()
+        if (shouldClearNotice) {
+          emitRuntime(ChatRuntimeEvents.phase('executing'))
+        }
+      },
+    }
   }
 
   private appendTextDelta(

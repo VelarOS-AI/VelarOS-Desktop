@@ -210,6 +210,7 @@ export function MessageTimestamp({
   return (
     <time
       className={StyleUtils.cn(cx('messageTimestamp'), className)}
+      data-chat-virtual-measure-overflow="true"
       dateTime={date.toISOString()}
       title={title}
     >

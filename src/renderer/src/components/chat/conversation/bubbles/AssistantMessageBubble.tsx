@@ -261,7 +261,6 @@ export function AssistantMessageBubble({
             sessionId={sessionId}
             runMarker={runMarker}
             planUpdateIndexByToolCallId={planUpdateIndexByToolCallId}
-            latestPlanUpdateToolCallId={latestPlanUpdateToolCallId}
             getBlockIndex={getBlockIndex}
             formatPathForDisplay={formatMessagePathForDisplay}
             onOpenBrowserLink={onOpenBrowserLink}

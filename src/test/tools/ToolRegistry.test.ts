@@ -863,9 +863,14 @@ test('ToolRegistry emits history-compatible schemas for registered unavailable h
   }
   registry.register('bash', bashTool, 'system-control')
 
+  let currentVisibleToolNames = ['bash']
   const context = {
     ...createToolContext(),
     hasWorkspaceRoot: () => true,
+    getCurrentVisibleToolNames: () => [...currentVisibleToolNames],
+    setCurrentVisibleToolNames: (toolNames: string[]) => {
+      currentVisibleToolNames = [...toolNames]
+    },
     codingSession: {
       ...createToolContext().codingSession,
       hasActiveToolCategoryAccess: (categoryId: string) => categoryId !== 'system-control',
@@ -881,6 +886,7 @@ test('ToolRegistry emits history-compatible schemas for registered unavailable h
   assert.deepEqual(Object.keys(tools), ['bash'])
   assert.match(tools.bash.description ?? '', /history-compatible/i)
   assert.match(JSON.stringify(tools.bash.inputSchema), /command/)
+  assert.deepEqual(currentVisibleToolNames, [])
 })
 
 test('ToolRegistry serializes model tools in the prepared allow-list order', () => {

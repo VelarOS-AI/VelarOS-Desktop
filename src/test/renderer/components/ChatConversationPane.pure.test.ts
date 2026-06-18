@@ -12,8 +12,9 @@ import { test } from 'bun:test'
 
 import type { ChatMessage } from '@velaros/core/types'
 
-import type { ChatTurnContextSnapshot } from '../../../renderer/src/hooks/chat'
+import type { ChatMessageRunMarker, ChatTurnContextSnapshot } from '../../../renderer/src/hooks/chat'
 import {
+  buildConversationRecalledMemoryMap,
   findLatestAssistantConversationMessage,
   findLatestConversationRecalledMemories,
 } from '../../../renderer/src/utils/chat/chatConversationScroll.utils'
@@ -39,6 +40,17 @@ function createTurnContext(input: {
     timestamp: input.timestamp,
     recalledMemories: input.recalledMemories ?? [],
   } as ChatTurnContextSnapshot
+}
+
+function createRunMarker(messageId: string, turnCount: number): ChatMessageRunMarker {
+  return {
+    messageId,
+    status: 'completed',
+    detail: null,
+    turnCount,
+    turnKind: 'totalTurns',
+    timestamp: turnCount,
+  }
 }
 
 test('conversation pane finds latest assistant message without mutating message order', () => {
@@ -79,4 +91,34 @@ test('conversation pane finds recalled memories from latest turn then timestamp 
     'latest-turn-empty',
     'latest-turn-memory',
   ])
+})
+
+test('conversation pane maps recalled memories to the owning assistant response', () => {
+  const firstTurnMemory = [{ id: 'memory-first-turn' }] as ChatTurnContextSnapshot['recalledMemories']
+  const latestTurnMemory = [{ id: 'memory-latest-turn' }] as ChatTurnContextSnapshot['recalledMemories']
+  const messages = [
+    createMessage('user-1', 'user'),
+    createMessage('assistant-1', 'assistant'),
+    createMessage('user-2', 'user'),
+    createMessage('assistant-2', 'assistant'),
+  ]
+  const messageRunMarkers = [
+    createRunMarker('assistant-1', 1),
+    createRunMarker('assistant-2', 3),
+  ]
+  const contexts = [
+    createTurnContext({ id: 'turn-1', turn: 1, timestamp: 10, recalledMemories: firstTurnMemory }),
+    createTurnContext({ id: 'turn-2-empty', turn: 2, timestamp: 20 }),
+    createTurnContext({ id: 'turn-3', turn: 3, timestamp: 30, recalledMemories: latestTurnMemory }),
+  ]
+
+  const recalledMemoryMap = buildConversationRecalledMemoryMap({
+    messages,
+    messageRunMarkers,
+    turnContexts: contexts,
+  })
+
+  assert.equal(recalledMemoryMap.get('assistant-1'), firstTurnMemory)
+  assert.equal(recalledMemoryMap.get('assistant-2'), latestTurnMemory)
+  assert.equal(recalledMemoryMap.has('user-1'), false)
 })

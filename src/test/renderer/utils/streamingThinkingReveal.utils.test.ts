@@ -11,10 +11,10 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import {
-  alignStreamingThinkingRevealText,
-  resolveStreamingThinkingRevealStepCharacters,
-  takeNextStreamingThinkingRevealText,
-} from '../../../renderer/src/utils/chat/streamingThinkingReveal.utils'
+  alignStreamingRevealText as alignStreamingThinkingRevealText,
+  takeNextStreamingRevealText as takeNextStreamingThinkingRevealText,
+} from '../../../renderer/src/utils/streaming/streamingRevealText.utils'
+import { resolveStreamingRevealStepCharacters } from '../../../renderer/src/utils/streaming/streamingRevealPacing.utils'
 
 test('thinking reveal advances one character when a whole reasoning chunk arrives', () => {
   const target = '检查当前目标状态。'
@@ -33,7 +33,7 @@ test('thinking reveal treats unicode code points as one displayed character', ()
 
 test('thinking reveal accelerates when the visible text falls behind', () => {
   const target = '思'.repeat(200)
-  const stepCharacters = resolveStreamingThinkingRevealStepCharacters(target.length)
+  const stepCharacters = resolveStreamingRevealStepCharacters(target.length)
 
   assert.equal(stepCharacters, 4)
   assert.equal(takeNextStreamingThinkingRevealText('', target).length, stepCharacters)

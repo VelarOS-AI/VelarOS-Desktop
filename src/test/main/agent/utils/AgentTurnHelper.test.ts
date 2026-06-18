@@ -12,6 +12,7 @@ import { test } from 'bun:test'
 
 import { shouldRecoverEmptyStreamAsContextPressure, TurnRunner } from '@velaros/agent-runtime'
 import { AppError } from '@velaros/core/error'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
 
 interface AgentTurnHelperInspection {
   consumeAssistantStream(
@@ -25,6 +26,7 @@ interface AgentTurnHelperInspection {
     args: {
       abortSignal: AbortSignal
       model: string
+      idleReconnectDelayMs?: number
       contextPressure?: {
         percent: number
         usableContextWindow: number
@@ -57,6 +59,14 @@ function createInspector(): AgentTurnHelperInspection {
 }
 
 async function* createEmptyStream(): AsyncIterable<unknown> {}
+
+async function* createDelayedTextStream(delayMs: number): AsyncIterable<unknown> {
+  await TimerScope.sleep(delayMs)
+  yield {
+    type: 'text-delta',
+    text: 'stream recovered',
+  }
+}
 
 async function* createRawDeepSeekReasoningStream(): AsyncIterable<unknown> {
   yield {
@@ -357,6 +367,39 @@ test('TurnRunner rejects empty assistant streams instead of completing silently'
       ),
     (error) => error instanceof AppError && error.code === 'MODEL_EMPTY_RESPONSE'
   )
+})
+
+test('TurnRunner emits reconnecting while the model stream is idle before the next chunk', async () => {
+  const inspector = createInspector()
+  const runtimeEvents: any[] = []
+  const textDeltas: string[] = []
+
+  const content = await inspector.consumeAssistantStream(
+    createDelayedTextStream(25),
+    {
+      turn: 1,
+      hasToolUse: false,
+      accumulatedText: '',
+      hasVisibleOutput: false,
+    },
+    {
+      abortSignal: new AbortController().signal,
+      model: 'test-model',
+      idleReconnectDelayMs: 5,
+      executor: {},
+      events: {
+        emitRuntime: (event: any) => runtimeEvents.push(event),
+        emitTextDelta: (text: string) => textDeltas.push(text),
+      },
+    }
+  )
+
+  assert.ok(runtimeEvents.some((event) => event.kind === 'reconnecting'))
+  assert.ok(
+    runtimeEvents.some((event) => event.kind === 'phase' && event.teamPhase === 'executing')
+  )
+  assert.deepEqual(textDeltas, ['stream recovered'])
+  assert.deepEqual(content, [{ type: 'text', text: 'stream recovered' }])
 })
 
 test('TurnRunner maps DeepSeek raw reasoning_content into reasoning deltas', async () => {

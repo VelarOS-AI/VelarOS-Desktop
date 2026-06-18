@@ -9,6 +9,7 @@ interface UseChatConversationScrollOptions {
   hasOlderMessages?: boolean
   isLoadingOlderMessages?: boolean
   onLoadOlderMessages?: () => void
+  enableOlderMessageSentinel?: boolean
 }
 
 export interface UseChatConversationScrollReturn {
@@ -24,6 +25,7 @@ export function useChatConversationScroll({
   hasOlderMessages = false,
   isLoadingOlderMessages = false,
   onLoadOlderMessages,
+  enableOlderMessageSentinel = true,
 }: UseChatConversationScrollOptions): UseChatConversationScrollReturn {
   const initialBottomScrollTimers = useTimerScope('useChatConversationScroll.initialBottomScroll')
   const loadMoreSentinelRef = useRef<HTMLDivElement>(null)
@@ -56,7 +58,7 @@ export function useChatConversationScroll({
 
   useEffect(() => {
     const sentinel = loadMoreSentinelRef.current
-    if (!sentinel || !canTriggerOlderLoad) return
+    if (!enableOlderMessageSentinel || !sentinel || !canTriggerOlderLoad) return
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -72,7 +74,7 @@ export function useChatConversationScroll({
     )
     observer.observe(sentinel)
     return () => observer.disconnect()
-  }, [canTriggerOlderLoad, isLoadingOlderLatest, onLoadOlderLatest])
+  }, [canTriggerOlderLoad, enableOlderMessageSentinel, isLoadingOlderLatest, onLoadOlderLatest])
 
   return {
     loadMoreSentinelRef,

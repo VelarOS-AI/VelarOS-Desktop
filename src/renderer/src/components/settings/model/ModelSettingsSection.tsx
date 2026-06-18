@@ -9,6 +9,7 @@ import {
   ModelProviderConfigCard,
   ModelSettingsStatusBlock,
   TeamModelConfigImportCard,
+  ThinkingTranslationSettingsCard,
 } from '@components/business/model'
 import { useModelSettings } from '@hooks/settings/model/useModelSettings'
 import { useI18n } from '@/i18n'
@@ -19,8 +20,15 @@ interface ModelSettingsSectionProps {
 
 export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionProps): ReactElement {
   const { t } = useI18n()
-  const { providerCard, embeddingCard, summarizerCard, auxiliaryCard, teamConfigImport, footer } =
-    useModelSettings()
+  const {
+    providerCard,
+    embeddingCard,
+    summarizerCard,
+    autoTranslateThinkingCard,
+    auxiliaryCard,
+    teamConfigImport,
+    footer,
+  } = useModelSettings()
 
   return (
     <SettingsSection title={t('settings.tabModel')}>
@@ -48,6 +56,8 @@ export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionPr
       <EmbeddingModelSettingsCard {...embeddingCard} />
 
       <ContextSummarizerModelSettingsCard {...summarizerCard} />
+
+      <ThinkingTranslationSettingsCard {...autoTranslateThinkingCard} />
 
       <AuxiliaryModelSettingsCard {...auxiliaryCard} />
 

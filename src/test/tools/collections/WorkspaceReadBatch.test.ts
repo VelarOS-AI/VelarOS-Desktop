@@ -109,6 +109,13 @@ test('read tool and run_batch read task share executeWorkspaceRead aggregation s
     )
     assert.equal(defaultBoundedRead.files[0]?.content?.length, 500_000)
     assert.equal(defaultBoundedRead.files[0]?.truncated, true)
+
+    const toolUnboundedRead = await workspaceKernelTools[wsTool.read].execute(
+      { paths: ['src/large.txt'], allowUnbounded: true },
+      ctx
+    )
+    assert.equal((toolUnboundedRead as typeof direct).files[0]?.content?.length, 500_000)
+    assert.equal((toolUnboundedRead as typeof direct).files[0]?.truncated, true)
   } finally {
     await rm(root, { recursive: true, force: true })
   }

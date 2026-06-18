@@ -78,6 +78,26 @@ test('model settings exposes auxiliary model task controls', () => {
   assert.match(sectionSource, /AuxiliaryModelSettingsCard/u)
 })
 
+test('model settings exposes automatic thinking translation as a model behavior switch', () => {
+  const hookSource = readRepoFile('src/renderer/src/hooks/settings/model/useModelSettings.ts')
+  const sectionSource = readRepoFile('src/renderer/src/components/settings/model/ModelSettingsSection.tsx')
+  const contextSource = readRepoFile('src/renderer/src/hooks/app/provider/appContext.shared.ts')
+  const providerSource = readRepoFile('src/renderer/src/hooks/app/provider/AppConfigProvider.tsx')
+  const actionSource = readRepoFile('src/renderer/src/hooks/app/provider/useSystemConfigActions.ts')
+  const zhMessages = readRepoFile('src/renderer/src/i18n/messages/zh-CN.ts')
+  const enMessages = readRepoFile('src/renderer/src/i18n/messages/en-US.ts')
+
+  assert.match(contextSource, /autoTranslateThinking/u)
+  assert.match(contextSource, /setAutoTranslateThinking/u)
+  assert.match(providerSource, /runtimeConfig\.autoTranslateThinking/u)
+  assert.match(actionSource, /setAutoTranslateThinking/u)
+  assert.match(hookSource, /autoTranslateThinkingCard/u)
+  assert.match(hookSource, /setAutoTranslateThinking/u)
+  assert.match(sectionSource, /ThinkingTranslationSettingsCard/u)
+  assert.match(zhMessages, /thinkingAutoTranslateLabel: '自动翻译思考过程'/u)
+  assert.match(enMessages, /thinkingAutoTranslateLabel: 'Auto-translate thinking'/u)
+})
+
 test('provider preset patch falls back to AirJelly defaults for persistence', () => {
   assert.deepEqual(buildProviderPresetChatConfigPatch('airjelly', []), {
     provider: 'airjelly',

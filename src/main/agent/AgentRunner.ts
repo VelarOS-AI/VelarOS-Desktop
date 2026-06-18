@@ -97,6 +97,7 @@ class AgentRunner {
    * AgentRunner 实例与聊天服务同生命周期，重启应用后自动清除（不持久化）。
    */
   private readonly sessionApprovalRegistry = new Map<string, Set<ToolCategoryId>>()
+  private readonly preservedWorkspaceSandboxes = new Map<string, WorkspaceSandbox>()
   private readonly log = Log.tag('AgentRunner')
 
   // ─── 聚合依赖（展开保存，保持原有访问模式） ──────────────────────────────────
@@ -313,7 +314,10 @@ class AgentRunner {
       }
       let hostSandbox: Nullable<HostExecutionSandbox> = null
       let workspaceSandbox: Nullable<WorkspaceSandbox> = null
+      let workspaceSandboxWasPreservedAtStart = false
       let preserveWorkspaceSandbox = false
+      let preserveWorkspaceSandboxReason: Nullable<string> = null
+      let workspaceSandboxWritebackCompleted = false
       const executionTimers = new TimerScope({ name: `AgentRunner.execution.${sessionId}` })
       try {
         hostSandbox = await this.createPrimaryHostSandbox({
@@ -325,6 +329,9 @@ class AgentRunner {
           hasProjectWorkspace,
           sessionId,
         })
+        workspaceSandboxWasPreservedAtStart = workspaceSandbox
+          ? this.isPreservedWorkspaceSandbox(workspaceSandbox)
+          : false
         const hostSandboxApi = this.createHostSandboxApi(hostSandbox)
         const workspaceSandboxApi = workspaceSandbox
           ? this.createWorkspaceSandboxApi(workspaceSandbox, 'primary')
@@ -337,7 +344,7 @@ class AgentRunner {
           codingSession,
           sessionContext: {
             evidenceLedger: sessionContextSnapshot.evidenceLedger,
-            contextViewActive: sessionContextSnapshot.contextView != null,
+            contextViewActive: isPresent(sessionContextSnapshot.contextView),
           },
           roleState: {
             getAllowedToolNames: () => resolution.allowedTools,
@@ -449,8 +456,10 @@ class AgentRunner {
                 'primary agent',
                 this.createWorkspaceSandboxWritebackVerifier(codingSession, 'primary agent')
               )
+              workspaceSandboxWritebackCompleted = true
             } catch (error) {
               preserveWorkspaceSandbox = true
+              preserveWorkspaceSandboxReason = 'writeback_failed'
               throw error
             }
           }
@@ -470,14 +479,32 @@ class AgentRunner {
         }
         executionTimers.dispose()
         this.primaryAgentStreamLoop.clearSession(sessionId)
+        const sandboxHasUnwrittenEdits =
+          workspaceSandbox &&
+          !workspaceSandboxWritebackCompleted &&
+          isTrue(codingSession.getSnapshot().hasWorkspaceEdits)
+        const sandboxCarriesPreservedEdits =
+          workspaceSandbox &&
+          workspaceSandboxWasPreservedAtStart &&
+          !workspaceSandboxWritebackCompleted
+        if (sandboxHasUnwrittenEdits) {
+          preserveWorkspaceSandbox = true
+          preserveWorkspaceSandboxReason ??= 'unwritten_edits_without_writeback'
+        } else if (sandboxCarriesPreservedEdits) {
+          preserveWorkspaceSandbox = true
+          preserveWorkspaceSandboxReason ??= 'reused_preserved_sandbox_not_written_back'
+        }
         if (workspaceSandbox && !preserveWorkspaceSandbox) {
+          this.forgetPreservedWorkspaceSandbox(workspaceSandbox)
           await this.workspaceSandboxService.cleanupSandbox(workspaceSandbox)
         } else if (workspaceSandbox) {
-          this.log.warn('workspace sandbox preserved after failed writeback', {
+          this.rememberPreservedWorkspaceSandbox(workspaceSandbox)
+          this.log.warn('workspace sandbox preserved', {
             sessionId,
             sandboxId: workspaceSandbox.id,
             sandboxRoot: workspaceSandbox.root,
             sourceRoot: workspaceSandbox.sourceRoot,
+            reason: preserveWorkspaceSandboxReason,
           })
         }
         if (hostSandbox) {
@@ -530,6 +557,11 @@ class AgentRunner {
     if (!this.shouldUseWorkspaceSandbox(args)) return null
 
     const sourceRoot = this.workspaceRootService.getExecutionRootPath(args.sessionId)
+    const preserved = this.preservedWorkspaceSandboxes.get(
+      this.createWorkspaceSandboxRegistryKey(args.sessionId, sourceRoot)
+    )
+    if (preserved) return preserved
+
     return this.workspaceSandboxService.createSandbox({
       sourceRoot,
       sessionId: args.sessionId,
@@ -545,6 +577,29 @@ class AgentRunner {
     if (!args.hasProjectWorkspace) return false
 
     return isTrue(args.config.workspaceSandboxEnabled)
+  }
+
+  private createWorkspaceSandboxRegistryKey(sessionId: string, sourceRoot: string): string {
+    return `${sessionId}\u0000${sourceRoot}`
+  }
+
+  private rememberPreservedWorkspaceSandbox(sandbox: WorkspaceSandbox): void {
+    this.preservedWorkspaceSandboxes.set(
+      this.createWorkspaceSandboxRegistryKey(sandbox.sessionId, sandbox.sourceRoot),
+      sandbox
+    )
+  }
+
+  private forgetPreservedWorkspaceSandbox(sandbox: WorkspaceSandbox): void {
+    const key = this.createWorkspaceSandboxRegistryKey(sandbox.sessionId, sandbox.sourceRoot)
+    if (this.preservedWorkspaceSandboxes.get(key)?.id === sandbox.id) {
+      this.preservedWorkspaceSandboxes.delete(key)
+    }
+  }
+
+  private isPreservedWorkspaceSandbox(sandbox: WorkspaceSandbox): boolean {
+    const key = this.createWorkspaceSandboxRegistryKey(sandbox.sessionId, sandbox.sourceRoot)
+    return this.preservedWorkspaceSandboxes.get(key)?.id === sandbox.id
   }
 
   private createWorkspaceSandboxApi(

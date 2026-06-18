@@ -6,7 +6,9 @@ import { useEventListener, useTimerScope } from '@hooks/generic'
 import {
   resolveAutoScrollPinnedAfterReset,
   resolveAutoScrollPinnedAfterScroll,
+  resolveRestoredScrollTop,
   shouldAutoScrollAfterContentResize,
+  shouldCommitScheduledAutoScroll,
 } from '@utils/dom/scrollBehavior.utils'
 
 const AutoScrollThresholdPx = 24
@@ -31,6 +33,7 @@ export function useScrollToBottom<T extends HTMLElement>(
   const lastRestoreKeyRef = useRef<unknown>(UnsetRestoreKey)
   const scrollTimers = useTimerScope('useScrollToBottom')
   const scrollFrameRef = useRef<Nullable<TimerLease>>(null)
+  const pendingRestoreScrollTopRef = useRef<Nullable<number>>(null)
   const { readScrollTop, restoreKey, writeScrollTop } = options
 
   const isNearBottom = useCallback((element: T): boolean => (
@@ -44,24 +47,51 @@ export function useScrollToBottom<T extends HTMLElement>(
     [writeScrollTop]
   )
 
+  const applyRestoredScrollTop = useCallback(
+    (element: T, scrollTop: number): boolean => {
+      const maxScrollTop = Math.max(element.scrollHeight - element.clientHeight, 0)
+      const restoredScrollTop = resolveRestoredScrollTop({
+        scrollTop,
+        maxScrollTop,
+      })
+
+      element.scrollTo({
+        top: restoredScrollTop.nextScrollTop,
+        behavior: 'auto',
+      })
+      lastScrollTopRef.current = element.scrollTop
+      pendingRestoreScrollTopRef.current = restoredScrollTop.pendingScrollTop
+
+      if (!restoredScrollTop.shouldPersist) {
+        shouldStickToBottomRef.current = false
+        return true
+      }
+
+      shouldStickToBottomRef.current = isNearBottom(element)
+      persistScrollTop(element.scrollTop)
+      return true
+    },
+    [isNearBottom, persistScrollTop]
+  )
+
   const restoreScrollTop = useCallback(
     (element: T): boolean => {
       const scrollTop = readScrollTop?.()
       if (!isPresent(scrollTop)) return false
 
-      const maxScrollTop = Math.max(element.scrollHeight - element.clientHeight, 0)
-      const nextScrollTop = Math.min(Math.max(0, Math.floor(scrollTop)), maxScrollTop)
-
-      element.scrollTo({
-        top: nextScrollTop,
-        behavior: 'auto',
-      })
-      lastScrollTopRef.current = element.scrollTop
-      shouldStickToBottomRef.current = isNearBottom(element)
-      persistScrollTop(element.scrollTop)
-      return true
+      return applyRestoredScrollTop(element, scrollTop)
     },
-    [isNearBottom, persistScrollTop, readScrollTop]
+    [applyRestoredScrollTop, readScrollTop]
+  )
+
+  const restorePendingScrollTop = useCallback(
+    (element: T): boolean => {
+      const scrollTop = pendingRestoreScrollTopRef.current
+      if (!isPresent(scrollTop)) return false
+
+      return applyRestoredScrollTop(element, scrollTop)
+    },
+    [applyRestoredScrollTop]
   )
 
   const scrollToBottom = useCallback((element: T): void => {
@@ -75,13 +105,28 @@ export function useScrollToBottom<T extends HTMLElement>(
 
   const scrollToBottomIfPinned = useCallback((): void => {
     const element = ref.current
-    if (
-      !element ||
-      !shouldAutoScrollAfterContentResize({ pinned: shouldStickToBottomRef.current })
-    ) return
+    if (!element) return
+
+    if (restorePendingScrollTop(element)) return
+
+    const currentScrollTop = element.scrollTop
+    const shouldAutoScroll = shouldAutoScrollAfterContentResize({
+      pinned: shouldStickToBottomRef.current,
+      previousScrollTop: lastScrollTopRef.current,
+      currentScrollTop,
+      isNearBottom: isNearBottom(element),
+      movementTolerancePx: UpwardScrollTolerancePx,
+    })
+
+    if (!shouldAutoScroll) {
+      shouldStickToBottomRef.current = false
+      lastScrollTopRef.current = currentScrollTop
+      persistScrollTop(currentScrollTop)
+      return
+    }
 
     scrollToBottom(element)
-  }, [scrollToBottom])
+  }, [isNearBottom, persistScrollTop, restorePendingScrollTop, scrollToBottom])
 
   const cancelPendingScroll = useCallback((): void => {
     if (!isPresent(scrollFrameRef.current)) return
@@ -94,6 +139,12 @@ export function useScrollToBottom<T extends HTMLElement>(
     const element = ref.current
 
     if (!element) return
+
+    if (isPresent(pendingRestoreScrollTopRef.current)) {
+      shouldStickToBottomRef.current = false
+      lastScrollTopRef.current = element.scrollTop
+      return
+    }
 
     const currentScrollTop = element.scrollTop
     shouldStickToBottomRef.current = resolveAutoScrollPinnedAfterScroll({
@@ -134,16 +185,34 @@ export function useScrollToBottom<T extends HTMLElement>(
 
     if (restoreKeyChanged && restoreScrollTop(element)) return
 
+    if (restorePendingScrollTop(element)) return
+
     if (!shouldStickToBottomRef.current) return
 
     cancelPendingScroll()
     scrollToBottom(element)
+    const scheduledScrollTop = element.scrollTop
     scrollFrameRef.current = scrollTimers.nextFrame(() => {
       scrollFrameRef.current = null
       const latestElement = ref.current
-      if (latestElement && shouldStickToBottomRef.current) {
+      if (!latestElement) return
+
+      if (
+        shouldCommitScheduledAutoScroll({
+          pinned: shouldStickToBottomRef.current,
+          scheduledScrollTop,
+          currentScrollTop: latestElement.scrollTop,
+          isNearBottom: isNearBottom(latestElement),
+          movementTolerancePx: UpwardScrollTolerancePx,
+        })
+      ) {
         scrollToBottom(latestElement)
+        return
       }
+
+      shouldStickToBottomRef.current = false
+      lastScrollTopRef.current = latestElement.scrollTop
+      persistScrollTop(latestElement.scrollTop)
     })
 
     return cancelPendingScroll
@@ -152,6 +221,9 @@ export function useScrollToBottom<T extends HTMLElement>(
     resetKey,
     restoreKey,
     restoreScrollTop,
+    restorePendingScrollTop,
+    isNearBottom,
+    persistScrollTop,
     scrollTimers,
     scrollToBottom,
     trigger,

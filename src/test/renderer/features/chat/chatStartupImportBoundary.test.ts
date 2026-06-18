@@ -229,7 +229,7 @@ test('restored transcript tool activity disclosures lazy-render collapsed conten
     segmentsSource,
     /const processedActivitySegments:\s*ReactNode\[\]\s*=\s*\[\]/u
   )
-  assert.match(segmentsSource, /\{\(\)\s*=>\s*renderActivityGroupChildren\(\)\}/u)
+  assert.match(segmentsSource, /\{\(\)\s*=>\s*renderProcessedActivitySegments\(\)\}/u)
 })
 
 test('restored text message path keeps rich markdown renderer lazy with a visible text fallback', () => {

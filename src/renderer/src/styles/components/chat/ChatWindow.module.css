@@ -367,8 +367,43 @@
   @apply min-w-0;
 }
 
-.workerThreadSummaryCard :global(.velar-tool-disclosure-card-title-row) {
+.workerThreadSummaryCard :global(.velar-disclosure-summary-main) {
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 auto;
+}
+
+.workerThreadSummaryCard :global(.velar-disclosure-copy) {
+  min-width: 0;
   width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.workerThreadSummaryCard :global(.velar-disclosure-title) {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.workerThreadSummaryCard :global(.velar-tool-disclosure-card-header-layout) {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+}
+
+.workerThreadSummaryCard :global(.velar-tool-disclosure-card-header-main) {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.workerThreadSummaryCard :global(.velar-tool-disclosure-card-title-row) {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
   gap: var(--ui-space-2);
 }
 

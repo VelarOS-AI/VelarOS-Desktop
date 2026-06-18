@@ -14,6 +14,7 @@ import {
   buildStandaloneWorkbenchEmbeddedKernelModel,
 } from '@/features/workbench/components/embedded/workbenchEmbeddedKernelAdapter'
 import type { WorkbenchEmbeddedSessionChangeItem } from '@/features/workbench/components/embedded/workbenchEmbeddedKernelModel'
+import type { WorkbenchEditorPanelAuxiliaryTab } from '@/features/workbench/components/editor/EditorPanel'
 import { useStandaloneWorkbenchPageModel } from '@/features/workbench/hooks/useStandaloneWorkbenchPageModel'
 import { resolveWorkbenchProjectForRootPath } from '@/features/workbench/models/project/workbenchProjectResolution'
 import {
@@ -44,6 +45,7 @@ function resolveStageWorkbenchRelativePath(
 
 interface ChatWorkspaceWorkbenchStageProps {
   activeWorkspacePath?: LooseOptional<string>
+  auxiliaryTabs?: WorkbenchEditorPanelAuxiliaryTab[]
   embeddedChrome: {
     filePanelWidth: number
     isFilePanelInline: boolean
@@ -54,6 +56,8 @@ interface ChatWorkspaceWorkbenchStageProps {
   onRequestedFileChangeConsumed?: () => void
   onRequestedReviewFileChangesConsumed?: () => void
   onRequestedWorkspacePathConsumed?: () => void
+  onStageHasEditorTabsChange?: (hasTabs: boolean) => void
+  onStageAuxiliaryTabsInactive?: () => void
   requestedFileChangeEntry?: LooseOptional<FileChangeSummaryListEntry>
   requestedReviewFileChangeEntries?: LooseOptional<FileChangeSummaryListEntry[]>
   requestedWorkspacePath?: LooseOptional<string>
@@ -63,11 +67,14 @@ interface ChatWorkspaceWorkbenchStageProps {
 
 export function ChatWorkspaceWorkbenchStage({
   activeWorkspacePath = null,
+  auxiliaryTabs = [],
   embeddedChrome,
   onFileActionsChange,
   onRequestedFileChangeConsumed,
   onRequestedReviewFileChangesConsumed,
   onRequestedWorkspacePathConsumed,
+  onStageHasEditorTabsChange,
+  onStageAuxiliaryTabsInactive,
   requestedFileChangeEntry = null,
   requestedReviewFileChangeEntries = null,
   requestedWorkspacePath = null,
@@ -82,6 +89,7 @@ export function ChatWorkspaceWorkbenchStage({
     <ChatWorkspaceWorkbenchStageContent
       key={project.id}
       activeWorkspacePath={activeWorkspacePath}
+      auxiliaryTabs={auxiliaryTabs}
       embeddedChrome={embeddedChrome}
       project={project}
       requestedFileChangeEntry={requestedFileChangeEntry}
@@ -92,6 +100,8 @@ export function ChatWorkspaceWorkbenchStage({
       onRequestedFileChangeConsumed={onRequestedFileChangeConsumed}
       onRequestedReviewFileChangesConsumed={onRequestedReviewFileChangesConsumed}
       onRequestedWorkspacePathConsumed={onRequestedWorkspacePathConsumed}
+      onStageHasEditorTabsChange={onStageHasEditorTabsChange}
+      onStageAuxiliaryTabsInactive={onStageAuxiliaryTabsInactive}
     />
   )
 }
@@ -115,11 +125,14 @@ function useWorkspaceWorkbenchProject(rootPath: string): Nullable<WorkbenchProje
 
 function ChatWorkspaceWorkbenchStageContent({
   activeWorkspacePath,
+  auxiliaryTabs,
   embeddedChrome,
   onFileActionsChange,
   onRequestedFileChangeConsumed,
   onRequestedReviewFileChangesConsumed,
   onRequestedWorkspacePathConsumed,
+  onStageHasEditorTabsChange,
+  onStageAuxiliaryTabsInactive,
   project,
   requestedFileChangeEntry,
   requestedReviewFileChangeEntries,
@@ -127,11 +140,14 @@ function ChatWorkspaceWorkbenchStageContent({
   sessionChangeEntries,
 }: {
   activeWorkspacePath?: LooseOptional<string>
+  auxiliaryTabs: WorkbenchEditorPanelAuxiliaryTab[]
   embeddedChrome: ChatWorkspaceWorkbenchStageProps['embeddedChrome']
   onFileActionsChange: (actions: ChatWorkspaceStageFileActions) => void
   onRequestedFileChangeConsumed?: () => void
   onRequestedReviewFileChangesConsumed?: () => void
   onRequestedWorkspacePathConsumed?: () => void
+  onStageHasEditorTabsChange?: (hasTabs: boolean) => void
+  onStageAuxiliaryTabsInactive?: () => void
   project: WorkbenchProject
   requestedFileChangeEntry?: LooseOptional<FileChangeSummaryListEntry>
   requestedReviewFileChangeEntries?: LooseOptional<FileChangeSummaryListEntry[]>
@@ -146,7 +162,10 @@ function ChatWorkspaceWorkbenchStageContent({
   const actionsLatest = useLatest(model.actions)
   const workbenchLatest = useLatest(model.workbench)
 
-  const handleWorkbenchChatWorkspacePathOpen = useMemoizedFn(async (path: string): Promise<void> => {
+  const handleWorkbenchChatWorkspacePathOpen = useMemoizedFn(async (
+    path: string,
+    options: { quiet?: boolean } = {}
+  ): Promise<void> => {
     const workbench = workbenchLatest.current
     const activeProject = workbench.activeProject
     if (!activeProject) return
@@ -154,7 +173,7 @@ function ChatWorkspaceWorkbenchStageContent({
     const relativePath = resolveStageWorkbenchRelativePath(path, activeProject.rootPath)
     if (!relativePath || relativePath === '.') return
 
-    await workbench.selectFile(relativePath)
+    await workbench.selectFile(relativePath, options)
   })
   const activeProjectRootPath = model.workbench.activeProject?.rootPath ?? ''
 
@@ -198,7 +217,9 @@ function ChatWorkspaceWorkbenchStageContent({
 
     const requestedPath = requestedWorkspacePath?.trim()
     const consumeRequestedPath = requestedPath === path ? onRequestedWorkspacePathConsumed : null
-    void handleWorkbenchChatWorkspacePathOpen(path).then(() => consumeRequestedPath?.())
+    void handleWorkbenchChatWorkspacePathOpen(path, { quiet: requestedPath !== path }).then(() =>
+      consumeRequestedPath?.()
+    )
   }, [
     activeProjectRootPath,
     activeWorkspacePath,
@@ -214,13 +235,54 @@ function ChatWorkspaceWorkbenchStageContent({
     buildStandaloneWorkbenchEditorChrome(model),
     { showEditorTopBar: false }
   )
+  const standaloneTabs = standaloneEmbeddedModel.editor.tabs
+  const standaloneDiff = standaloneEmbeddedModel.editor.diff
+  const hasEditorTabs =
+    !standaloneEmbeddedModel.editor.workbenchEditor.openTabs.isEmpty ||
+    !!standaloneDiff.activeDiffItem ||
+    !!standaloneDiff.lightTab ||
+    auxiliaryTabs.length > 0 ||
+    !!activeWorkspacePath?.trim() ||
+    !!requestedFileChangeEntry ||
+    !!requestedReviewFileChangeEntries?.length
+
+  useEffect(() => {
+    onStageHasEditorTabsChange?.(hasEditorTabs)
+  }, [hasEditorTabs, onStageHasEditorTabsChange])
+
   const embeddedModel = {
     ...standaloneEmbeddedModel,
     changes: {
       kind: 'session' as const,
       entries: sessionChangeEntries,
       selectedFilePath: model.workbench.selectedFilePath,
-      onOpenFile: handleWorkbenchChatWorkspacePathOpen,
+      onOpenFile: (path: string) => {
+        onStageAuxiliaryTabsInactive?.()
+        return handleWorkbenchChatWorkspacePathOpen(path)
+      },
+    },
+    editor: {
+      ...standaloneEmbeddedModel.editor,
+      tabs: {
+        ...standaloneTabs,
+        onSelectOpenFile: (path: string) => {
+          onStageAuxiliaryTabsInactive?.()
+          standaloneTabs.onSelectOpenFile(path)
+        },
+      },
+      diff: {
+        ...standaloneDiff,
+        auxiliaryTabs,
+        lightTab: standaloneDiff.lightTab
+          ? {
+              ...standaloneDiff.lightTab,
+              onSelect: () => {
+                onStageAuxiliaryTabsInactive?.()
+                standaloneDiff.lightTab?.onSelect()
+              },
+            }
+          : null,
+      },
     },
   }
 

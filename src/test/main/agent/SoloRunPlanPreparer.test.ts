@@ -202,7 +202,7 @@ test('prepareSoloRunPlanForTurn applies run profile and capability page-in side 
   assert.ok(result.allowedTools.includes('tool_map'))
   assert.ok(result.allowedTools.includes(WorkspaceKernelToolNames.read))
   assert.equal(result.bootstrapToolChoice?.toolName, 'tool_map')
-  assert.deepEqual(visibleToolSets.at(-1), result.allowedTools)
+  assert.deepEqual(visibleToolSets, [[]])
   assert.ok(
     history.some((message) => String(message.content).includes('ContextOS 工具空间启动'))
   )

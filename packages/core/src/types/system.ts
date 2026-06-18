@@ -235,6 +235,7 @@ export interface SystemAdvancedRuntimeConfig {
 
 export interface SystemConfig {
   thinkingDepth: ThinkingDepth
+  autoTranslateThinking: boolean
   autoVerificationMode: AutoVerificationMode
   defaultEditor: SystemDefaultEditorId
   teamModelMatrix: TeamModelMatrix

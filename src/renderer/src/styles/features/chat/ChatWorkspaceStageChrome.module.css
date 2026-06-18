@@ -51,6 +51,30 @@
   background: color-mix(in srgb, var(--primary) 10%, transparent);
 }
 
+.workspaceStageResizeHandle {
+  @apply absolute bottom-0 top-0 z-30 w-2 cursor-col-resize;
+  left: var(--chat-workspace-rail-width, clamp(22rem, 38vw, 32rem));
+  transform: translateX(-50%);
+  -webkit-app-region: no-drag;
+}
+
+.workspaceStageResizeHandle::before {
+  @apply absolute bottom-0 left-1/2 top-0 w-px -translate-x-1/2;
+  content: '';
+  background: color-mix(in srgb, var(--border) 72%, transparent);
+}
+
+.workspaceStageResizeHandle::after {
+  @apply absolute bottom-0 left-1/2 top-0 w-px -translate-x-1/2 opacity-0 transition-[background,opacity,width];
+  content: '';
+  background: rgba(var(--status-blue-rgb), 0.55);
+}
+
+.workspaceStageResizeHandle:hover::after,
+.workspaceStageResizeHandle:active::after {
+  @apply opacity-100;
+}
+
 .stageLoading {
   @apply min-h-0 min-w-0 flex-1;
   background:
@@ -83,8 +107,17 @@
   @apply flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-2 px-6 text-center text-muted-foreground;
 }
 
-.workerThreadStage {
-  @apply flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-card;
+.memoryRecallStageBody {
+  @apply flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-4;
+}
+
+.memoryRecallDetailRecord {
+  @apply min-h-0 flex-1;
+}
+
+.memoryRecallDetailCode {
+  @apply block min-w-0 whitespace-pre-wrap break-all text-[12px];
+  color: var(--foreground);
 }
 
 .workerThreadStageTabDot {

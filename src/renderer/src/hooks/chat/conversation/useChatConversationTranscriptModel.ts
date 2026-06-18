@@ -5,8 +5,8 @@ import type { ChatMessage, ChatProviderId } from '@velaros/core/types'
 import type { GoalCompletionActivitySummary } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import type { ChatMessageRunMarker, ChatRuntimeState, ChatTurnContextSnapshot } from '@hooks/chat'
 import {
+  buildConversationRecalledMemoryMap,
   findLatestAssistantConversationMessage,
-  findLatestConversationRecalledMemories,
 } from '@utils/chat/chatConversationScroll.utils'
 import { estimateSessionCost } from '@utils/chat/messageCostEstimate.utils'
 
@@ -107,7 +107,7 @@ export interface UseChatConversationTranscriptModelReturn {
   messageRunMarkerMap: Map<string, ChatMessageRunMarker>
   latestCompletedAssistantMessageId: Nullable<string>
   runtimeCostContextMap: Map<string, ChatTurnContextSnapshot[]>
-  latestRecalledMemories: ReturnType<typeof findLatestConversationRecalledMemories>
+  recalledMemoryMap: Map<string, ChatTurnContextSnapshot['recalledMemories']>
   planUpdateIndexByToolCallId: Map<string, number>
   latestPlanUpdateToolCallId: Nullable<string>
   assistantQuestionMap: Map<string, ChatMessage>
@@ -169,9 +169,14 @@ export function useChatConversationTranscriptModel({
 
     return nextMap
   }, [messageRunMarkerMap, messages, runtime.activeTurn, runtime.completedTurns, turnContexts])
-  const latestRecalledMemories = useMemo(
-    () => findLatestConversationRecalledMemories(turnContexts),
-    [turnContexts]
+  const recalledMemoryMap = useMemo(
+    () =>
+      buildConversationRecalledMemoryMap({
+        messages,
+        messageRunMarkers,
+        turnContexts,
+      }),
+    [messageRunMarkers, messages, turnContexts]
   )
   const { planUpdateIndexByToolCallId, latestPlanUpdateToolCallId } = useMemo(() => {
     const nextMap = new Map<string, number>()
@@ -317,7 +322,7 @@ export function useChatConversationTranscriptModel({
     messageRunMarkerMap,
     latestCompletedAssistantMessageId,
     runtimeCostContextMap,
-    latestRecalledMemories,
+    recalledMemoryMap,
     planUpdateIndexByToolCallId,
     latestPlanUpdateToolCallId,
     assistantQuestionMap,

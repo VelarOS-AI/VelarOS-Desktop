@@ -36,6 +36,7 @@ function createDefaultAuxiliaryModelConfigs(): SystemConfig['auxiliaryModels'] {
 
 export const DefaultSystemConfig: SystemConfig = {
   thinkingDepth: 'balanced',
+  autoTranslateThinking: false,
   autoVerificationMode: 'quick',
   defaultEditor: 'velaros-light',
   teamModelMatrix: createDefaultTeamModelMatrix(),

@@ -20,60 +20,6 @@ interface StreamingMarkdownFlushResult {
 
 const MAX_EMITTED_TEXT_TAIL_LENGTH = 512
 
-/**
- * 结构化 Markdown 渐进释放时的标量数量：积压少时保持细粒度；
- * 积压大时加大步长，减少富文本渲染器全量重解析次数（长回复卡顿的主要来源）。
- */
-export function resolveStreamingFlushChunkSize(backlogScalars: number): number {
-  if (backlogScalars <= 96) return 1
-  if (backlogScalars <= 768) return Math.min(24, backlogScalars)
-  if (backlogScalars <= 6144) return Math.min(96, backlogScalars)
-  if (backlogScalars <= 24_000) return Math.min(256, backlogScalars)
-  return Math.min(512, backlogScalars)
-}
-
-export function resolvePlainTextStreamingFlushChunkSize(backlogScalars: number): number {
-  if (backlogScalars <= 96) return 1
-  if (backlogScalars <= 512) return Math.min(4, backlogScalars)
-  if (backlogScalars <= 2048) return Math.min(12, backlogScalars)
-  if (backlogScalars <= 8192) return Math.min(32, backlogScalars)
-  return Math.min(64, backlogScalars)
-}
-
-function splitTextForStreamingFlush(text: string): [string, string] {
-  const scalars = Array.from(text)
-  const backlog = scalars.length
-  if (backlog === 0) return ['', '']
-
-  const take = Math.min(resolveStreamingFlushChunkSize(backlog), backlog)
-  return [scalars.slice(0, take).join(''), scalars.slice(take).join('')]
-}
-
-function splitPlainTextForStreamingFlush(text: string): [string, string] {
-  const scalars = Array.from(text)
-  const backlog = scalars.length
-  if (backlog === 0) return ['', '']
-
-  const take = Math.min(resolvePlainTextStreamingFlushChunkSize(backlog), backlog)
-  return [scalars.slice(0, take).join(''), scalars.slice(take).join('')]
-}
-
-function hasLeadingPipeMarkdownLine(text: string): boolean {
-  return splitMarkdownLines(text).some((line) =>
-    stripMarkdownLineEnding(line).trimStart().startsWith('|')
-  )
-}
-
-function hasMarkdownFenceLine(text: string): boolean {
-  return /(^|\n)[ \t]{0,3}(`{3,}|~{3,})/u.test(text)
-}
-
-function shouldUseProgressiveMarkdownFlush(text: string): boolean {
-  return (
-    containsMarkdownTable(text) || hasLeadingPipeMarkdownLine(text) || hasMarkdownFenceLine(text)
-  )
-}
-
 export function appendStreamingMarkdownTextTail(tail: string, text: string): string {
   const next = tail + text
   return next.length <= MAX_EMITTED_TEXT_TAIL_LENGTH
@@ -180,20 +126,9 @@ export function takeNextStreamingMarkdownFlush({
       waitingForBlock: false,
     }
 
-  if (!shouldUseProgressiveMarkdownFlush(text)) {
-    const [first, rest] = splitPlainTextForStreamingFlush(text)
-    return {
-      emitText: first,
-      pendingText: rest,
-      blockBuffer: null,
-      waitingForBlock: false,
-    }
-  }
-
-  const [first, rest] = splitTextForStreamingFlush(text)
   return {
-    emitText: first,
-    pendingText: rest,
+    emitText: text,
+    pendingText: '',
     blockBuffer: null,
     waitingForBlock: false,
   }

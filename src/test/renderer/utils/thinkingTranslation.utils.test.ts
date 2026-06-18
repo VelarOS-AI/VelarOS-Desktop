@@ -12,12 +12,14 @@ import { test } from 'bun:test'
 
 import type { ThinkingBlock } from '@velaros/core/types'
 
-import {
+import * as thinkingTranslationUtils from '../../../renderer/src/utils/chat/thinkingTranslation.utils'
+
+const {
   getThinkingBlockDisplayText,
   getThinkingTranslationButtonKind,
   resolveThinkingTranslationClick,
   shouldOfferThinkingTranslation,
-} from '../../../renderer/src/utils/chat/thinkingTranslation.utils'
+} = thinkingTranslationUtils
 
 test('does not offer translation when thinking text already matches the current locale', () => {
   assert.equal(
@@ -95,4 +97,35 @@ test('uncached mismatched text requests model translation once', () => {
     sourceText: 'The user asked a simple greeting.',
   })
   assert.equal(getThinkingTranslationButtonKind(block, 'zh-CN'), 'translate')
+})
+
+test('automatic thinking translation only starts for enabled uncached mismatched text', () => {
+  const shouldAutoTranslateThinkingBlock = (
+    thinkingTranslationUtils as typeof thinkingTranslationUtils & {
+      shouldAutoTranslateThinkingBlock?: (
+        block: ThinkingBlock,
+        locale: 'zh-CN' | 'en-US',
+        enabled: boolean
+      ) => boolean
+    }
+  ).shouldAutoTranslateThinkingBlock
+  const untranslatedBlock: ThinkingBlock = {
+    type: 'thinking',
+    text: 'The user asked a simple greeting.',
+  }
+  const cachedBlock: ThinkingBlock = {
+    ...untranslatedBlock,
+    translatedText: '用户问了一个简单的问候。',
+    translatedLocale: 'zh-CN',
+  }
+  const matchingLocaleBlock: ThinkingBlock = {
+    type: 'thinking',
+    text: '用户问了一个简单的问候。',
+  }
+
+  assert.equal(typeof shouldAutoTranslateThinkingBlock, 'function')
+  assert.equal(shouldAutoTranslateThinkingBlock(untranslatedBlock, 'zh-CN', true), true)
+  assert.equal(shouldAutoTranslateThinkingBlock(untranslatedBlock, 'zh-CN', false), false)
+  assert.equal(shouldAutoTranslateThinkingBlock(cachedBlock, 'zh-CN', true), false)
+  assert.equal(shouldAutoTranslateThinkingBlock(matchingLocaleBlock, 'zh-CN', true), false)
 })

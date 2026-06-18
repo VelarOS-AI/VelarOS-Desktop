@@ -276,6 +276,8 @@ export function useChatExecutionSendMessage({
     const nextMessages = [...currentSession.messages, userMessage]
     const requestPayload = serializeMessages(nextMessages)
 
+    prepareSessionStreamStart(sessionId)
+    markSessionStreaming(sessionId, true)
     updateSession(sessionId, (session) =>
       applyOptimisticUserMessageToSession(session, userMessage)
     )
@@ -297,7 +299,6 @@ export function useChatExecutionSendMessage({
     )
     const checkpointBoundaryCount = currentSession.messages.length
     // 排队式锁：若此刻仍有 travel / branch 的 git 操作在跑，等其完成再捕获，避免并发改工作树。
-    // 检查点阶段不标记 streaming/running，避免 Stop 在 IPC 真正发出前可点并写入 user_abort。
     let checkpointCapture: Awaited<ReturnType<typeof captureWorkspaceCheckpoint>>
     try {
       checkpointCapture = await runWorkspaceMutationQueued(() =>
@@ -319,11 +320,9 @@ export function useChatExecutionSendMessage({
       return
     }
 
-    prepareSessionStreamStart(sessionId)
     updateSession(sessionId, (session) =>
       applySendStartToSession(session, nextMessages, submission.summary)
     )
-    markSessionStreaming(sessionId, true)
     setPendingClientRequest(sessionId, requestPayload)
 
     updateSession(sessionId, (session) => {

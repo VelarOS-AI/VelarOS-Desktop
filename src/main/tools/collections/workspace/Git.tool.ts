@@ -51,7 +51,17 @@ const gitStatus = defineWorkspaceVelaTool<{ cwd?: string }>({
   isConcurrencySafe: () => true,
   execute: async ({ cwd }, ctx) => {
     ctx.abortSignal.throwIfAborted()
-    return runWithDirectory(ctx, cwd, () => ctx.workspace.getGitStatus())
+    return runWithDirectory(ctx, cwd, async () => {
+      const status = await ctx.workspace.getGitStatus()
+      const sandbox = ctx.workspaceSandbox?.current
+      if (!sandbox) return status
+      return {
+        ...status,
+        executionRootBranch: status.branch,
+        sourceRootBranch: toNullable(sandbox.sourceBranch),
+        sourceRootHead: toNullable(sandbox.baseFingerprint?.sourceHead),
+      }
+    })
   },
 })
 

@@ -1,9 +1,18 @@
-import { lazy, type ReactElement, type ReactNode, Suspense, useCallback, useMemo } from 'react'
+import {
+  lazy,
+  type ReactElement,
+  type ReactNode,
+  Suspense,
+  useCallback,
+  useMemo,
+  useRef,
+} from 'react'
 
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type {
   ChatMessage,
   ChatProviderId,
+  RecalledMemoryTrace,
   SessionLineageContext,
   ToolCallBlock as ToolCallBlockType,
   UserActionCard as UserActionCardType,
@@ -25,7 +34,10 @@ import { ChatConfirmationCard } from '@components/chat/conversation/cards/ChatCo
 import { MemoryRecallGroup } from '@components/chat/conversation/cards/MemoryRecallGroup'
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { ChatScrollNavigator } from '@components/chat/conversation/layout/ChatScrollNavigator'
-import { ChatTranscript } from '@components/chat/conversation/layout/ChatTranscript'
+import {
+  ChatTranscript,
+  type ChatTranscriptNavigationHandle,
+} from '@components/chat/conversation/layout/ChatTranscript'
 import type { BrowserScreenshotDisplayMode } from '@components/chat/conversation/tools/BrowserScreenshotGroup'
 import { UserActionCard } from '@components/chat/conversation/tools/UserActionCard'
 import { groupWorkerThreadsByTranscriptAnchor } from '@components/chat/conversation/worker-threads/workerThreadTimeline.pure'
@@ -134,6 +146,7 @@ export interface ChatConversationPaneProps {
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   selectedWorkerThreadId?: LooseOptional<string>
   onOpenWorkerThread?: (threadId: string) => void
+  onOpenRecalledMemory?: (memory: RecalledMemoryTrace) => void
   onOpenWorkspacePath?: (path: string) => unknown
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
   onCreateSessionBranch?: (name: string) => Promise<void>
@@ -157,6 +170,7 @@ function getLatestPlanToolBlock(messages: ChatMessage[]): Nullable<ToolCallBlock
   for (let messageIndex = messages.length - 1; messageIndex >= 0; messageIndex -= 1) {
     const message = messages[messageIndex]
 
+    if (message.role === 'user') return null
     if (message.role !== 'assistant') {
       continue
     }
@@ -175,6 +189,7 @@ function getLatestGoalToolBlock(messages: ChatMessage[]): Nullable<ToolCallBlock
   for (let messageIndex = messages.length - 1; messageIndex >= 0; messageIndex -= 1) {
     const message = messages[messageIndex]
 
+    if (message.role === 'user') return null
     if (message.role !== 'assistant') {
       continue
     }
@@ -202,6 +217,7 @@ export function ChatConversationPane({
   onOpenFileChange,
   selectedWorkerThreadId = null,
   onOpenWorkerThread,
+  onOpenRecalledMemory,
   onOpenWorkspacePath,
   onReviewFileChanges,
   onCreateSessionBranch,
@@ -241,17 +257,14 @@ export function ChatConversationPane({
     onLoadOlderMessages,
   } = objectAssemblySource524
 
-  const { loadMoreSentinelRef } = useChatConversationScroll({
+  const liveStatusResetKey = [
     sessionId,
-    conversationRefreshKey,
-    hasOlderMessages,
-    isLoadingOlderMessages,
-    onLoadOlderMessages,
-  })
+    runtime.lastRunStartedAt ?? '',
+  ].join(':')
   const displayedLiveTraceSummary = useQueuedLiveStatusText(
     liveTraceSummary,
     isStreaming || runtime.status === 'running',
-    sessionId
+    liveStatusResetKey
   )
 
   const isAwaitingInput = runtime.status === 'awaiting-input'
@@ -300,7 +313,7 @@ export function ChatConversationPane({
     messageRunMarkerMap,
     latestCompletedAssistantMessageId,
     runtimeCostContextMap,
-    latestRecalledMemories,
+    recalledMemoryMap,
     planUpdateIndexByToolCallId,
     latestPlanUpdateToolCallId,
     assistantQuestionMap,
@@ -315,6 +328,16 @@ export function ChatConversationPane({
     runtime,
     billingModel,
     shouldRenderAwaitingInputCard,
+  })
+  const shouldUseVirtualOlderLoad = visibleMessages.length > 20
+  const transcriptNavigationRef = useRef<Nullable<ChatTranscriptNavigationHandle>>(null)
+  const { canTriggerOlderLoad, loadMoreSentinelRef } = useChatConversationScroll({
+    sessionId,
+    conversationRefreshKey,
+    hasOlderMessages,
+    isLoadingOlderMessages,
+    onLoadOlderMessages,
+    enableOlderMessageSentinel: !shouldUseVirtualOlderLoad,
   })
   const activeDockPlanBlock = useMemo(() => {
     const latestPlanBlock = getLatestPlanToolBlock(messages)
@@ -519,6 +542,20 @@ export function ChatConversationPane({
     },
     [renderWorkerThreadPanel, workerThreadPlacement]
   )
+  const renderRecalledMemoriesBeforeMessage = useCallback(
+    (message: ChatMessage) => {
+      const memories = recalledMemoryMap.get(message.id)
+
+      return memories && !memories.isEmpty ? (
+        <MemoryRecallGroup
+          memories={memories}
+          variant={variant}
+          onOpenMemory={onOpenRecalledMemory}
+        />
+      ) : null
+    },
+    [onOpenRecalledMemory, recalledMemoryMap, variant]
+  )
 
   return (
     <section className={cx('chatPane', variant === 'side' && 'chatPaneSide')}>
@@ -533,7 +570,7 @@ export function ChatConversationPane({
             gap="lg"
           >
             {/* 向上翻页哨兵：满屏前即触发加载更旧消息 */}
-            {hasOlderMessages ? (
+            {hasOlderMessages && !shouldUseVirtualOlderLoad ? (
               <div ref={loadMoreSentinelRef} className={styles.loadMoreSentinel}>
                 {isLoadingOlderMessages ? '...' : null}
               </div>
@@ -549,7 +586,6 @@ export function ChatConversationPane({
                 preflightDockItemId ? [preflightDockItemId] : activeDockStatusSpotlightItemIds
               }
             />
-            <MemoryRecallGroup memories={latestRecalledMemories} variant={variant} />
             {!workerThreadPlacement.beforeTranscript.isEmpty
               ? renderWorkerThreadPanel(workerThreadPlacement.beforeTranscript)
               : null}
@@ -557,6 +593,11 @@ export function ChatConversationPane({
               messages={visibleMessages}
               browserScreenshotDisplayMode={browserScreenshotDisplayMode}
               sessionId={sessionId}
+              scrollContainerRef={scrollRef}
+              transcriptNavigationRef={transcriptNavigationRef}
+              canLoadOlderMessages={canTriggerOlderLoad}
+              isLoadingOlderMessages={isLoadingOlderMessages}
+              onLoadOlderMessages={onLoadOlderMessages}
               sessionLineage={sessionLineage}
               className={styles.messageSequence}
               itemClassName={styles.messageListItemContain}
@@ -577,6 +618,7 @@ export function ChatConversationPane({
               billingModel={billingModel}
               getRuntimeCostContexts={getTranscriptRuntimeCostContexts}
               getGoalCompletionSummary={getTranscriptGoalCompletionSummary}
+              renderBeforeMessage={renderRecalledMemoriesBeforeMessage}
               renderAfterMessage={renderWorkerThreadsAfterMessage}
               renderAfterToolCall={renderWorkerThreadsAfterToolCall}
               onOpenBrowserLink={onOpenBrowserLink}
@@ -645,7 +687,10 @@ export function ChatConversationPane({
           </Stack>
         </ScrollArea>
 
-        <ChatScrollNavigator scrollRef={scrollRef} />
+        <ChatScrollNavigator
+          scrollRef={scrollRef}
+          transcriptNavigationRef={transcriptNavigationRef}
+        />
       </div>
 
       <section className={styles.inputDock} aria-label={t('chat.composerRegionAriaLabel')}>

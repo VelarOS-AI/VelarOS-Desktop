@@ -268,11 +268,14 @@ test('chat workspace stage lazy-loads the embedded workbench companion', () => {
   const chrome = readRendererFile('features/chat/surfaces/ChatWorkspaceStageChrome.tsx')
   const stage = readRendererFile('features/chat/surfaces/ChatWorkspaceWorkbenchStage.tsx')
   const editorPanel = readRendererFile('features/workbench/components/editor/EditorPanel.tsx')
+  const standaloneModel = readRendererFile(
+    'features/workbench/hooks/useStandaloneWorkbenchPageModel.tsx'
+  )
   const chromeStyles = readRendererFile('styles/features/chat/ChatWorkspaceStageChrome.module.css')
   const workbenchStyles = readRendererFile('styles/features/workbench/WorkbenchPage.module.css')
 
   assert.match(chrome, /LazyChatWorkspaceWorkbenchStage/u)
-  assert.match(chrome, /resolveChatWorkspaceStageActivePath/u)
+  assert.doesNotMatch(chrome, /resolveChatWorkspaceStageActivePath/u)
   assert.match(chrome, /resolveChatWorkspaceStageSessionChanges/u)
   assert.match(chrome, /activeWorkspacePath=\{activeWorkspacePath\}/u)
   assert.match(chrome, /sessionChangeEntries=\{sessionChangeEntries\}/u)
@@ -282,11 +285,11 @@ test('chat workspace stage lazy-loads the embedded workbench companion', () => {
     chrome,
     /<div className=\{styles\.chatRail\}>\{chatRail\}<\/div>[\s\S]*workspaceRootPath \? \(/u
   )
-  assert.match(chrome, /workbenchStyles\.embeddedFileResizeHandle/u)
+  assert.match(chrome, /styles\.workspaceStageResizeHandle/u)
   assert.match(chrome, /data-chat-workspace-stage-splitter="true"/u)
   assert.match(chrome, /onPointerDown=\{handleWorkspaceStageResizePointerDown\}/u)
   assert.match(chrome, /--chat-workspace-rail-width/u)
-  assert.match(chrome, /--workbench-embedded-file-pane-width/u)
+  assert.match(chrome, /filePanelWidth/u)
   assert.match(chrome, /clampWorkspaceStageChatRailWidth/u)
   assert.match(chrome, /syncWorkspaceStageLayout/u)
   assert.match(chrome, /ResizeObserver/u)
@@ -296,9 +299,8 @@ test('chat workspace stage lazy-loads the embedded workbench companion', () => {
   )
   assert.doesNotMatch(chromeStyles, /\.workspaceStageSplitter/u)
   assert.doesNotMatch(chromeStyles, /\.workspaceStageSplitterBar/u)
-  assert.match(workbenchStyles, /\.embeddedFileResizeHandle\s*\{[^}]*absolute/u)
-  assert.match(workbenchStyles, /\.embeddedFileResizeHandle::before/u)
-  assert.match(workbenchStyles, /\.embeddedFileResizeHandle::after/u)
+  assert.match(chromeStyles, /\.workspaceStageResizeHandle\s*\{[^}]*absolute/u)
+  assert.match(chromeStyles, /\.workspaceStageResizeHandle::before/u)
   assert.match(chrome, /workspaceStageControls/u)
   assert.match(chromeStyles, /\.workspaceStageControls\s*\{[^}]*display:\s*contents/u)
   assert.doesNotMatch(chromeStyles, /\.workspaceStageControls\s*\{[^}]*rounded-md/u)
@@ -310,10 +312,15 @@ test('chat workspace stage lazy-loads the embedded workbench companion', () => {
   assert.match(chrome, /disabled=\{!hasWorkspaceStage\}[\s\S]*SidebarSimpleIcon/u)
   assert.match(
     chrome,
-    /hasWorkspaceStage && isWorkspaceStageOpen \? \([\s\S]*CornersOutIcon[\s\S]*!isWorkerThreadPaneActive && hasProjectStage \? \([\s\S]*FolderIcon[\s\S]*SidebarSimpleIcon[\s\S]*WrenchIcon/u
+    /hasWorkspaceStage && isWorkspaceStageOpen \? \([\s\S]*CornersOutIcon[\s\S]*hasProjectStage \? \([\s\S]*FolderIcon[\s\S]*SidebarSimpleIcon[\s\S]*WrenchIcon/u
   )
   assert.match(chrome, /const \[isWorkspaceStageFilePanelOpen,\s*setIsWorkspaceStageFilePanelOpen\] = useState\(false\)/u)
   assert.match(chrome, /const \[isWorkspaceStageOpen,\s*setIsWorkspaceStageOpen\] = useState\(false\)/u)
+  assert.match(chrome, /const \[workspaceStageHasEditorTabs,\s*setWorkspaceStageHasEditorTabs\] = useState\(false\)/u)
+  assert.match(chrome, /const workspaceStageHasPendingEditorTabs =/u)
+  assert.match(chrome, /if \(workspaceStageHasEditorTabs \|\| workspaceStageHasPendingEditorTabs\) return/u)
+  assert.match(chrome, /setIsWorkspaceStageOpen\(false\)[\s\S]*setIsWorkspaceStageExpanded\(false\)/u)
+  assert.match(chrome, /onStageHasEditorTabsChange=\{setWorkspaceStageHasEditorTabs\}/u)
   assert.match(chrome, /toggleWorkspaceStageFilePanel/u)
   assert.match(chrome, /toggleWorkspaceStageOpen/u)
   assert.match(chrome, /toggleWorkspaceStageExpanded/u)
@@ -330,7 +337,12 @@ test('chat workspace stage lazy-loads the embedded workbench companion', () => {
   assert.doesNotMatch(chrome, /WorkspaceGitCommitControl/u)
   assert.doesNotMatch(chrome, /openFullIde/u)
   assert.match(stage, /activeWorkspacePath\?: LooseOptional<string>/u)
+  assert.match(stage, /onStageHasEditorTabsChange\?: \(hasTabs: boolean\) => void/u)
   assert.match(stage, /sessionChangeEntries: WorkbenchEmbeddedSessionChangeItem\[\]/u)
+  assert.match(stage, /const hasEditorTabs =/u)
+  assert.match(stage, /!standaloneEmbeddedModel\.editor\.workbenchEditor\.openTabs\.isEmpty/u)
+  assert.match(stage, /auxiliaryTabs\.length > 0/u)
+  assert.match(stage, /onStageHasEditorTabsChange\?\.\(hasEditorTabs\)/u)
   assert.match(stage, /changes: \{\s*kind: 'session'/u)
   assert.doesNotMatch(stage, /changeItems: gitState\.changeItems/u)
   assert.match(stage, /resolveWorkbenchProjectForRootPath/u)
@@ -338,6 +350,11 @@ test('chat workspace stage lazy-loads the embedded workbench companion', () => {
     stage,
     /useStandaloneWorkbenchPageModel\(\{\s*lockedProjectId: project\.id,\s*surface: 'embedded'/u
   )
+  assert.match(
+    standaloneModel,
+    /persistProjectSession: shouldUseProjectSession,[\s\S]*restoreProjectSession: shouldUseProjectSession/u
+  )
+  assert.match(standaloneModel, /enabled: shouldUseProjectSession/u)
   assert.match(stage, /buildStandaloneWorkbenchEmbeddedKernelModel/u)
   assert.match(stage, /showEditorTopBar: false/u)
   assert.doesNotMatch(editorPanel, /FileIcon/u)
@@ -357,11 +374,66 @@ test('chat workspace stage lazy-loads the embedded workbench companion', () => {
   assert.match(embeddedEmptyCardRule, /box-shadow: none;/u)
   assert.doesNotMatch(stage, /useState<WorkbenchEmbeddedKernelLeftMode>/u)
   assert.match(stage, /lastAutoOpenedPathRef/u)
-  assert.match(stage, /void handleWorkbenchChatWorkspacePathOpen\(path\)/u)
+  assert.match(stage, /void handleWorkbenchChatWorkspacePathOpen\(path, \{ quiet: requestedPath !== path \}\)/u)
   assert.doesNotMatch(stage, /stageModeRail/u)
   assert.match(stage, /leftMode="files"/u)
   assert.doesNotMatch(stage, /CommandPanel/u)
   assert.doesNotMatch(stage, /StandaloneWorkbenchPagePresentation/u)
+})
+
+test('workbench editor tab chrome supports shared auxiliary content tabs', () => {
+  const editorPanel = readRendererFile('features/workbench/components/editor/EditorPanel.tsx')
+  const editorTabBar = readRendererFile('features/workbench/components/editor/EditorTabBar.tsx')
+  const embeddedModel = readRendererFile(
+    'features/workbench/components/embedded/workbenchEmbeddedKernelModel.ts'
+  )
+
+  assert.match(editorPanel, /export interface WorkbenchEditorPanelAuxiliaryTab/u)
+  assert.match(editorPanel, /content: ReactNode/u)
+  assert.match(editorPanel, /auxiliaryTabs\?: WorkbenchEditorPanelAuxiliaryTab\[\]/u)
+  assert.match(editorPanel, /const activeAuxiliaryTab =/u)
+  assert.match(editorPanel, /auxiliaryTabItems=\{auxiliaryTabs\}/u)
+  assert.match(editorPanel, /activeAuxiliaryTab \? \(/u)
+  assert.match(editorPanel, /activeAuxiliaryTab\.content/u)
+  assert.match(editorPanel, /activeDiffItem \|\| lightTab \|\| activeAuxiliaryTab/u)
+  assert.match(editorTabBar, /export interface WorkbenchEditorAuxiliaryTabItem/u)
+  assert.match(editorTabBar, /auxiliaryTabItems/u)
+  assert.match(editorTabBar, /hasActiveAuxiliaryTab/u)
+  assert.match(editorTabBar, /data-kind=\{tab\.kind \?\? 'auxiliary'\}/u)
+  assert.doesNotMatch(editorTabBar, /content: ReactNode/u)
+  assert.match(editorTabBar, /runToolbarAction\(tab\.onSelect\)/u)
+  assert.match(editorTabBar, /runToolbarAction\(tab\.onClose\)/u)
+  assert.match(embeddedModel, /WorkbenchEditorPanelDiffProps/u)
+})
+
+test('workbench editor tabs keep hover background only on close buttons', () => {
+  const styles = readRendererFile('styles/features/workbench/WorkbenchPage.module.css')
+
+  assert.doesNotMatch(styles, /\.editorTab:hover:not\(\[data-active='true'\]\)\s*\{/u)
+  assert.doesNotMatch(styles, /\.editorTabListItem:hover:not\(\[data-active='true'\]\)\s*\{/u)
+  assert.match(
+    readCssRule(styles, ".editorTab[data-active='true']"),
+    /background:\s*transparent/u
+  )
+  assert.match(
+    readCssRule(styles, ".editorTabListItem[data-active='true']"),
+    /background:\s*transparent/u
+  )
+  assert.doesNotMatch(readCssRule(styles, ".editorTab[data-active='true']"), /var\(--card\)/u)
+  assert.doesNotMatch(
+    readCssRule(styles, ".editorTabListItem[data-active='true']"),
+    /var\(--workbench-selection-bg\)/u
+  )
+  assert.match(styles, /\.editorTabClose:hover\s*\{[^}]*background:\s*var\(--workbench-hover\)/su)
+  assert.match(styles, /\.editorTabListClose:hover\s*\{[^}]*background:\s*var\(--workbench-hover\)/su)
+  assert.match(
+    styles,
+    /\.workbenchShell \.editorTabMain:hover,\s*\.workbenchShell \.editorTabListMain:hover\s*\{[^}]*background:\s*transparent/su
+  )
+  assert.match(
+    styles,
+    /\.workbenchShell \.editorTabClose:hover,\s*\.workbenchShell \.editorTabListClose:hover/su
+  )
 })
 
 test('chat workspace stage routes conversation file actions into the embedded workbench', () => {
@@ -374,8 +446,9 @@ test('chat workspace stage routes conversation file actions into the embedded wo
   assert.match(chrome, /isFunction\(children\) \? children\(chatRailFileActions\) : children/u)
   assert.match(chrome, /const \[pendingFileChangeEntry,\s*setPendingFileChangeEntry\] =\s*useState/u)
   assert.match(chrome, /const \[pendingReviewFileChangeEntries,\s*setPendingReviewFileChangeEntries\] =\s*useState/u)
-  assert.match(chrome, /const chatRailFileActions = useMemo/u)
-  assert.match(chrome, /onSelectedWorkerThreadIdChange\?\.\(null\)[\s\S]*setIsWorkspaceStageOpen\(true\)[\s\S]*setPendingFileChangeEntry\(entry\)/u)
+  assert.match(chrome, /const chatRailFileActions: ChatWorkspaceStageFileActions = \{/u)
+  assert.doesNotMatch(chrome, /handleChatRailFileChangeOpen[\s\S]*onSelectedRecalledMemoryChange\?\.\(null\)/u)
+  assert.match(chrome, /deactivateWorkspaceStageAuxiliaryTab\(\)[\s\S]*setIsWorkspaceStageOpen\(true\)[\s\S]*setPendingFileChangeEntry\(entry\)/u)
   assert.match(chrome, /requestedFileChangeEntry=\{pendingFileChangeEntry\}/u)
   assert.match(chrome, /requestedReviewFileChangeEntries=\{pendingReviewFileChangeEntries\}/u)
   assert.match(stage, /onFileActionsChange/u)
@@ -433,8 +506,9 @@ test('workspace file links activate project or system workspace stages before fa
   assert.match(chatPage, /requestedSystemWorkspacePath/u)
   assert.match(chatPage, /openWorkspacePathInStage/u)
   assert.match(chatPage, /findWorkspaceRootForPath\(path, workspace\.projectRoots\)/u)
-  assert.match(chatPage, /setSelectedWorkerThreadId\(null\)[\s\S]*setRequestedSystemWorkspacePath\(path\)/u)
-  assert.match(chatPage, /setSelectedWorkerThreadId\(null\)[\s\S]*setRequestedWorkspacePath\(path\)/u)
+  assert.doesNotMatch(chatPage, /openWorkspacePathInStage[\s\S]*setSelectedRecalledMemory\(null\)/u)
+  assert.match(chatPage, /setRequestedSystemWorkspacePath\(path\)/u)
+  assert.match(chatPage, /setRequestedWorkspacePath\(path\)/u)
   assert.match(chatPage, /await workspace\.setActiveProjectRootPath\(projectRoot\.path\)/u)
   assert.match(chatPage, /if \(workspace\.isSystemWorkspaceActive\)/u)
   assert.match(chatPage, /setRequestedSystemWorkspacePath\(path\)/u)
@@ -453,8 +527,13 @@ test('workspace file links activate project or system workspace stages before fa
   assert.match(chatPage, /onRequestedWorkspacePathConsumed=\{clearRequestedWorkspacePath\}/u)
   assert.match(chrome, /requestedWorkspacePath\?: LooseOptional<string>/u)
   assert.match(chrome, /onRequestedWorkspacePathConsumed\?: \(\) => void/u)
-  assert.match(chrome, /requestedWorkspacePath \?\? resolveChatWorkspaceStageActivePath\(messages\)/u)
+  assert.match(chrome, /const activeWorkspacePath = requestedWorkspacePath/u)
+  assert.doesNotMatch(chrome, /requestedWorkspacePath \?\? resolveChatWorkspaceStageActivePath\(messages\)/u)
   assert.match(systemStage, /EditorPanel/u)
+  assert.match(systemStage, /onStageHasEditorTabsChange\?: \(hasTabs: boolean\) => void/u)
+  assert.match(systemStage, /const hasEditorTabs =/u)
+  assert.match(systemStage, /!!activeTab \|\| !auxiliaryTabs\.isEmpty \|\| !!loadingPath/u)
+  assert.match(systemStage, /onStageHasEditorTabsChange\?\.\(hasEditorTabs\)/u)
   assert.match(systemStage, /lightTab:/u)
   assert.match(systemStage, /workbenchStyles\.ideMainPane/u)
   assert.match(systemStage, /workbenchStyles\.embeddedKernelRoot/u)
@@ -470,4 +549,26 @@ test('workspace file links activate project or system workspace stages before fa
   assert.match(readCssRule(chromeStyles, '.systemFilePreview'), /flex-1/u)
   assert.match(viewModel, /const workspacePathHandled = await onOpenWorkspacePath\(resolvedPath\)/u)
   assert.match(viewModel, /if \(workspacePathHandled !== false\) return/u)
+})
+
+test('workspace session restore and historical chat stage opens avoid global missing-path toasts', () => {
+  const controller = readRendererFile('features/workbench/hooks/useWorkbenchController.ts')
+  const treeController = readRendererFile('features/workbench/hooks/useWorkbenchTreeController.ts')
+  const editorController = readRendererFile('features/workbench/hooks/useWorkbenchEditorController.ts')
+  const persistence = readRendererFile(
+    'features/workbench/hooks/useWorkbenchProjectSessionPersistence.ts'
+  )
+  const chatStage = readRendererFile('features/chat/surfaces/ChatWorkspaceWorkbenchStage.tsx')
+
+  assert.match(controller, /restoreProjectSession\?: boolean/u)
+  assert.match(controller, /persistProjectSession\?: boolean/u)
+  assert.match(controller, /if \(!shouldPersistProjectSession\) return/u)
+  assert.match(controller, /shouldRestoreProjectSession[\s\S]*readWorkbenchProjectSession/u)
+  assert.match(controller, /restoreExpandedPaths\(session\.expandedPaths, \{ quiet: true \}\)/u)
+  assert.match(controller, /options: \{ quiet: true \}/u)
+  assert.match(persistence, /enabled\?: boolean/u)
+  assert.match(persistence, /if \(!enabled \|\| !projectId\) return undefined/u)
+  assert.match(treeController, /if \(!options\.quiet\) \{\s*messageLatest\.current\.error/u)
+  assert.match(editorController, /if \(!options\.quiet\) \{\s*messageLatest\.current\.error/u)
+  assert.match(chatStage, /quiet: requestedPath !== path/u)
 })

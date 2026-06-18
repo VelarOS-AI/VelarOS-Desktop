@@ -24,6 +24,7 @@ import { rendererIpc } from '@/ipc'
 
 const EXTERNAL_FILE_READ_MAX_CHARS = 300_000
 const WORKBENCH_EDITOR_FILES_CHANGED_DEBOUNCE_MS = 800
+const log = Log.tag('workbench-editor-controller')
 
 interface UseWorkbenchEditorControllerOptions {
   activeProject: Nullable<WorkbenchProject>
@@ -31,6 +32,10 @@ interface UseWorkbenchEditorControllerOptions {
   onFileMetadataSaved: (file: WorkbenchReadFileResult) => void
   onFileSaved: () => void
   onExternalFilesChanged: () => void
+}
+
+interface WorkbenchFileOpenOptions {
+  quiet?: boolean
 }
 
 export function useWorkbenchEditorController({
@@ -249,7 +254,10 @@ export function useWorkbenchEditorController({
     rememberOpenFile(selectedFile, selectedFile.content)
   })
 
-  const selectFile = useMemoizedFn(async (path: string): Promise<void> => {
+  const selectFile = useMemoizedFn(async (
+    path: string,
+    options: WorkbenchFileOpenOptions = {}
+  ): Promise<void> => {
     if (!activeProject) return
 
     if (path === selectedFilePath) return
@@ -288,10 +296,12 @@ export function useWorkbenchEditorController({
 
       setSelectedFile(null)
       setEditorContent('')
-      messageLatest.current.error({
-        title: tLatest.current('workbench.readFileFailed'),
-        description: appError.message,
-      })
+      if (!options.quiet) {
+        messageLatest.current.error({
+          title: tLatest.current('workbench.readFileFailed'),
+          description: appError.message,
+        })
+      }
     } finally {
       completeIfActive(generation, () => setIsLoadingFile(false))
     }
@@ -313,7 +323,8 @@ export function useWorkbenchEditorController({
 
       rememberOpenFile(result, result.content)
       return true
-    } catch {
+    } catch (error) {
+      log.debug('恢复 workbench 打开文件失败', { path, error })
       return false
     }
   })
@@ -321,9 +332,11 @@ export function useWorkbenchEditorController({
   const restoreEditorSession = useMemoizedFn(
     async ({
       openTabPaths,
+      options = {},
       selectedFilePath: nextSelectedFilePath,
     }: {
       openTabPaths: readonly string[]
+      options?: WorkbenchFileOpenOptions
       selectedFilePath: Nullable<string>
     }): Promise<void> => {
       if (!activeProject) return
@@ -341,13 +354,13 @@ export function useWorkbenchEditorController({
       }
 
       if (nextSelectedFilePath) {
-        await selectFile(nextSelectedFilePath)
+        await selectFile(nextSelectedFilePath, options)
         return
       }
 
       const firstPath = pathsToRestore[0]
       if (firstPath) {
-        await selectFile(firstPath)
+        await selectFile(firstPath, options)
       }
     }
   )

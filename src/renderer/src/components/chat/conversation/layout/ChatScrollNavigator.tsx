@@ -8,11 +8,13 @@ import {
 
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 
+import type { ChatTranscriptNavigationHandle } from '@components/chat/conversation/layout/ChatTranscript'
 import { useEventListener } from '@hooks/generic'
 import { useRafSchedule } from '@hooks/ui/useRafSchedule'
 import {
   findNextSectionTop,
   findPreviousSectionTop,
+  resolveSectionNavigationTargetTop,
   type SectionMetric,
 } from '@utils/dom/scrollBehavior.utils'
 import { useI18n } from '@/i18n'
@@ -21,10 +23,10 @@ import styles from '@/styles/components/chat/conversation/layout/ChatScrollNavig
 
 const SCROLL_EDGE_THRESHOLD = 8
 const SECTION_SNAP_THRESHOLD = 12
-const SECTION_LANDING_RAISE = 24
 
 interface ChatScrollNavigatorProps {
   scrollRef: RefObject<Nullable<HTMLDivElement>>
+  transcriptNavigationRef?: RefObject<Nullable<ChatTranscriptNavigationHandle>>
 }
 
 interface ScrollNavigatorState {
@@ -43,11 +45,7 @@ const EMPTY_NAVIGATOR_STATE: ScrollNavigatorState = {
   hasNextSection: false,
 }
 
-function getAnchorTop(scrollTop: number): number {
-  return scrollTop + SECTION_LANDING_RAISE
-}
-
-function collectSectionMetrics(scrollEl: HTMLDivElement): SectionMetric[] {
+function collectDomSectionMetrics(scrollEl: HTMLDivElement): SectionMetric[] {
   const containerRect = scrollEl.getBoundingClientRect()
   const metrics: SectionMetric[] = []
   const nodes = scrollEl.querySelectorAll<HTMLElement>('[data-message-id][data-message-role="user"]')
@@ -63,7 +61,38 @@ function collectSectionMetrics(scrollEl: HTMLDivElement): SectionMetric[] {
   return metrics
 }
 
-function measureNavigatorState(scrollEl: HTMLDivElement): ScrollNavigatorState {
+function getSectionMetrics(
+  scrollEl: HTMLDivElement,
+  transcriptNavigationRef?: RefObject<Nullable<ChatTranscriptNavigationHandle>>
+): SectionMetric[] {
+  return transcriptNavigationRef?.current?.getSectionMetrics() ?? collectDomSectionMetrics(scrollEl)
+}
+
+function getSectionState(
+  scrollEl: HTMLDivElement,
+  transcriptNavigationRef?: RefObject<Nullable<ChatTranscriptNavigationHandle>>
+): Pick<ScrollNavigatorState, 'hasPreviousSection' | 'hasNextSection'> {
+  const virtualState = transcriptNavigationRef?.current?.getSectionState()
+  if (virtualState) return virtualState
+
+  const metrics = getSectionMetrics(scrollEl, transcriptNavigationRef)
+  const previousSectionTop = findPreviousSectionTop(
+    metrics,
+    scrollEl.scrollTop,
+    SECTION_SNAP_THRESHOLD
+  )
+  const nextSectionTop = findNextSectionTop(metrics, scrollEl.scrollTop, SECTION_SNAP_THRESHOLD)
+
+  return {
+    hasPreviousSection: isNumber(previousSectionTop),
+    hasNextSection: isNumber(nextSectionTop),
+  }
+}
+
+function measureNavigatorState(
+  scrollEl: HTMLDivElement,
+  transcriptNavigationRef?: RefObject<Nullable<ChatTranscriptNavigationHandle>>
+): ScrollNavigatorState {
   const canScroll = scrollEl.scrollHeight - scrollEl.clientHeight > SCROLL_EDGE_THRESHOLD
   const isAtTop = scrollEl.scrollTop <= SCROLL_EDGE_THRESHOLD
   const isAtBottom =
@@ -71,17 +100,13 @@ function measureNavigatorState(scrollEl: HTMLDivElement): ScrollNavigatorState {
 
   if (!canScroll) return EMPTY_NAVIGATOR_STATE
 
-  const metrics = collectSectionMetrics(scrollEl)
-  const anchorTop = getAnchorTop(scrollEl.scrollTop)
-  const previousSectionTop = findPreviousSectionTop(metrics, anchorTop, SECTION_SNAP_THRESHOLD)
-  const nextSectionTop = findNextSectionTop(metrics, anchorTop, SECTION_SNAP_THRESHOLD)
+  const sectionState = getSectionState(scrollEl, transcriptNavigationRef)
 
   return {
     visible: canScroll,
     isAtTop,
     isAtBottom,
-    hasPreviousSection: isNumber(previousSectionTop),
-    hasNextSection: isNumber(nextSectionTop),
+    ...sectionState,
   }
 }
 
@@ -95,7 +120,10 @@ function isSameNavigatorState(prev: ScrollNavigatorState, next: ScrollNavigatorS
   )
 }
 
-function ChatScrollNavigatorInner({ scrollRef }: ChatScrollNavigatorProps): Nullable<ReactElement> {
+function ChatScrollNavigatorInner({
+  scrollRef,
+  transcriptNavigationRef,
+}: ChatScrollNavigatorProps): Nullable<ReactElement> {
   const { t } = useI18n()
   const [navState, setNavState] = useState<ScrollNavigatorState>(EMPTY_NAVIGATOR_STATE)
 
@@ -108,9 +136,9 @@ function ChatScrollNavigatorInner({ scrollRef }: ChatScrollNavigatorProps): Null
       return
     }
 
-    const nextState = measureNavigatorState(scrollEl)
+    const nextState = measureNavigatorState(scrollEl, transcriptNavigationRef)
     setNavState((prev) => (isSameNavigatorState(prev, nextState) ? prev : nextState))
-  }, [scrollRef])
+  }, [scrollRef, transcriptNavigationRef])
 
   const scheduleRefresh = useRafSchedule(refreshState)
 
@@ -136,13 +164,17 @@ function ChatScrollNavigatorInner({ scrollRef }: ChatScrollNavigatorProps): Null
   }, [refreshState, scrollRef, scheduleRefresh])
 
   const scrollToTop = useCallback((): void => {
+    if (transcriptNavigationRef?.current?.scrollToEdge('top')) return
+
     const scrollEl = scrollRef.current
     if (!scrollEl) return
 
     scrollEl.scrollTo({ top: 0, behavior: 'smooth' })
-  }, [scrollRef])
+  }, [scrollRef, transcriptNavigationRef])
 
   const scrollToBottom = useCallback((): void => {
+    if (transcriptNavigationRef?.current?.scrollToEdge('bottom')) return
+
     const scrollEl = scrollRef.current
     if (!scrollEl) return
 
@@ -150,43 +182,34 @@ function ChatScrollNavigatorInner({ scrollRef }: ChatScrollNavigatorProps): Null
       top: scrollEl.scrollHeight - scrollEl.clientHeight,
       behavior: 'smooth',
     })
-  }, [scrollRef])
+  }, [scrollRef, transcriptNavigationRef])
 
   const jumpSection = useCallback(
     (direction: 'previous' | 'next'): void => {
       const scrollEl = scrollRef.current
       if (!scrollEl) return
 
-      const metrics = collectSectionMetrics(scrollEl)
+      if (transcriptNavigationRef?.current?.scrollToSection(direction)) return
+
+      const metrics = getSectionMetrics(scrollEl, transcriptNavigationRef)
       if (metrics.isEmpty) return
 
-      if (direction === 'next' && scrollEl.scrollTop <= SCROLL_EDGE_THRESHOLD) {
-        const secondMetric = metrics.at(1) ?? metrics[0]
-        if (secondMetric) {
-          const maxScrollTop = Math.max(scrollEl.scrollHeight - scrollEl.clientHeight, 0)
-          scrollEl.scrollTo({
-            top: Math.min(Math.max(secondMetric.top - SECTION_LANDING_RAISE, 0), maxScrollTop),
-            behavior: 'smooth',
-          })
-        }
-        return
-      }
-
-      const anchorTop = getAnchorTop(scrollEl.scrollTop)
-      const targetTop =
-        direction === 'previous'
-          ? findPreviousSectionTop(metrics, anchorTop, SECTION_SNAP_THRESHOLD)
-          : findNextSectionTop(metrics, anchorTop, SECTION_SNAP_THRESHOLD)
-
+      const maxScrollTop = Math.max(scrollEl.scrollHeight - scrollEl.clientHeight, 0)
+      const targetTop = resolveSectionNavigationTargetTop({
+        direction,
+        currentScrollTop: scrollEl.scrollTop,
+        maxScrollTop,
+        metrics,
+        snapThreshold: SECTION_SNAP_THRESHOLD,
+      })
       if (!isNumber(targetTop)) return
 
-      const maxScrollTop = Math.max(scrollEl.scrollHeight - scrollEl.clientHeight, 0)
       scrollEl.scrollTo({
-        top: Math.min(Math.max(targetTop - SECTION_LANDING_RAISE, 0), maxScrollTop),
+        top: targetTop,
         behavior: 'smooth',
       })
     },
-    [scrollRef]
+    [scrollRef, transcriptNavigationRef]
   )
 
   if (!navState.visible) return null

@@ -2,6 +2,7 @@ import {
   lazy,
   type MouseEvent,
   type ReactElement,
+  type ReactNode,
   Suspense,
   useCallback,
   useEffect,
@@ -36,7 +37,10 @@ import type { CodeMirrorEditorHandle } from '@/features/workbench/components/edi
 import { EditorFileDiagnosticSummary } from '@/features/workbench/components/editor/EditorFileDiagnosticSummary'
 import { EditorFindBar } from '@/features/workbench/components/editor/EditorFindBar'
 import { EditorGoToLineBar } from '@/features/workbench/components/editor/EditorGoToLineBar'
-import { EditorTabBar } from '@/features/workbench/components/editor/EditorTabBar'
+import {
+  EditorTabBar,
+  type WorkbenchEditorAuxiliaryTabItem,
+} from '@/features/workbench/components/editor/EditorTabBar'
 import { WorkbenchChatChangePreviewPanel } from '@/features/workbench/components/editor/WorkbenchChatChangePreviewPanel'
 import { WorkbenchLightFilePanel } from '@/features/workbench/components/editor/WorkbenchLightFilePanel'
 import { GitDiffEditorPanel } from '@/features/workbench/components/git/GitDiffEditorPanel'
@@ -83,6 +87,10 @@ export interface WorkbenchEditorPanelTabsProps {
   onCloseUnmodifiedOpenFiles: () => void
 }
 
+export interface WorkbenchEditorPanelAuxiliaryTab extends WorkbenchEditorAuxiliaryTabItem {
+  content: ReactNode
+}
+
 export interface WorkbenchEditorPanelDiffProps {
   diffSessionId: string
   activeDiffItem?: LooseOptional<WorkbenchGitChangeItem>
@@ -94,6 +102,7 @@ export interface WorkbenchEditorPanelDiffProps {
     onOpenFile: (path: string) => void
     onSelectItem: (item: WorkbenchGitChangeItem) => void
   }>
+  auxiliaryTabs?: WorkbenchEditorPanelAuxiliaryTab[]
   lightTab?: LooseOptional<{
     item: WorkbenchLightEditorTab
     onClose: () => void
@@ -166,6 +175,7 @@ export function EditorPanel({
     diffSessionId,
     activeDiffItem = null,
     chatChangePreview = null,
+    auxiliaryTabs = [],
     lightTab = null,
     onCloseDiffTab,
   },
@@ -353,6 +363,11 @@ export function EditorPanel({
     () => toNullable(openTabs.find((tab) => tab.path === selectedFilePath)?.externalChange),
     [openTabs, selectedFilePath]
   )
+  const activeAuxiliaryTab = useMemo(
+    () => toNullable(auxiliaryTabs.find((tab) => tab.active)),
+    [auxiliaryTabs]
+  )
+  const hasEditorOverlayTab = !!(activeDiffItem || lightTab || activeAuxiliaryTab)
   const selectedExternalConflictKey = useMemo(() => {
     if (!selectedExternalChange) return null
 
@@ -508,14 +523,15 @@ export function EditorPanel({
         <EditorTabBar
           openTabs={openTabs}
           selectedFilePath={selectedFilePath}
-          selectedFile={activeDiffItem || lightTab ? null : selectedFile}
-          hasUnsavedChanges={activeDiffItem || lightTab ? false : hasUnsavedChanges}
-          canEditSelectedFile={activeDiffItem || lightTab ? false : canEditSelectedFile}
+          selectedFile={hasEditorOverlayTab ? null : selectedFile}
+          hasUnsavedChanges={hasEditorOverlayTab ? false : hasUnsavedChanges}
+          canEditSelectedFile={hasEditorOverlayTab ? false : canEditSelectedFile}
           isSavingFile={isSavingFile}
           dirtyTabCount={dirtyTabCount}
           gitDecorations={gitDecorations}
           diffTabItem={activeDiffItem}
           lightTabItem={lightTab?.item || null}
+          auxiliaryTabItems={auxiliaryTabs}
           tabContextMenu={tabContextMenu}
           onOpenTabContextMenu={openTabContextMenu}
           onRunTabContextAction={runTabContextAction}
@@ -588,7 +604,9 @@ export function EditorPanel({
           </DialogContent>
         </Dialog>
         <div className={styles.editorViewport}>
-          {activeDiffItem ? (
+          {activeAuxiliaryTab ? (
+            <>{activeAuxiliaryTab.content}</>
+          ) : activeDiffItem ? (
             chatChangePreview?.items.some((item) =>
               isSameWorkbenchGitChangeItem(item, activeDiffItem)
             ) ? (

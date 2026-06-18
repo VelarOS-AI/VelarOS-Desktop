@@ -22,23 +22,23 @@ import {
 import { type Components as StreamdownComponents, Streamdown } from 'streamdown'
 
 import type { TextBlock, ThinkingBlock as ThinkingContentBlock } from '@velaros/core/types'
+import type { TimerLease } from '@velaros/core/utils/TimerScope'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Link } from '@velaros/ui/primitives/display/Link'
 import { BubbleTooltip } from '@velaros/ui/primitives/overlays/Tooltip'
 
+import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import type { ChatMessageRunMarker } from '@hooks/chat'
 import {
   type MarkdownTailUiSlot,
   useMessageMarkdownComponents,
 } from '@hooks/chat/messages/useMessageMarkdownComponents'
+import { useTimerScope } from '@hooks/generic'
 import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
-import {
-  STREAMING_THINKING_REVEAL_INTERVAL_MS,
-  takeNextStreamingThinkingRevealText,
-} from '@utils/chat/streamingThinkingReveal.utils'
 import {
   getThinkingBlockDisplayText,
   getThinkingTranslationButtonKind,
+  shouldAutoTranslateThinkingBlock,
 } from '@utils/chat/thinkingTranslation.utils'
 import {
   countCodeBlockLines,
@@ -58,6 +58,10 @@ import {
   STREAMDOWN_MARKDOWN_PLUGINS,
 } from '@utils/markdown/streamdownMarkdown.config'
 import { prepareStreamdownMarkdownText } from '@utils/markdown/streamdownMarkdownSource.utils'
+import {
+  STREAMING_REVEAL_INTERVAL_MS,
+  takeNextStreamingRevealText,
+} from '@utils/streaming/streamingRevealText.utils'
 import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
@@ -82,7 +86,7 @@ function renderStreamingThinkingText(text: string): ReactElement[] {
   ))
 }
 
-function useStreamingThinkingDisplayText({
+function useStreamingRevealDisplayText({
   targetText,
   isStreaming,
   revealKey,
@@ -95,12 +99,15 @@ function useStreamingThinkingDisplayText({
   const targetTextRef = useRef(targetText)
   const visibleTextRef = useRef(visibleText)
   const revealKeyRef = useRef(revealKey)
-  const revealTimerRef = useRef<Nullable<number>>(null)
+  const hasRevealedStreamingTextRef = useRef(isStreaming)
+  const isStreamingRef = useRef(isStreaming)
+  const revealTimerRef = useRef<LooseOptional<TimerLease>>(null)
+  const timers = useTimerScope('useStreamingRevealDisplayText')
 
   const clearRevealTimer = useCallback(() => {
     if (!revealTimerRef.current) return
 
-    window.clearTimeout(revealTimerRef.current)
+    revealTimerRef.current.cancel()
     revealTimerRef.current = null
   }, [])
 
@@ -108,51 +115,67 @@ function useStreamingThinkingDisplayText({
     revealTimerRef.current = null
 
     setVisibleText((currentText) => {
-      const nextText = takeNextStreamingThinkingRevealText(currentText, targetTextRef.current)
+      const nextText = takeNextStreamingRevealText(currentText, targetTextRef.current)
       visibleTextRef.current = nextText
+      if (nextText === targetTextRef.current && !isStreamingRef.current) {
+        hasRevealedStreamingTextRef.current = false
+      }
       return nextText
     })
   }, [])
 
   useLayoutEffect(() => {
     targetTextRef.current = targetText
+    isStreamingRef.current = isStreaming
 
     if (revealKeyRef.current !== revealKey) {
       revealKeyRef.current = revealKey
+      hasRevealedStreamingTextRef.current = isStreaming
       clearRevealTimer()
       const nextText = isStreaming ? '' : targetText
       visibleTextRef.current = nextText
       setVisibleText(nextText)
     }
 
-    if (!isStreaming) {
+    if (isStreaming) {
+      hasRevealedStreamingTextRef.current = true
+    }
+
+    const shouldReveal =
+      isStreaming || (hasRevealedStreamingTextRef.current && visibleTextRef.current !== targetText)
+
+    if (!shouldReveal) {
       clearRevealTimer()
       visibleTextRef.current = targetText
       setVisibleText(targetText)
       return
     }
 
-    const alignedText = takeNextStreamingThinkingRevealText(visibleTextRef.current, targetText)
+    const alignedText = takeNextStreamingRevealText(visibleTextRef.current, targetText)
     if (alignedText === visibleTextRef.current && revealTimerRef.current) return
 
     if (visibleTextRef.current !== targetText && !revealTimerRef.current) {
-      revealTimerRef.current = window.setTimeout(
+      revealTimerRef.current = timers.after(
+        STREAMING_REVEAL_INTERVAL_MS,
         revealNextCharacter,
-        STREAMING_THINKING_REVEAL_INTERVAL_MS
+        { label: 'chat.markdown.streamingReveal.next' }
       )
     }
-  }, [clearRevealTimer, isStreaming, revealKey, revealNextCharacter, targetText])
+  }, [clearRevealTimer, isStreaming, revealKey, revealNextCharacter, targetText, timers])
 
   useEffect(() => clearRevealTimer, [clearRevealTimer])
 
   useEffect(() => {
-    if (!isStreaming || visibleText === targetText || revealTimerRef.current) return
+    const shouldReveal =
+      isStreaming || (hasRevealedStreamingTextRef.current && visibleText !== targetText)
+    if (!shouldReveal || visibleText === targetText || revealTimerRef.current) return
 
-    revealTimerRef.current = window.setTimeout(
+    revealTimerRef.current = timers.after(
+      STREAMING_REVEAL_INTERVAL_MS,
       revealNextCharacter,
-      STREAMING_THINKING_REVEAL_INTERVAL_MS
+      { label: 'chat.markdown.streamingReveal.catchup' }
     )
-  }, [isStreaming, revealNextCharacter, targetText, visibleText])
+  }, [isStreaming, revealNextCharacter, targetText, timers, visibleText])
 
   return visibleText
 }
@@ -177,18 +200,22 @@ function ThinkingBlockInner({
   }) => Promise<void>
 }): Nullable<ReactElement> {
   const { t, locale } = useI18n()
+  const { autoTranslateThinking } = useSystemConfig().modelProvider
   const [expanded, setExpanded] = useState(isStreaming && !autoCollapse)
   const [isTranslating, setIsTranslating] = useState(false)
   const [translateError, setTranslateError] = useState<Nullable<string>>(null)
+  const autoTranslateRequestKeyRef = useRef<Nullable<string>>(null)
   const { mounted: isMounted, visible: isVisible } = useDisclosurePresence(expanded)
   const displayText = getThinkingBlockDisplayText(block, locale)
   const revealKey = `${messageId}:${blockIndex ?? 'thinking'}:${block.streamId ?? 'stream'}`
-  const visibleDisplayText = useStreamingThinkingDisplayText({
+  const visibleDisplayText = useStreamingRevealDisplayText({
     targetText: displayText,
     isStreaming,
     revealKey,
   })
   const buttonKind = getThinkingTranslationButtonKind(block, locale)
+  const canTranslate =
+    !isStreaming && !!onTranslateThinkingBlock && isPresent(blockIndex) && buttonKind !== 'hidden'
 
   useEffect(() => {
     if (autoCollapse || !isStreaming) {
@@ -206,19 +233,7 @@ function ThinkingBlockInner({
     }
   }, [buttonKind, locale])
 
-  if (displayText.isBlank) return null
-
-  const label = t('chat.thinkingProcess')
-  const canTranslate =
-    !isStreaming && !!onTranslateThinkingBlock && isPresent(blockIndex) && buttonKind !== 'hidden'
-  const translateButtonLabel =
-    buttonKind === 'show-original'
-      ? t('chat.thinkingShowOriginal')
-      : buttonKind === 'show-translation'
-        ? t('chat.thinkingShowTranslation')
-        : t('chat.thinkingTranslate')
-
-  const handleTranslate = async (): Promise<void> => {
+  const handleTranslate = useCallback(async (): Promise<void> => {
     if (!canTranslate || isTranslating || !isPresent(blockIndex)) return
 
     setTranslateError(null)
@@ -233,7 +248,42 @@ function ThinkingBlockInner({
       setTranslateError(t('chat.thinkingTranslateFailed'))
       setIsTranslating(false)
     }
-  }
+  }, [block.text, blockIndex, canTranslate, isTranslating, messageId, onTranslateThinkingBlock, t])
+
+  useEffect(() => {
+    if (
+      !canTranslate ||
+      isTranslating ||
+      !isPresent(blockIndex) ||
+      !shouldAutoTranslateThinkingBlock(block, locale, autoTranslateThinking)
+    ) return
+
+    const requestKey = `${messageId}:${blockIndex}:${locale}:${block.text}`
+    if (autoTranslateRequestKeyRef.current === requestKey) return
+
+    autoTranslateRequestKeyRef.current = requestKey
+    void handleTranslate()
+  }, [
+    autoTranslateThinking,
+    block,
+    block.text,
+    blockIndex,
+    canTranslate,
+    handleTranslate,
+    isTranslating,
+    locale,
+    messageId,
+  ])
+
+  if (displayText.isBlank) return null
+
+  const label = t('chat.thinkingProcess')
+  const translateButtonLabel =
+    buttonKind === 'show-original'
+      ? t('chat.thinkingShowOriginal')
+      : buttonKind === 'show-translation'
+        ? t('chat.thinkingShowTranslation')
+        : t('chat.thinkingTranslate')
 
   return (
     <div className={cx('toolActivityDisclosure', 'thinkingBlock')}>
@@ -788,24 +838,47 @@ MessageMarkdownBlock.displayName = 'MessageMarkdownBlock'
 function StreamingTextBlockInner({
   block,
   animateText,
+  tailMarker,
   onOpenBrowserLink,
   onOpenWorkspacePath,
 }: {
   block: TextBlock
   animateText: boolean
+  tailMarker?: LooseOptional<ChatMessageRunMarker>
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenWorkspacePath?: (path: string) => unknown
 }): Nullable<ReactElement> {
   const { t } = useI18n()
-  const streamdownText = useMemo(() => prepareStreamdownMarkdownText(block.text), [block.text])
+  const tailUiSlotRef = useRef<MarkdownTailUiSlot>(null)
+  if (tailMarker && !tailUiSlotRef.current) {
+    tailUiSlotRef.current = { consumed: false }
+  }
+  if (!tailMarker) {
+    tailUiSlotRef.current = null
+  }
+  if (tailUiSlotRef.current) {
+    tailUiSlotRef.current.consumed = false
+  }
+
+  const tailMarkerNode = useMemo(
+    () => (tailMarker ? <MessageStatusMarker marker={tailMarker} /> : null),
+    [tailMarker]
+  )
+  const targetStreamdownText = useMemo(() => prepareStreamdownMarkdownText(block.text), [block.text])
+  const visibleStreamdownText = useStreamingRevealDisplayText({
+    targetText: targetStreamdownText,
+    isStreaming: animateText,
+    revealKey: block.tone ?? 'default',
+  })
+  const streamdownText = visibleStreamdownText
   const components = useMessageMarkdownComponents(
     streamdownText,
-    null,
+    tailMarkerNode,
     onOpenBrowserLink,
     onOpenWorkspacePath,
     t('browser.openExternal'),
-    undefined,
+    optionalWhen(tailMarker, tailUiSlotRef),
     { isStreaming: animateText }
   )
 

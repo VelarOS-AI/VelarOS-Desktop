@@ -24,6 +24,14 @@ const MessageMarkdownBlocksPath = resolve(
   TestDir,
   '../../../renderer/src/components/chat/conversation/markdown/MessageMarkdownBlocks.tsx'
 )
+const MessageContentBlockPath = resolve(
+  TestDir,
+  '../../../renderer/src/components/chat/conversation/markdown/MessageContentBlock.tsx'
+)
+const AssistantMessageSegmentsPath = resolve(
+  TestDir,
+  '../../../renderer/src/components/chat/conversation/bubbles/AssistantMessageSegments.tsx'
+)
 const ProductStylesPath = resolve(
   TestDir,
   '../../../../packages/ui/src/styles/components/product.css'
@@ -39,6 +47,14 @@ function readMessageBubbleActionsSource(): string {
 
 function readMessageMarkdownBlocksSource(): string {
   return readFileSync(MessageMarkdownBlocksPath, 'utf8')
+}
+
+function readMessageContentBlockSource(): string {
+  return readFileSync(MessageContentBlockPath, 'utf8')
+}
+
+function readAssistantMessageSegmentsSource(): string {
+  return readFileSync(AssistantMessageSegmentsPath, 'utf8')
 }
 
 function readProductStyles(): string {
@@ -114,6 +130,8 @@ test('copy button sizing defers to icon-sm instead of hard-coded dimensions', ()
 
 test('streaming markdown and thinking text use character streaming without block fade', () => {
   const source = readMessageMarkdownBlocksSource()
+  const contentBlockSource = readMessageContentBlockSource()
+  const segmentsSource = readAssistantMessageSegmentsSource()
   const styles = readMessageBubbleStyles()
 
   assert.doesNotMatch(source, /MESSAGE_STREAMDOWN_ANIMATION/u)
@@ -121,9 +139,19 @@ test('streaming markdown and thinking text use character streaming without block
   assert.match(source, /isAnimating=\{false\}/u)
   assert.match(source, /animated=\{false\}/u)
   assert.doesNotMatch(source, /\bcaret=/u)
-  assert.match(source, /useStreamingThinkingDisplayText/u)
-  assert.match(source, /takeNextStreamingThinkingRevealText/u)
+  assert.match(source, /useStreamingRevealDisplayText/u)
+  assert.match(source, /takeNextStreamingRevealText/u)
   assert.match(source, /renderStreamingThinkingText\(visibleDisplayText\)/u)
+  assert.match(source, /targetStreamdownText\s*=\s*useMemo/)
+  assert.match(source, /visibleStreamdownText\s*=\s*useStreamingRevealDisplayText/)
+  assert.match(source, /MessageStreamdown[\s\S]*text=\{streamdownText\}/u)
+  assert.match(segmentsSource, /recentlyStreamingMessageIdRef/u)
+  assert.match(
+    segmentsSource,
+    /shouldRevealStreamingText && segment\.key === streamingTextSegmentKey/u
+  )
+  assert.match(contentBlockSource, /if\s*\(isStreaming\s*\|\|\s*animateStreamingText\)\s*return/u)
+  assert.match(contentBlockSource, /animateText=\{isStreaming && animateStreamingText\}/u)
   assert.doesNotMatch(styles, /\.streamingMarkdownChunk\s*\{[\s\S]*streaming-text-block-fade-in/u)
   assert.doesNotMatch(styles, /\.thinkingPlainTextStreaming\s*\{/u)
   assert.match(styles, /\.thinkingPlainTextStreamingChar\s*\{[\s\S]*thinking-text-char-in/u)

@@ -1,4 +1,4 @@
-import React, { memo, type ReactElement, type ReactNode, useMemo } from 'react'
+import React, { memo, type ReactElement, type ReactNode, useEffect, useMemo, useRef } from 'react'
 
 import type {
   ChatMessage,
@@ -14,7 +14,6 @@ import {
   getProcessedActivitySummaryBoundaryIndex,
   type GoalCompletionActivitySummary,
   type MessageRenderSegment,
-  messageSegmentHasSupersededPlanUpdate,
   shouldUseProcessedActivitySummaryBoundary,
 } from '@components/chat/conversation/models/messageBubbleRenderModel'
 import {
@@ -107,21 +106,10 @@ function shouldAutoCollapseThinkingSegmentFromSuffixState(
   )
 }
 
-function shouldCollapseActivityGroupSegmentFromSuffixState(
-  segment: MessageRenderSegment,
-  suffixState: MessageSegmentSuffixState,
-  isStreaming: boolean,
-  latestPlanUpdateToolCallId?: LooseOptional<string>
-): boolean {
-  if (segment.kind !== 'activity-group') return false
+function shouldCollapseActivityGroupSegment(segment: MessageRenderSegment): boolean {
+  if (segment.kind !== 'activity-group' || segment.blocks.isEmpty) return false
 
-  return (
-    segment.blocks.length > 1 ||
-    !isStreaming ||
-    suffixState.hasStartedTextAfter ||
-    suffixState.hasStartedThinkingAfter ||
-    messageSegmentHasSupersededPlanUpdate(segment, latestPlanUpdateToolCallId)
-  )
+  return !segment.blocks.some((block) => block.isRunning)
 }
 
 function shouldRenderOutsideProcessedActivityDisclosure(segment: MessageRenderSegment): boolean {
@@ -173,7 +161,6 @@ function AssistantMessageSegmentsInner({
   sessionId,
   runMarker = null,
   planUpdateIndexByToolCallId,
-  latestPlanUpdateToolCallId,
   getBlockIndex,
   formatPathForDisplay,
   onOpenBrowserLink,
@@ -195,7 +182,6 @@ function AssistantMessageSegmentsInner({
   runMarker?: LooseOptional<ChatMessageRunMarker>
   questionMessage?: LooseOptional<ChatMessage>
   planUpdateIndexByToolCallId?: ReadonlyMap<string, number>
-  latestPlanUpdateToolCallId?: LooseOptional<string>
   getBlockIndex?: (block: ContentBlock) => number | undefined
   formatPathForDisplay?: (path: string) => string
   onOpenBrowserLink?: (url: string) => void | Promise<void>
@@ -212,6 +198,21 @@ function AssistantMessageSegmentsInner({
   renderAfterToolCall?: (block: ToolCallBlockType) => Nullable<ReactNode>
 }): ReactElement {
   const { locale } = useI18n()
+  const recentlyStreamingMessageIdRef = useRef<Nullable<string>>(null)
+  const shouldRevealStreamingText =
+    isStreaming || recentlyStreamingMessageIdRef.current === messageId
+
+  useEffect(() => {
+    if (isStreaming) {
+      recentlyStreamingMessageIdRef.current = messageId
+      return
+    }
+
+    if (recentlyStreamingMessageIdRef.current === messageId) {
+      recentlyStreamingMessageIdRef.current = null
+    }
+  }, [isStreaming, messageId])
+
   const responseDurationMs = useMemo(
     () =>
       getAssistantResponseDurationMs({
@@ -298,7 +299,9 @@ function AssistantMessageSegmentsInner({
           block={segment.block}
           isStreaming={isStreaming}
           autoCollapseThinking={options.autoCollapseThinking}
-          animateStreamingText={segment.key === streamingTextSegmentKey}
+          animateStreamingText={
+            shouldRevealStreamingText && segment.key === streamingTextSegmentKey
+          }
           sessionId={sessionId}
           messageId={messageId}
           runMarker={
@@ -353,25 +356,11 @@ function AssistantMessageSegmentsInner({
         ),
       })
 
-    const shouldCollapseActivityGroup = shouldCollapseActivityGroupSegmentFromSuffixState(
-      segment,
-      suffixState,
-      isStreaming,
-      latestPlanUpdateToolCallId
-    )
-    const hasFollowingActivityContent =
-      suffixState.hasStartedTextAfter ||
-      suffixState.hasStartedThinkingAfter ||
-      suffixState.hasStartedToolActivityAfter
     const renderActivityGroupChildren = (): ReactNode[] =>
       segment.segments.map((childSegment) => renderToolRenderSegment(childSegment))
 
-    return shouldCollapseActivityGroup ? (
-      <ToolActivityDisclosure
-        key={segment.key}
-        blocks={segment.blocks}
-        hasFollowingContent={hasFollowingActivityContent}
-      >
+    return shouldCollapseActivityGroupSegment(segment) ? (
+      <ToolActivityDisclosure key={segment.key} blocks={segment.blocks}>
         {() => renderActivityGroupChildren()}
       </ToolActivityDisclosure>
     ) : (
@@ -403,7 +392,7 @@ function AssistantMessageSegmentsInner({
       const blocks = [...inlineActivityBlocks]
       const afterToolCallElements = [...inlineActivityAfterToolCallElements]
       const key = inlineActivityKey
-      const includeTrailingElement = Boolean(
+      const includeTrailingElement = !!(
         options.includeTrailing &&
         activityTrailingElement &&
         !trailingActivityElementRendered
@@ -484,7 +473,7 @@ function AssistantMessageSegmentsInner({
         const renderers = [...processedActivityRenderers]
         const blocks = [...processedActivityBlocks]
         const afterToolCallElements = [...processedActivityAfterToolCallElements]
-        const includeTrailingElement = Boolean(
+        const includeTrailingElement = !!(
           activityTrailingElement && !trailingActivityElementRendered
         )
         if (includeTrailingElement) {

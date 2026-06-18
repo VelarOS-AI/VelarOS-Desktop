@@ -39,6 +39,7 @@ interface UseSystemConfigActionsOptions {
 
 export interface UseSystemConfigActionsReturn {
   setDefaultRunStrategy: (strategy: ThinkingDepth) => Promise<Result<void>>
+  setAutoTranslateThinking: (enabled: boolean) => Promise<Result<void>>
   setAutoVerificationMode: (mode: AutoVerificationMode) => Promise<Result<void>>
   setDefaultEditor: (editor: SystemDefaultEditorId) => Promise<Result<void>>
   setProjectDiscoveryConfig: (patch: Partial<SystemProjectDiscoveryConfig>) => Promise<Result<void>>
@@ -76,6 +77,15 @@ export function useSystemConfigActions({
       persistConfig((current) => ({
         ...current,
         thinkingDepth: defaultRunStrategy,
+      })),
+    [persistConfig]
+  )
+
+  const setAutoTranslateThinking = useCallback(
+    async (autoTranslateThinking: boolean): Promise<Result<void>> =>
+      persistConfig((current) => ({
+        ...current,
+        autoTranslateThinking,
       })),
     [persistConfig]
   )
@@ -355,6 +365,7 @@ export function useSystemConfigActions({
 
   return {
     setDefaultRunStrategy,
+    setAutoTranslateThinking,
     setAutoVerificationMode,
     setDefaultEditor,
     setGitConfig,

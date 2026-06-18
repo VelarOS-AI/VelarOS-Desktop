@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
 
-import { useLatest } from '@hooks/generic'
+import { useLatest, useTimerScope } from '@hooks/generic'
 import type { WorkbenchEditorCursorSnapshot } from '@/features/workbench/hooks/useWorkbenchEditorNavigationState'
 import {
   type PersistedWorkbenchEditorCursor,
@@ -11,6 +11,7 @@ import type { WorkbenchOpenEditorTab } from '@/features/workbench/types/workbenc
 const SAVE_DEBOUNCE_MS = 450
 
 interface UseWorkbenchProjectSessionPersistenceOptions {
+  enabled?: boolean
   projectId: Nullable<string>
   expandedPaths: ReadonlySet<string>
   selectedEntryPath: Nullable<string>
@@ -21,6 +22,7 @@ interface UseWorkbenchProjectSessionPersistenceOptions {
 }
 
 export function useWorkbenchProjectSessionPersistence({
+  enabled = true,
   projectId,
   expandedPaths,
   selectedEntryPath,
@@ -29,6 +31,7 @@ export function useWorkbenchProjectSessionPersistence({
   cursorPosition,
   cursorByPathRef: externalCursorByPathRef,
 }: UseWorkbenchProjectSessionPersistenceOptions): void {
+  const timers = useTimerScope('useWorkbenchProjectSessionPersistence')
   const internalCursorByPathRef = useRef<Record<string, PersistedWorkbenchEditorCursor>>({})
   const cursorByPathRef = externalCursorByPathRef ?? internalCursorByPathRef
   const snapshotRef = useLatest({
@@ -47,33 +50,40 @@ export function useWorkbenchProjectSessionPersistence({
   const openTabPaths = useMemo(() => openTabs.map((tab) => tab.path), [openTabs])
 
   useEffect(() => {
-    if (!selectedFilePath) return
+    if (!enabled || !selectedFilePath) return
 
     cursorByPathRef.current[selectedFilePath] = {
       line: cursorPosition.line,
       column: cursorPosition.column,
     }
-  }, [cursorPosition.column, cursorPosition.line, selectedFilePath])
+  }, [cursorPosition.column, cursorPosition.line, enabled, selectedFilePath])
 
   useEffect(() => {
-    if (!projectId) return undefined
+    if (!enabled || !projectId) return undefined
 
-    const timer = setTimeout(() => {
-      const snapshot = snapshotRef.current
-      if (!snapshot.projectId) return
+    const lease = timers.after(
+      SAVE_DEBOUNCE_MS,
+      () => {
+        const snapshot = snapshotRef.current
+        if (!snapshot.projectId) return
 
-      saveWorkbenchProjectSessionSnapshot(snapshot.projectId, {
-        expandedPaths: snapshot.expandedPaths,
-        selectedEntryPath: snapshot.selectedEntryPath,
-        openTabPaths: snapshot.openTabs.map((tab) => tab.path),
-        selectedFilePath: snapshot.selectedFilePath,
-        cursorByPath: cursorByPathRef.current,
-      })
-    }, SAVE_DEBOUNCE_MS)
+        saveWorkbenchProjectSessionSnapshot(snapshot.projectId, {
+          expandedPaths: snapshot.expandedPaths,
+          selectedEntryPath: snapshot.selectedEntryPath,
+          openTabPaths: snapshot.openTabs.map((tab) => tab.path),
+          selectedFilePath: snapshot.selectedFilePath,
+          cursorByPath: cursorByPathRef.current,
+        })
+      },
+      { label: 'workbench.session.persist' }
+    )
 
-    return () => clearTimeout(timer)
+    return () => {
+      lease.cancel()
+    }
   }, [
     expandedPathList,
+    enabled,
     openTabPaths,
     projectId,
     selectedEntryPath,
@@ -81,6 +91,7 @@ export function useWorkbenchProjectSessionPersistence({
     cursorPosition.column,
     cursorPosition.line,
     snapshotRef,
+    timers,
   ])
 }
 

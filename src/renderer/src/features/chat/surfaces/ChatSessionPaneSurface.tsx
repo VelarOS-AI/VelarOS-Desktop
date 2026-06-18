@@ -124,6 +124,7 @@ export interface ChatSessionPaneSurfaceProps {
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   selectedWorkerThreadId?: LooseOptional<string>
   onOpenWorkerThread?: ChatConversationPaneProps['onOpenWorkerThread']
+  onOpenRecalledMemory?: ChatConversationPaneProps['onOpenRecalledMemory']
   onOpenWorkspacePath?: (path: string) => unknown
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
 }
@@ -149,6 +150,7 @@ export function ChatSessionPaneSurface({
   onOpenFileChange,
   selectedWorkerThreadId = null,
   onOpenWorkerThread,
+  onOpenRecalledMemory,
   onOpenWorkspacePath,
   onReviewFileChanges,
 }: ChatSessionPaneSurfaceProps): ReactElement {
@@ -181,6 +183,7 @@ export function ChatSessionPaneSurface({
         onOpenFileChange={onOpenFileChange}
         selectedWorkerThreadId={selectedWorkerThreadId}
         onOpenWorkerThread={onOpenWorkerThread}
+        onOpenRecalledMemory={onOpenRecalledMemory}
         onOpenWorkspacePath={onOpenWorkspacePath}
         onReviewFileChanges={onReviewFileChanges}
         onCreateSessionBranch={optionalWhen(

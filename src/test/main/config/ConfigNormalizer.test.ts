@@ -164,6 +164,25 @@ test('ConfigStoreNormalizer defaults and normalizes auxiliary model configs', ()
   assert.equal(customStore.system.auxiliaryModels.memoryRelevance.model, 'ignored-model')
 })
 
+test('ConfigStoreNormalizer defaults automatic thinking translation off and preserves explicit opt-in', () => {
+  const normalizer = new ConfigStoreNormalizer()
+  const defaultStore = normalizer.normalizeStore({} as any)
+  const enabledStore = normalizer.normalizeStore({
+    system: {
+      autoTranslateThinking: true,
+    },
+  } as any)
+  const invalidStore = normalizer.normalizeStore({
+    system: {
+      autoTranslateThinking: 'yes',
+    },
+  } as any)
+
+  assert.equal(defaultStore.system.autoTranslateThinking, false)
+  assert.equal(enabledStore.system.autoTranslateThinking, true)
+  assert.equal(invalidStore.system.autoTranslateThinking, false)
+})
+
 test('ConfigStoreNormalizer migrates git private key config and preserves auth fields', () => {
   const normalizer = new ConfigStoreNormalizer()
   const legacyStore = normalizer.normalizeStore({

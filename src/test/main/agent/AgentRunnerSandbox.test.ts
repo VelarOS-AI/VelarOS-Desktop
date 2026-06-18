@@ -361,6 +361,276 @@ test('AgentRunner blocks workspace sandbox writeback when latest edits are not v
   }
 })
 
+test('AgentRunner preserves edited workspace sandbox when execution aborts before writeback', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-agent-sandbox-aborted-edits-'))
+  try {
+    const projectRoot = join(rootDir, 'project')
+    const sandboxRoot = join(rootDir, 'project-sandbox')
+    const workspaceRootService = new WorkspaceRootService()
+    workspaceRootService.addRoot('session-1', projectRoot)
+
+    const createdSandbox = createSandbox('sandbox-primary', projectRoot, sandboxRoot)
+    const writtenBack: any[] = []
+    const cleaned: any[] = []
+
+    const runner = new AgentRunner(
+      {
+        runtimeHelper: {},
+        contextHelper: {
+          buildToolContext: (args: any) => ({
+            abortSignal: args.abortController.signal,
+            sessionId: args.config.sessionId,
+            codingSession: args.codingSession,
+            workspaceSandbox: args.workspaceSandbox,
+            hasWorkspaceRoot: () => true,
+            isBrowserModeActive: () => false,
+            workspace: {
+              getRootPath: () =>
+                args.workspaceRootService.getExecutionRootPath(args.config.sessionId),
+            },
+            listTools: () => [],
+            listToolCategories: () => [],
+            getEnabledToolCategories: () => [],
+            getCurrentVisibleToolNames: () => [],
+            setCurrentVisibleToolNames: () => undefined,
+            getCurrentVisibleToolSurfaceProfile: () => null,
+            setCurrentVisibleToolSurfaceProfiles: () => undefined,
+            query: async () => '',
+          }),
+        },
+        codingContextCoordinator: {
+          collectSignals: async () => null,
+        },
+        primaryAgentStreamLoop: {
+          execute: async ({ toolContext }: any) => {
+            toolContext.codingSession.recordToolResult('ws_apply_edit', {
+              status: 'applied',
+              changedFiles: ['src/a.ts'],
+              oldRevisions: {},
+              newRevisions: {},
+            })
+            return { status: 'aborted' }
+          },
+          clearSession: () => undefined,
+        },
+        queryLoop: { execute: async () => '' },
+        primaryAgentProfile: {
+          resolve: () => ({
+            id: 'solo-agent',
+            label: 'Solo',
+            description: '',
+            nextAllowedRoles: [],
+            allowedTools: [],
+            enabledToolCategories: [],
+          }),
+        },
+        subAgentDispatcher: {
+          dispatch: async () => '',
+          clearExecution: () => undefined,
+        },
+      } as any,
+      {
+        memoryDomainService: {},
+        knowledgeDomainService: {},
+        devWorkbenchDomainService: {},
+        systemDomainService: {},
+        workspaceRootService,
+        workspaceDomainService: {},
+        workspaceKernelRegistry: {},
+        workspaceSandboxService: {
+          createSandbox: async () => createdSandbox,
+          cleanupSandbox: async (sandbox: any) => {
+            cleaned.push(sandbox)
+          },
+        },
+        workspaceWritebackCoordinator: {
+          writeBack: async (input: any) => {
+            writtenBack.push(input.sandbox)
+            return { status: 'applied', changedPaths: ['src/a.ts'], conflicts: [] }
+          },
+        },
+      } as any,
+      {
+        browserRuntime: {},
+        configService: {
+          systemConfig: {
+            thinkingDepth: 'balanced',
+            disabledToolNames: [],
+          },
+          chatConfig: {},
+        },
+        toolRegistry: { names: [] },
+        chatStateStore: {
+          loadSessionContextSnapshot: async () => ({
+            contextView: null,
+            evidenceLedger: [],
+          }),
+        },
+      } as any
+    )
+
+    await runner.streamSoloWorker([
+      { role: 'user', content: '请修改这个项目里的文件' },
+    ], {
+      sessionId: 'session-1',
+      windowId: 1,
+      workspaceSandboxEnabled: true,
+      execution: { executionId: 'execution-1' } as any,
+    } as any, {
+      emitState: () => undefined,
+      emitRuntime: () => undefined,
+    } as any)
+
+    assert.deepEqual(writtenBack, [])
+    assert.deepEqual(cleaned, [])
+  } finally {
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('AgentRunner reuses a preserved edited workspace sandbox on the next execution', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-agent-sandbox-reuse-'))
+  try {
+    const projectRoot = join(rootDir, 'project')
+    const firstSandboxRoot = join(rootDir, 'project-sandbox-1')
+    const secondSandboxRoot = join(rootDir, 'project-sandbox-2')
+    const workspaceRootService = new WorkspaceRootService()
+    workspaceRootService.addRoot('session-1', projectRoot)
+
+    const sandboxes = [
+      createSandbox('sandbox-first', projectRoot, firstSandboxRoot),
+      createSandbox('sandbox-second', projectRoot, secondSandboxRoot),
+    ]
+    const created: any[] = []
+    const cleaned: any[] = []
+    const loopSandboxIds: Array<Nullable<string>> = []
+    let executionCount = 0
+
+    const runner = new AgentRunner(
+      {
+        runtimeHelper: {},
+        contextHelper: {
+          buildToolContext: (args: any) => ({
+            abortSignal: args.abortController.signal,
+            sessionId: args.config.sessionId,
+            codingSession: args.codingSession,
+            workspaceSandbox: args.workspaceSandbox,
+            hasWorkspaceRoot: () => true,
+            isBrowserModeActive: () => false,
+            workspace: {
+              getRootPath: () =>
+                args.workspaceRootService.getExecutionRootPath(args.config.sessionId),
+            },
+            listTools: () => [],
+            listToolCategories: () => [],
+            getEnabledToolCategories: () => [],
+            getCurrentVisibleToolNames: () => [],
+            setCurrentVisibleToolNames: () => undefined,
+            getCurrentVisibleToolSurfaceProfile: () => null,
+            setCurrentVisibleToolSurfaceProfiles: () => undefined,
+            query: async () => '',
+          }),
+        },
+        codingContextCoordinator: {
+          collectSignals: async () => null,
+        },
+        primaryAgentStreamLoop: {
+          execute: async ({ toolContext }: any) => {
+            executionCount += 1
+            loopSandboxIds.push(toolContext.workspaceSandbox?.current?.id ?? null)
+            toolContext.codingSession.recordToolResult('ws_apply_edit', {
+              status: 'applied',
+              changedFiles: ['src/a.ts'],
+              oldRevisions: {},
+              newRevisions: {},
+            })
+            return { status: 'aborted' }
+          },
+          clearSession: () => undefined,
+        },
+        queryLoop: { execute: async () => '' },
+        primaryAgentProfile: {
+          resolve: () => ({
+            id: 'solo-agent',
+            label: 'Solo',
+            description: '',
+            nextAllowedRoles: [],
+            allowedTools: [],
+            enabledToolCategories: [],
+          }),
+        },
+        subAgentDispatcher: {
+          dispatch: async () => '',
+          clearExecution: () => undefined,
+        },
+      } as any,
+      {
+        memoryDomainService: {},
+        knowledgeDomainService: {},
+        devWorkbenchDomainService: {},
+        systemDomainService: {},
+        workspaceRootService,
+        workspaceDomainService: {},
+        workspaceKernelRegistry: {},
+        workspaceSandboxService: {
+          createSandbox: async (input: any) => {
+            created.push(input)
+            return sandboxes[created.length - 1]
+          },
+          cleanupSandbox: async (sandbox: any) => {
+            cleaned.push(sandbox)
+          },
+        },
+        workspaceWritebackCoordinator: {
+          writeBack: async () => ({ status: 'applied', changedPaths: ['src/a.ts'], conflicts: [] }),
+        },
+      } as any,
+      {
+        browserRuntime: {},
+        configService: {
+          systemConfig: {
+            thinkingDepth: 'balanced',
+            disabledToolNames: [],
+          },
+          chatConfig: {},
+        },
+        toolRegistry: { names: [] },
+        chatStateStore: {
+          loadSessionContextSnapshot: async () => ({
+            contextView: null,
+            evidenceLedger: [],
+          }),
+        },
+      } as any
+    )
+
+    const runConfig = {
+      sessionId: 'session-1',
+      windowId: 1,
+      workspaceSandboxEnabled: true,
+      execution: { executionId: 'execution-1' } as any,
+    } as any
+    const events = {
+      emitState: () => undefined,
+      emitRuntime: () => undefined,
+    } as any
+
+    await runner.streamSoloWorker([
+      { role: 'user', content: '请修改这个项目里的文件' },
+    ], runConfig, events)
+    await runner.streamSoloWorker([
+      { role: 'user', content: '继续' },
+    ], runConfig, events)
+
+    assert.equal(executionCount, 2)
+    assert.deepEqual(loopSandboxIds, ['sandbox-first', 'sandbox-first'])
+    assert.equal(created.length, 1)
+    assert.deepEqual(cleaned, [])
+  } finally {
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
 test('AgentRunner cleans up a primary workspace sandbox when setup fails after creation', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-agent-sandbox-setup-fail-'))
   try {

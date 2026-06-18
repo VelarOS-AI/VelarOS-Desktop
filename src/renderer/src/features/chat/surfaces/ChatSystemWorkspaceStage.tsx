@@ -15,7 +15,10 @@ import { useMemoizedFn } from '@hooks/generic'
 import type { ChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
 import { EmptyChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
 import type { TopToolbarProps } from '@/features/workbench/components/chrome/TopToolbar'
-import { EditorPanel } from '@/features/workbench/components/editor/EditorPanel'
+import {
+  EditorPanel,
+  type WorkbenchEditorPanelAuxiliaryTab,
+} from '@/features/workbench/components/editor/EditorPanel'
 import type { WorkbenchTopRunControl } from '@/features/workbench/hooks/useWorkbenchTopRunControl'
 import { EMPTY_WORKBENCH_GIT_DECORATIONS } from '@/features/workbench/models/git/workbenchGitModel'
 import {
@@ -61,8 +64,11 @@ const SystemWorkspaceEditorChrome: TopToolbarProps = {
 }
 
 interface ChatSystemWorkspaceStageProps {
+  auxiliaryTabs?: WorkbenchEditorPanelAuxiliaryTab[]
   onFileActionsChange: (actions: ChatWorkspaceStageFileActions) => void
   onRequestedWorkspacePathConsumed?: () => void
+  onStageHasEditorTabsChange?: (hasTabs: boolean) => void
+  onStageAuxiliaryTabsInactive?: () => void
   requestedWorkspacePath?: LooseOptional<string>
   sessionId: string
 }
@@ -73,8 +79,11 @@ interface SystemWorkspaceFileError {
 }
 
 export function ChatSystemWorkspaceStage({
+  auxiliaryTabs = [],
   onFileActionsChange,
   onRequestedWorkspacePathConsumed,
+  onStageHasEditorTabsChange,
+  onStageAuxiliaryTabsInactive,
   requestedWorkspacePath = null,
   sessionId,
 }: ChatSystemWorkspaceStageProps): ReactElement {
@@ -83,11 +92,13 @@ export function ChatSystemWorkspaceStage({
   const [loadingPath, setLoadingPath] = useState<Nullable<string>>(null)
   const [fileError, setFileError] = useState<Nullable<SystemWorkspaceFileError>>(null)
   const latestOpenPathRef = useRef<Nullable<string>>(null)
+  const hasEditorTabs = !!activeTab || !auxiliaryTabs.isEmpty || !!loadingPath
 
   const openFile = useMemoizedFn(async (path: string): Promise<void> => {
     const normalizedPath = path.trim()
     if (!normalizedPath) return
 
+    onStageAuxiliaryTabsInactive?.()
     latestOpenPathRef.current = normalizedPath
     setFileError(null)
     setActiveTab(null)
@@ -136,6 +147,10 @@ export function ChatSystemWorkspaceStage({
     void openFile(path).finally(() => onRequestedWorkspacePathConsumed?.())
   }, [onRequestedWorkspacePathConsumed, openFile, requestedWorkspacePath])
 
+  useEffect(() => {
+    onStageHasEditorTabsChange?.(hasEditorTabs)
+  }, [hasEditorTabs, onStageHasEditorTabsChange])
+
   return (
     <div className={`${chatStyles.systemFileStage} ${workbenchStyles.embeddedKernelRoot}`}>
       <section className={`${chatStyles.systemFilePreview} ${workbenchStyles.ideMainPane}`}>
@@ -144,14 +159,14 @@ export function ChatSystemWorkspaceStage({
             <FileTypeIcon fileName={loadingPath} size={24} />
             <Text tone="secondary">{t('workbench.loadingFile')}</Text>
           </div>
-        ) : activeTab ? (
+        ) : activeTab || auxiliaryTabs.length ? (
           <EditorPanel
             chrome={SystemWorkspaceEditorChrome}
             showTopBar={false}
             workbenchTheme="classic"
             workbenchProject={{
-              name: activeTab.projectRoot || activeTab.sourceLabel || activeTab.path,
-              rootPath: activeTab.projectRoot,
+              name: activeTab?.projectRoot || activeTab?.sourceLabel || activeTab?.path || sessionId,
+              rootPath: activeTab?.projectRoot ?? '',
             }}
             workbenchEditor={{
               editorContent: '',
@@ -175,14 +190,17 @@ export function ChatSystemWorkspaceStage({
             }}
             diff={{
               diffSessionId: sessionId,
-              lightTab: {
-                item: activeTab,
-                readOnly: true,
-                onClose: () => setActiveTab(null),
-                onSelect: noop,
-                onContentChange: noop,
-                onSave: noop,
-              },
+              auxiliaryTabs,
+              lightTab: activeTab
+                ? {
+                    item: activeTab,
+                    readOnly: true,
+                    onClose: () => setActiveTab(null),
+                    onSelect: () => onStageAuxiliaryTabsInactive?.(),
+                    onContentChange: noop,
+                    onSave: noop,
+                  }
+                : null,
             }}
             workspace={{
               onRevertSelectedFile: noop,

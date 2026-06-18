@@ -749,7 +749,11 @@ export const enUSMessages = {
     recalledMemorySourceProject: 'Project',
     recalledMemorySourceTask: 'Task',
     recalledMemorySourceSession: 'Session',
+    recalledMemoryOpen: 'View recalled memory "{title}"',
     recalledMemoryScore: 'Score {score}',
+    recalledMemoryDetailExcerpt: 'Recalled excerpt',
+    recalledMemoryDetailId: 'Memory ID',
+    recalledMemoryDetailScore: 'Score',
     recalledMemoryEmptySummary: 'No summary yet',
     rewindToBeforeMessage: 'Rewind to before this turn',
     rewindDialogTitle: 'Rewind to before this turn?',
@@ -2487,6 +2491,9 @@ export const enUSMessages = {
     summarizerModelLabel: 'Summarizer model',
     summarizerModelHint: 'Pick a cheaper/faster model to lower the cost of semantic compaction.',
     summarizerModelPlaceholder: 'For example gpt-4o-mini',
+    thinkingAutoTranslateLabel: 'Auto-translate thinking',
+    thinkingAutoTranslateHint:
+      'After reasoning finishes, translate it into the current interface language. Configure the model below under Thinking translation.',
     auxiliaryModelModelLabel: '{task} model',
     auxiliaryModelModelHint:
       'Leave empty to use the selected provider default. Falls back to the main chat model when unavailable.',

@@ -100,6 +100,15 @@ interface ConnectionRetryOptions {
   onRetry?: (error: AppError, attempt: number) => void
 }
 
+type ConnectionRetryBlockReason =
+  | 'abort_error'
+  | 'abort_signal'
+  | 'max_attempts'
+  | 'non_connection_api_error'
+  | 'not_transient_connection_error'
+  | 'tool_use_emitted'
+  | 'visible_output_emitted'
+
 /**
  * 重试策略：模型调用层的“瞬态网络错误”重试器。
  *
@@ -131,7 +140,19 @@ class RetryPolicy {
       try {
         return await operation()
       } catch (error) {
-        if (!this.shouldRetryConnectionError(error, attempt, options)) {
+        const blockReason = this.getConnectionRetryBlockReason(error, attempt, options)
+        if (blockReason) {
+          const appError = AppError.from(error)
+          if (this.isTransientConnectionError(appError)) {
+            this.log.warn('transient model connection issue not retried', {
+              phase: options.phase,
+              turn: options.turn || undefined,
+              attempt,
+              reason: blockReason,
+              code: appError.code,
+              message: appError.message,
+            })
+          }
           throw error
         }
 
@@ -161,24 +182,36 @@ class RetryPolicy {
       hasToolUse?: () => boolean
     }
   ): boolean {
-    if (options.abortSignal.aborted) return false
+    return !this.getConnectionRetryBlockReason(error, attempt, options)
+  }
+
+  private getConnectionRetryBlockReason(
+    error: unknown,
+    attempt: number,
+    options: {
+      abortSignal: AbortSignal
+      hasVisibleOutput?: () => boolean
+      hasToolUse?: () => boolean
+    }
+  ): Nullable<ConnectionRetryBlockReason> {
+    if (options.abortSignal.aborted) return 'abort_signal'
 
     const appError = AppError.from(error)
-    if (this.isAbortError(appError)) return false
+    if (this.isAbortError(appError)) return 'abort_error'
 
-    if (attempt > MaxConnectionRetryAttempts) return false
+    if (attempt > MaxConnectionRetryAttempts) return 'max_attempts'
 
     // 可见输出或工具调用已经发给 UI/历史后，重放流会复制 delta 或工具调用条目。
     // 因此连接重试只允许发生在本轮尚未产生任何可见副作用之前。
-    if (options.hasToolUse?.()) return false
-    if (options.hasVisibleOutput?.()) return false
+    if (options.hasToolUse?.()) return 'tool_use_emitted'
+    if (options.hasVisibleOutput?.()) return 'visible_output_emitted'
 
     if (
       this.hasExplicitNonConnectionApiFailure(error) ||
       this.hasExplicitNonConnectionApiFailure(appError)
-    ) return false
+    ) return 'non_connection_api_error'
 
-    return this.isTransientConnectionError(appError)
+    return this.isTransientConnectionError(appError) ? null : 'not_transient_connection_error'
   }
 
   /**

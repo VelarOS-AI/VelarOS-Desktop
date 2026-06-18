@@ -244,6 +244,7 @@ class ToolRegistry {
       })
       orderedToolNames.push(name)
     }
+    const executableToolNames = [...orderedToolNames]
     this.appendHistoryOnlyToolPlaceholders(
       result,
       orderedToolNames,
@@ -252,6 +253,7 @@ class ToolRegistry {
       allowList,
       options
     )
+    ctx.setCurrentVisibleToolNames?.(executableToolNames)
     ctx.setCurrentVisibleToolSurfaceProfiles(visibleSurfaceProfiles)
     this.applyToolPrefixCacheBreakpoint(
       result,
@@ -690,7 +692,7 @@ class ToolRegistry {
 
     const restored = entries.pop()!
 
-    if (!entries.length) {
+    if (entries.isEmpty) {
       this.overriddenRegistry.delete(name)
     }
 

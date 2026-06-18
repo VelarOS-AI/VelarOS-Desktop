@@ -20,6 +20,7 @@ interface WorkspaceSandbox {
   branchKey: string
   root: string
   sourceRoot: string
+  sourceBranch: Nullable<string>
   sessionId: string
   ownerExecutionId: string
   ownerAgentId: Nullable<string>

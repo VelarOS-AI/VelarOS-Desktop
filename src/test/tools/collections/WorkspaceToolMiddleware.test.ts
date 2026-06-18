@@ -86,6 +86,7 @@ test('workspace middleware annotates sandboxed object results with source and ex
         branchKey: 'sandbox-1',
         root: sandboxRoot,
         sourceRoot,
+        sourceBranch: null,
         sessionId: 'session-1',
         ownerExecutionId: 'execution-1',
         ownerAgentId: null,

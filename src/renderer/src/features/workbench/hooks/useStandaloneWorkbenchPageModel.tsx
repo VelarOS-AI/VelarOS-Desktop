@@ -150,7 +150,13 @@ export function useStandaloneWorkbenchPageModel(
   } = useSystemConfig()
   const { currentSession } = useChat()
   const sessionCursorByPathRef = useRef<Record<string, PersistedWorkbenchEditorCursor>>({})
-  const workbench = useWorkbenchController({ lockedProjectId, sessionCursorByPathRef })
+  const shouldUseProjectSession = surfaceMode === 'standalone'
+  const workbench = useWorkbenchController({
+    lockedProjectId,
+    persistProjectSession: shouldUseProjectSession,
+    restoreProjectSession: shouldUseProjectSession,
+    sessionCursorByPathRef,
+  })
   const surface = useWorkbenchSurfaceState()
   const layout = useWorkbenchLayoutController({
     commandPanelOpen: !surface.isCommandPanelCollapsed,
@@ -211,6 +217,7 @@ export function useStandaloneWorkbenchPageModel(
     onSelectFile: workbench.selectFile,
   })
   useWorkbenchProjectSessionPersistence({
+    enabled: shouldUseProjectSession,
     projectId: toNullable(workbench.activeProject?.id),
     expandedPaths: workbench.expandedPaths,
     selectedEntryPath: workbench.selectedEntryPath,

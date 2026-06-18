@@ -104,6 +104,7 @@ const workspaceRead = defineDesktopWorkspaceTool(
           range: input.range,
           maxBytes: input.maxBytes,
           maxChars: input.maxChars,
+          allowUnbounded: input.allowUnbounded,
           baseRevisions: input.baseRevisions,
           trust: input.trust,
         },

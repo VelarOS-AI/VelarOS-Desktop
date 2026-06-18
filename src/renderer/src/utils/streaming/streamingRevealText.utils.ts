@@ -1,13 +1,6 @@
-export const STREAMING_THINKING_REVEAL_INTERVAL_MS = 12
-export const STREAMING_THINKING_REVEAL_STEP_CHARACTERS = 1
+import { resolveStreamingRevealStepCharacters } from './streamingRevealPacing.utils'
 
-export function resolveStreamingThinkingRevealStepCharacters(backlogCharacters: number): number {
-  if (backlogCharacters <= 96) return STREAMING_THINKING_REVEAL_STEP_CHARACTERS
-  if (backlogCharacters <= 512) return Math.min(4, backlogCharacters)
-  if (backlogCharacters <= 2048) return Math.min(12, backlogCharacters)
-  if (backlogCharacters <= 8192) return Math.min(32, backlogCharacters)
-  return Math.min(64, backlogCharacters)
-}
+export const STREAMING_REVEAL_INTERVAL_MS = 12
 
 function takeLeadingCharacters(text: string, count: number): string {
   return Array.from(text).slice(0, Math.max(0, count)).join('')
@@ -26,23 +19,23 @@ function findCommonPrefixText(left: string, right: string): string {
   return prefixCharacters.join('')
 }
 
-export function alignStreamingThinkingRevealText(currentText: string, targetText: string): string {
+export function alignStreamingRevealText(currentText: string, targetText: string): string {
   if (!currentText || targetText.startsWith(currentText)) return currentText
 
   return findCommonPrefixText(currentText, targetText)
 }
 
-export function takeNextStreamingThinkingRevealText(
+export function takeNextStreamingRevealText(
   currentText: string,
   targetText: string,
   stepCharacters?: number
 ): string {
-  const alignedText = alignStreamingThinkingRevealText(currentText, targetText)
+  const alignedText = alignStreamingRevealText(currentText, targetText)
   if (alignedText === targetText) return alignedText
 
   const remainingText = targetText.slice(alignedText.length)
   const remainingCharacters = Array.from(remainingText)
-  const step = stepCharacters ?? resolveStreamingThinkingRevealStepCharacters(remainingCharacters.length)
+  const step = stepCharacters ?? resolveStreamingRevealStepCharacters(remainingCharacters.length)
   const nextText = takeLeadingCharacters(remainingText, step)
 
   return `${alignedText}${nextText}`
