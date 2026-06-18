@@ -74,15 +74,16 @@ export class AgentScheduledTaskRunner {
    */
   private buildAgentConfig(): AgentRunnerConfig {
     const chatConfig = this.configService.chatConfig
-    const systemConfig = this.configService.systemConfig
 
     return {
       provider: chatConfig.provider,
       model: chatConfig.model,
       apiKey: chatConfig.apiKey,
       baseURL: chatConfig.baseURL,
-      // 无头运行无人值守，沿用系统配置里用户设定的权限确认模式。
-      permissionConfirmationMode: systemConfig.advancedRuntime.permissionConfirmationMode,
+      // 无人值守：强制 never-ask 自动批准。否则在 ask-every-time 下，工具确认卡会因 noop
+      // 事件出口永远得不到回应而把这次执行（及该任务的 inFlight）永久挂起。
+      // 取舍：创建定时任务本身即视为对其自主执行的授权（与 Computer Use 同理）。
+      permissionConfirmationMode: 'never-ask',
       workspaceSandboxEnabled: false,
       autoMemoryEnabled: false,
     }
