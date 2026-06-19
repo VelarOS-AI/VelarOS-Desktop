@@ -94,6 +94,9 @@ test('ChatKernelSessionBridge serializes sends and stores admitted chat input', 
 
 test('ChatKernelSessionBridge removes queued payload when admission fails', async () => {
   const inputStore = new InMemoryKernelSessionInputStore()
+  const firstStarted = createDeferred()
+  const firstRelease = createDeferred()
+  const secondStarted = createDeferred()
   const starts: string[] = []
   const bridge = new ChatKernelSessionBridge({
     inputStore,
@@ -106,7 +109,14 @@ test('ChatKernelSessionBridge removes queued payload when admission fails', asyn
     } as any,
     executionCoordinator: {
       run: async (_window: unknown, payload: { messages: Array<{ messageId?: string }> }) => {
-        starts.push(payload.messages[0]?.messageId ?? 'unknown')
+        const messageId = payload.messages[0]?.messageId ?? 'unknown'
+        starts.push(messageId)
+        if (messageId === 'message-1') {
+          firstStarted.resolve()
+          await firstRelease.promise
+          return
+        }
+        secondStarted.resolve()
       },
     },
   })
@@ -115,7 +125,7 @@ test('ChatKernelSessionBridge removes queued payload when admission fails', asyn
     sessionId: 'session-bridge-admission-failure',
     messages: [{ messageId: 'message-1', role: 'user', textBlocks: ['first'], toolCalls: [] }],
   } as any)
-  await waitEventLoopTurns(3)
+  await firstStarted.promise
 
   await assert.rejects(
     bridge.send({} as any, {
@@ -131,9 +141,37 @@ test('ChatKernelSessionBridge removes queued payload when admission fails', asyn
     sessionId: 'session-bridge-admission-failure',
     messages: [{ messageId: 'message-2', role: 'user', textBlocks: ['second'], toolCalls: [] }],
   } as any)
+  await waitEventLoopTurns(2)
+  assert.deepEqual(starts, ['message-1'])
+
+  firstRelease.resolve()
+  await secondStarted.promise
+  assert.deepEqual(starts, ['message-1', 'message-2'])
+})
+
+test('ChatKernelSessionBridge drops promoted input lane state after drain completes', async () => {
+  const inputStore = new InMemoryKernelSessionInputStore()
+  const bridge = new ChatKernelSessionBridge({
+    inputStore,
+    executionService: {
+      abortSourceSession: () => false,
+      provideGuidanceForSourceSession: async () => undefined,
+      provideInputForSourceSession: () => undefined,
+      resolveConfirmationForSourceSession: () => undefined,
+      hasPendingInteractionForSourceSession: () => false,
+    } as any,
+    executionCoordinator: {
+      run: async () => undefined,
+    },
+  })
+
+  await bridge.send({} as any, {
+    sessionId: 'session-drain-drop',
+    messages: [{ messageId: 'message-1', role: 'user', textBlocks: ['first'], toolCalls: [] }],
+  } as any)
   await waitEventLoopTurns(3)
 
-  assert.deepEqual(starts, ['message-1', 'message-2'])
+  assert.deepEqual(inputStore.list('session-drain-drop'), [])
 })
 
 test('ChatKernelSessionBridge steers guidance through the active execution and stores it as steer input', async () => {
@@ -353,17 +391,7 @@ test('ChatKernelSessionBridge preserves sends admitted after the cancel boundary
   assert.deepEqual(await cancelPromise, { aborted: true })
 
   assert.deepEqual(starts, ['message-1', 'message-2'])
-  assert.deepEqual(
-    inputStore.list('session-cancel-boundary').map((input) => ({
-      id: input.id,
-      seq: input.seq,
-      status: input.status,
-    })),
-    [
-      { id: 'message-1', seq: 1, status: 'promoted' },
-      { id: 'message-2', seq: 2, status: 'promoted' },
-    ]
-  )
+  assert.deepEqual(inputStore.list('session-cancel-boundary'), [])
 })
 
 test('ChatKernelSessionBridge injects drained background updates into the next execution run', async () => {

@@ -382,6 +382,84 @@ test('KernelBackgroundJobManager reads artifact-backed output beyond the cached 
   assert.equal(outputStore.get(job.id)?.output, 'ABCDEFGHIJKLMNOPQRST\nexit 0')
 })
 
+test('KernelBackgroundJobManager drops session jobs and artifact output by lineage', () => {
+  const outputStore = new InMemoryKernelBackgroundJobOutputStore()
+  const jobs = new KernelBackgroundJobManager({
+    outputStore,
+  })
+  const parent = jobs.start({
+    sessionId: 'session-a',
+    kind: 'task',
+    label: 'parent',
+  })
+  const child = jobs.start({
+    sessionId: 'session-child',
+    parentSessionId: 'session-a',
+    kind: 'task',
+    label: 'child',
+  })
+  const other = jobs.start({
+    sessionId: 'session-b',
+    kind: 'task',
+    label: 'other',
+  })
+  jobs.appendOutput(parent.id, 'parent output')
+  jobs.appendOutput(child.id, 'child output')
+  jobs.appendOutput(other.id, 'other output')
+  jobs.complete(parent.id, { result: 'done' })
+  jobs.complete(child.id, { result: 'done' })
+  jobs.complete(other.id, { result: 'done' })
+
+  assert.equal(jobs.dropSession('session-a'), 2)
+  assert.equal(jobs.snapshotOutputForSession('session-a', parent.id), null)
+  assert.equal(jobs.snapshotOutputForSession('session-child', child.id), null)
+  assert.equal(outputStore.get(parent.id), null)
+  assert.equal(outputStore.get(child.id), null)
+  assert.deepEqual(jobs.snapshotOutputForSession('session-b', other.id), {
+    id: other.id,
+    sessionId: 'session-b',
+    kind: 'task',
+    label: 'other',
+    status: 'completed',
+    output: 'other output\ndone',
+  })
+})
+
+test('KernelBackgroundJobManager prunes terminal jobs by ttl and max count', () => {
+  let now = 1_000
+  const outputStore = new InMemoryKernelBackgroundJobOutputStore()
+  const jobs = new KernelBackgroundJobManager({
+    now: () => now,
+    outputStore,
+    terminalJobTtlMs: 100,
+    terminalJobLimit: 1,
+  })
+  const first = jobs.start({ sessionId: 'session-a', kind: 'task', label: 'first' })
+  jobs.appendOutput(first.id, 'first output')
+  jobs.complete(first.id, { result: 'first done' })
+
+  now = 1_050
+  const second = jobs.start({ sessionId: 'session-a', kind: 'task', label: 'second' })
+  jobs.appendOutput(second.id, 'second output')
+  jobs.complete(second.id, { result: 'second done' })
+
+  assert.equal(jobs.snapshotOutputForSession('session-a', first.id), null)
+  assert.equal(outputStore.get(first.id), null)
+  assert.deepEqual(jobs.snapshotOutputForSession('session-a', second.id), {
+    id: second.id,
+    sessionId: 'session-a',
+    kind: 'task',
+    label: 'second',
+    status: 'completed',
+    output: 'second output\nsecond done',
+  })
+
+  now = 1_200
+  assert.equal(jobs.pruneTerminalJobs(), 1)
+  assert.equal(jobs.snapshotOutputForSession('session-a', second.id), null)
+  assert.equal(outputStore.get(second.id), null)
+})
+
 test('KernelBackgroundJobManager waits for selected jobs in session scope', async () => {
   const jobs = new KernelBackgroundJobManager()
   const running = jobs.start({ sessionId: 'session-a', kind: 'task', label: 'scan auth' })
@@ -444,6 +522,14 @@ test('KernelBackgroundJobManager keeps successful jobs readable when artifact st
 
     public readAll(): null {
       return null
+    }
+
+    public dropJob(): void {
+      return undefined
+    }
+
+    public dropSession(): void {
+      return undefined
     }
   }
 

@@ -221,6 +221,8 @@ class ChatKernelSessionBridge {
           await this.inputStore.cancel(target.sessionId)
         } finally {
           await this.runCoordinator.awaitIdle(target.sessionId)
+          await this.inputStore.dropSession(target.sessionId)
+          this.backgroundJobManager.dropSession(target.sessionId)
         }
         return {
           aborted,
@@ -302,13 +304,18 @@ class ChatKernelSessionBridge {
   }
 
   private async drain(sessionId: string): Promise<void> {
-    while (true) {
-      const run = this.shift(sessionId)
-      if (!isPresent(run)) return
+    try {
+      while (true) {
+        const run = this.shift(sessionId)
+        if (!isPresent(run)) return
 
-      await this.inputStore.promoteSteers(sessionId)
-      await this.inputStore.promoteNextQueued(sessionId)
-      await this.runExecutionCoordinator(run.window, run.payload)
+        await this.inputStore.promoteSteers(sessionId)
+        await this.inputStore.promoteNextQueued(sessionId)
+        await this.runExecutionCoordinator(run.window, run.payload)
+      }
+    } finally {
+      await this.inputStore.dropSession(sessionId)
+      this.backgroundJobManager.pruneTerminalJobs()
     }
   }
 

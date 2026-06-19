@@ -299,14 +299,20 @@ test('handleAbort clears queued kernel lane sends for the session', async () => 
 
 test('handleSend removes queued kernel payload when admission fails', async () => {
   const kernelInputStore = new InMemoryKernelSessionInputStore()
+  const firstStarted = createDeferred()
+  const firstRelease = createDeferred()
   const secondStarted = createDeferred()
   const starts: string[] = []
   const executionCoordinator = {
     run: async (_window: unknown, payload: { messages: Array<{ messageId?: string }> }) => {
-      starts.push(payload.messages[0]?.messageId ?? 'unknown')
-      if (starts.length === 2) {
-        secondStarted.resolve()
+      const messageId = payload.messages[0]?.messageId ?? 'unknown'
+      starts.push(messageId)
+      if (messageId === 'message-1') {
+        firstStarted.resolve()
+        await firstRelease.promise
+        return
       }
+      secondStarted.resolve()
     },
   }
   const service = createChatService({
@@ -323,7 +329,7 @@ test('handleSend removes queued kernel payload when admission fails', async () =
     sessionId: 'session-admission-failure',
     messages: [{ messageId: 'message-1', role: 'user', textBlocks: ['first'], toolCalls: [] }],
   } as any)
-  await waitEventLoopTurns(3)
+  await firstStarted.promise
 
   await assert.rejects(
     service.handleSend({} as any, {
@@ -339,6 +345,10 @@ test('handleSend removes queued kernel payload when admission fails', async () =
     sessionId: 'session-admission-failure',
     messages: [{ messageId: 'message-2', role: 'user', textBlocks: ['second'], toolCalls: [] }],
   } as any)
+  await waitEventLoopTurns(2)
+  assert.deepEqual(starts, ['message-1'])
+
+  firstRelease.resolve()
   await secondStarted.promise
   await waitEventLoopTurns(3)
 

@@ -168,11 +168,17 @@
 
 ---
 
-## L.【待处理 · P2】内核 in-memory Store 缺生命周期回收
+## L.【已处理 · P2】内核 in-memory Store 缺生命周期回收
 
 原问题：[session-lane.ts](../packages/agent-runtime/src/kernel/session-lane.ts)、[background-jobs.ts](../packages/agent-runtime/src/kernel/background-jobs.ts) 等内存 store 缺 session 级释放或终态淘汰，长生命周期桌面会话会累积状态。
 
 **验收**：session 级 store 加 `dropSession(sessionId)` 并在会话/execution 结束调用；background job 终态后按 TTL/上限淘汰；补防回潮测试覆盖释放和淘汰。
+
+**已落地**：
+1. `KernelSessionInputStore`、`InMemoryKernelSessionInputStore`、`PersistentKernelSessionInputStore` 增加 `dropSession(sessionId)`，释放 session 输入并重置该 session 的 seq。
+2. `KernelBackgroundJobManager` 增加 `dropSession(sessionId)` 与 `pruneTerminalJobs()`，终态 job 按 `terminalJobTtlMs` / `terminalJobLimit` 淘汰；`InMemoryKernelBackgroundJobOutputStore` 同步释放 job/session artifact output。
+3. `ChatKernelSessionBridge` 在 drain 完成后 drop input lane 并触发 terminal job pruning；cancel 路径在等待 lane idle 后 drop input 与 background session state。
+4. 补测试：`KernelSessionLane.test.ts` 覆盖 in-memory / persistent drop；`KernelBackgroundJobs.test.ts` 覆盖 session lineage drop、artifact output 释放、TTL/上限淘汰；`ChatKernelSessionBridge.test.ts` 覆盖 drain 后 input lane 释放；`KernelSessionLifecycleBoundary.test.ts` 锁定源级 cleanup 契约。
 
 ---
 
@@ -198,7 +204,7 @@
 | 已处理 | E `defaultSession` 权限面单一 owner | 双源/隐式协调 | 已新增 permission request gateway |
 | 已处理 | D permission 命名澄清 | 文档/命名 | 已改 renderer IPC admission 命名 |
 | P0 | A `ElectronBrowserRuntime` 拆分为 driver 多态薄编排 | 结构重构 | 已完成第 1 步，继续小步推进 |
-| P2 | L/M 及前端 P2 | 结构债 | 待处理 |
+| P2 | L/M 及前端 P2 | 结构债 | L 已处理，M 待处理，前端 P2 未在本审计中具名 |
 
 建议按 K → J → I → F/G → H → A → L/M/前端 P2 的顺序推进。B/C/D/E 已经把救火和防回潮项收掉，A 可以基于更清晰的 driver/permission/lifecycle 契约继续把 `ElectronBrowserRuntime` 收敛成薄编排层。
 

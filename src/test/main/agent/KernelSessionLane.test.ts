@@ -143,6 +143,46 @@ test('KernelSessionInputStore treats caller input ids as idempotency keys', () =
   )
 })
 
+test('KernelSessionInputStore drops one session and resets its sequence state', () => {
+  const store = new InMemoryKernelSessionInputStore()
+
+  store.admit({
+    sessionId: 'session-1',
+    role: 'user',
+    content: 'first',
+    delivery: 'queue',
+  })
+  store.admit({
+    sessionId: 'session-1',
+    role: 'user',
+    content: 'second',
+    delivery: 'queue',
+  })
+  store.admit({
+    sessionId: 'session-2',
+    role: 'user',
+    content: 'other',
+    delivery: 'queue',
+  })
+
+  assert.equal(store.dropSession('session-1'), 2)
+  assert.deepEqual(store.list('session-1'), [])
+  assert.equal(store.countPending('session-1'), 0)
+  assert.deepEqual(
+    store.list('session-2').map((input) => input.content),
+    ['other']
+  )
+
+  const next = store.admit({
+    sessionId: 'session-1',
+    role: 'user',
+    content: 'fresh',
+    delivery: 'queue',
+  })
+  assert.equal(next.seq, 1)
+  assert.equal(next.id, 'session-1:input:1')
+})
+
 test('PersistentKernelSessionInputStore reloads admitted state and continues sequence numbers', async () => {
   let snapshot: KernelSessionInputSnapshot = { inputs: [] }
   const createStore = () =>
@@ -211,6 +251,48 @@ test('PersistentKernelSessionInputStore reloads admitted state and continues seq
   })
   assert.equal(third.seq, 3)
   assert.equal(third.id, 'session-1:input:3')
+})
+
+test('PersistentKernelSessionInputStore persists dropped session state', async () => {
+  let snapshot: KernelSessionInputSnapshot = { inputs: [] }
+  const store = new PersistentKernelSessionInputStore({
+    loadSnapshot: async () => snapshot,
+    saveSnapshot: async (next) => {
+      snapshot = next
+    },
+  })
+
+  await store.admit({
+    sessionId: 'session-1',
+    role: 'user',
+    content: 'first',
+    delivery: 'queue',
+  })
+  await store.admit({
+    sessionId: 'session-2',
+    role: 'user',
+    content: 'other',
+    delivery: 'queue',
+  })
+
+  assert.equal(await store.dropSession('session-1'), 1)
+  assert.deepEqual(snapshot.inputs.map((input) => input.sessionId), ['session-2'])
+
+  const reloaded = new PersistentKernelSessionInputStore({
+    loadSnapshot: async () => snapshot,
+    saveSnapshot: async (next) => {
+      snapshot = next
+    },
+  })
+  assert.deepEqual(await reloaded.list('session-1'), [])
+
+  const fresh = await reloaded.admit({
+    sessionId: 'session-1',
+    role: 'user',
+    content: 'fresh',
+    delivery: 'queue',
+  })
+  assert.equal(fresh.id, 'session-1:input:1')
 })
 
 test('KernelSessionRunCoordinator serializes and coalesces wakes per session', async () => {

@@ -16,6 +16,8 @@ export interface StartKernelBackgroundJobInput {
 export interface KernelBackgroundJobManagerOptions {
   now?: () => number
   stalledAfterMs?: number
+  terminalJobTtlMs?: number
+  terminalJobLimit?: number
   outputMaxChars?: number
   outputStore?: KernelBackgroundJobOutputStore
 }
@@ -63,6 +65,8 @@ export interface KernelBackgroundJobOutputStore {
   }): void
   read(input: { jobId: string; offset: number }): Nullable<KernelBackgroundJobStoredOutput>
   readAll(input: { jobId: string }): Nullable<KernelBackgroundJobStoredOutput>
+  dropJob(jobId: string): void
+  dropSession(sessionId: string): void
 }
 
 export interface WaitForKernelBackgroundJobsInput {
@@ -75,6 +79,8 @@ function cloneJob(job: KernelBackgroundJob): KernelBackgroundJob {
 }
 
 const DefaultOutputMaxChars = 64 * 1024
+const DefaultTerminalJobTtlMs = 10 * 60 * 1_000
+const DefaultTerminalJobLimit = 200
 
 function assertNonBlank(value: string, label: string): string {
   const trimmed = value.trim()
@@ -97,6 +103,8 @@ class KernelBackgroundJobManager {
   private readonly timers = new TimerScope({ name: 'KernelBackgroundJobManager' })
   private readonly now: () => number
   private readonly stalledAfterMs: number
+  private readonly terminalJobTtlMs: number
+  private readonly terminalJobLimit: number
   private readonly outputMaxChars: number
   private readonly outputStore: LooseOptional<KernelBackgroundJobOutputStore>
   private nextId = 1
@@ -104,6 +112,8 @@ class KernelBackgroundJobManager {
   constructor(options: KernelBackgroundJobManagerOptions = {}) {
     this.now = options.now ?? (() => Date.now())
     this.stalledAfterMs = Math.max(0, Math.floor(options.stalledAfterMs ?? 0))
+    this.terminalJobTtlMs = normalizeTerminalJobTtlMs(options.terminalJobTtlMs)
+    this.terminalJobLimit = normalizeTerminalJobLimit(options.terminalJobLimit)
     const outputMaxChars = options.outputMaxChars ?? DefaultOutputMaxChars
     this.outputMaxChars =
       Number.isFinite(outputMaxChars) && outputMaxChars > 0
@@ -113,6 +123,7 @@ class KernelBackgroundJobManager {
   }
 
   public start(input: StartKernelBackgroundJobInput): KernelBackgroundJob {
+    this.pruneTerminalJobs()
     const sessionId = assertNonBlank(input.sessionId, 'sessionId')
     const parentSessionId = trimOptional(input.parentSessionId)
     const kind = assertNonBlank(input.kind, 'kind')
@@ -289,6 +300,7 @@ class KernelBackgroundJobManager {
     }
     if (cancelledCount > 0) {
       this.notifyWaiters()
+      this.pruneTerminalJobs()
     }
     return cancelledCount
   }
@@ -302,7 +314,9 @@ class KernelBackgroundJobManager {
 
     this.cancelJob(job, this.now())
     this.notifyWaiters()
-    return cloneJob(job)
+    const cancelled = cloneJob(job)
+    this.pruneTerminalJobs()
+    return cancelled
   }
 
   public drainCompletedNote(sessionId: string): Nullable<string> {
@@ -311,6 +325,62 @@ class KernelBackgroundJobManager {
 
     this.completedNotesBySession.delete(sessionId)
     return buildCompletedNote(notes)
+  }
+
+  public dropSession(sessionId: string): number {
+    const normalizedSessionId = assertNonBlank(sessionId, 'sessionId')
+    const pending = new Set([normalizedSessionId])
+    const droppedIds = new Set<string>()
+
+    while (true) {
+      const batch = [...this.jobs.values()].filter(
+        (job) => !droppedIds.has(job.id) && this.matchesCancelLineage(job, pending)
+      )
+      if (batch.isEmpty) break
+
+      for (const job of batch) {
+        droppedIds.add(job.id)
+        pending.add(job.id)
+        pending.add(job.sessionId)
+      }
+    }
+
+    for (const jobId of droppedIds) {
+      this.dropJobState(jobId)
+    }
+    for (const sessionKey of pending) {
+      this.completedNotesBySession.delete(sessionKey)
+    }
+    this.outputStore?.dropSession(normalizedSessionId)
+    if (droppedIds.size > 0) this.notifyWaiters()
+    return droppedIds.size
+  }
+
+  public pruneTerminalJobs(input: { now?: number } = {}): number {
+    const now = input.now ?? this.now()
+    const droppedIds = new Set<string>()
+
+    for (const job of this.jobs.values()) {
+      if (this.shouldPruneTerminalJob(job, now)) {
+        droppedIds.add(job.id)
+      }
+    }
+
+    const remainingTerminalJobs = [...this.jobs.values()]
+      .filter((job) => job.status !== 'running' && !droppedIds.has(job.id))
+      .sort(compareTerminalJobs)
+    const overflow = remainingTerminalJobs.length - this.terminalJobLimit
+    if (overflow > 0) {
+      for (const job of remainingTerminalJobs.slice(0, overflow)) {
+        droppedIds.add(job.id)
+      }
+    }
+
+    for (const jobId of droppedIds) {
+      this.dropJobState(jobId)
+    }
+    if (droppedIds.size > 0) this.notifyWaiters()
+    return droppedIds.size
   }
 
   private finish(
@@ -336,7 +406,9 @@ class KernelBackgroundJobManager {
     this.pushNote(job.sessionId, input.note(job))
     this.cancelHandlerByJob.delete(job.id)
     this.notifyWaiters()
-    return cloneJob(job)
+    const finished = cloneJob(job)
+    this.pruneTerminalJobs()
+    return finished
   }
 
   private cancelJob(job: KernelBackgroundJob, now: number): void {
@@ -447,6 +519,25 @@ class KernelBackgroundJobManager {
     this.outputBaseOffsetByJob.delete(id)
   }
 
+  private shouldPruneTerminalJob(job: KernelBackgroundJob, now: number): boolean {
+    if (job.status === 'running') return false
+    if (this.terminalJobTtlMs < 0) return false
+
+    const completedAt = job.completedAt ?? job.startedAt
+    return now - completedAt >= this.terminalJobTtlMs
+  }
+
+  private dropJobState(id: string): void {
+    this.jobs.delete(id)
+    this.outputByJob.delete(id)
+    this.outputBaseOffsetByJob.delete(id)
+    this.outputReadOffsetByJob.delete(id)
+    this.outputStoreErrorByJob.delete(id)
+    this.outputStoreDisabledJobs.delete(id)
+    this.cancelHandlerByJob.delete(id)
+    this.outputStore?.dropJob(id)
+  }
+
   private requireRunning(id: string): KernelBackgroundJob {
     const job = this.requireJob(id)
     if (job.status !== 'running') {
@@ -548,6 +639,10 @@ class KernelBackgroundJobManager {
 
 class InMemoryKernelBackgroundJobOutputStore implements KernelBackgroundJobOutputStore {
   private readonly outputs = new Map<string, string>()
+  private readonly sessionByJob = new Map<
+    string,
+    { sessionId: string; parentSessionId?: string }
+  >()
 
   public append(input: {
     jobId: string
@@ -557,6 +652,10 @@ class InMemoryKernelBackgroundJobOutputStore implements KernelBackgroundJobOutpu
   }): void {
     const existing = this.outputs.get(input.jobId) ?? ''
     this.outputs.set(input.jobId, `${existing}${input.chunk}`)
+    this.sessionByJob.set(input.jobId, {
+      sessionId: input.sessionId,
+      parentSessionId: input.parentSessionId,
+    })
   }
 
   public read(input: { jobId: string; offset: number }): Nullable<KernelBackgroundJobStoredOutput> {
@@ -578,6 +677,18 @@ class InMemoryKernelBackgroundJobOutputStore implements KernelBackgroundJobOutpu
 
   public get(jobId: string): Nullable<KernelBackgroundJobStoredOutput> {
     return this.readAll({ jobId })
+  }
+
+  public dropJob(jobId: string): void {
+    this.outputs.delete(jobId)
+    this.sessionByJob.delete(jobId)
+  }
+
+  public dropSession(sessionId: string): void {
+    for (const [jobId, owner] of this.sessionByJob.entries()) {
+      if (owner.sessionId !== sessionId && owner.parentSessionId !== sessionId) continue
+      this.dropJob(jobId)
+    }
   }
 }
 
@@ -608,6 +719,25 @@ function trimOptional(value: string | undefined): string | undefined {
 function normalizeReadOffset(offset: number, length: number): number {
   if (!Number.isFinite(offset)) return 0
   return Math.max(0, Math.min(Math.floor(offset), length))
+}
+
+function normalizeTerminalJobTtlMs(ttlMs: number | undefined): number {
+  if (!isPresent(ttlMs)) return DefaultTerminalJobTtlMs
+  if (!Number.isFinite(ttlMs)) return DefaultTerminalJobTtlMs
+  return Math.floor(ttlMs)
+}
+
+function normalizeTerminalJobLimit(limit: number | undefined): number {
+  if (!isPresent(limit)) return DefaultTerminalJobLimit
+  if (!Number.isFinite(limit)) return DefaultTerminalJobLimit
+  return Math.max(0, Math.floor(limit))
+}
+
+function compareTerminalJobs(left: KernelBackgroundJob, right: KernelBackgroundJob): number {
+  const completedOrder =
+    (left.completedAt ?? left.startedAt) - (right.completedAt ?? right.startedAt)
+  if (completedOrder !== 0) return completedOrder
+  return left.id.localeCompare(right.id)
 }
 
 function normalizeWaitTimeoutMs(timeoutMs: number | undefined): number | undefined {

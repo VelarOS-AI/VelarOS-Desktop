@@ -60,6 +60,7 @@ export interface KernelSessionInputStore {
   ): KernelSessionInputStoreResult<KernelAdmittedInput[]>
   promoteNextQueued(sessionId: string): KernelSessionInputStoreResult<Nullable<KernelAdmittedInput>>
   cancel(sessionId: string, inputId?: string): KernelSessionInputStoreResult<number>
+  dropSession(sessionId: string): KernelSessionInputStoreResult<number>
 }
 
 function cloneInput(input: KernelAdmittedInput): KernelAdmittedInput {
@@ -246,6 +247,13 @@ export class InMemoryKernelSessionInputStore implements KernelSessionInputStore 
     return cancelled
   }
 
+  public dropSession(sessionId: string): number {
+    const existing = this.inputsBySession.get(sessionId) ?? []
+    this.inputsBySession.delete(sessionId)
+    this.seqBySession.delete(sessionId)
+    return existing.length
+  }
+
   public snapshot(): KernelSessionInputSnapshot {
     return {
       inputs: sortInputs(
@@ -286,6 +294,10 @@ export class PersistentKernelSessionInputStore implements KernelSessionInputStor
 
   public cancel(sessionId: string, inputId?: string): Promise<number> {
     return this.mutate((store) => store.cancel(sessionId, inputId))
+  }
+
+  public dropSession(sessionId: string): Promise<number> {
+    return this.mutate((store) => store.dropSession(sessionId))
   }
 
   private delegate(): Promise<InMemoryKernelSessionInputStore> {
