@@ -51,7 +51,7 @@ afterEach(() => {
   fakeStorage.clear()
 })
 
-test('composer model options replace AirJelly auto with resolved runtime model', () => {
+test('composer model options keep AirJelly Gateway internals out of the model menu', () => {
   assert.deepEqual(
     buildComposerModelOptions({
       provider: 'airjelly',
@@ -65,7 +65,7 @@ test('composer model options replace AirJelly auto with resolved runtime model',
       ],
     }),
     [
-      { value: 'anthropic/claude-sonnet-4.6', label: 'anthropic/claude-sonnet-4.6' },
+      { value: 'auto', label: 'Auto' },
       { value: 'lite', label: 'Lite' },
       { value: 'pro', label: 'Pro' },
       { value: 'ultra', label: 'Ultra' },

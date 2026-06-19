@@ -21,6 +21,7 @@ import { test } from 'bun:test'
 
 import type { WorkspaceKernel } from '@velaros/workspace'
 
+import { WorkspaceCollaborationCoordinator } from '../../../main/workspace/collaboration'
 import type { WorkspaceKernelRegistry } from '../../../main/workspace/domain/KernelRegistry'
 import { WorkspaceTransactionPreviewCache } from '../../../main/workspace/domain/PreviewCache'
 import type { WorkspaceRootService } from '../../../main/workspace/domain/Roots'
@@ -212,10 +213,26 @@ function createMockKernel(
   }
 }
 
-function createDomainService(rootPath: string, options: { packageJsonContent?: string } = {}) {
-  const txPreviewCache = new WorkspaceTransactionPreviewCache()
+function createDomainService(
+  rootPath: string,
+  options: {
+    currentSessionId?: string
+    onWorkspaceFilesChanged?: (event: {
+      rootPath: string
+      paths: string[]
+      sessionIds: string[]
+      source?: string
+      changedAt: number
+    }) => void
+    packageJsonContent?: string
+    txPreviewCache?: WorkspaceTransactionPreviewCache
+    collaborationCoordinator?: WorkspaceCollaborationCoordinator
+  } = {}
+) {
+  const txPreviewCache = options.txPreviewCache ?? new WorkspaceTransactionPreviewCache()
   const mockKernel = createMockKernel(rootPath, (tx) => {
-    txPreviewCache.recordPrepared(rootPath, tx as any)
+    const sessionId = options.currentSessionId?.trim()
+    if (sessionId) txPreviewCache.recordPrepared(rootPath, tx as any, sessionId)
   }, options.packageJsonContent)
 
   const kernelRegistry: WorkspaceKernelRegistry = {
@@ -228,7 +245,7 @@ function createDomainService(rootPath: string, options: { packageJsonContent?: s
   const rootService: WorkspaceRootService = {
     getExecutionRootPath: () => rootPath,
     getActiveRootPath: () => rootPath,
-    getCurrentSessionId: () => null,
+    getCurrentSessionId: () => options.currentSessionId ?? null,
   } as any
 
   const domainService = new WorkspaceDomainService(
@@ -238,7 +255,9 @@ function createDomainService(rootPath: string, options: { packageJsonContent?: s
     kernelRegistry,
     rootService,
     txPreviewCache,
-    {} as any // snapshotService
+    {} as any, // snapshotService
+    options.onWorkspaceFilesChanged,
+    options.collaborationCoordinator
   )
 
   return { domainService, mockKernel }
@@ -328,14 +347,164 @@ test('WorkspaceDomainService: writeFile delegates to kernel prepareEdit + applyE
   }
 })
 
+test('WorkspaceTransactionPreviewCache ignores transactions without session ownership', () => {
+  const cache = new WorkspaceTransactionPreviewCache()
+  const tx = {
+    transactionId: 'tx-session-required',
+    patches: [
+      {
+        path: 'owned.ts',
+        oldContent: '',
+        newContent: 'content',
+      },
+    ],
+  } as any
+
+  cache.recordPrepared('/repo', tx, null as any)
+  assert.equal(cache.get('tx-session-required'), undefined)
+
+  cache.recordPrepared('/repo', tx, 'session-owned')
+  assert.equal(cache.get('tx-session-required')?.sessionId, 'session-owned')
+})
+
 test('WorkspaceDomainService: rollbackFileChange calls kernel rollback', async () => {
   const tmpDir = await mkdtemp(join(tmpdir(), 'ws-domain-'))
   try {
-    const { domainService, mockKernel } = createDomainService(tmpDir)
+    const { domainService, mockKernel } = createDomainService(tmpDir, {
+      currentSessionId: 'chat-session-1',
+    })
     await domainService.writeFile('rollback.ts', 'content')
     const result = await domainService.rollbackFileChange('tx-test-001')
     assert.equal(result.rolledBack, true)
     assert.ok(mockKernel.calls.includes('rollback'))
+  } finally {
+    await rm(tmpDir, { recursive: true })
+  }
+})
+
+test('WorkspaceDomainService: rollbackFileChange rejects while the same session has an active main agent', async () => {
+  const tmpDir = await mkdtemp(join(tmpdir(), 'ws-domain-'))
+  try {
+    const collaborationCoordinator = new WorkspaceCollaborationCoordinator()
+    collaborationCoordinator.registerActor({
+      actorId: 'main-agent:chat-session-1:execution-1',
+      kind: 'main-agent',
+      rootPath: tmpDir,
+      sessionId: 'chat-session-1',
+      status: 'active',
+      summary: 'running agent turn',
+    })
+    const { domainService, mockKernel } = createDomainService(tmpDir, {
+      currentSessionId: 'chat-session-1',
+      collaborationCoordinator,
+    })
+
+    await domainService.writeFile('rollback.ts', 'content')
+
+    await assert.rejects(
+      () => domainService.rollbackFileChange('tx-test-001'),
+      /协作冲突|main-agent:chat-session-1:execution-1/
+    )
+    assert.equal(mockKernel.calls.includes('rollback'), false)
+  } finally {
+    await rm(tmpDir, { recursive: true })
+  }
+})
+
+test('WorkspaceDomainService: rollbackFileChange emits a workspace files changed event', async () => {
+  const tmpDir = await mkdtemp(join(tmpdir(), 'ws-domain-'))
+  try {
+    const events: Array<{
+      rootPath: string
+      paths: string[]
+      sessionIds: string[]
+      source?: string
+      changedAt: number
+    }> = []
+    const { domainService } = createDomainService(tmpDir, {
+      currentSessionId: 'chat-session-1',
+      onWorkspaceFilesChanged: (event) => events.push(event),
+    })
+
+    await domainService.writeFile('rollback.ts', 'content')
+    await domainService.rollbackFileChange('tx-test-001')
+
+    assert.equal(events.length, 1)
+    assert.equal(events[0]?.rootPath, tmpDir)
+    assert.deepEqual(events[0]?.paths, ['test.ts'])
+    assert.deepEqual(events[0]?.sessionIds, ['chat-session-1'])
+    assert.equal(events[0]?.source, 'file-change-transaction')
+    assert.equal(typeof events[0]?.changedAt, 'number')
+  } finally {
+    await rm(tmpDir, { recursive: true })
+  }
+})
+
+test('WorkspaceDomainService: restoreFileChange emits a workspace files changed event', async () => {
+  const tmpDir = await mkdtemp(join(tmpdir(), 'ws-domain-'))
+  try {
+    const events: Array<{
+      rootPath: string
+      paths: string[]
+      sessionIds: string[]
+      source?: string
+      changedAt: number
+    }> = []
+    const { domainService } = createDomainService(tmpDir, {
+      currentSessionId: 'chat-session-1',
+      onWorkspaceFilesChanged: (event) => events.push(event),
+    })
+
+    await domainService.writeFile('restore.ts', 'content')
+    await domainService.rollbackFileChange('tx-test-001')
+    await domainService.restoreFileChange('tx-test-001')
+
+    assert.equal(events.length, 2)
+    assert.equal(events[1]?.rootPath, tmpDir)
+    assert.deepEqual(events[1]?.paths, ['test.ts'])
+    assert.deepEqual(events[1]?.sessionIds, ['chat-session-1'])
+    assert.equal(events[1]?.source, 'file-change-transaction')
+    assert.equal(typeof events[1]?.changedAt, 'number')
+  } finally {
+    await rm(tmpDir, { recursive: true })
+  }
+})
+
+test('WorkspaceDomainService: getFileChangePreview can select a file from a multi-file transaction', async () => {
+  const tmpDir = await mkdtemp(join(tmpdir(), 'ws-domain-'))
+  try {
+    const txPreviewCache = new WorkspaceTransactionPreviewCache()
+    txPreviewCache.recordPrepared(
+      tmpDir,
+      {
+        transactionId: 'tx-multi',
+        patches: [
+          {
+            path: 'src/a.ts',
+            oldContent: 'a1\n',
+            newContent: 'a2\n',
+          },
+          {
+            path: 'src/b.ts',
+            oldContent: 'b1\n',
+            newContent: 'b2\n',
+          },
+        ],
+      } as any,
+      'chat-session-1'
+    )
+    const { domainService } = createDomainService(tmpDir, {
+      currentSessionId: 'chat-session-1',
+      txPreviewCache,
+    })
+
+    const defaultPreview = await domainService.getFileChangePreview('tx-multi')
+    const selectedPreview = await domainService.getFileChangePreview('tx-multi', 'src/b.ts')
+
+    assert.equal(defaultPreview.path, 'src/a.ts')
+    assert.equal(selectedPreview.path, 'src/b.ts')
+    assert.equal(selectedPreview.beforeContent, 'b1\n')
+    assert.equal(selectedPreview.afterContent, 'b2\n')
   } finally {
     await rm(tmpDir, { recursive: true })
   }

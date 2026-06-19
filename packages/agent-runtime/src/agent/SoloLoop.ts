@@ -56,7 +56,12 @@ import type { AgentRoleResolution } from './RoleTypes'
 import { refreshSoloCodingSignalsForTurn } from './SoloCodingSignalsRefresher'
 import { applySoloContextDegradeAction } from './SoloContextDegradeActionExecutor'
 import { executeSoloStreamTurnWithContextRecovery } from './SoloContextOverflowTurnRunner'
-import { runSoloFinishingGate, type SoloGoalFinishingState } from './SoloFinishingGate'
+import {
+  createSoloFinishingGateBlockTracker,
+  resetSoloFinishingGateBlockTracker,
+  runSoloFinishingGate,
+  type SoloGoalFinishingState,
+} from './SoloFinishingGate'
 import {
   buildSoloRunProfileTelemetry,
   buildSoloToolAllocatorTelemetry,
@@ -368,6 +373,7 @@ class SoloStreamLoop<
     // AgentTurnCapWindDownMargin 轮工具调用即强制收尾。
     let windDownInjected = false
     let postWindDownTurns = 0
+    const finishingGateBlockTracker = createSoloFinishingGateBlockTracker()
     for (let turn = 1; ; turn += 1) {
       // TODO[主链路-26]: 一轮模型调用从这里开始；每次循环最多发起一次 LLM 请求，tool result 可能把流程带回下一轮。
       if (args.abortController.signal.aborted) {
@@ -507,8 +513,10 @@ class SoloStreamLoop<
           }),
           olderMessages: input.olderMessages,
           ruleSummary: input.ruleSummary,
+          summaryGuidance: input.summaryGuidance,
           targetChars: input.targetChars,
           signal: input.signal,
+          modelRequestOptions: roleRuntime.modelRequestOptions,
         })
 
       const { predictedInputTokens } = await prepareSoloPromptHistory({
@@ -657,6 +665,7 @@ class SoloStreamLoop<
           toNullable(turnResult.inputTokens)
         )
         if (turnResult.hasToolUse) {
+          resetSoloFinishingGateBlockTracker(finishingGateBlockTracker)
           const toolUseContinuation = await runSoloToolUseContinuation({
             turn,
             history: args.history,
@@ -713,6 +722,7 @@ class SoloStreamLoop<
           recordGoalCompletionAttempt: isTrue(args.config.goalMode)
             ? () => recordSoloGoalCompletionAttempt(args.toolContext)
             : undefined,
+          finishingGateBlockTracker,
           log: this.log,
         })
         if (finishingGate.status === 'continue') {

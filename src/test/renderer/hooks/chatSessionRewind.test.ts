@@ -201,6 +201,14 @@ test('rewindSessionBeforeMessage returns the checkpoint captured before the sele
 
   assert.ok(result)
   assert.equal(result.workspaceCheckpoint?.id, 'cp-before-user-2')
+  assert.deepEqual(
+    result.session.checkpoints.checkpoints.map((checkpoint) => checkpoint.id),
+    ['cp-before-user-1', 'cp-before-user-2']
+  )
+  assert.deepEqual(
+    result.evictedCheckpoints.map((checkpoint) => checkpoint.id),
+    ['cp-after-user-2']
+  )
   assert.deepEqual(result.workspaceCheckpoint?.workspaceSnapshot.roots, [
     { root: '/repo', commitId: 'commit-cp-before-user-2' },
   ])

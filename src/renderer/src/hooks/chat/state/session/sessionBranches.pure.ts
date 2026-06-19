@@ -281,6 +281,47 @@ export function divergeIntoNewBranch(
   }
 }
 
+export interface ArchiveRewindFutureBranchInput {
+  id: string
+  name: string
+  rewoundSession: ChatSession
+  forkedFromCheckpointId?: LooseOptional<string>
+  currentWorkspace?: BranchWorkspaceCapture
+  now?: number
+}
+
+/**
+ * destructive rewind 前，把将被裁掉的当前头部归档成一个可切回的会话分支。
+ *
+ * 这对应 opencode 的 revert/unrevert 安全性，但复用 VelarOS 现有分支模型：
+ * active session 使用已经裁剪过的 `rewoundSession`，被放弃的未来作为归档分支保存完整头部。
+ */
+export function archiveRewindFutureIntoBranch(
+  session: ChatSession,
+  input: ArchiveRewindFutureBranchInput
+): ChatSession {
+  if (!isPresent(session.workspaceSourceRoot)) return input.rewoundSession
+  if (session.messages.length <= input.rewoundSession.messages.length) return input.rewoundSession
+  if (input.rewoundSession.branches.some((branch) => branch.id === input.id)) return input.rewoundSession
+
+  const now = input.now ?? Date.now()
+  const futureBranch: ConversationBranch = {
+    id: input.id,
+    name: input.name,
+    parentBranchId: session.activeBranchId,
+    forkedFromCheckpointId: toNullable(input.forkedFromCheckpointId),
+    createdAt: now,
+    updatedAt: now,
+    worktreePath: null,
+    state: liveBranchState(session, input.currentWorkspace ?? UnsupportedWorkspace),
+  }
+
+  return {
+    ...input.rewoundSession,
+    branches: [...input.rewoundSession.branches, futureBranch],
+  }
+}
+
 export function renameBranch(session: ChatSession, branchId: string, name: string): ChatSession {
   const normalized = name.replace(/\s+/g, ' ').trim().truncate(BranchNameMaxChars)
   if (normalized.isBlank) return session

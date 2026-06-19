@@ -178,6 +178,15 @@ const FallbackSubAgentCodenames = [
 
 const SubAgentTransientRetryMaxAttempts = 2
 
+function normalizeResumeIdentityString(value: LooseOptional<string>): string {
+  return value?.trim() ?? ''
+}
+
+function sameStringList(left: readonly string[], right: readonly string[]): boolean {
+  if (left.length !== right.length) return false
+  return left.every((item, index) => item === right[index])
+}
+
 /**
  * 按需子智能体派发器。
  *
@@ -244,9 +253,43 @@ class SubAgentDispatcher {
       : null
     const isResume = !!existingSession
 
+    const dispatchRequest = isResume
+      ? this.buildResumeDispatchRequest(request, existingSession!)
+      : request
+
+    const subagentType = resolveSubAgentTypeId(
+      dispatchRequest.input.subagentType,
+      'general',
+      'dispatch_agent.subagentType'
+    )
+    const readonlyMode = resolveReadonlyMode(subagentType, dispatchRequest.input.readonly)
+    const typeConfig = this.resolveEffectiveTypeConfig(subagentType, readonlyMode)
+    const initialToolCategories = this.resolveInitialToolCategories(
+      dispatchRequest,
+      typeConfig,
+      readonlyMode
+    )
+
     if (isResume && requestedThreadId) {
+      const resumeIdentityError = this.validateResumeIdentity(
+        dispatchRequest,
+        executionKey,
+        requestedThreadId,
+        existingSession!,
+        typeConfig,
+        readonlyMode,
+        initialToolCategories
+      )
+      if (resumeIdentityError) return this.formatTaskResult(
+          buildSubAgentTaskResult({
+            threadId: requestedThreadId,
+            text: resumeIdentityError,
+            status: 'failed',
+          })
+        )
+
       const resumeEarly = this.tryResumeExistingSession(
-        request,
+        dispatchRequest,
         executionKey,
         requestedThreadId,
         dispatchMode,
@@ -255,17 +298,9 @@ class SubAgentDispatcher {
       if (resumeEarly) return resumeEarly
     }
 
-    const subagentType = resolveSubAgentTypeId(
-      isResume ? existingSession!.subagent_type : request.input.subagentType,
-      'general',
-      'dispatch_agent.subagentType'
-    )
-    const readonlyMode = resolveReadonlyMode(subagentType, request.input.readonly)
-    const typeConfig = this.resolveEffectiveTypeConfig(subagentType, readonlyMode)
-
     if (!isResume) {
       const preCheck = preCheckSubAgentDispatch({
-        prompt: request.input.prompt,
+        prompt: dispatchRequest.input.prompt,
         subagent_type: subagentType,
         thread_id: requestedThreadId,
       })
@@ -288,14 +323,14 @@ class SubAgentDispatcher {
     }
 
     const title =
-      request.input.description?.trim() ||
-      request.input.prompt.trim().truncate(80) ||
+      dispatchRequest.input.description?.trim() ||
+      dispatchRequest.input.prompt.trim().truncate(80) ||
       `${typeConfig.subagentType} sub-agent`
 
     const signature = this.progressLedger.buildSignature(
       typeConfig.subagentType,
-      request.input.prompt,
-      request.input.description
+      dispatchRequest.input.prompt,
+      dispatchRequest.input.description
     )
     let progressEvaluation: ReturnType<SubAgentProgressLedger['evaluate']> | { kind: 'continue' } =
       { kind: 'continue' }
@@ -326,7 +361,7 @@ class SubAgentDispatcher {
         ? requestedThreadId
         : `subagent:${randomUUID()}`
     const agentName = this.resolveAgentName(
-      request.input.agentName ?? existingSession?.request.agent_name,
+      dispatchRequest.input.agentName ?? existingSession?.request.agent_name,
       threadId
     )
     const workerPhase = mapSubAgentWorkerPhase(typeConfig.subagentType)
@@ -346,9 +381,9 @@ class SubAgentDispatcher {
       retryState
     )
 
-    const resolvedModel = request.input.model?.trim() || null
+    const resolvedModel = dispatchRequest.input.model?.trim() || null
     const statusBase = {
-      request,
+      request: dispatchRequest,
       threadId,
       executionKey,
       title,
@@ -361,19 +396,14 @@ class SubAgentDispatcher {
 
     this.emitWorkerStatus({ ...statusBase, status: 'pending', summary: title })
 
-    const initialToolCategories = this.resolveInitialToolCategories(
-      request,
-      typeConfig,
-      readonlyMode
-    )
-    const autonomousParentCtx = this.buildAutonomousParentCtx(request.parentCtx)
+    const autonomousParentCtx = this.buildAutonomousParentCtx(dispatchRequest.parentCtx)
 
     if (isResume) {
       this.sessionStore.updateSession(threadId, {
         status: 'running',
         request: {
-          prompt: request.input.prompt,
-          description: request.input.description,
+          prompt: dispatchRequest.input.prompt,
+          description: dispatchRequest.input.description,
           mode: dispatchMode,
           readonly: readonlyMode,
         },
@@ -382,19 +412,23 @@ class SubAgentDispatcher {
       this.sessionStore.createSession({
         threadId,
         executionId: executionKey,
-        parentSessionId: request.parentCtx.sessionId,
+        parentSessionId: dispatchRequest.parentCtx.sessionId,
         subagentType: typeConfig.subagentType,
-        prompt: request.input.prompt,
-        description: request.input.description,
+        prompt: dispatchRequest.input.prompt,
+        description: dispatchRequest.input.description,
         mode: dispatchMode,
         readonly: readonlyMode,
+        toolScope: dispatchRequest.input.toolScope ?? 'type_default',
+        toolCategories: initialToolCategories,
+        model: resolvedModel,
+        routeCategory: this.resolveRouteCategory(dispatchRequest, typeConfig),
         agentName,
       })
     }
 
     try {
       const authorizationError = await this.authorizeSubAgentDispatch(
-        request,
+        dispatchRequest,
         typeConfig,
         title,
         initialToolCategories,
@@ -421,7 +455,7 @@ class SubAgentDispatcher {
     } catch (error) {
       const appError = AppError.from(error)
       if (!isResume) this.refundDispatchSlot(executionKey)
-      if (this.isAbortError(appError, request.parentCtx)) {
+      if (this.isAbortError(appError, dispatchRequest.parentCtx)) {
         const taskResult = buildSubAgentTaskResult({
           threadId,
           text: '子智能体已中断。',
@@ -457,12 +491,12 @@ class SubAgentDispatcher {
     if (dispatchMode === 'async') {
       this.sessionStore.setStatus(threadId, 'running')
       const backgroundJobId = this.startAsyncBackgroundJob({
-        request,
+        request: dispatchRequest,
         threadId,
         title,
       })
       void this.runWorker({
-        request,
+        request: dispatchRequest,
         autonomousParentCtx,
         typeConfig,
         workerEvents,
@@ -489,7 +523,7 @@ class SubAgentDispatcher {
     }
 
     return this.runWorker({
-      request,
+      request: dispatchRequest,
       autonomousParentCtx,
       typeConfig,
       workerEvents,
@@ -726,6 +760,89 @@ class SubAgentDispatcher {
       this.sessionStore.setStatus(threadId, 'aborted')
     }
     return this.formatTaskResult(taskResult)
+  }
+
+  private buildResumeDispatchRequest(
+    request: SubAgentDispatchRequest,
+    session: NonNullable<ReturnType<SubAgentSessionStore['getSession']>>
+  ): SubAgentDispatchRequest {
+    const storedRequest = session.request
+    const storedToolCategories = storedRequest.tool_categories
+      ? [...storedRequest.tool_categories]
+      : undefined
+    const storedReadonly = optionalWhen(isBoolean, storedRequest.readonly)
+    return {
+      ...request,
+      input: {
+        ...request.input,
+        subagentType: request.input.subagentType ?? storedRequest.subagent_type,
+        toolScope: request.input.toolScope ?? storedRequest.tool_scope ?? 'type_default',
+        toolCategories: request.input.toolCategories ?? storedToolCategories,
+        readonly: isBoolean(request.input.readonly)
+          ? request.input.readonly
+          : storedReadonly,
+        model: request.input.model ?? toOptional(storedRequest.model),
+        routeCategory: request.input.routeCategory ?? toOptional(storedRequest.route_category),
+      },
+    }
+  }
+
+  private validateResumeIdentity(
+    request: SubAgentDispatchRequest,
+    executionKey: string,
+    threadId: string,
+    session: NonNullable<ReturnType<SubAgentSessionStore['getSession']>>,
+    typeConfig: ResolvedSubAgentTypeConfig,
+    readonlyMode: boolean,
+    toolCategories: readonly ToolCategoryId[]
+  ): Nullable<string> {
+    const reject = (reason: string): string =>
+      `不能续跑子智能体 ${threadId}：${reason}。请新派发一个子 Agent。`
+
+    if (session.execution_id !== executionKey) return reject(
+        `threadId 属于 execution "${session.execution_id}"，当前 execution 是 "${executionKey}"`
+      )
+
+    if (session.parent_session_id !== request.parentCtx.sessionId) return reject(
+        `threadId 属于 parent session "${session.parent_session_id}"，当前 parent session 是 "${request.parentCtx.sessionId}"`
+      )
+
+    if (session.subagent_type !== typeConfig.subagentType) return reject(
+        `threadId 属于 sub-agent type "${session.subagent_type}"，当前请求是 "${typeConfig.subagentType}"`
+      )
+
+    const storedRequest = session.request
+    const storedReadonly = isBoolean(storedRequest.readonly)
+      ? storedRequest.readonly
+      : resolveReadonlyMode(session.subagent_type)
+    if (storedReadonly !== readonlyMode) return reject(
+        `threadId 的 readonly=${storedReadonly}，当前请求 readonly=${readonlyMode}`
+      )
+
+    const storedToolScope = storedRequest.tool_scope ?? 'type_default'
+    const currentToolScope = request.input.toolScope ?? 'type_default'
+    if (storedToolScope !== currentToolScope) return reject(
+        `threadId 使用 tool_scope "${storedToolScope}"，当前请求是 "${currentToolScope}"`
+      )
+
+    const storedToolCategories = storedRequest.tool_categories ?? []
+    if (!sameStringList(storedToolCategories, toolCategories)) return reject(
+        `threadId 使用工具分类 "${storedToolCategories.join(', ')}"，当前请求是 "${toolCategories.join(', ')}"`
+      )
+
+    const storedModel = normalizeResumeIdentityString(storedRequest.model)
+    const currentModel = normalizeResumeIdentityString(request.input.model)
+    if (storedModel !== currentModel) return reject(
+        `threadId 使用 model "${storedModel || 'default'}"，当前请求是 "${currentModel || 'default'}"`
+      )
+
+    const storedRouteCategory = storedRequest.route_category ?? typeConfig.routeCategory
+    const currentRouteCategory = this.resolveRouteCategory(request, typeConfig)
+    if (storedRouteCategory !== currentRouteCategory) return reject(
+        `threadId 使用 route_category "${storedRouteCategory}"，当前请求是 "${currentRouteCategory}"`
+      )
+
+    return null
   }
 
   private tryResumeExistingSession(
@@ -1227,6 +1344,7 @@ class SubAgentDispatcher {
           events: args.workerEvents,
           streamTextDeltas: true,
           identity: args.title,
+          contextEpochScope: args.threadId,
           context: args.request.input.description,
           softDeadlineAt: toOptional(args.softDeadlineAt),
           turnCapDisabled: false,

@@ -5,6 +5,7 @@ import { promisify } from 'node:util'
 import { AppError } from '@velaros/core/error'
 import type { SystemProcessInfo, SystemProcessQueryOptions } from '@velaros/core/types'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
+import { parseProcessRows, type ParsedProcessRow } from '@velaros/core/utils/SystemProcessParsers'
 
 import { shellEnvService } from '../../../storage/core/ShellEnv'
 
@@ -13,24 +14,11 @@ const MAX_COMMAND_BUFFER = 8 * 1024 * 1024
 const DEFAULT_LIST_LIMIT = 30
 const MAX_LIST_LIMIT = 100
 
-/** 从平台进程列表命令解析出来的原始进程行。 */
-interface ParsedProcessRow {
-  pid: number
-  ppid: number
-  user: string
-  startTime: string
-  status: string
-  cpuPercent: number
-  memoryBytes: number
-  name: string
-  command: string
-}
-
 /**
  * 系统进程存储。
  *
  * 通过平台兼容层选择进程列表命令，解析后按 pid/user/name/command/CPU/内存过滤，
- * 可选再用 lsof 查询每个进程的 cwd。
+ * 可选再按当前平台能力补齐每个进程的 cwd。
  */
 class ProcessStore {
   private readonly log = Log.tag('ProcessStore')
@@ -39,7 +27,7 @@ class ProcessStore {
   public async listProcesses(options: SystemProcessQueryOptions = {}): Promise<SystemProcessInfo[]> {
     const commandSpec = platformCompatibility.getProcessListCommandSpec()
     if (!commandSpec) {
-      throw new AppError('PLATFORM', '当前暂不支持在 Windows 上列出系统进程。')
+      throw new AppError('PLATFORM', '当前平台暂不支持列出系统进程。')
     }
 
     const shellEnv = await shellEnvService.getShellEnv()
@@ -56,10 +44,7 @@ class ProcessStore {
     const minMemoryBytes = options.minMemoryBytes ?? 0
     const limit = this.normalizeLimit(options.limit, pidSet?.size)
 
-    const rows = stdout
-      .split(/\r?\n/)
-      .map((line) => this.parseProcessLine(line))
-      .filter((row): row is ParsedProcessRow => isPresent(row))
+    const rows = parseProcessRows(stdout, platformCompatibility.getPlatform())
       .filter((row) => {
         if (pidSet && !pidSet.has(row.pid)) return false
 
@@ -97,6 +82,10 @@ class ProcessStore {
   /** 批量查询 cwd，并对 pid 去重。 */
   private async lookupCwds(pids: number[]): Promise<Map<number, Nullable<string>>> {
     const uniquePids = [...new Set(pids)].filter((pid) => Number.isInteger(pid) && pid > 0)
+    if (platformCompatibility.getPlatform() === 'win32') {
+      return new Map(uniquePids.map((pid) => [pid, null]))
+    }
+
     const entries = await Promise.all(
       uniquePids.map(async (pid) => [pid, await this.lookupCwd(pid)] as const)
     )
@@ -129,31 +118,6 @@ class ProcessStore {
     }
   }
 
-  /** 解析平台进程命令的一行输出，不符合预期的行直接忽略。 */
-  private parseProcessLine(line: string): Nullable<ParsedProcessRow> {
-    const trimmedLine = line.trimEnd()
-    if (!trimmedLine) return null
-
-    const match =
-      /^\s*(\d+)\s+(\d+)\s+(\S+)\s+([A-Za-z]{3}\s+[A-Za-z]{3}\s+\d+\s+\d{2}:\d{2}:\d{2}\s+\d{4})\s+(\S+)\s+([0-9.]+)\s+(\d+)\s+(\S+)\s+(.+?)\s*$/.exec(
-        trimmedLine
-      )
-
-    if (!match) return null
-
-    return {
-      pid: Number(match[1]),
-      ppid: Number(match[2]),
-      user: match[3],
-      startTime: match[4],
-      status: match[5],
-      cpuPercent: Number(match[6]),
-      memoryBytes: Number(match[7]) * 1024,
-      name: match[8],
-      command: match[9],
-    }
-  }
-
   /** 把 pid 和 pids 两种筛选入参合并成去重集合。 */
   private normalizePidSet(options: SystemProcessQueryOptions): Nullable<Set<number>> {
     const values = [...(options.pid ? [options.pid] : []), ...(options.pids ?? [])].filter(
@@ -173,7 +137,7 @@ class ProcessStore {
       return userInfo().username
     } catch (error) {
       this.log.debug('解析当前系统用户失败', { error })
-      return toNullable(process.env.USER ?? process.env.LOGNAME)
+      return toNullable(process.env.USER ?? process.env.LOGNAME ?? process.env.USERNAME)
     }
   }
 

@@ -34,6 +34,7 @@ import type {
   WorkspaceVerificationRunResult,
   WorkspaceVerificationStatus,
 } from '@velaros/core/types'
+import { commandEvidenceMatches } from '@velaros/core/utils/CommandEvidenceMatcher'
 
 import {
   CodingSessionEditResultHelper,
@@ -135,6 +136,7 @@ class CodingSessionTracker {
    */
   private consecutiveVerificationFailures = 0
   private readonly passedVerificationFingerprintsByVersion = new Map<number, Set<string>>()
+  private readonly passedVerificationCommandsByVersion = new Map<number, Set<string>>()
   /**
    * 工具运行时使用计数（冷热感知换页用）：每次工具成功执行 +1。
    * 工具换页在触达分区字节预算时，据此优先保留“工作集”（本会话用过的热工具），
@@ -615,6 +617,7 @@ class CodingSessionTracker {
     if (!fingerprint || !this.isPassedVerificationResult(toolName, result)) return
 
     this.getPassedVerificationFingerprintsForCurrentVersion().add(fingerprint)
+    this.recordPassedVerificationCommandForCurrentVersion(toolName, args)
   }
 
   public getRedundantToolCallMessage(
@@ -644,7 +647,10 @@ class CodingSessionTracker {
 
     if (isTrue(args.allowRepeat)) return null
 
-    if (!this.getPassedVerificationFingerprintsForCurrentVersion().has(fingerprint)) return null
+    if (
+      !this.getPassedVerificationFingerprintsForCurrentVersion().has(fingerprint) &&
+      !this.hasPassedVerificationCommandForCurrentVersion(args.command)
+    ) return null
 
     return this.recordDedupeHit([
       '已拦截重复验证：同一轮改动后已经成功运行过相同的验证步骤。',
@@ -1472,6 +1478,44 @@ class CodingSessionTracker {
     const fingerprints = new Set<string>()
     this.passedVerificationFingerprintsByVersion.set(this.editVersion, fingerprints)
     return fingerprints
+  }
+
+  private getPassedVerificationCommandsForCurrentVersion(): Set<string> {
+    const existing = this.passedVerificationCommandsByVersion.get(this.editVersion)
+    if (existing) return existing
+
+    const MaxRetainedEditVersions = 8
+    if (this.passedVerificationCommandsByVersion.size >= MaxRetainedEditVersions) {
+      const iter = this.passedVerificationCommandsByVersion.keys()
+      while (this.passedVerificationCommandsByVersion.size >= MaxRetainedEditVersions) {
+        const next = iter.next()
+        if (next.done) break
+        this.passedVerificationCommandsByVersion.delete(next.value)
+      }
+    }
+
+    const commands = new Set<string>()
+    this.passedVerificationCommandsByVersion.set(this.editVersion, commands)
+    return commands
+  }
+
+  private recordPassedVerificationCommandForCurrentVersion(
+    toolName: string,
+    args: Record<string, unknown>
+  ): void {
+    if (toolName !== 'bash' && toolName !== 'ws_run_command') return
+    const command = args.command
+    if (!isString(command) || !command.trim()) return
+
+    this.getPassedVerificationCommandsForCurrentVersion().add(command.trim())
+  }
+
+  private hasPassedVerificationCommandForCurrentVersion(command: unknown): boolean {
+    if (!isString(command) || !command.trim()) return false
+    const cited = command.trim()
+    return [...this.getPassedVerificationCommandsForCurrentVersion()].some((ran) =>
+      commandEvidenceMatches(cited, ran, { allowInsertedTokens: false })
+    )
   }
 
   private buildVerificationToolFingerprint(

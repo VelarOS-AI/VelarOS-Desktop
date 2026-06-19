@@ -27,6 +27,7 @@ export interface KernelPermissionDecisionResult {
 interface KernelPermissionRule {
   raw: string
   toolName: string
+  toolNameRegex?: RegExp
   subjectRegex?: RegExp
 }
 
@@ -93,8 +94,13 @@ function parseRule(raw: string): KernelPermissionRule {
   return {
     raw: trimmed,
     toolName,
+    toolNameRegex: hasGlobSyntax(toolName) ? globToRegExp(toolName) : undefined,
     subjectRegex: subjectPattern ? globToRegExp(subjectPattern) : undefined,
   }
+}
+
+function hasGlobSyntax(value: string): boolean {
+  return value.includes('*') || value.includes('?')
 }
 
 function globToRegExp(pattern: string): RegExp {
@@ -181,7 +187,7 @@ function ruleMatchesTool(rule: KernelPermissionRule, toolName: string): boolean 
   if (rule.toolName === toolName) return true
   if (rule.toolName === AbstractShellToolName) return ShellCommandToolNames.has(toolName)
   if (rule.toolName === AbstractEditToolName) return FileMutationToolNames.has(toolName)
-  return false
+  return !!rule.toolNameRegex?.test(toolName)
 }
 
 function normalizeSessionGrantToolName(toolName: string): string {

@@ -1,6 +1,6 @@
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process'
 
-import { type ComputerHelperLaunchSpec,resolveComputerHelper } from './ComputerHelperResolver'
+import { type ComputerHelperLaunchSpec, resolveComputerHelper } from './ComputerHelperResolver'
 import {
   decodeComputerResponse,
   drainResponseLines,
@@ -18,13 +18,15 @@ import type {
   ComputerTypeResult,
 } from './types'
 
-/** Minimal child-process surface the manager depends on (injectable for tests). */
+type Nullable<T> = T | null
+
+/** manager 依赖的最小子进程接口，测试中可注入替身。 */
 export interface ComputerSidecarProcess {
   stdin: { write(chunk: string): void; end(): void }
   stdout: { on(event: 'data', listener: (chunk: Buffer | string) => void): void }
   stderr: { on(event: 'data', listener: (chunk: Buffer | string) => void): void }
   on(event: 'error', listener: (error: Error) => void): void
-  on(event: 'exit', listener: (code: number | null) => void): void
+  on(event: 'exit', listener: (code: Nullable<number>) => void): void
   kill(signal?: NodeJS.Signals): void
 }
 
@@ -33,13 +35,13 @@ export type ComputerSidecarSpawner = (
 ) => ComputerSidecarProcess
 
 export interface ComputerSidecarManagerOptions {
-  /** Override helper resolution (testing or custom packaging). */
-  resolveHelper?: () => ComputerHelperLaunchSpec | null
-  /** Override process spawning (tests inject a fake duplex). */
+  /** 覆盖 helper 解析逻辑，用于测试或自定义打包。 */
+  resolveHelper?: () => Nullable<ComputerHelperLaunchSpec>
+  /** 覆盖子进程创建逻辑，测试中注入假 duplex。 */
   spawnProcess?: ComputerSidecarSpawner
-  /** Per-request timeout in ms. Default 15000. */
+  /** 单个请求超时时间，单位毫秒，默认 15000。 */
   requestTimeoutMs?: number
-  /** Optional logger sink for diagnostics. */
+  /** 可选诊断日志接收器。 */
   onLog?: (message: string) => void
 }
 
@@ -65,26 +67,19 @@ function defaultSpawner(spec: ComputerHelperLaunchSpec): ComputerSidecarProcess 
 }
 
 /**
- * Long-lived manager for the OS-level desktop-control Python sidecar.
+ * 桌面控制辅助进程的长生命周期管理器。
  *
- * Responsibilities (Phase 1):
- *  - lazily spawn the platform helper and complete a readiness handshake,
- *  - correlate JSON request/response pairs over the stdio protocol,
- *  - expose typed Phase 1 actions (screenshot/screen_size/move/click/type/key),
- *  - report graceful "unavailable" status when Python/deps/display are missing,
- *  - dispose cleanly.
- *
- * The manager never auto-spawns until an action (or `ensureAvailable`) is called,
- * so importing it in tests/CI is side-effect free.
+ * 负责懒启动平台脚本、完成握手、关联请求响应、报告可用性并释放资源。
+ * 在调用动作或 ensureAvailable 前不会自动启动，测试和 CI 中导入没有副作用。
  */
 export class ComputerSidecarManager {
-  private readonly resolveHelper: () => ComputerHelperLaunchSpec | null
+  private readonly resolveHelper: () => Nullable<ComputerHelperLaunchSpec>
   private readonly spawnProcess: ComputerSidecarSpawner
   private readonly requestTimeoutMs: number
   private readonly onLog?: (message: string) => void
 
-  private child: ComputerSidecarProcess | null = null
-  private startPromise: Promise<void> | null = null
+  private child: Nullable<ComputerSidecarProcess> = null
+  private startPromise: Nullable<Promise<void>> = null
   private stdoutBuffer = ''
   private stderrBuffer = ''
   private ready = false
@@ -99,25 +94,22 @@ export class ComputerSidecarManager {
     this.onLog = options.onLog
   }
 
-  /** True once the sidecar handshake has completed. */
+  /** sidecar ready 握手完成后返回 true。 */
   public isReady(): boolean {
     return this.ready
   }
 
   /**
-   * Probe whether desktop control can run: resolves the helper, starts it, and
-   * runs `check`. Never throws — returns a structured availability result.
+   * 探测桌面控制是否可用：解析 helper、启动进程并执行 check。
+   *
+   * 该方法不向外抛错，而是返回结构化可用性结果。
    */
   public async ensureAvailable(): Promise<ComputerAvailability> {
     const spec = this.resolveHelper()
     if (!spec) return {
         available: false,
-        reason:
-          process.platform === 'linux' ? 'unsupported-platform' : 'helper-missing',
-        detail:
-          process.platform === 'linux'
-            ? 'Linux desktop control is not supported in Phase 1.'
-            : 'Desktop-control helper script was not found.',
+        reason: 'helper-missing',
+        detail: 'Desktop-control helper script was not found.',
       }
 
     try {
@@ -137,9 +129,7 @@ export class ComputerSidecarManager {
       return {
         available: !permissionMissing,
         reason: permissionMissing ? 'permission-missing' : 'available',
-        detail: permissionMissing
-          ? 'Desktop control requires Accessibility and Screen Recording permissions.'
-          : null,
+        detail: permissionMissing ? this.permissionMissingDetail(permissions) : null,
         permissions,
       }
     } catch (error) {
@@ -180,7 +170,7 @@ export class ComputerSidecarManager {
     return this.request<ComputerKeyResult>('key', { keys })
   }
 
-  /** Send a command and await its correlated response. Starts the sidecar lazily. */
+  /** 发送命令并等待关联响应；必要时会懒启动 sidecar。 */
   public async request<TResult>(
     command: ComputerCommand,
     payload: Record<string, unknown>
@@ -211,7 +201,7 @@ export class ComputerSidecarManager {
     })
   }
 
-  /** Idempotently start the sidecar and wait for the readiness handshake. */
+  /** 幂等启动 sidecar，并等待 ready 握手。 */
   public start(): Promise<void> {
     if (this.disposed) return Promise.reject(new Error('Computer sidecar has been disposed'))
     if (this.ready) return Promise.resolve()
@@ -273,7 +263,7 @@ export class ComputerSidecarManager {
     return this.startPromise
   }
 
-  /** Terminate the sidecar and reject any in-flight requests. */
+  /** 终止 sidecar，并拒绝仍在进行中的请求。 */
   public dispose(): void {
     this.disposed = true
     this.rejectAllPending(new Error('Computer sidecar disposed.'))
@@ -294,7 +284,7 @@ export class ComputerSidecarManager {
         continue
       }
 
-      // id=0 is the readiness handshake emitted at startup.
+      // id=0 是启动时发出的 ready 握手。
       if (response.id === 0) {
         onReady()
         continue
@@ -322,6 +312,14 @@ export class ComputerSidecarManager {
     return 'spawn-failed'
   }
 
+  private permissionMissingDetail(permissions: ComputerPermissionStatus): string {
+    if (permissions.platform === 'linux') {
+      return 'Linux desktop control requires a graphical display session with screenshot and input access.'
+    }
+
+    return 'Desktop control requires Accessibility and Screen Recording permissions.'
+  }
+
   private rejectAllPending(error: Error): void {
     for (const [, pending] of this.pending) {
       clearTimeout(pending.timer)
@@ -337,12 +335,12 @@ export class ComputerSidecarManager {
       try {
         this.child.stdin.end()
       } catch {
-        // ignore
+        // 忽略释放阶段的 best-effort 失败。
       }
       try {
         this.child.kill('SIGTERM')
       } catch {
-        // ignore
+        // 忽略释放阶段的 best-effort 失败。
       }
       this.child = null
     }

@@ -44,6 +44,7 @@ export function createMemoryRelevanceReranker(
     })
     const result = await modelRequestService.selectRelevantMemories<{ selected_ids?: string[] }>({
       model: runtime.provider(runtime.model, runtime.modelRequestOptions),
+      modelRequestOptions: runtime.modelRequestOptions,
       prompt: buildSelectionPrompt(query, manifest, recentTools),
       schema: MemorySelectionOutputSchema,
       schemaName: 'memory_relevance_selection',

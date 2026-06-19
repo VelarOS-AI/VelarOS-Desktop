@@ -11,7 +11,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['dev:vite-main', 'node scripts/devFast.mjs --vite-main'],
   [
     'build',
-    'bun run check && electron-vite build && node scripts/packageCodeGraphResources.mjs && node scripts/packageMarkItDownResources.mjs',
+    'bun run check && electron-vite build && node scripts/packageCodeGraphResources.mjs && node scripts/packageMarkItDownResources.mjs && node scripts/packageComputerUseResources.mjs',
   ],
   ['scripts:help', 'node scripts/package-scripts/help.mjs'],
   ['scripts:run', 'node scripts/package-scripts/run.mjs'],

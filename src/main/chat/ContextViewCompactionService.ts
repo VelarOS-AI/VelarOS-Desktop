@@ -454,7 +454,8 @@ class ContextViewCompactionService {
 
     const semanticHistory = this.historyHelper.assembleSemanticHistory(
       this.historyHelper.wrapSemanticSummary(summaryBody),
-      plan.recentMessages
+      plan.recentMessages,
+      plan.preservedMessages
     )
     const estimatedAfter = this.historyHelper.estimateContextUsage(
       input.model,
@@ -480,7 +481,7 @@ class ContextViewCompactionService {
         history: semanticHistory,
         estimatedBefore: plan.estimatedBefore,
         estimatedAfter,
-        removedMessages: Math.max(input.history.length - semanticHistory.length, 0),
+        removedMessages: plan.olderMessages.length,
         passes: 1,
         keptRecentTurns: plan.keptRecentTurns,
         targetPercent: estimatedAfter.percent,
@@ -581,6 +582,7 @@ class ContextViewCompactionService {
         olderMessages: input.olderMessages,
         ruleSummary: input.ruleSummary,
         targetChars: semanticSummaryTargetChars,
+        modelRequestOptions: runtime.modelRequestOptions,
       })
       return this.semanticSummaryResolution(summary, {
         status: 'empty',

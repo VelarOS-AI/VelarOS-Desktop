@@ -111,6 +111,8 @@ export interface SearchResult {
   backend?: "ripgrep" | "adapters";
   /** 已扫描文件数（仅 adapter 后端，best-effort）。 */
   scannedFiles?: number;
+  /** 搜索后端的非致命诊断，例如 timeout 导致结果不完整。 */
+  diagnostics?: string[];
   /** 命令型后端暴露给宿主处理的工具需求。 */
   toolRequirements?: CommandToolRequirement[];
 }

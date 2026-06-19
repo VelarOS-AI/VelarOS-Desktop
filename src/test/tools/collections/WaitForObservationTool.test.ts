@@ -16,6 +16,7 @@ import { test } from 'bun:test'
 import type { SystemBackgroundTaskRecord } from '@velaros/core/types'
 
 import { builtinTools } from '../../../main/tools/collections/builtin/Collection'
+import { observeHttp } from '../../../main/tools/collections/builtin/WaitForObservationNetworkObservers'
 import { waitForObservationTools } from '../../../main/tools/collections/builtin/WaitForObservation.tool'
 
 const waitForObservation = waitForObservationTools.wait_for_observation
@@ -209,6 +210,34 @@ test('wait_for_observation observes a background task after polling', async () =
   assert.equal(result.observation.evidence.status, 'exited')
   assert.equal(result.observation.evidence.recentOutput, 'ready in 420ms')
   assert.ok(result.attempts >= 2)
+})
+
+test('wait_for_observation http observer refuses metadata addresses before fetch', async () => {
+  const originalFetch = globalThis.fetch
+  let fetchCalls = 0
+  globalThis.fetch = ((async () => {
+    fetchCalls += 1
+    return new Response('unexpected')
+  }) as typeof fetch)
+
+  try {
+    const observation = await observeHttp(
+      {
+        kind: 'http',
+        url: 'http://169.254.169.254/latest/meta-data/',
+      },
+      {
+        abortSignal: new AbortController().signal,
+      } as any
+    )
+
+    assert.equal(fetchCalls, 0)
+    assert.equal(observation.matched, false)
+    assert.match(observation.summary, /refusing to fetch internal address/)
+    assert.match(String(observation.evidence?.error), /169\.254\.169\.254/)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
 })
 
 test('wait_for_observation times out with the last background task evidence', async () => {

@@ -14,6 +14,7 @@ import {
   isShellCommandLikelyMutating,
   isShellCommandReadOnly,
   isParallelCommandExecutionSafe,
+  shouldReapForegroundProcessGroupAfterExit,
 } from '@velaros/core/utils/CommandExecutionPolicy'
 
 test('analyzeCommandExecution marks dangerous commands for confirmation', () => {
@@ -64,6 +65,22 @@ test('analyzeCommandExecution detects long-running background commands and ports
   assert.match(message, /长期驻留/)
 })
 
+test('analyzeCommandExecution detects arity-style development task wrappers', () => {
+  const denoPlan = analyzeCommandExecution('deno task dev --port 8000')
+  const turboPlan = analyzeCommandExecution('turbo run dev --filter app')
+  const wrappedPackagePlan = analyzeCommandExecution('time bun run dev --port 5173')
+
+  assert.equal(denoPlan.shouldStartInBackground, true)
+  assert.equal(denoPlan.shouldRequestConfirmation, true)
+  assert.deepEqual(denoPlan.ports, [8000])
+  assert.match(denoPlan.reason ?? '', /开发服务器|前端开发服务/)
+  assert.equal(turboPlan.shouldStartInBackground, true)
+  assert.equal(turboPlan.shouldRequestConfirmation, true)
+  assert.equal(wrappedPackagePlan.shouldStartInBackground, true)
+  assert.equal(wrappedPackagePlan.shouldRequestConfirmation, true)
+  assert.deepEqual(wrappedPackagePlan.ports, [5173])
+})
+
 test('analyzeCommandExecution does not treat stderr redirection as a background operator', () => {
   const plan = analyzeCommandExecution('bun run scripts:run typecheck:node 2>&1 | head -80')
 
@@ -78,6 +95,14 @@ test('analyzeCommandExecution still detects a standalone trailing background ope
   assert.equal(plan.shouldStartInBackground, true)
   assert.equal(plan.shouldRequestConfirmation, true)
   assert.match(plan.reason ?? '', /后台执行操作符/)
+})
+
+test('shouldReapForegroundProcessGroupAfterExit preserves explicit keepalive commands only', () => {
+  assert.equal(shouldReapForegroundProcessGroupAfterExit('sleep 60 >/dev/null 2>&1 &'), true)
+  assert.equal(shouldReapForegroundProcessGroupAfterExit('nohup sleep 60 >/dev/null 2>&1 &'), false)
+  assert.equal(shouldReapForegroundProcessGroupAfterExit('setsid sleep 60 >/dev/null 2>&1 &'), false)
+  assert.equal(shouldReapForegroundProcessGroupAfterExit('sleep 60 >/dev/null 2>&1 & disown'), false)
+  assert.equal(shouldReapForegroundProcessGroupAfterExit('sleep 60'), false)
 })
 
 test('isParallelCommandExecutionSafe requires an explicit short safe command', () => {
@@ -137,6 +162,20 @@ test('isParallelCommandExecutionSafe requires an explicit short safe command', (
     }),
     false
   )
+  assert.equal(
+    isParallelCommandExecutionSafe({
+      command: 'find . -name "*.go" | xargs gofmt -w',
+      parallel: true,
+    }),
+    false
+  )
+  assert.equal(
+    isParallelCommandExecutionSafe({
+      command: 'rg --files | xargs rm',
+      parallel: true,
+    }),
+    false
+  )
 })
 
 test('isShellCommandLikelyMutating classifies command-side writes without argument false positives', () => {
@@ -149,8 +188,26 @@ test('isShellCommandLikelyMutating classifies command-side writes without argume
   assert.equal(isShellCommandLikelyMutating('sort -o sorted.txt input.txt'), true)
   assert.equal(isShellCommandLikelyMutating('go env -w GOPROXY=https://proxy.golang.org,direct'), true)
   assert.equal(isShellCommandLikelyMutating('find . -name "*.tmp" -delete'), true)
+  assert.equal(isShellCommandLikelyMutating('find . -name "*.go" | xargs gofmt -w'), true)
+  assert.equal(isShellCommandLikelyMutating('rg --files | xargs rm'), true)
+  assert.equal(isShellCommandLikelyMutating('printf "%s\\n" 123 | xargs gh pr checkout'), true)
+  assert.equal(isShellCommandLikelyMutating('awk \'BEGIN{system("touch /tmp/reasonix-awk-test")}\' input.txt'), true)
+  assert.equal(isShellCommandLikelyMutating('awk \'BEGIN{print "evil" > "/tmp/reasonix-awk-test"}\' input.txt'), true)
+  assert.equal(isShellCommandLikelyMutating('git archive --output repo.tar HEAD'), true)
+  assert.equal(isShellCommandLikelyMutating('git bundle create repo.bundle HEAD'), true)
+  assert.equal(isShellCommandLikelyMutating('time touch generated.txt'), true)
+  assert.equal(isShellCommandLikelyMutating('timeout 10s touch generated.txt'), true)
+  assert.equal(isShellCommandLikelyMutating('nice touch generated.txt'), true)
+  assert.equal(isShellCommandLikelyMutating('cargo add tokio'), true)
+  assert.equal(isShellCommandLikelyMutating('pip install requests'), true)
+  assert.equal(isShellCommandLikelyMutating('poetry add requests'), true)
+  assert.equal(isShellCommandLikelyMutating('docker image prune'), true)
+  assert.equal(isShellCommandLikelyMutating('kubectl rollout restart deploy/api'), true)
+  assert.equal(isShellCommandLikelyMutating('gh pr checkout 123'), true)
   assert.equal(isShellCommandLikelyMutating('go test ./internal/agent'), false)
   assert.equal(isShellCommandLikelyMutating('echo install'), false)
+  assert.equal(isShellCommandLikelyMutating('rg --files | xargs wc -l'), false)
+  assert.equal(isShellCommandLikelyMutating('awk \'{print ($1 > 0)}\' input.txt'), false)
 })
 
 test('isShellCommandReadOnly distinguishes inspection commands from hidden writes', () => {
@@ -158,7 +215,11 @@ test('isShellCommandReadOnly distinguishes inspection commands from hidden write
   assert.equal(isShellCommandReadOnly('git status --short && git diff'), true)
   assert.equal(isShellCommandReadOnly('cat package.json | head -20'), true)
   assert.equal(isShellCommandReadOnly('command -v bun'), true)
+  assert.equal(isShellCommandReadOnly('time git status --short'), true)
+  assert.equal(isShellCommandReadOnly('timeout 10s git status --short'), true)
   assert.equal(isShellCommandReadOnly('find . -name "*.ts"'), true)
+  assert.equal(isShellCommandReadOnly('gh pr view 123 --json title'), true)
+  assert.equal(isShellCommandReadOnly('docker container ls'), true)
   assert.equal(isShellCommandReadOnly('git diff --output changes.patch'), false)
   assert.equal(isShellCommandReadOnly('git branch feature/new'), false)
   assert.equal(isShellCommandReadOnly('sort -o sorted.txt input.txt'), false)
@@ -174,4 +235,20 @@ test('analyzeCommandExecution exposes the shared read-only command decision', ()
 
   assert.equal(readOnlyPlan.isReadOnly, true)
   assert.equal(writeLikePlan.isReadOnly, false)
+})
+
+test('analyzeCommandExecution requires confirmation for world-writable chmod', () => {
+  const plan = analyzeCommandExecution('chmod 777 script.sh')
+
+  assert.equal(plan.isDangerous, true)
+  assert.equal(plan.shouldRequestConfirmation, true)
+  assert.match(plan.dangerousReason ?? '', /777|权限|可写/)
+})
+
+test('analyzeCommandExecution requires confirmation for gh branch checkouts', () => {
+  const plan = analyzeCommandExecution('gh pr checkout 123')
+
+  assert.equal(plan.isDangerous, true)
+  assert.equal(plan.shouldRequestConfirmation, true)
+  assert.match(plan.dangerousReason ?? '', /GitHub|分支|工作区/)
 })

@@ -14,6 +14,7 @@ import {
   buildPreviewChangeIdKey,
   buildPreviewSummaryMap,
   getErrorMessage,
+  parseFileChangePreviewKey,
 } from '@/components/debug/toolRenders/fileChange/batchEditRenderModel'
 
 const log = Log.tag('batch-edit-previews')
@@ -66,10 +67,13 @@ export function useBatchEditPreviews({
   const loadPreviews = useCallback(async (): Promise<void> => {
     const generation = startBatchEditPreviewGeneration()
     try {
-      const changeIds = previewChangeIdKey.split('\n').filter((changeId) => !changeId.isBlank)
+      const previewRequests = previewChangeIdKey
+        .split('\n')
+        .map(parseFileChangePreviewKey)
+        .filter(isPresent)
       const getFileChangePreview = capabilities.getFileChangePreview
 
-      if (!sessionId || changeIds.isEmpty || !getFileChangePreview) {
+      if (!sessionId || previewRequests.isEmpty || !getFileChangePreview) {
         if (!isBatchEditPreviewGenerationActive(generation)) return
 
         setPreviews(new Map())
@@ -80,13 +84,19 @@ export function useBatchEditPreviews({
       setIsLoadingPreviews(true)
 
       const results = await Promise.all(
-        changeIds.map(async (changeId) => {
+        previewRequests.map(async (request) => {
           try {
-            return Result.unwrap(await getFileChangePreview(sessionId, changeId))
+            return {
+              key: request.key,
+              preview: Result.unwrap(
+                await getFileChangePreview(sessionId, request.changeId, request.path)
+              ),
+            }
           } catch (error) {
             log.debug('读取批量编辑文件变更预览失败', {
               sessionId,
-              changeId,
+              changeId: request.changeId,
+              path: request.path,
               error,
             })
             return null
@@ -97,9 +107,9 @@ export function useBatchEditPreviews({
       if (!isBatchEditPreviewGenerationActive(generation)) return
 
       const nextPreviews = new Map<string, SystemFileChangePreviewResult>()
-      results.forEach((preview) => {
-        if (preview) {
-          nextPreviews.set(preview.changeId, preview)
+      results.forEach((result) => {
+        if (result) {
+          nextPreviews.set(result.key, result.preview)
         }
       })
       setPreviews(nextPreviews)

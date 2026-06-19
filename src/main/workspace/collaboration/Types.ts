@@ -5,6 +5,7 @@ type CollaborationActorKind =
   | 'workspace-command'
   | 'system-command'
   | 'git-ui'
+  | 'file-change-transaction'
   | 'external'
 
 type CollaborationActorStatus =
@@ -33,13 +34,13 @@ type CollaborationConflictPolicy = 'fail-fast' | 'wait'
 interface CollaborationActorInput {
   actorId?: string
   kind: CollaborationActorKind
-  rootPath?: Nullable<string>
-  sessionId?: Nullable<string>
-  executionId?: Nullable<string>
-  threadId?: Nullable<string>
-  model?: Nullable<string>
-  role?: Nullable<string>
-  summary?: Nullable<string>
+  rootPath?: LooseOptional<string>
+  sessionId?: LooseOptional<string>
+  executionId?: LooseOptional<string>
+  threadId?: LooseOptional<string>
+  model?: LooseOptional<string>
+  role?: LooseOptional<string>
+  summary?: LooseOptional<string>
   status?: CollaborationActorStatus
 }
 
@@ -114,7 +115,15 @@ interface CollaborationSnapshot {
 
 interface CollaborationPromptHintRequest {
   rootPath: string
-  requesterActorId?: Nullable<string>
+  requesterActorId?: LooseOptional<string>
+}
+
+interface CollaborationActiveActorRequest {
+  rootPath: string
+  operation: string
+  requesterActorId?: LooseOptional<string>
+  sessionId?: LooseOptional<string>
+  kinds?: readonly CollaborationActorKind[]
 }
 
 type CollaborationOperationInput = Omit<CollaborationLeaseRequest, 'actorId'>
@@ -129,6 +138,7 @@ export type {
   CollaborationAcquireBlocked,
   CollaborationAcquireOk,
   CollaborationAcquireResult,
+  CollaborationActiveActorRequest,
   CollaborationActorHandle,
   CollaborationActorInput,
   CollaborationActorKind,

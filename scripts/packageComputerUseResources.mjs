@@ -63,7 +63,9 @@ function venvPythonPath(venvDir) {
 }
 
 function requirementsFile() {
-  return process.platform === 'win32' ? 'requirements-win.txt' : 'requirements.txt'
+  if (process.platform === 'win32') return 'requirements-win.txt'
+  if (process.platform === 'linux') return 'requirements-linux.txt'
+  return 'requirements.txt'
 }
 
 async function main() {

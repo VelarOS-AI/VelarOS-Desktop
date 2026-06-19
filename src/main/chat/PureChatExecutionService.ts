@@ -1,5 +1,6 @@
 import type { ModelMessage } from 'ai'
 
+import { RunProfileDefinitions } from '@velaros/core/constants/runProfiles'
 import { resolveThinkingDepth } from '@velaros/core/constants/typedFieldAsserts'
 import { AppError } from '@velaros/core/error'
 import type { AppLocale, ChatProviderId, ExecutionRecord } from '@velaros/core/types'
@@ -7,6 +8,7 @@ import { ChatRuntimeEvents } from '@velaros/core/types'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 import {
   AgentModelResolver,
+  applyModelRequestPolicy,
   ModelRequestService,
 } from '@velaros/model-runtime'
 
@@ -81,9 +83,16 @@ class PureChatExecutionService {
               systemConfig.thinkingDepth,
               'pureChat.thinkingDepth'
             ),
+            runProfile: 'tiny',
           },
           systemConfig
         )
+        const pureChatModelRequestOptions = {
+          ...(runtime.modelRequestOptions ?? {}),
+          requestPolicy:
+            runtime.modelRequestOptions?.requestPolicy ??
+            RunProfileDefinitions.tiny.defaults.modelRequestPolicy,
+        }
         const systemPrompt = buildPureChatSystemPrompt(params.config.locale)
 
         events.emitTurnContext(
@@ -109,14 +118,19 @@ class PureChatExecutionService {
           await timers.withTimeout(
             this.pureChatTimeoutMs,
             async (requestSignal) => {
-              const stream = this.modelRequestService.openPureChatStream({
-                model: runtime.provider(runtime.model, runtime.modelRequestOptions),
-                system: systemPrompt,
-                messages: params.messages,
-                abortSignal: requestSignal,
-                maxRetries: AiSdkMaxRetries,
-                onError: () => undefined,
-              })
+              const stream = this.modelRequestService.openPureChatStream(
+                applyModelRequestPolicy(
+                  {
+                    model: runtime.provider(runtime.model, pureChatModelRequestOptions),
+                    system: systemPrompt,
+                    messages: params.messages,
+                    abortSignal: requestSignal,
+                    maxRetries: AiSdkMaxRetries,
+                    onError: () => undefined,
+                  },
+                  pureChatModelRequestOptions
+                )
+              )
 
               for await (const chunk of stream.textStream) {
                 if (requestSignal.aborted) break

@@ -10,6 +10,7 @@ import type {
   WorkbenchTerminalStartResult,
   WorkbenchTerminalStopRequest,
 } from '@velaros/core/types'
+import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
 import type { CommandHelper } from '../storage/commands/Helpers'
@@ -61,8 +62,8 @@ class TerminalSessions {
       throw new AppError('VALIDATION', '工作台终端启动目录必须是目录。')
     }
 
-    const shell = process.env.SHELL || (process.platform === 'win32' ? 'cmd.exe' : '/bin/zsh')
-    const shellArgs = process.platform === 'win32' ? [] : ['-l']
+    const shell = platformCompatibility.getPreferredShellPath(process.env)
+    const shellArgs = platformCompatibility.getInteractiveShellArgs()
     const sessionId = `terminal-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
     const timers = new TimerScope({ name: 'WorkbenchTerminalSession' })
     const child = spawn(shell, shellArgs, {

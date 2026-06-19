@@ -5,6 +5,7 @@ import {
 import { AppError } from '@velaros/core/error'
 import type { ScopedLog } from '@velaros/core/logger'
 import { logRuntime } from '@velaros/core/logger'
+import { isShellCommandReadOnly } from '@velaros/core/utils/CommandExecutionPolicy'
 import type {
   AgentRoleId,
   BrowserCaptureScreenshotOptions,
@@ -74,6 +75,7 @@ interface ToolExecutionPolicyTool<TInput = any> {
 
 interface ToolExecutionPolicyRegistry {
   get(toolName: string): LooseOptional<ToolExecutionPolicyTool<any>>
+  getRegistrationSignature?: (toolName: string) => LooseOptional<string>
   listAvailable(
     toolContext: unknown,
     allowList?: string[],
@@ -127,6 +129,7 @@ interface ToolExecutionPolicyBrowserApi {
 interface ToolExecutionPolicyContext {
   abortSignal: AbortSignal
   log: ScopedLog
+  planningMode?: boolean
   codingSession: ToolExecutionPolicyCodingSession
   browser: ToolExecutionPolicyBrowserApi
   browserControlMode: BrowserControlMode
@@ -137,6 +140,7 @@ interface ToolExecutionPolicyContext {
     toolName: string
   ) => LooseOptional<ToolVisibleSurfaceProfileId>
   getCurrentVisibleToolNames?: () => string[]
+  getCurrentVisibleToolRegistrationSignature?: (toolName: string) => LooseOptional<string>
   execution: LooseOptional<ToolExecutionPolicyExecution>
   orchestrator?: LooseOptional<ToolOrchestratorApi>
   emitProgress?: (chunk: string) => void
@@ -293,6 +297,19 @@ class ToolExecutionPolicy {
   public prepareExecution(request: ToolExecutionRequest): ToolExecutionDecision {
     const toolName = this.resolveCanonicalToolName(request.toolName)
     const canonicalNamePatch = toolName === request.toolName ? {} : { toolName }
+    const advertisedRegistrationSignature =
+      request.baseContext.getCurrentVisibleToolRegistrationSignature?.(toolName)
+    if (advertisedRegistrationSignature) {
+      const currentRegistrationSignature =
+        toNullable(this.toolRegistry.getRegistrationSignature?.(toolName))
+      if (currentRegistrationSignature !== advertisedRegistrationSignature) {
+        return {
+          allowed: false,
+          error: `Stale tool call: ${toolName}`,
+          ...canonicalNamePatch,
+        }
+      }
+    }
     const tool = this.toolRegistry.get(toolName)
     if (!tool) {
       request.baseContext.codingSession.recordInvisibleToolCall?.(request.toolName)
@@ -387,6 +404,21 @@ class ToolExecutionPolicy {
       }
     }
 
+    const planningModeDecision = this.evaluatePlanningModeToolPolicy({
+      toolName,
+      tool,
+      args: policyArgs,
+      toolContext,
+      effect: evaluation.effect,
+    })
+    if (!planningModeDecision.allowed) {
+      return {
+        allowed: false,
+        error: planningModeDecision.reason,
+        ...canonicalNamePatch,
+      }
+    }
+
     return {
       allowed: true,
       prepared: {
@@ -441,6 +473,21 @@ class ToolExecutionPolicy {
     }
     if (args && parseResult.normalized) {
       toolArgsSchemaValidator.replaceRecordContents(args, parseResult.args)
+    }
+
+    const freshApprovalSkipped = await this.ensureFreshToolApproval({
+      toolName,
+      tool: prepared.tool,
+      toolContext: prepared.toolContext,
+    })
+    if (freshApprovalSkipped) {
+      this.recordSuccess({
+        toolName,
+        args: parseResult.args,
+        output: freshApprovalSkipped,
+        toolContext: prepared.toolContext,
+      })
+      return freshApprovalSkipped
     }
 
     const approvalSkipped = await this.ensureSessionToolApproval({
@@ -602,6 +649,65 @@ class ToolExecutionPolicy {
     return this.toolRegistry.getDescriptor(toolName)?.categoryId
   }
 
+  private evaluatePlanningModeToolPolicy(input: {
+    toolName: string
+    tool: ToolExecutionPolicyTool<any>
+    args: Record<string, unknown>
+    toolContext: ToolExecutionPolicyContext
+    effect: ToolEffectDescriptor
+  }): { allowed: boolean; reason: string } {
+    if (!input.toolContext.planningMode) return {
+        allowed: true,
+        reason: 'planning mode is off',
+      }
+
+    if (this.isEffectAllowedInPlanningMode(input.effect)) return {
+        allowed: true,
+        reason: 'read-only or planning capability is allowed in planning mode',
+      }
+
+    if (this.isReadOnlyShellExecutionAllowedInPlanningMode(input)) return {
+        allowed: true,
+        reason: 'read-only process inspection is allowed in planning mode',
+      }
+
+    return {
+      allowed: false,
+      reason: [
+        `Tool "${input.toolName}" is blocked in planning mode.`,
+        `Effect "${input.effect.effectKind}" can change runtime, workspace, memory, browser, or process state.`,
+        'Use read-only inspection and update_plan until the user asks to execute the plan.',
+      ].join(' '),
+    }
+  }
+
+  private isEffectAllowedInPlanningMode(effect: ToolEffectDescriptor): boolean {
+    switch (effect.effectKind) {
+      case 'read':
+      case 'transaction_inspect':
+        return !effect.canMutateWorkspace
+      case 'plan':
+        return true
+      case 'memory':
+        return effect.memoryAccess === 'read'
+      default:
+        return false
+    }
+  }
+
+  private isReadOnlyShellExecutionAllowedInPlanningMode(input: {
+    tool: ToolExecutionPolicyTool<any>
+    args: Record<string, unknown>
+    effect: ToolEffectDescriptor
+  }): boolean {
+    if (input.effect.effectKind !== 'execute') return false
+    if (!input.tool.permissions?.includes('process:exec')) return false
+    if (input.args.background) return false
+
+    const command = input.args.command
+    return isString(command) && isShellCommandReadOnly(command)
+  }
+
   /**
    * 获取工具角色（如 `control`）。
    * 供 ToolExecutor 判定嵌套/包装调用（timed/chain/reflect）是否触达控制类工具——
@@ -613,13 +719,14 @@ class ToolExecutionPolicy {
   }
 
   /** 查询工具自己的并发安全声明；声明抛错时按不安全处理。 */
-  public resolveConcurrencySafe(toolName: string, input: Record<string, unknown>): boolean {
+  public resolveConcurrencySafe(toolName: string, input: unknown): boolean {
     toolName = this.resolveCanonicalToolName(toolName)
     const definition = this.toolRegistry.get(toolName)
     if (!definition?.isConcurrencySafe) return false
+    if (!isPlainObject(input)) return false
 
     try {
-      return definition.isConcurrencySafe(input)
+      return definition.isConcurrencySafe(input as Record<string, unknown>)
     } catch (err) {
       // 工具自定义的并发安全判定函数抛错 → 仍然按不安全处理；但必须留下日志，
       // 否则 tool author 永远没办法知道 isConcurrencySafe 实现里挂了什么异常。
@@ -631,6 +738,71 @@ class ToolExecutionPolicy {
         })
       return false
     }
+  }
+
+  /**
+   * 高影响工具必须每次新鲜确认。
+   *
+   * `memory:write` 会改变长期记忆状态，影响后续会话默认召回；它不能被运行模式、
+   * 已确认 riskScope 或会话类别授权复用绕过。
+   */
+  private async ensureFreshToolApproval(input: {
+    toolName: string
+    tool: ToolExecutionPolicyTool<any>
+    toolContext: ToolExecutionPolicyContext
+  }): Promise<LooseOptional<Record<string, unknown>>> {
+    if (!this.requiresFreshToolApproval(input.tool)) return null
+
+    const execution = input.toolContext.execution
+    if (!execution) return {
+        approved: false,
+        skipped: true,
+        changed: false,
+        toolName: input.toolName,
+        permission: 'memory:write',
+        message: `当前运行上下文不支持记忆写入确认，已跳过 ${input.toolName}。`,
+      }
+
+    const decision = await execution.awaitConfirmationDecision(
+      this.formatFreshToolApprovalMessage({
+        toolName: input.toolName,
+      }),
+      input.toolContext.abortSignal,
+      {
+        approvalRisk: 'high',
+        rememberRiskScope: false,
+        requireManualApproval: true,
+        riskScope: `memory-write:${input.toolName}`,
+      }
+    )
+
+    if (!decision.approved) return {
+        approved: false,
+        skipped: true,
+        changed: false,
+        toolName: input.toolName,
+        permission: 'memory:write',
+        rejectionMessage: decision.message,
+        message: decision.message?.trim()
+          ? `用户拒绝本次记忆写入，并说明：${decision.message.trim()}`
+          : '用户拒绝本次记忆写入。',
+      }
+
+    return null
+  }
+
+  private requiresFreshToolApproval(tool: ToolExecutionPolicyTool<any>): boolean {
+    return !!tool.permissions?.includes('memory:write')
+  }
+
+  private formatFreshToolApprovalMessage(input: { toolName: string }): string {
+    return [
+      '记忆写入确认',
+      `工具：${input.toolName}`,
+      '影响：该操作会保存、合并或归档长期记忆，未来会影响模型默认召回和协作行为。',
+      '授权范围：只允许当前这一次工具调用；不会创建会话授权或永久允许规则。',
+      '拒绝时可以填写原因；模型会收到拒绝原因后继续处理。',
+    ].join('\n')
   }
 
   /** 对需要会话级批准的工具类别弹确认；批准后同类工具本会话不再重复问。 */

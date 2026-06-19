@@ -54,6 +54,20 @@ class AgentSkillRepository {
       .join('\n\n')
   }
 
+  public readSkillForRole(
+    roleId: AgentRoleId,
+    skillId: string,
+    selectedSkillIds: string[] = []
+  ): Nullable<AgentSkillDefinition> {
+    this.reloadIfNeeded()
+    const normalizedId = skillId.trim()
+    if (!normalizedId) return null
+
+    const skill = this.getDefinitionsForRole(roleId, selectedSkillIds)
+      .find((candidate) => candidate.id === normalizedId)
+    return skill ? { ...skill } : null
+  }
+
   /**
    * 只在任一供应方版本发生变化时重载。
    *

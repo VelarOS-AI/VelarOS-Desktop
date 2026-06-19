@@ -70,6 +70,7 @@ import type {
   KnowledgeReindexResult,
   KnowledgeWorkspaceSyncOptions,
   KnowledgeWorkspaceSyncResult,
+  ListProviderModelsRequest,
   MemoryBackgroundJobFinishedEvent,
   MemoryCreateFromChatQaBackgroundResult,
   MemoryCreateFromChatQaInput,
@@ -450,7 +451,7 @@ export interface RendererIpcMethodTable {
   getToolOverview: () => Promise<Result<ToolOverview>>
 
   // Models
-  listProviderModels: (provider: ChatConfig['provider']) => Promise<Result<ProviderModelCatalog>>
+  listProviderModels: (request: ListProviderModelsRequest) => Promise<Result<ProviderModelCatalog>>
   validateProviderRuntime: (
     request: ValidateProviderRuntimeRequest
   ) => Promise<Result<{ ok: boolean; message: Nullable<string> }>>
@@ -523,7 +524,8 @@ export interface RendererIpcMethodTable {
   revealPath: (sessionId: string, path: string) => Promise<Result<SystemRevealPathResult>>
   getFileChangePreview: (
     sessionId: string,
-    changeId: string
+    changeId: string,
+    path?: string
   ) => Promise<Result<SystemFileChangePreviewResult>>
   rollbackFileChange: (
     sessionId: string,

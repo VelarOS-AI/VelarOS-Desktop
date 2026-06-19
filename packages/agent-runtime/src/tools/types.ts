@@ -40,6 +40,7 @@ interface RegistryTool<TContext extends ToolRegistryContext = ToolRegistryContex
 
 interface RegisteredTool<TTool extends RegistryTool<any> = RegistryTool<any>> {
   descriptorId?: string
+  registrationSignature?: string
   categoryId: ToolCategoryId
   providerId?: string
   providerKind?: ToolProviderKind

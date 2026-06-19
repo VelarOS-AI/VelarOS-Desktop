@@ -663,6 +663,102 @@ test('PromptStateBuilder counts requestable tools without filtering tool arrays'
   assert.equal(requestableFilterCalls, 0)
 })
 
+test('PromptStateBuilder exposes non-builtin role skills as tool_read pages', async () => {
+  const builder = new PromptStateBuilder(fakeWorkspaceAgentSignals)
+  const result = await builder.build({
+    messages: [],
+    roleResolution: {
+      id: 'coder',
+      label: 'Coder',
+      workflowType: 'coding-task',
+      allowedTools: ['tool_map', 'tool_read'],
+      skillDescriptors: [
+        {
+          id: 'builtin:coder',
+          label: 'Coder rules',
+          description: 'Built-in coder behavior.',
+          sourceKind: 'builtin',
+          sourceId: 'builtin-role-skills',
+          roleIds: ['coder'],
+          priority: 0,
+        },
+        {
+          id: 'project:coding-style',
+          label: 'Project coding style',
+          description: 'Local test and review conventions.',
+          sourceKind: 'project',
+          sourceId: 'project-skills',
+          roleIds: ['coder'],
+          priority: 20,
+        },
+      ],
+    },
+    toolContext: {
+      locale: 'zh-CN',
+      sessionId: 'session-test',
+      browserControlMode: 'code-first',
+      getEnabledToolCategories: () => ['general'],
+      listToolCategories: () => [createToolCategoryOverview('general', ['tool_map', 'tool_read'])],
+      isBrowserModeActive: () => false,
+      codingSession: {
+        getSnapshot: () => ({
+          latestVerificationStatus: null,
+          modifiedPaths: [],
+          reminderIssuedForCurrentEdits: false,
+        }),
+        hasToolCategoryAccess: () => true,
+        isMemoryAutonomyEnabled: () => true,
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => ['general'],
+        getToolSurfaceProfile: () => 'guided',
+        getRunProfile: () => 'balanced',
+      },
+      system: {
+        getOverview: () => ({
+          activeWorkspaceRoot: null,
+          workspaceRoots: [],
+        }),
+        canRefreshShellEnvironment: () => true,
+        canStartBackgroundCommands: () => true,
+      },
+      browser: {
+        getContext: () => null,
+        listFiles: async () => [],
+      },
+      execution: {
+        getCurrentPlan: () => [],
+        getCurrentExecutionAdvice: () => null,
+      },
+      activeContext: {
+        listActiveContextArtifacts: async () => [],
+        assessActiveContextGovernance: async () => ({
+          sessionId: 'session-test',
+          generatedAt: 0,
+          activeCount: 0,
+          completedCount: 0,
+          archivedCount: 0,
+          maxActiveArtifacts: 0,
+          suggestions: [],
+          summary: null,
+        }),
+      },
+    } as any,
+    runProfile: 'balanced',
+  })
+
+  const composition = new PromptRegistry(result.segments).compose()
+  const skillSegment = composition.dynamicParts.find(
+    (part) => part.id === 'runtime.available-skill-pages'
+  )
+
+  assert.ok(skillSegment)
+  assert.match(skillSegment.text, /可按需读取的技能/)
+  assert.match(skillSegment.text, /skill:project:coding-style/)
+  assert.match(skillSegment.text, /Local test and review conventions/)
+  assert.match(skillSegment.text, /tool_read/)
+  assert.doesNotMatch(skillSegment.text, /skill:builtin:coder/)
+})
+
 test('PromptStateBuilder treats truncated tool results as recent evidence gaps', async () => {
   const builder = new PromptStateBuilder(fakeWorkspaceAgentSignals)
   const result = await builder.build({

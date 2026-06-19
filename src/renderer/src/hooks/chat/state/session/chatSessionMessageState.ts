@@ -24,6 +24,7 @@ export interface RewindSessionBeforeMessageResult {
   removedMessageCount: number
   removedMessages: ChatMessage[]
   workspaceCheckpoint: Nullable<ConversationCheckpoint>
+  evictedCheckpoints: ConversationCheckpoint[]
 }
 
 interface FormatChatErrorMessageOptions {
@@ -280,10 +281,13 @@ export function rewindSessionBeforeMessage(
   const messages = session.messages.slice(0, targetIndex)
   const removedMessages = session.messages.slice(targetIndex)
   const keptMessageIds = new Set(messages.map((message) => message.id))
-  const workspaceCheckpoint =
-    session.checkpoints.checkpoints
-      .filter((checkpoint) => checkpoint.messageCount <= targetIndex)
-      .last ?? null
+  const keptCheckpoints = session.checkpoints.checkpoints.filter(
+    (checkpoint) => checkpoint.messageCount <= targetIndex
+  )
+  const evictedCheckpoints = session.checkpoints.checkpoints.filter(
+    (checkpoint) => checkpoint.messageCount > targetIndex
+  )
+  const workspaceCheckpoint = toNullable(keptCheckpoints.last)
 
   return {
     session: {
@@ -298,6 +302,10 @@ export function rewindSessionBeforeMessage(
       runtime: createRuntimeState(),
       trace: session.trace.filter((event) => event.timestamp < cutoffTimestamp),
       turnContexts: session.turnContexts.filter((context) => context.timestamp < cutoffTimestamp),
+      checkpoints: {
+        checkpoints: keptCheckpoints,
+        activeCheckpointId: null,
+      },
       executionGraph: null,
       workerThreads: [],
     },
@@ -305,5 +313,6 @@ export function rewindSessionBeforeMessage(
     removedMessageCount: removedMessages.length,
     removedMessages,
     workspaceCheckpoint,
+    evictedCheckpoints,
   }
 }

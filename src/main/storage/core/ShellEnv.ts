@@ -48,7 +48,7 @@ class ShellEnvService extends Singleton {
 
   /** 根据环境选择首选 POSIX shell。 */
   public getShellPath(env?: NodeJS.ProcessEnv): string {
-    return platformCompatibility.getPreferredPosixShellPath(env ?? process.env)
+    return platformCompatibility.getPreferredShellPath(env ?? process.env)
   }
 
   /** 清空缓存并重新加载 shell 环境。 */

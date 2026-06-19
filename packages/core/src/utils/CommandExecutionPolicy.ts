@@ -104,7 +104,9 @@ function resolveLongRunningReason(command: string): Nullable<string> {
   const normalizedTokens = tokens.map((token) => token.toLowerCase())
   if (normalizedTokens.isEmpty) return null
 
-  const firstToken = normalizedTokens[0]
+  const rawCommandTokens = normalizeShellCommandPositionSegment(tokens)
+  const commandTokens = normalizeShellCommandPositionSegment(normalizedTokens)
+  const firstToken = commandTokens[0]
 
   // npm/pnpm/yarn/bun dev/start/serve/preview 通常是开发服务器。
   if (
@@ -113,8 +115,8 @@ function resolveLongRunningReason(command: string): Nullable<string> {
     firstToken === 'yarn' ||
     firstToken === 'bun'
   ) {
-    const scriptIndex = normalizedTokens[1] === 'run' ? 2 : 1
-    const scriptName = normalizedTokens[scriptIndex]
+    const scriptIndex = commandTokens[1] === 'run' ? 2 : 1
+    const scriptName = commandTokens[scriptIndex]
     if (
       scriptName === 'dev' ||
       scriptName === 'start' ||
@@ -122,6 +124,8 @@ function resolveLongRunningReason(command: string): Nullable<string> {
       scriptName === 'preview'
     ) return '命令看起来会启动开发服务器或预览服务。'
   }
+
+  if (hasDevelopmentTaskPrefix(commandTokens)) return '命令看起来会启动开发服务器或预览服务。'
 
   // 前端开发框架的直接命令，不一定经过 package manager。
   if (
@@ -144,10 +148,10 @@ function resolveLongRunningReason(command: string): Nullable<string> {
 
   // 容器、端口转发和 SSH 隧道都会长期占用进程/端口。
   if (
-    containsTokenSequence(normalizedTokens, ['docker', 'compose', 'up']) ||
-    containsTokenSequence(normalizedTokens, ['docker-compose', 'up']) ||
-    containsTokenSequence(normalizedTokens, ['kubectl', 'port-forward']) ||
-    containsExactSequence(tokens, ['ssh', '-L'])
+    containsTokenSequence(commandTokens, ['docker', 'compose', 'up']) ||
+    containsTokenSequence(commandTokens, ['docker-compose', 'up']) ||
+    containsTokenSequence(commandTokens, ['kubectl', 'port-forward']) ||
+    containsExactSequence(rawCommandTokens, ['ssh', '-L'])
   ) return '命令看起来会建立长期端口映射或容器服务。'
 
   // 日志跟随、watch、热重载这类命令通常不会自己结束。
@@ -185,6 +189,8 @@ function resolveDangerousReason(command: string): Nullable<string> {
 
   if (hasRecursiveForceRemove(normalizedTokens)) return '命令包含高风险的递归删除模式。'
 
+  if (hasWorldWritableChmod(normalizedTokens)) return '命令会把文件权限改成 777 或全局可写，可能扩大写入和执行权限。'
+
   if (hasAbsolutePathMutation(normalizedTokens)) return '命令会修改绝对路径；如果目标不在当前工作区内，可能影响项目外文件。'
 
   if (containsTokenSequence(normalizedTokens, ['git', 'reset'])) return '命令会重置 Git 状态，可能丢弃或覆盖当前工作区变更。'
@@ -211,6 +217,10 @@ function resolveDangerousReason(command: string): Nullable<string> {
     containsTokenSequence(normalizedTokens, ['git', 'push']) &&
     normalizedTokens.some((token) => token === '-f' || token.startsWith('--force'))
   ) return '命令会强制推送 Git 分支，可能覆盖远端历史。'
+
+  if (hasShellCommandPrefix(normalizedTokens, ['gh', 'pr', 'checkout'])) {
+    return '命令会通过 GitHub CLI 切换分支或修改当前工作区。'
+  }
 
   if (normalizedTokens[0] === 'dd' && normalizedTokens.some((token) => token.startsWith('if='))) return '命令看起来会执行底层磁盘或块设备复制。'
 
@@ -251,10 +261,63 @@ const MutatingPackageManagerSubcommands = new Set([
 ])
 
 const ShellCommandBoundaryTokens = new Set(['&&', '||', ';', '|', '('])
-const ShellCommandPrefixTokens = new Set(['builtin', 'command', 'env', 'sudo'])
+
+const MutatingCommandPrefixes: readonly (readonly string[])[] = [
+  ['cargo', 'add'],
+  ['cargo', 'install'],
+  ['cargo', 'remove'],
+  ['composer', 'install'],
+  ['composer', 'remove'],
+  ['composer', 'require'],
+  ['docker', 'builder', 'prune'],
+  ['docker', 'container', 'prune'],
+  ['docker', 'container', 'rm'],
+  ['docker', 'container', 'restart'],
+  ['docker', 'container', 'stop'],
+  ['docker', 'image', 'prune'],
+  ['docker', 'network', 'prune'],
+  ['docker', 'volume', 'prune'],
+  ['docker', 'volume', 'rm'],
+  ['gh', 'pr', 'checkout'],
+  ['helm', 'delete'],
+  ['helm', 'install'],
+  ['helm', 'rollback'],
+  ['helm', 'uninstall'],
+  ['helm', 'upgrade'],
+  ['kubectl', 'apply'],
+  ['kubectl', 'delete'],
+  ['kubectl', 'patch'],
+  ['kubectl', 'rollout', 'restart'],
+  ['kubectl', 'scale'],
+  ['kubectl', 'set'],
+  ['pip', 'install'],
+  ['pip', 'uninstall'],
+  ['pip3', 'install'],
+  ['pip3', 'uninstall'],
+  ['poetry', 'add'],
+  ['poetry', 'install'],
+  ['poetry', 'lock'],
+  ['poetry', 'remove'],
+  ['poetry', 'update'],
+  ['terraform', 'apply'],
+  ['terraform', 'destroy'],
+  ['terraform', 'import'],
+  ['terraform', 'state', 'mv'],
+  ['terraform', 'state', 'rm'],
+  ['terraform', 'taint'],
+  ['terraform', 'untaint'],
+  ['uv', 'add'],
+  ['uv', 'pip', 'install'],
+  ['uv', 'pip', 'uninstall'],
+  ['uv', 'remove'],
+  ['uv', 'sync'],
+]
 
 const PythonInlineWritePattern =
   /\bopen\s*\([^)]*,\s*['"](?:a|ab|a\+|ab\+|w|wb|w\+|wb\+|x|xb|x\+|xb\+)['"]/iu
+
+const AwkInlineSystemPattern = /\bawk\b[\s\S]*\bsystem\s*\(/iu
+const AwkInlineOutputRedirectPattern = /\bawk\b[\s\S]*\b(?:print|printf)\b[\s\S]*>\s*["'][^"']+["']/iu
 
 const ReadOnlyShellCommands = new Set([
   '[',
@@ -343,6 +406,33 @@ const ReadOnlyPrefixSubcommands: ReadonlyMap<string, ReadonlySet<string>> = new 
   ['npm', new Set(['audit', 'info', 'list', 'ls', 'outdated', 'view'])],
 ])
 
+const ReadOnlyCommandPrefixes: readonly (readonly string[])[] = [
+  ['docker', 'container', 'inspect'],
+  ['docker', 'container', 'ls'],
+  ['docker', 'image', 'inspect'],
+  ['docker', 'image', 'ls'],
+  ['docker', 'network', 'inspect'],
+  ['docker', 'network', 'ls'],
+  ['docker', 'volume', 'inspect'],
+  ['docker', 'volume', 'ls'],
+  ['gh', 'issue', 'list'],
+  ['gh', 'issue', 'status'],
+  ['gh', 'issue', 'view'],
+  ['gh', 'pr', 'checks'],
+  ['gh', 'pr', 'diff'],
+  ['gh', 'pr', 'list'],
+  ['gh', 'pr', 'status'],
+  ['gh', 'pr', 'view'],
+  ['gh', 'repo', 'list'],
+  ['gh', 'repo', 'view'],
+  ['gh', 'run', 'list'],
+  ['gh', 'run', 'view'],
+  ['gh', 'workflow', 'list'],
+  ['gh', 'workflow', 'view'],
+  ['kubectl', 'rollout', 'history'],
+  ['kubectl', 'rollout', 'status'],
+]
+
 const ReadOnlySegmentSeparators = new Set(['&&', '||', ';', '|'])
 const ReadOnlyUnsafeSyntaxTokens = new Set(['&', '<', '>', '>>', '>|', '<<', '(', ')'])
 
@@ -359,16 +449,19 @@ function isShellCommandLikelyMutating(command: string): boolean {
   ) return true
 
   if (PythonInlineWritePattern.test(trimmed)) return true
+  if (AwkInlineSystemPattern.test(trimmed) || AwkInlineOutputRedirectPattern.test(trimmed)) return true
 
   return normalizedTokens.some((token, index) => {
     if (!isShellCommandPosition(normalizedTokens, index)) return false
 
     if (MutatingCommandNames.has(token)) return true
+    if (hasMutatingCommandPrefix(normalizedTokens, index)) return true
     if (isPackageManagerMutation(normalizedTokens, index)) return true
     if (isCommandOptionMutation(normalizedTokens, index)) return true
     if (token === 'tee' && hasCommandArgument(normalizedTokens, index)) return true
     if ((token === 'sed' || token === 'perl') && hasCommandOption(normalizedTokens, index, '-i')) return true
     if (token === 'find' && hasAnyCommandToken(normalizedTokens, index, ['-delete', '-exec'])) return true
+    if (token === 'xargs' && isXargsMutation(normalizedTokens, index)) return true
     return false
   })
 }
@@ -415,6 +508,7 @@ function isReadOnlyShellSegment(rawTokens: readonly string[]): boolean {
 
   const command = tokens[0]
   if (ReadOnlyShellCommands.has(command)) return !hasUnsafeReadOnlyArgs(command, tokens.slice(1))
+  if (matchesAnyCommandPrefix(tokens, ReadOnlyCommandPrefixes)) return true
 
   const subcommands = ReadOnlyPrefixSubcommands.get(command)
   const subcommand = tokens[1]
@@ -425,26 +519,230 @@ function isReadOnlyShellSegment(rawTokens: readonly string[]): boolean {
 
 function normalizeReadOnlyShellSegment(rawTokens: readonly string[]): string[] {
   const tokens = rawTokens.map((token) => token.toLowerCase())
+  return normalizeExecutableShellSegment(tokens, {
+    preserveCommandLookup: true,
+    stripSudo: false,
+  })
+}
+
+function normalizeShellCommandPositionSegment(tokens: readonly string[]): string[] {
+  return normalizeExecutableShellSegment(tokens, {
+    preserveCommandLookup: false,
+    stripSudo: true,
+  })
+}
+
+function normalizeExecutableShellSegment(
+  tokens: readonly string[],
+  options: {
+    preserveCommandLookup: boolean
+    stripSudo: boolean
+  }
+): string[] {
   let cursor = 0
 
-  while (isShellAssignmentToken(tokens[cursor] ?? '')) cursor += 1
+  while (cursor < tokens.length) {
+    const before = cursor
 
-  while (tokens[cursor] === 'builtin') cursor += 1
+    while (isShellAssignmentToken(tokens[cursor] ?? '')) cursor += 1
+    while (tokens[cursor] === 'builtin') cursor += 1
 
-  if (tokens[cursor] === 'command') {
-    if (tokens[cursor + 1] === '-v') return tokens.slice(cursor)
-    cursor += 1
-  }
+    if (tokens[cursor] === 'command') {
+      if (options.preserveCommandLookup && tokens[cursor + 1] === '-v') {
+        return tokens.slice(cursor)
+      }
+      cursor += 1
+    }
 
-  if (tokens[cursor] === 'env') {
-    cursor += 1
-    while (
-      cursor < tokens.length &&
-      (tokens[cursor]!.startsWith('-') || isShellAssignmentToken(tokens[cursor]!))
-    ) cursor += 1
+    if (options.stripSudo && tokens[cursor] === 'sudo') {
+      cursor = skipSudoPrefix(tokens, cursor)
+    }
+
+    if (tokens[cursor] === 'env') {
+      cursor = skipEnvPrefix(tokens, cursor)
+    }
+
+    cursor = skipNeutralShellWrappers(tokens, cursor)
+
+    if (cursor === before) break
   }
 
   return tokens.slice(cursor)
+}
+
+function skipEnvPrefix(tokens: readonly string[], cursor: number): number {
+  let next = cursor + 1
+
+  while (
+    next < tokens.length &&
+    (tokens[next]!.startsWith('-') || isShellAssignmentToken(tokens[next]!))
+  ) next += 1
+
+  return next
+}
+
+function skipSudoPrefix(tokens: readonly string[], cursor: number): number {
+  let next = cursor + 1
+
+  while (next < tokens.length) {
+    const token = tokens[next]!
+    if (!token.startsWith('-')) break
+    if (token === '--') {
+      next += 1
+      break
+    }
+
+    next += getSudoOptionTokenCount(token)
+  }
+
+  return next
+}
+
+function getSudoOptionTokenCount(token: string): number {
+  if (token.includes('=')) return 1
+  if (/^-[A-Za-z0-9].+/u.test(token) && !['-u', '-g', '-h', '-p', '-C', '-T', '-t'].includes(token)) return 1
+  if (
+    token === '-u' ||
+    token === '-g' ||
+    token === '-h' ||
+    token === '-p' ||
+    token === '-C' ||
+    token === '-T' ||
+    token === '-t' ||
+    token === '--user' ||
+    token === '--group' ||
+    token === '--host' ||
+    token === '--prompt' ||
+    token === '--chdir' ||
+    token === '--login-class' ||
+    token === '--role' ||
+    token === '--type' ||
+    token === '--command-timeout' ||
+    token === '--close-from'
+  ) return 2
+
+  return 1
+}
+
+function skipNeutralShellWrappers(tokens: readonly string[], cursor: number): number {
+  switch (tokens[cursor]) {
+    case 'time':
+      return skipTimePrefix(tokens, cursor)
+    case 'timeout':
+      return skipTimeoutPrefix(tokens, cursor)
+    case 'nice':
+      return skipNicePrefix(tokens, cursor)
+    default:
+      return cursor
+  }
+}
+
+function skipTimePrefix(tokens: readonly string[], cursor: number): number {
+  let next = cursor + 1
+  while (next < tokens.length && tokens[next]!.startsWith('-')) next += 1
+  return next
+}
+
+function skipTimeoutPrefix(tokens: readonly string[], cursor: number): number {
+  let next = cursor + 1
+
+  while (next < tokens.length) {
+    const token = tokens[next]!
+    if (!token.startsWith('-')) break
+    if (token === '--') {
+      next += 1
+      break
+    }
+
+    next += getTimeoutOptionTokenCount(token)
+  }
+
+  if (next < tokens.length) next += 1
+  return next
+}
+
+function getTimeoutOptionTokenCount(token: string): number {
+  if (token.includes('=')) return 1
+  if (
+    token === '-k' ||
+    token === '-s' ||
+    token === '--kill-after' ||
+    token === '--signal'
+  ) return 2
+
+  return 1
+}
+
+function skipNicePrefix(tokens: readonly string[], cursor: number): number {
+  let next = cursor + 1
+
+  while (next < tokens.length) {
+    const token = tokens[next]!
+    if (!token.startsWith('-')) break
+    if (token === '--') {
+      next += 1
+      break
+    }
+
+    next += getNiceOptionTokenCount(token)
+  }
+
+  return next
+}
+
+function getNiceOptionTokenCount(token: string): number {
+  if (token.includes('=')) return 1
+  if (token === '-n' || token === '--adjustment') return 2
+  return 1
+}
+
+function hasDevelopmentTaskPrefix(tokens: readonly string[]): boolean {
+  return (
+    matchesAnyCommandPrefix(tokens, [
+      ['deno', 'task', 'dev'],
+      ['deno', 'task', 'serve'],
+      ['deno', 'task', 'start'],
+      ['deno', 'task', 'preview'],
+      ['turbo', 'run', 'dev'],
+      ['turbo', 'run', 'serve'],
+      ['turbo', 'run', 'start'],
+      ['turbo', 'run', 'preview'],
+    ])
+  )
+}
+
+function hasMutatingCommandPrefix(tokens: readonly string[], index: number): boolean {
+  return matchesAnyCommandPrefix(commandTokensAt(tokens, index), MutatingCommandPrefixes)
+}
+
+function hasShellCommandPrefix(tokens: readonly string[], prefix: readonly string[]): boolean {
+  return tokens.some(
+    (token, index) =>
+      token === prefix[0] &&
+      isShellCommandPosition(tokens, index) &&
+      matchesCommandPrefix(commandTokensAt(tokens, index), prefix)
+  )
+}
+
+function commandTokensAt(tokens: readonly string[], index: number): string[] {
+  return [tokens[index]!, ...commandTail(tokens, index)]
+}
+
+function matchesAnyCommandPrefix(
+  tokens: readonly string[],
+  prefixes: readonly (readonly string[])[]
+): boolean {
+  return prefixes.some((prefix) => matchesCommandPrefix(tokens, prefix))
+}
+
+function matchesCommandPrefix(tokens: readonly string[], prefix: readonly string[]): boolean {
+  if (prefix.length > tokens.length) return false
+
+  for (let index = 0; index < prefix.length; index += 1) {
+    if (tokens[index] !== prefix[index]) return false
+  }
+
+  return true
 }
 
 function hasUnsafeReadOnlyArgs(command: string, args: readonly string[]): boolean {
@@ -477,21 +775,19 @@ function hasUnsafeReadOnlyPrefixArgs(
 }
 
 function isShellCommandPosition(tokens: readonly string[], index: number): boolean {
-  let cursor = index - 1
-  while (cursor >= 0) {
-    const token = tokens[cursor]
-    if (ShellCommandBoundaryTokens.has(token)) return true
-    if (ShellCommandPrefixTokens.has(token)) {
-      cursor -= 1
-      continue
-    }
-    if (isShellAssignmentToken(token)) {
-      cursor -= 1
-      continue
-    }
-    return false
+  const token = tokens[index]
+  if (!token) return false
+
+  let segmentStart = 0
+  for (let cursor = index - 1; cursor >= 0; cursor -= 1) {
+    if (!ShellCommandBoundaryTokens.has(tokens[cursor])) continue
+
+    segmentStart = cursor + 1
+    break
   }
-  return true
+
+  const normalized = normalizeShellCommandPositionSegment(tokens.slice(segmentStart, index + 1))
+  return normalized.length === 1 && normalized[0] === token
 }
 
 function isShellAssignmentToken(token: string): boolean {
@@ -518,7 +814,11 @@ function isCommandOptionMutation(tokens: readonly string[], index: number): bool
       ['diff', 'show', 'log'].includes(subcommand) &&
       hasAnyCommandOption(tokens, index, ['--output'])
     ) return true
+    if (subcommand === 'archive' && hasAnyCommandOption(tokens, index, ['--output', '-o'])) return true
+    if (subcommand === 'bundle' && hasAnyCommandToken(tokens, index, ['create'])) return true
   }
+
+  if (command === 'gofmt' && hasAnyCommandToken(tokens, index, ['-w'])) return true
 
   if (command === 'go' && subcommand === 'env') {
     if (hasAnyCommandToken(tokens, index, ['-w', '-u'])) return true
@@ -562,6 +862,56 @@ function nextCommandToken(tokens: readonly string[], index: number): Nullable<st
   return isString(token) ? token : null
 }
 
+function isXargsMutation(tokens: readonly string[], index: number): boolean {
+  const tail = commandTail(tokens, index)
+  const commandIndex = findXargsCommandIndex(tail)
+  if (commandIndex < 0) return false
+
+  const commandTokens = tail.slice(commandIndex)
+  const command = commandTokens[0]
+  if (!command) return false
+
+  if (MutatingCommandNames.has(command)) return true
+  if (matchesAnyCommandPrefix(commandTokens, MutatingCommandPrefixes)) return true
+  if (isPackageManagerMutation(commandTokens, 0)) return true
+  if (isCommandOptionMutation(commandTokens, 0)) return true
+  if ((command === 'sed' || command === 'perl') && hasCommandOption(commandTokens, 0, '-i')) return true
+  if (command === 'find' && hasAnyCommandToken(commandTokens, 0, ['-delete', '-exec'])) return true
+
+  return false
+}
+
+function findXargsCommandIndex(tokens: readonly string[]): number {
+  let cursor = 0
+
+  while (cursor < tokens.length) {
+    const token = tokens[cursor]
+    if (token === '--') return cursor + 1 < tokens.length ? cursor + 1 : -1
+    if (!token.startsWith('-') || token === '-') return cursor
+
+    cursor += getXargsOptionTokenCount(token)
+  }
+
+  return -1
+}
+
+function getXargsOptionTokenCount(token: string): number {
+  if (token.includes('=')) return 1
+  if (/^-[EILnPs]$/u.test(token)) return 2
+  if (/^-[EILnPs].+/u.test(token)) return 1
+  if (
+    token === '--arg-file' ||
+    token === '--eof' ||
+    token === '--max-args' ||
+    token === '--max-chars' ||
+    token === '--max-lines' ||
+    token === '--max-procs' ||
+    token === '--replace'
+  ) return 2
+
+  return 1
+}
+
 function commandTail(tokens: readonly string[], index: number): string[] {
   const tail: string[] = []
   for (let cursor = index + 1; cursor < tokens.length; cursor += 1) {
@@ -590,6 +940,15 @@ function hasRecursiveForceRemove(normalizedTokens: string[]): boolean {
   }
 
   return hasRecursiveFlag && hasForceFlag
+}
+
+function hasWorldWritableChmod(normalizedTokens: string[]): boolean {
+  return normalizedTokens.some((token, index) => {
+    if (token !== 'chmod' || !isShellCommandPosition(normalizedTokens, index)) return false
+
+    const mode = commandTail(normalizedTokens, index).find((candidate) => !candidate.startsWith('-'))
+    return mode === '777' || mode === '0777' || mode === 'a+w' || mode === 'ugo+w'
+  })
 }
 
 function hasAbsolutePathMutation(normalizedTokens: string[]): boolean {
@@ -701,6 +1060,18 @@ function isParallelCommandSafe(input: {
     !plan.isDangerous
 }
 
+function shouldReapForegroundProcessGroupAfterExit(command: string): boolean {
+  const tokens = tokenizeShellCommand(command)
+  if (!hasStandaloneBackgroundOperator(tokens)) return false
+
+  const normalizedTokens = tokens.map((token) => token.toLowerCase())
+  return !normalizedTokens.some((token) =>
+    token === 'nohup' ||
+    token === 'setsid' ||
+    token === 'disown'
+  )
+}
+
 /** 生成用户确认文案，区分危险命令和普通后台命令。 */
 function buildBackgroundCommandNotice(
   command: string,
@@ -738,4 +1109,5 @@ export {
   isParallelCommandSafe,
   isShellCommandLikelyMutating,
   isShellCommandReadOnly,
+  shouldReapForegroundProcessGroupAfterExit,
 }

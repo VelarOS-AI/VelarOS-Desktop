@@ -316,3 +316,53 @@ test('KernelSessionRunCoordinator suppresses stale wakes after an idle interrupt
 
   assert.deepEqual(events, ['wake:3'])
 })
+
+test('KernelSessionRunCoordinator preserves a queued wake newer than the interrupt boundary', async () => {
+  const coordinator = new KernelSessionRunCoordinator()
+  const releaseFirst = createDeferred()
+  const events: string[] = []
+  const drain = async (target: KernelSessionDrainTarget) => {
+    events.push(`${target.mode}:${target.seq ?? 'none'}`)
+    if (events.length === 1) {
+      await releaseFirst.promise
+    }
+  }
+
+  const first = coordinator.wake('session-1', drain, 1)
+  await waitEventLoopTurns(1)
+  const newerWake = coordinator.wake('session-1', drain, 3)
+  coordinator.interrupt('session-1', 2)
+
+  releaseFirst.resolve()
+  await Promise.all([first, newerWake])
+  await coordinator.awaitIdle('session-1')
+
+  assert.deepEqual(events, ['wake:1', 'wake:3'])
+})
+
+test('KernelSessionRunCoordinator moves the interrupt boundary forward for repeated interrupts', async () => {
+  const coordinator = new KernelSessionRunCoordinator()
+  const releaseFirst = createDeferred()
+  const events: string[] = []
+  const drain = async (target: KernelSessionDrainTarget) => {
+    events.push(`${target.mode}:${target.seq ?? 'none'}`)
+    if (events.length === 1) {
+      await releaseFirst.promise
+    }
+  }
+
+  const first = coordinator.wake('session-1', drain, 1)
+  await waitEventLoopTurns(1)
+  const staleAfterSecondInterrupt = coordinator.wake('session-1', drain, 3)
+  coordinator.interrupt('session-1', 2)
+  coordinator.interrupt('session-1', 4)
+
+  releaseFirst.resolve()
+  await Promise.all([first, staleAfterSecondInterrupt])
+  await coordinator.awaitIdle('session-1')
+
+  const freshWake = coordinator.wake('session-1', drain, 5)
+  await freshWake
+
+  assert.deepEqual(events, ['wake:1', 'wake:5'])
+})

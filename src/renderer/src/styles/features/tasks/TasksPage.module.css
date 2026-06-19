@@ -73,7 +73,7 @@
 }
 
 .formCard {
-  @apply flex flex-col gap-4 rounded-[var(--ui-radius-panel)] border border-border bg-card p-4;
+  @apply flex flex-col gap-4;
 }
 
 .formField {
@@ -122,6 +122,34 @@
 
 .rruleHintWarning {
   @apply text-destructive;
+}
+
+.rruleLabelRow {
+  @apply flex items-center justify-between gap-3;
+}
+
+.rruleStatus {
+  @apply inline-flex items-center gap-1 text-xs font-medium;
+}
+
+.rruleStatus > svg {
+  @apply size-3.5;
+}
+
+.rruleStatusValid {
+  @apply text-[var(--status-green,#16a34a)];
+}
+
+.rruleStatusInvalid {
+  @apply text-destructive;
+}
+
+.endToggle {
+  @apply flex items-center gap-2;
+}
+
+.endToggleLabel {
+  @apply text-xs text-muted-foreground;
 }
 
 .proposalForm {

@@ -1,6 +1,5 @@
 import type { ChatStreamConsumer } from '@velaros/core/chat-stream'
 import { chatStreamProtocol } from '@velaros/core/chat-stream'
-import { AirJellyAutoModelId } from '@velaros/core/constants/modelCatalog'
 import { PluginPromptFeatures } from '@velaros/core/constants/promptFeatures'
 import type {
   ChatPromptFeatureId,
@@ -24,15 +23,9 @@ export function readEnabledPromptFeatures(result: unknown): ChatPromptFeatureId[
 }
 
 export function shouldSyncRuntimeModelToSession(
-  runtimeModel: StreamTurnContextPayload['roleRuntimeModel']
+  _runtimeModel: StreamTurnContextPayload['roleRuntimeModel']
 ): boolean {
-  return (
-    !!runtimeModel &&
-    runtimeModel.resolutionSource === 'chat-config' &&
-    runtimeModel.provider === 'airjelly' &&
-    !runtimeModel.model.isBlank &&
-    runtimeModel.model !== AirJellyAutoModelId
-  )
+  return false
 }
 
 export function isTerminalStreamEvent(event: ChatStreamEvent): boolean {

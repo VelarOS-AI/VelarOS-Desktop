@@ -89,6 +89,7 @@ class SubAgentGuidanceRelayService {
     })
     return this.modelRequestService.planSubAgentGuidanceRelay<unknown>({
       model: runtime.provider(runtime.model, runtime.modelRequestOptions),
+      modelRequestOptions: runtime.modelRequestOptions,
       prompt: buildGuidanceRelayPrompt({
         userGuidance: input.userGuidance,
         workers: input.workers,

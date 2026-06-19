@@ -59,6 +59,22 @@ const SubAgentFindingsMaxRecords = 8
 const SubAgentFindingsMaxCharsEach = 480
 
 const SubAgentBlockedToolCategories = [] as const satisfies readonly ToolCategoryId[]
+const SubAgentBlockedToolNames = [
+  'dispatch_agent',
+  'create_goal',
+  'update_goal',
+  'update_plan',
+  'workspace_add_root',
+  'workspace_switch_root',
+  'request_confirmation',
+  'show_user_action_cards',
+  'switch_run_profile',
+] as const
+const SubAgentBlockedToolNameSet: ReadonlySet<string> = new Set(SubAgentBlockedToolNames)
+
+function isSubAgentBlockedToolName(toolName: string): boolean {
+  return SubAgentBlockedToolNameSet.has(toolName)
+}
 
 const SubAgentToolCategoriesByType: Record<SubAgentTypeId, readonly ToolCategoryId[]> = {
   explore: ['workspace-inspect', 'web', 'code-intelligence', 'general'],
@@ -120,6 +136,7 @@ export {
   GoalExecutionWallClockDeadlineMs,
   SoloLoopMaxTurnsHardCap,
   SubAgentBlockedToolCategories,
+  SubAgentBlockedToolNames,
   SubAgentFindingsMaxCharsEach,
   SubAgentFindingsMaxRecords,
   SubAgentMaxIdenticalDispatches,
@@ -128,6 +145,7 @@ export {
   SubAgentToolCategoriesByType,
   SubAgentToolNamesByType,
   SubAgentTypeIds,
+  isSubAgentBlockedToolName,
 }
 
 export type {

@@ -17,6 +17,7 @@ import { ToolCategoryDefinitions } from '@velaros/core/constants/toolCategories'
 import type {
   AgentRoleId,
   ChatPromptFeatureId,
+  ToolAvailabilityScope,
   ToolCategoryId,
   ToolDescriptor,
 } from '@velaros/core/types'
@@ -35,6 +36,17 @@ const parentOnlyTool: ToolDescriptor = {
   permissions: [],
   categoryId: 'workspace-inspect',
   systemEnabled: true,
+}
+
+function controlTool(name: string): ToolDescriptor {
+  return {
+    name,
+    description: `${name} parent control.`,
+    permissions: [],
+    categoryId: 'general',
+    role: 'control',
+    systemEnabled: true,
+  }
 }
 
 const parentOnlyCapabilityPage: ToolCapabilityPage = {
@@ -115,4 +127,81 @@ test('sub-agent ToolOS pages are rebuilt from scoped tool lists', () => {
   assert.equal(childCtx.listCapabilityPages, undefined)
   assert.ok(pages.some((page) => page.id === 'tool:child_visible_tool'))
   assert.equal(pages.some((page) => page.id === 'tool:parent_only_tool'), false)
+})
+
+test('sub-agent context never exposes parent orchestration resident controls', () => {
+  const blockedControls = [
+    'create_goal',
+    'update_goal',
+    'workspace_add_root',
+    'workspace_switch_root',
+    'request_confirmation',
+    'show_user_action_cards',
+    'switch_run_profile',
+  ]
+  const safeResidentControls = ['tool_map', 'tool_replace', 'workspace_roots', 'get_goal']
+  const parentTools = [
+    childTool,
+    ...blockedControls.map(controlTool),
+    ...safeResidentControls.map(controlTool),
+  ]
+  const parentCtx = {
+    abortSignal: new AbortController().signal,
+    log: {},
+    role: {
+      id: 'coder' as AgentRoleId,
+      label: 'Coder',
+      description: 'Parent role',
+      nextAllowedRoles: [] as AgentRoleId[],
+    },
+    listTools: (_scope?: ToolAvailabilityScope) => parentTools,
+    listToolCategories: () => [
+      {
+        category: ToolCategoryDefinitions.general,
+        enabled: true,
+        tools: parentTools,
+      },
+    ],
+    getEnabledToolCategories: () => ['general' as ToolCategoryId],
+    getCurrentVisibleToolNames: () => parentTools.map((tool) => tool.name),
+    setCurrentVisibleToolNames: () => undefined,
+    codingSession: {
+      enableToolCategories: () => ['general' as ToolCategoryId],
+      getEnabledToolCategories: () => ['general' as ToolCategoryId],
+      getEnabledPromptFeatures: () => [] as ChatPromptFeatureId[],
+      hasToolCategoryAccess: () => true,
+      isToolCategoryAllowed: () => true,
+    },
+    hasWorkspaceRoot: () => true,
+    isBrowserModeActive: () => false,
+    query: async () => '',
+  }
+
+  const childCtx = createSubAgentContext({
+    parentCtx,
+    roleResolution: {
+      id: 'coder' as AgentRoleId,
+      label: 'Coder',
+      description: 'Child role',
+      nextAllowedRoles: [] as AgentRoleId[],
+      allowedTools: ['child_visible_tool'],
+    },
+    allowedTools: ['child_visible_tool'],
+    allowedCategories: ['general'],
+    getAllowedSubAgentTools: (tools = []) => tools,
+    getToolNamesForCategories: () => parentTools.map((tool) => tool.name),
+    log: {},
+  })
+
+  const allToolNames = childCtx.listTools('all').map((tool) => tool.name)
+  const enabledToolNames = childCtx.listTools().map((tool) => tool.name)
+
+  assert.ok(enabledToolNames.includes('child_visible_tool'))
+  for (const toolName of safeResidentControls) {
+    assert.ok(allToolNames.includes(toolName), `${toolName} should remain available`)
+  }
+  for (const toolName of blockedControls) {
+    assert.equal(allToolNames.includes(toolName), false, `${toolName} should stay parent-only`)
+    assert.equal(enabledToolNames.includes(toolName), false, `${toolName} should stay disabled`)
+  }
 })

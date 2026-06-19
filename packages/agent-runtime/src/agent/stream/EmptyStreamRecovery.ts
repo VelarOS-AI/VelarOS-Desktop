@@ -16,6 +16,26 @@ export interface EmptyAssistantStreamErrorInput {
   turn: Nullable<number>
 }
 
+function isReasoningOnlyEmptyStream(diagnostics: StreamDiagnostics): boolean {
+  if (diagnostics.textDeltaChars > 0) return false
+  if (diagnostics.rawVisibleChars > 0) return false
+  if (diagnostics.toolCallCount > 0) return false
+
+  return diagnostics.reasoningDeltaChars > 0 || diagnostics.rawReasoningChars > 0
+}
+
+function isReasoningOnlyEmptyResponseError(
+  error: unknown,
+  source: EmptyAssistantStreamErrorInput['source']
+): boolean {
+  const appError = AppError.from(error)
+  if (appError.code !== 'MODEL_EMPTY_RESPONSE') return false
+
+  const expectedSource =
+    source === 'query' ? 'query-stream-empty-response' : 'stream-empty-response'
+  return appError.context?.source === expectedSource && isTrue(appError.context?.reasoningOnly)
+}
+
 export function shouldRecoverEmptyStreamAsContextPressure(
   diagnostics: StreamDiagnostics,
   contextPressure?: EmptyStreamContextPressure
@@ -55,7 +75,9 @@ export function buildEmptyAssistantStreamError(
   input: EmptyAssistantStreamErrorInput
 ): AppError {
   if (input.diagnostics.totalChunks > 0) {
-    if (shouldRecoverEmptyStreamAsContextPressure(input.diagnostics, input.contextPressure)) return new AppError(
+    const reasoningOnly = isReasoningOnlyEmptyStream(input.diagnostics)
+    if (shouldRecoverEmptyStreamAsContextPressure(input.diagnostics, input.contextPressure)) {
+      return new AppError(
         'context_length_exceeded',
         '模型在高上下文压力下返回空流，将先压缩上下文后重试。',
         undefined,
@@ -68,6 +90,7 @@ export function buildEmptyAssistantStreamError(
           requestFingerprint: input.requestFingerprint,
         }
       )
+    }
 
     return new AppError(
       'MODEL_EMPTY_RESPONSE',
@@ -81,6 +104,9 @@ export function buildEmptyAssistantStreamError(
         outputTokens: input.diagnostics.outputTokens,
         finishReasons: input.diagnostics.finishReasons,
         rawFinishReasons: input.diagnostics.rawFinishReasons,
+        reasoningOnly,
+        reasoningDeltaChars: input.diagnostics.reasoningDeltaChars,
+        rawReasoningChars: input.diagnostics.rawReasoningChars,
         requestFingerprint: input.requestFingerprint,
       }
     )
@@ -97,3 +123,5 @@ export function buildEmptyAssistantStreamError(
     }
   )
 }
+
+export { isReasoningOnlyEmptyResponseError, isReasoningOnlyEmptyStream }

@@ -36,6 +36,7 @@ import {
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import type {
+  AgentSkillDescriptor,
   ChatPromptFeatureId,
   ToolCategoryDomainId,
   ToolCategoryId,
@@ -183,6 +184,7 @@ interface ToolActivationGuide {
 }
 
 type ToolReasonRef = Pick<ToolDiscoveryReason, 'layer' | 'code' | 'message'>
+type ToolReadPageKind = ToolDiscoveryKind | 'skill'
 
 type ToolDependencyRef = Pick<
   ToolDependencyGuide,
@@ -556,7 +558,8 @@ function withActivationDependencies(
 }
 
 function buildToolActivationGuide(card: ToolDiscoveryCard): ToolActivationGuide {
-  if (card.availability === 'visible') return withActivationDependencies(card, {
+  if (card.availability === 'visible') {
+    return withActivationDependencies(card, {
       method: 'direct_call',
       summary: '已在本轮 AI SDK tools 中暴露完整 schema，可直接调用。',
       pageIn: [],
@@ -564,44 +567,48 @@ function buildToolActivationGuide(card: ToolDiscoveryCard): ToolActivationGuide 
       nextTool: card.kind === 'tool' ? card.name : null,
       notes: ['按当前工具 schema 直接构造参数。'],
     })
+  }
 
   if (card.availability === 'loadable') {
-    if (card.kind === 'plugin') return withActivationDependencies(card, {
-        method: 'page_in_only',
-        summary:
-          '插件可静默启用；用 tool_replace page-in 插件页，下一轮再调用目标能力的真实工具。',
-        pageIn: [card.id],
-        capabilityId: activationCapabilityIdForCard(card),
-        nextTool: 'tool_replace',
-        notes: [
-          '插件页本身不是可执行工具；启用后重新查看目标工具页，或直接调用下一轮暴露的入口工具。',
-        ],
-      })
-
-    if (card.kind === 'capability') return withActivationDependencies(card, {
-        method: 'page_in_only',
-        summary:
-          '该能力已预授权但尚未启用；用 tool_replace page-in 启用能力，下一轮再按具体工具页状态调用目标工具。',
-        pageIn: [card.id],
-        capabilityId: activationCapabilityIdForCard(card),
-        nextTool: 'tool_replace',
-        notes: [
-          '能力页本身不是可执行工具；启用后重新查看目标工具页，按目标工具的 toolOsState、activation 和真实 schema 执行。',
-        ],
-      })
-
-    return withActivationDependencies(card, {
-      method: 'page_in_only',
-      summary:
-        '已授权但未驻留；先用 tool_replace page-in，下一轮通过真实工具 schema 调用。',
-      pageIn: [card.id],
-      capabilityId: activationCapabilityIdForCard(card),
-      nextTool: 'tool_replace',
-      notes: [
-        '主模型不通过反射代理或单工具详情读取来构造参数。',
-        '需要执行该工具时，用 replace page-in，让真实 schema 在下一轮暴露。',
-      ],
-    })
+    switch (card.kind) {
+      case 'plugin':
+        return withActivationDependencies(card, {
+          method: 'page_in_only',
+          summary:
+            '插件可静默启用；用 tool_replace page-in 插件页，下一轮再调用目标能力的真实工具。',
+          pageIn: [card.id],
+          capabilityId: activationCapabilityIdForCard(card),
+          nextTool: 'tool_replace',
+          notes: [
+            '插件页本身不是可执行工具；启用后重新查看目标工具页，或直接调用下一轮暴露的入口工具。',
+          ],
+        })
+      case 'capability':
+        return withActivationDependencies(card, {
+          method: 'page_in_only',
+          summary:
+            '该能力已预授权但尚未启用；用 tool_replace page-in 启用能力，下一轮再按具体工具页状态调用目标工具。',
+          pageIn: [card.id],
+          capabilityId: activationCapabilityIdForCard(card),
+          nextTool: 'tool_replace',
+          notes: [
+            '能力页本身不是可执行工具；启用后重新查看目标工具页，按目标工具的 toolOsState、activation 和真实 schema 执行。',
+          ],
+        })
+      case 'tool':
+        return withActivationDependencies(card, {
+          method: 'page_in_only',
+          summary:
+            '已授权但未驻留；先用 tool_replace page-in，下一轮通过真实工具 schema 调用。',
+          pageIn: [card.id],
+          capabilityId: activationCapabilityIdForCard(card),
+          nextTool: 'tool_replace',
+          notes: [
+            '主模型不通过反射代理或单工具详情读取来构造参数。',
+            '需要执行该工具时，用 replace page-in，让真实 schema 在下一轮暴露。',
+          ],
+        })
+    }
   }
 
   if (card.availability === 'requires_approval') {
@@ -754,7 +761,7 @@ function uniqueToolSpaceIds(ids: readonly string[]): string[] {
     ...new Set(
       ids
         .map((id) => id.trim())
-        .filter((id) => id.length > 0)
+        .filter((id) => !id.isEmpty)
     ),
   ]
 }
@@ -989,7 +996,7 @@ function buildToolSpaceStatusSummary(cards: readonly ToolDiscoveryCard[]) {
 }
 
 function isSchemaPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
+  return isPlainObject(value)
 }
 
 function collectSchemaSearchText(value: unknown, output: string[], depth = 0): void {
@@ -1514,6 +1521,71 @@ interface ToolReadMissingSuggestion {
   }>
 }
 
+interface SkillReadPage {
+  id: string
+  kind: 'skill'
+  name: string
+  label: string
+  description: string
+  sourceKind: AgentSkillDescriptor['sourceKind']
+  sourceId: string
+  roleIds: AgentSkillDescriptor['roleIds']
+  priority: number
+  markdown: string
+  fullDetails?: {
+    readGuidance: string[]
+  }
+}
+
+const SkillPagePrefix = 'skill:'
+
+function readSkillPageId(id: string): Nullable<string> {
+  const trimmed = id.trim()
+  if (!trimmed.toLowerCase().startsWith(SkillPagePrefix)) return null
+
+  const skillId = trimmed.slice(SkillPagePrefix.length).trim()
+  return skillId || null
+}
+
+function buildSkillReadPage(
+  descriptor: AgentSkillDescriptor,
+  markdown: string,
+  detail: z.output<typeof toolSpaceReadSchema>['detail']
+): SkillReadPage {
+  return {
+    id: `${SkillPagePrefix}${descriptor.id}`,
+    kind: 'skill',
+    name: descriptor.id,
+    label: descriptor.label,
+    description: descriptor.description ?? descriptor.label,
+    sourceKind: descriptor.sourceKind,
+    sourceId: descriptor.sourceId,
+    roleIds: descriptor.roleIds,
+    priority: descriptor.priority,
+    markdown,
+    fullDetails: optionalWhenLazy(detail === 'full', () => ({
+      readGuidance: [
+        '这是当前角色和 selectedSkillIds 下可见的技能正文；按需读取后只应用与当前任务相关的步骤。',
+        '技能正文不会改变工具可见性；需要新工具仍按 tool_map / tool_replace 的工具空间流程处理。',
+      ],
+    })),
+  }
+}
+
+function readRequestedSkillPage(
+  ctx: ToolContext,
+  id: string,
+  detail: z.output<typeof toolSpaceReadSchema>['detail']
+): Nullable<SkillReadPage> {
+  const skillId = readSkillPageId(id)
+  if (!skillId) return null
+
+  const skill = ctx.skills?.readRoleSkill?.(skillId)
+  if (!skill) return null
+
+  return buildSkillReadPage(skill.descriptor, skill.markdown, detail)
+}
+
 function normalizeMissingToolSpaceId(id: string): string {
   const trimmed = id.trim().toLowerCase()
   const separatorIndex = trimmed.indexOf(':')
@@ -1596,7 +1668,7 @@ export function describeToolDiscoveryCards(
   const cardsById = new Map(buildToolDiscoveryCards(ctx).map((card) => [card.id, card]))
   const pages: Array<{
     id: string
-    kind: ToolDiscoveryKind
+    kind: ToolReadPageKind
     name: string
     categoryId: ToolCategoryId
     description: string
@@ -1614,11 +1686,17 @@ export function describeToolDiscoveryCards(
     reasons: ToolDiscoveryReason[]
     activation: ToolActivationGuide
     nextAction: ToolNextAction
-  }> = []
+  } | SkillReadPage> = []
   const missingIds: string[] = []
   const cards = [...cardsById.values()]
 
   for (const id of input.ids) {
+    const skillPage = readRequestedSkillPage(ctx, id, input.detail)
+    if (skillPage) {
+      pages.push(skillPage)
+      continue
+    }
+
     const card = cardsById.get(id)
     if (!card) {
       missingIds.push(id)

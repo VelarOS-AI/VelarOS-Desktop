@@ -46,6 +46,7 @@ import type {
   WorkspaceRootService,
 } from '../../workspace/domain'
 import type { AgentRoleResolution } from '../AgentRoleEngine'
+import type { AgentSkillRepository } from '../skills'
 
 import { BrowserToolContext } from './BrowserTools'
 import { ComputerToolContext } from './ComputerTools'
@@ -99,6 +100,7 @@ interface BuildToolContextArgs {
     | 'browserControlMode'
     | 'permissionConfirmationMode'
     | 'workspaceSandboxEnabled'
+    | 'promptFeatures'
   > &
     Partial<Pick<AgentConfig, 'provider' | 'model' | 'apiKey' | 'baseURL'>> & {
       browserSessionId?: LooseOptional<string>
@@ -176,6 +178,8 @@ class ToolContextBuilder {
     private readonly contextRetrievalService: ChatContextRetrievalService,
     /** 记忆相关性重排器；未注入时记忆搜索保持纯向量/文本召回顺序。 */
     private readonly memoryRelevanceReranker?: MemoryRelevanceReranker,
+    /** 技能仓库；未注入时技能按需读取能力为空，保持测试/轻量运行时兼容。 */
+    private readonly skillRepository?: AgentSkillRepository,
     /** 工作区工具上下文构建辅助。 */
     private readonly workspaceContextHelper = new WorkspaceToolContext(),
     /** 浏览器工具上下文构建辅助。 */
@@ -318,6 +322,7 @@ class ToolContextBuilder {
     const selectedSkillIds = args.config.selectedSkillIds ?? []
     const developerContext = args.config.developerContext
     const agentSurfaceId = args.config.agentSurfaceId
+    const planningMode = !!args.config.promptFeatures?.includes('plan')
     const browserControlMode = resolveBrowserControlMode(
       args.config.browserControlMode,
       'code-first',
@@ -496,10 +501,22 @@ class ToolContextBuilder {
     } satisfies NonNullable<ToolContext['conversation']>
     let currentVisibleToolNames: string[] = []
     let currentVisibleToolSurfaceProfiles: Record<string, ToolSurfaceProfileId | 'base'> = {}
+    let currentVisibleToolRegistrationSignatures: Record<string, string> = {}
     // 单人循环每轮会刷新这两组快照，供工具执行策略做工具表面 schema 选择。
     const getCurrentVisibleToolNames = () => [...currentVisibleToolNames]
     const setCurrentVisibleToolNames = (toolNames: string[]) => {
       currentVisibleToolNames = [...toolNames]
+      const visible = new Set(currentVisibleToolNames)
+      currentVisibleToolRegistrationSignatures = Object.fromEntries(
+        Object.entries(currentVisibleToolRegistrationSignatures).filter(([toolName]) =>
+          visible.has(toolName)
+        )
+      )
+    }
+    const getCurrentVisibleToolRegistrationSignature = (toolName: string) =>
+      toNullable(currentVisibleToolRegistrationSignatures[toolName])
+    const setCurrentVisibleToolRegistrationSignatures = (signatures: Record<string, string>) => {
+      currentVisibleToolRegistrationSignatures = { ...signatures }
     }
     const getCurrentVisibleToolSurfaceProfile = (toolName: string) =>
       toNullable(currentVisibleToolSurfaceProfiles[toolName])
@@ -531,6 +548,20 @@ class ToolContextBuilder {
         return args.roleState.getResolution().nextAllowedRoles
       },
     } satisfies ToolContext['role']
+    const skills = {
+      listRoleSkills: () =>
+        this.skillRepository?.listSkillsForRole(role.id, selectedSkillIds) ?? [],
+      readRoleSkill: (skillId: string) => {
+        const skill = this.skillRepository?.readSkillForRole(role.id, skillId, selectedSkillIds)
+        if (!skill) return null
+
+        const { markdown, ...descriptor } = skill
+        return {
+          descriptor,
+          markdown,
+        }
+      },
+    } satisfies ToolContext['skills']
     const buildContextShell = (
       listTools: ToolContext['listTools'],
       listToolCategories: ToolContext['listToolCategories'],
@@ -551,12 +582,14 @@ class ToolContextBuilder {
       browserControlMode,
       runtime,
       grantedPermissions,
+      planningMode,
       hasWorkspaceRoot,
       isBrowserModeActive,
       isToolSystemEnabled: (toolName) => !disabledToolNames.has(toolName),
       codingSession: args.codingSession,
       memory,
       knowledge,
+      skills,
       workspace,
       workspaceSandboxEnabled: args.config.workspaceSandboxEnabled,
       workspaceSandbox: args.workspaceSandbox,
@@ -580,6 +613,8 @@ class ToolContextBuilder {
       getEnabledToolCategories: () => args.codingSession.getEnabledToolCategories(),
       getCurrentVisibleToolNames,
       setCurrentVisibleToolNames,
+      getCurrentVisibleToolRegistrationSignature,
+      setCurrentVisibleToolRegistrationSignatures,
       getCurrentVisibleToolSurfaceProfile,
       setCurrentVisibleToolSurfaceProfiles,
       query: args.query,

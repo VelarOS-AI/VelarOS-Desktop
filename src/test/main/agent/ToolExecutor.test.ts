@@ -290,7 +290,7 @@ test('ToolExecutor starts multiple concurrency-safe tools without waiting for ea
 
   executor.enqueue('tool-1', 'safe_a', {}, true)
   executor.enqueue('tool-2', 'safe_b', {}, true)
-  await Promise.resolve()
+  await waitEventLoopTurn()
 
   assert.deepEqual(started, ['safe_a', 'safe_b'])
 
@@ -344,7 +344,7 @@ test('ToolExecutor recomputes concurrency safety after repairing tool-name casin
 
   executor.enqueue('tool-1', 'Safe_Tool', {}, false)
   executor.enqueue('tool-2', 'safe_second', {}, true)
-  await Promise.resolve()
+  await waitEventLoopTurn()
 
   assert.deepEqual(started, ['safe_tool', 'safe_second'])
 
@@ -538,7 +538,7 @@ test('ToolExecutor blocks repeated successful mutating shell commands before thi
     createEventsStub() as any,
     await createToolExecutionPolicyStub(toolRegistry)
   )
-  const args = { command: 'echo hello > prompt.txt' }
+  const args = { command: 'time touch prompt.txt' }
 
   executor.enqueue('command-1', 'ws_run_command', args, false)
   assert.equal((await executor.collectAll()).at(-1)?.error, undefined)
@@ -2175,6 +2175,54 @@ test('ToolExecutor returns structured output for schema validation failures', as
   assert.match(failure.nextActions?.join('\n') ?? '', /不要根据工具名/)
 })
 
+test('ToolExecutor rejects non-object provider tool args before execution', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  let executed = false
+
+  toolRegistry.get = () =>
+    ({
+      schema: passthroughSchema,
+      execute: async () => {
+        executed = true
+        return { ok: true }
+      },
+    }) as any
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
+
+  const executor = new ToolExecutor(
+    {
+      ...createToolExecutorBaseContext(),
+      abortSignal: new AbortController().signal,
+      isBrowserModeActive: () => false,
+      codingSession: createToolExecutorCodingSession(),
+    } as any,
+    createEventsStub() as any,
+    await createToolExecutionPolicyStub(toolRegistry)
+  )
+
+  executor.enqueue('tool-1', 'write_file', 'not-an-object' as any, false)
+  const results = await executor.collectAll()
+
+  assert.equal(results.length, 1)
+  assert.equal(executed, false)
+  assert.match(results[0]?.error ?? '', /must be a JSON object/)
+  const failure = results[0]?.result as any
+  assert.equal(failure.error, 'schema_validation_failed')
+  assert.equal(failure.code, 'VALIDATION')
+  assert.equal(failure.toolName, 'write_file')
+  assert.equal(failure.runtimeToolIssue?.severity, 'requires_diagnosis')
+  assert.match(failure.details?.schemaIssues?.[0]?.message ?? '', /must be a JSON object/)
+  assert.match((failure.nextActions ?? []).join('\n'), /重建 args/)
+})
+
 test('ToolExecutor gives schema recovery instructions for reflected validation failures', async () => {
   Reflect.set(globalThis, 'Log', {
     tag: () => ({
@@ -2451,6 +2499,81 @@ test('ToolExecutor aborts pending sibling tools when a terminal error occurs', a
   assert.equal(results.length, 2)
   assert.equal(executor.getTerminalError()?.code, 'EXECUTION_DENIED')
   assert.equal(siblingObservedAbort, true, '兄弟工具必须观察到 sibling abort')
+})
+
+test('ToolExecutor settles an executing tool that ignores parent abort', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  const abortController = new AbortController()
+  let toolStarted = false
+  const events: Array<{ type: string; toolCallId?: string; error?: string }> = []
+
+  toolRegistry.get = (toolName: string) => {
+    if (toolName !== 'abort_ignoring_tool') return undefined
+
+    return {
+      schema: passthroughSchema,
+      execute: async () => {
+        toolStarted = true
+        return new Promise(() => undefined)
+      },
+    } as any
+  }
+  toolRegistry.listAvailable = () => [{ name: 'abort_ignoring_tool' }] as any
+
+  const executor = new ToolExecutor(
+    {
+      ...createToolExecutorBaseContext(),
+      abortSignal: abortController.signal,
+      isBrowserModeActive: () => false,
+      codingSession: createToolExecutorCodingSession(),
+    } as any,
+    createEventsStub((event) => events.push(event)) as any,
+    await createToolExecutionPolicyStub(toolRegistry)
+  )
+
+  executor.enqueue('tool-1', 'abort_ignoring_tool', {}, false)
+  await waitEventLoopTurn()
+  assert.equal(toolStarted, true)
+
+  const collected = executor.collectAll()
+  abortController.abort('stop')
+
+  const outcome = await Promise.race([
+    collected.then((results) => ({ type: 'results' as const, results })),
+    new Promise<{ type: 'timeout' }>((resolve) =>
+      setTimeout(() => resolve({ type: 'timeout' }), 800)
+    ),
+  ])
+
+  assert.equal(outcome.type, 'results')
+  if (outcome.type !== 'results') return
+
+  assert.equal(outcome.results.length, 1)
+  assert.equal(outcome.results[0]?.toolCallId, 'tool-1')
+  assert.equal(outcome.results[0]?.toolName, 'abort_ignoring_tool')
+  assert.match(outcome.results[0]?.error ?? '', /cancelled by user/i)
+  assert.deepEqual(
+    events.map((event) => ({
+      type: event.type,
+      toolCallId: event.toolCallId,
+      error: event.error,
+    })),
+    [
+      {
+        type: 'tool-done',
+        toolCallId: 'tool-1',
+        error: 'Cancelled by user',
+      },
+    ]
+  )
 })
 
 test('ToolExecutor keeps solo workspace tools available after entering browser mode', async () => {
@@ -2825,7 +2948,7 @@ test('ToolExecutor freezes orchestrator phase snapshot when enqueueing tools', a
   )
 
   executor.enqueue('tool-1', 'update_plan', {}, false)
-  await Promise.resolve()
+  await waitEventLoopTurn()
   executor.enqueue('tool-2', 'ws_search', { query: 'needle' }, true)
   orchestrator.setPhase('Mutate', 'phase-mutate')
   releasePlan()
@@ -2852,6 +2975,7 @@ test('ToolExecutor restricts memory writes to orchestrator synthesis phase', asy
   const { ToolExecutor } = await import('@velaros/agent-runtime')
   const { OrchestratorRuntimeState } = await import('@velaros/agent-runtime')
   const toolRegistry = createToolRegistryStub()
+  const approvalOptions: unknown[] = []
   let writes = 0
 
   toolRegistry.get = () =>
@@ -2884,6 +3008,12 @@ test('ToolExecutor restricts memory writes to orchestrator synthesis phase', asy
       abortSignal: new AbortController().signal,
       isBrowserModeActive: () => false,
       codingSession: createToolExecutorCodingSession(),
+      execution: {
+        awaitConfirmationDecision: async (_message: string, _signal: AbortSignal, options: any) => {
+          approvalOptions.push(options)
+          return { approved: true, message: null }
+        },
+      },
       orchestrator,
     } as any,
     createEventsStub() as any,
@@ -2898,6 +3028,14 @@ test('ToolExecutor restricts memory writes to orchestrator synthesis phase', asy
   assert.match(results[0]?.error ?? '', /Discovery/)
   assert.equal(results[1]?.error, undefined)
   assert.equal(writes, 1)
+  assert.deepEqual(approvalOptions, [
+    {
+      approvalRisk: 'high',
+      rememberRiskScope: false,
+      requireManualApproval: true,
+      riskScope: 'memory-write:save_memory',
+    },
+  ])
 })
 
 test('ToolExecutor rejects batch and non-transactional workspace writes in orchestrator mode', async () => {

@@ -43,10 +43,22 @@ test('SoloExecutionService runs the request through a solo worker context', asyn
     messages?: ModelMessage[]
     config?: AgentConfig
     events?: ExecutionEventBus
+    managedExecutionParams?: {
+      collaborationActor?: {
+        kind?: string
+        operation?: string
+        summary?: string
+      }
+    }
   } = {}
   const service = new SoloExecutionService(
     {
       runManagedExecution: async (params: {
+        collaborationActor?: {
+          kind?: string
+          operation?: string
+          summary?: string
+        }
         run: (controller: {
           execution: ExecutionRecord
           abortController: AbortController
@@ -54,6 +66,7 @@ test('SoloExecutionService runs the request through a solo worker context', asyn
           events: ExecutionEventBus
         }) => Promise<void>
       }) => {
+        captured.managedExecutionParams = params
         await params.run({
           execution,
           abortController: new AbortController(),
@@ -94,6 +107,7 @@ test('SoloExecutionService runs the request through a solo worker context', asyn
   assert.equal(captured.config?.execution, executionApi)
   assert.ok(captured.config?.abortController)
   assert.ok(captured.events)
+  assert.equal(captured.managedExecutionParams?.collaborationActor?.kind, 'main-agent')
 })
 
 test('SoloExecutionService is the only chat-to-agent execution entry', () => {

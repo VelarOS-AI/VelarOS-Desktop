@@ -84,49 +84,67 @@ export function useModelSettings(): UseModelSettingsReturn {
   const summarizerCard = useContextSummarizerModelSettings()
   const auxiliaryCard = useAuxiliaryModelSettings()
   const teamConfigImport = useTeamModelConfigImportSettings()
-  const providerPreset = getModelProviderManifest(providerSettings.selectedProvider)
-  const providerManifest = getModelProviderManifest(providerSettings.selectedProvider)
+  const providerPreset = getModelProviderManifest(providerSettings.provider.selected)
+  const providerManifest = getModelProviderManifest(providerSettings.provider.selected)
   const isAirJellyGatewayAdapter = providerManifest.adapterKind === 'airjelly-gateway'
-  const canConfigureTeamModel = isOpenRouterCompatibleProvider(providerSettings.selectedProvider)
+  const canConfigureTeamModel = isOpenRouterCompatibleProvider(providerSettings.provider.selected)
   const customAdapterProviderId = getModelProviderIdsByAdapterKind('custom-js').first ?? 'custom'
   const isCustomAdapterProvider = providerManifest.adapterKind === 'custom-js'
-  const canConfigureBaseURL =
-    isCustomAdapterProvider || !!providerManifest.baseURLConfigurable
+  const canConfigureBaseURL = isCustomAdapterProvider || !!providerManifest.baseURLConfigurable
   const customRuntimeConfig = providerRuntimeConfigs.find(
     (item) => item.provider === customAdapterProviderId
   )
   const customAdapter = toNullable(customRuntimeConfig?.adapter)
   const handleProviderChange = useCallback(
     (provider: ChatProviderId): void => {
-      providerSettings.applyProviderPreset(provider)
+      providerSettings.provider.applyPreset(provider)
       void updateConfig(buildProviderPresetChatConfigPatch(provider, providerRuntimeConfigs), {
         persist: 'immediate',
       })
     },
-    [providerRuntimeConfigs, providerSettings.applyProviderPreset, updateConfig]
+    [providerRuntimeConfigs, providerSettings.provider.applyPreset, updateConfig]
   )
+  const handleDefaultModelCommit = useCallback((): void => {
+    const nextModel = providerSettings.model.commitDraft()
+    if (!nextModel || providerSettings.provider.selected !== cfg.provider) return
+
+    void updateConfig({ model: nextModel }, { persist: 'immediate' })
+  }, [
+    cfg.provider,
+    providerSettings.model.commitDraft,
+    providerSettings.provider.selected,
+    updateConfig,
+  ])
 
   const providerCardControl: ModelProviderConfigCardControl = {
     provider: {
-      value: providerSettings.selectedProvider,
-      options: providerSettings.providerOptions,
+      value: providerSettings.provider.selected,
+      options: providerSettings.provider.options,
       onChange: handleProviderChange,
     },
     apiKey: {
-      value: providerSettings.apiKeyValue,
-      hint: providerSettings.apiKeyHint,
+      value: providerSettings.apiKey.value,
+      hint: providerSettings.apiKey.hint,
       disabled: isAirJellyGatewayAdapter,
-      validationState: providerSettings.currentProviderValidationState || undefined,
-      actionLabel: providerSettings.providerValidationActionLabel,
-      actionDisabled: providerSettings.providerValidationActionDisabled,
-      onChange: providerSettings.updateApiKey,
-      onBlur: providerSettings.handleApiKeyBlur,
-      onValidate: providerSettings.handleProviderValidationAction,
+      validationState: providerSettings.validation.currentState || undefined,
+      actionLabel: providerSettings.validation.actionLabel,
+      actionDisabled: providerSettings.validation.actionDisabled,
+      onChange: providerSettings.apiKey.update,
+      onBlur: providerSettings.apiKey.handleBlur,
+      onValidate: providerSettings.validation.handleAction,
     },
     baseURL: {
-      value: providerSettings.baseURLValue,
+      value: providerSettings.baseURL.value,
       visible: canConfigureBaseURL,
-      onChange: providerSettings.updateBaseURL,
+      onChange: providerSettings.baseURL.update,
+    },
+    model: {
+      value: providerSettings.model.draft,
+      options: providerSettings.model.options,
+      loading: providerSettings.model.catalogStatus === 'loading',
+      onOpen: providerSettings.model.loadSuggestions,
+      onChange: providerSettings.model.updateDraft,
+      onCommit: handleDefaultModelCommit,
     },
     adapter: optionalWhen(isCustomAdapterProvider, {
       providerId: customAdapter?.providerId ?? '',

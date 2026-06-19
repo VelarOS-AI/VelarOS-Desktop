@@ -60,10 +60,28 @@ test('system tool environment knows platform package managers', () => {
   assert.equal(toolIds.has('winget'), true)
   assert.equal(toolIds.has('chocolatey'), true)
   assert.equal(toolIds.has('scoop'), true)
+  assert.equal(toolIds.has('apt'), true)
+  assert.equal(toolIds.has('dnf'), true)
+  assert.equal(toolIds.has('pacman'), true)
   assert.equal(commands.has('brew'), true)
   assert.equal(commands.has('winget'), true)
   assert.equal(commands.has('choco'), true)
   assert.equal(commands.has('scoop'), true)
+  assert.equal(commands.has('apt'), true)
+  assert.equal(commands.has('apt-get'), true)
+  assert.equal(commands.has('dnf'), true)
+  assert.equal(commands.has('pacman'), true)
+})
+
+test('system tool environment provides Linux install guidance for common tools', () => {
+  const definitions = systemToolEnvironmentStore.getDefinitions()
+  const byId = new Map(definitions.map((definition) => [definition.id, definition]))
+
+  assert.match(byId.get('github-cli')?.installCommands.linux ?? '', /apt-get.*dnf.*pacman/)
+  assert.match(byId.get('ripgrep')?.installCommands.linux ?? '', /apt-get.*dnf.*pacman/)
+  assert.match(byId.get('python')?.installCommands.linux ?? '', /apt-get.*dnf.*pacman/)
+  assert.match(byId.get('git')?.installCommands.linux ?? '', /apt-get.*dnf.*pacman/)
+  assert.match(byId.get('node')?.installCommands.linux ?? '', /apt-get.*dnf.*pacman/)
 })
 
 test('default environment inspection includes auth and package manager commands', () => {
@@ -73,6 +91,9 @@ test('default environment inspection includes auth and package manager commands'
   const windowsCommands = new PlatformCompatibility({
     platform: 'win32',
   }).getDefaultInspectableCommands()
+  const linuxCommands = new PlatformCompatibility({
+    platform: 'linux',
+  }).getDefaultInspectableCommands()
 
   assert.equal(macCommands.includes('gh'), true)
   assert.equal(macCommands.includes('brew'), true)
@@ -80,6 +101,11 @@ test('default environment inspection includes auth and package manager commands'
   assert.equal(windowsCommands.includes('winget'), true)
   assert.equal(windowsCommands.includes('choco'), true)
   assert.equal(windowsCommands.includes('scoop'), true)
+  assert.equal(linuxCommands.includes('gh'), true)
+  assert.equal(linuxCommands.includes('apt'), true)
+  assert.equal(linuxCommands.includes('apt-get'), true)
+  assert.equal(linuxCommands.includes('dnf'), true)
+  assert.equal(linuxCommands.includes('pacman'), true)
 })
 
 test('missing package manager command can be converted to install guidance', () => {

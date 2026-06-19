@@ -74,6 +74,7 @@ export interface CommandRunResult {
   stdout: string;
   stderr: string;
   durationMs?: number;
+  timedOut?: boolean;
   toolRequirements?: CommandToolRequirement[];
 }
 

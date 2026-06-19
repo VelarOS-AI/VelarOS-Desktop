@@ -20,6 +20,7 @@ export interface SystemSkillsConfig {
 export interface AgentSkillDescriptor {
   id: string
   label: string
+  description?: string
   sourceKind: AgentSkillSourceKind
   sourceId: string
   roleIds: AgentRoleId[]

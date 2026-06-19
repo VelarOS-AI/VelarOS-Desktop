@@ -23,6 +23,7 @@ import type {
   AgentProviderRuntimeConfig,
   ChatConfig,
   ChatProviderId,
+  ModelRequestPolicy,
   ModelRequestOptions,
   OpenRouterRoutingConfig,
   RunProfileRuntimePolicy,
@@ -257,6 +258,7 @@ class AgentModelResolver {
       baseURL
     )
     const runtimeModel = airJellyMetadata?.model ?? fallbackModel
+    const externalModel = providerId === 'airjelly' ? fallbackModel : runtimeModel
     const contextWindow = airJellyMetadata?.contextWindow ?? this.resolveContextWindow(providerId)
     const runProfilePolicy = resolveRunProfilePolicyForRuntime({
       requested: runProfile ?? DefaultRunProfileSelectionId,
@@ -267,7 +269,8 @@ class AgentModelResolver {
     const effectiveThinkingDepth = explicitThinkingDepth || runProfilePolicy.defaults.thinkingDepth
     const modelRequestOptions = this.mergeModelRequestOptions(
       resolvedModel.requestOptions,
-      createThinkingDepthProviderOptions(providerId, runtimeModel, effectiveThinkingDepth)
+      createThinkingDepthProviderOptions(providerId, runtimeModel, effectiveThinkingDepth),
+      runProfilePolicy.defaults.modelRequestPolicy
     )
     const metadataFallbackReason = airJellyMetadata?.fallbackReason
     const runtimeTrace = resolutionTrace.map((entry) => {
@@ -276,7 +279,7 @@ class AgentModelResolver {
       const traceReason = this.mergeFallbackReason(entry.reason, metadataFallbackReason)
       const selectedEntry: ResolutionTraceEntry = {
         ...entry,
-        model: runtimeModel,
+        model: externalModel,
       }
       if (!traceReason.isBlank) selectedEntry.reason = traceReason
       return selectedEntry
@@ -292,7 +295,7 @@ class AgentModelResolver {
         airJellyAgentModelConfig: airJellyMetadata?.config,
       }),
       providerId,
-      model: runtimeModel,
+      model: externalModel,
       contextWindow,
       modelRequestOptions,
       runProfilePolicy,
@@ -320,16 +323,21 @@ class AgentModelResolver {
 
   private mergeModelRequestOptions(
     requestOptions: ModelRequestOptions | undefined,
-    providerOptions: Nullable<Record<string, unknown>>
+    providerOptions: Nullable<Record<string, unknown>>,
+    requestPolicy?: LooseOptional<ModelRequestPolicy>
   ): ModelRequestOptions | undefined {
-    if (!providerOptions) return requestOptions
+    if (!providerOptions && !requestPolicy) return requestOptions
 
+    const resolvedRequestPolicy = requestOptions?.requestPolicy ?? toOptional(requestPolicy)
     return {
       ...(requestOptions ?? {}),
-      providerOptions: {
-        ...(requestOptions?.providerOptions ?? {}),
-        ...providerOptions,
-      },
+      requestPolicy: resolvedRequestPolicy,
+      providerOptions: providerOptions
+        ? {
+            ...(requestOptions?.providerOptions ?? {}),
+            ...providerOptions,
+          }
+        : requestOptions?.providerOptions,
     }
   }
 

@@ -1,5 +1,10 @@
 import { AppError } from '@velaros/core/error'
-import type { AppLocale, WorkspaceGitLineStats, WorkspaceGitStatusResult } from '@velaros/core/types'
+import type {
+  AppLocale,
+  ModelRequestOptions,
+  WorkspaceGitLineStats,
+  WorkspaceGitStatusResult,
+} from '@velaros/core/types'
 import {
   AgentModelResolver,
   type ModelRequestLanguageModel,
@@ -72,6 +77,7 @@ class GitMessageGenerator {
       return this.normalizeCommitMessage(
         await this.generateCommitMessageText({
           model: runtime.provider(runtime.model, runtime.modelRequestOptions),
+          modelRequestOptions: runtime.modelRequestOptions,
           prompt: this.buildCommitMessagePrompt(snapshot, locale),
           locale,
         })
@@ -87,11 +93,13 @@ class GitMessageGenerator {
   /** 通过模型请求服务生成提交信息文本。 */
   private async generateCommitMessageText(args: {
     model: ModelRequestLanguageModel
+    modelRequestOptions?: ModelRequestOptions
     prompt: string
     locale: AppLocale
   }): Promise<string> {
     return this.modelRequestService.generateGitCommitMessage({
       model: args.model,
+      modelRequestOptions: args.modelRequestOptions,
       prompt: args.prompt,
       locale: args.locale,
       maxRetries: AiSdkMaxRetries,

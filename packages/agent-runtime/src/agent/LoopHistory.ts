@@ -146,6 +146,7 @@ interface SemanticHistorySummarizeFn {
   (input: {
     olderMessages: ModelMessage[]
     ruleSummary: Nullable<string>
+    summaryGuidance?: readonly string[]
     targetChars: number
     signal?: LooseOptional<AbortSignal>
   }): Promise<Nullable<string>>
@@ -160,6 +161,7 @@ interface SemanticCompactArgs<TEvents> {
   events?: TEvents
   contextUsageOptions: EstimateContextUsageOptions
   summarize: SemanticHistorySummarizeFn
+  summaryGuidance?: readonly string[]
   signal?: LooseOptional<AbortSignal>
   /** 仅写入预摘要缓存，不修改 history、不 emit compaction。 */
   cacheOnly?: boolean
@@ -466,7 +468,7 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
         estimatedTokensAfter: estimatedAfter.estimatedTokens,
         percentBefore: plan.estimatedBefore.percent,
         percentAfter: estimatedAfter.percent,
-        removedMessages: Math.max(args.history.length - cachedHistory.length, 0),
+        removedMessages: plan.olderMessages.length,
       }
 
     this.semanticStallAtHistoryLength = null
@@ -481,7 +483,7 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
           estimatedTokensAfter: estimatedAfter.estimatedTokens,
           percentBefore: plan.estimatedBefore.percent,
           percentAfter: estimatedAfter.percent,
-          removedMessages: Math.max(originalHistory.length - args.history.length, 0),
+          removedMessages: plan.olderMessages.length,
           passes: 1,
           targetPercent: estimatedAfter.percent,
         },
@@ -491,7 +493,7 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
     this.log.info('semantic compaction applied from pre-summary cache', {
       mode: args.mode,
       turn: args.turn,
-      removedMessages: Math.max(originalHistory.length - args.history.length, 0),
+      removedMessages: plan.olderMessages.length,
     })
 
     return {
@@ -500,7 +502,7 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
       estimatedTokensAfter: estimatedAfter.estimatedTokens,
       percentBefore: plan.estimatedBefore.percent,
       percentAfter: estimatedAfter.percent,
-      removedMessages: Math.max(originalHistory.length - args.history.length, 0),
+      removedMessages: plan.olderMessages.length,
     }
   }
 
@@ -680,6 +682,7 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
     const summaryBody = await args.summarize({
       olderMessages: plan.olderMessages,
       ruleSummary: plan.ruleSummary,
+      summaryGuidance: args.summaryGuidance,
       targetChars: 3_200,
       signal: args.signal,
     })
@@ -704,7 +707,11 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
     }
 
     const wrapped = this.historyHelper.wrapSemanticSummary(summaryBody)
-    const nextHistory = this.historyHelper.assembleSemanticHistory(wrapped, plan.recentMessages)
+    const nextHistory = this.historyHelper.assembleSemanticHistory(
+      wrapped,
+      plan.recentMessages,
+      plan.preservedMessages
+    )
     const estimatedAfter = this.historyHelper.estimateContextUsage(
       args.model,
       args.systemPrompt,
@@ -731,7 +738,7 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
         estimatedTokensAfter: estimatedAfter.estimatedTokens,
         percentBefore: plan.estimatedBefore.percent,
         percentAfter: estimatedAfter.percent,
-        removedMessages: Math.max(originalHistory.length - nextHistory.length, 0),
+        removedMessages: plan.olderMessages.length,
       }
 
     args.history.splice(0, args.history.length, ...nextHistory)
@@ -744,7 +751,7 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
           estimatedTokensAfter: estimatedAfter.estimatedTokens,
           percentBefore: plan.estimatedBefore.percent,
           percentAfter: estimatedAfter.percent,
-          removedMessages: Math.max(originalHistory.length - args.history.length, 0),
+          removedMessages: plan.olderMessages.length,
           passes: 1,
           targetPercent: estimatedAfter.percent,
         },
@@ -754,7 +761,7 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
     this.log.warn('semantic compaction applied', {
       mode: args.mode,
       turn: args.turn,
-      removedMessages: Math.max(originalHistory.length - args.history.length, 0),
+      removedMessages: plan.olderMessages.length,
       estimatedTokensBefore: plan.estimatedBefore.estimatedTokens,
       estimatedTokensAfter: estimatedAfter.estimatedTokens,
       percentBefore: plan.estimatedBefore.percent,
@@ -767,7 +774,7 @@ class AgentLoopHistoryManager<TEvents, TToolContext extends AgentHistoryToolCont
       estimatedTokensAfter: estimatedAfter.estimatedTokens,
       percentBefore: plan.estimatedBefore.percent,
       percentAfter: estimatedAfter.percent,
-      removedMessages: Math.max(originalHistory.length - args.history.length, 0),
+      removedMessages: plan.olderMessages.length,
     }
   }
 

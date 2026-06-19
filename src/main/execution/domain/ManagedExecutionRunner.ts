@@ -11,7 +11,11 @@ import type {
 } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
 
-import type { WorkspaceAgentSignalsCoordinator } from '../../workspace/domain'
+import type { WorkspaceCollaborationCoordinator } from '../../workspace/collaboration'
+import type {
+  WorkspaceAgentSignalsCoordinator,
+  WorkspaceRootService,
+} from '../../workspace/domain'
 import type { ExecutionEventBus } from '../Events'
 
 import type { ExecutionAbortOptions } from './ExecutionStateFacade'
@@ -38,6 +42,12 @@ interface RunManagedExecutionParams {
   messages: ModelMessage[]
   /** 调用方提供的事件总线。 */
   events: ExecutionEventBus
+  /** 需要被工作区协作层观察的执行者；纯聊天不需要声明。 */
+  collaborationActor?: {
+    kind: 'main-agent'
+    operation: string
+    summary?: string
+  }
   /** 真正执行业务的回调，由具体 execution host 注入。 */
   run: (controller: ManagedExecutionController) => Promise<void>
 }
@@ -47,7 +57,9 @@ interface ManagedExecutionRunnerDependencies {
   records: ExecutionRecords
   sourceSessionGuard: SourceSessionGuard
   store: ExecutionStore
+  workspaceRootService: WorkspaceRootService
   workspaceAgentSignals: WorkspaceAgentSignalsCoordinator
+  workspaceCollaborationCoordinator?: WorkspaceCollaborationCoordinator
   createToolExecutionApi: (execution: ExecutionRecord) => ToolExecutionApi
   handleAgentEvent: (executionId: string, event: AgentEvent) => void
   emitExecutionState: (executionId: string, payload: StreamStatePayload) => void
@@ -104,7 +116,9 @@ class ManagedExecutionRunner {
       records,
       sourceSessionGuard,
       store,
+      workspaceRootService,
       workspaceAgentSignals,
+      workspaceCollaborationCoordinator,
     } = this.dependencies
     const startedAt = Date.now()
     // TODO[主链路-20]: 托管执行模板第一步创建 execution record；后续 state/debug/工具等待都围绕这个 executionId 展开。
@@ -136,6 +150,16 @@ class ManagedExecutionRunner {
     const releaseWorkspaceSignalSession = workspaceAgentSignals.beginExecutionSession(
       params.sourceSessionId
     )
+    const collaborationActor = params.collaborationActor && workspaceCollaborationCoordinator
+      ? this.registerCollaborationActor({
+          coordinator: workspaceCollaborationCoordinator,
+          workspaceRootService,
+          sourceSessionId: params.sourceSessionId,
+          execution,
+          operation: params.collaborationActor.operation,
+          summary: params.collaborationActor.summary,
+        })
+      : null
     log.info('managed execution start', {
       executionId: execution.id,
       sourceSessionId: params.sourceSessionId,
@@ -196,10 +220,42 @@ class ManagedExecutionRunner {
       clearExecutionGuidance(execution.id)
       store.clearStateListener(execution.id)
       store.clearDebugListener(execution.id)
+      collaborationActor?.complete()
       releaseWorkspaceSignalSession?.()
     }
 
     return getExecution(execution.id)
+  }
+
+  private registerCollaborationActor(input: {
+    coordinator: WorkspaceCollaborationCoordinator
+    workspaceRootService: WorkspaceRootService
+    sourceSessionId: string
+    execution: ExecutionRecord
+    operation: string
+    summary?: string
+  }) {
+    let rootPath: string
+    try {
+      rootPath = input.workspaceRootService.getExecutionRootPath(input.sourceSessionId)
+    } catch (error) {
+      this.dependencies.log.info('managed execution collaboration actor skipped', {
+        sourceSessionId: input.sourceSessionId,
+        executionId: input.execution.id,
+        reason: AppError.getMessage(error),
+      })
+      return null
+    }
+
+    return input.coordinator.registerActor({
+      actorId: `main-agent:${input.sourceSessionId}:${input.execution.id}`,
+      kind: 'main-agent',
+      rootPath,
+      sessionId: input.sourceSessionId,
+      executionId: input.execution.id,
+      status: 'active',
+      summary: input.summary ?? input.operation,
+    })
   }
 }
 

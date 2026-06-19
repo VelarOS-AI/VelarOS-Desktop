@@ -1,6 +1,8 @@
 import type { ToolSet } from 'ai'
+import type { ModelRequestOptions } from '@velaros/core/types'
 
 import { AiSdkModelRequestTransport } from './AiSdkModelRequestTransport'
+import { applyModelRequestPolicy } from './ModelRequestPolicy'
 import type {
   ModelRequestGenerateText,
   ModelRequestLanguageModel,
@@ -27,6 +29,7 @@ interface ObjectAuxiliaryRequest<TOutput> {
   schemaName: string
   schemaDescription: string
   maxRetries?: ModelRequestObjectInput<TOutput>['maxRetries']
+  modelRequestOptions?: ModelRequestOptions
   abortSignal?: ModelRequestObjectInput<TOutput>['abortSignal']
   mapOutput?: (output: unknown) => TOutput
 }
@@ -34,6 +37,8 @@ interface ObjectAuxiliaryRequest<TOutput> {
 interface TextStreamAuxiliaryRequest {
   model: ModelRequestStreamTextInput['model']
   maxRetries?: ModelRequestStreamTextInput['maxRetries']
+  maxOutputTokens?: ModelRequestStreamTextInput['maxOutputTokens']
+  modelRequestOptions?: ModelRequestOptions
   abortSignal?: ModelRequestStreamTextInput['abortSignal']
   onError?: ModelRequestStreamTextInput['onError']
   stopWhen?: (text: string) => boolean
@@ -55,6 +60,7 @@ interface ContextSemanticSummaryRequest {
   prompt: string
   abortSignal?: ModelRequestTextInput['abortSignal']
   maxOutputTokens?: ModelRequestTextInput['maxOutputTokens']
+  modelRequestOptions?: ModelRequestOptions
 }
 
 /**
@@ -78,30 +84,25 @@ class ModelRequestService {
   public createChatQaMemoryDraft<TOutput = unknown>(
     input: ObjectAuxiliaryRequest<TOutput>
   ): Promise<TOutput> {
+    const { prompt, ...request } = input
     return this.requestObject({
       endpoint: 'memory.chat-qa-draft',
-      model: input.model,
       system: [
         '你是一个记忆整理助手，负责把聊天问答或连续多轮对话窗口提炼成可长期复用的记忆。',
         '只保留将来有用的事实、偏好、决策、步骤、命令、约束或结论；不要记录寒暄和一次性过程噪声。',
         '使用原始对话的主要语言输出。',
       ].join('\n'),
-      messages: [{ role: 'user', content: input.prompt }],
-      schema: input.schema,
-      schemaName: input.schemaName,
-      schemaDescription: input.schemaDescription,
-      maxRetries: input.maxRetries,
-      abortSignal: input.abortSignal,
-      mapOutput: input.mapOutput,
+      messages: [{ role: 'user', content: prompt }],
+      ...request,
     })
   }
 
   public curateMemoryDrafts<TOutput = unknown>(
     input: ObjectAuxiliaryRequest<TOutput>
   ): Promise<TOutput> {
+    const { prompt, ...request } = input
     return this.requestObject({
       endpoint: 'memory.curation',
-      model: input.model,
       system: [
         '你是生产环境的记忆清洗助手，负责把原始输入整理成边界清晰、可长期复用的记忆记录。',
         '只保留稳定事实、偏好、决策、约束、纠错、项目/任务上下文和未来可复用步骤；删除寒暄、重复、临时过程、猜测、密钥凭据和敏感原文。',
@@ -109,22 +110,17 @@ class ModelRequestService {
         '分层：session=本会话/短期过程，task=具体任务，project=项目范围事实与约定，user=跨项目偏好；禁止输出 knowledge 等非列枚举值。',
         '使用原输入的主要语言输出。按结构化 schema 返回对象，不要输出 Markdown 代码块或额外解释。',
       ].join('\n'),
-      messages: [{ role: 'user', content: input.prompt }],
-      schema: input.schema,
-      schemaName: input.schemaName,
-      schemaDescription: input.schemaDescription,
-      maxRetries: input.maxRetries,
-      abortSignal: input.abortSignal,
-      mapOutput: input.mapOutput,
+      messages: [{ role: 'user', content: prompt }],
+      ...request,
     })
   }
 
   public selectRelevantMemories<TOutput = unknown>(
     input: ObjectAuxiliaryRequest<TOutput>
   ): Promise<TOutput> {
+    const { prompt, ...request } = input
     return this.requestObject({
       endpoint: 'memory.relevance-select',
-      model: input.model,
       system: [
         'You select which stored memories will be useful for processing the user query.',
         'You are given the query, a list of candidate memories (id, title, summary), and recently used tools.',
@@ -134,22 +130,17 @@ class ModelRequestService {
         '- DO still select memories containing warnings, gotchas, or known issues about those tools; active use is exactly when those matter.',
         'Return structured JSON only.',
       ].join('\n'),
-      messages: [{ role: 'user', content: input.prompt }],
-      schema: input.schema,
-      schemaName: input.schemaName,
-      schemaDescription: input.schemaDescription,
-      maxRetries: input.maxRetries,
-      abortSignal: input.abortSignal,
-      mapOutput: input.mapOutput,
+      messages: [{ role: 'user', content: prompt }],
+      ...request,
     })
   }
 
   public generateScheduleRule<TOutput = unknown>(
     input: ObjectAuxiliaryRequest<TOutput>
   ): Promise<TOutput> {
+    const { prompt, ...request } = input
     return this.requestObject({
       endpoint: 'scheduler.rule-generate',
-      model: input.model,
       system: [
         'You convert a user\'s natural-language schedule request into one RFC 5545 RRULE body.',
         'Return one RRULE body only (no "RRULE:" prefix, no DTSTART/RDATE/EXDATE/timezone — the app stores start time and timezone separately).',
@@ -162,22 +153,17 @@ class ModelRequestService {
         'Otherwise return status "ok". The description must be a concise natural-language interpretation of the rule, in the same language as the user input.',
         'Return structured JSON only.',
       ].join('\n'),
-      messages: [{ role: 'user', content: input.prompt }],
-      schema: input.schema,
-      schemaName: input.schemaName,
-      schemaDescription: input.schemaDescription,
-      maxRetries: input.maxRetries,
-      abortSignal: input.abortSignal,
-      mapOutput: input.mapOutput,
+      messages: [{ role: 'user', content: prompt }],
+      ...request,
     })
   }
 
   public planSubAgentGuidanceRelay<TOutput = unknown>(
     input: ObjectAuxiliaryRequest<TOutput>
   ): Promise<TOutput> {
+    const { prompt, ...request } = input
     return this.requestObject({
       endpoint: 'agent.sub-agent-guidance-relay',
-      model: input.model,
       system: [
         'You are the coordinating main agent in a multi-threaded desktop coding assistant.',
         'The user appended non-blocking guidance while sub-agents are still running.',
@@ -185,51 +171,40 @@ class ModelRequestService {
         'Never copy the user guidance verbatim into relay messages.',
         'Return structured JSON only.',
       ].join('\n'),
-      messages: [{ role: 'user', content: input.prompt }],
-      schema: input.schema,
-      schemaName: input.schemaName,
-      schemaDescription: input.schemaDescription,
-      maxRetries: input.maxRetries,
-      abortSignal: input.abortSignal,
-      mapOutput: input.mapOutput,
+      messages: [{ role: 'user', content: prompt }],
+      ...request,
     })
   }
 
   public translateThinkingText(input: TranslateThinkingTextRequest): Promise<string> {
+    const { sourceText, targetLanguage, ...request } = input
     return this.requestStreamText({
       endpoint: 'chat.thinking-translation',
-      model: input.model,
       system: [
         'You translate model reasoning text for display in a desktop chat UI.',
-        `Translate the input into ${input.targetLanguage}.`,
+        `Translate the input into ${targetLanguage}.`,
         'Return only the translated text. Do not summarize, explain, redact, add markdown fences, or change code/path/API literals.',
         'Preserve line breaks and list structure as much as possible.',
       ].join('\n'),
-      messages: [{ role: 'user', content: input.sourceText }],
-      maxRetries: input.maxRetries,
-      abortSignal: input.abortSignal,
-      onError: input.onError,
-      stopWhen: input.stopWhen,
+      messages: [{ role: 'user', content: sourceText }],
+      ...request,
     })
   }
 
   public generateGitCommitMessage(input: GenerateGitCommitMessageRequest): Promise<string> {
+    const { prompt, locale, ...request } = input
     return this.requestStreamText({
       endpoint: 'system.git-commit-message',
-      model: input.model,
       system: [
         'You write concise Git commit subject lines.',
         'Return exactly one line. Do not wrap it in quotes. Do not output markdown.',
         'Use imperative mood when writing English. Keep it under 72 characters.',
-        input.locale === 'zh-CN'
+        locale === 'zh-CN'
           ? 'Prefer concise Simplified Chinese unless the changed files are clearly English-only.'
           : 'Prefer concise English unless the changed files are clearly Chinese-only.',
       ].join('\n'),
-      messages: [{ role: 'user', content: input.prompt }],
-      maxRetries: input.maxRetries,
-      abortSignal: input.abortSignal,
-      onError: input.onError,
-      stopWhen: input.stopWhen,
+      messages: [{ role: 'user', content: prompt }],
+      ...request,
     })
   }
 
@@ -241,6 +216,7 @@ class ModelRequestService {
       prompt: input.prompt,
       abortSignal: input.abortSignal,
       maxOutputTokens: input.maxOutputTokens,
+      modelRequestOptions: input.modelRequestOptions,
     })
   }
 
@@ -272,18 +248,25 @@ class ModelRequestService {
   }
 
   private async requestText(input: ModelRequestTextInput): Promise<string> {
-    const { endpoint, ...request } = input
-    const result = await this.transport.generateText({ endpoint, request })
+    const { endpoint, modelRequestOptions, ...request } = input
+    const result = await this.transport.generateText({
+      endpoint,
+      request: applyModelRequestPolicy(request, modelRequestOptions),
+    })
     return result.text
   }
 
   private openStream<TToolSet extends ToolSet = ToolSet>(
-    input: ModelRequestOpenStreamInput<TToolSet>
+    input: ModelRequestOpenStreamInput<TToolSet>,
+    modelRequestOptions?: ModelRequestOptions
   ): ModelRequestStreamTextResult<TToolSet> {
     const { endpoint, ...request } = input
     return this.transport.streamText<TToolSet>({
       endpoint,
-      request: request as ModelRequestStreamTextInput<TToolSet>,
+      request: applyModelRequestPolicy(
+        request as ModelRequestStreamTextInput<TToolSet>,
+        modelRequestOptions
+      ),
     })
   }
 
@@ -292,39 +275,35 @@ class ModelRequestService {
   ): Promise<TOutput> {
     const result = await this.transport.generateText({
       endpoint: input.endpoint,
-      request: {
-        model: input.model,
-        system: input.system,
-        messages: input.messages,
-        output: this.transport.createObjectOutput({
-          schema: input.schema,
-          schemaName: input.schemaName,
-          schemaDescription: input.schemaDescription,
-        }),
-        maxRetries: input.maxRetries,
-        maxOutputTokens: input.maxOutputTokens,
-        abortSignal: input.abortSignal,
-      },
+      request: applyModelRequestPolicy(
+        {
+          model: input.model,
+          system: input.system,
+          messages: input.messages,
+          output: this.transport.createObjectOutput({
+            schema: input.schema,
+            schemaName: input.schemaName,
+            schemaDescription: input.schemaDescription,
+          }),
+          maxRetries: input.maxRetries,
+          maxOutputTokens: input.maxOutputTokens,
+          abortSignal: input.abortSignal,
+        },
+        input.modelRequestOptions
+      ),
     })
 
     return input.mapOutput ? input.mapOutput(result.output) : (result.output as TOutput)
   }
 
   private async requestStreamText(input: ModelRequestStreamTextInputToString): Promise<string> {
-    const stream = this.openStream({
-      endpoint: input.endpoint,
-      model: input.model,
-      system: input.system,
-      messages: input.messages,
-      maxRetries: input.maxRetries,
-      abortSignal: input.abortSignal,
-      onError: input.onError,
-    })
+    const { modelRequestOptions, stopWhen, ...streamInput } = input
+    const stream = this.openStream(streamInput, modelRequestOptions)
 
     let text = ''
     for await (const chunk of stream.textStream) {
       text += chunk
-      if (input.stopWhen?.(text)) break
+      if (stopWhen?.(text)) break
     }
 
     return text

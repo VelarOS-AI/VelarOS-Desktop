@@ -34,6 +34,8 @@ interface RgMessage {
 
 interface RipgrepSearchResult {
   hits: Nullable<SearchHit[]>;
+  timedOut?: boolean;
+  diagnostics?: string[];
   toolRequirements?: CommandToolRequirement[];
 }
 
@@ -58,6 +60,10 @@ function expandDirectoryExcludeGlob(pattern: string): string[] {
   if (!pattern.endsWith("/**")) return [pattern];
   const base = pattern.slice(0, -3);
   return base ? [base, pattern] : [pattern];
+}
+
+function buildRipgrepTimeoutDiagnostic(timeoutMs: number): string {
+  return `ripgrep timed out after ${timeoutMs}ms; returned matches may be incomplete. Narrow root/include/query or retry after increasing the workspace ripgrep timeout.`;
 }
 
 /** 暴露给测试使用（`dist/search/ripgrep.js`）。 */
@@ -148,21 +154,28 @@ export async function searchWithRipgrep(ctx: RipgrepSearchContext): Promise<Ripg
       timeoutMs: ctx.policy.ripgrepTimeoutMs,
     });
 
-    if (result.toolRequirements?.some((item) => item.kind === "missing-command")) return {
+    if (result.toolRequirements?.some((item) => item.kind === "missing-command")) {
+      return {
         hits: null,
         toolRequirements: result.toolRequirements,
       };
+    }
 
-    if (result.exitCode !== 0 && result.exitCode !== 1) return {
+    const timedOut = isTrue(result.timedOut);
+    if (result.exitCode !== 0 && result.exitCode !== 1 && !timedOut) {
+      return {
         hits: null,
         toolRequirements: result.toolRequirements,
       };
+    }
 
     const hits = parseRipgrepJsonLines(result.stdout, maxResults);
     const deny = ctx.policy.readDeny;
     const filtered = hits.filter((h) => !matchesAny(h.path, deny));
     return {
       hits: filtered.length <= maxResults ? filtered : filtered.slice(0, maxResults),
+      timedOut,
+      diagnostics: timedOut ? [buildRipgrepTimeoutDiagnostic(ctx.policy.ripgrepTimeoutMs)] : undefined,
       toolRequirements: result.toolRequirements,
     };
   } catch {

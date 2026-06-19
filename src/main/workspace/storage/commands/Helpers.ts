@@ -5,9 +5,13 @@ import { join } from 'node:path'
 
 import { AppError } from '@velaros/core/error'
 import {
+  shouldReapForegroundProcessGroupAfterExit,
+} from '@velaros/core/utils/CommandExecutionPolicy'
+import {
   containsTokenSequence,
   tokenizeShellCommand,
 } from '@velaros/core/utils/CommandParsingHelper'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
 
 const DEFAULT_COMMAND_TIMEOUT_MS = 60_000
@@ -199,6 +203,25 @@ class CommandHelper {
       log.debug('按 pid 终止前台进程失败', { pid, signal, error })
       // Process may have exited between timeout scheduling and delivery.
     }
+  }
+
+  public reapForegroundProcessGroupAfterExit(
+    pid: number | undefined,
+    command: string
+  ): void {
+    if (!pid) return
+    if (!this.shouldDetachForegroundProcess()) return
+    if (!shouldReapForegroundProcessGroupAfterExit(command)) return
+
+    this.terminateForegroundProcess(pid, 'SIGTERM')
+    const timers = new TimerScope({ name: 'CommandHelper.reapForegroundProcessGroupAfterExit' })
+    timers.after(this.getForceKillDelayMs(), () => {
+      this.terminateForegroundProcess(pid, 'SIGKILL')
+      timers.dispose()
+    }, {
+      label: 'force-kill',
+      unref: true,
+    })
   }
 
   /** 生成后台启动包装命令。 */

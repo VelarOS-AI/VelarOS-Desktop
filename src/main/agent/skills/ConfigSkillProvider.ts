@@ -21,6 +21,7 @@ class ConfigSkillProvider implements AgentSkillProvider {
         createSkillDefinition({
           id: skill.id,
           label: skill.label,
+          description: skill.description,
           provider: this,
           roleIds: skill.roleIds,
           priority: skill.priority,

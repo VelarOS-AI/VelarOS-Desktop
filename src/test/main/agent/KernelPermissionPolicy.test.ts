@@ -232,3 +232,40 @@ test('KernelPermissionPolicy normalizes session grants to capability families', 
     'deny'
   )
 })
+
+test('KernelPermissionPolicy supports wildcard tool rules while keeping deny precedence', () => {
+  const policy = new KernelPermissionPolicy({
+    fallback: 'ask',
+    allow: ['*(*)'],
+    deny: ['Bash(git push*)', 'mcp_*(secrets/**)'],
+  })
+
+  assert.deepEqual(
+    policy.decide({
+      toolName: WorkspaceKernelToolNames.read,
+      args: { paths: ['src/app.ts'] },
+    }),
+    { decision: 'allow', matchedRule: '*(*)' }
+  )
+  assert.deepEqual(
+    policy.decide({
+      toolName: 'mcp_filesystem_read',
+      args: { path: 'docs/readme.md' },
+    }),
+    { decision: 'allow', matchedRule: '*(*)' }
+  )
+  assert.deepEqual(
+    policy.decide({
+      toolName: 'mcp_filesystem_write',
+      args: { path: 'secrets/key.txt' },
+    }),
+    { decision: 'deny', matchedRule: 'mcp_*(secrets/**)' }
+  )
+  assert.deepEqual(
+    policy.decide({
+      toolName: WorkspaceKernelToolNames.runCommand,
+      args: { command: 'git push --force origin main' },
+    }),
+    { decision: 'deny', matchedRule: 'Bash(git push*)' }
+  )
+})

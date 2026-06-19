@@ -53,7 +53,7 @@ test('stream event model ignores missing or malformed prompt feature payloads', 
   assert.deepEqual(readEnabledPromptFeatures({ enabledPromptFeatures: 'office' }), [])
 })
 
-test('stream event model syncs runtime model only for resolved AirJelly models', () => {
+test('stream event model does not sync resolved AirJelly internals into the session model', () => {
   assert.equal(shouldSyncRuntimeModelToSession(null), false)
   assert.equal(shouldSyncRuntimeModelToSession(createRuntimeModel()), false)
   assert.equal(
@@ -89,7 +89,7 @@ test('stream event model syncs runtime model only for resolved AirJelly models',
         resolutionTrace: [{ provider: 'airjelly', model: 'gpt-5.4', status: 'selected' }],
       })
     ),
-    true
+    false
   )
 })
 

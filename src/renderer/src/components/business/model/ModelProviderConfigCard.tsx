@@ -38,6 +38,8 @@ export interface ModelProviderConfigCardCopy {
   apiKeyLabel: string
   baseUrlLabel: string
   baseUrlHint: string
+  modelLabel: string
+  modelHint: string
   adapterProviderIdLabel: string
   adapterProviderIdHint: string
   adapterFileLabel: string
@@ -71,6 +73,14 @@ export interface ModelProviderConfigCardControl {
     visible: boolean
     onChange: (value: string) => void
   }
+  model: {
+    value: string
+    options: Array<{ value: string; label: string }>
+    loading: boolean
+    onOpen: () => void
+    onChange: (value: string) => void
+    onCommit: () => void
+  }
   adapter?: {
     providerId: string
     filename: string
@@ -96,6 +106,7 @@ function ModelProviderConfigCardImpl({
   const { provider, apiKey, baseURL, adapter } = control
   const fileInputRef = useRef<HTMLInputElement>(null)
   const fileInputId = useId()
+  const modelListId = useId()
   const isApiKeyInvalid = apiKey.validationState?.status === 'invalid'
   const apiKeyValidationStatus = apiKey.validationState?.status
   const shouldShowApiKeyStatusIcon =
@@ -115,7 +126,7 @@ function ModelProviderConfigCardImpl({
     <SettingsCard
       ref={cardRef}
       data-business-model-provider-config-card
-      className={StyleUtils.cn(cx("root"), className)}
+      className={StyleUtils.cn(cx('root'), className)}
     >
       <SettingsRow title={copy.providerLabel} description={copy.providerHint}>
         <Select
@@ -169,10 +180,13 @@ function ModelProviderConfigCardImpl({
       <SettingsRow title={copy.apiKeyLabel} description={apiKey.hint}>
         <div className={styles.apiKeyRow}>
           <div
-            className={cx("apiKeyInputWrap", shouldShowApiKeyStatusIcon && "apiKeyInputWrapWithIcon")}
+            className={cx(
+              'apiKeyInputWrap',
+              shouldShowApiKeyStatusIcon && 'apiKeyInputWrapWithIcon'
+            )}
           >
             <Input
-              className={cx("apiKeyInput", isApiKeyInvalid && "controlInvalid")}
+              className={cx('apiKeyInput', isApiKeyInvalid && 'controlInvalid')}
               size="sm"
               type="password"
               placeholder={copy.apiKeyLabel}
@@ -185,7 +199,7 @@ function ModelProviderConfigCardImpl({
             />
             {apiKeyValidationStatus === 'valid' && (
               <CheckCircleIcon
-                className={cx("apiKeyStateIcon", "apiKeyStateSuccess")}
+                className={cx('apiKeyStateIcon', 'apiKeyStateSuccess')}
                 size={17}
                 weight="fill"
                 aria-label={copy.validationValidLabel}
@@ -193,7 +207,7 @@ function ModelProviderConfigCardImpl({
             )}
             {apiKeyValidationStatus === 'invalid' && (
               <XCircleIcon
-                className={cx("apiKeyStateIcon", "apiKeyStateError")}
+                className={cx('apiKeyStateIcon', 'apiKeyStateError')}
                 size={17}
                 weight="fill"
                 aria-label={copy.validationInvalidLabel}
@@ -222,6 +236,37 @@ function ModelProviderConfigCardImpl({
           />
         </SettingsRow>
       )}
+
+      <SettingsRow title={copy.modelLabel} description={copy.modelHint}>
+        <div className={styles.modelInputWrap}>
+          <Input
+            className={styles.wideControl}
+            size="sm"
+            value={control.model.value}
+            placeholder={copy.modelLabel}
+            list={modelListId}
+            aria-label={copy.modelLabel}
+            aria-busy={control.model.loading}
+            onFocus={control.model.onOpen}
+            onClick={control.model.onOpen}
+            onChange={(event) => control.model.onChange(event.target.value)}
+            onBlur={control.model.onCommit}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter') return
+
+              control.model.onCommit()
+              event.currentTarget.blur()
+            }}
+          />
+          <datalist id={modelListId}>
+            {control.model.options.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </datalist>
+        </div>
+      </SettingsRow>
     </SettingsCard>
   )
 }

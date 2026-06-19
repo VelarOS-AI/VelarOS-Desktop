@@ -79,13 +79,13 @@ function createRecordingWorkerEvents(events: any[]): any {
   }
 }
 
-function createParentCtx(aborted = false): any {
+function createParentCtx(aborted = false, sessionId = 'session-1'): any {
   const controller = new AbortController()
   if (aborted) {
     controller.abort()
   }
   return {
-    sessionId: 'session-1',
+    sessionId,
     abortSignal: controller.signal,
     hasWorkspaceRoot: () => false,
     workspace: { getRootPath: () => '/tmp/project' },
@@ -217,12 +217,16 @@ test('SubAgentDispatcher projects long-tail preset toolNames into child query op
     undefined,
     backgroundJobs
   )
-  const captured: Record<string, { toolCategories: string[]; toolNames: string[] }> = {}
+  const captured: Record<
+    string,
+    { toolCategories: string[]; toolNames: string[]; contextEpochScope: string }
+  > = {}
   dispatcher.bindAgentRunner({
     query: async (_instruction: string, _ctx: any, opts: any) => {
       captured[opts.identity] = {
         toolCategories: [...(opts.toolCategories ?? [])],
         toolNames: [...(opts.allowedTools ?? [])],
+        contextEpochScope: opts.contextEpochScope,
       }
       return `done ${opts.identity}`
     },
@@ -242,7 +246,9 @@ test('SubAgentDispatcher projects long-tail preset toolNames into child query op
       events: createStubEvents(),
       config: baseConfig as any,
     })
-    assert.equal(readDispatchPayload(result).summary, `done ${description}`)
+    const payload = readDispatchPayload(result)
+    assert.equal(payload.summary, `done ${description}`)
+    assert.equal(captured[description]?.contextEpochScope, payload.thread_id)
   }
 
   assert.equal(Object.keys(captured).length, 3)
@@ -1032,4 +1038,70 @@ test('SubAgentDispatcher resumes an existing thread with stored history', async 
   assert.equal(readDispatchPayload(second).status, 'completed')
   assert.equal(captured.length, 2)
   assert.ok((captured[1]?.initialHistory?.length ?? 0) > 0)
+})
+
+test('SubAgentDispatcher blocks resume from a different parent session', async () => {
+  installLogStub()
+  const { router } = createStubModelRouter()
+  const dispatcher = createDispatcher(router)
+  const calls: string[] = []
+  dispatcher.bindAgentRunner({
+    query: async () => {
+      calls.push('query')
+      return 'done'
+    },
+  } as any)
+
+  const first = await dispatcher.dispatch({
+    input: { subagentType: 'explore', prompt: 'first pass', description: 'Pass 1' },
+    parentCtx: createParentCtx(),
+    events: createStubEvents(),
+    config: baseConfig as any,
+  })
+  const threadId = readDispatchPayload(first).thread_id
+
+  const second = await dispatcher.dispatch({
+    input: { prompt: 'continue from the other session', threadId },
+    parentCtx: createParentCtx(false, 'session-2'),
+    events: createStubEvents(),
+    config: baseConfig as any,
+  })
+
+  const payload = readDispatchPayload(second)
+  assert.equal(payload.status, 'failed')
+  assert.match(payload.summary, /parent session/)
+  assert.equal(calls.length, 1)
+})
+
+test('SubAgentDispatcher blocks resume with a different sub-agent type', async () => {
+  installLogStub()
+  const { router } = createStubModelRouter()
+  const dispatcher = createDispatcher(router)
+  const calls: string[] = []
+  dispatcher.bindAgentRunner({
+    query: async () => {
+      calls.push('query')
+      return 'done'
+    },
+  } as any)
+
+  const first = await dispatcher.dispatch({
+    input: { subagentType: 'explore', prompt: 'first pass', description: 'Pass 1' },
+    parentCtx: createParentCtx(),
+    events: createStubEvents(),
+    config: baseConfig as any,
+  })
+  const threadId = readDispatchPayload(first).thread_id
+
+  const second = await dispatcher.dispatch({
+    input: { subagentType: 'edit', prompt: 'continue with write access', threadId },
+    parentCtx: createParentCtx(),
+    events: createStubEvents(),
+    config: baseConfig as any,
+  })
+
+  const payload = readDispatchPayload(second)
+  assert.equal(payload.status, 'failed')
+  assert.match(payload.summary, /sub-agent type/)
+  assert.equal(calls.length, 1)
 })

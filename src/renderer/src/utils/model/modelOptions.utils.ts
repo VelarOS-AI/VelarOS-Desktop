@@ -80,29 +80,11 @@ export function createModelSelectOption(
 
 export function buildComposerModelOptions({
   provider,
-  defaultModel,
-  selectedModel,
+  defaultModel: _defaultModel,
+  selectedModel: _selectedModel,
   options,
 }: BuildComposerModelOptionsArgs): ModelSelectOption[] {
-  const resolvedSelectedModel =
-    selectedModel.trim() || (provider === 'airjelly' ? defaultModel.trim() : '')
-
-  if (
-    provider !== 'airjelly' ||
-    resolvedSelectedModel.isBlank ||
-    isAirJellyCatalogModel(resolvedSelectedModel)
-  )
-    return options
-
-  return [
-    {
-      value: resolvedSelectedModel,
-      label: resolvedSelectedModel,
-    },
-    ...options.filter(
-      (option) => option.value !== resolvedSelectedModel && option.value !== AirJellyAutoModelId
-    ),
-  ]
+  return options
 }
 
 function shouldIncludeRuntimeDefaultModel(provider: ChatProviderId, model: string): boolean {

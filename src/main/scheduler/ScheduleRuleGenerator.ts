@@ -69,6 +69,7 @@ export class ScheduleRuleGenerator {
         description?: string
       }>({
         model: runtime.provider(runtime.model, runtime.modelRequestOptions),
+        modelRequestOptions: runtime.modelRequestOptions,
         prompt: this.buildPrompt(text, timezone, startAt),
         schema: GeneratedRuleSchema,
         schemaName: 'generated_schedule_rule',

@@ -10,6 +10,8 @@ import { test } from 'bun:test'
 
 import {
   buildKernelContextEpoch,
+  KernelContextEpochGuard,
+  KernelContextEpochStaleError,
   ProviderTurnEventReducer,
   recordKernelContextEpochDiagnostic,
 } from '@velaros/agent-runtime'
@@ -67,7 +69,112 @@ test('recordKernelContextEpochDiagnostic attaches request context metadata to pr
 
   assert.equal(diagnostic?.code, 'context-epoch')
   assert.equal(diagnostic?.details?.sessionId, 'session-1')
+  assert.equal(diagnostic?.details?.scope, null)
   assert.equal(diagnostic?.details?.phase, 'stream')
   assert.equal(diagnostic?.details?.turn, 2)
   assert.deepEqual(diagnostic?.details?.availableToolNames, ['read_file', 'write_file'])
+})
+
+test('KernelContextEpochGuard invalidates older claims for the same session phase', () => {
+  const guard = new KernelContextEpochGuard()
+  const first = guard.claim(buildKernelContextEpoch({
+    sessionId: 'session-1',
+    phase: 'stream',
+    turn: 1,
+    model: 'model-a',
+    messageCount: 1,
+    availableToolNames: [],
+    contextUsage: {
+      estimatedTokens: 10,
+      tokenPercent: 1,
+      usableContextWindow: 1000,
+    },
+  }))
+  const otherPhase = guard.claim(buildKernelContextEpoch({
+    sessionId: 'session-1',
+    phase: 'query',
+    turn: 1,
+    model: 'model-a',
+    messageCount: 1,
+    availableToolNames: [],
+    contextUsage: {
+      estimatedTokens: 10,
+      tokenPercent: 1,
+      usableContextWindow: 1000,
+    },
+  }))
+  const second = guard.claim(buildKernelContextEpoch({
+    sessionId: 'session-1',
+    phase: 'stream',
+    turn: 2,
+    model: 'model-b',
+    messageCount: 2,
+    availableToolNames: ['read_file'],
+    contextUsage: {
+      estimatedTokens: 20,
+      tokenPercent: 2,
+      usableContextWindow: 1000,
+    },
+  }))
+
+  assert.equal(first.revision, 1)
+  assert.equal(second.revision, 2)
+  assert.equal(guard.isCurrent(first), false)
+  assert.equal(guard.isCurrent(second), true)
+  assert.equal(guard.isCurrent(otherPhase), true)
+  assert.throws(() => guard.assertCurrent(first), KernelContextEpochStaleError)
+})
+
+test('KernelContextEpochGuard isolates claims by explicit context scope', () => {
+  const guard = new KernelContextEpochGuard()
+  const firstWorker = guard.claim(buildKernelContextEpoch({
+    sessionId: 'session-1',
+    scope: 'worker-a',
+    phase: 'query',
+    turn: 1,
+    model: 'model-a',
+    messageCount: 1,
+    availableToolNames: [],
+    contextUsage: {
+      estimatedTokens: 10,
+      tokenPercent: 1,
+      usableContextWindow: 1000,
+    },
+  }))
+  const secondWorker = guard.claim(buildKernelContextEpoch({
+    sessionId: 'session-1',
+    scope: 'worker-b',
+    phase: 'query',
+    turn: 1,
+    model: 'model-a',
+    messageCount: 1,
+    availableToolNames: [],
+    contextUsage: {
+      estimatedTokens: 10,
+      tokenPercent: 1,
+      usableContextWindow: 1000,
+    },
+  }))
+  const replacementForFirstWorker = guard.claim(buildKernelContextEpoch({
+    sessionId: 'session-1',
+    scope: 'worker-a',
+    phase: 'query',
+    turn: 2,
+    model: 'model-b',
+    messageCount: 2,
+    availableToolNames: ['read_file'],
+    contextUsage: {
+      estimatedTokens: 20,
+      tokenPercent: 2,
+      usableContextWindow: 1000,
+    },
+  }))
+
+  assert.equal(firstWorker.key, 'worker-a:query')
+  assert.equal(secondWorker.key, 'worker-b:query')
+  assert.equal(guard.isCurrent(firstWorker), false)
+  assert.equal(guard.isCurrent(secondWorker), true)
+  assert.equal(guard.isCurrent(replacementForFirstWorker), true)
+  assert.throws(() => guard.assertCurrent(firstWorker), KernelContextEpochStaleError)
+  assert.doesNotThrow(() => guard.assertCurrent(secondWorker))
 })

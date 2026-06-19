@@ -60,6 +60,61 @@ test('compareKernelPrefixShape detects same-size tool schema digest changes', ()
   assert.deepEqual(diagnostic.prefixChangeReasons, ['tools'])
 })
 
+test('compareKernelPrefixShape reports provider-visible history rewrites', () => {
+  const before = buildKernelPrefixShape({
+    systemPrompt: 'stable system',
+    availableToolNames: ['read_file'],
+    toolSchemaChars: { read_file: 100 },
+    historyRewriteFingerprint: 'rewrite-a',
+  })
+  const after = buildKernelPrefixShape({
+    systemPrompt: 'stable system',
+    availableToolNames: ['read_file'],
+    toolSchemaChars: { read_file: 100 },
+    historyRewriteFingerprint: 'rewrite-b',
+  })
+
+  const diagnostic = compareKernelPrefixShape(before, after)
+
+  assert.equal(diagnostic.prefixChanged, true)
+  assert.deepEqual(diagnostic.prefixChangeReasons, ['log_rewrite'])
+  assert.equal(diagnostic.prefixHash, before.prefixHash)
+  assert.equal(diagnostic.historyRewriteFingerprint, 'rewrite-b')
+})
+
+test('buildKernelPrefixShape is stable across tool order and stale schema entries', () => {
+  const first = buildKernelPrefixShape({
+    systemPrompt: 'stable system',
+    availableToolNames: ['write_file', 'read_file', 'read_file'],
+    toolSchemaChars: {
+      stale_tool: 9_999,
+      write_file: 400,
+      read_file: 100,
+    },
+    toolSchemaHashes: {
+      stale_tool: 'stale-digest',
+      write_file: 'write-digest',
+      read_file: 'read-digest',
+    },
+  })
+  const second = buildKernelPrefixShape({
+    systemPrompt: 'stable system',
+    availableToolNames: ['read_file', 'write_file'],
+    toolSchemaChars: {
+      read_file: 100,
+      write_file: 400,
+    },
+    toolSchemaHashes: {
+      read_file: 'read-digest',
+      write_file: 'write-digest',
+    },
+  })
+
+  assert.equal(second.prefixHash, first.prefixHash)
+  assert.equal(second.toolsHash, first.toolsHash)
+  assert.equal(second.toolSchemaTokens, 125)
+})
+
 test('recordKernelPrefixShapeDiagnostic attaches prefix shape to provider turn snapshots', () => {
   const reducer = new ProviderTurnEventReducer({ turnId: 'turn-prefix' })
   const shape = buildKernelPrefixShape({

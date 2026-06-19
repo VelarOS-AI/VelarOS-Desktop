@@ -43,9 +43,12 @@ interface SemanticSummaryRequest {
   olderMessages: ModelMessage[]
   /** 规则式压缩产出的结构化摘要，作为种子/兜底。 */
   ruleSummary: Nullable<string>
+  /** 压缩前运行时或 hook 追加的本次摘要指导。 */
+  summaryGuidance?: readonly string[]
   /** 期望摘要正文字符上限（用于约束输出长度）。 */
   targetChars: number
   signal?: LooseOptional<AbortSignal>
+  modelRequestOptions?: ModelRequestOptions
   modelRequestService?: ModelRequestService
 }
 
@@ -84,10 +87,18 @@ function serializeMessageForSummary(message: ModelMessage): string {
   return `[${role}] ${text.truncate(MaxPerMessageChars)}`
 }
 
+function normalizeSummaryGuidance(summaryGuidance?: readonly string[]): string[] {
+  return (summaryGuidance ?? [])
+    .map((item) => item.replace(/\s+/g, ' ').trim())
+    .filter((item) => !item.isBlank)
+    .map((item) => item.truncate(500))
+}
+
 /** 把较老消息序列化为有界文本（从最近的较老消息往前取，直到字节预算用尽）。 */
 function buildSummarizerInput(
   olderMessages: ModelMessage[],
-  ruleSummary: Nullable<string>
+  ruleSummary: Nullable<string>,
+  summaryGuidance?: readonly string[],
 ): string {
   const blocks: string[] = []
   let used = 0
@@ -104,6 +115,10 @@ function buildSummarizerInput(
   const sections: string[] = []
   if (isPresent(ruleSummary) && !ruleSummary.isBlank) {
     sections.push(`已有规则摘要（作为种子，可纠正/补全）：\n${ruleSummary}`)
+  }
+  const guidance = normalizeSummaryGuidance(summaryGuidance)
+  if (!guidance.isEmpty) {
+    sections.push(`额外摘要指导（必须遵守）：\n${guidance.map((item) => `- ${item}`).join('\n')}`)
   }
   sections.push(`较早的对话历史：\n${blocks.join('\n')}`)
   return sections.join('\n\n')
@@ -164,9 +179,14 @@ async function summarizeOlderHistoryWithTitle(
     const text = await (request.modelRequestService ?? defaultModelRequestService).summarizeContextSemantics({
       model: request.model,
       system: SummarizerSystemPrompt,
-      prompt: buildSummarizerInput(request.olderMessages, request.ruleSummary),
+      prompt: buildSummarizerInput(
+        request.olderMessages,
+        request.ruleSummary,
+        request.summaryGuidance
+      ),
       abortSignal: toOptional(request.signal),
       maxOutputTokens: Math.max(256, Math.ceil(request.targetChars / 3)),
+      modelRequestOptions: request.modelRequestOptions,
     })
     const parsed = parseSemanticSummaryResult(text)
     if (!parsed || parsed.summary.isBlank) return null

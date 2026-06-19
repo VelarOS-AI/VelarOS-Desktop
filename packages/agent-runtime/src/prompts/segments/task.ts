@@ -1,4 +1,8 @@
-import type { ActiveContextArtifact, ActiveContextGovernanceReport } from '@velaros/core/types'
+import type {
+  ActiveContextArtifact,
+  ActiveContextGovernanceReport,
+  AgentSkillDescriptor,
+} from '@velaros/core/types'
 
 import type { PromptSegmentDefinition } from '../registry'
 
@@ -44,6 +48,38 @@ function formatActiveContextArtifacts(artifacts: ActiveContextArtifact[]): strin
 
   if (artifacts.length > 6) {
     lines.push(`- 另有 ${artifacts.length - 6} 条活跃上下文未展示。`)
+  }
+
+  return lines.join('\n')
+}
+
+function compactSkillPromptText(text: string): string {
+  return text.replace(/\s+/g, ' ').trim()
+}
+
+function getReadableRoleSkills(snapshot: RuntimePromptSnapshot): AgentSkillDescriptor[] {
+  return snapshot.availableSkills.filter((skill) => skill.sourceKind !== 'builtin')
+}
+
+function formatReadableRoleSkills(skills: AgentSkillDescriptor[]): string {
+  const lines = [
+    '可按需读取的技能：',
+    [
+      '- 这些技能正文不会常驻注入；当前任务确实需要对应规范时，',
+      '用 tool_read({ ids: ["skill:<id>"], detail: "full" }) 读取。',
+    ].join(''),
+    '- 不要猜技能正文或不存在的 id；没有读取前只把这里当作索引。',
+  ]
+
+  skills.slice(0, 12).forEach((skill) => {
+    const description = skill.description ? compactSkillPromptText(skill.description) : skill.label
+    lines.push(
+      `- skill:${skill.id}：${skill.label}。${description}（${skill.sourceKind}/${skill.sourceId}）`
+    )
+  })
+
+  if (skills.length > 12) {
+    lines.push(`- 另有 ${skills.length - 12} 个技能未展示；必要时先用可见 id 读取或缩小任务范围。`)
   }
 
   return lines.join('\n')
@@ -143,6 +179,16 @@ export function createTaskRuntimePromptSegments(
       text: formatSessionActiveDirectives(getSessionActiveDirectives(snapshot)),
     }),
     createTextPromptSegment({
+      id: 'runtime.available-skill-pages',
+      label: 'Available Skill Pages',
+      stability: 'dynamic',
+      source: 'runtime',
+      priority: PromptSegmentPriority.skill + 12,
+      when: () =>
+        hasAnyRuntimeTool(snapshot, ['tool_read']) && !getReadableRoleSkills(snapshot).isEmpty,
+      text: formatReadableRoleSkills(getReadableRoleSkills(snapshot)),
+    }),
+    createTextPromptSegment({
       id: 'runtime.session-active-directive-tools',
       label: 'Task Constraints Lifecycle',
       stability: 'dynamic',
@@ -194,7 +240,7 @@ export function createTaskRuntimePromptSegments(
         '目标模式：本次执行由用户要求持续推进直到目标完成，必须使用目标生命周期工具对齐状态。',
         '- 首轮先用 get_goal 检查是否已有活动目标；没有活动目标时用 create_goal 创建本次目标。只有用户明确给 token 预算时才传 token_budget。',
         '- 完成某个目标步骤时优先调用 update_goal({complete_step:"步骤 id/标题/序号"})，让系统标记该步完成并推进下一个 pending；只有需要整体改写计划时才传完整 steps。',
-        '- 完成验证、命令执行或文件修改类步骤时，随 complete_step 传 evidence；verification/command 写完整 command，diff 写 paths。host 会校验这些证据是否来自本轮真实工具结果或会话证据账本。',
+        '- 完成验证、命令执行、文件检查或文件修改类步骤时，随 complete_step 传 evidence；verification/command 写完整 command，diff/files 写 paths。host 会校验这些证据是否来自本轮真实工具结果或会话证据账本。',
         '- 不要因为时间或步数预算提前收尾；只有目标已完成并且 update_goal({status:"complete"}) 成功、用户中止、或出现明确阻塞且 update_goal({status:"blocked"}) 在连续阻塞审计达标后成功，才允许结束。',
         '- 结束前必须自查目标是否真正完成；涉及代码或文件改动时，优先运行能证明结果的验证，再调用 update_goal({status:"complete"})。',
         '- 如果发现尚未完成，继续选择下一步工具、读取、修改或验证，而不是给“后续可以”式总结。',

@@ -9,6 +9,7 @@ import {
   type SanitizeModelHistoryOptions,
 } from '../history'
 import { OversizedUserTextSafetyValveChars } from '../history/microCompaction'
+import { markLatestUserMessagePromptCacheBreakpoint } from '../model-request-options'
 
 import type { ContextPayloadStore } from './ContextPayloadStore'
 import {
@@ -53,6 +54,7 @@ export async function compileProviderSendRequest(
 ): Promise<CompiledProviderSendRequest> {
   let userTextPayloadRefs: UserTextPayloadReference[] = []
   const mergedSanitizeOptions: SanitizeModelHistoryOptions = {
+    stripProviderSpecificMetadata: true,
     ...(input.toolContext ? buildModelHistorySanitizeOptions(input.toolContext) : {}),
     ...(input.sanitizeOptions ?? {}),
   }
@@ -75,7 +77,10 @@ export async function compileProviderSendRequest(
     mergedSanitizeOptions
   )
   const leadingMessages = input.leadingMessages ?? []
-  const providerMessages = [...leadingMessages, ...sanitizedHistoryMessages]
+  const providerMessages = markLatestUserMessagePromptCacheBreakpoint([
+    ...leadingMessages,
+    ...sanitizedHistoryMessages,
+  ])
   const toolPayloadRefsResult = input.buildToolPayloadRefs
     ? await input.buildToolPayloadRefs(providerMessages)
     : undefined

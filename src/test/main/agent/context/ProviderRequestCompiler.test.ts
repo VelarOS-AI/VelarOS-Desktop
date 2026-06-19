@@ -463,6 +463,52 @@ test('ProviderRequestCompiler fingerprints context refs and tool deltas', () => 
   assert.match(result.requestFingerprint.id, /^[a-f0-9]{16}$/)
 })
 
+test('ProviderRequestCompiler fingerprints provider prefix shape independent of tool order', () => {
+  const compiler = new ProviderRequestCompiler()
+  const baseInput = {
+    model: 'unknown-model',
+    systemPrompt: 'stable system',
+    messages: [{ role: 'user' as const, content: 'continue' }],
+    contextWindow: 100_000,
+  }
+
+  const first = compiler.compile({
+    ...baseInput,
+    availableToolNames: ['ws_edit', 'tool_map', 'ws_read'],
+    toolSchemaChars: {
+      ws_edit: 12_000,
+      tool_map: 2_000,
+      ws_read: 8_000,
+    },
+  })
+  const reordered = compiler.compile({
+    ...baseInput,
+    availableToolNames: ['ws_read', 'ws_edit', 'tool_map'],
+    toolSchemaChars: {
+      ws_read: 8_000,
+      ws_edit: 12_000,
+      tool_map: 2_000,
+    },
+  })
+  const changedSystem = compiler.compile({
+    ...baseInput,
+    systemPrompt: 'changed system',
+    availableToolNames: ['ws_read', 'ws_edit', 'tool_map'],
+    toolSchemaChars: {
+      ws_read: 8_000,
+      ws_edit: 12_000,
+      tool_map: 2_000,
+    },
+  })
+
+  assert.equal(first.requestFingerprint.systemHash, reordered.requestFingerprint.systemHash)
+  assert.equal(first.requestFingerprint.toolSurfaceHash, reordered.requestFingerprint.toolSurfaceHash)
+  assert.equal(first.requestFingerprint.prefixHash, reordered.requestFingerprint.prefixHash)
+  assert.equal(first.requestFingerprint.toolSchemaCharsTotal, 22_000)
+  assert.notEqual(first.requestFingerprint.systemHash, changedSystem.requestFingerprint.systemHash)
+  assert.notEqual(first.requestFingerprint.prefixHash, changedSystem.requestFingerprint.prefixHash)
+})
+
 test('ProviderRequestCompiler only parses serialized context-ref candidates', () => {
   assert.equal(isSerializedContextRefCandidateText('[ContextOS retained context]\nnot json'), false)
   assert.equal(isSerializedContextRefCandidateText('[Depth limit reached]'), false)
@@ -554,6 +600,7 @@ test('ProviderRequestCompiler rewrites duplicate tool results to shared referenc
       (entry) => entry.action === 'dedupe-reference' && entry.toolCallId === 'call_2'
     )
   )
+  assert.match(result.historyRewriteFingerprint ?? '', /^log-rewrite:/u)
 })
 
 test('ProviderRequestCompiler keeps payload refs distinct for repeated provider-local tool ids', async () => {

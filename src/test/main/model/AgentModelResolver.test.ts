@@ -51,6 +51,11 @@ test('AgentModelResolver derives provider reasoning from auto run profile before
 
   assert.equal(runtime.runProfilePolicy?.profile, 'expanded')
   assert.equal(runtime.runProfilePolicy?.defaults.thinkingDepth, 'deep')
+  assert.deepEqual(runtime.modelRequestOptions?.requestPolicy, {
+    temperature: 0.25,
+    topP: 0.95,
+    maxOutputTokens: 16_384,
+  })
   assert.equal(anthropicOptions?.effort, 'high')
 })
 
@@ -304,12 +309,12 @@ test('AgentModelResolver reuses AirJelly Gateway config for the resolved runtime
     )
 
     assert.equal(runtime.providerId, 'airjelly')
-    assert.equal(runtime.model, 'unstable-runtime-model')
+    assert.equal(runtime.model, 'pro')
     assert.equal(runtime.contextWindow, 123_456)
     assert.deepEqual(runtime.resolutionTrace, [
       {
         provider: 'airjelly',
-        model: 'unstable-runtime-model',
+        model: 'pro',
         status: 'selected',
       },
     ])

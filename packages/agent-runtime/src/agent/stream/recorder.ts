@@ -2,11 +2,18 @@ import type { TextStreamPart, ToolSet } from 'ai'
 
 import type {
   StreamDiagnostics,
+  StreamFinishReasonDiagnostic,
   StreamDiagnosticsSummary,
   StreamRawChunkDiagnostic,
 } from './types'
 
 const MaxRawDiagnosticSamples = 8
+const SilentProviderFinishReasons = new Set(['stop', 'tool_calls'])
+const AbnormalProviderFinishReasonMessages: Record<string, string> = {
+  length: 'Provider response may be truncated because the model hit the max output token limit.',
+  content_filter: 'Provider response may be blocked or truncated by content filtering.',
+  repetition_truncation: 'Provider response may be truncated because the model repetition guard stopped generation.',
+}
 
 class StreamDiagnosticRecorder {
   public createStreamDiagnostics(): StreamDiagnostics {
@@ -25,6 +32,8 @@ class StreamDiagnosticRecorder {
       totalTokens: null,
       reasoningTokens: null,
       cachedInputTokens: null,
+      cacheReadInputTokens: null,
+      cacheWriteInputTokens: null,
       costUsd: null,
       rawSamples: [],
     }
@@ -94,6 +103,25 @@ class StreamDiagnosticRecorder {
     }
   }
 
+  public buildAbnormalFinishReasonDiagnostic(
+    diagnostics: StreamDiagnostics
+  ): Nullable<StreamFinishReasonDiagnostic> {
+    const finishReason = this.findAbnormalFinishReason(diagnostics)
+    if (!finishReason) return null
+
+    const normalizedFinishReason = normalizeFinishReason(finishReason)
+    return {
+      code: 'provider-finish-reason',
+      message: AbnormalProviderFinishReasonMessages[normalizedFinishReason]!,
+      details: {
+        finishReason,
+        normalizedFinishReason,
+        finishReasons: [...diagnostics.finishReasons],
+        rawFinishReasons: [...diagnostics.rawFinishReasons],
+      },
+    }
+  }
+
   private recordFinishDiagnostics(
     diagnostics: StreamDiagnostics,
     part: Extract<TextStreamPart<ToolSet>, { type: 'finish' | 'finish-step' }>
@@ -131,11 +159,34 @@ class StreamDiagnosticRecorder {
         this.readNestedNumber(usage, ['outputTokensDetails', 'reasoningTokens']) ??
         this.readNestedNumber(usage, ['completionTokensDetails', 'reasoningTokens'])
     )
+    const cacheReadInputTokens =
+      this.readNestedNumber(usage, ['cacheReadInputTokens']) ??
+      this.readNestedNumber(usage, ['cachedInputTokens']) ??
+      this.readNestedNumber(usage, ['inputTokenDetails', 'cacheReadTokens']) ??
+      this.readNestedNumber(usage, ['inputTokensDetails', 'cacheReadTokens']) ??
+      this.readNestedNumber(usage, ['inputTokensDetails', 'cachedTokens']) ??
+      this.readNestedNumber(usage, ['promptTokenDetails', 'cacheReadTokens']) ??
+      this.readNestedNumber(usage, ['promptTokensDetails', 'cacheReadTokens']) ??
+      this.readNestedNumber(usage, ['promptTokensDetails', 'cachedTokens'])
+    diagnostics.cacheReadInputTokens = this.maxNullableNumber(
+      toNullable(diagnostics.cacheReadInputTokens),
+      cacheReadInputTokens
+    )
     diagnostics.cachedInputTokens = this.maxNullableNumber(
       diagnostics.cachedInputTokens,
-      this.readNestedNumber(usage, ['cachedInputTokens']) ??
-        this.readNestedNumber(usage, ['inputTokensDetails', 'cachedTokens']) ??
-        this.readNestedNumber(usage, ['promptTokensDetails', 'cachedTokens'])
+      cacheReadInputTokens
+    )
+    diagnostics.cacheWriteInputTokens = this.maxNullableNumber(
+      toNullable(diagnostics.cacheWriteInputTokens),
+      this.readNestedNumber(usage, ['cacheWriteInputTokens']) ??
+        this.readNestedNumber(usage, ['inputTokenDetails', 'cacheWriteTokens']) ??
+        this.readNestedNumber(usage, ['inputTokensDetails', 'cacheWriteTokens']) ??
+        this.readNestedNumber(usage, ['promptTokenDetails', 'cacheWriteTokens']) ??
+        this.readNestedNumber(usage, ['promptTokensDetails', 'cacheWriteTokens']) ??
+        this.readNestedNumber(part, ['providerMetadata', 'anthropic', 'cacheCreationInputTokens']) ??
+        this.readNestedNumber(part, ['providerMetadata', 'vertex', 'cacheCreationInputTokens']) ??
+        this.readNestedNumber(part, ['providerMetadata', 'bedrock', 'usage', 'cacheWriteInputTokens']) ??
+        this.readNestedNumber(part, ['providerMetadata', 'venice', 'usage', 'cacheCreationInputTokens'])
     )
     diagnostics.costUsd = this.maxNullableNumber(
       diagnostics.costUsd,
@@ -146,6 +197,16 @@ class StreamDiagnosticRecorder {
         this.readNestedNumber(part, ['providerMetadata', 'usage', 'costUSD']) ??
         this.readNestedNumber(part, ['providerMetadata', 'usage', 'totalCostUsd'])
     )
+  }
+
+  private findAbnormalFinishReason(diagnostics: StreamDiagnostics): Nullable<string> {
+    for (const reason of [...diagnostics.finishReasons, ...diagnostics.rawFinishReasons]) {
+      const normalized = normalizeFinishReason(reason)
+      if (SilentProviderFinishReasons.has(normalized)) continue
+      if (isPresent(AbnormalProviderFinishReasonMessages[normalized])) return reason
+    }
+
+    return null
   }
 
   private recordRawChunkDiagnostic(diagnostics: StreamDiagnostics, rawValue: unknown): void {
@@ -291,6 +352,10 @@ class StreamDiagnosticRecorder {
   private safeObjectKeys(value: Record<string, unknown>): string[] {
     return Object.keys(value).sort()
   }
+}
+
+function normalizeFinishReason(reason: string): string {
+  return reason.trim().toLowerCase().replace(/-/g, '_')
 }
 
 export { StreamDiagnosticRecorder }

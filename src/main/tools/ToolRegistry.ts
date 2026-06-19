@@ -77,6 +77,8 @@ class ToolRegistry {
 
   /** 被覆盖记录的递增 id，保证设置页 React key 不撞。 */
   private overrideSequence = 0
+  /** 活跃工具注册签名序列，用于拒绝 provider-turn 内的 stale tool call。 */
+  private registrationSequence = 0
 
   /** 注册单个工具；同名工具必须显式传 override=true 才能覆盖。 */
   public register(
@@ -100,6 +102,7 @@ class ToolRegistry {
 
     this.registry.set(name, {
       descriptorId: name,
+      registrationSignature: this.nextRegistrationSignature(name, provider),
       tool: t,
       categoryId,
       providerId: provider?.id,
@@ -192,6 +195,11 @@ class ToolRegistry {
     return this.registry.get(name)?.tool
   }
 
+  /** 获取当前活跃注册签名；模型工具调用必须匹配其曝光时的签名。 */
+  public getRegistrationSignature(name: string): Nullable<string> {
+    return toNullable(this.registry.get(name)?.registrationSignature)
+  }
+
   /** 获取单个工具的展示描述。 */
   public getDescriptor(name: string): Nullable<ToolDescriptor> {
     const entry = this.registry.get(name)
@@ -227,6 +235,7 @@ class ToolRegistry {
   ): ToolSet {
     const result: ToolSet = {}
     const visibleSurfaceProfiles: Record<string, ToolSurfaceProfileId | 'base'> = {}
+    const visibleRegistrationSignatures: Record<string, string> = {}
     const orderedToolNames: string[] = []
     const entries = this.orderEntriesForAllowList(
       this.helper.listAvailableEntries(this.registry, ctx, allowList, 'enabled'),
@@ -242,6 +251,9 @@ class ToolRegistry {
         ),
         inputSchema: this.surfaceCatalog.createInputSchema(name, selectedSurface),
       })
+      if (entry.registrationSignature) {
+        visibleRegistrationSignatures[name] = entry.registrationSignature
+      }
       orderedToolNames.push(name)
     }
     const executableToolNames = [...orderedToolNames]
@@ -255,6 +267,7 @@ class ToolRegistry {
     )
     ctx.setCurrentVisibleToolNames?.(executableToolNames)
     ctx.setCurrentVisibleToolSurfaceProfiles(visibleSurfaceProfiles)
+    ctx.setCurrentVisibleToolRegistrationSignatures?.(visibleRegistrationSignatures)
     this.applyToolPrefixCacheBreakpoint(
       result,
       orderedToolNames,
@@ -721,9 +734,14 @@ class ToolRegistry {
       this.overriddenRegistry.delete(name)
     }
 
+    const provider =
+      restored.providerId && restored.providerKind
+        ? { id: restored.providerId, kind: restored.providerKind }
+        : undefined
     this.registry.set(name, {
       ...restored,
       descriptorId: name,
+      registrationSignature: this.nextRegistrationSignature(name, provider),
       registrationStatus: 'active',
       overriddenByProviderId: undefined,
       overriddenByProviderKind: undefined,
@@ -768,6 +786,19 @@ class ToolRegistry {
       ...descriptor,
       toolCount: this.providerToolNames.get(providerId)?.size ?? 0,
     })
+  }
+
+  private nextRegistrationSignature(
+    name: string,
+    provider?: Pick<ToolProviderDescriptor, 'id' | 'kind'>
+  ): string {
+    this.registrationSequence += 1
+    return [
+      this.registrationSequence,
+      name,
+      provider?.kind ?? 'direct',
+      provider?.id ?? 'direct',
+    ].join(':')
   }
 }
 

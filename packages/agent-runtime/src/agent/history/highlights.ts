@@ -24,6 +24,10 @@ class SummaryHighlights {
     return this.extractSentenceHighlights(texts, (sentence) => this.isVerificationSentence(sentence))
   }
 
+  public extractUserConstraintHighlights(texts: string[]): string[] {
+    return this.extractSentenceHighlights(texts, (sentence) => this.isUserConstraintSentence(sentence))
+  }
+
   public extractFileHighlights(texts: string[]): string[] {
     const files: string[] = []
     const seen = new Set<string>()
@@ -187,6 +191,32 @@ class SummaryHighlights {
     ].some((keyword) => normalized.includes(keyword))
 
     return hasVerificationSubject && hasVerificationOutcome
+  }
+
+  private isUserConstraintSentence(sentence: string): boolean {
+    const normalized = sentence.toLowerCase()
+    return [
+      'constraint',
+      'requirement',
+      'must ',
+      'must not',
+      'do not',
+      "don't",
+      'never ',
+      'only ',
+      'preserve',
+      'keep ',
+      '不要',
+      '不能',
+      '不得',
+      '必须',
+      '只能',
+      '只许',
+      '保留',
+      '禁止',
+      '约束',
+      '要求',
+    ].some((keyword) => normalized.includes(keyword))
   }
 }
 

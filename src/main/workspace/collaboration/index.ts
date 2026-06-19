@@ -4,6 +4,7 @@ export type {
   CollaborationAcquireBlocked,
   CollaborationAcquireOk,
   CollaborationAcquireResult,
+  CollaborationActiveActorRequest,
   CollaborationActorHandle,
   CollaborationActorInput,
   CollaborationActorKind,

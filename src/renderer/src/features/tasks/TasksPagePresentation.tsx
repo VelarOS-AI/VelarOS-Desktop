@@ -17,17 +17,17 @@ import type { TasksPageModel } from '@/features/tasks/hooks/useTasksPageModel'
 import { useI18n } from '@/i18n'
 
 import { BackgroundTaskList } from './components/BackgroundTaskList'
-import { ScheduledTaskForm } from './components/ScheduledTaskForm'
+import {
+  ScheduledTaskComposerDialog,
+  type ScheduledTaskComposerState,
+} from './components/ScheduledTaskComposerDialog'
 import { ScheduledTaskList } from './components/ScheduledTaskList'
 
 import styles from '@/styles/features/tasks/TasksPage.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 
-type FormState =
-  | { mode: 'closed' }
-  | { mode: 'create' }
-  | { mode: 'edit'; task: ScheduledTask }
+type FormState = ScheduledTaskComposerState
 
 export function TasksPagePresentation({ scheduled, background }: TasksPageModel): ReactElement {
   const { t } = useI18n()
@@ -97,28 +97,6 @@ export function TasksPagePresentation({ scheduled, background }: TasksPageModel)
               </div>
             </div>
 
-            {formState.mode === 'create' ? (
-              <ScheduledTaskForm
-                submitting={submitting}
-                onSubmitCreate={(input) => {
-                  void handleCreate(input)
-                }}
-                onSubmitUpdate={() => undefined}
-                onCancel={closeForm}
-              />
-            ) : null}
-            {formState.mode === 'edit' ? (
-              <ScheduledTaskForm
-                task={formState.task}
-                submitting={submitting}
-                onSubmitCreate={() => undefined}
-                onSubmitUpdate={(input) => {
-                  void handleUpdate(input)
-                }}
-                onCancel={closeForm}
-              />
-            ) : null}
-
             {scheduled.loading ? (
               <div className={cx('loadingRow')}>
                 <Spin spinning />
@@ -175,6 +153,18 @@ export function TasksPagePresentation({ scheduled, background }: TasksPageModel)
           </section>
         </div>
       </div>
+
+      <ScheduledTaskComposerDialog
+        state={formState}
+        submitting={submitting}
+        onCreate={(input) => {
+          void handleCreate(input)
+        }}
+        onUpdate={(input) => {
+          void handleUpdate(input)
+        }}
+        onClose={closeForm}
+      />
 
       <SettingsPanelDialog
         open={isPresent(deleteTarget)}

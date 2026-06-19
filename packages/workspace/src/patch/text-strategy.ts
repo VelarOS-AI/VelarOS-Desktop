@@ -3,7 +3,7 @@ import type { PreparedPatch } from "../types/edit.js";
 import type { PatchStrategy, PatchStrategyInput } from "../types/patch.js";
 import { unifiedDiff } from "../utils/diff.js";
 import { id } from "../utils/id.js";
-import { countChangedLines, uniqueIndexOf } from "../utils/text.js";
+import { adaptTextToContentLineEndings, countChangedLines, includesLineEndingAware, resolveLineEndingAwareTextMatch } from "../utils/text.js";
 
 function patch(path: string, baseRevision: string | undefined, oldContent: string, newContent: string, strategyId: string, metadata?: Record<string, any>): PreparedPatch {
   const diff = unifiedDiff(path, oldContent, newContent);
@@ -79,8 +79,9 @@ export function textPatchStrategy(): PatchStrategy {
       let end = input.target?.range?.endOffset;
 
       if (op.type === "replace_text") {
+        let replacementText = op.newText;
         if (op.oldText) {
-          const found = uniqueIndexOf(content, op.oldText);
+          const found = resolveLineEndingAwareTextMatch(content, op.oldText, op.newText);
           const expected = input.intent.constraints?.expectedMatches ?? input.target?.expectedMatches ?? 1;
           if (found.count !== expected) {
             throw new WorkspaceError(
@@ -91,13 +92,14 @@ export function textPatchStrategy(): PatchStrategy {
             );
           }
           start = found.index;
-          end = found.index + op.oldText.length;
+          end = found.index + found.matchedText.length;
+          replacementText = found.replacementText ?? op.newText;
           // 针对已匹配文本窗口校验 anchors.mustContain。
           const anchors = op.anchors ?? input.target?.anchors;
           if (anchors?.mustContain) {
             const window = content.slice(start, end);
             for (const required of anchors.mustContain) {
-              if (!window.includes(required)) {
+              if (!includesLineEndingAware(window, required)) {
                 throw new WorkspaceError(
                   "AMBIGUOUS_TARGET",
                   `replace_text 的 mustContain 锚点不满足：匹配文本中未找到 "${required}"`,
@@ -110,20 +112,23 @@ export function textPatchStrategy(): PatchStrategy {
         if (!isPresent(start) || !isPresent(end)) {
           throw new WorkspaceError("TARGET_NOT_FOUND", "replace_text 需要已解析目标范围或 oldText");
         }
-        const newContent = content.slice(0, start) + op.newText + content.slice(end);
+        const replacedText = content.slice(start, end);
+        replacementText = adaptTextToContentLineEndings(replacedText.includes("\r\n") ? replacedText : content, replacementText);
+        const newContent = content.slice(0, start) + replacementText + content.slice(end);
         return [patch(snap.path, snap.revision, content, newContent, "core.text-patch", { op: "replace_text", startOffset: start, endOffset: end })];
       }
 
       if (op.type === "insert_text") {
         if (!isPresent(start) || !isPresent(end)) throw new WorkspaceError("TARGET_NOT_FOUND", "insert_text 需要已解析目标范围");
         const at = op.position === "before" ? start : end;
-        const newContent = content.slice(0, at) + op.text + content.slice(at);
+        const insertionText = adaptTextToContentLineEndings(content, op.text);
+        const newContent = content.slice(0, at) + insertionText + content.slice(at);
         return [patch(snap.path, snap.revision, content, newContent, "core.text-patch", { op: "insert_text", startOffset: at, endOffset: at })];
       }
 
       if (op.type === "insert_text_at_anchor") {
         if (!op.anchorText) throw new WorkspaceError("INVALID_INPUT", "insert_text_at_anchor 需要 anchorText");
-        const found = uniqueIndexOf(content, op.anchorText);
+        const found = resolveLineEndingAwareTextMatch(content, op.anchorText, op.text);
         const expected = op.expectedMatches ?? 1;
         if (found.count !== expected) {
           throw new WorkspaceError(
@@ -133,13 +138,16 @@ export function textPatchStrategy(): PatchStrategy {
             "请使用更具体的 anchorText，或重新读取文件后选择其它操作。"
           );
         }
-        if (op.skipIfAlreadyPresent && content.includes(op.text)) return [patch(snap.path, snap.revision, content, content, "core.text-patch", { op: "insert_text_at_anchor", noop: true })];
-        const at = op.position === "before" ? found.index : found.index + op.anchorText.length;
-        const newContent = content.slice(0, at) + op.text + content.slice(at);
+        const insertionText = found.replacementText ?? op.text;
+        if (op.skipIfAlreadyPresent && (includesLineEndingAware(content, op.text) || content.includes(insertionText))) {
+          return [patch(snap.path, snap.revision, content, content, "core.text-patch", { op: "insert_text_at_anchor", noop: true })];
+        }
+        const at = op.position === "before" ? found.index : found.index + found.matchedText.length;
+        const newContent = content.slice(0, at) + insertionText + content.slice(at);
         return [
           patch(snap.path, snap.revision, content, newContent, "core.text-patch", {
             op: "insert_text_at_anchor",
-            anchorText: op.anchorText,
+            anchorText: found.matchedText,
             position: op.position,
             startOffset: at,
             endOffset: at,
@@ -148,18 +156,20 @@ export function textPatchStrategy(): PatchStrategy {
       }
 
       if (op.type === "append_text") {
-        const newContent = op.skipIfAlreadyPresent && content.includes(op.text) ? content : content + op.text;
+        const appendedText = adaptTextToContentLineEndings(content, op.text);
+        const newContent = op.skipIfAlreadyPresent && (includesLineEndingAware(content, op.text) || content.includes(appendedText)) ? content : content + appendedText;
         return [patch(snap.path, snap.revision, content, newContent, "core.text-patch", { op: "append_text" })];
       }
 
       if (op.type === "prepend_text") {
-        const newContent = op.skipIfAlreadyPresent && content.includes(op.text) ? content : op.text + content;
+        const prependedText = adaptTextToContentLineEndings(content, op.text);
+        const newContent = op.skipIfAlreadyPresent && (includesLineEndingAware(content, op.text) || content.includes(prependedText)) ? content : prependedText + content;
         return [patch(snap.path, snap.revision, content, newContent, "core.text-patch", { op: "prepend_text" })];
       }
 
       if (op.type === "delete_text") {
         if (op.oldText) {
-          const found = uniqueIndexOf(content, op.oldText);
+          const found = resolveLineEndingAwareTextMatch(content, op.oldText);
           const expected = input.intent.constraints?.expectedMatches ?? input.target?.expectedMatches ?? 1;
           if (found.count !== expected) {
             throw new WorkspaceError(
@@ -170,7 +180,7 @@ export function textPatchStrategy(): PatchStrategy {
             );
           }
           start = found.index;
-          end = found.index + op.oldText.length;
+          end = found.index + found.matchedText.length;
         }
         if (!isPresent(start) || !isPresent(end)) throw new WorkspaceError("TARGET_NOT_FOUND", "delete_text 需要已解析目标范围或 oldText");
         const newContent = content.slice(0, start) + content.slice(end);

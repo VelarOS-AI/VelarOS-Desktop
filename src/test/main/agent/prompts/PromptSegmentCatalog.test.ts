@@ -117,6 +117,7 @@ function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): Runtime
     goalMode: false,
     selectedPromptFeatureLabels: [],
     autoPromptFeatureLabels: [],
+    availableSkills: [],
     executionPlanPreview: null,
     activeContextArtifacts: [],
     activeContextGovernanceReport: null,

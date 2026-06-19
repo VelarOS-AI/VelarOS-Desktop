@@ -41,6 +41,8 @@ export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionPr
           apiKeyLabel: t('settings.apiKeyLabel'),
           baseUrlLabel: t('settings.baseUrlLabel'),
           baseUrlHint: t('settings.baseUrlHint'),
+          modelLabel: t('settings.modelLabel'),
+          modelHint: t('settings.modelHint'),
           adapterProviderIdLabel: t('settings.adapterProviderIdLabel'),
           adapterProviderIdHint: t('settings.adapterProviderIdHint'),
           adapterFileLabel: t('settings.adapterFileLabel'),

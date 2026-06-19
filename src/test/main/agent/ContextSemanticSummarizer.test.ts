@@ -11,7 +11,10 @@ import assert from 'node:assert/strict'
 import type { LanguageModel } from 'ai'
 import { test } from 'bun:test'
 
-import { resolveSummarizerLanguageModel } from '@velaros/agent-runtime'
+import {
+  resolveSummarizerLanguageModel,
+  summarizeOlderHistory,
+} from '@velaros/agent-runtime'
 
 function createLanguageModel(id: string): LanguageModel {
   return { modelId: id } as unknown as LanguageModel
@@ -83,4 +86,33 @@ test('resolveSummarizerLanguageModel falls back to main model when Custom Adapte
 
   assert.equal(result, mainModel)
   assert.equal(resolveCalls, 0)
+})
+
+test('summarizeOlderHistory injects external compaction guidance into the model prompt', async () => {
+  let capturedPrompt = ''
+
+  const summary = await summarizeOlderHistory({
+    model: createLanguageModel('summary-model'),
+    olderMessages: [{ role: 'user', content: 'please preserve the migration TODO' }],
+    ruleSummary: '目标：finish migration',
+    targetChars: 800,
+    summaryGuidance: [
+      'Keep exact user decisions, file paths, and unresolved TODOs.',
+      'Do not drop migration risks.',
+    ],
+    modelRequestService: {
+      summarizeContextSemantics: async (input: { prompt: string }) => {
+        capturedPrompt = input.prompt
+        return JSON.stringify({
+          title: 'migration',
+          summary: '目标：finish migration\n待解决问题：migration TODO',
+        })
+      },
+    } as any,
+  })
+
+  assert.equal(summary, '目标：finish migration\n待解决问题：migration TODO')
+  assert.match(capturedPrompt, /额外摘要指导/)
+  assert.match(capturedPrompt, /Keep exact user decisions/)
+  assert.match(capturedPrompt, /Do not drop migration risks/)
 })

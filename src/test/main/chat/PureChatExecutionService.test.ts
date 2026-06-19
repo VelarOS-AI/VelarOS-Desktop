@@ -42,6 +42,7 @@ test('buildPureChatSystemPrompt mentions no tools', () => {
 
 test('PureChatExecutionService uses openPureChatStream without tools', async () => {
   let capturedSystem = ''
+  let capturedRequest: { maxOutputTokens?: number; temperature?: number; topP?: number } | null = null
   const captured: {
     turnContext: Nullable<Pick<StreamTurnContextPayload, 'systemPrompt'>>
   } = {
@@ -79,8 +80,18 @@ test('PureChatExecutionService uses openPureChatStream without tools', async () 
     } as any,
     {
       modelRequestService: {
-        openPureChatStream: (input: { system: string }) => {
+        openPureChatStream: (input: {
+          system: string
+          maxOutputTokens?: number
+          temperature?: number
+          topP?: number
+        }) => {
           capturedSystem = input.system
+          capturedRequest = {
+            maxOutputTokens: input.maxOutputTokens,
+            temperature: input.temperature,
+            topP: input.topP,
+          }
           return {
             textStream: (async function* () {
               yield 'ok'
@@ -119,6 +130,11 @@ test('PureChatExecutionService uses openPureChatStream without tools', async () 
   })
 
   assert.match(capturedSystem, /你没有工具/)
+  assert.deepEqual(capturedRequest, {
+    maxOutputTokens: 2048,
+    temperature: 0.1,
+    topP: 0.8,
+  })
   const turnContext = captured.turnContext
   assert.ok(turnContext)
   assert.equal(turnContext.systemPrompt, capturedSystem)

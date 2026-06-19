@@ -82,7 +82,8 @@ type TestPermissionConfirmationMode = 'standard-open' | 'never-ask' | 'ask-every
 
 function createToolContext(
   permissionConfirmationMode: TestPermissionConfirmationMode,
-  execution?: ToolExecutionApi
+  execution?: ToolExecutionApi,
+  configOverrides: Record<string, unknown> = {}
 ) {
   const helper = createToolContextBuilder()
 
@@ -94,6 +95,7 @@ function createToolContext(
       sessionId: 'session-1',
       locale: 'zh-CN',
       permissionConfirmationMode,
+      ...configOverrides,
     } as any,
     codingSession: {
       getEnabledToolCategories: () => [],
@@ -131,6 +133,16 @@ function createToolContext(
     query: async () => '',
   })
 }
+
+test('ToolContext enters planning mode only for explicit plan prompt feature', () => {
+  const normalContext = createToolContext('standard-open')
+  const planningContext = createToolContext('standard-open', undefined, {
+    promptFeatures: ['plan'],
+  })
+
+  assert.equal(normalContext.planningMode, false)
+  assert.equal(planningContext.planningMode, true)
+})
 
 test('browser context switches tool categories into and out of browser mode', async () => {
   const helper = createToolContextBuilder()

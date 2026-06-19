@@ -46,6 +46,18 @@ interface MissingToolDetectionInput {
   exitCode: Nullable<number>
 }
 
+function createLinuxInstallCommand(packages: {
+  apt: string[]
+  dnf: string[]
+  pacman: string[]
+}): string {
+  return [
+    `sudo apt-get install -y ${packages.apt.join(' ')}`,
+    `sudo dnf install -y ${packages.dnf.join(' ')}`,
+    `sudo pacman -S --needed --noconfirm ${packages.pacman.join(' ')}`,
+  ].join(' || ')
+}
+
 const ElectronStoreCtor: typeof ElectronStoreImport =
   (
     ElectronStoreImport as typeof ElectronStoreImport & {
@@ -88,6 +100,30 @@ const SystemToolDefinitions: SystemToolDefinition[] = [
     installCommands: {},
   },
   {
+    id: 'apt',
+    label: 'APT',
+    commands: ['apt', 'apt-get'],
+    packageName: 'apt',
+    prompt: 'Linux 上 apt/apt-get 可用时，可以使用 Debian/Ubuntu 软件源安装缺失开发工具。',
+    installCommands: {},
+  },
+  {
+    id: 'dnf',
+    label: 'DNF',
+    commands: ['dnf'],
+    packageName: 'dnf',
+    prompt: 'Linux 上 dnf 可用时，可以使用 Fedora/RHEL 系软件源安装缺失开发工具。',
+    installCommands: {},
+  },
+  {
+    id: 'pacman',
+    label: 'Pacman',
+    commands: ['pacman'],
+    packageName: 'pacman',
+    prompt: 'Linux 上 pacman 可用时，可以使用 Arch 系软件源安装缺失开发工具。',
+    installCommands: {},
+  },
+  {
     id: 'github-cli',
     label: 'GitHub CLI (gh)',
     commands: ['gh'],
@@ -97,6 +133,11 @@ const SystemToolDefinitions: SystemToolDefinition[] = [
     installCommands: {
       darwin: 'brew install gh',
       win32: 'winget install --id GitHub.cli --exact',
+      linux: createLinuxInstallCommand({
+        apt: ['gh'],
+        dnf: ['gh'],
+        pacman: ['github-cli'],
+      }),
     },
   },
   {
@@ -107,6 +148,11 @@ const SystemToolDefinitions: SystemToolDefinition[] = [
     prompt: '代码和文件内容搜索优先使用 rg；需要列文件时用 rg --files，并按任务限制路径和输出量。',
     installCommands: {
       darwin: 'brew install ripgrep',
+      linux: createLinuxInstallCommand({
+        apt: ['ripgrep'],
+        dnf: ['ripgrep'],
+        pacman: ['ripgrep'],
+      }),
     },
   },
   {
@@ -117,6 +163,11 @@ const SystemToolDefinitions: SystemToolDefinition[] = [
     prompt: '需要观察长时间管道或文件流进度时可以使用 pv；只在任务确实需要流量/进度反馈时建议安装。',
     installCommands: {
       darwin: 'brew install pv',
+      linux: createLinuxInstallCommand({
+        apt: ['pv'],
+        dnf: ['pv'],
+        pacman: ['pv'],
+      }),
     },
   },
   {
@@ -128,6 +179,11 @@ const SystemToolDefinitions: SystemToolDefinition[] = [
       '需要一次性数据处理、格式转换或轻量脚本时可以使用 Python；优先使用可用的 python3/python 命令。',
     installCommands: {
       darwin: 'brew install python',
+      linux: createLinuxInstallCommand({
+        apt: ['python3'],
+        dnf: ['python3'],
+        pacman: ['python'],
+      }),
     },
   },
   {
@@ -138,6 +194,11 @@ const SystemToolDefinitions: SystemToolDefinition[] = [
     prompt: '需要检查仓库状态、diff、日志或分支信息时可以使用 git 命令。',
     installCommands: {
       darwin: 'brew install git',
+      linux: createLinuxInstallCommand({
+        apt: ['git'],
+        dnf: ['git'],
+        pacman: ['git'],
+      }),
     },
   },
   {
@@ -148,6 +209,11 @@ const SystemToolDefinitions: SystemToolDefinition[] = [
     prompt: '需要运行项目脚本、前端构建或 JS/TS 工具链时可以使用 node 运行时。',
     installCommands: {
       darwin: 'brew install node',
+      linux: createLinuxInstallCommand({
+        apt: ['nodejs', 'npm'],
+        dnf: ['nodejs', 'npm'],
+        pacman: ['nodejs', 'npm'],
+      }),
     },
   },
   {
@@ -169,6 +235,11 @@ const SystemToolDefinitions: SystemToolDefinition[] = [
       '需要将 Word/Office 文档转换为 PDF 时，可以使用 soffice/libreoffice 的 headless 转换能力。',
     installCommands: {
       darwin: 'brew install --cask libreoffice',
+      linux: createLinuxInstallCommand({
+        apt: ['libreoffice'],
+        dnf: ['libreoffice'],
+        pacman: ['libreoffice-fresh'],
+      }),
     },
   },
   {

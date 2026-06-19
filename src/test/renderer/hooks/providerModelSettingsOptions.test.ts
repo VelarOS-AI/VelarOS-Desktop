@@ -14,11 +14,19 @@ import { fileURLToPath } from 'node:url'
 import { test } from 'bun:test'
 
 import { AirJellyGatewayBaseURL, ChatProviderPresets } from '@velaros/core/constants/chat'
-import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros/core/types'
+import type {
+  AgentProviderRuntimeConfig,
+  ChatProviderId,
+  ProviderModelCatalog,
+} from '@velaros/core/types'
 
 import {
   buildProviderPresetChatConfigPatch,
   buildProviderSettingsOptions,
+  buildProviderSuggestedModelOptions,
+  getCachedProviderModelCatalog,
+  ProviderModelCatalogCacheTtlMs,
+  writeProviderModelCatalogCacheEntry,
 } from '../../../renderer/src/hooks/settings/model/useProviderModelSettings'
 
 const GenericGatewayProviderId = 'freellmapi' as ChatProviderId
@@ -69,7 +77,9 @@ test('model settings persists provider changes through chat config immediately',
 
 test('model settings exposes auxiliary model task controls', () => {
   const hookSource = readRepoFile('src/renderer/src/hooks/settings/model/useModelSettings.ts')
-  const sectionSource = readRepoFile('src/renderer/src/components/settings/model/ModelSettingsSection.tsx')
+  const sectionSource = readRepoFile(
+    'src/renderer/src/components/settings/model/ModelSettingsSection.tsx'
+  )
   const contextSource = readRepoFile('src/renderer/src/hooks/app/provider/appContext.shared.ts')
 
   assert.match(contextSource, /auxiliaryModels/u)
@@ -80,7 +90,9 @@ test('model settings exposes auxiliary model task controls', () => {
 
 test('model settings exposes automatic thinking translation as a model behavior switch', () => {
   const hookSource = readRepoFile('src/renderer/src/hooks/settings/model/useModelSettings.ts')
-  const sectionSource = readRepoFile('src/renderer/src/components/settings/model/ModelSettingsSection.tsx')
+  const sectionSource = readRepoFile(
+    'src/renderer/src/components/settings/model/ModelSettingsSection.tsx'
+  )
   const contextSource = readRepoFile('src/renderer/src/hooks/app/provider/appContext.shared.ts')
   const providerSource = readRepoFile('src/renderer/src/hooks/app/provider/AppConfigProvider.tsx')
   const actionSource = readRepoFile('src/renderer/src/hooks/app/provider/useSystemConfigActions.ts')
@@ -96,6 +108,24 @@ test('model settings exposes automatic thinking translation as a model behavior 
   assert.match(sectionSource, /ThinkingTranslationSettingsCard/u)
   assert.match(zhMessages, /thinkingAutoTranslateLabel: '自动翻译思考过程'/u)
   assert.match(enMessages, /thinkingAutoTranslateLabel: 'Auto-translate thinking'/u)
+})
+
+test('model settings exposes default model as editable remote suggestions', () => {
+  const hookSource = readRepoFile(
+    'src/renderer/src/hooks/settings/model/useProviderModelSettings.ts'
+  )
+  const settingsSource = readRepoFile('src/renderer/src/hooks/settings/model/useModelSettings.ts')
+  const cardSource = readRepoFile(
+    'src/renderer/src/components/business/model/ModelProviderConfigCard.tsx'
+  )
+
+  assert.match(hookSource, /listProviderModels/u)
+  assert.match(hookSource, /ProviderModelCatalogCacheTtlMs/u)
+  assert.match(settingsSource, /loadSuggestions/u)
+  assert.match(settingsSource, /commitDraft/u)
+  assert.match(cardSource, /<datalist/u)
+  assert.match(cardSource, /onFocus=\{control\.model\.onOpen\}/u)
+  assert.doesNotMatch(cardSource, /ModelSelectionControl/u)
 })
 
 test('provider preset patch falls back to AirJelly defaults for persistence', () => {
@@ -124,4 +154,104 @@ test('provider preset patch persists the selected provider runtime values', () =
     baseURL: 'https://airjelly.example/v1',
     model: 'pro',
   })
+})
+
+test('provider model suggestions merge remote models while preserving manual input', () => {
+  const options = buildProviderSuggestedModelOptions({
+    provider: 'openai',
+    currentModel: 'custom-current-model',
+    catalog: {
+      provider: 'openai',
+      source: 'remote',
+      fetchedAt: 123,
+      models: [
+        { id: 'gpt-5.1', label: 'gpt-5.1' },
+        { id: 'gpt-5.1-mini', label: 'gpt-5.1-mini' },
+      ],
+    },
+    query: '',
+  })
+
+  assert.deepEqual(
+    options.map((option) => option.value),
+    ['custom-current-model', 'gpt-5.1', 'gpt-5.1-mini']
+  )
+})
+
+test('provider model suggestions filter by user input without hiding typed custom model', () => {
+  const options = buildProviderSuggestedModelOptions({
+    provider: 'openai',
+    currentModel: 'custom-current-model',
+    catalog: {
+      provider: 'openai',
+      source: 'remote',
+      fetchedAt: 123,
+      models: [
+        { id: 'gpt-5.1', label: 'gpt-5.1' },
+        { id: 'gpt-5.1-mini', label: 'gpt-5.1-mini' },
+      ],
+    },
+    query: 'mini',
+  })
+
+  assert.deepEqual(
+    options.map((option) => option.value),
+    ['custom-current-model', 'gpt-5.1-mini']
+  )
+})
+
+test('provider model suggestions do not fall back to maintained provider catalogs', () => {
+  const options = buildProviderSuggestedModelOptions({
+    provider: 'openai',
+    currentModel: '',
+    catalog: null,
+    query: '',
+  })
+
+  assert.deepEqual(options, [])
+})
+
+test('provider model catalog cache reuses one provider fetch for 24 hours', () => {
+  const now = 1_000_000
+  const catalog: ProviderModelCatalog = {
+    provider: 'openai',
+    source: 'remote',
+    fetchedAt: now,
+    models: [{ id: 'gpt-5.1', label: 'gpt-5.1' }],
+  }
+  const cache = writeProviderModelCatalogCacheEntry({
+    cache: {},
+    provider: 'openai',
+    signature: 'provider-signature-a',
+    catalog,
+    now,
+  })
+
+  assert.deepEqual(
+    getCachedProviderModelCatalog({
+      cache,
+      provider: 'openai',
+      signature: 'provider-signature-a',
+      now: now + ProviderModelCatalogCacheTtlMs - 1,
+    }),
+    catalog
+  )
+  assert.equal(
+    getCachedProviderModelCatalog({
+      cache,
+      provider: 'openai',
+      signature: 'provider-signature-a',
+      now: now + ProviderModelCatalogCacheTtlMs,
+    }),
+    null
+  )
+  assert.equal(
+    getCachedProviderModelCatalog({
+      cache,
+      provider: 'openai',
+      signature: 'provider-signature-b',
+      now: now + 1_000,
+    }),
+    null
+  )
 })

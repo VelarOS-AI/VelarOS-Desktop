@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -42,6 +43,7 @@ import type {
 } from '@velaros/core/types'
 import type { FileListEntry, ReadResult, SearchHit, WorkspaceKernel } from '@velaros/workspace'
 
+import type { WorkspaceCollaborationCoordinator } from '../collaboration'
 import type { WorkspaceSnapshotService } from '../snapshot/WorkspaceSnapshotService'
 import type { CommandRunner } from '../storage/commands/Runner'
 import type { GitStore } from '../storage/git/Store'
@@ -58,6 +60,23 @@ import type { WorkspaceVerificationService } from './Verification'
 const DEFAULT_LIST_LIMIT = 200
 const DEFAULT_LIST_MAX_DEPTH = 3
 const log = Log.tag('WorkspaceDomainService')
+
+interface WorkspaceFilesChangedEventPayload {
+  rootPath: string
+  paths: string[]
+  sessionIds: string[]
+  source?: 'filesystem-watch' | 'file-change-transaction'
+  changedAt: number
+}
+
+type NotifyWorkspaceFilesChanged = (event: WorkspaceFilesChangedEventPayload) => void
+
+type PreviewEntryForFileChangeEvent = {
+  rootPath: string
+  sessionId: string
+  preview: SystemFileChangePreviewResult
+  previews?: SystemFileChangePreviewResult[]
+}
 
 // ---------------------------------------------------------------------------
 // 适配器：工作区内核类型到桌面类型。
@@ -198,7 +217,9 @@ class WorkspaceDomainService {
     private readonly kernelRegistry: WorkspaceKernelRegistry,
     private readonly workspaceRootService: WorkspaceRootService,
     private readonly txPreviewCache: WorkspaceTransactionPreviewCache,
-    private readonly snapshotService: WorkspaceSnapshotService
+    private readonly snapshotService: WorkspaceSnapshotService,
+    private readonly notifyWorkspaceFilesChanged?: NotifyWorkspaceFilesChanged,
+    private readonly workspaceCollaborationCoordinator?: WorkspaceCollaborationCoordinator
   ) {}
 
   // ── Kernel access ──────────────────────────────────────────────────────
@@ -485,9 +506,12 @@ class WorkspaceDomainService {
    * 返回某次事务的前后变更预览。
    * changeId 对应工作区内核返回的 transactionId。
    */
-  public async getFileChangePreview(changeId: string): Promise<SystemFileChangePreviewResult> {
+  public async getFileChangePreview(
+    changeId: string,
+    path?: string
+  ): Promise<SystemFileChangePreviewResult> {
     const entry = this.getOwnedPreviewEntry(changeId, '变更预览不存在或已失效。')
-    return entry.preview
+    return this.selectPreviewForPath(entry, path)
   }
 
   /** 回退已经应用的文件变更事务。 */
@@ -495,8 +519,11 @@ class WorkspaceDomainService {
     const entry = this.getOwnedPreviewEntry(changeId, '找不到回退快照。')
     this.assertPreviewRevertAvailable(entry, '该变更快照仅用于展示，无法回退。')
 
-    const kernel = await this.kernelRegistry.getOrCreate(entry.rootPath)
-    await kernel.rollback({ transactionId: changeId })
+    await this.runFileChangeTransactionMutation(entry, 'rollback file change transaction', async () => {
+      const kernel = await this.kernelRegistry.getOrCreate(entry.rootPath)
+      await kernel.rollback({ transactionId: changeId })
+      this.emitWorkspaceFilesChangedForPreviewEntry(entry)
+    })
 
     return {
       changeId,
@@ -511,8 +538,11 @@ class WorkspaceDomainService {
     const entry = this.getOwnedPreviewEntry(changeId, '找不到恢复快照。')
     this.assertPreviewRevertAvailable(entry, '该变更快照仅用于展示，无法恢复。')
 
-    const kernel = await this.kernelRegistry.getOrCreate(entry.rootPath)
-    await kernel.applyEdit({ transactionId: changeId })
+    await this.runFileChangeTransactionMutation(entry, 'restore file change transaction', async () => {
+      const kernel = await this.kernelRegistry.getOrCreate(entry.rootPath)
+      await kernel.applyEdit({ transactionId: changeId })
+      this.emitWorkspaceFilesChangedForPreviewEntry(entry)
+    })
 
     return {
       changeId,
@@ -525,11 +555,9 @@ class WorkspaceDomainService {
   /**
    * 拿到属于当前会话的事务预览条目；不属于则抛 NOT_FOUND。
    *
-   * 之前的实现碰到“条目命中但根目录与当前会话根不同”时，会
-   * 直接用条目根目录重新初始化内核，等于让一个会话通过另一个会话拥有的变更标识操作其工作区。
-   * 这里改成严格归属性校验：
-   *   - 如果条目上没记录会话标识（旧路径写入），保持兼容；
-   *   - 如果记录了，必须等于当前调用上下文的会话标识。
+   * 之前的实现碰到“条目命中但根目录与当前会话根不同”时，会直接用条目根目录
+   * 重新初始化内核，等于让一个会话通过另一个会话拥有的变更标识操作其工作区。
+   * 这里改成严格归属性校验：事务必须带 sessionId，且必须等于当前调用上下文。
    */
   private getOwnedPreviewEntry(changeId: string, notFoundMessage: string) {
     const entry = this.txPreviewCache.get(changeId)
@@ -538,7 +566,7 @@ class WorkspaceDomainService {
     }
 
     const currentSessionId = this.workspaceRootService.getCurrentSessionId()
-    if (entry.sessionId && currentSessionId && entry.sessionId !== currentSessionId) {
+    if (!currentSessionId || entry.sessionId !== currentSessionId) {
       throw new AppError('NOT_FOUND', `${notFoundMessage} changeId: ${changeId}`)
     }
 
@@ -552,6 +580,112 @@ class WorkspaceDomainService {
     if (isFalse(entry.preview.revertAvailable)) {
       throw new AppError('NOT_FOUND', message)
     }
+  }
+
+  private selectPreviewForPath(
+    entry: { preview: SystemFileChangePreviewResult; previews?: SystemFileChangePreviewResult[] },
+    path?: string
+  ): SystemFileChangePreviewResult {
+    const requestedPath = path?.trim()
+    if (!requestedPath) return entry.preview
+
+    const normalizedRequestedPath = this.normalizePreviewPath(requestedPath)
+    const previews = entry.previews?.isEmpty ? [entry.preview] : (entry.previews ?? [entry.preview])
+    const match = previews.find((preview) => {
+      const normalizedPreviewPath = this.normalizePreviewPath(preview.path)
+      return (
+        normalizedPreviewPath === normalizedRequestedPath ||
+        normalizedPreviewPath.endsWith(`/${normalizedRequestedPath}`) ||
+        normalizedRequestedPath.endsWith(`/${normalizedPreviewPath}`)
+      )
+    })
+
+    if (!match) {
+      throw new AppError(
+        'NOT_FOUND',
+        `变更预览不存在或已失效。changeId: ${entry.preview.changeId}, path: ${requestedPath}`
+      )
+    }
+
+    return match
+  }
+
+  private normalizePreviewPath(path: string): string {
+    return path.replaceAll('\\', '/').replace(/^\/+/, '')
+  }
+
+  private async runFileChangeTransactionMutation<T>(
+    entry: PreviewEntryForFileChangeEvent,
+    operation: string,
+    action: () => Promise<T>
+  ): Promise<T> {
+    const coordinator = this.workspaceCollaborationCoordinator
+    if (!coordinator) return action()
+
+    const sessionId = this.resolvePreviewSessionId(entry)
+    coordinator.assertNoActiveActors({
+      rootPath: entry.rootPath,
+      operation,
+      sessionId,
+      kinds: ['main-agent'],
+    })
+
+    const actor = coordinator.registerActor({
+      actorId: `file-change-transaction:${sessionId}:${randomUUID()}`,
+      kind: 'file-change-transaction',
+      rootPath: entry.rootPath,
+      sessionId,
+      status: 'mutating',
+      summary: operation,
+    })
+
+    try {
+      return await coordinator.withLease(
+        {
+          actorId: actor.actorId,
+          rootPath: entry.rootPath,
+          resourceKind: 'path-write',
+          operation,
+          paths: this.collectPreviewPaths(entry),
+        },
+        action
+      )
+    } finally {
+      actor.complete()
+    }
+  }
+
+  private emitWorkspaceFilesChangedForPreviewEntry(entry: PreviewEntryForFileChangeEvent): void {
+    if (!this.notifyWorkspaceFilesChanged) return
+
+    const sessionId = this.resolvePreviewSessionId(entry)
+
+    const paths = this.collectPreviewPaths(entry)
+    if (paths.isEmpty) return
+
+    this.notifyWorkspaceFilesChanged({
+      rootPath: entry.rootPath,
+      paths,
+      sessionIds: [sessionId],
+      source: 'file-change-transaction',
+      changedAt: Date.now(),
+    })
+  }
+
+  private resolvePreviewSessionId(entry: PreviewEntryForFileChangeEvent): string {
+    return entry.sessionId
+  }
+
+  private collectPreviewPaths(entry: PreviewEntryForFileChangeEvent): string[] {
+    const paths = new Set<string>()
+    const previews = entry.previews?.length ? entry.previews : [entry.preview]
+
+    for (const preview of previews) {
+      const path = preview.path.trim()
+      if (path) paths.add(path)
+    }
+
+    return [...paths]
   }
 
   // ── 会话级时间旅行：工作区检查点（git 影子快照）─────────────────────────

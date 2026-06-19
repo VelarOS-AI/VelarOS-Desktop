@@ -78,6 +78,8 @@ export interface StreamUsageTelemetryPayload {
   totalTokens: Nullable<number>
   reasoningTokens: Nullable<number>
   cachedInputTokens?: LooseOptional<number>
+  cacheReadInputTokens?: LooseOptional<number>
+  cacheWriteInputTokens?: LooseOptional<number>
   costUsd?: LooseOptional<number>
   source: ChatContextUsageAccountingSource
   confidence: ChatContextUsageAccountingConfidence

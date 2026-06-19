@@ -12,6 +12,7 @@ import type {
 import { ChatRuntimeEvents } from '@velaros/core/types'
 import type { EstimateContextUsageOptions } from '@velaros/core/utils/contextUsage'
 import {
+  applyModelRequestPolicy,
   ModelRequestService,
   type ModelRequestStreamTextInput,
 } from '@velaros/model-runtime'
@@ -20,9 +21,11 @@ import {
   buildKernelContextEpoch,
   buildKernelPrefixShape,
   completeProviderTurnSnapshot,
+  type KernelContextEpochGuardLike,
   KernelPrefixShapeTracker,
   ProviderTurnEventReducer,
   type ProviderTurnSnapshot,
+  recordKernelContextEpochDiagnostic,
   recordKernelPrefixShapeDiagnostic,
 } from '../kernel'
 import type { ToolExecutionPolicyRegistry } from '../tools'
@@ -49,6 +52,7 @@ import {
 import {
   type ConsumeAssistantStreamArgs,
   type InterruptedStreamPartial,
+  isReasoningOnlyEmptyResponseError,
   StreamConsumer,
   type StreamConsumerEvents,
   type StreamConsumerToolExecutor,
@@ -58,6 +62,7 @@ import { mergeSessionPromptCacheProviderOptions } from './model-request-options'
 
 const PromptCacheMinStableSystemChars = 2000
 const MaxStreamContinuationRecoveryAttempts = 1
+const MaxReasoningOnlyVisibleAnswerRecoveryAttempts = 2
 
 interface SystemPromptDelivery {
   system?: string
@@ -167,6 +172,8 @@ export interface ExecuteStreamTurnArgs<
   abortSignal: AbortSignal
   /** 当前轮次。 */
   turn: number
+  contextEpochScope?: LooseOptional<string>
+  contextEpochGuard?: LooseOptional<KernelContextEpochGuardLike>
   onProviderTurnSnapshot?: LooseOptional<(snapshot: ProviderTurnSnapshot) => void>
 }
 
@@ -213,6 +220,7 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
     let didLogTurnEnd = false
     let providerTurnReducer: LooseOptional<ProviderTurnEventReducer> = null
     let streamContinuationRecoveries = 0
+    let reasoningOnlyVisibleAnswerRecoveries = 0
     this.log.info('model stream turn start', {
       turn: args.turn,
       model: args.model,
@@ -317,6 +325,7 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
                 providerMessages: compiledRequest.messages,
               })
               providerTurnReducer = this.createProviderTurnReducer(args)
+              providerTurnReducer.apply({ type: 'turn-started' })
               const prefixShapeRecord = this.prefixShapeTracker.record({
                 sessionId: args.toolContext.sessionId,
                 phase: 'stream',
@@ -326,33 +335,60 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
                   availableToolNames: providerAvailableToolNames,
                   toolSchemaChars,
                   toolSchemaHashes,
+                  historyRewriteFingerprint: compiledRequest.historyRewriteFingerprint,
                 }),
               })
               recordKernelPrefixShapeDiagnostic(providerTurnReducer, prefixShapeRecord)
+              const contextEpoch = buildKernelContextEpoch({
+                sessionId: args.toolContext.sessionId?.trim() || 'unknown-session',
+                scope: args.contextEpochScope,
+                phase: 'stream',
+                turn: args.turn,
+                model: args.model,
+                messageCount: compiledRequest.messages.length,
+                availableToolNames: providerAvailableToolNames,
+                requestFingerprint: compiledRequest.requestFingerprint,
+                contextUsage: {
+                  estimatedTokens: compiledRequest.estimate.estimatedTokens,
+                  tokenPercent: compiledRequest.estimate.tokenPercent,
+                  usableContextWindow: compiledRequest.estimate.usableContextWindow,
+                },
+              })
+              const contextEpochClaim = args.contextEpochGuard?.claim(contextEpoch)
+              recordKernelContextEpochDiagnostic(providerTurnReducer, contextEpoch, {
+                claim: contextEpochClaim,
+                current: contextEpochClaim ? true : undefined,
+              })
+              if (contextEpochClaim) args.contextEpochGuard?.assertCurrent(contextEpochClaim)
               args.executor.configureProviderTurnReducer?.(
                 providerTurnReducer,
                 args.onProviderTurnSnapshot
               )
-              const stream = this.modelRequestService.openAgentStreamTurn<ToolSet>({
-                model: args.provider(args.model, args.modelRequestOptions),
-                system: compiledRequest.system,
-                messages: compiledRequest.messages,
-                tools: aiTools,
-                toolChoice: args.toolChoice,
-                providerOptions: mergeSessionPromptCacheProviderOptions(
-                  args.modelRequestOptions,
-                  args.toolContext.sessionId
-                ) as ModelRequestStreamTextInput<ToolSet>['providerOptions'],
-                abortSignal: args.abortSignal,
-                maxRetries: AiSdkMaxRetries,
-                includeRawChunks: true,
-                onError: ({ error }) => {
-                  const appError = AppError.from(error)
-                  this.log.warn('streamText error event', {
-                    code: appError.code,
-                  })
-                },
-              })
+              const stream = this.modelRequestService.openAgentStreamTurn<ToolSet>(
+                applyModelRequestPolicy(
+                  {
+                    model: args.provider(args.model, args.modelRequestOptions),
+                    system: compiledRequest.system,
+                    messages: compiledRequest.messages,
+                    tools: aiTools,
+                    toolChoice: args.toolChoice,
+                    providerOptions: mergeSessionPromptCacheProviderOptions(
+                      args.modelRequestOptions,
+                      args.toolContext.sessionId
+                    ) as ModelRequestStreamTextInput<ToolSet>['providerOptions'],
+                    abortSignal: args.abortSignal,
+                    maxRetries: AiSdkMaxRetries,
+                    includeRawChunks: true,
+                    onError: ({ error }) => {
+                      const appError = AppError.from(error)
+                      this.log.warn('streamText error event', {
+                        code: appError.code,
+                      })
+                    },
+                  },
+                  args.modelRequestOptions
+                )
+              )
 
               // TODO[主链路-42]: fullStream 消费阶段会把文本增量发给 UI，并在遇到 tool-call 时立即 enqueue 工具执行。
               return this.consumeAssistantStream(stream.fullStream, turnState, {
@@ -362,20 +398,8 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
                   usableContextWindow: compiledRequest.estimate.usableContextWindow,
                 },
                 requestFingerprint: compiledRequest.requestFingerprint,
-                contextEpoch: buildKernelContextEpoch({
-                  sessionId: args.toolContext.sessionId?.trim() || 'unknown-session',
-                  phase: 'stream',
-                  turn: args.turn,
-                  model: args.model,
-                  messageCount: compiledRequest.messages.length,
-                  availableToolNames: providerAvailableToolNames,
-                  requestFingerprint: compiledRequest.requestFingerprint,
-                  contextUsage: {
-                    estimatedTokens: compiledRequest.estimate.estimatedTokens,
-                    tokenPercent: compiledRequest.estimate.tokenPercent,
-                    usableContextWindow: compiledRequest.estimate.usableContextWindow,
-                  },
-                }),
+                contextEpochClaim,
+                contextEpochGuard: args.contextEpochGuard,
                 providerTurnReducer,
                 onInterruptedPartial: (partial) => {
                   interrupted.partial = partial
@@ -402,6 +426,42 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
           )
           break
         } catch (error) {
+          const appError = AppError.from(error)
+          if (
+            this.shouldRecoverReasoningOnlyEmptyResponse(
+              error,
+              args,
+              reasoningOnlyVisibleAnswerRecoveries
+            )
+          ) {
+            reasoningOnlyVisibleAnswerRecoveries += 1
+            this.emitProviderTurnSnapshot(args, providerTurnReducer, { requirePendingTools: true })
+            providerTurnReducer = null
+            args.history.push(
+              createInternalFollowUpMessage(
+                this.buildReasoningOnlyVisibleAnswerRecoveryPrompt()
+              )
+            )
+            args.events.emitRuntime(
+              ChatRuntimeEvents.retryingTurn(
+                args.turn,
+                reasoningOnlyVisibleAnswerRecoveries,
+                MaxReasoningOnlyVisibleAnswerRecoveryAttempts,
+                appError.message
+              )
+            )
+            this.log.warn(
+              'model stream returned reasoning-only output, requesting visible answer',
+              {
+                turn: args.turn,
+                model: args.model,
+                recoveryAttempt: reasoningOnlyVisibleAnswerRecoveries,
+                code: appError.code,
+              }
+            )
+            continue
+          }
+
           const interruptedPartial = interrupted.partial
           if (
             !this.shouldRecoverInterruptedStream(
@@ -421,7 +481,6 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
             args.history,
             interruptedPartial
           )
-          const appError = AppError.from(error)
           args.events.emitRuntime(
             ChatRuntimeEvents.retryingTurn(
               args.turn,
@@ -511,6 +570,26 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
     turnState.hasToolUse = false
     turnState.accumulatedText = ''
     turnState.hasVisibleOutput = false
+  }
+
+  private shouldRecoverReasoningOnlyEmptyResponse(
+    error: unknown,
+    args: ExecuteStreamTurnArgs<TToolContext>,
+    recoveryAttempts: number
+  ): boolean {
+    if (args.abortSignal.aborted) return false
+    if (recoveryAttempts >= MaxReasoningOnlyVisibleAnswerRecoveryAttempts) return false
+
+    return isReasoningOnlyEmptyResponseError(error, 'stream')
+  }
+
+  private buildReasoningOnlyVisibleAnswerRecoveryPrompt(): string {
+    return [
+      'The previous assistant response was reasoning-only and did not include any visible answer for the user.',
+      'Continue now with a visible answer in normal assistant text.',
+      'Do not return reasoning-only output again.',
+      'If a tool is still needed, emit a fresh complete tool call with full valid arguments; otherwise answer directly.',
+    ].join('\n')
   }
 
   private shouldRecoverInterruptedStream(
@@ -607,7 +686,11 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
     options: { requirePendingTools?: boolean } = {}
   ): void {
     if (!reducer || !args.onProviderTurnSnapshot) return
-    if (options.requirePendingTools && reducer.pendingToolCallIds().isEmpty) return
+    if (
+      options.requirePendingTools &&
+      reducer.pendingToolCallIds().isEmpty &&
+      !reducer.hasDiagnostics()
+    ) return
 
     try {
       const completion = completeProviderTurnSnapshot(reducer, { interruptPendingTools: true })

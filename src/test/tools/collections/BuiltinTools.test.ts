@@ -106,6 +106,96 @@ function assertNoStaleToolBatchImplementationText(value: unknown): void {
   assert.doesNotMatch(stringifyToolResult(value), staleToolBatchImplementationText)
 }
 
+function createGoalToolTestContext() {
+  const artifacts: any[] = []
+  const activeContext = {
+    listActiveContextArtifacts: async ({ status }: { status?: string } = {}) =>
+      artifacts.filter((artifact) => status === 'all' || artifact.status === (status ?? 'active')),
+    upsertActiveContextArtifact: async (input: any) => {
+      const now = Date.now()
+      const artifact = {
+        id: input.id ?? 'active-goal',
+        kind: input.kind,
+        scope: input.scope ?? 'session',
+        status: input.status ?? 'active',
+        sessionId: 'session-goal',
+        title: input.title,
+        content: input.content,
+        metadata: input.metadata ?? {},
+        createdAt: now,
+        updatedAt: now,
+      }
+      const existingIndex = artifacts.findIndex((entry) => entry.id === artifact.id)
+      if (existingIndex >= 0) artifacts[existingIndex] = artifact
+      else artifacts.push(artifact)
+      return artifact
+    },
+  }
+  const ctx = {
+    activeContext,
+    abortSignal: new AbortController().signal,
+    runtimeEvidence: {
+      list: () => [],
+      record: () => undefined,
+    },
+  } as any
+
+  return { artifacts, ctx }
+}
+
+function createPlanToolTestContext() {
+  const artifacts: any[] = []
+  let currentPlan: any[] = []
+  const activeContext = {
+    upsertActiveContextArtifact: async (input: any) => {
+      const now = Date.now()
+      const artifact = {
+        id: input.id ?? 'active-plan',
+        kind: input.kind,
+        scope: input.scope ?? 'session',
+        status: input.status ?? 'active',
+        sessionId: 'session-plan',
+        workspaceRoot: input.workspaceRoot,
+        title: input.title,
+        content: input.content,
+        metadata: input.metadata ?? {},
+        createdAt: now,
+        updatedAt: now,
+      }
+      const existingIndex = artifacts.findIndex((entry) => entry.id === artifact.id)
+      if (existingIndex >= 0) artifacts[existingIndex] = artifact
+      else artifacts.push(artifact)
+      return artifact
+    },
+  }
+  const execution = {
+    executionId: 'exec-plan',
+    getCurrentPlan: () => currentPlan.map((step) => ({ ...step })),
+    updateCurrentPlan: (input: any) => {
+      currentPlan = input.plan.map((step: any, index: number) => ({
+        id: step.id ?? `step-${index + 1}`,
+        title: step.step,
+        objective: step.objective,
+        status: step.status,
+      }))
+      return execution.getCurrentPlan()
+    },
+  }
+  const ctx = {
+    activeContext,
+    abortSignal: new AbortController().signal,
+    execution,
+    hasWorkspaceRoot: () => true,
+    system: {
+      getOverview: () => ({
+        activeWorkspaceRoot: '/repo',
+      }),
+    },
+  } as any
+
+  return { artifacts, ctx, execution }
+}
+
 test('tool surface switching is no longer exposed as a standalone builtin control tool', () => {
   assert.equal(Object.hasOwn(builtinTools, 'switch_tool_surface_profile'), false)
   assert.equal(Object.hasOwn(builtinTools, 'switch_run_profile'), true)
@@ -122,6 +212,319 @@ test('update_plan is available only when plan prompt feature is enabled', () => 
 
   assert.equal(builtinTools.update_plan.isAvailable?.(createContext([])), false)
   assert.equal(builtinTools.update_plan.isAvailable?.(createContext(['plan'])), true)
+})
+
+test('update_plan complete_step advances the visible execution plan', async () => {
+  const { artifacts, ctx, execution } = createPlanToolTestContext()
+
+  await builtinTools.update_plan.execute(
+    {
+      plan: [
+        { id: 'inspect', step: '核对当前实现', status: 'in_progress' },
+        { id: 'verify', step: '跑回归验证', status: 'pending' },
+      ],
+    },
+    ctx
+  )
+
+  const result = await builtinTools.update_plan.execute(
+    {
+      complete_step: 'inspect',
+      evidence: [{ kind: 'manual', summary: '已核对当前实现路径' }],
+    },
+    ctx
+  )
+
+  assert.equal(execution.getCurrentPlan()[0]?.status, 'completed')
+  assert.equal(execution.getCurrentPlan()[1]?.status, 'in_progress')
+  assert.equal((result as any).completedStep?.id, 'inspect')
+  assert.equal((result as any).promotedStep?.id, 'verify')
+  assert.equal((result as any).hostEvidenceStatus, 'not-verifiable')
+  assert.match(artifacts[0]?.content ?? '', /completed.*核对当前实现/s)
+})
+
+test('update_plan complete_step requires evidence before advancing a step', async () => {
+  const { ctx, execution } = createPlanToolTestContext()
+
+  await builtinTools.update_plan.execute(
+    {
+      plan: [
+        { id: 'inspect', step: '核对当前实现', status: 'in_progress' },
+        { id: 'verify', step: '跑回归验证', status: 'pending' },
+      ],
+    },
+    ctx
+  )
+
+  await assert.rejects(
+    () =>
+      builtinTools.update_plan.execute(
+        {
+          complete_step: 'inspect',
+        },
+        ctx
+      ),
+    /evidence/i
+  )
+  assert.equal(execution.getCurrentPlan()[0]?.status, 'in_progress')
+})
+
+test('update_plan complete_step verifies claimed host evidence from runtime evidence', async () => {
+  const { ctx, execution } = createPlanToolTestContext()
+  const runtimeEvidence = [
+    {
+      id: 'tool-1:command-output:0',
+      toolCallId: 'tool-1',
+      toolName: 'bash',
+      kind: 'command-output',
+      importance: 'high',
+      lifecycle: 'active',
+      createdAt: Date.now(),
+      summary: 'cd /repo && bun test src/test/tools/collections/BuiltinTools.test.ts -> completed',
+      excerpt: '125 pass',
+      freshness: 'fresh',
+      metadata: { status: 'completed', exitCode: 0 },
+    },
+  ]
+  ctx.runtimeEvidence = {
+    list: () => runtimeEvidence,
+    record: () => undefined,
+  }
+
+  await builtinTools.update_plan.execute(
+    {
+      plan: [
+        { id: 'verify', step: '跑计划验证', status: 'in_progress' },
+      ],
+    },
+    ctx
+  )
+
+  const result = await builtinTools.update_plan.execute(
+    {
+      complete_step: 'verify',
+      evidence: [
+        {
+          kind: 'verification',
+          summary: '计划验证通过',
+          command: 'bun test src/test/tools/collections/BuiltinTools.test.ts',
+        },
+      ],
+    },
+    ctx
+  )
+
+  assert.equal(execution.getCurrentPlan()[0]?.status, 'completed')
+  assert.equal((result as any).hostEvidenceStatus, 'verified')
+  assert.equal((result as any).hostVerifiedEvidenceCount, 1)
+  assert.equal(
+    builtinTools.update_plan.schema.safeParse({
+      complete_step: 'verify',
+      evidence: [{ kind: 'verification', summary: 'missing command' }],
+    }).success,
+    false
+  )
+
+  await builtinTools.update_plan.execute(
+    {
+      plan: [
+        { id: 'missing', step: '跑缺失验证', status: 'in_progress' },
+      ],
+    },
+    ctx
+  )
+
+  await assert.rejects(
+    () =>
+      builtinTools.update_plan.execute(
+        {
+          complete_step: 'missing',
+          evidence: [
+            {
+              kind: 'verification',
+              summary: '缺失验证通过',
+              command: 'bun test src/test/missing.test.ts',
+            },
+          ],
+        },
+        ctx
+      ),
+    /not backed by host-observed evidence/i
+  )
+})
+
+test('update_plan complete_step verifies file evidence from runtime reads', async () => {
+  const { ctx, execution } = createPlanToolTestContext()
+  const runtimeEvidence = [
+    {
+      id: 'read-1:file-read:0',
+      toolCallId: 'read-1',
+      toolName: 'ws_read',
+      kind: 'file-read',
+      importance: 'pinned',
+      lifecycle: 'pinned',
+      createdAt: Date.now(),
+      summary: 'Fresh read src/main/tools/collections/builtin/Plans.tool.ts @ rev-1',
+      path: 'src/main/tools/collections/builtin/Plans.tool.ts',
+      freshness: 'fresh',
+      score: 0.98,
+    },
+  ]
+  ctx.runtimeEvidence = {
+    list: () => runtimeEvidence,
+    record: () => undefined,
+  }
+
+  await builtinTools.update_plan.execute(
+    {
+      plan: [
+        { id: 'inspect', step: '审查 plan 工具实现', status: 'in_progress' },
+      ],
+    },
+    ctx
+  )
+
+  const result = await builtinTools.update_plan.execute(
+    {
+      complete_step: 'inspect',
+      evidence: [
+        {
+          kind: 'files',
+          summary: '已读取并审查 plan 工具实现',
+          paths: ['src/main/tools/collections/builtin/Plans.tool.ts'],
+        },
+      ],
+    },
+    ctx
+  )
+
+  assert.equal(execution.getCurrentPlan()[0]?.status, 'completed')
+  assert.equal((result as any).hostEvidenceStatus, 'verified')
+  assert.equal((result as any).hostVerifiedEvidenceCount, 1)
+  assert.equal((result as any).hostEvidence[0]?.kind, 'file-read')
+})
+
+test('update_plan complete_step reports failed command evidence distinctly', async () => {
+  const { ctx, execution } = createPlanToolTestContext()
+  ctx.runtimeEvidence = {
+    list: () => [
+      {
+        id: 'failed-verify:command-output:0',
+        toolCallId: 'failed-verify',
+        toolName: 'bash',
+        kind: 'command-output',
+        importance: 'pinned',
+        lifecycle: 'pinned',
+        createdAt: Date.now(),
+        summary: 'bun test src/test/tools/collections/BuiltinTools.test.ts -> failed',
+        excerpt: '1 fail',
+        freshness: 'fresh',
+        metadata: { status: 'failed', exitCode: 1 },
+      },
+    ],
+    record: () => undefined,
+  }
+
+  await builtinTools.update_plan.execute(
+    {
+      plan: [{ id: 'verify', step: '跑失败验证', status: 'in_progress' }],
+    },
+    ctx
+  )
+
+  await assert.rejects(
+    () =>
+      builtinTools.update_plan.execute(
+        {
+          complete_step: 'verify',
+          evidence: [
+            {
+              kind: 'verification',
+              summary: '失败验证不应通过',
+              command: 'bun test src/test/tools/collections/BuiltinTools.test.ts',
+            },
+          ],
+        },
+        ctx
+      ),
+    /observed but did not pass/i
+  )
+  assert.equal(execution.getCurrentPlan()[0]?.status, 'in_progress')
+})
+
+test('update_plan complete_step accepts command evidence with inserted shell options', async () => {
+  const { ctx, execution } = createPlanToolTestContext()
+  ctx.runtimeEvidence = {
+    list: () => [
+      {
+        id: 'verify-with-shell-option:command-output:0',
+        toolCallId: 'verify-with-shell-option',
+        toolName: 'bash',
+        kind: 'command-output',
+        importance: 'pinned',
+        lifecycle: 'pinned',
+        createdAt: Date.now(),
+        summary: 'rm -v scripts/test_lines.txt && ls -la scripts/test_lines.txt 2>&1 || true',
+        excerpt: 'scripts/test_lines.txt',
+        freshness: 'fresh',
+        metadata: { status: 'exit 0', exitCode: 0 },
+      },
+    ],
+    record: () => undefined,
+  }
+
+  await builtinTools.update_plan.execute(
+    {
+      plan: [{ id: 'verify', step: '验证 shell option 漂移', status: 'in_progress' }],
+    },
+    ctx
+  )
+
+  const result = await builtinTools.update_plan.execute(
+    {
+      complete_step: 'verify',
+      evidence: [
+        {
+          kind: 'command',
+          summary: 'ls 验证命令已运行',
+          command: 'ls scripts/test_lines.txt 2>&1',
+        },
+      ],
+    },
+    ctx
+  )
+
+  assert.equal(execution.getCurrentPlan()[0]?.status, 'completed')
+  assert.equal((result as any).hostEvidenceStatus, 'verified')
+})
+
+test('update_plan full plan cannot newly complete a step without complete_step', async () => {
+  const { ctx, execution } = createPlanToolTestContext()
+
+  await builtinTools.update_plan.execute(
+    {
+      plan: [
+        { id: 'edit', step: '修改内核代码', status: 'in_progress' },
+        { id: 'verify', step: '跑回归验证', status: 'pending' },
+      ],
+    },
+    ctx
+  )
+
+  await assert.rejects(
+    () =>
+      builtinTools.update_plan.execute(
+        {
+          plan: [
+            { id: 'edit', step: '修改内核代码', status: 'completed' },
+            { id: 'verify', step: '跑回归验证', status: 'in_progress' },
+          ],
+        },
+        ctx
+      ),
+    /complete_step/i
+  )
+  assert.equal(execution.getCurrentPlan()[0]?.status, 'in_progress')
 })
 
 test('dispatch_agent is available when the runtime can dispatch sub-agents', async () => {
@@ -606,6 +1009,62 @@ test('update_goal complete_step verifies claimed host evidence from runtime evid
   )
 })
 
+test('update_goal full steps cannot newly complete a goal step without complete_step', async () => {
+  const { artifacts, ctx } = createGoalToolTestContext()
+
+  await builtinTools.create_goal.execute(
+    {
+      objective: '补齐 step sign-off gate',
+      steps: [
+        { id: 'edit', step: '修改目标代码', status: 'in_progress' },
+        { id: 'verify', step: '跑目标验证', status: 'pending' },
+      ],
+    },
+    ctx
+  )
+
+  await assert.rejects(
+    () =>
+      builtinTools.update_goal.execute(
+        {
+          steps: [
+            { id: 'edit', step: '修改目标代码', status: 'completed' },
+            { id: 'verify', step: '跑目标验证', status: 'in_progress' },
+          ],
+        },
+        ctx
+      ),
+    /complete_step/i
+  )
+  assert.equal(artifacts[0]?.metadata?.steps[0]?.status, 'in_progress')
+})
+
+test('update_goal complete_step rejects failed or skipped goal steps', async () => {
+  const { artifacts, ctx } = createGoalToolTestContext()
+
+  await builtinTools.create_goal.execute(
+    {
+      objective: '拒绝无效 step sign-off',
+      steps: [
+        { id: 'failed-step', step: '处理失败步骤', status: 'failed' },
+        { id: 'skipped-step', step: '处理跳过步骤', status: 'skipped' },
+      ],
+    },
+    ctx
+  )
+
+  await assert.rejects(
+    () => builtinTools.update_goal.execute({ complete_step: 'failed-step' }, ctx),
+    /requires pending, in_progress, or completed/i
+  )
+  await assert.rejects(
+    () => builtinTools.update_goal.execute({ complete_step: 'skipped-step' }, ctx),
+    /requires pending, in_progress, or completed/i
+  )
+  assert.equal(artifacts[0]?.metadata?.steps[0]?.status, 'failed')
+  assert.equal(artifacts[0]?.metadata?.steps[1]?.status, 'skipped')
+})
+
 test('update_goal complete_step verifies diff evidence from session evidence ledger', async () => {
   const artifacts: any[] = []
   const activeContext = {
@@ -734,6 +1193,165 @@ test('update_goal complete_step verifies diff evidence from session evidence led
       ),
     /not backed by host-observed evidence/i
   )
+})
+
+test('update_goal complete_step verifies file evidence from session reads', async () => {
+  const artifacts: any[] = []
+  const activeContext = {
+    listActiveContextArtifacts: async ({ status }: { status?: string } = {}) =>
+      artifacts.filter((artifact) => status === 'all' || artifact.status === (status ?? 'active')),
+    upsertActiveContextArtifact: async (input: any) => {
+      const now = Date.now()
+      const artifact = {
+        id: input.id ?? 'active-goal',
+        kind: input.kind,
+        scope: input.scope ?? 'session',
+        status: input.status ?? 'active',
+        sessionId: 'session-goal',
+        title: input.title,
+        content: input.content,
+        metadata: input.metadata ?? {},
+        createdAt: now,
+        updatedAt: now,
+      }
+      const existingIndex = artifacts.findIndex((entry) => entry.id === artifact.id)
+      if (existingIndex >= 0) artifacts[existingIndex] = artifact
+      else artifacts.push(artifact)
+      return artifact
+    },
+  }
+  const now = Date.now()
+  const evidenceLedger = [
+    {
+      id: 'previous-turn:file-read:0',
+      toolCallId: 'previous-turn',
+      toolName: 'ws_read',
+      kind: 'file-read',
+      importance: 'pinned',
+      lifecycle: 'pinned',
+      createdAt: now - 1_000,
+      summary: 'Fresh read src/main/tools/collections/builtin/Goals.ts @ rev-1',
+      path: 'src/main/tools/collections/builtin/Goals.ts',
+      freshness: 'fresh',
+      score: 0.98,
+    },
+    {
+      id: 'stale-turn:file-read:0',
+      toolCallId: 'stale-turn',
+      toolName: 'ws_read',
+      kind: 'file-read',
+      importance: 'pinned',
+      lifecycle: 'reread-required',
+      createdAt: now - 2_000,
+      summary: 'Reread required src/main/tools/collections/builtin/OldGoal.ts',
+      path: 'src/main/tools/collections/builtin/OldGoal.ts',
+      freshness: 'stale',
+      score: 0.72,
+    },
+  ]
+  const ctx = {
+    activeContext,
+    abortSignal: new AbortController().signal,
+    evidenceLedger,
+    runtimeEvidence: {
+      list: () => [],
+      record: () => undefined,
+    },
+  } as any
+
+  await builtinTools.create_goal.execute(
+    {
+      objective: '跨轮次 file evidence sign-off',
+      steps: [{ id: 'inspect', step: '审查 Goals.ts', status: 'in_progress' }],
+    },
+    ctx
+  )
+
+  const result = await builtinTools.update_goal.execute(
+    {
+      complete_step: 'inspect',
+      evidence: [
+        {
+          kind: 'files',
+          summary: '已读取 Goals.ts 并确认目标证据逻辑',
+          paths: ['src/main/tools/collections/builtin/Goals.ts'],
+        },
+      ],
+    },
+    ctx
+  )
+
+  assert.equal((result as any).completedStep?.id, 'inspect')
+  assert.equal((result as any).hostEvidenceStatus, 'verified')
+  assert.equal((result as any).hostEvidence[0]?.id, 'previous-turn:file-read:0')
+
+  artifacts[0].metadata.steps = [{ id: 'stale', step: '拒绝过期读取证据', status: 'in_progress' }]
+  await assert.rejects(
+    () =>
+      builtinTools.update_goal.execute(
+        {
+          complete_step: 'stale',
+          evidence: [
+            {
+              kind: 'files',
+              summary: '过期读取证据不应通过',
+              paths: ['src/main/tools/collections/builtin/OldGoal.ts'],
+            },
+          ],
+        },
+        ctx
+      ),
+    /not backed by host-observed evidence/i
+  )
+})
+
+test('update_goal complete_step reports failed command evidence distinctly', async () => {
+  const { artifacts, ctx } = createGoalToolTestContext()
+  ctx.runtimeEvidence = {
+    list: () => [
+      {
+        id: 'goal-failed-verify:command-output:0',
+        toolCallId: 'goal-failed-verify',
+        toolName: 'bash',
+        kind: 'command-output',
+        importance: 'pinned',
+        lifecycle: 'pinned',
+        createdAt: Date.now(),
+        summary: 'bun test src/test/main/agent/ToolExecutor.test.ts -> failed',
+        excerpt: 'expected true but got false',
+        freshness: 'fresh',
+        metadata: { status: 'failed', exitCode: 1 },
+      },
+    ],
+    record: () => undefined,
+  }
+
+  await builtinTools.create_goal.execute(
+    {
+      objective: '区分失败验证证据',
+      steps: [{ id: 'verify', step: '跑失败目标验证', status: 'in_progress' }],
+    },
+    ctx
+  )
+
+  await assert.rejects(
+    () =>
+      builtinTools.update_goal.execute(
+        {
+          complete_step: 'verify',
+          evidence: [
+            {
+              kind: 'verification',
+              summary: '失败目标验证不应通过',
+              command: 'bun test src/test/main/agent/ToolExecutor.test.ts',
+            },
+          ],
+        },
+        ctx
+      ),
+    /observed but did not pass/i
+  )
+  assert.equal(artifacts[0]?.metadata?.steps[0]?.status, 'in_progress')
 })
 
 test('update_goal complete_step requires verification evidence after claimed diff evidence', async () => {
@@ -4173,6 +4791,66 @@ test('tool_read returns authoritative inputSchema for reflect-eligible tools', a
   assert.equal(result.pages[0]?.reflectEligible, true)
   assert.equal(result.pages[0]?.inputSchema?.type, 'object')
   assert.equal(result.pages[0]?.schemaPreview?.hasAuthoritativeSchema, true)
+})
+
+test('tool_read returns role skill pages without adding a resident skill tool', async () => {
+  const result = (await builtinTools.tool_read.execute(
+    { ids: ['skill:project:coding-style'], detail: 'full' },
+    {
+      codingSession: {
+        getEnabledPromptFeatures: () => [],
+        getEnabledToolCategories: () => ['general'],
+        getBudgetOverrideToolNames: () => [],
+        enableToolNames: () => [],
+        hasToolCategoryAccess: (category: ToolCategoryId) => category === 'general',
+        ...stubCodingReminderSessionApis,
+      },
+      getCurrentVisibleToolNames: () => ['tool_map', 'tool_read'],
+      listToolCategories: () => [],
+      skills: {
+        listRoleSkills: () => [
+          {
+            id: 'project:coding-style',
+            label: 'Coding style',
+            sourceKind: 'project',
+            sourceId: 'project-skills',
+            roleIds: ['coder'],
+            priority: 40,
+          },
+        ],
+        readRoleSkill: (skillId: string) =>
+          skillId === 'project:coding-style'
+            ? {
+                descriptor: {
+                  id: 'project:coding-style',
+                  label: 'Coding style',
+                  sourceKind: 'project',
+                  sourceId: 'project-skills',
+                  roleIds: ['coder'],
+                  priority: 40,
+                },
+                markdown: '# Coding style\n\nUse focused tests.',
+              }
+            : null,
+      },
+    } as any
+  )) as {
+    pages: Array<{
+      id: string
+      kind: string
+      name: string
+      markdown?: string
+      fullDetails?: { readGuidance: string[] }
+    }>
+    missingIds: string[]
+  }
+
+  assert.equal(result.missingIds.length, 0)
+  assert.equal(result.pages[0]?.id, 'skill:project:coding-style')
+  assert.equal(result.pages[0]?.kind, 'skill')
+  assert.equal(result.pages[0]?.name, 'project:coding-style')
+  assert.match(result.pages[0]?.markdown ?? '', /focused tests/)
+  assert.ok(result.pages[0]?.fullDetails?.readGuidance.some((line) => /按需读取/.test(line)))
 })
 
 test('workspace inspect tool descriptions match desktop schemas', () => {

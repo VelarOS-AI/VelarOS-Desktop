@@ -32,8 +32,21 @@ interface StreamDiagnostics {
   totalTokens: Nullable<number>
   reasoningTokens: Nullable<number>
   cachedInputTokens: Nullable<number>
+  cacheReadInputTokens?: LooseOptional<number>
+  cacheWriteInputTokens?: LooseOptional<number>
   costUsd: Nullable<number>
   rawSamples: StreamRawChunkDiagnostic[]
+}
+
+interface StreamFinishReasonDiagnostic {
+  code: 'provider-finish-reason'
+  message: string
+  details: {
+    finishReason: string
+    normalizedFinishReason: string
+    finishReasons: string[]
+    rawFinishReasons: string[]
+  }
 }
 
 type StreamDiagnosticsSummary = Omit<StreamDiagnostics, 'rawSamples'> & {
@@ -44,5 +57,6 @@ type StreamDiagnosticsSummary = Omit<StreamDiagnostics, 'rawSamples'> & {
 export type {
   StreamDiagnostics,
   StreamDiagnosticsSummary,
+  StreamFinishReasonDiagnostic,
   StreamRawChunkDiagnostic,
 }

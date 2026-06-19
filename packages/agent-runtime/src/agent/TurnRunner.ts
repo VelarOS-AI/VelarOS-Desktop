@@ -1,7 +1,10 @@
 import type { ModelMessage, TextStreamPart, ToolSet } from 'ai'
 
 import { ResidentControlToolNames } from '@velaros/core/constants/residentTools'
+import { isSubAgentBlockedToolName } from '@velaros/core/constants/subAgent'
 import { type AppError } from '@velaros/core/error'
+
+import { KernelContextEpochGuard } from '../kernel'
 
 import { sanitizeHistoryForProvider } from './history'
 import {
@@ -54,6 +57,7 @@ class TurnRunner<TToolContext extends TurnRunnerToolContext = TurnRunnerToolCont
   private readonly queryTurnHelper: QueryTurn<TToolContext>
   /** 流式 stream turn helper。 */
   private readonly streamTurnHelper: StreamTurn<TToolContext>
+  private readonly contextEpochGuard = new KernelContextEpochGuard()
 
   constructor(private readonly toolRegistry: TurnRunnerToolRegistry<TToolContext>) {
     this.queryTurnHelper = new QueryTurn(toolRegistry, this.turnHistoryHelper)
@@ -69,7 +73,10 @@ class TurnRunner<TToolContext extends TurnRunnerToolContext = TurnRunnerToolCont
     args: ExecuteStreamTurnArgs<TToolContext>
   ): Promise<StreamTurnResult> {
     // TODO[主链路-38]: turn 门面把“一轮流式模型调用”交给 StreamTurn，后者负责统一请求层调用和 assistant/tool 历史拼接。
-    return this.streamTurnHelper.executeStreamTurn(args)
+    return this.streamTurnHelper.executeStreamTurn({
+      ...args,
+      contextEpochGuard: args.contextEpochGuard ?? this.contextEpochGuard,
+    })
   }
 
   /** 等待工具执行完成，并把结果追加到 history。 */
@@ -85,19 +92,21 @@ class TurnRunner<TToolContext extends TurnRunnerToolContext = TurnRunnerToolCont
   public async executeQueryTurn(
     args: ExecuteQueryTurnArgs<TToolContext>
   ): Promise<QueryTurnResult> {
-    return this.queryTurnHelper.executeQueryTurn(args)
+    return this.queryTurnHelper.executeQueryTurn({
+      ...args,
+      contextEpochGuard: args.contextEpochGuard ?? this.contextEpochGuard,
+    })
   }
 
   /**
    * 子 Agent 默认可用全部工具；调用方可传入列表进一步收窄。
-   * 过滤掉 role: 'control' 类工具（如 dispatch_agent）——这类工具是主 Agent 的编排能力，
-   * 子 Agent 不应再派发/控制下游，避免递归与越权。dispatch_agent 仍按名兜底排除，
-   * 兼顾未声明 role 的历史注册形态。
+   * 过滤掉父级编排/用户交互/运行态变更类工具。子 Agent 可保留 ToolOS 内核和只读自救入口，
+   * 但不能修改父级 goal/plan、扩展工作区根、发起用户动作卡或切换父级运行档位。
    */
   public getAllowedSubAgentTools(tools?: string[]): string[] {
     const allowed = tools ? [...tools] : [...this.toolRegistry.names]
     return allowed.filter((toolName) => {
-      if (toolName === 'dispatch_agent') return false
+      if (isSubAgentBlockedToolName(toolName)) return false
       const role = this.toolRegistry.getDescriptor(toolName)?.role
       return role !== 'control' || ResidentControlToolNameSet.has(toolName)
     })

@@ -4,13 +4,25 @@ import { logRuntime } from '@velaros/core/logger'
 
 const log = logRuntime.tag('AgentHistoryMessages')
 
+export interface HistoryToolCallReference {
+  toolCallId: string
+  toolName: string
+}
+
 class HistoryMessages {
-  public extractAssistantToolCallIds(message: ModelMessage): string[] {
+  public extractAssistantToolCalls(message: ModelMessage): HistoryToolCallReference[] {
     if (message.role !== 'assistant' || !isArray(message.content)) return []
 
     return message.content
       .filter((part): part is ToolCallPart => this.isToolCallPart(part))
-      .map((part) => part.toolCallId)
+      .map((part) => ({
+        toolCallId: part.toolCallId,
+        toolName: part.toolName,
+      }))
+  }
+
+  public extractAssistantToolCallIds(message: ModelMessage): string[] {
+    return this.extractAssistantToolCalls(message).map((part) => part.toolCallId)
   }
 
   public extractToolResultIds(message: ModelMessage): string[] {

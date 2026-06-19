@@ -39,6 +39,7 @@ export {
   ModelRequestService,
   type ModelRequestServiceOptions,
 } from './ModelRequestService'
+export { applyModelRequestPolicy } from './ModelRequestPolicy'
 export type {
   ModelRequestEndpoint,
   ModelRequestGenerateText,

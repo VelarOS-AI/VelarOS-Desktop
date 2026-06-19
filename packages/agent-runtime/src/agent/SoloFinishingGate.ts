@@ -47,22 +47,40 @@ interface RunSoloFinishingGateInput<
   goalMode?: boolean
   inspectGoalState?: () => Promise<SoloGoalFinishingState>
   recordGoalCompletionAttempt?: (state: SoloGoalFinishingState) => Promise<void>
+  finishingGateBlockTracker?: SoloFinishingGateBlockTracker
   log: Pick<ScopedLog, 'debug' | 'info' | 'warn'>
+}
+
+type SoloFinishingGateContinueReason =
+  | 'finishing-reminder'
+  | 'verification-followup'
+  | 'final-readiness'
+  | 'user-guidance'
+  | 'execution-plan-required'
+  | 'goal-status-required'
+
+type SoloFinishingGateRepeatableReason = Extract<
+  SoloFinishingGateContinueReason,
+  'verification-followup' | 'final-readiness' | 'execution-plan-required' | 'goal-status-required'
+>
+
+interface SoloFinishingGateBlockTracker {
+  reason: Nullable<SoloFinishingGateRepeatableReason>
+  count: number
 }
 
 type SoloFinishingGateResult =
   | {
       status: 'continue'
-      reason:
-        | 'finishing-reminder'
-        | 'verification-followup'
-        | 'final-readiness'
-        | 'user-guidance'
-        | 'execution-plan-required'
-        | 'goal-status-required'
+      reason: SoloFinishingGateContinueReason
     }
   | { status: 'aborted' }
   | { status: 'completed' }
+  | {
+      status: 'error'
+      reason: 'repeated-finishing-gate'
+      blockedReason: SoloFinishingGateRepeatableReason
+    }
 
 type SoloGoalFinishingStatus = 'missing' | 'active' | 'complete' | 'blocked'
 
@@ -79,8 +97,66 @@ interface SoloExecutionPlanFinishingState {
   unresolved: Array<Pick<ExecutionTaskPlanStep, 'id' | 'title' | 'status'>>
 }
 
+const RepeatedFinishingGateBlockLimit = 3
+
 function isExecutionPlanStepResolved(step: Pick<ExecutionTaskPlanStep, 'status'>): boolean {
   return step.status === 'completed' || step.status === 'skipped'
+}
+
+function createSoloFinishingGateBlockTracker(): SoloFinishingGateBlockTracker {
+  return {
+    reason: null,
+    count: 0,
+  }
+}
+
+function resetSoloFinishingGateBlockTracker(tracker: SoloFinishingGateBlockTracker): void {
+  tracker.reason = null
+  tracker.count = 0
+}
+
+function isRepeatableFinishingGateReason(
+  reason: SoloFinishingGateContinueReason
+): reason is SoloFinishingGateRepeatableReason {
+  return (
+    reason === 'verification-followup' ||
+    reason === 'final-readiness' ||
+    reason === 'execution-plan-required' ||
+    reason === 'goal-status-required'
+  )
+}
+
+function resolveBlockedFinishingGateResult(
+  input: Pick<RunSoloFinishingGateInput<unknown>, 'finishingGateBlockTracker' | 'log' | 'turn'>,
+  reason: SoloFinishingGateContinueReason
+): SoloFinishingGateResult {
+  const tracker = input.finishingGateBlockTracker
+  if (!tracker || !isRepeatableFinishingGateReason(reason)) {
+    if (tracker) resetSoloFinishingGateBlockTracker(tracker)
+    return { status: 'continue', reason }
+  }
+
+  if (tracker.reason === reason) {
+    tracker.count += 1
+  } else {
+    tracker.reason = reason
+    tracker.count = 1
+  }
+
+  if (tracker.count >= RepeatedFinishingGateBlockLimit) {
+    input.log.warn('turn stopped by repeated finishing gate block', {
+      turn: input.turn,
+      reason,
+      count: tracker.count,
+    })
+    return {
+      status: 'error',
+      reason: 'repeated-finishing-gate',
+      blockedReason: reason,
+    }
+  }
+
+  return { status: 'continue', reason }
 }
 
 function buildExecutionPlanRequiredReminder(state: SoloExecutionPlanFinishingState): string {
@@ -132,7 +208,7 @@ async function runSoloFinishingGate<
     }
     input.events.emitRuntime(ChatRuntimeEvents.turnEnd(input.turn))
     input.log.debug('turn end with post-edit reminder', { turn: input.turn })
-    return { status: 'continue', reason: 'finishing-reminder' }
+    return resolveBlockedFinishingGateResult(input, 'finishing-reminder')
   }
 
   const verificationGate = await input.runAutomaticVerification({
@@ -146,7 +222,7 @@ async function runSoloFinishingGate<
     input.history.push(createInternalFollowUpMessage(verificationGate.followupMessage))
     input.events.emitRuntime(ChatRuntimeEvents.turnEnd(input.turn))
     input.log.debug('turn blocked by verification gate', { turn: input.turn })
-    return { status: 'continue', reason: 'verification-followup' }
+    return resolveBlockedFinishingGateResult(input, 'verification-followup')
   }
 
   const snapshot = readCodingSessionSnapshot(input.toolContext, input.log)
@@ -160,8 +236,9 @@ async function runSoloFinishingGate<
     input.log.debug('turn blocked by final readiness gate', {
       turn: input.turn,
       reason: finalReadiness.reason,
+      audit: finalReadiness.audit,
     })
-    return { status: 'continue', reason: 'final-readiness' }
+    return resolveBlockedFinishingGateResult(input, 'final-readiness')
   }
 
   if (input.abortSignal.aborted) {
@@ -180,7 +257,7 @@ async function runSoloFinishingGate<
   if (guidance.consumed) {
     input.events.emitRuntime(ChatRuntimeEvents.turnEnd(input.turn))
     input.log.debug('turn continued by user guidance', { turn: input.turn })
-    return { status: 'continue', reason: 'user-guidance' }
+    return resolveBlockedFinishingGateResult(input, 'user-guidance')
   }
 
   const executionPlanState = readExecutionPlanFinishingState(input.toolContext, input.log)
@@ -193,7 +270,7 @@ async function runSoloFinishingGate<
       turn: input.turn,
       unresolvedSteps: executionPlanState.unresolved.length,
     })
-    return { status: 'continue', reason: 'execution-plan-required' }
+    return resolveBlockedFinishingGateResult(input, 'execution-plan-required')
   }
 
   if (input.goalMode && input.inspectGoalState) {
@@ -206,7 +283,7 @@ async function runSoloFinishingGate<
         turn: input.turn,
         status: goalState.status,
       })
-      return { status: 'continue', reason: 'goal-status-required' }
+      return resolveBlockedFinishingGateResult(input, 'goal-status-required')
     }
   }
 
@@ -263,10 +340,17 @@ function readCodingSessionSnapshot(
   }
 }
 
-export { runSoloFinishingGate }
+export {
+  createSoloFinishingGateBlockTracker,
+  resetSoloFinishingGateBlockTracker,
+  runSoloFinishingGate,
+}
 export type {
+  SoloFinishingGateBlockTracker,
+  SoloFinishingGateContinueReason,
   RunSoloFinishingGateInput,
   SoloFinishingGateEvents,
+  SoloFinishingGateRepeatableReason,
   SoloFinishingGateResult,
   SoloGoalFinishingState,
 }

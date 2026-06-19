@@ -4,6 +4,7 @@ import { RawStreamText } from './raw-text'
 import { StreamDiagnosticRecorder } from './recorder'
 import type {
   StreamDiagnostics,
+  StreamFinishReasonDiagnostic,
   StreamDiagnosticsSummary,
 } from './types'
 
@@ -32,6 +33,12 @@ class StreamDiagnosticsHelper {
     return this.recorder.summarizeStreamDiagnostics(diagnostics)
   }
 
+  public buildAbnormalFinishReasonDiagnostic(
+    diagnostics: StreamDiagnostics
+  ): Nullable<StreamFinishReasonDiagnostic> {
+    return this.recorder.buildAbnormalFinishReasonDiagnostic(diagnostics)
+  }
+
   public extractReasoningDeltaFromRawChunk(rawValue: unknown): string {
     return this.textExtractor.extractReasoningDeltaFromRawChunk(rawValue)
   }
@@ -44,6 +51,7 @@ class StreamDiagnosticsHelper {
 export { StreamDiagnosticsHelper }
 export type {
   StreamDiagnostics,
+  StreamFinishReasonDiagnostic,
   StreamDiagnosticsSummary,
   StreamRawChunkDiagnostic,
 } from './types'

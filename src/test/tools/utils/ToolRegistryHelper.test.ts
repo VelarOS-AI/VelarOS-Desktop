@@ -31,7 +31,12 @@ function createContext(
     sessionId: 'session-1',
     locale: 'zh-CN',
     grantedPermissions: new Set(['process:exec', 'fs:read']),
+    planningMode: enabledPromptFeatures.includes('plan'),
     selectedSkillIds: [],
+    skills: {
+      listRoleSkills: () => [],
+      readRoleSkill: () => null,
+    },
     browserControlMode: 'code-first',
     hasWorkspaceRoot: () => hasWorkspaceRoot,
     isBrowserModeActive: () => browserModeActive,

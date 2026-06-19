@@ -3,6 +3,7 @@ import type {
   ActiveContextGovernanceReport,
   AgentDeveloperContext,
   AgentSurfaceId,
+  AgentSkillDescriptor,
   AppLocale,
   BrowserControlMode,
   BrowserUserActivitySummary,
@@ -92,6 +93,7 @@ export interface RuntimePromptSnapshot {
   goalMode: boolean
   selectedPromptFeatureLabels: string[]
   autoPromptFeatureLabels: string[]
+  availableSkills: AgentSkillDescriptor[]
   executionPlanPreview: Nullable<string>
   activeContextArtifacts: ActiveContextArtifact[]
   activeContextGovernanceReport: Nullable<ActiveContextGovernanceReport>

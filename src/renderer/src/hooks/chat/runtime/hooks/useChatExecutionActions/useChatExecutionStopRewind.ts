@@ -2,7 +2,11 @@ import { AppError } from '@velaros/core/error'
 import type { AppLocale, ChatMessage } from '@velaros/core/types'
 
 import { useMemoizedFn } from '@hooks/ahooks'
-import { restoreWorkspaceCheckpoint } from '@hooks/chat/runtime/effects/chatExecutionCheckpointEffects'
+import {
+  captureWorkspaceCheckpoint,
+  deleteWorkspaceCheckpoints,
+  restoreWorkspaceCheckpoint,
+} from '@hooks/chat/runtime/effects/chatExecutionCheckpointEffects'
 import {
   deleteMemoriesAfterCheckpoint,
   rollbackRemovedMessageFileChanges,
@@ -12,9 +16,14 @@ import { readMessage } from '@/i18n'
 import { resolveHistoryMessageRewindFileEffects } from '@/utils/chat/chatBranchControl.utils'
 
 import {
+  genId,
   getActiveSession,
   rewindSessionBeforeMessage,
 } from '../../../state/session/chatSessionState'
+import {
+  archiveRewindFutureIntoBranch,
+  buildBranchName,
+} from '../../../state/session/sessionBranches.pure'
 
 interface UseChatExecutionStopRewindParams {
   locale: AppLocale
@@ -77,6 +86,20 @@ export function useChatExecutionStopRewind({
         },
         options
       )
+      const archiveFutureBranch =
+        isPresent(currentSession.workspaceSourceRoot) && checkpoint.removedMessageCount > 0
+      const futureBranchCreatedAt = Date.now()
+      const futureBranchId = archiveFutureBranch ? genId() : null
+      const futureWorkspaceCheckpointId = archiveFutureBranch ? genId() : null
+      const futureBranchName = buildBranchName(currentSession.title, futureBranchCreatedAt)
+      const futureWorkspace =
+        archiveFutureBranch && futureWorkspaceCheckpointId
+          ? await captureWorkspaceCheckpoint({
+              sessionId: currentSession.id,
+              checkpointId: futureWorkspaceCheckpointId,
+              label: futureBranchName,
+            })
+          : null
 
       if (fileEffects.restoreCheckpoint && checkpoint.workspaceCheckpoint) {
         await restoreWorkspaceCheckpoint(
@@ -92,18 +115,43 @@ export function useChatExecutionStopRewind({
       pendingClientRequestRef.current = null
       updateSession(currentSession.id, (session) => {
         const nextCheckpoint = rewindSessionBeforeMessage(session, messageId)
-        return nextCheckpoint
-          ? {
-              ...nextCheckpoint.session,
-              contextView: null,
-              contextViewStore: {
-                ...nextCheckpoint.session.contextViewStore,
-                activeViewId: null,
-                views: [],
-              },
-            }
-          : session
+        if (!nextCheckpoint) return session
+
+        const rewoundSession = {
+          ...nextCheckpoint.session,
+          contextView: null,
+          contextViewStore: {
+            ...nextCheckpoint.session.contextViewStore,
+            activeViewId: null,
+            views: [],
+          },
+        }
+
+        if (!archiveFutureBranch || !futureBranchId) return rewoundSession
+
+        return archiveRewindFutureIntoBranch(session, {
+          id: futureBranchId,
+          name: futureBranchName,
+          rewoundSession,
+          forkedFromCheckpointId: toNullable(nextCheckpoint.workspaceCheckpoint?.id),
+          currentWorkspace: futureWorkspace
+            ? {
+                snapshot: futureWorkspace.snapshot,
+                checkpointId: futureWorkspace.supported ? futureWorkspaceCheckpointId : null,
+              }
+            : undefined,
+          now: futureBranchCreatedAt,
+        })
       })
+      if (!archiveFutureBranch && !checkpoint.evictedCheckpoints.isEmpty) {
+        void deleteWorkspaceCheckpoints(
+          currentSession.id,
+          checkpoint.evictedCheckpoints.map((entry) => ({
+            checkpointId: entry.id,
+            snapshot: entry.workspaceSnapshot,
+          }))
+        )
+      }
       bumpConversationVersion()
 
       return rewoundMessage

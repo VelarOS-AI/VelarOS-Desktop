@@ -188,13 +188,18 @@ class AirJellyDynamicLanguageModel implements LanguageModelV3 {
     config: AirJellyRuntimeModelConfig
   ): LanguageModelV3CallOptions {
     const reasoningOptions = createAirJellyReasoningProviderOptions(config)
-    const maxOutputTokens = resolveAirJellyMaxOutputTokens(config)
+    const gatewayMaxOutputTokens = resolveAirJellyMaxOutputTokens(config)
+    const requestMaxOutputTokens = toPositiveInteger(options.maxOutputTokens)
+    const maxOutputTokens =
+      gatewayMaxOutputTokens && requestMaxOutputTokens
+        ? Math.min(gatewayMaxOutputTokens, requestMaxOutputTokens)
+        : (requestMaxOutputTokens ?? gatewayMaxOutputTokens)
 
     if (!reasoningOptions && !maxOutputTokens) return options
 
     return {
       ...options,
-      maxOutputTokens: optionalWhen(maxOutputTokens, options.maxOutputTokens ?? maxOutputTokens),
+      maxOutputTokens,
       providerOptions: reasoningOptions
         ? this.mergeProviderOptions(options.providerOptions, reasoningOptions)
         : options.providerOptions,

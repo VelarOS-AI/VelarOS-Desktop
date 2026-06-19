@@ -119,7 +119,12 @@ function createToolContext(rootPath: string, options: ToolContextOptions = {}): 
     sessionId: 'office-test',
     locale: 'zh-CN',
     grantedPermissions: new Set(['fs:read', 'fs:write', 'process:exec']),
+    planningMode: false,
     selectedSkillIds: [],
+    skills: {
+      listRoleSkills: () => [],
+      readRoleSkill: () => null,
+    },
     browserControlMode: 'code-first',
     hasWorkspaceRoot: () => true,
     isBrowserModeActive: () => false,

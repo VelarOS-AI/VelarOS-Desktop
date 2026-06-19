@@ -19,7 +19,10 @@ import type {
   ContextAttentionReplayRecord,
   ContextAttentionReplayRecorder,
 } from './ContextAttentionReplayRecorder'
-import { ContextAttentionRouter } from './ContextAttentionRouter'
+import {
+  ContextAttentionRouter,
+  type ContextAttentionRouterResult,
+} from './ContextAttentionRouter'
 import { ContextEvidenceGraphBuilder } from './ContextEvidenceGraph'
 import { type ContextLedgerEntry, type ContextMemoryBlock, estimateBlockTokens } from './ContextLedger'
 import {
@@ -69,6 +72,7 @@ export interface CompileProviderRequestInput {
   contextAttentionRouterEnabled?: boolean
   contextAttentionRouterMode?: ContextAttentionRouterMode | 'off'
   contextAttentionReplayRecorder?: LooseOptional<ContextAttentionReplayRecorder>
+  historyRewriteSignals?: readonly ProviderHistoryRewriteSignal[]
 }
 
 export type ProviderRequestPressureKind =
@@ -103,10 +107,15 @@ export interface CompiledProviderRequest {
   reclaimAttempts?: number
   attentionTrace?: ChatContextDebugTraceEntry[]
   attentionReplayRecord?: ContextAttentionReplayRecord
+  historyRewriteFingerprint?: string
 }
 
 export interface ProviderRequestFingerprint {
   id: string
+  systemHash: string
+  toolSurfaceHash: string
+  prefixHash: string
+  toolSchemaCharsTotal: number
   messageCount: number
   roleSequence: string[]
   availableToolNames: string[]
@@ -135,6 +144,11 @@ interface ToolResultPayloadSeenEntry {
 interface ToolResultDedupeResult {
   messages: ModelMessage[]
   ledger: ContextLedgerEntry[]
+}
+
+export interface ProviderHistoryRewriteSignal {
+  kind: string
+  details: unknown
 }
 
 interface ToolResultRewriteOptions {
@@ -214,6 +228,94 @@ function sha256(text: string): string {
 
 function shortHash(text: string): string {
   return sha256(text).slice(0, 16)
+}
+
+function buildProviderHistoryRewriteFingerprint(
+  signals: readonly ProviderHistoryRewriteSignal[]
+): string | undefined {
+  if (!signals.length) return undefined
+
+  return `log-rewrite:${shortHash(JSON.stringify(signals))}`
+}
+
+function buildToolResultRewriteSignals(
+  entries: readonly ContextLedgerEntry[]
+): ProviderHistoryRewriteSignal[] {
+  const rewrittenEntries = entries
+    .filter((entry) => entry.action === 'reference' || entry.action === 'dedupe-reference')
+    .map((entry) => ({
+      action: entry.action,
+      reason: entry.reason,
+      toolCallId: entry.toolCallId,
+      toolName: entry.toolName,
+      hash: entry.hash,
+      ref: entry.ref,
+    }))
+
+  if (rewrittenEntries.isEmpty) return []
+
+  return [
+    {
+      kind: 'tool-result-payload',
+      details: rewrittenEntries,
+    },
+  ]
+}
+
+function buildRetainedContextRewriteSignals(input: {
+  messageIndexOffset: number
+  messages: readonly ModelMessage[]
+}): ProviderHistoryRewriteSignal[] {
+  if (input.messageIndexOffset <= 0) return []
+
+  const retainedMessage = input.messages[0]
+  return [
+    {
+      kind: 'retained-context-injection',
+      details: {
+        messageHash: shortHash(JSON.stringify(retainedMessage?.content ?? '')),
+      },
+    },
+  ]
+}
+
+function buildAttentionRewriteSignals(
+  route: Nullable<ContextAttentionRouterResult>,
+  originalMessages: readonly ModelMessage[]
+): ProviderHistoryRewriteSignal[] {
+  if (!route || route.messages === originalMessages) return []
+
+  return [
+    {
+      kind: 'context-attention-route',
+      details: route.trace
+        .filter((entry) => entry.action === 'handle' || entry.action === 'summarize')
+        .map((entry) => ({
+          target: entry.target,
+          action: entry.action,
+          reason: entry.reason,
+          score: entry.score,
+        })),
+    },
+  ]
+}
+
+function buildRequestReclaimRewriteSignals(input: {
+  attempts: number
+  state: ProviderRequestReclaimState
+  changed: boolean
+}): ProviderHistoryRewriteSignal[] {
+  if (!input.changed) return []
+
+  return [
+    {
+      kind: 'provider-request-reclaim',
+      details: {
+        attempts: input.attempts,
+        state: input.state,
+      },
+    },
+  ]
 }
 
 function sortedStrings(values: Iterable<string>): string[] {
@@ -312,6 +414,15 @@ function resolveAvailableToolNames(input: CompileProviderRequestInput): string[]
   return sortedStrings(Object.keys(input.toolSchemaChars ?? {}))
 }
 
+function normalizeToolSchemaCharEntries(
+  toolSchemaChars?: Record<string, number>
+): Array<[string, number]> {
+  return Object.entries(toolSchemaChars ?? {})
+    .map(([toolName, chars]) => [toolName.trim(), Number.isFinite(chars) ? Math.max(0, chars) : 0] as [string, number])
+    .filter(([toolName]) => !toolName.isBlank)
+    .sort(([left], [right]) => left.localeCompare(right))
+}
+
 function resolveContextAttentionRouterMode(
   input: CompileProviderRequestInput
 ): Nullable<ContextAttentionRouterMode> {
@@ -343,7 +454,26 @@ function buildProviderRequestFingerprint(
   const toolChoiceName = input.toolChoiceName?.trim() || null
   const toolChoiceVisible = toolChoiceName ? availableToolNameSet.has(toolChoiceName) : null
   const roleSequence = messages.map((message) => message.role)
+  const toolSchemaCharEntries = normalizeToolSchemaCharEntries(input.toolSchemaChars)
+  const toolSchemaCharsTotal = sumPositive(toolSchemaCharEntries.map(([, chars]) => chars))
+  const systemHash = shortHash(input.systemPrompt)
+  const toolSurfaceHash = shortHash(
+    JSON.stringify({
+      availableToolNames,
+      toolSchemaChars: toolSchemaCharEntries,
+    })
+  )
+  const prefixHash = shortHash(
+    JSON.stringify({
+      systemPrompt: input.systemPrompt,
+      toolSurface: {
+        availableToolNames,
+        toolSchemaChars: toolSchemaCharEntries,
+      },
+    })
+  )
   const fingerprintSeed = JSON.stringify({
+    prefixHash,
     roles: roleSequence,
     availableToolNames,
     historyToolNames,
@@ -357,6 +487,10 @@ function buildProviderRequestFingerprint(
 
   return {
     id: shortHash(fingerprintSeed),
+    systemHash,
+    toolSurfaceHash,
+    prefixHash,
+    toolSchemaCharsTotal,
     messageCount: messages.length,
     roleSequence,
     availableToolNames,
@@ -684,6 +818,14 @@ export class ProviderRequestCompiler {
           ...input,
           messages: workingMessages,
           toolPayloadReferenceBudgetChars: reclaimState.referenceBudgetChars,
+          historyRewriteSignals: [
+            ...(input.historyRewriteSignals ?? []),
+            ...buildRequestReclaimRewriteSignals({
+              attempts: reclaimAttempts,
+              state: reclaimState,
+              changed: workingMessages !== input.messages,
+            }),
+          ],
         },
         reclaimState
       )
@@ -739,6 +881,12 @@ export class ProviderRequestCompiler {
       initialClassified.blocks
     )
     const providerMessages = providerVisibleMessages.messages
+    const historyRewriteFingerprint = buildProviderHistoryRewriteFingerprint([
+      ...(input.historyRewriteSignals ?? []),
+      ...buildToolResultRewriteSignals(toolResultDedupe.ledger),
+      ...buildRetainedContextRewriteSignals(providerVisibleMessages),
+      ...buildAttentionRewriteSignals(attentionRoute, toolResultDedupe.messages),
+    ])
     assertValidModelHistory(providerMessages, { phase: 'compile', turn: null })
     const requestFingerprint = buildProviderRequestFingerprint(input, providerMessages)
     assertProviderRequestInvariants(input, requestFingerprint, 'compile')
@@ -820,6 +968,7 @@ export class ProviderRequestCompiler {
       requestFingerprint,
       attentionTrace: attentionRoute?.trace,
       attentionReplayRecord: attentionRoute?.replayRecord,
+      historyRewriteFingerprint,
     }
   }
 }

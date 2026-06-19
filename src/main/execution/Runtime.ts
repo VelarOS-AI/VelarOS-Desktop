@@ -110,12 +110,17 @@ function createExecutionRuntime(
   memoryRelevanceReranker?: MemoryRelevanceReranker
 ): ExecutionRuntime {
   const contextBuilder = new ContextBuilder()
+  const skillRepository = new AgentSkillRepository([
+    new BuiltinRoleProvider(),
+    new ConfigSkillProvider(configService),
+  ])
   const contextHelper = new ToolContextBuilder(
     toolRegistry,
     activeContextStore,
     chatPayloadStore,
     contextRetrievalService,
-    memoryRelevanceReranker
+    memoryRelevanceReranker,
+    skillRepository
   )
   const memoryHelper = new AgentMemoryHelper()
   const knowledgeHelper = new KnowledgeContext()
@@ -128,10 +133,6 @@ function createExecutionRuntime(
   const historyHelper = new AgentHistoryHelper()
   const runtimeHelper = new ModelRuntime()
   const turnHelper = new TurnRunner(toolRegistry)
-  const skillRepository = new AgentSkillRepository([
-    new BuiltinRoleProvider(),
-    new ConfigSkillProvider(configService),
-  ])
   const roleEngine = new AgentRoleEngine(skillRepository)
   const primaryAgentProfile = new SoloProfile(skillRepository, { getToolCategoryId })
   const browserRuntime = new ElectronBrowserRuntime()
@@ -248,6 +249,7 @@ function createExecutionRuntime(
     {
       guidanceRelayRegistry,
       guidanceRelayService,
+      workspaceCollaborationCoordinator: workspaceRuntime.workspaceCollaborationCoordinator,
     }
   )
   const soloExecutionService = new SoloExecutionService(executionService, agentRunner)

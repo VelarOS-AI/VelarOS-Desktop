@@ -7,8 +7,11 @@ import {
 import type { CodingSessionSnapshot } from '../reminders'
 
 export type KernelFinalReadinessReason = 'missing-verification' | 'failed-verification'
+export type KernelFinalReadinessAuditResult = 'allowed' | 'blocked' | 'errored'
 
 export interface KernelFinalReadinessAudit {
+  result: KernelFinalReadinessAuditResult
+  recovered: boolean
   missingVerification: number
   failedVerification: number
   verificationRelevantPaths: number
@@ -30,6 +33,8 @@ function buildBaseAudit(snapshot?: LooseOptional<CodingSessionSnapshot>): Kernel
   const verificationRelevantPaths =
     snapshot?.modifiedPaths.filter(isVerificationRelevantPath).length ?? 0
   return {
+    result: 'allowed',
+    recovered: false,
     missingVerification: 0,
     failedVerification: 0,
     verificationRelevantPaths,
@@ -41,7 +46,26 @@ function allowFinalReadiness(audit: KernelFinalReadinessAudit): KernelFinalReadi
     allowed: true,
     reason: null,
     followupMessage: null,
-    audit,
+    audit: {
+      ...audit,
+      result: 'allowed',
+    },
+  }
+}
+
+function blockFinalReadiness(
+  audit: KernelFinalReadinessAudit,
+  reason: KernelFinalReadinessReason,
+  followupMessage: string
+): KernelFinalReadinessResult {
+  return {
+    allowed: false,
+    reason,
+    followupMessage,
+    audit: {
+      ...audit,
+      result: 'blocked',
+    },
   }
 }
 
@@ -79,22 +103,20 @@ function evaluateKernelFinalReadiness(
 
   if (snapshot.activeVerificationFailure || snapshot.latestVerificationStatus === 'failed') {
     audit.failedVerification = 1
-    return {
-      allowed: false,
-      reason: 'failed-verification',
-      followupMessage: buildFailedVerificationMessage(snapshot),
+    return blockFinalReadiness(
       audit,
-    }
+      'failed-verification',
+      buildFailedVerificationMessage(snapshot)
+    )
   }
 
   if (snapshot.needsVerificationCommand) {
     audit.missingVerification = 1
-    return {
-      allowed: false,
-      reason: 'missing-verification',
-      followupMessage: buildMissingVerificationMessage(snapshot),
+    return blockFinalReadiness(
       audit,
-    }
+      'missing-verification',
+      buildMissingVerificationMessage(snapshot)
+    )
   }
 
   return allowFinalReadiness(audit)

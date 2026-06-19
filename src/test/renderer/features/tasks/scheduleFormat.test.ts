@@ -12,12 +12,16 @@ import { test } from 'bun:test'
 
 import type { ScheduleFormDraft } from '../../../../renderer/src/features/tasks/models/scheduleFormat'
 import {
+  dateTimeLocalToTimestamp,
   defaultScheduleFormDraft,
   formatTimestamp,
   formDraftToSchedule,
   isScheduleDraftSubmittable,
+  isValidRRuleBody,
   minuteOfDayToTime,
   scheduleToFormDraft,
+  stripRRulePrefix,
+  timestampToDateTimeLocal,
 } from '../../../../renderer/src/features/tasks/models/scheduleFormat'
 
 /** 构造一个完整草稿，覆盖默认字段后再套用 overrides。 */
@@ -109,4 +113,68 @@ test('minuteOfDayToTime renders zero-padded HH:MM and clamps overflow', () => {
 test('formatTimestamp returns an em dash for null/invalid timestamps', () => {
   assert.equal(formatTimestamp(null), '—')
   assert.equal(formatTimestamp(Number.NaN), '—')
+})
+
+test('isValidRRuleBody accepts valid bodies (with or without prefix) and rejects junk', () => {
+  assert.equal(isValidRRuleBody('FREQ=DAILY'), true)
+  assert.equal(isValidRRuleBody('RRULE:FREQ=WEEKLY;BYDAY=MO,FR'), true)
+  assert.equal(isValidRRuleBody(''), false)
+  assert.equal(isValidRRuleBody('   '), false)
+  assert.equal(isValidRRuleBody('not a rule'), false)
+})
+
+test('stripRRulePrefix removes the RRULE: prefix and trims', () => {
+  assert.equal(stripRRulePrefix('  RRULE:FREQ=DAILY '), 'FREQ=DAILY')
+  assert.equal(stripRRulePrefix('FREQ=DAILY'), 'FREQ=DAILY')
+})
+
+test('datetime-local <-> timestamp round-trips to minute precision', () => {
+  const local = '2026-03-15T08:30'
+  const ts = dateTimeLocalToTimestamp(local)
+  assert.ok(isPresent(ts))
+  assert.equal(timestampToDateTimeLocal(ts), local)
+  assert.equal(dateTimeLocalToTimestamp(''), null)
+  assert.equal(timestampToDateTimeLocal(null), '')
+})
+
+test('formDraftToSchedule carries rruleEndAt through and strips the rrule prefix', () => {
+  const schedule = formDraftToSchedule(
+    makeDraft({
+      kind: 'rrule',
+      rrule: 'RRULE:FREQ=DAILY',
+      rruleStartAt: 1_700_000_000_000,
+      rruleEndAt: 1_700_000_000_000 + 86_400_000,
+    })
+  )
+  assert.equal(schedule.kind, 'rrule')
+  if (schedule.kind === 'rrule') {
+    assert.equal(schedule.rrule, 'FREQ=DAILY')
+    assert.equal(schedule.endAt, 1_700_000_000_000 + 86_400_000)
+  }
+})
+
+test('isScheduleDraftSubmittable rejects invalid rrule and end<=start', () => {
+  assert.equal(isScheduleDraftSubmittable(makeDraft({ kind: 'rrule', rrule: 'garbage' })), false)
+  assert.equal(
+    isScheduleDraftSubmittable(
+      makeDraft({
+        kind: 'rrule',
+        rrule: 'FREQ=DAILY',
+        rruleStartAt: 2_000,
+        rruleEndAt: 1_000,
+      })
+    ),
+    false
+  )
+  assert.equal(
+    isScheduleDraftSubmittable(
+      makeDraft({
+        kind: 'rrule',
+        rrule: 'FREQ=DAILY',
+        rruleStartAt: 1_000,
+        rruleEndAt: 2_000,
+      })
+    ),
+    true
+  )
 })

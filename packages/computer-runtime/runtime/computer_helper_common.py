@@ -2,8 +2,8 @@
 """Shared stdio JSON-RPC loop for the VelarOS computer-use desktop helpers.
 
 The TypeScript sidecar manager (`ComputerSidecarManager`) spawns one of the
-platform helpers (`mac_helper.py` / `win_helper.py`) and talks to it over a
-line-delimited JSON protocol on stdin/stdout:
+platform helpers (`mac_helper.py` / `win_helper.py` / `linux_helper.py`) and
+talks to it over a line-delimited JSON protocol on stdin/stdout:
 
     request  (stdin) : {"id": <number>, "command": <string>, "payload": {...}}\n
     response (stdout): {"id": <number>, "ok": true,  "result": <any>}\n

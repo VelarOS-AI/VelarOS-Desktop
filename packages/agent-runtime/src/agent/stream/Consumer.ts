@@ -13,6 +13,8 @@ import { TimerScope } from '@velaros/core/utils/TimerScope'
 
 import type {
   KernelContextEpoch,
+  KernelContextEpochClaim,
+  KernelContextEpochGuardLike,
   ProviderTurnEventReducer,
   ProviderTurnSnapshot,
   ProviderTurnUsage,
@@ -26,11 +28,11 @@ import {
   buildEmptyAssistantStreamError,
   shouldRecoverEmptyStreamAsContextPressure,
 } from './EmptyStreamRecovery'
+import { readNextStreamPartWithIdleTimeout, returnStreamIteratorQuietly } from './idle-read'
 import { createProviderTurnToolCallIdAllocator } from './tool-call-id'
 import type { StreamDiagnostics } from './types'
 
 const StreamIdleReconnectNoticeDelayMs = 15_000
-const StreamIdleStallTimeoutMs = 120_000
 
 interface StreamConsumerTurnState {
   turn: number
@@ -80,6 +82,8 @@ interface ConsumeAssistantStreamArgs {
   }
   requestFingerprint?: unknown
   contextEpoch?: KernelContextEpoch
+  contextEpochClaim?: LooseOptional<KernelContextEpochClaim>
+  contextEpochGuard?: LooseOptional<KernelContextEpochGuardLike>
   providerTurnReducer?: ProviderTurnEventReducer
   toolContext?: {
     locale?: AppLocale
@@ -97,6 +101,7 @@ interface PendingStreamToolInput {
   id: string
   toolName: string
   inputText: string
+  inputEnded: boolean
 }
 
 interface StreamIdleReconnectNotifier {
@@ -143,9 +148,18 @@ class StreamConsumer {
     const pendingToolCalls: PendingStreamToolCall[] = []
     const pendingToolInputDrafts = new Map<string, PendingStreamToolInput>()
     const allocateToolCallId = createProviderTurnToolCallIdAllocator()
-    args.providerTurnReducer?.apply({ type: 'turn-started' })
+    if (args.providerTurnReducer && !args.providerTurnReducer.hasStarted()) {
+      args.providerTurnReducer.apply({ type: 'turn-started' })
+    }
     if (args.providerTurnReducer && args.contextEpoch) {
-      recordKernelContextEpochDiagnostic(args.providerTurnReducer, args.contextEpoch)
+      recordKernelContextEpochDiagnostic(args.providerTurnReducer, args.contextEpoch, {
+        claim: args.contextEpochClaim,
+        current: args.contextEpochClaim ? true : undefined,
+      })
+    }
+    const assertContextEpochCurrent = (): void => {
+      if (!args.contextEpochClaim) return
+      args.contextEpochGuard?.assertCurrent(args.contextEpochClaim)
     }
     const flushPendingRawTextFallback = (): void => {
       if (hasTextOutput || !pendingRawTextFallback) return
@@ -220,20 +234,46 @@ class StreamConsumer {
         hasPendingToolCalls,
       })
     }
+    const buildToolInputProtocolError = (
+      reason: string,
+      toolCallId: string,
+      toolName?: LooseOptional<string>
+    ): AppError => {
+      const context: Record<string, unknown> = {
+        source: 'stream-tool-input',
+        reason,
+        turn: turnState.turn,
+        model: args.model,
+        toolCallId,
+      }
+      if (toolName) context.toolName = toolName
+      return new AppError(
+        'MODEL_STREAM_INTERRUPTED',
+        '模型流工具参数片段顺序异常，已中止本轮请求。',
+        undefined,
+        context
+      )
+    }
 
     const streamIterator = fullStream[Symbol.asyncIterator]()
+    let shouldReturnStreamIterator = false
     try {
       // TODO[主链路-44]: 消费 AI SDK fullStream；文本/reasoning 直接变成 UI 增量，tool-call 会进入 ToolExecutor。
       while (true) {
         const next = await this.readNextStreamPart(streamIterator, args, turnState)
-        if (next.done) break
+        if (next.done) {
+          shouldReturnStreamIterator = args.abortSignal.aborted && shouldReturnStreamIterator
+          break
+        }
 
+        shouldReturnStreamIterator = true
         const chunk = next.value
         idleReconnectNotifier.markChunkReceived()
         if (args.abortSignal.aborted) {
           break
         }
 
+        assertContextEpochCurrent()
         const part = chunk
         this.streamDiagnosticHelper.recordStreamPartDiagnostics(diagnostics, part)
 
@@ -253,7 +293,6 @@ class StreamConsumer {
         }
 
         if (part.type === 'reasoning-delta') {
-          turnState.hasVisibleOutput = true
           assistantContent.push({ type: 'reasoning', text: part.text })
           args.providerTurnReducer?.apply({
             type: 'assistant-reasoning-delta',
@@ -272,7 +311,6 @@ class StreamConsumer {
           )
           if (reasoningText) {
             diagnostics.rawReasoningChars += reasoningText.length
-            turnState.hasVisibleOutput = true
             assistantContent.push({ type: 'reasoning', text: reasoningText })
             args.providerTurnReducer?.apply({
               type: 'assistant-reasoning-delta',
@@ -301,11 +339,15 @@ class StreamConsumer {
         }
 
         if (part.type === 'tool-input-start') {
+          if (pendingToolInputDrafts.has(part.id)) {
+            throw buildToolInputProtocolError('duplicate_tool_input_start', part.id, part.toolName)
+          }
           turnState.hasVisibleOutput = true
           pendingToolInputDrafts.set(part.id, {
             id: part.id,
             toolName: this.executionPolicy.resolveCanonicalToolName(part.toolName),
             inputText: '',
+            inputEnded: false,
           })
           continue
         }
@@ -313,13 +355,25 @@ class StreamConsumer {
         if (part.type === 'tool-input-delta') {
           turnState.hasVisibleOutput = true
           const draft = pendingToolInputDrafts.get(part.id)
-          if (draft) {
-            draft.inputText += part.delta
+          if (!draft) {
+            throw buildToolInputProtocolError('tool_input_delta_before_start', part.id)
           }
+          if (draft.inputEnded) {
+            throw buildToolInputProtocolError('tool_input_delta_after_end', part.id, draft.toolName)
+          }
+          draft.inputText += part.delta
           continue
         }
 
         if (part.type === 'tool-input-end') {
+          const draft = pendingToolInputDrafts.get(part.id)
+          if (!draft) {
+            throw buildToolInputProtocolError('tool_input_end_before_start', part.id)
+          }
+          if (draft.inputEnded) {
+            throw buildToolInputProtocolError('duplicate_tool_input_end', part.id, draft.toolName)
+          }
+          draft.inputEnded = true
           turnState.hasVisibleOutput = true
           continue
         }
@@ -354,6 +408,9 @@ class StreamConsumer {
       throw error
     } finally {
       idleReconnectNotifier.dispose()
+      if (shouldReturnStreamIterator) {
+        await returnStreamIteratorQuietly(streamIterator, 'stream-consumer')
+      }
     }
 
     if (pendingToolInputDrafts.size > 0) {
@@ -426,6 +483,7 @@ class StreamConsumer {
       })
     }
 
+    this.recordAbnormalFinishReasonDiagnostic(diagnostics, args.providerTurnReducer)
     this.emitUsageTelemetry(diagnostics, turnState, args)
 
     return assistantContent
@@ -436,75 +494,15 @@ class StreamConsumer {
     args: ConsumeAssistantStreamArgs,
     turnState: StreamConsumerTurnState
   ): Promise<IteratorResult<TextStreamPart<ToolSet>>> {
-    if (args.abortSignal.aborted) {
-      return { done: true, value: undefined }
-    }
-
-    const cleanup: Array<() => void> = []
-    let didTimeout = false
-    let didAbort = false
-    const timeoutMs = args.idleStallTimeoutMs ?? StreamIdleStallTimeoutMs
-    const racers: Array<Promise<IteratorResult<TextStreamPart<ToolSet>>>> = [iterator.next()]
-    const timers = new TimerScope({ name: 'StreamConsumer.idleStall' })
-    cleanup.push(() => timers.dispose())
-
-    if (Number.isFinite(timeoutMs) && timeoutMs > 0) {
-      racers.push(new Promise<IteratorResult<TextStreamPart<ToolSet>>>((_resolve, reject) => {
-        timers.after(timeoutMs, () => {
-          didTimeout = true
-          reject(new AppError(
-            'MODEL_STREAM_STALLED',
-            `模型流已超过 ${timeoutMs}ms 没有返回新数据，已中止本轮请求。`,
-            undefined,
-            {
-              source: 'stream-idle-stall',
-              turn: turnState.turn,
-              model: args.model,
-              idleTimeoutMs: timeoutMs,
-              requestFingerprint: args.requestFingerprint,
-            }
-          ))
-        }, {
-          label: 'stream-idle-stall',
-          signal: args.abortSignal,
-          unref: true,
-        })
-      }))
-    }
-
-    racers.push(new Promise<IteratorResult<TextStreamPart<ToolSet>>>((resolve) => {
-      const onAbort = (): void => {
-        didAbort = true
-        resolve({ done: true, value: undefined })
-      }
-      args.abortSignal.addEventListener('abort', onAbort, { once: true })
-      cleanup.push(() => args.abortSignal.removeEventListener('abort', onAbort))
-    }))
-
-    try {
-      const result = await Promise.race(racers)
-      if (didAbort) {
-        void this.returnStreamIterator(iterator)
-      }
-      return result
-    } catch (error) {
-      if (didTimeout) {
-        void this.returnStreamIterator(iterator)
-      }
-      throw error
-    } finally {
-      for (const dispose of cleanup) dispose()
-    }
-  }
-
-  private async returnStreamIterator(iterator: AsyncIterator<TextStreamPart<ToolSet>>): Promise<void> {
-    try {
-      await iterator.return?.()
-    } catch (error) {
-      this.log.warn('stream iterator cleanup failed', {
-        error: AppError.getMessage(error),
-      })
-    }
+    return readNextStreamPartWithIdleTimeout(iterator, {
+      abortSignal: args.abortSignal,
+      idleStallTimeoutMs: args.idleStallTimeoutMs,
+      model: args.model,
+      requestFingerprint: args.requestFingerprint,
+      source: 'stream-idle-stall',
+      timerName: 'StreamConsumer.idleStall',
+      turn: turnState.turn,
+    })
   }
 
   private emitUsageTelemetry(
@@ -517,6 +515,8 @@ class StreamConsumer {
       isNotNull(diagnostics.outputTokens) ||
       isNotNull(diagnostics.totalTokens) ||
       isNotNull(diagnostics.reasoningTokens) ||
+      isNotNull(toNullable(diagnostics.cacheReadInputTokens)) ||
+      isNotNull(toNullable(diagnostics.cacheWriteInputTokens)) ||
       isNotNull(diagnostics.costUsd)
 
     if (!hasProviderUsage) return
@@ -547,11 +547,26 @@ class StreamConsumer {
         totalTokens: diagnostics.totalTokens,
         reasoningTokens: diagnostics.reasoningTokens,
         cachedInputTokens: diagnostics.cachedInputTokens,
+        cacheReadInputTokens: diagnostics.cacheReadInputTokens,
+        cacheWriteInputTokens: diagnostics.cacheWriteInputTokens,
         costUsd: diagnostics.costUsd,
         source: isNull(diagnostics.costUsd) ? 'provider' : 'gateway-cost',
         confidence: 'high',
       })
     )
+  }
+
+  private recordAbnormalFinishReasonDiagnostic(
+    diagnostics: StreamDiagnostics,
+    providerTurnReducer?: ProviderTurnEventReducer
+  ): void {
+    const diagnostic = this.streamDiagnosticHelper.buildAbnormalFinishReasonDiagnostic(diagnostics)
+    if (!diagnostic) return
+
+    providerTurnReducer?.apply({
+      type: 'diagnostic',
+      ...diagnostic,
+    })
   }
 
   private createIdleReconnectNotifier(

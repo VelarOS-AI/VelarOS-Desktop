@@ -1,7 +1,10 @@
 import type { ModelMessage } from 'ai'
 
 import { ResidentControlToolNames } from '@velaros/core/constants/residentTools'
-import { SubAgentBlockedToolCategories } from '@velaros/core/constants/subAgent'
+import {
+  SubAgentBlockedToolCategories,
+  isSubAgentBlockedToolName,
+} from '@velaros/core/constants/subAgent'
 import { expandToolSpaceCategoryList } from '@velaros/core/constants/toolSpacePolicy'
 import { AppError } from '@velaros/core/error'
 import type {
@@ -20,6 +23,7 @@ interface SubAgentOptionsLike {
   toolCategories?: ToolCategoryId[]
   allowedTools?: string[]
   identity?: string
+  contextEpochScope?: LooseOptional<string>
   context?: string
   roleId?: AgentRoleId
   delegation?: AgentDelegationContract
@@ -160,7 +164,11 @@ function buildSubAgentInstruction(contract: AgentDelegationContract): string {
 function resolveSubAgentToolScope(args: ResolveSubAgentToolScopeArgs): SubAgentToolScope {
   const hasExplicitAuthorizedCategories = !args.delegation.authorizedToolCategories.isEmpty
   const authorizedToolNames = [
-    ...new Set((args.authorizedToolNames ?? []).map((toolName) => toolName.trim()).filter(Boolean)),
+    ...new Set(
+      (args.authorizedToolNames ?? [])
+        .map((toolName) => toolName.trim())
+        .filter((toolName) => toolName && !isSubAgentBlockedToolName(toolName))
+    ),
   ]
   const hasExplicitAuthorizedTools = !authorizedToolNames.isEmpty
   const authorizedToolCategories = args.delegation.authorizedToolCategories.filter(
@@ -173,6 +181,7 @@ function resolveSubAgentToolScope(args: ResolveSubAgentToolScopeArgs): SubAgentT
       : args.getAllowedSubAgentTools([...args.roleResolution.allowedTools])
 
   const allowedTools = baseAllowedTools.filter((toolName) => {
+    if (isSubAgentBlockedToolName(toolName)) return false
     const categoryId = args.getToolCategoryId(toolName)
     if (categoryId && isBlockedSubAgentToolCategory(categoryId)) return false
     if (hasExplicitAuthorizedTools) return true
@@ -222,10 +231,14 @@ function resolveSubAgentToolScope(args: ResolveSubAgentToolScopeArgs): SubAgentT
 function createSubAgentContext<TContext extends SubAgentContextBase>(
   args: CreateSubAgentContextArgs<TContext>
 ): TContext {
-  const allowedToolSet = new Set(args.allowedTools)
+  const allowedToolSet = new Set(
+    args.allowedTools.filter((toolName) => !isSubAgentBlockedToolName(toolName))
+  )
   const allowedCategorySet = new Set(args.allowedCategories)
   const roleToolSet = new Set(
-    args.getAllowedSubAgentTools([...args.roleResolution.allowedTools, ...ResidentControlToolNames])
+    args
+      .getAllowedSubAgentTools([...args.roleResolution.allowedTools, ...ResidentControlToolNames])
+      .filter((toolName) => !isSubAgentBlockedToolName(toolName))
   )
   const expandAllowedToolsForCategories = (categories: readonly ToolCategoryId[]): void => {
     const enabledCategories = categories.filter(

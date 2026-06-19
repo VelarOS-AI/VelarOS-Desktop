@@ -63,6 +63,11 @@ const RunProfileDefinitions: Record<
     defaults: {
       thinkingDepth: 'fast',
       toolSurfaceProfile: 'preset',
+      modelRequestPolicy: {
+        temperature: 0.1,
+        topP: 0.8,
+        maxOutputTokens: 2048,
+      },
     },
     automaticToolCategories: [],
   },
@@ -79,6 +84,11 @@ const RunProfileDefinitions: Record<
     defaults: {
       thinkingDepth: 'fast',
       toolSurfaceProfile: 'guided',
+      modelRequestPolicy: {
+        temperature: 0.15,
+        topP: 0.85,
+        maxOutputTokens: 4096,
+      },
     },
     automaticToolCategories: [],
   },
@@ -97,6 +107,11 @@ const RunProfileDefinitions: Record<
     defaults: {
       thinkingDepth: 'balanced',
       toolSurfaceProfile: 'direct',
+      modelRequestPolicy: {
+        temperature: 0.2,
+        topP: 0.9,
+        maxOutputTokens: 8192,
+      },
     },
     automaticToolCategories: [],
   },
@@ -113,6 +128,11 @@ const RunProfileDefinitions: Record<
     defaults: {
       thinkingDepth: 'deep',
       toolSurfaceProfile: 'expert',
+      modelRequestPolicy: {
+        temperature: 0.25,
+        topP: 0.95,
+        maxOutputTokens: 16_384,
+      },
     },
     automaticToolCategories: ['web', 'knowledge'],
   },

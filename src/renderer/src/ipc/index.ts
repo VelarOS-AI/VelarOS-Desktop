@@ -256,7 +256,7 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.Knowledge_SyncWorkspace, workspaceRoot, options),
     getMemoryDiagnostics: () => invokeIpc(IpcChannel.Memory_GetDiagnostics),
     getKnowledgeDiagnostics: () => invokeIpc(IpcChannel.Knowledge_GetDiagnostics),
-    listProviderModels: (provider) => invokeIpc(IpcChannel.Model_ListProviderModels, { provider }),
+    listProviderModels: (request) => invokeIpc(IpcChannel.Model_ListProviderModels, request),
     validateProviderRuntime: (request) =>
       invokeIpc(IpcChannel.Model_ValidateProviderRuntime, request),
     listDefaultEditors: () => invokeIpc(IpcChannel.System_ListDefaultEditors),
@@ -354,8 +354,8 @@ export const rendererIpc = {
         editor: options?.editor,
       }),
     revealPath: (sessionId, path) => invokeIpc(IpcChannel.System_RevealPath, { sessionId, path }),
-    getFileChangePreview: (sessionId, changeId) =>
-      invokeIpc(IpcChannel.System_GetFileChangePreview, { sessionId, changeId }),
+    getFileChangePreview: (sessionId, changeId, path) =>
+      invokeIpc(IpcChannel.System_GetFileChangePreview, { sessionId, changeId, path }),
     restoreFileChange: (sessionId, changeId) =>
       invokeIpc(IpcChannel.System_RestoreFileChange, { sessionId, changeId }),
     rollbackFileChange: (sessionId, changeId) =>

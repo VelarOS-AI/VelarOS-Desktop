@@ -5,8 +5,8 @@ import { rendererIpc } from '@/ipc'
 export function createLiveChatToolRenderCapabilities(): ChatToolRenderCapabilities {
   return {
     readLocalAttachmentFile: (request) => rendererIpc.chat.readLocalAttachmentFile(request),
-    getFileChangePreview: (sessionId, changeId) =>
-      rendererIpc.workspace.getFileChangePreview(sessionId, changeId),
+    getFileChangePreview: (sessionId, changeId, path) =>
+      rendererIpc.workspace.getFileChangePreview(sessionId, changeId, path),
     openWorkspacePath: (sessionId, path) => rendererIpc.workspace.openPath(sessionId, path),
     revealWorkspacePath: (sessionId, path) => rendererIpc.workspace.revealPath(sessionId, path),
     restoreFileChange: (sessionId, changeId) =>

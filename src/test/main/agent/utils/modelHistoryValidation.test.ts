@@ -106,6 +106,93 @@ test('sanitizeHistoryForProvider backfills missing assistant tool-call names fro
   })
 })
 
+test('sanitizeHistoryForProvider repairs blank tool ids by adjacent position', () => {
+  const history: ModelMessage[] = [
+    {
+      role: 'user',
+      content: '更新 todo',
+    },
+    {
+      role: 'assistant',
+      content: [
+        {
+          type: 'tool-call',
+          toolCallId: '',
+          toolName: 'todo_write',
+          input: { todos: [{ content: 'A', status: 'in_progress' }] },
+        },
+      ],
+    },
+    {
+      role: 'tool',
+      content: [
+        {
+          type: 'tool-result',
+          toolCallId: '',
+          toolName: 'todo_write',
+          output: { type: 'text', value: 'Todos updated' },
+        },
+      ],
+    },
+  ]
+
+  const providerHistory = sanitizeHistoryForProvider(history, 'stream', 1)
+  const assistantMessage = providerHistory[1] as {
+    content: Array<{ toolCallId?: string }>
+  }
+  const toolMessage = providerHistory[2] as {
+    content: Array<{ toolCallId?: string; output?: { value?: string } }>
+  }
+
+  assert.match(assistantMessage.content[0]?.toolCallId ?? '', /^synthetic-history-tool-1-0$/)
+  assert.equal(toolMessage.content[0]?.toolCallId, assistantMessage.content[0]?.toolCallId)
+  assert.equal(toolMessage.content[0]?.output?.value, 'Todos updated')
+  assert.deepEqual(validateModelHistoryForProvider(providerHistory), {
+    valid: true,
+    issues: [],
+  })
+})
+
+test('sanitizeHistoryForProvider keeps blank tool ids invalid when positional tool names differ', () => {
+  const history: ModelMessage[] = [
+    {
+      role: 'user',
+      content: '更新 todo',
+    },
+    {
+      role: 'assistant',
+      content: [
+        {
+          type: 'tool-call',
+          toolCallId: '',
+          toolName: 'todo_write',
+          input: { todos: [{ content: 'A', status: 'in_progress' }] },
+        },
+      ],
+    },
+    {
+      role: 'tool',
+      content: [
+        {
+          type: 'tool-result',
+          toolCallId: '',
+          toolName: 'run_command',
+          output: { type: 'text', value: 'Todos updated' },
+        },
+      ],
+    },
+  ]
+
+  assert.throws(
+    () => sanitizeHistoryForProvider(history, 'stream', 1),
+    (error: any) =>
+      error instanceof AppError &&
+      error.code === 'VALIDATION' &&
+      error.message.includes('tool-call 缺少 toolCallId') &&
+      error.message.includes('tool-result 缺少 toolCallId')
+  )
+})
+
 test('validateModelHistoryForProvider rejects duplicate tool-call and tool-result ids', () => {
   const history: ModelMessage[] = [
     {

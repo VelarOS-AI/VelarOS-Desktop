@@ -99,6 +99,7 @@ export {
   normalizeIntentText,
 } from './IntentSignals'
 export {
+  markLatestUserMessagePromptCacheBreakpoint,
   mergeSessionPromptCacheProviderOptions,
   resolveSessionPromptCacheKey,
 } from './model-request-options'
@@ -229,11 +230,18 @@ export type {
 } from './SoloContextOverflowTurnRunner'
 export { executeSoloStreamTurnWithContextRecovery } from './SoloContextOverflowTurnRunner'
 export type {
+  SoloFinishingGateBlockTracker,
+  SoloFinishingGateContinueReason,
   RunSoloFinishingGateInput,
   SoloFinishingGateEvents,
+  SoloFinishingGateRepeatableReason,
   SoloFinishingGateResult,
 } from './SoloFinishingGate'
-export { runSoloFinishingGate } from './SoloFinishingGate'
+export {
+  createSoloFinishingGateBlockTracker,
+  resetSoloFinishingGateBlockTracker,
+  runSoloFinishingGate,
+} from './SoloFinishingGate'
 export type {
   ExecuteSoloModeStreamLoopArgs,
   SoloLoopEvents,

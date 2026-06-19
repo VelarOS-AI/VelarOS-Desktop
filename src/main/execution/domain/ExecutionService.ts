@@ -27,6 +27,7 @@ import type {
 
 import type { SubAgentGuidanceRelayService } from '../../agent/SubAgentGuidanceRelayService'
 import { storagePathService } from '../../storage/core/PathService'
+import type { WorkspaceCollaborationCoordinator } from '../../workspace/collaboration'
 import type { WorkspaceAgentSignalsCoordinator, WorkspaceRootService } from '../../workspace/domain'
 
 import { ExecutionAgentEventFacade } from './ExecutionAgentEventFacade'
@@ -40,6 +41,7 @@ interface ExecutionServiceOptions {
   store?: ExecutionStore
   guidanceRelayRegistry?: SubAgentGuidanceRelayRegistry
   guidanceRelayService?: SubAgentGuidanceRelayService
+  workspaceCollaborationCoordinator?: WorkspaceCollaborationCoordinator
 }
 
 /**
@@ -83,7 +85,7 @@ class ExecutionService {
   private readonly managedRunner: ManagedExecutionRunner
 
   constructor(
-    workspaceRootService: WorkspaceRootService,
+    private readonly workspaceRootService: WorkspaceRootService,
     private readonly workspaceAgentSignals: WorkspaceAgentSignalsCoordinator,
     options: ExecutionServiceOptions = {}
   ) {
@@ -95,7 +97,7 @@ class ExecutionService {
       })
     this.guidanceRelayRegistry =
       options.guidanceRelayRegistry ?? new SubAgentGuidanceRelayRegistry()
-    this.guidanceRelayService = options.guidanceRelayService ?? null
+    this.guidanceRelayService = toNullable(options.guidanceRelayService)
 
     // records 是最底层状态写入口，其他协作者通过它读写执行记录。
     this.records = new ExecutionRecords(
@@ -138,7 +140,9 @@ class ExecutionService {
       records: this.records,
       sourceSessionGuard: this.sourceSessionGuard,
       store: this.store,
+      workspaceRootService: this.workspaceRootService,
       workspaceAgentSignals: this.workspaceAgentSignals,
+      workspaceCollaborationCoordinator: options.workspaceCollaborationCoordinator,
       createToolExecutionApi: (execution) => createToolExecutionApi(execution, this),
       handleAgentEvent: (executionId, event) =>
         this.agentEventFacade.handleAgentEvent(executionId, event),

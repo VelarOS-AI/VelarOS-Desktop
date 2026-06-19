@@ -11,6 +11,7 @@ import {
   type StreamToolProgressPayload,
   type StreamToolResultEffects,
 } from '@velaros/core/types'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
 
 import { ContextCodeEditRecallGuard } from '../agent/context/ContextCodeEditRecallGuard'
 import type { ContextPayloadStore } from '../agent/context/ContextPayloadStore'
@@ -41,9 +42,15 @@ import type {
   ToolExecutionPrepared,
   ToolFailureResult,
 } from './ExecutionPolicy'
+import {
+  buildToolFailureResult as buildStructuredToolFailureResult,
+  type ToolFailureBuildOptions,
+} from './ExecutionPolicyFailures'
 import { liftGenericModelImage } from './modelImageLift'
 
 const log = logRuntime.tag('ToolExecutor')
+const ToolAbortSettlementGraceMs = 250
+const ToolCancelledByUserReason = 'Cancelled by user'
 
 interface ToolExecutorEvents {
   emitRuntime(event: ChatRuntimeEvent): void
@@ -98,6 +105,11 @@ export interface ToolResult {
   evidence?: ChatContextEvidenceRecord[]
   modelImage?: ToolResultModelImage
 }
+
+type ToolExecutionSettlement =
+  | { status: 'completed'; result: ToolResult }
+  | { status: 'failed'; error: unknown }
+  | { status: 'aborted' }
 
 /**
  * 工具执行编排器。
@@ -195,17 +207,15 @@ export class ToolExecutor {
     isConcurrencySafe: boolean
   ): void {
     // TODO[主链路-47]: tool-call 从模型流进入这里；并发安全工具可并行，有副作用工具会排队串行。
-    const pendingArgs = args ?? {}
     const canonicalToolName = this.executionPolicy.resolveCanonicalToolName(toolName)
+    const providerArgs = this.readProviderToolArgs(canonicalToolName, args)
+    const pendingArgs = providerArgs.ok ? providerArgs.args : {}
     const canonicalConcurrencySafe =
-      canonicalToolName === toolName
+      !providerArgs.ok
+        ? false
+        : canonicalToolName === toolName
         ? isConcurrencySafe
         : this.executionPolicy.resolveConcurrencySafe(canonicalToolName, pendingArgs)
-    const guardDecision = this.codeEditRecallGuard.evaluate({
-      messages: this.contextAttentionGuardMessages,
-      toolName: canonicalToolName,
-      recalledRefs: [...this.recalledContextRefs],
-    })
     const pending: PendingTool = {
       toolCallId,
       toolName: canonicalToolName,
@@ -215,6 +225,25 @@ export class ToolExecutor {
       status: 'queued',
     }
     this.tools.push(pending)
+    if (!providerArgs.ok) {
+      pending.status = 'executing'
+      pending.promise = this.finalizeResult(pending, {
+        toolCallId,
+        toolName: canonicalToolName,
+        args: pendingArgs,
+        error: providerArgs.reason,
+        result: providerArgs.result,
+      }).finally(() => {
+        pending.status = 'done'
+        this.drainQueue()
+      })
+      return
+    }
+    const guardDecision = this.codeEditRecallGuard.evaluate({
+      messages: this.contextAttentionGuardMessages,
+      toolName: canonicalToolName,
+      recalledRefs: [...this.recalledContextRefs],
+    })
     if (!guardDecision.allowed) {
       pending.status = 'executing'
       pending.promise = this.finalizeResult(pending, {
@@ -328,7 +357,7 @@ export class ToolExecutor {
     }
 
     if (this.ctx.abortSignal.aborted) {
-      const reason = 'Cancelled by user'
+      const reason = ToolCancelledByUserReason
       return this.finalizeResult(tool, {
         toolCallId: tool.toolCallId,
         toolName: tool.toolName,
@@ -423,11 +452,12 @@ export class ToolExecutor {
           isConcurrencySafe: tool.isConcurrencySafe,
           toolContext: decision.prepared.toolContext,
         }
-        result = await this.executePreparedTool(
+        result = await this.executePreparedToolWithAbortSettlement(
           tool,
           decision.prepared,
           tool.args,
-          executionToolName
+          executionToolName,
+          toolAbort.signal
         )
         if (!result.error) {
           this.loopGuard.recordSuccess({
@@ -437,10 +467,13 @@ export class ToolExecutor {
           })
         }
       }
-      log.info('tool execute end', {
+      const status = result.error ? 'error' : 'completed'
+      const logEnd = result.error ? log.warn.bind(log) : log.info.bind(log)
+      logEnd('tool execute end', {
         name: tool.toolName,
         id: tool.toolCallId,
-        status: 'completed',
+        status,
+        error: toOptional(result.error),
         durationMs: Date.now() - startedAt,
       })
     } catch (err) {
@@ -594,6 +627,97 @@ export class ToolExecutor {
     return liftGenericModelImage(enhanced, output)
   }
 
+  private async executePreparedToolWithAbortSettlement(
+    tool: PendingTool,
+    prepared: ToolExecutionPrepared,
+    args: Record<string, unknown> | undefined,
+    toolName: string,
+    abortSignal: AbortSignal
+  ): Promise<ToolResult> {
+    const execution = this.executePreparedTool(tool, prepared, args, toolName).then(
+      (result): ToolExecutionSettlement => ({ status: 'completed', result }),
+      (error): ToolExecutionSettlement => ({ status: 'failed', error })
+    )
+    const abortSettlement = this.createAbortSettlement(abortSignal)
+
+    try {
+      const settlement = await Promise.race([execution, abortSettlement.promise])
+      switch (settlement.status) {
+        case 'completed':
+          return settlement.result
+        case 'failed':
+          throw settlement.error
+        case 'aborted': {
+          const reason = this.resolveAbortSettlementReason()
+          log.warn('tool ignored abort; settling as cancelled', {
+            name: toolName,
+            id: tool.toolCallId,
+            graceMs: ToolAbortSettlementGraceMs,
+            reason,
+          })
+          return {
+            toolCallId: tool.toolCallId,
+            toolName,
+            error: reason,
+            result: this.buildToolFailureResult('tool_cancelled', reason, toolName, {
+              details: {
+                graceMs: ToolAbortSettlementGraceMs,
+              },
+            }),
+          }
+        }
+      }
+    } finally {
+      abortSettlement.cleanup()
+    }
+  }
+
+  private createAbortSettlement(abortSignal: AbortSignal): {
+    promise: Promise<ToolExecutionSettlement>
+    cleanup: () => void
+  } {
+    const timers = new TimerScope({ name: 'ToolExecutor.abortSettlement' })
+    let onAbort: Nullable<() => void> = null
+    let cleaned = false
+    const promise = new Promise<ToolExecutionSettlement>((resolve) => {
+      const scheduleSettlement = (): void => {
+        if (cleaned) return
+
+        timers.after(ToolAbortSettlementGraceMs, () => resolve({ status: 'aborted' }), {
+          label: 'ToolExecutor.abortSettlement.grace',
+          unref: true,
+        })
+      }
+
+      if (abortSignal.aborted) {
+        scheduleSettlement()
+        return
+      }
+
+      onAbort = scheduleSettlement
+      abortSignal.addEventListener('abort', onAbort, { once: true })
+    })
+
+    return {
+      promise,
+      cleanup: () => {
+        cleaned = true
+        if (onAbort) {
+          abortSignal.removeEventListener('abort', onAbort)
+        }
+        timers.dispose()
+      },
+    }
+  }
+
+  private resolveAbortSettlementReason(): string {
+    if (this.siblingErrored && this.siblingAbort.signal.aborted) {
+      return `Cancelled: sibling tool "${this.siblingErrorName}" failed`
+    }
+
+    return ToolCancelledByUserReason
+  }
+
   private async finalizeResult(tool: PendingTool, result: ToolResult): Promise<ToolResult> {
     // 提取 notice（user-action-card / workspace-auto-approval / workspace-switch / system-tool-install 等嵌在结果里）、
     const materialized = await this.materializer.materialize({
@@ -737,13 +861,45 @@ export class ToolExecutor {
   private buildToolFailureResult(
     error: string,
     reason: string,
-    toolName: string
+    toolName: string,
+    options: ToolFailureBuildOptions = {}
   ): ToolFailureResult {
+    return buildStructuredToolFailureResult(error, reason, toolName, options)
+  }
+
+  private readProviderToolArgs(
+    toolName: string,
+    args: unknown
+  ):
+    | { ok: true; args: Record<string, unknown> }
+    | { ok: false; reason: string; result: ToolFailureResult } {
+    if (!isPresent(args)) return { ok: true, args: {} }
+    if (isPlainObject(args)) return { ok: true, args: args as Record<string, unknown> }
+
+    const receivedType = this.describeProviderToolArgsType(args)
+    const reason = `Tool arguments for "${toolName}" must be a JSON object; received ${receivedType}.`
     return {
-      error,
+      ok: false,
       reason,
-      toolName,
+      result: this.buildToolFailureResult('schema_validation_failed', reason, toolName, {
+        code: 'VALIDATION',
+        details: {
+          receivedType,
+          schemaIssues: [{ path: '', message: reason }],
+        },
+        nextActions: [
+          '重建 args：读取当前可见工具 schema，只传 schema.properties 声明的字段。',
+          '不要把整段 JSON、数组或自然语言字符串作为工具参数；工具参数必须是 object。',
+          '如果参数流像是截断或串行化错误，重新发起该工具调用。',
+        ],
+      }),
     }
+  }
+
+  private describeProviderToolArgsType(value: unknown): string {
+    if (!isPresent(value)) return 'null'
+    if (isArray(value)) return 'array'
+    return typeof value
   }
 
   private applyRepeatedFailureBatchGuard(results: ToolResult[]): void {

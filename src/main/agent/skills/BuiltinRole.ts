@@ -88,6 +88,7 @@ class BuiltinRoleProvider implements AgentSkillProvider {
       createSkillDefinition({
         id: `builtin-role:${roleId}`,
         label: `${BuiltinRoleLabels[roleId as AgentRoleId]}角色技能`,
+        description: `VelarOS ${roleId} 角色的默认行为、边界和工具使用规则。`,
         provider: this,
         roleIds: [roleId as AgentRoleId],
         priority: 0,

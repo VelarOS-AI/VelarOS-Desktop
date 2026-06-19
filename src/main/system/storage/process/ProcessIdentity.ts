@@ -1,7 +1,10 @@
 import { execFileSync } from 'node:child_process'
 
 import type { SystemBackgroundTaskStatus } from '@velaros/core/types'
-import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
+import {
+  PlatformCompatibility,
+  platformCompatibility,
+} from '@velaros/core/utils/PlatformCompatibilityHelper'
 
 const MAX_PROCESS_START_TIME_BUFFER = 32 * 1024
 const log = Log.tag('ProcessIdentityStore')
@@ -12,6 +15,12 @@ interface BackgroundTaskProcessController {
   terminate(pid: number, signal: NodeJS.Signals): void
 }
 
+interface ProcessIdentityStoreOptions {
+  platform?: NodeJS.Platform
+  execFileSync?: typeof execFileSync
+  kill?: typeof process.kill
+}
+
 /**
  * 后台任务进程身份采样器。
  *
@@ -19,12 +28,24 @@ interface BackgroundTaskProcessController {
  * 在支持 `ps lstart` 的平台上记录启动时间，并在查询/终止前校验 pid + startTime。
  */
 class ProcessIdentityStore implements BackgroundTaskProcessController {
+  private readonly platform: NodeJS.Platform
+  private readonly platformTools: PlatformCompatibility
+  private readonly execFileSync: typeof execFileSync
+  private readonly kill: typeof process.kill
+
+  constructor(options: ProcessIdentityStoreOptions = {}) {
+    this.platform = options.platform ?? platformCompatibility.getPlatform()
+    this.platformTools = new PlatformCompatibility({ platform: this.platform, env: process.env })
+    this.execFileSync = options.execFileSync ?? execFileSync
+    this.kill = options.kill ?? process.kill
+  }
+
   public captureProcessStartedAt(pid: number): Nullable<string> {
-    const commandSpec = platformCompatibility.getProcessStartTimeCommandSpec(pid)
+    const commandSpec = this.platformTools.getProcessStartTimeCommandSpec(pid)
     if (!commandSpec) return null
 
     try {
-      const output = execFileSync(commandSpec.file, commandSpec.args, {
+      const output = this.execFileSync(commandSpec.file, commandSpec.args, {
         encoding: 'utf8',
         maxBuffer: MAX_PROCESS_START_TIME_BUFFER,
       })
@@ -51,9 +72,15 @@ class ProcessIdentityStore implements BackgroundTaskProcessController {
   }
 
   public terminate(pid: number, signal: NodeJS.Signals): void {
-    const killPid = platformCompatibility.getProcessKillPid(pid)
+    if (this.platform === 'win32') {
+      const args = ['/PID', String(pid), '/T', ...(signal === 'SIGKILL' ? ['/F'] : [])]
+      this.execFileSync('taskkill', args, { stdio: 'ignore' })
+      return
+    }
+
+    const killPid = this.platformTools.getProcessKillPid(pid)
     try {
-      process.kill(killPid, signal)
+      this.kill(killPid, signal)
       return
     } catch (error) {
       if (killPid === pid) throw error
@@ -65,12 +92,12 @@ class ProcessIdentityStore implements BackgroundTaskProcessController {
       })
     }
 
-    process.kill(pid, signal)
+    this.kill(pid, signal)
   }
 
   private resolvePidExistence(pid: number): SystemBackgroundTaskStatus {
     try {
-      process.kill(pid, 0)
+      this.kill(pid, 0)
       return 'running'
     } catch (error) {
       if (isObject(error) && error) {

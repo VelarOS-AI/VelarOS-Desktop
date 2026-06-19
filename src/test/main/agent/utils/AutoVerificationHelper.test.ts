@@ -57,7 +57,12 @@ function createToolContext(args: {
     sessionId: 'session-1',
     locale: 'zh-CN',
     grantedPermissions: new Set(),
+    planningMode: false,
     selectedSkillIds: [],
+    skills: {
+      listRoleSkills: () => [],
+      readRoleSkill: () => null,
+    },
     browserControlMode: 'code-first',
     hasWorkspaceRoot: () => true,
     isBrowserModeActive: () => false,

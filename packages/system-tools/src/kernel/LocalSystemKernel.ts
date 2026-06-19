@@ -1,8 +1,9 @@
-import { spawn } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { lstat, readdir } from 'node:fs/promises'
 import { cpus, freemem, homedir, loadavg, platform, release, totalmem } from 'node:os'
 import { basename, extname, isAbsolute, join, relative, resolve } from 'node:path'
+import { promisify } from 'node:util'
 
 import { WorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
 import {
@@ -56,8 +57,21 @@ import type {
   WorkspaceRootEntry,
   WorkspaceSearchMatch,
 } from '@velaros/core/types'
-import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
+import {
+  type CommandSpec,
+  PlatformCompatibility,
+} from '@velaros/core/utils/PlatformCompatibilityHelper'
+import { shouldReapForegroundProcessGroupAfterExit } from '@velaros/core/utils/CommandExecutionPolicy'
 import { createSystemSearchIgnorePolicy } from '@velaros/core/utils/SystemSearchIgnorePolicy'
+import {
+  parseCpuUsagePercent,
+  parseDiskStats,
+  parseOpenPortEntries,
+  parseProcessRows,
+  parseSwapStats,
+  type ByteStats,
+  type RawPortEntry,
+} from '@velaros/core/utils/SystemProcessParsers'
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
 import { readSystemTextFile } from '../atomic/Filesystem.js'
@@ -69,6 +83,7 @@ const DEFAULT_SEARCH_LIMIT = 60
 const DEFAULT_SEARCH_MAX_DEPTH = 6
 const FORCE_KILL_DELAY_MS = 1_000
 const MAX_SEARCH_FILE_BYTES = 1024 * 1024
+const MAX_PLATFORM_COMMAND_BUFFER = 8 * 1024 * 1024
 const LOCAL_KERNEL_CAPABILITIES: SystemCapabilityId[] = [
   'workspace-roots',
   'run-command',
@@ -80,11 +95,12 @@ const LOCAL_KERNEL_CAPABILITIES: SystemCapabilityId[] = [
 
 const localBackgroundTasks = new Map<string, SystemBackgroundTaskRecord>()
 const log = Log.tag('LocalSystemKernel')
+const execFileAsync = promisify(execFile)
 
 interface LocalSystemKernelOptions {
   cwd: string
   homeDir?: string
-  platform?: string
+  platform?: NodeJS.Platform
 }
 
 export function createLocalSystemKernel(options: LocalSystemKernelOptions): SystemToolSystemApi {
@@ -94,13 +110,18 @@ export function createLocalSystemKernel(options: LocalSystemKernelOptions): Syst
 class LocalSystemKernel implements SystemToolSystemApi {
   private readonly workspaceRoots: WorkspaceRootEntry[]
   private readonly homeDir: string
-  private readonly hostPlatform: string
+  private readonly hostPlatform: NodeJS.Platform
+  private readonly platformTools: PlatformCompatibility
   private activeWorkspaceRoot: Nullable<string>
 
   constructor(options: LocalSystemKernelOptions) {
     const root = resolve(options.cwd)
     this.homeDir = options.homeDir ?? homedir()
     this.hostPlatform = options.platform ?? platform()
+    this.platformTools = new PlatformCompatibility({
+      platform: this.hostPlatform,
+      env: process.env,
+    })
     this.activeWorkspaceRoot = root
     this.workspaceRoots = [
       {
@@ -130,7 +151,7 @@ class LocalSystemKernel implements SystemToolSystemApi {
   }
 
   public async inspectEnvironment(commands: string[] = []): Promise<SystemEnvironmentInspection> {
-    const pathEntries = (process.env.PATH ?? '').split(':').filter(Boolean)
+    const pathEntries = this.platformTools.getPathEntries(process.env)
     const commandAvailability = await Promise.all(
       commands.map(async (name) => ({
         name,
@@ -140,7 +161,7 @@ class LocalSystemKernel implements SystemToolSystemApi {
 
     return {
       os: {
-        platform: platform(),
+        platform: this.hostPlatform,
         arch: process.arch,
         release: release(),
         homeDir: homedir(),
@@ -164,29 +185,42 @@ class LocalSystemKernel implements SystemToolSystemApi {
     const totalMemory = totalmem()
     const usedMemory = totalMemory - freemem()
     const [oneMinute, fiveMinutes, fifteenMinutes] = loadavg()
+    const cpuCoreCount = Math.max(cpus().length, 1)
+    const [cpuUsagePercent, diskStats, swapStats, topProcesses] = await Promise.all([
+      this.readCpuUsagePercent(),
+      this.readDiskStats(),
+      this.readSwapStats(),
+      this.listProcesses({ limit: 5 }),
+    ])
+    const swapUsagePercent = swapStats && swapStats.totalBytes > 0
+      ? (swapStats.usedBytes / swapStats.totalBytes) * 100
+      : null
+    const diskUsagePercent = diskStats && diskStats.totalBytes > 0
+      ? (diskStats.usedBytes / diskStats.totalBytes) * 100
+      : null
 
     return {
       sampledAt: Date.now(),
-      cpuUsagePercent: null,
-      cpuCoreCount: cpus().length,
+      cpuUsagePercent,
+      cpuCoreCount,
       memoryUsedBytes: usedMemory,
       memoryTotalBytes: totalMemory,
       memoryUsagePercent: totalMemory > 0 ? (usedMemory / totalMemory) * 100 : 0,
-      swapUsedBytes: null,
-      swapTotalBytes: null,
-      swapUsagePercent: null,
-      diskUsedBytes: null,
-      diskTotalBytes: null,
-      diskUsagePercent: null,
+      swapUsedBytes: toNullable(swapStats?.usedBytes),
+      swapTotalBytes: toNullable(swapStats?.totalBytes),
+      swapUsagePercent,
+      diskUsedBytes: toNullable(diskStats?.usedBytes),
+      diskTotalBytes: toNullable(diskStats?.totalBytes),
+      diskUsagePercent,
       loadAverage: { oneMinute, fiveMinutes, fifteenMinutes },
       levels: {
-        cpu: 'unknown',
+        cpu: this.metricLevel(cpuUsagePercent, 60, 85),
         memory: this.metricLevel(totalMemory > 0 ? (usedMemory / totalMemory) * 100 : 0),
-        swap: 'unknown',
-        disk: 'unknown',
-        load: this.metricLevel((oneMinute / Math.max(1, cpus().length)) * 100),
+        swap: this.metricLevel(swapUsagePercent, 35, 60),
+        disk: this.metricLevel(diskUsagePercent, 80, 90),
+        load: this.metricLevel((oneMinute / cpuCoreCount) * 100, 80, 120),
       },
-      topProcesses: await this.listProcesses({ limit: 5 }),
+      topProcesses,
     }
   }
 
@@ -207,24 +241,27 @@ class LocalSystemKernel implements SystemToolSystemApi {
   }
 
   public async listProcesses(options: SystemProcessQueryOptions = {}): Promise<SystemProcessInfo[]> {
-    const output = await this.runShellCapture(
-      'ps -axo pid=,ppid=,user=,pcpu=,rss=,stat=,comm=,command=',
-      this.activeWorkspaceRoot ?? homedir()
-    )
+    const commandSpec = this.platformTools.getProcessListCommandSpec()
+    if (!commandSpec) return []
+
+    const output = await this.runPlatformCommand(commandSpec)
     const limit = options.limit ?? 50
     const pids = new Set(options.pids ?? [])
+    const currentUser = this.getCurrentUsername()
 
-    return output.stdout
-      .split(/\r?\n/)
-      .map((line) => this.parseProcessLine(line))
-      .filter((processInfo): processInfo is SystemProcessInfo => Boolean(processInfo))
+    return parseProcessRows(output.stdout, this.hostPlatform)
+      .map((row): SystemProcessInfo => ({
+        ...row,
+        cwd: null,
+        startTime: row.startTime || null,
+      }))
       .filter((processInfo) => {
         if (options.pid && processInfo.pid !== options.pid) return false
         if (pids.size > 0 && !pids.has(processInfo.pid)) return false
         if (options.name && !processInfo.name.includes(options.name)) return false
         if (options.commandContains && !processInfo.command.includes(options.commandContains)) return false
         if (options.user && processInfo.user !== options.user) return false
-        if (options.onlyCurrentUser && processInfo.user !== process.env.USER) return false
+        if (options.onlyCurrentUser && !this.isCurrentUser(processInfo.user, currentUser)) return false
         if (options.minCpuPercent && processInfo.cpuPercent < options.minCpuPercent) return false
         if (options.minMemoryBytes && processInfo.memoryBytes < options.minMemoryBytes) return false
         return true
@@ -233,17 +270,17 @@ class LocalSystemKernel implements SystemToolSystemApi {
   }
 
   public async listOpenPorts(options: SystemOpenPortQueryOptions = {}): Promise<SystemOpenPortInfo[]> {
-    const output = await this.runShellCapture('lsof -nP -iTCP -sTCP:LISTEN', homedir(), {
-      tolerateFailure: true,
-    })
+    const commandSpec = this.platformTools.getOpenPortInspectionCommandSpec()
+    if (!commandSpec) return []
+
+    const output = await this.runPlatformCommand(commandSpec, { tolerateLsofEmptyResult: true })
     const limit = options.limit ?? 50
     const ports = new Set(options.ports ?? [])
+    const rawEntries = parseOpenPortEntries(output.stdout, this.hostPlatform)
+    const processInfoByPid = await this.loadPortProcessInfo(rawEntries, !!options.includeCwd)
 
-    return output.stdout
-      .split(/\r?\n/)
-      .slice(1)
-      .map((line) => this.parseOpenPortLine(line))
-      .filter((entry): entry is SystemOpenPortInfo => Boolean(entry))
+    return rawEntries
+      .map((entry) => this.toOpenPortInfo(entry, processInfoByPid))
       .filter((entry) => {
         if (options.pid && entry.pid !== options.pid) return false
         if (options.processName && !entry.processName?.includes(options.processName)) return false
@@ -254,6 +291,81 @@ class LocalSystemKernel implements SystemToolSystemApi {
         return true
       })
       .slice(0, limit)
+  }
+
+  private async readCpuUsagePercent(): Promise<Nullable<number>> {
+    const commandSpec = this.platformTools.getCpuUsageCommandSpec()
+    if (!commandSpec) return null
+
+    try {
+      const output = await this.runPlatformCommand(commandSpec)
+      return parseCpuUsagePercent(output.stdout, this.hostPlatform)
+    } catch (error) {
+      log.debug('failed to read local kernel CPU usage', { error })
+      return null
+    }
+  }
+
+  private async readDiskStats(): Promise<Nullable<ByteStats>> {
+    const commandSpec = this.platformTools.getDiskStatsCommandSpec()
+    if (!commandSpec) return null
+
+    try {
+      const output = await this.runPlatformCommand(commandSpec)
+      return parseDiskStats(output.stdout, this.hostPlatform)
+    } catch (error) {
+      log.debug('failed to read local kernel disk stats', { error })
+      return null
+    }
+  }
+
+  private async readSwapStats(): Promise<Nullable<ByteStats>> {
+    const commandSpec = this.platformTools.getSwapStatsCommandSpec()
+    if (!commandSpec) return null
+
+    try {
+      const output = await this.runPlatformCommand(commandSpec)
+      return parseSwapStats(output.stdout, this.hostPlatform)
+    } catch (error) {
+      log.debug('failed to read local kernel swap stats', { error })
+      return null
+    }
+  }
+
+  private async loadPortProcessInfo(
+    entries: RawPortEntry[],
+    includeCwd: boolean
+  ): Promise<Map<number, SystemProcessInfo>> {
+    const pids = [
+      ...new Set(entries.map((entry) => entry.pid).filter((pid): pid is number => isPresent(pid))),
+    ]
+    if (pids.isEmpty) return new Map()
+
+    const processes = await this.listProcesses({
+      pids,
+      includeCwd,
+      limit: pids.length,
+    })
+
+    return new Map(processes.map((processInfo) => [processInfo.pid, processInfo]))
+  }
+
+  private toOpenPortInfo(
+    entry: RawPortEntry,
+    processInfoByPid: Map<number, SystemProcessInfo>
+  ): SystemOpenPortInfo {
+    const processInfo = entry.pid ? toNullable(processInfoByPid.get(entry.pid)) : null
+
+    return {
+      port: entry.port,
+      protocol: 'tcp',
+      pid: entry.pid,
+      processName: processInfo?.name ?? entry.processName,
+      command: toNullable(processInfo?.command ?? entry.processName),
+      address: entry.address,
+      state: entry.state,
+      cwd: toNullable(processInfo?.cwd),
+    }
   }
 
   public listCommandRuns(options: SystemCommandRunQueryOptions = {}): SystemCommandRunRecord[] {
@@ -402,7 +514,7 @@ class LocalSystemKernel implements SystemToolSystemApi {
 
   public async revealPath(path: string): Promise<SystemRevealPathResult> {
     const targetPath = this.resolvePath(path)
-    if (platform() === 'darwin') {
+    if (this.hostPlatform === 'darwin') {
       await this.runOpenCommand({ command: 'open', args: ['-R', targetPath] })
     } else {
       await this.runOpenCommand(this.platformOpenCommand(targetPath))
@@ -415,14 +527,12 @@ class LocalSystemKernel implements SystemToolSystemApi {
     options: SystemOpenApplicationOptions = {}
   ): Promise<SystemOpenApplicationResult> {
     const args = options.args ?? []
-    if (platform() === 'darwin') {
-      const openArgs = ['-a', application]
-      if (options.targetPath) openArgs.push(this.resolvePath(options.targetPath))
-      if (args.length > 0) openArgs.push('--args', ...args)
-      await this.runOpenCommand({ command: 'open', args: openArgs })
-    } else {
-      await this.runOpenCommand({ command: application, args: options.targetPath ? [options.targetPath, ...args] : args })
-    }
+    const commandSpec = this.platformTools.getOpenApplicationCommandSpec(
+      application,
+      args,
+      options.targetPath ? this.resolvePath(options.targetPath) : undefined
+    )
+    await this.runOpenCommand({ command: commandSpec.file, args: commandSpec.args })
 
     return {
       application,
@@ -444,7 +554,7 @@ class LocalSystemKernel implements SystemToolSystemApi {
       const child = spawn(command, {
         cwd,
         shell: this.getShellPath(),
-        detached: true,
+        detached: this.platformTools.shouldUseDetachedProcessGroup(),
         stdio: 'ignore',
         env: process.env,
       })
@@ -795,7 +905,7 @@ class LocalSystemKernel implements SystemToolSystemApi {
       const child = spawn(command, {
         cwd,
         shell: this.getShellPath(),
-        detached: platformCompatibility.shouldUseDetachedProcessGroup(),
+        detached: this.platformTools.shouldUseDetachedProcessGroup(),
         env: process.env,
       })
       const maxOutputChars = options.maxOutputChars ?? DEFAULT_OUTPUT_CHARS
@@ -819,10 +929,6 @@ class LocalSystemKernel implements SystemToolSystemApi {
         timeout?.cancel()
         timers.cancelAll()
         options.abortSignal?.removeEventListener('abort', abort)
-        if (!options.tolerateFailure && result.exitCode !== 0 && command.startsWith('lsof ')) {
-          resolvePromise({ ...result, timedOut, aborted })
-          return
-        }
         resolvePromise({ ...result, timedOut, aborted })
       }
 
@@ -871,9 +977,37 @@ class LocalSystemKernel implements SystemToolSystemApi {
         rejectPromise(error)
       })
       child.on('close', (exitCode, signal) => {
+        this.reapForegroundProcessGroupAfterExit(child.pid, command)
         finish({ exitCode, signal, stdout, stderr })
       })
     })
+  }
+
+  private async runPlatformCommand(
+    commandSpec: CommandSpec,
+    options: { tolerateLsofEmptyResult?: boolean } = {}
+  ): Promise<{ stdout: string }> {
+    try {
+      return await execFileAsync(commandSpec.file, commandSpec.args, {
+        env: process.env,
+        maxBuffer: MAX_PLATFORM_COMMAND_BUFFER,
+      })
+    } catch (error) {
+      const maybeError = error as NodeJS.ErrnoException & {
+        stdout?: string
+        stderr?: string
+        code?: number | string
+      }
+
+      if (
+        options.tolerateLsofEmptyResult &&
+        commandSpec.file === 'lsof' &&
+        String(maybeError.code) === '1' &&
+        !maybeError.stderr?.trim()
+      ) return { stdout: maybeError.stdout ?? '' }
+
+      throw new AppError('PLATFORM', `平台命令执行失败：${commandSpec.file}`, error)
+    }
   }
 
   private async runOpenCommand(input: { command: string; args: string[] }): Promise<void> {
@@ -891,18 +1025,13 @@ class LocalSystemKernel implements SystemToolSystemApi {
   }
 
   private buildTerminateCommand(pid: number, force = false): Nullable<string> {
-    if (this.hostPlatform === 'win32') {
-      return `taskkill /PID ${pid} /T${force ? ' /F' : ''}`
-    }
-
-    const signal = force ? '-KILL' : '-TERM'
-    return `kill ${signal} ${platformCompatibility.getProcessKillPid(pid)}`
+    return this.platformTools.getTerminateCommand(pid, force)
   }
 
   private killProcessTree(pid: number, signal: NodeJS.Signals): void {
     if (!pid) return
 
-    const killPid = platformCompatibility.getProcessKillPid(pid)
+    const killPid = this.platformTools.getProcessKillPid(pid)
     try {
       process.kill(killPid, signal)
       return
@@ -927,69 +1056,56 @@ class LocalSystemKernel implements SystemToolSystemApi {
     }
   }
 
-  private platformOpenCommand(targetPath: string): { command: string; args: string[] } {
-    switch (platform()) {
-      case 'darwin':
-        return { command: 'open', args: [targetPath] }
-      case 'win32':
-        return { command: 'cmd', args: ['/c', 'start', '', targetPath] }
-      default:
-        return { command: 'xdg-open', args: [targetPath] }
+  private tryReapProcessTree(pid: number | undefined, signal: NodeJS.Signals): void {
+    if (!pid) return
+
+    try {
+      this.killProcessTree(pid, signal)
+    } catch (error) {
+      if (isObject(error) && ((error as NodeJS.ErrnoException).code === 'ESRCH' || (error as NodeJS.ErrnoException).errno === 3)) return
+
+      log.warn('failed to reap command process tree', {
+        pid,
+        signal,
+        error,
+      })
     }
+  }
+
+  private reapForegroundProcessGroupAfterExit(pid: number | undefined, command: string): void {
+    if (!pid) return
+    if (!this.platformTools.shouldUseDetachedProcessGroup()) return
+    if (!shouldReapForegroundProcessGroupAfterExit(command)) return
+
+    this.tryReapProcessTree(pid, 'SIGTERM')
+    const timers = new TimerScope({ name: 'LocalSystemKernel.reapForegroundProcessGroupAfterExit' })
+    timers.after(FORCE_KILL_DELAY_MS, () => {
+      this.tryReapProcessTree(pid, 'SIGKILL')
+      timers.dispose()
+    }, {
+      label: 'force-kill',
+      unref: true,
+    })
+  }
+
+  private platformOpenCommand(targetPath: string): { command: string; args: string[] } {
+    const commandSpec = this.platformTools.getOpenExternalFallbackSpec(targetPath, process.env)
+    return { command: commandSpec.file, args: commandSpec.args }
   }
 
   private async resolveCommandAvailability(
     name: string
   ): Promise<{ available: boolean; path: Nullable<string> }> {
-    const escapedName = name.replace(/'/g, "'\\''")
-    const result = await this.runShellCapture(`command -v '${escapedName}'`, homedir(), {
+    const probeCommand = this.hostPlatform === 'win32'
+      ? `where ${this.platformTools.quoteShellArg(name)}`
+      : `command -v ${this.platformTools.quoteShellArg(name)}`
+    const result = await this.runShellCapture(probeCommand, homedir(), {
       tolerateFailure: true,
     })
     const commandPath = result.exitCode === 0 ? result.stdout.trim().split(/\r?\n/)[0] : null
     return {
       available: Boolean(commandPath),
       path: commandPath || null,
-    }
-  }
-
-  private parseProcessLine(line: string): Nullable<SystemProcessInfo> {
-    const match = line.match(
-      /^\s*(\d+)\s+(\d+)\s+(\S+)\s+([\d.]+)\s+(\d+)\s+(\S+)\s+(\S+)\s*(.*)$/
-    )
-    if (!match) return null
-    const [, pid, ppid, user, cpuPercent, rssKb, status, commandName, command] = match
-    return {
-      pid: Number(pid),
-      ppid: Number(ppid),
-      user,
-      name: basename(commandName),
-      command: command || commandName,
-      cwd: null,
-      startTime: null,
-      cpuPercent: Number(cpuPercent),
-      memoryBytes: Number(rssKb) * 1024,
-      status,
-    }
-  }
-
-  private parseOpenPortLine(line: string): Nullable<SystemOpenPortInfo> {
-    const fields = line.trim().split(/\s+/)
-    if (fields.length < 9) return null
-    const processName = toNullable(fields[0])
-    const pid = fields[1] ? Number(fields[1]) : null
-    const name = fields.slice(8).join(' ')
-    const portMatch = name.match(/:(\d+)\s+\(LISTEN\)$/)
-    if (!portMatch) return null
-
-    return {
-      port: Number(portMatch[1]),
-      protocol: 'tcp',
-      pid: Number.isFinite(pid) ? pid : null,
-      processName,
-      command: processName,
-      address: name.replace(/\s+\(LISTEN\)$/, ''),
-      state: 'LISTEN',
-      cwd: null,
     }
   }
 
@@ -1070,6 +1186,16 @@ class LocalSystemKernel implements SystemToolSystemApi {
     )
   }
 
+  private getCurrentUsername(): Nullable<string> {
+    return toNullable(process.env.USER ?? process.env.LOGNAME ?? process.env.USERNAME)
+  }
+
+  private isCurrentUser(processUser: string, currentUser: Nullable<string>): boolean {
+    if (!currentUser) return false
+
+    return processUser === currentUser || processUser.endsWith(`\\${currentUser}`)
+  }
+
   private resolvePath(path: string): string {
     const normalizedPath = path.startsWith('~') ? join(this.homeDir, path.slice(1)) : path
     return isAbsolute(normalizedPath)
@@ -1083,12 +1209,18 @@ class LocalSystemKernel implements SystemToolSystemApi {
   }
 
   private getShellPath(): string {
-    return process.env.SHELL || (platform() === 'win32' ? 'cmd.exe' : '/bin/sh')
+    return this.platformTools.getPreferredShellPath(process.env)
   }
 
-  private metricLevel(value: number): 'normal' | 'warn' | 'high' {
-    if (value >= 90) return 'high'
-    if (value >= 75) return 'warn'
+  private metricLevel(
+    value: Nullable<number>,
+    warnThreshold = 75,
+    highThreshold = 90
+  ): 'unknown' | 'normal' | 'warn' | 'high' {
+    if (!isPresent(value) || !Number.isFinite(value)) return 'unknown'
+
+    if (value >= highThreshold) return 'high'
+    if (value >= warnThreshold) return 'warn'
     return 'normal'
   }
 

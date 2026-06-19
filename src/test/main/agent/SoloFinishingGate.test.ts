@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import type { ModelMessage } from 'ai'
 import { test } from 'bun:test'
 
-import { runSoloFinishingGate } from '@velaros/agent-runtime'
+import { createSoloFinishingGateBlockTracker, runSoloFinishingGate } from '@velaros/agent-runtime'
 
 function user(content: string): ModelMessage {
   return { role: 'user', content }
@@ -94,6 +94,60 @@ test('runSoloFinishingGate continues when verification needs a follow-up', async
   assert.deepEqual(result, { status: 'continue', reason: 'verification-followup' })
   assert.match(String(history.at(-1)?.content), /验证失败/)
   assert.deepEqual(emitted, [{ kind: 'turn-end', turn: 4 }])
+})
+
+test('runSoloFinishingGate stops repeated final-readiness blocks', async () => {
+  const history: ModelMessage[] = [user('改完就收尾')]
+  const emitted: unknown[] = []
+  const { log } = logSink()
+  const tracker = createSoloFinishingGateBlockTracker()
+  const baseInput = {
+    history,
+    autoVerificationMode: 'quick' as const,
+    toolContext: {
+      codingSession: {
+        getSnapshot: () => ({
+          modifiedPaths: ['src/main/chat/Service.ts'],
+          hasWorkspaceEdits: true,
+          hasWorkspaceInspection: true,
+          needsChangeInspection: false,
+          needsVerificationCommand: true,
+          reminderIssuedForCurrentEdits: false,
+          verificationReminderIssuedForCurrentEdits: false,
+          latestVerificationStatus: null,
+          activeVerificationFailure: null,
+          consecutiveVerificationFailures: 0,
+        }),
+      },
+    },
+    events: { emitRuntime: (payload: unknown) => emitted.push(payload) },
+    abortSignal: new AbortController().signal,
+    emitAbort: () => {
+      throw new Error('abort should not be emitted')
+    },
+    tickLoopReminders: async () => [],
+    runAutomaticVerification: async () => ({ followupMessage: null, result: null }),
+    finishingGateBlockTracker: tracker,
+    log,
+  }
+
+  const first = await runSoloFinishingGate({ ...baseInput, turn: 9 })
+  const second = await runSoloFinishingGate({ ...baseInput, turn: 10 })
+  const third = await runSoloFinishingGate({ ...baseInput, turn: 11 })
+
+  assert.deepEqual(first, { status: 'continue', reason: 'final-readiness' })
+  assert.deepEqual(second, { status: 'continue', reason: 'final-readiness' })
+  assert.deepEqual(third, {
+    status: 'error',
+    reason: 'repeated-finishing-gate',
+    blockedReason: 'final-readiness',
+  })
+  assert.equal(history.filter((message) => message.role === 'system').length, 3)
+  assert.deepEqual(emitted, [
+    { kind: 'turn-end', turn: 9 },
+    { kind: 'turn-end', turn: 10 },
+    { kind: 'turn-end', turn: 11 },
+  ])
 })
 
 test('runSoloFinishingGate keeps goal mode running until the goal reaches a terminal state', async () => {

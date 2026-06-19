@@ -12,6 +12,7 @@ import type {
   AgentDeveloperContext,
   AgentProviderAdapterConfig,
   AgentRoleId,
+  AgentSkillDescriptor,
   AgentSurfaceId,
   AppLocale,
   BrowserControlMode,
@@ -104,6 +105,18 @@ export interface ToolRuntimeEvidenceApi {
   record: (records: readonly ChatContextEvidenceRecord[]) => void
   /** 读取本次 agent 执行中已产生的 runtime evidence。 */
   list: () => readonly ChatContextEvidenceRecord[]
+}
+
+export interface ToolRoleSkillReadResult {
+  descriptor: AgentSkillDescriptor
+  markdown: string
+}
+
+export interface ToolSkillsApi {
+  /** 列出当前角色和 selectedSkillIds 下可见的技能描述。 */
+  listRoleSkills: () => AgentSkillDescriptor[]
+  /** 读取当前角色可见技能正文；不可见或不存在时返回 null。 */
+  readRoleSkill: (skillId: string) => Nullable<ToolRoleSkillReadResult>
 }
 
 export interface ToolBackgroundJobOutputSnapshot {
@@ -302,6 +315,8 @@ export interface ToolContext {
   runtime?: ToolRuntimeApi
   /** 已授予权限集合，ToolRegistry 会据此过滤工具。 */
   grantedPermissions: ReadonlySet<ToolPermission>
+  /** 本轮是否处于显式计划模式；执行策略只允许只读/计划类工具。 */
+  planningMode: boolean
   /** 当前 session 是否有可用工作区 root。 */
   hasWorkspaceRoot: () => boolean
   /** 当前 session 是否处于 browser site 模式。 */
@@ -314,6 +329,8 @@ export interface ToolContext {
   memory: ToolMemoryApi
   /** 知识 API。 */
   knowledge: ToolKnowledgeApi
+  /** 当前角色可见技能的只读 API。 */
+  skills: ToolSkillsApi
   /** 工作区 API。 */
   workspace: ToolWorkspaceApi
   /** 系统设置中 workspace sandbox 是否启用；实际本轮是否已进入 sandbox 见 workspaceSandbox。 */
@@ -368,6 +385,10 @@ export interface ToolContext {
   getCurrentVisibleToolNames: () => string[]
   /** 写入本轮模型 schema 中真实暴露的工具名。 */
   setCurrentVisibleToolNames: (toolNames: string[]) => void
+  /** 读取某工具本轮暴露给模型时的注册签名，用于拒绝 provider-turn stale tool call。 */
+  getCurrentVisibleToolRegistrationSignature?: (toolName: string) => Nullable<string>
+  /** 写入本轮模型 schema 中真实暴露工具的注册签名。 */
+  setCurrentVisibleToolRegistrationSignatures?: (signatures: Record<string, string>) => void
   /** 读取某工具本轮真实暴露给模型的 surface；base 表示主 schema。 */
   getCurrentVisibleToolSurfaceProfile: (
     toolName: string
@@ -402,6 +423,8 @@ export interface SubAgentOptions {
   allowedTools?: string[]
   /** 子 Agent 身份说明。 */
   identity?: string
+  /** 内部运行作用域：用于隔离子 Agent provider 上下文 epoch。 */
+  contextEpochScope?: string
   /** 传给子 Agent 的补充上下文。 */
   context?: string
   /** 指定子 Agent 角色。 */

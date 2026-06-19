@@ -243,7 +243,7 @@ class CommandRunner {
   /**
    * 启动后台命令。
    *
-   * 进程核心会以 detached process group 启动命令，并把输出写入受管日志；
+   * 进程核心会按当前平台策略启动后台命令，并把输出写入受管日志；
    * 这里返回 pid、logPath 和终止命令，便于 UI 后续查看和终止。
    */
   private async runBackgroundCommand(
@@ -270,7 +270,7 @@ class CommandRunner {
       maxOutputChars,
       logPath,
       startedAt,
-      unsupportedMessage: '当前暂不支持在 Windows 上以后台方式启动命令。',
+      unsupportedMessage: '当前平台暂不支持以后台方式启动命令。',
     })
 
     if (processResult.spawnError) {

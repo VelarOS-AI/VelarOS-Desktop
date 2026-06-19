@@ -13,6 +13,7 @@ import {
   AgentHistoryHelper,
   AgentLoopHistoryManager,
   buildInternalFollowUpContent,
+  validateModelHistoryForProvider,
 } from '@velaros/agent-runtime'
 import { serializeToolResultForModel } from '@velaros/core/utils/toolResultSerialization'
 
@@ -232,6 +233,31 @@ test('compactHistory folds a single oversized conversation into a summary when u
   assert.equal(compaction.history.length, 1)
   assert.equal(compaction.history[0]?.role, 'assistant')
   assert.match(extractText(compaction.history[0] as ModelMessage), /更早的对话已被压缩/)
+})
+
+test('compactHistory preserves the first older user goal as a verbatim user message', () => {
+  const originalGoal = '请完成 VelarOS workspace adapter 的事务化重构。'
+  const history: ModelMessage[] = [
+    { role: 'user', content: originalGoal },
+    { role: 'assistant', content: 'older implementation notes '.repeat(4_000) },
+    ...createLargeUserTurn('older-2', 60_000),
+    { role: 'assistant', content: 'more older work '.repeat(3_000) },
+    ...createLargeUserTurn('latest', 130_000),
+  ]
+
+  const compaction = helper.compactHistory(model, systemPrompt, history, {
+    contextWindow: 50_000,
+  }, {
+    minRecentConversationsToKeep: 1,
+  })
+
+  assert.equal(compaction.compacted, true)
+  assert.ok(
+    compaction.history.some(
+      (message) => message.role === 'user' && message.content === originalGoal
+    )
+  )
+  assert.doesNotMatch(JSON.stringify(compaction.history), /older-2 x{500}/)
 })
 
 test('compactHistory prefers keeping two recent conversations when that already clears the threshold', () => {
@@ -959,6 +985,105 @@ test('sanitizeHistory drops failed assistant turns and their orphan tool results
   )
 })
 
+test('sanitizeHistory backfills interrupted tool results for dangling assistant tool calls', () => {
+  const history: ModelMessage[] = [
+    {
+      role: 'user',
+      content: '读取文件',
+    },
+    {
+      role: 'assistant',
+      content: [
+        {
+          type: 'tool-call',
+          toolCallId: 'call-missing',
+          toolName: 'read_file',
+          input: { path: 'missing.txt' },
+        },
+      ],
+    },
+    {
+      role: 'user',
+      content: '继续',
+    },
+  ]
+
+  const sanitization = helper.sanitizeHistory(history, undefined, {
+    skipPerMessageBudget: true,
+  })
+
+  assert.equal(sanitization.removedMessages, 0)
+  assert.equal(sanitization.changedMessages, 1)
+  assert.deepEqual(
+    sanitization.history.map((message) => message.role),
+    ['user', 'assistant', 'tool', 'user']
+  )
+  assert.deepEqual(validateModelHistoryForProvider(sanitization.history), {
+    valid: true,
+    issues: [],
+  })
+
+  const toolMessage = sanitization.history[2] as {
+    content: Array<{ toolCallId?: string; toolName?: string; output?: { value?: string } }>
+  }
+  const result = toolMessage.content[0]
+  assert.equal(result?.toolCallId, 'call-missing')
+  assert.equal(result?.toolName, 'read_file')
+  assert.match(result?.output?.value ?? '', /previous turn was interrupted/i)
+  assert.deepEqual(
+    sanitization.issues.map((issue) => issue.kind),
+    ['missing-tool-results']
+  )
+  assert.equal(sanitization.issues[0]?.removedMessages, 0)
+  assert.deepEqual(sanitization.issues[0]?.missingToolCallIds, ['call-missing'])
+})
+
+test('sanitizeHistory does not backfill interrupted tool results for duplicate tool call ids', () => {
+  const history: ModelMessage[] = [
+    {
+      role: 'user',
+      content: '读取文件',
+    },
+    {
+      role: 'assistant',
+      content: [
+        {
+          type: 'tool-call',
+          toolCallId: 'call-dup',
+          toolName: 'read_file',
+          input: { path: 'a.txt' },
+        },
+        {
+          type: 'tool-call',
+          toolCallId: 'call-dup',
+          toolName: 'read_file',
+          input: { path: 'b.txt' },
+        },
+      ],
+    },
+    {
+      role: 'user',
+      content: '继续',
+    },
+  ]
+
+  const sanitization = helper.sanitizeHistory(history, undefined, {
+    skipPerMessageBudget: true,
+  })
+
+  assert.equal(sanitization.removedMessages, 1)
+  assert.equal(sanitization.changedMessages, 0)
+  assert.deepEqual(
+    sanitization.history.map((message) => message.role),
+    ['user', 'user']
+  )
+  assert.deepEqual(
+    sanitization.issues.map((issue) => issue.kind),
+    ['missing-tool-results']
+  )
+  assert.deepEqual(sanitization.issues[0]?.missingToolCallIds, ['call-dup', 'call-dup'])
+})
+
 test('sanitizeHistory reports structural tool pairing issues with enough detail to debug', () => {
   const history: ModelMessage[] = [
     {
@@ -997,7 +1122,16 @@ test('sanitizeHistory reports structural tool pairing issues with enough detail 
     skipPerMessageBudget: true,
   })
 
-  assert.equal(sanitization.removedMessages, 2)
+  assert.equal(sanitization.removedMessages, 1)
+  assert.equal(sanitization.changedMessages, 1)
+  assert.deepEqual(
+    sanitization.history.map((message) => message.role),
+    ['user', 'assistant', 'tool', 'user']
+  )
+  assert.deepEqual(validateModelHistoryForProvider(sanitization.history), {
+    valid: true,
+    issues: [],
+  })
   assert.deepEqual(
     sanitization.issues.map((issue) => issue.kind),
     ['missing-tool-results', 'orphan-tool-result']

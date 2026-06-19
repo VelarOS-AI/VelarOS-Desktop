@@ -27,6 +27,7 @@ interface AgentHistoryTurn {
 class HistorySummary {
   private readonly maxSummaryLength = 220
   private readonly maxToolPreviewLength = 180
+  private readonly maxVerbatimUserAnchorLength = 1_200
   private readonly sectionHelper: SummarySectionsHelper
 
   constructor(
@@ -52,6 +53,72 @@ class HistorySummary {
     })
 
     return toNullable(this.sectionHelper.buildCompactionSummaryText(sections))
+  }
+
+  /** 只根据本次被折叠的旧轮次生成摘要，不合并既有压缩摘要。 */
+  public buildFreshCompactionSummary(
+    olderTurns: AgentHistoryTurn[],
+  ): Nullable<string> {
+    return this.buildCompactionSummary(
+      this.sectionHelper.createEmptySummarySections(),
+      olderTurns,
+    )
+  }
+
+  /** 抽取需要跨语义压缩稳定保留的早期用户目标和约束。 */
+  public buildProtectedUserAnchorSummary(
+    olderTurns: AgentHistoryTurn[],
+  ): Nullable<string> {
+    const sections = this.sectionHelper.createEmptySummarySections()
+    let shouldCaptureGoal = true
+    olderTurns.forEach((turn) => {
+      const userPreviews = this.collectTurnMessagePreviews(turn, 'user')
+      const userPreview = toNullable(userPreviews[0])
+      if (shouldCaptureGoal && userPreview) {
+        this.sectionHelper.addSummaryItem(sections, 'goal', userPreview)
+        shouldCaptureGoal = false
+      }
+      this.highlightHelper.extractUserConstraintHighlights(userPreviews).forEach((item) => {
+        this.sectionHelper.addSummaryItem(sections, 'constraints', item)
+      })
+    })
+
+    return toNullable(this.sectionHelper.buildCompactionSummaryText(sections))
+  }
+
+  /**
+   * 选出压缩后仍应以原始 user role 保留的早期目标/约束。
+   *
+   * 语义摘要会改写内容，规则摘要也会裁剪长句；首个短用户目标和显式约束
+   * 属于后续执行的硬边界，保留原文可避免压缩链路把“不要/必须/只能”等要求弱化。
+   */
+  public collectVerbatimUserAnchorMessages(olderTurns: AgentHistoryTurn[]): ModelMessage[] {
+    const anchors: ModelMessage[] = []
+    const seen = new Set<string>()
+    let sawOlderUserText = false
+
+    olderTurns.forEach((turn) => {
+      turn.messages.forEach((message) => {
+        if (message.role !== 'user') return
+
+        const text = this.messageHelper.extractTextContent(message)
+        if (!text) return
+
+        const isFirstOlderUserText = !sawOlderUserText
+        sawOlderUserText = true
+        if (!this.isVerbatimUserAnchorCandidate(message, text)) return
+
+        const isExplicitConstraint =
+          !this.highlightHelper.extractUserConstraintHighlights([text]).isEmpty
+        if (!isFirstOlderUserText && !isExplicitConstraint) return
+
+        if (seen.has(text)) return
+        seen.add(text)
+        anchors.push({ ...message })
+      })
+    })
+
+    return anchors
   }
 
   /** 从模型历史中提取已有压缩摘要，并合并成结构化分段。 */
@@ -104,6 +171,9 @@ class HistorySummary {
       }
     }
 
+    this.highlightHelper.extractUserConstraintHighlights(userPreviews).forEach((item) => {
+      this.sectionHelper.addSummaryItem(sections, 'constraints', item)
+    })
     this.highlightHelper.extractDecisionHighlights(assistantPreviews).forEach((item) => {
       this.sectionHelper.addSummaryItem(sections, 'decisions', item)
     })
@@ -178,6 +248,13 @@ class HistorySummary {
         )
       )
       .filter((preview): preview is string => !!preview)
+  }
+
+  private isVerbatimUserAnchorCandidate(message: ModelMessage, text: string): boolean {
+    return (
+      isString(message.content) &&
+      text.length <= this.maxVerbatimUserAnchorLength
+    )
   }
 
   private getTurnToolNames(turn: AgentHistoryTurn): string[] {

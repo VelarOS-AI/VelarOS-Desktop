@@ -4,6 +4,7 @@ import { promisify } from 'node:util'
 
 import type { SystemMetricLevel, SystemMetricsSnapshot } from '@velaros/core/types'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
+import { parseCpuUsagePercent, parseDiskStats, parseSwapStats } from '@velaros/core/utils/SystemProcessParsers'
 
 import { shellEnvService } from '../../../storage/core/ShellEnv'
 
@@ -85,19 +86,14 @@ class ProcessMetrics {
 
   /** 读取 CPU 使用率。 */
   private async readCpuUsagePercent(shellEnv: NodeJS.ProcessEnv): Promise<Nullable<number>> {
-    const commandSpec = platformCompatibility.getDarwinCpuUsageCommandSpec()
+    const commandSpec = platformCompatibility.getCpuUsageCommandSpec()
     if (commandSpec) {
       try {
         const { stdout } = await execFileAsync(commandSpec.file, commandSpec.args, {
           env: shellEnv,
           maxBuffer: MAX_COMMAND_BUFFER,
         })
-        const match = stdout.match(
-          /CPU usage:\s*([\d.]+)% user,\s*([\d.]+)% sys,\s*([\d.]+)% idle/i
-        )
-        if (!match) return null
-
-        return Number(match[1]) + Number(match[2])
+        return parseCpuUsagePercent(stdout, platformCompatibility.getPlatform())
       } catch (error) {
         this.log.debug('读取 CPU 使用率失败', { error })
         return null
@@ -111,26 +107,15 @@ class ProcessMetrics {
   private async readDiskStats(
     shellEnv: NodeJS.ProcessEnv
   ): Promise<Nullable<{ usedBytes: number; totalBytes: number }>> {
+    const commandSpec = platformCompatibility.getDiskStatsCommandSpec()
+    if (!commandSpec) return null
+
     try {
-      const { stdout } = await execFileAsync('df', ['-kP', '/'], {
+      const { stdout } = await execFileAsync(commandSpec.file, commandSpec.args, {
         env: shellEnv,
         maxBuffer: MAX_COMMAND_BUFFER,
       })
-      const lines = stdout.split(/\r?\n/).map((line) => line.trim())
-      const row = lines.find((line, index) => index > 0 && line)
-      if (!row) return null
-
-      const parts = row.split(/\s+/)
-      if (parts.length < 5) return null
-
-      const totalBlocks = Number(parts[1])
-      const usedBlocks = Number(parts[2])
-      if (!Number.isFinite(totalBlocks) || !Number.isFinite(usedBlocks)) return null
-
-      return {
-        usedBytes: usedBlocks * 1024,
-        totalBytes: totalBlocks * 1024,
-      }
+      return parseDiskStats(stdout, platformCompatibility.getPlatform())
     } catch (error) {
       this.log.debug('读取磁盘统计失败', { error })
       return null
@@ -149,31 +134,11 @@ class ProcessMetrics {
         env: shellEnv,
         maxBuffer: MAX_COMMAND_BUFFER,
       })
-      const totalMatch = stdout.match(/total = ([\d.]+)([KMGTP])/)
-      const usedMatch = stdout.match(/used = ([\d.]+)([KMGTP])/)
-      if (!totalMatch || !usedMatch) return null
-
-      return {
-        usedBytes: this.convertSizedValueToBytes(Number(usedMatch[1]), usedMatch[2]),
-        totalBytes: this.convertSizedValueToBytes(Number(totalMatch[1]), totalMatch[2]),
-      }
+      return parseSwapStats(stdout, platformCompatibility.getPlatform())
     } catch (error) {
       this.log.debug('读取交换区统计失败', { error })
       return null
     }
-  }
-
-  /** 把系统命令中的 K/M/G/T/P 单位转换成字节。 */
-  private convertSizedValueToBytes(value: number, unit: string): number {
-    const multiplierByUnit: Record<string, number> = {
-      K: 1024,
-      M: 1024 ** 2,
-      G: 1024 ** 3,
-      T: 1024 ** 4,
-      P: 1024 ** 5,
-    }
-
-    return Math.round(value * (multiplierByUnit[unit] ?? 1))
   }
 
   /** 根据阈值把指标值归类成 unknown/normal/warn/high。 */

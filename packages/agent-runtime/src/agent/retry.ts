@@ -30,10 +30,13 @@ const NonConnectionApiErrorCodes = new Set([
   'not_found_error',
   'permission_denied',
   'permission_error',
-  'rate_limit_error',
-  'rate_limit_exceeded',
   'unauthorized',
   'unsupported_parameter',
+])
+
+const TransientApiErrorCodes = new Set([
+  'rate_limit_error',
+  'rate_limit_exceeded',
 ])
 
 interface NonConnectionApiErrorMatcher {
@@ -93,9 +96,7 @@ const NonConnectionApiErrorMessageMatchers: NonConnectionApiErrorMatcher[] = [
   { pattern: /not authorized/i, reason: 'unauthorized' },
   { pattern: /permission denied/i, reason: 'permission-denied' },
   { pattern: /permission_denied/i, reason: 'permission-denied' },
-  { pattern: /rate limit/i, reason: 'rate-limit' },
   { pattern: /too many tokens/i, reason: 'context-length' },
-  { pattern: /too many requests/i, reason: 'rate-limit' },
   { pattern: /unauthorized/i, reason: 'unauthorized' },
 ]
 
@@ -130,7 +131,7 @@ type ConnectionRetryBlockReason =
  *  - 重试次数 ≤ MaxConnectionRetryAttempts（5 次）；
  *  - 当前轮次还没有可见输出或工具调用；
  *  - 错误指纹不命中显式的非连接错误，例如鉴权、计费、配额和上下文长度；
- *  - 错误命中网络相关的错误码或关键词。
+ *  - 错误命中网络相关的错误码、瞬时 API 状态码或关键词。
  *
  * 中断处理：等待重试时监听中断信号，触发时立即抛出执行中断错误，
  * 避免在用户已取消的情况下还在等下一次重试。
@@ -252,6 +253,7 @@ class RetryPolicy {
     if (this.hasExplicitNonConnectionApiFailure(error)) return false
 
     if (error.code === 'NETWORK' || error.code === 'TIMEOUT') return true
+    if (this.hasTransientApiFailure(error)) return true
     if (this.isRetryableEmptyPreOutputStream(error)) return true
 
     const fingerprint = this.buildErrorFingerprint(error).toLowerCase()
@@ -513,11 +515,73 @@ class RetryPolicy {
     return isString(code) && NonConnectionApiErrorCodes.has(code.trim().toLowerCase())
   }
 
-  // 5xx / 408 / 425 是网关或瞬时超时，应交给连接层重试；429 / 4xx 其它视为终止以避免对鉴权或配额错误硬撞。
+  private isTransientApiCode(code: unknown): boolean {
+    return isString(code) && TransientApiErrorCodes.has(code.trim().toLowerCase())
+  }
+
+  private hasTransientApiFailure(error: unknown, depth = 0): boolean {
+    if (depth > 5 || !isPresent(error)) return false
+
+    if (isString(error)) return this.isTransientApiMessage(error)
+
+    if (!isObject(error)) return false
+
+    if (isArray(error)) return error.some((item) => this.hasTransientApiFailure(item, depth + 1))
+
+    if (error instanceof Error) {
+      const withDetails = error as Error & {
+        code?: unknown
+        type?: unknown
+        status?: unknown
+        statusCode?: unknown
+        cause?: unknown
+        error?: unknown
+        lastError?: unknown
+        errors?: unknown
+      }
+
+      return (
+        this.isTransientApiCode(withDetails.code) ||
+        this.isTransientApiCode(withDetails.type) ||
+        this.isTransientApiStatus(withDetails.status) ||
+        this.isTransientApiStatus(withDetails.statusCode) ||
+        this.isTransientApiMessage(error.message) ||
+        this.hasTransientApiFailure(withDetails.cause, depth + 1) ||
+        this.hasTransientApiFailure(withDetails.error, depth + 1) ||
+        this.hasTransientApiFailure(withDetails.lastError, depth + 1) ||
+        this.hasTransientApiFailure(withDetails.errors, depth + 1)
+      )
+    }
+
+    const record = error as Record<string, unknown>
+    return (
+      this.isTransientApiCode(record.code) ||
+      this.isTransientApiCode(record.type) ||
+      this.isTransientApiStatus(record.status) ||
+      this.isTransientApiStatus(record.statusCode) ||
+      this.isTransientApiMessage(record.message) ||
+      this.hasTransientApiFailure(record.error, depth + 1) ||
+      this.hasTransientApiFailure(record.cause, depth + 1) ||
+      this.hasTransientApiFailure(record.lastError, depth + 1) ||
+      this.hasTransientApiFailure(record.errors, depth + 1)
+    )
+  }
+
+  private isTransientApiStatus(status: unknown): boolean {
+    if (!isNumber(status)) return false
+    return status === 408 || status === 425 || status === 429 || (status >= 500 && status <= 599)
+  }
+
+  private isTransientApiMessage(message: unknown): boolean {
+    if (!isString(message)) return false
+    return /rate limit/i.test(message) || /too many requests/i.test(message)
+  }
+
+  // 5xx / 408 / 425 / 429 是网关、限流或瞬时超时，应交给连接层重试；4xx 其它视为终止以避免对鉴权或配额错误硬撞。
   private isNonConnectionApiStatus(status: unknown): boolean {
     if (!isNumber(status)) return false
     if (status >= 500 && status <= 599) return false
-    if (status === 408 || status === 425) return false
+    if (status === 408 || status === 425 || status === 429) return false
     return status >= 400 && status <= 499
   }
 

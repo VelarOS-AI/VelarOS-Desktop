@@ -15,6 +15,7 @@ const COMPACTION_INSTRUCTION_LINES = COMPACTION_INSTRUCTION
 
 type SummarySectionKey =
   | 'goal'
+  | 'constraints'
   | 'decisions'
   | 'files'
   | 'openIssues'
@@ -25,6 +26,7 @@ type SummarySections = Record<SummarySectionKey, string[]>
 
 const SummarySectionOrder: SummarySectionKey[] = [
   'goal',
+  'constraints',
   'decisions',
   'files',
   'openIssues',
@@ -34,6 +36,7 @@ const SummarySectionOrder: SummarySectionKey[] = [
 
 const SummarySectionLabels: Record<SummarySectionKey, string> = {
   goal: '目标',
+  constraints: '用户约束',
   decisions: '决策',
   files: '文件 / 模块',
   openIssues: '未决问题',
@@ -43,6 +46,7 @@ const SummarySectionLabels: Record<SummarySectionKey, string> = {
 
 const SummarySectionMaxItems: Record<SummarySectionKey, number> = {
   goal: 2,
+  constraints: 3,
   decisions: 3,
   files: 4,
   openIssues: 3,
@@ -52,6 +56,7 @@ const SummarySectionMaxItems: Record<SummarySectionKey, number> = {
 
 const SummarySectionLineLengths: Record<SummarySectionKey, number> = {
   goal: 320,
+  constraints: 360,
   decisions: 320,
   files: 280,
   openIssues: 300,
@@ -61,6 +66,7 @@ const SummarySectionLineLengths: Record<SummarySectionKey, number> = {
 
 const SummarySectionItemLengths: Record<SummarySectionKey, number> = {
   goal: 220,
+  constraints: 260,
   decisions: 180,
   files: 120,
   openIssues: 180,
@@ -82,6 +88,7 @@ class SummarySectionsHelper {
   public createEmptySummarySections(): SummarySections {
     return {
       goal: [],
+      constraints: [],
       decisions: [],
       files: [],
       openIssues: [],
@@ -94,6 +101,7 @@ class SummarySectionsHelper {
   public cloneSummarySections(sections: SummarySections): SummarySections {
     return {
       goal: [...sections.goal],
+      constraints: [...sections.constraints],
       decisions: [...sections.decisions],
       files: [...sections.files],
       openIssues: [...sections.openIssues],
@@ -241,6 +249,7 @@ class SummarySectionsHelper {
       case 'decisions': {
         return [items[0], ...items.slice(-(SummarySectionMaxItems[key] - 1))]
       }
+      case 'constraints':
       case 'progress': {
         const first = items[0]
         const last = items[items.length - 1]

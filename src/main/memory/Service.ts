@@ -35,6 +35,7 @@ import {
   type MemorySearchOptions,
   type MemorySearchResult,
   type MemoryUpsertInput,
+  type ModelRequestOptions,
 } from '@velaros/core/types'
 import {
   normalizeSessionLineageId,
@@ -619,6 +620,7 @@ class MemoryService {
 
           return this.generateChatQaMemoryDraftObject({
             model: runtime.provider(runtime.model, runtime.modelRequestOptions),
+            modelRequestOptions: runtime.modelRequestOptions,
             prompt: this.buildChatQaSummaryPrompt(
               question,
               answer,
@@ -720,6 +722,7 @@ class MemoryService {
   /** 调用模型生成结构化 JSON 草稿。 */
   private async generateChatQaMemoryDraftObject(args: {
     model: ModelRequestLanguageModel
+    modelRequestOptions?: ModelRequestOptions
     prompt: string
     abortSignal: AbortSignal
   }): Promise<Record<string, unknown>> {
@@ -731,6 +734,7 @@ class MemoryService {
       schemaDescription:
         'A structured long-term memory draft extracted from a chat QA turn or multi-turn automatic memory window.',
       maxRetries: AiSdkMaxRetries,
+      modelRequestOptions: args.modelRequestOptions,
       abortSignal: args.abortSignal,
       mapOutput: (output) => output as Record<string, unknown>,
     })

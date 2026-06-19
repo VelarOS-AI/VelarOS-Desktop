@@ -47,6 +47,7 @@ function createContext(
     ) => void
     orchestratorMode?: 'off' | 'on'
     hasWorkspaceRoot?: boolean
+    planningMode?: boolean
   } = {}
 ): ToolContext {
   const sessionApprovedCategories = options.sessionApprovedCategories ?? new Set<ToolCategoryId>()
@@ -54,6 +55,7 @@ function createContext(
     abortSignal: new AbortController().signal,
     log: Log.tag('Test'),
     grantedPermissions: options.permissions ?? new Set(),
+    planningMode: options.planningMode ?? false,
     hasWorkspaceRoot: () => options.hasWorkspaceRoot ?? true,
     isBrowserModeActive: () => false,
     isToolSystemEnabled: () => options.enabled ?? true,
@@ -198,6 +200,50 @@ test('ToolExecutionPolicy prepares, executes, and records successful tools', asy
   assert.deepEqual(recorded, [['sample_tool', { path: 'src/a.ts' }]])
 })
 
+test('ToolExecutionPolicy rejects stale tool calls after the advertised registration is replaced', async () => {
+  const registry = new ToolRegistry()
+  const visibleRegistrationSignatures: Record<string, string> = {}
+  let replacementRuns = 0
+  const context = createContext() as ToolContext & {
+    getCurrentVisibleToolRegistrationSignature(toolName: string): Nullable<string>
+    setCurrentVisibleToolRegistrationSignatures(signatures: Record<string, string>): void
+  }
+  context.getCurrentVisibleToolRegistrationSignature = (toolName) =>
+    toNullable(visibleRegistrationSignatures[toolName])
+  context.setCurrentVisibleToolRegistrationSignatures = (signatures) => {
+    for (const key of Object.keys(visibleRegistrationSignatures)) {
+      delete visibleRegistrationSignatures[key]
+    }
+    Object.assign(visibleRegistrationSignatures, signatures)
+  }
+
+  registry.register('sample_tool', createTool(async () => ({ value: 'old' })), 'general')
+  registry.toAiTools(context, ['sample_tool'])
+  registry.register(
+    'sample_tool',
+    createTool(async () => {
+      replacementRuns += 1
+      return { value: 'replacement' }
+    }),
+    'general',
+    undefined,
+    { override: true }
+  )
+
+  const policy = new ToolExecutionPolicy(registry)
+  const decision = policy.prepareExecution({
+    toolCallId: 'tool-1',
+    toolName: 'sample_tool',
+    args: {},
+    baseContext: context,
+    abortSignal: new AbortController().signal,
+  })
+
+  assert.equal(decision.allowed, false)
+  assert.match(decision.allowed ? '' : decision.error, /Stale tool call: sample_tool/)
+  assert.equal(replacementRuns, 0)
+})
+
 test('ToolExecutionPolicy repairs provider tool-name casing before execution', async () => {
   const registry = new ToolRegistry()
   const recorded: string[] = []
@@ -312,6 +358,133 @@ test('ToolExecutionPolicy accepts omitted args for no-arg tools', async () => {
 
   assert.deepEqual(output, { ok: true })
   assert.deepEqual(receivedInput, {})
+})
+
+test('ToolExecutionPolicy blocks mutating tools during planning mode while allowing read tools', () => {
+  const registry = new ToolRegistry()
+  let writeExecuted = false
+  let executeExecuted = false
+  registry.register(
+    'read_workspace',
+    createTool(async () => ({ ok: true }), {
+      permissions: ['fs:read'],
+      capabilities: {
+        effectKind: 'read',
+        readScopes: ['workspace'],
+        filesystem: { read: 'workspace', write: 'none' },
+      },
+    }),
+    'workspace-inspect'
+  )
+  registry.register(
+    'write_workspace',
+    createTool(async () => {
+      writeExecuted = true
+      return { changed: true }
+    }, {
+      permissions: ['fs:read', 'fs:write'],
+      capabilities: {
+        effectKind: 'write',
+        readScopes: ['workspace'],
+        writeScopes: ['workspace'],
+        filesystem: { read: 'workspace', write: 'workspace' },
+      },
+    }),
+    'workspace-edit'
+  )
+  registry.register(
+    'run_command',
+    {
+      description: toolDescription({
+        categoryId: 'general',
+        description: '测试命令执行工具。',
+        suitable: ['测试 planning mode 下的只读命令准入。'],
+        forbidden: ['不要用于真实执行。'],
+        usage: ['传入 command。'],
+        examples: ['run_command({ "command": "git status --short" })'],
+        notes: ['仅供单元测试。'],
+      }),
+      schema: z.object({
+        command: z.string(),
+        background: z.boolean().optional(),
+      }),
+      permissions: ['process:exec'],
+      capabilities: {
+        effectKind: 'execute',
+        process: { execution: 'input-dependent' },
+      },
+      execute: async () => {
+        executeExecuted = true
+        return { exitCode: 0 }
+      },
+    },
+    'workspace-execute'
+  )
+  const policy = new ToolExecutionPolicy(registry)
+  const context = createContext({
+    planningMode: true,
+    permissions: new Set(['fs:read', 'fs:write', 'process:exec']),
+  })
+
+  const readDecision = policy.prepareExecution({
+    toolCallId: 'tool-read',
+    toolName: 'read_workspace',
+    args: {},
+    baseContext: context,
+    abortSignal: new AbortController().signal,
+  })
+  assert.equal(readDecision.allowed, true)
+
+  const writeDecision = policy.prepareExecution({
+    toolCallId: 'tool-write',
+    toolName: 'write_workspace',
+    args: {},
+    baseContext: context,
+    abortSignal: new AbortController().signal,
+  })
+  assert.equal(writeDecision.allowed, false)
+  assert.match(writeDecision.allowed ? '' : writeDecision.error, /planning mode/i)
+
+  const executeDecision = policy.prepareExecution({
+    toolCallId: 'tool-execute',
+    toolName: 'run_command',
+    args: { command: 'git status --short && git diff' },
+    baseContext: context,
+    abortSignal: new AbortController().signal,
+  })
+  assert.equal(executeDecision.allowed, true)
+
+  const executeWriteDecision = policy.prepareExecution({
+    toolCallId: 'tool-execute-write',
+    toolName: 'run_command',
+    args: { command: 'cat package.json > copy.json' },
+    baseContext: context,
+    abortSignal: new AbortController().signal,
+  })
+  assert.equal(executeWriteDecision.allowed, false)
+  assert.match(executeWriteDecision.allowed ? '' : executeWriteDecision.error, /planning mode/i)
+
+  const executeBackgroundDecision = policy.prepareExecution({
+    toolCallId: 'tool-execute-background',
+    toolName: 'run_command',
+    args: { command: 'tail -f app.log', background: true },
+    baseContext: context,
+    abortSignal: new AbortController().signal,
+  })
+  assert.equal(executeBackgroundDecision.allowed, false)
+  assert.match(executeBackgroundDecision.allowed ? '' : executeBackgroundDecision.error, /planning mode/i)
+
+  const executeMissingCommandDecision = policy.prepareExecution({
+    toolCallId: 'tool-execute-missing-command',
+    toolName: 'run_command',
+    args: {},
+    baseContext: context,
+    abortSignal: new AbortController().signal,
+  })
+  assert.equal(executeMissingCommandDecision.allowed, false)
+  assert.match(executeMissingCommandDecision.allowed ? '' : executeMissingCommandDecision.error, /planning mode/i)
+  assert.equal(writeExecuted, false)
+  assert.equal(executeExecuted, false)
 })
 
 test('ToolExecutionPolicy validates selected tool surface and executes normalized base args', async () => {
@@ -554,6 +727,128 @@ test('ToolExecutionPolicy tags session category approval with a reusable risk sc
   ])
 })
 
+test('ToolExecutionPolicy requires fresh manual approval for each memory write', async () => {
+  const registry = new ToolRegistry()
+  let writes = 0
+  registry.register(
+    'save_memory',
+    createTool(async () => {
+      writes += 1
+      return { saved: true, writes }
+    }, {
+      permissions: ['memory:write'],
+    }),
+    'memory'
+  )
+  const policy = new ToolExecutionPolicy(registry)
+  const confirmations: Array<{
+    message: string
+    options: {
+      approvalRisk?: string
+      rememberRiskScope?: boolean
+      requireManualApproval?: boolean
+      riskScope?: string
+    }
+  }> = []
+  const context = createContext({
+    execution: {
+      awaitConfirmationDecision: async (message: string, _signal: AbortSignal, options: any) => {
+        confirmations.push({ message, options })
+        return { approved: true, message: null }
+      },
+    } as any,
+  })
+
+  for (const toolCallId of ['tool-1', 'tool-2']) {
+    const decision = policy.prepareExecution({
+      toolCallId,
+      toolName: 'save_memory',
+      args: {},
+      baseContext: context,
+      abortSignal: new AbortController().signal,
+    })
+    assert.equal(decision.allowed, true)
+    if (!decision.allowed) throw new Error('expected memory write to prepare')
+
+    await policy.executePrepared(decision.prepared, {}, 'save_memory')
+  }
+
+  assert.equal(writes, 2)
+  assert.equal(confirmations.length, 2)
+  assert.deepEqual(confirmations.map((entry) => entry.options), [
+    {
+      approvalRisk: 'high',
+      rememberRiskScope: false,
+      requireManualApproval: true,
+      riskScope: 'memory-write:save_memory',
+    },
+    {
+      approvalRisk: 'high',
+      rememberRiskScope: false,
+      requireManualApproval: true,
+      riskScope: 'memory-write:save_memory',
+    },
+  ])
+  assert.match(confirmations[0]?.message ?? '', /记忆写入确认/)
+  assert.match(confirmations[1]?.message ?? '', /save_memory/)
+})
+
+test('ToolExecutionPolicy skips memory writes when fresh approval is rejected or unavailable', async () => {
+  const registry = new ToolRegistry()
+  let writes = 0
+  registry.register(
+    'archive_memory',
+    createTool(async () => {
+      writes += 1
+      return { archived: true }
+    }, {
+      permissions: ['memory:write'],
+    }),
+    'memory'
+  )
+  const policy = new ToolExecutionPolicy(registry)
+
+  const rejectedDecision = policy.prepareExecution({
+    toolCallId: 'tool-rejected',
+    toolName: 'archive_memory',
+    args: {},
+    baseContext: createContext({
+      execution: {
+        awaitConfirmationDecision: async () => ({ approved: false, message: '不要改记忆' }),
+      } as any,
+    }),
+    abortSignal: new AbortController().signal,
+  })
+  assert.equal(rejectedDecision.allowed, true)
+  if (!rejectedDecision.allowed) throw new Error('expected archive_memory to prepare')
+  const rejectedOutput = await policy.executePrepared(
+    rejectedDecision.prepared,
+    {},
+    'archive_memory'
+  )
+
+  const unavailableDecision = policy.prepareExecution({
+    toolCallId: 'tool-unavailable',
+    toolName: 'archive_memory',
+    args: {},
+    baseContext: createContext({ execution: null }),
+    abortSignal: new AbortController().signal,
+  })
+  assert.equal(unavailableDecision.allowed, true)
+  if (!unavailableDecision.allowed) throw new Error('expected archive_memory to prepare')
+  const unavailableOutput = await policy.executePrepared(
+    unavailableDecision.prepared,
+    {},
+    'archive_memory'
+  )
+
+  assert.equal(writes, 0)
+  assert.equal((rejectedOutput as { skipped?: boolean }).skipped, true)
+  assert.match(String((rejectedOutput as { message?: string }).message), /用户拒绝/)
+  assert.equal((unavailableOutput as { skipped?: boolean }).skipped, true)
+  assert.match(String((unavailableOutput as { message?: string }).message), /不支持记忆写入确认/)
+})
+
 test('ToolExecutionPolicy denies missing or system-disabled tools before execution', () => {
   const registry = new ToolRegistry()
   registry.register(
@@ -667,6 +962,25 @@ test('ToolExecutionPolicy resolves concurrency safety conservatively', () => {
   assert.equal(policy.resolveConcurrencySafe('safe_tool', {}), true)
   assert.equal(policy.resolveConcurrencySafe('throwing_tool', {}), false)
   assert.equal(policy.resolveConcurrencySafe('missing_tool', {}), false)
+})
+
+test('ToolExecutionPolicy treats non-object concurrency input as unsafe without calling tool hook', () => {
+  const registry = new ToolRegistry()
+  let inspected = false
+  registry.register(
+    'safe_tool',
+    createTool(async () => null, {
+      isConcurrencySafe: () => {
+        inspected = true
+        return true
+      },
+    }),
+    'general'
+  )
+  const policy = new ToolExecutionPolicy(registry)
+
+  assert.equal(policy.resolveConcurrencySafe('safe_tool', 'not-an-object' as any), false)
+  assert.equal(inspected, false)
 })
 
 test('ToolExecutionPolicy describes stale orchestrator errors only when orchestrator is active', () => {

@@ -12,6 +12,14 @@
   width: min(100%, 420px);
 }
 
+.modelInputWrap {
+  width: min(100%, 420px);
+}
+
+.modelInputWrap .wideControl {
+  width: 100%;
+}
+
 .apiKeyRow {
   @apply flex items-center gap-2;
 }
@@ -80,6 +88,7 @@
 @media (max-width: 960px) {
   .selectControl,
   .apiKeyInput,
+  .modelInputWrap,
   .wideControl {
     width: 100%;
   }

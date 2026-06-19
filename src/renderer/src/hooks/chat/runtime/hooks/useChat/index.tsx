@@ -64,6 +64,7 @@ import { useMemoryBackgroundJobSubscription } from './useChatMemoryBridge'
 import { useChatQueuedSubmissionDrainEffect } from './useChatQueuedSubmissionDrain'
 import { useChatRuntimeModelSyncCallbacks } from './useChatRuntimeModelCallbacks'
 import { useChatSupportedModelsGateEffect } from './useChatSupportedModelsGate'
+import { useChatWorkspaceFilesChangedSyncEffect } from './useChatWorkspaceFilesChangedSync'
 import { useChatWorkspaceSessionSyncEffect } from './useChatWorkspaceSessionSync'
 import { useEnsureSessionWorkspacePayloadsHydrated } from './useWorkspacePayloadHydration'
 
@@ -814,6 +815,10 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     sessionId: currentSession.id,
     workspaceVersion: currentSession.workspaceVersion,
     ensureSessionWorkspacePayloadsHydrated,
+  })
+  useChatWorkspaceFilesChangedSyncEffect({
+    enabled: isDiskSessionHydrated,
+    setState,
   })
 
   useEffect(() => {

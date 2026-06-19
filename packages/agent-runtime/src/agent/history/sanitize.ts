@@ -67,6 +67,15 @@ interface ToolResultNameReference {
   toolName: string
 }
 
+interface PositionalToolCallReference {
+  messageIndex: number
+  partIndex: number
+  toolCallId: Nullable<string>
+  toolName: Nullable<string>
+}
+
+interface PositionalToolResultReference extends PositionalToolCallReference {}
+
 /** `sanitizeModelHistory` 的选项。 */
 export interface SanitizeModelHistoryOptions {
   /** 成功变更后，工作区内核已知的各路径最新文件修订。 */
@@ -87,6 +96,8 @@ export interface SanitizeModelHistoryOptions {
   skipOversizedUserTextSafetyValve?: boolean
   /** 已持久化的超大 user 正文 payload 引用，按 messageIndex 索引。 */
   userTextPayloadRefs?: readonly UserTextPayloadReference[]
+  /** 切换供应商/模型回放历史时，移除供应商私有的 part metadata。 */
+  stripProviderSpecificMetadata?: boolean
 }
 
 /**
@@ -110,6 +121,8 @@ const HistoricalImagePlaceholder = '[historical image omitted before provider re
 const HistoricalFilePlaceholder = '[historical file omitted before provider replay]'
 const HistoricalToolImagePlaceholder =
   '[historical browser screenshot image omitted before provider replay; use the automaticScreenshot.path or automaticScreenshot.relativePath in this tool result instead]'
+const InvalidTextSurrogatePattern =
+  /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g
 const EmptyResponseReplayPrefixes = [
   '模型返回了空响应。',
   '模型服务返回了空内容响应',
@@ -253,6 +266,173 @@ function readToolResultNameReferences(message: ModelMessage): ToolResultNameRefe
   return references
 }
 
+function readPositionalAssistantToolCalls(
+  message: ModelMessage,
+  messageIndex: number
+): PositionalToolCallReference[] {
+  if (message.role !== 'assistant' || !isArray(message.content)) return []
+
+  const references: PositionalToolCallReference[] = []
+  message.content.forEach((part, partIndex) => {
+    if (!isRecord(part)) return
+
+    const record = part as Record<string, unknown>
+    if (record.type !== 'tool-call') return
+
+    references.push({
+      messageIndex,
+      partIndex,
+      toolCallId: readNonBlankString(record.toolCallId),
+      toolName: readNonBlankString(record.toolName),
+    })
+  })
+
+  return references
+}
+
+function readPositionalToolResults(
+  message: ModelMessage,
+  messageIndex: number
+): PositionalToolResultReference[] {
+  if (message.role !== 'tool' || !isArray(message.content)) return []
+
+  const references: PositionalToolResultReference[] = []
+  message.content.forEach((part, partIndex) => {
+    if (!isRecord(part)) return
+
+    const record = part as Record<string, unknown>
+    if (record.type !== 'tool-result') return
+
+    references.push({
+      messageIndex,
+      partIndex,
+      toolCallId: readNonBlankString(record.toolCallId),
+      toolName: readNonBlankString(record.toolName),
+    })
+  })
+
+  return references
+}
+
+function collectFollowingPositionalToolResults(
+  history: readonly ModelMessage[],
+  assistantIndex: number
+): PositionalToolResultReference[] {
+  const references: PositionalToolResultReference[] = []
+  for (let index = assistantIndex + 1; index < history.length; index += 1) {
+    const message = history[index]!
+    if (message.role !== 'tool') break
+
+    references.push(...readPositionalToolResults(message, index))
+  }
+
+  return references
+}
+
+function collectUsedToolCallIds(history: readonly ModelMessage[]): Set<string> {
+  const used = new Set<string>()
+  for (const message of history) {
+    if (!isArray(message.content)) continue
+
+    for (const part of message.content) {
+      if (!isRecord(part)) continue
+      const record = part as Record<string, unknown>
+      if (record.type !== 'tool-call' && record.type !== 'tool-result') continue
+
+      const toolCallId = readNonBlankString(record.toolCallId)
+      if (toolCallId) used.add(toolCallId)
+    }
+  }
+
+  return used
+}
+
+function allocateSyntheticHistoryToolCallId(
+  usedToolCallIds: Set<string>,
+  assistantIndex: number,
+  callIndex: number
+): string {
+  let suffix = 0
+  let candidate = `synthetic-history-tool-${assistantIndex}-${callIndex}`
+  while (usedToolCallIds.has(candidate)) {
+    suffix += 1
+    candidate = `synthetic-history-tool-${assistantIndex}-${callIndex}-${suffix}`
+  }
+  usedToolCallIds.add(candidate)
+  return candidate
+}
+
+function canRepairBlankToolCallIdPair(
+  call: PositionalToolCallReference,
+  result: PositionalToolResultReference
+): boolean {
+  if (call.toolCallId || result.toolCallId) return false
+  return !!call.toolName && call.toolName === result.toolName
+}
+
+function rewriteToolPartId(
+  message: ModelMessage,
+  partIndex: number,
+  toolCallId: string
+): ModelMessage {
+  if (!isArray(message.content)) return message
+
+  const content = message.content.map((part, index) => {
+    if (index !== partIndex || !isRecord(part)) return part
+    return { ...part, toolCallId }
+  })
+
+  return {
+    ...message,
+    content: content as ModelMessage['content'],
+  } as ModelMessage
+}
+
+function repairBlankToolCallIdsByAdjacentResults(
+  history: ModelMessage[]
+): ModelHistorySanitizationResult {
+  let nextHistory: Nullable<ModelMessage[]> = null
+  const changedMessageIndexes = new Set<number>()
+  const usedToolCallIds = collectUsedToolCallIds(history)
+
+  history.forEach((message, messageIndex) => {
+    const calls = readPositionalAssistantToolCalls(message, messageIndex)
+    if (calls.isEmpty || calls.every((call) => !!call.toolCallId)) return
+
+    const results = collectFollowingPositionalToolResults(history, messageIndex)
+    if (calls.length !== results.length) return
+
+    calls.forEach((call, callIndex) => {
+      const result = results[callIndex]
+      if (!result || !canRepairBlankToolCallIdPair(call, result)) return
+
+      const syntheticId = allocateSyntheticHistoryToolCallId(
+        usedToolCallIds,
+        messageIndex,
+        callIndex
+      )
+      nextHistory ??= history.slice()
+      nextHistory[call.messageIndex] = rewriteToolPartId(
+        nextHistory[call.messageIndex]!,
+        call.partIndex,
+        syntheticId
+      )
+      nextHistory[result.messageIndex] = rewriteToolPartId(
+        nextHistory[result.messageIndex]!,
+        result.partIndex,
+        syntheticId
+      )
+      changedMessageIndexes.add(call.messageIndex)
+      changedMessageIndexes.add(result.messageIndex)
+    })
+  })
+
+  return {
+    history: nextHistory ?? history,
+    changedMessages: changedMessageIndexes.size,
+  }
+}
+
 function collectFollowingToolResultNameReferences(
   history: readonly ModelMessage[],
   assistantIndex: number
@@ -329,6 +509,274 @@ function backfillAssistantToolCallNamesFromResults(
     history: changedMessages > 0 ? nextHistory : history,
     changedMessages,
   }
+}
+
+function stripProviderSpecificMetadataRecord(record: Record<string, unknown>): {
+  record: Record<string, unknown>
+  changed: boolean
+} {
+  const hasProviderMetadata = Object.prototype.hasOwnProperty.call(record, 'providerMetadata')
+  const hasCallProviderMetadata = Object.prototype.hasOwnProperty.call(
+    record,
+    'callProviderMetadata'
+  )
+  if (!hasProviderMetadata && !hasCallProviderMetadata) return { record, changed: false }
+
+  const next = { ...record }
+  delete next.providerMetadata
+  delete next.callProviderMetadata
+  return { record: next, changed: true }
+}
+
+function readProviderSpecificReasoningText(record: Record<string, unknown>): Nullable<string> {
+  if (
+    record.type === 'reasoning' &&
+    isString(record.text) &&
+    !record.text.trim().isBlank
+  ) return record.text
+
+  if (
+    record.type === 'thinking' &&
+    isString(record.thinking) &&
+    !record.thinking.trim().isBlank
+  ) return record.thinking
+
+  return null
+}
+
+function stripProviderSpecificMetadataFromMessage(
+  message: ModelMessage
+): ModelMessageSanitizationResult {
+  let changed = false
+  let nextMessage = message
+  const messageRecord = message as unknown as Record<string, unknown>
+  const strippedMessage = stripProviderSpecificMetadataRecord(messageRecord)
+  if (strippedMessage.changed) {
+    nextMessage = strippedMessage.record as unknown as ModelMessage
+    changed = true
+  }
+
+  if (!isArray(nextMessage.content)) {
+    return { message: nextMessage, changed }
+  }
+
+  let contentChanged = false
+  const nextContent = nextMessage.content.map((part) => {
+    if (!isRecord(part)) return part
+
+    const partRecord = part as Record<string, unknown>
+    const reasoningText = readProviderSpecificReasoningText(partRecord)
+    if (reasoningText) {
+      contentChanged = true
+      return { type: 'text', text: reasoningText }
+    }
+
+    const strippedPart = stripProviderSpecificMetadataRecord(partRecord)
+    if (!strippedPart.changed) return part
+
+    contentChanged = true
+    return strippedPart.record
+  })
+
+  if (!contentChanged) return { message: nextMessage, changed }
+
+  return {
+    message: {
+      ...nextMessage,
+      content: nextContent as ModelMessage['content'],
+    } as ModelMessage,
+    changed: true,
+  }
+}
+
+function stripProviderSpecificMetadataFromHistory(
+  history: ModelMessage[]
+): ModelHistorySanitizationResult {
+  let changedMessages = 0
+  const nextHistory = history.map((message) => {
+    const result = stripProviderSpecificMetadataFromMessage(message)
+    if (result.changed) {
+      changedMessages += 1
+    }
+    return result.message
+  })
+
+  return {
+    history: changedMessages > 0 ? nextHistory : history,
+    changedMessages,
+  }
+}
+
+function sanitizeInvalidTextSurrogates(value: string): string {
+  return value.replace(InvalidTextSurrogatePattern, '\uFFFD')
+}
+
+function sanitizeUnknownSurrogates(value: unknown): {
+  value: unknown
+  changed: boolean
+} {
+  if (isString(value)) {
+    const sanitized = sanitizeInvalidTextSurrogates(value)
+    return sanitized === value
+      ? { value, changed: false }
+      : { value: sanitized, changed: true }
+  }
+
+  if (isArray(value)) {
+    let changed = false
+    const nextValue = value.map((item) => {
+      const result = sanitizeUnknownSurrogates(item)
+      if (result.changed) {
+        changed = true
+      }
+      return result.value
+    })
+    return changed
+      ? { value: nextValue, changed: true }
+      : { value, changed: false }
+  }
+
+  if (isRecord(value)) {
+    let changed = false
+    const entries = Object.entries(value).map(([key, item]) => {
+      const result = sanitizeUnknownSurrogates(item)
+      if (result.changed) {
+        changed = true
+      }
+      return [key, result.value] as const
+    })
+    return changed
+      ? { value: Object.fromEntries(entries), changed: true }
+      : { value, changed: false }
+  }
+
+  return { value, changed: false }
+}
+
+function sanitizeStringRecordField(
+  record: Record<string, unknown>,
+  field: string
+): Nullable<Record<string, unknown>> {
+  const value = record[field]
+  if (!isString(value)) return null
+
+  const sanitized = sanitizeInvalidTextSurrogates(value)
+  if (sanitized === value) return null
+
+  return { ...record, [field]: sanitized }
+}
+
+function sanitizeTextContentPartSurrogates(part: Record<string, unknown>): {
+  part: Record<string, unknown>
+  changed: boolean
+} {
+  if (part.type === 'text' || part.type === 'reasoning') {
+    const sanitizedPart = sanitizeStringRecordField(part, 'text')
+    return sanitizedPart
+      ? { part: sanitizedPart, changed: true }
+      : { part, changed: false }
+  }
+
+  if (part.type === 'thinking') {
+    const sanitizedPart = sanitizeStringRecordField(part, 'thinking')
+    return sanitizedPart
+      ? { part: sanitizedPart, changed: true }
+      : { part, changed: false }
+  }
+
+  return { part, changed: false }
+}
+
+function sanitizeToolResultOutputSurrogates(output: unknown): {
+  output: unknown
+  changed: boolean
+} {
+  if (!isRecord(output)) return { output, changed: false }
+
+  if ((output.type === 'text' || output.type === 'error-text') && isString(output.value)) {
+    const sanitized = sanitizeInvalidTextSurrogates(output.value)
+    return sanitized === output.value
+      ? { output, changed: false }
+      : { output: { ...output, value: sanitized }, changed: true }
+  }
+
+  if (output.type !== 'content' || !isArray(output.value)) return { output, changed: false }
+
+  let changed = false
+  const nextValue = output.value.map((item) => {
+    if (!isRecord(item) || item.type !== 'text') return item
+
+    const sanitizedItem = sanitizeStringRecordField(item, 'text')
+    if (!sanitizedItem) return item
+
+    changed = true
+    return sanitizedItem
+  })
+
+  return changed
+    ? { output: { ...output, value: nextValue }, changed: true }
+    : { output, changed: false }
+}
+
+function sanitizeContentPartSurrogates(part: unknown): {
+  part: unknown
+  changed: boolean
+} {
+  if (!isRecord(part)) return { part, changed: false }
+
+  if (part.type === 'tool-call') {
+    const sanitizedInput = sanitizeUnknownSurrogates(part.input)
+    if (!sanitizedInput.changed) return { part, changed: false }
+
+    return {
+      part: {
+        ...part,
+        input: sanitizedInput.value,
+      },
+      changed: true,
+    }
+  }
+
+  if (part.type === 'tool-result') {
+    const sanitizedOutput = sanitizeToolResultOutputSurrogates(part.output)
+    if (!sanitizedOutput.changed) return { part, changed: false }
+
+    return {
+      part: {
+        ...part,
+        output: sanitizedOutput.output,
+      },
+      changed: true,
+    }
+  }
+
+  return sanitizeTextContentPartSurrogates(part)
+}
+
+function sanitizeInvalidSurrogatesFromMessage(
+  message: ModelMessage
+): ModelMessageSanitizationResult {
+  if (isString(message.content)) {
+    const sanitizedContent = sanitizeInvalidTextSurrogates(message.content)
+    return sanitizedContent === message.content
+      ? { message, changed: false }
+      : { message: { ...message, content: sanitizedContent } as ModelMessage, changed: true }
+  }
+
+  if (!isArray(message.content)) return { message, changed: false }
+
+  let changed = false
+  const content = message.content.map((part) => {
+    const result = sanitizeContentPartSurrogates(part)
+    if (result.changed) {
+      changed = true
+    }
+    return result.part
+  })
+
+  return changed
+    ? { message: { ...message, content: content as ModelMessage['content'] } as ModelMessage, changed: true }
+    : { message, changed: false }
 }
 
 function hasEffectiveAssistantPart(part: unknown): boolean {
@@ -1076,16 +1524,28 @@ export function sanitizeModelHistory(
 
   const sanitizedHistory = prunedToolBinaryHistory.history.map((message) => {
     const result = sanitizeModelMessage(message)
-    if (result.changed) {
+    const textResult = sanitizeInvalidSurrogatesFromMessage(result.message)
+    if (result.changed || textResult.changed) {
       changedMessages += 1
     }
-    return result.message
+    return textResult.message
   })
 
-  const backfilledToolCallNames = backfillAssistantToolCallNamesFromResults(sanitizedHistory)
+  const repairedBlankToolCallIds = repairBlankToolCallIdsByAdjacentResults(sanitizedHistory)
+  changedMessages += repairedBlankToolCallIds.changedMessages
+
+  const backfilledToolCallNames = backfillAssistantToolCallNamesFromResults(
+    repairedBlankToolCallIds.history
+  )
   changedMessages += backfilledToolCallNames.changedMessages
 
   let workingHistory = backfilledToolCallNames.history
+  if (options?.stripProviderSpecificMetadata) {
+    const strippedProviderMetadata = stripProviderSpecificMetadataFromHistory(workingHistory)
+    workingHistory = strippedProviderMetadata.history
+    changedMessages += strippedProviderMetadata.changedMessages
+  }
+
   const revisionMap = options?.workspaceRevisionByPath ?? {}
   const externalList = options?.workspaceExternallyTouchedPaths
   const externallyTouched =

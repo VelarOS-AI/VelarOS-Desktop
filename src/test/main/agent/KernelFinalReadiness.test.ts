@@ -30,6 +30,8 @@ test('evaluateKernelFinalReadiness blocks final answer when code edits still nee
   assert.equal(readiness.allowed, false)
   assert.equal(readiness.reason, 'missing-verification')
   assert.match(readiness.followupMessage ?? '', /Host final-answer readiness check failed/)
+  assert.equal(readiness.audit.result, 'blocked')
+  assert.equal(readiness.audit.recovered, false)
   assert.equal(readiness.audit.missingVerification, 1)
 })
 
@@ -51,8 +53,8 @@ test('evaluateKernelFinalReadiness allows non-code assets and verification-off s
     evaluateKernelFinalReadiness({
       autoVerificationMode: 'standard',
       snapshot: baseSnapshot,
-    }).allowed,
-    true
+    }).audit.result,
+    'allowed'
   )
   assert.equal(
     evaluateKernelFinalReadiness({
@@ -61,8 +63,8 @@ test('evaluateKernelFinalReadiness allows non-code assets and verification-off s
         ...baseSnapshot,
         modifiedPaths: ['src/main/chat/Service.ts'],
       },
-    }).allowed,
-    true
+    }).audit.result,
+    'allowed'
   )
 })
 
@@ -90,5 +92,6 @@ test('evaluateKernelFinalReadiness blocks final answer when latest verification 
   assert.equal(readiness.allowed, false)
   assert.equal(readiness.reason, 'failed-verification')
   assert.match(readiness.followupMessage ?? '', /bun test src\/test\/main\/agent\/KernelPolicy.test.ts/)
+  assert.equal(readiness.audit.result, 'blocked')
   assert.equal(readiness.audit.failedVerification, 1)
 })

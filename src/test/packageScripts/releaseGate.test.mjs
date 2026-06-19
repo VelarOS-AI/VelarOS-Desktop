@@ -70,6 +70,19 @@ test('context attention benchmark is registered as a reproducible research comma
   assert.match(metadata.summary, /benchmark/i)
 })
 
+test('root build script packages all bundled cross-platform runtimes', () => {
+  assert.equal(
+    getFullRootScriptCommand('build'),
+    [
+      'bun run check',
+      'electron-vite build',
+      'node scripts/packageCodeGraphResources.mjs',
+      'node scripts/packageMarkItDownResources.mjs',
+      'node scripts/packageComputerUseResources.mjs',
+    ].join(' && ')
+  )
+})
+
 test('root script runner forwards termination signals to the child process group', () => {
   const runnerSource = readFileSync(
     resolve(import.meta.dirname, '../../../scripts/package-scripts/run.mjs'),

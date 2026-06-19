@@ -22,10 +22,16 @@ test('TurnRunner excludes dispatch_agent from sub-agent tool allow list', () => 
   assert.ok(allowed.includes('ws.read'))
 })
 
-test('TurnRunner excludes control tools except parent capability requests', () => {
+test('TurnRunner excludes parent orchestration controls from sub-agent tools', () => {
   const roles: Record<string, string> = {
+    create_goal: 'control',
+    update_goal: 'control',
+    update_plan: 'control',
     tool_map: 'control',
     workspace_roots: 'control',
+    workspace_add_root: 'control',
+    workspace_switch_root: 'control',
+    request_confirmation: 'control',
     show_user_action_cards: 'control',
     switch_run_profile: 'control',
     orchestrate_thing: 'control',
@@ -33,8 +39,14 @@ test('TurnRunner excludes control tools except parent capability requests', () =
   }
   const runner = new TurnRunner({
     names: [
+      'create_goal',
+      'update_goal',
+      'update_plan',
       'tool_map',
       'workspace_roots',
+      'workspace_add_root',
+      'workspace_switch_root',
+      'request_confirmation',
       'show_user_action_cards',
       'switch_run_profile',
       'orchestrate_thing',
@@ -44,11 +56,17 @@ test('TurnRunner excludes control tools except parent capability requests', () =
   } as any)
 
   const allowed = runner.getAllowedSubAgentTools()
-  // 子 Agent 可以使用 resident bootstrap/control 入口脱困，但不能拿到任意编排工具。
+  // 子 Agent 保留 ToolOS/只读自救入口，但不能改父级 goal/plan、扩根目录、发用户卡片或切换父级运行档位。
+  assert.ok(!allowed.includes('create_goal'))
+  assert.ok(!allowed.includes('update_goal'))
+  assert.ok(!allowed.includes('update_plan'))
   assert.ok(allowed.includes('tool_map'))
   assert.ok(allowed.includes('workspace_roots'))
-  assert.ok(allowed.includes('show_user_action_cards'))
-  assert.ok(allowed.includes('switch_run_profile'))
+  assert.ok(!allowed.includes('workspace_add_root'))
+  assert.ok(!allowed.includes('workspace_switch_root'))
+  assert.ok(!allowed.includes('request_confirmation'))
+  assert.ok(!allowed.includes('show_user_action_cards'))
+  assert.ok(!allowed.includes('switch_run_profile'))
   assert.ok(!allowed.includes('orchestrate_thing'))
   assert.ok(allowed.includes('ws.read'))
 })
@@ -92,4 +110,45 @@ test('sub-agent tool scope allows explicitly authorized memory management', () =
 
   assert.deepEqual(scope.allowedTools, ['search_memories', 'ws.read'])
   assert.deepEqual(scope.allowedCategories, ['memory', 'workspace-inspect'])
+})
+
+test('sub-agent tool scope ignores explicitly authorized parent orchestration tools', () => {
+  const scope = resolveSubAgentToolScope({
+    delegation: {
+      title: 'check files',
+      objective: 'inspect files',
+      targetRoleId: 'coder',
+      authorizedToolCategories: [],
+      expectedOutput: 'task-result',
+      canDelegateFurther: false,
+      delegatedByRoleId: 'architect',
+    },
+    authorizedToolNames: [
+      'create_goal',
+      'update_goal',
+      'workspace_add_root',
+      'show_user_action_cards',
+      'switch_run_profile',
+      'ws.read',
+    ],
+    roleResolution: {
+      allowedTools: [
+        'create_goal',
+        'update_goal',
+        'workspace_add_root',
+        'show_user_action_cards',
+        'switch_run_profile',
+        'ws.read',
+      ],
+      enabledToolCategories: ['general', 'workspace-inspect'],
+      label: 'Coder',
+    },
+    getToolNamesForCategories: () => [],
+    getAllowedSubAgentTools: (tools = []) => tools,
+    getToolCategoryId: (toolName) =>
+      toolName === 'ws.read' ? 'workspace-inspect' : ('general' as any),
+  })
+
+  assert.deepEqual(scope.allowedTools, ['ws.read'])
+  assert.deepEqual(scope.allowedCategories, ['workspace-inspect'])
 })

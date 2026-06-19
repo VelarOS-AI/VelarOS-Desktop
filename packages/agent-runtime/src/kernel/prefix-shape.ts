@@ -5,6 +5,7 @@ export interface KernelPrefixShapeInput {
   availableToolNames: readonly string[]
   toolSchemaChars?: Readonly<Record<string, number>>
   toolSchemaHashes?: Readonly<Record<string, string>>
+  historyRewriteFingerprint?: LooseOptional<string>
 }
 
 export interface KernelPrefixShape {
@@ -12,6 +13,7 @@ export interface KernelPrefixShape {
   systemHash: string
   toolsHash: string
   toolSchemaTokens: number
+  historyRewriteFingerprint?: string
 }
 
 export interface KernelPrefixShapeDiagnostic extends KernelPrefixShape {
@@ -69,6 +71,11 @@ function normalizeTrackerLabel(value: string, fallback: string): string {
   return trimmed || fallback
 }
 
+function normalizeOptionalFingerprint(value: LooseOptional<string>): string | undefined {
+  const trimmed = value?.trim()
+  return trimmed || undefined
+}
+
 function resolvePrefixShapeTrackerKey(
   input: Omit<KernelPrefixShapeTrackerRecordInput, 'current'>
 ): LooseOptional<string> {
@@ -124,13 +131,18 @@ function buildKernelPrefixShape(input: KernelPrefixShapeInput): KernelPrefixShap
   const systemHash = stableHash(input.systemPrompt)
   const toolsHash = stableHash({ toolNames, toolSchemaChars, toolSchemaHashes })
   const toolSchemaTokens = Math.ceil(sumPositive(Object.values(toolSchemaChars)) / 4)
+  const historyRewriteFingerprint = normalizeOptionalFingerprint(input.historyRewriteFingerprint)
 
-  return {
+  const shape: KernelPrefixShape = {
     prefixHash: stableHash({ systemHash, toolsHash }),
     systemHash,
     toolsHash,
     toolSchemaTokens,
   }
+  if (historyRewriteFingerprint) {
+    shape.historyRewriteFingerprint = historyRewriteFingerprint
+  }
+  return shape
 }
 
 function compareKernelPrefixShape(
@@ -149,11 +161,17 @@ function compareKernelPrefixShape(
     if (previous.toolsHash !== current.toolsHash) {
       prefixChangeReasons.push('tools')
     }
+    if (
+      normalizeOptionalFingerprint(previous.historyRewriteFingerprint) !==
+      normalizeOptionalFingerprint(current.historyRewriteFingerprint)
+    ) {
+      prefixChangeReasons.push('log_rewrite')
+    }
   }
 
   const diagnostic: KernelPrefixShapeDiagnostic = {
     ...current,
-    prefixChanged: previous ? previous.prefixHash !== current.prefixHash : false,
+    prefixChanged: previous ? !prefixChangeReasons.isEmpty : false,
     prefixChangeReasons,
   }
   if (isPresent(cache.cacheHitTokens)) {
@@ -181,6 +199,7 @@ function recordKernelPrefixShapeDiagnostic(
       systemHash: diagnostic.systemHash,
       toolsHash: diagnostic.toolsHash,
       toolSchemaTokens: diagnostic.toolSchemaTokens,
+      historyRewriteFingerprint: diagnostic.historyRewriteFingerprint,
       prefixChanged: diagnostic.prefixChanged,
       prefixChangeReasons: diagnostic.prefixChangeReasons,
       cacheHitTokens: diagnostic.cacheHitTokens,

@@ -1,5 +1,6 @@
 import { execa } from "execa";
 
+import { isString, isTrue } from "@velaros/core";
 import { AppError } from "@velaros/core/error";
 
 import type { PolicyDecision, PolicyProvider } from "../types/policy.js";
@@ -63,21 +64,28 @@ export function createNodeCommandProvider(): CommandProvider {
           maxBuffer: 1024 * 1024 * 8,
           reject: false,
         });
+        const timedOut = isTrue(result.timedOut);
         return {
-          exitCode: result.exitCode ?? (result.failed ? 1 : 0),
+          exitCode: result.exitCode ?? (timedOut ? 124 : result.failed ? 1 : 0),
           stdout: String(result.stdout ?? ""),
           stderr: String(result.stderr ?? ""),
           durationMs: Date.now() - startedAt,
+          timedOut,
         };
       } catch (error) {
         // arch-guard:silent-catch-ok spawn 失败会被转成 CommandRunResult，由调用方根据 exitCode 处理。
-        const stderr = AppError.getMessage(error);
+        const errorRecord = error as { stdout?: unknown; stderr?: unknown; timedOut?: unknown };
+        const timedOut = isTrue(errorRecord.timedOut);
+        const stderr = isString(errorRecord.stderr)
+          ? errorRecord.stderr
+          : AppError.getMessage(error);
         const toolRequirements = detectCommandRunToolRequirements({ run: input, stderr, error });
         return {
-          exitCode: toolRequirements ? 127 : 1,
-          stdout: "",
+          exitCode: timedOut ? 124 : toolRequirements ? 127 : 1,
+          stdout: isString(errorRecord.stdout) ? errorRecord.stdout : "",
           stderr,
           durationMs: Date.now() - startedAt,
+          timedOut,
           toolRequirements,
         };
       }

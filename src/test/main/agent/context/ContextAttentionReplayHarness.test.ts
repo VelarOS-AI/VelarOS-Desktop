@@ -100,6 +100,10 @@ function replayRecord(): ContextAttentionReplayRecord {
       contextRefCount: 2,
       historyToolCallIds: ['call_read'],
       historyToolResultIds: ['call_read'],
+      systemHash: 'system-hash',
+      toolSurfaceHash: 'tool-surface-hash',
+      prefixHash: 'prefix-hash',
+      toolSchemaCharsTotal: 100,
     },
     decisions: [
       decision({

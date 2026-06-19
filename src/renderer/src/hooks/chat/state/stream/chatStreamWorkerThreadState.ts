@@ -402,6 +402,8 @@ function appendNotice(
             { type: 'workspace-auto-approval', notice: payload as WorkspaceAutoApprovalNotice },
             timestamp
           )
+    default:
+      return messages
   }
 }
 

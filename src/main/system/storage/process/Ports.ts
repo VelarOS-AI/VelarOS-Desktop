@@ -8,6 +8,7 @@ import type {
   SystemProcessInfo,
 } from '@velaros/core/types'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
+import { parseOpenPortEntries, type RawPortEntry } from '@velaros/core/utils/SystemProcessParsers'
 
 import { shellEnvService } from '../../../storage/core/ShellEnv'
 
@@ -17,15 +18,6 @@ const execFileAsync = promisify(execFile)
 const MAX_COMMAND_BUFFER = 8 * 1024 * 1024
 const DEFAULT_LIST_LIMIT = 30
 const MAX_LIST_LIMIT = 100
-
-/** 端口检查命令解析出的原始监听项。 */
-interface RawPortEntry {
-  pid: Nullable<number>
-  processName: Nullable<string>
-  address: string
-  port: number
-  state: Nullable<string>
-}
 
 /**
  * 系统监听端口存储。
@@ -40,7 +32,7 @@ class PortStore {
   public async listOpenPorts(options: SystemOpenPortQueryOptions = {}): Promise<SystemOpenPortInfo[]> {
     const shellEnv = await shellEnvService.getShellEnv()
     const { stdout } = await this.runOpenPortInspection(shellEnv)
-    const rawEntries = this.parsePortEntries(stdout)
+    const rawEntries = parseOpenPortEntries(stdout, platformCompatibility.getPlatform())
     const processInfoByPid = await this.loadProcessInfo(rawEntries, !!options.includeCwd)
     const portSet = this.normalizePortSet(options)
     const rangeStart = (toNullable(options.rangeStart))
@@ -85,7 +77,7 @@ class PortStore {
   private async runOpenPortInspection(shellEnv: NodeJS.ProcessEnv): Promise<{ stdout: string }> {
     const commandSpec = platformCompatibility.getOpenPortInspectionCommandSpec()
     if (!commandSpec) {
-      throw new AppError('PLATFORM', '当前暂不支持在 Windows 上读取监听端口。')
+      throw new AppError('PLATFORM', '当前平台暂不支持读取监听端口。')
     }
 
     try {
@@ -104,60 +96,6 @@ class PortStore {
 
       throw new AppError('PLATFORM', '读取监听端口失败', error)
     }
-  }
-
-  /**
-   * 解析 lsof 风格的 -F 输出。
-   *
-   * p 行提供 pid，c 行提供进程名，n 行提供地址端口，TST 行补充 TCP 状态。
-   */
-  private parsePortEntries(stdout: string): RawPortEntry[] {
-    const entries: RawPortEntry[] = []
-    let currentPid: Nullable<number> = null
-    let currentProcessName: Nullable<string> = null
-    let currentEntry: Nullable<RawPortEntry> = null
-
-    for (const line of stdout.split(/\r?\n/)) {
-      if (!line) {
-        continue
-      }
-
-      if (line.startsWith('p')) {
-        currentPid = this.parsePositiveInteger(line.slice(1))
-        currentProcessName = null
-        currentEntry = null
-        continue
-      }
-
-      if (line.startsWith('c')) {
-        currentProcessName = line.slice(1).trim() || null
-        continue
-      }
-
-      if (line.startsWith('n')) {
-        const parsed = this.parseAddressAndPort(line.slice(1))
-        if (!parsed) {
-          currentEntry = null
-          continue
-        }
-
-        currentEntry = {
-          pid: currentPid,
-          processName: currentProcessName,
-          address: parsed.address,
-          port: parsed.port,
-          state: null,
-        }
-        entries.push(currentEntry)
-        continue
-      }
-
-      if (line.startsWith('TST=') && currentEntry) {
-        currentEntry.state = line.slice(4).trim() || null
-      }
-    }
-
-    return entries
   }
 
   /** 根据端口项里的 pid 批量加载进程信息。 */
@@ -196,42 +134,6 @@ class PortStore {
       state: entry.state,
       cwd: (toNullable(processInfo?.cwd)),
     }
-  }
-
-  /** 解析 IPv4/IPv6 地址和端口。 */
-  private parseAddressAndPort(rawName: string): Nullable<{ address: string; port: number }> {
-    const trimmed = rawName.trim()
-    if (!trimmed) return null
-
-    if (trimmed.startsWith('[')) {
-      const separatorIndex = trimmed.lastIndexOf(']:')
-      if (separatorIndex < 0) return null
-
-      const port = this.parsePositiveInteger(trimmed.slice(separatorIndex + 2))
-      if (!isPresent(port)) return null
-
-      return {
-        address: trimmed.slice(1, separatorIndex),
-        port,
-      }
-    }
-
-    const separatorIndex = trimmed.lastIndexOf(':')
-    if (separatorIndex < 0) return null
-
-    const port = this.parsePositiveInteger(trimmed.slice(separatorIndex + 1))
-    if (!isPresent(port)) return null
-
-    return {
-      address: trimmed.slice(0, separatorIndex),
-      port,
-    }
-  }
-
-  /** 解析正整数。 */
-  private parsePositiveInteger(value: string): Nullable<number> {
-    const parsed = Number(value.trim())
-    return Number.isInteger(parsed) && parsed > 0 ? parsed : null
   }
 
   /** 归一化 ports 过滤集合。 */

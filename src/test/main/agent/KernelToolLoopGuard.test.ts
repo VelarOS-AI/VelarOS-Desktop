@@ -49,6 +49,22 @@ test('KernelToolLoopGuard treats mutating shell commands as write-like', () => {
     isKernelWriteLikeTool({
       toolName: 'ws_run_command',
       permissions: ['process:exec'],
+      args: { command: 'time touch prompt.txt' },
+    }),
+    true
+  )
+  assert.equal(
+    isKernelWriteLikeTool({
+      toolName: 'ws_run_command',
+      permissions: ['process:exec'],
+      args: { command: 'gh pr checkout 123' },
+    }),
+    true
+  )
+  assert.equal(
+    isKernelWriteLikeTool({
+      toolName: 'ws_run_command',
+      permissions: ['process:exec'],
       args: { command: 'go test ./internal/agent' },
     }),
     false

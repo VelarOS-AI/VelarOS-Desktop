@@ -21,6 +21,7 @@ import type {
   AgentRoleId,
   AppLocale,
   ChatProviderId,
+  ModelRequestPolicy,
   PermissionConfirmationMode,
   ToolApprovalRiskLevel,
   WorkflowType,
@@ -116,6 +117,7 @@ export interface RunProfileBudget {
 export interface RunProfileDefaults {
   thinkingDepth: ThinkingDepth
   toolSurfaceProfile: ToolSurfaceProfileId
+  modelRequestPolicy: ModelRequestPolicy
 }
 
 export interface RunProfileDefinition {

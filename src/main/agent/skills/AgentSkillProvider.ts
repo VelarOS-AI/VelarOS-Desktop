@@ -37,6 +37,7 @@ interface AgentSkillProvider {
 function createSkillDefinition(args: {
   id: string
   label: string
+  description?: string
   provider: Pick<AgentSkillProvider, 'id' | 'kind'>
   roleIds: AgentRoleId[]
   priority?: number
@@ -45,6 +46,7 @@ function createSkillDefinition(args: {
   return {
     id: args.id,
     label: args.label,
+    description: args.description,
     sourceKind: args.provider.kind,
     sourceId: args.provider.id,
     roleIds: args.roleIds,

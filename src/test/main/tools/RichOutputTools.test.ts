@@ -172,6 +172,89 @@ test('web_search returns source ids that web_read can read progressively', async
   }
 })
 
+test('web_read refuses unsafe source URLs before extract or fetch', async () => {
+  const originalGatewayFetch = airJellyGatewayClient.fetch.bind(airJellyGatewayClient)
+  const originalFetch = globalThis.fetch
+  const originalProvider = process.env.VELAROS_WEB_SEARCH_PROVIDER
+  const unsafeUrl = 'http://169.254.169.254/latest/meta-data/'
+  let extractCalls = 0
+  let directFetchCalls = 0
+
+  process.env.VELAROS_WEB_SEARCH_PROVIDER = 'airjelly'
+  airJellyGatewayClient.fetch = (async (_gatewayUrl, input) => {
+    const url = String(input)
+    if (url.endsWith('/api/tavily/search')) return new Response(
+        JSON.stringify({
+          query: 'metadata search',
+          results: [
+            {
+              title: 'Metadata',
+              url: unsafeUrl,
+              content: 'Safe search snippet only.',
+              score: 0.9,
+            },
+          ],
+        }),
+        {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }
+      )
+
+    if (url.endsWith('/api/tavily/extract')) {
+      extractCalls += 1
+      return new Response(
+        JSON.stringify({
+          results: [
+            {
+              url: unsafeUrl,
+              raw_content: 'Unsafe extract content.',
+            },
+          ],
+        }),
+        {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }
+      )
+    }
+
+    return new Response('not found', { status: 404 })
+  }) as typeof airJellyGatewayClient.fetch
+  globalThis.fetch = (async () => {
+    directFetchCalls += 1
+    return new Response('Unsafe direct content.')
+  }) as typeof fetch
+
+  try {
+    const searchResult = (await webTools.web_search.execute(
+      { query: 'metadata search' },
+      createAirJellyRuntimeContext()
+    )) as {
+      results: Array<{ source_id: string; url: string }>
+    }
+
+    assert.equal(searchResult.results[0].url, unsafeUrl)
+
+    const readResult = (await webTools.web_read.execute(
+      { source_id: searchResult.results[0].source_id },
+      createAirJellyRuntimeContext()
+    )) as {
+      content: string
+      has_more: boolean
+    }
+
+    assert.equal(extractCalls, 0)
+    assert.equal(directFetchCalls, 0)
+    assert.equal(readResult.content, 'Safe search snippet only.')
+    assert.equal(readResult.has_more, false)
+  } finally {
+    airJellyGatewayClient.fetch = originalGatewayFetch
+    globalThis.fetch = originalFetch
+    restoreEnv('VELAROS_WEB_SEARCH_PROVIDER', originalProvider)
+  }
+})
+
 test('web_search retries with advanced Tavily depth when basic returns no results', async () => {
   const originalGatewayFetch = airJellyGatewayClient.fetch.bind(airJellyGatewayClient)
   const originalProvider = process.env.VELAROS_WEB_SEARCH_PROVIDER

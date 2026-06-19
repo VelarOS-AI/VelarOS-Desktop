@@ -712,16 +712,27 @@ test('run profiles act as full run profile presets', () => {
     {
       thinkingDepth: RunProfileDefinitions.balanced.defaults.thinkingDepth,
       toolSurface: RunProfileDefinitions.balanced.defaults.toolSurfaceProfile,
+      requestPolicy: RunProfileDefinitions.balanced.defaults.modelRequestPolicy,
       autoCategories: RunProfileDefinitions.balanced.automaticToolCategories,
     },
     {
       thinkingDepth: 'balanced',
       toolSurface: 'direct',
+      requestPolicy: {
+        temperature: 0.2,
+        topP: 0.9,
+        maxOutputTokens: 8192,
+      },
       autoCategories: [],
     }
   )
   assert.equal(RunProfileDefinitions.expanded.defaults.thinkingDepth, 'deep')
   assert.equal(RunProfileDefinitions.expanded.defaults.toolSurfaceProfile, 'expert')
+  assert.deepEqual(RunProfileDefinitions.expanded.defaults.modelRequestPolicy, {
+    temperature: 0.25,
+    topP: 0.95,
+    maxOutputTokens: 16_384,
+  })
   assert.equal(RunProfileDefinitions.tiny.budget.maxToolCount, 12)
   assert.equal(RunProfileDefinitions.compact.budget.maxToolCount, 36)
   assert.equal(RunProfileDefinitions.balanced.budget.maxToolCount, 96)

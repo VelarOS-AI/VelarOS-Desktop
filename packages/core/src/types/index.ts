@@ -1122,6 +1122,10 @@ export interface ChatStreamSnapshot {
 
 export interface ListProviderModelsRequest {
   provider: ChatProviderId
+  apiKey: string
+  baseURL: string
+  defaultModel?: string
+  adapter?: LooseOptional<AgentProviderAdapterConfig>
 }
 
 export interface ValidateProviderRuntimeRequest {

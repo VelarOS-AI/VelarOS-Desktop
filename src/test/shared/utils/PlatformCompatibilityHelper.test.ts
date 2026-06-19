@@ -58,6 +58,11 @@ test('PlatformCompatibility centralizes Windows command lookup details', () => {
 })
 
 test('PlatformCompatibility builds platform shell and open specs', () => {
+  assert.equal(
+    win32Platform.getPreferredShellPath({ COMSPEC: 'C:\\Windows\\System32\\cmd.exe' }),
+    'C:\\Windows\\System32\\cmd.exe'
+  )
+  assert.equal(linuxPlatform.getPreferredShellPath({}), '/bin/sh')
   assert.deepEqual(win32Platform.getShellCommandSpec('echo hi', { env: { ComSpec: 'cmd' } }), {
     file: 'cmd',
     args: ['/d', '/s', '/c', 'echo hi'],
@@ -92,11 +97,11 @@ test('PlatformCompatibility returns concrete commands instead of support flags',
   assert.equal(
     win32Platform.getBackgroundShellLaunchCommand({
       command: 'npm run dev',
-      shellPath: '/bin/zsh',
-      logPath: '/tmp/dev.log',
+      shellPath: 'cmd.exe',
+      logPath: 'C:\\Temp\\dev.log',
       pidMarker: '__PID__=',
     }),
-    null
+    'npm run dev'
   )
   assert.equal(
     linuxPlatform.getBackgroundShellLaunchCommand({
@@ -107,22 +112,44 @@ test('PlatformCompatibility returns concrete commands instead of support flags',
     }),
     'nohup \'/bin/zsh\' -lc \'exec npm run dev\' >> \'/tmp/dev.log\' 2>&1 & printf "__PID__=%s\\n" "$!"'
   )
-  assert.equal(win32Platform.getOpenPortInspectionCommandSpec(), null)
+  const winPortSpec = win32Platform.getOpenPortInspectionCommandSpec()
+  assert.equal(winPortSpec?.file, 'powershell.exe')
+  assert.equal(winPortSpec?.args.includes('-Command'), true)
+  assert.equal(winPortSpec?.args.at(-1)?.includes('Get-NetTCPConnection'), true)
   assert.deepEqual(linuxPlatform.getOpenPortInspectionCommandSpec(), {
     file: 'lsof',
     args: ['-nP', '-iTCP', '-sTCP:LISTEN', '-FpcnT'],
   })
-  assert.equal(win32Platform.getProcessListCommandSpec(), null)
+  const winProcessSpec = win32Platform.getProcessListCommandSpec()
+  assert.equal(winProcessSpec?.file, 'powershell.exe')
+  assert.equal(winProcessSpec?.args.includes('-Command'), true)
+  assert.equal(winProcessSpec?.args.at(-1)?.includes('Win32_Process'), true)
   assert.deepEqual(linuxPlatform.getProcessListCommandSpec(), {
     file: 'ps',
     args: ['-axo', 'pid=,ppid=,user=,lstart=,stat=,%cpu=,rss=,ucomm=,command='],
   })
-  assert.equal(win32Platform.getProcessStartTimeCommandSpec(123), null)
+  const winStartSpec = win32Platform.getProcessStartTimeCommandSpec(123)
+  assert.equal(winStartSpec?.file, 'powershell.exe')
+  assert.equal(winStartSpec?.args.at(-1)?.includes('Win32_Process'), true)
   assert.deepEqual(linuxPlatform.getProcessStartTimeCommandSpec(123), {
     file: 'ps',
     args: ['-p', '123', '-o', 'lstart='],
   })
   assert.equal(linuxPlatform.getProcessStartTimeCommandSpec(0), null)
+  assert.equal(win32Platform.getTerminateCommand(123), 'taskkill /PID 123 /T')
+  assert.equal(win32Platform.getTerminateCommand(123, true), 'taskkill /PID 123 /T /F')
+  assert.deepEqual(linuxPlatform.getCpuUsageCommandSpec(), {
+    file: 'cat',
+    args: ['/proc/stat'],
+  })
+  assert.deepEqual(linuxPlatform.getSwapStatsCommandSpec(), {
+    file: 'cat',
+    args: ['/proc/meminfo'],
+  })
+  const winDiskSpec = win32Platform.getDiskStatsCommandSpec()
+  assert.equal(winDiskSpec?.file, 'powershell.exe')
+  assert.equal(winDiskSpec?.args.includes('-Command'), true)
+  assert.equal(winDiskSpec?.args.at(-1)?.includes('Win32_LogicalDisk'), true)
 })
 
 test('PlatformCompatibility keeps app lifecycle and macOS app search behavior internal', () => {

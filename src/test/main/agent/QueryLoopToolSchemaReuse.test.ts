@@ -148,7 +148,7 @@ test('QueryLoop reuses prepared tool schema chars for context planning and query
 
   const result = await loop.execute({
     task: 'inspect current implementation',
-    opts: {},
+    opts: { contextEpochScope: 'subagent-thread-1' },
     parentCtx: createParentCtx(),
     chatConfig: {} as any,
     systemConfig: {
@@ -171,5 +171,6 @@ test('QueryLoop reuses prepared tool schema chars for context planning and query
     tool_alpha: 120,
     tool_beta: 180,
   })
+  assert.equal(queryTurnCalls[0]?.contextEpochScope, 'subagent-thread-1')
   assert.equal(queryTurnCalls[0]?.contextUsageOptions?.extraEstimatedChars, 300)
 })

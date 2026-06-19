@@ -10,6 +10,7 @@ import { test } from 'bun:test'
 
 import {
   buildSystemPromptDelivery,
+  markLatestUserMessagePromptCacheBreakpoint,
   mergeSessionPromptCacheProviderOptions,
   PromptCacheMinStableSystemChars,
 } from '@velaros/agent-runtime'
@@ -111,4 +112,62 @@ test('mergeSessionPromptCacheProviderOptions keeps an explicit OpenAI prompt cac
   const openai = providerOptions?.openai as Record<string, unknown> | undefined
   assert.equal(openai?.promptCacheKey, 'explicit-cache-key')
   assert.equal(openai?.reasoningEffort, 'low')
+})
+
+test('markLatestUserMessagePromptCacheBreakpoint marks only the latest user boundary', () => {
+  const messages = [
+    { role: 'user', content: 'first user' },
+    { role: 'assistant', content: 'assistant' },
+    {
+      role: 'user',
+      content: 'latest user',
+      providerOptions: { openai: { promptCacheKey: 'keep-me' } },
+    },
+  ] as const
+
+  const marked = markLatestUserMessagePromptCacheBreakpoint(messages)
+
+  assert.equal(marked.length, messages.length)
+  assert.equal(readAnthropicCacheControl(marked[0]), undefined)
+  assert.deepEqual(readAnthropicCacheControl(marked[2]), { type: 'ephemeral' })
+  assert.deepEqual(
+    (marked[2] as { providerOptions?: { openai?: unknown } }).providerOptions?.openai,
+    { promptCacheKey: 'keep-me' }
+  )
+  assert.equal(
+    (messages[2] as { providerOptions?: { anthropic?: unknown } }).providerOptions?.anthropic,
+    undefined
+  )
+})
+
+test('markLatestUserMessagePromptCacheBreakpoint removes stale user cache boundaries', () => {
+  const messages = [
+    {
+      role: 'user',
+      content: 'old user',
+      providerOptions: {
+        anthropic: {
+          cacheControl: { type: 'ephemeral' },
+          traceId: 'keep-anthropic-option',
+        },
+        openai: { promptCacheKey: 'old-openai-key' },
+      },
+    },
+    { role: 'assistant', content: 'assistant' },
+    { role: 'user', content: 'latest user' },
+  ] as const
+
+  const marked = markLatestUserMessagePromptCacheBreakpoint(messages)
+
+  assert.equal(readAnthropicCacheControl(marked[0]), undefined)
+  assert.deepEqual(
+    (marked[0] as { providerOptions?: { anthropic?: unknown } }).providerOptions?.anthropic,
+    { traceId: 'keep-anthropic-option' }
+  )
+  assert.deepEqual(
+    (marked[0] as { providerOptions?: { openai?: unknown } }).providerOptions?.openai,
+    { promptCacheKey: 'old-openai-key' }
+  )
+  assert.deepEqual(readAnthropicCacheControl(marked[2]), { type: 'ephemeral' })
+  assert.deepEqual(readAnthropicCacheControl(messages[0]), { type: 'ephemeral' })
 })

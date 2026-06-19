@@ -4,6 +4,8 @@
  * summary: 主进程 · 智能体技能：智能体技能仓库的加载、配置与提供方式。
  * area: main
  */
+import '../../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
@@ -82,6 +84,28 @@ test('AgentSkillRepository composes skills by priority and descriptor id', () =>
     ['project:early', 'project:late']
   )
   assert.equal(repository.getSkillMarkdownForRole('coder'), '')
+})
+
+test('AgentSkillRepository reads one role-visible skill by id', () => {
+  const repository = new AgentSkillRepository([
+    createProvider('project:a', [
+      {
+        id: 'project:coding-style',
+        roleIds: ['coder'],
+        priority: 10,
+        markdown: '# Coding style\n\nUse focused tests.',
+      },
+    ]),
+  ])
+
+  const skill = repository.readSkillForRole('coder', 'project:coding-style', [
+    'project:coding-style',
+  ])
+
+  assert.equal(skill?.id, 'project:coding-style')
+  assert.match(skill?.markdown ?? '', /focused tests/)
+  assert.equal(repository.readSkillForRole('chat', 'project:coding-style', ['project:coding-style']), null)
+  assert.equal(repository.readSkillForRole('coder', 'project:coding-style'), null)
 })
 
 test('AgentSkillRepository replaces duplicate skill ids and updates role indexes', () => {

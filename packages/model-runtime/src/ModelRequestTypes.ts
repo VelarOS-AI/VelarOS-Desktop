@@ -1,4 +1,5 @@
 import type { generateText, streamText, ToolSet } from 'ai'
+import type { ModelRequestOptions } from '@velaros/core/types'
 
 type ModelRequestGenerateTextFunction = typeof generateText
 type ModelRequestStreamTextFunction = typeof streamText
@@ -40,6 +41,7 @@ export interface ModelRequestTransport {
 
 export type ModelRequestTextInput = ModelRequestGenerateTextInput & {
   endpoint: ModelRequestEndpoint
+  modelRequestOptions?: ModelRequestOptions
 }
 
 export type ModelRequestOpenStreamInput<TToolSet extends ToolSet = ToolSet> =
@@ -57,6 +59,7 @@ export interface ModelRequestObjectInput<TOutput> {
   schemaDescription: string
   maxRetries?: ModelRequestGenerateTextInput['maxRetries']
   maxOutputTokens?: ModelRequestGenerateTextInput['maxOutputTokens']
+  modelRequestOptions?: ModelRequestOptions
   abortSignal?: ModelRequestGenerateTextInput['abortSignal']
   mapOutput?: (output: unknown) => TOutput
 }
@@ -67,6 +70,8 @@ export interface ModelRequestStreamTextInputToString {
   system: NonNullable<ModelRequestStreamTextInput['system']>
   messages: NonNullable<ModelRequestStreamTextInput['messages']>
   maxRetries?: ModelRequestStreamTextInput['maxRetries']
+  maxOutputTokens?: ModelRequestStreamTextInput['maxOutputTokens']
+  modelRequestOptions?: ModelRequestOptions
   abortSignal?: ModelRequestStreamTextInput['abortSignal']
   onError?: ModelRequestStreamTextInput['onError']
   stopWhen?: (text: string) => boolean

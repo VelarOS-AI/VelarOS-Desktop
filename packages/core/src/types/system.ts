@@ -143,9 +143,16 @@ export interface OpenRouterModelRequestOptions {
   providerPreferences?: OpenRouterProviderRoutingPreferences
 }
 
+export interface ModelRequestPolicy {
+  temperature?: number
+  topP?: number
+  maxOutputTokens?: number
+}
+
 export interface ModelRequestOptions {
   openRouter?: OpenRouterModelRequestOptions
   providerOptions?: Record<string, unknown>
+  requestPolicy?: ModelRequestPolicy
 }
 
 export interface MemoryEmbeddingConfig {
@@ -1196,6 +1203,7 @@ export interface SystemWorkspaceRootsChangedEvent {
 
 export interface SystemWorkspaceFilesChangedEvent {
   kind: 'velaros.systemWorkspaceFilesChanged'
+  source?: 'filesystem-watch' | 'file-change-transaction'
   rootPath: string
   paths: string[]
   sessionIds: string[]
@@ -1436,6 +1444,7 @@ export interface SystemOpenPathOptions {
 
 export interface SystemFileChangeRequest extends SystemSessionRequest {
   changeId: string
+  path?: string
 }
 
 export interface SystemOpenPathResult {

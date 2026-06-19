@@ -21,10 +21,8 @@ class ModelIpc extends IpcEndpoint {
   protected registerHandlers(): void {
     this.handleResult(
       IpcChannel.Model_ListProviderModels,
-      (
-        _event,
-        request: ListProviderModelsRequest
-      ): Promise<ProviderModelCatalog> => this.modelService.listProviderModels(request.provider)
+      (_event, request: ListProviderModelsRequest): Promise<ProviderModelCatalog> =>
+        this.modelService.listProviderModels(request)
     )
 
     this.handleResult(

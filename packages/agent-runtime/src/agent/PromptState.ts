@@ -12,6 +12,7 @@ import type {
   ActiveContextGovernanceReport,
   AgentDeveloperContext,
   AgentSurfaceId,
+  AgentSkillDescriptor,
   BrowserControlMode,
   BrowserSiteContext,
   BrowserUserActivitySummary,
@@ -59,6 +60,7 @@ interface PromptStateRoleResolution {
   label: string
   workflowType: WorkflowType
   allowedTools: string[]
+  skillDescriptors?: AgentSkillDescriptor[]
 }
 
 interface PromptStateCodingSession {
@@ -134,7 +136,7 @@ interface PromptStateWorkspaceSignalsCoordinator {
   ): {
     workspaceFilesystemTouchHint: Nullable<string>
     workspaceActiveEditorHint: Nullable<string>
-    workspaceCollaborationHint?: Nullable<string>
+    workspaceCollaborationHint?: LooseOptional<string>
   }
 }
 
@@ -197,7 +199,7 @@ class PromptStateBuilder {
     )
     const workspaceFilesystemTouchHint = hints.workspaceFilesystemTouchHint
     const workspaceActiveEditorHint = hints.workspaceActiveEditorHint
-    const workspaceCollaborationHint = hints.workspaceCollaborationHint ?? null
+    const workspaceCollaborationHint = toNullable(hints.workspaceCollaborationHint)
     const activeRootEntry = toNullable(roots.find((entry) => entry.active))
     const activeWorkspaceRootSource =
       activeRootEntry?.source ?? (overview.activeWorkspaceRoot ? WorkspaceRootSource.Project : null)
@@ -233,7 +235,7 @@ class PromptStateBuilder {
         ? await summarizeBrowserWorkspaceAssets(toolContext.browser, browserContext)
         : null
     const browserUserActivitySummary = browserModeActive
-      ? (toolContext.browser.consumeUserActivitySummary?.() ?? null)
+      ? toNullable(toolContext.browser.consumeUserActivitySummary?.())
       : null
     // devEnvironmentContext 和 projectExecutionWorkflow 改为按需拉取。
     // 模型如果需要环境上下文，主动调用 summarize_current_dev_environment / get_project_info。
@@ -331,6 +333,7 @@ class PromptStateBuilder {
       autoPromptFeatureLabels: autoPromptFeatures.map((feature) =>
         this.promptFeaturePolicy.getLabel(feature)
       ),
+      availableSkills: roleResolution.skillDescriptors ?? [],
       recentToolFailures,
       autoMemoryEnabled,
       projectExecutionWorkflow: devEnvironmentPromptState.projectExecutionWorkflow,
@@ -369,6 +372,9 @@ class PromptStateBuilder {
         userRequestedPlan,
         selectedPromptFeatures: enabledPromptFeatures,
         hasSelectedPromptFeatures: !enabledPromptFeatures.isEmpty,
+        hasAvailableSkillPages: (roleResolution.skillDescriptors ?? []).some(
+          (skill) => skill.sourceKind !== 'builtin'
+        ),
         shouldInjectVisualWidgetPrompt: selectedPromptFeatureSet.has('widget'),
         allowSubAgentDispatch: isTrue(toolContext.canDispatchSubAgents),
         hasExecutionPlan: !!executionPlanPreview,
@@ -487,7 +493,7 @@ class PromptStateBuilder {
     const filteredCategories: ToolCategoryOverview[] = []
 
     for (const entry of categories) {
-      let filteredTools: ToolDescriptor[] | null = null
+      let filteredTools: Nullable<ToolDescriptor[]> = null
 
       for (let index = 0; index < entry.tools.length; index += 1) {
         const tool = entry.tools[index]

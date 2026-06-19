@@ -230,8 +230,11 @@ export const toolSpaceReadSchema = toolSpaceBaseSchema.extend({
     .max(12)
     .describe(
       parameterDescription({
-        description: '要读取详情的工具页 id。',
-        usage: ['从 tool_map、tool_map(op:"find") 或 tool_map(op:"page") 返回的 id 中选择。'],
+        description: '要读取详情的工具页 id，或当前角色可见技能页 id。',
+        usage: [
+          '工具/能力/插件页从 tool_map、tool_map(op:"find") 或 tool_map(op:"page") 返回的 id 中选择。',
+          '技能页使用 skill:<skill_id>，例如 skill:global:coding-style。',
+        ],
       })
     ),
   detail: z
@@ -240,7 +243,7 @@ export const toolSpaceReadSchema = toolSpaceBaseSchema.extend({
     .describe(
       parameterDescription({
         description:
-          '详情级别。具体工具页在 schema_preview / full 下会尽量返回真实 inputSchema 调用契约；执行仍受 toolOsState、activation.dependencies、插件、workspace root 和审批状态约束。',
+          '详情级别。具体工具页在 schema_preview / full 下会尽量返回真实 inputSchema 调用契约；skill:* 页在 full 下返回按需读取说明。',
       })
     ),
   surface: z
@@ -297,7 +300,7 @@ const toolSpaceQueryMethodObjectSchema = z.object({
     .min(1)
     .max(12)
     .optional()
-    .describe(parameterDescription({ description: 'read 模式下要读取详情的工具页 id。' })),
+    .describe(parameterDescription({ description: 'read 模式下要读取详情的工具页 id 或 skill:<skill_id>。' })),
   detail: z
     .enum(['brief', 'full', 'schema_preview'])
     .optional()
@@ -362,7 +365,7 @@ const toolSpaceQueryMethodObjectSchema = z.object({
 function stripUndefinedFields(input: Record<string, unknown>): Record<string, unknown> {
   const result: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(input)) {
-    if (value !== undefined) result[key] = value
+    if (isNotUndefined(value)) result[key] = value
   }
   return result
 }

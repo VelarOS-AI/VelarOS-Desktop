@@ -1,7 +1,9 @@
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 
+import { assertSafeHttpFetchUrl, safeFetch } from '../../network/FetchSafety'
+
 import { normalizeSnippet, truncateText } from './Helpers'
-import { type CachedSource,saveCachedSource } from './WebCache'
+import { type CachedSource, saveCachedSource } from './WebCache'
 import { tavilyExtract } from './WebTavily'
 
 const WebReadMaxSourceChars = 80_000
@@ -59,7 +61,7 @@ async function fetchWithTimeout(
   try {
     return await timers.withTimeout(
       timeoutMs,
-      (abortSignal) => fetch(url, { ...init, signal: abortSignal }),
+      (abortSignal) => safeFetch(url, { ...init, signal: abortSignal }),
       { signal, timeoutMessage: `Fetch URL 超过 ${timeoutMs}ms 未响应。` }
     )
   } finally {
@@ -104,6 +106,11 @@ export async function loadFullSourceContent(
 ): Promise<void> {
   if (cached.fullContent && cached.chunks && !cached.chunks.isEmpty) return
 
+  if (!(await canAttemptSourceNetworkRead(cached.url))) {
+    applyFullSourceContent(cached, cached.snippet)
+    return
+  }
+
   let fullText = ''
   try {
     // 优先通过 Tavily extract 获取正文；它比直接抓 HTML 更适合新闻、搜索结果等页面。
@@ -126,8 +133,23 @@ export async function loadFullSourceContent(
     }
   }
 
-  // 给完整正文设置硬上限，避免缓存和工具输出过大。
-  const bounded = truncateText(fullText || cached.snippet, WebReadMaxSourceChars)
+  applyFullSourceContent(cached, fullText || cached.snippet)
+}
+
+async function canAttemptSourceNetworkRead(url: string): Promise<boolean> {
+  try {
+    await assertSafeHttpFetchUrl(url, {
+      lookupIpAddresses: async () => [],
+    })
+    return true
+  } catch (error) {
+    log.debug('网页来源 URL 安全检查失败，使用搜索片段', { url, error })
+    return false
+  }
+}
+
+function applyFullSourceContent(cached: CachedSource, text: string): void {
+  const bounded = truncateText(text, WebReadMaxSourceChars)
   cached.fullContent = bounded
   cached.chunks = splitIntoChunks(bounded)
   cached.updatedAt = Date.now()

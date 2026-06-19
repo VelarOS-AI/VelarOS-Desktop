@@ -4,6 +4,8 @@
  * 把 {@link ScheduledTaskSchedule} 与「表单字段」之间互相转换，并生成人类可读摘要。
  * 全部为纯函数，便于在 src/test/renderer 下脱离 React 单测。
  */
+import { RRule } from 'rrule'
+
 import type { ScheduledTaskProposal, ScheduledTaskSchedule } from '@velaros/core/types'
 
 /** 表单里 schedule 的三种模式。rrule 由自然语言生成或直接给出，表达力最强。 */
@@ -26,6 +28,8 @@ export interface ScheduleFormDraft {
   rruleDescription: string
   /** rrule 模式：起算锚点（毫秒）；保留既有任务的 startAt，新建时为 null→运行时取 now。 */
   rruleStartAt: Nullable<number>
+  /** rrule 模式：结束时间（毫秒，含）；null 表示不限制。需晚于 startAt。 */
+  rruleEndAt: Nullable<number>
 }
 
 export const MinIntervalMinutes = 1
@@ -39,6 +43,47 @@ export function resolveHostTimezone(): string {
   } catch {
     return 'UTC'
   }
+}
+
+/** 常用时区候选；UI 下拉用，会与宿主时区合并去重。 */
+export const CommonTimezones = ['Asia/Shanghai', 'America/Los_Angeles', 'Europe/London', 'UTC']
+
+/** 去掉 `RRULE:` 前缀并裁剪首尾空白。 */
+export function stripRRulePrefix(value: string): string {
+  return value.trim().replace(/^RRULE:/i, '').trim()
+}
+
+/**
+ * 客户端语法校验 RRULE body（不含 `RRULE:` 前缀）。
+ *
+ * 仅做可解析性检查，供输入框即时显示「有效/无效」状态；时区语义仍以主进程
+ * {@link computeNextRunAt} 为准。空串视为无效（未填写）。
+ */
+export function isValidRRuleBody(value: string): boolean {
+  const normalized = stripRRulePrefix(value)
+  if (normalized.isBlank) return false
+  try {
+    RRule.fromString(normalized)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** 毫秒时间戳 → `<input type="datetime-local">` 的值（宿主本地墙钟，YYYY-MM-DDTHH:mm）。 */
+export function timestampToDateTimeLocal(ts: Nullable<number>): string {
+  if (!isPresent(ts) || !Number.isFinite(ts)) return ''
+  const date = new Date(ts)
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}T${pad2(
+    date.getHours()
+  )}:${pad2(date.getMinutes())}`
+}
+
+/** `<input type="datetime-local">` 的值 → 毫秒时间戳（宿主本地墙钟）；空/非法返回 null。 */
+export function dateTimeLocalToTimestamp(value: string): Nullable<number> {
+  if (value.isBlank) return null
+  const ms = new Date(value).getTime()
+  return Number.isFinite(ms) ? ms : null
 }
 
 /** schedule 转换为表单草稿；非法/越界值会被夹紧到合法范围。 */
@@ -55,6 +100,7 @@ export function scheduleToFormDraft(schedule: ScheduledTaskSchedule): ScheduleFo
       timezone: schedule.timezone || base.timezone,
       rruleDescription: schedule.description ?? '',
       rruleStartAt: schedule.startAt,
+      rruleEndAt: schedule.endAt ?? null,
     }
   const clampedMinuteOfDay = clamp(schedule.minuteOfDay, 0, HoursPerDay * MinutesPerHour - 1)
   return {
@@ -76,12 +122,21 @@ export function defaultScheduleFormDraft(): ScheduleFormDraft {
     timezone: resolveHostTimezone(),
     rruleDescription: '',
     rruleStartAt: null,
+    rruleEndAt: null,
   }
 }
 
-/** rrule 模式草稿是否可提交（必须有非空 rrule）。 */
+/**
+ * rrule 模式草稿是否可提交：RRULE 必须语法有效，且若设置了结束时间需晚于开始时间。
+ * 非 rrule 模式（每日/间隔）始终可提交。
+ */
 export function isScheduleDraftSubmittable(draft: ScheduleFormDraft): boolean {
-  if (draft.kind === 'rrule') return !draft.rrule.trim().isBlank
+  if (draft.kind !== 'rrule') return true
+  if (!isValidRRuleBody(draft.rrule)) return false
+  if (isPresent(draft.rruleEndAt)) {
+    const startAt = draft.rruleStartAt ?? Date.now()
+    if (draft.rruleEndAt <= startAt) return false
+  }
   return true
 }
 
@@ -118,11 +173,11 @@ export function formDraftToSchedule(draft: ScheduleFormDraft): ScheduledTaskSche
   }
   if (draft.kind === 'rrule') return {
       kind: 'rrule',
-      rrule: draft.rrule.trim(),
+      rrule: stripRRulePrefix(draft.rrule),
       timezone: draft.timezone.trim() || resolveHostTimezone(),
       // 保留既有任务锚点；新建（null）时用 now，运行时按规则推算下一次触发。
       startAt: draft.rruleStartAt ?? Date.now(),
-      endAt: null,
+      endAt: draft.rruleEndAt ?? null,
       description: draft.rruleDescription.trim() || undefined,
     }
   const hour = clamp(Math.round(draft.dailyHour), 0, HoursPerDay - 1)

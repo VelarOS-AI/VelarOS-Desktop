@@ -173,7 +173,7 @@ class SystemService {
   ): Promise<SystemFileChangePreviewResult> {
     // 文件变更快照属于 workspace domain；SystemService 只负责按 session 包上下文。
     return this.workspaceRootService.runWithSessionContext(request.sessionId, () =>
-      this.workspaceDomainService.getFileChangePreview(request.changeId)
+      this.workspaceDomainService.getFileChangePreview(request.changeId, request.path)
     )
   }
 

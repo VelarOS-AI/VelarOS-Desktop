@@ -6,6 +6,10 @@
  */
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
+import { existsSync } from 'node:fs'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 
 import { test } from 'bun:test'
 
@@ -15,6 +19,7 @@ import {
   decodeComputerResponse,
   drainResponseLines,
   encodeComputerRequest,
+  resolveComputerHelper,
 } from '@velaros/computer-runtime'
 
 // ─── Protocol codec ────────────────────────────────────────────────────────
@@ -146,6 +151,54 @@ test('ensureAvailable reports unavailable when the helper cannot be resolved', a
   const availability = await manager.ensureAvailable()
   assert.equal(availability.available, false)
   assert.notEqual(availability.reason, 'available')
+})
+
+test('resolveComputerHelper selects the Linux helper when it is present', async () => {
+  const runtimeDir = await mkdtemp(join(tmpdir(), 'vela-computer-runtime-linux-'))
+
+  try {
+    const helperPath = join(runtimeDir, 'linux_helper.py')
+    await writeFile(helperPath, '#!/usr/bin/env python3\n')
+
+    const spec = resolveComputerHelper({
+      platform: 'linux',
+      resourceRoots: [runtimeDir],
+    })
+
+    assert.ok(spec)
+    assert.equal(spec.helperScript, helperPath)
+    assert.equal(spec.runtimeDir, runtimeDir)
+    assert.equal(spec.pythonCommand, 'python3')
+  } finally {
+    await rm(runtimeDir, { recursive: true, force: true })
+  }
+})
+
+test('Linux computer helper resources avoid macOS-only dependencies', async () => {
+  const runtimeDir = resolve(process.cwd(), 'packages', 'computer-runtime', 'runtime')
+  const helperPath = join(runtimeDir, 'linux_helper.py')
+  const requirementsPath = join(runtimeDir, 'requirements-linux.txt')
+  const packageScriptPath = resolve(process.cwd(), 'scripts', 'packageComputerUseResources.mjs')
+  const managerSourcePath = resolve(
+    process.cwd(),
+    'packages',
+    'computer-runtime',
+    'src',
+    'ComputerSidecarManager.ts'
+  )
+
+  assert.equal(existsSync(helperPath), true)
+  assert.equal(existsSync(requirementsPath), true)
+
+  const requirements = await readFile(requirementsPath, 'utf8')
+  assert.match(requirements, /pyautogui/u)
+  assert.doesNotMatch(requirements, /pyobjc/u)
+
+  const packageScript = await readFile(packageScriptPath, 'utf8')
+  assert.match(packageScript, /requirements-linux\.txt/u)
+
+  const managerSource = await readFile(managerSourcePath, 'utf8')
+  assert.doesNotMatch(managerSource, /Linux desktop control is not supported/u)
 })
 
 test('ensureAvailable surfaces permission-missing from check', async () => {

@@ -15,6 +15,7 @@ import type { SystemFileChangePreviewResult, ToolCallBlock } from '@velaros/core
 import {
   type BatchEditFileRow,
   buildBatchEditModel,
+  buildFileChangePreviewKey,
   buildFileChangeSummaryEntries,
   buildPreviewChangeIdKey,
   buildPreviewSummaryMap,
@@ -95,14 +96,14 @@ test('buildBatchEditModel maps result.files with change metadata and matches edi
   assert.equal(row?.entries.length, 1)
 })
 
-test('buildPreviewChangeIdKey preserves order of change ids from model rows', () => {
+test('buildPreviewChangeIdKey preserves order of file-scoped change ids from model rows', () => {
   assert.equal(
     buildPreviewChangeIdKey([
-      { changeId: 'a', path: '', displayPath: '', edits: 0, replacements: null, bytes: null, changed: null, entries: [] },
+      { changeId: 'a', path: 'src/a.ts', displayPath: 'src/a.ts', edits: 0, replacements: null, bytes: null, changed: null, entries: [] },
       { changeId: null, path: 'p', displayPath: 'p', edits: 0, replacements: null, bytes: null, changed: null, entries: [] },
-      { changeId: 'b', path: '', displayPath: '', edits: 0, replacements: null, bytes: null, changed: null, entries: [] },
+      { changeId: 'a', path: 'src/b.ts', displayPath: 'src/b.ts', edits: 0, replacements: null, bytes: null, changed: null, entries: [] },
     ]),
-    'a\nb'
+    'a\u0000src/a.ts\na\u0000src/b.ts'
   )
 })
 
@@ -146,22 +147,23 @@ test('buildFileChangeSummaryEntries matches loading and rollback semantics', () 
     })
   )
 
+  const previewKey = buildFileChangePreviewKey('id-x', 'x.ts')
   const diffSummaries = new Map([
-    ['id-x', { added: 2, removed: 1, rows: [] }],
+    [previewKey, { added: 2, removed: 1, rows: [] }],
   ])
   const previews = new Map<string, SystemFileChangePreviewResult>([
-    ['id-x', { changeId: 'id-x', path: 'x.ts', created: false, beforeContent: '', afterContent: '', rolledBack: true }],
+    [previewKey, { changeId: 'id-x', path: 'x.ts', created: false, beforeContent: '', afterContent: '', rolledBack: true }],
   ])
 
   const entries = buildFileChangeSummaryEntries(model, {
     diffSummaries,
     previews,
     isLoadingPreviews: false,
-    togglingEntryKey: 'id-x',
+    togglingEntryKey: previewKey,
   })
 
   assert.equal(entries.length, 1)
-  assert.equal(entries[0]?.key, 'id-x')
+  assert.equal(entries[0]?.key, previewKey)
   assert.equal(entries[0]?.rolledBack, true)
   assert.equal(entries[0]?.isToggling, true)
   assert.equal(entries[0]?.disabled, false)

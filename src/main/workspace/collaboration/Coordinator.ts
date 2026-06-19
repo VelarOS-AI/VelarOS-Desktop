@@ -6,6 +6,7 @@ import { AppError } from '@velaros/core/error'
 import { storageRealpathSync } from '../../storage/core/FileSystem'
 
 import type {
+  CollaborationActiveActorRequest,
   CollaborationAcquireBlocked,
   CollaborationAcquireResult,
   CollaborationActorHandle,
@@ -26,12 +27,17 @@ const BroadMutationKinds = new Set<CollaborationResourceKind>([
   'git-head',
   'git-history',
 ])
+const log = Log.tag('WorkspaceCollaborationCoordinator')
 
 function normalizeRootPath(rootPath: string): string {
   const resolved = resolve(rootPath)
   try {
     return storageRealpathSync(resolved)
-  } catch {
+  } catch (error) {
+    log.debug('realpath normalization failed; using resolved path', {
+      path: resolved,
+      error: String(error),
+    })
     return resolved
   }
 }
@@ -44,7 +50,11 @@ function normalizeLeasePaths(rootPath: string, paths: readonly string[] | undefi
         const resolved = resolve(rootPath, path)
         try {
           return storageRealpathSync(resolved)
-        } catch {
+        } catch (error) {
+          log.debug('lease path realpath normalization failed; using resolved path', {
+            path: resolved,
+            error: String(error),
+          })
           return resolved
         }
       })
@@ -78,6 +88,10 @@ function pathSetsOverlap(firstPaths: readonly string[], secondPaths: readonly st
 function compact(value: Nullable<string> | undefined): Nullable<string> {
   const trimmed = value?.trim()
   return trimmed ? trimmed : null
+}
+
+function hasOwnProperty(value: object, key: PropertyKey): boolean {
+  return Object.prototype.hasOwnProperty.call(value, key)
 }
 
 function toRelativeDisplayPath(rootPath: string, path: string): string {
@@ -125,13 +139,13 @@ class WorkspaceCollaborationCoordinator {
       ...existing,
       kind: input.kind ?? existing.kind,
       rootPath: input.rootPath ? normalizeRootPath(input.rootPath) : existing.rootPath,
-      sessionId: input.sessionId === undefined ? existing.sessionId : compact(input.sessionId),
+      sessionId: hasOwnProperty(input, 'sessionId') ? compact(input.sessionId) : existing.sessionId,
       executionId:
-        input.executionId === undefined ? existing.executionId : compact(input.executionId),
-      threadId: input.threadId === undefined ? existing.threadId : compact(input.threadId),
-      model: input.model === undefined ? existing.model : compact(input.model),
-      role: input.role === undefined ? existing.role : compact(input.role),
-      summary: input.summary === undefined ? existing.summary : compact(input.summary),
+        hasOwnProperty(input, 'executionId') ? compact(input.executionId) : existing.executionId,
+      threadId: hasOwnProperty(input, 'threadId') ? compact(input.threadId) : existing.threadId,
+      model: hasOwnProperty(input, 'model') ? compact(input.model) : existing.model,
+      role: hasOwnProperty(input, 'role') ? compact(input.role) : existing.role,
+      summary: hasOwnProperty(input, 'summary') ? compact(input.summary) : existing.summary,
       status: input.status ?? existing.status,
       updatedAt: Date.now(),
     })
@@ -147,7 +161,7 @@ class WorkspaceCollaborationCoordinator {
   public tryAcquireLease(request: CollaborationLeaseRequest): CollaborationAcquireResult {
     const normalizedRequest = this.normalizeRequest(request)
     const blockingLeases = this.findBlockingLeases(normalizedRequest)
-    if (blockingLeases.length) return this.buildBlockedResult(normalizedRequest, blockingLeases)
+    if (!blockingLeases.isEmpty) return this.buildBlockedResult(normalizedRequest, blockingLeases)
 
     const leaseId = `lease-${randomUUID()}`
     const snapshot: CollaborationLeaseSnapshot = {
@@ -190,7 +204,14 @@ class WorkspaceCollaborationCoordinator {
     acquired.lease.release()
   }
 
-  public getSnapshot(rootPath?: Nullable<string>): CollaborationSnapshot {
+  public assertNoActiveActors(request: CollaborationActiveActorRequest): void {
+    const blockingActors = this.findBlockingActors(request)
+    if (!blockingActors.isEmpty) {
+      throw new AppError('CONFLICT', this.buildActorBlockedReason(request, blockingActors))
+    }
+  }
+
+  public getSnapshot(rootPath?: LooseOptional<string>): CollaborationSnapshot {
     const normalizedRoot = rootPath ? normalizeRootPath(rootPath) : null
     return {
       rootPath: normalizedRoot,
@@ -207,7 +228,7 @@ class WorkspaceCollaborationCoordinator {
     const rootPath = normalizeRootPath(request.rootPath)
     const snapshot = this.getSnapshot(rootPath)
     const actors = snapshot.actors.filter((actor) => actor.actorId !== request.requesterActorId)
-    if (!actors.length && !snapshot.leases.length) return null
+    if (actors.isEmpty && snapshot.leases.isEmpty) return null
 
     const lines = ['协作状态：']
     for (const actor of actors.slice(0, 5)) {
@@ -252,6 +273,21 @@ class WorkspaceCollaborationCoordinator {
     return [...this.leases.values()].filter((lease) => this.leasesConflict(request, lease))
   }
 
+  private findBlockingActors(request: CollaborationActiveActorRequest): CollaborationActorSnapshot[] {
+    const rootPath = normalizeRootPath(request.rootPath)
+    const requesterActorId = compact(request.requesterActorId)
+    const sessionId = compact(request.sessionId)
+    const kinds = request.kinds?.length ? new Set(request.kinds) : null
+
+    return [...this.actors.values()].filter((actor) => {
+      if (!actor.rootPath || !areSameRoot(rootPath, actor.rootPath)) return false
+      if (requesterActorId && actor.actorId === requesterActorId) return false
+      if (sessionId && actor.sessionId !== sessionId) return false
+      if (kinds && !kinds.has(actor.kind)) return false
+      return actor.status !== 'completed' && actor.status !== 'stale'
+    })
+  }
+
   private leasesConflict(
     request: CollaborationLeaseRequest,
     existing: CollaborationLeaseSnapshot
@@ -291,6 +327,19 @@ class WorkspaceCollaborationCoordinator {
         const actor = this.actors.get(lease.actorId)
         const actorSummary = actor?.summary ? `：${actor.summary}` : ''
         return `${lease.actorId} 持有 ${lease.resourceKind}(${lease.operation})${actorSummary}`
+      })
+      .join('；')
+    return `协作冲突：无法执行 ${request.operation}，当前 ${blockers}。`
+  }
+
+  private buildActorBlockedReason(
+    request: CollaborationActiveActorRequest,
+    blockingActors: readonly CollaborationActorSnapshot[]
+  ): string {
+    const blockers = blockingActors
+      .map((actor) => {
+        const summary = actor.summary ? `：${actor.summary}` : ''
+        return `${actor.actorId} 正在 ${actor.kind}(${actor.status})${summary}`
       })
       .join('；')
     return `协作冲突：无法执行 ${request.operation}，当前 ${blockers}。`

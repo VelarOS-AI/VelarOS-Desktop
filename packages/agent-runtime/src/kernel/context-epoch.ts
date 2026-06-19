@@ -10,6 +10,7 @@ export interface KernelContextUsageSnapshot {
 
 export interface BuildKernelContextEpochInput {
   sessionId: string
+  scope?: LooseOptional<string>
   phase: KernelContextEpochPhase
   turn?: LooseOptional<number>
   model: string
@@ -22,6 +23,7 @@ export interface BuildKernelContextEpochInput {
 
 export interface KernelContextEpoch {
   sessionId: string
+  scope: Nullable<string>
   phase: KernelContextEpochPhase
   turn: Nullable<number>
   model: string
@@ -32,6 +34,61 @@ export interface KernelContextEpoch {
   createdAt: number
 }
 
+export interface KernelContextEpochClaim {
+  key: string
+  revision: number
+  epoch: KernelContextEpoch
+}
+
+export interface KernelContextEpochGuardLike {
+  claim(epoch: KernelContextEpoch): KernelContextEpochClaim
+  assertCurrent(claim: KernelContextEpochClaim): void
+}
+
+export class KernelContextEpochStaleError extends Error {
+  public readonly code = 'KERNEL_CONTEXT_EPOCH_STALE'
+
+  constructor(
+    public readonly claim: KernelContextEpochClaim,
+    public readonly currentRevision: number
+  ) {
+    super(
+      `Stale provider request context epoch for ${claim.key}: claim revision ${claim.revision}, current revision ${currentRevision}.`
+    )
+    this.name = 'KernelContextEpochStaleError'
+  }
+}
+
+export class KernelContextEpochGuard implements KernelContextEpochGuardLike {
+  private readonly revisions = new Map<string, number>()
+
+  public claim(epoch: KernelContextEpoch): KernelContextEpochClaim {
+    const key = this.keyFor(epoch)
+    const revision = (this.revisions.get(key) ?? 0) + 1
+    this.revisions.set(key, revision)
+    return { key, revision, epoch }
+  }
+
+  public isCurrent(claim: KernelContextEpochClaim): boolean {
+    return this.revisions.get(claim.key) === claim.revision
+  }
+
+  public assertCurrent(claim: KernelContextEpochClaim): void {
+    const currentRevision = this.revisions.get(claim.key) ?? 0
+    if (currentRevision === claim.revision) return
+    throw new KernelContextEpochStaleError(claim, currentRevision)
+  }
+
+  private keyFor(epoch: KernelContextEpoch): string {
+    return [epoch.scope ?? epoch.sessionId, epoch.phase].join(':')
+  }
+}
+
+export interface RecordKernelContextEpochDiagnosticOptions {
+  claim?: LooseOptional<KernelContextEpochClaim>
+  current?: LooseOptional<boolean>
+}
+
 function sortedUnique(values: readonly string[]): string[] {
   return [...new Set(values.map((value) => value.trim()).filter(Boolean))].sort((left, right) =>
     left.localeCompare(right)
@@ -40,6 +97,11 @@ function sortedUnique(values: readonly string[]): string[] {
 
 function normalizeLabel(value: string, fallback: string): string {
   return value.trim() || fallback
+}
+
+function normalizeOptionalLabel(value: LooseOptional<string>): Nullable<string> {
+  const normalized = value?.trim()
+  return normalized ? normalized : null
 }
 
 function normalizeOptionalNonNegativeInteger(value: LooseOptional<number>): Nullable<number> {
@@ -66,6 +128,7 @@ function normalizePercent(value: number): number {
 export function buildKernelContextEpoch(input: BuildKernelContextEpochInput): KernelContextEpoch {
   const epoch: KernelContextEpoch = {
     sessionId: normalizeLabel(input.sessionId, 'unknown-session'),
+    scope: normalizeOptionalLabel(input.scope),
     phase: input.phase,
     turn: normalizeOptionalNonNegativeInteger(input.turn),
     model: normalizeLabel(input.model, 'unknown-model'),
@@ -86,7 +149,8 @@ export function buildKernelContextEpoch(input: BuildKernelContextEpochInput): Ke
 
 export function recordKernelContextEpochDiagnostic(
   reducer: ProviderTurnEventReducer,
-  epoch: KernelContextEpoch
+  epoch: KernelContextEpoch,
+  options: RecordKernelContextEpochDiagnosticOptions = {}
 ): void {
   reducer.apply({
     type: 'diagnostic',
@@ -94,6 +158,7 @@ export function recordKernelContextEpochDiagnostic(
     message: 'provider request context epoch recorded',
     details: {
       sessionId: epoch.sessionId,
+      scope: epoch.scope,
       phase: epoch.phase,
       turn: epoch.turn,
       model: epoch.model,
@@ -102,6 +167,9 @@ export function recordKernelContextEpochDiagnostic(
       contextUsage: epoch.contextUsage,
       requestFingerprint: epoch.requestFingerprint,
       createdAt: epoch.createdAt,
+      claimKey: options.claim?.key,
+      revision: options.claim?.revision,
+      current: options.current,
     },
   })
 }

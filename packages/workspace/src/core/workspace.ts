@@ -155,6 +155,7 @@ type StagedFileContent = Nullable<string>;
 const MaxRetainedTargets = 500;
 const MaxRetainedEvidence = 500;
 const MaxRetainedTerminalTransactions = 200;
+const DefaultImplicitSearchExcludeGlobs = ["node_modules/**", ".git/**", "dist/**", "coverage/**"] as const;
 // 全部事务（含已准备未应用的）总量兜底；正常 prepare→apply 不受影响。
 const MaxRetainedTransactions = 1000;
 
@@ -321,6 +322,19 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     return optionalWhen((normalizedRoot && normalizedRoot !== "."), false);
   }
 
+  private resolveSearchExcludeGlobs(input: SearchInput): string[] {
+    return [
+      ...this.defaultImplicitSearchExcludeGlobs(input.root),
+      ...(input.exclude ?? []),
+    ];
+  }
+
+  private defaultImplicitSearchExcludeGlobs(root?: string): string[] {
+    const normalizedRoot = root?.trim();
+    if (normalizedRoot && normalizedRoot !== ".") return [];
+    return [...DefaultImplicitSearchExcludeGlobs];
+  }
+
   /** 扫描工作区并返回文件快照列表。 */
   public async observe(input: ObserveInput = {}): Promise<WorkspaceSnapshot> {
     await this.decide("search", undefined, input);
@@ -391,7 +405,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
           regex: !!processed.regex,
           caseSensitive: processed.caseSensitive,
           include: processed.include,
-          exclude: processed.exclude,
+          exclude: this.resolveSearchExcludeGlobs(authorizedProcessed),
           excludeGitignored:
             processed.excludeGitignored ?? this.defaultExcludeGitignoredForRoot(authorizedProcessed.root),
           maxResults,
@@ -437,13 +451,14 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
             if (enriched.length >= maxResults) break;
           }
           enriched.sort((a, b) => b.score - a.score);
-          truncated = rgResult.hits.length >= maxResults || enriched.length >= maxResults;
+          truncated = !!rgResult.timedOut || rgResult.hits.length >= maxResults || enriched.length >= maxResults;
           hits = enriched.slice(0, maxResults);
           const result: SearchResult = {
             query: authorizedProcessed.query,
             hits,
             truncated,
             backend,
+            diagnostics: rgResult.diagnostics,
             toolRequirements,
           };
           await this.hooks.emit("AfterSearch", this, result);
@@ -493,7 +508,7 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     const entries = await this.store.listFiles({
       path: processed.root,
       include: processed.include,
-      exclude: processed.exclude,
+      exclude: this.resolveSearchExcludeGlobs(processed),
       excludeGitignored:
         processed.excludeGitignored ?? this.defaultExcludeGitignoredForRoot(processed.root),
       recursive: true,
@@ -1218,11 +1233,9 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
     await this.hooks.emit("BeforeApplyEdit", this, input);
     const tx = this.transactions.get(input.transactionId);
     if (!tx) throw new WorkspaceError("INVALID_INPUT", `未知事务：${input.transactionId}`);
-    if (tx.appliedAt || tx.status === "applied") {
+    const isRestoringRolledBackTransaction = tx.status === "rolled_back";
+    if (!isRestoringRolledBackTransaction && (tx.appliedAt || tx.status === "applied")) {
       throw new WorkspaceError("INVALID_INPUT", `事务已经应用：${input.transactionId}`);
-    }
-    if (tx.status === "rolled_back") {
-      throw new WorkspaceError("INVALID_INPUT", `已回滚事务不能再次应用：${input.transactionId}`);
     }
     const authorizedChangedFiles = await this.authorizePaths(tx.changedFiles, "write", "写入");
     await this.decide("apply_edit", authorizedChangedFiles, input, tx.risk);
@@ -1245,14 +1258,20 @@ export class Workspace implements WorkspaceKernel, RegistrySink {
             const current = await this.store.snapshot(patch.path, true, { skipFileFilter: true });
             oldRevisions[patch.path] = current.revision;
             if (current.exists && current.revision !== patch.baseRevision) {
-              // 只有保留了足够 intent 元数据的操作才允许安全 rebase。
-              const rebased = await this.tryRebasePatch(patch, current);
-              if (!rebased) {
-                throw revisionMismatch(`${patch.path} 的补丁 base revision 已变化`, { expected: patch.baseRevision, actual: current.revision });
+              const canReplayRolledBackPatch =
+                isRestoringRolledBackTransaction &&
+                isString(patch.oldContent) &&
+                current.content === patch.oldContent;
+              if (!canReplayRolledBackPatch) {
+                // 只有保留了足够 intent 元数据的操作才允许安全 rebase。
+                const rebased = await this.tryRebasePatch(patch, current);
+                if (!rebased) {
+                  throw revisionMismatch(`${patch.path} 的补丁 base revision 已变化`, { expected: patch.baseRevision, actual: current.revision });
+                }
+                patch = rebased;
+                tx.patches[patchIndex] = rebased;
+                rebasedFiles.add(rebased.path);
               }
-              patch = rebased;
-              tx.patches[patchIndex] = rebased;
-              rebasedFiles.add(rebased.path);
             }
           }
           const op = patch.metadata?.op;

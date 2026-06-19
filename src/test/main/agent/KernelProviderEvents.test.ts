@@ -10,13 +10,19 @@ import { test } from 'bun:test'
 
 import {
   AgentTurnHistoryHelper,
+  buildKernelContextEpoch,
   completeProviderTurnSnapshot,
   type InterruptedStreamPartial,
+  KernelContextEpochGuard,
+  KernelContextEpochStaleError,
+  type KernelContextEpoch,
+  type KernelContextEpochClaim,
   ProviderTurnEventReducer,
   ProviderTurnInterruptedToolError,
   QueryTurn,
   StreamConsumer,
 } from '@velaros/agent-runtime'
+import { AppError } from '@velaros/core/error'
 
 const passthroughSchema = {
   safeParse: (args: Record<string, unknown>) => ({
@@ -156,6 +162,99 @@ test('StreamConsumer mirrors provider stream chunks into ProviderTurnEventReduce
   assert.equal(snapshot.tools[0]?.toolCallId, 'tool-1')
   assert.equal(snapshot.tools[0]?.status, 'pending')
   assert.deepEqual(snapshot.usage, { inputTokens: 3, outputTokens: 4, totalTokens: 7 })
+})
+
+test('StreamConsumer records abnormal provider finish reasons on visible output', async () => {
+  async function* fullStream() {
+    yield { type: 'text-delta', text: 'partial answer' } as any
+    yield {
+      type: 'finish',
+      finishReason: 'length',
+      rawFinishReason: 'length',
+      totalUsage: { inputTokens: 12, outputTokens: 40, totalTokens: 52 },
+    } as any
+  }
+
+  const reducer = new ProviderTurnEventReducer({ turnId: 'turn-abnormal-finish' })
+  const consumer = new StreamConsumer({
+    get: () => undefined,
+    getDescriptor: () => null,
+    listAvailable: () => [],
+  } as any)
+
+  await consumer.consumeAssistantStream(
+    fullStream(),
+    {
+      turn: 1,
+      hasToolUse: false,
+      accumulatedText: '',
+      hasVisibleOutput: false,
+    },
+    {
+      abortSignal: new AbortController().signal,
+      executor: {
+        enqueue: () => undefined,
+      },
+      events: {
+        emitTextDelta: () => undefined,
+        emitReasoningDelta: () => undefined,
+        emitToolStart: () => undefined,
+      },
+      model: 'test-model',
+      providerTurnReducer: reducer,
+    } as any
+  )
+
+  const diagnostic = reducer
+    .snapshot()
+    .diagnostics.find((entry) => entry.code === 'provider-finish-reason')
+
+  assert.equal(diagnostic?.details?.finishReason, 'length')
+  assert.match(diagnostic?.message ?? '', /truncated|max output/i)
+})
+
+test('StreamConsumer returns provider iterator when aborted after a streamed chunk', async () => {
+  let returned = false
+  async function* fullStream() {
+    try {
+      yield { type: 'text-delta', text: 'partial' } as any
+      await new Promise(() => undefined)
+    } finally {
+      returned = true
+    }
+  }
+
+  const abortController = new AbortController()
+  const consumer = new StreamConsumer({
+    get: () => undefined,
+    getDescriptor: () => null,
+    listAvailable: () => [],
+  } as any)
+
+  const content = await consumer.consumeAssistantStream(
+    fullStream(),
+    {
+      turn: 1,
+      hasToolUse: false,
+      accumulatedText: '',
+      hasVisibleOutput: false,
+    },
+    {
+      abortSignal: abortController.signal,
+      executor: {
+        enqueue: () => undefined,
+      },
+      events: {
+        emitReasoningDelta: () => undefined,
+        emitTextDelta: () => abortController.abort(),
+        emitToolStart: () => undefined,
+      },
+      model: 'test-model',
+    }
+  )
+
+  assert.deepEqual(content, [{ type: 'text', text: 'partial' }])
+  assert.equal(returned, true)
 })
 
 test('StreamConsumer canonicalizes provider tool-name casing before recording tool calls', async () => {
@@ -419,6 +518,116 @@ test('StreamConsumer treats interrupted streamed tool input as a pending tool ca
   assert.equal(partial?.hasPendingToolCalls, true)
 })
 
+test('StreamConsumer rejects malformed streamed tool input fragments', async () => {
+  const cases: Array<{
+    name: string
+    reason: string
+    parts: Array<Record<string, unknown>>
+  }> = [
+    {
+      name: 'delta before start',
+      reason: 'tool_input_delta_before_start',
+      parts: [
+        {
+          type: 'tool-input-delta',
+          id: 'tool-1',
+          delta: '{"path"',
+        },
+      ],
+    },
+    {
+      name: 'end before start',
+      reason: 'tool_input_end_before_start',
+      parts: [
+        {
+          type: 'tool-input-end',
+          id: 'tool-1',
+        },
+      ],
+    },
+    {
+      name: 'duplicate start',
+      reason: 'duplicate_tool_input_start',
+      parts: [
+        {
+          type: 'tool-input-start',
+          id: 'tool-1',
+          toolName: 'write_file',
+        },
+        {
+          type: 'tool-input-start',
+          id: 'tool-1',
+          toolName: 'write_file',
+        },
+      ],
+    },
+    {
+      name: 'delta after end',
+      reason: 'tool_input_delta_after_end',
+      parts: [
+        {
+          type: 'tool-input-start',
+          id: 'tool-1',
+          toolName: 'write_file',
+        },
+        {
+          type: 'tool-input-end',
+          id: 'tool-1',
+        },
+        {
+          type: 'tool-input-delta',
+          id: 'tool-1',
+          delta: '{"path"',
+        },
+      ],
+    },
+  ]
+
+  for (const item of cases) {
+    async function* fullStream() {
+      for (const part of item.parts) {
+        yield part as any
+      }
+    }
+
+    const consumer = new StreamConsumer({
+      get: () => undefined,
+      getDescriptor: () => null,
+      listAvailable: () => [],
+    } as any)
+
+    const result = await consumer.consumeAssistantStream(
+      fullStream(),
+      {
+        turn: 1,
+        hasToolUse: false,
+        accumulatedText: '',
+        hasVisibleOutput: false,
+      },
+      {
+        abortSignal: new AbortController().signal,
+        executor: {
+          enqueue: () => undefined,
+        },
+        events: {
+          emitTextDelta: () => undefined,
+          emitReasoningDelta: () => undefined,
+          emitToolStart: () => undefined,
+        },
+        model: 'test-model',
+      } as any
+    ).then(
+      () => null,
+      (error) => error
+    )
+
+    assert.ok(result instanceof AppError, item.name)
+    assert.equal(result.code, 'MODEL_STREAM_INTERRUPTED', item.name)
+    assert.equal(result.context?.source, 'stream-tool-input', item.name)
+    assert.equal(result.context?.reason, item.reason, item.name)
+  }
+})
+
 test('QueryTurn synthesizes distinct ids for provider tool calls with empty ids', async () => {
   async function* fullStream() {
     yield {
@@ -555,6 +764,417 @@ test('QueryTurn canonicalizes provider tool-name casing before writing history',
   assert.equal(assistantTool.toolName, 'sample_tool')
   assert.equal(toolResult.toolName, 'sample_tool')
   assert.deepEqual(toolStarts, ['sample_tool'])
+})
+
+test('QueryTurn rejects reasoning-only streams as empty visible answers', async () => {
+  async function* fullStream() {
+    yield { type: 'reasoning-delta', id: 'query-reasoning', text: 'thinking only' } as any
+  }
+
+  const history: any[] = [{ role: 'user', content: 'answer plainly' }]
+  const modelRequestService = {
+    openAgentQueryTurn: () => ({ fullStream: fullStream() }),
+  }
+  const toolRegistry = {
+    get: () => undefined,
+    getDescriptor: () => null,
+    listAvailable: () => [],
+    toAiTools: () => ({}),
+  }
+  const queryTurn = new QueryTurn(
+    toolRegistry as any,
+    new AgentTurnHistoryHelper(),
+    modelRequestService as any
+  )
+  const reasoning: string[] = []
+
+  await assert.rejects(
+    () =>
+      queryTurn.executeQueryTurn({
+        provider: () => ({}) as any,
+        model: 'test-model',
+        systemPrompt: 'You are testing.',
+        history,
+        toolSchemaChars: {},
+        toolContext: createQueryTurnToolContext() as any,
+        allowedTools: [],
+        events: {
+          emitReasoningDelta: (payload: { text: string }) => reasoning.push(payload.text),
+        } as any,
+      }),
+    (error) =>
+      error instanceof AppError &&
+      error.code === 'MODEL_EMPTY_RESPONSE' &&
+      error.context?.source === 'query-stream-empty-response'
+  )
+
+  assert.deepEqual(reasoning, ['thinking only'])
+  assert.deepEqual(history, [{ role: 'user', content: 'answer plainly' }])
+})
+
+test('QueryTurn fails stalled provider streams instead of hanging worker turns', async () => {
+  async function* fullStream() {
+    await new Promise(() => undefined)
+  }
+
+  const modelRequestService = {
+    openAgentQueryTurn: () => ({ fullStream: fullStream() }),
+  }
+  const toolRegistry = {
+    get: () => null,
+    getDescriptor: () => null,
+    listAvailable: () => [],
+    toAiTools: () => ({}),
+  }
+  const queryTurn = new QueryTurn(
+    toolRegistry as any,
+    new AgentTurnHistoryHelper(),
+    modelRequestService as any
+  )
+
+  const result = await Promise.race([
+    queryTurn.executeQueryTurn({
+      provider: () => ({}) as any,
+      model: 'test-model',
+      systemPrompt: 'You are testing.',
+      history: [{ role: 'user', content: 'run' }] as any[],
+      toolSchemaChars: {},
+      toolContext: createQueryTurnToolContext() as any,
+      allowedTools: [],
+      idleStallTimeoutMs: 10,
+    }).then(
+      () => null,
+      (error) => error
+    ),
+    new Promise<Error>((resolve) => {
+      setTimeout(() => resolve(new Error('query stream stall guard did not fire')), 60)
+    }),
+  ])
+
+  assert.ok(result instanceof AppError)
+  assert.equal(result.code, 'MODEL_STREAM_STALLED')
+  assert.equal(result.context?.source, 'query-idle-stall')
+})
+
+test('QueryTurn returns provider iterator when aborted after a streamed chunk', async () => {
+  let returned = false
+  async function* fullStream() {
+    try {
+      yield { type: 'text-delta', text: 'partial' } as any
+      await new Promise(() => undefined)
+    } finally {
+      returned = true
+    }
+  }
+
+  const modelRequestService = {
+    openAgentQueryTurn: () => ({ fullStream: fullStream() }),
+  }
+  const toolRegistry = {
+    get: () => null,
+    getDescriptor: () => null,
+    listAvailable: () => [],
+    toAiTools: () => ({}),
+  }
+  const queryTurn = new QueryTurn(
+    toolRegistry as any,
+    new AgentTurnHistoryHelper(),
+    modelRequestService as any
+  )
+  const abortController = new AbortController()
+  const toolContext = createQueryTurnToolContext()
+  toolContext.abortSignal = abortController.signal
+
+  const result = await queryTurn.executeQueryTurn({
+    provider: () => ({}) as any,
+    model: 'test-model',
+    systemPrompt: 'You are testing.',
+    history: [{ role: 'user', content: 'run' }] as any[],
+    toolSchemaChars: {},
+    toolContext: toolContext as any,
+    allowedTools: [],
+    streamTextDeltas: true,
+    events: {
+      emitTextDelta: () => abortController.abort(),
+    } as any,
+  })
+
+  assert.equal(result.text, '')
+  assert.equal(returned, true)
+})
+
+test('QueryTurn emits split cache usage telemetry', async () => {
+  async function* fullStream() {
+    yield { type: 'text-delta', text: 'done' } as any
+    yield {
+      type: 'finish-step',
+      finishReason: 'stop',
+      usage: {
+        inputTokens: 120,
+        outputTokens: 30,
+        totalTokens: 150,
+        inputTokenDetails: {
+          cacheReadTokens: 40,
+          cacheWriteTokens: 12,
+        },
+      },
+    } as any
+  }
+
+  const history: any[] = [{ role: 'user', content: 'run' }]
+  const modelRequestService = {
+    openAgentQueryTurn: () => ({ fullStream: fullStream() }),
+  }
+  const toolRegistry = {
+    get: () => null,
+    getDescriptor: () => null,
+    listAvailable: () => [],
+    toAiTools: () => ({}),
+  }
+  const queryTurn = new QueryTurn(
+    toolRegistry as any,
+    new AgentTurnHistoryHelper(),
+    modelRequestService as any
+  )
+  const runtimeEvents: Array<{
+    kind?: string
+    cachedInputTokens?: LooseOptional<number>
+    cacheReadInputTokens?: LooseOptional<number>
+    cacheWriteInputTokens?: LooseOptional<number>
+  }> = []
+
+  await queryTurn.executeQueryTurn({
+    provider: () => ({}) as any,
+    model: 'test-model',
+    systemPrompt: 'You are testing.',
+    history,
+    toolSchemaChars: {},
+    toolContext: createQueryTurnToolContext() as any,
+    allowedTools: [],
+    events: {
+      emitRuntime: (event: {
+        kind?: string
+        cachedInputTokens?: LooseOptional<number>
+        cacheReadInputTokens?: LooseOptional<number>
+        cacheWriteInputTokens?: LooseOptional<number>
+      }) => runtimeEvents.push(event),
+    } as any,
+  })
+
+  const usageTelemetry = runtimeEvents.find((event) => event.kind === 'usage-telemetry')
+
+  assert.equal(usageTelemetry?.cachedInputTokens, 40)
+  assert.equal(usageTelemetry?.cacheReadInputTokens, 40)
+  assert.equal(usageTelemetry?.cacheWriteInputTokens, 12)
+})
+
+test('QueryTurn records abnormal provider finish reasons on completed snapshots', async () => {
+  async function* fullStream() {
+    yield { type: 'text-delta', text: 'filtered answer' } as any
+    yield {
+      type: 'finish',
+      finishReason: 'content_filter',
+      rawFinishReason: 'content_filter',
+      totalUsage: { inputTokens: 20, outputTokens: 5, totalTokens: 25 },
+    } as any
+  }
+
+  const snapshots: any[] = []
+  const modelRequestService = {
+    openAgentQueryTurn: () => ({ fullStream: fullStream() }),
+  }
+  const toolRegistry = {
+    get: () => null,
+    getDescriptor: () => null,
+    listAvailable: () => [],
+    toAiTools: () => ({}),
+  }
+  const queryTurn = new QueryTurn(
+    toolRegistry as any,
+    new AgentTurnHistoryHelper(),
+    modelRequestService as any
+  )
+
+  await queryTurn.executeQueryTurn({
+    provider: () => ({}) as any,
+    model: 'test-model',
+    systemPrompt: 'You are testing.',
+    history: [{ role: 'user', content: 'run' }] as any[],
+    toolSchemaChars: {},
+    toolContext: createQueryTurnToolContext() as any,
+    allowedTools: [],
+    onProviderTurnSnapshot: (snapshot: unknown) => snapshots.push(snapshot),
+  })
+
+  const diagnostic = snapshots
+    .at(-1)
+    ?.diagnostics.find((entry: { code: string }) => entry.code === 'provider-finish-reason')
+
+  assert.equal(diagnostic?.details?.finishReason, 'content_filter')
+  assert.match(diagnostic?.message ?? '', /content filter/i)
+})
+
+test('QueryTurn snapshots context epoch when provider request fails before stream opens', async () => {
+  const snapshots: any[] = []
+  const modelRequestService = {
+    openAgentQueryTurn: () => {
+      throw new Error('query stream open failed')
+    },
+  }
+  const toolRegistry = {
+    get: () => null,
+    getDescriptor: () => null,
+    listAvailable: () => [],
+    toAiTools: () => ({}),
+  }
+  const queryTurn = new QueryTurn(
+    toolRegistry as any,
+    new AgentTurnHistoryHelper(),
+    modelRequestService as any
+  )
+
+  await assert.rejects(
+    () =>
+      queryTurn.executeQueryTurn({
+        provider: () => ({}) as any,
+        model: 'test-model',
+        systemPrompt: 'You are testing.',
+        history: [{ role: 'user', content: 'run' }] as any[],
+        toolSchemaChars: {},
+        toolContext: {
+          ...createQueryTurnToolContext(),
+          sessionId: 'query-open-failure-test',
+        } as any,
+        allowedTools: [],
+        onProviderTurnSnapshot: (snapshot: unknown) => snapshots.push(snapshot),
+      }),
+    /query stream open failed/
+  )
+
+  const diagnostics = snapshots.at(-1)?.diagnostics ?? []
+  const contextEpoch = diagnostics.find(
+    (entry: { code: string }) => entry.code === 'context-epoch'
+  )
+  const prefixShape = diagnostics.find(
+    (entry: { code: string }) => entry.code === 'cache-prefix-shape'
+  )
+
+  assert.equal(contextEpoch?.details?.sessionId, 'query-open-failure-test')
+  assert.equal(contextEpoch?.details?.phase, 'query')
+  assert.equal(contextEpoch?.details?.model, 'test-model')
+  assert.ok(prefixShape, 'expected prefix shape diagnostic to be retained')
+})
+
+test('QueryTurn rejects stale context epochs before opening the provider request', async () => {
+  let opened = false
+  const claims: KernelContextEpoch[] = []
+  const modelRequestService = {
+    openAgentQueryTurn: () => {
+      opened = true
+      throw new Error('provider should not open')
+    },
+  }
+  const toolRegistry = {
+    get: () => null,
+    getDescriptor: () => null,
+    listAvailable: () => [],
+    toAiTools: () => ({}),
+  }
+  const contextEpochGuard = {
+    claim: (epoch: KernelContextEpoch): KernelContextEpochClaim => {
+      claims.push(epoch)
+      return { key: `${epoch.sessionId}:${epoch.phase}`, revision: 1, epoch }
+    },
+    assertCurrent: (claim: KernelContextEpochClaim): void => {
+      throw new KernelContextEpochStaleError(claim, 2)
+    },
+  }
+  const queryTurn = new QueryTurn(
+    toolRegistry as any,
+    new AgentTurnHistoryHelper(),
+    modelRequestService as any
+  )
+
+  await assert.rejects(
+    () =>
+      queryTurn.executeQueryTurn({
+        provider: () => ({}) as any,
+        model: 'test-model',
+        systemPrompt: 'You are testing.',
+        history: [{ role: 'user', content: 'run' }] as any[],
+        toolSchemaChars: {},
+        toolContext: {
+          ...createQueryTurnToolContext(),
+          sessionId: 'query-stale-epoch-test',
+        } as any,
+        allowedTools: [],
+        contextEpochGuard: contextEpochGuard as any,
+      }),
+    KernelContextEpochStaleError
+  )
+
+  assert.equal(opened, false)
+  assert.equal(claims[0]?.sessionId, 'query-stale-epoch-test')
+})
+
+test('QueryTurn rejects active provider chunks after a newer context epoch claim', async () => {
+  const guard = new KernelContextEpochGuard()
+  const textDeltas: string[] = []
+  async function* fullStream() {
+    yield { type: 'text-delta', text: 'first' } as any
+    guard.claim(buildKernelContextEpoch({
+      sessionId: 'query-active-stale-epoch-test',
+      phase: 'query',
+      turn: null,
+      model: 'test-model',
+      messageCount: 2,
+      availableToolNames: [],
+      contextUsage: {
+        estimatedTokens: 20,
+        tokenPercent: 2,
+        usableContextWindow: 1000,
+      },
+    }))
+    yield { type: 'text-delta', text: 'stale second' } as any
+  }
+  const modelRequestService = {
+    openAgentQueryTurn: () => ({ fullStream: fullStream() }),
+  }
+  const toolRegistry = {
+    get: () => null,
+    getDescriptor: () => null,
+    listAvailable: () => [],
+    toAiTools: () => ({}),
+  }
+  const queryTurn = new QueryTurn(
+    toolRegistry as any,
+    new AgentTurnHistoryHelper(),
+    modelRequestService as any
+  )
+
+  await assert.rejects(
+    () =>
+      queryTurn.executeQueryTurn({
+        provider: () => ({}) as any,
+        model: 'test-model',
+        systemPrompt: 'You are testing.',
+        history: [{ role: 'user', content: 'run' }] as any[],
+        toolSchemaChars: {},
+        toolContext: {
+          ...createQueryTurnToolContext(),
+          sessionId: 'query-active-stale-epoch-test',
+        } as any,
+        allowedTools: [],
+        contextEpochGuard: guard,
+        streamTextDeltas: true,
+        events: {
+          emitTextDelta: (text: string) => textDeltas.push(text),
+        } as any,
+      }),
+    KernelContextEpochStaleError
+  )
+
+  assert.deepEqual(textDeltas, ['first'])
 })
 
 test('QueryTurn compares provider prefix shape across turns in the same session', async () => {

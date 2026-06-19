@@ -338,6 +338,41 @@ test('SoloStreamLoop reuses prepared tool schema chars after run planning', asyn
   assert.equal(streamTurnCalls[0]?.toolSchemaChars?.tool_map, 100)
 })
 
+test('SoloStreamLoop resets repeated finishing gate blocks after tool progress', async () => {
+  const streamTurnCalls: any[] = []
+  const turnRunner = {
+    executeStreamTurn: async (args: any) => {
+      streamTurnCalls.push(args)
+      return { hasToolUse: streamTurnCalls.length === 3 }
+    },
+    appendToolResultsToHistory: async () => undefined,
+  }
+  const loop = createLoop(turnRunner)
+  const toolContext = createToolContext()
+  toolContext.codingSession.getSnapshot = () => {
+    const shouldBlockFinalReadiness = streamTurnCalls.length < 5
+    return {
+      modifiedPaths: shouldBlockFinalReadiness ? ['src/main/chat/Service.ts'] : [],
+      hasWorkspaceEdits: shouldBlockFinalReadiness,
+      hasWorkspaceInspection: true,
+      needsChangeInspection: false,
+      needsVerificationCommand: shouldBlockFinalReadiness,
+      reminderIssuedForCurrentEdits: false,
+      verificationReminderIssuedForCurrentEdits: true,
+      latestVerificationStatus: null,
+      activeVerificationFailure: null,
+      consecutiveVerificationFailures: 0,
+    }
+  }
+  const args = createExecuteArgs([{ role: 'user', content: '继续修内核' }], toolContext)
+  args.systemConfig.autoVerificationMode = 'remind'
+
+  const result = await loop.execute(args)
+
+  assert.deepEqual(result, { status: 'completed' })
+  assert.equal(streamTurnCalls.length, 5)
+})
+
 test('SoloStreamLoop retries forced discovery once when the model ignores toolChoice', async () => {
   const streamTurnCalls: any[] = []
   const turnRunner = {

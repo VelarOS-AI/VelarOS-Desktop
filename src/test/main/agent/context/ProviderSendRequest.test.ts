@@ -21,6 +21,17 @@ import {
   ProviderRequestCompiler,
 } from '@velaros/agent-runtime'
 
+function readAnthropicCacheControl(message: unknown): unknown {
+  const providerOptions = (message as { providerOptions?: Record<string, unknown> } | undefined)
+    ?.providerOptions
+  const anthropic = providerOptions?.anthropic as { cacheControl?: unknown } | undefined
+  return anthropic?.cacheControl
+}
+
+function providerReplayMessage(message: unknown): ModelMessage {
+  return message as ModelMessage
+}
+
 test('compileProviderSendRequest persists oversized user text before compile', async () => {
   const store = new InMemoryContextPayloadStore()
   const oversizedText = 'y'.repeat(OversizedUserTextSafetyValveChars + 50)
@@ -46,6 +57,45 @@ test('compileProviderSendRequest persists oversized user text before compile', a
   const userMessage = result.sanitizedHistoryMessages[0]
   assert.equal(userMessage?.role, 'user')
   assert.match(String(userMessage?.content), /ctx-user-payload:/)
+})
+
+test('compileProviderSendRequest marks the latest user message as a prompt cache boundary', async () => {
+  const history: ModelMessage[] = [
+    { role: 'user', content: 'first user' },
+    { role: 'assistant', content: 'assistant reply' },
+    {
+      role: 'user',
+      content: 'latest user',
+      providerOptions: { openai: { promptCacheKey: 'explicit' } },
+    },
+  ]
+
+  const result = await compileProviderSendRequest(
+    {
+      sessionId: 'session-cache-boundary',
+      rawHistoryMessages: history,
+      leadingMessages: [{ role: 'system', content: 'stable system' }],
+      phase: 'stream',
+      turn: 2,
+      model: 'gpt-5.4',
+      systemPrompt: '',
+      toolPayloadReferenceBudgetChars: 8_000,
+      skipUserTextPersistence: true,
+    },
+    new ProviderRequestCompiler()
+  )
+
+  assert.equal(readAnthropicCacheControl(result.providerMessages[1]), undefined)
+  assert.deepEqual(readAnthropicCacheControl(result.providerMessages.at(-1)), { type: 'ephemeral' })
+  assert.deepEqual(
+    (result.providerMessages.at(-1) as { providerOptions?: { openai?: unknown } }).providerOptions
+      ?.openai,
+    { promptCacheKey: 'explicit' }
+  )
+  assert.equal(
+    (history.at(-1) as { providerOptions?: { anthropic?: unknown } }).providerOptions?.anthropic,
+    undefined
+  )
 })
 
 test('compileProviderSendRequest maps context OS generated assistant summaries to user messages before provider send', async () => {
@@ -78,4 +128,192 @@ test('compileProviderSendRequest maps context OS generated assistant summaries t
   assert.equal(result.providerMessages.length, 1)
   assert.equal(result.providerMessages[0]?.role, 'user')
   assert.match(String(result.providerMessages[0]?.content), /\[自动压缩的早期上下文\]/)
+})
+
+test('compileProviderSendRequest strips provider-specific replay metadata by default', async () => {
+  const history: ModelMessage[] = [
+    { role: 'user', content: 'continue' },
+    providerReplayMessage({
+      role: 'assistant',
+      providerOptions: { openai: { promptCacheKey: 'keep-me' } },
+      content: [
+        {
+          type: 'text',
+          text: 'previous answer',
+          providerMetadata: { anthropic: { signature: 'signed-thinking' } },
+        },
+        {
+          type: 'tool-call',
+          toolCallId: 'tool-1',
+          toolName: 'read_file',
+          input: { path: 'README.md' },
+          callProviderMetadata: { anthropic: { toolUseId: 'provider-local' } },
+        },
+      ],
+    }),
+    providerReplayMessage({
+      role: 'tool',
+      content: [
+        {
+          type: 'tool-result',
+          toolCallId: 'tool-1',
+          toolName: 'read_file',
+          output: { type: 'text', value: '{"content":"ok"}' },
+          providerMetadata: { anthropic: { resultId: 'provider-local' } },
+        },
+      ],
+    }),
+  ]
+
+  const result = await compileProviderSendRequest(
+    {
+      sessionId: 'session-provider-metadata',
+      rawHistoryMessages: history,
+      phase: 'stream',
+      turn: 2,
+      model: 'gpt-5.4',
+      systemPrompt: 'system',
+      toolPayloadReferenceBudgetChars: 8_000,
+      skipUserTextPersistence: true,
+    },
+    new ProviderRequestCompiler()
+  )
+
+  const assistantMessage = result.providerMessages[1] as {
+    providerOptions?: Record<string, unknown>
+    content: Array<Record<string, unknown>>
+  }
+  const toolMessage = result.providerMessages[2] as {
+    content: Array<Record<string, unknown>>
+  }
+
+  assert.deepEqual(assistantMessage.providerOptions, { openai: { promptCacheKey: 'keep-me' } })
+  assert.equal(Object.hasOwn(assistantMessage.content[0]!, 'providerMetadata'), false)
+  assert.equal(Object.hasOwn(assistantMessage.content[1]!, 'callProviderMetadata'), false)
+  assert.equal(Object.hasOwn(toolMessage.content[0]!, 'providerMetadata'), false)
+})
+
+test('compileProviderSendRequest demotes provider-specific reasoning parts during replay', async () => {
+  const history: ModelMessage[] = [
+    { role: 'user', content: 'first request' },
+    providerReplayMessage({
+      role: 'assistant',
+      content: [
+        {
+          type: 'reasoning',
+          text: 'provider-private reasoning summary',
+          providerMetadata: { anthropic: { signature: 'signed-thinking' } },
+        },
+      ],
+    }),
+    { role: 'user', content: 'continue' },
+  ]
+
+  const result = await compileProviderSendRequest(
+    {
+      sessionId: 'session-provider-reasoning',
+      rawHistoryMessages: history,
+      phase: 'stream',
+      turn: 2,
+      model: 'gpt-5.4',
+      systemPrompt: 'system',
+      toolPayloadReferenceBudgetChars: 8_000,
+      skipUserTextPersistence: true,
+    },
+    new ProviderRequestCompiler()
+  )
+
+  const assistantMessage = result.providerMessages[1] as {
+    content: Array<Record<string, unknown>>
+  }
+
+  assert.deepEqual(assistantMessage.content, [
+    { type: 'text', text: 'provider-private reasoning summary' },
+  ])
+})
+
+test('compileProviderSendRequest can keep provider replay metadata when explicitly allowed', async () => {
+  const signedReasoning = {
+    type: 'reasoning',
+    text: 'same-provider signed reasoning',
+    providerMetadata: { anthropic: { signature: 'keep-for-same-provider' } },
+  }
+  const history: ModelMessage[] = [
+    { role: 'user', content: 'first request' },
+    providerReplayMessage({
+      role: 'assistant',
+      content: [signedReasoning],
+    }),
+    { role: 'user', content: 'continue' },
+  ]
+
+  const result = await compileProviderSendRequest(
+    {
+      sessionId: 'session-provider-reasoning-preserve',
+      rawHistoryMessages: history,
+      phase: 'stream',
+      turn: 2,
+      model: 'claude-sonnet',
+      systemPrompt: 'system',
+      toolPayloadReferenceBudgetChars: 8_000,
+      skipUserTextPersistence: true,
+      sanitizeOptions: { stripProviderSpecificMetadata: false },
+    },
+    new ProviderRequestCompiler()
+  )
+
+  const assistantMessage = result.providerMessages[1] as {
+    content: Array<Record<string, unknown>>
+  }
+
+  assert.deepEqual(assistantMessage.content, [signedReasoning])
+})
+
+test('compileProviderSendRequest sanitizes invalid surrogate text before provider replay', async () => {
+  const invalidText = 'broken-\uD800-text'
+  const history: ModelMessage[] = [
+    { role: 'user', content: invalidText },
+    {
+      role: 'assistant',
+      content: [
+        { type: 'text', text: invalidText },
+        {
+          type: 'tool-call',
+          toolCallId: 'tool-1',
+          toolName: 'read_file',
+          input: { path: invalidText },
+        },
+      ],
+    },
+    {
+      role: 'tool',
+      content: [
+        {
+          type: 'tool-result',
+          toolCallId: 'tool-1',
+          toolName: 'read_file',
+          output: { type: 'text', value: invalidText },
+        },
+      ],
+    },
+  ]
+
+  const result = await compileProviderSendRequest(
+    {
+      sessionId: 'session-provider-surrogates',
+      rawHistoryMessages: history,
+      phase: 'stream',
+      turn: 2,
+      model: 'gpt-5.4',
+      systemPrompt: 'system',
+      toolPayloadReferenceBudgetChars: 8_000,
+      skipUserTextPersistence: true,
+    },
+    new ProviderRequestCompiler()
+  )
+
+  const providerJson = JSON.stringify(result.providerMessages)
+
+  assert.doesNotMatch(providerJson, /\\ud800/i)
+  assert.match(providerJson, /broken-�-text/)
 })

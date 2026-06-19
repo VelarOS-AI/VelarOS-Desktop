@@ -11,7 +11,13 @@ import { type GitignoreRule,isGitignored, readGitignoreRules } from "../utils/gi
 import { matchesAny } from "../utils/glob.js";
 import { metadataFingerprint, metadataRevisionFor, revisionFor,sha256 } from "../utils/hash.js";
 import { normalizeRel,toAbs, toRel } from "../utils/path.js";
-import { isProbablyBinary, sliceLines } from "../utils/text.js";
+import {
+  decodeWorkspaceTextBuffer,
+  detectWorkspaceTextEncoding,
+  encodeWorkspaceTextBuffer,
+  isProbablyBinary,
+  sliceLines,
+} from "../utils/text.js";
 
 const RevisionMismatchSuggestedNextAction =
   "请重新读取受影响文件，并使用最新 snapshot.revision 重试。";
@@ -138,21 +144,43 @@ function countTextLines(content: string): number {
   return content.endsWith("\n") ? newlineMatches : newlineMatches + 1;
 }
 
+function concatByteChunks(chunks: readonly Uint8Array[]): Buffer {
+  const totalLength = chunks.reduce((total, chunk) => total + chunk.length, 0);
+  const combined = new Uint8Array(totalLength);
+  let offset = 0;
+  for (const chunk of chunks) {
+    combined.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return Buffer.from(combined);
+}
+
+async function encodeTextForOverwrite(absPath: string, content: string): Promise<Buffer> {
+  try {
+    const existing = await readFile(absPath);
+    const existingEncoding = detectWorkspaceTextEncoding(existing);
+    if (existingEncoding) return encodeWorkspaceTextBuffer(content, existingEncoding);
+  } catch {
+    // arch-guard:silent-catch-ok 新文件或瞬时不可读文件按默认 UTF-8 写入。
+  }
+  return encodeWorkspaceTextBuffer(content);
+}
+
 async function readLimitedTextPrefix(
   absPath: string,
   fileSize: number,
   limits: { maxBytes?: number; maxChars?: number }
 ): Promise<{ content: string; truncated: boolean }> {
   const handle = await open(absPath, "r");
-  const decoder = new TextDecoder("utf8");
   const chunk = new Uint8Array(ReadPrefixChunkBytes);
-  let content = "";
+  const chunks: Buffer[] = [];
   let bytesReadTotal = 0;
   let reachedEof = false;
 
   try {
     while (true) {
-      const remainingChars = limits.maxChars ? Math.max(1, limits.maxChars - content.length) : undefined;
+      const decoded = !chunks.isEmpty ? decodeWorkspaceTextBuffer(concatByteChunks(chunks)) : "";
+      const remainingChars = limits.maxChars ? Math.max(1, limits.maxChars - (decoded?.length ?? 0)) : undefined;
       const charByteBudget = remainingChars ? remainingChars * 4 : ReadPrefixChunkBytes;
       const remainingBytes = limits.maxBytes
         ? Math.min(limits.maxBytes - bytesReadTotal, charByteBudget)
@@ -162,14 +190,13 @@ async function readLimitedTextPrefix(
       const { bytesRead } = await handle.read(chunk, 0, readSize, null);
       if (bytesRead === 0) {
         reachedEof = true;
-        content += decoder.decode();
         break;
       }
 
       bytesReadTotal += bytesRead;
-      content += decoder.decode(chunk.subarray(0, bytesRead), { stream: true });
+      chunks.push(Buffer.from(chunk.subarray(0, bytesRead)));
+      const content = decodeWorkspaceTextBuffer(concatByteChunks(chunks)) ?? "";
       if (limits.maxChars && content.length >= limits.maxChars) {
-        content = content.slice(0, limits.maxChars);
         break;
       }
       if (limits.maxBytes && bytesReadTotal >= limits.maxBytes) break;
@@ -178,8 +205,9 @@ async function readLimitedTextPrefix(
     await handle.close();
   }
 
+  const content = decodeWorkspaceTextBuffer(concatByteChunks(chunks)) ?? "";
   return {
-    content,
+    content: limits.maxChars ? content.slice(0, limits.maxChars) : content,
     truncated: !reachedEof && bytesReadTotal < fileSize,
   };
 }
@@ -196,13 +224,11 @@ async function readTextLineWindow(
       : Number.MAX_SAFE_INTEGER
   );
   const handle = await open(absPath, "r");
-  const decoder = new TextDecoder("utf8");
   const chunk = new Uint8Array(ReadPrefixChunkBytes);
   const lines: string[] = [];
-  let pending = "";
+  const chunks: Buffer[] = [];
   let currentLine = 1;
   let hasMore = false;
-  let lastEndedWithNewline = false;
 
   const acceptLine = (line: string) => {
     if (currentLine < startLine) {
@@ -223,19 +249,25 @@ async function readTextLineWindow(
       const { bytesRead } = await handle.read(chunk, 0, chunk.length, null);
       if (bytesRead === 0) break;
 
-      const decoded = decoder.decode(chunk.subarray(0, bytesRead), { stream: true });
-      lastEndedWithNewline = decoded.endsWith("\n");
-      pending += decoded;
-      const parts = pending.split("\n");
-      pending = parts.pop() ?? "";
-      for (const line of parts) {
+      chunks.push(Buffer.from(chunk.subarray(0, bytesRead)));
+      const decoded = decodeWorkspaceTextBuffer(concatByteChunks(chunks)) ?? "";
+      const parts = decoded.split("\n");
+      const completeParts = decoded.endsWith("\n") ? parts : parts.slice(0, -1);
+      currentLine = 1;
+      lines.length = 0;
+      for (const line of completeParts) {
         if (acceptLine(line)) break;
       }
     }
 
     if (!hasMore) {
-      pending += decoder.decode();
-      if (pending || lastEndedWithNewline) acceptLine(pending);
+      const decoded = decodeWorkspaceTextBuffer(concatByteChunks(chunks)) ?? "";
+      const parts = decoded.split("\n");
+      currentLine = 1;
+      lines.length = 0;
+      for (const line of parts) {
+        if (acceptLine(line)) break;
+      }
     }
   } finally {
     await handle.close();
@@ -410,7 +442,7 @@ export class FileStore {
         contentHash = sha256(data);
       }
       if (!binary) {
-        content = data.toString("utf8");
+        content = decodeWorkspaceTextBuffer(data) ?? "";
       }
     } else if (metadataMode) {
       // 轻量路径：不读全文，仅取头部样本判定二进制。
@@ -679,7 +711,7 @@ export class FileStore {
   ): Promise<FileSnapshot> {
     const { abs, rel } = await this.authorize(pathInput, "write", "写入", options);
     await mkdir(path.dirname(abs), { recursive: true });
-    await writeFile(abs, content, "utf8");
+    await writeFile(abs, await encodeTextForOverwrite(abs, content));
     return this.snapshot(rel, true, { skipFileFilter: true });
   }
 

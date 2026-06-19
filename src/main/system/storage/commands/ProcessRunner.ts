@@ -153,6 +153,7 @@ class CommandProcessRunner {
         settled = true
         options.abortSignal?.removeEventListener('abort', onAbort)
         timeoutHandle.cancel()
+        this.commandHelper.reapForegroundProcessGroupAfterExit(child.pid, options.command)
         timers.dispose()
 
         const durationMs = Date.now() - startedAt

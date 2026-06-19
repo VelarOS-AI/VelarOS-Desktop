@@ -18,13 +18,10 @@ const log = Log.tag('WorkspaceTransactionPreviewCache')
  */
 interface TransactionPreviewEntry {
   rootPath: string
-  /**
-   * 该事务关联的 sessionId（如可获取）。rollback/preview/restore 在跨 session
-   * 复用 changeId 时，会用它做归属性校验，避免误操作其他 session 的事务。
-   * 兼容历史无 sessionId 注入路径，因此允许为 null。
-   */
-  sessionId: Nullable<string>
+  /** 该事务关联的 sessionId；preview/rollback/restore 必须以它做归属性校验。 */
+  sessionId: string
   preview: SystemFileChangePreviewResult
+  previews: SystemFileChangePreviewResult[]
 }
 
 interface StoredTransactionPreviewEntry extends TransactionPreviewEntry {
@@ -76,17 +73,25 @@ function readStoredEntry(value: any): Nullable<StoredTransactionPreviewEntry> {
   const rootPath = value['rootPath']
   const sessionId = value['sessionId']
   const preview = readStoredPreview(value['preview'])
+  const previews = isArray(value['previews'])
+    ? value['previews'].map(readStoredPreview).filter(isPresent)
+    : []
+  const normalizedSessionId = trimmedStringOrEmpty(sessionId)
 
-  if (!isString(transactionId) || !isString(rootPath) || !preview) return null
+  if (!isString(transactionId) || !isString(rootPath) || !normalizedSessionId || !preview) return null
 
   return {
     transactionId,
     rootPath,
-    sessionId: isString(sessionId) ? sessionId : null,
+    sessionId: normalizedSessionId,
     preview: {
       ...preview,
       rootPath: preview.rootPath ?? rootPath,
     },
+    previews: (previews.isEmpty ? [preview] : previews).map((entry) => ({
+      ...entry,
+      rootPath: entry.rootPath ?? rootPath,
+    })),
   }
 }
 
@@ -103,8 +108,8 @@ class WorkspaceTransactionPreviewCache {
   }
 
   /**
-   * 在准备编辑之后调用。每个事务只看第一份补丁，
-   * 与既有界面渲染保持一致；多文件事务保留事务标识作为入口供未来扩展。
+   * 在准备编辑之后调用。一个事务可能包含多个文件补丁；
+   * entry.preview 保留第一项作为旧调用默认值，entry.previews 保存完整文件级预览。
    *
    * 同一事务标识重复调用直接跳过：如果直接写入，映射会把键重排到末尾，
    * 在容量上限时反而把其它真正较旧的事务挤出去；同时也会丢掉之前记录的应用或回滚状态。
@@ -112,28 +117,35 @@ class WorkspaceTransactionPreviewCache {
   public recordPrepared(
     rootPath: string,
     tx: PreparedTransaction,
-    sessionId: Nullable<string> = null
+    sessionId: string
   ): void {
-    const firstPatch = tx.patches[0]
-    if (!firstPatch) return
+    if (tx.patches.isEmpty) return
+
+    const normalizedSessionId = trimmedStringOrEmpty(sessionId)
+    if (!normalizedSessionId) return
 
     if (this.cache.has(tx.transactionId)) return
+
+    const previews = tx.patches.map((patch) => ({
+      changeId: tx.transactionId,
+      rootPath,
+      path: patch.path,
+      // 与 WorkspaceDomainService.writeFile 保持一致：undefined ⇒ 新建文件。
+      created: !isPresent(patch.oldContent),
+      rolledBack: false,
+      revertAvailable: true,
+      beforeContent: patch.oldContent ?? '',
+      afterContent: patch.newContent ?? '',
+    } satisfies SystemFileChangePreviewResult))
+    const firstPreview = previews[0]
+    if (!firstPreview) return
 
     this.evictOldestIfNeeded()
     this.cache.set(tx.transactionId, {
       rootPath,
-      sessionId,
-      preview: {
-        changeId: tx.transactionId,
-        rootPath,
-        path: firstPatch.path,
-        // 与 WorkspaceDomainService.writeFile 保持一致：undefined ⇒ 新建文件。
-        created: !isPresent(firstPatch.oldContent),
-        rolledBack: false,
-        revertAvailable: true,
-        beforeContent: firstPatch.oldContent ?? '',
-        afterContent: firstPatch.newContent ?? '',
-      },
+      sessionId: normalizedSessionId,
+      preview: firstPreview,
+      previews,
     })
     this.persist()
   }
@@ -143,6 +155,7 @@ class WorkspaceTransactionPreviewCache {
     const entry = this.cache.get(transactionId)
     if (!entry) return
     entry.preview = { ...entry.preview, rolledBack: false }
+    entry.previews = entry.previews.map((preview) => ({ ...preview, rolledBack: false }))
     this.persist()
   }
 
@@ -150,6 +163,7 @@ class WorkspaceTransactionPreviewCache {
     const entry = this.cache.get(transactionId)
     if (!entry) return
     entry.preview = { ...entry.preview, rolledBack: true }
+    entry.previews = entry.previews.map((preview) => ({ ...preview, rolledBack: true }))
     this.persist()
   }
 
@@ -198,6 +212,7 @@ class WorkspaceTransactionPreviewCache {
             rootPath: entry.rootPath,
             sessionId: entry.sessionId,
             preview: entry.preview,
+            previews: entry.previews,
           })
         ),
       } satisfies StoredTransactionPreviewCache)

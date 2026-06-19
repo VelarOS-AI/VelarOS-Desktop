@@ -13,7 +13,10 @@ import {
   CompactionSummaryMarker,
 } from './contextOSMessage'
 import { isInternalFollowUpMessage } from './internalMessages'
-import { HistoryMessages } from './messages'
+import {
+  type HistoryToolCallReference,
+  HistoryMessages,
+} from './messages'
 import { enforceConversationScopedToolResultBudget } from './microCompaction'
 import {
   isReplayUnsafeAssistantMessage,
@@ -69,6 +72,9 @@ interface HistoryReclaimCandidate {
   estimatedAfter: ContextUsageEstimate
 }
 
+const InterruptedToolResultValue =
+  '[no result: the previous turn was interrupted before this tool call completed]'
+
 interface HistoryCompactionPolicy {
   triggerPercent?: LooseOptional<number>
   /** 兼容缺页降级调用的策略字段；最大回收算法不会以该值作为停止条件。 */
@@ -82,6 +88,8 @@ interface HistoryCompactionPolicy {
 interface SemanticCompactionPlan {
   /** 待折叠的较老历史消息（已剔除既有压缩摘要消息）。 */
   olderMessages: ModelMessage[]
+  /** 不再交给语义摘要器二次改写的稳定记忆层。 */
+  preservedMessages: ModelMessage[]
   /** 需保留的最近若干轮原文消息。 */
   recentMessages: ModelMessage[]
   /** 规则式摘要（作为语义摘要的种子/兜底）。 */
@@ -229,7 +237,8 @@ class HistoryHelper {
         continue
       }
 
-      const toolCallIds = this.messageHelper.extractAssistantToolCallIds(message)
+      const toolCalls = this.messageHelper.extractAssistantToolCalls(message)
+      const toolCallIds = toolCalls.map((toolCall) => toolCall.toolCallId)
       if (toolCallIds.isEmpty) {
         pushSanitized(message)
         stableLength = sanitized.length
@@ -255,6 +264,28 @@ class HistoryHelper {
 
       const hasAllResults = toolCallIds.every((toolCallId) => resultIds.has(toolCallId))
       if (!hasAllResults) {
+        const missingToolCalls = this.resolveBackfillableInterruptedToolCalls(
+          toolCalls,
+          resultIds
+        )
+        if (missingToolCalls) {
+          collectedMessages.forEach((collectedMessage) => pushSanitized(collectedMessage))
+          pushSanitized(this.buildInterruptedToolResultMessage(missingToolCalls))
+          changedMessages += 1
+          issues.push({
+            kind: 'missing-tool-results',
+            messageIndex: index,
+            role: message.role,
+            removedMessages: 0,
+            reason: 'assistant tool-call group was preserved by backfilling interrupted tool-results for missing calls',
+            toolCallIds,
+            missingToolCallIds: missingToolCalls.map((toolCall) => toolCall.toolCallId),
+          })
+          stableLength = sanitized.length
+          index = nextIndex - 1
+          continue
+        }
+
         const removedGroupMessages = (sanitized.length - stableLength) + collectedMessages.length
         removedMessages += removedGroupMessages
         issues.push({
@@ -292,6 +323,41 @@ class HistoryHelper {
       removedMessages,
       changedMessages: changedMessages + budgeted.changedMessages,
       issues,
+    }
+  }
+
+  private resolveBackfillableInterruptedToolCalls(
+    toolCalls: readonly HistoryToolCallReference[],
+    resultIds: ReadonlySet<string>
+  ): Nullable<HistoryToolCallReference[]> {
+    const missingToolCalls = toolCalls.filter((toolCall) => !resultIds.has(toolCall.toolCallId))
+    if (missingToolCalls.isEmpty) return []
+
+    const seen = new Set<string>()
+    for (const toolCall of toolCalls) {
+      if (!toolCall.toolCallId.trim()) return null
+      if (seen.has(toolCall.toolCallId)) return null
+
+      seen.add(toolCall.toolCallId)
+    }
+
+    return missingToolCalls
+  }
+
+  private buildInterruptedToolResultMessage(
+    toolCalls: readonly HistoryToolCallReference[]
+  ): ModelMessage {
+    return {
+      role: 'tool',
+      content: toolCalls.map((toolCall) => ({
+        type: 'tool-result' as const,
+        toolCallId: toolCall.toolCallId,
+        toolName: toolCall.toolName,
+        output: {
+          type: 'error-text' as const,
+          value: InterruptedToolResultValue,
+        },
+      })),
     }
   }
 
@@ -393,8 +459,9 @@ class HistoryHelper {
     policy: Pick<HistoryCompactionPolicy, 'minRecentConversationsToKeep'> = {},
   ): Nullable<SemanticCompactionPlan> {
     const minKeep = this.resolveMinRecentConversationsToKeep(policy)
-    const existingSummarySections =
-      this.summaryHelper.extractExistingCompactionSummarySections(history)
+    const existingSummaryMessages = history.filter((message) =>
+      this.summaryHelper.isCompactionSummaryMessage(message)
+    )
     const turns = this.splitHistoryIntoConversations(
       history.filter((message) => !this.summaryHelper.isCompactionSummaryMessage(message)),
     )
@@ -405,10 +472,24 @@ class HistoryHelper {
     const olderMessages = olderTurns.flatMap((turn) => turn.messages)
     if (olderMessages.isEmpty) return null
 
+    const preservedMessages = [...existingSummaryMessages]
+    const verbatimUserAnchors =
+      this.summaryHelper.collectVerbatimUserAnchorMessages(olderTurns)
+    const protectedUserAnchors =
+      this.summaryHelper.buildProtectedUserAnchorSummary(olderTurns)
+    if (protectedUserAnchors) {
+      preservedMessages.push({
+        role: 'assistant',
+        content: protectedUserAnchors,
+      })
+    }
+    preservedMessages.push(...verbatimUserAnchors)
+
     return {
       olderMessages,
+      preservedMessages,
       recentMessages: recentTurns.flatMap((turn) => turn.messages),
-      ruleSummary: this.summaryHelper.buildCompactionSummary(existingSummarySections, olderTurns),
+      ruleSummary: this.summaryHelper.buildFreshCompactionSummary(olderTurns),
       keptRecentTurns: minKeep,
       estimatedBefore: this.estimateContextUsage(model, systemPrompt, history, options),
     }
@@ -447,8 +528,10 @@ class HistoryHelper {
   public assembleSemanticHistory(
     wrappedSummary: string,
     recentMessages: ModelMessage[],
+    preservedMessages: ModelMessage[] = [],
   ): ModelMessage[] {
     return [
+      ...preservedMessages,
       {
         role: 'assistant',
         content: wrappedSummary,
@@ -621,6 +704,8 @@ class HistoryHelper {
       }
 
       const recentTurns = keepRecentTurns === 0 ? [] : turns.slice(-keepRecentTurns)
+      const verbatimUserAnchors =
+        this.summaryHelper.collectVerbatimUserAnchorMessages(olderTurns)
       const summary = this.summaryHelper.buildCompactionSummary(
         existingSummarySections,
         olderTurns,
@@ -634,6 +719,7 @@ class HistoryHelper {
           role: 'assistant',
           content: summary,
         },
+        ...verbatimUserAnchors,
         ...recentTurns.flatMap((turn) => turn.messages),
       ]
       const estimatedAfter = this.estimateContextUsage(

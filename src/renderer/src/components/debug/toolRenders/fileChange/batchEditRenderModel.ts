@@ -42,6 +42,29 @@ export interface BatchEditModel {
   files: BatchEditFileRow[]
 }
 
+const PreviewKeySeparator = '\u0000'
+
+export interface FileChangePreviewRequestKey {
+  key: string
+  changeId: string
+  path: string
+}
+
+export function buildFileChangePreviewKey(changeId: string, path: string): string {
+  return `${changeId}${PreviewKeySeparator}${path}`
+}
+
+export function parseFileChangePreviewKey(key: string): Nullable<FileChangePreviewRequestKey> {
+  const separatorIndex = key.indexOf(PreviewKeySeparator)
+  if (separatorIndex < 0) return null
+
+  const changeId = key.slice(0, separatorIndex)
+  const path = key.slice(separatorIndex + PreviewKeySeparator.length)
+  if (changeId.isBlank || path.isBlank) return null
+
+  return { key, changeId, path }
+}
+
 function normalizePath(path: string): string {
   return platformCompatibility.normalizePathTextForComparison(path)
 }
@@ -197,8 +220,8 @@ export function buildPreviewSummaryMap(
 
 export function buildPreviewChangeIdKey(files: readonly BatchEditFileRow[]): string {
   return files
-    .map((file) => file.changeId)
-    .filter((changeId): changeId is string => !!changeId)
+    .map((file) => file.changeId ? buildFileChangePreviewKey(file.changeId, file.path) : null)
+    .filter((key): key is string => !!key)
     .join('\n')
 }
 
@@ -213,10 +236,11 @@ export function buildFileChangeSummaryEntries(
 ): FileChangeSummaryListEntry[] {
   const { diffSummaries, previews, isLoadingPreviews, togglingEntryKey } = input
   return model.files.map((file) => {
-    const diffSummary = file.changeId ? diffSummaries.get(file.changeId) : null
+    const previewKey = file.changeId ? buildFileChangePreviewKey(file.changeId, file.path) : null
+    const diffSummary = previewKey ? diffSummaries.get(previewKey) : null
     const isLoading = isLoadingPreviews && !!file.changeId && !diffSummary
-    const preview = file.changeId ? previews.get(file.changeId) : null
-    const key = file.changeId ?? file.path
+    const preview = previewKey ? previews.get(previewKey) : null
+    const key = previewKey ?? file.path
 
     return {
       key,

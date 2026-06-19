@@ -308,6 +308,15 @@ class QueryLoop<
       getToolCategoryId: (toolName) =>
         toNullable(this.toolRegistry.getDescriptor(toolName)?.categoryId),
     })
+    const contextEpochScope =
+      args.opts.contextEpochScope?.trim() ||
+      [
+        'sub-agent',
+        args.parentCtx.sessionId?.trim() || 'unknown-session',
+        delegation.identity?.trim() || roleResolution.id,
+        Date.now().toString(36),
+        Math.random().toString(36).slice(2),
+      ].join(':')
     // 只有需要代码上下文的角色才收集信号，减少无关查询开销。
     // TODO: 子 Agent 通常短命，暂不做 incremental refresh；如未来 profile 显示长命子 Agent，可参考 SoloStreamLoop 的 refresh 节奏。
     const codingSignals = roleResolution.usesCodingContext
@@ -418,8 +427,10 @@ class QueryLoop<
           }),
           olderMessages: input.olderMessages,
           ruleSummary: input.ruleSummary,
+          summaryGuidance: input.summaryGuidance,
           targetChars: input.targetChars,
           signal: input.signal,
+          modelRequestOptions: roleRuntime.modelRequestOptions,
         })
 
       // 子 Agent 也需要清洗/压缩 history，只是不一定有事件总线可通知 UI。
@@ -481,6 +492,7 @@ class QueryLoop<
             allowedTools: allowedToolsForTurn,
             events: args.opts.events,
             streamTextDeltas: !!args.opts.streamTextDeltas,
+            contextEpochScope,
           })
           break
         } catch (error) {

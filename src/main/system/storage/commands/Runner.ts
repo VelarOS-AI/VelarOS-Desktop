@@ -157,7 +157,7 @@ class SystemCommands {
   /**
    * 启动系统后台命令。
    *
-   * 进程核心会以 detached process group 启动命令，并把 stdout/stderr 写入受管日志；
+   * 进程核心会按当前平台策略启动后台命令，并把 stdout/stderr 写入受管日志；
    * 返回 pid 后记录到后台任务表，供 UI 后续查看和终止。
    */
   private async runBackgroundCommand(
@@ -183,7 +183,7 @@ class SystemCommands {
       maxOutputChars,
       logPath,
       startedAt,
-      unsupportedMessage: '当前暂不支持在 Windows 上以后台方式启动系统命令。',
+      unsupportedMessage: '当前平台暂不支持以后台方式启动系统命令。',
     })
 
     if (processResult.spawnError) {

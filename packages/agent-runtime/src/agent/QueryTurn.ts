@@ -1,4 +1,4 @@
-import type { LanguageModel, ModelMessage, ToolSet } from 'ai'
+import type { LanguageModel, ModelMessage, TextStreamPart, ToolSet } from 'ai'
 
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
@@ -16,6 +16,7 @@ import type {
 import { ChatRuntimeEvents } from '@velaros/core/types'
 import type { EstimateContextUsageOptions } from '@velaros/core/utils/contextUsage'
 import {
+  applyModelRequestPolicy,
   ModelRequestService,
   type ModelRequestStreamTextInput,
 } from '@velaros/model-runtime'
@@ -24,6 +25,7 @@ import {
   buildKernelContextEpoch,
   buildKernelPrefixShape,
   completeProviderTurnSnapshot,
+  type KernelContextEpochGuardLike,
   KernelPrefixShapeTracker,
   ProviderTurnEventReducer,
   type ProviderTurnSnapshot,
@@ -54,6 +56,8 @@ import { mergeSessionPromptCacheProviderOptions } from './model-request-options'
 import {
   AgentStreamDiagnosticHelper,
   buildEmptyAssistantStreamError,
+  readNextStreamPartWithIdleTimeout,
+  returnStreamIteratorQuietly,
   shouldRecoverEmptyStreamAsContextPressure,
   type StreamDiagnostics,
 } from './stream'
@@ -123,6 +127,10 @@ export interface ExecuteQueryTurnArgs<
   allowedTools: string[]
   events?: QueryTurnEvents
   streamTextDeltas?: boolean
+  /** 测试/运行时覆盖：模型流多久没有新 chunk 就判定 provider 半开停滞。 */
+  idleStallTimeoutMs?: LooseOptional<number>
+  contextEpochScope?: LooseOptional<string>
+  contextEpochGuard?: LooseOptional<KernelContextEpochGuardLike>
   onProviderTurnSnapshot?: LooseOptional<(snapshot: ProviderTurnSnapshot) => void>
 }
 
@@ -276,47 +284,57 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
           availableToolNames: providerAvailableToolNames,
           toolSchemaChars,
           toolSchemaHashes,
+          historyRewriteFingerprint: compiledRequest.historyRewriteFingerprint,
         }),
       })
       recordKernelPrefixShapeDiagnostic(providerTurnReducer, prefixShapeRecord)
-      recordKernelContextEpochDiagnostic(
-        providerTurnReducer,
-        buildKernelContextEpoch({
-          sessionId: args.toolContext.sessionId?.trim() || 'unknown-session',
-          phase: 'query',
-          turn: toNullable(args.turn),
-          model: args.model,
-          messageCount: compiledRequest.messages.length,
-          availableToolNames: providerAvailableToolNames,
-          requestFingerprint: compiledRequest.requestFingerprint,
-          contextUsage: {
-            estimatedTokens: compiledRequest.estimate.estimatedTokens,
-            tokenPercent: compiledRequest.estimate.tokenPercent,
-            usableContextWindow: compiledRequest.estimate.usableContextWindow,
-          },
-        })
-      )
-      const activeProviderTurnReducer = providerTurnReducer
-      const allocateToolCallId = createProviderTurnToolCallIdAllocator()
-      const stream = this.modelRequestService.openAgentQueryTurn<ToolSet>({
-        model: args.provider(args.model, args.modelRequestOptions),
-        system: compiledRequest.system,
-        messages: compiledRequest.messages,
-        tools: aiTools,
-        providerOptions: mergeSessionPromptCacheProviderOptions(
-          args.modelRequestOptions,
-          args.toolContext.sessionId
-        ) as ModelRequestStreamTextInput<ToolSet>['providerOptions'],
-        abortSignal: args.toolContext.abortSignal,
-        maxRetries: AiSdkMaxRetries,
-        includeRawChunks: true,
-        onError: ({ error }) => {
-          const appError = AppError.from(error)
-          this.log.warn('streamText error event', {
-            code: appError.code,
-          })
+      const contextEpoch = buildKernelContextEpoch({
+        sessionId: args.toolContext.sessionId?.trim() || 'unknown-session',
+        scope: args.contextEpochScope,
+        phase: 'query',
+        turn: toNullable(args.turn),
+        model: args.model,
+        messageCount: compiledRequest.messages.length,
+        availableToolNames: providerAvailableToolNames,
+        requestFingerprint: compiledRequest.requestFingerprint,
+        contextUsage: {
+          estimatedTokens: compiledRequest.estimate.estimatedTokens,
+          tokenPercent: compiledRequest.estimate.tokenPercent,
+          usableContextWindow: compiledRequest.estimate.usableContextWindow,
         },
       })
+      const contextEpochClaim = args.contextEpochGuard?.claim(contextEpoch)
+      recordKernelContextEpochDiagnostic(providerTurnReducer, contextEpoch, {
+        claim: contextEpochClaim,
+        current: contextEpochClaim ? true : undefined,
+      })
+      if (contextEpochClaim) args.contextEpochGuard?.assertCurrent(contextEpochClaim)
+      const activeProviderTurnReducer = providerTurnReducer
+      const allocateToolCallId = createProviderTurnToolCallIdAllocator()
+      const stream = this.modelRequestService.openAgentQueryTurn<ToolSet>(
+        applyModelRequestPolicy(
+          {
+            model: args.provider(args.model, args.modelRequestOptions),
+            system: compiledRequest.system,
+            messages: compiledRequest.messages,
+            tools: aiTools,
+            providerOptions: mergeSessionPromptCacheProviderOptions(
+              args.modelRequestOptions,
+              args.toolContext.sessionId
+            ) as ModelRequestStreamTextInput<ToolSet>['providerOptions'],
+            abortSignal: args.toolContext.abortSignal,
+            maxRetries: AiSdkMaxRetries,
+            includeRawChunks: true,
+            onError: ({ error }) => {
+              const appError = AppError.from(error)
+              this.log.warn('streamText error event', {
+                code: appError.code,
+              })
+            },
+          },
+          args.modelRequestOptions
+        )
+      )
 
       const executor = new ToolExecutor(
         args.toolContext,
@@ -355,110 +373,130 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
         pendingRawTextFallback = ''
       }
 
-      for await (const chunk of stream.fullStream) {
-        if (args.toolContext.abortSignal.aborted) {
-          break
-        }
-
-        const part = chunk
-        this.streamDiagnosticHelper.recordStreamPartDiagnostics(diagnostics, part)
-
-        if (part.type === 'text-delta') {
-          hasTextOutput = !!part.text || hasTextOutput
-          appendQueryText(part.text)
-          continue
-        }
-
-        if (part.type === 'reasoning-delta') {
-          // thinking model 的推理 delta：按 listener 是否注册决定是否投影到 UI/调试面板，
-          // 但要无条件累积进 assistantContent，否则 history 里只有最终答案、
-          // 失败重放/审计时无法复盘"模型当时是怎么想的"。
-          turnState.hasVisibleOutput = true
-          assistantContent.push({ type: 'reasoning', text: part.text })
-          providerTurnReducer.apply({
-            type: 'assistant-reasoning-delta',
-            text: part.text,
-          })
-          args.events?.emitReasoningDelta?.({
-            id: part.id,
-            text: part.text,
-          })
-          continue
-        }
-
-        if (part.type === 'raw') {
-          const reasoningText = this.streamDiagnosticHelper.extractReasoningDeltaFromRawChunk(
-            part.rawValue
+      const streamIterator = stream.fullStream[Symbol.asyncIterator]()
+      let shouldReturnStreamIterator = false
+      try {
+        while (true) {
+          const next = await this.readNextStreamPart(
+            streamIterator,
+            args,
+            compiledRequest.requestFingerprint
           )
-          if (reasoningText) {
-            diagnostics.rawReasoningChars += reasoningText.length
-            turnState.hasVisibleOutput = true
-            assistantContent.push({ type: 'reasoning', text: reasoningText })
+          if (next.done) {
+            shouldReturnStreamIterator =
+              args.toolContext.abortSignal.aborted && shouldReturnStreamIterator
+            break
+          }
+
+          shouldReturnStreamIterator = true
+          const chunk = next.value
+          if (args.toolContext.abortSignal.aborted) {
+            break
+          }
+
+          if (contextEpochClaim) args.contextEpochGuard?.assertCurrent(contextEpochClaim)
+          const part = chunk
+          this.streamDiagnosticHelper.recordStreamPartDiagnostics(diagnostics, part)
+
+          if (part.type === 'text-delta') {
+            hasTextOutput = !!part.text || hasTextOutput
+            appendQueryText(part.text)
+            continue
+          }
+
+          if (part.type === 'reasoning-delta') {
+            // thinking model 的推理 delta：按 listener 是否注册决定是否投影到 UI/调试面板，
+            // 但要无条件累积进 assistantContent，否则 history 里只有最终答案、
+            // 失败重放/审计时无法复盘"模型当时是怎么想的"。
+            assistantContent.push({ type: 'reasoning', text: part.text })
             providerTurnReducer.apply({
               type: 'assistant-reasoning-delta',
-              text: reasoningText,
+              text: part.text,
             })
             args.events?.emitReasoningDelta?.({
-              id: 'query-raw-reasoning',
-              text: reasoningText,
+              id: part.id,
+              text: part.text,
             })
+            continue
           }
-          const visibleText = this.streamDiagnosticHelper.extractVisibleTextFromRawChunk(
-            part.rawValue
+
+          if (part.type === 'raw') {
+            const reasoningText = this.streamDiagnosticHelper.extractReasoningDeltaFromRawChunk(
+              part.rawValue
+            )
+            if (reasoningText) {
+              diagnostics.rawReasoningChars += reasoningText.length
+              assistantContent.push({ type: 'reasoning', text: reasoningText })
+              providerTurnReducer.apply({
+                type: 'assistant-reasoning-delta',
+                text: reasoningText,
+              })
+              args.events?.emitReasoningDelta?.({
+                id: 'query-raw-reasoning',
+                text: reasoningText,
+              })
+            }
+            const visibleText = this.streamDiagnosticHelper.extractVisibleTextFromRawChunk(
+              part.rawValue
+            )
+            diagnostics.rawVisibleChars += visibleText.length
+            pendingRawTextFallback += visibleText
+            continue
+          }
+
+          if (part.type === 'error') {
+            throw AppError.from(part.error)
+          }
+
+          if (part.type === 'abort') {
+            throw new AppError('EXECUTION_ABORTED', part.reason ?? '运行被终止')
+          }
+
+          if (part.type !== 'tool-call') {
+            continue
+          }
+
+          flushPendingRawTextFallback()
+
+          if (currentText) {
+            assistantContent.push({ type: 'text', text: currentText })
+            currentText = ''
+          }
+
+          const input = (part.input ?? {}) as Record<string, unknown>
+          const toolName = this.executionPolicy.resolveCanonicalToolName(part.toolName)
+          const toolCallId = allocateToolCallId(part.toolCallId)
+          turnState.hasVisibleOutput = true
+          turnState.hasToolUse = true
+          assistantContent.push({
+            type: 'tool-call',
+            toolCallId,
+            toolName,
+            input,
+          })
+          providerTurnReducer.apply({
+            type: 'tool-started',
+            toolCallId,
+            toolName,
+            args: input,
+          })
+          args.events?.emitToolStart?.({
+            toolCallId,
+            toolName,
+            args: input,
+            categoryId: this.executionPolicy.getToolCategoryId(toolName) || undefined,
+          })
+          executor.enqueue(
+            toolCallId,
+            toolName,
+            input,
+            this.executionPolicy.resolveConcurrencySafe(toolName, input)
           )
-          diagnostics.rawVisibleChars += visibleText.length
-          pendingRawTextFallback += visibleText
-          continue
         }
-
-        if (part.type === 'error') {
-          throw AppError.from(part.error)
+      } finally {
+        if (shouldReturnStreamIterator) {
+          await returnStreamIteratorQuietly(streamIterator, 'query-stream')
         }
-
-        if (part.type === 'abort') {
-          throw new AppError('EXECUTION_ABORTED', part.reason ?? '运行被终止')
-        }
-
-        if (part.type !== 'tool-call') {
-          continue
-        }
-
-        flushPendingRawTextFallback()
-
-        if (currentText) {
-          assistantContent.push({ type: 'text', text: currentText })
-          currentText = ''
-        }
-
-        const input = (part.input ?? {}) as Record<string, unknown>
-        const toolName = this.executionPolicy.resolveCanonicalToolName(part.toolName)
-        const toolCallId = allocateToolCallId(part.toolCallId)
-        turnState.hasVisibleOutput = true
-        turnState.hasToolUse = true
-        assistantContent.push({
-          type: 'tool-call',
-          toolCallId,
-          toolName,
-          input,
-        })
-        providerTurnReducer.apply({
-          type: 'tool-started',
-          toolCallId,
-          toolName,
-          args: input,
-        })
-        args.events?.emitToolStart?.({
-          toolCallId,
-          toolName,
-          args: input,
-          categoryId: this.executionPolicy.getToolCategoryId(toolName) || undefined,
-        })
-        executor.enqueue(
-          toolCallId,
-          toolName,
-          input,
-          this.executionPolicy.resolveConcurrencySafe(toolName, input)
-        )
       }
 
       flushPendingRawTextFallback()
@@ -557,6 +595,7 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
         await this.turnHistoryHelper.appendToolResultsToHistory(args.history, executor)
       }
 
+      this.recordAbnormalFinishReasonDiagnostic(diagnostics, providerTurnReducer)
       this.emitUsageTelemetry(diagnostics, args, providerTurnReducer)
       if (!turnState.hasToolUse) {
         this.emitProviderTurnSnapshot(args, providerTurnReducer)
@@ -590,6 +629,8 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
       isNotNull(diagnostics.outputTokens) ||
       isNotNull(diagnostics.totalTokens) ||
       isNotNull(diagnostics.reasoningTokens) ||
+      isNotNull(toNullable(diagnostics.cacheReadInputTokens)) ||
+      isNotNull(toNullable(diagnostics.cacheWriteInputTokens)) ||
       isNotNull(diagnostics.costUsd)
 
     if (!hasProviderUsage) return
@@ -618,11 +659,42 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
         totalTokens: diagnostics.totalTokens,
         reasoningTokens: diagnostics.reasoningTokens,
         cachedInputTokens: diagnostics.cachedInputTokens,
+        cacheReadInputTokens: diagnostics.cacheReadInputTokens,
+        cacheWriteInputTokens: diagnostics.cacheWriteInputTokens,
         costUsd: diagnostics.costUsd,
         source: isNull(diagnostics.costUsd) ? 'provider' : 'gateway-cost',
         confidence: 'high',
       })
     )
+  }
+
+  private recordAbnormalFinishReasonDiagnostic(
+    diagnostics: StreamDiagnostics,
+    providerTurnReducer?: ProviderTurnEventReducer
+  ): void {
+    const diagnostic = this.streamDiagnosticHelper.buildAbnormalFinishReasonDiagnostic(diagnostics)
+    if (!diagnostic) return
+
+    providerTurnReducer?.apply({
+      type: 'diagnostic',
+      ...diagnostic,
+    })
+  }
+
+  private readNextStreamPart(
+    iterator: AsyncIterator<TextStreamPart<ToolSet>>,
+    args: ExecuteQueryTurnArgs<TToolContext>,
+    requestFingerprint: unknown
+  ): Promise<IteratorResult<TextStreamPart<ToolSet>>> {
+    return readNextStreamPartWithIdleTimeout(iterator, {
+      abortSignal: args.toolContext.abortSignal,
+      idleStallTimeoutMs: args.idleStallTimeoutMs,
+      model: args.model,
+      requestFingerprint,
+      source: 'query-idle-stall',
+      timerName: 'QueryTurn.idleStall',
+      turn: toNullable(args.turn),
+    })
   }
 
   private createToolExecutorEvents(
@@ -653,7 +725,11 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
     options: { requirePendingTools?: boolean } = {}
   ): void {
     if (!reducer || !args.onProviderTurnSnapshot) return
-    if (options.requirePendingTools && reducer.pendingToolCallIds().isEmpty) return
+    if (
+      options.requirePendingTools &&
+      reducer.pendingToolCallIds().isEmpty &&
+      !reducer.hasDiagnostics()
+    ) return
 
     try {
       const completion = completeProviderTurnSnapshot(reducer, { interruptPendingTools: true })

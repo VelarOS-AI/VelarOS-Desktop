@@ -42,6 +42,7 @@ import type {
   ExecutionRelaySubAgentGuidanceRequest,
   ExecutionRelaySubAgentGuidanceResult,
   ExecutionResolveConfirmationRequest,
+  ModelRequestOptions,
 } from '@velaros/core/types'
 import type { ChatStreamSnapshotRequest } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
@@ -304,6 +305,7 @@ class ChatService {
     })
     const translatedText = await this.generateThinkingTranslationText({
       model: runtime.provider(runtime.model, runtime.modelRequestOptions),
+      modelRequestOptions: runtime.modelRequestOptions,
       sourceText: sourceText.truncate(ThinkingTranslationMaxChars),
       targetLanguage,
     })
@@ -320,6 +322,7 @@ class ChatService {
   /** 内部：通过统一请求层收集全文，system prompt 约束仅翻译、不改代码字面量。 */
   private async generateThinkingTranslationText(args: {
     model: ModelRequestLanguageModel
+    modelRequestOptions?: ModelRequestOptions
     sourceText: string
     targetLanguage: string
   }): Promise<string> {
@@ -331,6 +334,7 @@ class ChatService {
         async (abortSignal) =>
           this.modelRequestService.translateThinkingText({
             model: args.model,
+            modelRequestOptions: args.modelRequestOptions,
             sourceText: args.sourceText,
             targetLanguage: args.targetLanguage,
             maxRetries: AiSdkMaxRetries,

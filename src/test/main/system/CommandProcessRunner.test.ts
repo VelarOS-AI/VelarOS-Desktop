@@ -8,7 +8,7 @@ import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -16,6 +16,28 @@ import { test } from 'bun:test'
 
 import { CommandProcessRunner } from '../../../main/system/storage/commands/ProcessRunner'
 import { CommandHelper } from '../../../main/workspace/storage/commands/Helpers'
+
+function quoteShellArg(value: string): string {
+  return `'${value.replace(/'/g, `'\\''`)}'`
+}
+
+function isProcessAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function waitForProcessExit(pid: number, timeoutMs = 1_500): Promise<boolean> {
+  const startedAt = Date.now()
+  while (Date.now() - startedAt < timeoutMs) {
+    if (!isProcessAlive(pid)) return true
+    await new Promise((resolvePromise) => setTimeout(resolvePromise, 25))
+  }
+  return !isProcessAlive(pid)
+}
 
 test('CommandProcessRunner captures foreground stdout and stderr through the shared core', async () => {
   const runner = new CommandProcessRunner(new CommandHelper())
@@ -104,6 +126,41 @@ test('CommandProcessRunner terminates foreground command when abort signal fires
     assert.notEqual(result.signal, null)
     assert.ok(Date.now() - startedAt < 2_000)
   } finally {
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('CommandProcessRunner reaps plain foreground background stragglers after shell exit', async () => {
+  if (process.platform === 'win32') return
+
+  const runner = new CommandProcessRunner(new CommandHelper())
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-process-runner-reap-'))
+  const pidPath = join(rootDir, 'straggler.pid')
+  let pid: Nullable<number> = null
+
+  try {
+    const result = await runner.runForeground({
+      command: `sleep 60 >/dev/null 2>&1 & echo $! > ${quoteShellArg(pidPath)}`,
+      cwd: rootDir,
+      shellPath: '/bin/sh',
+      env: process.env,
+      timeoutMs: 5_000,
+      outputLogPrefix: 'foreground',
+      timerName: 'test.foreground.reap-straggler',
+    })
+    pid = Number((await readFile(pidPath, 'utf8')).trim())
+
+    assert.equal(result.success, true)
+    assert.equal(Number.isInteger(pid), true)
+    assert.equal(await waitForProcessExit(pid), true)
+  } finally {
+    if (pid && isProcessAlive(pid)) {
+      try {
+        process.kill(pid, 'SIGKILL')
+      } catch {
+        // Process may have exited between assertion and cleanup.
+      }
+    }
     await rm(rootDir, { recursive: true, force: true })
   }
 })

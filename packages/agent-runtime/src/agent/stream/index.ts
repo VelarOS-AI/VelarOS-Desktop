@@ -19,8 +19,16 @@ export type {
 } from './EmptyStreamRecovery'
 export {
   buildEmptyAssistantStreamError,
+  isReasoningOnlyEmptyResponseError,
+  isReasoningOnlyEmptyStream,
   shouldRecoverEmptyStreamAsContextPressure,
 } from './EmptyStreamRecovery'
+export {
+  DefaultStreamIdleStallTimeoutMs,
+  readNextStreamPartWithIdleTimeout,
+  returnStreamIteratorQuietly,
+} from './idle-read'
+export type { ReadNextStreamPartIdleTimeoutOptions } from './idle-read'
 export {
   AgentRawStreamTextExtractor,
   AgentRawStreamTextExtractor as RawStreamText,
@@ -32,5 +40,6 @@ export {
 export type {
   StreamDiagnostics,
   StreamDiagnosticsSummary,
+  StreamFinishReasonDiagnostic,
   StreamRawChunkDiagnostic,
 } from './types'

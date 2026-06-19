@@ -1,5 +1,6 @@
 import { TimerScope } from '@velaros/core/utils/TimerScope'
 
+import { safeFetch } from '../../network/FetchSafety'
 import type { ToolContext } from '../../ToolTypes'
 
 import type { Observation, WaitTarget } from './WaitForObservation'
@@ -18,7 +19,7 @@ export async function observeHttp(
   const timeout = timers.after(HTTP_REQUEST_TIMEOUT_MS, () => controller.abort(), { unref: true })
 
   try {
-    const response = await fetch(target.url, { signal: controller.signal })
+    const response = await safeFetch(target.url, { signal: controller.signal })
     const text = target.textIncludes ? await response.text() : ''
     const statusMatched = target.expectedStatus
       ? response.status === target.expectedStatus

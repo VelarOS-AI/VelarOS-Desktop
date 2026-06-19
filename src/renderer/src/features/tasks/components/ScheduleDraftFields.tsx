@@ -6,7 +6,8 @@
  * `status:'unknown'` 时温和提示而不清空已有规则。全部用 @velaros/ui primitives + 既有 CSS Module，
  * 任务面板表单与对话内确认卡共用，避免重复实现。
  */
-import { type ReactElement, useState } from 'react'
+import { type ReactElement, useMemo, useState } from 'react'
+import { CheckCircleIcon, XCircleIcon } from '@phosphor-icons/react'
 
 import { AppError } from '@velaros/core/error'
 import { Button } from '@velaros/ui/primitives/buttons/Button'
@@ -14,6 +15,8 @@ import { Spin } from '@velaros/ui/primitives/display/Spin'
 import { Input } from '@velaros/ui/primitives/forms/Input'
 import { NumberInput } from '@velaros/ui/primitives/forms/NumberInput'
 import { SegmentedControl } from '@velaros/ui/primitives/forms/SegmentedControl'
+import { Select } from '@velaros/ui/primitives/forms/Select'
+import { Switch } from '@velaros/ui/primitives/forms/Switch'
 import { Textarea } from '@velaros/ui/primitives/forms/Textarea'
 
 import { StyleUtils } from '@utils/style/style.utils'
@@ -21,13 +24,20 @@ import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
 import {
+  CommonTimezones,
+  dateTimeLocalToTimestamp,
+  isValidRRuleBody,
+  resolveHostTimezone,
   type ScheduleFormDraft,
   type ScheduleFormKind,
+  timestampToDateTimeLocal,
 } from '../models/scheduleFormat'
 
 import styles from '@/styles/features/tasks/TasksPage.module.css'
 
 const cx = StyleUtils.bindCx(styles)
+
+const DayMs = 24 * 60 * 60 * 1000
 
 interface ScheduleDraftFieldsProps {
   draft: ScheduleFormDraft
@@ -81,6 +91,22 @@ export function ScheduleDraftFields({
       setGenerating(false)
     }
   }
+
+  const timezoneOptions = useMemo(() => {
+    const zones = [draft.timezone, resolveHostTimezone(), ...CommonTimezones].filter(
+      (zone) => !zone.isBlank
+    )
+    return [...new Set(zones)].map((zone) => ({ value: zone, label: zone }))
+  }, [draft.timezone])
+
+  const rruleStatus: 'idle' | 'valid' | 'invalid' = draft.rrule.trim().isBlank
+    ? 'idle'
+    : isValidRRuleBody(draft.rrule)
+      ? 'valid'
+      : 'invalid'
+
+  const endBeforeStart =
+    isPresent(draft.rruleEndAt) && draft.rruleEndAt <= (draft.rruleStartAt ?? Date.now())
 
   return (
     <>
@@ -167,9 +193,23 @@ export function ScheduleDraftFields({
           </div>
 
           <div className={cx('formField')}>
-            <label className={cx('formLabel')} htmlFor={`${idPrefix}-rrule`}>
-              {t('tasksPage.rruleLabel')}
-            </label>
+            <div className={cx('rruleLabelRow')}>
+              <label className={cx('formLabel')} htmlFor={`${idPrefix}-rrule`}>
+                {t('tasksPage.rruleLabel')}
+              </label>
+              {rruleStatus === 'valid' && (
+                <span className={cx('rruleStatus', 'rruleStatusValid')}>
+                  <CheckCircleIcon weight="fill" />
+                  {t('tasksPage.rruleValid')}
+                </span>
+              )}
+              {rruleStatus === 'invalid' && (
+                <span className={cx('rruleStatus', 'rruleStatusInvalid')}>
+                  <XCircleIcon weight="fill" />
+                  {t('tasksPage.rruleInvalid')}
+                </span>
+              )}
+            </div>
             <Textarea
               id={`${idPrefix}-rrule`}
               value={draft.rrule}
@@ -180,6 +220,73 @@ export function ScheduleDraftFields({
             />
             {!draft.rruleDescription.isBlank && (
               <span className={cx('rruleHint')}>{draft.rruleDescription}</span>
+            )}
+          </div>
+
+          <div className={cx('formField')}>
+            <label className={cx('formLabel')} htmlFor={`${idPrefix}-timezone`}>
+              {t('tasksPage.fieldTimezone')}
+            </label>
+            <Select
+              id={`${idPrefix}-timezone`}
+              value={draft.timezone}
+              options={timezoneOptions}
+              disabled={disabled}
+              onChange={(value) => onChange({ timezone: value })}
+            />
+          </div>
+
+          <div className={cx('formField')}>
+            <label className={cx('formLabel')} htmlFor={`${idPrefix}-start`}>
+              {t('tasksPage.fieldStartAt')}
+            </label>
+            <Input
+              id={`${idPrefix}-start`}
+              type="datetime-local"
+              value={timestampToDateTimeLocal(draft.rruleStartAt)}
+              disabled={disabled}
+              onChange={(event) =>
+                onChange({ rruleStartAt: dateTimeLocalToTimestamp(event.target.value) })
+              }
+            />
+            <span className={cx('rruleHint')}>{t('tasksPage.startAtHint')}</span>
+          </div>
+
+          <div className={cx('formField')}>
+            <div className={cx('rruleLabelRow')}>
+              <label className={cx('formLabel')} htmlFor={`${idPrefix}-end`}>
+                {t('tasksPage.fieldEndAt')}
+              </label>
+              <div className={cx('endToggle')}>
+                <span className={cx('endToggleLabel')}>{t('tasksPage.endToggle')}</span>
+                <Switch
+                  checked={isPresent(draft.rruleEndAt)}
+                  disabled={disabled}
+                  onCheckedChange={(checked) =>
+                    onChange({
+                      rruleEndAt: checked
+                        ? (draft.rruleEndAt ?? (draft.rruleStartAt ?? Date.now()) + DayMs)
+                        : null,
+                    })
+                  }
+                />
+              </div>
+            </div>
+            {isPresent(draft.rruleEndAt) && (
+              <Input
+                id={`${idPrefix}-end`}
+                type="datetime-local"
+                value={timestampToDateTimeLocal(draft.rruleEndAt)}
+                disabled={disabled}
+                onChange={(event) =>
+                  onChange({ rruleEndAt: dateTimeLocalToTimestamp(event.target.value) })
+                }
+              />
+            )}
+            {endBeforeStart && (
+              <span className={cx('rruleHint', 'rruleHintWarning')}>
+                {t('tasksPage.endBeforeStart')}
+              </span>
             )}
           </div>
         </div>

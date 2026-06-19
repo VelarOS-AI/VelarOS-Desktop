@@ -38,6 +38,8 @@ interface CreateWorkspaceRuntimeOptions {
   onWorkspaceFilesChanged?: (event: SystemWorkspaceFilesChangedEvent) => void
 }
 
+type WorkspaceFilesChangedEventPayload = Omit<SystemWorkspaceFilesChangedEvent, 'kind'>
+
 function normalizePackageScripts(value: unknown): Record<string, string> {
   if (!isObject(value)) return {}
 
@@ -105,7 +107,8 @@ function createWorkspaceRuntime(
       await gitNewFileTracker.trackNewFiles(rootPath, paths)
     },
     'metadata',
-    codeIntelligenceService
+    codeIntelligenceService,
+    () => workspaceRootService.getCurrentSessionId()
   )
 
   const workspaceVerificationService = new WorkspaceVerificationService(
@@ -122,7 +125,8 @@ function createWorkspaceRuntime(
           log
         )
         return normalizePackageScripts(pkg?.scripts)
-      } catch {
+      } catch (error) {
+        log.debug('workspace package script detection failed', { error: String(error) })
         return {}
       }
     },
@@ -133,6 +137,15 @@ function createWorkspaceRuntime(
   const workspaceWritebackCoordinator = new WorkspaceWritebackCoordinator(
     workspaceSandboxService
   )
+  const notifyWorkspaceFilesChanged = (event: WorkspaceFilesChangedEventPayload): void => {
+    const changeEvent: SystemWorkspaceFilesChangedEvent = {
+      kind: 'velaros.systemWorkspaceFilesChanged',
+      ...event,
+      source: event.source ?? 'filesystem-watch',
+    }
+    options.onWorkspaceFilesChanged?.(changeEvent)
+    emitWorkspaceFilesChanged(changeEvent)
+  }
 
   const workspaceDomainService = new WorkspaceDomainService(
     commandRunner,
@@ -142,6 +155,8 @@ function createWorkspaceRuntime(
     workspaceRootService,
     workspaceTransactionPreviewCache,
     workspaceSnapshotService,
+    notifyWorkspaceFilesChanged,
+    workspaceCollaborationCoordinator
   )
 
   const workspaceAgentSignals = new WorkspaceAgentSignalsCoordinator(
@@ -149,14 +164,7 @@ function createWorkspaceRuntime(
     async (rootPath, paths) => {
       await gitNewFileTracker.trackNewFiles(rootPath, paths)
     },
-    (event) => {
-      const changeEvent: SystemWorkspaceFilesChangedEvent = {
-        kind: 'velaros.systemWorkspaceFilesChanged',
-        ...event,
-      }
-      options.onWorkspaceFilesChanged?.(changeEvent)
-      emitWorkspaceFilesChanged(changeEvent)
-    },
+    notifyWorkspaceFilesChanged,
     workspaceCollaborationCoordinator,
   )
   workspaceAgentSignals.start()

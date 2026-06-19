@@ -21,6 +21,7 @@ import {
   createCheckpointTimeline,
 } from '../../../renderer/src/hooks/chat/state/session/conversationCheckpoints.pure'
 import {
+  archiveRewindFutureIntoBranch,
   collectSessionWorkspaceSnapshots,
   createBranchFromCurrent,
   createMainBranch,
@@ -156,6 +157,51 @@ test('divergeIntoNewBranch archives the abandoned future and forks the timeline'
 test('divergeIntoNewBranch is a no-op when not time traveling', () => {
   const session = makeSession()
   assert.equal(divergeIntoNewBranch(session, { id: 'x', name: 'x' }), session)
+})
+
+test('archiveRewindFutureIntoBranch preserves the abandoned head as a restorable branch', () => {
+  const session = {
+    ...makeSession(),
+    messages: [{ id: 'm0' }, { id: 'm1' }, { id: 'm2' }],
+    checkpoints: appendCheckpoint(
+      appendCheckpoint(createCheckpointTimeline(), makeCheckpoint('c1', 1)).timeline,
+      makeCheckpoint('c2', 2)
+    ).timeline,
+    workspaceSourceRoot: '/repo',
+  } as unknown as ChatSession
+  const rewound = {
+    ...session,
+    messages: [{ id: 'm0' }],
+    checkpoints: {
+      checkpoints: [makeCheckpoint('c1', 1)],
+      activeCheckpointId: null,
+    },
+  } as unknown as ChatSession
+
+  const archived = archiveRewindFutureIntoBranch(session, {
+    id: 'branch-rewind-future',
+    name: 'before rewind',
+    rewoundSession: rewound,
+    forkedFromCheckpointId: 'c1',
+    currentWorkspace: gitCapture('head'),
+    now: 400,
+  })
+
+  assert.deepEqual(archived.messages.map((message) => message.id), ['m0'])
+  assert.equal(archived.checkpoints.checkpoints.length, 1)
+  const future = archived.branches.find((branch) => branch.id === 'branch-rewind-future')
+  assert.ok(future?.state)
+  assert.equal(future.parentBranchId, session.activeBranchId)
+  assert.equal(future.forkedFromCheckpointId, 'c1')
+  assert.deepEqual(
+    future.state.messages.map((message) => message.id),
+    ['m0', 'm1', 'm2']
+  )
+  assert.deepEqual(
+    future.state.checkpoints.checkpoints.map((checkpoint) => checkpoint.id),
+    ['c1', 'c2']
+  )
+  assert.equal(future.state.workspaceSnapshot.roots[0]?.commitId, 'commit-head')
 })
 
 test('removeBranch refuses the active branch and reports evicted multi-root snapshots', () => {

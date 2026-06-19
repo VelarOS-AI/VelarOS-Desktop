@@ -7,6 +7,8 @@ import type {
   SubAgentTaskMode,
   SubAgentTaskRequest,
   SubAgentTaskResult,
+  TeamModelRouteCategory,
+  ToolCategoryId,
 } from '@velaros/core/types'
 
 interface CreateSubAgentSessionInput {
@@ -15,9 +17,13 @@ interface CreateSubAgentSessionInput {
   parentSessionId: string
   subagentType: SubAgentTypeId
   prompt: string
-  description?: Nullable<string>
+  description?: LooseOptional<string>
   mode?: SubAgentTaskMode
   readonly?: boolean
+  toolScope?: SubAgentTaskRequest['tool_scope']
+  toolCategories?: readonly ToolCategoryId[]
+  model?: LooseOptional<string>
+  routeCategory?: LooseOptional<TeamModelRouteCategory>
   agentName?: string
   request?: Partial<Omit<SubAgentTaskRequest, 'subagent_type' | 'prompt'>>
 }
@@ -35,9 +41,13 @@ class SubAgentSessionStore {
     const request: SubAgentTaskRequest = {
       subagent_type: input.subagentType,
       prompt: input.prompt,
-      description: input.description ?? undefined,
+      description: input.description,
+      tool_scope: input.toolScope,
+      tool_categories: input.toolCategories ? [...input.toolCategories] : undefined,
       mode: input.mode ?? 'sync',
       readonly: input.readonly,
+      model: toOptional(input.model),
+      route_category: toOptional(input.routeCategory),
       agent_name: input.agentName,
       ...input.request,
     }
@@ -61,7 +71,7 @@ class SubAgentSessionStore {
   }
 
   public getSession(threadId: string): Nullable<SubAgentSessionRecord> {
-    return this.sessions.get(threadId) ?? null
+    return toNullable(this.sessions.get(threadId))
   }
 
   public updateSession(

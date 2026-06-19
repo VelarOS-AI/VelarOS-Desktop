@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-`@velaros/computer-runtime` owns the OS-level desktop-control sidecar for VelarOS Computer Use (Phase 1). It spawns a Python helper process, speaks a line-delimited JSON stdio protocol, correlates request/response pairs, manages the sidecar lifecycle (lazy start / dispose), selects the platform helper (macOS / Windows; Linux deferred), and reports graceful "unavailable" status when Python, dependencies, a display, or OS permissions are missing.
+`@velaros/computer-runtime` owns the OS-level desktop-control sidecar for VelarOS Computer Use (Phase 1). It spawns a Python helper process, speaks a line-delimited JSON stdio protocol, correlates request/response pairs, manages the sidecar lifecycle (lazy start / dispose), selects the platform helper (macOS / Windows / Linux), and reports graceful "unavailable" status when Python, dependencies, a display, or OS permissions are missing.
 
 The Python helpers and their `requirements*.txt` ship under `runtime/` and are bundled as app resources via the sidecar packaging pattern.
 

@@ -179,6 +179,14 @@ export class ProviderTurnEventReducer {
       .map((tool) => tool.toolCallId)
   }
 
+  public hasStarted(): boolean {
+    return this.started
+  }
+
+  public hasDiagnostics(): boolean {
+    return !this.diagnostics.isEmpty
+  }
+
   public completeWithInterruptedPendingTools(
     error: string = ProviderTurnInterruptedToolError
   ): ProviderTurnSnapshot {

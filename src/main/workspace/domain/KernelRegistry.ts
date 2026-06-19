@@ -48,7 +48,8 @@ class WorkspaceKernelRegistry {
     private readonly trackNewFiles: (rootPath: string, paths: readonly string[]) => Promise<void>,
     // 修订计算策略：由应用入口透传，缺省走轻量元数据模式。
     private readonly revisionStrategy: WorkspaceRevisionStrategy = 'metadata',
-    private readonly codeIntelligenceService?: CodeIntelligenceService
+    private readonly codeIntelligenceService?: CodeIntelligenceService,
+    private readonly resolveCurrentSessionId: () => Nullable<string> = () => null
   ) {}
 
   /**
@@ -154,7 +155,7 @@ class WorkspaceKernelRegistry {
 
     log.info('Workspace kernel ready', { rootPath })
     installApprovalProvider(bridge.workspace)
-    this.registerTransactionCacheHooks(bridge.workspace, rootPath)
+    this.registerTransactionCacheHooks(bridge.workspace, rootPath, log)
     return bridge
   }
 
@@ -162,14 +163,26 @@ class WorkspaceKernelRegistry {
    * 让内核每次准备、应用或回滚后都把事务快照写入预览缓存。
    * 这样工具直链也能让界面还原差异，不再依赖领域服务的写文件路径。
    */
-  private registerTransactionCacheHooks(kernel: WorkspaceKernel, rootPath: string): void {
+  private registerTransactionCacheHooks(
+    kernel: WorkspaceKernel,
+    rootPath: string,
+    log: Logger
+  ): void {
     kernel.registerHook({
       id: 'velaros.txPreviewCache.afterPrepareEdit',
       event: 'AfterPrepareEdit',
       run: (ctx) => {
         const tx = ctx.data as PreparedTransaction | undefined
         if (!tx?.transactionId) return
-        this.txPreviewCache.recordPrepared(rootPath, tx)
+        const sessionId = this.resolveCurrentSessionId()?.trim()
+        if (sessionId) {
+          this.txPreviewCache.recordPrepared(rootPath, tx, sessionId)
+        } else {
+          log.debug('transaction preview cache skipped without session context', {
+            rootPath,
+            transactionId: tx.transactionId,
+          })
+        }
         const newFiles = this.getNewFilePaths(tx)
         if (!newFiles.isEmpty) {
           this.newFilesByTransactionId.set(tx.transactionId, newFiles)
@@ -275,6 +288,7 @@ class WorkspaceKernelRegistry {
           stdout: result.stdout,
           stderr: result.stderr,
           durationMs: result.durationMs,
+          timedOut: result.timedOut,
           toolRequirements,
         }
       },

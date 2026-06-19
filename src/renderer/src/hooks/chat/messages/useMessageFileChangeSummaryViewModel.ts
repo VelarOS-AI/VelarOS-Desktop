@@ -67,7 +67,8 @@ export function useMessageFileChangeSummaryViewModel({
     let key = ''
 
     for (const descriptor of descriptors) {
-      key = key ? `${key}\n${descriptor.changeId}` : descriptor.changeId
+      const descriptorKeyPart = `${descriptor.changeId}\u0000${descriptor.path}`
+      key = key ? `${key}\n${descriptorKeyPart}` : descriptorKeyPart
     }
 
     return key
@@ -118,11 +119,14 @@ export function useMessageFileChangeSummaryViewModel({
         previewTasks.push(
           (async () => {
             try {
-              return Result.unwrap(await getFileChangePreview(sessionId, descriptor.changeId))
+              return Result.unwrap(
+                await getFileChangePreview(sessionId, descriptor.changeId, descriptor.path)
+              )
             } catch (error) {
               log.debug('加载消息文件变更预览失败，跳过该预览', {
                 sessionId,
                 changeId: descriptor.changeId,
+                path: descriptor.path,
                 error: String(error),
               })
               return null

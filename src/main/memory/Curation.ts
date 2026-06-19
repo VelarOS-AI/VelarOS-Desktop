@@ -92,6 +92,7 @@ class MemoryCurationService {
           })
           return this.modelRequestService.curateMemoryDrafts<MemoryCurationModelOutput>({
             model: runtime.provider(runtime.model, runtime.modelRequestOptions),
+            modelRequestOptions: runtime.modelRequestOptions,
             prompt,
             schema: CurationMemoryDraftOutputSchema,
             schemaName: 'memory_curation_drafts',

@@ -53,6 +53,11 @@ class SoloExecutionService {
       sourceSessionId: params.sourceSessionId,
       messages: params.messages,
       events: params.events,
+      collaborationActor: {
+        kind: 'main-agent',
+        operation: 'main agent run',
+        summary: 'running agent turn',
+      },
       run: async ({ execution, abortController, executionApi, events, consumeGuidance }) => {
         const soloWorkerConfig: AgentRunnerConfig = {
           ...params.config,

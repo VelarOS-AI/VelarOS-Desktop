@@ -10,6 +10,7 @@ import {
   assertCanBlockGoal,
   assertGoalStepVerificationAfterDiffEvidence,
   assertGoalStepHostEvidenceVerified,
+  assertNoUnsignedGoalStepCompletions,
   buildGoalStateUpsertInput,
   buildGoalTerminalUpsertInput,
   buildGoalUpsertInput,
@@ -26,13 +27,14 @@ import { planStatusSchema } from './Plans'
 const goalStatusSchema = z.enum(['complete', 'blocked'])
 const goalStepEvidenceSchema = z
   .object({
-    kind: z.enum(['verification', 'command', 'diff', 'manual']).describe(
+    kind: z.enum(['verification', 'command', 'diff', 'files', 'manual']).describe(
       parameterDescription({
         description: '证据类型。',
         values: [
           'verification：验证命令或验证计划结果。',
           'command：普通命令输出。',
           'diff：文件修改证据。',
+          'files：文件读取/检查证据。',
           'manual：人工/模型检查说明；host 不会把它计为 verified。',
         ],
       })
@@ -49,7 +51,7 @@ const goalStepEvidenceSchema = z
     ),
     paths: z.array(z.string().trim().min(1).max(500)).min(1).max(12).optional().describe(
       parameterDescription({
-        description: 'diff 证据对应的文件路径列表；host 会匹配本轮或会话账本中仍然 fresh 的 file-change 证据。',
+        description: 'diff/files 证据对应的文件路径列表；host 会匹配本轮或会话账本中仍然 fresh 的 file-change/file-read 证据。',
       })
     ),
   })
@@ -61,11 +63,11 @@ const goalStepEvidenceSchema = z
         message: 'verification/command evidence requires command.',
       })
     }
-    if (input.kind === 'diff' && (!input.paths || input.paths.isEmpty)) {
+    if ((input.kind === 'diff' || input.kind === 'files') && (!input.paths || input.paths.isEmpty)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['paths'],
-        message: 'diff evidence requires paths.',
+        message: 'diff/files evidence requires paths.',
       })
     }
   })
@@ -275,7 +277,7 @@ const updateGoal = defineVelaTool<{
   usage: [
     '不传 status 时只更新 objective/steps/constraints。',
     'complete_step 传步骤 id、标题或 1-based 序号；host 会把该步骤标为 completed，并在没有进行中步骤时推进下一个 pending。',
-    '完成验证、命令或文件修改步骤时，随 complete_step 传 evidence；声明的 command/diff evidence 必须能匹配本轮或会话账本中的 host-observed evidence。',
+    '完成验证、命令、文件检查或文件修改步骤时，随 complete_step 传 evidence；声明的 command/diff/files evidence 必须能匹配本轮或会话账本中的 host-observed evidence。',
     'status=complete 仅在目标真正完成时使用；status=blocked 需要满足连续阻塞审计阈值。',
   ],
   examples: [
@@ -332,7 +334,7 @@ const updateGoal = defineVelaTool<{
         .describe(
           parameterDescription({
             description:
-              '可选：完成步骤时声明的证据。verification/command 需要 command；diff 需要 paths；host 会用本轮 runtime evidence 和会话 evidence ledger 校验。',
+              '可选：完成步骤时声明的证据。verification/command 需要 command；diff/files 需要 paths；host 会用本轮 runtime evidence 和会话 evidence ledger 校验。',
           })
         ),
       constraints: z
@@ -380,6 +382,9 @@ const updateGoal = defineVelaTool<{
     let currentArtifact = artifact
     if (input.steps && isPresent(input.complete_step)) {
       throw new AppError('VALIDATION', 'complete_step cannot be combined with full steps.')
+    }
+    if (input.steps) {
+      assertNoUnsignedGoalStepCompletions(toGoalSnapshot(artifact).steps, input.steps)
     }
 
     let stepCompletion: Nullable<ReturnType<typeof completeGoalStep>> = null

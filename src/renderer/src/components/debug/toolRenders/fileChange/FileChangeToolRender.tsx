@@ -358,12 +358,13 @@ const SingleFileChangeToolRender = memo(
 
       try {
         setPreview(
-          Result.unwrap(await getFileChangePreview(sessionId, change.changeId))
+          Result.unwrap(await getFileChangePreview(sessionId, change.changeId, change.path))
         )
       } catch (error) {
         log.debug('加载文件变更预览失败，隐藏该预览', {
           sessionId,
           changeId: change.changeId,
+          path: change.path,
           error: String(error),
         })
         setPreview(null)

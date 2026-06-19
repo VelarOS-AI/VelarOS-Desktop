@@ -4,7 +4,7 @@ import type { AdapterSearchHit,FileAdapter, FileAdapterFactory } from "../types/
 import type { FileSnapshot } from "../types/snapshot.js";
 import type { ResolvedTarget,ResolveTargetInput, ResolveTargetResult } from "../types/target.js";
 import { id } from "../utils/id.js";
-import { lineToOffset, rangeFromOffsets, uniqueIndexOf } from "../utils/text.js";
+import { includesLineEndingAware, lineToOffset, rangeFromOffsets, resolveLineEndingAwareTextMatch } from "../utils/text.js";
 
 /** 用原始 offset 构造绑定 revision 的目标，同时保留文本锚点供后续复核。 */
 function makeTarget(snapshot: FileSnapshot, range: { startOffset: number; endOffset: number }, input: ResolveTargetInput, confidence: number, adapterId = "core.text"): ResolvedTarget {
@@ -92,17 +92,17 @@ export function createTextAdapter(): FileAdapter {
       if (input.baseRevision && input.baseRevision !== input.snapshot.revision) return { status: "not_found", reason: `baseRevision 不匹配：${input.baseRevision} != ${input.snapshot.revision}` };
       const exact = input.target?.exactSnippet;
       if (exact) {
-        const found = uniqueIndexOf(content, exact);
+        const found = resolveLineEndingAwareTextMatch(content, exact);
         const expected = input.expectedMatches ?? 1;
-        if (found.count === expected) return { status: "resolved", target: makeTarget(input.snapshot, { startOffset: found.index, endOffset: found.index + exact.length }, input, 0.99) };
+        if (found.count === expected) return { status: "resolved", target: makeTarget(input.snapshot, { startOffset: found.index, endOffset: found.index + found.matchedText.length }, input, 0.99) };
         if (found.count > expected) {
           const candidates: ResolvedTarget[] = [];
           let from = 0;
           while (true) {
-            const idx = content.indexOf(exact, from);
+            const idx = content.indexOf(found.matchedText, from);
             if (idx === -1) break;
-            candidates.push(makeTarget(input.snapshot, { startOffset: idx, endOffset: idx + exact.length }, input, 0.75));
-            from = idx + exact.length;
+            candidates.push(makeTarget(input.snapshot, { startOffset: idx, endOffset: idx + found.matchedText.length }, input, 0.75));
+            from = idx + found.matchedText.length;
           }
           return { status: "ambiguous", candidates, reason: `预期 ${expected} 个匹配，实际找到 ${found.count} 个` };
         }
@@ -114,18 +114,18 @@ export function createTextAdapter(): FileAdapter {
         let start = 0;
         let end = content.length;
         if (anchors.before) {
-          const idx = content.indexOf(anchors.before);
-          if (idx === -1) return { status: "not_found", reason: "未找到 before 锚点" };
-          start = idx + anchors.before.length;
+          const found = resolveLineEndingAwareTextMatch(content, anchors.before);
+          if (found.count === 0) return { status: "not_found", reason: "未找到 before 锚点" };
+          start = found.index + found.matchedText.length;
         }
         if (anchors.after) {
-          const idx = content.indexOf(anchors.after, start);
-          if (idx === -1) return { status: "not_found", reason: "未找到 after 锚点" };
-          end = idx;
+          const found = resolveLineEndingAwareTextMatch(content.slice(start), anchors.after);
+          if (found.count === 0) return { status: "not_found", reason: "未找到 after 锚点" };
+          end = start + found.index;
         }
         const slice = content.slice(start, end);
         for (const must of anchors.mustContain ?? []) {
-          if (!slice.includes(must)) return { status: "not_found", reason: `范围内未找到 mustContain 锚点：${must}` };
+          if (!includesLineEndingAware(slice, must)) return { status: "not_found", reason: `范围内未找到 mustContain 锚点：${must}` };
         }
         return { status: "resolved", target: makeTarget(input.snapshot, { startOffset: start, endOffset: end }, input, 0.85) };
       }

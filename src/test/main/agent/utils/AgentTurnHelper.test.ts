@@ -13,6 +13,11 @@ import { test } from 'bun:test'
 import {
   AgentConnectionRetryHelper,
   AgentTurnHistoryHelper,
+  buildKernelContextEpoch,
+  KernelContextEpochGuard,
+  KernelContextEpochStaleError,
+  type KernelContextEpoch,
+  type KernelContextEpochClaim,
   isContextOverflowReplayUnsafe,
   PromptCacheMinStableSystemChars,
   shouldRecoverEmptyStreamAsContextPressure,
@@ -206,6 +211,14 @@ async function* createRawDeepSeekReasoningStream(): AsyncIterable<unknown> {
   }
 }
 
+async function* createRawDeepSeekReasoningWithTextStream(): AsyncIterable<unknown> {
+  yield* createRawDeepSeekReasoningStream()
+  yield {
+    type: 'text-delta',
+    text: '最终回答。',
+  }
+}
+
 async function* createRawOpenAiRefusalStream(): AsyncIterable<unknown> {
   yield {
     type: 'raw',
@@ -241,6 +254,14 @@ async function* createRawResponsesReasoningStream(): AsyncIterable<unknown> {
   }
 }
 
+async function* createRawResponsesReasoningWithTextStream(): AsyncIterable<unknown> {
+  yield* createRawResponsesReasoningStream()
+  yield {
+    type: 'text-delta',
+    text: 'Final answer.',
+  }
+}
+
 async function* createRawAnthropicTextStream(): AsyncIterable<unknown> {
   yield {
     type: 'raw',
@@ -264,6 +285,14 @@ async function* createRawAnthropicThinkingStream(): AsyncIterable<unknown> {
         thinking: 'I am thinking.',
       },
     },
+  }
+}
+
+async function* createRawAnthropicThinkingWithTextStream(): AsyncIterable<unknown> {
+  yield* createRawAnthropicThinkingStream()
+  yield {
+    type: 'text-delta',
+    text: 'Final answer.',
   }
 }
 
@@ -312,6 +341,23 @@ async function* createMetadataOnlyStream(): AsyncIterable<unknown> {
     totalUsage: {
       outputTokens: 32,
       reasoningTokens: 32,
+    },
+  }
+}
+
+async function* createCacheUsageMetadataOnlyStream(): AsyncIterable<unknown> {
+  yield { type: 'start' }
+  yield {
+    type: 'finish-step',
+    finishReason: 'stop',
+    usage: {
+      inputTokens: 120,
+      outputTokens: 30,
+      totalTokens: 150,
+      inputTokenDetails: {
+        cacheReadTokens: 40,
+        cacheWriteTokens: 12,
+      },
     },
   }
 }
@@ -516,6 +562,48 @@ test('StreamTurn recovers an interrupted stream after partial text without repla
   ])
 })
 
+test('StreamTurn retries a reasoning-only final answer with a visible-answer follow-up', async () => {
+  const { requests, streamTurn } = createStreamTurnHarness([
+    createRawDeepSeekReasoningStream(),
+    createTextStream('visible reply'),
+  ])
+  const scenario = createStreamTurnScenario()
+
+  const result = await streamTurn.executeStreamTurn({
+    provider: () => ({}) as any,
+    model: 'test-model',
+    systemPrompt: 'You are concise.',
+    history: scenario.history,
+    toolContext: {
+      abortSignal: scenario.abortController.signal,
+      codingSession: {
+        getWorkspaceRevisionHints: () => ({}),
+        getWorkspaceExternallyTouchedPaths: () => [],
+      },
+      sessionId: 'reasoning-only-retry-test',
+    } as any,
+    executor: scenario.executor,
+    events: scenario.events,
+    abortSignal: scenario.abortController.signal,
+    turn: 1,
+  })
+
+  assert.equal(result.hasToolUse, false)
+  assert.deepEqual(scenario.textDeltas, ['visible reply'])
+  assert.equal(requests.length, 2)
+  assert.equal(scenario.history.length, 3)
+  assert.deepEqual(scenario.history[0], { role: 'user', content: 'continue' })
+  assert.equal(scenario.history[1]?.role, 'system')
+  assert.deepEqual(scenario.history[1]?.velarosInternal, { kind: 'follow-up' })
+  assert.match(String(scenario.history[1]?.content), /reasoning-only/i)
+  assert.match(String(scenario.history[1]?.content), /visible answer/i)
+  assert.deepEqual(scenario.history[2], {
+    role: 'assistant',
+    content: [{ type: 'text', text: 'visible reply' }],
+  })
+  assert.match(String(requests[1]?.messages.at(-1)?.content), /visible answer/i)
+})
+
 test('StreamTurn passes a session prompt cache key through provider options', async () => {
   const { requests, streamTurn } = createStreamTurnHarness([
     createTextStream('cached response'),
@@ -594,6 +682,171 @@ test('StreamTurn compares prefix shape from the full system prompt when cache sp
 
   assert.equal(prefixDiagnostic?.details?.prefixChanged, true)
   assert.deepEqual(prefixDiagnostic?.details?.prefixChangeReasons, ['system'])
+})
+
+test('StreamTurn snapshots context epoch when provider request fails before stream opens', async () => {
+  const snapshots: any[] = []
+  const toolRegistry = {
+    get: () => null,
+    getDescriptor: () => null,
+    listAvailable: () => [],
+    toAiTools: () => ({}),
+    estimateToolSerializedCharsByName: () => ({}),
+  } as any
+  const streamTurn = new StreamTurn(
+    toolRegistry,
+    new AgentConnectionRetryHelper(),
+    new AgentTurnHistoryHelper(),
+    {
+      openAgentStreamTurn: () => {
+        throw new Error('stream open failed')
+      },
+    } as any
+  )
+  const scenario = createStreamTurnScenario()
+
+  await assert.rejects(
+    streamTurn.executeStreamTurn({
+      provider: () => ({}) as any,
+      model: 'test-model',
+      systemPrompt: 'You are concise.',
+      history: scenario.history,
+      toolContext: {
+        abortSignal: scenario.abortController.signal,
+        codingSession: {
+          getWorkspaceRevisionHints: () => ({}),
+          getWorkspaceExternallyTouchedPaths: () => [],
+        },
+        sessionId: 'stream-open-failure-test',
+      } as any,
+      executor: scenario.executor,
+      events: scenario.events,
+      abortSignal: scenario.abortController.signal,
+      turn: 1,
+      onProviderTurnSnapshot: (snapshot: unknown) => snapshots.push(snapshot),
+    }),
+    /stream open failed/
+  )
+
+  const diagnostics = snapshots[0]?.diagnostics ?? []
+  const contextEpoch = diagnostics.find((diagnostic: { code: string }) =>
+    diagnostic.code === 'context-epoch'
+  )
+  const prefixShape = diagnostics.find((diagnostic: { code: string }) =>
+    diagnostic.code === 'cache-prefix-shape'
+  )
+
+  assert.equal(contextEpoch?.details?.sessionId, 'stream-open-failure-test')
+  assert.equal(contextEpoch?.details?.phase, 'stream')
+  assert.equal(contextEpoch?.details?.model, 'test-model')
+  assert.ok(prefixShape, 'expected prefix shape diagnostic to be retained')
+})
+
+test('StreamTurn rejects stale context epochs before opening the provider request', async () => {
+  let opened = false
+  const claims: KernelContextEpoch[] = []
+  const toolRegistry = {
+    get: () => null,
+    getDescriptor: () => null,
+    listAvailable: () => [],
+    toAiTools: () => ({}),
+    estimateToolSerializedCharsByName: () => ({}),
+  } as any
+  const streamTurn = new StreamTurn(
+    toolRegistry,
+    new AgentConnectionRetryHelper(),
+    new AgentTurnHistoryHelper(),
+    {
+      openAgentStreamTurn: () => {
+        opened = true
+        throw new Error('provider should not open')
+      },
+    } as any
+  )
+  const scenario = createStreamTurnScenario()
+  const contextEpochGuard = {
+    claim: (epoch: KernelContextEpoch): KernelContextEpochClaim => {
+      claims.push(epoch)
+      return { key: `${epoch.sessionId}:${epoch.phase}`, revision: 1, epoch }
+    },
+    assertCurrent: (claim: KernelContextEpochClaim): void => {
+      throw new KernelContextEpochStaleError(claim, 2)
+    },
+  }
+
+  await assert.rejects(
+    streamTurn.executeStreamTurn({
+      provider: () => ({}) as any,
+      model: 'test-model',
+      systemPrompt: 'You are concise.',
+      history: scenario.history,
+      toolContext: {
+        abortSignal: scenario.abortController.signal,
+        codingSession: {
+          getWorkspaceRevisionHints: () => ({}),
+          getWorkspaceExternallyTouchedPaths: () => [],
+        },
+        sessionId: 'stream-stale-epoch-test',
+      } as any,
+      executor: scenario.executor,
+      events: scenario.events,
+      abortSignal: scenario.abortController.signal,
+      turn: 1,
+      contextEpochGuard: contextEpochGuard as any,
+    }),
+    KernelContextEpochStaleError
+  )
+
+  assert.equal(opened, false)
+  assert.equal(claims[0]?.sessionId, 'stream-stale-epoch-test')
+})
+
+test('StreamTurn rejects active provider chunks after a newer context epoch claim', async () => {
+  const guard = new KernelContextEpochGuard()
+  async function* fullStream() {
+    yield { type: 'text-delta', text: 'first' } as any
+    guard.claim(buildKernelContextEpoch({
+      sessionId: 'stream-active-stale-epoch-test',
+      phase: 'stream',
+      turn: 1,
+      model: 'test-model',
+      messageCount: 2,
+      availableToolNames: [],
+      contextUsage: {
+        estimatedTokens: 20,
+        tokenPercent: 2,
+        usableContextWindow: 1000,
+      },
+    }))
+    yield { type: 'text-delta', text: 'stale second' } as any
+  }
+  const { streamTurn } = createStreamTurnHarness([fullStream()])
+  const scenario = createStreamTurnScenario()
+
+  await assert.rejects(
+    streamTurn.executeStreamTurn({
+      provider: () => ({}) as any,
+      model: 'test-model',
+      systemPrompt: 'You are concise.',
+      history: scenario.history,
+      toolContext: {
+        abortSignal: scenario.abortController.signal,
+        codingSession: {
+          getWorkspaceRevisionHints: () => ({}),
+          getWorkspaceExternallyTouchedPaths: () => [],
+        },
+        sessionId: 'stream-active-stale-epoch-test',
+      } as any,
+      executor: scenario.executor,
+      events: scenario.events,
+      abortSignal: scenario.abortController.signal,
+      turn: 1,
+      contextEpochGuard: guard,
+    }),
+    KernelContextEpochStaleError
+  )
+
+  assert.deepEqual(scenario.textDeltas, ['first'])
 })
 
 test('StreamTurn marks context overflow after visible output as replay-unsafe', async () => {
@@ -786,7 +1039,7 @@ test('TurnRunner maps DeepSeek raw reasoning_content into reasoning deltas', asy
   const reasoningDeltas: string[] = []
 
   const content = await inspector.consumeAssistantStream(
-    createRawDeepSeekReasoningStream(),
+    createRawDeepSeekReasoningWithTextStream(),
     {
       turn: 1,
       hasToolUse: false,
@@ -801,11 +1054,15 @@ test('TurnRunner maps DeepSeek raw reasoning_content into reasoning deltas', asy
         emitReasoningDelta: ({ text }: { text: string }) => {
           reasoningDeltas.push(text)
         },
+        emitTextDelta: () => undefined,
       },
     }
   )
 
-  assert.deepEqual(content, [{ type: 'reasoning', text: '先分析问题。' }])
+  assert.deepEqual(content, [
+    { type: 'reasoning', text: '先分析问题。' },
+    { type: 'text', text: '最终回答。' },
+  ])
   assert.deepEqual(reasoningDeltas, ['先分析问题。'])
 })
 
@@ -814,7 +1071,7 @@ test('TurnRunner maps OpenAI responses reasoning summary raw chunks', async () =
   const reasoningDeltas: string[] = []
 
   const content = await inspector.consumeAssistantStream(
-    createRawResponsesReasoningStream(),
+    createRawResponsesReasoningWithTextStream(),
     {
       turn: 1,
       hasToolUse: false,
@@ -829,11 +1086,15 @@ test('TurnRunner maps OpenAI responses reasoning summary raw chunks', async () =
         emitReasoningDelta: ({ text }: { text: string }) => {
           reasoningDeltas.push(text)
         },
+        emitTextDelta: () => undefined,
       },
     }
   )
 
-  assert.deepEqual(content, [{ type: 'reasoning', text: 'I am thinking.' }])
+  assert.deepEqual(content, [
+    { type: 'reasoning', text: 'I am thinking.' },
+    { type: 'text', text: 'Final answer.' },
+  ])
   assert.deepEqual(reasoningDeltas, ['I am thinking.'])
 })
 
@@ -842,7 +1103,7 @@ test('TurnRunner maps Anthropic raw thinking deltas', async () => {
   const reasoningDeltas: string[] = []
 
   const content = await inspector.consumeAssistantStream(
-    createRawAnthropicThinkingStream(),
+    createRawAnthropicThinkingWithTextStream(),
     {
       turn: 1,
       hasToolUse: false,
@@ -857,12 +1118,50 @@ test('TurnRunner maps Anthropic raw thinking deltas', async () => {
         emitReasoningDelta: ({ text }: { text: string }) => {
           reasoningDeltas.push(text)
         },
+        emitTextDelta: () => undefined,
       },
     }
   )
 
-  assert.deepEqual(content, [{ type: 'reasoning', text: 'I am thinking.' }])
+  assert.deepEqual(content, [
+    { type: 'reasoning', text: 'I am thinking.' },
+    { type: 'text', text: 'Final answer.' },
+  ])
   assert.deepEqual(reasoningDeltas, ['I am thinking.'])
+})
+
+test('TurnRunner rejects reasoning-only streams as empty visible answers', async () => {
+  const inspector = createInspector()
+  const reasoningDeltas: string[] = []
+
+  await assert.rejects(
+    () =>
+      inspector.consumeAssistantStream(
+        createRawDeepSeekReasoningStream(),
+        {
+          turn: 1,
+          hasToolUse: false,
+          accumulatedText: '',
+          hasVisibleOutput: false,
+        },
+        {
+          abortSignal: new AbortController().signal,
+          model: 'test-model',
+          executor: {},
+          events: {
+            emitReasoningDelta: ({ text }: { text: string }) => {
+              reasoningDeltas.push(text)
+            },
+          },
+        }
+      ),
+    (error) =>
+      error instanceof AppError &&
+      error.code === 'MODEL_EMPTY_RESPONSE' &&
+      error.context?.source === 'stream-empty-response'
+  )
+
+  assert.deepEqual(reasoningDeltas, ['先分析问题。'])
 })
 
 test('TurnRunner uses Anthropic raw text deltas as visible fallback text', async () => {
@@ -1181,6 +1480,51 @@ test('TurnRunner emits provider usage telemetry even for metadata-only streams',
   assert.equal(runtimeEvents.length, 1)
   assert.equal(runtimeEvents[0]?.kind, 'usage-telemetry')
   assert.equal(runtimeEvents[0]?.outputTokens, 32)
+})
+
+test('TurnRunner splits cache read and write usage telemetry', async () => {
+  const inspector = createInspector()
+  const runtimeEvents: Array<{
+    kind?: string
+    cachedInputTokens?: LooseOptional<number>
+    cacheReadInputTokens?: LooseOptional<number>
+    cacheWriteInputTokens?: LooseOptional<number>
+  }> = []
+
+  await assert.rejects(
+    () =>
+      inspector.consumeAssistantStream(
+        createCacheUsageMetadataOnlyStream(),
+        {
+          turn: 1,
+          hasToolUse: false,
+          accumulatedText: '',
+          hasVisibleOutput: false,
+        },
+        {
+          abortSignal: new AbortController().signal,
+          model: 'test-model',
+          executor: {},
+          events: {
+            emitTextDelta: () => undefined,
+            emitRuntime: (event: {
+              kind?: string
+              cachedInputTokens?: LooseOptional<number>
+              cacheReadInputTokens?: LooseOptional<number>
+              cacheWriteInputTokens?: LooseOptional<number>
+            }) => {
+              runtimeEvents.push(event)
+            },
+          },
+        }
+      ),
+    (error) => error instanceof AppError && error.code === 'MODEL_EMPTY_RESPONSE'
+  )
+
+  assert.equal(runtimeEvents[0]?.kind, 'usage-telemetry')
+  assert.equal(runtimeEvents[0]?.cachedInputTokens, 40)
+  assert.equal(runtimeEvents[0]?.cacheReadInputTokens, 40)
+  assert.equal(runtimeEvents[0]?.cacheWriteInputTokens, 12)
 })
 
 test('TurnRunner treats high-pressure empty streams as recoverable context overflow', async () => {
@@ -1578,19 +1922,34 @@ test('TurnRunner fingerprints RetryError lastError and errors details', () => {
   assert.match(fingerprint, /connect timeout error/)
 })
 
-test('TurnRunner does not retry non-network API errors', () => {
+test('TurnRunner retries provider rate-limit statuses without retrying quota errors', () => {
   const inspector = createInspector()
-  const retryableApiError = Object.assign(new Error('Too many requests'), {
+  const retryableRateLimitStatus = Object.assign(new Error('Too many requests'), {
     name: 'AI_APICallError',
     isRetryable: true,
     statusCode: 429,
+    responseHeaders: {
+      'retry-after': '2',
+    },
+  })
+  const retryableRateLimitCode = Object.assign(new Error('Rate limit exceeded'), {
+    name: 'AI_APICallError',
+    code: 'rate_limit_error',
   })
   const quotaError = Object.assign(new Error('You exceeded your current quota.'), {
     name: 'AI_APICallError',
     code: 'insufficient_quota',
   })
 
-  assert.equal(inspector.isTransientConnectionError(AppError.from(retryableApiError)), false)
+  assert.equal(
+    inspector.shouldRetryConnectionError(retryableRateLimitStatus, 1, {
+      abortSignal: new AbortController().signal,
+    }),
+    true
+  )
+  assert.equal(inspector.isTransientConnectionError(AppError.from(retryableRateLimitStatus)), true)
+  assert.equal(inspector.isTransientConnectionError(AppError.from(retryableRateLimitCode)), true)
+  assert.equal(inspector.getRetryDelayMs(1, retryableRateLimitStatus), 2_000)
   assert.equal(inspector.isTransientConnectionError(AppError.from(quotaError)), false)
 })
 
@@ -1714,6 +2073,12 @@ test('TurnRunner honors provider retry-after headers for retry delay', () => {
 
   assert.equal(inspector.getRetryDelayMs(1, retryAfterMsError), 1_250)
   assert.equal(inspector.getRetryDelayMs(1, retryAfterSecondsError), 2_000)
+  assert.equal(
+    inspector.shouldRetryConnectionError(retryAfterMsError, 1, {
+      abortSignal: new AbortController().signal,
+    }),
+    true
+  )
 })
 
 test('TurnRunner retries pure connection failures without API status', () => {

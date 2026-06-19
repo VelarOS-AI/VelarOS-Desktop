@@ -21,7 +21,8 @@ export interface ChatToolRenderCapabilities {
   ) => Promise<Result<LocalAttachmentReadResult>>
   getFileChangePreview?: (
     sessionId: string,
-    changeId: string
+    changeId: string,
+    path?: string
   ) => Promise<Result<SystemFileChangePreviewResult>>
   openWorkspacePath?: (sessionId: string, path: string) => Promise<Result<unknown>>
   revealWorkspacePath?: (sessionId: string, path: string) => Promise<Result<unknown>>

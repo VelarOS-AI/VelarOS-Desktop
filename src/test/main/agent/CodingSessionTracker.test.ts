@@ -383,6 +383,47 @@ test('CodingSessionTracker suppresses repeated passed verification commands for 
   )
 })
 
+test('CodingSessionTracker suppresses repeated verification commands covered by prior shell segments', () => {
+  const tracker = new CodingSessionTracker(['workspace-edit', 'workspace-execute'])
+  tracker.recordToolResult('ws_apply_edit', {
+    status: 'applied',
+    transactionId: 'tx-test',
+    changedFiles: ['src/foo.ts'],
+    oldRevisions: {},
+    newRevisions: {},
+  })
+  tracker.recordToolCallResult?.(
+    'ws_run_command',
+    { command: 'cd /repo && bun test src/foo.test.ts 2>&1 | head -80' },
+    createCommandResult('cd /repo && bun test src/foo.test.ts 2>&1 | head -80')
+  )
+
+  assert.match(
+    tracker.getRedundantToolCallMessage?.('ws_run_command', {
+      command: 'bun test src/foo.test.ts',
+    }) ?? '',
+    /已经成功运行过相同的验证步骤/
+  )
+  assert.equal(
+    tracker.getRedundantToolCallMessage?.('ws_run_command', {
+      command: 'bun test src/bar.test.ts',
+    }),
+    null
+  )
+  assert.equal(
+    tracker.getRedundantToolCallMessage?.('ws_run_command', {
+      command: 'bun',
+    }),
+    null
+  )
+  assert.equal(
+    tracker.getRedundantToolCallMessage?.('ws_run_command', {
+      command: 'bun test',
+    }),
+    null
+  )
+})
+
 test('CodingSessionTracker allows the same verification command after new edits', () => {
   const tracker = new CodingSessionTracker(['workspace-edit', 'workspace-execute'])
   tracker.recordToolResult('ws_apply_edit', {

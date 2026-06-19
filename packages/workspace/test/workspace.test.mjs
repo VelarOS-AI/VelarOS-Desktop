@@ -555,6 +555,273 @@ test('workspace read and stat honor bounds for files above the full-read limit',
   assert.equal(result.hasMore, true)
 })
 
+test('workspace read decodes BOM-less UTF-16LE source files as text', async () => {
+  const root = await tmp()
+  const source = '// Created by 69431 on 2024/12/31\n#include "CameraManagerLogLoader.h"\n'
+  await fs.writeFile(path.join(root, 'CameraManagerLogLoader.cpp'), Buffer.from(source, 'utf16le'))
+  const workspace = await createWorkspace({ root })
+
+  const stat = await workspace.stat({ path: 'CameraManagerLogLoader.cpp' })
+  const result = await workspace.read({ path: 'CameraManagerLogLoader.cpp' })
+
+  assert.equal(stat.isBinary, false)
+  assert.equal(stat.readableText, true)
+  assert.match(result.content, /Created by 69431/)
+  assert.match(result.content, /#include/)
+  assert.doesNotMatch(result.content, /\x00/)
+})
+
+test('workspace applyEdit preserves BOM-less UTF-16LE encoding on overwrite', async () => {
+  const root = await tmp()
+  const source = 'first line\nsecond line\nthird line\n'
+  await fs.writeFile(path.join(root, 'notes.txt'), Buffer.from(source, 'utf16le'))
+  const workspace = await createWorkspace({ root })
+
+  const tx = await workspace.prepareEdit({
+    operations: [
+      {
+        operation: {
+          type: 'replace_text',
+          path: 'notes.txt',
+          oldText: 'second line',
+          newText: 'updated second line',
+        },
+      },
+    ],
+  })
+  await workspace.applyEdit({ transactionId: tx.transactionId })
+
+  const raw = await fs.readFile(path.join(root, 'notes.txt'))
+  assert.equal(raw.includes(Buffer.from('updated second line', 'utf8')), false)
+  assert.match(raw.toString('utf16le'), /updated second line/)
+  assert.doesNotMatch(raw.toString('utf16le'), /^second line$/m)
+})
+
+test('workspace read decodes GB18030 source files as text', async () => {
+  const root = await tmp()
+  const gb18030 = Buffer.from('c4e3bac3cac0bde70ab5dab6fed0d00a', 'hex')
+  await fs.writeFile(path.join(root, 'gbk.txt'), gb18030)
+  const workspace = await createWorkspace({ root })
+
+  const stat = await workspace.stat({ path: 'gbk.txt' })
+  const result = await workspace.read({ path: 'gbk.txt' })
+
+  assert.equal(stat.isBinary, false)
+  assert.equal(stat.readableText, true)
+  assert.equal(result.content, '你好世界\n第二行\n')
+})
+
+test('workspace applyEdit preserves GB18030 encoding on overwrite', async () => {
+  const root = await tmp()
+  const source = Buffer.from('c4e3bac3cac0bde70ab5dab6fed0d00a', 'hex')
+  await fs.writeFile(path.join(root, 'gbk.txt'), source)
+  const workspace = await createWorkspace({ root })
+
+  const tx = await workspace.prepareEdit({
+    operations: [
+      {
+        operation: {
+          type: 'replace_text',
+          path: 'gbk.txt',
+          oldText: '第二行',
+          newText: '新的行',
+        },
+      },
+    ],
+  })
+  await workspace.applyEdit({ transactionId: tx.transactionId })
+
+  const raw = await fs.readFile(path.join(root, 'gbk.txt'))
+  assert.equal(raw.toString('hex'), 'c4e3bac3cac0bde70ad0c2b5c4d0d00a')
+})
+
+test('workspace replace_text adapts LF-only oldText to CRLF files without changing line endings', async () => {
+  const root = await tmp()
+  await fs.writeFile(path.join(root, 'crlf.txt'), 'one\r\ntwo\r\nthree\r\n')
+  const workspace = await createWorkspace({ root })
+
+  const tx = await workspace.prepareEdit({
+    operations: [
+      {
+        operation: {
+          type: 'replace_text',
+          path: 'crlf.txt',
+          oldText: 'one\ntwo',
+          newText: 'ONE\nTWO',
+        },
+      },
+    ],
+  })
+  await workspace.applyEdit({ transactionId: tx.transactionId })
+
+  const raw = await fs.readFile(path.join(root, 'crlf.txt'), 'utf8')
+  assert.equal(raw, 'ONE\r\nTWO\r\nthree\r\n')
+  assert.equal(raw.includes('ONE\nTWO'), false)
+})
+
+test('workspace delete_text adapts LF-only oldText to CRLF files', async () => {
+  const root = await tmp()
+  await fs.writeFile(path.join(root, 'crlf-delete.txt'), 'one\r\ntwo\r\nthree\r\n')
+  const workspace = await createWorkspace({ root })
+
+  const tx = await workspace.prepareEdit({
+    operations: [
+      {
+        operation: {
+          type: 'delete_text',
+          path: 'crlf-delete.txt',
+          oldText: 'one\ntwo',
+        },
+      },
+    ],
+  })
+  await workspace.applyEdit({ transactionId: tx.transactionId })
+
+  const raw = await fs.readFile(path.join(root, 'crlf-delete.txt'), 'utf8')
+  assert.equal(raw, '\r\nthree\r\n')
+})
+
+test('workspace insert_text_at_anchor adapts LF-only anchors and inserted text to CRLF files', async () => {
+  const root = await tmp()
+  await fs.writeFile(path.join(root, 'crlf-anchor.txt'), 'one\r\ntwo\r\nthree\r\n')
+  const workspace = await createWorkspace({ root })
+
+  const tx = await workspace.prepareEdit({
+    operations: [
+      {
+        operation: {
+          type: 'insert_text_at_anchor',
+          path: 'crlf-anchor.txt',
+          anchorText: 'one\ntwo',
+          position: 'after',
+          text: '\ninserted',
+        },
+      },
+    ],
+  })
+  await workspace.applyEdit({ transactionId: tx.transactionId })
+
+  const raw = await fs.readFile(path.join(root, 'crlf-anchor.txt'), 'utf8')
+  assert.equal(raw, 'one\r\ntwo\r\ninserted\r\nthree\r\n')
+})
+
+test('workspace resolveTarget adapts LF-only exact snippets and range replacements to CRLF files', async () => {
+  const root = await tmp()
+  await fs.writeFile(path.join(root, 'crlf-resolve.txt'), 'one\r\ntwo\r\nthree\r\n')
+  const workspace = await createWorkspace({ root })
+
+  const resolved = await workspace.resolveTarget({
+    path: 'crlf-resolve.txt',
+    target: { exactSnippet: 'one\ntwo' },
+  })
+
+  assert.equal(resolved.status, 'resolved')
+  if (resolved.status !== 'resolved') return
+
+  const tx = await workspace.prepareEdit({
+    operations: [
+      {
+        targetId: resolved.target.targetId,
+        operation: {
+          type: 'replace_text',
+          newText: 'ONE\nTWO',
+        },
+      },
+    ],
+  })
+  await workspace.applyEdit({ transactionId: tx.transactionId })
+
+  const raw = await fs.readFile(path.join(root, 'crlf-resolve.txt'), 'utf8')
+  assert.equal(raw, 'ONE\r\nTWO\r\nthree\r\n')
+})
+
+test('workspace range replacement uses CRLF file style even when the selected text is single-line', async () => {
+  const root = await tmp()
+  await fs.writeFile(path.join(root, 'crlf-single-line-target.txt'), 'one\r\ntwo\r\n')
+  const workspace = await createWorkspace({ root })
+
+  const resolved = await workspace.resolveTarget({
+    path: 'crlf-single-line-target.txt',
+    target: { exactSnippet: 'one' },
+  })
+
+  assert.equal(resolved.status, 'resolved')
+  if (resolved.status !== 'resolved') return
+
+  const tx = await workspace.prepareEdit({
+    operations: [
+      {
+        targetId: resolved.target.targetId,
+        operation: {
+          type: 'replace_text',
+          newText: 'ONE\nONE',
+        },
+      },
+    ],
+  })
+  await workspace.applyEdit({ transactionId: tx.transactionId })
+
+  const raw = await fs.readFile(path.join(root, 'crlf-single-line-target.txt'), 'utf8')
+  assert.equal(raw, 'ONE\r\nONE\r\ntwo\r\n')
+})
+
+test('workspace resolveTarget adapts LF-only before after and mustContain anchors to CRLF files', async () => {
+  const root = await tmp()
+  await fs.writeFile(path.join(root, 'crlf-target-anchors.txt'), 'begin\r\none\r\ntwo\r\nend\r\n')
+  const workspace = await createWorkspace({ root })
+
+  const resolved = await workspace.resolveTarget({
+    path: 'crlf-target-anchors.txt',
+    target: {
+      anchors: {
+        before: 'begin\n',
+        after: '\nend',
+        mustContain: ['one\ntwo'],
+      },
+    },
+  })
+
+  assert.equal(resolved.status, 'resolved')
+  if (resolved.status !== 'resolved') return
+  assert.equal(resolved.target.anchors.exactSnippet, 'one\r\ntwo')
+})
+
+test('workspace append_text adapts LF-only text and skip checks to CRLF files', async () => {
+  const root = await tmp()
+  await fs.writeFile(path.join(root, 'crlf-append.txt'), 'one\r\n')
+  const workspace = await createWorkspace({ root })
+
+  const tx = await workspace.prepareEdit({
+    operations: [
+      {
+        operation: {
+          type: 'append_text',
+          path: 'crlf-append.txt',
+          text: 'two\n',
+        },
+      },
+    ],
+  })
+  await workspace.applyEdit({ transactionId: tx.transactionId })
+
+  const skipped = await workspace.prepareEdit({
+    operations: [
+      {
+        operation: {
+          type: 'append_text',
+          path: 'crlf-append.txt',
+          text: 'two\n',
+          skipIfAlreadyPresent: true,
+        },
+      },
+    ],
+  })
+  await workspace.applyEdit({ transactionId: skipped.transactionId })
+
+  const raw = await fs.readFile(path.join(root, 'crlf-append.txt'), 'utf8')
+  assert.equal(raw, 'one\r\ntwo\r\n')
+})
+
 test('workspace range read on oversized files does not compute full-file line counts', async () => {
   const root = await tmp()
   const content = Array.from({ length: 5000 }, (_, index) => `line ${index + 1}`).join('\n')
@@ -1655,6 +1922,38 @@ test('workspace kernel rejects symlink-resolved escapes before reading, searchin
   assert.equal(await fs.readFile(path.join(outside, 'secret.txt'), 'utf8'), 'outside-secret\n')
 })
 
+test('workspace search skips nested vendor directories unless explicitly targeted', async () => {
+  const root = await tmp()
+  await fs.mkdir(path.join(root, 'src'), { recursive: true })
+  await fs.mkdir(path.join(root, 'node_modules/dep'), { recursive: true })
+  await fs.writeFile(path.join(root, 'src/app.ts'), 'const value = "needle"\n')
+  await fs.writeFile(path.join(root, 'node_modules/dep/lib.ts'), 'const value = "needle"\n')
+
+  const workspace = await createWorkspace({
+    root,
+    corePolicy: { enableRipgrepSearch: false },
+  })
+
+  const implicitSearch = await workspace.search({
+    query: 'needle',
+    regex: false,
+    maxResults: 20,
+  })
+  assert.ok(implicitSearch.hits.some((hit) => hit.path === 'src/app.ts'))
+  assert.equal(
+    implicitSearch.hits.some((hit) => hit.path.startsWith('node_modules/')),
+    false
+  )
+
+  const explicitSearch = await workspace.search({
+    root: 'node_modules',
+    query: 'needle',
+    regex: false,
+    maxResults: 20,
+  })
+  assert.ok(explicitSearch.hits.some((hit) => hit.path === 'node_modules/dep/lib.ts'))
+})
+
 test('workspace providers enforce visibility, approval, redaction, and context sanitization', async () => {
   const root = await tmp()
   await fs.mkdir(path.join(root, 'hidden'), { recursive: true })
@@ -2117,6 +2416,45 @@ test('search falls back when ripgrep command is missing and reports requirement'
   assert.equal(search.hits[0].path, 'src/a.ts')
   assert.equal(search.toolRequirements?.[0]?.kind, 'missing-command')
   assert.equal(search.toolRequirements?.[0]?.command, 'rg')
+})
+
+test('search keeps partial ripgrep timeout results instead of falling back', async () => {
+  const root = await tmp()
+  await fs.mkdir(path.join(root, 'src'), { recursive: true })
+  await fs.writeFile(path.join(root, 'src/a.ts'), 'export const needle = "partial"\n')
+  await fs.writeFile(path.join(root, 'src/b.ts'), 'export const needle = "adapter-only"\n')
+  const line = JSON.stringify({
+    type: 'match',
+    data: {
+      path: { text: 'src/a.ts' },
+      lines: { text: 'export const needle = "partial"\n' },
+      line_number: 1,
+      submatches: [{ start: 13, end: 19 }],
+    },
+  })
+  const workspace = await createWorkspace({
+    root,
+    providers: {
+      command: {
+        async run() {
+          return {
+            exitCode: 124,
+            stdout: `${line}\n`,
+            stderr: 'ripgrep timed out',
+            timedOut: true,
+          }
+        },
+      },
+    },
+  })
+
+  const search = await workspace.search({ query: 'needle', maxResults: 10 })
+
+  assert.equal(search.backend, 'ripgrep')
+  assert.equal(search.truncated, true)
+  assert.equal(search.hits.length, 1)
+  assert.equal(search.hits[0].path, 'src/a.ts')
+  assert.match(search.diagnostics?.join('\n') ?? '', /timed out/i)
 })
 
 test('json patch strategy updates structured data', async () => {
@@ -2808,4 +3146,33 @@ test('rollback restores every changed file (atomic capture path)', async () => {
   // 两个文件都必须还原为旧正文，且不会被 oldContent ?? "" 截断为空。
   assert.equal(await fs.readFile(path.join(root, 'src/a.ts'), 'utf8'), 'const a = 1\n')
   assert.equal(await fs.readFile(path.join(root, 'src/b.ts'), 'utf8'), 'const b = 1\n')
+})
+
+test('applyEdit can restore a rolled-back transaction', async () => {
+  const root = await tmp()
+  await fs.writeFile(path.join(root, 'note.txt'), 'before\n')
+  const workspace = await createWorkspace({ root })
+
+  const tx = await workspace.prepareEdit({
+    operations: [
+      {
+        operation: {
+          type: 'replace_text',
+          path: 'note.txt',
+          oldText: 'before',
+          newText: 'after',
+        },
+      },
+    ],
+  })
+
+  await workspace.applyEdit({ transactionId: tx.transactionId })
+  assert.equal(await fs.readFile(path.join(root, 'note.txt'), 'utf8'), 'after\n')
+
+  await workspace.rollback({ transactionId: tx.transactionId })
+  assert.equal(await fs.readFile(path.join(root, 'note.txt'), 'utf8'), 'before\n')
+
+  await workspace.applyEdit({ transactionId: tx.transactionId })
+
+  assert.equal(await fs.readFile(path.join(root, 'note.txt'), 'utf8'), 'after\n')
 })

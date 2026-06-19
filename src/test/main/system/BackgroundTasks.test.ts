@@ -320,3 +320,23 @@ test('ProcessIdentityStore terminates background process groups before falling b
     process.kill = originalKill
   }
 })
+
+test('ProcessIdentityStore terminates Windows process trees with taskkill', () => {
+  const calls: Array<{ file: string; args: string[] }> = []
+  const store = new ProcessIdentityStore({
+    platform: 'win32',
+    execFileSync: ((file: string, args: string[]) => {
+      calls.push({ file, args })
+      return ''
+    }) as any,
+  })
+
+  store.terminate(5151, 'SIGKILL')
+
+  assert.deepEqual(calls, [
+    {
+      file: 'taskkill',
+      args: ['/PID', '5151', '/T', '/F'],
+    },
+  ])
+})

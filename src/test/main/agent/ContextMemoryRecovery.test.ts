@@ -25,6 +25,10 @@ function createLargeUserTurn(turnId: string, size: number): ModelMessage[] {
   return [{ role: 'user', content: `${turnId} ${'x'.repeat(size)}` }]
 }
 
+function extractText(message: ModelMessage): string {
+  return typeof message.content === 'string' ? message.content : ''
+}
+
 test('isContextOverflowError recognizes context-length failures and ignores transient errors', () => {
   assert.equal(
     isContextOverflowError(new Error('This model maximum context length is 128000 tokens')),
@@ -240,6 +244,196 @@ test('semanticCompact replaces older history with the injected semantic summary'
   const head = history[0]?.content
   assert.ok(typeof head === 'string' && head.startsWith('[自动压缩的早期上下文]'))
   assert.equal(compactionEvents, 1)
+})
+
+test('semanticCompact keeps existing compaction summaries as verbatim carryover', async () => {
+  const helper = new AgentHistoryHelper()
+  const manager = new AgentLoopHistoryManager(
+    helper,
+    { emitContextCompaction: () => {} },
+    { listAvailable: () => [] },
+    { info: () => {}, warn: () => {} }
+  )
+
+  const previousSummary = helper.wrapSemanticSummary(
+    '目标：Keep the provider args boundary documented in packages/agent-runtime/src/tools/Executor.ts.\n' +
+      '验证：Ran `bun run scripts:run typecheck:node` and it passed.'
+  )
+  const history: ModelMessage[] = [
+    { role: 'assistant', content: previousSummary },
+    ...createLargeUserTurn('older-1', 80_000),
+    { role: 'assistant', content: 'older implementation notes '.repeat(3_000) },
+    { role: 'user', content: 'recent request one' },
+    { role: 'assistant', content: 'recent answer one' },
+    { role: 'user', content: 'latest request should remain original' },
+  ]
+
+  const result = await manager.semanticCompact({
+    mode: 'solo',
+    model: 'unknown-model',
+    systemPrompt: 'system',
+    history,
+    turn: 1,
+    events: {},
+    contextUsageOptions: {},
+    summarize: async () => '目标：Fold only the newly older history.',
+  })
+
+  assert.equal(result.compacted, true)
+  assert.equal(history[0]?.content, previousSummary)
+  assert.match(
+    history.slice(1).map((message) => extractText(message)).join('\n'),
+    /Fold only the newly older history/
+  )
+})
+
+test('semanticCompact preserves early user constraints outside the model summary body', async () => {
+  const helper = new AgentHistoryHelper()
+  const manager = new AgentLoopHistoryManager(
+    helper,
+    { emitContextCompaction: () => {} },
+    { listAvailable: () => [] },
+    { info: () => {}, warn: () => {} }
+  )
+
+  const durableConstraint = '不要删除未来接入功能，只删除历史包袱。'
+  const history: ModelMessage[] = [
+    { role: 'user', content: `长期约束：${durableConstraint}` },
+    { role: 'assistant', content: 'older implementation notes '.repeat(5_000) },
+    ...createLargeUserTurn('older-2', 40_000),
+    { role: 'assistant', content: 'more older work '.repeat(3_000) },
+    { role: 'user', content: 'recent request one' },
+    { role: 'assistant', content: 'recent answer one' },
+    { role: 'user', content: 'latest request should remain original' },
+  ]
+
+  const result = await manager.semanticCompact({
+    mode: 'solo',
+    model: 'unknown-model',
+    systemPrompt: 'system',
+    history,
+    turn: 1,
+    events: {},
+    contextUsageOptions: {},
+    summarize: async () => '目标：Fold old implementation details.',
+  })
+
+  const compactedText = history.map((message) => extractText(message)).join('\n')
+  assert.equal(result.compacted, true)
+  assert.match(compactedText, /用户约束：/)
+  assert.match(compactedText, new RegExp(durableConstraint))
+})
+
+test('semanticCompact preserves short durable user constraints as verbatim user messages', async () => {
+  const helper = new AgentHistoryHelper()
+  const manager = new AgentLoopHistoryManager(
+    helper,
+    { emitContextCompaction: () => {} },
+    { listAvailable: () => [] },
+    { info: () => {}, warn: () => {} }
+  )
+
+  const durableConstraint = '长期约束：不要删除未来接入功能，只删除历史包袱。'
+  const history: ModelMessage[] = [
+    { role: 'user', content: durableConstraint },
+    { role: 'assistant', content: 'older implementation notes '.repeat(5_000) },
+    ...createLargeUserTurn('older-2', 40_000),
+    { role: 'assistant', content: 'more older work '.repeat(3_000) },
+    { role: 'user', content: 'recent request one' },
+    { role: 'assistant', content: 'recent answer one' },
+    { role: 'user', content: 'latest request should remain original' },
+  ]
+
+  const result = await manager.semanticCompact({
+    mode: 'solo',
+    model: 'unknown-model',
+    systemPrompt: 'system',
+    history,
+    turn: 1,
+    events: {},
+    contextUsageOptions: {},
+    summarize: async () => '目标：Fold old implementation details.',
+  })
+
+  assert.equal(result.compacted, true)
+  assert.ok(
+    history.some((message) => message.role === 'user' && message.content === durableConstraint)
+  )
+  assert.doesNotMatch(JSON.stringify(history), /x{500}/)
+})
+
+test('semanticCompact forwards external summary guidance to the semantic summarizer', async () => {
+  const helper = new AgentHistoryHelper()
+  const manager = new AgentLoopHistoryManager(
+    helper,
+    { emitContextCompaction: () => {} },
+    { listAvailable: () => [] },
+    { info: () => {}, warn: () => {} }
+  )
+  const summaryGuidance = ['Keep exact user decisions, file paths, and unresolved TODOs.']
+  let capturedGuidance: readonly string[] | undefined
+  const history: ModelMessage[] = [
+    ...createLargeUserTurn('older-1', 80_000),
+    { role: 'assistant', content: 'older implementation notes '.repeat(3_000) },
+    { role: 'user', content: 'recent request one' },
+    { role: 'assistant', content: 'recent answer one' },
+    { role: 'user', content: 'latest request should remain original' },
+  ]
+
+  const result = await manager.semanticCompact({
+    mode: 'solo',
+    model: 'unknown-model',
+    systemPrompt: 'system',
+    history,
+    turn: 1,
+    events: {},
+    contextUsageOptions: {},
+    summaryGuidance,
+    summarize: async (input) => {
+      capturedGuidance = input.summaryGuidance
+      return '目标：Fold old implementation details.'
+    },
+  })
+
+  assert.equal(result.compacted, true)
+  assert.deepEqual(capturedGuidance, summaryGuidance)
+})
+
+test('semanticCompact preserves the first older user goal outside the model summary body', async () => {
+  const helper = new AgentHistoryHelper()
+  const manager = new AgentLoopHistoryManager(
+    helper,
+    { emitContextCompaction: () => {} },
+    { listAvailable: () => [] },
+    { info: () => {}, warn: () => {} }
+  )
+
+  const originalGoal = '请完成 VelarOS workspace adapter 的事务化重构。'
+  const history: ModelMessage[] = [
+    { role: 'user', content: originalGoal },
+    { role: 'assistant', content: 'older implementation notes '.repeat(5_000) },
+    ...createLargeUserTurn('older-2', 40_000),
+    { role: 'assistant', content: 'more older work '.repeat(3_000) },
+    { role: 'user', content: 'recent request one' },
+    { role: 'assistant', content: 'recent answer one' },
+    { role: 'user', content: 'latest request should remain original' },
+  ]
+
+  const result = await manager.semanticCompact({
+    mode: 'solo',
+    model: 'unknown-model',
+    systemPrompt: 'system',
+    history,
+    turn: 1,
+    events: {},
+    contextUsageOptions: {},
+    summarize: async () => '目标：Fold old implementation details.',
+  })
+
+  const compactedText = history.map((message) => extractText(message)).join('\n')
+  assert.equal(result.compacted, true)
+  assert.match(compactedText, /目标：/)
+  assert.match(compactedText, new RegExp(originalGoal))
 })
 
 test('semanticCompact is a no-op when the summarizer yields nothing', async () => {
