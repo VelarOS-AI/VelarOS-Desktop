@@ -1,3 +1,6 @@
+import { logRuntime } from '@velaros/core/logger'
+import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
+
 export type KernelBackgroundJobStatus = 'running' | 'completed' | 'failed' | 'cancelled'
 
 export interface StartKernelBackgroundJobInput {
@@ -7,11 +10,14 @@ export interface StartKernelBackgroundJobInput {
   label: string
   id?: string
   startedAt?: number
+  onCancel?: (job: KernelBackgroundJob) => void
 }
 
 export interface KernelBackgroundJobManagerOptions {
   now?: () => number
   stalledAfterMs?: number
+  outputMaxChars?: number
+  outputStore?: KernelBackgroundJobOutputStore
 }
 
 export interface KernelBackgroundJob {
@@ -36,12 +42,39 @@ export interface KernelBackgroundJobOutputSnapshot {
   kind: string
   label: string
   status: KernelBackgroundJobStatus
+  truncated?: boolean
+  omittedChars?: number
+  artifactError?: string
   output: string
+}
+
+export interface KernelBackgroundJobStoredOutput {
+  output: string
+  chars: number
+  nextOffset: number
+}
+
+export interface KernelBackgroundJobOutputStore {
+  append(input: {
+    jobId: string
+    sessionId: string
+    parentSessionId?: string
+    chunk: string
+  }): void
+  read(input: { jobId: string; offset: number }): Nullable<KernelBackgroundJobStoredOutput>
+  readAll(input: { jobId: string }): Nullable<KernelBackgroundJobStoredOutput>
+}
+
+export interface WaitForKernelBackgroundJobsInput {
+  jobIds?: readonly string[]
+  timeoutMs?: number
 }
 
 function cloneJob(job: KernelBackgroundJob): KernelBackgroundJob {
   return { ...job }
 }
+
+const DefaultOutputMaxChars = 64 * 1024
 
 function assertNonBlank(value: string, label: string): string {
   const trimmed = value.trim()
@@ -54,15 +87,29 @@ function assertNonBlank(value: string, label: string): string {
 class KernelBackgroundJobManager {
   private readonly jobs = new Map<string, KernelBackgroundJob>()
   private readonly outputByJob = new Map<string, string>()
+  private readonly outputBaseOffsetByJob = new Map<string, number>()
   private readonly outputReadOffsetByJob = new Map<string, number>()
+  private readonly outputStoreErrorByJob = new Map<string, string>()
+  private readonly outputStoreDisabledJobs = new Set<string>()
+  private readonly cancelHandlerByJob = new Map<string, (job: KernelBackgroundJob) => void>()
   private readonly completedNotesBySession = new Map<string, string[]>()
+  private readonly waiters = new Set<() => void>()
+  private readonly timers = new TimerScope({ name: 'KernelBackgroundJobManager' })
   private readonly now: () => number
   private readonly stalledAfterMs: number
+  private readonly outputMaxChars: number
+  private readonly outputStore: LooseOptional<KernelBackgroundJobOutputStore>
   private nextId = 1
 
   constructor(options: KernelBackgroundJobManagerOptions = {}) {
     this.now = options.now ?? (() => Date.now())
     this.stalledAfterMs = Math.max(0, Math.floor(options.stalledAfterMs ?? 0))
+    const outputMaxChars = options.outputMaxChars ?? DefaultOutputMaxChars
+    this.outputMaxChars =
+      Number.isFinite(outputMaxChars) && outputMaxChars > 0
+        ? Math.floor(outputMaxChars)
+        : DefaultOutputMaxChars
+    this.outputStore = options.outputStore
   }
 
   public start(input: StartKernelBackgroundJobInput): KernelBackgroundJob {
@@ -90,6 +137,9 @@ class KernelBackgroundJobManager {
       stalledWarningQueued: false,
     }
     this.jobs.set(id, job)
+    if (input.onCancel) {
+      this.cancelHandlerByJob.set(id, input.onCancel)
+    }
     return cloneJob(job)
   }
 
@@ -112,8 +162,8 @@ class KernelBackgroundJobManager {
   ): KernelBackgroundJob {
     const job = this.requireJob(id)
     const chunk = output.toString()
-    if (chunk.length > 0) {
-      this.outputByJob.set(id, `${this.outputByJob.get(id) ?? ''}${chunk}`)
+    if (!chunk.isEmpty) {
+      this.appendOutputChunk(id, chunk)
     }
     if (job.status === 'running') {
       job.lastVisibleOutputAt = input.at ?? this.now()
@@ -133,6 +183,43 @@ class KernelBackgroundJobManager {
     id: string
   ): Nullable<KernelBackgroundJobOutputSnapshot> {
     return this.outputForSession(sessionId, id, { consume: false })
+  }
+
+  public async waitForSession(
+    sessionId: string,
+    input: WaitForKernelBackgroundJobsInput = {}
+  ): Promise<KernelBackgroundJobOutputSnapshot[]> {
+    const normalizedSessionId = assertNonBlank(sessionId, 'sessionId')
+    const jobIds = this.selectWaitJobIds(normalizedSessionId, input.jobIds)
+    if (jobIds.isEmpty) return []
+
+    const timeoutMs = normalizeWaitTimeoutMs(input.timeoutMs)
+    if (jobIds.every((id) => !this.isJobRunningForSession(normalizedSessionId, id))) {
+      return this.snapshotSelectedJobs(normalizedSessionId, jobIds)
+    }
+    if (timeoutMs === 0) {
+      return this.snapshotSelectedJobs(normalizedSessionId, jobIds)
+    }
+
+    await new Promise<void>((resolve) => {
+      let timer: Nullable<TimerLease> = null
+      const done = () => {
+        timer?.cancel()
+        this.waiters.delete(check)
+        resolve()
+      }
+      const check = () => {
+        if (jobIds.some((id) => this.isJobRunningForSession(normalizedSessionId, id))) return
+        done()
+      }
+      this.waiters.add(check)
+      if (isPresent(timeoutMs)) {
+        timer = this.timers.after(timeoutMs, done, { label: 'waitForSession', unref: true })
+      }
+      check()
+    })
+
+    return this.snapshotSelectedJobs(normalizedSessionId, jobIds)
   }
 
   public recordStalledJobs(input: { sessionId?: string; now?: number } = {}): number {
@@ -194,18 +281,32 @@ class KernelBackgroundJobManager {
           !cancelledIds.has(job.id) &&
           this.matchesCancelLineage(job, pending)
       )
-      if (batch.isEmpty) return cancelledCount
+      if (batch.isEmpty) break
 
       for (const job of batch) {
-        job.status = 'cancelled'
-        job.completedAt = now
+        this.cancelJob(job, now)
         cancelledIds.add(job.id)
         pending.add(job.id)
         pending.add(job.sessionId)
-        this.pushNote(job.sessionId, `Background task ${formatJobReference(job)} cancelled.`)
         cancelledCount += 1
       }
     }
+    if (cancelledCount > 0) {
+      this.notifyWaiters()
+    }
+    return cancelledCount
+  }
+
+  public cancelForSession(sessionId: string, id: string): Nullable<KernelBackgroundJob> {
+    const normalizedSessionId = assertNonBlank(sessionId, 'sessionId')
+    const normalizedId = assertNonBlank(id, 'jobId')
+    const job = this.jobs.get(normalizedId)
+    if (!job || job.sessionId !== normalizedSessionId) return null
+    if (job.status !== 'running') return cloneJob(job)
+
+    this.cancelJob(job, this.now())
+    this.notifyWaiters()
+    return cloneJob(job)
   }
 
   public drainCompletedNote(sessionId: string): Nullable<string> {
@@ -234,8 +335,122 @@ class KernelBackgroundJobManager {
     if (input.error?.trim()) {
       job.error = input.error.trim()
     }
+    this.appendTerminalOutput(job.id, job.result ?? job.error)
+    this.releaseCachedOutputIfArtifactBacked(job.id)
     this.pushNote(job.sessionId, input.note(job))
+    this.cancelHandlerByJob.delete(job.id)
+    this.notifyWaiters()
     return cloneJob(job)
+  }
+
+  private cancelJob(job: KernelBackgroundJob, now: number): void {
+    job.status = 'cancelled'
+    job.completedAt = now
+    this.invokeCancelHandler(job)
+    this.cancelHandlerByJob.delete(job.id)
+    this.pushNote(job.sessionId, `Background task ${formatJobReference(job)} cancelled.`)
+  }
+
+  private invokeCancelHandler(job: KernelBackgroundJob): void {
+    const handler = this.cancelHandlerByJob.get(job.id)
+    if (!handler) return
+
+    try {
+      handler(cloneJob(job))
+    } catch (error) {
+      logRuntime.tag('KernelBackgroundJobManager').warn('background job cancel handler failed', {
+        jobId: job.id,
+        error,
+      })
+    }
+  }
+
+  private selectWaitJobIds(
+    sessionId: string,
+    requestedJobIds: readonly string[] | undefined
+  ): string[] {
+    const normalizedIds = (requestedJobIds ?? []).map((id) => id.trim()).filter(Boolean)
+    if (!normalizedIds.isEmpty) {
+      return [...new Set(normalizedIds)].filter((id) => this.jobs.get(id)?.sessionId === sessionId)
+    }
+
+    return [...this.jobs.values()]
+      .filter((job) => job.sessionId === sessionId && job.status === 'running')
+      .map((job) => job.id)
+  }
+
+  private isJobRunningForSession(sessionId: string, id: string): boolean {
+    const job = this.jobs.get(id)
+    return isPresent(job) && job.sessionId === sessionId && job.status === 'running'
+  }
+
+  private snapshotSelectedJobs(
+    sessionId: string,
+    jobIds: readonly string[]
+  ): KernelBackgroundJobOutputSnapshot[] {
+    return jobIds
+      .map((id) => this.snapshotOutputForSession(sessionId, id))
+      .filter(isPresent)
+  }
+
+  private notifyWaiters(): void {
+    for (const waiter of this.waiters) {
+      waiter()
+    }
+  }
+
+  private appendTerminalOutput(id: string, output: string | undefined): void {
+    const terminalOutput = output?.trim()
+    if (!terminalOutput) return
+
+    const existing = this.outputByJob.get(id) ?? ''
+    const separator = existing && !existing.endsWith('\n') ? '\n' : ''
+    this.appendOutputChunk(id, `${separator}${terminalOutput}`)
+  }
+
+  private appendOutputChunk(id: string, chunk: string): void {
+    this.appendOutputStoreChunk(id, chunk)
+
+    const existing = this.outputByJob.get(id) ?? ''
+    const combined = `${existing}${chunk}`
+    if (combined.length <= this.outputMaxChars) {
+      this.outputByJob.set(id, combined)
+      return
+    }
+
+    const droppedChars = combined.length - this.outputMaxChars
+    const baseOffset = this.outputBaseOffsetByJob.get(id) ?? 0
+    this.outputBaseOffsetByJob.set(id, baseOffset + droppedChars)
+    this.outputByJob.set(id, combined.slice(droppedChars))
+  }
+
+  private appendOutputStoreChunk(id: string, chunk: string): void {
+    if (!this.outputStore || this.outputStoreDisabledJobs.has(id)) return
+
+    const job = this.requireJob(id)
+    try {
+      this.outputStore.append({
+        jobId: id,
+        sessionId: job.sessionId,
+        parentSessionId: job.parentSessionId,
+        chunk,
+      })
+    } catch (error) {
+      this.outputStoreDisabledJobs.add(id)
+      this.outputStoreErrorByJob.set(id, getErrorMessage(error))
+      logRuntime.tag('KernelBackgroundJobManager').warn('background job output artifact write failed', {
+        jobId: id,
+        error,
+      })
+    }
+  }
+
+  private releaseCachedOutputIfArtifactBacked(id: string): void {
+    if (!this.outputStore || this.outputStoreDisabledJobs.has(id)) return
+    if (!this.outputStore.readAll({ jobId: id })) return
+
+    this.outputByJob.delete(id)
+    this.outputBaseOffsetByJob.delete(id)
   }
 
   private requireRunning(id: string): KernelBackgroundJob {
@@ -265,12 +480,8 @@ class KernelBackgroundJobManager {
     const job = this.jobs.get(id)
     if (!job || job.sessionId !== normalizedSessionId) return null
 
-    const fullOutput = this.outputByJob.get(id) ?? ''
-    const offset = input.consume ? (this.outputReadOffsetByJob.get(id) ?? 0) : 0
-    const output = fullOutput.slice(offset)
-    if (input.consume) {
-      this.outputReadOffsetByJob.set(id, fullOutput.length)
-    }
+    const output = this.readOutputForJob(id, input)
+    const artifactError = this.outputStoreErrorByJob.get(id)
 
     const snapshot: KernelBackgroundJobOutputSnapshot = {
       id: job.id,
@@ -278,12 +489,54 @@ class KernelBackgroundJobManager {
       kind: job.kind,
       label: job.label,
       status: job.status,
-      output,
+      output: appendArtifactError(output.output, artifactError),
+    }
+    if (output.truncated) {
+      snapshot.truncated = true
+      snapshot.omittedChars = output.omittedChars
+    }
+    if (artifactError) {
+      snapshot.artifactError = artifactError
     }
     if (job.parentSessionId) {
       snapshot.parentSessionId = job.parentSessionId
     }
     return snapshot
+  }
+
+  private readOutputForJob(
+    id: string,
+    input: { consume: boolean }
+  ): { output: string; truncated: boolean; omittedChars?: number } {
+    if (this.outputStore && !this.outputStoreDisabledJobs.has(id)) {
+      const offset = input.consume ? this.outputReadOffsetByJob.get(id) ?? 0 : 0
+      const stored = input.consume
+        ? this.outputStore.read({ jobId: id, offset })
+        : this.outputStore.readAll({ jobId: id })
+      if (stored) {
+        if (input.consume) {
+          this.outputReadOffsetByJob.set(id, stored.nextOffset)
+        }
+        return { output: stored.output, truncated: false }
+      }
+    }
+
+    const fullOutput = this.outputByJob.get(id) ?? ''
+    const baseOffset = this.outputBaseOffsetByJob.get(id) ?? 0
+    const totalLength = baseOffset + fullOutput.length
+    const offset = input.consume
+      ? Math.max(this.outputReadOffsetByJob.get(id) ?? baseOffset, baseOffset)
+      : baseOffset
+    const output = fullOutput.slice(offset - baseOffset)
+    if (input.consume) {
+      this.outputReadOffsetByJob.set(id, totalLength)
+    }
+
+    return {
+      output,
+      truncated: baseOffset > 0,
+      omittedChars: baseOffset > 0 ? baseOffset : undefined,
+    }
   }
 
   private pushNote(sessionId: string, note: string): void {
@@ -299,6 +552,41 @@ class KernelBackgroundJobManager {
   }
 }
 
+class InMemoryKernelBackgroundJobOutputStore implements KernelBackgroundJobOutputStore {
+  private readonly outputs = new Map<string, string>()
+
+  public append(input: {
+    jobId: string
+    sessionId: string
+    parentSessionId?: string
+    chunk: string
+  }): void {
+    const existing = this.outputs.get(input.jobId) ?? ''
+    this.outputs.set(input.jobId, `${existing}${input.chunk}`)
+  }
+
+  public read(input: { jobId: string; offset: number }): Nullable<KernelBackgroundJobStoredOutput> {
+    if (!this.outputs.has(input.jobId)) return null
+
+    const output = this.outputs.get(input.jobId) ?? ''
+
+    const offset = normalizeReadOffset(input.offset, output.length)
+    return {
+      output: output.slice(offset),
+      chars: output.length,
+      nextOffset: output.length,
+    }
+  }
+
+  public readAll(input: { jobId: string }): Nullable<KernelBackgroundJobStoredOutput> {
+    return this.read({ jobId: input.jobId, offset: 0 })
+  }
+
+  public get(jobId: string): Nullable<KernelBackgroundJobStoredOutput> {
+    return this.readAll({ jobId })
+  }
+}
+
 function buildCompletedNote(notes: string[]): Nullable<string> {
   if (notes.isEmpty) return null
 
@@ -306,7 +594,7 @@ function buildCompletedNote(notes: string[]): Nullable<string> {
   if (body.isBlank) return null
 
   const separator = /[.!?]$/u.test(body) ? ' ' : '. '
-  return `Background job updates since your last message: ${body}${separator}Read their output or cancel still-running tasks if you need more detail.`
+  return `Background job updates since your last message: ${body}${separator}Read, wait for, or cancel still-running tasks if you need more detail.`
 }
 
 function formatJobReference(job: Pick<KernelBackgroundJob, 'id' | 'label'>): string {
@@ -323,4 +611,28 @@ function trimOptional(value: string | undefined): string | undefined {
   return toOptional(trimmed)
 }
 
-export { KernelBackgroundJobManager }
+function normalizeReadOffset(offset: number, length: number): number {
+  if (!Number.isFinite(offset)) return 0
+  return Math.max(0, Math.min(Math.floor(offset), length))
+}
+
+function normalizeWaitTimeoutMs(timeoutMs: number | undefined): number | undefined {
+  if (!isPresent(timeoutMs)) return undefined
+  if (!Number.isFinite(timeoutMs)) return 0
+  return Math.max(0, Math.floor(timeoutMs))
+}
+
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message
+  return String(error)
+}
+
+function appendArtifactError(output: string, error: LooseOptional<string>): string {
+  const normalizedError = error?.trim()
+  if (!normalizedError) return output
+
+  const separator = output && !output.endsWith('\n') ? '\n' : ''
+  return `${output}${separator}job artifact incomplete: ${normalizedError}`
+}
+
+export { InMemoryKernelBackgroundJobOutputStore, KernelBackgroundJobManager }

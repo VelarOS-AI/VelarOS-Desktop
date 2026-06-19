@@ -2,13 +2,23 @@ import nodePath from 'node:path'
 
 import * as ts from 'typescript'
 
+import { AppError } from '@velaros/core/error'
 import { optionalWhenLazy } from '@velaros/core/utils/optionalWhen'
+
+import {
+  acquireTypeScriptLanguageService,
+  safeReadFile as safeReadTypeScriptProjectFile,
+  TypeScriptExtensions,
+} from '../../../workspace/workbench/TypeScriptProjectHost'
 
 import type {
   FindImportersInput,
   FindImportsInput,
   FindReferencesInput,
   FindSymbolsInput,
+  LanguageDiagnosticRecord,
+  LanguageDiagnosticsInput,
+  LanguageDiagnosticsResult,
   LanguageExportRecord,
   LanguageExportResult,
   LanguageImporterResult,
@@ -137,6 +147,76 @@ function parseJsTsSource(path: string, content: string): ts.SourceFile {
 function nodePosition(sourceFile: ts.SourceFile, node: ts.Node): { line: number; column: number } {
   const position = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile))
   return { line: position.line + 1, column: position.character + 1 }
+}
+
+function isInsideRoot(rootPath: string, absolutePath: string): boolean {
+  const relative = nodePath.relative(rootPath, absolutePath)
+  return !!relative && !relative.startsWith('..') && !nodePath.isAbsolute(relative)
+}
+
+function resolveWorkspaceFile(rootPath: string, inputPath: string): {
+  absolutePath: string
+  relativePath: string
+} {
+  const absolutePath = nodePath.resolve(rootPath, inputPath)
+  if (!isInsideRoot(rootPath, absolutePath)) {
+    throw new AppError('VALIDATION', `path is outside workspace: ${inputPath}`)
+  }
+  return {
+    absolutePath,
+    relativePath: normalizePath(nodePath.relative(rootPath, absolutePath)),
+  }
+}
+
+function rangeFromTypeScriptDiagnostic(
+  fileName: string,
+  content: string,
+  start: number,
+  length: number
+): Pick<LanguageDiagnosticRecord, 'line' | 'column' | 'endLine' | 'endColumn'> {
+  const sourceFile = ts.createSourceFile(fileName, content, ts.ScriptTarget.Latest, true)
+  const startPosition = sourceFile.getLineAndCharacterOfPosition(start)
+  const endPosition = sourceFile.getLineAndCharacterOfPosition(start + length)
+  return {
+    line: startPosition.line + 1,
+    column: startPosition.character + 1,
+    endLine: endPosition.line + 1,
+    endColumn: endPosition.character + 1,
+  }
+}
+
+function diagnosticSeverity(category: ts.DiagnosticCategory): LanguageDiagnosticRecord['severity'] {
+  if (category === ts.DiagnosticCategory.Error) return 'error'
+  if (category === ts.DiagnosticCategory.Warning) return 'warning'
+  return 'info'
+}
+
+function mapTypeScriptDiagnostic(
+  rootPath: string,
+  files: Map<string, string>,
+  diagnostic: ts.Diagnostic
+): Nullable<LanguageDiagnosticRecord> {
+  if (!diagnostic.file || !isNumber(diagnostic.start)) return null
+  const absolutePath = diagnostic.file.fileName
+  if (!isInsideRoot(rootPath, absolutePath)) return null
+
+  const content = files.get(absolutePath) ?? safeReadTypeScriptProjectFile(absolutePath)
+  if (!isPresent(content)) return null
+
+  return {
+    path: normalizePath(nodePath.relative(rootPath, absolutePath)),
+    language: jsTsLanguageService.id,
+    severity: diagnosticSeverity(diagnostic.category),
+    message: ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'),
+    source: 'typescript',
+    code: toOptional(numberOrNull(diagnostic.code)),
+    ...rangeFromTypeScriptDiagnostic(
+      absolutePath,
+      content,
+      diagnostic.start,
+      diagnostic.length ?? 1
+    ),
+  }
 }
 
 function stringLiteralText(node: LooseOptional<ts.Node>): LooseOptional<string> {
@@ -744,6 +824,46 @@ async function collectReferences(
   }
 }
 
+async function collectDiagnostics(
+  ctx: LanguageToolContext,
+  input: LanguageDiagnosticsInput
+): Promise<LanguageDiagnosticsResult> {
+  const limit = input.limit ?? DefaultLimit
+  const rootPath = ctx.workspace.getRootPath()
+  const target = resolveWorkspaceFile(rootPath, input.path)
+
+  if (!TypeScriptExtensions.has(nodePath.extname(target.absolutePath).toLowerCase())) {
+    return { diagnostics: [], diagnosticCount: 0, scannedFiles: 0, truncated: false }
+  }
+
+  const content = safeReadTypeScriptProjectFile(target.absolutePath)
+  if (!isPresent(content)) {
+    return { diagnostics: [], diagnosticCount: 0, scannedFiles: 0, truncated: false }
+  }
+
+  const { service, files } = acquireTypeScriptLanguageService(
+    rootPath,
+    target.absolutePath,
+    [target.absolutePath],
+    new Map([[target.absolutePath, content]])
+  )
+  const diagnostics = [
+    ...service.getSyntacticDiagnostics(target.absolutePath),
+    ...service.getSemanticDiagnostics(target.absolutePath),
+    ...service.getSuggestionDiagnostics(target.absolutePath),
+  ]
+    .map((diagnostic) => mapTypeScriptDiagnostic(rootPath, files, diagnostic))
+    .filter((diagnostic): diagnostic is LanguageDiagnosticRecord => isPresent(diagnostic))
+    .sort((left, right) => left.path.localeCompare(right.path) || left.line - right.line)
+
+  return {
+    diagnostics: diagnostics.slice(0, limit),
+    diagnosticCount: diagnostics.length,
+    scannedFiles: 1,
+    truncated: diagnostics.length > limit,
+  }
+}
+
 export const jsTsLanguageService: LanguageNavigationService = {
   id: 'jsts',
   label: 'JavaScript / TypeScript',
@@ -753,6 +873,7 @@ export const jsTsLanguageService: LanguageNavigationService = {
   findImports: collectImportRecords,
   findReferences: collectReferences,
   findImporters: collectImporters,
+  getDiagnostics: collectDiagnostics,
 }
 
 export const __privateJsTsNavigation = {

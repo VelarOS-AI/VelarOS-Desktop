@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto'
 
 import type { ModelMessage } from 'ai'
 
+import type { ReasoningLanguagePreference } from '@velaros/core/types'
+
 import {
   type AgentHistoryToolContext,
   buildModelHistorySanitizeOptions,
@@ -10,6 +12,7 @@ import {
 } from '../history'
 import { OversizedUserTextSafetyValveChars } from '../history/microCompaction'
 import { markLatestUserMessagePromptCacheBreakpoint } from '../model-request-options'
+import { applyReasoningLanguagePreferenceToLatestUserMessage } from '../reasoning-language'
 
 import type { ContextPayloadStore } from './ContextPayloadStore'
 import {
@@ -28,6 +31,7 @@ export interface CompileProviderSendRequestInput
   turn?: LooseOptional<number>
   payloadStore?: LooseOptional<ContextPayloadStore>
   toolContext?: AgentHistoryToolContext
+  reasoningLanguage?: ReasoningLanguagePreference
   sanitizeOptions?: SanitizeModelHistoryOptions
   /** 为 true 时跳过异步 user-text 持久化，主要用于测试。 */
   skipUserTextPersistence?: boolean
@@ -77,10 +81,12 @@ export async function compileProviderSendRequest(
     mergedSanitizeOptions
   )
   const leadingMessages = input.leadingMessages ?? []
-  const providerMessages = markLatestUserMessagePromptCacheBreakpoint([
-    ...leadingMessages,
-    ...sanitizedHistoryMessages,
-  ])
+  const providerMessages = markLatestUserMessagePromptCacheBreakpoint(
+    applyReasoningLanguagePreferenceToLatestUserMessage(
+      [...leadingMessages, ...sanitizedHistoryMessages],
+      input.reasoningLanguage ?? 'auto'
+    )
+  )
   const toolPayloadRefsResult = input.buildToolPayloadRefs
     ? await input.buildToolPayloadRefs(providerMessages)
     : undefined

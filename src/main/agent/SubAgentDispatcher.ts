@@ -182,9 +182,10 @@ function normalizeResumeIdentityString(value: LooseOptional<string>): string {
   return value?.trim() ?? ''
 }
 
-function sameStringList(left: readonly string[], right: readonly string[]): boolean {
+function sameStringSet(left: readonly string[], right: readonly string[]): boolean {
   if (left.length !== right.length) return false
-  return left.every((item, index) => item === right[index])
+  const rightSet = new Set(right)
+  return left.every((item) => rightSet.has(item))
 }
 
 /**
@@ -201,6 +202,7 @@ class SubAgentDispatcher {
   private readonly progressLedger = new SubAgentProgressLedger()
   private readonly sessionStore = new SubAgentSessionStore()
   private readonly connectionRetryHelper = new AgentConnectionRetryHelper()
+  private readonly cancelledAsyncThreads = new Set<string>()
   private readonly log = Log.tag('SubAgentDispatcher')
   private agentRunner: Nullable<AgentRunner> = null
 
@@ -492,6 +494,7 @@ class SubAgentDispatcher {
       this.sessionStore.setStatus(threadId, 'running')
       const backgroundJobId = this.startAsyncBackgroundJob({
         request: dispatchRequest,
+        executionKey,
         threadId,
         title,
       })
@@ -574,6 +577,10 @@ class SubAgentDispatcher {
         agentName: args.statusBase.agentName,
         subagentType: args.typeConfig.subagentType,
       })
+      const asyncThreadKey = this.asyncThreadKey(executionKey, args.threadId)
+      if (this.cancelledAsyncThreads.delete(asyncThreadKey)) {
+        relayHandle.abort('Background sub-agent job cancelled')
+      }
       this.sessionStore.setStatus(args.threadId, 'running')
       this.emitWorkerStatus({ ...args.statusBase, status: 'running', summary: args.title })
 
@@ -666,15 +673,10 @@ class SubAgentDispatcher {
         result: taskResult,
       })
       this.failAsyncBackgroundJob(args.backgroundJobId, message)
-      return this.formatTaskResult(
-        buildSubAgentTaskResult({
-          threadId: args.threadId,
-          text: message,
-          status: 'failed',
-        })
-      )
+      return this.formatTaskResult(taskResult)
     } finally {
       relayHandle = null
+      this.cancelledAsyncThreads.delete(this.asyncThreadKey(executionKey, args.threadId))
       this.guidanceRelayRegistry.unregisterWorker(executionKey, args.threadId)
       semaphore.release()
     }
@@ -682,6 +684,7 @@ class SubAgentDispatcher {
 
   private startAsyncBackgroundJob(args: {
     request: SubAgentDispatchRequest
+    executionKey: string
     threadId: string
     title: string
   }): Nullable<string> {
@@ -693,6 +696,7 @@ class SubAgentDispatcher {
         sessionId: args.request.parentCtx.sessionId,
         kind: 'sub-agent',
         label: args.title,
+        onCancel: () => this.cancelAsyncWorker(args.executionKey, args.threadId),
       })
       return job.id
     } catch (error) {
@@ -704,8 +708,6 @@ class SubAgentDispatcher {
   private completeAsyncBackgroundJob(jobId: Nullable<string>, summary: string): void {
     if (!jobId || !this.backgroundJobManager) return
 
-    this.appendAsyncBackgroundJobOutput(jobId, summary)
-
     try {
       this.backgroundJobManager.complete(jobId, { result: summary.trim().truncate(2_000) })
     } catch (error) {
@@ -716,24 +718,21 @@ class SubAgentDispatcher {
   private failAsyncBackgroundJob(jobId: Nullable<string>, errorMessage: string): void {
     if (!jobId || !this.backgroundJobManager) return
 
-    this.appendAsyncBackgroundJobOutput(jobId, errorMessage)
-
     try {
       this.backgroundJobManager.fail(jobId, { error: errorMessage.trim().truncate(2_000) })
     } catch (error) {
+      if (String(error).includes('already cancelled')) return
       this.log.warn('async sub-agent background job failure update failed', AppError.from(error))
     }
   }
 
-  private appendAsyncBackgroundJobOutput(jobId: string, output: string): void {
-    const text = output.trim()
-    if (!text || !this.backgroundJobManager) return
+  private cancelAsyncWorker(executionKey: string, threadId: string): void {
+    this.cancelledAsyncThreads.add(this.asyncThreadKey(executionKey, threadId))
+    this.abortWorker(executionKey, threadId, 'Background sub-agent job cancelled')
+  }
 
-    try {
-      this.backgroundJobManager.appendOutput(jobId, `${text}\n`)
-    } catch (error) {
-      this.log.warn('async sub-agent background job output update failed', AppError.from(error))
-    }
+  private asyncThreadKey(executionKey: string, threadId: string): string {
+    return `${executionKey}\u0000${threadId}`
   }
 
   private handleInterruptDispatch(
@@ -811,6 +810,12 @@ class SubAgentDispatcher {
         `threadId 属于 sub-agent type "${session.subagent_type}"，当前请求是 "${typeConfig.subagentType}"`
       )
 
+    if (session.status === 'failed' || session.status === 'aborted') {
+      return reject(
+        `threadId 已处于 ${session.status} 状态，不能复用不完整的子智能体上下文`
+      )
+    }
+
     const storedRequest = session.request
     const storedReadonly = isBoolean(storedRequest.readonly)
       ? storedRequest.readonly
@@ -826,7 +831,7 @@ class SubAgentDispatcher {
       )
 
     const storedToolCategories = storedRequest.tool_categories ?? []
-    if (!sameStringList(storedToolCategories, toolCategories)) return reject(
+    if (!sameStringSet(storedToolCategories, toolCategories)) return reject(
         `threadId 使用工具分类 "${storedToolCategories.join(', ')}"，当前请求是 "${toolCategories.join(', ')}"`
       )
 
@@ -1019,6 +1024,12 @@ class SubAgentDispatcher {
     this.progressLedger.clear(executionKey)
     this.guidanceRelayRegistry.clearExecution(executionKey)
     this.sessionStore.clearExecution(executionKey)
+    const prefix = `${executionKey}\u0000`
+    for (const threadId of this.cancelledAsyncThreads) {
+      if (threadId.startsWith(prefix)) {
+        this.cancelledAsyncThreads.delete(threadId)
+      }
+    }
   }
 
   private refundDispatchSlot(executionKey: string): void {
@@ -1116,6 +1127,12 @@ class SubAgentDispatcher {
       resolvedModelOverride ?? request.input.model
     )
     const resolvedModel = route.runtimeOverride.model
+    this.sessionStore.updateSession(threadId, {
+      request: {
+        model: resolvedModel,
+        route_category: this.resolveRouteCategory(request, typeConfig),
+      },
+    })
     const dispatchMode = request.input.mode ?? 'sync'
 
     const softDeadlineAt = Date.now() + DefaultSubAgentSoftDeadlineMs
@@ -1660,7 +1677,9 @@ class SubAgentDispatcher {
     ]
     if (backgroundJobId) {
       lines.push(`后台 job id: ${backgroundJobId}`)
-      lines.push(`需要查看后台输出时，调用 read_background_job_output(job_id="${backgroundJobId}")。`)
+      lines.push(
+        `需要查看后台输出时，调用 read_background_job_output(job_id="${backgroundJobId}")；需要收束结果时，调用 wait_background_jobs(job_ids=["${backgroundJobId}"])。`
+      )
     }
     lines.push(
       '不要 sleep、轮询状态或重复它正在处理的同一文件/主题；继续非重叠任务，或简短告知用户已启动后台任务后收口。'

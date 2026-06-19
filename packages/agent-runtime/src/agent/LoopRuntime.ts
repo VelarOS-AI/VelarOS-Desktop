@@ -125,6 +125,28 @@ function isBlockedSubAgentToolCategory(categoryId: ToolCategoryId): boolean {
   return BlockedSubAgentToolCategorySet.has(categoryId)
 }
 
+type BackgroundCommandSystemBoundary = {
+  canStartBackgroundCommands: () => boolean
+}
+
+function createSubAgentSystemBoundary<TContext extends SubAgentContextBase>(
+  parentCtx: TContext
+): Partial<TContext> {
+  const system = (parentCtx as { system?: unknown }).system
+  if (!system || !isObject(system)) return {}
+
+  const backgroundBoundary = system as Partial<BackgroundCommandSystemBoundary>
+  if (!isFunction(backgroundBoundary.canStartBackgroundCommands)) return {}
+
+  const boundedSystem = Object.create(Object.getPrototypeOf(system)) as Record<string, unknown>
+  Object.assign(boundedSystem, system)
+  boundedSystem.canStartBackgroundCommands = () => false
+
+  return {
+    system: boundedSystem,
+  } as unknown as Partial<TContext>
+}
+
 /** 无显式合约时，从 query 参数构造最小委派合约。 */
 function resolveSubAgentDelegation(args: ResolveSubAgentDelegationArgs): AgentDelegationContract {
   if (args.opts.delegation) return args.opts.delegation
@@ -323,6 +345,7 @@ function createSubAgentContext<TContext extends SubAgentContextBase>(
 
   return {
     ...args.parentCtx,
+    ...createSubAgentSystemBoundary(args.parentCtx),
     log: args.log,
     role: {
       id: args.roleResolution.id,

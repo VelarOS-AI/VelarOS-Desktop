@@ -535,7 +535,10 @@ test('createRuntimePromptSegments keeps tiny budget free of tool workflow manual
 
   const session = composition.dynamicParts.find((part) => part.id === 'runtime.session')
   assert.ok(session)
-  assert.equal(session.text, '输出语言：简体中文。')
+  assert.equal(
+    session.text,
+    '输出语言：简体中文；reasoning/thinking 默认同语言，本轮 <reasoning-language> 可覆盖。'
+  )
 })
 
 test('createRuntimePromptSegments keeps dynamic prompt segments within character budgets', () => {
@@ -1213,7 +1216,9 @@ test('createRuntimePromptSegments session segment contains only response languag
 
   assert.ok(session)
   assert.match(session.text, /当前界面语言：简体中文/)
-  assert.match(session.text, /所有可见输出必须使用简体中文/)
+  assert.match(session.text, /最终回复、状态说明和工具前后说明默认使用简体中文/)
+  assert.match(session.text, /可见思考过程\/reasoning 摘要默认使用简体中文/)
+  assert.match(session.text, /<reasoning-language>/)
   // 不应包含路径、角色、工作区信息
   assert.doesNotMatch(session.text, /session 工区/)
   assert.doesNotMatch(session.text, /当前角色/)

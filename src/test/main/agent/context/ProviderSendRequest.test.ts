@@ -13,6 +13,7 @@ import { test } from 'bun:test'
 
 import {
   buildContextOSGeneratedAssistantMessage,
+  buildReasoningLanguageInstruction,
   CompactionSummaryInstruction,
   CompactionSummaryMarker,
   compileProviderSendRequest,
@@ -96,6 +97,82 @@ test('compileProviderSendRequest marks the latest user message as a prompt cache
     (history.at(-1) as { providerOptions?: { anthropic?: unknown } }).providerOptions?.anthropic,
     undefined
   )
+})
+
+test('compileProviderSendRequest leaves latest user text unchanged when reasoning language is auto', async () => {
+  const history: ModelMessage[] = [{ role: 'user', content: 'latest user' }]
+
+  const result = await compileProviderSendRequest(
+    {
+      sessionId: 'session-reasoning-auto',
+      rawHistoryMessages: history,
+      phase: 'stream',
+      turn: 1,
+      model: 'gpt-5.4',
+      systemPrompt: 'system',
+      toolPayloadReferenceBudgetChars: 8_000,
+      reasoningLanguage: 'auto',
+      skipUserTextPersistence: true,
+    },
+    new ProviderRequestCompiler()
+  )
+
+  assert.equal(result.providerMessages[0]?.content, 'latest user')
+})
+
+test('compileProviderSendRequest injects reasoning language only into the latest user message', async () => {
+  const history: ModelMessage[] = [
+    { role: 'user', content: 'first user' },
+    { role: 'assistant', content: 'assistant reply' },
+    { role: 'user', content: 'latest user mentions <reasoning-language> later' },
+  ]
+
+  const result = await compileProviderSendRequest(
+    {
+      sessionId: 'session-reasoning-zh',
+      rawHistoryMessages: history,
+      phase: 'stream',
+      turn: 2,
+      model: 'gpt-5.4',
+      systemPrompt: 'system',
+      toolPayloadReferenceBudgetChars: 8_000,
+      reasoningLanguage: 'zh',
+      skipUserTextPersistence: true,
+    },
+    new ProviderRequestCompiler()
+  )
+
+  assert.equal(result.providerMessages[0]?.content, 'first user')
+  const latestContent = String(result.providerMessages.at(-1)?.content)
+  assert.match(latestContent, /^<reasoning-language>\n/)
+  assert.match(latestContent, /use Simplified Chinese/)
+  assert.match(latestContent, /latest user mentions <reasoning-language> later/)
+})
+
+test('compileProviderSendRequest does not duplicate an existing leading reasoning language block', async () => {
+  const block = buildReasoningLanguageInstruction('en')
+  assert.ok(block)
+  const history: ModelMessage[] = [{ role: 'user', content: `${block}latest user` }]
+
+  const result = await compileProviderSendRequest(
+    {
+      sessionId: 'session-reasoning-existing',
+      rawHistoryMessages: history,
+      phase: 'stream',
+      turn: 1,
+      model: 'gpt-5.4',
+      systemPrompt: 'system',
+      toolPayloadReferenceBudgetChars: 8_000,
+      reasoningLanguage: 'zh',
+      skipUserTextPersistence: true,
+    },
+    new ProviderRequestCompiler()
+  )
+
+  const content = String(result.providerMessages[0]?.content)
+  assert.equal(content.match(/<reasoning-language>/g)?.length, 1)
+  assert.match(content, /use English/)
+  assert.doesNotMatch(content, /use Simplified Chinese/)
 })
 
 test('compileProviderSendRequest maps context OS generated assistant summaries to user messages before provider send', async () => {

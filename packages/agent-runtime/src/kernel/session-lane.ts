@@ -323,10 +323,15 @@ interface KernelSessionRunDeferred {
   reject: (error: unknown) => void
 }
 
+interface KernelSessionRunWaiter {
+  deferred: KernelSessionRunDeferred
+  rejectWhenSuppressed: boolean
+}
+
 interface KernelSessionRunDemand {
   mode: KernelSessionDrainMode
   drain: KernelSessionDrainRunner
-  waiters: KernelSessionRunDeferred[]
+  waiters: KernelSessionRunWaiter[]
   seq?: number
 }
 
@@ -343,6 +348,13 @@ type KernelSessionDemandSettlement =
   | { status: 'rejected'; error: unknown }
 
 const KernelSessionDemandResolved: KernelSessionDemandSettlement = { status: 'resolved' }
+
+export class KernelSessionRunInterruptedError extends Error {
+  public constructor() {
+    super('Kernel session run interrupted before it acquired ownership')
+    this.name = 'KernelSessionRunInterruptedError'
+  }
+}
 
 function createRunDeferred(): KernelSessionRunDeferred {
   let resolve!: KernelSessionRunDeferred['resolve']
@@ -383,7 +395,12 @@ function createDemand(
   const demand: KernelSessionRunDemand = {
     mode,
     drain,
-    waiters: [waiter],
+    waiters: [
+      {
+        deferred: waiter,
+        rejectWhenSuppressed: mode === 'run',
+      },
+    ],
   }
   if (isPresent(seq)) {
     demand.seq = seq
@@ -446,7 +463,10 @@ export class KernelSessionRunCoordinator {
     }
 
     if (entry.current.mode === 'run') {
-      entry.current.waiters.push(waiter)
+      entry.current.waiters.push({
+        deferred: waiter,
+        rejectWhenSuppressed: true,
+      })
       return waiter.promise
     }
 
@@ -506,7 +526,7 @@ export class KernelSessionRunCoordinator {
     }
 
     if (pending) {
-      this.settleDemand(pending, KernelSessionDemandResolved)
+      this.settleSuppressedDemand(pending)
       entry.pending = undefined
     }
     this.entries.delete(sessionId)
@@ -532,9 +552,20 @@ export class KernelSessionRunCoordinator {
   ): void {
     for (const waiter of demand.waiters) {
       if (settlement.status === 'resolved') {
-        waiter.resolve()
+        waiter.deferred.resolve()
       } else {
-        waiter.reject(settlement.error)
+        waiter.deferred.reject(settlement.error)
+      }
+    }
+  }
+
+  private settleSuppressedDemand(demand: KernelSessionRunDemand): void {
+    const interrupted = new KernelSessionRunInterruptedError()
+    for (const waiter of demand.waiters) {
+      if (waiter.rejectWhenSuppressed) {
+        waiter.deferred.reject(interrupted)
+      } else {
+        waiter.deferred.resolve()
       }
     }
   }
@@ -595,6 +626,6 @@ export class KernelSessionRunCoordinator {
     }
 
     entry.pending = undefined
-    this.settleDemand(pending, KernelSessionDemandResolved)
+    this.settleSuppressedDemand(pending)
   }
 }

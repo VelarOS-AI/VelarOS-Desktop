@@ -75,6 +75,7 @@ export interface StreamUsageTelemetryPayload {
   model: string
   inputTokens: Nullable<number>
   outputTokens: Nullable<number>
+  visibleOutputTokens?: LooseOptional<number>
   totalTokens: Nullable<number>
   reasoningTokens: Nullable<number>
   cachedInputTokens?: LooseOptional<number>

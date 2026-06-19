@@ -14,6 +14,7 @@ import type {
   UserActionCardResult,
 } from '@velaros/core/types'
 
+import { useHtmlArtifactRepairBridge } from '@hooks/chat/bridges/useHtmlArtifactRepairBridge'
 import { usePromptFeaturesEnabledBridge } from '@hooks/chat/bridges/usePromptFeaturesEnabledBridge'
 import { useWidgetPromptBridge } from '@hooks/chat/bridges/useWidgetPromptBridge'
 import { useChatComposerDraftState } from '@hooks/chat/composer/useChatComposerDraftState'
@@ -182,6 +183,16 @@ export function useChatPageComposerDraftQueueSubmission({
     isAwaitingInteraction,
     locale,
     onFallbackDraft: composerDraft.replaceWithPrompt,
+    sendMessage,
+    validateBeforeSend,
+  })
+
+  useHtmlArtifactRepairBridge({
+    clearPreflightNotice,
+    isStreaming,
+    locale,
+    messages: currentSession.messages,
+    runtimeStatus: runtime.status,
     sendMessage,
     validateBeforeSend,
   })

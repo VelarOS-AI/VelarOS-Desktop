@@ -227,10 +227,12 @@ function createDomainService(
     packageJsonContent?: string
     txPreviewCache?: WorkspaceTransactionPreviewCache
     collaborationCoordinator?: WorkspaceCollaborationCoordinator
+    kernel?: WorkspaceKernel & { calls: string[] }
+    snapshotService?: unknown
   } = {}
 ) {
   const txPreviewCache = options.txPreviewCache ?? new WorkspaceTransactionPreviewCache()
-  const mockKernel = createMockKernel(rootPath, (tx) => {
+  const mockKernel = options.kernel ?? createMockKernel(rootPath, (tx) => {
     const sessionId = options.currentSessionId?.trim()
     if (sessionId) txPreviewCache.recordPrepared(rootPath, tx as any, sessionId)
   }, options.packageJsonContent)
@@ -255,7 +257,7 @@ function createDomainService(
     kernelRegistry,
     rootService,
     txPreviewCache,
-    {} as any, // snapshotService
+    (options.snapshotService ?? {}) as any, // snapshotService
     options.onWorkspaceFilesChanged,
     options.collaborationCoordinator
   )
@@ -306,6 +308,42 @@ test('WorkspaceDomainService: searchInFiles delegates to kernel search', async (
     const { domainService, mockKernel } = createDomainService(tmpDir)
     await domainService.searchInFiles({ query: 'test' })
     assert.ok(mockKernel.calls.includes('search'))
+  } finally {
+    await rm(tmpDir, { recursive: true })
+  }
+})
+
+test('WorkspaceDomainService: diffWorkspaceCheckpoint delegates to snapshot service', async () => {
+  const tmpDir = await mkdtemp(join(tmpdir(), 'ws-domain-'))
+  try {
+    const calls: any[] = []
+    const snapshotService = {
+      diff: async (input: any) => {
+        calls.push(input)
+        return {
+          changes: [
+            {
+              root: tmpDir,
+              path: 'a.txt',
+              patch: '@@\n+next\n',
+              additions: 1,
+              deletions: 0,
+              status: 'added',
+              binary: false,
+            },
+          ],
+          failedRoots: [],
+        }
+      },
+    }
+    const { domainService } = createDomainService(tmpDir, { snapshotService })
+    const before = { roots: [{ root: tmpDir, commitId: 'before' }] }
+    const after = { roots: [{ root: tmpDir, commitId: 'after' }] }
+
+    const result = await domainService.diffWorkspaceCheckpoint({ before, after })
+
+    assert.deepEqual(calls, [{ before, after }])
+    assert.equal(result.changes[0]?.path, 'a.txt')
   } finally {
     await rm(tmpDir, { recursive: true })
   }
@@ -367,6 +405,45 @@ test('WorkspaceTransactionPreviewCache ignores transactions without session owne
   assert.equal(cache.get('tx-session-required')?.sessionId, 'session-owned')
 })
 
+test('WorkspaceTransactionPreviewCache reloads persisted previews as reversible fallback evidence', async () => {
+  const tmpDir = await mkdtemp(join(tmpdir(), 'ws-preview-cache-'))
+  try {
+    const cachePath = join(tmpDir, 'preview-cache.json')
+    const cache = new WorkspaceTransactionPreviewCache(cachePath)
+    cache.recordPrepared(
+      '/repo',
+      {
+        transactionId: 'tx-persisted',
+        patches: [
+          {
+            path: 'created.ts',
+            oldContent: undefined,
+            newContent: 'generated\n',
+            metadata: { op: 'create_file' },
+          },
+          {
+            path: 'deleted.ts',
+            oldContent: 'old\n',
+            newContent: '',
+            metadata: { op: 'delete_file' },
+          },
+        ],
+      } as any,
+      'session-owned'
+    )
+
+    const reloaded = new WorkspaceTransactionPreviewCache(cachePath)
+    const entry = reloaded.get('tx-persisted')
+
+    assert.equal(entry?.preview.revertAvailable, true)
+    assert.equal(entry?.previews[0]?.revertAvailable, true)
+    assert.equal((entry?.previews[0] as any)?.deleted, false)
+    assert.equal((entry?.previews[1] as any)?.deleted, true)
+  } finally {
+    await rm(tmpDir, { recursive: true, force: true })
+  }
+})
+
 test('WorkspaceDomainService: rollbackFileChange calls kernel rollback', async () => {
   const tmpDir = await mkdtemp(join(tmpdir(), 'ws-domain-'))
   try {
@@ -379,6 +456,144 @@ test('WorkspaceDomainService: rollbackFileChange calls kernel rollback', async (
     assert.ok(mockKernel.calls.includes('rollback'))
   } finally {
     await rm(tmpDir, { recursive: true })
+  }
+})
+
+test('WorkspaceDomainService: rollbackFileChange replays persisted preview when original transaction is gone', async () => {
+  const tmpDir = await mkdtemp(join(tmpdir(), 'ws-domain-'))
+  try {
+    const cachePath = join(tmpDir, 'preview-cache.json')
+    const seeded = new WorkspaceTransactionPreviewCache(cachePath)
+    seeded.recordPrepared(
+      tmpDir,
+      {
+        transactionId: 'tx-persisted',
+        patches: [
+          {
+            path: 'created.ts',
+            oldContent: undefined,
+            newContent: 'generated\n',
+            metadata: { op: 'create_file' },
+          },
+        ],
+      } as any,
+      'chat-session-1'
+    )
+    const txPreviewCache = new WorkspaceTransactionPreviewCache(cachePath)
+    const preparedInputs: any[] = []
+    const mockKernel = createMockKernel(tmpDir)
+    mockKernel.getTransaction = () => undefined
+    mockKernel.rollback = async () => {
+      throw new Error('原事务不应被直接回滚')
+    }
+    mockKernel.prepareEdit = async (input: any) => {
+      preparedInputs.push(input)
+      return {
+        transactionId: 'tx-replay',
+        status: 'prepared',
+        patches: [],
+        changedFiles: ['created.ts'],
+        diff: '',
+        changedLines: 0,
+        risk: 'low',
+        createdAt: Date.now(),
+        baseSnapshots: [],
+      } as any
+    }
+    mockKernel.applyEdit = async (input: any) => {
+      mockKernel.calls.push(`apply:${input.transactionId}`)
+      return {
+        status: 'applied',
+        transactionId: input.transactionId,
+        changedFiles: ['created.ts'],
+        oldRevisions: {},
+        newRevisions: {},
+      } as any
+    }
+    const { domainService } = createDomainService(tmpDir, {
+      currentSessionId: 'chat-session-1',
+      txPreviewCache,
+      kernel: mockKernel,
+    })
+
+    const result = await domainService.rollbackFileChange('tx-persisted')
+
+    assert.equal(result.rolledBack, true)
+    assert.deepEqual(preparedInputs.map((input) => input.operations), [
+      [{ operation: { type: 'delete_file', path: 'created.ts' } }],
+    ])
+    assert.ok(mockKernel.calls.includes('apply:tx-replay'))
+  } finally {
+    await rm(tmpDir, { recursive: true, force: true })
+  }
+})
+
+test('WorkspaceDomainService: restoreFileChange replays persisted delete preview when original transaction is gone', async () => {
+  const tmpDir = await mkdtemp(join(tmpdir(), 'ws-domain-'))
+  try {
+    const cachePath = join(tmpDir, 'preview-cache.json')
+    const seeded = new WorkspaceTransactionPreviewCache(cachePath)
+    seeded.recordPrepared(
+      tmpDir,
+      {
+        transactionId: 'tx-delete-persisted',
+        patches: [
+          {
+            path: 'deleted.ts',
+            oldContent: 'old\n',
+            newContent: '',
+            metadata: { op: 'delete_file' },
+          },
+        ],
+      } as any,
+      'chat-session-1'
+    )
+    const txPreviewCache = new WorkspaceTransactionPreviewCache(cachePath)
+    const preparedInputs: any[] = []
+    const mockKernel = createMockKernel(tmpDir)
+    mockKernel.getTransaction = () => undefined
+    mockKernel.applyEdit = async (input: any) => {
+      if (input.transactionId === 'tx-delete-persisted') {
+        throw new Error('原事务不应被直接恢复')
+      }
+      mockKernel.calls.push(`apply:${input.transactionId}`)
+      return {
+        status: 'applied',
+        transactionId: input.transactionId,
+        changedFiles: ['deleted.ts'],
+        oldRevisions: {},
+        newRevisions: {},
+      } as any
+    }
+    mockKernel.prepareEdit = async (input: any) => {
+      preparedInputs.push(input)
+      return {
+        transactionId: 'tx-delete-replay',
+        status: 'prepared',
+        patches: [],
+        changedFiles: ['deleted.ts'],
+        diff: '',
+        changedLines: 0,
+        risk: 'low',
+        createdAt: Date.now(),
+        baseSnapshots: [],
+      } as any
+    }
+    const { domainService } = createDomainService(tmpDir, {
+      currentSessionId: 'chat-session-1',
+      txPreviewCache,
+      kernel: mockKernel,
+    })
+
+    const result = await domainService.restoreFileChange('tx-delete-persisted')
+
+    assert.equal(result.rolledBack, false)
+    assert.deepEqual(preparedInputs.map((input) => input.operations), [
+      [{ operation: { type: 'delete_file', path: 'deleted.ts' } }],
+    ])
+    assert.ok(mockKernel.calls.includes('apply:tx-delete-replay'))
+  } finally {
+    await rm(tmpDir, { recursive: true, force: true })
   }
 })
 

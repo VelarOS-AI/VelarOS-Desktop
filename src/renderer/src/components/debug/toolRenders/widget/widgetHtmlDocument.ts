@@ -1,64 +1,71 @@
+import type {
+  HtmlArtifactContentKind,
+  HtmlArtifactDocumentOptions,
+  HtmlArtifactRenderPatch,
+} from '@velaros/html-artifacts'
+import {
+  buildHtmlArtifactDocument,
+  buildHtmlArtifactShellDocument,
+  inferHtmlArtifactContentKind,
+} from '@velaros/html-artifacts'
+
 import { WIDGET_DESIGN_CSS, WIDGET_SVG_FIT_CSS } from './widgetDesignCss'
 import {
   WIDGET_MSG_ERROR,
   WIDGET_MSG_GENERIC,
   WIDGET_MSG_OPEN_LINK,
+  WIDGET_MSG_PATCH,
+  WIDGET_MSG_RENDER,
   WIDGET_MSG_RESIZE,
   WIDGET_MSG_SEND_PROMPT,
 } from './widgetToolConstants'
 
+const WIDGET_ROOT_ID = 'velaros-widget-root'
+const WIDGET_BRIDGE_MESSAGES = {
+  render: WIDGET_MSG_RENDER,
+  patch: WIDGET_MSG_PATCH,
+  resize: WIDGET_MSG_RESIZE,
+  sendPrompt: WIDGET_MSG_SEND_PROMPT,
+  openLink: WIDGET_MSG_OPEN_LINK,
+  generic: WIDGET_MSG_GENERIC,
+  error: WIDGET_MSG_ERROR,
+} as const
+
 export function getWidgetCodeLanguage(widgetCode: string): string {
-  const trimmedCode = widgetCode.trimStart()
-  return /^<svg[\s>]/i.test(trimmedCode) ? 'svg' : 'html'
+  return inferHtmlArtifactContentKind(widgetCode) === 'svg' ? 'svg' : 'html'
 }
 
-/** 注入组件沙箱头部的内联脚本，通过消息桥接到宿主。 */
-function bridgeHeadScript(): string {
-  return (
-    `window.sendPrompt=function(text){window.parent.postMessage({type:'${WIDGET_MSG_SEND_PROMPT}',prompt:String(text||'')},'*')};` +
-    `window.openLink=function(url){window.parent.postMessage({type:'${WIDGET_MSG_OPEN_LINK}',url:String(url||'')},'*')};` +
-    `window.widgetBridge={send:function(payload){window.parent.postMessage({type:'${WIDGET_MSG_GENERIC}',payload:payload},'*')}};` +
-    `window.addEventListener('error',function(event){window.parent.postMessage({type:'${WIDGET_MSG_ERROR}',message:String(event.message||'Widget error')},'*')});`
-  )
-}
-
-/** 注入主体末尾的内联脚本，通过观察和窗口事件同步宿主高度。 */
-function resizeTailScript(): string {
-  return (
-    `(function(){` +
-    `function reportHeight(){` +
-    `var h=Math.max(document.body.scrollHeight,document.documentElement.scrollHeight,document.body.offsetHeight,document.documentElement.offsetHeight);` +
-    `window.parent.postMessage({type:'${WIDGET_MSG_RESIZE}',height:h},'*');` +
-    `}` +
-    `if(window.ResizeObserver){new ResizeObserver(reportHeight).observe(document.body);}` +
-    `window.addEventListener('resize',reportHeight);` +
-    `window.addEventListener('load',function(){setTimeout(reportHeight,120);setTimeout(reportHeight,420);});` +
-    `setTimeout(reportHeight,40);` +
-    `})();`
-  )
-}
-
-export function buildWidgetHtml(widgetCode: string): string {
-  const isSvg = widgetCode.trimStart().startsWith('<svg')
-  const bodyStyle = isSvg
+function resolveWidgetBodyStyle(kind: HtmlArtifactContentKind): string {
+  return kind === 'svg'
     ? 'margin:0;width:100%;min-height:100%;background:transparent;color:var(--color-text-primary);'
     : 'margin:0;padding:16px;font-family:var(--font-sans);background:transparent;color:var(--color-text-primary);'
+}
 
-  const head =
-    `<!doctype html><html><head><meta charset="utf-8">` +
-    `<meta name="viewport" content="width=device-width,initial-scale=1">` +
-    `<style>${
-    WIDGET_DESIGN_CSS
-    }${isSvg ? WIDGET_SVG_FIT_CSS : ''
-    }body{${
-    bodyStyle
-    }}` +
-    `</style>` +
-    `<script>${
-    bridgeHeadScript()
-    }</script></head><body>`
+function buildWidgetDocumentOptions(widgetCode: string): HtmlArtifactDocumentOptions {
+  const contentKind = inferHtmlArtifactContentKind(widgetCode)
 
-  const tail = `<script>${  resizeTailScript()  }</script></body></html>`
+  return {
+    contentKind,
+    designCss: WIDGET_DESIGN_CSS,
+    svgFitCss: WIDGET_SVG_FIT_CSS,
+    bodyStyle: resolveWidgetBodyStyle(contentKind),
+    bridgeMessages: WIDGET_BRIDGE_MESSAGES,
+  }
+}
 
-  return head + widgetCode + tail
+export function buildWidgetHtml(
+  widgetCode: string,
+  patches: readonly HtmlArtifactRenderPatch[] = []
+): string {
+  return buildHtmlArtifactDocument(widgetCode, {
+    ...buildWidgetDocumentOptions(widgetCode),
+    initialPatches: patches,
+  })
+}
+
+export function buildWidgetFrameShellHtml(widgetCode: string): string {
+  return buildHtmlArtifactShellDocument({
+    ...buildWidgetDocumentOptions(widgetCode),
+    rootId: WIDGET_ROOT_ID,
+  })
 }

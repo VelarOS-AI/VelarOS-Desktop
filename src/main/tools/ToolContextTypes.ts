@@ -126,12 +126,24 @@ export interface ToolBackgroundJobOutputSnapshot {
   kind: string
   label: string
   status: 'running' | 'completed' | 'failed' | 'cancelled'
+  truncated?: boolean
+  omittedChars?: number
+  artifactError?: string
   output: string
 }
 
 export interface ReadToolBackgroundJobOutputInput {
   jobId: string
   mode: 'incremental' | 'snapshot'
+}
+
+export interface WaitToolBackgroundJobsInput {
+  jobIds?: readonly string[]
+  timeoutMs?: number
+}
+
+export interface CancelToolBackgroundJobInput {
+  jobId: string
 }
 
 /** 工具访问工作区文件、代码索引、Git 和命令执行的 API。 */
@@ -407,6 +419,14 @@ export interface ToolContext {
   /** 读取当前会话拥有的内核后台 job 输出。 */
   readBackgroundJobOutput?: (
     input: ReadToolBackgroundJobOutputInput
+  ) => Promise<Nullable<ToolBackgroundJobOutputSnapshot>>
+  /** 等待当前会话拥有的内核后台 job 完成，超时则返回当前快照。 */
+  waitBackgroundJobs?: (
+    input: WaitToolBackgroundJobsInput
+  ) => Promise<ToolBackgroundJobOutputSnapshot[]>
+  /** 取消当前会话拥有的单个内核后台 job。 */
+  cancelBackgroundJob?: (
+    input: CancelToolBackgroundJobInput
   ) => Promise<Nullable<ToolBackgroundJobOutputSnapshot>>
   /** 子 Agent 运行中请求父上下文扩展工具分类。父上下文中为空。 */
   requestToolCategoryAccess?: (

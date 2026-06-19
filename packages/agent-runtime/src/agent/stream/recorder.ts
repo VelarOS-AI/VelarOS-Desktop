@@ -15,8 +15,43 @@ const AbnormalProviderFinishReasonMessages: Record<string, string> = {
   repetition_truncation: 'Provider response may be truncated because the model repetition guard stopped generation.',
 }
 
+type StreamActivityDiagnostics = Pick<
+  StreamDiagnostics,
+  | 'totalChunks'
+  | 'partTypes'
+  | 'textDeltaChars'
+  | 'reasoningDeltaChars'
+  | 'rawVisibleChars'
+  | 'rawReasoningChars'
+  | 'toolCallCount'
+>
+
+type StreamFinishDiagnostics = Pick<StreamDiagnostics, 'finishReasons' | 'rawFinishReasons'>
+
+type StreamUsageDiagnostics = Pick<
+  StreamDiagnostics,
+  | 'inputTokens'
+  | 'outputTokens'
+  | 'visibleOutputTokens'
+  | 'totalTokens'
+  | 'reasoningTokens'
+  | 'cachedInputTokens'
+  | 'cacheReadInputTokens'
+  | 'cacheWriteInputTokens'
+  | 'costUsd'
+>
+
 class StreamDiagnosticRecorder {
   public createStreamDiagnostics(): StreamDiagnostics {
+    return {
+      ...this.createStreamActivityDiagnostics(),
+      ...this.createStreamFinishDiagnostics(),
+      ...this.createStreamUsageDiagnostics(),
+      rawSamples: [],
+    }
+  }
+
+  private createStreamActivityDiagnostics(): StreamActivityDiagnostics {
     return {
       totalChunks: 0,
       partTypes: {},
@@ -25,17 +60,27 @@ class StreamDiagnosticRecorder {
       rawVisibleChars: 0,
       rawReasoningChars: 0,
       toolCallCount: 0,
+    }
+  }
+
+  private createStreamFinishDiagnostics(): StreamFinishDiagnostics {
+    return {
       finishReasons: [],
       rawFinishReasons: [],
+    }
+  }
+
+  private createStreamUsageDiagnostics(): StreamUsageDiagnostics {
+    return {
       inputTokens: null,
       outputTokens: null,
+      visibleOutputTokens: null,
       totalTokens: null,
       reasoningTokens: null,
       cachedInputTokens: null,
       cacheReadInputTokens: null,
       cacheWriteInputTokens: null,
       costUsd: null,
-      rawSamples: [],
     }
   }
 
@@ -158,6 +203,10 @@ class StreamDiagnosticRecorder {
       this.readNestedNumber(usage, ['reasoningTokens']) ??
         this.readNestedNumber(usage, ['outputTokensDetails', 'reasoningTokens']) ??
         this.readNestedNumber(usage, ['completionTokensDetails', 'reasoningTokens'])
+    )
+    diagnostics.visibleOutputTokens = this.deriveVisibleOutputTokens(
+      diagnostics.outputTokens,
+      diagnostics.reasoningTokens
     )
     const cacheReadInputTokens =
       this.readNestedNumber(usage, ['cacheReadInputTokens']) ??
@@ -334,6 +383,16 @@ class StreamDiagnosticRecorder {
     if (!isPresent(right)) return left
 
     return Math.max(left, right)
+  }
+
+  private deriveVisibleOutputTokens(
+    outputTokens: Nullable<number>,
+    reasoningTokens: Nullable<number>
+  ): Nullable<number> {
+    if (!isFiniteNumber(outputTokens)) return null
+    if (!isFiniteNumber(reasoningTokens)) return outputTokens
+
+    return Math.max(outputTokens - reasoningTokens, 0)
   }
 
   private readContentTypes(value: unknown): string[] {

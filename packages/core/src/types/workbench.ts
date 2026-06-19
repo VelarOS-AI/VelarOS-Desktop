@@ -186,6 +186,7 @@ export interface WorkbenchGetCodeGraphResult {
 
 export type WorkbenchProjectAiRuleSource =
   | 'velar'
+  | 'reasonix'
   | 'codex'
   | 'claude'
   | 'cursor'
@@ -309,9 +310,9 @@ export interface WorkbenchLanguageServiceCompletionTextEdit {
 export interface WorkbenchLanguageServiceCompletionItem {
   label: string
   kind?: string
-  /** Signature, source module, or other middle-column metadata. */
+  /** 签名、来源模块或中间列展示的其他元数据。 */
   detail?: string
-  /** Return type or trailing type description shown on the right. */
+  /** 右侧展示的返回类型或尾随类型说明。 */
   returnType?: string
   documentation?: string
   insertText?: string
@@ -332,7 +333,7 @@ export interface WorkbenchLanguageServiceDiagnostic {
   severity: 'error' | 'warning' | 'info'
   message: string
   source?: string
-  /** TypeScript diagnostic code when available (e.g. 6133 unused local). */
+  /** 可用时返回 TypeScript 诊断码，例如 6133 未使用的局部变量。 */
   code?: number
   range: WorkbenchLanguageServiceRange
 }

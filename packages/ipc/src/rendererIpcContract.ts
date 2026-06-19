@@ -105,6 +105,8 @@ import type {
   SystemConfig,
   SystemDefaultEditorOption,
   SystemDeleteWorkspaceCheckpointRequest,
+  SystemDiffWorkspaceCheckpointRequest,
+  SystemDiffWorkspaceCheckpointResult,
   SystemFileChangePreviewResult,
   SystemLocalAttachmentFileRequest,
   SystemLocalAttachmentFileResult,
@@ -541,6 +543,9 @@ export interface RendererIpcMethodTable {
   restoreWorkspaceCheckpoint: (
     request: SystemRestoreWorkspaceCheckpointRequest
   ) => Promise<Result<SystemRestoreWorkspaceCheckpointResult>>
+  diffWorkspaceCheckpoint: (
+    request: SystemDiffWorkspaceCheckpointRequest
+  ) => Promise<Result<SystemDiffWorkspaceCheckpointResult>>
   deleteWorkspaceCheckpoint: (
     request: SystemDeleteWorkspaceCheckpointRequest
   ) => Promise<Result<void>>
@@ -733,6 +738,7 @@ export interface RendererIpcApi {
     | 'rollbackFileChange'
     | 'captureWorkspaceCheckpoint'
     | 'restoreWorkspaceCheckpoint'
+    | 'diffWorkspaceCheckpoint'
     | 'deleteWorkspaceCheckpoint'
     | 'getWorkspaceGitSummary'
     | 'getWorkspaceGitSummaries'

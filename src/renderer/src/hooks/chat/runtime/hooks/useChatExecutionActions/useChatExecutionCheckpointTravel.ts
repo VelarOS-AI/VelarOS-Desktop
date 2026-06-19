@@ -28,7 +28,7 @@ import {
   stepForward,
 } from '../../../state/session/conversationCheckpoints.pure'
 
-import type { WithWorkspaceMutationLock } from './workspaceMutationLock'
+import type { WithWorkspaceMutationLock } from '../workspaceMutationLock'
 
 export interface CheckpointTravelOptions {
   /** 是否同时还原工作区文件（false 时仅对话时间旅行，不动文件）。默认 false。 */

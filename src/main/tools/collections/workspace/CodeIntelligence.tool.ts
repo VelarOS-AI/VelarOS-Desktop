@@ -576,6 +576,11 @@ const codeGraphSchema = z.discriminatedUnion('action', [
     exactWord: z.boolean().optional(),
   }),
   z.object({
+    action: z.literal('language_diagnostics'),
+    ...languageFallbackCommonSchema,
+    path: z.string().min(1),
+  }),
+  z.object({
     action: z.literal('analyze_symbol_impact'),
     ...languageFallbackCommonSchema,
     symbol: z.string().min(1),
@@ -706,6 +711,14 @@ const codeGraph = defineWorkspaceVelaTool<z.input<typeof codeGraphSchema>>({
       case 'find_references': {
         const { action: _action, ...args } = parsed
         return executeLanguageServiceAction(codingLanguageNavigationTools.find_references, args, ctx)
+      }
+      case 'language_diagnostics': {
+        const { action: _action, ...args } = parsed
+        return executeLanguageServiceAction(
+          codingLanguageNavigationTools.language_diagnostics,
+          args,
+          ctx
+        )
       }
       case 'analyze_symbol_impact': {
         const { action: _action, ...args } = parsed

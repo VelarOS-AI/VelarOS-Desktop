@@ -794,6 +794,44 @@ test('ChatContextRetrievalService searches visible conversation history', async 
   assert.match(result.items[0]?.matchedText ?? '', /evidence ledger/i)
 })
 
+test('ChatContextRetrievalService explains empty conversation history search results', async () => {
+  const service = new ChatContextRetrievalService(
+    {
+      loadSessionPayloads: async () => ({
+        sessionId: 'session-1',
+        userMessages: {},
+        assistantMessages: {},
+        toolResults: {},
+      }),
+    } as any,
+    {
+      loadSessionMessages: async () => [
+        {
+          id: 'message-1',
+          role: 'user',
+          blocks: [{ type: 'text', text: 'Need to preserve Context OS evidence ledger' }],
+          timestamp: 100,
+        },
+      ],
+    } as any
+  )
+
+  const first = await service.searchConversationHistory({
+    sessionId: 'session-1',
+    query: 'unseen widget regression',
+  })
+  const second = await service.searchConversationHistory({
+    sessionId: 'session-1',
+    query: 'unseen widget regression',
+  })
+
+  assert.equal(first.items.length, 0)
+  assert.equal(first.retryHints?.some((hint) => hint.includes('不代表')), true)
+  assert.match(first.warning ?? '', /不代表/)
+  assert.match(second.warning ?? '', /已搜索过/)
+  assert.match(second.warning ?? '', /不代表/)
+})
+
 test('ChatContextRetrievalService persists and reuses a fresh retrieval index', async () => {
   let loadMessagesCount = 0
   let loadPayloadsCount = 0
@@ -1368,6 +1406,45 @@ test('ChatContextRetrievalService searches referenced terminal output', async ()
     assert.equal(result.items[0]?.handleId, 'tool:tool-terminal')
     assert.ok(result.items[0]?.matchReasons.includes('错误指纹'))
     assert.match(result.items[0]?.snippet ?? '', /fatal context os regression/)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('ChatContextRetrievalService explains empty terminal output search results', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'velaros-context-terminal-empty-'))
+  const logPath = join(dir, 'vela-command-context-empty.log')
+  await writeFile(logPath, 'compile ok\n', 'utf-8')
+
+  try {
+    const service = new ChatContextRetrievalService(
+      {
+        loadSessionPayloads: async () => ({
+          sessionId: 'session-1',
+          userMessages: {},
+          assistantMessages: {},
+          toolResults: {
+            'tool-terminal': {
+              serializedResult: JSON.stringify({ logPath }),
+              displayResult: { logPath },
+            },
+          },
+        }),
+      } as any,
+      {
+        loadSessionMessages: async () => [],
+      } as any
+    )
+
+    const result = await service.searchTerminalOutput({
+      sessionId: 'session-1',
+      query: 'fatal missing regression',
+    })
+
+    assert.equal(result.items.length, 0)
+    assert.equal(result.retryHints?.some((hint) => hint.includes('不代表')), true)
+    assert.equal(result.retryHints?.some((hint) => hint.includes('kind=conversation')), true)
+    assert.match(result.warning ?? '', /不代表/)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

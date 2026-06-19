@@ -1,6 +1,7 @@
 import { type ComponentType, Fragment, type ReactElement, type ReactNode } from 'react'
 import {
   ChatsCircleIcon,
+  CodeIcon,
   FileCodeIcon,
   FlowArrowIcon,
   ListChecksIcon,
@@ -51,6 +52,9 @@ export function ComposerAddMenuPrimaryPanel({
     canTogglePlanFeature,
     planModeActive,
     updatePlanMode,
+    canToggleHtmlArtifacts,
+    htmlArtifactsActive,
+    updateHtmlArtifacts,
     canToggleGoalMode,
     goalModeActive,
     updateGoalMode,
@@ -117,6 +121,34 @@ export function ComposerAddMenuPrimaryPanel({
               className={styles.composerMenuSwitch}
               onClick={(event) => event.stopPropagation()}
               onCheckedChange={updatePlanMode}
+            />
+          </Button>
+        ) : null
+      case 'html-artifact':
+        return canToggleHtmlArtifacts ? (
+          <Button
+            variant="ghost"
+            size="block"
+            {...menu.getLeafItemProps<HTMLButtonElement>({
+              className: menu.classes.item,
+            })}
+            aria-pressed={htmlArtifactsActive}
+            data-active={htmlArtifactsActive ? 'true' : 'false'}
+            onClick={() => updateHtmlArtifacts(!htmlArtifactsActive)}
+            disabled={disabled}
+          >
+            <CodeIcon size={14} />
+            <ComposerMenuItemBody
+              label={t('chat.composerHtmlArtifacts')}
+              help={t('chat.composerHtmlArtifactsHint')}
+            />
+            <Switch
+              size="xs"
+              checked={htmlArtifactsActive}
+              disabled={disabled}
+              className={styles.composerMenuSwitch}
+              onClick={(event) => event.stopPropagation()}
+              onCheckedChange={updateHtmlArtifacts}
             />
           </Button>
         ) : null

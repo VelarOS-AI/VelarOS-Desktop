@@ -5,7 +5,11 @@ import {
   getModelProviderManifest,
 } from '@velaros/core/constants/chat'
 import { isOpenRouterCompatibleProvider } from '@velaros/core/constants/modelCatalog'
-import type { AgentProviderAdapterConfig, ChatProviderId } from '@velaros/core/types'
+import type {
+  AgentProviderAdapterConfig,
+  ChatProviderId,
+  ReasoningLanguagePreference,
+} from '@velaros/core/types'
 
 import type {
   AuxiliaryModelSettingsCardProps,
@@ -67,9 +71,8 @@ export function useModelSettings(): UseModelSettingsReturn {
   const { debugFeaturesEnabled } = useRendererPreferences()
   const { modelProvider } = useSystemConfig()
   const {
-    autoTranslateThinking,
+    thinking,
     providerRuntimeConfigs,
-    setAutoTranslateThinking,
     setProviderRuntimeConfig,
   } = modelProvider
   const { config: cfg, error: chatConfigError, saveState, updateConfig } = useChatConfig()
@@ -188,10 +191,21 @@ export function useModelSettings(): UseModelSettingsReturn {
     copy: {
       autoTranslateLabel: t('settings.thinkingAutoTranslateLabel'),
       autoTranslateHint: t('settings.thinkingAutoTranslateHint'),
+      reasoningLanguageLabel: t('settings.reasoningLanguageLabel'),
+      reasoningLanguageHint: t('settings.reasoningLanguageHint'),
     },
-    autoTranslateThinking,
+    autoTranslateThinking: thinking.autoTranslateThinking,
+    reasoningLanguage: thinking.reasoningLanguage,
+    reasoningLanguageOptions: [
+      { value: 'auto', label: t('settings.reasoningLanguageAuto') },
+      { value: 'zh', label: t('settings.reasoningLanguageChinese') },
+      { value: 'en', label: t('settings.reasoningLanguageEnglish') },
+    ],
     onAutoTranslateThinkingChange: (enabled: boolean) => {
-      void setAutoTranslateThinking(enabled)
+      void thinking.setConfig({ autoTranslateThinking: enabled })
+    },
+    onReasoningLanguageChange: (preference: ReasoningLanguagePreference) => {
+      void thinking.setConfig({ reasoningLanguage: preference })
     },
   }
 

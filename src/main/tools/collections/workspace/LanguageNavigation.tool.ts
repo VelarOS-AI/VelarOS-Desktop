@@ -11,6 +11,8 @@ import {
   type FindImportsInput,
   type FindReferencesInput,
   type FindSymbolsInput,
+  type LanguageDiagnosticRecord,
+  type LanguageDiagnosticsInput,
   type LanguageExportRecord,
   type ListExportsInput,
 } from './LanguageService'
@@ -464,12 +466,72 @@ const analyzeSymbolImpact = defineWorkspaceVelaTool<{
     }),
 })
 
+const languageDiagnostics = defineWorkspaceVelaTool<LanguageDiagnosticsInput & {
+    language?: string
+    cwd?: string
+  }>({
+  name: 'language_diagnostics',
+  role: 'inspect',
+  category: 'workspace-inspect',
+  summary: '读取语言服务对单个文件的错误和警告诊断。',
+  suitable: ['改完 JS/TS 文件后需要快速查看类型、语法或建议诊断。'],
+  forbidden: ['不要把它当作完整测试或构建；最终验证仍应运行项目命令。'],
+  usage: ['传 path；可选 language、limit。'],
+  examples: [{ path: "src/App.tsx", limit: 50 }],
+  notes: ['当前内置 JS/TS 诊断；其他语言会列在 unsupportedServices。'],
+  permissions: ['fs:read'],
+  isConcurrencySafe: () => true,
+  schema: z.object({
+    language: languageSchema,
+    path: z.string().min(1).describe(
+      parameterDescription({
+        description: '要诊断的文件路径。',
+        usage: ['传相对工作区根目录的路径。'],
+      })
+    ),
+    limit: limitSchema,
+    extensions: extensionsSchema,
+    maxDepth: maxDepthSchema,
+    cwd: z.string().optional().describe(
+      parameterDescription({
+        description: '项目目录。',
+        usage: ['可传绝对路径，或相对当前工作区的路径。'],
+      })
+    ),
+  }),
+  execute: async (input, ctx) =>
+    runWithDirectory(ctx, input.cwd, async () => {
+      const services = selectLanguageServices(input)
+      const supportedServices = services.filter((service) => isFunction(service.getDiagnostics))
+      const unsupportedServices = services
+        .filter((service) => !isFunction(service.getDiagnostics))
+        .map((service) => ({ id: service.id, label: service.label }))
+      const results = await Promise.all(
+        supportedServices.map((service) => service.getDiagnostics!(ctx, input))
+      )
+      const diagnostics: LanguageDiagnosticRecord[] = results.flatMap(
+        (result) => result.diagnostics
+      )
+      diagnostics.sort((left, right) => left.path.localeCompare(right.path) || left.line - right.line)
+
+      return {
+        services: summarizeServices(supportedServices),
+        unsupportedServices,
+        diagnostics: diagnostics.slice(0, input.limit ?? DefaultLimit),
+        diagnosticCount: results.reduce((sum, result) => sum + result.diagnosticCount, 0),
+        scannedFiles: results.reduce((sum, result) => sum + result.scannedFiles, 0),
+        truncated: diagnostics.length > (input.limit ?? DefaultLimit) || mergeTruncated(results),
+      }
+    }),
+})
+
 const codingLanguageNavigationTools = {
   analyze_symbol_impact: analyzeSymbolImpact,
   find_importers: findImporters,
   find_imports: findImports,
   find_references: findReferences,
   find_symbols: findSymbols,
+  language_diagnostics: languageDiagnostics,
   list_exports: listExports,
 }
 export { codingLanguageNavigationTools }

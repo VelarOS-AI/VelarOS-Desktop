@@ -41,6 +41,7 @@ function readStoredPreview(value: any): Nullable<SystemFileChangePreviewResult> 
   const rootPath = value['rootPath']
   const path = value['path']
   const created = value['created']
+  const deleted = value['deleted']
   const rolledBack = value['rolledBack']
   const beforeContent = value['beforeContent']
   const afterContent = value['afterContent']
@@ -59,8 +60,9 @@ function readStoredPreview(value: any): Nullable<SystemFileChangePreviewResult> 
     rootPath: optionalWhen(isString, rootPath),
     path,
     created,
+    deleted: optionalWhen(isBoolean, deleted, false),
     rolledBack,
-    revertAvailable: false,
+    revertAvailable: true,
     beforeContent,
     afterContent,
   }
@@ -132,6 +134,7 @@ class WorkspaceTransactionPreviewCache {
       path: patch.path,
       // 与 WorkspaceDomainService.writeFile 保持一致：undefined ⇒ 新建文件。
       created: !isPresent(patch.oldContent),
+      deleted: this.isDeletePatch(patch),
       rolledBack: false,
       revertAvailable: true,
       beforeContent: patch.oldContent ?? '',
@@ -169,6 +172,11 @@ class WorkspaceTransactionPreviewCache {
 
   public get(transactionId: string): TransactionPreviewEntry | undefined {
     return this.cache.get(transactionId)
+  }
+
+  private isDeletePatch(patch: PreparedTransaction['patches'][number]): boolean {
+    const op = patch.metadata?.op
+    return op === 'delete_file' || op === 'rename_file_delete'
   }
 
   private evictOldestIfNeeded(): void {

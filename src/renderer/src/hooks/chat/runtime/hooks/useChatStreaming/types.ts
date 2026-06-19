@@ -7,11 +7,17 @@ import type {
 
 import type { PendingStreamSessionState } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
+import type { WithWorkspaceMutationLock } from '../workspaceMutationLock'
+
+export interface PrepareSessionStreamStartOptions {
+  htmlArtifactProtocolEnabled?: boolean
+}
 
 export interface UseChatStreamingOptions {
   locale: AppLocale
   stateRef: { current: ChatState }
   updateSession: (sessionId: string, updater: (session: ChatSession) => ChatSession) => void
+  runWorkspaceMutationQueued: WithWorkspaceMutationLock
   onRuntimeModelFallback?: (
     runtimeModel: StreamTurnContextPayload['roleRuntimeModel'],
     sessionId: string
@@ -22,7 +28,10 @@ export interface UseChatStreamingOptions {
 export interface UseChatStreamingReturn {
   streamingRef: { current: boolean }
   pendingClientRequestRef: { current: Nullable<SerializedMessage[]> }
-  prepareSessionStreamStart: (sessionId: string) => void
+  prepareSessionStreamStart: (
+    sessionId: string,
+    options?: PrepareSessionStreamStartOptions
+  ) => void
   interruptActiveStream: (summary: string) => void
   discardSessionStreamState: (sessionId: string) => void
   flushSessionCache: (sessionId: string) => void

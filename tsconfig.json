@@ -23,6 +23,8 @@
       "@velaros/computer-tools": ["./packages/computer-tools/src/index.ts"],
       "@velaros/core": ["./packages/core/src/index.ts"],
       "@velaros/core/*": ["./packages/core/src/*"],
+      "@velaros/html-artifacts": ["./packages/html-artifacts/src/index.ts"],
+      "@velaros/html-artifacts/*": ["./packages/html-artifacts/src/*"],
       "@velaros/ipc": ["./packages/ipc/src/index.ts"],
       "@velaros/ipc/*": ["./packages/ipc/src/*"],
       "@velaros/memory": ["./packages/memory/src/index.ts"],

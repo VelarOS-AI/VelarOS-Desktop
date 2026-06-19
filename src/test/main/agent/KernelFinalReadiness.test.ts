@@ -95,3 +95,32 @@ test('evaluateKernelFinalReadiness blocks final answer when latest verification 
   assert.equal(readiness.audit.result, 'blocked')
   assert.equal(readiness.audit.failedVerification, 1)
 })
+
+test('evaluateKernelFinalReadiness treats stale failed verification as missing verification after new edits', () => {
+  const readiness = evaluateKernelFinalReadiness({
+    autoVerificationMode: 'standard',
+    snapshot: {
+      modifiedPaths: ['src/main/chat/Service.ts'],
+      hasWorkspaceEdits: true,
+      hasWorkspaceInspection: true,
+      needsChangeInspection: false,
+      needsVerificationCommand: true,
+      reminderIssuedForCurrentEdits: false,
+      verificationReminderIssuedForCurrentEdits: false,
+      latestVerificationStatus: 'failed',
+      activeVerificationFailure: {
+        command: 'bun test src/test/old.test.ts',
+        status: 'failed',
+        issues: ['old failure before newer edits'],
+      },
+      consecutiveVerificationFailures: 1,
+    },
+  })
+
+  assert.equal(readiness.allowed, false)
+  assert.equal(readiness.reason, 'missing-verification')
+  assert.match(readiness.followupMessage ?? '', /still missing verification/)
+  assert.doesNotMatch(readiness.followupMessage ?? '', /old\.test\.ts/)
+  assert.equal(readiness.audit.missingVerification, 1)
+  assert.equal(readiness.audit.failedVerification, 0)
+})

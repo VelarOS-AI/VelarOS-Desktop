@@ -102,6 +102,7 @@
     "@velaros/computer-runtime": "workspace:*",
     "@velaros/computer-tools": "workspace:*",
     "@velaros/core": "workspace:*",
+    "@velaros/html-artifacts": "workspace:*",
     "@velaros/ipc": "workspace:*",
     "@velaros/memory": "workspace:*",
     "@velaros/model-runtime": "workspace:*",

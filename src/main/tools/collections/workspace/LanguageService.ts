@@ -55,6 +55,19 @@ export interface LanguageReferenceRecord {
   excerpt: string
 }
 
+export interface LanguageDiagnosticRecord {
+  path: string
+  line: number
+  column: number
+  endLine: number
+  endColumn: number
+  language: string
+  severity: 'error' | 'warning' | 'info'
+  message: string
+  source: string
+  code?: number
+}
+
 export interface LanguageSymbolResult {
   symbols: LanguageSymbolRecord[]
   symbolCount: number
@@ -95,6 +108,13 @@ export interface LanguageReferenceResult {
   truncated?: boolean
 }
 
+export interface LanguageDiagnosticsResult {
+  diagnostics: LanguageDiagnosticRecord[]
+  diagnosticCount: number
+  scannedFiles: number
+  truncated?: boolean
+}
+
 export interface FindSymbolsInput extends LanguageQueryInput {
   query?: string
   exportedOnly?: boolean
@@ -124,6 +144,10 @@ export interface FindImportersInput extends LanguageQueryInput {
   includeReExports?: boolean
 }
 
+export interface LanguageDiagnosticsInput extends LanguageQueryInput {
+  path: string
+}
+
 export interface LanguageNavigationService {
   id: string
   label: string
@@ -139,6 +163,10 @@ export interface LanguageNavigationService {
     ctx: LanguageToolContext,
     input: FindImportersInput
   ): Promise<LanguageImporterResult>
+  getDiagnostics?(
+    ctx: LanguageToolContext,
+    input: LanguageDiagnosticsInput
+  ): Promise<LanguageDiagnosticsResult>
 }
 
 export interface LanguageToolsPlugin {

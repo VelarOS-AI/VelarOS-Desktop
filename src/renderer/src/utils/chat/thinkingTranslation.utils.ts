@@ -14,6 +14,8 @@ export type ThinkingTranslationClickResolution =
   | { kind: 'show-cached' }
   | { kind: 'request-model'; sourceText: string }
 
+const StreamingThinkingTailChars = 12_000
+const StreamingThinkingTailLines = 240
 const CjkPattern = /[\u3400-\u9fff\uf900-\ufaff]/g
 const LatinPattern = /[A-Za-z]/g
 const MarkdownFencePattern = /```[\s\S]*?```/g
@@ -79,6 +81,37 @@ export function isThinkingTranslationVisible(
 
 export function getThinkingBlockDisplayText(block: ThinkingBlock, locale: AppLocale): string {
   return isThinkingTranslationVisible(block, locale) ? block.translatedText ?? block.text : block.text
+}
+
+export function getStreamingThinkingDisplayText(
+  text: string,
+  options: {
+    streaming: boolean
+    maxChars?: number
+    maxLines?: number
+  }
+): string {
+  if (!options.streaming) return text
+
+  let nextText = text
+  let truncated = false
+  const maxChars = options.maxChars ?? StreamingThinkingTailChars
+  const maxLines = options.maxLines ?? StreamingThinkingTailLines
+
+  if (maxChars > 0 && nextText.length > maxChars) {
+    nextText = nextText.slice(-maxChars)
+    truncated = true
+  }
+
+  if (maxLines > 0) {
+    const lines = nextText.split(/\r?\n/u)
+    if (lines.length > maxLines) {
+      nextText = lines.slice(-maxLines).join('\n')
+      truncated = true
+    }
+  }
+
+  return truncated ? `...\n${nextText}` : nextText
 }
 
 export function getThinkingTranslationButtonKind(

@@ -8,7 +8,11 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { KernelBackgroundJobManager } from '@velaros/agent-runtime'
+import {
+  InMemoryKernelBackgroundJobOutputStore,
+  KernelBackgroundJobManager,
+  type KernelBackgroundJobOutputStore,
+} from '@velaros/agent-runtime'
 
 test('KernelBackgroundJobManager tracks running jobs per session and drains completion notes once', () => {
   const jobs = new KernelBackgroundJobManager()
@@ -42,7 +46,7 @@ test('KernelBackgroundJobManager tracks running jobs per session and drains comp
   assert.equal(jobs.runningForSession('session-a').length, 0)
   assert.equal(
     jobs.drainCompletedNote('session-a'),
-    `Background job updates since your last message: Background task "review core" [${job.id}] completed: sub-agent finished; Background task "long test" [${failedJob.id}] failed: exit 1. Read their output or cancel still-running tasks if you need more detail.`
+    `Background job updates since your last message: Background task "review core" [${job.id}] completed: sub-agent finished; Background task "long test" [${failedJob.id}] failed: exit 1. Read, wait for, or cancel still-running tasks if you need more detail.`
   )
   assert.equal(jobs.drainCompletedNote('session-a'), null)
 })
@@ -58,8 +62,39 @@ test('KernelBackgroundJobManager cancels only the target session jobs', () => {
   assert.equal(jobs.runningForSession('session-b').length, 1)
   assert.equal(
     jobs.drainCompletedNote('session-a'),
-    `Background job updates since your last message: Background task "a" [${job.id}] cancelled. Read their output or cancel still-running tasks if you need more detail.`
+    `Background job updates since your last message: Background task "a" [${job.id}] cancelled. Read, wait for, or cancel still-running tasks if you need more detail.`
   )
+})
+
+test('KernelBackgroundJobManager cancels a selected session job and invokes its cancel handler', () => {
+  const jobs = new KernelBackgroundJobManager()
+  const cancelled: string[] = []
+  const job = jobs.start({
+    sessionId: 'session-a',
+    kind: 'task',
+    label: 'a',
+    onCancel: (cancelledJob) => {
+      cancelled.push(cancelledJob.id)
+    },
+  })
+  const otherSessionJob = jobs.start({ sessionId: 'session-b', kind: 'task', label: 'b' })
+
+  assert.equal(jobs.cancelForSession('session-b', job.id), null)
+  assert.equal(jobs.cancelForSession('session-a', otherSessionJob.id), null)
+
+  const result = jobs.cancelForSession('session-a', job.id)
+
+  assert.equal(result?.status, 'cancelled')
+  assert.deepEqual(cancelled, [job.id])
+  assert.equal(jobs.runningForSession('session-a').length, 0)
+  assert.deepEqual(jobs.snapshotOutputForSession('session-a', job.id), {
+    id: job.id,
+    sessionId: 'session-a',
+    kind: 'task',
+    label: 'a',
+    status: 'cancelled',
+    output: '',
+  })
 })
 
 test('KernelBackgroundJobManager cascades cancellation through background job lineage', () => {
@@ -120,7 +155,7 @@ test('KernelBackgroundJobManager queues one stalled warning after no visible out
   assert.equal(jobs.recordStalledJobs({ sessionId: 'session-a' }), 0)
   assert.equal(
     jobs.drainCompletedNote('session-a'),
-    `Background job updates since your last message: Background task "dev server" [${job.id}] may be stalled: no visible output for 1s. Read their output or cancel still-running tasks if you need more detail.`
+    `Background job updates since your last message: Background task "dev server" [${job.id}] may be stalled: no visible output for 1s. Read, wait for, or cancel still-running tasks if you need more detail.`
   )
 })
 
@@ -162,7 +197,7 @@ test('KernelBackgroundJobManager drains output incrementally within the owning s
     kind: 'bash',
     label: 'dev server',
     status: 'completed',
-    output: 'ready\nlistening\ndone\n',
+    output: 'ready\nlistening\ndone\nexit 0',
   })
   assert.deepEqual(jobs.readOutputForSession('session-a', job.id), {
     id: job.id,
@@ -170,6 +205,270 @@ test('KernelBackgroundJobManager drains output incrementally within the owning s
     kind: 'bash',
     label: 'dev server',
     status: 'completed',
-    output: 'done\n',
+    output: 'done\nexit 0',
+  })
+})
+
+test('KernelBackgroundJobManager exposes terminal completion results and failure errors through output readers', () => {
+  const jobs = new KernelBackgroundJobManager()
+  const completed = jobs.start({
+    sessionId: 'session-a',
+    kind: 'task',
+    label: 'review core',
+  })
+  const failed = jobs.start({
+    sessionId: 'session-a',
+    kind: 'bash',
+    label: 'long test',
+  })
+
+  jobs.complete(completed.id, { result: 'sub-agent finished' })
+  jobs.fail(failed.id, { error: 'exit 1' })
+
+  assert.deepEqual(jobs.readOutputForSession('session-a', completed.id), {
+    id: completed.id,
+    sessionId: 'session-a',
+    kind: 'task',
+    label: 'review core',
+    status: 'completed',
+    output: 'sub-agent finished',
+  })
+  assert.deepEqual(jobs.readOutputForSession('session-a', completed.id), {
+    id: completed.id,
+    sessionId: 'session-a',
+    kind: 'task',
+    label: 'review core',
+    status: 'completed',
+    output: '',
+  })
+  assert.deepEqual(jobs.snapshotOutputForSession('session-a', completed.id), {
+    id: completed.id,
+    sessionId: 'session-a',
+    kind: 'task',
+    label: 'review core',
+    status: 'completed',
+    output: 'sub-agent finished',
+  })
+  assert.deepEqual(jobs.readOutputForSession('session-a', failed.id), {
+    id: failed.id,
+    sessionId: 'session-a',
+    kind: 'bash',
+    label: 'long test',
+    status: 'failed',
+    output: 'exit 1',
+  })
+})
+
+test('KernelBackgroundJobManager caps cached output tail without corrupting incremental reads', () => {
+  const jobs = new KernelBackgroundJobManager({ outputMaxChars: 10 })
+  const job = jobs.start({
+    sessionId: 'session-a',
+    kind: 'bash',
+    label: 'verbose process',
+  })
+
+  jobs.appendOutput(job.id, 'ABCDEFGHIJKLMNO')
+
+  assert.deepEqual(jobs.snapshotOutputForSession('session-a', job.id), {
+    id: job.id,
+    sessionId: 'session-a',
+    kind: 'bash',
+    label: 'verbose process',
+    status: 'running',
+    truncated: true,
+    omittedChars: 5,
+    output: 'FGHIJKLMNO',
+  })
+  assert.deepEqual(jobs.readOutputForSession('session-a', job.id), {
+    id: job.id,
+    sessionId: 'session-a',
+    kind: 'bash',
+    label: 'verbose process',
+    status: 'running',
+    truncated: true,
+    omittedChars: 5,
+    output: 'FGHIJKLMNO',
+  })
+
+  jobs.appendOutput(job.id, 'PQRST')
+
+  assert.deepEqual(jobs.snapshotOutputForSession('session-a', job.id), {
+    id: job.id,
+    sessionId: 'session-a',
+    kind: 'bash',
+    label: 'verbose process',
+    status: 'running',
+    truncated: true,
+    omittedChars: 10,
+    output: 'KLMNOPQRST',
+  })
+  assert.deepEqual(jobs.readOutputForSession('session-a', job.id), {
+    id: job.id,
+    sessionId: 'session-a',
+    kind: 'bash',
+    label: 'verbose process',
+    status: 'running',
+    truncated: true,
+    omittedChars: 10,
+    output: 'PQRST',
+  })
+
+  jobs.appendOutput(job.id, 'UVWXYZ')
+
+  assert.deepEqual(jobs.snapshotOutputForSession('session-a', job.id), {
+    id: job.id,
+    sessionId: 'session-a',
+    kind: 'bash',
+    label: 'verbose process',
+    status: 'running',
+    truncated: true,
+    omittedChars: 16,
+    output: 'QRSTUVWXYZ',
+  })
+  assert.deepEqual(jobs.readOutputForSession('session-a', job.id), {
+    id: job.id,
+    sessionId: 'session-a',
+    kind: 'bash',
+    label: 'verbose process',
+    status: 'running',
+    truncated: true,
+    omittedChars: 16,
+    output: 'UVWXYZ',
+  })
+})
+
+test('KernelBackgroundJobManager reads artifact-backed output beyond the cached tail', () => {
+  const outputStore = new InMemoryKernelBackgroundJobOutputStore()
+  const jobs = new KernelBackgroundJobManager({
+    outputMaxChars: 10,
+    outputStore,
+  })
+  const job = jobs.start({
+    sessionId: 'session-a',
+    kind: 'bash',
+    label: 'verbose process',
+  })
+
+  jobs.appendOutput(job.id, 'ABCDEFGHIJKLMNO')
+
+  assert.deepEqual(jobs.readOutputForSession('session-a', job.id), {
+    id: job.id,
+    sessionId: 'session-a',
+    kind: 'bash',
+    label: 'verbose process',
+    status: 'running',
+    output: 'ABCDEFGHIJKLMNO',
+  })
+
+  jobs.appendOutput(job.id, 'PQRST')
+  jobs.complete(job.id, { result: 'exit 0' })
+
+  assert.deepEqual(jobs.readOutputForSession('session-a', job.id), {
+    id: job.id,
+    sessionId: 'session-a',
+    kind: 'bash',
+    label: 'verbose process',
+    status: 'completed',
+    output: 'PQRST\nexit 0',
+  })
+  assert.deepEqual(jobs.snapshotOutputForSession('session-a', job.id), {
+    id: job.id,
+    sessionId: 'session-a',
+    kind: 'bash',
+    label: 'verbose process',
+    status: 'completed',
+    output: 'ABCDEFGHIJKLMNOPQRST\nexit 0',
+  })
+  assert.equal(outputStore.get(job.id)?.output, 'ABCDEFGHIJKLMNOPQRST\nexit 0')
+})
+
+test('KernelBackgroundJobManager waits for selected jobs in session scope', async () => {
+  const jobs = new KernelBackgroundJobManager()
+  const running = jobs.start({ sessionId: 'session-a', kind: 'task', label: 'scan auth' })
+  const other = jobs.start({ sessionId: 'session-b', kind: 'task', label: 'other session' })
+
+  jobs.appendOutput(running.id, 'started')
+  jobs.appendOutput(other.id, 'ignored')
+
+  const waiting = jobs.waitForSession('session-a', {
+    jobIds: [running.id, other.id, 'missing-job'],
+    timeoutMs: 1_000,
+  })
+
+  await new Promise((resolve) => setTimeout(resolve, 5))
+  jobs.complete(running.id, { result: 'done' })
+
+  assert.deepEqual(await waiting, [
+    {
+      id: running.id,
+      sessionId: 'session-a',
+      kind: 'task',
+      label: 'scan auth',
+      status: 'completed',
+      output: 'started\ndone',
+    },
+  ])
+})
+
+test('KernelBackgroundJobManager wait times out with current running output', async () => {
+  const jobs = new KernelBackgroundJobManager()
+  const running = jobs.start({ sessionId: 'session-a', kind: 'task', label: 'long scan' })
+  jobs.appendOutput(running.id, 'halfway')
+
+  const result = await jobs.waitForSession('session-a', {
+    jobIds: [running.id],
+    timeoutMs: 1,
+  })
+
+  assert.deepEqual(result, [
+    {
+      id: running.id,
+      sessionId: 'session-a',
+      kind: 'task',
+      label: 'long scan',
+      status: 'running',
+      output: 'halfway',
+    },
+  ])
+})
+
+test('KernelBackgroundJobManager keeps successful jobs readable when artifact storage fails', () => {
+  class FailingOutputStore implements KernelBackgroundJobOutputStore {
+    public append(): void {
+      throw new Error('disk full')
+    }
+
+    public read(): null {
+      return null
+    }
+
+    public readAll(): null {
+      return null
+    }
+  }
+
+  const jobs = new KernelBackgroundJobManager({
+    outputMaxChars: 10,
+    outputStore: new FailingOutputStore(),
+  })
+  const job = jobs.start({
+    sessionId: 'session-a',
+    kind: 'bash',
+    label: 'verbose process',
+  })
+
+  jobs.appendOutput(job.id, 'ABCDEFGHIJKLMNO')
+  jobs.complete(job.id, { result: 'exit 0' })
+
+  assert.deepEqual(jobs.snapshotOutputForSession('session-a', job.id), {
+    id: job.id,
+    sessionId: 'session-a',
+    kind: 'bash',
+    label: 'verbose process',
+    status: 'completed',
+    truncated: true,
+    omittedChars: 12,
+    artifactError: 'disk full',
+    output: 'MNO\nexit 0\njob artifact incomplete: disk full',
   })
 })

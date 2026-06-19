@@ -41,6 +41,12 @@ const LazyToolCallBlock = lazy(async () =>
   }))
 )
 
+const LazyHtmlArtifactBlock = lazy(async () =>
+  import('@components/chat/conversation/artifacts/HtmlArtifactBlock').then((module) => ({
+    default: module.HtmlArtifactBlock,
+  }))
+)
+
 type MessageContentBlockRenderContext = {
   isStreaming: boolean
   autoCollapseThinking: boolean
@@ -112,6 +118,11 @@ const STRUCTURED_BLOCK_RENDERERS = {
         blockIndex={ctx.blockIndex}
         onTranslateThinkingBlock={ctx.onTranslateThinkingBlock}
       />
+    </Suspense>
+  ),
+  'html-artifact': (block) => (
+    <Suspense fallback={null}>
+      <LazyHtmlArtifactBlock block={block as Extract<ContentBlock, { type: 'html-artifact' }>} />
     </Suspense>
   ),
   'system-tool-install-suggestion': (block) => (
@@ -376,6 +387,8 @@ function areMessageContentBlockPropsEqual(
       return areThinkingBlockPropsEqual(prev, next)
     case 'tool-call':
       return areToolCallBlockPropsEqual(prev, next)
+    case 'html-artifact':
+      return true
     case 'user-action-card':
       return areUserActionCardBlockPropsEqual(prev, next)
     case 'workspace-switch-suggestion':

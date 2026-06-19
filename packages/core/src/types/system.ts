@@ -230,6 +230,7 @@ export interface SystemBrowserConfig {
 
 export type PermissionConfirmationMode = 'standard-open' | 'never-ask' | 'ask-every-time'
 export type ContextAttentionRouterMode = 'off' | 'shadow' | 'guarded' | 'active'
+export type ReasoningLanguagePreference = 'auto' | 'zh' | 'en'
 
 export interface SystemAdvancedRuntimeConfig {
   runProfileOverride: RunProfileSelectionId
@@ -242,6 +243,7 @@ export interface SystemAdvancedRuntimeConfig {
 
 export interface SystemConfig {
   thinkingDepth: ThinkingDepth
+  reasoningLanguage: ReasoningLanguagePreference
   autoTranslateThinking: boolean
   autoVerificationMode: AutoVerificationMode
   defaultEditor: SystemDefaultEditorId
@@ -1464,9 +1466,11 @@ export interface SystemFileChangePreviewResult {
   rootPath?: string
   path: string
   created: boolean
+  /** true 表示该事务应用后删除了这个路径；持久化补偿回放需要区分删除与写成空文件。 */
+  deleted?: boolean
   rolledBack: boolean
   /**
-   * false 表示该 diff 快照只用于展示，通常来自持久化缓存里已失去实时事务的预览。
+   * false 表示该 diff 快照只用于展示，不能通过实时事务或持久化补偿事务回退/恢复。
    */
   revertAvailable?: boolean
   beforeContent: string
@@ -1518,6 +1522,27 @@ export interface WorkspaceCheckpointSnapshot {
   roots: WorkspaceRootCheckpoint[]
 }
 
+export type WorkspaceCheckpointFileDiffStatus = 'added' | 'deleted' | 'modified'
+
+export interface WorkspaceCheckpointFileDiff {
+  /** 该 diff 所属的 git 根绝对路径。 */
+  root: string
+  /** 相对该 root 的文件路径。 */
+  path: string
+  patch: string
+  additions: number
+  deletions: number
+  status: WorkspaceCheckpointFileDiffStatus
+  binary: boolean
+}
+
+export interface WorkspaceCheckpointDiffFailure {
+  root: string
+  fromCommitId: string
+  toCommitId: string
+  error: string
+}
+
 export interface SystemCaptureWorkspaceCheckpointRequest extends SystemSessionRequest {
   checkpointId: string
   label?: string
@@ -1551,6 +1576,16 @@ export interface WorkspaceCheckpointRestoreFailure {
 export interface SystemDeleteWorkspaceCheckpointRequest extends SystemSessionRequest {
   checkpointId: string
   snapshot: WorkspaceCheckpointSnapshot
+}
+
+export interface SystemDiffWorkspaceCheckpointRequest extends SystemSessionRequest {
+  before: WorkspaceCheckpointSnapshot
+  after: WorkspaceCheckpointSnapshot
+}
+
+export interface SystemDiffWorkspaceCheckpointResult {
+  changes: WorkspaceCheckpointFileDiff[]
+  failedRoots: WorkspaceCheckpointDiffFailure[]
 }
 
 export interface SystemOpenApplicationOptions {

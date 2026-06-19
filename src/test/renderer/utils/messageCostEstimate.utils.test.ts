@@ -137,6 +137,38 @@ test('session cost estimate prefers provider token usage when available', () => 
   assert.equal(estimate.turnCount, 1)
 })
 
+test('session cost estimate prefers runtime visible output tokens when available', () => {
+  const estimate = estimateSessionCost({
+    provider: 'openai',
+    model: 'gpt-5.4-mini',
+    messages: [
+      createChatMessage('user', 'hello', 1),
+      createChatMessage('assistant', 'hi there', 2),
+    ],
+    usageTelemetry: [
+      {
+        kind: 'usage-telemetry',
+        turn: 1,
+        provider: 'openai',
+        model: 'gpt-5.4-mini',
+        inputTokens: 1_000,
+        outputTokens: 500,
+        visibleOutputTokens: 25,
+        totalTokens: 1_500,
+        reasoningTokens: 475,
+        cachedInputTokens: null,
+        source: 'provider',
+        confidence: 'high',
+        timestamp: 10,
+      },
+    ],
+  })
+
+  assert.ok(estimate)
+  assert.equal(estimate.isRuntimeBacked, true)
+  assert.equal(estimate.outputTokens, 25)
+})
+
 test('session cost estimate uses provider-reported cost when available', () => {
   const estimate = estimateSessionCost({
     provider: 'openai',

@@ -53,6 +53,7 @@ export type ChatPromptFeatureId =
   | 'office-latex-pdf'
   | 'browser'
   | 'computer-use'
+  | 'html-artifact'
   | 'widget'
 
 export type BrowserControlMode = 'code-first' | 'screen-first'

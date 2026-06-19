@@ -169,6 +169,7 @@ export enum IpcChannel {
   System_RestoreFileChange = 'system:restore-file-change',
   System_CaptureWorkspaceCheckpoint = 'system:capture-workspace-checkpoint',
   System_RestoreWorkspaceCheckpoint = 'system:restore-workspace-checkpoint',
+  System_DiffWorkspaceCheckpoint = 'system:diff-workspace-checkpoint',
   System_DeleteWorkspaceCheckpoint = 'system:delete-workspace-checkpoint',
   System_RefreshShellEnvironment = 'system:refresh-shell-environment',
   System_InstallTool = 'system:install-tool',

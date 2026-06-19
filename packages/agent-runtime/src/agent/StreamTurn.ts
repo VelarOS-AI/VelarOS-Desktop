@@ -7,6 +7,7 @@ import type {
   ChatRuntimeEvent,
   ContextAttentionRouterMode,
   ModelRequestOptions,
+  ReasoningLanguagePreference,
   StreamAssistantRawPayload,
 } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
@@ -148,6 +149,8 @@ export interface ExecuteStreamTurnArgs<
   stableCutoff?: LooseOptional<number>
   /** 当前消息历史；本 helper 会在成功后追加 assistant 消息。 */
   history: ModelMessage[]
+  /** 可见 reasoning/thinking 文本语言偏好；auto 时不改写 user turn。 */
+  reasoningLanguage?: ReasoningLanguagePreference
   /** 当前模型上下文窗口；用于最终 provider payload send gate。 */
   contextWindow?: LooseOptional<number>
   /** loop 侧已经带上输出预留、安全余量和校准系数的估算配置。 */
@@ -293,6 +296,7 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
                   leadingMessages: systemDelivery.leadingMessages,
                   phase: 'stream',
                   turn: args.turn,
+                  reasoningLanguage: args.reasoningLanguage,
                   payloadStore: args.toolContext.contextPayloadStore,
                   toolContext: args.toolContext,
                   model: args.model,

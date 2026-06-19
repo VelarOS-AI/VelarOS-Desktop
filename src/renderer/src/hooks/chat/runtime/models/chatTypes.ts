@@ -21,6 +21,8 @@ import type {
   StreamContextUsagePressureKind,
   StreamContextUsageZoneDiagnostic,
   StreamExecutionGraphPayload,
+  WorkspaceCheckpointDiffFailure,
+  WorkspaceCheckpointFileDiff,
   StreamTurnContextPayload,
   StreamUsageTelemetryPayload,
   StreamWorkerThreadPayload,
@@ -49,6 +51,13 @@ export type ChatRuntimeContextUsageEstimateSource =
   | StreamContextUsageEstimateSource
   | 'context-view-compaction'
 
+export interface ChatMessageWorkspaceCheckpointDiff {
+  capturedAt: number
+  changes: WorkspaceCheckpointFileDiff[]
+  failedRoots: WorkspaceCheckpointDiffFailure[]
+  error: Nullable<string>
+}
+
 export interface ChatMessageRunMarker {
   messageId: string
   status: ChatMessageRunMarkerStatus
@@ -56,6 +65,7 @@ export interface ChatMessageRunMarker {
   turnCount: Nullable<number>
   turnKind: Nullable<ChatMessageRunMarkerTurnKind>
   goalMode?: boolean
+  workspaceCheckpointDiff?: ChatMessageWorkspaceCheckpointDiff
   timestamp: number
 }
 

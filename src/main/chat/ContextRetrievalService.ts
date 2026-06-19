@@ -295,6 +295,11 @@ class ChatContextRetrievalService {
         matchReasons: item.matchReasons,
       })),
     })
+    const retryHints = this.buildEmptySearchRetryHints({
+      kind: 'conversation-history',
+      matchedCount: matchedItems.length,
+      totalCandidates: totalMessages,
+    })
 
     return {
       sessionId,
@@ -302,7 +307,8 @@ class ChatContextRetrievalService {
       totalMessages: index.messages.length,
       items,
       trace,
-      warning: trace.warning,
+      retryHints: retryHints.isEmpty ? undefined : retryHints,
+      warning: this.combineSearchWarnings(trace.warning, retryHints),
     }
   }
 
@@ -473,16 +479,17 @@ class ChatContextRetrievalService {
       return left.logPath.localeCompare(right.logPath)
     })
     const returnedItems = sortedItems.slice(0, maxResults)
+    const totalLogReferences = index.toolPayloads.reduce(
+      (total, toolPayload) => total + toolPayload.logReferences.length,
+      0
+    )
     const trace = this.queryTraceStore.record({
       sessionId,
       retrievalScopeId,
       kind: 'terminal-output',
       query,
       registration: queryRegistration,
-      totalCandidates: index.toolPayloads.reduce(
-        (total, toolPayload) => total + toolPayload.logReferences.length,
-        0
-      ),
+      totalCandidates: totalLogReferences,
       matchedCount: sortedItems.length,
       matchedScores: sortedItems.map((item) => item.score),
       returnedItems: returnedItems.map((item) => ({
@@ -491,13 +498,19 @@ class ChatContextRetrievalService {
         matchReasons: item.matchReasons,
       })),
     })
+    const retryHints = this.buildEmptySearchRetryHints({
+      kind: 'terminal-output',
+      matchedCount: sortedItems.length,
+      totalCandidates: totalLogReferences,
+    })
 
     return {
       sessionId,
       query,
       items: returnedItems,
       trace,
-      warning: trace.warning,
+      retryHints: retryHints.isEmpty ? undefined : retryHints,
+      warning: this.combineSearchWarnings(trace.warning, retryHints),
     }
   }
 
@@ -604,6 +617,50 @@ class ChatContextRetrievalService {
       })
       .slice(0, this.terminalOutputPayloadCandidateLimit)
       .map((item) => item.toolPayload)
+  }
+
+  private buildEmptySearchRetryHints(input: {
+    kind: 'conversation-history' | 'terminal-output'
+    matchedCount: number
+    totalCandidates: number
+  }): string[] {
+    if (input.matchedCount > 0) return []
+
+    const hints = [
+      '0 条召回不代表事件没有发生；只表示当前已索引范围和本次 query 没命中。',
+      '请换用更少、更罕见的文件名、符号名、错误指纹或用户原话关键词重新搜索。',
+    ]
+
+    if (input.totalCandidates <= 0) {
+      hints.push(
+        input.kind === 'terminal-output'
+          ? '当前会话没有可搜索的内部终端日志引用；需要命令输出时应先确认相关工具结果是否保存了 logPath。'
+          : '当前会话还没有可搜索的历史消息；需要当前状态时请改用工作区或系统检查工具。'
+      )
+    }
+
+    if (input.kind === 'terminal-output') {
+      hints.push(
+        'terminal 搜索只覆盖内部命令日志；如果要找对话结论、普通工具摘要或保存 payload，请用 recall_context kind=conversation/all 或按 ref 精确取回。'
+      )
+    } else {
+      hints.push(
+        'conversation 搜索只覆盖已索引聊天记录；如果要找命令输出或测试日志，请用 recall_context kind=terminal/all。'
+      )
+    }
+
+    return hints
+  }
+
+  private combineSearchWarnings(
+    traceWarning: LooseOptional<string>,
+    retryHints: string[]
+  ): LooseOptional<string> {
+    const parts = [traceWarning, ...retryHints].filter((part): part is string =>
+      Boolean(part?.trim())
+    )
+
+    return parts.isEmpty ? null : parts.join(' ')
   }
 
   private async readReferencedLogsOnce(input: {

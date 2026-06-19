@@ -858,6 +858,91 @@ test('sanitizeHistory enforces an aggregate model tool-result budget', () => {
   )
 })
 
+test('sanitizeHistory preserves legacy text failure results during conversation micro-compaction', () => {
+  const toolCount = 8
+  const failureValue = `error: apply_patch failed\n${'diff-context '.repeat(700)}`
+  const history: ModelMessage[] = [
+    { role: 'user', content: 'inspect the failed edit and continue' },
+    {
+      role: 'assistant',
+      content: Array.from({ length: toolCount }, (_, index) => ({
+        type: 'tool-call' as const,
+        toolCallId: `tool-${index}`,
+        toolName: 'run_command',
+        input: { cmd: `command-${index}` },
+      })),
+    },
+    {
+      role: 'tool',
+      content: Array.from({ length: toolCount }, (_, index) => ({
+        type: 'tool-result' as const,
+        toolCallId: `tool-${index}`,
+        toolName: 'run_command',
+        output: {
+          type: 'text' as const,
+          value: index === 0 ? failureValue : `${index}:${'success-output '.repeat(700)}`,
+        },
+      })),
+    },
+  ]
+
+  const sanitization = helper.sanitizeHistory(history)
+  const toolMessage = sanitization.history[2] as {
+    content: Array<{ output?: { value?: string } }>
+  }
+  const values = toolMessage.content.map((part) => part.output?.value ?? '')
+
+  assert.equal(values[0], failureValue)
+  assert.ok(
+    values[1]?.includes('"__contextRef":"micro-compacted-tool-result"'),
+    'non-failure stale output should still be compacted'
+  )
+})
+
+test('sanitizeHistory preserves serialized JSON object failure results during conversation micro-compaction', () => {
+  const toolCount = 8
+  const failureValue = JSON.stringify({
+    error: 'apply_patch failed',
+    stderr: 'diff-context '.repeat(700),
+  })
+  const history: ModelMessage[] = [
+    { role: 'user', content: 'inspect the failed edit and continue' },
+    {
+      role: 'assistant',
+      content: Array.from({ length: toolCount }, (_, index) => ({
+        type: 'tool-call' as const,
+        toolCallId: `tool-${index}`,
+        toolName: 'run_command',
+        input: { cmd: `command-${index}` },
+      })),
+    },
+    {
+      role: 'tool',
+      content: Array.from({ length: toolCount }, (_, index) => ({
+        type: 'tool-result' as const,
+        toolCallId: `tool-${index}`,
+        toolName: 'run_command',
+        output: {
+          type: 'text' as const,
+          value: index === 0 ? failureValue : `${index}:${'success-output '.repeat(700)}`,
+        },
+      })),
+    },
+  ]
+
+  const sanitization = helper.sanitizeHistory(history)
+  const toolMessage = sanitization.history[2] as {
+    content: Array<{ output?: { value?: string } }>
+  }
+  const values = toolMessage.content.map((part) => part.output?.value ?? '')
+
+  assert.equal(values[0], failureValue)
+  assert.ok(
+    values[1]?.includes('"__contextRef":"micro-compacted-tool-result"'),
+    'non-failure stale output should still be compacted'
+  )
+})
+
 test('sanitizeHistory preserves error tool results while enforcing aggregate budget', () => {
   const toolCount = 51
   const errorValue = `error: failed to apply patch\n${'stack-frame '.repeat(540)}`
@@ -905,6 +990,48 @@ test('sanitizeHistory preserves error tool results while enforcing aggregate bud
   assert.ok(
     values.slice(1).some((value) => value.includes('"__truncated":true')),
     '成功工具结果仍应在总预算压力下被截断'
+  )
+})
+
+test('sanitizeHistory preserves legacy text failure results while enforcing aggregate budget', () => {
+  const toolCount = 51
+  const failureValue = `blocked: permission denied\n${'policy-detail '.repeat(540)}`
+  const history: ModelMessage[] = [
+    {
+      role: 'assistant',
+      content: Array.from({ length: toolCount }, (_, index) => ({
+        type: 'tool-call' as const,
+        toolCallId: `tool-${index}`,
+        toolName: 'run_command',
+        input: { cmd: `command-${index}` },
+      })),
+    },
+    {
+      role: 'tool',
+      content: Array.from({ length: toolCount }, (_, index) => ({
+        type: 'tool-result' as const,
+        toolCallId: `tool-${index}`,
+        toolName: 'run_command',
+        output: {
+          type: 'text' as const,
+          value: index === 0 ? failureValue : `${index}:${'y'.repeat(6_000)}`,
+        },
+      })),
+    },
+  ]
+
+  const sanitization = helper.sanitizeHistory(history, {
+    skipConversationScopedToolCompaction: true,
+  })
+  const toolMessage = sanitization.history[1] as {
+    content: Array<{ output?: { value?: string } }>
+  }
+  const values = toolMessage.content.map((part) => part.output?.value ?? '')
+
+  assert.equal(values[0], failureValue)
+  assert.ok(
+    values.slice(1).some((value) => value.includes('"__truncated":true')),
+    'successful historical outputs should still be truncated under aggregate pressure'
   )
 })
 

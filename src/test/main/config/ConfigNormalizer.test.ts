@@ -183,6 +183,31 @@ test('ConfigStoreNormalizer defaults automatic thinking translation off and pres
   assert.equal(invalidStore.system.autoTranslateThinking, false)
 })
 
+test('ConfigStoreNormalizer defaults reasoning language to auto and preserves explicit preferences', () => {
+  const normalizer = new ConfigStoreNormalizer()
+  const defaultStore = normalizer.normalizeStore({} as any)
+  const zhStore = normalizer.normalizeStore({
+    system: {
+      reasoningLanguage: 'zh',
+    },
+  } as any)
+  const enStore = normalizer.normalizeStore({
+    system: {
+      reasoningLanguage: 'en',
+    },
+  } as any)
+  const invalidStore = normalizer.normalizeStore({
+    system: {
+      reasoningLanguage: 'jp',
+    },
+  } as any)
+
+  assert.equal(defaultStore.system.reasoningLanguage, 'auto')
+  assert.equal(zhStore.system.reasoningLanguage, 'zh')
+  assert.equal(enStore.system.reasoningLanguage, 'en')
+  assert.equal(invalidStore.system.reasoningLanguage, 'auto')
+})
+
 test('ConfigStoreNormalizer migrates git private key config and preserves auth fields', () => {
   const normalizer = new ConfigStoreNormalizer()
   const legacyStore = normalizer.normalizeStore({

@@ -94,6 +94,15 @@ function liveBranchState(
   }
 }
 
+function inactiveCheckpointTimeline(
+  checkpoints: ChatSession['checkpoints']
+): ChatSession['checkpoints'] {
+  return {
+    checkpoints: [...checkpoints.checkpoints],
+    activeCheckpointId: null,
+  }
+}
+
 function withLiveFromState(session: ChatSession, state: ConversationBranchState): ChatSession {
   return {
     ...session,
@@ -267,7 +276,7 @@ export function divergeIntoNewBranch(
       messageRunMarkers: head.messageRunMarkers,
       trace: head.trace,
       turnContexts: head.turnContexts,
-      checkpoints: { checkpoints: fork.evicted, activeCheckpointId: null },
+      checkpoints: inactiveCheckpointTimeline(session.checkpoints),
       headSnapshot: null,
       workspaceSnapshot: head.workspaceSnapshot,
       workspaceCheckpointId: head.workspaceCheckpointId,
@@ -387,18 +396,29 @@ export function collectSessionWorkspaceSnapshots(session: ChatSession): EvictedW
   return entries
 }
 
+function workspaceSnapshotRefKey(entry: EvictedWorkspaceSnapshot): string {
+  const roots = entry.snapshot.roots
+    .map((root) => `${root.root}\u0000${root.commitId}`)
+    .sort()
+    .join('\u0001')
+  return `${entry.checkpointId}\u0002${roots}`
+}
+
 /** 删除一个归档分支（不可删活动分支），并上报其工作区快照供清理。 */
 export function removeBranch(session: ChatSession, branchId: string): RemoveBranchResult {
   if (branchId === session.activeBranchId) return { session, evicted: [] }
   const target = findBranch(session, branchId)
   if (!isPresent(target)) return { session, evicted: [] }
   if (session.branches.some((branch) => branch.parentBranchId === branchId)) return { session, evicted: [] }
-  const evicted = isPresent(target.state) ? collectBranchWorkspaceSnapshots(target.state) : []
-  return {
-    session: {
-      ...session,
-      branches: session.branches.filter((branch) => branch.id !== branchId),
-    },
-    evicted,
+  const nextSession = {
+    ...session,
+    branches: session.branches.filter((branch) => branch.id !== branchId),
   }
+  const retained = new Set(collectSessionWorkspaceSnapshots(nextSession).map(workspaceSnapshotRefKey))
+  const evicted = isPresent(target.state)
+    ? collectBranchWorkspaceSnapshots(target.state).filter(
+        (entry) => !retained.has(workspaceSnapshotRefKey(entry))
+      )
+    : []
+  return { session: nextSession, evicted }
 }

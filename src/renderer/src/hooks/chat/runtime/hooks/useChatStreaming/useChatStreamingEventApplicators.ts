@@ -11,6 +11,7 @@ import {
   getChatStreamConsumer,
   wasChatStreamUserAborted,
 } from '@hooks/chat/runtime/models/chatStreamingStore'
+import { replayAcceptedPendingLogEntries } from '@hooks/chat/runtime/models/chatStreamingPendingReplay'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 
 import { ChatStreamEventApplicator } from '../../effects/ChatStreamEventApplicator'
@@ -70,14 +71,13 @@ export function useChatStreamingEventApplicators({
 
   const replayPendingLog = useMemoizedFn((sessionId: string): void => {
     const consumer = getChatStreamConsumer(sessionId)
-    for (const entry of consumer.drainPending()) {
-      if (!registry.acceptStreamSequence(sessionId, entry.sequence)) {
-        continue
-      }
-      applicator.replayLogEntry(sessionId, entry)
-    }
-    typing.flushPendingTextDelta(sessionId, true)
-    typing.finalizePendingStop(sessionId)
+    replayAcceptedPendingLogEntries({
+      consumer,
+      finalizePendingStop: typing.finalizePendingStop,
+      flushPendingTextDelta: typing.flushPendingTextDelta,
+      replayLogEntry: applicator.replayLogEntry.bind(applicator),
+      sessionId,
+    })
   })
 
   const applyStreamSnapshot = useMemoizedFn((snapshot: ChatStreamSnapshot): void => {

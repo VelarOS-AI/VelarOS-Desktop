@@ -214,6 +214,10 @@ interface ToolExecutionFailureInput {
   isConcurrencySafe: boolean
 }
 
+function hasPlanModeShellControlOperator(command: string): boolean {
+  return /(\r|\n|&&|\|\||\$\(|[`;&|<>#])/.test(command)
+}
+
 /**
  * 工具执行策略。
  *
@@ -705,7 +709,9 @@ class ToolExecutionPolicy {
     if (input.args.background) return false
 
     const command = input.args.command
-    return isString(command) && isShellCommandReadOnly(command)
+    return isString(command) &&
+      !hasPlanModeShellControlOperator(command) &&
+      isShellCommandReadOnly(command)
   }
 
   /**

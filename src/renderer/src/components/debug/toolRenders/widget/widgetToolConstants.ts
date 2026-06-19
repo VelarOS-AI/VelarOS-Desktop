@@ -1,5 +1,5 @@
-/** 嵌入预览用 HTML 组件沙箱的权限策略。 */
-export const WIDGET_IFRAME_SANDBOX = 'allow-scripts allow-same-origin'
+/** 嵌入预览用 HTML 组件沙箱权限：只允许运行脚本，通过 postMessage 和宿主通信。 */
+export const WIDGET_IFRAME_SANDBOX = 'allow-scripts'
 
 export const DEFAULT_WIDGET_HEIGHT = 400
 export const MIN_WIDGET_HEIGHT = 120
@@ -11,3 +11,5 @@ export const WIDGET_MSG_SEND_PROMPT = 'velaros-widget-send-prompt'
 export const WIDGET_MSG_OPEN_LINK = 'velaros-widget-open-link'
 export const WIDGET_MSG_GENERIC = 'velaros-widget-message'
 export const WIDGET_MSG_ERROR = 'velaros-widget-error'
+export const WIDGET_MSG_RENDER = 'velaros-widget-render'
+export const WIDGET_MSG_PATCH = 'velaros-widget-patch'

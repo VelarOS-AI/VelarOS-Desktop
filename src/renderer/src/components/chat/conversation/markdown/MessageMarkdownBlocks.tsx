@@ -36,6 +36,7 @@ import {
 import { useTimerScope } from '@hooks/generic'
 import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
 import {
+  getStreamingThinkingDisplayText,
   getThinkingBlockDisplayText,
   getThinkingTranslationButtonKind,
   shouldAutoTranslateThinkingBlock,
@@ -200,13 +201,14 @@ function ThinkingBlockInner({
   }) => Promise<void>
 }): Nullable<ReactElement> {
   const { t, locale } = useI18n()
-  const { autoTranslateThinking } = useSystemConfig().modelProvider
+  const { autoTranslateThinking } = useSystemConfig().modelProvider.thinking
   const [expanded, setExpanded] = useState(() => isStreaming && !autoCollapse)
   const [isTranslating, setIsTranslating] = useState(false)
   const [translateError, setTranslateError] = useState<Nullable<string>>(null)
   const autoTranslateRequestKeyRef = useRef<Nullable<string>>(null)
   const { mounted: isMounted, visible: isVisible } = useDisclosurePresence(expanded)
-  const displayText = getThinkingBlockDisplayText(block, locale)
+  const fullDisplayText = getThinkingBlockDisplayText(block, locale)
+  const displayText = getStreamingThinkingDisplayText(fullDisplayText, { streaming: isStreaming })
   const revealKey = `${messageId}:${blockIndex ?? 'thinking'}:${block.streamId ?? 'stream'}`
   const visibleDisplayText = useStreamingRevealDisplayText({
     targetText: displayText,

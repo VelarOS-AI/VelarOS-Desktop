@@ -199,3 +199,47 @@ test('GitShadowSnapshotEngine uses stable VelarOS identity for shadow commits', 
   assert.equal(commitEnv[0]?.GIT_COMMITTER_NAME, 'VelarOS')
   assert.equal(commitEnv[0]?.GIT_COMMITTER_EMAIL, 'velaros@local')
 })
+
+test('GitShadowSnapshotEngine diffs two checkpoints with file status and line stats', async () => {
+  await withRepo(async (root) => {
+    await writeFile(join(root, 'grow.txt'), 'one\n')
+    await writeFile(join(root, 'trim.txt'), 'line1\nline2\n')
+    await writeFile(join(root, 'delete.txt'), 'gone\n')
+    await writeFile(join(root, 'binary.bin'), Buffer.from([0, 1, 2]))
+    const engine = new GitShadowSnapshotEngine(runGit)
+    const before = await engine.capture({ root, sessionId: 's1', checkpointId: 'before' })
+
+    await writeFile(join(root, 'grow.txt'), 'one\ntwo\n')
+    await writeFile(join(root, 'trim.txt'), 'line1\n')
+    await rm(join(root, 'delete.txt'))
+    await writeFile(join(root, 'added.txt'), 'new\n')
+    await writeFile(join(root, 'binary.bin'), Buffer.from([0, 9, 2]))
+    const after = await engine.capture({ root, sessionId: 's1', checkpointId: 'after' })
+
+    const diffs = await engine.diff({
+      root,
+      fromCommitId: before.commitId,
+      toCommitId: after.commitId,
+    })
+    const byPath = new Map(diffs.map((entry) => [entry.path, entry]))
+
+    assert.equal(diffs.length, 5)
+    assert.equal(byPath.get('added.txt')?.status, 'added')
+    assert.equal(byPath.get('added.txt')?.additions, 1)
+    assert.equal(byPath.get('added.txt')?.deletions, 0)
+    assert.match(byPath.get('added.txt')?.patch ?? '', /\+new/)
+    assert.equal(byPath.get('delete.txt')?.status, 'deleted')
+    assert.equal(byPath.get('delete.txt')?.additions, 0)
+    assert.equal(byPath.get('delete.txt')?.deletions, 1)
+    assert.match(byPath.get('delete.txt')?.patch ?? '', /-gone/)
+    assert.equal(byPath.get('grow.txt')?.status, 'modified')
+    assert.equal(byPath.get('grow.txt')?.additions, 1)
+    assert.equal(byPath.get('grow.txt')?.deletions, 0)
+    assert.equal(byPath.get('trim.txt')?.status, 'modified')
+    assert.equal(byPath.get('trim.txt')?.additions, 0)
+    assert.equal(byPath.get('trim.txt')?.deletions, 1)
+    assert.equal(byPath.get('binary.bin')?.binary, true)
+    assert.equal(byPath.get('binary.bin')?.patch, '')
+    assert.ok(diffs.every((entry) => entry.root === root))
+  })
+})

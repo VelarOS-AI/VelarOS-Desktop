@@ -17,6 +17,7 @@ import type {
   ContextSummarizerConfig,
   MemoryEmbeddingConfig,
   OpenRouterRoutingConfig,
+  ReasoningLanguagePreference,
   SystemAdvancedRuntimeConfig,
   SystemBrowserConfig,
   SystemConfig,
@@ -39,7 +40,12 @@ interface UseSystemConfigActionsOptions {
 
 export interface UseSystemConfigActionsReturn {
   setDefaultRunStrategy: (strategy: ThinkingDepth) => Promise<Result<void>>
-  setAutoTranslateThinking: (enabled: boolean) => Promise<Result<void>>
+  setThinkingConfig: (
+    patch: Partial<{
+      autoTranslateThinking: boolean
+      reasoningLanguage: ReasoningLanguagePreference
+    }>
+  ) => Promise<Result<void>>
   setAutoVerificationMode: (mode: AutoVerificationMode) => Promise<Result<void>>
   setDefaultEditor: (editor: SystemDefaultEditorId) => Promise<Result<void>>
   setProjectDiscoveryConfig: (patch: Partial<SystemProjectDiscoveryConfig>) => Promise<Result<void>>
@@ -81,11 +87,24 @@ export function useSystemConfigActions({
     [persistConfig]
   )
 
-  const setAutoTranslateThinking = useCallback(
-    async (autoTranslateThinking: boolean): Promise<Result<void>> =>
+  const setThinkingConfig = useCallback(
+    async (
+      patch: Partial<{
+        autoTranslateThinking: boolean
+        reasoningLanguage: ReasoningLanguagePreference
+      }>
+    ): Promise<Result<void>> =>
       persistConfig((current) => ({
         ...current,
-        autoTranslateThinking,
+        autoTranslateThinking: isBoolean(patch.autoTranslateThinking)
+          ? patch.autoTranslateThinking
+          : current.autoTranslateThinking,
+        reasoningLanguage:
+          patch.reasoningLanguage === 'auto' ||
+          patch.reasoningLanguage === 'zh' ||
+          patch.reasoningLanguage === 'en'
+            ? patch.reasoningLanguage
+            : current.reasoningLanguage,
       })),
     [persistConfig]
   )
@@ -365,7 +384,7 @@ export function useSystemConfigActions({
 
   return {
     setDefaultRunStrategy,
-    setAutoTranslateThinking,
+    setThinkingConfig,
     setAutoVerificationMode,
     setDefaultEditor,
     setGitConfig,

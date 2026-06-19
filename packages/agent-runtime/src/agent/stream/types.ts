@@ -29,6 +29,7 @@ interface StreamDiagnostics {
   rawFinishReasons: string[]
   inputTokens: Nullable<number>
   outputTokens: Nullable<number>
+  visibleOutputTokens: Nullable<number>
   totalTokens: Nullable<number>
   reasoningTokens: Nullable<number>
   cachedInputTokens: Nullable<number>

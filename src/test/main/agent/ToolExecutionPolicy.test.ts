@@ -448,11 +448,21 @@ test('ToolExecutionPolicy blocks mutating tools during planning mode while allow
   const executeDecision = policy.prepareExecution({
     toolCallId: 'tool-execute',
     toolName: 'run_command',
-    args: { command: 'git status --short && git diff' },
+    args: { command: 'git status --short' },
     baseContext: context,
     abortSignal: new AbortController().signal,
   })
   assert.equal(executeDecision.allowed, true)
+
+  const executeChainedReadOnlyDecision = policy.prepareExecution({
+    toolCallId: 'tool-execute-chained-read-only',
+    toolName: 'run_command',
+    args: { command: 'git status --short && git diff' },
+    baseContext: context,
+    abortSignal: new AbortController().signal,
+  })
+  assert.equal(executeChainedReadOnlyDecision.allowed, false)
+  assert.match(executeChainedReadOnlyDecision.allowed ? '' : executeChainedReadOnlyDecision.error, /planning mode/i)
 
   const executeWriteDecision = policy.prepareExecution({
     toolCallId: 'tool-execute-write',

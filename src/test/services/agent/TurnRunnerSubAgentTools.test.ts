@@ -34,6 +34,9 @@ test('TurnRunner excludes parent orchestration controls from sub-agent tools', (
     request_confirmation: 'control',
     show_user_action_cards: 'control',
     switch_run_profile: 'control',
+    read_background_job_output: 'control',
+    wait_background_jobs: 'control',
+    cancel_background_job: 'control',
     orchestrate_thing: 'control',
     'ws.read': 'inspect',
   }
@@ -49,6 +52,9 @@ test('TurnRunner excludes parent orchestration controls from sub-agent tools', (
       'request_confirmation',
       'show_user_action_cards',
       'switch_run_profile',
+      'read_background_job_output',
+      'wait_background_jobs',
+      'cancel_background_job',
       'orchestrate_thing',
       'ws.read',
     ],
@@ -67,6 +73,9 @@ test('TurnRunner excludes parent orchestration controls from sub-agent tools', (
   assert.ok(!allowed.includes('request_confirmation'))
   assert.ok(!allowed.includes('show_user_action_cards'))
   assert.ok(!allowed.includes('switch_run_profile'))
+  assert.ok(!allowed.includes('read_background_job_output'))
+  assert.ok(!allowed.includes('wait_background_jobs'))
+  assert.ok(!allowed.includes('cancel_background_job'))
   assert.ok(!allowed.includes('orchestrate_thing'))
   assert.ok(allowed.includes('ws.read'))
 })
@@ -129,6 +138,9 @@ test('sub-agent tool scope ignores explicitly authorized parent orchestration to
       'workspace_add_root',
       'show_user_action_cards',
       'switch_run_profile',
+      'read_background_job_output',
+      'wait_background_jobs',
+      'cancel_background_job',
       'ws.read',
     ],
     roleResolution: {
@@ -138,6 +150,9 @@ test('sub-agent tool scope ignores explicitly authorized parent orchestration to
         'workspace_add_root',
         'show_user_action_cards',
         'switch_run_profile',
+        'read_background_job_output',
+        'wait_background_jobs',
+        'cancel_background_job',
         'ws.read',
       ],
       enabledToolCategories: ['general', 'workspace-inspect'],

@@ -11,10 +11,13 @@ import {
 } from '@utils/markdown/streamingMarkdownFlush.utils'
 
 import {
-  applyDeltaToSession,
   applyStreamEndToSession,
   applyStreamStateToSession,
 } from '../../../state/stream/chatStreamState'
+import {
+  applyHtmlArtifactProtocolDeltaToSession,
+  finalizeHtmlArtifactProtocolSession,
+} from '../../../state/stream/chatHtmlArtifactProtocolState'
 
 import type { ChatStreamingSessionRegistry } from './types'
 
@@ -23,6 +26,7 @@ const log = Log.tag('chat-streaming-typing-flush')
 interface UseChatStreamingTypingFlushOptions {
   registry: ChatStreamingSessionRegistry
   updateSession: (sessionId: string, updater: (session: ChatSession) => ChatSession) => void
+  onRunCompleted?: (sessionId: string, completedSession: ChatSession) => void
 }
 
 export interface ChatStreamingTypingFlushApi {
@@ -40,6 +44,7 @@ export interface ChatStreamingTypingFlushApi {
 export function useChatStreamingTypingFlush({
   registry,
   updateSession,
+  onRunCompleted,
 }: UseChatStreamingTypingFlushOptions): ChatStreamingTypingFlushApi {
   const s = chatStreamingStore
   const { getPendingStreamState, markSessionStreaming, clearPendingStreamState } = registry
@@ -65,7 +70,21 @@ export function useChatStreamingTypingFlush({
       if (!text) return
 
       pending.emittedTextTail = appendStreamingMarkdownTextTail(pending.emittedTextTail, text)
-      updateSession(sessionId, (session) => applyDeltaToSession(session, text))
+      updateSession(sessionId, (session) =>
+        applyHtmlArtifactProtocolDeltaToSession(
+          session,
+          pending.htmlArtifactProtocolState,
+          text
+        )
+      )
+    }
+  )
+
+  const finalizeHtmlArtifactProtocol = useMemoizedFn(
+    (sessionId: string, pending: PendingStreamSessionState): void => {
+      updateSession(sessionId, (session) =>
+        finalizeHtmlArtifactProtocolSession(session, pending.htmlArtifactProtocolState)
+      )
     }
   )
 
@@ -80,29 +99,43 @@ export function useChatStreamingTypingFlush({
 
     if (pending.pendingTextDelta || pending.pendingMarkdownBlock) return
 
+    finalizeHtmlArtifactProtocol(sessionId, pending)
+
     const donePayload = pending.pendingDonePayload
     if (donePayload) {
       pending.pendingDonePayload = null
 
       let shouldStopStreaming = false
+      let completedSession: Nullable<ChatSession> = null
       updateSession(sessionId, (session) => {
         const result = applyStreamStateToSession(session, donePayload)
         shouldStopStreaming = !!result.shouldStopStreaming
+        completedSession = result.session
         return result.session
       })
 
       if (shouldStopStreaming) {
         markSessionStreaming(sessionId, false)
         clearPendingStreamState(sessionId)
+        if (completedSession) {
+          onRunCompleted?.(sessionId, completedSession)
+        }
       }
       return
     }
 
     if (pending.pendingStreamEnd) {
       pending.pendingStreamEnd = false
-      updateSession(sessionId, (session) => applyStreamEndToSession(session))
+      let completedSession: Nullable<ChatSession> = null
+      updateSession(sessionId, (session) => {
+        completedSession = applyStreamEndToSession(session)
+        return completedSession
+      })
       markSessionStreaming(sessionId, false)
       clearPendingStreamState(sessionId)
+      if (completedSession) {
+        onRunCompleted?.(sessionId, completedSession)
+      }
     }
   })
 

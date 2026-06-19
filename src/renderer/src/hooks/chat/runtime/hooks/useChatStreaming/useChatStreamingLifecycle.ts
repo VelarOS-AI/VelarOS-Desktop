@@ -5,6 +5,7 @@ import {
   chatStreamingStore,
   getChatStreamConsumer,
 } from '@hooks/chat/runtime/models/chatStreamingStore'
+import { setPendingHtmlArtifactProtocolEnabled } from '@hooks/chat/runtime/models/chatStreamingPendingState'
 import type {
   ChatMessageRunMarker,
   ChatSession,
@@ -18,8 +19,13 @@ import {
 } from '../../../state/stream/chatStreamRuntime.shared'
 import { findCurrentVisibleTextBlockIndex } from '../../../state/stream/chatStreamTextState'
 import { markRunningToolCallsFinishedOnInterrupt } from '../../../state/stream/chatStreamToolState'
+import {
+  applyHtmlArtifactProtocolDeltaToSession,
+  finalizeHtmlArtifactProtocolSession,
+} from '../../../state/stream/chatHtmlArtifactProtocolState'
 
 import type { ChatStreamingSessionRegistry } from './types'
+import type { PrepareSessionStreamStartOptions } from './types'
 import type { ChatStreamingDisplayQueueApi } from './useChatStreamingDisplayQueue'
 import type { ChatStreamingTypingFlushApi } from './useChatStreamingTypingFlush'
 
@@ -44,6 +50,7 @@ export function useChatStreamingLifecycle({
     markSessionStreaming,
     setPendingClientRequest,
     isSessionStreaming,
+    getPendingStreamState,
   } = registry
 
   const flushPendingTextDelta = typing.flushPendingTextDelta
@@ -118,9 +125,16 @@ export function useChatStreamingLifecycle({
     markSessionStreaming(sessionId, false)
   })
 
-  const prepareSessionStreamStart = useMemoizedFn((sessionId: string): void => {
+  const prepareSessionStreamStart = useMemoizedFn((
+    sessionId: string,
+    options: PrepareSessionStreamStartOptions = {}
+  ): void => {
     displayQueue.clearSession(sessionId)
     clearPendingStreamState(sessionId)
+    setPendingHtmlArtifactProtocolEnabled(
+      getPendingStreamState(sessionId),
+      !!options.htmlArtifactProtocolEnabled
+    )
     getChatStreamConsumer(sessionId).prepareForStreamStart()
   })
 
@@ -128,7 +142,9 @@ export function useChatStreamingLifecycle({
     for (const [sessionId, pending] of chatStreamingStore.streamSessions) {
       const remainingText =
         (pending.pendingTextDelta ?? '') + (pending.pendingMarkdownBlock?.text ?? '')
-      if (!remainingText) {
+      const hasProtocolBuffer =
+        pending.htmlArtifactProtocolEnabled && !!pending.htmlArtifactProtocolState.buffer
+      if (!remainingText && !hasProtocolBuffer) {
         continue
       }
 
@@ -139,6 +155,23 @@ export function useChatStreamingLifecycle({
       }
 
       const session = sessions[sessionIndex]
+      if (pending.htmlArtifactProtocolEnabled) {
+        const withRemainingText = remainingText
+          ? applyHtmlArtifactProtocolDeltaToSession(
+              session,
+              pending.htmlArtifactProtocolState,
+              remainingText
+            )
+          : session
+        sessions[sessionIndex] = finalizeHtmlArtifactProtocolSession(
+          withRemainingText,
+          pending.htmlArtifactProtocolState
+        )
+        pending.pendingTextDelta = ''
+        pending.pendingMarkdownBlock = null
+        continue
+      }
+
       const messages = session.messages
       const lastMsgIndex = messages.length - 1
       if (lastMsgIndex < 0 || messages[lastMsgIndex].role !== 'assistant') {

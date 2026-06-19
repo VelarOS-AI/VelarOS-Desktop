@@ -29,6 +29,7 @@ interface KernelPermissionRule {
   toolName: string
   toolNameRegex?: RegExp
   subjectRegex?: RegExp
+  shellCommandPrefix?: string
 }
 
 const SubjectArgKeys = [
@@ -91,12 +92,27 @@ function parseRule(raw: string): KernelPermissionRule {
   }
 
   const subjectPattern = match[2]?.trim()
+  const shellCommandPrefix = resolveShellCommandPrefixRule(toolName, subjectPattern)
   return {
     raw: trimmed,
     toolName,
     toolNameRegex: hasGlobSyntax(toolName) ? globToRegExp(toolName) : undefined,
-    subjectRegex: subjectPattern ? globToRegExp(subjectPattern) : undefined,
+    shellCommandPrefix,
+    subjectRegex: subjectPattern && !shellCommandPrefix
+      ? globToRegExp(subjectPattern)
+      : undefined,
   }
+}
+
+function resolveShellCommandPrefixRule(
+  toolName: string,
+  subjectPattern: LooseOptional<string>
+): string | undefined {
+  if (!subjectPattern?.endsWith(':*')) return undefined
+  if (toolName !== AbstractShellToolName && !ShellCommandToolNames.has(toolName)) return undefined
+
+  const prefix = subjectPattern.slice(0, -2).trim()
+  return prefix.isBlank ? undefined : prefix
 }
 
 function hasGlobSyntax(value: string): boolean {
@@ -179,8 +195,27 @@ function isReadOnlyShellCommandInput(input: KernelPermissionDecisionInput): bool
 }
 
 function ruleMatchesSubject(rule: KernelPermissionRule, subject: string): boolean {
+  if (rule.shellCommandPrefix) {
+    return shellCommandPrefixMatches(rule.shellCommandPrefix, subject)
+  }
   if (!rule.subjectRegex) return true
   return rule.subjectRegex.test(subject)
+}
+
+function shellCommandPrefixMatches(prefix: string, command: string): boolean {
+  const trimmed = command.trim()
+  if (trimmed === prefix) return true
+  if (!trimmed.startsWith(prefix)) return false
+
+  const tail = trimmed.slice(prefix.length)
+  if (tail.isBlank) return true
+  if (!/^[\s:]/.test(tail)) return false
+
+  return !hasShellControlOperator(tail)
+}
+
+function hasShellControlOperator(value: string): boolean {
+  return /(\r|\n|&&|\|\||\$\(|[`;&|<>#])/.test(value)
 }
 
 function ruleMatchesTool(rule: KernelPermissionRule, toolName: string): boolean {
@@ -260,10 +295,12 @@ class KernelPermissionPolicy {
     const matchingRules = rules.filter((rule) => ruleMatchesTool(rule, toolName))
     if (matchingRules.isEmpty) return null
 
-    const allSubjectsCovered = subjects.every((subject) =>
-      matchingRules.some((rule) => ruleMatchesSubject(rule, subject))
+    const coveringRules = subjects.map((subject) =>
+      matchingRules.find((rule) => ruleMatchesSubject(rule, subject))
     )
-    return allSubjectsCovered ? matchingRules[0]! : null
+    if (coveringRules.some((rule) => !rule)) return null
+
+    return coveringRules[0]!
   }
 }
 

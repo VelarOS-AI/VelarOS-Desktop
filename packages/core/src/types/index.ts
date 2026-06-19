@@ -116,10 +116,42 @@ export interface ToolCallBlock {
   effects?: StreamToolResultEffects
 }
 
+export interface HtmlArtifactBlock {
+  type: 'html-artifact'
+  artifactId: string
+  title: string
+  html: string
+  protocolText?: string
+  protocolDiagnostics?: HtmlArtifactProtocolDiagnostic[]
+  patches?: HtmlArtifactRenderPatch[]
+  patchRevision?: number
+  isStreaming?: boolean
+  initialHeight?: number
+  updateCount?: number
+  createdAt?: number
+  updatedAt?: number
+}
+
+export type HtmlArtifactRenderPatch =
+  | { type: 'replace'; target?: string; html: string }
+  | { type: 'append'; target?: string; html: string }
+  | { type: 'style'; styleId: string; css: string }
+  | { type: 'script'; scriptId: string; code: string }
+
+export interface HtmlArtifactProtocolDiagnostic {
+  code: string
+  message: string
+  phase: 'protocol'
+  patchType?: HtmlArtifactRenderPatch['type']
+  patchId?: string
+  createdAt?: number
+}
+
 export type ContentBlock =
   | TextBlock
   | ThinkingBlock
   | ToolCallBlock
+  | HtmlArtifactBlock
   | SystemToolInstallSuggestionBlock
   | CapabilityAutoApprovalNoticeBlock
   | UserActionCardBlock
@@ -418,6 +450,7 @@ export interface ChatContextSearchConversationHistoryResult {
   totalMessages: number
   items: ChatContextSearchConversationHistoryItem[]
   trace: ChatContextRetrievalQueryTraceEntry
+  retryHints?: LooseOptional<string[]>
   warning?: LooseOptional<string>
 }
 
@@ -477,6 +510,7 @@ export interface ChatContextSearchTerminalOutputResult {
   query: string
   items: ChatContextSearchTerminalOutputItem[]
   trace: ChatContextRetrievalQueryTraceEntry
+  retryHints?: LooseOptional<string[]>
   warning?: LooseOptional<string>
 }
 

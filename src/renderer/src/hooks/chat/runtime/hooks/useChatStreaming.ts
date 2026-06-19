@@ -7,6 +7,7 @@ import { useChatStreamingLifecycle } from './useChatStreaming/useChatStreamingLi
 import { useChatStreamingListen } from './useChatStreaming/useChatStreamingListen'
 import { useChatStreamingSessionRegistry } from './useChatStreaming/useChatStreamingSessionRegistry'
 import { useChatStreamingTypingFlush } from './useChatStreaming/useChatStreamingTypingFlush'
+import { useChatWorkspaceCheckpointDiffCapture } from './useChatStreaming/useChatWorkspaceCheckpointDiffCapture'
 
 export type { UseChatStreamingOptions, UseChatStreamingReturn } from './useChatStreaming/types'
 
@@ -14,12 +15,22 @@ export function useChatStreaming({
   locale,
   stateRef,
   updateSession,
+  runWorkspaceMutationQueued,
   onRuntimeModelFallback,
   onPromptFeaturesEnabled,
 }: UseChatStreamingOptions): UseChatStreamingReturn {
   const registry = useChatStreamingSessionRegistry({ stateRef, updateSession })
 
-  const typing = useChatStreamingTypingFlush({ registry, updateSession })
+  const workspaceCheckpointDiff = useChatWorkspaceCheckpointDiffCapture({
+    runWorkspaceMutationQueued,
+    updateSession,
+  })
+
+  const typing = useChatStreamingTypingFlush({
+    registry,
+    updateSession,
+    onRunCompleted: workspaceCheckpointDiff.captureCompletedRunWorkspaceDiff,
+  })
 
   const applicators = useChatStreamingEventApplicators({
     locale,

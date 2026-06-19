@@ -386,6 +386,13 @@ class ExecutionService {
     return this.interactionFacade.hasPendingInteractionForSourceSession(sessionId, kind)
   }
 
+  public getPendingInteractionForSourceSession(
+    sessionId: string,
+    kind: 'confirmation' | 'input'
+  ): ReturnType<ExecutionInteractionFacade['getPendingInteractionForSourceSession']> {
+    return this.interactionFacade.getPendingInteractionForSourceSession(sessionId, kind)
+  }
+
   /** 用户点击停止时按 source session 中断当前活跃执行。 */
   public abortSourceSession(sourceSessionId: string): boolean {
     const executionId = this.sourceSessionGuard.abort(sourceSessionId, '用户停止了运行。')

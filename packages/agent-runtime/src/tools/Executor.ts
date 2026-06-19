@@ -51,6 +51,7 @@ import { liftGenericModelImage } from './modelImageLift'
 const log = logRuntime.tag('ToolExecutor')
 const ToolAbortSettlementGraceMs = 250
 const ToolCancelledByUserReason = 'Cancelled by user'
+const MaxConcurrentConcurrencySafeTools = 8
 
 interface ToolExecutorEvents {
   emitRuntime(event: ChatRuntimeEvent): void
@@ -332,7 +333,11 @@ export class ToolExecutor {
   private canRun(isConcurrencySafe: boolean): boolean {
     const executing = this.tools.filter((t) => t.status === 'executing')
     if (executing.isEmpty) return true
-    return isConcurrencySafe && executing.every((t) => t.isConcurrencySafe)
+    return (
+      isConcurrencySafe &&
+      executing.every((t) => t.isConcurrencySafe) &&
+      executing.length < MaxConcurrentConcurrencySafeTools
+    )
   }
 
   private execute(tool: PendingTool): void {
@@ -722,6 +727,7 @@ export class ToolExecutor {
     // 提取 notice（user-action-card / workspace-auto-approval / workspace-switch / system-tool-install 等嵌在结果里）、
     const materialized = await this.materializer.materialize({
       sessionId: this.readSessionId(),
+      localInstructionClaimScope: this.providerTurnReducer?.snapshot().turnId,
       toolCallId: result.toolCallId,
       toolName: result.toolName,
       args: tool.args,

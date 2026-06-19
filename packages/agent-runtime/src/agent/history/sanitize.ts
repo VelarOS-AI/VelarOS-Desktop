@@ -13,6 +13,7 @@ import { isRecord } from '@velaros/core/utils/unknownJsonRecord'
 import {
   enforceConversationScopedToolResultBudget,
   enforceOversizedUserTextSafetyValve,
+  isFailureLikeToolResultValue,
   type UserTextPayloadReference,
 } from './microCompaction'
 
@@ -1036,6 +1037,7 @@ function collectToolResultReferences(history: ModelMessage[]): ToolResultReferen
     message.content.forEach((part, partIndex) => {
       const value = readTextToolResultValue(part)
       if (!isPresent(value)) return
+      if (isFailureLikeToolResultValue(value)) return
 
       references.push({ messageIndex, partIndex, value })
     })
@@ -1154,6 +1156,9 @@ function sanitizeToolResultPart(part: ToolResultPart): {
   const outputType = outputRecord.type
   const outputValue = outputRecord.value
   if ((outputType !== 'text' && outputType !== 'error-text') || !isString(outputValue)) return { part, changed: false }
+  if (outputType === 'error-text' || isFailureLikeToolResultValue(outputValue)) {
+    return { part, changed: false }
+  }
 
   const compactedValue = compactToolResultOutputValue(outputValue)
   if (compactedValue === outputValue) return { part, changed: false }

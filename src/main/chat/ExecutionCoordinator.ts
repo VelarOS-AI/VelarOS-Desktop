@@ -31,6 +31,8 @@ import { ChatStreamBridge } from './StreamBridge'
 interface ChatExecutionCoordinatorRunOptions {
   internalFollowUps?: readonly ModelMessage[]
   readBackgroundJobOutput?: ToolContext['readBackgroundJobOutput']
+  waitBackgroundJobs?: ToolContext['waitBackgroundJobs']
+  cancelBackgroundJob?: ToolContext['cancelBackgroundJob']
 }
 
 /**
@@ -172,6 +174,8 @@ class ChatExecutionCoordinator {
           developerContext: toNullable(request.developerContext),
           grantedPermissions: this.permissionPolicy.resolveGrantedPermissions(),
           readBackgroundJobOutput: options.readBackgroundJobOutput,
+          waitBackgroundJobs: options.waitBackgroundJobs,
+          cancelBackgroundJob: options.cancelBackgroundJob,
         },
         events,
       }

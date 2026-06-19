@@ -205,3 +205,59 @@ test('sub-agent context never exposes parent orchestration resident controls', (
     assert.equal(enabledToolNames.includes(toolName), false, `${toolName} should stay disabled`)
   }
 })
+
+test('sub-agent context disables inherited background command startup', () => {
+  const parentCtx = {
+    abortSignal: new AbortController().signal,
+    log: {},
+    role: {
+      id: 'coder' as AgentRoleId,
+      label: 'Coder',
+      description: 'Parent role',
+      nextAllowedRoles: [] as AgentRoleId[],
+    },
+    listTools: () => [childTool],
+    listToolCategories: () => [
+      {
+        category: ToolCategoryDefinitions['workspace-execute'],
+        enabled: true,
+        tools: [childTool],
+      },
+    ],
+    getEnabledToolCategories: () => ['workspace-execute' as ToolCategoryId],
+    getCurrentVisibleToolNames: () => ['child_visible_tool'],
+    setCurrentVisibleToolNames: () => undefined,
+    codingSession: {
+      enableToolCategories: () => ['workspace-execute' as ToolCategoryId],
+      getEnabledToolCategories: () => ['workspace-execute' as ToolCategoryId],
+      getEnabledPromptFeatures: () => [] as ChatPromptFeatureId[],
+      hasToolCategoryAccess: () => true,
+      isToolCategoryAllowed: () => true,
+    },
+    system: {
+      canStartBackgroundCommands: () => true,
+    },
+    hasWorkspaceRoot: () => true,
+    isBrowserModeActive: () => false,
+    query: async () => '',
+  }
+
+  const childCtx = createSubAgentContext({
+    parentCtx,
+    roleResolution: {
+      id: 'coder' as AgentRoleId,
+      label: 'Coder',
+      description: 'Child role',
+      nextAllowedRoles: [] as AgentRoleId[],
+      allowedTools: ['child_visible_tool'],
+    },
+    allowedTools: ['child_visible_tool'],
+    allowedCategories: ['workspace-execute'],
+    getAllowedSubAgentTools: (tools = []) => tools,
+    getToolNamesForCategories: () => ['child_visible_tool'],
+    log: {},
+  })
+
+  assert.equal(parentCtx.system.canStartBackgroundCommands(), true)
+  assert.equal(childCtx.system.canStartBackgroundCommands(), false)
+})

@@ -152,6 +152,14 @@ test('divergeIntoNewBranch archives the abandoned future and forks the timeline'
   assert.ok(future?.state)
   assert.equal(future?.worktreePath, null)
   assert.equal(future?.state?.workspaceSnapshot.roots[0]?.commitId, 'head-commit')
+  assert.deepEqual(
+    future?.state?.checkpoints.checkpoints.map((checkpoint) => checkpoint.id),
+    ['c1', 'c2']
+  )
+  assert.deepEqual(
+    diverged.checkpoints.checkpoints.map((checkpoint) => checkpoint.id),
+    ['c1']
+  )
 })
 
 test('divergeIntoNewBranch is a no-op when not time traveling', () => {
@@ -225,6 +233,47 @@ test('removeBranch refuses the active branch and reports evicted multi-root snap
   assert.equal(removed.session.branches.length, 1)
   assert.ok(removed.evicted.length >= 1)
   assert.ok(removed.evicted.every((entry) => isPresent(entry.snapshot)))
+})
+
+test('removeBranch keeps shared checkpoint snapshots referenced by remaining branches', () => {
+  const c1 = makeCheckpoint('shared', 1)
+  const c2 = makeCheckpoint('future', 2)
+  const main = createMainBranch(1)
+  const session = {
+    ...makeSession(),
+    branches: [
+      main,
+      {
+        id: 'branch-future',
+        name: 'old future',
+        parentBranchId: main.id,
+        forkedFromCheckpointId: c1.id,
+        createdAt: 2,
+        updatedAt: 2,
+        worktreePath: null,
+        state: {
+          messages: [],
+          messagePaging: null,
+          messageRunMarkers: [],
+          trace: [],
+          turnContexts: [],
+          checkpoints: { checkpoints: [c1, c2], activeCheckpointId: null },
+          headSnapshot: null,
+          workspaceSnapshot: snapshot('head'),
+          workspaceCheckpointId: 'head-cp',
+        },
+      },
+    ],
+    activeBranchId: main.id,
+    checkpoints: { checkpoints: [c1], activeCheckpointId: null },
+  } as unknown as ChatSession
+
+  const removed = removeBranch(session, 'branch-future')
+
+  assert.deepEqual(
+    removed.evicted.map((entry) => entry.checkpointId),
+    ['head-cp', 'future']
+  )
 })
 
 test('collectSessionWorkspaceSnapshots gathers active + archived snapshots', () => {

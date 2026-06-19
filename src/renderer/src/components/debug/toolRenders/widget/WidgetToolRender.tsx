@@ -48,7 +48,7 @@ const WidgetToolRender = memo(function WidgetToolRender({
   const title = resolveWidgetTitle(block.args, locale, t('chat.widgetDefaultTitle'))
   const widgetCode = readString(block.args.widget_code)
   const initialHeight = clampHeight(readNumber(block.args.height) ?? DEFAULT_WIDGET_HEIGHT)
-  const html = useMemo(() => (widgetCode ? buildWidgetHtml(widgetCode) : null), [widgetCode])
+  const htmlDocument = useMemo(() => (widgetCode ? buildWidgetHtml(widgetCode) : null), [widgetCode])
   const widgetCodeMarkdown = useMemo(
     () =>
       widgetCode
@@ -59,14 +59,14 @@ const WidgetToolRender = memo(function WidgetToolRender({
         : '',
     [widgetCode]
   )
-  const hasRenderableWidget = !!html && !!widgetCode && !block.error
+  const hasRenderableWidget = !!htmlDocument && !!widgetCode && !block.error
   const handleDownload = useCallback((): void => {
-    if (!html) return
+    if (!htmlDocument) return
 
-    downloadTextFile(buildWidgetDownloadFilename(title), html, {
+    downloadTextFile(buildWidgetDownloadFilename(title), htmlDocument, {
       mimeType: 'text/html;charset=utf-8',
     })
-  }, [html, title])
+  }, [htmlDocument, title])
 
   const actions = hasRenderableWidget ? (
     <WidgetToolbarSection
@@ -123,7 +123,7 @@ const WidgetToolRender = memo(function WidgetToolRender({
       ) : (
         <div className={styles.frameShell}>
           <WidgetFrame
-            html={html}
+            html={widgetCode}
             initialHeight={initialHeight}
             reloadKey={reloadKey}
             title={title}

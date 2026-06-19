@@ -215,12 +215,17 @@ class ChatService {
   public async handleHasPendingInteraction(
     payload: ExecutionHasPendingInteractionRequest
   ): Promise<ExecutionHasPendingInteractionResult> {
-    const status = await this.kernelSessionBridge.runtimeStatus(payload.sessionId)
+    const interaction = await this.kernelSessionBridge.pendingInteraction(
+      payload.sessionId,
+      payload.kind
+    )
+    if (!interaction) {
+      return { available: false }
+    }
+
     return {
-      available:
-        payload.kind === 'confirmation'
-          ? status.hasPendingConfirmation
-          : status.hasPendingInput,
+      available: true,
+      interaction,
     }
   }
 

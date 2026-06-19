@@ -28,6 +28,12 @@ export function shouldSyncRuntimeModelToSession(
   return false
 }
 
+export function hasHtmlArtifactProtocolPrompt(
+  payload: StreamTurnContextPayload
+): boolean {
+  return payload.promptSegments.some((segment) => segment.id === 'runtime.html-artifact-protocol')
+}
+
 export function isTerminalStreamEvent(event: ChatStreamEvent): boolean {
   return chatStreamProtocol.isTerminalEvent(event)
 }

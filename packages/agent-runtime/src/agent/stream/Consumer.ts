@@ -7,6 +7,7 @@ import type {
   ChatRuntimeEvent,
   StreamReasoningPayload,
   StreamToolCallPayload,
+  StreamToolMetadataPayload,
 } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
 import { TimerScope } from '@velaros/core/utils/TimerScope'
@@ -30,6 +31,12 @@ import {
 } from './EmptyStreamRecovery'
 import { readNextStreamPartWithIdleTimeout, returnStreamIteratorQuietly } from './idle-read'
 import { createProviderTurnToolCallIdAllocator } from './tool-call-id'
+import {
+  applyProviderToolInputStreamPart,
+  buildToolInputReadyMetadata,
+  takeProviderToolInputDraftForFinalCall,
+  type ProviderToolInputDraft,
+} from './tool-input'
 import type { StreamDiagnostics } from './types'
 
 const StreamIdleReconnectNoticeDelayMs = 15_000
@@ -62,6 +69,7 @@ interface StreamConsumerEvents {
   emitReasoningDelta(payload: StreamReasoningPayload): void
   emitTextDelta(text: string): void
   emitToolStart(payload: StreamToolCallPayload): void
+  emitToolMetadata?(payload: StreamToolMetadataPayload): void
 }
 
 interface InterruptedStreamPartial {
@@ -95,13 +103,9 @@ interface PendingStreamToolCall {
   toolCallId: string
   toolName: string
   input: Record<string, unknown>
-}
-
-interface PendingStreamToolInput {
-  id: string
-  toolName: string
-  inputText: string
-  inputEnded: boolean
+  streamedInput?: {
+    inputText: string
+  }
 }
 
 interface StreamIdleReconnectNotifier {
@@ -146,7 +150,7 @@ class StreamConsumer {
     let pendingRawTextFallback = ''
     let hasTextOutput = false
     const pendingToolCalls: PendingStreamToolCall[] = []
-    const pendingToolInputDrafts = new Map<string, PendingStreamToolInput>()
+    const pendingToolInputDrafts = new Map<string, ProviderToolInputDraft>()
     const allocateToolCallId = createProviderTurnToolCallIdAllocator()
     if (args.providerTurnReducer && !args.providerTurnReducer.hasStarted()) {
       args.providerTurnReducer.apply({ type: 'turn-started' })
@@ -207,6 +211,13 @@ class StreamConsumer {
           args: toolCall.input,
           categoryId: this.executionPolicy.getToolCategoryId(toolCall.toolName) || undefined,
         })
+        if (toolCall.streamedInput) {
+          args.events.emitToolMetadata?.({
+            toolCallId: toolCall.toolCallId,
+            metadata: buildToolInputReadyMetadata(toolCall.streamedInput.inputText),
+            timestamp: Date.now(),
+          })
+        }
 
         args.executor.enqueue(
           toolCall.toolCallId,
@@ -234,27 +245,6 @@ class StreamConsumer {
         hasPendingToolCalls,
       })
     }
-    const buildToolInputProtocolError = (
-      reason: string,
-      toolCallId: string,
-      toolName?: LooseOptional<string>
-    ): AppError => {
-      const context: Record<string, unknown> = {
-        source: 'stream-tool-input',
-        reason,
-        turn: turnState.turn,
-        model: args.model,
-        toolCallId,
-      }
-      if (toolName) context.toolName = toolName
-      return new AppError(
-        'MODEL_STREAM_INTERRUPTED',
-        '模型流工具参数片段顺序异常，已中止本轮请求。',
-        undefined,
-        context
-      )
-    }
-
     const streamIterator = fullStream[Symbol.asyncIterator]()
     let shouldReturnStreamIterator = false
     try {
@@ -338,43 +328,15 @@ class StreamConsumer {
           throw new AppError('EXECUTION_ABORTED', part.reason ?? '运行被终止')
         }
 
-        if (part.type === 'tool-input-start') {
-          if (pendingToolInputDrafts.has(part.id)) {
-            throw buildToolInputProtocolError('duplicate_tool_input_start', part.id, part.toolName)
-          }
-          turnState.hasVisibleOutput = true
-          pendingToolInputDrafts.set(part.id, {
-            id: part.id,
-            toolName: this.executionPolicy.resolveCanonicalToolName(part.toolName),
-            inputText: '',
-            inputEnded: false,
-          })
-          continue
-        }
-
-        if (part.type === 'tool-input-delta') {
-          turnState.hasVisibleOutput = true
-          const draft = pendingToolInputDrafts.get(part.id)
-          if (!draft) {
-            throw buildToolInputProtocolError('tool_input_delta_before_start', part.id)
-          }
-          if (draft.inputEnded) {
-            throw buildToolInputProtocolError('tool_input_delta_after_end', part.id, draft.toolName)
-          }
-          draft.inputText += part.delta
-          continue
-        }
-
-        if (part.type === 'tool-input-end') {
-          const draft = pendingToolInputDrafts.get(part.id)
-          if (!draft) {
-            throw buildToolInputProtocolError('tool_input_end_before_start', part.id)
-          }
-          if (draft.inputEnded) {
-            throw buildToolInputProtocolError('duplicate_tool_input_end', part.id, draft.toolName)
-          }
-          draft.inputEnded = true
-          turnState.hasVisibleOutput = true
+        if (applyProviderToolInputStreamPart(part, pendingToolInputDrafts, {
+          model: args.model,
+          turn: turnState.turn,
+          markVisibleOutput: () => {
+            turnState.hasVisibleOutput = true
+          },
+          resolveToolName: (toolName) =>
+            this.executionPolicy.resolveCanonicalToolName(toolName),
+        })) {
           continue
         }
 
@@ -389,11 +351,17 @@ class StreamConsumer {
         turnState.hasVisibleOutput = true
         diagnostics.toolCallCount += 1
         const toolCallId = allocateToolCallId(part.toolCallId)
-        pendingToolInputDrafts.delete(part.toolCallId)
+        const streamedInput = takeProviderToolInputDraftForFinalCall(pendingToolInputDrafts, {
+          toolCallId: part.toolCallId,
+          toolName,
+          model: args.model,
+          turn: turnState.turn,
+        })
         pendingToolCalls.push({
           toolCallId,
           toolName,
           input,
+          ...(streamedInput ? { streamedInput: { inputText: streamedInput.inputText } } : {}),
         })
         args.providerTurnReducer?.apply({
           type: 'tool-started',
@@ -544,6 +512,7 @@ class StreamConsumer {
         model: args.model,
         inputTokens: diagnostics.inputTokens,
         outputTokens: diagnostics.outputTokens,
+        visibleOutputTokens: diagnostics.visibleOutputTokens,
         totalTokens: diagnostics.totalTokens,
         reasoningTokens: diagnostics.reasoningTokens,
         cachedInputTokens: diagnostics.cachedInputTokens,

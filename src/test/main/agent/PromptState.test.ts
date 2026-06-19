@@ -8,7 +8,12 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { PromptRegistry, PromptStateBuilder, ToolCategoryDefinitions } from '@velaros/agent-runtime'
+import {
+  PromptRegistry,
+  PromptStateBuilder,
+  shouldInjectHtmlArtifactPromptForTurn,
+  ToolCategoryDefinitions,
+} from '@velaros/agent-runtime'
 
 function createToolCategoryOverview(
   categoryId: keyof typeof ToolCategoryDefinitions,
@@ -36,6 +41,134 @@ const fakeWorkspaceAgentSignals = {
     workspaceCollaborationHint: null,
   }),
 } as unknown as ConstructorParameters<typeof PromptStateBuilder>[0]
+
+test('HTML artifact prompt switch only injects on high-value visible-output turns', () => {
+  const enabled = new Set(['html-artifact'] as const)
+
+  assert.equal(
+    shouldInjectHtmlArtifactPromptForTurn({
+      selectedPromptFeatureSet: enabled,
+      messages: [{ role: 'user', content: '继续完善一下吧' }] as any,
+      workflowType: 'coding-task',
+    }),
+    false
+  )
+  assert.equal(
+    shouldInjectHtmlArtifactPromptForTurn({
+      selectedPromptFeatureSet: enabled,
+      messages: [{ role: 'user', content: '查一下这个组件在哪里，然后修复一下' }] as any,
+      workflowType: 'coding-task',
+    }),
+    false
+  )
+  assert.equal(
+    shouldInjectHtmlArtifactPromptForTurn({
+      selectedPromptFeatureSet: enabled,
+      messages: [{ role: 'user', content: '修复一下页面布局，不要改后端' }] as any,
+      workflowType: 'coding-task',
+    }),
+    false
+  )
+  assert.equal(
+    shouldInjectHtmlArtifactPromptForTurn({
+      selectedPromptFeatureSet: enabled,
+      messages: [{ role: 'user', content: '继续完善我们的 HTML 流协议包，优化触发点和系统集成' }] as any,
+      workflowType: 'coding-task',
+    }),
+    false
+  )
+  assert.equal(
+    shouldInjectHtmlArtifactPromptForTurn({
+      selectedPromptFeatureSet: enabled,
+      messages: [{ role: 'user', content: '修复 canvas 组件渲染报错' }] as any,
+      workflowType: 'coding-task',
+    }),
+    false
+  )
+  assert.equal(
+    shouldInjectHtmlArtifactPromptForTurn({
+      selectedPromptFeatureSet: enabled,
+      messages: [{ role: 'user', content: '调试 SVG 组件为什么不显示' }] as any,
+      workflowType: 'coding-task',
+    }),
+    false
+  )
+  assert.equal(
+    shouldInjectHtmlArtifactPromptForTurn({
+      selectedPromptFeatureSet: enabled,
+      messages: [
+        {
+          role: 'user',
+          content:
+            '你正在执行 HTML Artifact 异步修复收尾请求。\n不要调用工具，不要继续 ReAct，只输出一个修复后的 <artifact> 协议块。',
+        },
+      ] as any,
+      workflowType: 'coding-task',
+    }),
+    true
+  )
+  assert.equal(
+    shouldInjectHtmlArtifactPromptForTurn({
+      selectedPromptFeatureSet: enabled,
+      messages: [{ role: 'user', content: '最后总结 canvas 组件修复，用可视化报告展示' }] as any,
+      workflowType: 'coding-task',
+    }),
+    true
+  )
+  assert.equal(
+    shouldInjectHtmlArtifactPromptForTurn({
+      selectedPromptFeatureSet: enabled,
+      messages: [{ role: 'user', content: '最后总结一下本次实现，用可视化报告展示' }] as any,
+      workflowType: 'coding-task',
+    }),
+    true
+  )
+  assert.equal(
+    shouldInjectHtmlArtifactPromptForTurn({
+      selectedPromptFeatureSet: enabled,
+      messages: [
+        { role: 'user', content: '最后总结一下本次实现，用可视化报告展示' },
+        {
+          role: 'tool',
+          content: [
+            {
+              type: 'tool-result',
+              toolCallId: 'tool-1',
+              toolName: 'run_command',
+              output: { type: 'text', value: 'ok' },
+            },
+          ],
+        },
+      ] as any,
+      workflowType: 'coding-task',
+    }),
+    false
+  )
+  assert.equal(
+    shouldInjectHtmlArtifactPromptForTurn({
+      selectedPromptFeatureSet: enabled,
+      messages: [{ role: 'user', content: '帮我画一个架构图，展示整个流程' }] as any,
+      workflowType: 'chat',
+    }),
+    true
+  )
+  assert.equal(
+    shouldInjectHtmlArtifactPromptForTurn({
+      selectedPromptFeatureSet: enabled,
+      messages: [{ role: 'user', content: '做一个登录页面原型，直接展示效果' }] as any,
+      workflowType: 'chat',
+    }),
+    true
+  )
+  assert.equal(
+    shouldInjectHtmlArtifactPromptForTurn({
+      selectedPromptFeatureSet: new Set(),
+      messages: [{ role: 'user', content: '最后总结一下本次实现，用可视化报告展示' }] as any,
+      workflowType: 'coding-task',
+    }),
+    false
+  )
+})
 
 test('PromptStateBuilder filters prompts through exposed tools and keeps tiny minimal', async () => {
   const builder = new PromptStateBuilder(fakeWorkspaceAgentSignals)

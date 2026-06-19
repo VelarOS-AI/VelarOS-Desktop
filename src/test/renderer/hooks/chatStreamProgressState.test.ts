@@ -37,6 +37,14 @@ const ChatStreamingLifecycleSourcePath = resolve(
   TestDir,
   '../../../renderer/src/hooks/chat/runtime/hooks/useChatStreaming/useChatStreamingLifecycle.ts'
 )
+const ChatStreamingSourcePath = resolve(
+  TestDir,
+  '../../../renderer/src/hooks/chat/runtime/hooks/useChatStreaming.ts'
+)
+const ChatStreamingTypingFlushSourcePath = resolve(
+  TestDir,
+  '../../../renderer/src/hooks/chat/runtime/hooks/useChatStreaming/useChatStreamingTypingFlush.ts'
+)
 
 function createRunningSession(id: string): ChatSession {
   const session = createSession(id, 1)
@@ -205,6 +213,14 @@ test('streaming lifecycle uses the shared latest assistant scan helper', () => {
   assert.equal(findLastAssistantMessage(session)?.id, 'assistant-latest')
   assert.equal(/\[\s*\.\.\.session\.messages\s*\]\.reverse\(\)\.find/u.test(source), false)
   assert.match(source, /findLastAssistantMessage/u)
+})
+
+test('streaming finalization forwards completed runs to workspace checkpoint diff capture', () => {
+  const streamingSource = readFileSync(ChatStreamingSourcePath, 'utf8')
+  const typingFlushSource = readFileSync(ChatStreamingTypingFlushSourcePath, 'utf8')
+
+  assert.match(streamingSource, /useChatWorkspaceCheckpointDiffCapture/u)
+  assert.match(typingFlushSource, /onRunCompleted\?\.\(sessionId, completedSession\)/u)
 })
 
 test('done event advances the latest checkpoint to the completed assistant reply boundary', () => {

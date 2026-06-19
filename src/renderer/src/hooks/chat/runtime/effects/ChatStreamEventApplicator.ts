@@ -23,10 +23,12 @@ import {
   applyWorkerThreadEventToSession,
 } from '../../state/stream/chatStreamState'
 import {
+  hasHtmlArtifactProtocolPrompt,
   readEnabledPromptFeatures,
   shouldSyncRuntimeModelToSession,
 } from '../models/chatStreamingEventModel'
 import type { PendingStreamSessionState } from '../models/chatStreamingStore'
+import { setPendingHtmlArtifactProtocolEnabled } from '../models/chatStreamingPendingState'
 import type { ChatSession } from '../models/chatTypes'
 
 export interface ChatStreamEventApplicatorContext {
@@ -156,6 +158,10 @@ export class ChatStreamEventApplicator {
 
     if (event.payload.kind === 'turn-context' && event.payload.turn === 1) {
       this.context.setPendingClientRequest(sessionId, null)
+      setPendingHtmlArtifactProtocolEnabled(
+        this.context.getPendingStreamState(sessionId),
+        hasHtmlArtifactProtocolPrompt(event.payload)
+      )
       if (shouldSyncRuntimeModelToSession(event.payload.roleRuntimeModel)) {
         this.context.onRuntimeModelFallback?.(event.payload.roleRuntimeModel, sessionId)
       }

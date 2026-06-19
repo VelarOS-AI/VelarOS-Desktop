@@ -151,6 +151,10 @@ interface BuildToolContextArgs {
   dispatchSubAgent?: (input: SubAgentDispatchInput) => Promise<string>
   /** 读取当前会话拥有的内核后台 job 输出。 */
   readBackgroundJobOutput?: ToolContext['readBackgroundJobOutput']
+  /** 等待当前会话拥有的内核后台 job。 */
+  waitBackgroundJobs?: ToolContext['waitBackgroundJobs']
+  /** 取消当前会话拥有的内核后台 job。 */
+  cancelBackgroundJob?: ToolContext['cancelBackgroundJob']
   /** 已压缩会话上下文的按需检索服务。 */
   contextRetrievalService?: ChatContextRetrievalService
   /** Context OS runtime evidence ledger，供 LoopHistory rehydration。 */
@@ -620,6 +624,8 @@ class ToolContextBuilder {
       query: args.query,
       dispatchSubAgent: args.dispatchSubAgent,
       readBackgroundJobOutput: args.readBackgroundJobOutput,
+      waitBackgroundJobs: args.waitBackgroundJobs,
+      cancelBackgroundJob: args.cancelBackgroundJob,
       requestToolCategoryAccess: undefined,
     })
 

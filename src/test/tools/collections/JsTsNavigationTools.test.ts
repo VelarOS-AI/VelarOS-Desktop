@@ -146,6 +146,13 @@ test('language navigation tools auto-activate JS/TS and Python built-in services
       ].join('\n')
     )
     await writeFile(
+      path.join(root, 'src', 'Broken.ts'),
+      [
+        'export const shouldBeNumber: number = "not a number"',
+        '',
+      ].join('\n')
+    )
+    await writeFile(
       path.join(root, 'src', 'service.py'),
       [
         '__all__ = ["PyService", "make_value"]',
@@ -226,6 +233,19 @@ test('language navigation tools auto-activate JS/TS and Python built-in services
     assert.equal(impact.definitionCount, 1)
     assert.ok(impact.referenceCount >= 3)
     assert.ok(impact.importerCount >= 1)
+
+    const diagnostics = (await codeGraph.execute(
+      { action: 'language_diagnostics', path: 'src/Broken.ts', limit: 20 },
+      ctx
+    )) as {
+      source: 'language-service'
+      diagnostics: Array<{ path: string; severity: string; message: string; code?: number }>
+    }
+    assert.equal(diagnostics.source, 'language-service')
+    assert.equal(diagnostics.diagnostics[0]?.path, 'src/Broken.ts')
+    assert.equal(diagnostics.diagnostics[0]?.severity, 'error')
+    assert.equal(diagnostics.diagnostics[0]?.code, 2322)
+    assert.match(diagnostics.diagnostics[0]?.message ?? '', /not assignable/u)
 
     const pythonSymbols = (await codeGraph.execute(
       {

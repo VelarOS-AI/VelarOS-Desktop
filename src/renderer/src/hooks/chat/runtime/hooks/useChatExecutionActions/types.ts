@@ -7,19 +7,26 @@ import type {
   ChatState,
   QueuedChatSubmission,
 } from '@hooks/chat/runtime/models/chatTypes'
+import type { PrepareSessionStreamStartOptions } from '@hooks/chat/runtime/hooks/useChatStreaming/types'
+import type { WithWorkspaceMutationLock } from '../workspaceMutationLock'
 
 export interface UseChatExecutionActionsOptions {
   locale: AppLocale
   stateRef: { current: ChatState }
   streamingRef: { current: boolean }
   pendingClientRequestRef: { current: Nullable<SerializedMessage[]> }
-  prepareSessionStreamStart: (sessionId: string) => void
+  prepareSessionStreamStart: (
+    sessionId: string,
+    options?: PrepareSessionStreamStartOptions
+  ) => void
   interruptActiveStream: (summary: string) => void
   discardSessionStreamState: (sessionId: string) => void
   enqueueDeferredSubmission: (queued: QueuedChatSubmission) => void
   ensureSessionWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
   updateSession: (sessionId: string, updater: (session: ChatSession) => ChatSession) => void
   bumpConversationVersion: () => void
+  runWorkspaceMutationQueued: WithWorkspaceMutationLock
+  withWorkspaceMutationLock: WithWorkspaceMutationLock
   markSessionStreaming: (sessionId: string, streaming: boolean) => void
   isSessionStreaming: (sessionId: string) => boolean
   setPendingClientRequest: (sessionId: string, request: Nullable<SerializedMessage[]>) => void

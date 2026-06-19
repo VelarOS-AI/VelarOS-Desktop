@@ -9,6 +9,7 @@ import type {
   ContextSummarizerConfig,
   MemoryEmbeddingConfig,
   OpenRouterRoutingConfig,
+  ReasoningLanguagePreference,
   SystemAdvancedRuntimeConfig,
   SystemBrowserConfig,
   SystemDefaultEditorId,
@@ -66,14 +67,24 @@ export interface SystemConfigSkillsContextValue {
   setConfig: (skills: SystemSkillsConfig) => Promise<Result<void>>
 }
 
-export interface SystemConfigModelProviderContextValue {
+export interface SystemConfigThinkingContextValue {
   autoTranslateThinking: boolean
+  reasoningLanguage: ReasoningLanguagePreference
+  setConfig: (
+    patch: Partial<{
+      autoTranslateThinking: boolean
+      reasoningLanguage: ReasoningLanguagePreference
+    }>
+  ) => Promise<Result<void>>
+}
+
+export interface SystemConfigModelProviderContextValue {
+  thinking: SystemConfigThinkingContextValue
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   openRouter: OpenRouterRoutingConfig
   memoryEmbedding: MemoryEmbeddingConfig
   contextSummarizer: ContextSummarizerConfig
   auxiliaryModels: AuxiliaryModelConfigs
-  setAutoTranslateThinking: (enabled: boolean) => Promise<Result<void>>
   setOpenRouterConfig: (patch: Partial<OpenRouterRoutingConfig>) => Promise<Result<void>>
   setMemoryEmbeddingConfig: (patch: Partial<MemoryEmbeddingConfig>) => Promise<Result<void>>
   setContextSummarizerConfig: (patch: Partial<ContextSummarizerConfig>) => Promise<Result<void>>

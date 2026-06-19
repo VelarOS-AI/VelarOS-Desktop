@@ -8,6 +8,7 @@ import { defineVelaTool } from '../../ToolTypes'
 import { directiveTypeSchema } from './ActiveDirectives'
 import {
   assertCanBlockGoal,
+  assertGoalCanComplete,
   assertGoalStepVerificationAfterDiffEvidence,
   assertGoalStepHostEvidenceVerified,
   assertNoUnsignedGoalStepCompletions,
@@ -411,6 +412,9 @@ const updateGoal = defineVelaTool<{
     }
 
     const current = toGoalSnapshot(currentArtifact)
+    if (input.status === 'complete') {
+      assertGoalCanComplete(current)
+    }
     if (input.status === 'blocked') {
       assertCanBlockGoal(current)
     }

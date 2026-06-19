@@ -1,6 +1,8 @@
 import { lstat, readdir, realpath, stat } from 'node:fs/promises'
+import { homedir, platform } from 'node:os'
 import { join, relative } from 'node:path'
 
+import { shouldSkipSystemSearchProtectedDirectory } from '@velaros/core/constants/workspaceVisibility'
 import { AppError } from '@velaros/core/error'
 
 import { resolveSystemPathInput } from './Filesystem.js'
@@ -24,6 +26,11 @@ export interface AtomicListDirResult {
   entries: AtomicListDirEntry[]
 }
 
+export interface AtomicListDirOptions {
+  homeDir?: string
+  platform?: string
+}
+
 async function collectEntries(
   rootPath: string,
   currentPath: string,
@@ -31,7 +38,8 @@ async function collectEntries(
   maxDepth: number,
   recursive: boolean,
   limit: number,
-  entries: AtomicListDirEntry[]
+  entries: AtomicListDirEntry[],
+  options: Required<AtomicListDirOptions>
 ): Promise<boolean> {
   if (entries.length >= limit) return true
 
@@ -40,13 +48,14 @@ async function collectEntries(
     names = await readdir(currentPath)
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code
-    if (code === 'ENOENT') {
-      throw new AppError('NOT_FOUND', `Directory not found: ${currentPath}`)
+    switch (code) {
+      case 'ENOENT':
+        throw new AppError('NOT_FOUND', `Directory not found: ${currentPath}`)
+      case 'EACCES':
+        throw new AppError('PERMISSION', `Permission denied listing directory: ${currentPath}`)
+      default:
+        throw err
     }
-    if (code === 'EACCES') {
-      throw new AppError('PERMISSION', `Permission denied listing directory: ${currentPath}`)
-    }
-    throw err
   }
 
   names.sort((a, b) => a.localeCompare(b))
@@ -60,6 +69,19 @@ async function collectEntries(
       const stats = await lstat(absolutePath)
       entryType = stats.isSymbolicLink() ? 'symlink' : stats.isDirectory() ? 'directory' : 'file'
     } catch {
+      // arch-guard:silent-catch-ok 目录枚举是 best-effort；瞬时消失或不可读子项跳过。
+      continue
+    }
+
+    if (
+      entryType === 'directory' &&
+      shouldSkipSystemSearchProtectedDirectory({
+        platform: options.platform,
+        homeDir: options.homeDir,
+        rootPath,
+        candidatePath: absolutePath,
+      })
+    ) {
       continue
     }
 
@@ -76,7 +98,8 @@ async function collectEntries(
         maxDepth,
         recursive,
         limit,
-        entries
+        entries,
+        options
       )
       if (truncated) return true
     }
@@ -85,7 +108,10 @@ async function collectEntries(
   return entries.length >= limit
 }
 
-export async function executeAtomicListDir(input: AtomicListDirInput): Promise<AtomicListDirResult> {
+export async function executeAtomicListDir(
+  input: AtomicListDirInput,
+  options: AtomicListDirOptions = {}
+): Promise<AtomicListDirResult> {
   const requestedRootPath = resolveSystemPathInput(input.path)
   const stats = await stat(requestedRootPath).catch(() => null)
   if (!stats) {
@@ -98,6 +124,11 @@ export async function executeAtomicListDir(input: AtomicListDirInput): Promise<A
   const rootPath = await realpath(requestedRootPath).catch(() => requestedRootPath)
   const entries: AtomicListDirEntry[] = []
   const maxDepth = input.maxDepth ?? (input.recursive ? 4 : 0)
+  const requestedHomeDir = options.homeDir ?? homedir()
+  const resolvedOptions: Required<AtomicListDirOptions> = {
+    homeDir: await realpath(requestedHomeDir).catch(() => requestedHomeDir),
+    platform: options.platform ?? platform(),
+  }
   const truncated = await collectEntries(
     rootPath,
     rootPath,
@@ -105,7 +136,8 @@ export async function executeAtomicListDir(input: AtomicListDirInput): Promise<A
     maxDepth,
     !!input.recursive,
     input.limit,
-    entries
+    entries,
+    resolvedOptions
   )
 
   return {

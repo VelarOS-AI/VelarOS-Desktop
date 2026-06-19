@@ -63,9 +63,43 @@ function readTextToolResultValue(part: unknown): Nullable<string> {
   return outputValue
 }
 
-function isAlreadyMicroCompacted(value: string): boolean {
+export function isFailureLikeToolResultValue(value: string): boolean {
+  if (hasFailureLikeTextPrefix(value)) return true
+
+  const parsed = parseJsonFailureCandidate(value)
+  if (isString(parsed)) return hasFailureLikeTextPrefix(parsed)
+  if (!isRecord(parsed)) return false
+
+  if (isString(parsed.error) && !parsed.error.trim().isBlank) return true
+  if (!isString(parsed.status)) return false
+
+  const status = parsed.status.trim().toLowerCase()
+  return status === 'failed' || status === 'blocked' || status === 'error'
+}
+
+function hasFailureLikeTextPrefix(value: string): boolean {
+  const normalized = value.trim().toLowerCase()
+  return normalized.startsWith('error:') || normalized.startsWith('blocked:')
+}
+
+function parseJsonFailureCandidate(value: string): Nullable<unknown> {
+  const trimmed = value.trim()
+  if (!trimmed.startsWith('"') && !trimmed.startsWith('{')) return null
+
   try {
-    const parsed = JSON.parse(value)
+    return JSON.parse(trimmed)
+  } catch {
+    // arch-guard:silent-catch-ok 非法 JSON 工具输出按普通文本处理。
+    return null
+  }
+}
+
+function isAlreadyMicroCompacted(value: string): boolean {
+  const trimmed = value.trim()
+  if (!trimmed.startsWith('{')) return false
+
+  try {
+    const parsed = JSON.parse(trimmed)
     return isRecord(parsed) && parsed.__contextRef === 'micro-compacted-tool-result'
   } catch {
     // arch-guard:silent-catch-ok 非 JSON 工具输出视为未 micro-compact。
@@ -149,7 +183,11 @@ export function enforceConversationScopedToolResultBudget(
 
     for (const slot of slots) {
       const key = `${slot.messageIndex}:${slot.partIndex}`
-      if (protectedIndexes.has(key) || isAlreadyMicroCompacted(slot.value)) continue
+      if (
+        protectedIndexes.has(key) ||
+        isAlreadyMicroCompacted(slot.value) ||
+        isFailureLikeToolResultValue(slot.value)
+      ) continue
 
       replacements.set(key, buildMicroCompactToolResultReference(slot))
     }

@@ -69,6 +69,9 @@ const SubAgentBlockedToolNames = [
   'request_confirmation',
   'show_user_action_cards',
   'switch_run_profile',
+  'read_background_job_output',
+  'wait_background_jobs',
+  'cancel_background_job',
 ] as const
 const SubAgentBlockedToolNameSet: ReadonlySet<string> = new Set(SubAgentBlockedToolNames)
 

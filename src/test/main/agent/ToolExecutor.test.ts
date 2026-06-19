@@ -302,6 +302,53 @@ test('ToolExecutor starts multiple concurrency-safe tools without waiting for ea
   assert.equal(results[1]?.toolName, 'safe_b')
 })
 
+test('ToolExecutor caps concurrent concurrency-safe tools', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  let active = 0
+  let maxActive = 0
+
+  toolRegistry.get = (toolName: string) =>
+    ({
+      schema: passthroughSchema,
+      execute: async () => {
+        active += 1
+        maxActive = Math.max(maxActive, active)
+        await new Promise((resolve) => setTimeout(resolve, 20))
+        active -= 1
+        return { toolName }
+      },
+    }) as any
+  toolRegistry.listAvailable = (_ctx, allowList) => [{ name: allowList?.[0] ?? 'unknown' }] as any
+
+  const executor = new ToolExecutor(
+    {
+      ...createToolExecutorBaseContext(),
+      abortSignal: new AbortController().signal,
+      isBrowserModeActive: () => false,
+      codingSession: createToolExecutorCodingSession(),
+    } as any,
+    createEventsStub() as any,
+    await createToolExecutionPolicyStub(toolRegistry)
+  )
+
+  for (let index = 0; index < 12; index += 1) {
+    executor.enqueue(`tool-${index}`, `safe_${index}`, {}, true)
+  }
+
+  const results = await executor.collectAll()
+
+  assert.equal(results.length, 12)
+  assert.equal(maxActive, 8)
+})
+
 test('ToolExecutor recomputes concurrency safety after repairing tool-name casing', async () => {
   Reflect.set(globalThis, 'Log', {
     tag: () => ({

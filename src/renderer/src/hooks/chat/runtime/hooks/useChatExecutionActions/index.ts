@@ -8,7 +8,6 @@ import { useChatExecutionFailureHandler } from './useChatExecutionFailureHandler
 import { useChatExecutionResolveConfirmation } from './useChatExecutionResolveConfirmation'
 import { useChatExecutionSendMessage } from './useChatExecutionSendMessage'
 import { useChatExecutionStopRewind } from './useChatExecutionStopRewind'
-import { useWorkspaceMutationLock } from './workspaceMutationLock'
 
 export type { UseChatExecutionActionsOptions, UseChatExecutionActionsReturn } from './types'
 
@@ -24,6 +23,8 @@ export function useChatExecutionActions({
   ensureSessionWorkspacePayloadsHydrated,
   updateSession,
   bumpConversationVersion,
+  runWorkspaceMutationQueued,
+  withWorkspaceMutationLock,
   markSessionStreaming,
   isSessionStreaming,
   setPendingClientRequest,
@@ -34,8 +35,6 @@ export function useChatExecutionActions({
     updateSession,
     discardSessionStreamState,
   })
-
-  const workspaceMutationLock = useWorkspaceMutationLock(locale)
 
   const sendMessage = useChatExecutionSendMessage({
     locale,
@@ -49,7 +48,7 @@ export function useChatExecutionActions({
     markSessionStreaming,
     setPendingClientRequest,
     handleExecutionFailureForSession,
-    runWorkspaceMutationQueued: workspaceMutationLock.runQueued,
+    runWorkspaceMutationQueued,
   })
 
   const resolveConfirmation = useChatExecutionResolveConfirmation({
@@ -77,7 +76,7 @@ export function useChatExecutionActions({
       streamingRef,
       bumpConversationVersion,
       updateSession,
-      withWorkspaceMutationLock: workspaceMutationLock.runExclusive,
+      withWorkspaceMutationLock,
     })
 
   const sessionBranchActions = useChatExecutionBranches({
@@ -86,7 +85,7 @@ export function useChatExecutionActions({
     streamingRef,
     bumpConversationVersion,
     updateSession,
-    withWorkspaceMutationLock: workspaceMutationLock.runExclusive,
+    withWorkspaceMutationLock,
   })
 
   return {

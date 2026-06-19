@@ -4,6 +4,7 @@ import { useMemoizedFn } from '@hooks/ahooks'
 import { isAwaitingInteractionRunStatus } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 import {
   createPendingStreamSessionState,
+  setPendingHtmlArtifactProtocolEnabled,
   STREAM_TEXT_TAIL_SEED_LENGTH,
 } from '@hooks/chat/runtime/models/chatStreamingPendingState'
 import type { PendingStreamSessionState } from '@hooks/chat/runtime/models/chatStreamingStore'
@@ -13,6 +14,7 @@ import {
   isChatStreamActive,
 } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
+import { createHtmlArtifactProtocolStreamState } from '@hooks/chat/state/stream/chatHtmlArtifactProtocolState'
 
 import type { ChatStreamingSessionRegistry } from './types'
 
@@ -50,6 +52,9 @@ export function useChatStreamingSessionRegistry({
     if (existing) {
       existing.pendingMarkdownBlock ??= null
       existing.emittedTextTail ??= getSessionTextTail(sessionId)
+      existing.htmlArtifactProtocolState ??= createHtmlArtifactProtocolStreamState()
+      existing.htmlArtifactProtocolEnabled ??= !!existing.htmlArtifactProtocolState.enabled
+      setPendingHtmlArtifactProtocolEnabled(existing, existing.htmlArtifactProtocolEnabled)
       return existing
     }
 

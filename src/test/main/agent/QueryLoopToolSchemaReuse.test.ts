@@ -10,6 +10,7 @@ import { test } from 'bun:test'
 
 import { AgentHistoryHelper, QueryLoop } from '@velaros/agent-runtime'
 import type { ToolCategoryId, ToolDescriptor } from '@velaros/core/types'
+import { AppError } from '@velaros/core/error'
 
 const tools = ['tool_alpha', 'tool_beta']
 
@@ -173,4 +174,83 @@ test('QueryLoop reuses prepared tool schema chars for context planning and query
   })
   assert.equal(queryTurnCalls[0]?.contextEpochScope, 'subagent-thread-1')
   assert.equal(queryTurnCalls[0]?.contextUsageOptions?.extraEstimatedChars, 300)
+})
+
+test('QueryLoop retries reasoning-only final answers with a visible-answer follow-up', async () => {
+  const queryTurnCalls: any[] = []
+  let finalHistory: any[] = []
+  const toolRegistry = {
+    names: [],
+    listAvailable: () => [],
+    estimateToolSerializedCharsByName: () => ({}),
+    getDescriptor: () => null,
+  } as any
+  const turnHelper = {
+    getAllowedSubAgentTools: () => [],
+    executeQueryTurn: async (args: any) => {
+      queryTurnCalls.push({
+        history: [...args.history],
+        reasoningLanguage: args.reasoningLanguage,
+      })
+      if (queryTurnCalls.length === 1) {
+        throw new AppError(
+          'MODEL_EMPTY_RESPONSE',
+          'reasoning only',
+          undefined,
+          {
+            source: 'query-stream-empty-response',
+            reasoningOnly: true,
+          }
+        )
+      }
+      return { hasToolUse: false, text: 'visible reply' }
+    },
+  }
+  const loop = new QueryLoop(
+    createRuntimeHelper(),
+    turnHelper as any,
+    new AgentHistoryHelper(),
+    {
+      buildSystemPrompt: async () => ({ systemPrompt: 'system' }),
+    } as any,
+    createRoleEngine(),
+    toolRegistry,
+    () => []
+  )
+
+  const result = await loop.execute({
+    task: 'answer plainly',
+    opts: {
+      contextEpochScope: 'subagent-reasoning-only',
+      onHistoryUpdate: (history: any[]) => {
+        finalHistory = [...history]
+      },
+    },
+    parentCtx: createParentCtx(),
+    chatConfig: {} as any,
+    systemConfig: {
+      providerRuntimeConfigs: {},
+      openRouter: {},
+      reasoningLanguage: 'zh',
+      autoVerificationMode: 'off',
+      advancedRuntime: {
+        contextAttentionRouterEnabled: false,
+        contextAttentionRouterMode: 'off',
+      },
+    } as any,
+    collectCodingContextSignals: async () => null,
+  })
+
+  assert.equal(result, 'visible reply')
+  assert.equal(queryTurnCalls.length, 2)
+  assert.deepEqual(
+    queryTurnCalls.map((call) => call.reasoningLanguage),
+    ['zh', 'zh']
+  )
+  assert.equal(finalHistory.length, 2)
+  assert.equal(queryTurnCalls[1]?.history.length, 2)
+  assert.equal(queryTurnCalls[1]?.history[1]?.role, 'system')
+  assert.deepEqual(queryTurnCalls[1]?.history[1]?.velarosInternal, { kind: 'follow-up' })
+  assert.match(String(queryTurnCalls[1]?.history[1]?.content), /reasoning-only/i)
+  assert.match(String(queryTurnCalls[1]?.history[1]?.content), /visible answer/i)
 })

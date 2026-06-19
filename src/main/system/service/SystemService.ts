@@ -26,6 +26,8 @@ import {
   type SystemCaptureWorkspaceCheckpointResult,
   type SystemDefaultEditorOption,
   type SystemDeleteWorkspaceCheckpointRequest,
+  type SystemDiffWorkspaceCheckpointRequest,
+  type SystemDiffWorkspaceCheckpointResult,
   type SystemFileChangePreviewResult,
   type SystemFileChangeRequest,
   type SystemLocalAttachmentFileRequest,
@@ -213,6 +215,17 @@ class SystemService {
   ): Promise<SystemRestoreWorkspaceCheckpointResult> {
     return this.workspaceRootService.runWithSessionContext(request.sessionId, () =>
       this.workspaceDomainService.restoreWorkspaceCheckpoint(request.snapshot)
+    )
+  }
+
+  public diffWorkspaceCheckpoint(
+    request: SystemDiffWorkspaceCheckpointRequest
+  ): Promise<SystemDiffWorkspaceCheckpointResult> {
+    return this.workspaceRootService.runWithSessionContext(request.sessionId, () =>
+      this.workspaceDomainService.diffWorkspaceCheckpoint({
+        before: request.before,
+        after: request.after,
+      })
     )
   }
 

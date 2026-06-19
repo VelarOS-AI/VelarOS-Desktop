@@ -1,7 +1,11 @@
 import { Result } from '@velaros/core/result'
-import type { ExecutionPendingInteractionKind } from '@velaros/core/types'
+import type {
+  ExecutionPendingInteractionKind,
+  ExecutionPendingInteractionSnapshot,
+} from '@velaros/core/types'
 
 import {
+  applyRestoredPendingInteraction,
   clearRestoredPendingInteraction,
   sessionNeedsPendingInteractionReconcile,
 } from '@utils/chat/chatSessionPendingInteraction.utils'
@@ -9,18 +13,18 @@ import { rendererIpc } from '@/ipc'
 
 import type { ChatSession } from '../models/chatTypes'
 
-async function isPendingInteractionAvailableOnMain(
+async function readPendingInteractionFromMain(
   sessionId: string,
   kind: ExecutionPendingInteractionKind
-): Promise<boolean> {
+): Promise<Nullable<ExecutionPendingInteractionSnapshot>> {
   try {
     const result = Result.unwrap(
       await rendererIpc.chat.hasPendingExecutionInteraction({ sessionId, kind })
     )
-    return result.available
+    return result.available ? toNullable(result.interaction) : null
   } catch (error) {
     Log.tag('chat-persistence').warn('查询主进程等待交互状态失败，按不可用处理', { error, sessionId, kind })
-    return false
+    return null
   }
 }
 
@@ -31,9 +35,11 @@ export async function reconcileSessionPendingInteractionWithMain(
 
   const kind: ExecutionPendingInteractionKind =
     session.runtime.status === 'awaiting-input' ? 'input' : 'confirmation'
-  const available = await isPendingInteractionAvailableOnMain(session.id, kind)
+  const interaction = await readPendingInteractionFromMain(session.id, kind)
 
-  return available ? session : clearRestoredPendingInteraction(session)
+  return interaction
+    ? applyRestoredPendingInteraction(session, interaction)
+    : clearRestoredPendingInteraction(session)
 }
 
 export async function reconcileSessionsPendingInteractionWithMain(

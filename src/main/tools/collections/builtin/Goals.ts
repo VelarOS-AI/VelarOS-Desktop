@@ -672,8 +672,23 @@ function assertCanBlockGoal(goal: GoalSnapshot): void {
   )
 }
 
+function assertGoalCanComplete(goal: GoalSnapshot): void {
+  const unresolvedSteps = goal.steps.filter((step) => !isResolvedGoalStep(step))
+  if (unresolvedSteps.isEmpty) return
+
+  const labels = unresolvedSteps
+    .slice(0, 4)
+    .map((step) => `${step.id || step.step}: ${step.status}`)
+    .join(', ')
+  throw new AppError(
+    'VALIDATION',
+    `Cannot complete goal with unresolved goal steps. Use complete_step, skip, or update failed steps first: ${labels}.`
+  )
+}
+
 export {
   assertCanBlockGoal,
+  assertGoalCanComplete,
   assertGoalStepHostEvidenceVerified,
   assertGoalStepVerificationAfterDiffEvidence,
   assertNoUnsignedGoalStepCompletions,

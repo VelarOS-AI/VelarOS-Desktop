@@ -103,6 +103,10 @@ export {
   mergeSessionPromptCacheProviderOptions,
   resolveSessionPromptCacheKey,
 } from './model-request-options'
+export {
+  applyReasoningLanguagePreferenceToLatestUserMessage,
+  buildReasoningLanguageInstruction,
+} from './reasoning-language'
 export type {
   AgentLoopContextCompactionPayload,
   AgentLoopLogger,
@@ -154,6 +158,7 @@ export type {
 export {
   PromptStateBuilder as AgentRuntimePromptStateBuilder,
   PromptStateBuilder,
+  shouldInjectHtmlArtifactPromptForTurn,
 } from './PromptState'
 export type {
   ExecuteQueryLoopArgs,

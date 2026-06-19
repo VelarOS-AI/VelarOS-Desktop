@@ -43,6 +43,12 @@
       "@velaros/core/*": [
         "./packages/core/src/*"
       ],
+      "@velaros/html-artifacts": [
+        "./packages/html-artifacts/src/index.ts"
+      ],
+      "@velaros/html-artifacts/*": [
+        "./packages/html-artifacts/src/*"
+      ],
       "@velaros/arch-guard": [
         "./packages/arch-guard/src/index.ts"
       ],

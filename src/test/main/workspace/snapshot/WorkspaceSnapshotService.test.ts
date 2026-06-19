@@ -177,3 +177,82 @@ test('WorkspaceSnapshotService captures supported roots concurrently', async () 
   assert.equal(snapshot.roots.length, 3)
   assert.ok(maxActiveCaptures > 1)
 })
+
+test('WorkspaceSnapshotService diffs matching roots across two checkpoints', async () => {
+  await withRepo(async (rootA) => {
+    await withRepo(async (rootB) => {
+      await writeFile(join(rootA, 'a.txt'), 'A\n')
+      await writeFile(join(rootB, 'b.txt'), 'B\n')
+      const service = createService()
+      const before = await service.capture({
+        roots: [rootA, rootB],
+        sessionId: 's1',
+        checkpointId: 'before',
+      })
+
+      await writeFile(join(rootA, 'a.txt'), 'A\nA2\n')
+      await writeFile(join(rootB, 'c.txt'), 'C\n')
+      const after = await service.capture({
+        roots: [rootA, rootB],
+        sessionId: 's1',
+        checkpointId: 'after',
+      })
+
+      const diff = await service.diff({ before, after })
+
+      assert.equal(diff.changes.length, 2)
+      assert.equal(diff.failedRoots.length, 0)
+      assert.ok(diff.changes.some((entry) =>
+        entry.root === rootA &&
+        entry.path === 'a.txt' &&
+        entry.status === 'modified' &&
+        entry.additions === 1
+      ))
+      assert.ok(diff.changes.some((entry) =>
+        entry.root === rootB &&
+        entry.path === 'c.txt' &&
+        entry.status === 'added' &&
+        entry.additions === 1
+      ))
+    })
+  })
+})
+
+test('WorkspaceSnapshotService reports diff failures per root without dropping successful roots', async () => {
+  const service = createFakeService({
+    isAvailable: async () => true,
+    diff: async (input: { root: string }) => {
+      if (input.root === 'root-b') throw new Error('missing checkpoint')
+      return [
+        {
+          root: input.root,
+          path: 'a.txt',
+          patch: '@@\n+ok\n',
+          additions: 1,
+          deletions: 0,
+          status: 'added',
+          binary: false,
+        },
+      ]
+    },
+  })
+
+  const diff = await service.diff({
+    before: { roots: [
+      { root: 'root-a', commitId: 'before-a' },
+      { root: 'root-b', commitId: 'before-b' },
+    ] },
+    after: { roots: [
+      { root: 'root-a', commitId: 'after-a' },
+      { root: 'root-b', commitId: 'after-b' },
+    ] },
+  })
+
+  assert.equal(diff.changes.length, 1)
+  assert.equal(diff.changes[0]?.root, 'root-a')
+  assert.equal(diff.failedRoots.length, 1)
+  assert.equal(diff.failedRoots[0]?.root, 'root-b')
+  assert.equal(diff.failedRoots[0]?.fromCommitId, 'before-b')
+  assert.equal(diff.failedRoots[0]?.toCommitId, 'after-b')
+  assert.match(diff.failedRoots[0]?.error ?? '', /missing checkpoint/)
+})

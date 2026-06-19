@@ -36,6 +36,9 @@ export interface ComposerAddMenuFeaturesProps {
   canTogglePlanFeature: boolean
   planModeActive: boolean
   updatePlanMode: (enabled: boolean) => void
+  canToggleHtmlArtifacts: boolean
+  htmlArtifactsActive: boolean
+  updateHtmlArtifacts: (enabled: boolean) => void
   canToggleGoalMode: boolean
   goalModeActive: boolean
   updateGoalMode: (enabled: boolean) => void

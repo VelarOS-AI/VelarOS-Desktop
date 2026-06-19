@@ -12,6 +12,7 @@ import type {
 } from '@velaros/agent-runtime'
 import {
   buildInternalFollowUpContent,
+  InMemoryKernelBackgroundJobOutputStore,
   InMemoryKernelSessionInputStore,
   KernelBackgroundJobManager as DefaultKernelBackgroundJobManager,
   KernelSessionController,
@@ -23,6 +24,8 @@ import type {
   ChatSendRequest,
   ExecutionProvideGuidanceRequest,
   ExecutionProvideInputRequest,
+  ExecutionPendingInteractionKind,
+  ExecutionPendingInteractionSnapshot,
   ExecutionResolveConfirmationRequest,
 } from '@velaros/core/types'
 
@@ -48,6 +51,7 @@ interface ChatKernelSessionBridgeOptions {
     | 'provideInputForSourceSession'
     | 'resolveConfirmationForSourceSession'
     | 'hasPendingInteractionForSourceSession'
+    | 'getPendingInteractionForSourceSession'
   >
   executionCoordinator: Pick<ChatExecutionCoordinator, 'run'>
   inputStore?: KernelSessionInputStore
@@ -74,6 +78,7 @@ class ChatKernelSessionBridge {
       options.backgroundJobManager ??
       new DefaultKernelBackgroundJobManager({
         stalledAfterMs: DefaultKernelBackgroundJobStalledAfterMs,
+        outputStore: new InMemoryKernelBackgroundJobOutputStore(),
       })
     this.controller = this.createController()
   }
@@ -133,6 +138,13 @@ class ChatKernelSessionBridge {
 
   public async runtimeStatus(sessionId: string): Promise<KernelRuntimeStatus> {
     return this.controller.runtimeStatus({ sessionId })
+  }
+
+  public pendingInteraction(
+    sessionId: string,
+    kind: ExecutionPendingInteractionKind
+  ): Nullable<ExecutionPendingInteractionSnapshot> {
+    return this.options.executionService.getPendingInteractionForSourceSession(sessionId, kind)
   }
 
   private createController(): KernelSessionController {
@@ -324,6 +336,13 @@ class ChatKernelSessionBridge {
             ? this.backgroundJobManager.snapshotOutputForSession.bind(this.backgroundJobManager)
             : this.backgroundJobManager.readOutputForSession.bind(this.backgroundJobManager)
         return reader(sessionId, input.jobId)
+      },
+      waitBackgroundJobs: async (input) =>
+        this.backgroundJobManager.waitForSession(sessionId, input),
+      cancelBackgroundJob: async (input) => {
+        const job = this.backgroundJobManager.cancelForSession(sessionId, input.jobId)
+        if (!job) return null
+        return this.backgroundJobManager.snapshotOutputForSession(sessionId, job.id)
       },
     }
     if (!isPresent(backgroundUpdate)) return options

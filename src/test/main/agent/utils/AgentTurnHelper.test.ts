@@ -1482,6 +1482,66 @@ test('TurnRunner emits provider usage telemetry even for metadata-only streams',
   assert.equal(runtimeEvents[0]?.outputTokens, 32)
 })
 
+test('TurnRunner exposes clamped visible output usage telemetry', async () => {
+  async function* streamWithReasoningHeavyUsage(): AsyncIterable<unknown> {
+    yield { type: 'start' }
+    yield {
+      type: 'finish',
+      finishReason: 'length',
+      rawFinishReason: 'length',
+      totalUsage: {
+        outputTokens: 4,
+        outputTokensDetails: {
+          reasoningTokens: 10,
+        },
+      },
+    }
+  }
+
+  const inspector = createInspector()
+  const runtimeEvents: Array<{
+    kind?: string
+    outputTokens?: LooseOptional<number>
+    reasoningTokens?: LooseOptional<number>
+    visibleOutputTokens?: LooseOptional<number>
+  }> = []
+
+  await assert.rejects(
+    () =>
+      inspector.consumeAssistantStream(
+        streamWithReasoningHeavyUsage(),
+        {
+          turn: 1,
+          hasToolUse: false,
+          accumulatedText: '',
+          hasVisibleOutput: false,
+        },
+        {
+          abortSignal: new AbortController().signal,
+          model: 'test-model',
+          executor: {},
+          events: {
+            emitTextDelta: () => undefined,
+            emitRuntime: (event: {
+              kind?: string
+              outputTokens?: LooseOptional<number>
+              reasoningTokens?: LooseOptional<number>
+              visibleOutputTokens?: LooseOptional<number>
+            }) => {
+              runtimeEvents.push(event)
+            },
+          },
+        }
+      ),
+    (error) => error instanceof AppError && error.code === 'MODEL_EMPTY_RESPONSE'
+  )
+
+  assert.equal(runtimeEvents[0]?.kind, 'usage-telemetry')
+  assert.equal(runtimeEvents[0]?.outputTokens, 4)
+  assert.equal(runtimeEvents[0]?.reasoningTokens, 10)
+  assert.equal(runtimeEvents[0]?.visibleOutputTokens, 0)
+})
+
 test('TurnRunner splits cache read and write usage telemetry', async () => {
   const inspector = createInspector()
   const runtimeEvents: Array<{
@@ -1580,6 +1640,7 @@ test('TurnRunner uses the shared high-pressure empty stream recovery predicate',
         rawFinishReasons: ['stop'],
         inputTokens: 180_000,
         outputTokens: 2,
+        visibleOutputTokens: 2,
         totalTokens: 180_002,
         reasoningTokens: null,
         cachedInputTokens: null,
@@ -1607,6 +1668,7 @@ test('TurnRunner uses the shared high-pressure empty stream recovery predicate',
         rawFinishReasons: ['length'],
         inputTokens: null,
         outputTokens: 32,
+        visibleOutputTokens: 0,
         totalTokens: null,
         reasoningTokens: 32,
         cachedInputTokens: null,

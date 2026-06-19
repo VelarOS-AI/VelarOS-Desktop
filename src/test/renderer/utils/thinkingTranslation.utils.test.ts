@@ -15,6 +15,7 @@ import type { ThinkingBlock } from '@velaros/core/types'
 import * as thinkingTranslationUtils from '../../../renderer/src/utils/chat/thinkingTranslation.utils'
 
 const {
+  getStreamingThinkingDisplayText,
   getThinkingBlockDisplayText,
   getThinkingTranslationButtonKind,
   resolveThinkingTranslationClick,
@@ -54,6 +55,27 @@ test('cached translation is displayed without replacing the original text', () =
 
   assert.equal(getThinkingBlockDisplayText(block, 'zh-CN'), '用户问了一个简单的问候。')
   assert.equal(getThinkingBlockDisplayText(block, 'en-US'), 'The user asked a simple greeting.')
+})
+
+test('streaming thinking display keeps only the recent tail without mutating completed text', () => {
+  const source = Array.from({ length: 260 }, (_item, index) => `line-${index}`).join('\n')
+
+  const streaming = getStreamingThinkingDisplayText(source, {
+    streaming: true,
+    maxChars: 120,
+    maxLines: 12,
+  })
+  const completed = getStreamingThinkingDisplayText(source, {
+    streaming: false,
+    maxChars: 120,
+    maxLines: 12,
+  })
+
+  assert.match(streaming, /^\.\.\.\n/u)
+  assert.doesNotMatch(streaming, /line-0/u)
+  assert.match(streaming, /line-259$/u)
+  assert.equal(streaming.split('\n').length, 13)
+  assert.equal(completed, source)
 })
 
 test('click resolution toggles cached text before requesting a model translation', () => {

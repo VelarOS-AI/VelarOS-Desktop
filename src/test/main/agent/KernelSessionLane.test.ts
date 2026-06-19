@@ -366,3 +366,29 @@ test('KernelSessionRunCoordinator moves the interrupt boundary forward for repea
 
   assert.deepEqual(events, ['wake:1', 'wake:5'])
 })
+
+test('KernelSessionRunCoordinator rejects explicit runs queued before an interrupt while resolving advisory wakes', async () => {
+  const coordinator = new KernelSessionRunCoordinator()
+  const releaseFirst = createDeferred()
+  const events: string[] = []
+  const drain = async (target: KernelSessionDrainTarget) => {
+    events.push(`${target.mode}:${target.seq ?? 'none'}`)
+    if (events.length === 1) {
+      await releaseFirst.promise
+    }
+  }
+
+  const first = coordinator.wake('session-1', drain, 1)
+  await waitEventLoopTurns(1)
+  const advisoryWake = coordinator.wake('session-1', drain, 2)
+  const explicitRun = coordinator.run('session-1', drain)
+  coordinator.interrupt('session-1')
+
+  releaseFirst.resolve()
+  await first
+  await advisoryWake
+  await assert.rejects(explicitRun, /interrupted/u)
+  await coordinator.awaitIdle('session-1')
+
+  assert.deepEqual(events, ['wake:1'])
+})

@@ -277,6 +277,7 @@ export function AssistantMessageBubble({
           {canShowFileChangeSummary && showGeneratedArtifacts && (
             <MessageFileChangeSummary
               message={message}
+              runMarker={runMarker}
               sessionId={sessionId}
               formatPathForDisplay={formatMessagePathForDisplay}
               onOpenEntry={onOpenFileChange}

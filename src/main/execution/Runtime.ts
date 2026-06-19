@@ -5,6 +5,7 @@ import {
   AgentMemoryHelper,
   CodingContextCoordinator,
   ContextBuilder,
+  InMemoryKernelBackgroundJobOutputStore,
   KernelBackgroundJobManager,
   QueryLoop,
   SoloProfile,
@@ -190,6 +191,7 @@ function createExecutionRuntime(
   const guidanceRelayService = new SubAgentGuidanceRelayService(configService)
   const backgroundJobManager = new KernelBackgroundJobManager({
     stalledAfterMs: KernelBackgroundJobStalledAfterMs,
+    outputStore: new InMemoryKernelBackgroundJobOutputStore(),
   })
   const subAgentDispatcher = new SubAgentDispatcher(
     modelRouter,

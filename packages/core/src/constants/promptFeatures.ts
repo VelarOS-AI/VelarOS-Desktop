@@ -122,6 +122,13 @@ const PromptFeatureManifestDefinitions = [
     categoryDefault: true,
   },
   {
+    id: 'html-artifact',
+    label: 'HTML Artifact',
+    labelKey: 'chat.composerHtmlArtifacts',
+    iconId: 'widget',
+    toolCategoryIds: [],
+  },
+  {
     id: 'widget',
     label: 'Widget',
     labelKey: 'chat.composerPluginWidget',

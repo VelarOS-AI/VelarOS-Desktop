@@ -1,6 +1,10 @@
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
-import type { SystemCaptureWorkspaceCheckpointResult, WorkspaceCheckpointSnapshot } from '@velaros/core/types'
+import type {
+  SystemCaptureWorkspaceCheckpointResult,
+  SystemDiffWorkspaceCheckpointResult,
+  WorkspaceCheckpointSnapshot,
+} from '@velaros/core/types'
 
 import { rendererIpc } from '@/ipc'
 
@@ -47,6 +51,14 @@ export async function restoreWorkspaceCheckpoint(
     )
   }
   return result.restored
+}
+
+export async function diffWorkspaceCheckpoint(input: {
+  sessionId: string
+  before: WorkspaceCheckpointSnapshot
+  after: WorkspaceCheckpointSnapshot
+}): Promise<SystemDiffWorkspaceCheckpointResult> {
+  return Result.unwrap(await rendererIpc.workspace.diffWorkspaceCheckpoint(input))
 }
 
 export async function deleteWorkspaceCheckpoints(

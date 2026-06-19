@@ -303,6 +303,69 @@ test('ChatKernelSessionBridge cancel aborts immediately and waits for lane clean
   assert.equal(cancelSettled, true)
 })
 
+test('ChatKernelSessionBridge preserves sends admitted after the cancel boundary', async () => {
+  const inputStore = new InMemoryKernelSessionInputStore()
+  const firstStarted = createDeferred()
+  const firstRelease = createDeferred()
+  const secondStarted = createDeferred()
+  const starts: string[] = []
+  const bridge = new ChatKernelSessionBridge({
+    inputStore,
+    executionService: {
+      abortSourceSession: () => true,
+      provideGuidanceForSourceSession: async () => undefined,
+      provideInputForSourceSession: () => undefined,
+      resolveConfirmationForSourceSession: () => undefined,
+      hasPendingInteractionForSourceSession: () => false,
+    } as any,
+    executionCoordinator: {
+      run: async (_window: unknown, payload: { messages: Array<{ messageId?: string }> }) => {
+        const messageId = payload.messages[0]?.messageId ?? 'unknown'
+        starts.push(messageId)
+        if (messageId === 'message-1') {
+          firstStarted.resolve()
+          await firstRelease.promise
+          return
+        }
+        secondStarted.resolve()
+      },
+    },
+  })
+
+  await bridge.send({} as any, {
+    sessionId: 'session-cancel-boundary',
+    messages: [{ messageId: 'message-1', role: 'user', textBlocks: ['first'], toolCalls: [] }],
+  } as any)
+  await firstStarted.promise
+
+  const cancelPromise = bridge.cancel('session-cancel-boundary')
+  await waitEventLoopTurns(2)
+
+  await bridge.send({} as any, {
+    sessionId: 'session-cancel-boundary',
+    messages: [{ messageId: 'message-2', role: 'user', textBlocks: ['second'], toolCalls: [] }],
+  } as any)
+  await waitEventLoopTurns(2)
+  assert.deepEqual(starts, ['message-1'])
+
+  firstRelease.resolve()
+  await secondStarted.promise
+  assert.deepEqual(await cancelPromise, { aborted: true })
+
+  assert.deepEqual(starts, ['message-1', 'message-2'])
+  assert.deepEqual(
+    inputStore.list('session-cancel-boundary').map((input) => ({
+      id: input.id,
+      seq: input.seq,
+      status: input.status,
+    })),
+    [
+      { id: 'message-1', seq: 1, status: 'promoted' },
+      { id: 'message-2', seq: 2, status: 'promoted' },
+    ]
+  )
+})
+
 test('ChatKernelSessionBridge injects drained background updates into the next execution run', async () => {
   const backgroundJobManager = new KernelBackgroundJobManager()
   const job = backgroundJobManager.start({

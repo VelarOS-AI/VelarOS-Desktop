@@ -98,13 +98,16 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
       setConfig: systemConfigActions.setSkillsConfig,
     },
     modelProvider: {
-      autoTranslateThinking: runtimeConfig.autoTranslateThinking,
+      thinking: {
+        autoTranslateThinking: runtimeConfig.autoTranslateThinking,
+        reasoningLanguage: runtimeConfig.reasoningLanguage,
+        setConfig: systemConfigActions.setThinkingConfig,
+      },
       providerRuntimeConfigs: runtimeConfig.providerRuntimeConfigs,
       openRouter: runtimeConfig.openRouter,
       memoryEmbedding: runtimeConfig.memoryEmbedding,
       contextSummarizer: runtimeConfig.contextSummarizer,
       auxiliaryModels: runtimeConfig.auxiliaryModels,
-      setAutoTranslateThinking: systemConfigActions.setAutoTranslateThinking,
       setOpenRouterConfig: systemConfigActions.setOpenRouterConfig,
       setMemoryEmbeddingConfig: systemConfigActions.setMemoryEmbeddingConfig,
       setContextSummarizerConfig: systemConfigActions.setContextSummarizerConfig,

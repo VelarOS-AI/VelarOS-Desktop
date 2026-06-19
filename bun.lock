@@ -49,6 +49,7 @@
         "@velaros/computer-runtime": "workspace:*",
         "@velaros/computer-tools": "workspace:*",
         "@velaros/core": "workspace:*",
+        "@velaros/html-artifacts": "workspace:*",
         "@velaros/ipc": "workspace:*",
         "@velaros/memory": "workspace:*",
         "@velaros/model-runtime": "workspace:*",
@@ -245,6 +246,13 @@
       },
       "devDependencies": {
         "@types/node": "^22.19.17",
+        "typescript": "^5.7.0",
+      },
+    },
+    "packages/html-artifacts": {
+      "name": "@velaros/html-artifacts",
+      "version": "0.1.0",
+      "devDependencies": {
         "typescript": "^5.7.0",
       },
     },
@@ -1048,6 +1056,8 @@
     "@velaros/computer-tools": ["@velaros/computer-tools@workspace:packages/computer-tools"],
 
     "@velaros/core": ["@velaros/core@workspace:packages/core"],
+
+    "@velaros/html-artifacts": ["@velaros/html-artifacts@workspace:packages/html-artifacts"],
 
     "@velaros/ipc": ["@velaros/ipc@workspace:packages/ipc"],
 

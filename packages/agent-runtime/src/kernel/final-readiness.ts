@@ -101,21 +101,21 @@ function evaluateKernelFinalReadiness(
   const relevant = hasVerificationRelevantModifiedPaths(snapshot.modifiedPaths)
   if (!snapshot.hasWorkspaceEdits || !relevant) return allowFinalReadiness(audit)
 
-  if (snapshot.activeVerificationFailure || snapshot.latestVerificationStatus === 'failed') {
-    audit.failedVerification = 1
-    return blockFinalReadiness(
-      audit,
-      'failed-verification',
-      buildFailedVerificationMessage(snapshot)
-    )
-  }
-
   if (snapshot.needsVerificationCommand) {
     audit.missingVerification = 1
     return blockFinalReadiness(
       audit,
       'missing-verification',
       buildMissingVerificationMessage(snapshot)
+    )
+  }
+
+  if (snapshot.activeVerificationFailure || snapshot.latestVerificationStatus === 'failed') {
+    audit.failedVerification = 1
+    return blockFinalReadiness(
+      audit,
+      'failed-verification',
+      buildFailedVerificationMessage(snapshot)
     )
   }
 

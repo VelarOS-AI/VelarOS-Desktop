@@ -191,6 +191,42 @@ test('KernelPermissionPolicy applies abstract Bash rules to shell command tools'
   )
 })
 
+test('KernelPermissionPolicy treats Bash command-prefix grants as single-command scopes', () => {
+  const policy = new KernelPermissionPolicy({
+    fallback: 'ask',
+    allow: ['Bash(go test:*)', 'Bash(npm run test:*)'],
+  })
+
+  assert.deepEqual(
+    policy.decide({
+      toolName: WorkspaceKernelToolNames.runCommand,
+      args: { command: 'go test ./...' },
+    }),
+    { decision: 'allow', matchedRule: 'Bash(go test:*)' }
+  )
+  assert.deepEqual(
+    policy.decide({
+      toolName: 'run_command',
+      args: { command: 'npm run test:unit -- --watch=false' },
+    }),
+    { decision: 'allow', matchedRule: 'Bash(npm run test:*)' }
+  )
+  assert.equal(
+    policy.decide({
+      toolName: WorkspaceKernelToolNames.runCommand,
+      args: { command: 'go test ./... && rm -rf tmp' },
+    }).decision,
+    'ask'
+  )
+  assert.equal(
+    policy.decide({
+      toolName: WorkspaceKernelToolNames.runCommand,
+      args: { command: 'go test ./... > result.txt' },
+    }).decision,
+    'ask'
+  )
+})
+
 test('KernelPermissionPolicy normalizes session grants to capability families', () => {
   const policy = new KernelPermissionPolicy({
     fallback: 'ask',

@@ -16,6 +16,7 @@ import type {
   ThinkingDepth,
   ToolCategoryId,
 } from '@velaros/core/types'
+import { ChatRuntimeEvents } from '@velaros/core/types'
 import { resolveContextWindowBudget } from '@velaros/core/utils/contextBudget'
 
 import { type AutoVerificationToolContext, tickLoopReminders } from '../coding'
@@ -53,7 +54,10 @@ import type {
   QueryTurnToolContext,
 } from './QueryTurn'
 import { isContextOverflowError } from './retry'
+import { isReasoningOnlyEmptyResponseError } from './stream'
 import type { AgentRoleResolution, ResolveAgentRoleOptions } from './RoleTypes'
+
+const MaxQueryLoopReasoningOnlyVisibleAnswerRecoveryAttempts = 2
 
 interface QueryLoopSubAgentRuntimeOverride {
   provider: ChatProviderId
@@ -355,6 +359,7 @@ class QueryLoop<
     //    中断权在父线程。
     const MaxFinishingReminderRounds = 2
     let finishingReminderRounds = 0
+    let reasoningOnlyVisibleAnswerRecoveries = 0
     const softDeadlineAt = args.opts.softDeadlineAt
     const subAgentTurnSoftCap = SubAgentMaxTurnsHardCap - AgentTurnCapWindDownMargin
     const turnCapDisabled = isTrue(args.opts.turnCapDisabled)
@@ -481,6 +486,7 @@ class QueryLoop<
             modelRequestOptions: roleRuntime.modelRequestOptions,
             systemPrompt,
             history,
+            reasoningLanguage: args.systemConfig.reasoningLanguage,
             contextWindow: roleRuntime.contextWindow,
             contextUsageOptions,
             contextAttentionRouterEnabled:
@@ -496,6 +502,39 @@ class QueryLoop<
           })
           break
         } catch (error) {
+          const appError = AppError.from(error)
+          if (
+            this.shouldRecoverReasoningOnlyEmptyResponse(
+              error,
+              args,
+              reasoningOnlyVisibleAnswerRecoveries
+            )
+          ) {
+            reasoningOnlyVisibleAnswerRecoveries += 1
+            history.push(
+              createInternalFollowUpMessage(
+                this.buildReasoningOnlyVisibleAnswerRecoveryPrompt()
+              )
+            )
+            args.opts.events?.emitRuntime(
+              ChatRuntimeEvents.retryingTurn(
+                turn,
+                reasoningOnlyVisibleAnswerRecoveries,
+                MaxQueryLoopReasoningOnlyVisibleAnswerRecoveryAttempts,
+                appError.message
+              )
+            )
+            this.log.warn(
+              'sub-agent query turn returned reasoning-only output, requesting visible answer',
+              {
+                turn,
+                model: roleRuntime.model,
+                recoveryAttempt: reasoningOnlyVisibleAnswerRecoveries,
+                code: appError.code,
+              }
+            )
+            continue
+          }
           if (args.parentCtx.abortSignal.aborted || !isContextOverflowError(error)) {
             throw error
           }
@@ -653,6 +692,26 @@ class QueryLoop<
     return Object.fromEntries(
       allowedTools.map((toolName) => [toolName, Math.max(0, measured[toolName] ?? 0)])
     )
+  }
+
+  private shouldRecoverReasoningOnlyEmptyResponse(
+    error: unknown,
+    args: ExecuteQueryLoopArgs<TContext, TEvents, TSignals>,
+    recoveryAttempts: number
+  ): boolean {
+    if (args.parentCtx.abortSignal.aborted || args.opts.workerAbortSignal?.aborted) return false
+    if (recoveryAttempts >= MaxQueryLoopReasoningOnlyVisibleAnswerRecoveryAttempts) return false
+
+    return isReasoningOnlyEmptyResponseError(error, 'query')
+  }
+
+  private buildReasoningOnlyVisibleAnswerRecoveryPrompt(): string {
+    return [
+      'The previous sub-agent response was reasoning-only and did not include any visible answer for the parent agent.',
+      'Continue now with a visible answer in normal assistant text.',
+      'Do not return reasoning-only output again.',
+      'If a tool is still needed, emit a fresh complete tool call with full valid arguments; otherwise answer directly.',
+    ].join('\n')
   }
 }
 

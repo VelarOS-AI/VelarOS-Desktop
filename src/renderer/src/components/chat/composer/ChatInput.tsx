@@ -335,7 +335,10 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     onSelectionChange?.(nextSelection)
   }
 
-  function applyTextareaValue(nextValue: string, textarea?: HTMLTextAreaElement): void {
+  function applyTextareaValue(
+    nextValue: string,
+    textarea: Nullable<HTMLTextAreaElement> = null
+  ): void {
     const limitedValue = clampChatComposerInput(nextValue)
 
     if (limitedValue.truncated) {
@@ -494,6 +497,12 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     },
     [updatePromptFeature]
   )
+  const handleHtmlArtifactsChange = useCallback(
+    (enabled: boolean): void => {
+      updatePromptFeature('html-artifact', enabled)
+    },
+    [updatePromptFeature]
+  )
   const handleClearGoalMode = useCallback((): void => {
     onGoalModeChange?.(false)
   }, [onGoalModeChange])
@@ -570,10 +579,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     onVirtualPasteReferencesChange(nextReferences)
 
     if (target && valueRef.current.includes(target.marker)) {
-      applyTextareaValue(
-        valueRef.current.split(target.marker).join(''),
-        textareaRef.current ?? undefined
-      )
+      applyTextareaValue(valueRef.current.split(target.marker).join(''), textareaRef.current)
     }
   }
 
@@ -764,6 +770,9 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     canTogglePlanFeature: !!onPromptFeaturesChange,
     planModeActive: selectedPromptFeatures.has('plan'),
     updatePlanMode: handlePlanModeChange,
+    canToggleHtmlArtifacts: !!onPromptFeaturesChange,
+    htmlArtifactsActive: selectedPromptFeatures.has('html-artifact'),
+    updateHtmlArtifacts: handleHtmlArtifactsChange,
     canToggleGoalMode: !!onGoalModeChange,
     goalModeActive: goalMode,
     updateGoalMode: onGoalModeChange ?? (() => {}),

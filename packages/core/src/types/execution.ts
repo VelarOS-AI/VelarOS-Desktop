@@ -54,8 +54,22 @@ export interface ExecutionHasPendingInteractionRequest {
   kind: ExecutionPendingInteractionKind
 }
 
+export type ExecutionPendingInteractionSnapshot =
+  | {
+      kind: 'confirmation'
+      executionId: string
+      message: string
+      userActionCards?: LooseOptional<UserActionCard[]>
+    }
+  | {
+      kind: 'input'
+      executionId: string
+      question: string
+    }
+
 export interface ExecutionHasPendingInteractionResult {
   available: boolean
+  interaction?: LooseOptional<ExecutionPendingInteractionSnapshot>
 }
 
 export interface ExecutionAbortSubAgentWorkerRequest {

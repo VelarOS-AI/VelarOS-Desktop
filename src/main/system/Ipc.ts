@@ -22,6 +22,8 @@ import type {
   SystemCaptureWorkspaceCheckpointResult,
   SystemDefaultEditorOption,
   SystemDeleteWorkspaceCheckpointRequest,
+  SystemDiffWorkspaceCheckpointRequest,
+  SystemDiffWorkspaceCheckpointResult,
   SystemFileChangePreviewResult,
   SystemFileChangeRequest,
   SystemLocalAttachmentFileRequest,
@@ -340,6 +342,15 @@ class SystemIpc extends IpcEndpoint {
         request: SystemRestoreWorkspaceCheckpointRequest
       ): Promise<SystemRestoreWorkspaceCheckpointResult> =>
         this.systemService.restoreWorkspaceCheckpoint(withResolvedSystemSession(event, request))
+    )
+
+    this.handleResult(
+      IpcChannel.System_DiffWorkspaceCheckpoint,
+      (
+        event,
+        request: SystemDiffWorkspaceCheckpointRequest
+      ): Promise<SystemDiffWorkspaceCheckpointResult> =>
+        this.systemService.diffWorkspaceCheckpoint(withResolvedSystemSession(event, request))
     )
 
     this.handleResult(

@@ -686,6 +686,13 @@ export const enUSMessages = {
     widgetDownloadHtml: 'Download widget HTML',
     widgetShowCode: 'Show source',
     widgetHideCode: 'Hide source',
+    htmlArtifactDefaultTitle: 'HTML Artifact',
+    htmlArtifactLoading: 'Generating HTML…',
+    htmlArtifactCopyCode: 'Copy HTML source',
+    htmlArtifactDownloadHtml: 'Download HTML artifact',
+    htmlArtifactReload: 'Rerun',
+    htmlArtifactShowCode: 'Show source',
+    htmlArtifactHideCode: 'Hide source',
     richExpand: 'Expand',
     richCollapse: 'Collapse',
     richSearchTitle: 'Web search',
@@ -866,6 +873,8 @@ export const enUSMessages = {
     planModePreflightCancel: 'Cancel',
     composerPlanModeHint:
       'Lets the model maintain a visible plan during execution so steps, progress, and completion stay explicit.',
+    composerHtmlArtifacts: 'HTML Artifact',
+    composerHtmlArtifactsHint: 'Allow the model to create isolated streaming HTML preview blocks.',
     composerGoalMode: 'Goal mode',
     composerGoalModeHint:
       'Keeps this session running without time or step caps until the goal is complete, you stop it, or it reaches a clear blocker.',
@@ -2505,6 +2514,12 @@ export const enUSMessages = {
     thinkingAutoTranslateLabel: 'Auto-translate thinking',
     thinkingAutoTranslateHint:
       'After reasoning finishes, translate it into the current interface language. Configure the model below under Thinking translation.',
+    reasoningLanguageLabel: 'Visible reasoning language',
+    reasoningLanguageHint:
+      'Only affects provider-exposed reasoning/thinking text. Final answers still follow user requests and interface language rules.',
+    reasoningLanguageAuto: 'Follow interface',
+    reasoningLanguageChinese: 'Simplified Chinese',
+    reasoningLanguageEnglish: 'English',
     auxiliaryModelModelLabel: '{task} model',
     auxiliaryModelModelHint:
       'Leave empty to use the selected provider default. Falls back to the main chat model when unavailable.',

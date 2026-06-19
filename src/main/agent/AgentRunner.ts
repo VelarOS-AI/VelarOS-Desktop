@@ -72,6 +72,10 @@ interface AgentRunnerConfig extends AgentConfig {
   surfaceProfile?: AgentSurfaceProfile
   /** 读取当前 renderer session 拥有的内核后台 job 输出。 */
   readBackgroundJobOutput?: ToolContext['readBackgroundJobOutput']
+  /** 等待当前 renderer session 拥有的内核后台 job。 */
+  waitBackgroundJobs?: ToolContext['waitBackgroundJobs']
+  /** 取消当前 renderer session 拥有的内核后台 job。 */
+  cancelBackgroundJob?: ToolContext['cancelBackgroundJob']
 }
 
 interface StreamSoloWorkerOptions {
@@ -378,8 +382,10 @@ class AgentRunner {
               parentCtx: toolContext,
               events,
               config: dispatchConfig,
-            }),
+          }),
           readBackgroundJobOutput: loopConfig.readBackgroundJobOutput,
+          waitBackgroundJobs: loopConfig.waitBackgroundJobs,
+          cancelBackgroundJob: loopConfig.cancelBackgroundJob,
         })
         // 把工具上下文注入追踪器，让提醒调度器可以按工具注册表派生当前可见工具名，
         // 而不是回退到静态 ToolCategoryToolNames（详见 docs/modules/agent-reminders.md）。

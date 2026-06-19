@@ -166,6 +166,98 @@ function isSessionActiveDirectiveArtifact(artifact: ActiveContextArtifact): bool
   return artifact.kind === 'requirement' && isTrue(artifact.metadata?.directive)
 }
 
+interface HtmlArtifactPromptTurnInput {
+  selectedPromptFeatureSet: ReadonlySet<ChatPromptFeatureId>
+  messages: ModelMessage[]
+  workflowType: WorkflowType
+}
+
+const HTML_ARTIFACT_SUMMARY_SIGNAL =
+  /(?:总结|汇总|复盘|报告|结论|收尾|最终说明|最终总结|summary|recap|report|retrospective)/iu
+const HTML_ARTIFACT_VISUAL_SIGNAL =
+  /(?:可视化|图表|绘图|架构图|流程图|关系图|时序图|预览|原型|看板|仪表盘|chart|diagram|flowchart|dashboard|prototype|preview|artifact|html|svg|canvas)/iu
+const HTML_ARTIFACT_PAGE_SIGNAL =
+  /(?:(?:生成|设计|创建|做|画|展示|预览).{0,16}(?:页面|界面|原型)|(?:页面|界面|原型).{0,16}(?:生成|设计|创建|做|画|展示|预览))/iu
+const HTML_ARTIFACT_ANALYSIS_SIGNAL =
+  /(?:分析|对比|评估|梳理|展示).*(?:数据|趋势|结果|报告|图|表|可视化|方案|架构|流程)|(?:数据|趋势|结果|报告|图|表|可视化|方案|架构|流程).*(?:分析|对比|评估|梳理|展示)/iu
+const HTML_ARTIFACT_CODE_WORK_SIGNAL =
+  /(?:修复|实现|改一下|查一下|跑一下|测试|重构|代码|后端|前端|组件|文件|函数|接口|fix|implement|debug|refactor|test)/iu
+const HTML_ARTIFACT_META_WORK_SIGNAL =
+  /(?:(?:html|artifact|iframe|dom\s*patch|stream|流式|协议|解析器|parser|runtime).{0,24}(?:协议|包|解析|实现|完善|优化|集成|触发|修复|测试|代码)|(?:协议|包|解析|实现|完善|优化|集成|触发|修复|测试|代码).{0,24}(?:html|artifact|iframe|dom\s*patch|stream|流式|协议|解析器|parser|runtime))/iu
+
+function readPromptMessageText(message: ModelMessage): string {
+  const content = message.content as unknown
+
+  if (isString(content)) return content
+  if (!isArray(content)) return ''
+
+  return content
+    .map((part) => {
+      if (isString(part)) return part
+      if (!isObject(part)) return ''
+
+      const record = part as Record<string, unknown>
+      return record.type === 'text' && isString(record.text) ? record.text : ''
+    })
+    .filter(Boolean)
+    .join('\n')
+}
+
+function readLatestUserTurnText(messages: ModelMessage[]): Nullable<string> {
+  const latestMessage = messages.at(-1)
+  if (!latestMessage || latestMessage.role !== 'user') return null
+
+  const text = readPromptMessageText(latestMessage).replace(/\s+/g, ' ').trim()
+  return text || null
+}
+
+function isProjectWorkflow(workflowType: WorkflowType): boolean {
+  return workflowType === 'coding-task' || workflowType === 'architecture-task'
+}
+
+function hasHighValueHtmlArtifactSignal(text: string, workflowType: WorkflowType): boolean {
+  const hasSummarySignal = HTML_ARTIFACT_SUMMARY_SIGNAL.test(text)
+  const hasVisualSignal = HTML_ARTIFACT_VISUAL_SIGNAL.test(text)
+  const hasPageSignal = HTML_ARTIFACT_PAGE_SIGNAL.test(text)
+  const hasAnalysisSignal = HTML_ARTIFACT_ANALYSIS_SIGNAL.test(text)
+  const hasMetaWorkSignal = HTML_ARTIFACT_META_WORK_SIGNAL.test(text)
+
+  if (
+    isProjectWorkflow(workflowType) &&
+    hasMetaWorkSignal &&
+    !hasSummarySignal &&
+    !hasPageSignal &&
+    !hasAnalysisSignal
+  ) {
+    return false
+  }
+
+  if (
+    isProjectWorkflow(workflowType) &&
+    HTML_ARTIFACT_CODE_WORK_SIGNAL.test(text) &&
+    !hasSummarySignal &&
+    !hasPageSignal &&
+    !hasAnalysisSignal
+  ) {
+    return false
+  }
+
+  return hasSummarySignal || hasVisualSignal || hasPageSignal || hasAnalysisSignal
+}
+
+function shouldInjectHtmlArtifactPromptForTurn({
+  selectedPromptFeatureSet,
+  messages,
+  workflowType,
+}: HtmlArtifactPromptTurnInput): boolean {
+  if (!selectedPromptFeatureSet.has('html-artifact')) return false
+
+  const latestUserText = readLatestUserTurnText(messages)
+  if (!latestUserText) return false
+
+  return hasHighValueHtmlArtifactSignal(latestUserText, workflowType)
+}
+
 class PromptStateBuilder {
   private readonly log = logRuntime.tag('PromptStateBuilder')
   private readonly projectAiRulesPrompt = new ProjectAiRulesPrompt()
@@ -216,6 +308,11 @@ class PromptStateBuilder {
       ...new Set([...promptFeatures, ...toolContext.codingSession.getEnabledPromptFeatures()]),
     ]
     const selectedPromptFeatureSet = new Set(enabledPromptFeatures)
+    const shouldInjectHtmlArtifactPrompt = shouldInjectHtmlArtifactPromptForTurn({
+      selectedPromptFeatureSet,
+      messages,
+      workflowType: roleResolution.workflowType,
+    })
     const userRequestedPlan = selectedPromptFeatureSet.has('plan')
     const browserModeActive = toolContext.isBrowserModeActive()
     const browserToolsLoaded =
@@ -375,6 +472,7 @@ class PromptStateBuilder {
         hasAvailableSkillPages: (roleResolution.skillDescriptors ?? []).some(
           (skill) => skill.sourceKind !== 'builtin'
         ),
+        shouldInjectHtmlArtifactPrompt,
         shouldInjectVisualWidgetPrompt: selectedPromptFeatureSet.has('widget'),
         allowSubAgentDispatch: isTrue(toolContext.canDispatchSubAgents),
         hasExecutionPlan: !!executionPlanPreview,
@@ -690,7 +788,7 @@ class PromptStateBuilder {
   }
 }
 
-export { PromptStateBuilder }
+export { PromptStateBuilder, shouldInjectHtmlArtifactPromptForTurn }
 export type {
   BuildRuntimePromptStateArgs,
   PromptStateBrowserApi,

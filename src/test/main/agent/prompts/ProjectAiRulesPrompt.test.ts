@@ -86,6 +86,7 @@ test('scanProjectAiRules loads Velar and compatible editor rules in priority ord
     await mkdir(join(rootPath, '.velar'), { recursive: true })
     await mkdir(join(rootPath, '.cursor', 'rules'), { recursive: true })
     await writeFile(join(rootPath, '.velar', 'rules.md'), 'Use bun for scripts.')
+    await writeFile(join(rootPath, 'REASONIX.md'), 'Reasonix project memory.')
     await writeFile(join(rootPath, 'AGENTS.md'), 'Prefer existing architecture.')
     await writeFile(join(rootPath, 'CLAUDE.md'), 'Claude-specific project note.')
     await writeFile(join(rootPath, '.cursorrules'), 'Legacy cursor rule.')
@@ -96,21 +97,93 @@ test('scanProjectAiRules loads Velar and compatible editor rules in priority ord
     assert.ok(context)
     assert.deepEqual(
       context.files.map((file) => file.relativePath),
-      ['.velar/rules.md', 'AGENTS.md', 'CLAUDE.md', '.cursorrules', '.cursor/rules/frontend.mdc']
+      [
+        '.velar/rules.md',
+        'REASONIX.md',
+        'AGENTS.md',
+        'CLAUDE.md',
+        '.cursorrules',
+        '.cursor/rules/frontend.mdc',
+      ]
     )
     assert.deepEqual(
       context.files.map((file) => file.source),
-      ['velar', 'codex', 'claude', 'cursor', 'cursor']
+      ['velar', 'reasonix', 'codex', 'claude', 'cursor', 'cursor']
     )
 
     const prompt = new ProjectAiRulesPrompt().formatProjectAiRulesContext(context)
 
     assert.ok(prompt)
-    assert.match(prompt, /Velar 原生规则 > Codex\/AGENTS\.md > Claude Code > Cursor/)
+    assert.match(prompt, /Velar 原生规则 > Reasonix > Codex\/AGENTS\.md > Claude Code > Cursor/)
     assert.match(prompt, /\.velar\/rules\.md/)
     assert.match(prompt, /Use bun for scripts/)
+    assert.match(prompt, /REASONIX\.md/)
     assert.match(prompt, /\.cursor\/rules\/frontend\.mdc/)
   })
+})
+
+test('scanProjectAiRules loads local rule overrides after shared rule files', async () => {
+  await withTempProject(async (rootPath) => {
+    await mkdir(join(rootPath, '.claude'), { recursive: true })
+    await writeFile(join(rootPath, 'REASONIX.md'), 'Shared Reasonix memory.')
+    await writeFile(join(rootPath, 'REASONIX.local.md'), 'Personal Reasonix memory.')
+    await writeFile(join(rootPath, 'AGENTS.md'), 'Shared agent rule.')
+    await writeFile(join(rootPath, 'AGENTS.local.md'), 'Personal agent override.')
+    await writeFile(join(rootPath, 'CLAUDE.md'), 'Shared Claude rule.')
+    await writeFile(join(rootPath, '.claude', 'CLAUDE.local.md'), 'Personal Claude override.')
+
+    const context = await scanProjectAiRules(rootPath)
+
+    assert.ok(context)
+    assert.deepEqual(
+      context.files.map((file) => file.relativePath),
+      [
+        'REASONIX.md',
+        'REASONIX.local.md',
+        'AGENTS.md',
+        'AGENTS.local.md',
+        'CLAUDE.md',
+        '.claude/CLAUDE.local.md',
+      ]
+    )
+  })
+})
+
+test('scanProjectAiRules expands workspace-local rule imports', async () => {
+  await withTempProject(async (rootPath) => {
+    await mkdir(join(rootPath, '.velar'), { recursive: true })
+    await mkdir(join(rootPath, 'docs'), { recursive: true })
+    await writeFile(
+      join(rootPath, '.velar', 'rules.md'),
+      ['Use project conventions.', '@../docs/shared-rules.md', '@missing.md'].join('\n')
+    )
+    await writeFile(join(rootPath, 'docs', 'shared-rules.md'), 'Imported shared rule.')
+
+    const context = await scanProjectAiRules(rootPath)
+
+    assert.ok(context)
+    assert.equal(context.files[0]?.relativePath, '.velar/rules.md')
+    assert.match(context.files[0]?.content ?? '', /Use project conventions/)
+    assert.match(context.files[0]?.content ?? '', /Imported shared rule/)
+    assert.match(context.files[0]?.content ?? '', /@missing\.md/)
+  })
+})
+
+test('scanProjectAiRules keeps unsafe rule imports as inert text', async () => {
+  const parentPath = await mkdtemp(join(tmpdir(), 'velaros-ai-rules-parent-'))
+  const rootPath = join(parentPath, 'repo')
+  try {
+    await mkdir(join(rootPath, '.velar'), { recursive: true })
+    await writeFile(join(parentPath, 'secret.md'), 'do not import this')
+    await writeFile(join(rootPath, '.velar', 'rules.md'), '@../../secret.md')
+
+    const context = await scanProjectAiRules(rootPath)
+
+    assert.ok(context)
+    assert.equal(context.files[0]?.content, '@../../secret.md')
+  } finally {
+    await rm(parentPath, { recursive: true, force: true })
+  }
 })
 
 test('scanProjectAiRules applies file and total context budgets', async () => {

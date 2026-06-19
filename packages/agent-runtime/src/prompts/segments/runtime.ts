@@ -119,10 +119,11 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
       priority: 9000,
       text:
         snapshot.runProfile === 'tiny'
-          ? `输出语言：${responseLanguage}。`
+          ? `输出语言：${responseLanguage}；reasoning/thinking 默认同语言，本轮 <reasoning-language> 可覆盖。`
           : [
               `当前界面语言：${responseLanguage}。`,
-              `所有可见输出必须使用${responseLanguage}，包括思考过程、reasoning 摘要、状态说明、工具前后说明和最终回复。`,
+              `最终回复、状态说明和工具前后说明默认使用${responseLanguage}。`,
+              `可见思考过程/reasoning 摘要默认使用${responseLanguage}；若本轮 user turn 带 <reasoning-language>，可见 reasoning/thinking 文本以其中偏好为准。`,
               '不要因为工具输出、代码注释、模型默认语言或上下文混杂而切换语言。',
               '必要的代码、命令、路径、API 名称、错误原文和专有名词可以保留原文。',
             ].join('\n'),

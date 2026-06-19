@@ -67,6 +67,7 @@ import { useChatSupportedModelsGateEffect } from './useChatSupportedModelsGate'
 import { useChatWorkspaceFilesChangedSyncEffect } from './useChatWorkspaceFilesChangedSync'
 import { useChatWorkspaceSessionSyncEffect } from './useChatWorkspaceSessionSync'
 import { useEnsureSessionWorkspacePayloadsHydrated } from './useWorkspacePayloadHydration'
+import { useWorkspaceMutationLock } from '../workspaceMutationLock'
 
 const log = Log.tag('use-chat')
 
@@ -525,6 +526,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     chatConfigRef,
     updateSession,
   })
+  const workspaceMutationLock = useWorkspaceMutationLock(locale)
 
   const {
     streamingRef,
@@ -541,6 +543,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     locale,
     stateRef,
     updateSession,
+    runWorkspaceMutationQueued: workspaceMutationLock.runQueued,
     onRuntimeModelFallback: syncFallbackRuntimeModel,
     onPromptFeaturesEnabled: emitPromptFeaturesEnabled,
   })
@@ -590,6 +593,8 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     ensureSessionWorkspacePayloadsHydrated,
     updateSession,
     bumpConversationVersion,
+    runWorkspaceMutationQueued: workspaceMutationLock.runQueued,
+    withWorkspaceMutationLock: workspaceMutationLock.runExclusive,
     markSessionStreaming,
     isSessionStreaming,
     setPendingClientRequest,

@@ -38,10 +38,11 @@ import type {
 } from '@velaros/core/types'
 import type {
   SystemCaptureWorkspaceCheckpointResult,
+  SystemDiffWorkspaceCheckpointResult,
   SystemRestoreWorkspaceCheckpointResult,
   WorkspaceCheckpointSnapshot,
 } from '@velaros/core/types'
-import type { FileListEntry, ReadResult, SearchHit, WorkspaceKernel } from '@velaros/workspace'
+import type { EditIntent, FileListEntry, ReadResult, SearchHit, WorkspaceKernel } from '@velaros/workspace'
 
 import type { WorkspaceCollaborationCoordinator } from '../collaboration'
 import type { WorkspaceSnapshotService } from '../snapshot/WorkspaceSnapshotService'
@@ -521,7 +522,12 @@ class WorkspaceDomainService {
 
     await this.runFileChangeTransactionMutation(entry, 'rollback file change transaction', async () => {
       const kernel = await this.kernelRegistry.getOrCreate(entry.rootPath)
-      await kernel.rollback({ transactionId: changeId })
+      if (kernel.getTransaction(changeId)) {
+        await kernel.rollback({ transactionId: changeId })
+      } else {
+        await this.replayFileChangePreview(kernel, entry, 'rollback')
+        this.txPreviewCache.markRolledBack(changeId)
+      }
       this.emitWorkspaceFilesChangedForPreviewEntry(entry)
     })
 
@@ -540,7 +546,12 @@ class WorkspaceDomainService {
 
     await this.runFileChangeTransactionMutation(entry, 'restore file change transaction', async () => {
       const kernel = await this.kernelRegistry.getOrCreate(entry.rootPath)
-      await kernel.applyEdit({ transactionId: changeId })
+      if (kernel.getTransaction(changeId)) {
+        await kernel.applyEdit({ transactionId: changeId })
+      } else {
+        await this.replayFileChangePreview(kernel, entry, 'restore')
+        this.txPreviewCache.markApplied(changeId)
+      }
       this.emitWorkspaceFilesChangedForPreviewEntry(entry)
     })
 
@@ -579,6 +590,55 @@ class WorkspaceDomainService {
   ): void {
     if (isFalse(entry.preview.revertAvailable)) {
       throw new AppError('NOT_FOUND', message)
+    }
+  }
+
+  private async replayFileChangePreview(
+    kernel: WorkspaceKernel,
+    entry: PreviewEntryForFileChangeEvent,
+    mode: 'rollback' | 'restore'
+  ): Promise<void> {
+    const previews = entry.previews?.length ? entry.previews : [entry.preview]
+    const orderedPreviews = mode === 'rollback' ? [...previews].reverse() : previews
+    const operations = orderedPreviews.map((preview) => this.toReplayEditIntent(preview, mode))
+    if (operations.isEmpty) return
+
+    const tx = await kernel.prepareEdit({
+      operations,
+      metadata: {
+        source: 'file-change-preview-replay',
+        mode,
+        originalTransactionId: entry.preview.changeId,
+      },
+    })
+    await kernel.applyEdit({ transactionId: tx.transactionId })
+  }
+
+  private toReplayEditIntent(
+    preview: SystemFileChangePreviewResult,
+    mode: 'rollback' | 'restore'
+  ): EditIntent {
+    const deleted = !!preview.deleted
+    if (mode === 'rollback') {
+      if (preview.created) return { operation: { type: 'delete_file', path: preview.path } }
+      return {
+        operation: {
+          type: 'create_file',
+          path: preview.path,
+          content: preview.beforeContent,
+          overwrite: true,
+        },
+      }
+    }
+
+    if (deleted) return { operation: { type: 'delete_file', path: preview.path } }
+    return {
+      operation: {
+        type: 'create_file',
+        path: preview.path,
+        content: preview.afterContent,
+        overwrite: true,
+      },
     }
   }
 
@@ -719,6 +779,13 @@ class WorkspaceDomainService {
     snapshot: WorkspaceCheckpointSnapshot
   ): Promise<SystemRestoreWorkspaceCheckpointResult> {
     return this.snapshotService.restore({ snapshot })
+  }
+
+  public async diffWorkspaceCheckpoint(input: {
+    before: WorkspaceCheckpointSnapshot
+    after: WorkspaceCheckpointSnapshot
+  }): Promise<SystemDiffWorkspaceCheckpointResult> {
+    return this.snapshotService.diff(input)
   }
 
   /** 删除某检查点对应的底层快照对象（会话删除或超出保留上限时调用，幂等）。 */

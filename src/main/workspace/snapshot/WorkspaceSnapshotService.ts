@@ -1,5 +1,7 @@
 import type {
+  SystemDiffWorkspaceCheckpointResult,
   SystemRestoreWorkspaceCheckpointResult,
+  WorkspaceCheckpointDiffFailure,
   WorkspaceCheckpointRestoreFailure,
   WorkspaceCheckpointSnapshot,
 } from '@velaros/core/types'
@@ -16,6 +18,11 @@ interface CaptureCheckpointInput {
 
 interface RestoreCheckpointInput {
   snapshot: WorkspaceCheckpointSnapshot
+}
+
+interface DiffCheckpointInput {
+  before: WorkspaceCheckpointSnapshot
+  after: WorkspaceCheckpointSnapshot
 }
 
 interface DeleteCheckpointInput {
@@ -114,6 +121,43 @@ class WorkspaceSnapshotService {
     }
   }
 
+  public async diff(input: DiffCheckpointInput): Promise<SystemDiffWorkspaceCheckpointResult> {
+    const afterByRoot = new Map(input.after.roots.map((entry) => [entry.root, entry]))
+    const results = await Promise.all(
+      input.before.roots.map(async (beforeEntry) => {
+        const afterEntry = afterByRoot.get(beforeEntry.root)
+        if (!afterEntry) return null
+        try {
+          return {
+            changes: await this.gitEngine.diff({
+              root: beforeEntry.root,
+              fromCommitId: beforeEntry.commitId,
+              toCommitId: afterEntry.commitId,
+            }),
+            failure: null,
+          }
+        } catch (error) {
+          const failure: WorkspaceCheckpointDiffFailure = {
+            root: beforeEntry.root,
+            fromCommitId: beforeEntry.commitId,
+            toCommitId: afterEntry.commitId,
+            error: String(error),
+          }
+          this.log.warn('workspace checkpoint diff failed for root; skipping', failure)
+          return {
+            changes: [],
+            failure,
+          }
+        }
+      })
+    )
+
+    return {
+      changes: results.flatMap((entry) => entry?.changes ?? []),
+      failedRoots: results.map((entry) => toNullable(entry?.failure)).compact(),
+    }
+  }
+
   /** 删除多根快照对应的底层影子 ref（会话/分支删除或超出保留上限时调用，逐根幂等）。 */
   public async deleteCheckpoint(input: DeleteCheckpointInput): Promise<void> {
     for (const entry of input.snapshot.roots) {
@@ -127,4 +171,9 @@ class WorkspaceSnapshotService {
 }
 
 export { WorkspaceSnapshotService }
-export type { CaptureCheckpointInput, DeleteCheckpointInput, RestoreCheckpointInput }
+export type {
+  CaptureCheckpointInput,
+  DeleteCheckpointInput,
+  DiffCheckpointInput,
+  RestoreCheckpointInput,
+}

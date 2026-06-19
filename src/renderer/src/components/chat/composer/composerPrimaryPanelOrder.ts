@@ -10,6 +10,7 @@ export const COMPOSER_PRIMARY_PANEL_SLOT_ORDER = [
   'quick-prompts',
   'attachments',
   'plan',
+  'html-artifact',
   'goal',
   'orchestrator',
   'plugins',

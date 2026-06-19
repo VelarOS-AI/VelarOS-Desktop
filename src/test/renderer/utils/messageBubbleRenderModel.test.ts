@@ -16,6 +16,7 @@ import { test } from 'bun:test'
 import type { ChatMessage, ContentBlock, ToolCallBlock } from '@velaros/core/types'
 
 import {
+  areRunMarkersEqual,
   buildMessageRenderSegments,
   getAssistantResponseDurationMs,
   getProcessedActivityDisclosureLabel,
@@ -33,6 +34,7 @@ import {
   shouldShowAssistantGeneratedArtifacts,
   shouldUseProcessedActivitySummaryBoundary,
 } from '../../../renderer/src/components/chat/conversation/models/messageBubbleRenderModel'
+import type { ChatMessageRunMarker } from '../../../renderer/src/hooks/chat'
 import {
   buildToolRenderSegments,
   isToolActivitySummaryExcludedToolCall,
@@ -507,6 +509,31 @@ test('assistant generated artifacts wait for a completed run marker while stream
       runMarker: null,
     }),
     true
+  )
+})
+
+test('run marker equality observes workspace checkpoint diff state', () => {
+  const marker = {
+    messageId: 'assistant-1',
+    status: 'completed',
+    detail: null,
+    turnCount: 1,
+    turnKind: 'turn',
+    goalMode: false,
+    timestamp: 1_000,
+  } satisfies ChatMessageRunMarker
+
+  assert.equal(
+    areRunMarkersEqual(marker, {
+      ...marker,
+      workspaceCheckpointDiff: {
+        capturedAt: 1_100,
+        changes: [],
+        failedRoots: [],
+        error: null,
+      },
+    }),
+    false
   )
 })
 

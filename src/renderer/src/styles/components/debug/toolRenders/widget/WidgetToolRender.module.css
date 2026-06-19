@@ -66,16 +66,18 @@
 
 .frameHost {
   width: 100%;
+  max-width: 100%;
   min-width: 0;
+  overflow: hidden;
   background: transparent;
 }
 
 .frame {
   display: block;
   width: 100%;
-  max-width: 100%;
   border: 0;
   background: transparent;
+  transform-origin: top left;
   transition: opacity 150ms ease;
 }
 

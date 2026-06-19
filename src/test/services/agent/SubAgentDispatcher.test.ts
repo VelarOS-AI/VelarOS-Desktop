@@ -870,6 +870,7 @@ test('SubAgentDispatcher async mode returns running payload immediately', async 
   assert.match(payload.summary, /后台运行/)
   assert.match(payload.summary, /后台 job id:/)
   assert.match(payload.summary, /read_background_job_output/)
+  assert.match(payload.summary, /wait_background_jobs/)
   const [job] = backgroundJobs.runningForSession('session-1')
   assert.ok(job)
   assert.match(payload.summary, new RegExp(job.id.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')))
@@ -968,6 +969,140 @@ test('SubAgentDispatcher async mode reports failure through background job notes
   assert.equal(backgroundJobs.runningForSession('session-1').length, 0)
 })
 
+test('SubAgentDispatcher async background job cancellation aborts the worker', async () => {
+  installLogStub()
+  const { router } = createStubModelRouter()
+  const backgroundJobs = new KernelBackgroundJobManager()
+  const dispatcher = createDispatcher(
+    router,
+    new SubAgentGuidanceRelayRegistry(),
+    undefined,
+    backgroundJobs
+  )
+  let aborted = false
+  dispatcher.bindAgentRunner({
+    query: async (_task: string, ctx: any) => {
+      if (ctx.abortSignal.aborted) {
+        aborted = true
+        throw new AppError('EXECUTION_ABORTED', 'cancelled')
+      }
+
+      return new Promise<string>((_resolve, reject) => {
+        ctx.abortSignal.addEventListener(
+          'abort',
+          () => {
+            aborted = true
+            reject(new AppError('EXECUTION_ABORTED', 'cancelled'))
+          },
+          { once: true }
+        )
+      })
+    },
+  } as any)
+
+  const result = await dispatcher.dispatch({
+    input: {
+      subagentType: 'explore',
+      prompt: 'background scan src/',
+      description: 'Background scan',
+      mode: 'async',
+    },
+    parentCtx: createParentCtx(),
+    events: createStubEvents(),
+    config: baseConfig as any,
+  })
+
+  assert.equal(readDispatchPayload(result).status, 'running')
+  const [job] = backgroundJobs.runningForSession('session-1')
+  assert.ok(job)
+  assert.equal(backgroundJobs.cancelForSession('session-1', job.id)?.status, 'cancelled')
+
+  await new Promise((resolve) => setTimeout(resolve, 20))
+
+  assert.equal(aborted, true)
+  assert.equal(backgroundJobs.snapshotOutputForSession('session-1', job.id)?.status, 'cancelled')
+})
+
+test('SubAgentDispatcher rejects resume from an aborted thread', async () => {
+  installLogStub()
+  const { router } = createStubModelRouter()
+  const backgroundJobs = new KernelBackgroundJobManager()
+  const dispatcher = createDispatcher(
+    router,
+    new SubAgentGuidanceRelayRegistry(),
+    undefined,
+    backgroundJobs
+  )
+  let calls = 0
+  let resolveWorkerAborted!: () => void
+  const workerAborted = new Promise<void>((resolve) => {
+    resolveWorkerAborted = resolve
+  })
+  dispatcher.bindAgentRunner({
+    query: async (_task: string, ctx: any) => {
+      calls += 1
+      if (calls > 1) return 'unexpected resume'
+      if (ctx.abortSignal.aborted) {
+        resolveWorkerAborted()
+        throw new AppError('EXECUTION_ABORTED', 'cancelled')
+      }
+
+      return new Promise<string>((_resolve, reject) => {
+        ctx.abortSignal.addEventListener(
+          'abort',
+          () => {
+            resolveWorkerAborted()
+            reject(new AppError('EXECUTION_ABORTED', 'cancelled'))
+          },
+          { once: true }
+        )
+      })
+    },
+  } as any)
+
+  const first = await dispatcher.dispatch({
+    input: {
+      subagentType: 'explore',
+      prompt: 'background scan src/',
+      description: 'Background scan',
+      mode: 'async',
+    },
+    parentCtx: createParentCtx(),
+    events: createStubEvents(),
+    config: baseConfig as any,
+  })
+  const threadId = readDispatchPayload(first).thread_id
+
+  const interrupt = await dispatcher.dispatch({
+    input: {
+      subagentType: 'explore',
+      prompt: 'stop background scan',
+      threadId,
+      interrupt: true,
+    },
+    parentCtx: createParentCtx(),
+    events: createStubEvents(),
+    config: baseConfig as any,
+  })
+  assert.equal(readDispatchPayload(interrupt).status, 'aborted')
+
+  await workerAborted
+  await new Promise((resolve) => setImmediate(resolve))
+  await new Promise((resolve) => setImmediate(resolve))
+
+  const second = await dispatcher.dispatch({
+    input: { subagentType: 'explore', prompt: 'continue from aborted findings', threadId },
+    parentCtx: createParentCtx(),
+    events: createStubEvents(),
+    config: baseConfig as any,
+  })
+
+  const payload = readDispatchPayload(second)
+  assert.equal(payload.status, 'failed')
+  assert.match(payload.summary, /aborted/)
+  assert.equal(calls, 1)
+})
+
 test('SubAgentDispatcher emits pending worker status as soon as a dispatch thread is created', async () => {
   installLogStub()
   const { router } = createStubModelRouter()
@@ -1038,6 +1173,134 @@ test('SubAgentDispatcher resumes an existing thread with stored history', async 
   assert.equal(readDispatchPayload(second).status, 'completed')
   assert.equal(captured.length, 2)
   assert.ok((captured[1]?.initialHistory?.length ?? 0) > 0)
+})
+
+test('SubAgentDispatcher keeps a resumed thread on the originally resolved model', async () => {
+  installLogStub()
+  const models: string[] = []
+  const router = {
+    resolve: (_workerType: unknown, _routeCategory: unknown, chatConfig: { model: string }) => ({
+      runtimeOverride: {
+        provider: 'openrouter',
+        model: chatConfig.model,
+        apiKey: 'key',
+        baseURL: 'https://example.com',
+      },
+      trace: { workerType: 'scout', routeCategory: 'scout', attempts: [] },
+    }),
+    markSuccess: () => undefined,
+    markFailure: () => undefined,
+    createRelaxedOpenRouterRoute: () => null,
+  }
+  const dispatcher = createDispatcher(router)
+  dispatcher.bindAgentRunner({
+    query: async (
+      _task: unknown,
+      _ctx: unknown,
+      opts: { runtimeOverride?: { model?: string } }
+    ) => {
+      models.push(opts.runtimeOverride?.model ?? '')
+      return `model ${opts.runtimeOverride?.model}`
+    },
+  } as any)
+
+  const first = await dispatcher.dispatch({
+    input: { subagentType: 'explore', prompt: 'first pass', description: 'Pass 1' },
+    parentCtx: createParentCtx(),
+    events: createStubEvents(),
+    config: { ...baseConfig, model: 'model-a' } as any,
+  })
+  const threadId = readDispatchPayload(first).thread_id
+
+  const second = await dispatcher.dispatch({
+    input: { subagentType: 'explore', prompt: 'continue with prior model', threadId },
+    parentCtx: createParentCtx(),
+    events: createStubEvents(),
+    config: { ...baseConfig, model: 'model-b' } as any,
+  })
+
+  assert.equal(readDispatchPayload(second).status, 'completed')
+  assert.deepEqual(models, ['model-a', 'model-a'])
+})
+
+test('SubAgentDispatcher resumes custom tool scopes regardless of category order', async () => {
+  installLogStub()
+  const { router } = createStubModelRouter()
+  const dispatcher = createDispatcher(router)
+  let calls = 0
+  dispatcher.bindAgentRunner({
+    query: async () => {
+      calls += 1
+      return 'done'
+    },
+  } as any)
+
+  const first = await dispatcher.dispatch({
+    input: {
+      subagentType: 'explore',
+      toolScope: 'custom',
+      toolCategories: ['web', 'workspace-inspect'],
+      prompt: 'first pass',
+      description: 'Pass 1',
+    },
+    parentCtx: createParentCtx(),
+    events: createStubEvents(),
+    config: baseConfig as any,
+  })
+  const threadId = readDispatchPayload(first).thread_id
+
+  const second = await dispatcher.dispatch({
+    input: {
+      subagentType: 'explore',
+      toolScope: 'custom',
+      toolCategories: ['workspace-inspect', 'web'],
+      prompt: 'continue with equivalent tool scope',
+      threadId,
+    },
+    parentCtx: createParentCtx(),
+    events: createStubEvents(),
+    config: baseConfig as any,
+  })
+
+  assert.equal(readDispatchPayload(second).status, 'completed')
+  assert.equal(calls, 2)
+})
+
+test('SubAgentDispatcher rejects resume from a failed thread', async () => {
+  installLogStub()
+  const { router } = createStubModelRouter()
+  const dispatcher = createDispatcher(router)
+  const calls: string[] = []
+  dispatcher.bindAgentRunner({
+    query: async () => {
+      calls.push('query')
+      if (calls.length === 1) {
+        throw new AppError('MODEL_PROVIDER', 'provider failed')
+      }
+      return 'unexpected resume'
+    },
+  } as any)
+
+  const first = await dispatcher.dispatch({
+    input: { subagentType: 'explore', prompt: 'first pass', description: 'Pass 1' },
+    parentCtx: createParentCtx(),
+    events: createStubEvents(),
+    config: baseConfig as any,
+  })
+  const threadId = readDispatchPayload(first).thread_id
+  assert.equal(readDispatchPayload(first).status, 'failed')
+
+  const second = await dispatcher.dispatch({
+    input: { subagentType: 'explore', prompt: 'continue from failed findings', threadId },
+    parentCtx: createParentCtx(),
+    events: createStubEvents(),
+    config: baseConfig as any,
+  })
+
+  const payload = readDispatchPayload(second)
+  assert.equal(payload.status, 'failed')
+  assert.match(payload.summary, /failed/)
+  assert.equal(calls.length, 1)
 })
 
 test('SubAgentDispatcher blocks resume from a different parent session', async () => {

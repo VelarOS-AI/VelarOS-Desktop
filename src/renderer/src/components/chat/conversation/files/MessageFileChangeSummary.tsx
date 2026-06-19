@@ -12,6 +12,7 @@ import { Text } from '@velaros/ui/primitives/display/Text'
 
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { FileChangeSummaryList } from '@components/chat/conversation/files/FileChangeSummaryList'
+import type { ChatMessageRunMarker } from '@hooks/chat'
 import { useMessageFileChangeSummaryViewModel } from '@hooks/chat/messages/useMessageFileChangeSummaryViewModel'
 import { useI18n } from '@/i18n'
 
@@ -19,6 +20,7 @@ import styles from '@/styles/components/chat/conversation/files/MessageFileChang
 
 interface MessageFileChangeSummaryProps {
   message: ChatMessage
+  runMarker?: LooseOptional<ChatMessageRunMarker>
   sessionId: string
   formatPathForDisplay?: (path: string) => string
   onOpenEntry?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
@@ -28,13 +30,14 @@ interface MessageFileChangeSummaryProps {
 export const MessageFileChangeSummary = memo(
   ({
     message,
+    runMarker,
     sessionId,
     formatPathForDisplay,
     onOpenEntry,
     onReviewEntries,
   }: MessageFileChangeSummaryProps): Nullable<React.ReactElement> => {
     const { t } = useI18n()
-    const summary = useMessageFileChangeSummaryViewModel({ message, sessionId })
+    const summary = useMessageFileChangeSummaryViewModel({ message, runMarker, sessionId })
 
     if (!summary.hasDescriptors) return null
 

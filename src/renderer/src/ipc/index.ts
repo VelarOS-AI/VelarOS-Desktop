@@ -364,6 +364,8 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.System_CaptureWorkspaceCheckpoint, request),
     restoreWorkspaceCheckpoint: (request) =>
       invokeIpc(IpcChannel.System_RestoreWorkspaceCheckpoint, request),
+    diffWorkspaceCheckpoint: (request) =>
+      invokeIpc(IpcChannel.System_DiffWorkspaceCheckpoint, request),
     deleteWorkspaceCheckpoint: (request) =>
       invokeIpc(IpcChannel.System_DeleteWorkspaceCheckpoint, request),
     getWorkspaceGitSummary: (sessionId) =>

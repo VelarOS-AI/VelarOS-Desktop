@@ -4,6 +4,7 @@ import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
 import type { ChatMessage, SystemFileChangePreviewResult } from '@velaros/core/types'
 
+import type { ChatMessageRunMarker } from '@hooks/chat'
 import { useChatToolRenderCapabilities } from '@hooks/chat/toolRender/chatToolRenderCapabilitiesContext'
 import { useMonotonicAsyncRequest } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
@@ -31,6 +32,7 @@ type MessageFileChangeToggleTarget = {
 
 interface UseMessageFileChangeSummaryViewModelOptions {
   message: ChatMessage
+  runMarker?: LooseOptional<ChatMessageRunMarker>
   sessionId: string
 }
 
@@ -56,12 +58,15 @@ function getErrorMessage(error: any, fallback: string): string {
 
 export function useMessageFileChangeSummaryViewModel({
   message,
+  runMarker,
   sessionId,
 }: UseMessageFileChangeSummaryViewModelOptions): UseMessageFileChangeSummaryViewModelReturn {
   const capabilities = useChatToolRenderCapabilities()
   const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const { abandonInFlightRequests, completeIfActive, isActive, start } = useMonotonicAsyncRequest()
   const descriptors = useMemo(() => extractMessageFileChangeDescriptors(message), [message.blocks])
+  const workspaceCheckpointDiff = toNullable(runMarker?.workspaceCheckpointDiff)
+  const workspaceDiffs = workspaceCheckpointDiff?.changes ?? []
   const descriptorsRef = useRef(descriptors)
   const descriptorKey = useMemo(() => {
     let key = ''
@@ -80,7 +85,10 @@ export function useMessageFileChangeSummaryViewModel({
   const [expandedKeys, setExpandedKeys] = useState<ReadonlySet<string>>(() => new Set())
   const [isTogglingChanges, setIsTogglingChanges] = useState(false)
   const [togglingEntryKey, setTogglingEntryKey] = useState<Nullable<string>>(null)
-  const model = useMemo(() => buildMessageFileChangeSummaryModel(previews), [previews])
+  const model = useMemo(
+    () => buildMessageFileChangeSummaryModel(previews, workspaceDiffs),
+    [previews, workspaceDiffs]
+  )
   const allRolledBack = !model.entries.isEmpty && model.entries.every((entry) => entry.rolledBack)
   const entries = useMemo<MessageFileChangeSummaryEntry[]>(() => {
     const nextEntries: MessageFileChangeSummaryEntry[] = []
@@ -291,10 +299,10 @@ export function useMessageFileChangeSummaryViewModel({
     allRolledBack,
     entries,
     expandedKeys,
-    hasDescriptors: descriptors.length > 0,
+    hasDescriptors: descriptors.length > 0 || workspaceDiffs.length > 0 || !!workspaceCheckpointDiff?.error,
     isLoadingInitial: loading && previews.length === 0,
     isTogglingChanges,
-    isUnavailable: model.entries.isEmpty && loadFailed,
+    isUnavailable: model.entries.isEmpty && (loadFailed || !!workspaceCheckpointDiff?.error),
     model,
     openEntry,
     toggleAllChanges,

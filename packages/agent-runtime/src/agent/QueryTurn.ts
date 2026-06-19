@@ -7,6 +7,7 @@ import type {
   ChatRuntimeEvent,
   ContextAttentionRouterMode,
   ModelRequestOptions,
+  ReasoningLanguagePreference,
   StreamReasoningPayload,
   StreamToolCallPayload,
   StreamToolMetadataPayload,
@@ -55,7 +56,11 @@ import { AgentConnectionRetryHelper, AiSdkMaxRetries, MaxConnectionRetryAttempts
 import { mergeSessionPromptCacheProviderOptions } from './model-request-options'
 import {
   AgentStreamDiagnosticHelper,
+  applyProviderToolInputStreamPart,
   buildEmptyAssistantStreamError,
+  buildToolInputReadyMetadata,
+  takeProviderToolInputDraftForFinalCall,
+  type ProviderToolInputDraft,
   readNextStreamPartWithIdleTimeout,
   returnStreamIteratorQuietly,
   shouldRecoverEmptyStreamAsContextPressure,
@@ -118,6 +123,7 @@ export interface ExecuteQueryTurnArgs<
   modelRequestOptions?: ModelRequestOptions
   systemPrompt: string
   history: ModelMessage[]
+  reasoningLanguage?: ReasoningLanguagePreference
   contextWindow?: LooseOptional<number>
   contextUsageOptions?: EstimateContextUsageOptions
   contextAttentionRouterEnabled?: boolean
@@ -251,6 +257,7 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
           turn: null,
           payloadStore: args.toolContext.contextPayloadStore,
           toolContext: args.toolContext,
+          reasoningLanguage: args.reasoningLanguage,
           model: args.model,
           systemPrompt: args.systemPrompt,
           toolSchemaChars,
@@ -354,6 +361,7 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
       let pendingRawTextFallback = ''
       let hasTextOutput = false
       const diagnostics = this.streamDiagnosticHelper.createStreamDiagnostics()
+      const pendingToolInputDrafts = new Map<string, ProviderToolInputDraft>()
       const appendQueryText = (text: string): void => {
         if (!text) return
 
@@ -452,6 +460,18 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
             throw new AppError('EXECUTION_ABORTED', part.reason ?? '运行被终止')
           }
 
+          if (applyProviderToolInputStreamPart(part, pendingToolInputDrafts, {
+            model: args.model,
+            turn: args.turn,
+            markVisibleOutput: () => {
+              turnState.hasVisibleOutput = true
+            },
+            resolveToolName: (toolName) =>
+              this.executionPolicy.resolveCanonicalToolName(toolName),
+          })) {
+            continue
+          }
+
           if (part.type !== 'tool-call') {
             continue
           }
@@ -466,6 +486,12 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
           const input = (part.input ?? {}) as Record<string, unknown>
           const toolName = this.executionPolicy.resolveCanonicalToolName(part.toolName)
           const toolCallId = allocateToolCallId(part.toolCallId)
+          const streamedInput = takeProviderToolInputDraftForFinalCall(pendingToolInputDrafts, {
+            toolCallId: part.toolCallId,
+            toolName,
+            model: args.model,
+            turn: args.turn,
+          })
           turnState.hasVisibleOutput = true
           turnState.hasToolUse = true
           assistantContent.push({
@@ -486,6 +512,13 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
             args: input,
             categoryId: this.executionPolicy.getToolCategoryId(toolName) || undefined,
           })
+          if (streamedInput) {
+            args.events?.emitToolMetadata?.({
+              toolCallId,
+              metadata: buildToolInputReadyMetadata(streamedInput.inputText),
+              timestamp: Date.now(),
+            })
+          }
           executor.enqueue(
             toolCallId,
             toolName,
@@ -503,6 +536,24 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
 
       if (currentText) {
         assistantContent.push({ type: 'text', text: currentText })
+      }
+
+      if (pendingToolInputDrafts.size > 0) {
+        throw new AppError(
+          'MODEL_STREAM_INTERRUPTED',
+          '模型流在工具参数生成完成后、工具调用可执行前结束，已中止本轮请求。',
+          undefined,
+          {
+            source: 'stream-tool-input',
+            turn: toNullable(args.turn),
+            model: args.model,
+            pendingToolInputs: [...pendingToolInputDrafts.values()].map((draft) => ({
+              id: draft.id,
+              toolName: draft.toolName,
+              inputChars: draft.inputText.length,
+            })),
+          }
+        )
       }
 
       // 取消时丢弃尚未完成的 assistantContent，避免在 history 留下没有对应 tool-result 的孤儿 tool-call。
@@ -656,6 +707,7 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
         model: args.model,
         inputTokens: diagnostics.inputTokens,
         outputTokens: diagnostics.outputTokens,
+        visibleOutputTokens: diagnostics.visibleOutputTokens,
         totalTokens: diagnostics.totalTokens,
         reasoningTokens: diagnostics.reasoningTokens,
         cachedInputTokens: diagnostics.cachedInputTokens,

@@ -7,6 +7,8 @@
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 
 import { test } from 'bun:test'
 
@@ -15,6 +17,7 @@ import { AirJellyAutoModelId } from '@velaros/core/constants/modelCatalog'
 import type { ChatStreamEvent, StreamTurnContextPayload } from '@velaros/core/types'
 
 import {
+  hasHtmlArtifactProtocolPrompt,
   isTerminalStreamEvent,
   readEnabledPromptFeatures,
   shouldDropLateStreamInput,
@@ -23,6 +26,10 @@ import {
   shouldRecoverStreamSnapshot,
   shouldSyncRuntimeModelToSession,
 } from '../../../renderer/src/hooks/chat/runtime/models/chatStreamingEventModel'
+
+const ChatExecutionSendMessagePath = resolve(
+  'src/renderer/src/hooks/chat/runtime/hooks/useChatExecutionActions/useChatExecutionSendMessage.ts'
+)
 
 type RuntimeModel = NonNullable<StreamTurnContextPayload['roleRuntimeModel']>
 
@@ -51,6 +58,47 @@ test('stream event model ignores missing or malformed prompt feature payloads', 
   assert.deepEqual(readEnabledPromptFeatures(null), [])
   assert.deepEqual(readEnabledPromptFeatures({}), [])
   assert.deepEqual(readEnabledPromptFeatures({ enabledPromptFeatures: 'office' }), [])
+})
+
+test('stream event model detects html artifact protocol from turn-context prompt segments', () => {
+  assert.equal(
+    hasHtmlArtifactProtocolPrompt({
+      promptSegments: [
+        {
+          id: 'runtime.html-artifact-protocol',
+          stability: 'stable',
+          source: 'built-in',
+          priority: 705,
+          text: 'HTML Artifact 流式协议',
+        },
+      ],
+    } as StreamTurnContextPayload),
+    true
+  )
+  assert.equal(
+    hasHtmlArtifactProtocolPrompt({
+      promptSegments: [
+        {
+          id: 'runtime.visual-widget-tools',
+          stability: 'stable',
+          source: 'built-in',
+          priority: 700,
+          text: '可视化与富输出',
+        },
+      ],
+    } as StreamTurnContextPayload),
+    false
+  )
+})
+
+test('html artifact parser waits for actual turn-context prompt segment before activation', () => {
+  const source = readFileSync(ChatExecutionSendMessagePath, 'utf8')
+
+  assert.match(source, /prepareSessionStreamStart\(sessionId,\s*\{\s*htmlArtifactProtocolEnabled:\s*false,?\s*\}\)/u)
+  assert.doesNotMatch(
+    source,
+    /htmlArtifactProtocolEnabled:\s*!isSystemSpace\s*&&\s*!!submission\.promptFeatures\?\.includes\('html-artifact'\)/u
+  )
 })
 
 test('stream event model does not sync resolved AirJelly internals into the session model', () => {

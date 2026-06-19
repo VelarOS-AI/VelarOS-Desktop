@@ -583,6 +583,8 @@ test('read_background_job_output reads session-scoped background output incremen
         kind: 'sub-agent',
         label: 'Scan auth',
         status: 'running',
+        truncated: true,
+        omittedChars: 42,
         output: 'ready\nskip me\nfinished\n',
       }
     },
@@ -600,6 +602,7 @@ test('read_background_job_output reads session-scoped background output incremen
 
   assert.deepEqual(reads, [{ jobId: 'job-1', mode: 'incremental' }])
   assert.match(result, /\[job-1\] sub-agent "Scan auth" running/)
+  assert.match(result, /cached output truncated: omitted 42 earlier chars/)
   assert.match(result, /ready/)
   assert.doesNotMatch(result, /skip me/)
   assert.match(result, /finished/)
@@ -634,6 +637,101 @@ test('read_background_job_output reports missing jobs and empty output clearly',
       emptyContext
     ),
     /no new output/
+  )
+})
+
+test('wait_background_jobs waits for session-scoped background jobs', async () => {
+  const waits: unknown[] = []
+  const context = {
+    waitBackgroundJobs: async (input: unknown) => {
+      waits.push(input)
+      return [
+        {
+          id: 'job-1',
+          sessionId: 'session-1',
+          kind: 'sub-agent',
+          label: 'Scan auth',
+          status: 'completed',
+          output: 'ready\nskip me\nfinished\n',
+        },
+      ]
+    },
+  } as any
+
+  assert.equal((builtinTools as any).wait_background_jobs.isAvailable?.(context), true)
+
+  const result = await (builtinTools as any).wait_background_jobs.execute(
+    {
+      job_ids: ['job-1'],
+      timeout_ms: 5_000,
+      filter: 'ready|finished',
+    },
+    context
+  )
+
+  assert.deepEqual(waits, [{ jobIds: ['job-1'], timeoutMs: 5_000 }])
+  assert.match(result, /\[job-1\] sub-agent "Scan auth" completed/)
+  assert.match(result, /ready/)
+  assert.doesNotMatch(result, /skip me/)
+  assert.match(result, /finished/)
+})
+
+test('wait_background_jobs reports empty waits and unavailable context clearly', async () => {
+  const context = {
+    waitBackgroundJobs: async () => [],
+  } as any
+
+  assert.equal((builtinTools as any).wait_background_jobs.isAvailable?.({} as any), false)
+  assert.equal(
+    await (builtinTools as any).wait_background_jobs.execute({}, context),
+    'No background jobs to wait for.'
+  )
+  await assert.rejects(
+    () => (builtinTools as any).wait_background_jobs.execute({}, {} as any),
+    /后台 job 等待当前不可用/
+  )
+})
+
+test('cancel_background_job cancels a session-scoped background job', async () => {
+  const cancels: unknown[] = []
+  const context = {
+    cancelBackgroundJob: async (input: unknown) => {
+      cancels.push(input)
+      return {
+        id: 'job-1',
+        sessionId: 'session-1',
+        kind: 'sub-agent',
+        label: 'Scan auth',
+        status: 'cancelled',
+        output: '',
+      }
+    },
+  } as any
+
+  assert.equal((builtinTools as any).cancel_background_job.isAvailable?.(context), true)
+
+  const result = await (builtinTools as any).cancel_background_job.execute(
+    { job_id: 'job-1' },
+    context
+  )
+
+  assert.deepEqual(cancels, [{ jobId: 'job-1' }])
+  assert.match(result, /\[job-1\] sub-agent "Scan auth" cancelled/)
+})
+
+test('cancel_background_job reports missing jobs and unavailable context clearly', async () => {
+  const context = {
+    cancelBackgroundJob: async () => null,
+  } as any
+
+  assert.equal((builtinTools as any).cancel_background_job.isAvailable?.({} as any), false)
+  assert.equal(
+    await (builtinTools as any).cancel_background_job.execute({ job_id: 'missing' }, context),
+    'Background job "missing" was not found for this session.'
+  )
+  await assert.rejects(
+    () => (builtinTools as any).cancel_background_job.execute({ job_id: 'job-1' }, {} as any),
+    /后台 job 取消当前不可用/
   )
 })
 
@@ -1037,6 +1135,27 @@ test('update_goal full steps cannot newly complete a goal step without complete_
     /complete_step/i
   )
   assert.equal(artifacts[0]?.metadata?.steps[0]?.status, 'in_progress')
+})
+
+test('update_goal status complete requires all goal steps to be resolved', async () => {
+  const { artifacts, ctx } = createGoalToolTestContext()
+
+  await builtinTools.create_goal.execute(
+    {
+      objective: '防止未完成目标提前收尾',
+      steps: [
+        { id: 'edit', step: '修改目标代码', status: 'completed' },
+        { id: 'verify', step: '跑目标验证', status: 'pending' },
+      ],
+    },
+    ctx
+  )
+
+  await assert.rejects(
+    () => builtinTools.update_goal.execute({ status: 'complete' }, ctx),
+    /unresolved goal steps/i
+  )
+  assert.equal(artifacts[0]?.metadata?.goalStatus, 'active')
 })
 
 test('update_goal complete_step rejects failed or skipped goal steps', async () => {

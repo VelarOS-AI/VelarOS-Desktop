@@ -30,6 +30,12 @@ export {
 } from './idle-read'
 export type { ReadNextStreamPartIdleTimeoutOptions } from './idle-read'
 export {
+  applyProviderToolInputStreamPart,
+  buildToolInputReadyMetadata,
+  takeProviderToolInputDraftForFinalCall,
+} from './tool-input'
+export type { ProviderToolInputDraft } from './tool-input'
+export {
   AgentRawStreamTextExtractor,
   AgentRawStreamTextExtractor as RawStreamText,
 } from './raw-text'

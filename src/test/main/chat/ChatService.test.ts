@@ -347,6 +347,23 @@ test('handleSend removes queued kernel payload when admission fails', async () =
 
 test('pending interaction handlers route through the kernel session bridge', async () => {
   const calls: string[] = []
+  const interaction = {
+    kind: 'confirmation' as const,
+    executionId: 'exec-current',
+    message: 'Approve current action?',
+    userActionCards: [
+      {
+        id: 'card-current',
+        title: 'Current card',
+        description: 'Current card description',
+        tone: 'warning',
+        icon: 'warning',
+        blocking: true,
+        actions: [{ kind: 'acknowledge', label: 'Approve' }],
+        createdAt: 10,
+      },
+    ],
+  }
   const service = createChatService({
     serviceOptions: {
       kernelSessionBridge: {
@@ -356,18 +373,9 @@ test('pending interaction handlers route through the kernel session bridge', asy
         approve: async (payload: { sessionId: string; approved: boolean }) => {
           calls.push(`approve:${payload.sessionId}:${payload.approved}`)
         },
-        runtimeStatus: async (sessionId: string) => {
-          calls.push(`status:${sessionId}`)
-          return {
-            hasPendingConfirmation: true,
-            hasPendingInput: false,
-            running: false,
-            pendingPrompt: true,
-            cancelRequested: false,
-            cancellable: true,
-            queuedInputs: 0,
-            backgroundJobs: 0,
-          }
+        pendingInteraction: async (sessionId: string, kind: string) => {
+          calls.push(`pending:${sessionId}:${kind}`)
+          return interaction
         },
       },
     },
@@ -386,9 +394,9 @@ test('pending interaction handlers route through the kernel session bridge', asy
   assert.deepEqual(calls, [
     'answer:session-kernel-pending:answer',
     'approve:session-kernel-pending:true',
-    'status:session-kernel-pending',
+    'pending:session-kernel-pending:confirmation',
   ])
-  assert.deepEqual(status, { available: true })
+  assert.deepEqual(status, { available: true, interaction })
 })
 
 test('handleProvideGuidance admits guidance through the kernel bridge', async () => {

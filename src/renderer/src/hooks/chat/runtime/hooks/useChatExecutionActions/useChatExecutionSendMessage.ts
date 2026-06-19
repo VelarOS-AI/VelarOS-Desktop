@@ -28,6 +28,7 @@ import type {
   ConversationCheckpoint,
   QueuedChatSubmission,
 } from '@hooks/chat/runtime/models/chatTypes'
+import type { PrepareSessionStreamStartOptions } from '@hooks/chat/runtime/hooks/useChatStreaming/types'
 import { prepareWorkspaceForOutboundMessage } from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
 import { loadPersistedSessionWorkspace } from '@hooks/workspace/sessionWorkspacePersistence'
 
@@ -132,7 +133,10 @@ interface UseChatExecutionSendMessageParams {
   locale: AppLocale
   stateRef: { current: ChatState }
   streamingRef: { current: boolean }
-  prepareSessionStreamStart: (sessionId: string) => void
+  prepareSessionStreamStart: (
+    sessionId: string,
+    options?: PrepareSessionStreamStartOptions
+  ) => void
   discardSessionStreamState: (sessionId: string) => void
   enqueueDeferredSubmission: (queued: QueuedChatSubmission) => void
   ensureSessionWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
@@ -165,6 +169,9 @@ export function useChatExecutionSendMessage({
     const currentSession = getActiveSession(stateRef.current)
     const sessionId = currentSession.id
     const normalizedText = submission.displayText.trim()
+    const sessionSpace = currentSession.space ?? WorkspaceSpaceKind.Project
+    const isSystemSpace = sessionSpace === WorkspaceSpaceKind.System
+    const isProjectSpace = sessionSpace === WorkspaceSpaceKind.Project
     const hasAttachments =
       !submission.attachments.isEmpty ||
       (!!submission.serialized.imageAttachments && !submission.serialized.imageAttachments.isEmpty)
@@ -276,7 +283,9 @@ export function useChatExecutionSendMessage({
     const nextMessages = [...currentSession.messages, userMessage]
     const requestPayload = serializeMessages(nextMessages)
 
-    prepareSessionStreamStart(sessionId)
+    prepareSessionStreamStart(sessionId, {
+      htmlArtifactProtocolEnabled: false,
+    })
     markSessionStreaming(sessionId, true)
     updateSession(sessionId, (session) =>
       applyOptimisticUserMessageToSession(session, userMessage)
@@ -371,10 +380,6 @@ export function useChatExecutionSendMessage({
         triggerInitSessionBranch(activeRoot, sessionId)
       }
     }
-
-    const sessionSpace = currentSession.space ?? WorkspaceSpaceKind.Project
-    const isSystemSpace = sessionSpace === WorkspaceSpaceKind.System
-    const isProjectSpace = sessionSpace === WorkspaceSpaceKind.Project
 
     void sendChatExecutionRequest({
       sessionId,

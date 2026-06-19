@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path'
 import { execa } from 'execa'
 
 import { AppError } from '@velaros/core/error'
+import type { WorkspaceCheckpointFileDiff } from '@velaros/core/types'
 
 import { ensureStorageDirectory } from '../../storage/core/FileSystem'
 import { storagePathService } from '../../storage/core/PathService'
@@ -45,6 +46,12 @@ interface GitSnapshotRestoreInput {
   commitId: string
 }
 
+interface GitSnapshotDiffInput {
+  root: string
+  fromCommitId: string
+  toCommitId: string
+}
+
 /** 低层 git 执行器签名（可注入，便于测试与按平台解析 PATH）。 */
 type GitRunner = (root: string, args: string[], extraEnv?: Record<string, string>) => Promise<string>
 
@@ -70,6 +77,17 @@ const defaultGitRunner: GitRunner = async (root, args, extraEnv) => {
       error
     )
   }
+}
+
+function parseDiffStatus(code: string): WorkspaceCheckpointFileDiff['status'] {
+  if (code.startsWith('A')) return 'added'
+  if (code.startsWith('D')) return 'deleted'
+  return 'modified'
+}
+
+function parseNonNegativeInteger(value: string): number {
+  const parsed = Number.parseInt(value, 10)
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0
 }
 
 /**
@@ -161,6 +179,76 @@ class GitShadowSnapshotEngine {
     })
   }
 
+  public async diff(input: GitSnapshotDiffInput): Promise<WorkspaceCheckpointFileDiff[]> {
+    const baseArgs = [
+      '-c',
+      'core.quotepath=false',
+      'diff',
+      '--no-ext-diff',
+      '--no-renames',
+      input.fromCommitId,
+      input.toCommitId,
+      '--',
+    ]
+    const statusText = await this.runGit(input.root, [
+      ...baseArgs.slice(0, 4),
+      '--name-status',
+      ...baseArgs.slice(4),
+      '.',
+    ])
+    const statusByPath = new Map<string, WorkspaceCheckpointFileDiff['status']>()
+    for (const line of statusText.split('\n')) {
+      const trimmed = line.trim()
+      if (trimmed.isEmpty) continue
+      const [code, filePath] = trimmed.split('\t')
+      if (!code || !filePath) continue
+      statusByPath.set(filePath, parseDiffStatus(code))
+    }
+
+    const numstatText = await this.runGit(input.root, [
+      ...baseArgs.slice(0, 4),
+      '--numstat',
+      ...baseArgs.slice(4),
+      '.',
+    ])
+    const rows = numstatText
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .flatMap((line) => {
+        const [adds, dels, filePath] = line.split('\t')
+        if (!filePath) return []
+        const binary = adds === '-' && dels === '-'
+        return [{
+          additions: binary ? 0 : parseNonNegativeInteger(adds ?? '0'),
+          binary,
+          deletions: binary ? 0 : parseNonNegativeInteger(dels ?? '0'),
+          path: filePath,
+          status: statusByPath.get(filePath) ?? 'modified',
+        }]
+      })
+
+    const changes: WorkspaceCheckpointFileDiff[] = []
+    for (const row of rows) {
+      const patch = row.binary
+        ? ''
+        : await this.runGit(input.root, [
+            ...baseArgs,
+            row.path,
+          ])
+      changes.push({
+        root: input.root,
+        path: row.path,
+        patch: row.binary ? '' : patch.trimEnd(),
+        additions: row.additions,
+        deletions: row.deletions,
+        status: row.status,
+        binary: row.binary,
+      })
+    }
+    return changes
+  }
+
   /** 删除某会话的全部影子 ref（会话删除或检查点超出保留上限时调用）。 */
   public async deleteCheckpoint(input: {
     root: string
@@ -200,4 +288,4 @@ class GitShadowSnapshotEngine {
 }
 
 export { defaultGitRunner, GitShadowSnapshotEngine, ShadowRefNamespace }
-export type { GitRunner, GitSnapshotCaptureInput, GitSnapshotRestoreInput }
+export type { GitRunner, GitSnapshotCaptureInput, GitSnapshotDiffInput, GitSnapshotRestoreInput }

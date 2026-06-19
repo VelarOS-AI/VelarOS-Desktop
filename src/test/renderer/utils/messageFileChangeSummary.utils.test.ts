@@ -14,6 +14,7 @@ import type {
   ChatMessage,
   SystemFileChangePreviewResult,
   ToolCallBlock,
+  WorkspaceCheckpointFileDiff,
 } from '@velaros/core/types'
 
 import {
@@ -182,6 +183,82 @@ test('message file change summary keeps display-only snapshots but excludes them
       { path: '/repo/snapshot.ts', changeIds: [] },
     ]
   )
+})
+
+test('message file change summary includes workspace checkpoint diffs as display-only entries', () => {
+  const checkpointDiffs: WorkspaceCheckpointFileDiff[] = [
+    {
+      root: '/repo',
+      path: 'src/generated.ts',
+      status: 'modified',
+      additions: 2,
+      deletions: 1,
+      binary: false,
+      patch: [
+        'diff --git a/src/generated.ts b/src/generated.ts',
+        'index 1111111..2222222 100644',
+        '--- a/src/generated.ts',
+        '+++ b/src/generated.ts',
+        '@@ -1,3 +1,4 @@',
+        ' keep',
+        '-old',
+        '+new',
+        '+next',
+        ' tail',
+      ].join('\n'),
+    },
+  ]
+
+  const model = buildMessageFileChangeSummaryModel(
+    [
+      createPreview({
+        changeId: 'change-live',
+        path: '/repo/live.ts',
+        beforeContent: 'one\n',
+        afterContent: 'one\ntwo\n',
+      }),
+    ],
+    checkpointDiffs
+  )
+
+  assert.deepEqual(model.changeIds, ['change-live'])
+  assert.equal(model.entries.length, 2)
+  assert.deepEqual(
+    model.entries.map((entry) => ({
+      path: entry.path,
+      rootPath: entry.rootPath,
+      changeIds: entry.changeIds,
+      added: entry.added,
+      removed: entry.removed,
+      created: entry.created,
+      rolledBack: entry.rolledBack,
+      diffKinds: entry.diffSummaries.flatMap((summary) => summary.rows.map((row) => row.kind)),
+    })),
+    [
+      {
+        path: '/repo/live.ts',
+        rootPath: null,
+        changeIds: ['change-live'],
+        added: 1,
+        removed: 0,
+        created: false,
+        rolledBack: false,
+        diffKinds: ['context', 'add', 'context'],
+      },
+      {
+        path: '/repo/src/generated.ts',
+        rootPath: '/repo',
+        changeIds: [],
+        added: 2,
+        removed: 1,
+        created: false,
+        rolledBack: false,
+        diffKinds: ['context', 'remove', 'add', 'add', 'context'],
+      },
+    ]
+  )
+  assert.equal(model.totalAdded, 3)
+  assert.equal(model.totalRemoved, 1)
 })
 
 test('file change toggle order restores forward and rolls back backward without mutating ids', async () => {

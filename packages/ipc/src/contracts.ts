@@ -116,6 +116,8 @@ import type {
   SystemCaptureWorkspaceCheckpointResult,
   SystemDefaultEditorOption,
   SystemDeleteWorkspaceCheckpointRequest,
+  SystemDiffWorkspaceCheckpointRequest,
+  SystemDiffWorkspaceCheckpointResult,
   SystemFileChangePreviewResult,
   SystemFileChangeRequest,
   SystemLocalAttachmentFileRequest,
@@ -666,6 +668,10 @@ export type IpcRequestContracts = {
   [IpcChannel.System_RestoreWorkspaceCheckpoint]: IpcRequestContract<
     SystemRestoreWorkspaceCheckpointRequest,
     Result<SystemRestoreWorkspaceCheckpointResult>
+  >
+  [IpcChannel.System_DiffWorkspaceCheckpoint]: IpcRequestContract<
+    SystemDiffWorkspaceCheckpointRequest,
+    Result<SystemDiffWorkspaceCheckpointResult>
   >
   [IpcChannel.System_DeleteWorkspaceCheckpoint]: IpcRequestContract<
     SystemDeleteWorkspaceCheckpointRequest,

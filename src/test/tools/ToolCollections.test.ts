@@ -65,7 +65,9 @@ import {
   ToolRenderToolNames,
 } from '../../shared/constants/toolRendering'
 
-const MaxRegisteredToolDescriptionChars = 35_000
+const MaxRegisteredToolDescriptionChars = 39_000
+const MaxRegisteredToolCount = 120
+const MaxToolSpaceRuntimeModuleLines = 2300
 
 function createSnapshotToolContext() {
   const activeCategories = Object.keys(ToolCollectionsByCategory) as ToolCategoryId[]
@@ -179,8 +181,8 @@ test('ToolCollections keeps the catalog bounded and balanced model face under bu
   const balancedExposure = resolveBalancedToolExposure(registry, ctx)
 
   assert.ok(
-    registry.names.length <= 115,
-    `registered tool catalog should stay <=115 while long-tail tools remain sub-agent callable, got ${registry.names.length}`
+    registry.names.length <= MaxRegisteredToolCount,
+    `registered tool catalog should stay <=${MaxRegisteredToolCount} while long-tail tools remain sub-agent callable, got ${registry.names.length}`
   )
   assert.equal(snapshot.totalCount, registry.names.length)
   assert.ok(
@@ -721,7 +723,7 @@ test('builtin tool-space implementation keeps schemas split out of the runtime m
   )
 
   assert.ok(
-    categoriesSource.split('\n').length < 2200,
+    categoriesSource.split('\n').length < MaxToolSpaceRuntimeModuleLines,
     'Categories.ts should stay focused on tool-space runtime behavior'
   )
   assert.match(schemaSource, /toolSpaceQueryMethodSchema/)

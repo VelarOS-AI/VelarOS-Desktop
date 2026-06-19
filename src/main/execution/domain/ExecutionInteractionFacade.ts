@@ -7,6 +7,8 @@ import type {
 import { AppError } from '@velaros/core/error'
 import type {
   ExecutionProvideInputRequest,
+  ExecutionPendingInteractionKind,
+  ExecutionPendingInteractionSnapshot,
   ExecutionRecord,
   ExecutionResolveConfirmationRequest,
   ToolConfirmationDecisionOptions,
@@ -75,12 +77,39 @@ class ExecutionInteractionFacade {
 
   public hasPendingInteractionForSourceSession(
     sessionId: string,
-    kind: 'confirmation' | 'input'
+    kind: ExecutionPendingInteractionKind
   ): boolean {
+    return isPresent(this.getPendingInteractionForSourceSession(sessionId, kind))
+  }
+
+  public getPendingInteractionForSourceSession(
+    sessionId: string,
+    kind: ExecutionPendingInteractionKind
+  ): Nullable<ExecutionPendingInteractionSnapshot> {
     const statuses: Array<ExecutionRecord['status']> =
       kind === 'confirmation' ? ['awaiting_confirmation'] : ['awaiting_input']
+    const execution = this.findExecutionForSourceSession(sessionId, statuses)
 
-    return !!this.findExecutionForSourceSession(sessionId, statuses)
+    if (!execution) return null
+
+    if (kind === 'confirmation') {
+      const request = execution.awaitingConfirmation
+      if (!request) return null
+      return {
+        kind: 'confirmation',
+        executionId: execution.id,
+        message: request.message,
+        userActionCards: request.userActionCards,
+      }
+    }
+
+    const request = execution.awaitingInput
+    if (!request) return null
+    return {
+      kind: 'input',
+      executionId: execution.id,
+      question: request.question,
+    }
   }
 
   public resolveConfirmationForSourceSession(

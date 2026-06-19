@@ -316,6 +316,7 @@ export function hasVisibleSegmentContent(segment: ToolRenderSegment): boolean {
     case 'tool-call':
     case 'system-tool-install-suggestion':
     case 'capability-auto-approval':
+    case 'html-artifact':
     case 'user-action-card':
     case 'workspace-switch-suggestion':
     case 'memory-save-card':
@@ -628,6 +629,10 @@ export function areRunMarkersEqual(
     prev.turnCount === next.turnCount &&
     prev.turnKind === next.turnKind &&
     prev.goalMode === next.goalMode &&
+    prev.workspaceCheckpointDiff?.capturedAt === next.workspaceCheckpointDiff?.capturedAt &&
+    prev.workspaceCheckpointDiff?.error === next.workspaceCheckpointDiff?.error &&
+    prev.workspaceCheckpointDiff?.changes === next.workspaceCheckpointDiff?.changes &&
+    prev.workspaceCheckpointDiff?.failedRoots === next.workspaceCheckpointDiff?.failedRoots &&
     prev.timestamp === next.timestamp
   )
 }

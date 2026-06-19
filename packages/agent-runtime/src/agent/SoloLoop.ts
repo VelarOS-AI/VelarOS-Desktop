@@ -616,6 +616,7 @@ class SoloStreamLoop<
               systemPrompt,
               stableCutoff,
               history: args.history,
+              reasoningLanguage: args.systemConfig.reasoningLanguage,
               contextWindow: roleRuntime.contextWindow,
               contextUsageOptions,
               contextAttentionRouterEnabled:

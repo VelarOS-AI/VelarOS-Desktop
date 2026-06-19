@@ -32,6 +32,55 @@ const readBackgroundJobOutputSchema = z.object({
 
 type ReadBackgroundJobOutputInput = z.input<typeof readBackgroundJobOutputSchema>
 
+const waitBackgroundJobsSchema = z.object({
+  job_ids: z
+    .array(
+      z.string().trim().min(1).max(180).describe(
+        parameterDescription({
+          description: '后台 job id。',
+        })
+      )
+    )
+    .min(1)
+    .max(20)
+    .optional()
+    .describe(
+      parameterDescription({
+        description:
+          '要等待的后台 job id 列表。省略时等待当前会话内调用瞬间仍在运行的所有后台 job。',
+      })
+    ),
+  timeout_ms: z
+    .number()
+    .int()
+    .min(1)
+    .max(300_000)
+    .default(120_000)
+    .describe(
+      parameterDescription({
+        description:
+          '最长等待毫秒数；超时后返回这些 job 当前状态和可读输出，而不是继续阻塞。',
+      })
+    ),
+  filter: z.string().trim().min(1).max(500).optional().describe(
+    parameterDescription({
+      description: '可选正则表达式；只保留匹配的输出行。',
+    })
+  ),
+})
+
+type WaitBackgroundJobsInput = z.input<typeof waitBackgroundJobsSchema>
+
+const cancelBackgroundJobSchema = z.object({
+  job_id: z.string().trim().min(1).max(180).describe(
+    parameterDescription({
+      description: '要取消的后台 job id。',
+    })
+  ),
+})
+
+type CancelBackgroundJobInput = z.input<typeof cancelBackgroundJobSchema>
+
 function filterBackgroundJobOutput(output: string, filter?: string): string {
   if (!filter?.trim() || output.isBlank) return output
 
@@ -53,15 +102,38 @@ function formatBackgroundJobOutput(
   output: string
 ): string {
   const header = `[${snapshot.id}] ${snapshot.kind} "${snapshot.label}" ${snapshot.status}`
+  const truncationNotice = snapshot.truncated
+    ? `\n[cached output truncated: omitted ${Math.max(0, Math.floor(snapshot.omittedChars ?? 0))} earlier chars]`
+    : ''
   if (output.isBlank) {
-    return `${header}\n(no new output)`
+    return `${header}${truncationNotice}\n(no new output)`
   }
-  return `${header}\n${output}`
+  return `${header}${truncationNotice}\n${output}`
+}
+
+function formatBackgroundJobWaitResults(
+  snapshots: readonly ToolBackgroundJobOutputSnapshot[],
+  filter?: string
+): string {
+  if (snapshots.isEmpty) return 'No background jobs to wait for.'
+  return snapshots
+    .map((snapshot) =>
+      formatBackgroundJobOutput(
+        snapshot,
+        filterBackgroundJobOutput(snapshot.output, filter)
+      )
+    )
+    .join('\n\n')
 }
 
 export {
   filterBackgroundJobOutput,
   formatBackgroundJobOutput,
+  formatBackgroundJobWaitResults,
+  type CancelBackgroundJobInput,
   type ReadBackgroundJobOutputInput,
+  type WaitBackgroundJobsInput,
+  cancelBackgroundJobSchema,
   readBackgroundJobOutputSchema,
+  waitBackgroundJobsSchema,
 }

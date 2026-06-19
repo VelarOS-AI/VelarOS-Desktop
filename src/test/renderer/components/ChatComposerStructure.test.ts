@@ -111,13 +111,22 @@ test('chat composer places the combined model and run-profile selector in the ac
   assert.doesNotMatch(combinedSelector, /flattenModelOptions/u)
 })
 
-test('composer add menu primary surface owns content, plan, goal, orchestration, plugins, and skills', async () => {
+test('composer add menu primary surface owns content, plan, artifacts, goal, orchestration, plugins, and skills', async () => {
   const { COMPOSER_PRIMARY_PANEL_SLOT_ORDER } =
     await import('../../../renderer/src/components/chat/composer/composerPrimaryPanelOrder')
 
   assert.deepEqual(
     [...COMPOSER_PRIMARY_PANEL_SLOT_ORDER],
-    ['quick-prompts', 'attachments', 'plan', 'goal', 'orchestrator', 'plugins', 'skills']
+    [
+      'quick-prompts',
+      'attachments',
+      'plan',
+      'html-artifact',
+      'goal',
+      'orchestrator',
+      'plugins',
+      'skills',
+    ]
   )
 })
 
