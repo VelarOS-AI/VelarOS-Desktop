@@ -32,7 +32,7 @@ export interface KernelControllerAnswerInput extends KernelControllerTarget {
 export interface KernelControllerApprovalInput extends KernelControllerTarget {
   approved: boolean
   rejectionMessage?: LooseOptional<string>
-  userActionCardResults?: LooseOptional<unknown[]>
+  approvalPayload?: LooseOptional<unknown>
 }
 
 export interface KernelSessionControllerAdapter {

@@ -133,7 +133,12 @@ class ChatKernelSessionBridge {
   }
 
   public async approve(payload: ExecutionResolveConfirmationRequest): Promise<void> {
-    await this.controller.approve(payload satisfies KernelControllerApprovalInput)
+    await this.controller.approve({
+      sessionId: payload.sessionId,
+      approved: payload.approved,
+      rejectionMessage: payload.rejectionMessage,
+      approvalPayload: payload.userActionCardResults,
+    } satisfies KernelControllerApprovalInput)
   }
 
   public async runtimeStatus(sessionId: string): Promise<KernelRuntimeStatus> {
@@ -191,7 +196,7 @@ class ChatKernelSessionBridge {
           sessionId: input.sessionId,
           approved: input.approved,
           rejectionMessage: input.rejectionMessage,
-          userActionCardResults: input.userActionCardResults as any,
+          userActionCardResults: input.approvalPayload as any,
         })
       },
       runtimeStatus: async (target) => {

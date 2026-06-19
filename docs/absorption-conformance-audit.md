@@ -182,11 +182,16 @@
 
 ---
 
-## M.【待处理 · P2】`KernelSessionController` 渗入产品 UI 名词
+## M.【已处理 · P2】`KernelSessionController` 渗入产品 UI 名词
 
 原问题：[controller.ts](../packages/agent-runtime/src/kernel/controller.ts) 的 kernel 控制契约使用 `userActionCardResults`，把 renderer 产品名词带入 kernel。
 
 **验收**：把 `userActionCardResults` 抽象为 UI-neutral 的 `approvalPayload`，保留兼容层；补防回潮测试防止 kernel 契约继续暴露产品 UI 名词。
+
+**已落地**：
+1. `KernelControllerApprovalInput` 改为 `approvalPayload?: unknown`，kernel controller contract 不再暴露 renderer `userActionCardResults` 产品 UI 名词。
+2. `ChatKernelSessionBridge` 保留兼容层：renderer/execution 侧仍使用现有 `userActionCardResults` 协议，进入 kernel 前映射为 `approvalPayload`，回到 execution 前再映射回旧字段。
+3. 补测试：`KernelControllerBoundary.test.ts` 以源码断言锁住 kernel controller 不出现 `userActionCardResults`，并约束兼容映射只能位于 bridge。
 
 ---
 
@@ -204,7 +209,7 @@
 | 已处理 | E `defaultSession` 权限面单一 owner | 双源/隐式协调 | 已新增 permission request gateway |
 | 已处理 | D permission 命名澄清 | 文档/命名 | 已改 renderer IPC admission 命名 |
 | P0 | A `ElectronBrowserRuntime` 拆分为 driver 多态薄编排 | 结构重构 | 已完成第 1 步，继续小步推进 |
-| P2 | L/M 及前端 P2 | 结构债 | L 已处理，M 待处理，前端 P2 未在本审计中具名 |
+| P2 | L/M 及前端 P2 | 结构债 | L/M 已处理，前端 P2 未在本审计中具名 |
 
 建议按 K → J → I → F/G → H → A → L/M/前端 P2 的顺序推进。B/C/D/E 已经把救火和防回潮项收掉，A 可以基于更清晰的 driver/permission/lifecycle 契约继续把 `ElectronBrowserRuntime` 收敛成薄编排层。
 
