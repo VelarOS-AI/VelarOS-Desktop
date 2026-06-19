@@ -149,11 +149,17 @@
 
 ---
 
-## H.【待处理 · P1】`ChatContext` value 未 memo 导致流式期全树重渲
+## H.【已处理 · P1】`ChatContext` value 未 memo 导致流式期全树重渲
 
 原问题：[useChat/index.tsx](../src/renderer/src/hooks/chat/runtime/hooks/useChat/index.tsx) 每次 render 新建 `ChatContext.Provider value`，流式 delta 会让只关心会话列表的消费者跟着当前会话消息重渲。
 
 **验收**：`ChatContext` 拆 state / actions 双 context；actions 用 `useMemoizedFn` 一次 memo；state 再按低频会话列表 / 高频当前会话 messages 切片，使 Sidebar 脱离流式订阅。防回潮测试：流式 delta 不触发 Sidebar 重渲。
+
+**已落地**：
+1. `ChatProvider` 拆出 `ChatActionsContext`、`ChatSessionActionsContext`、`ChatSessionListContext`、`ChatCurrentSessionContext`、`ChatPagingContext`；`useChat()` 保持兼容返回完整 API。
+2. 新增 `useChatSessionList()` 给 Sidebar 使用，只订阅低频 `ChatSessionListItem[]`、active id、删除状态和 session 操作，不再读取当前会话 messages/runtime。
+3. 低频 session-list item 不携带 `messages`，并在 streaming 中避免用逐 delta 变化的 `updatedAt` 更换列表引用；SidebarRow 用 `isEmpty` 判断空会话。
+4. 补防回潮测试：`AppRenderCostBoundary.test.ts` 断言 Sidebar 只能使用低频 chat session list slice、不得调用完整 `useChat()`，并锁定 `ChatContext` 拆分与 SidebarRow 不读 `session.messages`。
 
 ---
 
@@ -181,7 +187,7 @@
 | P1 | J `KernelPermissionPolicy` 生产接线/删除决策 | 权限真相源 | 已处理 |
 | P1 | I provider cache quirk 下沉 | provider 边界 | 已处理 |
 | P1 | F/G IPC 纵深防御 | Electron 安全边界 | 已处理 |
-| P1 | H `ChatContext` 渲染风暴 | renderer 性能边界 | 待处理 |
+| P1 | H `ChatContext` 渲染风暴 | renderer 性能边界 | 已处理 |
 | 已处理 | B1 + B2 外部浏览器生命周期 | 真实泄漏/僵尸态 | 已补最小闭环与回归测试 |
 | 已处理 | C `StreamTurnContextPayload` 析出路由身份 | 防回潮 | 已新增 route identity |
 | 已处理 | E `defaultSession` 权限面单一 owner | 双源/隐式协调 | 已新增 permission request gateway |

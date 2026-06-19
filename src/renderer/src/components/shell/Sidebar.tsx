@@ -6,7 +6,7 @@ import { Divider } from '@velaros/ui/primitives/layout/Divider'
 import { Stack } from '@velaros/ui/primitives/layout/Stack'
 
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
-import { useChat } from '@hooks/chat/runtime/hooks/useChat'
+import { useChatSessionList } from '@hooks/chat/runtime/hooks/useChat'
 import { terminateSessionBackgroundTasks } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
 import { useSidebarSessionState } from '@hooks/useSidebarSessionState'
 import { resolveSidebarNewSessionKind } from '@utils/app/sidebarNewSession.utils'
@@ -121,7 +121,7 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
     startNewDevSession,
     renameSession,
     deleteSession,
-  } = useChat()
+  } = useChatSessionList()
   const {
     editingSessionId,
     editingTitle,

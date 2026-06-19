@@ -20,6 +20,7 @@ import type {
   ChatTraceEvent,
   ChatTurnContextSnapshot,
 } from '@hooks/chat/runtime/models/chatTypes'
+import type { ChatSessionKind } from '@hooks/chat/runtime/models/chatTypes'
 
 import type { SessionBranchActions } from '../useChatExecutionActions/types'
 
@@ -99,6 +100,31 @@ type ChatContextStateSlice = Pick<
   | 'conversationVersion'
 >
 
+export interface ChatSessionListItem {
+  id: string
+  kind: ChatSessionKind
+  title: string
+  createdAt: number
+  updatedAt: number
+  isStreaming: boolean
+  isEmpty: boolean
+}
+
+type ChatContextCurrentSessionSlice = Pick<
+  UseChatReturn,
+  | 'sessions'
+  | 'activeSessionId'
+  | 'currentSession'
+  | 'messages'
+  | 'queuedMessages'
+  | 'isStreaming'
+  | 'runtime'
+  | 'trace'
+  | 'turnContexts'
+  | 'executionGraph'
+  | 'conversationVersion'
+>
+
 type ChatContextActionSlice = Pick<
   UseChatReturn,
   | 'sendMessage'
@@ -133,10 +159,19 @@ type ChatContextSessionSlice = Pick<
   | 'deleteSession'
 >
 
+type ChatContextSessionActionSlice = Omit<ChatContextSessionSlice, 'deletingSessionId'>
+
 type ChatContextPagingSlice = Pick<
   UseChatReturn,
   'hasOlderMessages' | 'isLoadingOlderMessages' | 'loadOlderMessages'
 >
+
+export interface ChatSessionListContextValue {
+  sessions: ChatSessionListItem[]
+  activeSessionId: string
+  isStreaming: boolean
+  deletingSessionId: Nullable<string>
+}
 
 export interface ChatContextValue {
   state: ChatContextStateSlice
@@ -147,12 +182,42 @@ export interface ChatContextValue {
 
 const chatContextHotData = import.meta.hot?.data as LooseOptional<{
   chatContext?: React.Context<Nullable<ChatContextValue>>
+  chatCurrentSessionContext?: React.Context<Nullable<ChatContextCurrentSessionSlice>>
+  chatActionsContext?: React.Context<Nullable<ChatContextActionSlice>>
+  chatSessionActionsContext?: React.Context<Nullable<ChatContextSessionActionSlice>>
+  chatSessionListContext?: React.Context<Nullable<ChatSessionListContextValue>>
+  chatPagingContext?: React.Context<Nullable<ChatContextPagingSlice>>
 }>
 
 /** 热更新时复用同一 Context，避免 Provider 与 useChat 指向不同实例。 */
 export const ChatContext =
   chatContextHotData?.chatContext ?? createContext<Nullable<ChatContextValue>>(null)
+export const ChatCurrentSessionContext =
+  chatContextHotData?.chatCurrentSessionContext ??
+  createContext<Nullable<ChatContextCurrentSessionSlice>>(null)
+export const ChatActionsContext =
+  chatContextHotData?.chatActionsContext ?? createContext<Nullable<ChatContextActionSlice>>(null)
+export const ChatSessionActionsContext =
+  chatContextHotData?.chatSessionActionsContext ??
+  createContext<Nullable<ChatContextSessionActionSlice>>(null)
+export const ChatSessionListContext =
+  chatContextHotData?.chatSessionListContext ??
+  createContext<Nullable<ChatSessionListContextValue>>(null)
+export const ChatPagingContext =
+  chatContextHotData?.chatPagingContext ?? createContext<Nullable<ChatContextPagingSlice>>(null)
 
 if (import.meta.hot) {
   import.meta.hot.data.chatContext = ChatContext
+  import.meta.hot.data.chatCurrentSessionContext = ChatCurrentSessionContext
+  import.meta.hot.data.chatActionsContext = ChatActionsContext
+  import.meta.hot.data.chatSessionActionsContext = ChatSessionActionsContext
+  import.meta.hot.data.chatSessionListContext = ChatSessionListContext
+  import.meta.hot.data.chatPagingContext = ChatPagingContext
+}
+
+export type {
+  ChatContextActionSlice,
+  ChatContextCurrentSessionSlice,
+  ChatContextPagingSlice,
+  ChatContextSessionActionSlice,
 }

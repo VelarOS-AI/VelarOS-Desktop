@@ -1,7 +1,7 @@
 /**
  * 聊天全局状态：会话列表、流式运行时、持久化与副作用桥接，经 Context 向下分发。
  */
-import React, { useCallback, useContext, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 
 import type {
   ChatContextCompactionTrigger,
@@ -49,7 +49,20 @@ import {
 } from '../../../state/session/chatSessionState'
 import { useWorkspaceMutationLock } from '../workspaceMutationLock'
 
-import { ChatContext, type ChatContextValue, type UseChatReturn } from './chatContext'
+import {
+  ChatActionsContext,
+  type ChatContextActionSlice,
+  type ChatContextCurrentSessionSlice,
+  type ChatContextPagingSlice,
+  type ChatContextSessionActionSlice,
+  ChatCurrentSessionContext,
+  ChatPagingContext,
+  ChatSessionActionsContext,
+  ChatSessionListContext,
+  type ChatSessionListContextValue,
+  type ChatSessionListItem,
+  type UseChatReturn,
+} from './chatContext'
 import {
   publishChatProviderHmrSnapshot,
   readChatProviderHmrSnapshot,
@@ -72,6 +85,52 @@ import { useEnsureSessionWorkspacePayloadsHydrated } from './useWorkspacePayload
 const log = Log.tag('use-chat')
 
 const EmptyQueuedSubmissions: QueuedChatSubmission[] = []
+
+function toChatSessionListItem(session: ChatSession): ChatSessionListItem {
+  return {
+    id: session.id,
+    kind: session.kind,
+    title: session.title,
+    createdAt: session.createdAt,
+    updatedAt: session.isStreaming
+      ? (session.runtime.lastRunStartedAt ?? session.updatedAt)
+      : session.updatedAt,
+    isStreaming: session.isStreaming,
+    isEmpty: session.messages.isEmpty && (session.messagePaging?.totalCount ?? 0) === 0,
+  }
+}
+
+function areChatSessionListItemsEqual(
+  left: readonly ChatSessionListItem[],
+  right: readonly ChatSessionListItem[]
+): boolean {
+  if (left.length !== right.length) return false
+
+  return left.every((item, index) => {
+    const next = right[index]
+    return (
+      !!next &&
+      item.id === next.id &&
+      item.kind === next.kind &&
+      item.title === next.title &&
+      item.createdAt === next.createdAt &&
+      item.updatedAt === next.updatedAt &&
+      item.isStreaming === next.isStreaming &&
+      item.isEmpty === next.isEmpty
+    )
+  })
+}
+
+function useStableChatSessionListItems(sessions: readonly ChatSession[]): ChatSessionListItem[] {
+  const stableItemsRef = useRef<ChatSessionListItem[]>([])
+  const nextItems = sessions.map(toChatSessionListItem)
+
+  if (!areChatSessionListItemsEqual(stableItemsRef.current, nextItems)) {
+    stableItemsRef.current = nextItems
+  }
+
+  return stableItemsRef.current
+}
 
 function resolveRuntimeContextUsagePressureKind(
   estimate: ChatSessionContextView['estimatedAfter']
@@ -926,8 +985,9 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     updateSession,
   ])
 
-  const value: ChatContextValue = {
-    state: {
+  const sessionListItems = useStableChatSessionListItems(state.sessions)
+  const currentSessionValue = useMemo<ChatContextCurrentSessionSlice>(
+    () => ({
       sessions: state.sessions,
       activeSessionId: state.activeSessionId,
       currentSession,
@@ -939,8 +999,17 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       turnContexts: currentSession.turnContexts,
       executionGraph: currentSession.executionGraph,
       conversationVersion,
-    },
-    actions: {
+    }),
+    [
+      conversationVersion,
+      currentSession,
+      queuedMessages,
+      state.activeSessionId,
+      state.sessions,
+    ]
+  )
+  const actionsValue = useMemo<ChatContextActionSlice>(
+    () => ({
       sendMessage,
       requestContextCompaction,
       restoreContextView,
@@ -955,34 +1024,122 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       sessionBranchActions,
       appendMemorySaveCard,
       dismissStickyDockItem,
-    },
-    session: sessionActions,
-    paging: {
+    }),
+    [
+      appendMemorySaveCard,
+      dismissStickyDockItem,
+      requestContextCompaction,
+      resolveConfirmation,
+      restoreContextView,
+      rewindToMessage,
+      sendMessage,
+      sessionBranchActions,
+      stopStreaming,
+      translateThinkingBlock,
+      travelStepBack,
+      travelStepForward,
+      travelToCheckpoint,
+      travelToHead,
+    ]
+  )
+  const sessionActionsValue = useMemo<ChatContextSessionActionSlice>(
+    () => ({
+      startNewChat: sessionActions.startNewChat,
+      startNewDevSession: sessionActions.startNewDevSession,
+      ensureSessionKind: sessionActions.ensureSessionKind,
+      selectSession: sessionActions.selectSession,
+      bindActiveSessionProject: sessionActions.bindActiveSessionProject,
+      setSessionGoalMode: sessionActions.setSessionGoalMode,
+      setSessionPureChatMode: sessionActions.setSessionPureChatMode,
+      setSessionModel: sessionActions.setSessionModel,
+      setSessionModelSelection: sessionActions.setSessionModelSelection,
+      renameSession: sessionActions.renameSession,
+      deleteSession: sessionActions.deleteSession,
+    }),
+    [
+      sessionActions.bindActiveSessionProject,
+      sessionActions.deleteSession,
+      sessionActions.ensureSessionKind,
+      sessionActions.renameSession,
+      sessionActions.selectSession,
+      sessionActions.setSessionGoalMode,
+      sessionActions.setSessionModel,
+      sessionActions.setSessionModelSelection,
+      sessionActions.setSessionPureChatMode,
+      sessionActions.startNewChat,
+      sessionActions.startNewDevSession,
+    ]
+  )
+  const sessionListValue = useMemo<ChatSessionListContextValue>(() => {
+    const activeSession = sessionListItems.find((session) => session.id === state.activeSessionId)
+
+    return {
+      sessions: sessionListItems,
+      activeSessionId: state.activeSessionId,
+      isStreaming: activeSession?.isStreaming ?? false,
+      deletingSessionId: sessionActions.deletingSessionId,
+    }
+  }, [sessionActions.deletingSessionId, sessionListItems, state.activeSessionId])
+  const pagingValue = useMemo<ChatContextPagingSlice>(
+    () => ({
       hasOlderMessages: (currentSession.messagePaging?.loadedFromIndex ?? 0) > 0,
       isLoadingOlderMessages,
       loadOlderMessages,
-    },
-  }
+    }),
+    [currentSession.messagePaging?.loadedFromIndex, isLoadingOlderMessages, loadOlderMessages]
+  )
 
-  return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>
+  return (
+    <ChatActionsContext.Provider value={actionsValue}>
+      <ChatSessionActionsContext.Provider value={sessionActionsValue}>
+        <ChatSessionListContext.Provider value={sessionListValue}>
+          <ChatCurrentSessionContext.Provider value={currentSessionValue}>
+            <ChatPagingContext.Provider value={pagingValue}>{children}</ChatPagingContext.Provider>
+          </ChatCurrentSessionContext.Provider>
+        </ChatSessionListContext.Provider>
+      </ChatSessionActionsContext.Provider>
+    </ChatActionsContext.Provider>
+  )
 }
 
-function useChat(): UseChatReturn {
-  const context = useContext(ChatContext)
+function useRequiredChatContext<T>(context: React.Context<Nullable<T>>): T {
+  const value = useContext(context)
 
-  if (!context) {
+  if (!value) {
     throw new RendererError('useChat must be used within ChatProvider')
   }
 
+  return value
+}
+
+function useChatSessionList(): ChatSessionListContextValue & ChatContextSessionActionSlice {
+  const sessionList = useRequiredChatContext(ChatSessionListContext)
+  const sessionActions = useRequiredChatContext(ChatSessionActionsContext)
+
   return {
-    ...context.state,
-    ...context.actions,
-    ...context.session,
-    ...context.paging,
+    ...sessionList,
+    ...sessionActions,
   }
 }
 
-export { ChatProvider, useChat }
+function useChat(): UseChatReturn {
+  const currentSessionContext = useRequiredChatContext(ChatCurrentSessionContext)
+  const actionsContext = useRequiredChatContext(ChatActionsContext)
+  const sessionActionsContext = useRequiredChatContext(ChatSessionActionsContext)
+  const sessionListContext = useRequiredChatContext(ChatSessionListContext)
+  const pagingContext = useRequiredChatContext(ChatPagingContext)
+
+  return {
+    ...currentSessionContext,
+    ...actionsContext,
+    ...sessionActionsContext,
+    deletingSessionId: sessionListContext.deletingSessionId,
+    ...pagingContext,
+  }
+}
+
+export { ChatProvider, useChat, useChatSessionList }
+export type { ChatSessionListItem } from './chatContext'
 export type {
   ChatMessageRunMarker,
   ChatMessageRunMarkerStatus,

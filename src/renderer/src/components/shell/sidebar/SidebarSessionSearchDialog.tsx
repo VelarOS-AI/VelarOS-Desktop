@@ -15,7 +15,7 @@ import {
   DialogTitle,
 } from '@velaros/ui/primitives/overlays/Dialog'
 
-import type { ChatSession } from '@hooks/chat'
+import type { ChatSessionListItem } from '@hooks/chat'
 import { type SidebarSessionSearchGroupView, useSidebarSessionSearch } from '@hooks/shell/useSidebarSessionSearch'
 import { StyleUtils } from '@utils/style/style.utils'
 import type { PageSessionKind } from '@/config/pages.config'
@@ -27,7 +27,7 @@ const cx = StyleUtils.bindCx(styles)
 
 interface SidebarSessionSearchDialogProps {
   open: boolean
-  sessions: ChatSession[]
+  sessions: ChatSessionListItem[]
   sessionKind: PageSessionKind
   activeSessionId: string
   onOpenChange: (open: boolean) => void
@@ -100,7 +100,7 @@ export function SidebarSessionSearchDialog({
   })
 
   const handleSelectSession = useCallback(
-    (session: ChatSession): void => {
+    (session: ChatSessionListItem): void => {
       onSelectSession(session.id)
       if (session.kind === 'dev') {
         onNavigateDev()

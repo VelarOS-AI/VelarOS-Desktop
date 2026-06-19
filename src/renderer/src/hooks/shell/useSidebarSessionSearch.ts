@@ -5,7 +5,7 @@ import {
   normalizeSessionSearchText,
 } from '@velaros/core/utils/sessionSearchText'
 
-import type { ChatSession } from '@hooks/chat'
+import type { ChatSessionListItem } from '@hooks/chat'
 import { searchChatSessions } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
 import { useTimerScope } from '@hooks/generic'
 import { getSidebarSessionDisplayTitle } from '@/components/shell/sidebar/sidebarSessionList.shared'
@@ -14,13 +14,13 @@ import type { PageSessionKind } from '@/config/pages.config'
 const SearchDebounceMs = 250
 
 export interface SidebarSessionSearchResult {
-  session: ChatSession
+  session: ChatSessionListItem
   title: string
 }
 
 export interface SidebarSessionSearchGroupView {
   group: ChatSessionSearchResultGroup
-  session: Nullable<ChatSession>
+  session: Nullable<ChatSessionListItem>
   title: string
 }
 
@@ -33,7 +33,7 @@ export interface UseSidebarSessionSearchLabels {
 
 export interface UseSidebarSessionSearchOptions extends UseSidebarSessionSearchLabels {
   open: boolean
-  sessions: ChatSession[]
+  sessions: ChatSessionListItem[]
   sessionKind: PageSessionKind
 }
 

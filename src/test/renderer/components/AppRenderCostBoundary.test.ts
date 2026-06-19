@@ -21,6 +21,23 @@ const ChatWorkspaceStageChromeSourcePath = resolve(
   TestDir,
   '../../../renderer/src/features/chat/surfaces/ChatWorkspaceStageChrome.tsx'
 )
+const ChatContextSourcePath = resolve(
+  TestDir,
+  '../../../renderer/src/hooks/chat/runtime/hooks/useChat/chatContext.tsx'
+)
+const ChatProviderSourcePath = resolve(
+  TestDir,
+  '../../../renderer/src/hooks/chat/runtime/hooks/useChat/index.tsx'
+)
+const SidebarSourcePath = resolve(TestDir, '../../../renderer/src/components/shell/Sidebar.tsx')
+const SidebarSharedSourcePath = resolve(
+  TestDir,
+  '../../../renderer/src/components/shell/sidebar/sidebarSessionList.shared.ts'
+)
+const SidebarRowSourcePath = resolve(
+  TestDir,
+  '../../../renderer/src/components/shell/sidebar/SidebarSessionRow.tsx'
+)
 
 test('main app chat surfaces avoid clone-reversing messages during render', () => {
   const appSource = readFileSync(AppSourcePath, 'utf8')
@@ -116,4 +133,23 @@ test('App shell hides the top-center workspace switcher until the chat session s
   assert.match(appSource, /showWorkspaceSwitcher=\{hasStartedChatSession\}/u)
   assert.match(controlsSource, /showWorkspaceSwitcher:\s*boolean/u)
   assert.match(controlsSource, /if \(region === 'dock' && !showWorkspaceSwitcher\) return null/u)
+})
+
+test('Sidebar uses the low-frequency chat session list slice during streaming', () => {
+  const chatContextSource = readFileSync(ChatContextSourcePath, 'utf8')
+  const chatProviderSource = readFileSync(ChatProviderSourcePath, 'utf8')
+  const sidebarSource = readFileSync(SidebarSourcePath, 'utf8')
+  const sidebarSharedSource = readFileSync(SidebarSharedSourcePath, 'utf8')
+  const sidebarRowSource = readFileSync(SidebarRowSourcePath, 'utf8')
+
+  assert.match(chatContextSource, /ChatSessionListContext/u)
+  assert.match(chatContextSource, /ChatCurrentSessionContext/u)
+  assert.match(chatContextSource, /ChatActionsContext/u)
+  assert.match(chatProviderSource, /<ChatActionsContext\.Provider/u)
+  assert.match(chatProviderSource, /<ChatSessionListContext\.Provider/u)
+  assert.match(chatProviderSource, /<ChatCurrentSessionContext\.Provider/u)
+  assert.match(sidebarSource, /useChatSessionList/u)
+  assert.doesNotMatch(sidebarSource, /useChat\(\)/u)
+  assert.doesNotMatch(sidebarSharedSource, /import type \{ ChatSession \}/u)
+  assert.doesNotMatch(sidebarRowSource, /session\.messages/u)
 })

@@ -1,4 +1,4 @@
-import type { ChatSession } from '@hooks/chat'
+import type { ChatSessionListItem } from '@hooks/chat'
 import type { PageDefinition, PageId, PageSessionKind } from '@/config/pages.config'
 
 import type { SidebarSessionFolder } from './sidebarSessionFolders'
@@ -57,7 +57,7 @@ export interface SidebarSessionListActions {
 
 export interface SidebarSessionListControl {
   collapsed: boolean
-  sessions: ChatSession[]
+  sessions: ChatSessionListItem[]
   knownSessionIds: readonly string[]
   newSessionKind: PageSessionKind
   activeSessionId: string
@@ -68,7 +68,7 @@ export interface SidebarSessionListControl {
 }
 
 export interface SidebarSessionRowControl {
-  session: ChatSession
+  session: ChatSessionListItem
   folders: SidebarSessionFolder[]
   sessionFolderId: Nullable<string>
   activeSessionId: string
@@ -84,7 +84,7 @@ export interface SidebarSessionRowControl {
 }
 
 export function getSidebarSessionDisplayTitle(
-  session: ChatSession,
+  session: Pick<ChatSessionListItem, 'kind' | 'title'>,
   labels: SidebarSessionTitleLabels
 ): string {
   return session.title.trim() || (session.kind === 'dev' ? labels.dev : labels.chat)
