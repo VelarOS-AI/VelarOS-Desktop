@@ -18,6 +18,7 @@ import { ChatRuntimeEvents } from '@velaros/core/types'
 import type { EstimateContextUsageOptions } from '@velaros/core/utils/contextUsage'
 import {
   applyModelRequestPolicy,
+  mergeSessionPromptCacheProviderOptions,
   ModelRequestService,
   type ModelRequestStreamTextInput,
 } from '@velaros/model-runtime'
@@ -52,7 +53,6 @@ import {
   type AgentTurnHistoryHelper,
   type AssistantContentPart,
 } from './history'
-import { mergeSessionPromptCacheProviderOptions } from './model-request-options'
 import { ProviderTurnRequestHelper } from './ProviderTurnRequestHelper'
 import { AgentConnectionRetryHelper, AiSdkMaxRetries, MaxConnectionRetryAttempts } from './retry'
 import {

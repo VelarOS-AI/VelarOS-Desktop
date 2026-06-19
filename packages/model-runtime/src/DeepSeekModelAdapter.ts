@@ -4,6 +4,7 @@ import type { ChatProviderId } from '@velaros/core/types'
 
 import type { LanguageModelFactory, ModelAdapterConfig } from './ModelAdapter'
 import { ModelAdapter } from './ModelAdapter'
+import { applyPromptCacheProviderOptions } from './PromptCacheModelOptions'
 
 /** DeepSeek 适配器，复用 OpenAI-compatible AI SDK provider。 */
 class DeepSeekModelAdapter extends ModelAdapter {
@@ -19,7 +20,7 @@ class DeepSeekModelAdapter extends ModelAdapter {
       name: 'deepseek',
     })
 
-    return (modelId) => deepseek.chat(modelId)
+    return (modelId) => applyPromptCacheProviderOptions(deepseek.chat(modelId))
   }
 }
 

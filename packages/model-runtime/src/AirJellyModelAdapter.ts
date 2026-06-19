@@ -19,6 +19,7 @@ import type { ChatProviderId } from '@velaros/core/types'
 import { type AirJellyAgentModelConfig, airJellyGatewayClient } from './AirJellyGatewayClient'
 import type { EmbeddingRequest, LanguageModelFactory, ModelAdapterConfig } from './ModelAdapter'
 import { ModelAdapter } from './ModelAdapter'
+import { applyPromptCacheProviderOptions } from './PromptCacheModelOptions'
 import {
   mergeOpenRouterReasoning,
   resolveThinkingBudget,
@@ -81,11 +82,13 @@ class AirJellyModelAdapter extends ModelAdapter {
   public createLanguageModelFactory(config: ModelAdapterConfig): LanguageModelFactory {
     const gatewayUrl = airJellyGatewayClient.resolveGatewayUrl(this.resolveBaseURL(config))
     return (modelId) =>
-      new AirJellyDynamicLanguageModel(
-        gatewayUrl,
-        config.thinkingDepth,
-        resolveAirJellyGatewayTier(modelId),
-        toNullable(config.airJellyAgentModelConfig)
+      applyPromptCacheProviderOptions(
+        new AirJellyDynamicLanguageModel(
+          gatewayUrl,
+          config.thinkingDepth,
+          resolveAirJellyGatewayTier(modelId),
+          toNullable(config.airJellyAgentModelConfig)
+        )
       )
   }
 

@@ -59,6 +59,16 @@ export type {
 export { OpenAICompatibleModelAdapter } from './OpenAICompatibleModelAdapter'
 export { OpenAIModelAdapter } from './OpenAIModelAdapter'
 export {
+  applyPromptCacheCallOptions,
+  applyPromptCacheProviderOptions,
+  createPromptCacheSystemMessage,
+  markLatestUserMessagePromptCacheBreakpoint,
+  mergeSessionPromptCacheProviderOptions,
+  resolveSessionPromptCacheKey,
+} from './PromptCacheModelOptions'
+export { ProviderRawStreamText } from './ProviderRawStreamText'
+export { readProviderCacheWriteInputTokens } from './ProviderStreamUsage'
+export {
   applyThinkingDepthProviderOptions,
   createThinkingDepthProviderOptions,
   mergeOpenRouterReasoning,

@@ -841,7 +841,7 @@ test('QueryTurn synthesizes distinct ids for provider tool calls with empty ids'
   assert.deepEqual(resultToolIds, assistantToolIds)
   assert.equal(capturedRequest.providerOptions.openai.reasoningEffort, 'medium')
   assert.match(
-    capturedRequest.providerOptions.openai.promptCacheKey,
+    capturedRequest.providerOptions.velaros.promptCacheKey,
     /^session-query-cache-key-[a-f0-9]{8}$/
   )
 })

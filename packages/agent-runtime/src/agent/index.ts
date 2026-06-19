@@ -133,11 +133,6 @@ export {
   resolveSubAgentToolScope,
 } from './LoopRuntime'
 export * from './memory'
-export {
-  markLatestUserMessagePromptCacheBreakpoint,
-  mergeSessionPromptCacheProviderOptions,
-  resolveSessionPromptCacheKey,
-} from './model-request-options'
 export * from './prompt'
 export type {
   BuildRuntimePromptStateArgs,
@@ -343,3 +338,8 @@ export {
 } from './ToolSpaceBootstrapPlanner'
 export type { TurnRunnerToolRegistry } from './TurnRunner'
 export { TurnRunner as AgentTurnHelper, TurnRunner } from './TurnRunner'
+export {
+  markLatestUserMessagePromptCacheBreakpoint,
+  mergeSessionPromptCacheProviderOptions,
+  resolveSessionPromptCacheKey,
+} from '@velaros/model-runtime'

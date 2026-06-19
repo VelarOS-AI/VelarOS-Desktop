@@ -109,11 +109,17 @@
 
 ---
 
-## I.【待处理 · P1】Provider 缓存 quirk 泄漏进 agent loop
+## I.【已处理 · P1】Provider 缓存 quirk 泄漏进 agent loop
 
-原问题：[model-request-options.ts](../packages/agent-runtime/src/agent/model-request-options.ts) 和 turn loop 里出现 provider wire 字段，例如 `anthropic.cacheControl`、`openai.promptCacheKey`。这违反“Provider quirks stay below model runtime”的边界。
+原问题：`packages/agent-runtime/src/agent/model-request-options.ts`（已删除）和 turn loop 里出现 provider wire 字段，例如 `anthropic.cacheControl`、`openai.promptCacheKey`。这违反“Provider quirks stay below model runtime”的边界。
 
 **验收**：agent-runtime 只表达 provider-neutral 缓存意图，例如 `cacheBreakpoint:{stablePrefixChars}` / `promptCacheKey`；`anthropic.cacheControl` / `openai.promptCacheKey` 下沉到 `packages/model-runtime` 的 provider adapter；防回潮测试断言 `packages/agent-runtime` 源码不再出现 `'anthropic'` / `'openai'` 字面 provider 名。
+
+**已落地**：
+1. `packages/agent-runtime` 删除旧 `model-request-options.ts` 实现；`StreamTurn`、`QueryTurn`、`ProviderSendRequest` 只写入 `velaros` provider-neutral cache hint，并保留 agent-runtime public re-export 兼容入口。
+2. `packages/model-runtime/src/PromptCacheModelOptions.ts` 新增 prompt cache wrapper：adapter 创建的 `LanguageModel` 在 `doGenerate` / `doStream` 前把 `velaros.promptCacheBreakpoint`、`velaros.promptCacheKey` 翻译为 provider wire 字段，同时剥掉内部 `velaros` namespace。
+3. provider raw chunk 文本提取和 providerMetadata cache-write token 路径读取也下沉到 model-runtime，agent-runtime 只保留窄 re-export / helper 调用。
+4. 补防回潮测试：`ProviderCacheBoundary.test.ts` 源码扫描 `packages/agent-runtime/src`，断言不再出现 `anthropic` / `openai` provider 字面量；`PromptCacheDelivery.test.ts` 覆盖 agent-runtime 中性 hint 和 model-runtime wire 翻译。
 
 ---
 

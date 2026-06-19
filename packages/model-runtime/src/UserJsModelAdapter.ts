@@ -11,6 +11,7 @@ import type { ChatProviderId } from '@velaros/core/types'
 
 import type { EmbeddingRequest, LanguageModelFactory, ModelAdapterConfig } from './ModelAdapter'
 import { ModelAdapter } from './ModelAdapter'
+import { applyPromptCacheProviderOptions } from './PromptCacheModelOptions'
 
 interface UserAdapterFactoryInput {
   config: ModelAdapterConfig
@@ -254,11 +255,13 @@ class UserJsModelAdapter extends ModelAdapter {
         ),
         'Custom adapter model factory 执行失败'
       )
-      return this.createLanguageModelFromDescriptor(
-        adapter,
-        config,
-        descriptor,
-        'Custom adapter model factory 执行失败'
+      return applyPromptCacheProviderOptions(
+        this.createLanguageModelFromDescriptor(
+          adapter,
+          config,
+          descriptor,
+          'Custom adapter model factory 执行失败'
+        )
       )
     }
   }

@@ -1,5 +1,7 @@
 import type { TextStreamPart, ToolSet } from 'ai'
 
+import { readProviderCacheWriteInputTokens } from '@velaros/model-runtime'
+
 import type {
   StreamDiagnostics,
   StreamDiagnosticsSummary,
@@ -232,10 +234,7 @@ class StreamDiagnosticRecorder {
         this.readNestedNumber(usage, ['inputTokensDetails', 'cacheWriteTokens']) ??
         this.readNestedNumber(usage, ['promptTokenDetails', 'cacheWriteTokens']) ??
         this.readNestedNumber(usage, ['promptTokensDetails', 'cacheWriteTokens']) ??
-        this.readNestedNumber(part, ['providerMetadata', 'anthropic', 'cacheCreationInputTokens']) ??
-        this.readNestedNumber(part, ['providerMetadata', 'vertex', 'cacheCreationInputTokens']) ??
-        this.readNestedNumber(part, ['providerMetadata', 'bedrock', 'usage', 'cacheWriteInputTokens']) ??
-        this.readNestedNumber(part, ['providerMetadata', 'venice', 'usage', 'cacheCreationInputTokens'])
+        readProviderCacheWriteInputTokens(part)
     )
     diagnostics.costUsd = this.maxNullableNumber(
       diagnostics.costUsd,

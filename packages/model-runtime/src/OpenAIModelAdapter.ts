@@ -14,6 +14,7 @@ import type {
 
 import type { EmbeddingRequest, LanguageModelFactory, ModelAdapterConfig } from './ModelAdapter'
 import { ModelAdapter } from './ModelAdapter'
+import { applyPromptCacheProviderOptions } from './PromptCacheModelOptions'
 import {
   applyThinkingDepthProviderOptions,
   mergeOpenRouterReasoning,
@@ -65,11 +66,13 @@ class OpenAIModelAdapter extends ModelAdapter {
           baseURL,
         })
 
-        return applyThinkingDepthProviderOptions(
-          openai(modelId),
-          config.provider,
-          modelId,
-          config.thinkingDepth
+        return applyPromptCacheProviderOptions(
+          applyThinkingDepthProviderOptions(
+            openai(modelId),
+            config.provider,
+            modelId,
+            config.thinkingDepth
+          )
         )
       }
 
@@ -81,7 +84,7 @@ class OpenAIModelAdapter extends ModelAdapter {
         fetch: this.createOpenRouterFetch(routing),
       })
 
-      return openrouter.chat(routing.model)
+      return applyPromptCacheProviderOptions(openrouter.chat(routing.model))
     }
   }
 

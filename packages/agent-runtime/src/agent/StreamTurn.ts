@@ -14,6 +14,8 @@ import { ChatRuntimeEvents } from '@velaros/core/types'
 import type { EstimateContextUsageOptions } from '@velaros/core/utils/contextUsage'
 import {
   applyModelRequestPolicy,
+  createPromptCacheSystemMessage,
+  mergeSessionPromptCacheProviderOptions,
   ModelRequestService,
   type ModelRequestStreamTextInput,
 } from '@velaros/model-runtime'
@@ -42,7 +44,6 @@ import {
   type AssistantContentPart,
   createInternalFollowUpMessage,
 } from './history'
-import { mergeSessionPromptCacheProviderOptions } from './model-request-options'
 import { ProviderTurnRequestHelper } from './ProviderTurnRequestHelper'
 import {
   type AgentConnectionRetryHelper,
@@ -82,13 +83,7 @@ function buildSystemPromptDelivery(
 
   if (stablePart.length < PromptCacheMinStableSystemChars) return { system: systemPrompt, leadingMessages: [] }
 
-  const leadingMessages: ModelMessage[] = [
-    {
-      role: 'system',
-      content: stablePart,
-      providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' } } },
-    },
-  ]
+  const leadingMessages: ModelMessage[] = [createPromptCacheSystemMessage(stablePart)]
   if (!dynamicPart.isEmpty) {
     leadingMessages.push({ role: 'system', content: dynamicPart })
   }
@@ -144,7 +139,7 @@ export interface ExecuteStreamTurnArgs<
   systemPrompt: string
   /**
    * 系统提示词内「稳定层 / 动态层」的字符分界偏移（来自 ContextBuilder）。
-   * 提供且稳定层足够大时，会把系统提示词拆块并在稳定块上打 Anthropic 缓存断点；缺省则原样下发。
+   * 提供且稳定层足够大时，会把系统提示词拆块并在稳定块上打 provider-neutral 缓存断点；缺省则原样下发。
    */
   stableCutoff?: LooseOptional<number>
   /** 当前消息历史；本 helper 会在成功后追加 assistant 消息。 */

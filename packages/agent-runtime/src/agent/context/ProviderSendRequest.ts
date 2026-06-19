@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import type { ModelMessage } from 'ai'
 
 import type { ReasoningLanguagePreference } from '@velaros/core/types'
+import { markLatestUserMessagePromptCacheBreakpoint } from '@velaros/model-runtime'
 
 import {
   type AgentHistoryToolContext,
@@ -11,7 +12,6 @@ import {
   type SanitizeModelHistoryOptions,
 } from '../history'
 import { OversizedUserTextSafetyValveChars } from '../history/microCompaction'
-import { markLatestUserMessagePromptCacheBreakpoint } from '../model-request-options'
 import { applyReasoningLanguagePreferenceToLatestUserMessage } from '../reasoning-language'
 
 import type { ContextPayloadStore } from './ContextPayloadStore'

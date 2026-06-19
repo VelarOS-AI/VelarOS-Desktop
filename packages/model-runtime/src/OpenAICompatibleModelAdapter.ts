@@ -5,6 +5,7 @@ import type { ChatProviderId } from '@velaros/core/types'
 
 import type { EmbeddingRequest, LanguageModelFactory, ModelAdapterConfig } from './ModelAdapter'
 import { ModelAdapter } from './ModelAdapter'
+import { applyPromptCacheProviderOptions } from './PromptCacheModelOptions'
 
 type OpenAIFetch = NonNullable<OpenAIProviderSettings['fetch']>
 type OpenAIFetchInit = Parameters<OpenAIFetch>[1]
@@ -30,7 +31,7 @@ class OpenAICompatibleModelAdapter extends ModelAdapter {
       fetch: this.createCompatibleFetch(config.provider, apiKey),
     })
 
-    return (modelId) => compatible.chat(modelId)
+    return (modelId) => applyPromptCacheProviderOptions(compatible.chat(modelId))
   }
 
   /** 兼容 OpenAI embeddings endpoint 的 embedding 请求。 */

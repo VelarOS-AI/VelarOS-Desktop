@@ -605,7 +605,7 @@ test('StreamTurn retries a reasoning-only final answer with a visible-answer fol
   assert.match(String(requests[1]?.messages.at(-1)?.content), /visible answer/i)
 })
 
-test('StreamTurn passes a session prompt cache key through provider options', async () => {
+test('StreamTurn passes a neutral session prompt cache key through provider options', async () => {
   const { requests, streamTurn } = createStreamTurnHarness([
     createTextStream('cached response'),
   ])
@@ -638,7 +638,7 @@ test('StreamTurn passes a session prompt cache key through provider options', as
 
   const providerOptions = requests[0]?.providerOptions as Record<string, any>
   assert.equal(providerOptions.openai.reasoningEffort, 'medium')
-  assert.match(providerOptions.openai.promptCacheKey, /^session-stream-cache-key-[a-f0-9]{8}$/)
+  assert.match(providerOptions.velaros.promptCacheKey, /^session-stream-cache-key-[a-f0-9]{8}$/)
   assert.deepEqual(providerOptions.anthropic, { cacheControl: { type: 'ephemeral' } })
 })
 

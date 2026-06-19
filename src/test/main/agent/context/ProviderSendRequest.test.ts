@@ -29,6 +29,13 @@ function readAnthropicCacheControl(message: unknown): unknown {
   return anthropic?.cacheControl
 }
 
+function readVelarosPromptCacheBreakpoint(message: unknown): unknown {
+  const providerOptions = (message as { providerOptions?: Record<string, unknown> } | undefined)
+    ?.providerOptions
+  const velaros = providerOptions?.velaros as { promptCacheBreakpoint?: unknown } | undefined
+  return velaros?.promptCacheBreakpoint
+}
+
 function providerReplayMessage(message: unknown): ModelMessage {
   return message as ModelMessage
 }
@@ -86,8 +93,12 @@ test('compileProviderSendRequest marks the latest user message as a prompt cache
     new ProviderRequestCompiler()
   )
 
-  assert.equal(readAnthropicCacheControl(result.providerMessages[1]), undefined)
-  assert.deepEqual(readAnthropicCacheControl(result.providerMessages.at(-1)), { type: 'ephemeral' })
+  assert.equal(readVelarosPromptCacheBreakpoint(result.providerMessages[1]), undefined)
+  assert.deepEqual(
+    readVelarosPromptCacheBreakpoint(result.providerMessages.at(-1)),
+    { type: 'ephemeral' }
+  )
+  assert.equal(readAnthropicCacheControl(result.providerMessages.at(-1)), undefined)
   assert.deepEqual(
     (result.providerMessages.at(-1) as { providerOptions?: { openai?: unknown } }).providerOptions
       ?.openai,

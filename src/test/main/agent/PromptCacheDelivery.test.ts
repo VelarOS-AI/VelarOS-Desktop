@@ -1,7 +1,7 @@
 /**
  * @test-meta
  * title: 系统提示词缓存断点下发
- * summary: 主进程 · 智能体提示词：系统提示词稳定/动态分块下发与 Anthropic 缓存断点。
+ * summary: 主进程 · 智能体提示词：系统提示词稳定/动态分块下发与 provider-neutral 缓存断点。
  * area: main
  */
 import assert from 'node:assert/strict'
@@ -14,12 +14,26 @@ import {
   mergeSessionPromptCacheProviderOptions,
   PromptCacheMinStableSystemChars,
 } from '@velaros/agent-runtime'
+import { applyPromptCacheCallOptions } from '@velaros/model-runtime'
 
 function readAnthropicCacheControl(message: unknown): unknown {
   const providerOptions = (message as { providerOptions?: Record<string, unknown> } | undefined)
     ?.providerOptions
   const anthropic = providerOptions?.anthropic as { cacheControl?: unknown } | undefined
   return anthropic?.cacheControl
+}
+
+function readVelarosPromptCacheBreakpoint(message: unknown): unknown {
+  const providerOptions = (message as { providerOptions?: Record<string, unknown> } | undefined)
+    ?.providerOptions
+  const velaros = providerOptions?.velaros as { promptCacheBreakpoint?: unknown } | undefined
+  return velaros?.promptCacheBreakpoint
+}
+
+function readVelarosPromptCacheKey(providerOptions: unknown): unknown {
+  const velaros = (providerOptions as { velaros?: { promptCacheKey?: unknown } } | undefined)
+    ?.velaros
+  return velaros?.promptCacheKey
 }
 
 const stableBody = 'STABLE '.repeat(Math.ceil(PromptCacheMinStableSystemChars / 7) + 10)
@@ -36,9 +50,9 @@ test('buildSystemPromptDelivery 在稳定层足够大时拆出可缓存的稳定
   const [stable, dynamic] = delivery.leadingMessages
   assert.equal(stable?.role, 'system')
   assert.equal(stable?.content, stableBody)
-  assert.deepEqual(readAnthropicCacheControl(stable), { type: 'ephemeral' })
+  assert.deepEqual(readVelarosPromptCacheBreakpoint(stable), { type: 'ephemeral' })
   assert.equal(dynamic?.content, dynamicBody)
-  assert.equal(readAnthropicCacheControl(dynamic), undefined)
+  assert.equal(readVelarosPromptCacheBreakpoint(dynamic), undefined)
   // 两块拼回必须与原始系统提示词逐字一致，模型看到的内容不变。
   assert.equal(
     delivery.leadingMessages.map((message) => message.content).join(''),
@@ -52,7 +66,10 @@ test('buildSystemPromptDelivery 无动态层时整段系统提示词作为单个
 
   assert.equal(delivery.system, undefined)
   assert.equal(delivery.leadingMessages.length, 1)
-  assert.deepEqual(readAnthropicCacheControl(delivery.leadingMessages[0]), { type: 'ephemeral' })
+  assert.deepEqual(
+    readVelarosPromptCacheBreakpoint(delivery.leadingMessages[0]),
+    { type: 'ephemeral' }
+  )
 })
 
 test('buildSystemPromptDelivery 缺省 stableCutoff 时退回原样顶层 system 下发', () => {
@@ -92,7 +109,10 @@ test('mergeSessionPromptCacheProviderOptions 注入稳定 session 级 OpenAI pro
 
   const openai = providerOptions?.openai as Record<string, unknown> | undefined
   assert.equal(openai?.reasoningEffort, 'medium')
-  assert.match(String(openai?.promptCacheKey), /^session-session-cache-key-1-[a-f0-9]{8}$/)
+  assert.match(
+    String(readVelarosPromptCacheKey(providerOptions)),
+    /^session-session-cache-key-1-[a-f0-9]{8}$/
+  )
   assert.deepEqual(providerOptions?.anthropic, { cacheControl: { type: 'ephemeral' } })
 })
 
@@ -128,8 +148,8 @@ test('markLatestUserMessagePromptCacheBreakpoint marks only the latest user boun
   const marked = markLatestUserMessagePromptCacheBreakpoint(messages)
 
   assert.equal(marked.length, messages.length)
-  assert.equal(readAnthropicCacheControl(marked[0]), undefined)
-  assert.deepEqual(readAnthropicCacheControl(marked[2]), { type: 'ephemeral' })
+  assert.equal(readVelarosPromptCacheBreakpoint(marked[0]), undefined)
+  assert.deepEqual(readVelarosPromptCacheBreakpoint(marked[2]), { type: 'ephemeral' })
   assert.deepEqual(
     (marked[2] as { providerOptions?: { openai?: unknown } }).providerOptions?.openai,
     { promptCacheKey: 'keep-me' }
@@ -138,6 +158,7 @@ test('markLatestUserMessagePromptCacheBreakpoint marks only the latest user boun
     (messages[2] as { providerOptions?: { anthropic?: unknown } }).providerOptions?.anthropic,
     undefined
   )
+  assert.equal(readAnthropicCacheControl(marked[2]), undefined)
 })
 
 test('markLatestUserMessagePromptCacheBreakpoint removes stale user cache boundaries', () => {
@@ -168,6 +189,35 @@ test('markLatestUserMessagePromptCacheBreakpoint removes stale user cache bounda
     (marked[0] as { providerOptions?: { openai?: unknown } }).providerOptions?.openai,
     { promptCacheKey: 'old-openai-key' }
   )
-  assert.deepEqual(readAnthropicCacheControl(marked[2]), { type: 'ephemeral' })
+  assert.deepEqual(readVelarosPromptCacheBreakpoint(marked[2]), { type: 'ephemeral' })
   assert.deepEqual(readAnthropicCacheControl(messages[0]), { type: 'ephemeral' })
+})
+
+test('applyPromptCacheCallOptions 在 model-runtime 翻译 provider wire 字段', () => {
+  const callOptions = applyPromptCacheCallOptions({
+    prompt: [
+      {
+        role: 'user',
+        content: [{ type: 'text', text: 'latest user' }],
+        providerOptions: {
+          velaros: { promptCacheBreakpoint: { type: 'ephemeral' } },
+          openai: { traceId: 'keep-openai-message-option' },
+        },
+      },
+    ],
+    providerOptions: {
+      velaros: { promptCacheKey: 'session-cache-key' },
+      openai: { reasoningEffort: 'medium' },
+    },
+  } as any)
+
+  const providerOptions = callOptions.providerOptions as Record<string, any>
+  const message = (callOptions.prompt as any[])[0]
+
+  assert.equal(providerOptions.velaros, undefined)
+  assert.equal(providerOptions.openai.reasoningEffort, 'medium')
+  assert.equal(providerOptions.openai.promptCacheKey, 'session-cache-key')
+  assert.equal(message.providerOptions.velaros, undefined)
+  assert.deepEqual(message.providerOptions.anthropic.cacheControl, { type: 'ephemeral' })
+  assert.deepEqual(message.providerOptions.openai, { traceId: 'keep-openai-message-option' })
 })
