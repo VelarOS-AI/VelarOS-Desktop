@@ -7,8 +7,13 @@ import type {
 
 import { useLatest } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import {
+  resolveTreeActionBasePath,
+  resolveTreeActionBasePathForEntry,
+  selectMovableTreeEntries,
+} from '@/features/workbench/models/files/workbenchTreeMutation'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
-import { getParentPath, isSameOrChildPath,ROOT_PATH } from '@/features/workbench/models/shared/workbenchUtils'
+import { getParentPath, ROOT_PATH } from '@/features/workbench/models/shared/workbenchUtils'
 import type { PendingTreeAction } from '@/features/workbench/types/workbenchTypes'
 import { rendererIpc } from '@/ipc'
 
@@ -61,20 +66,19 @@ export function useWorkbenchMutationController({
     setTreeActionName('')
   }
 
-  function getTreeActionBasePath(): string {
-    if (selectedEntry?.type === 'directory') return selectedEntry.path
-
-    if (selectedEntryPath) return getParentPath(selectedEntryPath)
-
-    return ROOT_PATH
+  /** 统一的树变更失败提示：被多处 IPC catch 复用。 */
+  function notifyTreeMutationError(error: unknown): void {
+    messageLatest.current.error({
+      title: tLatest.current('workbench.treeMutationFailed'),
+      description: AppError.from(error).message,
+    })
   }
 
   function getTreeActionBasePathForEntry(entry: Nullable<WorkbenchDirectoryEntry>): string {
-    if (entry?.type === 'directory') return entry.path
-
-    if (entry) return getParentPath(entry.path)
-
-    return getTreeActionBasePath()
+    return resolveTreeActionBasePathForEntry(
+      entry,
+      resolveTreeActionBasePath(selectedEntry, selectedEntryPath)
+    )
   }
 
   function beginCreateEntry(
@@ -143,11 +147,7 @@ export function useWorkbenchMutationController({
     } catch (error) {
       if (activeProjectRef.current?.id !== owningProjectId) return null
 
-      const appError = AppError.from(error)
-      messageLatest.current.error({
-        title: tLatest.current('workbench.treeMutationFailed'),
-        description: appError.message,
-      })
+      notifyTreeMutationError(error)
       return null
     } finally {
       setIsMutatingTree(false)
@@ -205,11 +205,7 @@ export function useWorkbenchMutationController({
     } catch (error) {
       if (activeProjectRef.current?.id !== owningProjectId) return null
 
-      const appError = AppError.from(error)
-      messageLatest.current.error({
-        title: tLatest.current('workbench.treeMutationFailed'),
-        description: appError.message,
-      })
+      notifyTreeMutationError(error)
       return null
     } finally {
       setIsMutatingTree(false)
@@ -225,15 +221,7 @@ export function useWorkbenchMutationController({
     const owningProject = activeProject
     const owningProjectId = owningProject.id
 
-    const movableEntries = entries
-      .filter((entry) => entry.path !== ROOT_PATH)
-      .filter(
-        (entry, _index, allEntries) =>
-          !allEntries.some(
-            (candidate) =>
-              candidate.path !== entry.path && isSameOrChildPath(entry.path, candidate.path)
-          )
-      )
+    const movableEntries = selectMovableTreeEntries(entries)
     if (movableEntries.isEmpty) return
 
     for (const entry of movableEntries) {
@@ -284,11 +272,7 @@ export function useWorkbenchMutationController({
     } catch (error) {
       if (activeProjectRef.current?.id !== owningProjectId) return
 
-      const appError = AppError.from(error)
-      messageLatest.current.error({
-        title: tLatest.current('workbench.treeMutationFailed'),
-        description: appError.message,
-      })
+      notifyTreeMutationError(error)
     } finally {
       setIsMutatingTree(false)
     }
@@ -349,11 +333,7 @@ export function useWorkbenchMutationController({
     } catch (error) {
       if (activeProjectRef.current?.id !== owningProjectId) return
 
-      const appError = AppError.from(error)
-      messageLatest.current.error({
-        title: tLatest.current('workbench.treeMutationFailed'),
-        description: appError.message,
-      })
+      notifyTreeMutationError(error)
     } finally {
       setIsMutatingTree(false)
     }
@@ -430,11 +410,7 @@ export function useWorkbenchMutationController({
     } catch (error) {
       if (activeProjectRef.current?.id !== owningProjectId) return
 
-      const appError = AppError.from(error)
-      messageLatest.current.error({
-        title: tLatest.current('workbench.treeMutationFailed'),
-        description: appError.message,
-      })
+      notifyTreeMutationError(error)
     } finally {
       setIsMutatingTree(false)
     }
@@ -478,11 +454,7 @@ export function useWorkbenchMutationController({
     } catch (error) {
       if (activeProjectRef.current?.id !== owningProjectId) return
 
-      const appError = AppError.from(error)
-      messageLatest.current.error({
-        title: tLatest.current('workbench.treeMutationFailed'),
-        description: appError.message,
-      })
+      notifyTreeMutationError(error)
     } finally {
       setIsMutatingTree(false)
     }
