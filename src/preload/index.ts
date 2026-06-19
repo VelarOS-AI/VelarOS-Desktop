@@ -1,4 +1,7 @@
-import { electronAPI } from '@electron-toolkit/preload'
-import { contextBridge } from 'electron'
+import { contextBridge, ipcRenderer } from 'electron'
 
-contextBridge.exposeInMainWorld('electron', electronAPI)
+import { createRendererIpcBridge } from './IpcBridge'
+
+contextBridge.exposeInMainWorld('electron', {
+  ipcRenderer: createRendererIpcBridge(ipcRenderer),
+})

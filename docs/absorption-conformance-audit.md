@@ -123,19 +123,29 @@
 
 ---
 
-## F.【待处理 · P1】主窗口 webPreferences 安全位未钉死
+## F.【已处理 · P1】主窗口 webPreferences 安全位未钉死
 
 原问题：[WindowManager.ts](../src/main/bootstrap/WindowManager.ts) 的 `createWindowOptions` 在 `webPreferences` 里先设置默认项，再展开 `windowOptions.webPreferences`。调用方可以静默覆盖 `contextIsolation` / `nodeIntegration` / `sandbox` 等安全位。
 
 **验收**：把 `contextIsolation: true`、`nodeIntegration: false`、`sandbox` 显式写在 `...windowOptions.webPreferences` 展开之后；防回潮测试断言主窗口最终这三位恒定。
 
+**已落地**：
+1. `createWindowOptions` 保留调用方 `webPreferences` 展开，但在展开后强制覆盖 `contextIsolation: true`、`nodeIntegration: false`、`sandbox: true`，调用方不能再降级主窗口安全位。
+2. 补防回潮测试：`WindowManagerWebPreferencesSecurity.test.ts` 源码锁定安全位必须位于调用方 `webPreferences` spread 之后。
+
 ---
 
-## G.【待处理 · P1】preload 暴露通用 `electronAPI`，IPC 缺运行时白名单和 sender 校验
+## G.【已处理 · P1】preload 暴露通用 `electronAPI`，IPC 缺运行时白名单和 sender 校验
 
 原问题：[src/preload/index.ts](../src/preload/index.ts) 暴露 `@electron-toolkit/preload` 的通用 `electronAPI`，renderer 侧 typed IPC 依赖编译期类型，运行时没有 channel 白名单；main 侧共享 IPC 包装层没有对高危 channel 做 sender origin 校验。
 
 **验收**：用手写窄 `contextBridge` 替换通用 `electronAPI`，只转发已知 `IpcChannel` 集合，不暴露裸 `ipcRenderer`；命令执行/文件写类 channel 在共享 `ipcMain` 包装层加 `senderFrame` origin 校验。防回潮测试覆盖未知 channel 被拒、非应用源 frame 调高危 channel 被拒。
+
+**已落地**：
+1. `packages/ipc` 从 `IpcChannel` 派生运行时 `KnownIpcChannelSet` / `isKnownIpcChannel`，preload 与 main 不再各自维护白名单字符串。
+2. `src/preload/index.ts` 改为手写窄 `contextBridge`，只暴露 `invoke/send/sendSync/on/once` wrapper；未知 channel 在转发前抛错，不再暴露 `@electron-toolkit/preload` 的通用 `electronAPI`。
+3. `BaseIpcAdapter` 在共享注册包装层对高危请求调用 `assertTrustedIpcSender`；命令执行、文件写入/删除、git/worktree/config/session 等副作用 channel 会校验 `senderFrame` / `sender` 来源是否为 `file:`、`app:` 或 dev renderer trusted origin。
+4. 补防回潮测试：`PreloadIpcBridge.test.ts` 覆盖未知 channel 被拒和 wrapper 非裸透传；`IpcSenderSecurity.test.ts` 覆盖非应用源 frame 调高危 channel 被拒。
 
 ---
 
@@ -167,10 +177,10 @@
 
 | 优先级 | 项 | 类型 | 状态 |
 |---|---|---|---|
-| P1 | K history 聚合预算截断 | 数据丢失 | 待处理 |
+| P1 | K history 聚合预算截断 | 数据丢失 | 已处理 |
 | P1 | J `KernelPermissionPolicy` 生产接线/删除决策 | 权限真相源 | 已处理 |
-| P1 | I provider cache quirk 下沉 | provider 边界 | 待处理 |
-| P1 | F/G IPC 纵深防御 | Electron 安全边界 | 待处理 |
+| P1 | I provider cache quirk 下沉 | provider 边界 | 已处理 |
+| P1 | F/G IPC 纵深防御 | Electron 安全边界 | 已处理 |
 | P1 | H `ChatContext` 渲染风暴 | renderer 性能边界 | 待处理 |
 | 已处理 | B1 + B2 外部浏览器生命周期 | 真实泄漏/僵尸态 | 已补最小闭环与回归测试 |
 | 已处理 | C `StreamTurnContextPayload` 析出路由身份 | 防回潮 | 已新增 route identity |

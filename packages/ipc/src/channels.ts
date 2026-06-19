@@ -201,3 +201,13 @@ export enum IpcChannel {
   System_SwitchWorkspaceGitBranch = 'system:switch-workspace-git-branch',
   System_PerformWorkspaceGitAction = 'system:perform-workspace-git-action',
 }
+
+const KnownIpcChannelValues = Object.values(IpcChannel)
+
+/** 运行时 IPC 白名单必须从规范通道枚举派生，避免 preload 和 main 各自维护字符串集合。 */
+export const KnownIpcChannels = KnownIpcChannelValues as readonly IpcChannel[]
+export const KnownIpcChannelSet: ReadonlySet<string> = new Set(KnownIpcChannelValues)
+
+export function isKnownIpcChannel(channel: string): channel is IpcChannel {
+  return KnownIpcChannelSet.has(channel)
+}

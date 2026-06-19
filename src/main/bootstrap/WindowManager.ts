@@ -174,10 +174,12 @@ class MainWindowManager {
       ...windowOptions,
       webPreferences: {
         preload: optionalWhenLazy(includePreload, () => join(__dirname, '../preload/index.js')),
-        sandbox: false,
         backgroundThrottling: false,
         transparent: optionalWhen(defaults.useSystemSidebarMaterial, true),
         ...(windowOptions.webPreferences ?? {}),
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
       },
     }
   }

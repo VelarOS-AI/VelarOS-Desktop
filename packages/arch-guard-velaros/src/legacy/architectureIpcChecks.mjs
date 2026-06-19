@@ -18,6 +18,7 @@ import {
   MAIN_SOURCE_DIR,
   MAIN_TYPED_IPC_FILE,
   PRELOAD_API_FILE,
+  PRELOAD_BRIDGE_FILE,
   PRELOAD_TYPES_FILE,
   RENDERER_IPC_CONTRACT_FILE,
   RENDERER_IPC_FILE,
@@ -192,6 +193,7 @@ function checkMainIpcBaseBindings(report) {
 function checkRendererIpcBindings(report) {
   const preloadSection = report.section('Renderer IPC contract bindings')
   const preloadApiSource = stripCodeComments(readFileSync(PRELOAD_API_FILE, 'utf-8'))
+  const preloadBridgeSource = stripCodeComments(readFileSync(PRELOAD_BRIDGE_FILE, 'utf-8'))
   const rendererIpcContractSource = stripCodeComments(
     readFileSync(RENDERER_IPC_CONTRACT_FILE, 'utf-8')
   )
@@ -205,23 +207,38 @@ function checkRendererIpcBindings(report) {
   }
 
   if (
-    !preloadTypesSource.includes("import type { ElectronAPI } from '@electron-toolkit/preload'") ||
-    !preloadTypesSource.includes('electron: ElectronAPI') ||
+    !preloadTypesSource.includes("import type { RendererIpcBridge } from './IpcBridge'") ||
+    !preloadTypesSource.includes('ipcRenderer: RendererIpcBridge') ||
     /\bapi\s*:/.test(preloadTypesSource)
   ) {
     preloadSection.add(
-      'src/preload/index.d.ts must only bind Window.electron to ElectronAPI from @electron-toolkit/preload.'
+      'src/preload/index.d.ts must bind Window.electron.ipcRenderer to the local narrow RendererIpcBridge.'
     )
   }
 
   if (
-    !preloadApiSource.includes("from '@electron-toolkit/preload'") ||
-    !preloadApiSource.includes("contextBridge.exposeInMainWorld('electron', electronAPI)") ||
+    !preloadApiSource.includes("import { contextBridge, ipcRenderer } from 'electron'") ||
+    !preloadApiSource.includes("import { createRendererIpcBridge } from './IpcBridge'") ||
+    !preloadApiSource.includes("contextBridge.exposeInMainWorld('electron', {") ||
+    !preloadApiSource.includes('ipcRenderer: createRendererIpcBridge(ipcRenderer)') ||
     /\bexposeInMainWorld\s*\(\s*['"]api['"]/.test(preloadApiSource) ||
-    preloadApiSource.includes('IpcChannel')
+    preloadApiSource.includes("from '@electron-toolkit/preload'")
   ) {
     preloadSection.add(
-      'src/preload/index.ts must expose only @electron-toolkit/preload electronAPI as Window.electron.'
+      'src/preload/index.ts must expose only the local narrow IPC bridge as Window.electron.ipcRenderer.'
+    )
+  }
+
+  if (
+    !preloadBridgeSource.includes("from '@velaros/ipc'") ||
+    !preloadBridgeSource.includes('isKnownIpcChannel') ||
+    !preloadBridgeSource.includes('export interface RendererIpcBridge') ||
+    !preloadBridgeSource.includes('function assertKnownRendererIpcChannel') ||
+    !preloadBridgeSource.includes('throw new AppError(') ||
+    /\bexposeInMainWorld\s*\(/.test(preloadBridgeSource)
+  ) {
+    preloadSection.add(
+      'src/preload/IpcBridge.ts must own the narrow runtime IpcChannel whitelist and must not expose globals directly.'
     )
   }
 
@@ -272,15 +289,19 @@ function checkRendererIpcBindings(report) {
   }
 
   if (
-    /import\s*\{[^}]*\bipcRenderer\b[^}]*\}\s*from\s*['"]electron['"]/.test(preloadApiSource) ||
     /import\s*\{[^}]*\bipcRenderer\b[^}]*\}\s*from\s*['"]electron['"]/.test(rendererIpcSource)
   ) {
     preloadSection.add(
-      'preload and renderer IPC must use @electron-toolkit packages instead of importing raw ipcRenderer from electron.'
+      'renderer IPC must not import raw ipcRenderer from electron; raw ipcRenderer may only be wrapped in preload.'
     )
   }
 
-  for (const filePath of [PRELOAD_API_FILE, RENDERER_IPC_CONTRACT_FILE, RENDERER_IPC_FILE]) {
+  for (const filePath of [
+    PRELOAD_API_FILE,
+    PRELOAD_BRIDGE_FILE,
+    RENDERER_IPC_CONTRACT_FILE,
+    RENDERER_IPC_FILE,
+  ]) {
     const source = stripCodeComments(readFileSync(filePath, 'utf-8'))
     for (const specifier of extractImports(source)) {
       if (specifier.startsWith('@shared/')) {

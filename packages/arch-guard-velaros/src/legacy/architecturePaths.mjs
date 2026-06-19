@@ -26,6 +26,7 @@ const MAIN_PROCESS_BOOTSTRAP_FILE = resolve(SRC_DIR, 'main/bootstrap/Bootstrap.t
 const MAIN_APP_RUNTIME_CONFIG_FILE = resolve(SRC_DIR, 'main/config/AppRuntimeConfig.ts')
 
 const PRELOAD_API_FILE = resolve(SRC_DIR, 'preload/index.ts')
+const PRELOAD_BRIDGE_FILE = resolve(SRC_DIR, 'preload/IpcBridge.ts')
 const PRELOAD_TYPES_FILE = resolve(SRC_DIR, 'preload/index.d.ts')
 
 const AGENT_RUNTIME_SOURCE_DIR = resolve(ROOT_DIR, 'packages/agent-runtime/src')
@@ -230,6 +231,7 @@ export {
   PACKAGE_JSON_PATH,
   PACKAGES_DIR,
   PRELOAD_API_FILE,
+  PRELOAD_BRIDGE_FILE,
   PRELOAD_TYPES_FILE,
   RENDERER_ALIAS_DIR,
   RENDERER_APP_FILE,

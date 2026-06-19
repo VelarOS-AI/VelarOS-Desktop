@@ -3,6 +3,7 @@ import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron'
 import { Result, type Result as ResultValue } from '@velaros/core/result'
 import type { IpcRequestArgs, IpcRequestChannel, IpcResponse } from '@velaros/ipc'
 
+import { assertTrustedIpcSender } from './SenderSecurity'
 import { typedIpc } from './TypedIpc'
 
 type Awaitable<T> = T | Promise<T>
@@ -67,8 +68,11 @@ abstract class IpcEndpoint implements IpcAdapter {
       channel,
       (event, ...args: IpcRequestArgs<C>) =>
         Result.wrap(
-          async (): Promise<Awaited<IpcResultResponseValue<C>>> =>
-            handler(event, ...args) as Promise<Awaited<IpcResultResponseValue<C>>>
+          async (): Promise<Awaited<IpcResultResponseValue<C>>> => {
+            assertTrustedIpcSender(channel, event)
+
+            return handler(event, ...args) as Promise<Awaited<IpcResultResponseValue<C>>>
+          }
         ) as Promise<IpcResponse<C>>
     )
   }
@@ -89,12 +93,17 @@ abstract class IpcEndpoint implements IpcAdapter {
    * 普通查询请优先使用 handleResult 以保持错误形态一致。
    */
   protected handleRaw<C extends IpcRequestChannel>(channel: C, handler: IpcRawHandler<C>): void {
-    typedIpc.main.handle(channel, (event, ...args: IpcRequestArgs<C>) => handler(event, ...args))
+    typedIpc.main.handle(channel, (event, ...args: IpcRequestArgs<C>) => {
+      assertTrustedIpcSender(channel, event)
+
+      return handler(event, ...args)
+    })
   }
 
   /** 注册同步 sendSync handler，返回值不额外包 Result。 */
   protected handleSync<C extends IpcRequestChannel>(channel: C, handler: IpcSyncHandler<C>): void {
     typedIpc.main.on(channel, (event, ...args: IpcRequestArgs<C>) => {
+      assertTrustedIpcSender(channel, event)
       event.returnValue = handler(event, ...args)
     })
   }
@@ -105,7 +114,11 @@ abstract class IpcEndpoint implements IpcAdapter {
     handler: IpcSyncResultHandler<C>
   ): void {
     typedIpc.main.on(channel, (event, ...args: IpcRequestArgs<C>) => {
-      event.returnValue = Result.wrapSync(() => handler(event, ...args))
+      event.returnValue = Result.wrapSync(() => {
+        assertTrustedIpcSender(channel, event)
+
+        return handler(event, ...args)
+      })
     })
   }
 }

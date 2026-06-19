@@ -34,11 +34,11 @@ export function shouldAdmitRendererIpcPermission(
 
   const trustedOrigins = new Set(options.trustedOrigins ?? resolveTrustedRendererIpcOrigins())
   return [input.requestingUrl, input.embeddingOrigin, input.url].some((candidate) =>
-    isTrustedRendererSource(candidate, trustedOrigins)
+    isTrustedRendererIpcSource(candidate, trustedOrigins)
   )
 }
 
-function isTrustedRendererSource(
+export function isTrustedRendererIpcSource(
   rawUrl: LooseOptional<string>,
   trustedOrigins: ReadonlySet<string>
 ): boolean {

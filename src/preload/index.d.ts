@@ -1,8 +1,10 @@
-import type { ElectronAPI } from '@electron-toolkit/preload'
+import type { RendererIpcBridge } from './IpcBridge'
 
 declare global {
   interface Window {
-    electron: ElectronAPI
+    electron: {
+      ipcRenderer: RendererIpcBridge
+    }
   }
 }
 
