@@ -165,6 +165,12 @@ interface ExternalBrowserPageSession {
   unsubscribeDownloads?: LooseOptional<() => void>
 }
 
+interface BrowserRuntimePageDriverSession {
+  driver: BrowserPageDriver
+  browserSession?: BrowserSession
+  externalSession?: ExternalBrowserPageSession
+}
+
 type BrowserTargetActionClickMode = 'dom' | 'coordinate'
 
 type ElectronNetFetchOptions = Parameters<typeof electron.net.fetch>[1] & {
@@ -853,6 +859,37 @@ class ElectronBrowserRuntime {
       sessionId,
       webContents: session.webContents,
     })
+  }
+
+  private async getLivePageDriverSessionUnlocked(
+    sessionId: string,
+    abortSignal?: AbortSignal
+  ): Promise<BrowserRuntimePageDriverSession> {
+    const externalSession = this.getExternalPageSession(sessionId)
+    if (externalSession) return { driver: externalSession.driver, externalSession }
+
+    const browserSession = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
+    return {
+      driver: this.getPageDriver(sessionId, browserSession),
+      browserSession,
+    }
+  }
+
+  private async refreshPageDriverSessionState(
+    sessionId: string,
+    pageSession: BrowserRuntimePageDriverSession,
+    fallbackUrl: string
+  ): Promise<BrowserPageDriverState> {
+    if (pageSession.externalSession)
+      return this.refreshExternalPageState(sessionId, pageSession.externalSession, fallbackUrl)
+
+    if (pageSession.browserSession)
+      return {
+        url: this.resolveCurrentPageUrl(pageSession.browserSession, fallbackUrl),
+        title: pageSession.driver.getTitle(),
+      }
+
+    return pageSession.driver.refreshPageState()
   }
 
   /** 检查页面结构。 */
@@ -2682,26 +2719,16 @@ class ElectronBrowserRuntime {
       abortSignal?.throwIfAborted()
       const width = this.clampInteger(options.width, 320, 3840, DEFAULT_BROWSER_VIEWPORT.width)
       const height = this.clampInteger(options.height, 240, 2160, DEFAULT_BROWSER_VIEWPORT.height)
-      const externalSession = this.getExternalPageSession(sessionId)
-      if (externalSession) {
-        if (!externalSession.driver.setViewport) {
-          throw new AppError('VALIDATION', '当前外部浏览器 driver 不支持 viewport 调整。')
-        }
-        await externalSession.driver.setViewport({ width, height })
-        const state = await this.refreshExternalPageState(sessionId, externalSession, context.url)
-        return {
-          url: state.url || context.url,
-          width,
-          height,
-          capturedAt: Date.now(),
-        }
+      const pageSession = await this.getLivePageDriverSessionUnlocked(sessionId, abortSignal)
+      if (!pageSession.driver.setViewport) {
+        throw new AppError('VALIDATION', '当前浏览器 driver 不支持 viewport 调整。')
       }
 
-      const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
+      await pageSession.driver.setViewport({ width, height })
+      const state = await this.refreshPageDriverSessionState(sessionId, pageSession, context.url)
 
-      // 真实大小由 renderer 容器决定；这里返回规范化后的目标值供调用方记录。
       return {
-        url: this.resolveCurrentPageUrl(session, context.url),
+        url: state.url || context.url,
         width,
         height,
         capturedAt: Date.now(),
@@ -2718,36 +2745,21 @@ class ElectronBrowserRuntime {
   ): Promise<BrowserPageZoomResult> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
-      const externalSession = this.getExternalPageSession(sessionId)
-      if (externalSession) {
-        if (!externalSession.driver.setPageZoomFactor) {
-          throw new AppError('VALIDATION', '当前外部浏览器 driver 不支持页面缩放。')
-        }
-        const previousZoomFactor = this.clampZoomFactor(
-          externalSession.driver.getPageZoomFactor?.(),
-          1
-        )
-        const zoomFactor = this.resolvePageZoomFactor(options, previousZoomFactor)
-        await externalSession.driver.setPageZoomFactor(zoomFactor)
-        const state = await this.refreshExternalPageState(sessionId, externalSession, context.url)
-
-        return {
-          url: state.url || context.url,
-          zoomFactor,
-          previousZoomFactor,
-          capturedAt: Date.now(),
-        }
+      const pageSession = await this.getLivePageDriverSessionUnlocked(sessionId, abortSignal)
+      if (!pageSession.driver.setPageZoomFactor) {
+        throw new AppError('VALIDATION', '当前浏览器 driver 不支持页面缩放。')
       }
 
-      const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
-      const previousZoomFactor = this.clampZoomFactor(session.webContents.getZoomFactor(), 1)
+      const previousZoomFactor = this.clampZoomFactor(pageSession.driver.getPageZoomFactor?.(), 1)
       const zoomFactor = this.resolvePageZoomFactor(options, previousZoomFactor)
-
-      session.webContents.setZoomFactor(zoomFactor)
-      await this.showPageZoomHud(session, zoomFactor)
+      await pageSession.driver.setPageZoomFactor(zoomFactor)
+      if (pageSession.browserSession) {
+        await this.showPageZoomHud(pageSession.browserSession, zoomFactor)
+      }
+      const state = await this.refreshPageDriverSessionState(sessionId, pageSession, context.url)
 
       return {
-        url: this.resolveCurrentPageUrl(session, context.url),
+        url: state.url || context.url,
         zoomFactor,
         previousZoomFactor,
         capturedAt: Date.now(),

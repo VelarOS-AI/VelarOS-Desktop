@@ -14,13 +14,13 @@
 
 ---
 
-## A.【仍待处理 · 最高优先】`ElectronBrowserRuntime` 成为双血统 god class
+## A.【小步推进中 · 最高优先】`ElectronBrowserRuntime` 成为双血统 god class
 
 | 维度 | 现状 |
 |---|---|
-| 行数 | `ElectronBrowserRuntime.ts` **5429 行**（本轮 +2325） |
+| 行数 | `ElectronBrowserRuntime.ts` **5450 行**（本轮 +2325） |
 | 承载的通路 | 旧：Electron WebContents 内嵌 webview；新：外部 CDP 浏览器（`externalPageSessions`） |
-| 分叉密度 | 全类 **39 处** `getExternalPageSession(sessionId)` 后 if/else 分叉（[ElectronBrowserRuntime.ts:805](../packages/browser-runtime/src/ElectronBrowserRuntime.ts)） |
+| 分叉密度 | 全类 **38 处** `getExternalPageSession(sessionId)` 后 if/else 分叉（[ElectronBrowserRuntime.ts:805](../packages/browser-runtime/src/ElectronBrowserRuntime.ts)） |
 | 命名漂移 | 类名仍叫 `ElectronBrowserRuntime`，但已不止 Electron —— 它现在还编排外部 Chrome 进程；架构地图里登记的职责（“Electron browser session”）已与实现不符 |
 
 **问题**：两条传输语义完全不同的通路（进程内 webview vs 进程外 CDP）共享一个对象、靠 external-session 运行时分支区分，等于把“传输实现”铺满整个类体。每个方法都要记得“先取 external，再 fallback session”，漏一处就是一个静默 bug；后续任何一条通路的演进都要在 5400 行里穿行。
@@ -31,6 +31,11 @@
 3. 把“webview 通路 vs external 通路二选一、不得共存于同一方法”写成 arch-guard / 源级防回潮测试，防止再长回分支。
 
 **本轮已做的防回潮**：`launchExternalBrowserPage` 不再 attach 后二次走 external-session 分支；新增源级预算测试，限制 `getExternalPageSession(` 分叉点不超过 39。
+
+**已落地（第 1 步）**：
+1. `ElectronWebContentsBrowserPageDriver` 补齐 `setViewport` / `getPageZoomFactor` / `setPageZoomFactor`，把 webview 的现有行为封进 driver。
+2. `ElectronBrowserRuntime` 新增 `getLivePageDriverSessionUnlocked` 与 `refreshPageDriverSessionState`，让 `setViewport` / `setPageZoom` 只拿 driver 调用，不再在方法体里按 external/webview 分叉。
+3. 源级防回潮测试把 `getExternalPageSession(` 预算从 39 收紧到 38，并锁定 viewport/zoom 方法不得直接调用 `getExternalPageSession(`。
 
 ---
 
@@ -192,7 +197,7 @@
 | 已处理 | C `StreamTurnContextPayload` 析出路由身份 | 防回潮 | 已新增 route identity |
 | 已处理 | E `defaultSession` 权限面单一 owner | 双源/隐式协调 | 已新增 permission request gateway |
 | 已处理 | D permission 命名澄清 | 文档/命名 | 已改 renderer IPC admission 命名 |
-| P0 | A `ElectronBrowserRuntime` 拆分为 driver 多态薄编排 | 结构重构 | 待后续小步推进 |
+| P0 | A `ElectronBrowserRuntime` 拆分为 driver 多态薄编排 | 结构重构 | 已完成第 1 步，继续小步推进 |
 | P2 | L/M 及前端 P2 | 结构债 | 待处理 |
 
 建议按 K → J → I → F/G → H → A → L/M/前端 P2 的顺序推进。B/C/D/E 已经把救火和防回潮项收掉，A 可以基于更清晰的 driver/permission/lifecycle 契约继续把 `ElectronBrowserRuntime` 收敛成薄编排层。

@@ -321,6 +321,19 @@ class ElectronWebContentsBrowserPageDriver implements BrowserPageDriver {
     return Promise.resolve()
   }
 
+  public setViewport(_options: BrowserViewportOptions): Promise<void> {
+    return Promise.resolve()
+  }
+
+  public getPageZoomFactor(): number {
+    return this.webContents.getZoomFactor()
+  }
+
+  public setPageZoomFactor(zoomFactor: number): Promise<void> {
+    this.webContents.setZoomFactor(zoomFactor)
+    return Promise.resolve()
+  }
+
   public getURL(): string {
     return this.webContents.getURL()
   }
