@@ -13,9 +13,16 @@ import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { useWorkspaceFilesChangedRefresh } from '@hooks/workspace/useWorkspaceFilesChangedRefresh'
 import { useWorkbenchEditorAutosave } from '@/features/workbench/hooks/useWorkbenchEditorAutosave'
 import { applyWorkbenchLanguageServiceEditsToContent } from '@/features/workbench/models/editor/workbenchCodeMirrorLanguageService'
-import type { WorkbenchOpenFileSnapshot } from '@/features/workbench/models/project/workbenchProjectContextIndex'
+import {
+  buildExternalChangeNoticeKey,
+  hasExternalChange,
+  hasFileSnapshotChanged,
+  isDirtyTab,
+  movePath,
+  toOpenedFileSnapshots,
+} from '@/features/workbench/models/editor/workbenchEditorTabs'
 import type { WorkbenchProject } from '@/features/workbench/models/project/workbenchProjects'
-import { fileLanguage, isSameOrChildPath } from '@/features/workbench/models/shared/workbenchUtils'
+import { isSameOrChildPath } from '@/features/workbench/models/shared/workbenchUtils'
 import type {
   WorkbenchOpenEditorExternalChange,
   WorkbenchOpenEditorTab,
@@ -75,17 +82,7 @@ export function useWorkbenchEditorController({
   )
   const canEditSelectedFile = !!selectedFile && !selectedFile.truncated && !isLoadingFile
   const openTabs = useMemo(() => [...openTabsByPath.values()], [openTabsByPath])
-  const openedFileSnapshots = useMemo(
-    () =>
-      openTabs.map(
-        (tab): WorkbenchOpenFileSnapshot => ({
-          path: tab.path,
-          content: tab.content,
-          language: fileLanguage(tab.path),
-        })
-      ),
-    [openTabs]
-  )
+  const openedFileSnapshots = useMemo(() => toOpenedFileSnapshots(openTabs), [openTabs])
 
   function rememberOpenFile(file: WorkbenchReadFileResult, content: string): void {
     setOpenTabsByPath((current) => {
@@ -103,10 +100,6 @@ export function useWorkbenchEditorController({
       })
       return next
     })
-  }
-
-  function movePath(path: string, previousPath: string, nextPath: string): string {
-    return path === previousPath ? nextPath : `${nextPath}${path.slice(previousPath.length)}`
   }
 
   const updateEditorContent = useMemoizedFn((content: string): void => {
@@ -140,25 +133,6 @@ export function useWorkbenchEditorController({
     })
   }
 
-  function isDirtyTab(tab: WorkbenchOpenEditorTab): boolean {
-    return tab.content !== tab.file.content
-  }
-
-  function hasFileSnapshotChanged(
-    currentFile: WorkbenchReadFileResult,
-    diskFile: WorkbenchReadFileResult
-  ): boolean {
-    return (
-      currentFile.modifiedAt !== diskFile.modifiedAt ||
-      currentFile.size !== diskFile.size ||
-      currentFile.content !== diskFile.content
-    )
-  }
-
-  function hasExternalChange(tab: WorkbenchOpenEditorTab): boolean {
-    return !!tab.externalChange
-  }
-
   function shouldRefreshOpenFilesForWorkspaceEvent(
     event: SystemWorkspaceFilesChangedEvent
   ): boolean {
@@ -173,13 +147,6 @@ export function useWorkbenchEditorController({
           isSameOrChildPath(tab.path, path)
       )
     )
-  }
-
-  function buildExternalChangeNoticeKey(
-    path: string,
-    change: WorkbenchOpenEditorExternalChange
-  ): string {
-    return `${path}:${change.status}:${change.diskFile?.modifiedAt ?? ''}:${change.message ?? ''}`
   }
 
   function warnExternalFileChanged(tab: WorkbenchOpenEditorTab): void {
