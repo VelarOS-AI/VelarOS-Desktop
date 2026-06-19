@@ -1,7 +1,7 @@
 /**
  * @test-meta
- * title: 默认 Electron Session 权限策略
- * summary: 主进程 · 安全：验证默认 session 不再对外部页面无条件放行权限请求。
+ * title: Renderer IPC 权限准入
+ * summary: 主进程 · 安全：验证默认 session 只对可信 renderer 放行 IPC 所需权限请求。
  * area: main
  */
 import assert from 'node:assert/strict'
@@ -9,13 +9,13 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import {
-  resolveDefaultSessionTrustedOrigins,
-  shouldAllowDefaultSessionPermission,
-} from '../../../main/security/DefaultSessionPermissionPolicy'
+  resolveTrustedRendererIpcOrigins,
+  shouldAdmitRendererIpcPermission,
+} from '../../../main/security/RendererIpcAdmission'
 
-test('default session permission policy denies external page permissions', () => {
+test('renderer ipc admission denies external page permissions', () => {
   assert.equal(
-    shouldAllowDefaultSessionPermission(
+    shouldAdmitRendererIpcPermission(
       {
         permission: 'media',
         requestingUrl: 'https://example.com/voice',
@@ -28,9 +28,9 @@ test('default session permission policy denies external page permissions', () =>
   )
 })
 
-test('default session permission policy only grants allowlisted permissions to app renderer', () => {
+test('renderer ipc admission only grants allowlisted permissions to app renderer', () => {
   assert.equal(
-    shouldAllowDefaultSessionPermission(
+    shouldAdmitRendererIpcPermission(
       {
         permission: 'media',
         requestingUrl: 'http://localhost:5173/#/chat',
@@ -43,7 +43,7 @@ test('default session permission policy only grants allowlisted permissions to a
   )
 
   assert.equal(
-    shouldAllowDefaultSessionPermission(
+    shouldAdmitRendererIpcPermission(
       {
         permission: 'geolocation',
         requestingUrl: 'http://localhost:5173/#/chat',
@@ -56,9 +56,9 @@ test('default session permission policy only grants allowlisted permissions to a
   )
 })
 
-test('default session permission policy trusts packaged file renderer origins', () => {
+test('renderer ipc admission trusts packaged file renderer origins', () => {
   assert.equal(
-    shouldAllowDefaultSessionPermission({
+    shouldAdmitRendererIpcPermission({
       permission: 'clipboard-read',
       requestingUrl: 'file:///Applications/VelarOS.app/Contents/Resources/app.asar/renderer/index.html',
       embeddingOrigin: null,
@@ -68,16 +68,16 @@ test('default session permission policy trusts packaged file renderer origins', 
   )
 })
 
-test('default session trusted origins resolve from dev renderer url only', () => {
+test('trusted renderer ipc origins resolve from dev renderer url only', () => {
   assert.deepEqual(
-    resolveDefaultSessionTrustedOrigins({
+    resolveTrustedRendererIpcOrigins({
       ELECTRON_RENDERER_URL: 'http://localhost:5173/app',
     }),
     ['http://localhost:5173']
   )
 
   assert.deepEqual(
-    resolveDefaultSessionTrustedOrigins({
+    resolveTrustedRendererIpcOrigins({
       ELECTRON_RENDERER_URL: 'not a url',
     }),
     []

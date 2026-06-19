@@ -16,6 +16,8 @@
 - `browser_list_page_targets` 枚举当前受控页面 target：WebView 返回单个 synthetic `current` target，外部 CDP driver 尝试读取 DevTools `/json/list` 的 page target；它只读库存。
 - `browser_switch_page_target` 把后续 browser 工具绑定到指定外部 CDP page target；它通过 target id 重新连接 page driver，并保留同一个外部浏览器 host。
 - 外部 CDP browser host 生命周期和 page driver 生命周期分离：page driver `dispose()` 只释放当前页面连接，关闭由 launcher 创建的 Chrome/临时 profile 必须走 launch session/runtime session 的 host disposal。
+- 外部 CDP transport close 是生命周期信号：socket close 必须让 `CdpBrowserPageDriver` 进入 destroyed；runtime 发现缓存 driver 已 destroyed 时必须走完整 external session disposal 回收 launcher host，不能只删除 map。
+- 浏览器 pending permission 只注册到主进程 `RendererPermissionRequestGateway`；`BrowserSessionManager` 不直接写 `defaultSession.setPermissionRequestHandler`，避免覆盖 renderer IPC 权限准入。
 - 外部 CDP driver 负责补齐 WebView 不具备的浏览器级能力：真实 cookie jar 读取、下载事件、权限授予、PDF/截图导出、文件上传和网络错误诊断。
 - `browser_observe_actions` 借鉴 Stagehand observe 思路，但只基于本地 inspection 生成带 `actionId`、`preview`、`replay` 和兼容 `actionInput` 的动作候选，不引入外部 LLM 或 Stagehand 运行时依赖。
 - `browser_observe_actions` 支持 Stagehand-style `ignoreSelectors`：候选生成前在 inspection 脚本内过滤对应子树，用于排除 cookie banner、固定导航、广告和侧栏等噪音区域。

@@ -470,11 +470,12 @@ class ElectronBrowserRuntime {
         url: launchUrl,
       })
       abortSignal?.throwIfAborted()
-      this.attachExternalPageDriver(sessionId, launchSession.driver, {
+      const externalSession = this.attachExternalPageDriver(sessionId, launchSession.driver, {
         disposeHost: launchSession.dispose,
       })
-      const externalSession = this.getExternalPageSession(sessionId)
-      if (!externalSession) {
+      if (externalSession.driver.isDestroyed()) {
+        this.disposeExternalPageSession(externalSession)
+        this.externalPageSessions.delete(sessionId)
         throw new AppError('EXECUTION_FAILED', '外部浏览器页面启动后无法挂接。')
       }
 
@@ -496,7 +497,7 @@ class ElectronBrowserRuntime {
       disposeHost?: LooseOptional<() => void>
       disposePreviousHost?: LooseOptional<boolean>
     } = {}
-  ): void {
+  ): ExternalBrowserPageSession {
     const previous = this.externalPageSessions.get(sessionId)
     if (previous?.driver !== driver) {
       this.disposeExternalPageSession(previous, { disposeHost: options.disposePreviousHost ?? true })
@@ -512,6 +513,7 @@ class ElectronBrowserRuntime {
     }
     session.unsubscribeDownloads = this.registerExternalDownloadEvents(sessionId, session)
     this.externalPageSessions.set(sessionId, session)
+    return session
   }
 
   /** 隐藏会话但不销毁 WebContents。 */
@@ -804,7 +806,7 @@ class ElectronBrowserRuntime {
     const session = this.externalPageSessions.get(sessionId)
     if (!session) return null
     if (session.driver.isDestroyed()) {
-      session.unsubscribeDownloads?.()
+      this.disposeExternalPageSession(session)
       this.externalPageSessions.delete(sessionId)
       return null
     }

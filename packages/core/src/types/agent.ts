@@ -243,6 +243,12 @@ export interface ControlPlaneLedgerEntry {
   details?: Record<string, unknown>
 }
 
+export interface AgentTurnRouteIdentity {
+  roleId: Nullable<AgentRoleId>
+  workflowType: Nullable<WorkflowType>
+  expectedOutput: Nullable<AgentRoleExpectedOutputKind>
+}
+
 export interface StreamTurnContextPayload {
   kind: 'turn-context'
   turn: number

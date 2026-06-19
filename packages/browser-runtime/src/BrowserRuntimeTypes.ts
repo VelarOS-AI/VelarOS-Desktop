@@ -62,6 +62,14 @@ export interface BrowserUnmanagedPermissionRequest {
   embeddingOrigin: Nullable<string>
 }
 
+export type BrowserPermissionRequestHandler =
+  NonNullable<Parameters<electron.Session['setPermissionRequestHandler']>[0]>
+
+export type BrowserPermissionRequestHandlerRegistration = (
+  electronSession: electron.Session,
+  handler: BrowserPermissionRequestHandler
+) => LooseOptional<() => void>
+
 export interface BrowserExternalPageLauncher {
   launch(options?: CdpExternalBrowserLaunchOptions): Promise<CdpExternalBrowserSession>
 }
@@ -79,6 +87,7 @@ export interface ElectronBrowserRuntimeOptions {
   onUserActivity?: (activity: BrowserUserActivityEvent) => void
   resolvePermissionRequest?: (input: BrowserPermissionRequest) => boolean
   resolveUnmanagedPermissionRequest?: (input: BrowserUnmanagedPermissionRequest) => boolean
+  registerPermissionRequestHandler?: BrowserPermissionRequestHandlerRegistration
 }
 
 export type { BrowserUserActivityEvent, BrowserUserActivitySummary }

@@ -44,9 +44,10 @@ import type { ChatContextRetrievalService } from '../chat/ContextRetrievalServic
 import type { ConfigService } from '../config/Service'
 import { typedIpc } from '../ipc/TypedIpc'
 import {
-  resolveDefaultSessionTrustedOrigins,
-  shouldAllowDefaultSessionPermission,
-} from '../security/DefaultSessionPermissionPolicy'
+  resolveTrustedRendererIpcOrigins,
+  shouldAdmitRendererIpcPermission,
+} from '../security/RendererIpcAdmission'
+import { defaultRendererPermissionRequestGateway } from '../security/RendererPermissionRequestGateway'
 import type { ActiveContextStore } from '../storage/chat/ActiveContextStore'
 import type { ChatPayloadStore } from '../storage/chat/PayloadStore'
 import type { ChatStateStore } from '../storage/chat/StateStore'
@@ -137,7 +138,7 @@ function createExecutionRuntime(
   const roleEngine = new AgentRoleEngine(skillRepository)
   const primaryAgentProfile = new SoloProfile(skillRepository, { getToolCategoryId })
   const browserRuntime = new ElectronBrowserRuntime()
-  const defaultSessionTrustedOrigins = resolveDefaultSessionTrustedOrigins()
+  const rendererIpcTrustedOrigins = resolveTrustedRendererIpcOrigins()
   const browserAutoSnapshotService = new BrowserAutoSnapshotService(
     workspaceRuntime.workspaceRootService,
     browserRuntime
@@ -174,9 +175,13 @@ function createExecutionRuntime(
       })
     },
     resolveUnmanagedPermissionRequest: (input) =>
-      shouldAllowDefaultSessionPermission(input, {
-        trustedOrigins: defaultSessionTrustedOrigins,
+      shouldAdmitRendererIpcPermission(input, {
+        trustedOrigins: rendererIpcTrustedOrigins,
       }),
+    registerPermissionRequestHandler: (electronSession, handler) => {
+      defaultRendererPermissionRequestGateway.install(electronSession)
+      return defaultRendererPermissionRequestGateway.setBrowserPermissionRequestHandler(handler)
+    },
   })
   const runContextHelper = new RunContext(
     contextBuilder,

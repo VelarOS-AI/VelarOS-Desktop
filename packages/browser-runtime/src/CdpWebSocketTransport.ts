@@ -43,6 +43,7 @@ class CdpWebSocketTransport implements CdpBrowserPageDriverTransport {
   private nextId = 1
   private readonly pending = new Map<number, CdpPendingRequest>()
   private readonly eventListeners = new Map<string, Set<(params: unknown) => void>>()
+  private readonly closeListeners = new Set<() => void>()
   private readonly timeoutMs: number
   private readonly timers = new TimerScope({ name: 'CdpWebSocketTransport' })
   private readonly textDecoder = new TextDecoder()
@@ -137,10 +138,19 @@ class CdpWebSocketTransport implements CdpBrowserPageDriverTransport {
     }
   }
 
+  public onClose(listener: () => void): () => void {
+    this.closeListeners.add(listener)
+
+    return () => {
+      this.closeListeners.delete(listener)
+    }
+  }
+
   public dispose(): void {
     this.options.socket.removeEventListener('message', this.handleMessage)
     this.options.socket.removeEventListener('close', this.handleClose)
     this.options.socket.removeEventListener('error', this.handleError)
+    this.closeListeners.clear()
     this.eventListeners.clear()
     this.rejectAll(new AppError('EXECUTION_ABORTED', 'CDP transport disposed.'))
     this.timers.dispose()
@@ -201,6 +211,9 @@ class CdpWebSocketTransport implements CdpBrowserPageDriverTransport {
 
   private readonly handleClose = (): void => {
     this.rejectAll(new AppError('EXECUTION_ABORTED', 'CDP transport closed.'))
+    for (const listener of [...this.closeListeners]) {
+      listener()
+    }
   }
 
   private readonly handleError = (): void => {

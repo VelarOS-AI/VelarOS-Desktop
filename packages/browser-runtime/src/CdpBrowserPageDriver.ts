@@ -69,6 +69,7 @@ import {
 export interface CdpBrowserPageDriverTransport {
   send<T = unknown>(method: string, params?: Record<string, unknown>): Promise<T>
   onEvent?<T = unknown>(method: string, listener: (params: T) => void): () => void
+  onClose?(listener: () => void): () => void
 }
 
 export interface CdpBrowserPageDriverOptions {
@@ -570,6 +571,8 @@ class CdpBrowserPageDriver implements BrowserPageDriver {
   constructor(private readonly options: CdpBrowserPageDriverOptions) {
     this.currentUrl = options.initialUrl?.trim() || ''
     this.currentTitle = options.initialTitle?.trim() || ''
+    const unsubscribeClose = options.transport.onClose?.(() => this.dispose())
+    if (unsubscribeClose) this.eventUnsubscribers.push(unsubscribeClose)
     this.subscribeToDiagnosticsEvents()
     this.subscribeToNetworkEvents()
     this.subscribeToDownloadEvents()

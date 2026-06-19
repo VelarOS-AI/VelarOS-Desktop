@@ -15,6 +15,7 @@ import { type BrowserDiagnosticsRecorder } from './BrowserDiagnosticsRecorder'
 import { type BrowserPageWaiter } from './BrowserPageWaiter'
 import { BrowserPendingEventsBroker } from './BrowserPendingEventsBroker'
 import {
+  type BrowserPermissionRequestHandler,
   type BrowserSession,
   type BrowserUnmanagedPermissionRequest,
   type ElectronBrowserRuntimeOptions,
@@ -639,66 +640,74 @@ class BrowserSessionManager {
       })
     })
 
-    electronSession.setPermissionRequestHandler(
-      (requestingWebContents, permission, callback, details) => {
-        const lookup = this.findSessionByWebContents(requestingWebContents)
-        const requestingUrl = this.readEventString(details, 'requestingUrl')
-        const embeddingOrigin = this.readEventString(details, 'embeddingOrigin')
-        const url = requestingWebContents?.getURL() || lookup?.session.url || null
+    this.callbacks.registerPermissionRequestHandler?.(
+      electronSession,
+      this.handlePermissionRequest
+    )
+  }
 
-        if (!lookup) {
-          const granted = this.resolveUnmanagedPermissionRequest({
-            permission,
-            url,
-            requestingUrl,
-            embeddingOrigin,
-          })
-          callback(granted)
-          return
-        }
+  private readonly handlePermissionRequest: BrowserPermissionRequestHandler = (
+    requestingWebContents,
+    permission,
+    callback,
+    details
+  ) => {
+    const lookup = this.findSessionByWebContents(requestingWebContents)
+    const requestingUrl = this.readEventString(details, 'requestingUrl')
+    const embeddingOrigin = this.readEventString(details, 'embeddingOrigin')
+    const url = requestingWebContents?.getURL() || lookup?.session.url || null
 
-        this.recordUserActivity(lookup.sessionId, 'permission', {
-          url,
-          detail: permission,
-        })
+    if (!lookup) {
+      const granted = this.resolveUnmanagedPermissionRequest({
+        permission,
+        url,
+        requestingUrl,
+        embeddingOrigin,
+      })
+      callback(granted)
+      return
+    }
+
+    this.recordUserActivity(lookup.sessionId, 'permission', {
+      url,
+      detail: permission,
+    })
+    this.recordBrowserEvent(lookup.session, {
+      kind: 'permission',
+      level: 'info',
+      message: `页面请求权限等待处理：${permission}`,
+      url,
+      details: {
+        permission,
+        requestingUrl,
+        embeddingOrigin,
+        pending: true,
+      },
+    })
+
+    this.pendingEvents.handleIncomingPermission({
+      sessionId: lookup.sessionId,
+      permission,
+      url,
+      requestingUrl,
+      embeddingOrigin,
+      callback: (granted) => {
         this.recordBrowserEvent(lookup.session, {
           kind: 'permission',
           level: 'info',
-          message: `页面请求权限等待处理：${permission}`,
+          message: `页面请求权限并已${granted ? '允许' : '拒绝'}：${permission}`,
           url,
           details: {
             permission,
             requestingUrl,
             embeddingOrigin,
-            pending: true,
+            granted,
+            pending: false,
           },
         })
-
-        this.pendingEvents.handleIncomingPermission({
-          sessionId: lookup.sessionId,
-          permission,
-          url,
-          requestingUrl,
-          embeddingOrigin,
-          callback: (granted) => {
-            this.recordBrowserEvent(lookup.session, {
-              kind: 'permission',
-              level: 'info',
-              message: `页面请求权限并已${granted ? '允许' : '拒绝'}：${permission}`,
-              url,
-              details: {
-                permission,
-                requestingUrl,
-                embeddingOrigin,
-                granted,
-                pending: false,
-              },
-            })
-            callback(granted)
-          },
-        })
-      }
-    )
+        callback(granted)
+      },
+    })
   }
 
   private resolvePermissionRequest(input: {

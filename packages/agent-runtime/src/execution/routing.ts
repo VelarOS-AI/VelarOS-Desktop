@@ -3,6 +3,7 @@ import type {
   AgentDelegationContract,
   AgentRoleExpectedOutputKind,
   AgentRoleId,
+  AgentTurnRouteIdentity,
   ExecutionTaskExecutionAdvice,
   ExecutionTaskPlanStep,
   ExecutionTaskRecommendedAction,
@@ -22,11 +23,15 @@ class ExecWorkflowRoute {
   constructor(private readonly planStateHelper = new ExecPlanState()) {}
 
   public resolveFromTurnContext(payload: StreamTurnContextPayload): ResolvedTaskRoute {
-    const route = this.resolveForRole(payload.roleId, payload.workflowType)
+    return this.resolveFromRouteIdentity(resolveTurnRouteIdentity(payload))
+  }
+
+  public resolveFromRouteIdentity(identity: AgentTurnRouteIdentity): ResolvedTaskRoute {
+    const route = this.resolveForRole(identity.roleId, identity.workflowType)
 
     return {
-      workflowType: payload.workflowType ?? route.workflowType,
-      expectedOutput: payload.roleExpectedOutput ?? route.expectedOutput,
+      workflowType: identity.workflowType ?? route.workflowType,
+      expectedOutput: identity.expectedOutput ?? route.expectedOutput,
       suggestedNextRoles: route.suggestedNextRoles,
       executionPlan: route.executionPlan,
     }
@@ -257,7 +262,11 @@ class ExecRouting {
   }
 
   public resolveFromTurnContext(payload: StreamTurnContextPayload): ResolvedTaskRoute {
-    return this.workflowRouteHelper.resolveFromTurnContext(payload)
+    return this.resolveFromRouteIdentity(resolveTurnRouteIdentity(payload))
+  }
+
+  public resolveFromRouteIdentity(identity: AgentTurnRouteIdentity): ResolvedTaskRoute {
+    return this.workflowRouteHelper.resolveFromRouteIdentity(identity)
   }
 
   public resolveFromDelegation(
@@ -357,6 +366,16 @@ class ExecRouting {
   }
 }
 
+function resolveTurnRouteIdentity(
+  payload: Pick<StreamTurnContextPayload, 'roleId' | 'workflowType' | 'roleExpectedOutput'>
+): AgentTurnRouteIdentity {
+  return {
+    roleId: payload.roleId,
+    workflowType: payload.workflowType,
+    expectedOutput: payload.roleExpectedOutput,
+  }
+}
+
 export {
   type DelegationValidationResult,
   ExecRouting,
@@ -364,4 +383,5 @@ export {
   ExecWorkflowRoute as ExecutionWorkflowRouteHelper,
   ExecWorkflowRoute,
   type ResolvedTaskRoute,
+  resolveTurnRouteIdentity,
 }

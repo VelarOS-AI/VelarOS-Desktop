@@ -1,6 +1,7 @@
 import type {
   AgentRoleExpectedOutputKind,
   AgentRoleId,
+  AgentTurnRouteIdentity,
   ExecutionTaskPlanStep,
   ExecutionTaskRecord,
   WorkflowType,
@@ -28,6 +29,7 @@ interface DelegationValidationResult {
 }
 
 export type {
+  AgentTurnRouteIdentity,
   DelegationValidationResult,
   ResolvedTaskRoute,
   ValidateDelegationArgs,

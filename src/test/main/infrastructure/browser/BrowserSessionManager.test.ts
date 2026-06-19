@@ -115,6 +115,10 @@ function createSessionManager(callbacks: {
         }),
       resolvePermissionRequest: callbacks.resolvePermissionRequest,
       resolveUnmanagedPermissionRequest: callbacks.resolveUnmanagedPermissionRequest,
+      registerPermissionRequestHandler: (electronSession, handler) => {
+        electronSession.setPermissionRequestHandler(handler)
+        return undefined
+      },
     },
   })
 }

@@ -7,9 +7,10 @@ import { airJellyGatewayClient } from '@velaros/model-runtime'
 
 import { typedIpc } from '../ipc/TypedIpc'
 import {
-  resolveDefaultSessionTrustedOrigins,
-  shouldAllowDefaultSessionPermission,
-} from '../security/DefaultSessionPermissionPolicy'
+  resolveTrustedRendererIpcOrigins,
+  shouldAdmitRendererIpcPermission,
+} from '../security/RendererIpcAdmission'
+import { defaultRendererPermissionRequestGateway } from '../security/RendererPermissionRequestGateway'
 import { storagePathService } from '../storage/core/PathService'
 
 import { backendLogNotificationTransport, mainFileLog } from './FileLog'
@@ -95,10 +96,11 @@ class MainProcessEnvironment {
   }
 
   private configureRendererPermissions(): void {
-    const trustedOrigins = resolveDefaultSessionTrustedOrigins()
+    const trustedOrigins = resolveTrustedRendererIpcOrigins()
+    defaultRendererPermissionRequestGateway.install(session.defaultSession)
     session.defaultSession.setPermissionCheckHandler(
       (webContents, permission, requestingOrigin, details) =>
-        shouldAllowDefaultSessionPermission(
+        shouldAdmitRendererIpcPermission(
           {
             permission,
             requestingUrl: requestingOrigin || null,
@@ -108,9 +110,9 @@ class MainProcessEnvironment {
           { trustedOrigins }
         )
     )
-    session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
+    defaultRendererPermissionRequestGateway.setRendererIpcPermissionRequestHandler((webContents, permission, callback, details) => {
       callback(
-        shouldAllowDefaultSessionPermission(
+        shouldAdmitRendererIpcPermission(
           {
             permission,
             requestingUrl: readPermissionDetailString(details, 'requestingUrl'),

@@ -1153,6 +1153,43 @@ test('ElectronBrowserRuntime switches external page targets without disposing th
   assert.equal(hostDisposed, true)
 })
 
+test('ElectronBrowserRuntime disposes external host when a cached driver is already destroyed', async () => {
+  const runtime = new ElectronBrowserRuntime()
+  let hostDisposed = false
+  const driver = {
+    kind: 'external' as const,
+    executeJavaScript: async <T = unknown>(): Promise<T> => true as T,
+    navigateTo: async (url: string) => ({ url, title: 'External' }),
+    refreshPageState: async () => ({
+      url: 'https://example.com/closed',
+      title: 'Closed',
+    }),
+    bringToFront: async () => undefined,
+    getURL: () => 'https://example.com/closed',
+    getTitle: () => 'Closed',
+    isDestroyed: () => true,
+  }
+
+  runtime.attachExternalPageDriver('session-1', driver, {
+    disposeHost: () => {
+      hostDisposed = true
+    },
+  })
+
+  const state = await runtime.hideSession('session-1')
+
+  assert.equal(hostDisposed, true)
+  assert.deepEqual(state, {
+    active: false,
+    visible: false,
+    driverKind: 'webview',
+    url: null,
+    title: null,
+    canGoBack: false,
+    canGoForward: false,
+  })
+})
+
 test('ElectronBrowserRuntime captures screenshots from external page drivers', async () => {
   const workspaceRoot = await mkdtemp(join(tmpdir(), 'velaros-browser-external-shot-'))
   const runtime = new ElectronBrowserRuntime()

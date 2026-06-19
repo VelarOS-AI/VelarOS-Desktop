@@ -12,6 +12,7 @@ import {
   CdpBrowserPageDriver,
   type CdpBrowserPageDriverTransport,
   type CdpWebSocketLike,
+  CdpWebSocketTransport,
 } from '@velaros/browser-runtime'
 
 class FakeCdpSocket implements CdpWebSocketLike {
@@ -46,7 +47,34 @@ class FakeCdpSocket implements CdpWebSocketLike {
       listener(event)
     }
   }
+
+  public emitClose(): void {
+    for (const listener of this.listeners.get('close') ?? []) {
+      listener(new Event('close'))
+    }
+  }
 }
+
+test('CdpBrowserPageDriver disposes itself when the CDP transport closes', () => {
+  const socket = new FakeCdpSocket()
+  const transport = new CdpWebSocketTransport({ socket, timeoutMs: 50 })
+  let disposeCount = 0
+  const driver = new CdpBrowserPageDriver({
+    transport,
+    initialUrl: 'https://example.com/',
+    initialTitle: 'Example',
+    onDispose: () => {
+      disposeCount += 1
+    },
+  })
+
+  socket.emitClose()
+
+  assert.equal(driver.isDestroyed(), true)
+  assert.equal(disposeCount, 1)
+  socket.emitClose()
+  assert.equal(disposeCount, 1)
+})
 
 test('CdpBrowserPageDriver evaluates page scripts through Runtime.evaluate', async () => {
   const calls: Array<{ method: string; params?: Record<string, unknown> }> = []

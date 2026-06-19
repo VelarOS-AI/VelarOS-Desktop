@@ -2959,14 +2959,23 @@ export const enUSMessages = {
       browser_show_page: 'Show page',
       browser_hide_page: 'Hide page',
       browser_get_page_state: 'Page state',
+      browser_list_page_targets: 'Page targets',
+      browser_switch_page_target: 'Switch page target',
       get_browser_site_context: 'Site context',
       get_browser_workspace_manifest: 'Browser workspace manifest',
       browser_inspect_page: 'Inspect page',
+      browser_observe_actions: 'Observe actions',
       browser_capture_screenshot: 'Page screenshot',
       browser_act: 'Browser action',
       browser_query_elements: 'Query elements',
       browser_get_page_diagnostics: 'Page diagnostics',
+      browser_list_console_events: 'Console events',
+      browser_list_network_events: 'Network events',
+      browser_get_network_request: 'Network request',
+      browser_get_network_response_body: 'Network response body',
+      browser_list_page_errors: 'Page errors',
       browser_list_pending_events: 'Pending browser events',
+      browser_wait_for_pending_event: 'Wait for pending event',
       browser_handle_dialog: 'Handle dialog',
       browser_handle_download: 'Handle download',
       browser_handle_permission: 'Handle permission',
@@ -3145,12 +3154,18 @@ export const enUSMessages = {
         'Disconnect the current embedded browser page while keeping the site workspace.',
       browser_get_page_state:
         'Quickly read the current page URL, title, load state, and recent navigation error.',
+      browser_list_page_targets:
+        'List browser page targets currently attached to the controlled site session.',
+      browser_switch_page_target:
+        'Switch control to a listed browser page target by targetId.',
       get_browser_site_context:
         'Show whether browser mode is active and which site workspace is bound.',
       get_browser_workspace_manifest:
         'Read the file and artifact manifest for the current site browser workspace.',
       browser_inspect_page:
         'Read the current page title, URL, text, heading structure, and link summary.',
+      browser_observe_actions:
+        'Generate replayable action candidates from the current page without executing them.',
       browser_capture_screenshot:
         'Capture the current browser page and save it into the private site workspace.',
       browser_act:
@@ -3159,8 +3174,20 @@ export const enUSMessages = {
         'Query page elements with a safe CSS selector and return structured details.',
       browser_get_page_diagnostics:
         'Read page console, network, and load diagnostics for the current browser page.',
+      browser_list_console_events:
+        'Filter recent console diagnostics from the current browser page.',
+      browser_list_network_events:
+        'Filter captured network diagnostics from the current browser page.',
+      browser_get_network_request:
+        'Read request and response metadata for a captured browser network requestId.',
+      browser_get_network_response_body:
+        'Read the response body for a captured browser network requestId.',
+      browser_list_page_errors:
+        'List uncaught page errors captured by the current browser diagnostics stream.',
       browser_list_pending_events:
         'List pending browser blocking events such as dialogs, downloads, and permission requests.',
+      browser_wait_for_pending_event:
+        'Wait for a pending dialog, download, or permission event to appear on the current page.',
       browser_handle_dialog:
         'Accept or dismiss a pending JavaScript alert, confirm, or prompt dialog.',
       browser_handle_download:
