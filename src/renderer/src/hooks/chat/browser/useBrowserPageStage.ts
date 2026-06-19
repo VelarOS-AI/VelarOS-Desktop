@@ -1,6 +1,7 @@
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import type {
+  BrowserAutomationMode,
   BrowserElementSelection,
   BrowserNavigationHistoryRestore,
   BrowserPageNavigationAction,
@@ -34,6 +35,7 @@ const log = Log.tag('browser-page-stage')
 interface BrowserPageStageOptions {
   sessionId: string
   browserContext: Nullable<BrowserSiteContext>
+  browserAutomationMode: BrowserAutomationMode
   navigationHistory?: BrowserNavigationHistoryRestore
   onExit?: () => Promise<void> | void
 }
@@ -68,6 +70,7 @@ export interface BrowserPageStageController {
 export function useBrowserPageStage({
   sessionId,
   browserContext,
+  browserAutomationMode,
   navigationHistory,
   onExit,
 }: BrowserPageStageOptions): BrowserPageStageController {
@@ -90,6 +93,7 @@ export function useBrowserPageStage({
   } = useBrowserPageStageLoadingDelays()
 
   const hasBrowserContext = !!browserContext
+  const isExternalBrowserAutomation = browserAutomationMode === 'external'
   const browserUrl = toNullable(browserContext?.url)
   const pageAddressUrl = resolveBrowserAddressUrl(pageState.url, browserUrl)
   const browserAddressUrl = resolveBrowserAddressUrl(browserUrl, pageState.url)
@@ -122,6 +126,8 @@ export function useBrowserPageStage({
   } = useBrowserPageStageAttachment({
     sessionId,
     hasBrowserContext,
+    browserAutomationMode,
+    browserUrl,
     webviewRef,
     navigationHistory,
     setPageState,
@@ -221,6 +227,14 @@ export function useBrowserPageStage({
     }
 
     setVisibleReadyNavigationUrl(null)
+    if (isExternalBrowserAutomation) {
+      requestAttachBrowserPageLatest.current({ showLoading: shouldShowBrowserLoadingMask() })
+      return () => {
+        clearAttachRetry()
+        void rendererIpc.browser.detachBrowserPage(sessionId)
+      }
+    }
+
     requestAttachBrowserPageLatest.current({ showLoading: shouldShowBrowserLoadingMask() })
     const webview = webviewRef.current
     const handleWebviewAttach = (): void => {
@@ -263,7 +277,13 @@ export function useBrowserPageStage({
       webview?.removeEventListener('did-navigate-in-page', handleWebviewNavigate)
       void rendererIpc.browser.detachBrowserPage(sessionId)
     }
-  }, [clearAttachRetry, hasBrowserContext, resetPageLoadingState, sessionId])
+  }, [
+    clearAttachRetry,
+    hasBrowserContext,
+    isExternalBrowserAutomation,
+    resetPageLoadingState,
+    sessionId,
+  ])
 
   useEffect(() => {
     browserUrlRef.current = browserUrl

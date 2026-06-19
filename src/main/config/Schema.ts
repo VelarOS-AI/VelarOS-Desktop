@@ -72,6 +72,7 @@ export const PersistedAdvancedRuntimeConfigSchema = z
 export const PersistedBrowserConfigSchema = z
   .object({
     searchEngine: z.enum(['google', 'bing']).optional(),
+    automationMode: z.enum(['webview', 'external']).optional(),
   })
   .partial()
 

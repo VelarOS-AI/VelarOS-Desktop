@@ -14,6 +14,10 @@ import {
   writeBrowserRecipeRunRecord,
 } from './RecipeRecords'
 import { executeBrowserRecipeSteps } from './RecipeSteps'
+import {
+  type BrowserRecipeRunVariables,
+  resolveBrowserRecipeInputVariables,
+} from './RecipeVariables'
 import type { ToolContext } from './Types'
 
 /** 执行 recipe skeleton 的入参。 */
@@ -22,6 +26,8 @@ export interface RunBrowserRecipeSkeletonInput {
   path: string
   /** recipe input.name -> 输入值。 */
   inputs?: Record<string, string>
+  /** %variableName% -> 真实执行值；不会写入 run record。 */
+  variables?: BrowserRecipeRunVariables
   /** 最多执行多少个可执行步骤。 */
   maxSteps?: number
   /** 只预检，不执行页面动作、不写 run record。 */
@@ -47,15 +53,32 @@ class BrowserRecipeRunner {
   public async runSkeleton(input: RunBrowserRecipeSkeletonInput, ctx: ToolContext) {
     ctx.abortSignal.throwIfAborted()
 
-    const { path, inputs, maxSteps, dryRun, stopOnMiss, saveRun, saveSnapshots, runName } = input
+    const {
+      path,
+      inputs,
+      variables,
+      maxSteps,
+      dryRun,
+      stopOnMiss,
+      saveRun,
+      saveSnapshots,
+      runName,
+    } = input
     const startedAt = Date.now()
     const { path: recipePath, recipe } = await browserRecipeReader.readRecipeSkeleton(path, ctx)
     const providedInputs = inputs ?? {}
+    const variableResolution = resolveBrowserRecipeInputVariables(providedInputs, variables)
     const executionPlan = buildRecipeExecutionPlan(recipe, providedInputs, maxSteps)
-    if (executionPlan.missingInputs.length > 0 && !dryRun) {
+    if (!executionPlan.missingInputs.isEmpty && !dryRun) {
       throw new AppError(
         'VALIDATION',
         `recipe 输入缺失：${executionPlan.missingInputs.map((missingInput) => missingInput.name).join(', ')}`
+      )
+    }
+    if (!variableResolution.missingVariableNames.isEmpty && !dryRun) {
+      throw new AppError(
+        'VALIDATION',
+        `recipe 变量缺失：${variableResolution.missingVariableNames.join(', ')}`
       )
     }
     let beforeSnapshot = null
@@ -76,16 +99,18 @@ class BrowserRecipeRunner {
       snapshotSaveSkippedReason = result.skippedReason
     }
 
-    const stepResults: BrowserRecipeRunStepResult[] =
-      dryRun
-        ? [...executionPlan.previewStepResults]
-        : await executeBrowserRecipeSteps(
-            {
-              stepPlan: executionPlan.stepPlan,
-              stopOnMiss,
-            },
-            ctx
-          )
+    const runExecutionPlan = dryRun
+      ? executionPlan
+      : buildRecipeExecutionPlan(recipe, variableResolution.resolvedInputs, maxSteps)
+    const stepResults: BrowserRecipeRunStepResult[] = dryRun
+      ? [...executionPlan.previewStepResults]
+      : await executeBrowserRecipeSteps(
+          {
+            stepPlan: runExecutionPlan.stepPlan,
+            stopOnMiss,
+          },
+          ctx
+        )
 
     const finishedAt = Date.now()
     const currentContext = ctx.browser.getContext()
@@ -111,8 +136,8 @@ class BrowserRecipeRunner {
     }
 
     const snapshotArtifacts = {
-      before: beforeSnapshot?.artifact ?? null,
-      after: afterSnapshot?.artifact ?? null,
+      before: toNullable(beforeSnapshot?.artifact),
+      after: toNullable(afterSnapshot?.artifact),
     }
     const runRecord = buildBrowserRecipeRunRecord({
       recipePath,
@@ -122,6 +147,7 @@ class BrowserRecipeRunner {
       finishedAt,
       activeBrowserContext: currentContext,
       executionPlan,
+      variableResolution,
       stepResults,
       snapshotArtifacts,
       snapshotSaveSkippedReason,
@@ -136,24 +162,43 @@ class BrowserRecipeRunner {
       runName,
     })
 
-    return {
+    const recipeFields = {
       path: recipePath,
       url: recipe.url,
       title: recipe.title,
+      dryRun: !!dryRun,
+    }
+    const stepSummaryFields = {
       executableStepCount: runRecord.executableStepCount,
       executedStepCount: runRecord.executedStepCount,
       readyStepCount: runRecord.readyStepCount,
       missingInputCount: runRecord.missingInputCount,
       skippedStepCount: runRecord.skippedStepCount,
+    }
+    const inputFields = {
       requiredInputNames: runRecord.requiredInputNames,
       optionalInputNames: runRecord.optionalInputNames,
       unusedInputNames: runRecord.unusedInputNames,
       missingInputs: runRecord.missingInputs,
-      dryRun: !!dryRun,
+    }
+    const variableFields = {
+      usedVariableNames: runRecord.usedVariableNames,
+      unusedVariableNames: runRecord.unusedVariableNames,
+      missingVariableNames: runRecord.missingVariableNames,
+    }
+    const artifactFields = {
       snapshotArtifacts: runRecord.snapshotArtifacts,
       snapshotSaveSkippedReason,
       runArtifact,
       runSaveSkippedReason,
+    }
+
+    return {
+      ...recipeFields,
+      ...stepSummaryFields,
+      ...inputFields,
+      ...variableFields,
+      ...artifactFields,
       stepResults,
     }
   }

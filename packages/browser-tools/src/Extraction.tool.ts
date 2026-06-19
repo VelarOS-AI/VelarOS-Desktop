@@ -6,7 +6,8 @@ import { renderParameterDescription as parameterDescription } from '@velaros/cor
 
 import { browserExtractSchema, parseBrowserExtractInput } from './BrowserExtractSchema'
 import { BrowserArtifactWriteCapability, BrowserControlCapability } from './Capabilities'
-import { createArtifactManager, requireActiveBrowserSite } from './Context'
+import { createArtifactManager, getActiveBrowserContext, requireActiveBrowserSite } from './Context'
+import { createBrowserPageContentBoundary } from './PageContentBoundary'
 import { defineBrowserTool } from './Types'
 
 /** 从页面表格提取 headers/rows 结构。 */
@@ -28,7 +29,7 @@ const browserExtractTable = defineBrowserTool<{
   schema: z.object({
     selector: z.string().optional().describe(
       parameterDescription({
-        description: '定位目标表格的 CSS selector。',
+        description: '定位目标表格的 CSS selector 或 XPath（//... 或 xpath=...）。',
         notes: ['省略时按 tableIndex 选择页面表格。'],
       })
     ),
@@ -115,7 +116,7 @@ const browserExtractList = defineBrowserTool<{
       .optional()
       .describe(
         parameterDescription({
-          description: '定位列表容器的 CSS selector。',
+          description: '定位列表容器的 CSS selector 或 XPath（//... 或 xpath=...）。',
           notes: ['省略时自动检测 ul、ol、article、.item 等常见结构。'],
         })
       ),
@@ -190,7 +191,7 @@ const browserPaginateExtract = defineBrowserTool<{
   schema: z.object({
     selector: z.string().optional().describe(
       parameterDescription({
-        description: '列表容器 CSS selector。',
+        description: '列表容器 CSS selector 或 XPath（//... 或 xpath=...）。',
         usage: ['会透传给每页列表提取。'],
       })
     ),
@@ -304,6 +305,7 @@ const browserPaginateExtract = defineBrowserTool<{
 const browserExtractPageContent = defineBrowserTool<{
   format?: 'plain' | 'markdown' | 'html'
   selector?: string
+  ignoreSelectors?: string[]
   maxChars?: number
   save?: boolean
   name?: string
@@ -321,6 +323,7 @@ const browserExtractPageContent = defineBrowserTool<{
   ],
   usage: [
     '默认提取 main/article 区域；传 selector 限定 DOM 子树。',
+    '传 ignoreSelectors 过滤导航、侧栏、cookie banner、广告等噪音子树。',
     'format 选 plain/markdown/html；save=true 写入 extracts/。',
   ],
   examples: [{ format: 'markdown', save: true }],
@@ -334,8 +337,14 @@ const browserExtractPageContent = defineBrowserTool<{
     ),
     selector: z.string().optional().describe(
       parameterDescription({
-        description: '限定提取范围的 CSS selector。',
+        description: '限定提取范围的 CSS selector 或 XPath（//... 或 xpath=...）。',
         notes: ['省略时自动选择 main/article 或 body。'],
+      })
+    ),
+    ignoreSelectors: z.array(z.string().min(1).max(1000)).max(50).optional().describe(
+      parameterDescription({
+        description: '需要从正文提取结果中排除的 CSS selector 或 XPath（//... 或 xpath=...）列表。',
+        notes: ['适合过滤导航、侧栏、cookie banner、广告等重复噪音。'],
       })
     ),
     maxChars: z.number().int().positive().max(200000).optional().describe(
@@ -361,30 +370,37 @@ const browserExtractPageContent = defineBrowserTool<{
   capabilities: BrowserArtifactWriteCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => true,
-  execute: async ({ format = 'markdown', selector, maxChars = 50_000, save, name }, ctx) => {
+  execute: async (
+    { format = 'markdown', selector, ignoreSelectors, maxChars = 50_000, save, name },
+    ctx
+  ) => {
     ctx.abortSignal.throwIfAborted()
     requireActiveBrowserSite(ctx)
+    const context = getActiveBrowserContext(ctx)
 
     const scripts = new BrowserPageScriptBuilder()
     const result = await ctx.browser.evaluateScript({
-      script: scripts.buildPageContentExtractionScript({ format, selector, maxChars }),
+      script: scripts.buildPageContentExtractionScript({ format, selector, ignoreSelectors, maxChars }),
       mode: 'expression',
       timeoutMs: 15000,
     }) as {
       ok?: boolean
       format?: string
-      selector?: string | null
+      selector?: LooseOptional<string>
       content?: string
       truncated?: boolean
       url?: string
       capturedAt?: number
+    }
+    const resultWithBoundary = {
+      ...result,
+      contentBoundary: createBrowserPageContentBoundary(context.url),
     }
 
     const artifactFormat =
       format === 'html' ? 'html' : format === 'markdown' ? 'markdown' : 'text'
 
     if (save && result.content) {
-      const context = ctx.browser.getContext()!
       const saved = await createArtifactManager(ctx).writeArtifact({
         context,
         kind: 'extract',
@@ -392,10 +408,10 @@ const browserExtractPageContent = defineBrowserTool<{
         content: result.content,
         name,
       })
-      return { ...result, savedPath: saved.path, savedRelativePath: saved.relativePath }
+      return { ...resultWithBoundary, savedPath: saved.path, savedRelativePath: saved.relativePath }
     }
 
-    return result
+    return resultWithBoundary
   },
 })
 
@@ -466,6 +482,7 @@ const browserExtract = defineBrowserTool<z.input<typeof browserExtractSchema>>({
           {
             format: parsed.format,
             selector: parsed.selector,
+            ignoreSelectors: parsed.ignoreSelectors,
             maxChars: parsed.maxChars,
             save: parsed.save,
             name: parsed.name,

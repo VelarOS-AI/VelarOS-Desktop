@@ -292,6 +292,32 @@ class BrowserSessionManager {
     }
   }
 
+  /** 同步外部浏览器 driver 的页面 URL 到上层 workspace/session context。 */
+  public syncExternalSessionSiteContext(sessionId: string, rawUrl: string): void {
+    if (!rawUrl) return
+
+    let normalizedUrl = rawUrl
+    try {
+      normalizedUrl = this.normalizeUrl(rawUrl)
+    } catch (error) {
+      this.log.debug('外部浏览器会话 URL 规范化失败，保留原始地址', {
+        sessionId,
+        url: rawUrl,
+        error: AppError.from(error).message,
+      })
+    }
+
+    try {
+      this.callbacks.onSessionSiteChange?.(sessionId, normalizedUrl)
+    } catch (error) {
+      this.log.warn('同步外部浏览器站点上下文失败', {
+        sessionId,
+        url: normalizedUrl,
+        error: AppError.from(error).message,
+      })
+    }
+  }
+
   /** 通知上层页面 ready，通常触发自动快照。 */
   public notifyPageReady(sessionId: string, rawUrl: string): void {
     if (!rawUrl) return

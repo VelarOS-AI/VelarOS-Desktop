@@ -48,3 +48,21 @@ test('ToolArgsSchemaValidator preserves workspace field-specific recovery instru
   assert.match(readActions, /不支持 ranges/)
   assert.doesNotMatch(readActions, /不支持 maxDepth/)
 })
+
+test('ToolArgsSchemaValidator gives specific recovery for empty browser wait actions', () => {
+  const validator = new ToolArgsSchemaValidator()
+
+  assert.match(
+    validator.describeValidationHint('browser_act', 'durationMs: wait 动作必须提供 durationMs 或 loadState。'),
+    /action=wait[\s\S]*durationMs[\s\S]*loadState/
+  )
+
+  const actions = validator
+    .buildValidationNextActions('browser_act', [
+      { path: 'durationMs', message: 'wait 动作必须提供 durationMs 或 loadState。' },
+    ])
+    .join('\n')
+  assert.match(actions, /action=wait/)
+  assert.match(actions, /durationMs/)
+  assert.match(actions, /loadState/)
+})

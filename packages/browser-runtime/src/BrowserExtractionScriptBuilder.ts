@@ -1,5 +1,33 @@
 /** 构造表格/列表结构化提取脚本。 */
 class BrowserExtractionScriptBuilder {
+  private buildScopedSelectorResolverScript(): string {
+    return `
+      const resolveScopedSelector = (selector, fallbackSelector, root) => {
+        const raw = String(selector || '').trim()
+        const effectiveSelector = raw || fallbackSelector || ''
+        if (!effectiveSelector) return []
+        const contextRoot = root || document
+
+        const xpath =
+          raw.startsWith('xpath=') ? raw.slice('xpath='.length).trim() :
+          raw.startsWith('/') || raw.startsWith('(') ? raw :
+          ''
+        if (xpath) {
+          const scopedXpath = contextRoot !== document && xpath.startsWith('//') ? '.' + xpath : xpath
+          const result = document.evaluate(scopedXpath, contextRoot, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null)
+          const nodes = []
+          for (let index = 0; index < result.snapshotLength; index++) {
+            const node = result.snapshotItem(index)
+            if (node instanceof Element) nodes.push(node)
+          }
+          return nodes
+        }
+
+        return Array.from(contextRoot.querySelectorAll(effectiveSelector))
+      }
+    `
+  }
+
   /** 从页面表格中提取 headers 和 rows。 */
   public buildTableExtractionScript(args: {
     selector?: string
@@ -10,13 +38,8 @@ class BrowserExtractionScriptBuilder {
     return `(() => {
       const payload = ${payload}
       const normalize = (v) => String(v || '').replace(/\\s+/g, ' ').trim()
-      let tables
-      if (payload.selector) {
-        const el = document.querySelector(payload.selector)
-        tables = el ? [el] : []
-      } else {
-        tables = Array.from(document.querySelectorAll('table'))
-      }
+      ${this.buildScopedSelectorResolverScript()}
+      const tables = resolveScopedSelector(payload.selector, 'table')
       const target = tables[payload.tableIndex] || tables[0]
       if (!target) return { ok: false, error: 'no table found', tables: tables.length, selector: payload.selector || null, headers: [], rows: [], capturedAt: Date.now() }
       const allRows = Array.from(target.querySelectorAll('tr'))
@@ -45,7 +68,8 @@ class BrowserExtractionScriptBuilder {
       const normalize = (v) => String(v || '').replace(/\\s+/g, ' ').trim()
       let items = []
       const selector = payload.selector || 'ul > li, ol > li, [role="list"] > [role="listitem"], article, .item, .card, .result, .entry'
-      const nodes = Array.from(document.querySelectorAll(selector)).slice(0, payload.maxItems)
+      ${this.buildScopedSelectorResolverScript()}
+      const nodes = resolveScopedSelector(payload.selector, selector).slice(0, payload.maxItems)
       items = nodes.map((node) => {
         const link = node.querySelector('a[href]')
         const heading = node.querySelector('h1,h2,h3,h4,h5,h6')
@@ -64,32 +88,47 @@ class BrowserExtractionScriptBuilder {
   public buildPageContentExtractionScript(args: {
     format: 'plain' | 'markdown' | 'html'
     selector?: string
+    ignoreSelectors?: string[]
     maxChars: number
   }): string {
     const payload = JSON.stringify(args)
     return `(() => {
       const payload = ${payload}
       const normalize = (v) => String(v || '').replace(/\\s+/g, ' ').trim()
+      ${this.buildScopedSelectorResolverScript()}
       const pickRoot = () => {
         if (payload.selector) {
-          const el = document.querySelector(payload.selector)
+          const el = resolveScopedSelector(payload.selector)[0]
           return el || document.body
         }
         return document.querySelector('main, article, [role="main"], #content, .content, .article') || document.body
       }
       const root = pickRoot()
       if (!root) return { ok: false, format: payload.format, selector: payload.selector || null, content: '', truncated: false, url: location.href, capturedAt: Date.now() }
+      const removeIgnoredSubtrees = (sourceRoot) => {
+        if (!(sourceRoot instanceof Element)) return sourceRoot
+        const ignoreSelectors = Array.isArray(payload.ignoreSelectors) ? payload.ignoreSelectors : []
+        if (ignoreSelectors.length === 0) return sourceRoot
+        const clone = sourceRoot.cloneNode(true)
+        for (const selector of ignoreSelectors) {
+          for (const node of resolveScopedSelector(selector, undefined, clone)) {
+            node.remove()
+          }
+        }
+        return clone
+      }
+      const extractRoot = removeIgnoredSubtrees(root)
       const truncate = (text) => {
         const raw = String(text || '')
         return { content: raw.length > payload.maxChars ? raw.slice(0, payload.maxChars) : raw, truncated: raw.length > payload.maxChars }
       }
       if (payload.format === 'html') {
-        const html = root instanceof Element ? root.outerHTML : String(root)
+        const html = extractRoot instanceof Element ? extractRoot.outerHTML : String(extractRoot)
         const result = truncate(html)
         return { ok: true, format: 'html', selector: payload.selector || null, ...result, url: location.href, capturedAt: Date.now() }
       }
       if (payload.format === 'plain') {
-        const text = root instanceof Element ? (root.innerText || root.textContent || '') : String(root)
+        const text = extractRoot instanceof Element ? (extractRoot.innerText || extractRoot.textContent || '') : String(extractRoot)
         const result = truncate(text)
         return { ok: true, format: 'plain', selector: payload.selector || null, ...result, url: location.href, capturedAt: Date.now() }
       }
@@ -132,7 +171,7 @@ class BrowserExtractionScriptBuilder {
         }
         for (const child of Array.from(node.childNodes)) walk(child)
       }
-      walk(root)
+      walk(extractRoot)
       const markdown = lines.join('\\n').replace(/\\n{3,}/g, '\\n\\n').trim()
       const result = truncate(markdown)
       return { ok: true, format: 'markdown', selector: payload.selector || null, ...result, url: location.href, capturedAt: Date.now() }
@@ -145,26 +184,59 @@ class BrowserExtractionScriptBuilder {
     return `(() => {
       const payload = ${payload}
       const normalize = (v) => String(v || '').replace(/\\s+/g, ' ').trim()
+      const pageOrigin = location.origin || ''
+      const originMap = new Map()
+      const readOrigin = (raw) => {
+        try {
+          const value = String(raw || '').trim()
+          if (!value) return null
+          return new URL(value, location.href).origin
+        } catch {
+          return null
+        }
+      }
+      const trackOrigin = (raw) => {
+        const origin = readOrigin(raw)
+        if (!origin) return
+        originMap.set(origin, (originMap.get(origin) || 0) + 1)
+      }
       const links = Array.from(document.querySelectorAll('a[href]'))
         .slice(0, payload.limit)
-        .map((node) => ({
-          text: normalize(node.textContent || node.getAttribute('aria-label') || node.getAttribute('title')) || null,
-          href: node.href,
-        }))
+        .map((node) => {
+          trackOrigin(node.href)
+          return {
+            text: normalize(node.textContent || node.getAttribute('aria-label') || node.getAttribute('title')) || null,
+            href: node.href,
+          }
+        })
         .filter((entry) => entry.href)
       const iframes = payload.includeIframes
         ? Array.from(document.querySelectorAll('iframe'))
             .slice(0, payload.limit)
-            .map((node) => ({
-              src: node.src || node.getAttribute('src'),
-              title: node.getAttribute('title'),
-              sandbox: node.getAttribute('sandbox'),
-            }))
+            .map((node) => {
+              const src = node.src || node.getAttribute('src')
+              trackOrigin(src)
+              return {
+                src,
+                title: node.getAttribute('title'),
+                sandbox: node.getAttribute('sandbox'),
+              }
+            })
         : []
+      Array.from(document.querySelectorAll('img[src], video[src], audio[src], source[src], a[href*=".pdf" i]'))
+        .slice(0, payload.limit)
+        .forEach((node) => trackOrigin(node.currentSrc || node.src || node.href || node.getAttribute('src') || node.getAttribute('href')))
       const mediaCount =
         document.querySelectorAll('img, video, audio, picture source, a[href*=".pdf" i]').length
       const truncated = document.querySelectorAll('a[href]').length > payload.limit
-      return { links, iframes, mediaCount, truncated, url: location.href, capturedAt: Date.now() }
+      const origins = Array.from(originMap.keys()).sort()
+      const resourceOrigins = {
+        pageOrigin,
+        sameOrigin: origins.filter((origin) => origin === pageOrigin),
+        crossOrigin: origins.filter((origin) => origin !== pageOrigin),
+        totalUniqueOrigins: origins.length,
+      }
+      return { links, iframes, resourceOrigins, mediaCount, truncated, url: location.href, capturedAt: Date.now() }
     })()`
   }
 }

@@ -72,6 +72,7 @@ export const DefaultSystemConfig: SystemConfig = {
   auxiliaryModels: createDefaultAuxiliaryModelConfigs(),
   browser: {
     searchEngine: 'google',
+    automationMode: 'webview',
   },
   advancedRuntime: {
     runProfileOverride: 'auto',

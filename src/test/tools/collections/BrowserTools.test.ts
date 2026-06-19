@@ -12,6 +12,7 @@ import { browserTools } from '@velaros/browser-tools'
 import type {
   BrowserCaptureScreenshotOptions,
   BrowserClickCoordinatesOptions,
+  BrowserDragOptions,
   BrowserElementQueryOptions,
   BrowserEvaluateScriptOptions,
   BrowserFetchResourceOptions,
@@ -21,13 +22,20 @@ import type {
   BrowserInspectPageOptions,
   BrowserListMediaSourcesOptions,
   BrowserMoveMouseOptions,
+  BrowserPageAction,
+  BrowserPageDiagnosticEntry,
+  BrowserPageDiagnostics,
   BrowserPageDiagnosticsOptions,
   BrowserPageNavigationOptions,
   BrowserPageScrollOptions,
   BrowserPageStorageOptions,
+  BrowserPageWaitOptions,
   BrowserPageZoomOptions,
+  BrowserPendingEventSummary,
   BrowserPressKeyOptions,
+  BrowserSwitchPageTargetOptions,
   BrowserTargetActionOptions,
+  BrowserTargetActionResult,
   BrowserUploadFileOptions,
   BrowserViewportOptions,
   BrowserWaitForSelectorOptions,
@@ -35,7 +43,15 @@ import type {
 
 import type { ToolContext } from '../../../main/tools/ToolTypes'
 
-function createBrowserHarness(active = true): {
+function createBrowserHarness(
+  active = true,
+  options: {
+    customDropdown?: boolean
+    customDropdownOptions?: boolean
+    diagnostics?: BrowserPageDiagnostics
+    targetActionResult?: BrowserTargetActionResult
+  } = {}
+): {
   ctx: ToolContext
   files: Map<string, string>
   targetActions: BrowserTargetActionOptions[]
@@ -46,13 +62,50 @@ function createBrowserHarness(active = true): {
   keyPresses: BrowserPressKeyOptions[]
   mouseMoves: BrowserMoveMouseOptions[]
   coordinateClicks: BrowserClickCoordinatesOptions[]
+  dragActions: BrowserDragOptions[]
   waitedSelectors: BrowserWaitForSelectorOptions[]
+  pageWaits: BrowserPageWaitOptions[]
+  switchedTargets: BrowserSwitchPageTargetOptions[]
   viewportChanges: BrowserViewportOptions[]
   pageZoomChanges: BrowserPageZoomOptions[]
+  emulationControls: Array<{
+    colorScheme?: 'light' | 'dark' | 'no-preference'
+    reducedMotion?: 'reduce' | 'no-preference'
+    timezoneId?: string
+    locale?: string
+    geolocation?: {
+      latitude: number
+      longitude: number
+      accuracy?: number
+    }
+  }>
+  networkControls: Array<{
+    offline?: boolean
+    extraHTTPHeaders?: Record<string, string>
+    blockedURLPatterns?: string[]
+    blockedResourceTypes?: string[]
+    mockResponses?: Array<{
+      urlPattern: string
+      status?: number
+      contentType?: string
+      body?: string
+      headers?: Record<string, string>
+    }>
+  }>
+  networkResponseBodyReads: Array<{ requestId: string; maxChars?: number }>
+  networkRequestDetailReads: Array<{
+    requestId: string
+    includeResponseBody?: boolean
+    maxBodyChars?: number
+  }>
+  inspectionReads: BrowserInspectPageOptions[]
   storageReads: BrowserPageStorageOptions[]
   evaluatedScripts: BrowserEvaluateScriptOptions[]
   fetchedResources: BrowserFetchResourceOptions[]
   listedMediaSources: BrowserListMediaSourcesOptions[]
+  pendingEvents: BrowserPendingEventSummary[]
+  pageDiagnosticReads: BrowserPageDiagnosticsOptions[]
+  pageTargetListReads: number
   pageVisibilityEvents: string[]
   fileReads: Array<{ path: string; startLine?: number; endLine?: number; maxChars?: number }>
 } {
@@ -65,13 +118,51 @@ function createBrowserHarness(active = true): {
   const keyPresses: BrowserPressKeyOptions[] = []
   const mouseMoves: BrowserMoveMouseOptions[] = []
   const coordinateClicks: BrowserClickCoordinatesOptions[] = []
+  const dragActions: BrowserDragOptions[] = []
   const waitedSelectors: BrowserWaitForSelectorOptions[] = []
+  const pageWaits: BrowserPageWaitOptions[] = []
+  const switchedTargets: BrowserSwitchPageTargetOptions[] = []
   const viewportChanges: BrowserViewportOptions[] = []
   const pageZoomChanges: BrowserPageZoomOptions[] = []
+  const emulationControls: Array<{
+    colorScheme?: 'light' | 'dark' | 'no-preference'
+    reducedMotion?: 'reduce' | 'no-preference'
+    timezoneId?: string
+    locale?: string
+    geolocation?: {
+      latitude: number
+      longitude: number
+      accuracy?: number
+    }
+  }> = []
+  const networkControls: Array<{
+    offline?: boolean
+    extraHTTPHeaders?: Record<string, string>
+    blockedURLPatterns?: string[]
+    blockedResourceTypes?: string[]
+    mockResponses?: Array<{
+      urlPattern: string
+      status?: number
+      contentType?: string
+      body?: string
+      headers?: Record<string, string>
+    }>
+  }> = []
+  const networkResponseBodyReads: Array<{ requestId: string; maxChars?: number }> = []
+  const networkRequestDetailReads: Array<{
+    requestId: string
+    includeResponseBody?: boolean
+    maxBodyChars?: number
+  }> = []
+  const inspectionReads: BrowserInspectPageOptions[] = []
   const storageReads: BrowserPageStorageOptions[] = []
   const evaluatedScripts: BrowserEvaluateScriptOptions[] = []
   const fetchedResources: BrowserFetchResourceOptions[] = []
   const listedMediaSources: BrowserListMediaSourcesOptions[] = []
+  const pendingEvents: BrowserPendingEventSummary[] = []
+  const pageDiagnosticReads: BrowserPageDiagnosticsOptions[] = []
+  let pageTargetListReads = 0
+  const diagnostics = options.diagnostics
   const pageVisibilityEvents: string[] = []
   const fileReads: Array<{ path: string; startLine?: number; endLine?: number; maxChars?: number }> = []
   let isActive = active
@@ -82,6 +173,60 @@ function createBrowserHarness(active = true): {
         workspaceRoot: '/tmp/browser-workspace',
       }
     : null
+  const buildInspectionActions = (): BrowserPageAction[] => {
+    const actions: BrowserPageAction[] = [
+      {
+        text: 'Sign in',
+        role: 'button' as const,
+        target: {
+          css: 'button[data-testid="sign-in"]',
+          role: 'button',
+          text: 'Sign in',
+          name: null,
+          attributes: {
+            'data-testid': 'sign-in',
+          },
+        },
+      },
+    ]
+
+    if (options.customDropdown) {
+      actions.push({
+        text: 'Plan',
+        role: 'combobox',
+        target: {
+          css: 'button[data-testid="plan-select"]',
+          role: 'combobox',
+          text: 'Plan',
+          name: null,
+          attributes: {
+            'aria-haspopup': 'listbox',
+            'aria-expanded': 'false',
+            'data-testid': 'plan-select',
+          },
+        },
+      })
+    }
+
+    if (options.customDropdownOptions) {
+      actions.push({
+        text: 'Pro Plan',
+        role: 'option' as BrowserPageAction['role'],
+        target: {
+          css: '[role="option"][data-value="pro"]',
+          role: 'option',
+          text: 'Pro Plan',
+          name: null,
+          attributes: {
+            role: 'option',
+            'data-value': 'pro',
+          },
+        },
+      })
+    }
+
+    return actions
+  }
 
   const ctx: ToolContext = {
     abortSignal: new AbortController().signal,
@@ -107,6 +252,7 @@ function createBrowserHarness(active = true): {
         return {
           active: isActive,
           visible: isVisible,
+          driverKind: 'webview',
           url: browserContext?.url ?? null,
           title: 'Example',
           canGoBack: false,
@@ -119,124 +265,132 @@ function createBrowserHarness(active = true): {
         return {
           active: isActive,
           visible: isVisible,
+          driverKind: 'webview',
           url: browserContext?.url ?? null,
           title: 'Example',
           canGoBack: false,
           canGoForward: false,
         }
       },
-      inspectPage: async (options?: BrowserInspectPageOptions) => ({
-        url: browserContext?.url ?? 'https://example.com',
-        title: 'Example',
-        metaDescription: null,
-        text: `max:${options?.maxTextChars ?? 'default'}`,
-        textTruncated: false,
-        headings: [],
-        links: [],
-        actions: [
-          {
-            text: 'Sign in',
-            role: 'button' as const,
-            target: {
-              css: 'button[data-testid="sign-in"]',
-              role: 'button',
-              text: 'Sign in',
-              name: null,
-              attributes: {
-                'data-testid': 'sign-in',
-              },
-            },
-          },
-        ],
-        formFields: [
-          {
-            label: 'Email',
-            type: 'email',
-            name: 'email',
-            placeholder: 'Email',
-            required: true,
-            target: {
-              css: 'input[name="email"]',
-              role: 'textbox',
-              text: 'Email',
+      inspectPage: async (options?: BrowserInspectPageOptions) => {
+        inspectionReads.push({ ...options })
+        return {
+          url: browserContext?.url ?? 'https://example.com',
+          title: 'Example',
+          metaDescription: null,
+          text: `max:${options?.maxTextChars ?? 'default'}`,
+          textTruncated: false,
+          headings: [],
+          links: [],
+          actions: buildInspectionActions(),
+          formFields: [
+            {
+              label: 'Email',
+              type: 'email',
               name: 'email',
-              attributes: {
+              placeholder: 'Email',
+              required: true,
+              target: {
+                css: 'input[name="email"]',
+                role: 'textbox',
+                text: 'Email',
                 name: 'email',
-                type: 'email',
+                attributes: {
+                  name: 'email',
+                  type: 'email',
+                },
               },
             },
-          },
-          {
-            label: 'Password',
-            type: 'password',
-            name: 'password',
-            placeholder: 'Password',
-            required: true,
-            target: {
-              css: 'input[name="password"]',
-              role: 'textbox',
-              text: 'Password',
+            {
+              label: 'Password',
+              type: 'password',
               name: 'password',
-              attributes: {
+              placeholder: 'Password',
+              required: true,
+              target: {
+                css: 'input[name="password"]',
+                role: 'textbox',
+                text: 'Password',
                 name: 'password',
-                type: 'password',
+                attributes: {
+                  name: 'password',
+                  type: 'password',
+                },
               },
             },
-          },
-          {
-            label: 'Backup Email',
-            type: 'email',
-            name: 'email',
-            placeholder: 'Backup Email',
-            required: false,
-            target: {
-              css: 'input[data-testid="backup-email"]',
-              role: 'textbox',
-              text: 'Backup Email',
+            {
+              label: 'Backup Email',
+              type: 'email',
               name: 'email',
-              attributes: {
+              placeholder: 'Backup Email',
+              required: false,
+              target: {
+                css: 'input[data-testid="backup-email"]',
+                role: 'textbox',
+                text: 'Backup Email',
                 name: 'email',
-                type: 'email',
-                'data-testid': 'backup-email',
+                attributes: {
+                  name: 'email',
+                  type: 'email',
+                  'data-testid': 'backup-email',
+                },
               },
             },
-          },
-          {
-            label: 'Remember me',
-            type: 'checkbox',
-            name: 'remember',
-            placeholder: null,
-            required: false,
-            target: {
-              css: 'input[name="remember"]',
-              role: 'checkbox',
-              text: 'Remember me',
+            {
+              label: 'Remember me',
+              type: 'checkbox',
               name: 'remember',
-              attributes: {
+              placeholder: null,
+              required: false,
+              target: {
+                css: 'input[name="remember"]',
+                role: 'checkbox',
+                text: 'Remember me',
                 name: 'remember',
-                type: 'checkbox',
+                attributes: {
+                  name: 'remember',
+                  type: 'checkbox',
+                },
               },
             },
-          },
           {
             label: 'Country',
             type: 'select',
             name: 'country',
+              placeholder: null,
+              required: false,
+              target: {
+                css: 'select[name="country"]',
+                role: 'combobox',
+                text: 'Country',
+                name: 'country',
+                attributes: {
+                  name: 'country',
+              },
+            },
+          },
+          {
+            label: 'Upload receipt',
+            type: 'file',
+            name: 'receipt',
             placeholder: null,
             required: false,
             target: {
-              css: 'select[name="country"]',
-              role: 'combobox',
-              text: 'Country',
-              name: 'country',
+              css: 'input[type="file"][name="receipt"]',
+              role: 'textbox',
+              text: 'Upload receipt',
+              name: 'receipt',
               attributes: {
-                name: 'country',
+                name: 'receipt',
+                type: 'file',
+                accept: 'application/pdf,image/*',
               },
             },
           },
         ],
         capturedAt: 1,
-      }),
+      }
+      },
       captureScreenshot: async (options?: BrowserCaptureScreenshotOptions) => ({
         url: 'https://example.com',
         path: `/tmp/browser-workspace/${options?.path ?? 'shot.png'}`,
@@ -246,22 +400,24 @@ function createBrowserHarness(active = true): {
         bytes: 12,
         capturedAt: 1,
       }),
-      performTargetAction: async (options: BrowserTargetActionOptions) => {
-        targetActions.push(options)
-        const href = options.target.attributes.href
-        if (options.action === 'click' && href) {
+      performTargetAction: async (actionOptions: BrowserTargetActionOptions) => {
+        targetActions.push(actionOptions)
+        const href = actionOptions.target.attributes.href
+        if (actionOptions.action === 'click' && href) {
           browserContext = {
             url: href,
             workspaceRoot: '/tmp/browser-workspace-external',
           }
         }
 
+        if (options.targetActionResult) return options.targetActionResult
+
         return {
-          action: options.action,
+          action: actionOptions.action,
           url: browserContext?.url ?? 'https://example.com',
           matched: true,
-          selector: options.target.css,
-          text: options.target.text,
+          selector: actionOptions.target.css,
+          text: actionOptions.target.text,
           capturedAt: 1,
         }
       },
@@ -332,23 +488,86 @@ function createBrowserHarness(active = true): {
           capturedAt: 1,
         }
       },
-      getPageDiagnostics: async (options?: BrowserPageDiagnosticsOptions) => ({
-        url: browserContext?.url ?? 'https://example.com',
-        title: 'Example',
-        entries: [
-          {
-            kind: 'console' as const,
-            level: 'error' as const,
-            message: `limit:${options?.limit ?? 'default'}`,
-            url: browserContext?.url ?? 'https://example.com',
-            line: 12,
-            column: null,
-            code: null,
-            capturedAt: 1,
+      getPageDiagnostics: async (options?: BrowserPageDiagnosticsOptions) => {
+        pageDiagnosticReads.push({ ...options })
+        return diagnostics
+          ? diagnostics
+          : {
+              url: browserContext?.url ?? 'https://example.com',
+              title: 'Example',
+              entries: [
+                {
+                  kind: 'console' as const,
+                  level: 'error' as const,
+                  message: `limit:${options?.limit ?? 'default'}`,
+                  url: browserContext?.url ?? 'https://example.com',
+                  line: 12,
+                  column: null,
+                  code: null,
+                  capturedAt: 1,
+                },
+              ],
+              summary: {
+                total: 1,
+                byLevel: { error: 1 },
+                byKind: { console: 1 },
+                byOrigin: { 'https://example.com': 1 },
+                byStatus: {},
+                byResourceType: {},
+              },
+              capturedAt: 1,
+            }
+      },
+      listPageTargets: async () => {
+        pageTargetListReads += 1
+        return {
+          driverKind: 'webview',
+          activeTargetId: 'current',
+          targets: [
+            {
+              id: 'current',
+              type: 'page',
+              url: browserContext?.url ?? 'https://example.com',
+              title: 'Example',
+              active: true,
+            },
+          ],
+          capturedAt: 1,
+        }
+      },
+      switchPageTarget: async (options: BrowserSwitchPageTargetOptions) => {
+        switchedTargets.push(options)
+        return {
+          driverKind: 'external',
+          activeTargetId: options.targetId,
+          target: {
+            id: options.targetId,
+            type: 'page',
+            url: 'https://example.com/docs',
+            title: 'Docs',
+            active: true,
           },
-        ],
-        capturedAt: 1,
-      }),
+          targets: [
+            {
+              id: 'current',
+              type: 'page',
+              url: browserContext?.url ?? 'https://example.com',
+              title: 'Example',
+              active: false,
+            },
+            {
+              id: options.targetId,
+              type: 'page',
+              url: 'https://example.com/docs',
+              title: 'Docs',
+              active: true,
+            },
+          ],
+          url: 'https://example.com/docs',
+          title: 'Docs',
+          capturedAt: 1,
+        }
+      },
       typeText: async (options: { text: string }) => {
         textInputs.push(options.text)
         return {
@@ -386,11 +605,42 @@ function createBrowserHarness(active = true): {
           capturedAt: 1,
         }
       },
+      dragTargets: async (options: BrowserDragOptions) => {
+        dragActions.push(options)
+        return {
+          url: browserContext?.url ?? 'https://example.com',
+          matched: true,
+          source: {
+            matched: true,
+            selector: options.source.css ?? null,
+            text: null,
+            point: { x: 10, y: 20 },
+          },
+          target: {
+            matched: true,
+            selector: options.target.css ?? null,
+            text: null,
+            point: { x: 120, y: 160 },
+          },
+          startX: 10,
+          startY: 20,
+          endX: 120,
+          endY: 160,
+          steps: options.steps ?? 10,
+          failureReason: null,
+          capturedAt: 1,
+        }
+      },
       waitForSelector: async (options: BrowserWaitForSelectorOptions) => {
-        waitedSelectors.push(options)
+        const record: BrowserWaitForSelectorOptions = { selector: options.selector }
+        if (options.state !== undefined) record.state = options.state
+        if (options.visible !== undefined) record.visible = options.visible
+        if (options.timeoutMs !== undefined) record.timeoutMs = options.timeoutMs
+        waitedSelectors.push(record)
         return {
           url: browserContext?.url ?? 'https://example.com',
           selector: options.selector,
+          state: options.state ?? (options.visible ? 'visible' : 'attached'),
           matched: true,
           visible: options.visible === true,
           count: 1,
@@ -402,6 +652,24 @@ function createBrowserHarness(active = true): {
             name: null,
             attributes: {},
           },
+          capturedAt: 1,
+        }
+      },
+      waitForPage: async (options: BrowserPageWaitOptions) => {
+        pageWaits.push(options)
+        return {
+          url: browserContext?.url ?? 'https://example.com',
+          loadState: 'complete',
+          requestedLoadState: options.loadState ?? null,
+          urlPattern: options.urlPattern ?? null,
+          functionExpression: options.functionExpression ?? null,
+          functionResult: options.functionExpression ? true : null,
+          text: options.text ?? null,
+          matched: true,
+          durationMs: options.durationMs ?? 0,
+          timeoutMs: options.timeoutMs ?? 5000,
+          elapsedMs: options.durationMs ?? 0,
+          timedOut: false,
           capturedAt: 1,
         }
       },
@@ -430,6 +698,117 @@ function createBrowserHarness(active = true): {
           url: browserContext?.url ?? 'https://example.com',
           zoomFactor,
           previousZoomFactor,
+          capturedAt: 1,
+        }
+      },
+      configureNetwork: async (options: {
+        offline?: boolean
+        extraHTTPHeaders?: Record<string, string>
+        blockedURLPatterns?: string[]
+        blockedResourceTypes?: string[]
+        mockResponses?: Array<{
+          urlPattern: string
+          status?: number
+          contentType?: string
+          body?: string
+          headers?: Record<string, string>
+        }>
+      }) => {
+        networkControls.push(options)
+        return {
+          url: browserContext?.url ?? 'https://example.com',
+          offline: options.offline ?? false,
+          extraHTTPHeaders: options.extraHTTPHeaders ?? {},
+          blockedURLPatterns: options.blockedURLPatterns ?? [],
+          blockedResourceTypes: options.blockedResourceTypes ?? [],
+          mockResponses: options.mockResponses ?? [],
+          capturedAt: 1,
+        }
+      },
+      readNetworkResponseBody: async (options: { requestId: string; maxChars?: number }) => {
+        networkResponseBodyReads.push(options)
+        return {
+          url: browserContext?.url ?? 'https://example.com',
+          requestId: options.requestId,
+          body: '{"ok"',
+          base64Encoded: false,
+          bodyLength: 11,
+          returnedChars: options.maxChars ?? 5,
+          bodyTruncated: true,
+          capturedAt: 1,
+        }
+      },
+      readNetworkRequestDetails: async (options: {
+        requestId: string
+        includeResponseBody?: boolean
+        maxBodyChars?: number
+      }) => {
+        networkRequestDetailReads.push(options)
+        return {
+          url: browserContext?.url ?? 'https://example.com',
+          requestId: options.requestId,
+          request: {
+            method: 'POST',
+            url: 'https://example.com/api/profile',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            postData: '{"name":"Ada"}',
+            resourceType: 'Fetch',
+            timestamp: 10,
+            wallTime: 1_700_000_000.5,
+          },
+          response: {
+            status: 201,
+            statusText: 'Created',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            mimeType: 'application/json',
+            protocol: 'h2',
+            fromDiskCache: false,
+            fromServiceWorker: true,
+            encodedDataLength: 456,
+            remoteIPAddress: '203.0.113.10',
+            remotePort: 443,
+            timing: {
+              requestTime: 10,
+              receiveHeadersEnd: 42.5,
+            },
+          },
+          failure: null,
+          durationMs: 200,
+          responseBody: options.includeResponseBody
+            ? {
+                body: '{"ok"',
+                base64Encoded: false,
+                bodyLength: 11,
+                returnedChars: options.maxBodyChars ?? 5,
+                bodyTruncated: true,
+              }
+            : undefined,
+          capturedAt: 1,
+        }
+      },
+      configureEmulation: async (options: {
+        colorScheme?: 'light' | 'dark' | 'no-preference'
+        reducedMotion?: 'reduce' | 'no-preference'
+        timezoneId?: string
+        locale?: string
+        geolocation?: {
+          latitude: number
+          longitude: number
+          accuracy?: number
+        }
+      }) => {
+        emulationControls.push(options)
+        return {
+          url: browserContext?.url ?? 'https://example.com',
+          colorScheme: options.colorScheme ?? 'no-preference',
+          reducedMotion: options.reducedMotion ?? 'no-preference',
+          timezoneId: options.timezoneId ?? null,
+          locale: options.locale ?? null,
+          geolocation: options.geolocation ?? null,
           capturedAt: 1,
         }
       },
@@ -474,7 +853,7 @@ function createBrowserHarness(active = true): {
         }
       },
       listPendingEvents: async () => ({
-        pending: [],
+        pending: pendingEvents,
         capturedAt: Date.now(),
       }),
       handleDialog: async (options: BrowserHandleDialogOptions) => ({
@@ -594,13 +973,26 @@ function createBrowserHarness(active = true): {
     keyPresses,
     mouseMoves,
     coordinateClicks,
+    dragActions,
     waitedSelectors,
+    pageWaits,
+    switchedTargets,
     viewportChanges,
     pageZoomChanges,
+    emulationControls,
+    networkControls,
+    networkResponseBodyReads,
+    networkRequestDetailReads,
+    inspectionReads,
     storageReads,
     evaluatedScripts,
     fetchedResources,
     listedMediaSources,
+    pendingEvents,
+    pageDiagnosticReads,
+    get pageTargetListReads() {
+      return pageTargetListReads
+    },
     pageVisibilityEvents,
     fileReads,
   }
@@ -652,6 +1044,370 @@ test('browser_inspect_page requires an active browser session and forwards limit
   )
 
   assert.equal((result as { text: string }).text, 'max:42')
+})
+
+test('browser_observe_actions returns cacheable action candidates from inspection', async () => {
+  assert.equal(browserTools.browser_observe_actions.isAvailable?.(createBrowserHarness(false).ctx), false)
+  assert.equal(browserTools.browser_observe_actions.isAvailable?.(createBrowserHarness(true).ctx), true)
+
+  const harness = createBrowserHarness(true)
+  const result = await browserTools.browser_observe_actions.execute(
+    {
+      instruction: 'email',
+      limit: 2,
+    },
+    harness.ctx
+  )
+
+  const candidates = (result as {
+    candidates: Array<{
+      id: string
+      actionId: string
+      method: string
+      description: string
+      source: string
+      requiresValue: boolean
+      arguments: string[]
+      preview: {
+        label: string
+        target: string
+        command: string
+        requiresValue: boolean
+        twoStep: boolean
+      }
+      replay: {
+        tool: string
+        input: {
+          action: string
+          targetAction: string
+          target: { css: string | null; text: string | null }
+        }
+      }
+      actionInput: {
+        action: string
+        targetAction: string
+        target: { css: string | null; text: string | null }
+      }
+    }>
+  }).candidates
+
+  assert.equal(candidates.length, 2)
+  assert.deepEqual(
+    candidates.map((candidate) => ({
+      method: candidate.method,
+      source: candidate.source,
+      css: candidate.actionInput.target.css,
+      text: candidate.actionInput.target.text,
+      actionId: candidate.actionId,
+      preview: candidate.preview,
+      replayTool: candidate.replay.tool,
+      replayTargetAction: candidate.replay.input.targetAction,
+      replayCss: candidate.replay.input.target.css,
+      requiresValue: candidate.requiresValue,
+      arguments: candidate.arguments,
+    })),
+    [
+      {
+        method: 'fill',
+        source: 'form_field',
+        css: 'input[name="email"]',
+        text: 'Email',
+        actionId: 'form_field-0:fill:input[name="email"]',
+        preview: {
+          label: 'Fill Email',
+          target: 'input[name="email"]',
+          command: 'browser_act target fill input[name="email"]',
+          requiresValue: true,
+          twoStep: false,
+        },
+        replayTool: 'browser_act',
+        replayTargetAction: 'fill',
+        replayCss: 'input[name="email"]',
+        requiresValue: true,
+        arguments: ['value'],
+      },
+      {
+        method: 'fill',
+        source: 'form_field',
+        css: 'input[data-testid="backup-email"]',
+        text: 'Backup Email',
+        actionId: 'form_field-2:fill:input[data-testid="backup-email"]',
+        preview: {
+          label: 'Fill Backup Email',
+          target: 'input[data-testid="backup-email"]',
+          command: 'browser_act target fill input[data-testid="backup-email"]',
+          requiresValue: true,
+          twoStep: false,
+        },
+        replayTool: 'browser_act',
+        replayTargetAction: 'fill',
+        replayCss: 'input[data-testid="backup-email"]',
+        requiresValue: true,
+        arguments: ['value'],
+      },
+    ]
+  )
+})
+
+test('browser_observe_actions forwards ignoreSelectors to inspection', async () => {
+  const harness = createBrowserHarness(true)
+  await browserTools.browser_observe_actions.execute(
+    {
+      instruction: 'email',
+      ignoreSelectors: ['[data-testid="backup-email"]'],
+      limit: 5,
+    },
+    harness.ctx
+  )
+
+  assert.deepEqual(harness.inspectionReads, [
+    {
+      maxTextChars: 2_000,
+      maxElements: 80,
+      ignoreSelectors: ['[data-testid="backup-email"]'],
+    },
+  ])
+})
+
+test('browser_observe_actions treats native selects as value-taking select candidates', async () => {
+  const harness = createBrowserHarness(true)
+  const result = await browserTools.browser_observe_actions.execute(
+    {
+      instruction: 'country',
+      limit: 1,
+    },
+    harness.ctx
+  )
+
+  const [candidate] = (result as {
+    candidates: Array<{
+      method: string
+      requiresValue: boolean
+      arguments: string[]
+      actionInput: {
+        targetAction: string
+        target: { css: string | null; role: string | null }
+      }
+    }>
+  }).candidates
+
+  assert.deepEqual(
+    {
+      method: candidate?.method,
+      targetAction: candidate?.actionInput.targetAction,
+      css: candidate?.actionInput.target.css,
+      role: candidate?.actionInput.target.role,
+      requiresValue: candidate?.requiresValue,
+      arguments: candidate?.arguments,
+    },
+    {
+      method: 'select',
+      targetAction: 'select',
+      css: 'select[name="country"]',
+      role: 'combobox',
+      requiresValue: true,
+      arguments: ['value'],
+    }
+  )
+})
+
+test('browser_observe_actions treats checkbox fields as check candidates', async () => {
+  const harness = createBrowserHarness(true)
+  const result = await browserTools.browser_observe_actions.execute(
+    {
+      instruction: 'remember',
+      limit: 1,
+    },
+    harness.ctx
+  )
+
+  const [candidate] = (result as {
+    candidates: Array<{
+      method: string
+      requiresValue: boolean
+      arguments: string[]
+      actionInput: {
+        targetAction: string
+        target: { css: string | null; role: string | null }
+      }
+    }>
+  }).candidates
+
+  assert.deepEqual(
+    {
+      method: candidate?.method,
+      targetAction: candidate?.actionInput.targetAction,
+      css: candidate?.actionInput.target.css,
+      role: candidate?.actionInput.target.role,
+      requiresValue: candidate?.requiresValue,
+      arguments: candidate?.arguments,
+    },
+    {
+      method: 'check',
+      targetAction: 'check',
+      css: 'input[name="remember"]',
+      role: 'checkbox',
+      requiresValue: false,
+      arguments: [],
+    }
+  )
+})
+
+test('browser_observe_actions treats file inputs as upload candidates', async () => {
+  const harness = createBrowserHarness(true)
+  const result = await browserTools.browser_observe_actions.execute(
+    {
+      instruction: 'receipt',
+      limit: 1,
+    },
+    harness.ctx
+  )
+
+  const [candidate] = (result as {
+    candidates: Array<{
+      method: string
+      requiresValue: boolean
+      arguments: string[]
+      actionInput?: unknown
+      replay: {
+        tool: string
+        input: {
+          target: { css: string | null; attributes: Record<string, string> }
+          filePath?: string
+        }
+      }
+      preview: {
+        command: string
+      }
+    }>
+  }).candidates
+
+  assert.deepEqual(
+    {
+      method: candidate?.method,
+      replayTool: candidate?.replay.tool,
+      replayCss: candidate?.replay.input.target.css,
+      filePath: candidate?.replay.input.filePath,
+      accept: candidate?.replay.input.target.attributes.accept,
+      actionInput: candidate?.actionInput,
+      requiresValue: candidate?.requiresValue,
+      arguments: candidate?.arguments,
+      command: candidate?.preview.command,
+    },
+    {
+      method: 'upload',
+      replayTool: 'browser_upload_file',
+      replayCss: 'input[type="file"][name="receipt"]',
+      filePath: '',
+      accept: 'application/pdf,image/*',
+      actionInput: undefined,
+      requiresValue: true,
+      arguments: ['filePath'],
+      command: 'browser_upload_file input[type="file"][name="receipt"] <filePath>',
+    }
+  )
+})
+
+test('browser_observe_actions marks custom dropdown triggers as two-step click candidates', async () => {
+  const harness = createBrowserHarness(true, { customDropdown: true })
+  const result = await browserTools.browser_observe_actions.execute(
+    {
+      instruction: 'plan',
+      limit: 1,
+    },
+    harness.ctx
+  )
+
+  const [candidate] = (result as {
+    candidates: Array<{
+      method: string
+      twoStep: boolean
+      requiresValue: boolean
+      arguments: string[]
+      actionInput: {
+        targetAction: string
+        target: { css: string | null; role: string | null; attributes: Record<string, string> }
+      }
+    }>
+  }).candidates
+
+  assert.deepEqual(
+    {
+      method: candidate?.method,
+      targetAction: candidate?.actionInput.targetAction,
+      css: candidate?.actionInput.target.css,
+      role: candidate?.actionInput.target.role,
+      hasPopup: candidate?.actionInput.target.attributes['aria-haspopup'],
+      twoStep: candidate?.twoStep,
+      requiresValue: candidate?.requiresValue,
+      arguments: candidate?.arguments,
+    },
+    {
+      method: 'click',
+      targetAction: 'click',
+      css: 'button[data-testid="plan-select"]',
+      role: 'combobox',
+      hasPopup: 'listbox',
+      twoStep: true,
+      requiresValue: false,
+      arguments: [],
+    }
+  )
+})
+
+test('browser_observe_actions prioritizes expanded dropdown options over their trigger', async () => {
+  const harness = createBrowserHarness(true, {
+    customDropdown: true,
+    customDropdownOptions: true,
+  })
+  const result = await browserTools.browser_observe_actions.execute(
+    {
+      instruction: 'plan',
+      limit: 2,
+    },
+    harness.ctx
+  )
+
+  const candidates = (result as {
+    candidates: Array<{
+      method: string
+      description: string
+      twoStep: boolean
+      actionInput: {
+        targetAction: string
+        target: { css: string | null; role: string | null; text: string | null }
+      }
+    }>
+  }).candidates
+
+  assert.deepEqual(
+    candidates.map((candidate) => ({
+      method: candidate.method,
+      targetAction: candidate.actionInput.targetAction,
+      css: candidate.actionInput.target.css,
+      role: candidate.actionInput.target.role,
+      text: candidate.actionInput.target.text,
+      twoStep: candidate.twoStep,
+    })),
+    [
+      {
+        method: 'click',
+        targetAction: 'click',
+        css: '[role="option"][data-value="pro"]',
+        role: 'option',
+        text: 'Pro Plan',
+        twoStep: false,
+      },
+      {
+        method: 'click',
+        targetAction: 'click',
+        css: 'button[data-testid="plan-select"]',
+        role: 'combobox',
+        text: 'Plan',
+        twoStep: true,
+      },
+    ]
+  )
 })
 
 test('browser_capture_screenshot saves into the active browser workspace', async () => {
@@ -794,6 +1550,16 @@ test('browser target action and recipe runner execute controlled page steps', as
     }).success,
     false
   )
+  assert.equal(
+    browserTools.browser_act.schema.safeParse({
+      action: 'target',
+      targetAction: 'click',
+      target: {
+        ref: '@e3',
+      },
+    }).success,
+    true
+  )
 
   const directAction = await browserTools.browser_act.execute(
     {
@@ -807,6 +1573,39 @@ test('browser target action and recipe runner execute controlled page steps', as
         attributes: {
           'data-testid': 'sign-in',
         },
+      },
+    },
+    harness.ctx
+  )
+  const framedAction = await browserTools.browser_act.execute(
+    {
+      action: 'target',
+      targetAction: 'click',
+      target: {
+        ref: '@e14',
+        css: 'button[data-testid="pay"]',
+        role: 'button',
+        text: 'Pay',
+        name: null,
+        frame: {
+          css: 'iframe[name="checkout"]',
+          name: 'checkout',
+          title: null,
+          url: null,
+        },
+        attributes: {
+          'data-testid': 'pay',
+        },
+      },
+    },
+    harness.ctx
+  )
+  const refAction = await browserTools.browser_act.execute(
+    {
+      action: 'target',
+      targetAction: 'click',
+      target: {
+        ref: '@e3',
       },
     },
     harness.ctx
@@ -851,6 +1650,15 @@ test('browser target action and recipe runner execute controlled page steps', as
   )
 
   assert.equal((directAction as { matched: boolean }).matched, true)
+  assert.equal((framedAction as { matched: boolean }).matched, true)
+  assert.deepEqual(harness.targetActions[1]?.target.frame, {
+    css: 'iframe[name="checkout"]',
+    name: 'checkout',
+    title: null,
+    url: null,
+  })
+  assert.equal((refAction as { matched: boolean }).matched, true)
+  assert.equal(harness.targetActions[2]?.target.ref, '@e3')
   assert.equal((dryRun as { dryRun: boolean }).dryRun, true)
   assert.equal((dryRun as { readyStepCount: number }).readyStepCount, 3)
   assert.equal((dryRun as { missingInputCount: number }).missingInputCount, 1)
@@ -876,7 +1684,7 @@ test('browser target action and recipe runner execute controlled page steps', as
   )
   assert.deepEqual(
     harness.targetActions.map((action) => action.action),
-    ['click']
+    ['click', 'click', 'click']
   )
   await assert.rejects(
     browserTools.browser_recipe.execute(
@@ -893,7 +1701,27 @@ test('browser target action and recipe runner execute controlled page steps', as
   )
   assert.deepEqual(
     harness.targetActions.map((action) => action.action),
-    ['click']
+    ['click', 'click', 'click']
+  )
+  await assert.rejects(
+    browserTools.browser_recipe.execute(
+      {
+        action: 'run_skeleton',
+        path: 'recipes/example-skeleton.json',
+        inputs: {
+          email: 'person@example.com',
+          password: '%password%',
+        },
+        saveRun: false,
+        saveSnapshots: false,
+      },
+      harness.ctx
+    ),
+    /recipe 变量缺失：password/
+  )
+  assert.deepEqual(
+    harness.targetActions.map((action) => action.action),
+    ['click', 'click', 'click']
   )
   const recipeRun = await browserTools.browser_recipe.execute(
     {
@@ -901,9 +1729,12 @@ test('browser target action and recipe runner execute controlled page steps', as
       path: 'recipes/example-skeleton.json',
       inputs: {
         email: 'person@example.com',
-        password: 'secret-pass',
+        password: '%password%',
         remember: 'true',
         country: 'Canada',
+      },
+      variables: {
+        password: 'secret-pass',
       },
     },
     harness.ctx
@@ -931,7 +1762,11 @@ test('browser target action and recipe runner execute controlled page steps', as
     true
   )
   assert.equal([...harness.files.keys()].some((path) => path.startsWith('runs/')), true)
-  const runRecord = JSON.parse(harness.files.get(runArtifactPath) ?? '{}') as {
+  const runRecordContent = harness.files.get(runArtifactPath) ?? '{}'
+  assert.equal(runRecordContent.includes('secret-pass'), false)
+  const runRecord = JSON.parse(runRecordContent) as {
+    usedVariableNames: string[]
+    unusedVariableNames: string[]
     snapshotArtifacts: {
       before: Nullable<{ relativePath: string }>
       after: Nullable<{ relativePath: string }>
@@ -939,6 +1774,8 @@ test('browser target action and recipe runner execute controlled page steps', as
     snapshotSaveSkippedReason: Nullable<string>
     stepResults: Array<{ status: string }>
   }
+  assert.deepEqual(runRecord.usedVariableNames, ['password'])
+  assert.deepEqual(runRecord.unusedVariableNames, [])
   assert.equal(runRecord.snapshotArtifacts.before?.relativePath.startsWith('pages/'), true)
   assert.equal(runRecord.snapshotArtifacts.after?.relativePath.startsWith('pages/'), true)
   assert.equal(runRecord.snapshotSaveSkippedReason, null)
@@ -961,6 +1798,15 @@ test('browser target action and recipe runner execute controlled page steps', as
     (readRun as { summary: { executedStepCount: number } }).summary.executedStepCount,
     6
   )
+  assert.deepEqual(
+    (readRun as { summary: { usedVariableNames: string[] } }).summary.usedVariableNames,
+    ['password']
+  )
+  assert.deepEqual(
+    (readRun as { summary: { unusedVariableNames: string[] } }).summary.unusedVariableNames,
+    []
+  )
+  assert.equal(JSON.stringify((readRun as { summary: unknown }).summary).includes('secret-pass'), false)
   const actionCountBeforeRerun = harness.targetActions.length
   const rerunDryRun = await browserTools.browser_recipe.execute(
     {
@@ -969,10 +1815,13 @@ test('browser target action and recipe runner execute controlled page steps', as
       dryRun: true,
       inputs: {
         email: 'person@example.com',
-        password: 'secret-pass',
+        password: '%password%',
         email_2: 'backup@example.com',
         remember: 'true',
         country: 'Canada',
+      },
+      variables: {
+        password: 'secret-pass',
       },
     },
     harness.ctx
@@ -982,17 +1831,235 @@ test('browser target action and recipe runner execute controlled page steps', as
   assert.equal(harness.targetActions.length, actionCountBeforeRerun)
   assert.deepEqual(
     harness.targetActions.map((action) => action.action),
-    ['click', 'fill', 'fill', 'fill', 'fill', 'click']
+    ['click', 'click', 'click', 'fill', 'fill', 'fill', 'fill', 'click']
   )
-  assert.equal(harness.targetActions[1].value, 'person@example.com')
-  assert.equal(harness.targetActions[1].target.css, 'input[name="email"]')
-  assert.equal(harness.targetActions[2].value, 'secret-pass')
-  assert.equal(harness.targetActions[2].target.css, 'input[name="password"]')
-  assert.equal(harness.targetActions[3].value, 'true')
-  assert.equal(harness.targetActions[3].target.role, 'checkbox')
-  assert.equal(harness.targetActions[4].value, 'Canada')
-  assert.equal(harness.targetActions[4].target.role, 'combobox')
-  assert.equal(harness.targetActions[5].target.css, 'button[data-testid="sign-in"]')
+  assert.equal(harness.targetActions[3].value, 'person@example.com')
+  assert.equal(harness.targetActions[3].target.css, 'input[name="email"]')
+  assert.equal(harness.targetActions[4].value, 'secret-pass')
+  assert.equal(harness.targetActions[4].target.css, 'input[name="password"]')
+  assert.equal(harness.targetActions[5].value, 'true')
+  assert.equal(harness.targetActions[5].target.role, 'checkbox')
+  assert.equal(harness.targetActions[6].value, 'Canada')
+  assert.equal(harness.targetActions[6].target.role, 'combobox')
+  assert.equal(harness.targetActions[7].target.css, 'button[data-testid="sign-in"]')
+})
+
+test('browser target action tools route explicit focus and hover actions', async () => {
+  const harness = createBrowserHarness(true)
+
+  await browserTools.browser_act.execute(
+    {
+      action: 'target',
+      targetAction: 'focus',
+      target: { css: 'input[name="email"]' },
+    },
+    harness.ctx
+  )
+  await browserTools.browser_act.execute(
+    {
+      action: 'target',
+      targetAction: 'hover',
+      target: { css: 'button[data-testid="menu"]' },
+    },
+    harness.ctx
+  )
+
+  assert.deepEqual(
+    harness.targetActions.map((action) => action.action),
+    ['focus', 'hover']
+  )
+  assert.equal(harness.targetActions[0]?.target.css, 'input[name="email"]')
+  assert.equal(harness.targetActions[1]?.target.css, 'button[data-testid="menu"]')
+})
+
+test('browser target action tools route explicit check and uncheck actions', async () => {
+  const harness = createBrowserHarness(true)
+
+  await browserTools.browser_act.execute(
+    {
+      action: 'target',
+      targetAction: 'check',
+      target: { css: 'input[name="remember"]' },
+    },
+    harness.ctx
+  )
+  await browserTools.browser_act.execute(
+    {
+      action: 'target',
+      targetAction: 'uncheck',
+      target: { css: 'input[name="remember"]' },
+    },
+    harness.ctx
+  )
+
+  assert.deepEqual(
+    harness.targetActions.map((action) => action.action),
+    ['check', 'uncheck']
+  )
+  assert.equal(harness.targetActions[0]?.target.css, 'input[name="remember"]')
+  assert.equal(harness.targetActions[1]?.target.css, 'input[name="remember"]')
+})
+
+test('browser target action tools route explicit scroll_into_view actions without values', async () => {
+  const harness = createBrowserHarness(true)
+
+  assert.equal(
+    browserTools.browser_act.schema.safeParse({
+      action: 'target',
+      targetAction: 'scroll_into_view',
+      target: { css: 'section[data-testid="pricing"]' },
+    }).success,
+    true
+  )
+
+  await browserTools.browser_act.execute(
+    {
+      action: 'target',
+      targetAction: 'scroll_into_view',
+      target: { css: 'section[data-testid="pricing"]' },
+    },
+    harness.ctx
+  )
+
+  assert.deepEqual(
+    harness.targetActions.map((action) => action.action),
+    ['scroll_into_view']
+  )
+  assert.equal(harness.targetActions[0]?.target.css, 'section[data-testid="pricing"]')
+})
+
+test('browser target action tools route explicit clear and select_all actions without values', async () => {
+  const harness = createBrowserHarness(true)
+
+  assert.equal(
+    browserTools.browser_act.schema.safeParse({
+      action: 'target',
+      targetAction: 'clear',
+      target: { css: 'textarea[name="notes"]' },
+    }).success,
+    true
+  )
+  assert.equal(
+    browserTools.browser_act.schema.safeParse({
+      action: 'target',
+      targetAction: 'select_all',
+      target: { css: 'input[name="email"]' },
+    }).success,
+    true
+  )
+
+  await browserTools.browser_act.execute(
+    {
+      action: 'target',
+      targetAction: 'clear',
+      target: { css: 'textarea[name="notes"]' },
+    },
+    harness.ctx
+  )
+  await browserTools.browser_act.execute(
+    {
+      action: 'target',
+      targetAction: 'select_all',
+      target: { css: 'input[name="email"]' },
+    },
+    harness.ctx
+  )
+
+  assert.deepEqual(
+    harness.targetActions.map((action) => action.action),
+    ['clear', 'select_all']
+  )
+  assert.equal(harness.targetActions[0]?.target.css, 'textarea[name="notes"]')
+  assert.equal(harness.targetActions[1]?.target.css, 'input[name="email"]')
+})
+
+test('browser target action tools route explicit select actions with multiple values', async () => {
+  const harness = createBrowserHarness(true)
+
+  assert.equal(
+    browserTools.browser_act.schema.safeParse({
+      action: 'target',
+      targetAction: 'select',
+      target: { css: 'select[name="sizes"]' },
+      value: ['small', 'Medium'],
+    }).success,
+    true
+  )
+  assert.equal(
+    browserTools.browser_act.schema.safeParse({
+      action: 'target',
+      targetAction: 'select',
+      target: { css: 'select[name="sizes"]' },
+    }).success,
+    false
+  )
+
+  await browserTools.browser_act.execute(
+    {
+      action: 'target',
+      targetAction: 'select',
+      target: { css: 'select[name="sizes"]' },
+      value: ['small', 'Medium'],
+    },
+    harness.ctx
+  )
+
+  assert.deepEqual(
+    harness.targetActions.map((action) => action.action),
+    ['select']
+  )
+  assert.deepEqual(harness.targetActions[0]?.value, ['small', 'Medium'])
+})
+
+test('browser target action reports matched clicks with no observable effect', async () => {
+  const harness = createBrowserHarness(true, {
+    targetActionResult: {
+      action: 'click',
+      url: 'https://example.com',
+      matched: true,
+      selector: 'button[data-testid="save"]',
+      text: 'Save',
+      effect: {
+        observed: true,
+        urlChanged: false,
+        titleChanged: false,
+        textChanged: false,
+        before: {
+          url: 'https://example.com',
+          title: 'Settings',
+          textHash: 'same',
+          textLength: 120,
+        },
+        after: {
+          url: 'https://example.com',
+          title: 'Settings',
+          textHash: 'same',
+          textLength: 120,
+        },
+      },
+      capturedAt: 1,
+    },
+  })
+
+  const result = await browserTools.browser_act.execute(
+    {
+      action: 'target',
+      targetAction: 'click',
+      target: {
+        css: 'button[data-testid="save"]',
+        role: 'button',
+        text: 'Save',
+      },
+    },
+    harness.ctx
+  )
+
+  assert.equal((result as { matched: boolean }).matched, true)
+  assert.deepEqual((result as { actionEffect?: Record<string, unknown> }).actionEffect, {
+    source: 'target-action-effect',
+    reason: 'no-observable-change',
+    recommendedNextActions: ['inspect_page', 'observe_actions'],
+  })
 })
 
 test('browser page control tools expose navigation, scrolling, element query, and diagnostics', async () => {
@@ -1038,6 +2105,7 @@ test('browser page control tools expose navigation, scrolling, element query, an
     },
     harness.ctx
   )
+  const targets = await browserTools.browser_list_page_targets.execute({}, harness.ctx)
 
   assert.equal((navigation as { url: string }).url, 'https://example.com/settings')
   assert.deepEqual(harness.navigations, [
@@ -1061,6 +2129,470 @@ test('browser page control tools expose navigation, scrolling, element query, an
     (diagnostics as { entries: Array<{ message: string }> }).entries[0]?.message,
     'limit:5'
   )
+  assert.deepEqual(
+    (diagnostics as { summary: unknown }).summary,
+    {
+      total: 1,
+      byLevel: { error: 1 },
+      byKind: { console: 1 },
+      byOrigin: { 'https://example.com': 1 },
+      byStatus: {},
+      byResourceType: {},
+    }
+  )
+  assert.equal(harness.pageTargetListReads, 1)
+  assert.deepEqual(targets, {
+    driverKind: 'webview',
+    activeTargetId: 'current',
+    targets: [
+      {
+        id: 'current',
+        type: 'page',
+        url: 'https://example.com/settings',
+        title: 'Example',
+        active: true,
+      },
+    ],
+    capturedAt: 1,
+  })
+})
+
+test('browser_switch_page_target forwards selected target id', async () => {
+  const harness = createBrowserHarness(true)
+
+  assert.equal(
+    browserTools.browser_switch_page_target.schema.safeParse({ targetId: '' }).success,
+    false
+  )
+
+  const result = await browserTools.browser_switch_page_target.execute(
+    {
+      targetId: 'page-2',
+    },
+    harness.ctx
+  )
+
+  assert.deepEqual(harness.switchedTargets, [{ targetId: 'page-2' }])
+  assert.equal((result as { activeTargetId: string }).activeTargetId, 'page-2')
+  assert.equal((result as { target: { url: string } }).target.url, 'https://example.com/docs')
+})
+
+test('browser_list_network_events filters network diagnostics and forwards read options', async () => {
+  const entries: BrowserPageDiagnosticEntry[] = [
+    {
+      kind: 'console',
+      level: 'error',
+      message: 'console failed',
+      url: 'https://example.com/app',
+      line: 12,
+      column: null,
+      code: null,
+      capturedAt: 1,
+    },
+    {
+      kind: 'network',
+      level: 'warning',
+      message: 'POST 401 https://example.com/api/login',
+      url: 'https://example.com/api/login',
+      line: null,
+      column: null,
+      code: 401,
+      capturedAt: 2,
+      details: {
+        requestId: 'r1',
+        method: 'POST',
+        status: 401,
+        resourceType: 'Fetch',
+      },
+    },
+    {
+      kind: 'network',
+      level: 'error',
+      message: 'GET 500 https://example.com/api/report',
+      url: 'https://example.com/api/report',
+      line: null,
+      column: null,
+      code: 500,
+      capturedAt: 3,
+      details: {
+        requestId: 'r2',
+        method: 'GET',
+        status: 500,
+        resourceType: 'Fetch',
+      },
+    },
+    {
+      kind: 'network',
+      level: 'error',
+      message: 'Script request failed: net::ERR_BLOCKED_BY_CLIENT',
+      url: 'https://cdn.example.net/app.js',
+      line: null,
+      column: null,
+      code: null,
+      capturedAt: 4,
+      details: {
+        requestId: 'r3',
+        resourceType: 'Script',
+        errorText: 'net::ERR_BLOCKED_BY_CLIENT',
+      },
+    },
+  ]
+  const harness = createBrowserHarness(true, {
+    diagnostics: {
+      url: 'https://example.com',
+      title: 'Example',
+      entries,
+      summary: {
+        total: entries.length,
+        byLevel: { error: 3, warning: 1 },
+        byKind: { console: 1, network: 3 },
+        byOrigin: { 'https://example.com': 3, 'https://cdn.example.net': 1 },
+        byStatus: { '401': 1, '500': 1 },
+        byResourceType: { Fetch: 2, Script: 1 },
+      },
+      capturedAt: 10,
+    },
+  })
+  const result = await browserTools.browser_list_network_events.execute(
+    {
+      limit: 20,
+      clear: true,
+      status: 401,
+      resourceType: 'Fetch',
+    },
+    harness.ctx
+  )
+
+  assert.deepEqual(harness.pageDiagnosticReads, [{ limit: 20, clear: true }])
+  assert.equal((result as { diagnosticTotal: number }).diagnosticTotal, 4)
+  assert.equal((result as { networkTotal: number }).networkTotal, 3)
+  assert.deepEqual(
+    (result as { entries: Array<{ message: string }> }).entries.map((entry) => entry.message),
+    ['POST 401 https://example.com/api/login']
+  )
+  assert.deepEqual((result as { summary: unknown }).summary, {
+    total: 1,
+    byLevel: { warning: 1 },
+    byKind: { network: 1 },
+    byOrigin: { 'https://example.com': 1 },
+    byStatus: { '401': 1 },
+    byResourceType: { Fetch: 1 },
+  })
+})
+
+test('browser_list_network_events exposes successful network diagnostics', async () => {
+  const entries: BrowserPageDiagnosticEntry[] = [
+    {
+      kind: 'network',
+      level: 'info',
+      message: 'GET 200 https://example.com/api/profile',
+      url: 'https://example.com/api/profile',
+      line: null,
+      column: null,
+      code: 200,
+      capturedAt: 1,
+      details: {
+        requestId: 'ok-1',
+        method: 'GET',
+        status: 200,
+        resourceType: 'Fetch',
+      },
+    },
+    {
+      kind: 'network',
+      level: 'warning',
+      message: 'POST 401 https://example.com/api/login',
+      url: 'https://example.com/api/login',
+      line: null,
+      column: null,
+      code: 401,
+      capturedAt: 2,
+      details: {
+        requestId: 'r1',
+        method: 'POST',
+        status: 401,
+        resourceType: 'Fetch',
+      },
+    },
+  ]
+  const harness = createBrowserHarness(true, {
+    diagnostics: {
+      url: 'https://example.com',
+      title: 'Example',
+      entries,
+      summary: {
+        total: entries.length,
+        byLevel: { info: 1, warning: 1 },
+        byKind: { network: 2 },
+        byOrigin: { 'https://example.com': 2 },
+        byStatus: { '200': 1, '401': 1 },
+        byResourceType: { Fetch: 2 },
+      },
+      capturedAt: 10,
+    },
+  })
+
+  const successful = await browserTools.browser_list_network_events.execute(
+    {
+      limit: 20,
+      status: 200,
+      resourceType: 'Fetch',
+    },
+    harness.ctx
+  )
+  const failedOnly = await browserTools.browser_list_network_events.execute(
+    {
+      limit: 20,
+      status: 200,
+      failedOnly: true,
+    },
+    harness.ctx
+  )
+
+  assert.equal((successful as { networkTotal: number }).networkTotal, 2)
+  assert.deepEqual(
+    (successful as { entries: Array<{ message: string }> }).entries.map((entry) => entry.message),
+    ['GET 200 https://example.com/api/profile']
+  )
+  assert.deepEqual((failedOnly as { entries: unknown[] }).entries, [])
+})
+
+test('browser_get_network_response_body reads a captured response body by requestId', async () => {
+  const harness = createBrowserHarness(true)
+  const result = await (browserTools as any).browser_get_network_response_body.execute(
+    {
+      requestId: 'ok-1',
+      maxChars: 5,
+    },
+    harness.ctx
+  )
+
+  assert.deepEqual(harness.networkResponseBodyReads, [
+    {
+      requestId: 'ok-1',
+      maxChars: 5,
+    },
+  ])
+  assert.deepEqual(result, {
+    url: 'https://example.com',
+    requestId: 'ok-1',
+    body: '{"ok"',
+    base64Encoded: false,
+    bodyLength: 11,
+    returnedChars: 5,
+    bodyTruncated: true,
+    capturedAt: 1,
+  })
+})
+
+test('browser_get_network_request reads captured request and response details', async () => {
+  const harness = createBrowserHarness(true)
+  const result = await (browserTools as any).browser_get_network_request.execute(
+    {
+      requestId: 'api-1',
+      includeResponseBody: true,
+      maxBodyChars: 5,
+    },
+    harness.ctx
+  )
+
+  assert.deepEqual(harness.networkRequestDetailReads, [
+    {
+      requestId: 'api-1',
+      includeResponseBody: true,
+      maxBodyChars: 5,
+    },
+  ])
+  assert.equal(result.url, 'https://example.com')
+  assert.equal(result.requestId, 'api-1')
+  assert.deepEqual(result.request, {
+    method: 'POST',
+    url: 'https://example.com/api/profile',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    postData: '{"name":"Ada"}',
+    resourceType: 'Fetch',
+    timestamp: 10,
+    wallTime: 1_700_000_000.5,
+  })
+  assert.equal(result.response.status, 201)
+  assert.equal(result.response.encodedDataLength, 456)
+  assert.equal(result.durationMs, 200)
+  assert.equal(result.responseBody.body, '{"ok"')
+  assert.equal(result.responseBody.returnedChars, 5)
+})
+
+test('browser_list_console_events filters console diagnostics and forwards read options', async () => {
+  const entries: BrowserPageDiagnosticEntry[] = [
+    {
+      kind: 'console',
+      level: 'info',
+      message: 'ready',
+      url: 'https://example.com/app',
+      line: 10,
+      column: 2,
+      code: null,
+      capturedAt: 1,
+    },
+    {
+      kind: 'console',
+      level: 'error',
+      message: 'Uncaught TypeError: missing',
+      url: 'https://example.com/app',
+      line: 42,
+      column: 8,
+      code: null,
+      capturedAt: 2,
+      details: {
+        source: 'javascript',
+      },
+    },
+    {
+      kind: 'load-error',
+      level: 'error',
+      message: 'main frame failed',
+      url: 'https://example.com/app',
+      line: null,
+      column: null,
+      code: -3,
+      capturedAt: 3,
+    },
+    {
+      kind: 'network',
+      level: 'warning',
+      message: 'GET 404 https://example.com/api/missing',
+      url: 'https://example.com/api/missing',
+      line: null,
+      column: null,
+      code: 404,
+      capturedAt: 4,
+      details: {
+        status: 404,
+        resourceType: 'Fetch',
+      },
+    },
+  ]
+  const harness = createBrowserHarness(true, {
+    diagnostics: {
+      url: 'https://example.com',
+      title: 'Example',
+      entries,
+      summary: {
+        total: entries.length,
+        byLevel: { error: 2, info: 1, warning: 1 },
+        byKind: { console: 2, 'load-error': 1, network: 1 },
+        byOrigin: { 'https://example.com': 4 },
+        byStatus: { '404': 1 },
+        byResourceType: { Fetch: 1 },
+      },
+      capturedAt: 20,
+    },
+  })
+
+  const result = await browserTools.browser_list_console_events.execute(
+    {
+      limit: 30,
+      clear: true,
+      errorsOnly: true,
+    },
+    harness.ctx
+  )
+
+  assert.deepEqual(harness.pageDiagnosticReads, [{ limit: 30, clear: true }])
+  assert.equal((result as { diagnosticTotal: number }).diagnosticTotal, 4)
+  assert.equal((result as { consoleTotal: number }).consoleTotal, 2)
+  assert.deepEqual(
+    (result as { entries: Array<{ message: string }> }).entries.map((entry) => entry.message),
+    ['Uncaught TypeError: missing']
+  )
+  assert.deepEqual((result as { summary: unknown }).summary, {
+    total: 1,
+    byLevel: { error: 1 },
+    byKind: { console: 1 },
+    byOrigin: { 'https://example.com': 1 },
+    byStatus: {},
+    byResourceType: {},
+  })
+})
+
+test('browser_list_page_errors filters uncaught page exception diagnostics', async () => {
+  const entries: BrowserPageDiagnosticEntry[] = [
+    {
+      kind: 'console',
+      level: 'error',
+      message: 'console failed',
+      url: 'https://example.com/app',
+      line: 10,
+      column: 2,
+      code: null,
+      capturedAt: 1,
+    },
+    {
+      kind: 'page-error',
+      level: 'error',
+      message: 'TypeError: missing value',
+      url: 'https://example.com/app.js',
+      line: 41,
+      column: 7,
+      code: null,
+      capturedAt: 2,
+      details: {
+        text: 'Uncaught',
+        exceptionType: 'object',
+      },
+    },
+    {
+      kind: 'network',
+      level: 'warning',
+      message: 'GET 404 https://example.com/api/missing',
+      url: 'https://example.com/api/missing',
+      line: null,
+      column: null,
+      code: 404,
+      capturedAt: 3,
+    },
+  ] as BrowserPageDiagnosticEntry[]
+  const harness = createBrowserHarness(true, {
+    diagnostics: {
+      url: 'https://example.com',
+      title: 'Example',
+      entries,
+      summary: {
+        total: entries.length,
+        byLevel: { error: 2, warning: 1 },
+        byKind: { console: 1, 'page-error': 1, network: 1 },
+        byOrigin: { 'https://example.com': 3 },
+        byStatus: { '404': 1 },
+        byResourceType: {},
+      },
+      capturedAt: 30,
+    },
+  })
+
+  const result = await browserTools.browser_list_page_errors.execute(
+    {
+      limit: 10,
+      clear: true,
+    },
+    harness.ctx
+  )
+
+  assert.deepEqual(harness.pageDiagnosticReads, [{ limit: 10, clear: true }])
+  assert.equal((result as { diagnosticTotal: number }).diagnosticTotal, 3)
+  assert.equal((result as { pageErrorTotal: number }).pageErrorTotal, 1)
+  assert.deepEqual(
+    (result as { entries: Array<{ message: string }> }).entries.map((entry) => entry.message),
+    ['TypeError: missing value']
+  )
+  assert.deepEqual((result as { summary: unknown }).summary, {
+    total: 1,
+    byLevel: { error: 1 },
+    byKind: { 'page-error': 1 },
+    byOrigin: { 'https://example.com': 1 },
+    byStatus: {},
+    byResourceType: {},
+  })
 })
 
 test('browser generic interaction tools expose keyboard, mouse, coordinates, waits, storage, viewport, and evaluation', async () => {
@@ -1090,6 +2622,133 @@ test('browser generic interaction tools expose keyboard, mouse, coordinates, wai
   )
   assert.equal(
     browserTools.browser_evaluate_script.schema.safeParse({ script: 'document.title' }).success,
+    true
+  )
+  assert.equal(
+    browserTools.browser_act.schema.safeParse({
+      action: 'wait',
+      durationMs: 250,
+      loadState: 'domcontentloaded',
+      timeoutMs: 1000,
+    }).success,
+    true
+  )
+  assert.equal(
+    browserTools.browser_act.schema.safeParse({
+      action: 'wait',
+      loadState: 'networkidle',
+      timeoutMs: 1000,
+    }).success,
+    true
+  )
+  assert.equal(
+    browserTools.browser_act.schema.safeParse({
+      action: 'wait_for_url',
+      urlPattern: '*/settings*',
+      timeoutMs: 1000,
+    }).success,
+    true
+  )
+  assert.equal(
+    browserTools.browser_act.schema.safeParse({
+      action: 'wait_for_function',
+      expression: 'document.readyState === "complete"',
+      timeoutMs: 1000,
+    }).success,
+    true
+  )
+  assert.equal(
+    browserTools.browser_act.schema.safeParse({
+      action: 'wait_for_text',
+      text: 'Loaded profile',
+      timeoutMs: 1000,
+    }).success,
+    true
+  )
+  assert.equal(
+    browserTools.browser_act.schema.safeParse({ action: 'wait' }).success,
+    false
+  )
+  assert.equal(
+    browserTools.browser_act.schema.safeParse({
+      action: 'wait_for_selector',
+      selector: '#spinner',
+      state: 'hidden',
+      timeoutMs: 1000,
+    }).success,
+    true
+  )
+  assert.equal(
+    browserTools.browser_act.schema.safeParse({
+      action: 'drag',
+      source: { css: '[data-testid="card"]' },
+      target: { css: '[data-testid="drop-zone"]' },
+      steps: 4,
+    }).success,
+    true
+  )
+  assert.equal(
+    browserTools.browser_act.schema.safeParse({ action: 'configure_network' }).success,
+    false
+  )
+  assert.equal(
+    browserTools.browser_act.schema.safeParse({
+      action: 'configure_network',
+      mockResponses: [],
+    }).success,
+    true
+  )
+  assert.equal(
+    browserTools.browser_act.schema.safeParse({
+      action: 'configure_network',
+      offline: true,
+      extraHTTPHeaders: {
+        'X-Test-Run': 'browser-agent',
+      },
+      blockedURLPatterns: ['*://*/analytics/*'],
+      blockedResourceTypes: ['script'],
+      mockResponses: [
+        {
+          urlPattern: '*://*/api/users',
+          status: 200,
+          contentType: 'application/json',
+          body: '{"users":[]}',
+          headers: {
+            'X-Mocked': 'yes',
+          },
+        },
+      ],
+    }).success,
+    true
+  )
+  assert.equal(
+    browserTools.browser_act.schema.safeParse({ action: 'configure_emulation' }).success,
+    false
+  )
+  assert.equal(
+    browserTools.browser_act.schema.safeParse({
+      action: 'configure_emulation',
+      geolocation: {
+        latitude: 31.2304,
+        longitude: 121.4737,
+        accuracy: 12,
+      },
+    }).success,
+    true
+  )
+  assert.equal(
+    browserTools.browser_act.schema.safeParse({
+      action: 'configure_emulation',
+      colorScheme: 'dark',
+      reducedMotion: 'reduce',
+      timezoneId: 'Asia/Shanghai',
+      locale: 'zh-CN',
+      geolocation: {
+        latitude: 31.2304,
+        longitude: 121.4737,
+        accuracy: 12,
+      },
+    }).success,
     true
   )
 
@@ -1127,11 +2786,70 @@ test('browser generic interaction tools expose keyboard, mouse, coordinates, wai
     },
     harness.ctx
   )
+  const dragged = await browserTools.browser_act.execute(
+    {
+      action: 'drag',
+      source: { css: '[data-testid="card"]' },
+      target: { css: '[data-testid="drop-zone"]' },
+      steps: 4,
+    },
+    harness.ctx
+  )
   const waited = await browserTools.browser_act.execute(
     {
       action: 'wait_for_selector',
       selector: '#ready',
       visible: true,
+      timeoutMs: 1000,
+    },
+    harness.ctx
+  )
+  const pageWait = await browserTools.browser_act.execute(
+    {
+      action: 'wait',
+      durationMs: 250,
+      loadState: 'domcontentloaded',
+      timeoutMs: 1000,
+    },
+    harness.ctx
+  )
+  const networkIdleWait = await browserTools.browser_act.execute(
+    {
+      action: 'wait',
+      loadState: 'networkidle',
+      timeoutMs: 1000,
+    },
+    harness.ctx
+  )
+  const urlWait = await browserTools.browser_act.execute(
+    {
+      action: 'wait_for_url',
+      urlPattern: '*/settings*',
+      timeoutMs: 1000,
+    },
+    harness.ctx
+  )
+  const functionWait = await browserTools.browser_act.execute(
+    {
+      action: 'wait_for_function',
+      expression: 'document.readyState === "complete"',
+      timeoutMs: 1000,
+    },
+    harness.ctx
+  )
+  const textWait = await browserTools.browser_act.execute(
+    {
+      action: 'wait_for_text',
+      text: 'Loaded profile',
+      timeoutMs: 1000,
+    },
+    harness.ctx
+  )
+  const hiddenWait = await browserTools.browser_act.execute(
+    {
+      action: 'wait_for_selector',
+      selector: '#spinner',
+      state: 'hidden',
       timeoutMs: 1000,
     },
     harness.ctx
@@ -1152,9 +2870,48 @@ test('browser generic interaction tools expose keyboard, mouse, coordinates, wai
     },
     harness.ctx
   )
+  const network = await browserTools.browser_act.execute(
+    {
+      action: 'configure_network',
+      offline: true,
+      extraHTTPHeaders: {
+        'X-Test-Run': 'browser-agent',
+      },
+      blockedURLPatterns: ['*://*/analytics/*'],
+      blockedResourceTypes: ['script'],
+      mockResponses: [
+        {
+          urlPattern: '*://*/api/users',
+          status: 200,
+          contentType: 'application/json',
+          body: '{"users":[]}',
+          headers: {
+            'X-Mocked': 'yes',
+          },
+        },
+      ],
+    },
+    harness.ctx
+  )
+  const emulation = await browserTools.browser_act.execute(
+    {
+      action: 'configure_emulation',
+      colorScheme: 'dark',
+      reducedMotion: 'reduce',
+      timezoneId: 'Asia/Shanghai',
+      locale: 'zh-CN',
+      geolocation: {
+        latitude: 31.2304,
+        longitude: 121.4737,
+        accuracy: 12,
+      },
+    },
+    harness.ctx
+  )
   const storage = await browserTools.browser_read_page_storage.execute(
     {
       includeCookies: true,
+      cookieScope: 'all',
       limit: 20,
     },
     harness.ctx
@@ -1181,11 +2938,67 @@ test('browser generic interaction tools expose keyboard, mouse, coordinates, wai
   assert.equal(harness.coordinateClicks[0]?.y, 240)
   assert.equal(harness.coordinateClicks[0]?.button, 'left')
   assert.equal(harness.coordinateClicks[0]?.waitForNavigation, false)
+  assert.equal((dragged as { matched: boolean }).matched, true)
+  assert.deepEqual(harness.dragActions, [
+    {
+      source: {
+        ref: null,
+        css: '[data-testid="card"]',
+        role: null,
+        text: null,
+        name: null,
+        attributes: {},
+      },
+      target: {
+        ref: null,
+        css: '[data-testid="drop-zone"]',
+        role: null,
+        text: null,
+        name: null,
+        attributes: {},
+      },
+      steps: 4,
+    },
+  ])
   assert.equal((waited as { matched: boolean }).matched, true)
   assert.deepEqual(harness.waitedSelectors, [
     {
       selector: '#ready',
       visible: true,
+      timeoutMs: 1000,
+    },
+    {
+      selector: '#spinner',
+      state: 'hidden',
+      timeoutMs: 1000,
+    },
+  ])
+  assert.equal((hiddenWait as { matched: boolean }).matched, true)
+  assert.equal((pageWait as { timedOut: boolean }).timedOut, false)
+  assert.equal((networkIdleWait as { timedOut: boolean }).timedOut, false)
+  assert.equal((urlWait as { timedOut: boolean }).timedOut, false)
+  assert.equal((functionWait as { timedOut: boolean }).timedOut, false)
+  assert.equal((textWait as { timedOut: boolean }).timedOut, false)
+  assert.deepEqual(harness.pageWaits, [
+    {
+      durationMs: 250,
+      loadState: 'domcontentloaded',
+      timeoutMs: 1000,
+    },
+    {
+      loadState: 'networkidle',
+      timeoutMs: 1000,
+    },
+    {
+      urlPattern: '*/settings*',
+      timeoutMs: 1000,
+    },
+    {
+      functionExpression: 'document.readyState === "complete"',
+      timeoutMs: 1000,
+    },
+    {
+      text: 'Loaded profile',
       timeoutMs: 1000,
     },
   ])
@@ -1208,11 +3021,106 @@ test('browser generic interaction tools expose keyboard, mouse, coordinates, wai
       zoomFactor: 1.25,
     },
   ])
+  assert.deepEqual(network, {
+    url: 'https://example.com',
+    offline: true,
+    extraHTTPHeaders: {
+      'X-Test-Run': 'browser-agent',
+    },
+    blockedURLPatterns: ['*://*/analytics/*'],
+    blockedResourceTypes: ['script'],
+    mockResponses: [
+      {
+        urlPattern: '*://*/api/users',
+        status: 200,
+        contentType: 'application/json',
+        body: '{"users":[]}',
+        headers: {
+          'X-Mocked': 'yes',
+        },
+      },
+    ],
+    capturedAt: 1,
+  })
+  assert.deepEqual(harness.networkControls, [
+    {
+      offline: true,
+      extraHTTPHeaders: {
+        'X-Test-Run': 'browser-agent',
+      },
+      blockedURLPatterns: ['*://*/analytics/*'],
+      blockedResourceTypes: ['script'],
+      mockResponses: [
+        {
+          urlPattern: '*://*/api/users',
+          status: 200,
+          contentType: 'application/json',
+          body: '{"users":[]}',
+          headers: {
+            'X-Mocked': 'yes',
+          },
+        },
+      ],
+    },
+  ])
+  assert.deepEqual(emulation, {
+    url: 'https://example.com',
+    colorScheme: 'dark',
+    reducedMotion: 'reduce',
+    timezoneId: 'Asia/Shanghai',
+    locale: 'zh-CN',
+    geolocation: {
+      latitude: 31.2304,
+      longitude: 121.4737,
+      accuracy: 12,
+    },
+    capturedAt: 1,
+  })
+  assert.deepEqual(harness.emulationControls, [
+    {
+      colorScheme: 'dark',
+      reducedMotion: 'reduce',
+      timezoneId: 'Asia/Shanghai',
+      locale: 'zh-CN',
+      geolocation: {
+        latitude: 31.2304,
+        longitude: 121.4737,
+        accuracy: 12,
+      },
+    },
+  ])
   assert.equal((storage as { cookies?: Array<{ name: string }> }).cookies?.[0]?.name, 'seen')
+  assert.equal(harness.storageReads[0]?.cookieScope, 'all')
   assert.equal((evaluated as { ok: boolean }).ok, true)
   assert.equal(harness.evaluatedScripts[0]?.script, 'document.title')
   assert.equal(harness.evaluatedScripts[0]?.mode, 'expression')
   assert.equal(harness.evaluatedScripts[0]?.timeoutMs, 1000)
+})
+
+test('browser event tools wait for pending download events', async () => {
+  const harness = createBrowserHarness(true)
+  setTimeout(() => {
+    harness.pendingEvents.push({
+      id: 'pending-download-1',
+      kind: 'download',
+      createdAt: Date.now(),
+      details: {
+        filename: 'report.pdf',
+        url: 'https://example.com/report.pdf',
+      },
+    })
+  }, 20)
+
+  const result = await browserTools.browser_wait_for_pending_event.execute(
+    {
+      kind: 'download',
+      timeoutMs: 1000,
+    },
+    harness.ctx
+  )
+
+  assert.equal((result as { matched: boolean }).matched, true)
+  assert.equal((result as { event?: { id: string } }).event?.id, 'pending-download-1')
 })
 
 test('browser tool surfaces accept compact preset and guided inputs', () => {
@@ -1262,8 +3170,64 @@ test('browser tool surfaces accept compact preset and guided inputs', () => {
     }
   )
 
+  const networkEvents = browserTools.browser_list_network_events.surfaces?.guided?.schema.safeParse({
+    status: 401,
+    resourceType: 'Fetch',
+    failedOnly: true,
+  })
+  assert.equal(networkEvents?.success, true)
+  if (!networkEvents?.success) throw new Error('expected guided network events to parse')
+  assert.deepEqual(
+    browserTools.browser_list_network_events.surfaces?.guided?.normalize?.(
+      networkEvents.data,
+      null as any
+    ),
+    {
+      status: 401,
+      resourceType: 'Fetch',
+      failedOnly: true,
+      limit: 50,
+    }
+  )
+
+  const consoleEvents = browserTools.browser_list_console_events.surfaces?.guided?.schema.safeParse({
+    level: 'error',
+    errorsOnly: true,
+  })
+  assert.equal(consoleEvents?.success, true)
+  if (!consoleEvents?.success) throw new Error('expected guided console events to parse')
+  assert.deepEqual(
+    browserTools.browser_list_console_events.surfaces?.guided?.normalize?.(
+      consoleEvents.data,
+      null as any
+    ),
+    {
+      level: 'error',
+      errorsOnly: true,
+      limit: 50,
+    }
+  )
+
+  const pageErrors = browserTools.browser_list_page_errors.surfaces?.guided?.schema.safeParse({
+    clear: true,
+  })
+  assert.equal(pageErrors?.success, true)
+  if (!pageErrors?.success) throw new Error('expected guided page errors to parse')
+  assert.deepEqual(
+    browserTools.browser_list_page_errors.surfaces?.guided?.normalize?.(
+      pageErrors.data,
+      null as any
+    ),
+    {
+      clear: true,
+      limit: 50,
+    }
+  )
+
   const storage = browserTools.browser_read_page_storage.surfaces?.guided?.schema.safeParse({
     includeCookies: true,
+    storageScope: 'all-origins',
+    cookieScope: 'all',
   })
   assert.equal(storage?.success, true)
   if (!storage?.success) throw new Error('expected guided storage read to parse')
@@ -1274,6 +3238,8 @@ test('browser tool surfaces accept compact preset and guided inputs', () => {
     ),
     {
       includeCookies: true,
+      storageScope: 'all-origins',
+      cookieScope: 'all',
       limit: 50,
     }
   )
@@ -1645,6 +3611,35 @@ test('media_sources evaluate preset builds media enumeration script', () => {
   assert.equal(normalized.mode, 'function-body')
   assert.match(normalized.script, /querySelectorAll\("img"\)/)
   assert.match(normalized.script, /items\.slice\(0, 5\)/)
+})
+
+test('agent-browser style get and is evaluate presets build element state scripts', () => {
+  const cases = [
+    { preset: 'selector_value', expected: /value\.slice\(0, 120\)/ },
+    { preset: 'selector_enabled', expected: /aria-disabled/ },
+    { preset: 'selector_checked', expected: /aria-checked/ },
+    { preset: 'selector_box', expected: /getBoundingClientRect/ },
+    { preset: 'selector_styles', expected: /getComputedStyle/ },
+  ] as const
+
+  for (const entry of cases) {
+    const parsed = browserTools.browser_evaluate_script.surfaces?.preset?.schema.safeParse({
+      preset: entry.preset,
+      selector: 'input[name="email"]',
+      maxChars: 120,
+    })
+    if (!parsed?.success) throw new Error(`expected ${entry.preset} preset to parse`)
+
+    const normalized = browserTools.browser_evaluate_script.surfaces?.preset?.normalize?.(
+      parsed.data,
+      {} as any
+    )
+    if (!normalized) throw new Error(`expected ${entry.preset} preset normalize`)
+
+    assert.equal(normalized.mode, 'function-body')
+    assert.match(normalized.script, /querySelector/)
+    assert.match(normalized.script, entry.expected)
+  }
 })
 
 test('browser fetch tools are registered in collection', () => {

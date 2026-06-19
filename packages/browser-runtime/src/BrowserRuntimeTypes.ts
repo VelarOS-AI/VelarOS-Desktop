@@ -7,6 +7,12 @@ import type {
   BrowserUserActivitySummary,
 } from '@velaros/core/types'
 
+import type { BrowserPageDriverFactory } from './BrowserPageDriver'
+import type {
+  CdpExternalBrowserLaunchOptions,
+  CdpExternalBrowserSession,
+} from './CdpExternalBrowserLauncher'
+
 /** 内嵌浏览器默认视口，和桌面常见窗口比例接近。 */
 export const DEFAULT_BROWSER_VIEWPORT = {
   width: 1365,
@@ -56,7 +62,13 @@ export interface BrowserUnmanagedPermissionRequest {
   embeddingOrigin: Nullable<string>
 }
 
+export interface BrowserExternalPageLauncher {
+  launch(options?: CdpExternalBrowserLaunchOptions): Promise<CdpExternalBrowserSession>
+}
+
 export interface ElectronBrowserRuntimeOptions {
+  createPageDriver?: BrowserPageDriverFactory
+  externalBrowserLauncher?: LooseOptional<BrowserExternalPageLauncher>
   onSessionSiteChange?: (
     sessionId: string,
     url: string,

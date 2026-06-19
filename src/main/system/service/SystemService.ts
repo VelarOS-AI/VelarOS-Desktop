@@ -26,6 +26,7 @@ import {
   type SystemCaptureWorkspaceCheckpointResult,
   type SystemDefaultEditorOption,
   type SystemDeleteWorkspaceCheckpointRequest,
+  type SystemExternalBrowserPageLaunchRequest,
   type SystemFileChangePreviewResult,
   type SystemFileChangeRequest,
   type SystemLocalAttachmentFileRequest,
@@ -128,6 +129,12 @@ class SystemService {
     request: SystemBrowserPagePresentationRequest
   ): Promise<BrowserPageWindowState> {
     return this.browserService.attachBrowserPage(request)
+  }
+
+  public launchExternalBrowserPage(
+    request: SystemExternalBrowserPageLaunchRequest
+  ): Promise<BrowserPageWindowState> {
+    return this.browserService.launchExternalBrowserPage(request)
   }
 
   public detachBrowserPage(sessionId: string): Promise<BrowserPageWindowState> {

@@ -5,7 +5,9 @@ import {
   BrowserWorkspaceArtifactDirectoryMap,
   BrowserWorkspaceArtifactManager,
 } from '@velaros/browser-runtime'
+import { isPresent } from '@velaros/core'
 import { AppError } from '@velaros/core/error'
+import { logRuntime } from '@velaros/core/logger'
 import type {
   BrowserElementSelection,
   BrowserPageNavigationResult,
@@ -24,6 +26,7 @@ import type {
   SystemBrowserSaveRecipeStepResult,
   SystemBrowserScreenshotRequest,
   SystemBrowserSiteRequest,
+  SystemExternalBrowserPageLaunchRequest,
   SystemOverview,
 } from '@velaros/core/types'
 import {
@@ -55,6 +58,8 @@ const BrowserArtifactKindByDirectory = Object.fromEntries(
  * 绑定到 WorkspaceRootService。浏览器 artifact/recipe 读取时会临时进入对应网站 workspace。
  */
 class SystemBrowserService {
+  private readonly log = logRuntime.tag('SystemBrowserService')
+
   constructor(
     private readonly systemDomainService: SystemDomainService,
     private readonly workspaceRootService: WorkspaceRootService,
@@ -71,6 +76,27 @@ class SystemBrowserService {
       browserContext,
       request.webContentsId,
       request.navigationHistory
+    )
+  }
+
+  /** 启动外部 CDP 浏览器窗口并挂接到当前 session。 */
+  public launchExternalBrowserPage(
+    request: SystemExternalBrowserPageLaunchRequest
+  ): Promise<BrowserPageWindowState> {
+    const browserContext = this.getBrowserContext(request.sessionId)
+    const launchOptions: Omit<SystemExternalBrowserPageLaunchRequest, 'sessionId'> = {}
+    if (request.url) launchOptions.url = request.url
+    if (request.executablePath) launchOptions.executablePath = request.executablePath
+    if (request.userDataDir) launchOptions.userDataDir = request.userDataDir
+    if (request.profileDirectory) launchOptions.profileDirectory = request.profileDirectory
+    if (isPresent(request.useRealKeychain)) launchOptions.useRealKeychain = request.useRealKeychain
+    if (request.args) launchOptions.args = request.args
+    if (isPresent(request.timeoutMs)) launchOptions.timeoutMs = request.timeoutMs
+
+    return this.browserRuntime.launchExternalBrowserPage(
+      request.sessionId,
+      browserContext,
+      launchOptions
     )
   }
 
@@ -197,7 +223,11 @@ class SystemBrowserService {
       const existing = await access.readFile(recipePath, 1, undefined, 500000)
       skeleton = JSON.parse(existing.content) as BrowserRecipeSkeleton
       skeleton.suggestedSteps = [...(skeleton.suggestedSteps ?? []), step]
-    } catch {
+    } catch (error) {
+      this.log.debug('读取现有浏览器 recipe skeleton 失败，创建新的 picker steps recipe', {
+        recipePath,
+        error: AppError.from(error).message,
+      })
       skeleton = {
         version: 1,
         url: browserContext.url,
@@ -216,7 +246,7 @@ class SystemBrowserService {
       context: browserContext,
       kind: 'recipe',
       format: 'json',
-      content: `${JSON.stringify(skeleton, null, 2)}\n`,
+      content: `${JSON.stringifyPretty(skeleton)}\n`,
       name: recipePath.replace(/^recipes\//, '').replace(/\.json$/, ''),
       overwrite: true,
     })
@@ -247,7 +277,7 @@ function buildRecipeStepFromSelection(input: {
     css: input.selection.target?.css ?? input.selection.selector,
     role: input.selection.target?.role ?? input.selection.role,
     text: input.selection.target?.text ?? input.selection.text,
-    name: input.selection.target?.name ?? input.selection.attributes?.name ?? null,
+    name: toNullable(input.selection.target?.name ?? input.selection.attributes?.name),
     attributes: input.selection.target?.attributes ?? input.selection.attributes,
   }
 

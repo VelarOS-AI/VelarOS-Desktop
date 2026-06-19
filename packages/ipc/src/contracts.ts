@@ -116,6 +116,7 @@ import type {
   SystemCaptureWorkspaceCheckpointResult,
   SystemDefaultEditorOption,
   SystemDeleteWorkspaceCheckpointRequest,
+  SystemExternalBrowserPageLaunchRequest,
   SystemFileChangePreviewResult,
   SystemFileChangeRequest,
   SystemLocalAttachmentFileRequest,
@@ -599,6 +600,10 @@ export type IpcRequestContracts = {
   >
   [IpcChannel.System_AttachBrowserPage]: IpcRequestContract<
     SystemBrowserPagePresentationRequest,
+    Result<BrowserPageWindowState>
+  >
+  [IpcChannel.System_LaunchExternalBrowserPage]: IpcRequestContract<
+    SystemExternalBrowserPageLaunchRequest,
     Result<BrowserPageWindowState>
   >
   [IpcChannel.System_DetachBrowserPage]: IpcRequestContract<

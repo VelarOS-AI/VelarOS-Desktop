@@ -1,3 +1,15 @@
+import type {
+  BrowserColorScheme as CoreBrowserColorScheme,
+  BrowserEmulationOptions as CoreBrowserEmulationOptions,
+  BrowserEmulationResult as CoreBrowserEmulationResult,
+  BrowserGeolocationOptions as CoreBrowserGeolocationOptions,
+  BrowserGeolocationState as CoreBrowserGeolocationState,
+  BrowserNetworkControlOptions as CoreBrowserNetworkControlOptions,
+  BrowserNetworkControlResult as CoreBrowserNetworkControlResult,
+  BrowserNetworkMockResponse as CoreBrowserNetworkMockResponse,
+  BrowserReducedMotion as CoreBrowserReducedMotion,
+} from '@velaros/core/types'
+
 export interface BrowserSiteContext {
   url: string
   workspaceRoot: string
@@ -25,11 +37,21 @@ export interface BrowserWorkspaceArtifactRecord {
   savedAt: number
 }
 
+export interface BrowserElementFrameHint {
+  css: Nullable<string>
+  name: Nullable<string>
+  title: Nullable<string>
+  url: Nullable<string>
+}
+
 export interface BrowserElementTargetHint {
+  /** 来自最近一次页面 snapshot/inspection 的短引用，如 @e3。 */
+  ref?: LooseOptional<string>
   css: Nullable<string>
   role: Nullable<string>
   text: Nullable<string>
   name: Nullable<string>
+  frame?: LooseOptional<BrowserElementFrameHint>
   attributes: Record<string, string>
 }
 
@@ -44,9 +66,17 @@ export interface BrowserPageLink {
   target: Nullable<BrowserElementTargetHint>
 }
 
+export type BrowserPageActionRole =
+  | 'button'
+  | 'submit'
+  | 'link'
+  | 'combobox'
+  | 'option'
+  | 'menuitem'
+
 export interface BrowserPageAction {
   text: string
-  role: 'button' | 'submit' | 'link'
+  role: BrowserPageActionRole
   target: Nullable<BrowserElementTargetHint>
 }
 
@@ -57,6 +87,16 @@ export interface BrowserPageFormField {
   placeholder: Nullable<string>
   required: boolean
   target: Nullable<BrowserElementTargetHint>
+}
+
+export type BrowserPageSnapshotSource = 'dom-inspection' | 'cdp-accessibility'
+
+export interface BrowserPageSnapshot {
+  mode: 'compact'
+  source: BrowserPageSnapshotSource
+  lines: string[]
+  refCount: number
+  truncated: boolean
 }
 
 export interface BrowserPageInspection {
@@ -71,6 +111,7 @@ export interface BrowserPageInspection {
   links: BrowserPageLink[]
   actions: BrowserPageAction[]
   formFields: BrowserPageFormField[]
+  snapshot?: BrowserPageSnapshot
   capturedAt: number
 }
 
@@ -142,12 +183,57 @@ export interface BrowserRecipeSkeleton {
   generatedAt: number
 }
 
-export type BrowserTargetActionKind = 'click' | 'fill'
+export type BrowserTargetActionKind =
+  | 'click'
+  | 'fill'
+  | 'select'
+  | 'clear'
+  | 'select_all'
+  | 'scroll_into_view'
+  | 'focus'
+  | 'hover'
+  | 'check'
+  | 'uncheck'
+
+export type BrowserTargetActionValue = string | string[]
 
 export interface BrowserTargetActionOptions {
   action: BrowserTargetActionKind
   target: BrowserElementTargetHint
-  value?: string
+  value?: BrowserTargetActionValue
+}
+
+export interface BrowserDragOptions {
+  source: BrowserElementTargetHint
+  target: BrowserElementTargetHint
+  steps?: number
+  waitForNavigation?: boolean
+}
+
+export interface BrowserDragEndpointResult {
+  matched: boolean
+  selector: Nullable<string>
+  text: Nullable<string>
+  point: Nullable<{ x: number; y: number }>
+}
+
+export type BrowserDragFailureReason =
+  | 'source-not-found'
+  | 'target-not-found'
+  | 'not-interactable'
+
+export interface BrowserDragResult {
+  url: string
+  matched: boolean
+  source: BrowserDragEndpointResult
+  target: BrowserDragEndpointResult
+  startX: Nullable<number>
+  startY: Nullable<number>
+  endX: Nullable<number>
+  endY: Nullable<number>
+  steps: number
+  failureReason: Nullable<BrowserDragFailureReason>
+  capturedAt: number
 }
 
 export interface BrowserPageScrollOptions {
@@ -168,17 +254,47 @@ export interface BrowserElementQueryOptions {
 
 export interface BrowserWaitForSelectorOptions {
   selector: string
+  state?: BrowserWaitForSelectorState
   visible?: boolean
   timeoutMs?: number
 }
+
+export type BrowserWaitForSelectorState = 'attached' | 'visible' | 'hidden' | 'detached'
+
+export type BrowserPageWaitLoadState = 'domcontentloaded' | 'load' | 'networkidle'
+
+export interface BrowserPageWaitOptions {
+  durationMs?: number
+  loadState?: BrowserPageWaitLoadState
+  urlPattern?: string
+  functionExpression?: string
+  text?: string
+  timeoutMs?: number
+}
+
+export type BrowserNetworkControlOptions = CoreBrowserNetworkControlOptions
+export type BrowserNetworkMockResponse = CoreBrowserNetworkMockResponse
+export type BrowserNetworkControlResult = CoreBrowserNetworkControlResult
+export type BrowserColorScheme = CoreBrowserColorScheme
+export type BrowserReducedMotion = CoreBrowserReducedMotion
+export type BrowserGeolocationOptions = CoreBrowserGeolocationOptions
+export type BrowserGeolocationState = CoreBrowserGeolocationState
+export type BrowserEmulationOptions = CoreBrowserEmulationOptions
+export type BrowserEmulationResult = CoreBrowserEmulationResult
 
 export interface BrowserPageStorageOptions {
   includeLocalStorage?: boolean
   includeSessionStorage?: boolean
   includeCookies?: boolean
+  storageScope?: BrowserStorageScope
+  cookieScope?: BrowserCookieScope
   limit?: number
   maxValueChars?: number
 }
+
+export type BrowserStorageScope = 'current-origin' | 'all-origins'
+
+export type BrowserCookieScope = 'current-url' | 'all'
 
 export type BrowserEvaluateScriptMode = 'expression' | 'function-body'
 

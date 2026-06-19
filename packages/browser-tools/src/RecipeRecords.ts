@@ -8,6 +8,7 @@ import type {
 import { createArtifactManager } from './Context'
 import { isSameBrowserOrigin } from './RecipePaths'
 import type { BrowserRecipeExecutionPlan, BrowserRecipeRunStepResult } from './RecipePlan'
+import type { BrowserRecipeVariableResolution } from './RecipeVariables'
 import type { ToolContext } from './Types'
 
 /** run record 中记录的 before/after snapshot artifact。 */
@@ -50,6 +51,12 @@ interface BrowserRecipeRunRecordArtifact {
   unusedInputNames: string[]
   /** 缺失输入详情。 */
   missingInputs: BrowserRecipeExecutionPlan['missingInputs']
+  /** 本次输入中实际引用的变量占位符名，不包含变量值。 */
+  usedVariableNames: string[]
+  /** 调用方传入但未被输入占位符使用的变量名。 */
+  unusedVariableNames: string[]
+  /** dryRun 中发现、真实执行前会要求补齐的变量名。 */
+  missingVariableNames: string[]
   /** before/after 快照 artifact。 */
   snapshotArtifacts: BrowserRecipeRunSnapshotArtifacts
   /** 快照未保存的原因。 */
@@ -79,7 +86,13 @@ type BrowserRecipeRunStepSummaryFields = Pick<
 
 type BrowserRecipeRunInputFields = Pick<
   BrowserRecipeRunRecordArtifact,
-  'requiredInputNames' | 'optionalInputNames' | 'unusedInputNames' | 'missingInputs'
+  | 'requiredInputNames'
+  | 'optionalInputNames'
+  | 'unusedInputNames'
+  | 'missingInputs'
+  | 'usedVariableNames'
+  | 'unusedVariableNames'
+  | 'missingVariableNames'
 >
 
 type BrowserRecipeRunArtifactFields = Pick<
@@ -96,6 +109,7 @@ export function buildBrowserRecipeRunRecord(input: {
   finishedAt: number
   activeBrowserContext: LooseOptional<BrowserSiteContext>
   executionPlan: BrowserRecipeExecutionPlan
+  variableResolution: BrowserRecipeVariableResolution
   stepResults: BrowserRecipeRunStepResult[]
   snapshotArtifacts: BrowserRecipeRunSnapshotArtifacts
   snapshotSaveSkippedReason: LooseOptional<string>
@@ -126,6 +140,9 @@ export function buildBrowserRecipeRunRecord(input: {
     optionalInputNames: input.executionPlan.inputNames.optionalInputNames,
     unusedInputNames: input.executionPlan.unusedInputNames,
     missingInputs: input.executionPlan.missingInputs,
+    usedVariableNames: input.variableResolution.usedVariableNames,
+    unusedVariableNames: input.variableResolution.unusedVariableNames,
+    missingVariableNames: input.variableResolution.missingVariableNames,
   } satisfies BrowserRecipeRunInputFields
   const artifactFields = {
     snapshotArtifacts: input.snapshotArtifacts,

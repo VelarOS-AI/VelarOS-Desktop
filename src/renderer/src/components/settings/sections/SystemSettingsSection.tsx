@@ -57,6 +57,18 @@ export function SystemSettingsSection(): ReactElement {
           />
         </SettingsRow>
 
+        <SettingsRow
+          title={settings.browserAutomationMode.label}
+          description={settings.browserAutomationMode.hint}
+        >
+          <Select
+            size="sm"
+            value={settings.browserAutomationMode.value}
+            options={settings.browserAutomationMode.options}
+            onChange={settings.browserAutomationMode.onChange}
+          />
+        </SettingsRow>
+
         <SettingsRow title={settings.primaryColor.label} description={settings.primaryColor.hint}>
           <Input
             aria-label={settings.primaryColor.label}

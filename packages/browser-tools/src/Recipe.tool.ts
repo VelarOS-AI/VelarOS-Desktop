@@ -221,6 +221,7 @@ const browserReadRecipeSkeleton = defineBrowserTool<{
 const browserRunRecipeSkeleton = defineBrowserTool<{
   path: string
   inputs?: Record<string, string>
+  variables?: Record<string, string>
   maxSteps?: number
   dryRun?: boolean
   stopOnMiss?: boolean
@@ -256,6 +257,15 @@ const browserRunRecipeSkeleton = defineBrowserTool<{
       .describe(
         parameterDescription({
           description: '按 skeleton input.name 传入的字段值。',
+        })
+      ),
+    variables: z
+      .record(z.string(), z.string())
+      .optional()
+      .describe(
+        parameterDescription({
+          description: '执行时用于替换 inputs 中 %variableName% 占位符的变量值。',
+          notes: ['变量值只用于执行，不写入 runs/ 运行记录。'],
         })
       ),
     maxSteps: z.number().int().positive().max(50).optional().describe(
@@ -339,6 +349,7 @@ const browserReadRecipeRun = defineBrowserTool<{
 const browserRerunRecipeFromRun = defineBrowserTool<{
   path: string
   inputs?: Record<string, string>
+  variables?: Record<string, string>
   maxSteps?: number
   dryRun?: boolean
   stopOnMiss?: boolean
@@ -368,6 +379,15 @@ const browserRerunRecipeFromRun = defineBrowserTool<{
       .describe(
         parameterDescription({
           description: '重跑时按 recipe input.name 传入的字段值。',
+        })
+      ),
+    variables: z
+      .record(z.string(), z.string())
+      .optional()
+      .describe(
+        parameterDescription({
+          description: '重跑时用于替换 inputs 中 %variableName% 占位符的变量值。',
+          notes: ['变量值只用于执行，不复用或写入历史 run。'],
         })
       ),
     maxSteps: z.number().int().positive().max(50).optional().describe(
@@ -478,6 +498,7 @@ const browserRecipe = defineBrowserTool<z.input<typeof browserRecipeSchema>>({
           {
             path: parsed.path,
             inputs: parsed.inputs,
+            variables: parsed.variables,
             maxSteps: parsed.maxSteps,
             dryRun: parsed.dryRun,
             stopOnMiss: parsed.stopOnMiss,

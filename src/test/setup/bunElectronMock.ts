@@ -17,6 +17,28 @@ const appStub = {
   getVersion: (): string => '0.0.0-test',
 }
 
+const nativeImageStub = {
+  createEmpty: (): ReturnType<typeof createNativeImageStub> => createNativeImageStub(),
+  createFromBuffer: (bytes: Buffer): ReturnType<typeof createNativeImageStub> =>
+    createNativeImageStub(bytes),
+}
+
+function createNativeImageStub(bytes: Buffer<ArrayBufferLike> = Buffer.alloc(0)): {
+  isEmpty: () => boolean
+  getSize: () => { width: number; height: number }
+  resize: () => ReturnType<typeof createNativeImageStub>
+  toBitmap: () => Buffer<ArrayBufferLike>
+  toPNG: () => Buffer<ArrayBufferLike>
+} {
+  return {
+    isEmpty: () => false,
+    getSize: () => ({ width: 1, height: 1 }),
+    resize: () => createNativeImageStub(bytes),
+    toBitmap: () => Buffer.alloc(64 * 64 * 4),
+    toPNG: () => bytes,
+  }
+}
+
 void mock.module('electron', () => ({
   ipcMain: ipcMainStub,
   app: appStub,
@@ -27,8 +49,8 @@ void mock.module('electron', () => ({
     showItemInFolder: (): void => undefined,
   },
   dialog: {},
-  nativeImage: { createEmpty: (): Record<string, never> => ({}) },
+  nativeImage: nativeImageStub,
   session: {},
   contextBridge: { exposeInMainWorld: (): void => undefined },
-  default: { ipcMain: ipcMainStub, app: appStub },
+  default: { ipcMain: ipcMainStub, app: appStub, nativeImage: nativeImageStub },
 }))

@@ -2,7 +2,7 @@ import { type MutableRefObject, type RefObject, useCallback, useRef } from 'reac
 
 import { AppError } from '@velaros/core/error'
 import { Result } from '@velaros/core/result'
-import type { BrowserNavigationHistoryRestore } from '@velaros/core/types'
+import type { BrowserAutomationMode, BrowserNavigationHistoryRestore } from '@velaros/core/types'
 import type { TimerLease } from '@velaros/core/utils/TimerScope'
 
 import type {
@@ -17,6 +17,8 @@ const log = Log.tag('browser-page-stage-attachment')
 export interface UseBrowserPageStageAttachmentOptions {
   sessionId: string
   hasBrowserContext: boolean
+  browserAutomationMode: BrowserAutomationMode
+  browserUrl: Nullable<string>
   webviewRef: RefObject<Nullable<BrowserWebviewElement>>
   navigationHistory?: BrowserNavigationHistoryRestore
   setPageState: (state: BrowserPageDisplayState) => void
@@ -37,6 +39,8 @@ export interface BrowserPageStageAttachment {
 export function useBrowserPageStageAttachment({
   sessionId,
   hasBrowserContext,
+  browserAutomationMode,
+  browserUrl,
   webviewRef,
   navigationHistory,
   setPageState,
@@ -45,6 +49,7 @@ export function useBrowserPageStageAttachment({
   endPagePresenting,
 }: UseBrowserPageStageAttachmentOptions): BrowserPageStageAttachment {
   const sessionIdRef = useLatest(sessionId)
+  const browserUrlLatest = useLatest(browserUrl)
   const navigationHistoryLatest = useLatest(navigationHistory)
 
   const timers = useTimerScope('useBrowserPageStageAttachment')
@@ -65,6 +70,26 @@ export function useBrowserPageStageAttachment({
     const targetSessionId = sessionId
 
     if (!hasBrowserContext) return true
+
+    if (browserAutomationMode === 'external') {
+      const launchUrl = browserUrlLatest.current?.trim() || undefined
+      const state = Result.unwrap(
+        await rendererIpc.browser.launchExternalBrowserPage(targetSessionId, {
+          url: launchUrl,
+        })
+      )
+
+      if (sessionIdRef.current !== targetSessionId) return true
+
+      setPageState({
+        canGoBack: state.canGoBack,
+        canGoForward: state.canGoForward,
+        url: state.url,
+        title: state.title,
+      })
+      setPresentationError(null)
+      return true
+    }
 
     let webContentsId: number | undefined
     try {
@@ -116,6 +141,8 @@ export function useBrowserPageStageAttachment({
 
     return true
   }, [
+    browserAutomationMode,
+    browserUrlLatest,
     hasBrowserContext,
     navigationHistoryLatest,
     sessionId,

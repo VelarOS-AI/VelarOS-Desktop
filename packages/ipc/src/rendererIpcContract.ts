@@ -104,6 +104,7 @@ import type {
   SystemConfig,
   SystemDefaultEditorOption,
   SystemDeleteWorkspaceCheckpointRequest,
+  SystemExternalBrowserPageLaunchRequest,
   SystemFileChangePreviewResult,
   SystemLocalAttachmentFileRequest,
   SystemLocalAttachmentFileResult,
@@ -475,6 +476,10 @@ export interface RendererIpcMethodTable {
     webContentsId: number,
     navigationHistory?: BrowserNavigationHistoryRestore
   ) => Promise<Result<BrowserPageWindowState>>
+  launchExternalBrowserPage: (
+    sessionId: string,
+    options?: Omit<SystemExternalBrowserPageLaunchRequest, 'sessionId'>
+  ) => Promise<Result<BrowserPageWindowState>>
   detachBrowserPage: (sessionId: string) => Promise<Result<BrowserPageWindowState>>
   navigateBrowserPage: (
     sessionId: string,
@@ -748,6 +753,7 @@ export interface RendererIpcApi {
   >
   browser: RendererIpcMethodPick<
     | 'attachBrowserPage'
+    | 'launchExternalBrowserPage'
     | 'detachBrowserPage'
     | 'navigateBrowserPage'
     | 'captureBrowserPageScreenshot'

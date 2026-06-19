@@ -9,6 +9,7 @@
 
 import { useMemo } from 'react'
 
+import { useSystemConfig } from '@hooks/app/provider/AppConfigProvider'
 import { deriveChatBrowserSiteUrls } from '@hooks/chat/browser/chatBrowserWorkspaceDerived'
 import { useBrowserPageStage } from '@hooks/chat/browser/useBrowserPageStage'
 import type {
@@ -33,6 +34,9 @@ export function useChatBrowserWorkspaceSurface({
   persistedBrowserSiteUrls,
   sessionId,
 }: UseChatBrowserWorkspaceSurfaceOptions): ChatBrowserWorkspaceSurfaceModel {
+  const {
+    browser: { config: browserConfig },
+  } = useSystemConfig()
   const browserSiteUrls = useMemo(
     () => deriveChatBrowserSiteUrls(browserContext, persistedBrowserSiteUrls),
     [browserContext, persistedBrowserSiteUrls]
@@ -48,6 +52,7 @@ export function useChatBrowserWorkspaceSurface({
   const stage = useBrowserPageStage({
     sessionId,
     browserContext,
+    browserAutomationMode: browserConfig.automationMode,
     navigationHistory: browserNavigationHistory,
     onExit: leaveBrowserSite,
   })
@@ -60,6 +65,7 @@ export function useChatBrowserWorkspaceSurface({
 
   return {
     browserContext,
+    browserAutomationMode: browserConfig.automationMode,
     browserSiteUrls,
     isBrowserLayoutActive: !!browserContext,
     openBrowserHome,

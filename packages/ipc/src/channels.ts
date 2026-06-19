@@ -148,6 +148,7 @@ export enum IpcChannel {
   System_GetBrowserRecipeSkeletonPreview = 'system:get-browser-recipe-skeleton-preview',
   System_SaveBrowserRecipeStepFromSelection = 'system:save-browser-recipe-step-from-selection',
   System_AttachBrowserPage = 'system:attach-browser-page',
+  System_LaunchExternalBrowserPage = 'system:launch-external-browser-page',
   System_DetachBrowserPage = 'system:detach-browser-page',
   System_NavigateBrowserPage = 'system:navigate-browser-page',
   System_EnterBrowserSite = 'system:enter-browser-site',

@@ -1,8 +1,8 @@
-import type electron from 'electron'
-
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
+
+import type { BrowserPageDriverDownloadItem } from './BrowserPageDriver'
 
 const DefaultDialogTimeoutMs = 30_000
 const DefaultPermissionTimeoutMs = 15_000
@@ -35,7 +35,7 @@ interface PendingDownloadEntry {
   url: Nullable<string>
   mimeType: string
   totalBytes: number
-  item: electron.DownloadItem
+  item: BrowserPageDriverDownloadItem
   createdAt: number
   settled: boolean
 }
@@ -179,7 +179,7 @@ class BrowserPendingEventsBroker {
 
   public handleIncomingDownload(input: {
     sessionId: string
-    item: electron.DownloadItem
+    item: BrowserPageDriverDownloadItem
     url: Nullable<string>
   }): void {
     const id = this.createEventId()

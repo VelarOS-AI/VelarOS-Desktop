@@ -571,12 +571,17 @@ class ConfigNormalizer {
   /** 归一化浏览器配置。 */
   private normalizeBrowserConfig(input: PersistedBrowserConfigInput): SystemConfig['browser'] {
     const searchEngine = input?.searchEngine
+    const automationMode = input?.automationMode
 
     return {
       searchEngine:
         searchEngine === 'google' || searchEngine === 'bing'
           ? searchEngine
           : DefaultSystemConfig.browser.searchEngine,
+      automationMode:
+        automationMode === 'webview' || automationMode === 'external'
+          ? automationMode
+          : DefaultSystemConfig.browser.automationMode,
     }
   }
 

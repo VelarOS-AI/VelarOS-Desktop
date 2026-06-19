@@ -1,4 +1,5 @@
 import { AppError } from '@velaros/core/error'
+import type { BrowserActionPolicyConfig } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
 
 import { createBrowserWorkspaceFileAccess } from '../../BrowserWorkspaceFileAccess'
@@ -7,18 +8,25 @@ import type {
   ToolBrowserApi,
   ToolBrowserRuntimeApi,
   ToolCodingSessionApi,
+  ToolExecutionApi,
 } from '../../tools/ToolTypes'
 import type { WorkspaceRootService } from '../../workspace/domain'
 
+import {
+  type BrowserActionPolicyRequest,
+  checkBrowserActionPolicy,
+} from './BrowserActionPolicy'
 import { enterBrowserToolMode, leaveBrowserToolMode } from './ToolCategoryModeSync'
 
 interface BuildBrowserToolContextArgs {
   abortSignal: AbortSignal
+  browserActionPolicy?: BrowserActionPolicyConfig
   browserRuntime?: ToolBrowserRuntimeApi
   browserSessionId: string
   projectSessionId: string
   codingSession?: ToolCodingSessionApi
   events?: ExecutionEventBus
+  execution?: ToolExecutionApi
   getBrowserContext: ToolBrowserApi['getContext']
   isBrowserModeActive: ToolBrowserApi['isActive']
   workspaceRootService: WorkspaceRootService
@@ -66,15 +74,15 @@ class BrowserToolContext {
         }
       },
       showPage: () =>
-        this.runWithActiveBrowserRuntime(args, (browserContext) =>
+        this.runPolicyCheckedBrowserRuntimeAction(args, { action: 'show' }, (browserContext) =>
           args.browserRuntime!.showPage(args.browserSessionId, browserContext, args.abortSignal)
         ),
       hidePage: () =>
-        this.runWithActiveBrowserRuntime(args, async () =>
+        this.runPolicyCheckedBrowserRuntimeAction(args, { action: 'hide' }, async () =>
           args.browserRuntime!.hideSession(args.browserSessionId)
         ),
       inspectPage: (options) =>
-        this.runWithActiveBrowserRuntime(args, (browserContext) =>
+        this.runPolicyCheckedBrowserRuntimeAction(args, { action: 'inspect' }, (browserContext) =>
           args.browserRuntime!.inspectPage(
             args.browserSessionId,
             browserContext,
@@ -83,34 +91,51 @@ class BrowserToolContext {
           )
         ),
       captureScreenshot: (options) =>
-        this.runWithActiveBrowserRuntime(args, (browserContext) =>
-          args.browserRuntime!.captureScreenshot(
-            args.browserSessionId,
-            browserContext,
-            options,
-            args.abortSignal
-          )
+        this.runPolicyCheckedBrowserRuntimeAction(
+          args,
+          { action: 'screenshot', aliases: ['capture_screenshot'] },
+          (browserContext) =>
+            args.browserRuntime!.captureScreenshot(
+              args.browserSessionId,
+              browserContext,
+              options,
+              args.abortSignal
+            )
         ),
       performTargetAction: (options) =>
-        this.runWithActiveBrowserRuntime(args, (browserContext) =>
-          args.browserRuntime!.performTargetAction(
-            args.browserSessionId,
-            browserContext,
-            options,
-            args.abortSignal
-          )
+        this.runPolicyCheckedBrowserRuntimeAction(
+          args,
+          {
+            action: options.action,
+            aliases: ['target_action', `target_action.${options.action}`],
+            label: `target ${options.action}`,
+          },
+          (browserContext) =>
+            args.browserRuntime!.performTargetAction(
+              args.browserSessionId,
+              browserContext,
+              options,
+              args.abortSignal
+            )
         ),
       navigatePage: (options) =>
-        this.runWithActiveBrowserRuntime(args, (browserContext) =>
-          args.browserRuntime!.navigatePage(
-            args.browserSessionId,
-            browserContext,
-            options,
-            args.abortSignal
-          )
+        this.runPolicyCheckedBrowserRuntimeAction(
+          args,
+          {
+            action: `navigate.${options.action}`,
+            aliases: ['navigate', options.action],
+            label: `navigate ${options.action}`,
+          },
+          (browserContext) =>
+            args.browserRuntime!.navigatePage(
+              args.browserSessionId,
+              browserContext,
+              options,
+              args.abortSignal
+            )
         ),
       scrollPage: (options) =>
-        this.runWithActiveBrowserRuntime(args, (browserContext) =>
+        this.runPolicyCheckedBrowserRuntimeAction(args, { action: 'scroll' }, (browserContext) =>
           args.browserRuntime!.scrollPage(
             args.browserSessionId,
             browserContext,
@@ -119,7 +144,7 @@ class BrowserToolContext {
           )
         ),
       queryElements: (options) =>
-        this.runWithActiveBrowserRuntime(args, (browserContext) =>
+        this.runPolicyCheckedBrowserRuntimeAction(args, { action: 'query' }, (browserContext) =>
           args.browserRuntime!.queryElements(
             args.browserSessionId,
             browserContext,
@@ -128,16 +153,19 @@ class BrowserToolContext {
           )
         ),
       getPageDiagnostics: (options) =>
-        this.runWithActiveBrowserRuntime(args, (browserContext) =>
-          args.browserRuntime!.getPageDiagnostics(
-            args.browserSessionId,
-            browserContext,
-            options,
-            args.abortSignal
-          )
+        this.runPolicyCheckedBrowserRuntimeAction(
+          args,
+          { action: 'diagnostics' },
+          (browserContext) =>
+            args.browserRuntime!.getPageDiagnostics(
+              args.browserSessionId,
+              browserContext,
+              options,
+              args.abortSignal
+            )
         ),
       typeText: (options) =>
-        this.runWithActiveBrowserRuntime(args, (browserContext) =>
+        this.runPolicyCheckedBrowserRuntimeAction(args, { action: 'type' }, (browserContext) =>
           args.browserRuntime!.typeText(
             args.browserSessionId,
             browserContext,
@@ -146,7 +174,7 @@ class BrowserToolContext {
           )
         ),
       pressKey: (options) =>
-        this.runWithActiveBrowserRuntime(args, (browserContext) =>
+        this.runPolicyCheckedBrowserRuntimeAction(args, { action: 'key' }, (browserContext) =>
           args.browserRuntime!.pressKey(
             args.browserSessionId,
             browserContext,
@@ -155,34 +183,67 @@ class BrowserToolContext {
           )
         ),
       moveMouse: (options) =>
-        this.runWithActiveBrowserRuntime(args, (browserContext) =>
-          args.browserRuntime!.moveMouse(
-            args.browserSessionId,
-            browserContext,
-            options,
-            args.abortSignal
-          )
+        this.runPolicyCheckedBrowserRuntimeAction(
+          args,
+          { action: 'mouse.move', aliases: ['mouse'] },
+          (browserContext) =>
+            args.browserRuntime!.moveMouse(
+              args.browserSessionId,
+              browserContext,
+              options,
+              args.abortSignal
+            )
         ),
       clickCoordinates: (options) =>
-        this.runWithActiveBrowserRuntime(args, (browserContext) =>
-          args.browserRuntime!.clickCoordinates(
-            args.browserSessionId,
-            browserContext,
-            options,
-            args.abortSignal
-          )
+        this.runPolicyCheckedBrowserRuntimeAction(
+          args,
+          { action: 'mouse.click', aliases: ['click', 'mouse'] },
+          (browserContext) =>
+            args.browserRuntime!.clickCoordinates(
+              args.browserSessionId,
+              browserContext,
+              options,
+              args.abortSignal
+            )
+        ),
+      dragTargets: (options) =>
+        this.runPolicyCheckedBrowserRuntimeAction(
+          args,
+          { action: 'mouse.drag', aliases: ['drag', 'mouse'] },
+          (browserContext) =>
+            args.browserRuntime!.dragTargets(
+              args.browserSessionId,
+              browserContext,
+              options,
+              args.abortSignal
+            )
         ),
       waitForSelector: (options) =>
-        this.runWithActiveBrowserRuntime(args, (browserContext) =>
-          args.browserRuntime!.waitForSelector(
-            args.browserSessionId,
-            browserContext,
-            options,
-            args.abortSignal
-          )
+        this.runPolicyCheckedBrowserRuntimeAction(
+          args,
+          { action: 'wait', aliases: ['wait_for_selector'] },
+          (browserContext) =>
+            args.browserRuntime!.waitForSelector(
+              args.browserSessionId,
+              browserContext,
+              options,
+              args.abortSignal
+            )
+        ),
+      waitForPage: (options) =>
+        this.runPolicyCheckedBrowserRuntimeAction(
+          args,
+          { action: 'wait', aliases: ['wait_for_page', 'wait_for_url', 'wait_for_function', 'wait_for_text'] },
+          (browserContext) =>
+            args.browserRuntime!.waitForPage(
+              args.browserSessionId,
+              browserContext,
+              options,
+              args.abortSignal
+            )
         ),
       setViewport: (options) =>
-        this.runWithActiveBrowserRuntime(args, (browserContext) =>
+        this.runPolicyCheckedBrowserRuntimeAction(args, { action: 'viewport' }, (browserContext) =>
           args.browserRuntime!.setViewport(
             args.browserSessionId,
             browserContext,
@@ -191,7 +252,7 @@ class BrowserToolContext {
           )
         ),
       setPageZoom: (options) =>
-        this.runWithActiveBrowserRuntime(args, (browserContext) =>
+        this.runPolicyCheckedBrowserRuntimeAction(args, { action: 'zoom' }, (browserContext) =>
           args.browserRuntime!.setPageZoom(
             args.browserSessionId,
             browserContext,
@@ -199,16 +260,90 @@ class BrowserToolContext {
             args.abortSignal
           )
         ),
+      configureNetwork: (options) =>
+        this.runPolicyCheckedBrowserRuntimeAction(
+          args,
+          { action: 'network.configure', aliases: ['network'] },
+          (browserContext) =>
+            args.browserRuntime!.configureNetwork(
+              args.browserSessionId,
+              browserContext,
+              options,
+              args.abortSignal
+            )
+        ),
+      readNetworkResponseBody: (options) =>
+        this.runPolicyCheckedBrowserRuntimeAction(
+          args,
+          { action: 'network.response_body', aliases: ['network', 'network.read_body'] },
+          (browserContext) =>
+            args.browserRuntime!.readNetworkResponseBody(
+              args.browserSessionId,
+              browserContext,
+              options,
+              args.abortSignal
+            )
+        ),
+      readNetworkRequestDetails: (options) =>
+        this.runPolicyCheckedBrowserRuntimeAction(
+          args,
+          { action: 'network.request_detail', aliases: ['network', 'network.request'] },
+          (browserContext) =>
+            args.browserRuntime!.readNetworkRequestDetails(
+              args.browserSessionId,
+              browserContext,
+              options,
+              args.abortSignal
+            )
+        ),
+      configureEmulation: (options) =>
+        this.runPolicyCheckedBrowserRuntimeAction(
+          args,
+          { action: 'emulation.configure', aliases: ['emulation', 'media'] },
+          (browserContext) =>
+            args.browserRuntime!.configureEmulation(
+              args.browserSessionId,
+              browserContext,
+              options,
+              args.abortSignal
+            )
+        ),
       listPendingEvents: () =>
-        this.runWithActiveBrowserRuntime(args, (browserContext) =>
-          args.browserRuntime!.listPendingEvents(
-            args.browserSessionId,
-            browserContext,
-            args.abortSignal
-          )
+        this.runPolicyCheckedBrowserRuntimeAction(
+          args,
+          { action: 'pending_events' },
+          (browserContext) =>
+            args.browserRuntime!.listPendingEvents(
+              args.browserSessionId,
+              browserContext,
+              args.abortSignal
+            )
+        ),
+      listPageTargets: () =>
+        this.runPolicyCheckedBrowserRuntimeAction(
+          args,
+          { action: 'targets', aliases: ['tabs', 'page_targets'] },
+          (browserContext) =>
+            args.browserRuntime!.listPageTargets(
+              args.browserSessionId,
+              browserContext,
+              args.abortSignal
+            )
+        ),
+      switchPageTarget: (options) =>
+        this.runPolicyCheckedBrowserRuntimeAction(
+          args,
+          { action: 'targets', aliases: ['tabs', 'page_targets'] },
+          (browserContext) =>
+            args.browserRuntime!.switchPageTarget(
+              args.browserSessionId,
+              browserContext,
+              options,
+              args.abortSignal
+            )
         ),
       handleDialog: (options) =>
-        this.runWithActiveBrowserRuntime(args, (browserContext) =>
+        this.runPolicyCheckedBrowserRuntimeAction(args, { action: 'dialog' }, (browserContext) =>
           args.browserRuntime!.handleDialog(
             args.browserSessionId,
             browserContext,
@@ -217,7 +352,7 @@ class BrowserToolContext {
           )
         ),
       handleDownload: (options) =>
-        this.runWithActiveBrowserRuntime(args, (browserContext) =>
+        this.runPolicyCheckedBrowserRuntimeAction(args, { action: 'download' }, (browserContext) =>
           args.browserRuntime!.handleDownload(
             args.browserSessionId,
             browserContext,
@@ -226,16 +361,19 @@ class BrowserToolContext {
           )
         ),
       handlePermission: (options) =>
-        this.runWithActiveBrowserRuntime(args, (browserContext) =>
-          args.browserRuntime!.handlePermission(
-            args.browserSessionId,
-            browserContext,
-            options,
-            args.abortSignal
-          )
+        this.runPolicyCheckedBrowserRuntimeAction(
+          args,
+          { action: 'permission' },
+          (browserContext) =>
+            args.browserRuntime!.handlePermission(
+              args.browserSessionId,
+              browserContext,
+              options,
+              args.abortSignal
+            )
         ),
       uploadFile: (options) =>
-        this.runWithActiveBrowserRuntime(args, (browserContext) =>
+        this.runPolicyCheckedBrowserRuntimeAction(args, { action: 'upload' }, (browserContext) =>
           args.browserRuntime!.uploadFile(
             args.browserSessionId,
             browserContext,
@@ -244,65 +382,83 @@ class BrowserToolContext {
           )
         ),
       fetchResource: (options) =>
-        this.runWithActiveBrowserRuntime(args, (browserContext) =>
-          args.browserRuntime!.fetchResource(
-            args.browserSessionId,
-            browserContext,
-            options,
-            args.abortSignal
-          )
+        this.runPolicyCheckedBrowserRuntimeAction(
+          args,
+          { action: 'fetch_resource', aliases: ['fetch'] },
+          (browserContext) =>
+            args.browserRuntime!.fetchResource(
+              args.browserSessionId,
+              browserContext,
+              options,
+              args.abortSignal
+            )
         ),
       listMediaSources: (options) =>
-        this.runWithActiveBrowserRuntime(args, (browserContext) =>
-          args.browserRuntime!.listMediaSources(
-            args.browserSessionId,
-            browserContext,
-            options,
-            args.abortSignal
-          )
+        this.runPolicyCheckedBrowserRuntimeAction(
+          args,
+          { action: 'media', aliases: ['list_media'] },
+          (browserContext) =>
+            args.browserRuntime!.listMediaSources(
+              args.browserSessionId,
+              browserContext,
+              options,
+              args.abortSignal
+            )
         ),
       listPageResources: (options) =>
-        this.runWithActiveBrowserRuntime(args, (browserContext) =>
-          args.browserRuntime!.listPageResources(
-            args.browserSessionId,
-            browserContext,
-            options,
-            args.abortSignal
-          )
+        this.runPolicyCheckedBrowserRuntimeAction(
+          args,
+          { action: 'resources', aliases: ['list_resources'] },
+          (browserContext) =>
+            args.browserRuntime!.listPageResources(
+              args.browserSessionId,
+              browserContext,
+              options,
+              args.abortSignal
+            )
         ),
       exportPagePdf: (options) =>
-        this.runWithActiveBrowserRuntime(args, (browserContext) =>
-          args.browserRuntime!.exportPagePdf(
-            args.browserSessionId,
-            browserContext,
-            options,
-            args.abortSignal
-          )
+        this.runPolicyCheckedBrowserRuntimeAction(
+          args,
+          { action: 'export_pdf', aliases: ['export'] },
+          (browserContext) =>
+            args.browserRuntime!.exportPagePdf(
+              args.browserSessionId,
+              browserContext,
+              options,
+              args.abortSignal
+            )
         ),
       readPageStorage: (options) =>
-        this.runWithActiveBrowserRuntime(args, (browserContext) =>
-          args.browserRuntime!.readPageStorage(
-            args.browserSessionId,
-            browserContext,
-            options,
-            args.abortSignal
-          )
+        this.runPolicyCheckedBrowserRuntimeAction(
+          args,
+          { action: 'storage.read', aliases: ['storage'] },
+          (browserContext) =>
+            args.browserRuntime!.readPageStorage(
+              args.browserSessionId,
+              browserContext,
+              options,
+              args.abortSignal
+            )
         ),
       evaluateScript: (options) =>
-        this.runWithActiveBrowserRuntime(args, (browserContext) =>
-          args.browserRuntime!.evaluateScript(
-            args.browserSessionId,
-            browserContext,
-            options,
-            args.abortSignal
-          )
+        this.runPolicyCheckedBrowserRuntimeAction(
+          args,
+          { action: 'evaluate', aliases: ['script'] },
+          (browserContext) =>
+            args.browserRuntime!.evaluateScript(
+              args.browserSessionId,
+              browserContext,
+              options,
+              args.abortSignal
+            )
         ),
       getPageState: () =>
-        this.runWithActiveBrowserRuntime(args, (browserContext) =>
+        this.runPolicyCheckedBrowserRuntimeAction(args, { action: 'state' }, (browserContext) =>
           args.browserRuntime!.getPageState(args.browserSessionId, browserContext, args.abortSignal)
         ),
       consumeUserActivitySummary: () =>
-        args.browserRuntime?.consumeUserActivitySummary?.(args.browserSessionId) ?? null,
+        toNullable(args.browserRuntime?.consumeUserActivitySummary?.(args.browserSessionId)),
       listFiles: (options) => this.getBrowserFileAccess(args).listFiles(options),
       readFile: (path, startLine, endLine, maxChars) =>
         this.getBrowserFileAccess(args).readFile(path, startLine, endLine, maxChars),
@@ -356,6 +512,49 @@ class BrowserToolContext {
       return args.browserRuntime!.withModelAction(args.browserSessionId, runAction)
 
     return runAction()
+  }
+
+  private async runPolicyCheckedBrowserRuntimeAction<T>(
+    args: BuildBrowserToolContextArgs,
+    request: BrowserActionPolicyRequest,
+    action: (browserContext: NonNullable<ReturnType<ToolBrowserApi['getContext']>>) => Promise<T>
+  ): Promise<T> {
+    await this.enforceBrowserActionPolicy(args, request)
+    return this.runWithActiveBrowserRuntime(args, action)
+  }
+
+  private async enforceBrowserActionPolicy(
+    args: BuildBrowserToolContextArgs,
+    request: BrowserActionPolicyRequest
+  ): Promise<void> {
+    const decision = checkBrowserActionPolicy(args.browserActionPolicy, request)
+    switch (decision.kind) {
+      case 'allow':
+        return
+      case 'deny':
+        throw new AppError('PERMISSION', decision.reason ?? '浏览器动作被策略拒绝。', undefined, {
+          browserAction: decision.action,
+          matchedPolicyAction: decision.matchedAction,
+        })
+      case 'confirm': {
+        const execution = args.execution
+        if (!execution) {
+          throw new AppError('PERMISSION', decision.reason ?? '浏览器动作需要用户确认。', undefined, {
+            browserAction: decision.action,
+            matchedPolicyAction: decision.matchedAction,
+          })
+        }
+
+        await execution.awaitConfirmation(
+          decision.reason ?? `浏览器动作需要用户确认：${decision.action}`,
+          args.abortSignal,
+          {
+            approvalRisk: 'high',
+            riskScope: `browser-action:${decision.matchedAction ?? decision.action}`,
+          }
+        )
+      }
+    }
   }
 }
 

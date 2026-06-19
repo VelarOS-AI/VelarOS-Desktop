@@ -7,7 +7,7 @@ class BrowserWaitForSelectorScriptBuilder {
   public buildWaitForSelectorScript(options: BrowserWaitForSelectorOptions): string {
     const payload = JSON.stringify({
       selector: options.selector,
-      visible: !!options.visible,
+      state: this.resolveWaitState(options),
       timeoutMs: this.clampInteger(options.timeoutMs, 1, 60_000, 5_000),
     })
 
@@ -15,7 +15,7 @@ class BrowserWaitForSelectorScriptBuilder {
       const payload = ${payload}
       const startedAt = Date.now()
       ${buildBrowserInlineInferenceToolkitSnippet(false)}
-      const buildTarget = (node) => {
+      const buildTarget = (node, frame = null) => {
         if (!(node instanceof Element)) return null
         const text = normalize(node.textContent || node.getAttribute('aria-label') || node.getAttribute('title') || node.getAttribute('value'))
         const attributes = {}
@@ -29,28 +29,104 @@ class BrowserWaitForSelectorScriptBuilder {
           text: text || null,
           name: node.getAttribute('name') || null,
           attributes,
+          frame: frame || undefined,
         }
       }
-      const inspect = () => {
-        let nodes = []
+      const isIframeElement = (node) =>
+        node instanceof Element && node.tagName.toLowerCase() === 'iframe'
+      const buildFrameTarget = (iframe) => {
+        if (!isIframeElement(iframe)) return null
+        let url = null
         try {
-          nodes = Array.from(document.querySelectorAll(payload.selector))
+          url = iframe.contentWindow?.location?.href || iframe.src || null
         } catch {
-          nodes = []
+          url = iframe.src || null
         }
-        const firstVisible = nodes.find((node) => isVisible(node)) || null
-        const first = payload.visible ? firstVisible : nodes[0] || null
-        const visible = !!firstVisible
         return {
-          matched: payload.visible ? visible : nodes.length > 0,
+          css: buildCssPath(iframe),
+          name: normalize(iframe.getAttribute('name')) || null,
+          title: normalize(iframe.getAttribute('title') || iframe.getAttribute('aria-label')) || null,
+          url,
+        }
+      }
+      const readFrameDocument = (iframe) => {
+        if (!isIframeElement(iframe)) return null
+        try {
+          const frameDocument = iframe.contentDocument
+          return frameDocument?.documentElement ? frameDocument : null
+        } catch {
+          return null
+        }
+      }
+      const splitSelectorHops = (selector) =>
+        String(selector || '').split(/\\s*>>\\s*/).map((part) => part.trim()).filter(Boolean)
+      const resolveSelectorContext = () => {
+        const parts = splitSelectorHops(payload.selector)
+        if (parts.length <= 1) {
+          return {
+            root: document,
+            selector: payload.selector,
+            frame: null,
+          }
+        }
+        let root = document
+        let frame = null
+        for (const frameSelector of parts.slice(0, -1)) {
+          let candidates = []
+          try {
+            candidates = Array.from(root.querySelectorAll(frameSelector))
+          } catch {
+            return { root: null, selector: parts[parts.length - 1], frame }
+          }
+          const iframe = candidates.find((candidate) => isIframeElement(candidate))
+          const frameDocument = readFrameDocument(iframe)
+          if (!frameDocument) return { root: null, selector: parts[parts.length - 1], frame }
+          frame = buildFrameTarget(iframe)
+          root = frameDocument
+        }
+        return {
+          root,
+          selector: parts[parts.length - 1],
+          frame,
+        }
+      }
+      const checkState = (nodes, visible) => {
+        if (payload.state === 'visible') return visible
+        if (payload.state === 'hidden') return nodes.length === 0 || !visible
+        if (payload.state === 'detached') return nodes.length === 0
+
+        return nodes.length > 0
+      }
+      const inspect = () => {
+        const context = resolveSelectorContext()
+        let nodes = []
+        if (context.root) {
+          try {
+            nodes = Array.from(context.root.querySelectorAll(context.selector))
+          } catch {
+            nodes = []
+          }
+        }
+        const firstAttached = nodes[0] || null
+        const firstVisible = nodes.find((node) => isVisible(node)) || null
+        const first =
+          payload.state === 'visible' ? firstVisible :
+          payload.state === 'hidden' ? firstAttached :
+          payload.state === 'attached' ? firstAttached :
+          null
+        const visible = !!firstVisible
+        const matched = checkState(nodes, visible)
+        return {
+          matched,
           visible,
           count: nodes.length,
-          target: first ? buildTarget(first) : null,
+          target: first ? buildTarget(first, context.frame) : null,
         }
       }
       const finish = (state) => ({
         url: location.href,
         selector: payload.selector,
+        state: payload.state,
         matched: state.matched,
         visible: state.visible,
         count: state.count,
@@ -95,6 +171,15 @@ class BrowserWaitForSelectorScriptBuilder {
         check()
       })
     })()`
+  }
+
+  private resolveWaitState(
+    options: BrowserWaitForSelectorOptions
+  ): NonNullable<BrowserWaitForSelectorOptions['state']> {
+    if (options.state) return options.state
+    if (options.visible) return 'visible'
+
+    return 'attached'
   }
 
   private clampInteger(

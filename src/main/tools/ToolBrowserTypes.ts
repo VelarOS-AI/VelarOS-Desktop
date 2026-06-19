@@ -2,8 +2,12 @@ import type {
   BrowserCaptureScreenshotOptions,
   BrowserClickCoordinatesOptions,
   BrowserClickCoordinatesResult,
+  BrowserDragOptions,
+  BrowserDragResult,
   BrowserElementQueryOptions,
   BrowserElementQueryResult,
+  BrowserEmulationOptions,
+  BrowserEmulationResult,
   BrowserEvaluateScriptOptions,
   BrowserEvaluateScriptResult,
   BrowserExportPagePdfOptions,
@@ -23,6 +27,12 @@ import type {
   BrowserListPageResourcesResult,
   BrowserMoveMouseOptions,
   BrowserMoveMouseResult,
+  BrowserNetworkControlOptions,
+  BrowserNetworkControlResult,
+  BrowserNetworkRequestDetailsOptions,
+  BrowserNetworkRequestDetailsResult,
+  BrowserNetworkResponseBodyOptions,
+  BrowserNetworkResponseBodyResult,
   BrowserPageDiagnostics,
   BrowserPageDiagnosticsOptions,
   BrowserPageInspection,
@@ -32,6 +42,9 @@ import type {
   BrowserPageScrollResult,
   BrowserPageStorageOptions,
   BrowserPageStorageResult,
+  BrowserPageTargetsResult,
+  BrowserPageWaitOptions,
+  BrowserPageWaitResult,
   BrowserPageWindowState,
   BrowserPageZoomOptions,
   BrowserPageZoomResult,
@@ -40,6 +53,8 @@ import type {
   BrowserPressKeyResult,
   BrowserScreenshotArtifact,
   BrowserSiteContext,
+  BrowserSwitchPageTargetOptions,
+  BrowserSwitchPageTargetResult,
   BrowserTargetActionOptions,
   BrowserTargetActionResult,
   BrowserTypeTextOptions,
@@ -103,14 +118,40 @@ export interface ToolBrowserApi {
   clickCoordinates: (
     options: BrowserClickCoordinatesOptions
   ) => Promise<BrowserClickCoordinatesResult>
+  /** 按两个目标元素拖拽。 */
+  dragTargets: (options: BrowserDragOptions) => Promise<BrowserDragResult>
   /** 等待选择器出现/消失，保证后续动作在页面稳定后执行。 */
   waitForSelector: (options: BrowserWaitForSelectorOptions) => Promise<BrowserWaitForSelectorResult>
+  /** 等待页面 readyState 或短暂停顿，适合轻量异步渲染稳定。 */
+  waitForPage: (options: BrowserPageWaitOptions) => Promise<BrowserPageWaitResult>
   /** 修改受控浏览器 viewport，便于复现移动端或桌面布局。 */
   setViewport: (options: BrowserViewportOptions) => Promise<BrowserViewportResult>
   /** 调整页面缩放比例，便于视觉定位和点击。 */
   setPageZoom: (options: BrowserPageZoomOptions) => Promise<BrowserPageZoomResult>
+  /** 配置外部 CDP 浏览器页面网络状态。 */
+  configureNetwork: (
+    options: BrowserNetworkControlOptions
+  ) => Promise<BrowserNetworkControlResult>
+  /** 按 browser_list_network_events 返回的 requestId 读取外部 CDP 响应体。 */
+  readNetworkResponseBody: (
+    options: BrowserNetworkResponseBodyOptions
+  ) => Promise<BrowserNetworkResponseBodyResult>
+  /** 按 requestId 读取请求、响应、timing 和可选响应体详情。 */
+  readNetworkRequestDetails: (
+    options: BrowserNetworkRequestDetailsOptions
+  ) => Promise<BrowserNetworkRequestDetailsResult>
+  /** 配置外部 CDP 浏览器页面环境模拟。 */
+  configureEmulation: (
+    options: BrowserEmulationOptions
+  ) => Promise<BrowserEmulationResult>
   /** 列出待处理的 dialog/download/permission 事件。 */
   listPendingEvents: () => Promise<BrowserPendingEventsResult>
+  /** 枚举当前受控页面 target。 */
+  listPageTargets: () => Promise<BrowserPageTargetsResult>
+  /** 切换当前受控的外部 CDP page target。 */
+  switchPageTarget: (
+    options: BrowserSwitchPageTargetOptions
+  ) => Promise<BrowserSwitchPageTargetResult>
   /** 处理 JS 弹窗。 */
   handleDialog: (options: BrowserHandleDialogOptions) => Promise<BrowserHandleDialogResult>
   /** 接受或取消待处理下载。 */
@@ -258,6 +299,13 @@ export interface ToolBrowserRuntimeApi {
     options: BrowserClickCoordinatesOptions,
     abortSignal?: AbortSignal
   ) => Promise<BrowserClickCoordinatesResult>
+  /** 按两个目标元素拖拽。 */
+  dragTargets: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserDragOptions,
+    abortSignal?: AbortSignal
+  ) => Promise<BrowserDragResult>
   /** 等待选择器状态变化。 */
   waitForSelector: (
     sessionId: string,
@@ -265,11 +313,29 @@ export interface ToolBrowserRuntimeApi {
     options: BrowserWaitForSelectorOptions,
     abortSignal?: AbortSignal
   ) => Promise<BrowserWaitForSelectorResult>
+  /** 等待页面 readyState 或短暂停顿。 */
+  waitForPage: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserPageWaitOptions,
+    abortSignal?: AbortSignal
+  ) => Promise<BrowserPageWaitResult>
   listPendingEvents: (
     sessionId: string,
     context: BrowserSiteContext,
     abortSignal?: AbortSignal
   ) => Promise<BrowserPendingEventsResult>
+  listPageTargets: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    abortSignal?: AbortSignal
+  ) => Promise<BrowserPageTargetsResult>
+  switchPageTarget: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserSwitchPageTargetOptions,
+    abortSignal?: AbortSignal
+  ) => Promise<BrowserSwitchPageTargetResult>
   handleDialog: (
     sessionId: string,
     context: BrowserSiteContext,
@@ -332,6 +398,34 @@ export interface ToolBrowserRuntimeApi {
     options: BrowserPageZoomOptions,
     abortSignal?: AbortSignal
   ) => Promise<BrowserPageZoomResult>
+  /** 配置外部 CDP 浏览器页面网络状态。 */
+  configureNetwork: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserNetworkControlOptions,
+    abortSignal?: AbortSignal
+  ) => Promise<BrowserNetworkControlResult>
+  /** 按 requestId 读取当前外部 CDP 页面捕获到的响应体。 */
+  readNetworkResponseBody: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserNetworkResponseBodyOptions,
+    abortSignal?: AbortSignal
+  ) => Promise<BrowserNetworkResponseBodyResult>
+  /** 按 requestId 读取当前外部 CDP 页面捕获到的请求详情。 */
+  readNetworkRequestDetails: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserNetworkRequestDetailsOptions,
+    abortSignal?: AbortSignal
+  ) => Promise<BrowserNetworkRequestDetailsResult>
+  /** 配置外部 CDP 浏览器页面环境模拟。 */
+  configureEmulation: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserEmulationOptions,
+    abortSignal?: AbortSignal
+  ) => Promise<BrowserEmulationResult>
   /** 读取页面存储。 */
   readPageStorage: (
     sessionId: string,

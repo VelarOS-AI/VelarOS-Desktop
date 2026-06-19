@@ -9,10 +9,13 @@ import type {
   BrowserPageNavigationResult,
   BrowserPageScrollOptions,
   BrowserPageScrollResult,
+  BrowserPageWaitOptions,
+  BrowserPageWaitResult,
   BrowserPageZoomOptions,
   BrowserPageZoomResult,
   BrowserPressKeyOptions,
   BrowserPressKeyResult,
+  BrowserTargetActionOptions,
   BrowserTypeTextResult,
   BrowserViewportResult,
   BrowserWaitForSelectorResult,
@@ -32,33 +35,44 @@ import {
 import { performTargetActionWithRecovery } from './TargetActionRecovery'
 import { defineBrowserTool } from './Types'
 
-/** 对 inspect/query 得到的 target 执行点击或填充。 */
+/** 对 inspect/query 得到的 target 执行点击、填充、聚焦或悬停。 */
 const browserPerformTargetAction = defineBrowserTool<{
-  action: 'click' | 'fill'
+  action: BrowserTargetActionOptions['action']
   target: BrowserTargetHintInput
-  value?: string
+  value?: BrowserTargetActionOptions['value']
 }>({
   name: 'browser_perform_target_action',
   role: 'control',
   summary: '操作当前页面上的目标元素。',
   suitable: [
-      '需要点击或填写已经定位到的页面元素。',
+      '需要点击、填写、选择、清空、选中文本、聚焦或悬停已经定位到的页面元素。',
       'target 来自页面检查、元素查询或 recipe 草稿。',
     ],
   forbidden: [
       '不要用它执行任意脚本或跨站点操作。',
       '不要在 target 不稳定时强行操作；先重新查询元素。',
     ],
-  usage: ['传 action 和 target；action=fill 时必须传 value。'],
+  usage: ['传 action 和 target；action=fill 或 action=select 时必须传 value。'],
   examples: [{ action: "click", target: { css: "button[type=submit]" } }],
   notes: ['只作用于当前受控页面。'],
   schema: z
     .object({
-      action: z.enum(['click', 'fill']).describe(
+      action: z.enum(['click', 'fill', 'select', 'clear', 'select_all', 'scroll_into_view', 'focus', 'hover', 'check', 'uncheck']).describe(
         parameterDescription({
           description: '要执行的元素动作。',
-          values: ['click：点击目标元素。', 'fill：向目标输入控件写入 value。'],
-          usage: ['action=fill 时必须传 value。'],
+          values: [
+            'click：点击目标元素。',
+            'fill：向目标输入控件写入 value。',
+            'select：选择原生 select 的一个或多个选项。',
+            'clear：清空输入控件或可编辑内容。',
+            'select_all：选中输入控件或可编辑区域内的文本。',
+            'scroll_into_view：把目标滚动到视口中心。',
+            'focus：聚焦目标元素。',
+            'hover：把鼠标移动到目标元素中心。',
+            'check：勾选复选框或单选项。',
+            'uncheck：取消勾选复选框。',
+          ],
+          usage: ['action=fill 或 action=select 时必须传 value；select 可传字符串数组。'],
         })
       ),
       target: browserTargetHintSchema.describe(
@@ -67,20 +81,27 @@ const browserPerformTargetAction = defineBrowserTool<{
           usage: ['优先使用 inspect/query 返回的 target。'],
         })
       ),
-      value: z.string().optional().describe(
+      value: z.union([z.string(), z.array(z.string().max(1000)).min(1).max(50)]).optional().describe(
         parameterDescription({
-          description: '填充动作的输入文本。',
-          usage: ['仅 action=fill 时使用。'],
+          description: '填充动作的输入文本，或 select 动作要选择的选项值/文本。',
+          usage: ['action=fill 使用字符串；action=select 可使用字符串或字符串数组。'],
         })
       ),
     })
     .superRefine((input, issueCtx) => {
       // fill 必须有 value，否则页面操作没有明确输入内容。
-      if (input.action === 'fill' && !isPresent(input.value)) {
+      if (input.action === 'fill' && !isString(input.value)) {
         issueCtx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['value'],
-          message: 'fill 动作必须提供 value。',
+          message: 'fill 动作必须提供字符串 value。',
+        })
+      }
+      if (input.action === 'select' && !isPresent(input.value)) {
+        issueCtx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['value'],
+          message: 'select 动作必须提供 value。',
         })
       }
     }),
@@ -347,14 +368,14 @@ const browserPressKey = defineBrowserTool<{
   summary: '向当前页面发送键盘按键。',
   suitable: ['需要提交表单、切换焦点或触发键盘快捷键。'],
   forbidden: ['不要在不清楚焦点位置时发送破坏性快捷键。'],
-  usage: ['传 key；需要组合键时传 modifiers。'],
-  examples: [{ key: "Enter" }],
+  usage: ['传 key；组合键可直接传 Ctrl+a，也可用 key 加 modifiers。'],
+  examples: [{ key: "Enter" }, { key: "Ctrl+a" }],
   notes: ['按键作用于当前页面焦点。'],
   schema: z.object({
     key: z.string().min(1).max(80).describe(
       parameterDescription({
         description: '要按下的按键。',
-        notes: ['例如 Enter、Tab、Escape、ArrowDown、a。'],
+        notes: ['例如 Enter、Tab、Escape、ArrowDown、a；也可传 Ctrl+a、Command+Shift+p 这类组合键。'],
       })
     ),
     modifiers: z
@@ -563,27 +584,40 @@ const browserClickCoordinates = defineBrowserTool<{
 /** 等待页面中某个 selector 达到期望状态。 */
 const browserWaitForSelector = defineBrowserTool<{
   selector: string
+  state?: 'attached' | 'visible' | 'hidden' | 'detached'
   visible?: boolean
   timeoutMs?: number
 }>({
   name: 'browser_wait_for_selector',
   role: 'control',
   summary: '等待页面元素出现。',
-  suitable: ['点击、跳转、输入或异步加载后等待页面稳定。'],
+  suitable: ['点击、跳转、输入或异步加载后等待元素出现、可见、隐藏或移除。'],
   forbidden: ['不要用它等待任意文本；文本检查用页面查询或检查工具。'],
-  usage: ['传 selector；需要可见元素时传 visible=true。'],
-  examples: [{ selector: ".results", visible: true }],
-  notes: ['等待期间不应并发执行其他页面操作。'],
+  usage: ['传 selector；新调用优先传 state，旧 visible=true 等价于 state=visible；同源 iframe 内元素可用 `iframe[...] >> .inner`。'],
+  examples: [{ selector: ".results", state: 'visible' }, { selector: 'iframe[name="checkout"] >> .ready', state: 'visible' }],
+  notes: ['等待期间不应并发执行其他页面操作。', '`>>` 只进入同源 iframe；跨域 iframe 和 OOPIF 不在当前页面脚本路径内。'],
   schema: z.object({
     selector: z.string().min(1).max(1000).describe(
       parameterDescription({
-        description: '要等待的 CSS selector。',
+          description: '要等待的 CSS selector；同源 iframe 内元素可用 iframe selector >> inner selector。',
+      })
+    ),
+    state: z.enum(['attached', 'visible', 'hidden', 'detached']).optional().describe(
+      parameterDescription({
+        description: '等待 selector 达到的状态。',
+        values: [
+          'attached：元素出现在 DOM 中。',
+          'visible：元素存在且可见。',
+          'hidden：元素不存在或不可见。',
+          'detached：元素不在 DOM 中。',
+        ],
+        notes: ['省略时等待 attached；visible=true 作为兼容字段仍可用。'],
       })
     ),
     visible: z.boolean().optional().describe(
       parameterDescription({
         description: '是否要求匹配元素可见。',
-        notes: ['默认 false。'],
+        notes: ['兼容旧字段；新调用优先使用 state=visible。'],
       })
     ),
     timeoutMs: z
@@ -603,16 +637,119 @@ const browserWaitForSelector = defineBrowserTool<{
   capabilities: BrowserObserveCapability,
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => false,
-  execute: async ({ selector, visible, timeoutMs }, ctx): Promise<BrowserWaitForSelectorResult> => {
+  execute: async ({ selector, state, visible, timeoutMs }, ctx): Promise<BrowserWaitForSelectorResult> => {
     ctx.abortSignal.throwIfAborted()
     requireActiveBrowserSite(ctx)
 
     // 等待工具有时间副作用，不能与其他页面操作并发。
     return ctx.browser.waitForSelector({
       selector,
+      state,
       visible,
       timeoutMs,
     })
+  },
+})
+
+/** 等待页面加载状态或短暂停顿。 */
+const browserWaitForPage = defineBrowserTool<{
+  durationMs?: number
+  loadState?: BrowserPageWaitOptions['loadState']
+  urlPattern?: string
+  functionExpression?: string
+  text?: string
+  timeoutMs?: number
+}>({
+  name: 'browser_wait_for_page',
+  role: 'control',
+  summary: '等待当前页面 URL、文本、表达式、加载状态或短暂停顿。',
+  suitable: ['点击、输入、滚动后等待动画、轻量 SPA 更新、懒加载、URL 变化、页面正文出现文本、页面表达式成立、readyState 或网络空闲稳定。'],
+  forbidden: ['不要用它等待具体元素；明确目标时用 action=wait_for_selector。'],
+  usage: ['传 durationMs 短暂停顿，传 loadState 等待 domcontentloaded/load/networkidle，传 urlPattern 等待 URL 变化，传 text 等待正文文本，或传 functionExpression 轮询页面表达式；可组合使用。'],
+  examples: [
+    { loadState: 'domcontentloaded', durationMs: 250 },
+    { urlPattern: '*/settings*' },
+    { text: 'Loaded profile' },
+    { functionExpression: 'document.querySelector(".ready") !== null' },
+  ],
+  notes: ['等待期间不应并发执行其他页面操作。'],
+  schema: z
+    .object({
+      durationMs: z.number().int().positive().max(60000).optional().describe(
+        parameterDescription({
+          description: '额外等待的毫秒数。',
+          notes: ['适合等待动画、轻量 SPA 更新或懒加载。'],
+        })
+      ),
+      loadState: z.enum(['domcontentloaded', 'load', 'networkidle']).optional().describe(
+        parameterDescription({
+          description: '要等待的页面加载状态。',
+          values: [
+              'domcontentloaded：等待 document.readyState 不再是 loading。',
+              'load：等待 document.readyState 为 complete。',
+              'networkidle：等待近期网络请求结束并保持短暂空闲。',
+          ],
+        })
+      ),
+      urlPattern: z.string().min(1).max(2048).optional().describe(
+        parameterDescription({
+          description: '要等待出现在当前页面 URL 中的字符串，支持 * 通配。',
+          usage: ['例如 /settings 或 */settings*。'],
+        })
+      ),
+      functionExpression: z.string().min(1).max(5000).optional().describe(
+        parameterDescription({
+          description: '要重复执行直到返回 truthy 的页面 JavaScript 表达式。',
+          notes: ['表达式在页面上下文执行。'],
+        })
+      ),
+      text: z.string().min(1).max(5000).optional().describe(
+        parameterDescription({
+          description: '要等待出现在页面正文中的文本。',
+        })
+      ),
+      timeoutMs: z.number().int().positive().max(60000).optional().describe(
+        parameterDescription({
+          description: '等待 loadState、urlPattern、text 或 functionExpression 的最长毫秒数。',
+          notes: ['默认 5000。'],
+        })
+      ),
+    })
+    .superRefine((input, issueCtx) => {
+      if (
+        !isNumber(input.durationMs) &&
+        !isPresent(input.loadState) &&
+        !isPresent(input.urlPattern) &&
+        !isPresent(input.functionExpression) &&
+        !isPresent(input.text)
+      ) {
+        issueCtx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['durationMs'],
+          message: '必须提供 durationMs、loadState、urlPattern、text 或 functionExpression。',
+        })
+      }
+    }),
+  permissions: ['network'],
+  capabilities: BrowserObserveCapability,
+  isAvailable: (ctx) => ctx.browser.isActive(),
+  isConcurrencySafe: () => false,
+  execute: async (
+    { durationMs, loadState, urlPattern, functionExpression, text, timeoutMs },
+    ctx
+  ): Promise<BrowserPageWaitResult> => {
+    ctx.abortSignal.throwIfAborted()
+    requireActiveBrowserSite(ctx)
+
+    const waitOptions: BrowserPageWaitOptions = {}
+    if (isNumber(durationMs)) waitOptions.durationMs = durationMs
+    if (isPresent(loadState)) waitOptions.loadState = loadState
+    if (isPresent(urlPattern)) waitOptions.urlPattern = urlPattern
+    if (isPresent(functionExpression)) waitOptions.functionExpression = functionExpression
+    if (isPresent(text)) waitOptions.text = text
+    if (isNumber(timeoutMs)) waitOptions.timeoutMs = timeoutMs
+
+    return ctx.browser.waitForPage(waitOptions)
   },
 })
 
@@ -725,8 +862,8 @@ const browserSetPageZoom = defineBrowserTool<{
 
     return ctx.browser.setPageZoom({
       action,
-      zoomFactor: numberOrNull(zoomFactor) ?? undefined,
-      step: numberOrNull(step) ?? undefined,
+      zoomFactor: toOptional(numberOrNull(zoomFactor)),
+      step: toOptional(numberOrNull(step)),
     })
   },
 })
@@ -737,7 +874,7 @@ const browserAct = defineBrowserTool<z.input<typeof browserActSchema>>({
   role: 'control',
   summary: '统一执行当前页面动作。',
   suitable: [
-    '需要点击、填写、导航、滚动、键鼠、等待、视口或缩放控制当前 browser 页面。',
+    '需要点击、填写、选择、清空、选中文本、导航、滚动、键鼠、等待、视口、缩放、网络或环境模拟控制当前 browser 页面。',
     '需要替代旧的单一 browser 交互工具时使用。',
   ],
   forbidden: [
@@ -746,7 +883,8 @@ const browserAct = defineBrowserTool<z.input<typeof browserActSchema>>({
   ],
   usage: [
     '传 action 选择动作类型，再传该动作需要的字段。',
-    'action=target 时传 targetAction 和 target；targetAction=fill 必须传 value。',
+    'action=target 时传 targetAction 和 target；targetAction=fill/select 必须传 value。',
+    'action=drag 时传 source 和 target。',
     'action=navigate 可只传 url，系统会按 goto 处理。',
   ],
   examples: [
@@ -758,6 +896,11 @@ const browserAct = defineBrowserTool<z.input<typeof browserActSchema>>({
     {
       action: 'navigate',
       url: 'https://example.com/settings',
+    },
+    {
+      action: 'drag',
+      source: { css: '[data-testid=card]' },
+      target: { css: '[data-testid=drop-zone]' },
     },
   ],
   notes: ['这是 browser 页面动作的唯一公开入口；内部仍按 action 复用导航、键鼠、等待和视口控制实现。'],
@@ -833,11 +976,54 @@ const browserAct = defineBrowserTool<z.input<typeof browserActSchema>>({
           },
           ctx
         )
+      case 'drag':
+        return ctx.browser.dragTargets({
+          source: normalizeBrowserTargetHint(parsed.source),
+          target: normalizeBrowserTargetHint(parsed.target),
+          steps: parsed.steps,
+          ...(!isPresent(parsed.waitForNavigation)
+            ? {}
+            : { waitForNavigation: parsed.waitForNavigation }),
+        })
       case 'wait_for_selector':
         return browserWaitForSelector.execute(
           {
             selector: parsed.selector,
+            state: parsed.state,
             visible: parsed.visible,
+            timeoutMs: parsed.timeoutMs,
+          },
+          ctx
+        )
+      case 'wait_for_url':
+        return browserWaitForPage.execute(
+          {
+            urlPattern: parsed.urlPattern,
+            timeoutMs: parsed.timeoutMs,
+          },
+          ctx
+        )
+      case 'wait_for_function':
+        return browserWaitForPage.execute(
+          {
+            functionExpression: parsed.expression,
+            timeoutMs: parsed.timeoutMs,
+          },
+          ctx
+        )
+      case 'wait_for_text':
+        return browserWaitForPage.execute(
+          {
+            text: parsed.text,
+            timeoutMs: parsed.timeoutMs,
+          },
+          ctx
+        )
+      case 'wait':
+        return browserWaitForPage.execute(
+          {
+            durationMs: parsed.durationMs,
+            loadState: parsed.loadState,
             timeoutMs: parsed.timeoutMs,
           },
           ctx
@@ -859,6 +1045,26 @@ const browserAct = defineBrowserTool<z.input<typeof browserActSchema>>({
           },
           ctx
         )
+      case 'configure_network':
+        ctx.abortSignal.throwIfAborted()
+        requireActiveBrowserSite(ctx)
+        return ctx.browser.configureNetwork({
+          offline: parsed.offline,
+          extraHTTPHeaders: parsed.extraHTTPHeaders,
+          blockedURLPatterns: parsed.blockedURLPatterns,
+          blockedResourceTypes: parsed.blockedResourceTypes,
+          mockResponses: parsed.mockResponses,
+        })
+      case 'configure_emulation':
+        ctx.abortSignal.throwIfAborted()
+        requireActiveBrowserSite(ctx)
+        return ctx.browser.configureEmulation({
+          colorScheme: parsed.colorScheme,
+          reducedMotion: parsed.reducedMotion,
+          timezoneId: parsed.timezoneId,
+          locale: parsed.locale,
+          geolocation: parsed.geolocation,
+        })
       default:
         parsed satisfies never
         throw new Error('Unsupported browser_act action.')

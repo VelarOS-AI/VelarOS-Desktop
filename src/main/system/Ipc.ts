@@ -22,6 +22,7 @@ import type {
   SystemCaptureWorkspaceCheckpointResult,
   SystemDefaultEditorOption,
   SystemDeleteWorkspaceCheckpointRequest,
+  SystemExternalBrowserPageLaunchRequest,
   SystemFileChangePreviewResult,
   SystemFileChangeRequest,
   SystemLocalAttachmentFileRequest,
@@ -240,6 +241,12 @@ class SystemIpc extends IpcEndpoint {
       IpcChannel.System_AttachBrowserPage,
       (event, request: SystemBrowserPagePresentationRequest): Promise<BrowserPageWindowState> =>
         this.systemService.attachBrowserPage(withResolvedSystemSession(event, request))
+    )
+
+    this.handleResult(
+      IpcChannel.System_LaunchExternalBrowserPage,
+      (event, request?: SystemExternalBrowserPageLaunchRequest): Promise<BrowserPageWindowState> =>
+        this.systemService.launchExternalBrowserPage(withResolvedSystemSession(event, request))
     )
 
     this.handleResult(

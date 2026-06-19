@@ -216,9 +216,11 @@ export interface SystemGitConfig {
 }
 
 export type BrowserSearchEngineId = 'google' | 'bing'
+export type BrowserAutomationMode = 'webview' | 'external'
 
 export interface SystemBrowserConfig {
   searchEngine: BrowserSearchEngineId
+  automationMode: BrowserAutomationMode
 }
 
 export type PermissionConfirmationMode = 'standard-open' | 'never-ask' | 'ask-every-time'
@@ -358,11 +360,21 @@ export interface BrowserPageHeading {
   text: string
 }
 
+export interface BrowserElementFrameHint {
+  css: Nullable<string>
+  name: Nullable<string>
+  title: Nullable<string>
+  url: Nullable<string>
+}
+
 export interface BrowserElementTargetHint {
+  /** 来自最近一次页面 snapshot/inspection 的短引用，如 @e3。 */
+  ref?: LooseOptional<string>
   css: Nullable<string>
   role: Nullable<string>
   text: Nullable<string>
   name: Nullable<string>
+  frame?: LooseOptional<BrowserElementFrameHint>
   attributes: Record<string, string>
 }
 
@@ -372,9 +384,17 @@ export interface BrowserPageLink {
   target: Nullable<BrowserElementTargetHint>
 }
 
+export type BrowserPageActionRole =
+  | 'button'
+  | 'submit'
+  | 'link'
+  | 'combobox'
+  | 'option'
+  | 'menuitem'
+
 export interface BrowserPageAction {
   text: string
-  role: 'button' | 'submit' | 'link'
+  role: BrowserPageActionRole
   target: Nullable<BrowserElementTargetHint>
 }
 
@@ -385,6 +405,16 @@ export interface BrowserPageFormField {
   placeholder: Nullable<string>
   required: boolean
   target: Nullable<BrowserElementTargetHint>
+}
+
+export type BrowserPageSnapshotSource = 'dom-inspection' | 'cdp-accessibility'
+
+export interface BrowserPageSnapshot {
+  mode: 'compact'
+  source: BrowserPageSnapshotSource
+  lines: string[]
+  refCount: number
+  truncated: boolean
 }
 
 export interface BrowserRecipeSkeletonLink {
@@ -481,6 +511,7 @@ export interface BrowserInspectPageOptions {
   includeHtml?: boolean
   maxHtmlChars?: number
   maxElements?: number
+  ignoreSelectors?: string[]
   /** E1: 设置后在 did-finish-load 后额外等待网络空闲；单位毫秒，也可传 true 使用默认 500ms */
   waitForNetworkIdle?: number | true
 }
@@ -497,6 +528,7 @@ export interface BrowserPageInspection {
   links: BrowserPageLink[]
   actions: BrowserPageAction[]
   formFields: BrowserPageFormField[]
+  snapshot?: BrowserPageSnapshot
   capturedAt: number
 }
 
@@ -567,6 +599,16 @@ export interface BrowserScreenshotElementLabel {
   height: number
 }
 
+export interface BrowserScreenshotElementLegendItem {
+  index: number
+  label: string
+  role: Nullable<string>
+  text: Nullable<string>
+  selector: Nullable<string>
+  description: string
+  target: BrowserElementTargetHint
+}
+
 export interface BrowserLoginDetection {
   requiresLogin: boolean
   confidence: number
@@ -594,6 +636,7 @@ export interface BrowserScreenshotMetadata {
     pressed: boolean
   }>
   elementLabels: BrowserScreenshotElementLabel[]
+  elementLegend: BrowserScreenshotElementLegendItem[]
   stability: Nullable<BrowserPageStabilityResult>
   recentEvents: BrowserPageDiagnosticEntry[]
   login: BrowserLoginDetection
@@ -664,12 +707,98 @@ export interface BrowserScreenshotArtifact {
   modelImage?: BrowserScreenshotModelImage
 }
 
-export type BrowserTargetActionKind = 'click' | 'fill'
+export type BrowserTargetActionKind =
+  | 'click'
+  | 'fill'
+  | 'select'
+  | 'clear'
+  | 'select_all'
+  | 'scroll_into_view'
+  | 'focus'
+  | 'hover'
+  | 'check'
+  | 'uncheck'
+
+export type BrowserTargetActionValue = string | string[]
 
 export interface BrowserTargetActionOptions {
   action: BrowserTargetActionKind
   target: BrowserElementTargetHint
-  value?: string
+  value?: BrowserTargetActionValue
+}
+
+export type BrowserObservedActionSource = 'action' | 'link' | 'form_field'
+export type BrowserObservedActionKind = BrowserTargetActionKind | 'upload'
+
+export interface BrowserObservedActionInput {
+  action: 'target'
+  targetAction: BrowserTargetActionKind
+  target: BrowserElementTargetHint
+  value?: BrowserTargetActionValue
+}
+
+export interface BrowserObservedUploadInput {
+  target: BrowserElementTargetHint
+  filePath: string
+}
+
+export interface BrowserObservedActionPreview {
+  label: string
+  target: string
+  command: string
+  requiresValue: boolean
+  twoStep: boolean
+}
+
+export interface BrowserObservedTargetActionReplay {
+  tool: 'browser_act'
+  input: BrowserObservedActionInput
+}
+
+export interface BrowserObservedUploadReplay {
+  tool: 'browser_upload_file'
+  input: BrowserObservedUploadInput
+}
+
+export type BrowserObservedActionReplay =
+  | BrowserObservedTargetActionReplay
+  | BrowserObservedUploadReplay
+
+export interface BrowserObservedActionCandidateBase {
+  id: string
+  actionId: string
+  method: BrowserObservedActionKind
+  description: string
+  source: BrowserObservedActionSource
+  score: number
+  twoStep: boolean
+  requiresValue: boolean
+  arguments: string[]
+  preview: BrowserObservedActionPreview
+  target: BrowserElementTargetHint
+}
+
+export interface BrowserObservedTargetActionCandidate extends BrowserObservedActionCandidateBase {
+  method: BrowserTargetActionKind
+  replay: BrowserObservedTargetActionReplay
+  actionInput: BrowserObservedActionInput
+}
+
+export interface BrowserObservedUploadCandidate extends BrowserObservedActionCandidateBase {
+  method: 'upload'
+  replay: BrowserObservedUploadReplay
+}
+
+export type BrowserObservedActionCandidate =
+  | BrowserObservedTargetActionCandidate
+  | BrowserObservedUploadCandidate
+
+export interface BrowserObserveActionsResult {
+  url: string
+  title: string
+  instruction: Nullable<string>
+  candidates: BrowserObservedActionCandidate[]
+  capturedAt: number
 }
 
 export interface BrowserTargetActionResult {
@@ -678,7 +807,39 @@ export interface BrowserTargetActionResult {
   matched: boolean
   selector: Nullable<string>
   text: Nullable<string>
+  clickPoint?: LooseOptional<{ x: number; y: number }>
+  clickMethod?: LooseOptional<'dom' | 'coordinate'>
+  effect?: LooseOptional<BrowserTargetActionEffect>
+  failureReason?: LooseOptional<'not-found' | 'not-interactable' | 'covered' | 'option-not-found'>
+  blockedBy?: LooseOptional<string>
+  selectedValues?: LooseOptional<string[]>
+  availableOptions?: LooseOptional<Array<{ value: string; text: string; selected: boolean }>>
   capturedAt: number
+}
+
+export interface BrowserTargetActionEffectSnapshot {
+  url: string
+  title: string
+  textHash: string
+  textLength: number
+}
+
+export interface BrowserTargetActionTextDiff {
+  changed: boolean
+  additions: number
+  removals: number
+  unchanged: number
+  truncated: boolean
+}
+
+export interface BrowserTargetActionEffect {
+  observed: boolean
+  urlChanged: boolean
+  titleChanged: boolean
+  textChanged: boolean
+  textDiff?: LooseOptional<BrowserTargetActionTextDiff>
+  before: BrowserTargetActionEffectSnapshot
+  after: BrowserTargetActionEffectSnapshot
 }
 
 export type BrowserPageNavigationAction = 'back' | 'forward' | 'reload' | 'goto'
@@ -931,10 +1092,18 @@ export interface BrowserPageResourceIframe {
   sandbox: Nullable<string>
 }
 
+export interface BrowserPageResourceOrigins {
+  pageOrigin: string
+  sameOrigin: string[]
+  crossOrigin: string[]
+  totalUniqueOrigins: number
+}
+
 export interface BrowserListPageResourcesResult {
   url: string
   links: BrowserPageResourceLink[]
   iframes: BrowserPageResourceIframe[]
+  resourceOrigins: BrowserPageResourceOrigins
   mediaCount: number
   truncated: boolean
   capturedAt: number
@@ -956,12 +1125,15 @@ export interface BrowserExportPagePdfResult {
 export type BrowserPageDiagnosticLevel = 'debug' | 'info' | 'warning' | 'error'
 export type BrowserPageDiagnosticKind =
   | 'console'
+  | 'page-error'
   | 'load-error'
   | 'render-process-gone'
   | 'download'
   | 'popup'
   | 'permission'
   | 'dialog'
+  | 'network'
+  | 'storage'
 
 export interface BrowserPageDiagnosticEntry {
   kind: BrowserPageDiagnosticKind
@@ -980,10 +1152,20 @@ export interface BrowserPageDiagnosticsOptions {
   clear?: boolean
 }
 
+export interface BrowserPageDiagnosticsSummary {
+  total: number
+  byLevel: Record<string, number>
+  byKind: Record<string, number>
+  byOrigin: Record<string, number>
+  byStatus: Record<string, number>
+  byResourceType: Record<string, number>
+}
+
 export interface BrowserPageDiagnostics {
   url: string
   title: Nullable<string>
   entries: BrowserPageDiagnosticEntry[]
+  summary: BrowserPageDiagnosticsSummary
   capturedAt: number
 }
 
@@ -1044,20 +1226,92 @@ export interface BrowserClickCoordinatesResult {
   capturedAt: number
 }
 
+export interface BrowserDragCoordinatesOptions {
+  startX: number
+  startY: number
+  endX: number
+  endY: number
+  steps?: number
+}
+
+export interface BrowserDragOptions {
+  source: BrowserElementTargetHint
+  target: BrowserElementTargetHint
+  steps?: number
+  waitForNavigation?: boolean
+}
+
+export interface BrowserDragEndpointResult {
+  matched: boolean
+  selector: Nullable<string>
+  text: Nullable<string>
+  point: Nullable<{ x: number; y: number }>
+}
+
+export type BrowserDragFailureReason =
+  | 'source-not-found'
+  | 'target-not-found'
+  | 'not-interactable'
+
+export interface BrowserDragResult {
+  url: string
+  matched: boolean
+  source: BrowserDragEndpointResult
+  target: BrowserDragEndpointResult
+  startX: Nullable<number>
+  startY: Nullable<number>
+  endX: Nullable<number>
+  endY: Nullable<number>
+  steps: number
+  failureReason: Nullable<BrowserDragFailureReason>
+  capturedAt: number
+}
+
 export interface BrowserWaitForSelectorOptions {
   selector: string
+  state?: BrowserWaitForSelectorState
   visible?: boolean
   timeoutMs?: number
 }
 
+export type BrowserWaitForSelectorState = 'attached' | 'visible' | 'hidden' | 'detached'
+
 export interface BrowserWaitForSelectorResult {
   url: string
   selector: string
+  state: BrowserWaitForSelectorState
   matched: boolean
   visible: boolean
   count: number
   elapsedMs: number
   target: Nullable<BrowserElementTargetHint>
+  capturedAt: number
+}
+
+export type BrowserPageWaitLoadState = 'domcontentloaded' | 'load' | 'networkidle'
+
+export interface BrowserPageWaitOptions {
+  durationMs?: number
+  loadState?: BrowserPageWaitLoadState
+  urlPattern?: string
+  functionExpression?: string
+  text?: string
+  timeoutMs?: number
+}
+
+export interface BrowserPageWaitResult {
+  url: string
+  loadState: 'loading' | 'interactive' | 'complete'
+  requestedLoadState: Nullable<BrowserPageWaitLoadState>
+  urlPattern: Nullable<string>
+  functionExpression: Nullable<string>
+  functionResult: unknown
+  text: Nullable<string>
+  matched: boolean
+  durationMs: number
+  timeoutMs: number
+  elapsedMs: number
+  timedOut: boolean
   capturedAt: number
 }
 
@@ -1088,24 +1342,168 @@ export interface BrowserPageZoomResult {
   capturedAt: number
 }
 
+export interface BrowserNetworkControlOptions {
+  offline?: boolean
+  extraHTTPHeaders?: Record<string, string>
+  blockedURLPatterns?: string[]
+  blockedResourceTypes?: string[]
+  mockResponses?: BrowserNetworkMockResponse[]
+}
+
+export interface BrowserNetworkMockResponse {
+  urlPattern: string
+  status?: number
+  contentType?: string
+  body?: string
+  headers?: Record<string, string>
+}
+
+export interface BrowserNetworkControlResult {
+  url: string
+  offline: boolean
+  extraHTTPHeaders: Record<string, string>
+  blockedURLPatterns: string[]
+  blockedResourceTypes: string[]
+  mockResponses: BrowserNetworkMockResponse[]
+  capturedAt: number
+}
+
+export interface BrowserNetworkResponseBodyOptions {
+  requestId: string
+  maxChars?: number
+}
+
+export interface BrowserNetworkResponseBodyResult {
+  url: string
+  requestId: string
+  body: string
+  base64Encoded: boolean
+  bodyLength: number
+  returnedChars: number
+  bodyTruncated: boolean
+  capturedAt: number
+}
+
+export interface BrowserNetworkRequestDetailsOptions {
+  requestId: string
+  includeResponseBody?: boolean
+  maxBodyChars?: number
+}
+
+export interface BrowserNetworkRequestSnapshot {
+  method: string
+  url: string
+  headers: Record<string, string>
+  postData?: string
+  resourceType: string
+  timestamp: Nullable<number>
+  wallTime: Nullable<number>
+}
+
+export interface BrowserNetworkResponseSnapshot {
+  status: number
+  statusText: string
+  headers: Record<string, string>
+  mimeType: Nullable<string>
+  protocol: Nullable<string>
+  fromDiskCache: boolean
+  fromServiceWorker: boolean
+  encodedDataLength: Nullable<number>
+  remoteIPAddress: Nullable<string>
+  remotePort: Nullable<number>
+  timing: Nullable<Record<string, unknown>>
+}
+
+export interface BrowserNetworkFailureSnapshot {
+  errorText: string
+  canceled: boolean
+}
+
+export interface BrowserNetworkRequestResponseBodySnapshot {
+  body: string
+  base64Encoded: boolean
+  bodyLength: number
+  returnedChars: number
+  bodyTruncated: boolean
+}
+
+export interface BrowserNetworkRequestDetailsResult {
+  url: string
+  requestId: string
+  request: BrowserNetworkRequestSnapshot
+  response: Nullable<BrowserNetworkResponseSnapshot>
+  failure: Nullable<BrowserNetworkFailureSnapshot>
+  durationMs: Nullable<number>
+  responseBody?: BrowserNetworkRequestResponseBodySnapshot
+  capturedAt: number
+}
+
+export type BrowserColorScheme = 'light' | 'dark' | 'no-preference'
+
+export type BrowserReducedMotion = 'reduce' | 'no-preference'
+
+export interface BrowserGeolocationOptions {
+  latitude: number
+  longitude: number
+  accuracy?: number
+}
+
+export interface BrowserGeolocationState {
+  latitude: number
+  longitude: number
+  accuracy: number
+}
+
+export interface BrowserEmulationOptions {
+  colorScheme?: BrowserColorScheme
+  reducedMotion?: BrowserReducedMotion
+  timezoneId?: string
+  locale?: string
+  geolocation?: BrowserGeolocationOptions
+}
+
+export interface BrowserEmulationResult {
+  url: string
+  colorScheme: BrowserColorScheme
+  reducedMotion: BrowserReducedMotion
+  timezoneId: Nullable<string>
+  locale: Nullable<string>
+  geolocation: Nullable<BrowserGeolocationState>
+  capturedAt: number
+}
+
 export interface BrowserPageStorageOptions {
   includeLocalStorage?: boolean
   includeSessionStorage?: boolean
   includeCookies?: boolean
+  storageScope?: BrowserStorageScope
+  cookieScope?: BrowserCookieScope
   limit?: number
   maxValueChars?: number
 }
+
+export type BrowserStorageScope = 'current-origin' | 'all-origins'
+
+export type BrowserCookieScope = 'current-url' | 'all'
 
 export interface BrowserStorageEntry {
   name: string
   value: string
   valueTruncated: boolean
+  details?: Record<string, unknown>
+}
+
+export interface BrowserOriginStorage {
+  origin: string
+  localStorage?: BrowserStorageEntry[]
+  sessionStorage?: BrowserStorageEntry[]
 }
 
 export interface BrowserPageStorageResult {
   url: string
   localStorage?: BrowserStorageEntry[]
   sessionStorage?: BrowserStorageEntry[]
+  origins?: BrowserOriginStorage[]
   cookies?: BrowserStorageEntry[]
   capturedAt: number
 }
@@ -1138,10 +1536,40 @@ export interface BrowserEvaluateScriptResult {
 export interface BrowserPageWindowState {
   active: boolean
   visible: boolean
+  driverKind: 'webview' | 'external'
   url: Nullable<string>
   title: Nullable<string>
   canGoBack: boolean
   canGoForward: boolean
+}
+
+export interface BrowserPageTargetInfo {
+  id: string
+  type: 'page'
+  url: string
+  title: string
+  active: boolean
+}
+
+export interface BrowserPageTargetsResult {
+  driverKind: 'webview' | 'external'
+  activeTargetId: Nullable<string>
+  targets: BrowserPageTargetInfo[]
+  capturedAt: number
+}
+
+export interface BrowserSwitchPageTargetOptions {
+  targetId: string
+}
+
+export interface BrowserSwitchPageTargetResult {
+  driverKind: 'webview' | 'external'
+  activeTargetId: Nullable<string>
+  target: BrowserPageTargetInfo
+  targets: BrowserPageTargetInfo[]
+  url: string
+  title: Nullable<string>
+  capturedAt: number
 }
 
 export type SystemCapabilityId =
@@ -1251,6 +1679,16 @@ export interface SystemBrowserSaveRecipeStepResult {
 export interface SystemBrowserPagePresentationRequest extends SystemSessionRequest {
   webContentsId: number
   navigationHistory?: BrowserNavigationHistoryRestore
+}
+
+export interface SystemExternalBrowserPageLaunchRequest extends SystemSessionRequest {
+  url?: string
+  executablePath?: string
+  userDataDir?: string
+  profileDirectory?: string
+  useRealKeychain?: boolean
+  args?: string[]
+  timeoutMs?: number
 }
 
 export interface SystemBrowserPageNavigationRequest
