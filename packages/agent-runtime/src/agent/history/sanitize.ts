@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+
 import type { ModelMessage, ToolCallPart, ToolResultPart } from 'ai'
 
 import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
@@ -9,6 +11,8 @@ import {
   serializeToolResultForModel,
 } from '@velaros/core/utils/toolResultSerialization'
 import { isRecord } from '@velaros/core/utils/unknownJsonRecord'
+
+import { buildToolPayloadRefOccurrenceKey } from '../context/ToolPayloadReferencePlanner'
 
 import {
   enforceConversationScopedToolResultBudget,
@@ -47,6 +51,8 @@ interface ModelMessageSanitizationOptions {
 interface ToolResultReference {
   messageIndex: number
   partIndex: number
+  toolCallId: Nullable<string>
+  toolName: Nullable<string>
   value: string
 }
 
@@ -97,6 +103,8 @@ export interface SanitizeModelHistoryOptions {
   skipOversizedUserTextSafetyValve?: boolean
   /** 已持久化的超大 user 正文 payload 引用，按 messageIndex 索引。 */
   userTextPayloadRefs?: readonly UserTextPayloadReference[]
+  /** 已持久化的工具结果 payload 引用，按 toolCallId 或 message/part occurrence key 索引。 */
+  toolResultPayloadRefs?: Readonly<Record<string, string>>
   /** 切换供应商/模型回放历史时，移除供应商私有的 part metadata。 */
   stripProviderSpecificMetadata?: boolean
 }
@@ -1016,14 +1024,51 @@ function buildHistoryBudgetToolResultSummary(value: string): string {
   })
 }
 
-function readTextToolResultValue(part: unknown): Nullable<string> {
+function hashToolResultPayload(value: string): string {
+  return createHash('sha256').update(value).digest('hex')
+}
+
+function buildHistoryBudgetToolPayloadReference(
+  reference: ToolResultReference,
+  payloadRef: string
+): string {
+  return JSON.stringify({
+    __contextRef: 'tool-payload-ref',
+    toolCallId: reference.toolCallId ?? undefined,
+    toolName: reference.toolName ?? undefined,
+    payloadRef,
+    payloadHash: hashToolResultPayload(reference.value),
+    originalLength: reference.value.length,
+    retrieval: {
+      tool: 'recall_context',
+      args: {
+        ref: payloadRef,
+        refKind: 'payload-ref',
+        reason: 'need full historical tool result',
+        maxChars: 8_000,
+      },
+    },
+  })
+}
+
+function readTextToolResultReference(
+  part: unknown,
+  messageIndex: number,
+  partIndex: number
+): Nullable<ToolResultReference> {
   if (!isRecord(part) || part.type !== 'tool-result' || !isRecord(part.output)) return null
 
   const outputType = part.output.type
   const outputValue = part.output.value
   if (outputType !== 'text' || !isString(outputValue)) return null
 
-  return outputValue
+  return {
+    messageIndex,
+    partIndex,
+    toolCallId: isString(part.toolCallId) ? part.toolCallId : null,
+    toolName: isString(part.toolName) ? part.toolName : null,
+    value: outputValue,
+  }
 }
 
 function collectToolResultReferences(history: ModelMessage[]): ToolResultReference[] {
@@ -1033,29 +1078,49 @@ function collectToolResultReferences(history: ModelMessage[]): ToolResultReferen
     if (!isArray(message.content)) return
 
     message.content.forEach((part, partIndex) => {
-      const value = readTextToolResultValue(part)
-      if (!isPresent(value)) return
-      if (isFailureLikeToolResultValue(value)) return
+      const reference = readTextToolResultReference(part, messageIndex, partIndex)
+      if (!reference) return
+      if (isFailureLikeToolResultValue(reference.value)) return
 
-      references.push({ messageIndex, partIndex, value })
+      references.push(reference)
     })
   })
 
   return references
 }
 
-function isAlreadyTruncatedSummary(value: string): boolean {
+function isAlreadyBudgetedToolResultReference(value: string): boolean {
   try {
     const parsed = JSON.parse(value)
-    return isRecord(parsed) && isTrue(parsed.__truncated)
+    return (
+      isRecord(parsed) &&
+      (isTrue(parsed.__truncated) ||
+        parsed.__contextRef === 'tool-payload-ref' ||
+        parsed.__contextRef === 'micro-compacted-tool-result')
+    )
   } catch {
     // arch-guard:silent-catch-ok 这里预期会遇到非 JSON 工具输出，false 是显式兜底值。
     return false
   }
 }
 
+function resolveAggregateToolResultPayloadRef(
+  reference: ToolResultReference,
+  payloadRefs?: Readonly<Record<string, string>>
+): Nullable<string> {
+  if (!payloadRefs) return null
+
+  const occurrenceRef =
+    payloadRefs[buildToolPayloadRefOccurrenceKey(reference.messageIndex, reference.partIndex)]
+  if (occurrenceRef) return occurrenceRef
+
+  if (reference.toolCallId) return toNullable(payloadRefs[reference.toolCallId])
+  return null
+}
+
 function enforceAggregateToolResultBudget(
-  history: ModelMessage[]
+  history: ModelMessage[],
+  payloadRefs?: Readonly<Record<string, string>>
 ): AggregateToolResultBudgetResult {
   const references = collectToolResultReferences(history)
   if (references.isEmpty) return { history, changedMessages: 0, truncatedCount: 0, bytesSaved: 0 }
@@ -1083,7 +1148,7 @@ function enforceAggregateToolResultBudget(
     }
 
     // 已经是截断摘要的旧结果：按摘要实际长度计入，不重复压缩
-    if (isAlreadyTruncatedSummary(reference.value)) {
+    if (isAlreadyBudgetedToolResultReference(reference.value)) {
       usedSerializedLength += reference.value.length
       continue
     }
@@ -1096,7 +1161,10 @@ function enforceAggregateToolResultBudget(
       continue
     }
 
-    const replacement = buildHistoryBudgetToolResultSummary(reference.value)
+    const payloadRef = resolveAggregateToolResultPayloadRef(reference, payloadRefs)
+    const replacement = payloadRef
+      ? buildHistoryBudgetToolPayloadReference(reference, payloadRef)
+      : buildHistoryBudgetToolResultSummary(reference.value)
     usedSerializedLength += replacement.length
     bytesSaved += reference.value.length - replacement.length
     replacements.set(`${reference.messageIndex}:${reference.partIndex}`, replacement)
@@ -1612,7 +1680,8 @@ export function sanitizeModelHistory(
   }
 
   const aggregateBudget = enforceAggregateToolResultBudget(
-    changedMessages > 0 ? workingHistory : history
+    changedMessages > 0 ? workingHistory : history,
+    options?.toolResultPayloadRefs
   )
 
   if (aggregateBudget.truncatedCount > 0) {

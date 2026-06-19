@@ -10,8 +10,10 @@ import type { ModelMessage } from 'ai'
 import { test } from 'bun:test'
 
 import {
+  buildToolPayloadRefsForProviderMessages,
   enforceConversationScopedToolResultBudget,
   enforceOversizedUserTextSafetyValve,
+  InMemoryContextPayloadStore,
   sanitizeModelHistory,
 } from '@velaros/agent-runtime'
 
@@ -112,4 +114,53 @@ test('sanitizeModelHistory applies micro-compact and user text safety valve', ()
   const userContent = result.history[0]?.content
   assert.ok(isString(userContent))
   assert.ok(userContent.includes('originalLength=60000'))
+})
+
+test('sanitizeModelHistory preserves aggregate budgeted tool results through payload refs', async () => {
+  const store = new InMemoryContextPayloadStore()
+  const originalPayload = `{"rows":"old-0-${'x'.repeat(7_400)}"}`
+  const history: ModelMessage[] = [
+    ...Array.from({ length: 40 }, (_item, index) =>
+      createToolResultMessage(
+        `call_old_${index}`,
+        index === 0 ? originalPayload : `{"rows":"old-${index}-${'x'.repeat(7_400)}"}`
+      )
+    ),
+    ...Array.from({ length: 20 }, (_item, index) =>
+      createToolResultMessage(`call_recent_${index}`, `{"ok":${index}}`)
+    ),
+  ]
+  const refs = await buildToolPayloadRefsForProviderMessages({
+    sessionId: 'session-aggregate',
+    messages: history,
+    store,
+  })
+  const storedPayloadRef = refs.call_old_0
+  assert.ok(storedPayloadRef)
+
+  const result = sanitizeModelHistory(history, {
+    skipConversationScopedToolCompaction: true,
+    skipOversizedUserTextSafetyValve: true,
+    toolResultPayloadRefs: refs,
+  } as any)
+
+  assert.ok(result.toolResultsTruncated >= 1)
+  const toolMessage = result.history[0] as { content: Array<{ output: { value: string } }> }
+  const parsed = JSON.parse(toolMessage.content[0]!.output.value)
+  assert.equal(parsed.__truncated, undefined)
+  assert.equal(parsed.__contextRef, 'tool-payload-ref')
+  assert.equal(parsed.payloadRef, storedPayloadRef)
+  assert.deepEqual(parsed.retrieval, {
+    tool: 'recall_context',
+    args: {
+      ref: storedPayloadRef,
+      refKind: 'payload-ref',
+      reason: 'need full historical tool result',
+      maxChars: 8_000,
+    },
+  })
+
+  const records = await store.listForSession('session-aggregate')
+  const stored = records.find((record) => record.payloadRef === storedPayloadRef)
+  assert.equal(stored?.serializedResult, originalPayload)
 })

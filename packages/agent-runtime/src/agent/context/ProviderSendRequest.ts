@@ -20,6 +20,7 @@ import {
   type CompileProviderRequestInput,
   ProviderRequestCompiler,
 } from './ProviderRequestCompiler'
+import { buildToolPayloadRefsForProviderMessages } from './ToolPayloadReferencePlanner'
 import { UserTextPayloadPlanner, type UserTextPayloadReference } from './UserTextPayloadPlanner'
 
 export interface CompileProviderSendRequestInput
@@ -72,6 +73,16 @@ export async function compileProviderSendRequest(
     })
     userTextPayloadRefs = persisted.references
     mergedSanitizeOptions.userTextPayloadRefs = userTextPayloadRefs
+  }
+  if (input.payloadStore) {
+    const toolPayloadRefs = await buildToolPayloadRefsForProviderMessages({
+      sessionId: input.sessionId,
+      messages: input.rawHistoryMessages,
+      store: input.payloadStore,
+    })
+    if (!Object.keys(toolPayloadRefs).isEmpty) {
+      mergedSanitizeOptions.toolResultPayloadRefs = toolPayloadRefs
+    }
   }
 
   const sanitizedHistoryMessages = sanitizeHistoryForProvider(

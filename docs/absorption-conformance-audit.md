@@ -79,11 +79,16 @@
 
 ---
 
-## K.【待处理 · P1 · 数据丢失】History 聚合预算截断绕过 ToolOutputStore
+## K.【已处理 · P1 · 数据丢失】History 聚合预算截断绕过 ToolOutputStore
 
 原问题：[sanitize.ts](../packages/agent-runtime/src/agent/history/sanitize.ts) 的 `enforceAggregateToolResultBudget` 在聚合 tool-result 超预算时把旧结果替换为 `{__truncated:true, originalLength}`。这条路径没有 `payloadRef`，也没有 `recall_context` 取回提示，等于不可逆销毁工具输出。对比 [microCompaction.ts](../packages/agent-runtime/src/agent/history/microCompaction.ts) 已经有“压缩 + 可回取”占位。
 
 **验收**：超预算结果必须换成带 `payloadRef` 和取回提示的占位，而非丢弃原文；防回潮测试要证明超预算截断后仍能经 `payloadRef` / `recall_context` 取回原文。
+
+**已落地**：
+1. `sanitizeModelHistory` 增加 `toolResultPayloadRefs` 输入；`enforceAggregateToolResultBudget` 超预算时优先生成 `tool-payload-ref` 占位，包含 `payloadRef`、`payloadHash`、`originalLength` 和 `recall_context(refKind:"payload-ref")` 取回提示。无 payloadRef 的兼容路径仍保留旧摘要。
+2. `compileProviderSendRequest` 在有 `ContextPayloadStore` 时先为原始历史工具结果生成 payload refs，再执行 provider history sanitize，避免 aggregate budget 先销毁原文。
+3. 补防回潮测试：`sanitizeModelHistory preserves aggregate budgeted tool results through payload refs` 构造多条低于单条上限但总量超 aggregate 上限的旧工具结果，断言截断后不再出现 `__truncated`，且能通过 payloadRef 在 store 中取回原文。
 
 ---
 
