@@ -14,11 +14,11 @@ import {
   AgentConnectionRetryHelper,
   AgentTurnHistoryHelper,
   buildKernelContextEpoch,
-  KernelContextEpochGuard,
-  KernelContextEpochStaleError,
+  isContextOverflowReplayUnsafe,
   type KernelContextEpoch,
   type KernelContextEpochClaim,
-  isContextOverflowReplayUnsafe,
+  KernelContextEpochGuard,
+  KernelContextEpochStaleError,
   PromptCacheMinStableSystemChars,
   shouldRecoverEmptyStreamAsContextPressure,
   StreamTurn,
@@ -193,7 +193,8 @@ async function* createDelayedTextStream(delayMs: number): AsyncIterable<unknown>
 }
 
 async function* createStalledStream(): AsyncIterable<unknown> {
-  await new Promise(() => undefined)
+  await new Promise<never>(() => undefined)
+  yield { type: 'text-delta', text: 'unreachable' }
 }
 
 async function* createRawDeepSeekReasoningStream(): AsyncIterable<unknown> {

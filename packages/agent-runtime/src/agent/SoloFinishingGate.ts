@@ -346,9 +346,9 @@ export {
   runSoloFinishingGate,
 }
 export type {
+  RunSoloFinishingGateInput,
   SoloFinishingGateBlockTracker,
   SoloFinishingGateContinueReason,
-  RunSoloFinishingGateInput,
   SoloFinishingGateEvents,
   SoloFinishingGateRepeatableReason,
   SoloFinishingGateResult,

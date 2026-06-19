@@ -189,9 +189,7 @@ async function expandLocalInstructionImports(input: {
   depth: number
   seen: Set<string>
 }): Promise<{ content: string; truncated: boolean }> {
-  if (input.depth >= MaxLocalInstructionImportDepth) {
-    return { content: input.content, truncated: false }
-  }
+  if (input.depth >= MaxLocalInstructionImportDepth) return { content: input.content, truncated: false }
 
   const lines = input.content.split('\n')
   let truncated = false

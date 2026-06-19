@@ -35,11 +35,11 @@ export { GoogleModelAdapter } from './GoogleModelAdapter'
 export type { EmbeddingRequest, LanguageModelFactory, ModelAdapterConfig } from './ModelAdapter'
 export type { ModelAdapterRegistry } from './ModelAdapterRegistry'
 export { modelAdapterRegistry } from './ModelAdapterRegistry'
+export { applyModelRequestPolicy } from './ModelRequestPolicy'
 export {
   ModelRequestService,
   type ModelRequestServiceOptions,
 } from './ModelRequestService'
-export { applyModelRequestPolicy } from './ModelRequestPolicy'
 export type {
   ModelRequestEndpoint,
   ModelRequestGenerateText,

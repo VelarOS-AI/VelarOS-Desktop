@@ -12,8 +12,8 @@ import { test } from 'bun:test'
 
 import type { SystemWorkspaceFilesChangedEvent } from '@velaros/core/types'
 
-import { createSession } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
 import { applyWorkspaceFilesChangedToChatState } from '../../../renderer/src/hooks/chat/runtime/hooks/useChat/useChatWorkspaceFilesChangedSync'
+import { createSession } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
 
 test('workspace files changed events bump only matching chat sessions', () => {
   const sessionA = createSession('session-a', 1)

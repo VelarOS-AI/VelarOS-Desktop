@@ -34,8 +34,8 @@ import { createProviderTurnToolCallIdAllocator } from './tool-call-id'
 import {
   applyProviderToolInputStreamPart,
   buildToolInputReadyMetadata,
-  takeProviderToolInputDraftForFinalCall,
   type ProviderToolInputDraft,
+  takeProviderToolInputDraftForFinalCall,
 } from './tool-input'
 import type { StreamDiagnostics } from './types'
 

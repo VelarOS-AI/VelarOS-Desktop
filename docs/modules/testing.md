@@ -5,7 +5,7 @@
 - 代码目录：`src/test/**`（App 测试，Bun runner）、`packages/*/test/**`（各发布型包自测，node:test）、`tests/eval/**`（App 级 Agent eval）
 - 共享支撑：`src/test/support/**`（App 级 helper/factory/fake，不跨发布边界）、`tests/eval/support/**`（eval harness）
 - 人用入口：`bun run quality:console`（本地网页控制台，浏览器里点击运行 suite / changed / Agent eval）、`bun run check`、`bun run typecheck`、`bun run lint`
-- 内部命令（不在 `package.json`，经 `scripts:run` 调用）：`bun run scripts:run test`（= `test:app` + `test:packages`）、`scripts:run test:app`、`scripts:run test:packages`、`scripts:run test:eval:mock`、`scripts:run eval:dry-run`、`scripts:run eval:real`、`scripts:run check:architecture`
+- 内部命令（不在 `package.json`，经 `scripts:run` 调用）：`bun run scripts:run test`（= `test:app` + `test:packages`）、`scripts:run test:app`、`scripts:run test:tools:matrix`、`scripts:run test:packages`、`scripts:run test:eval:mock`、`scripts:run eval:dry-run`、`scripts:run eval:real`、`scripts:run check:architecture`
 - 说明：测试/eval 这些命令不是给人直接敲的，已从 `package.json` 隐藏到 `scripts/package-scripts/full-root-scripts.mjs`；日常请用上面的控制台，CI 用 `scripts:run` 或 `node scripts/quality/run.mjs` 调用。
 
 ## 模块解析规则（关键基础设施）
@@ -86,6 +86,7 @@
 | runner | 内部命令 | 解析 | 测什么 |
 | --- | --- | --- | --- |
 | Bun | `scripts:run test:app`（`bun test src/test`） | tsconfig `paths` → **源码 src** | App 逻辑 |
+| Bun | `scripts:run test:tools:matrix`（`bun --conditions=source scripts/tool-execution-matrix.mjs`） | 源码 + package CLI runner | AI 可见工具面、安全工具真执行、host-required 错误码 |
 | node:test | `scripts:run test:packages`（`bun run --filter './packages/*' test`） | 各包 `test` 脚本先 **build** 再 import `../dist` | 发布产物契约 |
 | Bun | `scripts:run test:eval:mock`（`bun test tests/eval/mock`） | 源码 + cassette 回放 | 确定性 Agent eval |
 

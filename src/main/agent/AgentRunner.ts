@@ -608,9 +608,7 @@ class AgentRunner {
   }): string {
     const branchId = normalizeSessionLineageId(args.lineage?.activeBranchId)
     const checkpointId = normalizeSessionLineageId(args.lineage?.activeCheckpointId) || 'head'
-    if (branchId) {
-      return `lineage:${branchId}:${checkpointId}\u0000${args.sourceRoot}`
-    }
+    if (branchId) return `lineage:${branchId}:${checkpointId}\u0000${args.sourceRoot}`
 
     return `session:${args.sessionId}\u0000${args.sourceRoot}`
   }

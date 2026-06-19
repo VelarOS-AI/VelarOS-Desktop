@@ -41,6 +41,7 @@ import {
 } from '../tools'
 import { ToolExecutor, type ToolExecutorEvents } from '../tools'
 
+import { createProviderTurnToolCallIdAllocator } from './stream/tool-call-id'
 import {
   compileProviderSendRequest,
   type ContextPayloadStore,
@@ -51,22 +52,21 @@ import {
   type AgentTurnHistoryHelper,
   type AssistantContentPart,
 } from './history'
+import { mergeSessionPromptCacheProviderOptions } from './model-request-options'
 import { ProviderTurnRequestHelper } from './ProviderTurnRequestHelper'
 import { AgentConnectionRetryHelper, AiSdkMaxRetries, MaxConnectionRetryAttempts } from './retry'
-import { mergeSessionPromptCacheProviderOptions } from './model-request-options'
 import {
   AgentStreamDiagnosticHelper,
   applyProviderToolInputStreamPart,
   buildEmptyAssistantStreamError,
   buildToolInputReadyMetadata,
-  takeProviderToolInputDraftForFinalCall,
   type ProviderToolInputDraft,
   readNextStreamPartWithIdleTimeout,
   returnStreamIteratorQuietly,
   shouldRecoverEmptyStreamAsContextPressure,
   type StreamDiagnostics,
+  takeProviderToolInputDraftForFinalCall,
 } from './stream'
-import { createProviderTurnToolCallIdAllocator } from './stream/tool-call-id'
 
 type QueryTurnProvider = (modelId: string, options?: ModelRequestOptions) => LanguageModel
 

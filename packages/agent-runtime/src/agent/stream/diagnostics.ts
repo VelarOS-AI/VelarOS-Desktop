@@ -4,8 +4,8 @@ import { RawStreamText } from './raw-text'
 import { StreamDiagnosticRecorder } from './recorder'
 import type {
   StreamDiagnostics,
-  StreamFinishReasonDiagnostic,
   StreamDiagnosticsSummary,
+  StreamFinishReasonDiagnostic,
 } from './types'
 
 class StreamDiagnosticsHelper {
@@ -51,8 +51,8 @@ class StreamDiagnosticsHelper {
 export { StreamDiagnosticsHelper }
 export type {
   StreamDiagnostics,
-  StreamFinishReasonDiagnostic,
   StreamDiagnosticsSummary,
+  StreamFinishReasonDiagnostic,
   StreamRawChunkDiagnostic,
 } from './types'
 export { StreamDiagnosticsHelper as AgentStreamDiagnosticHelper }

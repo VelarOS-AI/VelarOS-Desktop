@@ -130,14 +130,10 @@ export function adaptReplacementLineEndings(
   oldText: string,
   newText: string
 ): { oldText: string; newText: string } {
-  if (content.includes(oldText) || !content.includes('\r\n')) {
-    return { oldText, newText }
-  }
+  if (content.includes(oldText) || !content.includes('\r\n')) return { oldText, newText }
 
   const oldTextWithCrlf = toCrlf(oldText)
-  if (!content.includes(oldTextWithCrlf)) {
-    return { oldText, newText }
-  }
+  if (!content.includes(oldTextWithCrlf)) return { oldText, newText }
 
   return {
     oldText: oldTextWithCrlf,

@@ -1,7 +1,7 @@
 /**
  * @test-meta
- * title: HTML Artifact package protocol
- * summary: packages · Pure stream parser emits markdown and artifact events without renderer state.
+ * title: 网页产物协议
+ * summary: 包 · 网页产物：验证纯流解析器输出标记文本和产物事件且不依赖渲染层状态。
  * area: packages
  */
 import assert from 'node:assert/strict'

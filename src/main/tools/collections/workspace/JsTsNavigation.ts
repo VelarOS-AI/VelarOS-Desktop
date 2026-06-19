@@ -832,14 +832,10 @@ async function collectDiagnostics(
   const rootPath = ctx.workspace.getRootPath()
   const target = resolveWorkspaceFile(rootPath, input.path)
 
-  if (!TypeScriptExtensions.has(nodePath.extname(target.absolutePath).toLowerCase())) {
-    return { diagnostics: [], diagnosticCount: 0, scannedFiles: 0, truncated: false }
-  }
+  if (!TypeScriptExtensions.has(nodePath.extname(target.absolutePath).toLowerCase())) return { diagnostics: [], diagnosticCount: 0, scannedFiles: 0, truncated: false }
 
   const content = safeReadTypeScriptProjectFile(target.absolutePath)
-  if (!isPresent(content)) {
-    return { diagnostics: [], diagnosticCount: 0, scannedFiles: 0, truncated: false }
-  }
+  if (!isPresent(content)) return { diagnostics: [], diagnosticCount: 0, scannedFiles: 0, truncated: false }
 
   const { service, files } = acquireTypeScriptLanguageService(
     rootPath,

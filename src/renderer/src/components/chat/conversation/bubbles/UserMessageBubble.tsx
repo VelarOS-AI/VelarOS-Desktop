@@ -6,7 +6,6 @@ import type {
   ChatMessage,
   SerializedImageAttachment,
 } from '@velaros/core/types'
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
 import { ImagePreviewDialog } from '@velaros/ui/primitives/overlays/ImagePreviewDialog'

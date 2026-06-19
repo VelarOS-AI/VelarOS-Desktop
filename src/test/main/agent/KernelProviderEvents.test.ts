@@ -13,10 +13,10 @@ import {
   buildKernelContextEpoch,
   completeProviderTurnSnapshot,
   type InterruptedStreamPartial,
-  KernelContextEpochGuard,
-  KernelContextEpochStaleError,
   type KernelContextEpoch,
   type KernelContextEpochClaim,
+  KernelContextEpochGuard,
+  KernelContextEpochStaleError,
   ProviderTurnEventReducer,
   ProviderTurnInterruptedToolError,
   QueryTurn,
@@ -1105,7 +1105,8 @@ test('QueryTurn rejects reasoning-only streams as empty visible answers', async 
 
 test('QueryTurn fails stalled provider streams instead of hanging worker turns', async () => {
   async function* fullStream() {
-    await new Promise(() => undefined)
+    await new Promise<never>(() => undefined)
+    yield { type: 'text-delta', text: 'unreachable' }
   }
 
   const modelRequestService = {

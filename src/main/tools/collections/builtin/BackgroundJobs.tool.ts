@@ -3,14 +3,14 @@ import { AppError } from '@velaros/core/error'
 import { defineVelaTool } from '../../ToolTypes'
 
 import {
+  type CancelBackgroundJobInput,
+  cancelBackgroundJobSchema,
   filterBackgroundJobOutput,
   formatBackgroundJobOutput,
   formatBackgroundJobWaitResults,
-  type CancelBackgroundJobInput,
   type ReadBackgroundJobOutputInput,
-  type WaitBackgroundJobsInput,
-  cancelBackgroundJobSchema,
   readBackgroundJobOutputSchema,
+  type WaitBackgroundJobsInput,
   waitBackgroundJobsSchema,
 } from './BackgroundJobs'
 
@@ -57,9 +57,7 @@ const readBackgroundJobOutput = defineVelaTool<ReadBackgroundJobOutputInput>({
       jobId: input.job_id,
       mode: input.mode ?? 'incremental',
     })
-    if (!snapshot) {
-      return `Background job "${input.job_id}" was not found for this session.`
-    }
+    if (!snapshot) return `Background job "${input.job_id}" was not found for this session.`
 
     const output = filterBackgroundJobOutput(snapshot.output, input.filter)
     return formatBackgroundJobOutput(snapshot, output)
@@ -151,9 +149,7 @@ const cancelBackgroundJob = defineVelaTool<CancelBackgroundJobInput>({
     }
 
     const snapshot = await ctx.cancelBackgroundJob({ jobId: input.job_id })
-    if (!snapshot) {
-      return `Background job "${input.job_id}" was not found for this session.`
-    }
+    if (!snapshot) return `Background job "${input.job_id}" was not found for this session.`
     return formatBackgroundJobOutput(snapshot, snapshot.output)
   },
 })

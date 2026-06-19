@@ -1,11 +1,11 @@
 import { useMemoizedFn } from '@hooks/ahooks'
 import { abortChatStream } from '@hooks/chat/runtime/ipc/chatStreamingIpcEffects'
 import { ACTIVE_CHAT_RUN_STATUSES } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
+import { setPendingHtmlArtifactProtocolEnabled } from '@hooks/chat/runtime/models/chatStreamingPendingState'
 import {
   chatStreamingStore,
   getChatStreamConsumer,
 } from '@hooks/chat/runtime/models/chatStreamingStore'
-import { setPendingHtmlArtifactProtocolEnabled } from '@hooks/chat/runtime/models/chatStreamingPendingState'
 import type {
   ChatMessageRunMarker,
   ChatSession,
@@ -14,15 +14,15 @@ import type {
 
 import { appendTraceEvent, createTraceEvent } from '../../../state/session/chatSessionState'
 import {
+  applyHtmlArtifactProtocolDeltaToSession,
+  finalizeHtmlArtifactProtocolSession,
+} from '../../../state/stream/chatHtmlArtifactProtocolState'
+import {
   findLastAssistantMessage,
   getRunMarkerTurnMeta,
 } from '../../../state/stream/chatStreamRuntime.shared'
 import { findCurrentVisibleTextBlockIndex } from '../../../state/stream/chatStreamTextState'
 import { markRunningToolCallsFinishedOnInterrupt } from '../../../state/stream/chatStreamToolState'
-import {
-  applyHtmlArtifactProtocolDeltaToSession,
-  finalizeHtmlArtifactProtocolSession,
-} from '../../../state/stream/chatHtmlArtifactProtocolState'
 
 import type { ChatStreamingSessionRegistry } from './types'
 import type { PrepareSessionStreamStartOptions } from './types'

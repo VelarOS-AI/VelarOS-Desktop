@@ -1,7 +1,7 @@
 /**
  * @test-meta
- * title: HTML Artifact package shell
- * summary: packages · Shared iframe document builder supports live render messages and widget bridge options.
+ * title: 网页产物外壳
+ * summary: 包 · 网页产物：验证共享内嵌文档构建器支持实时渲染消息和组件桥接选项。
  * area: packages
  */
 import assert from 'node:assert/strict'

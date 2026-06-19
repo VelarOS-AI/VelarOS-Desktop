@@ -235,6 +235,11 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.internal,
     summary: '内部命令（经 scripts:run / 控制台调用）：用 Bun 跑 src/test 下的 App 测试（走源码解析，不构建 package）。',
   },
+  'test:tools:matrix': {
+    category: CATEGORY_LABELS.test,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '内部命令（经 scripts:run / 控制台调用）：以 AI 可见工具面、package CLI 和 host-required 错误码复验 Agent 工具链。',
+  },
   'test:packages': {
     category: CATEGORY_LABELS.test,
     audience: AUDIENCE_LABELS.internal,

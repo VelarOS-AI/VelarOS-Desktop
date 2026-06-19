@@ -1,6 +1,6 @@
-import type { Range } from "../types/common.js";
-
 import * as iconv from "iconv-lite";
+
+import type { Range } from "../types/common.js";
 
 export type WorkspaceTextEncoding =
   | "utf8"
@@ -232,13 +232,11 @@ export function resolveLineEndingAwareTextMatch(content: string, needle: string,
   if (shouldTryCrlfMatch(content, needle)) {
     const crlfNeedle = toCrlfText(needle);
     const crlf = uniqueIndexOf(content, crlfNeedle);
-    if (crlf.count !== 0) {
-      return {
+    if (crlf.count !== 0) return {
         ...crlf,
         matchedText: crlfNeedle,
         replacementText: isPresent(replacementText) ? toCrlfText(replacementText) : replacementText,
       };
-    }
   }
 
   const direct = uniqueIndexOf(content, needle);

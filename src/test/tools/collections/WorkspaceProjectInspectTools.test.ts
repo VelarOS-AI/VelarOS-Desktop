@@ -59,21 +59,17 @@ test('get_project_info reads sourceRoot project info when cwd points at sandbox 
         return {
           read: async ({ path }: { path: string }) => {
             kernelReads.push(resolve(rootPath, path))
-            if (path === 'package.json') {
-              return {
+            if (path === 'package.json') return {
                 content: JSON.stringify({
                   scripts: { test: 'bun test' },
                   devDependencies: { typescript: '^5.0.0' },
                 }),
                 snapshot: { exists: true, isDirectory: false },
               }
-            }
-            if (path === 'tsconfig.json') {
-              return {
+            if (path === 'tsconfig.json') return {
                 content: JSON.stringify({ compilerOptions: { strict: true } }),
                 snapshot: { exists: true, isDirectory: false },
               }
-            }
             return { content: '', snapshot: { exists: false, isDirectory: false } }
           },
         }

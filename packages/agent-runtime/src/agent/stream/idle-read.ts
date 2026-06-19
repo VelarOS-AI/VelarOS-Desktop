@@ -21,9 +21,7 @@ async function readNextStreamPartWithIdleTimeout<TPart = TextStreamPart<ToolSet>
   iterator: AsyncIterator<TPart>,
   options: ReadNextStreamPartIdleTimeoutOptions
 ): Promise<IteratorResult<TPart>> {
-  if (options.abortSignal.aborted) {
-    return { done: true, value: undefined }
-  }
+  if (options.abortSignal.aborted) return { done: true, value: undefined }
 
   const cleanup: Array<() => void> = []
   let didTimeout = false

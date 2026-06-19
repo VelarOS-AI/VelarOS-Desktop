@@ -11,8 +11,8 @@ import {
   containsTokenSequence,
   tokenizeShellCommand,
 } from '@velaros/core/utils/CommandParsingHelper'
-import { TimerScope } from '@velaros/core/utils/TimerScope'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
+import { TimerScope } from '@velaros/core/utils/TimerScope'
 
 const DEFAULT_COMMAND_TIMEOUT_MS = 60_000
 const DEFAULT_COMMAND_OUTPUT_CHARS = 20_000

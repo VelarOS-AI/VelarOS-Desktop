@@ -120,7 +120,7 @@ function resizeTailScript(messages: HtmlArtifactBridgeMessages): string {
   )
 }
 
-function patchRuntimeScript(rootExpression: string, messages: HtmlArtifactBridgeMessages): string {
+function patchRuntimeScript(rootExpression: string, _messages: HtmlArtifactBridgeMessages): string {
   return (
     `var root=${rootExpression};` +
     `function readPatchId(patch){return patch&&String(patch.scriptId||patch.styleId||patch.target||'');}` +
@@ -255,9 +255,10 @@ function patchRuntimeScript(rootExpression: string, messages: HtmlArtifactBridge
 
 function liveRenderTailScript(rootId: string, messages: HtmlArtifactBridgeMessages): string {
   return (
-    `(function(){` +
-    patchRuntimeScript(`document.getElementById(${jsString(rootId)})`, messages) +
-    `function measureContentSize(target){` +
+    `(function(){${patchRuntimeScript(
+      `document.getElementById(${jsString(rootId)})`,
+      messages
+    )}function measureContentSize(target){` +
     `var body=document.body||{};var doc=document.documentElement||{};var viewportWidth=Math.max(doc.clientWidth||0,window.innerWidth||0);` +
     `var rootRect=target&&target.getBoundingClientRect?target.getBoundingClientRect():{top:0,left:0};` +
     `var nodes=target?Array.prototype.slice.call(target.children||[]):[];` +
@@ -318,9 +319,10 @@ function initialPatchesTailScript(
   messages: HtmlArtifactBridgeMessages
 ): string {
   return (
-    `(function(){` +
-    patchRuntimeScript('document.body', messages) +
-    `var initialPatches=${safeJsonForInlineScript(patches)};` +
+    `(function(){${patchRuntimeScript(
+      'document.body',
+      messages
+    )}var initialPatches=${safeJsonForInlineScript(patches)};` +
     `applyPatches(initialPatches);` +
     `dispatchArtifactReady();` +
     `})();`
@@ -340,9 +342,10 @@ export function buildHtmlArtifactDocument(
     `<!doctype html><html><head><meta charset="utf-8">` +
     `<meta name="viewport" content="width=device-width,initial-scale=1">` +
     `<style>${options.designCss ?? ''}${svgCss}body{${bodyStyle}}</style>` +
-    `<script>${bridgeHeadScript(messages)}</script></head><body>` +
-    content +
-    `<script>${initialPatchesTailScript(options.initialPatches ?? [], messages)}</script>` +
+    `<script>${bridgeHeadScript(messages)}</script></head><body>${content}<script>${initialPatchesTailScript(
+      options.initialPatches ?? [],
+      messages
+    )}</script>` +
     `<script>${resizeTailScript(messages)}</script></body></html>`
   )
 }

@@ -10,11 +10,11 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import { resolveStreamingRevealStepCharacters } from '../../../renderer/src/utils/streaming/streamingRevealPacing.utils'
 import {
   alignStreamingRevealText as alignStreamingThinkingRevealText,
   takeNextStreamingRevealText as takeNextStreamingThinkingRevealText,
 } from '../../../renderer/src/utils/streaming/streamingRevealText.utils'
-import { resolveStreamingRevealStepCharacters } from '../../../renderer/src/utils/streaming/streamingRevealPacing.utils'
 
 test('thinking reveal advances one character when a whole reasoning chunk arrives', () => {
   const target = '检查当前目标状态。'

@@ -178,14 +178,12 @@ function extractToolResultMetadata(message: ModelMessage): {
   containsFailureCause: boolean
   statefulToolResult: boolean
 } {
-  if (message.role !== 'tool' || !isArray(message.content)) {
-    return {
+  if (message.role !== 'tool' || !isArray(message.content)) return {
       toolCallId: null,
       toolName: null,
       containsFailureCause: false,
       statefulToolResult: false,
     }
-  }
 
   let toolCallId: Nullable<string> = null
   let toolName: Nullable<string> = null

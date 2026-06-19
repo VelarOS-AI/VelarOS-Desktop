@@ -13,8 +13,8 @@ import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
-import { createLocalSystemKernel } from '@velaros/system-tools'
 import { PlatformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
+import { createLocalSystemKernel } from '@velaros/system-tools'
 
 test('LocalSystemKernel samples platform metrics through compatibility commands', async () => {
   const rootPath = await mkdtemp(join(tmpdir(), 'vela-local-kernel-metrics-'))

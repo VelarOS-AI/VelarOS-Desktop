@@ -5,7 +5,7 @@ import { promisify } from 'node:util'
 import { AppError } from '@velaros/core/error'
 import type { SystemProcessInfo, SystemProcessQueryOptions } from '@velaros/core/types'
 import { platformCompatibility } from '@velaros/core/utils/PlatformCompatibilityHelper'
-import { parseProcessRows, type ParsedProcessRow } from '@velaros/core/utils/SystemProcessParsers'
+import {parseProcessRows } from '@velaros/core/utils/SystemProcessParsers'
 
 import { shellEnvService } from '../../../storage/core/ShellEnv'
 
@@ -82,9 +82,7 @@ class ProcessStore {
   /** 批量查询 cwd，并对 pid 去重。 */
   private async lookupCwds(pids: number[]): Promise<Map<number, Nullable<string>>> {
     const uniquePids = [...new Set(pids)].filter((pid) => Number.isInteger(pid) && pid > 0)
-    if (platformCompatibility.getPlatform() === 'win32') {
-      return new Map(uniquePids.map((pid) => [pid, null]))
-    }
+    if (platformCompatibility.getPlatform() === 'win32') return new Map(uniquePids.map((pid) => [pid, null]))
 
     const entries = await Promise.all(
       uniquePids.map(async (pid) => [pid, await this.lookupCwd(pid)] as const)

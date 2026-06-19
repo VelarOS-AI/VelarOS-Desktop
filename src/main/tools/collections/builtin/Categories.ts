@@ -558,8 +558,7 @@ function withActivationDependencies(
 }
 
 function buildToolActivationGuide(card: ToolDiscoveryCard): ToolActivationGuide {
-  if (card.availability === 'visible') {
-    return withActivationDependencies(card, {
+  if (card.availability === 'visible') return withActivationDependencies(card, {
       method: 'direct_call',
       summary: '已在本轮 AI SDK tools 中暴露完整 schema，可直接调用。',
       pageIn: [],
@@ -567,7 +566,6 @@ function buildToolActivationGuide(card: ToolDiscoveryCard): ToolActivationGuide 
       nextTool: card.kind === 'tool' ? card.name : null,
       notes: ['按当前工具 schema 直接构造参数。'],
     })
-  }
 
   if (card.availability === 'loadable') {
     switch (card.kind) {

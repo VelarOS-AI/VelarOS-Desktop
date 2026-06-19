@@ -46,7 +46,14 @@ test('page registry exposes the dev session route in navigation', () => {
     (definition) => definition.id
   )
 
-  assert.deepEqual(visiblePageIds, ['chat', 'workbench', 'memory', 'devWorkbench', 'settings'])
+  assert.deepEqual(visiblePageIds, [
+    'chat',
+    'workbench',
+    'memory',
+    'tasks',
+    'devWorkbench',
+    'settings',
+  ])
 })
 
 test('page registry fallback components avoid the renderer utility barrel', () => {

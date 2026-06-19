@@ -79,6 +79,7 @@ test('composer add menu primary panel includes plan, goal, orchestration, plugin
     'quick-prompts',
     'attachments',
     'plan',
+    'html-artifact',
     'goal',
     'orchestrator',
     'plugins',
@@ -87,6 +88,7 @@ test('composer add menu primary panel includes plan, goal, orchestration, plugin
   assert.match(source, /case 'quick-prompts':/u)
   assert.match(source, /case 'attachments':/u)
   assert.match(source, /case 'plan':/u)
+  assert.match(source, /case 'html-artifact':/u)
   assert.match(source, /case 'goal':/u)
   assert.match(source, /case 'orchestrator':/u)
   assert.match(source, /case 'plugins':/u)

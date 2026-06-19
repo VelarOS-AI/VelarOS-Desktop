@@ -6,6 +6,7 @@ import {
   captureWorkspaceCheckpoint,
   deleteWorkspaceCheckpoints,
 } from '@hooks/chat/runtime/effects/chatExecutionCheckpointEffects'
+import type { PrepareSessionStreamStartOptions } from '@hooks/chat/runtime/hooks/useChatStreaming/types'
 import {
   provideChatExecutionGuidance,
   provideChatExecutionInput,
@@ -28,7 +29,6 @@ import type {
   ConversationCheckpoint,
   QueuedChatSubmission,
 } from '@hooks/chat/runtime/models/chatTypes'
-import type { PrepareSessionStreamStartOptions } from '@hooks/chat/runtime/hooks/useChatStreaming/types'
 import { prepareWorkspaceForOutboundMessage } from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
 import { loadPersistedSessionWorkspace } from '@hooks/workspace/sessionWorkspacePersistence'
 

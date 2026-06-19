@@ -1,16 +1,6 @@
-
-import { RunProfileDefinitions } from '@velaros/core/constants/runProfiles'
-
 import { defineVelaTool } from '../../ToolTypes'
 
-import type { SwitchRunProfileInput } from './RunProfiles'
-import { switchRunProfileSchema } from './RunProfiles'
-
-type RunProfileSelectionId = SwitchRunProfileInput['profile']
-
-function getRunProfileLabel(profile: RunProfileSelectionId): string {
-  return profile === 'auto' ? 'Auto' : RunProfileDefinitions[profile].label
-}
+import { getRunProfileLabel, type SwitchRunProfileInput, switchRunProfileSchema } from './RunProfiles'
 
 const switchRunProfile = defineVelaTool<SwitchRunProfileInput>({
   name: 'switch_run_profile',

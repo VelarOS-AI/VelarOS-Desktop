@@ -568,7 +568,7 @@ test('workspace read decodes BOM-less UTF-16LE source files as text', async () =
   assert.equal(stat.readableText, true)
   assert.match(result.content, /Created by 69431/)
   assert.match(result.content, /#include/)
-  assert.doesNotMatch(result.content, /\x00/)
+  assert.equal(result.content.includes('\u0000'), false)
 })
 
 test('workspace applyEdit preserves BOM-less UTF-16LE encoding on overwrite', async () => {

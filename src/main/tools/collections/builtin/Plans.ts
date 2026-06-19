@@ -191,9 +191,7 @@ function findPlanStepIndex(steps: readonly UserPlanStep[], stepRef: string | num
   if (!raw) return -1
 
   const numeric = Number(raw)
-  if (Number.isInteger(numeric) && String(numeric) === raw) {
-    return validPlanStepIndex(steps, numeric)
-  }
+  if (Number.isInteger(numeric) && String(numeric) === raw) return validPlanStepIndex(steps, numeric)
 
   const byId = steps.findIndex((step) => step.id === raw)
   if (byId >= 0) return byId

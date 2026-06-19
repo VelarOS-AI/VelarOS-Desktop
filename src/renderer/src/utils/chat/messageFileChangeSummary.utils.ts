@@ -255,8 +255,7 @@ function buildFileDiffSummaryFromUnifiedPatch(
     binary: boolean
   }
 ): FileDiffSummary {
-  if (options.binary) {
-    return {
+  if (options.binary) return {
       added: options.additions,
       removed: options.deletions,
       rows: [
@@ -268,7 +267,6 @@ function buildFileDiffSummaryFromUnifiedPatch(
         },
       ],
     }
-  }
 
   const rows: FileDiffSummary['rows'] = []
   let oldLineNumber = 0

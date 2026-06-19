@@ -56,17 +56,13 @@ function buildEmptyStreamSource(
   source: EmptyAssistantStreamErrorInput['source'],
   kind: 'before-first-chunk' | 'context-pressure' | 'response'
 ): string {
-  if (kind === 'before-first-chunk') {
-    return source === 'query'
+  if (kind === 'before-first-chunk') return source === 'query'
       ? 'query-empty-before-first-chunk'
       : 'stream-empty-before-first-chunk'
-  }
 
-  if (source === 'query') {
-    return kind === 'context-pressure'
+  if (source === 'query') return kind === 'context-pressure'
       ? 'query-stream-empty-context-pressure'
       : 'query-stream-empty-response'
-  }
 
   return kind === 'context-pressure' ? 'stream-empty-context-pressure' : 'stream-empty-response'
 }
@@ -76,8 +72,7 @@ export function buildEmptyAssistantStreamError(
 ): AppError {
   if (input.diagnostics.totalChunks > 0) {
     const reasoningOnly = isReasoningOnlyEmptyStream(input.diagnostics)
-    if (shouldRecoverEmptyStreamAsContextPressure(input.diagnostics, input.contextPressure)) {
-      return new AppError(
+    if (shouldRecoverEmptyStreamAsContextPressure(input.diagnostics, input.contextPressure)) return new AppError(
         'context_length_exceeded',
         '模型在高上下文压力下返回空流，将先压缩上下文后重试。',
         undefined,
@@ -90,7 +85,6 @@ export function buildEmptyAssistantStreamError(
           requestFingerprint: input.requestFingerprint,
         }
       )
-    }
 
     return new AppError(
       'MODEL_EMPTY_RESPONSE',

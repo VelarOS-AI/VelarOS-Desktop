@@ -13,11 +13,11 @@ import { join } from 'node:path'
 import { test } from 'bun:test'
 
 import {
+  type ContextAttentionReplayRecord,
   evaluateContextAttentionReplayBenchmark,
   evaluateContextAttentionReplayRecords,
   loadContextAttentionBenchmarkManifest,
   loadContextAttentionReplayJsonl,
-  type ContextAttentionReplayRecord,
 } from '@velaros/agent-runtime'
 
 function routingScores(overrides: Record<string, number> = {}): Record<string, number> {

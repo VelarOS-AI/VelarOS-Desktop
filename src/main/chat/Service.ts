@@ -219,9 +219,7 @@ class ChatService {
       payload.sessionId,
       payload.kind
     )
-    if (!interaction) {
-      return { available: false }
-    }
+    if (!interaction) return { available: false }
 
     return {
       available: true,

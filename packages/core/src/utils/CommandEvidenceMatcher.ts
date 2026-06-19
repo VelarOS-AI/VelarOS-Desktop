@@ -119,8 +119,8 @@ function stripCommandEvidenceStatusSuffix(value: string): string {
 }
 
 export {
-  type CommandEvidenceMatchOptions,
   commandEvidenceMatches,
+  type CommandEvidenceMatchOptions,
   commandEvidenceSegmentMatches,
   splitCommandEvidenceSegments,
   tokenizeCommandEvidenceSegment,

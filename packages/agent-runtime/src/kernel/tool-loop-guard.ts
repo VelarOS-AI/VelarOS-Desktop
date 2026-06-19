@@ -46,9 +46,7 @@ function isKernelWriteLikeTool(input: {
   permissions?: LooseOptional<readonly string[]>
 }): boolean {
   if (input.permissions?.some((permission) => WriteLikePermissions.has(permission))) return true
-  if (isShellCommandToolName(input.toolName) && isShellCommandArgsLikelyMutating(input.args)) {
-    return true
-  }
+  if (isShellCommandToolName(input.toolName) && isShellCommandArgsLikelyMutating(input.args)) return true
   return WriteLikeToolNamePattern.test(input.toolName)
 }
 

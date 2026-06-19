@@ -27,7 +27,6 @@ import {
   stepBack,
   stepForward,
 } from '../../../state/session/conversationCheckpoints.pure'
-
 import type { WithWorkspaceMutationLock } from '../workspaceMutationLock'
 
 export interface CheckpointTravelOptions {

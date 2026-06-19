@@ -195,9 +195,7 @@ function isReadOnlyShellCommandInput(input: KernelPermissionDecisionInput): bool
 }
 
 function ruleMatchesSubject(rule: KernelPermissionRule, subject: string): boolean {
-  if (rule.shellCommandPrefix) {
-    return shellCommandPrefixMatches(rule.shellCommandPrefix, subject)
-  }
+  if (rule.shellCommandPrefix) return shellCommandPrefixMatches(rule.shellCommandPrefix, subject)
   if (!rule.subjectRegex) return true
   return rule.subjectRegex.test(subject)
 }
@@ -226,12 +224,8 @@ function ruleMatchesTool(rule: KernelPermissionRule, toolName: string): boolean 
 }
 
 function normalizeSessionGrantToolName(toolName: string): string {
-  if (toolName === AbstractShellToolName || ShellCommandToolNames.has(toolName)) {
-    return AbstractShellToolName
-  }
-  if (toolName === AbstractEditToolName || FileMutationToolNames.has(toolName)) {
-    return AbstractEditToolName
-  }
+  if (toolName === AbstractShellToolName || ShellCommandToolNames.has(toolName)) return AbstractShellToolName
+  if (toolName === AbstractEditToolName || FileMutationToolNames.has(toolName)) return AbstractEditToolName
   return toolName
 }
 

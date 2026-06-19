@@ -313,9 +313,7 @@ export class ComputerSidecarManager {
   }
 
   private permissionMissingDetail(permissions: ComputerPermissionStatus): string {
-    if (permissions.platform === 'linux') {
-      return 'Linux desktop control requires a graphical display session with screenshot and input access.'
-    }
+    if (permissions.platform === 'linux') return 'Linux desktop control requires a graphical display session with screenshot and input access.'
 
     return 'Desktop control requires Accessibility and Screen Recording permissions.'
   }

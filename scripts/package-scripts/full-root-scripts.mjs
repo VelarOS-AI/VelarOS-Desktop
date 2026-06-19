@@ -72,6 +72,10 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ],
   ['test:app', 'bun test src/test'],
   [
+    'test:tools:matrix',
+    'bun --conditions=source scripts/tool-execution-matrix.mjs --fail-on-issues',
+  ],
+  [
     'test:packages',
     "bun run --cwd packages/core build && bun run --cwd packages/browser-runtime build && bun run --filter './packages/*' test",
   ],

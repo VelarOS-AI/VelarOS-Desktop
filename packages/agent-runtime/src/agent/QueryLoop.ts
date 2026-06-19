@@ -54,8 +54,8 @@ import type {
   QueryTurnToolContext,
 } from './QueryTurn'
 import { isContextOverflowError } from './retry'
-import { isReasoningOnlyEmptyResponseError } from './stream'
 import type { AgentRoleResolution, ResolveAgentRoleOptions } from './RoleTypes'
+import { isReasoningOnlyEmptyResponseError } from './stream'
 
 const MaxQueryLoopReasoningOnlyVisibleAnswerRecoveryAttempts = 2
 

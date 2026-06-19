@@ -37,11 +37,12 @@ import {
   ProviderRequestCompiler,
 } from './context'
 import {
-  createInternalFollowUpMessage,
   type AgentHistoryToolContext,
   type AgentTurnHistoryHelper,
   type AssistantContentPart,
+  createInternalFollowUpMessage,
 } from './history'
+import { mergeSessionPromptCacheProviderOptions } from './model-request-options'
 import { ProviderTurnRequestHelper } from './ProviderTurnRequestHelper'
 import {
   type AgentConnectionRetryHelper,
@@ -59,7 +60,6 @@ import {
   type StreamConsumerToolExecutor,
   type StreamConsumerTurnState,
 } from './stream'
-import { mergeSessionPromptCacheProviderOptions } from './model-request-options'
 
 const PromptCacheMinStableSystemChars = 2000
 const MaxStreamContinuationRecoveryAttempts = 1

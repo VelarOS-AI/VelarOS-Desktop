@@ -1,10 +1,10 @@
 import { resolve } from 'node:path'
 
-import { AppError } from '@velaros/core/error'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { ErrorCode } from '@modelcontextprotocol/sdk/types.js'
 
+import { AppError } from '@velaros/core/error'
 import { asRecord, readString } from '@velaros/core/utils/unknownJsonRecord'
 
 import { codeIntelligenceError } from '../errors'

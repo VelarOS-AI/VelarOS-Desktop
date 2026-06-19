@@ -105,9 +105,7 @@ function formatBackgroundJobOutput(
   const truncationNotice = snapshot.truncated
     ? `\n[cached output truncated: omitted ${Math.max(0, Math.floor(snapshot.omittedChars ?? 0))} earlier chars]`
     : ''
-  if (output.isBlank) {
-    return `${header}${truncationNotice}\n(no new output)`
-  }
+  if (output.isBlank) return `${header}${truncationNotice}\n(no new output)`
   return `${header}${truncationNotice}\n${output}`
 }
 
@@ -127,13 +125,13 @@ function formatBackgroundJobWaitResults(
 }
 
 export {
+  type CancelBackgroundJobInput,
+  cancelBackgroundJobSchema,
   filterBackgroundJobOutput,
   formatBackgroundJobOutput,
   formatBackgroundJobWaitResults,
-  type CancelBackgroundJobInput,
   type ReadBackgroundJobOutputInput,
-  type WaitBackgroundJobsInput,
-  cancelBackgroundJobSchema,
   readBackgroundJobOutputSchema,
+  type WaitBackgroundJobsInput,
   waitBackgroundJobsSchema,
 }

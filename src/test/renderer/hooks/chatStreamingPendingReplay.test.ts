@@ -10,8 +10,8 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { ChatStreamConsumer } from '@velaros/core/chat-stream'
 import type { ChatStreamLogEntry } from '@velaros/core/chat-stream'
+import { ChatStreamConsumer } from '@velaros/core/chat-stream'
 
 import { replayAcceptedPendingLogEntries } from '../../../renderer/src/hooks/chat/runtime/models/chatStreamingPendingReplay'
 

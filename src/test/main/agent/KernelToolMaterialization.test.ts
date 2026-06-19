@@ -11,12 +11,12 @@ import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
-import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
 import {
   ContextPayloadKernelToolOutputStore,
   InMemoryContextPayloadStore,
   KernelToolResultMaterializer,
 } from '@velaros/agent-runtime'
+import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
 
 async function withTempProject<T>(action: (rootPath: string) => Promise<T>): Promise<T> {
   const rootPath = await mkdtemp(join(tmpdir(), 'velaros-local-instructions-'))

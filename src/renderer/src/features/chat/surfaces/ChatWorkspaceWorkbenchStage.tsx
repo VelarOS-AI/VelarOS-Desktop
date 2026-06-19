@@ -8,13 +8,13 @@ import {
   type ChatWorkspaceStageFileActions,
   EmptyChatWorkspaceStageFileActions,
 } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
+import type { WorkbenchEditorPanelAuxiliaryTab } from '@/features/workbench/components/editor/EditorPanel'
 import { WorkbenchEmbeddedKernel } from '@/features/workbench/components/embedded/WorkbenchEmbeddedKernel'
 import {
   buildStandaloneWorkbenchEditorChrome,
   buildStandaloneWorkbenchEmbeddedKernelModel,
 } from '@/features/workbench/components/embedded/workbenchEmbeddedKernelAdapter'
 import type { WorkbenchEmbeddedSessionChangeItem } from '@/features/workbench/components/embedded/workbenchEmbeddedKernelModel'
-import type { WorkbenchEditorPanelAuxiliaryTab } from '@/features/workbench/components/editor/EditorPanel'
 import { useStandaloneWorkbenchPageModel } from '@/features/workbench/hooks/useStandaloneWorkbenchPageModel'
 import { resolveWorkbenchProjectForRootPath } from '@/features/workbench/models/project/workbenchProjectResolution'
 import {
@@ -228,27 +228,31 @@ function ChatWorkspaceWorkbenchStageContent({
     requestedWorkspacePath,
   ])
 
-  if (!model.workbench.activeProject) return <div className={styles.stageLoading} aria-busy="true" />
-
-  const standaloneEmbeddedModel = buildStandaloneWorkbenchEmbeddedKernelModel(
-    model,
-    buildStandaloneWorkbenchEditorChrome(model),
-    { showEditorTopBar: false }
-  )
-  const standaloneTabs = standaloneEmbeddedModel.editor.tabs
-  const standaloneDiff = standaloneEmbeddedModel.editor.diff
-  const hasEditorTabs =
-    !standaloneEmbeddedModel.editor.workbenchEditor.openTabs.isEmpty ||
-    !!standaloneDiff.activeDiffItem ||
-    !!standaloneDiff.lightTab ||
-    auxiliaryTabs.length > 0 ||
-    !!activeWorkspacePath?.trim() ||
-    !!requestedFileChangeEntry ||
-    !!requestedReviewFileChangeEntries?.length
+  const standaloneEmbeddedModel = model.workbench.activeProject
+    ? buildStandaloneWorkbenchEmbeddedKernelModel(
+        model,
+        buildStandaloneWorkbenchEditorChrome(model),
+        { showEditorTopBar: false }
+      )
+    : null
+  const hasEditorTabs = standaloneEmbeddedModel
+    ? !standaloneEmbeddedModel.editor.workbenchEditor.openTabs.isEmpty ||
+      !!standaloneEmbeddedModel.editor.diff.activeDiffItem ||
+      !!standaloneEmbeddedModel.editor.diff.lightTab ||
+      auxiliaryTabs.length > 0 ||
+      !!activeWorkspacePath?.trim() ||
+      !!requestedFileChangeEntry ||
+      !!requestedReviewFileChangeEntries?.length
+    : false
 
   useEffect(() => {
     onStageHasEditorTabsChange?.(hasEditorTabs)
   }, [hasEditorTabs, onStageHasEditorTabsChange])
+
+  if (!standaloneEmbeddedModel) return <div className={styles.stageLoading} aria-busy="true" />
+
+  const standaloneTabs = standaloneEmbeddedModel.editor.tabs
+  const standaloneDiff = standaloneEmbeddedModel.editor.diff
 
   const embeddedModel = {
     ...standaloneEmbeddedModel,

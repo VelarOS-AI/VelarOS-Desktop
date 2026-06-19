@@ -11,9 +11,9 @@ import { test } from 'bun:test'
 import {
   analyzeCommandExecution,
   buildBackgroundCommandConfirmationMessage,
+  isParallelCommandExecutionSafe,
   isShellCommandLikelyMutating,
   isShellCommandReadOnly,
-  isParallelCommandExecutionSafe,
   shouldReapForegroundProcessGroupAfterExit,
 } from '@velaros/core/utils/CommandExecutionPolicy'
 

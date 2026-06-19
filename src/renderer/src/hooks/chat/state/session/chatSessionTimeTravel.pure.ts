@@ -1,10 +1,10 @@
+import { AppError } from '@velaros/core/error'
+
 import type {
   ChatSession,
   ChatSessionHeadSnapshot,
   ConversationCheckpoint,
 } from '../../runtime/models/chatTypes'
-
-import { AppError } from '@velaros/core/error'
 
 import { createRuntimeState } from './chatSessionFactories'
 import { forkAtCheckpoint } from './conversationCheckpoints.pure'

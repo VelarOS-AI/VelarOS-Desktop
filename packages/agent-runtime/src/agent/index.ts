@@ -98,15 +98,6 @@ export {
   isLowSignalIntentText,
   normalizeIntentText,
 } from './IntentSignals'
-export {
-  markLatestUserMessagePromptCacheBreakpoint,
-  mergeSessionPromptCacheProviderOptions,
-  resolveSessionPromptCacheKey,
-} from './model-request-options'
-export {
-  applyReasoningLanguagePreferenceToLatestUserMessage,
-  buildReasoningLanguageInstruction,
-} from './reasoning-language'
 export type {
   AgentLoopContextCompactionPayload,
   AgentLoopLogger,
@@ -142,6 +133,11 @@ export {
   resolveSubAgentToolScope,
 } from './LoopRuntime'
 export * from './memory'
+export {
+  markLatestUserMessagePromptCacheBreakpoint,
+  mergeSessionPromptCacheProviderOptions,
+  resolveSessionPromptCacheKey,
+} from './model-request-options'
 export * from './prompt'
 export type {
   BuildRuntimePromptStateArgs,
@@ -183,6 +179,10 @@ export type {
   QueryTurnToolRegistry,
 } from './QueryTurn'
 export { QueryTurn as AgentQueryTurnHelper, QueryTurn } from './QueryTurn'
+export {
+  applyReasoningLanguagePreferenceToLatestUserMessage,
+  buildReasoningLanguageInstruction,
+} from './reasoning-language'
 export {
   AgentConnectionRetryHelper,
   AiSdkMaxRetries,
@@ -235,9 +235,9 @@ export type {
 } from './SoloContextOverflowTurnRunner'
 export { executeSoloStreamTurnWithContextRecovery } from './SoloContextOverflowTurnRunner'
 export type {
+  RunSoloFinishingGateInput,
   SoloFinishingGateBlockTracker,
   SoloFinishingGateContinueReason,
-  RunSoloFinishingGateInput,
   SoloFinishingGateEvents,
   SoloFinishingGateRepeatableReason,
   SoloFinishingGateResult,

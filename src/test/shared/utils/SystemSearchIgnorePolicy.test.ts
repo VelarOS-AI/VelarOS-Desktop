@@ -4,6 +4,8 @@
  * summary: Shared · Utils：验证系统搜索忽略策略支持 gitignore glob 和嵌套否定规则。
  * area: shared
  */
+import '@velaros/core/extensions'
+
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -11,7 +13,6 @@ import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
-import '@velaros/core/extensions'
 import { createSystemSearchIgnorePolicy } from '@velaros/core/utils/SystemSearchIgnorePolicy'
 
 test('SystemSearchIgnorePolicy applies glob rules and nested negation in order', async () => {

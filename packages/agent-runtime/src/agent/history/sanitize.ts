@@ -557,9 +557,7 @@ function stripProviderSpecificMetadataFromMessage(
     changed = true
   }
 
-  if (!isArray(nextMessage.content)) {
-    return { message: nextMessage, changed }
-  }
+  if (!isArray(nextMessage.content)) return { message: nextMessage, changed }
 
   let contentChanged = false
   const nextContent = nextMessage.content.map((part) => {
@@ -1156,9 +1154,7 @@ function sanitizeToolResultPart(part: ToolResultPart): {
   const outputType = outputRecord.type
   const outputValue = outputRecord.value
   if ((outputType !== 'text' && outputType !== 'error-text') || !isString(outputValue)) return { part, changed: false }
-  if (outputType === 'error-text' || isFailureLikeToolResultValue(outputValue)) {
-    return { part, changed: false }
-  }
+  if (outputType === 'error-text' || isFailureLikeToolResultValue(outputValue)) return { part, changed: false }
 
   const compactedValue = compactToolResultOutputValue(outputValue)
   if (compactedValue === outputValue) return { part, changed: false }

@@ -42,6 +42,7 @@ test('orchestrator is a project-scoped add-menu toggle, not an experimental subm
     'quick-prompts',
     'attachments',
     'plan',
+    'html-artifact',
     'goal',
     'orchestrator',
     'plugins',

@@ -9,8 +9,8 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import { AgentHistoryHelper, QueryLoop } from '@velaros/agent-runtime'
-import type { ToolCategoryId, ToolDescriptor } from '@velaros/core/types'
 import { AppError } from '@velaros/core/error'
+import type { ToolCategoryId, ToolDescriptor } from '@velaros/core/types'
 
 const tools = ['tool_alpha', 'tool_beta']
 

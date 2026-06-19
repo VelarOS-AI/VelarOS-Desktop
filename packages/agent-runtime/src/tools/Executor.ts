@@ -17,8 +17,8 @@ import { ContextCodeEditRecallGuard } from '../agent/context/ContextCodeEditReca
 import type { ContextPayloadStore } from '../agent/context/ContextPayloadStore'
 import { contextEvidenceLedger } from '../agent/ContextEvidenceLedger'
 import {
-  ContextPayloadKernelToolOutputStore,
   completeProviderTurnSnapshot,
+  ContextPayloadKernelToolOutputStore,
   isKernelWriteLikeTool,
   KernelToolLoopGuard,
   type KernelToolOutputStore,
@@ -716,9 +716,7 @@ export class ToolExecutor {
   }
 
   private resolveAbortSettlementReason(): string {
-    if (this.siblingErrored && this.siblingAbort.signal.aborted) {
-      return `Cancelled: sibling tool "${this.siblingErrorName}" failed`
-    }
+    if (this.siblingErrored && this.siblingAbort.signal.aborted) return `Cancelled: sibling tool "${this.siblingErrorName}" failed`
 
     return ToolCancelledByUserReason
   }

@@ -1,4 +1,5 @@
 import { isRecord, readNumberScalar as readNumber } from '@utils'
+
 import { createLocalStorageJsonStore, type StorageLike } from '@utils/storage'
 
 const STORAGE_KEY = 'velaros.chat.conversation-scroll-position.v1'

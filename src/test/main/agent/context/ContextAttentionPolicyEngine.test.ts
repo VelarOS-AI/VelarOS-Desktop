@@ -12,8 +12,8 @@ import { test } from 'bun:test'
 import {
   ContextAttentionPolicyEngine,
   ContextAttentionRouter,
-  ContextMemoryOS,
   type ContextMemoryBlock,
+  ContextMemoryOS,
 } from '@velaros/agent-runtime'
 
 function createBlock(

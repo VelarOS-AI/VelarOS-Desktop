@@ -3,10 +3,11 @@
  * summary: shared · guards against restoring session-local execution DVD recording and replay artifacts.
  */
 
+import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
+
 import { test } from 'bun:test'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')

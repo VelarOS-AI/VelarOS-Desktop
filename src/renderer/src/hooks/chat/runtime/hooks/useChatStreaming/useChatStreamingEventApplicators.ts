@@ -7,11 +7,11 @@ import {
   shouldDropLateStreamInput,
   shouldRecoverStreamSnapshot,
 } from '@hooks/chat/runtime/models/chatStreamingEventModel'
+import { replayAcceptedPendingLogEntries } from '@hooks/chat/runtime/models/chatStreamingPendingReplay'
 import {
   getChatStreamConsumer,
   wasChatStreamUserAborted,
 } from '@hooks/chat/runtime/models/chatStreamingStore'
-import { replayAcceptedPendingLogEntries } from '@hooks/chat/runtime/models/chatStreamingPendingReplay'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 
 import { ChatStreamEventApplicator } from '../../effects/ChatStreamEventApplicator'

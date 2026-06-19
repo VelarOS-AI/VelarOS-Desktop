@@ -40,12 +40,10 @@ function prependReasoningLanguageInstruction(
   const firstTextIndex = content.findIndex(
     (part) => isObject(part) && (part as { type?: unknown }).type === 'text'
   )
-  if (firstTextIndex < 0) {
-    return {
+  if (firstTextIndex < 0) return {
       ...message,
       content: [{ type: 'text', text: block }, ...content] as UserModelMessageContent,
     } as UserModelMessage
-  }
 
   const firstTextPart = content[firstTextIndex]
   if (!isObject(firstTextPart)) return message

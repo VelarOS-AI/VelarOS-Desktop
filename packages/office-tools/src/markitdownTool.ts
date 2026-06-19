@@ -8,9 +8,7 @@ import { renderParameterDescription as parameterDescription } from '@velaros/cor
 import { markItDownBinaryResolver, type MarkItDownLaunchSpec } from './markitdownResolver'
 import {
   buildWorkspaceMutationSkippedResult,
-  defineOfficeTool,
   mkdtemp,
-  OfficeDocumentProcessCapability,
   type OfficeToolContext,
   outputPathSchema,
   prepareOfficeOutputPath,
@@ -18,7 +16,6 @@ import {
   rm,
   runWithDirectory,
   tmpdir,
-  toolRequiresWorkspace,
 } from './officeShared'
 import { basename, extname, join } from './officeShared'
 
@@ -246,58 +243,47 @@ async function runMarkItDownToFile(input: {
   }
 }
 
-export const convertDocumentToMarkdown = defineOfficeTool<ConvertDocumentToMarkdownInput>({
-  name: 'convert_document_to_markdown',
-  role: 'inspect',
-  summary: '用 MarkItDown 将工作区文档转换成 Markdown，便于模型读取。',
-  suitable: ['需要把 PDF、Office、HTML 或结构化文本文件转换成模型可读 Markdown。'],
-  forbidden: ['不要用它读取工作区外路径或远程 URL。', '不要把它当成高保真排版转换器。'],
-  protocol: ['先传工作区内 inputPath；需要持久化结果时再传 outputPath。'],
-  usage: ['传 inputPath；可选 outputPath 写入 .md；用 maxChars 控制返回文本长度。'],
-  examples: [{ inputPath: 'report.pdf', outputPath: 'report.md', maxChars: 40000 }],
-  notes: ['使用随应用打包的 Microsoft MarkItDown runtime，不要求用户自行安装 CLI。'],
-  schema: convertDocumentToMarkdownSchema,
-  permissions: ['fs:read', 'fs:write', 'process:exec'],
-  capabilities: OfficeDocumentProcessCapability,
-  isAvailable: toolRequiresWorkspace,
-  isConcurrencySafe: (input) => !input.outputPath,
-  execute: async (input: ConvertDocumentToMarkdownInput, ctx: OfficeToolContext) => {
-    ctx.abortSignal.throwIfAborted()
+async function executeConvertDocumentToMarkdown(
+  input: ConvertDocumentToMarkdownInput,
+  ctx: OfficeToolContext
+) {
+  ctx.abortSignal.throwIfAborted()
 
-    if (input.outputPath) {
-      const authorization = await ctx.workspace.prepareMutationWorkspace({
-        cwd: input.cwd,
-        operation: '生成 Markdown 文档',
-        targetPath: input.outputPath,
-      })
-      if (!authorization.approved) return buildWorkspaceMutationSkippedResult(authorization)
-    }
-
-    const maxChars = input.maxChars ?? DEFAULT_MAX_CHARS
-
-    return runWithDirectory(ctx, input.cwd, async () => {
-      const inputPath = await resolveOfficeInputPathWithExtensions(ctx, input.inputPath, [
-        ...MARKITDOWN_INPUT_EXTENSIONS,
-      ])
-      const launch = markItDownBinaryResolver.resolve()
-      if (!launch) return buildBundledRuntimeUnavailableResult()
-
-      if (input.outputPath) return runMarkItDownToFile({
-        ctx,
-        launch,
-        inputPath,
-        outputPath: input.outputPath,
-        overwrite: input.overwrite,
-        maxChars,
-      })
-
-      return runMarkItDownToStdout({
-        ctx,
-        launch,
-        inputPath,
-        cwd: ctx.workspace.getRootPath(),
-        maxChars,
-      })
+  if (input.outputPath) {
+    const authorization = await ctx.workspace.prepareMutationWorkspace({
+      cwd: input.cwd,
+      operation: '生成 Markdown 文档',
+      targetPath: input.outputPath,
     })
-  },
-})
+    if (!authorization.approved) return buildWorkspaceMutationSkippedResult(authorization)
+  }
+
+  const maxChars = input.maxChars ?? DEFAULT_MAX_CHARS
+
+  return runWithDirectory(ctx, input.cwd, async () => {
+    const inputPath = await resolveOfficeInputPathWithExtensions(ctx, input.inputPath, [
+      ...MARKITDOWN_INPUT_EXTENSIONS,
+    ])
+    const launch = markItDownBinaryResolver.resolve()
+    if (!launch) return buildBundledRuntimeUnavailableResult()
+
+    if (input.outputPath) return runMarkItDownToFile({
+      ctx,
+      launch,
+      inputPath,
+      outputPath: input.outputPath,
+      overwrite: input.overwrite,
+      maxChars,
+    })
+
+    return runMarkItDownToStdout({
+      ctx,
+      launch,
+      inputPath,
+      cwd: ctx.workspace.getRootPath(),
+      maxChars,
+    })
+  })
+}
+
+export { executeConvertDocumentToMarkdown }

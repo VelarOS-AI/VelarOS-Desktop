@@ -26,9 +26,9 @@ import {
   SessionBranchMaxDepth,
   SessionBranchMaxRetained,
 } from '../../../state/session/sessionBranchTree.pure'
+import type { WithWorkspaceMutationLock } from '../workspaceMutationLock'
 
 import type { SessionBranchSwitchOptions } from './types'
-import type { WithWorkspaceMutationLock } from '../workspaceMutationLock'
 
 /**
  * 会话内分支（session 级「类 git」分支）的执行动作（原地多根影子快照）。

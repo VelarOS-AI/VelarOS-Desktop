@@ -218,9 +218,7 @@ function resolveDangerousReason(command: string): Nullable<string> {
     normalizedTokens.some((token) => token === '-f' || token.startsWith('--force'))
   ) return '命令会强制推送 Git 分支，可能覆盖远端历史。'
 
-  if (hasShellCommandPrefix(normalizedTokens, ['gh', 'pr', 'checkout'])) {
-    return '命令会通过 GitHub CLI 切换分支或修改当前工作区。'
-  }
+  if (hasShellCommandPrefix(normalizedTokens, ['gh', 'pr', 'checkout'])) return '命令会通过 GitHub CLI 切换分支或修改当前工作区。'
 
   if (normalizedTokens[0] === 'dd' && normalizedTokens.some((token) => token.startsWith('if='))) return '命令看起来会执行底层磁盘或块设备复制。'
 
@@ -262,7 +260,7 @@ const MutatingPackageManagerSubcommands = new Set([
 
 const ShellCommandBoundaryTokens = new Set(['&&', '||', ';', '|', '('])
 
-const MutatingCommandPrefixes: readonly (readonly string[])[] = [
+const MutatingCommandPrefixes: ReadonlyArray<readonly string[]> = [
   ['cargo', 'add'],
   ['cargo', 'install'],
   ['cargo', 'remove'],
@@ -406,7 +404,7 @@ const ReadOnlyPrefixSubcommands: ReadonlyMap<string, ReadonlySet<string>> = new 
   ['npm', new Set(['audit', 'info', 'list', 'ls', 'outdated', 'view'])],
 ])
 
-const ReadOnlyCommandPrefixes: readonly (readonly string[])[] = [
+const ReadOnlyCommandPrefixes: ReadonlyArray<readonly string[]> = [
   ['docker', 'container', 'inspect'],
   ['docker', 'container', 'ls'],
   ['docker', 'image', 'inspect'],
@@ -548,9 +546,7 @@ function normalizeExecutableShellSegment(
     while (tokens[cursor] === 'builtin') cursor += 1
 
     if (tokens[cursor] === 'command') {
-      if (options.preserveCommandLookup && tokens[cursor + 1] === '-v') {
-        return tokens.slice(cursor)
-      }
+      if (options.preserveCommandLookup && tokens[cursor + 1] === '-v') return tokens.slice(cursor)
       cursor += 1
     }
 
@@ -730,7 +726,7 @@ function commandTokensAt(tokens: readonly string[], index: number): string[] {
 
 function matchesAnyCommandPrefix(
   tokens: readonly string[],
-  prefixes: readonly (readonly string[])[]
+  prefixes: ReadonlyArray<readonly string[]>
 ): boolean {
   return prefixes.some((prefix) => matchesCommandPrefix(tokens, prefix))
 }
@@ -763,13 +759,9 @@ function hasUnsafeReadOnlyPrefixArgs(
   subcommand: string,
   args: readonly string[]
 ): boolean {
-  if (command === 'git' && ['diff', 'show', 'log'].includes(subcommand)) {
-    return args.some((arg) => arg === '--output' || arg.startsWith('--output='))
-  }
+  if (command === 'git' && ['diff', 'show', 'log'].includes(subcommand)) return args.some((arg) => arg === '--output' || arg.startsWith('--output='))
 
-  if (command === 'go' && subcommand === 'env') {
-    return args.some((arg) => arg === '-w' || arg === '-u')
-  }
+  if (command === 'go' && subcommand === 'env') return args.some((arg) => arg === '-w' || arg === '-u')
 
   return false
 }

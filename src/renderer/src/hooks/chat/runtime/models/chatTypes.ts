@@ -21,14 +21,14 @@ import type {
   StreamContextUsagePressureKind,
   StreamContextUsageZoneDiagnostic,
   StreamExecutionGraphPayload,
-  WorkspaceCheckpointDiffFailure,
-  WorkspaceCheckpointFileDiff,
   StreamTurnContextPayload,
   StreamUsageTelemetryPayload,
   StreamWorkerThreadPayload,
   ToolSurfaceProfileId,
   UserActionCard,
   WorkspaceAutoApprovalNotice,
+  WorkspaceCheckpointDiffFailure,
+  WorkspaceCheckpointFileDiff,
   WorkspaceCheckpointSnapshot,
 } from '@velaros/core/types'
 import type { TeamExecutionPhase, ThinkingDepth } from '@velaros/core/types'

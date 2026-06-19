@@ -3,11 +3,11 @@ import { createHash } from 'node:crypto'
 import { jsonSchema } from 'ai'
 import type { z } from 'zod'
 
+import { isArray, isFalse, isPlainObject, isString } from '@velaros/core'
 import { getToolSurfaceFallbackChain } from '@velaros/core/constants/toolSurfaceProfiles'
 import { AppError } from '@velaros/core/error'
 import type { Logger } from '@velaros/core/logger'
 import { canonicalizeProviderInputSchema, schemaToInputSchema } from '@velaros/core/tool-contract'
-import { isArray, isFalse, isPlainObject, isString } from '@velaros/core'
 import type { ToolSurfaceProfileId } from '@velaros/core/types'
 
 import type { ToolContext, VelaTool } from './ToolTypes'

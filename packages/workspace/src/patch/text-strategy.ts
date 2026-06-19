@@ -139,9 +139,7 @@ export function textPatchStrategy(): PatchStrategy {
           );
         }
         const insertionText = found.replacementText ?? op.text;
-        if (op.skipIfAlreadyPresent && (includesLineEndingAware(content, op.text) || content.includes(insertionText))) {
-          return [patch(snap.path, snap.revision, content, content, "core.text-patch", { op: "insert_text_at_anchor", noop: true })];
-        }
+        if (op.skipIfAlreadyPresent && (includesLineEndingAware(content, op.text) || content.includes(insertionText))) return [patch(snap.path, snap.revision, content, content, "core.text-patch", { op: "insert_text_at_anchor", noop: true })];
         const at = op.position === "before" ? found.index : found.index + found.matchedText.length;
         const newContent = content.slice(0, at) + insertionText + content.slice(at);
         return [

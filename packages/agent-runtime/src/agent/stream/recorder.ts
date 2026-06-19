@@ -2,8 +2,8 @@ import type { TextStreamPart, ToolSet } from 'ai'
 
 import type {
   StreamDiagnostics,
-  StreamFinishReasonDiagnostic,
   StreamDiagnosticsSummary,
+  StreamFinishReasonDiagnostic,
   StreamRawChunkDiagnostic,
 } from './types'
 

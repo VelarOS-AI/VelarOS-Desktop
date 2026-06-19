@@ -16,8 +16,8 @@ import { test } from 'bun:test'
 import type { SystemBackgroundTaskRecord } from '@velaros/core/types'
 
 import { builtinTools } from '../../../main/tools/collections/builtin/Collection'
-import { observeHttp } from '../../../main/tools/collections/builtin/WaitForObservationNetworkObservers'
 import { waitForObservationTools } from '../../../main/tools/collections/builtin/WaitForObservation.tool'
+import { observeHttp } from '../../../main/tools/collections/builtin/WaitForObservationNetworkObservers'
 
 const waitForObservation = waitForObservationTools.wait_for_observation
 const RootDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')

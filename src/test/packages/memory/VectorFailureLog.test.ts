@@ -1,7 +1,7 @@
 /**
  * @test-meta
  * title: 向量失败日志节流
- * summary: 包 · 记忆：验证重复 embedding/向量失败不会在长工具验证中刷屏。
+ * summary: 包 · 记忆：验证重复嵌入或向量失败不会在长工具验证中刷屏。
  * area: packages
  */
 import assert from 'node:assert/strict'

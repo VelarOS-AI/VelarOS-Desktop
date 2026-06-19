@@ -154,20 +154,16 @@ export async function searchWithRipgrep(ctx: RipgrepSearchContext): Promise<Ripg
       timeoutMs: ctx.policy.ripgrepTimeoutMs,
     });
 
-    if (result.toolRequirements?.some((item) => item.kind === "missing-command")) {
-      return {
+    if (result.toolRequirements?.some((item) => item.kind === "missing-command")) return {
         hits: null,
         toolRequirements: result.toolRequirements,
       };
-    }
 
     const timedOut = isTrue(result.timedOut);
-    if (result.exitCode !== 0 && result.exitCode !== 1 && !timedOut) {
-      return {
+    if (result.exitCode !== 0 && result.exitCode !== 1 && !timedOut) return {
         hits: null,
         toolRequirements: result.toolRequirements,
       };
-    }
 
     const hits = parseRipgrepJsonLines(result.stdout, maxResults);
     const deny = ctx.policy.readDeny;

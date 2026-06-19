@@ -47,6 +47,7 @@ import {
   serializeMessages,
   sortSessions,
 } from '../../../state/session/chatSessionState'
+import { useWorkspaceMutationLock } from '../workspaceMutationLock'
 
 import { ChatContext, type ChatContextValue, type UseChatReturn } from './chatContext'
 import {
@@ -67,7 +68,6 @@ import { useChatSupportedModelsGateEffect } from './useChatSupportedModelsGate'
 import { useChatWorkspaceFilesChangedSyncEffect } from './useChatWorkspaceFilesChangedSync'
 import { useChatWorkspaceSessionSyncEffect } from './useChatWorkspaceSessionSync'
 import { useEnsureSessionWorkspacePayloadsHydrated } from './useWorkspacePayloadHydration'
-import { useWorkspaceMutationLock } from '../workspaceMutationLock'
 
 const log = Log.tag('use-chat')
 

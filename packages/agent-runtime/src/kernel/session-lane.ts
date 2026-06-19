@@ -458,9 +458,7 @@ export class KernelSessionRunCoordinator {
       return waiter.promise
     }
 
-    if (entry.stopping) {
-      return entry.idle.promise.then(() => this.run(sessionId, drain))
-    }
+    if (entry.stopping) return entry.idle.promise.then(() => this.run(sessionId, drain))
 
     if (entry.current.mode === 'run') {
       entry.current.waiters.push({
@@ -621,9 +619,7 @@ export class KernelSessionRunCoordinator {
       isPresent(seq) &&
       isPresent(pending.seq) &&
       pending.seq > seq
-    ) {
-      return
-    }
+    ) return
 
     entry.pending = undefined
     this.settleSuppressedDemand(pending)

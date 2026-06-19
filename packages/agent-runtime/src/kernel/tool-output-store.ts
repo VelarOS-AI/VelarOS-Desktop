@@ -120,9 +120,7 @@ function sliceTailOnCharacterBoundary(text: string, maxChars: number): string {
 function projectSerializedPreview(serialized: string, projectionChars: number): string {
   if (projectionChars <= 0) return ''
   if (serialized.length <= projectionChars) return serialized
-  if (projectionChars <= ProjectionTruncationMarker.length) {
-    return sliceHeadOnCharacterBoundary(serialized, projectionChars)
-  }
+  if (projectionChars <= ProjectionTruncationMarker.length) return sliceHeadOnCharacterBoundary(serialized, projectionChars)
 
   const available = projectionChars - ProjectionTruncationMarker.length
   const headChars = Math.ceil(available / 2)

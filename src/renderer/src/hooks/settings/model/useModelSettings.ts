@@ -202,7 +202,7 @@ export function useModelSettings(): UseModelSettingsReturn {
       { value: 'en', label: t('settings.reasoningLanguageEnglish') },
     ],
     onAutoTranslateThinkingChange: (enabled: boolean) => {
-      void thinking.setConfig({ autoTranslateThinking: enabled })
+      void thinking.setAutoTranslateThinking(enabled)
     },
     onReasoningLanguageChange: (preference: ReasoningLanguagePreference) => {
       void thinking.setConfig({ reasoningLanguage: preference })

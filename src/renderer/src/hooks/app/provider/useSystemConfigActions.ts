@@ -46,6 +46,7 @@ export interface UseSystemConfigActionsReturn {
       reasoningLanguage: ReasoningLanguagePreference
     }>
   ) => Promise<Result<void>>
+  setAutoTranslateThinking: (enabled: boolean) => Promise<Result<void>>
   setAutoVerificationMode: (mode: AutoVerificationMode) => Promise<Result<void>>
   setDefaultEditor: (editor: SystemDefaultEditorId) => Promise<Result<void>>
   setProjectDiscoveryConfig: (patch: Partial<SystemProjectDiscoveryConfig>) => Promise<Result<void>>
@@ -107,6 +108,12 @@ export function useSystemConfigActions({
             : current.reasoningLanguage,
       })),
     [persistConfig]
+  )
+
+  const setAutoTranslateThinking = useCallback(
+    async (autoTranslateThinking: boolean): Promise<Result<void>> =>
+      setThinkingConfig({ autoTranslateThinking }),
+    [setThinkingConfig]
   )
 
   const setAutoVerificationMode = useCallback(
@@ -385,6 +392,7 @@ export function useSystemConfigActions({
   return {
     setDefaultRunStrategy,
     setThinkingConfig,
+    setAutoTranslateThinking,
     setAutoVerificationMode,
     setDefaultEditor,
     setGitConfig,

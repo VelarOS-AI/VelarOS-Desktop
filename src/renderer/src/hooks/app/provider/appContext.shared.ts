@@ -70,6 +70,7 @@ export interface SystemConfigSkillsContextValue {
 export interface SystemConfigThinkingContextValue {
   autoTranslateThinking: boolean
   reasoningLanguage: ReasoningLanguagePreference
+  setAutoTranslateThinking: (enabled: boolean) => Promise<Result<void>>
   setConfig: (
     patch: Partial<{
       autoTranslateThinking: boolean

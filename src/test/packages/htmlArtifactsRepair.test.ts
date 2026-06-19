@@ -1,7 +1,7 @@
 /**
  * @test-meta
- * title: HTML Artifact repair contract
- * summary: packages · Repair prompt builder packages protocol text and runtime errors for one-shot artifact cleanup.
+ * title: 网页产物修复契约
+ * summary: 包 · 网页产物：验证修复提示词封装协议文本和运行时错误并约束一次性清理。
  * area: packages
  */
 import assert from 'node:assert/strict'

@@ -11,9 +11,9 @@ import {
 } from '@velaros/core/utils/unknownJsonRecord'
 
 import {
+  type ContextAttentionReplayEvaluation,
   evaluateContextAttentionReplayRecords,
   loadContextAttentionReplayJsonl,
-  type ContextAttentionReplayEvaluation,
 } from './ContextAttentionReplayHarness'
 import type {
   ContextAttentionReplayDecisionRecord,
@@ -222,7 +222,7 @@ function checkMinimum(input: {
 }): void {
   if (input.actual >= input.expected) return
   const { failures, ...failure } = input
-  appendFailure(input.failures, {
+  appendFailure(failures, {
     ...failure,
     expected: `>= ${input.expected}`,
     message: `${input.metric} expected >= ${input.expected}, actual ${input.actual}`,
@@ -239,7 +239,7 @@ function checkMaximum(input: {
 }): void {
   if (input.actual <= input.expected) return
   const { failures, ...failure } = input
-  appendFailure(input.failures, {
+  appendFailure(failures, {
     ...failure,
     expected: `<= ${input.expected}`,
     message: `${input.metric} expected <= ${input.expected}, actual ${input.actual}`,

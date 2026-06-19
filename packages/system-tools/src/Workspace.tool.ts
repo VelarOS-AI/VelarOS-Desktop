@@ -2,32 +2,8 @@ import { z } from 'zod'
 
 import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 
-import { defineSystemTool, type SystemToolContext } from './Types'
-
-type WorkspaceRuntimeSandboxStatus = 'active' | 'enabled_not_active' | 'disabled'
-
-function buildWorkspaceRuntimeEnvironment(ctx: SystemToolContext, activeRoot: Nullable<string>) {
-  const sandbox = ctx.workspaceSandbox?.current ?? null
-  const workspaceSandboxEnabled = ctx.workspaceSandboxEnabled === true
-  const currentToolContextSandboxed = Boolean(sandbox)
-  const sandboxStatus: WorkspaceRuntimeSandboxStatus = currentToolContextSandboxed
-    ? 'active'
-    : workspaceSandboxEnabled
-      ? 'enabled_not_active'
-      : 'disabled'
-
-  return {
-    workspaceSandboxEnabled,
-    currentToolContextSandboxed,
-    sandboxStatus,
-    sandboxMode: ctx.workspaceSandbox?.mode ?? null,
-    activeRoot,
-    sourceRoot: sandbox?.sourceRoot ?? activeRoot,
-    executionRoot: sandbox?.root ?? activeRoot,
-    sandboxRoot: sandbox?.root ?? null,
-    sandboxId: sandbox?.id ?? null,
-  }
-}
+import { defineSystemTool } from './Types'
+import { buildWorkspaceRuntimeEnvironment } from './WorkspaceRuntimeEnvironment'
 
 // 工作区 root 入口：只列出当前会话可见的项目 root。
 const workspaceRoots = defineSystemTool<{

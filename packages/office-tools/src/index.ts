@@ -92,7 +92,7 @@ export type {
   WordTextRun,
 } from './wordTool'
 
-import { convertDocumentToMarkdown } from './markitdownTool'
+import { markitdownTools } from './markitdown.tool'
 import { pdfTools } from './pdf.tool'
 import { presentationTools } from './presentation.tool'
 import { previewTools } from './preview.tool'
@@ -106,7 +106,7 @@ const rawOfficeTools = {
   ...spreadsheetTools,
   ...pdfTools,
   ...previewTools,
-  convert_document_to_markdown: convertDocumentToMarkdown,
+  ...markitdownTools,
 }
 
 export const officeTools = structureToolDescriptionsForCategory(rawOfficeTools, 'office')

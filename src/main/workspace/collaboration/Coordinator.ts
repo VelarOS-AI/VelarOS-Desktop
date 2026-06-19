@@ -6,9 +6,9 @@ import { AppError } from '@velaros/core/error'
 import { storageRealpathSync } from '../../storage/core/FileSystem'
 
 import type {
-  CollaborationActiveActorRequest,
   CollaborationAcquireBlocked,
   CollaborationAcquireResult,
+  CollaborationActiveActorRequest,
   CollaborationActorHandle,
   CollaborationActorInput,
   CollaborationActorSnapshot,

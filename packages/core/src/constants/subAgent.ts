@@ -137,6 +137,7 @@ export {
   DefaultMaxSubAgentsPerExecution,
   DefaultSubAgentSoftDeadlineMs,
   GoalExecutionWallClockDeadlineMs,
+  isSubAgentBlockedToolName,
   SoloLoopMaxTurnsHardCap,
   SubAgentBlockedToolCategories,
   SubAgentBlockedToolNames,
@@ -148,7 +149,6 @@ export {
   SubAgentToolCategoriesByType,
   SubAgentToolNamesByType,
   SubAgentTypeIds,
-  isSubAgentBlockedToolName,
 }
 
 export type {

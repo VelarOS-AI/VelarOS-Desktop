@@ -1512,7 +1512,7 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
     },
     {
       "name": "NumberInput.integer",
-      "description": "Auto-generated from TypeScript props.",
+      "description": "仅允许整数（默认 true）。为 true 时输入框拒绝小数点，提交时四舍五入。",
       "type": "boolean",
       "defaultValue": "true"
     },
@@ -1521,6 +1521,12 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "description": "Auto-generated from TypeScript props.",
       "type": "(value: number) => void",
       "recommended": "Required"
+    },
+    {
+      "name": "NumberInput.variant",
+      "description": "展示形态：\n- `stepper`（默认）：右侧带上/下箭头步进按钮的组合控件。\n- `plain`：纯输入框，沿用 {@link Input} 的主题配色，无步进箭头。",
+      "type": "\"stepper\" | \"plain\"",
+      "defaultValue": "'stepper'"
     },
     {
       "name": "NumberInput.decrementLabel",
@@ -1533,11 +1539,6 @@ export const generatedComponentApiRows: Record<string, ComponentLibraryApiRow[]>
       "description": "递增控制图标按钮的标签和无障碍标签。",
       "type": "string",
       "defaultValue": "'Increase value'"
-    },
-    {
-      "name": "NumberInput.variant",
-      "description": "Auto-generated from TypeScript props.",
-      "type": "\"default\" | \"ghost\" | null"
     },
     {
       "name": "NumberInput.size",

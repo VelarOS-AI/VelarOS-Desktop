@@ -651,9 +651,7 @@ function isContextOverflowReplayUnsafe(error: unknown, depth = 0): boolean {
 
   if (isContextOverflowReplayUnsafe(record.cause, depth + 1)) return true
   const nestedErrors = record.errors
-  if (isArray(nestedErrors)) {
-    return nestedErrors.some((nestedError) => isContextOverflowReplayUnsafe(nestedError, depth + 1))
-  }
+  if (isArray(nestedErrors)) return nestedErrors.some((nestedError) => isContextOverflowReplayUnsafe(nestedError, depth + 1))
   return false
 }
 

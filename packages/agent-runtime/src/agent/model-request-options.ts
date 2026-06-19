@@ -1,4 +1,5 @@
 import type { ModelMessage } from 'ai'
+
 import type { ModelRequestOptions } from '@velaros/core/types'
 
 const SessionPromptCacheKeyHashSeed = 0x811c9dc5
@@ -27,9 +28,7 @@ function markLatestUserMessagePromptCacheBreakpoint(
   if (
     isObject(anthropicOptions) &&
     isPresent((anthropicOptions as { cacheControl?: unknown }).cacheControl)
-  ) {
-    return next
-  }
+  ) return next
 
   next[latestUserIndex] = {
     ...target,
@@ -98,9 +97,7 @@ function mergeSessionPromptCacheProviderOptions(
   if (isObject(existingOpenAiOptions)) {
     const existingPromptCacheKey = (existingOpenAiOptions as { promptCacheKey?: unknown }).promptCacheKey
     if (isString(existingPromptCacheKey) && !existingPromptCacheKey.trim().isEmpty) return providerOptions
-  } else if (isPresent(existingOpenAiOptions)) {
-    return providerOptions
-  }
+  } else if (isPresent(existingOpenAiOptions)) return providerOptions
 
   return {
     ...(providerOptions ?? {}),

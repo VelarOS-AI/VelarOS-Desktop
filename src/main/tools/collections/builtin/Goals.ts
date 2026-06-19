@@ -323,14 +323,12 @@ function resolveGoalStepHostEvidence(input: {
   runtimeEvidence?: readonly ChatContextEvidenceRecord[]
 }): GoalStepHostEvidenceResult {
   const claims = input.claims ?? []
-  if (claims.isEmpty) {
-    return {
+  if (claims.isEmpty) return {
       status: 'not-requested',
       verifiedCount: 0,
       receipts: [],
       matchedEvidence: [],
     }
-  }
 
   const hostEvidence = collectGoalStepHostEvidence(input.evidenceLedger, input.runtimeEvidence)
   const receipts = claims.map((claim) => {
@@ -502,7 +500,7 @@ function findRejectedHostEvidence(
 function findPathEvidenceMatches(
   claim: GoalStepEvidenceClaim,
   hostEvidence: readonly ChatContextEvidenceRecord[],
-  acceptedKinds: readonly ChatContextEvidenceRecord['kind'][]
+  acceptedKinds: ReadonlyArray<ChatContextEvidenceRecord['kind']>
 ): GoalStepHostEvidenceMatch[] {
   const paths = claim.paths?.map(normalizeEvidencePath).filter(isPresent) ?? []
   if (paths.isEmpty) return []

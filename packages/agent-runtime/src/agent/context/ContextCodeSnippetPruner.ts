@@ -186,13 +186,11 @@ function scriptKindForLanguage(language: Nullable<string>): ts.ScriptKind {
 function prepareParseText(text: string): ParseReadyCode {
   const lines = text.split('\n')
   const firstLine = lines[0]?.trim() ?? ''
-  if (!StandaloneCodeFilePathPattern.test(firstLine)) {
-    return {
+  if (!StandaloneCodeFilePathPattern.test(firstLine)) return {
       text,
       lineOffset: 0,
       headerLineNumbers: [],
     }
-  }
 
   return {
     text: lines.slice(1).join('\n'),
@@ -371,9 +369,7 @@ function declarationNames(node: ts.Statement): string[] {
       ts.isTypeAliasDeclaration(node) ||
       ts.isEnumDeclaration(node)) &&
     node.name
-  ) {
-    return [node.name.text]
-  }
+  ) return [node.name.text]
 
   if (!ts.isVariableStatement(node)) return []
 

@@ -2,8 +2,8 @@ import type { ModelMessage } from 'ai'
 
 import { ResidentControlToolNames } from '@velaros/core/constants/residentTools'
 import {
-  SubAgentBlockedToolCategories,
   isSubAgentBlockedToolName,
+  SubAgentBlockedToolCategories,
 } from '@velaros/core/constants/subAgent'
 import { expandToolSpaceCategoryList } from '@velaros/core/constants/toolSpacePolicy'
 import { AppError } from '@velaros/core/error'

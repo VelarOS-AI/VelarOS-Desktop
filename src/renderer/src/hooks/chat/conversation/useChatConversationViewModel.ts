@@ -17,6 +17,7 @@ import {
 
 import { buildSessionLineageContext } from '../runtime/hooks/useChat/pure'
 import type { ChatRuntimeState, ChatSession, ChatTraceEvent } from '../runtime/models/chatTypes'
+
 import {
   readChatConversationScrollPosition,
   saveChatConversationScrollPosition,

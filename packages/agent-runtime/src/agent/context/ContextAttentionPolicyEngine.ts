@@ -3,7 +3,7 @@ import type { ModelMessage } from 'ai'
 import type { ChatContextDebugTraceEntry } from '@velaros/core/types'
 
 import type { ContextEvidenceGraph } from './ContextEvidenceGraph'
-import type { ContextMemoryBlock, ContextLedgerEntry } from './ContextLedger'
+import type { ContextLedgerEntry,ContextMemoryBlock } from './ContextLedger'
 import { DefaultContextMemoryZonePolicies } from './ContextMemoryZones'
 import { isStatefulToolResultName } from './StatefulToolResults'
 
@@ -332,9 +332,7 @@ function isHardRetainedBlock(
   messageIndex: Nullable<number>,
   latestUserIndex: number
 ): boolean {
-  if (block.zone === 'kernel' || block.zone === 'active-task' || block.zone === 'pinned-evidence') {
-    return true
-  }
+  if (block.zone === 'kernel' || block.zone === 'active-task' || block.zone === 'pinned-evidence') return true
 
   if (block.lifecycle?.pinned || block.lifecycle?.activeTask) return true
 
@@ -554,8 +552,7 @@ export class ContextAttentionPolicyEngine {
     const routingScores = resolveRoutingScores(features, hardRetained)
     const { score, breakdown } = scoreFeatures(features, hardRetained, routingScores)
 
-    if (hardRetained) {
-      return {
+    if (hardRetained) return {
         blockId: block.id,
         zone: block.zone,
         chars: block.chars,
@@ -569,10 +566,8 @@ export class ContextAttentionPolicyEngine {
         hardRetained,
         messageIndex,
       }
-    }
 
-    if (block.zone === 'tool-schemas') {
-      return {
+    if (block.zone === 'tool-schemas') return {
         blockId: block.id,
         zone: block.zone,
         chars: block.chars,
@@ -586,7 +581,6 @@ export class ContextAttentionPolicyEngine {
         hardRetained,
         messageIndex,
       }
-    }
 
     if (isNull(messageIndex)) {
       if (
@@ -596,8 +590,7 @@ export class ContextAttentionPolicyEngine {
         !features.currentTaskEvidence &&
         !features.toolFailureReason &&
         score < ContextAttentionDecisionThresholds.dropBelow
-      ) {
-        return {
+      ) return {
           blockId: block.id,
           zone: block.zone,
           chars: block.chars,
@@ -611,7 +604,6 @@ export class ContextAttentionPolicyEngine {
           hardRetained,
           messageIndex,
         }
-      }
 
       return {
         blockId: block.id,
@@ -632,8 +624,7 @@ export class ContextAttentionPolicyEngine {
     const oldRelativeToLatestUser = messageIndex < Math.max(0, latestUserIndex - 1)
     const statefulToolResult = messageHasStatefulToolResult(message)
 
-    if (features.toolFailureReason) {
-      return {
+    if (features.toolFailureReason) return {
         blockId: block.id,
         zone: block.zone,
         chars: block.chars,
@@ -647,10 +638,8 @@ export class ContextAttentionPolicyEngine {
         hardRetained,
         messageIndex,
       }
-    }
 
-    if (features.explicitlyMentioned) {
-      return {
+    if (features.explicitlyMentioned) return {
         blockId: block.id,
         zone: block.zone,
         chars: block.chars,
@@ -664,7 +653,6 @@ export class ContextAttentionPolicyEngine {
         hardRetained,
         messageIndex,
       }
-    }
 
     if (
       block.zone === 'tool-payloads' &&
@@ -674,8 +662,7 @@ export class ContextAttentionPolicyEngine {
       features.recoverable &&
       !statefulToolResult &&
       score < ContextAttentionDecisionThresholds.handleBelow
-    ) {
-      return {
+    ) return {
         blockId: block.id,
         zone: block.zone,
         chars: block.chars,
@@ -692,15 +679,13 @@ export class ContextAttentionPolicyEngine {
         hardRetained,
         messageIndex,
       }
-    }
 
     if (
       block.zone === 'recent-turns' &&
       oldRelativeToLatestUser &&
       block.chars >= ContextAttentionLongMessageSummaryChars &&
       score < ContextAttentionDecisionThresholds.summarizeBelow
-    ) {
-      return {
+    ) return {
         blockId: block.id,
         zone: block.zone,
         chars: block.chars,
@@ -717,7 +702,6 @@ export class ContextAttentionPolicyEngine {
         hardRetained,
         messageIndex,
       }
-    }
 
     return {
       blockId: block.id,

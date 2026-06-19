@@ -56,15 +56,11 @@ export async function buildToolPayloadRefsForProviderMessages(
   }> = []
 
   input.messages.forEach((message, messageIndex) => {
-    if (message.role !== 'tool' || !isArray(message.content)) {
-      return
-    }
+    if (message.role !== 'tool' || !isArray(message.content)) return
 
     message.content.forEach((part, partIndex) => {
       const result = readTextToolResult(part)
-      if (!result) {
-        return
-      }
+      if (!result) return
 
       toolResults.push({
         occurrenceKey: buildToolPayloadRefOccurrenceKey(messageIndex, partIndex),

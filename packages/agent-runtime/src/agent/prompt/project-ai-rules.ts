@@ -188,9 +188,7 @@ function resolveRuleImportRelativePath(
 }
 
 function truncateUtf8(content: string, maxBytes: number): { content: string; truncated: boolean } {
-  if (Buffer.byteLength(content, 'utf8') <= maxBytes) {
-    return { content, truncated: false }
-  }
+  if (Buffer.byteLength(content, 'utf8') <= maxBytes) return { content, truncated: false }
 
   let end = content.length
   while (end > 0 && Buffer.byteLength(content.slice(0, end), 'utf8') > maxBytes) {
@@ -236,9 +234,7 @@ async function expandRuleImports(input: {
   depth: number
   seen: Set<string>
 }): Promise<{ content: string; truncated: boolean }> {
-  if (input.depth >= MAX_RULE_IMPORT_DEPTH) {
-    return { content: input.content, truncated: false }
-  }
+  if (input.depth >= MAX_RULE_IMPORT_DEPTH) return { content: input.content, truncated: false }
 
   const lines = input.content.split('\n')
   let truncated = false

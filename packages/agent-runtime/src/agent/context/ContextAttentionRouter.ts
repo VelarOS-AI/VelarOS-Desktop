@@ -4,30 +4,30 @@ import type { ModelMessage } from 'ai'
 
 import type { ChatContextDebugTraceEntry } from '@velaros/core/types'
 
-import type { ContextEvidenceGraph } from './ContextEvidenceGraph'
-import type { ContextMemoryBlock, ContextLedgerEntry } from './ContextLedger'
 import {
   ContextAttentionActionOptimizer,
   type ContextAttentionRouteOptimization,
 } from './ContextAttentionActionOptimizer'
 import {
-  ContextCodeSnippetPruner,
-  type ContextCodePruningTrace,
-} from './ContextCodeSnippetPruner'
-import {
+  type ContextAttentionDecision,
   ContextAttentionInlineExcerptChars,
   ContextAttentionPolicyEngine,
   type ContextAttentionRouterMode,
-  type ContextAttentionDecision,
   readContextAttentionMessageIndex,
   readContextAttentionMessageText,
 } from './ContextAttentionPolicyEngine'
 import type { ContextAttentionReplayRecord } from './ContextAttentionReplayRecorder'
 import {
+  type ContextAttentionRouteValidation,
   ContextAttentionRouteValidator,
   type ContextAttentionRouteViolation,
-  type ContextAttentionRouteValidation,
 } from './ContextAttentionRouteValidator'
+import {
+  type ContextCodePruningTrace,
+  ContextCodeSnippetPruner,
+} from './ContextCodeSnippetPruner'
+import type { ContextEvidenceGraph } from './ContextEvidenceGraph'
+import type { ContextLedgerEntry,ContextMemoryBlock } from './ContextLedger'
 
 const log = Log.tag('ContextAttentionRouter')
 
@@ -127,8 +127,7 @@ function buildToolPayloadAttentionHandle(input: {
   reason: string
   codePruning?: ContextCodePruningTrace
 }): string {
-  if (input.codePruning?.recall && input.codePruning.selectedLines < input.codePruning.originalLines) {
-    return JSON.stringify({
+  if (input.codePruning?.recall && input.codePruning.selectedLines < input.codePruning.originalLines) return JSON.stringify({
       __contextRef: 'attention-code-pruned-context-handle',
       contentKind: 'task-aware-pruned-code',
       blockId: input.blockId,
@@ -157,7 +156,6 @@ function buildToolPayloadAttentionHandle(input: {
       },
       recall: input.codePruning.recall,
     })
-  }
 
   return JSON.stringify({
     __contextRef: 'attention-context-handle',

@@ -1,9 +1,10 @@
+import type { WorkspaceCheckpointSnapshot } from '@velaros/core/types'
+
 import type {
   ChatMessageWorkspaceCheckpointDiff,
   ChatSession,
   ConversationCheckpoint,
 } from '@hooks/chat/runtime/models/chatTypes'
-import type { WorkspaceCheckpointSnapshot } from '@velaros/core/types'
 
 export interface WorkspaceCheckpointDiffTarget {
   messageId: string

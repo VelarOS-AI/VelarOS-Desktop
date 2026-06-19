@@ -11,8 +11,8 @@ import type {
   ActiveContextGovernanceOptions,
   ActiveContextGovernanceReport,
   AgentDeveloperContext,
-  AgentSurfaceId,
   AgentSkillDescriptor,
+  AgentSurfaceId,
   BrowserControlMode,
   BrowserSiteContext,
   BrowserUserActivitySummary,
@@ -228,9 +228,7 @@ function hasHighValueHtmlArtifactSignal(text: string, workflowType: WorkflowType
     !hasSummarySignal &&
     !hasPageSignal &&
     !hasAnalysisSignal
-  ) {
-    return false
-  }
+  ) return false
 
   if (
     isProjectWorkflow(workflowType) &&
@@ -238,9 +236,7 @@ function hasHighValueHtmlArtifactSignal(text: string, workflowType: WorkflowType
     !hasSummarySignal &&
     !hasPageSignal &&
     !hasAnalysisSignal
-  ) {
-    return false
-  }
+  ) return false
 
   return hasSummarySignal || hasVisualSignal || hasPageSignal || hasAnalysisSignal
 }

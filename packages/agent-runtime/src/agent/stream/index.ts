@@ -23,18 +23,12 @@ export {
   isReasoningOnlyEmptyStream,
   shouldRecoverEmptyStreamAsContextPressure,
 } from './EmptyStreamRecovery'
+export type { ReadNextStreamPartIdleTimeoutOptions } from './idle-read'
 export {
   DefaultStreamIdleStallTimeoutMs,
   readNextStreamPartWithIdleTimeout,
   returnStreamIteratorQuietly,
 } from './idle-read'
-export type { ReadNextStreamPartIdleTimeoutOptions } from './idle-read'
-export {
-  applyProviderToolInputStreamPart,
-  buildToolInputReadyMetadata,
-  takeProviderToolInputDraftForFinalCall,
-} from './tool-input'
-export type { ProviderToolInputDraft } from './tool-input'
 export {
   AgentRawStreamTextExtractor,
   AgentRawStreamTextExtractor as RawStreamText,
@@ -43,6 +37,12 @@ export {
   AgentStreamDiagnosticRecorder,
   AgentStreamDiagnosticRecorder as StreamDiagnosticRecorder,
 } from './recorder'
+export type { ProviderToolInputDraft } from './tool-input'
+export {
+  applyProviderToolInputStreamPart,
+  buildToolInputReadyMetadata,
+  takeProviderToolInputDraftForFinalCall,
+} from './tool-input'
 export type {
   StreamDiagnostics,
   StreamDiagnosticsSummary,

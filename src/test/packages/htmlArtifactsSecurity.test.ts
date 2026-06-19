@@ -1,7 +1,7 @@
 /**
  * @test-meta
- * title: HTML Artifact package security
- * summary: packages · Shared bridge helpers reject unsafe external URLs before host handoff.
+ * title: 网页产物安全
+ * summary: 包 · 网页产物：验证共享桥接工具在交给宿主前拒绝不安全外链。
  * area: packages
  */
 import assert from 'node:assert/strict'

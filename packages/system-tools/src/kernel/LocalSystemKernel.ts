@@ -57,21 +57,21 @@ import type {
   WorkspaceRootEntry,
   WorkspaceSearchMatch,
 } from '@velaros/core/types'
+import { shouldReapForegroundProcessGroupAfterExit } from '@velaros/core/utils/CommandExecutionPolicy'
 import {
   type CommandSpec,
   PlatformCompatibility,
 } from '@velaros/core/utils/PlatformCompatibilityHelper'
-import { shouldReapForegroundProcessGroupAfterExit } from '@velaros/core/utils/CommandExecutionPolicy'
-import { createSystemSearchIgnorePolicy } from '@velaros/core/utils/SystemSearchIgnorePolicy'
 import {
+  type ByteStats,
   parseCpuUsagePercent,
   parseDiskStats,
   parseOpenPortEntries,
   parseProcessRows,
   parseSwapStats,
-  type ByteStats,
   type RawPortEntry,
 } from '@velaros/core/utils/SystemProcessParsers'
+import { createSystemSearchIgnorePolicy } from '@velaros/core/utils/SystemSearchIgnorePolicy'
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
 
 import { readSystemTextFile } from '../atomic/Filesystem.js'
@@ -713,9 +713,7 @@ class LocalSystemKernel implements SystemToolSystemApi {
         ) return false
 
         const relativePath = relative(rootPath, absolutePath) || '.'
-        if (!this.matchesPath(relativePath, query, options.pathMatchMode ?? 'contains')) {
-          return false
-        }
+        if (!this.matchesPath(relativePath, query, options.pathMatchMode ?? 'contains')) return false
         matched += 1
         if (entries.length < limit) {
           entries.push({ path: relativePath, type })
@@ -755,9 +753,7 @@ class LocalSystemKernel implements SystemToolSystemApi {
       abortSignal,
       async (absolutePath, type) => {
         if (type !== 'file') return false
-        if (extensions.size > 0 && !extensions.has(extname(absolutePath).toLowerCase())) {
-          return false
-        }
+        if (extensions.size > 0 && !extensions.has(extname(absolutePath).toLowerCase())) return false
         const stats = await lstat(absolutePath).catch(() => null)
         if (!stats || stats.size > MAX_SEARCH_FILE_BYTES) return false
 
@@ -816,15 +812,9 @@ class LocalSystemKernel implements SystemToolSystemApi {
 
       const type = stats.isDirectory() ? 'directory' : 'file'
       if (currentPath !== rootPath) {
-        if (this.shouldSkipSearchEntry(basename(currentPath), type === 'directory', options)) {
-          return false
-        }
-        if (await ignorePolicy.shouldSkip(currentPath, type === 'directory')) {
-          return false
-        }
-        if (type === 'directory' && this.shouldSkipProtectedDirectory(currentPath, rootPath)) {
-          return false
-        }
+        if (this.shouldSkipSearchEntry(basename(currentPath), type === 'directory', options)) return false
+        if (await ignorePolicy.shouldSkip(currentPath, type === 'directory')) return false
+        if (type === 'directory' && this.shouldSkipProtectedDirectory(currentPath, rootPath)) return false
         if (await onEntry(currentPath, type)) return true
       }
       if (type !== 'directory') return false

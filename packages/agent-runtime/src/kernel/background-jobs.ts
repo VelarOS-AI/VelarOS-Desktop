@@ -194,12 +194,8 @@ class KernelBackgroundJobManager {
     if (jobIds.isEmpty) return []
 
     const timeoutMs = normalizeWaitTimeoutMs(input.timeoutMs)
-    if (jobIds.every((id) => !this.isJobRunningForSession(normalizedSessionId, id))) {
-      return this.snapshotSelectedJobs(normalizedSessionId, jobIds)
-    }
-    if (timeoutMs === 0) {
-      return this.snapshotSelectedJobs(normalizedSessionId, jobIds)
-    }
+    if (jobIds.every((id) => !this.isJobRunningForSession(normalizedSessionId, id))) return this.snapshotSelectedJobs(normalizedSessionId, jobIds)
+    if (timeoutMs === 0) return this.snapshotSelectedJobs(normalizedSessionId, jobIds)
 
     await new Promise<void>((resolve) => {
       let timer: Nullable<TimerLease> = null
@@ -370,9 +366,7 @@ class KernelBackgroundJobManager {
     requestedJobIds: readonly string[] | undefined
   ): string[] {
     const normalizedIds = (requestedJobIds ?? []).map((id) => id.trim()).filter(Boolean)
-    if (!normalizedIds.isEmpty) {
-      return [...new Set(normalizedIds)].filter((id) => this.jobs.get(id)?.sessionId === sessionId)
-    }
+    if (!normalizedIds.isEmpty) return [...new Set(normalizedIds)].filter((id) => this.jobs.get(id)?.sessionId === sessionId)
 
     return [...this.jobs.values()]
       .filter((job) => job.sessionId === sessionId && job.status === 'running')

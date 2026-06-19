@@ -5,7 +5,6 @@ import {
 import { AppError } from '@velaros/core/error'
 import type { ScopedLog } from '@velaros/core/logger'
 import { logRuntime } from '@velaros/core/logger'
-import { isShellCommandReadOnly } from '@velaros/core/utils/CommandExecutionPolicy'
 import type {
   AgentRoleId,
   BrowserCaptureScreenshotOptions,
@@ -26,6 +25,7 @@ import type {
   ToolRole,
   ToolSurfaceProfileId,
 } from '@velaros/core/types'
+import { isShellCommandReadOnly } from '@velaros/core/utils/CommandExecutionPolicy'
 
 import {
   cloneOrchestratorSnapshot,
@@ -306,13 +306,11 @@ class ToolExecutionPolicy {
     if (advertisedRegistrationSignature) {
       const currentRegistrationSignature =
         toNullable(this.toolRegistry.getRegistrationSignature?.(toolName))
-      if (currentRegistrationSignature !== advertisedRegistrationSignature) {
-        return {
+      if (currentRegistrationSignature !== advertisedRegistrationSignature) return {
           allowed: false,
           error: `Stale tool call: ${toolName}`,
           ...canonicalNamePatch,
         }
-      }
     }
     const tool = this.toolRegistry.get(toolName)
     if (!tool) {
@@ -396,8 +394,7 @@ class ToolExecutionPolicy {
       categoryId: descriptor?.categoryId,
       snapshot: orchestratorSnapshot,
     })
-    if (!evaluation.decision.allowed && orchestratorSnapshot) {
-      return {
+    if (!evaluation.decision.allowed && orchestratorSnapshot) return {
         allowed: false,
         error: formatOrchestratorDenial({
           toolName,
@@ -406,7 +403,6 @@ class ToolExecutionPolicy {
         }),
         ...canonicalNamePatch,
       }
-    }
 
     const planningModeDecision = this.evaluatePlanningModeToolPolicy({
       toolName,
@@ -415,13 +411,11 @@ class ToolExecutionPolicy {
       toolContext,
       effect: evaluation.effect,
     })
-    if (!planningModeDecision.allowed) {
-      return {
+    if (!planningModeDecision.allowed) return {
         allowed: false,
         error: planningModeDecision.reason,
         ...canonicalNamePatch,
       }
-    }
 
     return {
       allowed: true,
@@ -597,13 +591,13 @@ class ToolExecutionPolicy {
     reason: string,
     toolContext: ToolExecutionPolicyContext
   ): ToolFailureResult {
-    toolName = this.resolveCanonicalToolName(toolName)
-    const tool = this.toolRegistry.get(toolName)
-    if (!tool) return buildToolFailureResult('tool_not_found', reason, toolName, {
-        recovery: buildToolSpaceRecoveryGuide({ toolName }),
+    const canonicalToolName = this.resolveCanonicalToolName(toolName)
+    const tool = this.toolRegistry.get(canonicalToolName)
+    if (!tool) return buildToolFailureResult('tool_not_found', reason, canonicalToolName, {
+        recovery: buildToolSpaceRecoveryGuide({ toolName: canonicalToolName }),
       })
 
-    const categoryId = this.toolRegistry.getDescriptor(toolName)?.categoryId
+    const categoryId = this.toolRegistry.getDescriptor(canonicalToolName)?.categoryId
     if (categoryId) {
       const access = decideToolCategoryAccess(categoryId, {
         roleId: toolContext.role.id,
@@ -618,13 +612,13 @@ class ToolExecutionPolicy {
             : access.reason === 'workspace-space-isolation'
               ? `当前已激活项目工作区，${categoryLabel}在项目空间被隔离；项目内命令请使用 workspace 工具。`
               : `当前未激活项目工作区，${categoryLabel}无法使用；请先切换到项目工作区。`
-        return buildToolFailureResult('tool_unavailable', unavailableReason, toolName, {
+        return buildToolFailureResult('tool_unavailable', unavailableReason, canonicalToolName, {
           details: {
             categoryId,
             unavailableReason: access.reason,
           },
           recovery: buildToolSpaceRecoveryGuide({
-            toolName,
+            toolName: canonicalToolName,
             categoryId,
             unavailableReason: access.reason,
           }),
@@ -632,12 +626,12 @@ class ToolExecutionPolicy {
       }
     }
 
-    if (/not available|不可使用|不可用/i.test(reason)) return buildToolFailureResult('tool_unavailable', reason, toolName, {
+    if (/not available|不可使用|不可用/i.test(reason)) return buildToolFailureResult('tool_unavailable', reason, canonicalToolName, {
         details: optionalWhenLazy(categoryId, () => ({ categoryId })),
-        recovery: buildToolSpaceRecoveryGuide({ toolName, categoryId }),
+        recovery: buildToolSpaceRecoveryGuide({ toolName: canonicalToolName, categoryId }),
       })
 
-    return buildToolFailureResult('tool_blocked', reason, toolName, {
+    return buildToolFailureResult('tool_blocked', reason, canonicalToolName, {
       details: optionalWhenLazy(categoryId, () => ({ categoryId })),
     })
   }
@@ -649,8 +643,8 @@ class ToolExecutionPolicy {
 
   /** 获取工具所属类别 ID，供 emitToolStart 携带 categoryId 给前端。 */
   public getToolCategoryId(toolName: string): LooseOptional<ToolCategoryId> {
-    toolName = this.resolveCanonicalToolName(toolName)
-    return this.toolRegistry.getDescriptor(toolName)?.categoryId
+    const canonicalToolName = this.resolveCanonicalToolName(toolName)
+    return this.toolRegistry.getDescriptor(canonicalToolName)?.categoryId
   }
 
   private evaluatePlanningModeToolPolicy(input: {
@@ -720,14 +714,14 @@ class ToolExecutionPolicy {
    * 控制/编排类工具（dispatch_agent、update_plan、show_user_action_cards 等）不应被嵌套调用。
    */
   public getToolRole(toolName: string): LooseOptional<ToolRole> {
-    toolName = this.resolveCanonicalToolName(toolName)
-    return this.toolRegistry.getDescriptor(toolName)?.role
+    const canonicalToolName = this.resolveCanonicalToolName(toolName)
+    return this.toolRegistry.getDescriptor(canonicalToolName)?.role
   }
 
   /** 查询工具自己的并发安全声明；声明抛错时按不安全处理。 */
   public resolveConcurrencySafe(toolName: string, input: unknown): boolean {
-    toolName = this.resolveCanonicalToolName(toolName)
-    const definition = this.toolRegistry.get(toolName)
+    const canonicalToolName = this.resolveCanonicalToolName(toolName)
+    const definition = this.toolRegistry.get(canonicalToolName)
     if (!definition?.isConcurrencySafe) return false
     if (!isPlainObject(input)) return false
 

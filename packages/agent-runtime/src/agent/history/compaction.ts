@@ -14,8 +14,8 @@ import {
 } from './contextOSMessage'
 import { isInternalFollowUpMessage } from './internalMessages'
 import {
-  type HistoryToolCallReference,
   HistoryMessages,
+  type HistoryToolCallReference,
 } from './messages'
 import { enforceConversationScopedToolResultBudget } from './microCompaction'
 import {

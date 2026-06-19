@@ -3,8 +3,8 @@ import { dirname } from 'node:path'
 
 import type { ChatContextDebugTraceEntry } from '@velaros/core/types'
 
-import type { ProviderRequestFingerprint } from './ProviderRequestCompiler'
 import type { ContextAttentionRouterMode } from './ContextAttentionPolicyEngine'
+import type { ProviderRequestFingerprint } from './ProviderRequestCompiler'
 
 export interface ContextAttentionReplayDecisionRecord {
   blockId: string

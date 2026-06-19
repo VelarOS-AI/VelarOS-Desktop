@@ -1,8 +1,8 @@
 import { memo, type ReactElement } from 'react'
 
 import type { ReasoningLanguagePreference } from '@velaros/core/types'
-import { Switch } from '@velaros/ui/primitives/forms/Switch'
 import { Select } from '@velaros/ui/primitives/forms/Select'
+import { Switch } from '@velaros/ui/primitives/forms/Switch'
 import { SettingsCard, SettingsRow } from '@velaros/ui/product/layout/Settings'
 
 import { StyleUtils } from '@utils/style/style.utils'

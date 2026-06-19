@@ -27,8 +27,8 @@ import {
   readEnabledPromptFeatures,
   shouldSyncRuntimeModelToSession,
 } from '../models/chatStreamingEventModel'
-import type { PendingStreamSessionState } from '../models/chatStreamingStore'
 import { setPendingHtmlArtifactProtocolEnabled } from '../models/chatStreamingPendingState'
+import type { PendingStreamSessionState } from '../models/chatStreamingStore'
 import type { ChatSession } from '../models/chatTypes'
 
 export interface ChatStreamEventApplicatorContext {

@@ -42,6 +42,7 @@ bun run scripts:run check:architecture:fix
 | ---------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | 自动修复架构样式             | `bun run scripts:run check:architecture:fix`       | AI 改完代码后优先运行，清理确定性的架构和代码样式问题。                                                    |
 | 运行 1.0 发布门禁            | `bun run scripts:run release:1.0`                  | 固化 1.0 当前发布口径，避免只跑 workspace 包而漏掉 root typecheck 或 changed arch gate。                   |
+| 复验 Agent 工具链            | `bun run scripts:run test:tools:matrix`            | 从 AI 可见工具面、package CLI 安全调用和 host-required 错误码复验工具链。                                  |
 | 只查当前差异架构             | `bun run scripts:run check:architecture:changed`   | 类似 eslint 的 changed-files 模式，只覆盖 git diff 和未跟踪文件。                                          |
 | 启动自动重启开发环境         | `bun run scripts:run dev:auto`                     | 低频 dev 变体，不挤在 root scripts 里。                                                                    |
 | 查看完整 root 命令           | `bun run scripts:help -- --full`                   | 展示 `full-root-scripts.mjs` 的完整命令表。                                                                |

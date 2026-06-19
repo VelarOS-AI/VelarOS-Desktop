@@ -1,4 +1,4 @@
-import { memo, type KeyboardEvent, type ReactElement, useState } from 'react'
+import { type KeyboardEvent, memo, type ReactElement, useState } from 'react'
 import { DatabaseIcon } from '@phosphor-icons/react'
 
 import type { RecalledMemoryTrace } from '@velaros/core/types'

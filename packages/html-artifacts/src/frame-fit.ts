@@ -29,8 +29,7 @@ export function resolveHtmlArtifactFrameFit(input: HtmlArtifactFrameFitInput): H
   const fallbackHeight = toDimension(readPositiveNumber(input.fallbackHeight) ?? 1)
   const fallbackWidth = toDimension(maxViewportWidth ?? naturalWidth ?? 1)
 
-  if (!naturalWidth || !naturalHeight || !maxViewportWidth) {
-    return {
+  if (!naturalWidth || !naturalHeight || !maxViewportWidth) return {
       contentHeight: fallbackHeight,
       contentWidth: fallbackWidth,
       locked: false,
@@ -38,7 +37,6 @@ export function resolveHtmlArtifactFrameFit(input: HtmlArtifactFrameFitInput): H
       viewportHeight: fallbackHeight,
       viewportWidth: fallbackWidth,
     }
-  }
 
   const scale = naturalWidth > maxViewportWidth ? maxViewportWidth / naturalWidth : 1
   const viewportWidth = toDimension(Math.min(naturalWidth, maxViewportWidth))

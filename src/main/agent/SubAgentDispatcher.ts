@@ -810,11 +810,9 @@ class SubAgentDispatcher {
         `threadId 属于 sub-agent type "${session.subagent_type}"，当前请求是 "${typeConfig.subagentType}"`
       )
 
-    if (session.status === 'failed' || session.status === 'aborted') {
-      return reject(
+    if (session.status === 'failed' || session.status === 'aborted') return reject(
         `threadId 已处于 ${session.status} 状态，不能复用不完整的子智能体上下文`
       )
-    }
 
     const storedRequest = session.request
     const storedReadonly = isBoolean(storedRequest.readonly)

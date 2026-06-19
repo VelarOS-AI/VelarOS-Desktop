@@ -35,7 +35,12 @@ test('system config stores global runtime defaults for advanced settings', () =>
     assert.match(types, new RegExp(`${field}:`, 'u'))
     assert.match(defaults, new RegExp(`${field}:`, 'u'))
     assert.match(schema, new RegExp(`${field}:`, 'u'))
-    assert.match(normalizer, new RegExp(`${field}:`, 'u'))
+    assert.match(
+      normalizer,
+      field === 'contextAttentionRouterMode'
+        ? /contextAttentionRouterMode/u
+        : new RegExp(`${field}:`, 'u')
+    )
   }
 })
 

@@ -7,6 +7,7 @@ import type {
 
 import type { PendingStreamSessionState } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
+
 import type { WithWorkspaceMutationLock } from '../workspaceMutationLock'
 
 export interface PrepareSessionStreamStartOptions {

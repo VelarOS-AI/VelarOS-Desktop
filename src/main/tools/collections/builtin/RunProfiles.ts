@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { RunProfileSelectionIds } from '@velaros/core/constants/runProfiles'
+import { RunProfileDefinitions, RunProfileSelectionIds } from '@velaros/core/constants/runProfiles'
 import type { RunProfileSelectionId } from '@velaros/core/types'
 
 import {
@@ -35,3 +35,9 @@ export const switchRunProfileSchema = z.object({
 })
 
 export type SwitchRunProfileInput = z.infer<typeof switchRunProfileSchema>
+
+function getRunProfileLabel(profile: SwitchRunProfileInput['profile']): string {
+  return profile === 'auto' ? 'Auto' : RunProfileDefinitions[profile].label
+}
+
+export { getRunProfileLabel }

@@ -16,13 +16,13 @@ import {
   createSession,
 } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
 import {
-  appendCheckpoint,
-  createCheckpointTimeline,
-} from '../../../renderer/src/hooks/chat/state/session/conversationCheckpoints.pure'
-import {
   applyWorkspaceCheckpointDiffToRunMarker,
   resolveWorkspaceCheckpointDiffTarget,
 } from '../../../renderer/src/hooks/chat/state/session/chatWorkspaceCheckpointDiff.pure'
+import {
+  appendCheckpoint,
+  createCheckpointTimeline,
+} from '../../../renderer/src/hooks/chat/state/session/conversationCheckpoints.pure'
 
 function createCompletedSession(): ChatSession {
   const base = createSession('session-workspace-diff', 1)

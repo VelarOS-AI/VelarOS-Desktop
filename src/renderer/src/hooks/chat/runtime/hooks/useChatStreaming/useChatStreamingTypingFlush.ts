@@ -11,13 +11,13 @@ import {
 } from '@utils/markdown/streamingMarkdownFlush.utils'
 
 import {
-  applyStreamEndToSession,
-  applyStreamStateToSession,
-} from '../../../state/stream/chatStreamState'
-import {
   applyHtmlArtifactProtocolDeltaToSession,
   finalizeHtmlArtifactProtocolSession,
 } from '../../../state/stream/chatHtmlArtifactProtocolState'
+import {
+  applyStreamEndToSession,
+  applyStreamStateToSession,
+} from '../../../state/stream/chatStreamState'
 
 import type { ChatStreamingSessionRegistry } from './types'
 

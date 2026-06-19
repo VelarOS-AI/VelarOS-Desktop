@@ -10,8 +10,8 @@ import { test } from 'bun:test'
 
 import {
   InMemoryKernelSessionInputStore,
-  type KernelSessionInputSnapshot,
   type KernelSessionDrainTarget,
+  type KernelSessionInputSnapshot,
   KernelSessionRunCoordinator,
   PersistentKernelSessionInputStore,
 } from '@velaros/agent-runtime'

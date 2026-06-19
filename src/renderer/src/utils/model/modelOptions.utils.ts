@@ -79,7 +79,7 @@ export function createModelSelectOption(
 }
 
 export function buildComposerModelOptions({
-  provider,
+  provider: _provider,
   defaultModel: _defaultModel,
   selectedModel: _selectedModel,
   options,

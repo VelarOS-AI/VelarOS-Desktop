@@ -15,10 +15,10 @@ import type {
 import { ChatRuntimeEvents } from '@velaros/core/types'
 
 import type { ConfigService } from '../config/Service'
-import type { ToolContext } from '../tools/ToolTypes'
 import { ExecutionEventBus } from '../execution/Events'
 import { type SoloExecutionService } from '../execution/Solo'
 import { embeddingChatProviderContext } from '../memory/EmbeddingChatProviderContext'
+import type { ToolContext } from '../tools/ToolTypes'
 
 import {
   ContextViewCompactionService,
