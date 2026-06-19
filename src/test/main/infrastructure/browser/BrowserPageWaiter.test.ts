@@ -68,6 +68,34 @@ class AbortedLoadWebContents extends DeferredLoadWebContents {
   }
 }
 
+class NetworkIdleWebContents {
+  destroyed = false
+  beforeRequest: Nullable<(details: unknown) => void> = null
+  completed: Nullable<(details: unknown) => void> = null
+  errorOccurred: Nullable<(details: unknown) => void> = null
+  session = {
+    webRequest: {
+      onBeforeRequest: (listener: Nullable<(details: unknown) => void>) => {
+        this.beforeRequest = listener
+      },
+      onCompleted: (listener: Nullable<(details: unknown) => void>) => {
+        this.completed = listener
+      },
+      onErrorOccurred: (listener: Nullable<(details: unknown) => void>) => {
+        this.errorOccurred = listener
+      },
+    },
+  }
+
+  public isDestroyed(): boolean {
+    return this.destroyed
+  }
+}
+
+function delay(ms: number): Promise<'timeout'> {
+  return new Promise((resolve) => setTimeout(() => resolve('timeout'), ms))
+}
+
 test('BrowserPageWaiter ignores destroyed webContents during load cleanup', async () => {
   const waiter = new BrowserPageWaiter()
   const webContents = new FakeWebContents()
@@ -151,4 +179,18 @@ test('BrowserPageWaiter ignores ERR_ABORTED while waiting for navigation to sett
   webContents.emit('did-stop-loading')
 
   await waitPromise
+})
+
+test('BrowserPageWaiter de-duplicates network idle request ids', async () => {
+  const waiter = new BrowserPageWaiter()
+  const webContents = new NetworkIdleWebContents()
+  const waitResult = waiter
+    .waitForNetworkIdle(webContents as any, 30, 500)
+    .then(() => 'resolved' as const)
+
+  webContents.beforeRequest?.({ id: 42 })
+  webContents.beforeRequest?.({ id: 42 })
+  webContents.completed?.({ id: 42 })
+
+  assert.equal(await Promise.race([waitResult, delay(150)]), 'resolved')
 })

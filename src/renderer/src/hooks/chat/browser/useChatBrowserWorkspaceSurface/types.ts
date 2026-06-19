@@ -1,4 +1,5 @@
 import type {
+  BrowserAutomationMode,
   BrowserNavigationHistoryEntry,
   BrowserSiteContext,
 } from '@velaros/core/types'
@@ -21,6 +22,7 @@ export interface UseChatBrowserWorkspaceSurfaceOptions {
  */
 export interface ChatBrowserWorkspaceSurfaceModel {
   browserContext: Nullable<BrowserSiteContext>
+  browserAutomationMode: BrowserAutomationMode
   browserSiteUrls: string[]
   isBrowserLayoutActive: boolean
   openBrowserHome: () => Promise<void>

@@ -1,8 +1,10 @@
 import { z } from 'zod'
 
-import { isPresent } from '@velaros/core'
+import { isPresent, isString } from '@velaros/core'
 import type {
   BrowserPageNavigationOptions,
+  BrowserTargetActionKind,
+  BrowserTargetActionValue,
 } from '@velaros/core/types'
 import {
   renderParameterDescription as parameterDescription,
@@ -14,11 +16,22 @@ import {
 
 export const browserPerformTargetActionGuidedSchema = z
   .object({
-    action: z.enum(['click', 'fill']).describe(
+    action: z.enum(['click', 'fill', 'select', 'clear', 'select_all', 'scroll_into_view', 'focus', 'hover', 'check', 'uncheck']).describe(
       parameterDescription({
         description: '要执行的动作。',
-        values: ['click：点击目标元素。', 'fill：向目标输入控件写入 value。'],
-        usage: ['action=fill 时必须传 value。'],
+        values: [
+          'click：点击目标元素。',
+          'fill：向目标输入控件写入 value。',
+          'select：选择原生 select 的一个或多个选项。',
+          'clear：清空输入控件或可编辑内容。',
+          'select_all：选中输入控件或可编辑区域内的文本。',
+          'scroll_into_view：把目标滚动到视口中心。',
+          'focus：聚焦目标元素。',
+          'hover：把鼠标移动到目标元素中心。',
+          'check：勾选复选框或单选项。',
+          'uncheck：取消勾选复选框。',
+        ],
+        usage: ['action=fill 或 action=select 时必须传 value；select 可传字符串数组。'],
       })
     ),
     css: z.string().min(1).max(1000).optional().describe(
@@ -47,16 +60,16 @@ export const browserPerformTargetActionGuidedSchema = z
         notes: ['适合 data-testid、aria-* 等稳定属性。'],
       })
     ),
-    value: z.string().optional().describe(
+    value: z.union([z.string(), z.array(z.string().max(1000)).min(1).max(50)]).optional().describe(
       parameterDescription({
-        description: 'fill 动作要写入的值。',
-        usage: ['仅 action=fill 时使用。'],
+        description: 'fill 动作要写入的值，或 select 动作要选择的选项值/文本。',
+        usage: ['action=fill 使用字符串；action=select 可使用字符串或字符串数组。'],
       })
     ),
   })
   .superRefine((input, issueCtx) => {
     const hasTarget =
-      !!input.css || !!input.text || !!input.name || Object.keys(input.attributes ?? {}).length > 0
+      !!input.css || !!input.text || !!input.name || !Object.keys(input.attributes ?? {}).isEmpty
     if (!hasTarget) {
       issueCtx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -64,11 +77,18 @@ export const browserPerformTargetActionGuidedSchema = z
         message: '至少提供 css、text、name 或 attributes 中的一项。',
       })
     }
-    if (input.action === 'fill' && !isPresent(input.value)) {
+    if (input.action === 'fill' && !isString(input.value)) {
       issueCtx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['value'],
-        message: 'fill 动作必须提供 value。',
+        message: 'fill 动作必须提供字符串 value。',
+      })
+    }
+    if (input.action === 'select' && !isPresent(input.value)) {
+      issueCtx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['value'],
+        message: 'select 动作必须提供 value。',
       })
     }
   })
@@ -76,9 +96,9 @@ export const browserPerformTargetActionGuidedSchema = z
 export type BrowserPerformTargetActionGuidedInput = z.infer<typeof browserPerformTargetActionGuidedSchema>
 
 export function normalizeBrowserPerformTargetActionGuided(input: BrowserPerformTargetActionGuidedInput): {
-  action: 'click' | 'fill'
+  action: BrowserTargetActionKind
   target: BrowserTargetHintInput
-  value?: string
+  value?: BrowserTargetActionValue
 } {
   return {
     action: input.action,

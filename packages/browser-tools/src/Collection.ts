@@ -26,16 +26,24 @@ const rawBrowserTools = {
   browser_get_page_state: browserInspectionTools.browser_get_page_state,
   browser_show_page: browserSessionTools.browser_show_page,
   browser_hide_page: browserSessionTools.browser_hide_page,
+  browser_list_page_targets: browserSessionTools.browser_list_page_targets,
+  browser_switch_page_target: browserSessionTools.browser_switch_page_target,
   /** 当前站点上下文与私有工作区 manifest。 */
   get_browser_site_context: browserSessionTools.get_browser_site_context,
   get_browser_workspace_manifest: browserSessionTools.get_browser_workspace_manifest,
   /** 页面结构检查和截图。 */
   browser_inspect_page: browserInspectionTools.browser_inspect_page,
+  browser_observe_actions: browserInspectionTools.browser_observe_actions,
   browser_capture_screenshot: browserInspectionTools.browser_capture_screenshot,
   /** 页面交互动作。 */
   ...browserInteractionTools,
   browser_query_elements: browserInspectionTools.browser_query_elements,
   browser_get_page_diagnostics: browserInspectionTools.browser_get_page_diagnostics,
+  browser_list_console_events: browserInspectionTools.browser_list_console_events,
+  browser_list_network_events: browserInspectionTools.browser_list_network_events,
+  browser_get_network_request: browserInspectionTools.browser_get_network_request,
+  browser_get_network_response_body: browserInspectionTools.browser_get_network_response_body,
+  browser_list_page_errors: browserInspectionTools.browser_list_page_errors,
   /** 精确查询元素视口坐标，用于坐标点击前定位。 */
   browser_get_element_bounds: browserInspectionTools.browser_get_element_bounds,
   /** 阻塞事件处理与文件上传。 */

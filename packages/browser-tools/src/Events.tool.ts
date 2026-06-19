@@ -1,9 +1,11 @@
 import { z } from 'zod'
 
+import type { BrowserPendingEventKind } from '@velaros/core/types'
 import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 
 import { BrowserControlCapability, BrowserObserveCapability } from './Capabilities'
 import { requireActiveBrowserSite } from './Context'
+import { waitForPendingEvent } from './PendingEvents'
 import { defineBrowserTool } from './Types'
 
 const browserListPendingEvents = defineBrowserTool<Record<string, never>>({
@@ -27,6 +29,52 @@ const browserListPendingEvents = defineBrowserTool<Record<string, never>>({
     ctx.abortSignal.throwIfAborted()
     requireActiveBrowserSite(ctx)
     return ctx.browser.listPendingEvents()
+  },
+})
+
+const browserWaitForPendingEvent = defineBrowserTool<{
+  kind?: BrowserPendingEventKind
+  timeoutMs?: number
+}>({
+  name: 'browser_wait_for_pending_event',
+  role: 'inspect',
+  summary: '等待当前页面出现待处理的浏览器阻塞事件。',
+  suitable: [
+    '点击下载、触发权限请求或弹窗后，需要等待 pending 事件出现。',
+    '下载动作后等待 download 事件，再调用 browser_handle_download 接受或取消。',
+  ],
+  forbidden: ['不要用它处理事件；处理仍使用 browser_handle_dialog/browser_handle_download/browser_handle_permission。'],
+  usage: ['默认 kind=download；可传 kind=dialog/download/permission 和 timeoutMs。'],
+  examples: [{ kind: 'download', timeoutMs: 1000 }],
+  notes: ['返回 event 后，再用对应 handle 工具处理 eventId。'],
+  schema: z.object({
+    kind: z.enum(['dialog', 'download', 'permission']).optional().describe(
+      parameterDescription({
+        description: '要等待的 pending 事件类型。',
+        notes: ['默认 download。'],
+      })
+    ),
+    timeoutMs: z.number().int().positive().max(60000).optional().describe(
+      parameterDescription({
+        description: '最长等待毫秒数。',
+        notes: ['默认 5000。'],
+      })
+    ),
+  }),
+  permissions: ['network'],
+  capabilities: BrowserObserveCapability,
+  isAvailable: (ctx) => ctx.browser.isActive(),
+  isConcurrencySafe: () => false,
+  execute: async ({ kind = 'download', timeoutMs }, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+    requireActiveBrowserSite(ctx)
+
+    return waitForPendingEvent({
+      kind,
+      timeoutMs,
+      abortSignal: ctx.abortSignal,
+      listPendingEvents: () => ctx.browser.listPendingEvents(),
+    })
   },
 })
 
@@ -161,6 +209,7 @@ const browserHandlePermission = defineBrowserTool<{
 
 const browserEventTools = {
   browser_list_pending_events: browserListPendingEvents,
+  browser_wait_for_pending_event: browserWaitForPendingEvent,
   browser_handle_dialog: browserHandleDialog,
   browser_handle_download: browserHandleDownload,
   browser_handle_permission: browserHandlePermission,

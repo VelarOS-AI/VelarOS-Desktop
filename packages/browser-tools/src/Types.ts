@@ -8,8 +8,12 @@ import type {
   BrowserCaptureScreenshotOptions,
   BrowserClickCoordinatesOptions,
   BrowserClickCoordinatesResult,
+  BrowserDragOptions,
+  BrowserDragResult,
   BrowserElementQueryOptions,
   BrowserElementQueryResult,
+  BrowserEmulationOptions,
+  BrowserEmulationResult,
   BrowserEvaluateScriptOptions,
   BrowserEvaluateScriptResult,
   BrowserExportPagePdfOptions,
@@ -29,6 +33,12 @@ import type {
   BrowserListPageResourcesResult,
   BrowserMoveMouseOptions,
   BrowserMoveMouseResult,
+  BrowserNetworkControlOptions,
+  BrowserNetworkControlResult,
+  BrowserNetworkRequestDetailsOptions,
+  BrowserNetworkRequestDetailsResult,
+  BrowserNetworkResponseBodyOptions,
+  BrowserNetworkResponseBodyResult,
   BrowserPageDiagnostics,
   BrowserPageDiagnosticsOptions,
   BrowserPageInspection,
@@ -38,6 +48,9 @@ import type {
   BrowserPageScrollResult,
   BrowserPageStorageOptions,
   BrowserPageStorageResult,
+  BrowserPageTargetsResult,
+  BrowserPageWaitOptions,
+  BrowserPageWaitResult,
   BrowserPageWindowState,
   BrowserPageZoomOptions,
   BrowserPageZoomResult,
@@ -46,6 +59,8 @@ import type {
   BrowserPressKeyResult,
   BrowserScreenshotArtifact,
   BrowserSiteContext,
+  BrowserSwitchPageTargetOptions,
+  BrowserSwitchPageTargetResult,
   BrowserTargetActionOptions,
   BrowserTargetActionResult,
   BrowserTypeTextOptions,
@@ -96,10 +111,24 @@ export interface ToolBrowserApi {
   pressKey: (options: BrowserPressKeyOptions) => Promise<BrowserPressKeyResult>
   moveMouse: (options: BrowserMoveMouseOptions) => Promise<BrowserMoveMouseResult>
   clickCoordinates: (options: BrowserClickCoordinatesOptions) => Promise<BrowserClickCoordinatesResult>
+  dragTargets: (options: BrowserDragOptions) => Promise<BrowserDragResult>
   waitForSelector: (options: BrowserWaitForSelectorOptions) => Promise<BrowserWaitForSelectorResult>
+  waitForPage: (options: BrowserPageWaitOptions) => Promise<BrowserPageWaitResult>
   setViewport: (options: BrowserViewportOptions) => Promise<BrowserViewportResult>
   setPageZoom: (options: BrowserPageZoomOptions) => Promise<BrowserPageZoomResult>
+  configureNetwork: (options: BrowserNetworkControlOptions) => Promise<BrowserNetworkControlResult>
+  readNetworkResponseBody: (
+    options: BrowserNetworkResponseBodyOptions
+  ) => Promise<BrowserNetworkResponseBodyResult>
+  readNetworkRequestDetails: (
+    options: BrowserNetworkRequestDetailsOptions
+  ) => Promise<BrowserNetworkRequestDetailsResult>
+  configureEmulation: (options: BrowserEmulationOptions) => Promise<BrowserEmulationResult>
   listPendingEvents: () => Promise<BrowserPendingEventsResult>
+  listPageTargets: () => Promise<BrowserPageTargetsResult>
+  switchPageTarget: (
+    options: BrowserSwitchPageTargetOptions
+  ) => Promise<BrowserSwitchPageTargetResult>
   handleDialog: (options: BrowserHandleDialogOptions) => Promise<BrowserHandleDialogResult>
   handleDownload: (options: BrowserHandleDownloadOptions) => Promise<BrowserHandleDownloadResult>
   handlePermission: (options: BrowserHandlePermissionOptions) => Promise<BrowserHandlePermissionResult>

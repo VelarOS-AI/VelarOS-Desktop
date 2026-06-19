@@ -47,6 +47,7 @@ function createWysiwygHarness() {
       showPage: async () => ({
         active: true,
         visible: true,
+        driverKind: 'webview',
         url: 'https://example.com/article',
         title: 'Article',
         canGoBack: false,
@@ -55,6 +56,7 @@ function createWysiwygHarness() {
       hidePage: async () => ({
         active: true,
         visible: false,
+        driverKind: 'webview',
         url: 'https://example.com/article',
         title: 'Article',
         canGoBack: false,
@@ -214,8 +216,17 @@ function createWysiwygHarness() {
         listedResources.push(options)
         return {
           url: 'https://example.com/article',
-          links: [{ text: 'Home', href: 'https://example.com/' }],
-          iframes: [],
+          links: [
+            { text: 'Home', href: 'https://example.com/' },
+            { text: 'CDN', href: 'https://cdn.example.net/app.js' },
+          ],
+          iframes: [{ src: 'https://accounts.example.org/login', title: 'Login', sandbox: null }],
+          resourceOrigins: {
+            pageOrigin: 'https://example.com',
+            sameOrigin: ['https://example.com'],
+            crossOrigin: ['https://accounts.example.org', 'https://cdn.example.net'],
+            totalUniqueOrigins: 3,
+          },
           mediaCount: 3,
           truncated: false,
           capturedAt: Date.now(),
@@ -324,10 +335,22 @@ test('browser_list_page_resources returns link inventory', async () => {
   const { ctx, listedResources } = createWysiwygHarness()
   const result = await browserTools.browser_list_page_resources.execute({ limit: 40 }, ctx) as {
     links: unknown[]
+    resourceOrigins?: {
+      pageOrigin: string
+      sameOrigin: string[]
+      crossOrigin: string[]
+      totalUniqueOrigins: number
+    }
     mediaCount: number
   }
   assert.equal(listedResources.length, 1)
-  assert.equal(result.links.length, 1)
+  assert.equal(result.links.length, 2)
+  assert.deepEqual(result.resourceOrigins, {
+    pageOrigin: 'https://example.com',
+    sameOrigin: ['https://example.com'],
+    crossOrigin: ['https://accounts.example.org', 'https://cdn.example.net'],
+    totalUniqueOrigins: 3,
+  })
   assert.equal(result.mediaCount, 3)
 })
 
@@ -350,17 +373,43 @@ test('browser_extract routes structured page extraction actions', async () => {
     true
   )
   assert.equal(
+    browserTools.browser_extract.schema.safeParse({
+      action: 'content',
+      ignoreSelectors: ['nav', '.cookie-banner'],
+    }).success,
+    true
+  )
+  assert.equal(
     browserTools.browser_extract.schema.safeParse({ action: 'table', maxRows: 0 }).success,
     false
   )
 
   const result = await browserTools.browser_extract.execute(
-    { action: 'content', format: 'markdown', save: false },
+    {
+      action: 'content',
+      format: 'markdown',
+      ignoreSelectors: ['nav', '.cookie-banner'],
+      save: false,
+    },
     ctx
-  ) as { content: string }
+  ) as {
+    content: string
+    contentBoundary?: {
+      source: string
+      origin: string
+      nonce: string
+      fields: string[]
+    }
+  }
   assert.ok(evaluatedScripts.length >= 1)
   assert.match(evaluatedScripts[0]?.script ?? '', /markdown/)
+  assert.match(evaluatedScripts[0]?.script ?? '', /ignoreSelectors/)
+  assert.match(evaluatedScripts[0]?.script ?? '', /\.cookie-banner/)
   assert.equal(result.content, '# Title\n\nBody text')
+  assert.deepEqual(result.contentBoundary?.fields, ['content'])
+  assert.equal(result.contentBoundary?.origin, 'https://example.com')
+  assert.equal(result.contentBoundary?.source, 'browser-page-content')
+  assert.match(result.contentBoundary?.nonce ?? '', /^[a-f0-9]{16}$/)
 })
 
 test('browser_capture_region passes region selector to screenshot', async () => {

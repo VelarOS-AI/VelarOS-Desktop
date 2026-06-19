@@ -93,7 +93,7 @@ class BrowserElementQueryScriptBuilder {
         }
         return null
       }
-      const buildTarget = (node, text) => {
+      const buildTarget = (node, text, frame = null) => {
         if (!(node instanceof Element)) return null
         const attributes = {}
         for (const attr of ['id', 'name', 'type', 'href', 'aria-label', 'data-testid', 'data-test', 'data-qa']) {
@@ -105,7 +105,88 @@ class BrowserElementQueryScriptBuilder {
           role: inferRole(node),
           text: text || null,
           name: node.getAttribute('name') || null,
+          frame: frame || undefined,
           attributes,
+        }
+      }
+      const isIframeElement = (node) =>
+        node instanceof Element && node.tagName.toLowerCase() === 'iframe'
+      const buildFrameTarget = (iframe) => {
+        if (!isIframeElement(iframe)) return null
+        let url = null
+        try {
+          url = iframe.contentWindow?.location?.href || iframe.src || null
+        } catch {
+          url = iframe.src || null
+        }
+        return {
+          css: buildCssPath(iframe),
+          name: normalize(iframe.getAttribute('name')) || null,
+          title: normalize(iframe.getAttribute('title') || iframe.getAttribute('aria-label')) || null,
+          url,
+        }
+      }
+      const readFrameDocument = (iframe) => {
+        if (!isIframeElement(iframe)) return null
+        try {
+          const frameDocument = iframe.contentDocument
+          return frameDocument?.documentElement ? frameDocument : null
+        } catch {
+          return null
+        }
+      }
+      const splitSelectorHops = (selector) =>
+        String(selector || '').split(/\\s*>>\\s*/).map((part) => part.trim()).filter(Boolean)
+      const resolveSelectorContext = () => {
+        const parts = splitSelectorHops(payload.selector)
+        if (parts.length <= 1) {
+          return {
+            root: document,
+            selector: payload.selector,
+            frame: null,
+            selectorError: null,
+          }
+        }
+        if (parts.length > 2) {
+          return {
+            root: null,
+            selector: parts[parts.length - 1],
+            frame: null,
+            selectorError: 'Only one iframe selector hop is supported',
+          }
+        }
+        let root = document
+        let frame = null
+        for (const frameSelector of parts.slice(0, -1)) {
+          let candidates = []
+          try {
+            candidates = Array.from(root.querySelectorAll(frameSelector))
+          } catch (error) {
+            return {
+              root: null,
+              selector: parts[parts.length - 1],
+              frame,
+              selectorError: error instanceof Error ? error.message : String(error),
+            }
+          }
+          const iframe = candidates.find((candidate) => isIframeElement(candidate))
+          const frameDocument = readFrameDocument(iframe)
+          if (!frameDocument) {
+            return {
+              root: null,
+              selector: parts[parts.length - 1],
+              frame,
+              selectorError: null,
+            }
+          }
+          frame = buildFrameTarget(iframe)
+          root = frameDocument
+        }
+        return {
+          root,
+          selector: parts[parts.length - 1],
+          frame,
+          selectorError: null,
         }
       }
       const isVisible = (node) => {
@@ -120,8 +201,22 @@ class BrowserElementQueryScriptBuilder {
       }
 
       let nodes = []
+      const selectorContext = resolveSelectorContext()
+      if (selectorContext.selectorError) {
+        return {
+          url: location.href,
+          selector: payload.selector,
+          selectorError: selectorContext.selectorError,
+          count: 0,
+          limit: payload.limit,
+          elements: [],
+          capturedAt: Date.now(),
+        }
+      }
       try {
-        nodes = Array.from(document.querySelectorAll(payload.selector))
+        nodes = selectorContext.root
+          ? Array.from(selectorContext.root.querySelectorAll(selectorContext.selector))
+          : []
       } catch (error) {
         return {
           url: location.href,
@@ -154,7 +249,7 @@ class BrowserElementQueryScriptBuilder {
           value: node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement || node instanceof HTMLSelectElement ? String(node.value ?? '') : null,
           checked: node instanceof HTMLInputElement && ['checkbox', 'radio'].includes(node.type.toLowerCase()) ? node.checked : null,
           visible: isVisible(node),
-          target: buildTarget(node, textResult.value),
+          target: buildTarget(node, textResult.value, selectorContext.frame),
         }
       })
 

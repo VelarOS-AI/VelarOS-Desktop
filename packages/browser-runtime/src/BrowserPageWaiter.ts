@@ -417,7 +417,8 @@ class BrowserPageWaiter {
         return
       }
 
-      let pendingRequests = 0
+      const pendingRequestIds = new Set<string>()
+      let anonymousPendingRequests = 0
       const timers = new TimerScope({ name: 'BrowserPageWaiter.networkIdle' })
       let idleTimer: Nullable<TimerLease> = null
       let maxTimer: Nullable<TimerLease> = timers.after(maxWaitMs, () => {
@@ -425,8 +426,11 @@ class BrowserPageWaiter {
         resolve()
       })
 
+      const hasPendingRequests = (): boolean =>
+        pendingRequestIds.size > 0 || anonymousPendingRequests > 0
       const scheduleIdle = (): void => {
-        if (pendingRequests > 0) return
+        if (hasPendingRequests()) return
+        cancelIdle()
         // 没有请求持续 idleMs 后认为网络空闲。
         idleTimer = timers.after(idleMs, () => {
           cleanup()
@@ -437,13 +441,23 @@ class BrowserPageWaiter {
         idleTimer?.cancel()
         idleTimer = null
       }
-      const onStart = (): void => {
-        pendingRequests++
+      const onStart = (details: unknown): void => {
+        const requestId = this.readWebRequestId(details)
+        if (requestId) {
+          pendingRequestIds.add(requestId)
+        } else {
+          anonymousPendingRequests++
+        }
         cancelIdle()
       }
-      const onEnd = (): void => {
-        pendingRequests = Math.max(0, pendingRequests - 1)
-        if (pendingRequests === 0) scheduleIdle()
+      const onEnd = (details: unknown): void => {
+        const requestId = this.readWebRequestId(details)
+        if (requestId) {
+          pendingRequestIds.delete(requestId)
+        } else {
+          anonymousPendingRequests = Math.max(0, anonymousPendingRequests - 1)
+        }
+        if (!hasPendingRequests()) scheduleIdle()
       }
       function cleanup(): void {
         cancelIdle()
@@ -471,9 +485,12 @@ class BrowserPageWaiter {
       }
 
       try {
-        webContents.session.webRequest.onBeforeRequest(() => onStart())
-        webContents.session.webRequest.onCompleted(() => onEnd())
-        webContents.session.webRequest.onErrorOccurred(() => onEnd())
+        webContents.session.webRequest.onBeforeRequest((details, callback) => {
+          onStart(details)
+          if (isFunction(callback)) callback({})
+        })
+        webContents.session.webRequest.onCompleted((details) => onEnd(details))
+        webContents.session.webRequest.onErrorOccurred((details) => onEnd(details))
       } catch (error) {
         log.debug('安装网络空闲 webRequest 钩子失败', { error })
         resolve()
@@ -481,6 +498,16 @@ class BrowserPageWaiter {
       }
       scheduleIdle()
     })
+  }
+
+  private readWebRequestId(details: unknown): Nullable<string> {
+    if (!isPlainObject(details)) return null
+
+    const id = details.id
+    if (isString(id) && !id.isBlank) return id
+    if (isNumber(id)) return String(id)
+
+    return null
   }
 
   /** 等待 DOM 和主要布局连续多帧稳定，适合 SPA、骨架屏和短动画后的截图。 */

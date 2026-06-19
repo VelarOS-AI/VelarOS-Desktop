@@ -1,9 +1,16 @@
+import {
+  isNonBlankString,
+  isNumber,
+  isPlainObject,
+  isString,
+} from '@velaros/core'
 import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import {
   type BrowserCaptureScreenshotOptions,
   type BrowserLoginDetection,
   type BrowserScreenshotArtifact,
+  type BrowserTargetActionResult,
   ChatRuntimeEvents,
   type UserActionCard,
 } from '@velaros/core/types'
@@ -128,7 +135,7 @@ class BrowserToolResultEnhancer {
     const targetActionArgs = readBrowserTargetActionArgs(tool)
     if (!targetActionArgs || !isTargetActionResult(output)) return output
 
-    if (output.matched || !this.ctx.browser.isActive()) return output
+    if (!output.matched && !this.ctx.browser.isActive()) return output
 
     const recovered = await recoverBrowserTargetActionMiss({
       ctx: this.ctx,
@@ -140,7 +147,7 @@ class BrowserToolResultEnhancer {
 
     return {
       ...recovered,
-      nextActions: buildBrowserSelectorMissNextActions(targetActionArgs),
+      nextActions: buildBrowserTargetActionFailureNextActions(targetActionArgs, recovered),
     }
   }
 
@@ -470,6 +477,26 @@ function readBrowserTargetActionArgs(tool: PendingTool): Nullable<Record<string,
     ...tool.args,
     action: targetAction,
   }
+}
+
+function buildBrowserTargetActionFailureNextActions(
+  args: Record<string, unknown>,
+  result: BrowserTargetActionResult
+): string[] {
+  if (result.failureReason === 'covered') return buildBrowserCoveredTargetNextActions(result)
+
+  return buildBrowserSelectorMissNextActions(args)
+}
+
+function buildBrowserCoveredTargetNextActions(result: BrowserTargetActionResult): string[] {
+  const blockedBy = isNonBlankString(result.blockedBy)
+    ? `（遮挡元素：${result.blockedBy}）`
+    : ''
+  return [
+    `目标点击点被其它元素覆盖${blockedBy}；不要重复点击原 target，也不要改用同一中心点坐标。`,
+    '先用 browser_observe_actions 或 browser_inspect_page 找到遮挡层、弹窗、banner 的关闭/确认控件并处理它。',
+    '处理遮挡后重新 observe/inspect 当前页面，再重试原目标动作。',
+  ]
 }
 
 function buildBrowserSelectorMissNextActions(args: Record<string, unknown>): string[] {

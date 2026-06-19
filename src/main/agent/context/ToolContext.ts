@@ -98,6 +98,7 @@ interface BuildToolContextArgs {
     | 'developerContext'
     | 'agentSurfaceId'
     | 'browserControlMode'
+    | 'browserActionPolicy'
     | 'permissionConfirmationMode'
     | 'workspaceSandboxEnabled'
     | 'promptFeatures'
@@ -364,11 +365,13 @@ class ToolContextBuilder {
     })
     const browser = this.browserContextHelper.buildBrowser({
       abortSignal: args.abortController.signal,
+      browserActionPolicy: toOptional(args.config.browserActionPolicy),
       browserRuntime: args.browserRuntime,
       browserSessionId,
       projectSessionId: sessionId,
       codingSession: args.codingSession,
       events: args.events,
+      execution: toOptional(execution),
       getBrowserContext,
       isBrowserModeActive,
       workspaceRootService: args.workspaceRootService,

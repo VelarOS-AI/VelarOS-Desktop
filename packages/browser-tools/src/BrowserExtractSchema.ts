@@ -18,13 +18,20 @@ const commonSaveFields = {
   ),
 }
 
+const ignoreSelectorsSchema = z.array(z.string().min(1).max(1000)).max(50).optional().describe(
+  parameterDescription({
+    description: '正文提取时排除的 CSS selector 或 XPath（//... 或 xpath=...）列表。',
+    notes: ['用于过滤 nav、sidebar、cookie banner、广告等噪音子树。'],
+  })
+)
+
 const browserExtractExactSchema = z.discriminatedUnion('action', [
   z
     .object({
       action: z.literal('table'),
       selector: z.string().optional().describe(
         parameterDescription({
-          description: '定位目标表格的 CSS selector。',
+          description: '定位目标表格的 CSS selector 或 XPath（//... 或 xpath=...）。',
           notes: ['省略时按 tableIndex 选择页面表格。'],
         })
       ),
@@ -48,7 +55,7 @@ const browserExtractExactSchema = z.discriminatedUnion('action', [
       action: z.literal('list'),
       selector: z.string().optional().describe(
         parameterDescription({
-          description: '定位列表容器的 CSS selector。',
+          description: '定位列表容器的 CSS selector 或 XPath（//... 或 xpath=...）。',
           notes: ['省略时自动检测 ul、ol、article、.item 等常见结构。'],
         })
       ),
@@ -66,7 +73,7 @@ const browserExtractExactSchema = z.discriminatedUnion('action', [
       action: z.literal('paginate'),
       selector: z.string().optional().describe(
         parameterDescription({
-          description: '列表容器 CSS selector。',
+          description: '列表容器 CSS selector 或 XPath（//... 或 xpath=...）。',
           usage: ['会透传给每页列表提取。'],
         })
       ),
@@ -102,10 +109,11 @@ const browserExtractExactSchema = z.discriminatedUnion('action', [
       ),
       selector: z.string().optional().describe(
         parameterDescription({
-          description: '限定提取范围的 CSS selector。',
+          description: '限定提取范围的 CSS selector 或 XPath（//... 或 xpath=...）。',
           notes: ['省略时自动选择 main/article 或 body。'],
         })
       ),
+      ignoreSelectors: ignoreSelectorsSchema,
       maxChars: z.number().int().positive().max(200000).optional().describe(
         parameterDescription({
           description: '最多返回多少字符。',
@@ -143,9 +151,10 @@ const browserExtractSchema = z
     ),
     selector: z.string().optional().describe(
       parameterDescription({
-        description: '限定 table/list/content/paginate 的 CSS selector。',
+        description: '限定 table/list/content/paginate 的 CSS selector 或 XPath（//... 或 xpath=...）。',
       })
     ),
+    ignoreSelectors: ignoreSelectorsSchema,
     tableIndex: z.number().int().min(0).max(50).optional().describe(
       parameterDescription({
         description: 'table 动作选择第几张表格。',

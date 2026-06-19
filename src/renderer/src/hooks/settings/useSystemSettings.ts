@@ -5,6 +5,7 @@ import { Result } from '@velaros/core/result'
 import type {
   AppLocale,
   AutoVerificationMode,
+  BrowserAutomationMode,
   BrowserSearchEngineId,
   ContextAttentionRouterMode,
   SystemAdvancedRuntimeConfig,
@@ -148,6 +149,10 @@ export interface UseSystemSettingsReturn {
     hint: string
   }
   browserSearchEngine: SystemSettingsSelectControl<BrowserSearchEngineId> & {
+    label: string
+    hint: string
+  }
+  browserAutomationMode: SystemSettingsSelectControl<BrowserAutomationMode> & {
     label: string
     hint: string
   }
@@ -402,6 +407,21 @@ export function useSystemSettings(): UseSystemSettingsReturn {
     [t]
   )
 
+  const browserAutomationModeOptions = useMemo(
+    () =>
+      [
+        {
+          value: 'webview' as const,
+          label: t('settings.browserAutomationModeWebviewLabel'),
+        },
+        {
+          value: 'external' as const,
+          label: t('settings.browserAutomationModeExternalLabel'),
+        },
+      ] satisfies Array<SelectOption<BrowserAutomationMode>>,
+    [t]
+  )
+
   const contextAttentionRouterModeOptions = useMemo(
     () =>
       [
@@ -497,6 +517,15 @@ export function useSystemSettings(): UseSystemSettingsReturn {
       options: browserSearchEngineOptions,
       onChange: (searchEngine) => {
         void setBrowserConfig({ searchEngine })
+      },
+    },
+    browserAutomationMode: {
+      label: t('settings.browserAutomationModeLabel'),
+      hint: t('settings.browserAutomationModeHint'),
+      value: browserConfig.automationMode,
+      options: browserAutomationModeOptions,
+      onChange: (automationMode) => {
+        void setBrowserConfig({ automationMode })
       },
     },
     primaryColor: {

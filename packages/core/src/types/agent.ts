@@ -450,6 +450,19 @@ export interface ToolExecutionApi {
 
 export type CodingOrchestratorMode = 'off' | 'on'
 
+export type BrowserActionPolicyDefault = 'allow' | 'deny'
+
+export interface BrowserActionPolicyConfig {
+  /** 没有命中 allow/deny/confirm 时的默认策略。 */
+  default?: LooseOptional<BrowserActionPolicyDefault>
+  /** 允许的动作类别。非空时未列入动作默认拒绝，除非 default=allow。 */
+  allow?: LooseOptional<string[]>
+  /** 拒绝的动作类别；优先级高于 confirm 和 allow。 */
+  deny?: LooseOptional<string[]>
+  /** 需要用户确认的动作类别；优先级高于 allow。 */
+  confirm?: LooseOptional<string[]>
+}
+
 export interface AgentConfig {
   provider: ChatProviderId
   model: string
@@ -469,6 +482,7 @@ export interface AgentConfig {
   goalMode?: boolean
   space?: WorkspaceSpaceKind
   browserControlMode?: BrowserControlMode
+  browserActionPolicy?: LooseOptional<BrowserActionPolicyConfig>
   toolSurfaceProfile?: ToolSurfaceProfileId
   runProfile?: RunProfileSelectionId
   permissionConfirmationMode?: PermissionConfirmationMode

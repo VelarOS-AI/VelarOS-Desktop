@@ -1,3 +1,9 @@
+import {
+  isFiniteNumber,
+  isPlainObject,
+  isPresent,
+  isTrue,
+} from '@velaros/core'
 import type {
   BrowserElementTargetHint,
   BrowserScreenshotElementLabel,
@@ -13,13 +19,25 @@ interface CoordinateClickPoint {
   y: number
 }
 
+interface TargetActionEffectRecovery {
+  source: 'target-action-effect'
+  reason: 'no-observable-change'
+  recommendedNextActions: Array<'inspect_page' | 'observe_actions'>
+}
+
 /** selector 未命中时，尝试通过截图标注或 bounds 查询做坐标点击恢复。 */
 export async function performTargetActionWithRecovery(
   action: BrowserTargetActionOptions,
   ctx: ToolContext
-): Promise<BrowserTargetActionResult & { selectorRecovery?: Record<string, unknown> }> {
+): Promise<
+  BrowserTargetActionResult & {
+    selectorRecovery?: Record<string, unknown>
+    actionEffect?: TargetActionEffectRecovery
+  }
+> {
   const result = await ctx.browser.performTargetAction(action)
-  if (result.matched || action.action !== 'click') return result
+  const actionEffect = buildTargetActionEffectRecovery(action, result)
+  if (result.matched || action.action !== 'click') return actionEffect ? { ...result, actionEffect } : result
 
   const recovery = await tryCoordinateRecovery(action.target, ctx)
   if (!recovery) return result
@@ -28,6 +46,22 @@ export async function performTargetActionWithRecovery(
     ...result,
     matched: true,
     selectorRecovery: recovery,
+  }
+}
+
+function buildTargetActionEffectRecovery(
+  action: BrowserTargetActionOptions,
+  result: BrowserTargetActionResult
+): Nullable<TargetActionEffectRecovery> {
+  const effect = result.effect
+  if (action.action !== 'click') return null
+  if (!result.matched || !effect?.observed) return null
+  if (effect.urlChanged || effect.titleChanged || effect.textChanged) return null
+
+  return {
+    source: 'target-action-effect',
+    reason: 'no-observable-change',
+    recommendedNextActions: ['inspect_page', 'observe_actions'],
   }
 }
 
@@ -89,9 +123,13 @@ function matchesElementLabel(
 
   const targetRole = target.role?.trim().toLowerCase()
   const labelRole = label.role?.trim().toLowerCase()
-  if (targetRole && labelRole && targetRole === labelRole && (targetText ? labelText.includes(targetText) : true)) return true
 
-  return false
+  return !!(
+    targetRole &&
+    labelRole &&
+    targetRole === labelRole &&
+    (!targetText || labelText.includes(targetText))
+  )
 }
 
 async function findClickPointFromBounds(
@@ -116,12 +154,12 @@ async function findClickPointFromBounds(
     mode: 'function-body',
   })
 
-  const payload = isRecord(bounds.result) ? bounds.result : bounds
-  if (!isRecord(payload) || payload.found !== true) return null
+  const payload = isPlainObject(bounds.result) ? bounds.result : bounds
+  if (!isPlainObject(payload) || !isTrue(payload.found)) return null
 
   const centerX = readFiniteNumber(payload.centerX)
   const centerY = readFiniteNumber(payload.centerY)
-  if (centerX === null || centerY === null) return null
+  if (!isPresent(centerX) || !isPresent(centerY)) return null
 
   return { x: centerX, y: centerY }
 }
@@ -130,10 +168,6 @@ function normalizeMatchText(value: Nullable<string> | undefined): string {
   return value?.trim().toLowerCase() ?? ''
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value)
-}
-
 function readFiniteNumber(value: unknown): Nullable<number> {
-  return typeof value === 'number' && Number.isFinite(value) ? value : null
+  return isFiniteNumber(value) ? value : null
 }

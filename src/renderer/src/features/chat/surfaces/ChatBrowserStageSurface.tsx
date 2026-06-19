@@ -381,6 +381,7 @@ function ChatBrowserMainPane({
         isZoomOverlayVisible={stage.isZoomOverlayVisible}
         pageZoomFactor={stage.pageZoomFactor}
         presentationError={stage.presentationError}
+        renderWebview={browserSurface.browserAutomationMode === 'webview'}
         toolbarSlot={stageToolbarSlot}
         webviewPartition={browserSurface.webviewPartition}
         onNavigateAddress={browserSurface.openBrowserLink}

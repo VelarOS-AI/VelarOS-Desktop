@@ -2359,6 +2359,11 @@ export const enUSMessages = {
       'Used for keyword input in the address bar. Failed Google searches fall back to Bing.',
     browserSearchEngineGoogleLabel: 'Google',
     browserSearchEngineBingLabel: 'Bing',
+    browserAutomationModeLabel: 'Browser host mode',
+    browserAutomationModeHint:
+      'Embedded webview is lighter. External browser uses a separate Chrome/Chromium window through CDP.',
+    browserAutomationModeWebviewLabel: 'Embedded webview',
+    browserAutomationModeExternalLabel: 'External browser',
     primaryColorLabel: 'Primary color',
     primaryColorHint: 'Used for system UI accents. The editor keeps its own color system.',
     advancedRuntimeLabel: 'Advanced runtime',

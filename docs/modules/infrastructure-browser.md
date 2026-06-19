@@ -11,10 +11,51 @@
 ## 职责
 
 - 管理 Electron browser session、页面导航、脚本执行、等待、截图和 artifact。
+- 通过 `BrowserPageDriver` 隔离页面自动化驱动；默认驱动包裹内嵌 WebView 的 `WebContents`，外部浏览器可通过 `CdpBrowserPageDriver.connect(webSocketDebuggerUrl)` 接入，或由 `CdpExternalBrowserLauncher` 启动 Chrome/Chromium 后复用同一 inspection/action 协议。
+- Browser page window state 会返回 `driverKind`，让上层明确当前受控页面来自内嵌 WebView 还是外部 CDP driver；后续 tabs/target 管理应基于这个状态分流。
+- `browser_list_page_targets` 枚举当前受控页面 target：WebView 返回单个 synthetic `current` target，外部 CDP driver 尝试读取 DevTools `/json/list` 的 page target；它只读库存。
+- `browser_switch_page_target` 把后续 browser 工具绑定到指定外部 CDP page target；它通过 target id 重新连接 page driver，并保留同一个外部浏览器 host。
+- 外部 CDP browser host 生命周期和 page driver 生命周期分离：page driver `dispose()` 只释放当前页面连接，关闭由 launcher 创建的 Chrome/临时 profile 必须走 launch session/runtime session 的 host disposal。
+- 外部 CDP driver 负责补齐 WebView 不具备的浏览器级能力：真实 cookie jar 读取、下载事件、权限授予、PDF/截图导出、文件上传和网络错误诊断。
+- `browser_observe_actions` 借鉴 Stagehand observe 思路，但只基于本地 inspection 生成带 `actionId`、`preview`、`replay` 和兼容 `actionInput` 的动作候选，不引入外部 LLM 或 Stagehand 运行时依赖。
+- `browser_observe_actions` 支持 Stagehand-style `ignoreSelectors`：候选生成前在 inspection 脚本内过滤对应子树，用于排除 cookie banner、固定导航、广告和侧栏等噪音区域。
+- `browser_observe_actions` 会把 `<input type="file">` 生成为 `upload` 候选，`replay.tool` 指向 `browser_upload_file` 并要求补 `filePath`；不要把文件上传伪装成 `browser_act target fill`。
+- inspection snapshot 和 target attributes 会保留 file input 的 `accept` / `multiple`，便于模型选择合适文件并判断是否支持多文件。
+- `browser_extract action=page_content` 也支持 `ignoreSelectors`，在 clone 后移除噪音子树再导出 plain / markdown / html，不破坏真实页面 DOM。
+- 在 `BrowserToolContext` 统一执行 browser action policy；策略支持 allow、deny、confirm 和 `*`，在调用底层 runtime 前裁决。
 - 协调浏览器内用户操作和模型工具操作：后台记录用户活动、在模型浏览器动作前等待用户空闲，并把用户活动摘要提供给下一轮 prompt。
 - 构建 browser 页面 inspection / interaction / recipe 所需脚本。
+- target action 支持 `click`、`fill`、`select`、`clear`、`select_all`、`scroll_into_view`、`focus`、`hover`、`check`、`uncheck`；其中 `select` 面向原生 `<select>`，支持单值/多值并在 option 未命中时返回可选项摘要，`clear`/`select_all` 面向输入控件和可编辑文本，`scroll_into_view` 只把目标滚动到视口中心。
+- target action 的 stale target fallback 会在 selector/属性线索失效时，按 role/text/name 在表单控件、链接、按钮和常见 ARIA 交互角色中重新找候选。
+- inspection/action target hint 支持一层同源 iframe 上下文：target.frame 记录 iframe 的 css/name/title/url，action 脚本先定位 frame 再在 frame document 内定位目标；跨域 iframe、OOPIF 和递归 frame traversal 不属于当前 JS 注入路径。
+- `press_key` 会在 runtime/driver 边界归一化 `Ctrl+a`、`Command+Shift+p` 等组合键，等价于显式传 `key` 加 `modifiers`。
+- `browser_act action=drag` 复用 target hint 解析 source/target 中心点，再通过 WebView/CDP driver 的坐标拖拽执行，避免模型直接拼底层 mouseDown/mouseMove/mouseUp 序列。
+- target click 如果被 overlay/dialog/banner 覆盖，会返回 `targetBlocker` 和遮挡场景专属 `nextActions`；这种情况不走坐标恢复，必须先处理遮挡元素并重新 observe/inspect。
+- `browser_capture_screenshot annotateElements=true` 会在截图 metadata 中同时返回 `elementLabels` 和可读 `elementLegend`；legend 条目的 `target.ref` 形如 `@e1`，可在页面变化前直接交给 `browser_act`，避免模型只能从图像里猜编号含义。
+- `browser_query_elements`、`browser_wait_for_selector` 和 `browser_act action=wait_for_selector` 支持 Stagehand-style 的一层同源 iframe selector hop，例如 `iframe[name="checkout"] >> .ready`；跨域 iframe、OOPIF 和递归 frame traversal 仍不属于当前页面脚本路径。
+- `browser_act action=wait_for_url` 通过 `waitForPage({ urlPattern })` 等待当前页面 URL 命中字符串或 `*` 通配模式，内嵌 WebView 和外部 CDP driver 共用同一页面脚本。
+- `browser_act action=wait_for_function` 通过 `waitForPage({ functionExpression })` 轮询页面 JavaScript 表达式直到 truthy，用于等待 SPA 状态、全局变量或自定义 DOM 条件。
+- `browser_act action=wait_for_text` 通过 `waitForPage({ text })` 轮询页面正文文本，覆盖 toast、异步结果标题和加载完成文案等常见等待场景。
+- `browser_act action=wait loadState=networkidle` 借鉴 agent-browser 的 load-state 等待语义：内嵌 WebView 复用 `BrowserPageWaiter.waitForNetworkIdle`，外部 CDP driver 根据 `Network.*` 事件等待 pending 请求清空并保持短暂空闲，再返回统一 `BrowserPageWaitResult`。
+- `browser_wait_for_pending_event` 轮询当前 session 的 pending dialog/download/permission 事件，用于触发下载或权限请求后等待事件出现；事件处理仍由对应 handle 工具完成。
+- `browser_list_console_events` 复用 page diagnostics 中已捕获的 console 事件，支持按 level、errorsOnly 过滤并重算 summary，用于快速定位前端运行时报错。
+- `browser_list_page_errors` 复用 page diagnostics 中已捕获的未处理页面异常；外部 CDP driver 会监听 `Runtime.exceptionThrown` 并以 `page-error` 诊断返回。
+- `browser_list_network_events` 复用 page diagnostics 中已捕获的网络错误/异常事件，支持按 status、resourceType、failedOnly 过滤并重算 summary；它不是完整 HAR 工具。
+- `browser_get_network_request` 和 `browser_get_network_response_body` 基于已捕获的 CDP requestId 读取请求/响应详情和响应体，适合调试 API 返回、状态码、headers、postData 和截断后的 body；内嵌 WebView 当前不提供该能力。
 - 提供 browser 工具 schema 和执行入口。
 - 将页面 ready 后的 snapshot/recipe artifact 写入 browser workspace。
+
+## 开源参考取舍
+
+这轮吸收参考了本地 `agent-browser` 和 Stagehand 源码，但目标是增强当前 VelarOS browser runtime，不复制它们的完整产品形态：
+
+- 已吸收：类似 Playwright 的 driver 边界。`BrowserPageDriver` 把内嵌 WebView 和外部 CDP browser 放到同一套页面协议下，工具层优先复用现有 `inspectPage` / `actOnPage` / `waitForPage` / artifact 流程。
+- 已吸收：agent-browser 的外部浏览器能力分层。当前只落当前系统需要的 target 切换、cookie/storage、下载/权限/PDF/upload、网络诊断、响应体读取、networkidle 等待和 emulation 控制，不引入独立 daemon 或另一套 CLI/MCP 注册中心。
+- 已吸收：Stagehand observe/extract 的噪音过滤和动作候选思路。当前实现只基于本地 inspection 产出可 replay 的 `browser_observe_actions`，并在 `browser_extract action=page_content` 支持 `ignoreSelectors`；动作候选覆盖原生 select/checkbox/file input 和 upload replay，不接入 Stagehand LLM observe/act 运行时。
+- 已吸收：Stagehand 的 iframe 使用体验中最小有收益部分。当前支持一层同源 iframe selector hop 和 target frame hint，让常见嵌入式 checkout/form 可操作。
+- 已暂缓：完整 OOPIF/frame registry/deepLocator/shadow DOM traversal。这需要把 frame session 变成一等 runtime 状态，当前系统还没有对应 UX 和工具状态模型；先保留一层同源 iframe，避免隐藏全局 frame 状态污染后续工具调用。
+- 已暂缓：HAR/trace/profiling artifact。当前 `browser_list_network_events`、`browser_get_network_request` 和 response body 已覆盖调试 API 的主要需求；只有当用户需要可导出的 HAR/trace 文件时再加 artifact 管线。
+- 已暂缓：clipboard/native OS API 和 agent-browser 的 `frame_switch` / `frame_main` 全局模式。当前 browser 工具尽量把上下文放进目标 hint 和显式参数，避免工具之间共享隐式浏览器状态。
 
 ## 不负责
 
@@ -24,11 +65,16 @@
 
 ## 入口文件
 
+- `packages/browser-runtime/src/BrowserPageDriver.ts`
+- `packages/browser-runtime/src/CdpBrowserPageDriver.ts`
+- `packages/browser-runtime/src/CdpExternalBrowserLauncher.ts`
+- `packages/browser-runtime/src/CdpWebSocketTransport.ts`
 - `packages/browser-runtime/src/ElectronBrowserRuntime.ts`
 - `packages/browser-runtime/src/BrowserActivityCoordinator.ts`
 - `packages/browser-runtime/src/BrowserSessionManager.ts`
 - `packages/browser-runtime/src/BrowserPageWaiter.ts`
 - `packages/browser-runtime/src/BrowserWorkspaceArtifactManager.ts`
+- `src/main/agent/context/BrowserActionPolicy.ts`
 - `packages/browser-tools/src/Collection.ts`
 - `packages/browser-tools/src/RecipeTools.ts`
 - `src/main/BrowserSnapshot.ts`

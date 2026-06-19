@@ -35,12 +35,7 @@ test('system config stores global runtime defaults for advanced settings', () =>
     assert.match(types, new RegExp(`${field}:`, 'u'))
     assert.match(defaults, new RegExp(`${field}:`, 'u'))
     assert.match(schema, new RegExp(`${field}:`, 'u'))
-    assert.match(
-      normalizer,
-      field === 'contextAttentionRouterMode'
-        ? /contextAttentionRouterMode/u
-        : new RegExp(`${field}:`, 'u')
-    )
+    assert.match(normalizer, new RegExp(`\\b${field}\\b`, 'u'))
   }
 })
 
@@ -129,17 +124,23 @@ test('settings page exposes browser search engine select with google and bing ic
   const enMessages = readRepoFile('src/renderer/src/i18n/messages/en-US.ts')
 
   assert.match(types, /BrowserSearchEngineId/u)
+  assert.match(types, /BrowserAutomationMode/u)
   assert.match(types, /browser:\s*SystemBrowserConfig/u)
   assert.match(defaults, /browser:\s*\{[\s\S]*searchEngine:\s*'google'/u)
+  assert.match(defaults, /browser:\s*\{[\s\S]*automationMode:\s*'webview'/u)
   assert.match(schema, /PersistedBrowserConfigSchema/u)
   assert.match(schema, /searchEngine:\s*z\.enum\(\['google', 'bing'\]/u)
+  assert.match(schema, /automationMode:\s*z\.enum\(\['webview', 'external'\]/u)
   assert.match(schema, /browser:\s*PersistedBrowserConfigSchema\.optional\(\)/u)
   assert.match(normalizer, /normalizeBrowserConfig/u)
+  assert.match(normalizer, /automationMode === 'webview' \|\| automationMode === 'external'/u)
   assert.match(context, /SystemConfigBrowserContextValue/u)
   assert.match(actions, /setBrowserConfig/u)
   assert.match(provider, /runtimeConfig\.browser/u)
   assert.match(systemSection, /settings\.browserSearchEngine/u)
+  assert.match(systemSection, /settings\.browserAutomationMode/u)
   assert.match(settingsHook, /browserSearchEngineOptions/u)
+  assert.match(settingsHook, /browserAutomationModeOptions/u)
   assert.match(settingsHook, /GoogleLogoIcon/u)
   assert.match(settingsHook, /BingLogoIcon/u)
   assert.doesNotMatch(settingsHook, /fill:\s*'#008373'|fill:\s*'#00a4ef'/u)
@@ -151,8 +152,38 @@ test('settings page exposes browser search engine select with google and bing ic
   assert.match(settingsHook, /#00cacc/u)
   assert.match(zhMessages, /browserSearchEngineGoogleLabel: 'Google'/u)
   assert.match(zhMessages, /browserSearchEngineBingLabel: 'Bing'/u)
+  assert.match(zhMessages, /browserAutomationModeExternalLabel: '外部浏览器'/u)
   assert.match(enMessages, /browserSearchEngineGoogleLabel: 'Google'/u)
   assert.match(enMessages, /browserSearchEngineBingLabel: 'Bing'/u)
+  assert.match(enMessages, /browserAutomationModeExternalLabel: 'External browser'/u)
+})
+
+test('browser workspace stage can launch external browser mode without mounting webview', () => {
+  const surfaceHook = readRepoFile(
+    'src/renderer/src/hooks/chat/browser/useChatBrowserWorkspaceSurface/index.ts'
+  )
+  const surfaceTypes = readRepoFile(
+    'src/renderer/src/hooks/chat/browser/useChatBrowserWorkspaceSurface/types.ts'
+  )
+  const stageHook = readRepoFile('src/renderer/src/hooks/chat/browser/useBrowserPageStage.ts')
+  const attachmentHook = readRepoFile(
+    'src/renderer/src/hooks/chat/browser/useBrowserPageStageAttachment.ts'
+  )
+  const stageComponent = readRepoFile(
+    'src/renderer/src/components/chat/browser/workspace/BrowserWorkspaceStage.tsx'
+  )
+  const stageSurface = readRepoFile(
+    'src/renderer/src/features/chat/surfaces/ChatBrowserStageSurface.tsx'
+  )
+
+  assert.match(surfaceTypes, /browserAutomationMode:\s*BrowserAutomationMode/u)
+  assert.match(surfaceHook, /browserConfig\.automationMode/u)
+  assert.match(stageHook, /browserAutomationMode:\s*BrowserAutomationMode/u)
+  assert.match(stageHook, /isExternalBrowserAutomation/u)
+  assert.match(attachmentHook, /launchExternalBrowserPage/u)
+  assert.match(attachmentHook, /browserAutomationMode === 'external'/u)
+  assert.match(stageComponent, /renderWebview/u)
+  assert.match(stageSurface, /renderWebview=\{browserSurface\.browserAutomationMode === 'webview'\}/u)
 })
 
 test('settings page exposes system primary color without touching editor color settings', () => {

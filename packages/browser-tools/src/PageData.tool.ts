@@ -9,16 +9,16 @@ import type { BrowserEvaluateScriptInput, BrowserReadPageStorageInput } from './
 import { browserEvaluateScriptPresetSchema, browserEvaluateScriptSchema, browserReadPageStorageGuidedSchema, browserReadPageStorageSchema, normalizeBrowserEvaluateScriptPreset, normalizeBrowserReadPageStorageGuided } from './PageData'
 import { defineBrowserTool } from './Types'
 
-/** 读取网页上下文内可见的 localStorage/sessionStorage/cookie。 */
+/** 读取当前页面 storage；外部 CDP 模式可读取浏览器 cookie jar 元数据。 */
 const browserReadPageStorage = defineBrowserTool<BrowserReadPageStorageInput>({
   name: 'browser_read_page_storage',
   role: 'inspect',
-  summary: '读取当前页面可访问的浏览器存储。',
-  suitable: ['需要检查页面 localStorage、sessionStorage 或 document.cookie。'],
+  summary: '读取当前页面的浏览器存储。',
+  suitable: ['需要检查页面 localStorage、sessionStorage 或当前页 cookie。'],
   forbidden: ['不要用它读取 Electron、系统级 cookie 或其他站点存储。'],
-  usage: ['传 limit；按需开启 includeCookies 或调整 maxValueChars。'],
+  usage: ['传 limit；按需开启 includeCookies、storageScope 或调整 maxValueChars。'],
   examples: [{ includeCookies: true, limit: 50 }],
-  notes: ['只在当前网页上下文内读取。'],
+  notes: ['webview 读取页面可见 cookie；外部 CDP 模式可返回 cookie jar 元数据和 frame origin storage。'],
   schema: browserReadPageStorageSchema,
   surfaces: {
     guided: {
@@ -26,7 +26,7 @@ const browserReadPageStorage = defineBrowserTool<BrowserReadPageStorageInput>({
       summary: '读取当前页面的浏览器存储。',
       suitable: ['需要调整读取范围或启用 cookie 读取。'],
       forbidden: ['不要用它读取当前页面之外的存储。'],
-      usage: ['可传 includeLocalStorage、includeSessionStorage、includeCookies 和 limit。'],
+      usage: ['可传 includeLocalStorage、includeSessionStorage、includeCookies、storageScope 和 limit。'],
       examples: [{ includeCookies: true, limit: 80 }],
       notes: ['省略 limit 时默认每类 50 项。'],
       schema: browserReadPageStorageGuidedSchema,
@@ -43,7 +43,7 @@ const browserReadPageStorage = defineBrowserTool<BrowserReadPageStorageInput>({
       schema: z.object({
         includeCookies: z.boolean().optional().describe(
           parameterDescription({
-            description: '是否读取 document.cookie。',
+            description: '是否读取当前页 cookie。',
             notes: ['默认 false。'],
           })
         ),
@@ -62,17 +62,19 @@ const browserReadPageStorage = defineBrowserTool<BrowserReadPageStorageInput>({
   isAvailable: (ctx) => ctx.browser.isActive(),
   isConcurrencySafe: () => true,
   execute: async (
-    { includeLocalStorage, includeSessionStorage, includeCookies, limit, maxValueChars },
+    { includeLocalStorage, includeSessionStorage, includeCookies, storageScope, cookieScope, limit, maxValueChars },
     ctx
   ): Promise<BrowserPageStorageResult> => {
     ctx.abortSignal.throwIfAborted()
     requireActiveBrowserSite(ctx)
 
-    // 只读取页面 JS 可访问数据，不触碰 Electron 或系统 cookie jar。
+    // external CDP 模式会读当前页对应的浏览器 cookie jar；webview 保持页面可见 cookie。
     return ctx.browser.readPageStorage({
       includeLocalStorage,
       includeSessionStorage,
       includeCookies,
+      storageScope,
+      cookieScope,
       limit,
       maxValueChars,
     })

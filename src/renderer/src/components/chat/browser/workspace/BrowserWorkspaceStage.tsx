@@ -51,6 +51,7 @@ interface BrowserWorkspaceStageProps {
   onNavigateAddress?: (url: string) => void
   onPageZoom?: (options: BrowserPageZoomOptions) => Promise<void> | void
   presentationError?: LooseOptional<string>
+  renderWebview?: boolean
   toolbarSlot?: ReactNode
 }
 
@@ -70,6 +71,7 @@ export function BrowserWorkspaceStage({
   onNavigateAddress,
   onPageZoom,
   presentationError,
+  renderWebview = true,
   toolbarSlot,
 }: BrowserWorkspaceStageProps): ReactElement {
   const { t } = useI18n()
@@ -119,6 +121,12 @@ export function BrowserWorkspaceStage({
 
     onNavigateAddress?.(nextUrl)
   }
+
+  useEffect(() => {
+    if (!renderWebview) {
+      webviewRef.current = null
+    }
+  }, [renderWebview, webviewRef])
 
   useEffect(() => {
     const viewport = viewportRef.current
@@ -195,17 +203,19 @@ export function BrowserWorkspaceStage({
           style={viewportStyle}
           data-fit-viewport={optionalWhenLazy(shouldFitViewport, () => 'true')}
         >
-          <div className={styles.webviewFrame}>
-            <webview
-              key={webviewPartition}
-              ref={attachWebviewRef}
-              partition={webviewPartition}
-              src="about:blank"
-              className={styles.webview}
-              data-loading={optionalWhenLazy(showLoading, () => 'true')}
-              aria-busy={showLoading}
-            />
-          </div>
+          {renderWebview && (
+            <div className={styles.webviewFrame}>
+              <webview
+                key={webviewPartition}
+                ref={attachWebviewRef}
+                partition={webviewPartition}
+                src="about:blank"
+                className={styles.webview}
+                data-loading={optionalWhenLazy(showLoading, () => 'true')}
+                aria-busy={showLoading}
+              />
+            </div>
+          )}
           {showLoading && (
             <div
               className={styles.loadingOverlay}

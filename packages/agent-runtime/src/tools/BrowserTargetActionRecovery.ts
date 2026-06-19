@@ -1,3 +1,12 @@
+import {
+  isBoolean,
+  isFiniteNumber,
+  isPlainObject,
+  isPresent,
+  isString,
+  isTrue,
+} from '@velaros/core'
+import { AppError } from '@velaros/core/error'
 import { logRuntime } from '@velaros/core/logger'
 import type {
   BrowserCaptureScreenshotOptions,
@@ -28,13 +37,35 @@ interface CoordinateClickPoint {
   y: number
 }
 
+interface TargetActionEffectRecovery {
+  source: 'target-action-effect'
+  reason: 'no-observable-change'
+  recommendedNextActions: Array<'inspect_page' | 'observe_actions'>
+}
+
+interface TargetActionBlockerRecovery {
+  source: 'target-action-blocker'
+  reason: 'covered'
+  blockedBy: Nullable<string>
+  recommendedNextActions: Array<'observe_actions' | 'inspect_page'>
+}
+
 /** perform_target_action 未命中时，尝试 screenshot → bounds/coordinateMap → click_coordinates。 */
 export async function recoverBrowserTargetActionMiss(input: {
   ctx: ToolExecutionPolicyContext
   args: Record<string, unknown>
   result: BrowserTargetActionResult
-}): Promise<BrowserTargetActionResult & { selectorRecovery?: Record<string, unknown> }> {
-  if (input.result.matched) return input.result
+}): Promise<
+  BrowserTargetActionResult & {
+    selectorRecovery?: Record<string, unknown>
+    actionEffect?: TargetActionEffectRecovery
+    targetBlocker?: TargetActionBlockerRecovery
+  }
+> {
+  const actionEffect = buildTargetActionEffectRecovery(input.args, input.result)
+  if (input.result.matched) return actionEffect ? { ...input.result, actionEffect } : input.result
+  const targetBlocker = buildTargetActionBlockerRecovery(input.args, input.result)
+  if (targetBlocker) return { ...input.result, targetBlocker }
   if (input.args.action !== 'click') return input.result
 
   const browser = input.ctx.browser as BrowserTargetActionRecoveryBrowserApi
@@ -54,9 +85,40 @@ export async function recoverBrowserTargetActionMiss(input: {
     }
   } catch (error) {
     log.warn('browser target action coordinate recovery failed', {
-      error: error instanceof Error ? error.message : String(error),
+      error: AppError.getMessage(error),
     })
     return input.result
+  }
+}
+
+function buildTargetActionBlockerRecovery(
+  args: Record<string, unknown>,
+  result: BrowserTargetActionResult
+): Nullable<TargetActionBlockerRecovery> {
+  if (args.action !== 'click') return null
+  if (result.failureReason !== 'covered') return null
+
+  return {
+    source: 'target-action-blocker',
+    reason: 'covered',
+    blockedBy: result.blockedBy?.trim() || null,
+    recommendedNextActions: ['observe_actions', 'inspect_page'],
+  }
+}
+
+function buildTargetActionEffectRecovery(
+  args: Record<string, unknown>,
+  result: BrowserTargetActionResult
+): Nullable<TargetActionEffectRecovery> {
+  const effect = result.effect
+  if (args.action !== 'click') return null
+  if (!result.matched || !effect?.observed) return null
+  if (effect.urlChanged || effect.titleChanged || effect.textChanged) return null
+
+  return {
+    source: 'target-action-effect',
+    reason: 'no-observable-change',
+    recommendedNextActions: ['inspect_page', 'observe_actions'],
   }
 }
 
@@ -96,22 +158,22 @@ async function tryCoordinateRecovery(
 }
 
 function readTargetHint(value: unknown): Nullable<BrowserElementTargetHint> {
-  if (!isRecord(value)) return null
+  if (!isPlainObject(value)) return null
 
-  const attributes = isRecord(value.attributes)
+  const attributes = isPlainObject(value.attributes)
     ? Object.fromEntries(
         Object.entries(value.attributes).filter(
-          (entry): entry is [string, string] => typeof entry[1] === 'string'
+          (entry): entry is [string, string] => isString(entry[1])
         )
       )
     : {}
 
-  const css = typeof value.css === 'string' ? value.css : null
-  const role = typeof value.role === 'string' ? value.role : null
-  const text = typeof value.text === 'string' ? value.text : null
-  const name = typeof value.name === 'string' ? value.name : null
+  const css = isString(value.css) ? value.css : null
+  const role = isString(value.role) ? value.role : null
+  const text = isString(value.text) ? value.text : null
+  const name = isString(value.name) ? value.name : null
 
-  if (!css && !role && !text && !name && Object.keys(attributes).length === 0) return null
+  if (!css && !role && !text && !name && Object.keys(attributes).isEmpty) return null
 
   return { css, role, text, name, attributes }
 }
@@ -145,9 +207,13 @@ function matchesElementLabel(
 
   const targetRole = target.role?.trim().toLowerCase()
   const labelRole = label.role?.trim().toLowerCase()
-  if (targetRole && labelRole && targetRole === labelRole && (targetText ? labelText.includes(targetText) : true)) return true
 
-  return false
+  return !!(
+    targetRole &&
+    labelRole &&
+    targetRole === labelRole &&
+    (!targetText || labelText.includes(targetText))
+  )
 }
 
 async function findClickPointFromBounds(
@@ -173,11 +239,11 @@ async function findClickPointFromBounds(
   })
 
   const bounds = evaluated.result
-  if (!isRecord(bounds) || bounds.found !== true) return null
+  if (!isPlainObject(bounds) || !isTrue(bounds.found)) return null
 
   const centerX = readFiniteNumber(bounds.centerX)
   const centerY = readFiniteNumber(bounds.centerY)
-  if (centerX === null || centerY === null) return null
+  if (!isPresent(centerX) || !isPresent(centerY)) return null
 
   return { x: centerX, y: centerY }
 }
@@ -186,19 +252,15 @@ function normalizeMatchText(value: Nullable<string> | undefined): string {
   return value?.trim().toLowerCase() ?? ''
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value)
-}
-
 function readFiniteNumber(value: unknown): Nullable<number> {
-  return typeof value === 'number' && Number.isFinite(value) ? value : null
+  return isFiniteNumber(value) ? value : null
 }
 
 function isTargetActionResult(value: unknown): value is BrowserTargetActionResult {
   return (
-    isRecord(value) &&
-    (value.action === 'click' || value.action === 'fill') &&
-    typeof value.matched === 'boolean'
+    isPlainObject(value) &&
+    ['click', 'fill', 'select', 'clear', 'select_all', 'scroll_into_view', 'focus', 'hover', 'check', 'uncheck'].includes(String(value.action)) &&
+    isBoolean(value.matched)
   )
 }
 

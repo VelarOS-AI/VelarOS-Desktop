@@ -38,6 +38,12 @@ interface BrowserRecipeRunRecord {
     type: string
     required: boolean
   }>
+  /** 本次输入中实际引用的变量占位符名；旧 run record 可能没有。 */
+  usedVariableNames?: string[]
+  /** 调用方传入但未被输入占位符使用的变量名；旧 run record 可能没有。 */
+  unusedVariableNames?: string[]
+  /** dryRun 中发现、真实执行前会要求补齐的变量名；旧 run record 可能没有。 */
+  missingVariableNames?: string[]
   /** 每一步预览或执行结果。 */
   stepResults: BrowserRecipeRunStepResult[]
 }

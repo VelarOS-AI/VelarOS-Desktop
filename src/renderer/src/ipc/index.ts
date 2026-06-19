@@ -115,6 +115,11 @@ export const rendererIpc = {
         webContentsId,
         navigationHistory,
       }),
+    launchExternalBrowserPage: (sessionId, options?) =>
+      invokeIpc(IpcChannel.System_LaunchExternalBrowserPage, {
+        sessionId,
+        ...(options ?? {}),
+      }),
     detachBrowserPage: (sessionId) => invokeIpc(IpcChannel.System_DetachBrowserPage, { sessionId }),
     navigateBrowserPage: (sessionId, options) =>
       invokeIpc(IpcChannel.System_NavigateBrowserPage, {

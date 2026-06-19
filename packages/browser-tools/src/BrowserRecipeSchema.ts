@@ -17,6 +17,12 @@ const inputsSchema = z.record(z.string(), z.string()).describe(
     description: '按 recipe input.name 传入的字段值。',
   })
 )
+const variablesSchema = z.record(z.string(), z.string()).describe(
+  parameterDescription({
+    description: '执行时用于替换 inputs 中 %variableName% 占位符的变量值。',
+    notes: ['变量值只用于页面执行，不写入 runs/ 运行记录。'],
+  })
+)
 
 const recipePathSchema = z.string().min(1).describe(
   parameterDescription({
@@ -34,6 +40,7 @@ const runPathSchema = z.string().min(1).describe(
 
 const runOptionsFields = {
   inputs: inputsSchema.optional(),
+  variables: variablesSchema.optional(),
   maxSteps: z.number().int().positive().max(50).optional().describe(
     parameterDescription({
       description: '最多执行多少个可执行步骤。',
@@ -232,6 +239,7 @@ const browserRecipeSchema = z
       })
     ),
     inputs: inputsSchema.optional(),
+    variables: variablesSchema.optional(),
     maxSteps: z.number().int().positive().max(50).optional().describe(
       parameterDescription({
         description: '预览或执行时最多处理多少个步骤。',

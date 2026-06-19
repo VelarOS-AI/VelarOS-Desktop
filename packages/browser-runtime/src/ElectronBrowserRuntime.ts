@@ -11,9 +11,13 @@ import type {
   BrowserClickCoordinatesOptions,
   BrowserClickCoordinatesResult,
   BrowserDomStabilityOptions,
+  BrowserDragOptions,
+  BrowserDragResult,
   BrowserElementQueryOptions,
   BrowserElementQueryResult,
   BrowserElementTargetHint,
+  BrowserEmulationOptions,
+  BrowserEmulationResult,
   BrowserEvaluateScriptOptions,
   BrowserEvaluateScriptResult,
   BrowserExportPagePdfOptions,
@@ -37,6 +41,13 @@ import type {
   BrowserMoveMouseOptions,
   BrowserMoveMouseResult,
   BrowserNavigationHistoryRestore,
+  BrowserNetworkControlOptions,
+  BrowserNetworkControlResult,
+  BrowserNetworkRequestDetailsOptions,
+  BrowserNetworkRequestDetailsResult,
+  BrowserNetworkResponseBodyOptions,
+  BrowserNetworkResponseBodyResult,
+  BrowserOriginStorage,
   BrowserPageDiagnostics,
   BrowserPageDiagnosticsOptions,
   BrowserPageInspection,
@@ -47,6 +58,10 @@ import type {
   BrowserPageStabilityResult,
   BrowserPageStorageOptions,
   BrowserPageStorageResult,
+  BrowserPageTargetInfo,
+  BrowserPageTargetsResult,
+  BrowserPageWaitOptions,
+  BrowserPageWaitResult,
   BrowserPageWindowState,
   BrowserPageZoomOptions,
   BrowserPageZoomResult,
@@ -58,13 +73,20 @@ import type {
   BrowserScreenshotDiff,
   BrowserScreenshotElementLabel,
   BrowserScreenshotElementLabelOptions,
+  BrowserScreenshotElementLegendItem,
   BrowserScreenshotMetadata,
   BrowserScreenshotModelImage,
   BrowserScreenshotModelImageOptions,
   BrowserScreenshotRegionOptions,
   BrowserSiteContext,
+  BrowserStorageEntry,
+  BrowserSwitchPageTargetOptions,
+  BrowserSwitchPageTargetResult,
+  BrowserTargetActionEffect,
+  BrowserTargetActionEffectSnapshot,
   BrowserTargetActionOptions,
   BrowserTargetActionResult,
+  BrowserTargetActionTextDiff,
   BrowserTypeTextOptions,
   BrowserTypeTextResult,
   BrowserUploadFileOptions,
@@ -90,15 +112,29 @@ import {
   type BrowserUserActivityWaitState,
 } from './BrowserActivityCoordinator'
 import { BrowserDiagnosticsRecorder } from './BrowserDiagnosticsRecorder'
+import { normalizeBrowserPressKeyOptions } from './BrowserKeyChord'
+import {
+  type BrowserPageDriver,
+  type BrowserPageDriverCookie,
+  type BrowserPageDriverFactory,
+  type BrowserPageDriverScreenshotOptions,
+  type BrowserPageDriverState,
+  createElectronWebContentsBrowserPageDriver,
+} from './BrowserPageDriver'
 import { BrowserPageScriptBuilder } from './BrowserPageScriptBuilder'
 import { BrowserPageWaiter } from './BrowserPageWaiter'
 import {
+  type BrowserExternalPageLauncher,
   type BrowserSession,
   DEFAULT_BROWSER_VIEWPORT,
   type ElectronBrowserRuntimeOptions,
 } from './BrowserRuntimeTypes'
 import { BrowserSessionActionQueue } from './BrowserSessionActionQueue'
 import { BrowserSessionManager } from './BrowserSessionManager'
+import {
+  CdpExternalBrowserLauncher,
+  type CdpExternalBrowserLaunchOptions,
+} from './CdpExternalBrowserLauncher'
 
 interface BrowserPointerPoint {
   x: number
@@ -115,6 +151,22 @@ interface BrowserScreenshotImageCapture {
   capture: BrowserScreenshotCaptureRegion
 }
 
+interface BrowserTargetActionInternalEffectSnapshot extends BrowserTargetActionEffectSnapshot {
+  textSampleLines: string[]
+  textSampleTruncated: boolean
+}
+
+interface ExternalBrowserPageSession {
+  driver: BrowserPageDriver
+  visible: boolean
+  url: Nullable<string>
+  title: Nullable<string>
+  disposeHost?: LooseOptional<() => void>
+  unsubscribeDownloads?: LooseOptional<() => void>
+}
+
+type BrowserTargetActionClickMode = 'dom' | 'coordinate'
+
 type ElectronNetFetchOptions = Parameters<typeof electron.net.fetch>[1] & {
   session?: Electron.Session
 }
@@ -127,6 +179,7 @@ const DefaultScreenshotFullPageMaxHeight = 16_000
 const DefaultScreenshotElementLabelLimit = 40
 const DefaultFetchResourceMaxBytes = 50 * 1024 * 1024
 const DefaultListMediaSourcesLimit = 80
+const BrowserTargetActionEffectSampleLineLimit = 200
 
 /**
  * Electron 内嵌浏览器运行时。
@@ -144,16 +197,27 @@ class ElectronBrowserRuntime {
   private readonly pageWaiter = new BrowserPageWaiter()
   /** 页面注入脚本构造器。 */
   private readonly scripts = new BrowserPageScriptBuilder()
+  /** 当前页面自动化驱动。默认包裹 Electron WebContents，未来可接外部浏览器驱动。 */
+  private createPageDriver: BrowserPageDriverFactory
+  /** 外部浏览器启动器，负责启动 Chrome/Chromium 并返回 page-level CDP driver。 */
+  private externalBrowserLauncher: BrowserExternalPageLauncher
   /** 会话和 WebContents 事件管理器。 */
   private readonly sessionManager: BrowserSessionManager
+  /** 外部浏览器页面会话；当前通过 CDP driver 接入，不依赖 Electron WebContents。 */
+  private readonly externalPageSessions = new Map<string, ExternalBrowserPageSession>()
   /** 用户与模型浏览器操作协调器。 */
   private readonly activityCoordinator = new BrowserActivityCoordinator()
   /** 记录每个 WebContents 的最新页面内指针位置，用于绘制连续轨迹。 */
   private readonly pointerPositions = new Map<number, BrowserPointerPoint>()
+  /** 最近一次页面检查或 annotated screenshot 产出的 ref 定位表。 */
+  private readonly inspectionTargetRefs = new Map<string, Map<string, BrowserElementTargetHint>>()
   /** 记录上一次截图采样，用于返回轻量 diff 元数据。 */
   private readonly screenshotDiffFrames = new Map<string, BrowserScreenshotDiffFrame>()
 
   constructor(options: ElectronBrowserRuntimeOptions = {}) {
+    this.createPageDriver = options.createPageDriver ?? createElectronWebContentsBrowserPageDriver
+    this.externalBrowserLauncher =
+      options.externalBrowserLauncher ?? new CdpExternalBrowserLauncher()
     this.sessionManager = new BrowserSessionManager({
       callbacks: this.withActivityCallbacks(options),
       diagnostics: this.diagnostics,
@@ -164,6 +228,12 @@ class ElectronBrowserRuntime {
 
   /** 更新运行时回调。 */
   public setOptions(options: ElectronBrowserRuntimeOptions): void {
+    if (options.createPageDriver) {
+      this.createPageDriver = options.createPageDriver
+    }
+    if (options.externalBrowserLauncher) {
+      this.externalBrowserLauncher = options.externalBrowserLauncher
+    }
     this.sessionManager.setCallbacks(this.withActivityCallbacks(options))
   }
 
@@ -204,6 +274,17 @@ class ElectronBrowserRuntime {
   }> {
     return this.actionQueue.runReadOnly(sessionId, async () => {
       abortSignal?.throwIfAborted()
+      const externalSession = this.getExternalPageSession(sessionId)
+      if (externalSession) {
+        const state = await this.refreshExternalPageState(sessionId, externalSession)
+        return {
+          url: state.url || context.url,
+          title: state.title,
+          loadState: state.url ? 'loaded' : 'unknown',
+          lastNavigationError: null,
+        }
+      }
+
       const session = this.sessionManager.getSession(sessionId)
       if (!session) throw new AppError('NOT_FOUND', `浏览器会话不存在：${sessionId}`)
       const wc = session.webContents
@@ -215,6 +296,99 @@ class ElectronBrowserRuntime {
     })
   }
 
+  /** 枚举当前受控页面 target。WebView 暴露单页 synthetic target，外部 CDP 读取真实 target list。 */
+  public async listPageTargets(
+    sessionId: string,
+    context: BrowserSiteContext,
+    abortSignal?: AbortSignal
+  ): Promise<BrowserPageTargetsResult> {
+    return this.actionQueue.runReadOnly(sessionId, async () => {
+      abortSignal?.throwIfAborted()
+      const externalSession = this.getExternalPageSession(sessionId)
+      if (externalSession) {
+        const state = await this.refreshExternalPageState(sessionId, externalSession, context.url)
+        const driverTargets = externalSession.driver.listPageTargets
+          ? await externalSession.driver.listPageTargets()
+          : []
+        const targets = driverTargets.at(0)
+          ? driverTargets
+          : [this.buildExternalCurrentPageTarget(externalSession, state)]
+        const activeTargetId = toNullable(targets.find((target) => target.active)?.id)
+
+        return {
+          driverKind: 'external',
+          activeTargetId,
+          targets,
+          capturedAt: Date.now(),
+        }
+      }
+
+      const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
+      const target = this.buildWebviewCurrentPageTarget(session, context.url)
+
+      return {
+        driverKind: 'webview',
+        activeTargetId: target.id,
+        targets: [target],
+        capturedAt: Date.now(),
+      }
+    })
+  }
+
+  /** 切换当前受控的外部 CDP page target。 */
+  public async switchPageTarget(
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserSwitchPageTargetOptions,
+    abortSignal?: AbortSignal
+  ): Promise<BrowserSwitchPageTargetResult> {
+    return this.actionQueue.run(sessionId, async () => {
+      abortSignal?.throwIfAborted()
+      const targetId = options.targetId.trim()
+      if (!targetId) throw new AppError('VALIDATION', '浏览器 page target id 不能为空。')
+
+      const externalSession = this.getExternalPageSession(sessionId)
+      if (!externalSession) {
+        throw new AppError('VALIDATION', '当前受控浏览器不是外部 CDP 页面，无法切换 page target。')
+      }
+      if (!externalSession.driver.switchPageTarget) {
+        throw new AppError('VALIDATION', '当前外部浏览器 driver 不支持 page target 切换。')
+      }
+
+      const nextDriver = await externalSession.driver.switchPageTarget({ targetId })
+      this.attachExternalPageDriver(sessionId, nextDriver, {
+        disposeHost: externalSession.disposeHost,
+        disposePreviousHost: false,
+      })
+      const nextSession = this.getExternalPageSession(sessionId)
+      if (!nextSession) {
+        throw new AppError('EXECUTION_FAILED', '外部浏览器 page target 切换后无法挂接。')
+      }
+
+      await nextSession.driver.bringToFront()
+      nextSession.visible = true
+      const state = await this.refreshExternalPageState(sessionId, nextSession, context.url)
+      const targets = nextSession.driver.listPageTargets
+        ? await nextSession.driver.listPageTargets()
+        : [this.buildExternalCurrentPageTarget(nextSession, state)]
+      const activeTarget =
+        targets.find((target) => target.active) ??
+        targets.find((target) => target.id === targetId) ??
+        this.buildExternalCurrentPageTarget(nextSession, state)
+      const capturedAt = Date.now()
+
+      return {
+        driverKind: 'external',
+        activeTargetId: toNullable(activeTarget.id),
+        target: activeTarget,
+        targets,
+        url: state.url || activeTarget.url || context.url,
+        title: toNullable(state.title || activeTarget.title),
+        capturedAt,
+      }
+    })
+  }
+
   /** 确保浏览器会话打开到 context.url。 */
   public async openPage(
     sessionId: string,
@@ -222,6 +396,12 @@ class ElectronBrowserRuntime {
     abortSignal?: AbortSignal
   ): Promise<void> {
     await this.actionQueue.run(sessionId, async () => {
+      const externalSession = this.getExternalPageSession(sessionId)
+      if (externalSession) {
+        await this.ensureExternalContextPageUnlocked(sessionId, externalSession, context)
+        return
+      }
+
       await this.ensureContextPageUnlocked(sessionId, context, abortSignal)
     })
   }
@@ -234,6 +414,14 @@ class ElectronBrowserRuntime {
   ): Promise<BrowserPageWindowState> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
+      const externalSession = this.getExternalPageSession(sessionId)
+      if (externalSession) {
+        await this.ensureExternalContextPageUnlocked(sessionId, externalSession, context)
+        await externalSession.driver.bringToFront()
+        externalSession.visible = true
+        return this.buildExternalWindowState(externalSession)
+      }
+
       const session = await this.ensureContextPageUnlocked(sessionId, context, abortSignal)
       session.visible = true
       this.focusWebContents(session)
@@ -267,15 +455,81 @@ class ElectronBrowserRuntime {
     })
   }
 
+  /** 启动外部 CDP 浏览器窗口并挂接为当前 session 的页面 driver。 */
+  public async launchExternalBrowserPage(
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: CdpExternalBrowserLaunchOptions = {},
+    abortSignal?: AbortSignal
+  ): Promise<BrowserPageWindowState> {
+    return this.actionQueue.run(sessionId, async () => {
+      abortSignal?.throwIfAborted()
+      const launchUrl = options.url?.trim() || context.url
+      const launchSession = await this.externalBrowserLauncher.launch({
+        ...options,
+        url: launchUrl,
+      })
+      abortSignal?.throwIfAborted()
+      this.attachExternalPageDriver(sessionId, launchSession.driver, {
+        disposeHost: launchSession.dispose,
+      })
+      const externalSession = this.getExternalPageSession(sessionId)
+      if (!externalSession) {
+        throw new AppError('EXECUTION_FAILED', '外部浏览器页面启动后无法挂接。')
+      }
+
+      await this.ensureExternalContextPageUnlocked(sessionId, externalSession, {
+        ...context,
+        url: launchUrl,
+      })
+      await externalSession.driver.bringToFront()
+      externalSession.visible = true
+      return this.buildExternalWindowState(externalSession)
+    })
+  }
+
+  /** 接入外部浏览器页面 driver，用于 CDP/远程浏览器路径复用同一页面协议。 */
+  public attachExternalPageDriver(
+    sessionId: string,
+    driver: BrowserPageDriver,
+    options: {
+      disposeHost?: LooseOptional<() => void>
+      disposePreviousHost?: LooseOptional<boolean>
+    } = {}
+  ): void {
+    const previous = this.externalPageSessions.get(sessionId)
+    if (previous?.driver !== driver) {
+      this.disposeExternalPageSession(previous, { disposeHost: options.disposePreviousHost ?? true })
+    }
+    const disposeHost =
+      options.disposeHost ?? (previous?.driver === driver ? previous.disposeHost : null)
+    const session: ExternalBrowserPageSession = {
+      driver,
+      visible: true,
+      url: toNullable(driver.getURL()),
+      title: toNullable(driver.getTitle()),
+      disposeHost,
+    }
+    session.unsubscribeDownloads = this.registerExternalDownloadEvents(sessionId, session)
+    this.externalPageSessions.set(sessionId, session)
+  }
+
   /** 隐藏会话但不销毁 WebContents。 */
   public async hideSession(sessionId: string): Promise<BrowserPageWindowState> {
     return this.actionQueue.run(sessionId, async () => {
+      const externalSession = this.getExternalPageSession(sessionId)
+      if (externalSession) {
+        externalSession.visible = false
+        return this.buildExternalWindowState(externalSession)
+      }
+
       const session = this.sessionManager.getSession(sessionId)
 
       if (!session || session.webContents.isDestroyed())
         return {
           active: false,
           visible: false,
+          driverKind: 'webview',
           url: null,
           title: null,
           canGoBack: false,
@@ -290,6 +544,12 @@ class ElectronBrowserRuntime {
   /** 关闭会话并清空队列。 */
   public async closeSession(sessionId: string): Promise<void> {
     await this.actionQueue.run(sessionId, async () => {
+      const externalSession = this.externalPageSessions.get(sessionId)
+      if (externalSession) {
+        this.disposeExternalPageSession(externalSession)
+        this.externalPageSessions.delete(sessionId)
+      }
+
       const session = this.sessionManager.getSession(sessionId)
       if (session) {
         this.pointerPositions.delete(session.webContents.id)
@@ -298,12 +558,16 @@ class ElectronBrowserRuntime {
     })
     this.actionQueue.clear(sessionId)
     this.activityCoordinator.clearSession(sessionId)
+    this.clearInspectionTargetRefs(sessionId)
   }
 
   /** 释放全部浏览器运行时状态。 */
   public dispose(): void {
     this.actionQueue.clearAll()
     this.pointerPositions.clear()
+    this.inspectionTargetRefs.clear()
+    this.externalPageSessions.forEach((session) => this.disposeExternalPageSession(session))
+    this.externalPageSessions.clear()
     this.sessionManager.dispose()
   }
 
@@ -319,6 +583,276 @@ class ElectronBrowserRuntime {
     }
   }
 
+  private storeInspectionTargetRefs(sessionId: string, inspection: BrowserPageInspection): void {
+    const targets: Array<Nullable<BrowserElementTargetHint>> = []
+    inspection.links.forEach((entry) => targets.push(entry.target))
+    inspection.actions.forEach((entry) => targets.push(entry.target))
+    inspection.formFields.forEach((entry) => targets.push(entry.target))
+    this.storeBrowserTargetRefs(sessionId, targets)
+  }
+
+  private storeScreenshotElementRefs(
+    sessionId: string,
+    legend: BrowserScreenshotElementLegendItem[]
+  ): void {
+    this.storeBrowserTargetRefs(
+      sessionId,
+      legend.map((entry) => entry.target)
+    )
+  }
+
+  private storeBrowserTargetRefs(
+    sessionId: string,
+    targets: Array<Nullable<BrowserElementTargetHint>>
+  ): void {
+    const refs = new Map<string, BrowserElementTargetHint>()
+    targets.forEach((target) => {
+      const normalizedRef = this.normalizeBrowserTargetRef(target?.ref)
+      if (!target || !normalizedRef) return
+
+      refs.set(normalizedRef, {
+        ...target,
+        ref: normalizedRef,
+      })
+    })
+
+    if (refs.size > 0) {
+      this.inspectionTargetRefs.set(sessionId, refs)
+    } else {
+      this.clearInspectionTargetRefs(sessionId)
+    }
+  }
+
+  private hydrateTargetActionRefs(
+    sessionId: string,
+    options: BrowserTargetActionOptions
+  ): BrowserTargetActionOptions {
+    const normalizedRef = this.normalizeBrowserTargetRef(options.target.ref)
+    if (!normalizedRef) return options
+
+    const storedTarget = this.inspectionTargetRefs.get(sessionId)?.get(normalizedRef)
+    if (!storedTarget) return options
+
+    return {
+      ...options,
+      target: {
+        ...storedTarget,
+        ...options.target,
+        ref: normalizedRef,
+        css: options.target.css ?? storedTarget.css,
+        role: options.target.role ?? storedTarget.role,
+        text: options.target.text ?? storedTarget.text,
+        name: options.target.name ?? storedTarget.name,
+        attributes: {
+          ...storedTarget.attributes,
+          ...options.target.attributes,
+        },
+      },
+    }
+  }
+
+  private async inspectPageForTargetActionSelfHeal(input: {
+    sessionId: string
+    driver: BrowserPageDriver
+    externalSession?: LooseOptional<ExternalBrowserPageSession>
+  }): Promise<BrowserPageInspection> {
+    const inspection = await input.driver.executeJavaScript<BrowserPageInspection>(
+      this.scripts.buildInspectionScript({
+        includeHtml: false,
+        maxTextChars: 2_000,
+        maxHtmlChars: 1_000,
+        maxElements: 120,
+      }),
+      true
+    )
+    this.storeInspectionTargetRefs(input.sessionId, inspection)
+    if (input.externalSession) {
+      this.updateExternalPageStateFromInspection(input.sessionId, input.externalSession, inspection)
+    }
+
+    return inspection
+  }
+
+  private async selfHealTargetActionAfterNotFound(input: {
+    sessionId: string
+    driver: BrowserPageDriver
+    options: BrowserTargetActionOptions
+    result: BrowserTargetActionResult
+    clickMode: BrowserTargetActionClickMode
+    externalSession?: LooseOptional<ExternalBrowserPageSession>
+  }): Promise<BrowserTargetActionResult> {
+    if (input.result.matched || input.result.failureReason !== 'not-found') return input.result
+
+    const inspection = await this.inspectPageForTargetActionSelfHeal({
+      sessionId: input.sessionId,
+      driver: input.driver,
+      externalSession: input.externalSession,
+    })
+    const healedTarget = this.findSelfHealingTarget(input.options, inspection)
+    if (!healedTarget) return input.result
+
+    return input.driver.executeJavaScript<BrowserTargetActionResult>(
+      this.scripts.buildTargetActionScript({
+        ...input.options,
+        target: healedTarget,
+      }, {
+        clickMode: input.clickMode,
+      }),
+      true
+    )
+  }
+
+  private findSelfHealingTarget(
+    options: BrowserTargetActionOptions,
+    inspection: BrowserPageInspection
+  ): Nullable<BrowserElementTargetHint> {
+    const candidates: Array<{
+      target: BrowserElementTargetHint
+      priority: number
+      index: number
+    }> = []
+    let index = 0
+    const addTarget = (
+      target: Nullable<BrowserElementTargetHint>,
+      priority: number
+    ): void => {
+      if (!target) return
+      candidates.push({ target, priority, index })
+      index += 1
+    }
+
+    inspection.formFields.forEach((entry) => addTarget(entry.target, options.action === 'fill' ? 5 : 1))
+    inspection.actions.forEach((entry) => addTarget(entry.target, options.action === 'click' ? 5 : 2))
+    inspection.links.forEach((entry) => addTarget(entry.target, options.action === 'click' ? 3 : 1))
+
+    const ranked = candidates
+      .map((candidate) => ({
+        ...candidate,
+        score: this.scoreSelfHealingTarget(options.target, candidate.target) + candidate.priority,
+      }))
+      .filter((candidate) => candidate.score >= 8)
+      .sort((left, right) => right.score - left.score || left.index - right.index)
+
+    const best = ranked[0]?.target
+    if (!best || this.isSameBrowserTargetSelector(options.target, best)) return null
+
+    return best
+  }
+
+  private scoreSelfHealingTarget(
+    staleTarget: BrowserElementTargetHint,
+    freshTarget: BrowserElementTargetHint
+  ): number {
+    let score = 0
+    const staleRole = this.normalizeTargetMatchText(staleTarget.role)
+    const freshRole = this.normalizeTargetMatchText(freshTarget.role)
+    const staleText = this.normalizeTargetMatchText(staleTarget.text)
+    const freshText = this.normalizeTargetMatchText(freshTarget.text)
+    const staleName = this.normalizeTargetMatchText(staleTarget.name)
+    const freshName = this.normalizeTargetMatchText(freshTarget.name)
+
+    if (staleRole && freshRole && staleRole === freshRole) score += 3
+    if (staleText && freshText) {
+      score += staleText === freshText || freshText.includes(staleText) ? 8 : 0
+    }
+    if (staleName && freshName) {
+      score += staleName === freshName || freshName.includes(staleName) ? 6 : 0
+    }
+
+    for (const [key, value] of Object.entries(staleTarget.attributes)) {
+      const staleValue = this.normalizeTargetMatchText(value)
+      const freshValue = this.normalizeTargetMatchText(freshTarget.attributes[key])
+      if (staleValue && freshValue && staleValue === freshValue) score += 2
+    }
+
+    return score
+  }
+
+  private normalizeTargetMatchText(value: LooseOptional<string>): string {
+    return String(value ?? '').replace(/\s+/g, ' ').trim().toLowerCase()
+  }
+
+  private isSameBrowserTargetSelector(
+    staleTarget: BrowserElementTargetHint,
+    freshTarget: BrowserElementTargetHint
+  ): boolean {
+    const staleCss = this.normalizeTargetMatchText(staleTarget.css)
+    const freshCss = this.normalizeTargetMatchText(freshTarget.css)
+    if (staleCss && freshCss && staleCss !== freshCss) return false
+
+    const staleRef = this.normalizeBrowserTargetRef(staleTarget.ref)
+    const freshRef = this.normalizeBrowserTargetRef(freshTarget.ref)
+    if (staleRef && freshRef && staleRef !== freshRef) return false
+
+    return !!staleCss && staleCss === freshCss
+  }
+
+  private normalizeBrowserTargetRef(ref: LooseOptional<string>): Nullable<string> {
+    const trimmed = String(ref ?? '').trim()
+    const withoutPrefix = trimmed.startsWith('ref=') ? trimmed.slice(4).trim() : trimmed
+    const withoutAt = withoutPrefix.startsWith('@') ? withoutPrefix.slice(1) : withoutPrefix
+    if (!/^e\d+$/.test(withoutAt)) return null
+
+    return `@${withoutAt}`
+  }
+
+  private clearInspectionTargetRefs(sessionId: string): void {
+    this.inspectionTargetRefs.delete(sessionId)
+  }
+
+  private getExternalPageSession(sessionId: string): Nullable<ExternalBrowserPageSession> {
+    const session = this.externalPageSessions.get(sessionId)
+    if (!session) return null
+    if (session.driver.isDestroyed()) {
+      session.unsubscribeDownloads?.()
+      this.externalPageSessions.delete(sessionId)
+      return null
+    }
+
+    return session
+  }
+
+  private disposeExternalPageSession(
+    session?: LooseOptional<ExternalBrowserPageSession>,
+    options: { disposeHost?: boolean } = {}
+  ): void {
+    if (!session) return
+
+    session.unsubscribeDownloads?.()
+    this.disposeExternalPageDriver(session.driver)
+    if (options.disposeHost ?? true) {
+      session.disposeHost?.()
+    }
+  }
+
+  private disposeExternalPageDriver(driver?: LooseOptional<BrowserPageDriver>): void {
+    const disposable = driver as LooseOptional<{ dispose?: () => void }>
+    disposable?.dispose?.()
+  }
+
+  private registerExternalDownloadEvents(
+    sessionId: string,
+    session: ExternalBrowserPageSession
+  ): LooseOptional<() => void> {
+    return session.driver.onDownload?.((event) => {
+      const current = this.externalPageSessions.get(sessionId)
+      if (current?.driver !== session.driver) return
+
+      this.sessionManager.getPendingEventsBroker().handleIncomingDownload({
+        sessionId,
+        item: event.item,
+        url: event.url,
+      })
+    })
+  }
+
+  private getPageDriver(sessionId: string, session: BrowserSession): BrowserPageDriver {
+    return this.createPageDriver({
+      sessionId,
+      webContents: session.webContents,
+    })
+  }
+
   /** 检查页面结构。 */
   public async inspectPage(
     sessionId: string,
@@ -329,6 +863,23 @@ class ElectronBrowserRuntime {
     // inspectPage 会触碰共享 WebContents，需要通过 runReadOnly 跟导航保持顺序。
     return this.actionQueue.runReadOnly(sessionId, async () => {
       abortSignal?.throwIfAborted()
+      const externalSession = this.getExternalPageSession(sessionId)
+      if (externalSession) {
+        const inspection = await externalSession.driver.executeJavaScript<BrowserPageInspection>(
+          this.scripts.buildInspectionScript({
+            includeHtml: !!options.includeHtml,
+            maxTextChars: options.maxTextChars ?? 20_000,
+            maxHtmlChars: options.maxHtmlChars ?? 30_000,
+            maxElements: options.maxElements ?? 80,
+            ignoreSelectors: options.ignoreSelectors,
+          }),
+          true
+        )
+        this.storeInspectionTargetRefs(sessionId, inspection)
+        this.updateExternalPageStateFromInspection(sessionId, externalSession, inspection)
+        return inspection
+      }
+
       const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
       // E1: network idle 等待 — SPA 渲染完成后再抓取，避免拿到旧内容
       if (options.waitForNetworkIdle) {
@@ -342,15 +893,19 @@ class ElectronBrowserRuntime {
       const maxElements = options.maxElements ?? 80
 
       // 检查脚本在页面上下文中执行，返回纯 JSON 结构。
-      return session.webContents.executeJavaScript(
+      const driver = this.getPageDriver(sessionId, session)
+      const inspection = await driver.executeJavaScript<BrowserPageInspection>(
         this.scripts.buildInspectionScript({
           includeHtml: !!options.includeHtml,
           maxTextChars,
           maxHtmlChars,
           maxElements,
+          ignoreSelectors: options.ignoreSelectors,
         }),
         true
-      ) as Promise<BrowserPageInspection>
+      )
+      this.storeInspectionTargetRefs(sessionId, inspection)
+      return inspection
     })
   }
 
@@ -363,6 +918,9 @@ class ElectronBrowserRuntime {
   ): Promise<BrowserScreenshotArtifact> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
+      const externalSession = this.getExternalPageSession(sessionId)
+      if (externalSession) return this.captureExternalScreenshot(sessionId, context, externalSession, options)
+
       const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
       if (this.isWebContentsLoading(session.webContents)) {
         await this.pageWaiter.waitForNavigationToSettle(session.webContents, abortSignal)
@@ -394,6 +952,9 @@ class ElectronBrowserRuntime {
         }
 
         const metadata = await this.readScreenshotMetadata(session, elementLabels, stability)
+        if (labelOptions) {
+          this.storeScreenshotElementRefs(sessionId, metadata.elementLegend)
+        }
         const { image, capture } = await this.captureBrowserScreenshotImage(
           session,
           metadata,
@@ -452,35 +1013,299 @@ class ElectronBrowserRuntime {
   ): Promise<BrowserTargetActionResult> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
+      const externalSession = this.getExternalPageSession(sessionId)
+      if (externalSession) {
+        const hydratedOptions = this.hydrateTargetActionRefs(sessionId, options)
+        const clickMode = this.resolveTargetActionClickMode(externalSession.driver, hydratedOptions)
+        const beforeEffectSnapshot = await this.captureTargetActionEffectSnapshot(
+          externalSession.driver
+        )
+        const initialActionResult =
+          await externalSession.driver.executeJavaScript<BrowserTargetActionResult>(
+            this.scripts.buildTargetActionScript(hydratedOptions, { clickMode }),
+            true
+          )
+        const healedActionResult = await this.selfHealTargetActionAfterNotFound({
+          sessionId,
+          driver: externalSession.driver,
+          options: hydratedOptions,
+          result: initialActionResult,
+          clickMode,
+          externalSession,
+        })
+        const actionResult = await this.dispatchCoordinateTargetActionIfNeeded({
+          driver: externalSession.driver,
+          options: hydratedOptions,
+          result: healedActionResult,
+        })
+        const state = await this.refreshExternalPageState(
+          sessionId,
+          externalSession,
+          actionResult.url || context.url
+        )
+        const afterEffectSnapshot = actionResult.matched
+          ? await this.captureTargetActionEffectSnapshot(externalSession.driver)
+          : null
+        const effect = this.buildTargetActionEffect(
+          beforeEffectSnapshot,
+          afterEffectSnapshot
+        )
+        if (actionResult.matched && options.action === 'click') {
+          this.clearInspectionTargetRefs(sessionId)
+        }
+
+        return {
+          ...actionResult,
+          url: state.url || actionResult.url || context.url,
+          effect: toOptional(effect),
+          capturedAt: Date.now(),
+        }
+      }
+
       const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
-      const actionResult = (await session.webContents.executeJavaScript(
-        this.scripts.buildTargetActionScript(options),
+      const hydratedOptions = this.hydrateTargetActionRefs(sessionId, options)
+      const driver = this.getPageDriver(sessionId, session)
+      const clickMode = this.resolveTargetActionClickMode(driver, hydratedOptions)
+      const beforeEffectSnapshot = await this.captureTargetActionEffectSnapshot(driver)
+      const initialActionResult = await driver.executeJavaScript<BrowserTargetActionResult>(
+        this.scripts.buildTargetActionScript(hydratedOptions, { clickMode }),
         true
-      )) as BrowserTargetActionResult
+      )
+      const healedActionResult = await this.selfHealTargetActionAfterNotFound({
+        sessionId,
+        driver,
+        options: hydratedOptions,
+        result: initialActionResult,
+        clickMode,
+      })
+      const actionResult = await this.dispatchCoordinateTargetActionIfNeeded({
+        driver,
+        options: hydratedOptions,
+        result: healedActionResult,
+      })
 
       if (actionResult.matched) {
         void this.highlightTarget(
           session,
-          options.target,
-          actionResult.selector ?? options.target.css
+          hydratedOptions.target,
+          actionResult.selector ?? hydratedOptions.target.css
         )
       }
 
       if (actionResult.matched && options.action === 'click') {
         // 点击可能触发导航或 SPA 路由，等它稳定后再回传最终 URL。
         await this.pageWaiter.waitForTargetActionToSettle(session.webContents, abortSignal)
+        this.clearInspectionTargetRefs(sessionId)
       }
 
-      const finalUrl = session.webContents.getURL() || actionResult.url || context.url
+      const afterEffectSnapshot = actionResult.matched
+        ? await this.captureTargetActionEffectSnapshot(driver)
+        : null
+      const effect = this.buildTargetActionEffect(beforeEffectSnapshot, afterEffectSnapshot)
+      const finalUrl = driver.getURL() || actionResult.url || context.url
       session.url = finalUrl
       this.sessionManager.syncSessionSiteContext(sessionId, finalUrl)
 
       return {
         ...actionResult,
         url: finalUrl,
+        effect: toOptional(effect),
         capturedAt: Date.now(),
       }
     })
+  }
+
+  private async captureTargetActionEffectSnapshot(
+    driver: BrowserPageDriver
+  ): Promise<Nullable<BrowserTargetActionInternalEffectSnapshot>> {
+    try {
+      const value = await driver.executeJavaScript<unknown>(
+        this.scripts.buildActionEffectSnapshotScript()
+      )
+
+      return this.normalizeTargetActionEffectSnapshot(value)
+    } catch (error) {
+      this.log.debug('读取浏览器动作效果指纹失败', {
+        error: AppError.from(error).message,
+      })
+      return null
+    }
+  }
+
+  private normalizeTargetActionEffectSnapshot(
+    value: unknown
+  ): Nullable<BrowserTargetActionInternalEffectSnapshot> {
+    if (!isPlainObject(value)) return null
+    if (!isString(value.url)) return null
+    if (!isString(value.title)) return null
+    if (!isString(value.textHash)) return null
+    if (!isNumber(value.textLength)) return null
+    const textSampleLines = isArray(value.textSampleLines)
+      ? value.textSampleLines.filter(isString).slice(0, BrowserTargetActionEffectSampleLineLimit)
+      : []
+
+    return {
+      url: value.url,
+      title: value.title,
+      textHash: value.textHash,
+      textLength: Math.max(0, Math.round(value.textLength)),
+      textSampleLines,
+      textSampleTruncated: isBoolean(value.textSampleTruncated) ? value.textSampleTruncated : false,
+    }
+  }
+
+  private buildTargetActionEffect(
+    before: Nullable<BrowserTargetActionInternalEffectSnapshot>,
+    after: Nullable<BrowserTargetActionInternalEffectSnapshot>
+  ): Nullable<BrowserTargetActionEffect> {
+    if (!before || !after) return null
+
+    const textDiff = this.diffTargetActionTextSamples(before, after)
+
+    return {
+      observed: true,
+      urlChanged: before.url !== after.url,
+      titleChanged: before.title !== after.title,
+      textChanged: before.textHash !== after.textHash || before.textLength !== after.textLength,
+      textDiff,
+      before: this.toPublicTargetActionEffectSnapshot(before),
+      after: this.toPublicTargetActionEffectSnapshot(after),
+    }
+  }
+
+  private toPublicTargetActionEffectSnapshot(
+    snapshot: BrowserTargetActionInternalEffectSnapshot
+  ): BrowserTargetActionEffectSnapshot {
+    return {
+      url: snapshot.url,
+      title: snapshot.title,
+      textHash: snapshot.textHash,
+      textLength: snapshot.textLength,
+    }
+  }
+
+  private diffTargetActionTextSamples(
+    before: BrowserTargetActionInternalEffectSnapshot,
+    after: BrowserTargetActionInternalEffectSnapshot
+  ): BrowserTargetActionTextDiff {
+    const unchanged = this.countLongestCommonSubsequence(
+      before.textSampleLines,
+      after.textSampleLines
+    )
+    const additions = Math.max(0, after.textSampleLines.length - unchanged)
+    const removals = Math.max(0, before.textSampleLines.length - unchanged)
+
+    return {
+      changed: additions > 0 || removals > 0,
+      additions,
+      removals,
+      unchanged,
+      truncated: before.textSampleTruncated || after.textSampleTruncated,
+    }
+  }
+
+  private countLongestCommonSubsequence(before: string[], after: string[]): number {
+    if (before.isEmpty || after.isEmpty) return 0
+
+    let previous = Array.from({ length: after.length + 1 }, () => 0)
+    for (const beforeLine of before) {
+      const current = Array.from({ length: after.length + 1 }, () => 0)
+      after.forEach((afterLine, afterIndex) => {
+        current[afterIndex + 1] = beforeLine === afterLine
+          ? previous[afterIndex] + 1
+          : Math.max(previous[afterIndex + 1], current[afterIndex])
+      })
+      previous = current
+    }
+
+    return previous[after.length] ?? 0
+  }
+
+  private resolveTargetActionClickMode(
+    driver: BrowserPageDriver,
+    options: BrowserTargetActionOptions
+  ): BrowserTargetActionClickMode {
+    if (options.action !== 'click') return 'dom'
+    if (!driver.clickCoordinates) return 'dom'
+
+    return 'coordinate'
+  }
+
+  private async dispatchCoordinateTargetActionIfNeeded(input: {
+    driver: BrowserPageDriver
+    options: BrowserTargetActionOptions
+    result: BrowserTargetActionResult
+  }): Promise<BrowserTargetActionResult> {
+    if (input.options.action === 'hover') return this.dispatchCoordinateTargetHoverIfNeeded(input)
+    if (input.options.action !== 'click') return input.result
+    if (!input.result.matched || input.result.clickMethod !== 'coordinate') return input.result
+
+    const clickPoint = this.readTargetActionClickPoint(input.result.clickPoint)
+    if (!clickPoint || !input.driver.clickCoordinates) return {
+        ...input.result,
+        matched: false,
+        failureReason: 'not-interactable',
+      }
+
+    try {
+      await input.driver.clickCoordinates({
+        x: clickPoint.x,
+        y: clickPoint.y,
+        button: 'left',
+        clickCount: 1,
+        waitForNavigation: false,
+      })
+
+      return input.result
+    } catch (error) {
+      this.log.debug('坐标目标点击失败，回退 DOM click', {
+        error: AppError.from(error).message,
+      })
+
+      return input.driver.executeJavaScript<BrowserTargetActionResult>(
+        this.scripts.buildTargetActionScript(input.options, { clickMode: 'dom' }),
+        true
+      )
+    }
+  }
+
+  private async dispatchCoordinateTargetHoverIfNeeded(input: {
+    driver: BrowserPageDriver
+    result: BrowserTargetActionResult
+  }): Promise<BrowserTargetActionResult> {
+    if (!input.result.matched || input.result.clickMethod !== 'coordinate') return input.result
+
+    const hoverPoint = this.readTargetActionClickPoint(input.result.clickPoint)
+    if (!hoverPoint || !input.driver.moveMouse) return {
+        ...input.result,
+        matched: false,
+        failureReason: 'not-interactable',
+      }
+
+    await input.driver.moveMouse({
+      x: hoverPoint.x,
+      y: hoverPoint.y,
+    })
+
+    return input.result
+  }
+
+  private readTargetActionClickPoint(
+    value: BrowserTargetActionResult['clickPoint']
+  ): Nullable<{ x: number; y: number }> {
+    return this.readBrowserPointerPoint(value)
+  }
+
+  private readBrowserPointerPoint(
+    value: Nullable<{ x: number; y: number }> | undefined
+  ): Nullable<{ x: number; y: number }> {
+    if (!value) return null
+    if (!Number.isFinite(value.x) || !Number.isFinite(value.y)) return null
+
+    return {
+      x: Math.round(value.x),
+      y: Math.round(value.y),
+    }
   }
 
   /** 执行浏览器导航动作。 */
@@ -492,6 +1317,9 @@ class ElectronBrowserRuntime {
   ): Promise<BrowserPageNavigationResult> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
+      const externalSession = this.getExternalPageSession(sessionId)
+      if (externalSession) return this.navigateExternalPage(sessionId, externalSession, context, options)
+
       const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
       let navigated = false
 
@@ -538,6 +1366,9 @@ class ElectronBrowserRuntime {
       const finalUrl = this.resolveCurrentPageUrl(session, context.url)
       session.url = finalUrl
       this.sessionManager.syncSessionSiteContext(sessionId, finalUrl)
+      if (navigated) {
+        this.clearInspectionTargetRefs(sessionId)
+      }
 
       return this.buildNavigationResult(session, options.action, navigated)
     })
@@ -578,6 +1409,16 @@ class ElectronBrowserRuntime {
   ): Promise<BrowserPageScrollResult> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
+      const externalSession = this.getExternalPageSession(sessionId)
+      if (externalSession) {
+        const result = await externalSession.driver.executeJavaScript<BrowserPageScrollResult>(
+          this.scripts.buildScrollScript(options),
+          true
+        )
+        this.syncExternalPageStateFromScriptResult(sessionId, externalSession, result, context.url)
+        return result
+      }
+
       const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
 
       // 滚动脚本返回滚动位置和最大滚动范围。
@@ -597,6 +1438,16 @@ class ElectronBrowserRuntime {
   ): Promise<BrowserElementQueryResult> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
+      const externalSession = this.getExternalPageSession(sessionId)
+      if (externalSession) {
+        const result = await externalSession.driver.executeJavaScript<BrowserElementQueryResult>(
+          this.scripts.buildElementQueryScript(options),
+          true
+        )
+        this.syncExternalPageStateFromScriptResult(sessionId, externalSession, result, context.url)
+        return result
+      }
+
       const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
 
       const result = (await session.webContents.executeJavaScript(
@@ -631,7 +1482,10 @@ class ElectronBrowserRuntime {
   ): Promise<BrowserPendingEventsResult> {
     return this.actionQueue.runReadOnly(sessionId, async () => {
       abortSignal?.throwIfAborted()
-      await this.getLivePageSessionUnlocked(sessionId, abortSignal)
+      const externalSession = this.getExternalPageSession(sessionId)
+      if (!externalSession) {
+        await this.getLivePageSessionUnlocked(sessionId, abortSignal)
+      }
 
       return {
         pending: this.sessionManager.getPendingEventsBroker().listPendingEvents(sessionId),
@@ -649,7 +1503,10 @@ class ElectronBrowserRuntime {
   ): Promise<BrowserHandleDialogResult> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
-      await this.getLivePageSessionUnlocked(sessionId, abortSignal)
+      const externalSession = this.getExternalPageSession(sessionId)
+      if (!externalSession) {
+        await this.getLivePageSessionUnlocked(sessionId, abortSignal)
+      }
 
       return this.sessionManager.getPendingEventsBroker().resolveDialog({
         sessionId,
@@ -669,7 +1526,10 @@ class ElectronBrowserRuntime {
   ): Promise<BrowserHandleDownloadResult> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
-      await this.getLivePageSessionUnlocked(sessionId, abortSignal)
+      const externalSession = this.getExternalPageSession(sessionId)
+      if (!externalSession) {
+        await this.getLivePageSessionUnlocked(sessionId, abortSignal)
+      }
 
       const savePath =
         options.action === 'accept' && options.savePath
@@ -694,9 +1554,61 @@ class ElectronBrowserRuntime {
   ): Promise<BrowserFetchResourceResult> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
-      const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
+      const externalSession = this.getExternalPageSession(sessionId)
       const targetUrl = this.normalizeFetchResourceUrl(options.url)
       const artifactPath = this.resolveWorkspaceFilePath(context.workspaceRoot, options.savePath)
+      if (externalSession) {
+        if (!externalSession.driver.fetchResource) {
+          throw new AppError('VALIDATION', '当前外部浏览器 driver 不支持资源抓取。')
+        }
+        const referer =
+          options.referer?.trim() || this.resolveExternalPageUrl(externalSession, context.url)
+        const response = await externalSession.driver.fetchResource({
+          url: targetUrl,
+          referer,
+        })
+        const status = response.status
+        if (!response.ok) {
+          throw new AppError('VALIDATION', `资源下载失败：HTTP ${status}`, undefined, {
+            url: targetUrl,
+            status,
+          })
+        }
+        if (
+          isFiniteNumber(response.contentLength) &&
+          response.contentLength > DefaultFetchResourceMaxBytes
+        ) {
+          throw new AppError(
+            'VALIDATION',
+            `资源过大（${response.contentLength} 字节），超过 ${DefaultFetchResourceMaxBytes} 字节上限。`,
+            undefined,
+            { url: targetUrl, bytes: response.contentLength }
+          )
+        }
+        if (response.bytes.byteLength > DefaultFetchResourceMaxBytes) {
+          throw new AppError(
+            'VALIDATION',
+            `资源过大（${response.bytes.byteLength} 字节），超过 ${DefaultFetchResourceMaxBytes} 字节上限。`,
+            undefined,
+            { url: targetUrl, bytes: response.bytes.byteLength }
+          )
+        }
+
+        await mkdir(dirname(artifactPath.path), { recursive: true })
+        await writeFile(artifactPath.path, response.bytes)
+
+        return {
+          url: targetUrl,
+          path: artifactPath.path,
+          relativePath: artifactPath.relativePath,
+          mimeType: response.mimeType,
+          bytes: response.bytes.byteLength,
+          status,
+          capturedAt: Date.now(),
+        }
+      }
+
+      const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
       const referer =
         options.referer?.trim() || this.resolveCurrentPageUrl(session, context.url) || context.url
 
@@ -763,10 +1675,33 @@ class ElectronBrowserRuntime {
   ): Promise<BrowserListMediaSourcesResult> {
     return this.actionQueue.runReadOnly(sessionId, async () => {
       abortSignal?.throwIfAborted()
-      const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
+      const externalSession = this.getExternalPageSession(sessionId)
       const limit = this.clampInteger(options.limit, 1, 200, DefaultListMediaSourcesLimit)
       const includeDataUrls = !!options.includeDataUrls
       const includeBlobUrls = !!options.includeBlobUrls
+      if (externalSession) {
+        const result = await externalSession.driver.executeJavaScript<{
+          items?: unknown
+          truncated?: boolean
+        }>(
+          this.scripts.buildListMediaSourcesScript({
+            limit,
+            includeDataUrls,
+            includeBlobUrls,
+          }),
+          true
+        )
+        this.syncExternalPageStateFromScriptResult(sessionId, externalSession, result, context.url)
+
+        return {
+          url: this.resolveExternalPageUrl(externalSession, context.url),
+          items: this.normalizeMediaSourceItems(result.items),
+          truncated: !!result.truncated,
+          capturedAt: Date.now(),
+        }
+      }
+
+      const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
 
       const result = (await session.webContents.executeJavaScript(
         this.scripts.buildListMediaSourcesScript({
@@ -795,9 +1730,31 @@ class ElectronBrowserRuntime {
   ): Promise<BrowserListPageResourcesResult> {
     return this.actionQueue.runReadOnly(sessionId, async () => {
       abortSignal?.throwIfAborted()
-      const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
+      const externalSession = this.getExternalPageSession(sessionId)
       const limit = this.clampInteger(options.limit, 1, 500, 120)
       const includeIframes = !isFalse(options.includeIframes)
+      if (externalSession) {
+        const result = await externalSession.driver.executeJavaScript<{
+          links?: unknown
+          iframes?: unknown
+          resourceOrigins?: unknown
+          mediaCount?: unknown
+          truncated?: boolean
+        }>(this.scripts.buildPageResourcesScript({ limit, includeIframes }), true)
+        this.syncExternalPageStateFromScriptResult(sessionId, externalSession, result, context.url)
+
+        return {
+          url: this.resolveExternalPageUrl(externalSession, context.url),
+          links: this.normalizePageResourceLinks(result.links),
+          iframes: this.normalizePageResourceIframes(result.iframes),
+          resourceOrigins: this.normalizePageResourceOrigins(result.resourceOrigins, context.url),
+          mediaCount: this.clampInteger(this.readFiniteNumber(result.mediaCount), 0, 100_000, 0),
+          truncated: !!result.truncated,
+          capturedAt: Date.now(),
+        }
+      }
+
+      const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
 
       const result = (await session.webContents.executeJavaScript(
         this.scripts.buildPageResourcesScript({ limit, includeIframes }),
@@ -805,6 +1762,7 @@ class ElectronBrowserRuntime {
       )) as {
         links?: unknown
         iframes?: unknown
+        resourceOrigins?: unknown
         mediaCount?: unknown
         truncated?: boolean
       }
@@ -813,6 +1771,7 @@ class ElectronBrowserRuntime {
         url: this.resolveCurrentPageUrl(session, context.url),
         links: this.normalizePageResourceLinks(result.links),
         iframes: this.normalizePageResourceIframes(result.iframes),
+        resourceOrigins: this.normalizePageResourceOrigins(result.resourceOrigins, context.url),
         mediaCount: this.clampInteger(this.readFiniteNumber(result.mediaCount), 0, 100_000, 0),
         truncated: !!result.truncated,
         capturedAt: Date.now(),
@@ -829,6 +1788,33 @@ class ElectronBrowserRuntime {
   ): Promise<BrowserExportPagePdfResult> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
+      const externalSession = this.getExternalPageSession(sessionId)
+      if (externalSession) {
+        if (!externalSession.driver.printToPdf) {
+          throw new AppError('VALIDATION', '当前外部浏览器 driver 不支持 PDF 导出。')
+        }
+        const pdfBuffer = await externalSession.driver.printToPdf({
+          printBackground: !isFalse(options.printBackground),
+        })
+        const defaultPath = `artifacts/exports/page-${new Date().toISOString().replace(/[:.]/g, '-')}.pdf`
+        const artifactPath = this.resolveWorkspaceFilePath(
+          context.workspaceRoot,
+          options.savePath ?? defaultPath
+        )
+        const state = await this.refreshExternalPageState(sessionId, externalSession, context.url)
+
+        await mkdir(dirname(artifactPath.path), { recursive: true })
+        await writeFile(artifactPath.path, pdfBuffer)
+
+        return {
+          url: state.url || context.url,
+          path: artifactPath.path,
+          relativePath: artifactPath.relativePath,
+          bytes: pdfBuffer.byteLength,
+          capturedAt: Date.now(),
+        }
+      }
+
       const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
       const pdfBuffer = await session.webContents.printToPDF({
         printBackground: !isFalse(options.printBackground),
@@ -861,7 +1847,10 @@ class ElectronBrowserRuntime {
   ): Promise<BrowserHandlePermissionResult> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
-      await this.getLivePageSessionUnlocked(sessionId, abortSignal)
+      const externalSession = this.getExternalPageSession(sessionId)
+      if (!externalSession) {
+        await this.getLivePageSessionUnlocked(sessionId, abortSignal)
+      }
 
       return this.sessionManager.getPendingEventsBroker().resolvePermission({
         sessionId,
@@ -880,8 +1869,47 @@ class ElectronBrowserRuntime {
   ): Promise<BrowserUploadFileResult> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
-      const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
+      const externalSession = this.getExternalPageSession(sessionId)
       const absolutePath = this.resolveUploadFilePath(context.workspaceRoot, options.filePath)
+      if (externalSession) {
+        if (!externalSession.driver.setFileInputFiles) {
+          throw new AppError('VALIDATION', '当前外部浏览器 driver 不支持文件上传。')
+        }
+        const locator = await externalSession.driver.executeJavaScript<{
+          matched: boolean
+          selector: Nullable<string>
+        }>(this.scripts.buildResolveFileInputScript(options.target), true)
+        this.syncExternalPageStateFromScriptResult(sessionId, externalSession, locator, context.url)
+
+        if (!locator.matched || !locator.selector)
+          return {
+            matched: false,
+            selector: toNullable(locator.selector),
+            files: [],
+            capturedAt: Date.now(),
+          }
+
+        const matched = await externalSession.driver.setFileInputFiles({
+          selector: locator.selector,
+          files: [absolutePath],
+        })
+        if (!matched)
+          return {
+            matched: false,
+            selector: locator.selector,
+            files: [],
+            capturedAt: Date.now(),
+          }
+
+        return {
+          matched: true,
+          selector: locator.selector,
+          files: [absolutePath],
+          capturedAt: Date.now(),
+        }
+      }
+
+      const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
 
       const locator = (await session.webContents.executeJavaScript(
         this.scripts.buildResolveFileInputScript(options.target),
@@ -1082,6 +2110,50 @@ class ElectronBrowserRuntime {
       .filter((entry): entry is BrowserListPageResourcesResult['iframes'][number] => !!entry)
   }
 
+  private normalizePageResourceOrigins(
+    value: unknown,
+    fallbackUrl: string
+  ): BrowserListPageResourcesResult['resourceOrigins'] {
+    const pageOrigin = this.resolveOrigin(fallbackUrl)
+    if (!isPlainObject(value)) return {
+        pageOrigin,
+        sameOrigin: [],
+        crossOrigin: [],
+        totalUniqueOrigins: 0,
+      }
+
+    const sameOrigin = this.normalizeOriginList(value.sameOrigin)
+    const crossOrigin = this.normalizeOriginList(value.crossOrigin)
+    const uniqueOrigins = new Set([...sameOrigin, ...crossOrigin])
+
+    return {
+      pageOrigin: this.normalizeOriginValue(value.pageOrigin) ?? pageOrigin,
+      sameOrigin,
+      crossOrigin,
+      totalUniqueOrigins: Math.max(
+        uniqueOrigins.size,
+        Math.round(this.readFiniteNumber(value.totalUniqueOrigins) ?? uniqueOrigins.size)
+      ),
+    }
+  }
+
+  private normalizeOriginList(value: unknown): string[] {
+    if (!isArray(value)) return []
+
+    return [...new Set(value.map((origin) => this.normalizeOriginValue(origin)).filter(isString))]
+      .sort()
+  }
+
+  private normalizeOriginValue(value: unknown): Nullable<string> {
+    if (!isString(value) || !URL.canParse(value)) return null
+
+    return new URL(value).origin
+  }
+
+  private resolveOrigin(url: string): string {
+    return URL.canParse(url) ? new URL(url).origin : ''
+  }
+
   /** 读取页面诊断记录。 */
   public async getPageDiagnostics(
     sessionId: string,
@@ -1091,6 +2163,23 @@ class ElectronBrowserRuntime {
   ): Promise<BrowserPageDiagnostics> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
+      const externalSession = this.getExternalPageSession(sessionId)
+      if (externalSession) {
+        const limit = this.clampInteger(options.limit, 1, this.diagnostics.maxEntries, 100)
+        const entries = externalSession.driver.readDiagnostics?.({
+          limit,
+          clear: options.clear,
+        }) ?? []
+        const state = await this.refreshExternalPageState(sessionId, externalSession, context.url)
+        return {
+          url: state.url || context.url,
+          title: state.title || null,
+          entries,
+          summary: this.summarizePageDiagnostics(entries),
+          capturedAt: Date.now(),
+        }
+      }
+
       const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
       const limit = this.clampInteger(options.limit, 1, this.diagnostics.maxEntries, 100)
       const entries = session.diagnostics.slice(-limit)
@@ -1104,9 +2193,77 @@ class ElectronBrowserRuntime {
         url: this.resolveCurrentPageUrl(session, context.url),
         title: session.webContents.getTitle() || null,
         entries,
+        summary: this.summarizePageDiagnostics(entries),
         capturedAt: Date.now(),
       }
     })
+  }
+
+  private summarizePageDiagnostics(
+    entries: BrowserPageDiagnostics['entries']
+  ): BrowserPageDiagnostics['summary'] {
+    const byLevel: Record<string, number> = {}
+    const byKind: Record<string, number> = {}
+    const byOrigin: Record<string, number> = {}
+    const byStatus: Record<string, number> = {}
+    const byResourceType: Record<string, number> = {}
+
+    for (const entry of entries) {
+      this.incrementCount(byLevel, entry.level)
+      this.incrementCount(byKind, entry.kind)
+
+      const origin = entry.url ? this.resolveOrigin(entry.url) : ''
+      if (origin) this.incrementCount(byOrigin, origin)
+
+      const status = this.readDiagnosticNetworkStatus(entry)
+      if (isNotNull(status)) this.incrementCount(byStatus, String(status))
+
+      const resourceType = this.readDiagnosticResourceType(entry)
+      if (resourceType) this.incrementCount(byResourceType, resourceType)
+    }
+
+    return {
+      total: entries.length,
+      byLevel: this.sortCountRecord(byLevel),
+      byKind: this.sortCountRecord(byKind),
+      byOrigin: this.sortCountRecord(byOrigin),
+      byStatus: this.sortCountRecord(byStatus),
+      byResourceType: this.sortCountRecord(byResourceType),
+    }
+  }
+
+  private incrementCount(record: Record<string, number>, key: string): void {
+    record[key] = (record[key] ?? 0) + 1
+  }
+
+  private sortCountRecord(record: Record<string, number>): Record<string, number> {
+    return Object.fromEntries(
+      Object.entries(record).sort(([left], [right]) => left.localeCompare(right))
+    )
+  }
+
+  private readDiagnosticNetworkStatus(
+    entry: BrowserPageDiagnostics['entries'][number]
+  ): Nullable<number> {
+    if (entry.kind !== 'network') return null
+
+    const detailStatus = isPlainObject(entry.details) ? entry.details.status : null
+    const status = isFiniteNumber(detailStatus) ? detailStatus : entry.code
+    if (!isFiniteNumber(status) || status <= 0) return null
+
+    return Math.round(status)
+  }
+
+  private readDiagnosticResourceType(
+    entry: BrowserPageDiagnostics['entries'][number]
+  ): Nullable<string> {
+    if (entry.kind !== 'network') return null
+    if (!isPlainObject(entry.details)) return null
+
+    const resourceType = entry.details.resourceType
+    if (!isString(resourceType)) return null
+
+    return resourceType.trim() || null
   }
 
   /** 向当前焦点输入文本。 */
@@ -1118,6 +2275,20 @@ class ElectronBrowserRuntime {
   ): Promise<BrowserTypeTextResult> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
+      const externalSession = this.getExternalPageSession(sessionId)
+      if (externalSession) {
+        if (!externalSession.driver.typeText) {
+          throw new AppError('VALIDATION', '当前外部浏览器 driver 不支持文本输入。')
+        }
+        await externalSession.driver.typeText(options)
+        const state = await this.refreshExternalPageState(sessionId, externalSession, context.url)
+        return {
+          url: state.url || context.url,
+          textLength: options.text.length,
+          capturedAt: Date.now(),
+        }
+      }
+
       const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
 
       await session.webContents.insertText(options.text)
@@ -1139,20 +2310,40 @@ class ElectronBrowserRuntime {
   ): Promise<BrowserPressKeyResult> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
+      const normalized = normalizeBrowserPressKeyOptions(options)
+      const externalSession = this.getExternalPageSession(sessionId)
+      if (externalSession) {
+        if (!externalSession.driver.pressKey) {
+          throw new AppError('VALIDATION', '当前外部浏览器 driver 不支持键盘输入。')
+        }
+        const repeat = this.clampInteger(normalized.repeat, 1, 50, 1)
+        await externalSession.driver.pressKey({
+          ...normalized,
+          repeat,
+        })
+        const state = await this.refreshExternalPageState(sessionId, externalSession, context.url)
+        return {
+          url: state.url || context.url,
+          key: options.key,
+          repeat,
+          capturedAt: Date.now(),
+        }
+      }
+
       const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
-      const repeat = this.clampInteger(options.repeat, 1, 50, 1)
-      const modifiers = options.modifiers ?? []
+      const repeat = this.clampInteger(normalized.repeat, 1, 50, 1)
+      const modifiers = normalized.modifiers ?? []
 
       for (let index = 0; index < repeat; index += 1) {
         abortSignal?.throwIfAborted()
         session.webContents.sendInputEvent({
           type: 'keyDown',
-          keyCode: options.key,
+          keyCode: normalized.key,
           modifiers,
         })
         session.webContents.sendInputEvent({
           type: 'keyUp',
-          keyCode: options.key,
+          keyCode: normalized.key,
           modifiers,
         })
       }
@@ -1184,6 +2375,32 @@ class ElectronBrowserRuntime {
   ): Promise<BrowserClickCoordinatesResult> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
+      const externalSession = this.getExternalPageSession(sessionId)
+      if (externalSession) {
+        if (!externalSession.driver.clickCoordinates) {
+          throw new AppError('VALIDATION', '当前外部浏览器 driver 不支持坐标点击。')
+        }
+        const point = this.clampExternalViewportPoint(options.x, options.y)
+        const button = options.button ?? 'left'
+        const clickCount = this.clampInteger(options.clickCount, 1, 5, 1)
+        await externalSession.driver.clickCoordinates({
+          ...options,
+          x: point.x,
+          y: point.y,
+          button,
+          clickCount,
+        })
+        const state = await this.refreshExternalPageState(sessionId, externalSession, context.url)
+        return {
+          url: state.url || context.url,
+          x: point.x,
+          y: point.y,
+          button,
+          clickCount,
+          capturedAt: Date.now(),
+        }
+      }
+
       const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
       const point = await this.clampViewportPoint(session, options.x, options.y)
       const { x, y } = point
@@ -1219,6 +2436,124 @@ class ElectronBrowserRuntime {
     })
   }
 
+  /** 按两个目标元素中心点执行拖拽。 */
+  public async dragTargets(
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserDragOptions,
+    abortSignal?: AbortSignal
+  ): Promise<BrowserDragResult> {
+    return this.actionQueue.run(sessionId, async () => {
+      abortSignal?.throwIfAborted()
+      const steps = this.clampInteger(options.steps, 1, 60, 10)
+      const externalSession = this.getExternalPageSession(sessionId)
+      if (externalSession) return this.dragTargetsWithDriver({
+          sessionId,
+          context,
+          driver: externalSession.driver,
+          options,
+          steps,
+          externalSession,
+        })
+
+      const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
+      const driver = this.getPageDriver(sessionId, session)
+
+      return this.dragTargetsWithDriver({
+        sessionId,
+        context,
+        driver,
+        options,
+        steps,
+        session,
+        abortSignal,
+      })
+    })
+  }
+
+  private async dragTargetsWithDriver(input: {
+    sessionId: string
+    context: BrowserSiteContext
+    driver: BrowserPageDriver
+    options: BrowserDragOptions
+    steps: number
+    session?: BrowserSession
+    externalSession?: ExternalBrowserPageSession
+    abortSignal?: AbortSignal
+  }): Promise<BrowserDragResult> {
+    if (!input.driver.dragCoordinates) {
+      throw new AppError('VALIDATION', '当前浏览器 driver 不支持拖拽。')
+    }
+
+    const resolved = await input.driver.executeJavaScript<BrowserDragResult>(
+      this.scripts.buildDragTargetScript(input.options),
+      true
+    )
+    if (!resolved.matched) return {
+        ...resolved,
+        steps: input.steps,
+        capturedAt: Date.now(),
+      }
+
+    const sourcePoint = this.readBrowserPointerPoint(resolved.source.point)
+    const targetPoint = this.readBrowserPointerPoint(resolved.target.point)
+    if (!sourcePoint || !targetPoint) return {
+        ...resolved,
+        matched: false,
+        startX: toNullable(sourcePoint?.x),
+        startY: toNullable(sourcePoint?.y),
+        endX: toNullable(targetPoint?.x),
+        endY: toNullable(targetPoint?.y),
+        steps: input.steps,
+        failureReason: 'not-interactable',
+        capturedAt: Date.now(),
+      }
+
+    const source = input.session
+      ? await this.clampViewportPoint(input.session, sourcePoint.x, sourcePoint.y)
+      : this.clampExternalViewportPoint(sourcePoint.x, sourcePoint.y)
+    const target = input.session
+      ? await this.clampViewportPoint(input.session, targetPoint.x, targetPoint.y)
+      : this.clampExternalViewportPoint(targetPoint.x, targetPoint.y)
+
+    await input.driver.dragCoordinates({
+      startX: source.x,
+      startY: source.y,
+      endX: target.x,
+      endY: target.y,
+      steps: input.steps,
+    })
+
+    if (input.session && input.options.waitForNavigation) {
+      await this.pageWaiter.waitForTargetActionToSettle(input.session.webContents, input.abortSignal)
+    }
+
+    const state = input.externalSession
+      ? await this.refreshExternalPageState(
+        input.sessionId,
+        input.externalSession,
+        resolved.url || input.context.url
+      )
+      : null
+    const finalUrl = state?.url || input.driver.getURL() || resolved.url || input.context.url
+    if (input.session) {
+      input.session.url = finalUrl
+      this.sessionManager.syncSessionSiteContext(input.sessionId, finalUrl)
+    }
+
+    return {
+      ...resolved,
+      url: finalUrl,
+      startX: source.x,
+      startY: source.y,
+      endX: target.x,
+      endY: target.y,
+      steps: input.steps,
+      failureReason: null,
+      capturedAt: Date.now(),
+    }
+  }
+
   /** 移动鼠标并更新虚拟指针。 */
   public async moveMouse(
     sessionId: string,
@@ -1228,6 +2563,22 @@ class ElectronBrowserRuntime {
   ): Promise<BrowserMoveMouseResult> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
+      const externalSession = this.getExternalPageSession(sessionId)
+      if (externalSession) {
+        if (!externalSession.driver.moveMouse) {
+          throw new AppError('VALIDATION', '当前外部浏览器 driver 不支持鼠标移动。')
+        }
+        const point = this.clampExternalViewportPoint(options.x, options.y)
+        await externalSession.driver.moveMouse(point)
+        const state = await this.refreshExternalPageState(sessionId, externalSession, context.url)
+        return {
+          url: state.url || context.url,
+          x: point.x,
+          y: point.y,
+          capturedAt: Date.now(),
+        }
+      }
+
       const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
       const point = await this.clampViewportPoint(session, options.x, options.y)
       const { x, y } = point
@@ -1255,12 +2606,66 @@ class ElectronBrowserRuntime {
   ): Promise<BrowserWaitForSelectorResult> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
+      const externalSession = this.getExternalPageSession(sessionId)
+      if (externalSession) {
+        const result = await externalSession.driver.executeJavaScript<BrowserWaitForSelectorResult>(
+          this.scripts.buildWaitForSelectorScript(options),
+          true
+        )
+        this.syncExternalPageStateFromScriptResult(sessionId, externalSession, result, context.url)
+        return result
+      }
+
       const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
 
       return session.webContents.executeJavaScript(
         this.scripts.buildWaitForSelectorScript(options),
         true
       ) as Promise<BrowserWaitForSelectorResult>
+    })
+  }
+
+  /** 等待页面 readyState 或短暂停顿，供异步渲染和轻量加载稳定。 */
+  public async waitForPage(
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserPageWaitOptions,
+    abortSignal?: AbortSignal
+  ): Promise<BrowserPageWaitResult> {
+    return this.actionQueue.run(sessionId, async () => {
+      abortSignal?.throwIfAborted()
+      const externalSession = this.getExternalPageSession(sessionId)
+      if (externalSession) {
+        if (options.loadState === 'networkidle') {
+          if (!externalSession.driver.waitForNetworkIdle) {
+            throw new AppError('VALIDATION', '当前外部浏览器 driver 不支持 networkidle 等待。')
+          }
+          await externalSession.driver.waitForNetworkIdle({
+            idleMs: 500,
+            timeoutMs: options.timeoutMs ?? 5000,
+          })
+        }
+        const result = await externalSession.driver.executeJavaScript<BrowserPageWaitResult>(
+          this.scripts.buildPageWaitScript(options),
+          true
+        )
+        this.syncExternalPageStateFromScriptResult(sessionId, externalSession, result, context.url)
+        return result
+      }
+
+      const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
+      if (options.loadState === 'networkidle') {
+        await this.pageWaiter.waitForNetworkIdle(
+          session.webContents,
+          500,
+          options.timeoutMs ?? 5000
+        )
+      }
+
+      return session.webContents.executeJavaScript(
+        this.scripts.buildPageWaitScript(options),
+        true
+      ) as Promise<BrowserPageWaitResult>
     })
   }
 
@@ -1273,9 +2678,24 @@ class ElectronBrowserRuntime {
   ): Promise<BrowserViewportResult> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
-      const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
       const width = this.clampInteger(options.width, 320, 3840, DEFAULT_BROWSER_VIEWPORT.width)
       const height = this.clampInteger(options.height, 240, 2160, DEFAULT_BROWSER_VIEWPORT.height)
+      const externalSession = this.getExternalPageSession(sessionId)
+      if (externalSession) {
+        if (!externalSession.driver.setViewport) {
+          throw new AppError('VALIDATION', '当前外部浏览器 driver 不支持 viewport 调整。')
+        }
+        await externalSession.driver.setViewport({ width, height })
+        const state = await this.refreshExternalPageState(sessionId, externalSession, context.url)
+        return {
+          url: state.url || context.url,
+          width,
+          height,
+          capturedAt: Date.now(),
+        }
+      }
+
+      const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
 
       // 真实大小由 renderer 容器决定；这里返回规范化后的目标值供调用方记录。
       return {
@@ -1296,6 +2716,27 @@ class ElectronBrowserRuntime {
   ): Promise<BrowserPageZoomResult> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
+      const externalSession = this.getExternalPageSession(sessionId)
+      if (externalSession) {
+        if (!externalSession.driver.setPageZoomFactor) {
+          throw new AppError('VALIDATION', '当前外部浏览器 driver 不支持页面缩放。')
+        }
+        const previousZoomFactor = this.clampZoomFactor(
+          externalSession.driver.getPageZoomFactor?.(),
+          1
+        )
+        const zoomFactor = this.resolvePageZoomFactor(options, previousZoomFactor)
+        await externalSession.driver.setPageZoomFactor(zoomFactor)
+        const state = await this.refreshExternalPageState(sessionId, externalSession, context.url)
+
+        return {
+          url: state.url || context.url,
+          zoomFactor,
+          previousZoomFactor,
+          capturedAt: Date.now(),
+        }
+      }
+
       const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
       const previousZoomFactor = this.clampZoomFactor(session.webContents.getZoomFactor(), 1)
       const zoomFactor = this.resolvePageZoomFactor(options, previousZoomFactor)
@@ -1312,6 +2753,132 @@ class ElectronBrowserRuntime {
     })
   }
 
+  /** 配置外部 CDP 浏览器页面网络状态。 */
+  public async configureNetwork(
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserNetworkControlOptions,
+    abortSignal?: AbortSignal
+  ): Promise<BrowserNetworkControlResult> {
+    return this.actionQueue.run(sessionId, async () => {
+      abortSignal?.throwIfAborted()
+      const externalSession = this.getExternalPageSession(sessionId)
+      if (!externalSession) {
+        throw new AppError('VALIDATION', '网络控制仅支持外部 CDP 浏览器。')
+      }
+      if (!externalSession.driver.configureNetwork) {
+        throw new AppError('VALIDATION', '当前外部浏览器 driver 不支持网络控制。')
+      }
+
+      const networkState = await externalSession.driver.configureNetwork(options)
+      const state = await this.refreshExternalPageState(sessionId, externalSession, context.url)
+      return {
+        url: state.url || context.url,
+        offline: networkState.offline,
+        extraHTTPHeaders: networkState.extraHTTPHeaders,
+        blockedURLPatterns: networkState.blockedURLPatterns,
+        blockedResourceTypes: networkState.blockedResourceTypes,
+        mockResponses: networkState.mockResponses,
+        capturedAt: Date.now(),
+      }
+    })
+  }
+
+  /** 读取当前外部 CDP 浏览器页面已捕获请求的响应体。 */
+  public async readNetworkResponseBody(
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserNetworkResponseBodyOptions,
+    abortSignal?: AbortSignal
+  ): Promise<BrowserNetworkResponseBodyResult> {
+    return this.actionQueue.run(sessionId, async () => {
+      abortSignal?.throwIfAborted()
+      const externalSession = this.getExternalPageSession(sessionId)
+      if (!externalSession) {
+        throw new AppError('VALIDATION', '网络响应体读取仅支持外部 CDP 浏览器。')
+      }
+      if (!externalSession.driver.readNetworkResponseBody) {
+        throw new AppError('VALIDATION', '当前外部浏览器 driver 不支持网络响应体读取。')
+      }
+
+      const body = await externalSession.driver.readNetworkResponseBody(options)
+      const state = await this.refreshExternalPageState(sessionId, externalSession, context.url)
+      return {
+        url: state.url || context.url,
+        requestId: body.requestId,
+        body: body.body,
+        base64Encoded: body.base64Encoded,
+        bodyLength: body.bodyLength,
+        returnedChars: body.returnedChars,
+        bodyTruncated: body.bodyTruncated,
+        capturedAt: Date.now(),
+      }
+    })
+  }
+
+  /** 读取当前外部 CDP 浏览器页面已捕获请求的完整详情。 */
+  public async readNetworkRequestDetails(
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserNetworkRequestDetailsOptions,
+    abortSignal?: AbortSignal
+  ): Promise<BrowserNetworkRequestDetailsResult> {
+    return this.actionQueue.run(sessionId, async () => {
+      abortSignal?.throwIfAborted()
+      const externalSession = this.getExternalPageSession(sessionId)
+      if (!externalSession) {
+        throw new AppError('VALIDATION', '网络请求详情读取仅支持外部 CDP 浏览器。')
+      }
+      if (!externalSession.driver.readNetworkRequestDetails) {
+        throw new AppError('VALIDATION', '当前外部浏览器 driver 不支持网络请求详情读取。')
+      }
+
+      const details = await externalSession.driver.readNetworkRequestDetails(options)
+      const state = await this.refreshExternalPageState(sessionId, externalSession, context.url)
+      return {
+        url: state.url || context.url,
+        requestId: details.requestId,
+        request: details.request,
+        response: details.response,
+        failure: details.failure,
+        durationMs: details.durationMs,
+        responseBody: details.responseBody,
+        capturedAt: Date.now(),
+      }
+    })
+  }
+
+  /** 配置外部 CDP 浏览器页面环境模拟。 */
+  public async configureEmulation(
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: BrowserEmulationOptions,
+    abortSignal?: AbortSignal
+  ): Promise<BrowserEmulationResult> {
+    return this.actionQueue.run(sessionId, async () => {
+      abortSignal?.throwIfAborted()
+      const externalSession = this.getExternalPageSession(sessionId)
+      if (!externalSession) {
+        throw new AppError('VALIDATION', '环境模拟仅支持外部 CDP 浏览器。')
+      }
+      if (!externalSession.driver.configureEmulation) {
+        throw new AppError('VALIDATION', '当前外部浏览器 driver 不支持环境模拟。')
+      }
+
+      const emulationState = await externalSession.driver.configureEmulation(options)
+      const state = await this.refreshExternalPageState(sessionId, externalSession, context.url)
+      return {
+        url: state.url || context.url,
+        colorScheme: emulationState.colorScheme,
+        reducedMotion: emulationState.reducedMotion,
+        timezoneId: emulationState.timezoneId,
+        locale: emulationState.locale,
+        geolocation: emulationState.geolocation,
+        capturedAt: Date.now(),
+      }
+    })
+  }
+
   /** 读取页面 localStorage/sessionStorage/cookie。 */
   public async readPageStorage(
     sessionId: string,
@@ -1321,6 +2888,32 @@ class ElectronBrowserRuntime {
   ): Promise<BrowserPageStorageResult> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
+      const externalSession = this.getExternalPageSession(sessionId)
+      if (externalSession) {
+        const result = await externalSession.driver.executeJavaScript<BrowserPageStorageResult>(
+          this.scripts.buildPageStorageScript(options),
+          true
+        )
+        this.syncExternalPageStateFromScriptResult(sessionId, externalSession, result, context.url)
+        const origins = await this.readExternalStorageOrigins(externalSession, options)
+        if (options.includeCookies && externalSession.driver.readCookies) {
+          const cookies = await this.readExternalBrowserCookies(
+            externalSession,
+            options,
+            result.cookies ?? []
+          )
+          return {
+            ...result,
+            origins: toOptional(origins),
+            cookies,
+          }
+        }
+        return {
+          ...result,
+          origins: toOptional(origins),
+        }
+      }
+
       const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
 
       return session.webContents.executeJavaScript(
@@ -1328,6 +2921,115 @@ class ElectronBrowserRuntime {
         true
       ) as Promise<BrowserPageStorageResult>
     })
+  }
+
+  private async readExternalStorageOrigins(
+    externalSession: ExternalBrowserPageSession,
+    options: BrowserPageStorageOptions
+  ): Promise<Nullable<BrowserOriginStorage[]>> {
+    if (options.storageScope !== 'all-origins' || !externalSession.driver.readStorageOrigins) return null
+
+    try {
+      const limit = this.clampInteger(options.limit, 1, 300, 100)
+      const maxValueChars = this.clampInteger(options.maxValueChars, 1, 50_000, 4_000)
+      return await externalSession.driver.readStorageOrigins({
+        includeLocalStorage: options.includeLocalStorage ?? true,
+        includeSessionStorage: options.includeSessionStorage ?? true,
+        limit,
+        maxValueChars,
+      })
+    } catch (error) {
+      this.log.debug('读取外部浏览器跨 origin storage 失败，回退当前页面 storage', {
+        error: AppError.from(error).message,
+      })
+      return null
+    }
+  }
+
+  private async readExternalBrowserCookies(
+    externalSession: ExternalBrowserPageSession,
+    options: BrowserPageStorageOptions,
+    fallbackCookies: BrowserStorageEntry[]
+  ): Promise<BrowserStorageEntry[]> {
+    if (!externalSession.driver.readCookies) return fallbackCookies
+
+    try {
+      const limit = this.clampInteger(options.limit, 1, 300, 100)
+      const maxValueChars = this.clampInteger(options.maxValueChars, 1, 50_000, 4_000)
+      const cookies = await externalSession.driver.readCookies({
+        scope: options.cookieScope ?? 'current-url',
+      })
+      return cookies
+        .map((cookie) => this.mapExternalCookieToStorageEntry(cookie, maxValueChars))
+        .filter((entry): entry is BrowserStorageEntry => Boolean(entry))
+        .slice(0, limit)
+    } catch (error) {
+      this.log.debug('读取外部浏览器 cookie jar 失败，回退页面脚本 cookie', {
+        error: AppError.from(error).message,
+      })
+      return fallbackCookies
+    }
+  }
+
+  private mapExternalCookieToStorageEntry(
+    cookie: BrowserPageDriverCookie,
+    maxValueChars: number
+  ): Nullable<BrowserStorageEntry> {
+    const name = cookie.name.trim()
+    if (!name) return null
+
+    const value = String(cookie.value ?? '')
+    const details = this.buildExternalCookieDetails(cookie)
+    const detailKeys = Object.keys(details)
+    return {
+      name,
+      value: value.length > maxValueChars ? value.slice(0, maxValueChars) : value,
+      valueTruncated: value.length > maxValueChars,
+      ...(!detailKeys.isEmpty ? { details } : {}),
+    }
+  }
+
+  private buildExternalCookieDetails(cookie: BrowserPageDriverCookie): Record<string, unknown> {
+    const details: Record<string, unknown> = {}
+    this.assignCookieStringDetail(details, 'domain', cookie.domain)
+    this.assignCookieStringDetail(details, 'path', cookie.path)
+    this.assignCookieNumberDetail(details, 'expires', cookie.expires)
+    this.assignCookieNumberDetail(details, 'size', cookie.size)
+    this.assignCookieBooleanDetail(details, 'httpOnly', cookie.httpOnly)
+    this.assignCookieBooleanDetail(details, 'secure', cookie.secure)
+    this.assignCookieBooleanDetail(details, 'session', cookie.session)
+    this.assignCookieStringDetail(details, 'sameSite', cookie.sameSite)
+    return details
+  }
+
+  private assignCookieStringDetail(
+    details: Record<string, unknown>,
+    key: string,
+    value: LooseOptional<string>
+  ): void {
+    if (isNonBlankString(value)) {
+      details[key] = value
+    }
+  }
+
+  private assignCookieNumberDetail(
+    details: Record<string, unknown>,
+    key: string,
+    value: LooseOptional<number>
+  ): void {
+    if (isFiniteNumber(value)) {
+      details[key] = value
+    }
+  }
+
+  private assignCookieBooleanDetail(
+    details: Record<string, unknown>,
+    key: string,
+    value: LooseOptional<boolean>
+  ): void {
+    if (isBoolean(value)) {
+      details[key] = value
+    }
   }
 
   /** 在页面上下文执行自定义脚本。 */
@@ -1339,6 +3041,16 @@ class ElectronBrowserRuntime {
   ): Promise<BrowserEvaluateScriptResult> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
+      const externalSession = this.getExternalPageSession(sessionId)
+      if (externalSession) {
+        const result = await externalSession.driver.executeJavaScript<BrowserEvaluateScriptResult>(
+          this.scripts.buildEvaluateScript(options),
+          true
+        )
+        this.syncExternalPageStateFromScriptResult(sessionId, externalSession, result, context.url)
+        return result
+      }
+
       const session = await this.getLivePageSessionUnlocked(sessionId, abortSignal)
 
       return session.webContents.executeJavaScript(
@@ -1449,6 +3161,89 @@ class ElectronBrowserRuntime {
     return {
       image,
       capture: this.buildViewportCaptureRegion(metadata, size.width, size.height),
+    }
+  }
+
+  private async captureExternalScreenshot(
+    sessionId: string,
+    context: BrowserSiteContext,
+    session: ExternalBrowserPageSession,
+    options: BrowserCaptureScreenshotOptions
+  ): Promise<BrowserScreenshotArtifact> {
+    if (!session.driver.captureScreenshot) {
+      throw new AppError('VALIDATION', '当前外部浏览器 driver 不支持截图。')
+    }
+
+    const metadata = await this.readExternalScreenshotMetadata(session)
+    const screenshotOptions = await this.resolveExternalScreenshotOptions(session, metadata, options)
+    const captured = await session.driver.captureScreenshot(screenshotOptions)
+    const image = electron.nativeImage.createFromBuffer(captured.bytes)
+    if (image.isEmpty()) {
+      throw new AppError('EXECUTION_FAILED', '外部浏览器截图不是有效图像。')
+    }
+
+    const imageSize = image.getSize()
+    const bytes = Buffer.from(captured.bytes)
+    const artifactPath = this.resolveScreenshotPath(context.workspaceRoot, options.path)
+    const diff = optionalWhenLazy(options.compareWithPrevious, () =>
+      this.buildScreenshotDiff(sessionId, image, bytes)
+    )
+    const modelImage = await this.buildScreenshotModelImage(
+      image,
+      options.includeModelImage,
+      captured.capture
+    )
+    const persistedModelImage = modelImage
+      ? await this.writeScreenshotModelImage(
+          context.workspaceRoot,
+          artifactPath.relativePath,
+          modelImage
+        )
+      : null
+
+    await mkdir(dirname(artifactPath.path), { recursive: true })
+    await writeFile(artifactPath.path, bytes)
+
+    return {
+      url: session.url || session.driver.getURL() || context.url,
+      path: artifactPath.path,
+      relativePath: artifactPath.relativePath,
+      width: imageSize.width,
+      height: imageSize.height,
+      bytes: bytes.byteLength,
+      capturedAt: Date.now(),
+      capture: captured.capture,
+      metadata,
+      diff: toOptional(diff),
+      modelImage: toOptional(persistedModelImage),
+    }
+  }
+
+  private async resolveExternalScreenshotOptions(
+    session: ExternalBrowserPageSession,
+    metadata: BrowserScreenshotMetadata,
+    options: BrowserCaptureScreenshotOptions
+  ): Promise<BrowserPageDriverScreenshotOptions> {
+    if (options.region) {
+      const clip = await this.resolveExternalScreenshotRegionRect(session, options.region)
+      if (clip) return {
+          mode: 'region',
+          metadata,
+          clip,
+        }
+    }
+
+    const fullPageOptions = this.resolveScreenshotFullPageOptions(options.fullPage)
+    if (fullPageOptions) return {
+        mode: 'full-page',
+        metadata,
+        maxWidth: fullPageOptions.maxWidth,
+        maxHeight: fullPageOptions.maxHeight,
+      }
+
+    return {
+      mode: 'viewport',
+      metadata,
     }
   }
 
@@ -2117,10 +3912,127 @@ class ElectronBrowserRuntime {
       zoomFactor: this.clampZoomFactor(session.webContents.getZoomFactor(), 1),
       cursor: this.normalizeScreenshotCursor(pageMetadata.cursor),
       elementLabels,
+      elementLegend: this.buildScreenshotElementLegend(elementLabels),
       stability,
       recentEvents: this.readRecentBrowserEvents(session),
       login: this.normalizeLoginDetection(pageMetadata.login),
     }
+  }
+
+  private async readExternalScreenshotMetadata(
+    session: ExternalBrowserPageSession
+  ): Promise<BrowserScreenshotMetadata> {
+    let pageMetadata: Record<string, unknown> = {}
+
+    if (!session.driver.isDestroyed()) {
+      try {
+        const rawPageMetadata = await session.driver.executeJavaScript(
+          this.buildScreenshotMetadataScript(),
+          true
+        )
+        pageMetadata = isPlainObject(rawPageMetadata) ? rawPageMetadata : {}
+      } catch (error) {
+        this.log.debug('读取外部浏览器截图元数据失败，使用默认元数据', {
+          error: AppError.from(error).message,
+        })
+      }
+    }
+
+    return {
+      viewportWidth: this.clampInteger(
+        this.readFiniteNumber(pageMetadata.viewportWidth),
+        1,
+        3840,
+        DEFAULT_BROWSER_VIEWPORT.width
+      ),
+      viewportHeight: this.clampInteger(
+        this.readFiniteNumber(pageMetadata.viewportHeight),
+        1,
+        2160,
+        DEFAULT_BROWSER_VIEWPORT.height
+      ),
+      scrollX: Math.max(0, Math.round(this.readFiniteNumber(pageMetadata.scrollX) ?? 0)),
+      scrollY: Math.max(0, Math.round(this.readFiniteNumber(pageMetadata.scrollY) ?? 0)),
+      documentWidth: this.clampInteger(
+        this.readFiniteNumber(pageMetadata.documentWidth),
+        1,
+        32_000,
+        DEFAULT_BROWSER_VIEWPORT.width
+      ),
+      documentHeight: this.clampInteger(
+        this.readFiniteNumber(pageMetadata.documentHeight),
+        1,
+        32_000,
+        DEFAULT_BROWSER_VIEWPORT.height
+      ),
+      deviceScaleFactor: this.clampNumber(
+        this.readFiniteNumber(pageMetadata.deviceScaleFactor),
+        0.1,
+        8,
+        1
+      ),
+      zoomFactor: this.clampZoomFactor(this.readFiniteNumber(pageMetadata.zoomFactor), 1),
+      cursor: this.normalizeScreenshotCursor(pageMetadata.cursor),
+      elementLabels: [],
+      elementLegend: [],
+      stability: null,
+      recentEvents: [],
+      login: this.normalizeLoginDetection(pageMetadata.login),
+    }
+  }
+
+  private async resolveExternalScreenshotRegionRect(
+    session: ExternalBrowserPageSession,
+    region: BrowserScreenshotRegionOptions
+  ): Promise<Nullable<{ x: number; y: number; width: number; height: number }>> {
+    if (region.selector?.trim()) {
+      const selectorLiteral = JSON.stringify(region.selector.trim())
+      const resolved = await session.driver.executeJavaScript<
+        Nullable<{ x?: number; y?: number; width?: number; height?: number }>
+      >(
+        `(() => {
+          const el = document.querySelector(${selectorLiteral});
+          if (!el) return null;
+          const r = el.getBoundingClientRect();
+          return {
+            x: Math.round(window.scrollX + r.x),
+            y: Math.round(window.scrollY + r.y),
+            width: Math.round(r.width),
+            height: Math.round(r.height),
+          };
+        })()`,
+        true
+      )
+      if (
+        resolved &&
+        Number.isFinite(resolved.x) &&
+        Number.isFinite(resolved.y) &&
+        Number.isFinite(resolved.width) &&
+        Number.isFinite(resolved.height)
+      )
+        return {
+          x: resolved.x!,
+          y: resolved.y!,
+          width: resolved.width!,
+          height: resolved.height!,
+        }
+      return null
+    }
+
+    if (
+      Number.isFinite(region.x) &&
+      Number.isFinite(region.y) &&
+      Number.isFinite(region.width) &&
+      Number.isFinite(region.height)
+    )
+      return {
+        x: region.x!,
+        y: region.y!,
+        width: region.width!,
+        height: region.height!,
+      }
+
+    return null
   }
 
   private readRecentBrowserEvents(
@@ -2130,6 +4042,34 @@ class ElectronBrowserRuntime {
       .filter((entry) => entry.kind !== 'console')
       .slice(-8)
       .map((entry) => ({ ...entry }))
+  }
+
+  private buildScreenshotElementLegend(
+    labels: BrowserScreenshotElementLabel[]
+  ): BrowserScreenshotElementLegendItem[] {
+    return labels.map((label) => {
+      const role = label.role || label.tagName || 'element'
+      const quotedText = label.text ? ` "${label.text}"` : ''
+      const selectorText = label.selector ? ` (${label.selector})` : ''
+      const target: BrowserElementTargetHint = {
+        ref: `@e${label.index}`,
+        css: label.selector,
+        role: label.role,
+        text: label.text,
+        name: null,
+        attributes: {},
+      }
+
+      return {
+        index: label.index,
+        label: `[${label.index}]`,
+        role: label.role,
+        text: label.text,
+        selector: label.selector,
+        description: `[${label.index}] ${role}${quotedText}${selectorText}`,
+        target,
+      }
+    })
   }
 
   private normalizeScreenshotElementLabels(value: unknown): BrowserScreenshotElementLabel[] {
@@ -2518,6 +4458,138 @@ class ElectronBrowserRuntime {
     return session
   }
 
+  private async ensureExternalContextPageUnlocked(
+    sessionId: string,
+    session: ExternalBrowserPageSession,
+    context: BrowserSiteContext
+  ): Promise<ExternalBrowserPageSession> {
+    const targetUrl = this.normalizeUrl(context.url)
+    const currentUrl = session.url || session.driver.getURL()
+    if (currentUrl === targetUrl) return session
+
+    const previousUrl = session.url
+    const state = await session.driver.navigateTo(targetUrl)
+    this.applyExternalPageState(session, state, targetUrl)
+    if (session.url && session.url !== previousUrl) {
+      this.sessionManager.syncExternalSessionSiteContext(sessionId, session.url)
+    }
+    this.clearInspectionTargetRefs(sessionId)
+
+    return session
+  }
+
+  private async refreshExternalPageState(
+    sessionId: string,
+    session: ExternalBrowserPageSession,
+    fallbackUrl?: LooseOptional<string>
+  ): Promise<BrowserPageDriverState> {
+    const previousUrl = session.url
+    const state = await session.driver.refreshPageState()
+    this.applyExternalPageState(session, state, fallbackUrl)
+    if (session.url && session.url !== previousUrl) {
+      this.sessionManager.syncExternalSessionSiteContext(sessionId, session.url)
+    }
+
+    return {
+      url: session.url || '',
+      title: session.title || '',
+    }
+  }
+
+  private updateExternalPageStateFromInspection(
+    sessionId: string,
+    session: ExternalBrowserPageSession,
+    inspection: BrowserPageInspection
+  ): void {
+    const previousUrl = session.url
+    this.applyExternalPageState(session, {
+      url: inspection.url || session.driver.getURL(),
+      title: inspection.title || session.driver.getTitle(),
+    })
+    if (session.url && session.url !== previousUrl) {
+      this.sessionManager.syncExternalSessionSiteContext(sessionId, session.url)
+    }
+  }
+
+  private syncExternalPageStateFromScriptResult(
+    sessionId: string,
+    session: ExternalBrowserPageSession,
+    result: unknown,
+    fallbackUrl?: LooseOptional<string>
+  ): void {
+    const previousUrl = session.url
+    const resultRecord = isObject(result) ? (result as { url?: unknown; title?: unknown }) : {}
+    this.applyExternalPageState(
+      session,
+      {
+        url: isNonBlankString(resultRecord.url) ? resultRecord.url : session.driver.getURL(),
+        title: isString(resultRecord.title) ? resultRecord.title : session.driver.getTitle(),
+      },
+      fallbackUrl
+    )
+    if (session.url && session.url !== previousUrl) {
+      this.sessionManager.syncExternalSessionSiteContext(sessionId, session.url)
+    }
+  }
+
+  private resolveExternalPageUrl(
+    session: ExternalBrowserPageSession,
+    fallbackUrl: string
+  ): string {
+    return session.url || session.driver.getURL() || fallbackUrl
+  }
+
+  private async navigateExternalPage(
+    sessionId: string,
+    session: ExternalBrowserPageSession,
+    context: BrowserSiteContext,
+    options: BrowserPageNavigationOptions
+  ): Promise<BrowserPageNavigationResult> {
+    if (options.action === 'goto') {
+      if (!options.url?.trim()) {
+        throw new AppError('VALIDATION', 'goto 导航必须提供 URL。')
+      }
+
+      const targetUrl = this.normalizeUrl(options.url)
+      const previousUrl = session.url || session.driver.getURL() || this.normalizeUrl(context.url)
+      if (previousUrl === targetUrl) return this.buildExternalNavigationResult(session, options.action, false)
+
+      const previousSessionUrl = session.url
+      const state = await session.driver.navigateTo(targetUrl)
+      this.applyExternalPageState(session, state, targetUrl)
+      if (session.url && session.url !== previousSessionUrl) {
+        this.sessionManager.syncExternalSessionSiteContext(sessionId, session.url)
+      }
+      this.clearInspectionTargetRefs(sessionId)
+      return this.buildExternalNavigationResult(session, options.action, true)
+    }
+
+    if (options.action === 'reload') {
+      const targetUrl = session.url || session.driver.getURL() || this.normalizeUrl(context.url)
+      const previousSessionUrl = session.url
+      const state = await session.driver.navigateTo(targetUrl)
+      this.applyExternalPageState(session, state, targetUrl)
+      if (session.url && session.url !== previousSessionUrl) {
+        this.sessionManager.syncExternalSessionSiteContext(sessionId, session.url)
+      }
+      this.clearInspectionTargetRefs(sessionId)
+      return this.buildExternalNavigationResult(session, options.action, true)
+    }
+
+    return this.buildExternalNavigationResult(session, options.action, false)
+  }
+
+  private applyExternalPageState(
+    session: ExternalBrowserPageSession,
+    state: BrowserPageDriverState,
+    fallbackUrl?: LooseOptional<string>
+  ): void {
+    const nextUrl = state.url || fallbackUrl || session.url
+    const nextTitle = state.title || session.title
+    session.url = toNullable(nextUrl)
+    session.title = toNullable(nextTitle)
+  }
+
   /** 确保会话已打开到指定 context.url。 */
   private async ensureContextPageUnlocked(
     sessionId: string,
@@ -2604,6 +4676,7 @@ class ElectronBrowserRuntime {
       return {
         active: false,
         visible: false,
+        driverKind: 'webview',
         url: null,
         title: null,
         canGoBack: false,
@@ -2613,10 +4686,60 @@ class ElectronBrowserRuntime {
     return {
       active: true,
       visible: session.visible,
+      driverKind: 'webview',
       url: this.getLoadedPageUrl(session) ?? session.url,
       title: session.webContents.getTitle() || null,
       canGoBack: this.canNavigateRenderableHistory(session, -1),
       canGoForward: this.canNavigateRenderableHistory(session, 1),
+    }
+  }
+
+  private buildWebviewCurrentPageTarget(
+    session: BrowserSession,
+    fallbackUrl: string
+  ): BrowserPageTargetInfo {
+    return {
+      id: 'current',
+      type: 'page',
+      url: this.getLoadedPageUrl(session) ?? session.url ?? fallbackUrl,
+      title: session.webContents.getTitle() || '',
+      active: true,
+    }
+  }
+
+  private buildExternalWindowState(session: ExternalBrowserPageSession): BrowserPageWindowState {
+    if (session.driver.isDestroyed())
+      return {
+        active: false,
+        visible: false,
+        driverKind: 'external',
+        url: null,
+        title: null,
+        canGoBack: false,
+        canGoForward: false,
+      }
+
+    return {
+      active: true,
+      visible: session.visible,
+      driverKind: 'external',
+      url: toNullable(session.url || session.driver.getURL()),
+      title: toNullable(session.title || session.driver.getTitle()),
+      canGoBack: false,
+      canGoForward: false,
+    }
+  }
+
+  private buildExternalCurrentPageTarget(
+    session: ExternalBrowserPageSession,
+    state: BrowserPageDriverState
+  ): BrowserPageTargetInfo {
+    return {
+      id: 'current',
+      type: 'page',
+      url: state.url || session.url || session.driver.getURL(),
+      title: state.title || session.title || session.driver.getTitle(),
+      active: true,
     }
   }
 
@@ -2689,6 +4812,14 @@ class ElectronBrowserRuntime {
     return {
       x: this.clampInteger(x, 0, maxX, 0),
       y: this.clampInteger(y, 0, maxY, 0),
+    }
+  }
+
+  /** 外部 CDP 页面没有内嵌 viewport 可读时，仅清洗为合法 CSS 像素坐标。 */
+  private clampExternalViewportPoint(x: number, y: number): BrowserPointerPoint {
+    return {
+      x: this.clampInteger(x, 0, 32_000, 0),
+      y: this.clampInteger(y, 0, 32_000, 0),
     }
   }
 
@@ -3084,6 +5215,22 @@ class ElectronBrowserRuntime {
       title: session.webContents.getTitle() || null,
       canGoBack: this.canNavigateRenderableHistory(session, -1),
       canGoForward: this.canNavigateRenderableHistory(session, 1),
+      capturedAt: Date.now(),
+    }
+  }
+
+  private buildExternalNavigationResult(
+    session: ExternalBrowserPageSession,
+    action: BrowserPageNavigationOptions['action'],
+    navigated: boolean
+  ): BrowserPageNavigationResult {
+    return {
+      action,
+      navigated,
+      url: session.url || session.driver.getURL() || '',
+      title: toNullable(session.title || session.driver.getTitle()),
+      canGoBack: false,
+      canGoForward: false,
       capturedAt: Date.now(),
     }
   }

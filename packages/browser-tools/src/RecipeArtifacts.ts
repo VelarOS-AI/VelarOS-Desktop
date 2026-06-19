@@ -4,6 +4,7 @@ import { createArtifactManager } from './Context'
 import { buildRecipeExecutionPlan } from './RecipePlan'
 import { browserRecipeReader } from './RecipeReader'
 import { browserRecipeRunner } from './RecipeRun'
+import type { BrowserRecipeRunVariables } from './RecipeVariables'
 import type { ToolContext } from './Types'
 
 /** recipe skeleton 可选预设模板。 */
@@ -44,6 +45,7 @@ export interface ReadBrowserRecipeRunInput {
 export interface RerunBrowserRecipeFromRunInput {
   path: string
   inputs?: Record<string, string>
+  variables?: BrowserRecipeRunVariables
   maxSteps?: number
   dryRun?: boolean
   stopOnMiss?: boolean
@@ -72,7 +74,7 @@ class BrowserRecipeArtifacts {
     const recipeSkeleton = await artifactManager.saveRecipeSkeleton({
       context,
       inspection,
-      sourceSnapshotPath: sourceSnapshot?.artifact.relativePath ?? null,
+      sourceSnapshotPath: toNullable(sourceSnapshot?.artifact.relativePath),
       name: input.name,
       overwrite: input.overwrite,
       template: input.template,
@@ -137,6 +139,11 @@ class BrowserRecipeArtifacts {
     ctx.abortSignal.throwIfAborted()
 
     const { path: runPath, run } = await browserRecipeReader.readRecipeRunRecord(input.path, ctx)
+    const variableFields = {
+      usedVariableNames: run.usedVariableNames ?? [],
+      unusedVariableNames: run.unusedVariableNames ?? [],
+      missingVariableNames: run.missingVariableNames ?? [],
+    }
 
     return {
       path: runPath,
@@ -154,6 +161,7 @@ class BrowserRecipeArtifacts {
         requiredInputNames: run.requiredInputNames,
         optionalInputNames: run.optionalInputNames,
         missingInputs: run.missingInputs,
+        ...variableFields,
       },
     }
   }
@@ -167,6 +175,7 @@ class BrowserRecipeArtifacts {
       {
         path: run.recipePath,
         inputs: input.inputs,
+        variables: input.variables,
         maxSteps: input.maxSteps,
         dryRun: input.dryRun,
         stopOnMiss: input.stopOnMiss,

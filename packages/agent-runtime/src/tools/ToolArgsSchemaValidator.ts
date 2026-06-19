@@ -105,9 +105,10 @@ const ToolArgsRecoveryRules: Record<string, ToolArgsRecoveryRule> = {
   },
   browser_act: {
     hint: ({ issues }) => {
-      if (hasSchemaIssueText(issues, ['value'])) return 'browser_act action=target with targetAction=fill must include value. '
+      if (hasSchemaIssueText(issues, ['value'])) return 'browser_act action=target with targetAction=fill/select must include value. '
       if (hasSchemaIssueText(issues, ['url'])) return 'browser_act action=navigate with navigationAction=goto must include url. '
       if (hasSchemaIssueText(issues, ['zoomfactor'])) return 'browser_act action=set_page_zoom with zoomAction=set must include zoomFactor. '
+      if (hasSchemaIssueText(issues, ['durationms'])) return 'browser_act action=wait must include durationMs or loadState. '
 
       return 'browser_act routes browser page actions by action; provide only the fields required by that action. '
     },
@@ -119,8 +120,11 @@ const ToolArgsRecoveryRules: Record<string, ToolArgsRecoveryRule> = {
       if (hasSchemaIssueText(issues, ['selector'])) {
         actions.unshift('等待动态元素用 browser_act action=wait_for_selector，并传 selector。')
       }
+      if (hasSchemaIssueText(issues, ['durationms'])) {
+        actions.unshift('轻量等待用 browser_act action=wait，并传 durationMs 或 loadState。')
+      }
       if (hasSchemaIssueText(issues, ['value'])) {
-        actions.unshift('填写元素用 browser_act action=target targetAction=fill，并补充 value。')
+        actions.unshift('填写元素用 browser_act action=target targetAction=fill；选择原生 select 用 targetAction=select，并补充 value。')
       }
       if (hasSchemaIssueText(issues, ['url'])) {
         actions.unshift('跳转 URL 用 browser_act action=navigate navigationAction=goto，并补充 url。')

@@ -157,6 +157,77 @@ const getBrowserSiteContext = defineBrowserTool<Record<string, never>>({
   }),
 })
 
+/** 枚举当前受控浏览器页面 target。 */
+const browserListPageTargets = defineBrowserTool<Record<string, never>>({
+  name: 'browser_list_page_targets',
+  role: 'inspect',
+  summary: '列出当前受控浏览器页面 target。',
+  suitable: [
+      '需要判断当前浏览器是内嵌 WebView 还是外部 CDP 页面。',
+      '需要查看外部浏览器可见的 page target 列表，为后续多标签页控制做判断。',
+    ],
+  forbidden: [
+      '不要用它切换、新建或关闭标签页；它只读当前 target 库存。',
+    ],
+  usage: ['调用前必须已有 active browser site；传空对象。'],
+  examples: [{}],
+  notes: ['WebView 路径返回单个 synthetic current target；外部 CDP 路径尽量读取真实 page target list。'],
+  schema: z.object({}),
+  permissions: ['network'],
+  capabilities: BrowserObserveCapability,
+  isAvailable: (ctx) => ctx.browser.isActive(),
+  isConcurrencySafe: () => true,
+  execute: async (_input, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+    requireActiveBrowserSite(ctx)
+
+    return ctx.browser.listPageTargets()
+  },
+})
+
+/** 切换当前受控的外部 CDP 页面 target。 */
+const browserSwitchPageTarget = defineBrowserTool<{ targetId: string }>({
+  name: 'browser_switch_page_target',
+  role: 'control',
+  summary: '切换当前受控的外部 CDP page target。',
+  suitable: [
+      '外部浏览器已有多个 page target，需要把后续 browser 工具绑定到另一个标签页。',
+      'browser_list_page_targets 返回了目标 targetId，且用户或任务需要操作该页面。',
+    ],
+  forbidden: [
+      '不要用它切换网站工作区；主站点切换仍使用 enter_browser_site。',
+      '不要在内嵌 WebView 路径使用；WebView 当前只有单个 synthetic target。',
+    ],
+  protocol: [
+      '先调用 browser_list_page_targets 获取 targetId。',
+      '切换后继续用 browser_inspect_page 或 browser_get_page_state 确认当前受控页面。',
+    ],
+  usage: ['传 browser_list_page_targets 返回的 targetId。'],
+  examples: [{ targetId: 'page-2' }],
+  notes: ['只切换当前受控 page driver，不关闭外部浏览器窗口。'],
+  schema: z.object({
+    targetId: z
+      .string()
+      .min(1)
+      .describe(
+        parameterDescription({
+          description: '要切换到的 CDP page target id。',
+          usage: ['来自 browser_list_page_targets 返回的 targets[].id。'],
+        })
+      ),
+  }),
+  permissions: ['network'],
+  capabilities: BrowserControlCapability,
+  isAvailable: (ctx) => ctx.browser.isActive(),
+  isConcurrencySafe: () => false,
+  execute: async ({ targetId }, ctx) => {
+    ctx.abortSignal.throwIfAborted()
+    requireActiveBrowserSite(ctx)
+
+    return ctx.browser.switchPageTarget({ targetId })
+  },
+})
+
 /** 读取或创建当前站点工作区 manifest。 */
 const getBrowserWorkspaceManifest = defineBrowserTool<Record<string, never>>({
   name: 'get_browser_workspace_manifest',
@@ -186,6 +257,8 @@ const browserSessionTools = {
   browser_show_page: browserShowPage,
   browser_hide_page: browserHidePage,
   get_browser_site_context: getBrowserSiteContext,
+  browser_list_page_targets: browserListPageTargets,
+  browser_switch_page_target: browserSwitchPageTarget,
   get_browser_workspace_manifest: getBrowserWorkspaceManifest,
 }
 export { browserSessionTools }

@@ -21,8 +21,28 @@ export const browserReadPageStorageSchema = z.object({
   ),
   includeCookies: z.boolean().optional().describe(
     parameterDescription({
-      description: '是否读取 document.cookie。',
+      description: '是否读取当前页 cookie。',
       notes: ['默认 false。'],
+    })
+  ),
+  storageScope: z.enum(['current-origin', 'all-origins']).optional().describe(
+    parameterDescription({
+      description: 'localStorage/sessionStorage 读取范围。',
+      values: [
+        'current-origin：只读取当前页面 origin。',
+        'all-origins：外部 CDP 模式读取当前 frame tree 涉及的 origin；webview 仍只读取当前页面 origin。',
+      ],
+      notes: ['默认 current-origin。'],
+    })
+  ),
+  cookieScope: z.enum(['current-url', 'all']).optional().describe(
+    parameterDescription({
+      description: 'cookie 读取范围。',
+      values: [
+        'current-url：只读取当前 URL 可匹配的 cookie。',
+        'all：外部 CDP 模式读取整个浏览器 cookie jar；webview 仍只能读取当前页面可见 cookie。',
+      ],
+      notes: ['仅 includeCookies=true 时生效；默认 current-url。'],
     })
   ),
   limit: requiredResultLimit(300, '每类最多返回多少项'),
@@ -125,6 +145,11 @@ export const browserEvaluateScriptPresetSchema = z
         'selector_attribute',
         'selector_count',
         'selector_visible',
+        'selector_value',
+        'selector_enabled',
+        'selector_checked',
+        'selector_box',
+        'selector_styles',
         'json_ld',
         'media_sources',
       ])
@@ -139,6 +164,11 @@ export const browserEvaluateScriptPresetSchema = z
             'selector_attribute：读取 selector 匹配元素的指定属性。',
             'selector_count：统计 selector 匹配数量。',
             'selector_visible：判断第一个匹配元素是否可见。',
+            'selector_value：读取第一个匹配控件的 value。',
+            'selector_enabled：判断第一个匹配元素是否可操作。',
+            'selector_checked：判断第一个匹配复选/单选元素是否选中。',
+            'selector_box：读取第一个匹配元素的视口矩形。',
+            'selector_styles：读取第一个匹配元素的常用计算样式。',
             'json_ld：读取 JSON-LD 脚本内容。',
             'media_sources：枚举页面图片/视频/音频 URL（含 fetchable 标记）。',
           ],
@@ -226,6 +256,57 @@ export function normalizeBrowserEvaluateScriptPreset(
       'const r = el.getBoundingClientRect();',
       'const style = getComputedStyle(el);',
       "return { found: true, visible: !!(r.width || r.height) && style.visibility !== 'hidden' && style.display !== 'none' };",
+    ].join('\n'),
+    selector_value: [
+      `const el = document.querySelector(${selector});`,
+      'if (!el) return { found: false, value: null, truncated: false };',
+      'const raw = "value" in el ? el.value : el.getAttribute("value") ?? el.textContent ?? "";',
+      'const value = String(raw);',
+      `return { found: true, value: value.slice(0, ${maxChars}), truncated: value.length > ${maxChars} };`,
+    ].join('\n'),
+    selector_enabled: [
+      `const el = document.querySelector(${selector});`,
+      'if (!el) return { found: false, enabled: false };',
+      'const disabled = el.matches(":disabled") || el.getAttribute("aria-disabled") === "true";',
+      'return { found: true, enabled: !disabled };',
+    ].join('\n'),
+    selector_checked: [
+      `const el = document.querySelector(${selector});`,
+      'if (!el) return { found: false, checked: null };',
+      'const ariaChecked = el.getAttribute("aria-checked");',
+      'const checked = "checked" in el ? Boolean(el.checked) : ariaChecked === null ? null : ariaChecked;',
+      'return { found: true, checked };',
+    ].join('\n'),
+    selector_box: [
+      `const el = document.querySelector(${selector});`,
+      'if (!el) return { found: false, box: null, visible: false };',
+      'const r = el.getBoundingClientRect();',
+      'const style = getComputedStyle(el);',
+      'return {',
+      '  found: true,',
+      '  box: { x: r.x, y: r.y, width: r.width, height: r.height, top: r.top, right: r.right, bottom: r.bottom, left: r.left },',
+      '  visible: !!(r.width || r.height) && style.visibility !== "hidden" && style.display !== "none",',
+      '};',
+    ].join('\n'),
+    selector_styles: [
+      `const el = document.querySelector(${selector});`,
+      'if (!el) return { found: false, styles: null };',
+      'const style = getComputedStyle(el);',
+      'return {',
+      '  found: true,',
+      '  styles: {',
+      '    display: style.display,',
+      '    visibility: style.visibility,',
+      '    opacity: style.opacity,',
+      '    position: style.position,',
+      '    pointerEvents: style.pointerEvents,',
+      '    cursor: style.cursor,',
+      '    color: style.color,',
+      '    backgroundColor: style.backgroundColor,',
+      '    fontSize: style.fontSize,',
+      '    zIndex: style.zIndex,',
+      '  },',
+      '};',
     ].join('\n'),
     json_ld: [
       `const nodes = Array.from(document.querySelectorAll('script[type="application/ld+json"]')).slice(0, ${limit});`,

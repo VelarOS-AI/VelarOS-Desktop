@@ -61,8 +61,12 @@ export interface BrowserRecipeRunStepResult {
   error?: string
 }
 
+export type BrowserRecipeTargetActionOptions = BrowserTargetActionOptions & {
+  action: 'click' | 'fill'
+}
+
 export type BrowserRecipeStepOperation =
-  | { kind: 'target_action'; action: BrowserTargetActionOptions }
+  | { kind: 'target_action'; action: BrowserRecipeTargetActionOptions }
   | { kind: 'inspect_page' }
   | { kind: 'navigate'; options: BrowserPageNavigationOptions }
   | { kind: 'scroll'; options: BrowserPageScrollOptions }
@@ -268,7 +272,7 @@ function buildRecipeStepPlan(
         status: 'ready',
         operation: {
           kind: 'extract_table',
-          selector: readRecipeStepSelector(step) ?? undefined,
+          selector: toOptional(readRecipeStepSelector(step)),
           tableIndex: step.tableIndex,
           maxRows: step.maxRows,
         },
@@ -280,7 +284,7 @@ function buildRecipeStepPlan(
         status: 'ready',
         operation: {
           kind: 'extract_list',
-          selector: readRecipeStepSelector(step) ?? undefined,
+          selector: toOptional(readRecipeStepSelector(step)),
           maxItems: step.maxItems,
         },
         message: '准备提取列表数据。',
