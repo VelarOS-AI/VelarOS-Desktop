@@ -12,6 +12,7 @@ import type {
 
 import { shellEnvService } from '../../../storage/core/ShellEnv'
 import { systemBackgroundTaskStore } from '../../../system/storage/commands/BackgroundTasks'
+import type { CommandSandboxSpec } from '../../../system/storage/commands/CommandSandbox'
 import { systemCommandJournalStore } from '../../../system/storage/commands/Journal'
 import { CommandProcessRunner } from '../../../system/storage/commands/ProcessRunner'
 import { systemToolEnvironmentStore } from '../../../system/storage/commands/ToolEnv'
@@ -122,6 +123,7 @@ class CommandRunner {
         shellPath,
         startedAt,
         options.maxOutputChars,
+        absoluteCwd,
         sessionId
       )
 
@@ -131,6 +133,7 @@ class CommandRunner {
         cwd: cwdPath,
         shellPath,
         env: shellEnv,
+        sandbox: this.resolveWorkspaceCommandSandbox(absoluteCwd),
         timeoutMs,
         maxOutputChars: options.maxOutputChars,
         outputLogPrefix: 'vela-command',
@@ -255,6 +258,7 @@ class CommandRunner {
     shellPath: string,
     startedAt: number,
     maxOutputChars?: number,
+    sandboxFallbackRoot?: string,
     sessionId: Nullable<string> = null
   ): Promise<WorkspaceCommandResult> {
     const logBaseDir = await this.resolveCommandLogDir()
@@ -267,6 +271,7 @@ class CommandRunner {
       cwd: cwdPath,
       shellPath,
       env: shellEnv,
+      sandbox: this.resolveWorkspaceCommandSandbox(sandboxFallbackRoot ?? absoluteCwd),
       maxOutputChars,
       logPath,
       startedAt,
@@ -374,6 +379,17 @@ class CommandRunner {
         stderr,
         exitCode,
       }),
+    }
+  }
+
+  private resolveWorkspaceCommandSandbox(fallbackWriteRoot: string): CommandSandboxSpec {
+    const workspacePaths = this.workspacePaths as { getRootPath?: () => string }
+    const writeRoot = workspacePaths.getRootPath?.() ?? fallbackWriteRoot
+
+    return {
+      mode: 'workspace-write',
+      writeRoots: [writeRoot],
+      network: true,
     }
   }
 

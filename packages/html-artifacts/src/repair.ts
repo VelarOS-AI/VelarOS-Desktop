@@ -1,4 +1,5 @@
 import type { HtmlArtifactDescriptor, HtmlArtifactPatchType } from './protocol'
+import { HTML_ARTIFACT_PROTOCOL_VERSION } from './protocol'
 
 export type HtmlArtifactRuntimeErrorPhase = 'protocol' | 'render' | 'patch' | 'script' | 'window'
 
@@ -96,7 +97,7 @@ export function buildHtmlArtifactRepairRequest({
       '不要调用工具，不要继续 ReAct，不要解释过程；只输出一个修复后的 <artifact> 协议块。',
       `Artifact: id=${JSON.stringify(artifact.id)} title=${JSON.stringify(artifact.title)}`,
       '要求：',
-      '- 输出必须是完整闭合的 <artifact id="..." title="...">...</artifact>。',
+      `- 输出必须是完整闭合的 <artifact version="${HTML_ARTIFACT_PROTOCOL_VERSION}" id="${artifact.id}" title="${artifact.title}">...</artifact>。`,
       '- 使用简洁标签 <patch>；不要输出 Markdown 代码块、doctype、html、head、body。',
       '- 用一个完整 <patch type="replace"> 修复最终 DOM；需要样式时输出完整 <patch type="style" id="...">。',
       '- 需要 JS 时输出 <patch type="script" id="...">，脚本必须幂等，不能依赖未创建的 DOM 节点。',

@@ -52,11 +52,9 @@ function replaceLastAssistantBlocks(
 ): ChatSession {
   const lastMessage = session.messages.last
 
-  if (!lastMessage || lastMessage.role !== 'assistant') {
-    return clearConnectionRetryState(
+  if (!lastMessage || lastMessage.role !== 'assistant') return clearConnectionRetryState(
       appendAssistantMessage(session, createAssistantMessage(updater([])))
     )
-  }
 
   return clearConnectionRetryState(
     replaceLastAssistantMessage(session, {
@@ -81,13 +79,13 @@ function ensureArtifactBlock(
 
   if (lastMessage?.role === 'assistant') {
     const existingIndex = findArtifactBlockIndex(lastMessage, artifact.id)
-    if (existingIndex >= 0) {
-      return replaceLastAssistantBlocks(session, (blocks) =>
+    if (existingIndex >= 0) return replaceLastAssistantBlocks(session, (blocks) =>
         blocks.map((block, index) =>
           index === existingIndex && isArtifactBlock(block, artifact.id)
             ? {
                 ...block,
                 title: artifact.title,
+                protocolVersion: artifact.protocolVersion ?? block.protocolVersion,
                 protocolText: protocolText ?? block.protocolText,
                 initialHeight: artifact.initialHeight ?? block.initialHeight,
                 isStreaming: streaming,
@@ -96,13 +94,13 @@ function ensureArtifactBlock(
             : block
         )
       )
-    }
   }
 
   return clearConnectionRetryState(
     appendAssistantBlock(session, {
       type: 'html-artifact',
       artifactId: artifact.id,
+      protocolVersion: artifact.protocolVersion,
       title: artifact.title,
       html: '',
       protocolText,

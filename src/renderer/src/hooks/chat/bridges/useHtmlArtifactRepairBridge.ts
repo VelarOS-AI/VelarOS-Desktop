@@ -7,13 +7,15 @@ import { useEventListener, useLatest, useMemoizedFn, useMonotonicAsyncRequest } 
 import { buildComposerMessage } from '@utils/chat/chatComposer.utils'
 
 import { type ChatComposerSubmission, type ChatRuntimeState } from '../runtime/models/chatTypes'
+
 import {
   commitHtmlArtifactRepairDispatch,
   createHtmlArtifactRepairSchedulerState,
-  enqueueHtmlArtifactRepairError,
   enqueueHtmlArtifactProtocolDiagnostics,
-  resolveNextHtmlArtifactRepair,
+  enqueueHtmlArtifactRepairError,
   type HtmlArtifactRepairSchedulerState,
+  resolveNextHtmlArtifactRepair,
+  selectRecentHtmlArtifactDiagnosticMessages,
 } from './htmlArtifactRepairBridge.pure'
 
 const HtmlArtifactRepairEventName = 'velaros:widget-error'
@@ -114,7 +116,12 @@ export function useHtmlArtifactRepairBridge({
   useEventListener(HtmlArtifactRepairEventName, handleRepairError)
 
   useEffect(() => {
-    setSchedulerState((current) => enqueueHtmlArtifactProtocolDiagnostics(current, messages))
+    const diagnosticMessages = selectRecentHtmlArtifactDiagnosticMessages(messages)
+    if (diagnosticMessages.isEmpty) return
+
+    setSchedulerState((current) =>
+      enqueueHtmlArtifactProtocolDiagnostics(current, diagnosticMessages)
+    )
   }, [messages])
 
   useEffect(() => {

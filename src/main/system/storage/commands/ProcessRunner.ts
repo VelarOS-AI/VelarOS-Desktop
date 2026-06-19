@@ -6,6 +6,11 @@ import { TimerScope } from '@velaros/core/utils/TimerScope'
 
 import type { CommandHelper } from '../../../workspace/storage/commands/Helpers'
 
+import {
+  buildCommandSandboxSpawnSpec,
+  type CommandSandboxSpec,
+} from './CommandSandbox'
+
 type CommandOutputBuffer = ReturnType<CommandHelper['createOutputBuffer']>
 type CommandOutputLog = ReturnType<CommandHelper['createOutputLog']>
 
@@ -21,6 +26,7 @@ interface BaseCommandProcessOptions {
   shellPath: string
   maxOutputChars?: number
   startedAt?: number
+  sandbox?: CommandSandboxSpec
 }
 
 interface CommandForegroundRunOptions extends BaseCommandProcessOptions {
@@ -66,6 +72,7 @@ class CommandProcessRunner {
   public runForeground(options: CommandForegroundRunOptions): Promise<CommandProcessRunResult> {
     const startedAt = options.startedAt ?? Date.now()
     const shellSpec = this.commandHelper.getShellSpec(options.command, options.shellPath || undefined)
+    const spawnSpec = buildCommandSandboxSpawnSpec(shellSpec, options.sandbox ?? { mode: 'off' })
     const outputBuffers = this.createOutputBuffers(options.maxOutputChars)
     const outputLog = this.commandHelper.createOutputLog(
       options.outputLogPrefix,
@@ -79,7 +86,7 @@ class CommandProcessRunner {
       let aborted = false
       let settled = false
 
-      const child = spawn(shellSpec.file, shellSpec.args, {
+      const child = spawn(spawnSpec.spec.file, spawnSpec.spec.args, {
         cwd: options.cwd,
         detached,
         env: options.env,
@@ -192,6 +199,7 @@ class CommandProcessRunner {
 
     const startedAt = options.startedAt ?? Date.now()
     const shellSpec = this.commandHelper.getShellSpec(options.command, options.shellPath || undefined)
+    const spawnSpec = buildCommandSandboxSpawnSpec(shellSpec, options.sandbox ?? { mode: 'off' })
     const outputBuffers = this.createOutputBuffers(options.maxOutputChars)
 
     return new Promise<CommandBackgroundLaunchResult>((resolve) => {
@@ -205,7 +213,7 @@ class CommandProcessRunner {
       }
 
       logFd = openSync(options.logPath, 'a')
-      const child = spawn(shellSpec.file, shellSpec.args, {
+      const child = spawn(spawnSpec.spec.file, spawnSpec.spec.args, {
         cwd: options.cwd,
         env: options.env,
         detached: this.commandHelper.shouldDetachForegroundProcess(),

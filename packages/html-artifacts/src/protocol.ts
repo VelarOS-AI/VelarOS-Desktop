@@ -1,4 +1,5 @@
 export const DEFAULT_HTML_ARTIFACT_HEIGHT = 360
+export const HTML_ARTIFACT_PROTOCOL_VERSION = '1'
 
 const ARTIFACT_OPEN = '<artifact'
 const ARTIFACT_CLOSE = '</artifact>'
@@ -43,6 +44,7 @@ export type HtmlArtifactRenderPatch =
 
 export interface HtmlArtifactDescriptor {
   id: string
+  protocolVersion?: string
   title: string
   initialHeight?: number
 }
@@ -211,6 +213,13 @@ function parsePositiveHeight(value: Nullable<string>): number | undefined {
   return Math.max(160, Math.min(Math.round(numericValue), 1200))
 }
 
+function readArtifactProtocolVersion(value: LooseOptional<string>): Nullable<string> {
+  if (!value) return HTML_ARTIFACT_PROTOCOL_VERSION
+
+  const normalized = value.trim()
+  return normalized === HTML_ARTIFACT_PROTOCOL_VERSION ? normalized : null
+}
+
 function parseTag(tagText: string, expectedName: string): Nullable<ParsedTag> {
   const openMatch = tagText.match(/^<([A-Za-z][\w:-]*)([\s\S]*)>$/)
   if (!openMatch || openMatch[1] !== expectedName) return null
@@ -243,9 +252,7 @@ function findPartialProtocolStart(
     if (
       suffix &&
       candidates.some((candidate) => candidate.startsWith(suffix))
-    ) {
-      return index
-    }
+    ) return index
   }
 
   return -1
@@ -352,10 +359,14 @@ function readArtifactFromTag(
   const id = normalizeExplicitArtifactId(rawId)
   if (!id) return null
 
+  const protocolVersion = readArtifactProtocolVersion(tag.attributes.version)
+  if (!protocolVersion) return null
+
   const title = clampArtifactTitle(tag.attributes.title ?? id)
   const initialHeight = parsePositiveHeight(tag.attributes.height ?? null)
+  const artifact = { id, protocolVersion, title }
 
-  return initialHeight === undefined ? { id, title } : { id, title, initialHeight }
+  return initialHeight === undefined ? artifact : { ...artifact, initialHeight }
 }
 
 function readActionType(tag: ParsedTag): HtmlArtifactActionType {
@@ -854,9 +865,7 @@ function completePatchAction(
   if (!action) return
 
   emitSafeActionProgress(state, events, true, true)
-  if (!action.target && action.type !== 'style') {
-    return
-  }
+  if (!action.target && action.type !== 'style') return
 }
 
 function processActionMode(

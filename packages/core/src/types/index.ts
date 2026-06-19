@@ -119,6 +119,7 @@ export interface ToolCallBlock {
 export interface HtmlArtifactBlock {
   type: 'html-artifact'
   artifactId: string
+  protocolVersion?: string
   title: string
   html: string
   protocolText?: string

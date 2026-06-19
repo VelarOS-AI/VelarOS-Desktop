@@ -6,16 +6,18 @@
  */
 import assert from 'node:assert/strict'
 
-import type { ChatMessage } from '@velaros/core/types'
 import { test } from 'bun:test'
+
+import type { ChatMessage } from '@velaros/core/types'
 
 import {
   commitHtmlArtifactRepairDispatch,
   createHtmlArtifactRepairSchedulerState,
-  enqueueHtmlArtifactRepairError,
   enqueueHtmlArtifactProtocolDiagnostics,
-  resolveNextHtmlArtifactRepair,
+  enqueueHtmlArtifactRepairError,
   type HtmlArtifactRepairSchedulerLimits,
+  resolveNextHtmlArtifactRepair,
+  selectRecentHtmlArtifactDiagnosticMessages,
 } from '../../../renderer/src/hooks/chat/bridges/htmlArtifactRepairBridge.pure'
 
 function createArtifactMessage(isStreaming: boolean): ChatMessage {
@@ -313,6 +315,34 @@ test('queues stored protocol diagnostics from artifact blocks for repair', () =>
 
   assert.match(resolved.request?.prompt ?? '', /Invalid base64 patch payload/u)
   assert.match(resolved.request?.prompt ?? '', /phase=protocol/u)
+})
+
+test('selects only the latest assistant message for protocol diagnostic scans', () => {
+  const oldMessage = createArtifactMessage(false)
+  const userMessage: ChatMessage = {
+    id: 'user-1',
+    role: 'user',
+    timestamp: 2,
+    blocks: [{ type: 'text', text: 'next request' }],
+  }
+  const latestMessage: ChatMessage = {
+    ...createArtifactMessage(false),
+    id: 'assistant-2',
+    timestamp: 3,
+  }
+
+  assert.deepEqual(
+    selectRecentHtmlArtifactDiagnosticMessages([oldMessage, userMessage, latestMessage]).map(
+      (message) => message.id
+    ),
+    ['assistant-2']
+  )
+  assert.deepEqual(
+    selectRecentHtmlArtifactDiagnosticMessages([oldMessage, userMessage]).map(
+      (message) => message.id
+    ),
+    []
+  )
 })
 
 test('drops further repair errors after the per-artifact dispatch limit', () => {

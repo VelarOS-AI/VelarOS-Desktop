@@ -28,6 +28,7 @@ test('repair request asks for one corrected artifact without ReAct work', () => 
   assert.equal(repair.artifactId, 'page')
   assert.match(repair.prompt, /只输出一个修复后的 <artifact/u)
   assert.match(repair.prompt, /不要调用工具/u)
+  assert.match(repair.prompt, /<artifact version="1" id="page"/u)
   assert.match(repair.prompt, /encoding="base64"/u)
   assert.match(repair.prompt, /Cannot set properties of null/u)
   assert.match(repair.prompt, /<patch type="script" id="boot">/u)
@@ -38,7 +39,7 @@ test('repair request asks for one corrected artifact without ReAct work', () => 
 test('repair request truncates large protocol text and error lists deterministically', () => {
   const repair = buildHtmlArtifactRepairRequest({
     artifact: { id: 'large', title: 'Large' },
-    protocolText: '<artifact>' + 'x'.repeat(200),
+    protocolText: `<artifact>${  'x'.repeat(200)}`,
     maxProtocolTextLength: 40,
     maxErrorCount: 1,
     maxErrorMessageLength: 40,

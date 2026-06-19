@@ -12,6 +12,7 @@ import {
   applyHtmlArtifactProtocolChunk,
   createHtmlArtifactProtocolStreamState,
   finalizeHtmlArtifactProtocol,
+  HTML_ARTIFACT_PROTOCOL_VERSION,
   type HtmlArtifactProtocolEvent,
 } from '@velaros/html-artifacts'
 
@@ -67,6 +68,35 @@ test('pure protocol carries raw protocol text for artifact repair requests', () 
   assert.match(scriptPatchEvent.protocolText, /throw new Error\("boom"\)/u)
   assert.equal(closeEvent.protocolText, protocolText)
   assert.equal(state.artifactsById.repair?.protocolText, protocolText)
+})
+
+test('pure protocol accepts explicit v1 artifact version and preserves it on events', () => {
+  const state = createHtmlArtifactProtocolStreamState({ enabled: true })
+  const events = applyHtmlArtifactProtocolChunk(
+    state,
+    '<artifact version="1" id="versioned" title="Versioned"><patch type="replace"><section>v1</section></patch></artifact>'
+  )
+  const openEvent = requireEventType(events[0], 'artifact-open')
+  const updateEvent = requireEventType(
+    events.find((event) => event.type === 'artifact-update'),
+    'artifact-update'
+  )
+
+  assert.equal(HTML_ARTIFACT_PROTOCOL_VERSION, '1')
+  assert.equal(openEvent.artifact.protocolVersion, HTML_ARTIFACT_PROTOCOL_VERSION)
+  assert.equal(updateEvent.artifact.protocolVersion, HTML_ARTIFACT_PROTOCOL_VERSION)
+  assert.equal(state.artifactsById.versioned?.protocolVersion, HTML_ARTIFACT_PROTOCOL_VERSION)
+})
+
+test('pure protocol keeps unsupported artifact versions on the markdown path', () => {
+  const state = createHtmlArtifactProtocolStreamState({ enabled: true })
+  const protocolText =
+    '<artifact version="2" id="future" title="Future"><patch type="replace"><section>v2</section></patch></artifact>'
+  const events = applyHtmlArtifactProtocolChunk(state, protocolText)
+
+  assert.ok(events.every((event) => event.type === 'markdown'))
+  assert.equal(events.map((event) => (event.type === 'markdown' ? event.text : '')).join(''), protocolText)
+  assert.equal(state.artifactsById.future, undefined)
 })
 
 test('pure protocol parses protocol tag attributes that contain greater-than characters', () => {

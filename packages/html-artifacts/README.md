@@ -37,7 +37,7 @@ The package does not expose private subpath imports.
 The model protocol uses concise tags inside the assistant stream:
 
 ```html
-<artifact id="page" title="Page">
+<artifact version="1" id="page" title="Page">
   <patch type="replace"><main id="app"></main></patch>
   <patch type="append" target="#app"><section>Ready</section></patch>
   <patch type="style" id="base">#app{display:grid;}</patch>
@@ -47,6 +47,8 @@ The model protocol uses concise tags inside the assistant stream:
 ```
 
 HTML patches emit only at safe closed-element boundaries, including HTML void tags such as `img`, `input`, and `br`. Targeted append patches can stream one completed element at a time. Style patches emit at complete CSS rule boundaries. Script patches execute only after the script patch closes and should be idempotent.
+
+The current protocol version is `1`. New model output should include `version="1"` on the opening `artifact` tag. Missing versions are treated as v1 for backwards compatibility. Unsupported versions are treated as ordinary Markdown text.
 
 The opening `artifact` tag must include a stable `id` or `artifactId`. Tags without a valid id are treated as ordinary Markdown text, which prevents accidental protocol activation when a reply is explaining tag syntax.
 

@@ -1,5 +1,5 @@
-import type { ChatMessage, HtmlArtifactBlock } from '@velaros/core/types'
 import { isFiniteNumber, isNonBlankString } from '@velaros/core'
+import type { ChatMessage, HtmlArtifactBlock } from '@velaros/core/types'
 import {
   buildHtmlArtifactRepairRequest,
   type HtmlArtifactRepairRequest,
@@ -119,9 +119,7 @@ function normalizeRepairPhase(
     phase === 'patch' ||
     phase === 'script' ||
     phase === 'window'
-  ) {
-    return phase
-  }
+  ) return phase
 
   return undefined
 }
@@ -129,9 +127,7 @@ function normalizeRepairPhase(
 function normalizeRepairPatchType(
   patchType: LooseOptional<HtmlArtifactRuntimeError['patchType']>
 ): HtmlArtifactRuntimeError['patchType'] | undefined {
-  if (patchType === 'replace' || patchType === 'append' || patchType === 'style' || patchType === 'script') {
-    return patchType
-  }
+  if (patchType === 'replace' || patchType === 'append' || patchType === 'style' || patchType === 'script') return patchType
 
   return undefined
 }
@@ -264,14 +260,19 @@ export function enqueueHtmlArtifactRepairError(
   if (
     state.dispatchedKeys.includes(queued.key) ||
     state.pending.some((entry) => entry.key === queued.key)
-  ) {
-    return state
-  }
+  ) return state
 
   return {
     ...state,
     pending: [...state.pending, queued].slice(-limits.maxPendingErrors),
   }
+}
+
+export function selectRecentHtmlArtifactDiagnosticMessages(
+  messages: readonly ChatMessage[]
+): readonly ChatMessage[] {
+  const latestMessage = messages[messages.length - 1]
+  return latestMessage?.role === 'assistant' ? [latestMessage] : []
 }
 
 export function enqueueHtmlArtifactProtocolDiagnostics(
@@ -313,9 +314,7 @@ export function resolveNextHtmlArtifactRepair(
   limitsInput?: HtmlArtifactRepairSchedulerLimits
 ): ResolveNextHtmlArtifactRepairResult {
   const limits = resolveRepairLimits(limitsInput)
-  if (state.pending.isEmpty || isRuntimeBusy(input) || hasRepairInFlight(input)) {
-    return { dispatchedKeys: [], request: null, state }
-  }
+  if (state.pending.isEmpty || isRuntimeBusy(input) || hasRepairInFlight(input)) return { dispatchedKeys: [], request: null, state }
 
   const candidate = state.pending.find((entry) => {
     if (!canDispatchArtifactRepair(state, entry.artifactId, limits)) return false

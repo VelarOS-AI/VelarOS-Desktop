@@ -137,7 +137,7 @@ function createBuiltInPromptSegments(): PromptSegmentDefinition[] {
           'HTML Artifact 流式协议：',
           '- 当用户需要看到页面、界面、图表或可交互片段的生成过程时，可以在任意回复中主动创建隔离的 HTML Artifact。',
           '- 普通说明继续输出 Markdown；Artifact 只放在协议块内，不要用 Markdown 代码块触发预览。',
-          '- 协议格式必须精确：<artifact id="stable-kebab-id" title="短标题"><patch type="replace">HTML 片段</patch></artifact>。',
+          '- 协议格式必须精确：<artifact version="1" id="stable-kebab-id" title="短标题"><patch type="replace">HTML 片段</patch></artifact>。',
           '- artifact 开标签必须带稳定 id；无 id 的标签会被当作普通 Markdown，不会创建预览。',
           '- id 在同一轮内保持稳定；后续更新同一块时复用相同 id，再输出新的 patch。',
           '- 大页面优先先输出很小且完整的骨架：<patch type="replace"><main id="app"><section id="hero"></section></main></patch>，让界面尽快首屏显示。',
