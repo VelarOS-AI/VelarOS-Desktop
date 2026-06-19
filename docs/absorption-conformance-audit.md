@@ -92,15 +92,20 @@
 
 ---
 
-## J.【待处理 · P1】`KernelPermissionPolicy` 零生产接线
+## J.【已处理 · P1】`KernelPermissionPolicy` 零生产接线
 
-原问题：[permission-policy.ts](../packages/agent-runtime/src/kernel/permission-policy.ts) 是纯 tool allow/ask/deny 策略，但生产决策没有接到它，实际权限/审批仍由 execution policy、工具自报风险和宿主 `ToolContext` 并行决定。
+原问题：已删除的 `packages/agent-runtime/src/kernel/permission-policy.ts` 是纯 tool allow/ask/deny 策略，但生产决策没有接到它，实际权限/审批仍由 execution policy、工具自报风险和宿主 `ToolContext` 并行决定。
 
 **决策要求**：二选一并写明理由：
 1. 把 `KernelPermissionPolicy` 接到 `ExecutionPolicy.prepareExecution` 成为唯一决策源，`ToolContext` 退化为 ApprovalBroker 适配器。
 2. 删除该未接线模块及其 re-export。
 
 **验收**：不允许继续保留“既有契约又不接线”的状态；防回潮测试锁定权限决策只有一处真相源。
+
+**已落地**：
+1. 选择方案 (b)：删除未接线模块及 re-export。理由：当前生产权限决策已经集中在 `ToolExecutionPolicy.prepareExecution`、工具效果评估和宿主 `ToolContext` 审批桥上；`KernelPermissionPolicy` 没有生产调用者，强行接入会扩大现有审批语义和迁移风险。
+2. 删除 `packages/agent-runtime/src/kernel/permission-policy.ts` 和旧的纯策略单测，移除 `packages/agent-runtime/src/kernel/index.ts` re-export。
+3. 补防回潮测试：`KernelPermissionDecisionSource.test.ts` 断言未接线 policy 文件不得回潮，kernel index 不得继续 re-export，生产权限入口仍由 `ToolExecutionPolicy.prepareExecution` 承担。
 
 ---
 
@@ -157,7 +162,7 @@
 | 优先级 | 项 | 类型 | 状态 |
 |---|---|---|---|
 | P1 | K history 聚合预算截断 | 数据丢失 | 待处理 |
-| P1 | J `KernelPermissionPolicy` 生产接线/删除决策 | 权限真相源 | 待处理 |
+| P1 | J `KernelPermissionPolicy` 生产接线/删除决策 | 权限真相源 | 已处理 |
 | P1 | I provider cache quirk 下沉 | provider 边界 | 待处理 |
 | P1 | F/G IPC 纵深防御 | Electron 安全边界 | 待处理 |
 | P1 | H `ChatContext` 渲染风暴 | renderer 性能边界 | 待处理 |
