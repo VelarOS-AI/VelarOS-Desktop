@@ -1,6 +1,5 @@
 import './extensions'
 export * from './assert'
-export * from './cli'
 export * from './error'
 export * from './result'
 export * from './tool-contract'

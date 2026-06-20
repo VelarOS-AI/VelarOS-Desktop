@@ -40,3 +40,16 @@ test('@velaros/core source root re-exports type guard primitives', () => {
   assert.equal(isTrue(true), true)
   assert.equal(isTrue(false), false)
 })
+
+test('@velaros/core root keeps host-only CLI on the explicit subpath', () => {
+  const packageJson = JSON.parse(readFileSync('packages/core/package.json', 'utf8')) as {
+    exports: Record<string, unknown>
+  }
+  const sourceRoot = readFileSync('packages/core/src/index.ts', 'utf8')
+
+  assert.deepEqual(packageJson.exports['./cli'], {
+    types: './dist/cli/index.d.ts',
+    import: './dist/cli/index.js',
+  })
+  assert.doesNotMatch(sourceRoot, /export\s+\*\s+from\s+['"]\.\/cli['"]/u)
+})
