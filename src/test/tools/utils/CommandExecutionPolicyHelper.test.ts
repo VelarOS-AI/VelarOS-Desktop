@@ -218,13 +218,24 @@ test('isShellCommandReadOnly distinguishes inspection commands from hidden write
   assert.equal(isShellCommandReadOnly('time git status --short'), true)
   assert.equal(isShellCommandReadOnly('timeout 10s git status --short'), true)
   assert.equal(isShellCommandReadOnly('find . -name "*.ts"'), true)
+  assert.equal(isShellCommandReadOnly('grep -rn "needle" missing 2>&1 | head -20'), true)
+  assert.equal(
+    isShellCommandReadOnly(
+      'find / -type f -name "*.ts" -o -name "*.js" 2>/dev/null | xargs grep -l "serializeToolResultForModel"'
+    ),
+    true
+  )
+  assert.equal(isShellCommandReadOnly('rg --files | xargs wc -l'), true)
   assert.equal(isShellCommandReadOnly('gh pr view 123 --json title'), true)
   assert.equal(isShellCommandReadOnly('docker container ls'), true)
+  assert.equal(isShellCommandReadOnly('git status --short\nrm -rf tmp'), false)
+  assert.equal(isShellCommandReadOnly('find . -name "*.ts" 2>errors.log'), false)
   assert.equal(isShellCommandReadOnly('git diff --output changes.patch'), false)
   assert.equal(isShellCommandReadOnly('git branch feature/new'), false)
   assert.equal(isShellCommandReadOnly('sort -o sorted.txt input.txt'), false)
   assert.equal(isShellCommandReadOnly('go env -w GOPROXY=https://proxy.golang.org,direct'), false)
   assert.equal(isShellCommandReadOnly('find . -name "*.tmp" -delete'), false)
+  assert.equal(isShellCommandReadOnly('find . -name "*.tmp" | xargs rm'), false)
   assert.equal(isShellCommandReadOnly('cat package.json > copy.json'), false)
   assert.equal(isShellCommandReadOnly('ls $(touch generated.txt)'), false)
 })

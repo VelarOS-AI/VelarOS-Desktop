@@ -13,11 +13,43 @@
 }
 
 .modelInputWrap {
-  width: min(100%, 420px);
+  position: relative;
+  width: var(--model-provider-control-width);
+  max-width: 100%;
 }
 
-.modelInputWrap .wideControl {
+.modelSelectInput {
   width: 100%;
+  height: var(--ui-control-height-sm);
+  padding-inline-end: 34px;
+  font-weight: var(--font-weight-medium);
+  background: rgba(17, 17, 17, 0.05);
+  border-color: rgba(15, 15, 15, 0.04);
+  box-shadow: none;
+}
+
+.modelSelectInput:hover {
+  background: rgba(17, 17, 17, 0.065);
+}
+
+.modelSelectInput:focus-visible {
+  background: rgba(17, 17, 17, 0.07);
+  border-color: rgba(15, 15, 15, 0.08);
+  box-shadow: 0 0 0 4px rgba(15, 15, 15, 0.05);
+}
+
+.modelSelectInput::-webkit-calendar-picker-indicator {
+  opacity: 0;
+}
+
+.modelInputCaret {
+  position: absolute;
+  top: 50%;
+  right: 11px;
+  z-index: 1;
+  pointer-events: none;
+  color: var(--muted-foreground);
+  transform: translateY(-50%);
 }
 
 .apiKeyRow {

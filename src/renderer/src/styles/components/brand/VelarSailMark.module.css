@@ -9,9 +9,10 @@
   --velar-sail-scale: 1;
   --velar-sail-duration: 2600ms;
   --velar-sail-steady-duration: 3200ms;
-  --velar-ink: var(--primary);
-  --velar-ink-soft: color-mix(in srgb, var(--primary) 82%, transparent);
-  --velar-ink-muted: color-mix(in srgb, var(--primary) 58%, transparent);
+  --velar-brand-ink: #111111;
+  --velar-ink: var(--velar-brand-ink);
+  --velar-ink-soft: color-mix(in srgb, var(--velar-brand-ink) 82%, transparent);
+  --velar-ink-muted: color-mix(in srgb, var(--velar-brand-ink) 58%, transparent);
   --velar-paper-edge: color-mix(in srgb, var(--card) 22%, transparent);
   color: var(--velar-ink);
 }
@@ -173,7 +174,11 @@
   width: 7px;
   height: 31px;
   border-radius: 999px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--card) 28%, transparent), transparent 78%);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--card) 28%, transparent),
+    transparent 78%
+  );
   content: '';
   opacity: 0.56;
   transform: rotate(13deg);

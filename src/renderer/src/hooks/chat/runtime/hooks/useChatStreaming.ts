@@ -1,12 +1,12 @@
 import { useChatStreamSnapshotRecovery } from '@hooks/chat/runtime/hooks/useChatStreamSnapshotRecovery'
 
 import type { UseChatStreamingOptions, UseChatStreamingReturn } from './useChatStreaming/types'
-import { useChatStreamingDisplayQueue } from './useChatStreaming/useChatStreamingDisplayQueue'
 import { useChatStreamingEventApplicators } from './useChatStreaming/useChatStreamingEventApplicators'
 import { useChatStreamingLifecycle } from './useChatStreaming/useChatStreamingLifecycle'
 import { useChatStreamingListen } from './useChatStreaming/useChatStreamingListen'
 import { useChatStreamingSessionRegistry } from './useChatStreaming/useChatStreamingSessionRegistry'
 import { useChatStreamingTypingFlush } from './useChatStreaming/useChatStreamingTypingFlush'
+import { useChatStreamPacer } from './useChatStreaming/useChatStreamPacer'
 import { useChatWorkspaceCheckpointDiffCapture } from './useChatStreaming/useChatWorkspaceCheckpointDiffCapture'
 
 export type { UseChatStreamingOptions, UseChatStreamingReturn } from './useChatStreaming/types'
@@ -41,7 +41,7 @@ export function useChatStreaming({
     onPromptFeaturesEnabled,
   })
 
-  const displayQueue = useChatStreamingDisplayQueue({
+  const pacer = useChatStreamPacer({
     applicator: applicators.applicator,
     registry,
     typing,
@@ -52,7 +52,7 @@ export function useChatStreaming({
     updateSession,
     registry,
     typing,
-    displayQueue,
+    pacer,
   })
 
   useChatStreamSnapshotRecovery({
@@ -64,7 +64,7 @@ export function useChatStreaming({
     registry,
     typing,
     applicator: applicators.applicator,
-    displayQueue,
+    pacer,
   })
 
   const {

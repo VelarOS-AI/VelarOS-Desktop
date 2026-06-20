@@ -77,7 +77,10 @@ test('app top bar renders branch history as a single slot button', () => {
   assert.doesNotMatch(control, /resolveHistoryTurnUserTitle/u)
   assert.doesNotMatch(control, /getBranchDisplayName/u)
   assert.doesNotMatch(control, /checkpointHistory/u)
-  assert.doesNotMatch(control, /styles\/components\/chat\/ChatSessionBranchTopBarControl\.module\.css/u)
+  assert.doesNotMatch(
+    control,
+    /styles\/components\/chat\/ChatSessionBranchTopBarControl\.module\.css/u
+  )
   assert.match(control, /<ChatBranchControl variant="topbar" \/>/u)
   assert.match(topBarAnchorRule, /width:\s*var\(--ui-icon-button-sm\)/u)
   assert.match(topBarAnchorRule, /height:\s*var\(--ui-icon-button-sm\)/u)
@@ -163,6 +166,15 @@ test('empty landing state stays centered and uses the full steady sail animation
   assert.match(emptyState, /motion="steady"/u)
   assert.doesNotMatch(emptyState, /motion="intro"/u)
   assert.doesNotMatch(sailStyles, /\.steady \.body,[\s\S]*?animation:\s*none/u)
+})
+
+test('sail mark keeps its brand ink outside the primary color theme', () => {
+  const sailStyles = readRendererFile('styles/components/brand/VelarSailMark.module.css')
+  const rootRule = readCssRuleBody(sailStyles, '.root')
+
+  assert.match(rootRule, /--velar-brand-ink:\s*#111111;/u)
+  assert.match(rootRule, /--velar-ink:\s*var\(--velar-brand-ink\);/u)
+  assert.doesNotMatch(rootRule, /--velar-ink(?:-soft|-muted)?:\s*[^;]*var\(--primary\)/u)
 })
 
 test('sail mark removes wave rendering globally', () => {
@@ -315,7 +327,10 @@ test('branch control keeps the persistent tree and moves timeline details into a
   assert.match(panelSource, /ClockCounterClockwiseIcon/u)
   assert.doesNotMatch(panelSource, /TreeStructureIcon/u)
   assert.doesNotMatch(panelSource, /AnchorIcon/u)
-  assert.match(panelSource, /const historyTitle = viewModel\.historyTurnTitle \|\| fallbackHistoryTitle/u)
+  assert.match(
+    panelSource,
+    /const historyTitle = viewModel\.historyTurnTitle \|\| fallbackHistoryTitle/u
+  )
   assert.match(panelSource, /title=\{historyTitle\}/u)
   assert.match(viewModel, /resolveHistoryTurnUserTitle/u)
   assert.match(viewModel, /historyTurnTitle/u)

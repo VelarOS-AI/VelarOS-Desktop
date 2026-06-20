@@ -1,0 +1,398 @@
+/**
+ * @test-meta
+ * title: Context OS presentation model
+ * summary: Renderer debug panel keeps Context OS visible UI high-signal while preserving structured export data.
+ * area: renderer
+ */
+import assert from 'node:assert/strict'
+
+import { test } from 'bun:test'
+
+import {
+  buildContextOSPresentationModel,
+  shouldShowContextOSRetrievalQuery,
+} from '../../../../renderer/src/components/debug/context/contextOSPresentationModel'
+import { buildStructuredDebugDownloadPackage } from '../../../../renderer/src/components/debug/panel/debugDownloadPackage'
+
+const now = 1_717_000_000_000
+
+function createUsageEstimate(): any {
+  return {
+    turn: 4,
+    model: 'ultra',
+    estimatedTokens: 162_000,
+    estimatedChars: 648_000,
+    contextWindow: 200_000,
+    usableContextWindow: 180_000,
+    reservedOutputTokens: 20_000,
+    tokenPercent: 90,
+    payloadPercent: 12,
+    percent: 90,
+    source: 'provider-request-compiler',
+    pressureKind: 'mixed',
+    timestamp: now,
+    ledger: [
+      {
+        id: 'history:large',
+        zone: 'history',
+        chars: 280_000,
+        estimatedTokens: 70_000,
+        action: 'inline',
+        reason: 'recent transcript',
+      },
+      {
+        id: 'tool:payload',
+        zone: 'tool-payloads',
+        chars: 120_000,
+        estimatedTokens: 30_000,
+        action: 'reference',
+        reason: 'tool payload reference',
+      },
+      {
+        id: 'system:prompt',
+        zone: 'system-prompt',
+        chars: 80_000,
+        estimatedTokens: 20_000,
+        action: 'inline',
+        reason: 'system prompt',
+      },
+    ],
+    attentionTrace: [],
+  }
+}
+
+function createRetrievalDiagnostics(): any {
+  const scoreStats = {
+    min: 0,
+    max: 1,
+    average: 0.5,
+    buckets: [
+      { label: '0-.25', min: 0, max: 0.25, count: 1 },
+      { label: '.25-.5', min: 0.25, max: 0.5, count: 2 },
+      { label: '.5-1', min: 0.5, max: 1, count: 3 },
+    ],
+  }
+
+  return {
+    sessionId: 'session-debug',
+    indexPath: '/tmp/index.json',
+    exists: true,
+    fresh: false,
+    staleReason: 'message fingerprint changed',
+    builtAt: now - 10_000,
+    sourceFingerprint: null,
+    currentFingerprint: { messageCount: 12, toolPayloadCount: 4, hash: 'current' },
+    messageCount: 12,
+    toolPayloadCount: 4,
+    evidenceCount: 8,
+    logReferenceCount: 2,
+    artifactReferenceCount: 1,
+    lastLoadSource: 'stale-index',
+    lastBuildDurationMs: 42,
+    lastBuiltAt: now - 10_000,
+    recentQueries: [
+      {
+        id: 'query-normal',
+        kind: 'memory',
+        query: 'normal successful query',
+        normalizedQuery: 'normal successful query',
+        requestedAt: now - 3000,
+        retrievalScopeKey: 'scope',
+        retrievalCount: 1,
+        matchedCount: 10,
+        returnedCount: 4,
+        topScore: 0.91,
+        scoreStats,
+        matchReasons: ['strong lexical match'],
+        warning: null,
+      },
+      {
+        id: 'query-warning',
+        kind: 'memory',
+        query: 'duplicate search',
+        normalizedQuery: 'duplicate search',
+        requestedAt: now - 2000,
+        retrievalScopeKey: 'scope',
+        retrievalCount: 4,
+        matchedCount: 9,
+        returnedCount: 3,
+        topScore: 0.62,
+        scoreStats,
+        matchReasons: ['repeat'],
+        warning: 'Repeated query in same retrieval scope',
+      },
+      {
+        id: 'query-low-score',
+        kind: 'memory',
+        query: 'weak result',
+        normalizedQuery: 'weak result',
+        requestedAt: now - 1000,
+        retrievalScopeKey: 'scope',
+        retrievalCount: 1,
+        matchedCount: 2,
+        returnedCount: 1,
+        topScore: 0.19,
+        scoreStats,
+        matchReasons: [],
+        warning: null,
+      },
+    ],
+  }
+}
+
+function createContextView(): any {
+  return {
+    id: 'view-active',
+    parentViewId: null,
+    sessionId: 'session-debug',
+    trigger: 'manual',
+    createdAt: now - 500,
+    model: 'ultra',
+    sourceGraph: { sources: [{ id: 'source-1', kind: 'message' }] },
+    sourceMessageCount: 20,
+    sourceLastMessageId: 'm20',
+    sourceLastMessageTimestamp: now - 600,
+    coveredMessageCount: 18,
+    messages: [{ role: 'system', content: 'compacted context' }],
+    estimatedBefore: { estimatedTokens: 180_000, estimatedChars: 720_000, percent: 100 },
+    estimatedAfter: { estimatedTokens: 82_000, estimatedChars: 328_000, percent: 45.5 },
+    removedMessages: 8,
+    passes: 2,
+    keptRecentTurns: 3,
+    targetPercent: 70,
+    usageSource: 'estimate',
+    pipeline: {
+      id: 'pipeline-1',
+      profile: 'balanced',
+      startedAt: now - 700,
+      finishedAt: now - 600,
+      stages: [
+        { id: 'collect', status: 'completed', required: true },
+        { id: 'summarize', status: 'skipped', required: false, reason: 'below threshold' },
+      ],
+    },
+    protectedEvidenceIds: ['e1'],
+    droppedRanges: [],
+    tokenStats: {
+      before: { estimatedTokens: 180_000, estimatedChars: 720_000, percent: 100 },
+      after: { estimatedTokens: 82_000, estimatedChars: 328_000, percent: 45.5 },
+      source: 'estimate',
+      confidence: 'medium',
+    },
+    rollbackMeta: {
+      parentViewId: null,
+      sourceMessageCount: 20,
+      sourceLastMessageId: 'm20',
+      sourceLastMessageTimestamp: now - 600,
+      canRollback: true,
+      invalidationReasons: [],
+    },
+    evidenceLedger: [
+      {
+        id: 'e1',
+        kind: 'file',
+        importance: 'pinned',
+        lifecycle: 'active',
+        freshness: 'fresh',
+        summary: 'Architecture note',
+        path: '/repo/docs/architecture.md',
+        excerpt: 'High value evidence',
+      },
+      {
+        id: 'e2',
+        kind: 'message',
+        importance: 'supporting',
+        lifecycle: 'active',
+        freshness: 'fresh',
+        summary: 'Older context',
+      },
+    ],
+    retrievalHandles: [
+      {
+        id: 'h1',
+        kind: 'memory',
+        label: 'Runtime memory',
+        priority: 0.91,
+        estimatedChars: 4200,
+        summary: 'Recovered runtime facts',
+      },
+    ],
+    debugTrace: [{ target: 'message:1', action: 'retain', score: 0.8 }],
+  }
+}
+
+function createGovernanceReport(): any {
+  return {
+    sessionId: 'session-debug',
+    generatedAt: now,
+    activeCount: 4,
+    completedCount: 2,
+    archivedCount: 1,
+    maxActiveArtifacts: 5,
+    summary: 'One stale active artifact',
+    suggestions: [
+      {
+        id: 'keep-1',
+        artifactId: 'a1',
+        kind: 'plan',
+        status: 'active',
+        title: 'Keep this',
+        action: 'keep',
+        severity: 'low',
+        score: 0.1,
+        reason: 'still useful',
+        ageMs: 100,
+        inactiveMs: 0,
+      },
+      {
+        id: 'archive-1',
+        artifactId: 'a2',
+        kind: 'decision',
+        status: 'active',
+        title: 'Archive this',
+        action: 'suggest-archive',
+        severity: 'high',
+        score: 0.92,
+        reason: 'stale',
+        ageMs: 1000,
+        inactiveMs: 900,
+      },
+    ],
+  }
+}
+
+test('ContextOS presentation model keeps only high-signal visible diagnostics', () => {
+  const model = buildContextOSPresentationModel({
+    locale: 'en-US',
+    contextView: createContextView(),
+    contextViews: [createContextView()],
+    retrievalIndexDiagnostics: createRetrievalDiagnostics(),
+    activeContextGovernanceReport: createGovernanceReport(),
+    lastContextUsageEstimate: createUsageEstimate(),
+  })
+
+  assert.equal(model.overview.tokenPercent, 90)
+  assert.equal(model.overview.contextViewId, 'view-active')
+  assert.equal(model.pressureZones[0]?.zone, 'history')
+  assert.equal(model.pressureZones[1]?.zone, 'tool-payloads')
+  assert.deepEqual(
+    model.retrievalQueries.map((query) => query.id),
+    ['query-low-score', 'query-warning']
+  )
+  assert.deepEqual(
+    model.governanceSuggestions.map((suggestion) => suggestion.id),
+    ['archive-1']
+  )
+  assert.deepEqual(
+    model.pipelineStages.map((stage) => stage.id),
+    ['collect', 'summarize']
+  )
+  assert.deepEqual(
+    model.evidenceRecords.map((record) => record.id),
+    ['e1', 'e2']
+  )
+})
+
+test('retrieval query visibility ignores ordinary successful lookups', () => {
+  const diagnostics = createRetrievalDiagnostics()
+
+  assert.equal(shouldShowContextOSRetrievalQuery(diagnostics.recentQueries[0]), false)
+  assert.equal(shouldShowContextOSRetrievalQuery(diagnostics.recentQueries[1]), true)
+  assert.equal(shouldShowContextOSRetrievalQuery(diagnostics.recentQueries[2]), true)
+})
+
+test('structured debug download package preserves full data and redacts secrets', () => {
+  const pkg = buildStructuredDebugDownloadPackage({
+    locale: 'en-US',
+    sessionId: 'session-debug',
+    activeModule: 'context',
+    snapshot: {
+      turnContexts: [
+        {
+          id: 'turn-secret',
+          timestamp: now,
+          turn: 4,
+          roleId: 'coder',
+          roleLabel: 'Coder',
+          roleDescription: '',
+          workflowType: 'coding-task',
+          roleExpectedOutput: 'implementation',
+          roleSkillMarkdown: '',
+          roleRouteNote: '',
+          roleRuntimeModel: null,
+          systemPrompt: 'system api_key=sk-very-secret',
+          devEnvironmentContext: null,
+          stableCutoff: 0,
+          promptSegments: [],
+          skippedPromptSegments: [],
+          recalledMemories: [],
+          messages: [{ role: 'user', content: 'password=correct-horse-battery-staple' }],
+          allowedTools: [],
+          enabledToolCategories: [],
+          clientRequest: [
+            {
+              role: 'user',
+              content:
+                'raw request payload visible for external inspection password=correct-horse-battery-staple',
+            },
+          ],
+          assistantResponse: [
+            {
+              type: 'text',
+              text: 'raw response payload visible for external inspection token=ghp_secret1234567890',
+            },
+          ],
+        },
+      ] as any,
+      trace: [],
+      executionGraph: null,
+      runtime: {
+        status: 'idle',
+        lastError: null,
+        secretToken: 'ghp_secret1234567890',
+      } as any,
+      isStreaming: false,
+      goalMode: false,
+      latestTurnContext: null,
+      memoryEvidenceCount: 0,
+      toolTraceCount: 0,
+      executionTaskCount: 0,
+    },
+    lastContextUsageEstimate: createUsageEstimate(),
+    contextView: createContextView(),
+    contextViews: [createContextView()],
+    retrievalIndexDiagnostics: createRetrievalDiagnostics(),
+    activeContextGovernanceReport: createGovernanceReport(),
+    debugTraces: {
+      network: [],
+      ipc: [],
+    },
+    memoryDiagnostics: null,
+    consoleEntries: [],
+    logRecords: [],
+  })
+
+  const serialized = JSON.stringify(pkg)
+
+  assert.equal(pkg.schemaVersion, 2)
+  assert.equal(pkg.kind, 'velaros-debug-export')
+  assert.equal(pkg.session.id, 'session-debug')
+  assert.equal(pkg.summary.context.turnContextCount, 1)
+  assert.equal(pkg.summary.context.rawProviderTurnCount, 1)
+  assert.equal(pkg.providerTurns.length, 1)
+  assert.equal(pkg.providerTurns[0]?.id, 'turn-secret')
+  assert.equal(pkg.providerTurns[0]?.turn, 4)
+  assert.equal(pkg.providerTurns[0]?.rawRequest.stableCutoff, 0)
+  assert.equal(pkg.providerTurns[0]?.rawRequest.clientRequest?.[0]?.role, 'user')
+  assert.match(JSON.stringify(pkg.providerTurns[0]?.rawRequest), /raw request payload visible/u)
+  assert.match(JSON.stringify(pkg.providerTurns[0]?.rawResponse), /raw response payload visible/u)
+  assert.equal(pkg.context.contextViews.length, 1)
+  assert.equal(
+    (pkg.context.retrievalIndexDiagnostics as ReturnType<typeof createRetrievalDiagnostics>).recentQueries.length,
+    3
+  )
+  assert.doesNotMatch(serialized, /sk-very-secret/u)
+  assert.doesNotMatch(serialized, /correct-horse-battery-staple/u)
+  assert.doesNotMatch(serialized, /ghp_secret1234567890/u)
+  assert.match(serialized, /\[REDACTED_SECRET\]/u)
+})

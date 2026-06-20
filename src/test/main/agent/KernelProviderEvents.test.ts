@@ -518,6 +518,150 @@ test('StreamConsumer treats interrupted streamed tool input as a pending tool ca
   assert.equal(partial?.hasPendingToolCalls, true)
 })
 
+test('StreamConsumer recovers ended streamed tool input when final tool call is missing', async () => {
+  async function* fullStream() {
+    yield {
+      type: 'tool-input-start',
+      id: 'streaming-tool-1',
+      toolName: 'read_file',
+    } as any
+    yield {
+      type: 'tool-input-delta',
+      id: 'streaming-tool-1',
+      delta: '{"path":"README.md"}',
+    } as any
+    yield {
+      type: 'tool-input-end',
+      id: 'streaming-tool-1',
+    } as any
+    yield {
+      type: 'finish',
+      finishReason: 'tool-calls',
+      totalUsage: { inputTokens: 3, outputTokens: 4, totalTokens: 7 },
+    } as any
+  }
+
+  const consumer = new StreamConsumer({
+    get: () => undefined,
+    getDescriptor: () => null,
+    listAvailable: () => [],
+  } as any)
+  const enqueued: Array<{ toolCallId: string; toolName: string; input: Record<string, unknown> }> = []
+
+  const assistantContent = await consumer.consumeAssistantStream(
+    fullStream(),
+    {
+      turn: 1,
+      hasToolUse: false,
+      accumulatedText: '',
+      hasVisibleOutput: false,
+    },
+    {
+      abortSignal: new AbortController().signal,
+      executor: {
+        enqueue: (
+          toolCallId: string,
+          toolName: string,
+          input: Record<string, unknown>
+        ) => enqueued.push({ toolCallId, toolName, input }),
+      },
+      events: {
+        emitTextDelta: () => undefined,
+        emitReasoningDelta: () => undefined,
+        emitToolStart: () => undefined,
+        emitToolMetadata: () => undefined,
+      },
+      model: 'test-model',
+    } as any
+  )
+
+  assert.deepEqual(assistantContent, [
+    {
+      type: 'tool-call',
+      toolCallId: 'streaming-tool-1',
+      toolName: 'read_file',
+      input: { path: 'README.md' },
+    },
+  ])
+  assert.deepEqual(enqueued, [
+    {
+      toolCallId: 'streaming-tool-1',
+      toolName: 'read_file',
+      input: { path: 'README.md' },
+    },
+  ])
+})
+
+test('StreamConsumer recovers parseable streamed tool input without an explicit input end', async () => {
+  async function* fullStream() {
+    yield {
+      type: 'tool-input-start',
+      id: 'streaming-tool-no-end',
+      toolName: 'read_file',
+    } as any
+    yield {
+      type: 'tool-input-delta',
+      id: 'streaming-tool-no-end',
+      delta: '{"path":"README.md"}',
+    } as any
+    yield {
+      type: 'finish',
+      finishReason: 'tool-calls',
+      totalUsage: { inputTokens: 3, outputTokens: 4, totalTokens: 7 },
+    } as any
+  }
+
+  const consumer = new StreamConsumer({
+    get: () => undefined,
+    getDescriptor: () => null,
+    listAvailable: () => [],
+  } as any)
+  const enqueued: Array<{ toolCallId: string; toolName: string; input: Record<string, unknown> }> = []
+
+  const assistantContent = await consumer.consumeAssistantStream(
+    fullStream(),
+    {
+      turn: 1,
+      hasToolUse: false,
+      accumulatedText: '',
+      hasVisibleOutput: false,
+    },
+    {
+      abortSignal: new AbortController().signal,
+      executor: {
+        enqueue: (
+          toolCallId: string,
+          toolName: string,
+          input: Record<string, unknown>
+        ) => enqueued.push({ toolCallId, toolName, input }),
+      },
+      events: {
+        emitTextDelta: () => undefined,
+        emitReasoningDelta: () => undefined,
+        emitToolStart: () => undefined,
+        emitToolMetadata: () => undefined,
+      },
+      model: 'test-model',
+    } as any
+  )
+
+  assert.deepEqual(assistantContent, [
+    {
+      type: 'tool-call',
+      toolCallId: 'streaming-tool-no-end',
+      toolName: 'read_file',
+      input: { path: 'README.md' },
+    },
+  ])
+  assert.deepEqual(enqueued, [
+    {
+      toolCallId: 'streaming-tool-no-end',
+      toolName: 'read_file',
+      input: { path: 'README.md' },
+    },
+  ])
+})
+
 test('StreamConsumer emits tool input metadata after streamed arguments become executable', async () => {
   async function* fullStream() {
     yield {
@@ -767,6 +911,154 @@ test('StreamConsumer rejects malformed streamed tool input fragments', async () 
     assert.equal(result.context?.source, 'stream-tool-input', item.name)
     assert.equal(result.context?.reason, item.reason, item.name)
   }
+})
+
+test('QueryTurn recovers ended streamed tool input when final tool call is missing', async () => {
+  async function* fullStream() {
+    yield {
+      type: 'tool-input-start',
+      id: 'query-streaming-tool-1',
+      toolName: 'read_file',
+    } as any
+    yield {
+      type: 'tool-input-delta',
+      id: 'query-streaming-tool-1',
+      delta: '{"path":"README.md"}',
+    } as any
+    yield {
+      type: 'tool-input-end',
+      id: 'query-streaming-tool-1',
+    } as any
+    yield {
+      type: 'finish',
+      finishReason: 'tool-calls',
+      totalUsage: { inputTokens: 3, outputTokens: 4, totalTokens: 7 },
+    } as any
+  }
+
+  const history: any[] = [{ role: 'user', content: 'inspect files' }]
+  const modelRequestService = {
+    openAgentQueryTurn: () => ({ fullStream: fullStream() }),
+  }
+  const toolRegistry = {
+    get: (toolName: string) => ({
+      schema: passthroughSchema,
+      execute: async (input: Record<string, unknown>) => ({ toolName, input }),
+    }),
+    getDescriptor: () => null,
+    listAvailable: (_ctx: unknown, allowList: string[] = []) =>
+      allowList.map((name) => ({ name })),
+    toAiTools: (_ctx: unknown, allowList: string[] = []) =>
+      Object.fromEntries(allowList.map((name) => [name, { description: name }])),
+  }
+  const queryTurn = new QueryTurn(
+    toolRegistry as any,
+    new AgentTurnHistoryHelper(),
+    modelRequestService as any
+  )
+  const toolStarts: string[] = []
+
+  const result = await queryTurn.executeQueryTurn({
+    provider: () => ({}) as any,
+    model: 'test-model',
+    systemPrompt: 'You are testing.',
+    history,
+    toolSchemaChars: { read_file: 0 },
+    toolContext: createQueryTurnToolContext() as any,
+    allowedTools: ['read_file'],
+    events: {
+      emitRuntime: () => undefined,
+      emitToolStart: (payload: { toolCallId: string }) => toolStarts.push(payload.toolCallId),
+    } as any,
+  })
+
+  const assistant = history.find((message) => message.role === 'assistant')
+  const tool = history.find((message) => message.role === 'tool')
+  const assistantToolCall = assistant.content.find(
+    (part: { type: string }) => part.type === 'tool-call'
+  )
+
+  assert.equal(result.hasToolUse, true)
+  assert.deepEqual(toolStarts, ['query-streaming-tool-1'])
+  assert.deepEqual(assistantToolCall, {
+    type: 'tool-call',
+    toolCallId: 'query-streaming-tool-1',
+    toolName: 'read_file',
+    input: { path: 'README.md' },
+  })
+  assert.equal(tool.content[0]?.toolCallId, 'query-streaming-tool-1')
+})
+
+test('QueryTurn recovers parseable streamed tool input without an explicit input end', async () => {
+  async function* fullStream() {
+    yield {
+      type: 'tool-input-start',
+      id: 'query-streaming-tool-no-end',
+      toolName: 'read_file',
+    } as any
+    yield {
+      type: 'tool-input-delta',
+      id: 'query-streaming-tool-no-end',
+      delta: '{"path":"README.md"}',
+    } as any
+    yield {
+      type: 'finish',
+      finishReason: 'tool-calls',
+      totalUsage: { inputTokens: 3, outputTokens: 4, totalTokens: 7 },
+    } as any
+  }
+
+  const history: any[] = [{ role: 'user', content: 'inspect files' }]
+  const modelRequestService = {
+    openAgentQueryTurn: () => ({ fullStream: fullStream() }),
+  }
+  const toolRegistry = {
+    get: (toolName: string) => ({
+      schema: passthroughSchema,
+      execute: async (input: Record<string, unknown>) => ({ toolName, input }),
+    }),
+    getDescriptor: () => null,
+    listAvailable: (_ctx: unknown, allowList: string[] = []) =>
+      allowList.map((name) => ({ name })),
+    toAiTools: (_ctx: unknown, allowList: string[] = []) =>
+      Object.fromEntries(allowList.map((name) => [name, { description: name }])),
+  }
+  const queryTurn = new QueryTurn(
+    toolRegistry as any,
+    new AgentTurnHistoryHelper(),
+    modelRequestService as any
+  )
+  const toolStarts: string[] = []
+
+  const result = await queryTurn.executeQueryTurn({
+    provider: () => ({}) as any,
+    model: 'test-model',
+    systemPrompt: 'You are testing.',
+    history,
+    toolSchemaChars: { read_file: 0 },
+    toolContext: createQueryTurnToolContext() as any,
+    allowedTools: ['read_file'],
+    events: {
+      emitRuntime: () => undefined,
+      emitToolStart: (payload: { toolCallId: string }) => toolStarts.push(payload.toolCallId),
+    } as any,
+  })
+
+  const assistant = history.find((message) => message.role === 'assistant')
+  const tool = history.find((message) => message.role === 'tool')
+  const assistantToolCall = assistant.content.find(
+    (part: { type: string }) => part.type === 'tool-call'
+  )
+
+  assert.equal(result.hasToolUse, true)
+  assert.deepEqual(toolStarts, ['query-streaming-tool-no-end'])
+  assert.deepEqual(assistantToolCall, {
+    type: 'tool-call',
+    toolCallId: 'query-streaming-tool-no-end',
+    toolName: 'read_file',
+    input: { path: 'README.md' },
+  })
+  assert.equal(tool.content[0]?.toolCallId, 'query-streaming-tool-no-end')
 })
 
 test('QueryTurn synthesizes distinct ids for provider tool calls with empty ids', async () => {

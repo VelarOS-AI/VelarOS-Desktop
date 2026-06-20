@@ -266,6 +266,7 @@ export class ChatStreamProtocol {
         context: {
           code: event.payload.code,
           message: event.payload.message,
+          errorContext: toOptional(event.payload.context),
         },
       },
     ]

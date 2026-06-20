@@ -1,0 +1,70 @@
+/**
+ * 流式起搏预算（纯函数，无副作用、无环境全局，便于单测）。
+ *
+ * 设计目标：
+ *  - 平稳：空闲时按 base 速率匀速吐字 / 应用事件。
+ *  - 自适应：文本积压越多，单 tick 字符预算越大，渲染追得越快。
+ *  - 单结构更新：结构事件固定每 tick 一个，避免多个块同帧更新造成卡顿。
+ *  - 有界滞后：文本积压超过 hardCap 时排空文本（forceDrain），结构事件仍逐帧应用。
+ */
+
+export interface StreamPaceBacklog {
+  /** 尚未吐出的文本/思考字符数。 */
+  backlogChars: number
+  /** 尚未应用的离散结构事件数。 */
+  backlogEvents: number
+}
+
+export interface StreamPaceBudget {
+  /** 本 tick 最多吐出的字符数。 */
+  charBudget: number
+  /** 本 tick 最多应用的结构事件数。 */
+  eventBudget: number
+  /** 为 true 时本 tick 直接排空全部积压（积压超上限的兜底）。 */
+  forceDrain: boolean
+}
+
+export interface StreamPaceTuning {
+  baseChars: number
+  charGain: number
+  maxChars: number
+  hardCapChars: number
+  baseEvents: number
+}
+
+/** 默认起搏参数；可在起搏器构造时覆盖，落地后按手感调。 */
+export const DefaultStreamPaceTuning: StreamPaceTuning = {
+  baseChars: 12,
+  charGain: 0.18,
+  maxChars: 2000,
+  hardCapChars: 12000,
+  baseEvents: 1,
+}
+
+function clamp(value: number, lo: number, hi: number): number {
+  return Math.min(hi, Math.max(lo, value))
+}
+
+export function resolveStreamPaceBudget(
+  backlog: StreamPaceBacklog,
+  tuning: StreamPaceTuning = DefaultStreamPaceTuning
+): StreamPaceBudget {
+  const backlogChars = Math.max(0, backlog.backlogChars)
+  const eventBudget = Math.max(1, Math.floor(tuning.baseEvents))
+
+  if (backlogChars >= tuning.hardCapChars) return {
+      charBudget: Math.max(backlogChars, tuning.maxChars),
+      eventBudget,
+      forceDrain: true,
+    }
+
+  return {
+    charBudget: clamp(
+      Math.ceil(tuning.baseChars + backlogChars * tuning.charGain),
+      tuning.baseChars,
+      tuning.maxChars
+    ),
+    eventBudget,
+    forceDrain: false,
+  }
+}

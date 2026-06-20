@@ -1,0 +1,320 @@
+/**
+ * useChatTranscriptWindow — 节对齐渲染窗口 + 导航 handle
+ *
+ * 取代旧的整列表虚拟化：只把 visibleMessages 的一个「窗口」切片交给 ChatTranscript 全量渲染，
+ * 窗口边界对齐 user 消息（section）。右侧 ChatScrollNavigator 通过 ChatTranscriptNavigationHandle
+ * 驱动窗口：
+ *   - 上一节/下一节：窗口内走 DOM 滚动；到达窗口边界时按 section 滑动窗口
+ *   - 回顶：滑到已加载顶部；已在顶部且磁盘还有更旧消息时触发 onLoadOlderMessages
+ *   - 到底：回到末尾窗口并重新跟随（流式贴底由 useScrollToBottom 负责）
+ *
+ * 流式「在底部才跟随」由 useScrollToBottom 在 DOM 层处理，本 hook 不重复实现。
+ */
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+
+import type { ChatMessage } from '@velaros/core/types'
+
+import type { ChatTranscriptNavigationHandle } from '@components/chat/conversation/layout/ChatTranscript'
+import { useLatest } from '@hooks/generic'
+import {
+  resolveSectionNavigationTargetTop,
+  type SectionMetric,
+} from '@utils/dom/scrollBehavior.utils'
+
+/** 单窗口渲染的消息条数预算（按 section 边界向上取整，单个超大 section 仍整段渲染）。 */
+const WindowMessageBudget = 60
+const SectionSnapThreshold = 12
+const ScrollEdgeThreshold = 8
+
+interface UseChatTranscriptWindowOptions {
+  messages: ChatMessage[]
+  sessionId: string
+  scrollRef: RefObject<Nullable<HTMLDivElement>>
+  transcriptNavigationRef: RefObject<Nullable<ChatTranscriptNavigationHandle>>
+  hasOlderMessages?: boolean
+  onLoadOlderMessages?: () => void
+}
+
+export interface UseChatTranscriptWindowReturn {
+  windowMessages: ChatMessage[]
+  /** 窗口起点已是已加载历史的最顶端：此时顶部哨兵可触发磁盘加载更旧消息。 */
+  isWindowAtLoadedTop: boolean
+}
+
+type PendingScroll =
+  | { kind: 'bottom' }
+  | { kind: 'top' }
+  | { kind: 'section'; messageId: string }
+
+interface TranscriptWindowState {
+  /** true 时窗口锚定末尾，跟随新消息。 */
+  followEnd: boolean
+  /** !followEnd 时窗口起始的 section 锚点（消息下标，会被规整到最近的 section 边界）。 */
+  anchorIndex: number
+  /** 用于强制重跑 pending 滚动副作用（即使窗口边界未变）。 */
+  nonce: number
+}
+
+interface WindowRange {
+  startIndex: number
+  endIndex: number
+}
+
+const InitialWindowState: TranscriptWindowState = { followEnd: true, anchorIndex: 0, nonce: 0 }
+
+/** user 消息所在下标即 section 起点；首条非 user 时补 0，使开头那段也算一个 section。 */
+function computeSectionStarts(messages: ChatMessage[]): number[] {
+  const starts: number[] = []
+  messages.forEach((message, index) => {
+    if (message.role === 'user') starts.push(index)
+  })
+  if (starts.isEmpty || starts[0] !== 0) starts.unshift(0)
+
+  return starts
+}
+
+/** 最近的、<= index 的 section 起点。 */
+function snapToSectionStart(sectionStarts: number[], index: number): number {
+  let snapped = sectionStarts[0] ?? 0
+  for (const start of sectionStarts) {
+    if (start <= index) snapped = start
+    else break
+  }
+
+  return snapped
+}
+
+function previousSectionStart(sectionStarts: number[], startIndex: number): number {
+  let previous = sectionStarts[0] ?? 0
+  for (const start of sectionStarts) {
+    if (start < startIndex) previous = start
+    else break
+  }
+
+  return previous
+}
+
+function deriveWindowRange(
+  total: number,
+  sectionStarts: number[],
+  state: TranscriptWindowState
+): WindowRange {
+  if (total === 0) return { startIndex: 0, endIndex: 0 }
+
+  if (state.followEnd) {
+    let startIndex = sectionStarts[0] ?? 0
+    for (const start of sectionStarts) {
+      if (total - start <= WindowMessageBudget) {
+        startIndex = start
+        break
+      }
+      startIndex = start
+    }
+    // 末尾单个 section 已超预算时，至少完整渲染它。
+    const lastStart = sectionStarts.at(-1) ?? 0
+    if (total - startIndex > WindowMessageBudget) startIndex = lastStart
+
+    return { startIndex, endIndex: total }
+  }
+
+  const startIndex = snapToSectionStart(sectionStarts, Math.min(state.anchorIndex, total - 1))
+  let endIndex = total
+  for (const start of sectionStarts) {
+    if (start > startIndex && start - startIndex >= WindowMessageBudget) {
+      endIndex = start
+      break
+    }
+  }
+
+  return { startIndex, endIndex }
+}
+
+/** 当前已渲染窗口内的 user section 顶部位置（相对滚动容器）。 */
+function collectRenderedSectionTops(scrollEl: HTMLDivElement): SectionMetric[] {
+  const containerTop = scrollEl.getBoundingClientRect().top
+  const metrics: SectionMetric[] = []
+  const nodes = scrollEl.querySelectorAll<HTMLElement>(
+    '[data-message-id][data-message-role="user"]'
+  )
+  for (const node of nodes) {
+    if (node.offsetHeight <= 0) continue
+    metrics.push({ top: node.getBoundingClientRect().top - containerTop + scrollEl.scrollTop })
+  }
+
+  return metrics
+}
+
+export function useChatTranscriptWindow({
+  messages,
+  sessionId,
+  scrollRef,
+  transcriptNavigationRef,
+  hasOlderMessages = false,
+  onLoadOlderMessages,
+}: UseChatTranscriptWindowOptions): UseChatTranscriptWindowReturn {
+  const [state, setState] = useState<TranscriptWindowState>(InitialWindowState)
+  const pendingScrollRef = useRef<Nullable<PendingScroll>>(null)
+
+  const sectionStarts = useMemo(() => computeSectionStarts(messages), [messages])
+  const range = useMemo(
+    () => deriveWindowRange(messages.length, sectionStarts, state),
+    [messages.length, sectionStarts, state]
+  )
+  const windowMessages = useMemo(
+    () => messages.slice(range.startIndex, range.endIndex),
+    [messages, range.startIndex, range.endIndex]
+  )
+
+  const messagesRef = useLatest(messages)
+  const sectionStartsRef = useLatest(sectionStarts)
+  const rangeRef = useLatest(range)
+  const hasOlderRef = useLatest(hasOlderMessages)
+  const loadOlderRef = useLatest(onLoadOlderMessages)
+
+  // 切换会话时重置为末尾跟随窗口。
+  useEffect(() => {
+    pendingScrollRef.current = null
+    setState(InitialWindowState)
+  }, [sessionId])
+
+  const queueScroll = useCallback(
+    (pending: PendingScroll, next: Partial<TranscriptWindowState>): void => {
+      pendingScrollRef.current = pending
+      setState((current) => ({
+        followEnd: next.followEnd ?? current.followEnd,
+        anchorIndex: next.anchorIndex ?? current.anchorIndex,
+        nonce: current.nonce + 1,
+      }))
+    },
+    []
+  )
+
+  // 应用窗口切换后的滚动定位。
+  useLayoutEffect(() => {
+    const pending = pendingScrollRef.current
+    if (!pending) return
+    pendingScrollRef.current = null
+
+    const scrollEl = scrollRef.current
+    if (!scrollEl) return
+
+    if (pending.kind === 'bottom') {
+      scrollEl.scrollTo({ top: scrollEl.scrollHeight, behavior: 'auto' })
+      return
+    }
+    if (pending.kind === 'top') {
+      scrollEl.scrollTo({ top: 0, behavior: 'auto' })
+      return
+    }
+
+    const node = scrollEl.querySelector<HTMLElement>(
+      `[data-message-id="${CSS.escape(pending.messageId)}"]`
+    )
+    if (!node) return
+
+    const top = node.getBoundingClientRect().top - scrollEl.getBoundingClientRect().top + scrollEl.scrollTop
+    scrollEl.scrollTo({ top: Math.max(0, top), behavior: 'auto' })
+  }, [range.startIndex, range.endIndex, state.nonce, scrollRef])
+
+  const navigationHandle = useMemo<ChatTranscriptNavigationHandle>(
+    () => ({
+      getSectionMetrics: () => [],
+      getSectionState: () => {
+        const scrollEl = scrollRef.current
+        if (!scrollEl) return { hasPreviousSection: false, hasNextSection: false }
+
+        const atTop = scrollEl.scrollTop <= ScrollEdgeThreshold
+        const atBottom =
+          scrollEl.scrollTop + scrollEl.clientHeight >= scrollEl.scrollHeight - ScrollEdgeThreshold
+        const { startIndex, endIndex } = rangeRef.current
+
+        return {
+          hasPreviousSection: !atTop || startIndex > 0 || hasOlderRef.current,
+          hasNextSection: !atBottom || endIndex < messagesRef.current.length,
+        }
+      },
+      scrollToSection: (direction) => {
+        const scrollEl = scrollRef.current
+        if (!scrollEl) return false
+
+        const metrics = collectRenderedSectionTops(scrollEl)
+        const maxScrollTop = Math.max(scrollEl.scrollHeight - scrollEl.clientHeight, 0)
+        const targetTop = resolveSectionNavigationTargetTop({
+          direction,
+          currentScrollTop: scrollEl.scrollTop,
+          maxScrollTop,
+          metrics,
+          snapThreshold: SectionSnapThreshold,
+        })
+        if (isNumber(targetTop)) {
+          scrollEl.scrollTo({ top: targetTop, behavior: 'smooth' })
+          return true
+        }
+
+        // 已到窗口边界：按 section 滑动窗口。
+        const { startIndex, endIndex } = rangeRef.current
+        const total = messagesRef.current.length
+
+        if (direction === 'previous') {
+          if (startIndex > 0) {
+            const nextStart = previousSectionStart(sectionStartsRef.current, startIndex)
+            queueScroll(
+              { kind: 'section', messageId: messagesRef.current[nextStart].id },
+              { followEnd: false, anchorIndex: nextStart }
+            )
+            return true
+          }
+          if (hasOlderRef.current) {
+            loadOlderRef.current?.()
+            return true
+          }
+          return false
+        }
+
+        if (endIndex < total) {
+          queueScroll(
+            { kind: 'section', messageId: messagesRef.current[endIndex].id },
+            { followEnd: false, anchorIndex: endIndex }
+          )
+          return true
+        }
+        return false
+      },
+      scrollToEdge: (edge) => {
+        if (edge === 'bottom') {
+          queueScroll({ kind: 'bottom' }, { followEnd: true, anchorIndex: 0 })
+          return true
+        }
+
+        const { startIndex } = rangeRef.current
+        if (startIndex > 0) {
+          queueScroll({ kind: 'top' }, { followEnd: false, anchorIndex: 0 })
+          if (hasOlderRef.current) loadOlderRef.current?.()
+          return true
+        }
+        if (hasOlderRef.current) {
+          loadOlderRef.current?.()
+          queueScroll({ kind: 'top' }, {})
+          return true
+        }
+        return false
+      },
+    }),
+    [hasOlderRef, loadOlderRef, messagesRef, queueScroll, rangeRef, scrollRef, sectionStartsRef]
+  )
+
+  useEffect(() => {
+    transcriptNavigationRef.current = navigationHandle
+
+    return () => {
+      if (transcriptNavigationRef.current === navigationHandle) {
+        transcriptNavigationRef.current = null
+      }
+    }
+  }, [navigationHandle, transcriptNavigationRef])
+
+  return {
+    windowMessages,
+    isWindowAtLoadedTop: range.startIndex === 0,
+  }
+}

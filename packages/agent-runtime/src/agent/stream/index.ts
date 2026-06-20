@@ -41,6 +41,9 @@ export type { ProviderToolInputDraft } from './tool-input'
 export {
   applyProviderToolInputStreamPart,
   buildToolInputReadyMetadata,
+  parseEndedProviderToolInputDraft,
+  parseRecoverableProviderToolInputDraft,
+  summarizeProviderToolInputDraft,
   takeProviderToolInputDraftForFinalCall,
 } from './tool-input'
 export type {

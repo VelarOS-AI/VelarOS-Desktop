@@ -16,17 +16,22 @@ import type {
   ChatTraceEvent,
   ChatTurnContextSnapshot,
 } from '@hooks/chat'
-import { useDebugPanelStore, useDebugSessionSnapshot } from '@hooks/debug'
+import {
+  useDebugConsoleEntries,
+  useDebugIpcTrace,
+  useDebugLogRecords,
+  useDebugMemoryDiagnostics,
+  useDebugNetworkTrace,
+  useDebugPanelStore,
+  useDebugSessionSnapshot,
+} from '@hooks/debug'
 import { isDebugPanelExpandedWidth } from '@hooks/debug/debugPanelWidth'
-import { formatDebugValue } from '@utils/chat/chatTrace.utils'
 import { downloadTextFile } from '@utils/dom/download.utils'
 import { useI18n } from '@/i18n'
 
-import { buildContextViewDownloadText } from '../builders/ChatDebugContextViewBuilders'
-import { buildModelContextDownloadText } from '../builders/ChatDebugModelContextBuilders'
-
 import { DebugModuleSections } from './DebugModuleSections'
 import { DebugPanelShell } from './DebugPanelShell'
+import { buildStructuredDebugDownloadPackage } from './debugDownloadPackage'
 
 export interface ChatDebugPanelProps {
   open?: boolean
@@ -56,7 +61,7 @@ export interface ChatDebugPanelProps {
 
 function buildDownloadFilename(): string {
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-')
-  return `velaros-debug-panel-${timestamp}.txt`
+  return `velaros-debug-panel-${timestamp}.json`
 }
 
 export const ChatDebugPanel = memo(
@@ -83,7 +88,7 @@ export const ChatDebugPanel = memo(
     onRestoreContextView,
   }: ChatDebugPanelProps): ReactElement => {
     const { locale } = useI18n()
-    const { panelWidthPx, setPanelWidthPx, resetPanelWidthPx } = useDebugPanelStore()
+    const { activeModule, panelWidthPx, setPanelWidthPx, resetPanelWidthPx } = useDebugPanelStore()
 
     useEffect(() => {
       onWidthExpandedChange?.(isDebugPanelExpandedWidth(panelWidthPx))
@@ -97,50 +102,60 @@ export const ChatDebugPanel = memo(
       isStreaming,
       goalMode,
     })
+    const networkEntries = useDebugNetworkTrace(open, sessionId)
+    const ipcEvents = useDebugIpcTrace(open, sessionId)
+    const memoryDiagnostics = useDebugMemoryDiagnostics(open)
+    const consoleEntries = useDebugConsoleEntries(open)
+    const logRecords = useDebugLogRecords(open)
 
     const downloadText = useMemo(
       () =>
-        [
-          contextView
-            ? buildContextViewDownloadText(
-                contextView,
-                locale,
-                contextViews,
-                retrievalIndexDiagnostics,
-                activeContextGovernanceReport
-              )
-            : null,
-          !contextView && retrievalIndexDiagnostics
-            ? formatDebugValue({ retrievalIndexDiagnostics })
-            : null,
-          !contextView && activeContextGovernanceReport
-            ? formatDebugValue({ activeContextGovernanceReport })
-            : null,
-          buildModelContextDownloadText(turnContexts, locale, lastContextUsageEstimate),
-          executionGraph ? formatDebugValue({ executionGraph }) : null,
-          !trace.isEmpty ? formatDebugValue({ trace }) : null,
-          formatDebugValue({ runtime }),
-        ]
-          .filter((item): item is string => !!item)
-          .join('\n\n'),
+        JSON.stringify(
+          buildStructuredDebugDownloadPackage({
+            locale,
+            sessionId,
+            activeModule,
+            snapshot,
+            lastContextUsageEstimate,
+            contextView,
+            contextViews,
+            retrievalIndexDiagnostics,
+            activeContextGovernanceReport,
+            debugTraces: {
+              network: networkEntries,
+              ipc: ipcEvents,
+            },
+            memoryDiagnostics,
+            consoleEntries,
+            logRecords,
+          }),
+          null,
+          2
+        ),
       [
         activeContextGovernanceReport,
+        activeModule,
+        consoleEntries,
         contextView,
         contextViews,
-        executionGraph,
+        ipcEvents,
         lastContextUsageEstimate,
         locale,
+        logRecords,
+        memoryDiagnostics,
+        networkEntries,
         retrievalIndexDiagnostics,
-        runtime,
-        trace,
-        turnContexts,
+        sessionId,
+        snapshot,
       ]
     )
 
     const handleDownload = useCallback(() => {
       if (!downloadText) return
 
-      downloadTextFile(buildDownloadFilename(), downloadText)
+      downloadTextFile(buildDownloadFilename(), downloadText, {
+        mimeType: 'application/json;charset=utf-8',
+      })
     }, [downloadText])
 
     return (

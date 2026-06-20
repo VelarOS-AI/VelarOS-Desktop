@@ -11,7 +11,7 @@ import type {
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { ScrollArea } from '@velaros/ui/primitives/layout/ScrollArea'
 
-import type { ChatRuntimeContextUsageEstimate, ChatTurnContextSnapshot } from '@hooks/chat'
+import type { ChatRuntimeContextUsageEstimate } from '@hooks/chat'
 import {
   type DebugSessionSnapshot,
   useDebugConsoleEntries,
@@ -26,11 +26,9 @@ import { useDebugPanelStore } from '@hooks/debug/debugPanelStore'
 import { formatTraceTimestamp, getTraceEventMeta } from '@utils/chat/chatTrace.utils'
 import { useI18n } from '@/i18n'
 
-import { buildContextItems } from '../builders/ChatDebugContextBuilders'
-import { buildContextViewItem } from '../builders/ChatDebugContextViewBuilders'
 import { buildExecutionItems } from '../builders/ChatDebugExecutionBuilders'
-import { buildModelContextItems } from '../builders/ChatDebugModelContextBuilders'
 import { buildToolItems } from '../builders/ChatDebugToolBuilders'
+import { buildContextOSPresentationModel } from '../context/contextOSPresentationModel'
 import { ContextOSTabPanel } from '../context/ContextOSTabPanel'
 
 import { ChatDebugPromptSection } from './ChatDebugPromptSection'
@@ -76,52 +74,31 @@ interface DebugModuleSectionsProps {
   collectorsEnabled: boolean
 }
 
-function buildContextOsTimelineItems(
-  turnContexts: ChatTurnContextSnapshot[],
-  locale: ReturnType<typeof useI18n>['locale'],
-  lastContextUsageEstimate: LooseOptional<ChatRuntimeContextUsageEstimate>,
-  contextView: LooseOptional<ChatSessionContextView>,
-  contextViews: ChatSessionContextView[],
-  onRestoreContextView?: DebugModuleSectionsProps['onRestoreContextView']
-) {
-  return [
-    ...(contextView
-      ? [
-          buildContextViewItem(
-            contextView,
-            locale,
-            contextViews,
-            onRestoreContextView,
-            contextView.id
-          ),
-        ]
-      : []),
-    ...buildContextItems(turnContexts, locale),
-    ...buildModelContextItems(turnContexts, locale, lastContextUsageEstimate),
-  ]
-}
-
 function countContextOsTabItems(
-  turnContexts: ChatTurnContextSnapshot[],
   locale: ReturnType<typeof useI18n>['locale'],
   lastContextUsageEstimate: LooseOptional<ChatRuntimeContextUsageEstimate>,
   contextView: LooseOptional<ChatSessionContextView>,
   contextViews: ChatSessionContextView[],
   retrievalIndexDiagnostics: LooseOptional<ChatContextRetrievalIndexDiagnostics>,
-  activeContextGovernanceReport: LooseOptional<ActiveContextGovernanceReport>,
-  onRestoreContextView?: DebugModuleSectionsProps['onRestoreContextView']
+  activeContextGovernanceReport: LooseOptional<ActiveContextGovernanceReport>
 ): number {
-  const timelineCount = buildContextOsTimelineItems(
-    turnContexts,
+  const model = buildContextOSPresentationModel({
     locale,
-    lastContextUsageEstimate,
     contextView,
     contextViews,
-    onRestoreContextView
-  ).length
+    retrievalIndexDiagnostics,
+    activeContextGovernanceReport,
+    lastContextUsageEstimate,
+  })
 
-  const hasLiveState = !!retrievalIndexDiagnostics || !!activeContextGovernanceReport
-  return timelineCount + (hasLiveState ? 1 : 0)
+  return (
+    model.pressureZones.length +
+    model.pipelineStages.length +
+    model.retrievalQueries.length +
+    model.evidenceRecords.length +
+    model.retrievalHandles.length +
+    model.governanceSuggestions.length
+  )
 }
 
 function DebugEmptyLine(): ReactElement {
@@ -157,7 +134,6 @@ export function DebugModuleSections({
   activeContextGovernanceReport = null,
   pendingGovernanceSuggestionIds = [],
   onApplyGovernanceDecision,
-  onRestoreContextView,
   collectorsEnabled,
 }: DebugModuleSectionsProps): ReactElement {
   const { t, locale } = useI18n()
@@ -180,29 +156,6 @@ export function DebugModuleSections({
   const toolItems = useMemo(
     () => (activeModule === 'tools' ? buildToolItems(snapshot.trace, locale) : []),
     [activeModule, locale, snapshot.trace]
-  )
-
-  const contextOsTimelineItems = useMemo(
-    () =>
-      activeModule === 'context'
-        ? buildContextOsTimelineItems(
-            snapshot.turnContexts,
-            locale,
-            lastContextUsageEstimate,
-            contextView,
-            contextViews,
-            onRestoreContextView
-          )
-        : [],
-    [
-      activeModule,
-      contextView,
-      contextViews,
-      lastContextUsageEstimate,
-      locale,
-      onRestoreContextView,
-      snapshot.turnContexts,
-    ]
   )
 
   const runtimePayload = useMemo(
@@ -350,14 +303,12 @@ export function DebugModuleSections({
       prompt: snapshot.latestTurnContext?.systemPrompt ? 1 : 0,
       execution: snapshot.executionTaskCount,
       context: countContextOsTabItems(
-        snapshot.turnContexts,
         locale,
         lastContextUsageEstimate,
         contextView,
         contextViews,
         retrievalIndexDiagnostics,
-        activeContextGovernanceReport,
-        onRestoreContextView
+        activeContextGovernanceReport
       ),
       tools: buildToolItems(snapshot.trace, locale).length,
       trace: Math.min(snapshot.trace.length, MAX_DEBUG_LIST_ITEMS),
@@ -384,7 +335,6 @@ export function DebugModuleSections({
     logRecords.length,
     networkEntries.length,
     onApplyGovernanceDecision,
-    onRestoreContextView,
     pendingGovernanceSuggestionIds,
     retrievalIndexDiagnostics,
     snapshot,
@@ -402,7 +352,9 @@ export function DebugModuleSections({
       case 'context':
         return (
           <ContextOSTabPanel
-            timelineItems={contextOsTimelineItems}
+            contextView={contextView}
+            contextViews={contextViews}
+            lastContextUsageEstimate={lastContextUsageEstimate}
             retrievalIndexDiagnostics={retrievalIndexDiagnostics}
             activeContextGovernanceReport={activeContextGovernanceReport}
             pendingGovernanceSuggestionIds={pendingGovernanceSuggestionIds}
@@ -500,7 +452,9 @@ export function DebugModuleSections({
   }, [
     activeModule,
     consoleEntriesVisible,
-    contextOsTimelineItems,
+    contextView,
+    contextViews,
+    lastContextUsageEstimate,
     activeContextGovernanceReport,
     onApplyGovernanceDecision,
     pendingGovernanceSuggestionIds,

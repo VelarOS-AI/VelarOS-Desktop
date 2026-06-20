@@ -28,6 +28,32 @@ test('workspace project tag uses primary-derived system accent', () => {
   assert.doesNotMatch(rule, /status-teal|status-emerald/u)
 })
 
+test('workspace topbar frame rail uses primary-derived system accent', () => {
+  const source = readFileSync(
+    'src/renderer/src/styles/components/business/topbar/TopBarControlFrame.module.css',
+    'utf8'
+  )
+  const rule = readCssRuleBody(source, '.frameAccent::before')
+
+  assert.match(rule, /var\(--primary/u)
+  assert.doesNotMatch(rule, /status-green|#45a66a|69,\s*166,\s*106/u)
+})
+
+test('chat space dock active marks use primary-derived system accent', () => {
+  const source = readFileSync(
+    'src/renderer/src/styles/features/chat/ChatSpaceSwitcher.module.css',
+    'utf8'
+  )
+  const dockHandleRule = readCssRuleBody(source, ".root.root[data-variant='dock']::before")
+  const activeSegmentRule = readCssRuleBody(source, '.segmentActive')
+
+  assert.match(dockHandleRule, /background:\s*color-mix\(in srgb,\s*var\(--primary/u)
+  assert.match(activeSegmentRule, /background:\s*color-mix\(in srgb,\s*var\(--primary/u)
+  assert.match(activeSegmentRule, /inset 0 0 0 1px color-mix\(in srgb,\s*var\(--primary/u)
+  assert.match(activeSegmentRule, /inset 0 -2px 0 color-mix\(in srgb,\s*var\(--primary/u)
+  assert.doesNotMatch(dockHandleRule, /background:\s*color-mix\(in srgb,\s*var\(--foreground/u)
+})
+
 test('startup active session dot uses primary-derived system accent', () => {
   const source = readFileSync('src/renderer/src/styles/entry/base/startup-part-1.css', 'utf8')
   const rule = readCssRuleBody(source, '.appStartupSessionDot')

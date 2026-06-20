@@ -26,15 +26,15 @@ import { markRunningToolCallsFinishedOnInterrupt } from '../../../state/stream/c
 
 import type { ChatStreamingSessionRegistry } from './types'
 import type { PrepareSessionStreamStartOptions } from './types'
-import type { ChatStreamingDisplayQueueApi } from './useChatStreamingDisplayQueue'
 import type { ChatStreamingTypingFlushApi } from './useChatStreamingTypingFlush'
+import type { ChatStreamPacerApi } from './useChatStreamPacer'
 
 interface UseChatStreamingLifecycleOptions {
   stateRef: { current: ChatState }
   updateSession: (sessionId: string, updater: (session: ChatSession) => ChatSession) => void
   registry: ChatStreamingSessionRegistry
   typing: ChatStreamingTypingFlushApi
-  displayQueue: ChatStreamingDisplayQueueApi
+  pacer: ChatStreamPacerApi
 }
 
 export function useChatStreamingLifecycle({
@@ -42,7 +42,7 @@ export function useChatStreamingLifecycle({
   updateSession,
   registry,
   typing,
-  displayQueue,
+  pacer,
 }: UseChatStreamingLifecycleOptions) {
   const {
     getActiveSessionId,
@@ -65,7 +65,7 @@ export function useChatStreamingLifecycle({
     if (!isSessionStreaming(activeSessionId) && !hasActiveSessionRun) return
 
     flushPendingTextDelta(activeSessionId, true)
-    displayQueue.clearSession(activeSessionId)
+    pacer.clearSession(activeSessionId)
     clearPendingStreamState(activeSessionId)
     setPendingClientRequest(activeSessionId, null)
 
@@ -118,7 +118,7 @@ export function useChatStreamingLifecycle({
   })
 
   const discardSessionStreamState = useMemoizedFn((sessionId: string): void => {
-    displayQueue.clearSession(sessionId)
+    pacer.clearSession(sessionId)
     clearPendingStreamState(sessionId)
     setPendingClientRequest(sessionId, null)
     getChatStreamConsumer(sessionId).resetToIdle()
@@ -129,7 +129,7 @@ export function useChatStreamingLifecycle({
     sessionId: string,
     options: PrepareSessionStreamStartOptions = {}
   ): void => {
-    displayQueue.clearSession(sessionId)
+    pacer.clearSession(sessionId)
     clearPendingStreamState(sessionId)
     setPendingHtmlArtifactProtocolEnabled(
       getPendingStreamState(sessionId),

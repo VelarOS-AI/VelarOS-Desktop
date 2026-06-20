@@ -34,6 +34,8 @@ import { createProviderTurnToolCallIdAllocator } from './tool-call-id'
 import {
   applyProviderToolInputStreamPart,
   buildToolInputReadyMetadata,
+  parseRecoverableProviderToolInputDraft,
+  summarizeProviderToolInputDraft,
   type ProviderToolInputDraft,
   takeProviderToolInputDraftForFinalCall,
 } from './tool-input'
@@ -245,6 +247,33 @@ class StreamConsumer {
         hasPendingToolCalls,
       })
     }
+    const recoverStreamedToolInputDrafts = (): void => {
+      if (pendingToolInputDrafts.size === 0) return
+
+      for (const draft of [...pendingToolInputDrafts.values()]) {
+        const input = parseRecoverableProviderToolInputDraft(draft, {
+          model: args.model,
+          turn: turnState.turn,
+        })
+        if (!input) continue
+
+        pendingToolInputDrafts.delete(draft.id)
+        pendingToolCalls.push({
+          toolCallId: draft.id,
+          toolName: draft.toolName,
+          input,
+          streamedInput: { inputText: draft.inputText },
+        })
+        args.providerTurnReducer?.apply({
+          type: 'tool-started',
+          toolCallId: draft.id,
+          toolName: draft.toolName,
+          args: input,
+        })
+        diagnostics.toolCallCount += 1
+        turnState.hasToolUse = true
+      }
+    }
     const streamIterator = fullStream[Symbol.asyncIterator]()
     let shouldReturnStreamIterator = false
     try {
@@ -381,6 +410,8 @@ class StreamConsumer {
       }
     }
 
+    recoverStreamedToolInputDrafts()
+
     if (pendingToolInputDrafts.size > 0) {
       captureInterruptedPartial()
       throw new AppError(
@@ -391,11 +422,9 @@ class StreamConsumer {
           source: 'stream-tool-input',
           turn: turnState.turn,
           model: args.model,
-          pendingToolInputs: [...pendingToolInputDrafts.values()].map((draft) => ({
-            id: draft.id,
-            toolName: draft.toolName,
-            inputChars: draft.inputText.length,
-          })),
+          pendingToolInputs: [...pendingToolInputDrafts.values()].map((draft) =>
+            summarizeProviderToolInputDraft(draft)
+          ),
         }
       )
     }

@@ -47,9 +47,11 @@ class ChatStreamBridge {
   private readonly serializeError = (payload: {
     message: string
     code?: string
+    context?: Record<string, unknown>
   }): SerializedError => ({
     code: payload.code ?? 'UNKNOWN',
     message: payload.message,
+    context: toOptional(payload.context),
   })
 
   constructor(private readonly options: ChatStreamBridgeOptions) {

@@ -154,7 +154,9 @@ class PureChatExecutionService {
 
           const appError = this.toPureChatAppError(error)
           this.log.error('pure chat stream failed', appError)
-          events.emitRuntime(ChatRuntimeEvents.error(appError.message, appError.code))
+          events.emitRuntime(
+            ChatRuntimeEvents.error(appError.message, appError.code, appError.context)
+          )
           throw appError
         } finally {
           timers.dispose()

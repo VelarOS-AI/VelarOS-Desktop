@@ -25,7 +25,6 @@ import type {
   ToolRole,
   ToolSurfaceProfileId,
 } from '@velaros/core/types'
-import { isShellCommandReadOnly } from '@velaros/core/utils/CommandExecutionPolicy'
 
 import {
   cloneOrchestratorSnapshot,
@@ -214,10 +213,6 @@ interface ToolExecutionFailureInput {
   isConcurrencySafe: boolean
 }
 
-function hasPlanModeShellControlOperator(command: string): boolean {
-  return /(\r|\n|&&|\|\||\$\(|[`;&|<>#])/.test(command)
-}
-
 /**
  * 工具执行策略。
  *
@@ -404,13 +399,7 @@ class ToolExecutionPolicy {
         ...canonicalNamePatch,
       }
 
-    const planningModeDecision = this.evaluatePlanningModeToolPolicy({
-      toolName,
-      tool,
-      args: policyArgs,
-      toolContext,
-      effect: evaluation.effect,
-    })
+    const planningModeDecision = this.evaluatePlanningModeToolPolicy(toolContext)
     if (!planningModeDecision.allowed) return {
         allowed: false,
         error: planningModeDecision.reason,
@@ -647,65 +636,18 @@ class ToolExecutionPolicy {
     return this.toolRegistry.getDescriptor(canonicalToolName)?.categoryId
   }
 
-  private evaluatePlanningModeToolPolicy(input: {
-    toolName: string
-    tool: ToolExecutionPolicyTool<any>
-    args: Record<string, unknown>
+  private evaluatePlanningModeToolPolicy(
     toolContext: ToolExecutionPolicyContext
-    effect: ToolEffectDescriptor
-  }): { allowed: boolean; reason: string } {
-    if (!input.toolContext.planningMode) return {
+  ): { allowed: boolean; reason: string } {
+    if (!toolContext.planningMode) return {
         allowed: true,
         reason: 'planning mode is off',
       }
 
-    if (this.isEffectAllowedInPlanningMode(input.effect)) return {
-        allowed: true,
-        reason: 'read-only or planning capability is allowed in planning mode',
-      }
-
-    if (this.isReadOnlyShellExecutionAllowedInPlanningMode(input)) return {
-        allowed: true,
-        reason: 'read-only process inspection is allowed in planning mode',
-      }
-
     return {
-      allowed: false,
-      reason: [
-        `Tool "${input.toolName}" is blocked in planning mode.`,
-        `Effect "${input.effect.effectKind}" can change runtime, workspace, memory, browser, or process state.`,
-        'Use read-only inspection and update_plan until the user asks to execute the plan.',
-      ].join(' '),
+      allowed: true,
+      reason: 'planning mode does not restrict tool execution',
     }
-  }
-
-  private isEffectAllowedInPlanningMode(effect: ToolEffectDescriptor): boolean {
-    switch (effect.effectKind) {
-      case 'read':
-      case 'transaction_inspect':
-        return !effect.canMutateWorkspace
-      case 'plan':
-        return true
-      case 'memory':
-        return effect.memoryAccess === 'read'
-      default:
-        return false
-    }
-  }
-
-  private isReadOnlyShellExecutionAllowedInPlanningMode(input: {
-    tool: ToolExecutionPolicyTool<any>
-    args: Record<string, unknown>
-    effect: ToolEffectDescriptor
-  }): boolean {
-    if (input.effect.effectKind !== 'execute') return false
-    if (!input.tool.permissions?.includes('process:exec')) return false
-    if (input.args.background) return false
-
-    const command = input.args.command
-    return isString(command) &&
-      !hasPlanModeShellControlOperator(command) &&
-      isShellCommandReadOnly(command)
   }
 
   /**

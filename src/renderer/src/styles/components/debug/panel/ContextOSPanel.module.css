@@ -79,6 +79,10 @@
   @apply mt-1 block break-words text-[10.5px] leading-5 text-muted-foreground;
 }
 
+.hiddenSummary {
+  @apply px-1 pt-0.5 text-[10.5px] leading-5 text-muted-foreground;
+}
+
 .recordPath {
   @apply mt-1 block break-words font-mono text-[10.5px] leading-5 text-foreground/70;
 }

@@ -166,7 +166,7 @@ const globalSearch = defineSystemTool<{
       '需要搜索系统路径上的文件或正文。',
     ],
   forbidden: [
-      '不要省略 rootPath 从用户主目录做大范围搜索，除非用户明确要求。',
+      '没有 active root 时不要省略 rootPath 做用户主目录级大范围搜索，除非用户明确要求。',
     ],
   protocol: [
       '先确定搜索目标是路径还是正文，再选择 mode=paths 或 mode=content。',

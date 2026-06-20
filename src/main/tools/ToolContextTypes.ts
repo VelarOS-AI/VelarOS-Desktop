@@ -327,7 +327,7 @@ export interface ToolContext {
   runtime?: ToolRuntimeApi
   /** 已授予权限集合，ToolRegistry 会据此过滤工具。 */
   grantedPermissions: ReadonlySet<ToolPermission>
-  /** 本轮是否处于显式计划模式；执行策略只允许只读/计划类工具。 */
+  /** 本轮是否处于显式计划模式；只影响提示/计划能力，不限制工具执行。 */
   planningMode: boolean
   /** 当前 session 是否有可用工作区 root。 */
   hasWorkspaceRoot: () => boolean

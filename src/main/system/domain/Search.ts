@@ -10,7 +10,8 @@ import type { SystemSearchStore } from '../storage/SearchStore'
  * 系统全局搜索分析器。
  *
  * 负责把用户传入的 rootPath 解析到绝对路径，再交给 SystemSearchStore 执行搜索。
- * 相对 rootPath 会以当前活动工作区为基准；没有活动工作区时以用户 home 为基准。
+ * 省略或传入相对 rootPath 时会以当前活动工作区为基准；
+ * 没有活动工作区时才以用户 home 为基准。
  */
 class GlobalSearchAnalyzer {
   constructor(
@@ -45,7 +46,7 @@ class GlobalSearchAnalyzer {
       return resolve(baseRoot, rootPath)
     }
 
-    return resolve(homedir())
+    return resolve(this.workspaceRootService.getActiveRootPath(sessionId) ?? homedir())
   }
 }
 

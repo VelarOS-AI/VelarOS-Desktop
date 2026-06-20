@@ -15,6 +15,18 @@ export function buildToolInputReadyMetadata(inputText: string): Record<string, u
   }
 }
 
+export function summarizeProviderToolInputDraft(
+  draft: ProviderToolInputDraft
+): Record<string, unknown> {
+  return {
+    id: draft.id,
+    toolName: draft.toolName,
+    inputChars: draft.inputText.length,
+    inputTrimmedChars: draft.inputText.trim().length,
+    inputEnded: draft.inputEnded,
+  }
+}
+
 export function buildToolInputProtocolError(input: {
   reason: string
   toolCallId: string
@@ -39,6 +51,77 @@ export function buildToolInputProtocolError(input: {
     undefined,
     context
   )
+}
+
+export function parseEndedProviderToolInputDraft(
+  draft: ProviderToolInputDraft,
+  input: {
+    model: string
+    turn?: LooseOptional<number>
+  }
+): Record<string, unknown> {
+  return parseProviderToolInputDraft(draft, input, {
+    allowEmptyInput: true,
+    allowIncompleteJson: false,
+  }) ?? {}
+}
+
+export function parseRecoverableProviderToolInputDraft(
+  draft: ProviderToolInputDraft,
+  input: {
+    model: string
+    turn?: LooseOptional<number>
+  }
+): Nullable<Record<string, unknown>> {
+  return parseProviderToolInputDraft(draft, input, {
+    allowEmptyInput: draft.inputEnded,
+    allowIncompleteJson: !draft.inputEnded,
+  })
+}
+
+function parseProviderToolInputDraft(
+  draft: ProviderToolInputDraft,
+  input: {
+    model: string
+    turn?: LooseOptional<number>
+  },
+  options: {
+    allowEmptyInput: boolean
+    allowIncompleteJson: boolean
+  }
+): Nullable<Record<string, unknown>> {
+  const trimmed = draft.inputText.trim()
+  if (!trimmed) {
+    return options.allowEmptyInput ? {} : null
+  }
+
+  let parsed: unknown
+
+  try {
+    parsed = JSON.parse(trimmed)
+  } catch {
+    if (options.allowIncompleteJson) return null
+
+    throw buildToolInputProtocolError({
+      reason: 'tool_input_json_parse_failed',
+      toolCallId: draft.id,
+      toolName: draft.toolName,
+      model: input.model,
+      turn: input.turn,
+    })
+  }
+
+  if (!isPlainObject(parsed)) {
+    throw buildToolInputProtocolError({
+      reason: 'tool_input_json_not_object',
+      toolCallId: draft.id,
+      toolName: draft.toolName,
+      model: input.model,
+      turn: input.turn,
+    })
+  }
+
+  return parsed
 }
 
 export function takeProviderToolInputDraftForFinalCall(

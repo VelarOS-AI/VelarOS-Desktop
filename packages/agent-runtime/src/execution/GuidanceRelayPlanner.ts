@@ -77,6 +77,7 @@ function buildGuidanceRelayPrompt(input: BuildGuidanceRelayPromptInput): string 
     '- Do NOT copy the user text verbatim into relay messages.',
     '- Rewrite each relay in your own words so the target sub-agent can act immediately.',
     '- Only target sub-agents whose current task is clearly related to the guidance.',
+    '- Relay-only guidance is internal: do not create a main-agent follow-up just to expose or acknowledge that rewrite.',
     '- If the guidance is only for the main agent, return an empty relays array.',
     '- Set mainAgent.mode to "none" when no parent/main-agent action is needed.',
     '- Set mainAgent.mode to "immediate" when the main agent should consider the guidance on its next turn without waiting for sub-agent results.',
@@ -104,7 +105,7 @@ function resolveMainAgentGuidanceMessage(plan: GuidanceRelayPlan): Nullable<stri
 
   if (plan.mainAgent) return resolveExplicitMainAgentGuidanceMessage(plan, understanding)
 
-  if (plan.relays.length > 0 && plan.notifyMainAgent === false) return null
+  if (!plan.relays.isEmpty && !isTrue(plan.notifyMainAgent)) return null
 
   if (plan.relays.isEmpty) return `[主控补充] ${understanding}`
 

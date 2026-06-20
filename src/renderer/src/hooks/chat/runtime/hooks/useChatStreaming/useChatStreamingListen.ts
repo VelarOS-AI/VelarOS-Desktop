@@ -11,21 +11,21 @@ import { getChatStreamConsumer } from '@hooks/chat/runtime/models/chatStreamingS
 import type { ChatStreamEventApplicator } from '../../effects/ChatStreamEventApplicator'
 
 import type { ChatStreamingSessionRegistry } from './types'
-import type { ChatStreamingDisplayQueueApi } from './useChatStreamingDisplayQueue'
 import type { ChatStreamingTypingFlushApi } from './useChatStreamingTypingFlush'
+import type { ChatStreamPacerApi } from './useChatStreamPacer'
 
 interface UseChatStreamingListenOptions {
   registry: ChatStreamingSessionRegistry
   typing: ChatStreamingTypingFlushApi
   applicator: ChatStreamEventApplicator
-  displayQueue: ChatStreamingDisplayQueueApi
+  pacer: ChatStreamPacerApi
 }
 
 export function useChatStreamingListen({
   registry,
   typing,
   applicator,
-  displayQueue,
+  pacer,
 }: UseChatStreamingListenOptions): void {
   const {
     getActiveSessionId,
@@ -35,7 +35,7 @@ export function useChatStreamingListen({
     markSessionRecoveredStreaming,
   } = registry
 
-  const { flushPendingTextDelta, schedulePendingTextFlush } = typing
+  const { flushPendingTextDelta } = typing
 
   useStreamListener({
     onDelta: ({ sourceSessionId, text, sequence }: ChatStreamDeltaEnvelope) => {
@@ -73,7 +73,7 @@ export function useChatStreamingListen({
       if (!consumer.acceptAppliedSequence(sequence)) return
 
       getPendingStreamState(sourceSessionId).pendingTextDelta += text
-      schedulePendingTextFlush(sourceSessionId)
+      pacer.notifyPendingText(sourceSessionId, sequence ?? 0)
     },
     onEvent: ({ sourceSessionId, event, sequence }: ChatStreamEventEnvelope) => {
       const consumer = getChatStreamConsumer(sourceSessionId)
@@ -115,7 +115,7 @@ export function useChatStreamingListen({
 
       if (!consumer.acceptAppliedSequence(sequence)) return
 
-      displayQueue.enqueueLiveEvent(sourceSessionId, event)
+      pacer.enqueueLiveEvent(sourceSessionId, sequence ?? 0, event)
     },
   })
 }

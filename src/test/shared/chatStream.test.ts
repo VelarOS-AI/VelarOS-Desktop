@@ -24,6 +24,7 @@ import {
 const serializeError = (payload: Extract<StreamStatePayload, { kind: 'error' }>) => ({
   code: payload.code ?? 'UNKNOWN',
   message: payload.message,
+  ...(payload.context ? { context: payload.context } : {}),
 })
 
 // ─── Protocol ───────────────────────────────────────────────────────────────
@@ -222,6 +223,36 @@ test('bridgeAgentEvent derives observability for aborted and error runtime', () 
   assert.equal(failed.observability.length, 1)
   assert.equal(failed.observability[0]?.level, 'error')
   assert.equal(failed.observability[0]?.message, 'stream failed')
+})
+
+test('bridgeAgentEvent preserves stream error context for diagnostics', () => {
+  const failed = chatStreamProtocol.bridgeAgentEvent(
+    {
+      type: 'runtime',
+      payload: {
+        kind: 'error',
+        message: 'failed',
+        code: 'MODEL_STREAM_INTERRUPTED',
+        context: {
+          source: 'stream-tool-input',
+          pendingToolInputs: [{ id: 'tool-1', toolName: 'read_file', inputChars: 42 }],
+        },
+      },
+    },
+    { toSerializedError: serializeError }
+  )
+
+  const errorEvent = failed.outputs[0]?.kind === 'events' ? failed.outputs[0].events[0] : null
+
+  assert.equal(errorEvent?.type, 'error')
+  assert.deepEqual(errorEvent?.payload.context, {
+    source: 'stream-tool-input',
+    pendingToolInputs: [{ id: 'tool-1', toolName: 'read_file', inputChars: 42 }],
+  })
+  assert.deepEqual(failed.observability[0]?.context.errorContext, {
+    source: 'stream-tool-input',
+    pendingToolInputs: [{ id: 'tool-1', toolName: 'read_file', inputChars: 42 }],
+  })
 })
 
 test('bridgeAgentEvent maps tool progress into chat stream progress events', () => {

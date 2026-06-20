@@ -279,7 +279,7 @@ export function createTaskRuntimePromptSegments(
       priority: PromptSegmentPriority.runtimeAdvice,
       when: () => snapshot.canUpdatePlan && snapshot.userRequestedPlan,
       render: () =>
-        '计划模式：用户明确要求先计划时才创建可审查的 steps，并在可见回复中等待用户确认；用户确认后再开始读写、执行命令或调用高影响工具。只有状态实质变化才更新 steps，完成时给最终状态。长任务说明保留目标、已完成、待处理、验证状态和阻塞点；简单任务不建计划。',
+        '计划模式已启用：开始实质推进前，先调用 update_plan 创建可见 steps；执行过程中只有状态实质变化才更新 steps，完成时给最终状态。计划模式只影响计划维护和可见沟通，不限制工具调用；需要执行读写、命令或其他工具时，按正常工具策略继续推进。',
     },
     {
       id: 'runtime.execution-plan',

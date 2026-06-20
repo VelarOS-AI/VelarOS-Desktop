@@ -66,3 +66,14 @@ test('session sticky dock does not schedule auto-collapse while items remain pre
   assert.doesNotMatch(source, /sessionStickyDock\.peekCollapse/u)
   assert.doesNotMatch(source, /sessionStickyDock\.autoReveal/u)
 })
+
+test('session sticky dock auto-reveals when mounted with an auto reveal key', () => {
+  const source = readStickyDockSource()
+
+  assert.match(source, /prevAutoRevealKeyRef\s*=\s*useRef<string \| undefined>\(undefined\)/u)
+  assert.doesNotMatch(source, /prevAutoRevealKeyRef\s*=\s*useRef<string \| undefined>\(autoRevealKey\)/u)
+  assert.match(
+    source,
+    /if\s*\(autoRevealKey === prevAutoRevealKeyRef\.current\) return[\s\S]*setCollapsed\(false\)[\s\S]*setSpotlightActive\(spotlightIdSet\.size > 0\)/u
+  )
+})

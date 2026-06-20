@@ -60,6 +60,8 @@ import {
   applyProviderToolInputStreamPart,
   buildEmptyAssistantStreamError,
   buildToolInputReadyMetadata,
+  parseRecoverableProviderToolInputDraft,
+  summarizeProviderToolInputDraft,
   type ProviderToolInputDraft,
   readNextStreamPartWithIdleTimeout,
   returnStreamIteratorQuietly,
@@ -380,6 +382,56 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
         appendQueryText(pendingRawTextFallback)
         pendingRawTextFallback = ''
       }
+      const recoverStreamedToolInputDrafts = (): void => {
+        if (pendingToolInputDrafts.size === 0) return
+
+        for (const draft of [...pendingToolInputDrafts.values()]) {
+          const input = parseRecoverableProviderToolInputDraft(draft, {
+            model: args.model,
+            turn: args.turn,
+          })
+          if (!input) continue
+
+          flushPendingRawTextFallback()
+          if (currentText) {
+            assistantContent.push({ type: 'text', text: currentText })
+            currentText = ''
+          }
+
+          pendingToolInputDrafts.delete(draft.id)
+          turnState.hasVisibleOutput = true
+          turnState.hasToolUse = true
+          assistantContent.push({
+            type: 'tool-call',
+            toolCallId: draft.id,
+            toolName: draft.toolName,
+            input,
+          })
+          activeProviderTurnReducer.apply({
+            type: 'tool-started',
+            toolCallId: draft.id,
+            toolName: draft.toolName,
+            args: input,
+          })
+          args.events?.emitToolStart?.({
+            toolCallId: draft.id,
+            toolName: draft.toolName,
+            args: input,
+            categoryId: this.executionPolicy.getToolCategoryId(draft.toolName) || undefined,
+          })
+          args.events?.emitToolMetadata?.({
+            toolCallId: draft.id,
+            metadata: buildToolInputReadyMetadata(draft.inputText),
+            timestamp: Date.now(),
+          })
+          executor.enqueue(
+            draft.id,
+            draft.toolName,
+            input,
+            this.executionPolicy.resolveConcurrencySafe(draft.toolName, input)
+          )
+        }
+      }
 
       const streamIterator = stream.fullStream[Symbol.asyncIterator]()
       let shouldReturnStreamIterator = false
@@ -536,7 +588,10 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
 
       if (currentText) {
         assistantContent.push({ type: 'text', text: currentText })
+        currentText = ''
       }
+
+      recoverStreamedToolInputDrafts()
 
       if (pendingToolInputDrafts.size > 0) {
         throw new AppError(
@@ -547,11 +602,9 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
             source: 'stream-tool-input',
             turn: toNullable(args.turn),
             model: args.model,
-            pendingToolInputs: [...pendingToolInputDrafts.values()].map((draft) => ({
-              id: draft.id,
-              toolName: draft.toolName,
-              inputChars: draft.inputText.length,
-            })),
+            pendingToolInputs: [...pendingToolInputDrafts.values()].map((draft) =>
+              summarizeProviderToolInputDraft(draft)
+            ),
           }
         )
       }

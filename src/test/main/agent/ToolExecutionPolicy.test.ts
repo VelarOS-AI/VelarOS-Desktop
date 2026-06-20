@@ -360,7 +360,7 @@ test('ToolExecutionPolicy accepts omitted args for no-arg tools', async () => {
   assert.deepEqual(receivedInput, {})
 })
 
-test('ToolExecutionPolicy blocks mutating tools during planning mode while allowing read tools', () => {
+test('ToolExecutionPolicy does not restrict tool execution during planning mode', () => {
   const registry = new ToolRegistry()
   let writeExecuted = false
   let executeExecuted = false
@@ -398,7 +398,7 @@ test('ToolExecutionPolicy blocks mutating tools during planning mode while allow
       description: toolDescription({
         categoryId: 'general',
         description: '测试命令执行工具。',
-        suitable: ['测试 planning mode 下的只读命令准入。'],
+        suitable: ['测试 planning mode 下的命令准入。'],
         forbidden: ['不要用于真实执行。'],
         usage: ['传入 command。'],
         examples: ['run_command({ "command": "git status --short" })'],
@@ -442,8 +442,7 @@ test('ToolExecutionPolicy blocks mutating tools during planning mode while allow
     baseContext: context,
     abortSignal: new AbortController().signal,
   })
-  assert.equal(writeDecision.allowed, false)
-  assert.match(writeDecision.allowed ? '' : writeDecision.error, /planning mode/i)
+  assert.equal(writeDecision.allowed, true)
 
   const executeDecision = policy.prepareExecution({
     toolCallId: 'tool-execute',
@@ -461,8 +460,31 @@ test('ToolExecutionPolicy blocks mutating tools during planning mode while allow
     baseContext: context,
     abortSignal: new AbortController().signal,
   })
-  assert.equal(executeChainedReadOnlyDecision.allowed, false)
-  assert.match(executeChainedReadOnlyDecision.allowed ? '' : executeChainedReadOnlyDecision.error, /planning mode/i)
+  assert.equal(executeChainedReadOnlyDecision.allowed, true)
+
+  const executePipedReadOnlyDecision = policy.prepareExecution({
+    toolCallId: 'tool-execute-piped-read-only',
+    toolName: 'run_command',
+    args: {
+      command:
+        'grep -rn "serializeToolResultForModel" packages src --include="*.ts" | grep -v "\\.test\\." | head -30',
+    },
+    baseContext: context,
+    abortSignal: new AbortController().signal,
+  })
+  assert.equal(executePipedReadOnlyDecision.allowed, true)
+
+  const executeXargsReadOnlyDecision = policy.prepareExecution({
+    toolCallId: 'tool-execute-xargs-read-only',
+    toolName: 'run_command',
+    args: {
+      command:
+        'find / -type f -name "*.ts" -o -name "*.js" 2>/dev/null | xargs grep -l "serializeToolResultForModel"',
+    },
+    baseContext: context,
+    abortSignal: new AbortController().signal,
+  })
+  assert.equal(executeXargsReadOnlyDecision.allowed, true)
 
   const executeWriteDecision = policy.prepareExecution({
     toolCallId: 'tool-execute-write',
@@ -471,8 +493,7 @@ test('ToolExecutionPolicy blocks mutating tools during planning mode while allow
     baseContext: context,
     abortSignal: new AbortController().signal,
   })
-  assert.equal(executeWriteDecision.allowed, false)
-  assert.match(executeWriteDecision.allowed ? '' : executeWriteDecision.error, /planning mode/i)
+  assert.equal(executeWriteDecision.allowed, true)
 
   const executeBackgroundDecision = policy.prepareExecution({
     toolCallId: 'tool-execute-background',
@@ -481,8 +502,7 @@ test('ToolExecutionPolicy blocks mutating tools during planning mode while allow
     baseContext: context,
     abortSignal: new AbortController().signal,
   })
-  assert.equal(executeBackgroundDecision.allowed, false)
-  assert.match(executeBackgroundDecision.allowed ? '' : executeBackgroundDecision.error, /planning mode/i)
+  assert.equal(executeBackgroundDecision.allowed, true)
 
   const executeMissingCommandDecision = policy.prepareExecution({
     toolCallId: 'tool-execute-missing-command',
@@ -491,8 +511,7 @@ test('ToolExecutionPolicy blocks mutating tools during planning mode while allow
     baseContext: context,
     abortSignal: new AbortController().signal,
   })
-  assert.equal(executeMissingCommandDecision.allowed, false)
-  assert.match(executeMissingCommandDecision.allowed ? '' : executeMissingCommandDecision.error, /planning mode/i)
+  assert.equal(executeMissingCommandDecision.allowed, true)
   assert.equal(writeExecuted, false)
   assert.equal(executeExecuted, false)
 })

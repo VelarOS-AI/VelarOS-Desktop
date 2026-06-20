@@ -16,53 +16,6 @@ export function shouldObserveOlderMessageSentinel({
   return hasOlderMessages && hasLoadHandler && initialBottomScrollSettled
 }
 
-export interface VirtualOlderMessageLoadGateInput {
-  canLoad: boolean
-  gateArmed: boolean
-  hasLoadHandler: boolean
-  isLoading: boolean
-  isWithinPreloadWindow: boolean
-  lastLoadKey: Nullable<string>
-  loadKey: string
-}
-
-export interface VirtualOlderMessageLoadGateDecision {
-  nextGateArmed: boolean
-  nextLastLoadKey: Nullable<string>
-  shouldLoad: boolean
-}
-
-export function resolveVirtualOlderMessageLoadGate({
-  canLoad,
-  gateArmed,
-  hasLoadHandler,
-  isLoading,
-  isWithinPreloadWindow,
-  lastLoadKey,
-  loadKey,
-}: VirtualOlderMessageLoadGateInput): VirtualOlderMessageLoadGateDecision {
-  if (!canLoad || !hasLoadHandler || !isWithinPreloadWindow) return {
-      nextGateArmed: true,
-      nextLastLoadKey: null,
-      shouldLoad: false,
-    }
-
-  const isNewLoadKey = lastLoadKey !== loadKey
-  const nextGateArmed = gateArmed || isNewLoadKey
-
-  if (isLoading || !nextGateArmed) return {
-      nextGateArmed,
-      nextLastLoadKey: lastLoadKey,
-      shouldLoad: false,
-    }
-
-  return {
-    nextGateArmed: false,
-    nextLastLoadKey: loadKey,
-    shouldLoad: true,
-  }
-}
-
 export function findLatestAssistantConversationMessage(
   messages: readonly ChatMessage[]
 ): Nullable<ChatMessage> {

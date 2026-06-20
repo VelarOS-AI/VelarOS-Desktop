@@ -42,7 +42,7 @@ class AgentRuntimeEvents {
     }
 
     log.error('stream error', appError)
-    events.emitRuntime(ChatRuntimeEvents.error(appError.message, appError.code))
+    events.emitRuntime(ChatRuntimeEvents.error(appError.message, appError.code, appError.context))
   }
 
   public emitDone(events: AgentRuntimeEventBus): void {

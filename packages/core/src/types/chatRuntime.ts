@@ -1,4 +1,4 @@
-import type { ErrorCode } from '../error'
+import type { ErrorCode, ErrorContext } from '../error'
 import type { ContextUsageEstimate } from '../utils/contextUsage'
 
 import type { ChatProviderId } from './system'
@@ -186,6 +186,7 @@ export interface StreamErrorPayload {
   kind: 'error'
   message: string
   code?: ErrorCode
+  context?: ErrorContext
 }
 
 export interface StreamAwaitingConfirmationPayload {
@@ -357,11 +358,12 @@ export const ChatRuntimeEvents = {
     }
   },
 
-  error(message: string, code?: ErrorCode): StreamErrorPayload {
+  error(message: string, code?: ErrorCode, context?: ErrorContext): StreamErrorPayload {
     return {
       kind: 'error',
       message,
       code,
+      context: optionalWhen((!!context && !Object.keys(context).isEmpty), context),
     }
   },
 

@@ -9,6 +9,7 @@ import assert from 'node:assert/strict'
 import { test } from 'bun:test'
 
 import {
+  buildGuidanceRelayPrompt,
   extractGuidanceUserText,
   filterValidGuidanceRelays,
   normalizeGuidanceRelayPlan,
@@ -61,6 +62,34 @@ test('resolveMainAgentGuidanceMessage skips main queue when relays exist and not
   })
 
   assert.equal(message, null)
+})
+
+test('resolveMainAgentGuidanceMessage keeps relay-only guidance out of the main queue by default', () => {
+  const message = resolveMainAgentGuidanceMessage({
+    understanding: 'The relevant worker should include mobile breakpoints.',
+    relays: [{ threadId: 'thread-1', message: 'Include mobile breakpoints in the scan.' }],
+  })
+
+  assert.equal(message, null)
+})
+
+test('buildGuidanceRelayPrompt tells the planner not to expose relay-only guidance to the main queue', () => {
+  const prompt = buildGuidanceRelayPrompt({
+    userGuidance: '移动端也看看',
+    workers: [
+      {
+        threadId: 'thread-1',
+        title: 'Scan layout',
+        description: null,
+        prompt: 'Inspect responsive layout',
+        agentName: 'Scout',
+        subagentType: 'explore',
+      },
+    ],
+  })
+
+  assert.match(prompt, /relay-only/i)
+  assert.match(prompt, /main-agent follow-up/)
 })
 
 test('normalizeGuidanceRelayPlan keeps deferred follow-up guidance for the main agent', () => {

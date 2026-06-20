@@ -8,6 +8,7 @@ import {
   useRef,
 } from 'react'
 import {
+  CaretDownIcon,
   CheckCircleIcon,
   DownloadSimpleIcon,
   UploadSimpleIcon,
@@ -240,7 +241,7 @@ function ModelProviderConfigCardImpl({
       <SettingsRow title={copy.modelLabel} description={copy.modelHint}>
         <div className={styles.modelInputWrap}>
           <Input
-            className={styles.wideControl}
+            className={styles.modelSelectInput}
             size="sm"
             value={control.model.value}
             placeholder={copy.modelLabel}
@@ -258,6 +259,7 @@ function ModelProviderConfigCardImpl({
               event.currentTarget.blur()
             }}
           />
+          <CaretDownIcon className={styles.modelInputCaret} size={16} aria-hidden="true" />
           <datalist id={modelListId}>
             {control.model.options.map((option) => (
               <option key={option.value} value={option.value}>

@@ -16,6 +16,8 @@ import {
   useSystemSettings,
 } from '@hooks/settings/useSystemSettings'
 
+import { PrimaryColorPicker } from './PrimaryColorPicker'
+
 export function SystemSettingsSection(): ReactElement {
   const settings = useSystemSettings()
   const defaultEditor = useDefaultEditorSettings()
@@ -70,12 +72,10 @@ export function SystemSettingsSection(): ReactElement {
         </SettingsRow>
 
         <SettingsRow title={settings.primaryColor.label} description={settings.primaryColor.hint}>
-          <Input
-            aria-label={settings.primaryColor.label}
-            size="sm"
-            type="color"
+          <PrimaryColorPicker
+            label={settings.primaryColor.label}
             value={settings.primaryColor.value}
-            onChange={(event) => settings.primaryColor.onChange(event.target.value)}
+            onChange={settings.primaryColor.onChange}
           />
         </SettingsRow>
 

@@ -346,7 +346,7 @@ test('createRuntimePromptSegments keeps visible closure guidance for pure chat s
   assert.match(segment.text, /最后一条可见回复必须总结/)
 })
 
-test('createRuntimePromptSegments only injects plan maintenance after explicit plan intent', () => {
+test('createRuntimePromptSegments tells the model to maintain a visible plan when plan mode is enabled', () => {
   const withoutPlanIntent = new PromptRegistry(createRuntimePromptSegments(createSnapshot()))
   const withoutPlanSegment = withoutPlanIntent
     .compose()
@@ -363,8 +363,12 @@ test('createRuntimePromptSegments only injects plan maintenance after explicit p
 
   assert.ok(withPlanSegment)
   assert.match(withPlanSegment.text, /steps/)
-  assert.match(withPlanSegment.text, /等待用户确认/)
-  assert.match(withPlanSegment.text, /用户确认后/)
+  assert.match(withPlanSegment.text, /update_plan/)
+  assert.match(withPlanSegment.text, /开始实质推进前/)
+  assert.match(withPlanSegment.text, /不限制工具调用/)
+  assert.doesNotMatch(withPlanSegment.text, /等待用户确认/)
+  assert.doesNotMatch(withPlanSegment.text, /用户确认后/)
+  assert.doesNotMatch(withPlanSegment.text, /简单任务不建计划/)
   assert.doesNotMatch(withPlanSegment.text, /能同批/)
 })
 

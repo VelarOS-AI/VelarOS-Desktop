@@ -118,6 +118,9 @@ test('model settings exposes default model as editable remote suggestions', () =
   const cardSource = readRepoFile(
     'src/renderer/src/components/business/model/ModelProviderConfigCard.tsx'
   )
+  const cardStyles = readRepoFile(
+    'src/renderer/src/styles/components/business/model/ModelProviderConfigCard.module.css'
+  )
 
   assert.match(hookSource, /listProviderModels/u)
   assert.match(hookSource, /ProviderModelCatalogCacheTtlMs/u)
@@ -125,6 +128,10 @@ test('model settings exposes default model as editable remote suggestions', () =
   assert.match(settingsSource, /commitDraft/u)
   assert.match(cardSource, /<datalist/u)
   assert.match(cardSource, /onFocus=\{control\.model\.onOpen\}/u)
+  assert.match(cardSource, /className=\{styles\.modelSelectInput\}/u)
+  assert.match(cardStyles, /\.modelInputWrap\s*\{[\s\S]*width:\s*var\(--model-provider-control-width\);/u)
+  assert.match(cardStyles, /\.modelSelectInput\s*\{[\s\S]*height:\s*var\(--ui-control-height-sm\);/u)
+  assert.match(cardStyles, /\.modelSelectInput\s*\{[\s\S]*background:\s*rgba\(17,\s*17,\s*17,\s*0\.05\);/u)
   assert.doesNotMatch(cardSource, /ModelSelectionControl/u)
 })
 

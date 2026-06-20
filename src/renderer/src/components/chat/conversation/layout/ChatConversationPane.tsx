@@ -44,6 +44,7 @@ import { groupWorkerThreadsByTranscriptAnchor } from '@components/chat/conversat
 import { useAwaitingConfirmationUserActionCards } from '@hooks/chat/conversation/useAwaitingConfirmationUserActionCards'
 import { useChatConversationScroll } from '@hooks/chat/conversation/useChatConversationScroll'
 import { useChatConversationTranscriptModel } from '@hooks/chat/conversation/useChatConversationTranscriptModel'
+import { useChatTranscriptWindow } from '@hooks/chat/conversation/useChatTranscriptWindow'
 import { useQueuedLiveStatusText } from '@hooks/chat/conversation/useQueuedLiveStatusText'
 import type {
   ChatMessageRunMarker,
@@ -329,15 +330,22 @@ export function ChatConversationPane({
     billingModel,
     shouldRenderAwaitingInputCard,
   })
-  const shouldUseVirtualOlderLoad = visibleMessages.length > 20
   const transcriptNavigationRef = useRef<Nullable<ChatTranscriptNavigationHandle>>(null)
-  const { canTriggerOlderLoad, loadMoreSentinelRef } = useChatConversationScroll({
+  const { windowMessages, isWindowAtLoadedTop } = useChatTranscriptWindow({
+    messages: visibleMessages,
+    sessionId,
+    scrollRef,
+    transcriptNavigationRef,
+    hasOlderMessages,
+    onLoadOlderMessages,
+  })
+  const { loadMoreSentinelRef } = useChatConversationScroll({
     sessionId,
     conversationRefreshKey,
     hasOlderMessages,
     isLoadingOlderMessages,
     onLoadOlderMessages,
-    enableOlderMessageSentinel: !shouldUseVirtualOlderLoad,
+    enableOlderMessageSentinel: isWindowAtLoadedTop,
   })
   const activeDockPlanBlock = useMemo(() => {
     const latestPlanBlock = getLatestPlanToolBlock(messages)
@@ -569,8 +577,8 @@ export function ChatConversationPane({
             className={cx('messageListInner', variant === 'side' && 'messageListInnerSide')}
             gap="lg"
           >
-            {/* 向上翻页哨兵：满屏前即触发加载更旧消息 */}
-            {hasOlderMessages && !shouldUseVirtualOlderLoad ? (
+            {/* 向上翻页哨兵：窗口已在已加载顶端时，满屏前即触发从磁盘加载更旧消息 */}
+            {hasOlderMessages && isWindowAtLoadedTop ? (
               <div ref={loadMoreSentinelRef} className={styles.loadMoreSentinel}>
                 {isLoadingOlderMessages ? '...' : null}
               </div>
@@ -590,17 +598,11 @@ export function ChatConversationPane({
               ? renderWorkerThreadPanel(workerThreadPlacement.beforeTranscript)
               : null}
             <ChatTranscript
-              messages={visibleMessages}
+              messages={windowMessages}
               browserScreenshotDisplayMode={browserScreenshotDisplayMode}
               sessionId={sessionId}
-              scrollContainerRef={scrollRef}
-              transcriptNavigationRef={transcriptNavigationRef}
-              canLoadOlderMessages={canTriggerOlderLoad}
-              isLoadingOlderMessages={isLoadingOlderMessages}
-              onLoadOlderMessages={onLoadOlderMessages}
               sessionLineage={sessionLineage}
               className={styles.messageSequence}
-              itemClassName={styles.messageListItemContain}
               getQuestionMessage={getTranscriptQuestionMessage}
               getIsGuidedInput={getTranscriptIsGuidedInput}
               getIsStreaming={getTranscriptIsStreaming}

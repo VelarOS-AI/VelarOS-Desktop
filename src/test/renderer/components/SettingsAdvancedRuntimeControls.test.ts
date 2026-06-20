@@ -97,7 +97,8 @@ test('settings page folds editor roots and prompt appendix into the primary syst
   )
   const beforeAdvancedRuntime =
     systemSection.split('<SettingsSection title={settings.advancedRuntime.title}')[0] ?? ''
-  const afterGitSection = systemSection.split('<SettingsSection title={gitSettings.title}>')[1] ?? ''
+  const afterGitSection =
+    systemSection.split('<SettingsSection title={gitSettings.title}>')[1] ?? ''
 
   assert.match(beforeAdvancedRuntime, /<DefaultEditorSelectRow/u)
   assert.match(beforeAdvancedRuntime, /<ProjectDiscoveryRootsPanel/u)
@@ -183,10 +184,14 @@ test('browser workspace stage can launch external browser mode without mounting 
   assert.match(attachmentHook, /launchExternalBrowserPage/u)
   assert.match(attachmentHook, /browserAutomationMode === 'external'/u)
   assert.match(stageComponent, /renderWebview/u)
-  assert.match(stageSurface, /renderWebview=\{browserSurface\.browserAutomationMode === 'webview'\}/u)
+  assert.match(
+    stageSurface,
+    /renderWebview=\{browserSurface\.browserAutomationMode === 'webview'\}/u
+  )
 })
 
 test('settings page exposes system primary color without touching editor color settings', () => {
+  const packageJson = readRepoFile('package.json')
   const types = readRepoFile('packages/core/src/types/system.ts')
   const defaults = readRepoFile('packages/core/src/constants/config.ts')
   const context = readRepoFile('src/renderer/src/hooks/app/provider/appContext.shared.ts')
@@ -197,6 +202,12 @@ test('settings page exposes system primary color without touching editor color s
   const systemSection = readRepoFile(
     'src/renderer/src/components/settings/sections/SystemSettingsSection.tsx'
   )
+  const primaryColorPicker = readRepoFile(
+    'src/renderer/src/components/settings/sections/PrimaryColorPicker.tsx'
+  )
+  const primaryColorPickerStyles = readRepoFile(
+    'src/renderer/src/styles/components/settings/SystemPrimaryColorPicker.module.css'
+  )
   const settingsHook = readRepoFile('src/renderer/src/hooks/settings/useSystemSettings.ts')
   const workbenchStyles = readRepoFile(
     'src/renderer/src/styles/features/workbench/WorkbenchPage.module.css'
@@ -205,14 +216,24 @@ test('settings page exposes system primary color without touching editor color s
   const enMessages = readRepoFile('src/renderer/src/i18n/messages/en-US.ts')
 
   assert.match(types, /primaryColor:\s*string/u)
+  assert.match(packageJson, /"react-colorful":/u)
   assert.match(defaults, /primaryColor:\s*'#111111'/u)
   assert.match(context, /primaryColor:\s*string/u)
   assert.match(context, /setPrimaryColor:\s*\(color:\s*string\) => Promise<void>/u)
   assert.match(provider, /usePrimaryColorTheme\(rendererPreferences\.primaryColor\)/u)
   assert.match(provider, /setPrimaryColor/u)
-  assert.match(componentLibraryProvider, /usePrimaryColorTheme\(rendererPreferences\.primaryColor\)/u)
+  assert.match(
+    componentLibraryProvider,
+    /usePrimaryColorTheme\(rendererPreferences\.primaryColor\)/u
+  )
   assert.match(systemSection, /settings\.primaryColor/u)
-  assert.match(systemSection, /type="color"/u)
+  assert.match(systemSection, /PrimaryColorPicker/u)
+  assert.doesNotMatch(systemSection, /type="color"/u)
+  assert.match(primaryColorPicker, /HexColorPicker/u)
+  assert.match(primaryColorPicker, /HexColorInput/u)
+  assert.match(primaryColorPickerStyles, /\.trigger\s*\{[\s\S]*width:\s*156px;/u)
+  assert.match(primaryColorPickerStyles, /\.trigger\s*\{[\s\S]*max-width:\s*100%;/u)
+  assert.match(primaryColorPickerStyles, /\.panel\s+:global\(\.react-colorful\)/u)
   assert.match(settingsHook, /primaryColor:/u)
   assert.match(settingsHook, /setPrimaryColor/u)
   assert.match(zhMessages, /primaryColorLabel: '主色'/u)

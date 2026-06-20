@@ -165,7 +165,7 @@ export const globalSearchBaseSchema = {
       parameterDescription({
         description: '搜索起点。',
         usage: ['传绝对路径，或相对于当前 active root 的路径。'],
-        notes: ['省略时从用户主目录开始，范围通常较大。'],
+        notes: ['省略时优先使用当前 active root；没有 active root 时才从用户主目录开始。'],
       })
     ),
   limit: requiredResultLimit(

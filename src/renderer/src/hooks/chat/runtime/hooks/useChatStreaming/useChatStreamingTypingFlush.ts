@@ -1,7 +1,4 @@
-import { useEffect } from 'react'
-
 import { useMemoizedFn } from '@hooks/ahooks'
-import { STREAM_TYPING_INTERVAL_MS } from '@hooks/chat/runtime/models/chatStreamingPendingState'
 import type { PendingStreamSessionState } from '@hooks/chat/runtime/models/chatStreamingStore'
 import { chatStreamingStore } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
@@ -21,8 +18,6 @@ import {
 
 import type { ChatStreamingSessionRegistry } from './types'
 
-const log = Log.tag('chat-streaming-typing-flush')
-
 interface UseChatStreamingTypingFlushOptions {
   registry: ChatStreamingSessionRegistry
   updateSession: (sessionId: string, updater: (session: ChatSession) => ChatSession) => void
@@ -37,8 +32,10 @@ export interface ChatStreamingTypingFlushApi {
   ) => void
   finalizePendingStop: (sessionId: string) => void
   flushPendingTextDelta: (sessionId: string, immediate?: boolean) => void
-  hasPendingText: (sessionId: string) => boolean
-  schedulePendingTextFlush: (sessionId: string) => void
+  /** 当前 pending 文本（含 markdown buffer）的字符数。供起搏器估算积压。 */
+  pendingTextLength: (sessionId: string) => number
+  /** 吐出至多 maxChars 个 pending 文本字符并应用到 session，返回剩余字符数。供起搏器逐 tick 控速。 */
+  emitPacedText: (sessionId: string, maxChars: number) => number
 }
 
 export function useChatStreamingTypingFlush({
@@ -49,33 +46,13 @@ export function useChatStreamingTypingFlush({
   const s = chatStreamingStore
   const { getPendingStreamState, markSessionStreaming, clearPendingStreamState } = registry
 
-  const scheduleTextFlushFrame = useMemoizedFn(
-    (sessionId: string, pending: PendingStreamSessionState, callback: () => void): void => {
-      const label = `stream.typing.flush:${sessionId}`
-      try {
-        pending.textFlushFrame = s.timers.nextFrame(callback, { label })
-      } catch (error) {
-        log.warn('stream typing flush nextFrame failed, falling back to timer', {
-          sessionId,
-          label,
-          error,
-        })
-        pending.textFlushFrame = s.timers.after(STREAM_TYPING_INTERVAL_MS, callback, { label })
-      }
-    }
-  )
-
   const applyTextDeltaToSession = useMemoizedFn(
     (sessionId: string, pending: PendingStreamSessionState, text: string): void => {
       if (!text) return
 
       pending.emittedTextTail = appendStreamingMarkdownTextTail(pending.emittedTextTail, text)
       updateSession(sessionId, (session) =>
-        applyHtmlArtifactProtocolDeltaToSession(
-          session,
-          pending.htmlArtifactProtocolState,
-          text
-        )
+        applyHtmlArtifactProtocolDeltaToSession(session, pending.htmlArtifactProtocolState, text)
       )
     }
   )
@@ -139,7 +116,8 @@ export function useChatStreamingTypingFlush({
     }
   })
 
-  const flushPendingTextDelta = useMemoizedFn((sessionId: string, immediate = false): void => {
+  /** 一次性把 pending 文本全部释放到 session（终止 / replay / await / 起搏器 forceDrain 用）。 */
+  const flushPendingTextDelta = useMemoizedFn((sessionId: string, _immediate = true): void => {
     const pending = getPendingStreamState(sessionId)
 
     if (isPresent(pending.textFlushFrame)) {
@@ -149,102 +127,47 @@ export function useChatStreamingTypingFlush({
 
     if (!pending.pendingTextDelta && !pending.pendingMarkdownBlock) return
 
-    if (immediate) {
-      const result = takeNextStreamingMarkdownFlush({
-        pendingText: pending.pendingTextDelta,
-        blockBuffer: pending.pendingMarkdownBlock,
-        emittedTextTail: pending.emittedTextTail,
-        forceRelease: true,
-      })
-
-      pending.pendingTextDelta = result.pendingText
-      pending.pendingMarkdownBlock = result.blockBuffer
-      if (result.emitText) {
-        applyTextDeltaToSession(sessionId, pending, result.emitText)
-      }
-      return
-    }
-
-    const doFlush = (): void => {
-      if (!pending.pendingTextDelta && !pending.pendingMarkdownBlock) {
-        pending.textFlushFrame = null
-        finalizePendingStop(sessionId)
-        return
-      }
-
-      const result = takeNextStreamingMarkdownFlush({
-        pendingText: pending.pendingTextDelta,
-        blockBuffer: pending.pendingMarkdownBlock,
-        emittedTextTail: pending.emittedTextTail,
-      })
-
-      pending.pendingTextDelta = result.pendingText
-      pending.pendingMarkdownBlock = result.blockBuffer
-
-      if (result.emitText) {
-        applyTextDeltaToSession(sessionId, pending, result.emitText)
-      }
-
-      if (pending.pendingTextDelta) {
-        scheduleTextFlushFrame(sessionId, pending, doFlush)
-      } else {
-        pending.textFlushFrame = null
-        finalizePendingStop(sessionId)
-      }
-    }
-
-    scheduleTextFlushFrame(sessionId, pending, doFlush)
-  })
-
-  const hasPendingText = useMemoizedFn((sessionId: string): boolean => {
-    const pending = s.streamSessions.get(sessionId)
-    return !!(pending?.pendingTextDelta || pending?.pendingMarkdownBlock)
-  })
-
-  const schedulePendingTextFlush = useMemoizedFn((sessionId: string): void => {
-    const pending = getPendingStreamState(sessionId)
-    if (isPresent(pending.textFlushFrame)) return
-
-    scheduleTextFlushFrame(sessionId, pending, () => {
-      pending.textFlushFrame = null
-      flushPendingTextDelta(sessionId)
+    const result = takeNextStreamingMarkdownFlush({
+      pendingText: pending.pendingTextDelta,
+      blockBuffer: pending.pendingMarkdownBlock,
+      emittedTextTail: pending.emittedTextTail,
+      forceRelease: true,
     })
+
+    pending.pendingTextDelta = result.pendingText
+    pending.pendingMarkdownBlock = result.blockBuffer
+    if (result.emitText) {
+      applyTextDeltaToSession(sessionId, pending, result.emitText)
+    }
   })
 
-  const { isSessionStreaming } = registry
+  const pendingTextLength = useMemoizedFn((sessionId: string): number => {
+    const pending = s.streamSessions.get(sessionId)
+    if (!pending) return 0
 
-  useEffect(() => {
-    for (const [sessionId, pending] of s.streamSessions) {
-      if (
-        pending.pendingTextDelta &&
-        !isPresent(pending.textFlushFrame) &&
-        isSessionStreaming(sessionId)
-      ) {
-        schedulePendingTextFlush(sessionId)
-      } else if (
-        !pending.pendingTextDelta &&
-        (pending.pendingDonePayload || pending.pendingStreamEnd)
-      ) {
-        finalizePendingStop(sessionId)
-      }
-    }
+    return (pending.pendingMarkdownBlock?.text.length ?? 0) + pending.pendingTextDelta.length
+  })
 
-    return () => {
-      for (const pending of s.streamSessions.values()) {
-        if (isPresent(pending.textFlushFrame)) {
-          pending.textFlushFrame.cancel()
-          pending.textFlushFrame = null
-        }
-      }
-    }
-    // Mirrors prior hook: reschedule when updater identity changes (store is external).
-  }, [finalizePendingStop, schedulePendingTextFlush, updateSession])
+  const emitPacedText = useMemoizedFn((sessionId: string, maxChars: number): number => {
+    const pending = getPendingStreamState(sessionId)
+    const source = (pending.pendingMarkdownBlock?.text ?? '') + pending.pendingTextDelta
+    if (!source) return 0
+
+    const emit = source.slice(0, Math.max(1, maxChars))
+    pending.pendingMarkdownBlock = null
+    pending.pendingTextDelta = source.slice(emit.length)
+    if (emit) applyTextDeltaToSession(sessionId, pending, emit)
+
+    if (!pending.pendingTextDelta) finalizePendingStop(sessionId)
+
+    return pending.pendingTextDelta.length
+  })
 
   return {
     applyTextDeltaToSession,
     finalizePendingStop,
     flushPendingTextDelta,
-    hasPendingText,
-    schedulePendingTextFlush,
+    pendingTextLength,
+    emitPacedText,
   }
 }

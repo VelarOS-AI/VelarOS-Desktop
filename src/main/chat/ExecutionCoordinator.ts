@@ -191,7 +191,9 @@ class ChatExecutionCoordinator {
       this.log.error('聊天执行失败', appError)
 
       if (!hasStreamFailureEvent) {
-        events.emitRuntime(ChatRuntimeEvents.error(appError.message, appError.code))
+        events.emitRuntime(
+          ChatRuntimeEvents.error(appError.message, appError.code, appError.context)
+        )
       }
     }
   }

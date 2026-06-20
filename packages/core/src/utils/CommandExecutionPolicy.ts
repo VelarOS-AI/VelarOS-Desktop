@@ -370,6 +370,7 @@ const ReadOnlyShellCommands = new Set([
   'wc',
   'whereis',
   'which',
+  'xargs',
 ])
 
 const ReadOnlyPrefixSubcommands: ReadonlyMap<string, ReadonlySet<string>> = new Map([
@@ -439,7 +440,9 @@ function isShellCommandLikelyMutating(command: string): boolean {
   if (!trimmed) return false
 
   const tokens = tokenizeShellCommand(trimmed)
-  const normalizedTokens = tokens.map((token) => token.toLowerCase())
+  const normalizedTokens = stripReadOnlyStderrRedirections(
+    tokens.map((token) => token.toLowerCase())
+  )
   if (
     normalizedTokens.includes('>') ||
     normalizedTokens.includes('>>') ||
@@ -467,10 +470,11 @@ function isShellCommandLikelyMutating(command: string): boolean {
 function isShellCommandReadOnly(command: string): boolean {
   const trimmed = command.trim()
   if (!trimmed) return false
+  if (/[\r\n]/.test(trimmed)) return false
   if (trimmed.includes('$(') || trimmed.includes('`')) return false
   if (isShellCommandLikelyMutating(trimmed)) return false
 
-  const tokens = tokenizeShellCommand(trimmed)
+  const tokens = stripReadOnlyStderrRedirections(tokenizeShellCommand(trimmed))
   if (tokens.isEmpty) return false
   if (tokens.some((token) => ReadOnlyUnsafeSyntaxTokens.has(token))) return false
 
@@ -496,6 +500,34 @@ function splitReadOnlyShellSegments(tokens: readonly string[]): string[][] {
   if (current.isEmpty) return []
   segments.push(current)
   return segments
+}
+
+function stripReadOnlyStderrRedirections(tokens: readonly string[]): string[] {
+  const stripped: string[] = []
+
+  for (let cursor = 0; cursor < tokens.length; cursor += 1) {
+    const token = tokens[cursor]
+    if (token !== '2') {
+      stripped.push(token)
+      continue
+    }
+
+    const operator = tokens[cursor + 1]
+    const target = tokens[cursor + 2]
+    if ((operator === '>' || operator === '>>') && target === '/dev/null') {
+      cursor += 2
+      continue
+    }
+
+    if (operator === '>' && target === '&' && tokens[cursor + 3] === '1') {
+      cursor += 3
+      continue
+    }
+
+    stripped.push(token)
+  }
+
+  return stripped
 }
 
 function isReadOnlyShellSegment(rawTokens: readonly string[]): boolean {
@@ -745,6 +777,8 @@ function hasUnsafeReadOnlyArgs(command: string, args: readonly string[]): boolea
   switch (command) {
     case 'find':
       return args.some((arg) => arg === '-delete' || arg === '-exec' || arg === '-execdir')
+    case 'xargs':
+      return !isReadOnlyXargsArgs(args)
     case 'sort':
       return args.some((arg) =>
         arg === '-o' || arg.startsWith('-o') || arg === '--output' || arg.startsWith('--output=')
@@ -764,6 +798,13 @@ function hasUnsafeReadOnlyPrefixArgs(
   if (command === 'go' && subcommand === 'env') return args.some((arg) => arg === '-w' || arg === '-u')
 
   return false
+}
+
+function isReadOnlyXargsArgs(args: readonly string[]): boolean {
+  const commandIndex = findXargsCommandIndex(args)
+  if (commandIndex < 0) return false
+
+  return isReadOnlyShellSegment(args.slice(commandIndex))
 }
 
 function isShellCommandPosition(tokens: readonly string[], index: number): boolean {
