@@ -91,9 +91,7 @@ function parseProviderToolInputDraft(
   }
 ): Nullable<Record<string, unknown>> {
   const trimmed = draft.inputText.trim()
-  if (!trimmed) {
-    return options.allowEmptyInput ? {} : null
-  }
+  if (!trimmed) return options.allowEmptyInput ? {} : null
 
   let parsed: unknown
 

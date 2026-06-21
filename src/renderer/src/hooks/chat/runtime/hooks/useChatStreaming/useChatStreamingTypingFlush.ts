@@ -32,10 +32,8 @@ export interface ChatStreamingTypingFlushApi {
   ) => void
   finalizePendingStop: (sessionId: string) => void
   flushPendingTextDelta: (sessionId: string, immediate?: boolean) => void
-  /** 当前 pending 文本（含 markdown buffer）的字符数。供起搏器估算积压。 */
-  pendingTextLength: (sessionId: string) => number
-  /** 吐出至多 maxChars 个 pending 文本字符并应用到 session，返回剩余字符数。供起搏器逐 tick 控速。 */
-  emitPacedText: (sessionId: string, maxChars: number) => number
+  /** 把一段正文增量应用到 session（htmlArtifact 感知）。供起搏器逐块吐字。 */
+  applyTextChunk: (sessionId: string, text: string) => void
 }
 
 export function useChatStreamingTypingFlush({
@@ -141,33 +139,16 @@ export function useChatStreamingTypingFlush({
     }
   })
 
-  const pendingTextLength = useMemoizedFn((sessionId: string): number => {
-    const pending = s.streamSessions.get(sessionId)
-    if (!pending) return 0
-
-    return (pending.pendingMarkdownBlock?.text.length ?? 0) + pending.pendingTextDelta.length
-  })
-
-  const emitPacedText = useMemoizedFn((sessionId: string, maxChars: number): number => {
+  const applyTextChunk = useMemoizedFn((sessionId: string, text: string): void => {
+    if (!text) return
     const pending = getPendingStreamState(sessionId)
-    const source = (pending.pendingMarkdownBlock?.text ?? '') + pending.pendingTextDelta
-    if (!source) return 0
-
-    const emit = source.slice(0, Math.max(1, maxChars))
-    pending.pendingMarkdownBlock = null
-    pending.pendingTextDelta = source.slice(emit.length)
-    if (emit) applyTextDeltaToSession(sessionId, pending, emit)
-
-    if (!pending.pendingTextDelta) finalizePendingStop(sessionId)
-
-    return pending.pendingTextDelta.length
+    applyTextDeltaToSession(sessionId, pending, text)
   })
 
   return {
     applyTextDeltaToSession,
     finalizePendingStop,
     flushPendingTextDelta,
-    pendingTextLength,
-    emitPacedText,
+    applyTextChunk,
   }
 }

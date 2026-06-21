@@ -5,26 +5,26 @@ import type {
   ActiveContextGovernanceReport,
   ActiveContextGovernanceSuggestion,
   AppLocale,
-  ChatSessionContextView,
   ChatContextRetrievalIndexDiagnostics,
+  ChatSessionContextView,
 } from '@velaros/core/types'
 import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
 
 import type { ChatRuntimeContextUsageEstimate } from '@hooks/chat'
-import { useI18n } from '@/i18n'
 import { formatExactNumber } from '@utils/format/numberFormat.utils'
+import { useI18n } from '@/i18n'
 
 import { ContextOSGovernancePanel } from './ContextOSGovernancePanel'
 import { ContextOSMetricGrid, type ContextOSMetricItem } from './ContextOSMetricGrid'
 import { ContextOSPipelineStages } from './ContextOSPipelineStages'
-import { ContextOSRecordCard } from './ContextOSRecordCard'
-import { ContextOSStatusBadge } from './ContextOSStatusBadge'
-import { ContextOSSubsection } from './ContextOSSubsection'
 import {
   buildContextOSPresentationModel,
   type ContextOSPresentationModel,
 } from './contextOSPresentationModel'
+import { ContextOSRecordCard } from './ContextOSRecordCard'
+import { ContextOSStatusBadge } from './ContextOSStatusBadge'
+import { ContextOSSubsection } from './ContextOSSubsection'
 
 import styles from '@/styles/components/debug/panel/ContextOSPanel.module.css'
 

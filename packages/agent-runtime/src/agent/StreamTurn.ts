@@ -284,6 +284,7 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
                 args.toolContext,
                 providerAvailableToolNames
               )
+              const toolChoiceName = this.resolveToolChoiceName(args.toolChoice)
               const compiledRequest = await compileProviderSendRequest(
                 {
                   sessionId: args.toolContext.sessionId?.trim() || 'unknown-session',
@@ -298,7 +299,7 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
                   systemPrompt: providerSystem,
                   toolSchemaChars,
                   availableToolNames: providerAvailableToolNames,
-                  toolChoiceName: this.resolveToolChoiceName(args.toolChoice),
+                  toolChoiceName,
                   toolPayloadReferenceBudgetChars: 8_000,
                   activeTask: contextMemoryInputs.activeTask,
                   pinnedEvidence: contextMemoryInputs.pinnedEvidence,
@@ -325,6 +326,22 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
               })
               providerTurnReducer = this.createProviderTurnReducer(args)
               providerTurnReducer.apply({ type: 'turn-started' })
+              providerTurnReducer.apply({
+                type: 'request',
+                availableToolNames: providerAvailableToolNames,
+                toolChoiceName: toNullable(toolChoiceName),
+                requestFingerprint: compiledRequest.requestFingerprint as unknown as Record<
+                  string,
+                  unknown
+                >,
+                toolSchemaChars,
+                toolSchemaHashes,
+                contextUsage: {
+                  estimatedTokens: compiledRequest.estimate.estimatedTokens,
+                  tokenPercent: compiledRequest.estimate.tokenPercent,
+                  usableContextWindow: compiledRequest.estimate.usableContextWindow,
+                },
+              })
               const prefixShapeRecord = this.prefixShapeTracker.record({
                 sessionId: args.toolContext.sessionId,
                 phase: 'stream',

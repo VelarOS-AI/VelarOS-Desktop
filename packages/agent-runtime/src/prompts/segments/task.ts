@@ -205,7 +205,7 @@ export function createTaskRuntimePromptSegments(
         ]),
       text: [
         '任务约束生命周期：',
-        '- 当前长期目标、可见步骤和用户固定约束统一维护在 goal 状态里：objective / steps / constraints。',
+        '- 当前长期目标和用户固定约束维护在 goal 状态里：objective / steps / constraints；goal steps 是目标生命周期状态，不替代 update_plan 的可见 execution plan。',
         '- 用户明确说“禁止/不要再/以后不要/本会话不允许”等需要后续轮次固定遵守的规则时，用 create_goal 或 update_goal 写入 constraints。',
         '- 用户明确说“取消/不需要这个禁令/以后可以/刚才那条不要固定”等取消意图时，用 get_goal 确认当前 constraints，再用 update_goal 传完整 constraints 列表移除对应项。',
         '- 普通抱怨、一次性偏好或含糊表达不要自动固定；不确定时先问一句。',
@@ -239,7 +239,7 @@ export function createTaskRuntimePromptSegments(
       text: [
         '目标模式：本次执行由用户要求持续推进直到目标完成，必须使用目标生命周期工具对齐状态。',
         '- 首轮先用 get_goal 检查是否已有活动目标；没有活动目标时用 create_goal 创建本次目标。只有用户明确给 token 预算时才传 token_budget。',
-        '- 完成某个目标步骤时优先调用 update_goal({complete_step:"步骤 id/标题/序号"})，让系统标记该步完成并推进下一个 pending；只有需要整体改写计划时才传完整 steps。',
+        '- 完成某个目标步骤时优先调用 update_goal({complete_step:"步骤 id/标题/序号"})，让系统标记该步完成并推进下一个 pending；只有需要整体改写目标步骤时才传完整 steps；若用户要求可见 plan，另用 update_plan 维护 execution plan。',
         '- 完成验证、命令执行、文件检查或文件修改类步骤时，随 complete_step 传 evidence；verification/command 写完整 command，diff/files 写 paths。host 会校验这些证据是否来自本轮真实工具结果或会话证据账本。',
         '- 不要因为时间或步数预算提前收尾；只有目标已完成并且 update_goal({status:"complete"}) 成功、用户中止、或出现明确阻塞且 update_goal({status:"blocked"}) 在连续阻塞审计达标后成功，才允许结束。',
         '- 结束前必须自查目标是否真正完成；涉及代码或文件改动时，优先运行能证明结果的验证，再调用 update_goal({status:"complete"})。',
@@ -279,7 +279,7 @@ export function createTaskRuntimePromptSegments(
       priority: PromptSegmentPriority.runtimeAdvice,
       when: () => snapshot.canUpdatePlan && snapshot.userRequestedPlan,
       render: () =>
-        '计划模式已启用：开始实质推进前，先调用 update_plan 创建可见 steps；执行过程中只有状态实质变化才更新 steps，完成时给最终状态。计划模式只影响计划维护和可见沟通，不限制工具调用；需要执行读写、命令或其他工具时，按正常工具策略继续推进。',
+        '计划模式已启用：允许先做必要的最小探测；拿到足够上下文、开始实质推进前，先调用 update_plan 创建可见 execution plan steps。如果同时处于目标模式或用户要求 goal+plan，按需 create_goal 记录目标生命周期，但不能只把步骤写进 create_goal.steps；可见执行计划仍用 update_plan。执行过程中只有状态实质变化才更新 steps，完成时给最终状态。计划模式只影响计划维护和可见沟通，不限制工具调用；需要执行读写、命令或其他工具时，按正常工具策略继续推进。',
     },
     {
       id: 'runtime.execution-plan',

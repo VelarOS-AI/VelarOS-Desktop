@@ -80,6 +80,24 @@ function finiteNumberOrNull(value: unknown): Nullable<number> {
   return isFiniteNumber(value) ? value : null
 }
 
+function readProviderRequestSnapshot(
+  snapshot: ChatTurnContextSnapshot
+): Nullable<Record<string, any>> {
+  const response = snapshot.assistantResponse
+  if (!isPlainObject(response)) return null
+
+  const request = (response as Record<string, unknown>).request
+  return isPlainObject(request) ? request as Record<string, any> : null
+}
+
+function readProviderAvailableToolNames(snapshot: ChatTurnContextSnapshot): string[] {
+  const request = readProviderRequestSnapshot(snapshot)
+  const names = request?.availableToolNames
+  if (!isArray(names)) return []
+
+  return names.filter(isString)
+}
+
 function mergeZoneBudgetNumber(
   current: Nullable<number>,
   next: Nullable<number>
@@ -377,6 +395,7 @@ function buildSnapshotDownloadText(
       formatDownloadMessageSections(snapshot, locale),
     ].join('\n'),
     formatDownloadSection(translateMessage(locale, 'debug.modelContextTools'), {
+      providerRequest: readProviderRequestSnapshot(snapshot),
       allowedTools: snapshot.allowedTools,
       enabledToolCategories: snapshot.enabledToolCategories,
     }),
@@ -458,7 +477,17 @@ function renderBadgeList(values: string[]): ReactNode {
 }
 
 function renderTools(snapshot: ChatTurnContextSnapshot, locale: AppLocale): ReactNode {
+  const providerAvailableToolNames = readProviderAvailableToolNames(snapshot)
   const blocks = [
+    ...(!providerAvailableToolNames.isEmpty
+      ? [
+          renderSection(
+            translateMessage(locale, 'debug.modelContextProviderTools'),
+            renderBadgeList(providerAvailableToolNames),
+            `${snapshot.id}-provider-tools`
+          ),
+        ]
+      : []),
     renderSection(
       translateMessage(locale, 'debug.modelContextAllowedTools'),
       renderBadgeList(snapshot.allowedTools),

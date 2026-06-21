@@ -9,8 +9,30 @@ export interface ProviderTurnUsage {
   totalTokens?: number
 }
 
+export interface ProviderTurnRequestSnapshot {
+  availableToolNames: string[]
+  toolChoiceName: Nullable<string>
+  requestFingerprint?: Record<string, unknown>
+  toolSchemaChars?: Record<string, number>
+  toolSchemaHashes?: Record<string, string>
+  contextUsage?: {
+    estimatedTokens: number
+    tokenPercent: number
+    usableContextWindow: number
+  }
+}
+
 export type ProviderTurnEvent =
   | { type: 'turn-started' }
+  | {
+      type: 'request'
+      availableToolNames: string[]
+      toolChoiceName?: LooseOptional<string>
+      requestFingerprint?: Record<string, unknown>
+      toolSchemaChars?: Record<string, number>
+      toolSchemaHashes?: Record<string, string>
+      contextUsage?: ProviderTurnRequestSnapshot['contextUsage']
+    }
   | { type: 'assistant-text-delta'; text: string }
   | { type: 'assistant-reasoning-delta'; text: string }
   | { type: 'tool-started'; toolCallId: string; toolName: string; args?: unknown }
@@ -33,6 +55,7 @@ export interface ProviderTurnSnapshot {
   status: ProviderTurnStatus
   assistantText: string
   reasoningText: string
+  request?: ProviderTurnRequestSnapshot
   tools: ProviderTurnToolSnapshot[]
   diagnostics: Array<{ code: string; message: string; details?: Record<string, unknown> }>
   usage?: ProviderTurnUsage
@@ -56,6 +79,26 @@ function cloneTool(tool: ProviderTurnToolSnapshot): ProviderTurnToolSnapshot {
   return { ...tool }
 }
 
+function cloneRequest(request: ProviderTurnRequestSnapshot): ProviderTurnRequestSnapshot {
+  const snapshot: ProviderTurnRequestSnapshot = {
+    availableToolNames: [...request.availableToolNames],
+    toolChoiceName: toNullable(request.toolChoiceName),
+  }
+  if (request.requestFingerprint) {
+    snapshot.requestFingerprint = { ...request.requestFingerprint }
+  }
+  if (request.toolSchemaChars) {
+    snapshot.toolSchemaChars = { ...request.toolSchemaChars }
+  }
+  if (request.toolSchemaHashes) {
+    snapshot.toolSchemaHashes = { ...request.toolSchemaHashes }
+  }
+  if (request.contextUsage) {
+    snapshot.contextUsage = { ...request.contextUsage }
+  }
+  return snapshot
+}
+
 function buildInterruptedToolsDiagnostic(
   toolCallIds: string[]
 ): { code: string; message: string; details?: Record<string, unknown> } {
@@ -71,6 +114,7 @@ export class ProviderTurnEventReducer {
   private started = false
   private assistantText = ''
   private reasoningText = ''
+  private request?: ProviderTurnRequestSnapshot
   private usage?: ProviderTurnUsage
   private readonly tools = new Map<string, ProviderTurnToolSnapshot>()
   private readonly diagnostics: Array<{
@@ -88,6 +132,26 @@ export class ProviderTurnEventReducer {
           throw new Error(`Provider turn "${this.options.turnId}" has already started`)
         }
         this.started = true
+        return
+      }
+      case 'request': {
+        this.assertStarted()
+        this.request = {
+          availableToolNames: [...event.availableToolNames],
+          toolChoiceName: toNullable(event.toolChoiceName),
+        }
+        if (event.requestFingerprint) {
+          this.request.requestFingerprint = { ...event.requestFingerprint }
+        }
+        if (event.toolSchemaChars) {
+          this.request.toolSchemaChars = { ...event.toolSchemaChars }
+        }
+        if (event.toolSchemaHashes) {
+          this.request.toolSchemaHashes = { ...event.toolSchemaHashes }
+        }
+        if (event.contextUsage) {
+          this.request.contextUsage = { ...event.contextUsage }
+        }
         return
       }
       case 'assistant-text-delta': {
@@ -215,6 +279,9 @@ export class ProviderTurnEventReducer {
       reasoningText: this.reasoningText,
       tools: [...this.tools.values()].map(cloneTool),
       diagnostics: this.diagnostics.map((diagnostic) => ({ ...diagnostic })),
+    }
+    if (isPresent(this.request)) {
+      snapshot.request = cloneRequest(this.request)
     }
     if (isPresent(this.usage)) {
       snapshot.usage = { ...this.usage }

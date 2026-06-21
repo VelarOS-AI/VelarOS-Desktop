@@ -12,6 +12,7 @@ import { test } from 'bun:test'
 import { prepareSoloRunPlanForTurn, SessionToolAllocator } from '@velaros/agent-runtime'
 import { WorkspaceKernelToolNames } from '@velaros/core/constants/workspaceToolNames'
 import type {
+  ChatPromptFeatureId,
   RunProfileSelectionId,
   ThinkingDepth,
   ToolCategoryId,
@@ -222,6 +223,82 @@ test('prepareSoloRunPlanForTurn applies run profile and capability page-in side 
   )
   assert.ok(bootstrapState && typeof bootstrapState === 'object')
   assert.equal(logged.at(-1)?.message, 'tool-space bootstrap forced discovery')
+})
+
+test('prepareSoloRunPlanForTurn protects update_plan when Plan prompt feature is selected', async () => {
+  const runtimeToolCategories = [
+    {
+      category: { id: 'general' as ToolCategoryId },
+      tools: [
+        descriptor('tool_map', 'general'),
+        descriptor('create_goal', 'general'),
+        descriptor('update_plan', 'general'),
+      ],
+    },
+  ]
+  const enabledCategories: ToolCategoryId[] = ['general']
+  const visibleToolSets: string[][] = []
+  const toolSchemaCandidates: string[][] = []
+  const codingSession = {
+    getRunProfile: (): RunProfileSelectionId => 'balanced',
+    enableToolCategories: (categories: ToolCategoryId[]) => {
+      for (const category of categories) {
+        if (!enabledCategories.includes(category)) enabledCategories.push(category)
+      }
+      return categories
+    },
+    getEnabledToolCategories: () => [...enabledCategories],
+    setThinkingDepth: (thinkingDepth: ThinkingDepth) => thinkingDepth,
+    setToolSurfaceProfile: (profile: ToolSurfaceProfileId) => profile,
+    getBudgetOverrideToolCategories: () => [],
+    getBudgetOverrideToolNames: () => [],
+    isToolCategoryAllowed: (categoryId: ToolCategoryId) => categoryId === 'general',
+    getToolUsageScores: () => ({}),
+    setUsableContextWindowTokens: () => undefined,
+    collectNewlyEvictedPagedInTools: (evictedToolNames: readonly string[]) => [
+      ...evictedToolNames,
+    ],
+    getSnapshot: () => ({ hasWorkspaceInspection: false, needsChangeInspection: false }),
+  }
+  const toolContext = {
+    codingSession,
+    hasWorkspaceRoot: () => false,
+    getCurrentVisibleToolNames: () => ['tool_map'],
+    setCurrentVisibleToolNames: (toolNames: string[]) => {
+      visibleToolSets.push([...toolNames])
+    },
+    listToolCategories: () => runtimeToolCategories,
+  }
+
+  const result = await prepareSoloRunPlanForTurn({
+    turn: 1,
+    history: [user('严格按 goal + plan 执行')],
+    configuredTools: ['tool_map', 'create_goal', 'update_plan'],
+    roleAllowedTools: ['tool_map', 'create_goal', 'update_plan'],
+    promptFeatures: ['plan' as ChatPromptFeatureId],
+    roleRuntime: {
+      providerId: 'openai',
+      model: 'gpt-test',
+      contextWindow: 500_000,
+    },
+    toolContext,
+    toolRegistry: {
+      estimateToolSerializedCharsByName: (_context, tools) => {
+        toolSchemaCandidates.push([...tools])
+        return Object.fromEntries(tools.map((toolName) => [toolName, 100]))
+      },
+    },
+    bootstrapState: {},
+    setBootstrapState: () => undefined,
+    log: {
+      info: () => undefined,
+    },
+  })
+
+  assert.ok(visibleToolSets.some((tools) => tools.isEmpty))
+  assert.ok(toolSchemaCandidates.at(-1)?.includes('update_plan'))
+  assert.ok(result.protectedTools.includes('update_plan'))
+  assert.ok(result.allowedTools.includes('update_plan'))
 })
 
 test('prepareSoloRunPlanForTurn resolves auto profile from model catalog when runtime window is missing', async () => {

@@ -6,6 +6,7 @@ import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { AnchoredPopover } from '@velaros/ui/primitives/overlays/AnchoredPopover'
 
 import { usePrimaryColorPicker } from '@hooks/settings/usePrimaryColorPicker'
+
 import styles from '@/styles/components/settings/SystemPrimaryColorPicker.module.css'
 
 export interface PrimaryColorPickerProps {

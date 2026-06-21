@@ -29,9 +29,9 @@ import { isDebugPanelExpandedWidth } from '@hooks/debug/debugPanelWidth'
 import { downloadTextFile } from '@utils/dom/download.utils'
 import { useI18n } from '@/i18n'
 
+import { buildStructuredDebugDownloadPackage } from './debugDownloadPackage'
 import { DebugModuleSections } from './DebugModuleSections'
 import { DebugPanelShell } from './DebugPanelShell'
-import { buildStructuredDebugDownloadPackage } from './debugDownloadPackage'
 
 export interface ChatDebugPanelProps {
   open?: boolean

@@ -18,6 +18,8 @@ import { translateMessage } from '@/i18n'
 
 import styles from '@/styles/components/debug/toolRenders/command/CommandToolRender.module.css'
 
+import { normalizeArgs } from './commandToolRender.shared'
+
 const cx = StyleUtils.bindCx(styles)
 
 interface CommandToolRenderDetailsProps {
@@ -31,6 +33,19 @@ interface CommandToolRenderDetailsProps {
   onTerminateBackgroundTask?: () => void | Promise<void>
   isTerminatingBackgroundTask?: boolean
   backgroundTaskTerminated?: boolean
+}
+
+function resolveDisplayCommand(
+  block: ToolCallBlock,
+  result: Nullable<WorkspaceCommandResult>
+): string {
+  const resultCommand = result?.command
+  if (isString(resultCommand) && !resultCommand.isBlank) return resultCommand
+
+  const argsCommand = normalizeArgs(block.args).command
+  if (isString(argsCommand) && !argsCommand.isBlank) return argsCommand
+
+  return ''
 }
 
 export function CommandToolRenderDetails({
@@ -47,6 +62,7 @@ export function CommandToolRenderDetails({
 }: CommandToolRenderDetailsProps): ReactElement {
   const t = (key: MessageKey, params?: Parameters<typeof translateMessage>[2]) =>
     translateMessage(locale, key, params)
+  const displayCommand = resolveDisplayCommand(block, result)
 
   return (
     <Stack className={styles.sections} gap="sm">
@@ -85,6 +101,15 @@ export function CommandToolRenderDetails({
           </div>
         )}
       </div>
+
+      {!!displayCommand && (
+        <Stack className={styles.section} gap="xs">
+          <Paragraph spacing="none" className={styles.sectionLabel}>
+            {t('commandTool.sectionCommand')}
+          </Paragraph>
+          <pre className={styles.code}>{displayCommand}</pre>
+        </Stack>
+      )}
 
       {!!backgroundProcess && (
         <Stack className={styles.section} gap="xs">

@@ -1,0 +1,27 @@
+import type { ChatWorkerThread } from '@hooks/chat'
+
+function chooseWorkerThreadMessages(
+  liveThread: ChatWorkerThread,
+  loadedThread: ChatWorkerThread
+): ChatWorkerThread['messages'] {
+  return liveThread.messages.isEmpty ? loadedThread.messages : liveThread.messages
+}
+
+export function resolveWorkerThreadDetailThread(
+  liveThread: ChatWorkerThread,
+  loadedThread: Nullable<ChatWorkerThread>
+): ChatWorkerThread {
+  if (!loadedThread) return liveThread
+
+  return {
+    ...loadedThread,
+    ...liveThread,
+    input: liveThread.input ?? loadedThread.input,
+    output: liveThread.output ?? loadedThread.output,
+    summary: liveThread.summary ?? loadedThread.summary,
+    error: liveThread.error ?? loadedThread.error,
+    messages: chooseWorkerThreadMessages(liveThread, loadedThread),
+    startedAt: liveThread.startedAt || loadedThread.startedAt,
+    updatedAt: Math.max(liveThread.updatedAt, loadedThread.updatedAt),
+  }
+}

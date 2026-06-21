@@ -121,11 +121,13 @@ test('AgentModelResolver keeps the configured OpenAI-compatible gateway and cust
 
   assert.equal(runtime.providerId, 'freellmapi')
   assert.equal(runtime.model, 'gateway/custom-model')
+  assert.equal(runtime.providerModel, 'gateway/custom-model')
   assert.equal(runtime.resolutionSource, 'chat-config')
   assert.deepEqual(runtime.resolutionTrace, [
     {
       provider: 'freellmapi',
       model: 'gateway/custom-model',
+      providerModel: 'gateway/custom-model',
       status: 'selected',
     },
   ])
@@ -310,11 +312,13 @@ test('AgentModelResolver reuses AirJelly Gateway config for the resolved runtime
 
     assert.equal(runtime.providerId, 'airjelly')
     assert.equal(runtime.model, 'pro')
+    assert.equal(runtime.providerModel, 'unstable-runtime-model')
     assert.equal(runtime.contextWindow, 123_456)
     assert.deepEqual(runtime.resolutionTrace, [
       {
         provider: 'airjelly',
         model: 'pro',
+        providerModel: 'unstable-runtime-model',
         status: 'selected',
       },
     ])
@@ -362,6 +366,7 @@ test('AgentModelResolver surfaces AirJelly Gateway metadata fallback in runtime 
     )
 
     assert.match(runtime.fallbackReason ?? '', /AirJelly Gateway metadata unavailable/)
+    assert.equal(runtime.providerModel, 'pro')
     assert.match(runtime.fallbackReason ?? '', /gateway metadata unavailable/)
     assert.match(runtime.resolutionTrace[0]?.reason ?? '', /AirJelly Gateway metadata unavailable/)
   } finally {

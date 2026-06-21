@@ -14,6 +14,7 @@ import {
   createWorkerThreadTranscriptMessages,
   getWorkerThreadSummaryLabel,
   getWorkerThreadSummaryText,
+  resolveWorkerThreadLayoutKind,
   resolveWorkerThreadSummaryTone,
 } from '../../../renderer/src/components/chat/conversation/worker-threads/workerThreadPresentation.pure'
 import type { ChatWorkerThread } from '../../../renderer/src/hooks/chat'
@@ -24,6 +25,8 @@ function t(key: MessageKey): string {
     'chat.workerThreadCurrentAction': 'Current action',
     'chat.workerThreadResultSummary': 'Summary',
     'chat.workerThreadWaitingForOutput': 'Waiting for thread output...',
+    'chat.workerThreadThinking': 'Thinking',
+    'chat.workerThreadCallingTool': 'Calling {name}',
     'chat.workerThreadInputs': 'Inputs',
     'chat.workerThreadNoItems': 'None',
   }
@@ -80,6 +83,54 @@ test('active worker summary prioritizes the latest model action', () => {
     'Reading session history and checking file state.'
   )
   assert.equal(resolveWorkerThreadSummaryTone(value), 'running')
+})
+
+test('active worker summary shows the current nested reasoning or tool action', () => {
+  const reasoning = thread({
+    status: 'running',
+    output: 'Earlier output',
+    messages: [
+      {
+        id: 'worker-1:assistant:1',
+        role: 'assistant',
+        blocks: [{ type: 'thinking', text: 'Inspecting state' }],
+        timestamp: 20,
+      },
+    ],
+  })
+  const toolCall = thread({
+    status: 'running',
+    output: 'Earlier output',
+    messages: [
+      {
+        id: 'worker-1:assistant:1',
+        role: 'assistant',
+        blocks: [
+          {
+            type: 'tool-call',
+            toolCallId: 'tool-1',
+            toolName: 'tool_map',
+            args: {},
+            isRunning: true,
+          },
+        ],
+        timestamp: 21,
+      },
+    ],
+  })
+
+  assert.equal(getWorkerThreadSummaryText(reasoning, t), 'Thinking')
+  assert.equal(getWorkerThreadSummaryText(toolCall, (key, params) => {
+    if (key === 'chat.workerThreadCallingTool') return `Calling ${params?.name}`
+    return t(key)
+  }), 'Calling tool_map')
+})
+
+test('worker thread layout stays single column for every count', () => {
+  assert.equal(resolveWorkerThreadLayoutKind(1), 'single')
+  assert.equal(resolveWorkerThreadLayoutKind(2), 'single')
+  assert.equal(resolveWorkerThreadLayoutKind(3), 'single')
+  assert.equal(resolveWorkerThreadLayoutKind(6), 'single')
 })
 
 test('completed worker summary is reduced to one sentence', () => {

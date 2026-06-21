@@ -35,8 +35,8 @@ import {
   applyProviderToolInputStreamPart,
   buildToolInputReadyMetadata,
   parseRecoverableProviderToolInputDraft,
-  summarizeProviderToolInputDraft,
   type ProviderToolInputDraft,
+  summarizeProviderToolInputDraft,
   takeProviderToolInputDraftForFinalCall,
 } from './tool-input'
 import type { StreamDiagnostics } from './types'

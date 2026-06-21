@@ -102,6 +102,42 @@ test('ProviderTurnEventReducer records settled tools, usage, and assistant outpu
   assert.deepEqual(snapshot.usage, { inputTokens: 10, outputTokens: 5 })
 })
 
+test('ProviderTurnEventReducer preserves request tool schema diagnostics', () => {
+  const reducer = new ProviderTurnEventReducer({ turnId: 'turn-request-schema' })
+
+  reducer.apply({ type: 'turn-started' })
+  reducer.apply({
+    type: 'request',
+    availableToolNames: ['ws_read', 'recall_context'],
+    toolChoiceName: 'ws_read',
+    requestFingerprint: {
+      id: 'fingerprint-tools',
+      toolSurfaceHash: 'tool-surface-hash',
+    },
+    toolSchemaChars: {
+      ws_read: 100,
+      recall_context: 200,
+    },
+    toolSchemaHashes: {
+      ws_read: 'hash-read',
+      recall_context: 'hash-recall',
+    },
+  })
+
+  const snapshot = reducer.snapshot()
+
+  assert.deepEqual(snapshot.request?.availableToolNames, ['ws_read', 'recall_context'])
+  assert.equal(snapshot.request?.toolChoiceName, 'ws_read')
+  assert.deepEqual(snapshot.request?.toolSchemaChars, {
+    ws_read: 100,
+    recall_context: 200,
+  })
+  assert.deepEqual(snapshot.request?.toolSchemaHashes, {
+    ws_read: 'hash-read',
+    recall_context: 'hash-recall',
+  })
+})
+
 test('StreamConsumer mirrors provider stream chunks into ProviderTurnEventReducer', async () => {
   async function* fullStream() {
     yield { type: 'text-delta', text: 'hello ' } as any

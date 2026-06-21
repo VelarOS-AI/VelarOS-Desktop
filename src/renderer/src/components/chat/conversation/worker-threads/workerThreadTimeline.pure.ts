@@ -427,6 +427,18 @@ export function listWorkerThreadsFromTranscriptPlacement(
   return sortWorkerThreadsByStartTime([...byThreadId.values()])
 }
 
+export function findWorkerThreadReplacementForDispatchPlaceholder(
+  placement: WorkerThreadTranscriptPlacement,
+  placeholderThreadId: string
+): Nullable<ChatWorkerThread> {
+  if (!placeholderThreadId.startsWith('dispatch:')) return null
+
+  const toolCallId = placeholderThreadId.slice('dispatch:'.length)
+  const anchoredThreads = placement.afterToolCallId.get(toolCallId) ?? []
+
+  return toNullable(anchoredThreads.find((thread) => thread.threadId !== placeholderThreadId))
+}
+
 export function listWorkerThreadsForTranscriptStage(
   messages: readonly ChatMessage[],
   threads: readonly ChatWorkerThread[]

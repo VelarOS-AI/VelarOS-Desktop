@@ -72,13 +72,18 @@ function createInspector(): AgentTurnHelperInspection {
   return new TurnRunner({ get: () => null, getDescriptor: () => null } as any) as any
 }
 
-function createStreamTurnHarness(streams: Array<AsyncIterable<unknown>>) {
+function createStreamTurnHarness(
+  streams: Array<AsyncIterable<unknown>>,
+  options: {
+    toAiTools?: (ctx: any, allowList?: string[], options?: any) => Record<string, any>
+  } = {}
+) {
   const requests: any[] = []
   const toolRegistry = {
     get: () => null,
     getDescriptor: () => null,
     listAvailable: () => [],
-    toAiTools: () => ({}),
+    toAiTools: options.toAiTools ?? (() => ({})),
     estimateToolSerializedCharsByName: () => ({}),
   } as any
   const modelRequestService = {
@@ -640,6 +645,49 @@ test('StreamTurn passes a neutral session prompt cache key through provider opti
   assert.equal(providerOptions.openai.reasoningEffort, 'medium')
   assert.match(providerOptions.velaros.promptCacheKey, /^session-stream-cache-key-[a-f0-9]{8}$/)
   assert.deepEqual(providerOptions.anthropic, { cacheControl: { type: 'ephemeral' } })
+})
+
+test('StreamTurn snapshots provider-visible tools after request-time recall_context injection', async () => {
+  const providerSnapshots: any[] = []
+  const { requests, streamTurn } = createStreamTurnHarness(
+    [createTextStream('provider tools captured')],
+    {
+      toAiTools: (_ctx, allowList) =>
+        Object.fromEntries((allowList ?? []).map((toolName) => [toolName, {}])),
+    }
+  )
+  const scenario = createStreamTurnScenario()
+
+  await streamTurn.executeStreamTurn({
+    provider: () => ({}) as any,
+    model: 'test-model',
+    systemPrompt: 'You are concise.',
+    history: scenario.history,
+    toolContext: {
+      abortSignal: scenario.abortController.signal,
+      codingSession: {
+        getWorkspaceRevisionHints: () => ({}),
+        getWorkspaceExternallyTouchedPaths: () => [],
+      },
+      sessionId: 'provider-tool-snapshot-test',
+    } as any,
+    executor: scenario.executor,
+    events: scenario.events,
+    abortSignal: scenario.abortController.signal,
+    turn: 1,
+    allowTools: ['read_file'],
+    contextAttentionRouterEnabled: true,
+    onProviderTurnSnapshot: (snapshot: any) => providerSnapshots.push(snapshot),
+  })
+
+  assert.deepEqual(Object.keys(requests[0]?.tools ?? {}).sort(), [
+    'read_file',
+    'recall_context',
+  ])
+  assert.deepEqual(providerSnapshots[0]?.request?.availableToolNames, [
+    'read_file',
+    'recall_context',
+  ])
 })
 
 test('StreamTurn compares prefix shape from the full system prompt when cache split uses leading messages', async () => {

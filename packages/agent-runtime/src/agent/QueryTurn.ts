@@ -61,12 +61,12 @@ import {
   buildEmptyAssistantStreamError,
   buildToolInputReadyMetadata,
   parseRecoverableProviderToolInputDraft,
-  summarizeProviderToolInputDraft,
   type ProviderToolInputDraft,
   readNextStreamPartWithIdleTimeout,
   returnStreamIteratorQuietly,
   shouldRecoverEmptyStreamAsContextPressure,
   type StreamDiagnostics,
+  summarizeProviderToolInputDraft,
   takeProviderToolInputDraftForFinalCall,
 } from './stream'
 
@@ -284,6 +284,22 @@ class QueryTurn<TToolContext extends QueryTurnToolContext = QueryTurnToolContext
       this.turnRequestHelper.assertProviderRequestAllowed(compiledRequest, args.turn)
       providerTurnReducer = this.createProviderTurnReducer(args)
       providerTurnReducer.apply({ type: 'turn-started' })
+      providerTurnReducer.apply({
+        type: 'request',
+        availableToolNames: providerAvailableToolNames,
+        toolChoiceName: null,
+        requestFingerprint: compiledRequest.requestFingerprint as unknown as Record<
+          string,
+          unknown
+        >,
+        toolSchemaChars,
+        toolSchemaHashes,
+        contextUsage: {
+          estimatedTokens: compiledRequest.estimate.estimatedTokens,
+          tokenPercent: compiledRequest.estimate.tokenPercent,
+          usableContextWindow: compiledRequest.estimate.usableContextWindow,
+        },
+      })
       const prefixShapeRecord = this.prefixShapeTracker.record({
         sessionId: args.toolContext.sessionId,
         phase: 'query',

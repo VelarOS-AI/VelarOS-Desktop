@@ -3,6 +3,7 @@ import type { ModelMessage } from 'ai'
 import type { ScopedLog } from '@velaros/core/logger'
 import type {
   ChatProviderId,
+  ChatPromptFeatureId,
   ModelRequestOptions,
   RunProfileId,
   RunProfileRuntimePolicy,
@@ -76,6 +77,7 @@ interface SoloRunPlanToolRegistry<TContext extends SoloRunPlanToolContext> {
 interface SoloRunPlanRoleRuntime {
   providerId: ChatProviderId
   model: string
+  providerModel?: string
   contextWindow?: number
   modelRequestOptions?: ModelRequestOptions
   runProfilePolicy?: RunProfileRuntimePolicy
@@ -99,6 +101,7 @@ interface PrepareSoloRunPlanForTurnInput<TContext extends SoloRunPlanToolContext
   history: ModelMessage[]
   configuredTools?: readonly string[]
   roleAllowedTools: readonly string[]
+  promptFeatures?: readonly ChatPromptFeatureId[]
   roleRuntime: SoloRunPlanRoleRuntime
   toolContext: TContext
   toolRegistry: SoloRunPlanToolRegistry<TContext>
@@ -139,6 +142,9 @@ interface SoloTurnPlanningSnapshot {
   toolSchemaCandidateTools: string[]
   toolSchemaChars?: Readonly<Record<string, number>>
 }
+
+const PlanPromptFeatureId = 'plan' satisfies ChatPromptFeatureId
+const PlanModeRequiredToolNames = ['update_plan'] as const
 
 function mergeToolCategoryCatalog(
   categories: ReadonlyArray<SoloRunPlanToolCategory<ToolDescriptor>>
@@ -200,6 +206,21 @@ function collectToolNamesFromCategories(
   }
 
   return toolNames
+}
+
+function resolvePromptFeatureProtectedToolNames(input: {
+  promptFeatures?: readonly ChatPromptFeatureId[]
+  budgetOverrideToolNames: readonly string[]
+}): string[] {
+  const toolNames = new Set(input.budgetOverrideToolNames)
+
+  if (input.promptFeatures?.includes(PlanPromptFeatureId)) {
+    for (const toolName of PlanModeRequiredToolNames) {
+      toolNames.add(toolName)
+    }
+  }
+
+  return [...toolNames]
 }
 
 function collectEnabledRuntimeCategoryArtifacts(
@@ -274,6 +295,7 @@ function buildTurnPlanningSnapshotSignature(input: {
   enabledToolCategoryIds: readonly ToolCategoryId[]
   budgetOverrideToolCategoryIds: readonly ToolCategoryId[]
   budgetOverrideToolNames: readonly string[]
+  promptFeatures?: readonly ChatPromptFeatureId[]
   hasWorkspaceRoot: boolean
 }): string {
   return JSON.stringify({
@@ -288,6 +310,7 @@ function buildTurnPlanningSnapshotSignature(input: {
     enabledToolCategoryIds: sortedStrings(input.enabledToolCategoryIds),
     budgetOverrideToolCategoryIds: sortedStrings(input.budgetOverrideToolCategoryIds),
     budgetOverrideToolNames: sortedStrings(input.budgetOverrideToolNames),
+    promptFeatures: sortedStrings(input.promptFeatures ?? []),
     hasWorkspaceRoot: input.hasWorkspaceRoot,
   })
 }
@@ -336,7 +359,10 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
   const enabledToolCategoryIds = input.toolContext.codingSession.getEnabledToolCategories()
   const budgetOverrideToolCategoryIds =
     input.toolContext.codingSession.getBudgetOverrideToolCategories()
-  const budgetOverrideToolNames = input.toolContext.codingSession.getBudgetOverrideToolNames()
+  const budgetOverrideToolNames = resolvePromptFeatureProtectedToolNames({
+    promptFeatures: input.promptFeatures,
+    budgetOverrideToolNames: input.toolContext.codingSession.getBudgetOverrideToolNames(),
+  })
   const hasWorkspaceRoot = input.toolContext.hasWorkspaceRoot()
   const planningSnapshotSignature = buildTurnPlanningSnapshotSignature({
     providerId: input.roleRuntime.providerId,
@@ -350,6 +376,7 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
     enabledToolCategoryIds,
     budgetOverrideToolCategoryIds,
     budgetOverrideToolNames,
+    promptFeatures: input.promptFeatures,
     hasWorkspaceRoot,
   })
   const canReusePlanningSnapshot = toolAllocatorRequests.isEmpty

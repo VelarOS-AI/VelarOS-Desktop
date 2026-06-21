@@ -1884,6 +1884,24 @@ test('tool_map maxToolsPerCategory schema documents dynamic row budget cap', () 
   assert.match(description, /parameterAdjusted/)
 })
 
+test('goal step schemas do not describe steps as a replacement for visible plans', () => {
+  const createGoalSchema = builtinTools.create_goal.schema as unknown as {
+    shape: { steps: { description?: string } }
+  }
+  const updateGoalSchema = builtinTools.update_goal.schema as unknown as {
+    shape: { steps: { description?: string } }
+  }
+
+  for (const description of [
+    createGoalSchema.shape.steps.description ?? '',
+    updateGoalSchema.shape.steps.description ?? '',
+  ]) {
+    assert.match(description, /update_plan/)
+    assert.match(description, /不替代/)
+    assert.doesNotMatch(description, /替代单独的 plan 状态/)
+  }
+})
+
 test('tool_batch is registered as the ToolOS batch manager', () => {
   assert.ok(legacyBuiltinTools.tool_batch)
 

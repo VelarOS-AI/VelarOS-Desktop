@@ -64,8 +64,8 @@ export function useChatStreamingLifecycle({
 
     if (!isSessionStreaming(activeSessionId) && !hasActiveSessionRun) return
 
+    pacer.flushImmediate(activeSessionId)
     flushPendingTextDelta(activeSessionId, true)
-    pacer.clearSession(activeSessionId)
     clearPendingStreamState(activeSessionId)
     setPendingClientRequest(activeSessionId, null)
 
@@ -140,6 +140,7 @@ export function useChatStreamingLifecycle({
 
   const flushAllPendingText = useMemoizedFn((): void => {
     for (const [sessionId, pending] of chatStreamingStore.streamSessions) {
+      pacer.flushImmediate(sessionId)
       const remainingText =
         (pending.pendingTextDelta ?? '') + (pending.pendingMarkdownBlock?.text ?? '')
       const hasProtocolBuffer =

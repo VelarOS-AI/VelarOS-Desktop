@@ -72,6 +72,8 @@ const cx = StyleUtils.bindCx(styles)
 const MESSAGE_STREAMDOWN_CLASS_NAME = 'space-y-0'
 const CodeLanguageClassPattern = /(?:^|\s)language-([^\s]+)/u
 const NonExpandableCodeBlockLanguages = new Set(['mermaid'])
+const MaxAnimatedThinkingRevealKeys = 500
+const AnimatedThinkingRevealKeys = new Set<string>()
 
 interface ExpandableCodeBlockState {
   code: string
@@ -79,12 +81,52 @@ interface ExpandableCodeBlockState {
   measuredTotalLines: Nullable<number>
 }
 
-function renderStreamingThinkingText(text: string): ReactElement[] {
+function reserveThinkingRevealAnimation(revealKey: string): boolean {
+  if (AnimatedThinkingRevealKeys.has(revealKey)) return false
+
+  if (AnimatedThinkingRevealKeys.size >= MaxAnimatedThinkingRevealKeys) {
+    const oldestKey = AnimatedThinkingRevealKeys.values().next().value
+    if (isString(oldestKey)) AnimatedThinkingRevealKeys.delete(oldestKey)
+  }
+
+  AnimatedThinkingRevealKeys.add(revealKey)
+  return true
+}
+
+function renderStreamingThinkingText(text: string, shouldAnimate: boolean): React.ReactNode {
+  if (!shouldAnimate) return text
+
   return Array.from(text).map((char, index) => (
     <span key={`${index}-${char}`} className={styles.thinkingPlainTextStreamingChar}>
       {char}
     </span>
   ))
+}
+
+function useThinkingRevealAnimationOnce({
+  isStreaming,
+  revealKey,
+}: {
+  isStreaming: boolean
+  revealKey: string
+}): boolean {
+  const [animatedRevealKey, setAnimatedRevealKey] = useState<Nullable<string>>(() =>
+    isStreaming && reserveThinkingRevealAnimation(revealKey) ? revealKey : null
+  )
+
+  useEffect(() => {
+    if (!isStreaming) {
+      setAnimatedRevealKey(null)
+      return
+    }
+
+    setAnimatedRevealKey((current) => {
+      if (current === revealKey) return current
+      return reserveThinkingRevealAnimation(revealKey) ? revealKey : null
+    })
+  }, [isStreaming, revealKey])
+
+  return animatedRevealKey === revealKey
 }
 
 function useStreamingRevealDisplayText({
@@ -215,6 +257,10 @@ function ThinkingBlockInner({
     isStreaming,
     revealKey,
   })
+  const shouldAnimateStreamingText = useThinkingRevealAnimationOnce({
+    isStreaming,
+    revealKey,
+  })
   const buttonKind = getThinkingTranslationButtonKind(block, locale)
   const canTranslate =
     !isStreaming && !!onTranslateThinkingBlock && isPresent(blockIndex) && buttonKind !== 'hidden'
@@ -315,7 +361,7 @@ function ThinkingBlockInner({
           <div className={styles.toolActivityBodyFrame}>
             <div className={styles.toolActivityBody}>
               <pre className={styles.thinkingPlainText}>
-                {isStreaming ? renderStreamingThinkingText(visibleDisplayText) : displayText}
+                {isStreaming ? renderStreamingThinkingText(visibleDisplayText, shouldAnimateStreamingText) : displayText}
               </pre>
               {canTranslate ? (
                 <div className={styles.thinkingTranslateRow}>

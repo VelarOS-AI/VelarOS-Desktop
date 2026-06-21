@@ -319,7 +319,21 @@ test('structured debug download package preserves full data and redacts secrets'
           roleExpectedOutput: 'implementation',
           roleSkillMarkdown: '',
           roleRouteNote: '',
-          roleRuntimeModel: null,
+          roleRuntimeModel: {
+            provider: 'airjelly',
+            model: 'pro',
+            providerModel: 'anthropic/claude-sonnet-4-5',
+            contextWindow: 200_000,
+            resolutionSource: 'chat-config',
+            resolutionTrace: [
+              {
+                provider: 'airjelly',
+                model: 'pro',
+                providerModel: 'anthropic/claude-sonnet-4-5',
+                status: 'selected',
+              },
+            ],
+          },
           systemPrompt: 'system api_key=sk-very-secret',
           devEnvironmentContext: null,
           stableCutoff: 0,
@@ -344,7 +358,14 @@ test('structured debug download package preserves full data and redacts secrets'
           ],
         },
       ] as any,
-      trace: [],
+      trace: [
+        {
+          id: 'trace-session',
+          kind: 'tool-start',
+          timestamp: now,
+          sessionId: 'session-debug',
+        },
+      ] as any,
       executionGraph: null,
       runtime: {
         status: 'idle',
@@ -364,8 +385,42 @@ test('structured debug download package preserves full data and redacts secrets'
     retrievalIndexDiagnostics: createRetrievalDiagnostics(),
     activeContextGovernanceReport: createGovernanceReport(),
     debugTraces: {
-      network: [],
-      ipc: [],
+      network: [
+        {
+          id: 'network-1',
+          sessionId: 'session-debug',
+          method: 'POST',
+          url: 'https://gateway.example.test/v1/chat',
+          pathname: '/v1/chat',
+          searchParams: {},
+          status: 200,
+          statusText: 'OK',
+          durationMs: 10,
+          startedAt: now,
+          finishedAt: now + 10,
+          timestamp: now,
+          error: null,
+          requestHeaders: {},
+          requestBody: null,
+          requestBodyTruncated: false,
+          responseHeaders: {},
+          responseBody: null,
+          responseBodyTruncated: false,
+          responseContentType: null,
+          responseSizeBytes: null,
+        },
+      ],
+      ipc: [
+        {
+          id: 'ipc-1',
+          channel: 'chat:send',
+          sessionId: 'session-debug',
+          startedAt: now,
+          finishedAt: now + 1,
+          durationMs: 1,
+          ok: true,
+        },
+      ],
     },
     memoryDiagnostics: null,
     consoleEntries: [],
@@ -395,4 +450,259 @@ test('structured debug download package preserves full data and redacts secrets'
   assert.doesNotMatch(serialized, /correct-horse-battery-staple/u)
   assert.doesNotMatch(serialized, /ghp_secret1234567890/u)
   assert.match(serialized, /\[REDACTED_SECRET\]/u)
+})
+
+test('structured debug download package exposes provider request tools separately from planner allowed tools', () => {
+  const pkg = buildStructuredDebugDownloadPackage({
+    locale: 'en-US',
+    sessionId: 'session-debug',
+    activeModule: 'context',
+    snapshot: {
+      turnContexts: [
+        {
+          id: 'turn-provider-tools',
+          timestamp: now,
+          turn: 7,
+          roleId: 'coder',
+          roleLabel: 'Coder',
+          roleDescription: '',
+          workflowType: 'coding-task',
+          roleExpectedOutput: 'implementation',
+          roleSkillMarkdown: '',
+          roleRouteNote: '',
+          roleRuntimeModel: {
+            provider: 'airjelly',
+            model: 'pro',
+            providerModel: 'anthropic/claude-sonnet-4-5',
+            contextWindow: 200_000,
+            resolutionSource: 'chat-config',
+            resolutionTrace: [
+              {
+                provider: 'airjelly',
+                model: 'pro',
+                providerModel: 'anthropic/claude-sonnet-4-5',
+                status: 'selected',
+              },
+            ],
+          },
+          systemPrompt: 'system',
+          devEnvironmentContext: null,
+          stableCutoff: 0,
+          promptSegments: [],
+          skippedPromptSegments: [],
+          recalledMemories: [],
+          messages: [],
+          allowedTools: ['ws_read'],
+          enabledToolCategories: [],
+          toolSchemaTelemetry: {
+            baselineToolCount: 2,
+            currentToolCount: 1,
+            baselineSerializedChars: 300,
+            currentSerializedChars: 100,
+            savedChars: 200,
+            savedPercent: 66.67,
+            currentProfile: 'balanced',
+            currentMaxToolCount: 96,
+            currentToolSchemaBudgetChars: 240_000,
+            currentToolSchemaBudgetUsedPercent: 0.04,
+            droppedTools: ['recall_context'],
+          },
+          clientRequest: null,
+          assistantResponse: {
+            request: {
+              availableToolNames: ['recall_context', 'ws_read'],
+              toolChoiceName: null,
+              requestFingerprint: {
+                id: 'fingerprint-tools',
+                toolSurfaceHash: 'tool-surface-hash',
+                toolSchemaCharsTotal: 300,
+                availableToolNames: ['recall_context', 'ws_read'],
+              },
+              toolSchemaChars: {
+                ws_read: 100,
+                recall_context: 200,
+              },
+            },
+            tools: [],
+          },
+        },
+      ] as any,
+      trace: [
+        {
+          id: 'trace-session',
+          kind: 'tool-start',
+          timestamp: now,
+          sessionId: 'session-debug',
+        },
+      ] as any,
+      executionGraph: null,
+      runtime: {} as any,
+      isStreaming: false,
+      goalMode: false,
+      latestTurnContext: null,
+      memoryEvidenceCount: 0,
+      toolTraceCount: 0,
+      executionTaskCount: 0,
+    },
+    debugTraces: {
+      network: [
+        {
+          id: 'network-1',
+          sessionId: 'session-debug',
+          method: 'POST',
+          url: 'https://gateway.example.test/v1/chat',
+          pathname: '/v1/chat',
+          searchParams: {},
+          status: 200,
+          statusText: 'OK',
+          durationMs: 10,
+          startedAt: now,
+          finishedAt: now + 10,
+          timestamp: now,
+          error: null,
+          requestHeaders: {},
+          requestBody: null,
+          requestBodyTruncated: false,
+          responseHeaders: {},
+          responseBody: null,
+          responseBodyTruncated: false,
+          responseContentType: null,
+          responseSizeBytes: null,
+        },
+      ],
+      ipc: [
+        {
+          id: 'ipc-1',
+          channel: 'chat:send',
+          sessionId: 'session-debug',
+          startedAt: now,
+          finishedAt: now + 1,
+          durationMs: 1,
+          ok: true,
+        },
+      ],
+    },
+    consoleEntries: [],
+    logRecords: [],
+  })
+
+  assert.deepEqual(pkg.providerTurns[0]?.rawRequest.allowedTools, ['ws_read'])
+  assert.deepEqual(pkg.providerTurns[0]?.rawRequest.providerRequest?.availableToolNames, [
+    'recall_context',
+    'ws_read',
+  ])
+  assert.deepEqual(pkg.providerTurns[0]?.model, {
+    provider: 'airjelly',
+    model: 'pro',
+    providerModel: 'anthropic/claude-sonnet-4-5',
+    effectiveModel: 'anthropic/claude-sonnet-4-5',
+    contextWindow: 200_000,
+    resolutionSource: 'chat-config',
+    fallbackReason: null,
+    resolutionTrace: [
+      {
+        provider: 'airjelly',
+        model: 'pro',
+        providerModel: 'anthropic/claude-sonnet-4-5',
+        status: 'selected',
+      },
+    ],
+  })
+  assert.deepEqual(pkg.runScope, {
+    sessionId: 'session-debug',
+    providerTurnIds: ['turn-provider-tools'],
+    latestProviderTurnId: 'turn-provider-tools',
+    providerTurnCount: 1,
+    traceEventCount: 1,
+    networkEventCount: 1,
+    ipcEventCount: 1,
+    traceSessionIds: ['session-debug'],
+    networkSessionIds: ['session-debug'],
+    ipcSessionIds: ['session-debug'],
+    allNetworkEventsScopedToSession: true,
+    allIpcEventsScopedToSession: true,
+  })
+  assert.deepEqual(pkg.providerTurns[0]?.tooling.effectiveTools, ['recall_context', 'ws_read'])
+  assert.deepEqual(pkg.providerTurns[0]?.tooling.allowedTools, ['ws_read'])
+  assert.deepEqual(pkg.providerTurns[0]?.tooling.extraProviderTools, ['recall_context'])
+  assert.deepEqual(pkg.providerTurns[0]?.tooling.missingProviderTools, [])
+  assert.deepEqual(pkg.providerTurns[0]?.tooling.toolSchemas, [
+    {
+      name: 'recall_context',
+      schemaChars: 200,
+      schemaHash: null,
+      toolSurfaceHash: 'tool-surface-hash',
+    },
+    {
+      name: 'ws_read',
+      schemaChars: 100,
+      schemaHash: null,
+      toolSurfaceHash: 'tool-surface-hash',
+    },
+  ])
+})
+
+test('structured debug download package does not infer provider effective tools from planner allowlist', () => {
+  const pkg = buildStructuredDebugDownloadPackage({
+    locale: 'en-US',
+    sessionId: 'session-debug',
+    activeModule: 'context',
+    snapshot: {
+      turnContexts: [
+        {
+          id: 'turn-without-provider-request',
+          timestamp: now,
+          turn: 1,
+          roleId: 'coder',
+          roleLabel: 'Coder',
+          roleDescription: '',
+          workflowType: 'coding-task',
+          roleExpectedOutput: 'implementation',
+          roleSkillMarkdown: '',
+          roleRouteNote: '',
+          roleRuntimeModel: {
+            provider: 'airjelly',
+            model: 'auto',
+            contextWindow: 200_000,
+            resolutionSource: 'chat-config',
+            resolutionTrace: [],
+          },
+          systemPrompt: 'system',
+          devEnvironmentContext: null,
+          stableCutoff: 0,
+          promptSegments: [],
+          skippedPromptSegments: [],
+          recalledMemories: [],
+          messages: [],
+          allowedTools: ['tool_map', 'update_plan'],
+          enabledToolCategories: [],
+          clientRequest: null,
+          assistantResponse: [],
+        },
+      ] as any,
+      trace: [],
+      executionGraph: null,
+      runtime: {} as any,
+      isStreaming: false,
+      goalMode: false,
+      latestTurnContext: null,
+      memoryEvidenceCount: 0,
+      toolTraceCount: 0,
+      executionTaskCount: 0,
+    },
+    debugTraces: {
+      network: [],
+      ipc: [],
+    },
+    consoleEntries: [],
+    logRecords: [],
+  })
+
+  assert.equal(pkg.providerTurns[0]?.rawRequest.providerRequest, null)
+  assert.equal(pkg.providerTurns[0]?.tooling.hasProviderRequest, false)
+  assert.deepEqual(pkg.providerTurns[0]?.tooling.allowedTools, ['tool_map', 'update_plan'])
+  assert.deepEqual(pkg.providerTurns[0]?.tooling.effectiveTools, [])
+  assert.deepEqual(pkg.providerTurns[0]?.tooling.extraProviderTools, [])
+  assert.deepEqual(pkg.providerTurns[0]?.tooling.missingProviderTools, [])
+  assert.deepEqual(pkg.providerTurns[0]?.tooling.toolSchemas, [])
 })

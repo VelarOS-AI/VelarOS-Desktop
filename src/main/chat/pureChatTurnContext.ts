@@ -30,6 +30,7 @@ function buildPureChatTurnContextPayload(input: {
   messages: ModelMessage[]
   provider: ChatProviderId
   model: string
+  providerModel?: LooseOptional<string>
   contextWindow?: LooseOptional<number>
 }): StreamTurnContextPayload {
   return {
@@ -45,12 +46,14 @@ function buildPureChatTurnContextPayload(input: {
     roleRuntimeModel: {
       provider: input.provider,
       model: input.model,
+      providerModel: toNullable(input.providerModel),
       contextWindow: input.contextWindow,
       resolutionSource: 'chat-config',
       resolutionTrace: [
         {
           provider: input.provider,
           model: input.model,
+          providerModel: toNullable(input.providerModel),
           status: 'selected',
         },
       ],

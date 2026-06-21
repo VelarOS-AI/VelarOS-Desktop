@@ -136,7 +136,7 @@ test('copy button sizing defers to icon-sm instead of hard-coded dimensions', ()
   assert.doesNotMatch(productStyles, /\.velar-copy-button\s*\{[^}]*height\s*:/u)
 })
 
-test('streaming markdown and thinking text use character streaming without block fade', () => {
+test('streaming markdown and thinking text use one-shot live reveal without block fade', () => {
   const source = readMessageMarkdownBlocksSource()
   const contentBlockSource = readMessageContentBlockSource()
   const segmentsSource = readAssistantMessageSegmentsSource()
@@ -148,8 +148,9 @@ test('streaming markdown and thinking text use character streaming without block
   assert.match(source, /animated=\{false\}/u)
   assert.doesNotMatch(source, /\bcaret=/u)
   assert.match(source, /useStreamingRevealDisplayText/u)
+  assert.match(source, /useThinkingRevealAnimationOnce/u)
   assert.match(source, /takeNextStreamingRevealText/u)
-  assert.match(source, /renderStreamingThinkingText\(visibleDisplayText\)/u)
+  assert.match(source, /renderStreamingThinkingText\(visibleDisplayText,\s*shouldAnimateStreamingText\)/u)
   assert.match(source, /targetStreamdownText\s*=\s*useMemo/)
   assert.match(source, /visibleStreamdownText\s*=\s*useStreamingRevealDisplayText/)
   assert.match(source, /MessageStreamdown[\s\S]*text=\{streamdownText\}/u)
@@ -175,6 +176,21 @@ test('collapsed activity bodies do not paint retained thinking content', () => {
 
   assert.match(collapsedShell, /visibility\s*:\s*hidden/u)
   assert.match(expandedShell, /visibility\s*:\s*visible/u)
+})
+
+test('chat running tool cards use a light gray background', () => {
+  const styles = readMessageBubbleStyles()
+  const runningDisclosureCard = extractCssRuleBlock(
+    styles,
+    ":global(.velar-tool-disclosure-card[data-tone='running'])"
+  )
+  const runningCompactToolRow = extractCssRuleBlock(
+    styles,
+    ':global(.velar-compact-tool-row-running)'
+  )
+
+  assert.match(runningDisclosureCard, /var\(--foreground-tertiary\)\s+8%/u)
+  assert.match(runningCompactToolRow, /var\(--foreground-tertiary\)\s+8%/u)
 })
 
 test('processed activity disclosure uses stable segment keys across streaming rerenders', () => {

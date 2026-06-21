@@ -261,12 +261,18 @@ export interface StreamTurnContextPayload {
   roleRouteNote: string
   roleRuntimeModel: LooseOptional<{
     provider: ChatProviderId
+    /** 用户/路由层选择的模型或档位。 */
     model: string
+    /** 实际 provider 请求使用的底层模型；AirJelly 等网关会把档位解析成真实模型。 */
+    providerModel?: LooseOptional<string>
     contextWindow?: LooseOptional<number>
     resolutionSource: 'provider-pool' | 'chat-config'
     resolutionTrace: Array<{
       provider: ChatProviderId
+      /** 用户/路由层候选模型或档位。 */
       model: string
+      /** 选中后实际 provider 请求使用的底层模型。 */
+      providerModel?: LooseOptional<string>
       status: 'selected' | 'skipped'
       reason?: LooseOptional<string>
     }>

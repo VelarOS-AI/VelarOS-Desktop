@@ -1,5 +1,6 @@
 import {
   type CSSProperties,
+  type FormEvent,
   memo,
   type ReactElement,
   useCallback,
@@ -9,7 +10,14 @@ import {
   useState,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { SpinnerGapIcon, StopIcon, TerminalWindowIcon, XIcon } from '@phosphor-icons/react'
+import {
+  ArrowUpIcon,
+  RobotIcon,
+  SpinnerGapIcon,
+  StopIcon,
+  TerminalWindowIcon,
+  XIcon,
+} from '@phosphor-icons/react'
 import { isRecord } from '@utils'
 
 import { AppError } from '@velaros/core/error'
@@ -19,41 +27,40 @@ import type {
   ChatMessage,
   SystemBackgroundTaskRecord,
   ToolCallBlock,
+  WorkbenchRunCommandOutputEvent,
+  WorkbenchRunCommandResult,
   WorkspaceBackgroundProcessInfo,
   WorkspaceCommandResult,
 } from '@velaros/core/types'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
-import { Paragraph } from '@velaros/ui/primitives/display/Paragraph'
 import { Text } from '@velaros/ui/primitives/display/Text'
-import { Stack } from '@velaros/ui/primitives/layout/Stack'
 import { ToolDisclosureCard } from '@velaros/ui/product/layout/ToolDisclosureCard'
 
 import { isCommandToolName } from '@shared/constants/toolRendering'
 import {
-  getStatusIcon,
-  getStatusLabel,
   getStatusTone,
-  inferCommandPurpose,
   normalizeArgs,
-  summarizeOutput,
 } from '@components/debug/toolRenders/command/commandToolRender.shared'
 import { CommandToolRenderDetails } from '@components/debug/toolRenders/command/CommandToolRenderDetails'
 import { useDebugBackgroundTasks } from '@hooks/debug/useDebugBackgroundTasks'
 import { useTimerScope } from '@hooks/generic'
 import { useDraggableOverlay } from '@hooks/ui/useDraggableOverlay'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
-import { StyleUtils } from '@utils/style/style.utils'
 import { getToolDisplayName } from '@utils/tool/toolCallSummary.utils'
 import { truncateLocalizedCommandOutput } from '@utils/tool/toolDisplay.utils'
 import { rendererIpc } from '@/ipc'
 
 import styles from '@/styles/features/chat/ChatCommandConsole.module.css'
 
-const cx = StyleUtils.bindCx(styles)
 const DefaultTopBarHostId = 'chat-workspace-stage-topbar-controls'
+const ManualCommandTimeoutMs = 60_000
+const ManualCommandOutputChars = 12_000
+
+type ChatCommandConsoleEntrySource = 'agent' | 'human'
 
 interface ChatCommandConsoleEntry {
   id: string
+  source: ChatCommandConsoleEntrySource
   block: ToolCallBlock
   result: Nullable<WorkspaceCommandResult>
   backgroundProcess: Nullable<WorkspaceBackgroundProcessInfo>
@@ -61,9 +68,12 @@ interface ChatCommandConsoleEntry {
   command: string
   cwd: Nullable<string>
   isRunning: boolean
+  stdout?: string
+  stderr?: string
 }
 
 interface ChatCommandConsoleSurfaceProps {
+  activeProjectRootPath: Nullable<string>
   messages: ChatMessage[]
   open: boolean
   sessionId: string
@@ -88,6 +98,91 @@ function isWorkspaceCommandResult(value: unknown): value is WorkspaceCommandResu
     isBoolean(value.success) &&
     isRecord(value.verification)
   )
+}
+
+function getVerificationStatus(
+  result: WorkbenchRunCommandResult
+): WorkspaceCommandResult['verification']['status'] {
+  if (result.timedOut) return 'timed-out'
+  return result.success ? 'passed' : 'failed'
+}
+
+function toWorkspaceCommandResult(result: WorkbenchRunCommandResult): WorkspaceCommandResult {
+  return {
+    command: result.command,
+    cwd: result.cwd,
+    exitCode: result.exitCode,
+    signal: result.signal,
+    stdout: result.stdout,
+    stderr: result.stderr,
+    durationMs: result.durationMs,
+    timedOut: result.timedOut,
+    aborted: false,
+    truncated: result.truncated,
+    success: result.success,
+    verification: {
+      kind: 'unknown',
+      status: getVerificationStatus(result),
+      issues: [],
+    },
+  }
+}
+
+function createManualCommandBlock(input: {
+  runId: string
+  command: string
+  cwd: string
+  startedAt: number
+  isRunning: boolean
+  result?: LooseOptional<WorkspaceCommandResult>
+  error?: LooseOptional<string>
+  finishedAt?: LooseOptional<number>
+}): ToolCallBlock {
+  const block: ToolCallBlock = {
+    type: 'tool-call',
+    toolCallId: input.runId,
+    toolName: 'run_command',
+    args: {
+      command: input.command,
+      cwd: input.cwd,
+      timeoutMs: ManualCommandTimeoutMs,
+    },
+    isRunning: input.isRunning,
+    startedAt: input.startedAt,
+  }
+
+  if (isPresent(input.result)) block.result = input.result
+  if (isPresent(input.error)) block.error = input.error
+  if (isPresent(input.finishedAt)) block.finishedAt = input.finishedAt
+
+  return block
+}
+
+function createManualCommandEntry(input: {
+  runId: string
+  command: string
+  projectRoot: string
+  startedAt: number
+}): ChatCommandConsoleEntry {
+  return {
+    id: `human:${input.runId}`,
+    source: 'human',
+    block: createManualCommandBlock({
+      runId: input.runId,
+      command: input.command,
+      cwd: input.projectRoot,
+      startedAt: input.startedAt,
+      isRunning: true,
+    }),
+    result: null,
+    backgroundProcess: null,
+    runningBackgroundTask: null,
+    command: input.command,
+    cwd: input.projectRoot,
+    isRunning: true,
+    stdout: '',
+    stderr: '',
+  }
 }
 
 function collectCommandConsoleEntries(
@@ -116,6 +211,7 @@ function collectCommandConsoleEntries(
 
       entries.push({
         id: `${message.id}:${block.toolCallId}:${blockIndex}`,
+        source: 'agent',
         block,
         result,
         backgroundProcess,
@@ -169,19 +265,15 @@ const ChatCommandConsoleRow = memo(function ChatCommandConsoleRow({
   const statusBlock = getStatusBlock(entry)
   const tone = getStatusTone(statusBlock, entry.result)
   const displayCommand = entry.command
-  const stdout = entry.result?.stdout
-    ? truncateLocalizedCommandOutput(entry.result.stdout, locale)
+  const titleText = displayCommand || getToolDisplayName(entry.block.toolName, locale)
+  const stdoutSource = entry.stdout ?? entry.result?.stdout ?? ''
+  const stderrSource = entry.stderr ?? entry.result?.stderr ?? ''
+  const stdout = stdoutSource
+    ? truncateLocalizedCommandOutput(stdoutSource, locale)
     : ''
-  const stderr = entry.result?.stderr
-    ? truncateLocalizedCommandOutput(entry.result.stderr, locale)
+  const stderr = stderrSource
+    ? truncateLocalizedCommandOutput(stderrSource, locale)
     : ''
-  const purpose = inferCommandPurpose(
-    entry.command,
-    locale,
-    entry.result?.verification,
-    entry.backgroundProcess
-  )
-  const summary = entry.block.error ?? summarizeOutput(entry.result, locale)
   const runningTaskId = toNullable(entry.runningBackgroundTask?.id)
   const canTerminateBackgroundTask = !!runningTaskId && !backgroundTaskTerminated
   const terminateBackgroundButtonLabel = backgroundTaskTerminated
@@ -224,37 +316,31 @@ const ChatCommandConsoleRow = memo(function ChatCommandConsoleRow({
     }
   }, [messageLatest, runningTaskId, sessionId, tLatest])
 
-  const cardMeta = (
+  const cardMeta = canTerminateBackgroundTask ? (
     <span className={styles.cardMeta}>
-      {canTerminateBackgroundTask ? (
-        <button
-          type="button"
-          className={styles.terminateButton}
-          disabled={isTerminatingBackgroundTask}
-          aria-label={terminateBackgroundButtonLabel}
-          onClick={(event) => {
-            event.preventDefault()
-            event.stopPropagation()
-            void handleTerminateBackgroundTask()
-          }}
-        >
-          {isTerminatingBackgroundTask ? (
-            <SpinnerGapIcon size={13} className={styles.spinIcon} />
-          ) : (
-            <StopIcon size={13} />
-          )}
-          <span>{terminateBackgroundButtonLabel}</span>
-        </button>
-      ) : null}
-      <Text className={cx('statusBadge', tone)}>
-        {getStatusLabel(statusBlock, entry.result, locale)}
-      </Text>
+      <button
+        type="button"
+        className={styles.terminateButton}
+        disabled={isTerminatingBackgroundTask}
+        aria-label={terminateBackgroundButtonLabel}
+        onClick={(event) => {
+          event.preventDefault()
+          event.stopPropagation()
+          void handleTerminateBackgroundTask()
+        }}
+      >
+        {isTerminatingBackgroundTask ? (
+          <SpinnerGapIcon size={13} className={styles.spinIcon} />
+        ) : (
+          <StopIcon size={13} />
+        )}
+        <span>{terminateBackgroundButtonLabel}</span>
+      </button>
     </span>
-  )
+  ) : undefined
   const leadingIcon = (
-    <span className={styles.leadingIcon} data-running={entry.isRunning ? 'true' : 'false'}>
-      {entry.isRunning ? <span className={styles.runningDot} aria-hidden="true" /> : null}
-      <TerminalWindowIcon size={13} />
+    <span className={styles.leadingIcon}>
+      {entry.source === 'agent' ? <RobotIcon size={13} /> : <TerminalWindowIcon size={13} />}
     </span>
   )
 
@@ -268,22 +354,13 @@ const ChatCommandConsoleRow = memo(function ChatCommandConsoleRow({
         className={styles.commandCard}
         statusTone={tone}
         defaultOpen={entry.isRunning}
-        statusIcon={getStatusIcon(statusBlock, entry.result)}
         leadingIcon={leadingIcon}
-        title={displayCommand || getToolDisplayName(entry.block.toolName, locale)}
-        meta={cardMeta}
-        subtitle={
-          <Stack gap="xs">
-            <Paragraph spacing="none" className={styles.purpose}>
-              {purpose}
-            </Paragraph>
-            {summary ? (
-              <Paragraph spacing="none" className={styles.summary}>
-                {summary}
-              </Paragraph>
-            ) : null}
-          </Stack>
+        title={
+          <span className={styles.commandTitle} title={titleText}>
+            {titleText}
+          </span>
         }
+        meta={cardMeta}
       >
         <CommandToolRenderDetails
           block={statusBlock}
@@ -306,6 +383,7 @@ const ChatCommandConsoleRow = memo(function ChatCommandConsoleRow({
 })
 
 export function ChatCommandConsoleSurface({
+  activeProjectRootPath,
   messages,
   open,
   sessionId,
@@ -313,7 +391,7 @@ export function ChatCommandConsoleSurface({
   topBarHostId = DefaultTopBarHostId,
   onOpenChange,
 }: ChatCommandConsoleSurfaceProps): ReactElement {
-  const { locale, t } = useStableGlobalMessageTranslate()
+  const { locale, t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const timers = useTimerScope('ChatCommandConsoleSurface')
   const dragBoundaryRef = useRef<Nullable<HTMLElement>>(null)
   const {
@@ -326,12 +404,18 @@ export function ChatCommandConsoleSurface({
   })
   const [resolvedTopBarHost, setResolvedTopBarHost] = useState<Nullable<HTMLElement>>(null)
   const runningEntryRef = useRef<Nullable<HTMLDivElement>>(null)
+  const [humanCommandInput, setHumanCommandInput] = useState('')
+  const [humanCommandRunId, setHumanCommandRunId] = useState<Nullable<string>>(null)
+  const [humanCommandEntries, setHumanCommandEntries] = useState<ChatCommandConsoleEntry[]>([])
   const backgroundTasks = useDebugBackgroundTasks(open, sessionId)
-  const entries = useMemo(
+  const agentEntries = useMemo(
     () => collectCommandConsoleEntries(messages, backgroundTasks),
     [backgroundTasks, messages]
   )
-  const runningEntryId = useMemo(() => getCurrentRunningEntryId(entries), [entries])
+  const entries = [...agentEntries, ...humanCommandEntries]
+  const runningEntryId = getCurrentRunningEntryId(entries)
+  const canRunHumanCommand =
+    !!activeProjectRootPath?.trim() && !!humanCommandInput.trim() && !humanCommandRunId
   const panelStyle = useMemo<CSSProperties | undefined>(() => {
     if (!dragStyle) return undefined
 
@@ -341,9 +425,46 @@ export function ChatCommandConsoleSurface({
     }
   }, [dragStyle])
 
+  useEffect(
+    () =>
+      rendererIpc.workbench.onWorkbenchRunCommandOutput((event: WorkbenchRunCommandOutputEvent) => {
+        if (event.closed || !event.chunk) return
+
+        setHumanCommandEntries((current) => {
+          let changed = false
+          const next = current.map((entry) => {
+            if (entry.block.toolCallId !== event.runId) return entry
+            if (event.stream === 'system') return entry
+
+            changed = true
+            return {
+              ...entry,
+              stdout:
+                event.stream === 'stdout'
+                  ? `${entry.stdout ?? ''}${event.chunk}`
+                  : entry.stdout,
+              stderr:
+                event.stream === 'stderr'
+                  ? `${entry.stderr ?? ''}${event.chunk}`
+                  : entry.stderr,
+            }
+          })
+
+          return changed ? next : current
+        })
+      }),
+    []
+  )
+
   useEffect(() => {
     dragBoundaryRef.current = document.documentElement
   }, [])
+
+  useEffect(() => {
+    setHumanCommandInput('')
+    setHumanCommandRunId(null)
+    setHumanCommandEntries([])
+  }, [sessionId])
 
   useEffect(() => {
     if (topBarHost) {
@@ -374,6 +495,98 @@ export function ChatCommandConsoleSurface({
   const handleRunningEntryMount = useCallback((element: Nullable<HTMLDivElement>): void => {
     runningEntryRef.current = element
   }, [])
+
+  const handleHumanCommandSubmit = useCallback(
+    async (event: FormEvent<HTMLFormElement>): Promise<void> => {
+      event.preventDefault()
+
+      const command = humanCommandInput.trim()
+      const projectRoot = activeProjectRootPath?.trim()
+      if (!command || !projectRoot || humanCommandRunId) return
+
+      const startedAt = Date.now()
+      const runId = `console-${startedAt}-${Math.random().toString(36).slice(2, 8)}`
+      setHumanCommandInput('')
+      setHumanCommandRunId(runId)
+      setHumanCommandEntries((current) => [
+        ...current,
+        createManualCommandEntry({
+          runId,
+          command,
+          projectRoot,
+          startedAt,
+        }),
+      ])
+
+      try {
+        const workbenchResult = Result.unwrap(
+          await rendererIpc.workbench.runWorkbenchCommand({
+            projectRoot,
+            command,
+            runId,
+            timeoutMs: ManualCommandTimeoutMs,
+            maxOutputChars: ManualCommandOutputChars,
+          })
+        )
+        const result = toWorkspaceCommandResult(
+          workbenchResult
+        )
+
+        setHumanCommandEntries((current) =>
+          current.map((entry) =>
+            entry.block.toolCallId === runId
+              ? {
+                  ...entry,
+                  block: createManualCommandBlock({
+                    runId,
+                    command,
+                    cwd: result.cwd,
+                    startedAt,
+                    isRunning: false,
+                    result,
+                    finishedAt: workbenchResult.finishedAt,
+                  }),
+                  result,
+                  cwd: result.cwd,
+                  isRunning: false,
+                  stdout: result.stdout,
+                  stderr: result.stderr,
+                }
+              : entry
+          )
+        )
+      } catch (error) {
+        const appError = AppError.from(error)
+        setHumanCommandEntries((current) =>
+          current.map((entry) =>
+            entry.block.toolCallId === runId
+              ? {
+                  ...entry,
+                  block: createManualCommandBlock({
+                    runId,
+                    command,
+                    cwd: projectRoot,
+                    startedAt,
+                    isRunning: false,
+                    error: appError.message,
+                    finishedAt: Date.now(),
+                  }),
+                  isRunning: false,
+                  stderr: `${entry.stderr ?? ''}${entry.stderr ? '\n' : ''}${appError.message}`,
+                }
+              : entry
+          )
+        )
+        messageLatest.current.error({
+          title: tLatest.current('workbench.commandFailed'),
+          description: appError.message,
+        })
+      } finally {
+        setHumanCommandRunId((current) => (current === runId ? null : current))
+      }
+    },
+    [activeProjectRootPath, humanCommandInput, humanCommandRunId, messageLatest, tLatest]
+  )
 
   const topBarButton = (
     <IconButton
@@ -421,9 +634,9 @@ export function ChatCommandConsoleSurface({
               </IconButton>
             </div>
           </header>
-          {!entries.isEmpty ? (
-            <div className={styles.commandList}>
-              {entries.map((entry) => (
+          <div className={styles.commandList}>
+            {!entries.isEmpty ? (
+              entries.map((entry) => (
                 <ChatCommandConsoleRow
                   key={`${entry.id}:${entry.isRunning ? 'running' : 'idle'}`}
                   active={entry.id === runningEntryId}
@@ -432,11 +645,37 @@ export function ChatCommandConsoleSurface({
                   sessionId={sessionId}
                   onRunningEntryMount={handleRunningEntryMount}
                 />
-              ))}
-            </div>
-          ) : (
-            <div className={styles.emptyState}>{t('workbench.noRecentCommands')}</div>
-          )}
+              ))
+            ) : (
+              <div className={styles.emptyState}>{t('workbench.noRecentCommands')}</div>
+            )}
+          </div>
+          <div className={styles.commandInputDock}>
+            <form className={styles.commandInputForm} onSubmit={handleHumanCommandSubmit}>
+              <TerminalWindowIcon size={14} className={styles.commandInputIcon} />
+              <input
+                className={styles.commandInput}
+                value={humanCommandInput}
+                disabled={!activeProjectRootPath?.trim() || !!humanCommandRunId}
+                placeholder={t('workbench.commandPlaceholder')}
+                spellCheck={false}
+                onChange={(event) => setHumanCommandInput(event.currentTarget.value)}
+              />
+              <button
+                type="submit"
+                className={styles.commandInputSubmit}
+                disabled={!canRunHumanCommand}
+                aria-label={t('workbench.runCommand')}
+                title={t('workbench.runCommand')}
+              >
+                {humanCommandRunId ? (
+                  <SpinnerGapIcon size={13} className={styles.spinIcon} />
+                ) : (
+                  <ArrowUpIcon size={13} />
+                )}
+              </button>
+            </form>
+          </div>
         </section>
       ) : null}
     </>

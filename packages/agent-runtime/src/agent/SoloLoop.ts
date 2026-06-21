@@ -86,6 +86,7 @@ interface SoloLoopRoleRuntime {
   provider: StreamTurnProvider
   providerId: ChatProviderId
   model: string
+  providerModel?: string
   contextWindow?: number
   modelRequestOptions?: ModelRequestOptions
   runProfilePolicy?: RunProfileRuntimePolicy
@@ -93,6 +94,7 @@ interface SoloLoopRoleRuntime {
   resolutionTrace: Array<{
     provider: ChatProviderId
     model: string
+    providerModel?: LooseOptional<string>
     status: 'selected' | 'skipped'
     reason?: LooseOptional<string>
   }>
@@ -200,11 +202,13 @@ interface SoloLoopRunContext<TContext extends SoloLoopToolContext> {
     roleRuntimeModel: LooseOptional<{
       provider: ChatProviderId
       model: string
+      providerModel?: LooseOptional<string>
       contextWindow?: LooseOptional<number>
       resolutionSource: 'provider-pool' | 'chat-config'
       resolutionTrace: Array<{
         provider: ChatProviderId
         model: string
+        providerModel?: LooseOptional<string>
         status: 'selected' | 'skipped'
         reason?: LooseOptional<string>
       }>
@@ -419,9 +423,11 @@ class SoloStreamLoop<
         history: args.history,
         configuredTools: args.config.tools,
         roleAllowedTools: args.resolution.allowedTools,
+        promptFeatures: args.config.promptFeatures,
         roleRuntime: {
           providerId: roleRuntime.providerId,
           model: roleRuntime.model,
+          providerModel: roleRuntime.providerModel,
           contextWindow: roleRuntime.contextWindow,
           modelRequestOptions: roleRuntime.modelRequestOptions,
           runProfilePolicy: roleRuntime.runProfilePolicy,
@@ -547,6 +553,7 @@ class SoloStreamLoop<
         roleRuntimeModel: {
           provider: roleRuntime.providerId,
           model: roleRuntime.model,
+          providerModel: toNullable(roleRuntime.providerModel),
           contextWindow: toNullable(roleRuntime.contextWindow),
           resolutionSource: roleRuntime.resolutionSource,
           resolutionTrace: roleRuntime.resolutionTrace,

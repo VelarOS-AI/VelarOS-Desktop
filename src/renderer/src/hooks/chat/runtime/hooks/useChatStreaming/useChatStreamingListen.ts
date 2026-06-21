@@ -72,8 +72,7 @@ export function useChatStreamingListen({
 
       if (!consumer.acceptAppliedSequence(sequence)) return
 
-      getPendingStreamState(sourceSessionId).pendingTextDelta += text
-      pacer.notifyPendingText(sourceSessionId, sequence ?? 0)
+      pacer.enqueueText(sourceSessionId, sequence ?? 0, text)
     },
     onEvent: ({ sourceSessionId, event, sequence }: ChatStreamEventEnvelope) => {
       const consumer = getChatStreamConsumer(sourceSessionId)

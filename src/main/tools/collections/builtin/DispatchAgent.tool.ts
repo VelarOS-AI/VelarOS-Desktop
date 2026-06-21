@@ -23,6 +23,7 @@ const dispatchAgent = defineVelaTool<DispatchAgentInput>({
   usage: [
     '同一轮可多次调用 dispatch_agent 实现并行；系统会自动限制并发数。',
     'explore/review/ci 默认只读；edit/experiment 可写；verify 跑测试；shell 专注命令；browser 浏览器任务。',
+    '证据搜集、审计、搜索、目录扫描这类长尾任务默认使用 mode=async 后台运行，随后用 read_background_job_output/wait_background_jobs 读取结果；sync 只用于结果会立即阻塞父 Agent 下一步决策的短任务。',
     'thread_id 续跑已有 worker；mode=async 后台运行；interrupt 配合 thread_id 中断运行中 worker。',
     'agent_name 必须是英文代号名，不要带数字，例如 Atlas、Forge、Scout、Beacon。',
     'tool_scope 可用 type_default、inherit 或 custom；custom 时填写 tool_categories。',

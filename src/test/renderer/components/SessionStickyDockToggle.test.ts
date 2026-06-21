@@ -70,10 +70,20 @@ test('session sticky dock does not schedule auto-collapse while items remain pre
 test('session sticky dock auto-reveals when mounted with an auto reveal key', () => {
   const source = readStickyDockSource()
 
-  assert.match(source, /prevAutoRevealKeyRef\s*=\s*useRef<string \| undefined>\(undefined\)/u)
-  assert.doesNotMatch(source, /prevAutoRevealKeyRef\s*=\s*useRef<string \| undefined>\(autoRevealKey\)/u)
+  assert.match(source, /prevAutoRevealKeyRef\s*=\s*useRef<string \| undefined>\(autoRevealKey\)/u)
+  assert.doesNotMatch(source, /prevAutoRevealKeyRef\s*=\s*useRef<string \| undefined>\(undefined\)/u)
   assert.match(
     source,
     /if\s*\(autoRevealKey === prevAutoRevealKeyRef\.current\) return[\s\S]*setCollapsed\(false\)[\s\S]*setSpotlightActive\(spotlightIdSet\.size > 0\)/u
+  )
+})
+
+test('session sticky dock trigger closes spotlight reveal with one click', () => {
+  const source = readStickyDockSource()
+
+  assert.doesNotMatch(source, /if\s*\(!collapsed && spotlightActive\)[\s\S]*return/u)
+  assert.match(
+    source,
+    /const handleTriggerClick = \(\): void => \{\s*setSpotlightActive\(false\)\s*setCollapsed\(\(value\) => !value\)\s*\}/u
   )
 })

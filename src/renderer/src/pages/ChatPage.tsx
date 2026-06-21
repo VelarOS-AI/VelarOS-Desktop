@@ -257,6 +257,7 @@ function ChatPage({
   return (
     <>
       <ChatCommandConsoleSurface
+        activeProjectRootPath={workspace.activeProjectRootPath}
         messages={conversation.conversationState.messages}
         open={commandConsoleOpen}
         sessionId={session.id}

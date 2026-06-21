@@ -263,6 +263,37 @@ export class ToolExecutor {
       })
       return
     }
+    if (!isControlToolName(canonicalToolName)) {
+      const unavailableDecision = this.executionPolicy.prepareUnavailableExecution({
+        toolCallId,
+        toolName: canonicalToolName,
+        args: pendingArgs,
+        baseContext: this.ctx,
+        abortSignal: this.ctx.abortSignal,
+        emitProgress: (chunk) => this.emitToolProgress(toolCallId, chunk),
+        updateMetadata: (payload) => this.emitToolMetadata(toolCallId, payload),
+        orchestratorSnapshot: pending.orchestratorSnapshot,
+      })
+      if (unavailableDecision) {
+        const executionToolName = unavailableDecision.toolName ?? canonicalToolName
+        pending.status = 'executing'
+        pending.promise = this.finalizeResult(pending, {
+          toolCallId,
+          toolName: executionToolName,
+          args: pendingArgs,
+          error: unavailableDecision.error,
+          result: this.executionPolicy.buildBlockedFailureResult(
+            executionToolName,
+            unavailableDecision.error,
+            this.ctx
+          ),
+        }).finally(() => {
+          pending.status = 'done'
+          this.drainQueue()
+        })
+        return
+      }
+    }
     this.drainQueue()
   }
 

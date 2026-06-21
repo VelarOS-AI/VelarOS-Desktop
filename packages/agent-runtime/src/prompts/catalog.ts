@@ -162,13 +162,14 @@ function createBuiltInPromptSegments(): PromptSegmentDefinition[] {
       priority: 650,
       when: (context) => isTrue(context.facts?.allowSubAgentDispatch),
       render: () =>
-        [
-          '子 Agent 并行派发（dispatch_agent）：',
-          '- 复杂任务优先拆成可并行的独立子任务，用 dispatch_agent 派发；同一轮可多次调用实现并行。',
-          '- explore：只读探索/搜索；edit：代码修改；verify：测试与校验；browser：浏览器任务；general：通用。',
-          '- 每个子 Agent 在独立上下文中运行，只返回摘要；主 Agent 负责综合与收口。',
-          '- 不要为一步就能完成的小事派发子 Agent；不要派发强依赖彼此实时同步的串行中间状态。',
-          '- 子 Agent 失败时会返回错误摘要，主 Agent 应调整策略或自行接手剩余工作。',
+	        [
+	          '子 Agent 并行派发（dispatch_agent）：',
+	          '- 只有当子任务可并行且不阻塞主链路时，才用 dispatch_agent 派发；同一轮可多次调用实现并行。',
+	          '- explore：只读探索/搜索；edit：代码修改；verify：测试与校验；browser：浏览器任务；general：通用。',
+	          '- 证据搜集、审计、搜索、目录扫描等长尾任务默认 mode=async 后台运行，后续用 read_background_job_output/wait_background_jobs 读取；sync 只用于结果会立即阻塞下一步决策的短任务。',
+	          '- 每个子 Agent 在独立上下文中运行，只返回摘要；主 Agent 负责综合与收口。',
+	          '- 不要为一步就能完成的小事派发子 Agent；不要派发强依赖彼此实时同步的串行中间状态。',
+	          '- 子 Agent 失败时会返回错误摘要，主 Agent 应调整策略或自行接手剩余工作。',
         ].join('\n'),
     },
     {

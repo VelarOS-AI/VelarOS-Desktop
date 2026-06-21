@@ -231,6 +231,29 @@ test('createRuntimePromptSegments injects global visible execution and closure g
   assert.ok(devWorkbenchSegment)
 })
 
+test('createRuntimePromptSegments scopes sub-agent dispatch away from synchronous evidence work', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        toolCategories: ['general'],
+        toolCapabilityCategories: [
+          createToolCategorySummary('general', '通用能力', ['dispatch_agent']),
+        ],
+      })
+    )
+  )
+  const segment = registry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.sub-agent-dispatch')
+
+  assert.ok(segment)
+  assert.match(segment.text, /可并行且不阻塞主链路/)
+  assert.match(segment.text, /证据搜集/)
+  assert.match(segment.text, /默认 mode=async/)
+  assert.match(segment.text, /read_background_job_output/)
+  assert.match(segment.text, /sync 只用于/)
+})
+
 test('createRuntimePromptSegments injects session active directives as high-priority user segment', () => {
   const registry = new PromptRegistry(
     createRuntimePromptSegments(
@@ -311,6 +334,31 @@ test('createRuntimePromptSegments injects task constraint lifecycle guidance bef
   assert.match(segment.text, /不要再/)
   assert.match(segment.text, /取消/)
   assert.match(segment.text, /普通抱怨/)
+})
+
+test('createRuntimePromptSegments keeps goal steps separate from visible execution plans', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(createSnapshot({ goalMode: true, userRequestedPlan: true }))
+  )
+  const composition = registry.compose()
+  const directiveSegment = composition.dynamicParts.find(
+    (part) => part.id === 'runtime.session-active-directive-tools'
+  )
+  const planSegment = composition.dynamicParts.find(
+    (part) => part.id === 'runtime.plan-maintenance'
+  )
+
+  assert.ok(directiveSegment)
+  assert.match(directiveSegment.text, /goal steps/)
+  assert.match(directiveSegment.text, /不替代 update_plan/)
+  assert.doesNotMatch(directiveSegment.text, /可见步骤.*统一维护在 goal/)
+  assert.doesNotMatch(directiveSegment.text, /替代单独的 plan 状态/)
+
+  assert.ok(planSegment)
+  assert.match(planSegment.text, /最小探测/)
+  assert.match(planSegment.text, /create_goal/)
+  assert.match(planSegment.text, /update_plan/)
+  assert.match(planSegment.text, /不能只把步骤写进 create_goal\.steps/)
 })
 
 test('createRuntimePromptSegments injects goal mode completion guidance when enabled', () => {

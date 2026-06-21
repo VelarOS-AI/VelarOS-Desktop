@@ -292,6 +292,58 @@ class ToolExecutionPolicy {
     }
   }
 
+  /** 只做无副作用的当前可见性检查，供 ToolExecutor 在排队前快速落地不可用工具。 */
+  public prepareUnavailableExecution(
+    request: ToolExecutionRequest
+  ): LooseOptional<Extract<ToolExecutionDecision, { allowed: false }>> {
+    const toolName = this.resolveCanonicalToolName(request.toolName)
+    const canonicalNamePatch = toolName === request.toolName ? {} : { toolName }
+    const advertisedRegistrationSignature =
+      request.baseContext.getCurrentVisibleToolRegistrationSignature?.(toolName)
+    if (advertisedRegistrationSignature) {
+      const currentRegistrationSignature =
+        toNullable(this.toolRegistry.getRegistrationSignature?.(toolName))
+      if (currentRegistrationSignature !== advertisedRegistrationSignature) return {
+          allowed: false,
+          error: `Stale tool call: ${toolName}`,
+          ...canonicalNamePatch,
+        }
+    }
+
+    const tool = this.toolRegistry.get(toolName)
+    if (!tool) {
+      request.baseContext.codingSession.recordInvisibleToolCall?.(request.toolName)
+      return {
+        allowed: false,
+        error: `No such tool: ${request.toolName}`,
+        ...canonicalNamePatch,
+      }
+    }
+
+    const toolContext = this.createToolContext(
+      request.baseContext,
+      toolName,
+      request.abortSignal,
+      request.emitProgress,
+      request.updateMetadata
+    )
+    const available = this.toolRegistry.listAvailable(
+      toolContext,
+      [toolName],
+      request.availabilityScope ?? 'enabled'
+    )
+    if (!available.some((entry) => entry.name === toolName)) {
+      toolContext.codingSession.recordInvisibleToolCall?.(toolName)
+      return {
+        allowed: false,
+        error: `Tool is not available in the current context: ${toolName}`,
+        ...canonicalNamePatch,
+      }
+    }
+
+    return null
+  }
+
   /** 准备执行工具；返回 allowed=false 时 ToolExecutor 会把 error 作为 tool result。 */
   public prepareExecution(request: ToolExecutionRequest): ToolExecutionDecision {
     const toolName = this.resolveCanonicalToolName(request.toolName)

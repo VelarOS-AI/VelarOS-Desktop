@@ -60,10 +60,12 @@ test('worker thread panel uses disclosure cards and renders completed detail inl
   assert.match(source, /statusIcon=\{renderWorkerThreadStatusIcon\(thread, statusLabel\)\}/u)
   assert.match(source, /className=\{styles\.workerThreadTarget\}/u)
   assert.match(source, /const threadIsActive = isWorkerThreadActive\(thread\)/u)
+  assert.match(source, /const \[expandedCompletedThreadIds,\s*setExpandedCompletedThreadIds\]/u)
   assert.match(
     source,
-    /open=\{!threadIsActive && !collapsedCompletedThreadIds\.has\(thread\.threadId\)\}/u
+    /const threadIsOpen =\s*!threadIsActive && expandedCompletedThreadIds\.has\(thread\.threadId\)/u
   )
+  assert.match(source, /open=\{threadIsOpen\}/u)
   assert.match(source, /showCaret=\{!threadIsActive\}/u)
   assert.match(
     source,
@@ -72,6 +74,7 @@ test('worker thread panel uses disclosure cards and renders completed detail inl
   assert.match(source, /onClick=\{\s*threadIsActive\s*\?/u)
   assert.match(source, /if \(isWorkerThreadActive\(thread\)\)/u)
   assert.match(source, /onOpenThread\?\.\(thread\.threadId\)/u)
+  assert.match(source, /\{threadIsOpen \? \(/u)
   assert.match(source, /<WorkerThreadThreadBody/u)
   assert.match(source, /shouldScrollThreadBody=\{false\}/u)
   assert.match(source, /showGuidanceInput=\{false\}/u)
@@ -83,7 +86,7 @@ test('worker thread panel uses disclosure cards and renders completed detail inl
   assert.match(source, /<span className=\{styles\.workerThreadTarget\}>\{targetText\}<\/span>/u)
   assert.match(
     source,
-    /meta=\{threadIsActive \? <WorkerThreadStopButton sessionId=\{sessionId\} thread=\{thread\} \/> : undefined\}/u
+    /meta=\{\s*threadIsActive \? \(\s*<WorkerThreadStopButton sessionId=\{sessionId\} thread=\{thread\} \/>\s*\) : undefined\s*\}/u
   )
   assert.doesNotMatch(source, /workerThreadHeaderActions/u)
   assert.doesNotMatch(source, /workerThreadRunningDot/u)
@@ -123,8 +126,11 @@ test('worker thread panel uses disclosure cards and renders completed detail inl
     chrome,
     /const \[openedWorkspaceStageWorkerThreadIds,\s*setOpenedWorkspaceStageWorkerThreadIds\]\s*=\s*useState<\s*ReadonlySet<string>\s*>/u
   )
-  assert.match(chrome, /listWorkerThreadsForTranscriptStage\(messages, workerThreads\)/u)
+  assert.match(chrome, /groupWorkerThreadsByTranscriptAnchor\(messages, workerThreads\)/u)
+  assert.match(chrome, /listWorkerThreadsFromTranscriptPlacement\(stageWorkerThreadPlacement\)/u)
+  assert.match(chrome, /findWorkerThreadReplacementForDispatchPlaceholder/u)
   assert.match(chrome, /const stageWorkerThreads = useMemo/u)
+  assert.match(chrome, /const stageWorkerThreadPlacement = useMemo/u)
   assert.match(chrome, /const visibleWorkerThreads = useMemo/u)
   assert.match(
     chrome,
@@ -139,6 +145,10 @@ test('worker thread panel uses disclosure cards and renders completed detail inl
     /stageWorkerThreads\.find\(\(thread\) => thread\.threadId === selectedWorkerThreadId\)/u
   )
   assert.match(chrome, /selectedWorkerThreadId\.startsWith\('dispatch:'\)/u)
+  assert.match(
+    chrome,
+    /findWorkerThreadReplacementForDispatchPlaceholder\(\s*stageWorkerThreadPlacement,\s*selectedWorkerThreadId\s*\)/u
+  )
   assert.match(chrome, /buildChatWorkspaceStageAuxiliaryTabs/u)
   assert.match(chrome, /workspaceStageAuxiliaryTabs/u)
   assert.match(chrome, /activeWorkspaceStageAuxiliaryTabId/u)
@@ -209,11 +219,51 @@ test('worker thread panel uses disclosure cards and renders completed detail inl
   assert.doesNotMatch(styles, /\.workerThreadSummaryCard\[data-status='waiting'\]\s*\{/su)
   assert.match(
     styles,
-    /\.workerThreadSummaryCard\s+:global\(\.velar-tool-disclosure-card-meta\)\s*\{[^}]*margin-left:\s*auto/su
+    /\.workerThreadSummaryGrid\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/su
   )
   assert.match(
     styles,
-    /\.workerThreadSummaryCard\s+:global\(\.velar-tool-disclosure-card-meta\)\s*\{[^}]*align-self:\s*center/su
+    /\.workerThreadSummaryGridTwo\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/su
+  )
+  assert.match(
+    styles,
+    /\.workerThreadSummaryGridThree\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/su
+  )
+  assert.match(
+    styles,
+    /\.workerThreadSummaryGridGrid\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/su
+  )
+  assert.match(
+    styles,
+    /\.workerThreadSummaryCard\s+:global\(\.velar-tool-disclosure-card-header-layout\)\s*\{[^}]*position:\s*relative/su
+  )
+  assert.match(
+    styles,
+    /\.workerThreadSummaryCard\s+:global\(\.velar-tool-disclosure-card-title-row\)\s*\{[^}]*padding-right:\s*2\.25rem/su
+  )
+  assert.match(
+    styles,
+    /\.workerThreadSummaryCard\s+:global\(\.velar-tool-disclosure-card-meta\)\s*\{[^}]*position:\s*absolute/su
+  )
+  assert.match(
+    styles,
+    /\.workerThreadSummaryCard\s+:global\(\.velar-tool-disclosure-card-meta\)\s*\{[^}]*top:\s*50%/su
+  )
+  assert.match(
+    styles,
+    /\.workerThreadSummaryCard\s+:global\(\.velar-tool-disclosure-card-meta\)\s*\{[^}]*transform:\s*translateY\(-50%\)/su
+  )
+  assert.match(
+    styles,
+    /\.workerThreadStopButton\s*\{[^}]*width:\s*1\.75rem/su
+  )
+  assert.match(
+    styles,
+    /\.workerThreadStopButton\s*\{[^}]*height:\s*1\.75rem/su
+  )
+  assert.match(
+    styles,
+    /\.workerThreadStopButton\s*\{[^}]*border-radius:\s*999px/su
   )
   assert.match(
     styles,

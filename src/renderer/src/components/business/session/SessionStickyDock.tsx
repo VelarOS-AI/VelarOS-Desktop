@@ -42,7 +42,7 @@ export function SessionStickyDock({
   const [collapsed, setCollapsed] = useState(initialCollapsed)
   const [spotlightActive, setSpotlightActive] = useState(false)
   const prevLenRef = useRef(0)
-  const prevAutoRevealKeyRef = useRef<string | undefined>(undefined)
+  const prevAutoRevealKeyRef = useRef<string | undefined>(autoRevealKey)
   const skipMountPeekRef = useRef(true)
   const spotlightIdSet = useMemo(() => new Set(spotlightItemIds), [spotlightItemIds])
 
@@ -87,10 +87,6 @@ export function SessionStickyDock({
   if (items.length === 0) return null
 
   const handleTriggerClick = (): void => {
-    if (!collapsed && spotlightActive) {
-      setSpotlightActive(false)
-      return
-    }
     setSpotlightActive(false)
     setCollapsed((value) => !value)
   }

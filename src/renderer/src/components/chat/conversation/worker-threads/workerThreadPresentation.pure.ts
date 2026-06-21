@@ -89,6 +89,41 @@ function getFirstSummaryCandidate(values: Array<Nullable<string> | undefined>): 
   return null
 }
 
+function getLatestActiveWorkerThreadBlock(thread: ChatWorkerThread): Nullable<ChatMessage['blocks'][number]> {
+  for (let messageIndex = thread.messages.length - 1; messageIndex >= 0; messageIndex -= 1) {
+    const message = thread.messages[messageIndex]
+    if (!message || message.role !== 'assistant') continue
+
+    for (let blockIndex = message.blocks.length - 1; blockIndex >= 0; blockIndex -= 1) {
+      const block = message.blocks[blockIndex]
+      if (!block) continue
+      if (block.type === 'thinking' && normalizeSummaryText(block.text)) return block
+      if (block.type === 'tool-call' && block.isRunning) return block
+      if (block.type === 'text' && normalizeSummaryText(block.text)) return block
+    }
+  }
+
+  return null
+}
+
+function getActiveWorkerThreadSummaryText(
+  thread: ChatWorkerThread,
+  t: (key: MessageKey, params?: Record<string, string | number>) => string
+): Nullable<string> {
+  const block = getLatestActiveWorkerThreadBlock(thread)
+
+  switch (block?.type) {
+    case 'thinking':
+      return t('chat.workerThreadThinking')
+    case 'tool-call':
+      return t('chat.workerThreadCallingTool', { name: block.toolName })
+    case 'text':
+      return firstSummarySentence(block.text)
+    default:
+      return null
+  }
+}
+
 export function resolveWorkerThreadSummaryTone(thread: ChatWorkerThread): WorkerThreadSummaryTone {
   switch (thread.status) {
     case 'completed':
@@ -124,12 +159,14 @@ export function getWorkerThreadSummaryText(
   }
 
   if (isWorkerThreadActive(thread)) return (
+    getActiveWorkerThreadSummaryText(thread, t) ??
     getFirstSummaryCandidate([
       thread.dag?.latestSummary,
-      thread.output,
       thread.phase,
       thread.summary,
-    ]) ?? t('chat.workerThreadWaitingForOutput')
+      thread.output,
+    ]) ??
+    t('chat.workerThreadWaitingForOutput')
   )
 
   const finalText = getFirstSummaryCandidate([thread.summary, thread.dag?.latestSummary, thread.output])
@@ -233,18 +270,8 @@ export function createWorkerThreadTranscriptMessages(
   ]
 }
 
-export function resolveWorkerThreadLayoutKind(count: number): WorkerThreadLayoutKind {
-  switch (count) {
-    case 0:
-    case 1:
-      return 'single'
-    case 2:
-      return 'two'
-    case 3:
-      return 'three'
-    default:
-      return 'grid'
-  }
+export function resolveWorkerThreadLayoutKind(_count: number): WorkerThreadLayoutKind {
+  return 'single'
 }
 
 export function formatWorkerThreadDagList(items: readonly string[], emptyLabel: string): string {

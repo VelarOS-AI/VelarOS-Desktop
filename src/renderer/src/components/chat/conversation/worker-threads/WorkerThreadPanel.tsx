@@ -134,7 +134,7 @@ export function WorkerThreadPanel({
   onOpenThread,
 }: WorkerThreadPanelProps): Nullable<ReactElement> {
   const { t } = useI18n()
-  const [collapsedCompletedThreadIds, setCollapsedCompletedThreadIds] = useState<Set<string>>(
+  const [expandedCompletedThreadIds, setExpandedCompletedThreadIds] = useState<Set<string>>(
     () => new Set()
   )
 
@@ -145,13 +145,13 @@ export function WorkerThreadPanel({
         return
       }
 
-      setCollapsedCompletedThreadIds((current) => {
+      setExpandedCompletedThreadIds((current) => {
         const next = new Set(current)
 
         if (open) {
-          next.delete(thread.threadId)
-        } else {
           next.add(thread.threadId)
+        } else {
+          next.delete(thread.threadId)
         }
 
         return next
@@ -205,6 +205,8 @@ export function WorkerThreadPanel({
             const statusLabel = getWorkerThreadStatusLabel(thread, t)
             const summaryText = getWorkerThreadSummaryText(thread, t)
             const threadIsActive = isWorkerThreadActive(thread)
+            const threadIsOpen =
+              !threadIsActive && expandedCompletedThreadIds.has(thread.threadId)
             const activityLabel = targetText
               ? t('chat.workerThreadActivityLabelWithMeta', {
                   name: displayName,
@@ -234,13 +236,17 @@ export function WorkerThreadPanel({
                     ) : null}
                   </div>
                 }
-                meta={threadIsActive ? <WorkerThreadStopButton sessionId={sessionId} thread={thread} /> : undefined}
+                meta={
+                  threadIsActive ? (
+                    <WorkerThreadStopButton sessionId={sessionId} thread={thread} />
+                  ) : undefined
+                }
                 subtitle={
                   <div className={styles.workerThreadSummaryText}>
                     <span>{summaryText}</span>
                   </div>
                 }
-                open={!threadIsActive && !collapsedCompletedThreadIds.has(thread.threadId)}
+                open={threadIsOpen}
                 showCaret={!threadIsActive}
                 onOpenChange={
                   threadIsActive
@@ -256,7 +262,7 @@ export function WorkerThreadPanel({
                 }
                 contentMaxHeight={variant === 'side' ? 360 : 420}
               >
-                {!threadIsActive ? (
+                {threadIsOpen ? (
                   <WorkerThreadThreadBody
                     sessionId={sessionId}
                     thread={thread}

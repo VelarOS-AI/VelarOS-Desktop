@@ -44,7 +44,7 @@ function findSuffixPrefixOverlap(left: string, right: string): number {
   return 0
 }
 
-function getReasoningAppendText(previousText: string, nextText: string): string {
+export function getReasoningAppendText(previousText: string, nextText: string): string {
   if (!nextText) return ''
 
   if (!previousText) return nextText

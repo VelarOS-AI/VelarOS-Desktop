@@ -28,7 +28,11 @@ import {
   getWorkerThreadStatusLabel,
   resolveWorkerThreadSummaryTone,
 } from '@components/chat/conversation/worker-threads/workerThreadPresentation.pure'
-import { listWorkerThreadsForTranscriptStage } from '@components/chat/conversation/worker-threads/workerThreadTimeline.pure'
+import {
+  findWorkerThreadReplacementForDispatchPlaceholder,
+  groupWorkerThreadsByTranscriptAnchor,
+  listWorkerThreadsFromTranscriptPlacement,
+} from '@components/chat/conversation/worker-threads/workerThreadTimeline.pure'
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import type { ChatWorkerThread } from '@hooks/chat'
 import { usePointerResize } from '@hooks/ui/usePointerResize'
@@ -333,9 +337,13 @@ export function ChatWorkspaceStageChrome({
   const selectedWorkerThreadAutoOpenRef = useRef<Nullable<string>>(null)
   const hasProjectStage = !!workspaceRootPath
   const hasSystemFileStage = isSystemWorkspaceActive
-  const stageWorkerThreads = useMemo(
-    () => listWorkerThreadsForTranscriptStage(messages, workerThreads),
+  const stageWorkerThreadPlacement = useMemo(
+    () => groupWorkerThreadsByTranscriptAnchor(messages, workerThreads),
     [messages, workerThreads]
+  )
+  const stageWorkerThreads = useMemo(
+    () => listWorkerThreadsFromTranscriptPlacement(stageWorkerThreadPlacement),
+    [stageWorkerThreadPlacement]
   )
   const visibleWorkerThreads = useMemo(
     () =>
@@ -604,7 +612,10 @@ export function ChatWorkspaceStageChrome({
 
     if (!selectedWorkerThread) {
       const replacementThread = selectedWorkerThreadId.startsWith('dispatch:')
-        ? toNullable(visibleWorkerThreads[0])
+        ? findWorkerThreadReplacementForDispatchPlaceholder(
+            stageWorkerThreadPlacement,
+            selectedWorkerThreadId
+          ) ?? toNullable(visibleWorkerThreads[0])
         : null
       if (replacementThread) {
         onSelectedWorkerThreadIdChange?.(replacementThread.threadId)
@@ -628,6 +639,7 @@ export function ChatWorkspaceStageChrome({
     openWorkspaceStageWorkerThread,
     selectedWorkerThread,
     selectedWorkerThreadId,
+    stageWorkerThreadPlacement,
     visibleWorkerThreads,
   ])
 

@@ -34,7 +34,7 @@ export interface StreamPaceTuning {
 
 /** 默认起搏参数；可在起搏器构造时覆盖，落地后按手感调。 */
 export const DefaultStreamPaceTuning: StreamPaceTuning = {
-  baseChars: 12,
+  baseChars: 48,
   charGain: 0.18,
   maxChars: 2000,
   hardCapChars: 12000,

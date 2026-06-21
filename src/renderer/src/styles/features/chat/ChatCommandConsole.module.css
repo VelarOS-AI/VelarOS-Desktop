@@ -61,39 +61,113 @@
   outline-offset: 2px;
 }
 
+.commandCard {
+  border-radius: var(--ui-radius-control);
+}
+
+.commandCard :global(.velar-disclosure-summary-main) {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.commandCard :global(.velar-disclosure-copy) {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
+.commandCard :global(.velar-disclosure-title-row) {
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.commandCard :global(.velar-disclosure-title) {
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
 .commandCard :global(.velar-tool-disclosure-card-title-label) {
   @apply min-w-0 truncate font-mono;
+  flex: 1 1 auto;
+  max-width: 100%;
+  overflow: hidden;
   font-size: 11px;
   line-height: var(--ui-line-compact);
+  white-space: nowrap;
+}
+
+.commandCard :global(.velar-tool-disclosure-card-title-row) {
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 auto;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.commandTitle {
+  @apply block min-w-0 truncate;
+  max-width: 100%;
 }
 
 .leadingIcon {
-  @apply relative inline-flex h-4 w-5 shrink-0 items-center justify-end text-muted-foreground;
-}
-
-.leadingIcon[data-running='true'] {
-  color: var(--foreground);
-}
-
-.runningDot {
-  @apply absolute left-0 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full;
-  background: rgb(var(--status-green-rgb));
-  box-shadow: 0 0 0 3px rgba(var(--status-green-rgb), 0.14);
-}
-
-.purpose,
-.summary {
-  @apply min-w-0 text-muted-foreground;
-  font-size: var(--ui-font-caption);
-  line-height: var(--ui-line-compact);
-}
-
-.summary {
-  @apply truncate;
+  @apply inline-flex h-4 w-4 shrink-0 items-center justify-center text-muted-foreground;
 }
 
 .cardMeta {
   @apply flex min-w-0 shrink-0 items-center gap-2;
+}
+
+.commandInputDock {
+  @apply shrink-0 border-t;
+  border-top-color: color-mix(in srgb, var(--border) 70%, transparent);
+}
+
+.commandInputForm {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--ui-space-2);
+  padding: 8px 10px;
+}
+
+.commandInputIcon {
+  @apply shrink-0 text-muted-foreground;
+}
+
+.commandInput {
+  min-width: 0;
+  flex: 1 1 auto;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  font-size: 12px;
+  line-height: var(--ui-line-compact);
+  outline: none;
+}
+
+.commandInput::placeholder {
+  color: var(--muted-foreground);
+}
+
+.commandInput:disabled {
+  @apply cursor-not-allowed opacity-60;
+}
+
+.commandInputSubmit {
+  @apply inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-foreground transition-colors;
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+
+.commandInputSubmit:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--foreground) 12%, transparent);
+}
+
+.commandInputSubmit:disabled {
+  @apply cursor-default opacity-45;
 }
 
 .terminateButton {
@@ -114,36 +188,6 @@
 
 .spinIcon {
   animation: command-console-spin 900ms linear infinite;
-}
-
-.statusBadge {
-  @apply inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 font-medium;
-  font-size: 10px;
-  line-height: var(--ui-line-tight);
-}
-
-.statusBadge.running {
-  color: rgb(var(--status-green-rgb));
-  border-color: rgba(var(--status-green-rgb), 0.28);
-  background: rgba(var(--status-green-rgb), 0.08);
-}
-
-.statusBadge.success {
-  color: var(--muted-foreground);
-  border-color: color-mix(in srgb, var(--border) 82%, transparent);
-  background: color-mix(in srgb, var(--muted) 54%, transparent);
-}
-
-.statusBadge.warning {
-  color: rgb(var(--status-amber-rgb));
-  border-color: rgba(var(--status-amber-rgb), 0.26);
-  background: rgba(var(--status-amber-rgb), 0.08);
-}
-
-.statusBadge.error {
-  color: rgb(var(--status-red-rgb));
-  border-color: rgba(var(--status-red-rgb), 0.26);
-  background: rgba(var(--status-red-rgb), 0.08);
 }
 
 .emptyState {

@@ -16,6 +16,7 @@ import { test } from 'bun:test'
 import type { ChatMessage } from '@velaros/core/types'
 
 import {
+  findWorkerThreadReplacementForDispatchPlaceholder,
   groupWorkerThreadsByTranscriptAnchor,
   listWorkerThreadsForTranscriptStage,
 } from '../../../renderer/src/components/chat/conversation/worker-threads/workerThreadTimeline.pure'
@@ -304,6 +305,31 @@ test('transcript stage thread list includes running dispatch_agent placeholders'
   assert.equal(threads.length, 1)
   assert.equal(threads[0]?.threadId, 'dispatch:dispatch-tool-1')
   assert.equal(threads[0]?.status, 'pending')
+})
+
+test('dispatch placeholders resolve to their own real worker thread instead of the first visible thread', () => {
+  const placement = groupWorkerThreadsByTranscriptAnchor(
+    [
+      runningDispatchAgentMessage('assistant-dispatch-1', 100, 'dispatch-tool-1', {
+        agent_name: 'Atlas',
+        description: 'Read file',
+      }),
+      runningDispatchAgentMessage('assistant-dispatch-2', 200, 'dispatch-tool-2', {
+        agent_name: 'Beacon',
+        description: 'Search calls',
+      }),
+    ],
+    [
+      thread('subagent:thread-1', 120),
+      thread('subagent:thread-2', 220),
+    ]
+  )
+
+  assert.equal(
+    findWorkerThreadReplacementForDispatchPlaceholder(placement, 'dispatch:dispatch-tool-2')
+      ?.threadId,
+    'subagent:thread-2'
+  )
 })
 
 test('worker thread placement builds transcript anchors before grouping threads', () => {

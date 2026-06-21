@@ -122,12 +122,14 @@ interface QueryLoopRoleRuntime {
   provider: QueryTurnProvider
   providerId: ChatProviderId
   model: string
+  providerModel?: string
   contextWindow?: number
   modelRequestOptions?: ModelRequestOptions
   resolutionSource: 'provider-pool' | 'chat-config'
   resolutionTrace: Array<{
     provider: ChatProviderId
     model: string
+    providerModel?: LooseOptional<string>
     status: 'selected' | 'skipped'
     reason?: LooseOptional<string>
   }>

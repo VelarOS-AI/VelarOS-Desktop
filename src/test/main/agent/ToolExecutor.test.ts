@@ -349,6 +349,77 @@ test('ToolExecutor caps concurrent concurrency-safe tools', async () => {
   assert.equal(maxActive, 8)
 })
 
+test('ToolExecutor settles unavailable queued tools without waiting for unsafe siblings', async () => {
+  Reflect.set(globalThis, 'Log', {
+    tag: () => ({
+      debug: () => undefined,
+      warn: () => undefined,
+    }),
+  })
+
+  const { ToolExecutor } = await import('@velaros/agent-runtime')
+  const toolRegistry = createToolRegistryStub()
+  const events: Array<{ type: string; toolCallId?: string; error?: string; result?: any }> = []
+  let slowStarted = false
+  let resolveSlow: (() => void) | undefined
+
+  toolRegistry.get = (toolName: string) => {
+    if (toolName === 'slow_tool') return {
+        schema: passthroughSchema,
+        execute: async () => {
+          slowStarted = true
+          await new Promise<void>((resolve) => {
+            resolveSlow = resolve
+          })
+          return { ok: true }
+        },
+      } as any
+
+    if (toolName === 'bash') return {
+        schema: passthroughSchema,
+        execute: async () => ({ shouldNotRun: true }),
+      } as any
+
+    return undefined
+  }
+  toolRegistry.getDescriptor = (toolName: string) =>
+    toolName === 'bash' ? { categoryId: 'system-control' } : { categoryId: 'general' }
+  toolRegistry.listAvailable = (_ctx, allowList) =>
+    allowList?.[0] === 'slow_tool' ? [{ name: 'slow_tool' }] as any : []
+
+  const executor = new ToolExecutor(
+    {
+      ...createToolExecutorBaseContext(),
+      abortSignal: new AbortController().signal,
+      codingSession: createToolExecutorCodingSession({
+        recordInvisibleToolCall: () => undefined,
+      }),
+      hasWorkspaceRoot: () => true,
+      isBrowserModeActive: () => false,
+    } as any,
+    createEventsStub((event) => events.push(event)) as any,
+    await createToolExecutionPolicyStub(toolRegistry)
+  )
+
+  executor.enqueue('tool-slow', 'slow_tool', {}, false)
+  await waitEventLoopTurn()
+  assert.equal(slowStarted, true)
+
+  executor.enqueue('tool-blocked', 'bash', { command: 'pwd' }, false)
+  await waitEventLoopTurn()
+
+  const blockedDone = events.find((event) => event.toolCallId === 'tool-blocked')
+  assert.equal(blockedDone?.type, 'tool-done')
+  assert.equal(blockedDone?.result?.error, 'tool_unavailable')
+  assert.equal(blockedDone?.result?.details?.unavailableReason, 'workspace-space-isolation')
+
+  resolveSlow?.()
+  const results = await executor.collectAll()
+  assert.equal(results.length, 2)
+  assert.equal(results[0]?.toolCallId, 'tool-slow')
+  assert.equal(results[1]?.toolCallId, 'tool-blocked')
+})
+
 test('ToolExecutor recomputes concurrency safety after repairing tool-name casing', async () => {
   Reflect.set(globalThis, 'Log', {
     tag: () => ({

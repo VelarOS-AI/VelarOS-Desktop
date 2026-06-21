@@ -45,6 +45,7 @@ interface ResolvedAgentModelRuntime {
   provider: LanguageModelFactory
   providerId: ChatProviderId
   model: string
+  providerModel: string
   contextWindow?: number
   modelRequestOptions?: ModelRequestOptions
   runProfilePolicy?: RunProfileRuntimePolicy
@@ -52,6 +53,7 @@ interface ResolvedAgentModelRuntime {
   resolutionTrace: Array<{
     provider: ChatProviderId
     model: string
+    providerModel?: string
     status: 'selected' | 'skipped'
     reason?: string
   }>
@@ -280,6 +282,7 @@ class AgentModelResolver {
       const selectedEntry: ResolutionTraceEntry = {
         ...entry,
         model: externalModel,
+        providerModel: runtimeModel,
       }
       if (!traceReason.isBlank) selectedEntry.reason = traceReason
       return selectedEntry
@@ -296,6 +299,7 @@ class AgentModelResolver {
       }),
       providerId,
       model: externalModel,
+      providerModel: runtimeModel,
       contextWindow,
       modelRequestOptions,
       runProfilePolicy,

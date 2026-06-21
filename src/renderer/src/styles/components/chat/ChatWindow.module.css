@@ -313,29 +313,26 @@
 }
 
 .workerThreadSummaryGrid {
-  @apply min-w-0 gap-1.5;
+  @apply grid min-w-0 gap-1.5;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .workerThreadSummaryGridSingle {
-  @apply grid;
   grid-template-columns: minmax(0, 1fr);
 }
 
 .workerThreadSummaryGridTwo {
-  @apply grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
 }
 
 .workerThreadSummaryGridThree {
-  @apply grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
 }
 
 .workerThreadSummaryGridGrid {
-  @apply grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
 }
 
@@ -386,6 +383,7 @@
   min-width: 0;
   width: 100%;
   max-width: 100%;
+  position: relative;
 }
 
 .workerThreadSummaryCard :global(.velar-tool-disclosure-card-header-main) {
@@ -400,6 +398,7 @@
   width: 100%;
   max-width: 100%;
   gap: var(--ui-space-2);
+  padding-right: 2.25rem;
 }
 
 .workerThreadSummaryCard :global(.velar-tool-disclosure-card-title-label) {
@@ -407,8 +406,12 @@
 }
 
 .workerThreadSummaryCard :global(.velar-tool-disclosure-card-meta) {
-  margin-left: auto;
-  align-self: center;
+  position: absolute;
+  right: 0.5rem;
+  top: 50%;
+  z-index: 1;
+  margin-left: 0;
+  transform: translateY(-50%);
 }
 
 .workerThreadSummaryCard :global(.velar-tool-disclosure-card-subtitle) {
@@ -445,7 +448,13 @@
 }
 
 .workerThreadStopButton {
-  @apply text-muted-foreground;
+  @apply inline-flex items-center justify-center text-muted-foreground;
+  width: 1.75rem;
+  height: 1.75rem;
+  min-width: 1.75rem;
+  min-height: 1.75rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground) 4%, var(--background));
 }
 
 .workerThreadStopButton:hover:not(:disabled) {

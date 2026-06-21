@@ -10,6 +10,7 @@ import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
 import { getWorkerThreadStatusLabel } from './workerThreadPresentation.pure'
+import { resolveWorkerThreadDetailThread } from './workerThreadDetail.pure'
 import { WorkerThreadThreadBody } from './WorkerThreadThreadBody'
 
 import chatStyles from '@/styles/components/chat/ChatWindow.module.css'
@@ -75,7 +76,7 @@ export function WorkerThreadEditorPanel({
     Record<string, WorkerThreadDetailStatus>
   >({})
   const threadDetail = toNullable(threadDetailsById[thread.threadId])
-  const threadForDetail = threadDetail ?? thread
+  const threadForDetail = resolveWorkerThreadDetailThread(thread, threadDetail)
   const threadDetailStatus = toNullable(threadDetailStatusById[thread.threadId])
   const threadDisplayName = formatWorkerThreadDisplayName(threadForDetail, 0, t)
   const threadStatusLabel = getWorkerThreadStatusLabel(threadForDetail, t)

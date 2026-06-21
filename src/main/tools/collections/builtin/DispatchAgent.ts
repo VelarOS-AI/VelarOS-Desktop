@@ -109,7 +109,8 @@ const dispatchAgentSchema = z.object({
     .default('sync')
     .describe(
       parameterDescription({
-        description: 'sync 等待子 Agent 完成；async 立即返回 running 状态。',
+        description:
+          'sync 等待子 Agent 完成；async 立即返回 running 状态。证据搜集、审计、搜索、目录扫描等长尾任务默认选 async，sync 只用于短任务且结果会立即阻塞父 Agent 下一步决策。',
       })
     ),
   readonly: z

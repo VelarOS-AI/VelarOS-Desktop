@@ -6,14 +6,14 @@ import type {
   MemoryDiagnostics,
   StreamExecutionGraphPayload,
 } from '@velaros/core/types'
+import { TypeGuards } from '@velaros/core'
 
 import type { ChatRuntimeContextUsageEstimate, ChatTurnContextSnapshot } from '@hooks/chat'
 import type { DebugSessionSnapshot } from '@hooks/debug'
-import type { DebugIpcTapEvent, DebugNetworkEntry } from '@hooks/debug/debugTraceTypes'
 import type { DebugLogPanelRecord } from '@hooks/debug/debugLogBridge'
-import type { RuntimeInspectionConsoleEntry } from '@utils/debug'
-
 import type { DebugModuleId } from '@hooks/debug/debugPanelStore'
+import type { DebugIpcTapEvent, DebugNetworkEntry } from '@hooks/debug/debugTraceTypes'
+import type { RuntimeInspectionConsoleEntry } from '@utils/debug'
 
 export const DebugDownloadPackageSchemaVersion = 2
 const RedactedSecret = '[REDACTED_SECRET]'
@@ -28,19 +28,19 @@ const SecretValuePatterns: readonly RegExp[] = [
 ]
 
 function isDebugString(value: unknown): value is string {
-  return typeof value === 'string'
+  return TypeGuards.isString(value)
 }
 
 function isDebugObject(value: unknown): value is object {
-  return typeof value === 'object' && value !== null
+  return TypeGuards.isObject(value)
 }
 
 function isDebugArray(value: unknown): value is unknown[] {
-  return Array.isArray(value)
+  return TypeGuards.isArray(value)
 }
 
 function isFiniteDebugNumber(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value)
+  return TypeGuards.isFiniteNumber(value)
 }
 
 export interface StructuredDebugDownloadPackageInput {
@@ -77,6 +77,34 @@ export interface StructuredDebugProviderTurnRawRequest {
   toolAllocatorTelemetry?: ChatTurnContextSnapshot['toolAllocatorTelemetry']
   turnPlanningTelemetry?: ChatTurnContextSnapshot['turnPlanningTelemetry']
   clientRequest: ChatTurnContextSnapshot['clientRequest']
+  providerRequest: Nullable<Record<string, unknown>>
+}
+
+export interface StructuredDebugProviderToolSchema {
+  name: string
+  schemaChars: Nullable<number>
+  schemaHash: Nullable<string>
+  toolSurfaceHash: Nullable<string>
+}
+
+export interface StructuredDebugProviderTurnTooling {
+  hasProviderRequest: boolean
+  effectiveTools: string[]
+  allowedTools: string[]
+  extraProviderTools: string[]
+  missingProviderTools: string[]
+  toolSchemas: StructuredDebugProviderToolSchema[]
+}
+
+export interface StructuredDebugProviderTurnModel {
+  provider: Nullable<string>
+  model: Nullable<string>
+  providerModel: Nullable<string>
+  effectiveModel: Nullable<string>
+  contextWindow: Nullable<number>
+  resolutionSource: Nullable<string>
+  fallbackReason: Nullable<string>
+  resolutionTrace: unknown[]
 }
 
 export interface StructuredDebugProviderTurn {
@@ -87,8 +115,25 @@ export interface StructuredDebugProviderTurn {
   roleLabel: ChatTurnContextSnapshot['roleLabel']
   workflowType: ChatTurnContextSnapshot['workflowType']
   roleRuntimeModel: ChatTurnContextSnapshot['roleRuntimeModel']
+  model: StructuredDebugProviderTurnModel
+  tooling: StructuredDebugProviderTurnTooling
   rawRequest: StructuredDebugProviderTurnRawRequest
   rawResponse: ChatTurnContextSnapshot['assistantResponse']
+}
+
+export interface StructuredDebugRunScope {
+  sessionId: string
+  providerTurnIds: string[]
+  latestProviderTurnId: Nullable<string>
+  providerTurnCount: number
+  traceEventCount: number
+  networkEventCount: number
+  ipcEventCount: number
+  traceSessionIds: string[]
+  networkSessionIds: string[]
+  ipcSessionIds: string[]
+  allNetworkEventsScopedToSession: boolean
+  allIpcEventsScopedToSession: boolean
 }
 
 export interface StructuredDebugDownloadPackage {
@@ -102,6 +147,7 @@ export interface StructuredDebugDownloadPackage {
     isStreaming: boolean
     goalMode: boolean
   }
+  runScope: StructuredDebugRunScope
   summary: {
     runtime: {
       status: unknown
@@ -203,13 +249,156 @@ function nullableFiniteNumber(value: unknown): Nullable<number> {
   return isFiniteDebugNumber(value) ? value : null
 }
 
+function nullableDebugValue<T>(value: LooseOptional<T>): Nullable<T> {
+  return TypeGuards.isPresent(value) ? value : null
+}
+
 function redact<T>(value: T): T {
   return redactDebugExportValue(value) as T
+}
+
+function uniqueStrings(values: unknown): string[] {
+  if (!isDebugArray(values)) return []
+  return Array.from(new Set(values.filter(isDebugString)))
+}
+
+function finiteNumberRecord(value: unknown): Record<string, number> {
+  if (!isDebugObject(value) || isDebugArray(value)) return {}
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>).filter((entry): entry is [string, number] =>
+      isFiniteDebugNumber(entry[1])
+    )
+  )
+}
+
+function stringRecord(value: unknown): Record<string, string> {
+  if (!isDebugObject(value) || isDebugArray(value)) return {}
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>).filter((entry): entry is [string, string] =>
+      isDebugString(entry[1])
+    )
+  )
+}
+
+function debugStringOrNull(value: unknown): Nullable<string> {
+  return isDebugString(value) && !value.isBlank ? value : null
+}
+
+function uniqueSessionIds(values: readonly unknown[]): string[] {
+  return Array.from(
+    new Set(
+      values.flatMap((value) => {
+        if (!isDebugObject(value) || isDebugArray(value)) return []
+        const sessionId = (value as Record<string, unknown>).sessionId
+        return isDebugString(sessionId) && !sessionId.isBlank ? [sessionId] : []
+      })
+    )
+  ).sort((left, right) => left.localeCompare(right))
+}
+
+function extractProviderRequestSnapshot(
+  value: ChatTurnContextSnapshot['assistantResponse']
+): Nullable<Record<string, unknown>> {
+  if (!isDebugObject(value) || isDebugArray(value)) return null
+
+  const request = (value as Record<string, unknown>).request
+  return isDebugObject(request) && !isDebugArray(request)
+    ? request as Record<string, unknown>
+    : null
+}
+
+function readRequestFingerprint(
+  providerRequest: Nullable<Record<string, unknown>>
+): Nullable<Record<string, unknown>> {
+  if (!providerRequest) return null
+  const fingerprint = providerRequest.requestFingerprint
+  return isDebugObject(fingerprint) && !isDebugArray(fingerprint)
+    ? fingerprint as Record<string, unknown>
+    : null
+}
+
+function buildStructuredDebugProviderTurnTooling(
+  snapshot: ChatTurnContextSnapshot,
+  providerRequest: Nullable<Record<string, unknown>>
+): StructuredDebugProviderTurnTooling {
+  const allowedTools = uniqueStrings(snapshot.allowedTools)
+  const hasProviderRequest = TypeGuards.isPresent(providerRequest)
+  const effectiveTools = hasProviderRequest
+    ? uniqueStrings(providerRequest.availableToolNames)
+    : []
+  const effectiveSet = new Set(effectiveTools)
+  const allowedSet = new Set(allowedTools)
+  const extraProviderTools = hasProviderRequest
+    ? effectiveTools.filter((toolName) => !allowedSet.has(toolName))
+    : []
+  const missingProviderTools = hasProviderRequest
+    ? allowedTools.filter((toolName) => !effectiveSet.has(toolName))
+    : []
+  const requestFingerprint = readRequestFingerprint(providerRequest)
+  const toolSurfaceHash = isDebugString(requestFingerprint?.toolSurfaceHash)
+    ? requestFingerprint.toolSurfaceHash
+    : null
+  const schemaChars = providerRequest
+    ? finiteNumberRecord(providerRequest.toolSchemaChars)
+    : {}
+  const schemaHashes = providerRequest
+    ? stringRecord(providerRequest.toolSchemaHashes)
+    : {}
+
+  return {
+    hasProviderRequest,
+    effectiveTools,
+    allowedTools,
+    extraProviderTools,
+    missingProviderTools,
+    toolSchemas: effectiveTools.map((name) => ({
+      name,
+      schemaChars: nullableFiniteNumber(schemaChars[name]),
+      schemaHash: isDebugString(schemaHashes[name]) ? schemaHashes[name] : null,
+      toolSurfaceHash,
+    })),
+  }
+}
+
+function buildStructuredDebugProviderTurnModel(
+  snapshot: ChatTurnContextSnapshot
+): StructuredDebugProviderTurnModel {
+  const runtimeModel = snapshot.roleRuntimeModel as Nullable<Record<string, unknown>>
+  if (!isDebugObject(runtimeModel) || isDebugArray(runtimeModel)) {
+    return {
+      provider: null,
+      model: null,
+      providerModel: null,
+      effectiveModel: null,
+      contextWindow: null,
+      resolutionSource: null,
+      fallbackReason: null,
+      resolutionTrace: [],
+    }
+  }
+
+  const model = debugStringOrNull(runtimeModel.model)
+  const providerModel = debugStringOrNull(runtimeModel.providerModel)
+
+  return {
+    provider: debugStringOrNull(runtimeModel.provider),
+    model,
+    providerModel,
+    effectiveModel: providerModel ?? model,
+    contextWindow: nullableFiniteNumber(runtimeModel.contextWindow),
+    resolutionSource: debugStringOrNull(runtimeModel.resolutionSource),
+    fallbackReason: debugStringOrNull(runtimeModel.fallbackReason),
+    resolutionTrace: isDebugArray(runtimeModel.resolutionTrace)
+      ? runtimeModel.resolutionTrace
+      : [],
+  }
 }
 
 function buildStructuredDebugProviderTurn(
   snapshot: ChatTurnContextSnapshot
 ): StructuredDebugProviderTurn {
+  const providerRequest = extractProviderRequestSnapshot(snapshot.assistantResponse)
+
   return {
     id: snapshot.id,
     timestamp: snapshot.timestamp,
@@ -218,6 +407,8 @@ function buildStructuredDebugProviderTurn(
     roleLabel: snapshot.roleLabel,
     workflowType: snapshot.workflowType,
     roleRuntimeModel: snapshot.roleRuntimeModel,
+    model: buildStructuredDebugProviderTurnModel(snapshot),
+    tooling: buildStructuredDebugProviderTurnTooling(snapshot, providerRequest),
     rawRequest: {
       systemPrompt: snapshot.systemPrompt,
       devEnvironmentContext: snapshot.devEnvironmentContext,
@@ -233,8 +424,36 @@ function buildStructuredDebugProviderTurn(
       toolAllocatorTelemetry: snapshot.toolAllocatorTelemetry,
       turnPlanningTelemetry: snapshot.turnPlanningTelemetry,
       clientRequest: snapshot.clientRequest,
+      providerRequest,
     },
     rawResponse: snapshot.assistantResponse,
+  }
+}
+
+function buildStructuredDebugRunScope(input: {
+  sessionId: string
+  providerTurns: StructuredDebugProviderTurn[]
+  trace: unknown[]
+  debugTraces: StructuredDebugDownloadPackageInput['debugTraces']
+}): StructuredDebugRunScope {
+  const providerTurnIds = input.providerTurns.map((turn) => turn.id)
+  const networkSessionIds = uniqueSessionIds(input.debugTraces.network)
+  const ipcSessionIds = uniqueSessionIds(input.debugTraces.ipc)
+  const traceSessionIds = uniqueSessionIds(input.trace)
+
+  return {
+    sessionId: input.sessionId,
+    providerTurnIds,
+    latestProviderTurnId: nullableDebugValue(providerTurnIds[providerTurnIds.length - 1]),
+    providerTurnCount: providerTurnIds.length,
+    traceEventCount: input.trace.length,
+    networkEventCount: input.debugTraces.network.length,
+    ipcEventCount: input.debugTraces.ipc.length,
+    traceSessionIds,
+    networkSessionIds,
+    ipcSessionIds,
+    allNetworkEventsScopedToSession: networkSessionIds.every((id) => id === input.sessionId),
+    allIpcEventsScopedToSession: ipcSessionIds.every((id) => id === input.sessionId),
   }
 }
 
@@ -254,10 +473,16 @@ export function buildStructuredDebugDownloadPackage({
   logRecords,
 }: StructuredDebugDownloadPackageInput): StructuredDebugDownloadPackage {
   const runtime = snapshot.runtime as unknown as Record<string, unknown>
-  const executionGraph = snapshot.executionGraph ?? null
+  const executionGraph = nullableDebugValue(snapshot.executionGraph)
   const providerTurns = snapshot.turnContexts.map((turnContext) =>
     redact(buildStructuredDebugProviderTurn(turnContext))
   )
+  const runScope = buildStructuredDebugRunScope({
+    sessionId,
+    providerTurns,
+    trace: snapshot.trace,
+    debugTraces,
+  })
 
   return {
     schemaVersion: DebugDownloadPackageSchemaVersion,
@@ -270,6 +495,7 @@ export function buildStructuredDebugDownloadPackage({
       isStreaming: snapshot.isStreaming,
       goalMode: snapshot.goalMode,
     },
+    runScope,
     summary: {
       runtime: {
         status: runtime.status,
@@ -281,7 +507,7 @@ export function buildStructuredDebugDownloadPackage({
       context: {
         turnContextCount: snapshot.turnContexts.length,
         contextViewCount: contextViews.length,
-        activeContextViewId: contextView?.id ?? null,
+        activeContextViewId: nullableDebugValue(contextView?.id),
         retrievalQueryCount: retrievalIndexDiagnostics?.recentQueries.length ?? 0,
         governanceSuggestionCount: activeContextGovernanceReport?.suggestions.length ?? 0,
         rawProviderTurnCount: providerTurns.length,

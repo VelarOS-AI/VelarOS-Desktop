@@ -18,8 +18,9 @@ interface UseChatStreamPacerOptions {
 
 export interface ChatStreamPacerApi {
   clearSession: (sessionId: string) => void
+  flushImmediate: (sessionId: string) => void
+  enqueueText: (sessionId: string, sequence: number, text: string) => void
   enqueueLiveEvent: (sessionId: string, sequence: number, event: ChatStreamEvent) => void
-  notifyPendingText: (sessionId: string, sequence: number) => void
 }
 
 export function useChatStreamPacer({
@@ -31,34 +32,26 @@ export function useChatStreamPacer({
     () =>
       new ChatStreamPacer({
         timers: chatStreamingStore.timers,
-        pendingTextLength: typing.pendingTextLength,
-        emitPacedText: typing.emitPacedText,
-        flushPendingTextImmediate: (sessionId) => typing.flushPendingTextDelta(sessionId, true),
+        applyTextChunk: typing.applyTextChunk,
         applyDeferredLiveEvent: applicator.applyDeferredLive.bind(applicator),
         applyImmediateLiveEvent: applicator.applyLive.bind(applicator),
         applyCachedEvent: applicator.applyCached.bind(applicator),
         isSessionStreaming: registry.isSessionStreaming,
       }),
-    [
-      applicator,
-      registry.isSessionStreaming,
-      typing.emitPacedText,
-      typing.flushPendingTextDelta,
-      typing.pendingTextLength,
-    ]
+    [applicator, registry.isSessionStreaming, typing.applyTextChunk]
   )
 
-  // 挂载 / 热重载恢复：若有 session 还有未吐文本或待收尾的 done/end，重新驱动起搏器。
+  // 挂载 / 热重载恢复：提交 await/replay 残留的 pending 文本，或为已收尾的 done/end 收口。
   useEffect(() => {
     for (const [sessionId, pending] of chatStreamingStore.streamSessions) {
       const hasPendingText = !!(pending.pendingTextDelta || pending.pendingMarkdownBlock)
-      if (hasPendingText && registry.isSessionStreaming(sessionId)) {
-        pacer.notifyPendingText(sessionId, 0)
-      } else if (!hasPendingText && (pending.pendingDonePayload || pending.pendingStreamEnd)) {
+      if (hasPendingText) {
+        typing.flushPendingTextDelta(sessionId, true)
+      } else if (pending.pendingDonePayload || pending.pendingStreamEnd) {
         typing.finalizePendingStop(sessionId)
       }
     }
-  }, [pacer, registry.isSessionStreaming, typing.finalizePendingStop])
+  }, [typing.finalizePendingStop, typing.flushPendingTextDelta])
 
   return pacer
 }

@@ -15,9 +15,9 @@ import { test } from 'bun:test'
 
 import type { SystemGlobalSearchOptions, SystemGlobalSearchResult } from '@velaros/core/types'
 
-import type { WorkspaceRootService } from '../../../main/workspace/domain'
 import { GlobalSearchAnalyzer } from '../../../main/system/domain/Search'
 import type { SystemSearchStore } from '../../../main/system/storage/SearchStore'
+import type { WorkspaceRootService } from '../../../main/workspace/domain'
 
 function createSearchStore(
   onSearch: (options: SystemGlobalSearchOptions & { rootPath: string }) => void

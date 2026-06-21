@@ -98,11 +98,12 @@ class PureChatExecutionService {
         events.emitTurnContext(
           buildPureChatTurnContextPayload({
             systemPrompt,
-            messages: params.messages,
-            provider: params.config.provider,
-            model: runtime.model,
-            contextWindow: runtime.contextWindow,
-          })
+	            messages: params.messages,
+	            provider: params.config.provider,
+	            model: runtime.model,
+	            providerModel: runtime.providerModel,
+	            contextWindow: runtime.contextWindow,
+	          })
         )
 
         events.emitRuntime(ChatRuntimeEvents.phase('requesting-model'))

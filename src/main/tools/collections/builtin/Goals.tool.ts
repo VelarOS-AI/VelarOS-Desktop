@@ -181,7 +181,7 @@ const createGoal = defineVelaTool<{
   forbidden: ['不要在已有活动目标时重复创建；改完成/阻塞状态请用 update_goal。'],
   usage: [
     'objective 写清本次要达成的结果；token_budget 只有用户明确给预算时才传。',
-    '多步骤计划写入 steps；需要持续遵守的用户约束写入 constraints。',
+    '目标生命周期步骤写入 steps；如果用户同时要求可见 plan/计划，另行调用 update_plan 维护 execution plan；需要持续遵守的用户约束写入 constraints。',
   ],
   examples: [
     {
@@ -213,7 +213,7 @@ const createGoal = defineVelaTool<{
       .optional()
       .describe(
         parameterDescription({
-          description: '目标拆解出的完整步骤列表；用于替代单独的 plan 状态。',
+          description: '目标拆解出的完整生命周期步骤列表；不替代 update_plan 的可见 execution plan。',
         })
       ),
     constraints: z
@@ -316,7 +316,7 @@ const updateGoal = defineVelaTool<{
         .optional()
         .describe(
           parameterDescription({
-            description: '目标拆解出的完整步骤列表；用于替代单独的 plan 状态。',
+            description: '目标拆解出的完整生命周期步骤列表；不替代 update_plan 的可见 execution plan。',
           })
         ),
       complete_step: z
