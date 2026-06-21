@@ -1,3 +1,4 @@
+import { TypeGuards } from '@velaros/core'
 import type {
   ActiveContextGovernanceReport,
   AppLocale,
@@ -6,9 +7,12 @@ import type {
   MemoryDiagnostics,
   StreamExecutionGraphPayload,
 } from '@velaros/core/types'
-import { TypeGuards } from '@velaros/core'
 
-import type { ChatRuntimeContextUsageEstimate, ChatTurnContextSnapshot } from '@hooks/chat'
+import type {
+  ChatRuntimeContextUsageEstimate,
+  ChatTurnContextSnapshot,
+  ChatWorkerThread,
+} from '@hooks/chat'
 import type { DebugSessionSnapshot } from '@hooks/debug'
 import type { DebugLogPanelRecord } from '@hooks/debug/debugLogBridge'
 import type { DebugModuleId } from '@hooks/debug/debugPanelStore'
@@ -126,6 +130,9 @@ export interface StructuredDebugRunScope {
   providerTurnIds: string[]
   latestProviderTurnId: Nullable<string>
   providerTurnCount: number
+  workerThreadIds: string[]
+  workerThreadCount: number
+  workerThreadMessageCount: number
   traceEventCount: number
   networkEventCount: number
   ipcEventCount: number
@@ -134,6 +141,35 @@ export interface StructuredDebugRunScope {
   ipcSessionIds: string[]
   allNetworkEventsScopedToSession: boolean
   allIpcEventsScopedToSession: boolean
+}
+
+export interface StructuredDebugAgentToolCallDiagnostic {
+  turn: number
+  providerTurnId: string
+  toolCallId: string
+  toolName: string
+}
+
+export interface StructuredDebugAgentTraceToolCallDiagnostic {
+  toolCallId: string
+  toolName: string
+  durationMs?: number
+  error: Nullable<string>
+}
+
+export interface StructuredDebugAgentDiagnostics {
+  providerRequestMissingTurnIds: string[]
+  providerModelMissingTurnIds: string[]
+  responseToolCallCount: number
+  responseToolCallsOutsideAllowed: StructuredDebugAgentToolCallDiagnostic[]
+  responseToolCallsInDroppedTools: StructuredDebugAgentToolCallDiagnostic[]
+  syncDispatchCalls: StructuredDebugAgentToolCallDiagnostic[]
+  longRunningToolCalls: StructuredDebugAgentTraceToolCallDiagnostic[]
+  failedToolCalls: StructuredDebugAgentTraceToolCallDiagnostic[]
+}
+
+export interface StructuredDebugDiagnostics {
+  agent: StructuredDebugAgentDiagnostics
 }
 
 export interface StructuredDebugDownloadPackage {
@@ -177,6 +213,11 @@ export interface StructuredDebugDownloadPackage {
       consoleEntryCount: number
       logRecordCount: number
       hasMemoryDiagnostics: boolean
+      workerThreadCount: number
+      failedWorkerThreadCount: number
+      runningWorkerThreadCount: number
+      completedWorkerThreadCount: number
+      workerThreadMessageCount: number
     }
   }
   runtime: unknown
@@ -195,6 +236,10 @@ export interface StructuredDebugDownloadPackage {
   execution: {
     graph: Nullable<StreamExecutionGraphPayload>
   }
+  subAgents: {
+    workerThreads: ChatWorkerThread[]
+  }
+  diagnostics: StructuredDebugDiagnostics
   trace: unknown
   observability: {
     network: unknown
@@ -364,8 +409,7 @@ function buildStructuredDebugProviderTurnModel(
   snapshot: ChatTurnContextSnapshot
 ): StructuredDebugProviderTurnModel {
   const runtimeModel = snapshot.roleRuntimeModel as Nullable<Record<string, unknown>>
-  if (!isDebugObject(runtimeModel) || isDebugArray(runtimeModel)) {
-    return {
+  if (!isDebugObject(runtimeModel) || isDebugArray(runtimeModel)) return {
       provider: null,
       model: null,
       providerModel: null,
@@ -375,7 +419,6 @@ function buildStructuredDebugProviderTurnModel(
       fallbackReason: null,
       resolutionTrace: [],
     }
-  }
 
   const model = debugStringOrNull(runtimeModel.model)
   const providerModel = debugStringOrNull(runtimeModel.providerModel)
@@ -433,10 +476,12 @@ function buildStructuredDebugProviderTurn(
 function buildStructuredDebugRunScope(input: {
   sessionId: string
   providerTurns: StructuredDebugProviderTurn[]
+  workerThreads: ChatWorkerThread[]
   trace: unknown[]
   debugTraces: StructuredDebugDownloadPackageInput['debugTraces']
 }): StructuredDebugRunScope {
   const providerTurnIds = input.providerTurns.map((turn) => turn.id)
+  const workerThreadIds = input.workerThreads.map((thread) => thread.threadId)
   const networkSessionIds = uniqueSessionIds(input.debugTraces.network)
   const ipcSessionIds = uniqueSessionIds(input.debugTraces.ipc)
   const traceSessionIds = uniqueSessionIds(input.trace)
@@ -446,6 +491,9 @@ function buildStructuredDebugRunScope(input: {
     providerTurnIds,
     latestProviderTurnId: nullableDebugValue(providerTurnIds[providerTurnIds.length - 1]),
     providerTurnCount: providerTurnIds.length,
+    workerThreadIds,
+    workerThreadCount: workerThreadIds.length,
+    workerThreadMessageCount: countWorkerThreadMessages(input.workerThreads),
     traceEventCount: input.trace.length,
     networkEventCount: input.debugTraces.network.length,
     ipcEventCount: input.debugTraces.ipc.length,
@@ -454,6 +502,166 @@ function buildStructuredDebugRunScope(input: {
     ipcSessionIds,
     allNetworkEventsScopedToSession: networkSessionIds.every((id) => id === input.sessionId),
     allIpcEventsScopedToSession: ipcSessionIds.every((id) => id === input.sessionId),
+  }
+}
+
+function countWorkerThreadsByStatus(
+  workerThreads: readonly ChatWorkerThread[],
+  status: ChatWorkerThread['status']
+): number {
+  return workerThreads.filter((thread) => thread.status === status).length
+}
+
+function countWorkerThreadMessages(workerThreads: readonly ChatWorkerThread[]): number {
+  return workerThreads.reduce((total, thread) => total + thread.messages.length, 0)
+}
+
+interface RawResponseToolCallDiagnostic extends StructuredDebugAgentToolCallDiagnostic {
+  input: Nullable<Record<string, unknown>>
+}
+
+function readRawResponseToolCalls(
+  turn: StructuredDebugProviderTurn
+): RawResponseToolCallDiagnostic[] {
+  if (!isDebugArray(turn.rawResponse)) return []
+
+  return turn.rawResponse.flatMap((item): RawResponseToolCallDiagnostic[] => {
+    if (!isDebugObject(item) || isDebugArray(item)) return []
+    const record = item as Record<string, unknown>
+    if (record.type !== 'tool-call') return []
+    const toolCallId = debugStringOrNull(record.toolCallId)
+    const toolName = debugStringOrNull(record.toolName)
+    if (!toolCallId || !toolName) return []
+    const input = isDebugObject(record.input) && !isDebugArray(record.input)
+      ? record.input as Record<string, unknown>
+      : null
+
+    return [
+      {
+        turn: turn.turn,
+        providerTurnId: turn.id,
+        toolCallId,
+        toolName,
+        input,
+      },
+    ]
+  })
+}
+
+function stripRawResponseToolCallInput(
+  call: RawResponseToolCallDiagnostic
+): StructuredDebugAgentToolCallDiagnostic {
+  const { input: _input, ...diagnostic } = call
+  return diagnostic
+}
+
+function readDroppedTools(turn: StructuredDebugProviderTurn): Set<string> {
+  const droppedTools = turn.rawRequest.runProfileTelemetry?.droppedTools
+  return new Set(uniqueStrings(droppedTools))
+}
+
+function readTraceEventRecord(value: unknown): Nullable<Record<string, unknown>> {
+  return isDebugObject(value) && !isDebugArray(value)
+    ? value as Record<string, unknown>
+    : null
+}
+
+function readTraceToolCallId(record: Record<string, unknown>): Nullable<string> {
+  return debugStringOrNull(record.toolCallId)
+}
+
+function readTraceToolName(record: Record<string, unknown>): Nullable<string> {
+  return debugStringOrNull(record.toolName)
+}
+
+function buildTraceToolCallDiagnostics(
+  trace: readonly unknown[]
+): Pick<StructuredDebugAgentDiagnostics, 'longRunningToolCalls' | 'failedToolCalls'> {
+  const starts = new Map<string, { timestamp: number; toolName: string }>()
+  const longRunningToolCalls: StructuredDebugAgentTraceToolCallDiagnostic[] = []
+  const failedToolCalls: StructuredDebugAgentTraceToolCallDiagnostic[] = []
+
+  for (const entry of trace) {
+    const record = readTraceEventRecord(entry)
+    if (!record) continue
+    const kind = debugStringOrNull(record.kind)
+    const toolCallId = readTraceToolCallId(record)
+    if (!toolCallId) continue
+
+    if (kind === 'tool-start') {
+      const toolName = readTraceToolName(record)
+      const timestamp = nullableFiniteNumber(record.timestamp)
+      if (toolName && TypeGuards.isPresent(timestamp)) {
+        starts.set(toolCallId, { timestamp, toolName })
+      }
+      continue
+    }
+
+    if (kind !== 'tool-finish') continue
+    const start = starts.get(toolCallId)
+    const finishedAt = nullableFiniteNumber(record.timestamp)
+    const durationMs = start && TypeGuards.isPresent(finishedAt)
+      ? Math.max(0, finishedAt - start.timestamp)
+      : undefined
+    const toolName = readTraceToolName(record) ?? start?.toolName ?? 'unknown'
+    const error = debugStringOrNull(record.error)
+    const diagnostic: StructuredDebugAgentTraceToolCallDiagnostic = {
+      toolCallId,
+      toolName,
+      error,
+    }
+    if (TypeGuards.isPresent(durationMs)) {
+      diagnostic.durationMs = durationMs
+    }
+
+    if (TypeGuards.isPresent(durationMs) && durationMs >= 30_000) {
+      longRunningToolCalls.push(diagnostic)
+    }
+    if (error) {
+      failedToolCalls.push(diagnostic)
+    }
+  }
+
+  return { longRunningToolCalls, failedToolCalls }
+}
+
+function buildStructuredDebugDiagnostics(input: {
+  providerTurns: StructuredDebugProviderTurn[]
+  trace: readonly unknown[]
+}): StructuredDebugDiagnostics {
+  const responseToolCalls = input.providerTurns.flatMap(readRawResponseToolCalls)
+  const responseToolCallsOutsideAllowed = responseToolCalls
+    .filter((call) => {
+      const turn = input.providerTurns.find((entry) => entry.id === call.providerTurnId)
+      return turn ? !new Set(turn.tooling.allowedTools).has(call.toolName) : false
+    })
+    .map(stripRawResponseToolCallInput)
+  const responseToolCallsInDroppedTools = responseToolCalls
+    .filter((call) => {
+      const turn = input.providerTurns.find((entry) => entry.id === call.providerTurnId)
+      return turn ? readDroppedTools(turn).has(call.toolName) : false
+    })
+    .map(stripRawResponseToolCallInput)
+  const syncDispatchCalls = responseToolCalls
+    .filter((call) => call.toolName === 'dispatch_agent' && call.input?.mode === 'sync')
+    .map(stripRawResponseToolCallInput)
+  const traceDiagnostics = buildTraceToolCallDiagnostics(input.trace)
+
+  return {
+    agent: {
+      providerRequestMissingTurnIds: input.providerTurns
+        .filter((turn) => !turn.tooling.hasProviderRequest)
+        .map((turn) => turn.id),
+      providerModelMissingTurnIds: input.providerTurns
+        .filter((turn) => !turn.model.providerModel)
+        .map((turn) => turn.id),
+      responseToolCallCount: responseToolCalls.length,
+      responseToolCallsOutsideAllowed,
+      responseToolCallsInDroppedTools,
+      syncDispatchCalls,
+      longRunningToolCalls: traceDiagnostics.longRunningToolCalls,
+      failedToolCalls: traceDiagnostics.failedToolCalls,
+    },
   }
 }
 
@@ -474,12 +682,17 @@ export function buildStructuredDebugDownloadPackage({
 }: StructuredDebugDownloadPackageInput): StructuredDebugDownloadPackage {
   const runtime = snapshot.runtime as unknown as Record<string, unknown>
   const executionGraph = nullableDebugValue(snapshot.executionGraph)
-  const providerTurns = snapshot.turnContexts.map((turnContext) =>
-    redact(buildStructuredDebugProviderTurn(turnContext))
-  )
+  const rawProviderTurns = snapshot.turnContexts.map(buildStructuredDebugProviderTurn)
+  const providerTurns = rawProviderTurns.map((turnContext) => redact(turnContext))
+  const workerThreads = snapshot.workerThreads ?? []
+  const diagnostics = buildStructuredDebugDiagnostics({
+    providerTurns: rawProviderTurns,
+    trace: snapshot.trace,
+  })
   const runScope = buildStructuredDebugRunScope({
     sessionId,
     providerTurns,
+    workerThreads,
     trace: snapshot.trace,
     debugTraces,
   })
@@ -525,6 +738,11 @@ export function buildStructuredDebugDownloadPackage({
         consoleEntryCount: consoleEntries.length,
         logRecordCount: logRecords.length,
         hasMemoryDiagnostics: !!memoryDiagnostics,
+        workerThreadCount: workerThreads.length,
+        failedWorkerThreadCount: countWorkerThreadsByStatus(workerThreads, 'failed'),
+        runningWorkerThreadCount: countWorkerThreadsByStatus(workerThreads, 'running'),
+        completedWorkerThreadCount: countWorkerThreadsByStatus(workerThreads, 'completed'),
+        workerThreadMessageCount: countWorkerThreadMessages(workerThreads),
       },
     },
     runtime: redact(snapshot.runtime),
@@ -543,6 +761,10 @@ export function buildStructuredDebugDownloadPackage({
     execution: {
       graph: redact(executionGraph) as Nullable<StreamExecutionGraphPayload>,
     },
+    subAgents: {
+      workerThreads: redact(workerThreads) as ChatWorkerThread[],
+    },
+    diagnostics: redact(diagnostics) as StructuredDebugDiagnostics,
     trace: redact(snapshot.trace),
     observability: {
       network: redact(debugTraces.network),

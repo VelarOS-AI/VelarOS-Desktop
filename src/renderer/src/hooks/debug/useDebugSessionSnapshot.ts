@@ -6,12 +6,14 @@ import type {
   ChatRuntimeState,
   ChatTraceEvent,
   ChatTurnContextSnapshot,
+  ChatWorkerThread,
 } from '@hooks/chat'
 
 export interface DebugSessionSnapshotInput {
   turnContexts: ChatTurnContextSnapshot[]
   executionGraph: Nullable<StreamExecutionGraphPayload>
   trace: ChatTraceEvent[]
+  workerThreads: ChatWorkerThread[]
   runtime: ChatRuntimeState
   isStreaming: boolean
   goalMode: boolean
@@ -22,6 +24,8 @@ export interface DebugSessionSnapshot extends DebugSessionSnapshotInput {
   memoryEvidenceCount: number
   toolTraceCount: number
   executionTaskCount: number
+  workerThreadCount: number
+  workerThreadMessageCount: number
 }
 
 function resolveLatestTurnContextForPrompt(
@@ -32,7 +36,7 @@ function resolveLatestTurnContextForPrompt(
     if (snapshot.systemPrompt?.trim()) return snapshot
   }
 
-  return turnContexts.last ?? null
+  return toNullable(turnContexts.last)
 }
 
 export function useDebugSessionSnapshot(input: DebugSessionSnapshotInput): DebugSessionSnapshot {
@@ -47,6 +51,11 @@ export function useDebugSessionSnapshot(input: DebugSessionSnapshotInput): Debug
         (event) => event.kind === 'tool-start' || event.kind === 'tool-finish'
       ).length,
       executionTaskCount: input.executionGraph?.tasks.length ?? 0,
+      workerThreadCount: input.workerThreads.length,
+      workerThreadMessageCount: input.workerThreads.reduce(
+        (total, thread) => total + thread.messages.length,
+        0
+      ),
     }
   }, [input])
 }

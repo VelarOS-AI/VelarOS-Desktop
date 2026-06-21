@@ -72,6 +72,7 @@ const SubAgentBlockedToolNames = [
   'read_background_job_output',
   'wait_background_jobs',
   'cancel_background_job',
+  'workspace_delegate',
 ] as const
 const SubAgentBlockedToolNameSet: ReadonlySet<string> = new Set(SubAgentBlockedToolNames)
 

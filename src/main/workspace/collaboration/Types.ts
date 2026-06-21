@@ -98,6 +98,16 @@ interface CollaborationAcquireOk {
   lease: CollaborationLeaseHandle
 }
 
+interface CollaborationLeaseBatchHandle {
+  leases: CollaborationLeaseHandle[]
+  release: () => void
+  snapshots: () => CollaborationLeaseSnapshot[]
+}
+
+interface CollaborationAcquireBatchOk extends CollaborationLeaseBatchHandle {
+  ok: true
+}
+
 interface CollaborationAcquireBlocked {
   ok: false
   code: 'COLLABORATION_CONFLICT'
@@ -106,6 +116,7 @@ interface CollaborationAcquireBlocked {
 }
 
 type CollaborationAcquireResult = CollaborationAcquireOk | CollaborationAcquireBlocked
+type CollaborationAcquireBatchResult = CollaborationAcquireBatchOk | CollaborationAcquireBlocked
 
 interface CollaborationSnapshot {
   rootPath: Nullable<string>
@@ -135,6 +146,8 @@ interface ShellCollaborationClassificationInput {
 }
 
 export type {
+  CollaborationAcquireBatchOk,
+  CollaborationAcquireBatchResult,
   CollaborationAcquireBlocked,
   CollaborationAcquireOk,
   CollaborationAcquireResult,
@@ -145,6 +158,7 @@ export type {
   CollaborationActorSnapshot,
   CollaborationActorStatus,
   CollaborationConflictPolicy,
+  CollaborationLeaseBatchHandle,
   CollaborationLeaseHandle,
   CollaborationLeaseMode,
   CollaborationLeaseRequest,

@@ -65,8 +65,8 @@ import {
   ToolRenderToolNames,
 } from '../../shared/constants/toolRendering'
 
-const MaxRegisteredToolDescriptionChars = 42_448
-const MaxRegisteredToolCount = 128
+const MaxRegisteredToolDescriptionChars = 43_500
+const MaxRegisteredToolCount = 129
 const MaxToolSpaceRuntimeModuleLines = 2300
 
 function createSnapshotToolContext() {

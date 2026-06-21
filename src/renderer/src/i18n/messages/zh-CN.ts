@@ -2829,6 +2829,7 @@ export const zhCNMessages = {
       tool_read: '读取工具页',
       tool_replace: '加载工具页',
       tool_reflect: '反射调用工具',
+      workspace_delegate: '工作区委托',
       show_user_action_card: '推送行动卡片',
       show_user_action_cards: '推送动作卡片组',
       propose_scheduled_task: '提议定时任务',
@@ -3011,6 +3012,8 @@ export const zhCNMessages = {
       tool_replace: '在固定 schema 内存预算下换入/换出工具页，或按能力分类一类激活。',
       tool_reflect:
         '一次性反射调用已授权的隐藏工具；不会把工具页常驻到后续轮次，仍走正常执行器、风险确认流和审计事件。',
+      workspace_delegate:
+        '通过 Crew Runtime 向另一个工作区实例发送只读 delegate、query 或 notify envelope。',
       show_user_action_card:
         '展示一张用户动作卡片；可配置动作、阻塞行为、表单预设/JSON 表单和可选超时。',
       show_user_action_cards:

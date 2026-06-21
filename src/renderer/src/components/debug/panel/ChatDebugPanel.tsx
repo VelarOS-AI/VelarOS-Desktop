@@ -15,6 +15,7 @@ import type {
   ChatRuntimeState,
   ChatTraceEvent,
   ChatTurnContextSnapshot,
+  ChatWorkerThread,
 } from '@hooks/chat'
 import {
   useDebugConsoleEntries,
@@ -42,6 +43,7 @@ export interface ChatDebugPanelProps {
   sessionId: string
   turnContexts: ChatTurnContextSnapshot[]
   trace: ChatTraceEvent[]
+  workerThreads?: ChatWorkerThread[]
   executionGraph?: LooseOptional<StreamExecutionGraphPayload>
   runtime: ChatRuntimeState
   isStreaming?: boolean
@@ -74,6 +76,7 @@ export const ChatDebugPanel = memo(
     sessionId,
     turnContexts,
     trace,
+    workerThreads = [],
     executionGraph = null,
     runtime,
     isStreaming = false,
@@ -97,6 +100,7 @@ export const ChatDebugPanel = memo(
     const snapshot = useDebugSessionSnapshot({
       turnContexts,
       trace,
+      workerThreads,
       executionGraph,
       runtime,
       isStreaming,
@@ -110,28 +114,24 @@ export const ChatDebugPanel = memo(
 
     const downloadText = useMemo(
       () =>
-        JSON.stringify(
-          buildStructuredDebugDownloadPackage({
-            locale,
-            sessionId,
-            activeModule,
-            snapshot,
-            lastContextUsageEstimate,
-            contextView,
-            contextViews,
-            retrievalIndexDiagnostics,
-            activeContextGovernanceReport,
-            debugTraces: {
-              network: networkEntries,
-              ipc: ipcEvents,
-            },
-            memoryDiagnostics,
-            consoleEntries,
-            logRecords,
-          }),
-          null,
-          2
-        ),
+        JSON.stringifyPretty(buildStructuredDebugDownloadPackage({
+          locale,
+          sessionId,
+          activeModule,
+          snapshot,
+          lastContextUsageEstimate,
+          contextView,
+          contextViews,
+          retrievalIndexDiagnostics,
+          activeContextGovernanceReport,
+          debugTraces: {
+            network: networkEntries,
+            ipc: ipcEvents,
+          },
+          memoryDiagnostics,
+          consoleEntries,
+          logRecords,
+        })),
       [
         activeContextGovernanceReport,
         activeModule,

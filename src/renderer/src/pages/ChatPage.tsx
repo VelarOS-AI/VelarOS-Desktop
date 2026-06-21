@@ -242,6 +242,7 @@ function ChatPage({
         onWidthExpandedChange={setDebugPanelWidthExpanded}
         turnContexts={session.turnContexts}
         trace={session.trace}
+        workerThreads={session.workerThreads}
         executionGraph={session.executionGraph}
         runtime={session.runtime}
         isStreaming={session.isStreaming}

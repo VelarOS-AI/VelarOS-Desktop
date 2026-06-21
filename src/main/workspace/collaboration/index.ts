@@ -1,6 +1,8 @@
 export { WorkspaceCollaborationCoordinator } from './Coordinator'
 export { classifyShellCollaborationOperations } from './ShellCommandClassifier'
 export type {
+  CollaborationAcquireBatchOk,
+  CollaborationAcquireBatchResult,
   CollaborationAcquireBlocked,
   CollaborationAcquireOk,
   CollaborationAcquireResult,
@@ -11,6 +13,7 @@ export type {
   CollaborationActorSnapshot,
   CollaborationActorStatus,
   CollaborationConflictPolicy,
+  CollaborationLeaseBatchHandle,
   CollaborationLeaseHandle,
   CollaborationLeaseMode,
   CollaborationLeaseRequest,

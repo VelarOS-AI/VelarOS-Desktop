@@ -150,6 +150,8 @@ interface BuildToolContextArgs {
   query: (task: string, opts?: SubAgentOptions) => Promise<string>
   /** 主智能体按需派发子智能体。 */
   dispatchSubAgent?: (input: SubAgentDispatchInput) => Promise<string>
+  /** 多工作区 Crew 运行时控制入口。 */
+  workspaceCrew?: ToolContext['workspaceCrew']
   /** 读取当前会话拥有的内核后台 job 输出。 */
   readBackgroundJobOutput?: ToolContext['readBackgroundJobOutput']
   /** 等待当前会话拥有的内核后台 job。 */
@@ -626,6 +628,7 @@ class ToolContextBuilder {
       setCurrentVisibleToolSurfaceProfiles,
       query: args.query,
       dispatchSubAgent: args.dispatchSubAgent,
+      workspaceCrew: args.workspaceCrew,
       readBackgroundJobOutput: args.readBackgroundJobOutput,
       waitBackgroundJobs: args.waitBackgroundJobs,
       cancelBackgroundJob: args.cancelBackgroundJob,

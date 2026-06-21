@@ -4,18 +4,25 @@ import type { ModelMessage } from 'ai'
 
 import {
   type CodingContextCoordinator,
+  createOrchestratorRuntimeState,
   extractLatestUserTextFromMessages,
+  parseSubAgentToolResult,
   type QueryLoop,
   type SoloProfile,
   type SoloStreamLoop,
+  type WorkspaceEnvelopeResult,
+  WorkspaceEnvelopeStatus,
 } from '@velaros/agent-runtime'
-import { createOrchestratorRuntimeState } from '@velaros/agent-runtime'
 import { ComputerSidecarManager } from '@velaros/computer-runtime'
 import { normalizePromptFeatures } from '@velaros/core/constants/promptFeatures'
 import {
   DefaultExecutionWallClockDeadlineMs,
   GoalExecutionWallClockDeadlineMs,
 } from '@velaros/core/constants/subAgent'
+import {
+  isProjectWorkspaceRootSource,
+  WorkspaceSpaceKind,
+} from '@velaros/core/constants/workspaceSpaces'
 import { AppError } from '@velaros/core/error'
 import type { ChatPromptFeatureId } from '@velaros/core/types'
 import type { ToolCategoryId } from '@velaros/core/types'
@@ -39,6 +46,8 @@ import type {
   ToolHostSandboxApi,
   ToolWorkspaceSandboxApi,
 } from '../tools/ToolTypes'
+import type { WorkspaceCrewDelegateExecutionInput } from '../workspace/crew/WorkspaceCrewExecutionBridge'
+import { WorkspaceCrewRuntime } from '../workspace/crew/WorkspaceCrewRuntime'
 import type {
   WorkspaceDomainService,
   WorkspaceKernelRegistry,
@@ -82,6 +91,22 @@ interface StreamSoloWorkerOptions {
   consumeGuidance?: () => Nullable<ModelMessage>
 }
 
+interface WorkspaceCrewTurnRuntime {
+  runtime: WorkspaceCrewRuntime
+  sourceInstanceId: string
+}
+
+interface WorkspaceCrewBridgeArgs {
+  abortController: AbortController
+  config: AgentRunnerConfig
+  dispatchConfig: AgentConfig
+  disabledToolNames: string[]
+  events: ExecutionEventBus
+  hostSandbox: ToolHostSandboxApi
+  resolution: ReturnType<SoloProfile['resolve']>
+  thinkingDepth: ConfigService['systemConfig']['thinkingDepth']
+}
+
 /**
  * 主进程侧的智能体宿主装配入口。
  *
@@ -104,6 +129,8 @@ class AgentRunner {
    */
   private readonly sessionApprovalRegistry = new Map<string, Set<ToolCategoryId>>()
   private readonly preservedWorkspaceSandboxes = new Map<string, WorkspaceSandbox>()
+  /** session 级长生命周期 Crew Runtime，按 parentCrewSessionId 复用，跨 turn 存活。 */
+  private readonly crewRuntimes = new Map<string, WorkspaceCrewRuntime>()
   private readonly log = Log.tag('AgentRunner')
 
   // ─── 聚合依赖（展开保存，保持原有访问模式） ──────────────────────────────────
@@ -347,6 +374,17 @@ class AgentRunner {
           : undefined
         const sessionContextSnapshot =
           await this.chatStateStore.loadSessionContextSnapshot(sessionId)
+        const workspaceCrew = this.createWorkspaceCrewRuntimeForTurn({
+          parentCrewSessionId: sessionId,
+          abortController,
+          config: loopConfig,
+          dispatchConfig,
+          disabledToolNames: systemConfig.disabledToolNames,
+          events,
+          hostSandbox: hostSandboxApi,
+          resolution,
+          thinkingDepth,
+        })
         const toolContext = this.contextHelper.buildToolContext({
           abortController,
           config: loopConfig,
@@ -375,6 +413,9 @@ class AgentRunner {
           execution: loopConfig.execution,
           events,
           orchestrator,
+          workspaceCrew: workspaceCrew
+            ? workspaceCrew.runtime.createToolContext(workspaceCrew.sourceInstanceId, true)
+            : undefined,
           query: async (task, opts) => this.query(task, toolContext, opts),
           dispatchSubAgent: async (input) =>
             this.subAgentDispatcher.dispatch({
@@ -382,7 +423,7 @@ class AgentRunner {
               parentCtx: toolContext,
               events,
               config: dispatchConfig,
-          }),
+            }),
           readBackgroundJobOutput: loopConfig.readBackgroundJobOutput,
           waitBackgroundJobs: loopConfig.waitBackgroundJobs,
           cancelBackgroundJob: loopConfig.cancelBackgroundJob,
@@ -757,6 +798,304 @@ class AgentRunner {
       : []
 
     return normalizePromptFeatures([...(args.promptFeatures ?? []), ...runtimePromptFeatures])
+  }
+
+  private createWorkspaceCrewRuntimeForTurn(args: {
+    parentCrewSessionId: string
+    abortController: AbortController
+    config: AgentRunnerConfig
+    dispatchConfig: AgentConfig
+    disabledToolNames: string[]
+    events: ExecutionEventBus
+    hostSandbox: ToolHostSandboxApi
+    resolution: ReturnType<SoloProfile['resolve']>
+    thinkingDepth: ConfigService['systemConfig']['thinkingDepth']
+  }): Nullable<WorkspaceCrewTurnRuntime> {
+    const { parentCrewSessionId, ...bridgeArgs } = args
+    const projectRoots = this.workspaceRootService
+      .listRoots(parentCrewSessionId)
+      .filter((root) => isProjectWorkspaceRootSource(root.source))
+    if (projectRoots.length < 2) return null
+
+    const activeRootPath = this.workspaceRootService.getActiveRootPath(parentCrewSessionId)
+    const sourceIndex = projectRoots.findIndex(
+      (root) => root.active || root.path === activeRootPath
+    )
+    if (sourceIndex < 0) return null
+
+    // session 级长生命周期 runtime：mailbox/futures/presence/run 记录必须跨 turn 存活。
+    // 每轮只重新绑定本轮 turn 的执行桥并幂等登记实例，不重建 broker/registry。
+    const runtime = this.getOrCreateWorkspaceCrewRuntime(parentCrewSessionId)
+    runtime.setExecutionBridge({
+      runDelegate: (input) => this.runWorkspaceCrewDelegate(input, bridgeArgs),
+    })
+
+    projectRoots.forEach((root, index) => {
+      const instanceId = `project-${index + 1}`
+      runtime.registerInstance({
+        parentCrewSessionId,
+        instanceId,
+        label: this.createWorkspaceCrewProjectLabel(root.path, instanceId),
+        spaceKind: WorkspaceSpaceKind.Project,
+        workspaceRoot: root.path,
+        runKind: index === sourceIndex ? 'principal' : 'background',
+        title: index === sourceIndex
+          ? `Principal workspace ${instanceId}`
+          : `Background workspace ${instanceId}`,
+      })
+    })
+
+    return {
+      runtime,
+      sourceInstanceId: `project-${sourceIndex + 1}`,
+    }
+  }
+
+  private getOrCreateWorkspaceCrewRuntime(parentCrewSessionId: string): WorkspaceCrewRuntime {
+    const existing = this.crewRuntimes.get(parentCrewSessionId)
+    if (existing) return existing
+    const created = new WorkspaceCrewRuntime({
+      workspaceRootService: this.workspaceRootService,
+    })
+    this.crewRuntimes.set(parentCrewSessionId, created)
+    return created
+  }
+
+  private async runWorkspaceCrewDelegate(
+    input: WorkspaceCrewDelegateExecutionInput,
+    args: WorkspaceCrewBridgeArgs
+  ): Promise<WorkspaceEnvelopeResult> {
+    // 委托子 agent 的取消信号 = 本轮 turn 被取消 OR 委托自身截止到点。
+    // 两者任一触发都 abort 目标子 agent，避免超时后 worker 泄漏到整体执行 deadline。
+    const delegateAbortController = new AbortController()
+    const abortDelegate = (reason: unknown): void => {
+      if (!delegateAbortController.signal.aborted) delegateAbortController.abort(reason)
+    }
+    if (args.abortController.signal.aborted) abortDelegate(args.abortController.signal.reason)
+    else
+      args.abortController.signal.addEventListener(
+        'abort',
+        () => abortDelegate(args.abortController.signal.reason),
+        { once: true }
+      )
+    if (input.abortSignal.aborted) abortDelegate(input.abortSignal.reason)
+    else
+      input.abortSignal.addEventListener(
+        'abort',
+        () => abortDelegate(input.abortSignal.reason),
+        { once: true }
+      )
+
+    const readonly = input.envelope.constraints.readonly
+    const enabledToolCategories: ToolCategoryId[] = readonly
+      ? ['general', 'workspace-inspect']
+      : ['general', 'workspace-inspect', 'workspace-edit', 'workspace-execute']
+    const delegateToolCategories: ToolCategoryId[] = readonly
+      ? ['workspace-inspect']
+      : ['workspace-inspect', 'workspace-edit', 'workspace-execute']
+    let laneWorkspaceSandbox: Nullable<WorkspaceSandbox> = null
+    if (!readonly) {
+      const workspaceRoot = input.workspaceRoot ?? input.targetInstance.root
+      if (!workspaceRoot)
+        return {
+          envelopeId: input.envelope.envelopeId,
+          correlationId: input.envelope.correlationId,
+          status: WorkspaceEnvelopeStatus.Failed,
+          summary: 'Crew write delegate target has no workspace root.',
+          artifacts: [],
+          error: {
+            code: 'CREW_WRITE_TARGET_MISSING_ROOT',
+            message: 'Crew write delegate target has no workspace root.',
+          },
+        }
+      laneWorkspaceSandbox = await this.workspaceSandboxService.createSandbox({
+        sourceRoot: workspaceRoot,
+        sessionId: input.laneSourceSessionId,
+        ownerExecutionId: args.config.execution?.executionId ?? input.laneSourceSessionId,
+        ownerAgentId: 'crew-delegate',
+        ownerTaskId: input.envelope.envelopeId,
+      })
+    }
+    const laneWorkspaceSandboxApi = laneWorkspaceSandbox
+      ? this.createWorkspaceSandboxApi(laneWorkspaceSandbox, 'primary')
+      : undefined
+
+    const targetCodingSession = new CodingSessionTracker(
+      enabledToolCategories,
+      [],
+      [],
+      undefined,
+      {
+        allowedToolCategories: enabledToolCategories,
+        memoryAutonomyEnabled: false,
+        thinkingDepth: args.thinkingDepth,
+        toolSurfaceProfile: args.config.toolSurfaceProfile,
+        runProfile: args.config.runProfile,
+        activeToolCategories: enabledToolCategories,
+      }
+    )
+    const targetConfig: AgentConfig = {
+      ...args.config,
+      sessionId: input.laneSourceSessionId,
+      abortController: delegateAbortController,
+      workspaceSandboxEnabled: !readonly,
+      promptFeatures: [],
+    }
+    const targetDispatchConfig: AgentConfig = {
+      ...args.dispatchConfig,
+      sessionId: input.laneSourceSessionId,
+      abortController: delegateAbortController,
+      workspaceSandboxEnabled: !readonly,
+      promptFeatures: [],
+    }
+    const targetToolContextRef: { current: Nullable<ToolContext> } = { current: null }
+    const targetToolContext = this.contextHelper.buildToolContext({
+      abortController: delegateAbortController,
+      config: targetConfig,
+      codingSession: targetCodingSession,
+      sessionContext: {
+        evidenceLedger: [],
+        contextViewActive: false,
+      },
+      roleState: {
+        getAllowedToolNames: () => args.resolution.allowedTools,
+        getEnabledToolCategories: () => enabledToolCategories,
+        getResolution: () => args.resolution,
+      },
+      disabledToolNames: args.disabledToolNames,
+      memoryDomainService: this.memoryDomainService,
+      knowledgeDomainService: this.knowledgeDomainService,
+      devWorkbenchDomainService: this.devWorkbenchDomainService,
+      systemDomainService: this.systemDomainService,
+      workspaceRootService: this.workspaceRootService,
+      workspaceDomainService: this.workspaceDomainService,
+      workspaceKernelRegistry: this.workspaceKernelRegistry,
+      hostSandbox: args.hostSandbox,
+      workspaceSandbox: laneWorkspaceSandboxApi,
+      browserRuntime: this.browserRuntime,
+      computerRuntime: this.resolveComputerRuntime(),
+      execution: args.config.execution,
+      events: args.events,
+      query: async (task, opts) => {
+        if (!targetToolContextRef.current) {
+          throw new AppError('INTERNAL', 'Workspace crew lane context is not ready.')
+        }
+        return this.query(task, targetToolContextRef.current, opts)
+      },
+    })
+    targetToolContextRef.current = targetToolContext
+    targetCodingSession.attachToolContext(targetToolContext)
+
+    try {
+      const dispatchDelegate = () =>
+        this.subAgentDispatcher.dispatch({
+          input: {
+            agentName: 'CrewDelegate',
+            subagentType: readonly ? 'explore' : 'edit',
+            toolScope: 'custom',
+            toolCategories: delegateToolCategories,
+            prompt: this.buildWorkspaceCrewDelegatePrompt(input),
+            description: `Crew delegate ${input.envelope.envelopeId}`,
+            mode: 'sync',
+            readonly,
+          },
+          parentCtx: targetToolContext,
+          events: args.events,
+          config: targetDispatchConfig,
+        })
+
+      const rawText = await this.workspaceRootService.runWithSessionContext(
+        input.laneSourceSessionId,
+        () =>
+          laneWorkspaceSandbox
+            ? this.workspaceRootService.runWithSandboxRoot(
+                input.laneSourceSessionId,
+                laneWorkspaceSandbox.root,
+                dispatchDelegate
+              )
+            : dispatchDelegate()
+      )
+
+      const result = this.createWorkspaceCrewDelegateResult(input, rawText)
+      if (laneWorkspaceSandbox && result.status === WorkspaceEnvelopeStatus.Completed) {
+        await this.writeBackWorkspaceSandbox(
+          laneWorkspaceSandbox,
+          'crew delegate',
+          this.createWorkspaceSandboxWritebackVerifier(targetCodingSession, 'crew delegate')
+        )
+      }
+      return result
+    } finally {
+      if (laneWorkspaceSandbox) {
+        try {
+          await this.workspaceSandboxService.cleanupSandbox(laneWorkspaceSandbox)
+        } catch (error) {
+          this.log.warn('crew lane workspace sandbox cleanup failed', {
+            sessionId: input.laneSourceSessionId,
+            sandboxId: laneWorkspaceSandbox.id,
+            sandboxRoot: laneWorkspaceSandbox.root,
+            sourceRoot: laneWorkspaceSandbox.sourceRoot,
+            error,
+          })
+        }
+      }
+    }
+  }
+
+  private buildWorkspaceCrewDelegatePrompt(input: WorkspaceCrewDelegateExecutionInput): string {
+    const contextRefs = input.envelope.contextRefs.isEmpty
+      ? 'none'
+      : input.envelope.contextRefs
+          .map((ref) => `- ${ref.kind}:${ref.artifactId} ${ref.label} -> ${ref.ref}`)
+          .join('\n')
+    const constraints = input.envelope.constraints.readonly
+      ? 'Constraints: readonly=true; do not request workspace writes; do not infer or ask for parent transcript.'
+      : 'Constraints: readonly=false; write only through workspace-edit tools in the target root; verify before finishing; do not infer or ask for parent transcript.'
+
+    return [
+      'Crew workspace delegate envelope.',
+      `Envelope: ${input.envelope.envelopeId}`,
+      `Correlation: ${input.envelope.correlationId}`,
+      `From instance: ${input.sourceInstance.instanceId}`,
+      `Target instance: ${input.targetInstance.instanceId}`,
+      `Target root: ${input.workspaceRoot ?? 'none'}`,
+      constraints,
+      `Explicit context refs:\n${contextRefs}`,
+      `Task:\n${input.envelope.prompt}`,
+    ].join('\n\n')
+  }
+
+  private createWorkspaceCrewDelegateResult(
+    input: WorkspaceCrewDelegateExecutionInput,
+    rawText: string
+  ): WorkspaceEnvelopeResult {
+    const parsed = parseSubAgentToolResult(rawText)
+    const summary = parsed?.summary ?? rawText.trim()
+    const status =
+      parsed?.status === 'completed'
+        ? WorkspaceEnvelopeStatus.Completed
+        : parsed?.status === 'aborted'
+          ? WorkspaceEnvelopeStatus.Cancelled
+          : WorkspaceEnvelopeStatus.Failed
+
+    return {
+      envelopeId: input.envelope.envelopeId,
+      correlationId: input.envelope.correlationId,
+      status,
+      summary,
+      artifacts: [],
+      error:
+        status === WorkspaceEnvelopeStatus.Completed
+          ? undefined
+          : {
+              code: `SUB_AGENT_${parsed?.status?.toUpperCase() ?? 'FAILED'}`,
+              message: summary,
+            },
+    }
+  }
+
+  private createWorkspaceCrewProjectLabel(path: string, fallback: string): string {
+    return path.split(/[\\/]/).filter(Boolean).at(-1) ?? fallback
   }
 
   // ─── 子智能体：query 模式（ctx.query 调用） ─────────────────────────────────

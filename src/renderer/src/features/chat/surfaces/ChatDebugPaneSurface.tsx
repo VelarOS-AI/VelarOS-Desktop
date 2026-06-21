@@ -6,6 +6,7 @@ import type {
   ChatRuntimeState,
   ChatTraceEvent,
   ChatTurnContextSnapshot,
+  ChatWorkerThread,
 } from '@hooks/chat'
 import { useChatDebugPaneModel } from '@/features/chat/hooks/useChatDebugPaneModel'
 import {
@@ -25,6 +26,7 @@ interface ChatDebugPaneSurfaceProps {
   onWidthExpandedChange?: (expanded: boolean) => void
   turnContexts: ChatTurnContextSnapshot[]
   trace: ChatTraceEvent[]
+  workerThreads: ChatWorkerThread[]
   executionGraph?: LooseOptional<StreamExecutionGraphPayload>
   runtime: ChatRuntimeState
   isStreaming?: boolean
@@ -42,6 +44,7 @@ export function ChatDebugPaneSurface({
   onWidthExpandedChange,
   turnContexts,
   trace,
+  workerThreads,
   executionGraph = null,
   runtime,
   isStreaming = false,
@@ -66,7 +69,7 @@ export function ChatDebugPaneSurface({
           onOpenChange,
           onWidthExpandedChange,
         }),
-        session: chatDebugPaneSessionSlice({ sessionId, turnContexts }),
+        session: chatDebugPaneSessionSlice({ sessionId, turnContexts, workerThreads }),
         runtime: chatDebugPaneRuntimeSlice({
           trace,
           executionGraph,

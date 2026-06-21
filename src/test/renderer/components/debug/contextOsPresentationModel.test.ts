@@ -378,6 +378,9 @@ test('structured debug download package preserves full data and redacts secrets'
       memoryEvidenceCount: 0,
       toolTraceCount: 0,
       executionTaskCount: 0,
+      workerThreads: [],
+      workerThreadCount: 0,
+      workerThreadMessageCount: 0,
     },
     lastContextUsageEstimate: createUsageEstimate(),
     contextView: createContextView(),
@@ -543,6 +546,9 @@ test('structured debug download package exposes provider request tools separatel
       memoryEvidenceCount: 0,
       toolTraceCount: 0,
       executionTaskCount: 0,
+      workerThreads: [],
+      workerThreadCount: 0,
+      workerThreadMessageCount: 0,
     },
     debugTraces: {
       network: [
@@ -613,6 +619,9 @@ test('structured debug download package exposes provider request tools separatel
     providerTurnIds: ['turn-provider-tools'],
     latestProviderTurnId: 'turn-provider-tools',
     providerTurnCount: 1,
+    workerThreadIds: [],
+    workerThreadCount: 0,
+    workerThreadMessageCount: 0,
     traceEventCount: 1,
     networkEventCount: 1,
     ipcEventCount: 1,
@@ -689,6 +698,9 @@ test('structured debug download package does not infer provider effective tools 
       memoryEvidenceCount: 0,
       toolTraceCount: 0,
       executionTaskCount: 0,
+      workerThreads: [],
+      workerThreadCount: 0,
+      workerThreadMessageCount: 0,
     },
     debugTraces: {
       network: [],
@@ -705,4 +717,261 @@ test('structured debug download package does not infer provider effective tools 
   assert.deepEqual(pkg.providerTurns[0]?.tooling.extraProviderTools, [])
   assert.deepEqual(pkg.providerTurns[0]?.tooling.missingProviderTools, [])
   assert.deepEqual(pkg.providerTurns[0]?.tooling.toolSchemas, [])
+})
+
+test('structured debug download package includes sub-agent worker thread process', () => {
+  const pkg = buildStructuredDebugDownloadPackage({
+    locale: 'en-US',
+    sessionId: 'session-debug',
+    activeModule: 'runtime',
+    snapshot: {
+      turnContexts: [],
+      trace: [],
+      executionGraph: null,
+      runtime: {} as any,
+      isStreaming: false,
+      goalMode: false,
+      latestTurnContext: null,
+      memoryEvidenceCount: 0,
+      toolTraceCount: 0,
+      executionTaskCount: 0,
+      workerThreadCount: 2,
+      workerThreadMessageCount: 1,
+      workerThreads: [
+        {
+          threadId: 'worker-1',
+          taskId: 'task-1',
+          nodeId: 'node-1',
+          title: 'Audit tool chain',
+          agentName: 'Scout',
+          roleId: 'researcher',
+          phase: 'discovery',
+          status: 'failed',
+          workspaceTarget: null,
+          dag: null,
+          subagentType: 'explore',
+          mode: 'sync',
+          model: 'anthropic/claude-sonnet-4-5',
+          startedAt: now,
+          updatedAt: now + 42_000,
+          input: 'Find evidence with token=ghp_secret1234567890',
+          output: 'partial evidence',
+          summary: 'Found one issue',
+          error: 'Tool failed with api_key=sk-very-secret',
+          messages: [
+            {
+              id: 'worker-message-1',
+              role: 'assistant',
+              createdAt: now,
+              updatedAt: now,
+              blocks: [
+                {
+                  type: 'tool-call',
+                  toolCallId: 'worker-tool-1',
+                  toolName: 'grep',
+                  args: { query: 'serializeToolResultForModel' },
+                  result: 'match in sanitize.ts',
+                },
+              ],
+            },
+          ],
+        },
+        {
+          threadId: 'worker-2',
+          taskId: null,
+          nodeId: null,
+          title: 'Read constants',
+          agentName: 'Beacon',
+          roleId: 'researcher',
+          phase: null,
+          status: 'running',
+          workspaceTarget: null,
+          dag: null,
+          subagentType: 'explore',
+          mode: 'async',
+          model: 'anthropic/claude-sonnet-4-5',
+          startedAt: now + 10,
+          updatedAt: now + 20,
+          input: 'Read file',
+          output: null,
+          summary: null,
+          error: null,
+          messages: [],
+        },
+      ],
+    } as any,
+    debugTraces: {
+      network: [],
+      ipc: [],
+    },
+    consoleEntries: [],
+    logRecords: [],
+  })
+
+  assert.equal(pkg.summary.observability.workerThreadCount, 2)
+  assert.equal(pkg.summary.observability.failedWorkerThreadCount, 1)
+  assert.equal(pkg.summary.observability.runningWorkerThreadCount, 1)
+  assert.equal(pkg.summary.observability.workerThreadMessageCount, 1)
+  assert.deepEqual(pkg.runScope.workerThreadIds, ['worker-1', 'worker-2'])
+  assert.equal(pkg.runScope.workerThreadCount, 2)
+  assert.equal(pkg.subAgents.workerThreads.length, 2)
+  assert.equal(pkg.subAgents.workerThreads[0]?.threadId, 'worker-1')
+  const workerBlock = pkg.subAgents.workerThreads[0]?.messages[0]?.blocks[0]
+  assert.equal(workerBlock?.type, 'tool-call')
+  assert.equal(workerBlock?.type === 'tool-call' ? workerBlock.toolName : null, 'grep')
+
+  const serialized = JSON.stringify(pkg)
+  assert.doesNotMatch(serialized, /ghp_secret1234567890/u)
+  assert.doesNotMatch(serialized, /sk-very-secret/u)
+  assert.match(serialized, /\[REDACTED_SECRET\]/u)
+})
+
+test('structured debug download package derives agent execution diagnostics', () => {
+  const pkg = buildStructuredDebugDownloadPackage({
+    locale: 'en-US',
+    sessionId: 'session-debug',
+    activeModule: 'runtime',
+    snapshot: {
+      turnContexts: [
+        {
+          id: 'turn-diagnostics',
+          timestamp: now,
+          turn: 3,
+          roleId: 'coder',
+          roleLabel: 'Coder',
+          roleDescription: '',
+          workflowType: 'coding-task',
+          roleExpectedOutput: 'implementation',
+          roleSkillMarkdown: '',
+          roleRouteNote: '',
+          roleRuntimeModel: {
+            provider: 'airjelly',
+            model: 'auto',
+            contextWindow: 200_000,
+            resolutionSource: 'chat-config',
+            resolutionTrace: [],
+          },
+          systemPrompt: 'system',
+          devEnvironmentContext: null,
+          stableCutoff: 0,
+          promptSegments: [],
+          skippedPromptSegments: [],
+          recalledMemories: [],
+          messages: [],
+          allowedTools: ['tool_map', 'dispatch_agent'],
+          enabledToolCategories: [],
+          runProfileTelemetry: {
+            droppedTools: ['recall_context'],
+          },
+          clientRequest: null,
+          assistantResponse: [
+            {
+              type: 'tool-call',
+              toolCallId: 'tool-dropped',
+              toolName: 'recall_context',
+              input: {},
+            },
+            {
+              type: 'tool-call',
+              toolCallId: 'tool-dispatch-sync',
+              toolName: 'dispatch_agent',
+              input: {
+                mode: 'sync',
+                prompt: 'search evidence',
+              },
+            },
+          ],
+        },
+      ] as any,
+      trace: [
+        {
+          id: 'trace-start-dispatch',
+          kind: 'tool-start',
+          timestamp: now,
+          toolCallId: 'tool-dispatch-sync',
+          toolName: 'dispatch_agent',
+        },
+        {
+          id: 'trace-finish-dispatch',
+          kind: 'tool-finish',
+          timestamp: now + 45_000,
+          toolCallId: 'tool-dispatch-sync',
+          toolName: 'dispatch_agent',
+        },
+        {
+          id: 'trace-start-dropped',
+          kind: 'tool-start',
+          timestamp: now + 1,
+          toolCallId: 'tool-dropped',
+          toolName: 'recall_context',
+        },
+        {
+          id: 'trace-finish-dropped',
+          kind: 'tool-finish',
+          timestamp: now + 2,
+          toolCallId: 'tool-dropped',
+          toolName: 'recall_context',
+          error: 'No such tool: recall_context',
+        },
+      ] as any,
+      executionGraph: null,
+      runtime: {} as any,
+      isStreaming: false,
+      goalMode: false,
+      latestTurnContext: null,
+      memoryEvidenceCount: 0,
+      toolTraceCount: 4,
+      executionTaskCount: 0,
+      workerThreads: [],
+    } as any,
+    debugTraces: {
+      network: [],
+      ipc: [],
+    },
+    consoleEntries: [],
+    logRecords: [],
+  })
+
+  assert.deepEqual(pkg.diagnostics.agent.providerRequestMissingTurnIds, ['turn-diagnostics'])
+  assert.deepEqual(pkg.diagnostics.agent.providerModelMissingTurnIds, ['turn-diagnostics'])
+  assert.deepEqual(pkg.diagnostics.agent.responseToolCallsOutsideAllowed, [
+    {
+      turn: 3,
+      providerTurnId: 'turn-diagnostics',
+      toolCallId: 'tool-dropped',
+      toolName: 'recall_context',
+    },
+  ])
+  assert.deepEqual(pkg.diagnostics.agent.responseToolCallsInDroppedTools, [
+    {
+      turn: 3,
+      providerTurnId: 'turn-diagnostics',
+      toolCallId: 'tool-dropped',
+      toolName: 'recall_context',
+    },
+  ])
+  assert.deepEqual(pkg.diagnostics.agent.syncDispatchCalls, [
+    {
+      turn: 3,
+      providerTurnId: 'turn-diagnostics',
+      toolCallId: 'tool-dispatch-sync',
+      toolName: 'dispatch_agent',
+    },
+  ])
+  assert.deepEqual(pkg.diagnostics.agent.longRunningToolCalls, [
+    {
+      toolCallId: 'tool-dispatch-sync',
+      toolName: 'dispatch_agent',
+      durationMs: 45_000,
+      error: null,
+    },
+  ])
+  assert.deepEqual(pkg.diagnostics.agent.failedToolCalls, [
+    {
+      toolCallId: 'tool-dropped',
+      toolName: 'recall_context',
+      durationMs: 1,
+      error: 'No such tool: recall_context',
+    },
+  ])
 })

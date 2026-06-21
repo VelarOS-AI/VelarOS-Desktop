@@ -2,8 +2,8 @@ import type { ModelMessage } from 'ai'
 
 import type { ScopedLog } from '@velaros/core/logger'
 import type {
-  ChatProviderId,
   ChatPromptFeatureId,
+  ChatProviderId,
   ModelRequestOptions,
   RunProfileId,
   RunProfileRuntimePolicy,

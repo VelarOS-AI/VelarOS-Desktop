@@ -13,6 +13,7 @@ import type {
   ChatRuntimeState,
   ChatTraceEvent,
   ChatTurnContextSnapshot,
+  ChatWorkerThread,
 } from '@hooks/chat'
 
 export function chatDebugPanePresentationSlice(input: {
@@ -30,10 +31,12 @@ export function chatDebugPanePresentationSlice(input: {
 export function chatDebugPaneSessionSlice(input: {
   sessionId: string
   turnContexts: ChatTurnContextSnapshot[]
-}): Pick<ChatDebugPaneState, 'sessionId' | 'turnContexts'> {
+  workerThreads: ChatWorkerThread[]
+}): Pick<ChatDebugPaneState, 'sessionId' | 'turnContexts' | 'workerThreads'> {
   return {
     sessionId: input.sessionId,
     turnContexts: input.turnContexts,
+    workerThreads: input.workerThreads,
   }
 }
 

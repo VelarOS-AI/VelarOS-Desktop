@@ -9,8 +9,8 @@ import { formatWorkerThreadDisplayName } from '@utils/chat/workerThreadDisplay.u
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
-import { getWorkerThreadStatusLabel } from './workerThreadPresentation.pure'
 import { resolveWorkerThreadDetailThread } from './workerThreadDetail.pure'
+import { getWorkerThreadStatusLabel } from './workerThreadPresentation.pure'
 import { WorkerThreadThreadBody } from './WorkerThreadThreadBody'
 
 import chatStyles from '@/styles/components/chat/ChatWindow.module.css'

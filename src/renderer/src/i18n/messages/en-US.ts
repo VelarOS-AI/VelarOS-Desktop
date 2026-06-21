@@ -2947,6 +2947,7 @@ export const enUSMessages = {
       tool_read: 'Read tool page',
       tool_replace: 'Load tools',
       tool_reflect: 'Reflect tool',
+      workspace_delegate: 'Workspace delegate',
       show_user_action_card: 'User action card',
       show_user_action_cards: 'User action cards',
       propose_scheduled_task: 'Propose scheduled task',
@@ -3132,6 +3133,8 @@ export const enUSMessages = {
         'Page in or page out tools, or activate a capability class under the fixed schema-memory budget.',
       tool_reflect:
         'One-shot reflection proxy for an authorized hidden tool. It does not page the tool into future turns and still uses the normal executor, risk approvals, and audit events.',
+      workspace_delegate:
+        'Send a readonly delegate, query, or notify envelope to another workspace instance through Crew Runtime.',
       show_user_action_card:
         'Show one user action card with actions, blocking behavior, form presets/JSON forms, and optional timeout.',
       show_user_action_cards:

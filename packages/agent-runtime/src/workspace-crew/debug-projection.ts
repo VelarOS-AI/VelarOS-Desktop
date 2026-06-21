@@ -1,0 +1,177 @@
+import { mapWorkspaceEnvelopeStatusToExecutionTaskStatus } from './envelope-status'
+import type {
+  AgentRunRecord,
+  CrewDebugSnapshot,
+  WorkspaceCrewDebugEvent,
+  WorkspaceCrewDebugScope,
+  WorkspaceEnvelope,
+  WorkspaceEnvelopeDebugEntry,
+  WorkspaceEnvelopeResult,
+  WorkspaceInstance,
+  WorkspaceToolSpaceDebugSnapshot,
+  WorkspaceWaitForGraphSnapshot,
+} from './types'
+import { WorkspaceEnvelopeStatus } from './types'
+
+interface BuildCrewDebugSnapshotInput {
+  parentCrewSessionId: string
+  selectedScope: WorkspaceCrewDebugScope
+  instances: WorkspaceInstance[]
+  runs: AgentRunRecord[]
+  envelopes: WorkspaceEnvelope[]
+  resultsByEnvelopeId: ReadonlyMap<string, WorkspaceEnvelopeResult>
+  events: WorkspaceCrewDebugEvent[]
+}
+
+const RedactedPayloadValue = '[REDACTED_CREW_DEBUG_PAYLOAD]'
+const SensitiveDebugPayloadKeyPattern = /(transcript|history|messages)/iu
+
+function sanitizeCrewDebugPayload(value: unknown): unknown {
+  if (isArray(value)) return value.map(sanitizeCrewDebugPayload)
+  if (!value || !isObject(value)) return value
+
+  const result: Record<string, unknown> = {}
+  for (const [key, item] of Object.entries(value)) {
+    if (SensitiveDebugPayloadKeyPattern.test(key)) {
+      result[key] = RedactedPayloadValue
+      continue
+    }
+    result[key] = sanitizeCrewDebugPayload(item)
+  }
+  return result
+}
+
+function sanitizeCrewDebugEvent(event: WorkspaceCrewDebugEvent): WorkspaceCrewDebugEvent {
+  return {
+    ...event,
+    payload: sanitizeCrewDebugPayload(event.payload) as Record<string, unknown>,
+  }
+}
+
+function summarizePrompt(prompt: string): string {
+  return prompt.length > 200 ? `${prompt.slice(0, 197)}...` : prompt
+}
+
+function buildEnvelopeDebugEntry(
+  envelope: WorkspaceEnvelope,
+  result: Nullable<WorkspaceEnvelopeResult>
+): WorkspaceEnvelopeDebugEntry {
+  const status = result?.status ?? WorkspaceEnvelopeStatus.Accepted
+  return {
+    envelopeId: envelope.envelopeId,
+    fromInstanceId: envelope.fromInstanceId,
+    toInstanceId: envelope.toInstanceId,
+    verb: envelope.verb,
+    priority: envelope.priority,
+    correlationId: envelope.correlationId,
+    causationChain: [...envelope.causationChain],
+    deadlineMs: toNullable(envelope.constraints.deadlineMs),
+    idempotencyKey: toNullable(envelope.constraints.idempotencyKey),
+    status,
+    executionTaskStatus: mapWorkspaceEnvelopeStatusToExecutionTaskStatus(status),
+    payloadSummary: {
+      promptPreview: summarizePrompt(envelope.prompt),
+      contextRefCount: envelope.contextRefs.length,
+      readonly: envelope.constraints.readonly,
+    },
+    result,
+  }
+}
+
+function selectInstanceIdsForScope(
+  scope: WorkspaceCrewDebugScope,
+  runs: readonly AgentRunRecord[]
+): Nullable<Set<string>> {
+  switch (scope.kind) {
+    case 'crew':
+      return null
+    case 'instance':
+      return new Set([scope.instanceId])
+    case 'run': {
+      const run = runs.find((item) => item.runId === scope.runId)
+      return new Set(run ? [run.instanceId] : [])
+    }
+    case 'envelope':
+      return null
+  }
+}
+
+function buildWaitForGraph(envelopes: readonly WorkspaceEnvelope[]): WorkspaceWaitForGraphSnapshot {
+  return {
+    edges: envelopes.map((envelope) => ({
+      fromInstanceId: envelope.fromInstanceId,
+      toInstanceId: envelope.toInstanceId,
+      envelopeId: envelope.envelopeId,
+      correlationId: envelope.correlationId,
+    })),
+  }
+}
+
+function buildToolSpaceSnapshot(
+  instances: readonly WorkspaceInstance[]
+): WorkspaceToolSpaceDebugSnapshot[] {
+  return instances.map((instance) => ({
+    instanceId: instance.instanceId,
+    spaceKind: instance.spaceKind,
+    workspaceRoot: instance.root,
+  }))
+}
+
+function buildCrewDebugSnapshot(input: BuildCrewDebugSnapshotInput): CrewDebugSnapshot {
+  const scopedInstanceIds = selectInstanceIdsForScope(input.selectedScope, input.runs)
+  const scopedEnvelopeId = input.selectedScope.kind === 'envelope'
+    ? input.selectedScope.envelopeId
+    : null
+  const instances = input.instances.filter(
+    (instance) => !scopedInstanceIds || scopedInstanceIds.has(instance.instanceId)
+  )
+  const runs = input.runs.filter((run) => {
+    if (input.selectedScope.kind === 'run') return run.runId === input.selectedScope.runId
+    return !scopedInstanceIds || scopedInstanceIds.has(run.instanceId)
+  })
+  const envelopes = input.envelopes.filter((envelope) => {
+    if (scopedEnvelopeId) return envelope.envelopeId === scopedEnvelopeId
+    return (
+      !scopedInstanceIds ||
+      scopedInstanceIds.has(envelope.fromInstanceId) ||
+      scopedInstanceIds.has(envelope.toInstanceId)
+    )
+  })
+  const events = input.events.filter((event) => {
+    switch (input.selectedScope.kind) {
+      case 'crew':
+        return true
+      case 'run':
+        return event.runId === input.selectedScope.runId
+      case 'instance':
+        return event.instanceId === input.selectedScope.instanceId
+      case 'envelope':
+        return event.envelopeId === input.selectedScope.envelopeId
+    }
+    return false
+  })
+
+  return {
+    parentCrewSessionId: input.parentCrewSessionId,
+    selectedScope: input.selectedScope,
+    instances,
+    runs,
+    envelopes: envelopes.map((envelope) =>
+      buildEnvelopeDebugEntry(
+        envelope,
+        toNullable(input.resultsByEnvelopeId.get(envelope.envelopeId))
+      )
+    ),
+    waitForGraph: buildWaitForGraph(envelopes),
+    leaseSnapshot: { leases: [] },
+    toolSpaceSnapshot: buildToolSpaceSnapshot(instances),
+    events: events.map(sanitizeCrewDebugEvent),
+  }
+}
+
+export {
+  buildCrewDebugSnapshot,
+  sanitizeCrewDebugEvent,
+  sanitizeCrewDebugPayload,
+}
+export type { BuildCrewDebugSnapshotInput }

@@ -83,7 +83,8 @@ type TestPermissionConfirmationMode = 'standard-open' | 'never-ask' | 'ask-every
 function createToolContext(
   permissionConfirmationMode: TestPermissionConfirmationMode,
   execution?: ToolExecutionApi,
-  configOverrides: Record<string, unknown> = {}
+  configOverrides: Record<string, unknown> = {},
+  extraContextArgs: Record<string, unknown> = {}
 ) {
   const helper = createToolContextBuilder()
 
@@ -131,7 +132,8 @@ function createToolContext(
     } as any,
     execution,
     query: async () => '',
-  })
+    ...extraContextArgs,
+  } as any)
 }
 
 test('ToolContext enters planning mode only for explicit plan prompt feature', () => {
@@ -142,6 +144,20 @@ test('ToolContext enters planning mode only for explicit plan prompt feature', (
 
   assert.equal(normalContext.planningMode, false)
   assert.equal(planningContext.planningMode, true)
+})
+
+test('ToolContext forwards workspace crew control hook when provided', () => {
+  const workspaceCrew = {
+    isPrincipal: () => true,
+    delegate: async () => {
+      throw new Error('Unexpected workspace crew delegate in this test')
+    },
+  }
+
+  const context = createToolContext('standard-open', undefined, {}, { workspaceCrew })
+
+  assert.equal(context.workspaceCrew, workspaceCrew)
+  assert.equal(createToolContext('standard-open').workspaceCrew, undefined)
 })
 
 test('browser context switches tool categories into and out of browser mode', async () => {

@@ -8,7 +8,13 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import { resolveSidebarSessionPane } from '../../../renderer/src/utils/app/sidebarSessionPane.utils'
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+
+import {
+  resolveCrewAgentRunSidebarGroups,
+  resolveSidebarSessionPane,
+  type SidebarCrewAgentRunRecord,
+} from '../../../renderer/src/utils/app/sidebarSessionPane.utils'
 
 const sessions = [
   { id: 'chat-1', kind: 'chat' as const },
@@ -57,4 +63,82 @@ test('sidebar session pane is hidden on a non-session page', () => {
   assert.equal(pane.visible, false)
   assert.equal(pane.mode, null)
   assert.deepEqual(pane.sessions, [])
+})
+
+test('sidebar crew agent runs are grouped by workspace instance outside ordinary sessions', () => {
+  const runs: SidebarCrewAgentRunRecord[] = [
+    {
+      runId: 'run-b',
+      parentCrewSessionId: 'crew-session',
+      instanceId: 'instance-b',
+      laneSourceSessionId: 'crew-session:lane:b',
+      runKind: 'background',
+      spaceKind: WorkspaceSpaceKind.Project,
+      workspaceRoot: '/repo/b',
+      title: 'Project B delegate',
+      runStatus: 'running',
+      lastEnvelopeStatus: 'running',
+      createdAt: 2,
+      updatedAt: 2,
+      transcriptRef: 'chat-session:crew-session:lane:b',
+      debugRef: 'chat-debug:crew-session:lane:b',
+      artifactRefs: [],
+    },
+    {
+      runId: 'run-a',
+      parentCrewSessionId: 'crew-session',
+      instanceId: 'instance-a',
+      laneSourceSessionId: 'crew-session:lane:a',
+      runKind: 'principal',
+      spaceKind: WorkspaceSpaceKind.Project,
+      workspaceRoot: '/repo/a',
+      title: 'Project A',
+      runStatus: 'blocked',
+      lastEnvelopeStatus: 'accepted',
+      createdAt: 1,
+      updatedAt: 1,
+      transcriptRef: 'chat-session:crew-session:lane:a',
+      debugRef: 'chat-debug:crew-session:lane:a',
+      artifactRefs: [],
+    },
+    {
+      runId: 'run-other',
+      parentCrewSessionId: 'other-crew',
+      instanceId: 'instance-other',
+      laneSourceSessionId: 'other-crew:lane',
+      runKind: 'background',
+      spaceKind: WorkspaceSpaceKind.System,
+      workspaceRoot: null,
+      title: 'Other',
+      runStatus: 'idle',
+      lastEnvelopeStatus: null,
+      createdAt: 3,
+      updatedAt: 3,
+      transcriptRef: 'chat-session:other-crew:lane',
+      debugRef: 'chat-debug:other-crew:lane',
+      artifactRefs: [],
+    },
+  ]
+
+  const groups = resolveCrewAgentRunSidebarGroups({
+    parentCrewSessionId: 'crew-session',
+    runs,
+  })
+
+  assert.deepEqual(groups.map((group) => ({
+    instanceId: group.instanceId,
+    workspaceRoot: group.workspaceRoot,
+    runIds: group.runs.map((run) => run.runId),
+  })), [
+    {
+      instanceId: 'instance-a',
+      workspaceRoot: '/repo/a',
+      runIds: ['run-a'],
+    },
+    {
+      instanceId: 'instance-b',
+      workspaceRoot: '/repo/b',
+      runIds: ['run-b'],
+    },
+  ])
 })

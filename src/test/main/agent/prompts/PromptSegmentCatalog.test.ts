@@ -84,9 +84,10 @@ function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): Runtime
     browserAssetSummary: null,
     activeWorkspaceRoot: null,
     activeWorkspaceRootSource: null,
-    visibleRoots: [],
-    hiddenRootCount: 0,
-    toolCategories: ['general', 'browser'],
+	    visibleRoots: [],
+	    hiddenRootCount: 0,
+	    workspaceCrewInstances: [],
+	    toolCategories: ['general', 'browser'],
     toolSurfaceProfile: 'guided',
     runProfile: 'balanced',
     toolCapabilityCategories: [defaultGeneralToolCategory],
@@ -1182,6 +1183,42 @@ test('createRuntimePromptSegments workspace-roots includes active workspace path
   assert.match(workspaceRoots.text, /project/)
   // session 工区路径不应重复呈现
   assert.doesNotMatch(workspaceRoots.text, /session 工区可通过/)
+})
+
+test('createRuntimePromptSegments workspace-roots exposes workspace crew instance ids', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        toolCategories: ['general', 'workspace-inspect'],
+        activeWorkspaceRoot: '/repo/a',
+        activeWorkspaceRootSource: 'project',
+        visibleRoots: ['[project] /repo/a', '[project] /repo/b'],
+        workspaceCrewInstances: [
+          {
+            instanceId: 'project-1',
+            label: 'a',
+            spaceKind: 'project',
+            root: '/repo/a',
+            laneSourceSessionId: 'session-1:workspace-lane:project-1',
+          },
+          {
+            instanceId: 'project-2',
+            label: 'b',
+            spaceKind: 'project',
+            root: '/repo/b',
+            laneSourceSessionId: 'session-1:workspace-lane:project-2',
+          },
+        ],
+      })
+    )
+  )
+  const workspaceRoots = registry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.workspace-roots')
+
+  assert.ok(workspaceRoots)
+  assert.match(workspaceRoots.text, /Crew instances/)
+  assert.match(workspaceRoots.text, /project-2 -> \/repo\/b/)
 })
 
 test('createRuntimePromptSegments omits workspace-roots for general-only tools or session-only workspace', () => {

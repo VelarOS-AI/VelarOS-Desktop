@@ -15,6 +15,7 @@ import type {
   ChatRuntimeState,
   ChatTraceEvent,
   ChatTurnContextSnapshot,
+  ChatWorkerThread,
 } from '@hooks/chat'
 
 export interface ChatDebugPaneState {
@@ -24,6 +25,7 @@ export interface ChatDebugPaneState {
   sessionId: string
   turnContexts: ChatTurnContextSnapshot[]
   trace: ChatTraceEvent[]
+  workerThreads: ChatWorkerThread[]
   executionGraph?: LooseOptional<StreamExecutionGraphPayload>
   runtime: ChatRuntimeState
   isStreaming?: boolean

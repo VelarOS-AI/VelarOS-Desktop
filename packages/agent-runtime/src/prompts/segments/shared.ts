@@ -57,6 +57,14 @@ export interface RuntimePromptToolCategorySummary {
   hiddenToolCount: number
 }
 
+export interface RuntimePromptWorkspaceCrewInstance {
+  instanceId: string
+  label: string
+  spaceKind: string
+  root: Nullable<string>
+  laneSourceSessionId: string
+}
+
 /** 本轮运行态快照，RuntimePromptStateBuilder 会把主进程状态整理成这个形状。 */
 export interface RuntimePromptSnapshot {
   locale: AppLocale
@@ -76,6 +84,7 @@ export interface RuntimePromptSnapshot {
   activeWorkspaceRootSource: Nullable<string>
   visibleRoots: string[]
   hiddenRootCount: number
+  workspaceCrewInstances: RuntimePromptWorkspaceCrewInstance[]
   toolCategories: string[]
   toolSurfaceProfile: ToolSurfaceProfileId
   runProfile: RunProfileId

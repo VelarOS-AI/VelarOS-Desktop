@@ -364,3 +364,19 @@ test('worker thread panel uses disclosure cards and renders completed detail inl
   assert.ok(summaryIndex >= 0)
   assert.ok(bodyIndex >= 0)
 })
+
+test('debug pane receives worker thread state for sub-agent export', () => {
+  const chatPage = readRendererFile('pages/ChatPage.tsx')
+  const debugSurface = readRendererFile('features/chat/surfaces/ChatDebugPaneSurface.tsx')
+  const debugPane = readRendererFile('components/chat/panes/ChatDebugPane.tsx')
+  const debugPanel = readRendererFile('components/debug/panel/ChatDebugPanel.tsx')
+  const snapshotHook = readRendererFile('hooks/debug/useDebugSessionSnapshot.ts')
+
+  assert.match(chatPage, /workerThreads=\{session\.workerThreads\}/u)
+  assert.match(debugSurface, /workerThreads: ChatWorkerThread\[\]/u)
+  assert.match(debugSurface, /workerThreads,\s*$/um)
+  assert.match(debugPane, /workerThreads: ChatWorkerThread\[\]/u)
+  assert.match(debugPanel, /workerThreads = \[\]/u)
+  assert.match(debugPanel, /workerThreads,\s*$/um)
+  assert.match(snapshotHook, /workerThreads: ChatWorkerThread\[\]/u)
+})

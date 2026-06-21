@@ -18,7 +18,6 @@ import { CommandProcessRunner } from '../../../system/storage/commands/ProcessRu
 import { systemToolEnvironmentStore } from '../../../system/storage/commands/ToolEnv'
 import {
   classifyShellCollaborationOperations,
-  type CollaborationLeaseHandle,
   type WorkspaceCollaborationCoordinator,
 } from '../../collaboration'
 import type { WorkspacePaths } from '../../Paths'
@@ -219,27 +218,24 @@ class CommandRunner {
       status: 'mutating',
       summary: command,
     })
-    const leases: CollaborationLeaseHandle[] = []
 
     try {
-      for (const operation of operations) {
-        const acquired = this.workspaceCollaborationCoordinator.tryAcquireLease({
+      const acquired = this.workspaceCollaborationCoordinator.acquireLeaseBatch(
+        operations.map((operation) => ({
           actorId: actor.actorId,
           ...operation,
-        })
+        }))
+      )
 
-        if (!acquired.ok) throw new AppError('CONFLICT', acquired.reason)
-        leases.push(acquired.lease)
+      if (!acquired.ok) throw new AppError('CONFLICT', acquired.reason)
+
+      return () => {
+        acquired.release()
+        actor.complete()
       }
     } catch (error) {
-      for (const lease of leases.reverse()) lease.release()
       actor.complete()
       throw error
-    }
-
-    return () => {
-      for (const lease of leases.reverse()) lease.release()
-      actor.complete()
     }
   }
 

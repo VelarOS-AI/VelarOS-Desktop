@@ -4,13 +4,24 @@
  * summary: 主进程 · 工作区协作：验证多智能体和 Git/文件操作的中心租约仲裁。
  * area: main
  */
+import '../../../../shared/extensions'
+
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import {
+Reflect.set(globalThis, 'Log', {
+  tag: () => ({
+    debug: () => undefined,
+    info: () => undefined,
+    warn: () => undefined,
+    error: () => undefined,
+  }),
+})
+
+const {
   WorkspaceCollaborationCoordinator,
-} from '../../../../main/workspace/collaboration'
+} = await import('../../../../main/workspace/collaboration')
 
 test('WorkspaceCollaborationCoordinator blocks git HEAD changes while an agent holds a path write lease', () => {
   const coordinator = new WorkspaceCollaborationCoordinator()
@@ -81,6 +92,111 @@ test('WorkspaceCollaborationCoordinator allows non-overlapping path writes and b
 
   nonOverlapping.lease.release()
   first.lease.release()
+})
+
+test('WorkspaceCollaborationCoordinator plans multi-lease acquisition in deterministic resource order', () => {
+  const coordinator = new WorkspaceCollaborationCoordinator()
+
+  const ordered = coordinator.planLeaseOrder([
+    {
+      actorId: 'agent-a',
+      rootPath: '/repo-b',
+      resourceKind: 'git-history',
+      operation: 'push force',
+    },
+    {
+      actorId: 'agent-a',
+      rootPath: '/repo-a',
+      resourceKind: 'path-write',
+      operation: 'edit source',
+      paths: ['/repo-a/src/index.ts'],
+    },
+    {
+      actorId: 'agent-a',
+      rootPath: '/repo-a',
+      resourceKind: 'git-head',
+      operation: 'switch branch',
+    },
+  ])
+
+  assert.deepEqual(
+    ordered.map((request) => `${request.rootPath}:${request.resourceKind}:${request.operation}`),
+    [
+      '/repo-a:git-head:switch branch',
+      '/repo-b:git-history:push force',
+      '/repo-a:path-write:edit source',
+    ]
+  )
+})
+
+test('WorkspaceCollaborationCoordinator acquireLeaseBatch rolls back earlier leases on conflict', () => {
+  const coordinator = new WorkspaceCollaborationCoordinator()
+  const existing = coordinator.tryAcquireLease({
+    actorId: 'agent-b',
+    rootPath: '/repo',
+    resourceKind: 'path-write',
+    operation: 'edit b',
+    paths: ['/repo/src/b.ts'],
+  })
+  assert.equal(existing.ok, true)
+
+  const batch = coordinator.acquireLeaseBatch([
+    {
+      actorId: 'agent-a',
+      rootPath: '/repo',
+      resourceKind: 'path-write',
+      operation: 'edit a',
+      paths: ['/repo/src/a.ts'],
+    },
+    {
+      actorId: 'agent-a',
+      rootPath: '/repo',
+      resourceKind: 'path-write',
+      operation: 'edit b',
+      paths: ['/repo/src/b.ts'],
+    },
+  ])
+
+  assert.equal(batch.ok, false)
+  assert.equal(batch.blockingLeases.length, 1)
+  assert.equal(batch.blockingLeases[0]?.actorId, 'agent-b')
+  assert.deepEqual(
+    coordinator.getSnapshot('/repo').leases.map((lease) => lease.actorId),
+    ['agent-b']
+  )
+
+  existing.lease.release()
+})
+
+test('WorkspaceCollaborationCoordinator acquireLeaseBatch releases all acquired handles together', () => {
+  const coordinator = new WorkspaceCollaborationCoordinator()
+
+  const batch = coordinator.acquireLeaseBatch([
+    {
+      actorId: 'agent-a',
+      rootPath: '/repo',
+      resourceKind: 'path-write',
+      operation: 'edit a',
+      paths: ['/repo/src/a.ts'],
+    },
+    {
+      actorId: 'agent-a',
+      rootPath: '/repo',
+      resourceKind: 'git-index',
+      operation: 'stage changes',
+    },
+  ])
+
+  assert.equal(batch.ok, true)
+  assert.equal(batch.leases.length, 2)
+  assert.deepEqual(
+    coordinator.getSnapshot('/repo').leases.map((lease) => lease.actorId),
+    ['agent-a', 'agent-a']
+  )
+
+  batch.release()
+
+  assert.deepEqual(coordinator.getSnapshot('/repo').leases, [])
 })
 
 test('WorkspaceCollaborationCoordinator builds scoped model prompt hints for active actors and leases', () => {

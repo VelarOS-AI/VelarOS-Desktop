@@ -51,6 +51,7 @@ import type { WorkspaceKernel } from '@velaros/workspace'
 
 import type { ExecutionEventBus } from '../execution/Events'
 import type { HostExecutionSandbox } from '../execution/sandbox'
+import type { WorkspaceCrewToolContext } from '../workspace/crew/WorkspaceCrewToolContext'
 import type {
   WorkspaceSandbox,
   WorkspaceWritebackInput,
@@ -359,6 +360,8 @@ export interface ToolContext {
   computer: ToolComputerApi
   /** 委派治理 API。 */
   governance: ToolGovernanceApi
+  /** Crew Runtime 跨 workspace 委派入口；只有 principal/main agent 注入。 */
+  workspaceCrew?: WorkspaceCrewToolContext
   /** 活跃上下文 API。 */
   activeContext: ToolActiveContextApi
   /** 历史会话/工具 payload 的按需检索 API。 */

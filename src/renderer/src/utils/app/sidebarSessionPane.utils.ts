@@ -1,3 +1,5 @@
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+
 import type { ChatSession } from '@hooks/chat'
 import {
   isPageVisible,
@@ -7,6 +9,53 @@ import {
 } from '@/config/pages.config'
 
 type SidebarPaneSession = Pick<ChatSession, 'kind'>
+type SidebarCrewRunStatus =
+  | 'idle'
+  | 'running'
+  | 'blocked'
+  | 'awaiting-input'
+  | 'interrupted'
+  | 'completed'
+  | 'failed'
+type SidebarCrewEnvelopeStatus =
+  | 'accepted'
+  | 'running'
+  | 'completed'
+  | 'failed'
+  | 'timeout'
+  | 'rejected'
+  | 'cancelled'
+
+export interface SidebarCrewAgentRunRecord {
+  runId: string
+  parentCrewSessionId: string
+  instanceId: string
+  laneSourceSessionId: string
+  runKind: 'principal' | 'background'
+  spaceKind: WorkspaceSpaceKind
+  workspaceRoot: Nullable<string>
+  title: string
+  runStatus: SidebarCrewRunStatus
+  lastEnvelopeStatus: Nullable<SidebarCrewEnvelopeStatus>
+  createdAt: number
+  updatedAt: number
+  transcriptRef: string
+  debugRef: string
+  artifactRefs: Array<{
+    artifactId: string
+    kind: string
+    label: string
+    ref: string
+  }>
+}
+
+export interface SidebarCrewAgentRunGroup {
+  parentCrewSessionId: string
+  instanceId: string
+  spaceKind: WorkspaceSpaceKind
+  workspaceRoot: Nullable<string>
+  runs: SidebarCrewAgentRunRecord[]
+}
 
 export interface SidebarSessionPaneState<TSession extends SidebarPaneSession> {
   visible: boolean
@@ -35,4 +84,40 @@ export function resolveSidebarSessionPane<TSession extends SidebarPaneSession>({
     mode,
     sessions: sessions.filter((session) => session.kind === mode),
   }
+}
+
+export function resolveCrewAgentRunSidebarGroups({
+  parentCrewSessionId,
+  runs,
+}: {
+  parentCrewSessionId: string
+  runs: readonly SidebarCrewAgentRunRecord[]
+}): SidebarCrewAgentRunGroup[] {
+  const groups = new Map<string, SidebarCrewAgentRunGroup>()
+
+  runs
+    .filter((run) => run.parentCrewSessionId === parentCrewSessionId)
+    .toSorted((left, right) => left.createdAt - right.createdAt)
+    .forEach((run) => {
+      const key = [
+        run.parentCrewSessionId,
+        run.instanceId,
+        run.spaceKind,
+        run.workspaceRoot ?? '',
+      ].join('\u0000')
+      const existing = groups.get(key)
+      if (existing) {
+        existing.runs.push(run)
+        return
+      }
+      groups.set(key, {
+        parentCrewSessionId: run.parentCrewSessionId,
+        instanceId: run.instanceId,
+        spaceKind: run.spaceKind,
+        workspaceRoot: run.workspaceRoot,
+        runs: [run],
+      })
+    })
+
+  return [...groups.values()]
 }

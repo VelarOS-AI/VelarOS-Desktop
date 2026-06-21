@@ -122,8 +122,15 @@ export function createWorkspaceRuntimePromptSegments(
           snapshot.visibleRoots.length > 1
             ? `- 已登记工作区：${snapshot.visibleRoots.join(' | ')}`
             : null,
-          snapshot.hiddenRootCount > 0 ? `- 其余工作区数量：${snapshot.hiddenRootCount}` : null,
-        ]
+	          snapshot.hiddenRootCount > 0 ? `- 其余工作区数量：${snapshot.hiddenRootCount}` : null,
+	          snapshot.workspaceCrewInstances.length > 1
+	            ? `- Crew instances：${snapshot.workspaceCrewInstances
+	                .map((instance) =>
+	                  `${instance.instanceId} -> ${instance.root ?? instance.spaceKind}`
+	                )
+	                .join(' | ')}`
+	            : null,
+	        ]
           .filter(Boolean)
           .join('\n'),
     },

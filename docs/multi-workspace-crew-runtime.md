@@ -133,6 +133,7 @@ Claude 补充的“死锁与活性”方向是对的：长链路真正危险的�
 L4 UI / Debug Projection
   - workspace switcher / worker threads / presence board
   - broker event timeline and envelope result render
+  - debug scope router for crew / instance / run / envelope
 
 L3 WorkspaceCrewBroker
   - WorkspaceInstanceRegistry
@@ -367,6 +368,64 @@ interface AgentRunRecord {
 - 不同 workspace 分组之间不混排；搜索、重命名、删除、停止后台任务等动作默认只作用于当前 workspace 分组，跨 workspace 操作必须显式选择。
 - 当前已有 `dev` run 投影到 sidebar 的模式可作为参考，但 crew agent 不能简单塞进普通 chat/dev 列表；需要让 sidebar list item 带 `parentCrewSessionId / instanceId / spaceKind / workspaceRoot / runKind`，再由 `SidebarSessionPane` 按 workspace 维度分组渲染。
 
+### 4.7 Debug 面板重设计
+
+这次改动不能只把更多事件塞进现有 debug timeline。当前 `ChatDebugPaneSurface` 基本是单 session 视角：输入是 `sessionId / turnContexts / trace / executionGraph / runtime / contextView`。Crew Runtime 引入多个 `WorkspaceInstance`、多条 `laneSourceSessionId`、多个 `AgentRunRecord` 和 envelope/future 等待图后，debug 面板必须改成**作用域化 debug cockpit**：
+
+```ts
+interface CrewDebugSnapshot {
+  parentCrewSessionId: string
+  selectedScope: CrewDebugScope
+  instances: WorkspaceInstanceDebugSummary[]
+  runs: AgentRunDebugSummary[]
+  envelopes: WorkspaceEnvelopeDebugEntry[]
+  waitForGraph: WorkspaceWaitForGraphSnapshot
+  leaseSnapshot: WorkspaceCrewLeaseSnapshot
+  toolSpaceSnapshot: WorkspaceToolSpaceDebugSnapshot[]
+}
+
+type CrewDebugScope =
+  | { kind: 'crew' }
+  | { kind: 'instance'; instanceId: string }
+  | { kind: 'run'; runId: string }
+  | { kind: 'envelope'; envelopeId: string }
+```
+
+Debug 面板需要四层过滤，而不是一个全局时间线：
+
+- **Crew 总览**：只显示跨 workspace 拓扑、运行数量、blocked/running/failed 摘要、wait-for 图、全局 deadline/reaper 状态、lease 占用摘要；不展开任何后台 transcript。
+- **Workspace instance 视角**：显示该 instance 的 runs、mailbox、toolspace/root、当前 lease、被谁委托/委托给谁。
+- **Agent run 视角**：复用现有单 session debug 模块，展示该 `laneSourceSessionId` 的 runtime、turnContexts、trace、executionGraph、contextView、workerThreads；这层才允许打开该 run 的 transcript/debug 细节。
+- **Envelope 视角**：显示 envelope payload 摘要、correlation/causationChain、deadline、idempotency、status 映射、future 等待方、result/error、级联取消路径。
+
+事件模型必须带完整身份字段，避免 debug UI 只能靠时间排序猜来源：
+
+```ts
+interface WorkspaceCrewDebugEvent {
+  eventId: string
+  parentCrewSessionId: string
+  instanceId: string
+  laneSourceSessionId: Nullable<string>
+  runId: Nullable<string>
+  envelopeId: Nullable<string>
+  correlationId: Nullable<string>
+  causationChain: string[]
+  sequence: number
+  timestamp: number
+  kind: string
+  payload: Record<string, unknown>
+}
+```
+
+关键约束：
+
+- `WorkspaceCrewExecutionBridge` 同时写两类 debug：run 级事件写入该 lane 现有 chat-session debug/trace；crew 级 broker/envelope/wait/lease 事件写入 `CrewDebugSnapshot` 的事件源。
+- Debug 面板默认跟随侧边栏当前 workspace 分组；跨 workspace 的 Crew 总览只能看摘要。要看某个后台 run 的详细 transcript/debug，必须显式选择该 run。
+- Debug 可见性是给用户/开发者的，不等于模型上下文共享。即使 debug 面板能看到多个 run，也不能把 A 的 raw transcript 送进 B 的 prompt/context。
+- 现有 `ChatDebugPaneSurface` / `buildChatDebugPaneState` 可以保留为**单 lane 详情组件**；上层新增 `CrewDebugPaneSurface` 或 `ChatDebugPaneSurface` 的 `crewDebug` slice，负责 scope selector、聚合视图和把选中的 run 映射回现有单 session debug props。
+- debug download/export 也要 scope 化：导出 crew 总览时只含摘要和 ids；导出 run 详情时才包含该 run 的 trace/turnContexts/transcript refs。禁止默认把所有 workspace 的原始 transcript 打包到一个 debug zip。
+- Debug 面板的性能边界要明确：大 crew 下默认懒加载 run 详情，timeline 按 `instanceId/runId/envelopeId` 分桶，不能每次 render 全量 merge 所有 lane 的 trace。
+
 ---
 
 ## 5. 资源边界
@@ -419,7 +478,8 @@ System instance 只暴露 system space 允许的工具。project/browser instanc
 | 模型路由 | `packages/agent-runtime/src/team/model-router.ts` | 可复用，但注意非 OpenRouter 只复用当前聊天模型 |
 | 浏览器 driver | `packages/browser-runtime/src/BrowserPageDriver.ts`、`CdpExternalBrowserLauncher.ts` | 后续阶段可扩展为 driver allocator |
 | 用户浏览器 idle | `packages/browser-runtime/src/BrowserActivityCoordinator.ts` | 前台浏览器保护应继续使用 |
-| UI 投影 | `worker-threads` 面板、debug timeline | 可承接 presence/envelope 事件 |
+| UI 投影 | `worker-threads` 面板、debug timeline | 可承接 run 详情，但 crew 总览需要新增作用域化 debug projection |
+| Debug 面板 | `ChatDebugPaneSurface`、`buildChatDebugPaneState`、`ChatDebugPane`、debug download package | 保留为单 lane 详情；新增 crew/instance/run/envelope scope 聚合层 |
 
 ---
 
@@ -444,6 +504,8 @@ System instance 只暴露 system space 允许的工具。project/browser instanc
   - `workspace_delegate` 作为 control/编排工具默认不进入子 agent 工具白名单
   - execution lane id 与 crew 容器 session id 分离，但每条 lane 都创建可见 `AgentRunRecord`
   - sidebar entry 按 `parentCrewSessionId / instanceId / spaceKind / workspaceRoot` 分区，不混进普通 chat/dev 列表
+  - debug events 必须带 `parentCrewSessionId / instanceId / runId / envelopeId / correlationId / sequence`
+  - debug scope 过滤不能把其他 workspace 的 raw transcript 泄漏进当前 run 详情
 
 ### Phase 1：双项目只读委托
 
@@ -456,6 +518,7 @@ System instance 只暴露 system space 允许的工具。project/browser instanc
 - `workspace_delegate` 只给 principal/main agent；目标 worker 不允许同步再委托。
 - 结果在请求方下一 turn 边界加入结构化事件。
 - UI 先在侧边栏按 workspace 分组显示 agent run 列表和状态，不做完整 presence board。
+- Debug 面板先做最小作用域化：Crew 总览显示 instances/runs/envelopes 摘要；选择某个 run 后复用现有单 session debug 详情。
 
 验收：
 
@@ -464,6 +527,7 @@ System instance 只暴露 system space 允许的工具。project/browser instanc
 - B 的结果不插入 A 的活跃 turn，只在边界整合。
 - B 的后台 agent run 在侧边栏 Project B 分组可见，打开后能查看 transcript/debug/tool events/artifacts。
 - 侧边栏不会把 Project A、Project B、Browser、System 的 runs 混排；切换 workspace 分组只显示该分组内 runs。
+- Debug 面板能在 Crew 总览看到 A -> B envelope，并能切到 B run 查看该 lane 的 trace/turnContexts；默认不把 B transcript 混进 A 的 debug 详情。
 
 ### Phase 2：写入和资源冲突
 
@@ -490,12 +554,14 @@ System instance 只暴露 system space 允许的工具。project/browser instanc
 - `PriorityMailbox`
 - presence board
 - worker-threads UI 投影
+- debug wait-for / mailbox / presence 聚合视图
 
 验收：
 
 - 高优先级 envelope 先出队。
 - `query` 强制只读且短 deadline。
 - presence 只暴露摘要、队列深度、状态，不暴露 transcript。
+- Debug 面板能展示 wait-for 图、mailbox 深度、blocked 原因和 correlation 链。
 
 ### Phase 4：浏览器资源仲裁
 
@@ -522,6 +588,7 @@ System instance 只暴露 system space 允许的工具。project/browser instanc
 - session-level budget K
 - reaper/cleanup，包括重启 orphan lane 对账和 stop/delete -> broker cancel -> future resolve 的路径
 - 压测长链、timeout、取消、重试和异常恢复。
+- debug download/export scope 化，避免默认导出所有 workspace 的 raw transcript。
 
 ---
 
@@ -554,9 +621,15 @@ src/main/workspace/crew/
   WorkspaceCrewRuntime.ts
   WorkspaceCrewToolContext.ts
   WorkspaceCrewExecutionBridge.ts
+  WorkspaceCrewDebugProjection.ts
 
 src/main/tools/collections/builtin/
   WorkspaceDelegate.tool.ts
+
+src/renderer/src/features/chat/crew-debug/
+  CrewDebugPaneSurface.tsx
+  buildCrewDebugPaneState.pure.ts
+  crewDebugScope.utils.ts
 ```
 
 如果后续实际包边界不适合放 `packages/agent-runtime`，也可以先放在 `src/main/workspace/crew`，等协议稳定后再抽到 package。第一阶段重点是少改现有执行链，先把 root/tool context 注入和 result boundary 做对。
@@ -573,6 +646,7 @@ src/main/tools/collections/builtin/
 - 默认委托是在目标 workspace 下派隔离子 agent，不打断目标主线程——这同时是 wait-for 图稀疏、死锁罕见的结构性前提。
 - 结果只在 turn 边界整合，不 push 进活跃 turn。
 - 活性优先于脆性：等待即让槽、lease 定序、超时级联取消、无开放式等待（§4.4）。长链路真正的杀手是静默死锁/泄漏，不只是超时。
+- Debug 面板必须按 crew / instance / run / envelope 作用域重设计；现有单 session debug 只能作为选中 lane 的详情视图。
 - Phase 1 只做双项目只读委托，把 target root/toolspace 这条最危险的链路先跑实。
 
 这条路线比原方案少一些“公司/OS”隐喻，但更贴近当前 VelarOS 的真实边界，也更适合作为下一步实现计划。

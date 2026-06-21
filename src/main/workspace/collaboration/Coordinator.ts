@@ -6,6 +6,7 @@ import { AppError } from '@velaros/core/error'
 import { storageRealpathSync } from '../../storage/core/FileSystem'
 
 import type {
+  CollaborationAcquireBatchResult,
   CollaborationAcquireBlocked,
   CollaborationAcquireResult,
   CollaborationActiveActorRequest,
@@ -21,6 +22,15 @@ import type {
 } from './Types'
 
 const GitHeadKinds = new Set<CollaborationResourceKind>(['git-head', 'git-history'])
+const LeaseResourceOrder: Record<CollaborationResourceKind, number> = {
+  'git-head': 10,
+  'git-history': 20,
+  worktree: 30,
+  'workspace-mutate': 40,
+  'git-index': 50,
+  'path-write': 60,
+  'external-path': 70,
+}
 const BroadMutationKinds = new Set<CollaborationResourceKind>([
   'workspace-mutate',
   'worktree',
@@ -183,6 +193,32 @@ class WorkspaceCollaborationCoordinator {
     }
   }
 
+  public planLeaseOrder(
+    requests: readonly CollaborationLeaseRequest[]
+  ): CollaborationLeaseRequest[] {
+    return requests
+      .map((request) => this.normalizeRequest(request))
+      .sort((first, second) => this.compareLeaseRequests(first, second))
+  }
+
+  public acquireLeaseBatch(
+    requests: readonly CollaborationLeaseRequest[]
+  ): CollaborationAcquireBatchResult {
+    const leases: CollaborationLeaseHandle[] = []
+
+    for (const request of this.planLeaseOrder(requests)) {
+      const acquired = this.tryAcquireLease(request)
+      if (!acquired.ok) {
+        this.releaseLeaseHandles(leases)
+        return acquired
+      }
+
+      leases.push(acquired.lease)
+    }
+
+    return this.createLeaseBatchHandle(leases)
+  }
+
   public async withLease<T>(
     request: CollaborationLeaseRequest,
     action: () => T | Promise<T>
@@ -194,6 +230,20 @@ class WorkspaceCollaborationCoordinator {
       return await action()
     } finally {
       acquired.lease.release()
+    }
+  }
+
+  public async withLeaseBatch<T>(
+    requests: readonly CollaborationLeaseRequest[],
+    action: () => T | Promise<T>
+  ): Promise<T> {
+    const acquired = this.acquireLeaseBatch(requests)
+    if (!acquired.ok) throw this.createConflictError(acquired)
+
+    try {
+      return await action()
+    } finally {
+      acquired.release()
     }
   }
 
@@ -265,6 +315,20 @@ class WorkspaceCollaborationCoordinator {
       operation: request.operation.trim() || request.resourceKind,
       paths: normalizeLeasePaths(rootPath, request.paths),
     }
+  }
+
+  private compareLeaseRequests(
+    first: CollaborationLeaseRequest,
+    second: CollaborationLeaseRequest
+  ): number {
+    return (
+      LeaseResourceOrder[first.resourceKind] - LeaseResourceOrder[second.resourceKind] ||
+      first.rootPath.localeCompare(second.rootPath) ||
+      first.resourceKind.localeCompare(second.resourceKind) ||
+      first.operation.localeCompare(second.operation) ||
+      (first.paths ?? []).join('\0').localeCompare((second.paths ?? []).join('\0')) ||
+      first.actorId.localeCompare(second.actorId)
+    )
   }
 
   private findBlockingLeases(request: CollaborationLeaseRequest): CollaborationLeaseSnapshot[] {
@@ -360,6 +424,26 @@ class WorkspaceCollaborationCoordinator {
         if (!lease) throw new AppError('VALIDATION', '协作租约已释放。')
         return lease
       },
+    }
+  }
+
+  private createLeaseBatchHandle(leases: CollaborationLeaseHandle[]): CollaborationAcquireBatchResult {
+    let released = false
+    return {
+      ok: true,
+      leases,
+      release: () => {
+        if (released) return
+        released = true
+        this.releaseLeaseHandles(leases)
+      },
+      snapshots: () => leases.map((lease) => lease.snapshot()),
+    }
+  }
+
+  private releaseLeaseHandles(leases: readonly CollaborationLeaseHandle[]): void {
+    for (let index = leases.length - 1; index >= 0; index -= 1) {
+      leases[index]?.release()
     }
   }
 }

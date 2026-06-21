@@ -16,9 +16,9 @@ import { formatUnknownPayload, truncateLocalizedCommandOutput } from '@utils/too
 import type { MessageKey } from '@/i18n'
 import { translateMessage } from '@/i18n'
 
-import styles from '@/styles/components/debug/toolRenders/command/CommandToolRender.module.css'
-
 import { normalizeArgs } from './commandToolRender.shared'
+
+import styles from '@/styles/components/debug/toolRenders/command/CommandToolRender.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 

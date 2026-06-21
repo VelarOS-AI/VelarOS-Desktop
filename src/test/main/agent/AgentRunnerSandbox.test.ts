@@ -15,6 +15,8 @@ import { join } from 'node:path'
 import type { ModelMessage } from 'ai'
 import { test } from 'bun:test'
 
+import { formatSubAgentToolResult } from '@velaros/agent-runtime'
+
 Reflect.set(globalThis, 'Log', {
   tag: () => ({
     debug: () => undefined,
@@ -215,6 +217,221 @@ test('AgentRunner routes mutation-capable primary execution through a workspace 
     assert.equal(writtenBack[0]?.id, 'sandbox-primary')
     assert.equal(writeBackVerifications[0]?.passed, true)
     assert.equal(cleaned[0]?.id, 'sandbox-primary')
+  } finally {
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('AgentRunner routes crew write delegates through a target lane sandbox and writes it back', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-agent-crew-write-sandbox-'))
+  try {
+    const sourceRoot = join(rootDir, 'source-project')
+    const targetRoot = join(rootDir, 'target-project')
+    const sourceSandboxRoot = join(rootDir, 'source-project-sandbox')
+    const targetLaneSandboxRoot = join(rootDir, 'target-lane-sandbox')
+    const workspaceRootService = new WorkspaceRootService()
+    workspaceRootService.addRoot('session-1', sourceRoot)
+    workspaceRootService.addRoot('session-1', targetRoot)
+    workspaceRootService.setActiveRoot('session-1', sourceRoot)
+
+    const primarySandbox = createSandbox('sandbox-primary', sourceRoot, sourceSandboxRoot)
+    const targetLaneSandbox = createSandbox(
+      'sandbox-crew-target-lane',
+      targetRoot,
+      targetLaneSandboxRoot
+    )
+    const created: any[] = []
+    const writtenBack: any[] = []
+    const cleaned: any[] = []
+    const dispatches: any[] = []
+    let crewResult: any = null
+
+    const runner = new AgentRunner(
+      {
+        runtimeHelper: {},
+        contextHelper: {
+          buildToolContext: (args: any) => ({
+            abortSignal: args.abortController.signal,
+            sessionId: args.config.sessionId,
+            codingSession: args.codingSession,
+            workspaceSandbox: args.workspaceSandbox,
+            workspaceCrew: args.workspaceCrew,
+            hasWorkspaceRoot: () => true,
+            isBrowserModeActive: () => false,
+            workspace: {
+              getRootPath: () =>
+                args.workspaceRootService.getExecutionRootPath(args.config.sessionId),
+            },
+            listTools: () => [],
+            listToolCategories: () => [],
+            getEnabledToolCategories: () => args.roleState.getEnabledToolCategories(),
+            getCurrentVisibleToolNames: () => [],
+            setCurrentVisibleToolNames: () => undefined,
+            getCurrentVisibleToolSurfaceProfile: () => null,
+            setCurrentVisibleToolSurfaceProfiles: () => undefined,
+            query: async () => '',
+          }),
+        },
+        codingContextCoordinator: {
+          collectSignals: async () => null,
+        },
+        primaryAgentStreamLoop: {
+          execute: async ({ toolContext }: any) => {
+            const target = toolContext.workspaceCrew
+              .listInstances()
+              .find((instance: any) => instance.root === targetRoot)
+            assert.ok(target, 'expected target crew instance')
+            crewResult = await toolContext.workspaceCrew.delegate({
+              targetInstanceId: target.instanceId,
+              verb: 'delegate',
+              prompt: 'Apply a small package.json edit in the target workspace.',
+              readonly: false,
+              deadlineMs: 5_000,
+              idempotencyKey: 'crew-write-1',
+              contextRefs: [],
+            })
+            return { status: 'completed' }
+          },
+          clearSession: () => undefined,
+        },
+        queryLoop: { execute: async () => '' },
+        primaryAgentProfile: {
+          resolve: () => ({
+            id: 'solo-agent',
+            label: 'Solo',
+            description: '',
+            nextAllowedRoles: [],
+            allowedTools: [],
+            enabledToolCategories: [],
+          }),
+        },
+        subAgentDispatcher: {
+          dispatch: async (request: any) => {
+            dispatches.push(request)
+            request.parentCtx.codingSession.recordToolResult('ws_apply_edit', {
+              status: 'applied',
+              changedFiles: ['package.json'],
+              oldRevisions: {},
+              newRevisions: {},
+            })
+            request.parentCtx.codingSession.recordToolResult(
+              'ws_run_command',
+              createPassedCommandResult('bun test')
+            )
+            return formatSubAgentToolResult({
+              thread_id: 'crew-write-thread',
+              status: 'completed',
+              summary: 'target write applied',
+            })
+          },
+          clearExecution: () => undefined,
+        },
+      } as any,
+      {
+        memoryDomainService: {},
+        knowledgeDomainService: {},
+        devWorkbenchDomainService: {},
+        systemDomainService: {},
+        workspaceRootService,
+        workspaceDomainService: {},
+        workspaceKernelRegistry: {},
+        workspaceSandboxService: {
+          createSandbox: async (input: any) => {
+            created.push(input)
+            return input.sourceRoot === targetRoot ? targetLaneSandbox : primarySandbox
+          },
+          cleanupSandbox: async (sandbox: any) => {
+            cleaned.push(sandbox)
+          },
+        },
+        workspaceWritebackCoordinator: {
+          writeBack: async (input: any) => {
+            const changedPaths =
+              input.sandbox.id === 'sandbox-crew-target-lane' ? ['package.json'] : []
+            if (changedPaths.isEmpty) {
+              writtenBack.push({ sandbox: input.sandbox, verification: null })
+              return {
+                status: 'noop',
+                changedPaths,
+                conflicts: [],
+              }
+            }
+            const verification = await input.verify?.({
+              sourceRoot: input.sandbox.sourceRoot,
+              sandbox: input.sandbox,
+              changedPaths,
+            })
+            writtenBack.push({ sandbox: input.sandbox, verification })
+            if (verification?.passed === false)
+              return {
+                status: 'verification_failed',
+                changedPaths,
+                conflicts: [],
+                verification,
+              }
+            return {
+              status: changedPaths.isEmpty ? 'noop' : 'applied',
+              changedPaths,
+              conflicts: [],
+              verification,
+            }
+          },
+        },
+      } as any,
+      {
+        browserRuntime: {},
+        configService: {
+          systemConfig: {
+            thinkingDepth: 'balanced',
+            disabledToolNames: [],
+          },
+          chatConfig: {},
+        },
+        toolRegistry: { names: [] },
+        chatStateStore: {
+          loadSessionContextSnapshot: async () => ({
+            contextView: null,
+            evidenceLedger: [],
+          }),
+        },
+      } as any
+    )
+
+    await runner.streamSoloWorker([
+      { role: 'user', content: '请让另一个项目改 package.json' },
+    ], {
+      sessionId: 'session-1',
+      windowId: 1,
+      workspaceSandboxEnabled: true,
+      execution: { executionId: 'execution-1' } as any,
+    } as any, {
+      emitState: () => undefined,
+      emitRuntime: () => undefined,
+    } as any)
+
+    assert.equal(crewResult?.status, 'completed')
+    assert.equal(crewResult?.summary, 'target write applied')
+    assert.equal(dispatches[0]?.input?.subagentType, 'edit')
+    assert.equal(dispatches[0]?.input?.readonly, false)
+    assert.deepEqual(dispatches[0]?.input?.toolCategories, [
+      'workspace-inspect',
+      'workspace-edit',
+      'workspace-execute',
+    ])
+    assert.equal(dispatches[0]?.parentCtx?.workspaceSandbox?.mode, 'primary')
+    assert.equal(
+      dispatches[0]?.parentCtx?.workspaceSandbox?.current?.id,
+      'sandbox-crew-target-lane'
+    )
+    assert.deepEqual(dispatches[0]?.parentCtx?.getEnabledToolCategories(), [
+      'general',
+      'workspace-inspect',
+      'workspace-edit',
+      'workspace-execute',
+    ])
+    assert.equal(created.some((input) => input.sourceRoot === targetRoot), true)
+    assert.equal(writtenBack.some((entry) => entry.sandbox.id === 'sandbox-crew-target-lane'), true)
+    assert.equal(cleaned.some((sandbox) => sandbox.id === 'sandbox-crew-target-lane'), true)
   } finally {
     await rm(rootDir, { recursive: true, force: true })
   }

@@ -126,6 +126,9 @@ interface PromptStateToolContext {
   getEnabledToolCategories(): string[]
   listToolCategories(scope: ToolAvailabilityScope): ToolCategoryOverview[]
   canDispatchSubAgents?: boolean
+  workspaceCrew?: {
+    listInstances: () => RuntimePromptSnapshot['workspaceCrewInstances']
+  }
 }
 
 interface PromptStateWorkspaceSignalsCoordinator {
@@ -292,8 +295,9 @@ class PromptStateBuilder {
     const activeWorkspaceRootSource =
       activeRootEntry?.source ?? (overview.activeWorkspaceRoot ? WorkspaceRootSource.Project : null)
     const hasProjectWorkspace = roots.some((entry) => isProjectWorkspaceRootSource(entry.source))
-    const visibleRoots = roots.slice(0, 4).map((entry) => `[${entry.source}] ${entry.path}`)
-    const snapshot = toolContext.codingSession.getSnapshot()
+      const visibleRoots = roots.slice(0, 4).map((entry) => `[${entry.source}] ${entry.path}`)
+      const workspaceCrewInstances = toolContext.workspaceCrew?.listInstances() ?? []
+      const snapshot = toolContext.codingSession.getSnapshot()
     const verificationStatus = this.formatVerificationStatus(snapshot.latestVerificationStatus)
     const modifiedCount = snapshot.modifiedPaths.length
     const currentExecutionPlan = toolContext.execution.getCurrentPlan()
@@ -395,6 +399,7 @@ class PromptStateBuilder {
       activeWorkspaceRootSource,
       visibleRoots,
       hiddenRootCount: Math.max(roots.length - visibleRoots.length, 0),
+      workspaceCrewInstances,
       toolCategories: enabledToolCategoryOverviews.map((entry) => entry.category.id),
       toolSurfaceProfile: toolContext.codingSession.getToolSurfaceProfile(),
       runProfile:
