@@ -10,6 +10,8 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+
 import type { ChatSession } from '../../../renderer/src/hooks/chat/runtime/models/chatTypes'
 import {
   createFreshSession,
@@ -108,4 +110,42 @@ test('immediate persistence ignores token-only updates for the same last message
   const plan = planImmediateChatSessionPersistence([tokenOnlyUpdate], baseline.fingerprints)
 
   assert.deepEqual(plan.sessions.map((session) => session.id), [])
+})
+
+test('immediate persistence writes when workspace crew run projection changes', () => {
+  const base = withMessage(
+    createFreshSession({
+      id: 'session-crew',
+      createdAt: 100,
+      kind: 'chat',
+    }),
+    'coordinate work'
+  )
+  const baseline = planImmediateChatSessionPersistence([base], {}, { baselineOnly: true })
+  const withCrewRun: ChatSession = {
+    ...base,
+    crewAgentRuns: [
+      {
+        runId: 'run-b',
+        parentCrewSessionId: 'session-crew',
+        instanceId: 'project-b',
+        laneSourceSessionId: 'session-crew:workspace-lane:project-b',
+        runKind: 'background',
+        spaceKind: WorkspaceSpaceKind.Project,
+        workspaceRoot: '/repo/b',
+        title: 'Project B delegate',
+        runStatus: 'running',
+        lastEnvelopeStatus: 'running',
+        createdAt: 200,
+        updatedAt: 250,
+        transcriptRef: 'chat-session:session-crew:workspace-lane:project-b',
+        debugRef: 'chat-debug:session-crew:workspace-lane:project-b',
+        artifactRefs: [],
+      },
+    ],
+  }
+
+  const plan = planImmediateChatSessionPersistence([withCrewRun], baseline.fingerprints)
+
+  assert.deepEqual(plan.sessions.map((session) => session.id), ['session-crew'])
 })

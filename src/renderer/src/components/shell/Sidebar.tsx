@@ -1,4 +1,5 @@
 import { type ReactElement, useMemo } from 'react'
+import { StopIcon } from '@phosphor-icons/react'
 
 import { Button } from '@velaros/ui/primitives/buttons/Button'
 import { Text } from '@velaros/ui/primitives/display/Text'
@@ -7,10 +8,15 @@ import { Stack } from '@velaros/ui/primitives/layout/Stack'
 
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import { useChatSessionList } from '@hooks/chat/runtime/hooks/useChat'
+import { cancelWorkspaceCrewInstance } from '@hooks/chat/runtime/ipc/chatDebugIpcEffects'
 import { terminateSessionBackgroundTasks } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
 import { useSidebarSessionState } from '@hooks/useSidebarSessionState'
 import { resolveSidebarNewSessionKind } from '@utils/app/sidebarNewSession.utils'
-import { resolveSidebarSessionPane } from '@utils/app/sidebarSessionPane.utils'
+import {
+  isSidebarCrewAgentRunGroupCancellable,
+  resolveActiveSidebarCrewAgentRunGroups,
+  resolveSidebarSessionPane,
+} from '@utils/app/sidebarSessionPane.utils'
 import { StyleUtils } from '@utils/style/style.utils'
 import {
   DefaultPageId,
@@ -23,6 +29,7 @@ import {
   type PageId,
   type PageSessionKind,
 } from '@/config/pages.config'
+import { selectWorkspaceCrewDebugScopeForSession } from '@/features/chat/crew-debug/crewDebugSelectionStore'
 import { useI18n } from '@/i18n'
 
 import { SidebarHeader } from './sidebar/SidebarHeader'
@@ -106,7 +113,7 @@ export function SidebarPreview(): ReactElement {
 const cx = StyleUtils.bindCx(styles)
 
 export function Sidebar({ control }: SidebarProps): ReactElement {
-  const { activePageId, onNavigate, collapsed, onToggleSidebar } = control
+  const { activePageId, onNavigate, collapsed, onToggleSidebar, onOpenChatDebugPanel } = control
   const { debugFeaturesEnabled } = useRendererPreferences()
   const pageGateContext: PageGateContext = { debugFeaturesEnabled }
   const visibleNavigationPages = getVisibleNavigationPageDefinitions(pageGateContext)
@@ -174,6 +181,10 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
   const sessionPane = resolveSidebarSessionPane({
     activePageDefinition,
     pageGateContext,
+    sessions,
+  })
+  const crewAgentRunGroups = resolveActiveSidebarCrewAgentRunGroups({
+    activeSessionId,
     sessions,
   })
   const activeSessionKind = sessionPane.mode
@@ -248,6 +259,78 @@ export function Sidebar({ control }: SidebarProps): ReactElement {
                 actions: sessionListActions,
               }}
             />
+            {!collapsed && !crewAgentRunGroups.isEmpty ? (
+              <section className={styles.crewLaneSection} aria-label="Workspace lanes">
+                <Text className={styles.crewLaneHeader}>Workspace lanes</Text>
+                <ul className={styles.crewLaneList}>
+                  {crewAgentRunGroups.map((group) => {
+                    const latestRun = group.runs.at(-1)
+                    if (!latestRun) return null
+                    const cancellable = isSidebarCrewAgentRunGroupCancellable(group)
+                    const statusClass = cx(
+                      'crewLaneStatusDot',
+                      latestRun.runStatus === 'running' ? 'crewLaneStatusRunning' : '',
+                      latestRun.runStatus === 'blocked' ||
+                        latestRun.runStatus === 'awaiting-input'
+                        ? 'crewLaneStatusBlocked'
+                        : '',
+                      latestRun.runStatus === 'failed' ||
+                        latestRun.runStatus === 'interrupted'
+                        ? 'crewLaneStatusFailed'
+                        : '',
+                      latestRun.runStatus === 'completed' ? 'crewLaneStatusCompleted' : ''
+                    )
+                    return (
+                      <li
+                        key={`${group.parentCrewSessionId}:${group.instanceId}`}
+                        className={styles.crewLaneItem}
+                      >
+                        <button
+                          type="button"
+                          className={styles.crewLaneSelectButton}
+                          aria-label={`Inspect workspace lane ${latestRun.title}`}
+                          title={`Inspect workspace lane ${latestRun.title}`}
+                          onClick={() => {
+                            selectWorkspaceCrewDebugScopeForSession(group.parentCrewSessionId, {
+                              kind: 'instance',
+                              instanceId: group.instanceId,
+                            })
+                            onOpenChatDebugPanel?.()
+                          }}
+                        >
+                          <span className={statusClass} />
+                          <div className={styles.crewLaneText}>
+                            <Text className={styles.crewLaneTitle}>{latestRun.title}</Text>
+                            <Text className={styles.crewLaneMeta}>
+                              {group.workspaceRoot ?? group.spaceKind} - {latestRun.runStatus}
+                            </Text>
+                          </div>
+                        </button>
+                        {cancellable ? (
+                          <button
+                            type="button"
+                            className={styles.crewLaneCancelButton}
+                            aria-label={`Stop workspace lane ${latestRun.title}`}
+                            title={`Stop workspace lane ${latestRun.title}`}
+                            onClick={(event) => {
+                              event.preventDefault()
+                              event.stopPropagation()
+                              void cancelWorkspaceCrewInstance({
+                                sessionId: group.parentCrewSessionId,
+                                instanceId: group.instanceId,
+                                reason: 'Workspace crew lane cancelled from sidebar.',
+                              })
+                            }}
+                          >
+                            <StopIcon size={12} />
+                          </button>
+                        ) : null}
+                      </li>
+                    )
+                  })}
+                </ul>
+              </section>
+            ) : null}
           </>
         ) : null}
       </Stack>

@@ -16,6 +16,7 @@ type CrewDebugRunStatus =
   | 'running'
   | 'blocked'
   | 'awaiting-input'
+  | 'suspended'
   | 'interrupted'
   | 'completed'
   | 'failed'
@@ -90,7 +91,18 @@ interface CrewDebugEnvelopeEntry {
     contextRefCount: number
     readonly: boolean
   }
+  future: Nullable<CrewDebugDeadlineFutureSnapshot>
   result: Nullable<CrewDebugEnvelopeResult>
+}
+
+interface CrewDebugDeadlineFutureSnapshot {
+  envelopeId: string
+  correlationId: string
+  fromInstanceId: string
+  toInstanceId: string
+  deadlineAt: number
+  state: 'pending' | 'resolved'
+  resultStatus: Nullable<CrewDebugEnvelopeStatus>
 }
 
 interface CrewDebugEvent {
@@ -114,6 +126,13 @@ type CrewDebugScope =
   | { kind: 'run'; runId: string }
   | { kind: 'envelope'; envelopeId: string }
 
+interface CrewDebugLeaseEntry extends Record<string, unknown> {
+  kind?: string
+  instanceId?: string
+  leaseId?: string
+  laneSourceSessionId?: string
+}
+
 interface CrewDebugSnapshot {
   parentCrewSessionId: string
   selectedScope: CrewDebugScope
@@ -128,7 +147,23 @@ interface CrewDebugSnapshot {
       correlationId: string
     }>
   }
-  leaseSnapshot: { leases: Array<Record<string, unknown>> }
+  deadlineSnapshot: {
+    pendingCount: number
+    nextDeadlineAt: Nullable<number>
+    futures: CrewDebugDeadlineFutureSnapshot[]
+  }
+  reaperSnapshot: {
+    deadlinePendingCount: number
+    idleSuspendPendingCount: number
+    pendingCleanupCount: number
+    activeRunCount: number
+    blockedRunCount: number
+    suspendedRunCount: number
+    interruptedRunCount: number
+    cancellableEnvelopeCount: number
+    terminalEnvelopeCount: number
+  }
+  leaseSnapshot: { leases: CrewDebugLeaseEntry[] }
   toolSpaceSnapshot: Array<{
     instanceId: string
     spaceKind: WorkspaceSpaceKind
@@ -139,9 +174,11 @@ interface CrewDebugSnapshot {
 
 export type {
   CrewDebugAgentRunRecord,
+  CrewDebugDeadlineFutureSnapshot,
   CrewDebugEnvelopeEntry,
   CrewDebugEvent,
   CrewDebugInstance,
+  CrewDebugLeaseEntry,
   CrewDebugRunStatus,
   CrewDebugScope,
   CrewDebugSnapshot,

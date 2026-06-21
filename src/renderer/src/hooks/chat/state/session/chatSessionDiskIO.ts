@@ -3,6 +3,7 @@ import { DefaultSystemConfig } from '@velaros/core/constants/config'
 import { rendererIpc } from '@/ipc'
 
 import { reconcileSessionsPendingInteractionWithMain } from '../../runtime/ipc/chatSessionPendingInteractionEffects'
+import { reconcileSessionsWorkspaceCrewWithMain } from '../../runtime/ipc/chatWorkspaceCrewRecoveryEffects'
 import type { ChatSession, StoredChatSession } from '../../runtime/models/chatTypes'
 
 import {
@@ -68,7 +69,8 @@ export async function loadStartupSessionFromDisk(
     const session = restoreSessionDataFromDisk(result.data.activeEntry.data)
     if (!session) return null
 
-    const [reconciled] = await reconcileSessionsPendingInteractionWithMain([session])
+    const pendingReconciled = await reconcileSessionsPendingInteractionWithMain([session])
+    const [reconciled] = await reconcileSessionsWorkspaceCrewWithMain(pendingReconciled)
     if (!reconciled) return null
 
     return {
@@ -97,7 +99,8 @@ export async function loadAllSessionsFromDisk(
     const startupSessions = chooseRestoredChatSessionsForStartup(sessions)
     if (startupSessions.isEmpty) return null
 
-    const reconciled = await reconcileSessionsPendingInteractionWithMain(startupSessions)
+    const pendingReconciled = await reconcileSessionsPendingInteractionWithMain(startupSessions)
+    const reconciled = await reconcileSessionsWorkspaceCrewWithMain(pendingReconciled)
     const sorted = sortSessions(reconciled)
     return { sessions: sorted, activeSessionId: sorted[0].id }
   } catch (error) {

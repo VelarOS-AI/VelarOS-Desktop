@@ -30,6 +30,7 @@ const WorkspaceRunStatus = {
   Running: 'running',
   Blocked: 'blocked',
   AwaitingInput: 'awaiting-input',
+  Suspended: 'suspended',
   Interrupted: 'interrupted',
   Completed: 'completed',
   Failed: 'failed',
@@ -198,6 +199,7 @@ interface WorkspaceEnvelopeDebugEntry {
     contextRefCount: number
     readonly: boolean
   }
+  future: Nullable<WorkspaceCrewDeadlineFutureSnapshot>
   result: Nullable<WorkspaceEnvelopeResult>
 }
 
@@ -210,8 +212,36 @@ interface WorkspaceWaitForGraphSnapshot {
   }>
 }
 
+interface WorkspaceCrewDeadlineFutureSnapshot {
+  envelopeId: string
+  correlationId: string
+  fromInstanceId: string
+  toInstanceId: string
+  deadlineAt: number
+  state: 'pending' | 'resolved'
+  resultStatus: Nullable<WorkspaceEnvelopeStatusValue>
+}
+
+interface WorkspaceCrewDeadlineSnapshot {
+  pendingCount: number
+  nextDeadlineAt: Nullable<number>
+  futures: WorkspaceCrewDeadlineFutureSnapshot[]
+}
+
 interface WorkspaceCrewLeaseSnapshot {
   leases: Array<Record<string, unknown>>
+}
+
+interface WorkspaceCrewReaperSnapshot {
+  deadlinePendingCount: number
+  idleSuspendPendingCount: number
+  pendingCleanupCount: number
+  activeRunCount: number
+  blockedRunCount: number
+  suspendedRunCount: number
+  interruptedRunCount: number
+  cancellableEnvelopeCount: number
+  terminalEnvelopeCount: number
 }
 
 interface WorkspaceToolSpaceDebugSnapshot {
@@ -227,6 +257,8 @@ interface CrewDebugSnapshot {
   runs: AgentRunRecord[]
   envelopes: WorkspaceEnvelopeDebugEntry[]
   waitForGraph: WorkspaceWaitForGraphSnapshot
+  deadlineSnapshot: WorkspaceCrewDeadlineSnapshot
+  reaperSnapshot: WorkspaceCrewReaperSnapshot
   leaseSnapshot: WorkspaceCrewLeaseSnapshot
   toolSpaceSnapshot: WorkspaceToolSpaceDebugSnapshot[]
   events: WorkspaceCrewDebugEvent[]
@@ -242,10 +274,13 @@ export type {
   AgentRunWorkspaceGroup,
   CrewDebugSnapshot,
   WorkspaceArtifactHandle,
+  WorkspaceCrewDeadlineFutureSnapshot,
+  WorkspaceCrewDeadlineSnapshot,
   WorkspaceCrewDebugEvent,
   WorkspaceCrewDebugScope,
   WorkspaceCrewLeaseSnapshot,
   WorkspaceCrewPresenceSnapshot,
+  WorkspaceCrewReaperSnapshot,
   WorkspaceEnvelope,
   WorkspaceEnvelopeConstraints,
   WorkspaceEnvelopeDebugEntry,

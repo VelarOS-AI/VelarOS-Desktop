@@ -307,6 +307,40 @@ test('waiting on a future blocks the requester and releases the broker running s
   assert.equal(broker.getRunningInstanceCount('crew-session'), 0)
 })
 
+test('deadline reaper resolves waiters and releases target running slots', async () => {
+  const registry = createRegistry()
+  const broker = new WorkspaceCrewBroker({
+    registry,
+    maxRunningInstancesPerSession: 1,
+    now: () => StartedAt,
+  })
+
+  assert.equal(broker.markInstanceRunning('instance-a'), true)
+  const accepted = broker.submitEnvelope(createEnvelope({
+    constraints: {
+      readonly: true,
+      deadlineMs: 100,
+      idempotencyKey: 'deadline-reaper-cleanup',
+    },
+  }))
+  assert.equal(accepted.kind, 'accepted')
+  assert.notEqual(accepted.future, null)
+  assert.equal(broker.blockInstanceOnFuture('instance-a', 'env-1'), true)
+  const started = broker.startNextEnvelopeForInstance('instance-b')
+  assert.equal(started.kind, 'started')
+  assert.equal(broker.getRunningInstanceCount('crew-session'), 1)
+
+  const timedOut = broker.expireDeadlines(StartedAt + 101)
+  const futureResult = await accepted.future!.promise
+
+  assert.equal(timedOut[0]?.status, 'timeout')
+  assert.equal(futureResult.status, 'timeout')
+  assert.equal(registry.getInstance('instance-a')?.status, 'idle')
+  assert.equal(registry.getInstance('instance-b')?.status, 'idle')
+  assert.equal(broker.getRunningInstanceCount('crew-session'), 0)
+  assert.equal(registry.getAgentRun('run-b')?.lastEnvelopeStatus, 'timeout')
+})
+
 test('WorkspaceCrewBroker cancelInstance resolves pending futures and unblocks waiters', async () => {
   const registry = createRegistry()
   const broker = new WorkspaceCrewBroker({ registry, now: () => StartedAt })
@@ -501,6 +535,43 @@ test('crew debug events carry identity fields and scoped snapshots do not leak r
   assert.doesNotMatch(serialized, /rawTranscript/u)
   assert.equal(runSnapshot.selectedScope.kind, 'run')
   assert.deepEqual(runSnapshot.runs.map((run) => run.runId), ['run-a'])
+
+  const crewSnapshot = broker.buildDebugSnapshot('crew-session', { kind: 'crew' })
+  assert.deepEqual(crewSnapshot.deadlineSnapshot, {
+    pendingCount: 1,
+    nextDeadlineAt: StartedAt + 1_000,
+    futures: [
+      {
+        envelopeId: 'env-1',
+        correlationId: 'correlation-1',
+        fromInstanceId: 'instance-a',
+        toInstanceId: 'instance-b',
+        deadlineAt: StartedAt + 1_000,
+        state: 'pending',
+        resultStatus: null,
+      },
+    ],
+  })
+  assert.deepEqual(crewSnapshot.reaperSnapshot, {
+    deadlinePendingCount: 1,
+    idleSuspendPendingCount: 0,
+    pendingCleanupCount: 1,
+    activeRunCount: 0,
+    blockedRunCount: 0,
+    suspendedRunCount: 0,
+    interruptedRunCount: 0,
+    cancellableEnvelopeCount: 1,
+    terminalEnvelopeCount: 0,
+  })
+  assert.deepEqual(crewSnapshot.envelopes[0]?.future, {
+    envelopeId: 'env-1',
+    correlationId: 'correlation-1',
+    fromInstanceId: 'instance-a',
+    toInstanceId: 'instance-b',
+    deadlineAt: StartedAt + 1_000,
+    state: 'pending',
+    resultStatus: null,
+  })
 })
 
 test('cancelInstance keeps a requester blocked while it still awaits other delegates', () => {

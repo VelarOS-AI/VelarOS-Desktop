@@ -588,6 +588,53 @@ export interface ChatContextRetrievalIndexDiagnosticsRequest {
   sessionId: string
 }
 
+export type ChatWorkspaceCrewDebugScope =
+  | { kind: 'crew' }
+  | { kind: 'instance'; instanceId: string }
+  | { kind: 'run'; runId: string }
+  | { kind: 'envelope'; envelopeId: string }
+
+export interface ChatWorkspaceCrewPresenceSnapshotRequest {
+  sessionId: string
+}
+
+export interface ChatWorkspaceCrewDebugSnapshotRequest {
+  sessionId: string
+  selectedScope?: LooseOptional<ChatWorkspaceCrewDebugScope>
+}
+
+export interface ChatWorkspaceCrewDebugSnapshotChangedEvent {
+  sessionId: string
+  eventId: string
+  sequence: number
+  kind: string
+  instanceId?: LooseOptional<string>
+  runId?: LooseOptional<string>
+  envelopeId?: LooseOptional<string>
+}
+
+export interface ChatWorkspaceCrewInstanceCancelRequest {
+  sessionId: string
+  instanceId: string
+  reason?: LooseOptional<string>
+}
+
+export interface ChatWorkspaceCrewEnvelopeRetryRequest {
+  sessionId: string
+  envelopeId: string
+  reason?: LooseOptional<string>
+}
+
+export interface ChatWorkspaceCrewSessionReconcileRequest {
+  sessionId: string
+  reason?: LooseOptional<string>
+}
+
+export interface ChatWorkspaceCrewSessionClearRequest {
+  sessionId: string
+  reason?: LooseOptional<string>
+}
+
 export type ChatContextRetentionAction =
   | 'keep-full'
   | 'keep-pinned'
@@ -895,6 +942,7 @@ export interface StoredChatSession {
   trace?: unknown[]
   turnContexts?: unknown[]
   workerThreads?: unknown[]
+  crewAgentRuns?: unknown[]
   checkpoints?: unknown
   headSnapshot?: LooseOptional<Record<string, unknown>>
   branches?: unknown[]

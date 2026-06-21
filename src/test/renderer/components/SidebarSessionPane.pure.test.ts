@@ -11,8 +11,11 @@ import { test } from 'bun:test'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 
 import {
+  isSidebarCrewAgentRunGroupCancellable,
+  resolveActiveSidebarCrewAgentRunGroups,
   resolveCrewAgentRunSidebarGroups,
   resolveSidebarSessionPane,
+  type SidebarCrewAgentRunGroup,
   type SidebarCrewAgentRunRecord,
 } from '../../../renderer/src/utils/app/sidebarSessionPane.utils'
 
@@ -141,4 +144,92 @@ test('sidebar crew agent runs are grouped by workspace instance outside ordinary
       runIds: ['run-b'],
     },
   ])
+})
+
+test('sidebar crew agent groups are selected from the active parent session', () => {
+  const activeRun = {
+    runId: 'run-active',
+    parentCrewSessionId: 'active-session',
+    instanceId: 'instance-active',
+    laneSourceSessionId: 'active-session:lane',
+    runKind: 'background',
+    spaceKind: WorkspaceSpaceKind.Project,
+    workspaceRoot: '/repo/active',
+    title: 'Active delegate',
+    runStatus: 'running',
+    lastEnvelopeStatus: 'running',
+    createdAt: 1,
+    updatedAt: 2,
+    transcriptRef: 'chat-session:active-session:lane',
+    debugRef: 'chat-debug:active-session:lane',
+    artifactRefs: [],
+  } satisfies SidebarCrewAgentRunRecord
+  const inactiveRun = {
+    ...activeRun,
+    runId: 'run-inactive',
+    parentCrewSessionId: 'inactive-session',
+    instanceId: 'instance-inactive',
+  } satisfies SidebarCrewAgentRunRecord
+
+  const groups = resolveActiveSidebarCrewAgentRunGroups({
+    activeSessionId: 'active-session',
+    sessions: [
+      { id: 'inactive-session', crewAgentRuns: [inactiveRun] },
+      { id: 'active-session', crewAgentRuns: [activeRun] },
+    ],
+  })
+
+  assert.deepEqual(
+    groups.map((group) => ({
+      parentCrewSessionId: group.parentCrewSessionId,
+      instanceId: group.instanceId,
+      runIds: group.runs.map((run) => run.runId),
+    })),
+    [
+      {
+        parentCrewSessionId: 'active-session',
+        instanceId: 'instance-active',
+        runIds: ['run-active'],
+      },
+    ]
+  )
+})
+
+test('sidebar crew agent groups are cancellable only while work is active', () => {
+  const makeGroup = (
+    runStatus: SidebarCrewAgentRunRecord['runStatus'],
+    lastEnvelopeStatus: SidebarCrewAgentRunRecord['lastEnvelopeStatus']
+  ): SidebarCrewAgentRunGroup => ({
+    parentCrewSessionId: 'crew-session',
+    instanceId: 'instance-active',
+    spaceKind: WorkspaceSpaceKind.Project,
+    workspaceRoot: '/repo/active',
+    runs: [
+      {
+        runId: `run-${runStatus}`,
+        parentCrewSessionId: 'crew-session',
+        instanceId: 'instance-active',
+        laneSourceSessionId: 'crew-session:lane',
+        runKind: 'background',
+        spaceKind: WorkspaceSpaceKind.Project,
+        workspaceRoot: '/repo/active',
+        title: 'Active delegate',
+        runStatus,
+        lastEnvelopeStatus,
+        createdAt: 1,
+        updatedAt: 2,
+        transcriptRef: 'chat-session:crew-session:lane',
+        debugRef: 'chat-debug:crew-session:lane',
+        artifactRefs: [],
+      },
+    ],
+  })
+
+  assert.equal(isSidebarCrewAgentRunGroupCancellable(makeGroup('running', 'running')), true)
+  assert.equal(isSidebarCrewAgentRunGroupCancellable(makeGroup('blocked', 'accepted')), true)
+  assert.equal(isSidebarCrewAgentRunGroupCancellable(makeGroup('awaiting-input', null)), true)
+  assert.equal(isSidebarCrewAgentRunGroupCancellable(makeGroup('suspended', null)), true)
+  assert.equal(isSidebarCrewAgentRunGroupCancellable(makeGroup('completed', 'completed')), false)
+  assert.equal(isSidebarCrewAgentRunGroupCancellable(makeGroup('failed', 'failed')), false)
+  assert.equal(isSidebarCrewAgentRunGroupCancellable(makeGroup('interrupted', 'cancelled')), false)
 })

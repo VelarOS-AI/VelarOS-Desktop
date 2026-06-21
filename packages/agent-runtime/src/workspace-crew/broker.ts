@@ -17,10 +17,12 @@ import type {
   WorkspaceCrewPresenceSnapshot,
   WorkspaceEnvelope,
   WorkspaceEnvelopeResult,
+  WorkspaceInstance,
 } from './types'
 import {
   WorkspaceEnvelopeStatus,
   WorkspaceInstanceStatus,
+  WorkspaceRunStatus,
 } from './types'
 
 type WorkspaceCrewBrokerSubmitResult =
@@ -43,6 +45,22 @@ type WorkspaceCrewBrokerSubmitResult =
       result: WorkspaceEnvelopeResult
     }
 
+type WorkspaceCrewBrokerStartResult =
+  | {
+      kind: 'started'
+      envelope: WorkspaceEnvelope
+      result: WorkspaceEnvelopeResult
+      future: Nullable<WorkspaceCorrelationFutureRecord>
+    }
+  | {
+      kind: 'empty'
+    }
+  | {
+      kind: 'busy'
+    }
+
+type WorkspaceCrewDebugEventListener = (event: WorkspaceCrewDebugEvent) => void
+
 interface WorkspaceCrewBrokerOptions {
   registry: WorkspaceInstanceRegistry
   mailbox?: PriorityMailbox
@@ -52,6 +70,8 @@ interface WorkspaceCrewBrokerOptions {
   maxQueryDeadlineMs?: number
   maxCausationDepth?: number
   maxRunningInstancesPerSession?: number
+  maxWorkersPerInstance?: number
+  onDebugEvent?: WorkspaceCrewDebugEventListener
 }
 
 interface WorkspaceCrewDebugEventInput {
@@ -66,6 +86,10 @@ interface WorkspaceCrewDebugEventInput {
   payload: Record<string, unknown>
 }
 
+interface WorkspaceCrewDebugSnapshotOptions {
+  idleSuspendPendingCount?: number
+}
+
 interface WorkspaceEnvelopeValidationFailure {
   code: string
   message: string
@@ -75,6 +99,7 @@ const DefaultMinDeadlineMs = 1
 const DefaultMaxQueryDeadlineMs = 30_000
 const DefaultMaxCausationDepth = 8
 const DefaultMaxRunningInstancesPerSession = 2
+const DefaultMaxWorkersPerInstance = 2
 
 class WorkspaceCrewBroker {
   private readonly registry: WorkspaceInstanceRegistry
@@ -85,11 +110,15 @@ class WorkspaceCrewBroker {
   private readonly maxQueryDeadlineMs: number
   private readonly maxCausationDepth: number
   private readonly maxRunningInstancesPerSession: number
+  private readonly maxWorkersPerInstance: number
   private readonly idempotencyKeys = new Map<string, string>()
   private readonly envelopes = new Map<string, WorkspaceEnvelope>()
   private readonly resultsByEnvelopeId = new Map<string, WorkspaceEnvelopeResult>()
   private readonly debugEvents: WorkspaceCrewDebugEvent[] = []
+  private readonly debugEventListeners = new Set<WorkspaceCrewDebugEventListener>()
   private readonly runningInstanceIdsByCrew = new Map<string, Set<string>>()
+  private readonly runningWorkerCountsByInstance = new Map<string, number>()
+  private readonly runningEnvelopeIds = new Set<string>()
   private nextDebugSequence = 1
 
   constructor(options: WorkspaceCrewBrokerOptions) {
@@ -102,6 +131,15 @@ class WorkspaceCrewBroker {
     this.maxCausationDepth = options.maxCausationDepth ?? DefaultMaxCausationDepth
     this.maxRunningInstancesPerSession =
       options.maxRunningInstancesPerSession ?? DefaultMaxRunningInstancesPerSession
+    this.maxWorkersPerInstance = options.maxWorkersPerInstance ?? DefaultMaxWorkersPerInstance
+    if (options.onDebugEvent) this.debugEventListeners.add(options.onDebugEvent)
+  }
+
+  public subscribeDebugEvents(listener: WorkspaceCrewDebugEventListener): () => void {
+    this.debugEventListeners.add(listener)
+    return () => {
+      this.debugEventListeners.delete(listener)
+    }
   }
 
   public submitEnvelope(envelope: WorkspaceEnvelope): WorkspaceCrewBrokerSubmitResult {
@@ -161,16 +199,25 @@ class WorkspaceCrewBroker {
     const instance = this.registry.getInstance(instanceId)
     if (!instance) return false
     const running = this.ensureRunningSet(instance.parentCrewSessionId)
-    if (!running.has(instanceId) && running.size >= this.maxRunningInstancesPerSession) return false
+    const currentWorkerCount = this.runningWorkerCountsByInstance.get(instanceId) ?? 0
+    if (currentWorkerCount >= this.maxWorkersPerInstance) return false
+    if (currentWorkerCount === 0 && running.size >= this.maxRunningInstancesPerSession) return false
+    this.runningWorkerCountsByInstance.set(instanceId, currentWorkerCount + 1)
     running.add(instanceId)
     this.registry.setInstanceStatus(instanceId, WorkspaceInstanceStatus.Running)
     return true
   }
 
+  public releaseInstanceRunning(instanceId: string): number {
+    const instance = this.registry.getInstance(instanceId)
+    if (!instance) return 0
+    return this.releaseRunningSlot(instance)
+  }
+
   public blockInstanceOnFuture(instanceId: string, envelopeId: string): boolean {
     const instance = this.registry.getInstance(instanceId)
     if (!instance || !this.futures.get(envelopeId)) return false
-    this.ensureRunningSet(instance.parentCrewSessionId).delete(instanceId)
+    this.releaseRunningSlot(instance)
     this.registry.setInstanceStatus(instanceId, WorkspaceInstanceStatus.Blocked)
     this.recordDebugEvent({
       parentCrewSessionId: instance.parentCrewSessionId,
@@ -188,6 +235,35 @@ class WorkspaceCrewBroker {
     return true
   }
 
+  public startNextEnvelopeForInstance(instanceId: string): WorkspaceCrewBrokerStartResult {
+    const next = this.mailbox.peek(instanceId)
+    if (!next) return { kind: 'empty' }
+    if (!this.markInstanceRunning(instanceId)) return { kind: 'busy' }
+
+    const dequeued = this.mailbox.dequeue(instanceId)
+    if (!dequeued) {
+      this.releaseInstanceRunning(instanceId)
+      return { kind: 'empty' }
+    }
+
+    const envelope = dequeued.envelope
+    this.runningEnvelopeIds.add(envelope.envelopeId)
+    const result = createWorkspaceEnvelopeResult({
+      envelope,
+      status: WorkspaceEnvelopeStatus.Running,
+      summary: 'Workspace envelope running.',
+    })
+    this.resultsByEnvelopeId.set(envelope.envelopeId, result)
+    this.registry.updateLastEnvelopeStatus(envelope.toInstanceId, result.status)
+    this.recordEnvelopeDebugEvent(envelope, 'envelope-running', result)
+    return {
+      kind: 'started',
+      envelope,
+      result,
+      future: this.futures.get(envelope.envelopeId),
+    }
+  }
+
   public resolveEnvelope(
     envelopeId: string,
     result: WorkspaceEnvelopeResult
@@ -195,9 +271,7 @@ class WorkspaceCrewBroker {
     const resolved = this.futures.resolve(envelopeId, result) ?? result
     const envelope = this.futures.get(envelopeId)?.envelope ?? this.envelopes.get(envelopeId)
     if (envelope) {
-      this.mailbox.remove(envelopeId)
-      this.resultsByEnvelopeId.set(envelopeId, resolved)
-      this.registry.updateLastEnvelopeStatus(envelope.toInstanceId, resolved.status)
+      this.completeEnvelopeLifecycle(envelope, resolved)
       this.recordEnvelopeDebugEvent(envelope, 'envelope-resolved', resolved)
     }
     return resolved
@@ -208,9 +282,7 @@ class WorkspaceCrewBroker {
     for (const result of results) {
       const envelope = this.futures.get(result.envelopeId)?.envelope
       if (!envelope) continue
-      this.mailbox.remove(envelope.envelopeId)
-      this.resultsByEnvelopeId.set(envelope.envelopeId, result)
-      this.registry.updateLastEnvelopeStatus(envelope.toInstanceId, result.status)
+      this.completeEnvelopeLifecycle(envelope, result)
       this.recordEnvelopeDebugEvent(envelope, 'envelope-timeout', result)
     }
     return results
@@ -221,9 +293,7 @@ class WorkspaceCrewBroker {
     if (result) {
       const envelope = this.futures.get(envelopeId)?.envelope ?? this.envelopes.get(envelopeId)
       if (envelope) {
-        this.mailbox.remove(envelopeId)
-        this.resultsByEnvelopeId.set(envelopeId, result)
-        this.registry.updateLastEnvelopeStatus(envelope.toInstanceId, result.status)
+        this.completeEnvelopeLifecycle(envelope, result)
         this.recordEnvelopeDebugEvent(envelope, 'envelope-cancelled', result)
       }
       return result
@@ -238,9 +308,7 @@ class WorkspaceCrewBroker {
         code: 'cancelled',
         message: reason,
       })
-      this.mailbox.remove(envelopeId)
-      this.resultsByEnvelopeId.set(envelopeId, cancelled)
-      this.registry.updateLastEnvelopeStatus(envelope.toInstanceId, cancelled.status)
+      this.completeEnvelopeLifecycle(envelope, cancelled)
       this.recordEnvelopeDebugEvent(envelope, 'envelope-cancelled', cancelled)
       return cancelled
     }
@@ -290,10 +358,10 @@ class WorkspaceCrewBroker {
       }
     }
 
-    this.registry.setInstanceStatus(instanceId, WorkspaceInstanceStatus.Suspended)
-    for (const running of this.runningInstanceIdsByCrew.values()) {
-      running.delete(instanceId)
-    }
+    this.registry.setInstanceStatus(instanceId, WorkspaceInstanceStatus.Suspended, {
+      runStatus: WorkspaceRunStatus.Interrupted,
+    })
+    this.clearRunningSlots(instanceId)
     return cancelled
   }
 
@@ -312,6 +380,14 @@ class WorkspaceCrewBroker {
 
   public drainMailbox(instanceId: string): ReturnType<PriorityMailbox['drain']> {
     return this.mailbox.drain(instanceId)
+  }
+
+  public getEnvelope(envelopeId: string): Nullable<WorkspaceEnvelope> {
+    return toNullable(this.envelopes.get(envelopeId))
+  }
+
+  public getEnvelopeResult(envelopeId: string): Nullable<WorkspaceEnvelopeResult> {
+    return toNullable(this.resultsByEnvelopeId.get(envelopeId))
   }
 
   public getRunningInstanceCount(parentCrewSessionId: string): number {
@@ -349,6 +425,9 @@ class WorkspaceCrewBroker {
     }
     this.nextDebugSequence += 1
     this.debugEvents.push(event)
+    for (const listener of this.debugEventListeners) {
+      listener(event)
+    }
     return event
   }
 
@@ -358,7 +437,8 @@ class WorkspaceCrewBroker {
 
   public buildDebugSnapshot(
     parentCrewSessionId: string,
-    selectedScope: WorkspaceCrewDebugScope = { kind: 'crew' }
+    selectedScope: WorkspaceCrewDebugScope = { kind: 'crew' },
+    options: WorkspaceCrewDebugSnapshotOptions = {}
   ): CrewDebugSnapshot {
     return buildCrewDebugSnapshot({
       parentCrewSessionId,
@@ -374,6 +454,16 @@ class WorkspaceCrewBroker {
             to?.parentCrewSessionId === parentCrewSessionId
           )
         }),
+      deadlineFutures: this.futures.snapshot().map((future) => ({
+        envelopeId: future.envelopeId,
+        correlationId: future.correlationId,
+        fromInstanceId: future.fromInstanceId,
+        toInstanceId: future.toInstanceId,
+        deadlineAt: future.deadlineAt,
+        state: future.state,
+        resultStatus: toNullable(future.result?.status),
+      })),
+      idleSuspendPendingCount: options.idleSuspendPendingCount,
       resultsByEnvelopeId: this.resultsByEnvelopeId,
       events: this.listDebugEvents(parentCrewSessionId),
     })
@@ -453,11 +543,63 @@ class WorkspaceCrewBroker {
     this.runningInstanceIdsByCrew.set(parentCrewSessionId, created)
     return created
   }
+
+  private completeEnvelopeLifecycle(
+    envelope: WorkspaceEnvelope,
+    result: WorkspaceEnvelopeResult
+  ): void {
+    this.mailbox.remove(envelope.envelopeId)
+    this.resultsByEnvelopeId.set(envelope.envelopeId, result)
+    this.registry.updateLastEnvelopeStatus(envelope.toInstanceId, result.status)
+    if (!isTerminalWorkspaceEnvelopeStatus(result.status)) return
+
+    const target = this.registry.getInstance(envelope.toInstanceId)
+    if (target && this.runningEnvelopeIds.delete(envelope.envelopeId)) {
+      const remainingWorkerCount = this.releaseRunningSlot(target)
+      if (remainingWorkerCount === 0 && target.status !== WorkspaceInstanceStatus.Suspended) {
+        this.registry.setInstanceStatus(target.instanceId, WorkspaceInstanceStatus.Idle)
+      }
+    }
+
+    if (!this.hasPendingEnvelopeFrom(envelope.fromInstanceId)) {
+      const requester = this.registry.getInstance(envelope.fromInstanceId)
+      if (requester && requester.status !== WorkspaceInstanceStatus.Suspended) {
+        this.registry.setInstanceStatus(requester.instanceId, WorkspaceInstanceStatus.Idle)
+      }
+    }
+  }
+
+  private releaseRunningSlot(instance: WorkspaceInstance): number {
+    const currentWorkerCount = this.runningWorkerCountsByInstance.get(instance.instanceId) ?? 0
+    if (currentWorkerCount <= 0) return 0
+    const remainingWorkerCount = currentWorkerCount - 1
+    if (remainingWorkerCount > 0) {
+      this.runningWorkerCountsByInstance.set(instance.instanceId, remainingWorkerCount)
+      return remainingWorkerCount
+    }
+
+    this.runningWorkerCountsByInstance.delete(instance.instanceId)
+    this.ensureRunningSet(instance.parentCrewSessionId).delete(instance.instanceId)
+    return 0
+  }
+
+  private clearRunningSlots(instanceId: string): void {
+    const instance = this.registry.getInstance(instanceId)
+    this.runningWorkerCountsByInstance.delete(instanceId)
+    if (!instance) {
+      for (const running of this.runningInstanceIdsByCrew.values()) {
+        running.delete(instanceId)
+      }
+      return
+    }
+    this.ensureRunningSet(instance.parentCrewSessionId).delete(instanceId)
+  }
 }
 
 export { WorkspaceCrewBroker }
 export type {
   WorkspaceCrewBrokerOptions,
+  WorkspaceCrewBrokerStartResult,
   WorkspaceCrewBrokerSubmitResult,
   WorkspaceCrewDebugEventInput,
 }

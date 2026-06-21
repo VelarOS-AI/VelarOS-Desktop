@@ -188,6 +188,7 @@ export function createSession(
     debugIpcTrace: [],
     executionGraph: null,
     workerThreads: [],
+    crewAgentRuns: [],
     checkpoints: createCheckpointTimeline(),
     headSnapshot: null,
     messagePaging: {
@@ -220,7 +221,7 @@ export interface CreateFreshSessionOptions {
   goalMode?: boolean
   pureChatMode?: boolean
   space?: WorkspaceSpaceKindValue
-  projectRef?: Nullable<string>
+  projectRef?: LooseOptional<string>
 }
 
 export function createFreshSession({

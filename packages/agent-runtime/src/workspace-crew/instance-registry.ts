@@ -16,6 +16,10 @@ interface WorkspaceInstanceRegistryOptions {
   now?: () => number
 }
 
+interface SetWorkspaceInstanceStatusOptions {
+  runStatus?: WorkspaceRunStatusValue
+}
+
 function mapInstanceStatusToRunStatus(status: WorkspaceInstanceStatusValue): WorkspaceRunStatusValue {
   switch (status) {
     case WorkspaceInstanceStatusValues.Running:
@@ -23,7 +27,7 @@ function mapInstanceStatusToRunStatus(status: WorkspaceInstanceStatusValue): Wor
     case WorkspaceInstanceStatusValues.Blocked:
       return WorkspaceRunStatus.Blocked
     case WorkspaceInstanceStatusValues.Suspended:
-      return WorkspaceRunStatus.Interrupted
+      return WorkspaceRunStatus.Suspended
     case WorkspaceInstanceStatusValues.Ready:
     case WorkspaceInstanceStatusValues.Idle:
       return WorkspaceRunStatus.Idle
@@ -105,7 +109,8 @@ class WorkspaceInstanceRegistry {
 
   public setInstanceStatus(
     instanceId: string,
-    status: WorkspaceInstanceStatusValue
+    status: WorkspaceInstanceStatusValue,
+    options: SetWorkspaceInstanceStatusOptions = {}
   ): Nullable<WorkspaceInstance> {
     const current = this.instances.get(instanceId)
     if (!current) return null
@@ -115,7 +120,7 @@ class WorkspaceInstanceRegistry {
     const runId = this.instanceRunIds.get(instanceId)
     if (runId) {
       this.patchAgentRun(runId, {
-        runStatus: mapInstanceStatusToRunStatus(status),
+        runStatus: options.runStatus ?? mapInstanceStatusToRunStatus(status),
         updatedAt: now,
       })
     }
@@ -158,7 +163,9 @@ class WorkspaceInstanceRegistry {
         instance.status !== WorkspaceInstanceStatusValues.Blocked
       ) continue
 
-      this.setInstanceStatus(instance.instanceId, WorkspaceInstanceStatusValues.Suspended)
+      this.setInstanceStatus(instance.instanceId, WorkspaceInstanceStatusValues.Suspended, {
+        runStatus: WorkspaceRunStatus.Interrupted,
+      })
       const run = this.getAgentRunForInstance(instance.instanceId)
       if (run) reconciled.push(run)
     }
@@ -221,4 +228,4 @@ function groupAgentRunsByWorkspace(runs: readonly AgentRunRecord[]): AgentRunWor
 }
 
 export { groupAgentRunsByWorkspace, WorkspaceInstanceRegistry }
-export type { WorkspaceInstanceRegistryOptions }
+export type { SetWorkspaceInstanceStatusOptions, WorkspaceInstanceRegistryOptions }

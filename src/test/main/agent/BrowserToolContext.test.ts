@@ -75,6 +75,117 @@ test('BrowserToolContext waits for user idle and emits browser wait phase before
   assert.deepEqual(calls, ['openPage', 'inspectPage'])
 })
 
+test('BrowserToolContext routes crew browser page actions through the injected lease gate', async () => {
+  const calls: string[] = []
+  const browserContext = {
+    url: 'https://example.com/',
+    workspaceRoot: '/tmp/browser-workspace',
+  }
+  const browserRuntime = {
+    waitForUserActivityIdle: async () => {
+      calls.push('raw-idle')
+      return { waited: true, waitedMs: 50 }
+    },
+    withModelAction: async (_sessionId: string, action: () => Promise<unknown>) => {
+      calls.push('raw-model')
+      return action()
+    },
+    openPage: async () => {
+      calls.push('openPage')
+    },
+    inspectPage: async () => {
+      calls.push('inspectPage')
+      return { url: browserContext.url, title: 'Example' }
+    },
+  }
+
+  const browser = new BrowserToolContext().buildBrowser({
+    abortSignal: new AbortController().signal,
+    browserRuntime: browserRuntime as any,
+    browserSessionId: 'session-1:workspace-lane:browser-1',
+    projectSessionId: 'session-1',
+    getBrowserContext: () => browserContext,
+    isBrowserModeActive: () => true,
+    workspaceCrewBrowserLease: {
+      runPageAction: async ({ action }: { action: () => Promise<unknown> }) => {
+        calls.push('lease:start')
+        try {
+          return await action()
+        } finally {
+          calls.push('lease:end')
+        }
+      },
+    },
+    workspaceRootService: {
+      getBrowserSiteContext: () => browserContext,
+      hasActiveProjectRoot: () => false,
+      enterBrowserSiteContext: () => browserContext,
+      clearBrowserSiteContext: () => undefined,
+    } as any,
+  } as any)
+
+  await browser.inspectPage()
+
+  assert.deepEqual(calls, ['lease:start', 'openPage', 'inspectPage', 'lease:end'])
+})
+
+test('BrowserToolContext marks cookie-sensitive crew browser actions for capability leasing', async () => {
+  const needsCookieCapability: unknown[] = []
+  const browserContext = {
+    url: 'https://example.com/',
+    workspaceRoot: '/tmp/browser-workspace',
+  }
+  const browserRuntime = {
+    openPage: async () => undefined,
+    readPageStorage: async () => ({
+      url: browserContext.url,
+      cookies: [],
+      capturedAt: Date.now(),
+    }),
+    fetchResource: async () => ({
+      url: browserContext.url,
+      path: '/tmp/browser-workspace/artifacts/file.txt',
+      relativePath: 'artifacts/file.txt',
+      mimeType: 'text/plain',
+      bytes: 0,
+      status: 200,
+      capturedAt: Date.now(),
+    }),
+  }
+
+  const browser = new BrowserToolContext().buildBrowser({
+    abortSignal: new AbortController().signal,
+    browserRuntime: browserRuntime as any,
+    browserSessionId: 'session-1:workspace-lane:browser-1',
+    projectSessionId: 'session-1',
+    getBrowserContext: () => browserContext,
+    isBrowserModeActive: () => true,
+    workspaceCrewBrowserLease: {
+      runPageAction: async ({
+        action,
+        needsCookieCapability: needsCookieCapabilityInput,
+      }: {
+        action: () => Promise<unknown>
+        needsCookieCapability?: boolean
+      }) => {
+        needsCookieCapability.push(needsCookieCapabilityInput)
+        return action()
+      },
+    },
+    workspaceRootService: {
+      getBrowserSiteContext: () => browserContext,
+      hasActiveProjectRoot: () => false,
+      enterBrowserSiteContext: () => browserContext,
+      clearBrowserSiteContext: () => undefined,
+    } as any,
+  } as any)
+
+  await browser.readPageStorage({ includeCookies: true })
+  await browser.fetchResource({ url: browserContext.url, savePath: 'artifacts/file.txt' })
+
+  assert.deepEqual(needsCookieCapability, [true, true])
+})
+
 test('BrowserToolContext blocks browser runtime calls denied by action policy', async () => {
   const calls: string[] = []
   const browserContext = {

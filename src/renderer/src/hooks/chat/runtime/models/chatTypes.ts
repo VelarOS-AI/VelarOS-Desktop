@@ -244,6 +244,50 @@ export interface ChatWorkerThread {
   messages: ChatMessage[]
 }
 
+export type ChatWorkspaceCrewRunStatus =
+  | 'idle'
+  | 'running'
+  | 'blocked'
+  | 'awaiting-input'
+  | 'suspended'
+  | 'interrupted'
+  | 'completed'
+  | 'failed'
+
+export type ChatWorkspaceCrewEnvelopeStatus =
+  | 'accepted'
+  | 'running'
+  | 'completed'
+  | 'failed'
+  | 'timeout'
+  | 'rejected'
+  | 'cancelled'
+
+export interface ChatWorkspaceCrewArtifactRef {
+  artifactId: string
+  kind: string
+  label: string
+  ref: string
+}
+
+export interface ChatWorkspaceCrewAgentRunRecord {
+  runId: string
+  parentCrewSessionId: string
+  instanceId: string
+  laneSourceSessionId: string
+  runKind: 'principal' | 'background'
+  spaceKind: WorkspaceSpaceKind
+  workspaceRoot: Nullable<string>
+  title: string
+  runStatus: ChatWorkspaceCrewRunStatus
+  lastEnvelopeStatus: Nullable<ChatWorkspaceCrewEnvelopeStatus>
+  createdAt: number
+  updatedAt: number
+  transcriptRef: string
+  debugRef: string
+  artifactRefs: ChatWorkspaceCrewArtifactRef[]
+}
+
 /**
  * 会话级时间旅行检查点（轻量、按边界而非快照消息）。
  *
@@ -361,6 +405,8 @@ export interface ChatSession {
   debugIpcTrace: DebugIpcTapEvent[]
   executionGraph: Nullable<StreamExecutionGraphPayload>
   workerThreads: ChatWorkerThread[]
+  /** Crew workspace 后台 lane 的薄投影；完整 transcript/debug 仍通过 ref 指向既有存储。 */
+  crewAgentRuns: ChatWorkspaceCrewAgentRunRecord[]
   /** 会话级时间旅行：检查点时间线（非破坏式前进/后退）。属于当前活动分支。 */
   checkpoints: ConversationCheckpointTimeline
   /** 时间旅行期间暂存的头部状态；null 表示停在头部（未在时间旅行）。属于当前活动分支。 */
@@ -440,4 +486,5 @@ export type StoredChatSession = Omit<
   debugNetworkTrace?: DebugNetworkEntry[]
   debugIpcTrace?: DebugIpcTapEvent[]
   workerThreads?: ChatWorkerThread[]
+  crewAgentRuns?: ChatWorkspaceCrewAgentRunRecord[]
 }

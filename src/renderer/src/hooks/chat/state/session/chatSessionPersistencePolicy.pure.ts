@@ -124,6 +124,26 @@ function buildRuntimeInteractionFingerprint(session: ChatSession): Record<string
   }
 }
 
+function buildCrewAgentRunsFingerprint(session: ChatSession): Array<Record<string, unknown>> {
+  return session.crewAgentRuns.map((run) => ({
+    runId: run.runId,
+    parentCrewSessionId: run.parentCrewSessionId,
+    instanceId: run.instanceId,
+    laneSourceSessionId: run.laneSourceSessionId,
+    runKind: run.runKind,
+    spaceKind: run.spaceKind,
+    workspaceRoot: run.workspaceRoot,
+    title: run.title,
+    runStatus: run.runStatus,
+    lastEnvelopeStatus: run.lastEnvelopeStatus,
+    createdAt: run.createdAt,
+    updatedAt: run.updatedAt,
+    transcriptRef: run.transcriptRef,
+    debugRef: run.debugRef,
+    artifactRefs: run.artifactRefs,
+  }))
+}
+
 export function buildImmediateChatSessionPersistenceFingerprint(session: ChatSession): string {
   if (!shouldPersistChatSessionToDisk(session)) return ''
 
@@ -139,6 +159,7 @@ export function buildImmediateChatSessionPersistenceFingerprint(session: ChatSes
     checkpoints: buildCheckpointStructureFingerprint(session.checkpoints),
     branches: session.branches.map(buildBranchStructureFingerprint),
     runtimeInteraction: buildRuntimeInteractionFingerprint(session),
+    crewAgentRuns: buildCrewAgentRunsFingerprint(session),
     projectRef: session.projectRef,
     workspaceSourceRoot: session.workspaceSourceRoot,
   })

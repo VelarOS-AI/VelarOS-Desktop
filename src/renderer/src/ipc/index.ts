@@ -168,6 +168,20 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.Chat_LoadSessionWorkspacePayloads, { sessionId }),
     getChatContextRetrievalIndexDiagnostics: (sessionId) =>
       invokeIpc(IpcChannel.Chat_GetContextRetrievalIndexDiagnostics, { sessionId }),
+    getWorkspaceCrewPresenceSnapshot: (sessionId) =>
+      invokeIpc(IpcChannel.Chat_GetWorkspaceCrewPresenceSnapshot, { sessionId }),
+    getWorkspaceCrewDebugSnapshot: (request) =>
+      invokeIpc(IpcChannel.Chat_GetWorkspaceCrewDebugSnapshot, request),
+    onWorkspaceCrewDebugSnapshotChanged: (listener) =>
+      onIpc(IpcChannel.Chat_WorkspaceCrewDebugSnapshotChanged, listener),
+    cancelWorkspaceCrewInstance: (request) =>
+      invokeIpc(IpcChannel.Chat_CancelWorkspaceCrewInstance, request),
+    retryWorkspaceCrewEnvelope: (request) =>
+      invokeIpc(IpcChannel.Chat_RetryWorkspaceCrewEnvelope, request),
+    reconcileWorkspaceCrewSession: (request) =>
+      invokeIpc(IpcChannel.Chat_ReconcileWorkspaceCrewSession, request),
+    clearWorkspaceCrewSession: (request) =>
+      invokeIpc(IpcChannel.Chat_ClearWorkspaceCrewSession, request),
     listActiveContext: (sessionId) => invokeIpc(IpcChannel.Chat_ListActiveContext, { sessionId }),
     assessActiveContextGovernance: (request) =>
       invokeIpc(IpcChannel.Chat_AssessActiveContextGovernance, request),

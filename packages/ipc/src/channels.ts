@@ -20,6 +20,13 @@ export enum IpcChannel {
   Chat_PersistSessionWorkspacePayloadsSync = 'chat:persist-session-workspace-payloads-sync',
   Chat_LoadSessionWorkspacePayloads = 'chat:load-session-workspace-payloads',
   Chat_GetContextRetrievalIndexDiagnostics = 'chat:get-context-retrieval-index-diagnostics',
+  Chat_GetWorkspaceCrewPresenceSnapshot = 'chat:get-workspace-crew-presence-snapshot',
+  Chat_GetWorkspaceCrewDebugSnapshot = 'chat:get-workspace-crew-debug-snapshot',
+  Chat_WorkspaceCrewDebugSnapshotChanged = 'chat:workspace-crew-debug-snapshot-changed',
+  Chat_CancelWorkspaceCrewInstance = 'chat:cancel-workspace-crew-instance',
+  Chat_RetryWorkspaceCrewEnvelope = 'chat:retry-workspace-crew-envelope',
+  Chat_ReconcileWorkspaceCrewSession = 'chat:reconcile-workspace-crew-session',
+  Chat_ClearWorkspaceCrewSession = 'chat:clear-workspace-crew-session',
   /** 异步保存单个 session 完整状态到磁盘文件。 */
   Chat_SaveSessionState = 'chat:save-session-state',
   /** 同步保存（beforeunload 专用），主进程用 writeFileSync 阻塞写入后才返回。 */

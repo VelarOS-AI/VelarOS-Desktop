@@ -2,11 +2,15 @@ import { mapWorkspaceEnvelopeStatusToExecutionTaskStatus } from './envelope-stat
 import type {
   AgentRunRecord,
   CrewDebugSnapshot,
+  WorkspaceCrewDeadlineFutureSnapshot,
+  WorkspaceCrewDeadlineSnapshot,
   WorkspaceCrewDebugEvent,
   WorkspaceCrewDebugScope,
+  WorkspaceCrewReaperSnapshot,
   WorkspaceEnvelope,
   WorkspaceEnvelopeDebugEntry,
   WorkspaceEnvelopeResult,
+  WorkspaceEnvelopeStatusValue,
   WorkspaceInstance,
   WorkspaceToolSpaceDebugSnapshot,
   WorkspaceWaitForGraphSnapshot,
@@ -19,6 +23,8 @@ interface BuildCrewDebugSnapshotInput {
   instances: WorkspaceInstance[]
   runs: AgentRunRecord[]
   envelopes: WorkspaceEnvelope[]
+  deadlineFutures: WorkspaceCrewDeadlineFutureSnapshot[]
+  idleSuspendPendingCount?: number
   resultsByEnvelopeId: ReadonlyMap<string, WorkspaceEnvelopeResult>
   events: WorkspaceCrewDebugEvent[]
 }
@@ -54,6 +60,7 @@ function summarizePrompt(prompt: string): string {
 
 function buildEnvelopeDebugEntry(
   envelope: WorkspaceEnvelope,
+  future: Nullable<WorkspaceCrewDeadlineFutureSnapshot>,
   result: Nullable<WorkspaceEnvelopeResult>
 ): WorkspaceEnvelopeDebugEntry {
   const status = result?.status ?? WorkspaceEnvelopeStatus.Accepted
@@ -74,6 +81,7 @@ function buildEnvelopeDebugEntry(
       contextRefCount: envelope.contextRefs.length,
       readonly: envelope.constraints.readonly,
     },
+    future,
     result,
   }
 }
@@ -104,6 +112,59 @@ function buildWaitForGraph(envelopes: readonly WorkspaceEnvelope[]): WorkspaceWa
       envelopeId: envelope.envelopeId,
       correlationId: envelope.correlationId,
     })),
+  }
+}
+
+function buildDeadlineSnapshot(
+  envelopes: readonly WorkspaceEnvelope[],
+  deadlineFutures: readonly WorkspaceCrewDeadlineFutureSnapshot[]
+): WorkspaceCrewDeadlineSnapshot {
+  const envelopeIds = new Set(envelopes.map((envelope) => envelope.envelopeId))
+  const futures = deadlineFutures.filter((future) => envelopeIds.has(future.envelopeId))
+  const pendingDeadlines = futures
+    .filter((future) => future.state === 'pending')
+    .map((future) => future.deadlineAt)
+  return {
+    pendingCount: pendingDeadlines.length,
+    nextDeadlineAt: pendingDeadlines.isEmpty ? null : Math.min(...pendingDeadlines),
+    futures,
+  }
+}
+
+function isTerminalEnvelopeStatus(status: WorkspaceEnvelopeStatusValue): boolean {
+  return (
+    status === WorkspaceEnvelopeStatus.Completed ||
+    status === WorkspaceEnvelopeStatus.Failed ||
+    status === WorkspaceEnvelopeStatus.Timeout ||
+    status === WorkspaceEnvelopeStatus.Rejected ||
+    status === WorkspaceEnvelopeStatus.Cancelled
+  )
+}
+
+function buildReaperSnapshot(input: {
+  runs: readonly AgentRunRecord[]
+  envelopes: readonly WorkspaceEnvelope[]
+  resultsByEnvelopeId: ReadonlyMap<string, WorkspaceEnvelopeResult>
+  deadlinePendingCount: number
+  idleSuspendPendingCount: number
+}): WorkspaceCrewReaperSnapshot {
+  const envelopeStatuses = input.envelopes.map(
+    (envelope) => input.resultsByEnvelopeId.get(envelope.envelopeId)?.status ??
+      WorkspaceEnvelopeStatus.Accepted
+  )
+  const terminalEnvelopeCount = envelopeStatuses.filter(isTerminalEnvelopeStatus).length
+  return {
+    deadlinePendingCount: input.deadlinePendingCount,
+    idleSuspendPendingCount: input.idleSuspendPendingCount,
+    pendingCleanupCount: input.deadlinePendingCount + input.idleSuspendPendingCount,
+    activeRunCount: input.runs.filter(
+      (run) => run.runStatus === 'running' || run.runStatus === 'blocked'
+    ).length,
+    blockedRunCount: input.runs.filter((run) => run.runStatus === 'blocked').length,
+    suspendedRunCount: input.runs.filter((run) => run.runStatus === 'suspended').length,
+    interruptedRunCount: input.runs.filter((run) => run.runStatus === 'interrupted').length,
+    cancellableEnvelopeCount: envelopeStatuses.length - terminalEnvelopeCount,
+    terminalEnvelopeCount,
   }
 }
 
@@ -150,6 +211,7 @@ function buildCrewDebugSnapshot(input: BuildCrewDebugSnapshotInput): CrewDebugSn
     }
     return false
   })
+  const deadlineSnapshot = buildDeadlineSnapshot(envelopes, input.deadlineFutures)
 
   return {
     parentCrewSessionId: input.parentCrewSessionId,
@@ -159,10 +221,21 @@ function buildCrewDebugSnapshot(input: BuildCrewDebugSnapshotInput): CrewDebugSn
     envelopes: envelopes.map((envelope) =>
       buildEnvelopeDebugEntry(
         envelope,
+        toNullable(
+          input.deadlineFutures.find((future) => future.envelopeId === envelope.envelopeId)
+        ),
         toNullable(input.resultsByEnvelopeId.get(envelope.envelopeId))
       )
     ),
     waitForGraph: buildWaitForGraph(envelopes),
+    deadlineSnapshot,
+    reaperSnapshot: buildReaperSnapshot({
+      runs,
+      envelopes,
+      resultsByEnvelopeId: input.resultsByEnvelopeId,
+      deadlinePendingCount: deadlineSnapshot.pendingCount,
+      idleSuspendPendingCount: input.idleSuspendPendingCount ?? 0,
+    }),
     leaseSnapshot: { leases: [] },
     toolSpaceSnapshot: buildToolSpaceSnapshot(instances),
     events: events.map(sanitizeCrewDebugEvent),

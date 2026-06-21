@@ -1,6 +1,6 @@
 import type { ModelMessage } from 'ai'
 
-import type { ExecutionRecord } from '@velaros/core/types'
+import type { ChatWorkspaceCrewDebugScope, ExecutionRecord } from '@velaros/core/types'
 
 import type { AgentRunner, AgentRunnerConfig } from '../agent/AgentRunner'
 
@@ -71,6 +71,64 @@ class SoloExecutionService {
         })
       },
     })
+  }
+
+  public getWorkspaceCrewPresenceSnapshot(
+    sessionId: string
+  ): Nullable<Record<string, unknown>> {
+    return this.agentRunner.getWorkspaceCrewPresenceSnapshot(sessionId) as Nullable<Record<
+      string,
+      unknown
+    >>
+  }
+
+  public getWorkspaceCrewDebugSnapshot(
+    sessionId: string,
+    selectedScope: ChatWorkspaceCrewDebugScope
+  ): Nullable<Record<string, unknown>> {
+    return this.agentRunner.getWorkspaceCrewDebugSnapshot(sessionId, selectedScope) as Nullable<
+      Record<string, unknown>
+    >
+  }
+
+  public cancelWorkspaceCrewInstance(
+    sessionId: string,
+    instanceId: string,
+    reason?: string
+  ): Array<Record<string, unknown>> {
+    return this.agentRunner.cancelWorkspaceCrewInstance(sessionId, instanceId, reason) as unknown as Array<
+      Record<string, unknown>
+    >
+  }
+
+  public async retryWorkspaceCrewEnvelope(
+    sessionId: string,
+    envelopeId: string,
+    reason?: string
+  ): Promise<Record<string, unknown>> {
+    return this.agentRunner.retryWorkspaceCrewEnvelope(
+      sessionId,
+      envelopeId,
+      reason
+    ) as unknown as Record<string, unknown>
+  }
+
+  public reconcileWorkspaceCrewSession(
+    sessionId: string,
+    reason?: string
+  ): Array<Record<string, unknown>> {
+    return this.agentRunner.reconcileWorkspaceCrewSession(sessionId, reason) as unknown as Array<
+      Record<string, unknown>
+    >
+  }
+
+  public clearWorkspaceCrewSession(
+    sessionId: string,
+    reason?: string
+  ): Array<Record<string, unknown>> {
+    return this.agentRunner.clearWorkspaceCrewSession(sessionId, reason) as unknown as Array<
+      Record<string, unknown>
+    >
   }
 }
 

@@ -9,11 +9,15 @@ import {
 } from '@/config/pages.config'
 
 type SidebarPaneSession = Pick<ChatSession, 'kind'>
+type SidebarCrewRunSession = Pick<ChatSession, 'id'> & {
+  crewAgentRuns?: readonly SidebarCrewAgentRunRecord[]
+}
 type SidebarCrewRunStatus =
   | 'idle'
   | 'running'
   | 'blocked'
   | 'awaiting-input'
+  | 'suspended'
   | 'interrupted'
   | 'completed'
   | 'failed'
@@ -120,4 +124,34 @@ export function resolveCrewAgentRunSidebarGroups({
     })
 
   return [...groups.values()]
+}
+
+export function isSidebarCrewAgentRunGroupCancellable(group: SidebarCrewAgentRunGroup): boolean {
+  const latestRun = group.runs.at(-1)
+  if (!latestRun) return false
+
+  if (
+    latestRun.runStatus === 'running' ||
+    latestRun.runStatus === 'blocked' ||
+    latestRun.runStatus === 'awaiting-input' ||
+    latestRun.runStatus === 'suspended'
+  ) return true
+
+  return latestRun.lastEnvelopeStatus === 'accepted' || latestRun.lastEnvelopeStatus === 'running'
+}
+
+export function resolveActiveSidebarCrewAgentRunGroups({
+  activeSessionId,
+  sessions,
+}: {
+  activeSessionId: string
+  sessions: readonly SidebarCrewRunSession[]
+}): SidebarCrewAgentRunGroup[] {
+  const activeSession = sessions.find((session) => session.id === activeSessionId)
+  if (!activeSession) return []
+
+  return resolveCrewAgentRunSidebarGroups({
+    parentCrewSessionId: activeSessionId,
+    runs: activeSession.crewAgentRuns ?? [],
+  })
 }

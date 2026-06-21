@@ -19,6 +19,7 @@ export interface SidebarControl {
   onNavigate: (page: PageId) => void
   collapsed: boolean
   onToggleSidebar: () => void
+  onOpenChatDebugPanel?: () => void
 }
 
 export interface SidebarHeaderControl {

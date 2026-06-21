@@ -81,6 +81,7 @@ function createSession(
     debugIpcTrace: [],
     executionGraph: null,
     workerThreads: [],
+    crewAgentRuns: [],
     checkpoints: { checkpoints: [], activeCheckpointId: null },
     headSnapshot: null,
     branches: [

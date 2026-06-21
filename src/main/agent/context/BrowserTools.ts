@@ -1,5 +1,5 @@
 import { AppError } from '@velaros/core/error'
-import type { BrowserActionPolicyConfig } from '@velaros/core/types'
+import type { BrowserActionPolicyConfig, BrowserSiteContext } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
 
 import { createBrowserWorkspaceFileAccess } from '../../BrowserWorkspaceFileAccess'
@@ -23,6 +23,7 @@ interface BuildBrowserToolContextArgs {
   browserActionPolicy?: BrowserActionPolicyConfig
   browserRuntime?: ToolBrowserRuntimeApi
   browserSessionId: string
+  workspaceCrewBrowserLease?: WorkspaceCrewBrowserLeaseToolGate
   projectSessionId: string
   codingSession?: ToolCodingSessionApi
   events?: ExecutionEventBus
@@ -30,6 +31,18 @@ interface BuildBrowserToolContextArgs {
   getBrowserContext: ToolBrowserApi['getContext']
   isBrowserModeActive: ToolBrowserApi['isActive']
   workspaceRootService: WorkspaceRootService
+}
+
+interface WorkspaceCrewBrowserPageActionInput<T> {
+  browserSessionId: string
+  browserContext: BrowserSiteContext
+  abortSignal: AbortSignal
+  needsCookieCapability?: boolean
+  action: () => Promise<T>
+}
+
+interface WorkspaceCrewBrowserLeaseToolGate {
+  runPageAction: <T>(input: WorkspaceCrewBrowserPageActionInput<T>) => Promise<T>
 }
 
 /**
@@ -391,7 +404,8 @@ class BrowserToolContext {
               browserContext,
               options,
               args.abortSignal
-            )
+            ),
+          { needsCookieCapability: true }
         ),
       listMediaSources: (options) =>
         this.runPolicyCheckedBrowserRuntimeAction(
@@ -439,7 +453,8 @@ class BrowserToolContext {
               browserContext,
               options,
               args.abortSignal
-            )
+            ),
+          { needsCookieCapability: options?.includeCookies ? true : undefined }
         ),
       evaluateScript: (options) =>
         this.runPolicyCheckedBrowserRuntimeAction(
@@ -483,12 +498,27 @@ class BrowserToolContext {
    */
   private async runWithActiveBrowserRuntime<T>(
     args: BuildBrowserToolContextArgs,
-    action: (browserContext: NonNullable<ReturnType<ToolBrowserApi['getContext']>>) => Promise<T>
+    action: (browserContext: NonNullable<ReturnType<ToolBrowserApi['getContext']>>) => Promise<T>,
+    options: { needsCookieCapability?: boolean } = {}
   ): Promise<T> {
     const browserContext = args.getBrowserContext()
     if (!browserContext) {
       throw new AppError('VALIDATION', '当前还没有激活浏览器网站工作区。')
     }
+
+    const runAction = async () => {
+      await args.browserRuntime!.openPage(args.browserSessionId, browserContext, args.abortSignal)
+      return action(browserContext)
+    }
+
+    if (args.workspaceCrewBrowserLease)
+      return args.workspaceCrewBrowserLease.runPageAction({
+        browserSessionId: args.browserSessionId,
+        browserContext,
+        abortSignal: args.abortSignal,
+        needsCookieCapability: options.needsCookieCapability,
+        action: runAction,
+      })
 
     await args.browserRuntime!.waitForUserActivityIdle?.(
       args.browserSessionId,
@@ -503,11 +533,6 @@ class BrowserToolContext {
       }
     )
 
-    const runAction = async () => {
-      await args.browserRuntime!.openPage(args.browserSessionId, browserContext, args.abortSignal)
-      return action(browserContext)
-    }
-
     if (args.browserRuntime!.withModelAction)
       return args.browserRuntime!.withModelAction(args.browserSessionId, runAction)
 
@@ -517,10 +542,11 @@ class BrowserToolContext {
   private async runPolicyCheckedBrowserRuntimeAction<T>(
     args: BuildBrowserToolContextArgs,
     request: BrowserActionPolicyRequest,
-    action: (browserContext: NonNullable<ReturnType<ToolBrowserApi['getContext']>>) => Promise<T>
+    action: (browserContext: NonNullable<ReturnType<ToolBrowserApi['getContext']>>) => Promise<T>,
+    options: { needsCookieCapability?: boolean } = {}
   ): Promise<T> {
     await this.enforceBrowserActionPolicy(args, request)
-    return this.runWithActiveBrowserRuntime(args, action)
+    return this.runWithActiveBrowserRuntime(args, action, options)
   }
 
   private async enforceBrowserActionPolicy(
@@ -559,4 +585,5 @@ class BrowserToolContext {
 }
 
 export { BrowserToolContext }
+export type { WorkspaceCrewBrowserLeaseToolGate }
 export { BrowserToolContext as AgentBrowserToolContextHelper }

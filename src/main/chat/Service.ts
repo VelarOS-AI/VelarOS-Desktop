@@ -33,6 +33,12 @@ import type {
   ChatStartupSessionStateResponse,
   ChatTranslateThinkingRequest,
   ChatTranslateThinkingResponse,
+  ChatWorkspaceCrewDebugSnapshotRequest,
+  ChatWorkspaceCrewEnvelopeRetryRequest,
+  ChatWorkspaceCrewInstanceCancelRequest,
+  ChatWorkspaceCrewPresenceSnapshotRequest,
+  ChatWorkspaceCrewSessionClearRequest,
+  ChatWorkspaceCrewSessionReconcileRequest,
   ExecutionAbortSubAgentWorkerRequest,
   ExecutionAbortSubAgentWorkerResult,
   ExecutionHasPendingInteractionRequest,
@@ -513,6 +519,59 @@ class ChatService {
     payload: ChatContextRetrievalIndexDiagnosticsRequest
   ): Promise<Nullable<ChatContextRetrievalIndexDiagnostics>> {
     return this.contextRetrievalService.getRetrievalIndexDiagnostics(payload.sessionId)
+  }
+
+  public handleGetWorkspaceCrewPresenceSnapshot(
+    payload: ChatWorkspaceCrewPresenceSnapshotRequest
+  ): Nullable<Record<string, unknown>> {
+    return this.executionCoordinator.getWorkspaceCrewPresenceSnapshot(payload.sessionId)
+  }
+
+  public handleGetWorkspaceCrewDebugSnapshot(
+    payload: ChatWorkspaceCrewDebugSnapshotRequest
+  ): Nullable<Record<string, unknown>> {
+    return this.executionCoordinator.getWorkspaceCrewDebugSnapshot(
+      payload.sessionId,
+      payload.selectedScope ?? { kind: 'crew' }
+    )
+  }
+
+  public handleCancelWorkspaceCrewInstance(
+    payload: ChatWorkspaceCrewInstanceCancelRequest
+  ): Array<Record<string, unknown>> {
+    return this.executionCoordinator.cancelWorkspaceCrewInstance(
+      payload.sessionId,
+      payload.instanceId,
+      toOptional(payload.reason)
+    )
+  }
+
+  public handleRetryWorkspaceCrewEnvelope(
+    payload: ChatWorkspaceCrewEnvelopeRetryRequest
+  ): Promise<Record<string, unknown>> {
+    return this.executionCoordinator.retryWorkspaceCrewEnvelope(
+      payload.sessionId,
+      payload.envelopeId,
+      toOptional(payload.reason)
+    )
+  }
+
+  public handleReconcileWorkspaceCrewSession(
+    payload: ChatWorkspaceCrewSessionReconcileRequest
+  ): Array<Record<string, unknown>> {
+    return this.executionCoordinator.reconcileWorkspaceCrewSession(
+      payload.sessionId,
+      toOptional(payload.reason)
+    )
+  }
+
+  public handleClearWorkspaceCrewSession(
+    payload: ChatWorkspaceCrewSessionClearRequest
+  ): Array<Record<string, unknown>> {
+    return this.executionCoordinator.clearWorkspaceCrewSession(
+      payload.sessionId,
+      toOptional(payload.reason)
+    )
   }
 
   /** 列出 session 下 status=active 的 Active Context artifact。 */

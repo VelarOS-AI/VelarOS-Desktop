@@ -47,6 +47,13 @@ import type {
   ChatStreamSnapshotRequest,
   ChatTranslateThinkingRequest,
   ChatTranslateThinkingResponse,
+  ChatWorkspaceCrewDebugSnapshotChangedEvent,
+  ChatWorkspaceCrewDebugSnapshotRequest,
+  ChatWorkspaceCrewEnvelopeRetryRequest,
+  ChatWorkspaceCrewInstanceCancelRequest,
+  ChatWorkspaceCrewPresenceSnapshotRequest,
+  ChatWorkspaceCrewSessionClearRequest,
+  ChatWorkspaceCrewSessionReconcileRequest,
   DevWorkbenchAbortRunRequest,
   DevWorkbenchAbortRunResult,
   DevWorkbenchAppendEventRequest,
@@ -283,6 +290,30 @@ export type IpcRequestContracts = {
   [IpcChannel.Chat_GetContextRetrievalIndexDiagnostics]: IpcRequestContract<
     ChatContextRetrievalIndexDiagnosticsRequest,
     Result<Nullable<ChatContextRetrievalIndexDiagnostics>>
+  >
+  [IpcChannel.Chat_GetWorkspaceCrewPresenceSnapshot]: IpcRequestContract<
+    ChatWorkspaceCrewPresenceSnapshotRequest,
+    Result<Nullable<Record<string, unknown>>>
+  >
+  [IpcChannel.Chat_GetWorkspaceCrewDebugSnapshot]: IpcRequestContract<
+    ChatWorkspaceCrewDebugSnapshotRequest,
+    Result<Nullable<Record<string, unknown>>>
+  >
+  [IpcChannel.Chat_CancelWorkspaceCrewInstance]: IpcRequestContract<
+    ChatWorkspaceCrewInstanceCancelRequest,
+    Result<Array<Record<string, unknown>>>
+  >
+  [IpcChannel.Chat_RetryWorkspaceCrewEnvelope]: IpcRequestContract<
+    ChatWorkspaceCrewEnvelopeRetryRequest,
+    Result<Record<string, unknown>>
+  >
+  [IpcChannel.Chat_ReconcileWorkspaceCrewSession]: IpcRequestContract<
+    ChatWorkspaceCrewSessionReconcileRequest,
+    Result<Array<Record<string, unknown>>>
+  >
+  [IpcChannel.Chat_ClearWorkspaceCrewSession]: IpcRequestContract<
+    ChatWorkspaceCrewSessionClearRequest,
+    Result<Array<Record<string, unknown>>>
   >
   [IpcChannel.Chat_SaveSessionState]: IpcRequestContract<ChatSaveSessionStateRequest, Result<void>>
   [IpcChannel.Chat_SaveSessionStateSync]: IpcRequestContract<ChatSaveSessionStateRequest, void>
@@ -789,6 +820,7 @@ export type IpcEventContracts = {
   [IpcChannel.Chat_StreamDelta]: IpcEventContract<ChatStreamDeltaEnvelope>
   [IpcChannel.Chat_StreamEvent]: IpcEventContract<ChatStreamEventEnvelope>
   [IpcChannel.Chat_DevSessionUpsert]: IpcEventContract<ChatDevSessionUpsertEvent>
+  [IpcChannel.Chat_WorkspaceCrewDebugSnapshotChanged]: IpcEventContract<ChatWorkspaceCrewDebugSnapshotChangedEvent>
   [IpcChannel.DevWorkbench_LedgerChanged]: IpcEventContract<DevWorkbenchLedgerChangedEvent>
   [IpcChannel.Memory_BackgroundJobFinished]: IpcEventContract<MemoryBackgroundJobFinishedEvent>
   [IpcChannel.Scheduler_TasksChanged]: IpcEventContract<ScheduledTasksChangedEvent>

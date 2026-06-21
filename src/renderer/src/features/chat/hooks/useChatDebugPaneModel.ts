@@ -5,19 +5,41 @@ import type {
   ActiveContextGovernanceReport,
   ActiveContextGovernanceSuggestion,
   ChatContextRetrievalIndexDiagnostics,
+  ChatWorkspaceCrewDebugScope,
 } from '@velaros/core/types'
 
 import {
   type ActiveContextGovernanceApplyData,
   applyActiveContextGovernance,
   assessActiveContextGovernance,
+  cancelWorkspaceCrewInstance,
+  clearWorkspaceCrewSession as clearWorkspaceCrewSessionWithMain,
   getChatContextRetrievalIndexDiagnostics,
+  getWorkspaceCrewDebugSnapshot,
+  reconcileWorkspaceCrewSession,
+  retryWorkspaceCrewEnvelope as retryWorkspaceCrewEnvelopeWithMain,
 } from '@hooks/chat/runtime/ipc/chatDebugIpcEffects'
+import {
+  getSelectedWorkspaceCrewDebugScope,
+  selectWorkspaceCrewDebugScopeForSession,
+  subscribeWorkspaceCrewDebugScopeSelection,
+} from '@/features/chat/crew-debug/crewDebugSelectionStore'
 
 export type { ActiveContextGovernanceApplyData }
 
 export interface ChatDebugPaneModel {
   retrievalIndexDiagnostics: Nullable<ChatContextRetrievalIndexDiagnostics>
+  workspaceCrewDebugSnapshot: Nullable<Record<string, unknown>>
+  selectedWorkspaceCrewDebugScope: ChatWorkspaceCrewDebugScope
+  selectWorkspaceCrewDebugScope: (scope: ChatWorkspaceCrewDebugScope) => void
+  stoppingWorkspaceCrewInstanceIds: string[]
+  stopWorkspaceCrewInstance: (instanceId: string) => Promise<void>
+  retryingWorkspaceCrewEnvelopeIds: string[]
+  retryWorkspaceCrewEnvelope: (envelopeId: string) => Promise<void>
+  recoveringWorkspaceCrewSession: boolean
+  clearingWorkspaceCrewSession: boolean
+  recoverWorkspaceCrewSession: () => Promise<void>
+  clearWorkspaceCrewSession: () => Promise<void>
   activeContextGovernanceReport: Nullable<ActiveContextGovernanceReport>
   pendingGovernanceSuggestionIds: string[]
   applyGovernanceDecision: (
@@ -35,9 +57,105 @@ export function useChatDebugPaneModel({
 }): ChatDebugPaneModel {
   const [retrievalIndexDiagnostics, setRetrievalIndexDiagnostics] =
     useState<Nullable<ChatContextRetrievalIndexDiagnostics>>(null)
+  const [workspaceCrewDebugSnapshot, setWorkspaceCrewDebugSnapshot] =
+    useState<Nullable<Record<string, unknown>>>(null)
+  const [selectedWorkspaceCrewDebugScope, setSelectedWorkspaceCrewDebugScope] =
+    useState<ChatWorkspaceCrewDebugScope>(() => getSelectedWorkspaceCrewDebugScope(sessionId))
+  const [stoppingWorkspaceCrewInstanceIds, setStoppingWorkspaceCrewInstanceIds] = useState<
+    string[]
+  >([])
+  const [retryingWorkspaceCrewEnvelopeIds, setRetryingWorkspaceCrewEnvelopeIds] = useState<
+    string[]
+  >([])
+  const [recoveringWorkspaceCrewSession, setRecoveringWorkspaceCrewSession] = useState(false)
+  const [clearingWorkspaceCrewSession, setClearingWorkspaceCrewSession] = useState(false)
   const [activeContextGovernanceReport, setActiveContextGovernanceReport] =
     useState<Nullable<ActiveContextGovernanceReport>>(null)
   const [pendingGovernanceSuggestionIds, setPendingGovernanceSuggestionIds] = useState<string[]>([])
+
+  const refreshWorkspaceCrewDebugSnapshot = useCallback(async (): Promise<void> => {
+    setWorkspaceCrewDebugSnapshot(
+      await getWorkspaceCrewDebugSnapshot(sessionId, selectedWorkspaceCrewDebugScope)
+    )
+  }, [selectedWorkspaceCrewDebugScope, sessionId])
+
+  const selectWorkspaceCrewDebugScope = useCallback(
+    (scope: ChatWorkspaceCrewDebugScope): void => {
+      selectWorkspaceCrewDebugScopeForSession(sessionId, scope)
+    },
+    [sessionId]
+  )
+
+  const stopWorkspaceCrewInstance = useCallback(
+    async (instanceId: string): Promise<void> => {
+      setStoppingWorkspaceCrewInstanceIds((ids) => [...new Set([...ids, instanceId])])
+      try {
+        await cancelWorkspaceCrewInstance({
+          sessionId,
+          instanceId,
+          reason: 'Stopped from the crew debug pane.',
+        })
+        await refreshWorkspaceCrewDebugSnapshot()
+      } finally {
+        setStoppingWorkspaceCrewInstanceIds((ids) => ids.filter((id) => id !== instanceId))
+      }
+    },
+    [refreshWorkspaceCrewDebugSnapshot, sessionId]
+  )
+
+  const retryWorkspaceCrewEnvelope = useCallback(
+    async (envelopeId: string): Promise<void> => {
+      setRetryingWorkspaceCrewEnvelopeIds((ids) => [...new Set([...ids, envelopeId])])
+      try {
+        const retryResult = await retryWorkspaceCrewEnvelopeWithMain({
+          sessionId,
+          envelopeId,
+          reason: 'Retried from the crew debug pane.',
+        })
+        const retryEnvelopeId = retryResult?.envelopeId
+        if (isNonBlankString(retryEnvelopeId)) {
+          const retryScope: ChatWorkspaceCrewDebugScope = {
+            kind: 'envelope',
+            envelopeId: retryEnvelopeId,
+          }
+          selectWorkspaceCrewDebugScopeForSession(sessionId, retryScope)
+          setWorkspaceCrewDebugSnapshot(await getWorkspaceCrewDebugSnapshot(sessionId, retryScope))
+          return
+        }
+        await refreshWorkspaceCrewDebugSnapshot()
+      } finally {
+        setRetryingWorkspaceCrewEnvelopeIds((ids) => ids.filter((id) => id !== envelopeId))
+      }
+    },
+    [refreshWorkspaceCrewDebugSnapshot, sessionId]
+  )
+
+  const recoverWorkspaceCrewSession = useCallback(async (): Promise<void> => {
+    setRecoveringWorkspaceCrewSession(true)
+    try {
+      await reconcileWorkspaceCrewSession({
+        sessionId,
+        reason: 'Recovered from the crew debug pane.',
+      })
+      await refreshWorkspaceCrewDebugSnapshot()
+    } finally {
+      setRecoveringWorkspaceCrewSession(false)
+    }
+  }, [refreshWorkspaceCrewDebugSnapshot, sessionId])
+
+  const clearWorkspaceCrewSession = useCallback(async (): Promise<void> => {
+    setClearingWorkspaceCrewSession(true)
+    try {
+      await clearWorkspaceCrewSessionWithMain({
+        sessionId,
+        reason: 'Cleared from the crew debug pane.',
+      })
+      selectWorkspaceCrewDebugScopeForSession(sessionId, { kind: 'crew' })
+      setWorkspaceCrewDebugSnapshot(null)
+    } finally {
+      setClearingWorkspaceCrewSession(false)
+    }
+  }, [sessionId])
 
   const refreshGovernanceReport = useCallback(async (): Promise<void> => {
     setActiveContextGovernanceReport(await assessActiveContextGovernance(sessionId))
@@ -68,6 +186,7 @@ export function useChatDebugPaneModel({
     let active = true
     if (!open) {
       setRetrievalIndexDiagnostics(null)
+      setWorkspaceCrewDebugSnapshot(null)
       return () => {
         active = false
       }
@@ -77,11 +196,24 @@ export function useChatDebugPaneModel({
       if (!active) return
       setRetrievalIndexDiagnostics(data)
     })
+    void getWorkspaceCrewDebugSnapshot(sessionId, selectedWorkspaceCrewDebugScope).then((data) => {
+      if (!active) return
+      setWorkspaceCrewDebugSnapshot(data)
+    })
 
     return () => {
       active = false
     }
-  }, [open, sessionId])
+  }, [open, selectedWorkspaceCrewDebugScope, sessionId])
+
+  useEffect(() => {
+    setSelectedWorkspaceCrewDebugScope(getSelectedWorkspaceCrewDebugScope(sessionId))
+  }, [sessionId])
+
+  useEffect(() => subscribeWorkspaceCrewDebugScopeSelection((selection) => {
+      if (selection.sessionId !== sessionId) return
+      setSelectedWorkspaceCrewDebugScope(selection.scope)
+    }), [sessionId])
 
   useEffect(() => {
     if (!open) {
@@ -94,6 +226,17 @@ export function useChatDebugPaneModel({
 
   return {
     retrievalIndexDiagnostics,
+    workspaceCrewDebugSnapshot,
+    selectedWorkspaceCrewDebugScope,
+    selectWorkspaceCrewDebugScope,
+    stoppingWorkspaceCrewInstanceIds,
+    stopWorkspaceCrewInstance,
+    retryingWorkspaceCrewEnvelopeIds,
+    retryWorkspaceCrewEnvelope,
+    recoveringWorkspaceCrewSession,
+    clearingWorkspaceCrewSession,
+    recoverWorkspaceCrewSession,
+    clearWorkspaceCrewSession,
     activeContextGovernanceReport,
     pendingGovernanceSuggestionIds,
     applyGovernanceDecision,

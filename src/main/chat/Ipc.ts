@@ -35,6 +35,12 @@ import type {
   ChatSessionWorkspacePayloadSnapshot,
   ChatStreamSnapshotRequest,
   ChatTranslateThinkingRequest,
+  ChatWorkspaceCrewDebugSnapshotRequest,
+  ChatWorkspaceCrewEnvelopeRetryRequest,
+  ChatWorkspaceCrewInstanceCancelRequest,
+  ChatWorkspaceCrewPresenceSnapshotRequest,
+  ChatWorkspaceCrewSessionClearRequest,
+  ChatWorkspaceCrewSessionReconcileRequest,
   ExecutionAbortSubAgentWorkerRequest,
   ExecutionHasPendingInteractionRequest,
   ExecutionProvideGuidanceRequest,
@@ -149,6 +155,42 @@ class ChatIpc extends IpcEndpoint {
       IpcChannel.Chat_GetContextRetrievalIndexDiagnostics,
       (_event, payload: ChatContextRetrievalIndexDiagnosticsRequest) =>
         this.chatService.handleGetContextRetrievalIndexDiagnostics(payload)
+    )
+
+    this.handleResult(
+      IpcChannel.Chat_GetWorkspaceCrewPresenceSnapshot,
+      (_event, payload: ChatWorkspaceCrewPresenceSnapshotRequest) =>
+        this.chatService.handleGetWorkspaceCrewPresenceSnapshot(payload)
+    )
+
+    this.handleResult(
+      IpcChannel.Chat_GetWorkspaceCrewDebugSnapshot,
+      (_event, payload: ChatWorkspaceCrewDebugSnapshotRequest) =>
+        this.chatService.handleGetWorkspaceCrewDebugSnapshot(payload)
+    )
+
+    this.handleResult(
+      IpcChannel.Chat_CancelWorkspaceCrewInstance,
+      (_event, payload: ChatWorkspaceCrewInstanceCancelRequest) =>
+        this.chatService.handleCancelWorkspaceCrewInstance(payload)
+    )
+
+    this.handleResult(
+      IpcChannel.Chat_RetryWorkspaceCrewEnvelope,
+      (_event, payload: ChatWorkspaceCrewEnvelopeRetryRequest) =>
+        this.chatService.handleRetryWorkspaceCrewEnvelope(payload)
+    )
+
+    this.handleResult(
+      IpcChannel.Chat_ReconcileWorkspaceCrewSession,
+      (_event, payload: ChatWorkspaceCrewSessionReconcileRequest) =>
+        this.chatService.handleReconcileWorkspaceCrewSession(payload)
+    )
+
+    this.handleResult(
+      IpcChannel.Chat_ClearWorkspaceCrewSession,
+      (_event, payload: ChatWorkspaceCrewSessionClearRequest) =>
+        this.chatService.handleClearWorkspaceCrewSession(payload)
     )
 
     this.handleResult(

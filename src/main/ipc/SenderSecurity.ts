@@ -10,12 +10,12 @@ import {
 } from '../security/RendererIpcAdmission'
 
 interface IpcSenderEventLike {
-  senderFrame?: {
+  senderFrame?: LooseOptional<{
     url?: string
-  } | null
-  sender?: {
+  }>
+  sender?: LooseOptional<{
     getURL?: () => string
-  } | null
+  }>
 }
 
 export interface IpcSenderSecurityOptions {
@@ -25,6 +25,10 @@ export interface IpcSenderSecurityOptions {
 const HighRiskRendererIpcChannels: ReadonlySet<string> = new Set([
   IpcChannel.Chat_PersistSessionWorkspacePayloads,
   IpcChannel.Chat_PersistSessionWorkspacePayloadsSync,
+  IpcChannel.Chat_CancelWorkspaceCrewInstance,
+  IpcChannel.Chat_ClearWorkspaceCrewSession,
+  IpcChannel.Chat_ReconcileWorkspaceCrewSession,
+  IpcChannel.Chat_RetryWorkspaceCrewEnvelope,
   IpcChannel.Chat_SaveSessionState,
   IpcChannel.Chat_SaveSessionStateSync,
   IpcChannel.Config_Set,

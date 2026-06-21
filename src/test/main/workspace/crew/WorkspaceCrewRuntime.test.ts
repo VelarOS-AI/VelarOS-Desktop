@@ -17,6 +17,10 @@ import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 
 import { WorkspaceCrewRuntime } from '../../../../main/workspace/crew/WorkspaceCrewRuntime'
 
+function flushMicrotasks(): Promise<void> {
+  return new Promise((resolve) => setImmediate(resolve))
+}
+
 test('WorkspaceCrewRuntime registers project instances with independent lane roots', () => {
   const forks: unknown[] = []
   const runtime = new WorkspaceCrewRuntime({
@@ -126,6 +130,139 @@ test('WorkspaceCrewRuntime delegates readonly work through the target instance l
   assert.equal(Object.hasOwn(call, 'parentTranscript'), false)
 })
 
+test('WorkspaceCrewRuntime fails closed when a blocking delegate has no execution bridge', async () => {
+  const runtime = new WorkspaceCrewRuntime({
+    now: () => 1_700_000_000_000,
+    createEnvelopeId: () => 'env-no-bridge',
+    createCorrelationId: () => 'correlation-no-bridge',
+  })
+  registerProjectPair(runtime)
+
+  const result = await runtime.delegateFromInstance('instance-a', {
+    targetInstanceId: 'instance-b',
+    verb: 'delegate',
+    prompt: 'Read package.json scripts.',
+    readonly: true,
+    deadlineMs: 5_000,
+    idempotencyKey: 'delegate-no-bridge',
+    contextRefs: [],
+  })
+
+  assert.equal(result.status, WorkspaceEnvelopeStatus.Failed)
+  assert.equal(result.error?.code, 'execution-bridge-unavailable')
+  assert.equal(runtime.registry.getInstance('instance-a')?.status, 'idle')
+  assert.equal(runtime.registry.getInstance('instance-b')?.status, 'idle')
+  assert.equal(runtime.broker.mailboxDepth('instance-b'), 0)
+  assert.equal(runtime.registry.getAgentRun('run-b')?.lastEnvelopeStatus, 'failed')
+})
+
+test('WorkspaceCrewRuntime fails closed when notify has no execution bridge', async () => {
+  const runtime = new WorkspaceCrewRuntime({
+    now: () => 1_700_000_000_000,
+    createEnvelopeId: () => 'env-notify-no-bridge',
+    createCorrelationId: () => 'correlation-notify-no-bridge',
+  })
+  registerProjectPair(runtime)
+
+  const result = await runtime.submitFromInstance('instance-a', {
+    targetInstanceId: 'instance-b',
+    verb: 'notify',
+    prompt: 'Refresh your local analysis cache.',
+    readonly: true,
+    priority: 'background',
+    deadlineMs: 5_000,
+    idempotencyKey: 'notify-no-bridge',
+    contextRefs: [],
+  })
+
+  assert.equal(result.status, WorkspaceEnvelopeStatus.Failed)
+  assert.equal(result.error?.code, 'execution-bridge-unavailable')
+  assert.equal(runtime.registry.getInstance('instance-a')?.status, 'idle')
+  assert.equal(runtime.registry.getInstance('instance-b')?.status, 'idle')
+  assert.equal(runtime.broker.mailboxDepth('instance-b'), 0)
+  assert.equal(runtime.registry.getAgentRun('run-b')?.lastEnvelopeStatus, 'failed')
+})
+
+test('WorkspaceCrewRuntime retries a terminal envelope as a new auditable envelope', async () => {
+  let nextEnvelopeId = 1
+  let nextCorrelationId = 1
+  const seenEnvelopeIds: string[] = []
+  const runtime = new WorkspaceCrewRuntime({
+    now: () => 1_700_000_000_000,
+    createEnvelopeId: () => `env-retry-${nextEnvelopeId++}`,
+    createCorrelationId: () => `corr-retry-${nextCorrelationId++}`,
+    executionBridge: {
+      runDelegate: async (input) => {
+        seenEnvelopeIds.push(input.envelope.envelopeId)
+        return {
+          envelopeId: input.envelope.envelopeId,
+          correlationId: input.envelope.correlationId,
+          status:
+            input.envelope.envelopeId === 'env-retry-1'
+              ? WorkspaceEnvelopeStatus.Failed
+              : WorkspaceEnvelopeStatus.Completed,
+          summary:
+            input.envelope.envelopeId === 'env-retry-1'
+              ? 'first attempt failed'
+              : 'retry completed',
+          artifacts: [],
+          error:
+            input.envelope.envelopeId === 'env-retry-1'
+              ? { code: 'FIRST_ATTEMPT_FAILED', message: 'first attempt failed' }
+              : undefined,
+        }
+      },
+    },
+  })
+  registerProjectPair(runtime)
+
+  const firstResult = await runtime.delegateFromInstance('instance-a', {
+    targetInstanceId: 'instance-b',
+    verb: 'delegate',
+    prompt: 'Read package.json scripts.',
+    readonly: true,
+    deadlineMs: 5_000,
+    idempotencyKey: 'delegate-retry',
+    contextRefs: [],
+  })
+  assert.equal(firstResult.status, WorkspaceEnvelopeStatus.Failed)
+
+  const retryEnvelope = (runtime as any).retryEnvelope
+  assert.equal(typeof retryEnvelope, 'function')
+  const retryResult = await retryEnvelope.call(runtime, 'env-retry-1', {
+    reason: 'Retry from debug pane.',
+  })
+
+  assert.equal(retryResult.status, WorkspaceEnvelopeStatus.Completed)
+  assert.equal(retryResult.envelopeId, 'env-retry-2')
+  assert.equal(retryResult.correlationId, 'corr-retry-2')
+  assert.deepEqual(seenEnvelopeIds, ['env-retry-1', 'env-retry-2'])
+  assert.deepEqual(
+    runtime.broker
+      .buildDebugSnapshot('crew-session', { kind: 'crew' })
+      .envelopes.map((envelope) => ({
+        envelopeId: envelope.envelopeId,
+        status: envelope.status,
+        idempotencyKey: envelope.idempotencyKey,
+        promptPreview: envelope.payloadSummary.promptPreview,
+      })),
+    [
+      {
+        envelopeId: 'env-retry-1',
+        status: 'failed',
+        idempotencyKey: 'delegate-retry',
+        promptPreview: 'Read package.json scripts.',
+      },
+      {
+        envelopeId: 'env-retry-2',
+        status: 'completed',
+        idempotencyKey: 'delegate-retry:retry:env-retry-2',
+        promptPreview: 'Read package.json scripts.',
+      },
+    ]
+  )
+})
+
 test('WorkspaceCrewRuntime rejects delegate submission when the crew running budget is exhausted', async () => {
   const bridgeCalls: unknown[] = []
   const registry = new WorkspaceInstanceRegistry({ now: () => 1_700_000_000_000 })
@@ -190,7 +327,7 @@ test('WorkspaceCrewRuntime rejects delegate submission when the crew running bud
   assert.equal(registry.getAgentRun('run-instance-b')?.lastEnvelopeStatus, null)
 })
 
-test('WorkspaceCrewRuntime rejects accepted delegate work when the target cannot acquire a running slot', async () => {
+test('WorkspaceCrewRuntime keeps accepted work queued until its admission deadline when the target is busy', async () => {
   class TargetBudgetBroker extends WorkspaceCrewBroker {
     private markCount = 0
 
@@ -202,6 +339,7 @@ test('WorkspaceCrewRuntime rejects accepted delegate work when the target cannot
   }
 
   const bridgeCalls: unknown[] = []
+  const deadlineCallbacks: Array<() => void> = []
   const registry = new WorkspaceInstanceRegistry({ now: () => 1_700_000_000_000 })
   const broker = new TargetBudgetBroker({
     registry,
@@ -214,6 +352,10 @@ test('WorkspaceCrewRuntime rejects accepted delegate work when the target cannot
     now: () => 1_700_000_000_000,
     createEnvelopeId: () => 'env-budget-target',
     createCorrelationId: () => 'correlation-budget-target',
+    scheduleDeadline: (callback) => {
+      deadlineCallbacks.push(callback)
+      return () => undefined
+    },
     executionBridge: {
       runDelegate: async (input) => {
         bridgeCalls.push(input)
@@ -246,7 +388,7 @@ test('WorkspaceCrewRuntime rejects accepted delegate work when the target cannot
     runKind: 'background',
   })
 
-  const result = await runtime.submitFromInstance('instance-a', {
+  const resultPromise = runtime.submitFromInstance('instance-a', {
     targetInstanceId: 'instance-b',
     verb: 'query',
     prompt: 'Check target status.',
@@ -256,17 +398,212 @@ test('WorkspaceCrewRuntime rejects accepted delegate work when the target cannot
     idempotencyKey: 'query-budget-target',
     contextRefs: [],
   })
+  await flushMicrotasks()
 
-  assert.equal(result.status, WorkspaceEnvelopeStatus.Rejected)
-  assert.equal(result.error?.code, 'running-budget-exhausted')
-  assert.equal(broker.mailboxDepth('instance-b'), 0)
+  assert.equal(broker.mailboxDepth('instance-b'), 1)
   assert.equal(bridgeCalls.length, 0)
+  assert.equal(registry.getInstance('instance-a')?.status, 'blocked')
+  assert.equal(registry.getInstance('instance-b')?.status, 'idle')
+
+  assert.equal(deadlineCallbacks.length, 1)
+  deadlineCallbacks[0]!()
+  const result = await resultPromise
+
+  assert.equal(result.status, WorkspaceEnvelopeStatus.Timeout)
+  assert.equal(result.error?.code, 'deadline-timeout')
+  assert.equal(broker.mailboxDepth('instance-b'), 0)
   assert.equal(registry.getInstance('instance-a')?.status, 'idle')
   assert.equal(registry.getInstance('instance-b')?.status, 'idle')
-  assert.equal(registry.getAgentRun('run-b')?.lastEnvelopeStatus, 'rejected')
+  assert.equal(registry.getAgentRun('run-b')?.lastEnvelopeStatus, 'timeout')
 })
 
-test('WorkspaceCrewRuntime submits notify envelopes without spawning a worker', async () => {
+test('WorkspaceCrewRuntime queues concurrent delegates and starts higher priority work first', async () => {
+  let nextEnvelopeId = 1
+  const startedPrompts: string[] = []
+  const releaseByPrompt = new Map<string, () => void>()
+  const waitersByPrompt = new Map<string, () => void>()
+  const waitForPrompt = (prompt: string): Promise<void> => {
+    if (startedPrompts.includes(prompt)) return Promise.resolve()
+    return new Promise<void>((resolve) => {
+      waitersByPrompt.set(prompt, resolve)
+    })
+  }
+  const releasePrompt = (prompt: string): void => {
+    const release = releaseByPrompt.get(prompt)
+    assert.ok(release, `Expected "${prompt}" to have started.`)
+    release()
+  }
+  const registry = new WorkspaceInstanceRegistry({ now: () => 1_700_000_000_000 })
+  const broker = new WorkspaceCrewBroker({
+    registry,
+    maxRunningInstancesPerSession: 2,
+    maxWorkersPerInstance: 1,
+    now: () => 1_700_000_000_000,
+  })
+  const runtime = new WorkspaceCrewRuntime({
+    registry,
+    broker,
+    now: () => 1_700_000_000_000,
+    createEnvelopeId: () => `env-worker-budget-${nextEnvelopeId++}`,
+    createCorrelationId: () => `correlation-worker-budget-${nextEnvelopeId}`,
+    executionBridge: {
+      runDelegate: async (input) => {
+        startedPrompts.push(input.envelope.prompt)
+        waitersByPrompt.get(input.envelope.prompt)?.()
+        await new Promise<void>((resolve) => {
+          releaseByPrompt.set(input.envelope.prompt, resolve)
+        })
+        return {
+          envelopeId: input.envelope.envelopeId,
+          correlationId: input.envelope.correlationId,
+          status: WorkspaceEnvelopeStatus.Completed,
+          summary: `${input.envelope.prompt} completed`,
+          artifacts: [],
+        }
+      },
+    },
+  })
+  registerProjectPair(runtime)
+
+  const firstResultPromise = runtime.delegateFromInstance('instance-a', {
+    targetInstanceId: 'instance-b',
+    verb: 'delegate',
+    prompt: 'First read.',
+    readonly: true,
+    deadlineMs: 5_000,
+    idempotencyKey: 'worker-budget-1',
+    contextRefs: [],
+  })
+  await waitForPrompt('First read.')
+
+  const normalResultPromise = runtime.delegateFromInstance('instance-a', {
+    targetInstanceId: 'instance-b',
+    verb: 'delegate',
+    prompt: 'Normal read.',
+    readonly: true,
+    priority: 'normal',
+    deadlineMs: 5_000,
+    idempotencyKey: 'worker-budget-2',
+    contextRefs: [],
+  })
+  await flushMicrotasks()
+
+  const highResultPromise = runtime.delegateFromInstance('instance-a', {
+    targetInstanceId: 'instance-b',
+    verb: 'delegate',
+    prompt: 'High read.',
+    readonly: true,
+    priority: 'high',
+    deadlineMs: 5_000,
+    idempotencyKey: 'worker-budget-3',
+    contextRefs: [],
+  })
+  await flushMicrotasks()
+
+  assert.deepEqual(startedPrompts, ['First read.'])
+  assert.equal(broker.mailboxDepth('instance-b'), 2)
+
+  releasePrompt('First read.')
+  const firstResult = await firstResultPromise
+  assert.equal(firstResult.status, WorkspaceEnvelopeStatus.Completed)
+  await waitForPrompt('High read.')
+  assert.deepEqual(startedPrompts, ['First read.', 'High read.'])
+  assert.equal(broker.mailboxDepth('instance-b'), 1)
+
+  releasePrompt('High read.')
+  const highResult = await highResultPromise
+  assert.equal(highResult.status, WorkspaceEnvelopeStatus.Completed)
+  await waitForPrompt('Normal read.')
+  assert.deepEqual(startedPrompts, ['First read.', 'High read.', 'Normal read.'])
+
+  releasePrompt('Normal read.')
+  const normalResult = await normalResultPromise
+  assert.equal(normalResult.status, WorkspaceEnvelopeStatus.Completed)
+  assert.equal(broker.mailboxDepth('instance-b'), 0)
+})
+
+test('WorkspaceCrewRuntime duplicate delegates share the original in-flight result', async () => {
+  let bridgeCalls = 0
+  let releaseDelegate!: () => void
+  let firstDelegateStarted!: () => void
+  const firstDelegateStartedPromise = new Promise<void>((resolve) => {
+    firstDelegateStarted = resolve
+  })
+  const delegateRelease = new Promise<void>((resolve) => {
+    releaseDelegate = resolve
+  })
+  const runtime = new WorkspaceCrewRuntime({
+    now: () => 1_700_000_000_000,
+    createEnvelopeId: (() => {
+      let next = 1
+      return () => `env-duplicate-${next++}`
+    })(),
+    createCorrelationId: (() => {
+      let next = 1
+      return () => `correlation-duplicate-${next++}`
+    })(),
+    executionBridge: {
+      runDelegate: async (input) => {
+        bridgeCalls += 1
+        firstDelegateStarted()
+        await delegateRelease
+        return {
+          envelopeId: input.envelope.envelopeId,
+          correlationId: input.envelope.correlationId,
+          status: WorkspaceEnvelopeStatus.Completed,
+          summary: 'shared delegate result',
+          artifacts: [],
+        }
+      },
+    },
+  })
+  registerProjectPair(runtime)
+
+  const firstResultPromise = runtime.delegateFromInstance('instance-a', {
+    targetInstanceId: 'instance-b',
+    verb: 'delegate',
+    prompt: 'Read package.json scripts.',
+    readonly: true,
+    deadlineMs: 5_000,
+    idempotencyKey: 'duplicate-delegate',
+    contextRefs: [],
+  })
+  await firstDelegateStartedPromise
+
+  let duplicateResolved = false
+  const duplicateResultPromise = runtime.delegateFromInstance('instance-a', {
+    targetInstanceId: 'instance-b',
+    verb: 'delegate',
+    prompt: 'Read package.json scripts.',
+    readonly: true,
+    deadlineMs: 5_000,
+    idempotencyKey: 'duplicate-delegate',
+    contextRefs: [],
+  }).then((result) => {
+    duplicateResolved = true
+    return result
+  })
+
+  await flushMicrotasks()
+  assert.equal(duplicateResolved, false)
+  assert.equal(bridgeCalls, 1)
+
+  releaseDelegate()
+  const [firstResult, duplicateResult] = await Promise.all([
+    firstResultPromise,
+    duplicateResultPromise,
+  ])
+
+  assert.equal(firstResult.status, WorkspaceEnvelopeStatus.Completed)
+  assert.equal(duplicateResult.status, WorkspaceEnvelopeStatus.Completed)
+  assert.equal(duplicateResult.summary, 'shared delegate result')
+  assert.equal(bridgeCalls, 1)
+  assert.equal(runtime.broker.mailboxDepth('instance-b'), 0)
+  assert.equal(runtime.registry.getInstance('instance-a')?.status, 'idle')
+  assert.equal(runtime.registry.getAgentRun('run-b')?.lastEnvelopeStatus, 'completed')
+})
+
+test('WorkspaceCrewRuntime submits notify envelopes without blocking the requester', async () => {
   const bridgeCalls: unknown[] = []
   const runtime = new WorkspaceCrewRuntime({
     now: () => 1_700_000_000_000,
@@ -275,7 +612,13 @@ test('WorkspaceCrewRuntime submits notify envelopes without spawning a worker', 
     executionBridge: {
       runDelegate: async (input) => {
         bridgeCalls.push(input)
-        throw new Error('notify should not run a worker')
+        return {
+          envelopeId: input.envelope.envelopeId,
+          correlationId: input.envelope.correlationId,
+          status: WorkspaceEnvelopeStatus.Completed,
+          summary: 'notify processed',
+          artifacts: [],
+        }
       },
     },
   })
@@ -310,9 +653,12 @@ test('WorkspaceCrewRuntime submits notify envelopes without spawning a worker', 
   })
 
   assert.equal(result.status, WorkspaceEnvelopeStatus.Accepted)
-  assert.equal(runtime.broker.mailboxDepth('instance-b'), 1)
-  assert.equal(bridgeCalls.length, 0)
-  assert.equal(runtime.registry.getAgentRun('run-b')?.lastEnvelopeStatus, 'accepted')
+  assert.equal(runtime.registry.getInstance('instance-a')?.status, 'idle')
+
+  await flushMicrotasks()
+  assert.equal(runtime.broker.mailboxDepth('instance-b'), 0)
+  assert.equal(bridgeCalls.length, 1)
+  assert.equal(runtime.registry.getAgentRun('run-b')?.lastEnvelopeStatus, 'completed')
 })
 
 test('WorkspaceCrewRuntime times out a delegate that exceeds its envelope deadline and cascades abort', async () => {
@@ -381,6 +727,52 @@ test('WorkspaceCrewRuntime times out a delegate that exceeds its envelope deadli
   assert.equal(runtime.registry.getInstance('instance-a')?.status, 'idle')
   assert.equal(runtime.registry.getInstance('instance-b')?.status, 'idle')
   assert.equal(runtime.registry.getAgentRun('run-b')?.lastEnvelopeStatus, 'timeout')
+})
+
+test('WorkspaceCrewRuntime cancelInstance aborts in-flight delegates and resolves waiters immediately', async () => {
+  let bridgeStarted!: () => void
+  const bridgeStartedPromise = new Promise<void>((resolve) => {
+    bridgeStarted = resolve
+  })
+  const abortObserved: string[] = []
+  const runtime = new WorkspaceCrewRuntime({
+    now: () => 1_700_000_000_000,
+    createEnvelopeId: () => 'env-cancel-instance',
+    createCorrelationId: () => 'correlation-cancel-instance',
+    scheduleDeadline: () => () => undefined,
+    executionBridge: {
+      runDelegate: (input) =>
+        new Promise(() => {
+          input.abortSignal.addEventListener('abort', () => {
+            abortObserved.push(String(input.abortSignal.reason))
+          })
+          bridgeStarted()
+        }),
+    },
+  })
+  registerProjectPair(runtime)
+
+  const pending = runtime.delegateFromInstance('instance-a', {
+    targetInstanceId: 'instance-b',
+    verb: 'delegate',
+    prompt: 'Long running work in Project B.',
+    readonly: true,
+    deadlineMs: 30_000,
+    idempotencyKey: 'delegate-cancel-instance',
+    contextRefs: [],
+  })
+  await bridgeStartedPromise
+
+  const cancelled = runtime.cancelInstance('instance-b', 'User stopped the target workspace lane.')
+  const result = await pending
+
+  assert.equal(cancelled.length, 1)
+  assert.equal(cancelled[0]?.status, WorkspaceEnvelopeStatus.Cancelled)
+  assert.equal(result.status, WorkspaceEnvelopeStatus.Cancelled)
+  assert.deepEqual(abortObserved, ['User stopped the target workspace lane.'])
+  assert.equal(runtime.registry.getInstance('instance-a')?.status, 'idle')
+  assert.equal(runtime.registry.getInstance('instance-b')?.status, 'suspended')
+  assert.equal(runtime.registry.getAgentRun('run-b')?.lastEnvelopeStatus, 'cancelled')
 })
 
 test('WorkspaceCrewRuntime resolves a failed delegate instead of leaking a rejection', async () => {
@@ -513,6 +905,176 @@ test('WorkspaceCrewRuntime is session-scoped: reused across turns with idempoten
   assert.equal(secondResult.summary, 'result from turn 2')
   assert.deepEqual(bridgeLog, ['turn-1', 'turn-2'])
   assert.equal(runtime.registry.getAgentRunForInstance('instance-b')?.runId, 'run-b')
+})
+
+test('WorkspaceCrewRuntime reconciles orphan active lanes as interrupted records', () => {
+  const runtime = new WorkspaceCrewRuntime()
+  registerProjectPair(runtime)
+  runtime.registry.setInstanceStatus('instance-a', 'blocked')
+  runtime.registry.setInstanceStatus('instance-b', 'running')
+
+  const reconciled = runtime.reconcileOrphanLanes('crew-session')
+
+  assert.deepEqual(
+    reconciled.map((run) => ({
+      runId: run.runId,
+      runStatus: run.runStatus,
+    })),
+    [
+      { runId: 'run-a', runStatus: 'interrupted' },
+      { runId: 'run-b', runStatus: 'interrupted' },
+    ]
+  )
+  assert.equal(runtime.registry.getInstance('instance-a')?.status, 'suspended')
+  assert.equal(runtime.registry.getInstance('instance-b')?.status, 'suspended')
+})
+
+test('WorkspaceCrewRuntime idle-suspends background lanes without marking runs interrupted', () => {
+  const idleCallbacks: Array<() => void> = []
+  const runtime = new WorkspaceCrewRuntime({
+    now: () => 1_700_000_000_000,
+    idleSuspendMs: 25,
+    scheduleIdleSuspend: (callback, delayMs) => {
+      assert.equal(delayMs, 25)
+      idleCallbacks.push(callback)
+      return () => undefined
+    },
+  })
+  registerProjectPair(runtime)
+
+  assert.equal(idleCallbacks.length, 1)
+  assert.equal(
+    runtime.buildDebugSnapshot('crew-session').reaperSnapshot.idleSuspendPendingCount,
+    1
+  )
+  idleCallbacks[0]?.()
+
+  assert.equal(runtime.registry.getInstance('instance-a')?.status, 'idle')
+  assert.equal(runtime.registry.getInstance('instance-b')?.status, 'suspended')
+  assert.equal(runtime.registry.getAgentRun('run-b')?.runStatus, 'suspended')
+  assert.equal(
+    runtime.buildDebugSnapshot('crew-session').reaperSnapshot.idleSuspendPendingCount,
+    0
+  )
+})
+
+test('WorkspaceCrewRuntime resumes an idle-suspended target before delegate execution', async () => {
+  const idleCallbacks: Array<() => void> = []
+  const bridgeStatuses: string[] = []
+  const runtime = new WorkspaceCrewRuntime({
+    now: () => 1_700_000_000_000,
+    idleSuspendMs: 25,
+    scheduleIdleSuspend: (callback) => {
+      idleCallbacks.push(callback)
+      return () => undefined
+    },
+    createEnvelopeId: () => 'env-resume-suspended',
+    createCorrelationId: () => 'correlation-resume-suspended',
+    executionBridge: {
+      runDelegate: async (input) => {
+        bridgeStatuses.push(input.targetInstance.status)
+        return {
+          envelopeId: input.envelope.envelopeId,
+          correlationId: input.envelope.correlationId,
+          status: WorkspaceEnvelopeStatus.Completed,
+          summary: 'resumed target executed',
+          artifacts: [],
+        }
+      },
+    },
+  })
+  registerProjectPair(runtime)
+
+  idleCallbacks[0]?.()
+  assert.equal(runtime.registry.getInstance('instance-b')?.status, 'suspended')
+
+  const result = await runtime.delegateFromInstance('instance-a', {
+    targetInstanceId: 'instance-b',
+    verb: 'delegate',
+    prompt: 'Read after idle suspend.',
+    readonly: true,
+    deadlineMs: 5_000,
+    idempotencyKey: 'delegate-resume-suspended',
+    contextRefs: [],
+  })
+
+  assert.equal(result.status, WorkspaceEnvelopeStatus.Completed)
+  assert.deepEqual(bridgeStatuses, ['running'])
+  assert.equal(runtime.registry.getInstance('instance-b')?.status, 'idle')
+  assert.equal(runtime.registry.getAgentRun('run-b')?.runStatus, 'idle')
+})
+
+test('WorkspaceCrewRuntime dispose cancels pending idle suspend timers', () => {
+  let cancelledTimers = 0
+  const runtime = new WorkspaceCrewRuntime({
+    now: () => 1_700_000_000_000,
+    idleSuspendMs: 25,
+    scheduleIdleSuspend: () => () => {
+      cancelledTimers += 1
+    },
+  })
+  registerProjectPair(runtime)
+
+  runtime.dispose()
+
+  assert.equal(cancelledTimers, 1)
+})
+
+test('WorkspaceCrewRuntime notify returns accepted while target lane executes asynchronously', async () => {
+  const bridgeInputs: Array<{ envelopeId: string; verb: string; targetStatus: string }> = []
+  let releaseNotify!: () => void
+  const notifyRelease = new Promise<void>((resolve) => {
+    releaseNotify = resolve
+  })
+  const runtime = new WorkspaceCrewRuntime({
+    now: () => 1_700_000_000_000,
+    createEnvelopeId: () => 'env-notify',
+    createCorrelationId: () => 'corr-notify',
+    executionBridge: {
+      runDelegate: async (input) => {
+        bridgeInputs.push({
+          envelopeId: input.envelope.envelopeId,
+          verb: input.envelope.verb,
+          targetStatus: input.targetInstance.status,
+        })
+        await notifyRelease
+        return {
+          envelopeId: input.envelope.envelopeId,
+          correlationId: input.envelope.correlationId,
+          status: WorkspaceEnvelopeStatus.Completed,
+          summary: 'notification processed',
+          artifacts: [],
+        }
+      },
+    },
+  })
+  registerProjectPair(runtime)
+
+  const result = await runtime.submitFromInstance('instance-a', {
+    targetInstanceId: 'instance-b',
+    verb: 'notify',
+    prompt: 'Refresh your local analysis cache.',
+    readonly: true,
+    priority: 'background',
+    deadlineMs: 5_000,
+    idempotencyKey: 'notify-async',
+    contextRefs: [],
+  })
+
+  assert.equal(result.status, WorkspaceEnvelopeStatus.Accepted)
+  assert.equal(runtime.registry.getInstance('instance-a')?.status, 'idle')
+
+  await flushMicrotasks()
+  assert.deepEqual(bridgeInputs, [
+    { envelopeId: 'env-notify', verb: 'notify', targetStatus: 'running' },
+  ])
+  assert.equal(runtime.registry.getInstance('instance-b')?.status, 'running')
+
+  releaseNotify()
+  await flushMicrotasks()
+
+  assert.equal(runtime.registry.getInstance('instance-b')?.status, 'idle')
+  assert.equal(runtime.registry.getAgentRun('run-b')?.lastEnvelopeStatus, 'completed')
 })
 
 function registerProjectPair(runtime: WorkspaceCrewRuntime): void {

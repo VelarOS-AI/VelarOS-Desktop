@@ -45,6 +45,52 @@ test('sidebar session rows expose one-click termination for the session backgrou
   assert.match(row, /sidebar\.terminateBackgroundTasks/u)
 })
 
+test('sidebar workspace crew lanes expose broker cancellation controls', () => {
+  const sidebar = readRendererFile('components/shell/Sidebar.tsx')
+
+  assert.match(sidebar, /cancelWorkspaceCrewInstance/u)
+  assert.match(sidebar, /StopIcon/u)
+  assert.match(sidebar, /Stop workspace lane/u)
+  assert.match(sidebar, /instanceId:\s*group\.instanceId/u)
+  assert.match(sidebar, /sessionId:\s*group\.parentCrewSessionId/u)
+  assert.doesNotMatch(sidebar, /onTerminateSessionBackgroundTasks\([^)]*group\.instanceId/u)
+})
+
+test('sidebar workspace crew lanes select the scoped crew debug instance', () => {
+  const sidebar = readRendererFile('components/shell/Sidebar.tsx')
+  const shared = readRendererFile('components/shell/sidebar/sidebarSessionList.shared.ts')
+  const app = readRendererFile('App.tsx')
+
+  assert.match(sidebar, /selectWorkspaceCrewDebugScopeForSession/u)
+  assert.match(sidebar, /onOpenChatDebugPanel/u)
+  assert.match(sidebar, /kind:\s*'instance'/u)
+  assert.match(sidebar, /instanceId:\s*group\.instanceId/u)
+  assert.match(sidebar, /Inspect workspace lane/u)
+  assert.match(shared, /onOpenChatDebugPanel/u)
+  assert.match(app, /setChatDebugPanelOpen\(true\)/u)
+})
+
+test('chat debug surface wires crew scoped debug export separately from parent debug export', () => {
+  const surface = readRendererFile('features/chat/surfaces/ChatDebugPaneSurface.tsx')
+  const crewSurface = readRendererFile('features/chat/crew-debug/CrewDebugPaneSurface.tsx')
+
+  assert.match(surface, /buildCrewDebugDownloadPackage/u)
+  assert.match(surface, /downloadTextFile/u)
+  assert.match(surface, /onDownloadPackage/u)
+  assert.match(crewSurface, /data-crew-debug-download/u)
+})
+
+test('chat debug surface loads crew run scope through worker thread detail view', () => {
+  const surface = readRendererFile('features/chat/surfaces/ChatDebugPaneSurface.tsx')
+
+  assert.match(surface, /WorkerThreadEditorPanel/u)
+  assert.match(surface, /resolveCrewRunWorkerThreads/u)
+  assert.match(surface, /renderWorkspaceCrewRunDetail/u)
+  assert.match(surface, /renderRunDetail/u)
+  assert.match(surface, /data-crew-debug-run-worker-threads/u)
+  assert.doesNotMatch(surface, /setInterval|useInterval|poll/u)
+})
+
 test('background task indicators refresh from IPC change events instead of polling', () => {
   const sidebarHook = readRendererFile('hooks/shell/useSidebarSessionBackgroundTasks.ts')
   const debugHook = readRendererFile('hooks/debug/useDebugBackgroundTasks.ts')

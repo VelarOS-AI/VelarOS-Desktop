@@ -298,6 +298,105 @@ test('disk-restored running sessions clear stale streaming runtime state', () =>
   assert.equal(restored.runtime.activeTurn, null)
 })
 
+test('disk restore preserves crew agent runs and marks active orphan lanes interrupted', () => {
+  const session = createSession('crew-restore-1', 100, 'balanced')
+  const storedPayload = {
+    ...session,
+    crewAgentRuns: [
+      {
+        runId: 'run-a',
+        parentCrewSessionId: 'crew-restore-1',
+        instanceId: 'project-a',
+        laneSourceSessionId: 'crew-restore-1:workspace-lane:project-a',
+        runKind: 'principal',
+        spaceKind: 'project',
+        workspaceRoot: '/repo/a',
+        title: 'Project A',
+        runStatus: 'blocked',
+        lastEnvelopeStatus: 'accepted',
+        createdAt: 100,
+        updatedAt: 150,
+        transcriptRef: 'chat-session:crew-restore-1:workspace-lane:project-a',
+        debugRef: 'chat-debug:crew-restore-1:workspace-lane:project-a',
+        artifactRefs: [],
+      },
+      {
+        runId: 'run-b',
+        parentCrewSessionId: 'crew-restore-1',
+        instanceId: 'project-b',
+        laneSourceSessionId: 'crew-restore-1:workspace-lane:project-b',
+        runKind: 'background',
+        spaceKind: 'project',
+        workspaceRoot: '/repo/b',
+        title: 'Project B delegate',
+        runStatus: 'running',
+        lastEnvelopeStatus: 'running',
+        createdAt: 110,
+        updatedAt: 160,
+        transcriptRef: 'chat-session:crew-restore-1:workspace-lane:project-b',
+        debugRef: 'chat-debug:crew-restore-1:workspace-lane:project-b',
+        artifactRefs: [],
+      },
+      {
+        runId: 'run-c',
+        parentCrewSessionId: 'crew-restore-1',
+        instanceId: 'project-c',
+        laneSourceSessionId: 'crew-restore-1:workspace-lane:project-c',
+        runKind: 'background',
+        spaceKind: 'project',
+        workspaceRoot: '/repo/c',
+        title: 'Project C finished',
+        runStatus: 'completed',
+        lastEnvelopeStatus: 'completed',
+        createdAt: 120,
+        updatedAt: 170,
+        transcriptRef: 'chat-session:crew-restore-1:workspace-lane:project-c',
+        debugRef: 'chat-debug:crew-restore-1:workspace-lane:project-c',
+        artifactRefs: [],
+      },
+    ],
+  } as StoredChatSession & { crewAgentRuns: unknown[] }
+
+  const restored = restoreSessionFromDisk(storedPayload) as ChatSession & {
+    crewAgentRuns?: Array<{ runId: string; runStatus: string; lastEnvelopeStatus: Nullable<string> }>
+  }
+  const serialized = JSON.parse(serializeSessionForDisk(restored)) as {
+    crewAgentRuns?: Array<{ runId: string; runStatus: string }>
+  }
+  const snapshot = serializeSessionForDiskSnapshot(restored).session as {
+    crewAgentRuns?: Array<{ runId: string; runStatus: string }>
+  }
+
+  assert.deepEqual(
+    restored.crewAgentRuns?.map((run) => ({
+      runId: run.runId,
+      runStatus: run.runStatus,
+      lastEnvelopeStatus: run.lastEnvelopeStatus,
+    })),
+    [
+      { runId: 'run-a', runStatus: 'interrupted', lastEnvelopeStatus: 'cancelled' },
+      { runId: 'run-b', runStatus: 'interrupted', lastEnvelopeStatus: 'cancelled' },
+      { runId: 'run-c', runStatus: 'completed', lastEnvelopeStatus: 'completed' },
+    ]
+  )
+  assert.deepEqual(
+    serialized.crewAgentRuns?.map((run) => ({ runId: run.runId, runStatus: run.runStatus })),
+    [
+      { runId: 'run-a', runStatus: 'interrupted' },
+      { runId: 'run-b', runStatus: 'interrupted' },
+      { runId: 'run-c', runStatus: 'completed' },
+    ]
+  )
+  assert.deepEqual(
+    snapshot.crewAgentRuns?.map((run) => ({ runId: run.runId, runStatus: run.runStatus })),
+    [
+      { runId: 'run-a', runStatus: 'interrupted' },
+      { runId: 'run-b', runStatus: 'interrupted' },
+      { runId: 'run-c', runStatus: 'completed' },
+    ]
+  )
+})
+
 test('disk-restored awaiting-confirmation sessions preserve pending confirmation UI', () => {
   const session = createSession('confirm-1', 100, 'balanced')
   const storedPayload: StoredChatSession = {

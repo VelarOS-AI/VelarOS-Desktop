@@ -73,6 +73,8 @@ import { RuntimeResources } from './RuntimeResources'
 import { GlobalSearchAnalyzer } from './Search'
 import { WorkspaceSessions } from './WorkspaceSession'
 
+type SystemSessionDeleteListener = (sessionId: string) => void | Promise<void>
+
 /**
  * 系统领域服务总门面。
  *
@@ -95,6 +97,8 @@ class SystemDomainService {
   private readonly searchAnalyzer: GlobalSearchAnalyzer
   /** 系统命令、进程、端口、指标、后台任务和命令流水查询。 */
   private readonly runtimeResources: RuntimeResources
+  /** 删除 session 前通知长生命周期运行时释放内存态资源。 */
+  private readonly sessionDeleteListeners = new Set<SystemSessionDeleteListener>()
 
   constructor(
     workspaceRootService: WorkspaceRootService,
@@ -205,7 +209,17 @@ class SystemDomainService {
 
   /** 删除 session 相关的工作区状态。 */
   public async deleteSession(sessionId: string): Promise<void> {
+    for (const listener of [...this.sessionDeleteListeners]) {
+      await listener(sessionId)
+    }
     await this.workspaceSessions.deleteSession(sessionId)
+  }
+
+  public addSessionDeleteListener(listener: SystemSessionDeleteListener): () => void {
+    this.sessionDeleteListeners.add(listener)
+    return () => {
+      this.sessionDeleteListeners.delete(listener)
+    }
   }
 
   /** 用系统默认方式打开路径。 */

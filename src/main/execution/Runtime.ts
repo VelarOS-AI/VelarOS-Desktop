@@ -17,6 +17,7 @@ import {
 } from '@velaros/agent-runtime'
 import { ElectronBrowserRuntime } from '@velaros/browser-runtime'
 import type {
+  ChatWorkspaceCrewDebugSnapshotChangedEvent,
   SystemBrowserSiteChangedEvent,
   SystemWorkspaceRootsChangedEvent,
 } from '@velaros/core/types'
@@ -75,6 +76,21 @@ function emitWorkspaceRootsChanged(event: SystemWorkspaceRootsChangedEvent): voi
   for (const window of BrowserWindow.getAllWindows()) {
     if (!window.isDestroyed()) {
       typedIpc.renderer.send(window.webContents, IpcChannel.System_WorkspaceRootsChanged, event)
+    }
+  }
+}
+
+/** 把 workspace crew runtime 状态变化广播给 renderer，用事件驱动刷新薄投影。 */
+function emitWorkspaceCrewDebugSnapshotChanged(
+  event: ChatWorkspaceCrewDebugSnapshotChangedEvent
+): void {
+  for (const window of BrowserWindow.getAllWindows()) {
+    if (!window.isDestroyed()) {
+      typedIpc.renderer.send(
+        window.webContents,
+        IpcChannel.Chat_WorkspaceCrewDebugSnapshotChanged,
+        event
+      )
     }
   }
 }
@@ -246,9 +262,14 @@ function createExecutionRuntime(
       configService,
       toolRegistry,
       chatStateStore,
+      onWorkspaceCrewDebugSnapshotChanged: emitWorkspaceCrewDebugSnapshotChanged,
     }
   )
   subAgentDispatcher.bindAgentRunner(agentRunner)
+  const removeCrewSessionDeleteListener =
+    systemRuntime.systemDomainService.addSessionDeleteListener((sessionId) => {
+      agentRunner.clearWorkspaceCrewSession(sessionId, 'Workspace session deleted.')
+    })
 
   const executionService = new ExecutionService(
     workspaceRuntime.workspaceRootService,
@@ -274,6 +295,7 @@ function createExecutionRuntime(
     browserRuntime,
     backgroundJobManager,
     dispose: () => {
+      removeCrewSessionDeleteListener()
       workspaceRuntime.workspaceAgentSignals.dispose()
       browserAutoSnapshotService.dispose()
       browserRuntime.dispose()

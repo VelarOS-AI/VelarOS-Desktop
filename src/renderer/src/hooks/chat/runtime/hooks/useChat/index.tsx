@@ -78,6 +78,7 @@ import { useMemoryBackgroundJobSubscription } from './useChatMemoryBridge'
 import { useChatQueuedSubmissionDrainEffect } from './useChatQueuedSubmissionDrain'
 import { useChatRuntimeModelSyncCallbacks } from './useChatRuntimeModelCallbacks'
 import { useChatSupportedModelsGateEffect } from './useChatSupportedModelsGate'
+import { useChatWorkspaceCrewRunProjectionSyncEffect } from './useChatWorkspaceCrewRunProjectionSync'
 import { useChatWorkspaceFilesChangedSyncEffect } from './useChatWorkspaceFilesChangedSync'
 import { useChatWorkspaceSessionSyncEffect } from './useChatWorkspaceSessionSync'
 import { useEnsureSessionWorkspacePayloadsHydrated } from './useWorkspacePayloadHydration'
@@ -97,6 +98,7 @@ function toChatSessionListItem(session: ChatSession): ChatSessionListItem {
       : session.updatedAt,
     isStreaming: session.isStreaming,
     isEmpty: session.messages.isEmpty && (session.messagePaging?.totalCount ?? 0) === 0,
+    crewAgentRuns: session.crewAgentRuns,
   }
 }
 
@@ -116,7 +118,8 @@ function areChatSessionListItemsEqual(
       item.createdAt === next.createdAt &&
       item.updatedAt === next.updatedAt &&
       item.isStreaming === next.isStreaming &&
-      item.isEmpty === next.isEmpty
+      item.isEmpty === next.isEmpty &&
+      item.crewAgentRuns === next.crewAgentRuns
     )
   })
 }
@@ -610,6 +613,12 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   useChatPersistence(state, stateRef, flushAllPendingText, {
     immediatePersistenceReady: isDiskSessionHydrated,
   })
+  useChatWorkspaceCrewRunProjectionSyncEffect({
+    activeSessionId: state.activeSessionId,
+    enabled: isDiskSessionHydrated,
+    sessions: state.sessions,
+    updateSession,
+  })
 
   useEffect(
     () =>
@@ -1076,7 +1085,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     return {
       sessions: sessionListItems,
       activeSessionId: state.activeSessionId,
-      isStreaming: activeSession?.isStreaming ?? false,
+      isStreaming: !!activeSession?.isStreaming,
       deletingSessionId: sessionActions.deletingSessionId,
     }
   }, [sessionActions.deletingSessionId, sessionListItems, state.activeSessionId])

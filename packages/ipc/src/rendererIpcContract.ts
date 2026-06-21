@@ -42,6 +42,12 @@ import type {
   ChatStreamSnapshotRequest,
   ChatTranslateThinkingRequest,
   ChatTranslateThinkingResponse,
+  ChatWorkspaceCrewDebugSnapshotChangedEvent,
+  ChatWorkspaceCrewDebugSnapshotRequest,
+  ChatWorkspaceCrewEnvelopeRetryRequest,
+  ChatWorkspaceCrewInstanceCancelRequest,
+  ChatWorkspaceCrewSessionClearRequest,
+  ChatWorkspaceCrewSessionReconcileRequest,
   DevWorkbenchAbortRunRequest,
   DevWorkbenchAbortRunResult,
   DevWorkbenchAppendEventRequest,
@@ -241,6 +247,27 @@ export interface RendererIpcMethodTable {
   getChatContextRetrievalIndexDiagnostics: (
     sessionId: string
   ) => Promise<Result<Nullable<ChatContextRetrievalIndexDiagnostics>>>
+  getWorkspaceCrewPresenceSnapshot: (
+    sessionId: string
+  ) => Promise<Result<Nullable<Record<string, unknown>>>>
+  getWorkspaceCrewDebugSnapshot: (
+    request: ChatWorkspaceCrewDebugSnapshotRequest
+  ) => Promise<Result<Nullable<Record<string, unknown>>>>
+  onWorkspaceCrewDebugSnapshotChanged: (
+    cb: (event: ChatWorkspaceCrewDebugSnapshotChangedEvent) => void
+  ) => () => void
+  cancelWorkspaceCrewInstance: (
+    request: ChatWorkspaceCrewInstanceCancelRequest
+  ) => Promise<Result<Array<Record<string, unknown>>>>
+  retryWorkspaceCrewEnvelope: (
+    request: ChatWorkspaceCrewEnvelopeRetryRequest
+  ) => Promise<Result<Record<string, unknown>>>
+  reconcileWorkspaceCrewSession: (
+    request: ChatWorkspaceCrewSessionReconcileRequest
+  ) => Promise<Result<Array<Record<string, unknown>>>>
+  clearWorkspaceCrewSession: (
+    request: ChatWorkspaceCrewSessionClearRequest
+  ) => Promise<Result<Array<Record<string, unknown>>>>
   listActiveContext: (sessionId: string) => Promise<Result<ActiveContextArtifact[]>>
   assessActiveContextGovernance: (
     request: ChatAssessActiveContextGovernanceRequest
@@ -648,6 +675,13 @@ export interface RendererIpcApi {
     | 'persistChatSessionWorkspacePayloadsSync'
     | 'loadChatSessionWorkspacePayloads'
     | 'getChatContextRetrievalIndexDiagnostics'
+    | 'getWorkspaceCrewPresenceSnapshot'
+    | 'getWorkspaceCrewDebugSnapshot'
+    | 'onWorkspaceCrewDebugSnapshotChanged'
+    | 'cancelWorkspaceCrewInstance'
+    | 'retryWorkspaceCrewEnvelope'
+    | 'reconcileWorkspaceCrewSession'
+    | 'clearWorkspaceCrewSession'
     | 'listActiveContext'
     | 'assessActiveContextGovernance'
     | 'applyActiveContextGovernance'

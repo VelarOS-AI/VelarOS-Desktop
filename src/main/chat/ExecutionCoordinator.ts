@@ -10,6 +10,7 @@ import type {
   ChatCompactContextResponse,
   ChatSendContextView,
   ChatSendRequest,
+  ChatWorkspaceCrewDebugScope,
   SerializedMessage,
 } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
@@ -196,6 +197,49 @@ class ChatExecutionCoordinator {
         )
       }
     }
+  }
+
+  public getWorkspaceCrewPresenceSnapshot(
+    sessionId: string
+  ): Nullable<Record<string, unknown>> {
+    return this.soloExecutionService.getWorkspaceCrewPresenceSnapshot(sessionId)
+  }
+
+  public getWorkspaceCrewDebugSnapshot(
+    sessionId: string,
+    selectedScope: ChatWorkspaceCrewDebugScope
+  ): Nullable<Record<string, unknown>> {
+    return this.soloExecutionService.getWorkspaceCrewDebugSnapshot(sessionId, selectedScope)
+  }
+
+  public cancelWorkspaceCrewInstance(
+    sessionId: string,
+    instanceId: string,
+    reason?: string
+  ): Array<Record<string, unknown>> {
+    return this.soloExecutionService.cancelWorkspaceCrewInstance(sessionId, instanceId, reason)
+  }
+
+  public retryWorkspaceCrewEnvelope(
+    sessionId: string,
+    envelopeId: string,
+    reason?: string
+  ): Promise<Record<string, unknown>> {
+    return this.soloExecutionService.retryWorkspaceCrewEnvelope(sessionId, envelopeId, reason)
+  }
+
+  public reconcileWorkspaceCrewSession(
+    sessionId: string,
+    reason?: string
+  ): Array<Record<string, unknown>> {
+    return this.soloExecutionService.reconcileWorkspaceCrewSession(sessionId, reason)
+  }
+
+  public clearWorkspaceCrewSession(
+    sessionId: string,
+    reason?: string
+  ): Array<Record<string, unknown>> {
+    return this.soloExecutionService.clearWorkspaceCrewSession(sessionId, reason)
   }
 
   public compactContextView(

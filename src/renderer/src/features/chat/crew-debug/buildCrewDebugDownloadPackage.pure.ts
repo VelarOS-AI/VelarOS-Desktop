@@ -1,5 +1,8 @@
 import {
   buildCrewDebugPaneState,
+  type CrewDebugEnvelopeDetail,
+  type CrewDebugEventBuckets,
+  type CrewDebugInstanceDetail,
   type CrewDebugRunDetailHandoff,
 } from './buildCrewDebugPaneState.pure'
 import type { CrewDebugAgentRunRecord, CrewDebugScope, CrewDebugSnapshot } from './crewDebugTypes'
@@ -30,9 +33,13 @@ interface CrewDebugDownloadPackage {
   instances: ReturnType<typeof buildCrewDebugPaneState>['instances']
   runs: CrewDebugDownloadRunSummary[]
   envelopes: ReturnType<typeof buildCrewDebugPaneState>['envelopes']
+  leases: ReturnType<typeof buildCrewDebugPaneState>['leases']
   waitForGraph: ReturnType<typeof buildCrewDebugPaneState>['topologyEdges']
+  selectedInstanceDetail: Nullable<CrewDebugInstanceDetail>
   selectedRunDetail: Nullable<CrewDebugRunDetailHandoff>
+  selectedEnvelopeDetail: Nullable<CrewDebugEnvelopeDetail>
   events: ReturnType<typeof buildCrewDebugPaneState>['events']
+  eventBuckets: CrewDebugEventBuckets
 }
 
 function summarizeRunForCrewDownload(run: CrewDebugAgentRunRecord): CrewDebugDownloadRunSummary {
@@ -66,9 +73,13 @@ function buildCrewDebugDownloadPackage(
     instances: state.instances,
     runs: state.runs.map(summarizeRunForCrewDownload),
     envelopes: state.envelopes,
+    leases: state.leases,
     waitForGraph: state.topologyEdges,
+    selectedInstanceDetail: state.selectedInstanceDetail,
     selectedRunDetail: state.selectedRunDetail,
+    selectedEnvelopeDetail: state.selectedEnvelopeDetail,
     events: state.events,
+    eventBuckets: state.eventBuckets,
   }
 }
 

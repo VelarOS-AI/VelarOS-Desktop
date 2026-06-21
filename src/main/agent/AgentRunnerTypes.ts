@@ -17,6 +17,7 @@ import type {
   SoloStreamLoop,
 } from '@velaros/agent-runtime'
 import type { ComputerSidecarManager } from '@velaros/computer-runtime'
+import type { ChatWorkspaceCrewDebugSnapshotChangedEvent } from '@velaros/core/types'
 import type { KnowledgeDomain, MemoryDomain } from '@velaros/memory'
 
 import type { ConfigService } from '../config/Service'
@@ -70,6 +71,7 @@ export interface AgentRunnerInfrastructure {
   configService: ConfigService
   toolRegistry: ToolRegistry
   chatStateStore: ChatStateStore
+  onWorkspaceCrewDebugSnapshotChanged?: (event: ChatWorkspaceCrewDebugSnapshotChangedEvent) => void
   /**
    * 桌面控制（Computer Use）sidecar；可选。未注入时 AgentRunner 会按需懒创建一个
    * 进程级单例，从不在导入或测试期主动启动子进程（懒启动）。

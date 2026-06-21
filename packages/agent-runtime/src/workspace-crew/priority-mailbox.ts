@@ -47,6 +47,16 @@ class PriorityMailbox {
       .toSorted(compareMailboxEntries)
   }
 
+  public peek(instanceId: string): Nullable<WorkspaceMailboxEntry> {
+    return toNullable(this.list(instanceId)[0])
+  }
+
+  public dequeue(instanceId: string): Nullable<WorkspaceMailboxEntry> {
+    const next = this.peek(instanceId)
+    if (!next) return null
+    return this.remove(next.envelope.envelopeId)
+  }
+
   public drain(instanceId: string): WorkspaceMailboxEntry[] {
     const drained = this.list(instanceId)
     const drainedIds = new Set(drained.map((entry) => entry.envelope.envelopeId))

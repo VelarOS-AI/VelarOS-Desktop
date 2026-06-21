@@ -411,6 +411,14 @@ test('AgentRunner routes crew write delegates through a target lane sandbox and 
 
     assert.equal(crewResult?.status, 'completed')
     assert.equal(crewResult?.summary, 'target write applied')
+    assert.deepEqual(crewResult?.artifacts, [
+      {
+        artifactId: 'crew-write-thread',
+        kind: 'worker-thread',
+        label: 'Crew delegate worker thread',
+        ref: 'worker-thread:session-1:crew-write-thread',
+      },
+    ])
     assert.equal(dispatches[0]?.input?.subagentType, 'edit')
     assert.equal(dispatches[0]?.input?.readonly, false)
     assert.deepEqual(dispatches[0]?.input?.toolCategories, [
@@ -432,6 +440,536 @@ test('AgentRunner routes crew write delegates through a target lane sandbox and 
     assert.equal(created.some((input) => input.sourceRoot === targetRoot), true)
     assert.equal(writtenBack.some((entry) => entry.sandbox.id === 'sandbox-crew-target-lane'), true)
     assert.equal(cleaned.some((sandbox) => sandbox.id === 'sandbox-crew-target-lane'), true)
+  } finally {
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('AgentRunner registers browser crew instances and injects a browser lease gate for browser delegates', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-agent-crew-browser-'))
+  try {
+    const sourceRoot = join(rootDir, 'source-project')
+    const targetRoot = join(rootDir, 'target-project')
+    const workspaceRootService = new WorkspaceRootService()
+    workspaceRootService.addRoot('session-1', sourceRoot)
+    workspaceRootService.addRoot('session-1', targetRoot)
+    workspaceRootService.setActiveRoot('session-1', sourceRoot)
+    const browserContext = workspaceRootService.enterBrowserSiteContext(
+      'session-1',
+      'https://example.com/'
+    )
+
+    const dispatches: any[] = []
+    const browserActions: string[] = []
+    const externalLaunches: any[] = []
+    let crewResult: any = null
+
+    const runner = new AgentRunner(
+      {
+        runtimeHelper: {},
+        contextHelper: {
+          buildToolContext: (args: any) => ({
+            abortSignal: args.abortController.signal,
+            sessionId: args.config.sessionId,
+            codingSession: args.codingSession,
+            workspaceCrew: args.workspaceCrew,
+            hasWorkspaceRoot: () => true,
+            isBrowserModeActive: () =>
+              args.workspaceRootService.isBrowserModeActive(args.config.sessionId),
+            browser: {
+              inspectPage: async () => {
+                assert.ok(args.workspaceCrewBrowserLease, 'expected crew browser lease gate')
+                return args.workspaceCrewBrowserLease.runPageAction({
+                  browserSessionId: args.config.browserSessionId ?? args.config.sessionId,
+                  browserContext: args.workspaceRootService.getBrowserSiteContext(
+                    args.config.sessionId
+                  ),
+                  abortSignal: args.abortController.signal,
+                  action: async () => {
+                    browserActions.push(`inspect:${args.config.sessionId}`)
+                    return {
+                      url: browserContext.url,
+                      title: 'Example',
+                    }
+                  },
+                })
+              },
+            },
+            workspace: {
+              getRootPath: () =>
+                args.workspaceRootService.getExecutionRootPath(args.config.sessionId),
+            },
+            listTools: () => [],
+            listToolCategories: () => [],
+            getEnabledToolCategories: () => args.roleState.getEnabledToolCategories(),
+            getCurrentVisibleToolNames: () => [],
+            setCurrentVisibleToolNames: () => undefined,
+            getCurrentVisibleToolSurfaceProfile: () => null,
+            setCurrentVisibleToolSurfaceProfiles: () => undefined,
+            query: async () => '',
+          }),
+        },
+        codingContextCoordinator: {
+          collectSignals: async () => null,
+        },
+        primaryAgentStreamLoop: {
+          execute: async ({ toolContext }: any) => {
+            const browserInstance = toolContext.workspaceCrew
+              .listInstances()
+              .find((instance: any) => instance.spaceKind === 'browser')
+            assert.ok(browserInstance, 'expected browser crew instance')
+            assert.equal(browserInstance.root, browserContext.workspaceRoot)
+            crewResult = await toolContext.workspaceCrew.delegate({
+              targetInstanceId: browserInstance.instanceId,
+              verb: 'delegate',
+              prompt: 'Inspect the active browser page.',
+              readonly: true,
+              deadlineMs: 5_000,
+              idempotencyKey: 'crew-browser-1',
+              contextRefs: [],
+            })
+            return { status: 'completed' }
+          },
+          clearSession: () => undefined,
+        },
+        queryLoop: { execute: async () => '' },
+        primaryAgentProfile: {
+          resolve: () => ({
+            id: 'solo-agent',
+            label: 'Solo',
+            description: '',
+            nextAllowedRoles: [],
+            allowedTools: [],
+            enabledToolCategories: [],
+          }),
+        },
+        subAgentDispatcher: {
+          dispatch: async (request: any) => {
+            dispatches.push(request)
+            const inspection = await request.parentCtx.browser.inspectPage()
+            return formatSubAgentToolResult({
+              thread_id: 'crew-browser-thread',
+              status: 'completed',
+              summary: `browser inspected ${inspection.title}`,
+            })
+          },
+          clearExecution: () => undefined,
+        },
+      } as any,
+      {
+        memoryDomainService: {},
+        knowledgeDomainService: {},
+        devWorkbenchDomainService: {},
+        systemDomainService: {},
+        workspaceRootService,
+        workspaceDomainService: {},
+        workspaceKernelRegistry: {},
+        workspaceSandboxService: {
+          createSandbox: async () => {
+            throw new Error('browser readonly delegate should not create a workspace sandbox')
+          },
+          cleanupSandbox: async () => undefined,
+        },
+        workspaceWritebackCoordinator: {
+          writeBack: async () => ({
+            status: 'noop',
+            changedPaths: [],
+            conflicts: [],
+          }),
+        },
+      } as any,
+      {
+        browserRuntime: {
+          launchExternalBrowserPage: async (...args: any[]) => {
+            externalLaunches.push(args)
+            return { visible: true, url: browserContext.url }
+          },
+          waitForUserActivityIdle: async () => {
+            browserActions.push('raw-idle')
+            return { waited: false, waitedMs: 0 }
+          },
+          withModelAction: async (_sessionId: string, action: () => Promise<unknown>) => {
+            browserActions.push('model-action')
+            return action()
+          },
+        },
+        configService: {
+          systemConfig: {
+            thinkingDepth: 'balanced',
+            disabledToolNames: [],
+          },
+          chatConfig: {},
+        },
+        toolRegistry: { names: [] },
+        chatStateStore: {
+          loadSessionContextSnapshot: async () => ({
+            contextView: null,
+            evidenceLedger: [],
+          }),
+        },
+      } as any
+    )
+
+    await runner.streamSoloWorker([
+      { role: 'user', content: '请让浏览器工作区检查当前页面' },
+    ], {
+      sessionId: 'session-1',
+      windowId: 1,
+      workspaceSandboxEnabled: false,
+      execution: { executionId: 'execution-1' } as any,
+    } as any, {
+      emitState: () => undefined,
+      emitRuntime: () => undefined,
+    } as any)
+
+    assert.equal(crewResult?.status, 'completed')
+    assert.equal(crewResult?.summary, 'browser inspected Example')
+    assert.equal(dispatches[0]?.input?.subagentType, 'browser')
+    assert.deepEqual(dispatches[0]?.input?.toolCategories, ['browser'])
+    assert.equal(externalLaunches.length, 1)
+    assert.equal(externalLaunches[0]?.[0], dispatches[0]?.parentCtx?.sessionId)
+    assert.deepEqual(browserActions, ['model-action', `inspect:${dispatches[0]?.parentCtx?.sessionId}`])
+  } finally {
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('AgentRunner exposes active crew browser leases in the crew debug snapshot', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-agent-crew-browser-lease-debug-'))
+  try {
+    const sourceRoot = join(rootDir, 'source-project')
+    const targetRoot = join(rootDir, 'target-project')
+    const workspaceRootService = new WorkspaceRootService()
+    workspaceRootService.addRoot('session-1', sourceRoot)
+    workspaceRootService.addRoot('session-1', targetRoot)
+    workspaceRootService.setActiveRoot('session-1', sourceRoot)
+    const browserContext = workspaceRootService.enterBrowserSiteContext(
+      'session-1',
+      'https://example.com/'
+    )
+
+    let resolveBrowserActionStarted: () => void = () => undefined
+    let releaseBrowserAction: () => void = () => undefined
+    const browserActionStarted = new Promise<void>((resolve) => {
+      resolveBrowserActionStarted = resolve
+    })
+    const browserActionRelease = new Promise<void>((resolve) => {
+      releaseBrowserAction = resolve
+    })
+
+    const runner = new AgentRunner(
+      {
+        runtimeHelper: {},
+        contextHelper: {
+          buildToolContext: (args: any) => ({
+            abortSignal: args.abortController.signal,
+            sessionId: args.config.sessionId,
+            codingSession: args.codingSession,
+            workspaceCrew: args.workspaceCrew,
+            hasWorkspaceRoot: () => true,
+            isBrowserModeActive: () =>
+              args.workspaceRootService.isBrowserModeActive(args.config.sessionId),
+            browser: {
+              inspectPage: async () =>
+                args.workspaceCrewBrowserLease.runPageAction({
+                  browserSessionId: args.config.sessionId,
+                  browserContext: args.workspaceRootService.getBrowserSiteContext(
+                    args.config.sessionId
+                  ),
+                  abortSignal: args.abortController.signal,
+                  action: async () => {
+                    resolveBrowserActionStarted()
+                    await browserActionRelease
+                    return {
+                      url: browserContext.url,
+                      title: 'Example',
+                    }
+                  },
+                }),
+            },
+            workspace: {
+              getRootPath: () =>
+                args.workspaceRootService.getExecutionRootPath(args.config.sessionId),
+            },
+            listTools: () => [],
+            listToolCategories: () => [],
+            getEnabledToolCategories: () => args.roleState.getEnabledToolCategories(),
+            getCurrentVisibleToolNames: () => [],
+            setCurrentVisibleToolNames: () => undefined,
+            getCurrentVisibleToolSurfaceProfile: () => null,
+            setCurrentVisibleToolSurfaceProfiles: () => undefined,
+            query: async () => '',
+          }),
+        },
+        codingContextCoordinator: {
+          collectSignals: async () => null,
+        },
+        primaryAgentStreamLoop: {
+          execute: async ({ toolContext }: any) => {
+            const browserInstance = toolContext.workspaceCrew
+              .listInstances()
+              .find((instance: any) => instance.spaceKind === 'browser')
+            assert.ok(browserInstance, 'expected browser crew instance')
+            await toolContext.workspaceCrew.delegate({
+              targetInstanceId: browserInstance.instanceId,
+              verb: 'delegate',
+              prompt: 'Inspect the active browser page slowly.',
+              readonly: true,
+              deadlineMs: 5_000,
+              idempotencyKey: 'crew-browser-debug-1',
+              contextRefs: [],
+            })
+            return { status: 'completed' }
+          },
+          clearSession: () => undefined,
+        },
+        queryLoop: { execute: async () => '' },
+        primaryAgentProfile: {
+          resolve: () => ({
+            id: 'solo-agent',
+            label: 'Solo',
+            description: '',
+            nextAllowedRoles: [],
+            allowedTools: [],
+            enabledToolCategories: [],
+          }),
+        },
+        subAgentDispatcher: {
+          dispatch: async (request: any) => {
+            const inspection = await request.parentCtx.browser.inspectPage()
+            return formatSubAgentToolResult({
+              thread_id: 'crew-browser-debug-thread',
+              status: 'completed',
+              summary: `browser inspected ${inspection.title}`,
+            })
+          },
+          clearExecution: () => undefined,
+        },
+      } as any,
+      {
+        memoryDomainService: {},
+        knowledgeDomainService: {},
+        devWorkbenchDomainService: {},
+        systemDomainService: {},
+        workspaceRootService,
+        workspaceDomainService: {},
+        workspaceKernelRegistry: {},
+        workspaceSandboxService: {
+          createSandbox: async () => {
+            throw new Error('browser readonly delegate should not create a workspace sandbox')
+          },
+          cleanupSandbox: async () => undefined,
+        },
+        workspaceWritebackCoordinator: {
+          writeBack: async () => ({
+            status: 'noop',
+            changedPaths: [],
+            conflicts: [],
+          }),
+        },
+      } as any,
+      {
+        browserRuntime: {
+          launchExternalBrowserPage: async () => ({ visible: true, url: browserContext.url }),
+          withModelAction: async (_sessionId: string, action: () => Promise<unknown>) => action(),
+        },
+        configService: {
+          systemConfig: {
+            thinkingDepth: 'balanced',
+            disabledToolNames: [],
+          },
+          chatConfig: {},
+        },
+        toolRegistry: { names: [] },
+        chatStateStore: {
+          loadSessionContextSnapshot: async () => ({
+            contextView: null,
+            evidenceLedger: [],
+          }),
+        },
+      } as any
+    )
+
+    const worker = runner.streamSoloWorker([
+      { role: 'user', content: '请让浏览器工作区慢速检查当前页面' },
+    ], {
+      sessionId: 'session-1',
+      windowId: 1,
+      workspaceSandboxEnabled: false,
+      execution: { executionId: 'execution-1' } as any,
+    } as any, {
+      emitState: () => undefined,
+      emitRuntime: () => undefined,
+    } as any)
+
+    await browserActionStarted
+    const snapshot = runner.getWorkspaceCrewDebugSnapshot('session-1')
+    assert.equal(snapshot?.leaseSnapshot.leases.length, 1)
+    assert.equal(snapshot?.leaseSnapshot.leases[0]?.driverKind, 'external')
+    assert.equal(snapshot?.leaseSnapshot.leases[0]?.instanceId, 'browser-1')
+
+    releaseBrowserAction()
+    await worker
+  } finally {
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('AgentRunner records a foreground yield request when a background browser delegate lacks an external driver', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-agent-crew-browser-yield-'))
+  try {
+    const sourceRoot = join(rootDir, 'source-project')
+    const targetRoot = join(rootDir, 'target-project')
+    const workspaceRootService = new WorkspaceRootService()
+    workspaceRootService.addRoot('session-1', sourceRoot)
+    workspaceRootService.addRoot('session-1', targetRoot)
+    workspaceRootService.setActiveRoot('session-1', sourceRoot)
+    const browserContext = workspaceRootService.enterBrowserSiteContext(
+      'session-1',
+      'https://example.com/'
+    )
+    let crewResult: any = null
+
+    const runner = new AgentRunner(
+      {
+        runtimeHelper: {},
+        contextHelper: {
+          buildToolContext: (args: any) => ({
+            abortSignal: args.abortController.signal,
+            sessionId: args.config.sessionId,
+            codingSession: args.codingSession,
+            workspaceCrew: args.workspaceCrew,
+            hasWorkspaceRoot: () => true,
+            isBrowserModeActive: () =>
+              args.workspaceRootService.isBrowserModeActive(args.config.sessionId),
+            browser: {
+              inspectPage: async () =>
+                args.workspaceCrewBrowserLease.runPageAction({
+                  browserSessionId: args.config.sessionId,
+                  browserContext: args.workspaceRootService.getBrowserSiteContext(
+                    args.config.sessionId
+                  ),
+                  abortSignal: args.abortController.signal,
+                  action: async () => ({
+                    url: browserContext.url,
+                    title: 'Example',
+                  }),
+                }),
+            },
+            workspace: {
+              getRootPath: () =>
+                args.workspaceRootService.getExecutionRootPath(args.config.sessionId),
+            },
+            listTools: () => [],
+            listToolCategories: () => [],
+            getEnabledToolCategories: () => args.roleState.getEnabledToolCategories(),
+            getCurrentVisibleToolNames: () => [],
+            setCurrentVisibleToolNames: () => undefined,
+            getCurrentVisibleToolSurfaceProfile: () => null,
+            setCurrentVisibleToolSurfaceProfiles: () => undefined,
+            query: async () => '',
+          }),
+        },
+        codingContextCoordinator: {
+          collectSignals: async () => null,
+        },
+        primaryAgentStreamLoop: {
+          execute: async ({ toolContext }: any) => {
+            const browserInstance = toolContext.workspaceCrew
+              .listInstances()
+              .find((instance: any) => instance.spaceKind === 'browser')
+            assert.ok(browserInstance, 'expected browser crew instance')
+            crewResult = await toolContext.workspaceCrew.delegate({
+              targetInstanceId: browserInstance.instanceId,
+              verb: 'delegate',
+              prompt: 'Inspect the active browser page without external driver support.',
+              readonly: true,
+              deadlineMs: 5_000,
+              idempotencyKey: 'crew-browser-yield-1',
+              contextRefs: [],
+            })
+            return { status: 'completed' }
+          },
+          clearSession: () => undefined,
+        },
+        queryLoop: { execute: async () => '' },
+        primaryAgentProfile: {
+          resolve: () => ({
+            id: 'solo-agent',
+            label: 'Solo',
+            description: '',
+            nextAllowedRoles: [],
+            allowedTools: [],
+            enabledToolCategories: [],
+          }),
+        },
+        subAgentDispatcher: {
+          dispatch: async (request: any) => {
+            await request.parentCtx.browser.inspectPage()
+            return 'unexpected success'
+          },
+          clearExecution: () => undefined,
+        },
+      } as any,
+      {
+        memoryDomainService: {},
+        knowledgeDomainService: {},
+        devWorkbenchDomainService: {},
+        systemDomainService: {},
+        workspaceRootService,
+        workspaceDomainService: {},
+        workspaceKernelRegistry: {},
+        workspaceSandboxService: {
+          createSandbox: async () => {
+            throw new Error('browser readonly delegate should not create a workspace sandbox')
+          },
+          cleanupSandbox: async () => undefined,
+        },
+        workspaceWritebackCoordinator: {
+          writeBack: async () => ({
+            status: 'noop',
+            changedPaths: [],
+            conflicts: [],
+          }),
+        },
+      } as any,
+      {
+        browserRuntime: {},
+        configService: {
+          systemConfig: {
+            thinkingDepth: 'balanced',
+            disabledToolNames: [],
+          },
+          chatConfig: {},
+        },
+        toolRegistry: { names: [] },
+        chatStateStore: {
+          loadSessionContextSnapshot: async () => ({
+            contextView: null,
+            evidenceLedger: [],
+          }),
+        },
+      } as any
+    )
+
+    await runner.streamSoloWorker([
+      { role: 'user', content: '请让浏览器工作区检查当前页面' },
+    ], {
+      sessionId: 'session-1',
+      windowId: 1,
+      workspaceSandboxEnabled: false,
+      execution: { executionId: 'execution-1' } as any,
+    } as any, {
+      emitState: () => undefined,
+      emitRuntime: () => undefined,
+    } as any)
+
+    assert.equal(crewResult?.status, 'failed')
+    assert.match(crewResult?.summary ?? '', /failed before producing a result/i)
+    const snapshot = runner.getWorkspaceCrewDebugSnapshot('session-1')
+    assert.equal(snapshot?.leaseSnapshot.leases.length, 1)
+    assert.equal(snapshot?.leaseSnapshot.leases[0]?.kind, 'browser-yield-request')
+    assert.equal(snapshot?.leaseSnapshot.leases[0]?.instanceId, 'browser-1')
   } finally {
     await rm(rootDir, { recursive: true, force: true })
   }

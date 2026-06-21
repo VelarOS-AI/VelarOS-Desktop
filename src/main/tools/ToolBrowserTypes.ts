@@ -454,6 +454,13 @@ export interface ToolBrowserRuntimeApi {
   ) => Promise<{ waited: boolean; waitedMs: number }>
   /** 模型浏览器动作租约，用于过滤模型自身触发的页面 bridge 事件。 */
   withModelAction?: <T>(sessionId: string, action: () => Promise<T>) => Promise<T>
+  /** 启动外部 CDP 浏览器窗口并挂接为当前 session 的页面 driver。 */
+  launchExternalBrowserPage?: (
+    sessionId: string,
+    context: BrowserSiteContext,
+    options?: Record<string, unknown>,
+    abortSignal?: AbortSignal
+  ) => Promise<BrowserPageWindowState>
   /** 消费用户浏览器活动摘要，供下一轮 prompt 注入。 */
   consumeUserActivitySummary?: (sessionId: string) => Nullable<BrowserUserActivitySummary>
   /** 应用退出或运行时重建时释放全部 browser 资源。 */

@@ -206,6 +206,10 @@ function MainApp(): ReactElement {
   const setChatDebugPanelOpen = useCallback((next: boolean | ((open: boolean) => boolean)) => {
     setChatDebugPanelOpenState((previous) => (isFunction(next) ? next(previous) : next))
   }, [])
+  const openChatDebugPanel = useCallback((): void => {
+    if (page !== 'chat') void navigate(getPagePath('chat'))
+    setChatDebugPanelOpen(true)
+  }, [navigate, page, setChatDebugPanelOpen])
   const openBrowserStartPage = useCallback((): void => {
     setBrowserStartPageActive(true)
   }, [])
@@ -400,6 +404,7 @@ function MainApp(): ReactElement {
               onNavigate: navigateToPage,
               collapsed: sidebarCollapsed,
               onToggleSidebar: toggleSidebar,
+              onOpenChatDebugPanel: openChatDebugPanel,
             }}
           />
         }

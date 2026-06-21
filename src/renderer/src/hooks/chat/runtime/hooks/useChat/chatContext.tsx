@@ -108,6 +108,7 @@ export interface ChatSessionListItem {
   updatedAt: number
   isStreaming: boolean
   isEmpty: boolean
+  crewAgentRuns: ChatSession['crewAgentRuns']
 }
 
 type ChatContextCurrentSessionSlice = Pick<

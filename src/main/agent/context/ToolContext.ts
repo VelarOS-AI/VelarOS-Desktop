@@ -48,7 +48,7 @@ import type {
 import type { AgentRoleResolution } from '../AgentRoleEngine'
 import type { AgentSkillRepository } from '../skills'
 
-import { BrowserToolContext } from './BrowserTools'
+import { BrowserToolContext, type WorkspaceCrewBrowserLeaseToolGate } from './BrowserTools'
 import { ComputerToolContext } from './ComputerTools'
 import { SystemToolContext } from './SystemTools'
 import { WorkspaceToolContext } from './WorkspaceTools'
@@ -136,6 +136,8 @@ interface BuildToolContextArgs {
   hostSandbox?: ToolContext['hostSandbox']
   /** 浏览器运行时；没有时浏览器工具会不可用或报错。 */
   browserRuntime?: ToolBrowserRuntimeApi
+  /** Crew browser lane 的资源仲裁入口；普通主执行不注入。 */
+  workspaceCrewBrowserLease?: WorkspaceCrewBrowserLeaseToolGate
   /** 桌面控制 sidecar；没有时 Computer Use 工具返回不可用。 */
   computerRuntime?: ComputerSidecarManager
   /** 执行 API，用于确认/输入/计划/任务。 */
@@ -370,6 +372,7 @@ class ToolContextBuilder {
       browserActionPolicy: toOptional(args.config.browserActionPolicy),
       browserRuntime: args.browserRuntime,
       browserSessionId,
+      workspaceCrewBrowserLease: args.workspaceCrewBrowserLease,
       projectSessionId: sessionId,
       codingSession: args.codingSession,
       events: args.events,
