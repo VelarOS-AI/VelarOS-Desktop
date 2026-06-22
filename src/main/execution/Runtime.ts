@@ -52,6 +52,7 @@ import { defaultRendererPermissionRequestGateway } from '../security/RendererPer
 import type { ActiveContextStore } from '../storage/chat/ActiveContextStore'
 import type { ChatPayloadStore } from '../storage/chat/PayloadStore'
 import type { ChatStateStore } from '../storage/chat/StateStore'
+import type { SystemSafetyService } from '../system/safety/SystemSafetyService'
 import { getToolCategoryId, getToolNamesForCategories } from '../tools/ToolCollections'
 import type { ToolRegistry } from '../tools/ToolRegistry'
 import type { ToolContext } from '../tools/ToolTypes'
@@ -125,7 +126,8 @@ function createExecutionRuntime(
   chatPayloadStore: ChatPayloadStore,
   contextRetrievalService: ChatContextRetrievalService,
   chatStateStore: ChatStateStore,
-  memoryRelevanceReranker?: MemoryRelevanceReranker
+  memoryRelevanceReranker?: MemoryRelevanceReranker,
+  systemSafetyService?: SystemSafetyService
 ): ExecutionRuntime {
   const contextBuilder = new ContextBuilder()
   const skillRepository = new AgentSkillRepository([
@@ -262,6 +264,7 @@ function createExecutionRuntime(
       configService,
       toolRegistry,
       chatStateStore,
+      systemSafetyService,
       onWorkspaceCrewDebugSnapshotChanged: emitWorkspaceCrewDebugSnapshotChanged,
     }
   )

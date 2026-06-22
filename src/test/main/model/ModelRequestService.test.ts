@@ -50,6 +50,85 @@ test('ModelRequestService createChatQaMemoryDraft dispatches a scoped endpoint r
   assert.equal((envelopes[0] as any).request.messages[0].content, 'hello')
 })
 
+test('ModelRequestService generateSystemSafetyReport dispatches a scoped safety diagnosis endpoint', async () => {
+  const envelopes: unknown[] = []
+  const service = new ModelRequestService({
+    transport: {
+      generateText: async (envelope: unknown) => {
+        envelopes.push(envelope)
+        return {
+          output: {
+            title: '安全防护报告',
+            summary: 'CPU 和内存过载。',
+            severity: 'critical',
+          },
+        } as any
+      },
+      streamText: (() => {
+        throw new Error('streamText should not be called')
+      }) as any,
+      createObjectOutput: (input: unknown) => ({ kind: 'object-output', input }) as any,
+    },
+  })
+
+  const output = await service.generateSystemSafetyReport<{ title: string }>({
+    model: 'fake-model' as any,
+    prompt: 'system pressure snapshot',
+    schema: z.object({ title: z.string() }),
+    schemaName: 'system_safety_report',
+    schemaDescription: 'System safety report',
+    maxRetries: 0,
+  })
+
+  assert.deepEqual(output, {
+    title: '安全防护报告',
+    summary: 'CPU 和内存过载。',
+    severity: 'critical',
+  })
+  assert.equal(envelopes.length, 1)
+  assert.equal((envelopes[0] as any).endpoint, 'system.safety-report')
+  assert.match((envelopes[0] as any).request.system, /电脑安全防护/u)
+  assert.equal((envelopes[0] as any).request.messages[0].content, 'system pressure snapshot')
+})
+
+test('ModelRequestService generateSystemSafetyChatReply dispatches a hidden safety chat endpoint', async () => {
+  const envelopes: unknown[] = []
+  const service = new ModelRequestService({
+    transport: {
+      generateText: async (envelope: unknown) => {
+        envelopes.push(envelope)
+        return {
+          output: {
+            reply: '建议先停止后台任务，再观察内存是否下降。',
+          },
+        } as any
+      },
+      streamText: (() => {
+        throw new Error('streamText should not be called')
+      }) as any,
+      createObjectOutput: (input: unknown) => ({ kind: 'object-output', input }) as any,
+    },
+  })
+
+  const output = await service.generateSystemSafetyChatReply<{ reply: string }>({
+    model: 'fake-model' as any,
+    prompt: 'user asks for safety advice',
+    schema: z.object({ reply: z.string() }),
+    schemaName: 'system_safety_chat_reply',
+    schemaDescription: 'Safety chat reply',
+    maxRetries: 0,
+  })
+
+  assert.deepEqual(output, {
+    reply: '建议先停止后台任务，再观察内存是否下降。',
+  })
+  assert.equal(envelopes.length, 1)
+  assert.equal((envelopes[0] as any).endpoint, 'system.safety-chat')
+  assert.match((envelopes[0] as any).request.system, /安全防护对话/u)
+  assert.doesNotMatch((envelopes[0] as any).request.system, /工具调用|思考过程/u)
+  assert.equal((envelopes[0] as any).request.messages[0].content, 'user asks for safety advice')
+})
+
 test('ModelRequestService translateThinkingText collects streamed text and supports early stop', async () => {
   const service = new ModelRequestService({
     transport: {

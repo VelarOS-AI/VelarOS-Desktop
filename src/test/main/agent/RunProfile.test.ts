@@ -351,7 +351,7 @@ test('applyRunProfileToolExposure uses maxToolCount as a soft guard when schema 
 })
 
 test('applyRunProfileToolExposure applies strict count to pageable tools when schema sizes are missing', () => {
-  const protectedTools = Array.from({ length: 16 }, (_value, index) => `browser_tool_${index}`)
+  const protectedTools = Array.from({ length: 24 }, (_value, index) => `browser_tool_${index}`)
   const result = applyRunProfileToolExposure(
     [
       'tool_batch',
@@ -543,7 +543,7 @@ test('applyRunProfileToolExposure penalizes large schemas when compact mode must
   const result = applyRunProfileToolExposure(candidateTools, 'compact', {
     toolDescriptors: candidateTools.map((name) => directlyExposedToolDescriptor(name)),
     toolSchemaChars: {
-      aaa_big_schema_tool: 150_000,
+      aaa_big_schema_tool: 230_000,
       zzz_small_schema_tool: 100,
     },
   })
@@ -554,9 +554,9 @@ test('applyRunProfileToolExposure penalizes large schemas when compact mode must
 })
 
 test('applyRunProfileToolExposure enforces a tool schema byte budget on balanced profile', () => {
-  // balanced 是 192k-1M 的稳定档，放宽到 240_000 schema 字节预算但仍有硬上限。
-  // 构造 6 个各 50_000 字节的工具：累计 300_000 超出预算，应淘汰最“冷”的若干个。
-  const candidateTools = ['tool_a', 'tool_b', 'tool_c', 'tool_d', 'tool_e', 'tool_f']
+  // balanced 是 192k-1M 的稳定档，放宽到 360_000 schema 字节预算但仍有硬上限。
+  // 构造 8 个各 50_000 字节的工具：累计 400_000 超出预算，应淘汰最“冷”的若干个。
+  const candidateTools = ['tool_a', 'tool_b', 'tool_c', 'tool_d', 'tool_e', 'tool_f', 'tool_g', 'tool_h']
   const result = applyRunProfileToolExposure(candidateTools, 'balanced', {
     toolDescriptors: candidateTools.map((name) => directlyExposedToolDescriptor(name)),
     toolSchemaChars: {
@@ -566,12 +566,14 @@ test('applyRunProfileToolExposure enforces a tool schema byte budget on balanced
       tool_d: 50_000,
       tool_e: 50_000,
       tool_f: 50_000,
+      tool_g: 50_000,
+      tool_h: 50_000,
     },
   })
 
-  // 240_000 预算下最多容纳 4 个 50_000 的工具。
-  assert.equal(result.allowedTools.length, 4)
-  assert.equal(result.droppedTools.length, 2)
+  // 360_000 预算下最多容纳 7 个 50_000 的工具。
+  assert.equal(result.allowedTools.length, 7)
+  assert.equal(result.droppedTools.length, 1)
 })
 
 test('applyRunProfileToolExposure treats page-in tools as resident priority but still honors memory', () => {
@@ -588,7 +590,7 @@ test('applyRunProfileToolExposure treats page-in tools as resident priority but 
 
   // 单个超预算时仍保留一页作为可恢复的最小驻留集。
   assert.ok(result.allowedTools.includes('protected_big'))
-  assert.equal(result.allowedTools.length, 1)
+  assert.equal(result.allowedTools.length, 3)
 })
 
 test('applyRunProfileToolExposure tightens balanced schema budget with a smaller dynamic override', () => {
@@ -609,15 +611,15 @@ test('applyRunProfileToolExposure tightens balanced schema budget with a smaller
 })
 
 test('applyRunProfileToolExposure caps non-expanded dynamic schema budget at profile limit', () => {
-  const candidateTools = ['tool_a', 'tool_b', 'tool_c', 'tool_d', 'tool_e', 'tool_f']
+  const candidateTools = ['tool_a', 'tool_b', 'tool_c', 'tool_d', 'tool_e', 'tool_f', 'tool_g', 'tool_h']
   const result = applyRunProfileToolExposure(candidateTools, 'balanced', {
     toolDescriptors: candidateTools.map((name) => directlyExposedToolDescriptor(name)),
     toolSchemaChars: Object.fromEntries(candidateTools.map((name) => [name, 50_000])),
     maxToolSchemaCharsOverride: 1_000_000,
   })
 
-  assert.equal(result.allowedTools.length, 4)
-  assert.equal(result.droppedTools.length, 2)
+  assert.equal(result.allowedTools.length, 7)
+  assert.equal(result.droppedTools.length, 1)
 })
 
 test('applyRunProfileToolExposure leaves expanded schema budget fully open', () => {
@@ -634,7 +636,7 @@ test('applyRunProfileToolExposure leaves expanded schema budget fully open', () 
 
 test('applyRunProfileToolExposure keeps hot (recently used) tools when paging out under budget', () => {
   // 同 tier/同体积下，本会话用过的“热”工具应在字节预算淘汰中优先存活。
-  const candidateTools = ['tool_a', 'tool_b', 'tool_c', 'tool_d', 'tool_e', 'tool_f']
+  const candidateTools = ['tool_a', 'tool_b', 'tool_c', 'tool_d', 'tool_e', 'tool_f', 'tool_g', 'tool_h']
   const result = applyRunProfileToolExposure(candidateTools, 'balanced', {
     toolDescriptors: candidateTools.map((name) => directlyExposedToolDescriptor(name)),
     toolSchemaChars: {
@@ -644,12 +646,14 @@ test('applyRunProfileToolExposure keeps hot (recently used) tools when paging ou
       tool_d: 50_000,
       tool_e: 50_000,
       tool_f: 50_000,
+      tool_g: 50_000,
+      tool_h: 50_000,
     },
-    // balanced 的 240_000 预算只容得下 4 个；tool_f 是热工具，应挤掉一个冷工具留下来。
+    // balanced 的 360_000 预算只容得下 7 个；tool_f 是热工具，应挤掉一个冷工具留下来。
     toolUsageScores: { tool_f: 9 },
   })
 
-  assert.equal(result.allowedTools.length, 4)
+  assert.equal(result.allowedTools.length, 7)
   assert.ok(result.allowedTools.includes('tool_f'))
 })
 
@@ -721,7 +725,7 @@ test('run profiles act as full run profile presets', () => {
       requestPolicy: {
         temperature: 0.2,
         topP: 0.9,
-        maxOutputTokens: 8192,
+        maxOutputTokens: 16_384,
       },
       autoCategories: [],
     }
@@ -731,13 +735,20 @@ test('run profiles act as full run profile presets', () => {
   assert.deepEqual(RunProfileDefinitions.expanded.defaults.modelRequestPolicy, {
     temperature: 0.25,
     topP: 0.95,
-    maxOutputTokens: 16_384,
+    maxOutputTokens: 32_768,
   })
-  assert.equal(RunProfileDefinitions.tiny.budget.maxToolCount, 12)
-  assert.equal(RunProfileDefinitions.compact.budget.maxToolCount, 36)
-  assert.equal(RunProfileDefinitions.balanced.budget.maxToolCount, 96)
-  assert.equal(RunProfileDefinitions.balanced.budget.maxSystemPromptChars, 140_000)
-  assert.equal(RunProfileDefinitions.balanced.budget.maxToolSchemaChars, 240_000)
+  assert.equal(RunProfileDefinitions.tiny.budget.maxToolCount, 20)
+  assert.equal(RunProfileDefinitions.tiny.budget.maxSystemPromptChars, 24_000)
+  assert.equal(RunProfileDefinitions.tiny.budget.maxToolSchemaChars, 96_000)
+  assert.equal(RunProfileDefinitions.tiny.defaults.modelRequestPolicy.maxOutputTokens, 4_096)
+  assert.equal(RunProfileDefinitions.compact.budget.maxToolCount, 64)
+  assert.equal(RunProfileDefinitions.compact.budget.maxSystemPromptChars, 80_000)
+  assert.equal(RunProfileDefinitions.compact.budget.maxToolSchemaChars, 220_000)
+  assert.equal(RunProfileDefinitions.compact.defaults.modelRequestPolicy.maxOutputTokens, 8_192)
+  assert.equal(RunProfileDefinitions.balanced.budget.maxToolCount, 160)
+  assert.equal(RunProfileDefinitions.balanced.budget.maxSystemPromptChars, 220_000)
+  assert.equal(RunProfileDefinitions.balanced.budget.maxToolSchemaChars, 360_000)
+  assert.equal(RunProfileDefinitions.balanced.defaults.modelRequestPolicy.maxOutputTokens, 16_384)
   assert.equal(RunProfileDefinitions.expanded.budget.maxToolCount, null)
   assert.equal(RunProfileDefinitions.expanded.budget.maxSystemPromptChars, null)
   assert.equal(RunProfileDefinitions.expanded.budget.maxToolSchemaChars, null)

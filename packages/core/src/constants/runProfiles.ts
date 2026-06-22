@@ -56,9 +56,9 @@ const RunProfileDefinitions: Record<
     description:
       'For models below 128k context. Keeps the bootstrap set compact while preserving common routing guidance.',
     budget: {
-      maxToolCount: 12,
-      maxSystemPromptChars: 12_000,
-      maxToolSchemaChars: 64_000,
+      maxToolCount: 20,
+      maxSystemPromptChars: 24_000,
+      maxToolSchemaChars: 96_000,
     },
     defaults: {
       thinkingDepth: 'fast',
@@ -66,7 +66,7 @@ const RunProfileDefinitions: Record<
       modelRequestPolicy: {
         temperature: 0.1,
         topP: 0.8,
-        maxOutputTokens: 2048,
+        maxOutputTokens: 4096,
       },
     },
     automaticToolCategories: [],
@@ -77,9 +77,9 @@ const RunProfileDefinitions: Record<
     description:
       'For 128k-192k context models. Keeps common capabilities with moderate prompt and schema budgets.',
     budget: {
-      maxToolCount: 36,
-      maxSystemPromptChars: 40_000,
-      maxToolSchemaChars: 140_000,
+      maxToolCount: 64,
+      maxSystemPromptChars: 80_000,
+      maxToolSchemaChars: 220_000,
     },
     defaults: {
       thinkingDepth: 'fast',
@@ -87,7 +87,7 @@ const RunProfileDefinitions: Record<
       modelRequestPolicy: {
         temperature: 0.15,
         topP: 0.85,
-        maxOutputTokens: 4096,
+        maxOutputTokens: 8192,
       },
     },
     automaticToolCategories: [],
@@ -98,11 +98,11 @@ const RunProfileDefinitions: Record<
     description:
       'Stable automatic profile for 192k-1M context models. Preserves most context without fully opening experimental scale.',
     budget: {
-      maxToolCount: 96,
-      maxSystemPromptChars: 140_000,
+      maxToolCount: 160,
+      maxSystemPromptChars: 220_000,
       // 以工具 schema 字节空间为主约束，数量上限只是软护栏：
       // 这样无论启用多少插件/工具，单轮工具暴露占用的上下文都有硬上限。
-      maxToolSchemaChars: 240_000,
+      maxToolSchemaChars: 360_000,
     },
     defaults: {
       thinkingDepth: 'balanced',
@@ -110,7 +110,7 @@ const RunProfileDefinitions: Record<
       modelRequestPolicy: {
         temperature: 0.2,
         topP: 0.9,
-        maxOutputTokens: 8192,
+        maxOutputTokens: 16_384,
       },
     },
     automaticToolCategories: [],
@@ -131,7 +131,7 @@ const RunProfileDefinitions: Record<
       modelRequestPolicy: {
         temperature: 0.25,
         topP: 0.95,
-        maxOutputTokens: 16_384,
+        maxOutputTokens: 32_768,
       },
     },
     automaticToolCategories: ['web', 'knowledge'],

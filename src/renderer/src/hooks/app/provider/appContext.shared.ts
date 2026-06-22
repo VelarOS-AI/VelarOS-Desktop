@@ -15,6 +15,7 @@ import type {
   SystemDefaultEditorId,
   SystemGitConfig,
   SystemProjectDiscoveryConfig,
+  SystemSafetyConfig,
   SystemSkillsConfig,
   TeamModelMatrix,
   TeamWorkerModelConfig,
@@ -110,6 +111,11 @@ export interface SystemConfigAdvancedRuntimeContextValue {
   setConfig: (patch: Partial<SystemAdvancedRuntimeConfig>) => Promise<Result<void>>
 }
 
+export interface SystemConfigSafetyContextValue {
+  config: SystemSafetyConfig
+  setConfig: (patch: Partial<SystemSafetyConfig>) => Promise<Result<void>>
+}
+
 export interface SystemConfigBrowserContextValue {
   config: SystemBrowserConfig
   setConfig: (patch: Partial<SystemBrowserConfig>) => Promise<Result<void>>
@@ -124,5 +130,6 @@ export interface SystemConfigContextValue {
   modelProvider: SystemConfigModelProviderContextValue
   tools: SystemConfigToolsContextValue
   browser: SystemConfigBrowserContextValue
+  systemSafety: SystemConfigSafetyContextValue
   advancedRuntime: SystemConfigAdvancedRuntimeContextValue
 }

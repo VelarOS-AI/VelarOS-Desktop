@@ -11,10 +11,28 @@ import { fileURLToPath } from 'node:url'
 
 import { test } from 'bun:test'
 
+import {
+  DefaultExecutionWallClockDeadlineMs,
+  DefaultMaxSubAgentsPerExecution,
+  DefaultSubAgentSoftDeadlineMs,
+  GoalExecutionWallClockDeadlineMs,
+  SoloLoopMaxTurnsHardCap,
+  SubAgentMaxTurnsHardCap,
+} from '@velaros/core/constants/subAgent'
+
 const RootDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
 const AgentRunnerSourcePath = resolve(RootDir, 'src/main/agent/AgentRunner.ts')
 const SoloLoopSourcePath = resolve(RootDir, 'packages/agent-runtime/src/agent/SoloLoop.ts')
 const SubAgentDispatcherSourcePath = resolve(RootDir, 'src/main/agent/SubAgentDispatcher.ts')
+
+test('execution wall clock and sub-agent budgets support complex tasks without disabling turn caps', () => {
+  assert.equal(DefaultExecutionWallClockDeadlineMs, 4 * 60 * 60_000)
+  assert.equal(GoalExecutionWallClockDeadlineMs, 24 * 60 * 60_000)
+  assert.equal(DefaultSubAgentSoftDeadlineMs, 20 * 60_000)
+  assert.equal(DefaultMaxSubAgentsPerExecution, 32)
+  assert.equal(SoloLoopMaxTurnsHardCap, Number.MAX_SAFE_INTEGER)
+  assert.equal(SubAgentMaxTurnsHardCap, Number.MAX_SAFE_INTEGER)
+})
 
 test('AgentRunner keeps a wall-clock deadline for goal mode executions', () => {
   const source = readFileSync(AgentRunnerSourcePath, 'utf8')

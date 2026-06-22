@@ -44,6 +44,13 @@ import {
   type SystemRestoreWorkspaceCheckpointResult,
   type SystemRevealPathResult,
   type SystemRollbackFileChangeResult,
+  type SystemSafetyAlertActionRequest,
+  type SystemSafetyAlertActionResult,
+  type SystemSafetyAlertEvent,
+  type SystemSafetyChatMessageRequest,
+  type SystemSafetyChatMessageResult,
+  type SystemSafetyEvaluationRequest,
+  type SystemSafetyEvaluationResult,
   type SystemSessionBackgroundTasksTerminateRequest,
   type SystemSessionBackgroundTasksTerminateResult,
   type SystemShellEnvironmentRefreshResult,
@@ -74,6 +81,7 @@ import type { ConfigService } from '../../config/Service'
 import type { WorkspaceCollaborationCoordinator } from '../../workspace/collaboration'
 import { type WorkspaceDomainService, type WorkspaceRootService } from '../../workspace/domain'
 import { type SystemDomainService } from '../domain/Service'
+import type { SystemSafetyService } from '../safety/SystemSafetyService'
 
 import { SystemBrowserService } from './SystemBrowserService'
 import { WorkspaceGitService } from './WorkspaceGit'
@@ -102,7 +110,8 @@ class SystemService {
     private readonly workspaceDomainService: WorkspaceDomainService,
     browserRuntime: ElectronBrowserRuntime,
     configService: ConfigService,
-    workspaceCollaborationCoordinator?: WorkspaceCollaborationCoordinator
+    workspaceCollaborationCoordinator?: WorkspaceCollaborationCoordinator,
+    private readonly systemSafetyService?: SystemSafetyService
   ) {
     this.browserService = new SystemBrowserService(
       systemDomainService,
@@ -371,6 +380,42 @@ class SystemService {
     listener: (event: SystemBackgroundTasksChangedEvent) => void
   ): () => void {
     return this.systemDomainService.subscribeBackgroundTaskChanges(listener)
+  }
+
+  public subscribeSafetyAlerts(listener: (event: SystemSafetyAlertEvent) => void): () => void {
+    return this.systemSafetyService?.subscribeAlerts(listener) ?? (() => undefined)
+  }
+
+  public evaluateSystemSafety(
+    request: SystemSafetyEvaluationRequest
+  ): Promise<SystemSafetyEvaluationResult> {
+    if (!this.systemSafetyService)
+      return Promise.resolve({ level: 'normal', alert: null, analysis: null })
+
+    return this.systemSafetyService.evaluateSessionSafety(request)
+  }
+
+  public applySystemSafetyAction(
+    request: SystemSafetyAlertActionRequest
+  ): Promise<SystemSafetyAlertActionResult> {
+    if (!this.systemSafetyService)
+      return Promise.resolve({
+        accepted: false,
+        actionId: request.actionId,
+        message: '安全防护服务不可用。',
+      })
+
+    return this.systemSafetyService.applyAlertAction(request)
+  }
+
+  public sendSystemSafetyChatMessage(
+    request: SystemSafetyChatMessageRequest
+  ): Promise<SystemSafetyChatMessageResult> {
+    if (!this.systemSafetyService) {
+      throw new AppError('UNAVAILABLE', '安全防护服务不可用。')
+    }
+
+    return this.systemSafetyService.sendSafetyChatMessage(request)
   }
 
   public terminateBackgroundTask(

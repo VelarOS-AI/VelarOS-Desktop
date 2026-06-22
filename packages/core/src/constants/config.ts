@@ -15,6 +15,10 @@ function createDefaultAuxiliaryModelConfigs(): SystemConfig['auxiliaryModels'] {
       provider: 'chat-config',
       model: '',
     },
+    systemSafetyDiagnosis: {
+      provider: 'chat-config',
+      model: '',
+    },
     memoryChatDraft: {
       provider: 'chat-config',
       model: '',
@@ -74,6 +78,22 @@ export const DefaultSystemConfig: SystemConfig = {
   browser: {
     searchEngine: 'google',
     automationMode: 'webview',
+  },
+  systemSafety: {
+    enabled: true,
+    mode: 'protective',
+    sampleIntervalMs: 30_000,
+    cpuUsageWarnPercent: 80,
+    cpuUsageCriticalPercent: 92,
+    memoryUsageWarnPercent: 82,
+    memoryUsageCriticalPercent: 94,
+    swapUsageWarnPercent: 35,
+    swapUsageCriticalPercent: 65,
+    loadWarnPercent: 110,
+    loadCriticalPercent: 140,
+    velarosProcessMemoryWarnBytes: 2 * 1024 * 1024 * 1024,
+    velarosProcessMemoryCriticalBytes: 3 * 1024 * 1024 * 1024,
+    modelDiagnosisEnabled: true,
   },
   advancedRuntime: {
     runProfileOverride: 'auto',

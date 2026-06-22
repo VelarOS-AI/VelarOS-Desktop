@@ -224,6 +224,12 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.System_ListAllBackgroundTasks, options),
     onBackgroundTasksChanged: (listener) =>
       onIpc(IpcChannel.System_BackgroundTasksChanged, listener),
+    onSystemSafetyAlert: (listener) => onIpc(IpcChannel.System_SafetyAlert, listener),
+    evaluateSystemSafety: (request) => invokeIpc(IpcChannel.System_EvaluateSafety, request),
+    applySystemSafetyAction: (request) =>
+      invokeIpc(IpcChannel.System_ApplySafetyAction, request),
+    sendSystemSafetyChatMessage: (request) =>
+      invokeIpc(IpcChannel.System_SendSafetyChatMessage, request),
     terminateBackgroundTask: (sessionId, taskId, options?) =>
       invokeIpc(IpcChannel.System_TerminateBackgroundTask, {
         sessionId,

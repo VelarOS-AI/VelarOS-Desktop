@@ -41,6 +41,12 @@ import type {
   SystemRestoreWorkspaceCheckpointResult,
   SystemRevealPathResult,
   SystemRollbackFileChangeResult,
+  SystemSafetyAlertActionRequest,
+  SystemSafetyAlertActionResult,
+  SystemSafetyChatMessageRequest,
+  SystemSafetyChatMessageResult,
+  SystemSafetyEvaluationRequest,
+  SystemSafetyEvaluationResult,
   SystemSessionBackgroundTasksTerminateRequest,
   SystemSessionBackgroundTasksTerminateResult,
   SystemSessionRequest,
@@ -92,6 +98,7 @@ class SystemIpc extends IpcEndpoint {
 
   protected registerHandlers(): void {
     this.registerBackgroundTaskPushEvents()
+    this.registerSafetyPushEvents()
     this.registerOverviewIpc()
     this.registerBrowserIpc()
     this.registerFileIpc()
@@ -109,6 +116,15 @@ class SystemIpc extends IpcEndpoint {
           IpcChannel.System_BackgroundTasksChanged,
           payload
         )
+      }
+    })
+  }
+
+  private registerSafetyPushEvents(): void {
+    this.systemService.subscribeSafetyAlerts((payload) => {
+      for (const window of BrowserWindow.getAllWindows()) {
+        if (window.isDestroyed() || window.webContents.isDestroyed()) continue
+        typedIpc.renderer.send(window.webContents, IpcChannel.System_SafetyAlert, payload)
       }
     })
   }
@@ -137,6 +153,24 @@ class SystemIpc extends IpcEndpoint {
       IpcChannel.System_DeleteSession,
       (event, request?: SystemSessionRequest): Promise<void> =>
         this.systemService.deleteSession(withResolvedSystemSession(event, request).sessionId)
+    )
+
+    this.handleResult(
+      IpcChannel.System_EvaluateSafety,
+      (_event, request: SystemSafetyEvaluationRequest): Promise<SystemSafetyEvaluationResult> =>
+        this.systemService.evaluateSystemSafety(request)
+    )
+
+    this.handleResult(
+      IpcChannel.System_ApplySafetyAction,
+      (_event, request: SystemSafetyAlertActionRequest): Promise<SystemSafetyAlertActionResult> =>
+        this.systemService.applySystemSafetyAction(request)
+    )
+
+    this.handleResult(
+      IpcChannel.System_SendSafetyChatMessage,
+      (_event, request: SystemSafetyChatMessageRequest): Promise<SystemSafetyChatMessageResult> =>
+        this.systemService.sendSystemSafetyChatMessage(request)
     )
 
     this.handleResult(

@@ -67,6 +67,7 @@ type PersistedContextSummarizerConfigInput =
 type PersistedAuxiliaryModelConfigsInput =
   NonNullable<PersistedSystemConfigInput>['auxiliaryModels']
 type PersistedBrowserConfigInput = NonNullable<PersistedSystemConfigInput>['browser']
+type PersistedSystemSafetyConfigInput = NonNullable<PersistedSystemConfigInput>['systemSafety']
 type PersistedAdvancedRuntimeConfigInput =
   NonNullable<PersistedSystemConfigInput>['advancedRuntime']
 type PersistedTeamModelMatrixInput = NonNullable<
@@ -212,6 +213,7 @@ class ConfigNormalizer {
       contextSummarizer: this.normalizeContextSummarizerConfig(input?.contextSummarizer),
       auxiliaryModels: this.normalizeAuxiliaryModelConfigs(input?.auxiliaryModels),
       browser: this.normalizeBrowserConfig(input?.browser),
+      systemSafety: this.normalizeSystemSafetyConfig(input?.systemSafety),
       advancedRuntime: this.normalizeAdvancedRuntimeConfig(input?.advancedRuntime),
     }
   }
@@ -590,6 +592,66 @@ class ConfigNormalizer {
         automationMode === 'webview' || automationMode === 'external'
           ? automationMode
           : DefaultSystemConfig.browser.automationMode,
+    }
+  }
+
+  private normalizeSystemSafetyConfig(
+    input: PersistedSystemSafetyConfigInput
+  ): SystemConfig['systemSafety'] {
+    const defaults = DefaultSystemConfig.systemSafety
+    const numberOrDefault = (value: unknown, fallback: number): number =>
+      isFiniteNumber(value) && value > 0 ? value : fallback
+    const percentOrDefault = (value: unknown, fallback: number): number =>
+      isFiniteNumber(value) && value >= 0 && value <= 100 ? value : fallback
+    const mode =
+      input?.mode === 'observe' || input?.mode === 'protective'
+        ? input.mode
+        : defaults.mode
+
+    return {
+      enabled: isBoolean(input?.enabled) ? input.enabled : defaults.enabled,
+      mode,
+      sampleIntervalMs: numberOrDefault(input?.sampleIntervalMs, defaults.sampleIntervalMs),
+      cpuUsageWarnPercent: percentOrDefault(
+        input?.cpuUsageWarnPercent,
+        defaults.cpuUsageWarnPercent
+      ),
+      cpuUsageCriticalPercent: percentOrDefault(
+        input?.cpuUsageCriticalPercent,
+        defaults.cpuUsageCriticalPercent
+      ),
+      memoryUsageWarnPercent: percentOrDefault(
+        input?.memoryUsageWarnPercent,
+        defaults.memoryUsageWarnPercent
+      ),
+      memoryUsageCriticalPercent: percentOrDefault(
+        input?.memoryUsageCriticalPercent,
+        defaults.memoryUsageCriticalPercent
+      ),
+      swapUsageWarnPercent: percentOrDefault(
+        input?.swapUsageWarnPercent,
+        defaults.swapUsageWarnPercent
+      ),
+      swapUsageCriticalPercent: percentOrDefault(
+        input?.swapUsageCriticalPercent,
+        defaults.swapUsageCriticalPercent
+      ),
+      loadWarnPercent: numberOrDefault(input?.loadWarnPercent, defaults.loadWarnPercent),
+      loadCriticalPercent: numberOrDefault(
+        input?.loadCriticalPercent,
+        defaults.loadCriticalPercent
+      ),
+      velarosProcessMemoryWarnBytes: numberOrDefault(
+        input?.velarosProcessMemoryWarnBytes,
+        defaults.velarosProcessMemoryWarnBytes
+      ),
+      velarosProcessMemoryCriticalBytes: numberOrDefault(
+        input?.velarosProcessMemoryCriticalBytes,
+        defaults.velarosProcessMemoryCriticalBytes
+      ),
+      modelDiagnosisEnabled: isBoolean(input?.modelDiagnosisEnabled)
+        ? input.modelDiagnosisEnabled
+        : defaults.modelDiagnosisEnabled,
     }
   }
 

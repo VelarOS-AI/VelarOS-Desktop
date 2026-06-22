@@ -8,6 +8,7 @@ import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-
 import { AppShell } from '@velaros/ui/product/layout/AppShell'
 
 import { Sidebar, TopBar } from '@components/shell'
+import { SystemSafetyGlobalPopup } from '@components/system/SystemSafetyGlobalPopup'
 import { getPageIdFromPath, getPagePath } from '@utils/app/layout.utils'
 import {
   isSettingsFocusTarget,
@@ -108,6 +109,7 @@ function LightEditorApp(): ReactElement {
         />
         <Route path="*" element={<Navigate to="/light" replace />} />
       </Routes>
+      <SystemSafetyGlobalPopup />
     </GlobalMessageProvider>
   )
 }
@@ -130,6 +132,7 @@ function StandaloneWorkbenchApp({
         />
         <Route path="*" element={<Navigate to={getPagePath('workbench')} replace />} />
       </Routes>
+      <SystemSafetyGlobalPopup />
     </GlobalMessageProvider>
   )
 }
@@ -432,6 +435,7 @@ function MainApp(): ReactElement {
           ) : null}
         </div>
       </AppShell>
+      <SystemSafetyGlobalPopup />
     </GlobalMessageProvider>
   )
 }

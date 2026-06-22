@@ -26,6 +26,8 @@ import { ChatStateStore } from '../storage/chat/StateStore'
 import { httpClient } from '../storage/core/HttpClient'
 import { ScheduledTaskTranscriptFileStore } from '../storage/scheduler/ScheduledTaskTranscriptStore'
 import { createSystemRuntime, type SystemRuntimeDesktopActions } from '../system/Runtime'
+import { SystemSafetyReportGenerator } from '../system/safety/SystemSafetyReportGenerator'
+import { SystemSafetyService } from '../system/safety/SystemSafetyService'
 import { SystemService } from '../system/service/SystemService'
 import { BuiltinProvider } from '../tools/BuiltinProvider'
 import { ToolService } from '../tools/Service'
@@ -80,6 +82,24 @@ class MainComposition {
       },
     })
     const systemRuntime = createSystemRuntime(workspaceRuntime, configStore, this.desktopActions)
+    const systemSafetyReportGenerator = new SystemSafetyReportGenerator(configService)
+    const systemSafetyService = new SystemSafetyService({
+      getConfig: () => configService.systemConfig.systemSafety,
+      collectTelemetry: async () => {
+        const metrics = await systemRuntime.systemDomainService.getSystemMetrics()
+        const currentProcess = metrics.topProcesses.find((entry) => entry.pid === process.pid)
+        return {
+          metrics,
+          velarosProcess: {
+            pid: process.pid,
+            memoryBytes: process.memoryUsage().rss,
+            cpuPercent: toNullable(currentProcess?.cpuPercent),
+          },
+        }
+      },
+      generateReport: (input) => systemSafetyReportGenerator.generate(input),
+      generateChatReply: (input) => systemSafetyReportGenerator.generateChatReply(input),
+    })
     const devWorkbenchRuntime = createDevWorkbenchRuntime()
     const memoryRuntime = createMemoryRuntime(configStore, httpClient)
     const knowledgeRuntime = createKnowledgeRuntime(configStore, httpClient)
@@ -106,8 +126,15 @@ class MainComposition {
       chatPayloadStore,
       contextRetrievalService,
       chatStateStore,
-      memoryRelevanceReranker
+      memoryRelevanceReranker,
+      systemSafetyService
     )
+    systemSafetyService.setSessionController({
+      abortSourceSession: (sessionId) =>
+        executionRuntime.executionService.abortSourceSession(sessionId),
+      terminateSessionBackgroundTasks: (sessionId) =>
+        systemRuntime.systemDomainService.terminateSessionBackgroundTasks({ sessionId }),
+    })
 
     // 定时任务：SQLite 存储 + 无头 agent 执行器 + 调度服务。tick 在 MainServices.warmup 启动。
     // transcript 单文件存储在 runner（写入执行流）和 service（按运行历史保留集合清理）间共享。
@@ -151,7 +178,8 @@ class MainComposition {
         workspaceRuntime.workspaceDomainService,
         executionRuntime.browserRuntime,
         configService,
-        workspaceRuntime.workspaceCollaborationCoordinator
+        workspaceRuntime.workspaceCollaborationCoordinator,
+        systemSafetyService
       ),
       workbenchService: new WorkbenchService(
         workspaceRuntime.workspaceAgentSignals,

@@ -142,6 +142,13 @@ import type {
   SystemRestoreWorkspaceCheckpointResult,
   SystemRevealPathResult,
   SystemRollbackFileChangeResult,
+  SystemSafetyAlertActionRequest,
+  SystemSafetyAlertActionResult,
+  SystemSafetyAlertEvent,
+  SystemSafetyChatMessageRequest,
+  SystemSafetyChatMessageResult,
+  SystemSafetyEvaluationRequest,
+  SystemSafetyEvaluationResult,
   SystemSessionBackgroundTasksTerminateRequest,
   SystemSessionBackgroundTasksTerminateResult,
   SystemSessionRequest,
@@ -735,6 +742,18 @@ export type IpcRequestContracts = {
     { onlyRunning?: boolean; limit?: number } | undefined,
     Result<SystemBackgroundTaskRecord[]>
   >
+  [IpcChannel.System_EvaluateSafety]: IpcRequestContract<
+    SystemSafetyEvaluationRequest,
+    Result<SystemSafetyEvaluationResult>
+  >
+  [IpcChannel.System_ApplySafetyAction]: IpcRequestContract<
+    SystemSafetyAlertActionRequest,
+    Result<SystemSafetyAlertActionResult>
+  >
+  [IpcChannel.System_SendSafetyChatMessage]: IpcRequestContract<
+    SystemSafetyChatMessageRequest,
+    Result<SystemSafetyChatMessageResult>
+  >
   [IpcChannel.System_TerminateBackgroundTask]: IpcRequestContract<
     SystemBackgroundTaskTerminateRequest,
     Result<SystemBackgroundTaskTerminateResult>
@@ -831,6 +850,7 @@ export type IpcEventContracts = {
   [IpcChannel.System_WorkspaceRootsChanged]: IpcEventContract<SystemWorkspaceRootsChangedEvent>
   [IpcChannel.System_WorkspaceFilesChanged]: IpcEventContract<SystemWorkspaceFilesChangedEvent>
   [IpcChannel.System_BackgroundTasksChanged]: IpcEventContract<SystemBackgroundTasksChangedEvent>
+  [IpcChannel.System_SafetyAlert]: IpcEventContract<SystemSafetyAlertEvent>
 }
 
 export type IpcChannelContracts = IpcRequestContracts & IpcEventContracts

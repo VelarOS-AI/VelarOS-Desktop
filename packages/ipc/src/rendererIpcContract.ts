@@ -129,6 +129,13 @@ import type {
   SystemRestoreWorkspaceCheckpointResult,
   SystemRevealPathResult,
   SystemRollbackFileChangeResult,
+  SystemSafetyAlertActionRequest,
+  SystemSafetyAlertActionResult,
+  SystemSafetyAlertEvent,
+  SystemSafetyChatMessageRequest,
+  SystemSafetyChatMessageResult,
+  SystemSafetyEvaluationRequest,
+  SystemSafetyEvaluationResult,
   SystemSessionBackgroundTasksTerminateResult,
   SystemShellEnvironmentRefreshResult,
   SystemToolInstallRequest,
@@ -541,6 +548,16 @@ export interface RendererIpcMethodTable {
     limit?: number
   }) => Promise<Result<SystemBackgroundTaskRecord[]>>
   onBackgroundTasksChanged: (cb: (event: SystemBackgroundTasksChangedEvent) => void) => () => void
+  onSystemSafetyAlert: (cb: (event: SystemSafetyAlertEvent) => void) => () => void
+  evaluateSystemSafety: (
+    request: SystemSafetyEvaluationRequest
+  ) => Promise<Result<SystemSafetyEvaluationResult>>
+  applySystemSafetyAction: (
+    request: SystemSafetyAlertActionRequest
+  ) => Promise<Result<SystemSafetyAlertActionResult>>
+  sendSystemSafetyChatMessage: (
+    request: SystemSafetyChatMessageRequest
+  ) => Promise<Result<SystemSafetyChatMessageResult>>
   terminateBackgroundTask: (
     sessionId: string,
     taskId: string,
@@ -706,6 +723,10 @@ export interface RendererIpcApi {
     | 'listBackgroundTasks'
     | 'listAllBackgroundTasks'
     | 'onBackgroundTasksChanged'
+    | 'onSystemSafetyAlert'
+    | 'evaluateSystemSafety'
+    | 'applySystemSafetyAction'
+    | 'sendSystemSafetyChatMessage'
     | 'terminateBackgroundTask'
     | 'terminateSessionBackgroundTasks'
   >

@@ -98,6 +98,40 @@ class ModelRequestService {
     })
   }
 
+  public generateSystemSafetyReport<TOutput = unknown>(
+    input: ObjectAuxiliaryRequest<TOutput>
+  ): Promise<TOutput> {
+    const { prompt, ...request } = input
+    return this.requestObject({
+      endpoint: 'system.safety-report',
+      system: [
+        '你是 VelarOS 电脑安全防护 AI，负责诊断本机执行环境压力并生成可直接展示给用户的安全报告。',
+        '你会看到 CPU、内存、swap、load、VelarOS 进程占用、触发原因和可执行处置选项。',
+        '报告必须务实、短、可执行；不要夸张，不要建议用户运行任意 shell 命令。',
+        '只返回结构化 JSON；使用输入的主要语言输出。',
+      ].join('\n'),
+      messages: [{ role: 'user', content: prompt }],
+      ...request,
+    })
+  }
+
+  public generateSystemSafetyChatReply<TOutput = unknown>(
+    input: ObjectAuxiliaryRequest<TOutput>
+  ): Promise<TOutput> {
+    const { prompt, ...request } = input
+    return this.requestObject({
+      endpoint: 'system.safety-chat',
+      system: [
+        '你是 VelarOS 安全防护对话 AI，负责在 Protective 模式界面里回答用户关于电脑压力和处置策略的问题。',
+        '只输出会直接展示给用户的简短自然语言回复；不要输出内部执行细节、日志、原始 JSON 或 Markdown 代码块。',
+        '你不能执行 shell，不能承诺已经停止进程；真正动作只由界面上的受控按钮触发。',
+        '优先帮助用户判断是否需要终止 session、停止后台任务、继续观察或退出防护界面。',
+      ].join('\n'),
+      messages: [{ role: 'user', content: prompt }],
+      ...request,
+    })
+  }
+
   public curateMemoryDrafts<TOutput = unknown>(
     input: ObjectAuxiliaryRequest<TOutput>
   ): Promise<TOutput> {

@@ -154,6 +154,8 @@ interface BuildToolContextArgs {
   dispatchSubAgent?: (input: SubAgentDispatchInput) => Promise<string>
   /** 多工作区 Crew 运行时控制入口。 */
   workspaceCrew?: ToolContext['workspaceCrew']
+  /** 电脑安全防护能力。 */
+  safety?: ToolContext['safety']
   /** 读取当前会话拥有的内核后台 job 输出。 */
   readBackgroundJobOutput?: ToolContext['readBackgroundJobOutput']
   /** 等待当前会话拥有的内核后台 job。 */
@@ -608,6 +610,7 @@ class ToolContextBuilder {
       hostSandbox: args.hostSandbox,
       browser,
       system,
+      safety: args.safety,
       computer,
       governance,
       activeContext,

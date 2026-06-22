@@ -143,6 +143,42 @@ function createGoalToolTestContext() {
   return { artifacts, ctx }
 }
 
+test('builtin emergency_stop_session tool records safety action and aborts current execution', async () => {
+  const tool = builtinTools.emergency_stop_session
+  assert.ok(tool, 'expected emergency_stop_session to be registered')
+
+  const abortController = new AbortController()
+  const safetyActions: any[] = []
+  const ctx = {
+    sessionId: 'session-safety-stop',
+    abortSignal: abortController.signal,
+    safety: {
+      requestEmergencyStop: async (input: any) => {
+        safetyActions.push(input)
+        abortController.abort(input.reason)
+        return {
+          stopped: true,
+          sessionId: input.sessionId,
+          reason: input.reason,
+        }
+      },
+    },
+  }
+
+  const result = await tool.execute(
+    {
+      reason: '电脑发热卡顿，终止当前 session。',
+      observed_risk: 'thermal-or-memory-pressure',
+    },
+    ctx as any
+  )
+
+  assert.equal(abortController.signal.aborted, true)
+  assert.equal(safetyActions[0].sessionId, 'session-safety-stop')
+  assert.equal(safetyActions[0].observedRisk, 'thermal-or-memory-pressure')
+  assert.match(String(result), /session-safety-stop/u)
+})
+
 function createPlanToolTestContext() {
   const artifacts: any[] = []
   let currentPlan: any[] = []
