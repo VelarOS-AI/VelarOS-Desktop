@@ -1,6 +1,7 @@
 import { BrowserWindow } from 'electron'
 
 import type {
+  AppResourcePluginCatalog,
   BrowserPageNavigationResult,
   BrowserPageWindowState,
   BrowserRecipeSkeletonPreview,
@@ -80,6 +81,7 @@ import { IpcChannel } from '@velaros/ipc'
 
 import { IpcEndpoint } from '../ipc/Base'
 import { typedIpc } from '../ipc/TypedIpc'
+import type { AppResourcePluginService } from '../resources/AppResourcePluginService'
 
 import type { SystemService } from './service/SystemService'
 import {
@@ -92,7 +94,10 @@ import {
 } from './IpcHelpers'
 
 class SystemIpc extends IpcEndpoint {
-  constructor(private readonly systemService: SystemService) {
+  constructor(
+    private readonly systemService: SystemService,
+    private readonly appResourcePluginService: AppResourcePluginService
+  ) {
     super()
   }
 
@@ -139,6 +144,11 @@ class SystemIpc extends IpcEndpoint {
     this.handleResult(
       IpcChannel.System_ListDefaultEditors,
       (): Promise<SystemDefaultEditorOption[]> => this.systemService.listDefaultEditors()
+    )
+
+    this.handleResult(
+      IpcChannel.System_ListAppResourcePlugins,
+      (): AppResourcePluginCatalog => this.appResourcePluginService.listCatalog()
     )
 
     this.handleResult(

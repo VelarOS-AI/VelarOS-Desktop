@@ -24,6 +24,7 @@ interface UseChatMessageMemoryActionViewModelOptions {
   questionMessageId: string
   sessionId: string
   sessionLineage?: LooseOptional<SessionLineageContext>
+  workspaceContextId?: LooseOptional<string>
 }
 
 export interface UseChatMessageMemoryActionViewModelReturn {
@@ -41,6 +42,7 @@ export function useChatMessageMemoryActionViewModel({
   questionMessageId,
   sessionId,
   sessionLineage,
+  workspaceContextId,
 }: UseChatMessageMemoryActionViewModelOptions): UseChatMessageMemoryActionViewModelReturn {
   const { t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const [status, setStatus] = useState<ChatMessageMemoryActionStatus>('idle')
@@ -101,7 +103,7 @@ export function useChatMessageMemoryActionViewModel({
     clearPendingJobSubscription()
     setStatus('idle')
     setSavedMemory(null)
-  }, [assistantMessageId, questionMessageId, sessionId])
+  }, [assistantMessageId, questionMessageId, sessionId, workspaceContextId])
 
   useEffect(() => () => {
     clearPendingJobSubscription()
@@ -168,6 +170,7 @@ export function useChatMessageMemoryActionViewModel({
       const result = Result.unwrap(
         await rendererIpc.chat.createMemoryFromChatQaBackground({
           sessionId,
+          workspaceContextId: workspaceContextId?.trim() || undefined,
           userMessageId: questionMessageId,
           assistantMessageId,
           question,

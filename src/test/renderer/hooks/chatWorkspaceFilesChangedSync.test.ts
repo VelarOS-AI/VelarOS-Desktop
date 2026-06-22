@@ -14,6 +14,7 @@ import type { SystemWorkspaceFilesChangedEvent } from '@velaros/core/types'
 
 import { applyWorkspaceFilesChangedToChatState } from '../../../renderer/src/hooks/chat/runtime/hooks/useChat/useChatWorkspaceFilesChangedSync'
 import { createSession } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
+import { selectSessionWorkspaceContext } from '../../../renderer/src/hooks/chat/state/session/chatSessionState'
 
 test('workspace files changed events bump only matching chat sessions', () => {
   const sessionA = createSession('session-a', 1)
@@ -34,6 +35,52 @@ test('workspace files changed events bump only matching chat sessions', () => {
 
   assert.equal(next.sessions.find((session) => session.id === 'session-a')?.workspaceVersion, 1)
   assert.equal(next.sessions.find((session) => session.id === 'session-b')?.workspaceVersion, 0)
+})
+
+test('workspace files changed events bump the matching workspace context by root path', () => {
+  const base = createSession('session-context-files', 1)
+  const template = base.workspaceContexts[0]
+  const session = {
+    ...base,
+    activeWorkspaceContextId: 'ctx-beta',
+    projectRef: '/repo-beta',
+    workspaceVersion: 10,
+    workspaceContexts: [
+      {
+        ...template,
+        id: 'ctx-alpha',
+        title: 'alpha',
+        rootPath: '/repo-alpha',
+        workspaceVersion: 2,
+      },
+      {
+        ...template,
+        id: 'ctx-beta',
+        title: 'beta',
+        rootPath: '/repo-beta',
+        workspaceVersion: 10,
+      },
+    ],
+  }
+  const event: SystemWorkspaceFilesChangedEvent = {
+    kind: 'velaros.systemWorkspaceFilesChanged',
+    source: 'file-change-transaction',
+    rootPath: '/repo-alpha',
+    paths: ['src/app.ts'],
+    sessionIds: ['session-context-files'],
+    changedAt: 123,
+  }
+
+  const next = applyWorkspaceFilesChangedToChatState(
+    { sessions: [session], activeSessionId: 'session-context-files' },
+    event
+  )
+  const nextSession = next.sessions[0]
+  const alphaContext = nextSession.workspaceContexts.find((context) => context.id === 'ctx-alpha')
+
+  assert.equal(nextSession.workspaceVersion, 10)
+  assert.equal(alphaContext?.workspaceVersion, 3)
+  assert.equal(selectSessionWorkspaceContext(nextSession, 'ctx-alpha').workspaceVersion, 3)
 })
 
 test('workspace files changed events without matching sessions keep state identity', () => {

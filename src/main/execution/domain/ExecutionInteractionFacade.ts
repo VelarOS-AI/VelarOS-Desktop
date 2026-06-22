@@ -4,6 +4,7 @@ import type {
   ExecutionStore,
   SourceSessionGuard,
 } from '@velaros/agent-runtime'
+import { createChatStreamScopeKey } from '@velaros/core/chat-stream'
 import { AppError } from '@velaros/core/error'
 import type {
   ExecutionPendingInteractionKind,
@@ -66,7 +67,11 @@ class ExecutionInteractionFacade {
 
   /** renderer 按 sessionId 回答工具追问；要求存在 awaiting_input 的活跃 execution。 */
   public provideInputForSourceSession(request: ExecutionProvideInputRequest): ExecutionRecord {
-    const execution = this.findExecutionForSourceSession(request.sessionId, ['awaiting_input'])
+    const execution = this.findExecutionForSourceSession(
+      request.sessionId,
+      ['awaiting_input'],
+      request.workspaceContextId
+    )
 
     if (!execution) {
       throw new AppError('NOT_FOUND', '当前会话没有等待输入的执行。')
@@ -77,18 +82,26 @@ class ExecutionInteractionFacade {
 
   public hasPendingInteractionForSourceSession(
     sessionId: string,
-    kind: ExecutionPendingInteractionKind
+    kind: ExecutionPendingInteractionKind,
+    sourceWorkspaceContextId?: LooseOptional<string>
   ): boolean {
-    return isPresent(this.getPendingInteractionForSourceSession(sessionId, kind))
+    return isPresent(
+      this.getPendingInteractionForSourceSession(sessionId, kind, sourceWorkspaceContextId)
+    )
   }
 
   public getPendingInteractionForSourceSession(
     sessionId: string,
-    kind: ExecutionPendingInteractionKind
+    kind: ExecutionPendingInteractionKind,
+    sourceWorkspaceContextId?: LooseOptional<string>
   ): Nullable<ExecutionPendingInteractionSnapshot> {
     const statuses: Array<ExecutionRecord['status']> =
       kind === 'confirmation' ? ['awaiting_confirmation'] : ['awaiting_input']
-    const execution = this.findExecutionForSourceSession(sessionId, statuses)
+    const execution = this.findExecutionForSourceSession(
+      sessionId,
+      statuses,
+      sourceWorkspaceContextId
+    )
 
     if (!execution) return null
 
@@ -117,7 +130,7 @@ class ExecutionInteractionFacade {
   ): ExecutionRecord {
     const execution = this.findExecutionForSourceSession(request.sessionId, [
       'awaiting_confirmation',
-    ])
+    ], request.workspaceContextId)
 
     if (!execution) {
       throw new AppError('NOT_FOUND', '当前会话没有等待确认的执行。')
@@ -136,16 +149,22 @@ class ExecutionInteractionFacade {
   /** 按 sourceSessionId 查找处于指定 status 的 execution（优先 active guard）。 */
   private findExecutionForSourceSession(
     sourceSessionId: string,
-    statuses: Array<ExecutionRecord['status']>
+    statuses: Array<ExecutionRecord['status']>,
+    sourceWorkspaceContextId?: LooseOptional<string>
   ): Nullable<ExecutionRecord> {
-    const activeExecutionId = this.sourceSessionGuard.getActiveExecutionId(sourceSessionId)
+    const sourceScopeId = createChatStreamScopeKey(sourceSessionId, sourceWorkspaceContextId)
+    const activeExecutionId = this.sourceSessionGuard.getActiveExecutionId(sourceScopeId)
     if (activeExecutionId) {
       const activeExecution = this.store.require(activeExecutionId)
       if (statuses.includes(activeExecution.status)) return activeExecution
       return null
     }
 
-    return this.records.findLatestBySourceSession(sourceSessionId, statuses)
+    return this.records.findLatestBySourceSession(
+      sourceSessionId,
+      statuses,
+      sourceWorkspaceContextId
+    )
   }
 }
 

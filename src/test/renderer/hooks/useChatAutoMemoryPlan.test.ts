@@ -77,7 +77,10 @@ function completedSession(question: string, answer: string) {
 }
 
 function completedProjectSessionWithTurns(turns: Array<[string, string]>) {
-  return completedSessionWithTurns(turns, '/work/velaros')
+  return {
+    ...completedSessionWithTurns(turns, '/work/velaros'),
+    activeWorkspaceContextId: 'ctx-auto-memory',
+  }
 }
 
 function completedMemoryGraphSessionWithTurns(turns: Array<[string, string]>) {
@@ -178,7 +181,8 @@ test('buildAutoMemoryRequestPlan builds a compact four-turn extraction window', 
   )
 
   assert.ok(plan)
-  assert.equal(plan.key, 'session-auto-memory:user-1:assistant-4')
+  assert.equal(plan.key, 'session-auto-memory:ctx-auto-memory:user-1:assistant-4')
+  assert.equal(plan.input.workspaceContextId, 'ctx-auto-memory')
   assert.equal(plan.input.trigger, 'model')
   assert.equal(plan.input.targetKind, 'project')
   assert.equal(plan.input.workspaceRoot, '/work/velaros')
@@ -199,6 +203,22 @@ test('buildAutoMemoryRequestPlan builds a compact four-turn extraction window', 
   assert.match(plan.input.question, /第 4 轮用户：\n修复工作台异常/)
   assert.match(plan.input.answer, /第 1 轮助手：\n定位到 session 初始化问题/)
   assert.match(plan.input.answer, /第 4 轮助手：\n根因是事件流状态没有复位/)
+})
+
+test('buildAutoMemoryRequestPlan scopes model memory jobs to the active workspace context', () => {
+  const plan = buildAutoMemoryRequestPlan({
+    ...completedProjectSessionWithTurns([
+      ['修复 alpha 登录异常', '定位到 alpha session 初始化问题，执行 bun test 通过。'],
+      ['修复 alpha 设置页异常', '根因是 alpha 状态未同步，已修复并验证通过。'],
+      ['修复 alpha 记忆页异常', '根因是 alpha 空数组处理不完整，已补测试。'],
+      ['总结 alpha 实现结论', 'alpha 项目记忆必须只写回 alpha 工作区上下文。'],
+    ]),
+    activeWorkspaceContextId: 'ctx-alpha',
+  })
+
+  assert.ok(plan)
+  assert.equal(plan.input.workspaceContextId, 'ctx-alpha')
+  assert.equal(plan.key, 'session-auto-memory:ctx-alpha:user-1:assistant-4')
 })
 
 test('buildAutoMemoryRequestPlan truncates long window turns before model request', () => {

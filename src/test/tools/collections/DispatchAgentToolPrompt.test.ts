@@ -33,12 +33,13 @@ test('dispatch_agent guidance keeps parent responsible for synthesis', () => {
   assert.match(promptText, /收口/)
 })
 
-test('dispatch_agent guidance discourages synchronous evidence gathering', () => {
+test('dispatch_agent guidance tells the parent to continue and wait explicitly', () => {
   const promptText = getDispatchAgentPromptText()
 
-  assert.match(promptText, /证据/)
-  assert.match(promptText, /审计/)
-  assert.match(promptText, /默认使用 mode=async/)
+  assert.match(promptText, /继续非重叠工作/)
+  assert.match(promptText, /主动收束/)
   assert.match(promptText, /read_background_job_output/)
-  assert.match(promptText, /sync 只用于/)
+  assert.match(promptText, /mode=sync/)
+  assert.match(promptText, /可等待 job/)
+  assert.match(promptText, /mode=async/)
 })

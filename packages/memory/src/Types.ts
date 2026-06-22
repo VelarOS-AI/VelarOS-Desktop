@@ -145,6 +145,7 @@ export interface MemorySystemApi {
 export interface MemoryToolContext {
   abortSignal: AbortSignal
   sessionId: string
+  workspaceContextId?: LooseOptional<string>
   sessionLineage?: LooseOptional<SessionLineageContext>
   memory: MemoryApi
   knowledge: KnowledgeApi

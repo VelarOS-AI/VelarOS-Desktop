@@ -71,8 +71,13 @@ interface WorkspaceCrewBrokerOptions {
   maxCausationDepth?: number
   maxRunningInstancesPerSession?: number
   maxWorkersPerInstance?: number
+  maxReadonlyWorkersPerInstance?: number
+  maxWriteWorkersPerInstance?: number
   onDebugEvent?: WorkspaceCrewDebugEventListener
 }
+
+type WorkspaceWorkerBudgetKind = 'readonly' | 'write' | 'control'
+type WorkspaceRunningWorkerCounts = Record<WorkspaceWorkerBudgetKind, number>
 
 interface WorkspaceCrewDebugEventInput {
   parentCrewSessionId: string
@@ -99,7 +104,8 @@ const DefaultMinDeadlineMs = 1
 const DefaultMaxQueryDeadlineMs = 30_000
 const DefaultMaxCausationDepth = 8
 const DefaultMaxRunningInstancesPerSession = 2
-const DefaultMaxWorkersPerInstance = 2
+const DefaultMaxReadonlyWorkersPerInstance = 8
+const DefaultMaxWriteWorkersPerInstance = 2
 
 class WorkspaceCrewBroker {
   private readonly registry: WorkspaceInstanceRegistry
@@ -110,14 +116,19 @@ class WorkspaceCrewBroker {
   private readonly maxQueryDeadlineMs: number
   private readonly maxCausationDepth: number
   private readonly maxRunningInstancesPerSession: number
-  private readonly maxWorkersPerInstance: number
+  private readonly maxReadonlyWorkersPerInstance: number
+  private readonly maxWriteWorkersPerInstance: number
+  private readonly maxControlWorkersPerInstance: number
   private readonly idempotencyKeys = new Map<string, string>()
   private readonly envelopes = new Map<string, WorkspaceEnvelope>()
   private readonly resultsByEnvelopeId = new Map<string, WorkspaceEnvelopeResult>()
   private readonly debugEvents: WorkspaceCrewDebugEvent[] = []
   private readonly debugEventListeners = new Set<WorkspaceCrewDebugEventListener>()
   private readonly runningInstanceIdsByCrew = new Map<string, Set<string>>()
-  private readonly runningWorkerCountsByInstance = new Map<string, number>()
+  private readonly runningWorkerCountsByInstance = new Map<
+    string,
+    WorkspaceRunningWorkerCounts
+  >()
   private readonly runningEnvelopeIds = new Set<string>()
   private nextDebugSequence = 1
 
@@ -131,7 +142,16 @@ class WorkspaceCrewBroker {
     this.maxCausationDepth = options.maxCausationDepth ?? DefaultMaxCausationDepth
     this.maxRunningInstancesPerSession =
       options.maxRunningInstancesPerSession ?? DefaultMaxRunningInstancesPerSession
-    this.maxWorkersPerInstance = options.maxWorkersPerInstance ?? DefaultMaxWorkersPerInstance
+    this.maxReadonlyWorkersPerInstance =
+      options.maxReadonlyWorkersPerInstance ??
+      options.maxWorkersPerInstance ??
+      DefaultMaxReadonlyWorkersPerInstance
+    this.maxWriteWorkersPerInstance =
+      options.maxWriteWorkersPerInstance ??
+      options.maxWorkersPerInstance ??
+      DefaultMaxWriteWorkersPerInstance
+    this.maxControlWorkersPerInstance =
+      options.maxWorkersPerInstance ?? DefaultMaxWriteWorkersPerInstance
     if (options.onDebugEvent) this.debugEventListeners.add(options.onDebugEvent)
   }
 
@@ -195,23 +215,24 @@ class WorkspaceCrewBroker {
     return { kind: 'accepted', envelope, result, future }
   }
 
-  public markInstanceRunning(instanceId: string): boolean {
+  public markInstanceRunning(instanceId: string, envelope?: WorkspaceEnvelope): boolean {
     const instance = this.registry.getInstance(instanceId)
-    if (!instance) return false
-    const running = this.ensureRunningSet(instance.parentCrewSessionId)
-    const currentWorkerCount = this.runningWorkerCountsByInstance.get(instanceId) ?? 0
-    if (currentWorkerCount >= this.maxWorkersPerInstance) return false
-    if (currentWorkerCount === 0 && running.size >= this.maxRunningInstancesPerSession) return false
-    this.runningWorkerCountsByInstance.set(instanceId, currentWorkerCount + 1)
-    running.add(instanceId)
+    if (!instance || !this.canMarkInstanceRunning(instanceId, envelope)) return false
+    const kind = this.getWorkerBudgetKind(envelope)
+    const counts = this.getRunningWorkerCounts(instanceId)
+    this.runningWorkerCountsByInstance.set(instanceId, {
+      ...counts,
+      [kind]: counts[kind] + 1,
+    })
+    this.ensureRunningSet(instance.parentCrewSessionId).add(instanceId)
     this.registry.setInstanceStatus(instanceId, WorkspaceInstanceStatus.Running)
     return true
   }
 
-  public releaseInstanceRunning(instanceId: string): number {
+  public releaseInstanceRunning(instanceId: string, envelope?: WorkspaceEnvelope): number {
     const instance = this.registry.getInstance(instanceId)
     if (!instance) return 0
-    return this.releaseRunningSlot(instance)
+    return this.releaseRunningSlot(instance, envelope)
   }
 
   public blockInstanceOnFuture(instanceId: string, envelopeId: string): boolean {
@@ -236,13 +257,17 @@ class WorkspaceCrewBroker {
   }
 
   public startNextEnvelopeForInstance(instanceId: string): WorkspaceCrewBrokerStartResult {
-    const next = this.mailbox.peek(instanceId)
-    if (!next) return { kind: 'empty' }
-    if (!this.markInstanceRunning(instanceId)) return { kind: 'busy' }
+    const entries = this.mailbox.list(instanceId)
+    if (entries.isEmpty) return { kind: 'empty' }
+    const next = entries.find((entry) =>
+      this.canMarkInstanceRunning(instanceId, entry.envelope)
+    )
+    if (!next) return { kind: 'busy' }
+    if (!this.markInstanceRunning(instanceId, next.envelope)) return { kind: 'busy' }
 
-    const dequeued = this.mailbox.dequeue(instanceId)
+    const dequeued = this.mailbox.remove(next.envelope.envelopeId)
     if (!dequeued) {
-      this.releaseInstanceRunning(instanceId)
+      this.releaseInstanceRunning(instanceId, next.envelope)
       return { kind: 'empty' }
     }
 
@@ -555,7 +580,7 @@ class WorkspaceCrewBroker {
 
     const target = this.registry.getInstance(envelope.toInstanceId)
     if (target && this.runningEnvelopeIds.delete(envelope.envelopeId)) {
-      const remainingWorkerCount = this.releaseRunningSlot(target)
+      const remainingWorkerCount = this.releaseRunningSlot(target, envelope)
       if (remainingWorkerCount === 0 && target.status !== WorkspaceInstanceStatus.Suspended) {
         this.registry.setInstanceStatus(target.instanceId, WorkspaceInstanceStatus.Idle)
       }
@@ -569,12 +594,64 @@ class WorkspaceCrewBroker {
     }
   }
 
-  private releaseRunningSlot(instance: WorkspaceInstance): number {
-    const currentWorkerCount = this.runningWorkerCountsByInstance.get(instance.instanceId) ?? 0
-    if (currentWorkerCount <= 0) return 0
-    const remainingWorkerCount = currentWorkerCount - 1
+  private canMarkInstanceRunning(
+    instanceId: string,
+    envelope?: WorkspaceEnvelope
+  ): boolean {
+    const instance = this.registry.getInstance(instanceId)
+    if (!instance) return false
+
+    const counts = this.getRunningWorkerCounts(instanceId)
+    const kind = this.getWorkerBudgetKind(envelope)
+    if (counts[kind] >= this.getMaxWorkersForBudgetKind(kind)) return false
+
+    const running = this.ensureRunningSet(instance.parentCrewSessionId)
+    return !(
+      this.countRunningWorkers(counts) === 0 &&
+      running.size >= this.maxRunningInstancesPerSession
+    )
+  }
+
+  private getWorkerBudgetKind(envelope?: WorkspaceEnvelope): WorkspaceWorkerBudgetKind {
+    if (!envelope) return 'control'
+    return envelope.constraints.readonly ? 'readonly' : 'write'
+  }
+
+  private getMaxWorkersForBudgetKind(kind: WorkspaceWorkerBudgetKind): number {
+    switch (kind) {
+      case 'readonly':
+        return this.maxReadonlyWorkersPerInstance
+      case 'write':
+        return this.maxWriteWorkersPerInstance
+      case 'control':
+        return this.maxControlWorkersPerInstance
+    }
+  }
+
+  private getRunningWorkerCounts(instanceId: string): WorkspaceRunningWorkerCounts {
+    return this.runningWorkerCountsByInstance.get(instanceId) ?? {
+      readonly: 0,
+      write: 0,
+      control: 0,
+    }
+  }
+
+  private countRunningWorkers(counts: WorkspaceRunningWorkerCounts): number {
+    return counts.readonly + counts.write + counts.control
+  }
+
+  private releaseRunningSlot(instance: WorkspaceInstance, envelope?: WorkspaceEnvelope): number {
+    const counts = this.getRunningWorkerCounts(instance.instanceId)
+    const kind = this.getWorkerBudgetKind(envelope)
+    if (counts[kind] <= 0) return this.countRunningWorkers(counts)
+
+    const nextCounts = {
+      ...counts,
+      [kind]: counts[kind] - 1,
+    }
+    const remainingWorkerCount = this.countRunningWorkers(nextCounts)
     if (remainingWorkerCount > 0) {
-      this.runningWorkerCountsByInstance.set(instance.instanceId, remainingWorkerCount)
+      this.runningWorkerCountsByInstance.set(instance.instanceId, nextCounts)
       return remainingWorkerCount
     }
 

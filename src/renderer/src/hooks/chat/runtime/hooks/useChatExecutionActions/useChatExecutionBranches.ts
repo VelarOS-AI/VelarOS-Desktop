@@ -7,10 +7,15 @@ import {
   deleteWorkspaceCheckpoints,
   restoreWorkspaceCheckpoint,
 } from '@hooks/chat/runtime/effects/chatExecutionCheckpointEffects'
+import { isChatStreamActive } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import { readMessage, translateMessage } from '@/i18n'
 
-import { genId, getActiveSession } from '../../../state/session/chatSessionState'
+import {
+  genId,
+  getActiveSession,
+  updateSessionWorkspaceContextProjection,
+} from '../../../state/session/chatSessionState'
 import {
   buildBranchName,
   createBranchFromSource,
@@ -40,7 +45,6 @@ import type { SessionBranchSwitchOptions } from './types'
 export interface UseChatExecutionBranchesParams {
   locale: AppLocale
   stateRef: { current: ChatState }
-  streamingRef: { current: boolean }
   bumpConversationVersion: () => void
   updateSession: (sessionId: string, updater: (session: ChatSession) => ChatSession) => void
   withWorkspaceMutationLock: WithWorkspaceMutationLock
@@ -77,13 +81,12 @@ function branchLimitMessage(locale: AppLocale, reason: BranchCreateLimitReason):
 export function useChatExecutionBranches({
   locale,
   stateRef,
-  streamingRef,
   bumpConversationVersion,
   updateSession,
   withWorkspaceMutationLock,
 }: UseChatExecutionBranchesParams): UseChatExecutionBranchesReturn {
   const assertIdle = useMemoizedFn((session: ChatSession): void => {
-    if (hasActiveRun(session, streamingRef.current)) {
+    if (hasActiveRun(session, isChatStreamActive(session.id, session.activeWorkspaceContextId))) {
       throw new AppError('VALIDATION', readMessage(locale, 'chat.branchWhileActive'))
     }
   })
@@ -98,6 +101,7 @@ export function useChatExecutionBranches({
       await withWorkspaceMutationLock(async () => {
         const session = getActiveSession(stateRef.current)
         const sessionId = session.id
+        const workspaceContextId = session.activeWorkspaceContextId
         assertIdle(session)
 
         const sourceId = sourceBranchId ?? session.activeBranchId
@@ -118,18 +122,21 @@ export function useChatExecutionBranches({
           sessionId,
           checkpointId: baseCheckpointId,
           label: branchName,
+          rootPath: session.projectRef,
         })
 
         updateSession(sessionId, (current) => {
-          const next = createBranchFromSource(current, sourceId, {
-            id: branchId,
-            name: branchName,
-            currentWorkspace: {
-              snapshot: capture.snapshot,
-              checkpointId: capture.supported ? baseCheckpointId : null,
-            },
+          return updateSessionWorkspaceContextProjection(current, workspaceContextId, (contextSession) => {
+            const next = createBranchFromSource(contextSession, sourceId, {
+              id: branchId,
+              name: branchName,
+              currentWorkspace: {
+                snapshot: capture.snapshot,
+                checkpointId: capture.supported ? baseCheckpointId : null,
+              },
+            })
+            return next ?? contextSession
           })
-          return next ?? current
         })
 
         if (sourceId !== session.activeBranchId && isPresent(source.state)) {
@@ -147,6 +154,7 @@ export function useChatExecutionBranches({
       await withWorkspaceMutationLock(async () => {
         const session = getActiveSession(stateRef.current)
         const sessionId = session.id
+        const workspaceContextId = session.activeWorkspaceContextId
         if (branchId === session.activeBranchId) return
         assertIdle(session)
 
@@ -161,15 +169,18 @@ export function useChatExecutionBranches({
           sessionId,
           checkpointId: leaveCheckpointId,
           label: `branch:${session.activeBranchId}`,
+          rootPath: session.projectRef,
         })
 
         // ② 把对话状态切到目标分支（活动字段 ← 目标归档状态）。
         updateSession(sessionId, (current) => {
-          const switched = switchToBranch(current, branchId, {
-            snapshot: leaveCapture.snapshot,
-            checkpointId: leaveCapture.supported ? leaveCheckpointId : null,
+          return updateSessionWorkspaceContextProjection(current, workspaceContextId, (contextSession) => {
+            const switched = switchToBranch(contextSession, branchId, {
+              snapshot: leaveCapture.snapshot,
+              checkpointId: leaveCapture.supported ? leaveCheckpointId : null,
+            })
+            return switched ?? contextSession
           })
-          return switched ?? current
         })
 
         // ③ 可选：原地把各 git 仓库工作树还原到目标分支的多根快照。
@@ -182,7 +193,12 @@ export function useChatExecutionBranches({
 
   const renameSessionBranch = useMemoizedFn((branchId: string, name: string): void => {
     const session = getActiveSession(stateRef.current)
-    updateSession(session.id, (current) => renameBranch(current, branchId, name))
+    const workspaceContextId = session.activeWorkspaceContextId
+    updateSession(session.id, (current) =>
+      updateSessionWorkspaceContextProjection(current, workspaceContextId, (contextSession) =>
+        renameBranch(contextSession, branchId, name)
+      )
+    )
     bumpConversationVersion()
   })
 
@@ -190,6 +206,7 @@ export function useChatExecutionBranches({
     await withWorkspaceMutationLock(async () => {
       const session = getActiveSession(stateRef.current)
       const sessionId = session.id
+      const workspaceContextId = session.activeWorkspaceContextId
       if (branchId === session.activeBranchId) {
         throw new AppError('VALIDATION', readMessage(locale, 'chat.branchDeleteActive'))
       }
@@ -200,7 +217,9 @@ export function useChatExecutionBranches({
       }
 
       const result = removeBranch(session, branchId)
-      updateSession(sessionId, () => result.session)
+      updateSession(sessionId, (current) =>
+        updateSessionWorkspaceContextProjection(current, workspaceContextId, () => result.session)
+      )
       // 清理该分支所有多根影子 ref（分支 tip / headSnapshot / 各检查点）。
       if (!result.evicted.isEmpty) {
         void deleteWorkspaceCheckpoints(sessionId, result.evicted)

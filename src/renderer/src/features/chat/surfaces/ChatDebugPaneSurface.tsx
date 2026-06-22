@@ -28,6 +28,8 @@ import {
 
 interface ChatDebugPaneSurfaceProps {
   sessionId: string
+  workspaceContextId?: LooseOptional<string>
+  workspaceRoot?: LooseOptional<string>
   open: boolean
   onOpenChange?: (open: boolean) => void
   onWidthExpandedChange?: (expanded: boolean) => void
@@ -53,10 +55,12 @@ function buildCrewDebugDownloadFilename(snapshot: CrewDebugSnapshot): string {
 function renderWorkspaceCrewRunDetail({
   detail,
   sessionId,
+  workspaceContextId,
   workerThreads,
 }: {
   detail: CrewDebugRunDetailHandoff
   sessionId: string
+  workspaceContextId?: LooseOptional<string>
   workerThreads: readonly ChatWorkerThread[]
 }) {
   const runWorkerThreads = resolveCrewRunWorkerThreads(detail, workerThreads)
@@ -74,7 +78,12 @@ function renderWorkspaceCrewRunDetail({
         <div data-kind="worker-thread-detail-empty">No worker thread detail is available.</div>
       ) : (
         runWorkerThreads.map((thread) => (
-          <WorkerThreadEditorPanel key={thread.threadId} sessionId={sessionId} thread={thread} />
+          <WorkerThreadEditorPanel
+            key={thread.threadId}
+            sessionId={sessionId}
+            workspaceContextId={workspaceContextId}
+            thread={thread}
+          />
         ))
       )}
     </section>
@@ -83,6 +92,8 @@ function renderWorkspaceCrewRunDetail({
 
 export function ChatDebugPaneSurface({
   sessionId,
+  workspaceContextId,
+  workspaceRoot,
   open,
   onOpenChange,
   onWidthExpandedChange,
@@ -98,7 +109,12 @@ export function ChatDebugPaneSurface({
   contextViews = [],
   onRestoreContextView,
 }: ChatDebugPaneSurfaceProps) {
-  const debugPaneModel = useChatDebugPaneModel({ open, sessionId })
+  const debugPaneModel = useChatDebugPaneModel({
+    open,
+    sessionId,
+    workspaceContextId,
+    workspaceRoot,
+  })
   const crewDebugSnapshot =
     debugPaneModel.workspaceCrewDebugSnapshot as unknown as Nullable<CrewDebugSnapshot>
   const downloadWorkspaceCrewDebugPackage = crewDebugSnapshot
@@ -123,7 +139,7 @@ export function ChatDebugPaneSurface({
           onClearSession={debugPaneModel.clearWorkspaceCrewSession}
           onRetryEnvelope={debugPaneModel.retryWorkspaceCrewEnvelope}
           renderRunDetail={(detail) =>
-            renderWorkspaceCrewRunDetail({ detail, sessionId, workerThreads })
+            renderWorkspaceCrewRunDetail({ detail, sessionId, workspaceContextId, workerThreads })
           }
           stoppingInstanceIds={debugPaneModel.stoppingWorkspaceCrewInstanceIds}
           retryingEnvelopeIds={debugPaneModel.retryingWorkspaceCrewEnvelopeIds}
@@ -138,7 +154,12 @@ export function ChatDebugPaneSurface({
             onOpenChange,
             onWidthExpandedChange,
           }),
-          session: chatDebugPaneSessionSlice({ sessionId, turnContexts, workerThreads }),
+          session: chatDebugPaneSessionSlice({
+            sessionId,
+            workspaceContextId,
+            turnContexts,
+            workerThreads,
+          }),
           runtime: chatDebugPaneRuntimeSlice({
             trace,
             executionGraph,

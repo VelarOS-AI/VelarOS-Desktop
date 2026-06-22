@@ -22,11 +22,18 @@ interface ResolvePromptFeaturesInput {
 interface UsePlanModePreflightOptions {
   enabled?: boolean
   locale: AppLocale
+  scopeKey?: LooseOptional<string>
 }
 
 interface PendingPlanModePreflight {
   cardId: string
+  scopeKey: string
   resolve: (enablePlanMode: boolean) => void
+}
+
+interface ScopedPlanModePreflightCard {
+  scopeKey: string
+  card: UserActionCard
 }
 
 interface UsePlanModePreflightResult {
@@ -76,16 +83,20 @@ function buildPlanModePreflightCard(locale: AppLocale): UserActionCard {
 export function usePlanModePreflight({
   enabled = true,
   locale,
+  scopeKey = 'session',
 }: UsePlanModePreflightOptions): UsePlanModePreflightResult {
+  const activeScopeKey = scopeKey?.trim() || 'session'
   const pendingRef = useRef<Nullable<PendingPlanModePreflight>>(null)
-  const [planModePreflightCard, setPlanModePreflightCard] = useState<Nullable<UserActionCard>>(null)
+  const [cardState, setCardState] = useState<Nullable<ScopedPlanModePreflightCard>>(null)
+  const planModePreflightCard =
+    cardState?.scopeKey === activeScopeKey ? cardState.card : null
 
   const finishPending = useMemoizedFn((enablePlanMode: boolean): void => {
     const pending = pendingRef.current
     if (!pending) return
 
     pendingRef.current = null
-    setPlanModePreflightCard(null)
+    setCardState((current) => (current?.scopeKey === pending.scopeKey ? null : current))
     pending.resolve(enablePlanMode)
   })
 
@@ -111,11 +122,12 @@ export function usePlanModePreflight({
       finishPending(false)
 
       const card = buildPlanModePreflightCard(locale)
-      setPlanModePreflightCard(card)
+      setCardState({ scopeKey: activeScopeKey, card })
 
       const enablePlanMode = await new Promise<boolean>((resolve) => {
         pendingRef.current = {
           cardId: card.id,
+          scopeKey: activeScopeKey,
           resolve,
         }
       })
@@ -131,6 +143,10 @@ export function usePlanModePreflight({
       finishPending(false)
     }
   }, [enabled, finishPending])
+
+  useEffect(() => {
+    finishPending(false)
+  }, [activeScopeKey, finishPending])
 
   useEffect(() => () => finishPending(false), [finishPending])
 

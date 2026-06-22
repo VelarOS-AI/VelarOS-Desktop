@@ -14,7 +14,6 @@ export type { UseChatExecutionActionsOptions, UseChatExecutionActionsReturn } fr
 export function useChatExecutionActions({
   locale,
   stateRef,
-  streamingRef,
   pendingClientRequestRef,
   prepareSessionStreamStart,
   interruptActiveStream,
@@ -39,7 +38,6 @@ export function useChatExecutionActions({
   const sendMessage = useChatExecutionSendMessage({
     locale,
     stateRef,
-    streamingRef,
     prepareSessionStreamStart,
     discardSessionStreamState,
     enqueueDeferredSubmission,
@@ -55,6 +53,7 @@ export function useChatExecutionActions({
     locale,
     stateRef,
     updateSession,
+    prepareSessionStreamStart,
     markSessionStreaming,
     handleExecutionFailureForSession,
   })
@@ -62,7 +61,6 @@ export function useChatExecutionActions({
   const { stopStreaming, rewindToMessage } = useChatExecutionStopRewind({
     locale,
     stateRef,
-    streamingRef,
     pendingClientRequestRef,
     interruptActiveStream,
     bumpConversationVersion,
@@ -73,7 +71,6 @@ export function useChatExecutionActions({
     useChatExecutionCheckpointTravel({
       locale,
       stateRef,
-      streamingRef,
       bumpConversationVersion,
       updateSession,
       withWorkspaceMutationLock,
@@ -82,7 +79,6 @@ export function useChatExecutionActions({
   const sessionBranchActions = useChatExecutionBranches({
     locale,
     stateRef,
-    streamingRef,
     bumpConversationVersion,
     updateSession,
     withWorkspaceMutationLock,

@@ -189,18 +189,6 @@ function AssistantMessageSegmentsInner({
 }): ReactElement {
   const { locale } = useI18n()
   const recentlyStreamingMessageIdRef = useRef<Nullable<string>>(null)
-  const mountStreamingStateRef = useRef({
-    messageId,
-    hasStreamed: isStreaming,
-  })
-  if (mountStreamingStateRef.current.messageId !== messageId) {
-    mountStreamingStateRef.current = {
-      messageId,
-      hasStreamed: isStreaming,
-    }
-  } else if (isStreaming) {
-    mountStreamingStateRef.current.hasStreamed = true
-  }
   const shouldRevealStreamingText =
     isStreaming || recentlyStreamingMessageIdRef.current === messageId
 
@@ -242,8 +230,7 @@ function AssistantMessageSegmentsInner({
     () => buildMessageSegmentSuffixStates(messageRenderSegments),
     [messageRenderSegments]
   )
-  const shouldCollapseCompletedActivityGroups =
-    !hasFinalSummaryText && !mountStreamingStateRef.current.hasStreamed
+  const shouldCollapseCompletedActivityGroups = !isStreaming && !hasFinalSummaryText
 
   const renderAfterToolCallElements = (
     segment: MessageRenderSegment,
@@ -355,7 +342,11 @@ function AssistantMessageSegmentsInner({
       segment,
       shouldCollapseCompletedActivityGroups
     ) ? (
-      <ToolActivityDisclosure key={segment.key} blocks={segment.blocks}>
+      <ToolActivityDisclosure
+        key={segment.key}
+        blocks={segment.blocks}
+        isRunning={isStreaming}
+      >
         {() => renderActivityGroupChildren()}
       </ToolActivityDisclosure>
     ) : (
@@ -419,6 +410,7 @@ function AssistantMessageSegmentsInner({
           <ToolActivityDisclosure
             key={`processed-activity:${key ?? renderedSegments.length}`}
             blocks={blocks}
+            isRunning={isStreaming}
             label={getProcessedActivityDisclosureLabel(blocks, locale, {
               goalCompletionSummary,
               responseDurationMs,
@@ -496,6 +488,7 @@ function AssistantMessageSegmentsInner({
             <ToolActivityDisclosure
               key={`processed-activity:${key ?? 'unknown'}`}
               blocks={blocks}
+              isRunning={isStreaming}
               label={getProcessedActivityDisclosureLabel(blocks, locale, {
                 goalCompletionSummary,
                 responseDurationMs,

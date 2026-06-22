@@ -14,6 +14,7 @@ import { mergeDiskSessionsPreservingInMemory } from '../../../renderer/src/hooks
 import type { ChatSession, ChatState } from '../../../renderer/src/hooks/chat/runtime/models/chatTypes'
 import {
   createFreshSession,
+  createWorkspaceContext,
   makeTextBlock,
 } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
 
@@ -92,4 +93,82 @@ test('disk hydrate keeps active streaming in-memory session even before visible 
 
   assert.equal(merged[0]?.isStreaming, true)
   assert.deepEqual(merged[0]?.messages, [])
+})
+
+test('disk hydrate keeps in-memory session when an inactive workspace context is running', () => {
+  const diskSession: ChatSession = {
+    ...createFreshSession({ id: 'session-1', createdAt: 100 }),
+    updatedAt: 400,
+    messages: [message('disk-message')],
+  }
+  const activeContext = createWorkspaceContext({
+    id: 'ctx-active',
+    updatedAt: 300,
+  })
+  const backgroundContext = createWorkspaceContext({
+    id: 'ctx-background',
+    updatedAt: 300,
+  })
+  const inMemorySession: ChatSession = {
+    ...createFreshSession({ id: 'session-1', createdAt: 100 }),
+    activeWorkspaceContextId: activeContext.id,
+    workspaceContexts: [
+      activeContext,
+      {
+        ...backgroundContext,
+        isStreaming: true,
+        runtime: {
+          ...backgroundContext.runtime,
+          status: 'running',
+        },
+      },
+    ],
+    updatedAt: 300,
+    messages: [],
+  }
+
+  const merged = mergeDiskSessionsPreservingInMemory(
+    { sessions: [inMemorySession], activeSessionId: 'session-1' },
+    [diskSession]
+  )
+
+  assert.equal(
+    merged[0]?.workspaceContexts.find((context) => context.id === 'ctx-background')?.isStreaming,
+    true
+  )
+  assert.deepEqual(merged[0]?.messages, [])
+})
+
+test('disk hydrate keeps memory-only sessions with inactive workspace context content', () => {
+  const activeContext = createWorkspaceContext({
+    id: 'ctx-active',
+  })
+  const backgroundContext = createWorkspaceContext({
+    id: 'ctx-background',
+  })
+  const inMemoryOnlySession: ChatSession = {
+    ...createFreshSession({ id: 'memory-only', createdAt: 100 }),
+    activeWorkspaceContextId: activeContext.id,
+    workspaceContexts: [
+      activeContext,
+      {
+        ...backgroundContext,
+        messages: [message('background-message')],
+      },
+    ],
+    messages: [],
+  }
+
+  const merged = mergeDiskSessionsPreservingInMemory(
+    { sessions: [inMemoryOnlySession], activeSessionId: 'memory-only' },
+    []
+  )
+
+  assert.equal(merged.length, 1)
+  assert.equal(merged[0]?.id, 'memory-only')
+  assert.equal(
+    merged[0]?.workspaceContexts.find((context) => context.id === 'ctx-background')
+      ?.messages[0]?.id,
+    'background-message'
+  )
 })

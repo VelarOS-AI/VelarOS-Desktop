@@ -31,10 +31,12 @@ import { WorkerThreadThreadBody } from './WorkerThreadThreadBody'
 import styles from '@/styles/components/chat/ChatWindow.module.css'
 
 const cx = StyleUtils.bindCx(styles)
+const log = Log.tag('worker-thread-panel')
 
 export interface WorkerThreadPanelProps {
   threads: ChatWorkerThread[]
   sessionId: string
+  workspaceContextId?: LooseOptional<string>
   variant?: 'default' | 'side'
   selectedThreadId?: LooseOptional<string>
   onOpenThread?: (threadId: string) => void
@@ -42,9 +44,11 @@ export interface WorkerThreadPanelProps {
 
 function WorkerThreadStopButton({
   sessionId,
+  workspaceContextId,
   thread,
 }: {
   sessionId: string
+  workspaceContextId?: LooseOptional<string>
   thread: ChatWorkerThread
 }): Nullable<ReactElement> {
   const { t } = useI18n()
@@ -58,6 +62,7 @@ function WorkerThreadStopButton({
       const response = Result.unwrap(
         await rendererIpc.chat.abortSubAgentWorker({
           sessionId,
+          workspaceContextId: toOptional(workspaceContextId?.trim()),
           threadId: thread.threadId,
           reason: t('chat.workerThreadStopReason'),
         })
@@ -65,12 +70,17 @@ function WorkerThreadStopButton({
       if (!response.aborted) {
         throw new AppError('VALIDATION', t('chat.workerThreadStopUnavailable'))
       }
-    } catch {
-      // Worker status events will reflect the final state; avoid noisy toasts on race.
+    } catch (error) {
+      log.debug('停止 worker thread 失败，等待状态事件修正最终状态', {
+        error: String(error),
+        sessionId,
+        workspaceContextId: toOptional(workspaceContextId?.trim()),
+        threadId: thread.threadId,
+      })
     } finally {
       setIsAborting(false)
     }
-  }, [isAborting, sessionId, t, thread.threadId])
+  }, [isAborting, sessionId, t, thread.threadId, workspaceContextId])
 
   if (!isWorkerThreadActive(thread)) return null
 
@@ -129,6 +139,7 @@ function renderWorkerThreadStatusIcon(
 export function WorkerThreadPanel({
   threads,
   sessionId,
+  workspaceContextId,
   variant,
   selectedThreadId = null,
   onOpenThread,
@@ -139,7 +150,7 @@ export function WorkerThreadPanel({
   )
 
   const handleWorkerThreadOpenChange = useCallback(
-    (thread: ChatWorkerThread, open: boolean): void => {
+    (thread: ChatWorkerThread, displayThreadId: string, open: boolean): void => {
       if (isWorkerThreadActive(thread)) {
         if (open) onOpenThread?.(thread.threadId)
         return
@@ -149,9 +160,9 @@ export function WorkerThreadPanel({
         const next = new Set(current)
 
         if (open) {
-          next.add(thread.threadId)
+          next.add(displayThreadId)
         } else {
-          next.delete(thread.threadId)
+          next.delete(displayThreadId)
         }
 
         return next
@@ -199,6 +210,7 @@ export function WorkerThreadPanel({
           )}
         >
           {threads.map((thread, index) => {
+            const displayThreadId = thread.activationId || thread.threadId
             const targetLabel = formatWorkerThreadTarget(thread)
             const targetText = thread.title?.trim() || targetLabel
             const displayName = formatWorkerThreadDisplayName(thread, index, t)
@@ -206,7 +218,7 @@ export function WorkerThreadPanel({
             const summaryText = getWorkerThreadSummaryText(thread, t)
             const threadIsActive = isWorkerThreadActive(thread)
             const threadIsOpen =
-              !threadIsActive && expandedCompletedThreadIds.has(thread.threadId)
+              !threadIsActive && expandedCompletedThreadIds.has(displayThreadId)
             const activityLabel = targetText
               ? t('chat.workerThreadActivityLabelWithMeta', {
                   name: displayName,
@@ -221,7 +233,7 @@ export function WorkerThreadPanel({
 
             return (
               <ToolDisclosureCard
-                key={thread.threadId}
+                key={displayThreadId}
                 className={cx(
                   'workerThreadSummaryCard',
                   isSelected && 'workerThreadSummaryCardSelected'
@@ -238,7 +250,11 @@ export function WorkerThreadPanel({
                 }
                 meta={
                   threadIsActive ? (
-                    <WorkerThreadStopButton sessionId={sessionId} thread={thread} />
+                    <WorkerThreadStopButton
+                      sessionId={sessionId}
+                      workspaceContextId={workspaceContextId}
+                      thread={thread}
+                    />
                   ) : undefined
                 }
                 subtitle={
@@ -251,7 +267,7 @@ export function WorkerThreadPanel({
                 onOpenChange={
                   threadIsActive
                     ? undefined
-                    : (open) => handleWorkerThreadOpenChange(thread, open)
+                    : (open) => handleWorkerThreadOpenChange(thread, displayThreadId, open)
                 }
                 onClick={
                   threadIsActive
@@ -265,6 +281,7 @@ export function WorkerThreadPanel({
                 {threadIsOpen ? (
                   <WorkerThreadThreadBody
                     sessionId={sessionId}
+                    workspaceContextId={workspaceContextId}
                     thread={thread}
                     shouldScrollThreadBody={false}
                     showGuidanceInput={false}

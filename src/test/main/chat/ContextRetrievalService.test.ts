@@ -794,6 +794,165 @@ test('ChatContextRetrievalService searches visible conversation history', async 
   assert.match(result.items[0]?.matchedText ?? '', /evidence ledger/i)
 })
 
+test('ChatContextRetrievalService searches only the requested workspace context timeline', async () => {
+  const loadedWorkspaceContextIds: Array<LooseOptional<string>> = []
+  const service = new ChatContextRetrievalService(
+    {
+      loadSessionPayloads: async () => ({
+        sessionId: 'session-1',
+        userMessages: {},
+        assistantMessages: {},
+        toolResults: {},
+      }),
+    } as any,
+    {
+      loadSessionMessages: async (_sessionId: string, workspaceContextId?: LooseOptional<string>) => {
+        loadedWorkspaceContextIds.push(workspaceContextId)
+        if (workspaceContextId === 'ctx-alpha') return [
+            {
+              id: 'message-alpha',
+              role: 'user',
+              blocks: [{ type: 'text', text: 'alpha isolated timeline' }],
+              timestamp: 100,
+            },
+          ]
+
+        return [
+          {
+            id: 'message-alpha',
+            role: 'user',
+            blocks: [{ type: 'text', text: 'alpha isolated timeline' }],
+            timestamp: 100,
+          },
+          {
+            id: 'message-beta',
+            role: 'user',
+            blocks: [{ type: 'text', text: 'beta isolated timeline' }],
+            timestamp: 101,
+          },
+        ]
+      },
+    } as any
+  )
+
+  const result = await service.searchConversationHistory({
+    sessionId: 'session-1',
+    workspaceContextId: 'ctx-alpha',
+    query: 'isolated timeline',
+  } as any)
+
+  assert.deepEqual(loadedWorkspaceContextIds, ['ctx-alpha'])
+  assert.deepEqual(result.items.map((item) => item.messageId), ['message-alpha'])
+})
+
+test('ChatContextRetrievalService diagnostics use the requested workspace context index', async () => {
+  const loadedWorkspaceContextIds: Array<LooseOptional<string>> = []
+  const service = new ChatContextRetrievalService(
+    {
+      loadSessionPayloads: async () => ({
+        sessionId: 'session-1',
+        userMessages: {},
+        assistantMessages: {},
+        toolResults: {},
+      }),
+    } as any,
+    {
+      loadSessionMessages: async (_sessionId: string, workspaceContextId?: LooseOptional<string>) => {
+        loadedWorkspaceContextIds.push(workspaceContextId)
+        return workspaceContextId === 'ctx-alpha'
+          ? [
+              {
+                id: 'message-alpha',
+                role: 'user',
+                blocks: [{ type: 'text', text: 'alpha isolated diagnostics' }],
+                timestamp: 100,
+              },
+            ]
+          : [
+              {
+                id: 'message-beta',
+                role: 'user',
+                blocks: [{ type: 'text', text: 'beta isolated diagnostics' }],
+                timestamp: 101,
+              },
+            ]
+      },
+    } as any
+  )
+
+  const diagnostics = await service.getRetrievalIndexDiagnostics('session-1', 'ctx-alpha')
+
+  assert.deepEqual(loadedWorkspaceContextIds, ['ctx-alpha'])
+  assert.equal(diagnostics?.sessionId, 'session-1')
+  assert.equal(diagnostics?.workspaceContextId, 'ctx-alpha')
+  assert.equal(diagnostics?.messageCount, 1)
+  assert.equal(diagnostics?.indexPath, 'workspace-context:ctx-alpha')
+})
+
+test('ChatContextRetrievalService blocks tool payload handles outside the requested workspace context', async () => {
+  const service = new ChatContextRetrievalService(
+    {
+      loadSessionPayloads: async () => ({
+        sessionId: 'session-1',
+        userMessages: {},
+        assistantMessages: {},
+        toolResults: {
+          'tool-alpha': {
+            toolCallId: 'tool-alpha',
+            toolName: 'workspace-read',
+            serializedResult: 'alpha payload',
+            displayResult: { value: 'alpha payload' },
+          },
+          'tool-beta': {
+            toolCallId: 'tool-beta',
+            toolName: 'workspace-read',
+            serializedResult: 'beta payload',
+            displayResult: { value: 'beta payload' },
+          },
+        },
+      }),
+      loadToolPayload: async (_sessionId: string, key: string) => ({
+        toolCallId: key,
+        toolName: 'workspace-read',
+        serializedResult: key === 'tool-beta' ? 'beta payload' : 'alpha payload',
+        displayResult: { value: key },
+      }),
+    } as any,
+    {
+      loadSessionMessages: async (_sessionId: string, workspaceContextId?: LooseOptional<string>) =>
+        workspaceContextId === 'ctx-alpha'
+          ? [
+              {
+                id: 'message-alpha',
+                role: 'assistant',
+                blocks: [
+                  {
+                    type: 'tool-call',
+                    toolCallId: 'tool-alpha',
+                    toolName: 'workspace-read',
+                    args: {},
+                    result: { value: 'alpha payload' },
+                  },
+                ],
+                timestamp: 100,
+              },
+            ]
+          : [],
+    } as any
+  )
+
+  const result = await service.retrieveContextPayload({
+    sessionId: 'session-1',
+    workspaceContextId: 'ctx-alpha',
+    handleId: 'tool:tool-beta',
+    reason: 'Attempt to read another workspace context payload',
+  } as any)
+
+  assert.equal(result.found, false)
+  assert.equal(result.kind, 'tool-result')
+  assert.match(result.warning ?? '', /当前工作区上下文/)
+})
+
 test('ChatContextRetrievalService explains empty conversation history search results', async () => {
   const service = new ChatContextRetrievalService(
     {

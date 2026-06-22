@@ -175,7 +175,7 @@ test('older-message prepend state updates run in a transition', () => {
 
   assert.match(paging, /startTransition/u)
   assert.match(paging, /startTransition\(\(\)\s*=>\s*\{/u)
-  assert.match(paging, /messages:\s*\[\.\.\.olderMessages,\s*\.\.\.prev\.messages\]/u)
+  assert.match(paging, /applyOlderMessagesToWorkspaceContext\(prev,/u)
 })
 
 test('chat transcript model derives message indexes with a shared pass', () => {

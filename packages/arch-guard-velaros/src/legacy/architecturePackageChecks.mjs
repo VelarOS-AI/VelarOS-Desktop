@@ -72,7 +72,7 @@ const ROOT_PACKAGE_SCRIPT_CONTRACT = new Map([
   ['dev', 'node scripts/devFast.mjs'],
   [
     'build',
-    'bun run check && electron-vite build && node scripts/packageCodeGraphResources.mjs && node scripts/packageMarkItDownResources.mjs && node scripts/packageComputerUseResources.mjs',
+    'bun run check && electron-vite build && node scripts/packageCodeGraphResources.mjs && node scripts/packageMarkItDownResources.mjs && node scripts/packageCloakBrowserResources.mjs && node scripts/packageComputerUseResources.mjs',
   ],
   [
     'check',

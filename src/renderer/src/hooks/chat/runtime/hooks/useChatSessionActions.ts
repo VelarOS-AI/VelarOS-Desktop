@@ -14,17 +14,23 @@ import {
   loadPersistedSessionWorkspace,
   persistSessionWorkspace,
 } from '@hooks/workspace/sessionWorkspacePersistence'
+import { syncWorkspaceRootForSelectedWorkspaceContext } from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
 import {
   pickNextActiveSessionIdAfterDelete,
   shouldCreateSessionAfterDelete,
 } from '@utils/chat/chatSessionDelete.utils'
 import { readMessage } from '@/i18n'
+import { rendererIpc } from '@/ipc'
 
 import {
+  canSelectSessionWorkspaceContext,
   createFreshSession,
   getActiveSession,
   getMostRecentSessionByKind,
+  selectOrCreateSessionProjectWorkspaceContext,
+  selectSessionWorkspaceContext,
   sortSessions,
+  syncSessionActiveWorkspaceContext,
 } from '../../state/session/chatSessionState'
 
 type ChatSessionGoalMode = ChatSession['goalMode']
@@ -46,7 +52,9 @@ export interface UseChatSessionActionsReturn {
   startNewChat: () => string
   startNewDevSession: () => string
   ensureSessionKind: (kind: ChatSessionKind) => void
-  selectSession: (sessionId: string) => void
+  selectSession: (sessionId: string, workspaceContextId?: LooseOptional<string>) => void
+  selectActiveSessionWorkspaceContext: (contextId: string) => boolean
+  selectOrCreateActiveSessionProjectWorkspaceContext: (projectRef: string) => boolean
   bindActiveSessionProject: (projectRef: string) => boolean
   setSessionGoalMode: (enabled: ChatSessionGoalMode) => void
   setSessionPureChatMode: (enabled: ChatSessionPureChatMode) => void
@@ -142,21 +150,51 @@ export function useChatSessionActions({
   )
 
   const selectSession = useCallback(
-    (sessionId: string): void => {
-      if (sessionId === stateRef.current.activeSessionId) return
+    (sessionId: string, workspaceContextId?: LooseOptional<string>): void => {
+      const normalizedWorkspaceContextId = workspaceContextId?.trim()
+      if (
+        sessionId === stateRef.current.activeSessionId &&
+        (!normalizedWorkspaceContextId ||
+          normalizedWorkspaceContextId === getActiveSession(stateRef.current).activeWorkspaceContextId)
+      ) return
+      const targetSession = stateRef.current.sessions.find((session) => session.id === sessionId)
+      const targetContext = normalizedWorkspaceContextId
+        ? targetSession?.workspaceContexts.find(
+            (context) => context.id === normalizedWorkspaceContextId
+          )
+        : null
 
       // 切换 session：不 abort 后台 execution，直接切换 activeSessionId。
       // 切走时该 session 的新事件会进入 ChatStreamConsumer pending；
       // 切回来时 flushSessionCache 按 sequence 回放。
-      setState((prev) =>
-        prev.sessions.some((session) => session.id === sessionId)
-          ? { ...prev, activeSessionId: sessionId }
-          : prev
-      )
+      setState((prev) => {
+        if (!prev.sessions.some((session) => session.id === sessionId)) return prev
+
+        return {
+          ...prev,
+          activeSessionId: sessionId,
+          sessions: prev.sessions.map((session) => {
+            if (session.id !== sessionId || !normalizedWorkspaceContextId) return session
+
+            const contextExists = session.workspaceContexts.some(
+              (context) => context.id === normalizedWorkspaceContextId
+            )
+            return contextExists
+              ? selectSessionWorkspaceContext(session, normalizedWorkspaceContextId)
+              : session
+          }),
+        }
+      })
       bumpConversationVersion()
 
       // flush 目标 session 切换期间积压的后台事件
       flushSessionCache(sessionId)
+      if (targetContext)
+        void syncWorkspaceRootForSelectedWorkspaceContext(
+          sessionId,
+          targetContext?.rootPath,
+          rendererIpc.workspace
+        )
     },
     [bumpConversationVersion, flushSessionCache, setState, stateRef]
   )
@@ -174,11 +212,67 @@ export function useChatSessionActions({
         ...prev,
         sessions: prev.sessions.map((session) =>
           session.id === prev.activeSessionId
-            ? {
+            ? syncSessionActiveWorkspaceContext({
                 ...session,
                 projectRef: normalizedProjectRef,
                 space: WorkspaceSpaceKind.Project,
                 pureChatMode: false,
+                workspaceVersion: session.workspaceVersion + 1,
+                updatedAt: Date.now(),
+              })
+            : session
+        ),
+      }))
+      bumpConversationVersion()
+      return true
+    },
+    [bumpConversationVersion, persistProjectBindingWorkspace, setState, stateRef]
+  )
+
+  const selectActiveSessionWorkspaceContext = useCallback(
+    (contextId: string): boolean => {
+      const current = getActiveSession(stateRef.current)
+      const normalizedContextId = contextId.trim()
+      if (!normalizedContextId) return false
+      if (!canSelectSessionWorkspaceContext(current)) return false
+      const targetContext = current.workspaceContexts.find(
+        (context) => context.id === normalizedContextId
+      )
+      if (!targetContext) return false
+
+      setState((prev) => ({
+        ...prev,
+        sessions: prev.sessions.map((session) =>
+          session.id === prev.activeSessionId
+            ? selectSessionWorkspaceContext(session, normalizedContextId)
+            : session
+        ),
+      }))
+      bumpConversationVersion()
+      void syncWorkspaceRootForSelectedWorkspaceContext(
+        current.id,
+        targetContext?.rootPath,
+        rendererIpc.workspace
+      )
+      return true
+    },
+    [bumpConversationVersion, setState, stateRef]
+  )
+
+  const selectOrCreateActiveSessionProjectWorkspaceContext = useCallback(
+    (projectRef: string): boolean => {
+      const normalizedProjectRef = projectRef.trim()
+      if (!normalizedProjectRef) return false
+
+      const current = getActiveSession(stateRef.current)
+      if (!canSelectSessionWorkspaceContext(current)) return false
+      persistProjectBindingWorkspace(current.id, normalizedProjectRef)
+      setState((prev) => ({
+        ...prev,
+        sessions: prev.sessions.map((session) =>
+          session.id === prev.activeSessionId
+            ? {
+                ...selectOrCreateSessionProjectWorkspaceContext(session, normalizedProjectRef),
                 workspaceVersion: session.workspaceVersion + 1,
                 updatedAt: Date.now(),
               }
@@ -408,6 +502,8 @@ export function useChatSessionActions({
     startNewDevSession,
     ensureSessionKind,
     selectSession,
+    selectActiveSessionWorkspaceContext,
+    selectOrCreateActiveSessionProjectWorkspaceContext,
     bindActiveSessionProject,
     setSessionGoalMode,
     setSessionPureChatMode,

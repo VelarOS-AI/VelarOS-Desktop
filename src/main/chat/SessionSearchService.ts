@@ -4,6 +4,7 @@ import type {
   ChatSessionSearchRequest,
   ChatSessionSearchResponse,
   ChatSessionSearchResultGroup,
+  ChatMessage,
   StoredChatSession,
 } from '@velaros/core/types'
 import { normalizeSessionSearchText } from '@velaros/core/utils/sessionSearchText'
@@ -21,6 +22,8 @@ const log = logRuntime.tag('SessionSearchService')
 interface KeywordCandidate {
   /** 命中的会话完整快照（含 messages）。 */
   session: StoredChatSession
+  /** 命中的 workspace context；缺省表示旧 session.messages fallback。 */
+  workspaceContextId?: string
   /** 命中的消息行，或标题占位行（messageIndex=-1）。 */
   message: IndexedSessionMessage
   /** rankContextText 得到的 score（已含 recency 微调）。 */
@@ -36,6 +39,12 @@ interface KeywordCandidate {
 type RankedCandidate = KeywordCandidate & {
   finalScore: number
   snippet: string
+}
+
+interface SearchMessageScope {
+  workspaceContextId?: string
+  title: string
+  messages: ChatMessage[]
 }
 
 /** loadSessions 的内存缓存条目。 */
@@ -185,48 +194,54 @@ class SessionSearchService {
     const candidates: KeywordCandidate[] = []
 
     for (const session of sessions) {
-      const indexedMessages = chatSearchMessages.buildIndexedSessionMessages(session.messages)
-      const totalMessages = indexedMessages.length
-      const titleSearchable = normalizeSessionSearchText(`${session.title} ${session.id}`)
-      const titleBoost = titleSearchable.includes(normalizedQuery) ? 0.35 : 0
-      let messageMatched = false
+      for (const scope of this.listSearchMessageScopes(session)) {
+        const indexedMessages = chatSearchMessages.buildIndexedSessionMessages(scope.messages)
+        const totalMessages = indexedMessages.length
+        const titleSearchable = normalizeSessionSearchText(
+          `${session.title} ${scope.title} ${session.id}`
+        )
+        const titleBoost = titleSearchable.includes(normalizedQuery) ? 0.35 : 0
+        let messageMatched = false
 
-      for (const message of indexedMessages) {
-        const ranking = chatSearchRanking.rankContextText({
-          query,
-          terms,
-          text: message.searchableText,
-          index: message.messageIndex,
-          total: totalMessages,
-        })
+        for (const message of indexedMessages) {
+          const ranking = chatSearchRanking.rankContextText({
+            query,
+            terms,
+            text: message.searchableText,
+            index: message.messageIndex,
+            total: totalMessages,
+          })
 
-        if (ranking.semanticScore <= 0) {
-          continue
+          if (ranking.semanticScore <= 0) {
+            continue
+          }
+
+          messageMatched = true
+          candidates.push({
+            session,
+            workspaceContextId: scope.workspaceContextId,
+            message,
+            keywordScore: ranking.score,
+            titleBoost,
+          })
         }
 
-        messageMatched = true
-        candidates.push({
-          session,
-          message,
-          keywordScore: ranking.score,
-          titleBoost,
-        })
-      }
-
-      if (titleBoost > 0 && !messageMatched) {
-        candidates.push({
-          session,
-          message: {
-            messageId: `${session.id}:title`,
-            messageIndex: -1,
-            role: 'user',
-            timestamp: session.updatedAt,
-            text: session.title,
-            searchableText: session.title,
-          },
-          keywordScore: 0,
-          titleBoost,
-        })
+        if (titleBoost > 0 && !messageMatched) {
+          candidates.push({
+            session,
+            workspaceContextId: scope.workspaceContextId,
+            message: {
+              messageId: `${session.id}:${scope.workspaceContextId ?? 'session'}:title`,
+              messageIndex: -1,
+              role: 'user',
+              timestamp: session.updatedAt,
+              text: scope.title,
+              searchableText: `${session.title}\n${scope.title}`,
+            },
+            keywordScore: 0,
+            titleBoost,
+          })
+        }
       }
     }
 
@@ -239,6 +254,37 @@ class SessionSearchService {
         return right.session.updatedAt - left.session.updatedAt
       })
       .slice(0, this.keywordCandidateLimit)
+  }
+
+  private listSearchMessageScopes(session: StoredChatSession): SearchMessageScope[] {
+    const contexts = isArray(session.workspaceContexts)
+      ? session.workspaceContexts
+          .map((context): Nullable<SearchMessageScope> => {
+            if (!isObject(context)) return null
+
+            const record = context as Record<string, unknown>
+            if (!isString(record.id) || record.id.trim().isBlank) return null
+
+            return {
+              workspaceContextId: record.id.trim(),
+              title:
+                isString(record.title) && !record.title.trim().isBlank
+                  ? record.title.trim()
+                  : record.id.trim(),
+              messages: isArray(record.messages) ? (record.messages as ChatMessage[]) : [],
+            }
+          })
+          .compact()
+      : []
+
+    if (!contexts.isEmpty) return contexts
+
+    return [
+      {
+        title: session.title,
+        messages: session.messages,
+      },
+    ]
   }
 
   /**
@@ -291,6 +337,7 @@ class SessionSearchService {
     for (const candidate of candidates) {
       const existing = grouped.get(candidate.session.id)
       const match: ChatSessionSearchMatch = {
+        workspaceContextId: candidate.workspaceContextId,
         messageId: candidate.message.messageId,
         messageIndex: candidate.message.messageIndex,
         role: candidate.message.role,

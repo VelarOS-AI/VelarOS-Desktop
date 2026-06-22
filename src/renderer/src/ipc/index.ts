@@ -149,7 +149,16 @@ export const rendererIpc = {
   },
   chat: {
     sendChat: (request) => invokeIpc(IpcChannel.Chat_Send, request),
-    abortChat: (sessionId) => invokeIpc(IpcChannel.Chat_Abort, { sessionId }),
+    abortChat: (input) =>
+      invokeIpc(
+        IpcChannel.Chat_Abort,
+        isString(input)
+          ? { sessionId: input }
+          : {
+              sessionId: input.sessionId,
+              workspaceContextId: input.workspaceContextId,
+            }
+      ),
     translateThinking: (request) => invokeIpc(IpcChannel.Chat_TranslateThinking, request),
     compactChatContext: (request) => invokeIpc(IpcChannel.Chat_CompactContext, request),
     saveSessionState: (request) => invokeIpc(IpcChannel.Chat_SaveSessionState, request),
@@ -166,8 +175,16 @@ export const rendererIpc = {
       sendSyncIpc(IpcChannel.Chat_PersistSessionWorkspacePayloadsSync, request),
     loadChatSessionWorkspacePayloads: (sessionId) =>
       invokeIpc(IpcChannel.Chat_LoadSessionWorkspacePayloads, { sessionId }),
-    getChatContextRetrievalIndexDiagnostics: (sessionId) =>
-      invokeIpc(IpcChannel.Chat_GetContextRetrievalIndexDiagnostics, { sessionId }),
+    getChatContextRetrievalIndexDiagnostics: (input) =>
+      invokeIpc(
+        IpcChannel.Chat_GetContextRetrievalIndexDiagnostics,
+        isString(input)
+          ? { sessionId: input }
+          : {
+              sessionId: input.sessionId,
+              workspaceContextId: input.workspaceContextId,
+            }
+      ),
     getWorkspaceCrewPresenceSnapshot: (sessionId) =>
       invokeIpc(IpcChannel.Chat_GetWorkspaceCrewPresenceSnapshot, { sessionId }),
     getWorkspaceCrewDebugSnapshot: (request) =>
@@ -267,6 +284,7 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.Config_Get, ConfigKey.CHAT) as Promise<Result<ChatConfig>>,
     setChatConfig: (config) => invokeIpc(IpcChannel.Config_Set, ConfigKey.CHAT, config),
     getToolOverview: () => invokeIpc(IpcChannel.Tool_GetOverview),
+    listAppResourcePlugins: () => invokeIpc(IpcChannel.System_ListAppResourcePlugins),
     listMemories: (options?) => invokeIpc(IpcChannel.Memory_List, options),
     searchMemories: (query, options) => invokeIpc(IpcChannel.Memory_Search, query, options),
     getMemory: (id) => invokeIpc(IpcChannel.Memory_Get, id),

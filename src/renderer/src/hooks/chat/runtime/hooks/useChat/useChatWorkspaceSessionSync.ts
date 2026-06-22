@@ -1,12 +1,28 @@
 import { useEffect } from 'react'
 
+import type { Result } from '@velaros/core/result'
+import type { SystemOverview } from '@velaros/core/types'
+
+interface WorkspaceRootSyncApi {
+  setActiveWorkspaceRoot: (sessionId: string, path: string) => Promise<Result<SystemOverview>>
+}
+
 export function useChatWorkspaceSessionSyncEffect(params: {
   enabled: boolean
   sessionId: string
   workspaceVersion: number
+  activeWorkspaceContextRootPath?: LooseOptional<string>
+  workspaceRootApi?: WorkspaceRootSyncApi
   ensureSessionWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
 }): void {
-  const { enabled, sessionId, workspaceVersion, ensureSessionWorkspacePayloadsHydrated } = params
+  const {
+    enabled,
+    sessionId,
+    workspaceVersion,
+    activeWorkspaceContextRootPath,
+    workspaceRootApi,
+    ensureSessionWorkspacePayloadsHydrated,
+  } = params
 
   useEffect(() => {
     if (!enabled) return
@@ -18,11 +34,20 @@ export function useChatWorkspaceSessionSyncEffect(params: {
 
       void module.syncWorkspaceForActiveChatSession(sessionId, {
         ensureWorkspacePayloadsHydrated: ensureSessionWorkspacePayloadsHydrated,
+        activeWorkspaceContextRootPath,
+        workspaceRootApi,
       })
     })
 
     return () => {
       cancelled = true
     }
-  }, [enabled, ensureSessionWorkspacePayloadsHydrated, sessionId, workspaceVersion])
+  }, [
+    activeWorkspaceContextRootPath,
+    enabled,
+    ensureSessionWorkspacePayloadsHydrated,
+    sessionId,
+    workspaceRootApi,
+    workspaceVersion,
+  ])
 }

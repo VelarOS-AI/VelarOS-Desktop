@@ -320,6 +320,8 @@ export interface ToolContext {
   windowId: number
   /** 当前 source session id。 */
   sessionId: string
+  /** 当前工作区上下文 id；用于同一 session 内隔离 workspace-scoped memory 与检索。 */
+  workspaceContextId?: LooseOptional<string>
   /** 当前可见 session 历史的分支/检查点血缘。 */
   sessionLineage?: LooseOptional<SessionLineageContext>
   /** 当前 UI/执行语言。 */
@@ -503,7 +505,7 @@ export interface SubAgentDispatchInput {
   description?: string
   /** 复用已有子 Agent 线程以续跑、查状态或中断。 */
   threadId?: string
-  /** sync 等待完成；async 立即返回 running。 */
+  /** sync 表示主链路需要较快收束；真实运行态仍返回可等待 job。async 表示长尾后台任务。 */
   mode?: 'sync' | 'async'
   /** 强制只读子 Agent。 */
   readonly?: boolean

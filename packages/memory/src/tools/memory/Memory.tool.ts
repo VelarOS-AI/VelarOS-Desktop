@@ -15,6 +15,7 @@ import {
   buildSessionMemoryMetadata,
   resolveSaveMemoryScope,
   resolveSearchMemoryScope,
+  shouldDefaultWorkspaceScopeForKind,
 } from './scope'
 
 const saveMemory = defineMemoryTool<SaveMemoryInput>({
@@ -125,7 +126,12 @@ const saveMemory = defineMemoryTool<SaveMemoryInput>({
     ctx.abortSignal.throwIfAborted()
     const scope = await resolveSaveMemoryScope(input, ctx)
     const metadata = applyMemoryScopeMetadata(
-      buildSessionMemoryMetadata(input.metadata, ctx.sessionId, ctx.sessionLineage),
+      buildSessionMemoryMetadata(
+        input.metadata,
+        ctx.sessionId,
+        ctx.sessionLineage,
+        shouldDefaultWorkspaceScopeForKind(input.kind) ? ctx.workspaceContextId : undefined
+      ),
       scope
     )
     const { decision, candidates, searched } = await resolveMemoryMergeDecision(input, ctx, scope)

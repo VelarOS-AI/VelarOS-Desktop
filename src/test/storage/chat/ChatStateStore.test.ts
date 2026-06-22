@@ -8,7 +8,7 @@ import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -59,35 +59,22 @@ function message(index: number, prefix = 'msg'): ChatMessage {
   }
 }
 
-function sessionData(count: number): string {
-  return JSON.stringify({
-    id: 'session-1',
-    title: 'Session 1',
-    updatedAt: count,
-    messages: Array.from({ length: count }, (_, index) => message(index)),
-  })
-}
-
-function sessionDataWithIdentity(
-  sessionId: string,
-  count: number,
-  kind: 'chat' | 'dev' = 'chat'
-): string {
-  return JSON.stringify({
-    id: sessionId,
-    kind,
-    title: sessionId,
-    updatedAt: count,
-    messages: Array.from({ length: count }, (_, index) => message(index, sessionId)),
-  })
-}
-
-function branchSessionData(activeCount: number, branchCount: number): string {
-  return JSON.stringify({
-    id: 'session-1',
-    title: 'Session 1',
-    updatedAt: activeCount,
+function workspaceContextMetadata(
+  contextId = 'ctx-session-1',
+  title = 'Session 1',
+  updatedAt = 0
+): Record<string, unknown> {
+  return {
+    id: contextId,
+    title,
+    space: 'project',
+    rootPath: null,
+    createdAt: 1,
+    updatedAt,
+    status: 'idle',
     activeBranchId: 'branch-main',
+    messages: [],
+    messagePaging: null,
     branches: [
       {
         id: 'branch-main',
@@ -99,41 +86,105 @@ function branchSessionData(activeCount: number, branchCount: number): string {
         worktreePath: null,
         state: null,
       },
-      {
-        id: 'branch-archived',
-        name: 'archived',
-        parentBranchId: 'branch-main',
-        forkedFromCheckpointId: null,
-        createdAt: 2,
-        updatedAt: 2,
-        worktreePath: null,
-        state: {
-          messages: Array.from({ length: branchCount }, (_, index) =>
-            message(index, 'branch-msg')
-          ),
-          messagePaging: null,
-          messageRunMarkers: [],
-          trace: [],
-          turnContexts: [],
-          checkpoints: { checkpoints: [], activeCheckpointId: null },
-          headSnapshot: null,
-          workspaceSnapshot: { roots: [] },
-          workspaceCheckpointId: null,
-        },
-      },
     ],
-    messages: Array.from({ length: activeCount }, (_, index) => message(index)),
+  }
+}
+
+function sessionDataWithIdentity(
+  sessionId: string,
+  count: number,
+  kind: 'chat' | 'dev' = 'chat'
+): ChatSessionStateSaveSnapshot {
+  return sessionSnapshot(count, {
+    sessionId,
+    title: sessionId,
+    kind,
+    messagePrefix: sessionId,
   })
 }
 
-function sessionSnapshot(count: number): ChatSessionStateSaveSnapshot {
+function branchSessionData(activeCount: number, branchCount: number): ChatSessionStateSaveSnapshot {
+  const snapshot = sessionSnapshot(activeCount)
+  const archivedBranch = {
+    id: 'branch-archived',
+    name: 'archived',
+    parentBranchId: 'branch-main',
+    forkedFromCheckpointId: null,
+    createdAt: 2,
+    updatedAt: 2,
+    worktreePath: null,
+    state: {
+      messages: [],
+      messagePaging: null,
+      messageRunMarkers: [],
+      trace: [],
+      turnContexts: [],
+      checkpoints: { checkpoints: [], activeCheckpointId: null },
+      headSnapshot: null,
+      workspaceSnapshot: { roots: [] },
+      workspaceCheckpointId: null,
+    },
+  }
   return {
-    version: 3,
+    ...snapshot,
     session: {
-      id: 'session-1',
-      title: 'Session 1',
+      ...snapshot.session,
+      branches: [
+        ...((snapshot.session.branches as unknown[]) ?? []),
+        archivedBranch,
+      ],
+      workspaceContexts: ((snapshot.session.workspaceContexts as Array<Record<string, unknown>>) ?? [])
+        .map((context) => ({
+          ...context,
+          branches: [
+            ...((context.branches as unknown[]) ?? []),
+            archivedBranch,
+          ],
+        })),
+    },
+    timelines: [
+      ...snapshot.timelines,
+      {
+        key: 'branch:branch-archived',
+        messages: Array.from({ length: branchCount }, (_, index) => message(index, 'branch-msg')),
+        messagePaging: null,
+      },
+      {
+        key: 'workspace:ctx-session-1:branch:branch-archived',
+        messages: Array.from({ length: branchCount }, (_, index) => message(index, 'branch-msg')),
+        messagePaging: null,
+      },
+    ],
+  }
+}
+
+function sessionData(count: number): ChatSessionStateSaveSnapshot {
+  return sessionSnapshot(count)
+}
+
+function sessionSnapshot(
+  count: number,
+  options: {
+    sessionId?: string
+    title?: string
+    kind?: 'chat' | 'dev'
+    messagePrefix?: string
+  } = {}
+): ChatSessionStateSaveSnapshot {
+  const sessionId = options.sessionId ?? 'session-1'
+  const title = options.title ?? 'Session 1'
+  const messagePrefix = options.messagePrefix ?? 'msg'
+  const contextId = `ctx-${sessionId}`
+  const messages = Array.from({ length: count }, (_, index) => message(index, messagePrefix))
+  return {
+    version: 4,
+    session: {
+      id: sessionId,
+      kind: options.kind ?? 'chat',
+      title,
       updatedAt: count,
       activeBranchId: 'branch-main',
+      activeWorkspaceContextId: contextId,
       messages: [],
       messagePaging: null,
       branches: [
@@ -148,11 +199,17 @@ function sessionSnapshot(count: number): ChatSessionStateSaveSnapshot {
           state: null,
         },
       ],
+      workspaceContexts: [workspaceContextMetadata(contextId, title, count)],
     },
     timelines: [
       {
         key: 'branch:branch-main',
-        messages: Array.from({ length: count }, (_, index) => message(index)),
+        messages,
+        messagePaging: null,
+      },
+      {
+        key: `workspace:${contextId}:branch:branch-main`,
+        messages,
         messagePaging: null,
       },
     ],
@@ -210,6 +267,221 @@ async function listChunkFiles(rootDir: string): Promise<string[]> {
   return files.sort()
 }
 
+async function writeLegacyV3Manifest(
+  rootDir: string,
+  sessionId: string,
+  messageCount: number
+): Promise<void> {
+  const dir = sessionDir(rootDir, sessionId)
+  await mkdir(join(dir, MessageChunkDirectoryName, 'legacy'), { recursive: true })
+  await writeFile(
+    join(dir, 'manifest-v3.json'),
+    `${JSON.stringifyPretty({
+      version: 4,
+      savedAt: 1000,
+      sessionId,
+      activeTimelineKey: 'branch:branch-main',
+      chunkSize: 64,
+      timelines: [
+        {
+          key: 'branch:branch-main',
+          messageCount,
+          chunks: [
+            {
+              id: '00000000',
+              start: 0,
+              end: messageCount,
+              count: messageCount,
+              hash: 'legacy',
+            },
+          ],
+        },
+      ],
+      session: {
+        id: sessionId,
+        title: 'Legacy v3',
+        updatedAt: 1000,
+        messages: [],
+        activeBranchId: 'branch-main',
+        branches: [
+          {
+            id: 'branch-main',
+            name: 'main',
+            parentBranchId: null,
+            forkedFromCheckpointId: null,
+            createdAt: 1,
+            updatedAt: 1,
+            worktreePath: null,
+            state: null,
+          },
+        ],
+      },
+    })}\n`
+  )
+  await writeFile(
+    join(dir, MessageChunkDirectoryName, 'legacy', '00000000.json'),
+    `${JSON.stringifyPretty({
+      version: 1,
+      sessionId,
+      timelineKey: 'branch:branch-main',
+      chunkId: '00000000',
+      start: 0,
+      end: messageCount,
+      messages: Array.from({ length: messageCount }, (_, index) => message(index, 'legacy')),
+    })}\n`
+  )
+  await mkdir(join(rootDir, 'sessions'), { recursive: true })
+  await writeFile(
+    join(rootDir, 'sessions', 'active-session-v1.json'),
+    `${JSON.stringifyPretty({
+      version: 1,
+      activeSessionId: sessionId,
+      updatedAt: 1000,
+    })}\n`
+  )
+}
+
+async function writeMalformedV4ManifestWithoutWorkspaceContext(
+  rootDir: string,
+  sessionId: string,
+  messageCount: number
+): Promise<void> {
+  const dir = sessionDir(rootDir, sessionId)
+  await mkdir(join(dir, MessageChunkDirectoryName, 'branch%3Abranch-main'), { recursive: true })
+  await writeFile(
+    join(dir, ChatSessionStateFileName),
+    `${JSON.stringifyPretty({
+      version: 4,
+      savedAt: 1000,
+      sessionId,
+      activeTimelineKey: 'branch:branch-main',
+      chunkSize: 64,
+      timelines: [
+        {
+          key: 'branch:branch-main',
+          messageCount,
+          chunks: [
+            {
+              id: '00000000',
+              start: 0,
+              end: messageCount,
+              count: messageCount,
+              hash: 'legacy',
+            },
+          ],
+        },
+      ],
+      session: {
+        id: sessionId,
+        title: 'Malformed v4',
+        updatedAt: 1000,
+        messages: [],
+        activeBranchId: 'branch-main',
+        branches: [
+          {
+            id: 'branch-main',
+            name: 'main',
+            parentBranchId: null,
+            forkedFromCheckpointId: null,
+            createdAt: 1,
+            updatedAt: 1,
+            worktreePath: null,
+            state: null,
+          },
+        ],
+      },
+    })}\n`
+  )
+  await writeFile(
+    join(dir, MessageChunkDirectoryName, 'branch%3Abranch-main', '00000000.json'),
+    `${JSON.stringifyPretty({
+      version: 1,
+      sessionId,
+      timelineKey: 'branch:branch-main',
+      chunkId: '00000000',
+      start: 0,
+      end: messageCount,
+      messages: Array.from({ length: messageCount }, (_, index) => message(index, 'malformed')),
+    })}\n`
+  )
+  await mkdir(join(rootDir, 'sessions'), { recursive: true })
+  await writeFile(
+    join(rootDir, 'sessions', 'active-session-v1.json'),
+    `${JSON.stringifyPretty({
+      version: 1,
+      activeSessionId: sessionId,
+      updatedAt: 1000,
+    })}\n`
+  )
+}
+
+async function writeV4ManifestWithEmbeddedWorkerThreads(
+  rootDir: string,
+  sessionId: string
+): Promise<void> {
+  const dir = sessionDir(rootDir, sessionId)
+  await mkdir(dir, { recursive: true })
+  await writeFile(
+    join(dir, ChatSessionStateFileName),
+    `${JSON.stringifyPretty({
+      version: 4,
+      savedAt: 1000,
+      sessionId,
+      activeTimelineKey: 'branch:branch-main',
+      chunkSize: 64,
+      timelines: [
+        {
+          key: 'branch:branch-main',
+          messageCount: 0,
+          chunks: [],
+        },
+      ],
+      session: {
+        id: sessionId,
+        title: 'Embedded worker threads',
+        createdAt: 1000,
+        updatedAt: 1000,
+        activeBranchId: 'branch-main',
+        activeWorkspaceContextId: 'ctx-alpha',
+        messages: [],
+        branches: [
+          {
+            id: 'branch-main',
+            name: 'main',
+            parentBranchId: null,
+            forkedFromCheckpointId: null,
+            createdAt: 1,
+            updatedAt: 1,
+            worktreePath: null,
+            state: null,
+          },
+        ],
+        workspaceContexts: [
+          {
+            id: 'ctx-alpha',
+            title: 'alpha',
+            space: 'project',
+            rootPath: '/repo-alpha',
+            createdAt: 1000,
+            updatedAt: 1000,
+            activeBranchId: 'branch-main',
+            branches: [],
+          },
+        ],
+        workerThreads: [
+          {
+            threadId: 'thread-embedded',
+            workspaceContextId: 'ctx-alpha',
+            title: 'Embedded worker',
+            output: 'embedded output',
+            messages: [message(1, 'embedded-thread')],
+          },
+        ],
+      },
+    })}\n`
+  )
+}
+
 function withMockedNow<T>(initialNow: number, run: (setNow: (next: number) => void) => T): T {
   const originalNow = Date.now
   let now = initialNow
@@ -240,6 +512,352 @@ async function withMockedNowAsync<T>(
     Date.now = originalNow
   }
 }
+
+test('ChatStateStore writes schema v4 manifests for isolated workspace contexts', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-chat-state-'))
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => sessionDir(rootDir, sessionId)
+
+    const store = new ChatStateStore()
+    await store.saveSession('session-1', sessionSnapshot(2), { activeSessionId: 'session-1' })
+
+    const manifestPath = join(sessionDir(rootDir, 'session-1'), 'manifest-v4.json')
+    const manifest = JSON.parse(await readFile(manifestPath, 'utf-8')) as {
+      version: number
+      session: { workspaceContexts?: unknown[]; activeWorkspaceContextId?: unknown }
+    }
+
+    assert.equal(ChatSessionStateFileName, 'manifest-v4.json')
+    assert.equal(manifest.version, 4)
+    assert.ok(Array.isArray(manifest.session.workspaceContexts))
+    assert.equal(typeof manifest.session.activeWorkspaceContextId, 'string')
+  } finally {
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('ChatStateStore persists independent workspace context timelines', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-chat-state-'))
+  const originalGetRootDir = storagePathService.getRootDir.bind(storagePathService)
+  const originalGetSessionWorkspacePath =
+    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getRootDir = () => rootDir
+    storagePathService.getSessionWorkspacePath = (sessionId: string) =>
+      sessionDir(rootDir, sessionId)
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => sessionDir(rootDir, sessionId)
+
+    const snapshot: ChatSessionStateSaveSnapshot = {
+      version: 4,
+      session: {
+        id: 'session-1',
+        title: 'Session 1',
+        updatedAt: 10,
+        activeBranchId: 'branch-main',
+        activeWorkspaceContextId: 'ctx-alpha',
+        messages: [],
+        messagePaging: null,
+        branches: [
+          {
+            id: 'branch-main',
+            name: 'main',
+            parentBranchId: null,
+            forkedFromCheckpointId: null,
+            createdAt: 1,
+            updatedAt: 1,
+            worktreePath: null,
+            state: null,
+          },
+        ],
+        workspaceContexts: [
+          {
+            id: 'ctx-alpha',
+            title: 'alpha',
+            space: 'project',
+            rootPath: '/repo-alpha',
+            createdAt: 1,
+            updatedAt: 10,
+            activeBranchId: 'branch-main',
+            messages: [],
+            messagePaging: null,
+            branches: [
+              {
+                id: 'branch-main',
+                name: 'main',
+                parentBranchId: null,
+                forkedFromCheckpointId: null,
+                createdAt: 1,
+                updatedAt: 1,
+                worktreePath: null,
+                state: null,
+              },
+            ],
+          },
+          {
+            id: 'ctx-beta',
+            title: 'beta',
+            space: 'project',
+            rootPath: '/repo-beta',
+            createdAt: 2,
+            updatedAt: 10,
+            activeBranchId: 'branch-main',
+            messages: [],
+            messagePaging: null,
+            branches: [
+              {
+                id: 'branch-main',
+                name: 'main',
+                parentBranchId: null,
+                forkedFromCheckpointId: null,
+                createdAt: 2,
+                updatedAt: 2,
+                worktreePath: null,
+                state: null,
+              },
+            ],
+          },
+        ],
+      },
+      timelines: [
+        {
+          key: 'branch:branch-main',
+          messages: [message(1, 'active-alpha')],
+          messagePaging: null,
+        },
+        {
+          key: 'workspace:ctx-alpha:branch:branch-main',
+          messages: [message(1, 'alpha')],
+          messagePaging: null,
+        },
+        {
+          key: 'workspace:ctx-beta:branch:branch-main',
+          messages: [message(1, 'beta')],
+          messagePaging: null,
+        },
+      ],
+    }
+
+    const store = new ChatStateStore()
+    await store.saveSession('session-1', snapshot, { activeSessionId: 'session-1' })
+
+    const [entry] = await store.loadAllSessions()
+    const restored = JSON.parse(entry.data) as {
+      messages: ChatMessage[]
+      workspaceContexts: Array<{
+        id: string
+        messages: ChatMessage[]
+        rootPath: string
+      }>
+    }
+
+    assert.equal(restored.messages[0]?.id, 'active-alpha-1')
+    assert.deepEqual(
+      restored.workspaceContexts.map((context) => [
+        context.id,
+        context.rootPath,
+        context.messages[0]?.id,
+      ]),
+      [
+        ['ctx-alpha', '/repo-alpha', 'alpha-1'],
+        ['ctx-beta', '/repo-beta', 'beta-1'],
+      ]
+    )
+  } finally {
+    storagePathService.getRootDir = originalGetRootDir
+    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('ChatStateStore pages older messages from the requested workspace context timeline', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-chat-state-'))
+  const originalGetRootDir = storagePathService.getRootDir.bind(storagePathService)
+  const originalGetSessionWorkspacePath =
+    storagePathService.getSessionWorkspacePath.bind(storagePathService)
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getRootDir = () => rootDir
+    storagePathService.getSessionWorkspacePath = (sessionId: string) =>
+      sessionDir(rootDir, sessionId)
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => sessionDir(rootDir, sessionId)
+
+    const branch = {
+      id: 'branch-main',
+      name: 'main',
+      parentBranchId: null,
+      forkedFromCheckpointId: null,
+      createdAt: 1,
+      updatedAt: 1,
+      worktreePath: null,
+      state: null,
+    }
+    const store = new ChatStateStore()
+    await store.saveSession('session-1', {
+      version: 4,
+      session: {
+        id: 'session-1',
+        title: 'Session 1',
+        updatedAt: 100,
+        activeBranchId: 'branch-main',
+        activeWorkspaceContextId: 'ctx-alpha',
+        messages: [],
+        messagePaging: null,
+        branches: [branch],
+        workspaceContexts: [
+          {
+            id: 'ctx-alpha',
+            title: 'alpha',
+            space: 'project',
+            rootPath: '/repo-alpha',
+            createdAt: 1,
+            updatedAt: 100,
+            activeBranchId: 'branch-main',
+            messagePaging: { loadedFromIndex: 70, totalCount: 90 },
+            branches: [branch],
+          },
+          {
+            id: 'ctx-beta',
+            title: 'beta',
+            space: 'project',
+            rootPath: '/repo-beta',
+            createdAt: 2,
+            updatedAt: 100,
+            activeBranchId: 'branch-main',
+            messagePaging: { loadedFromIndex: 70, totalCount: 90 },
+            branches: [branch],
+          },
+        ],
+      },
+      timelines: [
+        {
+          key: 'branch:branch-main',
+          messages: Array.from({ length: 90 }, (_, index) => message(index, 'active-alpha')),
+          messagePaging: null,
+        },
+        {
+          key: 'workspace:ctx-alpha:branch:branch-main',
+          messages: Array.from({ length: 90 }, (_, index) => message(index, 'alpha')),
+          messagePaging: null,
+        },
+        {
+          key: 'workspace:ctx-beta:branch:branch-main',
+          messages: Array.from({ length: 90 }, (_, index) => message(index, 'beta')),
+          messagePaging: null,
+        },
+      ],
+    })
+
+    const older = await store.loadOlderMessages(
+      'session-1',
+      70,
+      40,
+      'branch-main',
+      'ctx-beta'
+    )
+
+    assert.equal(older.loadedFromIndex, 30)
+    assert.equal(older.messages[0]?.id, 'beta-30')
+    assert.equal(older.messages.at(-1)?.id, 'beta-69')
+    assert.equal(older.hasMore, true)
+  } finally {
+    storagePathService.getRootDir = originalGetRootDir
+    storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('ChatStateStore hides legacy schema v3 sessions from startup restore', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-chat-state-'))
+  const originalGetRootDir = storagePathService.getRootDir.bind(storagePathService)
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getRootDir = () => rootDir
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => sessionDir(rootDir, sessionId)
+    await writeLegacyV3Manifest(rootDir, 'session-legacy', 1)
+
+    const store = new ChatStateStore()
+    const startup = await store.loadStartupSessionState()
+    const all = await store.loadAllSessions()
+
+    assert.equal(startup.activeEntry, null)
+    assert.equal(startup.sessionCount, 0)
+    assert.deepEqual(all, [])
+  } finally {
+    storagePathService.getRootDir = originalGetRootDir
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('ChatStateStore hides malformed v4 sessions without isolated workspace context metadata', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-chat-state-'))
+  const originalGetRootDir = storagePathService.getRootDir.bind(storagePathService)
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getRootDir = () => rootDir
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => sessionDir(rootDir, sessionId)
+    await writeMalformedV4ManifestWithoutWorkspaceContext(rootDir, 'session-malformed', 1)
+
+    const store = new ChatStateStore()
+    const startup = await store.loadStartupSessionState()
+    const all = await store.loadAllSessions()
+
+    assert.equal(startup.activeEntry, null)
+    assert.equal(startup.sessionCount, 0)
+    assert.deepEqual(all, [])
+  } finally {
+    storagePathService.getRootDir = originalGetRootDir
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('ChatStateStore rejects v4 saves without isolated workspace context metadata', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-chat-state-'))
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => sessionDir(rootDir, sessionId)
+
+    const store = new ChatStateStore()
+    const snapshot = sessionSnapshot(1)
+    const {
+      activeWorkspaceContextId: _activeWorkspaceContextId,
+      workspaceContexts: _workspaceContexts,
+      ...session
+    } = snapshot.session
+
+    await store.saveSession('session-1', {
+      ...snapshot,
+      session,
+    })
+
+    const manifest = await readFile(
+      join(sessionDir(rootDir, 'session-1'), ChatSessionStateFileName),
+      'utf-8'
+    ).catch(() => null)
+    assert.equal(manifest, null)
+  } finally {
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
 
 test('ChatStateStore skips async writes when session state data is unchanged', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-chat-state-'))
@@ -400,8 +1018,17 @@ test('ChatStateStore restores latest message window and loads older messages fro
     const store = new ChatStateStore()
     await store.saveSession('session-1', sessionData(130))
 
-    const chunkNames = (await listChunkFiles(rootDir)).map((name) => name.split('/').at(-1))
-    assert.deepEqual(chunkNames.sort(), ['00000000.json', '00000064.json', '00000128.json'])
+    const chunkFiles = await listChunkFiles(rootDir)
+    const chunkNames = chunkFiles.map((name) => name.split('/').at(-1))
+    assert.equal(new Set(chunkFiles.map((name) => name.split('/').at(0))).size, 2)
+    assert.deepEqual(chunkNames.sort(), [
+      '00000000.json',
+      '00000000.json',
+      '00000064.json',
+      '00000064.json',
+      '00000128.json',
+      '00000128.json',
+    ])
 
     const [entry] = await store.loadAllSessions()
     assert.ok(entry)
@@ -631,6 +1258,188 @@ test('ChatStateStore stores worker thread summaries separately and lazy-loads de
   }
 })
 
+test('ChatStateStore stores worker thread details per workspace context', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-chat-state-'))
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+  const originalGetRootDir = storagePathService.getRootDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => sessionDir(rootDir, sessionId)
+    storagePathService.getRootDir = () => rootDir
+
+    const store = new ChatStateStore()
+    await store.saveSession('session-1', {
+      ...sessionSnapshot(1),
+      session: {
+        ...sessionSnapshot(1).session,
+        activeWorkspaceContextId: 'ctx-alpha',
+        workspaceContexts: [
+          {
+            id: 'ctx-alpha',
+            title: 'alpha',
+            space: 'project',
+            rootPath: '/repo-alpha',
+            createdAt: 1,
+            updatedAt: 10,
+            activeBranchId: 'branch-main',
+            branches: [],
+          },
+          {
+            id: 'ctx-beta',
+            title: 'beta',
+            space: 'project',
+            rootPath: '/repo-beta',
+            createdAt: 2,
+            updatedAt: 10,
+            activeBranchId: 'branch-main',
+            branches: [],
+          },
+        ],
+      },
+      workerThreads: [
+        {
+          workspaceContextId: 'ctx-alpha',
+          threadId: 'thread-shared',
+          title: 'Alpha worker',
+          output: 'alpha output',
+          messages: [message(1, 'alpha-thread')],
+        },
+        {
+          workspaceContextId: 'ctx-beta',
+          threadId: 'thread-shared',
+          title: 'Beta worker',
+          output: 'beta output',
+          messages: [message(1, 'beta-thread')],
+        },
+      ],
+    })
+
+    const alphaDetail = await store.loadWorkerThreadDetail(
+      'session-1',
+      'thread-shared',
+      'ctx-alpha'
+    )
+    const betaDetail = await store.loadWorkerThreadDetail(
+      'session-1',
+      'thread-shared',
+      'ctx-beta'
+    )
+    const [entry] = await store.loadAllSessions()
+    assert.ok(entry)
+    const restored = JSON.parse(entry.data) as {
+      workerThreads: Array<{ output: string }>
+      workspaceContexts: Array<{
+        id: string
+        workerThreads?: Array<{ threadId: string; output: string; messages: unknown[] }>
+      }>
+    }
+
+    assert.equal(alphaDetail?.output, 'alpha output')
+    assert.equal((alphaDetail?.messages as ChatMessage[] | undefined)?.[0]?.id, 'alpha-thread-1')
+    assert.equal(betaDetail?.output, 'beta output')
+    assert.equal((betaDetail?.messages as ChatMessage[] | undefined)?.[0]?.id, 'beta-thread-1')
+    assert.deepEqual(
+      restored.workspaceContexts.map((context) => [
+        context.id,
+        context.workerThreads?.[0]?.threadId,
+        context.workerThreads?.[0]?.output,
+        context.workerThreads?.[0]?.messages,
+      ]),
+      [
+        ['ctx-alpha', 'thread-shared', 'alpha output', []],
+        ['ctx-beta', 'thread-shared', 'beta output', []],
+      ]
+    )
+    assert.deepEqual(
+      restored.workerThreads.map((thread) => thread.output),
+      ['alpha output']
+    )
+  } finally {
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    storagePathService.getRootDir = originalGetRootDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('ChatStateStore does not fall back from scoped worker thread detail to legacy unscoped files', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-chat-state-'))
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => sessionDir(rootDir, sessionId)
+
+    const store = new ChatStateStore()
+    const baseDir = sessionDir(rootDir, 'session-1')
+    await mkdir(join(baseDir, WorkerThreadDetailDirectoryName), { recursive: true })
+    await writeFile(
+      join(
+        baseDir,
+        WorkerThreadDetailDirectoryName,
+        `${(store as any).hashJson('thread-shared')}.json`
+      ),
+      `${JSON.stringifyPretty({
+        version: 1,
+        sessionId: 'session-1',
+        threadId: 'thread-shared',
+        workerThread: {
+          threadId: 'thread-shared',
+          output: 'legacy unscoped output',
+          messages: [message(1, 'legacy-thread')],
+        },
+      })}\n`
+    )
+
+    const scopedDetail = await store.loadWorkerThreadDetail(
+      'session-1',
+      'thread-shared',
+      'ctx-alpha'
+    )
+    const unscopedDetail = await store.loadWorkerThreadDetail('session-1', 'thread-shared')
+
+    assert.equal(scopedDetail, null)
+    assert.equal(unscopedDetail, null)
+  } finally {
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
+test('ChatStateStore ignores worker thread records embedded in session manifests', async () => {
+  const rootDir = await mkdtemp(join(tmpdir(), 'vela-chat-state-'))
+  const originalGetRootDir = storagePathService.getRootDir.bind(storagePathService)
+  const originalGetSessionWorkspaceDir =
+    storagePathService.getSessionWorkspaceDir.bind(storagePathService)
+
+  try {
+    storagePathService.getRootDir = () => rootDir
+    storagePathService.getSessionWorkspaceDir = (sessionId: string) => sessionDir(rootDir, sessionId)
+    await writeV4ManifestWithEmbeddedWorkerThreads(rootDir, 'session-embedded-workers')
+
+    const store = new ChatStateStore()
+    const entries = await store.loadAllSessions()
+    const detail = await store.loadWorkerThreadDetail(
+      'session-embedded-workers',
+      'thread-embedded',
+      'ctx-alpha'
+    )
+
+    assert.equal(entries.length, 1)
+    const restored = JSON.parse(entries[0]!.data) as {
+      workerThreads?: unknown[]
+      workspaceContexts?: Array<{ workerThreads?: unknown[] }>
+    }
+    assert.deepEqual(restored.workerThreads, [])
+    assert.deepEqual(restored.workspaceContexts?.[0]?.workerThreads, undefined)
+    assert.equal(detail, null)
+  } finally {
+    storagePathService.getRootDir = originalGetRootDir
+    storagePathService.getSessionWorkspaceDir = originalGetSessionWorkspaceDir
+    await rm(rootDir, { recursive: true, force: true })
+  }
+})
+
 test('ChatStateStore loads sessions from hashed workspace directories', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-chat-state-'))
   const originalGetRootDir = storagePathService.getRootDir.bind(storagePathService)
@@ -764,7 +1573,7 @@ test('ChatStateStore chunks archived branch states and pages them by branch id',
     await store.saveSession('session-1', branchSessionData(130, 95))
 
     const chunkNames = await listChunkFiles(rootDir)
-    assert.equal(chunkNames.length, 5)
+    assert.equal(chunkNames.length, 10)
 
     const [entry] = await store.loadAllSessions()
     assert.ok(entry)
@@ -832,7 +1641,7 @@ test('ChatStateStore only loads existing messages for partial timelines during s
     }
 
     await store.saveSession('session-1', {
-      version: 3,
+      version: 4,
       session: {
         ...sessionSnapshot(130).session,
         branches: [

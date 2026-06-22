@@ -223,7 +223,8 @@ class ChatService {
   ): Promise<ExecutionHasPendingInteractionResult> {
     const interaction = await this.kernelSessionBridge.pendingInteraction(
       payload.sessionId,
-      payload.kind
+      payload.kind,
+      payload.workspaceContextId
     )
     if (!interaction) return { available: false }
 
@@ -241,10 +242,15 @@ class ChatService {
     if (!payload?.sessionId) return
 
     void this.kernelSessionBridge
-      .cancel(payload.sessionId)
+      .cancel(payload)
       .then((result) => {
         if (result.aborted && window && !window.isDestroyed()) {
-          this.emitSourceSessionStreamAborted(window, payload.sessionId, '用户停止了运行。')
+          this.emitSourceSessionStreamAborted(
+            window,
+            payload.sessionId,
+            '用户停止了运行。',
+            payload.workspaceContextId
+          )
         }
 
         if (window && isPresent(window.id)) {
@@ -262,7 +268,8 @@ class ChatService {
   private emitSourceSessionStreamAborted(
     window: BrowserWindow,
     sourceSessionId: string,
-    message: string
+    message: string,
+    sourceWorkspaceContextId?: LooseOptional<string>
   ): void {
     const serializeError = (payload: { message: string; code?: string }): SerializedError => ({
       code: payload.code ?? 'UNKNOWN',
@@ -277,7 +284,7 @@ class ChatService {
       typedIpc.renderer.send(
         window.webContents,
         IpcChannel.Chat_StreamEvent,
-        chatStreamSnapshotStore.recordEvent(sourceSessionId, event)
+        chatStreamSnapshotStore.recordEvent(sourceSessionId, event, sourceWorkspaceContextId)
       )
     }
   }
@@ -446,10 +453,10 @@ class ChatService {
 
   // ─── Session State（完整磁盘存储） ─────────────────────────────────────────
 
-  /** 异步保存单会话完整状态 snapshot/data。 */
+  /** 异步保存单会话完整状态 snapshot。 */
   public handleSaveSessionState(payload: ChatSaveSessionStateRequest): Promise<void> {
     const write = (async () => {
-      const input = payload.snapshot ?? payload.data
+      const input = payload.snapshot
       if (!input) return
       await this.sessionStateStore.saveSession(payload.sessionId, input, {
         activeSessionId: payload.activeSessionId,
@@ -461,7 +468,7 @@ class ChatService {
   /** 同步保存 session state（beforeunload sendSync）。 */
   public handleSaveSessionStateSync(payload: ChatSaveSessionStateRequest): void {
     try {
-      const input = payload.snapshot ?? payload.data
+      const input = payload.snapshot
       if (!input) return
       this.sessionStateStore.saveSessionSync(payload.sessionId, input, {
         activeSessionId: payload.activeSessionId,
@@ -492,7 +499,8 @@ class ChatService {
       payload.sessionId,
       payload.beforeIndex,
       payload.count,
-      payload.branchId
+      payload.branchId,
+      payload.workspaceContextId
     )
   }
 
@@ -502,7 +510,8 @@ class ChatService {
     return {
       workerThread: await this.sessionStateStore.loadWorkerThreadDetail(
         payload.sessionId,
-        payload.threadId
+        payload.threadId,
+        payload.workspaceContextId
       ),
     }
   }
@@ -518,7 +527,10 @@ class ChatService {
   public async handleGetContextRetrievalIndexDiagnostics(
     payload: ChatContextRetrievalIndexDiagnosticsRequest
   ): Promise<Nullable<ChatContextRetrievalIndexDiagnostics>> {
-    return this.contextRetrievalService.getRetrievalIndexDiagnostics(payload.sessionId)
+    return this.contextRetrievalService.getRetrievalIndexDiagnostics(
+      payload.sessionId,
+      payload.workspaceContextId
+    )
   }
 
   public handleGetWorkspaceCrewPresenceSnapshot(

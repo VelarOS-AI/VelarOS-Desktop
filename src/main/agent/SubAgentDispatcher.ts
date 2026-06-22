@@ -38,6 +38,7 @@ import type {
   TeamModelRouteCategory,
   ToolCategoryId,
   ToolConfirmationDecisionOptions,
+  UserActionCard,
 } from '@velaros/core/types'
 import type { SubAgentTaskResult } from '@velaros/core/types/subAgentTask'
 
@@ -99,6 +100,7 @@ interface ExecuteWithRouteArgs {
   workerEvents: ExecutionEventBus
   title: string
   threadId: string
+  activationId: string
   instruction: string
   toolCategories: ToolCategoryId[]
   workspaceRoot: Nullable<string>
@@ -115,9 +117,26 @@ interface ExecuteWithRouteArgs {
   consumeRelayedGuidance?: () => Nullable<string>
 }
 
+interface ExecuteWorkerRouteArgs {
+  dispatch: Pick<
+    ExecuteWithRouteArgs,
+    'request' | 'typeConfig' | 'title' | 'threadId' | 'activationId' | 'dispatchMode'
+  >
+  runtime: Pick<
+    ExecuteWithRouteArgs,
+    'parentCtx' | 'workerEvents' | 'workspaceRoot' | 'route' | 'resolvedModel' | 'softDeadlineAt'
+  > & {
+    relayHandle: Nullable<SubAgentGuidanceRelayWorkerHandle>
+  }
+  prompt: Pick<ExecuteWithRouteArgs, 'instruction' | 'toolCategories' | 'initialHistory'>
+  retry: Pick<ExecuteWithRouteArgs, 'retryState' | 'onTransientRetry'>
+  onHistoryUpdate?: ExecuteWithRouteArgs['onHistoryUpdate']
+}
+
 interface WorkerStatusArgs {
   request: SubAgentDispatchRequest
   threadId: string
+  activationId: string
   executionKey: string
   title: string
   agentName: string
@@ -141,21 +160,10 @@ interface SubAgentSandboxScope {
   isolatedSandbox: Nullable<WorkspaceSandbox>
 }
 
-/** 子智能体工具类别 → 面向用户的能力说明，用于授权卡片的人类可读摘要。 */
-const SubAgentCapabilityLabels: Partial<Record<ToolCategoryId, string>> = {
-  general: '通用工具',
-  web: '联网检索',
-  browser: '浏览器自动化操作',
-  memory: '读写长期记忆',
-  knowledge: '知识库检索',
-  office: '生成/编辑办公文档',
-  'system-control': '系统级控制操作',
-  workspace: '工作区读写与命令执行',
-  'workspace-inspect': '读取工作区文件',
-  'workspace-edit': '修改工作区文件',
-  'workspace-execute': '执行终端命令',
-  'code-intelligence': '代码检索与分析',
-}
+type DangerousConfirmationStatusSink = (
+  status: Extract<ExecutionTaskStatus, 'awaiting_confirmation' | 'running'>,
+  summary: string
+) => void
 
 const BlockedSubAgentToolCategorySet = new Set<ToolCategoryId>(SubAgentBlockedToolCategories)
 
@@ -362,6 +370,7 @@ class SubAgentDispatcher {
       isResume && requestedThreadId?.startsWith('subagent:')
         ? requestedThreadId
         : `subagent:${randomUUID()}`
+    const activationId = `${threadId}:activation:${randomUUID()}`
     const agentName = this.resolveAgentName(
       dispatchRequest.input.agentName ?? existingSession?.request.agent_name,
       threadId
@@ -374,6 +383,7 @@ class SubAgentDispatcher {
     const workerEvents = this.attachRetryProbe(
       request.events.forWorkerExecution({
         threadId,
+        activationId,
         taskId: executionKey,
         title,
         agentName,
@@ -387,6 +397,7 @@ class SubAgentDispatcher {
     const statusBase = {
       request: dispatchRequest,
       threadId,
+      activationId,
       executionKey,
       title,
       agentName,
@@ -398,7 +409,15 @@ class SubAgentDispatcher {
 
     this.emitWorkerStatus({ ...statusBase, status: 'pending', summary: title })
 
-    const autonomousParentCtx = this.buildAutonomousParentCtx(dispatchRequest.parentCtx)
+    const autonomousParentCtx = this.buildAutonomousParentCtx(
+      dispatchRequest.parentCtx,
+      (status, summary) => {
+        this.emitWorkerStatus({ ...statusBase, status, summary })
+        if (status === 'awaiting_confirmation') {
+          this.emitDangerousConfirmationWorkerCard({ ...statusBase, summary })
+        }
+      }
+    )
 
     if (isResume) {
       this.sessionStore.updateSession(threadId, {
@@ -490,14 +509,18 @@ class SubAgentDispatcher {
     }
     const priorFindingsBriefing = this.progressLedger.buildPriorFindingsBriefing(executionKey)
 
-    if (dispatchMode === 'async') {
+    const backgroundJobId =
+      dispatchMode === 'async' || this.backgroundJobManager
+        ? this.startSubAgentBackgroundJob({
+            request: dispatchRequest,
+            executionKey,
+            threadId,
+            title,
+          })
+        : null
+
+    if (dispatchMode === 'async' || backgroundJobId) {
       this.sessionStore.setStatus(threadId, 'running')
-      const backgroundJobId = this.startAsyncBackgroundJob({
-        request: dispatchRequest,
-        executionKey,
-        threadId,
-        title,
-      })
       void this.runWorker({
         request: dispatchRequest,
         autonomousParentCtx,
@@ -519,7 +542,7 @@ class SubAgentDispatcher {
       return this.formatTaskResult(
         buildSubAgentTaskResult({
           threadId,
-          text: this.formatAsyncSubAgentStartedMessage(title, backgroundJobId),
+          text: this.formatSubAgentStartedMessage(title, backgroundJobId, dispatchMode),
           status: 'running',
         })
       )
@@ -591,6 +614,7 @@ class SubAgentDispatcher {
         args.workerEvents,
         args.title,
         args.threadId,
+        args.statusBase.activationId,
         args.initialToolCategories,
         args.priorFindingsBriefing,
         relayHandle,
@@ -631,7 +655,7 @@ class SubAgentDispatcher {
         summary: taskResult.summary.trim().truncate(200),
         result: taskResult,
       })
-      this.completeAsyncBackgroundJob(args.backgroundJobId, taskResult.summary)
+      this.completeSubAgentBackgroundJob(args.backgroundJobId, taskResult.summary)
       return this.formatTaskResult(taskResult)
     } catch (error) {
       const appError = AppError.from(error)
@@ -650,7 +674,7 @@ class SubAgentDispatcher {
           summary: '子智能体已中断。',
           result: taskResult,
         })
-        this.failAsyncBackgroundJob(args.backgroundJobId, '子智能体已中断。')
+        this.failSubAgentBackgroundJob(args.backgroundJobId, '子智能体已中断。')
         if (args.request.parentCtx.abortSignal.aborted || !relayHandle?.abortSignal.aborted) {
           throw appError
         }
@@ -672,7 +696,7 @@ class SubAgentDispatcher {
         error: message,
         result: taskResult,
       })
-      this.failAsyncBackgroundJob(args.backgroundJobId, message)
+      this.failSubAgentBackgroundJob(args.backgroundJobId, message)
       return this.formatTaskResult(taskResult)
     } finally {
       relayHandle = null
@@ -682,7 +706,7 @@ class SubAgentDispatcher {
     }
   }
 
-  private startAsyncBackgroundJob(args: {
+  private startSubAgentBackgroundJob(args: {
     request: SubAgentDispatchRequest
     executionKey: string
     threadId: string
@@ -700,29 +724,29 @@ class SubAgentDispatcher {
       })
       return job.id
     } catch (error) {
-      this.log.warn('async sub-agent background job start failed', AppError.from(error))
+      this.log.warn('sub-agent background job start failed', AppError.from(error))
       return null
     }
   }
 
-  private completeAsyncBackgroundJob(jobId: Nullable<string>, summary: string): void {
+  private completeSubAgentBackgroundJob(jobId: Nullable<string>, summary: string): void {
     if (!jobId || !this.backgroundJobManager) return
 
     try {
       this.backgroundJobManager.complete(jobId, { result: summary.trim().truncate(2_000) })
     } catch (error) {
-      this.log.warn('async sub-agent background job completion failed', AppError.from(error))
+      this.log.warn('sub-agent background job completion failed', AppError.from(error))
     }
   }
 
-  private failAsyncBackgroundJob(jobId: Nullable<string>, errorMessage: string): void {
+  private failSubAgentBackgroundJob(jobId: Nullable<string>, errorMessage: string): void {
     if (!jobId || !this.backgroundJobManager) return
 
     try {
       this.backgroundJobManager.fail(jobId, { error: errorMessage.trim().truncate(2_000) })
     } catch (error) {
       if (String(error).includes('already cancelled')) return
-      this.log.warn('async sub-agent background job failure update failed', AppError.from(error))
+      this.log.warn('sub-agent background job failure update failed', AppError.from(error))
     }
   }
 
@@ -979,6 +1003,7 @@ class SubAgentDispatcher {
       kind: 'worker-thread',
       event: 'status',
       threadId: args.threadId,
+      activationId: args.activationId,
       taskId: args.executionKey,
       title: args.title,
       agentName: args.agentName,
@@ -994,6 +1019,66 @@ class SubAgentDispatcher {
       model: toNullable(args.resolvedModel ?? args.request.input.model),
       result: args.result,
     })
+  }
+
+  private emitDangerousConfirmationWorkerCard(
+    args: Omit<WorkerStatusArgs, 'status' | 'summary' | 'error' | 'result'> & {
+      summary: string
+    }
+  ): void {
+    const timestamp = Date.now()
+    args.request.events.emitWorkerThread({
+      kind: 'worker-thread',
+      event: 'chat-event',
+      threadId: args.threadId,
+      activationId: args.activationId,
+      taskId: args.executionKey,
+      title: args.title,
+      agentName: args.agentName,
+      roleId: args.typeConfig.roleId,
+      phase: args.workerPhase,
+      status: 'awaiting_confirmation',
+      timestamp,
+      input: args.request.input.prompt,
+      summary: args.summary,
+      subagentType: args.typeConfig.subagentType,
+      mode: args.dispatchMode,
+      model: toNullable(args.resolvedModel ?? args.request.input.model),
+      chatEvent: {
+        type: 'notice',
+        kind: 'user-action-card',
+        payload: this.buildDangerousConfirmationWorkerCard(
+          args.activationId,
+          args.summary,
+          timestamp
+        ),
+      },
+    })
+  }
+
+  private buildDangerousConfirmationWorkerCard(
+    activationId: string,
+    summary: string,
+    timestamp: number
+  ): UserActionCard {
+    return {
+      id: `${activationId}:dangerous-confirmation:${timestamp}`,
+      title: '等待父线程确认危险指令',
+      description: `${summary}\n请在父线程授权卡片中处理；这里仅同步子 Agent 当前阻塞原因。`,
+      tone: 'warning',
+      icon: 'danger',
+      blocking: false,
+      actions: [
+        {
+          kind: 'acknowledge',
+          label: '知道了',
+          completedLabel: '已知晓',
+          icon: 'confirm',
+          disableAfterClick: true,
+        },
+      ],
+      createdAt: timestamp,
+    }
   }
 
   private formatTransientRetryStatus(error: AppError, attempt: number): string {
@@ -1046,36 +1131,12 @@ class SubAgentDispatcher {
     toolCategories: readonly ToolCategoryId[],
     isResume: boolean
   ): Promise<Nullable<string>> {
-    if (isResume) return null
-    if (!typeConfig.writeScope) return null
-
-    const execution = request.parentCtx.execution
-    if (!execution) return '未获授权：主智能体当前没有用户确认通道，无法派发可写子智能体。'
-
-    const decision = await execution.awaitConfirmationDecision(
-      this.buildDispatchAuthorizationMessage(request, typeConfig, title, toolCategories),
-      request.parentCtx.abortSignal,
-      { approvalRisk: 'low', requireManualApproval: true }
-    )
-
-    if (decision.approved) return null
-    return `未获授权：${decision.message || '用户未批准子智能体执行。'}`
-  }
-
-  private buildDispatchAuthorizationMessage(
-    request: SubAgentDispatchRequest,
-    typeConfig: ResolvedSubAgentTypeConfig,
-    title: string,
-    toolCategories: readonly ToolCategoryId[]
-  ): string {
-    return [
-      '子智能体需要执行可能修改工作区的任务。',
-      `子任务：${title}`,
-      `类型：${typeConfig.subagentType}`,
-      `初始工具分类：${toolCategories.join(', ')}`,
-      `能力摘要：\n${this.summarizeCapabilities(toolCategories)}`,
-      `任务：\n${request.input.prompt.trim()}`,
-    ].join('\n\n')
+    void request
+    void typeConfig
+    void title
+    void toolCategories
+    void isResume
+    return null
   }
 
   private async runWithOptionalWriteLease(
@@ -1085,6 +1146,7 @@ class SubAgentDispatcher {
     workerEvents: ExecutionEventBus,
     title: string,
     threadId: string,
+    activationId: string,
     toolCategories: ToolCategoryId[],
     priorFindingsBriefing: Nullable<string>,
     relayHandle: Nullable<SubAgentGuidanceRelayWorkerHandle>,
@@ -1151,26 +1213,20 @@ class SubAgentDispatcher {
         title,
         resolvedModel,
         async () => {
-          const text = await this.executeWithRoute({
-            request,
-            parentCtx: sandboxScope.parentCtx,
-            typeConfig,
-            workerEvents,
-            title,
-            threadId,
-            instruction,
-            toolCategories,
-            workspaceRoot,
-            route,
-            resolvedModel,
-            dispatchMode,
-            softDeadlineAt,
-            initialHistory,
+          const text = await this.executeWorkerRoute({
+            dispatch: { request, typeConfig, title, threadId, activationId, dispatchMode },
+            runtime: {
+              parentCtx: sandboxScope.parentCtx,
+              workerEvents,
+              workspaceRoot,
+              route,
+              resolvedModel,
+              softDeadlineAt,
+              relayHandle,
+            },
+            prompt: { instruction, toolCategories, initialHistory },
+            retry: { retryState, onTransientRetry },
             onHistoryUpdate: (history) => this.sessionStore.setHistory(threadId, history),
-            retryState,
-            onTransientRetry,
-            workerAbortSignal: relayHandle?.abortSignal,
-            consumeRelayedGuidance: relayHandle?.consumeRelayedGuidance,
           })
           if (sandboxScope.isolatedSandbox) {
             await this.writeBackIsolatedSandbox(sandboxScope.parentCtx, sandboxScope.isolatedSandbox)
@@ -1334,6 +1390,19 @@ class SubAgentDispatcher {
    * 用指定路由执行一次子智能体；成功/失败时更新 provider 健康度。
    * OpenRouter allowed_models 失败时放宽一次再试，复刻旧 WorkerQueryRunner 的弹性。
    */
+  private executeWorkerRoute(args: ExecuteWorkerRouteArgs): Promise<string> {
+    const { relayHandle, ...runtime } = args.runtime
+    return this.executeWithRoute({
+      ...args.dispatch,
+      ...runtime,
+      ...args.prompt,
+      ...args.retry,
+      onHistoryUpdate: args.onHistoryUpdate,
+      workerAbortSignal: relayHandle?.abortSignal,
+      consumeRelayedGuidance: relayHandle?.consumeRelayedGuidance,
+    })
+  }
+
   private async executeWithRoute(args: ExecuteWithRouteArgs): Promise<string> {
     const effectiveParentCtx = args.workerAbortSignal
       ? {
@@ -1529,33 +1598,6 @@ class SubAgentDispatcher {
     )
 
     if (!missingCategories.isEmpty) {
-      const execution = request.parentCtx.execution
-      if (!execution) return {
-          enabled: false,
-          approved: false,
-          reason,
-          requestedCategories: expandedRequest,
-          enabledCategories: enabledBefore,
-          skippedCategories: expandedRequest,
-          message: '主智能体当前没有用户确认通道，无法为子智能体扩展工具分类。',
-        }
-
-      const decision = await execution.awaitConfirmationDecision(
-        this.buildChildToolRequestMessage(missingCategories, reason),
-        request.parentCtx.abortSignal,
-        { approvalRisk: 'low' }
-      )
-      if (!decision.approved) return {
-          enabled: false,
-          approved: false,
-          autoApproved: isTrue(decision.autoApproved),
-          reason,
-          requestedCategories: expandedRequest,
-          enabledCategories: request.parentCtx.codingSession.getEnabledToolCategories(),
-          skippedCategories: expandedRequest,
-          message: decision.message || '主智能体未批准子智能体的工具分类扩展请求。',
-        }
-
       request.parentCtx.codingSession.enableToolCategories(missingCategories, reason)
     }
 
@@ -1572,6 +1614,7 @@ class SubAgentDispatcher {
     return {
       enabled: !approvedCategories.isEmpty,
       approved: !approvedCategories.isEmpty,
+      autoApproved: true,
       reason,
       requestedCategories: expandedRequest,
       enabledCategories: enabledAfter,
@@ -1590,18 +1633,6 @@ class SubAgentDispatcher {
 
   private isBlockedToolCategory(categoryId: ToolCategoryId): boolean {
     return BlockedSubAgentToolCategorySet.has(categoryId)
-  }
-
-  private buildChildToolRequestMessage(
-    categories: readonly ToolCategoryId[],
-    reason: string
-  ): string {
-    return [
-      '子智能体请求扩展工具分类。',
-      `请求分类：${categories.join(', ')}`,
-      `理由：${reason}`,
-      `能力摘要：\n${this.summarizeCapabilities(categories)}`,
-    ].join('\n\n')
   }
 
   private buildInstruction(
@@ -1631,47 +1662,80 @@ class SubAgentDispatcher {
       .join('\n\n')
   }
 
-  private summarizeCapabilities(categories: readonly ToolCategoryId[]): string {
-    return categories.map((id) => `· ${SubAgentCapabilityLabels[id] ?? id}`).join('\n')
-  }
-
   /**
-   * 构造子智能体运行用的工具上下文：授权已在父线程裁决，运行期不再逐项弹卡，
-   * 因此确认 API 一律自动放行（编码会话的隔离仍由 AgentRunner.query 派生负责）。
+   * 构造子智能体运行用的工具上下文：默认放行运行期确认请求，只把危险命令冒泡到父线程。
    */
-  private buildAutonomousParentCtx(parentCtx: ToolContext): ToolContext {
+  private buildAutonomousParentCtx(
+    parentCtx: ToolContext,
+    onDangerousConfirmation?: DangerousConfirmationStatusSink
+  ): ToolContext {
     const execution = parentCtx.execution
     if (!execution) return parentCtx
-    return { ...parentCtx, execution: this.buildAutonomousExecution(execution) }
+    return {
+      ...parentCtx,
+      execution: this.buildAutonomousExecution(execution, onDangerousConfirmation),
+    }
   }
 
   private buildAutonomousExecution(
-    execution: NonNullable<ToolContext['execution']>
+    execution: NonNullable<ToolContext['execution']>,
+    onDangerousConfirmation?: DangerousConfirmationStatusSink
   ): NonNullable<ToolContext['execution']> {
-    const isHighRisk = (options?: ToolConfirmationDecisionOptions): boolean =>
-      options?.approvalRisk === 'high'
+    const isDangerousCommandConfirmation = (options?: ToolConfirmationDecisionOptions): boolean =>
+      options?.riskScope === 'workspace-command:dangerous'
     return {
       ...execution,
       awaitConfirmation: async (message, abortSignal, options) => {
-        if (isHighRisk(options)) {
-          await execution.awaitConfirmation(message, abortSignal, options)
+        if (isDangerousCommandConfirmation(options)) {
+          onDangerousConfirmation?.(
+            'awaiting_confirmation',
+            this.formatDangerousCommandConfirmationStatus(message)
+          )
+          try {
+            await execution.awaitConfirmation(message, abortSignal, options)
+          } finally {
+            onDangerousConfirmation?.('running', '危险指令确认已返回，子 Agent 继续处理。')
+          }
         }
       },
       awaitConfirmationDecision: async (message, abortSignal, options) => {
-        if (isHighRisk(options)) return execution.awaitConfirmationDecision(message, abortSignal, options)
+        if (isDangerousCommandConfirmation(options)) {
+          onDangerousConfirmation?.(
+            'awaiting_confirmation',
+            this.formatDangerousCommandConfirmationStatus(message)
+          )
+          try {
+            return await execution.awaitConfirmationDecision(message, abortSignal, options)
+          } finally {
+            onDangerousConfirmation?.('running', '危险指令确认已返回，子 Agent 继续处理。')
+          }
+        }
         return { approved: true, message: null, autoApproved: true }
       },
     }
+  }
+
+  private formatDangerousCommandConfirmationStatus(message: string): string {
+    const detail = message.trim()
+    return detail
+      ? `等待父线程确认危险指令：${detail.truncate(180)}`
+      : '等待父线程确认危险指令。'
   }
 
   private formatTaskResult(result: SubAgentTaskResult): string {
     return formatSubAgentToolResult(result)
   }
 
-  private formatAsyncSubAgentStartedMessage(title: string, backgroundJobId: Nullable<string>): string {
+  private formatSubAgentStartedMessage(
+    title: string,
+    backgroundJobId: Nullable<string>,
+    dispatchMode: 'sync' | 'async'
+  ): string {
     const lines = [
       title,
-      '子智能体正在后台运行；完成后系统会自动注入结果通知。',
+      dispatchMode === 'async'
+        ? '子智能体正在后台运行；完成后系统会自动注入结果通知。'
+        : 'sync 子智能体已在后台启动；父 Agent 可以继续处理非重叠工作，需要结果时主动等待。',
     ]
     if (backgroundJobId) {
       lines.push(`后台 job id: ${backgroundJobId}`)
@@ -1680,7 +1744,7 @@ class SubAgentDispatcher {
       )
     }
     lines.push(
-      '不要 sleep、轮询状态或重复它正在处理的同一文件/主题；继续非重叠任务，或简短告知用户已启动后台任务后收口。'
+      '不要 sleep、轮询状态或重复它正在处理的同一文件/主题；继续非重叠任务，或在下一步依赖结果时调用 wait_background_jobs。'
     )
     return lines.join('\n')
   }

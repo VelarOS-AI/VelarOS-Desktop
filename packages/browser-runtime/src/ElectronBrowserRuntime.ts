@@ -135,6 +135,7 @@ import {
   CdpExternalBrowserLauncher,
   type CdpExternalBrowserLaunchOptions,
 } from './CdpExternalBrowserLauncher'
+import { CloakBrowserLauncher } from './CloakBrowserLauncher'
 
 interface BrowserPointerPoint {
   x: number
@@ -207,6 +208,8 @@ class ElectronBrowserRuntime {
   private createPageDriver: BrowserPageDriverFactory
   /** 外部浏览器启动器，负责启动 Chrome/Chromium 并返回 page-level CDP driver。 */
   private externalBrowserLauncher: BrowserExternalPageLauncher
+  /** 后台浏览器启动器，默认使用 CloakBrowser/Playwright，不占用前台 WebView。 */
+  private backgroundBrowserLauncher: BrowserExternalPageLauncher
   /** 会话和 WebContents 事件管理器。 */
   private readonly sessionManager: BrowserSessionManager
   /** 外部浏览器页面会话；当前通过 CDP driver 接入，不依赖 Electron WebContents。 */
@@ -224,6 +227,8 @@ class ElectronBrowserRuntime {
     this.createPageDriver = options.createPageDriver ?? createElectronWebContentsBrowserPageDriver
     this.externalBrowserLauncher =
       options.externalBrowserLauncher ?? new CdpExternalBrowserLauncher()
+    this.backgroundBrowserLauncher =
+      options.backgroundBrowserLauncher ?? new CloakBrowserLauncher()
     this.sessionManager = new BrowserSessionManager({
       callbacks: this.withActivityCallbacks(options),
       diagnostics: this.diagnostics,
@@ -239,6 +244,9 @@ class ElectronBrowserRuntime {
     }
     if (options.externalBrowserLauncher) {
       this.externalBrowserLauncher = options.externalBrowserLauncher
+    }
+    if (options.backgroundBrowserLauncher) {
+      this.backgroundBrowserLauncher = options.backgroundBrowserLauncher
     }
     this.sessionManager.setCallbacks(this.withActivityCallbacks(options))
   }
@@ -468,10 +476,44 @@ class ElectronBrowserRuntime {
     options: CdpExternalBrowserLaunchOptions = {},
     abortSignal?: AbortSignal
   ): Promise<BrowserPageWindowState> {
+    return this.launchBrowserPageWithLauncher(
+      sessionId,
+      context,
+      options,
+      this.externalBrowserLauncher,
+      { activate: true, visible: true },
+      abortSignal
+    )
+  }
+
+  public async launchBackgroundBrowserPage(
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: CdpExternalBrowserLaunchOptions = {},
+    abortSignal?: AbortSignal
+  ): Promise<BrowserPageWindowState> {
+    return this.launchBrowserPageWithLauncher(
+      sessionId,
+      context,
+      options,
+      this.backgroundBrowserLauncher,
+      { activate: false, visible: false },
+      abortSignal
+    )
+  }
+
+  private async launchBrowserPageWithLauncher(
+    sessionId: string,
+    context: BrowserSiteContext,
+    options: CdpExternalBrowserLaunchOptions,
+    launcher: BrowserExternalPageLauncher,
+    behavior: { activate: boolean; visible: boolean },
+    abortSignal?: AbortSignal
+  ): Promise<BrowserPageWindowState> {
     return this.actionQueue.run(sessionId, async () => {
       abortSignal?.throwIfAborted()
       const launchUrl = options.url?.trim() || context.url
-      const launchSession = await this.externalBrowserLauncher.launch({
+      const launchSession = await launcher.launch({
         ...options,
         url: launchUrl,
       })
@@ -489,8 +531,10 @@ class ElectronBrowserRuntime {
         ...context,
         url: launchUrl,
       })
-      await externalSession.driver.bringToFront()
-      externalSession.visible = true
+      if (behavior.activate) {
+        await externalSession.driver.bringToFront()
+      }
+      externalSession.visible = behavior.visible
       return this.buildExternalWindowState(externalSession)
     })
   }

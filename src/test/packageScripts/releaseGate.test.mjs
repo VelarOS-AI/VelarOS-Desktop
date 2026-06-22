@@ -78,6 +78,7 @@ test('root build script packages all bundled cross-platform runtimes', () => {
       'electron-vite build',
       'node scripts/packageCodeGraphResources.mjs',
       'node scripts/packageMarkItDownResources.mjs',
+      'node scripts/packageCloakBrowserResources.mjs',
       'node scripts/packageComputerUseResources.mjs',
     ].join(' && ')
   )

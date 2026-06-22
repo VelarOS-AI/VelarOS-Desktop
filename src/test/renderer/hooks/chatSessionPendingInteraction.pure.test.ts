@@ -9,9 +9,16 @@ import '../../../shared/extensions'
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
+import { Result } from '@velaros/core/result'
+import type { ExecutionHasPendingInteractionRequest } from '@velaros/core/types'
 
-import { type createRuntimeState } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
-import { createSession } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
+import { rendererIpc } from '../../../renderer/src/ipc'
+import { reconcileSessionsPendingInteractionWithMain } from '../../../renderer/src/hooks/chat/runtime/ipc/chatSessionPendingInteractionEffects'
+import {
+  type createRuntimeState,
+  createSession,
+  createWorkspaceContext,
+} from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
 import {
   applyRestoredPendingInteraction,
   clearRestoredPendingInteraction,
@@ -124,4 +131,75 @@ test('applyRestoredPendingInteraction refreshes input payload from main snapshot
   assert.equal(refreshed.runtime.awaitingConfirmationExecutionId, null)
   assert.equal(refreshed.runtime.awaitingConfirmationMessage, null)
   assert.deepEqual(refreshed.runtime.awaitingConfirmationUserActionCards, [])
+})
+
+test('reconcileSessionsPendingInteractionWithMain clears hidden workspace context awaiting shells', async () => {
+  const originalHasPendingInteraction = rendererIpc.chat.hasPendingExecutionInteraction
+  const calls: ExecutionHasPendingInteractionRequest[] = []
+  rendererIpc.chat.hasPendingExecutionInteraction = async (request) => {
+    calls.push(request)
+    return Result.ok({ available: false })
+  }
+
+  try {
+    const base = createSession('session-contexts', 100, 'balanced')
+    const alphaAwaiting = createSessionWithStatus('awaiting-confirmation')
+    const alpha = {
+      ...createWorkspaceContext({ id: 'ctx-alpha', rootPath: '/repo/alpha', createdAt: 100 }),
+      isStreaming: false,
+      runtime: alphaAwaiting.runtime,
+    }
+    const beta = createWorkspaceContext({ id: 'ctx-beta', rootPath: '/repo/beta', createdAt: 100 })
+    const session = {
+      ...base,
+      activeWorkspaceContextId: beta.id,
+      projectRef: beta.rootPath,
+      workspaceContexts: [alpha, beta],
+      isStreaming: false,
+      runtime: beta.runtime,
+    }
+
+    const [reconciled] = await reconcileSessionsPendingInteractionWithMain([session])
+    const reconciledAlpha = reconciled.workspaceContexts.find((context) => context.id === alpha.id)
+
+    assert.equal(reconciled.activeWorkspaceContextId, beta.id)
+    assert.equal(reconciled.runtime.status, 'idle')
+    assert.equal(reconciledAlpha?.runtime.status, 'idle')
+    assert.equal(reconciledAlpha?.runtime.awaitingConfirmationExecutionId, null)
+    assert.deepEqual(calls, [
+      {
+        sessionId: 'session-contexts',
+        workspaceContextId: 'ctx-alpha',
+        kind: 'confirmation',
+      },
+    ])
+  } finally {
+    rendererIpc.chat.hasPendingExecutionInteraction = originalHasPendingInteraction
+  }
+})
+
+test('reconcileSessionsPendingInteractionWithMain does not synthesize missing workspace contexts', async () => {
+  const originalHasPendingInteraction = rendererIpc.chat.hasPendingExecutionInteraction
+  const calls: ExecutionHasPendingInteractionRequest[] = []
+  rendererIpc.chat.hasPendingExecutionInteraction = async (request) => {
+    calls.push(request)
+    return Result.ok({ available: false })
+  }
+
+  try {
+    const session = {
+      ...createSessionWithStatus('awaiting-confirmation'),
+      id: 'session-missing-contexts',
+      activeWorkspaceContextId: 'ctx-missing',
+      workspaceContexts: [],
+    }
+
+    const [reconciled] = await reconcileSessionsPendingInteractionWithMain([session])
+
+    assert.deepEqual(calls, [])
+    assert.deepEqual(reconciled.workspaceContexts, [])
+    assert.equal(reconciled.runtime.status, 'awaiting-confirmation')
+  } finally {
+    rendererIpc.chat.hasPendingExecutionInteraction = originalHasPendingInteraction
+  }
 })

@@ -12,7 +12,7 @@
     "postinstall": "electron-rebuild -f -w better-sqlite3",
     "prepare": "husky",
     "dev": "node scripts/devFast.mjs",
-    "build": "bun run check && electron-vite build && node scripts/packageCodeGraphResources.mjs && node scripts/packageMarkItDownResources.mjs && node scripts/packageComputerUseResources.mjs",
+    "build": "bun run check && electron-vite build && node scripts/packageCodeGraphResources.mjs && node scripts/packageMarkItDownResources.mjs && node scripts/packageCloakBrowserResources.mjs && node scripts/packageComputerUseResources.mjs",
     "check": "node scripts/package-scripts/run.mjs check:component-library && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:migrations && bun run lint && bun run typecheck && node scripts/package-scripts/run.mjs test",
     "lint": "eslint . --max-warnings=0",
     "typecheck": "node scripts/package-scripts/run.mjs typecheck:node && node scripts/package-scripts/run.mjs typecheck:web",

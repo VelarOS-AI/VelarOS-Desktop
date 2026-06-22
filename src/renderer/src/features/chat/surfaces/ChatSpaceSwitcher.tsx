@@ -43,6 +43,7 @@ interface ChatSpaceSwitcherProps {
   variant?: 'topbar' | 'dock'
   browserStartPageActive?: boolean
   onBindActiveSessionProject: (projectRef: string) => boolean
+  onSelectProjectWorkspaceContext?: (projectRef: string) => boolean
   onCloseBrowserStartPage?: () => void
   onOpenBrowserStartPage?: () => void
 }
@@ -87,6 +88,7 @@ export function ChatSpaceSwitcher({
   refreshKey,
   browserStartPageActive = false,
   onBindActiveSessionProject,
+  onSelectProjectWorkspaceContext,
   onCloseBrowserStartPage,
   onOpenBrowserStartPage,
   readOnly = false,
@@ -150,6 +152,7 @@ export function ChatSpaceSwitcher({
     // 模型 A（§12.6 修正）：在当前会话内切换 activeRoot，不再跳转/新建会话。
     // 首次进入项目时记录 projectRef（持久化用），之后切换由 activeRoot 驱动。
     if (!currentSession.projectRef?.trim() && !onBindActiveSessionProject(targetPath)) return
+    onSelectProjectWorkspaceContext?.(targetPath)
 
     void selectWorkspaceRootAndLeaveBrowserSite(targetPath).catch(() => undefined)
   }

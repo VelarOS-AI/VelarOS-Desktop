@@ -153,6 +153,11 @@ export class MemoryRows {
       params.push(options.workspaceRoot.trim())
     }
 
+    if (isNonBlankString(options.workspaceContextId)) {
+      filters.push(`json_extract(${prefix}metadata_json, '$.workspaceContextId') = ?`)
+      params.push(options.workspaceContextId.trim())
+    }
+
     if (isNonBlankString(options.taskKey)) {
       filters.push(`json_extract(${prefix}metadata_json, '$.taskKey') = ?`)
       params.push(options.taskKey.trim())

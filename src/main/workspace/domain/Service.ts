@@ -760,9 +760,10 @@ class WorkspaceDomainService {
     sessionId: string
     checkpointId: string
     label?: LooseOptional<string>
+    rootPath?: LooseOptional<string>
   }): Promise<SystemCaptureWorkspaceCheckpointResult> {
     const snapshot = await this.snapshotService.capture({
-      roots: this.listSessionCheckpointRoots(input.sessionId),
+      roots: this.listSessionCheckpointRoots(input.sessionId, input.rootPath),
       sessionId: input.sessionId,
       checkpointId: input.checkpointId,
       label: input.label,
@@ -802,17 +803,25 @@ class WorkspaceDomainService {
   }
 
   /**
-   * 枚举会话的检查点候选根：所有已登记工作区根（去重）。
+   * 枚举会话的检查点候选根：默认所有已登记工作区根（去重）。
+   * workspace context 传入 rootPath 时只捕获对应根，避免一个 context 的时间线快照跨到另一边。
    *
    * 非 git 根会在 snapshotService.capture 内被探测跳过；这里只负责把 session 当前挂载的根全列出来，
    * 实现「一次检查点覆盖多仓库」。
    */
-  private listSessionCheckpointRoots(sessionId: string): string[] {
+  private listSessionCheckpointRoots(
+    sessionId: string,
+    rootPath?: LooseOptional<string>
+  ): string[] {
     const roots = this.workspaceRootService
       .listRoots(sessionId)
       .map((entry) => entry.path)
       .filter((path): path is string => isNonBlankString(path))
-    return roots.unique()
+      .unique()
+    const normalizedRootPath = rootPath?.trim()
+    if (!normalizedRootPath) return roots
+
+    return roots.filter((path) => path === normalizedRootPath)
   }
 
 }

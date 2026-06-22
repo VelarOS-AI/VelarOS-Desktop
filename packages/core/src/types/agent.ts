@@ -356,6 +356,8 @@ export interface StreamWorkerThreadPayload {
   kind: 'worker-thread'
   event: StreamWorkerThreadEventKind
   threadId: string
+  /** 前端展示实例 id；同一个后端 threadId 被唤醒多次时，每次 activation 单独渲染。 */
+  activationId?: LooseOptional<string>
   taskId?: LooseOptional<string>
   nodeId?: LooseOptional<string>
   title: string
@@ -373,7 +375,7 @@ export interface StreamWorkerThreadPayload {
   chatEvent?: LooseOptional<StreamWorkerThreadChatEvent>
   /** dispatch schema v2：worker thread 投影使用的 sub-agent 类型 id。 */
   subagentType?: LooseOptional<string>
-  /** dispatch schema v2：sync 等待完成，async 立即返回。 */
+  /** dispatch schema v2：sync 表示主链路需要较快收束，async 表示长尾后台任务。 */
   mode?: LooseOptional<'sync' | 'async'>
   /** dispatch schema v2：已解析或覆写后的 model id。 */
   model?: LooseOptional<string>
@@ -482,6 +484,7 @@ export interface AgentConfig {
   baseURL: string
   locale?: AppLocale
   sessionId?: string
+  workspaceContextId?: LooseOptional<string>
   tools?: string[]
   teamModelMatrix?: TeamModelMatrix
   thinkingDepth?: ThinkingDepth

@@ -92,6 +92,56 @@ test('ChatKernelSessionBridge serializes sends and stores admitted chat input', 
   assert.deepEqual(starts, ['message-1', 'message-2'])
 })
 
+test('ChatKernelSessionBridge runs different workspace contexts independently', async () => {
+  const firstStarted = createDeferred()
+  const firstRelease = createDeferred()
+  const secondStarted = createDeferred()
+  const starts: string[] = []
+  const bridge = new ChatKernelSessionBridge({
+    executionService: {
+      abortSourceSession: () => false,
+      provideGuidanceForSourceSession: async () => undefined,
+      provideInputForSourceSession: () => undefined,
+      resolveConfirmationForSourceSession: () => undefined,
+      hasPendingInteractionForSourceSession: () => false,
+      getPendingInteractionForSourceSession: () => null,
+    } as any,
+    executionCoordinator: {
+      run: async (_window: unknown, payload: { workspaceContextId?: LooseOptional<string> }) => {
+        starts.push(payload.workspaceContextId ?? 'none')
+        if (payload.workspaceContextId === 'ctx-a') {
+          firstStarted.resolve()
+          await firstRelease.promise
+          return
+        }
+        secondStarted.resolve()
+      },
+    },
+  })
+
+  await bridge.send({} as any, {
+    sessionId: 'session-context-kernel',
+    workspaceContextId: 'ctx-a',
+    messages: [{ messageId: 'message-a', role: 'user', textBlocks: ['first'], toolCalls: [] }],
+  } as any)
+  await firstStarted.promise
+
+  await bridge.send({} as any, {
+    sessionId: 'session-context-kernel',
+    workspaceContextId: 'ctx-b',
+    messages: [{ messageId: 'message-b', role: 'user', textBlocks: ['second'], toolCalls: [] }],
+  } as any)
+  const secondStartedBeforeFirstRelease = await Promise.race([
+    secondStarted.promise.then(() => true),
+    waitEventLoopTurns(5).then(() => false),
+  ])
+
+  assert.equal(secondStartedBeforeFirstRelease, true)
+  assert.deepEqual(starts, ['ctx-a', 'ctx-b'])
+
+  firstRelease.resolve()
+})
+
 test('ChatKernelSessionBridge removes queued payload when admission fails', async () => {
   const inputStore = new InMemoryKernelSessionInputStore()
   const firstStarted = createDeferred()

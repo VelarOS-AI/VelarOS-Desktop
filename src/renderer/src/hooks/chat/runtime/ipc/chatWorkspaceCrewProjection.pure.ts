@@ -28,6 +28,12 @@ const WorkspaceCrewEnvelopeStatuses = new Set<ChatWorkspaceCrewEnvelopeStatus>([
   'cancelled',
 ])
 
+const ActiveWorkspaceCrewRunStatuses = new Set<ChatWorkspaceCrewRunStatus>([
+  'running',
+  'blocked',
+  'awaiting-input',
+])
+
 type WorkspaceCrewRunInput = Record<string, unknown>
 type WorkspaceCrewRunIdentity = Pick<
   ChatWorkspaceCrewAgentRunRecord,
@@ -237,9 +243,55 @@ export function applyWorkspaceCrewDebugSnapshotToSession(
 ): ChatSession {
   const crewAgentRuns = projectWorkspaceCrewRunsFromDebugSnapshot(session.id, snapshot)
   if (!crewAgentRuns) return session
+  if (!session.workspaceContexts.isEmpty)
+    return applyWorkspaceCrewRunsToWorkspaceContexts(session, crewAgentRuns)
   if (areWorkspaceCrewRunListsEqual(session.crewAgentRuns, crewAgentRuns)) return session
   return {
     ...session,
     crewAgentRuns,
+  }
+}
+
+export function hasActiveWorkspaceCrewRun(
+  runs: readonly ChatWorkspaceCrewAgentRunRecord[]
+): boolean {
+  return runs.some((run) => ActiveWorkspaceCrewRunStatuses.has(run.runStatus))
+}
+
+function applyWorkspaceCrewRunsToWorkspaceContexts(
+  session: ChatSession,
+  crewAgentRuns: ChatWorkspaceCrewAgentRunRecord[]
+): ChatSession {
+  let changed = false
+  const resolveRunContextId = (
+    run: ChatWorkspaceCrewAgentRunRecord
+  ): Nullable<string> => {
+    const workspaceRoot = run.workspaceRoot?.trim()
+    if (workspaceRoot) {
+      const matchingContext = session.workspaceContexts.find(
+        (context) => context.rootPath?.trim() === workspaceRoot
+      )
+      if (matchingContext) return matchingContext.id
+    }
+
+    return null
+  }
+  const workspaceContexts = session.workspaceContexts.map((context) => {
+    const nextRuns = crewAgentRuns.filter((run) => resolveRunContextId(run) === context.id)
+    if (areWorkspaceCrewRunListsEqual(context.crewAgentRuns, nextRuns)) return context
+    changed = true
+    return {
+      ...context,
+      crewAgentRuns: nextRuns,
+    }
+  })
+  const topLevelChanged = !areWorkspaceCrewRunListsEqual(session.crewAgentRuns, crewAgentRuns)
+
+  if (!changed && !topLevelChanged) return session
+
+  return {
+    ...session,
+    crewAgentRuns,
+    workspaceContexts,
   }
 }

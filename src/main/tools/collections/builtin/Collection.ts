@@ -14,7 +14,6 @@ import { scheduledTaskTools } from './ScheduledTask.tool'
 import { systemUtilityTools } from './SystemUtility.tool'
 import { userActionCardTools } from './UserActionCard.tool'
 import { waitForObservationTools } from './WaitForObservation.tool'
-import { workspaceDelegateTools } from './WorkspaceDelegate.tool'
 
 /**
  * 通用内置工具集合。
@@ -29,7 +28,6 @@ const rawBuiltinTools = {
   ...scheduledTaskTools,
   ...dispatchAgentTools,
   ...emergencyStopSessionTools,
-  ...workspaceDelegateTools,
   ...backgroundJobTools,
   ...contextRetrievalTools,
   ...goalTools,

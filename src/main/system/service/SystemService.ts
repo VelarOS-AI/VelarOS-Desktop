@@ -222,6 +222,7 @@ class SystemService {
         sessionId: request.sessionId,
         checkpointId: request.checkpointId,
         label: request.label,
+        rootPath: request.rootPath,
       })
     )
   }

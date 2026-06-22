@@ -23,6 +23,7 @@ export interface ChatDebugPaneState {
   onOpenChange?: (open: boolean) => void
   onWidthExpandedChange?: (expanded: boolean) => void
   sessionId: string
+  workspaceContextId?: LooseOptional<string>
   turnContexts: ChatTurnContextSnapshot[]
   trace: ChatTraceEvent[]
   workerThreads: ChatWorkerThread[]

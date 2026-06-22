@@ -12,6 +12,7 @@ import {
   SourceSessionGuard,
   SubAgentGuidanceRelayRegistry,
 } from '@velaros/agent-runtime'
+import { createChatStreamScopeKey } from '@velaros/core/chat-stream'
 import { AppError } from '@velaros/core/error'
 import type {
   AgentRoleId,
@@ -243,9 +244,11 @@ class ExecutionService {
   /** renderer 只知道 sessionId 时，向当前活跃 execution enqueue 一条 user guidance。 */
   public async provideGuidanceForSourceSession(request: {
     sessionId: string
+    workspaceContextId?: LooseOptional<string>
     message: ModelMessage
   }): Promise<void> {
-    const executionId = this.sourceSessionGuard.getActiveExecutionId(request.sessionId)
+    const sourceScopeId = createChatStreamScopeKey(request.sessionId, request.workspaceContextId)
+    const executionId = this.sourceSessionGuard.getActiveExecutionId(sourceScopeId)
     if (!executionId) {
       throw new AppError('VALIDATION', '当前会话没有正在运行的执行，无法发送引导。')
     }
@@ -304,10 +307,12 @@ class ExecutionService {
   /** renderer 中断指定 worker 线程，不影响主 execution。 */
   public abortSubAgentWorkerForSourceSession(request: {
     sessionId: string
+    workspaceContextId?: LooseOptional<string>
     threadId: string
     reason?: LooseOptional<string>
   }): { aborted: boolean } {
-    const executionId = this.sourceSessionGuard.getActiveExecutionId(request.sessionId)
+    const sourceScopeId = createChatStreamScopeKey(request.sessionId, request.workspaceContextId)
+    const executionId = this.sourceSessionGuard.getActiveExecutionId(sourceScopeId)
     if (!executionId) {
       throw new AppError('VALIDATION', '当前会话没有正在运行的执行，无法中断子智能体。')
     }
@@ -337,10 +342,12 @@ class ExecutionService {
   /** renderer 向指定 worker 线程直接 relay 用户引导，不经过主控 planner。 */
   public relaySubAgentGuidanceForSourceSession(request: {
     sessionId: string
+    workspaceContextId?: LooseOptional<string>
     threadId: string
     message: string
   }): { relayed: boolean } {
-    const executionId = this.sourceSessionGuard.getActiveExecutionId(request.sessionId)
+    const sourceScopeId = createChatStreamScopeKey(request.sessionId, request.workspaceContextId)
+    const executionId = this.sourceSessionGuard.getActiveExecutionId(sourceScopeId)
     if (!executionId) {
       throw new AppError('VALIDATION', '当前会话没有正在运行的执行，无法向子智能体发送引导。')
     }
@@ -381,26 +388,52 @@ class ExecutionService {
 
   public hasPendingInteractionForSourceSession(
     sessionId: string,
-    kind: 'confirmation' | 'input'
+    kind: 'confirmation' | 'input',
+    workspaceContextId?: LooseOptional<string>
   ): boolean {
-    return this.interactionFacade.hasPendingInteractionForSourceSession(sessionId, kind)
+    return this.interactionFacade.hasPendingInteractionForSourceSession(
+      sessionId,
+      kind,
+      workspaceContextId
+    )
   }
 
   public getPendingInteractionForSourceSession(
     sessionId: string,
-    kind: 'confirmation' | 'input'
+    kind: 'confirmation' | 'input',
+    workspaceContextId?: LooseOptional<string>
   ): ReturnType<ExecutionInteractionFacade['getPendingInteractionForSourceSession']> {
-    return this.interactionFacade.getPendingInteractionForSourceSession(sessionId, kind)
+    return this.interactionFacade.getPendingInteractionForSourceSession(
+      sessionId,
+      kind,
+      workspaceContextId
+    )
   }
 
   /** 用户点击停止时按 source session 中断当前活跃执行。 */
-  public abortSourceSession(sourceSessionId: string): boolean {
-    const executionId = this.sourceSessionGuard.abort(sourceSessionId, '用户停止了运行。')
+  public abortSourceSession(
+    sourceSessionId: string,
+    workspaceContextId?: LooseOptional<string>
+  ): boolean {
+    const sourceScopeId = createChatStreamScopeKey(sourceSessionId, workspaceContextId)
+    const executionId = this.sourceSessionGuard.abort(sourceScopeId, '用户停止了运行。')
     if (!executionId) return false
 
     this.log.info('source session execution abort requested', {
       sourceSessionId,
       executionId,
+    })
+    return true
+  }
+
+  /** 系统安全模块使用：中断同一 source session 下所有 workspace context 的活跃执行。 */
+  public abortSourceSessionAllContexts(sourceSessionId: string, reason = '用户停止了运行。'): boolean {
+    const executionIds = this.sourceSessionGuard.abortAllForSourceSession(sourceSessionId, reason)
+    if (executionIds.isEmpty) return false
+
+    this.log.info('source session all-context execution abort requested', {
+      sourceSessionId,
+      executionIds,
     })
     return true
   }
@@ -479,9 +512,13 @@ class ExecutionService {
 
   /** 供外部 supervisor 调试：读取某个 source session 最近一次真实送入模型的 turn context。 */
   public getLatestTurnContextForSourceSession(
-    sourceSessionId: string
+    sourceSessionId: string,
+    sourceWorkspaceContextId?: LooseOptional<string>
   ): Nullable<{ execution: ExecutionRecord; turnContext: StreamTurnContextPayload }> {
-    return this.agentEventFacade.getLatestTurnContextForSourceSession(sourceSessionId)
+    return this.agentEventFacade.getLatestTurnContextForSourceSession(
+      sourceSessionId,
+      sourceWorkspaceContextId
+    )
   }
 
   /** 向当前 execution 的 state listener 发状态事件。 */

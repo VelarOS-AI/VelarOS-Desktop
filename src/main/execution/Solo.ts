@@ -13,6 +13,8 @@ import type { ExecutionEventBus } from './Events'
 interface RunSoloExecutionParams {
   /** renderer 会话 id；串联 stream、ExecutionRecord、workspace 上下文。 */
   sourceSessionId: string
+  /** 同一 renderer session 内的 workspace context。 */
+  sourceWorkspaceContextId?: LooseOptional<string>
   /** 已由 {@link ChatExecutionCoordinator} 转换的历史。 */
   messages: ModelMessage[]
   /** 模型、权限、skills、surface、abortController（由 ManagedRunner 注入）等。 */
@@ -51,6 +53,7 @@ class SoloExecutionService {
   public async run(params: RunSoloExecutionParams): Promise<ExecutionRecord> {
     return this.executionService.runManagedExecution({
       sourceSessionId: params.sourceSessionId,
+      sourceWorkspaceContextId: params.sourceWorkspaceContextId,
       messages: params.messages,
       events: params.events,
       collaborationActor: {

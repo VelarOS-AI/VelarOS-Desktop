@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 
+import type { Result } from '@velaros/core/result'
+import type { SystemOverview } from '@velaros/core/types'
+
 import type { ChatState } from '@hooks/chat/runtime/models/chatTypes'
 
 import {
@@ -57,14 +60,22 @@ export function useWorkspaceSessionSyncRefs(): {
   return { previousSessionIdRef, workspaceSyncTokenRef }
 }
 
+interface WorkspaceRootSyncApi {
+  setActiveWorkspaceRoot: (sessionId: string, path: string) => Promise<Result<SystemOverview>>
+}
+
 export function useWorkspaceActiveSessionSyncEffect(params: {
   currentSessionId: string
   workspaceVersion: number
+  activeWorkspaceContextRootPath?: LooseOptional<string>
+  workspaceRootApi?: WorkspaceRootSyncApi
   ensureSessionWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
 }): void {
   const {
     currentSessionId,
     workspaceVersion,
+    activeWorkspaceContextRootPath,
+    workspaceRootApi,
     ensureSessionWorkspacePayloadsHydrated,
   } = params
 
@@ -78,11 +89,19 @@ export function useWorkspaceActiveSessionSyncEffect(params: {
 
       void module.syncWorkspaceForActiveChatSession(sessionId, {
         ensureWorkspacePayloadsHydrated: ensureSessionWorkspacePayloadsHydrated,
+        activeWorkspaceContextRootPath,
+        workspaceRootApi,
       })
     })
 
     return () => {
       cancelled = true
     }
-  }, [currentSessionId, workspaceVersion, ensureSessionWorkspacePayloadsHydrated])
+  }, [
+    activeWorkspaceContextRootPath,
+    currentSessionId,
+    ensureSessionWorkspacePayloadsHydrated,
+    workspaceRootApi,
+    workspaceVersion,
+  ])
 }

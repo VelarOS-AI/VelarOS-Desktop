@@ -1,6 +1,7 @@
 export * from './layout/SettingsTabsFrame'
 export * from './memory/MemorySettingsPanel'
 export * from './model/ModelSettingsSection'
+export * from './sections/AppResourcePluginMarketplacePanel'
 export * from './sections/PermissionsSettingsSection'
 export * from './sections/SkillSettingsPanel'
 export * from './sections/SystemSettingsSection'

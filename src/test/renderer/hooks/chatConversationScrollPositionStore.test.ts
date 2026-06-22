@@ -1,7 +1,7 @@
 /**
  * @test-meta
  * title: 聊天会话滚动位置存储
- * summary: 渲染层 · 聊天：按 sessionId 将消息列表滚动位置持久化到 localStorage，并清理异常值。
+ * summary: 渲染层 · 聊天：按滚动 scope 将消息列表滚动位置持久化到 localStorage，并清理异常值。
  * area: renderer
  */
 import '../../../shared/extensions'
@@ -43,14 +43,14 @@ class MemoryStorage implements Storage {
   }
 }
 
-test('chat conversation scroll positions are persisted per session', () => {
+test('chat conversation scroll positions are persisted per scroll scope', () => {
   const storage = new MemoryStorage()
 
-  saveChatConversationScrollPosition('session-a', 420, storage)
-  saveChatConversationScrollPosition('session-b', 72, storage)
+  saveChatConversationScrollPosition('session-a:workspace:ctx-alpha', 420, storage)
+  saveChatConversationScrollPosition('session-a:workspace:ctx-beta', 72, storage)
 
-  assert.equal(readChatConversationScrollPosition('session-a', storage), 420)
-  assert.equal(readChatConversationScrollPosition('session-b', storage), 72)
+  assert.equal(readChatConversationScrollPosition('session-a:workspace:ctx-alpha', storage), 420)
+  assert.equal(readChatConversationScrollPosition('session-a:workspace:ctx-beta', storage), 72)
 })
 
 test('chat conversation scroll position storage normalizes invalid values', () => {

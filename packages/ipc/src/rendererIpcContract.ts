@@ -6,6 +6,7 @@ import type {
   ActiveContextGovernanceReport,
   AppLocale,
   AppOpenWorkbenchWindowRequest,
+  AppResourcePluginCatalog,
   BackendLogNotificationEvent,
   BrowserCaptureScreenshotOptions,
   BrowserNavigationHistoryRestore,
@@ -23,6 +24,7 @@ import type {
   ChatCompactContextResponse,
   ChatConfig,
   ChatContextRetrievalIndexDiagnostics,
+  ChatContextRetrievalIndexDiagnosticsRequest,
   ChatDevSessionUpsertEvent,
   ChatLoadOlderMessagesRequest,
   ChatLoadOlderMessagesResponse,
@@ -224,7 +226,9 @@ export interface RendererIpcMethodTable {
 
   // Chat
   sendChat: (request: ChatSendRequest) => Promise<void>
-  abortChat: (sessionId: string) => Promise<void>
+  abortChat: (
+    input: string | { sessionId: string; workspaceContextId?: LooseOptional<string> }
+  ) => Promise<void>
   translateThinking: (
     request: ChatTranslateThinkingRequest
   ) => Promise<Result<ChatTranslateThinkingResponse>>
@@ -252,7 +256,7 @@ export interface RendererIpcMethodTable {
     sessionId: string
   ) => Promise<Result<ChatSessionWorkspacePayloadSnapshot>>
   getChatContextRetrievalIndexDiagnostics: (
-    sessionId: string
+    input: string | ChatContextRetrievalIndexDiagnosticsRequest
   ) => Promise<Result<Nullable<ChatContextRetrievalIndexDiagnostics>>>
   getWorkspaceCrewPresenceSnapshot: (
     sessionId: string
@@ -495,6 +499,7 @@ export interface RendererIpcMethodTable {
 
   // System
   getSystemOverview: (sessionId: string) => Promise<Result<SystemOverview>>
+  listAppResourcePlugins: () => Promise<Result<AppResourcePluginCatalog>>
   listDefaultEditors: () => Promise<Result<SystemDefaultEditorOption[]>>
   getBrowserWorkspaceArtifacts: (
     sessionId: string,
@@ -830,6 +835,7 @@ export interface RendererIpcApi {
     | 'getChatConfig'
     | 'setChatConfig'
     | 'getToolOverview'
+    | 'listAppResourcePlugins'
     | 'listMemories'
     | 'searchMemories'
     | 'getMemory'

@@ -10,20 +10,29 @@ import type { DebugIpcTapEvent } from './debugTraceTypes'
 const EMPTY_IPC_EVENTS: DebugIpcTapEvent[] = []
 
 const ipcSnapshotCache: {
-  current: {
-    sessionId: string
+  current: Nullable<{
+    scopeKey: string
     storeRevision: number
     snapshot: DebugIpcTapEvent[]
-  } | null
+  }>
 } = { current: null }
 
-function getStableIpcSnapshot(sessionId?: LooseOptional<string>): DebugIpcTapEvent[] {
-  return readStableDebugTraceSnapshot(sessionId ?? undefined, getDebugIpcEntries, ipcSnapshotCache)
+function getStableIpcSnapshot(
+  sessionId?: LooseOptional<string>,
+  workspaceContextId?: LooseOptional<string>
+): DebugIpcTapEvent[] {
+  return readStableDebugTraceSnapshot(
+    sessionId,
+    workspaceContextId,
+    getDebugIpcEntries,
+    ipcSnapshotCache
+  )
 }
 
 export function useDebugIpcTrace(
   enabled: boolean,
-  sessionId?: LooseOptional<string>
+  sessionId?: LooseOptional<string>,
+  workspaceContextId?: LooseOptional<string>
 ): DebugIpcTapEvent[] {
   const subscribe = useCallback(
     (listener: () => void) => {
@@ -35,8 +44,8 @@ export function useDebugIpcTrace(
   )
 
   const getSnapshot = useCallback(
-    () => (enabled ? getStableIpcSnapshot(sessionId) : EMPTY_IPC_EVENTS),
-    [enabled, sessionId]
+    () => (enabled ? getStableIpcSnapshot(sessionId, workspaceContextId) : EMPTY_IPC_EVENTS),
+    [enabled, sessionId, workspaceContextId]
   )
 
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)

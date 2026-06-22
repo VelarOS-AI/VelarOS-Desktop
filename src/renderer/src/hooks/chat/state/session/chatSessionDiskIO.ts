@@ -52,11 +52,31 @@ export function saveSessionToDiskSync(
 
 function restoreSessionDataFromDisk(data: string): Nullable<ChatSession> {
   try {
-    return restoreSessionFromDisk(JSON.parse(data) as StoredChatSession)
+    const parsed = JSON.parse(data) as unknown
+    if (!hasIsolatedWorkspaceContextMetadata(parsed)) return null
+
+    return restoreSessionFromDisk(parsed as StoredChatSession)
   } catch (error) {
     Log.tag('chat-persistence').error('failed to parse session from disk', { error })
     return null
   }
+}
+
+function hasIsolatedWorkspaceContextMetadata(value: unknown): boolean {
+  if (!value || !isObject(value)) return false
+
+  const record = value as Record<string, unknown>
+  if (!isString(record.activeWorkspaceContextId)) return false
+
+  const activeWorkspaceContextId = record.activeWorkspaceContextId.trim()
+  if (activeWorkspaceContextId.isBlank || !isArray(record.workspaceContexts)) return false
+
+  return record.workspaceContexts.some((context) => {
+    if (!context || !isObject(context)) return false
+
+    const contextId = (context as Record<string, unknown>).id
+    return isString(contextId) && contextId.trim() === activeWorkspaceContextId
+  })
 }
 
 export async function loadStartupSessionFromDisk(

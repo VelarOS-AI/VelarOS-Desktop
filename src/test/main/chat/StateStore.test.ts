@@ -135,7 +135,7 @@ test('ChatStateStore ignores partial windows that would create timeline index ga
       })
     )
     await store.saveSession('session-1', {
-      version: 3,
+      version: 4,
       session: {
         id: 'session-1',
         activeBranchId: 'active',

@@ -18,9 +18,14 @@ import type { SystemOverview, WorkspaceRootEntry } from '@velaros/core/types'
 
 import {
   ensureSessionWorkspaceHydrated,
+  loadPersistedSessionWorkspace,
   persistSessionWorkspace,
   toPersistedSessionWorkspace,
 } from '../../../renderer/src/hooks/workspace/sessionWorkspacePersistence'
+import {
+  syncWorkspaceForActiveChatSession,
+  syncWorkspaceRootForSelectedWorkspaceContext,
+} from '../../../renderer/src/hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
 
 // ─── localStorage fake ───────────────────────────────────────────────────────
 // sessionWorkspacePersistence 通过 window.localStorage 读写持久化数据。
@@ -45,6 +50,14 @@ const globals = globalThis as Record<string, unknown>
 const UseSessionWorkspaceSourcePath = resolve(
   dirname(fileURLToPath(import.meta.url)),
   '../../../renderer/src/hooks/workspace/useSessionWorkspace.ts'
+)
+const UseChatSessionActionsSourcePath = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  '../../../renderer/src/hooks/chat/runtime/hooks/useChatSessionActions.ts'
+)
+const UseChatIndexSourcePath = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  '../../../renderer/src/hooks/chat/runtime/hooks/useChat/index.tsx'
 )
 
 beforeEach(() => {
@@ -185,4 +198,92 @@ test('useSessionWorkspace subscribes to main-process workspace root changes', ()
   assert.match(source, /onWorkspaceRootsChanged/u)
   assert.match(source, /persistSessionWorkspaceOverview\(sessionId,\s*event\.overview/u)
   assert.match(source, /setOverview\(event\.overview\)/u)
+})
+
+test('workspace context selection syncs the session active root through main process events', async () => {
+  const overviewRef = {
+    current: {
+      providers: [],
+      workspaceRoots: [
+        createRoot('/repo-alpha', '/repo-beta'),
+        createRoot('/repo-beta', '/repo-beta'),
+      ],
+      activeWorkspaceRoot: '/repo-beta',
+      browserSiteContext: null,
+    } satisfies SystemOverview,
+    selectedRoots: [] as string[],
+  }
+  const mockApi = {
+    setActiveWorkspaceRoot: async (sessionId: string, path: string) => {
+      overviewRef.selectedRoots.push(`${sessionId}:${path}`)
+      return Result.ok(overviewRef.current)
+    },
+  }
+
+  await syncWorkspaceRootForSelectedWorkspaceContext('session-context-sync', ' /repo-beta ', mockApi)
+
+  assert.deepEqual(overviewRef.selectedRoots, ['session-context-sync:/repo-beta'])
+  assert.equal(loadPersistedSessionWorkspace('session-context-sync').activeRoot, '/repo-beta')
+})
+
+test('active chat session sync prefers the active workspace context root over stale persisted workspace', async () => {
+  const overviewRef = {
+    current: {
+      providers: [],
+      workspaceRoots: [
+        createRoot('/repo-alpha', '/repo-alpha'),
+        createRoot('/repo-beta', '/repo-alpha'),
+      ],
+      activeWorkspaceRoot: '/repo-alpha',
+      browserSiteContext: null,
+    } satisfies SystemOverview,
+    selectedRoots: [] as string[],
+  }
+  const mockApi = {
+    setActiveWorkspaceRoot: async (sessionId: string, path: string) => {
+      overviewRef.selectedRoots.push(`${sessionId}:${path}`)
+      overviewRef.current = {
+        ...overviewRef.current,
+        workspaceRoots: overviewRef.current.workspaceRoots.map((root) => ({
+          ...root,
+          active: root.path === path,
+        })),
+        activeWorkspaceRoot: path,
+      }
+      return Result.ok(overviewRef.current)
+    },
+  }
+
+  persistSessionWorkspace('session-active-sync', {
+    roots: ['/repo-alpha'],
+    activeRoot: '/repo-alpha',
+    browserSiteUrl: null,
+    browserSiteUrls: [],
+    browserNavigationHistory: [],
+    browserNavigationHistoryIndex: -1,
+  })
+
+  await syncWorkspaceForActiveChatSession('session-active-sync', {
+    ensureWorkspacePayloadsHydrated: async () => undefined,
+    activeWorkspaceContextRootPath: '/repo-beta',
+    workspaceRootApi: mockApi,
+  })
+
+  assert.deepEqual(overviewRef.selectedRoots, ['session-active-sync:/repo-beta'])
+  assert.equal(loadPersistedSessionWorkspace('session-active-sync').activeRoot, '/repo-beta')
+})
+
+test('active workspace context selection invokes active-root synchronization', () => {
+  const source = readFileSync(UseChatSessionActionsSourcePath, 'utf8')
+
+  assert.match(source, /syncWorkspaceRootForSelectedWorkspaceContext/u)
+  assert.match(source, /rendererIpc\.workspace/u)
+  assert.match(source, /targetContext\?\.rootPath/u)
+})
+
+test('active session workspace sync receives the active workspace context root', () => {
+  const source = readFileSync(UseChatIndexSourcePath, 'utf8')
+
+  assert.match(source, /activeWorkspaceContextRootPath:\s*currentSession\.projectRef/u)
+  assert.match(source, /workspaceRootApi:\s*rendererIpc\.workspace/u)
 })

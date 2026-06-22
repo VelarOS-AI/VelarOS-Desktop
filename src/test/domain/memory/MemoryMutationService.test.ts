@@ -313,6 +313,58 @@ test('deleteMemoriesAfterCheckpoint deletes session-scoped candidates', async ()
   assert.deepEqual(deletedFromRepository, ['memory-1', 'memory-2'])
 })
 
+test('deleteMemoriesAfterCheckpoint limits deletion to workspace context when provided', async () => {
+  const deletedFromRepository: string[] = []
+  const deletedFromVectorStore: string[] = []
+  const candidates = [
+    createMemoryRecord({
+      id: 'memory-alpha',
+      source: 'chat:session-1',
+      metadata: { sessionId: 'session-1', workspaceContextId: 'ctx-alpha' },
+    }),
+    createMemoryRecord({
+      id: 'memory-beta',
+      source: 'chat:session-1',
+      metadata: { sessionId: 'session-1', workspaceContextId: 'ctx-beta' },
+    }),
+    createMemoryRecord({
+      id: 'memory-legacy',
+      source: 'chat:session-1',
+      metadata: { sessionId: 'session-1' },
+    }),
+  ]
+  const repository = {
+    listSessionMemoriesChangedAfterCheckpoint: (sessionId: string, cutoffTimestamp: number) => {
+      assert.equal(sessionId, 'session-1')
+      assert.equal(cutoffTimestamp, 2_000)
+      return candidates
+    },
+    findMemoryById: (id: string) => candidates.find((memory) => memory.id === id) ?? null,
+    deleteMemory: (id: string) => {
+      deletedFromRepository.push(id)
+    },
+  }
+  const vectorStore = {
+    deleteMemory: async (id: string) => {
+      deletedFromVectorStore.push(id)
+    },
+  }
+  const service = new MemoryMutation(repository as any, {} as any, vectorStore as any)
+
+  const result = await service.deleteMemoriesAfterCheckpoint({
+    sessionId: 'session-1',
+    workspaceContextId: 'ctx-alpha',
+    cutoffTimestamp: 2_000,
+  } as any)
+
+  assert.deepEqual(result, {
+    deleted: 1,
+    memoryIds: ['memory-alpha'],
+  })
+  assert.deepEqual(deletedFromVectorStore, ['memory-alpha'])
+  assert.deepEqual(deletedFromRepository, ['memory-alpha'])
+})
+
 test('upsertMemory rejects invalid memory kind values', async () => {
   const service = new MemoryMutation({} as any, {} as any, {} as any)
   await assert.rejects(

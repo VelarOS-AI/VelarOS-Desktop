@@ -17,6 +17,7 @@ import { makeTextBlock } from '../../../renderer/src/hooks/chat/state/session/ch
 import {
   createSession,
   rewindSessionBeforeMessage,
+  rewindSessionWorkspaceContextBeforeMessage,
 } from '../../../renderer/src/hooks/chat/state/session/chatSessionState'
 
 function createMessage(id: string, role: ChatMessage['role'], timestamp: number): ChatMessage {
@@ -221,4 +222,69 @@ test('rewindSessionBeforeMessage returns null for an unknown message', () => {
   }
 
   assert.equal(rewindSessionBeforeMessage(session, 'missing'), null)
+})
+
+test('rewindSessionWorkspaceContextBeforeMessage rewinds only the target workspace context', () => {
+  const base = createSession('session-1', 100)
+  const template = base.workspaceContexts[0]!
+  const alphaMessages = [
+    createMessage('alpha-user-1', 'user', 1_000),
+    createMessage('alpha-assistant-1', 'assistant', 1_100),
+    createMessage('alpha-user-2', 'user', 2_000),
+    createMessage('alpha-assistant-2', 'assistant', 2_100),
+  ]
+  const betaMessages = [
+    createMessage('beta-user-1', 'user', 1_200),
+    createMessage('beta-assistant-1', 'assistant', 1_300),
+  ]
+  const session = {
+    ...base,
+    activeWorkspaceContextId: 'ctx-beta',
+    messages: betaMessages,
+    workspaceContexts: [
+      {
+        ...template,
+        id: 'ctx-alpha',
+        title: 'Alpha',
+        rootPath: '/repo/alpha',
+        messages: alphaMessages,
+      },
+      {
+        ...template,
+        id: 'ctx-beta',
+        title: 'Beta',
+        rootPath: '/repo/beta',
+        messages: betaMessages,
+      },
+    ],
+  }
+
+  const result = rewindSessionWorkspaceContextBeforeMessage(
+    session,
+    'ctx-alpha',
+    'alpha-user-2',
+    3_000
+  )
+
+  assert.ok(result)
+  assert.deepEqual(
+    result.removedMessages.map((message) => message.id),
+    ['alpha-user-2', 'alpha-assistant-2']
+  )
+  assert.deepEqual(
+    result.session.messages.map((message) => message.id),
+    ['beta-user-1', 'beta-assistant-1']
+  )
+  assert.deepEqual(
+    result.session.workspaceContexts
+      .find((context) => context.id === 'ctx-alpha')
+      ?.messages.map((message) => message.id),
+    ['alpha-user-1', 'alpha-assistant-1']
+  )
+  assert.deepEqual(
+    result.session.workspaceContexts
+      .find((context) => context.id === 'ctx-beta')
+      ?.messages.map((message) => message.id),
+    ['beta-user-1', 'beta-assistant-1']
+  )
 })

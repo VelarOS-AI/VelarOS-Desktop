@@ -10,6 +10,8 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import type { ChatSessionContextView } from '@velaros/core/types'
+
 import {
   applyGeneratedContextTitle,
   normalizeManualSessionTitle,
@@ -22,17 +24,93 @@ import type {
 import {
   createFreshSession,
   createSession,
+  createWorkspaceContext,
   makeTextBlock,
 } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
 import {
+  canSelectSessionWorkspaceContext,
   chooseRestoredChatSessionsForStartup,
   getMostRecentSessionByKind,
   getPersistableChatSessionsForDisk,
   restoreSessionFromDisk,
+  selectOrCreateSessionProjectWorkspaceContext,
+  selectSessionWorkspaceContext,
   serializeSessionForDisk,
   serializeSessionForDiskSnapshot,
   sessionHasPersistableConversation,
+  syncSessionActiveWorkspaceContext,
+  updateSessionWorkspaceContextProjection,
 } from '../../../renderer/src/hooks/chat/state/session/chatSessionPersistence'
+
+function createCompactContextView(id: string, sessionId: string): ChatSessionContextView {
+  const before = {
+    estimatedTokens: 100,
+    estimatedChars: 400,
+    contextWindow: 1_000,
+    usableContextWindow: 1_000,
+    reservedOutputTokens: 0,
+    tokenPercent: 10,
+    payloadPercent: 10,
+    percent: 10,
+  }
+  const after = {
+    estimatedTokens: 40,
+    estimatedChars: 160,
+    contextWindow: 1_000,
+    usableContextWindow: 1_000,
+    reservedOutputTokens: 0,
+    tokenPercent: 4,
+    payloadPercent: 4,
+    percent: 4,
+  }
+
+  return {
+    id,
+    parentViewId: null,
+    sessionId,
+    trigger: 'manual',
+    createdAt: 200,
+    model: 'test-model',
+    sourceGraph: { sessionId, capturedAt: 190, sources: [] },
+    sourceMessageCount: 1,
+    sourceLastMessageId: 'alpha-existing-1',
+    sourceLastMessageTimestamp: 110,
+    coveredMessageCount: 1,
+    messages: [{ role: 'system', content: 'compacted alpha context' }],
+    estimatedBefore: before,
+    estimatedAfter: after,
+    removedMessages: 1,
+    passes: 1,
+    keptRecentTurns: 1,
+    targetPercent: 70,
+    usageSource: 'local-estimate',
+    pipeline: {
+      profile: 'auto-conservative',
+      stages: [],
+      budgetLanes: [],
+      notes: [],
+    },
+    protectedEvidenceIds: [],
+    droppedRanges: [],
+    tokenStats: {
+      before,
+      after,
+      source: 'local-estimate',
+      confidence: 'medium',
+    },
+    rollbackMeta: {
+      parentViewId: null,
+      sourceMessageCount: 1,
+      sourceLastMessageId: 'alpha-existing-1',
+      sourceLastMessageTimestamp: 110,
+      canRollback: true,
+      invalidationReasons: [],
+    },
+    evidenceLedger: [],
+    retrievalHandles: [],
+    debugTrace: [],
+  }
+}
 
 test('chat sessions keep chat and dev kinds separate', () => {
   const chatSession = createSession('chat-1', 100, 'balanced', '', 'chat')
@@ -70,6 +148,644 @@ test('fresh sessions reset chip-producing configuration to defaults', () => {
   assert.equal('runProfile' in session, false)
   assert.equal(session.selectedProvider, null)
   assert.equal(session.selectedModel, '')
+})
+
+test('fresh sessions create an isolated default workspace context', () => {
+  const session = createFreshSession({
+    id: 'workspace-session-1',
+    createdAt: 100,
+    projectRef: '/repo-alpha',
+  })
+
+  assert.equal(session.workspaceContexts.length, 1)
+  const [context] = session.workspaceContexts
+  assert.equal(session.activeWorkspaceContextId, context.id)
+  assert.equal(context.space, 'project')
+  assert.equal(context.rootPath, '/repo-alpha')
+  assert.equal(context.title, 'repo-alpha')
+  assert.notEqual(context.messages, session.messages)
+  assert.notEqual(context.runtime, session.runtime)
+  assert.notEqual(context.branches, session.branches)
+
+  const userMessage: ChatSession['messages'][number] = {
+    id: 'ctx-message-1',
+    role: 'user',
+    blocks: [makeTextBlock('hello from alpha')],
+    timestamp: 120,
+  }
+  const snapshot = serializeSessionForDiskSnapshot({
+    ...session,
+    messages: [userMessage],
+    workspaceContexts: [
+      {
+        ...context,
+        messages: [userMessage],
+      },
+    ],
+  })
+
+  assert.equal(snapshot.version, 4)
+  assert.equal((snapshot.session as any).activeWorkspaceContextId, context.id)
+  assert.deepEqual((snapshot.session as any).workspaceContexts[0].messages, [])
+  assert.ok(
+    snapshot.timelines.some(
+      (timeline) =>
+        timeline.key === `workspace:${context.id}:branch:${context.activeBranchId}` &&
+        timeline.messages[0]?.id === 'ctx-message-1'
+    )
+  )
+})
+
+test('disk restore projects the active workspace context into the visible session', () => {
+  const base = createFreshSession({
+    id: 'workspace-restore-1',
+    createdAt: 100,
+    projectRef: '/repo-alpha',
+  })
+  const template = base.workspaceContexts[0]
+  const alphaMessage: ChatSession['messages'][number] = {
+    id: 'alpha-message-1',
+    role: 'user',
+    blocks: [makeTextBlock('alpha')],
+    timestamp: 110,
+  }
+  const betaMessage: ChatSession['messages'][number] = {
+    id: 'beta-message-1',
+    role: 'assistant',
+    blocks: [makeTextBlock('beta')],
+    timestamp: 120,
+  }
+
+  const restored = restoreSessionFromDisk({
+    ...base,
+    activeWorkspaceContextId: 'ctx-beta',
+    selectedProvider: 'openai',
+    selectedModel: 'gpt-alpha',
+    workspaceContexts: [
+      {
+        ...template,
+        id: 'ctx-alpha',
+        title: 'alpha',
+        rootPath: '/repo-alpha',
+        selectedProvider: 'openai',
+        selectedModel: 'gpt-alpha',
+        messages: [alphaMessage],
+      },
+      {
+        ...template,
+        id: 'ctx-beta',
+        title: 'beta',
+        rootPath: '/repo-beta',
+        selectedProvider: 'anthropic',
+        selectedModel: 'claude-beta',
+        messages: [betaMessage],
+        runtime: {
+          ...template.runtime,
+          completedTurns: 7,
+        },
+      },
+    ],
+    messages: [alphaMessage],
+  } as StoredChatSession)
+
+  assert.equal(restored.activeWorkspaceContextId, 'ctx-beta')
+  assert.equal(restored.projectRef, '/repo-beta')
+  assert.equal(restored.selectedProvider, 'anthropic')
+  assert.equal(restored.selectedModel, 'claude-beta')
+  assert.equal(restored.messages[0]?.id, 'beta-message-1')
+  assert.equal(restored.runtime.completedTurns, 7)
+  assert.deepEqual(
+    restored.workspaceContexts.map((context) => [
+      context.id,
+      context.selectedProvider,
+      context.selectedModel,
+      context.messages[0]?.id,
+    ]),
+    [
+      ['ctx-alpha', 'openai', 'gpt-alpha', 'alpha-message-1'],
+      ['ctx-beta', 'anthropic', 'claude-beta', 'beta-message-1'],
+    ]
+  )
+  assert.deepEqual(
+    (JSON.parse(serializeSessionForDisk(restored)) as StoredChatSession).workspaceContexts?.map(
+      (context) => [context.id, context.selectedProvider, context.selectedModel]
+    ),
+    [
+      ['ctx-alpha', 'openai', 'gpt-alpha'],
+      ['ctx-beta', 'anthropic', 'claude-beta'],
+    ]
+  )
+})
+
+test('disk restore rejects snapshots without isolated workspace context metadata', () => {
+  const legacySession = {
+    ...createFreshSession({ id: 'legacy-non-isolated', createdAt: 100 }),
+    messages: [
+      {
+        id: 'legacy-message-1',
+        role: 'user',
+        blocks: [makeTextBlock('legacy transcript')],
+        timestamp: 110,
+      },
+    ],
+  } as Partial<StoredChatSession>
+  delete legacySession.activeWorkspaceContextId
+  delete legacySession.workspaceContexts
+
+  assert.throws(
+    () => restoreSessionFromDisk(legacySession as StoredChatSession),
+    /isolated workspace context metadata/u
+  )
+})
+
+test('workspace context projection helpers do not synthesize missing contexts', () => {
+  const base = createFreshSession({ id: 'workspace-missing-context', createdAt: 100 })
+  const malformed: ChatSession = {
+    ...base,
+    activeWorkspaceContextId: 'ctx-missing',
+    workspaceContexts: [],
+    messages: [
+      {
+        id: 'top-level-message',
+        role: 'user',
+        blocks: [makeTextBlock('top level only')],
+        timestamp: 120,
+      },
+    ],
+  }
+  let updaterCalled = false
+
+  const synced = syncSessionActiveWorkspaceContext(malformed)
+  const selected = selectSessionWorkspaceContext(malformed, 'ctx-missing')
+  const updated = updateSessionWorkspaceContextProjection(malformed, 'ctx-missing', (session) => {
+    updaterCalled = true
+    return {
+      ...session,
+      messages: [],
+    }
+  })
+
+  assert.deepEqual(synced.workspaceContexts, [])
+  assert.deepEqual(selected.workspaceContexts, [])
+  assert.deepEqual(updated.workspaceContexts, [])
+  assert.equal(updated.messages[0]?.id, 'top-level-message')
+  assert.equal(updaterCalled, false)
+})
+
+test('workspace context switching preserves the outgoing visible projection', () => {
+  const base = createFreshSession({
+    id: 'workspace-switch-1',
+    createdAt: 100,
+    projectRef: '/repo-alpha',
+  })
+  const template = base.workspaceContexts[0]
+  const alphaLiveMessage: ChatSession['messages'][number] = {
+    id: 'alpha-live-1',
+    role: 'user',
+    blocks: [makeTextBlock('alpha live')],
+    timestamp: 130,
+  }
+  const betaMessage: ChatSession['messages'][number] = {
+    id: 'beta-visible-1',
+    role: 'assistant',
+    blocks: [makeTextBlock('beta visible')],
+    timestamp: 140,
+  }
+  const session: ChatSession = {
+    ...base,
+    activeWorkspaceContextId: 'ctx-alpha',
+    messages: [alphaLiveMessage],
+    projectRef: '/repo-alpha',
+    workspaceContexts: [
+      {
+        ...template,
+        id: 'ctx-alpha',
+        title: 'alpha',
+        rootPath: '/repo-alpha',
+        messages: [],
+      },
+      {
+        ...template,
+        id: 'ctx-beta',
+        title: 'beta',
+        rootPath: '/repo-beta',
+        messages: [betaMessage],
+      },
+    ],
+  }
+
+  const switched = selectSessionWorkspaceContext(session, 'ctx-beta')
+  const alphaContext = switched.workspaceContexts.find((context) => context.id === 'ctx-alpha')
+
+  assert.equal(switched.activeWorkspaceContextId, 'ctx-beta')
+  assert.equal(switched.projectRef, '/repo-beta')
+  assert.equal(switched.messages[0]?.id, 'beta-visible-1')
+  assert.equal(alphaContext?.messages[0]?.id, 'alpha-live-1')
+})
+
+test('workspace context switching preserves model selection per context', () => {
+  const base = createFreshSession({
+    id: 'workspace-model-switch-1',
+    createdAt: 100,
+    projectRef: '/repo-alpha',
+  })
+  const template = base.workspaceContexts[0]
+  const session: ChatSession = {
+    ...base,
+    activeWorkspaceContextId: 'ctx-alpha',
+    selectedProvider: 'openai',
+    selectedModel: 'gpt-alpha',
+    projectRef: '/repo-alpha',
+    workspaceContexts: [
+      {
+        ...template,
+        id: 'ctx-alpha',
+        title: 'alpha',
+        rootPath: '/repo-alpha',
+      } as ChatSession['workspaceContexts'][number],
+      {
+        ...template,
+        id: 'ctx-beta',
+        title: 'beta',
+        rootPath: '/repo-beta',
+        selectedProvider: 'anthropic',
+        selectedModel: 'claude-beta',
+      } as ChatSession['workspaceContexts'][number],
+    ],
+  }
+
+  const switched = selectSessionWorkspaceContext(session, 'ctx-beta')
+  const alphaContext = switched.workspaceContexts.find((context) => context.id === 'ctx-alpha')
+
+  assert.equal(switched.selectedProvider, 'anthropic')
+  assert.equal(switched.selectedModel, 'claude-beta')
+  assert.equal(alphaContext?.selectedProvider, 'openai')
+  assert.equal(alphaContext?.selectedModel, 'gpt-alpha')
+})
+
+test('disk restore preserves explicit default model selection inside workspace contexts', () => {
+  const base = createFreshSession({
+    id: 'workspace-default-model-restore-1',
+    createdAt: 100,
+    projectRef: '/repo-alpha',
+  })
+  const template = base.workspaceContexts[0]
+
+  const restored = restoreSessionFromDisk({
+    ...base,
+    activeWorkspaceContextId: 'ctx-beta',
+    selectedProvider: 'openai',
+    selectedModel: 'gpt-alpha',
+    workspaceContexts: [
+      {
+        ...template,
+        id: 'ctx-alpha',
+        title: 'alpha',
+        rootPath: '/repo-alpha',
+        selectedProvider: 'openai',
+        selectedModel: 'gpt-alpha',
+      },
+      {
+        ...template,
+        id: 'ctx-beta',
+        title: 'beta',
+        rootPath: '/repo-beta',
+        selectedProvider: null,
+        selectedModel: '',
+      },
+    ],
+  } as StoredChatSession)
+
+  assert.equal(restored.selectedProvider, null)
+  assert.equal(restored.selectedModel, '')
+})
+
+test('workspace context switching preserves goal mode per context', () => {
+  const base = createFreshSession({
+    id: 'workspace-goal-mode-switch-1',
+    createdAt: 100,
+    projectRef: '/repo-alpha',
+    goalMode: true,
+  })
+  const template = base.workspaceContexts[0]
+  const session: ChatSession = {
+    ...base,
+    activeWorkspaceContextId: 'ctx-alpha',
+    goalMode: true,
+    projectRef: '/repo-alpha',
+    workspaceContexts: [
+      {
+        ...template,
+        id: 'ctx-alpha',
+        title: 'alpha',
+        rootPath: '/repo-alpha',
+        goalMode: true,
+      } as ChatSession['workspaceContexts'][number],
+      {
+        ...template,
+        id: 'ctx-beta',
+        title: 'beta',
+        rootPath: '/repo-beta',
+        goalMode: false,
+      } as ChatSession['workspaceContexts'][number],
+    ],
+  }
+
+  const switched = selectSessionWorkspaceContext(session, 'ctx-beta')
+  const alphaContext = switched.workspaceContexts.find((context) => context.id === 'ctx-alpha')
+
+  assert.equal(switched.goalMode, false)
+  assert.equal(alphaContext?.goalMode, true)
+})
+
+test('disk restore preserves explicit default goal mode inside workspace contexts', () => {
+  const base = createFreshSession({
+    id: 'workspace-default-goal-restore-1',
+    createdAt: 100,
+    projectRef: '/repo-alpha',
+    goalMode: true,
+  })
+  const template = base.workspaceContexts[0]
+
+  const restored = restoreSessionFromDisk({
+    ...base,
+    activeWorkspaceContextId: 'ctx-beta',
+    goalMode: true,
+    workspaceContexts: [
+      {
+        ...template,
+        id: 'ctx-alpha',
+        title: 'alpha',
+        rootPath: '/repo-alpha',
+        goalMode: true,
+      },
+      {
+        ...template,
+        id: 'ctx-beta',
+        title: 'beta',
+        rootPath: '/repo-beta',
+        goalMode: false,
+      },
+    ],
+  } as StoredChatSession)
+
+  assert.equal(restored.goalMode, false)
+})
+
+test('workspace context switching preserves workspace version per context', () => {
+  const base = createFreshSession({
+    id: 'workspace-version-switch-1',
+    createdAt: 100,
+    projectRef: '/repo-alpha',
+  })
+  const template = base.workspaceContexts[0]
+  const session: ChatSession = {
+    ...base,
+    activeWorkspaceContextId: 'ctx-alpha',
+    workspaceVersion: 3,
+    projectRef: '/repo-alpha',
+    workspaceContexts: [
+      {
+        ...template,
+        id: 'ctx-alpha',
+        title: 'alpha',
+        rootPath: '/repo-alpha',
+        workspaceVersion: 3,
+      } as ChatSession['workspaceContexts'][number],
+      {
+        ...template,
+        id: 'ctx-beta',
+        title: 'beta',
+        rootPath: '/repo-beta',
+        workspaceVersion: 7,
+      } as ChatSession['workspaceContexts'][number],
+    ],
+  }
+
+  const switched = selectSessionWorkspaceContext(session, 'ctx-beta')
+  const alphaContext = switched.workspaceContexts.find((context) => context.id === 'ctx-alpha')
+
+  assert.equal(switched.workspaceVersion, 7)
+  assert.equal(alphaContext?.workspaceVersion, 3)
+})
+
+test('workspace context switching stays available while the visible session run is live', () => {
+  const idle = createFreshSession({ id: 'workspace-switch-idle', createdAt: 100 })
+  const running: ChatSession = {
+    ...idle,
+    isStreaming: true,
+    runtime: {
+      ...idle.runtime,
+      status: 'running',
+    },
+  }
+  const awaitingInput: ChatSession = {
+    ...idle,
+    runtime: {
+      ...idle.runtime,
+      status: 'awaiting-input',
+    },
+  }
+
+  assert.equal(canSelectSessionWorkspaceContext(idle), true)
+  assert.equal(canSelectSessionWorkspaceContext(running), true)
+  assert.equal(canSelectSessionWorkspaceContext(awaitingInput), true)
+})
+
+test('workspace context projection updates can target an inactive context', () => {
+  const base = createFreshSession({
+    id: 'workspace-inactive-update-1',
+    createdAt: 100,
+    projectRef: '/repo-alpha',
+  })
+  const template = base.workspaceContexts[0]
+  const alphaMessage: ChatSession['messages'][number] = {
+    id: 'alpha-existing-1',
+    role: 'user',
+    blocks: [makeTextBlock('alpha existing')],
+    timestamp: 110,
+  }
+  const betaMessage: ChatSession['messages'][number] = {
+    id: 'beta-visible-1',
+    role: 'user',
+    blocks: [makeTextBlock('beta visible')],
+    timestamp: 120,
+  }
+  const alphaAssistant: ChatSession['messages'][number] = {
+    id: 'alpha-assistant-1',
+    role: 'assistant',
+    blocks: [makeTextBlock('alpha running')],
+    timestamp: 130,
+  }
+  const session: ChatSession = {
+    ...base,
+    activeWorkspaceContextId: 'ctx-beta',
+    projectRef: '/repo-beta',
+    messages: [betaMessage],
+    workspaceContexts: [
+      {
+        ...template,
+        id: 'ctx-alpha',
+        title: 'alpha',
+        rootPath: '/repo-alpha',
+        messages: [alphaMessage],
+      },
+      {
+        ...template,
+        id: 'ctx-beta',
+        title: 'beta',
+        rootPath: '/repo-beta',
+        messages: [betaMessage],
+      },
+    ],
+  }
+
+  const updated = updateSessionWorkspaceContextProjection(session, 'ctx-alpha', (alpha) => ({
+    ...alpha,
+    isStreaming: true,
+    messages: [...alpha.messages, alphaAssistant],
+    runtime: {
+      ...alpha.runtime,
+      status: 'running',
+    },
+    updatedAt: 130,
+  }))
+
+  assert.equal(updated.activeWorkspaceContextId, 'ctx-beta')
+  assert.equal(updated.projectRef, '/repo-beta')
+  assert.equal(updated.messages[0]?.id, 'beta-visible-1')
+
+  const alphaContext = updated.workspaceContexts.find((context) => context.id === 'ctx-alpha')
+  assert.equal(alphaContext?.isStreaming, true)
+  assert.equal(alphaContext?.runtime.status, 'running')
+  assert.deepEqual(alphaContext?.messages.map((message) => message.id), [
+    'alpha-existing-1',
+    'alpha-assistant-1',
+  ])
+
+  const switched = selectSessionWorkspaceContext(updated, 'ctx-alpha')
+  assert.equal(switched.projectRef, '/repo-alpha')
+  assert.equal(switched.isStreaming, true)
+  assert.equal(switched.runtime.status, 'running')
+  assert.deepEqual(switched.messages.map((message) => message.id), [
+    'alpha-existing-1',
+    'alpha-assistant-1',
+  ])
+})
+
+test('workspace context projection stores compaction results without touching visible context', () => {
+  const base = createFreshSession({
+    id: 'workspace-context-compaction-1',
+    createdAt: 100,
+    projectRef: '/repo-alpha',
+  })
+  const template = base.workspaceContexts[0]
+  const alphaMessage: ChatSession['messages'][number] = {
+    id: 'alpha-existing-1',
+    role: 'user',
+    blocks: [makeTextBlock('alpha existing')],
+    timestamp: 110,
+  }
+  const betaMessage: ChatSession['messages'][number] = {
+    id: 'beta-visible-1',
+    role: 'user',
+    blocks: [makeTextBlock('beta visible')],
+    timestamp: 120,
+  }
+  const session: ChatSession = {
+    ...base,
+    activeWorkspaceContextId: 'ctx-beta',
+    projectRef: '/repo-beta',
+    messages: [betaMessage],
+    workspaceContexts: [
+      {
+        ...template,
+        id: 'ctx-alpha',
+        title: 'alpha',
+        rootPath: '/repo-alpha',
+        messages: [alphaMessage],
+      },
+      {
+        ...template,
+        id: 'ctx-beta',
+        title: 'beta',
+        rootPath: '/repo-beta',
+        messages: [betaMessage],
+      },
+    ],
+  }
+  const view = createCompactContextView('view-alpha', session.id)
+
+  const updated = updateSessionWorkspaceContextProjection(session, 'ctx-alpha', (alpha) => ({
+    ...alpha,
+    contextView: view,
+    contextViewStore: {
+      ...alpha.contextViewStore,
+      activeViewId: view.id,
+      views: [view],
+    },
+    runtime: {
+      ...alpha.runtime,
+      isContextCompacting: false,
+      contextCompaction: {
+        status: 'completed',
+        trigger: 'manual',
+        requestedAt: 180,
+        startedAt: 190,
+        finishedAt: 200,
+        error: null,
+      },
+    },
+  }))
+
+  assert.equal(updated.activeWorkspaceContextId, 'ctx-beta')
+  assert.equal(updated.contextView, null)
+  assert.equal(updated.contextViewStore.activeViewId, null)
+  assert.equal(updated.messages[0]?.id, 'beta-visible-1')
+
+  const betaContext = updated.workspaceContexts.find((context) => context.id === 'ctx-beta')
+  assert.equal(betaContext?.contextView, null)
+  assert.equal(betaContext?.contextViewStore.activeViewId, null)
+
+  const switched = selectSessionWorkspaceContext(updated, 'ctx-alpha')
+  assert.equal(switched.contextView?.id, 'view-alpha')
+  assert.equal(switched.contextViewStore.activeViewId, 'view-alpha')
+  assert.equal(switched.runtime.contextCompaction.status, 'completed')
+})
+
+test('project workspace selection creates an isolated context per root', () => {
+  const base = createFreshSession({
+    id: 'workspace-project-1',
+    createdAt: 100,
+    projectRef: '/repo-alpha',
+  })
+  const alphaMessage: ChatSession['messages'][number] = {
+    id: 'alpha-project-1',
+    role: 'user',
+    blocks: [makeTextBlock('alpha project')],
+    timestamp: 150,
+  }
+  const alphaSession: ChatSession = {
+    ...base,
+    messages: [alphaMessage],
+  }
+
+  const betaSession = selectOrCreateSessionProjectWorkspaceContext(alphaSession, '/repo-beta')
+  const alphaContext = betaSession.workspaceContexts.find(
+    (context) => context.rootPath === '/repo-alpha'
+  )
+  const betaContext = betaSession.workspaceContexts.find(
+    (context) => context.rootPath === '/repo-beta'
+  )
+
+  assert.equal(betaSession.projectRef, '/repo-beta')
+  assert.equal(betaSession.messages.length, 0)
+  assert.equal(alphaContext?.messages[0]?.id, 'alpha-project-1')
+  assert.ok(betaContext)
+
+  const backToAlpha = selectOrCreateSessionProjectWorkspaceContext(betaSession, '/repo-alpha')
+  assert.equal(backToAlpha.projectRef, '/repo-alpha')
+  assert.equal(backToAlpha.messages[0]?.id, 'alpha-project-1')
 })
 
 test('project session binding is restored from projectRef and legacy workspace root', () => {
@@ -583,6 +1299,10 @@ test('legacy run profile is ignored while goal mode survives disk serialization'
   }
   legacy.runProfile = 'tiny'
   delete legacy.goalMode
+  legacy.workspaceContexts = legacy.workspaceContexts?.map((context) => {
+    const { goalMode: _goalMode, ...rest } = context
+    return rest as typeof context
+  })
   const restoredLegacy = restoreSessionFromDisk(legacy as StoredChatSession)
   assert.equal('runProfile' in restoredLegacy, false)
   assert.equal(restoredLegacy.goalMode, false)
@@ -715,6 +1435,110 @@ test('all worker thread chat transcripts survive session disk serialization', ()
   assert.equal(restored.workerThreads[1]?.messages[0]?.blocks.length, 2)
 })
 
+test('workspace context worker thread details are serialized with context ownership', () => {
+  const session = createSession('threaded-contexts-1', 100, 'balanced')
+  const alpha = createWorkspaceContext({
+    id: 'ctx-alpha',
+    title: 'alpha',
+    rootPath: '/repo-alpha',
+    createdAt: 1,
+    updatedAt: 100,
+  })
+  const beta = createWorkspaceContext({
+    id: 'ctx-beta',
+    title: 'beta',
+    rootPath: '/repo-beta',
+    createdAt: 2,
+    updatedAt: 100,
+  })
+  const alphaWorker = {
+    threadId: 'thread-shared',
+    taskId: 'task-alpha',
+    nodeId: 'alpha',
+    title: 'Alpha worker',
+    agentName: 'Scout',
+    roleId: null,
+    phase: null,
+    status: null,
+    workspaceTarget: { kind: 'project' as const, rootPath: '/repo-alpha' },
+    dag: null,
+    subagentType: null,
+    mode: null,
+    model: null,
+    startedAt: 10,
+    updatedAt: 20,
+    input: null,
+    output: 'alpha output',
+    summary: 'alpha',
+    error: null,
+    messages: [
+      {
+        id: 'alpha-thread-message',
+        role: 'assistant' as const,
+        blocks: [{ type: 'text' as const, text: 'alpha detail' }],
+        timestamp: 20,
+      },
+    ],
+  }
+  const snapshot = serializeSessionForDiskSnapshot({
+    ...session,
+    workerThreads: [alphaWorker],
+    activeWorkspaceContextId: alpha.id,
+    workspaceContexts: [
+      {
+        ...alpha,
+        workerThreads: [alphaWorker],
+      },
+      {
+        ...beta,
+        workerThreads: [
+          {
+            threadId: 'thread-shared',
+            taskId: 'task-beta',
+            nodeId: 'beta',
+            title: 'Beta worker',
+            agentName: 'Scout',
+            roleId: null,
+            phase: null,
+            status: null,
+            workspaceTarget: { kind: 'project', rootPath: '/repo-beta' },
+            dag: null,
+            subagentType: null,
+            mode: null,
+            model: null,
+            startedAt: 30,
+            updatedAt: 40,
+            input: null,
+            output: 'beta output',
+            summary: 'beta',
+            error: null,
+            messages: [
+              {
+                id: 'beta-thread-message',
+                role: 'assistant',
+                blocks: [{ type: 'text', text: 'beta detail' }],
+                timestamp: 40,
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  }) as { workerThreads: Array<{ threadId: string; workspaceContextId?: string; output: string }> }
+
+  assert.deepEqual(
+    snapshot.workerThreads.map((thread) => [
+      thread.workspaceContextId,
+      thread.threadId,
+      thread.output,
+    ]),
+    [
+      ['ctx-alpha', 'thread-shared', 'alpha output'],
+      ['ctx-beta', 'thread-shared', 'beta output'],
+    ]
+  )
+})
+
 test('session disk snapshot separates metadata from message timelines', () => {
   const session = createSession('snapshot-1', 100, 'balanced')
   const message = (id: string): ChatSession['messages'][number] => ({
@@ -805,15 +1629,25 @@ test('session disk snapshot separates metadata from message timelines', () => {
   assert.equal((snapshot.workerThreads?.[0] as any).messages[0].id, 'thread-message-1')
   assert.deepEqual(metadata.headSnapshot.messages, [])
   assert.deepEqual(metadata.branches[1].state.messages, [])
+  assert.deepEqual(metadata.workspaceContexts[0].messages, [])
+  assert.deepEqual(metadata.workspaceContexts[0].headSnapshot.messages, [])
+  assert.deepEqual(metadata.workspaceContexts[0].branches[1].state.messages, [])
 
-  assert.deepEqual(
-    snapshot.timelines.map((timeline) => [timeline.key, timeline.messages.map((item) => item.id)]),
-    [
-      ['branch:branch-main', ['active-1', 'active-2']],
-      ['branch:branch-main:head', ['head-1']],
-      ['branch:branch-archived', ['archived-1']],
-    ]
-  )
+  const timelineSummary = snapshot.timelines.map((timeline) => [
+    timeline.key,
+    timeline.messages.map((item) => item.id),
+  ])
+  const workspaceContextId = metadata.activeWorkspaceContextId
+  assert.deepEqual(timelineSummary.slice(0, 3), [
+    ['branch:branch-main', ['active-1', 'active-2']],
+    ['branch:branch-main:head', ['head-1']],
+    ['branch:branch-archived', ['archived-1']],
+  ])
+  assert.deepEqual(timelineSummary.slice(3), [
+    [`workspace:${workspaceContextId}:branch:branch-main`, ['active-1', 'active-2']],
+    [`workspace:${workspaceContextId}:branch:branch-main:head`, ['head-1']],
+    [`workspace:${workspaceContextId}:branch:branch-archived`, ['archived-1']],
+  ])
   assert.deepEqual(snapshot.timelines[0]?.messagePaging, { loadedFromIndex: 70, totalCount: 72 })
 })
 

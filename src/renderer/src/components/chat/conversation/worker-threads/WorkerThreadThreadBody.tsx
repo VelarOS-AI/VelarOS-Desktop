@@ -4,22 +4,23 @@ import type { ChatMessage, WorkspaceRootEntry } from '@velaros/core/types'
 
 import type { FileChangeSummaryListEntry } from '@components/chat/conversation/files/FileChangeSummaryList'
 import { ChatTranscript } from '@components/chat/conversation/layout/ChatTranscript'
-import type { ChatWorkerThread } from '@hooks/chat'
+import type { ChatTurnContextSnapshot, ChatWorkerThread } from '@hooks/chat'
 import { StyleUtils } from '@utils/style/style.utils'
 import type { MessageKey } from '@/i18n'
 
 import { WorkerThreadGuidanceInput } from './WorkerThreadGuidanceInput'
 import {
   createWorkerThreadTranscriptMessages,
-  getEmptyRuntimeCostContexts,
 } from './workerThreadPresentation.pure'
 
 import styles from '@/styles/components/chat/ChatWindow.module.css'
 
 const cx = StyleUtils.bindCx(styles)
+const EmptyRuntimeCostContexts: ChatTurnContextSnapshot[] = []
 
 export interface WorkerThreadThreadBodyProps {
   sessionId: string
+  workspaceContextId?: LooseOptional<string>
   thread: ChatWorkerThread
   shouldScrollThreadBody: boolean
   activeWorkspaceRoot?: LooseOptional<string>
@@ -33,6 +34,7 @@ export interface WorkerThreadThreadBodyProps {
 
 export function WorkerThreadThreadBody({
   sessionId,
+  workspaceContextId,
   thread,
   shouldScrollThreadBody,
   activeWorkspaceRoot,
@@ -72,7 +74,7 @@ export function WorkerThreadThreadBody({
           activeWorkspaceRoot={activeWorkspaceRoot}
           workspaceRoots={workspaceRoots}
           billingModel={null}
-          getRuntimeCostContexts={getEmptyRuntimeCostContexts}
+          getRuntimeCostContexts={() => EmptyRuntimeCostContexts}
           onOpenBrowserLink={onOpenBrowserLink}
           onOpenFileChange={onOpenFileChange}
           onReviewFileChanges={onReviewFileChanges}
@@ -82,6 +84,7 @@ export function WorkerThreadThreadBody({
       {showGuidanceInput ? (
         <WorkerThreadGuidanceInput
           sessionId={sessionId}
+          workspaceContextId={workspaceContextId}
           thread={thread}
           onGuidanceSent={handleGuidanceSent}
         />

@@ -229,6 +229,7 @@ function createDomainService(
     collaborationCoordinator?: WorkspaceCollaborationCoordinator
     kernel?: WorkspaceKernel & { calls: string[] }
     snapshotService?: unknown
+    sessionRoots?: string[]
   } = {}
 ) {
   const txPreviewCache = options.txPreviewCache ?? new WorkspaceTransactionPreviewCache()
@@ -248,6 +249,14 @@ function createDomainService(
     getExecutionRootPath: () => rootPath,
     getActiveRootPath: () => rootPath,
     getCurrentSessionId: () => options.currentSessionId ?? null,
+    listRoots: () =>
+      (options.sessionRoots ?? [rootPath]).map((path) => ({
+        path,
+        source: 'project',
+        addedAt: 1,
+        lastActiveAt: 1,
+        exists: true,
+      })),
   } as any
 
   const domainService = new WorkspaceDomainService(
@@ -346,6 +355,37 @@ test('WorkspaceDomainService: diffWorkspaceCheckpoint delegates to snapshot serv
     assert.equal(result.changes[0]?.path, 'a.txt')
   } finally {
     await rm(tmpDir, { recursive: true })
+  }
+})
+
+test('WorkspaceDomainService: captureWorkspaceCheckpoint limits roots to explicit workspace context root', async () => {
+  const tmpDir = await mkdtemp(join(tmpdir(), 'ws-domain-'))
+  const otherRoot = await mkdtemp(join(tmpdir(), 'ws-domain-other-'))
+  try {
+    const calls: any[] = []
+    const snapshotService = {
+      capture: async (input: any) => {
+        calls.push(input)
+        return { roots: input.roots.map((root: string) => ({ root, commitId: 'commit-1' })) }
+      },
+    }
+    const { domainService } = createDomainService(tmpDir, {
+      snapshotService,
+      sessionRoots: [tmpDir, otherRoot],
+    })
+
+    const result = await domainService.captureWorkspaceCheckpoint({
+      sessionId: 'session-1',
+      checkpointId: 'checkpoint-1',
+      label: 'Checkpoint',
+      rootPath: tmpDir,
+    })
+
+    assert.deepEqual(calls.map((call) => call.roots), [[tmpDir]])
+    assert.deepEqual(result.snapshot.roots, [{ root: tmpDir, commitId: 'commit-1' }])
+  } finally {
+    await rm(tmpDir, { recursive: true })
+    await rm(otherRoot, { recursive: true })
   }
 })
 

@@ -105,6 +105,7 @@ function markStartupTiming(label: string): void {
 
 export interface ChatConversationState {
   sessionId: string
+  activeWorkspaceContextId: string
   space: WorkspaceSpaceKind
   messages: ChatMessage[]
   queuedMessages?: ChatMessage[]
@@ -526,13 +527,20 @@ export function ChatConversationPane({
         <LazyWorkerThreadPanel
           threads={threads}
           sessionId={sessionId}
+          workspaceContextId={conversation.activeWorkspaceContextId}
           variant={variant}
           selectedThreadId={selectedWorkerThreadId}
           onOpenThread={onOpenWorkerThread}
         />
       </Suspense>
     ),
-    [onOpenWorkerThread, selectedWorkerThreadId, sessionId, variant]
+    [
+      conversation.activeWorkspaceContextId,
+      onOpenWorkerThread,
+      selectedWorkerThreadId,
+      sessionId,
+      variant,
+    ]
   )
   const renderWorkerThreadsAfterMessage = useCallback(
     (message: ChatMessage) => {
@@ -602,6 +610,7 @@ export function ChatConversationPane({
               browserScreenshotDisplayMode={browserScreenshotDisplayMode}
               sessionId={sessionId}
               sessionLineage={sessionLineage}
+              workspaceContextId={conversation.activeWorkspaceContextId}
               className={styles.messageSequence}
               getQuestionMessage={getTranscriptQuestionMessage}
               getIsGuidedInput={getTranscriptIsGuidedInput}

@@ -69,3 +69,17 @@ test('checkpoint travel no longer copies the checkpoint title prompt back into t
     'checkpoint travel should not derive a user prompt from the checkpoint label boundary'
   )
 })
+
+test('checkpoint travel draft clearing is scoped to the active workspace context', () => {
+  const source = readCheckpointPromptRestoreSource()
+
+  assert.match(source, /activeWorkspaceContextId/u)
+  assert.match(
+    source,
+    /buildCheckpointTravelToken\(currentSession,\s*activeCheckpointId\)/u
+  )
+  assert.match(
+    source,
+    /currentSession\.activeWorkspaceContextId[\s\S]*currentSession\.id/u
+  )
+})

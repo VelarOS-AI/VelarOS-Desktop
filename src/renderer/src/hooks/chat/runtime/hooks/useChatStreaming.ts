@@ -1,4 +1,7 @@
 import { useChatStreamSnapshotRecovery } from '@hooks/chat/runtime/hooks/useChatStreamSnapshotRecovery'
+import { readChatStreamSourceSessionIdFromScope } from '@hooks/chat/runtime/models/chatStreamingStore'
+import { updateSessionWorkspaceContextProjection } from '@hooks/chat/state/session/chatSessionState'
+import { useMemoizedFn } from '@hooks/generic'
 
 import type { UseChatStreamingOptions, UseChatStreamingReturn } from './useChatStreaming/types'
 import { useChatStreamingEventApplicators } from './useChatStreaming/useChatStreamingEventApplicators'
@@ -20,6 +23,17 @@ export function useChatStreaming({
   onPromptFeaturesEnabled,
 }: UseChatStreamingOptions): UseChatStreamingReturn {
   const registry = useChatStreamingSessionRegistry({ stateRef, updateSession })
+  const updateStreamSession = useMemoizedFn(
+    (streamScopeId: string, updater: Parameters<typeof updateSession>[1]): void => {
+      const sourceSessionId = readChatStreamSourceSessionIdFromScope(streamScopeId)
+      const workspaceContextId = registry.getSessionStreamWorkspaceContextId(streamScopeId)
+      if (!workspaceContextId) return
+
+      updateSession(sourceSessionId, (session) =>
+        updateSessionWorkspaceContextProjection(session, workspaceContextId, updater)
+      )
+    }
+  )
 
   const workspaceCheckpointDiff = useChatWorkspaceCheckpointDiffCapture({
     runWorkspaceMutationQueued,
@@ -28,13 +42,13 @@ export function useChatStreaming({
 
   const typing = useChatStreamingTypingFlush({
     registry,
-    updateSession,
+    updateSession: updateStreamSession,
     onRunCompleted: workspaceCheckpointDiff.captureCompletedRunWorkspaceDiff,
   })
 
   const applicators = useChatStreamingEventApplicators({
     locale,
-    updateSession,
+    updateSession: updateStreamSession,
     registry,
     typing,
     onRuntimeModelFallback,
@@ -49,7 +63,7 @@ export function useChatStreaming({
 
   const lifecycle = useChatStreamingLifecycle({
     stateRef,
-    updateSession,
+    updateSession: updateStreamSession,
     registry,
     typing,
     pacer,

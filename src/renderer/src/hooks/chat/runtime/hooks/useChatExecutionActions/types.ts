@@ -14,7 +14,6 @@ import type { WithWorkspaceMutationLock } from '../workspaceMutationLock'
 export interface UseChatExecutionActionsOptions {
   locale: AppLocale
   stateRef: { current: ChatState }
-  streamingRef: { current: boolean }
   pendingClientRequestRef: { current: Nullable<SerializedMessage[]> }
   prepareSessionStreamStart: (
     sessionId: string,

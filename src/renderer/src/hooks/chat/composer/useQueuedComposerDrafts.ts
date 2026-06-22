@@ -55,20 +55,71 @@ function createQueuedComposerDraftId(): string {
   return crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
 }
 
+export function getQueuedComposerDraftScopeValue(
+  valuesByScope: Readonly<Record<string, string>>,
+  scopeId: string
+): Nullable<string> {
+  const value = valuesByScope[scopeId.trim()]
+  return isNonBlankString(value) ? value : null
+}
+
+export function setQueuedComposerDraftScopeValue(
+  valuesByScope: Readonly<Record<string, string>>,
+  scopeId: string,
+  value: Nullable<string>
+): Record<string, string> {
+  const normalizedScopeId = scopeId.trim()
+  if (!normalizedScopeId) return { ...valuesByScope }
+
+  const next = { ...valuesByScope }
+  const normalizedValue = value?.trim() ?? ''
+  if (normalizedValue) {
+    next[normalizedScopeId] = normalizedValue
+  } else {
+    delete next[normalizedScopeId]
+  }
+  return next
+}
+
 export function useQueuedComposerDrafts({
   isRunBlocked,
   sessionId,
   submitDraft,
 }: UseQueuedComposerDraftsOptions) {
   const [draftsBySession, setDraftsBySession] = useState<Record<string, QueuedComposerDraft[]>>({})
-  const [drainingDraftId, setDrainingDraftId] = useState<Nullable<string>>(null)
-  const [blockedDraftId, setBlockedDraftId] = useState<Nullable<string>>(null)
+  const [drainingDraftIdsBySession, setDrainingDraftIdsBySession] = useState<
+    Record<string, string>
+  >({})
+  const [blockedDraftIdsBySession, setBlockedDraftIdsBySession] = useState<Record<string, string>>(
+    {}
+  )
   const sessionIdRef = useLatest(sessionId)
   const submitDraftLatest = useLatest(submitDraft)
   const drafts = useMemo(
     () => draftsBySession[sessionId] ?? EmptyQueuedComposerDrafts,
     [draftsBySession, sessionId]
   )
+  const drainingDraftId = getQueuedComposerDraftScopeValue(drainingDraftIdsBySession, sessionId)
+  const blockedDraftId = getQueuedComposerDraftScopeValue(blockedDraftIdsBySession, sessionId)
+
+  function setScopedDrainingDraftId(scopeId: string, value: Nullable<string>): void {
+    setDrainingDraftIdsBySession((previous) =>
+      setQueuedComposerDraftScopeValue(previous, scopeId, value)
+    )
+  }
+
+  function setScopedBlockedDraftId(scopeId: string, value: Nullable<string>): void {
+    setBlockedDraftIdsBySession((previous) =>
+      setQueuedComposerDraftScopeValue(previous, scopeId, value)
+    )
+  }
+
+  function clearCurrentBlockedDraftIdIf(id: string): void {
+    setBlockedDraftIdsBySession((previous) => {
+      const current = getQueuedComposerDraftScopeValue(previous, sessionId)
+      return setQueuedComposerDraftScopeValue(previous, sessionId, current === id ? null : current)
+    })
+  }
 
   function updateCurrentDrafts(
     updater: (items: QueuedComposerDraft[]) => QueuedComposerDraft[]
@@ -90,7 +141,7 @@ export function useQueuedComposerDrafts({
 
   function removeDraft(id: string): void {
     updateCurrentDrafts((items) => items.filter((item) => item.id !== id))
-    setBlockedDraftId((blockedId) => (blockedId === id ? null : blockedId))
+    clearCurrentBlockedDraftIdIf(id)
   }
 
   function enqueueDraft(input: EnqueueQueuedComposerDraftInput): void {
@@ -107,7 +158,7 @@ export function useQueuedComposerDrafts({
         createdAt: Date.now(),
       },
     ])
-    setBlockedDraftId(null)
+    setScopedBlockedDraftId(sessionId, null)
   }
 
   function moveDraft(id: string, direction: 'up' | 'down'): void {
@@ -122,7 +173,7 @@ export function useQueuedComposerDrafts({
       nextItems.splice(targetIndex, 0, item)
       return nextItems
     })
-    setBlockedDraftId(null)
+    setScopedBlockedDraftId(sessionId, null)
   }
 
   function updateDraft(id: string, value: string): void {
@@ -131,7 +182,7 @@ export function useQueuedComposerDrafts({
         item.id === id ? { ...item, value: clampChatComposerInput(value).value } : item
       )
     )
-    setBlockedDraftId((blockedId) => (blockedId === id ? null : blockedId))
+    clearCurrentBlockedDraftIdIf(id)
   }
 
   function takeDraftToInput(id: string): Nullable<QueuedComposerDraft> {
@@ -150,8 +201,8 @@ export function useQueuedComposerDrafts({
     const draft = drafts.find((item) => item.id === id)
     if (!draft) return
 
-    setBlockedDraftId(null)
-    setDrainingDraftId(draft.id)
+    setScopedBlockedDraftId(owningSessionId, null)
+    setScopedDrainingDraftId(owningSessionId, draft.id)
     try {
       const sent = await submitDraftLatest.current(draft)
 
@@ -160,10 +211,10 @@ export function useQueuedComposerDrafts({
       if (sent) {
         removeDraft(draft.id)
       } else {
-        setBlockedDraftId(draft.id)
+        setScopedBlockedDraftId(owningSessionId, draft.id)
       }
     } finally {
-      setDrainingDraftId(null)
+      setScopedDrainingDraftId(owningSessionId, null)
     }
   }
 
@@ -173,7 +224,7 @@ export function useQueuedComposerDrafts({
 
     if (!nextDraft || isRunBlocked || drainingDraftId || blockedDraftId === nextDraft.id) return
 
-    setDrainingDraftId(nextDraft.id)
+    setScopedDrainingDraftId(owningSessionId, nextDraft.id)
     void (async () => {
       try {
         const sent = await submitDraftLatest.current(nextDraft)
@@ -183,10 +234,10 @@ export function useQueuedComposerDrafts({
         if (sent) {
           removeDraft(nextDraft.id)
         } else {
-          setBlockedDraftId(nextDraft.id)
+          setScopedBlockedDraftId(owningSessionId, nextDraft.id)
         }
       } finally {
-        setDrainingDraftId(null)
+        setScopedDrainingDraftId(owningSessionId, null)
       }
     })()
   }, [blockedDraftId, drafts, drainingDraftId, isRunBlocked, sessionId])

@@ -1,81 +1,62 @@
 /**
  * @test-meta
- * title: 设置视图模型
- * summary: 渲染层 · 钩子钩子：设置视图模型的状态流转、副作用与生命周期。
+ * title: 工具设置资源门控
+ * summary: 验证缺少资源插件时工具目录行会被前端禁用。
  * area: renderer
  */
-import '@velaros/core/extensions'
+import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import { ToolCategoryDefinitions } from '@velaros/core/constants/toolCategories'
 import type { ToolOverview } from '@velaros/core/types'
 
 import { buildToolCatalogCategories } from '../../../renderer/src/hooks/settings/toolSettingsViewModel'
 
-const makeTool = (name: string, description = `${name} description`) => ({
-  name,
-  description,
-  permissions: [],
-  capabilities: { effectKind: 'read' as const },
-  categoryId: 'workspace-inspect' as const,
-  systemEnabled: true,
-  registrationStatus: 'active' as const,
-})
-
-const makeCategory = (
-  id: 'workspace-inspect' | 'workspace-edit' | 'workspace-execute',
-  tools: Array<ReturnType<typeof makeTool>>
-) => ({
-  category: {
-    id,
-    label: id,
-    description: `${id} description`,
-    toolOs: {
-      domain: 'workspace' as const,
-      defaultState: id === 'workspace-inspect' ? ('loadable' as const) : ('needs_setup' as const),
-    },
-  },
-  enabled: false,
-  tools: tools.map((tool) => ({ ...tool, categoryId: id })),
-})
-
-test('buildToolCatalogCategories folds workspace tool categories into one workspace group', () => {
+test('buildToolCatalogCategories disables tools gated by missing resource plugins', () => {
   const overview: ToolOverview = {
-    enabledCategories: [],
+    enabledCategories: ['office'],
     disabledToolNames: [],
     providers: [],
-    totalTools: 3,
+    totalTools: 1,
     categories: [
-      makeCategory('workspace-inspect', [makeTool('ws_read')]),
-      makeCategory('workspace-edit', [makeTool('ws_apply_edit')]),
-      makeCategory('workspace-execute', [makeTool('ws_run_command')]),
+      {
+        category: ToolCategoryDefinitions.office,
+        enabled: true,
+        tools: [
+          {
+            name: 'convert_document_to_markdown',
+            description: 'Convert documents.',
+            permissions: [],
+            categoryId: 'office',
+            systemEnabled: true,
+            registrationStatus: 'active',
+          },
+        ],
+      },
     ],
   }
 
   const categories = buildToolCatalogCategories({
     overview,
     locale: 'zh-CN',
-    t: ((key: string, params?: Record<string, unknown>) => {
-      if (key === 'tools.categoryEnabledCount') return `已启用 ${params?.enabled}/${params?.total}`
-      return key
-    }) as any,
-    isToolEnabled: (name) => name === 'ws_read',
+    t: (key, params) =>
+      key === 'tools.categoryEnabledCount'
+        ? `${params?.enabled}/${params?.total}`
+        : key,
+    isToolEnabled: () => true,
     setToolEnabled: () => undefined,
+    disabledToolMessageByName: new Map([
+      ['convert_document_to_markdown', '缺少 MarkItDown 资源包'],
+    ]),
   })
 
-  assert.deepEqual(
-    categories.map((category) => category.id),
-    ['workspace']
-  )
-  assert.equal(categories[0]?.meta, '已启用 1/3')
-  assert.deepEqual(
-    categories[0]?.groups?.map((group) => [group.id, group.tools.map((tool) => tool.id)]),
-    [
-      ['workspace-inspect', ['ws_read']],
-      ['workspace-edit', ['ws_apply_edit']],
-      ['workspace-execute', ['ws_run_command']],
-    ]
-  )
+  const tool = categories[0]?.groups?.[0]?.tools[0] ?? categories[0]?.tools[0]
+
+  assert.equal(tool?.disabled, true)
+  assert.equal(tool?.enabled, false)
+  assert.match(tool?.meta ?? '', /缺少 MarkItDown 资源包/u)
+  assert.equal(categories[0]?.meta, '0/1')
 })

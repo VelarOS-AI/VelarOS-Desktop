@@ -167,6 +167,7 @@ export class MemoryQuery {
     const memoryMap = new Map(
       memories
         .filter((memory) => this.isVisibleForSessionLineage(memory, options.sessionLineage))
+        .filter((memory) => this.isVisibleForWorkspaceContext(memory, options.workspaceContextId))
         .map((memory) => [memory.id, memory])
     )
     const rankedCandidates = mergedCandidates
@@ -243,7 +244,7 @@ export class MemoryQuery {
     memory: MemoryRecord,
     lineage: LooseOptional<SessionLineageContext>
   ): boolean {
-    const activeLineage = lineage ?? null
+    const activeLineage = toNullable(lineage)
     const sessionId = activeLineage?.sessionId?.trim()
     if (!activeLineage || !sessionId) return true
 
@@ -267,6 +268,16 @@ export class MemoryQuery {
     if (isPositiveNumber(cutoffTimestamp)) return Math.max(memory.createdAt, memory.updatedAt) <= cutoffTimestamp
 
     return true
+  }
+
+  private isVisibleForWorkspaceContext(
+    memory: MemoryRecord,
+    workspaceContextId: LooseOptional<string>
+  ): boolean {
+    const normalizedContextId = workspaceContextId?.trim()
+    if (!normalizedContextId) return true
+
+    return memory.metadata.workspaceContextId === normalizedContextId
   }
 
   private touchMemories(memoryIds: string[], now: number): void {

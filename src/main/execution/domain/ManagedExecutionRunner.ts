@@ -1,6 +1,7 @@
 import type { ModelMessage } from 'ai'
 
 import type { ExecutionRecords, ExecutionStore, SourceSessionGuard } from '@velaros/agent-runtime'
+import { createChatStreamScopeKey } from '@velaros/core/chat-stream'
 import { AppError } from '@velaros/core/error'
 import type { Logger } from '@velaros/core/logger'
 import type {
@@ -38,6 +39,8 @@ interface ManagedExecutionController {
 interface RunManagedExecutionParams {
   /** renderer/source 会话 id。 */
   sourceSessionId: string
+  /** 同一 source session 内的 workspace context scope。 */
+  sourceWorkspaceContextId?: LooseOptional<string>
   /** 原始模型消息。 */
   messages: ModelMessage[]
   /** 调用方提供的事件总线。 */
@@ -124,11 +127,16 @@ class ManagedExecutionRunner {
     // TODO[主链路-20]: 托管执行模板第一步创建 execution record；后续 state/debug/工具等待都围绕这个 executionId 展开。
     const execution = records.createExecution({
       sourceSessionId: params.sourceSessionId,
+      sourceWorkspaceContextId: params.sourceWorkspaceContextId,
       messages: params.messages,
     })
+    const sourceScopeId = createChatStreamScopeKey(
+      params.sourceSessionId,
+      params.sourceWorkspaceContextId
+    )
     // TODO[主链路-21]: 同一 chat session 只保留一个活跃执行；新一轮消息会中断旧执行并复用同一 sourceSessionId。
     const { abortController, generation, supersededExecutionId } = sourceSessionGuard.start(
-      params.sourceSessionId,
+      sourceScopeId,
       execution.id
     )
     // withAgentTap 会在所有 agent 事件转发前先写入 ledger。
@@ -147,9 +155,7 @@ class ManagedExecutionRunner {
       sourceSessionId: params.sourceSessionId,
       taskId: rootTaskId,
     })
-    const releaseWorkspaceSignalSession = workspaceAgentSignals.beginExecutionSession(
-      params.sourceSessionId
-    )
+    const releaseWorkspaceSignalSession = workspaceAgentSignals.beginExecutionSession(sourceScopeId)
     const collaborationActor = params.collaborationActor && workspaceCollaborationCoordinator
       ? this.registerCollaborationActor({
           coordinator: workspaceCollaborationCoordinator,
@@ -176,6 +182,7 @@ class ManagedExecutionRunner {
       )
       log.info('source session execution superseded', {
         sourceSessionId: params.sourceSessionId,
+        sourceWorkspaceContextId: params.sourceWorkspaceContextId,
         previousExecutionId: supersededExecutionId,
         nextExecutionId: execution.id,
       })
@@ -216,7 +223,7 @@ class ManagedExecutionRunner {
         durationMs: Date.now() - startedAt,
       })
       // generation 防止旧执行 finally 把新执行的 session guard 清掉。
-      sourceSessionGuard.finish(params.sourceSessionId, generation)
+      sourceSessionGuard.finish(sourceScopeId, generation)
       clearExecutionGuidance(execution.id)
       store.clearStateListener(execution.id)
       store.clearDebugListener(execution.id)

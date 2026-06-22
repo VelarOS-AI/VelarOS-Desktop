@@ -38,7 +38,8 @@ const IpcDefinitions = [
   },
   {
     id: 'system',
-    create: (services): IpcAdapter => new SystemIpc(services.systemService),
+    create: (services): IpcAdapter =>
+      new SystemIpc(services.systemService, services.appResourcePluginService),
   },
   {
     id: 'workbench',

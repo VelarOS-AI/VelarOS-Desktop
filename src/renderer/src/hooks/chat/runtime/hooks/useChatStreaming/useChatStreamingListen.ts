@@ -6,7 +6,11 @@ import {
   shouldRecoverStoppedSessionForStreamEvent,
   shouldRecoverStreamingAfterDisconnect,
 } from '@hooks/chat/runtime/models/chatStreamingEventModel'
-import { getChatStreamConsumer } from '@hooks/chat/runtime/models/chatStreamingStore'
+import {
+  getChatStreamConsumer,
+  getChatStreamScopeId,
+  rememberChatStreamWorkspaceContext,
+} from '@hooks/chat/runtime/models/chatStreamingStore'
 
 import type { ChatStreamEventApplicator } from '../../effects/ChatStreamEventApplicator'
 
@@ -38,8 +42,15 @@ export function useChatStreamingListen({
   const { flushPendingTextDelta } = typing
 
   useStreamListener({
-    onDelta: ({ sourceSessionId, text, sequence }: ChatStreamDeltaEnvelope) => {
-      const consumer = getChatStreamConsumer(sourceSessionId)
+    onDelta: ({
+      sourceSessionId,
+      sourceWorkspaceContextId,
+      text,
+      sequence,
+    }: ChatStreamDeltaEnvelope) => {
+      const streamScopeId = getChatStreamScopeId(sourceSessionId, sourceWorkspaceContextId)
+      rememberChatStreamWorkspaceContext(streamScopeId, sourceWorkspaceContextId)
+      const consumer = getChatStreamConsumer(streamScopeId)
       const activeSessionId = getActiveSessionId()
 
       if (sourceSessionId !== activeSessionId) {
@@ -53,12 +64,12 @@ export function useChatStreamingListen({
         return
       }
 
-      if (!isSessionStreaming(sourceSessionId)) {
-        if (isSessionAwaitingInteraction(sourceSessionId)) {
+      if (!isSessionStreaming(streamScopeId)) {
+        if (isSessionAwaitingInteraction(streamScopeId)) {
           if (!consumer.acceptAppliedSequence(sequence)) return
 
-          getPendingStreamState(sourceSessionId).pendingTextDelta += text
-          flushPendingTextDelta(sourceSessionId, true)
+          getPendingStreamState(streamScopeId).pendingTextDelta += text
+          flushPendingTextDelta(streamScopeId, true)
           return
         }
 
@@ -67,15 +78,22 @@ export function useChatStreamingListen({
           return
         }
 
-        markSessionRecoveredStreaming(sourceSessionId)
+        markSessionRecoveredStreaming(streamScopeId)
       }
 
       if (!consumer.acceptAppliedSequence(sequence)) return
 
-      pacer.enqueueText(sourceSessionId, sequence ?? 0, text)
+      pacer.enqueueText(streamScopeId, sequence ?? 0, text)
     },
-    onEvent: ({ sourceSessionId, event, sequence }: ChatStreamEventEnvelope) => {
-      const consumer = getChatStreamConsumer(sourceSessionId)
+    onEvent: ({
+      sourceSessionId,
+      sourceWorkspaceContextId,
+      event,
+      sequence,
+    }: ChatStreamEventEnvelope) => {
+      const streamScopeId = getChatStreamScopeId(sourceSessionId, sourceWorkspaceContextId)
+      rememberChatStreamWorkspaceContext(streamScopeId, sourceWorkspaceContextId)
+      const consumer = getChatStreamConsumer(streamScopeId)
       const activeSessionId = getActiveSessionId()
 
       if (sourceSessionId !== activeSessionId) {
@@ -89,18 +107,18 @@ export function useChatStreamingListen({
         return
       }
 
-      if (!isSessionStreaming(sourceSessionId)) {
-        if (isSessionAwaitingInteraction(sourceSessionId)) {
+      if (!isSessionStreaming(streamScopeId)) {
+        if (isSessionAwaitingInteraction(streamScopeId)) {
           if (!consumer.acceptAppliedSequence(sequence)) return
 
-          applicator.applyCached(sourceSessionId, event)
+          applicator.applyCached(streamScopeId, event)
           return
         }
 
         if (!shouldRecoverStoppedSessionForStreamEvent(event)) {
           if (!consumer.acceptAppliedSequence(sequence)) return
 
-          applicator.applyCached(sourceSessionId, event)
+          applicator.applyCached(streamScopeId, event)
           return
         }
 
@@ -109,12 +127,12 @@ export function useChatStreamingListen({
           return
         }
 
-        markSessionRecoveredStreaming(sourceSessionId)
+        markSessionRecoveredStreaming(streamScopeId)
       }
 
       if (!consumer.acceptAppliedSequence(sequence)) return
 
-      pacer.enqueueLiveEvent(sourceSessionId, sequence ?? 0, event)
+      pacer.enqueueLiveEvent(streamScopeId, sequence ?? 0, event)
     },
   })
 }

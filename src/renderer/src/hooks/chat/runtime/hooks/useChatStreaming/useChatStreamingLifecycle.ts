@@ -5,6 +5,8 @@ import { setPendingHtmlArtifactProtocolEnabled } from '@hooks/chat/runtime/model
 import {
   chatStreamingStore,
   getChatStreamConsumer,
+  getChatStreamScopeId,
+  readChatStreamSourceSessionIdFromScope,
 } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type {
   ChatMessageRunMarker,
@@ -12,7 +14,12 @@ import type {
   ChatState,
 } from '@hooks/chat/runtime/models/chatTypes'
 
-import { appendTraceEvent, createTraceEvent } from '../../../state/session/chatSessionState'
+import {
+  appendTraceEvent,
+  createTraceEvent,
+  selectSessionWorkspaceContext,
+  updateSessionWorkspaceContextProjection,
+} from '../../../state/session/chatSessionState'
 import {
   applyHtmlArtifactProtocolDeltaToSession,
   finalizeHtmlArtifactProtocolSession,
@@ -46,6 +53,7 @@ export function useChatStreamingLifecycle({
 }: UseChatStreamingLifecycleOptions) {
   const {
     getActiveSessionId,
+    getSessionStreamWorkspaceContextId,
     clearPendingStreamState,
     markSessionStreaming,
     setPendingClientRequest,
@@ -58,23 +66,30 @@ export function useChatStreamingLifecycle({
   const interruptActiveStream = useMemoizedFn((summary: string): void => {
     const activeSessionId = getActiveSessionId()
     const session = stateRef.current.sessions.find((entry) => entry.id === activeSessionId)
+    const streamScopeId = getChatStreamScopeId(
+      activeSessionId,
+      session?.activeWorkspaceContextId
+    )
     const hasActiveSessionRun =
       !!session &&
       (session.isStreaming || ACTIVE_CHAT_RUN_STATUSES.has(session.runtime.status))
 
-    if (!isSessionStreaming(activeSessionId) && !hasActiveSessionRun) return
+    if (!isSessionStreaming(streamScopeId) && !hasActiveSessionRun) return
 
-    pacer.flushImmediate(activeSessionId)
-    flushPendingTextDelta(activeSessionId, true)
-    clearPendingStreamState(activeSessionId)
-    setPendingClientRequest(activeSessionId, null)
+    pacer.flushImmediate(streamScopeId)
+    flushPendingTextDelta(streamScopeId, true)
+    setPendingClientRequest(streamScopeId, null)
 
-    updateSession(activeSessionId, (session) => {
-      const turnMeta = getRunMarkerTurnMeta(session, 'aborted')
-      const lastAssistantMessage = findLastAssistantMessage(session)
+    const sourceSessionId = readChatStreamSourceSessionIdFromScope(streamScopeId)
+    const streamWorkspaceContextId = getSessionStreamWorkspaceContextId(streamScopeId)
+    if (!streamWorkspaceContextId) return
+
+    const markAborted = (targetSession: ChatSession): ChatSession => {
+      const turnMeta = getRunMarkerTurnMeta(targetSession, 'aborted')
+      const lastAssistantMessage = findLastAssistantMessage(targetSession)
       const nextMarkers: ChatMessageRunMarker[] = lastAssistantMessage
         ? [
-            ...session.messageRunMarkers.filter((m) => m.messageId !== lastAssistantMessage.id),
+            ...targetSession.messageRunMarkers.filter((m) => m.messageId !== lastAssistantMessage.id),
             {
               messageId: lastAssistantMessage.id,
               status: 'aborted' as const,
@@ -84,16 +99,16 @@ export function useChatStreamingLifecycle({
               timestamp: Date.now(),
             } satisfies ChatMessageRunMarker,
           ]
-        : session.messageRunMarkers
+        : targetSession.messageRunMarkers
 
       return markRunningToolCallsFinishedOnInterrupt(
         {
-          ...session,
+          ...targetSession,
           isStreaming: false,
           updatedAt: Date.now(),
           messageRunMarkers: nextMarkers,
           runtime: {
-            ...session.runtime,
+            ...targetSession.runtime,
             status: 'aborted',
             teamPhase: null,
             activeTurn: null,
@@ -106,41 +121,56 @@ export function useChatStreamingLifecycle({
             awaitingInputExecutionId: null,
             awaitingInputQuestion: null,
           },
-          trace: appendTraceEvent(session.trace, createTraceEvent('aborted', { summary })),
+          trace: appendTraceEvent(targetSession.trace, createTraceEvent('aborted', { summary })),
         },
         summary
       )
+    }
+
+    updateSession(sourceSessionId, (sourceSession) => {
+      return updateSessionWorkspaceContextProjection(sourceSession, streamWorkspaceContextId, markAborted)
     })
 
-    getChatStreamConsumer(activeSessionId).markUserAborted()
-    markSessionStreaming(activeSessionId, false)
-    abortChatStream(activeSessionId)
+    getChatStreamConsumer(streamScopeId).markUserAborted()
+    markSessionStreaming(streamScopeId, false)
+    clearPendingStreamState(streamScopeId)
+    chatStreamingStore.streamWorkspaceContextIds.delete(streamScopeId)
+    abortChatStream(sourceSessionId, streamWorkspaceContextId)
   })
 
-  const discardSessionStreamState = useMemoizedFn((sessionId: string): void => {
-    pacer.clearSession(sessionId)
-    clearPendingStreamState(sessionId)
-    setPendingClientRequest(sessionId, null)
-    getChatStreamConsumer(sessionId).resetToIdle()
-    markSessionStreaming(sessionId, false)
+  const discardSessionStreamState = useMemoizedFn((streamScopeId: string): void => {
+    pacer.clearSession(streamScopeId)
+    clearPendingStreamState(streamScopeId)
+    chatStreamingStore.streamWorkspaceContextIds.delete(streamScopeId)
+    setPendingClientRequest(streamScopeId, null)
+    getChatStreamConsumer(streamScopeId).resetToIdle()
+    markSessionStreaming(streamScopeId, false)
   })
 
   const prepareSessionStreamStart = useMemoizedFn((
     sessionId: string,
     options: PrepareSessionStreamStartOptions = {}
   ): void => {
-    pacer.clearSession(sessionId)
-    clearPendingStreamState(sessionId)
+    const streamScopeId = getChatStreamScopeId(sessionId, options.workspaceContextId)
+    pacer.clearSession(streamScopeId)
+    clearPendingStreamState(streamScopeId)
+    chatStreamingStore.streamWorkspaceContextIds.delete(streamScopeId)
+    if (isNonBlankString(options.workspaceContextId)) {
+      chatStreamingStore.streamWorkspaceContextIds.set(
+        streamScopeId,
+        options.workspaceContextId.trim()
+      )
+    }
     setPendingHtmlArtifactProtocolEnabled(
-      getPendingStreamState(sessionId),
+      getPendingStreamState(streamScopeId),
       !!options.htmlArtifactProtocolEnabled
     )
-    getChatStreamConsumer(sessionId).prepareForStreamStart()
+    getChatStreamConsumer(streamScopeId).prepareForStreamStart()
   })
 
   const flushAllPendingText = useMemoizedFn((): void => {
-    for (const [sessionId, pending] of chatStreamingStore.streamSessions) {
-      pacer.flushImmediate(sessionId)
+    for (const [streamScopeId, pending] of chatStreamingStore.streamSessions) {
+      pacer.flushImmediate(streamScopeId)
       const remainingText =
         (pending.pendingTextDelta ?? '') + (pending.pendingMarkdownBlock?.text ?? '')
       const hasProtocolBuffer =
@@ -150,44 +180,72 @@ export function useChatStreamingLifecycle({
       }
 
       const sessions = stateRef.current.sessions
-      const sessionIndex = sessions.findIndex((entry) => entry.id === sessionId)
+      const sourceSessionId = readChatStreamSourceSessionIdFromScope(streamScopeId)
+      const sessionIndex = sessions.findIndex((entry) => entry.id === sourceSessionId)
       if (sessionIndex < 0) {
         continue
       }
 
       const session = sessions[sessionIndex]
+      const streamWorkspaceContextId = getSessionStreamWorkspaceContextId(streamScopeId)
+      if (!streamWorkspaceContextId) {
+        continue
+      }
+
+      const targetSession = selectSessionWorkspaceContext(session, streamWorkspaceContextId)
+      const commitTargetSession = (nextTargetSession: ChatSession): void => {
+        sessions[sessionIndex] = updateSessionWorkspaceContextProjection(
+          session,
+          streamWorkspaceContextId,
+          () => nextTargetSession
+        )
+      }
       if (pending.htmlArtifactProtocolEnabled) {
         const withRemainingText = remainingText
           ? applyHtmlArtifactProtocolDeltaToSession(
-              session,
+              targetSession,
               pending.htmlArtifactProtocolState,
               remainingText
             )
-          : session
-        sessions[sessionIndex] = finalizeHtmlArtifactProtocolSession(
+          : targetSession
+        commitTargetSession(finalizeHtmlArtifactProtocolSession(
           withRemainingText,
           pending.htmlArtifactProtocolState
-        )
+        ))
         pending.pendingTextDelta = ''
         pending.pendingMarkdownBlock = null
         continue
       }
 
-      const messages = session.messages
+      const messages = [...targetSession.messages]
       const lastMsgIndex = messages.length - 1
       if (lastMsgIndex < 0 || messages[lastMsgIndex].role !== 'assistant') {
         continue
       }
 
       const lastMsg = messages[lastMsgIndex]
-      const blocks = lastMsg.blocks
+      const blocks = [...lastMsg.blocks]
       const textBlockIndex = findCurrentVisibleTextBlockIndex(blocks)
 
       if (textBlockIndex >= 0) {
-        ;(blocks[textBlockIndex] as { type: 'text'; text: string }).text += remainingText
+        const block = blocks[textBlockIndex]
+        if (block.type === 'text') {
+          blocks[textBlockIndex] = {
+            ...block,
+            text: block.text + remainingText,
+          }
+        }
       } else {
         blocks.push({ type: 'text', text: remainingText })
       }
+      messages[lastMsgIndex] = {
+        ...lastMsg,
+        blocks,
+      }
+      commitTargetSession({
+        ...targetSession,
+        messages,
+      })
 
       pending.pendingTextDelta = ''
       pending.pendingMarkdownBlock = null

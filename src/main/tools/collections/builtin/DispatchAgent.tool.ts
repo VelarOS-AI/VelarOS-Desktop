@@ -1,17 +1,23 @@
+import { resolveReadonlyMode } from '@velaros/agent-runtime'
 import { AppError } from '@velaros/core/error'
 
 import { defineVelaTool } from '../../ToolTypes'
 
 import type { DispatchAgentInput } from './DispatchAgent'
 import { dispatchAgentSchema } from './DispatchAgent'
+import {
+  createWorkspaceProxyIdempotencyKey,
+  formatWorkspaceProxyResult,
+} from './DispatchAgentWorkspaceProxy'
 
 const dispatchAgent = defineVelaTool<DispatchAgentInput>({
   name: 'dispatch_agent',
   role: 'control',
   category: 'general',
-  summary: '并行派发独立子 Agent 执行子任务，完成后返回摘要。',
+  summary: '派发独立 worker/sub-agent 执行子任务；可派到当前工作区或跨工作区代理。',
   suitable: [
     '需要并行探索多个目录、文件或方案时。',
+    '需要通过跨工作区代理访问另一个已登记工作区，但不切换当前工作区主线程时。',
     '子任务边界清晰、可独立完成后汇总。',
     '主对话上下文不应被大量中间步骤污染时。',
   ],
@@ -23,9 +29,11 @@ const dispatchAgent = defineVelaTool<DispatchAgentInput>({
   usage: [
     '同一轮可多次调用 dispatch_agent 实现并行；系统会自动限制并发数。',
     'explore/review/ci 默认只读；edit/experiment 可写；verify 跑测试；shell 专注命令；browser 浏览器任务。',
-    '证据搜集、审计、搜索、目录扫描这类长尾任务默认使用 mode=async 后台运行，随后用 read_background_job_output/wait_background_jobs 读取结果；sync 只用于结果会立即阻塞父 Agent 下一步决策的短任务。',
-    'thread_id 续跑已有 worker；mode=async 后台运行；interrupt 配合 thread_id 中断运行中 worker。',
+    'dispatch_agent 返回后父 Agent 可以继续非重叠工作；下一步依赖子 Agent 结果时，用 read_background_job_output/wait_background_jobs 主动收束。',
+    'mode=sync 表示当前主链路需要较快收束的子任务，真实运行态仍会返回可等待 job；mode=async 表示长尾/通知式后台任务。',
+    'thread_id 续跑已有 worker；interrupt 配合 thread_id 中断运行中 worker。',
     'agent_name 必须是英文代号名，不要带数字，例如 Atlas、Forge、Scout、Beacon。',
+    'target.kind 对应 project/browser/system；省略 target 时运行时使用当前空间。project/browser 传 workspace_id 时创建跨工作区代理，侧边栏归属发起工作区，不激活目标工作区主线程。',
     'tool_scope 可用 type_default、inherit 或 custom；custom 时填写 tool_categories。',
     'prompt 必须自洽：写清目标、已知事实、范围边界、成功标准和输出长度；不要把理解外包给子 Agent，主 Agent 负责综合与收口。description 用于 UI 展示。',
   ],
@@ -40,13 +48,49 @@ const dispatchAgent = defineVelaTool<DispatchAgentInput>({
   ],
   notes: [
     '子 Agent 在独立上下文中运行；回传为 summary 文本 + 结构化 `<subagent-result>` 块（含 thread_id、status、artifacts）。',
+    '跨工作区代理在后端 lane 执行，模型不需要调用额外的委托工具。',
     '失败或 wind_down 时同样返回结构化结果；主 Agent 可用 thread_id 续跑或自行接手。',
   ],
   schema: dispatchAgentSchema,
   permissions: [],
-  isAvailable: (ctx) => !!ctx.dispatchSubAgent,
+  isAvailable: (ctx) => !!ctx.dispatchSubAgent || !!ctx.workspaceCrew?.isPrincipal(),
   isConcurrencySafe: () => true,
   execute: async (input, ctx) => {
+    const target = input.target
+
+    if (target && target.kind !== 'system' && target.workspace_id) {
+      if (!ctx.workspaceCrew?.isPrincipal() || !ctx.workspaceCrew.submit) {
+        throw new AppError(
+          'VALIDATION',
+          '跨工作区代理当前不可用：需要 Crew Runtime principal/main agent 上下文。'
+        )
+      }
+      if (input.thread_id || input.interrupt) {
+        throw new AppError(
+          'VALIDATION',
+          '跨工作区代理暂不支持 thread_id 续跑或 interrupt；请通过侧边栏控制中断目标后台 lane。'
+        )
+      }
+
+      const result = await ctx.workspaceCrew.submit({
+        targetInstanceId: target.workspace_id,
+        verb: 'notify',
+        prompt: input.prompt,
+        readonly: resolveReadonlyMode(input.subagent_type ?? 'general', input.readonly),
+        priority: input.mode === 'async' ? 'background' : 'normal',
+        deadlineMs: target.deadline_ms ?? 30_000,
+        idempotencyKey: target.idempotency_key ?? createWorkspaceProxyIdempotencyKey(input),
+        contextRefs: (target.context_refs ?? []).map((ref) => ({
+          artifactId: ref.artifact_id,
+          kind: ref.kind,
+          label: ref.label,
+          ref: ref.ref,
+        })),
+      })
+
+      return formatWorkspaceProxyResult(target.workspace_id, result)
+    }
+
     if (!ctx.dispatchSubAgent) {
       throw new AppError('VALIDATION', '子 Agent 派发当前不可用。')
     }

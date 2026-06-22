@@ -9,8 +9,12 @@ import type {
   ChatMessageWorkspaceCheckpointDiff,
   ChatSession,
 } from '@hooks/chat/runtime/models/chatTypes'
+import { readChatStreamSourceSessionIdFromScope } from '@hooks/chat/runtime/models/chatStreamingStore'
 
-import { genId } from '../../../state/session/chatSessionState'
+import {
+  genId,
+  updateSessionWorkspaceContextProjection,
+} from '../../../state/session/chatSessionState'
 import {
   applyWorkspaceCheckpointDiffToRunMarker,
   resolveWorkspaceCheckpointDiffTarget,
@@ -26,11 +30,14 @@ interface UseChatWorkspaceCheckpointDiffCaptureOptions {
 function applyDiffState(
   updateSession: UseChatWorkspaceCheckpointDiffCaptureOptions['updateSession'],
   sessionId: string,
+  workspaceContextId: string,
   messageId: string,
   diff: ChatMessageWorkspaceCheckpointDiff
 ): void {
   updateSession(sessionId, (session) =>
-    applyWorkspaceCheckpointDiffToRunMarker(session, messageId, diff)
+    updateSessionWorkspaceContextProjection(session, workspaceContextId, (contextSession) =>
+      applyWorkspaceCheckpointDiffToRunMarker(contextSession, messageId, diff)
+    )
   )
 }
 
@@ -38,15 +45,17 @@ export function useChatWorkspaceCheckpointDiffCapture({
   runWorkspaceMutationQueued,
   updateSession,
 }: UseChatWorkspaceCheckpointDiffCaptureOptions): {
-  captureCompletedRunWorkspaceDiff: (sessionId: string, completedSession: ChatSession) => void
+  captureCompletedRunWorkspaceDiff: (streamScopeId: string, completedSession: ChatSession) => void
 } {
   const captureCompletedRunWorkspaceDiff = useMemoizedFn(
-    (sessionId: string, completedSession: ChatSession): void => {
+    (streamScopeId: string, completedSession: ChatSession): void => {
       const target = resolveWorkspaceCheckpointDiffTarget(completedSession)
       if (!target) return
+      const sourceSessionId = readChatStreamSourceSessionIdFromScope(streamScopeId)
+      const workspaceContextId = completedSession.activeWorkspaceContextId
 
       if (target.before.roots.isEmpty) {
-        applyDiffState(updateSession, sessionId, target.messageId, {
+        applyDiffState(updateSession, sourceSessionId, workspaceContextId, target.messageId, {
           capturedAt: Date.now(),
           changes: [],
           failedRoots: [],
@@ -61,14 +70,15 @@ export function useChatWorkspaceCheckpointDiffCapture({
 
         try {
           const after = await captureWorkspaceCheckpoint({
-            sessionId,
+            sessionId: sourceSessionId,
             checkpointId,
             label: 'Run workspace diff',
+            rootPath: completedSession.projectRef,
           })
           deleteSnapshot = after
 
           if (after.snapshot.roots.isEmpty) {
-            applyDiffState(updateSession, sessionId, target.messageId, {
+            applyDiffState(updateSession, sourceSessionId, workspaceContextId, target.messageId, {
               capturedAt: Date.now(),
               changes: [],
               failedRoots: [],
@@ -78,11 +88,11 @@ export function useChatWorkspaceCheckpointDiffCapture({
           }
 
           const diff = await diffWorkspaceCheckpoint({
-            sessionId,
+            sessionId: sourceSessionId,
             before: target.before,
             after: after.snapshot,
           })
-          applyDiffState(updateSession, sessionId, target.messageId, {
+          applyDiffState(updateSession, sourceSessionId, workspaceContextId, target.messageId, {
             capturedAt: Date.now(),
             changes: diff.changes,
             failedRoots: diff.failedRoots,
@@ -90,11 +100,11 @@ export function useChatWorkspaceCheckpointDiffCapture({
           })
         } catch (error) {
           log.warn('capture completed run workspace diff failed', {
-            sessionId,
+            sessionId: sourceSessionId,
             messageId: target.messageId,
             error: String(error),
           })
-          applyDiffState(updateSession, sessionId, target.messageId, {
+          applyDiffState(updateSession, sourceSessionId, workspaceContextId, target.messageId, {
             capturedAt: Date.now(),
             changes: [],
             failedRoots: [],
@@ -102,7 +112,7 @@ export function useChatWorkspaceCheckpointDiffCapture({
           })
         } finally {
           if (deleteSnapshot && !deleteSnapshot.snapshot.roots.isEmpty) {
-            await deleteWorkspaceCheckpoints(sessionId, [
+            await deleteWorkspaceCheckpoints(sourceSessionId, [
               { checkpointId: deleteSnapshot.checkpointId, snapshot: deleteSnapshot.snapshot },
             ])
           }

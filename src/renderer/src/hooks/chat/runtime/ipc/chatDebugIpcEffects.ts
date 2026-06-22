@@ -1,5 +1,6 @@
 import type {
   ActiveContextGovernanceDecision,
+  ActiveContextGovernanceOptions,
   ActiveContextGovernanceReport,
   ActiveContextGovernanceSuggestion,
   ChatContextRetrievalIndexDiagnostics,
@@ -18,9 +19,13 @@ export type ActiveContextGovernanceApplyData = Extract<
 >['data']
 
 export async function getChatContextRetrievalIndexDiagnostics(
-  sessionId: string
+  sessionId: string,
+  workspaceContextId?: LooseOptional<string>
 ): Promise<Nullable<ChatContextRetrievalIndexDiagnostics>> {
-  const result = await rendererIpc.chat.getChatContextRetrievalIndexDiagnostics(sessionId)
+  const result = await rendererIpc.chat.getChatContextRetrievalIndexDiagnostics({
+    sessionId,
+    workspaceContextId,
+  })
   return result.ok ? result.data : null
 }
 
@@ -64,9 +69,10 @@ export async function clearWorkspaceCrewSession(
 }
 
 export async function assessActiveContextGovernance(
-  sessionId: string
+  sessionId: string,
+  options?: ActiveContextGovernanceOptions
 ): Promise<Nullable<ActiveContextGovernanceReport>> {
-  const result = await rendererIpc.chat.assessActiveContextGovernance({ sessionId })
+  const result = await rendererIpc.chat.assessActiveContextGovernance({ sessionId, options })
   return result.ok ? result.data : null
 }
 
@@ -74,6 +80,7 @@ export async function applyActiveContextGovernance(input: {
   sessionId: string
   suggestion: ActiveContextGovernanceSuggestion
   decision: ActiveContextGovernanceDecision
+  options?: ActiveContextGovernanceOptions
 }): Promise<
   | { ok: true; data: ActiveContextGovernanceApplyData }
   | { ok: false; report: Nullable<ActiveContextGovernanceReport> }
@@ -84,9 +91,10 @@ export async function applyActiveContextGovernance(input: {
     artifactId: input.suggestion.artifactId,
     action: input.suggestion.action,
     decision: input.decision,
+    options: input.options,
   })
 
   if (result.ok) return { ok: true, data: result.data }
 
-  return { ok: false, report: await assessActiveContextGovernance(input.sessionId) }
+  return { ok: false, report: await assessActiveContextGovernance(input.sessionId, input.options) }
 }

@@ -232,7 +232,7 @@ test('createRuntimePromptSegments injects global visible execution and closure g
   assert.ok(devWorkbenchSegment)
 })
 
-test('createRuntimePromptSegments scopes sub-agent dispatch away from synchronous evidence work', () => {
+test('createRuntimePromptSegments tells the parent to continue and wait explicitly', () => {
   const registry = new PromptRegistry(
     createRuntimePromptSegments(
       createSnapshot({
@@ -249,10 +249,12 @@ test('createRuntimePromptSegments scopes sub-agent dispatch away from synchronou
 
   assert.ok(segment)
   assert.match(segment.text, /可并行且不阻塞主链路/)
-  assert.match(segment.text, /证据搜集/)
-  assert.match(segment.text, /默认 mode=async/)
+  assert.match(segment.text, /继续非重叠工作/)
+  assert.match(segment.text, /主动收束/)
   assert.match(segment.text, /read_background_job_output/)
-  assert.match(segment.text, /sync 只用于/)
+  assert.match(segment.text, /mode=sync/)
+  assert.match(segment.text, /可等待 job/)
+  assert.match(segment.text, /mode=async/)
 })
 
 test('createRuntimePromptSegments injects session active directives as high-priority user segment', () => {
@@ -1185,7 +1187,7 @@ test('createRuntimePromptSegments workspace-roots includes active workspace path
   assert.doesNotMatch(workspaceRoots.text, /session 工区可通过/)
 })
 
-test('createRuntimePromptSegments workspace-roots exposes workspace crew instance ids', () => {
+test('createRuntimePromptSegments workspace-roots exposes workspace proxy ids', () => {
   const registry = new PromptRegistry(
     createRuntimePromptSegments(
       createSnapshot({
@@ -1217,7 +1219,7 @@ test('createRuntimePromptSegments workspace-roots exposes workspace crew instanc
     .dynamicParts.find((part) => part.id === 'runtime.workspace-roots')
 
   assert.ok(workspaceRoots)
-  assert.match(workspaceRoots.text, /Crew instances/)
+  assert.match(workspaceRoots.text, /Workspace proxies/)
   assert.match(workspaceRoots.text, /project-2 -> \/repo\/b/)
 })
 

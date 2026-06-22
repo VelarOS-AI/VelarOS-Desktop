@@ -150,6 +150,7 @@ export enum IpcChannel {
 
   // System
   System_GetOverview = 'system:get-overview',
+  System_ListAppResourcePlugins = 'system:list-app-resource-plugins',
   System_ListDefaultEditors = 'system:list-default-editors',
   System_GetBrowserWorkspaceArtifacts = 'system:get-browser-workspace-artifacts',
   System_GetBrowserRecipeSkeletonPreview = 'system:get-browser-recipe-skeleton-preview',

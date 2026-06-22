@@ -2314,7 +2314,53 @@ export const enUSMessages = {
     tabModel: 'AI Model',
     tabMemory: 'Memory',
     tabSkills: 'Skills',
+    tabPlugins: 'Plugins',
     tabTools: 'Tools',
+    pluginMarketplaceTitle: 'Plugin marketplace',
+    pluginMarketplaceDescription:
+      'Unified status for app-managed resources. Downloaded or bundled resources enable features; missing resources only keep supported fallbacks.',
+    pluginCatalogLoading: 'Reading plugin status…',
+    pluginCatalogEmpty: 'No plugin resources to show.',
+    pluginCodeGraphTitle: 'CodeGraph',
+    pluginCodeGraphDescription:
+      'Local runtime for Workbench code graphs, symbol relationships, and code intelligence tools.',
+    pluginMarkItDownTitle: 'MarkItDown',
+    pluginMarkItDownDescription:
+      'Document runtime that converts Office, PDF, HTML, and text-like files into Markdown.',
+    pluginCloakBrowserTitle: 'CloakBrowser',
+    pluginCloakBrowserDescription:
+      'Code-driven browser runtime used by background browser delegates.',
+    pluginStatusAvailable: 'Available',
+    pluginStatusFallback: 'Fallback',
+    pluginStatusMissing: 'Not downloaded',
+    pluginSourceAppResource: 'App resource',
+    pluginSourceNodePackage: 'Development package',
+    pluginSourceNotInstalled: 'Not installed',
+    pluginInstalled: 'Installed',
+    pluginNotInstalled: 'Not installed',
+    pluginVersion: 'Version {version}',
+    pluginVersionUnavailable: 'Version unknown',
+    pluginFallbackTemplate: 'Fallback: {reason}',
+    pluginInstallAction: 'Install',
+    pluginInstallActionUnavailable: 'Plugin install pending',
+    pluginCapabilityStatusAvailable: 'Available',
+    pluginCapabilityStatusFallback: 'Fallback',
+    pluginCapabilityStatusDisabled: 'Disabled',
+    pluginCapabilityWorkbenchCodeGraph: 'Workbench code graph',
+    pluginCapabilityCodeIntelligenceTool: 'Code intelligence tool',
+    pluginCapabilityLanguageServiceFallback: 'Built-in language services',
+    pluginCapabilityConvertDocumentToMarkdown: 'Document to Markdown',
+    pluginCapabilityBackgroundBrowserDelegate: 'Background browser delegate',
+    pluginCapabilityForegroundWebviewBrowser: 'Foreground webview browser',
+    pluginReasonBuiltInLanguageServices: 'Built-in language services keep basic navigation.',
+    pluginReasonForegroundWebviewBrowser:
+      'The foreground webview remains available for interactive browsing.',
+    pluginReasonCodeGraphResourceMissing:
+      'CodeGraph resource package is missing; graph and code intelligence features are disabled.',
+    pluginReasonMarkItDownResourceMissing:
+      'MarkItDown resource package is missing; document-to-Markdown conversion is disabled.',
+    pluginReasonCloakBrowserResourceMissing:
+      'CloakBrowser resource package is missing; background browser delegates are disabled.',
     languageLabel: 'Interface language',
     languageHint: 'Switch the desktop interface language.',
     runStrategyLabel: 'Run strategy',
@@ -2960,7 +3006,6 @@ export const enUSMessages = {
       tool_read: 'Read tool page',
       tool_replace: 'Load tools',
       tool_reflect: 'Reflect tool',
-      workspace_delegate: 'Workspace delegate',
       show_user_action_card: 'User action card',
       show_user_action_cards: 'User action cards',
       propose_scheduled_task: 'Propose scheduled task',
@@ -3146,8 +3191,6 @@ export const enUSMessages = {
         'Page in or page out tools, or activate a capability class under the fixed schema-memory budget.',
       tool_reflect:
         'One-shot reflection proxy for an authorized hidden tool. It does not page the tool into future turns and still uses the normal executor, risk approvals, and audit events.',
-      workspace_delegate:
-        'Send a readonly delegate, query, or notify envelope to another workspace instance through Crew Runtime.',
       show_user_action_card:
         'Show one user action card with actions, blocking behavior, form presets/JSON forms, and optional timeout.',
       show_user_action_cards:

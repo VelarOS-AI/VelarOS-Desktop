@@ -12,7 +12,7 @@ import { test } from 'bun:test'
 
 import { MemoryConfig } from '@velaros/core/constants/storage'
 import type { MemoryRecord } from '@velaros/core/types'
-import { MemoryQuery, mergeHybridCandidates } from '@velaros/memory'
+import { MemoryQuery, MemoryRepositoryHelper, mergeHybridCandidates } from '@velaros/memory'
 
 function createMemoryRecord(overrides: Partial<MemoryRecord> = {}): MemoryRecord {
   const now = Date.now()
@@ -393,4 +393,87 @@ test('searchMemories filters same-session future branch memories by lineage', as
 
   assert.deepEqual(results.map((result) => result.id), ['visible-parent', 'other-session'])
   assert.deepEqual(touchedIds, ['visible-parent', 'other-session'])
+})
+
+test('searchMemories filters candidates to the requested workspace context', async () => {
+  let touchedIds: string[] = []
+  const repository = {
+    searchText: () => [
+      {
+        memory_id: 'memory-alpha',
+        title: 'alpha context memory',
+        summary: '',
+        content: 'same session alpha',
+        tags: 'workspace',
+        rank: -10,
+      },
+      {
+        memory_id: 'memory-beta',
+        title: 'beta context memory',
+        summary: '',
+        content: 'same session beta',
+        tags: 'workspace',
+        rank: -11,
+      },
+      {
+        memory_id: 'memory-legacy',
+        title: 'legacy memory',
+        summary: '',
+        content: 'same session without workspace context',
+        tags: 'workspace',
+        rank: -12,
+      },
+    ],
+    listVectorSearchCandidateIds: () => [],
+    findMemoriesByIds: (ids: string[]) =>
+      ids.map((id) =>
+        createMemoryRecord({
+          id,
+          title: id,
+          metadata: {
+            sourceSessionId: 'session-1',
+            ...(id === 'memory-alpha'
+              ? { workspaceContextId: 'ctx-alpha' }
+              : id === 'memory-beta'
+              ? { workspaceContextId: 'ctx-beta' }
+              : {}),
+          },
+        })
+      ),
+    touchMemories: (ids: string[]) => {
+      touchedIds = ids
+    },
+  } as const
+
+  const service = new MemoryQuery(
+    repository as any,
+    {
+      getRuntimeSelection: () => ({
+        provider: 'openai' as const,
+        model: 'text-embedding-3-small',
+      }),
+    } as any,
+    {
+      searchSimilarChunks: async () => [],
+    } as any,
+  )
+
+  const results = await service.searchMemories('workspace', {
+    limit: 5,
+    workspaceContextId: 'ctx-alpha',
+  } as any)
+
+  assert.deepEqual(results.map((result) => result.id), ['memory-alpha'])
+  assert.deepEqual(touchedIds, ['memory-alpha'])
+})
+
+test('memory scope SQL filters to the requested workspace context', () => {
+  const helper = new MemoryRepositoryHelper()
+
+  const scope = helper.buildMemoryScopeWhereClause({
+    workspaceContextId: ' ctx-alpha ',
+  } as any)
+
+  assert.match(scope.sql, /json_extract\(metadata_json, '\$\.workspaceContextId'\) = \?/u)
+  assert.deepEqual(scope.params, ['ctx-alpha'])
 })

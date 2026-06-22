@@ -68,6 +68,7 @@ export interface MemoryScopeOptions {
   archivedOnly?: boolean
   source?: string
   workspaceRoot?: string
+  workspaceContextId?: LooseOptional<string>
   taskKey?: string
   createdAfter?: number
   sessionLineage?: SessionLineageContext
@@ -86,6 +87,7 @@ export interface MemoryUpsertInput {
 
 export interface MemoryCreateFromChatQaInput {
   sessionId: string
+  workspaceContextId?: string
   userMessageId: string
   assistantMessageId: string
   sourceMessageIds?: string[]
@@ -114,7 +116,7 @@ export interface MemoryBackgroundJobFinishedEvent {
   kind: 'chat-qa'
   input: Pick<
     MemoryCreateFromChatQaInput,
-    'sessionId' | 'userMessageId' | 'assistantMessageId'
+    'sessionId' | 'workspaceContextId' | 'userMessageId' | 'assistantMessageId'
   >
   trigger: 'manual' | 'model'
   ok: boolean
@@ -149,6 +151,7 @@ export interface ScheduledTaskProposalBlock {
 
 export interface MemoryDeleteAfterCheckpointInput {
   sessionId: string
+  workspaceContextId?: LooseOptional<string>
   cutoffTimestamp: number
 }
 

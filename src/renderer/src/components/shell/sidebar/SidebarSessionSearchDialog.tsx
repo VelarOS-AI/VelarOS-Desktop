@@ -33,7 +33,7 @@ interface SidebarSessionSearchDialogProps {
   onOpenChange: (open: boolean) => void
   onNavigateChat: () => void
   onNavigateDev: () => void
-  onSelectSession: (sessionId: string) => void
+  onSelectSession: (sessionId: string, workspaceContextId?: LooseOptional<string>) => void
 }
 
 function formatSessionSearchTime(locale: string, timestamp: number): string {
@@ -100,8 +100,8 @@ export function SidebarSessionSearchDialog({
   })
 
   const handleSelectSession = useCallback(
-    (session: ChatSessionListItem): void => {
-      onSelectSession(session.id)
+    (session: ChatSessionListItem, workspaceContextId?: LooseOptional<string>): void => {
+      onSelectSession(session.id, workspaceContextId)
       if (session.kind === 'dev') {
         onNavigateDev()
       } else {
@@ -114,12 +114,13 @@ export function SidebarSessionSearchDialog({
 
   const handleSelectGroup = useCallback(
     (view: SidebarSessionSearchGroupView): void => {
+      const workspaceContextId = view.group.matches[0]?.workspaceContextId
       if (view.session) {
-        handleSelectSession(view.session)
+        handleSelectSession(view.session, workspaceContextId)
         return
       }
 
-      onSelectSession(view.group.sessionId)
+      onSelectSession(view.group.sessionId, workspaceContextId)
       if (view.group.kind === 'dev') {
         onNavigateDev()
       } else {
@@ -216,7 +217,11 @@ export function SidebarSessionSearchDialog({
                             <ul className={styles.sessionSearchMatches}>
                               {view.group.matches.map((match) => (
                                 <li
-                                  key={`${match.messageId}:${match.messageIndex}`}
+                                  key={[
+                                    match.workspaceContextId ?? 'session',
+                                    match.messageId,
+                                    match.messageIndex,
+                                  ].join(':')}
                                   className={styles.sessionSearchMatchItem}
                                 >
                                   <Text className={styles.sessionSearchMatchSnippet}>

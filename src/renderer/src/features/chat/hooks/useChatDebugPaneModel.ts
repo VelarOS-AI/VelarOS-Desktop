@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 
 import type {
   ActiveContextGovernanceDecision,
+  ActiveContextGovernanceOptions,
   ActiveContextGovernanceReport,
   ActiveContextGovernanceSuggestion,
   ChatContextRetrievalIndexDiagnostics,
@@ -51,9 +52,13 @@ export interface ChatDebugPaneModel {
 export function useChatDebugPaneModel({
   open,
   sessionId,
+  workspaceContextId,
+  workspaceRoot,
 }: {
   open: boolean
   sessionId: string
+  workspaceContextId?: LooseOptional<string>
+  workspaceRoot?: LooseOptional<string>
 }): ChatDebugPaneModel {
   const [retrievalIndexDiagnostics, setRetrievalIndexDiagnostics] =
     useState<Nullable<ChatContextRetrievalIndexDiagnostics>>(null)
@@ -72,6 +77,11 @@ export function useChatDebugPaneModel({
   const [activeContextGovernanceReport, setActiveContextGovernanceReport] =
     useState<Nullable<ActiveContextGovernanceReport>>(null)
   const [pendingGovernanceSuggestionIds, setPendingGovernanceSuggestionIds] = useState<string[]>([])
+  const buildGovernanceOptions = useCallback((): ActiveContextGovernanceOptions | undefined => {
+    const normalizedWorkspaceRoot = workspaceRoot?.trim()
+    if (!normalizedWorkspaceRoot) return undefined
+    return { workspaceRoot: normalizedWorkspaceRoot }
+  }, [workspaceRoot])
 
   const refreshWorkspaceCrewDebugSnapshot = useCallback(async (): Promise<void> => {
     setWorkspaceCrewDebugSnapshot(
@@ -158,8 +168,10 @@ export function useChatDebugPaneModel({
   }, [sessionId])
 
   const refreshGovernanceReport = useCallback(async (): Promise<void> => {
-    setActiveContextGovernanceReport(await assessActiveContextGovernance(sessionId))
-  }, [sessionId])
+    setActiveContextGovernanceReport(
+      await assessActiveContextGovernance(sessionId, buildGovernanceOptions())
+    )
+  }, [buildGovernanceOptions, sessionId])
 
   const applyGovernanceDecision = useCallback(
     async (
@@ -168,7 +180,12 @@ export function useChatDebugPaneModel({
     ) => {
       setPendingGovernanceSuggestionIds((ids) => [...new Set([...ids, suggestion.id])])
       try {
-        const result = await applyActiveContextGovernance({ sessionId, suggestion, decision })
+        const result = await applyActiveContextGovernance({
+          sessionId,
+          suggestion,
+          decision,
+          options: buildGovernanceOptions(),
+        })
         if (result.ok) {
           setActiveContextGovernanceReport(result.data.report)
           return result.data
@@ -179,7 +196,7 @@ export function useChatDebugPaneModel({
         setPendingGovernanceSuggestionIds((ids) => ids.filter((id) => id !== suggestion.id))
       }
     },
-    [sessionId]
+    [buildGovernanceOptions, sessionId]
   )
 
   useEffect(() => {
@@ -192,7 +209,7 @@ export function useChatDebugPaneModel({
       }
     }
 
-    void getChatContextRetrievalIndexDiagnostics(sessionId).then((data) => {
+    void getChatContextRetrievalIndexDiagnostics(sessionId, workspaceContextId).then((data) => {
       if (!active) return
       setRetrievalIndexDiagnostics(data)
     })
@@ -204,7 +221,7 @@ export function useChatDebugPaneModel({
     return () => {
       active = false
     }
-  }, [open, selectedWorkspaceCrewDebugScope, sessionId])
+  }, [open, selectedWorkspaceCrewDebugScope, sessionId, workspaceContextId])
 
   useEffect(() => {
     setSelectedWorkspaceCrewDebugScope(getSelectedWorkspaceCrewDebugScope(sessionId))

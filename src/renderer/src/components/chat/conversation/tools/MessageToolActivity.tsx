@@ -23,7 +23,6 @@ import type { ToolCallBlock } from '@components/debug/toolRenders/ToolCallBlock'
 import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
 import { StyleUtils } from '@utils/style/style.utils'
 import { inferToolLeadingKind } from '@utils/tool/inferToolLeadingKind'
-import { resolveToolActivityDisclosureLifecycle } from '@utils/tool/toolActivityDisclosure.utils'
 import { getToolActivityGroupSummary } from '@utils/tool/toolActivitySummary.utils'
 import {
   type MergedToolCallGroup,
@@ -79,24 +78,16 @@ const LazyToolCallBlock = lazy(async () =>
 
 type ToolActivityDisclosureChildren = ReactNode | (() => ReactNode)
 
-function isLazyToolActivityChildren(
-  children: ToolActivityDisclosureChildren
-): children is () => ReactNode {
-  return isFunction(children)
-}
-
 export function ToolActivityDisclosure({
   blocks,
   children,
   defaultExpanded = false,
-  hasFollowingContent = true,
   isRunning,
   label,
 }: {
   blocks?: ToolCallBlockType[]
   children: ReactNode | (() => ReactNode)
   defaultExpanded?: boolean
-  hasFollowingContent?: boolean
   isRunning?: boolean
   label?: string
 }): ReactElement {
@@ -110,9 +101,10 @@ export function ToolActivityDisclosure({
   const mountedRef = useRef(true)
   const lastHasRunningToolRef = useRef(hasRunningTool)
   const { mounted: isMounted, visible: isVisible } = useDisclosurePresence(expanded)
-  const contentIsLazy = isLazyToolActivityChildren(children)
+  const lazyChildren = isFunction(children) ? (children as () => ReactNode) : null
+  const eagerChildren: ReactNode = lazyChildren ? null : (children as ReactNode)
+  const contentIsLazy = isPresent(lazyChildren)
   const shouldShowContentSpinner = contentLoadPending
-  const userInteractedRef = useRef(false)
   const summary = useMemo(
     () =>
       activityBlocks.length > 0 ? getToolActivityGroupSummary(activityBlocks, locale) : undefined,
@@ -129,34 +121,29 @@ export function ToolActivityDisclosure({
   }, [])
 
   useEffect(() => {
-    const startedRunning = hasRunningTool && !lastHasRunningToolRef.current
-    if (startedRunning) {
-      userInteractedRef.current = false
-    }
-
-    const nextLifecycle = resolveToolActivityDisclosureLifecycle({
-      currentExpanded: expanded,
-      currentContentRequested: contentRequested,
-      wasRunning: lastHasRunningToolRef.current,
-      userInteracted: userInteractedRef.current,
-      hasRunningTool,
-      hasFollowingContent,
-    })
+    const wasRunning = lastHasRunningToolRef.current
 
     lastHasRunningToolRef.current = hasRunningTool
 
-    if (nextLifecycle.expanded !== expanded) {
-      setExpanded(nextLifecycle.expanded)
-    }
+    if (hasRunningTool) {
+      if (!expanded) setExpanded(true)
 
-    if (nextLifecycle.contentRequested !== contentRequested) {
-      setContentRequested(nextLifecycle.contentRequested)
-
-      if (nextLifecycle.contentRequested && contentIsLazy) {
-        void preloadToolActivityRenderer()
+      if (!contentRequested) {
+        setContentRequested(true)
       }
+      return
     }
-  }, [contentIsLazy, contentRequested, expanded, hasFollowingContent, hasRunningTool])
+
+    if (wasRunning && expanded) {
+      setExpanded(false)
+    }
+  }, [contentRequested, expanded, hasRunningTool])
+
+  useEffect(() => {
+    if (contentRequested && contentIsLazy) {
+      void preloadToolActivityRenderer()
+    }
+  }, [contentIsLazy, contentRequested])
 
   const requestToolActivityContent = (): void => {
     if (!contentIsLazy || contentRequested) return
@@ -166,8 +153,6 @@ export function ToolActivityDisclosure({
   }
 
   const handleToggleClick = (): void => {
-    userInteractedRef.current = true
-
     if (expanded) {
       setExpanded(false)
       return
@@ -242,7 +227,7 @@ export function ToolActivityDisclosure({
         >
           <div className={styles.toolActivityBodyFrame}>
             <div className={styles.toolActivityBody}>
-              {contentIsLazy ? optionalWhenLazy(contentRequested, () => children()) : children}
+              {lazyChildren ? optionalWhenLazy(contentRequested, lazyChildren) : eagerChildren}
             </div>
           </div>
         </div>

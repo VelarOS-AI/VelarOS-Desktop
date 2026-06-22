@@ -45,7 +45,7 @@ export interface SidebarSessionListActions {
   onNavigateChat: () => void
   onNavigateDev: () => void
   onStartNewSession: (kind?: PageSessionKind) => string
-  onSelectSession: (sessionId: string) => void
+  onSelectSession: (sessionId: string, workspaceContextId?: LooseOptional<string>) => void
   onDeleteSession: (sessionId: string) => Promise<void>
   onTerminateSessionBackgroundTasks: (sessionId: string) => Promise<number>
   onBeginRename: (sessionId: string, title: string) => void

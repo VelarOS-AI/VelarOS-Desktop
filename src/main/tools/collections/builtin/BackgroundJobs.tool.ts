@@ -20,7 +20,7 @@ const readBackgroundJobOutput = defineVelaTool<ReadBackgroundJobOutputInput>({
   category: 'general',
   summary: '读取当前会话内核后台 job 的新增或完整输出。',
   suitable: [
-    'dispatch_agent(mode=async) 已启动后台子 Agent，后续需要查看其结果或错误输出。',
+    'dispatch_agent 已启动可等待子 Agent job，后续需要查看其结果或错误输出。',
     '后台 job 通知提示任务完成、失败或可能停滞，需要检查输出后再继续。',
     '需要非阻塞地轮询后台任务输出，而不是 sleep 或重复派发同一任务。',
   ],
@@ -70,7 +70,7 @@ const waitBackgroundJobs = defineVelaTool<WaitBackgroundJobsInput>({
   category: 'general',
   summary: '等待当前会话内核后台 job 完成并返回结果。',
   suitable: [
-    'dispatch_agent(mode=async) 已启动一个或多个后台子 Agent，需要在继续决策前收束它们的结果。',
+    'dispatch_agent 已启动一个或多个可等待子 Agent job，需要在继续决策前收束它们的结果。',
     '后台 job 仍在运行，但下一步依赖其最终输出，应该等待而不是手动轮询。',
     '需要一次性等待当前会话内所有已运行后台 job，可省略 job_ids。',
   ],
@@ -118,7 +118,7 @@ const cancelBackgroundJob = defineVelaTool<CancelBackgroundJobInput>({
   category: 'general',
   summary: '取消当前会话内核后台 job。',
   suitable: [
-    'dispatch_agent(mode=async) 启动的后台子 Agent 已不需要继续运行。',
+    'dispatch_agent 启动的后台子 Agent 已不需要继续运行。',
     '后台 job 可能卡住或处理了错误方向，需要按 job id 中断。',
     '后台通知提示 job 仍在运行，而用户或主任务已经切换目标。',
   ],

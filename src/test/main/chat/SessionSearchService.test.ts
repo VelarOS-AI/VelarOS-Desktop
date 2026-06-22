@@ -25,8 +25,28 @@ function buildSessionEntry(input: {
     text: string
     timestamp?: number
   }>
+  workspaceContexts?: Array<{
+    id: string
+    title?: string
+    messages: Array<{
+      id: string
+      role: 'user' | 'assistant' | 'system'
+      text: string
+      timestamp?: number
+    }>
+  }>
 }): ChatSessionStateDiskEntry {
   const now = Date.now()
+  const buildMessages = (
+    messages: NonNullable<typeof input.messages>
+  ) =>
+    messages.map((message, index) => ({
+      id: message.id,
+      role: message.role,
+      timestamp: message.timestamp ?? now + index,
+      blocks: [{ type: 'text', text: message.text }],
+    }))
+
   return {
     sessionId: input.sessionId,
     data: JSON.stringify({
@@ -35,11 +55,11 @@ function buildSessionEntry(input: {
       kind: input.kind ?? 'chat',
       createdAt: input.updatedAt ?? now,
       updatedAt: input.updatedAt ?? now,
-      messages: (input.messages ?? []).map((message, index) => ({
-        id: message.id,
-        role: message.role,
-        timestamp: message.timestamp ?? now + index,
-        blocks: [{ type: 'text', text: message.text }],
+      messages: buildMessages(input.messages ?? []),
+      workspaceContexts: (input.workspaceContexts ?? []).map((context) => ({
+        id: context.id,
+        title: context.title ?? context.id,
+        messages: buildMessages(context.messages),
       })),
     }),
   }
@@ -88,4 +108,41 @@ test('SessionSearchService includes title-only matches', async () => {
   assert.equal(result.groups.length, 1)
   assert.equal(result.groups[0]?.sessionId, 'session-empty')
   assert.equal(result.groups[0]?.matches[0]?.snippet, 'Deployment checklist')
+})
+
+test('SessionSearchService finds messages inside inactive workspace contexts', async () => {
+  const service = new SessionSearchService({
+    loadAllSessions: async () => [
+      buildSessionEntry({
+        sessionId: 'session-multi',
+        title: 'Multi workspace chat',
+        messages: [{ id: 'active-1', role: 'user', text: 'Active context has no matching term.' }],
+        workspaceContexts: [
+          {
+            id: 'ctx-alpha',
+            title: 'Alpha',
+            messages: [{ id: 'ctx-alpha-1', role: 'user', text: 'Still unrelated.' }],
+          },
+          {
+            id: 'ctx-beta',
+            title: 'Beta',
+            messages: [
+              {
+                id: 'ctx-beta-1',
+                role: 'assistant',
+                text: 'The hidden workspace contains vector search notes.',
+              },
+            ],
+          },
+        ],
+      }),
+    ],
+  } as any)
+
+  const result = await service.searchSessions({ query: 'vector search' })
+
+  assert.equal(result.groups.length, 1)
+  assert.equal(result.groups[0]?.sessionId, 'session-multi')
+  assert.equal(result.groups[0]?.matches[0]?.messageId, 'ctx-beta-1')
+  assert.equal(result.groups[0]?.matches[0]?.workspaceContextId, 'ctx-beta')
 })

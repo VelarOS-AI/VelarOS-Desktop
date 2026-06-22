@@ -14,8 +14,7 @@ import {
   DialogTitle,
 } from '@velaros/ui/primitives/overlays/Dialog'
 
-import { AssistantMessageBubble } from '@components/chat/conversation/bubbles/AssistantMessageBubble'
-import { UserMessageBubble } from '@components/chat/conversation/bubbles/UserMessageBubble'
+import { ChatTranscript } from '@components/chat/conversation/layout/ChatTranscript'
 import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
@@ -38,7 +37,7 @@ interface ScheduledTaskRunHistoryProps {
   listRuns: (taskId: string, limit?: number) => Promise<ScheduledTaskRun[]>
 }
 
-/** 回放对话：用既有聊天气泡组件渲染存档的运行 transcript。 */
+/** 回放对话：用既有聊天 transcript 渲染存档的运行 transcript。 */
 function RunReplayDialog({
   runId,
   open,
@@ -85,14 +84,17 @@ function RunReplayDialog({
             <span className={cx('sectionDescription')}>{t('tasksPage.runReplayEmpty')}</span>
           ) : (
             <>
-              <UserMessageBubble message={replay.userMessage} canRewindToMessage={false} />
-              {replay.assistantMessage ? (
-                <AssistantMessageBubble
-                  message={replay.assistantMessage}
-                  sessionId={sessionId}
-                  canShowFileChangeSummary={false}
-                />
-              ) : (
+              <ChatTranscript
+                messages={
+                  replay.assistantMessage
+                    ? [replay.userMessage, replay.assistantMessage]
+                    : [replay.userMessage]
+                }
+                sessionId={sessionId}
+                canShowFileChangeSummary={false}
+                canRewindToMessage={false}
+              />
+              {!replay.assistantMessage && (
                 <span className={cx('sectionDescription')}>
                   {t('tasksPage.runReplayNoOutput')}
                 </span>

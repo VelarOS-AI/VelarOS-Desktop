@@ -237,6 +237,8 @@ function ChatPage({
     <Suspense fallback={null}>
       <LazyChatDebugPaneSurface
         sessionId={session.id}
+        workspaceContextId={session.activeWorkspaceContextId}
+        workspaceRoot={session.projectRef}
         open={debug.open}
         onOpenChange={debug.onOpenChange}
         onWidthExpandedChange={setDebugPanelWidthExpanded}

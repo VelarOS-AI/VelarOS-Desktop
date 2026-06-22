@@ -7,6 +7,7 @@ import {
   deleteWorkspaceCheckpoints,
   restoreWorkspaceCheckpoint,
 } from '@hooks/chat/runtime/effects/chatExecutionCheckpointEffects'
+import { isChatStreamActive } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type {
   ChatSession,
   ChatState,
@@ -15,7 +16,11 @@ import type {
 import { readMessage } from '@/i18n'
 import { resolveHistoryCheckpointTravelOptions } from '@/utils/chat/chatBranchControl.utils'
 
-import { genId, getActiveSession } from '../../../state/session/chatSessionState'
+import {
+  genId,
+  getActiveSession,
+  updateSessionWorkspaceContextProjection,
+} from '../../../state/session/chatSessionState'
 import type { HeadWorkspaceCapture } from '../../../state/session/chatSessionTimeTravel.pure'
 import {
   resolveCheckpointReplyCompletionTarget,
@@ -37,7 +42,6 @@ export interface CheckpointTravelOptions {
 export interface UseChatExecutionCheckpointTravelParams {
   locale: AppLocale
   stateRef: { current: ChatState }
-  streamingRef: { current: boolean }
   bumpConversationVersion: () => void
   updateSession: (sessionId: string, updater: (session: ChatSession) => ChatSession) => void
   withWorkspaceMutationLock: WithWorkspaceMutationLock
@@ -63,7 +67,6 @@ function hasActiveRun(session: ChatSession, streaming: boolean): boolean {
 export function useChatExecutionCheckpointTravel({
   locale,
   stateRef,
-  streamingRef,
   bumpConversationVersion,
   updateSession,
   withWorkspaceMutationLock,
@@ -73,8 +76,9 @@ export function useChatExecutionCheckpointTravel({
       await withWorkspaceMutationLock(async () => {
         const session = getActiveSession(stateRef.current)
         const sessionId = session.id
+        const workspaceContextId = session.activeWorkspaceContextId
 
-        if (hasActiveRun(session, streamingRef.current)) {
+        if (hasActiveRun(session, isChatStreamActive(session.id, session.activeWorkspaceContextId))) {
           throw new AppError('VALIDATION', readMessage(locale, 'chat.rewindWhileActive'))
         }
 
@@ -87,6 +91,7 @@ export function useChatExecutionCheckpointTravel({
             sessionId,
             checkpointId: headCheckpointId,
             label: readMessage(locale, 'chat.checkpointHeadLabel'),
+            rootPath: session.projectRef,
           })
           if (!capture.supported) {
             throw new AppError('PLATFORM', readMessage(locale, 'chat.checkpointHeadCaptureFailed'))
@@ -103,7 +108,9 @@ export function useChatExecutionCheckpointTravel({
             await restoreWorkspaceCheckpoint(sessionId, target.workspaceSnapshot)
           }
           updateSession(sessionId, (current) =>
-            restoreSessionToCheckpoint(current, resolvedTarget, headWorkspace)
+            updateSessionWorkspaceContextProjection(current, workspaceContextId, (contextSession) =>
+              restoreSessionToCheckpoint(contextSession, resolvedTarget, headWorkspace)
+            )
           )
           bumpConversationVersion()
           return
@@ -116,7 +123,11 @@ export function useChatExecutionCheckpointTravel({
         if (mustRestoreHeadFiles) {
           await restoreWorkspaceCheckpoint(sessionId, head.workspaceSnapshot)
         }
-        updateSession(sessionId, (current) => restoreSessionToHead(current))
+        updateSession(sessionId, (current) =>
+          updateSessionWorkspaceContextProjection(current, workspaceContextId, (contextSession) =>
+            restoreSessionToHead(contextSession)
+          )
+        )
         if (isPresent(head?.workspaceCheckpointId)) {
           void deleteWorkspaceCheckpoints(sessionId, [
             { checkpointId: head.workspaceCheckpointId, snapshot: head.workspaceSnapshot },

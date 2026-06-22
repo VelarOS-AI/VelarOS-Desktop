@@ -1,0 +1,130 @@
+@reference "../../../index.css";
+
+.pluginList {
+  overflow: hidden;
+}
+
+.stateRow {
+  padding: 18px 16px;
+  color: var(--muted-foreground);
+  font-size: var(--ui-font-body-sm);
+}
+
+.pluginRow {
+  position: relative;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 16px;
+}
+
+.pluginRow:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  right: 16px;
+  bottom: 0;
+  left: 16px;
+  height: 1px;
+  background: var(--surface-subtle);
+}
+
+.pluginMain {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pluginTitleRow {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pluginTitleGroup {
+  min-width: 0;
+}
+
+.pluginTitle {
+  color: var(--foreground);
+  font-size: var(--ui-font-body);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--ui-line-compact);
+}
+
+.pluginDescription {
+  margin-top: 4px;
+  color: var(--muted-foreground);
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-compact);
+}
+
+.metaList {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.metaList > span {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+}
+
+.metaList > span:not(:last-child)::after {
+  content: '/';
+  margin-left: 6px;
+  color: var(--border);
+}
+
+.noteText {
+  color: var(--foreground-secondary);
+  font-size: var(--ui-font-body-sm);
+  line-height: var(--ui-line-compact);
+}
+
+.capabilityList {
+  display: grid;
+  gap: 6px;
+}
+
+.capabilityItem {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  color: var(--foreground-secondary);
+  font-size: var(--ui-font-body-sm);
+}
+
+.capabilityLabel {
+  color: var(--foreground);
+  font-weight: var(--font-weight-medium);
+}
+
+.capabilityReason {
+  min-width: min(100%, 260px);
+  color: var(--muted-foreground);
+}
+
+.pluginAction {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+}
+
+@media (max-width: 760px) {
+  .pluginRow {
+    grid-template-columns: 1fr;
+  }
+
+  .pluginAction {
+    justify-content: flex-start;
+  }
+}

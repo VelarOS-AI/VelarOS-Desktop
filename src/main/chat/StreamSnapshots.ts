@@ -1,4 +1,8 @@
 import { ChatStreamSessionLog } from '@velaros/core/chat-stream'
+import {
+  createChatStreamScopeKey,
+  normalizeChatStreamWorkspaceContextId,
+} from '@velaros/core/chat-stream'
 import type {
   ChatStreamDeltaEnvelope,
   ChatStreamEvent,
@@ -15,6 +19,8 @@ const TerminalSnapshotTtlMs = 2 * 60 * 1000
  * 单个 session 在 store 中的托管结构。
  */
 interface ManagedSnapshotSession {
+  /** 内部 stream 作用域 key；同一 source session 的不同 workspace context 互不重启。 */
+  scopeKey: string
   /** 追加 delta/event、生成 snapshot 的有序日志。 */
   log: ChatStreamSessionLog
   /** terminal 后延迟清理的 timer；新 delta/event 会 cancel。 */
@@ -39,7 +45,7 @@ interface ManagedSnapshotSession {
  * 导出单例 {@link chatStreamSnapshotStore}。
  */
 class ChatStreamSnapshotStore {
-  /** sessionId → 托管 log + cleanup timer。 */
+  /** stream scope key → 托管 log + cleanup timer。 */
   private readonly sessions = new Map<string, ManagedSnapshotSession>()
 
   private readonly timers = new TimerScope({ name: 'ChatStreamSnapshotStore' })
@@ -48,16 +54,23 @@ class ChatStreamSnapshotStore {
    * 新一轮执行开始：取消 pending cleanup，log.restart()。
    * 若 session 不存在则新建 ChatStreamSessionLog。
    */
-  public start(sourceSessionId: string): void {
-    const existing = this.sessions.get(sourceSessionId)
+  public start(
+    sourceSessionId: string,
+    sourceWorkspaceContextId?: LooseOptional<string>
+  ): void {
+    const scopeKey = createChatStreamScopeKey(sourceSessionId, sourceWorkspaceContextId)
+    const existing = this.sessions.get(scopeKey)
     if (existing?.cleanupTimer) {
       existing.cleanupTimer.cancel()
     }
 
-    const log = existing?.log ?? new ChatStreamSessionLog(sourceSessionId)
+    const log = existing?.log ?? new ChatStreamSessionLog(sourceSessionId, {
+      workspaceContextId: sourceWorkspaceContextId,
+    })
     log.restart()
 
-    this.sessions.set(sourceSessionId, {
+    this.sessions.set(scopeKey, {
+      scopeKey,
       log,
       cleanupTimer: null,
     })
@@ -66,16 +79,24 @@ class ChatStreamSnapshotStore {
   /**
    * 追加文本 delta，返回带 sequence 的 envelope（同时作为 IPC payload）。
    */
-  public recordDelta(sourceSessionId: string, text: string): ChatStreamDeltaEnvelope {
-    return this.getOrCreate(sourceSessionId).log.appendDelta(text)
+  public recordDelta(
+    sourceSessionId: string,
+    text: string,
+    sourceWorkspaceContextId?: LooseOptional<string>
+  ): ChatStreamDeltaEnvelope {
+    return this.getOrCreate(sourceSessionId, sourceWorkspaceContextId).log.appendDelta(text)
   }
 
   /**
    * 追加结构化 stream event。
    * 若 appendEvent 报告 reachedTerminal，启动 TerminalSnapshotTtlMs 后清理。
    */
-  public recordEvent(sourceSessionId: string, event: ChatStreamEvent): ChatStreamEventEnvelope {
-    const managed = this.getOrCreate(sourceSessionId)
+  public recordEvent(
+    sourceSessionId: string,
+    event: ChatStreamEvent,
+    sourceWorkspaceContextId?: LooseOptional<string>
+  ): ChatStreamEventEnvelope {
+    const managed = this.getOrCreate(sourceSessionId, sourceWorkspaceContextId)
     const result = managed.log.appendEvent(event)
     if (result.reachedTerminal) {
       this.scheduleCleanup(managed)
@@ -92,25 +113,28 @@ class ChatStreamSnapshotStore {
   public getSnapshots(cursors?: ChatStreamSnapshotCursor[]): ChatStreamSnapshot[] {
     const cursorMap = new Map<string, number>()
     for (const cursor of cursors ?? []) {
-      cursorMap.set(cursor.sessionId, Math.max(0, cursor.afterSequence ?? 0))
+      cursorMap.set(this.createCursorScopeKey(cursor), Math.max(0, cursor.afterSequence ?? 0))
     }
 
     const sessions = !!cursors && !cursors.isEmpty
       ? cursors
-          .map((cursor) => this.sessions.get(cursor.sessionId))
-          .filter((session): session is ManagedSnapshotSession => !!session)
+          .flatMap((cursor) => this.findSessionsForCursor(cursor))
       : [...this.sessions.values()]
 
     return sessions
-      .map((managed) => managed.log.snapshot(cursorMap.get(managed.log.sessionId) ?? 0))
+      .map((managed) => managed.log.snapshot(cursorMap.get(managed.scopeKey) ?? 0))
       .filter((snapshot) => snapshot.isStreaming || !snapshot.items.isEmpty)
   }
 
   /**
    * 获取或懒创建 session；任何写入都会 cancel 已有 cleanupTimer（流仍在进行）。
    */
-  private getOrCreate(sourceSessionId: string): ManagedSnapshotSession {
-    const existing = this.sessions.get(sourceSessionId)
+  private getOrCreate(
+    sourceSessionId: string,
+    sourceWorkspaceContextId?: LooseOptional<string>
+  ): ManagedSnapshotSession {
+    const scopeKey = createChatStreamScopeKey(sourceSessionId, sourceWorkspaceContextId)
+    const existing = this.sessions.get(scopeKey)
     if (existing) {
       if (existing.cleanupTimer) {
         existing.cleanupTimer.cancel()
@@ -120,11 +144,30 @@ class ChatStreamSnapshotStore {
     }
 
     const managed: ManagedSnapshotSession = {
-      log: new ChatStreamSessionLog(sourceSessionId),
+      scopeKey,
+      log: new ChatStreamSessionLog(sourceSessionId, {
+        workspaceContextId: sourceWorkspaceContextId,
+      }),
       cleanupTimer: null,
     }
-    this.sessions.set(sourceSessionId, managed)
+    this.sessions.set(scopeKey, managed)
     return managed
+  }
+
+  private createCursorScopeKey(cursor: ChatStreamSnapshotCursor): string {
+    return createChatStreamScopeKey(cursor.sessionId, cursor.workspaceContextId)
+  }
+
+  private findSessionsForCursor(cursor: ChatStreamSnapshotCursor): ManagedSnapshotSession[] {
+    const workspaceContextId = normalizeChatStreamWorkspaceContextId(cursor.workspaceContextId)
+    if (workspaceContextId) {
+      const session = this.sessions.get(this.createCursorScopeKey(cursor))
+      return session ? [session] : []
+    }
+
+    return [...this.sessions.values()].filter(
+      (session) => session.log.sessionId === cursor.sessionId
+    )
   }
 
   /**
@@ -136,9 +179,9 @@ class ChatStreamSnapshotStore {
     }
 
     managed.cleanupTimer = this.timers.after(TerminalSnapshotTtlMs, () => {
-      const current = this.sessions.get(managed.log.sessionId)
+      const current = this.sessions.get(managed.scopeKey)
       if (!current || current !== managed || current.log.isOpen) return
-      this.sessions.delete(managed.log.sessionId)
+      this.sessions.delete(managed.scopeKey)
     })
   }
 }

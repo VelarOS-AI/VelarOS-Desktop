@@ -24,6 +24,7 @@ interface ExecutionEventBusHandlers {
 
 interface WorkerExecutionStreamOptions {
   threadId: string
+  activationId?: LooseOptional<string>
   taskId?: LooseOptional<string>
   nodeId?: LooseOptional<string>
   title: string
@@ -84,6 +85,7 @@ class ExecutionEventBus {
             kind: 'worker-thread',
             event: 'delta',
             threadId: options.threadId,
+            activationId: toNullable(options.activationId),
             taskId: toNullable(options.taskId),
             nodeId: toNullable(options.nodeId),
             title: options.title,
@@ -104,6 +106,7 @@ class ExecutionEventBus {
             kind: 'worker-thread',
             event: 'chat-event',
             threadId: options.threadId,
+            activationId: toNullable(options.activationId),
             taskId: toNullable(options.taskId),
             nodeId: toNullable(options.nodeId),
             title: options.title,
@@ -128,6 +131,7 @@ class ExecutionEventBus {
             kind: 'worker-thread',
             event: 'chat-event',
             threadId: options.threadId,
+            activationId: toNullable(options.activationId),
             taskId: toNullable(options.taskId),
             nodeId: toNullable(options.nodeId),
             title: options.title,
@@ -154,6 +158,7 @@ class ExecutionEventBus {
             kind: 'worker-thread',
             event: 'chat-event',
             threadId: options.threadId,
+            activationId: toNullable(options.activationId),
             taskId: toNullable(options.taskId),
             nodeId: toNullable(options.nodeId),
             title: options.title,
@@ -179,6 +184,7 @@ class ExecutionEventBus {
             kind: 'worker-thread',
             event: 'chat-event',
             threadId: options.threadId,
+            activationId: toNullable(options.activationId),
             taskId: toNullable(options.taskId),
             nodeId: toNullable(options.nodeId),
             title: options.title,
@@ -205,6 +211,7 @@ class ExecutionEventBus {
             kind: 'worker-thread',
             event: 'chat-event',
             threadId: options.threadId,
+            activationId: toNullable(options.activationId),
             taskId: toNullable(options.taskId),
             nodeId: toNullable(options.nodeId),
             title: options.title,
@@ -251,6 +258,7 @@ class ExecutionEventBus {
             kind: 'worker-thread',
             event: 'chat-event',
             threadId: options.threadId,
+            activationId: toNullable(options.activationId),
             taskId: toNullable(options.taskId),
             nodeId: toNullable(options.nodeId),
             title: options.title,
@@ -275,6 +283,7 @@ class ExecutionEventBus {
             kind: 'worker-thread',
             event: 'chat-event',
             threadId: options.threadId,
+            activationId: toNullable(options.activationId),
             taskId: toNullable(options.taskId),
             nodeId: toNullable(options.nodeId),
             title: options.title,

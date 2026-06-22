@@ -16,6 +16,7 @@ import {
 
 import type {
   ChatSession,
+  ChatWorkspaceContext,
   ChatTraceEvent,
   ChatTurnContextSnapshot,
 } from '../../runtime/models/chatTypes'
@@ -202,11 +203,11 @@ function buildStoredToolResult(
 }
 
 function collectToolResults(
-  session: ChatSession
+  scope: Pick<ChatSession | ChatWorkspaceContext, 'messages' | 'trace'>
 ): Record<string, ChatSessionWorkspaceToolResultPayload> {
   const toolResults: Record<string, ChatSessionWorkspaceToolResultPayload> = {}
 
-  session.messages.forEach((message) => {
+  scope.messages.forEach((message) => {
     message.blocks.forEach((block) => {
       if (block.type !== 'tool-call' || !isPresent(block.result)) return
 
@@ -218,7 +219,7 @@ function collectToolResults(
     })
   })
 
-  session.trace.forEach((event) => {
+  scope.trace.forEach((event) => {
     if (event.kind !== 'tool-finish' || !isPresent(event.result) || !event.toolCallId) return
 
     if (!toolResults[event.toolCallId]) {
@@ -229,9 +230,11 @@ function collectToolResults(
   return toolResults
 }
 
-function collectUserMessages(session: ChatSession): Record<string, SerializedMessage> {
+function collectUserMessages(
+  scope: Pick<ChatSession | ChatWorkspaceContext, 'messages'>
+): Record<string, SerializedMessage> {
   return Object.fromEntries(
-    session.messages.flatMap((message) =>
+    scope.messages.flatMap((message) =>
       message.role === 'user' && shouldStoreSerializedInWorkspace(message) && message.serialized
         ? [[message.id, message.serialized] as const]
         : []
@@ -239,9 +242,11 @@ function collectUserMessages(session: ChatSession): Record<string, SerializedMes
   )
 }
 
-function collectAssistantMessages(session: ChatSession): Record<string, SerializedMessage> {
+function collectAssistantMessages(
+  scope: Pick<ChatSession | ChatWorkspaceContext, 'messages'>
+): Record<string, SerializedMessage> {
   return Object.fromEntries(
-    session.messages.flatMap((message) =>
+    scope.messages.flatMap((message) =>
       message.role === 'assistant' &&
       shouldStoreSerializedInWorkspace(message) &&
       message.serialized
@@ -251,9 +256,20 @@ function collectAssistantMessages(session: ChatSession): Record<string, Serializ
   )
 }
 
+function listWorkspacePayloadScopes(session: ChatSession): Array<Pick<ChatSession | ChatWorkspaceContext, 'messages' | 'trace'>> {
+  return [
+    session,
+    ...(isArray(session.workspaceContexts) ? session.workspaceContexts : []),
+  ]
+}
+
+function mergePayloadMaps<T>(maps: Array<Record<string, T>>): Record<string, T> {
+  return Object.assign({}, ...maps)
+}
+
 export function sessionNeedsWorkspacePayloadHydration(session: ChatSession): boolean {
-  return (
-    session.messages.some(
+  return listWorkspacePayloadScopes(session).some((scope) =>
+    scope.messages.some(
       (message) =>
         (message.serializedStoredInWorkspace && !message.serialized) ||
         message.blocks.some(
@@ -263,7 +279,7 @@ export function sessionNeedsWorkspacePayloadHydration(session: ChatSession): boo
             !isPresent(block.result)
         )
     ) ||
-    session.trace.some(
+    scope.trace.some(
       (event) =>
         event.kind === 'tool-finish' && event.resultStoredInWorkspace && !isPresent(event.result)
     )
@@ -271,12 +287,18 @@ export function sessionNeedsWorkspacePayloadHydration(session: ChatSession): boo
 }
 
 export function buildSessionWorkspacePayloadFingerprint(session: ChatSession): string {
-  const serializedMessageIds = session.messages
-    .flatMap((message) =>
-      shouldStoreSerializedInWorkspace(message) && message.serialized ? [message.id] : []
+  const scopes = listWorkspacePayloadScopes(session)
+  const serializedMessageIds = scopes
+    .flatMap((scope) =>
+      scope.messages.flatMap((message) =>
+        shouldStoreSerializedInWorkspace(message) && message.serialized ? [message.id] : []
+      )
     )
     .join(',')
-  const toolResultIds = Object.keys(collectToolResults(session)).sort().join(',')
+  const toolResultIds = scopes
+    .flatMap((scope) => Object.keys(collectToolResults(scope)))
+    .toSorted()
+    .join(',')
 
   return `${session.id}|serialized:${serializedMessageIds}|tools:${toolResultIds}`
 }
@@ -286,9 +308,11 @@ export function buildSessionWorkspacePayloadSnapshot(
 ): ChatSessionWorkspacePayloadSnapshot {
   return {
     sessionId: session.id,
-    userMessages: collectUserMessages(session),
-    assistantMessages: collectAssistantMessages(session),
-    toolResults: collectToolResults(session),
+    userMessages: mergePayloadMaps(listWorkspacePayloadScopes(session).map(collectUserMessages)),
+    assistantMessages: mergePayloadMaps(
+      listWorkspacePayloadScopes(session).map(collectAssistantMessages)
+    ),
+    toolResults: mergePayloadMaps(listWorkspacePayloadScopes(session).map(collectToolResults)),
   }
 }
 
@@ -339,7 +363,10 @@ export function applyWorkspacePayloadSnapshotToSession(
 ): ChatSession {
   let didChange = false
 
-  const messages = session.messages.map((message) => {
+  const hydrateScope = <TScope extends Pick<ChatSession | ChatWorkspaceContext, 'messages' | 'trace'>>(
+    scope: TScope
+  ): TScope => {
+    const messages = scope.messages.map((message) => {
     let nextMessage = message
 
     if (message.serializedStoredInWorkspace && !message.serialized) {
@@ -382,7 +409,7 @@ export function applyWorkspacePayloadSnapshotToSession(
     }
   })
 
-  const trace = session.trace.map((event) => {
+    const trace = scope.trace.map((event) => {
     const hydrated = hydrateToolResultEvent(event, snapshot.toolResults)
     if (hydrated !== event) {
       didChange = true
@@ -390,11 +417,22 @@ export function applyWorkspacePayloadSnapshotToSession(
     return hydrated
   })
 
+    return {
+      ...scope,
+      messages,
+      trace,
+    }
+  }
+
+  const hydratedSessionProjection = hydrateScope(session)
+  const workspaceContexts = isArray(session.workspaceContexts)
+    ? session.workspaceContexts.map((context) => hydrateScope(context))
+    : session.workspaceContexts
+
   return didChange
     ? {
-        ...session,
-        messages,
-        trace,
+        ...hydratedSessionProjection,
+        workspaceContexts,
       }
     : session
 }

@@ -71,6 +71,16 @@ function mergeLockedPromptFeatures(
   return normalizePromptFeatures([...promptFeatures, ...lockedPromptFeatures])
 }
 
+export function resolveChatComposerWorkspaceContextDraftScopeKey(session: {
+  id: string
+  activeWorkspaceContextId?: LooseOptional<string>
+}): string {
+  const workspaceContextId = session.activeWorkspaceContextId?.trim() ?? ''
+  if (workspaceContextId.isBlank) return session.id
+
+  return `${session.id}:workspace:${workspaceContextId}`
+}
+
 export function useChatPageComposerDraftQueueSubmission({
   clearPreflightNotice,
   config,
@@ -93,8 +103,9 @@ export function useChatPageComposerDraftQueueSubmission({
   validateBeforeSend,
 }: UseChatPageComposerSurfaceParams): UseChatPageComposerDraftQueueSubmissionReturn {
   const { abandonInFlightRequests, completeIfActive, isActive, start } = useMonotonicAsyncRequest()
+  const composerDraftScopeKey = resolveChatComposerWorkspaceContextDraftScopeKey(currentSession)
 
-  useChatPageComposerMonotonicSessionSync(currentSession.id, abandonInFlightRequests)
+  useChatPageComposerMonotonicSessionSync(composerDraftScopeKey, abandonInFlightRequests)
 
   const isAwaitingConfirmation = runtime.status === 'awaiting-confirmation'
   const isAwaitingInput = runtime.status === 'awaiting-input'
@@ -137,7 +148,10 @@ export function useChatPageComposerDraftQueueSubmission({
     skills,
   })
 
-  const activeProjectRoot = loadPersistedSessionWorkspace(currentSession.id).activeRoot
+  const activeProjectRoot =
+    currentSession.projectRef?.trim() ||
+    loadPersistedSessionWorkspace(currentSession.id).activeRoot?.trim() ||
+    null
   const activeOrchestratorProjectKey =
     currentSession.space === WorkspaceSpaceKind.Project && !currentSession.pureChatMode
       ? activeProjectRoot?.trim() || currentSession.projectRef?.trim() || null
@@ -147,7 +161,7 @@ export function useChatPageComposerDraftQueueSubmission({
     enabledSkillIds: composerOptions.enabledSkillIds,
     isAwaitingInput,
     orchestratorScopeKey: activeOrchestratorProjectKey,
-    sessionId: currentSession.id,
+    sessionId: composerDraftScopeKey,
   })
   const composerDraftLatest = useLatest(composerDraft)
   const { draft } = composerDraft
@@ -200,10 +214,12 @@ export function useChatPageComposerDraftQueueSubmission({
   const planModePreflight = usePlanModePreflight({
     enabled: agentSurfaceId !== 'memory-manager',
     locale,
+    scopeKey: composerDraftScopeKey,
   })
   const goalModePreflight = useGoalModePreflight({
     enabled: agentSurfaceId !== 'memory-manager',
     locale,
+    scopeKey: composerDraftScopeKey,
   })
   const planModePreflightCard =
     goalModePreflight.goalModePreflightCard ?? planModePreflight.planModePreflightCard
@@ -217,7 +233,7 @@ export function useChatPageComposerDraftQueueSubmission({
   const showPendingPreflightDecision = useMemoizedFn((input: string): void => {
     setPendingPreflightDecisionMessage(
       createPreflightDecisionPendingMessage({
-        id: `preflight-decision-${currentSession.id}-${Date.now()}`,
+        id: `preflight-decision-${composerDraftScopeKey}-${Date.now()}`,
         input,
         createdAt: Date.now(),
       })
@@ -226,6 +242,9 @@ export function useChatPageComposerDraftQueueSubmission({
   const clearPendingPreflightDecision = useMemoizedFn((): void => {
     setPendingPreflightDecisionMessage(null)
   })
+  useEffect(() => {
+    setPendingPreflightDecisionMessage(null)
+  }, [composerDraftScopeKey])
   const resolveComposerOptionsBeforeSend = useMemoizedFn(
     async ({
       input,
@@ -273,6 +292,7 @@ export function useChatPageComposerDraftQueueSubmission({
   usePromptFeaturesEnabledBridge({
     onPromptFeaturesEnabled: handlePromptFeaturesEnabled,
     sessionId: currentSession.id,
+    workspaceContextId: currentSession.activeWorkspaceContextId,
   })
 
   const submitQueuedComposerDraft = useMemoizedFn(
@@ -296,7 +316,7 @@ export function useChatPageComposerDraftQueueSubmission({
 
   const queuedComposerDrafts = useQueuedComposerDrafts({
     isRunBlocked: hasActiveRun || hasDeferredQueuedMessages || isAwaitingInteraction,
-    sessionId: currentSession.id,
+    sessionId: composerDraftScopeKey,
     submitDraft: submitQueuedComposerDraft,
   })
   const queuedDrafts = queuedComposerDrafts.drafts

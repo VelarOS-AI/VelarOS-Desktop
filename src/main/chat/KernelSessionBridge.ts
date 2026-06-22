@@ -19,6 +19,7 @@ import {
   KernelSessionPolicy,
   KernelSessionRunCoordinator,
 } from '@velaros/agent-runtime'
+import { createChatStreamScopeKey, readChatStreamSourceSessionId } from '@velaros/core/chat-stream'
 import { AppError } from '@velaros/core/error'
 import type {
   ChatSendRequest,
@@ -39,6 +40,11 @@ import type {
 interface PendingKernelChatRun {
   window: BrowserWindow
   payload: ChatSendRequest
+}
+
+interface KernelScopeSource {
+  sessionId: string
+  workspaceContextId: Nullable<string>
 }
 
 const DefaultKernelBackgroundJobStalledAfterMs = 120_000
@@ -68,6 +74,7 @@ class ChatKernelSessionBridge {
   private readonly policy: KernelSessionPolicy
   private readonly backgroundJobManager: KernelBackgroundJobManager
   private readonly pendingRuns = new Map<string, PendingKernelChatRun[]>()
+  private readonly scopeSources = new Map<string, KernelScopeSource>()
   private nextInputId = 1
 
   constructor(private readonly options: ChatKernelSessionBridgeOptions) {
@@ -84,34 +91,42 @@ class ChatKernelSessionBridge {
   }
 
   public async send(window: BrowserWindow, payload: ChatSendRequest): Promise<void> {
-    const input = this.buildSendInput(payload)
+    const scopeId = this.rememberPayloadScope(payload)
+    const input = this.buildSendInput(payload, scopeId)
     if (!isPresent(input)) {
       void this.runExecutionCoordinator(window, payload)
       return
     }
 
     const run: PendingKernelChatRun = { window, payload }
-    this.enqueue(payload.sessionId, run)
+    this.enqueue(scopeId, run)
     try {
       await this.controller.send(input)
     } catch (error) {
-      this.removePending(payload.sessionId, run)
+      this.removePending(scopeId, run)
       throw error
     }
   }
 
-  public async cancel(sessionId: string): Promise<KernelCancelResult> {
-    return this.controller.cancel({ sessionId })
+  public async cancel(
+    input: string | { sessionId: string; workspaceContextId?: LooseOptional<string> }
+  ): Promise<KernelCancelResult> {
+    const source = isString(input)
+      ? { sessionId: input, workspaceContextId: null }
+      : { sessionId: input.sessionId, workspaceContextId: toNullable(input.workspaceContextId) }
+    const scopeId = this.rememberScope(source.sessionId, source.workspaceContextId)
+    return this.controller.cancel({ sessionId: scopeId })
   }
 
   public async provideGuidance(
     payload: ExecutionProvideGuidanceRequest,
     message: ModelMessage
   ): Promise<void> {
+    const scopeId = this.rememberScope(payload.sessionId, payload.workspaceContextId)
     const content = payload.message.textBlocks.join('\n').trim()
     const input = {
-      id: payload.message.messageId ?? this.createInputId(payload.sessionId),
-      sessionId: payload.sessionId,
+      id: payload.message.messageId ?? this.createInputId(scopeId),
+      sessionId: scopeId,
       role: 'user' as const,
       content,
       delivery: this.policy.resolveDelivery({ kind: 'guidance' }),
@@ -124,32 +139,49 @@ class ChatKernelSessionBridge {
     await this.controller.steer(input)
     await this.options.executionService.provideGuidanceForSourceSession({
       sessionId: payload.sessionId,
+      ...(isNonBlankString(payload.workspaceContextId)
+        ? { workspaceContextId: payload.workspaceContextId.trim() }
+        : {}),
       message,
     })
   }
 
   public async answer(payload: ExecutionProvideInputRequest): Promise<void> {
-    await this.controller.answer(payload satisfies KernelControllerAnswerInput)
+    await this.controller.answer({
+      ...payload,
+      sessionId: this.rememberScope(payload.sessionId, payload.workspaceContextId),
+    } satisfies KernelControllerAnswerInput)
   }
 
   public async approve(payload: ExecutionResolveConfirmationRequest): Promise<void> {
+    const scopeId = this.rememberScope(payload.sessionId, payload.workspaceContextId)
     await this.controller.approve({
-      sessionId: payload.sessionId,
+      sessionId: scopeId,
       approved: payload.approved,
       rejectionMessage: payload.rejectionMessage,
       approvalPayload: payload.userActionCardResults,
     } satisfies KernelControllerApprovalInput)
   }
 
-  public async runtimeStatus(sessionId: string): Promise<KernelRuntimeStatus> {
-    return this.controller.runtimeStatus({ sessionId })
+  public async runtimeStatus(
+    sessionId: string,
+    workspaceContextId?: LooseOptional<string>
+  ): Promise<KernelRuntimeStatus> {
+    return this.controller.runtimeStatus({
+      sessionId: this.rememberScope(sessionId, workspaceContextId),
+    })
   }
 
   public pendingInteraction(
     sessionId: string,
-    kind: ExecutionPendingInteractionKind
+    kind: ExecutionPendingInteractionKind,
+    workspaceContextId?: LooseOptional<string>
   ): Nullable<ExecutionPendingInteractionSnapshot> {
-    return this.options.executionService.getPendingInteractionForSourceSession(sessionId, kind)
+    return this.options.executionService.getPendingInteractionForSourceSession(
+      sessionId,
+      kind,
+      workspaceContextId
+    )
   }
 
   private createController(): KernelSessionController {
@@ -186,30 +218,37 @@ class ChatKernelSessionBridge {
         await this.inputStore.promoteSteers(input.sessionId)
       },
       answer: async (input) => {
+        const source = this.resolveScopeSource(input.sessionId)
         this.options.executionService.provideInputForSourceSession({
-          sessionId: input.sessionId,
+          sessionId: source.sessionId,
+          workspaceContextId: toOptional(source.workspaceContextId),
           answer: input.answer,
         })
       },
       approve: async (input) => {
+        const source = this.resolveScopeSource(input.sessionId)
         this.options.executionService.resolveConfirmationForSourceSession({
-          sessionId: input.sessionId,
+          sessionId: source.sessionId,
+          workspaceContextId: toOptional(source.workspaceContextId),
           approved: input.approved,
           rejectionMessage: input.rejectionMessage,
           userActionCardResults: input.approvalPayload as any,
         })
       },
       runtimeStatus: async (target) => {
+        const source = this.resolveScopeSource(target.sessionId)
         const queuedInputs = await this.inputStore.countPending(target.sessionId)
         return this.policy.resolveRuntimeStatus({
           hasPendingConfirmation:
             this.options.executionService.hasPendingInteractionForSourceSession(
-              target.sessionId,
-              'confirmation'
+              source.sessionId,
+              'confirmation',
+              source.workspaceContextId
             ),
           hasPendingInput: this.options.executionService.hasPendingInteractionForSourceSession(
-            target.sessionId,
-            'input'
+            source.sessionId,
+            'input',
+            source.workspaceContextId
           ),
           running: this.runCoordinator.isRunning(target.sessionId),
           cancelRequested: false,
@@ -221,7 +260,11 @@ class ChatKernelSessionBridge {
         this.runCoordinator.interrupt(target.sessionId)
         this.clearPending(target.sessionId)
         this.backgroundJobManager.cancelSession(target.sessionId)
-        const aborted = this.options.executionService.abortSourceSession(target.sessionId)
+        const source = this.resolveScopeSource(target.sessionId)
+        const aborted = this.options.executionService.abortSourceSession(
+          source.sessionId,
+          source.workspaceContextId
+        )
         try {
           await this.inputStore.cancel(target.sessionId)
         } finally {
@@ -236,7 +279,10 @@ class ChatKernelSessionBridge {
     })
   }
 
-  private buildSendInput(payload: ChatSendRequest): Nullable<KernelControllerSendInput> {
+  private buildSendInput(
+    payload: ChatSendRequest,
+    scopeId: string
+  ): Nullable<KernelControllerSendInput> {
     if (!isArray(payload.messages)) return null
 
     const latestUserMessage = this.findLatestUserMessage(payload.messages)
@@ -246,8 +292,8 @@ class ChatKernelSessionBridge {
     if (content.isBlank) return null
 
     return {
-      id: latestUserMessage.messageId ?? this.createInputId(payload.sessionId),
-      sessionId: payload.sessionId,
+      id: latestUserMessage.messageId ?? this.createInputId(scopeId),
+      sessionId: scopeId,
       role: 'user',
       content,
       metadata: {
@@ -329,7 +375,7 @@ class ChatKernelSessionBridge {
     payload: ChatSendRequest
   ): Promise<void> {
     try {
-      const options = this.buildExecutionRunOptions(payload.sessionId)
+      const options = this.buildExecutionRunOptions(this.rememberPayloadScope(payload))
       await this.options.executionCoordinator.run(window, payload, options)
     } catch (error) {
       this.log.error('聊天执行异步失败', AppError.from(error))
@@ -367,6 +413,30 @@ class ChatKernelSessionBridge {
           content: buildInternalFollowUpContent(backgroundUpdate),
         },
       ],
+    }
+  }
+
+  private rememberPayloadScope(payload: ChatSendRequest): string {
+    return this.rememberScope(payload.sessionId, payload.workspaceContextId)
+  }
+
+  private rememberScope(
+    sessionId: string,
+    workspaceContextId?: LooseOptional<string>
+  ): string {
+    const normalizedContextId = workspaceContextId?.trim() || null
+    const scopeId = createChatStreamScopeKey(sessionId, normalizedContextId)
+    this.scopeSources.set(scopeId, {
+      sessionId,
+      workspaceContextId: normalizedContextId,
+    })
+    return scopeId
+  }
+
+  private resolveScopeSource(scopeId: string): KernelScopeSource {
+    return this.scopeSources.get(scopeId) ?? {
+      sessionId: readChatStreamSourceSessionId(scopeId),
+      workspaceContextId: null,
     }
   }
 }

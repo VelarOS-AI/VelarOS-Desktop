@@ -24,6 +24,14 @@ const WorkerThreadOutputTruncatedSuffix = '\n...'
 const WorkerThreadReconnectStatusPattern =
   /^(?:重连中 \d+\/\d+|等待网络恢复 · 第 \d+ 次重连)$/u
 
+function resolveWorkerThreadActivationId(payload: StreamWorkerThreadPayload): string {
+  return payload.activationId?.trim() || payload.threadId
+}
+
+function resolveStoredWorkerThreadActivationId(thread: ChatWorkerThread): string {
+  return thread.activationId?.trim() || thread.threadId
+}
+
 function limitWorkerThreadOutput(value: Nullable<string>): Nullable<string> {
   if (!isPresent(value) || value.length <= WorkerThreadOutputMaxChars) return value
 
@@ -48,22 +56,22 @@ function formatWorkerThreadRuntimeState(
 }
 
 function nextWorkerMessageId(
-  threadId: string,
+  messageScopeId: string,
   role: ChatMessage['role'],
   messages: readonly ChatMessage[]
 ): string {
-  return `${threadId}:${role}:${messages.length + 1}`
+  return `${messageScopeId}:${role}:${messages.length + 1}`
 }
 
 function createWorkerMessage(
-  threadId: string,
+  messageScopeId: string,
   role: ChatMessage['role'],
   blocks: ContentBlock[],
   timestamp: number,
   messages: readonly ChatMessage[]
 ): ChatMessage {
   return {
-    id: nextWorkerMessageId(threadId, role, messages),
+    id: nextWorkerMessageId(messageScopeId, role, messages),
     role,
     blocks,
     timestamp,
@@ -76,7 +84,7 @@ function replaceLastMessage(messages: ChatMessage[], nextMessage: ChatMessage): 
 
 function appendAssistantBlock(
   messages: ChatMessage[],
-  threadId: string,
+  messageScopeId: string,
   block: ContentBlock,
   timestamp: number
 ): ChatMessage[] {
@@ -88,12 +96,12 @@ function appendAssistantBlock(
       timestamp,
     })
 
-  return [...messages, createWorkerMessage(threadId, 'assistant', [block], timestamp, messages)]
+  return [...messages, createWorkerMessage(messageScopeId, 'assistant', [block], timestamp, messages)]
 }
 
 function appendTextDelta(
   messages: ChatMessage[],
-  threadId: string,
+  messageScopeId: string,
   text: string,
   timestamp: number
 ): ChatMessage[] {
@@ -114,7 +122,7 @@ function appendTextDelta(
       timestamp,
     })
 
-  return appendAssistantBlock(messages, threadId, { type: 'text', text }, timestamp)
+  return appendAssistantBlock(messages, messageScopeId, { type: 'text', text }, timestamp)
 }
 
 function replaceAssistantText(
@@ -436,20 +444,21 @@ function applyWorkerThreadPayloadToMessages(
   payload: StreamWorkerThreadPayload
 ): ChatWorkerThread {
   let messages = thread.messages
+  const messageScopeId = resolveStoredWorkerThreadActivationId(thread)
 
   if (payload.chatEvent) {
     messages = applyChatEventToMessages(
       messages,
-      payload.threadId,
+      messageScopeId,
       payload.chatEvent,
       payload.timestamp
     )
   } else if (payload.text && payload.event === 'delta') {
-    messages = appendTextDelta(messages, payload.threadId, payload.text, payload.timestamp)
+    messages = appendTextDelta(messages, messageScopeId, payload.text, payload.timestamp)
   } else if (payload.text && payload.event !== 'status') {
     messages = replaceAssistantText(
       messages,
-      payload.threadId,
+      messageScopeId,
       payload.text,
       payload.timestamp,
       payload.error ? 'error' : 'default'
@@ -457,7 +466,7 @@ function applyWorkerThreadPayloadToMessages(
   } else if (payload.error) {
     messages = appendAssistantBlock(
       messages,
-      payload.threadId,
+      messageScopeId,
       { type: 'text', text: payload.error, tone: 'error' },
       payload.timestamp
     )
@@ -472,6 +481,7 @@ function applyWorkerThreadPayloadToMessages(
 function createWorkerThread(payload: StreamWorkerThreadPayload): ChatWorkerThread {
   const thread = {
     threadId: payload.threadId,
+    activationId: resolveWorkerThreadActivationId(payload),
     taskId: (toNullable(payload.taskId)),
     nodeId: (toNullable(payload.nodeId)),
     title: payload.title,
@@ -511,6 +521,7 @@ function mergeWorkerThread(
 
   const merged = {
     ...existing,
+    activationId: payload.activationId ?? existing.activationId,
     taskId: payload.taskId ?? existing.taskId,
     nodeId: payload.nodeId ?? existing.nodeId,
     title: payload.title || existing.title,
@@ -537,8 +548,9 @@ export function applyWorkerThreadEventToSession(
   session: ChatSession,
   payload: StreamWorkerThreadPayload
 ): ChatSession {
+  const activationId = resolveWorkerThreadActivationId(payload)
   const existingIndex = session.workerThreads.findIndex(
-    (thread) => thread.threadId === payload.threadId
+    (thread) => resolveStoredWorkerThreadActivationId(thread) === activationId
   )
   const workerThreads =
     existingIndex >= 0

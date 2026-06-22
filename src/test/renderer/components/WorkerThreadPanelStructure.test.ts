@@ -61,15 +61,16 @@ test('worker thread panel uses disclosure cards and renders completed detail inl
   assert.match(source, /className=\{styles\.workerThreadTarget\}/u)
   assert.match(source, /const threadIsActive = isWorkerThreadActive\(thread\)/u)
   assert.match(source, /const \[expandedCompletedThreadIds,\s*setExpandedCompletedThreadIds\]/u)
+  assert.match(source, /const displayThreadId = thread\.activationId \|\| thread\.threadId/u)
   assert.match(
     source,
-    /const threadIsOpen =\s*!threadIsActive && expandedCompletedThreadIds\.has\(thread\.threadId\)/u
+    /const threadIsOpen =\s*!threadIsActive && expandedCompletedThreadIds\.has\(displayThreadId\)/u
   )
   assert.match(source, /open=\{threadIsOpen\}/u)
   assert.match(source, /showCaret=\{!threadIsActive\}/u)
   assert.match(
     source,
-    /onOpenChange=\{\s*threadIsActive\s*\?\s*undefined\s*:\s*\(open\) => handleWorkerThreadOpenChange\(thread, open\)\s*\}/u
+    /onOpenChange=\{\s*threadIsActive\s*\?\s*undefined\s*:\s*\(open\) => handleWorkerThreadOpenChange\(thread, displayThreadId, open\)\s*\}/u
   )
   assert.match(source, /onClick=\{\s*threadIsActive\s*\?/u)
   assert.match(source, /if \(isWorkerThreadActive\(thread\)\)/u)
@@ -86,7 +87,7 @@ test('worker thread panel uses disclosure cards and renders completed detail inl
   assert.match(source, /<span className=\{styles\.workerThreadTarget\}>\{targetText\}<\/span>/u)
   assert.match(
     source,
-    /meta=\{\s*threadIsActive \? \(\s*<WorkerThreadStopButton sessionId=\{sessionId\} thread=\{thread\} \/>\s*\) : undefined\s*\}/u
+    /meta=\{\s*threadIsActive \? \(\s*<WorkerThreadStopButton[\s\S]*sessionId=\{sessionId\}[\s\S]*workspaceContextId=\{workspaceContextId\}[\s\S]*thread=\{thread\}[\s\S]*\/>\s*\) : undefined\s*\}/u
   )
   assert.doesNotMatch(source, /workerThreadHeaderActions/u)
   assert.doesNotMatch(source, /workerThreadRunningDot/u)
@@ -357,6 +358,9 @@ test('worker thread panel uses disclosure cards and renders completed detail inl
   )
   assert.match(body, /createWorkerThreadTranscriptMessages/u)
   assert.match(body, /<ChatTranscript/u)
+  assert.doesNotMatch(body, /AssistantMessageSegments/u)
+  assert.doesNotMatch(body, /MessageBubble/u)
+  assert.doesNotMatch(body, /ToolActivityDisclosure/u)
 
   const summaryIndex = source.indexOf("'workerThreadSummaryGrid'")
   const bodyIndex = detailPanel.indexOf('<WorkerThreadThreadBody')

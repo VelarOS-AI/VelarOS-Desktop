@@ -11,20 +11,29 @@ export type { DebugNetworkEntry } from './debugTraceTypes'
 const EMPTY_NETWORK_ENTRIES: ReturnType<typeof getDebugNetworkEntries> = []
 
 const networkSnapshotCache: {
-  current: {
-    sessionId: string
+  current: Nullable<{
+    scopeKey: string
     storeRevision: number
     snapshot: ReturnType<typeof getDebugNetworkEntries>
-  } | null
+  }>
 } = { current: null }
 
-function getStableNetworkSnapshot(sessionId?: LooseOptional<string>) {
-  return readStableDebugTraceSnapshot(sessionId ?? undefined, getDebugNetworkEntries, networkSnapshotCache)
+function getStableNetworkSnapshot(
+  sessionId?: LooseOptional<string>,
+  workspaceContextId?: LooseOptional<string>
+) {
+  return readStableDebugTraceSnapshot(
+    sessionId,
+    workspaceContextId,
+    getDebugNetworkEntries,
+    networkSnapshotCache
+  )
 }
 
 export function useDebugNetworkTrace(
   enabled: boolean,
-  sessionId?: LooseOptional<string>
+  sessionId?: LooseOptional<string>,
+  workspaceContextId?: LooseOptional<string>
 ) {
   const subscribe = useCallback(
     (listener: () => void) => {
@@ -36,8 +45,8 @@ export function useDebugNetworkTrace(
   )
 
   const getSnapshot = useCallback(
-    () => (enabled ? getStableNetworkSnapshot(sessionId) : EMPTY_NETWORK_ENTRIES),
-    [enabled, sessionId]
+    () => (enabled ? getStableNetworkSnapshot(sessionId, workspaceContextId) : EMPTY_NETWORK_ENTRIES),
+    [enabled, sessionId, workspaceContextId]
   )
 
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)

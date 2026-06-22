@@ -1,10 +1,12 @@
+import { createChatStreamScopeKey } from '@velaros/core/chat-stream'
+
 import {
   getDebugTraceStoreRevision,
   subscribeDebugTraceStore,
 } from './debugTraceSessionStore'
 
 type SnapshotCache<T> = {
-  sessionId: string
+  scopeKey: string
   storeRevision: number
   snapshot: T
 }
@@ -14,21 +16,24 @@ export function subscribeDebugTraceExternalStore(listener: () => void): () => vo
 }
 
 export function readStableDebugTraceSnapshot<T>(
-  sessionId: string | undefined,
-  readEntries: (sessionId?: string) => T,
-  cache: { current: SnapshotCache<T> | null }
+  sessionId: LooseOptional<string>,
+  workspaceContextId: LooseOptional<string>,
+  readEntries: (sessionId?: LooseOptional<string>, workspaceContextId?: LooseOptional<string>) => T,
+  cache: { current: Nullable<SnapshotCache<T>> }
 ): T {
   const normalizedSessionId = trimmedStringOrEmpty(sessionId)
+  const normalizedContextId = trimmedStringOrEmpty(workspaceContextId)
+  const scopeKey = createChatStreamScopeKey(normalizedSessionId, toOptional(normalizedContextId))
   const storeRevision = getDebugTraceStoreRevision()
   if (
     cache.current &&
-    cache.current.sessionId === normalizedSessionId &&
+    cache.current.scopeKey === scopeKey &&
     cache.current.storeRevision === storeRevision
   ) return cache.current.snapshot
 
-  const snapshot = readEntries(normalizedSessionId || undefined)
+  const snapshot = readEntries(normalizedSessionId, toOptional(normalizedContextId))
   cache.current = {
-    sessionId: normalizedSessionId,
+    scopeKey,
     storeRevision,
     snapshot,
   }

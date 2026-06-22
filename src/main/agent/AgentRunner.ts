@@ -142,7 +142,7 @@ class AgentRunner {
   private readonly preservedWorkspaceSandboxes = new Map<string, WorkspaceSandbox>()
   /** session 级长生命周期 Crew Runtime，按 parentCrewSessionId 复用，跨 turn 存活。 */
   private readonly crewRuntimes = new Map<string, WorkspaceCrewRuntime>()
-  /** session 级 Crew browser 资源仲裁器，保护前台 WebView 和后台 external driver 池。 */
+  /** session 级 Crew browser 资源仲裁器，保护前台 WebView 和后台 CloakBrowser 池。 */
   private readonly crewBrowserLeaseCoordinators = new Map<
     string,
     WorkspaceCrewBrowserLeaseCoordinator
@@ -498,7 +498,7 @@ class AgentRunner {
           ? this.createWorkspaceSandboxApi(workspaceSandbox, 'primary')
           : undefined
         const sessionContextSnapshot =
-          await this.chatStateStore.loadSessionContextSnapshot(sessionId)
+          await this.chatStateStore.loadSessionContextSnapshot(sessionId, loopConfig.workspaceContextId)
         const workspaceCrew = this.createWorkspaceCrewRuntimeForTurn({
           parentCrewSessionId: sessionId,
           abortController,
@@ -1091,22 +1091,22 @@ class AgentRunner {
 
         try {
           if (driverKind === 'external') {
-            const launchExternalBrowserPage =
-              this.browserRuntime.launchExternalBrowserPage?.bind(this.browserRuntime)
-            if (!launchExternalBrowserPage) {
+            const launchBackgroundBrowserPage =
+              this.browserRuntime.launchBackgroundBrowserPage?.bind(this.browserRuntime)
+            if (!launchBackgroundBrowserPage) {
               coordinator.requestForegroundYield({
                 parentCrewSessionId: input.targetInstance.parentCrewSessionId,
                 instanceId: input.targetInstance.instanceId,
                 laneSourceSessionId: input.laneSourceSessionId,
-                reason: 'External browser driver is unavailable for background crew browser lane.',
+                reason: 'CloakBrowser driver is unavailable for background crew browser lane.',
               })
               throw new AppError(
                 'CONFLICT',
-                'Crew background browser delegate requires an external browser driver.'
+                'Crew background browser delegate requires a CloakBrowser driver.'
               )
             }
 
-            await launchExternalBrowserPage(browserSessionId, browserContext, {}, abortSignal)
+            await launchBackgroundBrowserPage(browserSessionId, browserContext, {}, abortSignal)
           }
 
           return await lease.runWithModelAction(action)
@@ -1144,6 +1144,8 @@ class AgentRunner {
 
     const readonly = input.envelope.constraints.readonly
     const browserTarget = input.targetInstance.spaceKind === WorkspaceSpaceKind.Browser
+    const backgroundBrowserTarget =
+      browserTarget && input.sourceInstance.instanceId !== input.targetInstance.instanceId
     const enabledToolCategories: ToolCategoryId[] = browserTarget
       ? ['general', 'browser']
       : readonly
@@ -1195,19 +1197,29 @@ class AgentRunner {
         activeToolCategories: enabledToolCategories,
       }
     )
+    const targetWorkspaceContextId =
+      input.targetInstance.instanceId === input.sourceInstance.instanceId
+        ? args.config.workspaceContextId
+        : input.laneSourceSessionId
     const targetConfig: AgentConfig = {
       ...args.config,
       sessionId: input.laneSourceSessionId,
+      workspaceContextId: targetWorkspaceContextId,
       abortController: delegateAbortController,
       workspaceSandboxEnabled: !readonly,
       promptFeatures: browserTarget ? [BrowserPromptFeatureId] : [],
+      browserControlMode: backgroundBrowserTarget ? 'code-first' : args.config.browserControlMode,
     }
     const targetDispatchConfig: AgentConfig = {
       ...args.dispatchConfig,
       sessionId: input.laneSourceSessionId,
+      workspaceContextId: targetWorkspaceContextId,
       abortController: delegateAbortController,
       workspaceSandboxEnabled: !readonly,
       promptFeatures: browserTarget ? [BrowserPromptFeatureId] : [],
+      browserControlMode: backgroundBrowserTarget
+        ? 'code-first'
+        : args.dispatchConfig.browserControlMode,
     }
     const targetToolContextRef: { current: Nullable<ToolContext> } = { current: null }
     const targetToolContext = this.contextHelper.buildToolContext({

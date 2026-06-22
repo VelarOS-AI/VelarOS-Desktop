@@ -26,6 +26,7 @@ import type { SoloExecutionService } from '../execution/Solo'
 import type { KnowledgeService } from '../knowledge/Service'
 import type { MemoryService } from '../memory/Service'
 import type { ModelService } from '../model/Service'
+import type { AppResourcePluginService } from '../resources/AppResourcePluginService'
 import type { ScheduledTaskService } from '../scheduler/ScheduledTaskService'
 import type { SystemDomainService } from '../system/domain/Service'
 import type { SystemService } from '../system/service/SystemService'
@@ -65,6 +66,8 @@ interface ServiceBundle {
   scheduledTaskService: ScheduledTaskService
   /** 工具注册、目录和启用状态。 */
   toolService: ToolService
+  /** 应用托管资源插件状态目录。 */
+  appResourcePluginService: AppResourcePluginService
   /** Agent 执行入口；需要在进程退出前 flush 节流持久化。 */
   executionService: ExecutionService
   /** 执行 runtime 中需要随窗口关闭释放的资源。 */

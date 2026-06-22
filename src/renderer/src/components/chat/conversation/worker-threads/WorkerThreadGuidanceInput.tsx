@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type ReactElement,useCallback, useRef, useState } from 'react'
+import { type KeyboardEvent, type ReactElement, useCallback, useRef, useState } from 'react'
 import { PaperPlaneRightIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 
 import { AppError } from '@velaros/core/error'
@@ -21,9 +21,11 @@ import { isWorkerThreadActive } from './workerThreadPresentation.pure'
 import styles from '@/styles/components/chat/ChatWindow.module.css'
 
 const WorkerThreadGuidanceInputMaxHeight = 96
+const log = Log.tag('worker-thread-guidance-input')
 
 export interface WorkerThreadGuidanceInputProps {
   sessionId: string
+  workspaceContextId?: LooseOptional<string>
   thread: ChatWorkerThread
   onGuidanceSent?: (message: ChatMessage) => void
 }
@@ -41,6 +43,7 @@ function createGuidanceUserMessage(threadId: string, text: string): ChatMessage 
 
 export function WorkerThreadGuidanceInput({
   sessionId,
+  workspaceContextId,
   thread,
   onGuidanceSent,
 }: WorkerThreadGuidanceInputProps): Nullable<ReactElement> {
@@ -59,6 +62,7 @@ export function WorkerThreadGuidanceInput({
       const response = Result.unwrap(
         await rendererIpc.chat.relaySubAgentGuidance({
           sessionId,
+          workspaceContextId: toOptional(workspaceContextId?.trim()),
           threadId: thread.threadId,
           message: trimmed,
         })
@@ -69,12 +73,17 @@ export function WorkerThreadGuidanceInput({
 
       onGuidanceSent?.(createGuidanceUserMessage(thread.threadId, trimmed))
       setMessage('')
-    } catch {
-      // Worker may have finished between typing and send; avoid noisy toasts.
+    } catch (error) {
+      log.debug('发送 worker thread 指导失败，可能已在输入期间结束', {
+        error: String(error),
+        sessionId,
+        workspaceContextId: toOptional(workspaceContextId?.trim()),
+        threadId: thread.threadId,
+      })
     } finally {
       setIsSending(false)
     }
-  }, [isSending, message, onGuidanceSent, sessionId, t, thread])
+  }, [isSending, message, onGuidanceSent, sessionId, t, thread, workspaceContextId])
 
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>): void {
     if (isComposingRef.current) return

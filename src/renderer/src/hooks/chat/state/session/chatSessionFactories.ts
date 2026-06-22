@@ -10,7 +10,12 @@ import type {
   ToolSurfaceProfileId,
 } from '@velaros/core/types'
 
-import type { ChatRuntimeState, ChatSession, ChatSessionKind } from '@hooks/chat'
+import type {
+  ChatRuntimeState,
+  ChatSession,
+  ChatSessionKind,
+  ChatWorkspaceContext,
+} from '@hooks/chat'
 
 import { createCheckpointTimeline } from './conversationCheckpoints.pure'
 import { createMainBranch } from './sessionBranches.pure'
@@ -19,6 +24,7 @@ let msgCounter = 0
 let traceCounter = 0
 let sessionCounter = 0
 let runCounter = 0
+let workspaceContextCounter = 0
 
 type ChatRuntimeProgressFields = Pick<
   ChatRuntimeState,
@@ -55,6 +61,8 @@ export const genId = (): string => `msg-${Date.now()}-${++msgCounter}`
 export const genTraceId = (): string => `trace-${Date.now()}-${++traceCounter}`
 export const genSessionId = (): string => `session-${Date.now()}-${++sessionCounter}`
 export const genRunId = (): string => `run-${Date.now()}-${++runCounter}`
+export const genWorkspaceContextId = (): string =>
+  `workspace-context-${Date.now()}-${++workspaceContextCounter}`
 
 export const makeTextBlock = (text: string, tone: TextBlock['tone'] = 'default'): TextBlock => ({
   type: 'text',
@@ -133,6 +141,101 @@ export const createRuntimeState = (): ChatRuntimeState => ({
   stickyDockItems: [],
 })
 
+type WorkspaceContextRuntimeFields = Omit<
+  ChatWorkspaceContext,
+  | 'id'
+  | 'title'
+  | 'space'
+  | 'rootPath'
+  | 'goalMode'
+  | 'selectedProvider'
+  | 'selectedModel'
+  | 'workspaceVersion'
+  | 'createdAt'
+  | 'updatedAt'
+>
+
+const createEmptyContextViewStore = (): ChatWorkspaceContext['contextViewStore'] => ({
+  activeViewId: null,
+  views: [],
+  maxViews: 8,
+})
+
+const createWorkspaceContextRuntimeFields = (createdAt: number): WorkspaceContextRuntimeFields => {
+  const mainBranch = createMainBranch(createdAt)
+  return {
+    messages: [],
+    messageRunMarkers: [],
+    isStreaming: false,
+    runtime: createRuntimeState(),
+    contextView: null,
+    contextViewStore: createEmptyContextViewStore(),
+    trace: [],
+    turnContexts: [],
+    debugNetworkTrace: [],
+    debugIpcTrace: [],
+    executionGraph: null,
+    workerThreads: [],
+    crewAgentRuns: [],
+    checkpoints: createCheckpointTimeline(),
+    headSnapshot: null,
+    branches: [mainBranch],
+    activeBranchId: mainBranch.id,
+    workspaceSourceRoot: null,
+    messagePaging: {
+      loadedFromIndex: 0,
+      totalCount: 0,
+    },
+  }
+}
+
+function deriveWorkspaceContextTitle(rootPath: Nullable<string>, fallback: string): string {
+  if (!rootPath) return fallback
+  const parts = rootPath.split('/').filter((part) => !!part)
+  return parts.at(-1) || fallback
+}
+
+export interface CreateWorkspaceContextOptions {
+  id?: string
+  title?: string
+  space?: WorkspaceSpaceKindValue
+  rootPath?: LooseOptional<string>
+  goalMode?: boolean
+  selectedProvider?: LooseOptional<ChatProviderId>
+  selectedModel?: string
+  workspaceVersion?: number
+  createdAt?: number
+  updatedAt?: number
+}
+
+export function createWorkspaceContext({
+  id = genWorkspaceContextId(),
+  title,
+  space = WorkspaceSpaceKind.Project,
+  rootPath = null,
+  goalMode = false,
+  selectedProvider = null,
+  selectedModel = '',
+  workspaceVersion = 0,
+  createdAt = Date.now(),
+  updatedAt = createdAt,
+}: CreateWorkspaceContextOptions = {}): ChatWorkspaceContext {
+  const normalizedRootPath = toNullable(rootPath?.trim())
+  return {
+    id,
+    title: title?.trim() || deriveWorkspaceContextTitle(normalizedRootPath, 'Workspace'),
+    space,
+    rootPath: normalizedRootPath,
+    goalMode: space === WorkspaceSpaceKind.System ? false : goalMode,
+    selectedProvider,
+    selectedModel: selectedModel.trim(),
+    workspaceVersion,
+    createdAt,
+    updatedAt,
+    ...createWorkspaceContextRuntimeFields(createdAt),
+  }
+}
+
 export function createSession(
   id = genSessionId(),
   createdAt = Date.now(),
@@ -169,46 +272,24 @@ export function createSession(
     projectRef: toNullable(projectRef?.trim()),
     workspaceVersion: 0,
   }
-  const sessionConversation = {
-    messages: [],
-    messageRunMarkers: [],
-  }
-  const sessionRuntime = {
-    isStreaming: false,
-    runtime: createRuntimeState(),
-    contextView: null,
-    contextViewStore: {
-      activeViewId: null,
-      views: [],
-      maxViews: 8,
-    },
-    trace: [],
-    turnContexts: [],
-    debugNetworkTrace: [],
-    debugIpcTrace: [],
-    executionGraph: null,
-    workerThreads: [],
-    crewAgentRuns: [],
-    checkpoints: createCheckpointTimeline(),
-    headSnapshot: null,
-    messagePaging: {
-      loadedFromIndex: 0,
-      totalCount: 0,
-    },
-  }
-  const mainBranch = createMainBranch(createdAt)
-  const sessionBranches = {
-    branches: [mainBranch],
-    activeBranchId: mainBranch.id,
-    workspaceSourceRoot: null,
-  }
+  const activeWorkspaceContext = createWorkspaceContext({
+    space,
+    rootPath: toNullable(projectRef?.trim()),
+    goalMode: sessionConfiguration.goalMode,
+    selectedProvider,
+    selectedModel,
+    workspaceVersion: sessionConfiguration.workspaceVersion,
+    createdAt,
+    updatedAt: createdAt,
+  })
+  const activeWorkspaceProjection = createWorkspaceContextRuntimeFields(createdAt)
 
   return {
     ...sessionIdentity,
     ...sessionConfiguration,
-    ...sessionConversation,
-    ...sessionRuntime,
-    ...sessionBranches,
+    activeWorkspaceContextId: activeWorkspaceContext.id,
+    workspaceContexts: [activeWorkspaceContext],
+    ...activeWorkspaceProjection,
   }
 }
 

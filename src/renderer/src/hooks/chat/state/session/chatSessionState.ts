@@ -22,6 +22,7 @@ export {
   applyWorkspacePayloadSnapshotToSession,
   buildPersistableSessionWorkspacePayloads,
   buildSessionWorkspacePayloadStateFingerprint,
+  canSelectSessionWorkspaceContext,
   createInitialState,
   getActiveSession,
   getMostRecentSessionByKind,
@@ -29,10 +30,15 @@ export {
   MESSAGE_INITIAL_WINDOW,
   MESSAGE_LOAD_CHUNK,
   restoreSessionFromDisk,
+  selectOrCreateSessionProjectWorkspaceContext,
+  selectSessionWorkspaceContext,
   serializeSessionForDisk,
   sessionNeedsWorkspacePayloadHydration,
   sortSessions,
+  syncSessionActiveWorkspaceContext,
   updateActiveSession,
+  rewindSessionWorkspaceContextBeforeMessage,
+  updateSessionWorkspaceContextProjection,
 } from './chatSessionPersistence'
 export {
   appendAssistantRaw,

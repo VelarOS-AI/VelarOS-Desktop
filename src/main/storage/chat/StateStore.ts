@@ -22,8 +22,8 @@ import { asRecord, readStringScalar } from '@velaros/core/utils/unknownJsonRecor
 
 import { storagePathService } from '../core/PathService'
 
-/** v3 会话状态 manifest 文件名（位于隐藏系统工作区根目录）。 */
-const ChatSessionStateFileName = 'manifest-v3.json'
+/** v4 会话状态 manifest 文件名（位于隐藏系统工作区根目录）。 */
+const ChatSessionStateFileName = 'manifest-v4.json'
 /** 子 Agent 执行线程独立文件名（位于隐藏系统工作区根目录）。 */
 const ChatWorkerThreadsFileName = 'worker-threads-v1.json'
 /** 子 Agent 执行线程详情目录名（每个线程一个文件，按需加载）。 */
@@ -31,7 +31,7 @@ const WorkerThreadDetailDirectoryName = 'worker-thread-details'
 /** 记录 renderer 最后 active session 的轻量元数据文件。 */
 const ChatActiveSessionStateFileName = 'active-session-v1.json'
 /** manifest  schema 版本；与 renderer 保存的 ChatSessionStateSaveSnapshot.version 对齐。 */
-const SessionStateSchemaVersion = 3
+const SessionStateSchemaVersion = 4
 const ActiveSessionStateSchemaVersion = 1
 /** 单 chunk 最多消息条数；影响随机读放大与 manifest.chunks 数量。 */
 const MessageChunkSize = 64
@@ -67,7 +67,7 @@ interface MessageTimelineRef {
 }
 
 /**
- * 磁盘 manifest 根结构（manifest-v3.json）。
+ * 磁盘 manifest 根结构（manifest-v4.json）。
  * session 字段不含 messages 数组——消息只在 chunks 里。
  */
 interface SessionManifestV3 {
@@ -112,6 +112,7 @@ interface StoredWorkerThreadsFile {
 interface StoredWorkerThreadDetailFile {
   version: 1
   sessionId: string
+  workspaceContextId?: LooseOptional<string>
   threadId: string
   workerThread: Record<string, unknown>
 }
@@ -150,10 +151,10 @@ interface TimelineWindow {
   messagePaging: Nullable<{ loadedFromIndex: number; totalCount: number }>
 }
 
-/** parseSessionSaveInput 输出：session 元数据 + 可选显式 timelines。 */
+/** parseSessionSaveInput 输出：session 元数据 + 显式 timelines。 */
 interface ParsedSessionSaveInput {
   session: Record<string, any>
-  timelines: Nullable<TimelineSaveInput[]>
+  timelines: TimelineSaveInput[]
   workerThreads: Array<Record<string, unknown>>
 }
 
@@ -162,11 +163,11 @@ interface EvidenceLedgerCandidate {
 }
 
 /**
- * 会话**完整状态**磁盘存储（`schema v3`）。
+ * 会话**完整状态**磁盘存储（`schema v4`）。
  *
  * ## 布局（每个隐藏系统/共享工作区）
  * ```
- * manifest-v3.json          ← 轻量元数据 + `timeline`/`chunk` 索引
+ * manifest-v4.json          ← 轻量元数据 + `timeline`/`chunk` 索引
  * messages/{hash(timelineKey)}/
  *   00000000.json             ← 最多 64 条 `ChatMessage`
  *   00000064.json
@@ -193,13 +194,13 @@ class ChatStateStore {
   /**
    * 异步保存会话状态。
    *
-   * @param input v3 {@link ChatSessionStateSaveSnapshot} 或 legacy 整包 JSON 字符串
+   * @param input v4 {@link ChatSessionStateSaveSnapshot}
    *
    * 无内容变化（manifest fingerprint 相同）时 early return，不写盘。
    */
   public async saveSession(
     sessionId: string,
-    input: string | ChatSessionStateSaveSnapshot,
+    input: ChatSessionStateSaveSnapshot,
     options: ChatSessionStateSaveOptions = {}
   ): Promise<void> {
     return this.runSerializedSessionWrite(sessionId, () =>
@@ -209,7 +210,7 @@ class ChatStateStore {
 
   private async saveSessionNow(
     sessionId: string,
-    input: string | ChatSessionStateSaveSnapshot,
+    input: ChatSessionStateSaveSnapshot,
     options: ChatSessionStateSaveOptions
   ): Promise<void> {
     const parsed = this.parseSessionSaveInput(sessionId, input)
@@ -219,7 +220,7 @@ class ChatStateStore {
     const dir = storagePathService.getSessionWorkspaceDir(sessionId)
     const manifestPath = this.getManifestPathInDir(dir)
     const manifest = await this.loadManifestFromPath(manifestPath)
-    const timelineInputs = parsed.timelines ?? this.collectTimelineSaveInputs(parsed.session)
+    const timelineInputs = parsed.timelines
     if (this.shouldIgnoreDestructiveEmptySave(timelineInputs, manifest)) {
       Log.tag('ChatStateStore').warn('ignored empty session snapshot over existing messages', {
         sessionId,
@@ -285,7 +286,7 @@ class ChatStateStore {
   /** beforeunload 同步保存；逻辑同 {@link saveSession}，使用 sync IO。 */
   public saveSessionSync(
     sessionId: string,
-    input: string | ChatSessionStateSaveSnapshot,
+    input: ChatSessionStateSaveSnapshot,
     options: ChatSessionStateSaveOptions = {}
   ): void {
     const parsed = this.parseSessionSaveInput(sessionId, input)
@@ -295,7 +296,7 @@ class ChatStateStore {
     const dir = storagePathService.getSessionWorkspaceDir(sessionId)
     const manifestPath = this.getManifestPathInDir(dir)
     const manifest = this.loadManifestFromPathSync(manifestPath)
-    const timelineInputs = parsed.timelines ?? this.collectTimelineSaveInputs(parsed.session)
+    const timelineInputs = parsed.timelines
     if (this.shouldIgnoreDestructiveEmptySave(timelineInputs, manifest)) {
       Log.tag('ChatStateStore').warn('ignored empty session snapshot over existing messages', {
         sessionId,
@@ -423,10 +424,11 @@ class ChatStateStore {
     sessionId: string,
     beforeIndex: number,
     count: number,
-    branchId?: LooseOptional<string>
+    branchId?: LooseOptional<string>,
+    workspaceContextId?: LooseOptional<string>
   ): Promise<ChatLoadOlderMessagesResponse> {
     const manifest = await this.loadManifest(sessionId)
-    const timeline = manifest ? this.resolveTimelineRef(manifest, branchId) : null
+    const timeline = manifest ? this.resolveTimelineRef(manifest, branchId, workspaceContextId) : null
     if (!manifest || !timeline || timeline.messageCount <= 0) return { messages: [], loadedFromIndex: beforeIndex, hasMore: false }
 
     const targetEnd = Math.min(beforeIndex, timeline.messageCount)
@@ -453,33 +455,38 @@ class ChatStateStore {
   /** 按需加载单个子 Agent 执行线程详情；复盘首屏只恢复摘要，点击卡片后调用。 */
   public async loadWorkerThreadDetail(
     sessionId: string,
-    threadId: string
+    threadId: string,
+    workspaceContextId?: LooseOptional<string>
   ): Promise<Nullable<Record<string, unknown>>> {
     const normalizedThreadId = threadId.trim()
     if (normalizedThreadId.isBlank) return null
+    const normalizedContextId = this.normalizeWorkerThreadWorkspaceContextId(workspaceContextId)
 
     const dir = storagePathService.getSessionWorkspaceDir(sessionId)
     const detail = await this.loadWorkerThreadDetailFromPath(
-      this.getWorkerThreadDetailPath(dir, normalizedThreadId)
+      this.getWorkerThreadDetailPath(dir, normalizedThreadId, normalizedContextId)
     )
     if (detail) return detail
 
     const summary = (await this.loadWorkerThreadSummariesFromPath(
       this.getWorkerThreadsPathInDir(dir)
-    )).find((thread) => readStringScalar(thread.threadId) === normalizedThreadId)
+    )).find(
+      (thread) =>
+        readStringScalar(thread.threadId) === normalizedThreadId &&
+        this.workerThreadMatchesWorkspaceContext(thread, normalizedContextId)
+    )
     if (summary) return summary
 
-    const manifest = await this.loadManifest(sessionId)
-    return toNullable(
-      this.createWorkerThreadSummaries(this.normalizeWorkerThreads(manifest?.session.workerThreads))
-        .find((thread) => readStringScalar(thread.threadId) === normalizedThreadId)
-    )
+    return null
   }
 
   /** 加载活跃 timeline 的全部消息（索引构建、payload retrieve 用）。 */
-  public async loadSessionMessages(sessionId: string): Promise<ChatMessage[]> {
+  public async loadSessionMessages(
+    sessionId: string,
+    workspaceContextId?: LooseOptional<string>
+  ): Promise<ChatMessage[]> {
     const manifest = await this.loadManifest(sessionId)
-    const timeline = manifest ? this.resolveTimelineRef(manifest) : null
+    const timeline = manifest ? this.resolveTimelineRef(manifest, undefined, workspaceContextId) : null
     return manifest && timeline
       ? this.loadMessageRange(manifest, timeline, 0, timeline.messageCount)
       : []
@@ -488,12 +495,13 @@ class ChatStateStore {
   /** 按活跃 timeline 全局 message index 读取单条消息，避免 payload retrieve 全量加载长会话。 */
   public async loadSessionMessage(
     sessionId: string,
-    index: number
+    index: number,
+    workspaceContextId?: LooseOptional<string>
   ): Promise<Nullable<ChatMessage>> {
     if (!Number.isSafeInteger(index) || index < 0) return null
 
     const manifest = await this.loadManifest(sessionId)
-    const timeline = manifest ? this.resolveTimelineRef(manifest) : null
+    const timeline = manifest ? this.resolveTimelineRef(manifest, undefined, workspaceContextId) : null
     if (!manifest || !timeline || index >= timeline.messageCount) return null
 
     const [message] = await this.loadMessageRange(manifest, timeline, index, index + 1)
@@ -504,18 +512,26 @@ class ChatStateStore {
    * 从 manifest.session 提取 Context OS 视图与 runtime evidenceLedger。
    * 供检索索引 build 与 evidence read 合并账本。
    */
-  public async loadSessionContextSnapshot(sessionId: string): Promise<StoredSessionContextSnapshot> {
+  public async loadSessionContextSnapshot(
+    sessionId: string,
+    workspaceContextId?: LooseOptional<string>
+  ): Promise<StoredSessionContextSnapshot> {
     const manifest = await this.loadManifest(sessionId)
-    const runtime = manifest?.session.runtime && isObject(manifest.session.runtime)
-      ? manifest.session.runtime as Record<string, unknown>
+    const workspaceContext = this.findWorkspaceContextRecord(
+      manifest?.session.workspaceContexts,
+      workspaceContextId
+    )
+    const snapshotSource = workspaceContext ?? manifest?.session
+    const runtime = snapshotSource?.runtime && isObject(snapshotSource.runtime)
+      ? snapshotSource.runtime as Record<string, unknown>
       : null
     const evidenceLedger = isArray(runtime?.evidenceLedger)
       ? runtime.evidenceLedger.filter((item: unknown): item is ChatContextEvidenceRecord =>
           !!item && isObject(item) && isString((item as EvidenceLedgerCandidate).id)
         )
       : []
-    const contextView = manifest?.session.contextView && isObject(manifest.session.contextView)
-      ? manifest.session.contextView as ChatSessionContextView
+    const contextView = snapshotSource?.contextView && isObject(snapshotSource.contextView)
+      ? snapshotSource.contextView as ChatSessionContextView
       : null
 
     return {
@@ -524,30 +540,22 @@ class ChatStateStore {
     }
   }
 
-  /** 解析 save 输入：v3 snapshot 或 legacy JSON 字符串；失败返回 null 并打日志。 */
+  /** 解析 v4 save 输入；失败返回 null 并打日志。 */
   private parseSessionSaveInput(
     sessionId: string,
-    input: string | ChatSessionStateSaveSnapshot
+    input: ChatSessionStateSaveSnapshot
   ): Nullable<ParsedSessionSaveInput> {
-    if (isString(input)) {
-      try {
-        const session = JSON.parse(input)
-        if (!session || !isObject(session)) return null
-        return {
-          session: this.withSessionId(session as Record<string, any>, sessionId),
-          timelines: null,
-          workerThreads: this.normalizeWorkerThreads((session as Record<string, any>).workerThreads),
-        }
-      } catch (error) {
-        Log.tag('ChatStateStore').error('failed to parse session state for save', { error, sessionId })
-        return null
-      }
+    if (!input || input.version !== SessionStateSchemaVersion || !isObject(input.session)) return null
+    const session = this.withSessionId(input.session as Record<string, any>, sessionId)
+    if (!this.hasIsolatedWorkspaceContextMetadata(session)) {
+      Log.tag('ChatStateStore').warn('ignored session snapshot without isolated workspace metadata', {
+        sessionId,
+      })
+      return null
     }
 
-    if (!input || input.version !== SessionStateSchemaVersion || !isObject(input.session)) return null
-
     return {
-      session: this.withSessionId(input.session as Record<string, any>, sessionId),
+      session,
       timelines: isArray(input.timelines)
         ? input.timelines.flatMap((timeline) => this.normalizeTimelineSaveInput(timeline))
         : [],
@@ -625,7 +633,7 @@ class ChatStateStore {
     }
   }
 
-  /** 从 session 元数据 + 各 timeline 消息条数生成 manifest-v3 根结构。 */
+  /** 从 session 元数据 + 各 timeline 消息条数生成 manifest-v4 根结构。 */
   private buildManifest(
     session: Record<string, any>,
     timelines: Map<string, ChatMessage[]>
@@ -740,74 +748,6 @@ class ChatStateStore {
   }
 
   /**
-   * legacy 整包 save（无显式 timelines 数组）时，从 session 结构收集所有 timeline：
-   * 活跃分支、各 branch.state、对应 headSnapshot timeline。
-   */
-  private collectTimelineSaveInputs(session: Record<string, any>): TimelineSaveInput[] {
-    const activeBranchId = this.resolveActiveBranchId(session)
-    const activeTimelineKey = this.branchTimelineKey(activeBranchId)
-    const inputs = new Map<string, TimelineSaveInput>()
-
-    const add = (key: string, state: Record<string, any>): void => {
-      inputs.set(key, this.createTimelineSaveInput(key, state.messages, state.messagePaging))
-    }
-
-    add(activeTimelineKey, session)
-    this.addHeadSnapshotTimelineInput(
-      inputs,
-      this.headTimelineKey(activeTimelineKey),
-      asRecord(session.headSnapshot)
-    )
-
-    const branches = isArray(session.branches) ? session.branches : []
-    for (const branch of branches) {
-      const branchRecord = asRecord(branch)
-      const branchId = readStringScalar(branchRecord?.id)
-      const state = asRecord(branchRecord?.state)
-      if (!branchId || !state) {
-        continue
-      }
-
-      const branchTimelineKey = this.branchTimelineKey(branchId)
-      add(branchTimelineKey, state)
-      this.addHeadSnapshotTimelineInput(
-        inputs,
-        this.headTimelineKey(branchTimelineKey),
-        asRecord(state.headSnapshot)
-      )
-    }
-
-    return Array.from(inputs.values())
-  }
-
-  /** 若 headSnapshot 含 messages，为其注册独立 timeline key（parent:head）。 */
-  private addHeadSnapshotTimelineInput(
-    inputs: Map<string, TimelineSaveInput>,
-    key: string,
-    headSnapshot: Nullable<Record<string, unknown>>
-  ): void {
-    if (!headSnapshot || !isArray(headSnapshot.messages)) return
-    inputs.set(key, this.createTimelineSaveInput(key, headSnapshot.messages, headSnapshot.messagePaging))
-  }
-
-  /** 构造单条 TimelineSaveInput；有 messagePaging 则标记 partial。 */
-  private createTimelineSaveInput(
-    key: string,
-    messagesValue: unknown,
-    pagingValue: unknown
-  ): TimelineSaveInput {
-    const messages = this.normalizeMessages(messagesValue)
-    const paging = this.normalizeMessagePaging(pagingValue)
-    return {
-      key,
-      messages,
-      loadedStart: paging?.loadedFromIndex ?? 0,
-      totalCount: toNullable(paging?.totalCount),
-      partial: !!paging,
-    }
-  }
-
-  /**
    * 写入 manifest 前 strip 内联 messages/messagePaging/executionGraph，
    * 这些字段只存在于 chunk 文件与 rehydrate 后的 renderer 视图。
    */
@@ -823,10 +763,29 @@ class ChatStateStore {
       ...metadata,
       branches: this.stripMessagesFromBranches(metadata.branches),
       headSnapshot: this.stripMessagesFromHeadSnapshot(metadata.headSnapshot),
+      workspaceContexts: this.stripMessagesFromWorkspaceContexts(metadata.workspaceContexts),
       messages: [],
       messagePaging: null,
       executionGraph: null,
     }
+  }
+
+  private stripMessagesFromWorkspaceContexts(value: unknown): unknown {
+    if (!isArray(value)) return value
+    return value.map((context) => {
+      const record = asRecord(context)
+      if (!record) return context
+      const next: Record<string, unknown> = {
+        ...record,
+        branches: this.stripMessagesFromBranches(record.branches),
+        headSnapshot: this.stripMessagesFromHeadSnapshot(record.headSnapshot),
+      }
+      if (Object.prototype.hasOwnProperty.call(record, 'messages')) next.messages = []
+      if (Object.prototype.hasOwnProperty.call(record, 'messagePaging')) next.messagePaging = null
+      if (Object.prototype.hasOwnProperty.call(record, 'workerThreads')) next.workerThreads = []
+      if (Object.prototype.hasOwnProperty.call(record, 'executionGraph')) next.executionGraph = null
+      return next
+    })
   }
 
   /** 递归 strip branches[].state 与 headSnapshot 中的内联 messages。 */
@@ -893,6 +852,48 @@ class ChatStateStore {
 
       return [{ ...record, threadId }]
     })
+  }
+
+  private normalizeWorkerThreadWorkspaceContextId(
+    value?: LooseOptional<unknown>
+  ): Nullable<string> {
+    return toNullable(readStringScalar(value))
+  }
+
+  private readWorkerThreadWorkspaceContextId(
+    thread: Record<string, unknown>
+  ): Nullable<string> {
+    return this.normalizeWorkerThreadWorkspaceContextId(thread.workspaceContextId)
+  }
+
+  private workerThreadMatchesWorkspaceContext(
+    thread: Record<string, unknown>,
+    workspaceContextId: Nullable<string>
+  ): boolean {
+    const threadContextId = this.readWorkerThreadWorkspaceContextId(thread)
+    return workspaceContextId ? threadContextId === workspaceContextId : !threadContextId
+  }
+
+  private workerThreadStorageKey(
+    threadId: string,
+    workspaceContextId?: LooseOptional<string>
+  ): string {
+    const normalizedContextId = this.normalizeWorkerThreadWorkspaceContextId(workspaceContextId)
+    return `${normalizedContextId ?? 'session'}\u0000${threadId}`
+  }
+
+  private selectWorkerThreadSummariesForWorkspaceContext(
+    workerThreads: Array<Record<string, unknown>>,
+    workspaceContextId: Nullable<string>
+  ): Array<Record<string, unknown>> {
+    const hasContextScopedThreads = workerThreads.some(
+      (thread) => !!this.readWorkerThreadWorkspaceContextId(thread)
+    )
+    if (!hasContextScopedThreads) return workerThreads
+
+    return workerThreads.filter((thread) =>
+      this.workerThreadMatchesWorkspaceContext(thread, workspaceContextId)
+    )
   }
 
   /** 摘要文件只保存卡片需要的信息，完整 messages 留到详情文件按需读取。 */
@@ -1007,24 +1008,36 @@ class ChatStateStore {
     const detailsById = new Map(
       details.flatMap((detail) => {
         const threadId = readStringScalar(detail.threadId)
-        return threadId ? [[threadId, detail] as const] : []
+        return threadId
+          ? [[this.workerThreadStorageKey(threadId, this.readWorkerThreadWorkspaceContextId(detail)), detail] as const]
+          : []
       })
     )
     if (summaries.isEmpty) return details
 
     const ordered = summaries.map((summary) => {
       const threadId = readStringScalar(summary.threadId)
-      return (threadId ? detailsById.get(threadId) : null) ?? summary
+      const detailKey = threadId
+        ? this.workerThreadStorageKey(threadId, this.readWorkerThreadWorkspaceContextId(summary))
+        : null
+      return (detailKey ? detailsById.get(detailKey) : null) ?? summary
     })
     const summaryIds = new Set(
       summaries.flatMap((summary) => {
         const threadId = readStringScalar(summary.threadId)
-        return threadId ? [threadId] : []
+        return threadId
+          ? [this.workerThreadStorageKey(threadId, this.readWorkerThreadWorkspaceContextId(summary))]
+          : []
       })
     )
     const extras = details.filter((detail) => {
       const threadId = readStringScalar(detail.threadId)
-      return !!threadId && !summaryIds.has(threadId)
+      return (
+        !!threadId &&
+        !summaryIds.has(
+          this.workerThreadStorageKey(threadId, this.readWorkerThreadWorkspaceContextId(detail))
+        )
+      )
     })
 
     return [...ordered, ...extras]
@@ -1078,13 +1091,15 @@ class ChatStateStore {
       workerThreads.map(async (thread) => {
         const threadId = readStringScalar(thread.threadId)
         if (!threadId) return
+        const workspaceContextId = this.readWorkerThreadWorkspaceContextId(thread)
 
-        referenced.add(this.workerThreadDetailFileName(threadId))
+        referenced.add(this.workerThreadDetailFileName(threadId, workspaceContextId))
         await writeJsonFileAtomically(
-          this.getWorkerThreadDetailPath(sessionDir, threadId),
+          this.getWorkerThreadDetailPath(sessionDir, threadId, workspaceContextId),
           {
             version: 1,
             sessionId,
+            workspaceContextId,
             threadId,
             workerThread: thread,
           } satisfies StoredWorkerThreadDetailFile,
@@ -1110,13 +1125,15 @@ class ChatStateStore {
     for (const thread of workerThreads) {
       const threadId = readStringScalar(thread.threadId)
       if (!threadId) continue
+      const workspaceContextId = this.readWorkerThreadWorkspaceContextId(thread)
 
-      referenced.add(this.workerThreadDetailFileName(threadId))
+      referenced.add(this.workerThreadDetailFileName(threadId, workspaceContextId))
       writeJsonFileAtomicallySync(
-        this.getWorkerThreadDetailPath(sessionDir, threadId),
+        this.getWorkerThreadDetailPath(sessionDir, threadId, workspaceContextId),
         {
           version: 1,
           sessionId,
+          workspaceContextId,
           threadId,
           workerThread: thread,
         } satisfies StoredWorkerThreadDetailFile,
@@ -1324,7 +1341,11 @@ class ChatStateStore {
       manifest,
       this.resolveTimelineRef(manifest)
     )
-    const workerThreads = await this.loadWorkerThreadSummariesForManifest(manifest, sessionDir)
+    const allWorkerThreads = await this.loadWorkerThreadSummariesForManifest(sessionDir)
+    const workerThreads = this.selectWorkerThreadSummariesForWorkspaceContext(
+      allWorkerThreads,
+      readStringScalar(manifest.session.activeWorkspaceContextId)
+    )
     return {
       ...manifest.session,
       id: manifest.sessionId,
@@ -1343,8 +1364,16 @@ class ChatStateStore {
       manifest,
       this.resolveTimelineRef(manifest)
     )
-    const session = await this.rehydrateNestedTimelineWindows(manifest, manifest.session)
-    const workerThreads = await this.loadWorkerThreadSummariesForManifest(manifest, sessionDir)
+    const allWorkerThreads = await this.loadWorkerThreadSummariesForManifest(sessionDir)
+    const session = await this.rehydrateNestedTimelineWindows(
+      manifest,
+      manifest.session,
+      allWorkerThreads
+    )
+    const workerThreads = this.selectWorkerThreadSummariesForWorkspaceContext(
+      allWorkerThreads,
+      readStringScalar(session.activeWorkspaceContextId)
+    )
     return {
       ...session,
       id: manifest.sessionId,
@@ -1355,35 +1384,111 @@ class ChatStateStore {
   }
 
   private async loadWorkerThreadSummariesForManifest(
-    manifest: SessionManifestV3,
     sessionDir: string
   ): Promise<Array<Record<string, unknown>>> {
     const summaries = await this.loadWorkerThreadSummariesFromPath(
       this.getWorkerThreadsPathInDir(sessionDir)
     )
-    if (!summaries.isEmpty) return summaries
-
-    return this.createWorkerThreadSummaries(
-      this.normalizeWorkerThreads(manifest.session.workerThreads)
-    )
+    return summaries
   }
 
   /** 为 session.branches 与各 headSnapshot 附加对应 timeline 窗口。 */
   private async rehydrateNestedTimelineWindows(
     manifest: SessionManifestV3,
-    session: Record<string, any>
+    session: Record<string, any>,
+    workerThreads: Array<Record<string, unknown>> = []
   ): Promise<Record<string, any>> {
     const activeBranchId = this.resolveActiveBranchId(session)
     const activeTimelineKey = this.branchTimelineKey(activeBranchId)
-    const [headSnapshot, branches] = await Promise.all([
+    const [headSnapshot, branches, workspaceContexts] = await Promise.all([
       this.rehydrateHeadSnapshot(manifest, session.headSnapshot, this.headTimelineKey(activeTimelineKey)),
       this.rehydrateBranches(manifest, session.branches),
+      this.rehydrateWorkspaceContexts(manifest, session.workspaceContexts, workerThreads),
     ])
     return {
       ...session,
       branches,
       headSnapshot,
+      workspaceContexts,
     }
+  }
+
+  private async rehydrateWorkspaceContexts(
+    manifest: SessionManifestV3,
+    workspaceContextsValue: unknown,
+    workerThreads: Array<Record<string, unknown>>
+  ): Promise<unknown> {
+    if (!isArray(workspaceContextsValue)) return workspaceContextsValue
+    return Promise.all(
+      workspaceContextsValue.map(async (context) => {
+        const record = asRecord(context)
+        const contextId = readStringScalar(record?.id)
+        if (!record || !contextId) return context
+
+        const activeBranchId = this.resolveActiveBranchId(record)
+        const activeTimelineKey = this.workspaceContextTimelineKey(
+          contextId,
+          this.branchTimelineKey(activeBranchId)
+        )
+        const activeTimeline = this.resolveTimelineRefByKey(manifest, activeTimelineKey)
+        const [window, headSnapshot, branches] = await Promise.all([
+          activeTimeline
+            ? this.loadLatestTimelineWindow(manifest, activeTimeline)
+            : Promise.resolve(null),
+          this.rehydrateHeadSnapshot(manifest, record.headSnapshot, this.headTimelineKey(activeTimelineKey)),
+          this.rehydrateWorkspaceContextBranches(manifest, contextId, record.branches),
+        ])
+        const contextWorkerThreads = this.selectWorkerThreadSummariesForWorkspaceContext(
+          workerThreads,
+          contextId
+        )
+        return {
+          ...record,
+          ...(contextWorkerThreads.isEmpty ? {} : { workerThreads: contextWorkerThreads }),
+          ...(window
+            ? {
+                messages: window.messages,
+                messagePaging: window.messagePaging,
+              }
+            : {}),
+          headSnapshot,
+          branches,
+        }
+      })
+    )
+  }
+
+  private async rehydrateWorkspaceContextBranches(
+    manifest: SessionManifestV3,
+    contextId: string,
+    branchesValue: unknown
+  ): Promise<unknown> {
+    if (!isArray(branchesValue)) return branchesValue
+    return Promise.all(
+      branchesValue.map(async (branch) => {
+        const record = asRecord(branch)
+        const branchId = readStringScalar(record?.id)
+        const state = asRecord(record?.state)
+        if (!record || !branchId || !state) return branch
+
+        const timelineKey = this.workspaceContextTimelineKey(contextId, this.branchTimelineKey(branchId))
+        const timeline = this.resolveTimelineRefByKey(manifest, timelineKey)
+        if (!timeline) return branch
+        const [window, headSnapshot] = await Promise.all([
+          this.loadLatestTimelineWindow(manifest, timeline),
+          this.rehydrateHeadSnapshot(manifest, state.headSnapshot, this.headTimelineKey(timelineKey)),
+        ])
+        return {
+          ...record,
+          state: {
+            ...state,
+            messages: window.messages,
+            messagePaging: window.messagePaging,
+            headSnapshot,
+          },
+        }
+      })
+    )
   }
 
   /** 为每个 branch.state 填充 messages/messagePaging 与 headSnapshot 窗口。 */
@@ -1436,7 +1541,7 @@ class ChatStateStore {
     }
   }
 
-  /** 按 sessionId 异步读取 manifest-v3.json。 */
+  /** 按 sessionId 异步读取 manifest-v4.json。 */
   private async loadManifest(sessionId: string): Promise<Nullable<SessionManifestV3>> {
     return this.loadManifestFromPath(this.getManifestPath(sessionId))
   }
@@ -1491,7 +1596,8 @@ class ChatStateStore {
         !isString(parsed.activeTimelineKey) ||
         !isArray(parsed.timelines) ||
         !parsed.session ||
-        !isObject(parsed.session)
+        !isObject(parsed.session) ||
+        !this.hasIsolatedWorkspaceContextMetadata(parsed.session as Record<string, any>)
       ) return null
 
       return {
@@ -1507,6 +1613,16 @@ class ChatStateStore {
       Log.tag('ChatStateStore').warn('failed to parse session manifest', { error })
       return null
     }
+  }
+
+  private hasIsolatedWorkspaceContextMetadata(session: Record<string, any>): boolean {
+    const activeWorkspaceContextId = readStringScalar(session.activeWorkspaceContextId)
+    if (!activeWorkspaceContextId || !isArray(session.workspaceContexts)) return false
+
+    return session.workspaceContexts.some((context) => {
+      const record = asRecord(context)
+      return readStringScalar(record?.id) === activeWorkspaceContextId
+    })
   }
 
   /** 单条 timeline ref 字段校验。 */
@@ -1722,12 +1838,51 @@ class ChatStateStore {
   /** 解析活跃或指定 branch 的 timeline ref。 */
   private resolveTimelineRef(
     manifest: SessionManifestV3,
-    branchId?: LooseOptional<string>
+    branchId?: LooseOptional<string>,
+    workspaceContextId?: LooseOptional<string>
   ): Nullable<MessageTimelineRef> {
-    if (branchId && !branchId.isBlank) return this.resolveTimelineRefByKey(manifest, this.branchTimelineKey(branchId))
+    const normalizedContextId = this.normalizeWorkerThreadWorkspaceContextId(workspaceContextId)
+    const normalizedBranchId = branchId?.trim()
+    if (normalizedContextId) {
+      const contextBranchId =
+        normalizedBranchId ||
+        this.resolveWorkspaceContextActiveBranchId(manifest.session.workspaceContexts, normalizedContextId)
+      if (!contextBranchId) return null
+
+      return this.resolveTimelineRefByKey(
+        manifest,
+        this.workspaceContextTimelineKey(normalizedContextId, this.branchTimelineKey(contextBranchId))
+      )
+    }
+
+    if (normalizedBranchId) return this.resolveTimelineRefByKey(manifest, this.branchTimelineKey(normalizedBranchId))
     return toNullable(
       this.resolveTimelineRefByKey(manifest, manifest.activeTimelineKey)
         ?? manifest.timelines[0]
+    )
+  }
+
+  private resolveWorkspaceContextActiveBranchId(
+    workspaceContextsValue: unknown,
+    workspaceContextId: string
+  ): Nullable<string> {
+    const context = this.findWorkspaceContextRecord(workspaceContextsValue, workspaceContextId)
+    if (!context) return null
+
+    return this.resolveActiveBranchId(context)
+  }
+
+  private findWorkspaceContextRecord(
+    workspaceContextsValue: unknown,
+    workspaceContextId?: LooseOptional<string>
+  ): Nullable<Record<string, unknown>> {
+    const normalizedContextId = workspaceContextId?.trim()
+    if (!normalizedContextId || !isArray(workspaceContextsValue)) return null
+
+    return toNullable(
+      workspaceContextsValue
+        .map((value) => asRecord(value))
+        .find((record) => readStringScalar(record?.id) === normalizedContextId)
     )
   }
 
@@ -1744,6 +1899,10 @@ class ChatStateStore {
     return `branch:${branchId}`
   }
 
+  private workspaceContextTimelineKey(contextId: string, timelineKey: string): string {
+    return `workspace:${contextId}:${timelineKey}`
+  }
+
   /** headSnapshot 独立 timeline：`parentTimelineKey:head`。 */
   private headTimelineKey(parentTimelineKey: string): string {
     return `${parentTimelineKey}:head`
@@ -1754,7 +1913,7 @@ class ChatStateStore {
     return this.hashJson(timelineKey)
   }
 
-  /** manifest-v3.json 绝对路径。 */
+  /** manifest-v4.json 绝对路径。 */
   private getManifestPath(sessionId: string): string {
     return this.getManifestPathInDir(storagePathService.getSessionWorkspacePath(sessionId))
   }
@@ -1771,12 +1930,22 @@ class ChatStateStore {
     return join(sessionDir, WorkerThreadDetailDirectoryName)
   }
 
-  private workerThreadDetailFileName(threadId: string): string {
-    return `${this.hashJson(threadId)}.json`
+  private workerThreadDetailFileName(
+    threadId: string,
+    workspaceContextId?: LooseOptional<string>
+  ): string {
+    return `${this.hashJson(this.workerThreadStorageKey(threadId, workspaceContextId))}.json`
   }
 
-  private getWorkerThreadDetailPath(sessionDir: string, threadId: string): string {
-    return join(this.getWorkerThreadDetailsDir(sessionDir), this.workerThreadDetailFileName(threadId))
+  private getWorkerThreadDetailPath(
+    sessionDir: string,
+    threadId: string,
+    workspaceContextId?: LooseOptional<string>
+  ): string {
+    return join(
+      this.getWorkerThreadDetailsDir(sessionDir),
+      this.workerThreadDetailFileName(threadId, workspaceContextId)
+    )
   }
 
   /** 隐藏系统工作区下 messages/ chunk 根目录。 */

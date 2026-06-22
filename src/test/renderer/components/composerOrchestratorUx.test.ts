@@ -28,6 +28,14 @@ const UseChatComposerDraftStatePath = resolve(
   TestDir,
   '../../../renderer/src/hooks/chat/composer/useChatComposerDraftState.ts'
 )
+const UsePlanModePreflightPath = resolve(
+  TestDir,
+  '../../../renderer/src/hooks/chat/composer/usePlanModePreflight.ts'
+)
+const UseGoalModePreflightPath = resolve(
+  TestDir,
+  '../../../renderer/src/hooks/chat/composer/useGoalModePreflight.ts'
+)
 const ZhCnMessagesPath = resolve(TestDir, '../../../renderer/src/i18n/messages/zh-CN.ts')
 const EnUsMessagesPath = resolve(TestDir, '../../../renderer/src/i18n/messages/en-US.ts')
 
@@ -69,11 +77,57 @@ test('composer scopes orchestrator mode to the active project workspace root', (
   const draftHook = readFileSync(UseChatComposerDraftStatePath, 'utf8')
 
   assert.match(surfaceHook, /WorkspaceSpaceKind\.Project/u)
-  assert.match(surfaceHook, /loadPersistedSessionWorkspace\(currentSession\.id\)\.activeRoot/u)
+  assert.match(
+    surfaceHook,
+    /currentSession\.projectRef\?\.trim\(\)\s*\|\|\s*loadPersistedSessionWorkspace\(currentSession\.id\)\.activeRoot\?\.trim\(\)\s*\|\|\s*null/u
+  )
   assert.match(surfaceHook, /orchestratorScopeKey:\s*activeOrchestratorProjectKey/u)
   assert.match(surfaceHook, /canUseOrchestrator\s*=\s*isPresent\(activeOrchestratorProjectKey\)/u)
   assert.match(draftHook, /orchestratorScopeKey/u)
   assert.match(draftHook, /composerOrchestratorModesByScopeCache/u)
+})
+
+test('composer draft state is scoped to the active workspace context', () => {
+  const surfaceHook = readFileSync(UseChatPageComposerDraftQueueSubmissionPath, 'utf8')
+  const draftStateCall = surfaceHook.match(
+    /const composerDraft = useChatComposerDraftState\(\{(?<body>[\s\S]*?)\n  \}\)/u
+  )?.groups?.body
+  const queuedDraftsCall = surfaceHook.match(
+    /const queuedComposerDrafts = useQueuedComposerDrafts\(\{(?<body>[\s\S]*?)\n  \}\)/u
+  )?.groups?.body
+
+  assert.match(surfaceHook, /resolveChatComposerWorkspaceContextDraftScopeKey\(currentSession\)/u)
+  assert.match(surfaceHook, /useChatPageComposerMonotonicSessionSync\(composerDraftScopeKey/u)
+  assert.ok(draftStateCall)
+  assert.match(draftStateCall, /sessionId:\s*composerDraftScopeKey/u)
+  assert.doesNotMatch(draftStateCall, /currentSession\.id/u)
+  assert.ok(queuedDraftsCall)
+  assert.match(queuedDraftsCall, /sessionId:\s*composerDraftScopeKey/u)
+  assert.doesNotMatch(queuedDraftsCall, /currentSession\.id/u)
+})
+
+test('composer preflight cards are scoped to the active workspace context', () => {
+  const surfaceHook = readFileSync(UseChatPageComposerDraftQueueSubmissionPath, 'utf8')
+  const planPreflightHook = readFileSync(UsePlanModePreflightPath, 'utf8')
+  const goalPreflightHook = readFileSync(UseGoalModePreflightPath, 'utf8')
+
+  assert.match(
+    surfaceHook,
+    /usePlanModePreflight\(\{[\s\S]*?scopeKey:\s*composerDraftScopeKey/u
+  )
+  assert.match(
+    surfaceHook,
+    /useGoalModePreflight\(\{[\s\S]*?scopeKey:\s*composerDraftScopeKey/u
+  )
+  assert.match(surfaceHook, /setPendingPreflightDecisionMessage\(null\)[\s\S]*composerDraftScopeKey/u)
+
+  for (const hookSource of [planPreflightHook, goalPreflightHook]) {
+    assert.match(hookSource, /scopeKey\?:\s*LooseOptional<string>/u)
+    assert.match(hookSource, /scopeKey = 'session'/u)
+    assert.match(hookSource, /cardState\?\.scopeKey === activeScopeKey/u)
+    assert.match(hookSource, /pendingRef\.current = \{[\s\S]*?scopeKey/u)
+    assert.match(hookSource, /finishPending\(false\)[\s\S]*scopeKey/u)
+  }
 })
 
 test('orchestrator i18n labels drop redundant experimental prefix from main label and hint', () => {

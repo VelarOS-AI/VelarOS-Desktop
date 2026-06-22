@@ -160,6 +160,103 @@ test('ToolContext forwards workspace crew control hook when provided', () => {
   assert.equal(createToolContext('standard-open').workspaceCrew, undefined)
 })
 
+test('ToolContext scopes memory queries to the active workspace context', async () => {
+  const receivedOptions: unknown[] = []
+  const memoryDomainService = {
+    listMemories: async (options: unknown) => {
+      receivedOptions.push(options)
+      return []
+    },
+    searchMemories: async (_query: string, options: unknown) => {
+      receivedOptions.push(options)
+      return []
+    },
+  }
+  const sessionLineage = {
+    sessionId: 'session-1',
+    activeBranchId: 'branch-main',
+    visibleBranchIds: ['branch-main'],
+  }
+  const context = createToolContext(
+    'standard-open',
+    undefined,
+    {
+      sessionLineage,
+      workspaceContextId: 'ctx-alpha',
+    },
+    {
+      memoryDomainService,
+    }
+  )
+
+  await context.memory.listMemories({ limit: 3 })
+  await context.memory.searchMemories('alpha', { limit: 4 })
+
+  assert.deepEqual(receivedOptions, [
+    {
+      limit: 3,
+      sessionLineage,
+      workspaceContextId: 'ctx-alpha',
+    },
+    {
+      limit: 4,
+      sessionLineage,
+      workspaceContextId: 'ctx-alpha',
+    },
+  ])
+})
+
+test('ToolContext scopes conversation retrieval to the active workspace context', async () => {
+  const receivedInputs: unknown[] = []
+  const contextRetrievalService = {
+    searchConversationHistory: async (input: unknown) => {
+      receivedInputs.push(input)
+      return {} as any
+    },
+    readEvidence: async (input: unknown) => {
+      receivedInputs.push(input)
+      return {} as any
+    },
+    readToolPayload: async (input: unknown) => {
+      receivedInputs.push(input)
+      return {} as any
+    },
+    retrieveContextPayload: async (input: unknown) => {
+      receivedInputs.push(input)
+      return {} as any
+    },
+    searchTerminalOutput: async (input: unknown) => {
+      receivedInputs.push(input)
+      return {} as any
+    },
+  }
+  const context = createToolContext(
+    'standard-open',
+    { executionId: 'execution-1' } as any,
+    {
+      workspaceContextId: 'ctx-alpha',
+    },
+    {
+      contextRetrievalService,
+    }
+  )
+
+  await context.conversation?.searchConversationHistory({ query: 'alpha' } as any)
+  await context.conversation?.readEvidence({ evidenceId: 'evidence-1' } as any)
+  await context.conversation?.readToolPayload({ toolCallId: 'tool-1' } as any)
+  await context.conversation?.retrieveContextPayload({ handleId: 'message:0' } as any)
+  await context.conversation?.searchTerminalOutput({ query: 'alpha logs' } as any)
+
+  assert.deepEqual(
+    receivedInputs.map((input) => (input as { workspaceContextId?: string }).workspaceContextId),
+    ['ctx-alpha', 'ctx-alpha', 'ctx-alpha', 'ctx-alpha', 'ctx-alpha']
+  )
+  assert.deepEqual(
+    receivedInputs.map((input) => (input as { retrievalScopeId?: string }).retrievalScopeId),
+    ['execution-1', 'execution-1', 'execution-1', 'execution-1', 'execution-1']
+  )
+})
+
 test('browser context switches tool categories into and out of browser mode', async () => {
   const helper = createToolContextBuilder()
   const tracker = new CodingSessionTracker([
@@ -926,6 +1023,159 @@ test('ToolContext all-scope category listing is not narrowed by the current visi
 
   context.listToolCategories('all')
   assert.deepEqual(calls, [{ method: 'listCategories', allowList: undefined }])
+})
+
+test('ToolContext active context defaults to the current project root without overriding session scope', async () => {
+  const calls: Array<{ method: string; payload: unknown }> = []
+  const helper = new ToolContextBuilder(
+    {
+      listAvailable: () => [],
+      listCategories: () => [],
+      getOverviewWithDisabledTools: () => [],
+    } as any,
+    {
+      listActive: async (_sessionId: string, options: unknown) => {
+        calls.push({ method: 'listActive', payload: options })
+        return []
+      },
+      upsert: async (_sessionId: string, input: any) => {
+        calls.push({ method: 'upsert', payload: input })
+        return {
+          id: input.id ?? 'artifact-1',
+          kind: input.kind,
+          scope: input.scope ?? 'session',
+          status: input.status ?? 'active',
+          sessionId: 'session-1',
+          workspaceRoot: input.workspaceRoot ?? null,
+          title: input.title,
+          content: input.content,
+          metadata: input.metadata ?? {},
+          createdAt: 1,
+          updatedAt: 1,
+        }
+      },
+      archive: async (_sessionId: string, filter: unknown) => {
+        calls.push({ method: 'archive', payload: filter })
+        return []
+      },
+      assessGovernance: async (_sessionId: string, options: unknown) => {
+        calls.push({ method: 'assessGovernance', payload: options })
+        return {
+          sessionId: 'session-1',
+          generatedAt: 1,
+          activeCount: 0,
+          completedCount: 0,
+          archivedCount: 0,
+          maxActiveArtifacts: 12,
+          suggestions: [],
+          summary: '',
+        }
+      },
+    } as any,
+    fakePayloadStore,
+    fakeContextRetrievalService
+  )
+  const context = helper.buildToolContext({
+    abortController: new AbortController(),
+    config: {
+      grantedPermissions: [],
+      windowId: 1,
+      sessionId: 'session-1',
+      workspaceContextId: 'ctx-alpha',
+      locale: 'zh-CN',
+    },
+    codingSession: {
+      getEnabledToolCategories: () => [],
+      hasToolCategoryAccess: () => true,
+      hasPromptFeatureAccess: () => true,
+    } as any,
+    roleState: {
+      getAllowedToolNames: () => [],
+      getEnabledToolCategories: () => [],
+      getResolution: () =>
+        ({
+          id: 'solo-agent',
+          label: 'Single model agent',
+          description: '',
+          nextAllowedRoles: [],
+        }) as any,
+    },
+    memoryDomainService: {} as any,
+    knowledgeDomainService: {} as any,
+    disabledToolNames: [],
+    systemDomainService: {} as any,
+    workspaceRootService: {
+      isBrowserModeActive: () => false,
+      getBrowserSiteContext: () => null,
+      hasActiveProjectRoot: () => true,
+      getActiveRootPath: () => '/repo/alpha',
+    } as any,
+    workspaceDomainService: {} as any,
+    workspaceKernelRegistry: {
+      getOrCreate: async () => ({}) as any,
+      get: () => ({}) as any,
+      has: () => false,
+      getBridge: () => undefined,
+    } as any,
+    query: async () => '',
+  } as any)
+
+  await context.activeContext.listActiveContextArtifacts({ status: 'active' })
+  await context.activeContext.upsertActiveContextArtifact({
+    kind: 'plan',
+    scope: 'workspace',
+    title: 'Alpha plan',
+    content: 'Only for alpha',
+  })
+  await context.activeContext.upsertActiveContextArtifact({
+    kind: 'requirement',
+    scope: 'session',
+    title: 'Session directive',
+    content: 'Applies to the whole session',
+  })
+  await context.activeContext.assessActiveContextGovernance()
+  await context.activeContext.archiveActiveContextArtifacts({ ids: ['session-directive'] })
+
+  assert.deepEqual(calls, [
+    {
+      method: 'listActive',
+      payload: {
+        status: 'active',
+        workspaceRoot: '/repo/alpha',
+      },
+    },
+    {
+      method: 'upsert',
+      payload: {
+        kind: 'plan',
+        scope: 'workspace',
+        title: 'Alpha plan',
+        content: 'Only for alpha',
+        workspaceRoot: '/repo/alpha',
+      },
+    },
+    {
+      method: 'upsert',
+      payload: {
+        kind: 'requirement',
+        scope: 'session',
+        title: 'Session directive',
+        content: 'Applies to the whole session',
+      },
+    },
+    {
+      method: 'assessGovernance',
+      payload: {
+        workspaceRoot: '/repo/alpha',
+      },
+    },
+    {
+      method: 'archive',
+      payload: {
+        ids: ['session-directive'],
+      },
+    },
+  ])
 })
 
 test('standard-open mode does not auto-approve manual confirmation decisions', async () => {

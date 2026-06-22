@@ -455,6 +455,197 @@ test('structured debug download package preserves full data and redacts secrets'
   assert.match(serialized, /\[REDACTED_SECRET\]/u)
 })
 
+test('structured debug download package records workspace context trace scope', () => {
+  const pkg = buildStructuredDebugDownloadPackage({
+    locale: 'en-US',
+    sessionId: 'session-debug',
+    workspaceContextId: 'ctx-alpha',
+    activeModule: 'network',
+    snapshot: {
+      turnContexts: [],
+      trace: [],
+      executionGraph: null,
+      runtime: {
+        status: 'idle',
+      } as any,
+      isStreaming: false,
+      goalMode: false,
+      latestTurnContext: null,
+      memoryEvidenceCount: 0,
+      toolTraceCount: 0,
+      executionTaskCount: 0,
+      workerThreads: [],
+      workerThreadCount: 0,
+      workerThreadMessageCount: 0,
+    },
+    debugTraces: {
+      network: [
+        {
+          id: 'network-ctx',
+          sessionId: 'session-debug',
+          workspaceContextId: 'ctx-alpha',
+          method: 'POST',
+          url: 'https://gateway.example.test/v1/chat',
+          pathname: '/v1/chat',
+          searchParams: {},
+          status: 200,
+          statusText: 'OK',
+          durationMs: 10,
+          startedAt: now,
+          finishedAt: now + 10,
+          timestamp: now,
+          error: null,
+          requestHeaders: {},
+          requestBody: null,
+          requestBodyTruncated: false,
+          responseHeaders: {},
+          responseBody: null,
+          responseBodyTruncated: false,
+          responseContentType: null,
+          responseSizeBytes: null,
+        },
+      ],
+      ipc: [
+        {
+          id: 'ipc-ctx',
+          channel: 'chat:send',
+          sessionId: 'session-debug',
+          workspaceContextId: 'ctx-alpha',
+          startedAt: now,
+          finishedAt: now + 1,
+          durationMs: 1,
+          ok: true,
+        },
+      ],
+    },
+    memoryDiagnostics: null,
+    consoleEntries: [],
+    logRecords: [],
+  } as any)
+
+  assert.equal(pkg.session.workspaceContextId, 'ctx-alpha')
+  assert.equal(pkg.runScope.identity.workspaceContextId, 'ctx-alpha')
+  assert.deepEqual(pkg.runScope.traceEvidence.workspaceContextIds.network, ['ctx-alpha'])
+  assert.deepEqual(pkg.runScope.traceEvidence.workspaceContextIds.ipc, ['ctx-alpha'])
+  assert.equal(pkg.runScope.traceEvidence.workspaceContextScope.allNetworkEventsScoped, true)
+  assert.equal(pkg.runScope.traceEvidence.workspaceContextScope.allIpcEventsScoped, true)
+})
+
+test('structured debug download package filters trace entries to the requested workspace context', () => {
+  const pkg = buildStructuredDebugDownloadPackage({
+    locale: 'en-US',
+    sessionId: 'session-debug',
+    workspaceContextId: 'ctx-alpha',
+    activeModule: 'network',
+    snapshot: {
+      turnContexts: [],
+      trace: [],
+      executionGraph: null,
+      runtime: {
+        status: 'idle',
+      } as any,
+      isStreaming: false,
+      goalMode: false,
+      latestTurnContext: null,
+      memoryEvidenceCount: 0,
+      toolTraceCount: 0,
+      executionTaskCount: 0,
+      workerThreads: [],
+      workerThreadCount: 0,
+      workerThreadMessageCount: 0,
+    },
+    debugTraces: {
+      network: [
+        {
+          id: 'network-alpha',
+          sessionId: 'session-debug',
+          workspaceContextId: 'ctx-alpha',
+          method: 'POST',
+          url: 'https://gateway.example.test/v1/chat',
+          pathname: '/v1/chat',
+          searchParams: {},
+          status: 200,
+          statusText: 'OK',
+          durationMs: 10,
+          startedAt: now,
+          finishedAt: now + 10,
+          timestamp: now,
+          error: null,
+          requestHeaders: {},
+          requestBody: 'alpha request',
+          requestBodyTruncated: false,
+          responseHeaders: {},
+          responseBody: 'alpha response',
+          responseBodyTruncated: false,
+          responseContentType: null,
+          responseSizeBytes: null,
+        },
+        {
+          id: 'network-beta',
+          sessionId: 'session-debug',
+          workspaceContextId: 'ctx-beta',
+          method: 'POST',
+          url: 'https://gateway.example.test/v1/chat',
+          pathname: '/v1/chat',
+          searchParams: {},
+          status: 500,
+          statusText: 'Error',
+          durationMs: 20,
+          startedAt: now,
+          finishedAt: now + 20,
+          timestamp: now,
+          error: 'beta network leak',
+          requestHeaders: {},
+          requestBody: 'beta request',
+          requestBodyTruncated: false,
+          responseHeaders: {},
+          responseBody: 'beta response',
+          responseBodyTruncated: false,
+          responseContentType: null,
+          responseSizeBytes: null,
+        },
+      ],
+      ipc: [
+        {
+          id: 'ipc-alpha',
+          channel: 'chat:send',
+          sessionId: 'session-debug',
+          workspaceContextId: 'ctx-alpha',
+          startedAt: now,
+          finishedAt: now + 1,
+          durationMs: 1,
+          ok: true,
+        },
+        {
+          id: 'ipc-beta',
+          channel: 'chat:send',
+          sessionId: 'session-debug',
+          workspaceContextId: 'ctx-beta',
+          startedAt: now,
+          finishedAt: now + 2,
+          durationMs: 2,
+          ok: false,
+          error: 'beta ipc leak',
+        },
+      ],
+    },
+    memoryDiagnostics: null,
+    consoleEntries: [],
+    logRecords: [],
+  } as any)
+
+  assert.equal(pkg.summary.observability.networkEventCount, 1)
+  assert.equal(pkg.summary.observability.ipcEventCount, 1)
+  assert.deepEqual(pkg.runScope.traceEvidence.workspaceContextIds.network, ['ctx-alpha'])
+  assert.deepEqual(pkg.runScope.traceEvidence.workspaceContextIds.ipc, ['ctx-alpha'])
+  assert.equal(
+    (pkg.observability.network as Array<{ id: string }>)[0]?.id,
+    'network-alpha'
+  )
+  assert.equal((pkg.observability.ipc as Array<{ id: string }>)[0]?.id, 'ipc-alpha')
+  assert.doesNotMatch(JSON.stringify(pkg), /beta (network|ipc) leak/u)
+})
+
 test('structured debug download package exposes provider request tools separately from planner allowed tools', () => {
   const pkg = buildStructuredDebugDownloadPackage({
     locale: 'en-US',
@@ -615,21 +806,44 @@ test('structured debug download package exposes provider request tools separatel
     ],
   })
   assert.deepEqual(pkg.runScope, {
-    sessionId: 'session-debug',
-    providerTurnIds: ['turn-provider-tools'],
-    latestProviderTurnId: 'turn-provider-tools',
-    providerTurnCount: 1,
-    workerThreadIds: [],
-    workerThreadCount: 0,
-    workerThreadMessageCount: 0,
-    traceEventCount: 1,
-    networkEventCount: 1,
-    ipcEventCount: 1,
-    traceSessionIds: ['session-debug'],
-    networkSessionIds: ['session-debug'],
-    ipcSessionIds: ['session-debug'],
-    allNetworkEventsScopedToSession: true,
-    allIpcEventsScopedToSession: true,
+    identity: {
+      sessionId: 'session-debug',
+      workspaceContextId: null,
+    },
+    provider: {
+      turnIds: ['turn-provider-tools'],
+      latestTurnId: 'turn-provider-tools',
+      turnCount: 1,
+    },
+    workers: {
+      threadIds: [],
+      threadCount: 0,
+      messageCount: 0,
+    },
+    traceEvidence: {
+      counts: {
+        trace: 1,
+        network: 1,
+        ipc: 1,
+      },
+      sessionIds: {
+        trace: ['session-debug'],
+        network: ['session-debug'],
+        ipc: ['session-debug'],
+      },
+      workspaceContextIds: {
+        network: [],
+        ipc: [],
+      },
+      sessionScope: {
+        allNetworkEventsScoped: true,
+        allIpcEventsScoped: true,
+      },
+      workspaceContextScope: {
+        allNetworkEventsScoped: true,
+        allIpcEventsScoped: true,
+      },
+    },
   })
   assert.deepEqual(pkg.providerTurns[0]?.tooling.effectiveTools, ['recall_context', 'ws_read'])
   assert.deepEqual(pkg.providerTurns[0]?.tooling.allowedTools, ['ws_read'])
@@ -812,8 +1026,8 @@ test('structured debug download package includes sub-agent worker thread process
   assert.equal(pkg.summary.observability.failedWorkerThreadCount, 1)
   assert.equal(pkg.summary.observability.runningWorkerThreadCount, 1)
   assert.equal(pkg.summary.observability.workerThreadMessageCount, 1)
-  assert.deepEqual(pkg.runScope.workerThreadIds, ['worker-1', 'worker-2'])
-  assert.equal(pkg.runScope.workerThreadCount, 2)
+  assert.deepEqual(pkg.runScope.workers.threadIds, ['worker-1', 'worker-2'])
+  assert.equal(pkg.runScope.workers.threadCount, 2)
   assert.equal(pkg.subAgents.workerThreads.length, 2)
   assert.equal(pkg.subAgents.workerThreads[0]?.threadId, 'worker-1')
   const workerBlock = pkg.subAgents.workerThreads[0]?.messages[0]?.blocks[0]
@@ -824,6 +1038,107 @@ test('structured debug download package includes sub-agent worker thread process
   assert.doesNotMatch(serialized, /ghp_secret1234567890/u)
   assert.doesNotMatch(serialized, /sk-very-secret/u)
   assert.match(serialized, /\[REDACTED_SECRET\]/u)
+})
+
+test('structured debug download package filters worker threads to the requested workspace context', () => {
+  const pkg = buildStructuredDebugDownloadPackage({
+    locale: 'en-US',
+    sessionId: 'session-debug',
+    workspaceContextId: 'ctx-alpha',
+    activeModule: 'runtime',
+    snapshot: {
+      turnContexts: [],
+      trace: [],
+      executionGraph: null,
+      runtime: {} as any,
+      isStreaming: false,
+      goalMode: false,
+      latestTurnContext: null,
+      memoryEvidenceCount: 0,
+      toolTraceCount: 0,
+      executionTaskCount: 0,
+      workerThreadCount: 2,
+      workerThreadMessageCount: 2,
+      workerThreads: [
+        {
+          workspaceContextId: 'ctx-alpha',
+          threadId: 'worker-alpha',
+          taskId: null,
+          nodeId: null,
+          title: 'Alpha worker',
+          agentName: 'Scout',
+          roleId: null,
+          phase: null,
+          status: 'completed',
+          workspaceTarget: null,
+          dag: null,
+          subagentType: 'explore',
+          mode: 'sync',
+          model: null,
+          startedAt: now,
+          updatedAt: now + 1,
+          input: null,
+          output: 'alpha detail',
+          summary: null,
+          error: null,
+          messages: [
+            {
+              id: 'alpha-message',
+              role: 'assistant',
+              blocks: [{ type: 'text', text: 'alpha' }],
+              timestamp: now,
+            },
+          ],
+        },
+        {
+          workspaceContextId: 'ctx-beta',
+          threadId: 'worker-beta',
+          taskId: null,
+          nodeId: null,
+          title: 'Beta worker',
+          agentName: 'Scout',
+          roleId: null,
+          phase: null,
+          status: 'failed',
+          workspaceTarget: null,
+          dag: null,
+          subagentType: 'explore',
+          mode: 'sync',
+          model: null,
+          startedAt: now,
+          updatedAt: now + 2,
+          input: null,
+          output: 'beta detail',
+          summary: null,
+          error: 'beta failure',
+          messages: [
+            {
+              id: 'beta-message',
+              role: 'assistant',
+              blocks: [{ type: 'text', text: 'beta' }],
+              timestamp: now,
+            },
+          ],
+        },
+      ],
+    } as any,
+    debugTraces: {
+      network: [],
+      ipc: [],
+    },
+    consoleEntries: [],
+    logRecords: [],
+  })
+
+  assert.deepEqual(pkg.runScope.workers.threadIds, ['worker-alpha'])
+  assert.equal(pkg.summary.observability.workerThreadCount, 1)
+  assert.equal(pkg.summary.observability.failedWorkerThreadCount, 0)
+  assert.equal(pkg.summary.observability.workerThreadMessageCount, 1)
+  assert.deepEqual(
+    pkg.subAgents.workerThreads.map((thread) => thread.threadId),
+    ['worker-alpha']
+  )
+  assert.doesNotMatch(JSON.stringify(pkg), /beta detail/u)
 })
 
 test('structured debug download package derives agent execution diagnostics', () => {

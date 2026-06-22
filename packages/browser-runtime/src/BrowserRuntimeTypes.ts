@@ -77,6 +77,7 @@ export interface BrowserExternalPageLauncher {
 export interface ElectronBrowserRuntimeOptions {
   createPageDriver?: BrowserPageDriverFactory
   externalBrowserLauncher?: LooseOptional<BrowserExternalPageLauncher>
+  backgroundBrowserLauncher?: LooseOptional<BrowserExternalPageLauncher>
   onSessionSiteChange?: (
     sessionId: string,
     url: string,

@@ -37,7 +37,6 @@ test('TurnRunner excludes parent orchestration controls from sub-agent tools', (
     read_background_job_output: 'control',
     wait_background_jobs: 'control',
     cancel_background_job: 'control',
-    workspace_delegate: 'control',
     orchestrate_thing: 'control',
     'ws.read': 'inspect',
   }
@@ -56,7 +55,6 @@ test('TurnRunner excludes parent orchestration controls from sub-agent tools', (
       'read_background_job_output',
       'wait_background_jobs',
       'cancel_background_job',
-      'workspace_delegate',
       'orchestrate_thing',
       'ws.read',
     ],
@@ -78,7 +76,6 @@ test('TurnRunner excludes parent orchestration controls from sub-agent tools', (
   assert.ok(!allowed.includes('read_background_job_output'))
   assert.ok(!allowed.includes('wait_background_jobs'))
   assert.ok(!allowed.includes('cancel_background_job'))
-  assert.ok(!allowed.includes('workspace_delegate'))
   assert.ok(!allowed.includes('orchestrate_thing'))
   assert.ok(allowed.includes('ws.read'))
 })
@@ -144,7 +141,6 @@ test('sub-agent tool scope ignores explicitly authorized parent orchestration to
       'read_background_job_output',
       'wait_background_jobs',
       'cancel_background_job',
-      'workspace_delegate',
       'ws.read',
     ],
     roleResolution: {
@@ -157,7 +153,6 @@ test('sub-agent tool scope ignores explicitly authorized parent orchestration to
         'read_background_job_output',
         'wait_background_jobs',
         'cancel_background_job',
-        'workspace_delegate',
         'ws.read',
       ],
       enabledToolCategories: ['general', 'workspace-inspect'],

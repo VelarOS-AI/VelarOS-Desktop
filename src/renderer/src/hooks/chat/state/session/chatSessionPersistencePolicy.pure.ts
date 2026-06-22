@@ -29,7 +29,7 @@ export function sessionHasPersistableConversation(session: ChatSession): boolean
     )
   ) return true
 
-  return session.branches.some((branch) => {
+  if (session.branches.some((branch) => {
     const state = branch.state
     if (!state) return false
     if (timelineHasPersistableMessages(state.messages, state.messagePaging)) return true
@@ -38,6 +38,27 @@ export function sessionHasPersistableConversation(session: ChatSession): boolean
         state.headSnapshot.messages,
         state.headSnapshot.messagePaging
       )
+  })) return true
+
+  return session.workspaceContexts.some((context) => {
+    if (timelineHasPersistableMessages(context.messages, context.messagePaging)) return true
+    if (
+      context.headSnapshot &&
+      timelineHasPersistableMessages(
+        context.headSnapshot.messages,
+        context.headSnapshot.messagePaging
+      )
+    ) return true
+    return context.branches.some((branch) => {
+      const state = branch.state
+      if (!state) return false
+      if (timelineHasPersistableMessages(state.messages, state.messagePaging)) return true
+      return !!state.headSnapshot &&
+        timelineHasPersistableMessages(
+          state.headSnapshot.messages,
+          state.headSnapshot.messagePaging
+        )
+    })
   })
 }
 
@@ -125,7 +146,13 @@ function buildRuntimeInteractionFingerprint(session: ChatSession): Record<string
 }
 
 function buildCrewAgentRunsFingerprint(session: ChatSession): Array<Record<string, unknown>> {
-  return session.crewAgentRuns.map((run) => ({
+  return session.crewAgentRuns.map(buildCrewAgentRunFingerprint)
+}
+
+function buildCrewAgentRunFingerprint(
+  run: ChatSession['crewAgentRuns'][number]
+): Record<string, unknown> {
+  return {
     runId: run.runId,
     parentCrewSessionId: run.parentCrewSessionId,
     instanceId: run.instanceId,
@@ -141,7 +168,38 @@ function buildCrewAgentRunsFingerprint(session: ChatSession): Array<Record<strin
     transcriptRef: run.transcriptRef,
     debugRef: run.debugRef,
     artifactRefs: run.artifactRefs,
-  }))
+  }
+}
+
+function buildWorkspaceContextFingerprint(
+  context: ChatSession['workspaceContexts'][number]
+): Record<string, unknown> {
+  return {
+    id: context.id,
+    title: context.title,
+    space: context.space,
+    rootPath: context.rootPath,
+    activeBranchId: context.activeBranchId,
+    active: buildTimelineStructureFingerprint(context.messages, context.messagePaging),
+    head: context.headSnapshot
+      ? buildTimelineStructureFingerprint(
+          context.headSnapshot.messages,
+          context.headSnapshot.messagePaging
+        )
+      : null,
+    checkpoints: buildCheckpointStructureFingerprint(context.checkpoints),
+    branches: context.branches.map(buildBranchStructureFingerprint),
+    runtimeInteraction: {
+      isStreaming: context.isStreaming,
+      status: context.runtime.status,
+      teamPhase: context.runtime.teamPhase,
+      lastError: context.runtime.lastError,
+      lastRunStartedAt: context.runtime.lastRunStartedAt,
+      lastRunFinishedAt: context.runtime.lastRunFinishedAt,
+    },
+    crewAgentRuns: context.crewAgentRuns.map(buildCrewAgentRunFingerprint),
+    workspaceSourceRoot: context.workspaceSourceRoot,
+  }
 }
 
 export function buildImmediateChatSessionPersistenceFingerprint(session: ChatSession): string {
@@ -160,6 +218,7 @@ export function buildImmediateChatSessionPersistenceFingerprint(session: ChatSes
     branches: session.branches.map(buildBranchStructureFingerprint),
     runtimeInteraction: buildRuntimeInteractionFingerprint(session),
     crewAgentRuns: buildCrewAgentRunsFingerprint(session),
+    workspaceContexts: session.workspaceContexts.map(buildWorkspaceContextFingerprint),
     projectRef: session.projectRef,
     workspaceSourceRoot: session.workspaceSourceRoot,
   })

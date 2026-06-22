@@ -2162,6 +2162,8 @@ export interface WorkspaceCheckpointDiffFailure {
 export interface SystemCaptureWorkspaceCheckpointRequest extends SystemSessionRequest {
   checkpointId: string
   label?: string
+  /** 可选 workspace context 根；存在时检查点捕获只覆盖这个根。 */
+  rootPath?: LooseOptional<string>
 }
 
 export interface SystemCaptureWorkspaceCheckpointResult {

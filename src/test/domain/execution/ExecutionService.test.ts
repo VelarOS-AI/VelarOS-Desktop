@@ -40,6 +40,17 @@ function setTestLogger(): void {
   })
 }
 
+function createDeferred<T = void>(): {
+  promise: Promise<T>
+  resolve: (value: T | PromiseLike<T>) => void
+} {
+  let resolve!: (value: T | PromiseLike<T>) => void
+  const promise = new Promise<T>((promiseResolve) => {
+    resolve = promiseResolve
+  })
+  return { promise, resolve }
+}
+
 function createTurnContext(): StreamTurnContextPayload {
   return {
     kind: 'turn-context',
@@ -344,6 +355,178 @@ test('ExecutionService abortSubAgentWorkerForSourceSession only stops the target
   }
 })
 
+test('ExecutionService worker controls are isolated by workspace context', async () => {
+  setTestLogger()
+  const workspaceRootService = new WorkspaceRootService()
+  const workspaceAgentSignals = new WorkspaceAgentSignalsCoordinator(
+    workspaceRootService,
+    async () => undefined,
+    () => undefined
+  )
+  const guidanceRelayRegistry = new SubAgentGuidanceRelayRegistry()
+  const store = new ExecutionStore({ persist: false })
+  const service = new ExecutionService(workspaceRootService, workspaceAgentSignals, {
+    store,
+    guidanceRelayRegistry,
+  })
+  const contextAReady = createDeferred<void>()
+  const contextBReady = createDeferred<void>()
+  let contextAExecutionId: Nullable<string> = null
+  let contextBExecutionId: Nullable<string> = null
+
+  try {
+    const contextARun = service.runManagedExecution({
+      sourceSessionId: 'session-worker-context',
+      sourceWorkspaceContextId: 'ctx-a',
+      messages: [{ role: 'user', content: 'ctx a workers' }] as ModelMessage[],
+      events: new ExecutionEventBus(),
+      run: async ({ abortController, execution }) => {
+        contextAExecutionId = execution.id
+        contextAReady.resolve()
+        await new Promise<void>((resolve) => {
+          abortController.signal.addEventListener('abort', () => resolve(), { once: true })
+        })
+      },
+    })
+    const contextBRun = service.runManagedExecution({
+      sourceSessionId: 'session-worker-context',
+      sourceWorkspaceContextId: 'ctx-b',
+      messages: [{ role: 'user', content: 'ctx b workers' }] as ModelMessage[],
+      events: new ExecutionEventBus(),
+      run: async ({ abortController, execution }) => {
+        contextBExecutionId = execution.id
+        contextBReady.resolve()
+        await new Promise<void>((resolve) => {
+          abortController.signal.addEventListener('abort', () => resolve(), { once: true })
+        })
+      },
+    })
+
+    await contextAReady.promise
+    await contextBReady.promise
+    assert.ok(contextAExecutionId)
+    assert.ok(contextBExecutionId)
+    assert.notEqual(contextAExecutionId, contextBExecutionId)
+
+    const contextAHandle = guidanceRelayRegistry.registerWorker({
+      executionId: contextAExecutionId!,
+      threadId: 'thread-shared',
+      title: 'Shared',
+      description: null,
+      prompt: 'ctx a',
+      agentName: 'Scout',
+      subagentType: 'explore',
+    })
+    const contextBHandle = guidanceRelayRegistry.registerWorker({
+      executionId: contextBExecutionId!,
+      threadId: 'thread-shared',
+      title: 'Shared',
+      description: null,
+      prompt: 'ctx b',
+      agentName: 'Scout',
+      subagentType: 'explore',
+    })
+
+    const relayResult = service.relaySubAgentGuidanceForSourceSession({
+      sessionId: 'session-worker-context',
+      workspaceContextId: 'ctx-b',
+      threadId: 'thread-shared',
+      message: 'ctx b guidance',
+    })
+    const abortResult = service.abortSubAgentWorkerForSourceSession({
+      sessionId: 'session-worker-context',
+      workspaceContextId: 'ctx-a',
+      threadId: 'thread-shared',
+      reason: 'stop ctx a worker',
+    })
+
+    assert.equal(relayResult.relayed, true)
+    assert.equal(abortResult.aborted, true)
+    assert.equal(contextAHandle.abortSignal.aborted, true)
+    assert.equal(contextBHandle.abortSignal.aborted, false)
+    assert.equal(contextAHandle.consumeRelayedGuidance(), null)
+    assert.equal(contextBHandle.consumeRelayedGuidance(), 'ctx b guidance')
+
+    assert.equal(service.abortSourceSession('session-worker-context', 'ctx-a'), true)
+    assert.equal(service.abortSourceSession('session-worker-context', 'ctx-b'), true)
+    await Promise.all([contextARun, contextBRun])
+  } finally {
+    await service.disposeAsync()
+  }
+})
+
+test('ExecutionService abortSourceSessionAllContexts stops every workspace context run', async () => {
+  setTestLogger()
+  const workspaceRootService = new WorkspaceRootService()
+  const workspaceAgentSignals = new WorkspaceAgentSignalsCoordinator(
+    workspaceRootService,
+    async () => undefined,
+    () => undefined
+  )
+  const store = new ExecutionStore({ persist: false })
+  const service = new ExecutionService(workspaceRootService, workspaceAgentSignals, { store })
+  const contextAReady = createDeferred<void>()
+  const contextBReady = createDeferred<void>()
+  let contextAAborted = false
+  let contextBAborted = false
+
+  try {
+    const contextARun = service.runManagedExecution({
+      sourceSessionId: 'session-safety-stop',
+      sourceWorkspaceContextId: 'ctx-a',
+      messages: [{ role: 'user', content: 'ctx a long run' }] as ModelMessage[],
+      events: new ExecutionEventBus(),
+      run: async ({ abortController }) => {
+        contextAReady.resolve()
+        await new Promise<void>((resolve) => {
+          abortController.signal.addEventListener(
+            'abort',
+            () => {
+              contextAAborted = true
+              resolve()
+            },
+            { once: true }
+          )
+        })
+      },
+    })
+    const contextBRun = service.runManagedExecution({
+      sourceSessionId: 'session-safety-stop',
+      sourceWorkspaceContextId: 'ctx-b',
+      messages: [{ role: 'user', content: 'ctx b long run' }] as ModelMessage[],
+      events: new ExecutionEventBus(),
+      run: async ({ abortController }) => {
+        contextBReady.resolve()
+        await new Promise<void>((resolve) => {
+          abortController.signal.addEventListener(
+            'abort',
+            () => {
+              contextBAborted = true
+              resolve()
+            },
+            { once: true }
+          )
+        })
+      },
+    })
+
+    await contextAReady.promise
+    await contextBReady.promise
+
+    assert.equal(
+      service.abortSourceSessionAllContexts('session-safety-stop', 'safety stop'),
+      true
+    )
+    await Promise.all([contextARun, contextBRun])
+
+    assert.equal(contextAAborted, true)
+    assert.equal(contextBAborted, true)
+    assert.equal(service.abortSourceSessionAllContexts('session-safety-stop'), false)
+  } finally {
+    await service.disposeAsync()
+  }
+})
+
 test('ExecutionService reports whether a source session abort found an active execution', async () => {
   setTestLogger()
   const workspaceRootService = new WorkspaceRootService()
@@ -422,6 +605,62 @@ test('ExecutionService records the supersede abort reason when a newer session r
 
     assert.equal(firstExecution.status, 'aborted')
     assert.equal(firstExecution.error, '运行被新的请求取代。')
+  } finally {
+    await service.disposeAsync()
+  }
+})
+
+test('ExecutionService does not supersede a different workspace context in the same source session', async () => {
+  setTestLogger()
+  const workspaceRootService = new WorkspaceRootService()
+  const workspaceAgentSignals = new WorkspaceAgentSignalsCoordinator(
+    workspaceRootService,
+    async () => undefined,
+    () => undefined
+  )
+  const store = new ExecutionStore({ persist: false })
+  const service = new ExecutionService(workspaceRootService, workspaceAgentSignals, { store })
+  const firstRunReady = createDeferred<void>()
+  const firstRelease = createDeferred<void>()
+  let firstAborted = false
+
+  try {
+    const firstRun = service.runManagedExecution({
+      sourceSessionId: 'session-context-execution',
+      sourceWorkspaceContextId: 'ctx-a',
+      messages: [{ role: 'user', content: 'ctx a' }] as ModelMessage[],
+      events: new ExecutionEventBus(),
+      run: async ({ abortController }) => {
+        firstRunReady.resolve()
+        await Promise.race([
+          firstRelease.promise,
+          new Promise<void>((resolve) => {
+            abortController.signal.addEventListener(
+              'abort',
+              () => {
+                firstAborted = true
+                resolve()
+              },
+              { once: true }
+            )
+          }),
+        ])
+      },
+    })
+
+    await firstRunReady.promise
+    await service.runManagedExecution({
+      sourceSessionId: 'session-context-execution',
+      sourceWorkspaceContextId: 'ctx-b',
+      messages: [{ role: 'user', content: 'ctx b' }] as ModelMessage[],
+      events: new ExecutionEventBus(),
+      run: async () => undefined,
+    })
+
+    assert.equal(firstAborted, false)
+    firstRelease.resolve()
+    const firstExecution = await firstRun
+    assert.equal(firstExecution.status, 'completed')
   } finally {
     await service.disposeAsync()
   }

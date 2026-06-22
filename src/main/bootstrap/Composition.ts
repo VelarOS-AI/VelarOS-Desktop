@@ -17,6 +17,7 @@ import { createMemoryRelevanceReranker } from '../memory/RelevanceRerankerFactor
 import { createMemoryRuntime } from '../memory/Runtime'
 import { MemoryService } from '../memory/Service'
 import { ModelService } from '../model/Service'
+import { AppResourcePluginService } from '../resources/AppResourcePluginService'
 import { AgentScheduledTaskRunner } from '../scheduler/AgentTaskRunner'
 import { ScheduledTaskRepository } from '../scheduler/ScheduledTaskRepository'
 import { ScheduledTaskService } from '../scheduler/ScheduledTaskService'
@@ -130,8 +131,8 @@ class MainComposition {
       systemSafetyService
     )
     systemSafetyService.setSessionController({
-      abortSourceSession: (sessionId) =>
-        executionRuntime.executionService.abortSourceSession(sessionId),
+      abortSourceSession: (sessionId, reason) =>
+        executionRuntime.executionService.abortSourceSessionAllContexts(sessionId, reason),
       terminateSessionBackgroundTasks: (sessionId) =>
         systemRuntime.systemDomainService.terminateSessionBackgroundTasks({ sessionId }),
     })
@@ -160,7 +161,9 @@ class MainComposition {
           new PureChatExecutionService(executionRuntime.executionService, configService),
           new ChatMessageHelper(),
           new AgentPermissionPolicy(),
-          configService
+          configService,
+          undefined,
+          workspaceRuntime.workspaceRootService
         ),
         chatPayloadStore,
         chatStateStore,
@@ -196,6 +199,7 @@ class MainComposition {
       modelService: new ModelService(),
       scheduledTaskService,
       toolService: new ToolService(toolBootstrap, toolRegistry, configService),
+      appResourcePluginService: new AppResourcePluginService(),
       // ExecutionService 暴露给 bundle 只是为了在 disposeAsync 时 flush 节流写盘，
       // IPC 链路仍然走 chatService -> ChatExecutionCoordinator -> SoloExecutionService。
       executionService: executionRuntime.executionService,

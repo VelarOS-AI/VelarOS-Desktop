@@ -11,8 +11,17 @@ interface UseChatPageComposerCheckpointPromptRestoreParams {
   composerDraftLatest: { current: ComposerDraftLike }
 }
 
-function buildCheckpointTravelToken(sessionId: string, activeCheckpointId: Nullable<string>): string {
-  return `${sessionId}:${activeCheckpointId ?? '__head__'}`
+function buildCheckpointTravelToken(
+  session: Pick<ChatSession, 'id' | 'activeWorkspaceContextId'>,
+  activeCheckpointId: Nullable<string>
+): string {
+  const workspaceContextId = session.activeWorkspaceContextId.trim()
+  const scopeId = workspaceContextId.isBlank
+    ? session.id
+    : `${session.id}:workspace:${workspaceContextId}`
+  const checkpointId = activeCheckpointId?.trim() || '__head__'
+
+  return `${scopeId}:${checkpointId}`
 }
 
 function wasTimeTravelingToken(token: string): boolean {
@@ -27,11 +36,11 @@ export function useChatPageComposerCheckpointPromptRestore({
 
   useEffect(() => {
     lastTravelTokenRef.current = ''
-  }, [currentSession.id])
+  }, [currentSession.activeWorkspaceContextId, currentSession.id])
 
   useEffect(() => {
     const activeCheckpointId = currentSession.checkpoints.activeCheckpointId
-    const token = buildCheckpointTravelToken(currentSession.id, activeCheckpointId)
+    const token = buildCheckpointTravelToken(currentSession, activeCheckpointId)
 
     if (lastTravelTokenRef.current === token) return
 
@@ -47,6 +56,7 @@ export function useChatPageComposerCheckpointPromptRestore({
   }, [
     composerDraftLatest,
     currentSession.checkpoints.activeCheckpointId,
+    currentSession.activeWorkspaceContextId,
     currentSession.id,
   ])
 }

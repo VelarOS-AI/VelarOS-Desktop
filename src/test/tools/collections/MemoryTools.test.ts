@@ -66,10 +66,15 @@ function createSavedRecord(input: MemoryUpsertInput): MemoryRecord {
   })
 }
 
-function createToolContext(memory: Record<string, unknown>, activeWorkspaceRoot = '/work/project-a') {
+function createToolContext(
+  memory: Record<string, unknown>,
+  activeWorkspaceRoot = '/work/project-a',
+  workspaceContextId?: string
+) {
   return {
     abortSignal: new AbortController().signal,
     sessionId: 'session-1',
+    workspaceContextId,
     memory,
     system: {
       getOverview: () => ({
@@ -207,6 +212,36 @@ test('save_memory creates a new memory only after duplicate search finds no cand
   assert.equal(result.action, 'created')
   assert.equal(result.searchedBeforeWrite, true)
   assert.equal(result.mergedMemoryId, null)
+})
+
+test('save_memory writes workspace context metadata for workspace-scoped memory', async () => {
+  const upserts: MemoryUpsertInput[] = []
+  const ctx = createToolContext(
+    {
+      searchMemories: async () => [],
+      listMemories: async () => [],
+      getMemory: async () => {
+        throw new Error('getMemory should not be called')
+      },
+      upsertMemory: async (input: MemoryUpsertInput) => {
+        upserts.push(input)
+        return createSavedRecord(input)
+      },
+    },
+    '/work/project-a',
+    'ctx-alpha'
+  )
+
+  await memoryTools.save_memory.execute(
+    {
+      kind: MemoryKinds.PROJECT,
+      title: '项目事实：上下文隔离',
+      content: '项目记忆需要绑定当前 workspace context。',
+    },
+    ctx
+  )
+
+  assert.equal(upserts[0]?.metadata?.workspaceContextId, 'ctx-alpha')
 })
 
 test('save_memory scopes project memory lookup to the active workspace by default', async () => {

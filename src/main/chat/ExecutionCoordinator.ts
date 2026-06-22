@@ -20,6 +20,7 @@ import { ExecutionEventBus } from '../execution/Events'
 import { type SoloExecutionService } from '../execution/Solo'
 import { embeddingChatProviderContext } from '../memory/EmbeddingChatProviderContext'
 import type { ToolContext } from '../tools/ToolTypes'
+import type { WorkspaceRootService } from '../workspace/domain/Roots'
 
 import {
   ContextViewCompactionService,
@@ -63,7 +64,8 @@ class ChatExecutionCoordinator {
     private readonly messageHelper: ChatMessageHelper,
     private readonly permissionPolicy: AgentPermissionPolicy,
     private readonly configService: ConfigService,
-    contextSemanticSummarizer?: ContextViewSemanticSummarizeFn
+    contextSemanticSummarizer?: ContextViewSemanticSummarizeFn,
+    private readonly workspaceRootService?: Pick<WorkspaceRootService, 'runWithRootOverride'>
   ) {
     this.contextViewCompaction = new ContextViewCompactionService(
       messageHelper,
@@ -80,6 +82,7 @@ class ChatExecutionCoordinator {
     const streamBridge = new ChatStreamBridge({
       window,
       sourceSessionId: request.sessionId,
+      sourceWorkspaceContextId: request.workspaceContextId,
     })
     let hasStreamFailureEvent = false
     const events = new ExecutionEventBus({
@@ -95,98 +98,102 @@ class ChatExecutionCoordinator {
     })
 
     try {
-      const runPlan = resolveChatRunPlan({
-        request,
-        chatConfig: this.configService.chatConfig,
-        systemConfig: this.configService.systemConfig,
-      })
-      const {
-        chatConfig: effectiveChatConfig,
-        surfaceProfile,
-        requestOptions: resolved,
-        runProfilePolicy,
-        orchestratorMode,
-      } = runPlan
-
-      const modelMessages = this.buildRequestModelMessages(request, options.internalFollowUps)
-      const canUsePureChat =
-        resolved.pureChatMode &&
-        surfaceProfile.id === 'chat' &&
-        !isPresent(request.developerContext)
-
-      if (resolved.pureChatMode && !canUsePureChat) {
-        this.log.warn('忽略非 chat surface 的纯净聊天模式请求，回退 Agent 路径', {
-          sessionId: request.sessionId,
-          agentSurfaceId: surfaceProfile.id,
-          developerContext: request.developerContext,
+      await this.runWithRequestWorkspaceRoot(request, async () => {
+        const runPlan = resolveChatRunPlan({
+          request,
+          chatConfig: this.configService.chatConfig,
+          systemConfig: this.configService.systemConfig,
         })
-      }
+        const {
+          chatConfig: effectiveChatConfig,
+          surfaceProfile,
+          requestOptions: resolved,
+          runProfilePolicy,
+          orchestratorMode,
+        } = runPlan
 
-      if (canUsePureChat) {
+        const modelMessages = this.buildRequestModelMessages(request, options.internalFollowUps)
+        const canUsePureChat =
+          resolved.pureChatMode &&
+          surfaceProfile.id === 'chat' &&
+          !isPresent(request.developerContext)
+
+        if (resolved.pureChatMode && !canUsePureChat) {
+          this.log.warn('忽略非 chat surface 的纯净聊天模式请求，回退 Agent 路径', {
+            sessionId: request.sessionId,
+            agentSurfaceId: surfaceProfile.id,
+            developerContext: request.developerContext,
+          })
+        }
+
+        if (canUsePureChat) {
+          await embeddingChatProviderContext.runWithAnswerProvider(
+            effectiveChatConfig.provider,
+            async () => {
+              await this.pureChatExecutionService.run({
+                sourceSessionId: request.sessionId,
+                messages: modelMessages,
+                config: {
+                  provider: effectiveChatConfig.provider,
+                  model: effectiveChatConfig.model,
+                  apiKey: effectiveChatConfig.apiKey,
+                  baseURL: effectiveChatConfig.baseURL,
+                  locale: request.locale,
+                  sessionId: request.sessionId,
+                  windowId: window.id,
+                },
+                events,
+              })
+            }
+          )
+          return
+        }
+
+        const executionParams = {
+          sourceSessionId: request.sessionId,
+          sourceWorkspaceContextId: request.workspaceContextId,
+          messages: modelMessages,
+          config: {
+            provider: effectiveChatConfig.provider,
+            model: effectiveChatConfig.model,
+            apiKey: effectiveChatConfig.apiKey,
+            baseURL: effectiveChatConfig.baseURL,
+            locale: request.locale,
+            sessionId: request.sessionId,
+            workspaceContextId: request.workspaceContextId,
+            windowId: window.id,
+            promptFeatures: resolved.promptFeatures,
+            workspaceSandboxEnabled: resolved.workspaceSandboxEnabled,
+            goalMode: resolved.goalMode,
+            space: resolved.space,
+            orchestratorMode,
+            thinkingDepth: runProfilePolicy.defaults.thinkingDepth,
+            autoMemoryEnabled: resolved.autoMemoryEnabled,
+            sessionLineage: request.sessionLineage,
+            selectedSkillIds: request.selectedSkillIds,
+            browserControlMode: resolved.browserControlMode,
+            toolSurfaceProfile: runProfilePolicy.defaults.toolSurfaceProfile,
+            runProfile: resolved.runProfile,
+            permissionConfirmationMode:
+              this.configService.systemConfig.advancedRuntime.permissionConfirmationMode,
+            agentSurfaceId: surfaceProfile.id,
+            surfaceProfile,
+            developerContext: toNullable(request.developerContext),
+            grantedPermissions: this.permissionPolicy.resolveGrantedPermissions(),
+            readBackgroundJobOutput: options.readBackgroundJobOutput,
+            waitBackgroundJobs: options.waitBackgroundJobs,
+            cancelBackgroundJob: options.cancelBackgroundJob,
+          },
+          events,
+        }
+
         await embeddingChatProviderContext.runWithAnswerProvider(
           effectiveChatConfig.provider,
           async () => {
-            await this.pureChatExecutionService.run({
-              sourceSessionId: request.sessionId,
-              messages: modelMessages,
-              config: {
-                provider: effectiveChatConfig.provider,
-                model: effectiveChatConfig.model,
-                apiKey: effectiveChatConfig.apiKey,
-                baseURL: effectiveChatConfig.baseURL,
-                locale: request.locale,
-                sessionId: request.sessionId,
-                windowId: window.id,
-              },
-              events,
-            })
+            await this.soloExecutionService.run(executionParams)
           }
         )
-        return
-      }
-
-      const executionParams = {
-        sourceSessionId: request.sessionId,
-        messages: modelMessages,
-        config: {
-          provider: effectiveChatConfig.provider,
-          model: effectiveChatConfig.model,
-          apiKey: effectiveChatConfig.apiKey,
-          baseURL: effectiveChatConfig.baseURL,
-          locale: request.locale,
-          sessionId: request.sessionId,
-          windowId: window.id,
-          promptFeatures: resolved.promptFeatures,
-          workspaceSandboxEnabled: resolved.workspaceSandboxEnabled,
-          goalMode: resolved.goalMode,
-          space: resolved.space,
-          orchestratorMode,
-          thinkingDepth: runProfilePolicy.defaults.thinkingDepth,
-          autoMemoryEnabled: resolved.autoMemoryEnabled,
-          sessionLineage: request.sessionLineage,
-          selectedSkillIds: request.selectedSkillIds,
-          browserControlMode: resolved.browserControlMode,
-          toolSurfaceProfile: runProfilePolicy.defaults.toolSurfaceProfile,
-          runProfile: resolved.runProfile,
-          permissionConfirmationMode:
-            this.configService.systemConfig.advancedRuntime.permissionConfirmationMode,
-          agentSurfaceId: surfaceProfile.id,
-          surfaceProfile,
-          developerContext: toNullable(request.developerContext),
-          grantedPermissions: this.permissionPolicy.resolveGrantedPermissions(),
-          readBackgroundJobOutput: options.readBackgroundJobOutput,
-          waitBackgroundJobs: options.waitBackgroundJobs,
-          cancelBackgroundJob: options.cancelBackgroundJob,
-        },
-        events,
-      }
-
-      await embeddingChatProviderContext.runWithAnswerProvider(
-        effectiveChatConfig.provider,
-        async () => {
-          await this.soloExecutionService.run(executionParams)
-        }
-      )
+      })
     } catch (error) {
       const appError = AppError.from(error)
       this.log.error('聊天执行失败', appError)
@@ -203,6 +210,20 @@ class ChatExecutionCoordinator {
     sessionId: string
   ): Nullable<Record<string, unknown>> {
     return this.soloExecutionService.getWorkspaceCrewPresenceSnapshot(sessionId)
+  }
+
+  private runWithRequestWorkspaceRoot<T>(
+    request: ChatSendRequest,
+    action: () => T
+  ): T {
+    const workspaceRoot = request.workspaceRoot?.trim()
+    if (!workspaceRoot || !this.workspaceRootService) return action()
+
+    return this.workspaceRootService.runWithRootOverride(
+      request.sessionId,
+      workspaceRoot,
+      action
+    )
   }
 
   public getWorkspaceCrewDebugSnapshot(

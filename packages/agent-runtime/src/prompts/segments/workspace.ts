@@ -124,7 +124,7 @@ export function createWorkspaceRuntimePromptSegments(
             : null,
 	          snapshot.hiddenRootCount > 0 ? `- 其余工作区数量：${snapshot.hiddenRootCount}` : null,
 	          snapshot.workspaceCrewInstances.length > 1
-	            ? `- Crew instances：${snapshot.workspaceCrewInstances
+	            ? `- Workspace proxies：${snapshot.workspaceCrewInstances
 	                .map((instance) =>
 	                  `${instance.instanceId} -> ${instance.root ?? instance.spaceKind}`
 	                )

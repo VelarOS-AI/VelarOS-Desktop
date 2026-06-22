@@ -12,6 +12,7 @@ import type {
   ActiveContextGovernanceApplyResult,
   ActiveContextGovernanceReport,
   AppOpenWorkbenchWindowRequest,
+  AppResourcePluginCatalog,
   BackendLogNotificationEvent,
   BrowserPageNavigationResult,
   BrowserPageWindowState,
@@ -622,6 +623,10 @@ export type IpcRequestContracts = {
   >
 
   [IpcChannel.System_GetOverview]: IpcRequestContract<SystemSessionRequest, Result<SystemOverview>>
+  [IpcChannel.System_ListAppResourcePlugins]: IpcRequestContract<
+    void,
+    Result<AppResourcePluginCatalog>
+  >
   [IpcChannel.System_ListDefaultEditors]: IpcRequestContract<
     void,
     Result<SystemDefaultEditorOption[]>

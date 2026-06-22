@@ -1,7 +1,7 @@
 /**
  * @test-meta
- * title: 工具调用折叠生命周期
- * summary: 渲染层 · 工具函数：验证工具调用发起时自动展开，运行结束不自动折叠，历史恢复保持初始折叠。
+ * title: 工具调用折叠状态
+ * summary: 渲染层 · 工具调用入口：验证工具调用发起时自动展开，处理完成后统一折叠，历史恢复保持初始折叠。
  * area: renderer
  */
 import assert from 'node:assert/strict'
@@ -10,8 +10,6 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { test } from 'bun:test'
-
-import { resolveToolActivityDisclosureLifecycle } from '../../../renderer/src/utils/tool/toolActivityDisclosure.utils'
 
 const TestDir = dirname(fileURLToPath(import.meta.url))
 const AssistantMessageSegmentsSourcePath = resolve(
@@ -23,112 +21,50 @@ const MessageToolActivitySourcePath = resolve(
   '../../../renderer/src/components/chat/conversation/tools/MessageToolActivity.tsx'
 )
 
-test('tool activity disclosure expands and requests content while a tool is running', () => {
-  assert.deepEqual(
-    resolveToolActivityDisclosureLifecycle({
-      currentExpanded: false,
-      currentContentRequested: false,
-      wasRunning: false,
-      userInteracted: false,
-      hasRunningTool: true,
-      hasFollowingContent: false,
-    }),
-    {
-      expanded: true,
-      contentRequested: true,
-    }
-  )
-})
+test('tool activity disclosure owns running lifecycle state without a detached helper', () => {
+  const activitySource = readFileSync(MessageToolActivitySourcePath, 'utf8')
 
-test('tool activity disclosure does not override a manual collapse while a tool is still running', () => {
-  assert.deepEqual(
-    resolveToolActivityDisclosureLifecycle({
-      currentExpanded: false,
-      currentContentRequested: true,
-      wasRunning: true,
-      userInteracted: true,
-      hasRunningTool: true,
-      hasFollowingContent: true,
-    }),
-    {
-      expanded: false,
-      contentRequested: true,
-    }
+  assert.doesNotMatch(activitySource, /toolActivityDisclosure\.utils/u)
+  assert.doesNotMatch(activitySource, /resolveToolActivityDisclosureLifecycle/u)
+  assert.doesNotMatch(activitySource, /\bhasFollowingContent\b/u)
+  assert.doesNotMatch(activitySource, /userInteractedRef/u)
+  assert.match(activitySource, /const shouldInitiallyExpand = defaultExpanded \|\| hasRunningTool/u)
+  assert.match(activitySource, /const wasRunning = lastHasRunningToolRef\.current/u)
+  assert.match(
+    activitySource,
+    /if \(hasRunningTool\) \{[\s\S]*if \(!expanded\) setExpanded\(true\)[\s\S]*setContentRequested\(true\)[\s\S]*return/u
   )
-})
-
-test('tool activity disclosure stays expanded when running tools finish before following content appears', () => {
-  assert.deepEqual(
-    resolveToolActivityDisclosureLifecycle({
-      currentExpanded: true,
-      currentContentRequested: true,
-      wasRunning: true,
-      userInteracted: false,
-      hasRunningTool: false,
-      hasFollowingContent: false,
-    }),
-    {
-      expanded: true,
-      contentRequested: true,
-    }
-  )
-})
-
-test('tool activity disclosure stays expanded after running tools finish and following content appears', () => {
-  assert.deepEqual(
-    resolveToolActivityDisclosureLifecycle({
-      currentExpanded: true,
-      currentContentRequested: true,
-      wasRunning: true,
-      userInteracted: false,
-      hasRunningTool: false,
-      hasFollowingContent: true,
-    }),
-    {
-      expanded: true,
-      contentRequested: true,
-    }
-  )
-})
-
-test('restored completed tool activity stays collapsed on initial entry', () => {
-  assert.deepEqual(
-    resolveToolActivityDisclosureLifecycle({
-      currentExpanded: false,
-      currentContentRequested: false,
-      wasRunning: false,
-      userInteracted: false,
-      hasRunningTool: false,
-      hasFollowingContent: false,
-    }),
-    {
-      expanded: false,
-      contentRequested: false,
-    }
-  )
-})
-
-test('tool activity disclosure preserves manual state when no running transition happened', () => {
-  assert.deepEqual(
-    resolveToolActivityDisclosureLifecycle({
-      currentExpanded: true,
-      currentContentRequested: true,
-      wasRunning: false,
-      userInteracted: true,
-      hasRunningTool: false,
-      hasFollowingContent: true,
-    }),
-    {
-      expanded: true,
-      contentRequested: true,
-    }
+  assert.match(
+    activitySource,
+    /if \(wasRunning && expanded\) \{[\s\S]*setExpanded\(false\)[\s\S]*\}/u
   )
 })
 
 test('assistant activity disclosure does not wire following content into delayed auto-collapse', () => {
   const segmentsSource = readFileSync(AssistantMessageSegmentsSourcePath, 'utf8')
-  const activitySource = readFileSync(MessageToolActivitySourcePath, 'utf8')
 
-  assert.match(activitySource, /\bhasFollowingContent\b/u)
   assert.doesNotMatch(segmentsSource, /hasFollowingContent=\{hasFollowingActivityContent\}/u)
+})
+
+test('assistant tool activity disclosures inherit the streaming running state', () => {
+  const segmentsSource = readFileSync(AssistantMessageSegmentsSourcePath, 'utf8')
+  const disclosureUsages = segmentsSource.match(/<ToolActivityDisclosure\b/gu) ?? []
+  const streamingRunningProps = segmentsSource.match(/isRunning=\{isStreaming\}/gu) ?? []
+
+  assert.ok(disclosureUsages.length > 0)
+  assert.equal(streamingRunningProps.length, disclosureUsages.length)
+})
+
+test('assistant collapses completed streamed activity groups after execution leaves running state', () => {
+  const segmentsSource = readFileSync(AssistantMessageSegmentsSourcePath, 'utf8')
+
+  assert.match(
+    segmentsSource,
+    /const shouldCollapseCompletedActivityGroups\s*=\s*!isStreaming && !hasFinalSummaryText/u
+  )
+  assert.doesNotMatch(
+    segmentsSource,
+    /shouldCollapseCompletedActivityGroups\s*=\s*!hasFinalSummaryText &&\s*!mountStreamingStateRef\.current\.hasStreamed/u
+  )
+  assert.doesNotMatch(segmentsSource, /shouldCollapseCompletedToolActivityGroups/u)
 })

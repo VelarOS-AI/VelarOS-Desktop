@@ -1,16 +1,9 @@
 import type { ChatMessage } from '@velaros/core/types'
 
-import type { ChatTurnContextSnapshot } from '@hooks/chat'
 import type { ChatWorkerThread } from '@hooks/chat'
 import type { MessageKey } from '@/i18n'
 
 export type WorkerThreadLayoutKind = 'single' | 'two' | 'three' | 'grid'
-
-const EmptyRuntimeCostContexts: ChatTurnContextSnapshot[] = []
-
-export function getEmptyRuntimeCostContexts(): ChatTurnContextSnapshot[] {
-  return EmptyRuntimeCostContexts
-}
 
 export function formatWorkerThreadTarget(thread: ChatWorkerThread): Nullable<string> {
   const target = thread.workspaceTarget
@@ -39,7 +32,7 @@ export function formatWorkerThreadKindMeta(thread: ChatWorkerThread): Nullable<s
     thread.model?.trim() || null,
   ].filter((value): value is string => !!value)
 
-  return parts.length > 0 ? parts.join(' · ') : null
+  return parts.isEmpty ? null : parts.join(' · ')
 }
 
 export function getWorkerThreadStatusLabel(

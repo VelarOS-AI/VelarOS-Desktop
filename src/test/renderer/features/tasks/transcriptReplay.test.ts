@@ -7,15 +7,19 @@
 import '../../../../shared/extensions'
 
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 
 import { test } from 'bun:test'
 
 import type { ScheduledTaskRunTranscript } from '@velaros/core/types'
 
-import {
-  transcriptBlocksToContentBlocks,
-  transcriptToReplayMessages,
-} from '../../../../renderer/src/features/tasks/models/transcriptReplay'
+import { transcriptToReplayMessages } from '../../../../renderer/src/features/tasks/models/transcriptReplay'
+
+const ScheduledTaskRunHistorySourcePath = resolve(
+  import.meta.dirname,
+  '../../../../renderer/src/features/tasks/components/ScheduledTaskRunHistory.tsx'
+)
 
 function makeTranscript(
   overrides: Partial<ScheduledTaskRunTranscript> = {}
@@ -35,13 +39,19 @@ function makeTranscript(
   }
 }
 
-test('maps text/thinking/tool blocks to chat content blocks and filters empty', () => {
-  const blocks = transcriptBlocksToContentBlocks([
-    { kind: 'text', text: 'hello' },
-    { kind: 'text', text: '   ' },
-    { kind: 'thinking', text: 'pondering' },
-    { kind: 'tool', toolCallId: 't1', toolName: 'read_file', args: { path: 'a' }, result: '{}' },
-  ])
+test('maps text/thinking/tool transcript blocks through the replay adapter', () => {
+  const { assistantMessage } = transcriptToReplayMessages(
+    makeTranscript({
+      blocks: [
+        { kind: 'text', text: 'hello' },
+        { kind: 'text', text: '   ' },
+        { kind: 'thinking', text: 'pondering' },
+        { kind: 'tool', toolCallId: 't1', toolName: 'read_file', args: { path: 'a' }, result: '{}' },
+      ],
+    })
+  )
+  const blocks = assistantMessage?.blocks ?? []
+
   assert.equal(blocks.length, 3)
   assert.deepEqual(blocks[0], { type: 'text', text: 'hello' })
   assert.deepEqual(blocks[1], { type: 'thinking', text: 'pondering' })
@@ -56,9 +66,13 @@ test('maps text/thinking/tool blocks to chat content blocks and filters empty', 
 })
 
 test('maps a tool error onto the tool-call block', () => {
-  const [tool] = transcriptBlocksToContentBlocks([
-    { kind: 'tool', toolCallId: 't1', toolName: 'run', args: {}, error: 'boom' },
-  ])
+  const { assistantMessage } = transcriptToReplayMessages(
+    makeTranscript({
+      blocks: [{ kind: 'tool', toolCallId: 't1', toolName: 'run', args: {}, error: 'boom' }],
+    })
+  )
+  const [tool] = assistantMessage?.blocks ?? []
+
   assert.equal(tool?.type, 'tool-call')
   if (tool?.type === 'tool-call') assert.equal(tool.error, 'boom')
 })
@@ -82,4 +96,16 @@ test('returns a null assistant message when there is no renderable content', () 
   )
   assert.ok(userMessage)
   assert.equal(assistantMessage, null)
+})
+
+test('scheduled task replay uses the shared chat transcript renderer', () => {
+  const source = readFileSync(ScheduledTaskRunHistorySourcePath, 'utf8')
+
+  assert.match(
+    source,
+    /import \{ ChatTranscript \} from '@components\/chat\/conversation\/layout\/ChatTranscript'/u
+  )
+  assert.match(source, /<ChatTranscript/u)
+  assert.doesNotMatch(source, /from '@components\/chat\/conversation\/bubbles\/AssistantMessageBubble'/u)
+  assert.doesNotMatch(source, /from '@components\/chat\/conversation\/bubbles\/UserMessageBubble'/u)
 })

@@ -60,16 +60,28 @@ class ContextRetrievalIndexBuilder {
    *
    * evidence = contextView.evidenceLedger ∪ runtime evidenceLedger，按 id 去重。
    */
-  public async build(sessionId: string): Promise<ChatContextRetrievalIndexSnapshot> {
+  public async build(
+    sessionId: string,
+    workspaceContextId?: LooseOptional<string>
+  ): Promise<ChatContextRetrievalIndexSnapshot> {
     const [messages, payloads, contextSnapshot] = await Promise.all([
-      this.stateStore.loadSessionMessages(sessionId),
+      this.stateStore.loadSessionMessages(sessionId, workspaceContextId),
       this.payloadStore.loadSessionPayloads(sessionId),
-      this.loadSessionContextSnapshotForIndex(sessionId),
+      this.loadSessionContextSnapshotForIndex(sessionId, workspaceContextId),
     ])
     const evidence = this.dedupeEvidence([
       ...(contextSnapshot.contextView?.evidenceLedger ?? []),
       ...contextSnapshot.evidenceLedger,
     ])
+    const visibleToolCallIds = workspaceContextId?.trim()
+      ? new Set(
+          messages.flatMap((message) =>
+            chatSearchMessages
+              .getMessageToolBlocks(message)
+              .map((block) => block.toolCallId)
+          )
+        )
+      : null
 
     return {
       version: ChatContextRetrievalIndexVersion,
@@ -95,38 +107,45 @@ class ContextRetrievalIndexBuilder {
           toolNames,
         }
       }),
-      toolPayloads: Object.entries(payloads.toolResults).map(([storageKey, payload]) => {
-        const payloadRef = payload.payloadRef ?? (storageKey.startsWith('ctx-payload:')
-          ? storageKey
-          : null)
-        const toolCallId = payload.toolCallId ?? storageKey
+      toolPayloads: Object.entries(payloads.toolResults)
+        .filter(([storageKey, payload]) => {
+          if (!visibleToolCallIds) return true
 
-        return {
-          handleId: payloadRef ?? `tool:${toolCallId}`,
-          toolCallId,
-          searchableText: [
+          const toolCallId = payload.toolCallId ?? storageKey
+          return visibleToolCallIds.has(toolCallId)
+        })
+        .map(([storageKey, payload]) => {
+          const payloadRef = payload.payloadRef ?? (storageKey.startsWith('ctx-payload:')
+            ? storageKey
+            : null)
+          const toolCallId = payload.toolCallId ?? storageKey
+
+          return {
+            handleId: payloadRef ?? `tool:${toolCallId}`,
             toolCallId,
-            payloadRef,
-            payload.toolName,
-            chatSearchText.truncate(
+            searchableText: [
+              toolCallId,
+              payloadRef,
+              payload.toolName,
+              chatSearchText.truncate(
+                payload.serializedResult,
+                this.indexedToolResultChars
+              ),
+              chatSearchText.stringifyPayload(
+                payload.displayResult,
+                this.indexedToolDisplayChars
+              ),
+            ].filter((item): item is string => Boolean(item)).join('\n'),
+            logReferences: contextRetrievalReferences.collectReferencedLogPaths(
               payload.serializedResult,
-              this.indexedToolResultChars
+              payload.displayResult
             ),
-            chatSearchText.stringifyPayload(
-              payload.displayResult,
-              this.indexedToolDisplayChars
+            artifactReferences: contextRetrievalReferences.collectReferencedArtifactPaths(
+              payload.serializedResult,
+              payload.displayResult
             ),
-          ].filter((item): item is string => Boolean(item)).join('\n'),
-          logReferences: contextRetrievalReferences.collectReferencedLogPaths(
-            payload.serializedResult,
-            payload.displayResult
-          ),
-          artifactReferences: contextRetrievalReferences.collectReferencedArtifactPaths(
-            payload.serializedResult,
-            payload.displayResult
-          ),
-        }
-      }),
+          }
+        }),
       evidence,
     }
   }
@@ -136,17 +155,21 @@ class ContextRetrievalIndexBuilder {
    * 使用 duck typing，避免强依赖具体 Store 实现。
    */
   private async loadSessionContextSnapshotForIndex(
-    sessionId: string
+    sessionId: string,
+    workspaceContextId?: LooseOptional<string>
   ): Promise<SessionContextSnapshotForIndex> {
     const maybeStateStore = this.stateStore as {
-      loadSessionContextSnapshot?: (sessionId: string) => Promise<SessionContextSnapshotForIndex>
+      loadSessionContextSnapshot?: (
+        sessionId: string,
+        workspaceContextId?: LooseOptional<string>
+      ) => Promise<SessionContextSnapshotForIndex>
     }
     if (!isFunction(maybeStateStore.loadSessionContextSnapshot)) return {
         contextView: null,
         evidenceLedger: [],
       }
 
-    const snapshot = await maybeStateStore.loadSessionContextSnapshot(sessionId)
+    const snapshot = await maybeStateStore.loadSessionContextSnapshot(sessionId, workspaceContextId)
     return {
       contextView: snapshot.contextView,
       evidenceLedger: isArray(snapshot.evidenceLedger) ? snapshot.evidenceLedger : [],

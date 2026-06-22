@@ -11,6 +11,7 @@ import {
   deleteMemoriesAfterCheckpoint,
   rollbackRemovedMessageFileChanges,
 } from '@hooks/chat/runtime/effects/chatExecutionRewindEffects'
+import { isChatStreamActive } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import { readMessage } from '@/i18n'
 import { resolveHistoryMessageRewindFileEffects } from '@/utils/chat/chatBranchControl.utils'
@@ -18,7 +19,7 @@ import { resolveHistoryMessageRewindFileEffects } from '@/utils/chat/chatBranchC
 import {
   genId,
   getActiveSession,
-  rewindSessionBeforeMessage,
+  rewindSessionWorkspaceContextBeforeMessage,
 } from '../../../state/session/chatSessionState'
 import {
   archiveRewindFutureIntoBranch,
@@ -28,7 +29,6 @@ import {
 interface UseChatExecutionStopRewindParams {
   locale: AppLocale
   stateRef: { current: ChatState }
-  streamingRef: { current: boolean }
   pendingClientRequestRef: { current: any }
   interruptActiveStream: (summary: string) => void
   bumpConversationVersion: () => void
@@ -38,7 +38,6 @@ interface UseChatExecutionStopRewindParams {
 export function useChatExecutionStopRewind({
   locale,
   stateRef,
-  streamingRef,
   pendingClientRequestRef,
   interruptActiveStream,
   bumpConversationVersion,
@@ -61,7 +60,7 @@ export function useChatExecutionStopRewind({
     ): Promise<Nullable<ChatMessage>> => {
       const currentSession = getActiveSession(stateRef.current)
       const hasActiveRun =
-        streamingRef.current ||
+        isChatStreamActive(currentSession.id, currentSession.activeWorkspaceContextId) ||
         currentSession.isStreaming ||
         currentSession.runtime.status === 'running' ||
         currentSession.runtime.status === 'awaiting-confirmation' ||
@@ -71,7 +70,13 @@ export function useChatExecutionStopRewind({
         throw new AppError('VALIDATION', readMessage(locale, 'chat.rewindWhileActive'))
       }
 
-      const checkpoint = rewindSessionBeforeMessage(currentSession, messageId)
+      const rewindedAt = Date.now()
+      const checkpoint = rewindSessionWorkspaceContextBeforeMessage(
+        currentSession,
+        currentSession.activeWorkspaceContextId,
+        messageId,
+        rewindedAt
+      )
       if (!checkpoint) {
         throw new AppError('NOT_FOUND', readMessage(locale, 'chat.rewindMessageNotFound'))
       }
@@ -98,6 +103,7 @@ export function useChatExecutionStopRewind({
               sessionId: currentSession.id,
               checkpointId: futureWorkspaceCheckpointId,
               label: futureBranchName,
+              rootPath: currentSession.projectRef,
             })
           : null
 
@@ -110,11 +116,20 @@ export function useChatExecutionStopRewind({
       if (fileEffects.rollbackFileChanges) {
         await rollbackRemovedMessageFileChanges(currentSession.id, checkpoint.removedMessages)
       }
-      await deleteMemoriesAfterCheckpoint(currentSession.id, checkpoint.cutoffTimestamp)
+      await deleteMemoriesAfterCheckpoint(
+        currentSession.id,
+        checkpoint.cutoffTimestamp,
+        currentSession.activeWorkspaceContextId
+      )
 
       pendingClientRequestRef.current = null
       updateSession(currentSession.id, (session) => {
-        const nextCheckpoint = rewindSessionBeforeMessage(session, messageId)
+        const nextCheckpoint = rewindSessionWorkspaceContextBeforeMessage(
+          session,
+          currentSession.activeWorkspaceContextId,
+          messageId,
+          rewindedAt
+        )
         if (!nextCheckpoint) return session
 
         const rewoundSession = {

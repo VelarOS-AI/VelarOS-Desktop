@@ -31,6 +31,8 @@ interface ExecutionWorkspaceRootProvider {
 interface CreateExecutionArgs {
   /** renderer/source 会话 id。 */
   sourceSessionId: string
+  /** 同一 source session 内的 workspace context scope。 */
+  sourceWorkspaceContextId?: LooseOptional<string>
   /** 创建执行摘要时使用的原始消息。 */
   messages: ModelMessage[]
 }
@@ -139,6 +141,7 @@ class ExecutionRecords {
     const execution: ExecutionRecord = {
       id: this.generateExecutionId(),
       sourceSessionId: args.sourceSessionId,
+      sourceWorkspaceContextId: args.sourceWorkspaceContextId?.trim() || null,
       status: 'pending',
       summary: rootTask.instruction,
       workspaceRoot: this.workspaceRootService.getActiveRootPath(args.sourceSessionId),
@@ -593,9 +596,14 @@ class ExecutionRecords {
   /** 按 source session 找最近的指定状态 execution。 */
   public findLatestBySourceSession(
     sourceSessionId: string,
-    statuses: Array<ExecutionRecord['status']>
+    statuses: Array<ExecutionRecord['status']>,
+    sourceWorkspaceContextId?: LooseOptional<string>
   ): Nullable<ExecutionRecord> {
-    return this.store.findLatestBySourceSession(sourceSessionId, statuses)
+    return this.store.findLatestBySourceSession(
+      sourceSessionId,
+      statuses,
+      sourceWorkspaceContextId
+    )
   }
 
   /** 生成 execution id；进程内 counter 只用于同毫秒内去重。 */

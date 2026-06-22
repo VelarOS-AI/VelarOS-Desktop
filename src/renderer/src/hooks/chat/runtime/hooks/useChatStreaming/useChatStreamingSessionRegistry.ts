@@ -11,9 +11,12 @@ import type { PendingStreamSessionState } from '@hooks/chat/runtime/models/chatS
 import {
   chatStreamingStore,
   getChatStreamConsumer,
+  getChatStreamScopeId,
   isChatStreamActive,
+  readChatStreamSourceSessionIdFromScope,
 } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
+import { updateSessionWorkspaceContextProjection } from '@hooks/chat/state/session/chatSessionState'
 import { createHtmlArtifactProtocolStreamState } from '@hooks/chat/state/stream/chatHtmlArtifactProtocolState'
 
 import type { ChatStreamingSessionRegistry } from './types'
@@ -31,9 +34,27 @@ export function useChatStreamingSessionRegistry({
 
   const getActiveSessionId = useMemoizedFn((): string => stateRef.current.activeSessionId)
 
-  const getSessionTextTail = useMemoizedFn((sessionId: string): string => {
-    const session = stateRef.current.sessions.find((entry) => entry.id === sessionId)
-    const lastAssistantMessage = session?.messages
+  const getActiveStreamScopeId = useMemoizedFn((): string => {
+    const activeSessionId = getActiveSessionId()
+    const activeSession = stateRef.current.sessions.find((entry) => entry.id === activeSessionId)
+    return getChatStreamScopeId(activeSessionId, activeSession?.activeWorkspaceContextId)
+  })
+
+  const getSessionStreamWorkspaceContextId = useMemoizedFn(
+    (streamScopeId: string): Nullable<string> =>
+      toNullable(s.streamWorkspaceContextIds.get(streamScopeId)?.trim() || null)
+  )
+
+  const getSessionTextTail = useMemoizedFn((streamScopeId: string): string => {
+    const sourceSessionId = readChatStreamSourceSessionIdFromScope(streamScopeId)
+    const session = stateRef.current.sessions.find((entry) => entry.id === sourceSessionId)
+    const streamWorkspaceContextId = getSessionStreamWorkspaceContextId(streamScopeId)
+    if (!streamWorkspaceContextId) return ''
+
+    const messages =
+      session?.workspaceContexts.find((context) => context.id === streamWorkspaceContextId)
+        ?.messages ?? []
+    const lastAssistantMessage = (messages ?? [])
       .slice()
       .reverse()
       .find((message) => message.role === 'assistant')
@@ -47,35 +68,41 @@ export function useChatStreamingSessionRegistry({
     return text.slice(Math.max(0, text.length - STREAM_TEXT_TAIL_SEED_LENGTH))
   })
 
-  const getPendingStreamState = useMemoizedFn((sessionId: string): PendingStreamSessionState => {
-    const existing = s.streamSessions.get(sessionId)
+  const getPendingStreamState = useMemoizedFn((streamScopeId: string): PendingStreamSessionState => {
+    const existing = s.streamSessions.get(streamScopeId)
     if (existing) {
       existing.pendingMarkdownBlock ??= null
-      existing.emittedTextTail ??= getSessionTextTail(sessionId)
+      existing.emittedTextTail ??= getSessionTextTail(streamScopeId)
       existing.htmlArtifactProtocolState ??= createHtmlArtifactProtocolStreamState()
       existing.htmlArtifactProtocolEnabled ??= !!existing.htmlArtifactProtocolState.enabled
       setPendingHtmlArtifactProtocolEnabled(existing, existing.htmlArtifactProtocolEnabled)
       return existing
     }
 
-    const next = createPendingStreamSessionState(getSessionTextTail(sessionId))
-    s.streamSessions.set(sessionId, next)
+    const next = createPendingStreamSessionState(getSessionTextTail(streamScopeId))
+    s.streamSessions.set(streamScopeId, next)
     return next
   })
 
   const isSessionStreaming = useMemoizedFn(
-    (sessionId: string): boolean => isChatStreamActive(sessionId)
+    (streamScopeId: string): boolean => isChatStreamActive(streamScopeId)
   )
 
-  const isSessionAwaitingInteraction = useMemoizedFn((sessionId: string): boolean =>
-    stateRef.current.sessions.some(
-      (session) =>
-        session.id === sessionId && isAwaitingInteractionRunStatus(session.runtime.status)
+  const isSessionAwaitingInteraction = useMemoizedFn((streamScopeId: string): boolean => {
+    const sourceSessionId = readChatStreamSourceSessionIdFromScope(streamScopeId)
+    const streamWorkspaceContextId = getSessionStreamWorkspaceContextId(streamScopeId)
+    const session = stateRef.current.sessions.find((entry) => entry.id === sourceSessionId)
+    if (!session) return false
+    if (!streamWorkspaceContextId) return false
+
+    const targetSession = session.workspaceContexts.find(
+      (context) => context.id === streamWorkspaceContextId
     )
-  )
+    return !!targetSession && isAwaitingInteractionRunStatus(targetSession.runtime.status)
+  })
 
-  const markSessionStreaming = useMemoizedFn((sessionId: string, streaming: boolean): void => {
-    const consumer = getChatStreamConsumer(sessionId)
+  const markSessionStreaming = useMemoizedFn((streamScopeId: string, streaming: boolean): void => {
+    const consumer = getChatStreamConsumer(streamScopeId)
 
     if (streaming) {
       consumer.activate()
@@ -85,84 +112,98 @@ export function useChatStreamingSessionRegistry({
     consumer.markTerminal('completed')
   })
 
-  const markSessionRecoveredStreaming = useMemoizedFn((sessionId: string): void => {
-    const consumer = getChatStreamConsumer(sessionId)
+  const markSessionRecoveredStreaming = useMemoizedFn((streamScopeId: string): void => {
+    const consumer = getChatStreamConsumer(streamScopeId)
     if (!consumer.mayRecoverFromDisconnect) return
 
-    markSessionStreaming(sessionId, true)
-    updateSession(sessionId, (session) => {
-      if (session.isStreaming && session.runtime.status !== 'idle') return session
+    const streamWorkspaceContextId = getSessionStreamWorkspaceContextId(streamScopeId)
+    if (!streamWorkspaceContextId) return
 
-      return {
-        ...session,
-        isStreaming: true,
-        updatedAt: Date.now(),
-        runtime: {
-          ...session.runtime,
-          status: 'running',
-          teamPhase: session.runtime.teamPhase ?? 'creating-task',
-          lastRunStartedAt: session.runtime.lastRunStartedAt ?? Date.now(),
-          lastRunFinishedAt: null,
-          lastError: null,
-        },
+    markSessionStreaming(streamScopeId, true)
+    const sourceSessionId = readChatStreamSourceSessionIdFromScope(streamScopeId)
+    updateSession(sourceSessionId, (session) => {
+      const updateRecoveredSession = (targetSession: ChatSession): ChatSession => {
+        if (targetSession.isStreaming && targetSession.runtime.status !== 'idle')
+          return targetSession
+
+        return {
+          ...targetSession,
+          isStreaming: true,
+          updatedAt: Date.now(),
+          runtime: {
+            ...targetSession.runtime,
+            status: 'running',
+            teamPhase: targetSession.runtime.teamPhase ?? 'creating-task',
+            lastRunStartedAt: targetSession.runtime.lastRunStartedAt ?? Date.now(),
+            lastRunFinishedAt: null,
+            lastError: null,
+          },
+        }
       }
+
+      return updateSessionWorkspaceContextProjection(
+        session,
+        streamWorkspaceContextId,
+        updateRecoveredSession
+      )
     })
   })
 
-  const acceptStreamSequence = useMemoizedFn((sessionId: string, sequence?: number): boolean => {
+  const acceptStreamSequence = useMemoizedFn((streamScopeId: string, sequence?: number): boolean => {
     if (!isFiniteNumber(sequence)) return true
 
-    return getChatStreamConsumer(sessionId).acceptAppliedSequence(sequence)
+    return getChatStreamConsumer(streamScopeId).acceptAppliedSequence(sequence)
   })
 
-  const cancelPendingTextFlush = useMemoizedFn((sessionId: string): void => {
-    const pending = s.streamSessions.get(sessionId)
+  const cancelPendingTextFlush = useMemoizedFn((streamScopeId: string): void => {
+    const pending = s.streamSessions.get(streamScopeId)
     if (!pending || !isPresent(pending.textFlushFrame)) return
 
     pending.textFlushFrame.cancel()
     pending.textFlushFrame = null
   })
 
-  const clearPendingStreamState = useMemoizedFn((sessionId: string): void => {
-    cancelPendingTextFlush(sessionId)
-    s.streamSessions.delete(sessionId)
+  const clearPendingStreamState = useMemoizedFn((streamScopeId: string): void => {
+    cancelPendingTextFlush(streamScopeId)
+    s.streamSessions.delete(streamScopeId)
   })
 
   const getPendingClientRequest = useMemoizedFn(
-    (sessionId: string): Nullable<SerializedMessage[]> =>
-      toNullable(s.pendingClientRequests.get(sessionId))
+    (streamScopeId: string): Nullable<SerializedMessage[]> =>
+      toNullable(s.pendingClientRequests.get(streamScopeId))
   )
 
   const setPendingClientRequest = useMemoizedFn(
-    (sessionId: string, request: Nullable<SerializedMessage[]>): void => {
+    (streamScopeId: string, request: Nullable<SerializedMessage[]>): void => {
       if (request) {
-        s.pendingClientRequests.set(sessionId, request)
+        s.pendingClientRequests.set(streamScopeId, request)
       } else {
-        s.pendingClientRequests.delete(sessionId)
+        s.pendingClientRequests.delete(streamScopeId)
       }
     }
   )
 
   const streamingRef: { current: boolean } = {
     get current() {
-      return isSessionStreaming(getActiveSessionId())
+      return isSessionStreaming(getActiveStreamScopeId())
     },
     set current(value: boolean) {
-      markSessionStreaming(getActiveSessionId(), value)
+      markSessionStreaming(getActiveStreamScopeId(), value)
     },
   }
 
   const pendingClientRequestRef: { current: Nullable<SerializedMessage[]> } = {
     get current() {
-      return getPendingClientRequest(getActiveSessionId())
+      return getPendingClientRequest(getActiveStreamScopeId())
     },
     set current(value: Nullable<SerializedMessage[]>) {
-      setPendingClientRequest(getActiveSessionId(), value)
+      setPendingClientRequest(getActiveStreamScopeId(), value)
     },
   }
 
   return {
     getActiveSessionId,
+    getSessionStreamWorkspaceContextId,
     getSessionTextTail,
     getPendingStreamState,
     isSessionStreaming,

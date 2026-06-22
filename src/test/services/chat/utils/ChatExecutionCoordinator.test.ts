@@ -582,6 +582,66 @@ test('ChatExecutionCoordinator routes chat requests into SoloExecutionService', 
   assert.equal(embeddingChatProviderContext.isAnswerEmbeddingAllowed(), false)
 })
 
+test('ChatExecutionCoordinator runs project context requests under their workspace root override', async () => {
+  setTestLogger()
+  const rootOverrideCalls: Array<{ sessionId: string; rootPath: string }> = []
+  let captured: Nullable<SoloRunParams> = null
+  const coordinator = new ChatExecutionCoordinator(
+    {
+      run: async (params: SoloRunParams) => {
+        captured = params
+        return {} as any
+      },
+    } as any,
+    {
+      run: async () => ({}) as any,
+    } as any,
+    new ChatMessageHelper(),
+    {
+      resolveGrantedPermissions: () => [],
+    } as any,
+    {
+      get chatConfig() {
+        return {
+          provider: 'openrouter',
+          model: 'deepseek/deepseek-v3.2',
+          apiKey: '',
+          baseURL: '',
+          systemPromptAppend: '',
+        }
+      },
+      get systemConfig() {
+        return createSystemConfig()
+      },
+    } as any,
+    undefined,
+    {
+      runWithRootOverride: async (sessionId: string, rootPath: string, action: () => Promise<void>) => {
+        rootOverrideCalls.push({ sessionId, rootPath })
+        return action()
+      },
+    } as any
+  )
+
+  await coordinator.run(createWindow(42), {
+    sessionId: 'session-1',
+    locale: 'en-US',
+    space: 'project',
+    workspaceContextId: 'ctx-alpha',
+    workspaceRoot: '/repo-alpha',
+    developerContext: 'dev-workbench',
+    messages: [createUserMessage('hello')],
+  } satisfies ChatSendRequest)
+
+  assert.ok(captured)
+  assert.deepEqual(rootOverrideCalls, [
+    {
+      sessionId: 'session-1',
+      rootPath: '/repo-alpha',
+    },
+  ])
+})
+
 test('ChatExecutionCoordinator uses session context view and appends newer messages', async () => {
   setTestLogger()
   const captured: { soloParams?: SoloRunParams } = {}

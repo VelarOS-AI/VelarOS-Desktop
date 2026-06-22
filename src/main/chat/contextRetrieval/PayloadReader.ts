@@ -472,6 +472,7 @@ class ContextRetrievalPayloadReader {
    */
   public async retrieveMessagePayload(input: {
     sessionId: string
+    workspaceContextId?: LooseOptional<string>
     handleId: string
     retrievalScopeId: string
     maxChars: number
@@ -491,7 +492,11 @@ class ContextRetrievalPayloadReader {
         warning: '消息 handle 索引无效。',
       }
 
-    const message = await this.stateStore.loadSessionMessage(input.sessionId, index)
+    const message = await this.stateStore.loadSessionMessage(
+      input.sessionId,
+      index,
+      input.workspaceContextId
+    )
     if (!message) return {
         handleId: input.handleId,
         sessionId: input.sessionId,

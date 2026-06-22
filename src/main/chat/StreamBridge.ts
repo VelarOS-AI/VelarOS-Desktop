@@ -22,6 +22,8 @@ interface ChatStreamBridgeOptions {
   window: BrowserWindow
   /** 逻辑会话 id，与 snapshot store 键一致。 */
   sourceSessionId: string
+  /** 同一 session 内的 workspace context scope；缺省时使用 session 级 stream。 */
+  sourceWorkspaceContextId?: LooseOptional<string>
 }
 
 /**
@@ -55,7 +57,10 @@ class ChatStreamBridge {
   })
 
   constructor(private readonly options: ChatStreamBridgeOptions) {
-    chatStreamSnapshotStore.start(options.sourceSessionId)
+    chatStreamSnapshotStore.start(
+      options.sourceSessionId,
+      options.sourceWorkspaceContextId
+    )
   }
 
   /**
@@ -118,7 +123,11 @@ class ChatStreamBridge {
   private sendDelta(text: string): void {
     this.sendToWindow(
       IpcChannel.Chat_StreamDelta,
-      chatStreamSnapshotStore.recordDelta(this.options.sourceSessionId, text)
+      chatStreamSnapshotStore.recordDelta(
+        this.options.sourceSessionId,
+        text,
+        this.options.sourceWorkspaceContextId
+      )
     )
   }
 
@@ -129,7 +138,11 @@ class ChatStreamBridge {
   private sendEvent(event: ChatStreamEvent): void {
     this.sendToWindow(
       IpcChannel.Chat_StreamEvent,
-      chatStreamSnapshotStore.recordEvent(this.options.sourceSessionId, event)
+      chatStreamSnapshotStore.recordEvent(
+        this.options.sourceSessionId,
+        event,
+        this.options.sourceWorkspaceContextId
+      )
     )
   }
 

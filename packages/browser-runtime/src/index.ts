@@ -67,6 +67,18 @@ export {
   type CdpExternalBrowserSession,
 } from './CdpExternalBrowserLauncher'
 export {
+  CloakBrowserLauncher,
+  type CloakBrowserLauncherDependencies,
+  PlaywrightCdpSessionTransport,
+} from './CloakBrowserLauncher'
+export {
+  cloakBrowserRuntimeResolver,
+  CloakBrowserRuntimeResolver,
+  type CloakBrowserRuntimeProvider,
+  type CloakBrowserRuntimeResolverOptions,
+  type CloakBrowserRuntimeSpec,
+} from './CloakBrowserRuntimeResolver'
+export {
   type CdpWebSocketLike,
   CdpWebSocketTransport,
   type CdpWebSocketTransportOptions,

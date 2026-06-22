@@ -23,6 +23,7 @@ type WorkerThreadDetailStatus = 'loading' | 'loaded' | 'failed'
 export interface WorkerThreadEditorPanelProps {
   thread: ChatWorkerThread
   sessionId: string
+  workspaceContextId?: LooseOptional<string>
   activeWorkspaceRoot?: LooseOptional<string>
   workspaceRoots?: WorkspaceRootEntry[]
   onOpenBrowserLink?: (url: string) => void | Promise<void>
@@ -64,6 +65,7 @@ function normalizeLoadedWorkerThread(value: unknown): Nullable<ChatWorkerThread>
 export function WorkerThreadEditorPanel({
   thread,
   sessionId,
+  workspaceContextId,
   activeWorkspaceRoot,
   workspaceRoots,
   onOpenBrowserLink,
@@ -100,6 +102,7 @@ export function WorkerThreadEditorPanel({
         const response = Result.unwrap(
           await rendererIpc.chat.loadWorkerThreadDetail({
             sessionId,
+            workspaceContextId: toOptional(workspaceContextId?.trim()),
             threadId,
           })
         )
@@ -139,6 +142,7 @@ export function WorkerThreadEditorPanel({
     >
       <WorkerThreadThreadBody
         sessionId={sessionId}
+        workspaceContextId={workspaceContextId}
         thread={threadForDetail}
         shouldScrollThreadBody
         activeWorkspaceRoot={activeWorkspaceRoot}

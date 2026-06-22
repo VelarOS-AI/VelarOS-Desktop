@@ -461,7 +461,7 @@ test('AgentRunner registers browser crew instances and injects a browser lease g
 
     const dispatches: any[] = []
     const browserActions: string[] = []
-    const externalLaunches: any[] = []
+    const backgroundLaunches: any[] = []
     let crewResult: any = null
 
     const runner = new AgentRunner(
@@ -580,8 +580,8 @@ test('AgentRunner registers browser crew instances and injects a browser lease g
       } as any,
       {
         browserRuntime: {
-          launchExternalBrowserPage: async (...args: any[]) => {
-            externalLaunches.push(args)
+          launchBackgroundBrowserPage: async (...args: any[]) => {
+            backgroundLaunches.push(args)
             return { visible: true, url: browserContext.url }
           },
           waitForUserActivityIdle: async () => {
@@ -615,6 +615,7 @@ test('AgentRunner registers browser crew instances and injects a browser lease g
     ], {
       sessionId: 'session-1',
       windowId: 1,
+      browserControlMode: 'screen-first',
       workspaceSandboxEnabled: false,
       execution: { executionId: 'execution-1' } as any,
     } as any, {
@@ -626,8 +627,9 @@ test('AgentRunner registers browser crew instances and injects a browser lease g
     assert.equal(crewResult?.summary, 'browser inspected Example')
     assert.equal(dispatches[0]?.input?.subagentType, 'browser')
     assert.deepEqual(dispatches[0]?.input?.toolCategories, ['browser'])
-    assert.equal(externalLaunches.length, 1)
-    assert.equal(externalLaunches[0]?.[0], dispatches[0]?.parentCtx?.sessionId)
+    assert.equal(dispatches[0]?.config?.browserControlMode, 'code-first')
+    assert.equal(backgroundLaunches.length, 1)
+    assert.equal(backgroundLaunches[0]?.[0], dispatches[0]?.parentCtx?.sessionId)
     assert.deepEqual(browserActions, ['model-action', `inspect:${dispatches[0]?.parentCtx?.sessionId}`])
   } finally {
     await rm(rootDir, { recursive: true, force: true })
@@ -770,7 +772,7 @@ test('AgentRunner exposes active crew browser leases in the crew debug snapshot'
       } as any,
       {
         browserRuntime: {
-          launchExternalBrowserPage: async () => ({ visible: true, url: browserContext.url }),
+          launchBackgroundBrowserPage: async () => ({ visible: true, url: browserContext.url }),
           withModelAction: async (_sessionId: string, action: () => Promise<unknown>) => action(),
         },
         configService: {
@@ -815,7 +817,7 @@ test('AgentRunner exposes active crew browser leases in the crew debug snapshot'
   }
 })
 
-test('AgentRunner records a foreground yield request when a background browser delegate lacks an external driver', async () => {
+test('AgentRunner records a foreground yield request when a background browser delegate lacks CloakBrowser', async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'vela-agent-crew-browser-yield-'))
   try {
     const sourceRoot = join(rootDir, 'source-project')
@@ -882,7 +884,7 @@ test('AgentRunner records a foreground yield request when a background browser d
             crewResult = await toolContext.workspaceCrew.delegate({
               targetInstanceId: browserInstance.instanceId,
               verb: 'delegate',
-              prompt: 'Inspect the active browser page without external driver support.',
+              prompt: 'Inspect the active browser page without CloakBrowser support.',
               readonly: true,
               deadlineMs: 5_000,
               idempotencyKey: 'crew-browser-yield-1',

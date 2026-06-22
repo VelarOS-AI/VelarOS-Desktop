@@ -1,8 +1,12 @@
 import type { ToolOrchestratorApi } from '@velaros/agent-runtime'
 import type { ComputerSidecarManager } from '@velaros/computer-runtime'
+import { MemoryKinds } from '@velaros/core/constants/storage'
 import { getToolSpaceCategoriesByScope } from '@velaros/core/constants/toolSpacePolicy'
 import { resolveBrowserControlMode } from '@velaros/core/constants/typedFieldAsserts'
 import type {
+  ActiveContextGovernanceOptions,
+  ActiveContextListOptions,
+  ActiveContextUpsertInput,
   ChatContextEvidenceRecord,
   MemoryListOptions,
   MemoryRecord,
@@ -54,6 +58,11 @@ import { SystemToolContext } from './SystemTools'
 import { WorkspaceToolContext } from './WorkspaceTools'
 
 const ProjectToolCategoryIds = getToolSpaceCategoriesByScope('project')
+const WorkspaceContextScopedMemoryKinds = new Set<string>([
+  MemoryKinds.SESSION,
+  MemoryKinds.PROJECT,
+  MemoryKinds.TASK,
+])
 
 interface CodingContextSignals {
   /** 当前工作区根路径。 */
@@ -83,6 +92,15 @@ interface CodingContextSignals {
 /** 启用相关性重排时，向召回层过取候选的倍数（再由重排器截断回 limit）。 */
 const MemorySearchRerankCandidateMultiplier = 3
 
+function shouldApplyWorkspaceContextMemoryScope(
+  options?: MemoryListOptions | MemorySearchOptions
+): boolean {
+  const kinds = options?.kinds
+  if (!kinds || kinds.isEmpty) return true
+
+  return kinds.some((kind) => WorkspaceContextScopedMemoryKinds.has(kind))
+}
+
 interface BuildToolContextArgs {
   /** 本次执行的中止控制器。 */
   abortController: AbortController
@@ -92,6 +110,7 @@ interface BuildToolContextArgs {
     | 'grantedPermissions'
     | 'windowId'
     | 'sessionId'
+    | 'workspaceContextId'
     | 'locale'
     | 'selectedSkillIds'
     | 'sessionLineage'
@@ -328,6 +347,7 @@ class ToolContextBuilder {
     // sessionId 是工作区、浏览器、流式执行与执行记录的共同关联键。
     const sessionId = args.config.sessionId ?? `window:${args.config.windowId ?? 0}`
     const sessionLineage = args.config.sessionLineage
+    const workspaceContextId = args.config.workspaceContextId?.trim() || undefined
     const browserSessionId = args.config.browserSessionId?.trim() || sessionId
     const locale = args.config.locale ?? 'zh-CN'
     const selectedSkillIds = args.config.selectedSkillIds ?? []
@@ -415,23 +435,31 @@ class ToolContextBuilder {
       searchKnowledge: (query, options) =>
         args.knowledgeDomainService.searchKnowledge(query, options),
     } satisfies ToolContext['knowledge']
-    const withSessionLineage = <TOptions extends MemoryListOptions | MemorySearchOptions>(
+    const withMemoryScope = <TOptions extends MemoryListOptions | MemorySearchOptions>(
       options?: TOptions
     ): TOptions | undefined => {
-      if (!sessionLineage) return options
-      return {
-        ...(options ?? {}),
-        sessionLineage: options?.sessionLineage ?? sessionLineage,
-      } as TOptions
+      if (!sessionLineage && !workspaceContextId) return options
+      const scopedWorkspaceContextId =
+        workspaceContextId && shouldApplyWorkspaceContextMemoryScope(options)
+          ? workspaceContextId
+          : undefined
+      const scopedOptions = { ...(options ?? {}) } as TOptions
+      if (!scopedOptions.sessionLineage && sessionLineage) {
+        scopedOptions.sessionLineage = sessionLineage
+      }
+      if (!isNonBlankString(scopedOptions.workspaceContextId) && scopedWorkspaceContextId) {
+        scopedOptions.workspaceContextId = scopedWorkspaceContextId
+      }
+      return scopedOptions
     }
     const reranker = this.memoryRelevanceReranker
     const memory = {
       upsertMemory: (input) => args.memoryDomainService.upsertMemory(input),
       getMemory: (id) => args.memoryDomainService.getMemory(id),
-      listMemories: (options) => args.memoryDomainService.listMemories(withSessionLineage(options)),
+      listMemories: (options) => args.memoryDomainService.listMemories(withMemoryScope(options)),
       searchMemories: async (query, options) => {
         // 无重排器或空查询时，保持原始向量/文本召回，不引入额外模型调用。
-        if (!reranker || query.trim().isBlank) return args.memoryDomainService.searchMemories(query, withSessionLineage(options))
+        if (!reranker || query.trim().isBlank) return args.memoryDomainService.searchMemories(query, withMemoryScope(options))
         // 有 limit 时过取候选，让重排器在更大候选池里挑选后再截断回 limit。
         const limit = options?.limit
         const searchOptions = isPositiveNumber(limit)
@@ -439,7 +467,7 @@ class ToolContextBuilder {
           : options
         const results = await args.memoryDomainService.searchMemories(
           query,
-          withSessionLineage(searchOptions)
+          withMemoryScope(searchOptions)
         )
         return reranker.rerank(query, results, {
           limit,
@@ -458,13 +486,49 @@ class ToolContextBuilder {
       },
       list: () => [...runtimeEvidenceRecords],
     } satisfies ToolContext['runtimeEvidence']
+    const getActiveContextWorkspaceRoot = (): Nullable<string> => {
+      if (isBrowserModeActive()) return null
+
+      const rootPath = args.workspaceRootService.getActiveRootPath(sessionId)
+      if (!isNonBlankString(rootPath)) return null
+
+      return rootPath.trim()
+    }
+    const withActiveContextWorkspaceRoot = <
+      TOptions extends ActiveContextListOptions | ActiveContextGovernanceOptions,
+    >(
+      options: TOptions
+    ): TOptions => {
+      if (isNonBlankString(options.workspaceRoot)) return options
+
+      const workspaceRoot = getActiveContextWorkspaceRoot()
+      if (!workspaceRoot) return options
+
+      return { ...options, workspaceRoot } as TOptions
+    }
+    const withWorkspaceArtifactRoot = (input: ActiveContextUpsertInput): ActiveContextUpsertInput => {
+      if (input.scope !== 'workspace') return input
+      if (isNonBlankString(input.workspaceRoot)) return input
+
+      const workspaceRoot = getActiveContextWorkspaceRoot()
+      if (!workspaceRoot) return input
+
+      return { ...input, workspaceRoot }
+    }
     const activeContext = {
       listActiveContextArtifacts: (options = {}) =>
-        this.activeContextStore.listActive(sessionId, options),
-      upsertActiveContextArtifact: (input) => this.activeContextStore.upsert(sessionId, input),
+        this.activeContextStore.listActive(
+          sessionId,
+          withActiveContextWorkspaceRoot(options)
+        ),
+      upsertActiveContextArtifact: (input) =>
+        this.activeContextStore.upsert(sessionId, withWorkspaceArtifactRoot(input)),
       archiveActiveContextArtifacts: (filter) => this.activeContextStore.archive(sessionId, filter),
       assessActiveContextGovernance: (options = {}) =>
-        this.activeContextStore.assessGovernance(sessionId, options),
+        this.activeContextStore.assessGovernance(
+          sessionId,
+          withActiveContextWorkspaceRoot(options)
+        ),
     } satisfies ToolContext['activeContext']
     const conversation = {
       searchConversationHistory: (input) => {
@@ -472,6 +536,7 @@ class ToolContextBuilder {
         return service.searchConversationHistory({
           ...input,
           sessionId,
+          workspaceContextId,
           retrievalScopeId: execution?.executionId ?? sessionId,
           sessionLineage,
         })
@@ -481,6 +546,7 @@ class ToolContextBuilder {
         return service.readEvidence({
           ...input,
           sessionId,
+          workspaceContextId,
           retrievalScopeId: execution?.executionId ?? sessionId,
           sessionLineage,
         })
@@ -490,6 +556,7 @@ class ToolContextBuilder {
         return service.readToolPayload({
           ...input,
           sessionId,
+          workspaceContextId,
           retrievalScopeId: execution?.executionId ?? sessionId,
           sessionLineage,
         })
@@ -499,6 +566,7 @@ class ToolContextBuilder {
         return service.retrieveContextPayload({
           ...input,
           sessionId,
+          workspaceContextId,
           retrievalScopeId: execution?.executionId ?? sessionId,
           sessionLineage,
         })
@@ -508,6 +576,7 @@ class ToolContextBuilder {
         return service.searchTerminalOutput({
           ...input,
           sessionId,
+          workspaceContextId,
           retrievalScopeId: execution?.executionId ?? sessionId,
           sessionLineage,
         })
@@ -588,6 +657,7 @@ class ToolContextBuilder {
       log: Log.tag('Agent'),
       windowId: args.config.windowId ?? 0,
       sessionId,
+      workspaceContextId,
       sessionLineage,
       locale,
       selectedSkillIds,

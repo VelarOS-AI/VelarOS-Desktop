@@ -223,6 +223,7 @@ export interface ChatTurnContextSnapshot {
 
 export interface ChatWorkerThread {
   threadId: string
+  activationId?: string
   taskId: Nullable<string>
   nodeId: Nullable<string>
   title: string
@@ -378,6 +379,40 @@ export interface ConversationBranch {
   state: Nullable<ConversationBranchState>
 }
 
+export interface ChatWorkspaceContext {
+  id: string
+  title: string
+  space: WorkspaceSpaceKind
+  rootPath: Nullable<string>
+  goalMode: boolean
+  selectedProvider: Nullable<ChatProviderId>
+  selectedModel: string
+  workspaceVersion: number
+  createdAt: number
+  updatedAt: number
+  messages: ChatMessage[]
+  messageRunMarkers: ChatMessageRunMarker[]
+  isStreaming: boolean
+  runtime: ChatRuntimeState
+  contextView: Nullable<ChatSessionContextView>
+  contextViewStore: ChatSessionContextViewStore
+  trace: ChatTraceEvent[]
+  turnContexts: ChatTurnContextSnapshot[]
+  debugNetworkTrace: DebugNetworkEntry[]
+  debugIpcTrace: DebugIpcTapEvent[]
+  executionGraph: Nullable<StreamExecutionGraphPayload>
+  workerThreads: ChatWorkerThread[]
+  /** Crew workspace 后台 lane 的薄投影；完整 transcript/debug 仍通过 ref 指向既有存储。 */
+  crewAgentRuns: ChatWorkspaceCrewAgentRunRecord[]
+  /** 当前 workspace context 内的时间旅行检查点。 */
+  checkpoints: ConversationCheckpointTimeline
+  headSnapshot: Nullable<ChatSessionHeadSnapshot>
+  branches: ConversationBranch[]
+  activeBranchId: string
+  workspaceSourceRoot: Nullable<string>
+  messagePaging: LooseOptional<ChatMessagePaging>
+}
+
 export interface ChatSession {
   id: string
   kind: ChatSessionKind
@@ -390,9 +425,11 @@ export interface ChatSession {
   pureChatMode: boolean
   selectedProvider: Nullable<ChatProviderId>
   selectedModel: string
-  /** 会话绑定的项目 root；首次进入 project 空间时写入，之后跨项目通过切会话完成。 */
+  /** 当前 active workspace context 的 project root 兼容投影。 */
   projectRef: Nullable<string>
   workspaceVersion: number
+  activeWorkspaceContextId: string
+  workspaceContexts: ChatWorkspaceContext[]
   messages: ChatMessage[]
   messageRunMarkers: ChatMessageRunMarker[]
   isStreaming: boolean
@@ -454,6 +491,7 @@ export interface ChatComposerSubmission {
 export interface QueuedChatSubmission {
   id: string
   sessionId: string
+  workspaceContextId: string
   message: ChatMessage
   submission: ChatComposerSubmission
 }

@@ -41,11 +41,13 @@ export async function rollbackRemovedMessageFileChanges(
 
 export async function deleteMemoriesAfterCheckpoint(
   sessionId: string,
-  cutoffTimestamp: number
+  cutoffTimestamp: number,
+  workspaceContextId?: LooseOptional<string>
 ): Promise<void> {
   Result.unwrap(
     await rendererIpc.chat.deleteMemoriesAfterCheckpoint({
       sessionId,
+      workspaceContextId,
       cutoffTimestamp,
     })
   )

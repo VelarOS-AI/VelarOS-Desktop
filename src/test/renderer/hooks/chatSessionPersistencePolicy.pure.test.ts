@@ -15,6 +15,7 @@ import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { ChatSession } from '../../../renderer/src/hooks/chat/runtime/models/chatTypes'
 import {
   createFreshSession,
+  createWorkspaceContext,
   makeTextBlock,
 } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
 import {
@@ -148,4 +149,60 @@ test('immediate persistence writes when workspace crew run projection changes', 
   const plan = planImmediateChatSessionPersistence([withCrewRun], baseline.fingerprints)
 
   assert.deepEqual(plan.sessions.map((session) => session.id), ['session-crew'])
+})
+
+test('immediate persistence writes when non-active workspace context crew run changes', () => {
+  const base = withMessage(
+    createFreshSession({
+      id: 'session-context-crew',
+      createdAt: 100,
+      kind: 'chat',
+      projectRef: '/repo/a',
+    }),
+    'coordinate work'
+  )
+  const contextB = createWorkspaceContext({
+    id: 'ctx-b',
+    createdAt: 150,
+    rootPath: '/repo/b',
+    title: 'Project B',
+  })
+  const baselineSession: ChatSession = {
+    ...base,
+    workspaceContexts: [...base.workspaceContexts, contextB],
+  }
+  const baseline = planImmediateChatSessionPersistence([baselineSession], {}, { baselineOnly: true })
+  const withContextCrewRun: ChatSession = {
+    ...baselineSession,
+    workspaceContexts: baselineSession.workspaceContexts.map((context) =>
+      context.id === 'ctx-b'
+        ? {
+            ...context,
+            crewAgentRuns: [
+              {
+                runId: 'run-b',
+                parentCrewSessionId: 'session-context-crew',
+                instanceId: 'project-b',
+                laneSourceSessionId: 'session-context-crew:workspace-lane:project-b',
+                runKind: 'background',
+                spaceKind: WorkspaceSpaceKind.Project,
+                workspaceRoot: '/repo/b',
+                title: 'Project B delegate',
+                runStatus: 'running',
+                lastEnvelopeStatus: 'running',
+                createdAt: 200,
+                updatedAt: 250,
+                transcriptRef: 'chat-session:session-context-crew:workspace-lane:project-b',
+                debugRef: 'chat-debug:session-context-crew:workspace-lane:project-b',
+                artifactRefs: [],
+              },
+            ],
+          }
+        : context
+    ),
+  }
+
+  const plan = planImmediateChatSessionPersistence([withContextCrewRun], baseline.fingerprints)
+
+  assert.deepEqual(plan.sessions.map((session) => session.id), ['session-context-crew'])
 })

@@ -257,8 +257,8 @@ const runCommand = defineWorkspaceVelaTool<{
       throw new AppError('PERMISSION', '当前未允许模型启动长期运行的命令。')
     }
 
-    // 危险命令或长期驻留命令需要用户确认。
-    if (plan.shouldRequestConfirmation) {
+    // 默认放行普通命令和长期驻留命令；只拦截策略识别出的危险命令。
+    if (plan.isDangerous) {
       await ctx.execution!.awaitConfirmation(
         buildBackgroundCommandConfirmationMessage(
           command,
@@ -268,8 +268,8 @@ const runCommand = defineWorkspaceVelaTool<{
         ),
         ctx.abortSignal,
         {
-          approvalRisk: plan.isDangerous ? 'high' : 'low',
-          riskScope: plan.isDangerous ? 'workspace-command:dangerous' : undefined,
+          approvalRisk: 'high',
+          riskScope: 'workspace-command:dangerous',
         }
       )
     }

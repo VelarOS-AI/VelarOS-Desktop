@@ -76,6 +76,38 @@ test('worker thread deltas append output and final output replaces it', () => {
   assert.deepEqual(final.workerThreads[0]?.dag?.expectedOutputs, ['相关文件摘要'])
 })
 
+test('worker thread activations with the same backend thread id render as separate cards', () => {
+  const session = createSession('session-worker-thread-activation', 1)
+  const first = applyWorkerThreadEventToSession(session, {
+    kind: 'worker-thread',
+    event: 'status',
+    threadId: 'thread-1',
+    activationId: 'activation-1',
+    title: 'First activation',
+    timestamp: 10,
+    status: 'completed',
+    summary: 'first pass',
+  } as any)
+  const second = applyWorkerThreadEventToSession(first, {
+    kind: 'worker-thread',
+    event: 'status',
+    threadId: 'thread-1',
+    activationId: 'activation-2',
+    title: 'Second activation',
+    timestamp: 20,
+    status: 'running',
+    summary: 'second pass',
+  } as any)
+
+  assert.equal(second.workerThreads.length, 2)
+  assert.equal(second.workerThreads[0]?.threadId, 'thread-1')
+  assert.equal(second.workerThreads[0]?.activationId, 'activation-1')
+  assert.equal(second.workerThreads[0]?.title, 'First activation')
+  assert.equal(second.workerThreads[1]?.threadId, 'thread-1')
+  assert.equal(second.workerThreads[1]?.activationId, 'activation-2')
+  assert.equal(second.workerThreads[1]?.title, 'Second activation')
+})
+
 test('worker thread delta output is capped until final output arrives', () => {
   const session = createSession('session-worker-thread-cap', 1)
   const capped = applyWorkerThreadEventToSession(session, {

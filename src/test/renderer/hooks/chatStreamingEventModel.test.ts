@@ -26,9 +26,31 @@ import {
   shouldRecoverStreamSnapshot,
   shouldSyncRuntimeModelToSession,
 } from '../../../renderer/src/hooks/chat/runtime/models/chatStreamingEventModel'
+import { getChatStreamConsumer } from '../../../renderer/src/hooks/chat/runtime/models/chatStreamingStore'
 
 const ChatExecutionSendMessagePath = resolve(
   'src/renderer/src/hooks/chat/runtime/hooks/useChatExecutionActions/useChatExecutionSendMessage.ts'
+)
+const ChatExecutionResolveConfirmationPath = resolve(
+  'src/renderer/src/hooks/chat/runtime/hooks/useChatExecutionActions/useChatExecutionResolveConfirmation.ts'
+)
+const ChatExecutionFailureHandlerPath = resolve(
+  'src/renderer/src/hooks/chat/runtime/hooks/useChatExecutionActions/useChatExecutionFailureHandler.ts'
+)
+const ChatStreamSnapshotRecoveryPath = resolve(
+  'src/renderer/src/hooks/chat/runtime/hooks/useChatStreamSnapshotRecovery.ts'
+)
+const ChatStreamingSourcePath = resolve(
+  'src/renderer/src/hooks/chat/runtime/hooks/useChatStreaming.ts'
+)
+const ChatStreamingEventApplicatorsPath = resolve(
+  'src/renderer/src/hooks/chat/runtime/hooks/useChatStreaming/useChatStreamingEventApplicators.ts'
+)
+const ChatStreamingSessionRegistryPath = resolve(
+  'src/renderer/src/hooks/chat/runtime/hooks/useChatStreaming/useChatStreamingSessionRegistry.ts'
+)
+const ChatStreamingLifecyclePath = resolve(
+  'src/renderer/src/hooks/chat/runtime/hooks/useChatStreaming/useChatStreamingLifecycle.ts'
 )
 
 type RuntimeModel = NonNullable<StreamTurnContextPayload['roleRuntimeModel']>
@@ -94,11 +116,126 @@ test('stream event model detects html artifact protocol from turn-context prompt
 test('html artifact parser waits for actual turn-context prompt segment before activation', () => {
   const source = readFileSync(ChatExecutionSendMessagePath, 'utf8')
 
-  assert.match(source, /prepareSessionStreamStart\(sessionId,\s*\{\s*htmlArtifactProtocolEnabled:\s*false,?\s*\}\)/u)
+  assert.match(
+    source,
+    /prepareSessionStreamStart\(sessionId,\s*\{\s*htmlArtifactProtocolEnabled:\s*false,\s*workspaceContextId:\s*activeWorkspaceContextId,?\s*\}\)/u
+  )
   assert.doesNotMatch(
     source,
     /htmlArtifactProtocolEnabled:\s*!isSystemSpace\s*&&\s*!!submission\.promptFeatures\?\.includes\('html-artifact'\)/u
   )
+})
+
+test('chat execution request carries workspace context routing metadata', () => {
+  const source = readFileSync(ChatExecutionSendMessagePath, 'utf8')
+
+  assert.match(source, /workspaceContextId:\s*activeWorkspaceContextId/u)
+  assert.match(source, /workspaceRoot:\s*currentSession\.projectRef\s*\|\|\s*undefined/u)
+})
+
+test('confirmation resume marks the active workspace context stream as running', () => {
+  const source = readFileSync(ChatExecutionResolveConfirmationPath, 'utf8')
+
+  assert.match(
+    source,
+    /const workspaceContextId = currentSession\.activeWorkspaceContextId/u
+  )
+  assert.match(
+    source,
+    /getChatStreamScopeId\(\s*sessionId,\s*workspaceContextId\s*\)/u
+  )
+  assert.match(source, /markSessionStreaming\(streamScopeId,\s*true\)/u)
+  assert.doesNotMatch(source, /markSessionStreaming\(sessionId,\s*true\)/u)
+})
+
+test('send and confirmation state mutations write through the active workspace context projection', () => {
+  const sendSource = readFileSync(ChatExecutionSendMessagePath, 'utf8')
+  const confirmationSource = readFileSync(ChatExecutionResolveConfirmationPath, 'utf8')
+
+  assert.match(sendSource, /updateSessionWorkspaceContextProjection/u)
+  assert.match(
+    sendSource,
+    /updateSessionWorkspaceContextProjection\(\s*session,\s*activeWorkspaceContextId,/u
+  )
+  assert.match(
+    sendSource,
+    /updateSessionWorkspaceContextProjection\(\s*current,\s*activeWorkspaceContextId,/u
+  )
+  assert.match(confirmationSource, /updateSessionWorkspaceContextProjection/u)
+  assert.match(
+    confirmationSource,
+    /updateSessionWorkspaceContextProjection\(\s*session,\s*workspaceContextId,/u
+  )
+  assert.doesNotMatch(
+    sendSource,
+    /updateSession\(sessionId,\s*\(session\)\s*=>\s*applyOptimisticUserMessageToSession\(session/u
+  )
+  assert.doesNotMatch(
+    confirmationSource,
+    /updateSession\(sessionId,\s*\(session\)\s*=>\s*applyConfirmationResolveToSession\(session\)/u
+  )
+})
+
+test('execution failure handling preserves workspace context stream scope', () => {
+  const sendSource = readFileSync(ChatExecutionSendMessagePath, 'utf8')
+  const confirmationSource = readFileSync(ChatExecutionResolveConfirmationPath, 'utf8')
+  const handlerSource = readFileSync(ChatExecutionFailureHandlerPath, 'utf8')
+
+  assert.doesNotMatch(sendSource, /handleExecutionFailureForSession\(sessionId,\s*error\)/u)
+  assert.match(sendSource, /handleExecutionFailureForSession\(streamScopeId,\s*error\)/u)
+  assert.doesNotMatch(confirmationSource, /handleExecutionFailureForSession\(sessionId,\s*error\)/u)
+  assert.match(confirmationSource, /handleExecutionFailureForSession\(streamScopeId,\s*error\)/u)
+  assert.match(handlerSource, /readChatStreamSourceSessionIdFromScope\(streamScopeId\)/u)
+  assert.match(handlerSource, /chatStreamingStore\.streamWorkspaceContextIds\.get\(streamScopeId\)/u)
+  assert.match(handlerSource, /updateSessionWorkspaceContextProjection/u)
+})
+
+test('dev branch initialization uses the active workspace context project root', () => {
+  const source = readFileSync(ChatExecutionSendMessagePath, 'utf8')
+
+  assert.match(source, /const activeRoot = currentSession\.projectRef\?\.trim\(\)/u)
+  assert.doesNotMatch(
+    source,
+    /const activeRoot = loadPersistedSessionWorkspace\(sessionId\)\.activeRoot/u
+  )
+})
+
+test('stream consumers isolate workspace contexts under the same source session', () => {
+  const sessionId = 'session-stream-consumer-context'
+  const contextA = getChatStreamConsumer(sessionId, 'ctx-a')
+  const contextB = getChatStreamConsumer(sessionId, 'ctx-b')
+
+  contextA.acceptAppliedSequence(7)
+
+  assert.notEqual(contextA, contextB)
+  assert.equal(contextA.latestAppliedSequence, 7)
+  assert.equal(contextB.latestAppliedSequence, 0)
+})
+
+test('stream snapshot recovery requests only workspace context scoped cursors', () => {
+  const source = readFileSync(ChatStreamSnapshotRecoveryPath, 'utf8')
+
+  assert.match(source, /workspaceContextCursors/u)
+  assert.match(source, /workspaceContextId:\s*context\.id/u)
+  assert.doesNotMatch(source, /getChatStreamConsumer\(session\.id\)\.latestAppliedSequence/u)
+})
+
+test('stream state handlers do not fall back to mutating session-level state', () => {
+  const streamingSource = readFileSync(ChatStreamingSourcePath, 'utf8')
+  const applicatorsSource = readFileSync(ChatStreamingEventApplicatorsPath, 'utf8')
+  const registrySource = readFileSync(ChatStreamingSessionRegistryPath, 'utf8')
+  const lifecycleSource = readFileSync(ChatStreamingLifecyclePath, 'utf8')
+  const failureHandlerSource = readFileSync(ChatExecutionFailureHandlerPath, 'utf8')
+
+  assert.doesNotMatch(streamingSource, /if \(!workspaceContextId\)\s*\{\s*updateSession\(sourceSessionId,\s*updater\)/u)
+  assert.doesNotMatch(applicatorsSource, /:\s*updater\(session\)/u)
+  assert.doesNotMatch(registrySource, /:\s*session\??\.messages/u)
+  assert.doesNotMatch(registrySource, /:\s*session\s*$/um)
+  assert.doesNotMatch(registrySource, /:\s*updateRecoveredSession\(session\)/u)
+  assert.doesNotMatch(lifecycleSource, /:\s*markAborted\(sourceSession\)/u)
+  assert.doesNotMatch(lifecycleSource, /:\s*session\s*$/um)
+  assert.doesNotMatch(lifecycleSource, /:\s*nextTargetSession\s*$/um)
+  assert.doesNotMatch(failureHandlerSource, /:\s*applyExecutionFailureToSession\(session,\s*message\)/u)
 })
 
 test('stream event model does not sync resolved AirJelly internals into the session model', () => {

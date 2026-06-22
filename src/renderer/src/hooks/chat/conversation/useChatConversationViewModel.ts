@@ -79,6 +79,15 @@ function findLastUserMessage(messages: readonly ChatMessage[]): Nullable<ChatMes
   return null
 }
 
+export function resolveChatConversationScrollScopeKey(
+  session: Pick<ChatSession, 'id' | 'activeWorkspaceContextId'>
+): string {
+  const workspaceContextId = session.activeWorkspaceContextId.trim()
+  if (workspaceContextId.isBlank) return session.id
+
+  return `${session.id}:workspace:${workspaceContextId}`
+}
+
 export function useChatConversationViewModel({
   activeWorkspaceRoot,
   billingModel,
@@ -108,8 +117,9 @@ export function useChatConversationViewModel({
   const lastOutboundMessage = findLastUserMessage(queuedMessages) ?? findLastUserMessage(messages)
   const lastStickyDockItem = runtime.stickyDockItems.last
   const lastAwaitingConfirmationUserActionCard = runtime.awaitingConfirmationUserActionCards.last
+  const scrollScopeKey = resolveChatConversationScrollScopeKey(currentSession)
   const scrollKey = [
-    currentSession.id,
+    scrollScopeKey,
     messages.length,
     lastMessage?.id ?? '',
     lastMessage?.blocks.length ?? 0,
@@ -133,20 +143,20 @@ export function useChatConversationViewModel({
     currentSession.workerThreads.last?.updatedAt ?? '',
   ].join(':')
   const autoScrollResetKey = [
-    currentSession.id,
+    scrollScopeKey,
     lastOutboundMessage?.id ?? '',
     lastOutboundMessage?.timestamp ?? '',
   ].join(':')
   const readPersistedScrollTop = useCallback(
-    () => readChatConversationScrollPosition(currentSession.id),
-    [currentSession.id]
+    () => readChatConversationScrollPosition(scrollScopeKey),
+    [scrollScopeKey]
   )
   const savePersistedScrollTop = useCallback(
-    (scrollTop: number) => saveChatConversationScrollPosition(currentSession.id, scrollTop),
-    [currentSession.id]
+    (scrollTop: number) => saveChatConversationScrollPosition(scrollScopeKey, scrollTop),
+    [scrollScopeKey]
   )
   const scrollRef = useScrollToBottom<HTMLDivElement>(scrollKey, autoScrollResetKey, {
-    restoreKey: currentSession.id,
+    restoreKey: scrollScopeKey,
     readScrollTop: readPersistedScrollTop,
     writeScrollTop: savePersistedScrollTop,
   })
@@ -169,6 +179,7 @@ export function useChatConversationViewModel({
   const hasStreamingThinkingBlock = hasActiveStreamingThinkingBlock(streamingAssistantMessage)
   const conversationIdentityState = {
     sessionId: currentSession.id,
+    activeWorkspaceContextId: currentSession.activeWorkspaceContextId,
     space: currentSession.space,
     sessionLineage: buildSessionLineageContext(currentSession),
   }

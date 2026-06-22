@@ -169,6 +169,7 @@ export function useStandaloneWorkbenchPageModel(
   const [aiIndexPromptOpen, setAiIndexPromptOpen] = useState(false)
   const [aiIndexDetailsOpen, setAiIndexDetailsOpen] = useState(false)
   const [codeGraphOpen, setCodeGraphOpen] = useState(false)
+  const [codeGraphResourceAvailable, setCodeGraphResourceAvailable] = useState(true)
   const [aiIndexDecisionVersion, setAiIndexDecisionVersion] = useState(0)
   const activeWorkbenchChatSessionId =
     surface.activeRightTool === 'chat' && currentSession.kind === 'chat' ? currentSession.id : null
@@ -266,8 +267,32 @@ export function useStandaloneWorkbenchPageModel(
   )
   const projectAiIndexSkipped = aiIndexDecision === 'skipped'
   const canOpenCodeGraph =
+    codeGraphResourceAvailable &&
     workbench.projectAiIndexStatus?.status === 'ready' &&
     !!workbench.projectAiIndexStatus?.codeIndex?.initialized
+
+  useEffect(() => {
+    let mounted = true
+
+    void rendererIpc.settings.listAppResourcePlugins().then((result) => {
+      if (!mounted) return
+
+      Result.match(result, {
+        ok: (catalog) => {
+          const codeGraphPlugin = catalog.plugins.find((plugin) => plugin.id === 'codegraph')
+          setCodeGraphResourceAvailable(codeGraphPlugin?.status === 'available')
+        },
+        fail: (error) => {
+          log.debug('读取 CodeGraph 资源插件状态失败', { error })
+          setCodeGraphResourceAvailable(true)
+        },
+      })
+    })
+
+    return () => {
+      mounted = false
+    }
+  }, [])
 
   /** `titleBarStyle: hiddenInset`: reserve horizontal inset for macOS traffic lights on the standalone window */
   const macTitleInset =

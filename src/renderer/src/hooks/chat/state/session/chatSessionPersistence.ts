@@ -4,7 +4,7 @@
  * 存储架构（简化后）：
  *
  *  磁盘文件（主进程，权威存储）
- *    - 每个 `session` 一个 `manifest-v3.json`，消息由主进程拆成 `timeline` 分块
+ *    - 每个 `session` 一个 `manifest-v4.json`，消息由主进程拆成 `timeline` 分块
  *    - 写入时机：`streaming` 结束时（异步）+ `beforeunload` 时（同步）
  *    - 读取时机：应用启动后异步批量加载
  *
@@ -13,6 +13,7 @@
 
 import { DefaultSystemConfig } from '@velaros/core/constants/config'
 import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
+import { AppError } from '@velaros/core/error'
 import type {
   ChatMessage,
   ChatProviderId,
@@ -30,6 +31,7 @@ import type {
   ChatSessionKind,
   ChatState,
   ChatWorkerThread,
+  ChatWorkspaceContext,
   ChatWorkspaceCrewAgentRunRecord,
   ChatWorkspaceCrewEnvelopeStatus,
   ChatWorkspaceCrewRunStatus,
@@ -41,8 +43,16 @@ import type {
   StoredChatSession,
 } from '../../runtime/models/chatTypes'
 
-import { createFreshSession, createRuntimeState } from './chatSessionFactories'
-import { deriveSessionTitle } from './chatSessionMessageState'
+import {
+  createFreshSession,
+  createRuntimeState,
+  createWorkspaceContext,
+} from './chatSessionFactories'
+import {
+  deriveSessionTitle,
+  rewindSessionBeforeMessage,
+  type RewindSessionBeforeMessageResult,
+} from './chatSessionMessageState'
 import { sanitizeSessionModelPayloads } from './chatSessionWorkspacePayloads'
 import {
   createCheckpointTimeline,
@@ -611,6 +621,9 @@ function normalizeStoredWorkerThreads(value: unknown): ChatWorkerThread[] {
     })
     .map((thread) => ({
       threadId: thread.threadId,
+      activationId: isNonBlankString(thread.activationId)
+        ? thread.activationId
+        : thread.threadId,
       taskId: isString(thread.taskId) ? thread.taskId : null,
       nodeId: isString(thread.nodeId) ? thread.nodeId : null,
       title: thread.title,
@@ -631,6 +644,274 @@ function normalizeStoredWorkerThreads(value: unknown): ChatWorkerThread[] {
       error: isString(thread.error) ? thread.error : null,
       messages: normalizeStoredWorkerThreadMessages(thread.messages),
     }))
+}
+
+function normalizeWorkspaceContextSpace(value: unknown, fallback: WorkspaceSpaceKind): WorkspaceSpaceKind {
+  if (
+    value === WorkspaceSpaceKind.Project ||
+    value === WorkspaceSpaceKind.Browser ||
+    value === WorkspaceSpaceKind.System
+  ) return value
+  return fallback
+}
+
+function createWorkspaceContextFromSessionProjection(
+  session: ChatSession,
+  contextId: string
+): ChatWorkspaceContext {
+  return {
+    ...createWorkspaceContext({
+      id: contextId,
+      title: session.title || undefined,
+      space: session.space,
+      rootPath: session.projectRef,
+      goalMode: session.goalMode,
+      selectedProvider: session.selectedProvider,
+      selectedModel: session.selectedModel,
+      workspaceVersion: session.workspaceVersion,
+      createdAt: session.createdAt,
+      updatedAt: session.updatedAt,
+    }),
+    ...pickWorkspaceContextProjection(session),
+    title: session.title || 'Workspace',
+    space: session.space,
+    rootPath: session.projectRef,
+    createdAt: session.createdAt,
+    updatedAt: session.updatedAt,
+  }
+}
+
+function normalizeStoredWorkspaceContexts(
+  session: ChatSession,
+  stored: StoredChatSession
+): {
+  activeWorkspaceContextId: string
+  workspaceContexts: ChatWorkspaceContext[]
+} {
+  const activeWorkspaceContextId = (stored as { activeWorkspaceContextId: string }).activeWorkspaceContextId
+
+  const rawContexts = isArray((stored as { workspaceContexts?: unknown }).workspaceContexts)
+    ? ((stored as { workspaceContexts: unknown[] }).workspaceContexts)
+    : []
+  const storedGoalMode = isTrue(stored.goalMode)
+  const storedWorkspaceVersion = isFiniteNumber(stored.workspaceVersion)
+    ? stored.workspaceVersion
+    : 0
+  const contextIdsWithDistinctWorkspaceVersion = new Set(
+    rawContexts
+      .filter(
+        (context): context is Record<string, unknown> =>
+          !!context &&
+          isObject(context) &&
+          isNonBlankString((context as Record<string, unknown>).id) &&
+          Object.hasOwn(context as Record<string, unknown>, 'workspaceVersion') &&
+          (isFiniteNumber((context as Record<string, unknown>).workspaceVersion)
+            ? ((context as Record<string, unknown>).workspaceVersion as number)
+            : 0) !== storedWorkspaceVersion
+      )
+      .map((context) => context.id as string)
+  )
+  const contextIdsWithDistinctGoalMode = new Set(
+    rawContexts
+      .filter(
+        (context): context is Record<string, unknown> =>
+          !!context &&
+          isObject(context) &&
+          isNonBlankString((context as Record<string, unknown>).id) &&
+          Object.hasOwn(context as Record<string, unknown>, 'goalMode') &&
+          isTrue((context as Record<string, unknown>).goalMode) !== storedGoalMode
+      )
+      .map((context) => context.id as string)
+  )
+  const storedSelectedProvider = normalizeStoredChatProvider(stored.selectedProvider)
+  const storedSelectedModel = trimmedStringOrEmpty(stored.selectedModel)
+  const contextIdsWithDistinctModelSelection = new Set(
+    rawContexts
+      .filter(
+        (context): context is Record<string, unknown> =>
+          !!context &&
+          isObject(context) &&
+          isNonBlankString((context as Record<string, unknown>).id) &&
+          (Object.hasOwn(context as Record<string, unknown>, 'selectedProvider') ||
+            Object.hasOwn(context as Record<string, unknown>, 'selectedModel')) &&
+          (normalizeStoredChatProvider((context as Record<string, unknown>).selectedProvider) !==
+            storedSelectedProvider ||
+            trimmedStringOrEmpty((context as Record<string, unknown>).selectedModel) !==
+              storedSelectedModel)
+      )
+      .map((context) => context.id as string)
+  )
+  const workspaceContexts = rawContexts
+    .map((context) => normalizeStoredWorkspaceContext(context, session))
+    .filter((context): context is ChatWorkspaceContext => !!context)
+
+  const contexts = workspaceContexts.map((context) =>
+    context.id === activeWorkspaceContextId &&
+    !workspaceContextHasProjectionState(context) &&
+    !contextIdsWithDistinctWorkspaceVersion.has(context.id) &&
+    !contextIdsWithDistinctGoalMode.has(context.id) &&
+    !contextIdsWithDistinctModelSelection.has(context.id)
+      ? createWorkspaceContextFromSessionProjection(session, activeWorkspaceContextId)
+      : context
+  )
+
+  return {
+    activeWorkspaceContextId,
+    workspaceContexts: contexts,
+  }
+}
+
+function hasIsolatedStoredWorkspaceContextMetadata(stored: StoredChatSession): boolean {
+  const activeWorkspaceContextId = (stored as { activeWorkspaceContextId?: unknown }).activeWorkspaceContextId
+  if (!isNonBlankString(activeWorkspaceContextId)) return false
+
+  const workspaceContexts = (stored as { workspaceContexts?: unknown }).workspaceContexts
+  if (!isArray(workspaceContexts)) return false
+
+  return workspaceContexts.some((context) => {
+    if (!context || !isObject(context)) return false
+
+    const contextId = (context as Record<string, unknown>).id
+    return isNonBlankString(contextId) && contextId.trim() === activeWorkspaceContextId.trim()
+  })
+}
+
+function workspaceContextHasProjectionState(context: ChatWorkspaceContext): boolean {
+  return (
+    !context.messages.isEmpty ||
+    isPresent(context.selectedProvider) ||
+    !context.selectedModel.trim().isBlank ||
+    isPresent(context.messagePaging) ||
+    !context.messageRunMarkers.isEmpty ||
+    context.isStreaming ||
+    context.runtime.status !== 'idle' ||
+    context.runtime.completedTurns > 0 ||
+    isPresent(context.runtime.lastRunStartedAt) ||
+    isPresent(context.runtime.lastRunFinishedAt) ||
+    isPresent(context.runtime.lastError) ||
+    isPresent(context.contextView) ||
+    !context.trace.isEmpty ||
+    !context.turnContexts.isEmpty ||
+    !context.debugNetworkTrace.isEmpty ||
+    !context.debugIpcTrace.isEmpty ||
+    isPresent(context.executionGraph) ||
+    !context.workerThreads.isEmpty ||
+    !context.crewAgentRuns.isEmpty ||
+    !context.checkpoints.checkpoints.isEmpty ||
+    isPresent(context.headSnapshot)
+  )
+}
+
+function normalizeStoredWorkspaceContext(
+  value: unknown,
+  session: ChatSession
+): Nullable<ChatWorkspaceContext> {
+  if (!value || !isObject(value)) return null
+  const record = value as Record<string, unknown>
+  if (!isNonBlankString(record.id)) return null
+
+  const contextView = normalizeRestoredContextView(record.contextView as StoredChatSession['contextView'])
+  const headSnapshot = normalizeStoredHeadSnapshot(record.headSnapshot)
+  const checkpoints = reconcileCheckpointTimelineWithHead(
+    normalizeStoredCheckpoints(record.checkpoints),
+    headSnapshot
+  )
+  const defaultContext = createWorkspaceContext({
+    id: record.id,
+    title: isString(record.title) ? record.title : session.title,
+    space: normalizeWorkspaceContextSpace(record.space, session.space),
+    rootPath: normalizeProjectRef(record.rootPath) ?? session.projectRef,
+    goalMode: Object.hasOwn(record, 'goalMode') ? isTrue(record.goalMode) : session.goalMode,
+    workspaceVersion:
+      Object.hasOwn(record, 'workspaceVersion') && isFiniteNumber(record.workspaceVersion)
+        ? record.workspaceVersion
+        : session.workspaceVersion,
+    selectedProvider: Object.hasOwn(record, 'selectedProvider')
+      ? normalizeStoredChatProvider(record.selectedProvider)
+      : session.selectedProvider,
+    selectedModel: Object.hasOwn(record, 'selectedModel') && isString(record.selectedModel)
+      ? record.selectedModel.trim()
+      : session.selectedModel,
+    createdAt: isNumber(record.createdAt) ? record.createdAt : session.createdAt,
+    updatedAt: isNumber(record.updatedAt) ? record.updatedAt : session.updatedAt,
+  })
+
+  return {
+    ...defaultContext,
+    messages: isArray(record.messages) ? (record.messages as ChatMessage[]) : [],
+    messageRunMarkers: isArray(record.messageRunMarkers)
+      ? (record.messageRunMarkers as ChatSession['messageRunMarkers'])
+      : [],
+    isStreaming: false,
+    runtime: normalizeRestoredRuntime({
+      isStreaming: isTrue(record.isStreaming),
+      runtime: isObject(record.runtime) ? (record.runtime as ChatSession['runtime']) : undefined,
+    } as StoredChatSession),
+    contextView,
+    contextViewStore: normalizeRestoredContextViewStore(
+      record as StoredChatSession,
+      contextView
+    ),
+    trace: isArray(record.trace) ? (record.trace as ChatSession['trace']) : [],
+    turnContexts: isArray(record.turnContexts)
+      ? (record.turnContexts as ChatSession['turnContexts'])
+      : [],
+    debugNetworkTrace: isArray(record.debugNetworkTrace)
+      ? (record.debugNetworkTrace as ChatSession['debugNetworkTrace'])
+      : [],
+    debugIpcTrace: isArray(record.debugIpcTrace)
+      ? (record.debugIpcTrace as ChatSession['debugIpcTrace'])
+      : [],
+    executionGraph: null,
+    workerThreads: normalizeStoredWorkerThreads(record.workerThreads),
+    crewAgentRuns: normalizeStoredCrewAgentRuns(record.crewAgentRuns),
+    checkpoints,
+    headSnapshot,
+    ...normalizeStoredBranches(
+      record.branches,
+      isString(record.activeBranchId) ? record.activeBranchId : defaultContext.activeBranchId,
+      isNumber(record.createdAt) ? record.createdAt : session.createdAt
+    ),
+    workspaceSourceRoot: isNonBlankString(record.workspaceSourceRoot)
+      ? record.workspaceSourceRoot
+      : null,
+    messagePaging: normalizeStoredMessagePaging(record.messagePaging),
+  }
+}
+
+function applyWorkspaceContextProjection(
+  session: ChatSession,
+  context: ChatWorkspaceContext
+): ChatSession {
+  return {
+    ...session,
+    goalMode: context.space === WorkspaceSpaceKind.System ? false : context.goalMode,
+    space: context.space,
+    pureChatMode: context.space === WorkspaceSpaceKind.System,
+    selectedProvider: context.selectedProvider,
+    selectedModel: context.selectedModel,
+    workspaceVersion: context.workspaceVersion,
+    projectRef: context.rootPath,
+    messages: context.messages,
+    messageRunMarkers: context.messageRunMarkers,
+    isStreaming: context.isStreaming,
+    runtime: context.runtime,
+    contextView: context.contextView,
+    contextViewStore: context.contextViewStore,
+    trace: context.trace,
+    turnContexts: context.turnContexts,
+    debugNetworkTrace: context.debugNetworkTrace,
+    debugIpcTrace: context.debugIpcTrace,
+    executionGraph: context.executionGraph,
+    workerThreads: context.workerThreads,
+    crewAgentRuns: context.crewAgentRuns,
+    checkpoints: context.checkpoints,
+    headSnapshot: context.headSnapshot,
+    branches: context.branches,
+    activeBranchId: context.activeBranchId,
+    workspaceSourceRoot: context.workspaceSourceRoot,
+    messagePaging: context.messagePaging,
+  }
 }
 
 const WorkspaceCrewRunStatuses = new Set<ChatWorkspaceCrewRunStatus>([
@@ -1009,6 +1290,10 @@ function liftWorkspaceAutoApprovalNoticeFromMessages(session: ChatSession): Chat
 // ─── 磁盘恢复 ─────────────────────────────────────────────────────────────────
 
 export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
+  if (!hasIsolatedStoredWorkspaceContextMetadata(stored)) {
+    throw new AppError('VALIDATION', 'Cannot restore chat session without isolated workspace context metadata')
+  }
+
   const allMessages = stored.messages ?? []
   const totalCount = allMessages.length
   const storedMessagePaging = normalizeStoredMessagePaging(stored.messagePaging)
@@ -1067,7 +1352,7 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
     ...storedSessionFields
   } = storedWithLegacyFields
 
-  return liftWorkspaceAutoApprovalNoticeFromMessages(
+  const restored = liftWorkspaceAutoApprovalNoticeFromMessages(
     sanitizeSessionModelPayloads({
       ...storedSessionFields,
       ...resolveStoredChatSessionFields({
@@ -1108,6 +1393,20 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
       workspaceVersion: stored.workspaceVersion ?? 0,
     }) as ChatSession
   )
+  const workspaceContextState = normalizeStoredWorkspaceContexts(restored, stored)
+  const sessionWithWorkspaceContexts = {
+    ...restored,
+    activeWorkspaceContextId: workspaceContextState.activeWorkspaceContextId,
+    workspaceContexts: workspaceContextState.workspaceContexts,
+  }
+  const activeWorkspaceContext =
+    workspaceContextState.workspaceContexts.find(
+      (context) => context.id === workspaceContextState.activeWorkspaceContextId
+    ) ?? workspaceContextState.workspaceContexts[0]
+
+  return activeWorkspaceContext
+    ? applyWorkspaceContextProjection(sessionWithWorkspaceContexts, activeWorkspaceContext)
+    : sessionWithWorkspaceContexts
 }
 
 // ─── 磁盘序列化 ───────────────────────────────────────────────────────────────
@@ -1143,6 +1442,10 @@ function headTimelineKey(parentTimelineKey: string): string {
   return `${parentTimelineKey}:head`
 }
 
+function workspaceContextTimelineKey(contextId: string, timelineKey: string): string {
+  return `workspace:${contextId}:${timelineKey}`
+}
+
 function pushTimeline(
   timelines: ChatSessionStateTimelineSnapshot[],
   key: string,
@@ -1155,6 +1458,220 @@ function pushTimeline(
     messagePaging: toNullable(messagePaging),
   })
 }
+
+type WorkspaceContextProjectionFields = Pick<
+  ChatWorkspaceContext,
+  | 'messages'
+  | 'messageRunMarkers'
+  | 'goalMode'
+  | 'selectedProvider'
+  | 'selectedModel'
+  | 'workspaceVersion'
+  | 'isStreaming'
+  | 'runtime'
+  | 'contextView'
+  | 'contextViewStore'
+  | 'trace'
+  | 'turnContexts'
+  | 'debugNetworkTrace'
+  | 'debugIpcTrace'
+  | 'executionGraph'
+  | 'workerThreads'
+  | 'crewAgentRuns'
+  | 'checkpoints'
+  | 'headSnapshot'
+  | 'branches'
+  | 'activeBranchId'
+  | 'workspaceSourceRoot'
+  | 'messagePaging'
+>
+
+function pickWorkspaceContextProjection(session: ChatSession): WorkspaceContextProjectionFields {
+  return {
+    goalMode: session.goalMode,
+    selectedProvider: session.selectedProvider,
+    selectedModel: session.selectedModel,
+    workspaceVersion: session.workspaceVersion,
+    messages: session.messages,
+    messageRunMarkers: session.messageRunMarkers,
+    isStreaming: session.isStreaming,
+    runtime: session.runtime,
+    contextView: session.contextView,
+    contextViewStore: session.contextViewStore,
+    trace: session.trace,
+    turnContexts: session.turnContexts,
+    debugNetworkTrace: session.debugNetworkTrace,
+    debugIpcTrace: session.debugIpcTrace,
+    executionGraph: session.executionGraph,
+    workerThreads: session.workerThreads,
+    crewAgentRuns: session.crewAgentRuns,
+    checkpoints: session.checkpoints,
+    headSnapshot: session.headSnapshot,
+    branches: session.branches,
+    activeBranchId: session.activeBranchId,
+    workspaceSourceRoot: session.workspaceSourceRoot,
+    messagePaging: session.messagePaging,
+  }
+}
+
+function normalizeWorkspaceContextsForSnapshot(session: ChatSession): ChatWorkspaceContext[] {
+  const existing = isArray(session.workspaceContexts) ? session.workspaceContexts : []
+  const activeWorkspaceContextId = isNonBlankString(session.activeWorkspaceContextId)
+    ? session.activeWorkspaceContextId
+    : null
+  const activeProjection = pickWorkspaceContextProjection(session)
+
+  return existing.map((context) =>
+    context.id === activeWorkspaceContextId
+      ? {
+          ...context,
+          title: context.title || session.title || 'Workspace',
+          space: session.space,
+          rootPath: session.projectRef ?? context.rootPath,
+          updatedAt: session.updatedAt,
+          ...activeProjection,
+        }
+      : context
+  )
+}
+
+function normalizeSessionForWorkspaceContextSnapshot(session: ChatSession): ChatSession {
+  const workspaceContexts = normalizeWorkspaceContextsForSnapshot(session)
+  const activeWorkspaceContextId =
+    workspaceContexts.find((context) => context.id === session.activeWorkspaceContextId)?.id ??
+    session.activeWorkspaceContextId
+  return {
+    ...session,
+    activeWorkspaceContextId,
+    workspaceContexts,
+  }
+}
+
+export function selectSessionWorkspaceContext(
+  session: ChatSession,
+  contextId: string
+): ChatSession {
+  const normalizedContextId = contextId.trim()
+  if (!normalizedContextId) return session
+
+  const synced = normalizeSessionForWorkspaceContextSnapshot(session)
+  const target = synced.workspaceContexts.find((context) => context.id === normalizedContextId)
+  if (!target) return synced
+
+  return applyWorkspaceContextProjection(
+    {
+      ...synced,
+      activeWorkspaceContextId: target.id,
+    },
+    target
+  )
+}
+
+export function canSelectSessionWorkspaceContext(session: ChatSession): boolean {
+  return !!session
+}
+
+export function updateSessionWorkspaceContextProjection(
+  session: ChatSession,
+  contextId: string,
+  updater: (session: ChatSession) => ChatSession
+): ChatSession {
+  const normalizedContextId = contextId.trim()
+  if (!normalizedContextId) return session
+
+  const synced = normalizeSessionForWorkspaceContextSnapshot(session)
+  const targetContext = synced.workspaceContexts.find(
+    (context) => context.id === normalizedContextId
+  )
+  if (!targetContext) return synced
+
+  const targetProjection = applyWorkspaceContextProjection(
+    {
+      ...synced,
+      activeWorkspaceContextId: targetContext.id,
+    },
+    targetContext
+  )
+  const updatedProjection = updater(targetProjection)
+  const updatedContext: ChatWorkspaceContext = {
+    ...targetContext,
+    title: targetContext.title || updatedProjection.title || 'Workspace',
+    space: updatedProjection.space,
+    rootPath: updatedProjection.projectRef,
+    updatedAt: updatedProjection.updatedAt,
+    ...pickWorkspaceContextProjection(updatedProjection),
+  }
+  const workspaceContexts = synced.workspaceContexts.map((context) =>
+    context.id === targetContext.id ? updatedContext : context
+  )
+  const withUpdatedContext: ChatSession = {
+    ...synced,
+    updatedAt: Math.max(synced.updatedAt, updatedProjection.updatedAt),
+    workspaceContexts,
+  }
+
+  if (synced.activeWorkspaceContextId !== targetContext.id) return withUpdatedContext
+
+  return applyWorkspaceContextProjection(withUpdatedContext, updatedContext)
+}
+
+export function rewindSessionWorkspaceContextBeforeMessage(
+  session: ChatSession,
+  contextId: string,
+  messageId: string,
+  now: number = Date.now()
+): Nullable<RewindSessionBeforeMessageResult> {
+  const rewindResult: { current: Nullable<RewindSessionBeforeMessageResult> } = { current: null }
+  const nextSession = updateSessionWorkspaceContextProjection(session, contextId, (contextSession) => {
+    rewindResult.current = rewindSessionBeforeMessage(contextSession, messageId, now)
+    return rewindResult.current?.session ?? contextSession
+  })
+  const result = rewindResult.current
+
+  if (!result) return null
+
+  return {
+    session: nextSession,
+    cutoffTimestamp: result.cutoffTimestamp,
+    removedMessageCount: result.removedMessageCount,
+    removedMessages: result.removedMessages,
+    workspaceCheckpoint: result.workspaceCheckpoint,
+    evictedCheckpoints: result.evictedCheckpoints,
+  }
+}
+
+export function selectOrCreateSessionProjectWorkspaceContext(
+  session: ChatSession,
+  projectRef: string
+): ChatSession {
+  const normalizedProjectRef = projectRef.trim()
+  if (!normalizedProjectRef) return session
+
+  const synced = normalizeSessionForWorkspaceContextSnapshot(session)
+  const existing = synced.workspaceContexts.find(
+    (context) =>
+      context.space === WorkspaceSpaceKind.Project &&
+      context.rootPath?.trim() === normalizedProjectRef
+  )
+  const target =
+    existing ??
+    createWorkspaceContext({
+      space: WorkspaceSpaceKind.Project,
+      rootPath: normalizedProjectRef,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    })
+  const sessionWithContext = existing
+    ? synced
+    : {
+        ...synced,
+        workspaceContexts: [...synced.workspaceContexts, target],
+      }
+
+  return selectSessionWorkspaceContext(sessionWithContext, target.id)
+}
+
+export { normalizeSessionForWorkspaceContextSnapshot as syncSessionActiveWorkspaceContext }
 
 function stripHeadSnapshotMessages(value: unknown): unknown {
   if (!isObject(value)) return value
@@ -1183,6 +1700,22 @@ function stripBranchMessages(value: unknown): unknown {
   }
 }
 
+function stripWorkspaceContextMessages(value: unknown): unknown {
+  if (!isObject(value)) return value
+  const context = value as Record<string, unknown>
+  return {
+    ...context,
+    messages: [],
+    messagePaging: null,
+    headSnapshot: stripHeadSnapshotMessages(context.headSnapshot),
+    branches: isArray(context.branches)
+      ? context.branches.map((branch) => stripBranchMessages(branch))
+      : context.branches,
+    workerThreads: [],
+    executionGraph: null,
+  }
+}
+
 function stripSessionSnapshotMessages(stored: Record<string, unknown>): Record<string, unknown> {
   const { workerThreads: _workerThreads, ...sessionMetadata } = stored
 
@@ -1194,29 +1727,42 @@ function stripSessionSnapshotMessages(stored: Record<string, unknown>): Record<s
     branches: isArray(stored.branches)
       ? stored.branches.map((branch) => stripBranchMessages(branch))
       : stored.branches,
+    workspaceContexts: isArray(stored.workspaceContexts)
+      ? stored.workspaceContexts.map((context) => stripWorkspaceContextMessages(context))
+      : stored.workspaceContexts,
     executionGraph: null,
   }
+}
+
+function collectWorkspaceContextWorkerThreads(session: ChatSession): Array<Record<string, unknown>> {
+  return session.workspaceContexts.flatMap((context) =>
+    context.workerThreads.map((thread) => ({
+      ...thread,
+      workspaceContextId: context.id,
+    }))
+  )
 }
 
 export function serializeSessionForDiskSnapshot(
   session: ChatSession
 ): ChatSessionStateSaveSnapshot {
-  const stored = JSON.parse(serializeSessionForDisk(session)) as Record<string, unknown>
+  const normalizedSession = normalizeSessionForWorkspaceContextSnapshot(session)
+  const stored = JSON.parse(serializeSessionForDisk(normalizedSession)) as Record<string, unknown>
   const timelines: ChatSessionStateTimelineSnapshot[] = []
-  const activeBranchId = session.activeBranchId || 'active'
+  const activeBranchId = normalizedSession.activeBranchId || 'active'
   const activeTimelineKey = branchTimelineKey(activeBranchId)
 
-  pushTimeline(timelines, activeTimelineKey, session.messages, session.messagePaging)
-  if (session.headSnapshot) {
+  pushTimeline(timelines, activeTimelineKey, normalizedSession.messages, normalizedSession.messagePaging)
+  if (normalizedSession.headSnapshot) {
     pushTimeline(
       timelines,
       headTimelineKey(activeTimelineKey),
-      session.headSnapshot.messages,
-      session.headSnapshot.messagePaging
+      normalizedSession.headSnapshot.messages,
+      normalizedSession.headSnapshot.messagePaging
     )
   }
 
-  for (const branch of session.branches) {
+  for (const branch of normalizedSession.branches) {
     if (!branch.state) {
       continue
     }
@@ -1232,11 +1778,50 @@ export function serializeSessionForDiskSnapshot(
     }
   }
 
+  for (const context of normalizedSession.workspaceContexts) {
+    const contextActiveBranchId = context.activeBranchId || 'active'
+    const contextActiveTimelineKey = workspaceContextTimelineKey(
+      context.id,
+      branchTimelineKey(contextActiveBranchId)
+    )
+    pushTimeline(timelines, contextActiveTimelineKey, context.messages, context.messagePaging)
+    if (context.headSnapshot) {
+      pushTimeline(
+        timelines,
+        headTimelineKey(contextActiveTimelineKey),
+        context.headSnapshot.messages,
+        context.headSnapshot.messagePaging
+      )
+    }
+
+    for (const branch of context.branches) {
+      if (!branch.state) continue
+      const contextBranchTimelineKey = workspaceContextTimelineKey(
+        context.id,
+        branchTimelineKey(branch.id)
+      )
+      pushTimeline(
+        timelines,
+        contextBranchTimelineKey,
+        branch.state.messages,
+        branch.state.messagePaging
+      )
+      if (branch.state.headSnapshot) {
+        pushTimeline(
+          timelines,
+          headTimelineKey(contextBranchTimelineKey),
+          branch.state.headSnapshot.messages,
+          branch.state.headSnapshot.messagePaging
+        )
+      }
+    }
+  }
+
   return {
-    version: 3,
+    version: 4,
     session: stripSessionSnapshotMessages(stored),
     timelines,
-    workerThreads: isArray(stored.workerThreads) ? stored.workerThreads : [],
+    workerThreads: collectWorkspaceContextWorkerThreads(normalizedSession),
   }
 }
 

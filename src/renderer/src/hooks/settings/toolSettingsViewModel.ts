@@ -22,6 +22,7 @@ interface BuildToolCatalogCategoriesArgs {
   t: ToolSettingsTranslator
   isToolEnabled: (name: string) => boolean
   setToolEnabled: (name: string, enabled: boolean) => unknown
+  disabledToolMessageByName?: ReadonlyMap<string, string>
 }
 
 const WorkspaceBundleMemberIdSet = new Set<string>(WorkspaceBundleMemberIds)
@@ -68,20 +69,26 @@ function isWorkspaceBundleMember(id: string): boolean {
 
 function buildToolCatalogItem(
   tool: ToolOverviewItem,
-  args: Pick<BuildToolCatalogCategoriesArgs, 'locale' | 't' | 'isToolEnabled' | 'setToolEnabled'>
+  args: Pick<
+    BuildToolCatalogCategoriesArgs,
+    'disabledToolMessageByName' | 'locale' | 't' | 'isToolEnabled' | 'setToolEnabled'
+  >
 ) {
   const overridden = tool.registrationStatus === 'overridden'
+  const disabledMessage = args.disabledToolMessageByName?.get(tool.name)
+  const disabled = overridden || !!disabledMessage
+  const baseMeta = formatToolMeta(tool, args.locale, args.t)
 
   return {
     id: tool.descriptorId ?? tool.name,
     name: getToolDisplayName(tool.name, args.locale),
     description: getToolDescriptionText(tool.name, args.locale, tool.description) ?? '',
-    meta: formatToolMeta(tool, args.locale, args.t) || undefined,
-    enabled: !overridden && args.isToolEnabled(tool.name),
-    disabled: overridden,
+    meta: [baseMeta, disabledMessage].filter((item): item is string => !!item).join(' · ') || undefined,
+    enabled: !disabled && args.isToolEnabled(tool.name),
+    disabled,
     overridden,
     onEnabledChange: (checked: boolean) => {
-      if (!overridden) {
+      if (!disabled) {
         void args.setToolEnabled(tool.name, checked)
       }
     },
@@ -90,12 +97,13 @@ function buildToolCatalogItem(
 
 function buildCatalogCategory(
   entry: ToolOverviewCategory,
-  args: Pick<BuildToolCatalogCategoriesArgs, 'locale' | 't' | 'isToolEnabled' | 'setToolEnabled'>
+  args: Pick<
+    BuildToolCatalogCategoriesArgs,
+    'disabledToolMessageByName' | 'locale' | 't' | 'isToolEnabled' | 'setToolEnabled'
+  >
 ): ToolCatalogCategory {
   const tools = entry.tools.map((tool) => buildToolCatalogItem(tool, args))
-  const enabledCount = entry.tools.filter(
-    (tool) => tool.registrationStatus !== 'overridden' && args.isToolEnabled(tool.name)
-  ).length
+  const enabledCount = tools.filter((tool) => tool.enabled && !tool.overridden).length
 
   return {
     id: entry.category.id,
@@ -110,7 +118,10 @@ function buildCatalogCategory(
 
 function buildWorkspaceCatalogCategory(
   entries: ToolOverviewCategory[],
-  args: Pick<BuildToolCatalogCategoriesArgs, 'locale' | 't' | 'isToolEnabled' | 'setToolEnabled'>
+  args: Pick<
+    BuildToolCatalogCategoriesArgs,
+    'disabledToolMessageByName' | 'locale' | 't' | 'isToolEnabled' | 'setToolEnabled'
+  >
 ): Nullable<ToolCatalogCategory> {
   const entriesById = new Map(entries.map((entry) => [entry.category.id, entry]))
   const groups = WorkspaceBundleMemberIds.map((id) => entriesById.get(id))
@@ -151,8 +162,9 @@ export function buildToolCatalogCategories({
   t,
   isToolEnabled,
   setToolEnabled,
+  disabledToolMessageByName,
 }: BuildToolCatalogCategoriesArgs): ToolCatalogCategory[] {
-  const args = { locale, t, isToolEnabled, setToolEnabled }
+  const args = { locale, t, isToolEnabled, setToolEnabled, disabledToolMessageByName }
   const workspaceCategory = buildWorkspaceCatalogCategory(
     overview.categories.filter((entry) => isWorkspaceBundleMember(entry.category.id)),
     args

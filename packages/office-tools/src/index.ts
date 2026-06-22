@@ -6,6 +6,12 @@ import { structureToolDescriptionsForCategory } from '@velaros/core/utils/ToolDe
  * 聚合 Word / PPT / Excel / PDF 四个工具模块，对外暴露 officeTools 对象。
  */
 
+export {
+  MarkItDownBinaryResolver,
+  markItDownBinaryResolver,
+  type MarkItDownBinaryResolverOptions,
+  type MarkItDownLaunchSpec,
+} from './markitdownResolver'
 export type { ConvertDocumentToMarkdownInput } from './markitdownTool'
 export type {
   NormalizedWordInput,

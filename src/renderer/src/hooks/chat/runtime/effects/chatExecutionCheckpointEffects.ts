@@ -21,6 +21,7 @@ export async function captureWorkspaceCheckpoint(input: {
   sessionId: string
   checkpointId: string
   label: string
+  rootPath?: LooseOptional<string>
 }): Promise<SystemCaptureWorkspaceCheckpointResult> {
   try {
     return Result.unwrap(await rendererIpc.workspace.captureWorkspaceCheckpoint(input))

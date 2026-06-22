@@ -11,16 +11,20 @@ import type { MemoryScope, MemoryToolContext, SaveMemoryInput, SearchMemoriesInp
 function buildSessionMemoryMetadata(
   metadata: Record<string, unknown> | undefined,
   sessionId: string,
-  lineage?: LooseOptional<SessionLineageContext>
+  lineage?: LooseOptional<SessionLineageContext>,
+  workspaceContextId?: LooseOptional<string>
 ): Record<string, unknown> {
   const normalizedSessionId = sessionId.trim()
   if (normalizedSessionId.isBlank) return metadata ?? {}
   const normalizedLineage = buildSessionLineageMetadata(lineage, normalizedSessionId)
+  const normalizedContextId = workspaceContextId?.trim()
 
   return {
     ...metadata,
     sessionId: readStringScalar(metadata?.sessionId) ?? normalizedSessionId,
     sourceSessionId: readStringScalar(metadata?.sourceSessionId) ?? normalizedSessionId,
+    workspaceContextId: readStringScalar(metadata?.workspaceContextId) ??
+      (normalizedContextId || undefined),
     sessionLineage: metadata?.sessionLineage ?? normalizedLineage,
   }
 }

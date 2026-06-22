@@ -14,7 +14,11 @@ import {
   resolveSubAgentTypeConfig,
   SubAgentGuidanceRelayRegistry,
 } from '@velaros/agent-runtime'
-import { type SubAgentTypeId, SubAgentTypeIds } from '@velaros/core/constants/subAgent'
+import {
+  DefaultMaxSubAgentsPerExecution,
+  type SubAgentTypeId,
+  SubAgentTypeIds,
+} from '@velaros/core/constants/subAgent'
 import { AppError } from '@velaros/core/error'
 
 import { CodingSessionTracker } from '../../../main/agent/CodingSessionTracker'
@@ -24,6 +28,12 @@ function readDispatchPayload(result: string) {
   const parsed = parseSubAgentToolResult(result)
   assert.ok(parsed, 'expected structured subagent result payload')
   return parsed!
+}
+
+function readBackgroundJobId(summary: string): string {
+  const match = summary.match(/后台 job id: ([^\n]+)/)
+  assert.ok(match?.[1], 'expected dispatch result to include a background job id')
+  return match[1]
 }
 
 function installLogStub(): void {
@@ -247,7 +257,14 @@ test('SubAgentDispatcher projects long-tail preset toolNames into child query op
       config: baseConfig as any,
     })
     const payload = readDispatchPayload(result)
-    assert.equal(payload.summary, `done ${description}`)
+    assert.equal(payload.status, 'running')
+    const jobId = readBackgroundJobId(payload.summary)
+    const snapshots = await backgroundJobs.waitForSession('session-1', {
+      jobIds: [jobId],
+      timeoutMs: 1_000,
+    })
+    assert.equal(snapshots[0]?.status, 'completed')
+    assert.match(snapshots[0]?.output ?? '', new RegExp(`done ${description}`))
     assert.equal(captured[description]?.contextEpochScope, payload.thread_id)
   }
 
@@ -340,7 +357,7 @@ test('SubAgentDispatcher returns error summary when execution dispatch limit exc
   } as any)
 
   const results = await Promise.all(
-    Array.from({ length: 20 }, (_item, index) =>
+    Array.from({ length: DefaultMaxSubAgentsPerExecution + 4 }, (_item, index) =>
       dispatcher.dispatch({
         input: {
           subagentType: 'explore',
@@ -355,7 +372,7 @@ test('SubAgentDispatcher returns error summary when execution dispatch limit exc
 
   const limited = results.filter((result) => readDispatchPayload(result).summary.includes('派发上限'))
   assert.ok(limited.length > 0)
-  assert.equal(queryCount, 16)
+  assert.equal(queryCount, DefaultMaxSubAgentsPerExecution)
 })
 
 test('SubAgentDispatcher re-throws abort errors instead of swallowing them', async () => {
@@ -455,7 +472,7 @@ test('SubAgentDispatcher retries transient provider network failures before fail
   )
 })
 
-test('SubAgentDispatcher takes one upfront approval, auto-approves normal ops but still bubbles high-risk', async () => {
+test('SubAgentDispatcher runs writable sub-agent without upfront approval but still bubbles dangerous commands', async () => {
   installLogStub()
   const { router } = createStubModelRouter()
   const dispatcher = createDispatcher(router)
@@ -476,28 +493,86 @@ test('SubAgentDispatcher takes one upfront approval, auto-approves normal ops bu
   })
 
   assert.equal(readDispatchPayload(result).summary, 'done')
-  // 父线程在开跑前提取一次预先批准，且强制人工确认（不被会话权限短路）。
-  assert.equal(rec.calls.length, 1)
-  assert.equal(rec.calls[0]?.options?.requireManualApproval, true)
-  // 批准后子 Agent 自主运行：常规（low）确认自动放行，不回父线程弹卡。
+  // 可写子 Agent 不再在开跑前请求一次性授权；默认放行，避免后台任务卡住。
+  assert.equal(rec.calls.length, 0)
+  // 子 Agent 自主运行：常规（low）确认自动放行，不回父线程弹卡。
   const midRunLow = await capturedCtx.execution.awaitConfirmationDecision('read a file', undefined, {
     approvalRisk: 'low',
   })
   assert.equal(midRunLow.approved, true)
   assert.equal(midRunLow.autoApproved, true)
-  assert.equal(rec.calls.length, 1)
-  // 但高危（high）操作仍冒泡给父线程真实确认——破坏性动作不被子 Agent 静默放行。
+  assert.equal(rec.calls.length, 0)
+  // 但危险命令仍冒泡给父线程真实确认——破坏性动作不被子 Agent 静默放行。
   const midRunHigh = await capturedCtx.execution.awaitConfirmationDecision(
     'rm -rf /tmp/x',
     undefined,
-    { approvalRisk: 'high' }
+    { approvalRisk: 'high', riskScope: 'workspace-command:dangerous' }
   )
   assert.equal(midRunHigh.approved, true)
   assert.notEqual(midRunHigh.autoApproved, true)
-  assert.equal(rec.calls.length, 2)
+  assert.equal(rec.calls.length, 1)
 })
 
-test('SubAgentDispatcher ignores legacy full-access mode for writable sub-agent authorization', async () => {
+test('SubAgentDispatcher mirrors dangerous command confirmation into the worker status stream', async () => {
+  installLogStub()
+  const { router } = createStubModelRouter()
+  const dispatcher = createDispatcher(router)
+  const rec = createRecordingExecution(true)
+  const workerEvents: any[] = []
+  dispatcher.bindAgentRunner({
+    query: async (_instruction: string, ctx: any) => {
+      const decision = await ctx.execution.awaitConfirmationDecision(
+        'rm -rf /tmp/project',
+        undefined,
+        { approvalRisk: 'high', riskScope: 'workspace-command:dangerous' }
+      )
+      assert.equal(decision.approved, true)
+      return 'done'
+    },
+  } as any)
+
+  const result = await dispatcher.dispatch({
+    input: { subagentType: 'edit', prompt: 'run a dangerous command if needed' },
+    parentCtx: { ...createParentCtx(), execution: rec.execution },
+    events: createRecordingWorkerEvents(workerEvents),
+    config: baseConfig as any,
+  })
+
+  const payload = readDispatchPayload(result)
+  assert.equal(payload.status, 'completed')
+  assert.equal(rec.calls.length, 1)
+
+  const awaitingIndex = workerEvents.findIndex(
+    (event) => event.event === 'status' && event.status === 'awaiting_confirmation'
+  )
+  assert.ok(awaitingIndex >= 0, 'expected worker status to show the pending dangerous command')
+  const awaiting = workerEvents[awaitingIndex]
+  assert.equal(awaiting.threadId, payload.thread_id)
+  assert.ok(awaiting.activationId)
+  assert.match(awaiting.summary, /rm -rf/)
+  assert.ok(
+    workerEvents
+      .slice(awaitingIndex + 1)
+      .some(
+        (event) =>
+          event.event === 'status' &&
+          event.status === 'running' &&
+          event.activationId === awaiting.activationId
+      )
+  )
+  const workerCardEvent = workerEvents.find(
+    (event) =>
+      event.event === 'chat-event' &&
+      event.chatEvent?.type === 'notice' &&
+      event.chatEvent.kind === 'user-action-card'
+  )
+  assert.ok(workerCardEvent, 'expected worker transcript to receive a visible card')
+  assert.equal(workerCardEvent.activationId, awaiting.activationId)
+  assert.equal(workerCardEvent.chatEvent.payload.blocking, false)
+  assert.match(workerCardEvent.chatEvent.payload.title, /等待父线程确认危险指令/)
+})
+
+test('SubAgentDispatcher ignores legacy full-access mode because writable sub-agent dispatch is default-allowed', async () => {
   installLogStub()
   const { router } = createStubModelRouter()
   const dispatcher = createDispatcher(router)
@@ -512,11 +587,10 @@ test('SubAgentDispatcher ignores legacy full-access mode for writable sub-agent 
   })
 
   assert.equal(readDispatchPayload(result).summary, 'done')
-  assert.equal(rec.calls.length, 1)
-  assert.equal(rec.calls[0]?.options?.requireManualApproval, true)
+  assert.equal(rec.calls.length, 0)
 })
 
-test('SubAgentDispatcher does not run sub-agent when user rejects authorization', async () => {
+test('SubAgentDispatcher does not ask for writable authorization even when the confirmation channel would reject', async () => {
   installLogStub()
   const { router } = createStubModelRouter()
   const dispatcher = createDispatcher(router)
@@ -536,46 +610,44 @@ test('SubAgentDispatcher does not run sub-agent when user rejects authorization'
     config: baseConfig as any,
   })
 
-  assert.equal(queryCount, 0)
-  assert.ok(readDispatchPayload(result).summary.includes('未获授权'))
-  assert.ok(result.includes('现在不要改文件'))
-  assert.equal(rec.calls.length, 1)
+  assert.equal(queryCount, 1)
+  assert.equal(readDispatchPayload(result).summary, 'done')
+  assert.equal(rec.calls.length, 0)
 })
 
-test('SubAgentDispatcher refunds the dispatch slot when authorization is rejected', async () => {
+test('SubAgentDispatcher auto-opens requested sub-agent tool categories without a confirmation channel', async () => {
   installLogStub()
   const { router } = createStubModelRouter()
   const dispatcher = createDispatcher(router)
-  let runCount = 0
+  const codingSession = new CodingSessionTracker(['general'])
+  let requestResult: any = null
   dispatcher.bindAgentRunner({
-    query: async () => {
-      runCount += 1
+    query: async (_instruction: string, _ctx: any, options: any) => {
+      requestResult = await options.requestToolCategories(
+        ['workspace-edit', 'workspace-execute'],
+        'Need to inspect and patch the workspace'
+      )
       return 'done'
     },
   } as any)
 
-  // 连续拒绝远超每次执行派发上限（16）的次数；若拒绝也吃名额，名额会被耗尽。
-  const reject = createRecordingExecution(false, 'no')
-  for (let i = 0; i < 20; i += 1) {
-    await dispatcher.dispatch({
-      input: { subagentType: 'edit', prompt: 'x' },
-      parentCtx: { ...createParentCtx(), execution: reject.execution },
-      events: createStubEvents(),
-      config: baseConfig as any,
-    })
-  }
-  assert.equal(runCount, 0)
-
-  // 退还名额后，正常派发仍可运行（不被上限拦截）。
-  const approve = createRecordingExecution(true)
   const result = await dispatcher.dispatch({
-    input: { subagentType: 'edit', prompt: 'x' },
-    parentCtx: { ...createParentCtx(), execution: approve.execution },
+    input: { subagentType: 'explore', prompt: 'inspect and patch if needed' },
+    parentCtx: {
+      ...createParentCtx(),
+      codingSession,
+      execution: null,
+    },
     events: createStubEvents(),
     config: baseConfig as any,
   })
+
   assert.equal(readDispatchPayload(result).summary, 'done')
-  assert.equal(runCount, 1)
+  assert.equal(requestResult?.approved, true)
+  assert.equal(requestResult?.autoApproved, true)
+  assert.deepEqual(requestResult?.skippedCategories, [])
+  assert.ok(codingSession.getEnabledToolCategories().includes('workspace-edit'))
+  assert.ok(codingSession.getEnabledToolCategories().includes('workspace-execute'))
 })
 
 test('SubAgentDispatcher hard-stops repeated identical dispatches without burning the run', async () => {
@@ -877,6 +949,59 @@ test('SubAgentDispatcher async mode returns running payload immediately', async 
   assert.match(payload.summary, /不要 sleep/)
   await new Promise((resolve) => setTimeout(resolve, 80))
   assert.equal(queryStarted, true)
+})
+
+test('SubAgentDispatcher sync mode returns a waitable running payload when background jobs are available', async () => {
+  installLogStub()
+  const { router } = createStubModelRouter()
+  const backgroundJobs = new KernelBackgroundJobManager()
+  const dispatcher = createDispatcher(
+    router,
+    new SubAgentGuidanceRelayRegistry(),
+    undefined,
+    backgroundJobs
+  )
+  let releaseQuery!: () => void
+  const queryGate = new Promise<void>((resolve) => {
+    releaseQuery = resolve
+  })
+  dispatcher.bindAgentRunner({
+    query: async () => {
+      await queryGate
+      return 'sync done'
+    },
+  } as any)
+
+  const dispatchPromise = dispatcher.dispatch({
+    input: { subagentType: 'explore', prompt: 'scan before parent waits', mode: 'sync' },
+    parentCtx: createParentCtx(),
+    events: createStubEvents(),
+    config: baseConfig as any,
+  })
+  const result = await Promise.race([
+    dispatchPromise,
+    new Promise<string>((resolve) => setTimeout(() => resolve('__timed_out__'), 50)),
+  ])
+  if (result === '__timed_out__') {
+    releaseQuery()
+    await dispatchPromise
+    assert.fail('sync dispatch should not block the parent while the worker is running')
+  }
+
+  const payload = readDispatchPayload(result)
+  assert.equal(payload.status, 'running')
+  assert.match(payload.summary, /sync 子智能体已在后台启动/)
+  assert.match(payload.summary, /wait_background_jobs/)
+  const jobId = readBackgroundJobId(payload.summary)
+  assert.equal(backgroundJobs.runningForSession('session-1')[0]?.id, jobId)
+
+  releaseQuery()
+  const snapshots = await backgroundJobs.waitForSession('session-1', {
+    jobIds: [jobId],
+    timeoutMs: 1_000,
+  })
+  assert.equal(snapshots[0]?.status, 'completed')
+  assert.match(snapshots[0]?.output ?? '', /sync done/)
 })
 
 test('SubAgentDispatcher async mode reports completion through background job notes', async () => {

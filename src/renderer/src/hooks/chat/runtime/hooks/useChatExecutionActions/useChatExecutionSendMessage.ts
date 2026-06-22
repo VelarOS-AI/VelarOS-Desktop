@@ -21,7 +21,13 @@ import {
   isAwaitingInputRunStatus,
   repairOrphanStreamingClaim,
 } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
-import { chatStreamingStore, getChatStreamConsumer, isChatStreamActive, wasChatStreamUserAborted } from '@hooks/chat/runtime/models/chatStreamingStore'
+import {
+  chatStreamingStore,
+  getChatStreamConsumer,
+  getChatStreamScopeId,
+  isChatStreamActive,
+  wasChatStreamUserAborted,
+} from '@hooks/chat/runtime/models/chatStreamingStore'
 import type {
   ChatComposerSubmission,
   ChatSession,
@@ -30,7 +36,6 @@ import type {
   QueuedChatSubmission,
 } from '@hooks/chat/runtime/models/chatTypes'
 import { prepareWorkspaceForOutboundMessage } from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
-import { loadPersistedSessionWorkspace } from '@hooks/workspace/sessionWorkspacePersistence'
 
 import {
   applyAwaitingInputSubmitToSession,
@@ -44,6 +49,7 @@ import {
   getActiveSession,
   makeTextBlock,
   serializeMessages,
+  updateSessionWorkspaceContextProjection,
 } from '../../../state/session/chatSessionState'
 import { forkSessionTimelineOnSend } from '../../../state/session/chatSessionTimeTravel.pure'
 import {
@@ -132,7 +138,6 @@ function toOptionalProvider(provider: Nullable<ChatProviderId>): ChatProviderId 
 interface UseChatExecutionSendMessageParams {
   locale: AppLocale
   stateRef: { current: ChatState }
-  streamingRef: { current: boolean }
   prepareSessionStreamStart: (
     sessionId: string,
     options?: PrepareSessionStreamStartOptions
@@ -154,7 +159,6 @@ interface UseChatExecutionSendMessageParams {
 export function useChatExecutionSendMessage({
   locale,
   stateRef,
-  streamingRef,
   prepareSessionStreamStart,
   discardSessionStreamState,
   enqueueDeferredSubmission,
@@ -168,6 +172,8 @@ export function useChatExecutionSendMessage({
   return useMemoizedFn(async (submission: ChatComposerSubmission): Promise<void> => {
     const currentSession = getActiveSession(stateRef.current)
     const sessionId = currentSession.id
+    const activeWorkspaceContextId = currentSession.activeWorkspaceContextId
+    const streamScopeId = getChatStreamScopeId(sessionId, activeWorkspaceContextId)
     const normalizedText = submission.displayText.trim()
     const sessionSpace = currentSession.space ?? WorkspaceSpaceKind.Project
     const isSystemSpace = sessionSpace === WorkspaceSpaceKind.System
@@ -181,40 +187,56 @@ export function useChatExecutionSendMessage({
     const orphanStreamClaim =
       currentSession.isStreaming &&
       ACTIVE_CHAT_RUN_STATUSES.has(currentSession.runtime.status) &&
-      !isChatStreamActive(sessionId) &&
-      !chatStreamingStore.streamSessions.has(sessionId)
+      !isChatStreamActive(sessionId, activeWorkspaceContextId) &&
+      !chatStreamingStore.streamSessions.has(streamScopeId)
 
     const sessionForStreamingChecks = orphanStreamClaim
       ? repairOrphanStreamingClaim(currentSession)
       : currentSession
 
     if (orphanStreamClaim) {
-      discardSessionStreamState(sessionId)
-      updateSession(sessionId, repairOrphanStreamingClaim)
+      discardSessionStreamState(streamScopeId)
+      updateSession(sessionId, (session) =>
+        updateSessionWorkspaceContextProjection(
+          session,
+          activeWorkspaceContextId,
+          repairOrphanStreamingClaim
+        )
+      )
     }
 
+    const activeWorkspaceContextStreamActive = isChatStreamActive(
+      sessionId,
+      activeWorkspaceContextId
+    )
     const streamClaimIsStale =
-      streamingRef.current && hasStaleStreamClaim(sessionForStreamingChecks)
+      activeWorkspaceContextStreamActive && hasStaleStreamClaim(sessionForStreamingChecks)
 
     if (streamClaimIsStale) {
-      discardSessionStreamState(sessionId)
-      updateSession(sessionId, clearInactiveStreamingFlag)
+      discardSessionStreamState(streamScopeId)
+      updateSession(sessionId, (session) =>
+        updateSessionWorkspaceContextProjection(
+          session,
+          activeWorkspaceContextId,
+          clearInactiveStreamingFlag
+        )
+      )
     }
 
     if (
       hasStaleUserAbortForFreshSend(
         sessionForStreamingChecks,
-        wasChatStreamUserAborted(sessionId)
+        wasChatStreamUserAborted(sessionId, activeWorkspaceContextId)
       )
     ) {
-      getChatStreamConsumer(sessionId).resetToIdle()
+      getChatStreamConsumer(sessionId, activeWorkspaceContextId).resetToIdle()
     }
 
-    const hasActiveStream = streamingRef.current && !streamClaimIsStale
+    const hasActiveStream = activeWorkspaceContextStreamActive && !streamClaimIsStale
     if (hasActiveStream && !isAwaitingInputRunStatus(sessionForStreamingChecks.runtime.status)) {
       if (!shouldAppendUserMessage) return
 
-      if (submission.isGuidance) {
+      if (activeWorkspaceContextStreamActive && submission.isGuidance) {
         const message = createUserMessage(
           submission,
           normalizedText,
@@ -226,9 +248,14 @@ export function useChatExecutionSendMessage({
 
         await provideChatExecutionGuidance({
           sessionId,
+          workspaceContextId: activeWorkspaceContextId,
           message: serializedGuidance,
         })
-        updateSession(sessionId, (session) => applyGuidanceAcceptedToSession(session, message))
+        updateSession(sessionId, (session) =>
+          updateSessionWorkspaceContextProjection(session, activeWorkspaceContextId, (contextSession) =>
+            applyGuidanceAcceptedToSession(contextSession, message)
+          )
+        )
         return
       }
 
@@ -241,6 +268,7 @@ export function useChatExecutionSendMessage({
       enqueueDeferredSubmission({
         id: message.id,
         sessionId,
+        workspaceContextId: activeWorkspaceContextId,
         message,
         submission,
       })
@@ -258,16 +286,25 @@ export function useChatExecutionSendMessage({
         timestamp: Date.now(),
       }
 
-      updateSession(sessionId, (session) => applyAwaitingInputSubmitToSession(session, userMessage))
-      markSessionStreaming(sessionId, true)
+      updateSession(sessionId, (session) =>
+        updateSessionWorkspaceContextProjection(session, activeWorkspaceContextId, (contextSession) =>
+          applyAwaitingInputSubmitToSession(contextSession, userMessage)
+        )
+      )
+      prepareSessionStreamStart(sessionId, {
+        htmlArtifactProtocolEnabled: false,
+        workspaceContextId: activeWorkspaceContextId,
+      })
+      markSessionStreaming(streamScopeId, true)
 
       try {
         await provideChatExecutionInput({
           sessionId,
+          workspaceContextId: activeWorkspaceContextId,
           answer: normalizedText,
         })
       } catch (error) {
-        handleExecutionFailureForSession(sessionId, error)
+        handleExecutionFailureForSession(streamScopeId, error)
       }
       return
     }
@@ -285,10 +322,13 @@ export function useChatExecutionSendMessage({
 
     prepareSessionStreamStart(sessionId, {
       htmlArtifactProtocolEnabled: false,
+      workspaceContextId: activeWorkspaceContextId,
     })
-    markSessionStreaming(sessionId, true)
+    markSessionStreaming(streamScopeId, true)
     updateSession(sessionId, (session) =>
-      applyOptimisticUserMessageToSession(session, userMessage)
+      updateSessionWorkspaceContextProjection(session, activeWorkspaceContextId, (contextSession) =>
+        applyOptimisticUserMessageToSession(contextSession, userMessage)
+      )
     )
 
     try {
@@ -296,7 +336,7 @@ export function useChatExecutionSendMessage({
         ensureWorkspacePayloadsHydrated: ensureSessionWorkspacePayloadsHydrated,
       })
     } catch (error) {
-      handleExecutionFailureForSession(sessionId, error)
+      handleExecutionFailureForSession(streamScopeId, error)
       return
     }
 
@@ -315,14 +355,15 @@ export function useChatExecutionSendMessage({
           sessionId,
           checkpointId,
           label: checkpointLabel,
+          rootPath: currentSession.projectRef,
         })
       )
     } catch (error) {
-      handleExecutionFailureForSession(sessionId, error)
+      handleExecutionFailureForSession(streamScopeId, error)
       return
     }
 
-    if (wasChatStreamUserAborted(sessionId)) {
+    if (wasChatStreamUserAborted(sessionId, activeWorkspaceContextId)) {
       void deleteWorkspaceCheckpoints(sessionId, [
         { checkpointId, snapshot: checkpointCapture.snapshot },
       ])
@@ -330,52 +371,56 @@ export function useChatExecutionSendMessage({
     }
 
     updateSession(sessionId, (session) =>
-      applySendStartToSession(session, nextMessages, submission.summary)
+      updateSessionWorkspaceContextProjection(session, activeWorkspaceContextId, (contextSession) =>
+        applySendStartToSession(contextSession, nextMessages, submission.summary)
+      )
     )
-    setPendingClientRequest(sessionId, requestPayload)
+    setPendingClientRequest(streamScopeId, requestPayload)
 
-    updateSession(sessionId, (session) => {
-      // 文件快照是否可用（≥1 个 git 根）决定分支策略：可用时把被放弃的未来「非破坏」归档成新分支
-      // （保留其多根工作区快照）；纯非 git 根会话分支整套关闭，退回破坏式 fork（丢弃旧未来并清理其
-      // 快照），避免产生看不见、无法切入的分支。两条路径在「未时间旅行」时都为 no-op。
-      const branchingSupported = isPresent(session.workspaceSourceRoot)
-      let base = session
-      let futureEvicted: ConversationCheckpoint[] = []
-      if (branchingSupported) {
-        base = divergeIntoNewBranch(session, {
-          id: genId(),
-          name: buildBranchName(checkpointLabel, userMessage.timestamp),
+    updateSession(sessionId, (current) =>
+      updateSessionWorkspaceContextProjection(current, activeWorkspaceContextId, (session) => {
+        // 文件快照是否可用（≥1 个 git 根）决定分支策略：可用时把被放弃的未来「非破坏」归档成新分支
+        // （保留其多根工作区快照）；纯非 git 根会话分支整套关闭，退回破坏式 fork（丢弃旧未来并清理其
+        // 快照），避免产生看不见、无法切入的分支。两条路径在「未时间旅行」时都为 no-op。
+        const branchingSupported = isPresent(session.workspaceSourceRoot)
+        let base = session
+        let futureEvicted: ConversationCheckpoint[] = []
+        if (branchingSupported) {
+          base = divergeIntoNewBranch(session, {
+            id: genId(),
+            name: buildBranchName(checkpointLabel, userMessage.timestamp),
+          })
+        } else {
+          const fork = forkSessionTimelineOnSend(session)
+          base = { ...session, checkpoints: fork.checkpoints, headSnapshot: fork.headSnapshot }
+          futureEvicted = fork.evicted
+        }
+        const { timeline, evicted } = appendCheckpoint(base.checkpoints, {
+          id: checkpointId,
+          label: checkpointLabel,
+          createdAt: userMessage.timestamp,
+          messageCount: checkpointBoundaryCount,
+          cutoffTimestamp: userMessage.timestamp,
+          workspaceSnapshot: checkpointCapture.snapshot,
+          workspaceSupported: checkpointCapture.supported,
         })
-      } else {
-        const fork = forkSessionTimelineOnSend(session)
-        base = { ...session, checkpoints: fork.checkpoints, headSnapshot: fork.headSnapshot }
-        futureEvicted = fork.evicted
-      }
-      const { timeline, evicted } = appendCheckpoint(base.checkpoints, {
-        id: checkpointId,
-        label: checkpointLabel,
-        createdAt: userMessage.timestamp,
-        messageCount: checkpointBoundaryCount,
-        cutoffTimestamp: userMessage.timestamp,
-        workspaceSnapshot: checkpointCapture.snapshot,
-        workspaceSupported: checkpointCapture.supported,
+        const evictedAll = [...futureEvicted, ...evicted]
+        if (!evictedAll.isEmpty) {
+          void deleteWorkspaceCheckpoints(
+            sessionId,
+            evictedAll.map((entry) => ({ checkpointId: entry.id, snapshot: entry.workspaceSnapshot }))
+          )
+        }
+        // 标志位：首个捕获到 git 根时记录其一，表示此会话支持文件级快照 / 分支隔离（原地多根）。
+        const sourceRoot = isPresent(session.workspaceSourceRoot)
+          ? session.workspaceSourceRoot
+          : toNullable(checkpointCapture.snapshot.roots.first?.root)
+        return { ...base, checkpoints: timeline, workspaceSourceRoot: sourceRoot }
       })
-      const evictedAll = [...futureEvicted, ...evicted]
-      if (!evictedAll.isEmpty) {
-        void deleteWorkspaceCheckpoints(
-          sessionId,
-          evictedAll.map((entry) => ({ checkpointId: entry.id, snapshot: entry.workspaceSnapshot }))
-        )
-      }
-      // 标志位：首个捕获到 git 根时记录其一，表示此会话支持文件级快照 / 分支隔离（原地多根）。
-      const sourceRoot = isPresent(session.workspaceSourceRoot)
-        ? session.workspaceSourceRoot
-        : toNullable(checkpointCapture.snapshot.roots.first?.root)
-      return { ...base, checkpoints: timeline, workspaceSourceRoot: sourceRoot }
-    })
+    )
 
     if (currentSession.kind === 'dev') {
-      const activeRoot = loadPersistedSessionWorkspace(sessionId).activeRoot
+      const activeRoot = currentSession.projectRef?.trim()
       if (activeRoot) {
         triggerInitSessionBranch(activeRoot, sessionId)
       }
@@ -383,6 +428,8 @@ export function useChatExecutionSendMessage({
 
     void sendChatExecutionRequest({
       sessionId,
+      workspaceContextId: activeWorkspaceContextId,
+      workspaceRoot: currentSession.projectRef || undefined,
       messages: requestPayload,
       modelContextView: buildModelContextViewPayload(currentSession, nextMessages),
       sessionLineage: buildSessionLineageContext(currentSession, {
@@ -401,8 +448,8 @@ export function useChatExecutionSendMessage({
       agentSurfaceId: toNullable(submission.agentSurfaceId),
       developerContext: toNullable(submission.developerContext),
     }).catch((error) => {
-      setPendingClientRequest(sessionId, null)
-      handleExecutionFailureForSession(sessionId, error)
+      setPendingClientRequest(streamScopeId, null)
+      handleExecutionFailureForSession(streamScopeId, error)
     })
   })
 }

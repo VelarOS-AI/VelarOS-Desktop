@@ -137,12 +137,48 @@ export function buildMemorySaveCardBlock(
   }
 }
 
+export function appendMemorySaveCardToSession(
+  session: ChatSession,
+  event: MemoryBackgroundJobFinishedEvent
+): ChatSession {
+  const block = buildMemorySaveCardBlock(event)
+  if (!block) return session
+
+  let didAppend = false
+  const messages = session.messages.map((message) => {
+    if (message.id !== event.input.assistantMessageId || message.role !== 'assistant')
+      return message
+
+    const hasSameCard = message.blocks.some(
+      (item) =>
+        item.type === 'memory-save-card' &&
+        (item.jobId === event.jobId || item.memory.id === block.memory.id)
+    )
+    if (hasSameCard) return message
+
+    didAppend = true
+    return {
+      ...message,
+      blocks: [...message.blocks, block],
+    }
+  })
+
+  return didAppend
+    ? {
+        ...session,
+        updatedAt: Date.now(),
+        messages,
+      }
+    : session
+}
+
 export function buildAutoMemoryRequestPlan(session: ChatSession): Nullable<AutoMemoryRequestPlan> {
   if (session.kind === 'memory') return null
   if (session.runtime.status !== 'completed' || session.isStreaming) return null
 
   const workspaceRoot = session.workspaceSourceRoot?.trim() ?? ''
   if (workspaceRoot.isBlank) return null
+  const workspaceContextId = session.activeWorkspaceContextId?.trim() ?? ''
 
   const markerByMessageId = new Map(
     session.messageRunMarkers.map((marker) => [marker.messageId, marker])
@@ -176,9 +212,10 @@ export function buildAutoMemoryRequestPlan(session: ChatSession): Nullable<AutoM
   )
 
   return {
-    key: `${session.id}:${firstTurn.userMessage.id}:${lastTurn.assistantMessage.id}`,
+    key: `${session.id}:${workspaceContextId || 'session'}:${firstTurn.userMessage.id}:${lastTurn.assistantMessage.id}`,
     input: {
       sessionId: session.id,
+      workspaceContextId: workspaceContextId || undefined,
       userMessageId: firstTurn.userMessage.id,
       assistantMessageId: lastTurn.assistantMessage.id,
       sourceMessageIds: windowTurns.flatMap((turn) => [

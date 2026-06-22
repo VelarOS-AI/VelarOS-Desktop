@@ -95,6 +95,7 @@ export function useChatStreamingTypingFlush({
         if (completedSession) {
           onRunCompleted?.(sessionId, completedSession)
         }
+        s.streamWorkspaceContextIds.delete(sessionId)
       }
       return
     }
@@ -111,6 +112,7 @@ export function useChatStreamingTypingFlush({
       if (completedSession) {
         onRunCompleted?.(sessionId, completedSession)
       }
+      s.streamWorkspaceContextIds.delete(sessionId)
     }
   })
 

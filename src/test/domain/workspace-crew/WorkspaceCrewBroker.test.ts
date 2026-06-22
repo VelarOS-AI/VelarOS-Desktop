@@ -307,6 +307,106 @@ test('waiting on a future blocks the requester and releases the broker running s
   assert.equal(broker.getRunningInstanceCount('crew-session'), 0)
 })
 
+test('WorkspaceCrewBroker defaults allow higher readonly concurrency per target instance', () => {
+  const registry = createRegistry()
+  const broker = new WorkspaceCrewBroker({ registry, now: () => StartedAt })
+
+  for (let index = 1; index <= 3; index += 1) {
+    broker.submitEnvelope(createEnvelope({
+      envelopeId: `readonly-${index}`,
+      correlationId: `correlation-readonly-${index}`,
+      constraints: {
+        readonly: true,
+        deadlineMs: 1_000,
+        idempotencyKey: `readonly-${index}`,
+      },
+    }))
+  }
+
+  assert.equal(broker.startNextEnvelopeForInstance('instance-b').kind, 'started')
+  assert.equal(broker.startNextEnvelopeForInstance('instance-b').kind, 'started')
+  assert.equal(broker.startNextEnvelopeForInstance('instance-b').kind, 'started')
+})
+
+test('WorkspaceCrewBroker caps write workers without head-of-line blocking readonly workers', () => {
+  const registry = createRegistry()
+  const broker = new WorkspaceCrewBroker({
+    registry,
+    maxReadonlyWorkersPerInstance: 3,
+    maxWriteWorkersPerInstance: 1,
+    now: () => StartedAt,
+  })
+
+  broker.submitEnvelope(createEnvelope({
+    envelopeId: 'write-1',
+    correlationId: 'correlation-write-1',
+    constraints: {
+      readonly: false,
+      deadlineMs: 1_000,
+      idempotencyKey: 'write-1',
+    },
+  }))
+  broker.submitEnvelope(createEnvelope({
+    envelopeId: 'write-2',
+    correlationId: 'correlation-write-2',
+    constraints: {
+      readonly: false,
+      deadlineMs: 1_000,
+      idempotencyKey: 'write-2',
+    },
+  }))
+  broker.submitEnvelope(createEnvelope({
+    envelopeId: 'readonly-after-write-1',
+    correlationId: 'correlation-readonly-after-write-1',
+    constraints: {
+      readonly: true,
+      deadlineMs: 1_000,
+      idempotencyKey: 'readonly-after-write-1',
+    },
+  }))
+  broker.submitEnvelope(createEnvelope({
+    envelopeId: 'readonly-after-write-2',
+    correlationId: 'correlation-readonly-after-write-2',
+    constraints: {
+      readonly: true,
+      deadlineMs: 1_000,
+      idempotencyKey: 'readonly-after-write-2',
+    },
+  }))
+
+  const firstWrite = broker.startNextEnvelopeForInstance('instance-b')
+  assert.equal(firstWrite.kind, 'started')
+  assert.equal(firstWrite.kind === 'started' ? firstWrite.envelope.envelopeId : null, 'write-1')
+
+  const firstRead = broker.startNextEnvelopeForInstance('instance-b')
+  assert.equal(firstRead.kind, 'started')
+  assert.equal(
+    firstRead.kind === 'started' ? firstRead.envelope.envelopeId : null,
+    'readonly-after-write-1'
+  )
+
+  const secondRead = broker.startNextEnvelopeForInstance('instance-b')
+  assert.equal(secondRead.kind, 'started')
+  assert.equal(
+    secondRead.kind === 'started' ? secondRead.envelope.envelopeId : null,
+    'readonly-after-write-2'
+  )
+
+  assert.equal(broker.startNextEnvelopeForInstance('instance-b').kind, 'busy')
+
+  broker.resolveEnvelope('write-1', {
+    envelopeId: 'write-1',
+    correlationId: 'correlation-write-1',
+    status: 'completed',
+    summary: 'write one complete',
+    artifacts: [],
+  })
+
+  const secondWrite = broker.startNextEnvelopeForInstance('instance-b')
+  assert.equal(secondWrite.kind, 'started')
+  assert.equal(secondWrite.kind === 'started' ? secondWrite.envelope.envelopeId : null, 'write-2')
+})
+
 test('deadline reaper resolves waiters and releases target running slots', async () => {
   const registry = createRegistry()
   const broker = new WorkspaceCrewBroker({

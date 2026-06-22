@@ -361,6 +361,7 @@ class MemoryService {
           sourceKind: 'chat-qa-summary',
           sessionId: input.sessionId,
           sourceSessionId: input.sessionId,
+          workspaceContextId: input.workspaceContextId?.trim() || undefined,
           sessionLineage,
           userMessageId: input.userMessageId,
           assistantMessageId: input.assistantMessageId,

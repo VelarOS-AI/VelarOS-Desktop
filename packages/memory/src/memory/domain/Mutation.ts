@@ -168,6 +168,7 @@ export class MemoryMutation {
     input: MemoryDeleteAfterCheckpointInput
   ): Promise<MemoryDeleteAfterCheckpointResult> {
     const sessionId = input.sessionId.trim()
+    const workspaceContextId = input.workspaceContextId?.trim()
     const cutoffTimestamp = input.cutoffTimestamp
 
     if (sessionId.isBlank) {
@@ -178,10 +179,12 @@ export class MemoryMutation {
       throw new AppError('VALIDATION', '时间点无效，无法回退记忆。')
     }
 
-    const candidates = this.repository.listSessionMemoriesChangedAfterCheckpoint(
-      sessionId,
-      cutoffTimestamp
-    )
+    const candidates = this.repository
+      .listSessionMemoriesChangedAfterCheckpoint(sessionId, cutoffTimestamp)
+      .filter((memory) => {
+        if (!workspaceContextId) return true
+        return memory.metadata.workspaceContextId === workspaceContextId
+      })
     const memoryIds: string[] = []
 
     for (const memory of candidates) {

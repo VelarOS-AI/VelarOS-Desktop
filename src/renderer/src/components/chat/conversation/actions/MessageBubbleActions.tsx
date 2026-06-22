@@ -241,6 +241,7 @@ export function MessageCostEstimate({
 export function MessageMemoryButton({
   sessionId,
   sessionLineage,
+  workspaceContextId,
   questionMessageId,
   assistantMessageId,
   question,
@@ -248,6 +249,7 @@ export function MessageMemoryButton({
 }: {
   sessionId: string
   sessionLineage?: LooseOptional<SessionLineageContext>
+  workspaceContextId?: LooseOptional<string>
   questionMessageId: string
   assistantMessageId: string
   question: string
@@ -260,6 +262,7 @@ export function MessageMemoryButton({
     questionMessageId,
     sessionId,
     sessionLineage,
+    workspaceContextId,
   })
 
   if (!memoryAction.isVisible) return null

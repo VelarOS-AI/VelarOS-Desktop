@@ -1072,6 +1072,74 @@ test('ElectronBrowserRuntime launches external browser page sessions through the
   assert.equal(hostDisposed, true)
 })
 
+test('ElectronBrowserRuntime uses the background browser launcher without foreground activation', async () => {
+  const launchedUrls: string[] = []
+  let manualLauncherCalled = false
+  let backgroundHostDisposed = false
+  let backgroundDriverDisposed = false
+  let broughtToFront = false
+  const context = {
+    url: 'https://example.com/background',
+    workspaceRoot: '/tmp/browser-workspace',
+  }
+  const backgroundDriver = {
+    kind: 'external' as const,
+    executeJavaScript: async <T = unknown>(): Promise<T> => true as T,
+    navigateTo: async (url: string) => {
+      launchedUrls.push(url)
+      return { url, title: 'Cloak background' }
+    },
+    refreshPageState: async () => ({
+      url: context.url,
+      title: 'Cloak background',
+    }),
+    bringToFront: async () => {
+      broughtToFront = true
+    },
+    getURL: () => context.url,
+    getTitle: () => 'Cloak background',
+    isDestroyed: () => backgroundDriverDisposed,
+    dispose: () => {
+      backgroundDriverDisposed = true
+    },
+  }
+  const runtime = new ElectronBrowserRuntime({
+    externalBrowserLauncher: {
+      launch: async () => {
+        manualLauncherCalled = true
+        throw new Error('manual external launcher should not handle background browser pages')
+      },
+    },
+    backgroundBrowserLauncher: {
+      launch: async (options = {}) => {
+        launchedUrls.push(options.url || '')
+        return {
+          driver: backgroundDriver,
+          port: 0,
+          userDataDir: '/tmp/cloak-profile',
+          webSocketDebuggerUrl: 'cloakbrowser://playwright',
+          dispose: () => {
+            backgroundHostDisposed = true
+          },
+        }
+      },
+    },
+  })
+
+  const state = await runtime.launchBackgroundBrowserPage('session-1', context)
+  await runtime.closeSession('session-1')
+
+  assert.equal(manualLauncherCalled, false)
+  assert.deepEqual(launchedUrls, [context.url])
+  assert.equal(state.visible, false)
+  assert.equal(state.url, context.url)
+  assert.equal(state.title, 'Cloak background')
+  assert.equal(state.driverKind, 'external')
+  assert.equal(broughtToFront, false)
+  assert.equal(backgroundDriverDisposed, true)
+  assert.equal(backgroundHostDisposed, true)
+})
+
 test('ElectronBrowserRuntime switches external page targets without disposing the browser host', async () => {
   const runtime = new ElectronBrowserRuntime()
   const context = {

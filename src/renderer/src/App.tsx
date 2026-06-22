@@ -39,6 +39,7 @@ import { useLayout } from './hooks/app/navigation/useLayout'
 import { useSearchParamValues } from './hooks/app/navigation/useSearchParamValues'
 import { useRendererPreferences } from './hooks/app/provider/AppConfigProvider'
 import { ChatProvider, useChat } from './hooks/chat/runtime/hooks/useChat'
+import { hasActiveWorkspaceCrewRun } from './hooks/chat/runtime/ipc/chatWorkspaceCrewProjection.pure'
 
 import styles from '@/styles/app/App.module.css'
 
@@ -152,6 +153,8 @@ function MainApp(): ReactElement {
     runtime,
     ensureSessionKind,
     bindActiveSessionProject,
+    selectActiveSessionWorkspaceContext,
+    selectOrCreateActiveSessionProjectWorkspaceContext,
   } = useChat()
   const browserLayoutWasActiveRef = useRef(false)
   const previousPagePathRef = useRef(location.pathname)
@@ -290,6 +293,14 @@ function MainApp(): ReactElement {
         kind: currentSession.kind,
         projectRef: currentSession.projectRef,
         workspaceVersion: currentSession.workspaceVersion,
+        activeWorkspaceContextId: currentSession.activeWorkspaceContextId,
+        workspaceContexts: currentSession.workspaceContexts.map((context) => ({
+          id: context.id,
+          title: context.title,
+          rootPath: context.rootPath,
+          isStreaming: context.isStreaming || hasActiveWorkspaceCrewRun(context.crewAgentRuns),
+          runtimeStatus: context.runtime.status,
+        })),
       }
     : null
 
@@ -309,6 +320,8 @@ function MainApp(): ReactElement {
         showWorkspaceSwitcher={hasStartedChatSession}
         browserStartPageActive={effectiveBrowserStartPageActive}
         onBindActiveSessionProject={bindActiveSessionProject}
+        onSelectWorkspaceContext={selectActiveSessionWorkspaceContext}
+        onSelectProjectWorkspaceContext={selectOrCreateActiveSessionProjectWorkspaceContext}
         onCloseBrowserStartPage={closeBrowserStartPage}
         onOpenBrowserStartPage={optionalWhen(isBrowserLayoutCapablePage, openBrowserStartPage)}
       />
@@ -328,6 +341,8 @@ function MainApp(): ReactElement {
           showWorkspaceSwitcher={hasStartedChatSession}
           browserStartPageActive={effectiveBrowserStartPageActive}
           onBindActiveSessionProject={bindActiveSessionProject}
+          onSelectWorkspaceContext={selectActiveSessionWorkspaceContext}
+          onSelectProjectWorkspaceContext={selectOrCreateActiveSessionProjectWorkspaceContext}
           onCloseBrowserStartPage={closeBrowserStartPage}
           onOpenBrowserStartPage={optionalWhen(isBrowserLayoutCapablePage, openBrowserStartPage)}
         />
@@ -360,6 +375,8 @@ function MainApp(): ReactElement {
                 showWorkspaceSwitcher={hasStartedChatSession}
                 browserStartPageActive={effectiveBrowserStartPageActive}
                 onBindActiveSessionProject={bindActiveSessionProject}
+                onSelectWorkspaceContext={selectActiveSessionWorkspaceContext}
+                onSelectProjectWorkspaceContext={selectOrCreateActiveSessionProjectWorkspaceContext}
                 onCloseBrowserStartPage={closeBrowserStartPage}
                 onOpenBrowserStartPage={optionalWhen(
                   isBrowserLayoutCapablePage,
