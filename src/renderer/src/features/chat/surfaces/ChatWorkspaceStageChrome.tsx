@@ -41,12 +41,11 @@ import { formatWorkerThreadDisplayName } from '@utils/chat/workerThreadDisplay.u
 import type { ChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
 import { EmptyChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
 import { resolveChatWorkspaceStageSessionChanges } from '@/features/chat/surfaces/chatWorkspaceStageSessionChanges'
+import { ChatWorkspaceStageTopBarControlsId } from '@/features/chat/surfaces/chatTopBarControlsHost'
 import type { WorkbenchEditorPanelAuxiliaryTab } from '@/features/workbench/components/editor/EditorPanel'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/features/chat/ChatWorkspaceStageChrome.module.css'
-
-const ChatWorkspaceStageTopBarControlsId = 'chat-workspace-stage-topbar-controls'
 
 const LazyChatWorkspaceWorkbenchStage = lazy(async () =>
   import('@/features/chat/surfaces/ChatWorkspaceWorkbenchStage').then((module) => ({

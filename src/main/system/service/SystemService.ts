@@ -44,13 +44,6 @@ import {
   type SystemRestoreWorkspaceCheckpointResult,
   type SystemRevealPathResult,
   type SystemRollbackFileChangeResult,
-  type SystemSafetyAlertActionRequest,
-  type SystemSafetyAlertActionResult,
-  type SystemSafetyAlertEvent,
-  type SystemSafetyChatMessageRequest,
-  type SystemSafetyChatMessageResult,
-  type SystemSafetyEvaluationRequest,
-  type SystemSafetyEvaluationResult,
   type SystemSessionBackgroundTasksTerminateRequest,
   type SystemSessionBackgroundTasksTerminateResult,
   type SystemShellEnvironmentRefreshResult,
@@ -78,10 +71,10 @@ import {
 } from '@velaros/core/types'
 
 import type { ConfigService } from '../../config/Service'
+import type { VelarHookRuntime } from '../../hooks/VelarHookRuntime'
 import type { WorkspaceCollaborationCoordinator } from '../../workspace/collaboration'
 import { type WorkspaceDomainService, type WorkspaceRootService } from '../../workspace/domain'
 import { type SystemDomainService } from '../domain/Service'
-import type { SystemSafetyService } from '../safety/SystemSafetyService'
 
 import { SystemBrowserService } from './SystemBrowserService'
 import { WorkspaceGitService } from './WorkspaceGit'
@@ -111,7 +104,7 @@ class SystemService {
     browserRuntime: ElectronBrowserRuntime,
     configService: ConfigService,
     workspaceCollaborationCoordinator?: WorkspaceCollaborationCoordinator,
-    private readonly systemSafetyService?: SystemSafetyService
+    private readonly velarHookRuntime?: VelarHookRuntime
   ) {
     this.browserService = new SystemBrowserService(
       systemDomainService,
@@ -367,8 +360,30 @@ class SystemService {
     return this.systemDomainService.rescanProjectDiscovery(sessionId)
   }
 
-  public deleteSession(sessionId: string): Promise<void> {
-    return this.systemDomainService.deleteSession(sessionId)
+  public async deleteSession(sessionId: string): Promise<void> {
+    await this.systemDomainService.deleteSession(sessionId)
+    this.recordHookEvent('session.deleted', sessionId, {
+      source: 'system-service',
+    })
+  }
+
+  private recordHookEvent(
+    kind: Parameters<VelarHookRuntime['recordEvent']>[0]['kind'],
+    sessionId: string,
+    payload: Record<string, unknown>
+  ): void {
+    if (!this.velarHookRuntime) return
+
+    try {
+      this.velarHookRuntime.recordEvent({
+        kind,
+        source: 'velar',
+        sessionId,
+        payload,
+      })
+    } catch (error) {
+      Log.tag('SystemService').warn('Velar hook event recording failed', AppError.from(error))
+    }
   }
 
   public listBackgroundTasks(
@@ -381,42 +396,6 @@ class SystemService {
     listener: (event: SystemBackgroundTasksChangedEvent) => void
   ): () => void {
     return this.systemDomainService.subscribeBackgroundTaskChanges(listener)
-  }
-
-  public subscribeSafetyAlerts(listener: (event: SystemSafetyAlertEvent) => void): () => void {
-    return this.systemSafetyService?.subscribeAlerts(listener) ?? (() => undefined)
-  }
-
-  public evaluateSystemSafety(
-    request: SystemSafetyEvaluationRequest
-  ): Promise<SystemSafetyEvaluationResult> {
-    if (!this.systemSafetyService)
-      return Promise.resolve({ level: 'normal', alert: null, analysis: null })
-
-    return this.systemSafetyService.evaluateSessionSafety(request)
-  }
-
-  public applySystemSafetyAction(
-    request: SystemSafetyAlertActionRequest
-  ): Promise<SystemSafetyAlertActionResult> {
-    if (!this.systemSafetyService)
-      return Promise.resolve({
-        accepted: false,
-        actionId: request.actionId,
-        message: '安全防护服务不可用。',
-      })
-
-    return this.systemSafetyService.applyAlertAction(request)
-  }
-
-  public sendSystemSafetyChatMessage(
-    request: SystemSafetyChatMessageRequest
-  ): Promise<SystemSafetyChatMessageResult> {
-    if (!this.systemSafetyService) {
-      throw new AppError('UNAVAILABLE', '安全防护服务不可用。')
-    }
-
-    return this.systemSafetyService.sendSafetyChatMessage(request)
   }
 
   public terminateBackgroundTask(

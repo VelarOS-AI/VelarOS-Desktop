@@ -1,17 +1,25 @@
 import React, {
   type ReactElement,
   useCallback,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react'
-import { ArrowSquareOutIcon, CaretDoubleDownIcon, CaretDoubleUpIcon } from '@phosphor-icons/react'
+import {
+  ArrowSquareOutIcon,
+  CaretDoubleDownIcon,
+  CaretDoubleUpIcon,
+  PlayIcon,
+} from '@phosphor-icons/react'
 import { type Components as StreamdownComponents } from 'streamdown'
 
+import type { HtmlArtifactBlock as HtmlArtifactContentBlock } from '@velaros/core/types'
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Link } from '@velaros/ui/primitives/display/Link'
 
+import { HtmlArtifactBlock } from '@components/chat/conversation/artifacts/HtmlArtifactBlock'
 import {
   countCodeBlockLines,
   EXPANDABLE_CODE_BLOCK_INITIAL_VISIBLE_LINES,
@@ -33,6 +41,7 @@ export type MarkdownTailUiSlot = { consumed: boolean }
 const TailMarkerEligibleTags = ['p', 'li', 'h1', 'h2', 'h3', 'h4'] as const
 const CodeLanguageClassPattern = /(?:^|\s)language-([^\s]+)/u
 const NonExpandableCodeBlockLanguages = new Set(['mermaid'])
+const RenderableHtmlCodeBlockLanguages = new Set(['html', 'htm'])
 
 interface ExpandableCodeBlockState {
   code: string
@@ -64,6 +73,10 @@ function readCodeLanguage(className: unknown): string {
 
 function readCodeText(children: unknown): string {
   return isString(children) ? children : ''
+}
+
+function isRenderableHtmlCodeBlockLanguage(language: string): boolean {
+  return RenderableHtmlCodeBlockLanguages.has(language)
 }
 
 function openUrlInExternalBrowser(url: string): void {
@@ -116,6 +129,56 @@ function measureRenderedCodeBlockLines(container: Nullable<HTMLDivElement>): Nul
   const contentHeight = Math.max(0, body.scrollHeight - verticalPadding)
 
   return Math.max(1, Math.ceil(contentHeight / effectiveLineHeight))
+}
+
+function RenderableHtmlCodeBlockFrame({
+  children,
+  code,
+  isStreaming,
+}: {
+  children: ReactElement
+  code: string
+  isStreaming: boolean
+}): ReactElement {
+  const { t } = useI18n()
+  const reactId = useId()
+  const [showHtmlPreview, setShowHtmlPreview] = useState(false)
+  const artifactId = useMemo(
+    () => `markdown-html-code-${reactId.replace(/[^a-zA-Z0-9_-]+/gu, '-')}`,
+    [reactId]
+  )
+  const block = useMemo<HtmlArtifactContentBlock>(
+    () => ({
+      type: 'html-artifact',
+      artifactId,
+      title: t('chat.htmlArtifactDefaultTitle'),
+      html: code,
+      protocolText: code,
+      isStreaming: false,
+    }),
+    [artifactId, code, t]
+  )
+
+  if (showHtmlPreview) return <HtmlArtifactBlock block={block} />
+
+  return (
+    <ExpandableCodeBlockFrame code={code} isStreaming={isStreaming}>
+      <>
+        {children}
+        {!isStreaming ? (
+          <IconButton
+            label={t('chat.codeBlockRenderHtml')}
+            size="icon-sm"
+            variant="outline"
+            className={styles.htmlCodeBlockRenderButton}
+            onClick={() => setShowHtmlPreview(true)}
+          >
+            <PlayIcon size={14} aria-hidden="true" />
+          </IconButton>
+        ) : null}
+      </>
+    </ExpandableCodeBlockFrame>
+  )
 }
 
 function ExpandableCodeBlockFrame({
@@ -251,6 +314,17 @@ function MarkdownPreWithExpandableCode({
   })
 
   if (NonExpandableCodeBlockLanguages.has(language)) return blockChild
+
+  if (isRenderableHtmlCodeBlockLanguage(language)) {
+    return (
+      <RenderableHtmlCodeBlockFrame
+        code={readCodeText(childProps.children)}
+        isStreaming={isStreaming}
+      >
+        {blockChild}
+      </RenderableHtmlCodeBlockFrame>
+    )
+  }
 
   return (
     <ExpandableCodeBlockFrame code={readCodeText(childProps.children)} isStreaming={isStreaming}>
@@ -390,7 +464,7 @@ export function useMessageMarkdownComponents(
   options?: { isStreaming?: boolean }
 ): StreamdownComponents {
   const baseMarkdownComponents = useBaseMarkdownComponents({
-    isStreaming: options?.isStreaming ?? false,
+    isStreaming: !!options?.isStreaming,
     onOpenBrowserLink,
     onOpenWorkspacePath,
     externalOpenLabel,

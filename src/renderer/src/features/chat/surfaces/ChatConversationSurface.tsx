@@ -41,7 +41,7 @@ interface ChatConversationSurfaceProps {
   browserScreenshotDisplayMode?: BrowserScreenshotDisplayMode
   composer: ReactNode
   conversation: ChatConversationState
-  conversationRefreshKey?: number
+  conversationRefreshKey?: string | number
   isLanding: boolean
   landingSideLayout?: 'default' | 'center' | 'centerDock'
   preflightUserActionCard?: LooseOptional<UserActionCard>

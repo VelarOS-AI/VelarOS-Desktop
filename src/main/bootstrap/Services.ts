@@ -17,6 +17,7 @@ import { createIpcAdapters } from './IpcAdapters'
  * Service 层不再直接依赖 Electron ipcMain，可独立单测。
  */
 class MainServices {
+  private readonly log = Log.tag('MainServices')
   /** ServiceBundle 是主进程全部业务服务和可释放运行时资源的聚合。 */
   private readonly services: ServiceBundle
   /** IPC endpoint 实例需要复用，才能让 IpcEndpoint 的重复注册保护生效。 */
@@ -32,6 +33,14 @@ class MainServices {
     this.services.toolService.warmup()
     // 定时任务调度 tick：start 幂等，失败不应阻塞其它预热。
     this.services.scheduledTaskService.start()
+    await this.services.velarHookHttpServer
+      .start()
+      .then((endpoint) => {
+        this.log.info('Velar hooks server started', endpoint)
+      })
+      .catch((error) => {
+        this.log.warn('Velar hooks server failed to start', error)
+      })
     await Promise.all([
       this.services.knowledgeService.warmup(),
       this.services.memoryService.warmup(),
@@ -54,6 +63,7 @@ class MainServices {
   /** 应用退出时 flush 挂起写入、再释放所有长期资源。 */
   public async disposeAsync(): Promise<void> {
     await this.services.chatService.flushPendingWrites()
+    await this.services.velarHookHttpServer.stop()
     await this.services.executionService.disposeAsync()
     await this.services.workbenchService.closeAllTerminalSessions()
     await disposeCodeIntelligenceRuntime()
@@ -64,6 +74,7 @@ class MainServices {
   public dispose(): void {
     this.disposeBrowserSessions()
     this.services.devWorkbenchService.dispose()
+    void this.services.velarHookHttpServer.stop()
     this.services.scheduledTaskService.stop()
     this.services.knowledgeService.close()
     this.services.memoryService.close()

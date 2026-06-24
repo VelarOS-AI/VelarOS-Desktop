@@ -12,6 +12,7 @@ export interface HtmlArtifactFrameFitInput {
   maxViewportWidth?: LooseOptional<number>
   naturalHeight?: LooseOptional<number>
   naturalWidth?: LooseOptional<number>
+  preferViewportWidth?: boolean
 }
 
 function readPositiveNumber(value: LooseOptional<number>): Nullable<number> {
@@ -23,9 +24,15 @@ function toDimension(value: number): number {
 }
 
 export function resolveHtmlArtifactFrameFit(input: HtmlArtifactFrameFitInput): HtmlArtifactFrameFit {
-  const naturalWidth = readPositiveNumber(input.naturalWidth)
+  const reportedNaturalWidth = readPositiveNumber(input.naturalWidth)
   const naturalHeight = readPositiveNumber(input.naturalHeight)
   const maxViewportWidth = readPositiveNumber(input.maxViewportWidth)
+  const naturalWidth =
+    input.preferViewportWidth &&
+    maxViewportWidth &&
+    (!reportedNaturalWidth || reportedNaturalWidth <= maxViewportWidth)
+      ? maxViewportWidth
+      : reportedNaturalWidth
   const fallbackHeight = toDimension(readPositiveNumber(input.fallbackHeight) ?? 1)
   const fallbackWidth = toDimension(maxViewportWidth ?? naturalWidth ?? 1)
 

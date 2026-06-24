@@ -217,6 +217,7 @@ export const rendererIpc = {
     onStreamDelta: (listener) => onIpc(IpcChannel.Chat_StreamDelta, listener),
     onStreamEvent: (listener) => onIpc(IpcChannel.Chat_StreamEvent, listener),
     onDevSessionUpsert: (listener) => onIpc(IpcChannel.Chat_DevSessionUpsert, listener),
+    onHookSendTask: (listener) => onIpc(IpcChannel.Chat_HookSendTask, listener),
     getChatStreamSnapshots: (request?) => invokeIpc(IpcChannel.Chat_GetStreamSnapshots, request),
     onMemoryBackgroundJobFinished: (listener) =>
       onIpc(IpcChannel.Memory_BackgroundJobFinished, listener),
@@ -241,12 +242,6 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.System_ListAllBackgroundTasks, options),
     onBackgroundTasksChanged: (listener) =>
       onIpc(IpcChannel.System_BackgroundTasksChanged, listener),
-    onSystemSafetyAlert: (listener) => onIpc(IpcChannel.System_SafetyAlert, listener),
-    evaluateSystemSafety: (request) => invokeIpc(IpcChannel.System_EvaluateSafety, request),
-    applySystemSafetyAction: (request) =>
-      invokeIpc(IpcChannel.System_ApplySafetyAction, request),
-    sendSystemSafetyChatMessage: (request) =>
-      invokeIpc(IpcChannel.System_SendSafetyChatMessage, request),
     terminateBackgroundTask: (sessionId, taskId, options?) =>
       invokeIpc(IpcChannel.System_TerminateBackgroundTask, {
         sessionId,
@@ -258,6 +253,11 @@ export const rendererIpc = {
         sessionId,
         force: options?.force,
       }),
+  },
+  hooks: {
+    listVelarHookEvents: (query?) => invokeIpc(IpcChannel.VelarHooks_ListEvents, query),
+    invokeVelarHookCommand: (command) =>
+      invokeIpc(IpcChannel.VelarHooks_InvokeCommand, command),
   },
   devWorkbench: {
     ...devWorkbenchIpc,

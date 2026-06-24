@@ -1,4 +1,12 @@
+import { randomUUID } from 'node:crypto'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { BrowserWindow } from 'electron'
+
 import { AgentPermissionPolicy, ChatMessageHelper } from '@velaros/agent-runtime'
+import { AppError } from '@velaros/core/error'
+import { IpcChannel } from '@velaros/ipc'
 
 import { ChatContextRetrievalService } from '../chat/ContextRetrievalService'
 import { ChatExecutionCoordinator } from '../chat/ExecutionCoordinator'
@@ -11,6 +19,9 @@ import { ConfigStore } from '../config/Store'
 import { createDevWorkbenchRuntime } from '../execution/devWorkbench/Runtime'
 import { DevWorkbenchService } from '../execution/devWorkbench/Service'
 import { createExecutionRuntime } from '../execution/Runtime'
+import { VelarHookCommandGateway } from '../hooks/VelarHookCommandGateway'
+import { VelarHookHttpServer } from '../hooks/VelarHookHttpServer'
+import { VelarHookRuntime } from '../hooks/VelarHookRuntime'
 import { createKnowledgeRuntime } from '../knowledge/Runtime'
 import { KnowledgeService } from '../knowledge/Service'
 import { createMemoryRelevanceReranker } from '../memory/RelevanceRerankerFactory'
@@ -25,11 +36,11 @@ import { ActiveContextStore } from '../storage/chat/ActiveContextStore'
 import { ChatPayloadStore } from '../storage/chat/PayloadStore'
 import { ChatStateStore } from '../storage/chat/StateStore'
 import { httpClient } from '../storage/core/HttpClient'
+import { VelarHookEndpointStore } from '../storage/hooks/VelarHookEndpointStore'
 import { ScheduledTaskTranscriptFileStore } from '../storage/scheduler/ScheduledTaskTranscriptStore'
 import { createSystemRuntime, type SystemRuntimeDesktopActions } from '../system/Runtime'
-import { SystemSafetyReportGenerator } from '../system/safety/SystemSafetyReportGenerator'
-import { SystemSafetyService } from '../system/safety/SystemSafetyService'
 import { SystemService } from '../system/service/SystemService'
+import { typedIpc } from '../ipc/TypedIpc'
 import { BuiltinProvider } from '../tools/BuiltinProvider'
 import { ToolService } from '../tools/Service'
 import { ToolBootstrap } from '../tools/ToolBootstrap'
@@ -83,24 +94,6 @@ class MainComposition {
       },
     })
     const systemRuntime = createSystemRuntime(workspaceRuntime, configStore, this.desktopActions)
-    const systemSafetyReportGenerator = new SystemSafetyReportGenerator(configService)
-    const systemSafetyService = new SystemSafetyService({
-      getConfig: () => configService.systemConfig.systemSafety,
-      collectTelemetry: async () => {
-        const metrics = await systemRuntime.systemDomainService.getSystemMetrics()
-        const currentProcess = metrics.topProcesses.find((entry) => entry.pid === process.pid)
-        return {
-          metrics,
-          velarosProcess: {
-            pid: process.pid,
-            memoryBytes: process.memoryUsage().rss,
-            cpuPercent: toNullable(currentProcess?.cpuPercent),
-          },
-        }
-      },
-      generateReport: (input) => systemSafetyReportGenerator.generate(input),
-      generateChatReply: (input) => systemSafetyReportGenerator.generateChatReply(input),
-    })
     const devWorkbenchRuntime = createDevWorkbenchRuntime()
     const memoryRuntime = createMemoryRuntime(configStore, httpClient)
     const knowledgeRuntime = createKnowledgeRuntime(configStore, httpClient)
@@ -112,6 +105,7 @@ class MainComposition {
       chatStateStore
     )
     const sessionSearchService = new SessionSearchService(chatStateStore)
+    const velarHookRuntime = new VelarHookRuntime()
     // agent 记忆搜索在向量/文本召回之上叠加一层 LLM 相关性重排；失败安全降级。
     const memoryRelevanceReranker = createMemoryRelevanceReranker(configService)
     // TODO[主链路-04]: 构建 Agent 执行 runtime；里面会 new AgentRunner、ExecutionService、SoloExecutionService，是模型一轮执行的核心对象池。
@@ -127,15 +121,8 @@ class MainComposition {
       chatPayloadStore,
       contextRetrievalService,
       chatStateStore,
-      memoryRelevanceReranker,
-      systemSafetyService
+      memoryRelevanceReranker
     )
-    systemSafetyService.setSessionController({
-      abortSourceSession: (sessionId, reason) =>
-        executionRuntime.executionService.abortSourceSessionAllContexts(sessionId, reason),
-      terminateSessionBackgroundTasks: (sessionId) =>
-        systemRuntime.systemDomainService.terminateSessionBackgroundTasks({ sessionId }),
-    })
 
     // 定时任务：SQLite 存储 + 无头 agent 执行器 + 调度服务。tick 在 MainServices.warmup 启动。
     // transcript 单文件存储在 runner（写入执行流）和 service（按运行历史保留集合清理）间共享。
@@ -150,31 +137,51 @@ class MainComposition {
       { transcriptStore: scheduledTaskTranscriptStore }
     )
 
+    const chatExecutionCoordinator = new ChatExecutionCoordinator(
+      executionRuntime.soloExecutionService,
+      new PureChatExecutionService(executionRuntime.executionService, configService),
+      new ChatMessageHelper(),
+      new AgentPermissionPolicy(),
+      configService,
+      undefined,
+      workspaceRuntime.workspaceRootService,
+      velarHookRuntime
+    )
+    const chatService = new ChatService(
+      executionRuntime.executionService,
+      chatExecutionCoordinator,
+      chatPayloadStore,
+      chatStateStore,
+      activeContextStore,
+      contextRetrievalService,
+      sessionSearchService,
+      configService,
+      {
+        backgroundJobManager: executionRuntime.backgroundJobManager,
+        velarHookRuntime,
+      }
+    )
+    const velarHookCommandGateway = createVelarHookCommandGateway(
+      velarHookRuntime,
+      chatService
+    )
+    const velarHookHttpServer = new VelarHookHttpServer({
+      runtime: velarHookRuntime,
+      gateway: velarHookCommandGateway,
+      host: '127.0.0.1',
+      port: resolveVelarHookHttpPort(),
+      token: resolveVelarHookToken(),
+      endpointStore: new VelarHookEndpointStore(resolveVelarHookEndpointFilePath()),
+    })
+
     // Service 层只拿自己需要的领域对象；IPC 适配器会在 MainServices 中注册。
     return {
       configService,
       // TODO[主链路-05]: ChatService 是 chat:send 进入业务层后的门面；它会把请求交给 ChatExecutionCoordinator 进入统一执行路径。
-      chatService: new ChatService(
-        executionRuntime.executionService,
-        new ChatExecutionCoordinator(
-          executionRuntime.soloExecutionService,
-          new PureChatExecutionService(executionRuntime.executionService, configService),
-          new ChatMessageHelper(),
-          new AgentPermissionPolicy(),
-          configService,
-          undefined,
-          workspaceRuntime.workspaceRootService
-        ),
-        chatPayloadStore,
-        chatStateStore,
-        activeContextStore,
-        contextRetrievalService,
-        sessionSearchService,
-        configService,
-        {
-          backgroundJobManager: executionRuntime.backgroundJobManager,
-        }
-      ),
+      chatService,
+      velarHookRuntime,
+      velarHookCommandGateway,
+      velarHookHttpServer,
       systemService: new SystemService(
         systemRuntime.systemDomainService,
         workspaceRuntime.workspaceRootService,
@@ -182,7 +189,7 @@ class MainComposition {
         executionRuntime.browserRuntime,
         configService,
         workspaceRuntime.workspaceCollaborationCoordinator,
-        systemSafetyService
+        velarHookRuntime
       ),
       workbenchService: new WorkbenchService(
         workspaceRuntime.workspaceAgentSignals,
@@ -209,6 +216,90 @@ class MainComposition {
       },
     }
   }
+}
+
+function createVelarHookCommandGateway(
+  velarHookRuntime: VelarHookRuntime,
+  chatService: ChatService
+): VelarHookCommandGateway {
+  return new VelarHookCommandGateway(velarHookRuntime, {
+    sendTask: async (command) => {
+      const window = getVelarHookTargetWindow()
+      if (!window) {
+        throw new AppError('VALIDATION', 'No active Velar window is available for hook send_task.')
+      }
+
+      typedIpc.renderer.send(window.webContents, IpcChannel.Chat_HookSendTask, {
+        sessionId: command.sessionId.trim(),
+        workspaceContextId: toOptional(normalizeHookText(command.workspaceContextId)),
+        workspaceRoot: toOptional(normalizeHookText(command.workspaceRoot)),
+        messageId: command.id?.trim() || `hook:${randomUUID()}`,
+        message: command.message.trim(),
+        timestamp: Date.now(),
+      })
+      return {
+        accepted: true,
+        sessionId: command.sessionId.trim(),
+        workspaceContextId: toNullable(normalizeHookText(command.workspaceContextId)),
+      }
+    },
+    abortSession: async (command) => {
+      chatService.handleAbort(getVelarHookTargetWindow(), {
+        sessionId: command.sessionId.trim(),
+        workspaceContextId: toOptional(normalizeHookText(command.workspaceContextId)),
+      })
+      return {
+        requested: true,
+      }
+    },
+    provideGuidance: async (command) => {
+      await chatService.handleProvideGuidance({
+        sessionId: command.sessionId.trim(),
+        workspaceContextId: toOptional(normalizeHookText(command.workspaceContextId)),
+        message: {
+          messageId: command.id?.trim() || `hook-guidance:${randomUUID()}`,
+          timestamp: Date.now(),
+          role: 'user',
+          textBlocks: [command.message.trim()],
+          toolCalls: [],
+        },
+      })
+      return {
+        delivered: true,
+      }
+    },
+    getStatus: async (command) => ({
+      snapshot: velarHookRuntime.listEvents({
+        sessionId: command.sessionId.trim(),
+        workspaceContextId: toOptional(normalizeHookText(command.workspaceContextId)),
+        limit: 50,
+      }),
+    }),
+  })
+}
+
+function getVelarHookTargetWindow(): Nullable<BrowserWindow> {
+  return toNullable(BrowserWindow.getAllWindows().find((window) => !window.isDestroyed()))
+}
+
+function normalizeHookText(value: unknown): Nullable<string> {
+  return isNonBlankString(value) ? value.trim() : null
+}
+
+function resolveVelarHookToken(): string {
+  return normalizeHookText(process.env['VELAR_HOOKS_TOKEN']) ?? randomUUID()
+}
+
+function resolveVelarHookHttpPort(): number {
+  const value = Number(process.env['VELAR_HOOKS_PORT'] ?? '48741')
+  return Number.isInteger(value) && value >= 0 && value <= 65_535 ? value : 48741
+}
+
+function resolveVelarHookEndpointFilePath(): string {
+  return (
+    normalizeHookText(process.env['VELAR_HOOKS_ENDPOINT_FILE']) ??
+    join(tmpdir(), 'velaros-hooks-endpoint.json')
+  )
 }
 
 export type {

@@ -105,7 +105,7 @@ function resizeTailScript(messages: HtmlArtifactBridgeMessages): string {
     `var overflowWidth=Math.max(target&&target.scrollWidth||0,body.scrollWidth||0,doc.scrollWidth||0);` +
     `if(overflowWidth>viewportWidth+1)contentWidth=Math.max(contentWidth,overflowWidth);` +
     `var width=contentWidth||viewportWidth||overflowWidth;` +
-    `height=Math.max(height,target&&target.scrollHeight||0,body.scrollHeight||0,doc.scrollHeight||0,target&&target.offsetHeight||0,body.offsetHeight||0,doc.offsetHeight||0);` +
+    `if(target&&target!==body){height=Math.max(height,target.scrollHeight||0,target.offsetHeight||0);}` +
     `return{width:Math.max(1,Math.ceil(width)),height:Math.max(1,Math.ceil(height))};` +
     `}` +
     `function reportHeight(){` +
@@ -272,7 +272,7 @@ function liveRenderTailScript(rootId: string, messages: HtmlArtifactBridgeMessag
     `var overflowWidth=Math.max(target&&target.scrollWidth||0,body.scrollWidth||0,doc.scrollWidth||0);` +
     `if(overflowWidth>viewportWidth+1)contentWidth=Math.max(contentWidth,overflowWidth);` +
     `var width=contentWidth||viewportWidth||overflowWidth;` +
-    `height=Math.max(height,target&&target.scrollHeight||0,body.scrollHeight||0,doc.scrollHeight||0,target&&target.offsetHeight||0,body.offsetHeight||0,doc.offsetHeight||0);` +
+    `if(target&&target!==body){height=Math.max(height,target.scrollHeight||0,target.offsetHeight||0);}` +
     `return{width:Math.max(1,Math.ceil(width)),height:Math.max(1,Math.ceil(height))};` +
     `}` +
     `var hasRendered=false;` +

@@ -1,6 +1,7 @@
 import { ChatIpc } from '../chat/Ipc'
 import { ConfigIpc } from '../config/Ipc'
 import { DevWorkbenchIpc } from '../execution/devWorkbench/Ipc'
+import { VelarHooksIpc } from '../hooks/Ipc'
 import type { IpcAdapter } from '../ipc/Base'
 import { KnowledgeIpc } from '../knowledge/Ipc'
 import { MemoryIpc } from '../memory/Ipc'
@@ -35,6 +36,11 @@ const IpcDefinitions = [
     id: 'chat',
     // TODO[主链路-07]: 聊天主链路的 IPC 入口在 ChatIpc；后续 chat:send 会从这里进入 ChatService。
     create: (services): IpcAdapter => new ChatIpc(services.chatService),
+  },
+  {
+    id: 'velar-hooks',
+    create: (services): IpcAdapter =>
+      new VelarHooksIpc(services.velarHookRuntime, services.velarHookCommandGateway),
   },
   {
     id: 'system',

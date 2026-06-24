@@ -15,7 +15,6 @@ import { useI18n } from '@/i18n'
 const AuxiliaryModelTaskOrder: AuxiliaryModelTaskId[] = [
   'thinkingTranslation',
   'gitCommitMessage',
-  'systemSafetyDiagnosis',
   'memoryChatDraft',
   'memoryCuration',
   'memoryRelevance',

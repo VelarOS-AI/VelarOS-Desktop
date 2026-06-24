@@ -85,6 +85,7 @@ export interface ChatInputFieldControl {
 export interface ChatInputAttachmentsControl {
   files: File[]
   onFilesChange?: (files: File[]) => void
+  onOpenFile?: (file: File) => void | Promise<void>
 }
 
 export interface ChatInputQueueControl {
@@ -238,7 +239,7 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
     onVirtualPasteReferencesChange,
     onSend,
   } = control.input
-  const { files, onFilesChange } = control.attachments
+  const { files, onFilesChange, onOpenFile } = control.attachments
   const {
     queuedDrafts = EmptyQueuedDrafts,
     isQueueDraining = false,
@@ -854,22 +855,6 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
         onQueuedDraftRunNow={onQueuedDraftRunNow}
       />
 
-      <ChatInputFunctionBar
-        t={t}
-        disabled={composerDisabled}
-        onClearPlanMode={handleClearPlanMode}
-        onClearGoalMode={handleClearGoalMode}
-        isOrchestratorModeActive={isOrchestratorModeActive}
-        browserElementSelections={browserElementSelections}
-        onRemoveBrowserElementSelection={onRemoveBrowserElementSelection}
-        activePluginOptions={activePluginOptions}
-        activeSkillOptions={activeSkillOptions}
-        lockedPromptFeatures={lockedPromptFeatures}
-        updateOrchestratorMode={updateOrchestratorMode}
-        updatePromptFeatureGroup={updatePromptFeatureGroup}
-        updateSelectedSkill={updateSelectedSkill}
-      />
-
       <ChatInputCore
         filePreview={
           <ComposerFilePreview
@@ -879,6 +864,29 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
             removeFileLabel={t('chat.removeFile')}
             onPreviewImageSubsetIndex={setPreviewOpenIndex}
             onRemoveFileAtFilesIndex={handleRemoveFile}
+            onOpenFile={onOpenFile}
+          />
+        }
+        topSlot={
+          <ChatInputFunctionBar
+            placement="legacy"
+            t={t}
+            disabled={composerDisabled}
+            planModeActive={selectedPromptFeatures.has('plan')}
+            htmlArtifactsActive={selectedPromptFeatures.has('html-artifact')}
+            goalModeActive={goalMode}
+            onClearPlanMode={handleClearPlanMode}
+            onClearGoalMode={handleClearGoalMode}
+            isOrchestratorModeActive={isOrchestratorModeActive}
+            browserElementSelections={browserElementSelections}
+            onRemoveBrowserElementSelection={onRemoveBrowserElementSelection}
+            activePluginOptions={activePluginOptions}
+            activeSkillOptions={activeSkillOptions}
+            lockedPromptFeatures={lockedPromptFeatures}
+            updateHtmlArtifacts={handleHtmlArtifactsChange}
+            updateOrchestratorMode={updateOrchestratorMode}
+            updatePromptFeatureGroup={updatePromptFeatureGroup}
+            updateSelectedSkill={updateSelectedSkill}
           />
         }
         inputArea={
@@ -976,6 +984,28 @@ export function ChatInput({ control, density = 'default' }: ChatInputProps): Rea
             addMenuProps={composerAddMenuProps}
             attachFileLabel={t('chat.attachFile')}
             onFallbackAttachClick={handleSelectFiles}
+            activeChips={
+              <ChatInputFunctionBar
+                placement="persistent"
+                t={t}
+                disabled={composerDisabled}
+                planModeActive={selectedPromptFeatures.has('plan')}
+                htmlArtifactsActive={selectedPromptFeatures.has('html-artifact')}
+                goalModeActive={goalMode}
+                onClearPlanMode={handleClearPlanMode}
+                onClearGoalMode={handleClearGoalMode}
+                isOrchestratorModeActive={isOrchestratorModeActive}
+                browserElementSelections={browserElementSelections}
+                onRemoveBrowserElementSelection={onRemoveBrowserElementSelection}
+                activePluginOptions={activePluginOptions}
+                activeSkillOptions={activeSkillOptions}
+                lockedPromptFeatures={lockedPromptFeatures}
+                updateHtmlArtifacts={handleHtmlArtifactsChange}
+                updateOrchestratorMode={updateOrchestratorMode}
+                updatePromptFeatureGroup={updatePromptFeatureGroup}
+                updateSelectedSkill={updateSelectedSkill}
+              />
+            }
             leftActions={leftActions}
             bottomSlot={bottomSlot}
           />

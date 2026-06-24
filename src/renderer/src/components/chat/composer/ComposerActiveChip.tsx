@@ -1,7 +1,6 @@
 import { type ReactElement, type ReactNode, useMemo } from 'react'
 import { XIcon } from '@phosphor-icons/react'
 
-import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { Text } from '@velaros/ui/primitives/display/Text'
 
 import { useIsDarkMode } from '@/hooks/style/useIsDarkMode'
@@ -58,20 +57,22 @@ export function ComposerActiveChip({
       title={title}
       style={foregroundStyle}
     >
-      <span className={styles.activePluginIcon}>{icon}</span>
-      <Text className={styles.activePluginLabel}>{label}</Text>
-      {canShowRemoveButton && (
-        <IconButton
-          size={14}
-          className={styles.activePluginRemoveButton}
+      {canShowRemoveButton ? (
+        <button
+          type="button"
+          className={styles.activePluginLeadingRemoveButton}
           title={removeAriaLabel ?? title}
           onClick={onRemove}
           disabled={disabled}
-          label={removeAriaLabel ?? title}
+          aria-label={removeAriaLabel ?? title}
         >
-          <XIcon size={8} className={styles.activePluginRemove} />
-        </IconButton>
+          <span className={styles.activePluginIconDefault}>{icon}</span>
+          <XIcon size={8} className={styles.activePluginIconRemove} />
+        </button>
+      ) : (
+        <span className={styles.activePluginIcon}>{icon}</span>
       )}
+      <Text className={styles.activePluginLabel}>{label}</Text>
     </div>
   )
 }

@@ -30,15 +30,37 @@ function readRule(styles: string, selector: string): string {
   return match.groups.body
 }
 
-test('active composer chips keep per-plugin background tokens and use tinted foreground', () => {
+test('execution mode composer chips render as inline toolbar chips with hover remove affordance', () => {
+  const styles = readChatInputStyles()
+  const activeChipRule = readRule(styles, '.executionModeChip')
+  const activeChipHoverRule = readRule(styles, '.executionModeChip:hover')
+  const leadingButtonRule = readRule(styles, '.activePluginLeadingRemoveButton')
+  const defaultIconHoverRule = readRule(styles, '.executionModeChip:hover .activePluginIconDefault')
+  const removeIconHoverRule = readRule(styles, '.executionModeChip:hover .activePluginIconRemove')
+
+  assert.match(activeChipRule, /background:\s*transparent/u)
+  assert.match(activeChipRule, /color:\s*var\(--foreground-secondary\)/u)
+  assert.doesNotMatch(activeChipRule, /--tinted-surface-bg/u)
+  assert.match(activeChipHoverRule, /background:\s*var\(--background-muted\)/u)
+  assert.match(leadingButtonRule, /width:\s*16px/u)
+  assert.match(leadingButtonRule, /height:\s*16px/u)
+  assert.match(leadingButtonRule, /line-height:\s*0/u)
+  assert.match(leadingButtonRule, /background:\s*transparent/u)
+  assert.match(defaultIconHoverRule, /opacity:\s*0/u)
+  assert.match(removeIconHoverRule, /opacity:\s*1/u)
+})
+
+test('legacy active plugin chips keep tinted surfaces instead of execution-chip styling', () => {
   const styles = readChatInputStyles()
   const activeChipRule = readRule(styles, '.activePluginChip')
-  const officeDocumentRule = readRule(styles, `.activePluginChip[data-plugin-id='office-document']`)
+  const activeChipHoverRule = readRule(styles, '.activePluginChip:hover')
 
-  assert.match(activeChipRule, /--tinted-surface-fg/u)
-  assert.match(activeChipRule, /--composer-plugin-bg/u)
-  assert.doesNotMatch(activeChipRule, /--tinted-surface-bg/u)
-  assert.match(officeDocumentRule, /--composer-plugin-bg:\s*var\(--status-blue-soft\)/u)
+  assert.match(activeChipRule, /background:\s*var\(--composer-plugin-bg/u)
+  assert.match(activeChipRule, /color:\s*var\(--tinted-surface-fg/u)
+  assert.doesNotMatch(activeChipRule, /background:\s*transparent/u)
+  assert.doesNotMatch(activeChipHoverRule, /background:\s*var\(--background-muted\)/u)
+  assert.doesNotMatch(styles, /\.activePluginChip:hover \.activePluginIconDefault/u)
+  assert.doesNotMatch(styles, /\.activePluginChip:hover \.activePluginIconRemove/u)
 })
 
 test('Office detail plugin rows use semantic colors for hover and Word stays blue', () => {
@@ -74,6 +96,18 @@ test('composer add plugin menus use compact panel widths', () => {
   assert.match(menuContentRule, /--chat-input-menu-office-detail-width:\s*9rem/u)
 })
 
+test('composer primary menu active toggles do not render selected backgrounds', () => {
+  const styles = readChatInputStyles()
+  const activeItemRule = readRule(styles, `.composerMenuItem[data-active='true']`)
+  const activeItemHoverRule = readRule(styles, `.composerMenuItem[data-active='true']:hover`)
+  const switchCheckedRule = readRule(styles, `.composerMenuSwitch[data-slot='switch'][data-state='checked'] > span`)
+
+  assert.match(activeItemRule, /background:\s*transparent/u)
+  assert.doesNotMatch(activeItemRule, /background:\s*var\(--background-muted\)/u)
+  assert.match(activeItemHoverRule, /background:\s*var\(--background-muted\)/u)
+  assert.match(switchCheckedRule, /transform:\s*translateX\(12px\)/u)
+})
+
 test('composer plugin menu icons do not render their own background block', () => {
   const styles = readChatInputStyles()
   const pluginIconRule = readRule(styles, '.composerPluginIcon')
@@ -93,24 +127,47 @@ test('composer plugin menu icons do not render their own background block', () =
   assert.doesNotMatch(selectedOfficeDetailIconRule, /background:/u)
 })
 
-test('active skill chips and file chips do not force muted gray icon color', () => {
+test('active skill chips and composer file chips keep an integrated input surface', () => {
   const styles = readChatInputStyles()
   const activeSkillRule = readRule(styles, '.activeSkillChip')
+  const filePreviewRule = readRule(styles, '.filePreview')
   const fileChipRule = readRule(styles, '.fileChip')
+  const fileChipHoverRule = readRule(styles, '.fileChip:hover')
+  const fileChipFocusRule = readRule(styles, '.fileChip:focus-visible')
   const fileChipIconRule = readRule(styles, '.fileChipIcon')
+  const fileChipRemoveHoverRule = readRule(styles, '.fileChipRemove:hover')
 
   assert.match(
     activeSkillRule,
     /--status-teal-soft/u,
     'active skill chips should keep teal soft bg'
   )
+  assert.doesNotMatch(filePreviewRule, /border-b/u)
+  assert.match(filePreviewRule, /padding-inline:\s*var\(--chat-input-content-pad-x\)/u)
   assert.match(
     fileChipRule,
-    /background:\s*color-mix\(in srgb, var\(--status-blue\) 12%, var\(--card\)\)/u
+    /background:\s*transparent/u,
+    'file chips should merge into the composer surface instead of rendering a gray card'
   )
   assert.match(
     fileChipRule,
-    /border:\s*1px solid color-mix\(in srgb, var\(--status-blue\) 28%, transparent\)/u
+    /border:\s*1px solid var\(--border\)/u,
+    'file chips should keep a visible border while merging into the composer surface'
+  )
+  assert.match(
+    fileChipHoverRule,
+    /background:\s*var\(--background-muted\)/u,
+    'file chips should show a light neutral hover surface'
+  )
+  assert.match(
+    fileChipFocusRule,
+    /background:\s*var\(--background-muted\)/u,
+    'keyboard focus should use the same neutral surface as hover'
+  )
+  assert.match(
+    fileChipRemoveHoverRule,
+    /background:\s*var\(--background-muted\)/u,
+    'remove hover should use a neutral gray hover surface'
   )
   assert.match(fileChipIconRule, /color:\s*var\(--status-blue\)/u)
   assert.doesNotMatch(fileChipIconRule, /text-muted-foreground/u)

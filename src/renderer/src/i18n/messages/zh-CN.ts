@@ -650,6 +650,7 @@ export const zhCNMessages = {
     codeBlockCollapse: '收起代码',
     codeBlockLines: '{count} 行',
     codeBlockCopy: '复制代码',
+    codeBlockRenderHtml: '渲染为网页',
     codeBlockCopied: '已复制',
     commandCopy: '复制命令',
     textBlockCopy: '复制文本',
@@ -2333,14 +2334,6 @@ export const zhCNMessages = {
     browserAutomationModeExternalLabel: '外部浏览器',
     primaryColorLabel: '主色',
     primaryColorHint: '用于系统界面强调色；编辑器继续使用自己的配色体系。',
-    systemSafetyLabel: '电脑安全防护',
-    systemSafetyEnabledLabel: '启用安全防护',
-    systemSafetyEnabledHint:
-      '默认开启。会在会话启动和模型主动急停时记录后台日志，并在高负载风险下推送全局决策弹窗。',
-    systemSafetyModeLabel: '防护模式',
-    systemSafetyModeHint: 'Protective 会弹出持久决策窗口；Observe 只记录诊断日志，不主动打断。',
-    systemSafetyModeProtectiveLabel: 'Protective',
-    systemSafetyModeObserveLabel: 'Observe',
     advancedRuntimeLabel: '高级运行时',
     advancedRuntimeHint: '低频运行参数放在这里统一管理，不占用聊天输入区的常用操作空间。',
     runProfileOverrideLabel: '实验 runProfile override',
@@ -2500,10 +2493,6 @@ export const zhCNMessages = {
       gitCommitMessage: {
         label: 'Git 提交标题',
         hint: '根据当前 Git 状态和 diff 生成一行提交信息。',
-      },
-      systemSafetyDiagnosis: {
-        label: '安全防护诊断',
-        hint: '在 Protective 模式触发时生成电脑安全可视化分析报告。',
       },
       memoryChatDraft: {
         label: '聊天记忆提炼',

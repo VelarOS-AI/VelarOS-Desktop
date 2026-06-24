@@ -1,4 +1,4 @@
-import React, { memo, type ReactNode } from 'react'
+import React, { memo, type ReactNode, type Ref } from 'react'
 
 import styles from '@/styles/components/debug/toolRenders/widget/WidgetToolRender.module.css'
 
@@ -6,15 +6,17 @@ interface WidgetToolShellProps {
   title: string
   actions?: ReactNode
   children: ReactNode
+  rootRef?: Ref<HTMLDivElement>
 }
 
 const WidgetToolShell = memo(function WidgetToolShell({
   title,
   actions,
   children,
+  rootRef,
 }: WidgetToolShellProps): React.ReactElement {
   return (
-    <div className={styles.shell}>
+    <div ref={rootRef} className={styles.shell}>
       <header className={styles.header}>
         <div className={styles.title} title={title}>
           {title}

@@ -114,8 +114,14 @@ class ChatKernelSessionBridge {
     const source = isString(input)
       ? { sessionId: input, workspaceContextId: null }
       : { sessionId: input.sessionId, workspaceContextId: toNullable(input.workspaceContextId) }
-    const scopeId = this.rememberScope(source.sessionId, source.workspaceContextId)
-    return this.controller.cancel({ sessionId: scopeId })
+    const scopeIds = this.resolveCancelScopeIds(source)
+    const results = await Promise.all(
+      scopeIds.map((scopeId) => this.controller.cancel({ sessionId: scopeId }))
+    )
+
+    return {
+      aborted: results.some((result) => result.aborted),
+    }
   }
 
   public async provideGuidance(
@@ -438,6 +444,28 @@ class ChatKernelSessionBridge {
       sessionId: readChatStreamSourceSessionId(scopeId),
       workspaceContextId: null,
     }
+  }
+
+  private resolveCancelScopeIds(source: KernelScopeSource): string[] {
+    if (isNonBlankString(source.workspaceContextId)) return [this.rememberScope(source.sessionId, source.workspaceContextId)]
+
+    const scopeIds = new Set<string>()
+    for (const [scopeId, scopeSource] of this.scopeSources) {
+      if (scopeSource.sessionId === source.sessionId) {
+        scopeIds.add(scopeId)
+      }
+    }
+    for (const scopeId of this.pendingRuns.keys()) {
+      if (readChatStreamSourceSessionId(scopeId) === source.sessionId) {
+        scopeIds.add(scopeId)
+      }
+    }
+
+    if (scopeIds.size === 0) {
+      scopeIds.add(this.rememberScope(source.sessionId, null))
+    }
+
+    return [...scopeIds]
   }
 }
 

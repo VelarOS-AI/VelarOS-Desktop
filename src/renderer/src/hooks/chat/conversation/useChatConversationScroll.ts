@@ -5,7 +5,7 @@ import { shouldObserveOlderMessageSentinel } from '@utils/chat/chatConversationS
 
 interface UseChatConversationScrollOptions {
   sessionId: string
-  conversationRefreshKey?: number
+  conversationRefreshKey?: string | number
   hasOlderMessages?: boolean
   isLoadingOlderMessages?: boolean
   onLoadOlderMessages?: () => void

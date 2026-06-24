@@ -63,6 +63,7 @@ import {
 
 import type { ConfigService } from '../config/Service'
 import { type ExecutionService } from '../execution/domain/ExecutionService'
+import type { VelarHookRuntime } from '../hooks/VelarHookRuntime'
 import { typedIpc } from '../ipc/TypedIpc'
 import { resolveAuxiliaryModelRuntime } from '../model/AuxiliaryModelRuntime'
 import { resolveExecutionChatConfig } from '../model/ExecutionChatConfig'
@@ -89,6 +90,7 @@ interface ChatServiceOptions {
   streamText?: ModelRequestStreamText
   kernelSessionBridge?: ChatKernelSessionBridge
   backgroundJobManager?: KernelBackgroundJobManager
+  velarHookRuntime?: VelarHookRuntime
 }
 
 /**
@@ -119,6 +121,8 @@ class ChatService {
   private readonly thinkingTranslationTimeoutMs: number
   private readonly modelRequestService: ModelRequestService
   private readonly kernelSessionBridge: ChatKernelSessionBridge
+  private readonly velarHookRuntime: Nullable<VelarHookRuntime>
+  private readonly knownHookSessionIds = new Set<string>()
 
   constructor(
     /** 执行生命周期：abort、provideInput、confirmation、pending 检测。 */
@@ -145,6 +149,7 @@ class ChatService {
     )
     this.modelRequestService =
       options.modelRequestService ?? new ModelRequestService({ streamText: options.streamText })
+    this.velarHookRuntime = toNullable(options.velarHookRuntime)
     this.kernelSessionBridge =
       options.kernelSessionBridge ??
       new ChatKernelSessionBridge({
@@ -159,6 +164,12 @@ class ChatService {
    * 不 await 模型细节——Coordinator 内部 Solo run + stream 异步完成。
    */
   public async handleSend(win: BrowserWindow, payload: ChatSendRequest): Promise<void> {
+    this.recordHookEvent('chat.send.accepted', payload.sessionId, payload.workspaceContextId, {
+      messageCount: isArray(payload.messages) ? payload.messages.length : 0,
+      workspaceRoot: toNullable(payload.workspaceRoot),
+      agentSurfaceId: toNullable(payload.agentSurfaceId),
+      source: 'chat-service',
+    })
     await this.kernelSessionBridge.send(win, payload)
   }
 
@@ -240,6 +251,10 @@ class ChatService {
    */
   public handleAbort(window: Nullable<BrowserWindow>, payload: ChatAbortRequest): void {
     if (!payload?.sessionId) return
+
+    this.recordHookEvent('chat.abort.requested', payload.sessionId, payload.workspaceContextId, {
+      source: 'chat-service',
+    })
 
     void this.kernelSessionBridge
       .cancel(payload)
@@ -380,6 +395,104 @@ class ChatService {
     )
   }
 
+  private recordHookEvent(
+    kind: Parameters<VelarHookRuntime['recordEvent']>[0]['kind'],
+    sessionId: string,
+    workspaceContextId: LooseOptional<string>,
+    payload: Record<string, unknown>
+  ): void {
+    if (!this.velarHookRuntime) return
+
+    try {
+      this.velarHookRuntime.recordEvent({
+        kind,
+        source: 'velar',
+        sessionId,
+        workspaceContextId: toOptional(workspaceContextId),
+        payload,
+      })
+    } catch (error) {
+      this.log.warn('Velar hook event recording failed', AppError.from(error))
+    }
+  }
+
+  private recordSessionSavedHookEvent(
+    sessionId: string,
+    snapshot: NonNullable<ChatSaveSessionStateRequest['snapshot']>
+  ): void {
+    const known = this.knownHookSessionIds.has(sessionId)
+    this.knownHookSessionIds.add(sessionId)
+    const summary = this.summarizeSessionSaveSnapshot(snapshot)
+    this.recordHookEvent(
+      known ? 'session.saved' : 'session.created',
+      sessionId,
+      summary.workspaceContextId,
+      {
+        source: 'session-state-save',
+        ...summary.payload,
+      }
+    )
+  }
+
+  private recordSessionLoadedHookEvent(
+    entry: ChatSessionStateDiskEntry,
+    loadSource: 'load-all' | 'startup'
+  ): void {
+    this.knownHookSessionIds.add(entry.sessionId)
+    const summary = this.summarizeSessionDiskEntry(entry)
+    this.recordHookEvent('session.loaded', entry.sessionId, summary.workspaceContextId, {
+      source: loadSource,
+      ...summary.payload,
+    })
+  }
+
+  private summarizeSessionSaveSnapshot(snapshot: NonNullable<ChatSaveSessionStateRequest['snapshot']>): {
+    workspaceContextId: LooseOptional<string>
+    payload: Record<string, unknown>
+  } {
+    const session = isObject(snapshot.session) ? (snapshot.session as Record<string, unknown>) : {}
+    const activeWorkspaceContextId = this.normalizeHookText(session.activeWorkspaceContextId)
+    return {
+      workspaceContextId: toOptional(activeWorkspaceContextId),
+      payload: {
+        title: toNullable(this.normalizeHookText(session.title)),
+        kind: toNullable(this.normalizeHookText(session.kind)),
+        workspaceContextCount: isArray(session.workspaceContexts)
+          ? session.workspaceContexts.length
+          : 0,
+        timelineCount: isArray(snapshot.timelines) ? snapshot.timelines.length : 0,
+      },
+    }
+  }
+
+  private summarizeSessionDiskEntry(entry: ChatSessionStateDiskEntry): {
+    workspaceContextId: LooseOptional<string>
+    payload: Record<string, unknown>
+  } {
+    const session = this.parseSessionDiskData(entry.data)
+    return {
+      workspaceContextId: toOptional(this.normalizeHookText(session.activeWorkspaceContextId)),
+      payload: {
+        title: toNullable(this.normalizeHookText(session.title)),
+        kind: toNullable(this.normalizeHookText(session.kind)),
+      },
+    }
+  }
+
+  private parseSessionDiskData(data: string): Record<string, unknown> {
+    try {
+      const parsed = JSON.parse(data)
+      return isObject(parsed) ? (parsed as Record<string, unknown>) : {}
+    } catch (error) {
+      this.log.warn('failed to parse session disk entry for Velar hook summary', AppError.from(error))
+      return {}
+    }
+  }
+
+  private normalizeHookText(value: unknown): Nullable<string> {
+    return isNonBlankString(value) ? value.trim() : null
+  }
+
   /**
    * renderer 重连或 tab 恢复时，按 cursor 拉取未消费的 stream delta/event 快照。
    */
@@ -461,6 +574,7 @@ class ChatService {
       await this.sessionStateStore.saveSession(payload.sessionId, input, {
         activeSessionId: payload.activeSessionId,
       })
+      this.recordSessionSavedHookEvent(payload.sessionId, input)
     })()
     return this.trackPendingWrite(write)
   }
@@ -473,6 +587,7 @@ class ChatService {
       this.sessionStateStore.saveSessionSync(payload.sessionId, input, {
         activeSessionId: payload.activeSessionId,
       })
+      this.recordSessionSavedHookEvent(payload.sessionId, input)
     } catch (error) {
       this.log.error('session state sync write failed', { error, sessionId: payload.sessionId })
     }
@@ -480,12 +595,20 @@ class ChatService {
 
   /** 启动时加载全部会话磁盘条目（sessionId + raw data）。 */
   public async handleLoadAllSessionStates(): Promise<ChatSessionStateDiskEntry[]> {
-    return this.sessionStateStore.loadAllSessions()
+    const entries = await this.sessionStateStore.loadAllSessions()
+    for (const entry of entries) {
+      this.recordSessionLoadedHookEvent(entry, 'load-all')
+    }
+    return entries
   }
 
   /** 启动首屏快速加载最近会话的可显示窗口。 */
   public async handleLoadStartupSessionState(): Promise<ChatStartupSessionStateResponse> {
-    return this.sessionStateStore.loadStartupSessionState()
+    const response = await this.sessionStateStore.loadStartupSessionState()
+    if (response.activeEntry) {
+      this.recordSessionLoadedHookEvent(response.activeEntry, 'startup')
+    }
+    return response
   }
 
   /**

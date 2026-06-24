@@ -12,6 +12,7 @@ export enum IpcChannel {
   Chat_StreamDelta = 'chat:stream-delta',
   Chat_StreamEvent = 'chat:stream-event',
   Chat_DevSessionUpsert = 'chat:dev-session-upsert',
+  Chat_HookSendTask = 'chat:hook-send-task',
   Chat_Abort = 'chat:abort',
   Chat_TranslateThinking = 'chat:translate-thinking',
   Chat_CompactContext = 'chat:compact-context',
@@ -57,6 +58,10 @@ export enum IpcChannel {
   Execution_HasPendingInteraction = 'execution:has-pending-interaction',
   Execution_AbortSubAgentWorker = 'execution:abort-sub-agent-worker',
   Execution_RelaySubAgentGuidance = 'execution:relay-sub-agent-guidance',
+
+  // Velar Hooks
+  VelarHooks_ListEvents = 'velar-hooks:list-events',
+  VelarHooks_InvokeCommand = 'velar-hooks:invoke-command',
 
   // Dev Workbench
   DevWorkbench_CreateRun = 'dev-workbench:create-run',
@@ -188,10 +193,6 @@ export enum IpcChannel {
   System_ListBackgroundTasks = 'system:list-background-tasks',
   System_ListAllBackgroundTasks = 'system:list-all-background-tasks',
   System_BackgroundTasksChanged = 'system:background-tasks-changed',
-  System_SafetyAlert = 'system:safety-alert',
-  System_EvaluateSafety = 'system:evaluate-safety',
-  System_ApplySafetyAction = 'system:apply-safety-action',
-  System_SendSafetyChatMessage = 'system:send-safety-chat-message',
   System_TerminateBackgroundTask = 'system:terminate-background-task',
   System_TerminateSessionBackgroundTasks = 'system:terminate-session-background-tasks',
   System_GetWorktreeStatus = 'system:get-worktree-status',

@@ -21,6 +21,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { createPortal } from 'react-dom'
 import { SidebarSimpleIcon, WrenchIcon } from '@phosphor-icons/react'
 
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
@@ -31,6 +32,7 @@ import type { ChatBrowserWorkspaceSurfaceModel } from '@hooks/chat/browser/useCh
 import type { useChatPageChromeState } from '@hooks/chat/browser/useChatPageChromeState'
 import { useMemoizedFn } from '@hooks/generic'
 import { computeChatBrowserWindowLayout } from '@/features/chat/surfaces/computeChatBrowserWindowLayout'
+import { ChatWorkspaceStageTopBarControlsId } from '@/features/chat/surfaces/chatTopBarControlsHost'
 
 import chatWindowStyles from '@/styles/components/chat/ChatWindow.module.css'
 import workspaceStageStyles from '@/styles/features/chat/ChatWorkspaceStageChrome.module.css'
@@ -124,6 +126,7 @@ export function ChatBrowserStageSurface({
   const [artifactsPanelOpen, setArtifactsPanelOpen] = useState(false)
   const [browserSideChatOpen, setBrowserSideChatOpen] = useState(true)
   const [browserSideChatWidth, setBrowserSideChatWidth] = useState(DefaultBrowserSideChatWidth)
+  const [topBarControlsHost, setTopBarControlsHost] = useState<Nullable<HTMLElement>>(null)
   const browserSideChatWidthRef = useRef(browserSideChatWidth)
   const handleOpenBrowserHome = useMemoizedFn(async (): Promise<void> => {
     await browserSurface.openBrowserHome()
@@ -206,6 +209,10 @@ export function ChatBrowserStageSurface({
     onDebugOpenChange?.(!debugOpen)
   }, [debugOpen, onDebugOpenChange])
 
+  useEffect(() => {
+    setTopBarControlsHost(document.getElementById(ChatWorkspaceStageTopBarControlsId))
+  }, [])
+
   const topBarControls = optionalWhenLazy(isBrowserLayoutActive, () => (
     <div className={workspaceStageStyles.workspaceStageControls}>
       <IconButton
@@ -235,10 +242,7 @@ export function ChatBrowserStageSurface({
     </div>
   ))
   const browserHeaderTrailingActions = optionalWhenLazy(isBrowserLayoutActive, () => (
-    <>
-      {stageToolbarSlot}
-      {topBarControls}
-    </>
+    <>{stageToolbarSlot}</>
   ))
   const browserHeaderControls = optionalWhenLazy(isBrowserLayoutActive, () => (
     <Suspense fallback={null}>
@@ -341,6 +345,9 @@ export function ChatBrowserStageSurface({
           </>
         }
       />
+      {isBrowserLayoutActive && topBarControlsHost
+        ? createPortal(topBarControls, topBarControlsHost)
+        : null}
       {browserChatPopout}
     </>
   )

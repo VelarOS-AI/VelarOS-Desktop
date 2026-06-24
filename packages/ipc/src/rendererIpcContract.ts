@@ -26,6 +26,7 @@ import type {
   ChatContextRetrievalIndexDiagnostics,
   ChatContextRetrievalIndexDiagnosticsRequest,
   ChatDevSessionUpsertEvent,
+  ChatHookSendTaskEvent,
   ChatLoadOlderMessagesRequest,
   ChatLoadOlderMessagesResponse,
   ChatLoadWorkerThreadDetailRequest,
@@ -131,13 +132,6 @@ import type {
   SystemRestoreWorkspaceCheckpointResult,
   SystemRevealPathResult,
   SystemRollbackFileChangeResult,
-  SystemSafetyAlertActionRequest,
-  SystemSafetyAlertActionResult,
-  SystemSafetyAlertEvent,
-  SystemSafetyChatMessageRequest,
-  SystemSafetyChatMessageResult,
-  SystemSafetyEvaluationRequest,
-  SystemSafetyEvaluationResult,
   SystemSessionBackgroundTasksTerminateResult,
   SystemShellEnvironmentRefreshResult,
   SystemToolInstallRequest,
@@ -163,6 +157,10 @@ import type {
   SystemWorkspaceRootScope,
   ToolOverview,
   ValidateProviderRuntimeRequest,
+  VelarHookCommand,
+  VelarHookCommandResult,
+  VelarHookEventQuery,
+  VelarHookSnapshot,
   WorkbenchCreateEntryRequest,
   WorkbenchDeleteEntryRequest,
   WorkbenchDeleteEntryResult,
@@ -301,6 +299,10 @@ export interface RendererIpcMethodTable {
   relaySubAgentGuidance: (
     request: ExecutionRelaySubAgentGuidanceRequest
   ) => Promise<Result<ExecutionRelaySubAgentGuidanceResult>>
+  listVelarHookEvents: (query?: VelarHookEventQuery) => Promise<Result<VelarHookSnapshot>>
+  invokeVelarHookCommand: (
+    command: VelarHookCommand
+  ) => Promise<Result<VelarHookCommandResult>>
   listWorkbenchDirectory: (
     request: WorkbenchListDirectoryRequest
   ) => Promise<Result<WorkbenchListDirectoryResult>>
@@ -426,6 +428,7 @@ export interface RendererIpcMethodTable {
   onStreamDelta: (cb: (envelope: ChatStreamDeltaEnvelope) => void) => () => void
   onStreamEvent: (cb: (envelope: ChatStreamEventEnvelope) => void) => () => void
   onDevSessionUpsert: (cb: (event: ChatDevSessionUpsertEvent) => void) => () => void
+  onHookSendTask: (cb: (event: ChatHookSendTaskEvent) => void) => () => void
   getChatStreamSnapshots: (request?: ChatStreamSnapshotRequest) => Promise<ChatStreamSnapshot[]>
   onBrowserSiteChanged: (cb: (event: SystemBrowserSiteChangedEvent) => void) => () => void
 
@@ -553,16 +556,6 @@ export interface RendererIpcMethodTable {
     limit?: number
   }) => Promise<Result<SystemBackgroundTaskRecord[]>>
   onBackgroundTasksChanged: (cb: (event: SystemBackgroundTasksChangedEvent) => void) => () => void
-  onSystemSafetyAlert: (cb: (event: SystemSafetyAlertEvent) => void) => () => void
-  evaluateSystemSafety: (
-    request: SystemSafetyEvaluationRequest
-  ) => Promise<Result<SystemSafetyEvaluationResult>>
-  applySystemSafetyAction: (
-    request: SystemSafetyAlertActionRequest
-  ) => Promise<Result<SystemSafetyAlertActionResult>>
-  sendSystemSafetyChatMessage: (
-    request: SystemSafetyChatMessageRequest
-  ) => Promise<Result<SystemSafetyChatMessageResult>>
   terminateBackgroundTask: (
     sessionId: string,
     taskId: string,
@@ -717,6 +710,7 @@ export interface RendererIpcApi {
     | 'onStreamDelta'
     | 'onStreamEvent'
     | 'onDevSessionUpsert'
+    | 'onHookSendTask'
     | 'getChatStreamSnapshots'
     | 'onMemoryBackgroundJobFinished'
     | 'createMemoryFromChatQa'
@@ -728,13 +722,10 @@ export interface RendererIpcApi {
     | 'listBackgroundTasks'
     | 'listAllBackgroundTasks'
     | 'onBackgroundTasksChanged'
-    | 'onSystemSafetyAlert'
-    | 'evaluateSystemSafety'
-    | 'applySystemSafetyAction'
-    | 'sendSystemSafetyChatMessage'
     | 'terminateBackgroundTask'
     | 'terminateSessionBackgroundTasks'
   >
+  hooks: RendererIpcMethodPick<'listVelarHookEvents' | 'invokeVelarHookCommand'>
   scheduler: RendererIpcMethodPick<
     | 'listScheduledTasks'
     | 'getScheduledTask'

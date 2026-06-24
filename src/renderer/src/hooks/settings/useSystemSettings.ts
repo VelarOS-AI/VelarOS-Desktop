@@ -11,8 +11,6 @@ import type {
   SystemAdvancedRuntimeConfig,
   SystemDefaultEditorId,
   SystemDefaultEditorOption,
-  SystemSafetyConfig,
-  SystemSafetyMode,
 } from '@velaros/core/types'
 import { type SelectOption } from '@velaros/ui/primitives/forms/Select'
 
@@ -179,19 +177,6 @@ export interface UseSystemSettingsReturn {
       onChange: (value: boolean) => void
     }
     contextAttentionRouterMode: SystemSettingsSelectControl<ContextAttentionRouterMode> & {
-      label: string
-      hint: string
-    }
-  }
-  systemSafety: {
-    title: string
-    enabled: {
-      label: string
-      hint: string
-      value: boolean
-      onChange: (value: boolean) => void
-    }
-    mode: SystemSettingsSelectControl<SystemSafetyMode> & {
       label: string
       hint: string
     }
@@ -367,7 +352,6 @@ export function useSystemSettings(): UseSystemSettingsReturn {
   const systemConfig = useSystemConfig()
   const { autoVerificationMode, setAutoVerificationMode } = systemConfig.execution
   const { config: browserConfig, setConfig: setBrowserConfig } = systemConfig.browser
-  const { config: systemSafety, setConfig: setSystemSafetyConfig } = systemConfig.systemSafety
   const { config: advancedRuntime, setConfig: setAdvancedRuntimeConfig } =
     systemConfig.advancedRuntime
   const { config: projectDiscovery, setConfig: setProjectDiscoveryConfig } =
@@ -448,19 +432,6 @@ export function useSystemSettings(): UseSystemSettingsReturn {
       ] satisfies Array<SelectOption<ContextAttentionRouterMode>>,
     [t]
   )
-
-  const systemSafetyModeOptions = useMemo(
-    () =>
-      [
-        { value: 'protective' as const, label: t('settings.systemSafetyModeProtectiveLabel') },
-        { value: 'observe' as const, label: t('settings.systemSafetyModeObserveLabel') },
-      ] satisfies Array<SelectOption<SystemSafetyMode>>,
-    [t]
-  )
-
-  const updateSystemSafetyConfig = useMemoizedFn((patch: Partial<SystemSafetyConfig>): void => {
-    void setSystemSafetyConfig(patch)
-  })
 
   const updateAdvancedRuntimeConfig = useMemoizedFn(
     (patch: Partial<SystemAdvancedRuntimeConfig>): void => {
@@ -590,26 +561,6 @@ export function useSystemSettings(): UseSystemSettingsReturn {
         options: contextAttentionRouterModeOptions,
         onChange: (contextAttentionRouterMode) => {
           updateAdvancedRuntimeConfig({ contextAttentionRouterMode })
-        },
-      },
-    },
-    systemSafety: {
-      title: t('settings.systemSafetyLabel'),
-      enabled: {
-        label: t('settings.systemSafetyEnabledLabel'),
-        hint: t('settings.systemSafetyEnabledHint'),
-        value: systemSafety.enabled,
-        onChange: (enabled) => {
-          updateSystemSafetyConfig({ enabled })
-        },
-      },
-      mode: {
-        label: t('settings.systemSafetyModeLabel'),
-        hint: t('settings.systemSafetyModeHint'),
-        value: systemSafety.mode,
-        options: systemSafetyModeOptions,
-        onChange: (mode) => {
-          updateSystemSafetyConfig({ mode })
         },
       },
     },

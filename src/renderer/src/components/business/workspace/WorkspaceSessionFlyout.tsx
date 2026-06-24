@@ -70,7 +70,6 @@ export function WorkspaceSessionFlyout({
     error,
     isBrowserStartPageActive = false,
     isSystemWorkspaceActive,
-    isMutating,
     workspaceRoots,
   } = workspace
   const projectRoots = workspaceRoots.filter((root) => isProjectWorkspaceRootSource(root.source))
@@ -198,7 +197,7 @@ export function WorkspaceSessionFlyout({
   const renderFlatWorkspaceItems = (menu: BusinessCascadingMenuRenderProps): ReactNode => (
     <>
       <HoverRevealRow<HTMLButtonElement>
-        disabled={isMutating}
+        disabled={isSystemWorkspaceActive}
         revealClassName={styles.workspaceHoverPreview}
         reveal={renderWorkspaceRevealContent({
           label: t('workspace.systemRoot'),
@@ -219,7 +218,7 @@ export function WorkspaceSessionFlyout({
             data-selected={optionalWhenLazy(isSystemWorkspaceActive, () => 'true')}
             aria-current={optionalWhenLazy(isSystemWorkspaceActive, () => 'true')}
             aria-disabled={isSystemWorkspaceActive}
-            disabled={isMutating}
+            disabled={isSystemWorkspaceActive}
             title={t('workspace.systemRoot')}
             onClick={() => {
               if (isSystemWorkspaceActive) return
@@ -252,7 +251,7 @@ export function WorkspaceSessionFlyout({
         return (
           <HoverRevealRow<HTMLButtonElement>
             key={root.path}
-            disabled={isMutating}
+            disabled={selected}
             revealClassName={styles.workspaceHoverPreview}
             reveal={renderWorkspaceRevealContent({
               label,
@@ -273,7 +272,7 @@ export function WorkspaceSessionFlyout({
                 data-selected={optionalWhenLazy(selected, () => 'true')}
                 aria-current={optionalWhenLazy(selected, () => 'true')}
                 aria-disabled={selected}
-                disabled={isMutating}
+                disabled={selected}
                 title={root.path}
                 onClick={() => {
                   if (selected) return
@@ -306,7 +305,7 @@ export function WorkspaceSessionFlyout({
         return (
           <HoverRevealRow<HTMLButtonElement>
             key={url}
-            disabled={isMutating}
+            disabled={active}
             revealClassName={styles.workspaceHoverPreview}
             reveal={renderWorkspaceRevealContent({
               label,
@@ -327,7 +326,7 @@ export function WorkspaceSessionFlyout({
                 data-selected={optionalWhenLazy(active, () => 'true')}
                 aria-current={optionalWhenLazy(active, () => 'true')}
                 aria-disabled={active}
-                disabled={isMutating}
+                disabled={active}
                 title={url}
                 onClick={() => {
                   if (active) return
@@ -354,7 +353,7 @@ export function WorkspaceSessionFlyout({
 
       {!hasBrowserSiteUrls && (
         <HoverRevealRow<HTMLButtonElement>
-          disabled={isMutating}
+          disabled={isBrowserStartPageActive}
           revealClassName={styles.workspaceHoverPreview}
           reveal={renderWorkspaceRevealContent({
             label: t('workspace.browserSite'),
@@ -375,7 +374,7 @@ export function WorkspaceSessionFlyout({
               data-selected={optionalWhenLazy(isBrowserStartPageActive, () => 'true')}
               aria-current={optionalWhenLazy(isBrowserStartPageActive, () => 'true')}
               aria-disabled={isBrowserStartPageActive}
-              disabled={isMutating}
+              disabled={isBrowserStartPageActive}
               title={t('workspace.browserSite')}
               onClick={() => {
                 if (isBrowserStartPageActive) return
@@ -421,7 +420,7 @@ export function WorkspaceSessionFlyout({
         anchor={({ getAnchorProps }) =>
           trigger(
             getAnchorProps<HTMLButtonElement>({
-              disabled: isMutating,
+              disabled: false,
             })
           )
         }
@@ -457,7 +456,7 @@ export function WorkspaceSessionFlyout({
       anchor={({ getAnchorProps }) =>
         trigger(
           getAnchorProps<HTMLButtonElement>({
-            disabled: isMutating,
+            disabled: false,
           })
         )
       }
@@ -475,7 +474,7 @@ export function WorkspaceSessionFlyout({
               data-selected={optionalWhenLazy(isSystemWorkspaceActive, () => 'true')}
               aria-current={optionalWhenLazy(isSystemWorkspaceActive, () => 'true')}
               aria-disabled={isSystemWorkspaceActive}
-              disabled={isMutating}
+              disabled={isSystemWorkspaceActive}
               onClick={() => {
                 if (isSystemWorkspaceActive) return
 
@@ -497,7 +496,7 @@ export function WorkspaceSessionFlyout({
                   className: `${menu.classes.item} ${styles.menuItemButton}`,
                   role: 'menuitem',
                 })}
-                disabled={isMutating}
+                disabled={false}
               >
                 <span className={menu.classes.itemLabel}>{t('workspace.projectRoot')}</span>
                 <span className={menu.classes.count}>{projectRoots.length}</span>
@@ -514,7 +513,7 @@ export function WorkspaceSessionFlyout({
                     className: `${menu.classes.item} ${styles.menuItemButton}`,
                     role: 'menuitem',
                   })}
-                  disabled={isMutating}
+                  disabled={false}
                 >
                   <span className={menu.classes.itemLabel}>{t('workspace.browserSite')}</span>
                   <span className={menu.classes.count}>{browserSiteUrls.length}</span>
@@ -531,7 +530,7 @@ export function WorkspaceSessionFlyout({
                   data-selected={optionalWhenLazy(isBrowserStartPageActive, () => 'true')}
                   aria-current={optionalWhenLazy(isBrowserStartPageActive, () => 'true')}
                   aria-disabled={isBrowserStartPageActive}
-                  disabled={isMutating}
+                  disabled={isBrowserStartPageActive}
                   onClick={() => {
                     if (isBrowserStartPageActive) return
 
@@ -572,7 +571,7 @@ export function WorkspaceSessionFlyout({
                         return (
                           <HoverRevealRow<HTMLButtonElement>
                             key={url}
-                            disabled={isMutating}
+                            disabled={active}
                             revealClassName={styles.workspaceHoverPreview}
                             reveal={renderWorkspaceRevealContent({ label, selected: active })}
                           >
@@ -587,7 +586,7 @@ export function WorkspaceSessionFlyout({
                                 role="option"
                                 aria-selected={active}
                                 aria-disabled={active}
-                                disabled={isMutating}
+                                disabled={active}
                                 onClick={() => {
                                   if (active) return
 
@@ -615,7 +614,7 @@ export function WorkspaceSessionFlyout({
                         return (
                           <HoverRevealRow<HTMLButtonElement>
                             key={root.path}
-                            disabled={isMutating}
+                            disabled={selected}
                             revealClassName={styles.workspaceHoverPreview}
                             reveal={renderWorkspaceRevealContent({ label, selected })}
                           >
@@ -630,7 +629,7 @@ export function WorkspaceSessionFlyout({
                                 role="option"
                                 aria-selected={selected}
                                 aria-disabled={selected}
-                                disabled={isMutating}
+                                disabled={selected}
                                 onClick={() => {
                                   if (selected) return
 

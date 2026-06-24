@@ -615,7 +615,6 @@ export function ChatCommandConsoleSurface({
         >
           <header className={styles.panelHeader} {...panelHeaderDragProps}>
             <div className={styles.panelTitle}>
-              <TerminalWindowIcon size={15} />
               <Text>{t('devWorkbench.backgroundConsoleTitle')}</Text>
             </div>
             <div className={styles.panelHeaderActions}>

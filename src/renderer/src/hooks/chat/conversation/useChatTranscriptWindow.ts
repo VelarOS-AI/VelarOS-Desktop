@@ -29,6 +29,7 @@ const ScrollEdgeThreshold = 8
 interface UseChatTranscriptWindowOptions {
   messages: ChatMessage[]
   sessionId: string
+  workspaceContextId: string
   scrollRef: RefObject<Nullable<HTMLDivElement>>
   transcriptNavigationRef: RefObject<Nullable<ChatTranscriptNavigationHandle>>
   hasOlderMessages?: boolean
@@ -147,6 +148,7 @@ function collectRenderedSectionTops(scrollEl: HTMLDivElement): SectionMetric[] {
 export function useChatTranscriptWindow({
   messages,
   sessionId,
+  workspaceContextId,
   scrollRef,
   transcriptNavigationRef,
   hasOlderMessages = false,
@@ -154,6 +156,7 @@ export function useChatTranscriptWindow({
 }: UseChatTranscriptWindowOptions): UseChatTranscriptWindowReturn {
   const [state, setState] = useState<TranscriptWindowState>(InitialWindowState)
   const pendingScrollRef = useRef<Nullable<PendingScroll>>(null)
+  const transcriptWindowScopeKey = `${sessionId}:workspace:${workspaceContextId}`
 
   const sectionStarts = useMemo(() => computeSectionStarts(messages), [messages])
   const range = useMemo(
@@ -171,11 +174,11 @@ export function useChatTranscriptWindow({
   const hasOlderRef = useLatest(hasOlderMessages)
   const loadOlderRef = useLatest(onLoadOlderMessages)
 
-  // 切换会话时重置为末尾跟随窗口。
+  // 切换会话或 workspace context 时重置为末尾跟随窗口。
   useEffect(() => {
     pendingScrollRef.current = null
     setState(InitialWindowState)
-  }, [sessionId])
+  }, [transcriptWindowScopeKey])
 
   const queueScroll = useCallback(
     (pending: PendingScroll, next: Partial<TranscriptWindowState>): void => {

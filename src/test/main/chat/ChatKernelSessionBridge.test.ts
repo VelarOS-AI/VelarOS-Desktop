@@ -391,6 +391,44 @@ test('ChatKernelSessionBridge cancel aborts immediately and waits for lane clean
   assert.equal(cancelSettled, true)
 })
 
+test('ChatKernelSessionBridge session cancel aborts known workspace context scopes', async () => {
+  const firstStarted = createDeferred()
+  const firstRelease = createDeferred()
+  const aborts: string[] = []
+  const bridge = new ChatKernelSessionBridge({
+    executionService: {
+      abortSourceSession: (sessionId: string, workspaceContextId?: string | null) => {
+        aborts.push(`${sessionId}:${workspaceContextId ?? 'none'}`)
+        return true
+      },
+      provideGuidanceForSourceSession: async () => undefined,
+      provideInputForSourceSession: () => undefined,
+      resolveConfirmationForSourceSession: () => undefined,
+      hasPendingInteractionForSourceSession: () => false,
+    } as any,
+    executionCoordinator: {
+      run: async () => {
+        firstStarted.resolve()
+        await firstRelease.promise
+      },
+    },
+  })
+
+  await bridge.send({} as any, {
+    sessionId: 'session-cancel-context',
+    workspaceContextId: 'ctx-a',
+    messages: [{ messageId: 'message-1', role: 'user', textBlocks: ['first'], toolCalls: [] }],
+  } as any)
+  await firstStarted.promise
+
+  const cancelPromise = bridge.cancel('session-cancel-context')
+  await waitEventLoopTurns(2)
+
+  assert.deepEqual(aborts, ['session-cancel-context:ctx-a'])
+  firstRelease.resolve()
+  assert.deepEqual(await cancelPromise, { aborted: true })
+})
+
 test('ChatKernelSessionBridge preserves sends admitted after the cancel boundary', async () => {
   const inputStore = new InMemoryKernelSessionInputStore()
   const firstStarted = createDeferred()

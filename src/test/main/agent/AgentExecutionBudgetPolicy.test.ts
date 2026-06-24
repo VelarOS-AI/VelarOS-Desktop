@@ -30,8 +30,8 @@ test('execution wall clock and sub-agent budgets support complex tasks without d
   assert.equal(GoalExecutionWallClockDeadlineMs, 24 * 60 * 60_000)
   assert.equal(DefaultSubAgentSoftDeadlineMs, 20 * 60_000)
   assert.equal(DefaultMaxSubAgentsPerExecution, 32)
-  assert.equal(SoloLoopMaxTurnsHardCap, Number.MAX_SAFE_INTEGER)
-  assert.equal(SubAgentMaxTurnsHardCap, Number.MAX_SAFE_INTEGER)
+  assert.equal(SoloLoopMaxTurnsHardCap, 150)
+  assert.equal(SubAgentMaxTurnsHardCap, 80)
 })
 
 test('AgentRunner keeps a wall-clock deadline for goal mode executions', () => {

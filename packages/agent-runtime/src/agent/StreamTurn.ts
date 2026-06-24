@@ -233,6 +233,7 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
           assistantContent = await this.connectionRetryHelper.runWithConnectionRetry(
             async () => {
               this.resetTurnState(turnState)
+              args.abortSignal.throwIfAborted()
               // TODO[主链路-41]: 本轮真正发起 LLM 流式请求；system/history/tools/model 都在这里交给统一请求层，重试边界由 AgentConnectionRetryHelper 控制。
               args.events.emitRuntime(ChatRuntimeEvents.phase('requesting-model'))
               this.log.info('model request start', {
@@ -380,6 +381,7 @@ class StreamTurn<TToolContext extends StreamTurnToolContext = StreamTurnToolCont
                 providerTurnReducer,
                 args.onProviderTurnSnapshot
               )
+              args.abortSignal.throwIfAborted()
               const stream = this.modelRequestService.openAgentStreamTurn<ToolSet>(
                 applyModelRequestPolicy(
                   {

@@ -53,6 +53,7 @@ function readHostWidth(host: Nullable<HTMLDivElement>): Nullable<number> {
 export interface WidgetFrameProps {
   html: string
   artifactId?: string
+  fitViewportWidth?: boolean
   patches?: readonly HtmlArtifactRenderPatch[]
   patchRevision?: number
   initialHeight: number
@@ -65,6 +66,7 @@ export interface WidgetFrameProps {
 export function WidgetFrame({
   html,
   artifactId,
+  fitViewportWidth = false,
   patches = [],
   patchRevision = patches.length,
   initialHeight,
@@ -279,6 +281,7 @@ export function WidgetFrame({
 
       const nextFit = resolveHtmlArtifactFrameFit({
         fallbackHeight: initialHeight,
+        preferViewportWidth: fitViewportWidth,
         maxViewportWidth,
         naturalHeight,
         naturalWidth,

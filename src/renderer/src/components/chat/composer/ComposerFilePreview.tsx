@@ -1,6 +1,6 @@
 import { memo, useMemo } from 'react'
 import { XIcon } from '@phosphor-icons/react'
-import type { ReactElement } from 'react'
+import type { KeyboardEvent, MouseEvent, ReactElement } from 'react'
 
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 import { FileTypeIcon } from '@velaros/ui/primitives/display/FileTypeIcon'
@@ -21,6 +21,7 @@ export interface ComposerFilePreviewProps {
   onPreviewImageSubsetIndex: (imageSubsetIndex: number) => void
   /** 完整文件数组内的索引，用于移除文件。 */
   onRemoveFileAtFilesIndex: (filesIndex: number) => void
+  onOpenFile?: (file: File) => void | Promise<void>
 }
 
 interface ComposerFilePreviewEntry {
@@ -62,6 +63,7 @@ function ComposerFilePreviewInner({
   removeFileLabel,
   onPreviewImageSubsetIndex,
   onRemoveFileAtFilesIndex,
+  onOpenFile,
 }: ComposerFilePreviewProps): Nullable<ReactElement> {
   const { imageEntries, otherEntries } = useMemo(
     () => buildComposerFilePreviewModel(files),
@@ -84,31 +86,56 @@ function ComposerFilePreviewInner({
             removeLabel={removeFileLabel}
           />
         ))}
-        {otherEntries.map(({ file, index: filesIndex }) => (
-          <Inline key={`${file.name}-${filesIndex}-${file.size}`} className={styles.fileChip} gap="sm">
-            <FileTypeIcon
-              fileName={file.name}
-              mediaType={file.type}
-              size={14}
-              className={styles.fileChipIcon}
-            />
-            <div className={styles.fileChipMeta}>
-              <div className={styles.fileChipName} title={file.name}>
-                {file.name}
-              </div>
-              <div className={styles.fileChipSize}>{formatChatInputFileSize(file.size)}</div>
-            </div>
-            <IconButton
-              label={removeFileLabel}
-              size="icon-sm"
-              onClick={() => onRemoveFileAtFilesIndex(filesIndex)}
-              disabled={disabled}
-              className={styles.fileChipRemove}
+        {otherEntries.map(({ file, index: filesIndex }) => {
+          const isOpenable = !!onOpenFile
+
+          return (
+            <Inline
+              key={`${file.name}-${filesIndex}-${file.size}`}
+              className={styles.fileChip}
+              gap="sm"
+              role={isOpenable ? 'button' : undefined}
+              tabIndex={isOpenable ? 0 : undefined}
+              data-openable={isOpenable ? 'true' : undefined}
+              onClick={isOpenable ? () => onOpenFile(file) : undefined}
+              onKeyDown={
+                isOpenable
+                  ? (event: KeyboardEvent<HTMLDivElement>) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault()
+                        void onOpenFile(file)
+                      }
+                    }
+                  : undefined
+              }
             >
-              <XIcon size={12} />
-            </IconButton>
-          </Inline>
-        ))}
+              <FileTypeIcon
+                fileName={file.name}
+                mediaType={file.type}
+                size={14}
+                className={styles.fileChipIcon}
+              />
+              <div className={styles.fileChipMeta}>
+                <div className={styles.fileChipName} title={file.name}>
+                  {file.name}
+                </div>
+                <div className={styles.fileChipSize}>{formatChatInputFileSize(file.size)}</div>
+              </div>
+              <IconButton
+                label={removeFileLabel}
+                size="icon-sm"
+                onClick={(event: MouseEvent<HTMLButtonElement>) => {
+                  event.stopPropagation()
+                  onRemoveFileAtFilesIndex(filesIndex)
+                }}
+                disabled={disabled}
+                className={styles.fileChipRemove}
+              >
+                <XIcon size={12} />
+              </IconButton>
+            </Inline>
+          )
+        })}
       </Inline>
     </Stack>
   )

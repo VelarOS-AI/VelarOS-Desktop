@@ -6,7 +6,6 @@ import { backgroundJobTools } from './BackgroundJobs.tool'
 import { categoriesTools } from './Categories.tool'
 import { contextRetrievalTools } from './ContextRetrieval.tool'
 import { dispatchAgentTools } from './DispatchAgent.tool'
-import { emergencyStopSessionTools } from './EmergencyStopSession.tool'
 import { goalTools } from './Goals.tool'
 import { plansTools } from './Plans.tool'
 import { runProfilesTools } from './RunProfiles.tool'
@@ -27,7 +26,6 @@ const rawBuiltinTools = {
   ...userActionCardTools,
   ...scheduledTaskTools,
   ...dispatchAgentTools,
-  ...emergencyStopSessionTools,
   ...backgroundJobTools,
   ...contextRetrievalTools,
   ...goalTools,

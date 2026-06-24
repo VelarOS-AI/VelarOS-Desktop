@@ -4,13 +4,15 @@ import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 
 export interface ChatInputCoreProps {
   filePreview: ReactNode
+  topSlot?: ReactNode
   inputArea: ReactNode
 }
 
-function ChatInputCoreInner({ filePreview, inputArea }: ChatInputCoreProps): ReactElement {
+function ChatInputCoreInner({ filePreview, topSlot, inputArea }: ChatInputCoreProps): ReactElement {
   return (
     <>
       {filePreview}
+      {topSlot}
       <div className={styles.textareaWrapper}>{inputArea}</div>
     </>
   )

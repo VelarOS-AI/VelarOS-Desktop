@@ -1198,6 +1198,15 @@ export interface ChatDevSessionUpsertEvent {
   isStreaming?: boolean
 }
 
+export interface ChatHookSendTaskEvent {
+  sessionId: string
+  workspaceContextId?: LooseOptional<string>
+  workspaceRoot?: LooseOptional<string>
+  messageId: string
+  message: string
+  timestamp: number
+}
+
 export type BackendLogNotificationLevel = 'warn' | 'error' | 'fatal'
 export type BackendLogNotificationTone = 'warning' | 'error'
 
@@ -1237,6 +1246,8 @@ export interface ValidateProviderRuntimeRequest {
   defaultModel?: string
   adapter?: LooseOptional<AgentProviderAdapterConfig>
 }
+
+export * from './hooks'
 
 // ─── 配置 ─────────────────────────────────────────────────────────────────────
 

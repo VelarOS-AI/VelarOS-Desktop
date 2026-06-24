@@ -45,7 +45,7 @@ interface EnqueueQueuedComposerDraftInput {
 
 interface UseQueuedComposerDraftsOptions {
   isRunBlocked: boolean
-  sessionId: string
+  scopeId: string
   submitDraft: (draft: QueuedComposerDraft) => Promise<boolean>
 }
 
@@ -83,59 +83,59 @@ export function setQueuedComposerDraftScopeValue(
 
 export function useQueuedComposerDrafts({
   isRunBlocked,
-  sessionId,
+  scopeId,
   submitDraft,
 }: UseQueuedComposerDraftsOptions) {
-  const [draftsBySession, setDraftsBySession] = useState<Record<string, QueuedComposerDraft[]>>({})
-  const [drainingDraftIdsBySession, setDrainingDraftIdsBySession] = useState<
+  const [draftsByScope, setDraftsByScope] = useState<Record<string, QueuedComposerDraft[]>>({})
+  const [drainingDraftIdsByScope, setDrainingDraftIdsByScope] = useState<
     Record<string, string>
   >({})
-  const [blockedDraftIdsBySession, setBlockedDraftIdsBySession] = useState<Record<string, string>>(
+  const [blockedDraftIdsByScope, setBlockedDraftIdsByScope] = useState<Record<string, string>>(
     {}
   )
-  const sessionIdRef = useLatest(sessionId)
+  const scopeIdRef = useLatest(scopeId)
   const submitDraftLatest = useLatest(submitDraft)
   const drafts = useMemo(
-    () => draftsBySession[sessionId] ?? EmptyQueuedComposerDrafts,
-    [draftsBySession, sessionId]
+    () => draftsByScope[scopeId] ?? EmptyQueuedComposerDrafts,
+    [draftsByScope, scopeId]
   )
-  const drainingDraftId = getQueuedComposerDraftScopeValue(drainingDraftIdsBySession, sessionId)
-  const blockedDraftId = getQueuedComposerDraftScopeValue(blockedDraftIdsBySession, sessionId)
+  const drainingDraftId = getQueuedComposerDraftScopeValue(drainingDraftIdsByScope, scopeId)
+  const blockedDraftId = getQueuedComposerDraftScopeValue(blockedDraftIdsByScope, scopeId)
 
   function setScopedDrainingDraftId(scopeId: string, value: Nullable<string>): void {
-    setDrainingDraftIdsBySession((previous) =>
+    setDrainingDraftIdsByScope((previous) =>
       setQueuedComposerDraftScopeValue(previous, scopeId, value)
     )
   }
 
   function setScopedBlockedDraftId(scopeId: string, value: Nullable<string>): void {
-    setBlockedDraftIdsBySession((previous) =>
+    setBlockedDraftIdsByScope((previous) =>
       setQueuedComposerDraftScopeValue(previous, scopeId, value)
     )
   }
 
   function clearCurrentBlockedDraftIdIf(id: string): void {
-    setBlockedDraftIdsBySession((previous) => {
-      const current = getQueuedComposerDraftScopeValue(previous, sessionId)
-      return setQueuedComposerDraftScopeValue(previous, sessionId, current === id ? null : current)
+    setBlockedDraftIdsByScope((previous) => {
+      const current = getQueuedComposerDraftScopeValue(previous, scopeId)
+      return setQueuedComposerDraftScopeValue(previous, scopeId, current === id ? null : current)
     })
   }
 
   function updateCurrentDrafts(
     updater: (items: QueuedComposerDraft[]) => QueuedComposerDraft[]
   ): void {
-    setDraftsBySession((previous) => {
-      const currentItems = previous[sessionId] ?? EmptyQueuedComposerDrafts
+    setDraftsByScope((previous) => {
+      const currentItems = previous[scopeId] ?? EmptyQueuedComposerDrafts
       const nextItems = updater(currentItems)
-      const nextBySession = { ...previous }
+      const nextByScope = { ...previous }
 
       if (!nextItems.isEmpty) {
-        nextBySession[sessionId] = nextItems
+        nextByScope[scopeId] = nextItems
       } else {
-        delete nextBySession[sessionId]
+        delete nextByScope[scopeId]
       }
 
-      return nextBySession
+      return nextByScope
     })
   }
 
@@ -158,7 +158,7 @@ export function useQueuedComposerDrafts({
         createdAt: Date.now(),
       },
     ])
-    setScopedBlockedDraftId(sessionId, null)
+    setScopedBlockedDraftId(scopeId, null)
   }
 
   function moveDraft(id: string, direction: 'up' | 'down'): void {
@@ -173,7 +173,7 @@ export function useQueuedComposerDrafts({
       nextItems.splice(targetIndex, 0, item)
       return nextItems
     })
-    setScopedBlockedDraftId(sessionId, null)
+    setScopedBlockedDraftId(scopeId, null)
   }
 
   function updateDraft(id: string, value: string): void {
@@ -196,51 +196,51 @@ export function useQueuedComposerDrafts({
   async function runDraftNow(id: string): Promise<void> {
     if (isRunBlocked || drainingDraftId) return
 
-    const owningSessionId = sessionId
+    const owningScopeId = scopeId
 
     const draft = drafts.find((item) => item.id === id)
     if (!draft) return
 
-    setScopedBlockedDraftId(owningSessionId, null)
-    setScopedDrainingDraftId(owningSessionId, draft.id)
+    setScopedBlockedDraftId(owningScopeId, null)
+    setScopedDrainingDraftId(owningScopeId, draft.id)
     try {
       const sent = await submitDraftLatest.current(draft)
 
-      if (sessionIdRef.current !== owningSessionId) return
+      if (scopeIdRef.current !== owningScopeId) return
 
       if (sent) {
         removeDraft(draft.id)
       } else {
-        setScopedBlockedDraftId(owningSessionId, draft.id)
+        setScopedBlockedDraftId(owningScopeId, draft.id)
       }
     } finally {
-      setScopedDrainingDraftId(owningSessionId, null)
+      setScopedDrainingDraftId(owningScopeId, null)
     }
   }
 
   useEffect(() => {
     const nextDraft = toNullable(drafts[0])
-    const owningSessionId = sessionId
+    const owningScopeId = scopeId
 
     if (!nextDraft || isRunBlocked || drainingDraftId || blockedDraftId === nextDraft.id) return
 
-    setScopedDrainingDraftId(owningSessionId, nextDraft.id)
+    setScopedDrainingDraftId(owningScopeId, nextDraft.id)
     void (async () => {
       try {
         const sent = await submitDraftLatest.current(nextDraft)
 
-        if (sessionIdRef.current !== owningSessionId) return
+        if (scopeIdRef.current !== owningScopeId) return
 
         if (sent) {
           removeDraft(nextDraft.id)
         } else {
-          setScopedBlockedDraftId(owningSessionId, nextDraft.id)
+          setScopedBlockedDraftId(owningScopeId, nextDraft.id)
         }
       } finally {
-        setScopedDrainingDraftId(owningSessionId, null)
+        setScopedDrainingDraftId(owningScopeId, null)
       }
     })()
-  }, [blockedDraftId, drafts, drainingDraftId, isRunBlocked, sessionId])
+  }, [blockedDraftId, drafts, drainingDraftId, isRunBlocked, scopeId])
 
   return {
     drafts,

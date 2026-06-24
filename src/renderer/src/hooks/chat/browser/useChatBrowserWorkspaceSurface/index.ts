@@ -25,6 +25,16 @@ export type {
   UseChatBrowserWorkspaceSurfaceReturn,
 } from '@hooks/chat/browser/useChatBrowserWorkspaceSurface/types'
 
+export function resolveChatBrowserWorkspaceSurfaceScopeId(
+  sessionId: string,
+  workspaceContextId?: LooseOptional<string>
+): string {
+  const normalizedWorkspaceContextId = workspaceContextId?.trim()
+  if (!normalizedWorkspaceContextId) return sessionId
+
+  return `${sessionId}:workspace:${normalizedWorkspaceContextId}`
+}
+
 export function useChatBrowserWorkspaceSurface({
   browserContext,
   enterBrowserSite,
@@ -33,17 +43,22 @@ export function useChatBrowserWorkspaceSurface({
   persistedBrowserNavigationHistoryIndex,
   persistedBrowserSiteUrls,
   sessionId,
+  workspaceContextId,
 }: UseChatBrowserWorkspaceSurfaceOptions): ChatBrowserWorkspaceSurfaceModel {
   const {
     browser: { config: browserConfig },
   } = useSystemConfig()
+  const browserSurfaceScopeId = resolveChatBrowserWorkspaceSurfaceScopeId(
+    sessionId,
+    workspaceContextId
+  )
   const browserSiteUrls = useMemo(
     () => deriveChatBrowserSiteUrls(browserContext, persistedBrowserSiteUrls),
     [browserContext, persistedBrowserSiteUrls]
   )
   const webviewPartition = useMemo(
-    () => createChatSessionWebviewPartition(sessionId),
-    [sessionId]
+    () => createChatSessionWebviewPartition(browserSurfaceScopeId),
+    [browserSurfaceScopeId]
   )
   const browserNavigationHistory = {
     entries: persistedBrowserNavigationHistory,
@@ -51,6 +66,7 @@ export function useChatBrowserWorkspaceSurface({
   }
   const stage = useBrowserPageStage({
     sessionId,
+    scopeId: browserSurfaceScopeId,
     browserContext,
     browserAutomationMode: browserConfig.automationMode,
     navigationHistory: browserNavigationHistory,

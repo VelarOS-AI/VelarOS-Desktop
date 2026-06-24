@@ -102,6 +102,7 @@ interface PrepareSoloRunPlanForTurnInput<TContext extends SoloRunPlanToolContext
   configuredTools?: readonly string[]
   roleAllowedTools: readonly string[]
   promptFeatures?: readonly ChatPromptFeatureId[]
+  goalMode?: boolean
   roleRuntime: SoloRunPlanRoleRuntime
   toolContext: TContext
   toolRegistry: SoloRunPlanToolRegistry<TContext>
@@ -144,7 +145,8 @@ interface SoloTurnPlanningSnapshot {
 }
 
 const PlanPromptFeatureId = 'plan' satisfies ChatPromptFeatureId
-const PlanModeRequiredToolNames = ['update_plan'] as const
+const PlanModeRequiredToolNames = ['update_plan', 'show_user_action_cards'] as const
+const GoalModeRequiredToolNames = ['get_goal', 'create_goal', 'update_goal'] as const
 
 function mergeToolCategoryCatalog(
   categories: ReadonlyArray<SoloRunPlanToolCategory<ToolDescriptor>>
@@ -210,12 +212,18 @@ function collectToolNamesFromCategories(
 
 function resolvePromptFeatureProtectedToolNames(input: {
   promptFeatures?: readonly ChatPromptFeatureId[]
+  goalMode?: boolean
   budgetOverrideToolNames: readonly string[]
 }): string[] {
   const toolNames = new Set(input.budgetOverrideToolNames)
 
   if (input.promptFeatures?.includes(PlanPromptFeatureId)) {
     for (const toolName of PlanModeRequiredToolNames) {
+      toolNames.add(toolName)
+    }
+  }
+  if (isTrue(input.goalMode)) {
+    for (const toolName of GoalModeRequiredToolNames) {
       toolNames.add(toolName)
     }
   }
@@ -296,6 +304,7 @@ function buildTurnPlanningSnapshotSignature(input: {
   budgetOverrideToolCategoryIds: readonly ToolCategoryId[]
   budgetOverrideToolNames: readonly string[]
   promptFeatures?: readonly ChatPromptFeatureId[]
+  goalMode?: boolean
   hasWorkspaceRoot: boolean
 }): string {
   return JSON.stringify({
@@ -311,6 +320,7 @@ function buildTurnPlanningSnapshotSignature(input: {
     budgetOverrideToolCategoryIds: sortedStrings(input.budgetOverrideToolCategoryIds),
     budgetOverrideToolNames: sortedStrings(input.budgetOverrideToolNames),
     promptFeatures: sortedStrings(input.promptFeatures ?? []),
+    goalMode: isTrue(input.goalMode),
     hasWorkspaceRoot: input.hasWorkspaceRoot,
   })
 }
@@ -361,6 +371,7 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
     input.toolContext.codingSession.getBudgetOverrideToolCategories()
   const budgetOverrideToolNames = resolvePromptFeatureProtectedToolNames({
     promptFeatures: input.promptFeatures,
+    goalMode: input.goalMode,
     budgetOverrideToolNames: input.toolContext.codingSession.getBudgetOverrideToolNames(),
   })
   const hasWorkspaceRoot = input.toolContext.hasWorkspaceRoot()
@@ -377,6 +388,7 @@ async function prepareSoloRunPlanForTurn<TContext extends SoloRunPlanToolContext
     budgetOverrideToolCategoryIds,
     budgetOverrideToolNames,
     promptFeatures: input.promptFeatures,
+    goalMode: input.goalMode,
     hasWorkspaceRoot,
   })
   const canReusePlanningSnapshot = toolAllocatorRequests.isEmpty

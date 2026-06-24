@@ -6,6 +6,7 @@ import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } 
 import type {
   ChatContextCompactionTrigger,
   ChatDevSessionUpsertEvent,
+  ChatHookSendTaskEvent,
   ChatMessage,
   ChatSessionContextView,
   MemoryBackgroundJobFinishedEvent,
@@ -37,6 +38,10 @@ import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
 import { saveSessionToDisk } from '../../../state/session/chatSessionDiskIO'
+import {
+  applyExecutionFailureToSession,
+  applyOptimisticUserMessageToSession,
+} from '../../../state/session/chatExecutionActions'
 import { shouldPersistChatSessionToDisk } from '../../../state/session/chatSessionPersistencePolicy.pure'
 import {
   appendTraceEvent,
@@ -726,6 +731,68 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   })
   const sendMessageRef = useLatest(sendMessage)
 
+  const handleHookSendTask = useMemoizedFn((event: ChatHookSendTaskEvent): void => {
+    const messageText = event.message.trim()
+    const sourceSession = stateRef.current.sessions.find((session) => session.id === event.sessionId)
+    if (!sourceSession || messageText.isBlank) return
+
+    const workspaceContextId =
+      event.workspaceContextId?.trim() || sourceSession.activeWorkspaceContextId
+    const targetSession = selectSessionWorkspaceContext(sourceSession, workspaceContextId)
+    const runId = genRunId()
+    const timestamp = event.timestamp || Date.now()
+    const userMessage: ChatMessage = {
+      id: event.messageId,
+      role: 'user',
+      runId,
+      turnId: runId,
+      blocks: [makeTextBlock(messageText)],
+      timestamp,
+    }
+    const nextMessages = targetSession.messages.some((message) => message.id === userMessage.id)
+      ? targetSession.messages
+      : [...targetSession.messages, userMessage]
+    const requestPayload = serializeMessages(nextMessages)
+    const streamScopeId = getChatStreamScopeId(event.sessionId, workspaceContextId)
+
+    prepareSessionStreamStart(event.sessionId, {
+      htmlArtifactProtocolEnabled: false,
+      workspaceContextId: workspaceContextId,
+    })
+    markSessionStreaming(streamScopeId, true)
+    setPendingClientRequest(streamScopeId, requestPayload)
+    updateSession(event.sessionId, (session) =>
+      updateSessionWorkspaceContextProjection(session, workspaceContextId, (contextSession) =>
+        applyOptimisticUserMessageToSession(contextSession, userMessage)
+      )
+    )
+
+    void rendererIpc.chat
+      .sendChat({
+        sessionId: event.sessionId,
+        workspaceContextId,
+        workspaceRoot: event.workspaceRoot?.trim() || targetSession.projectRef || undefined,
+        messages: requestPayload,
+        locale,
+        space: targetSession.space,
+        goalMode: targetSession.space === 'system' ? false : targetSession.goalMode,
+        provider: targetSession.selectedProvider || undefined,
+        model: targetSession.selectedModel || undefined,
+      })
+      .catch((error) => {
+        const message = AppError.getMessage(error)
+        log.error('hook send task failed', { error, sessionId: event.sessionId, workspaceContextId })
+        setPendingClientRequest(streamScopeId, null)
+        markSessionStreaming(streamScopeId, false)
+        discardSessionStreamState(streamScopeId)
+        updateSession(event.sessionId, (session) =>
+          updateSessionWorkspaceContextProjection(session, workspaceContextId, (contextSession) =>
+            applyExecutionFailureToSession(contextSession, message)
+          )
+        )
+      })
+  })
+
   const rewindToMessage = useCallback(
     async (
       messageId: string,
@@ -909,7 +976,21 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     return rendererIpc.chat.onDevSessionUpsert(upsertGatewayDevSession)
   }, [isDiskSessionHydrated, upsertGatewayDevSession])
 
+  useEffect(() => {
+    if (!isDiskSessionHydrated) return
+
+    return rendererIpc.chat.onHookSendTask(handleHookSendTask)
+  }, [handleHookSendTask, isDiskSessionHydrated])
+
   const currentSession = getActiveSession(state)
+  const currentWorkspaceSession = useMemo(
+    () =>
+      selectSessionWorkspaceContext(
+        currentSession,
+        currentSession.activeWorkspaceContextId
+      ),
+    [currentSession]
+  )
   const queuedSubmissions = selectQueuedSubmissionsForWorkspaceContext(
     queuedSubmissionsBySession,
     currentSession.id,
@@ -1076,19 +1157,19 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     () => ({
       sessions: state.sessions,
       activeSessionId: state.activeSessionId,
-      currentSession,
-      messages: currentSession.messages,
+      currentSession: currentWorkspaceSession,
+      messages: currentWorkspaceSession.messages,
       queuedMessages,
-      isStreaming: currentSession.isStreaming,
-      runtime: currentSession.runtime,
-      trace: currentSession.trace,
-      turnContexts: currentSession.turnContexts,
-      executionGraph: currentSession.executionGraph,
+      isStreaming: currentWorkspaceSession.isStreaming,
+      runtime: currentWorkspaceSession.runtime,
+      trace: currentWorkspaceSession.trace,
+      turnContexts: currentWorkspaceSession.turnContexts,
+      executionGraph: currentWorkspaceSession.executionGraph,
       conversationVersion,
     }),
     [
       conversationVersion,
-      currentSession,
+      currentWorkspaceSession,
       queuedMessages,
       state.activeSessionId,
       state.sessions,
@@ -1173,11 +1254,15 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   }, [sessionActions.deletingSessionId, sessionListItems, state.activeSessionId])
   const pagingValue = useMemo<ChatContextPagingSlice>(
     () => ({
-      hasOlderMessages: (currentSession.messagePaging?.loadedFromIndex ?? 0) > 0,
+      hasOlderMessages: (currentWorkspaceSession.messagePaging?.loadedFromIndex ?? 0) > 0,
       isLoadingOlderMessages,
       loadOlderMessages,
     }),
-    [currentSession.messagePaging?.loadedFromIndex, isLoadingOlderMessages, loadOlderMessages]
+    [
+      currentWorkspaceSession.messagePaging?.loadedFromIndex,
+      isLoadingOlderMessages,
+      loadOlderMessages,
+    ]
   )
 
   return (

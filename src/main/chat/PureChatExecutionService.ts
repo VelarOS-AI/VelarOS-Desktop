@@ -25,6 +25,7 @@ const DefaultPureChatTimeoutMs = 30_000
 
 interface RunPureChatExecutionParams {
   sourceSessionId: string
+  sourceWorkspaceContextId?: LooseOptional<string>
   messages: ModelMessage[]
   config: {
     provider: ChatProviderId
@@ -66,6 +67,7 @@ class PureChatExecutionService {
   public async run(params: RunPureChatExecutionParams): Promise<ExecutionRecord> {
     return this.executionService.runManagedExecution({
       sourceSessionId: params.sourceSessionId,
+      sourceWorkspaceContextId: params.sourceWorkspaceContextId,
       messages: params.messages,
       events: params.events,
       run: async ({ abortController, events }) => {

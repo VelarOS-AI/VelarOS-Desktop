@@ -41,6 +41,7 @@ import {
   getTextActionLabel,
   selectCardTone,
   shouldRenderTextAction,
+  type UserActionEntry,
 } from '@hooks/chat/messages/userActionCardViewModel.pure'
 import {
   type UserActionResolution,
@@ -119,6 +120,25 @@ function renderActionIcon(action: UserActionCardAction, completed: boolean): Rea
     default:
       return <CheckIcon size={15} weight="bold" />
   }
+}
+
+function isPlanChoiceCard({
+  actionEntries,
+  cardVisualIcon,
+  blocking,
+}: {
+  actionEntries: readonly UserActionEntry[]
+  cardVisualIcon: UserActionCardVisualIcon
+  blocking: boolean
+}): boolean {
+  if (!blocking || cardVisualIcon !== 'plan') return false
+
+  const hasImplementationChoice = actionEntries.some((entry) => entry.action.kind === 'acknowledge')
+  const hasAdjustmentChoice = actionEntries.some(
+    (entry) => entry.action.kind === 'reject' || entry.action.kind === 'submit_input'
+  )
+
+  return hasImplementationChoice && hasAdjustmentChoice
 }
 
 function UserActionFormFields({
@@ -343,6 +363,11 @@ export function UserActionCard({
     [cardVisualIcon]
   )
   const isModePreflightCard = cardVisualIcon === 'plan' || cardVisualIcon === 'target'
+  const shouldRenderPlanChoiceCard = isPlanChoiceCard({
+    actionEntries: viewModel.actionEntries,
+    cardVisualIcon,
+    blocking: viewModel.card.blocking,
+  })
 
   if (viewModel.isHidden) return null
 
@@ -364,11 +389,47 @@ export function UserActionCard({
       </Button>
     )
   }
+  const renderChoiceActions = (): Nullable<ReactElement> => {
+    if (!viewModel.shouldShowCardActions) return null
+
+    return (
+      <div className={styles.choiceActionList}>
+        {viewModel.actionEntries.map((entry, index) => {
+          const { action } = entry
+          const isCompleted = viewModel.completedActionKey === entry.key
+          const label = shouldRenderTextAction(action)
+            ? getTextActionLabel(action, t)
+            : isCompleted && action.completedLabel
+              ? action.completedLabel
+              : action.label
+          const buttonDisabled = viewModel.isActionButtonDisabled(entry)
+
+          return (
+            <button
+              key={entry.key}
+              type="button"
+              className={cx(
+                'choiceActionButton',
+                action.kind === 'reject' && 'choiceActionButtonReject'
+              )}
+              disabled={buttonDisabled}
+              onClick={() => viewModel.submitAction(entry)}
+            >
+              <span className={styles.choiceActionIndex}>{index + 1}</span>
+              <span className={styles.choiceActionLabel}>{label}</span>
+            </button>
+          )
+        })}
+        {renderSkipButton(styles.skipTextButton)}
+      </div>
+    )
+  }
 
   return (
     <div
       className={cx(
         'cardFrame',
+        shouldRenderPlanChoiceCard && 'cardFrameChoice',
         viewModel.isConsumed &&
           shouldForceDisableConsumedUserActionCard(viewModel.isConsumed, viewModel.isTimedOut) &&
           styles.cardConsumed
@@ -377,9 +438,13 @@ export function UserActionCard({
       onMouseLeave={() => viewModel.setTimeoutPaused(false)}
     >
       <ActionCard
-        className={cx('card', 'velar-action-card-chromeless')}
+        className={cx(
+          'card',
+          shouldRenderPlanChoiceCard && 'choiceCard',
+          'velar-action-card-chromeless'
+        )}
         tone={selectCardTone(viewModel.card)}
-        icon={renderCardIcon(cardVisualIcon)}
+        icon={shouldRenderPlanChoiceCard ? null : renderCardIcon(cardVisualIcon)}
         iconClassName={cardIconClassName}
         title={viewModel.card.title}
         description={
@@ -387,7 +452,7 @@ export function UserActionCard({
         }
         actionsClassName={styles.actions}
         actions={
-          viewModel.shouldShowCardActions ? (
+          !shouldRenderPlanChoiceCard && viewModel.shouldShowCardActions ? (
             <>
               {viewModel.actionEntries.map((entry) => {
                 const { action } = entry
@@ -449,6 +514,7 @@ export function UserActionCard({
           ) : null
         }
       >
+        {shouldRenderPlanChoiceCard ? renderChoiceActions() : null}
         {viewModel.card.form ? (
           <UserActionFormFields
             cardId={viewModel.card.id}

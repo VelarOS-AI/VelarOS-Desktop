@@ -19,6 +19,7 @@ export interface ComposerToolbarLeadingProps {
   addMenuProps: Nullable<ComposerAddMenuProps>
   attachFileLabel: string
   onFallbackAttachClick: () => void
+  activeChips?: ReactNode
   leftActions?: ReactNode
   bottomSlot?: ReactNode
 }
@@ -32,6 +33,7 @@ function ComposerToolbarLeadingInner({
   addMenuProps,
   attachFileLabel,
   onFallbackAttachClick,
+  activeChips,
   leftActions,
   bottomSlot,
 }: ComposerToolbarLeadingProps): ReactElement {
@@ -66,6 +68,7 @@ function ComposerToolbarLeadingInner({
       ) : null}
       {leftActions}
       {bottomSlot}
+      {activeChips}
     </Inline>
   )
 }

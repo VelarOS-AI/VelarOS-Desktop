@@ -117,7 +117,7 @@ export interface ChatSessionPaneSurfaceProps {
   sessionId: string
   streamSlot?: ReactNode
   conversationReadOnly?: boolean
-  conversationRefreshKey?: number
+  conversationRefreshKey?: string | number
   workspaceVersion: number
   variant?: 'default' | 'side'
   onOpenBrowserLink?: (url: string) => void | Promise<void>

@@ -8,7 +8,6 @@ import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-
 import { AppShell } from '@velaros/ui/product/layout/AppShell'
 
 import { Sidebar, TopBar } from '@components/shell'
-import { SystemSafetyGlobalPopup } from '@components/system/SystemSafetyGlobalPopup'
 import { getPageIdFromPath, getPagePath } from '@utils/app/layout.utils'
 import {
   isSettingsFocusTarget,
@@ -34,17 +33,18 @@ import {
 } from '@/config/pages.config'
 
 import { GlobalMessageProvider } from './contexts/GlobalMessageContext'
+import { ChatWorkspaceStageTopBarControlsId } from './features/chat/surfaces/chatTopBarControlsHost'
 import { scheduleChatConversationPanePreload } from './features/chat/hooks/useChatConversationPaneLazyLoad'
 import { useLayout } from './hooks/app/navigation/useLayout'
 import { useSearchParamValues } from './hooks/app/navigation/useSearchParamValues'
 import { useRendererPreferences } from './hooks/app/provider/AppConfigProvider'
 import { ChatProvider, useChat } from './hooks/chat/runtime/hooks/useChat'
 import { hasActiveWorkspaceCrewRun } from './hooks/chat/runtime/ipc/chatWorkspaceCrewProjection.pure'
+import type { ChatSession } from './hooks/chat/runtime/models/chatTypes'
 
 import styles from '@/styles/app/App.module.css'
 
 const settingsSearchParamKeys = ['tab', 'focus', 'request'] as const
-const CHAT_WORKSPACE_STAGE_TOPBAR_CONTROLS_ID = 'chat-workspace-stage-topbar-controls'
 const LazyChatTopBarControls = lazy(async () =>
   import('@/features/chat/surfaces/ChatTopBarControls').then((module) => ({
     default: module.ChatTopBarControls,
@@ -79,6 +79,16 @@ function isPageSessionKind(kind: string): kind is PageSessionKind {
   return kind === 'chat' || kind === 'dev'
 }
 
+function hasSessionOrWorkspaceContextMessages(
+  session: Pick<ChatSession, 'messages' | 'messagePaging' | 'workspaceContexts'>
+): boolean {
+  if (!session.messages.isEmpty || (session.messagePaging?.totalCount ?? 0) > 0) return true
+
+  return session.workspaceContexts.some(
+    (context) => !context.messages.isEmpty || (context.messagePaging?.totalCount ?? 0) > 0
+  )
+}
+
 function App(): ReactElement {
   const location = useLocation()
 
@@ -110,7 +120,6 @@ function LightEditorApp(): ReactElement {
         />
         <Route path="*" element={<Navigate to="/light" replace />} />
       </Routes>
-      <SystemSafetyGlobalPopup />
     </GlobalMessageProvider>
   )
 }
@@ -133,7 +142,6 @@ function StandaloneWorkbenchApp({
         />
         <Route path="*" element={<Navigate to={getPagePath('workbench')} replace />} />
       </Routes>
-      <SystemSafetyGlobalPopup />
     </GlobalMessageProvider>
   )
 }
@@ -221,6 +229,8 @@ function MainApp(): ReactElement {
   }, [])
   const closeBrowserStartPage = useCallback((): void => {
     setBrowserStartPageActive(false)
+    setBrowserLayoutActive(false)
+    browserLayoutWasActiveRef.current = false
   }, [])
 
   const handleBrowserLayoutActiveChange = useCallback(
@@ -285,8 +295,7 @@ function MainApp(): ReactElement {
     runtime.status === 'running' ||
     runtime.status === 'awaiting-confirmation' ||
     runtime.status === 'awaiting-input'
-  const hasStartedChatSession =
-    !currentSession.messages.isEmpty || (currentSession.messagePaging?.totalCount ?? 0) > 0
+  const hasStartedChatSession = hasSessionOrWorkspaceContextMessages(currentSession)
   const chatTopBarSession = isPageSessionKind(currentSession.kind)
     ? {
         id: currentSession.id,
@@ -305,7 +314,7 @@ function MainApp(): ReactElement {
     : null
 
   const chatWorkspaceStageTopActions = isBrowserLayoutCapablePage ? (
-    <div id={CHAT_WORKSPACE_STAGE_TOPBAR_CONTROLS_ID} className={styles.emptyTopBarControlsHost} />
+    <div id={ChatWorkspaceStageTopBarControlsId} className={styles.emptyTopBarControlsHost} />
   ) : null
   const chatTopBarActions = optionalWhen(
     isBrowserLayoutCapablePage && !!chatTopBarSession,
@@ -452,7 +461,6 @@ function MainApp(): ReactElement {
           ) : null}
         </div>
       </AppShell>
-      <SystemSafetyGlobalPopup />
     </GlobalMessageProvider>
   )
 }

@@ -124,10 +124,6 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
       config: runtimeConfig.browser,
       setConfig: systemConfigActions.setBrowserConfig,
     },
-    systemSafety: {
-      config: runtimeConfig.systemSafety,
-      setConfig: systemConfigActions.setSystemSafetyConfig,
-    },
     advancedRuntime: {
       config: runtimeConfig.advancedRuntime,
       setConfig: systemConfigActions.setAdvancedRuntimeConfig,

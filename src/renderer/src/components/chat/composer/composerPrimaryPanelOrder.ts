@@ -21,6 +21,9 @@ export type ComposerPrimaryPanelSlotId = (typeof COMPOSER_PRIMARY_PANEL_SLOT_ORD
 
 /** FunctionBar 活动芯片顺序；仅展示已启用且适合快速关闭的能力。 */
 export const COMPOSER_FUNCTION_BAR_CHIP_ORDER = [
+  'plan',
+  'html-artifact',
+  'goal',
   'experimental',
   'browser-elements',
   'plugins',
@@ -28,3 +31,40 @@ export const COMPOSER_FUNCTION_BAR_CHIP_ORDER = [
 ] as const
 
 export type ComposerFunctionBarChipSlotId = (typeof COMPOSER_FUNCTION_BAR_CHIP_ORDER)[number]
+
+export type ComposerFunctionBarChipStyle = 'execution' | 'legacy'
+export type ComposerFunctionBarChipPlacement = 'persistent' | 'legacy'
+
+export const COMPOSER_FUNCTION_BAR_CHIP_CONFIG = {
+  plan: {
+    chipStyle: 'execution',
+    placement: 'persistent',
+  },
+  'html-artifact': {
+    chipStyle: 'execution',
+    placement: 'persistent',
+  },
+  goal: {
+    chipStyle: 'execution',
+    placement: 'persistent',
+  },
+  experimental: {
+    chipStyle: 'legacy',
+    placement: 'legacy',
+  },
+  'browser-elements': {
+    chipStyle: 'legacy',
+    placement: 'legacy',
+  },
+  plugins: {
+    chipStyle: 'legacy',
+    placement: 'legacy',
+  },
+  skills: {
+    chipStyle: 'legacy',
+    placement: 'legacy',
+  },
+} satisfies Record<
+  ComposerFunctionBarChipSlotId,
+  { chipStyle: ComposerFunctionBarChipStyle; placement: ComposerFunctionBarChipPlacement }
+>

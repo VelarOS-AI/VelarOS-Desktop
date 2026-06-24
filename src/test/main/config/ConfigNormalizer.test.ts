@@ -115,34 +115,6 @@ test('ConfigStoreNormalizer defaults context attention router experiment off and
   assert.equal(invalidStore.system.advancedRuntime.contextAttentionRouterMode, 'off')
 })
 
-test('ConfigStoreNormalizer defaults system safety governor to enabled protective mode', () => {
-  const normalizer = new ConfigStoreNormalizer()
-  const defaultStore = normalizer.normalizeStore({} as any)
-  const disabledStore = normalizer.normalizeStore({
-    system: {
-      systemSafety: {
-        enabled: false,
-        mode: 'observe',
-      },
-    },
-  } as any)
-  const invalidStore = normalizer.normalizeStore({
-    system: {
-      systemSafety: {
-        enabled: 'yes',
-        mode: 'panic',
-      },
-    },
-  } as any)
-
-  assert.equal(defaultStore.system.systemSafety.enabled, true)
-  assert.equal(defaultStore.system.systemSafety.mode, 'protective')
-  assert.equal(disabledStore.system.systemSafety.enabled, false)
-  assert.equal(disabledStore.system.systemSafety.mode, 'observe')
-  assert.equal(invalidStore.system.systemSafety.enabled, true)
-  assert.equal(invalidStore.system.systemSafety.mode, 'protective')
-})
-
 test('ConfigStoreNormalizer defaults browser search to google and normalizes unknown engines', () => {
   const normalizer = new ConfigStoreNormalizer()
   const defaultStore = normalizer.normalizeStore({} as any)

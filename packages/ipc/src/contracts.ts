@@ -29,6 +29,7 @@ import type {
   ChatContextRetrievalIndexDiagnostics,
   ChatContextRetrievalIndexDiagnosticsRequest,
   ChatDevSessionUpsertEvent,
+  ChatHookSendTaskEvent,
   ChatLoadOlderMessagesRequest,
   ChatLoadOlderMessagesResponse,
   ChatLoadSessionWorkspacePayloadRequest,
@@ -143,13 +144,6 @@ import type {
   SystemRestoreWorkspaceCheckpointResult,
   SystemRevealPathResult,
   SystemRollbackFileChangeResult,
-  SystemSafetyAlertActionRequest,
-  SystemSafetyAlertActionResult,
-  SystemSafetyAlertEvent,
-  SystemSafetyChatMessageRequest,
-  SystemSafetyChatMessageResult,
-  SystemSafetyEvaluationRequest,
-  SystemSafetyEvaluationResult,
   SystemSessionBackgroundTasksTerminateRequest,
   SystemSessionBackgroundTasksTerminateResult,
   SystemSessionRequest,
@@ -182,6 +176,10 @@ import type {
   SystemWorkspaceRootsChangedEvent,
   ToolOverview,
   ValidateProviderRuntimeRequest,
+  VelarHookCommand,
+  VelarHookCommandResult,
+  VelarHookEventQuery,
+  VelarHookSnapshot,
   WorkbenchCreateEntryRequest,
   WorkbenchDeleteEntryRequest,
   WorkbenchDeleteEntryResult,
@@ -379,6 +377,15 @@ export type IpcRequestContracts = {
   [IpcChannel.Execution_RelaySubAgentGuidance]: IpcRequestContract<
     ExecutionRelaySubAgentGuidanceRequest,
     Result<ExecutionRelaySubAgentGuidanceResult>
+  >
+
+  [IpcChannel.VelarHooks_ListEvents]: IpcRequestContract<
+    VelarHookEventQuery | undefined,
+    Result<VelarHookSnapshot>
+  >
+  [IpcChannel.VelarHooks_InvokeCommand]: IpcRequestContract<
+    VelarHookCommand,
+    Result<VelarHookCommandResult>
   >
 
   [IpcChannel.DevWorkbench_CreateRun]: IpcRequestContract<
@@ -747,18 +754,6 @@ export type IpcRequestContracts = {
     { onlyRunning?: boolean; limit?: number } | undefined,
     Result<SystemBackgroundTaskRecord[]>
   >
-  [IpcChannel.System_EvaluateSafety]: IpcRequestContract<
-    SystemSafetyEvaluationRequest,
-    Result<SystemSafetyEvaluationResult>
-  >
-  [IpcChannel.System_ApplySafetyAction]: IpcRequestContract<
-    SystemSafetyAlertActionRequest,
-    Result<SystemSafetyAlertActionResult>
-  >
-  [IpcChannel.System_SendSafetyChatMessage]: IpcRequestContract<
-    SystemSafetyChatMessageRequest,
-    Result<SystemSafetyChatMessageResult>
-  >
   [IpcChannel.System_TerminateBackgroundTask]: IpcRequestContract<
     SystemBackgroundTaskTerminateRequest,
     Result<SystemBackgroundTaskTerminateResult>
@@ -844,6 +839,7 @@ export type IpcEventContracts = {
   [IpcChannel.Chat_StreamDelta]: IpcEventContract<ChatStreamDeltaEnvelope>
   [IpcChannel.Chat_StreamEvent]: IpcEventContract<ChatStreamEventEnvelope>
   [IpcChannel.Chat_DevSessionUpsert]: IpcEventContract<ChatDevSessionUpsertEvent>
+  [IpcChannel.Chat_HookSendTask]: IpcEventContract<ChatHookSendTaskEvent>
   [IpcChannel.Chat_WorkspaceCrewDebugSnapshotChanged]: IpcEventContract<ChatWorkspaceCrewDebugSnapshotChangedEvent>
   [IpcChannel.DevWorkbench_LedgerChanged]: IpcEventContract<DevWorkbenchLedgerChangedEvent>
   [IpcChannel.Memory_BackgroundJobFinished]: IpcEventContract<MemoryBackgroundJobFinishedEvent>
@@ -855,7 +851,6 @@ export type IpcEventContracts = {
   [IpcChannel.System_WorkspaceRootsChanged]: IpcEventContract<SystemWorkspaceRootsChangedEvent>
   [IpcChannel.System_WorkspaceFilesChanged]: IpcEventContract<SystemWorkspaceFilesChangedEvent>
   [IpcChannel.System_BackgroundTasksChanged]: IpcEventContract<SystemBackgroundTasksChangedEvent>
-  [IpcChannel.System_SafetyAlert]: IpcEventContract<SystemSafetyAlertEvent>
 }
 
 export type IpcChannelContracts = IpcRequestContracts & IpcEventContracts

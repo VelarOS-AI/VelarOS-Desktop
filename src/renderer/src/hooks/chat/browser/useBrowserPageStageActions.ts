@@ -813,6 +813,7 @@ interface BrowserPageStageAttachmentControls {
 
 interface UseBrowserPageStageActionsOptions {
   sessionId: string
+  scopeId: string
   browserContext: Nullable<BrowserSiteContext>
   viewportRef: RefObject<Nullable<HTMLDivElement>>
   webviewRef: RefObject<Nullable<BrowserWebviewElement>>
@@ -843,6 +844,7 @@ export interface BrowserPageStageActions {
 
 export function useBrowserPageStageActions({
   sessionId,
+  scopeId,
   browserContext,
   viewportRef,
   webviewRef,
@@ -855,6 +857,7 @@ export function useBrowserPageStageActions({
   const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const timers = useTimerScope('useBrowserPageStageActions')
   const sessionIdRef = useLatest(sessionId)
+  const scopeIdRef = useLatest(scopeId)
   const onExitLatest = useLatest(onExit)
 
   const [isCapturing, setIsCapturing] = useState(false)
@@ -873,6 +876,22 @@ export function useBrowserPageStageActions({
   const [navigationAction, setNavigationAction] =
     useState<Nullable<BrowserPageNavigationAction>>(null)
   const navigationActionRef = useLatest(navigationAction)
+  const isCurrentBrowserStageScope = useMemoizedFn(
+    (targetSessionId: string, targetScopeId: string): boolean =>
+      sessionIdRef.current === targetSessionId && scopeIdRef.current === targetScopeId
+  )
+
+  useEffect(() => {
+    zoomOverlayTimerRef.current?.cancel()
+    zoomOverlayTimerRef.current = null
+    setIsCapturing(false)
+    setIsPickingElement(false)
+    setIsExiting(false)
+    setIsZooming(false)
+    setIsZoomOverlayVisible(false)
+    setPageZoomFactor(BrowserPageZoomDefaultFactor)
+    setNavigationAction(null)
+  }, [scopeId])
 
   const resetStageAfterExit = useMemoizedFn((): void => {
     attachment.clearAttachRetry()
@@ -893,6 +912,7 @@ export function useBrowserPageStageActions({
       if (!browserContext || navigationActionRef.current) return
 
       const targetSessionId = sessionId
+      const targetScopeId = scopeId
       const nextUrl = url?.trim()
       if (action === 'goto' && !nextUrl) return
 
@@ -906,7 +926,7 @@ export function useBrowserPageStageActions({
           })
         )
 
-        if (sessionIdRef.current === targetSessionId) {
+        if (isCurrentBrowserStageScope(targetSessionId, targetScopeId)) {
           setPageState({
             canGoBack: result.canGoBack,
             canGoForward: result.canGoForward,
@@ -917,7 +937,7 @@ export function useBrowserPageStageActions({
           didNavigate = true
         }
       } catch (err) {
-        if (sessionIdRef.current === targetSessionId) {
+        if (isCurrentBrowserStageScope(targetSessionId, targetScopeId)) {
           messageLatest.current.error({
             title: tLatest.current('browser.navigationFailed'),
             description: AppError.from(err).message,
@@ -925,8 +945,10 @@ export function useBrowserPageStageActions({
           })
         }
       } finally {
-        setNavigationAction(null)
-        if (sessionIdRef.current === targetSessionId && didNavigate) {
+        if (isCurrentBrowserStageScope(targetSessionId, targetScopeId)) {
+          setNavigationAction(null)
+        }
+        if (isCurrentBrowserStageScope(targetSessionId, targetScopeId) && didNavigate) {
           attachment.requestAttachBrowserPage()
         }
       }
@@ -937,6 +959,7 @@ export function useBrowserPageStageActions({
     if (!browserContext || isCapturingRef.current) return
 
     const targetSessionId = sessionId
+    const targetScopeId = scopeId
 
     const rect = viewportRef.current?.getBoundingClientRect()
     const width = optionalWhenLazy(rect, () => Math.round(rect!.width))
@@ -951,7 +974,7 @@ export function useBrowserPageStageActions({
         }))
       )
 
-      if (sessionIdRef.current !== targetSessionId) return
+      if (!isCurrentBrowserStageScope(targetSessionId, targetScopeId)) return
 
       messageLatest.current.success({
         title: tLatest.current('browser.screenshotSaved'),
@@ -963,7 +986,7 @@ export function useBrowserPageStageActions({
         },
       })
     } catch (err) {
-      if (sessionIdRef.current !== targetSessionId) return
+      if (!isCurrentBrowserStageScope(targetSessionId, targetScopeId)) return
 
       messageLatest.current.error({
         title: tLatest.current('browser.screenshotFailed'),
@@ -971,8 +994,8 @@ export function useBrowserPageStageActions({
         showClose: true,
       })
     } finally {
-      setIsCapturing(false)
-      if (sessionIdRef.current === targetSessionId) {
+      if (isCurrentBrowserStageScope(targetSessionId, targetScopeId)) {
+        setIsCapturing(false)
         attachment.requestAttachBrowserPage()
       }
     }
@@ -983,6 +1006,7 @@ export function useBrowserPageStageActions({
       if (!browserContext || isPickingElementRef.current) return null
 
       const targetSessionId = sessionId
+      const targetScopeId = scopeId
       const webview = webviewRef.current
       if (!webview?.executeJavaScript) return null
 
@@ -994,6 +1018,7 @@ export function useBrowserPageStageActions({
           const payload = JSON.parse(message.slice(BrowserElementPickerConsolePrefix.length))
           const selection = normalizeBrowserElementSelection(payload)
           if (selection) {
+            if (!isCurrentBrowserStageScope(targetSessionId, targetScopeId)) return
             options.onSelection?.(selection)
           }
         } catch (error) {
@@ -1010,7 +1035,7 @@ export function useBrowserPageStageActions({
           webview.executeJavaScript(buildBrowserElementPickerScript(), true)
         )
 
-        if (sessionIdRef.current !== targetSessionId) return null
+        if (!isCurrentBrowserStageScope(targetSessionId, targetScopeId)) return null
 
         if (isPlainObject(result) && isTrue(result.cancelled)) return null
 
@@ -1024,8 +1049,8 @@ export function useBrowserPageStageActions({
         return null
       } finally {
         webview.removeEventListener('console-message', handleConsoleMessage)
-        setIsPickingElement(false)
-        if (sessionIdRef.current === targetSessionId) {
+        if (isCurrentBrowserStageScope(targetSessionId, targetScopeId)) {
+          setIsPickingElement(false)
           attachment.requestAttachBrowserPage()
         }
       }
@@ -1036,6 +1061,8 @@ export function useBrowserPageStageActions({
     async (): Promise<Nullable<BrowserElementSelection>> => {
       if (!isPickingElementRef.current) return null
 
+      const targetSessionId = sessionId
+      const targetScopeId = scopeId
       const webview = webviewRef.current
       if (!webview?.executeJavaScript) return null
 
@@ -1046,6 +1073,8 @@ export function useBrowserPageStageActions({
             true
           )
         )
+
+        if (!isCurrentBrowserStageScope(targetSessionId, targetScopeId)) return null
 
         return normalizeBrowserElementSelection(result)
       } catch (error) {
@@ -1092,6 +1121,7 @@ export function useBrowserPageStageActions({
     if (!browserContext || isZoomingRef.current) return
 
     const targetSessionId = sessionId
+    const targetScopeId = scopeId
     const webview = webviewRef.current
     if (!webview?.setZoomFactor) {
       messageLatest.current.error({
@@ -1108,12 +1138,12 @@ export function useBrowserPageStageActions({
       const nextZoomFactor = resolveNextPageZoomFactor(options, currentZoomFactor)
       await Promise.resolve(webview.setZoomFactor(nextZoomFactor))
 
-      if (sessionIdRef.current !== targetSessionId) return
+      if (!isCurrentBrowserStageScope(targetSessionId, targetScopeId)) return
 
       setPageZoomFactor(nextZoomFactor)
       showZoomOverlay()
     } catch (err) {
-      if (sessionIdRef.current !== targetSessionId) return
+      if (!isCurrentBrowserStageScope(targetSessionId, targetScopeId)) return
 
       messageLatest.current.error({
         title: tLatest.current('browser.zoomFailed'),
@@ -1121,7 +1151,9 @@ export function useBrowserPageStageActions({
         showClose: true,
       })
     } finally {
-      setIsZooming(false)
+      if (isCurrentBrowserStageScope(targetSessionId, targetScopeId)) {
+        setIsZooming(false)
+      }
     }
   })
 
@@ -1264,6 +1296,7 @@ export function useBrowserPageStageActions({
     if (isExitingRef.current) return
 
     const targetSessionId = sessionId
+    const targetScopeId = scopeId
 
     try {
       setIsExiting(true)
@@ -1274,11 +1307,11 @@ export function useBrowserPageStageActions({
         Result.unwrap(await rendererIpc.workspace.leaveBrowserSite(targetSessionId))
       }
 
-      if (sessionIdRef.current !== targetSessionId) return
+      if (!isCurrentBrowserStageScope(targetSessionId, targetScopeId)) return
 
       resetStageAfterExit()
     } catch (err) {
-      if (sessionIdRef.current !== targetSessionId) return
+      if (!isCurrentBrowserStageScope(targetSessionId, targetScopeId)) return
 
       messageLatest.current.error({
         title: tLatest.current('browser.exitFailed'),
@@ -1286,7 +1319,9 @@ export function useBrowserPageStageActions({
         showClose: true,
       })
     } finally {
-      setIsExiting(false)
+      if (isCurrentBrowserStageScope(targetSessionId, targetScopeId)) {
+        setIsExiting(false)
+      }
     }
   })
 

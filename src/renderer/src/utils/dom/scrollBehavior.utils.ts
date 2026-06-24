@@ -2,6 +2,8 @@ export interface SectionMetric {
   top: number
 }
 
+export const AutoScrollSuspendEventName = 'velaros:auto-scroll-suspend'
+
 export function findPreviousSectionTop(
   metrics: SectionMetric[],
   anchorTop: number,
@@ -74,6 +76,14 @@ export interface AutoScrollAfterContentResizeInput {
   movementTolerancePx?: number
 }
 
+export interface ImmediateAutoScrollInput {
+  pinned: boolean
+  previousScrollTop?: number
+  currentScrollTop?: number
+  isNearBottom?: boolean
+  movementTolerancePx?: number
+}
+
 export interface ScheduledAutoScrollInput {
   pinned: boolean
   scheduledScrollTop: number
@@ -127,6 +137,26 @@ export function shouldAutoScrollAfterContentResize({
   isNearBottom,
   movementTolerancePx = 1,
 }: AutoScrollAfterContentResizeInput): boolean {
+  if (!pinned) return false
+
+  if (
+    isNumber(previousScrollTop) &&
+    isNumber(currentScrollTop) &&
+    isBoolean(isNearBottom) &&
+    Math.abs(currentScrollTop - previousScrollTop) > movementTolerancePx &&
+    !isNearBottom
+  ) return false
+
+  return pinned
+}
+
+export function shouldStartImmediateAutoScroll({
+  pinned,
+  previousScrollTop,
+  currentScrollTop,
+  isNearBottom,
+  movementTolerancePx = 1,
+}: ImmediateAutoScrollInput): boolean {
   if (!pinned) return false
 
   if (

@@ -138,7 +138,7 @@ export interface ChatConversationPaneProps {
   browserScreenshotDisplayMode?: BrowserScreenshotDisplayMode
   conversation: ChatConversationState
   /** 对话代际刷新键：仅用于 remount 消息区，避免连带卸载输入区（如分支面板）。 */
-  conversationRefreshKey?: number
+  conversationRefreshKey?: string | number
   composer: ReactNode
   preflightUserActionCard?: LooseOptional<UserActionCardType>
   scrollRef: React.RefObject<Nullable<HTMLDivElement>>
@@ -335,6 +335,7 @@ export function ChatConversationPane({
   const { windowMessages, isWindowAtLoadedTop } = useChatTranscriptWindow({
     messages: visibleMessages,
     sessionId,
+    workspaceContextId: conversation.activeWorkspaceContextId,
     scrollRef,
     transcriptNavigationRef,
     hasOlderMessages,

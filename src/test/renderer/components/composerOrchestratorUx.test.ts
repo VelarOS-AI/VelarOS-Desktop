@@ -99,10 +99,10 @@ test('composer draft state is scoped to the active workspace context', () => {
   assert.match(surfaceHook, /resolveChatComposerWorkspaceContextDraftScopeKey\(currentSession\)/u)
   assert.match(surfaceHook, /useChatPageComposerMonotonicSessionSync\(composerDraftScopeKey/u)
   assert.ok(draftStateCall)
-  assert.match(draftStateCall, /sessionId:\s*composerDraftScopeKey/u)
+  assert.match(draftStateCall, /scopeId:\s*composerDraftScopeKey/u)
   assert.doesNotMatch(draftStateCall, /currentSession\.id/u)
   assert.ok(queuedDraftsCall)
-  assert.match(queuedDraftsCall, /sessionId:\s*composerDraftScopeKey/u)
+  assert.match(queuedDraftsCall, /scopeId:\s*composerDraftScopeKey/u)
   assert.doesNotMatch(queuedDraftsCall, /currentSession\.id/u)
 })
 

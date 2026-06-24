@@ -141,6 +141,13 @@ function ChatPage({
   const [selectedWorkerThreadId, setSelectedWorkerThreadId] = useState<Nullable<string>>(null)
   const [selectedRecalledMemory, setSelectedRecalledMemory] =
     useState<Nullable<RecalledMemoryTrace>>(null)
+  useEffect(() => {
+    setRequestedWorkspacePath(null)
+    setRequestedWorkspaceRootPath(null)
+    setRequestedSystemWorkspacePath(null)
+    setSelectedWorkerThreadId(null)
+    setSelectedRecalledMemory(null)
+  }, [session.activeWorkspaceContextId])
   const openWorkspacePathInStage = useMemoizedFn(async (path: string): Promise<boolean> => {
     const projectRoot = findWorkspaceRootForPath(path, workspace.projectRoots)
     if (!projectRoot) {
@@ -175,6 +182,10 @@ function ChatPage({
   const clearRequestedSystemWorkspacePath = useMemoizedFn((): void => {
     setRequestedSystemWorkspacePath(null)
   })
+  const scopedConversationRefreshKey = [
+    conversationRefreshKey,
+    conversation.conversationState.activeWorkspaceContextId,
+  ].join(':workspace:')
   const renderChatPane = (
     workspaceStageActions: ChatWorkspaceStageFileActions = EmptyChatWorkspaceStageFileActions
   ): ReactElement => (
@@ -183,7 +194,7 @@ function ChatPage({
       composerControl={composer.control}
       composerDensity={chromeState.browserChatPopoutOpen ? 'compact' : 'default'}
       conversation={conversation.conversationState}
-      conversationRefreshKey={conversationRefreshKey}
+      conversationRefreshKey={scopedConversationRefreshKey}
       isLanding={conversation.isLanding}
       scrollRef={conversation.scrollRef}
       sessionId={session.id}

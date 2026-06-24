@@ -76,26 +76,6 @@ export const PersistedBrowserConfigSchema = z
   })
   .partial()
 
-/** 电脑安全防护配置。 */
-export const PersistedSystemSafetyConfigSchema = z
-  .object({
-    enabled: z.boolean().optional(),
-    mode: z.enum(['observe', 'protective']).optional(),
-    sampleIntervalMs: z.number().int().positive().optional(),
-    cpuUsageWarnPercent: z.number().min(0).max(100).optional(),
-    cpuUsageCriticalPercent: z.number().min(0).max(100).optional(),
-    memoryUsageWarnPercent: z.number().min(0).max(100).optional(),
-    memoryUsageCriticalPercent: z.number().min(0).max(100).optional(),
-    swapUsageWarnPercent: z.number().min(0).max(100).optional(),
-    swapUsageCriticalPercent: z.number().min(0).max(100).optional(),
-    loadWarnPercent: z.number().min(0).optional(),
-    loadCriticalPercent: z.number().min(0).optional(),
-    velarosProcessMemoryWarnBytes: z.number().int().positive().optional(),
-    velarosProcessMemoryCriticalBytes: z.number().int().positive().optional(),
-    modelDiagnosisEnabled: z.boolean().optional(),
-  })
-  .partial()
-
 /** 提示词段启用状态覆盖。 */
 export const PersistedPromptSegmentOverrideSchema = z.object({
   id: z.string().trim(),
@@ -189,7 +169,6 @@ export const PersistedSystemConfigSchema = z.looseObject({
   contextSummarizer: PersistedContextSummarizerConfigSchema.optional(),
   auxiliaryModels: z.record(z.string(), PersistedAuxiliaryModelConfigSchema).optional(),
   browser: PersistedBrowserConfigSchema.optional(),
-  systemSafety: PersistedSystemSafetyConfigSchema.optional(),
   advancedRuntime: PersistedAdvancedRuntimeConfigSchema.optional(),
 })
 

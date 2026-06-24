@@ -10,10 +10,12 @@ import type { BrowserElementSelection, ChatMessage, UserActionCardResult } from 
 
 import type { ChatComposerControl } from '@components/chat/composer/ChatComposer'
 import type { QueuedComposerDraft } from '@hooks/chat/composer/useQueuedComposerDrafts'
+import { readStringScalar } from '@utils'
 
 import { buildChatPageComposerControl } from './buildChatPageComposerControl'
 import type { UseChatPageComposerSurfaceParams } from './composerSurfaceParams'
 import { useChatPageComposerDraftQueueSubmission } from './useChatPageComposerDraftQueueSubmission'
+import { rendererIpc } from '@/ipc'
 
 export {
   type ChatComposerCapabilities,
@@ -41,11 +43,18 @@ export function useChatPageComposerSurface(
   params: UseChatPageComposerSurfaceParams
 ): UseChatPageComposerSurfaceReturn {
   const wiring = useChatPageComposerDraftQueueSubmission(params)
+  const openAttachedFile = (file: File): void => {
+    const filePath = readStringScalar((file as File & { path?: unknown }).path)?.trim()
+    if (!filePath) return
+
+    void rendererIpc.workspace.openPath(params.currentSession.id, filePath)
+  }
 
   const control = buildChatPageComposerControl({
     capabilities: params.composerCapabilities,
     lockedPromptFeatures: params.lockedPromptFeatures,
     manualTestPrompts: params.manualTestPrompts,
+    onOpenFile: openAttachedFile,
     placeholder: params.placeholder,
     runtime: params.runtime,
     stopStreaming: params.stopStreaming,

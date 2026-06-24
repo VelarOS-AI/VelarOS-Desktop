@@ -1,7 +1,7 @@
 /**
  * @test-meta
  * title: 聊天命令控制台浮层
- * summary: 渲染层 · 命令控制台：验证默认居中显示，并且头部不再展示命令计数徽标。
+ * summary: 渲染层 · 命令控制台：验证默认居中显示，并且头部不再展示命令计数徽标或标题图标。
  * area: renderer
  */
 import assert from 'node:assert/strict'
@@ -55,11 +55,17 @@ test('command console header keeps only title and close action', () => {
   const headerActions = source.match(
     /<div className=\{styles\.panelHeaderActions\}>(?<body>[\s\S]*?)<\/div>/u
   )?.groups?.body
+  const panelTitle = source.match(
+    /<div className=\{styles\.panelTitle\}>(?<body>[\s\S]*?)<\/div>/u
+  )?.groups?.body
 
   assert.match(headerBlock, /px-3/u)
   assert.match(headerBlock, /py-2/u)
   assert.doesNotMatch(headerBlock, /px-4/u)
   assert.doesNotMatch(headerBlock, /py-3/u)
+  assert.ok(panelTitle)
+  assert.doesNotMatch(panelTitle, /TerminalWindowIcon/u)
+  assert.doesNotMatch(styles, /\.panelTitle\s+svg/u)
   assert.ok(headerActions)
   assert.doesNotMatch(headerActions, /entries\.length/u)
   assert.doesNotMatch(headerActions, /panelCount/u)

@@ -57,7 +57,6 @@ export type AuxiliaryModelProviderTarget = 'chat-config' | ChatProviderId
 export type AuxiliaryModelTaskId =
   | 'thinkingTranslation'
   | 'gitCommitMessage'
-  | 'systemSafetyDiagnosis'
   | 'memoryChatDraft'
   | 'memoryCuration'
   | 'memoryRelevance'
@@ -234,182 +233,6 @@ export interface SystemBrowserConfig {
 export type PermissionConfirmationMode = 'standard-open' | 'never-ask' | 'ask-every-time'
 export type ContextAttentionRouterMode = 'off' | 'shadow' | 'guarded' | 'active'
 export type ReasoningLanguagePreference = 'auto' | 'zh' | 'en'
-export type SystemSafetyMode = 'observe' | 'protective'
-
-export interface SystemSafetyConfig {
-  enabled: boolean
-  mode: SystemSafetyMode
-  sampleIntervalMs: number
-  cpuUsageWarnPercent: number
-  cpuUsageCriticalPercent: number
-  memoryUsageWarnPercent: number
-  memoryUsageCriticalPercent: number
-  swapUsageWarnPercent: number
-  swapUsageCriticalPercent: number
-  loadWarnPercent: number
-  loadCriticalPercent: number
-  velarosProcessMemoryWarnBytes: number
-  velarosProcessMemoryCriticalBytes: number
-  modelDiagnosisEnabled: boolean
-}
-
-export type SystemSafetyLevel = 'normal' | 'watch' | 'critical'
-export type SystemSafetyTrigger =
-  | 'session-start'
-  | 'turn-boundary'
-  | 'manual'
-  | 'tool-emergency-stop'
-export type SystemSafetyLogKind = 'diagnosis' | 'action'
-export type SystemSafetyAlertActionId =
-  | 'stop-session'
-  | 'stop-session-background-tasks'
-  | 'keep-running'
-  | 'custom-user-command'
-export type SystemSafetyDecisionSource = 'governor' | 'model' | 'user' | 'tool'
-export type SystemSafetyActionCommand =
-  | 'abort-session'
-  | 'terminate-background-tasks'
-  | 'continue-monitoring'
-  | 'custom-user-command'
-export type SystemSafetyReportSource = 'model' | 'fallback'
-
-export interface SystemSafetyReportSection {
-  title: string
-  body: string
-  tone: 'neutral' | 'warning' | 'danger'
-}
-
-export interface SystemSafetyReportOption {
-  actionId: SystemSafetyAlertActionId
-  label: string
-  description: string
-  command: SystemSafetyActionCommand
-}
-
-export interface SystemSafetyReport {
-  title: string
-  summary: string
-  severity: SystemSafetyLevel
-  generatedBy: SystemSafetyReportSource
-  sections: SystemSafetyReportSection[]
-  evidence: string[]
-  options: SystemSafetyReportOption[]
-}
-
-export interface SystemSafetyVelarosProcessSnapshot {
-  pid: number
-  memoryBytes: number
-  cpuPercent: Nullable<number>
-}
-
-export interface SystemSafetyTelemetrySnapshot {
-  metrics: SystemMetricsSnapshot
-  velarosProcess: SystemSafetyVelarosProcessSnapshot
-}
-
-export interface SystemSafetyAnalysisSnapshot {
-  mode: SystemSafetyMode
-  level: SystemSafetyLevel
-  summary: string
-  reasons: string[]
-  recommendedActions: SystemSafetyAlertActionId[]
-}
-
-export interface SystemSafetyAlertAction {
-  id: SystemSafetyAlertActionId
-  label: string
-  tone: 'default' | 'danger'
-  description: string
-  command: SystemSafetyActionCommand
-}
-
-export interface SystemSafetyAlertEvent {
-  id: string
-  sessionId: string
-  level: SystemSafetyLevel
-  title: string
-  message: string
-  createdAt: number
-  persistent: boolean
-  autoClose: boolean
-  actions: SystemSafetyAlertAction[]
-  telemetry: SystemSafetyTelemetrySnapshot
-  analysis: SystemSafetyAnalysisSnapshot
-  report: SystemSafetyReport
-}
-
-export type SystemSafetyChatRole = 'user' | 'assistant'
-
-export interface SystemSafetyChatTurn {
-  role: SystemSafetyChatRole
-  content: string
-  createdAt?: number
-}
-
-export interface SystemSafetyChatMessageRequest {
-  alertId: string
-  sessionId: string
-  message: string
-  history?: SystemSafetyChatTurn[]
-}
-
-export interface SystemSafetyChatMessageResult {
-  reply: SystemSafetyChatTurn
-  history: SystemSafetyChatTurn[]
-}
-
-export interface SystemSafetyLogRecord {
-  id: string
-  kind: SystemSafetyLogKind
-  sessionId: string
-  createdAt: number
-  trigger: SystemSafetyTrigger
-  source: SystemSafetyDecisionSource
-  telemetry?: SystemSafetyTelemetrySnapshot
-  analysis?: SystemSafetyAnalysisSnapshot
-  report?: SystemSafetyReport
-  actionId?: SystemSafetyAlertActionId | 'emergency-stop-session'
-  reason?: string
-  result?: string
-}
-
-export interface SystemSafetyEvaluationRequest {
-  sessionId: string
-  trigger: SystemSafetyTrigger
-}
-
-export interface SystemSafetyEvaluationResult {
-  level: SystemSafetyLevel
-  alert: Nullable<SystemSafetyAlertEvent>
-  analysis: Nullable<SystemSafetyAnalysisSnapshot>
-}
-
-export interface SystemSafetyAlertActionRequest {
-  alertId: string
-  sessionId: string
-  actionId: SystemSafetyAlertActionId
-  userInput?: string
-}
-
-export interface SystemSafetyAlertActionResult {
-  accepted: boolean
-  actionId: SystemSafetyAlertActionId
-  sessionAborted?: boolean
-  backgroundTasksTerminated?: number
-  message: string
-}
-
-export interface SystemSafetyEmergencyStopRequest {
-  sessionId: string
-  reason: string
-  observedRisk?: LooseOptional<string>
-}
-
-export interface SystemSafetyEmergencyStopResult {
-  stopped: boolean
-  sessionId: string
-  reason: string
-}
 
 export interface SystemAdvancedRuntimeConfig {
   runProfileOverride: RunProfileSelectionId
@@ -438,7 +261,6 @@ export interface SystemConfig {
   contextSummarizer: ContextSummarizerConfig
   auxiliaryModels: AuxiliaryModelConfigs
   browser: SystemBrowserConfig
-  systemSafety: SystemSafetyConfig
   advancedRuntime: SystemAdvancedRuntimeConfig
 }
 

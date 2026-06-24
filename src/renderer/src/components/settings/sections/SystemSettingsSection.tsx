@@ -99,33 +99,6 @@ export function SystemSettingsSection(): ReactElement {
         />
       </SettingsCard>
 
-      <SettingsSection title={settings.systemSafety.title} data-settings-system-safety>
-        <SettingsCard aria-label={settings.systemSafety.title}>
-          <SettingsRow
-            title={settings.systemSafety.enabled.label}
-            description={settings.systemSafety.enabled.hint}
-          >
-            <Switch
-              size="sm"
-              checked={settings.systemSafety.enabled.value}
-              onCheckedChange={settings.systemSafety.enabled.onChange}
-            />
-          </SettingsRow>
-
-          <SettingsRow
-            title={settings.systemSafety.mode.label}
-            description={settings.systemSafety.mode.hint}
-          >
-            <Select
-              size="sm"
-              value={settings.systemSafety.mode.value}
-              options={settings.systemSafety.mode.options}
-              onChange={settings.systemSafety.mode.onChange}
-            />
-          </SettingsRow>
-        </SettingsCard>
-      </SettingsSection>
-
       <SettingsSection title={settings.advancedRuntime.title} data-settings-advanced-runtime>
         <SettingsCard aria-label={settings.advancedRuntime.title}>
           <SettingsRow

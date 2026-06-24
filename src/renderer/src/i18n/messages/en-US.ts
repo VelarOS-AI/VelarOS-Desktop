@@ -672,6 +672,7 @@ export const enUSMessages = {
     codeBlockCollapse: 'Collapse code',
     codeBlockLines: '{count} lines',
     codeBlockCopy: 'Copy code',
+    codeBlockRenderHtml: 'Render as webpage',
     codeBlockCopied: 'Copied',
     commandCopy: 'Copy command',
     textBlockCopy: 'Copy text',
@@ -2429,15 +2430,6 @@ export const enUSMessages = {
     browserAutomationModeExternalLabel: 'External browser',
     primaryColorLabel: 'Primary color',
     primaryColorHint: 'Used for system UI accents. The editor keeps its own color system.',
-    systemSafetyLabel: 'Computer safety protection',
-    systemSafetyEnabledLabel: 'Enable safety protection',
-    systemSafetyEnabledHint:
-      'On by default. Records backend safety logs during session start and model emergency stop, and pushes a global decision popup when system pressure is high.',
-    systemSafetyModeLabel: 'Protection mode',
-    systemSafetyModeHint:
-      'Protective shows a persistent decision popup. Observe only records diagnosis logs and does not interrupt proactively.',
-    systemSafetyModeProtectiveLabel: 'Protective',
-    systemSafetyModeObserveLabel: 'Observe',
     advancedRuntimeLabel: 'Advanced runtime',
     advancedRuntimeHint:
       'Low-frequency runtime parameters live here so the composer stays focused on common actions.',
@@ -2609,10 +2601,6 @@ export const enUSMessages = {
       gitCommitMessage: {
         label: 'Git commit subject',
         hint: 'Generates a one-line commit message from Git status and diff.',
-      },
-      systemSafetyDiagnosis: {
-        label: 'Safety diagnosis',
-        hint: 'Generates the visual computer safety report when Protective mode triggers.',
       },
       memoryChatDraft: {
         label: 'Chat memory draft',

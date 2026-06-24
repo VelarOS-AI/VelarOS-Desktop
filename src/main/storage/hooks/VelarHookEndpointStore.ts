@@ -1,0 +1,25 @@
+import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { dirname } from 'node:path'
+
+import type { VelarHookHttpEndpoint } from '@velaros/core/types'
+
+interface VelarHookEndpointRecord extends VelarHookHttpEndpoint {
+  token: string
+  updatedAt: number
+}
+
+class VelarHookEndpointStore {
+  constructor(private readonly filePath: string) {}
+
+  public async write(record: VelarHookEndpointRecord): Promise<void> {
+    await mkdir(dirname(this.filePath), { recursive: true })
+    await writeFile(this.filePath, `${JSON.stringifyPretty(record)}\n`, 'utf8')
+  }
+
+  public async remove(): Promise<void> {
+    await rm(this.filePath, { force: true })
+  }
+}
+
+export { VelarHookEndpointStore }
+export type { VelarHookEndpointRecord }

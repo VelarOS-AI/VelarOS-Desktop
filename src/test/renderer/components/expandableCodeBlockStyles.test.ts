@@ -37,6 +37,26 @@ function readMessageMarkdownComponentsSource(): string {
   return readFileSync(MessageMarkdownComponentsPath, 'utf8')
 }
 
+function extractCssRuleBlock(styles: string, selector: string): string {
+  const start = styles.indexOf(selector)
+  assert.notEqual(start, -1, `expected ${selector} rule block`)
+
+  const braceStart = styles.indexOf('{', start)
+  assert.notEqual(braceStart, -1, `expected ${selector} opening brace`)
+
+  let depth = 0
+  for (let index = braceStart; index < styles.length; index += 1) {
+    const char = styles[index]
+    if (char === '{') depth += 1
+    if (char === '}') {
+      depth -= 1
+      if (depth === 0) return styles.slice(start, index + 1)
+    }
+  }
+
+  throw new Error(`unterminated ${selector} rule block`)
+}
+
 test('expandable code block affordance uses a clickable overlay and double-chevron icon', () => {
   const source = readMessageMarkdownComponentsSource()
 
@@ -63,6 +83,34 @@ test('streaming markdown wires code block expansion through the streaming state'
   assert.match(componentSource, /shouldCollapseCodeBlock\(\{[\s\S]*isStreaming/u)
   assert.match(componentSource, /shouldShowCodeBlockCollapseButton\(\{[\s\S]*isStreaming/u)
   assert.match(blocksSource, /useMessageMarkdownComponents\([\s\S]*isStreaming:\s*animateText/u)
+})
+
+test('html code blocks can be rendered as a sandboxed html artifact from the code header', () => {
+  const componentSource = readMessageMarkdownComponentsSource()
+  const styles = readMessageBubbleStyles()
+  const renderButtonStyles = extractCssRuleBlock(styles, '& .htmlCodeBlockRenderButton')
+
+  assert.match(componentSource, /HtmlArtifactBlock/u)
+  assert.match(componentSource, /PlayIcon/u)
+  assert.match(componentSource, /isRenderableHtmlCodeBlockLanguage\(language\)/u)
+  assert.match(componentSource, /const \[showHtmlPreview, setShowHtmlPreview\] = useState\(false\)/u)
+  assert.match(componentSource, /type:\s*'html-artifact'/u)
+  assert.match(componentSource, /html:\s*code/u)
+  assert.match(componentSource, /className=\{styles\.htmlCodeBlockRenderButton\}/u)
+  assert.match(componentSource, /variant="outline"/u)
+  assert.match(componentSource, /setShowHtmlPreview\(true\)/u)
+  assert.match(componentSource, /t\('chat\.codeBlockRenderHtml'\)/u)
+  assert.match(renderButtonStyles, /position:\s*absolute/u)
+  assert.match(renderButtonStyles, /right:\s*64px/u)
+  assert.match(renderButtonStyles, /border-color:/u)
+  assert.doesNotMatch(
+    renderButtonStyles,
+    /border:\s*1px\s+solid\s+transparent\s*!important/u
+  )
+  assert.match(
+    styles,
+    /\.htmlCodeBlockRenderButton:hover,[\s\S]*\.htmlCodeBlockRenderButton:focus-visible[\s\S]*background:/u
+  )
 })
 
 test('expandable code block styles include clipping, gradient overlay, and action button', () => {

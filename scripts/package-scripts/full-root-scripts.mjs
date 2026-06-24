@@ -17,6 +17,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['scripts:run', 'node scripts/package-scripts/run.mjs'],
   ['context:replay', 'bun --conditions=source scripts/contextAttentionReplay.ts'],
   ['context:benchmark', 'bun --conditions=source scripts/contextAttentionBenchmark.ts'],
+  ['hooks', 'node scripts/velar-hooks.mjs'],
   ['component-library:api', 'node scripts/generateComponentApi.mjs'],
   ['component-library:docs', 'node scripts/checks/componentLibraryDocsFreshness.mjs'],
   [

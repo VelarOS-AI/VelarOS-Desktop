@@ -4,11 +4,13 @@ import type { TimerLease } from '@velaros/core/utils/TimerScope'
 
 import { useEventListener, useTimerScope } from '@hooks/generic'
 import {
+  AutoScrollSuspendEventName,
   resolveAutoScrollPinnedAfterReset,
   resolveAutoScrollPinnedAfterScroll,
   resolveRestoredScrollTop,
   shouldAutoScrollAfterContentResize,
   shouldCommitScheduledAutoScroll,
+  shouldStartImmediateAutoScroll,
 } from '@utils/dom/scrollBehavior.utils'
 
 const AutoScrollThresholdPx = 24
@@ -135,6 +137,16 @@ export function useScrollToBottom<T extends HTMLElement>(
     scrollFrameRef.current = null
   }, [])
 
+  const suspendAutoScroll = useCallback((): void => {
+    const element = ref.current
+    if (!element) return
+
+    cancelPendingScroll()
+    shouldStickToBottomRef.current = false
+    lastScrollTopRef.current = element.scrollTop
+    persistScrollTop(element.scrollTop)
+  }, [cancelPendingScroll, persistScrollTop])
+
   const updatePinnedState = useCallback((): void => {
     const element = ref.current
 
@@ -160,6 +172,7 @@ export function useScrollToBottom<T extends HTMLElement>(
   }, [isNearBottom, persistScrollTop])
 
   useEventListener('scroll', updatePinnedState, { target: ref, passive: true })
+  useEventListener(AutoScrollSuspendEventName, suspendAutoScroll, { target: ref })
 
   useEffect(() => {
     const element = ref.current
@@ -188,6 +201,22 @@ export function useScrollToBottom<T extends HTMLElement>(
     if (restorePendingScrollTop(element)) return
 
     if (!shouldStickToBottomRef.current) return
+
+    const currentScrollTop = element.scrollTop
+    const shouldAutoScroll = shouldStartImmediateAutoScroll({
+      pinned: shouldStickToBottomRef.current,
+      previousScrollTop: lastScrollTopRef.current,
+      currentScrollTop,
+      isNearBottom: isNearBottom(element),
+      movementTolerancePx: UpwardScrollTolerancePx,
+    })
+
+    if (!shouldAutoScroll) {
+      shouldStickToBottomRef.current = false
+      lastScrollTopRef.current = currentScrollTop
+      persistScrollTop(currentScrollTop)
+      return
+    }
 
     cancelPendingScroll()
     scrollToBottom(element)

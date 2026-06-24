@@ -25,7 +25,6 @@ import type { DevWorkbenchDomainService } from '../execution/devWorkbench/Domain
 import type { ExecutionEventBus } from '../execution/Events'
 import type { ChatStateStore } from '../storage/chat/StateStore'
 import type { SystemDomainService } from '../system/domain/Service'
-import type { SystemSafetyService } from '../system/safety/SystemSafetyService'
 import type { ToolRegistry } from '../tools/ToolRegistry'
 import type { ToolBrowserRuntimeApi, ToolContext } from '../tools/ToolTypes'
 import type {
@@ -72,7 +71,6 @@ export interface AgentRunnerInfrastructure {
   configService: ConfigService
   toolRegistry: ToolRegistry
   chatStateStore: ChatStateStore
-  systemSafetyService?: SystemSafetyService
   onWorkspaceCrewDebugSnapshotChanged?: (event: ChatWorkspaceCrewDebugSnapshotChangedEvent) => void
   /**
    * 桌面控制（Computer Use）sidecar；可选。未注入时 AgentRunner 会按需懒创建一个

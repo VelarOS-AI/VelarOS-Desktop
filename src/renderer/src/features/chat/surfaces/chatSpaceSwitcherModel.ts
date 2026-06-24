@@ -105,14 +105,14 @@ export function resolveChatSpaceSwitcherItems({
       label: t('workspace.systemRoot'),
       detail: t('workspace.systemRoot'),
       active: workspace.isSystemWorkspaceActive && !isBrowserWorkspaceActive,
-      disabled: workspace.isMutating || (workspace.isSystemWorkspaceActive && !isBrowserWorkspaceActive),
+      disabled: workspace.isSystemWorkspaceActive && !isBrowserWorkspaceActive,
     },
     {
       space: WorkspaceSpaceKind.Project,
       label: projectLabel,
       detail: t('workspace.projectRoot'),
       active: !!activeProjectRoot,
-      disabled: workspace.isMutating || !projectRoot || !!activeProjectRoot,
+      disabled: !projectRoot || !!activeProjectRoot,
       targetPath: projectRoot?.path,
     },
     {
@@ -120,7 +120,7 @@ export function resolveChatSpaceSwitcherItems({
       label: browserLabel,
       detail: t('workspace.browserSite'),
       active: isBrowserWorkspaceActive,
-      disabled: workspace.isMutating || isBrowserWorkspaceActive,
+      disabled: isBrowserWorkspaceActive,
       targetUrl: toOptional(browserUrl),
     },
   ]
@@ -141,7 +141,7 @@ export function resolveChatSpaceSwitcherMenuActions({
       label: t('workspace.systemRoot'),
       detail: t('workspace.systemRoot'),
       active: workspace.isSystemWorkspaceActive && !isBrowserWorkspaceActive,
-      disabled: workspace.isMutating || (workspace.isSystemWorkspaceActive && !isBrowserWorkspaceActive),
+      disabled: workspace.isSystemWorkspaceActive && !isBrowserWorkspaceActive,
     },
   ]
 
@@ -154,7 +154,7 @@ export function resolveChatSpaceSwitcherMenuActions({
       label: getWorkspaceRootDisplayName(root),
       detail: t('workspace.projectRoot'),
       active,
-      disabled: workspace.isMutating || active,
+      disabled: active,
       targetPath: root.path,
     })
   })
@@ -166,7 +166,7 @@ export function resolveChatSpaceSwitcherMenuActions({
       label: t('workspace.browserSite'),
       detail: t('workspace.browserSite'),
       active: isBrowserStartPageActive,
-      disabled: workspace.isMutating || isBrowserStartPageActive,
+      disabled: isBrowserStartPageActive,
     })
   }
 
@@ -178,7 +178,7 @@ export function resolveChatSpaceSwitcherMenuActions({
       label: getBrowserWorkspaceLabel(url),
       detail: t('workspace.browserSite'),
       active,
-      disabled: workspace.isMutating || active,
+      disabled: active,
       targetUrl: url,
     })
   })

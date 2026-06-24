@@ -297,6 +297,8 @@ function readExecutionPlanFinishingState(
   log: Pick<ScopedLog, 'warn'>
 ): Nullable<SoloExecutionPlanFinishingState> {
   if (!isPlainObject(toolContext)) return null
+  if (!hasExecutionPlanMaintenanceAccess(toolContext, log)) return null
+
   const execution = toolContext.execution
   if (!isPlainObject(execution) || !isFunction(execution.getCurrentPlan)) return null
 
@@ -319,6 +321,26 @@ function readExecutionPlanFinishingState(
       error: AppError.getMessage(error),
     })
     return null
+  }
+}
+
+function hasExecutionPlanMaintenanceAccess(
+  toolContext: unknown,
+  log: Pick<ScopedLog, 'warn'>
+): boolean {
+  if (!isPlainObject(toolContext)) return false
+  const codingSession = toolContext.codingSession
+  if (!isPlainObject(codingSession) || !isFunction(codingSession.hasPromptFeatureAccess)) {
+    return false
+  }
+
+  try {
+    return Boolean(codingSession.hasPromptFeatureAccess('plan'))
+  } catch (error) {
+    log.warn('execution plan access read failed', {
+      error: AppError.getMessage(error),
+    })
+    return false
   }
 }
 

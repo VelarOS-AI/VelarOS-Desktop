@@ -139,7 +139,6 @@ export function ChatSpaceSwitcher({
     detail: t('workspace.browserSite'),
     active: browserStartPageActive && !activeBrowserUrl,
     disabled:
-      flyoutWorkspace.isMutating ||
       (browserStartPageActive && !activeBrowserUrl) ||
       !onOpenBrowserStartPage,
   }
@@ -301,7 +300,7 @@ export function ChatSpaceSwitcher({
       anchor={({ getAnchorProps }) => (
         <Button
           {...getAnchorProps<HTMLButtonElement>({
-            disabled: readOnly || flyoutWorkspace.isMutating,
+            disabled: readOnly,
           })}
           key={item.space}
           variant="ghost"
@@ -398,7 +397,7 @@ export function ChatSpaceSwitcher({
                   anchor={({ getAnchorProps }) => (
                     <Button
                       {...getAnchorProps<HTMLButtonElement>({
-                        disabled: flyoutWorkspace.isMutating,
+                        disabled: false,
                       })}
                       variant="ghost"
                       size="sm"

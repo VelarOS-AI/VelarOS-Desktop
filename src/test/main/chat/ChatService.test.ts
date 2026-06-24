@@ -20,6 +20,7 @@ import type { ChatSessionWorkspacePayloadSnapshot } from '@velaros/core/types'
 
 import { ChatKernelSessionBridge } from '../../../main/chat/KernelSessionBridge'
 import { ChatService } from '../../../main/chat/Service'
+import { VelarHookRuntime } from '../../../main/hooks/VelarHookRuntime'
 
 type Deferred<T = void> = {
   promise: Promise<T>
@@ -297,6 +298,125 @@ test('handleAbort clears queued kernel lane sends for the session', async () => 
   assert.equal(secondState, 'pending')
 })
 
+test('handleSend and handleAbort publish Velar hook events without bypassing the kernel bridge', async () => {
+  const hookRuntime = new VelarHookRuntime({ now: () => 500 })
+  const calls: string[] = []
+  const service = createChatService({
+    serviceOptions: {
+      velarHookRuntime: hookRuntime,
+      kernelSessionBridge: {
+        send: async (_window: unknown, payload: { sessionId: string }) => {
+          calls.push(`send:${payload.sessionId}`)
+        },
+        cancel: async (payload: { sessionId: string }) => {
+          calls.push(`abort:${payload.sessionId}`)
+          return { aborted: true }
+        },
+      },
+    },
+  })
+
+  await service.handleSend({} as any, {
+    sessionId: 'session-hooks-chat',
+    workspaceContextId: 'workspace-hooks-chat',
+    messages: [{ messageId: 'message-1', role: 'user', textBlocks: ['hello'], toolCalls: [] }],
+  } as any)
+  service.handleAbort(null, {
+    sessionId: 'session-hooks-chat',
+    workspaceContextId: 'workspace-hooks-chat',
+  })
+  await waitEventLoopTurns(2)
+
+  assert.deepEqual(calls, ['send:session-hooks-chat', 'abort:session-hooks-chat'])
+  assert.deepEqual(
+    hookRuntime.listEvents().events.map((event) => [
+      event.kind,
+      event.sessionId,
+      event.workspaceContextId,
+    ]),
+    [
+      ['chat.send.accepted', 'session-hooks-chat', 'workspace-hooks-chat'],
+      ['chat.abort.requested', 'session-hooks-chat', 'workspace-hooks-chat'],
+    ]
+  )
+})
+
+test('session state save and load publish Velar hook lifecycle events', async () => {
+  const hookRuntime = new VelarHookRuntime({ now: () => 600 })
+  const snapshot = {
+    version: 4,
+    session: {
+      id: 'session-hooks-life',
+      title: 'Hooks lifecycle',
+      kind: 'chat',
+      activeWorkspaceContextId: 'workspace-hooks-life',
+      workspaceContexts: [{ id: 'workspace-hooks-life', title: 'Hooks lifecycle' }],
+    },
+    timelines: [
+      {
+        key: 'branch:branch-main',
+        messages: [],
+        messagePaging: null,
+      },
+    ],
+  }
+  const service = createChatService({
+    serviceOptions: {
+      velarHookRuntime: hookRuntime,
+    },
+    sessionStateStore: {
+      saveSession: async () => undefined,
+      loadAllSessions: async () => [
+        {
+          sessionId: 'session-loaded',
+          data: JSON.stringify({
+            title: 'Loaded session',
+            kind: 'chat',
+            activeWorkspaceContextId: 'workspace-loaded',
+          }),
+        },
+      ],
+      loadStartupSessionState: async () => ({
+        activeEntry: {
+          sessionId: 'session-startup',
+          data: JSON.stringify({
+            title: 'Startup session',
+            kind: 'chat',
+            activeWorkspaceContextId: 'workspace-startup',
+          }),
+        },
+        sessionCount: 1,
+      }),
+    },
+  })
+
+  await service.handleSaveSessionState({
+    sessionId: 'session-hooks-life',
+    snapshot,
+  } as any)
+  await service.handleSaveSessionState({
+    sessionId: 'session-hooks-life',
+    snapshot,
+  } as any)
+  await service.handleLoadAllSessionStates()
+  await service.handleLoadStartupSessionState()
+
+  assert.deepEqual(
+    hookRuntime.listEvents().events.map((event) => [
+      event.kind,
+      event.sessionId,
+      event.workspaceContextId,
+      event.payload.title,
+    ]),
+    [
+      ['session.created', 'session-hooks-life', 'workspace-hooks-life', 'Hooks lifecycle'],
+      ['session.saved', 'session-hooks-life', 'workspace-hooks-life', 'Hooks lifecycle'],
+      ['session.loaded', 'session-loaded', 'workspace-loaded', 'Loaded session'],
+      ['session.loaded', 'session-startup', 'workspace-startup', 'Startup session'],
+    ]
+  )
+})
+
 test('handleSend removes queued kernel payload when admission fails', async () => {
   const kernelInputStore = new InMemoryKernelSessionInputStore()
   const firstStarted = createDeferred()
@@ -479,8 +599,8 @@ test('flushPendingWrites waits for an in-flight session state save', async () =>
 
   const savePromise = service.handleSaveSessionState({
     sessionId: 'session-state',
-    data: '{"id":"session-state"}',
-  })
+    snapshot: { id: 'session-state' },
+  } as any)
   await started.promise
 
   const flushPromise = service.flushPendingWrites()
@@ -505,8 +625,8 @@ test('flushPendingWrites waits for writes registered while flushing', async () =
         await releaseFirst.promise
         void serviceRef.current?.handleSaveSessionState({
           sessionId: 'session-state-during-flush',
-          data: '{"id":"session-state-during-flush"}',
-        })
+          snapshot: { id: 'session-state-during-flush' },
+        } as any)
       },
     },
     sessionStateStore: {

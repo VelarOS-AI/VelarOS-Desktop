@@ -14,6 +14,7 @@ export interface UseChatBrowserWorkspaceSurfaceOptions {
   persistedBrowserNavigationHistoryIndex: number
   persistedBrowserSiteUrls: string[]
   sessionId: string
+  workspaceContextId?: LooseOptional<string>
 }
 
 /**

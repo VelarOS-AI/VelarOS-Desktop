@@ -24,15 +24,15 @@ const GoalExecutionWallClockDeadlineMs = 24 * 60 * 60_000
 
 /**
  * 隐藏步数熔断（**不进** `config`/`UI`/`prompt`，纯内部安全兜底）。当前默认设为
- * `Number.MAX_SAFE_INTEGER`，等同于正常执行不再受轮次限制；复杂任务主要由模型自主收手、
- * 用户/系统中断和墙钟兜底控制。
+ * 高上限而非无限；复杂任务主要由模型自主收手、用户/系统中断和墙钟兜底控制，但异常续轮
+ * 不能跑到不可达的轮次。
  *
  * 触发为软收尾：到软上限（硬上限 - `AgentTurnCapWindDownMargin`）注入一条收尾提醒让模型
  * 立即停手、汇报进展；之后最多再放行 `margin` 轮工具调用即强制收尾。`solo` 直接结束本次执行；
  * 子 `Agent` 带当前进展返回父 `Agent`。
  */
-const SoloLoopMaxTurnsHardCap = Number.MAX_SAFE_INTEGER
-const SubAgentMaxTurnsHardCap = Number.MAX_SAFE_INTEGER
+const SoloLoopMaxTurnsHardCap = 150
+const SubAgentMaxTurnsHardCap = 80
 const AgentTurnCapWindDownMargin = 2
 
 /**

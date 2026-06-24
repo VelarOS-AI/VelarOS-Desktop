@@ -6,18 +6,22 @@ import { type AgentPermissionPolicy } from '@velaros/agent-runtime'
 import { chatStreamProtocol } from '@velaros/core/chat-stream'
 import { AppError } from '@velaros/core/error'
 import type {
+  AgentEvent,
   ChatCompactContextRequest,
   ChatCompactContextResponse,
   ChatSendContextView,
   ChatSendRequest,
   ChatWorkspaceCrewDebugScope,
   SerializedMessage,
+  StreamExecutionGraphPayload,
+  StreamStatePayload,
 } from '@velaros/core/types'
 import { ChatRuntimeEvents } from '@velaros/core/types'
 
 import type { ConfigService } from '../config/Service'
 import { ExecutionEventBus } from '../execution/Events'
 import { type SoloExecutionService } from '../execution/Solo'
+import type { VelarHookRuntime } from '../hooks/VelarHookRuntime'
 import { embeddingChatProviderContext } from '../memory/EmbeddingChatProviderContext'
 import type { ToolContext } from '../tools/ToolTypes'
 import type { WorkspaceRootService } from '../workspace/domain/Roots'
@@ -65,7 +69,8 @@ class ChatExecutionCoordinator {
     private readonly permissionPolicy: AgentPermissionPolicy,
     private readonly configService: ConfigService,
     contextSemanticSummarizer?: ContextViewSemanticSummarizeFn,
-    private readonly workspaceRootService?: Pick<WorkspaceRootService, 'runWithRootOverride'>
+    private readonly workspaceRootService?: Pick<WorkspaceRootService, 'runWithRootOverride'>,
+    private readonly velarHookRuntime?: VelarHookRuntime
   ) {
     this.contextViewCompaction = new ContextViewCompactionService(
       messageHelper,
@@ -87,14 +92,29 @@ class ChatExecutionCoordinator {
     let hasStreamFailureEvent = false
     const events = new ExecutionEventBus({
       agent: (agentEvent) => {
+        this.recordExecutionHookEvent('execution.agent', request, this.summarizeAgentEvent(agentEvent))
         if (chatStreamProtocol.isFailureAgentEvent(agentEvent)) {
           hasStreamFailureEvent = true
         }
 
         streamBridge.handleEvent(agentEvent)
       },
-      state: (executionState) => streamBridge.handleExecutionState(executionState),
-      debug: (debugPayload) => streamBridge.handleExecutionDebug(debugPayload),
+      state: (executionState) => {
+        this.recordExecutionHookEvent(
+          'execution.state',
+          request,
+          this.summarizeStatePayload(executionState)
+        )
+        streamBridge.handleExecutionState(executionState)
+      },
+      debug: (debugPayload) => {
+        this.recordExecutionHookEvent(
+          'execution.debug',
+          request,
+          this.summarizeDebugPayload(debugPayload)
+        )
+        streamBridge.handleExecutionDebug(debugPayload)
+      },
     })
 
     try {
@@ -132,6 +152,7 @@ class ChatExecutionCoordinator {
             async () => {
               await this.pureChatExecutionService.run({
                 sourceSessionId: request.sessionId,
+                sourceWorkspaceContextId: request.workspaceContextId,
                 messages: modelMessages,
                 config: {
                   provider: effectiveChatConfig.provider,
@@ -224,6 +245,73 @@ class ChatExecutionCoordinator {
       workspaceRoot,
       action
     )
+  }
+
+  private recordExecutionHookEvent(
+    kind: Parameters<VelarHookRuntime['recordEvent']>[0]['kind'],
+    request: ChatSendRequest,
+    payload: Record<string, unknown>
+  ): void {
+    if (!this.velarHookRuntime) return
+
+    try {
+      this.velarHookRuntime.recordEvent({
+        kind,
+        source: 'velar',
+        sessionId: request.sessionId,
+        workspaceContextId: toOptional(request.workspaceContextId),
+        payload,
+      })
+    } catch (error) {
+      this.log.warn('Velar hook execution event recording failed', AppError.from(error))
+    }
+  }
+
+  private summarizeAgentEvent(event: AgentEvent): Record<string, unknown> {
+    const record = event as unknown as Record<string, unknown>
+    const summary: Record<string, unknown> = {
+      type: record.type,
+    }
+    for (const key of ['toolCallId', 'toolName', 'categoryId', 'id', 'code', 'kind']) {
+      if (isPresent(record[key])) summary[key] = record[key]
+    }
+    if (isString(record.text)) {
+      summary.textLength = record.text.length
+    }
+    if (isString(record.message)) {
+      summary.message = record.message.truncate(200)
+    }
+    return summary
+  }
+
+  private summarizeStatePayload(payload: StreamStatePayload): Record<string, unknown> {
+    const record = payload as unknown as Record<string, unknown>
+    return this.pickHookPayload(record, ['kind', 'phase', 'status', 'executionId', 'message'])
+  }
+
+  private summarizeDebugPayload(payload: StreamExecutionGraphPayload): Record<string, unknown> {
+    const record = payload as unknown as Record<string, unknown>
+    return this.pickHookPayload(record, [
+      'kind',
+      'executionId',
+      'currentTaskId',
+      'activeTaskId',
+      'taskCount',
+      'nodeCount',
+    ])
+  }
+
+  private pickHookPayload(
+    record: Record<string, unknown>,
+    keys: readonly string[]
+  ): Record<string, unknown> {
+    const summary: Record<string, unknown> = {}
+    for (const key of keys) {
+      if (isPresent(record[key])) {
+        summary[key] = isString(record[key]) ? record[key].truncate(200) : record[key]
+      }
+    }
+    return summary
   }
 
   public getWorkspaceCrewDebugSnapshot(

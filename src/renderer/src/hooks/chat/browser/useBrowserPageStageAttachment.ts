@@ -16,6 +16,7 @@ const log = Log.tag('browser-page-stage-attachment')
 
 export interface UseBrowserPageStageAttachmentOptions {
   sessionId: string
+  scopeId: string
   hasBrowserContext: boolean
   browserAutomationMode: BrowserAutomationMode
   browserUrl: Nullable<string>
@@ -38,6 +39,7 @@ export interface BrowserPageStageAttachment {
 
 export function useBrowserPageStageAttachment({
   sessionId,
+  scopeId,
   hasBrowserContext,
   browserAutomationMode,
   browserUrl,
@@ -49,6 +51,7 @@ export function useBrowserPageStageAttachment({
   endPagePresenting,
 }: UseBrowserPageStageAttachmentOptions): BrowserPageStageAttachment {
   const sessionIdRef = useLatest(sessionId)
+  const scopeIdRef = useLatest(scopeId)
   const browserUrlLatest = useLatest(browserUrl)
   const navigationHistoryLatest = useLatest(navigationHistory)
 
@@ -68,6 +71,7 @@ export function useBrowserPageStageAttachment({
 
   const attachBrowserPage = useCallback(async (): Promise<boolean> => {
     const targetSessionId = sessionId
+    const targetScopeId = scopeId
 
     if (!hasBrowserContext) return true
 
@@ -79,7 +83,8 @@ export function useBrowserPageStageAttachment({
         })
       )
 
-      if (sessionIdRef.current !== targetSessionId) return true
+      if (sessionIdRef.current !== targetSessionId || scopeIdRef.current !== targetScopeId)
+        return true
 
       setPageState({
         canGoBack: state.canGoBack,
@@ -104,7 +109,7 @@ export function useBrowserPageStageAttachment({
     }
     if (!webContentsId) return false
 
-    const attachKey = [targetSessionId, webContentsId, browserUrlRef.current ?? ''].join(':')
+    const attachKey = [targetScopeId, webContentsId, browserUrlRef.current ?? ''].join(':')
 
     if (pendingAttachKeyRef.current === attachKey || lastAttachKeyRef.current === attachKey) return true
 
@@ -118,7 +123,8 @@ export function useBrowserPageStageAttachment({
         )
       )
 
-      if (sessionIdRef.current !== targetSessionId) return true
+      if (sessionIdRef.current !== targetSessionId || scopeIdRef.current !== targetScopeId)
+        return true
 
       lastAttachKeyRef.current = attachKey
       attachRetryAttemptsRef.current = 0
@@ -130,7 +136,7 @@ export function useBrowserPageStageAttachment({
       })
       setPresentationError(null)
     } catch (err) {
-      if (sessionIdRef.current === targetSessionId) {
+      if (sessionIdRef.current === targetSessionId && scopeIdRef.current === targetScopeId) {
         setPresentationError(AppError.from(err).message)
       }
     } finally {
@@ -147,6 +153,8 @@ export function useBrowserPageStageAttachment({
     navigationHistoryLatest,
     sessionId,
     sessionIdRef,
+    scopeId,
+    scopeIdRef,
     setPageState,
     setPresentationError,
     webviewRef,

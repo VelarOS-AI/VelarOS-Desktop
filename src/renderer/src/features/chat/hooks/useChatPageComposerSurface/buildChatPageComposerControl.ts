@@ -40,6 +40,7 @@ export interface BuildChatPageComposerControlArgs {
   capabilities?: ChatComposerCapabilities
   lockedPromptFeatures?: ChatPromptFeatureId[]
   manualTestPrompts?: ChatInputManualTestPromptOption[]
+  onOpenFile?: (file: File) => void | Promise<void>
   placeholder: string
   runtime: ChatRuntimeState
   stopStreaming: () => void
@@ -67,23 +68,39 @@ export function resolveChatPageComposerCanStopRun({
   isStreaming: boolean
   runtime: Pick<ChatRuntimeState, 'status' | 'teamPhase'>
 }): boolean {
-  if (!isStreaming) return false
-  if (runtime.status === 'awaiting-confirmation' || runtime.status === 'awaiting-input') return true
-  if (runtime.status !== 'running') return false
+  return resolveChatPageComposerRunActive({ isStreaming, runtime })
+}
 
-  return !!runtime.teamPhase && runtime.teamPhase !== 'creating-task'
+function resolveChatPageComposerRunActive({
+  isStreaming,
+  runtime,
+}: {
+  isStreaming: boolean
+  runtime: Pick<ChatRuntimeState, 'status'>
+}): boolean {
+  return (
+    runtime.status === 'running' ||
+    runtime.status === 'awaiting-confirmation' ||
+    runtime.status === 'awaiting-input' ||
+    (isStreaming && runtime.status === 'idle')
+  )
 }
 
 export function buildChatPageComposerControl({
   capabilities = FullChatComposerCapabilities,
   lockedPromptFeatures,
   manualTestPrompts,
+  onOpenFile,
   placeholder,
   runtime,
   stopStreaming,
   wiring,
 }: BuildChatPageComposerControlArgs): ChatComposerControl {
   const { draft } = wiring.composerDraft
+  const isRunActive = resolveChatPageComposerRunActive({
+    isStreaming: wiring.isStreaming,
+    runtime,
+  })
 
   return {
     input: {
@@ -100,6 +117,7 @@ export function buildChatPageComposerControl({
       },
       attachments: {
         files: draft.files,
+        onOpenFile: optionalWhen(capabilities.attachFiles, onOpenFile),
         onFilesChange: optionalWhen(
           capabilities.attachFiles &&
             !(wiring.isAwaitingInput || wiring.isPlanModePreflightPending),
@@ -159,8 +177,8 @@ export function buildChatPageComposerControl({
         ),
       },
       streaming: {
-        isStreaming: wiring.isStreaming,
-        canStop: resolveChatPageComposerCanStopRun({ isStreaming: wiring.isStreaming, runtime }),
+        isStreaming: isRunActive,
+        canStop: resolveChatPageComposerCanStopRun({ isStreaming: isRunActive, runtime }),
         onStop: stopStreaming,
       },
     },

@@ -23,6 +23,9 @@ import type { DevWorkbenchDomainService } from '../execution/devWorkbench/Domain
 import type { DevWorkbenchService } from '../execution/devWorkbench/Service'
 import type { ExecutionService } from '../execution/domain/ExecutionService'
 import type { SoloExecutionService } from '../execution/Solo'
+import type { VelarHookCommandGateway } from '../hooks/VelarHookCommandGateway'
+import type { VelarHookHttpServer } from '../hooks/VelarHookHttpServer'
+import type { VelarHookRuntime } from '../hooks/VelarHookRuntime'
 import type { KnowledgeService } from '../knowledge/Service'
 import type { MemoryService } from '../memory/Service'
 import type { ModelService } from '../model/Service'
@@ -50,6 +53,12 @@ interface ServiceBundle {
   configService: ConfigService
   /** 聊天入口服务，负责把 renderer 请求交给执行协调器。 */
   chatService: ChatService
+  /** Velar Hooks 事件总线，供内部 UI、脚本和 Codex adapter 观察执行链路。 */
+  velarHookRuntime: VelarHookRuntime
+  /** Velar Hooks 命令网关，所有外部指令都回到正式 chat/kernel 入口。 */
+  velarHookCommandGateway: VelarHookCommandGateway
+  /** 本机 loopback 调试/联动入口。 */
+  velarHookHttpServer: VelarHookHttpServer
   /** 系统能力门面：项目发现、路径打开、浏览器、Git 等。 */
   systemService: SystemService
   /** Workbench 文件树、编辑器、搜索、终端等能力。 */

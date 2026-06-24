@@ -165,6 +165,36 @@ function formatSessionActiveDirectives(directives: ActiveContextArtifact[]): str
   return lines.join('\n')
 }
 
+function hasGoalLifecycleTools(snapshot: RuntimePromptSnapshot): boolean {
+  return hasAnyRuntimeTool(snapshot, ['get_goal', 'create_goal', 'update_goal'])
+}
+
+function hasActiveDirectiveLifecycleTools(snapshot: RuntimePromptSnapshot): boolean {
+  return hasAnyRuntimeTool(snapshot, [
+    'list_active_directives',
+    'upsert_active_directive',
+    'archive_active_directive',
+  ])
+}
+
+function formatTaskConstraintLifecycle(snapshot: RuntimePromptSnapshot): string {
+  if (hasGoalLifecycleTools(snapshot))
+    return [
+      '任务约束生命周期：',
+      '- 当前长期目标和用户固定约束维护在 goal 状态里：objective / steps / constraints；goal steps 是目标生命周期状态，不替代 update_plan 的可见 execution plan。',
+      '- 用户明确说“禁止/不要再/以后不要/本会话不允许”等需要后续轮次固定遵守的规则时，用 create_goal 或 update_goal 写入 constraints。',
+      '- 用户明确说“取消/不需要这个禁令/以后可以/刚才那条不要固定”等取消意图时，用 get_goal 确认当前 constraints，再用 update_goal 传完整 constraints 列表移除对应项。',
+      '- 普通问候、寒暄、闲聊、抱怨、一次性偏好或含糊表达不要调用 get_goal/create_goal/update_goal，也不要自动固定；不确定时先问一句。',
+    ].join('\n')
+
+  return [
+    'Session 约束生命周期：',
+    '- 只有用户明确说“禁止/不要再/以后不要/本会话不允许”等需要后续轮次固定遵守的规则时，才写入 active directive。',
+    '- 用户明确说“取消/不需要这个禁令/以后可以/刚才那条不要固定”等取消意图时，先读取当前 active directives，再归档对应条目。',
+    '- 普通问候、寒暄、闲聊、抱怨、一次性偏好或含糊表达不要写入 active directive；不确定时先问一句。',
+  ].join('\n')
+}
+
 export function createTaskRuntimePromptSegments(
   snapshot: RuntimePromptSnapshot
 ): PromptSegmentDefinition[] {
@@ -195,21 +225,8 @@ export function createTaskRuntimePromptSegments(
       source: 'runtime',
       priority: PromptSegmentPriority.runtimeAdvice - 22,
       when: () =>
-        hasAnyRuntimeTool(snapshot, [
-          'get_goal',
-          'create_goal',
-          'update_goal',
-          'list_active_directives',
-          'upsert_active_directive',
-          'archive_active_directive',
-        ]),
-      text: [
-        '任务约束生命周期：',
-        '- 当前长期目标和用户固定约束维护在 goal 状态里：objective / steps / constraints；goal steps 是目标生命周期状态，不替代 update_plan 的可见 execution plan。',
-        '- 用户明确说“禁止/不要再/以后不要/本会话不允许”等需要后续轮次固定遵守的规则时，用 create_goal 或 update_goal 写入 constraints。',
-        '- 用户明确说“取消/不需要这个禁令/以后可以/刚才那条不要固定”等取消意图时，用 get_goal 确认当前 constraints，再用 update_goal 传完整 constraints 列表移除对应项。',
-        '- 普通抱怨、一次性偏好或含糊表达不要自动固定；不确定时先问一句。',
-      ].join('\n'),
+        hasGoalLifecycleTools(snapshot) || hasActiveDirectiveLifecycleTools(snapshot),
+      text: formatTaskConstraintLifecycle(snapshot),
     }),
     createTextPromptSegment({
       id: 'runtime.visible-execution-closure',
@@ -279,7 +296,11 @@ export function createTaskRuntimePromptSegments(
       priority: PromptSegmentPriority.runtimeAdvice,
       when: () => snapshot.canUpdatePlan && snapshot.userRequestedPlan,
       render: () =>
-        '计划模式已启用：允许先做必要的最小探测；拿到足够上下文、开始实质推进前，先调用 update_plan 创建可见 execution plan steps。如果同时处于目标模式或用户要求 goal+plan，按需 create_goal 记录目标生命周期，但不能只把步骤写进 create_goal.steps；可见执行计划仍用 update_plan。执行过程中只有状态实质变化才更新 steps，完成时给最终状态。计划模式只影响计划维护和可见沟通，不限制工具调用；需要执行读写、命令或其他工具时，按正常工具策略继续推进。',
+        [
+          '计划模式已启用：允许先做必要的最小探测；拿到足够上下文、开始实质推进前，先调用 update_plan 创建可见 execution plan steps。',
+          '创建计划后必须用 show_user_action_cards 展示一张 blocking=true、icon="plan" 的选择卡，title 用“实施此计划？”，actions 至少包含 acknowledge“是，实施此计划”和带 input 的 reject“否，调整计划”。用户确认后才开始实质推进；用户要求调整时先按反馈修订计划，不执行原计划。',
+          '如果同时处于目标模式或用户要求 goal+plan，按需 create_goal 记录目标生命周期，但不能只把步骤写进 create_goal.steps；可见执行计划仍用 update_plan。执行过程中只有状态实质变化才更新 steps，完成时给最终状态。',
+        ].join('\n'),
     },
     {
       id: 'runtime.execution-plan',
@@ -287,7 +308,10 @@ export function createTaskRuntimePromptSegments(
       stability: 'dynamic',
       source: 'runtime',
       priority: PromptSegmentPriority.runtimeAdvice + 10,
-      when: () => !!snapshot.executionPlanPreview,
+      when: () =>
+        snapshot.canUpdatePlan &&
+        snapshot.userRequestedPlan &&
+        !!snapshot.executionPlanPreview,
       render: () => `当前计划：${snapshot.executionPlanPreview}`,
     },
     {
@@ -296,7 +320,10 @@ export function createTaskRuntimePromptSegments(
       stability: 'dynamic',
       source: 'runtime',
       priority: PromptSegmentPriority.runtimeAdvice + 20,
-      when: () => !!snapshot.currentExecutionAdvice,
+      when: () =>
+        snapshot.canUpdatePlan &&
+        snapshot.userRequestedPlan &&
+        !!snapshot.currentExecutionAdvice,
       render: () => `当前执行建议：${snapshot.currentExecutionAdvice}`,
     },
     {

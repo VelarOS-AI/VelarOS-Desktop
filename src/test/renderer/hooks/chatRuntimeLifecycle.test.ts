@@ -276,9 +276,32 @@ test('interrupting a workspace context stream updates the source session project
     lifecycleSource,
     /updateSessionWorkspaceContextProjection\(\s*sourceSession,\s*streamWorkspaceContextId,/u
   )
-  assert.doesNotMatch(
+  assert.match(
     lifecycleSource,
-    /getSessionStreamWorkspaceContextId\(streamScopeId\)\s*\?\?\s*session\?\.activeWorkspaceContextId/u
+    /getSessionStreamWorkspaceContextId\(streamScopeId\)\s*\?\?\s*toNullable\(session\?\.activeWorkspaceContextId\?\.trim\(\) \|\| null\)/u
+  )
+  assert.match(
+    lifecycleSource,
+    /const streamSession =[\s\S]*selectSessionWorkspaceContext\(session,\s*streamWorkspaceContextId\)/u
+  )
+  assert.match(
+    lifecycleSource,
+    /streamSession\.isStreaming \|\|\s*ACTIVE_CHAT_RUN_STATUSES\.has\(streamSession\.runtime\.status\)/u
+  )
+  assert.match(lifecycleSource, /abortChatStream\(sourceSessionId\)/u)
+})
+
+test('interrupting a source-session stream without workspace context marks the source session aborted locally', () => {
+  const lifecycleSource = readFileSync(
+    resolve(
+      'src/renderer/src/hooks/chat/runtime/hooks/useChatStreaming/useChatStreamingLifecycle.ts'
+    ),
+    'utf8'
+  )
+
+  assert.match(
+    lifecycleSource,
+    /if \(!streamWorkspaceContextId\)\s*\{[\s\S]*updateSession\(sourceSessionId,\s*markAborted\)[\s\S]*abortChatStream\(sourceSessionId\)[\s\S]*return[\s\S]*\}/u
   )
 })
 
@@ -290,6 +313,29 @@ test('stream events for workspace contexts update the source session projection'
     /updateSessionWorkspaceContextProjection\(\s*session,\s*streamWorkspaceContextId,/u
   )
   assert.doesNotMatch(eventApplicatorsSource, /updateSession,\s*\n\s*\}\)/u)
+})
+
+test('chat streaming wires only text typing through the scoped stream updater', () => {
+  const streamingSource = readFileSync(
+    resolve('src/renderer/src/hooks/chat/runtime/hooks/useChatStreaming.ts'),
+    'utf8'
+  )
+  const typingCall =
+    streamingSource.match(/const typing = useChatStreamingTypingFlush\(\{[\s\S]*?\n  \}\)/u)?.[0] ??
+    ''
+  const applicatorsCall =
+    streamingSource.match(
+      /const applicators = useChatStreamingEventApplicators\(\{[\s\S]*?\n  \}\)/u
+    )?.[0] ?? ''
+  const lifecycleCall =
+    streamingSource.match(/const lifecycle = useChatStreamingLifecycle\(\{[\s\S]*?\n  \}\)/u)?.[0] ??
+    ''
+
+  assert.match(typingCall, /updateSession:\s*updateStreamSession/u)
+  assert.match(applicatorsCall, /updateSession,\s*registry,/u)
+  assert.doesNotMatch(applicatorsCall, /updateSession:\s*updateStreamSession/u)
+  assert.match(lifecycleCall, /updateSession,\s*registry,/u)
+  assert.doesNotMatch(lifecycleCall, /updateSession:\s*updateStreamSession/u)
 })
 
 test('workspace checkpoint diff capture resolves source session from stream scope once', () => {
@@ -328,6 +374,23 @@ test('session list item status includes inactive workspace context activity', ()
   assert.match(useChatSource, /isStreaming: session\.isStreaming \|\| contextStreaming/u)
   assert.match(useChatSource, /const contextHasMessages = session\.workspaceContexts\.some/u)
   assert.match(useChatSource, /isEmpty:\s*!\(sessionHasMessages \|\| contextHasMessages\)/u)
+})
+
+test('current chat context exposes the active workspace projection to the UI', () => {
+  const useChatSource = readFileSync(UseChatIndexSourcePath, 'utf8')
+
+  assert.match(
+    useChatSource,
+    /const currentWorkspaceSession = useMemo\(\s*\(\) =>\s*selectSessionWorkspaceContext\(/u
+  )
+  assert.match(useChatSource, /currentSession: currentWorkspaceSession/u)
+  assert.match(useChatSource, /messages: currentWorkspaceSession\.messages/u)
+  assert.match(useChatSource, /isStreaming: currentWorkspaceSession\.isStreaming/u)
+  assert.match(useChatSource, /runtime: currentWorkspaceSession\.runtime/u)
+  assert.match(
+    useChatSource,
+    /hasOlderMessages: \(currentWorkspaceSession\.messagePaging\?\.loadedFromIndex \?\? 0\) > 0/u
+  )
 })
 
 test('sticky dock and context view mutations are scoped to the active workspace context', () => {

@@ -20,8 +20,6 @@ import type {
   ChatProviderId,
   ModelRequestOptions,
   SessionLineageContext,
-  SystemSafetyEmergencyStopRequest,
-  SystemSafetyEmergencyStopResult,
   TeamModelRouteCategory,
   ThinkingDepth,
   ToolAvailabilityScope,
@@ -147,12 +145,6 @@ export interface WaitToolBackgroundJobsInput {
 
 export interface CancelToolBackgroundJobInput {
   jobId: string
-}
-
-export interface ToolSafetyApi {
-  requestEmergencyStop: (
-    input: SystemSafetyEmergencyStopRequest
-  ) => Promise<SystemSafetyEmergencyStopResult>
 }
 
 /** 工具访问工作区文件、代码索引、Git 和命令执行的 API。 */
@@ -366,8 +358,6 @@ export interface ToolContext {
   browser: ToolBrowserApi
   /** 系统 API。 */
   system: ToolSystemApi
-  /** 电脑安全防护 API。 */
-  safety?: ToolSafetyApi
   /** 桌面控制（Computer Use）API。 */
   computer: ToolComputerApi
   /** 委派治理 API。 */

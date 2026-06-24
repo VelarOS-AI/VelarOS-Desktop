@@ -299,11 +299,9 @@
 }
 
 .filePreview {
-  @apply border-b;
-  padding-inline: 16px;
-  padding-bottom: 8px;
+  padding-inline: var(--chat-input-content-pad-x);
   padding-top: 10px;
-  border-color: var(--input);
+  padding-bottom: 0;
 }
 
 .fileList {
@@ -368,8 +366,25 @@
   border-radius: var(--ui-radius-chip);
   padding-inline: var(--ui-space-control-x-sm);
   padding-block: 6px;
-  background: color-mix(in srgb, var(--status-blue) 12%, var(--card));
-  border: 1px solid color-mix(in srgb, var(--status-blue) 28%, transparent);
+  background: transparent;
+  border: 1px solid var(--border);
+  transition:
+    background 140ms ease,
+    border-color 140ms ease;
+}
+
+.fileChip[data-openable='true'] {
+  cursor: pointer;
+}
+
+.fileChip:hover {
+  background: var(--background-muted);
+}
+
+.fileChip:focus-visible {
+  background: var(--background-muted);
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 
 .fileChipIcon {
@@ -397,8 +412,8 @@
 }
 
 .fileChipRemove:hover {
-  color: var(--status-red);
-  background: var(--status-red-soft);
+  color: var(--foreground);
+  background: var(--background-muted);
 }
 
 .textareaWrapper {
@@ -486,8 +501,14 @@
 }
 
 .activePluginBar {
+  min-width: 0;
   padding-inline: var(--chat-input-content-pad-x);
   padding-top: var(--ui-space-control-y-sm);
+}
+
+.executionModeBar {
+  min-width: 0;
+  padding: 0;
 }
 
 .composerModeToggle {
@@ -538,17 +559,48 @@
 
 .activePluginChip {
   @apply inline-flex min-w-0 items-center font-medium outline-none;
-  gap: var(--chat-input-menu-item-gap);
+  gap: 5px;
   max-width: 100%;
   min-height: calc(var(--ui-control-height-xs) - var(--ui-space-control-y-sm));
-  padding-inline: var(--ui-space-control-x-sm);
+  padding-inline: 5px 8px;
   padding-block: 2px;
   border-radius: var(--ui-radius-chip);
   border: 0;
-  color: var(--tinted-surface-fg, var(--composer-plugin-fg, var(--chat-input-chip-fg)));
-  background: var(--composer-plugin-bg, var(--chat-input-chip-bg));
+  color: var(--tinted-surface-fg, var(--foreground-secondary));
+  background: var(--composer-plugin-bg, var(--surface-subtle));
   font-size: var(--ui-font-caption);
   cursor: default;
+  transition:
+    color 140ms ease,
+    background 140ms ease;
+}
+
+.activePluginChip:hover {
+  color: var(--tinted-surface-fg, var(--foreground));
+  background: var(--composer-plugin-bg, var(--background-muted));
+}
+
+.executionModeChip {
+  @apply inline-flex min-w-0 items-center font-medium outline-none;
+  gap: 5px;
+  max-width: 100%;
+  min-height: calc(var(--ui-control-height-xs) - var(--ui-space-control-y-sm));
+  padding-inline: 5px 8px;
+  padding-block: 2px;
+  border-radius: var(--ui-radius-chip);
+  border: 0;
+  color: var(--foreground-secondary);
+  background: transparent;
+  font-size: var(--ui-font-caption);
+  cursor: default;
+  transition:
+    color 140ms ease,
+    background 140ms ease;
+}
+
+.executionModeChip:hover {
+  color: var(--foreground);
+  background: var(--background-muted);
 }
 
 .activePluginChip[data-plugin-id='plan'] {
@@ -605,13 +657,62 @@
   --composer-plugin-bg: var(--status-teal-soft);
 }
 
-.activePluginChip:disabled {
+.activePluginChip:disabled,
+.executionModeChip:disabled {
   opacity: 0.56;
 }
 
-.activePluginIcon,
-.activePluginRemove {
+.activePluginIcon {
   @apply shrink-0;
+}
+
+.activePluginLeadingRemoveButton {
+  @apply relative inline-flex shrink-0 items-center justify-center border-0 p-0;
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  min-height: 16px;
+  color: inherit;
+  background: transparent;
+  line-height: 0;
+  cursor: pointer;
+}
+
+.activePluginIconDefault,
+.activePluginIconRemove {
+  @apply absolute inset-0;
+  display: grid;
+  place-items: center;
+  transition: opacity 120ms ease;
+}
+
+.activePluginIconDefault > svg,
+.activePluginIconRemove {
+  display: block;
+}
+
+.activePluginIconDefault {
+  opacity: 1;
+}
+
+.activePluginIconRemove {
+  opacity: 0;
+}
+
+.executionModeChip:hover .activePluginIconDefault {
+  opacity: 0;
+}
+
+.executionModeChip:focus-within .activePluginIconDefault {
+  opacity: 0;
+}
+
+.executionModeChip:hover .activePluginIconRemove {
+  opacity: 1;
+}
+
+.executionModeChip:focus-within .activePluginIconRemove {
+  opacity: 1;
 }
 
 .activePluginLabel {
@@ -623,29 +724,7 @@
   line-height: 1.25;
 }
 
-.activePluginRemoveButton {
-  @apply inline-flex shrink-0 items-center justify-center border-0 bg-transparent p-0;
-  color: inherit;
-  cursor: pointer;
-  margin-right: -2px;
-}
-
-:global(.velar-button).activePluginRemoveButton:hover,
-:global(.velar-button).activePluginRemoveButton:focus-visible,
-:global(.velar-button).activePluginRemoveButton:active {
-  transform: none;
-}
-
-.activePluginRemoveButton:hover:not(:disabled),
-.activePluginRemoveButton:focus-visible {
-  background: color-mix(
-    in srgb,
-    var(--tinted-surface-fg, var(--composer-plugin-fg, var(--chat-input-chip-fg))) 12%,
-    transparent
-  );
-}
-
-.activePluginRemoveButton:disabled {
+.activePluginLeadingRemoveButton:disabled {
   cursor: not-allowed;
   opacity: 0.56;
 }
@@ -873,6 +952,22 @@
 }
 
 .composerMenuItem:hover {
+  background: var(--background-muted);
+}
+
+.composerMenuItem[data-active='true'] {
+  background: transparent;
+}
+
+.composerMenuItem[aria-pressed='true'] {
+  background: transparent;
+}
+
+.composerMenuItem[data-active='true']:hover {
+  background: var(--background-muted);
+}
+
+.composerMenuItem[aria-pressed='true']:hover {
   background: var(--background-muted);
 }
 

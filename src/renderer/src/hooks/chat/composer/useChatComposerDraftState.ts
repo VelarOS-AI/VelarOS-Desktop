@@ -41,7 +41,7 @@ interface UseChatComposerDraftStateOptions {
   enabledSkillIds: string[]
   isAwaitingInput: boolean
   orchestratorScopeKey?: LooseOptional<string>
-  sessionId: string
+  scopeId: string
 }
 
 export interface UseChatComposerDraftStateReturn {
@@ -65,7 +65,7 @@ export interface UseChatComposerDraftStateReturn {
   setVirtualPasteReferences: (references: ChatVirtualPasteReference[]) => void
 }
 
-let composerDraftsBySessionCache: Record<string, ComposerDraftState> = {}
+let composerDraftsByScopeCache: Record<string, ComposerDraftState> = {}
 let composerOrchestratorModesByScopeCache: Record<string, CodingOrchestratorMode> = {}
 const BrowserElementSelectionLimit = 6
 
@@ -167,15 +167,15 @@ export function useChatComposerDraftState({
   enabledSkillIds,
   isAwaitingInput,
   orchestratorScopeKey = null,
-  sessionId,
+  scopeId,
 }: UseChatComposerDraftStateOptions): UseChatComposerDraftStateReturn {
-  const [draftsBySession, setDraftsBySession] = useState<Record<string, ComposerDraftState>>(
-    () => composerDraftsBySessionCache
+  const [draftsByScope, setDraftsByScope] = useState<Record<string, ComposerDraftState>>(
+    () => composerDraftsByScopeCache
   )
   const draft = useMemo(() => {
     const orchestratorMode = readScopedOrchestratorMode(orchestratorScopeKey)
     const baseDraft =
-      draftsBySession[sessionId] ??
+      draftsByScope[scopeId] ??
       createEmptyComposerDraftState({
         goalMode: defaultGoalMode,
         orchestratorMode,
@@ -185,7 +185,7 @@ export function useChatComposerDraftState({
       ...baseDraft,
       orchestratorMode,
     })
-  }, [defaultGoalMode, draftsBySession, orchestratorScopeKey, sessionId])
+  }, [defaultGoalMode, draftsByScope, orchestratorScopeKey, scopeId])
 
   const setDraft = useCallback(
     (
@@ -193,10 +193,10 @@ export function useChatComposerDraftState({
         | Partial<ComposerDraftState>
         | ((previous: ComposerDraftState) => Partial<ComposerDraftState>)
     ): void => {
-      setDraftsBySession(() => {
+      setDraftsByScope(() => {
         const scopedOrchestratorMode = readScopedOrchestratorMode(orchestratorScopeKey)
         const previousDraftBase =
-          composerDraftsBySessionCache[sessionId] ??
+          composerDraftsByScopeCache[scopeId] ??
           createEmptyComposerDraftState({
             goalMode: defaultGoalMode,
             orchestratorMode: scopedOrchestratorMode,
@@ -215,16 +215,16 @@ export function useChatComposerDraftState({
           ...nextPatch,
           orchestratorMode: readScopedOrchestratorMode(orchestratorScopeKey),
         })
-        const nextDraftsBySession = {
-          ...composerDraftsBySessionCache,
-          [sessionId]: nextDraft,
+        const nextDraftsByScope = {
+          ...composerDraftsByScopeCache,
+          [scopeId]: nextDraft,
         }
 
-        composerDraftsBySessionCache = nextDraftsBySession
-        return nextDraftsBySession
+        composerDraftsByScopeCache = nextDraftsByScope
+        return nextDraftsByScope
       })
     },
-    [defaultGoalMode, orchestratorScopeKey, sessionId]
+    [defaultGoalMode, orchestratorScopeKey, scopeId]
   )
 
   const appendPrompt = useCallback(

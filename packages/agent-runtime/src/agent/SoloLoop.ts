@@ -424,6 +424,7 @@ class SoloStreamLoop<
         configuredTools: args.config.tools,
         roleAllowedTools: args.resolution.allowedTools,
         promptFeatures: args.config.promptFeatures,
+        goalMode: args.config.goalMode,
         roleRuntime: {
           providerId: roleRuntime.providerId,
           model: roleRuntime.model,
@@ -545,6 +546,7 @@ class SoloStreamLoop<
         droppedTools: toolExposure.droppedTools.length,
         durationMs: Date.now() - promptStartedAt,
       })
+      args.abortController.signal.throwIfAborted()
 
       // turn context 会写入执行图和调试面板，让 UI 知道本轮角色、模型和 prompt 片段。
       const turnContextPayload = this.runContextHelper.buildTurnContextPayload({

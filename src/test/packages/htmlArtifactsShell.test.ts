@@ -84,6 +84,19 @@ test('shell runtime does not activate external script src attributes from html s
   assert.match(shell, /next\.text=script\.text\|\|script\.textContent\|\|''/u)
 })
 
+test('resize measurement excludes viewport-coupled document heights', () => {
+  const shell = buildHtmlArtifactShellDocument()
+  const document = buildHtmlArtifactDocument('<main style="height:100vh">hello</main>')
+
+  for (const html of [shell, document]) {
+    assert.match(html, /measureContentSize/u)
+    assert.doesNotMatch(html, /body\.scrollHeight/u)
+    assert.doesNotMatch(html, /doc\.scrollHeight/u)
+    assert.doesNotMatch(html, /body\.offsetHeight/u)
+    assert.doesNotMatch(html, /doc\.offsetHeight/u)
+  }
+})
+
 test('document builder can replay initial patches for downloaded artifacts', () => {
   const html = buildHtmlArtifactDocument('<main id="app"><section id="hero"></section></main>', {
     initialPatches: [

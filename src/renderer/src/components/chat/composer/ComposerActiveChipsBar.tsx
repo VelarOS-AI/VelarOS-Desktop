@@ -1,8 +1,11 @@
 import { memo, type ReactElement, type ReactNode, useMemo } from 'react'
 import {
+  CodeIcon,
   CursorClickIcon,
   FileCodeIcon,
   FlowArrowIcon,
+  ListChecksIcon,
+  TargetIcon,
 } from '@phosphor-icons/react'
 
 import type {
@@ -18,7 +21,9 @@ import { formatComposerMenuItemHelp } from './addMenu/ComposerMenuItemChrome'
 import type { ChatInputPromptFeatureGroupOption, ChatInputSkillOption } from './chatInputTypes'
 import { ComposerActiveChip } from './ComposerActiveChip'
 import {
+  COMPOSER_FUNCTION_BAR_CHIP_CONFIG,
   COMPOSER_FUNCTION_BAR_CHIP_ORDER,
+  type ComposerFunctionBarChipPlacement,
   type ComposerFunctionBarChipSlotId,
 } from './composerPrimaryPanelOrder'
 
@@ -26,6 +31,15 @@ import styles from '@/styles/components/chat/composer/ChatInput.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 const EmptyLockedPromptFeatures: ChatPromptFeatureId[] = []
+
+function resolveComposerFunctionBarChipClassName(
+  slot: ComposerFunctionBarChipSlotId,
+  fallbackClassName?: string
+): string | undefined {
+  return COMPOSER_FUNCTION_BAR_CHIP_CONFIG[slot].chipStyle === 'execution'
+    ? styles.executionModeChip
+    : fallbackClassName
+}
 
 function formatBrowserElementSelectionTitle(
   selection: BrowserElementSelection,
@@ -51,8 +65,12 @@ function formatBrowserElementSelectionTitle(
 
 export interface ComposerActiveChipsBarProps {
   leading?: ReactNode
+  placement: ComposerFunctionBarChipPlacement
   t: (key: MessageKey) => string
   disabled: boolean
+  planModeActive: boolean
+  htmlArtifactsActive: boolean
+  goalModeActive: boolean
   onClearPlanMode: () => void
   onClearGoalMode: () => void
   isOrchestratorModeActive: boolean
@@ -61,6 +79,7 @@ export interface ComposerActiveChipsBarProps {
   activePluginOptions: ChatInputPromptFeatureGroupOption[]
   activeSkillOptions: ChatInputSkillOption[]
   lockedPromptFeatures?: ChatPromptFeatureId[]
+  updateHtmlArtifacts: (next: boolean) => void
   updateOrchestratorMode: (next: boolean) => void
   updatePromptFeatureGroup: (option: ChatInputPromptFeatureGroupOption, enabled: boolean) => void
   updateSelectedSkill: (skillId: string, selected: boolean) => void
@@ -68,14 +87,21 @@ export interface ComposerActiveChipsBarProps {
 
 function ComposerActiveChipsBarInner({
   leading,
+  placement,
   t,
   disabled,
+  planModeActive,
+  htmlArtifactsActive,
+  goalModeActive,
+  onClearPlanMode,
+  onClearGoalMode,
   isOrchestratorModeActive,
   browserElementSelections,
   onRemoveBrowserElementSelection,
   activePluginOptions,
   activeSkillOptions,
   lockedPromptFeatures = EmptyLockedPromptFeatures,
+  updateHtmlArtifacts,
   updateOrchestratorMode,
   updatePromptFeatureGroup,
   updateSelectedSkill,
@@ -86,13 +112,70 @@ function ComposerActiveChipsBarInner({
   )
 
   function slotChips(slot: ComposerFunctionBarChipSlotId): ReactNode[] {
+    if (COMPOSER_FUNCTION_BAR_CHIP_CONFIG[slot].placement !== placement) return []
+
     switch (slot) {
+      case 'plan':
+        return [
+          ...(planModeActive
+            ? [
+                <ComposerActiveChip
+                  key="plan-mode"
+                  className={resolveComposerFunctionBarChipClassName(slot)}
+                  chipDataPluginId="plan"
+                  title={t('chat.composerPlanMode')}
+                  label={t('chat.composerPlanMode')}
+                  icon={<ListChecksIcon size={12} weight="bold" />}
+                  disabled={disabled}
+                  onRemove={onClearPlanMode}
+                  removeAriaLabel={t('chat.composerPlanMode')}
+                />,
+              ]
+            : []),
+        ]
+      case 'html-artifact':
+        return [
+          ...(htmlArtifactsActive
+            ? [
+                <ComposerActiveChip
+                  key="html-artifact"
+                  className={resolveComposerFunctionBarChipClassName(slot)}
+                  chipDataPluginId="html-artifact"
+                  title={t('chat.composerHtmlArtifacts')}
+                  label={t('chat.composerHtmlArtifacts')}
+                  icon={<CodeIcon size={12} weight="bold" />}
+                  disabled={disabled}
+                  onRemove={() => updateHtmlArtifacts(false)}
+                  removeAriaLabel={t('chat.composerHtmlArtifacts')}
+                />,
+              ]
+            : []),
+        ]
+      case 'goal':
+        return [
+          ...(goalModeActive
+            ? [
+                <ComposerActiveChip
+                  key="goal-mode"
+                  className={resolveComposerFunctionBarChipClassName(slot)}
+                  chipDataPluginId="goal-mode"
+                  title={t('chat.composerGoalMode')}
+                  label={t('chat.composerGoalMode')}
+                  icon={<TargetIcon size={12} weight="bold" />}
+                  disabled={disabled}
+                  onRemove={onClearGoalMode}
+                  removeAriaLabel={t('chat.composerGoalMode')}
+                />,
+              ]
+            : []),
+        ]
       case 'experimental':
         return [
           ...(isOrchestratorModeActive
             ? [
                 <ComposerActiveChip
                   key="experimental-orchestrator"
+                  className={resolveComposerFunctionBarChipClassName(slot)}
                   chipDataPluginId="orchestrator"
                   title={formatComposerMenuItemHelp(t('chat.composerOrchestratorModeHint'), {
                     experimental: true,
@@ -118,6 +201,7 @@ function ComposerActiveChipsBarInner({
           return (
             <ComposerActiveChip
               key={`${slot}-${selection.id}`}
+              className={resolveComposerFunctionBarChipClassName(slot)}
               chipDataPluginId="browser-element"
               title={title}
               label={selection.label}
@@ -141,6 +225,7 @@ function ComposerActiveChipsBarInner({
             return (
               <ComposerActiveChip
                 key={`${slot}-${option.id}`}
+                className={resolveComposerFunctionBarChipClassName(slot)}
                 chipDataPluginId={option.id}
                 title={t(option.labelKey)}
                 label={t(option.labelKey)}
@@ -157,7 +242,10 @@ function ComposerActiveChipsBarInner({
         return activeSkillOptions.map((skill) => (
           <ComposerActiveChip
             key={`${slot}-${skill.id}`}
-            className={cx('activePluginChip', 'activeSkillChip')}
+            className={resolveComposerFunctionBarChipClassName(
+              slot,
+              cx('activePluginChip', 'activeSkillChip')
+            )}
             chipDataSkillId={skill.id}
             title={skill.description || skill.label}
             label={skill.label}
@@ -180,7 +268,11 @@ function ComposerActiveChipsBarInner({
   if (!leading && chipNodes.isEmpty) return null
 
   return (
-    <Inline className={styles.activePluginBar} gap="sm" wrap="wrap">
+    <Inline
+      className={placement === 'persistent' ? styles.executionModeBar : styles.activePluginBar}
+      gap="sm"
+      wrap="wrap"
+    >
       {leading}
       {chipNodes}
     </Inline>

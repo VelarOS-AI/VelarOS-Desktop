@@ -34,6 +34,7 @@ const log = Log.tag('browser-page-stage')
 
 interface BrowserPageStageOptions {
   sessionId: string
+  scopeId: string
   browserContext: Nullable<BrowserSiteContext>
   browserAutomationMode: BrowserAutomationMode
   navigationHistory?: BrowserNavigationHistoryRestore
@@ -69,6 +70,7 @@ export interface BrowserPageStageController {
 
 export function useBrowserPageStage({
   sessionId,
+  scopeId,
   browserContext,
   browserAutomationMode,
   navigationHistory,
@@ -125,6 +127,7 @@ export function useBrowserPageStage({
     requestAttachBrowserPage,
   } = useBrowserPageStageAttachment({
     sessionId,
+    scopeId,
     hasBrowserContext,
     browserAutomationMode,
     browserUrl,
@@ -197,6 +200,7 @@ export function useBrowserPageStage({
 
   const pageActions = useBrowserPageStageActions({
     sessionId,
+    scopeId,
     browserContext,
     viewportRef,
     webviewRef,
@@ -283,6 +287,7 @@ export function useBrowserPageStage({
     isExternalBrowserAutomation,
     resetPageLoadingState,
     sessionId,
+    scopeId,
   ])
 
   useEffect(() => {

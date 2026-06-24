@@ -161,7 +161,7 @@ export function useChatPageComposerDraftQueueSubmission({
     enabledSkillIds: composerOptions.enabledSkillIds,
     isAwaitingInput,
     orchestratorScopeKey: activeOrchestratorProjectKey,
-    sessionId: composerDraftScopeKey,
+    scopeId: composerDraftScopeKey,
   })
   const composerDraftLatest = useLatest(composerDraft)
   const { draft } = composerDraft
@@ -316,7 +316,7 @@ export function useChatPageComposerDraftQueueSubmission({
 
   const queuedComposerDrafts = useQueuedComposerDrafts({
     isRunBlocked: hasActiveRun || hasDeferredQueuedMessages || isAwaitingInteraction,
-    sessionId: composerDraftScopeKey,
+    scopeId: composerDraftScopeKey,
     submitDraft: submitQueuedComposerDraft,
   })
   const queuedDrafts = queuedComposerDrafts.drafts

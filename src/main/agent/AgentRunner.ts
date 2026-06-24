@@ -45,7 +45,6 @@ import type { ExecutionEventBus } from '../execution/Events'
 import { type HostExecutionSandbox, HostExecutionSandboxService } from '../execution/sandbox'
 import type { ChatStateStore } from '../storage/chat/StateStore'
 import type { SystemDomainService } from '../system/domain/Service'
-import type { SystemSafetyService } from '../system/safety/SystemSafetyService'
 import type { ToolRegistry } from '../tools/ToolRegistry'
 import type {
   AgentConfig,
@@ -195,8 +194,6 @@ class AgentRunner {
   private readonly toolRegistry: ToolRegistry
   /** 会话 manifest / evidence ledger 读取。 */
   private readonly chatStateStore: ChatStateStore
-  /** 电脑安全防护服务；负责资源诊断、后台日志和安全告警。 */
-  private readonly systemSafetyService: Nullable<SystemSafetyService>
   private readonly onWorkspaceCrewDebugSnapshotChanged: Nullable<
     (event: ChatWorkspaceCrewDebugSnapshotChangedEvent) => void
   >
@@ -228,7 +225,6 @@ class AgentRunner {
     this.configService = infrastructure.configService
     this.toolRegistry = infrastructure.toolRegistry
     this.chatStateStore = infrastructure.chatStateStore
-    this.systemSafetyService = toNullable(infrastructure.systemSafetyService)
     this.onWorkspaceCrewDebugSnapshotChanged =
       toNullable(infrastructure.onWorkspaceCrewDebugSnapshotChanged)
   }
@@ -538,17 +534,6 @@ class AgentRunner {
           execution: loopConfig.execution,
           events,
           orchestrator,
-          safety: this.systemSafetyService
-            ? {
-                requestEmergencyStop: async (input) => {
-                  const result = await this.systemSafetyService!.requestEmergencyStop(input)
-                  if (!abortController.signal.aborted) {
-                    abortController.abort(input.reason)
-                  }
-                  return result
-                },
-              }
-            : undefined,
           workspaceCrew: workspaceCrew
             ? workspaceCrew.runtime.createToolContext(workspaceCrew.sourceInstanceId, true)
             : undefined,
@@ -567,10 +552,6 @@ class AgentRunner {
         // 把工具上下文注入追踪器，让提醒调度器可以按工具注册表派生当前可见工具名，
         // 而不是回退到静态 ToolCategoryToolNames（详见 docs/modules/agent-reminders.md）。
         codingSession.attachToolContext(toolContext)
-        await this.systemSafetyService?.evaluateSessionSafety({
-          sessionId,
-          trigger: 'session-start',
-        })
         const contextStartedAt = Date.now()
         events.emitState(ChatRuntimeEvents.phase('collecting-context'))
         this.log.info('智能体上下文收集开始', {

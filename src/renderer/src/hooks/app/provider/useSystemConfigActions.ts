@@ -24,8 +24,6 @@ import type {
   SystemDefaultEditorId,
   SystemGitConfig,
   SystemProjectDiscoveryConfig,
-  SystemSafetyConfig,
-  SystemSafetyMode,
   SystemSkillsConfig,
   TeamModelMatrix,
   TeamWorkerModelConfig,
@@ -72,7 +70,6 @@ export interface UseSystemConfigActionsReturn {
     patch: Partial<AgentProviderRuntimeConfig>
   ) => Promise<Result<void>>
   setBrowserConfig: (patch: Partial<SystemBrowserConfig>) => Promise<Result<void>>
-  setSystemSafetyConfig: (patch: Partial<SystemSafetyConfig>) => Promise<Result<void>>
   setAdvancedRuntimeConfig: (patch: Partial<SystemAdvancedRuntimeConfig>) => Promise<Result<void>>
   isToolEnabled: (toolName: string) => boolean
   setToolEnabled: (toolName: string, enabled: boolean) => Promise<Result<void>>
@@ -329,67 +326,6 @@ export function useSystemConfigActions({
     [persistConfig]
   )
 
-  const setSystemSafetyConfig = useCallback(
-    async (patch: Partial<SystemSafetyConfig>): Promise<Result<void>> =>
-      persistConfig((current) => ({
-        ...current,
-        systemSafety: {
-          ...current.systemSafety,
-          ...patch,
-          enabled: isBoolean(patch.enabled) ? patch.enabled : current.systemSafety.enabled,
-          mode: isSystemSafetyMode(patch.mode) ? patch.mode : current.systemSafety.mode,
-          sampleIntervalMs: normalizePositiveNumber(
-            patch.sampleIntervalMs,
-            current.systemSafety.sampleIntervalMs
-          ),
-          cpuUsageWarnPercent: normalizePositiveNumber(
-            patch.cpuUsageWarnPercent,
-            current.systemSafety.cpuUsageWarnPercent
-          ),
-          cpuUsageCriticalPercent: normalizePositiveNumber(
-            patch.cpuUsageCriticalPercent,
-            current.systemSafety.cpuUsageCriticalPercent
-          ),
-          memoryUsageWarnPercent: normalizePositiveNumber(
-            patch.memoryUsageWarnPercent,
-            current.systemSafety.memoryUsageWarnPercent
-          ),
-          memoryUsageCriticalPercent: normalizePositiveNumber(
-            patch.memoryUsageCriticalPercent,
-            current.systemSafety.memoryUsageCriticalPercent
-          ),
-          swapUsageWarnPercent: normalizePositiveNumber(
-            patch.swapUsageWarnPercent,
-            current.systemSafety.swapUsageWarnPercent
-          ),
-          swapUsageCriticalPercent: normalizePositiveNumber(
-            patch.swapUsageCriticalPercent,
-            current.systemSafety.swapUsageCriticalPercent
-          ),
-          loadWarnPercent: normalizePositiveNumber(
-            patch.loadWarnPercent,
-            current.systemSafety.loadWarnPercent
-          ),
-          loadCriticalPercent: normalizePositiveNumber(
-            patch.loadCriticalPercent,
-            current.systemSafety.loadCriticalPercent
-          ),
-          velarosProcessMemoryWarnBytes: normalizePositiveNumber(
-            patch.velarosProcessMemoryWarnBytes,
-            current.systemSafety.velarosProcessMemoryWarnBytes
-          ),
-          velarosProcessMemoryCriticalBytes: normalizePositiveNumber(
-            patch.velarosProcessMemoryCriticalBytes,
-            current.systemSafety.velarosProcessMemoryCriticalBytes
-          ),
-          modelDiagnosisEnabled: isBoolean(patch.modelDiagnosisEnabled)
-            ? patch.modelDiagnosisEnabled
-            : current.systemSafety.modelDiagnosisEnabled,
-        },
-      })),
-    [persistConfig]
-  )
-
   const setAdvancedRuntimeConfig = useCallback(
     async (patch: Partial<SystemAdvancedRuntimeConfig>): Promise<Result<void>> =>
       persistConfig((current) => {
@@ -470,7 +406,6 @@ export function useSystemConfigActions({
     setTeamWorkerModelConfig,
     setProviderRuntimeConfig,
     setBrowserConfig,
-    setSystemSafetyConfig,
     setAdvancedRuntimeConfig,
     isToolEnabled,
     setToolEnabled,
@@ -479,14 +414,6 @@ export function useSystemConfigActions({
 
 function normalizeStringList(values: string[]): string[] {
   return [...new Set(values.map((value) => value.trim()).filter((value) => !!value))]
-}
-
-function isSystemSafetyMode(value: unknown): value is SystemSafetyMode {
-  return value === 'observe' || value === 'protective'
-}
-
-function normalizePositiveNumber(value: unknown, fallback: number): number {
-  return isFiniteNumber(value) && value > 0 ? value : fallback
 }
 
 function normalizeSkillsConfig(skills: SystemSkillsConfig): SystemSkillsConfig {

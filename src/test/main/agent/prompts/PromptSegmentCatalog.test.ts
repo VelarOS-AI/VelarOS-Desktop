@@ -329,19 +329,54 @@ test('createRuntimePromptSegments injects task constraint lifecycle guidance bef
     .dynamicParts.find((part) => part.id === 'runtime.session-active-directive-tools')
 
   assert.ok(segment)
-  assert.match(segment.text, /constraints/)
-  assert.match(segment.text, /create_goal/)
-  assert.match(segment.text, /update_goal/)
-  assert.doesNotMatch(segment.text, /upsert_active_directive|archive_active_directive|list_active_directives/)
+  assert.match(segment.text, /active directive/)
+  assert.doesNotMatch(segment.text, /create_goal|update_goal|get_goal/)
   assert.match(segment.text, /禁止/)
   assert.match(segment.text, /不要再/)
   assert.match(segment.text, /取消/)
-  assert.match(segment.text, /普通抱怨/)
+  assert.match(segment.text, /普通问候/)
+})
+
+test('createRuntimePromptSegments uses goal lifecycle guidance only when goal tools are visible', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        toolCapabilityCategories: [
+          createToolCategorySummary('general', '通用能力', [
+            'get_goal',
+            'create_goal',
+            'update_goal',
+          ]),
+        ],
+      })
+    )
+  )
+  const segment = registry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.session-active-directive-tools')
+
+  assert.ok(segment)
+  assert.match(segment.text, /constraints/)
+  assert.match(segment.text, /create_goal/)
+  assert.match(segment.text, /update_goal/)
+  assert.match(segment.text, /普通问候/)
 })
 
 test('createRuntimePromptSegments keeps goal steps separate from visible execution plans', () => {
   const registry = new PromptRegistry(
-    createRuntimePromptSegments(createSnapshot({ goalMode: true, userRequestedPlan: true }))
+    createRuntimePromptSegments(
+      createSnapshot({
+        goalMode: true,
+        userRequestedPlan: true,
+        toolCapabilityCategories: [
+          createToolCategorySummary('general', '通用能力', [
+            'get_goal',
+            'create_goal',
+            'update_goal',
+          ]),
+        ],
+      })
+    )
   )
   const composition = registry.compose()
   const directiveSegment = composition.dynamicParts.find(
@@ -397,7 +432,7 @@ test('createRuntimePromptSegments keeps visible closure guidance for pure chat s
   assert.match(segment.text, /最后一条可见回复必须总结/)
 })
 
-test('createRuntimePromptSegments tells the model to maintain a visible plan when plan mode is enabled', () => {
+test('createRuntimePromptSegments tells the model to propose a visible plan and ask before implementation', () => {
   const withoutPlanIntent = new PromptRegistry(createRuntimePromptSegments(createSnapshot()))
   const withoutPlanSegment = withoutPlanIntent
     .compose()
@@ -416,11 +451,48 @@ test('createRuntimePromptSegments tells the model to maintain a visible plan whe
   assert.match(withPlanSegment.text, /steps/)
   assert.match(withPlanSegment.text, /update_plan/)
   assert.match(withPlanSegment.text, /开始实质推进前/)
-  assert.match(withPlanSegment.text, /不限制工具调用/)
-  assert.doesNotMatch(withPlanSegment.text, /等待用户确认/)
-  assert.doesNotMatch(withPlanSegment.text, /用户确认后/)
+  assert.match(withPlanSegment.text, /show_user_action_cards/)
+  assert.match(withPlanSegment.text, /实施此计划/)
+  assert.match(withPlanSegment.text, /调整计划/)
+  assert.match(withPlanSegment.text, /用户确认后/)
   assert.doesNotMatch(withPlanSegment.text, /简单任务不建计划/)
   assert.doesNotMatch(withPlanSegment.text, /能同批/)
+})
+
+test('createRuntimePromptSegments hides internal execution plans until plan mode is enabled', () => {
+  const defaultExecutionSnapshot = createSnapshot({
+    executionPlanPreview: '1. 执行系统任务(待处理)',
+    currentExecutionAdvice: 'auto-continue / 执行系统任务',
+    userRequestedPlan: false,
+  })
+  const withoutPlanParts = new PromptRegistry(
+    createRuntimePromptSegments(defaultExecutionSnapshot)
+  ).compose().dynamicParts
+
+  assert.equal(
+    withoutPlanParts.find((part) => part.id === 'runtime.execution-plan'),
+    undefined
+  )
+  assert.equal(
+    withoutPlanParts.find((part) => part.id === 'runtime.execution-advice'),
+    undefined
+  )
+
+  const withPlanParts = new PromptRegistry(
+    createRuntimePromptSegments({
+      ...defaultExecutionSnapshot,
+      userRequestedPlan: true,
+    })
+  ).compose().dynamicParts
+
+  assert.match(
+    withPlanParts.find((part) => part.id === 'runtime.execution-plan')?.text ?? '',
+    /执行系统任务/
+  )
+  assert.match(
+    withPlanParts.find((part) => part.id === 'runtime.execution-advice')?.text ?? '',
+    /auto-continue/
+  )
 })
 
 test('createRuntimePromptSegments injects dynamic tool capability map', () => {

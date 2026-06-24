@@ -7,16 +7,22 @@
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 
 import { test } from 'bun:test'
 
 import {
+  AutoScrollSuspendEventName,
   resolveAutoScrollPinnedAfterReset,
   resolveAutoScrollPinnedAfterScroll,
   resolveRestoredScrollTop,
   shouldAutoScrollAfterContentResize,
+  shouldStartImmediateAutoScroll,
   shouldCommitScheduledAutoScroll,
 } from '../../../renderer/src/utils/dom/scrollBehavior.utils'
+
+const UseScrollToBottomPath = resolve('src/renderer/src/hooks/ui/useScrollToBottom.ts')
 
 test('auto-scroll starts pinned even when the newly mounted container is at the top', () => {
   assert.equal(
@@ -95,6 +101,38 @@ test('auto-scroll scheduled bottom frame is cancelled after the viewport moved a
     shouldCommitScheduledAutoScroll({
       pinned: true,
       scheduledScrollTop: 2400,
+      currentScrollTop: 2400,
+      isNearBottom: true,
+    }),
+    true
+  )
+})
+
+test('auto-scroll can be suspended by user interaction inside preserved content', () => {
+  const source = readFileSync(UseScrollToBottomPath, 'utf8')
+
+  assert.equal(AutoScrollSuspendEventName, 'velaros:auto-scroll-suspend')
+  assert.match(source, /AutoScrollSuspendEventName/u)
+  assert.match(source, /suspendAutoScroll/u)
+  assert.match(source, /useEventListener\(AutoScrollSuspendEventName/u)
+  assert.match(source, /cancelPendingScroll\(\)/u)
+  assert.match(source, /shouldStickToBottomRef\.current\s*=\s*false/u)
+})
+
+test('auto-scroll immediate layout pass is skipped after the viewport moved away', () => {
+  assert.equal(
+    shouldStartImmediateAutoScroll({
+      pinned: true,
+      previousScrollTop: 2400,
+      currentScrollTop: 900,
+      isNearBottom: false,
+    }),
+    false
+  )
+  assert.equal(
+    shouldStartImmediateAutoScroll({
+      pinned: true,
+      previousScrollTop: 2400,
       currentScrollTop: 2400,
       isNearBottom: true,
     }),

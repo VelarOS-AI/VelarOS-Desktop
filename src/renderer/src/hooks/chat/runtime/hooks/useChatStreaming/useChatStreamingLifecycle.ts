@@ -70,9 +70,21 @@ export function useChatStreamingLifecycle({
       activeSessionId,
       session?.activeWorkspaceContextId
     )
-    const hasActiveSessionRun =
+    const streamWorkspaceContextId =
+      getSessionStreamWorkspaceContextId(streamScopeId) ??
+      toNullable(session?.activeWorkspaceContextId?.trim() || null)
+    const streamSession =
+      session && streamWorkspaceContextId
+        ? selectSessionWorkspaceContext(session, streamWorkspaceContextId)
+        : null
+    const hasActiveSourceRun =
       !!session &&
+      !streamWorkspaceContextId &&
       (session.isStreaming || ACTIVE_CHAT_RUN_STATUSES.has(session.runtime.status))
+    const hasActiveSessionRun =
+      hasActiveSourceRun ||
+      (!!streamSession &&
+        (streamSession.isStreaming || ACTIVE_CHAT_RUN_STATUSES.has(streamSession.runtime.status)))
 
     if (!isSessionStreaming(streamScopeId) && !hasActiveSessionRun) return
 
@@ -81,9 +93,6 @@ export function useChatStreamingLifecycle({
     setPendingClientRequest(streamScopeId, null)
 
     const sourceSessionId = readChatStreamSourceSessionIdFromScope(streamScopeId)
-    const streamWorkspaceContextId = getSessionStreamWorkspaceContextId(streamScopeId)
-    if (!streamWorkspaceContextId) return
-
     const markAborted = (targetSession: ChatSession): ChatSession => {
       const turnMeta = getRunMarkerTurnMeta(targetSession, 'aborted')
       const lastAssistantMessage = findLastAssistantMessage(targetSession)
@@ -125,6 +134,16 @@ export function useChatStreamingLifecycle({
         },
         summary
       )
+    }
+
+    if (!streamWorkspaceContextId) {
+      updateSession(sourceSessionId, markAborted)
+      getChatStreamConsumer(streamScopeId).markUserAborted()
+      markSessionStreaming(streamScopeId, false)
+      clearPendingStreamState(streamScopeId)
+      chatStreamingStore.streamWorkspaceContextIds.delete(streamScopeId)
+      abortChatStream(sourceSessionId)
+      return
     }
 
     updateSession(sourceSessionId, (sourceSession) => {

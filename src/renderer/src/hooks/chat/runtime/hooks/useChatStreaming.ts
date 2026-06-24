@@ -48,7 +48,7 @@ export function useChatStreaming({
 
   const applicators = useChatStreamingEventApplicators({
     locale,
-    updateSession: updateStreamSession,
+    updateSession,
     registry,
     typing,
     onRuntimeModelFallback,
@@ -63,7 +63,7 @@ export function useChatStreaming({
 
   const lifecycle = useChatStreamingLifecycle({
     stateRef,
-    updateSession: updateStreamSession,
+    updateSession,
     registry,
     typing,
     pacer,

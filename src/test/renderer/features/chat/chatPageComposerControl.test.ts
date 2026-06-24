@@ -110,7 +110,7 @@ test('default chat composer exposes goal mode but not hidden execution/session c
   assert.equal('onThinkingDepthChange' in execution, false)
 })
 
-test('chat composer exposes stop only after the run leaves the local start phase', () => {
+test('chat composer exposes stop while the run is in the local start phase', () => {
   const preparingControl = buildChatPageComposerControl({
     placeholder: 'Message',
     runtime: {
@@ -126,7 +126,7 @@ test('chat composer exposes stop only after the run leaves the local start phase
   })
 
   assert.equal(preparingControl.input.streaming?.isStreaming, true)
-  assert.equal(preparingControl.input.streaming?.canStop, false)
+  assert.equal(preparingControl.input.streaming?.canStop, true)
 
   const collectingControl = buildChatPageComposerControl({
     placeholder: 'Message',
@@ -144,4 +144,23 @@ test('chat composer exposes stop only after the run leaves the local start phase
 
   assert.equal(collectingControl.input.streaming?.isStreaming, true)
   assert.equal(collectingControl.input.streaming?.canStop, true)
+})
+
+test('chat composer exposes stop from active runtime status even when streaming flag lags', () => {
+  const control = buildChatPageComposerControl({
+    placeholder: 'Message',
+    runtime: {
+      ...createRuntimeState(),
+      status: 'running',
+      teamPhase: 'collecting-context',
+    },
+    stopStreaming: () => undefined,
+    wiring: {
+      ...createComposerWiring(),
+      isStreaming: false,
+    },
+  })
+
+  assert.equal(control.input.streaming?.isStreaming, true)
+  assert.equal(control.input.streaming?.canStop, true)
 })

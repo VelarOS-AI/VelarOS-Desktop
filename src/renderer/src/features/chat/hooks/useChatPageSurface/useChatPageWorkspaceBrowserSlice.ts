@@ -12,6 +12,7 @@ import { useSessionWorkspace } from '@hooks/workspace/useSessionWorkspace'
 
 export interface UseChatPageWorkspaceBrowserSliceParams {
   sessionId: string
+  workspaceContextId?: LooseOptional<string>
   workspaceRefreshKey: number
 }
 
@@ -28,6 +29,7 @@ export interface UseChatPageWorkspaceBrowserSliceResult {
 
 export function useChatPageWorkspaceBrowserSlice({
   sessionId,
+  workspaceContextId,
   workspaceRefreshKey,
 }: UseChatPageWorkspaceBrowserSliceParams): UseChatPageWorkspaceBrowserSliceResult {
   const {
@@ -48,6 +50,7 @@ export function useChatPageWorkspaceBrowserSlice({
     persistedBrowserNavigationHistoryIndex: persistedWorkspace.browserNavigationHistoryIndex,
     persistedBrowserSiteUrls: persistedWorkspace.browserSiteUrls,
     sessionId,
+    workspaceContextId,
   })
 
   return {

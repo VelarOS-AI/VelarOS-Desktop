@@ -201,6 +201,9 @@ test('runSoloFinishingGate keeps execution plan running until all steps are term
     history,
     autoVerificationMode: 'off',
     toolContext: {
+      codingSession: {
+        hasPromptFeatureAccess: (featureId: string) => featureId === 'plan',
+      },
       execution: {
         getCurrentPlan: () => [
           {
@@ -232,6 +235,51 @@ test('runSoloFinishingGate keeps execution plan running until all steps are term
   assert.match(String(history.at(-1)?.content), /接入当前内核/)
   assert.deepEqual(emitted, [{ kind: 'turn-end', turn: 8 }])
   assert.equal(logs.at(-1)?.message, 'turn continued by execution plan gate')
+})
+
+test('runSoloFinishingGate ignores untouched generated routing plans', async () => {
+  const history: ModelMessage[] = [user('你好')]
+  const emitted: unknown[] = []
+  const { log, logs } = logSink()
+
+  const result = await runSoloFinishingGate({
+    turn: 2,
+    history,
+    autoVerificationMode: 'off',
+    toolContext: {
+      execution: {
+        getCurrentPlan: () => [
+          {
+            id: 'operator-execute',
+            title: '执行系统任务',
+            roleId: 'operator',
+            objective: '完成系统环境检查、路径/应用处理或工作区管理。',
+            kind: 'prepare',
+            mode: 'self',
+            required: true,
+            dependsOn: [],
+            actionable: false,
+            status: 'pending',
+            taskId: null,
+            updatedAt: null,
+          },
+        ],
+      },
+    },
+    events: { emitRuntime: (payload) => emitted.push(payload) },
+    abortSignal: new AbortController().signal,
+    emitAbort: () => {
+      throw new Error('abort should not be emitted')
+    },
+    tickLoopReminders: async () => [],
+    runAutomaticVerification: async () => ({ followupMessage: null, result: null }),
+    log,
+  })
+
+  assert.deepEqual(result, { status: 'completed' })
+  assert.equal(history.length, 1)
+  assert.deepEqual(emitted, [{ kind: 'turn-end', turn: 2 }])
+  assert.equal(logs.at(-1)?.message, 'agent done')
 })
 
 test('runSoloFinishingGate rechecks abort before completing', async () => {

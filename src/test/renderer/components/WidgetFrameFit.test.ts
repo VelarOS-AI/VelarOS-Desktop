@@ -72,3 +72,41 @@ test('uses model content height without clamping tall artifacts', () => {
   assert.equal(fit.contentHeight, 1600)
   assert.equal(fit.viewportHeight, 1600)
 })
+
+test('can keep responsive HTML artifacts at full viewport width when content is narrower', () => {
+  const fit = resolveHtmlArtifactFrameFit({
+    naturalWidth: 306,
+    naturalHeight: 1200,
+    maxViewportWidth: 1100,
+    fallbackHeight: 320,
+    preferViewportWidth: true,
+  })
+
+  assert.deepEqual(fit, {
+    contentHeight: 1200,
+    contentWidth: 1100,
+    locked: true,
+    scale: 1,
+    viewportHeight: 1200,
+    viewportWidth: 1100,
+  })
+})
+
+test('still scales responsive HTML artifacts down when content overflows viewport width', () => {
+  const fit = resolveHtmlArtifactFrameFit({
+    naturalWidth: 1400,
+    naturalHeight: 900,
+    maxViewportWidth: 700,
+    fallbackHeight: 320,
+    preferViewportWidth: true,
+  })
+
+  assert.deepEqual(fit, {
+    contentHeight: 900,
+    contentWidth: 1400,
+    locked: true,
+    scale: 0.5,
+    viewportHeight: 450,
+    viewportWidth: 700,
+  })
+})

@@ -9,6 +9,10 @@
   overflow: visible;
 }
 
+.cardFrameChoice {
+  max-width: 100%;
+}
+
 .cardConsumed {
   opacity: 0.68;
 }
@@ -115,6 +119,15 @@
   align-items: center;
 }
 
+.choiceCard :global(.velar-action-card-body) {
+  align-items: stretch;
+}
+
+.choiceCard :global(.velar-action-card-main) {
+  width: 100%;
+  min-width: 0;
+}
+
 .card :global(.velar-action-card-title) {
   overflow: visible;
   text-overflow: clip;
@@ -153,6 +166,80 @@
 
 .actions {
   gap: 8px;
+}
+
+.choiceActionList {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.choiceActionButton {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius-control);
+  background: transparent;
+  color: var(--foreground);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease;
+}
+
+.choiceActionButton:hover:not(:disabled),
+.choiceActionButton:focus-visible {
+  border-color: var(--border);
+  background: var(--background-muted);
+}
+
+.choiceActionButton:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.choiceActionButton:disabled {
+  cursor: default;
+  opacity: 0.62;
+}
+
+.choiceActionButtonReject {
+  color: var(--foreground-secondary);
+}
+
+.choiceActionIndex {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--background-muted-strong);
+  color: var(--foreground-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.choiceActionButton:hover:not(:disabled) .choiceActionIndex,
+.choiceActionButton:focus-visible .choiceActionIndex {
+  background: var(--foreground);
+  color: var(--background);
+}
+
+.choiceActionLabel {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  font-weight: 680;
+  line-height: 1.25;
 }
 
 .preflightActionButton:global(.velar-action-card-action-button) {

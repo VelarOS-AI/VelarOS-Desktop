@@ -144,15 +144,15 @@ const DefaultToolMetadataByName = Object.fromEntries([
     render: { leadingKind: 'plan' },
   }),
   metadataEntry('get_goal', {
-    exposure: residentToolExposure(31),
+    exposure: discoverableToolExposure(31),
     render: { leadingKind: 'goal' },
   }),
   metadataEntry('create_goal', {
-    exposure: residentToolExposure(32),
+    exposure: discoverableToolExposure(32),
     render: { leadingKind: 'goal', dedicatedRender: true },
   }),
   metadataEntry('update_goal', {
-    exposure: residentToolExposure(33),
+    exposure: discoverableToolExposure(33),
     render: { leadingKind: 'goal', dedicatedRender: true },
   }),
   metadataEntry('list_active_directives', {
