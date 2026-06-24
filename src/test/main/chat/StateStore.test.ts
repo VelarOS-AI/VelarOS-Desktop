@@ -13,7 +13,7 @@ import { join } from 'node:path'
 
 import { test } from 'bun:test'
 
-import type { ChatMessage } from '@velaros/core/types'
+import type { ChatMessage, ChatSessionStateSaveSnapshot } from '@velaros/core/types'
 
 import { ChatStateStore } from '../../../main/storage/chat/StateStore'
 import { storagePathService } from '../../../main/storage/core/PathService'
@@ -58,6 +58,51 @@ function textMessages(start: number, count: number): ChatMessage[] {
   })
 }
 
+function sessionSnapshot(args: {
+  sessionId: string
+  storedSessionId?: string
+  branchId: string
+  messages: ChatMessage[]
+  messagePaging?: ChatSessionStateSaveSnapshot['timelines'][number]['messagePaging']
+}): ChatSessionStateSaveSnapshot {
+  const workspaceContextId = `ctx-${args.sessionId}`
+
+  return {
+    version: 4,
+    session: {
+      id: args.storedSessionId ?? args.sessionId,
+      activeBranchId: args.branchId,
+      activeWorkspaceContextId: workspaceContextId,
+      messages: [],
+      messagePaging: null,
+      workspaceContexts: [
+        {
+          id: workspaceContextId,
+          title: args.sessionId,
+          space: 'project',
+          rootPath: null,
+          activeBranchId: args.branchId,
+          messages: [],
+          messagePaging: null,
+          branches: [],
+        },
+      ],
+    },
+    timelines: [
+      {
+        key: `branch:${args.branchId}`,
+        messages: args.messages,
+        messagePaging: args.messagePaging ?? null,
+      },
+      {
+        key: `workspace:${workspaceContextId}:branch:${args.branchId}`,
+        messages: args.messages,
+        messagePaging: args.messagePaging ?? null,
+      },
+    ],
+  }
+}
+
 test('ChatStateStore pins persisted manifest sessionId to the storage session id', async () => {
   await withTempSessionStorage(async () => {
     const store = new ChatStateStore()
@@ -65,9 +110,10 @@ test('ChatStateStore pins persisted manifest sessionId to the storage session id
 
     await store.saveSession(
       'session-real',
-      JSON.stringify({
-        id: 'session-spoofed',
-        activeBranchId: 'active',
+      sessionSnapshot({
+        sessionId: 'session-real',
+        storedSessionId: 'session-spoofed',
+        branchId: 'active',
         messages: [message],
       })
     )
@@ -84,9 +130,9 @@ test('ChatStateStore treats missing async message chunks as empty instead of fai
 
     await store.saveSession(
       'session-1',
-      JSON.stringify({
-        id: 'session-1',
-        activeBranchId: 'active',
+      sessionSnapshot({
+        sessionId: 'session-1',
+        branchId: 'active',
         messages: [textMessage('message-1', 'message persisted before chunk loss')],
       })
     )
@@ -107,9 +153,9 @@ test('ChatStateStore loads a single message by active timeline index', async () 
 
     await store.saveSession(
       'session-1',
-      JSON.stringify({
-        id: 'session-1',
-        activeBranchId: 'active',
+      sessionSnapshot({
+        sessionId: 'session-1',
+        branchId: 'active',
         messages: textMessages(0, 130),
       })
     )
@@ -128,28 +174,21 @@ test('ChatStateStore ignores partial windows that would create timeline index ga
 
     await store.saveSession(
       'session-1',
-      JSON.stringify({
-        id: 'session-1',
-        activeBranchId: 'active',
+      sessionSnapshot({
+        sessionId: 'session-1',
+        branchId: 'active',
         messages: textMessages(0, 100),
       })
     )
-    await store.saveSession('session-1', {
-      version: 4,
-      session: {
-        id: 'session-1',
-        activeBranchId: 'active',
-        messages: [],
-        messagePaging: null,
-      },
-      timelines: [
-        {
-          key: 'branch:active',
-          messages: textMessages(120, 10),
-          messagePaging: { loadedFromIndex: 120, totalCount: 130 },
-        },
-      ],
-    })
+    await store.saveSession(
+      'session-1',
+      sessionSnapshot({
+        sessionId: 'session-1',
+        branchId: 'active',
+        messages: textMessages(120, 10),
+        messagePaging: { loadedFromIndex: 120, totalCount: 130 },
+      })
+    )
 
     const messages = await store.loadSessionMessages('session-1')
 

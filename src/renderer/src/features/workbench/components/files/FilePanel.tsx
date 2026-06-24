@@ -186,6 +186,7 @@ export function FilePanel({
     [contentSearchMatches, searchEntries]
   )
   const activeSearchResultId = toNullable(searchNavigationItems[activeSearchResultIndex]?.id)
+  const gitControlReady = !!git?.hasRepository && !!git.summary?.repository && !!git.summary.status?.branch
 
   const overlayOpen = isPresent(contextMenu)
   useDismissOnWindowInteract({
@@ -303,18 +304,24 @@ export function FilePanel({
   return (
     <aside className={styles.filePanel}>
       <div className={styles.panelHeader}>
-        {git?.hasRepository ? (
+        {git ? (
           <div className={styles.filePanelGitControl}>
-            <WorkspaceGitCommitControl
-              sessionId={git.sessionId}
-              summary={git.summary}
-              onRefresh={git.onRefresh}
-              gitSshKeyPath={git.gitSshKeyPath}
-              disabled={git.hasUnsavedOpenTabs}
-              layout={git.layout ?? 'segmented'}
-              variant={git.variant ?? 'branch-menu-actions'}
-              onRepositoryChanged={git.onRepositoryChanged}
-            />
+            {gitControlReady ? (
+              <WorkspaceGitCommitControl
+                sessionId={git.sessionId}
+                summary={git.summary}
+                onRefresh={git.onRefresh}
+                gitSshKeyPath={git.gitSshKeyPath}
+                disabled={git.hasUnsavedOpenTabs}
+                layout={git.layout ?? 'segmented'}
+                variant={git.variant ?? 'branch-menu-actions'}
+                onRepositoryChanged={git.onRepositoryChanged}
+              />
+            ) : (
+              <span className={styles.filePanelGitPlaceholder}>
+                {git.hasRepository ? t('workbench.gitLoading') : t('workbench.gitNoRepository')}
+              </span>
+            )}
           </div>
         ) : (
           <div className={styles.panelTitleGroup} />

@@ -31,6 +31,7 @@ async function withTempProject<T>(action: (rootPath: string) => Promise<T>): Pro
 function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): RuntimePromptSnapshot {
   return {
     locale: 'zh-CN',
+    roleId: 'coder',
     roleLabel: 'Solo worker',
     agentSurfaceId: 'chat',
     workflowType: 'coding-task',

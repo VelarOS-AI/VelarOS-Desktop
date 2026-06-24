@@ -2,6 +2,7 @@ import type {
   ActiveContextArtifact,
   ActiveContextGovernanceReport,
   AgentDeveloperContext,
+  AgentRoleId,
   AgentSkillDescriptor,
   AgentSurfaceId,
   AppLocale,
@@ -68,6 +69,7 @@ export interface RuntimePromptWorkspaceCrewInstance {
 /** 本轮运行态快照，RuntimePromptStateBuilder 会把主进程状态整理成这个形状。 */
 export interface RuntimePromptSnapshot {
   locale: AppLocale
+  roleId: AgentRoleId
   roleLabel: string
   workflowType: WorkflowType
   thinkingDepth: ThinkingDepth

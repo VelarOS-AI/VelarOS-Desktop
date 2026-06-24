@@ -1,4 +1,5 @@
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { WarningCircleIcon, XIcon } from '@phosphor-icons/react'
 
 import type { ToolCallBlock } from '@velaros/core/types'
@@ -94,6 +95,36 @@ const WidgetToolRender = memo(function WidgetToolRender({
       }}
     />
   ) : null
+  const previewPortal =
+    previewOpen && hasRenderableWidget
+      ? createPortal(
+          <div className={styles.previewOverlay} role="dialog" aria-modal="true" aria-label={title}>
+            <IconButton
+              label={t('chat.widgetClosePreview')}
+              size="icon-md"
+              variant="ghost"
+              className={styles.previewCloseButton}
+              onClick={() => {
+                setPreviewOpen(false)
+              }}
+            >
+              <XIcon size={18} />
+            </IconButton>
+            <div className={styles.previewBody}>
+              <WidgetFrame
+                artifactId={block.widgetArtifact?.artifactId}
+                fillHost
+                fitViewportWidth
+                html={widgetCode}
+                initialHeight={initialHeight}
+                reloadKey={reloadKey}
+                title={title}
+              />
+            </div>
+          </div>,
+          document.body
+        )
+      : null
 
   return (
     <>
@@ -123,37 +154,7 @@ const WidgetToolRender = memo(function WidgetToolRender({
           </div>
         )}
       </WidgetToolShell>
-      {previewOpen && hasRenderableWidget ? (
-        <div className={styles.previewOverlay} role="dialog" aria-modal="true" aria-label={title}>
-          <div className={styles.previewHeader}>
-            <Text className={styles.previewTitle}>{title}</Text>
-            <IconButton
-              label={t('chat.widgetClosePreview')}
-              size="icon-md"
-              variant="ghost"
-              className={styles.previewCloseButton}
-              onClick={() => {
-                setPreviewOpen(false)
-              }}
-            >
-              <XIcon size={18} />
-            </IconButton>
-          </div>
-          <div className={styles.previewBody}>
-            <div className={styles.previewFramePanel}>
-              <WidgetFrame
-                artifactId={block.widgetArtifact?.artifactId}
-                fillHost
-                fitViewportWidth
-                html={widgetCode}
-                initialHeight={initialHeight}
-                reloadKey={reloadKey}
-                title={title}
-              />
-            </div>
-          </div>
-        </div>
-      ) : null}
+      {previewPortal}
     </>
   )
 })

@@ -20,7 +20,7 @@ export function buildStandaloneWorkbenchEditorChrome(
     gitSessionId: gitState.sessionId,
     gitSummary: gitState.topBarSummary,
     gitSshKeyPath: chrome.effectiveGitSshKeyPath,
-    hasGitRepository: gitState.canShowGitBranchControl,
+    hasGitRepository: gitState.hasGitRepository,
     hasUnsavedOpenTabs: workbench.hasUnsavedOpenTabs,
   }
   const editorChromeProject = {
@@ -99,7 +99,7 @@ export function buildStandaloneWorkbenchEmbeddedKernelModel(
         summary: gitState.topBarSummary,
         onRefresh: model.actions.refreshGitPanel,
         gitSshKeyPath: model.chrome.effectiveGitSshKeyPath,
-        hasRepository: gitState.canShowGitBranchControl,
+        hasRepository: gitState.hasGitRepository,
         hasUnsavedOpenTabs: workbench.hasUnsavedOpenTabs,
         variant: 'branch-menu-actions',
         layout: 'pill',

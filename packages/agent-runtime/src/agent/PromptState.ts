@@ -11,6 +11,7 @@ import type {
   ActiveContextGovernanceOptions,
   ActiveContextGovernanceReport,
   AgentDeveloperContext,
+  AgentRoleId,
   AgentSkillDescriptor,
   AgentSurfaceId,
   BrowserControlMode,
@@ -56,7 +57,7 @@ interface PromptStateToolCallPart {
 }
 
 interface PromptStateRoleResolution {
-  id: string
+  id: AgentRoleId
   label: string
   workflowType: WorkflowType
   allowedTools: string[]
@@ -383,6 +384,7 @@ class PromptStateBuilder {
 
     const runtimeSnapshot: RuntimePromptSnapshot = {
       locale: toolContext.locale,
+      roleId: roleResolution.id,
       roleLabel: roleResolution.label,
       workflowType: roleResolution.workflowType,
       thinkingDepth: normalizedThinkingDepth,

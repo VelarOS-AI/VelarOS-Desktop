@@ -71,6 +71,7 @@ const workspaceToolCategories = [
 function createSnapshot(overrides: Partial<RuntimePromptSnapshot> = {}): RuntimePromptSnapshot {
   return {
     locale: 'zh-CN',
+    roleId: 'chat',
     roleLabel: 'Solo worker',
     agentSurfaceId: 'chat',
     workflowType: 'chat',
@@ -666,6 +667,125 @@ test('createRuntimePromptSegments keeps tiny budget free of tool workflow manual
     session.text,
     '输出语言：简体中文；reasoning/thinking 默认同语言，本轮 <reasoning-language> 可覆盖。'
   )
+})
+
+test('createRuntimePromptSegments injects project coding response style', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        roleId: 'coder',
+        roleLabel: '编码者',
+        agentSurfaceId: 'workbench-ai',
+        workflowType: 'coding-task',
+        activeWorkspaceRoot: '/repo',
+        activeWorkspaceRootSource: 'project',
+        toolCategories: ['general', 'workspace-inspect', 'workspace-edit', 'workspace-execute'],
+      })
+    )
+  )
+
+  const responseStyle = registry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.response-style')
+
+  assert.ok(responseStyle)
+  assert.match(responseStyle.text, /项目\/代码工作区/)
+  assert.match(responseStyle.text, /不要使用 emoji/)
+  assert.match(responseStyle.text, /变更/)
+  assert.match(responseStyle.text, /验证/)
+  assert.match(responseStyle.text, /剩余风险/)
+})
+
+test('createRuntimePromptSegments adapts response style for browser workspace', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        roleId: 'browser',
+        roleLabel: '浏览器',
+        agentSurfaceId: 'browser-control',
+        workflowType: 'system-task',
+        browserModeActive: true,
+        browserUrl: 'https://example.test/',
+        toolCategories: ['general', 'browser'],
+      })
+    )
+  )
+
+  const responseStyle = registry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.response-style')
+
+  assert.ok(responseStyle)
+  assert.match(responseStyle.text, /浏览器工作区/)
+  assert.match(responseStyle.text, /页面状态/)
+  assert.match(responseStyle.text, /URL/)
+  assert.match(responseStyle.text, /selector/)
+})
+
+test('createRuntimePromptSegments keeps system task response style lighter', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        roleId: 'operator',
+        roleLabel: '操作者',
+        workflowType: 'system-task',
+        toolCategories: ['general', 'system-control'],
+      })
+    )
+  )
+
+  const responseStyle = registry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.response-style')
+
+  assert.ok(responseStyle)
+  assert.match(responseStyle.text, /系统\/日常任务/)
+  assert.match(responseStyle.text, /自然/)
+  assert.doesNotMatch(responseStyle.text, /不要使用 emoji/)
+})
+
+test('createRuntimePromptSegments adds role-specific response guidance for sub agents', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        roleId: 'architect',
+        roleLabel: '架构师',
+        workflowType: 'architecture-task',
+        activeWorkspaceRoot: '/repo',
+        activeWorkspaceRootSource: 'project',
+        toolCategories: ['general', 'workspace-inspect'],
+      })
+    )
+  )
+
+  const responseStyle = registry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.response-style')
+
+  assert.ok(responseStyle)
+  assert.match(responseStyle.text, /角色输出/)
+  assert.match(responseStyle.text, /架构师/)
+  assert.match(responseStyle.text, /不变量/)
+  assert.match(responseStyle.text, /取舍/)
+})
+
+test('createRuntimePromptSegments softens response style for creative widget work', () => {
+  const registry = new PromptRegistry(
+    createRuntimePromptSegments(
+      createSnapshot({
+        selectedPromptFeatureLabels: ['HTML Artifact', 'Widget'],
+      })
+    )
+  )
+
+  const responseStyle = registry
+    .compose()
+    .dynamicParts.find((part) => part.id === 'runtime.response-style')
+
+  assert.ok(responseStyle)
+  assert.match(responseStyle.text, /创作\/写作\/Widget/)
+  assert.match(responseStyle.text, /先给体验/)
+  assert.match(responseStyle.text, /再补技术细节/)
 })
 
 test('createRuntimePromptSegments keeps dynamic prompt segments within character budgets', () => {

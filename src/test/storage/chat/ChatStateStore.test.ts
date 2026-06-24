@@ -1605,7 +1605,7 @@ test('ChatStateStore chunks archived branch states and pages them by branch id',
       hasMore: false,
     })
 
-    await store.saveSession('session-1', entry.data)
+    await store.saveSession('session-1', branchSessionData(130, 95))
     assert.equal(await readFile(manifestPath, 'utf-8'), firstManifest)
   } finally {
     storagePathService.getSessionWorkspacePath = originalGetSessionWorkspacePath

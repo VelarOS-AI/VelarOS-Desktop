@@ -100,6 +100,8 @@ test('resolveWorkbenchCanShowGitBranchControl requires a displayable branch', ()
 
 test('resolveWorkbenchHasGitRepository prefers either snapshot source', () => {
   assert.equal(resolveWorkbenchHasGitRepository(null, lineStatsSnapshot), true)
+  assert.equal(resolveWorkbenchHasGitRepository(null, branchlessLineStatsSnapshot), true)
   assert.equal(resolveWorkbenchHasGitRepository(fullSummary, null), true)
+  assert.equal(resolveWorkbenchHasGitRepository(branchlessFullSummary, null), true)
   assert.equal(resolveWorkbenchHasGitRepository(null, null), false)
 })

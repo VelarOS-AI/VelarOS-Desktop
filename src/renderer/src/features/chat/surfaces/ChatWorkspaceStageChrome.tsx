@@ -333,6 +333,7 @@ export function ChatWorkspaceStageChrome({
   const chatRailWidthRef = useRef(chatRailWidth)
   const filePanelWidthRef = useRef(filePanelWidth)
   const isWorkspaceStageFilePanelInlineRef = useRef(isWorkspaceStageFilePanelInline)
+  const workspaceStageHadVisibleContentRef = useRef(false)
   const selectedWorkerThreadAutoOpenRef = useRef<Nullable<string>>(null)
   const hasProjectStage = !!workspaceRootPath
   const hasSystemFileStage = isSystemWorkspaceActive
@@ -527,32 +528,44 @@ export function ChatWorkspaceStageChrome({
     !!pendingFileChangeEntry ||
     !!pendingReviewFileChangeEntries?.length ||
     workspaceStageAuxiliaryTabs.length > 0
+  const workspaceStageHasVisibleContent =
+    workspaceStageHasEditorTabs || workspaceStageHasPendingEditorTabs
   const activeWorkspacePath = requestedWorkspacePath
   const sessionChangeEntries = resolveChatWorkspaceStageSessionChanges(messages)
   const contentStyle = optionalWhen(hasWorkspaceStage, {
     '--chat-workspace-rail-width': `${chatRailWidth}px`,
   } as CSSProperties)
 
+  const openWorkspaceStage = useCallback(
+    (options: { revealProjectFiles?: boolean } = {}): void => {
+      setIsWorkspaceStageOpen(true)
+      if (options.revealProjectFiles && hasProjectStage) {
+        setIsWorkspaceStageFilePanelOpen(true)
+      }
+    },
+    [hasProjectStage]
+  )
+
   const handleChatRailFileChangeOpen = useCallback(
     (entry: FileChangeSummaryListEntry): void => {
       deactivateWorkspaceStageAuxiliaryTab()
-      setIsWorkspaceStageOpen(true)
+      openWorkspaceStage({ revealProjectFiles: true })
       setIsWorkspaceStageExpanded(false)
       setPendingReviewFileChangeEntries(null)
       setPendingFileChangeEntry(entry)
     },
-    [deactivateWorkspaceStageAuxiliaryTab]
+    [deactivateWorkspaceStageAuxiliaryTab, openWorkspaceStage]
   )
 
   const handleChatRailFileChangesReview = useCallback(
     (entries: FileChangeSummaryListEntry[]): void => {
       deactivateWorkspaceStageAuxiliaryTab()
-      setIsWorkspaceStageOpen(true)
+      openWorkspaceStage({ revealProjectFiles: true })
       setIsWorkspaceStageExpanded(false)
       setPendingFileChangeEntry(null)
       setPendingReviewFileChangeEntries(entries)
     },
-    [deactivateWorkspaceStageAuxiliaryTab]
+    [deactivateWorkspaceStageAuxiliaryTab, openWorkspaceStage]
   )
 
   const chatRailFileActions: ChatWorkspaceStageFileActions = {
@@ -570,17 +583,17 @@ export function ChatWorkspaceStageChrome({
     if (!hasRequestedWorkspaceStagePath) return
 
     deactivateWorkspaceStageAuxiliaryTab()
-    setIsWorkspaceStageOpen(true)
-  }, [deactivateWorkspaceStageAuxiliaryTab, hasRequestedWorkspaceStagePath])
+    openWorkspaceStage({ revealProjectFiles: true })
+  }, [deactivateWorkspaceStageAuxiliaryTab, hasRequestedWorkspaceStagePath, openWorkspaceStage])
 
   useEffect(() => {
     if (!selectedRecalledMemory) return
 
     openWorkspaceStageMemory(selectedRecalledMemory)
     setActiveWorkspaceStageAuxiliaryTabId(buildMemoryRecallTabId(selectedRecalledMemory))
-    setIsWorkspaceStageOpen(true)
+    openWorkspaceStage()
     setIsWorkspaceStageExpanded(false)
-  }, [openWorkspaceStageMemory, selectedRecalledMemory])
+  }, [openWorkspaceStage, openWorkspaceStageMemory, selectedRecalledMemory])
 
   useEffect(() => {
     if (!activeWorkspaceStageAuxiliaryTabId) return
@@ -590,17 +603,27 @@ export function ChatWorkspaceStageChrome({
   }, [activeWorkspaceStageAuxiliaryTabId, workspaceStageAuxiliaryTabIds])
 
   useEffect(() => {
-    if (!isWorkspaceStageOpen) return
-    if (!hasWorkspaceStage) return
-    if (workspaceStageHasEditorTabs || workspaceStageHasPendingEditorTabs) return
+    if (!isWorkspaceStageOpen) {
+      workspaceStageHadVisibleContentRef.current = false
+      return
+    }
+    if (!hasWorkspaceStage) {
+      workspaceStageHadVisibleContentRef.current = false
+      return
+    }
+    if (workspaceStageHasVisibleContent) {
+      workspaceStageHadVisibleContentRef.current = true
+      return
+    }
+    if (!workspaceStageHadVisibleContentRef.current) return
 
+    workspaceStageHadVisibleContentRef.current = false
     setIsWorkspaceStageOpen(false)
     setIsWorkspaceStageExpanded(false)
   }, [
     hasWorkspaceStage,
     isWorkspaceStageOpen,
-    workspaceStageHasEditorTabs,
-    workspaceStageHasPendingEditorTabs,
+    workspaceStageHasVisibleContent,
   ])
 
   useEffect(() => {
@@ -629,12 +652,13 @@ export function ChatWorkspaceStageChrome({
     if (selectedWorkerThreadAutoOpenRef.current === selectedWorkerThreadId) return
 
     openWorkspaceStageWorkerThread(selectedWorkerThreadId)
-    setIsWorkspaceStageOpen(true)
+    openWorkspaceStage()
     setIsWorkspaceStageExpanded(false)
     setActiveWorkspaceStageAuxiliaryTabId(buildWorkerThreadTabId(selectedWorkerThreadId))
     selectedWorkerThreadAutoOpenRef.current = selectedWorkerThreadId
   }, [
     onSelectedWorkerThreadIdChange,
+    openWorkspaceStage,
     openWorkspaceStageWorkerThread,
     selectedWorkerThread,
     selectedWorkerThreadId,
@@ -749,16 +773,19 @@ export function ChatWorkspaceStageChrome({
   }, [])
 
   const toggleWorkspaceStageOpen = useCallback((): void => {
-    setIsWorkspaceStageOpen((current) => {
-      if (current) setIsWorkspaceStageExpanded(false)
-      return !current
-    })
-  }, [])
+    if (isWorkspaceStageOpen) {
+      setIsWorkspaceStageExpanded(false)
+      setIsWorkspaceStageOpen(false)
+      return
+    }
+
+    openWorkspaceStage({ revealProjectFiles: true })
+  }, [isWorkspaceStageOpen, openWorkspaceStage])
 
   const toggleWorkspaceStageExpanded = useCallback((): void => {
-    setIsWorkspaceStageOpen(true)
+    openWorkspaceStage()
     setIsWorkspaceStageExpanded((current) => !current)
-  }, [])
+  }, [openWorkspaceStage])
 
   const toggleDebugPane = useCallback((): void => {
     onDebugOpenChange?.(!debugOpen)

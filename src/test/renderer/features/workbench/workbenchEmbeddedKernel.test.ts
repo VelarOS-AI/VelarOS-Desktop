@@ -100,14 +100,23 @@ test('WorkbenchEmbeddedKernel owns only the embeddable file editor and change pa
     /\.embeddedKernelRoot\[data-file-panel-inline='true'\] \.embeddedFileResizeHandle\s*\{[^}]*shrink-0/u
   )
   assert.match(filePanel, /function clearSearchInput\(\): void/u)
+  assert.match(
+    filePanel,
+    /const gitControlReady = !!git\?\.hasRepository && !!git\.summary\?\.repository && !!git\.summary\.status\?\.branch/u
+  )
+  assert.match(filePanel, /styles\.filePanelGitPlaceholder/u)
+  assert.match(
+    filePanel,
+    /git\.hasRepository \? t\('workbench\.gitLoading'\) : t\('workbench\.gitNoRepository'\)/u
+  )
   assert.match(filePanel, /className=\{styles\.searchInputClearButton\}/u)
   assert.match(filePanel, /label=\{t\('workbench\.clearSearch'\)\}/u)
   assert.match(filePanel, /onClick=\{clearSearchInput\}/u)
   assert.doesNotMatch(filePanel, /label=\{t\('common\.cancel'\)\}[\s\S]*?onClick=\{toggleSearch\}/u)
   assert.match(adapter, /StandaloneWorkbenchPageModel/u)
   assert.match(adapter, /buildStandaloneWorkbenchEmbeddedKernelModel/u)
-  assert.match(adapter, /hasGitRepository: gitState\.canShowGitBranchControl/u)
-  assert.match(adapter, /hasRepository: gitState\.canShowGitBranchControl/u)
+  assert.match(adapter, /hasGitRepository: gitState\.hasGitRepository/u)
+  assert.match(adapter, /hasRepository: gitState\.hasGitRepository/u)
   assert.match(standalone, /WorkbenchEmbeddedKernel/u)
   assert.match(standalone, /buildStandaloneWorkbenchEmbeddedKernelModel/u)
   assert.match(
@@ -165,7 +174,15 @@ test('standalone workbench puts editor action buttons in the right rail', () => 
   assert.match(standalone, /topActions=\{editorChrome\}/u)
   assert.doesNotMatch(topToolbar, /ArchiveBoxIcon/u)
   assert.doesNotMatch(topToolbar, /WarningCircleIcon/u)
-  assert.doesNotMatch(topToolbar, /topGitFallback/u)
+  assert.match(
+    topToolbar,
+    /const gitControlReady = !!gitSummary\?\.repository && !!gitSummary\.status\?\.branch/u
+  )
+  assert.match(topToolbar, /styles\.topGitPlaceholder/u)
+  assert.match(
+    topToolbar,
+    /hasGitRepository \? t\('workbench\.gitLoading'\) : t\('workbench\.gitNoRepository'\)/u
+  )
   assert.doesNotMatch(topToolbar, /openProjectMemory/u)
   assert.doesNotMatch(rightToolStrip, /ListBulletsIcon/u)
   assert.doesNotMatch(rightToolStrip, /editorOutline/u)
@@ -317,12 +334,21 @@ test('chat workspace stage lazy-loads the embedded workbench companion', () => {
   assert.match(chrome, /const \[isWorkspaceStageFilePanelOpen,\s*setIsWorkspaceStageFilePanelOpen\] = useState\(false\)/u)
   assert.match(chrome, /const \[isWorkspaceStageOpen,\s*setIsWorkspaceStageOpen\] = useState\(false\)/u)
   assert.match(chrome, /const \[workspaceStageHasEditorTabs,\s*setWorkspaceStageHasEditorTabs\] = useState\(false\)/u)
+  assert.match(chrome, /const workspaceStageHadVisibleContentRef = useRef\(false\)/u)
+  assert.match(chrome, /const openWorkspaceStage = useCallback/u)
+  assert.match(
+    chrome,
+    /if \(options\.revealProjectFiles && hasProjectStage\) \{[\s\S]*setIsWorkspaceStageFilePanelOpen\(true\)/u
+  )
   assert.match(chrome, /const workspaceStageHasPendingEditorTabs =/u)
-  assert.match(chrome, /if \(workspaceStageHasEditorTabs \|\| workspaceStageHasPendingEditorTabs\) return/u)
+  assert.match(chrome, /const workspaceStageHasVisibleContent =/u)
+  assert.match(chrome, /if \(!isWorkspaceStageOpen\) \{[\s\S]*workspaceStageHadVisibleContentRef\.current = false/u)
+  assert.match(chrome, /if \(!workspaceStageHadVisibleContentRef\.current\) return/u)
   assert.match(chrome, /setIsWorkspaceStageOpen\(false\)[\s\S]*setIsWorkspaceStageExpanded\(false\)/u)
   assert.match(chrome, /onStageHasEditorTabsChange=\{setWorkspaceStageHasEditorTabs\}/u)
   assert.match(chrome, /toggleWorkspaceStageFilePanel/u)
   assert.match(chrome, /toggleWorkspaceStageOpen/u)
+  assert.match(chrome, /openWorkspaceStage\(\{ revealProjectFiles: true \}\)/u)
   assert.match(chrome, /toggleWorkspaceStageExpanded/u)
   assert.match(chrome, /isInline: boolean/u)
   assert.match(chrome, /isInline\s*\?\s*stageWidth - MinimumWorkspaceStageWorkbenchWidth/u)
@@ -448,7 +474,10 @@ test('chat workspace stage routes conversation file actions into the embedded wo
   assert.match(chrome, /const \[pendingReviewFileChangeEntries,\s*setPendingReviewFileChangeEntries\] =\s*useState/u)
   assert.match(chrome, /const chatRailFileActions: ChatWorkspaceStageFileActions = \{/u)
   assert.doesNotMatch(chrome, /handleChatRailFileChangeOpen[\s\S]*onSelectedRecalledMemoryChange\?\.\(null\)/u)
-  assert.match(chrome, /deactivateWorkspaceStageAuxiliaryTab\(\)[\s\S]*setIsWorkspaceStageOpen\(true\)[\s\S]*setPendingFileChangeEntry\(entry\)/u)
+  assert.match(
+    chrome,
+    /deactivateWorkspaceStageAuxiliaryTab\(\)[\s\S]*openWorkspaceStage\(\{ revealProjectFiles: true \}\)[\s\S]*setPendingFileChangeEntry\(entry\)/u
+  )
   assert.match(chrome, /requestedFileChangeEntry=\{pendingFileChangeEntry\}/u)
   assert.match(chrome, /requestedReviewFileChangeEntries=\{pendingReviewFileChangeEntries\}/u)
   assert.match(stage, /onFileActionsChange/u)

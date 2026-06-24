@@ -7,6 +7,7 @@ import {
   createMemoryPromptSegment,
   createMemoryRuntimePromptSegments,
 } from './memory'
+import { createResponseStylePromptSegment } from './response-style'
 import {
   type BrowserIntentHint,
   createRolePromptSegment,
@@ -128,6 +129,7 @@ function createRuntimePromptSegments(snapshot: RuntimePromptSnapshot): PromptSeg
               '必要的代码、命令、路径、API 名称、错误原文和专有名词可以保留原文。',
             ].join('\n'),
     }),
+    createResponseStylePromptSegment(snapshot),
     ...createTaskRuntimePromptSegments(snapshot),
     ...createWorkspaceRuntimePromptSegments(snapshot),
     ...createBrowserRuntimePromptSegments(snapshot),

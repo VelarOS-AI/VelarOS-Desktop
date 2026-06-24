@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
+import { AppError } from '@velaros/core/error'
 import type {
   BrowserRecipeSkeletonPreview,
-  BrowserWorkspaceArtifactKind,
-  BrowserWorkspaceArtifactListItem,
   BrowserWorkspaceArtifactsOverview,
 } from '@velaros/core/types'
 
+import {
+  type BrowserWorkspaceArtifactGroups,
+  groupBrowserWorkspaceArtifacts,
+} from '@hooks/chat/browser/browserWorkspaceArtifactsPanelModel'
 import { rendererIpc } from '@/ipc'
 
 interface UseBrowserWorkspaceArtifactsPanelOptions {
@@ -20,10 +23,8 @@ interface UseBrowserWorkspaceArtifactsPanelResult {
   error: Nullable<string>
   refresh: () => Promise<void>
   loadRecipePreview: (path: string) => Promise<Nullable<BrowserRecipeSkeletonPreview>>
-  artifactsByKind: Record<BrowserWorkspaceArtifactKind, BrowserWorkspaceArtifactListItem[]>
+  artifactsByKind: BrowserWorkspaceArtifactGroups
 }
-
-const ArtifactKinds: BrowserWorkspaceArtifactKind[] = ['recipe', 'run', 'page', 'extract']
 
 export function useBrowserWorkspaceArtifactsPanel(
   options: UseBrowserWorkspaceArtifactsPanelOptions
@@ -49,7 +50,7 @@ export function useBrowserWorkspaceArtifactsPanel(
 
       setOverview(result.data)
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : String(loadError))
+      setError(AppError.getMessage(loadError))
     } finally {
       setIsLoading(false)
     }
@@ -59,21 +60,17 @@ export function useBrowserWorkspaceArtifactsPanel(
     void refresh()
   }, [refresh])
 
-  const artifactsByKind = useMemo(() => {
-    const grouped = Object.fromEntries(
-      ArtifactKinds.map((kind) => [kind, [] as BrowserWorkspaceArtifactListItem[]])
-    ) as Record<BrowserWorkspaceArtifactKind, BrowserWorkspaceArtifactListItem[]>
-
-    for (const artifact of overview?.artifacts ?? []) {
-      grouped[artifact.kind]?.push(artifact)
-    }
-
-    return grouped
-  }, [overview?.artifacts])
+  const artifactsByKind = useMemo(
+    () => groupBrowserWorkspaceArtifacts(overview?.artifacts ?? []),
+    [overview?.artifacts]
+  )
 
   const loadRecipePreview = useCallback(
     async (path: string): Promise<Nullable<BrowserRecipeSkeletonPreview>> => {
-      const result = await rendererIpc.browser.getBrowserRecipeSkeletonPreview(options.sessionId, path)
+      const result = await rendererIpc.browser.getBrowserRecipeSkeletonPreview(
+        options.sessionId,
+        path
+      )
       return result.ok ? result.data : null
     },
     [options.sessionId]

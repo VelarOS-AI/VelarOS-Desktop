@@ -22,7 +22,7 @@ import {
   useState,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { SidebarSimpleIcon, WrenchIcon } from '@phosphor-icons/react'
+import { ChatCircleIcon, SidebarSimpleIcon, WrenchIcon } from '@phosphor-icons/react'
 
 import { IconButton } from '@velaros/ui/primitives/buttons/IconButton'
 
@@ -31,11 +31,14 @@ import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import type { ChatBrowserWorkspaceSurfaceModel } from '@hooks/chat/browser/useChatBrowserWorkspaceSurface'
 import type { useChatPageChromeState } from '@hooks/chat/browser/useChatPageChromeState'
 import { useMemoizedFn } from '@hooks/generic'
+import { StyleUtils } from '@utils/style/style.utils'
 import { computeChatBrowserWindowLayout } from '@/features/chat/surfaces/computeChatBrowserWindowLayout'
 import { ChatWorkspaceStageTopBarControlsId } from '@/features/chat/surfaces/chatTopBarControlsHost'
 
 import chatWindowStyles from '@/styles/components/chat/ChatWindow.module.css'
 import workspaceStageStyles from '@/styles/features/chat/ChatWorkspaceStageChrome.module.css'
+
+const cx = StyleUtils.bindCx(chatWindowStyles)
 
 const DefaultBrowserSideChatWidth = 456
 const MinimumBrowserSideChatWidth = 352
@@ -125,6 +128,7 @@ export function ChatBrowserStageSurface({
   const { debugFeaturesEnabled } = useRendererPreferences()
   const [artifactsPanelOpen, setArtifactsPanelOpen] = useState(false)
   const [browserSideChatOpen, setBrowserSideChatOpen] = useState(true)
+  const [browserSidePaneOverrideOpen, setBrowserSidePaneOverrideOpen] = useState(true)
   const [browserSideChatWidth, setBrowserSideChatWidth] = useState(DefaultBrowserSideChatWidth)
   const [topBarControlsHost, setTopBarControlsHost] = useState<Nullable<HTMLElement>>(null)
   const browserSideChatWidthRef = useRef(browserSideChatWidth)
@@ -140,9 +144,12 @@ export function ChatBrowserStageSurface({
     isBrowserLayoutActive,
     showSessionTransition: chromeState.showSessionTransition,
   })
+  const hasBrowserSidePaneOverride = !!sidePaneOverride
+  const showBrowserSidePaneOverride =
+    hasBrowserSidePaneOverride && browserSidePaneOverrideOpen
   const showBrowserSidePane = layout.showBrowserSidePane && browserSideChatOpen
   const shouldFitBrowserViewportWidth =
-    artifactsPanelOpen || (!debugPane && (!!sidePaneOverride || showBrowserSidePane))
+    artifactsPanelOpen || (!debugPane && (showBrowserSidePaneOverride || showBrowserSidePane))
 
   useEffect(() => {
     browserSideChatWidthRef.current = browserSideChatWidth
@@ -205,6 +212,12 @@ export function ChatBrowserStageSurface({
     setBrowserSideChatOpen((current) => !current)
   }, [])
 
+  const toggleBrowserSidePaneOverride = useCallback((): void => {
+    if (!hasBrowserSidePaneOverride) return
+
+    setBrowserSidePaneOverrideOpen((current) => !current)
+  }, [hasBrowserSidePaneOverride])
+
   const toggleDebugPane = useCallback((): void => {
     onDebugOpenChange?.(!debugOpen)
   }, [debugOpen, onDebugOpenChange])
@@ -213,8 +226,26 @@ export function ChatBrowserStageSurface({
     setTopBarControlsHost(document.getElementById(ChatWorkspaceStageTopBarControlsId))
   }, [])
 
+  useEffect(() => {
+    if (!hasBrowserSidePaneOverride) return
+
+    setBrowserSidePaneOverrideOpen(true)
+  }, [hasBrowserSidePaneOverride])
+
   const topBarControls = optionalWhenLazy(isBrowserLayoutActive, () => (
     <div className={workspaceStageStyles.workspaceStageControls}>
+      <IconButton
+        variant="ghost"
+        size="icon-sm"
+        className={workspaceStageStyles.workspaceStageControlButton}
+        title={showBrowserSidePaneOverride ? 'Hide side pane' : 'Show side pane'}
+        label={showBrowserSidePaneOverride ? 'Hide side pane' : 'Show side pane'}
+        disabled={!hasBrowserSidePaneOverride}
+        data-active={showBrowserSidePaneOverride ? 'true' : 'false'}
+        onClick={toggleBrowserSidePaneOverride}
+      >
+        <SidebarSimpleIcon size={18} />
+      </IconButton>
       <IconButton
         variant="ghost"
         size="icon-sm"
@@ -224,7 +255,7 @@ export function ChatBrowserStageSurface({
         data-active={browserSideChatOpen ? 'true' : 'false'}
         onClick={toggleBrowserSideChat}
       >
-        <SidebarSimpleIcon size={18} />
+        <ChatCircleIcon size={18} />
       </IconButton>
       {debugFeaturesEnabled && onDebugOpenChange ? (
         <IconButton
@@ -284,7 +315,7 @@ export function ChatBrowserStageSurface({
     </div>
   )
 
-  const browserSidePane = optionalWhenLazy(showBrowserSidePane, () => (
+  const browserSidePaneContent = optionalWhenLazy(showBrowserSidePane, () => (
     <Suspense fallback={null}>
       <div
         className={chatWindowStyles.browserSideChatResizeHandle}
@@ -302,20 +333,45 @@ export function ChatBrowserStageSurface({
       />
     </Suspense>
   ))
+  const browserSidePane = browserSidePaneContent
+  const browserSidePaneOverride = optionalWhenLazy(showBrowserSidePaneOverride, () => (
+    <div
+      className={StyleUtils.cx(cx('browserSidePaneOverrideSlot'), sidePaneOverrideClassName)}
+      style={sidePaneOverrideStyle}
+    >
+      {sidePaneOverride}
+    </div>
+  ))
+  const browserCompositeSidePane = optionalWhenLazy(
+    showBrowserSidePaneOverride && browserSidePane,
+    () => (
+      <>
+        {browserSidePaneOverride}
+        <div className={chatWindowStyles.browserResizableSidePane}>{browserSidePaneContent}</div>
+      </>
+    )
+  )
 
-  const sidePane = debugPane ?? sidePaneOverride ?? browserSidePane
+  const sidePane =
+    debugPane ??
+    browserCompositeSidePane ??
+    (showBrowserSidePaneOverride ? sidePaneOverride : null) ??
+    browserSidePane
   const sidePaneClassName = debugPane
     ? layout.sidePaneClassName
-    : sidePaneOverride
+    : browserCompositeSidePane
+      ? chatWindowStyles.browserCompositeSidePaneSlot
+      : showBrowserSidePaneOverride
       ? sidePaneOverrideClassName
       : browserSidePane
         ? chatWindowStyles.browserResizableSidePane
         : layout.sidePaneClassName
   const sidePaneStyle = optionalWhenLazy(!debugPane, () =>
-    optionalWhen(sidePaneOverride, sidePaneOverrideStyle)
+    optionalWhen(showBrowserSidePaneOverride, sidePaneOverrideStyle)
   )
   const resolvedSidePaneStyle =
-    !debugPane && !sidePaneOverride && browserSidePane
+    !debugPane &&
+    (browserCompositeSidePane || (!showBrowserSidePaneOverride && browserSidePane))
       ? ({
           '--browser-side-chat-width': `${browserSideChatWidth}px`,
         } as CSSProperties)

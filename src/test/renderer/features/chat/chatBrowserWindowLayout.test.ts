@@ -39,3 +39,28 @@ test('browser debug pane squeezes the stage instead of triggering viewport fit s
   assert.match(source, /fitViewportWidth=\{shouldFitBrowserViewportWidth\}/u)
   assert.doesNotMatch(source, /fitViewportWidth=\{hasInlineRightPane \|\| artifactsPanelOpen\}/u)
 })
+
+test('browser top bar keeps separate buttons for side pane and linked chat', () => {
+  const source = readRendererFile('features/chat/surfaces/ChatBrowserStageSurface.tsx')
+
+  assert.match(source, /ChatCircleIcon/u)
+  assert.match(source, /SidebarSimpleIcon/u)
+  assert.match(source, /toggleBrowserSidePaneOverride/u)
+  assert.match(source, /title=\{browserSideChatOpen \? 'Hide linked chat' : 'Show linked chat'\}/u)
+})
+
+test('browser side pane override can coexist with the linked chat pane', () => {
+  const source = readRendererFile('features/chat/surfaces/ChatBrowserStageSurface.tsx')
+  const styles = readRendererFile('styles/components/chat/ChatWindow.module.css')
+
+  assert.match(source, /const browserSidePaneOverride = optionalWhenLazy\(showBrowserSidePaneOverride/u)
+  assert.match(source, /const browserCompositeSidePane = optionalWhenLazy\(/u)
+  assert.match(source, /showBrowserSidePaneOverride && browserSidePane/u)
+  assert.match(source, /const sidePane =/u)
+  assert.match(source, /debugPane \?\?/u)
+  assert.match(source, /browserCompositeSidePane \?\?/u)
+  assert.match(source, /showBrowserSidePaneOverride \? sidePaneOverride : null/u)
+  assert.doesNotMatch(source, /debugPane \?\? sidePaneOverride \?\? browserSidePane/u)
+  assert.match(styles, /\.browserCompositeSidePaneSlot/u)
+  assert.match(styles, /\.browserSidePaneOverrideSlot/u)
+})

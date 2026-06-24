@@ -67,19 +67,26 @@ export function WorkbenchTopLeading({
   | 'gitControlVariant'
   | 'onRepositoryChanged'
 >): Nullable<ReactElement> {
-  if (!hasGitRepository) return null
+  const { t } = useI18n()
+  const gitControlReady = !!gitSummary?.repository && !!gitSummary.status?.branch
 
   return (
     <div className={styles.topGitControl}>
-      <WorkspaceGitCommitControl
-        sessionId={gitSessionId}
-        summary={gitSummary}
-        onRefresh={onGitRefresh}
-        gitSshKeyPath={gitSshKeyPath}
-        disabled={hasUnsavedOpenTabs}
-        variant={gitControlVariant ?? 'branch-menu-actions'}
-        onRepositoryChanged={onRepositoryChanged}
-      />
+      {gitControlReady ? (
+        <WorkspaceGitCommitControl
+          sessionId={gitSessionId}
+          summary={gitSummary}
+          onRefresh={onGitRefresh}
+          gitSshKeyPath={gitSshKeyPath}
+          disabled={hasUnsavedOpenTabs}
+          variant={gitControlVariant ?? 'branch-menu-actions'}
+          onRepositoryChanged={onRepositoryChanged}
+        />
+      ) : (
+        <span className={styles.topGitPlaceholder}>
+          {hasGitRepository ? t('workbench.gitLoading') : t('workbench.gitNoRepository')}
+        </span>
+      )}
     </div>
   )
 }
@@ -206,20 +213,20 @@ function WorkbenchRunAction({
 }): ReactElement {
   const [menuOpen, setMenuOpen] = useState(false)
   const activeOption = useMemo(
-    () => topRun.options.find((option) => option.value === topRun.activeCommand) ?? null,
+    () => toNullable(topRun.options.find((option) => option.value === topRun.activeCommand)),
     [topRun.activeCommand, topRun.options]
   )
   const activeDescription = activeOption?.description?.trim()
   const actionLabel = [label, activeOption?.label ?? placeholder, activeDescription]
-    .filter(Boolean)
+    .filter((value) => !!value)
     .join(' · ')
   const disabled =
-    !topRun.activeCommand || topRun.options.length === 0 || isRunningCommand || hasActiveRunCommand
+    !topRun.activeCommand || topRun.options.isEmpty || isRunningCommand || hasActiveRunCommand
 
   function handleRunContextMenu(event: MouseEvent<HTMLButtonElement>): void {
     event.preventDefault()
     event.stopPropagation()
-    if (topRun.options.length === 0 || isRunningCommand || hasActiveRunCommand) return
+    if (topRun.options.isEmpty || isRunningCommand || hasActiveRunCommand) return
     setMenuOpen(true)
   }
 
