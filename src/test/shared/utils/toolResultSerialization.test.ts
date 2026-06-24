@@ -330,19 +330,30 @@ test('compactToolInputForModel summarizes generated file payloads', () => {
   assert.ok(JSON.stringify(compacted).length < 2_000)
 })
 
-test('compactToolInputForModel omits widget code without preview leakage', () => {
-  const widgetCode = '<div>secret widget internals</div>\n'.repeat(80)
+test('compactToolInputForModel preserves bounded widget code for future revisions', () => {
+  const widgetCode = '<div class="revision-target">editable widget internals</div>\n'.repeat(80)
   const compacted = compactToolInputForModel({
     title: 'demo_widget',
     widget_code: widgetCode,
   })
 
   assert.equal(compacted.title, 'demo_widget')
+  assert.equal(compacted.widget_code, widgetCode)
+})
+
+test('compactToolInputForModel still omits oversized widget code', () => {
+  const widgetCode = '<div>oversized widget internals</div>\n'.repeat(900)
+  const compacted = compactToolInputForModel({
+    title: 'huge_widget',
+    widget_code: widgetCode,
+  })
+
+  assert.equal(compacted.title, 'huge_widget')
   assert.equal(typeof compacted.widget_code, 'string')
   assert.notEqual(compacted.widget_code, widgetCode)
   assert.match(compacted.widget_code as string, /omitted \d+ chars from "widget_code"/)
   assert.doesNotMatch(compacted.widget_code as string, /preview:/)
-  assert.doesNotMatch(compacted.widget_code as string, /secret widget internals/)
+  assert.doesNotMatch(compacted.widget_code as string, /oversized widget internals/)
 })
 
 test('compactToolInputForModel preserves nested action card parameters', () => {

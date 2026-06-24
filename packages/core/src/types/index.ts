@@ -115,6 +115,26 @@ export interface ToolCallBlock {
   metadata?: Record<string, unknown>
   /** 工具副作用语义，由后端计算后附加，前端无需解析结果 */
   effects?: StreamToolResultEffects
+  /** Widget artifact 轻量引用；大内容放在 workspace payload 中。 */
+  widgetArtifact?: ChatSessionWidgetArtifactRef
+  /** 当前内存/已水化的 widget artifact 版本快照，持久化主 session 时会卸载。 */
+  widgetArtifactSnapshot?: ChatSessionWidgetArtifactVersion
+}
+
+export interface ChatSessionWidgetArtifactRef {
+  artifactId: string
+  versionId: string
+}
+
+export interface ChatSessionWidgetArtifactVersion extends ChatSessionWidgetArtifactRef {
+  title: string
+  htmlSource: string
+  compiledHtml: string
+  sessionId: string
+  workspaceContextId?: string
+  createdFromMessageId: string
+  createdFromToolCallId: string
+  createdAt: number
 }
 
 export interface HtmlArtifactBlock {
@@ -895,6 +915,7 @@ export interface ChatSessionWorkspacePayloadSnapshot {
   /** assistant 消息的 serialized payload，卸载到文件以减少 localStorage 体积 */
   assistantMessages: Record<string, SerializedMessage>
   toolResults: Record<string, ChatSessionWorkspaceToolResultPayload>
+  widgetArtifacts?: Record<string, ChatSessionWidgetArtifactVersion>
 }
 
 export interface ChatPersistSessionWorkspacePayloadsRequest {

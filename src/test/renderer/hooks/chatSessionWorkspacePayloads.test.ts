@@ -80,7 +80,7 @@ test('stripSessionForStorage preserves show_widget code in visible tool blocks',
   assert.equal(storedBlock.resultStoredInWorkspace, true)
 })
 
-test('sanitizeSessionModelPayloads keeps display widget code while compacting model replay args', () => {
+test('sanitizeSessionModelPayloads keeps bounded widget code available for model replay', () => {
   const widgetCode = `<section><h1>${'display only widget '.repeat(80)}</h1></section>`
   const session: ChatSession = {
     ...createSession('session-widget-sanitize', 1),
@@ -93,9 +93,102 @@ test('sanitizeSessionModelPayloads keeps display widget code while compacting mo
 
   assert.equal(displayBlock.args.widget_code, widgetCode)
   assert.ok(replayArgs)
-  assert.equal(typeof replayArgs?.widget_code, 'string')
-  assert.notEqual(replayArgs?.widget_code, widgetCode)
-  assert.match(replayArgs.widget_code as string, /omitted \d+ chars from "widget_code"/)
+  assert.equal(replayArgs?.widget_code, widgetCode)
+})
+
+test('workspace payload snapshots store and hydrate widget artifacts by reference', () => {
+  const widgetCode = `<section data-widget="dashboard"><style>.card{color:red}</style><h1>Widget</h1></section>`
+  const session: ChatSession = {
+    ...createSession('session-widget-artifact', 1),
+    messages: [createAssistantMessage(createWidgetBlock(widgetCode))],
+  }
+
+  const snapshot = buildSessionWorkspacePayloadSnapshot(session) as any
+  const artifact = snapshot.widgetArtifacts?.['widget:widget-1@v1']
+
+  assert.ok(artifact)
+  assert.equal(artifact.artifactId, 'widget:widget-1')
+  assert.equal(artifact.versionId, 'v1')
+  assert.equal(artifact.title, '可视化')
+  assert.equal(artifact.htmlSource, widgetCode)
+  assert.match(artifact.compiledHtml, /data-widget="dashboard"/)
+  assert.equal(artifact.sessionId, 'session-widget-artifact')
+  assert.equal(artifact.workspaceContextId, session.activeWorkspaceContextId)
+  assert.equal(artifact.createdFromMessageId, 'assistant-1')
+  assert.equal(artifact.createdFromToolCallId, 'widget-1')
+  assert.equal(artifact.createdAt, 100)
+
+  const storedSession: ChatSession = {
+    ...session,
+    messages: [
+      {
+        ...session.messages[0]!,
+        blocks: [
+          {
+            ...createWidgetBlock(widgetCode),
+            widgetArtifact: {
+              artifactId: 'widget:widget-1',
+              versionId: 'v1',
+            },
+            result: undefined,
+            resultStoredInWorkspace: true,
+          } as ToolCallBlock,
+        ],
+      },
+    ],
+  }
+
+  const hydrated = applyWorkspacePayloadSnapshotToSession(storedSession, snapshot)
+  const hydratedBlock = getStoredWidgetBlock(hydrated) as any
+
+  assert.equal(hydratedBlock.widgetArtifactSnapshot?.htmlSource, widgetCode)
+  assert.equal(hydratedBlock.widgetArtifactSnapshot?.compiledHtml, artifact.compiledHtml)
+})
+
+test('stripSessionForStorage removes widget artifact snapshots from workspace context blocks', () => {
+  const widgetCode = `<section data-widget="context"><h1>Context Widget</h1></section>`
+  const widgetBlock: ToolCallBlock = {
+    ...createWidgetBlock(widgetCode),
+    widgetArtifact: {
+      artifactId: 'widget:widget-1',
+      versionId: 'v1',
+    },
+    widgetArtifactSnapshot: {
+      artifactId: 'widget:widget-1',
+      versionId: 'v1',
+      title: '可视化',
+      htmlSource: widgetCode,
+      compiledHtml: '<!doctype html><html><body>compiled</body></html>',
+      sessionId: 'session-widget-context-strip',
+      workspaceContextId: 'workspace-context-1',
+      createdFromMessageId: 'assistant-1',
+      createdFromToolCallId: 'widget-1',
+      createdAt: 100,
+    },
+  }
+  const session: ChatSession = {
+    ...createSession('session-widget-context-strip', 1),
+    messages: [createAssistantMessage(widgetBlock)],
+  }
+  const context = session.workspaceContexts[0]!
+  const stored = stripSessionForStorage({
+    ...session,
+    workspaceContexts: [
+      {
+        ...context,
+        messages: [createAssistantMessage(widgetBlock)],
+      },
+    ],
+  }) as ChatSession
+  const rootBlock = stored.messages[0]?.blocks[0] as any
+  const contextBlock = stored.workspaceContexts[0]?.messages[0]?.blocks[0] as any
+
+  assert.equal(rootBlock.widgetArtifactSnapshot, undefined)
+  assert.equal(contextBlock.widgetArtifactSnapshot, undefined)
+  assert.deepEqual(contextBlock.widgetArtifact, {
+    artifactId: 'widget:widget-1',
+    versionId: 'v1',
+  })
 })
 
 test('workspace payload snapshots include and hydrate non-active workspace contexts', () => {

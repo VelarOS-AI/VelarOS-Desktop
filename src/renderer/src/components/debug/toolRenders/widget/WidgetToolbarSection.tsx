@@ -3,6 +3,7 @@ import {
   ArrowsClockwiseIcon,
   CheckIcon,
   CodeIcon,
+  CornersOutIcon,
   CopyIcon,
   DownloadSimpleIcon,
 } from '@phosphor-icons/react'
@@ -20,12 +21,14 @@ export interface WidgetToolbarSectionProps {
   copiedLabel: string
   copyValue: string
   downloadLabel: string
+  previewLabel?: string
   reloadLabel: string
   showCode: boolean
   showCodeLabel: string
   hideCodeLabel: string
   actionButtonClassName: string
   onDownload: () => void
+  onOpenPreview?: () => void
   onReload: () => void
   onToggleCode: () => void
 }
@@ -35,12 +38,14 @@ export function WidgetToolbarSection({
   copiedLabel,
   copyValue,
   downloadLabel,
+  previewLabel,
   reloadLabel,
   showCode,
   showCodeLabel,
   hideCodeLabel,
   actionButtonClassName,
   onDownload,
+  onOpenPreview,
   onReload,
   onToggleCode,
 }: WidgetToolbarSectionProps): React.ReactElement {
@@ -92,6 +97,17 @@ export function WidgetToolbarSection({
       >
         <ArrowsClockwiseIcon size={14} />
       </IconButton>
+      {previewLabel && onOpenPreview ? (
+        <IconButton
+          label={previewLabel}
+          size="icon-sm"
+          variant="ghost"
+          className={actionButtonClassName}
+          onClick={onOpenPreview}
+        >
+          <CornersOutIcon size={14} />
+        </IconButton>
+      ) : null}
       <IconButton
         label={showCode ? hideCodeLabel : showCodeLabel}
         size="icon-sm"

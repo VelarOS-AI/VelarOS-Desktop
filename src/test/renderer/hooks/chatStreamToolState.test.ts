@@ -100,6 +100,37 @@ test('tool metadata updates the matching running tool block', () => {
   assert.equal(unchanged.messages.length, withMetadata.messages.length)
 })
 
+test('show_widget results attach a widget artifact reference and hydrated snapshot', () => {
+  const widgetCode = '<section data-widget="stream"><h1>Stream Widget</h1></section>'
+  const session = applyToolCallToSession(createSession('session-widget-stream', 1), {
+    toolCallId: 'widget-call-1',
+    toolName: 'show_widget',
+    args: {
+      title: 'Stream Widget',
+      widget_code: widgetCode,
+    },
+  })
+
+  const nextSession = applyToolResultToSession(session, {
+    toolCallId: 'widget-call-1',
+    result: {
+      kind: 'widget',
+      title: 'Stream Widget',
+    },
+  })
+  const toolBlock = nextSession.messages
+    .flatMap((message) => message.blocks)
+    .find((block): block is ToolCallBlock => block.type === 'tool-call')
+
+  assert.deepEqual(toolBlock?.widgetArtifact, {
+    artifactId: 'widget:widget-call-1',
+    versionId: 'v1',
+  })
+  assert.equal(toolBlock?.widgetArtifactSnapshot?.htmlSource, widgetCode)
+  assert.match(toolBlock?.widgetArtifactSnapshot?.compiledHtml ?? '', /data-widget="stream"/)
+  assert.equal(toolBlock?.widgetArtifactSnapshot?.createdFromToolCallId, 'widget-call-1')
+})
+
 test('browser context mutation tools refresh workspace state', () => {
   const session = applyToolCallToSession(createSession('session-browser', 1), {
     toolCallId: 'tool-1',

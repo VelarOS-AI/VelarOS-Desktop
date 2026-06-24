@@ -23,6 +23,7 @@ import type { ChatSession } from '@hooks/chat'
 import { createLocalStorageJsonStore, normalizeLocalStorageBooleanFlag } from '@utils/storage'
 
 import { appendTraceEvent, createTraceEvent } from '../session/chatSessionState'
+import { attachWidgetArtifactSnapshot } from '../session/chatSessionWidgetArtifacts'
 
 import { appendAssistantBlock } from './chatStreamMessage.shared'
 import { clearConnectionRetryState } from './chatStreamRuntime.shared'
@@ -380,7 +381,8 @@ export function applyToolResultToSession(
       ...message,
       blocks: dedupeToolCallBlocks(
         message.blocks.map((block): ContentBlock => {
-          if (block.type === 'tool-call' && block.toolCallId === payload.toolCallId) return {
+          if (block.type === 'tool-call' && block.toolCallId === payload.toolCallId) {
+            const completedBlock: ToolCallBlock = {
               ...block,
               result: payload.result,
               serializedResult: serializeToolResultForModel(
@@ -392,6 +394,15 @@ export function applyToolResultToSession(
               finishedAt,
               effects,
             }
+
+            return attachWidgetArtifactSnapshot({
+              sessionId: session.id,
+              workspaceContextId: session.activeWorkspaceContextId,
+              messageId: message.id,
+              block: completedBlock,
+              createdAt: message.timestamp,
+            })
+          }
 
           return block
         })

@@ -51,6 +51,7 @@ const ModelToolInputLimits: ToolInputCompactionLimits = {
 }
 
 const LargeToolInputFieldThreshold = 240
+const WidgetCodeModelReplayMaxLength = 8_000
 
 const LARGE_TOOL_INPUT_KEYS = new Set([
   'content',
@@ -398,6 +399,10 @@ function compactToolInputValue(
   seen: WeakSet<object> = new WeakSet()
 ): unknown {
   if (isString(value)) {
+    if (parentKey === 'widget_code' && value.length <= WidgetCodeModelReplayMaxLength) {
+      return value
+    }
+
     const isLikelyLargeToolField =
       !!parentKey &&
       LARGE_TOOL_INPUT_KEYS.has(parentKey) &&

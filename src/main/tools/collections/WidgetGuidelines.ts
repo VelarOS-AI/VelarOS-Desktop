@@ -18,9 +18,12 @@ Core rules:
 - Use sentence case. Keep headings modest: 22px max for h1, 18px for h2, 16px for h3.
 - Use CSS variables for UI colors: --color-text-primary, --color-text-secondary, --color-background-primary, --color-background-secondary, --color-border-tertiary, --border-radius-md, --border-radius-lg.
 - Avoid nested scrolling. Let the widget auto-size vertically.
-- External scripts and modules may load only from: cdnjs.cloudflare.com, esm.sh, cdn.jsdelivr.net, unpkg.com.
+- External scripts and modules may load from HTTPS URLs. Do not use http:, file:, data:, or javascript: script URLs.
 - sendPrompt(text) is available for actions that should ask VelarOS to continue thinking. openLink(url) is available for external links.
 - Progressive widgets: wire buttons, list rows, or hotspots to sendPrompt with a short directive (include enough context) so the next assistant turn can call show_widget again with a narrower, more detailed view instead of cramming everything into one oversized card.
+- Streaming order for HTML widgets: CSS first in a <style> block, HTML content second, JavaScript last in a <script> block. This lets the user see a styled layout before scripts finish loading or running.
+- Make every widget easy for a future revision: use stable class names, semantic data-* attributes for important regions, and short section comments before major CSS/HTML/JS blocks.
+- When modifying a prior widget, preserve the previous structure and class names unless the user asks for a redesign. Emit the full updated widget_code, not a patch.
 `
 
 const DiagramGuidelines = `## diagram
@@ -106,4 +109,3 @@ export function getGuidelines(modules: GuidelineModule[]): string {
 
   return [CoreGuidelines, ...sections].join('\n')
 }
-

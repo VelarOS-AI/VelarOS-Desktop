@@ -18,8 +18,14 @@ test('visualize_read_me returns selected widget guidance', async () => {
   } as any)
 
   assert.equal(typeof result, 'object')
-  assert.match(JSON.stringify(result), /diagram/)
-  assert.match(JSON.stringify(result), /Chart\.js/)
+  const content = JSON.stringify(result)
+  assert.match(content, /diagram/)
+  assert.match(content, /Chart\.js/)
+  assert.match(content, /CSS first/)
+  assert.match(content, /HTML content second/)
+  assert.match(content, /JavaScript last/)
+  assert.match(content, /stable class names/)
+  assert.match(content, /future revision/)
 })
 
 test('show_widget requires the readme confirmation flag', async () => {

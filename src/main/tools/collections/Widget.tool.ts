@@ -107,7 +107,10 @@ const showWidget = defineVelaTool<ShowWidgetInput>({
       .describe(
         parameterDescription({
           description: '要渲染的 HTML 或 SVG 片段。',
-          notes: ['SVG 以 <svg> 开头；HTML 不包含 DOCTYPE/html/head/body。'],
+          notes: [
+            'SVG 以 <svg> 开头；HTML 不包含 DOCTYPE/html/head/body。',
+            'HTML widget 按 <style>、可见内容、<script> 的顺序组织，方便流式展示和后续修改。',
+          ],
         })
       ),
     width: z.number().int().positive().max(1400).optional().describe(

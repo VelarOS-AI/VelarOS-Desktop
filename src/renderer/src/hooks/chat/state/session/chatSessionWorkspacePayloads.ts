@@ -1,5 +1,6 @@
 import type {
   ChatMessage,
+  ChatSessionWidgetArtifactVersion,
   ChatSessionWorkspacePayloadSnapshot,
   ChatSessionWorkspaceToolResultPayload,
   ContentBlock,
@@ -20,6 +21,14 @@ import type {
   ChatTraceEvent,
   ChatTurnContextSnapshot,
 } from '../../runtime/models/chatTypes'
+
+import {
+  attachWidgetArtifactSnapshot,
+  buildWidgetArtifactRef,
+  buildWidgetArtifactKey,
+  hydrateWidgetArtifactSnapshot,
+  stripWidgetArtifactSnapshot,
+} from './chatSessionWidgetArtifacts'
 
 type SessionStorageShape =
   | Omit<ChatSession, 'turnContexts' | 'executionGraph' | 'workerThreads'>
@@ -85,7 +94,7 @@ function shouldStoreSerializedInWorkspace(message: ChatMessage): boolean {
 }
 
 function stripToolResultBlock(block: ToolCallBlock): ToolCallBlock {
-  const sanitizedBlock = sanitizeToolCallBlockInput(block)
+  const sanitizedBlock = stripWidgetArtifactSnapshot(sanitizeToolCallBlockInput(block))
 
   if (block.isRunning) return sanitizedBlock
 
@@ -105,23 +114,26 @@ function stripToolResultBlock(block: ToolCallBlock): ToolCallBlock {
 
 function hydrateToolResultBlock(
   block: ToolCallBlock,
-  toolResults: Record<string, ChatSessionWorkspaceToolResultPayload>
+  toolResults: Record<string, ChatSessionWorkspaceToolResultPayload>,
+  widgetArtifacts: Record<string, ChatSessionWidgetArtifactVersion> | undefined
 ): ToolCallBlock {
-  if (!block.resultStoredInWorkspace) return block
+  const widgetHydratedBlock = hydrateWidgetArtifactSnapshot(block, widgetArtifacts)
 
-  if (isPresent(block.result) || isPresent(block.serializedResult)) return {
-      ...block,
+  if (!widgetHydratedBlock.resultStoredInWorkspace) return widgetHydratedBlock
+
+  if (isPresent(widgetHydratedBlock.result) || isPresent(widgetHydratedBlock.serializedResult)) return {
+      ...widgetHydratedBlock,
       resultStoredInWorkspace: undefined,
     }
 
-  const storedResult = toolResults[block.toolCallId]
+  const storedResult = toolResults[widgetHydratedBlock.toolCallId]
   if (!storedResult) return {
-      ...block,
+      ...widgetHydratedBlock,
       resultStoredInWorkspace: undefined,
     }
 
   return {
-    ...block,
+    ...widgetHydratedBlock,
     result: storedResult.displayResult,
     serializedResult: storedResult.serializedResult,
     resultStoredInWorkspace: undefined,
@@ -170,6 +182,33 @@ function stripTurnContextForStorage(context: ChatTurnContextSnapshot): ChatTurnC
     clientRequest: null,
     assistantResponse: null,
   }
+}
+
+function stripMessagesForStorage(messages: ChatMessage[]): ChatMessage[] {
+  return messages.map((message) => {
+    const blocks = message.blocks.map(
+      (block): ContentBlock => (block.type === 'tool-call' ? stripToolResultBlock(block) : block)
+    )
+    const serialized = optionalWhenLazy(message.serialized, () => sanitizeSerializedMessageToolInputs(message.serialized!))
+
+    if (shouldStoreSerializedInWorkspace({ ...message, serialized })) return {
+        ...message,
+        blocks,
+        serialized: undefined,
+        serializedStoredInWorkspace: true,
+      }
+
+    return {
+      ...message,
+      blocks,
+      serialized,
+      serializedStoredInWorkspace: undefined,
+    }
+  })
+}
+
+function stripTraceForStorage(trace: ChatTraceEvent[]): ChatTraceEvent[] {
+  return trace.map((event) => stripToolResultEvent(sanitizeTraceEventToolInput(event)))
 }
 
 export function sanitizeSessionModelPayloads(session: SessionStorageShape): SessionStorageShape {
@@ -263,6 +302,77 @@ function listWorkspacePayloadScopes(session: ChatSession): Array<Pick<ChatSessio
   ]
 }
 
+function collectWidgetArtifacts(
+  session: ChatSession
+): Record<string, ChatSessionWidgetArtifactVersion> {
+  const artifacts: Record<string, ChatSessionWidgetArtifactVersion> = {}
+  const collectScope = (
+    scope: Pick<ChatSession | ChatWorkspaceContext, 'messages'>,
+    workspaceContextId?: string
+  ): void => {
+    scope.messages.forEach((message) => {
+      message.blocks.forEach((block) => {
+        if (block.type !== 'tool-call') return
+
+        const artifact =
+          block.widgetArtifactSnapshot ??
+          attachWidgetArtifactSnapshot({
+            sessionId: session.id,
+            workspaceContextId,
+            messageId: message.id,
+            block,
+            createdAt: message.timestamp,
+          }).widgetArtifactSnapshot
+        if (!artifact) return
+
+        artifacts[buildWidgetArtifactKey(artifact)] = artifact
+      })
+    })
+  }
+
+  collectScope(session, session.activeWorkspaceContextId)
+  if (isArray(session.workspaceContexts)) {
+    session.workspaceContexts.forEach((context) => {
+      collectScope(context, context.id)
+    })
+  }
+
+  return artifacts
+}
+
+function collectWidgetArtifactKeys(session: ChatSession): string[] {
+  const keys = new Set<string>()
+  const collectScope = (scope: Pick<ChatSession | ChatWorkspaceContext, 'messages'>): void => {
+    scope.messages.forEach((message) => {
+      message.blocks.forEach((block) => {
+        if (block.type !== 'tool-call') return
+
+        if (block.widgetArtifact) {
+          keys.add(buildWidgetArtifactKey(block.widgetArtifact))
+          return
+        }
+
+        if (
+          block.toolName === 'show_widget' &&
+          !block.error &&
+          !block.isRunning &&
+          isString(block.args.widget_code) &&
+          !block.args.widget_code.isBlank
+        ) {
+          keys.add(buildWidgetArtifactKey(buildWidgetArtifactRef(block.toolCallId)))
+        }
+      })
+    })
+  }
+
+  collectScope(session)
+  if (isArray(session.workspaceContexts)) {
+    session.workspaceContexts.forEach((context) => collectScope(context))
+  }
+
+  return Array.from(keys).toSorted()
+}
+
 function mergePayloadMaps<T>(maps: Array<Record<string, T>>): Record<string, T> {
   return Object.assign({}, ...maps)
 }
@@ -275,8 +385,8 @@ export function sessionNeedsWorkspacePayloadHydration(session: ChatSession): boo
         message.blocks.some(
           (block) =>
             block.type === 'tool-call' &&
-            block.resultStoredInWorkspace &&
-            !isPresent(block.result)
+            ((block.resultStoredInWorkspace && !isPresent(block.result)) ||
+              (!!block.widgetArtifact && !block.widgetArtifactSnapshot))
         )
     ) ||
     scope.trace.some(
@@ -299,8 +409,9 @@ export function buildSessionWorkspacePayloadFingerprint(session: ChatSession): s
     .flatMap((scope) => Object.keys(collectToolResults(scope)))
     .toSorted()
     .join(',')
+  const widgetArtifactIds = collectWidgetArtifactKeys(session).join(',')
 
-  return `${session.id}|serialized:${serializedMessageIds}|tools:${toolResultIds}`
+  return `${session.id}|serialized:${serializedMessageIds}|tools:${toolResultIds}|widgets:${widgetArtifactIds}`
 }
 
 export function buildSessionWorkspacePayloadSnapshot(
@@ -313,34 +424,21 @@ export function buildSessionWorkspacePayloadSnapshot(
       listWorkspacePayloadScopes(session).map(collectAssistantMessages)
     ),
     toolResults: mergePayloadMaps(listWorkspacePayloadScopes(session).map(collectToolResults)),
+    widgetArtifacts: collectWidgetArtifacts(session),
   }
 }
 
 export function stripSessionForStorage(session: SessionStorageShape): SessionStorageShape {
-  const messages = session.messages.map((message) => {
-    const blocks = message.blocks.map(
-      (block): ContentBlock => (block.type === 'tool-call' ? stripToolResultBlock(block) : block)
-    )
-    const serialized = optionalWhenLazy(message.serialized, () => sanitizeSerializedMessageToolInputs(message.serialized!))
-
-    if (shouldStoreSerializedInWorkspace({ ...message, serialized })) return {
-        ...message,
-        blocks,
-        serialized: undefined,
-        serializedStoredInWorkspace: true,
-      }
-
-    return {
-      ...message,
-      blocks,
-      serialized,
-      serializedStoredInWorkspace: undefined,
-    }
-  })
-
   const chatSession = session as Partial<ChatSession>
   const turnContexts = optionalWhenLazy(isArray(chatSession.turnContexts), () =>
     chatSession.turnContexts!.map(stripTurnContextForStorage)
+  )
+  const workspaceContexts = optionalWhenLazy(isArray(chatSession.workspaceContexts), () =>
+    chatSession.workspaceContexts!.map((context) => ({
+      ...context,
+      messages: stripMessagesForStorage(context.messages),
+      trace: stripTraceForStorage(context.trace),
+    }))
   )
 
   const {
@@ -349,12 +447,17 @@ export function stripSessionForStorage(session: SessionStorageShape): SessionSto
     ...storedSession
   } = session as ChatSession
 
-  return {
+  const strippedSession = {
     ...storedSession,
-    messages,
-    trace: session.trace.map((event) => stripToolResultEvent(sanitizeTraceEventToolInput(event))),
-    turnContexts: toOptional(turnContexts),
-  }
+    messages: stripMessagesForStorage(session.messages),
+    trace: stripTraceForStorage(session.trace),
+  } as SessionStorageShape
+
+  const chatStrippedSession = strippedSession as ChatSession
+  if (isArray(workspaceContexts)) chatStrippedSession.workspaceContexts = workspaceContexts
+  if (isArray(turnContexts)) chatStrippedSession.turnContexts = turnContexts
+
+  return strippedSession
 }
 
 export function applyWorkspacePayloadSnapshotToSession(
@@ -393,7 +496,7 @@ export function applyWorkspacePayloadSnapshotToSession(
     const nextBlocks = nextMessage.blocks.map((block): ContentBlock => {
       if (block.type !== 'tool-call') return block
 
-      const hydrated = hydrateToolResultBlock(block, snapshot.toolResults)
+      const hydrated = hydrateToolResultBlock(block, snapshot.toolResults, snapshot.widgetArtifacts)
       if (hydrated !== block) {
         didChange = true
         didChangeBlocks = true

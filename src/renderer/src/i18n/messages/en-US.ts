@@ -687,6 +687,8 @@ export const enUSMessages = {
     widgetCollapse: 'Collapse widget',
     widgetCopyCode: 'Copy widget source',
     widgetDownloadHtml: 'Download widget HTML',
+    widgetOpenPreview: 'Open fullscreen widget preview',
+    widgetClosePreview: 'Close widget preview',
     widgetShowCode: 'Show source',
     widgetHideCode: 'Hide source',
     htmlArtifactDefaultTitle: 'HTML Artifact',

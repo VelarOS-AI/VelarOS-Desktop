@@ -10,6 +10,7 @@ import {
 
 import { useEventListener, useLatest, useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { useIntersectionObserver } from '@hooks/ui/useIntersectionObserver'
+import { StyleUtils } from '@utils/style/style.utils'
 
 import { readString } from './widgetArgs.utils'
 import { buildWidgetFrameShellHtml } from './widgetHtmlDocument'
@@ -25,8 +26,21 @@ import {
 
 import styles from '@/styles/components/debug/toolRenders/widget/WidgetToolRender.module.css'
 
-function applyFrameFitToIframe(iframe: HTMLIFrameElement, fit: HtmlArtifactFrameFit): void {
+const cx = StyleUtils.bindCx(styles)
+
+function applyFrameFitToIframe(
+  iframe: HTMLIFrameElement,
+  fit: HtmlArtifactFrameFit,
+  fillHost = false
+): void {
   iframe.style.transformOrigin = 'top left'
+
+  if (fillHost) {
+    iframe.style.width = '100%'
+    iframe.style.height = '100%'
+    iframe.style.transform = 'none'
+    return
+  }
 
   if (!fit.locked) {
     iframe.style.width = '100%'
@@ -53,6 +67,7 @@ function readHostWidth(host: Nullable<HTMLDivElement>): Nullable<number> {
 export interface WidgetFrameProps {
   html: string
   artifactId?: string
+  fillHost?: boolean
   fitViewportWidth?: boolean
   patches?: readonly HtmlArtifactRenderPatch[]
   patchRevision?: number
@@ -66,6 +81,7 @@ export interface WidgetFrameProps {
 export function WidgetFrame({
   html,
   artifactId,
+  fillHost = false,
   fitViewportWidth = false,
   patches = [],
   patchRevision = patches.length,
@@ -168,7 +184,7 @@ export function WidgetFrame({
     setFrameFit(nextFit)
 
     if (iframeRef.current) {
-      applyFrameFitToIframe(iframeRef.current, nextFit)
+      applyFrameFitToIframe(iframeRef.current, nextFit, fillHost)
     }
   })
 
@@ -217,7 +233,7 @@ export function WidgetFrame({
     iframe.title = title
     iframe.referrerPolicy = 'no-referrer'
     iframe.setAttribute('sandbox', WIDGET_IFRAME_SANDBOX)
-    applyFrameFitToIframe(iframe, frameFitRef.current)
+    applyFrameFitToIframe(iframe, frameFitRef.current, fillHost)
     iframe.style.opacity = '0'
 
     const handleLoad = (): void => {
@@ -239,7 +255,7 @@ export function WidgetFrame({
       iframeRef.current = null
       revokeCurrentBlob()
     }
-  }, [htmlLatest, isInViewport, postRenderMessage, reloadKey, shellKind, title])
+  }, [fillHost, htmlLatest, isInViewport, postRenderMessage, reloadKey, shellKind, title])
 
   useEffect(() => {
     postRenderMessage()
@@ -271,11 +287,22 @@ export function WidgetFrame({
 
     if (data.type === WIDGET_MSG_RESIZE) {
       if (!isTrue(data.rendered)) return
-      if (frameFitFinalizedRef.current) return
 
       const naturalHeight = readFrameMeasure(data.naturalHeight) ?? readFrameMeasure(data.height)
       const reportedNaturalWidth =
         readFrameMeasure(data.naturalWidth) ?? readFrameMeasure(data.width)
+      const currentFit = frameFitRef.current
+      const finalizedReportHasGrowth =
+        frameFitFinalizedRef.current &&
+        ((isPresent(naturalHeight) && naturalHeight > currentFit.contentHeight + 1) ||
+          (isPresent(reportedNaturalWidth) && reportedNaturalWidth > currentFit.contentWidth + 1))
+
+      if (frameFitFinalizedRef.current && !finalizedReportHasGrowth) return
+      if (finalizedReportHasGrowth) {
+        frameFitFinalizedRef.current = false
+        clearFrameFitFinalization()
+      }
+
       const maxViewportWidth = readFrameMaxWidth(reportedNaturalWidth)
       const naturalWidth = reportedNaturalWidth ?? maxViewportWidth
 
@@ -340,9 +367,17 @@ export function WidgetFrame({
 
   useEventListener('message', handleIframeMessage)
 
-  const frameHostStyle: React.CSSProperties = frameFit.locked
-    ? { height: frameFit.viewportHeight, width: frameFit.viewportWidth }
-    : { minHeight: frameFit.viewportHeight }
+  const frameHostStyle: React.CSSProperties = fillHost
+    ? { height: '100%', width: '100%' }
+    : frameFit.locked
+      ? { height: frameFit.viewportHeight, width: frameFit.viewportWidth }
+      : { minHeight: frameFit.viewportHeight }
 
-  return <div ref={hostRef} className={styles.frameHost} style={frameHostStyle} />
+  return (
+    <div
+      ref={hostRef}
+      className={cx('frameHost', fillHost ? 'frameHostFill' : false)}
+      style={frameHostStyle}
+    />
+  )
 }

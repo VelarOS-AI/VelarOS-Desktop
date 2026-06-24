@@ -75,12 +75,43 @@ test('shell builder exposes a stable root and live DOM patch renderer', () => {
   assert.doesNotMatch(shell, /\[object Object\]/u)
 })
 
-test('shell runtime does not activate external script src attributes from html snippets', () => {
+test('shell live measurement includes body-level nodes appended by widget scripts', () => {
+  const shell = buildHtmlArtifactShellDocument()
+
+  assert.match(shell, /bodyNodes=Array\.prototype\.slice\.call\(body\.children\|\|\[\]\)/u)
+  assert.match(shell, /bodyNodes\.forEach\(function\(node\)/u)
+  assert.match(shell, /if\(node===target\)return/u)
+  assert.match(shell, /measureNode\(node,bodyRect\)/u)
+  assert.match(shell, /resizeObserver\.observe\(body\)/u)
+  assert.match(
+    shell,
+    /new MutationObserver\(reportSoon\)\.observe\(body,\{childList:true,subtree:true,attributes:true,attributeFilter:\['style','class','width','height'\]\}\)/u
+  )
+})
+
+test('shell runtime allows https script src attributes and keeps unsafe protocols blocked', () => {
   const shell = buildHtmlArtifactShellDocument()
 
   assert.match(shell, /activateScripts/u)
+  assert.doesNotMatch(shell, /AllowedExternalScriptHosts/u)
+  assert.match(shell, /url\.protocol==='https:'/u)
+  assert.match(shell, /raw\.indexOf\('\/\/'\)===0/u)
+  assert.match(shell, /isAllowedExternalScript\(attr\.value\)/u)
+  assert.match(shell, /next\.setAttribute\(attr\.name,attr\.value\)/u)
   assert.match(shell, /data-blocked-src/u)
   assert.match(shell, /attrName==='src'/u)
+  assert.match(shell, /Blocked external script/u)
+})
+
+test('shell runtime activates script tags sequentially so dependencies load first', () => {
+  const shell = buildHtmlArtifactShellDocument()
+
+  assert.match(shell, /function activateScriptAt\(index\)/u)
+  assert.match(shell, /if\(index>=scripts\.length\)return/u)
+  assert.match(shell, /next\.async=false/u)
+  assert.match(shell, /next\.onload=function\(\)\{activateScriptAt\(index\+1\);\}/u)
+  assert.match(shell, /next\.onerror=function\(event\)\{/u)
+  assert.match(shell, /activateScriptAt\(index\+1\);/u)
   assert.match(shell, /next\.text=script\.text\|\|script\.textContent\|\|''/u)
 })
 

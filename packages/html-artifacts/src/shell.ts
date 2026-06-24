@@ -164,15 +164,26 @@ function patchRuntimeScript(rootExpression: string, _messages: HtmlArtifactBridg
     `}catch(error){reportPatchError(error,null,'render');}` +
     `}` +
     `installLateDomReadyShim();` +
+    `function isAllowedExternalScript(src){` +
+    `try{var raw=String(src||'').trim();if(raw.indexOf('//')===0)raw='https:'+raw;var url=new URL(raw,window.location.href);return url.protocol==='https:';}catch(error){return false;}` +
+    `}` +
     `function activateScripts(){` +
-    `var scripts=root?Array.prototype.slice.call(root.querySelectorAll('script')):[];` +
-    `scripts.forEach(function(script){` +
+    `var scripts=root?Array.prototype.slice.call(root.querySelectorAll('script:not([data-velaros-script-activated])')):[];` +
+    `function activateScriptAt(index){` +
+    `if(index>=scripts.length)return;` +
+    `var script=scripts[index];` +
     `var next=document.createElement('script');` +
-    `Array.prototype.slice.call(script.attributes).forEach(function(attr){var attrName=String(attr.name||'').toLowerCase();if(attrName==='src'){next.setAttribute('data-blocked-src',attr.value);return;}next.setAttribute(attr.name,attr.value);});` +
+    `next.setAttribute('data-velaros-script-activated','true');` +
+    `var hasAllowedSrc=false;var hasBlockedSrc=false;` +
+    `Array.prototype.slice.call(script.attributes).forEach(function(attr){var attrName=String(attr.name||'').toLowerCase();if(attrName==='src'){if(isAllowedExternalScript(attr.value)){hasAllowedSrc=true;next.setAttribute(attr.name,attr.value);return;}hasBlockedSrc=true;next.setAttribute('data-blocked-src',attr.value);return;}next.setAttribute(attr.name,attr.value);});` +
     `next.onerror=function(event){reportPatchError(event&&event.error||'Artifact script load failed',{type:'script',scriptId:next.getAttribute('data-artifact-script')||next.src||'inline'},'script');};` +
+    `if(hasAllowedSrc){next.async=false;next.onload=function(){activateScriptAt(index+1);};next.onerror=function(event){reportPatchError(event&&event.error||'Artifact script load failed',{type:'script',scriptId:next.getAttribute('data-artifact-script')||next.src||'inline'},'script');activateScriptAt(index+1);};if(script.parentNode){script.parentNode.replaceChild(next,script);}else{activateScriptAt(index+1);}return;}` +
+    `if(hasBlockedSrc){reportPatchError('Blocked external script: '+next.getAttribute('data-blocked-src'),{type:'script',scriptId:next.getAttribute('data-artifact-script')||next.getAttribute('data-blocked-src')||'inline'},'script');}` +
     `next.text=script.text||script.textContent||'';` +
-    `script.parentNode&&script.parentNode.replaceChild(next,script);` +
-    `});` +
+    `if(script.parentNode){script.parentNode.replaceChild(next,script);}` +
+    `activateScriptAt(index+1);` +
+    `}` +
+    `activateScriptAt(0);` +
     `}` +
     `function sameNode(a,b){return a&&b&&a.nodeType===b.nodeType&&(a.nodeType!==1||a.nodeName===b.nodeName);}` +
     `function syncAttributes(target,source){` +
@@ -262,17 +273,19 @@ function liveRenderTailScript(rootId: string, messages: HtmlArtifactBridgeMessag
     `var body=document.body||{};var doc=document.documentElement||{};var viewportWidth=Math.max(doc.clientWidth||0,window.innerWidth||0);` +
     `var rootRect=target&&target.getBoundingClientRect?target.getBoundingClientRect():{top:0,left:0};` +
     `var nodes=target?Array.prototype.slice.call(target.children||[]):[];` +
-    `var contentWidth=0;var height=0;nodes.forEach(function(node){` +
+    `var contentWidth=0;var height=0;function measureNode(node,originRect){` +
     `if(!node)return;var rect=node.getBoundingClientRect?node.getBoundingClientRect():{width:0,height:0,bottom:0,right:0};` +
-    `var right=Math.ceil((rect.right||0)-(rootRect.left||0));var bottom=Math.ceil((rect.bottom||0)-(rootRect.top||0));` +
+    `var right=Math.ceil((rect.right||0)-(originRect.left||0));var bottom=Math.ceil((rect.bottom||0)-(originRect.top||0));` +
     `contentWidth=Math.max(contentWidth,node.scrollWidth||0,node.offsetWidth||0,Math.ceil(rect.width||0),right);` +
     `height=Math.max(height,node.scrollHeight||0,node.offsetHeight||0,Math.ceil(rect.height||0),bottom);` +
+    `}nodes.forEach(function(node){` +
+    `measureNode(node,rootRect);` +
     `});` +
     `if(contentWidth&&target&&target!==body&&window.getComputedStyle){var style=window.getComputedStyle(body);contentWidth+=parseFloat(style.paddingLeft)||0;contentWidth+=parseFloat(style.paddingRight)||0;}` +
     `var overflowWidth=Math.max(target&&target.scrollWidth||0,body.scrollWidth||0,doc.scrollWidth||0);` +
     `if(overflowWidth>viewportWidth+1)contentWidth=Math.max(contentWidth,overflowWidth);` +
     `var width=contentWidth||viewportWidth||overflowWidth;` +
-    `if(target&&target!==body){height=Math.max(height,target.scrollHeight||0,target.offsetHeight||0);}` +
+    `if(target&&target!==body){var bodyRect=body.getBoundingClientRect?body.getBoundingClientRect():{top:0,left:0};var bodyNodes=Array.prototype.slice.call(body.children||[]);bodyNodes.forEach(function(node){if(node===target)return;measureNode(node,bodyRect);});height=Math.max(height,target.scrollHeight||0,target.offsetHeight||0);}` +
     `return{width:Math.max(1,Math.ceil(width)),height:Math.max(1,Math.ceil(height))};` +
     `}` +
     `var hasRendered=false;` +
@@ -306,7 +319,8 @@ function liveRenderTailScript(rootId: string, messages: HtmlArtifactBridgeMessag
     `if(data.type===${jsString(messages.render)}){render(data.html,data.patches);hasRendered=true;reportSoon();}` +
     `if(data.type===${jsString(messages.patch)}){queuePatches(data.patches||(data.patch?[data.patch]:[]));}` +
     `});` +
-    `if(window.ResizeObserver&&root){new ResizeObserver(reportHeight).observe(root);}` +
+    `if(window.ResizeObserver){var resizeObserver=new ResizeObserver(reportHeight);if(root)resizeObserver.observe(root);resizeObserver.observe(body);}` +
+    `if(window.MutationObserver){new MutationObserver(reportSoon).observe(body,{childList:true,subtree:true,attributes:true,attributeFilter:['style','class','width','height']});}` +
     `window.addEventListener('resize',reportHeight);` +
     `window.addEventListener('load',function(){setTimeout(reportHeight,80);setTimeout(reportHeight,360);});` +
     `setTimeout(reportHeight,40);` +

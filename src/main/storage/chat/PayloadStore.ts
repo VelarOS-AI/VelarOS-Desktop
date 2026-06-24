@@ -4,6 +4,7 @@ import { mkdir, readdir, readFile, rm,rmdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import type {
+  ChatSessionWidgetArtifactVersion,
   ChatSessionWorkspacePayloadSnapshot,
   ChatSessionWorkspaceToolResultPayload,
   SerializedMessage,
@@ -24,6 +25,8 @@ const UserMessagePayloadDirectoryName = 'messages/user'
 const AssistantMessagePayloadDirectoryName = 'messages/assistant'
 /** 工具结果 blob 子目录（含 toolCallId 与 ctx-payload: 键）。 */
 const ToolPayloadDirectoryName = 'tools'
+/** Widget artifact 版本 blob 子目录。 */
+const WidgetArtifactPayloadDirectoryName = 'artifacts/widgets'
 /** 单个 blob JSON 文件的 schema 版本。 */
 const PayloadBlobVersion = 1
 
@@ -40,6 +43,13 @@ interface StoredToolPayloadBlob {
   version: typeof PayloadBlobVersion
   key: string
   payload: ChatSessionWorkspaceToolResultPayload
+}
+
+/** Widget artifact 版本磁盘格式。 */
+interface StoredWidgetArtifactPayloadBlob {
+  version: typeof PayloadBlobVersion
+  key: string
+  artifact: ChatSessionWidgetArtifactVersion
 }
 
 /** saveSessionPayloads 可选行为。 */
@@ -109,6 +119,7 @@ class ChatPayloadStore {
       mkdir(this.getUserMessagePayloadDir(normalized.sessionId, { ensureSessionDir: true }), { recursive: true }),
       mkdir(this.getAssistantMessagePayloadDir(normalized.sessionId, { ensureSessionDir: true }), { recursive: true }),
       mkdir(this.getToolPayloadDir(normalized.sessionId, { ensureSessionDir: true }), { recursive: true }),
+      mkdir(this.getWidgetArtifactPayloadDir(normalized.sessionId, { ensureSessionDir: true }), { recursive: true }),
     ])
 
     await Promise.all([
@@ -123,6 +134,10 @@ class ChatPayloadStore {
       this.writeToolBlobs(
         this.getToolPayloadDir(normalized.sessionId, { ensureSessionDir: true }),
         normalized.toolResults
+      ),
+      this.writeWidgetArtifactBlobs(
+        this.getWidgetArtifactPayloadDir(normalized.sessionId, { ensureSessionDir: true }),
+        normalized.widgetArtifacts ?? {}
       ),
     ])
   }
@@ -177,6 +192,10 @@ class ChatPayloadStore {
       this.getToolPayloadDir(normalized.sessionId, { ensureSessionDir: true }),
       normalized.toolResults
     )
+    this.writeWidgetArtifactBlobsSync(
+      this.getWidgetArtifactPayloadDir(normalized.sessionId, { ensureSessionDir: true }),
+      normalized.widgetArtifacts ?? {}
+    )
   }
 
   /**
@@ -187,6 +206,9 @@ class ChatPayloadStore {
     const normalizedSessionId = sessionId.trim()
     if (!normalizedSessionId) return this.emptySnapshot(normalizedSessionId)
 
+    const widgetArtifacts = await this.loadWidgetArtifactBlobs(
+      this.getWidgetArtifactPayloadDir(normalizedSessionId)
+    )
     return {
       sessionId: normalizedSessionId,
       userMessages: await this.loadMessageBlobs(
@@ -198,6 +220,7 @@ class ChatPayloadStore {
         'assistant'
       ),
       toolResults: await this.loadToolBlobs(this.getToolPayloadDir(normalizedSessionId)),
+      ...this.optionalWidgetArtifacts(widgetArtifacts),
     }
   }
 
@@ -228,6 +251,9 @@ class ChatPayloadStore {
     const normalizedSessionId = sessionId.trim()
     if (!normalizedSessionId) return this.emptySnapshot(normalizedSessionId)
 
+    const widgetArtifacts = this.loadWidgetArtifactBlobsSync(
+      this.getWidgetArtifactPayloadDir(normalizedSessionId)
+    )
     return {
       sessionId: normalizedSessionId,
       userMessages: this.loadMessageBlobsSync(
@@ -239,6 +265,7 @@ class ChatPayloadStore {
         'assistant'
       ),
       toolResults: this.loadToolBlobsSync(this.getToolPayloadDir(normalizedSessionId)),
+      ...this.optionalWidgetArtifacts(widgetArtifacts),
     }
   }
 
@@ -307,6 +334,40 @@ class ChatPayloadStore {
     this.deleteUnreferencedBlobsSync(dir, keys)
   }
 
+  /** 异步写入 widget artifact 版本 blob 集合并清理 orphan 文件。 */
+  private async writeWidgetArtifactBlobs(
+    dir: string,
+    artifacts: Record<string, ChatSessionWidgetArtifactVersion>
+  ): Promise<void> {
+    const keys = new Set(Object.keys(artifacts))
+    await Promise.all(
+      Object.entries(artifacts).map(([key, artifact]) =>
+        this.writeJsonBlobIfChanged(this.getBlobPath(dir, key), {
+          version: PayloadBlobVersion,
+          key,
+          artifact,
+        } satisfies StoredWidgetArtifactPayloadBlob)
+      )
+    )
+    await this.deleteUnreferencedBlobs(dir, keys)
+  }
+
+  /** {@link writeWidgetArtifactBlobs} 同步版。 */
+  private writeWidgetArtifactBlobsSync(
+    dir: string,
+    artifacts: Record<string, ChatSessionWidgetArtifactVersion>
+  ): void {
+    const keys = new Set(Object.keys(artifacts))
+    for (const [key, artifact] of Object.entries(artifacts)) {
+      this.writeJsonBlobIfChangedSync(this.getBlobPath(dir, key), {
+        version: PayloadBlobVersion,
+        key,
+        artifact,
+      } satisfies StoredWidgetArtifactPayloadBlob)
+    }
+    this.deleteUnreferencedBlobsSync(dir, keys)
+  }
+
   /** 扫描目录加载 message blob，校验 role 与 schema version。 */
   private async loadMessageBlobs(
     dir: string,
@@ -363,6 +424,34 @@ class ChatPayloadStore {
     )
   }
 
+  /** 扫描目录加载 widget artifact 版本 blob。 */
+  private async loadWidgetArtifactBlobs(
+    dir: string
+  ): Promise<Record<string, ChatSessionWidgetArtifactVersion>> {
+    const files = await this.listBlobFiles(dir)
+    const entries = await Promise.all(
+      files.map(async (file) => {
+        const raw = await readFile(join(dir, file), 'utf-8').catch(() => null)
+        return raw ? this.normalizeWidgetArtifactBlob(raw) : null
+      })
+    )
+    return Object.fromEntries(
+      entries.filter((entry): entry is [string, ChatSessionWidgetArtifactVersion] => !!entry)
+    )
+  }
+
+  /** {@link loadWidgetArtifactBlobs} 同步版。 */
+  private loadWidgetArtifactBlobsSync(
+    dir: string
+  ): Record<string, ChatSessionWidgetArtifactVersion> {
+    if (!existsSync(dir)) return {}
+    return Object.fromEntries(
+      readdirSyncSafe(dir)
+        .map((file) => this.normalizeWidgetArtifactBlob(readFileSync(join(dir, file), 'utf-8')))
+        .filter((entry): entry is [string, ChatSessionWidgetArtifactVersion] => !!entry)
+    )
+  }
+
   /** 解析单条 message blob JSON；version/role 不匹配则丢弃。 */
   private normalizeMessageBlob(
     raw: string,
@@ -399,6 +488,27 @@ class ChatPayloadStore {
       return payload ? [parsed.key, payload] : null
     } catch (error) {
       Log.tag('ChatPayloadStore').warn('failed to parse tool payload blob', { error })
+      return null
+    }
+  }
+
+  /** 解析单条 widget artifact blob；必填字段缺失则丢弃。 */
+  private normalizeWidgetArtifactBlob(
+    raw: string
+  ): Nullable<[string, ChatSessionWidgetArtifactVersion]> {
+    try {
+      const parsed = JSON.parse(raw) as Partial<StoredWidgetArtifactPayloadBlob>
+      if (
+        parsed.version !== PayloadBlobVersion ||
+        !isString(parsed.key) ||
+        !parsed.artifact ||
+        !isObject(parsed.artifact)
+      ) return null
+
+      const artifact = this.normalizeWidgetArtifact(parsed.artifact)
+      return artifact ? [parsed.key, artifact] : null
+    } catch (error) {
+      Log.tag('ChatPayloadStore').warn('failed to parse widget artifact payload blob', { error })
       return null
     }
   }
@@ -487,6 +597,13 @@ class ChatPayloadStore {
     return join(this.getPayloadRootPath(sessionId, options), ToolPayloadDirectoryName)
   }
 
+  private getWidgetArtifactPayloadDir(
+    sessionId: string,
+    options: { ensureSessionDir?: boolean } = {}
+  ): string {
+    return join(this.getPayloadRootPath(sessionId, options), WidgetArtifactPayloadDirectoryName)
+  }
+
   private async removeSessionWorkspaceIfEmpty(sessionId: string): Promise<void> {
     await rmdir(storagePathService.getSessionWorkspacePath(sessionId)).catch(() => undefined)
   }
@@ -504,7 +621,8 @@ class ChatPayloadStore {
     return (
       Object.keys(snapshot.userMessages).isEmpty &&
       Object.keys(snapshot.assistantMessages).isEmpty &&
-      Object.keys(snapshot.toolResults).isEmpty
+      Object.keys(snapshot.toolResults).isEmpty &&
+      Object.keys(snapshot.widgetArtifacts ?? {}).isEmpty
     )
   }
 
@@ -522,12 +640,20 @@ class ChatPayloadStore {
   private normalizeSnapshot(
     snapshot: ChatSessionWorkspacePayloadSnapshot
   ): ChatSessionWorkspacePayloadSnapshot {
+    const widgetArtifacts = this.normalizeWidgetArtifacts(snapshot.widgetArtifacts)
     return {
       sessionId: snapshot.sessionId.trim(),
       userMessages: this.normalizeSerializedMessages(snapshot.userMessages, 'user'),
       assistantMessages: this.normalizeSerializedMessages(snapshot.assistantMessages, 'assistant'),
       toolResults: this.normalizeToolResults(snapshot.toolResults),
+      ...this.optionalWidgetArtifacts(widgetArtifacts),
     }
+  }
+
+  private optionalWidgetArtifacts(
+    widgetArtifacts: Record<string, ChatSessionWidgetArtifactVersion>
+  ): Pick<ChatSessionWorkspacePayloadSnapshot, 'widgetArtifacts'> | {} {
+    return Object.keys(widgetArtifacts).isEmpty ? {} : { widgetArtifacts }
   }
 
   /**
@@ -637,6 +763,22 @@ class ChatPayloadStore {
     )
   }
 
+  /** 批量 normalize widget artifact 版本 Record。 */
+  private normalizeWidgetArtifacts(
+    artifacts: Record<string, any> | undefined
+  ): Record<string, ChatSessionWidgetArtifactVersion> {
+    if (!artifacts || !isObject(artifacts)) return {}
+
+    return Object.fromEntries(
+      Object.entries(artifacts).flatMap(([key, artifact]) => {
+        if (!key.trim()) return []
+
+        const normalizedArtifact = this.normalizeWidgetArtifact(artifact)
+        return normalizedArtifact ? [[key, normalizedArtifact] as const] : []
+      })
+    )
+  }
+
   /** 单条 tool payload 校验：serializedResult + displayResult 必填，可选 hash/payloadRef。 */
   private normalizeToolResultPayload(
     payload: any
@@ -664,6 +806,49 @@ class ChatPayloadStore {
     if (toolName) normalized.toolName = toolName
     if (payloadRef) normalized.payloadRef = payloadRef
     if (hash) normalized.hash = hash
+
+    return normalized
+  }
+
+  /** 单条 widget artifact 版本校验：源码和编译 HTML 均必须可用。 */
+  private normalizeWidgetArtifact(payload: any): Nullable<ChatSessionWidgetArtifactVersion> {
+    if (!isPlainObject(payload)) return null
+
+    const artifactId = this.optionalTrimmedString(payload.artifactId)
+    const versionId = this.optionalTrimmedString(payload.versionId)
+    const title = this.optionalTrimmedString(payload.title)
+    const htmlSource = isString(payload.htmlSource) ? payload.htmlSource : ''
+    const compiledHtml = isString(payload.compiledHtml) ? payload.compiledHtml : ''
+    const sessionId = this.optionalTrimmedString(payload.sessionId)
+    const createdFromMessageId = this.optionalTrimmedString(payload.createdFromMessageId)
+    const createdFromToolCallId = this.optionalTrimmedString(payload.createdFromToolCallId)
+    const createdAt = numberOrNull(payload.createdAt)
+
+    if (
+      !artifactId ||
+      !versionId ||
+      !title ||
+      htmlSource.isBlank ||
+      compiledHtml.isBlank ||
+      !sessionId ||
+      !createdFromMessageId ||
+      !createdFromToolCallId ||
+      !isNumber(createdAt)
+    ) return null
+
+    const normalized: ChatSessionWidgetArtifactVersion = {
+      artifactId,
+      versionId,
+      title,
+      htmlSource,
+      compiledHtml,
+      sessionId,
+      createdFromMessageId,
+      createdFromToolCallId,
+      createdAt,
+    }
+    const workspaceContextId = this.optionalTrimmedString(payload.workspaceContextId)
+    if (workspaceContextId) normalized.workspaceContextId = workspaceContextId
 
     return normalized
   }

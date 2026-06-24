@@ -665,6 +665,8 @@ export const zhCNMessages = {
     widgetCollapse: '收起组件',
     widgetCopyCode: '复制组件源码',
     widgetDownloadHtml: '下载组件 HTML',
+    widgetOpenPreview: '全屏预览组件',
+    widgetClosePreview: '关闭组件预览',
     widgetShowCode: '显示源码',
     widgetHideCode: '隐藏源码',
     htmlArtifactDefaultTitle: 'HTML Artifact',
