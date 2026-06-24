@@ -114,6 +114,7 @@ import type {
   SystemBackgroundTaskTerminateResult,
   SystemBrowserPageNavigationRequest,
   SystemBrowserPagePresentationRequest,
+  SystemBrowserPageRuntimeRequest,
   SystemBrowserRecipeSkeletonPreviewRequest,
   SystemBrowserSaveRecipeStepRequest,
   SystemBrowserSaveRecipeStepResult,
@@ -659,7 +660,7 @@ export type IpcRequestContracts = {
     Result<BrowserPageWindowState>
   >
   [IpcChannel.System_DetachBrowserPage]: IpcRequestContract<
-    SystemSessionRequest,
+    SystemBrowserPageRuntimeRequest,
     Result<BrowserPageWindowState>
   >
   [IpcChannel.System_NavigateBrowserPage]: IpcRequestContract<

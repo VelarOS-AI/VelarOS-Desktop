@@ -1,3 +1,4 @@
+import { AlwaysResidentGlobalToolNames } from '@velaros/core/constants/residentTools'
 import {
   resolveRunProfileForRuntime,
   resolveRunProfilePolicyForRuntime,
@@ -24,6 +25,8 @@ interface ResolvedToolExposure {
   categoryRank: number
   alwaysResident: boolean
 }
+
+const AlwaysResidentGlobalToolNameSet: ReadonlySet<string> = new Set(AlwaysResidentGlobalToolNames)
 
 const DefaultToolCategoryRank = Object.fromEntries(
   Object.entries(DefaultToolExposureByCategory).map(([categoryId, exposure]) => [
@@ -82,6 +85,9 @@ function resolveToolExposure(
     descriptor?.exposure
   )
   const profilePolicy = exposure.profiles?.[profile]
+  const alwaysResident =
+    AlwaysResidentGlobalToolNameSet.has(toolName) ||
+    (profilePolicy?.alwaysResident ?? isTrue(exposure.alwaysResident))
   const categoryRank = descriptor
     ? DefaultToolCategoryRank[descriptor.categoryId]
     : Number.MAX_SAFE_INTEGER
@@ -92,7 +98,7 @@ function resolveToolExposure(
     profileExpose: profilePolicy?.expose,
     rankBoost: profilePolicy?.rankBoost ?? 0,
     categoryRank,
-    alwaysResident: profilePolicy?.alwaysResident ?? isTrue(exposure.alwaysResident),
+    alwaysResident,
   }
 }
 

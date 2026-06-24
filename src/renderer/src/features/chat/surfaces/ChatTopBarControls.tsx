@@ -143,7 +143,7 @@ export function ChatTopBarControls({
       <ChatSpaceSwitcher
         currentSession={currentSession}
         refreshKey={currentSession.workspaceVersion}
-        readOnly={isWorkspaceSwitchLocked}
+        readOnly={false}
         variant="dock"
         browserStartPageActive={browserStartPageActive}
         onBindActiveSessionProject={onBindActiveSessionProject}
@@ -154,7 +154,7 @@ export function ChatTopBarControls({
     </div>
   )
 
-  if (!isChatPage || isBrowserLayoutActive) return null
+  if (!isChatPage) return null
 
   return (
     <div className={styles.topBarWorkspaceControls}>
@@ -163,9 +163,11 @@ export function ChatTopBarControls({
         onSelectWorkspaceContext,
         readOnly: isWorkspaceSwitchLocked,
       })}
-      <Suspense fallback={null}>
-        <LazyChatSessionBranchTopBarControl />
-      </Suspense>
+      {!isBrowserLayoutActive ? (
+        <Suspense fallback={null}>
+          <LazyChatSessionBranchTopBarControl />
+        </Suspense>
+      ) : null}
     </div>
   )
 }

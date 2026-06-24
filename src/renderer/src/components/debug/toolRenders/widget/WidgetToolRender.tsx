@@ -1,24 +1,16 @@
 import React, { memo, useCallback, useMemo, useState } from 'react'
 import { WarningCircleIcon } from '@phosphor-icons/react'
-import { Streamdown } from 'streamdown'
 
 import type { ToolCallBlock } from '@velaros/core/types'
 import { Text } from '@velaros/ui/primitives/display/Text'
-import { CopyButton } from '@velaros/ui/product/buttons/CopyButton'
 
+import { HtmlArtifactSourceCode } from '@components/chat/conversation/artifacts/HtmlArtifactSourceCode'
 import { downloadTextFile } from '@utils/dom/download.utils'
-import {
-  buildStreamdownCodeFence,
-  resolveStreamdownMarkdownMode,
-  STREAMDOWN_MARKDOWN_CONTROLS,
-  STREAMDOWN_MARKDOWN_LINK_SAFETY,
-  STREAMDOWN_MARKDOWN_PLUGINS,
-} from '@utils/markdown'
 import { useI18n } from '@/i18n'
 
 import { clampHeight, readNumber, readString, resolveWidgetTitle } from './widgetArgs.utils'
 import { WidgetFrame } from './WidgetFrame'
-import { buildWidgetHtml, getWidgetCodeLanguage } from './widgetHtmlDocument'
+import { buildWidgetHtml } from './widgetHtmlDocument'
 import { WidgetToolbarSection } from './WidgetToolbarSection'
 import { DEFAULT_WIDGET_HEIGHT } from './widgetToolConstants'
 import { WidgetToolShell } from './WidgetToolShell'
@@ -49,16 +41,6 @@ const WidgetToolRender = memo(function WidgetToolRender({
   const widgetCode = readString(block.args.widget_code)
   const initialHeight = clampHeight(readNumber(block.args.height) ?? DEFAULT_WIDGET_HEIGHT)
   const htmlDocument = useMemo(() => (widgetCode ? buildWidgetHtml(widgetCode) : null), [widgetCode])
-  const widgetCodeMarkdown = useMemo(
-    () =>
-      widgetCode
-        ? buildStreamdownCodeFence({
-            code: widgetCode,
-            language: getWidgetCodeLanguage(widgetCode),
-          })
-        : '',
-    [widgetCode]
-  )
   const hasRenderableWidget = !!htmlDocument && !!widgetCode && !block.error
   const handleDownload = useCallback((): void => {
     if (!htmlDocument) return
@@ -103,26 +85,11 @@ const WidgetToolRender = memo(function WidgetToolRender({
           <Text>{t('chat.widgetLoading')}</Text>
         </div>
       ) : showCode ? (
-        <div className={styles.codeSlot}>
-          <CopyButton
-            value={widgetCode}
-            label={t('chat.codeBlockCopy')}
-            copiedLabel={t('chat.codeBlockCopied')}
-            className={styles.codeCopyButton}
-          />
-          <Streamdown
-            mode={resolveStreamdownMarkdownMode({ isStreaming: false })}
-            plugins={STREAMDOWN_MARKDOWN_PLUGINS}
-            controls={{ ...STREAMDOWN_MARKDOWN_CONTROLS, code: false }}
-            linkSafety={STREAMDOWN_MARKDOWN_LINK_SAFETY}
-            className={styles.codeStreamdown}
-          >
-            {widgetCodeMarkdown}
-          </Streamdown>
-        </div>
+        <HtmlArtifactSourceCode source={widgetCode} />
       ) : (
         <div className={styles.frameShell}>
           <WidgetFrame
+            fitViewportWidth
             html={widgetCode}
             initialHeight={initialHeight}
             reloadKey={reloadKey}

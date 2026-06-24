@@ -22,6 +22,7 @@ import type {
   BrowserWorkspaceArtifactsOverview,
   SystemBrowserPageNavigationRequest,
   SystemBrowserPagePresentationRequest,
+  SystemBrowserPageRuntimeRequest,
   SystemBrowserSaveRecipeStepRequest,
   SystemBrowserSaveRecipeStepResult,
   SystemBrowserScreenshotRequest,
@@ -51,6 +52,10 @@ const BrowserArtifactKindByDirectory = Object.fromEntries(
   ])
 ) as Record<string, BrowserWorkspaceArtifactKind>
 
+function resolveBrowserRuntimeSessionId(request: SystemBrowserPageRuntimeRequest): string {
+  return request.browserScopeId?.trim() || request.sessionId
+}
+
 /**
  * 系统浏览器应用服务。
  *
@@ -70,9 +75,10 @@ class SystemBrowserService {
   public attachBrowserPage(
     request: SystemBrowserPagePresentationRequest
   ): Promise<BrowserPageWindowState> {
+    const runtimeSessionId = resolveBrowserRuntimeSessionId(request)
     const browserContext = this.getBrowserContext(request.sessionId)
     return this.browserRuntime.presentPage(
-      request.sessionId,
+      runtimeSessionId,
       browserContext,
       request.webContentsId,
       request.navigationHistory
@@ -83,8 +89,12 @@ class SystemBrowserService {
   public launchExternalBrowserPage(
     request: SystemExternalBrowserPageLaunchRequest
   ): Promise<BrowserPageWindowState> {
+    const runtimeSessionId = resolveBrowserRuntimeSessionId(request)
     const browserContext = this.getBrowserContext(request.sessionId)
-    const launchOptions: Omit<SystemExternalBrowserPageLaunchRequest, 'sessionId'> = {}
+    const launchOptions: Omit<
+      SystemExternalBrowserPageLaunchRequest,
+      'sessionId' | 'browserScopeId'
+    > = {}
     if (request.url) launchOptions.url = request.url
     if (request.executablePath) launchOptions.executablePath = request.executablePath
     if (request.userDataDir) launchOptions.userDataDir = request.userDataDir
@@ -94,23 +104,27 @@ class SystemBrowserService {
     if (isPresent(request.timeoutMs)) launchOptions.timeoutMs = request.timeoutMs
 
     return this.browserRuntime.launchExternalBrowserPage(
-      request.sessionId,
+      runtimeSessionId,
       browserContext,
       launchOptions
     )
   }
 
   /** 隐藏当前 session 的浏览器页面，但不清除网站上下文。 */
-  public detachBrowserPage(sessionId: string): Promise<BrowserPageWindowState> {
-    return this.browserRuntime.hideSession(sessionId)
+  public detachBrowserPage(
+    request: SystemBrowserPageRuntimeRequest
+  ): Promise<BrowserPageWindowState> {
+    const runtimeSessionId = resolveBrowserRuntimeSessionId(request)
+    return this.browserRuntime.hideSession(runtimeSessionId)
   }
 
   /** 执行浏览器导航动作，例如打开 URL、前进后退或刷新。 */
   public navigateBrowserPage(
     request: SystemBrowserPageNavigationRequest
   ): Promise<BrowserPageNavigationResult> {
+    const runtimeSessionId = resolveBrowserRuntimeSessionId(request)
     const browserContext = this.getBrowserContext(request.sessionId)
-    return this.browserRuntime.navigatePage(request.sessionId, browserContext, {
+    return this.browserRuntime.navigatePage(runtimeSessionId, browserContext, {
       action: request.action,
       url: request.url,
     })
@@ -131,8 +145,9 @@ class SystemBrowserService {
   public async captureBrowserPageScreenshot(
     request: SystemBrowserScreenshotRequest
   ): Promise<BrowserScreenshotArtifact> {
+    const runtimeSessionId = resolveBrowserRuntimeSessionId(request)
     const browserContext = this.getBrowserContext(request.sessionId)
-    return this.browserRuntime.captureScreenshot(request.sessionId, browserContext, request)
+    return this.browserRuntime.captureScreenshot(runtimeSessionId, browserContext, request)
   }
 
   /** 离开浏览器网站：关闭浏览器 session 并清理 workspace site context。 */

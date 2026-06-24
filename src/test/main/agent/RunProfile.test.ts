@@ -214,6 +214,21 @@ test('applyRunProfileToolExposure gives page-in tools priority without bypassing
   assert.equal(result.droppedTools.includes('common_b'), true)
 })
 
+test('applyRunProfileToolExposure keeps show_widget resident without tool map page-in', () => {
+  const tools = ['tool_map', 'tool_replace', 'visualize_read_me', 'show_widget', 'cold_tool']
+  const result = applyRunProfileToolExposure(tools, 'tiny', {
+    toolDescriptors: tools.map((name) => toolDescriptor(name)),
+    toolSchemaChars: Object.fromEntries(tools.map((name) => [name, 20_000])),
+    maxToolSchemaCharsOverride: 1,
+  })
+
+  assert.ok(result.allowedTools.includes('visualize_read_me'))
+  assert.ok(result.allowedTools.includes('show_widget'))
+  assert.equal(result.droppedTools.includes('visualize_read_me'), false)
+  assert.equal(result.droppedTools.includes('show_widget'), false)
+  assert.equal(result.allowedTools.includes('cold_tool'), false)
+})
+
 test('applyRunProfileToolExposure reserves progressively larger bootstrap sets by run profile', () => {
   const tools = [
     'tool_batch',

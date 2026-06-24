@@ -78,7 +78,7 @@ export function useBrowserPageStageAttachment({
     if (browserAutomationMode === 'external') {
       const launchUrl = browserUrlLatest.current?.trim() || undefined
       const state = Result.unwrap(
-        await rendererIpc.browser.launchExternalBrowserPage(targetSessionId, {
+        await rendererIpc.browser.launchExternalBrowserPage(targetSessionId, targetScopeId, {
           url: launchUrl,
         })
       )
@@ -118,6 +118,7 @@ export function useBrowserPageStageAttachment({
       const state = Result.unwrap(
         await rendererIpc.browser.attachBrowserPage(
           targetSessionId,
+          targetScopeId,
           webContentsId,
           navigationHistoryLatest.current || undefined
         )

@@ -13,9 +13,9 @@ import { downloadTextFile } from '@utils/dom/download.utils'
 import { AutoScrollSuspendEventName } from '@utils/dom/scrollBehavior.utils'
 import { useI18n } from '@/i18n'
 
-import styles from '@/styles/components/debug/toolRenders/widget/WidgetToolRender.module.css'
+import { HtmlArtifactSourceCode } from './HtmlArtifactSourceCode'
 
-import { tokenizeHtmlArtifactSource } from './htmlArtifactCodeTokenizer'
+import styles from '@/styles/components/debug/toolRenders/widget/WidgetToolRender.module.css'
 
 interface HtmlArtifactScrollAnchor {
   container: HTMLElement | Window
@@ -87,7 +87,6 @@ const HtmlArtifactBlock = memo(function HtmlArtifactBlock({
     () => buildWidgetHtml(artifactHtml, artifactPatches),
     [artifactHtml, artifactPatches]
   )
-  const codeTokens = useMemo(() => tokenizeHtmlArtifactSource(artifactHtml), [artifactHtml])
   const hasRenderableArtifact = !!artifactHtml
   const captureScrollAnchor = useCallback((): void => {
     const shell = shellRef.current
@@ -157,15 +156,7 @@ const HtmlArtifactBlock = memo(function HtmlArtifactBlock({
           <Text>{t('chat.htmlArtifactLoading')}</Text>
         </div>
       ) : showCode ? (
-        <pre className={styles.codeSource}>
-          <code className={styles.codeSourceCode}>
-            {codeTokens.map((token, index) => (
-              <span key={`${index}:${token.kind}`} className={styles[`codeToken${token.kind}`]}>
-                {token.value}
-              </span>
-            ))}
-          </code>
-        </pre>
+        <HtmlArtifactSourceCode source={artifactHtml} />
       ) : (
         <div className={styles.frameShell}>
           <WidgetFrame

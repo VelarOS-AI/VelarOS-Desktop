@@ -235,7 +235,7 @@ export function useBrowserPageStage({
       requestAttachBrowserPageLatest.current({ showLoading: shouldShowBrowserLoadingMask() })
       return () => {
         clearAttachRetry()
-        void rendererIpc.browser.detachBrowserPage(sessionId)
+        void rendererIpc.browser.detachBrowserPage(sessionId, scopeId)
       }
     }
 
@@ -279,7 +279,7 @@ export function useBrowserPageStage({
       webview?.removeEventListener('did-fail-load', handleWebviewStopLoading)
       webview?.removeEventListener('did-navigate', handleWebviewNavigate)
       webview?.removeEventListener('did-navigate-in-page', handleWebviewNavigate)
-      void rendererIpc.browser.detachBrowserPage(sessionId)
+      void rendererIpc.browser.detachBrowserPage(sessionId, scopeId)
     }
   }, [
     clearAttachRetry,

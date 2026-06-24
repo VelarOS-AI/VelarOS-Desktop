@@ -1665,6 +1665,10 @@ export interface SystemSessionRequest {
   sessionId: string
 }
 
+export interface SystemBrowserPageRuntimeRequest extends SystemSessionRequest {
+  browserScopeId?: LooseOptional<string>
+}
+
 export interface SystemBrowserWorkspaceArtifactsRequest extends SystemSessionRequest {
   kind?: BrowserWorkspaceArtifactKind
   limit?: number
@@ -1686,12 +1690,12 @@ export interface SystemBrowserSaveRecipeStepResult {
   stepCount: number
 }
 
-export interface SystemBrowserPagePresentationRequest extends SystemSessionRequest {
+export interface SystemBrowserPagePresentationRequest extends SystemBrowserPageRuntimeRequest {
   webContentsId: number
   navigationHistory?: BrowserNavigationHistoryRestore
 }
 
-export interface SystemExternalBrowserPageLaunchRequest extends SystemSessionRequest {
+export interface SystemExternalBrowserPageLaunchRequest extends SystemBrowserPageRuntimeRequest {
   url?: string
   executablePath?: string
   userDataDir?: string
@@ -1702,14 +1706,14 @@ export interface SystemExternalBrowserPageLaunchRequest extends SystemSessionReq
 }
 
 export interface SystemBrowserPageNavigationRequest
-  extends SystemSessionRequest, BrowserPageNavigationOptions {}
+  extends SystemBrowserPageRuntimeRequest, BrowserPageNavigationOptions {}
 
 export interface SystemBrowserSiteRequest extends SystemSessionRequest {
   url: string
 }
 
 export interface SystemBrowserScreenshotRequest
-  extends SystemSessionRequest, BrowserCaptureScreenshotOptions {}
+  extends SystemBrowserPageRuntimeRequest, BrowserCaptureScreenshotOptions {}
 
 /** 活动根切换语义：`project` 写入项目 roots。 */
 export type SystemWorkspaceRootScope = 'project'

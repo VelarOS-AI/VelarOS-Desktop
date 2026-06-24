@@ -18,6 +18,7 @@ import {
   type SystemBackgroundTaskTerminateResult,
   type SystemBrowserPageNavigationRequest,
   type SystemBrowserPagePresentationRequest,
+  type SystemBrowserPageRuntimeRequest,
   type SystemBrowserSaveRecipeStepRequest,
   type SystemBrowserSaveRecipeStepResult,
   type SystemBrowserScreenshotRequest,
@@ -141,8 +142,10 @@ class SystemService {
     return this.browserService.launchExternalBrowserPage(request)
   }
 
-  public detachBrowserPage(sessionId: string): Promise<BrowserPageWindowState> {
-    return this.browserService.detachBrowserPage(sessionId)
+  public detachBrowserPage(
+    request: SystemBrowserPageRuntimeRequest
+  ): Promise<BrowserPageWindowState> {
+    return this.browserService.detachBrowserPage(request)
   }
 
   public navigateBrowserPage(

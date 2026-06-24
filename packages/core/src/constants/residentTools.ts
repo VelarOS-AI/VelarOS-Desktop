@@ -12,6 +12,11 @@ function isHiddenToolSpaceToolName(toolName: string): boolean {
   return HiddenToolSpaceToolNameSet.has(toolName)
 }
 
+const AlwaysResidentGlobalToolNames = [
+  'visualize_read_me',
+  'show_widget',
+] as const
+
 const TinyResidentBootstrapToolNames = [
   'read',
   'list',
@@ -84,6 +89,7 @@ const ResidentBootstrapToolNames = [
 const ResidentControlToolNames = [
   ...ToolSpaceKernelToolNames,
   ...ResidentBootstrapToolNames,
+  ...AlwaysResidentGlobalToolNames,
 ] as const
 
 function getResidentBootstrapToolNamesForProfile(
@@ -93,6 +99,7 @@ function getResidentBootstrapToolNamesForProfile(
 }
 
 export {
+  AlwaysResidentGlobalToolNames,
   getResidentBootstrapToolNamesForProfile,
   HiddenToolSpaceToolNames,
   isHiddenToolSpaceToolName,

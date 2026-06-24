@@ -109,26 +109,31 @@ export const rendererIpc = {
     onBackendLogNotification: (listener) => onIpc(IpcChannel.App_BackendLogNotification, listener),
   },
   browser: {
-    attachBrowserPage: (sessionId, webContentsId, navigationHistory?) =>
+    attachBrowserPage: (sessionId, browserScopeId, webContentsId, navigationHistory?) =>
       invokeIpc(IpcChannel.System_AttachBrowserPage, {
         sessionId,
+        browserScopeId,
         webContentsId,
         navigationHistory,
       }),
-    launchExternalBrowserPage: (sessionId, options?) =>
+    launchExternalBrowserPage: (sessionId, browserScopeId, options?) =>
       invokeIpc(IpcChannel.System_LaunchExternalBrowserPage, {
         sessionId,
+        browserScopeId,
         ...(options ?? {}),
       }),
-    detachBrowserPage: (sessionId) => invokeIpc(IpcChannel.System_DetachBrowserPage, { sessionId }),
-    navigateBrowserPage: (sessionId, options) =>
+    detachBrowserPage: (sessionId, browserScopeId?) =>
+      invokeIpc(IpcChannel.System_DetachBrowserPage, { sessionId, browserScopeId }),
+    navigateBrowserPage: (sessionId, browserScopeId, options) =>
       invokeIpc(IpcChannel.System_NavigateBrowserPage, {
         sessionId,
+        browserScopeId,
         ...options,
       }),
-    captureBrowserPageScreenshot: (sessionId, options?) =>
+    captureBrowserPageScreenshot: (sessionId, browserScopeId, options?) =>
       invokeIpc(IpcChannel.System_CaptureBrowserPageScreenshot, {
         sessionId,
+        browserScopeId,
         ...options,
       }),
     getBrowserWorkspaceArtifacts: (sessionId, options?) =>

@@ -94,6 +94,25 @@ test('workspace dock remains available when any workspace context has content', 
   )
 })
 
+test('browser layout keeps workspace context switching visible while a run is active', () => {
+  const controls = readRendererFile('features/chat/surfaces/ChatTopBarControls.tsx')
+
+  assert.doesNotMatch(controls, /if \(!isChatPage \|\| isBrowserLayoutActive\) return null/u)
+  assert.match(controls, /if \(!isChatPage\) return null/u)
+  assert.match(controls, /renderWorkspaceContextSwitcher\(\{[\s\S]*readOnly: isWorkspaceSwitchLocked/u)
+  assert.match(
+    controls,
+    /\{!isBrowserLayoutActive \? \(\s*<Suspense[\s\S]*<LazyChatSessionBranchTopBarControl \/>[\s\S]*<\/Suspense>\s*\) : null\}/u
+  )
+})
+
+test('workspace dock switching is not locked by the active chat run state', () => {
+  const controls = readRendererFile('features/chat/surfaces/ChatTopBarControls.tsx')
+
+  assert.match(controls, /<ChatSpaceSwitcher[\s\S]*readOnly=\{false\}/u)
+  assert.doesNotMatch(controls, /<ChatSpaceSwitcher[\s\S]*readOnly=\{isWorkspaceSwitchLocked\}/u)
+})
+
 test('conversation body remount key is scoped to the active workspace context', () => {
   const chatPage = readRendererFile('pages/ChatPage.tsx')
 

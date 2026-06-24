@@ -121,11 +121,12 @@ test('App shell hides the top-center workspace switcher until the chat session s
   const appSource = readFileSync(AppSourcePath, 'utf8')
   const controlsSource = readFileSync(ChatTopBarControlsSourcePath, 'utf8')
 
-  assert.match(appSource, /const hasStartedChatSession =[\s\S]*!currentSession\.messages\.isEmpty/u)
   assert.match(
     appSource,
-    /const hasStartedChatSession =[\s\S]*\(currentSession\.messagePaging\?\.totalCount \?\? 0\) > 0/u
+    /function hasSessionOrWorkspaceContextMessages\(\s*session: Pick<[\s\S]*workspaceContexts[\s\S]*\): boolean/u
   )
+  assert.match(appSource, /if \(!session\.messages\.isEmpty \|\| \(session\.messagePaging\?\.totalCount \?\? 0\) > 0\) return true/u)
+  assert.match(appSource, /const hasStartedChatSession = hasSessionOrWorkspaceContextMessages\(currentSession\)/u)
   assert.match(
     appSource,
     /const chatSpaceDock = optionalWhen\(\s*isBrowserLayoutCapablePage && hasStartedChatSession && !!chatTopBarSession,/u

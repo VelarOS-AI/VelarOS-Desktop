@@ -67,7 +67,12 @@ test('prepareSoloRunPlanForTurn applies run profile and capability page-in side 
   const runtimeToolCategories = [
     {
       category: { id: 'general' as ToolCategoryId },
-      tools: [descriptor('tool_map', 'general'), descriptor('tool_find', 'general')],
+      tools: [
+        descriptor('tool_map', 'general'),
+        descriptor('tool_find', 'general'),
+        descriptor('visualize_read_me', 'general'),
+        descriptor('show_widget', 'general'),
+      ],
     },
     {
       category: { id: 'workspace-inspect' as ToolCategoryId },
@@ -152,6 +157,8 @@ test('prepareSoloRunPlanForTurn applies run profile and capability page-in side 
     configuredTools: [
       'tool_map',
       'tool_find',
+      'visualize_read_me',
+      'show_widget',
       WorkspaceKernelToolNames.read,
       'web_search',
       'knowledge_search',
@@ -159,6 +166,8 @@ test('prepareSoloRunPlanForTurn applies run profile and capability page-in side 
     roleAllowedTools: [
       'tool_map',
       'tool_find',
+      'visualize_read_me',
+      'show_widget',
       WorkspaceKernelToolNames.read,
       'web_search',
       'knowledge_search',
@@ -201,6 +210,8 @@ test('prepareSoloRunPlanForTurn applies run profile and capability page-in side 
     )
   )
   assert.ok(result.allowedTools.includes('tool_map'))
+  assert.ok(result.allowedTools.includes('visualize_read_me'))
+  assert.ok(result.allowedTools.includes('show_widget'))
   assert.ok(result.allowedTools.includes(WorkspaceKernelToolNames.read))
   assert.equal(result.bootstrapToolChoice?.toolName, 'tool_map')
   assert.deepEqual(visibleToolSets, [[]])
@@ -211,7 +222,7 @@ test('prepareSoloRunPlanForTurn applies run profile and capability page-in side 
   assert.ok(toolSchemaCandidates.includes(WorkspaceKernelToolNames.read))
   assert.deepEqual(
     result.enabledToolDescriptors.map((tool) => tool.name),
-    ['tool_map', 'tool_find', WorkspaceKernelToolNames.read]
+    ['tool_map', 'tool_find', 'visualize_read_me', 'show_widget', WorkspaceKernelToolNames.read]
   )
   assert.deepEqual(
     result.promptToolCategories.enabled.map((entry) => entry.category.id),

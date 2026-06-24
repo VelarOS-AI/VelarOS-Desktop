@@ -13,6 +13,7 @@ import type {
   SystemBackgroundTaskTerminateResult,
   SystemBrowserPageNavigationRequest,
   SystemBrowserPagePresentationRequest,
+  SystemBrowserPageRuntimeRequest,
   SystemBrowserRecipeSkeletonPreviewRequest,
   SystemBrowserSaveRecipeStepRequest,
   SystemBrowserSaveRecipeStepResult,
@@ -263,8 +264,8 @@ class SystemIpc extends IpcEndpoint {
 
     this.handleResult(
       IpcChannel.System_DetachBrowserPage,
-      (event, request?: SystemSessionRequest): Promise<BrowserPageWindowState> =>
-        this.systemService.detachBrowserPage(withResolvedSystemSession(event, request).sessionId)
+      (event, request?: SystemBrowserPageRuntimeRequest): Promise<BrowserPageWindowState> =>
+        this.systemService.detachBrowserPage(withResolvedSystemSession(event, request))
     )
 
     this.handleResult(

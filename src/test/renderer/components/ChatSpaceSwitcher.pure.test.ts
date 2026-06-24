@@ -250,6 +250,32 @@ test('project-root action targets the root for in-session switching', () => {
   assert.equal(projectAction?.active, false)
 })
 
+test('project-root action remains selectable from the empty browser workspace', () => {
+  const actions = resolveChatSpaceSwitcherMenuActions({
+    t,
+    currentSession: {
+      id: 'session-browser-start',
+      kind: 'chat',
+      projectRef: '/repo-a',
+    },
+    workspace: {
+      activeBrowserSiteContext: null,
+      activeRootEntry: projectRoot('/repo-a', true),
+      browserSiteUrls: [],
+      isBrowserStartPageActive: true,
+      isMutating: false,
+      isSystemWorkspaceActive: false,
+      workspaceRoots: [projectRoot('/repo-a', true)],
+    },
+  })
+
+  const projectAction = actions.find((action) => action.kind === 'project-root')
+
+  assert.equal(projectAction?.targetPath, '/repo-a')
+  assert.equal(projectAction?.active, false)
+  assert.equal(projectAction?.disabled, false)
+})
+
 test('space switcher owns its contextual root and site menu', () => {
   const source = readFileSync(ChatSpaceSwitcherSourcePath, 'utf8')
 

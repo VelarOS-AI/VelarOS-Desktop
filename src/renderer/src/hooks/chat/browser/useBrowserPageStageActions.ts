@@ -920,10 +920,14 @@ export function useBrowserPageStageActions({
       try {
         setNavigationAction(action)
         const result = Result.unwrap(
-          await rendererIpc.browser.navigateBrowserPage(targetSessionId, {
-            action,
-            url: optionalWhen((action === 'goto'), nextUrl),
-          })
+          await rendererIpc.browser.navigateBrowserPage(
+            targetSessionId,
+            targetScopeId,
+            {
+              action,
+              url: optionalWhen((action === 'goto'), nextUrl),
+            }
+          )
         )
 
         if (isCurrentBrowserStageScope(targetSessionId, targetScopeId)) {
@@ -968,10 +972,14 @@ export function useBrowserPageStageActions({
     try {
       setIsCapturing(true)
       const screenshot = Result.unwrap(
-        await rendererIpc.browser.captureBrowserPageScreenshot(targetSessionId, buildBrowserScreenshotOptions({
-          width,
-          height,
-        }))
+        await rendererIpc.browser.captureBrowserPageScreenshot(
+          targetSessionId,
+          targetScopeId,
+          buildBrowserScreenshotOptions({
+            width,
+            height,
+          })
+        )
       )
 
       if (!isCurrentBrowserStageScope(targetSessionId, targetScopeId)) return

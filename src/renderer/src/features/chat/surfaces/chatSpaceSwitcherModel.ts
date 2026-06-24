@@ -147,7 +147,7 @@ export function resolveChatSpaceSwitcherMenuActions({
 
   projectRoots.forEach((root) => {
     // 模型 A（§12.6 修正）：active 由真实 activeRoot 驱动；选中即在当前会话内切 activeRoot。
-    const active = !activeBrowserUrl && root.active
+    const active = !isBrowserWorkspaceActive && root.active
     actions.push({
       kind: 'project-root',
       space: WorkspaceSpaceKind.Project,

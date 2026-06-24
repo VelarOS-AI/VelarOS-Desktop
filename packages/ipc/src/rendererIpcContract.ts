@@ -518,21 +518,28 @@ export interface RendererIpcMethodTable {
   ) => Promise<Result<SystemBrowserSaveRecipeStepResult>>
   attachBrowserPage: (
     sessionId: string,
+    browserScopeId: LooseOptional<string>,
     webContentsId: number,
     navigationHistory?: BrowserNavigationHistoryRestore
   ) => Promise<Result<BrowserPageWindowState>>
   launchExternalBrowserPage: (
     sessionId: string,
-    options?: Omit<SystemExternalBrowserPageLaunchRequest, 'sessionId'>
+    browserScopeId: LooseOptional<string>,
+    options?: Omit<SystemExternalBrowserPageLaunchRequest, 'sessionId' | 'browserScopeId'>
   ) => Promise<Result<BrowserPageWindowState>>
-  detachBrowserPage: (sessionId: string) => Promise<Result<BrowserPageWindowState>>
+  detachBrowserPage: (
+    sessionId: string,
+    browserScopeId?: LooseOptional<string>
+  ) => Promise<Result<BrowserPageWindowState>>
   navigateBrowserPage: (
     sessionId: string,
+    browserScopeId: LooseOptional<string>,
     options: BrowserPageNavigationOptions
   ) => Promise<Result<BrowserPageNavigationResult>>
   enterBrowserSite: (sessionId: string, url: string) => Promise<Result<SystemOverview>>
   captureBrowserPageScreenshot: (
     sessionId: string,
+    browserScopeId: LooseOptional<string>,
     options?: BrowserCaptureScreenshotOptions
   ) => Promise<Result<BrowserScreenshotArtifact>>
   leaveBrowserSite: (sessionId: string) => Promise<Result<SystemOverview>>
