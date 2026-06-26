@@ -19,7 +19,7 @@ import { resolveHistoryCheckpointTravelOptions } from '@/utils/chat/chatBranchCo
 import {
   genId,
   getActiveSession,
-  updateSessionWorkspaceContextProjection,
+  updateSessionWorkspaceContext,
 } from '../../../state/session/chatSessionState'
 import type { HeadWorkspaceCapture } from '../../../state/session/chatSessionTimeTravel.pure'
 import {
@@ -108,7 +108,7 @@ export function useChatExecutionCheckpointTravel({
             await restoreWorkspaceCheckpoint(sessionId, target.workspaceSnapshot)
           }
           updateSession(sessionId, (current) =>
-            updateSessionWorkspaceContextProjection(current, workspaceContextId, (contextSession) =>
+            updateSessionWorkspaceContext(current, workspaceContextId, (contextSession) =>
               restoreSessionToCheckpoint(contextSession, resolvedTarget, headWorkspace)
             )
           )
@@ -124,7 +124,7 @@ export function useChatExecutionCheckpointTravel({
           await restoreWorkspaceCheckpoint(sessionId, head.workspaceSnapshot)
         }
         updateSession(sessionId, (current) =>
-          updateSessionWorkspaceContextProjection(current, workspaceContextId, (contextSession) =>
+          updateSessionWorkspaceContext(current, workspaceContextId, (contextSession) =>
             restoreSessionToHead(contextSession)
           )
         )

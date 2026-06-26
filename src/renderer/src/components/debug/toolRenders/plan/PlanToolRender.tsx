@@ -17,6 +17,7 @@ import {
   arePlanToolStepsCompleted,
   getPlanToolBlockExplanation,
   getPlanToolBlockSteps,
+  hasFailedPlanToolStep,
   type PlanToolStepPreview,
 } from '@utils/tool/planToolBlock.utils'
 import { getToolDisplayName, normalizeInline } from '@utils/tool/toolCallSummary.utils'
@@ -34,6 +35,7 @@ const cx = StyleUtils.bindCx(styles)
 
 function getToolTone(block: ToolCallBlock, steps: readonly PlanToolStepPreview[]): PlanToolTone {
   if (block.error) return 'error'
+  if (hasFailedPlanToolStep(steps)) return 'error'
 
   return arePlanToolStepsCompleted(steps) ? 'success' : 'running'
 }

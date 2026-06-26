@@ -237,6 +237,50 @@ test('runSoloFinishingGate keeps execution plan running until all steps are term
   assert.equal(logs.at(-1)?.message, 'turn continued by execution plan gate')
 })
 
+test('runSoloFinishingGate treats failed execution plan steps as terminal', async () => {
+  const history: ModelMessage[] = [user('收尾')]
+  const emitted: unknown[] = []
+  const { log, logs } = logSink()
+
+  const result = await runSoloFinishingGate({
+    turn: 9,
+    history,
+    autoVerificationMode: 'off',
+    toolContext: {
+      codingSession: {
+        hasPromptFeatureAccess: (featureId: string) => featureId === 'plan',
+      },
+      execution: {
+        getCurrentPlan: () => [
+          {
+            id: 'inspect',
+            title: '审查参考实现',
+            status: 'completed',
+          },
+          {
+            id: 'verify',
+            title: '跑回归验证',
+            status: 'failed',
+          },
+        ],
+      },
+    },
+    events: { emitRuntime: (payload) => emitted.push(payload) },
+    abortSignal: new AbortController().signal,
+    emitAbort: () => {
+      throw new Error('abort should not be emitted')
+    },
+    tickLoopReminders: async () => [],
+    runAutomaticVerification: async () => ({ followupMessage: null, result: null }),
+    log,
+  })
+
+  assert.deepEqual(result, { status: 'completed' })
+  assert.equal(history.length, 1)
+  assert.deepEqual(emitted, [{ kind: 'turn-end', turn: 9 }])
+  assert.equal(logs.at(-1)?.message, 'agent done')
+})
+
 test('runSoloFinishingGate ignores untouched generated routing plans', async () => {
   const history: ModelMessage[] = [user('你好')]
   const emitted: unknown[] = []

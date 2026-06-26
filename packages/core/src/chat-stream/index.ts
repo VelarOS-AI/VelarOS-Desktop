@@ -6,6 +6,7 @@ export {
   normalizeChatStreamWorkspaceContextId,
   readChatStreamScopeKey,
   readChatStreamSourceSessionId,
+  readChatStreamWorkspaceContextId,
 } from './ChatStreamScope'
 export { ChatStreamSessionLog } from './ChatStreamSessionLog'
 export type {

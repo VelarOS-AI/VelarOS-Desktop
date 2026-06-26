@@ -75,7 +75,7 @@ test('running inline notice does not repeat generic live summary and phase', () 
 test('running inline notice shows phase and turn when no live summary exists', () => {
   const notice = getChatInlineNoticeMeta(createRuntime(), t, { now })
 
-  assert.equal(notice?.text, '执行中 · 第 1 轮 · 13秒')
+  assert.equal(notice?.text, '思考中 · 第 1 轮 · 13秒')
 })
 
 test('running inline notice shows preparing phase before planning starts', () => {
@@ -89,7 +89,17 @@ test('running inline notice shows granular runtime phases', () => {
     now,
   })
 
-  assert.equal(notice?.text, '构建提示词 · 第 1 轮 · 13秒')
+  assert.equal(notice?.text, '准备中 · 第 1 轮 · 13秒')
+})
+
+test('running inline notice folds pre-model phases into preparing', () => {
+  const notice = getChatInlineNoticeMeta(
+    createRuntime({ teamPhase: 'collecting-context' as TeamExecutionPhase }),
+    t,
+    { now }
+  )
+
+  assert.equal(notice?.text, '准备中 · 第 1 轮 · 13秒')
 })
 
 test('running inline notice shows the tool preparation phase independently', () => {
@@ -99,7 +109,7 @@ test('running inline notice shows the tool preparation phase independently', () 
     { now }
   )
 
-  assert.equal(notice?.text, '准备工具 · 第 1 轮 · 13秒')
+  assert.equal(notice?.text, '准备中 · 第 1 轮 · 13秒')
 })
 
 test('running inline notice shows browser user wait phase independently', () => {
@@ -109,7 +119,17 @@ test('running inline notice shows browser user wait phase independently', () => 
     { now }
   )
 
-  assert.equal(notice?.text, '等待用户操作中 · 第 1 轮 · 13秒')
+  assert.equal(notice?.text, '等待浏览器操作中 · 第 1 轮 · 13秒')
+})
+
+test('running inline notice shows tool execution as executing', () => {
+  const notice = getChatInlineNoticeMeta(
+    createRuntime({ teamPhase: 'executing-tool' as TeamExecutionPhase }),
+    t,
+    { now }
+  )
+
+  assert.equal(notice?.text, '执行中 · 第 1 轮 · 13秒')
 })
 
 test('running inline notice keeps seconds visible after elapsed time reaches a minute', () => {

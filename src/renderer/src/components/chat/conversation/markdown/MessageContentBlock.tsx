@@ -65,6 +65,11 @@ type MessageContentBlockRenderContext = {
     blockIndex: number
     text: string
   }) => Promise<void>
+  streamingThinkingSegmentKey?: string
+  onStreamingThinkingRevealStateChange?: (request: {
+    segmentKey: string
+    isComplete: boolean
+  }) => void
 }
 
 type StructuredBlockRenderer = (
@@ -92,6 +97,11 @@ interface MessageContentBlockProps {
     blockIndex: number
     text: string
   }) => Promise<void>
+  streamingThinkingSegmentKey?: string
+  onStreamingThinkingRevealStateChange?: (request: {
+    segmentKey: string
+    isComplete: boolean
+  }) => void
 }
 
 const STRUCTURED_BLOCK_RENDERERS = {
@@ -117,6 +127,8 @@ const STRUCTURED_BLOCK_RENDERERS = {
         messageId={ctx.messageId}
         blockIndex={ctx.blockIndex}
         onTranslateThinkingBlock={ctx.onTranslateThinkingBlock}
+        streamingRevealSegmentKey={ctx.streamingThinkingSegmentKey}
+        onStreamingThinkingRevealStateChange={ctx.onStreamingThinkingRevealStateChange}
       />
     </Suspense>
   ),
@@ -265,6 +277,8 @@ function MessageContentBlockInner({
   activeUserActionCardIds,
   onResolveUserActionCard,
   onTranslateThinkingBlock,
+  streamingThinkingSegmentKey,
+  onStreamingThinkingRevealStateChange,
 }: MessageContentBlockProps): Nullable<ReactElement> {
   const hasRenderedLiveTextRef = useRef(false)
 
@@ -285,6 +299,8 @@ function MessageContentBlockInner({
       activeUserActionCardIds,
       onResolveUserActionCard,
       onTranslateThinkingBlock,
+      streamingThinkingSegmentKey,
+      onStreamingThinkingRevealStateChange,
     })
   }
 
@@ -348,7 +364,9 @@ function areThinkingBlockPropsEqual(
     !!prev.autoCollapseThinking === !!next.autoCollapseThinking &&
     prev.messageId === next.messageId &&
     prev.blockIndex === next.blockIndex &&
-    prev.onTranslateThinkingBlock === next.onTranslateThinkingBlock
+    prev.onTranslateThinkingBlock === next.onTranslateThinkingBlock &&
+    prev.streamingThinkingSegmentKey === next.streamingThinkingSegmentKey &&
+    prev.onStreamingThinkingRevealStateChange === next.onStreamingThinkingRevealStateChange
   )
 }
 

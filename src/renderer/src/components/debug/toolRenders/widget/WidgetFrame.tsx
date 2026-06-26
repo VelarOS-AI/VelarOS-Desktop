@@ -367,6 +367,10 @@ export function WidgetFrame({
 
   useEventListener('message', handleIframeMessage)
 
+  const handleWheelCapture = useMemoizedFn((event: React.WheelEvent<HTMLDivElement>): void => {
+    event.stopPropagation()
+  })
+
   const frameHostStyle: React.CSSProperties = fillHost
     ? { height: '100%', width: '100%' }
     : frameFit.locked
@@ -377,6 +381,7 @@ export function WidgetFrame({
     <div
       ref={hostRef}
       className={cx('frameHost', fillHost ? 'frameHostFill' : false)}
+      onWheelCapture={handleWheelCapture}
       style={frameHostStyle}
     />
   )

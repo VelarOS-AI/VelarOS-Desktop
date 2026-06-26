@@ -28,6 +28,8 @@ export interface PlanStepEvidenceClaim {
   paths?: string[]
 }
 
+type PlanStepRef = string | number
+
 /** 对模型开放的计划步骤状态，收窄为用户能理解的几种状态。 */
 export const planStatusSchema = z.enum([
   'pending',
@@ -47,8 +49,8 @@ export type UpdatePlanInput = {
   lifecycle?: 'active' | 'completed' | 'archived'
   /** 当前完整计划列表，而不是增量 patch。 */
   plan?: UserPlanStep[]
-  /** 标记当前计划中的某一步已完成；传步骤 id、标题或 1-based 序号。 */
-  complete_step?: string | number
+  /** 标记当前计划中的一个或多个步骤已完成；传步骤 id、标题或 1-based 序号。 */
+  complete_step?: PlanStepRef | PlanStepRef[]
   /** 完成步骤时声明的证据；verification/command/diff/files 会匹配 host evidence。 */
   evidence?: PlanStepEvidenceClaim[]
 }
@@ -56,6 +58,7 @@ export type UpdatePlanInput = {
 interface PlanStepCompletionResult {
   plan: UserPlanStep[]
   completedStep: UserPlanStep
+  completedSteps: UserPlanStep[]
   promotedStep: Nullable<UserPlanStep>
   allStepsResolved: boolean
 }
@@ -66,7 +69,7 @@ export function resolvePlanLifecycle(input: UpdatePlanInput): 'active' | 'comple
   const hasSteps = !!input.plan && !input.plan.isEmpty
   const allTerminal = hasSteps && input.plan!.every(
     (step) =>
-      step.status === 'completed' || step.status === 'skipped'
+      step.status === 'completed' || step.status === 'skipped' || step.status === 'failed'
   )
   return allTerminal ? 'completed' : 'active'
 }
@@ -82,7 +85,47 @@ export function toUserPlanSteps(plan: readonly ExecutionTaskPlanStep[]): UserPla
 
 export function completePlanStep(
   steps: readonly UserPlanStep[],
-  stepRef: string | number
+  stepRef: PlanStepRef
+): PlanStepCompletionResult {
+  return completePlanSteps(steps, [stepRef])
+}
+
+export function completePlanSteps(
+  steps: readonly UserPlanStep[],
+  stepRefs: PlanStepRef | readonly PlanStepRef[]
+): PlanStepCompletionResult {
+  const refs: readonly PlanStepRef[] = isArray(stepRefs)
+    ? (stepRefs as readonly PlanStepRef[])
+    : [stepRefs as PlanStepRef]
+  if (refs.isEmpty) {
+    throw new AppError('VALIDATION', 'complete_step requires at least one plan step reference.')
+  }
+
+  let nextPlan = steps.map((step) => ({ ...step }))
+  const completedSteps: UserPlanStep[] = []
+  let promotedStep: Nullable<UserPlanStep> = null
+
+  for (const stepRef of refs) {
+    const completion = completeSinglePlanStep(nextPlan, stepRef)
+    nextPlan = completion.plan
+    completedSteps.push(completion.completedStep)
+    if (completion.promotedStep) promotedStep = completion.promotedStep
+  }
+
+  return {
+    plan: nextPlan,
+    completedStep: completedSteps[completedSteps.length - 1]!,
+    completedSteps,
+    promotedStep,
+    allStepsResolved: nextPlan.every((step) =>
+      step.status === 'completed' || step.status === 'skipped' || step.status === 'failed'
+    ),
+  }
+}
+
+function completeSinglePlanStep(
+  steps: readonly UserPlanStep[],
+  stepRef: PlanStepRef
 ): PlanStepCompletionResult {
   if (steps.isEmpty) {
     throw new AppError('VALIDATION', 'Active execution plan has no steps to complete.')
@@ -123,9 +166,10 @@ export function completePlanStep(
   return {
     plan: nextPlan,
     completedStep,
+    completedSteps: [completedStep],
     promotedStep,
     allStepsResolved: nextPlan.every((step) =>
-      step.status === 'completed' || step.status === 'skipped'
+      step.status === 'completed' || step.status === 'skipped' || step.status === 'failed'
     ),
   }
 }

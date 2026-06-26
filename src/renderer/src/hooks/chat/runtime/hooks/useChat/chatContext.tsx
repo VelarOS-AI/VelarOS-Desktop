@@ -66,6 +66,11 @@ export interface UseChatReturn {
   selectSession: (sessionId: string, workspaceContextId?: LooseOptional<string>) => void
   selectActiveSessionWorkspaceContext: (contextId: string) => boolean
   selectOrCreateActiveSessionProjectWorkspaceContext: (projectRef: string) => boolean
+  selectOrCreateActiveSessionBrowserWorkspaceContext: (
+    url?: LooseOptional<string>,
+    contextId?: LooseOptional<string>
+  ) => boolean
+  selectOrCreateActiveSessionSystemWorkspaceContext: () => boolean
   bindActiveSessionProject: (projectRef: string) => boolean
   setSessionGoalMode: (enabled: ChatSession['goalMode']) => void
   setSessionPureChatMode: (enabled: ChatSession['pureChatMode']) => void
@@ -154,6 +159,8 @@ type ChatContextSessionSlice = Pick<
   | 'selectSession'
   | 'selectActiveSessionWorkspaceContext'
   | 'selectOrCreateActiveSessionProjectWorkspaceContext'
+  | 'selectOrCreateActiveSessionBrowserWorkspaceContext'
+  | 'selectOrCreateActiveSessionSystemWorkspaceContext'
   | 'bindActiveSessionProject'
   | 'setSessionGoalMode'
   | 'setSessionPureChatMode'

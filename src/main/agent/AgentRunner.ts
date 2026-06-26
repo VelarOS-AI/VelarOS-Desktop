@@ -83,7 +83,7 @@ import {
 } from './AgentSurfaceProfile'
 import { CodingSessionTracker } from './CodingSessionTracker'
 import { type ModelRuntime } from './ModelRuntime'
-import { type SubAgentDispatcher } from './SubAgentDispatcher'
+import { resolveSubAgentExecutionKey, type SubAgentDispatcher } from './SubAgentDispatcher'
 
 const BrowserPromptFeatureId = 'browser' satisfies ChatPromptFeatureId
 interface AgentRunnerConfig extends AgentConfig {
@@ -691,7 +691,15 @@ class AgentRunner {
           await this.hostSandboxService.cleanupSandbox(hostSandbox)
         }
         // 释放本次执行的子智能体派发计数，避免 dispatchCountByExecution 无界增长。
-        this.subAgentDispatcher.clearExecution(loopConfig.execution?.executionId ?? sessionId)
+        // executionKey 必须与 dispatch() 完全一致（同一 resolveSubAgentExecutionKey），
+        // 否则并行 workspace context 场景下会清错执行、误杀其他执行的子 Agent。
+        this.subAgentDispatcher.clearExecution(
+          resolveSubAgentExecutionKey({
+            executionId: loopConfig.execution?.executionId,
+            sessionId,
+            workspaceContextId: loopConfig.workspaceContextId,
+          })
+        )
       }
     })
   }

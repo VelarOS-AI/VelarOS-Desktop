@@ -1,6 +1,6 @@
 import { useChatStreamSnapshotRecovery } from '@hooks/chat/runtime/hooks/useChatStreamSnapshotRecovery'
 import { readChatStreamSourceSessionIdFromScope } from '@hooks/chat/runtime/models/chatStreamingStore'
-import { updateSessionWorkspaceContextProjection } from '@hooks/chat/state/session/chatSessionState'
+import { updateSessionWorkspaceContext } from '@hooks/chat/state/session/chatSessionState'
 import { useMemoizedFn } from '@hooks/generic'
 
 import type { UseChatStreamingOptions, UseChatStreamingReturn } from './useChatStreaming/types'
@@ -30,7 +30,7 @@ export function useChatStreaming({
       if (!workspaceContextId) return
 
       updateSession(sourceSessionId, (session) =>
-        updateSessionWorkspaceContextProjection(session, workspaceContextId, updater)
+        updateSessionWorkspaceContext(session, workspaceContextId, updater)
       )
     }
   )

@@ -230,6 +230,8 @@ function ThinkingBlockInner({
   messageId,
   blockIndex,
   onTranslateThinkingBlock,
+  streamingRevealSegmentKey,
+  onStreamingThinkingRevealStateChange,
 }: {
   block: ThinkingContentBlock
   isStreaming?: boolean
@@ -241,6 +243,11 @@ function ThinkingBlockInner({
     blockIndex: number
     text: string
   }) => Promise<void>
+  streamingRevealSegmentKey?: string
+  onStreamingThinkingRevealStateChange?: (request: {
+    segmentKey: string
+    isComplete: boolean
+  }) => void
 }): Nullable<ReactElement> {
   const { t, locale } = useI18n()
   const { autoTranslateThinking } = useSystemConfig().modelProvider.thinking
@@ -277,6 +284,20 @@ function ThinkingBlockInner({
       setTranslateError(null)
     }
   }, [buttonKind, locale])
+
+  useEffect(() => {
+    if (!streamingRevealSegmentKey || !onStreamingThinkingRevealStateChange) return
+
+    onStreamingThinkingRevealStateChange({
+      segmentKey: streamingRevealSegmentKey,
+      isComplete: visibleDisplayText === displayText,
+    })
+  }, [
+    displayText,
+    onStreamingThinkingRevealStateChange,
+    streamingRevealSegmentKey,
+    visibleDisplayText,
+  ])
 
   const handleTranslate = useCallback(async (): Promise<void> => {
     if (!canTranslate || isTranslating || !isPresent(blockIndex)) return

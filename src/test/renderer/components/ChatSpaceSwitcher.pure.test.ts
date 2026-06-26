@@ -155,6 +155,66 @@ test('space switcher uses a monochrome browser workspace glyph', () => {
   assert.match(source, /case WorkspaceSpaceKind\.Browser:[\s\S]*<GlobeIcon size=\{13\} weight="bold" \/>/u)
 })
 
+test('space switcher selects the system chat context before activating system workspace', () => {
+  const source = readFileSync(ChatSpaceSwitcherSourcePath, 'utf8')
+
+  assert.match(source, /onSelectSystemWorkspaceContext\?: \(\) => boolean/u)
+  assert.match(
+    source,
+    /case WorkspaceSpaceKind\.System:[\s\S]*onSelectSystemWorkspaceContext\?\.\(\)[\s\S]*void setSystemWorkspaceActive\(\)/u
+  )
+  assert.match(
+    source,
+    /case 'system':[\s\S]*onSelectSystemWorkspaceContext\?\.\(\)[\s\S]*void setSystemWorkspaceActive\(\)/u
+  )
+})
+
+test('space switcher selects the browser chat context before opening browser workspace', () => {
+  const source = readFileSync(ChatSpaceSwitcherSourcePath, 'utf8')
+
+  assert.match(
+    source,
+    /onSelectBrowserWorkspaceContext\?: \(\s*url\?: LooseOptional<string>,\s*contextId\?: LooseOptional<string>\s*\) => boolean/u
+  )
+  assert.match(
+    source,
+    /case WorkspaceSpaceKind\.Browser:[\s\S]*selectBrowserChatContext\(item\.targetUrl, item\.targetContextId\)[\s\S]*enterBrowserSite\(item\.targetUrl\)/u
+  )
+  assert.match(
+    source,
+    /case 'browser-site':[\s\S]*selectBrowserChatContext\(action\.targetUrl, action\.targetContextId\)[\s\S]*enterBrowserSite\(action\.targetUrl\)/u
+  )
+  assert.match(
+    source,
+    /case 'browser-start':[\s\S]*selectBrowserChatContext\(\)[\s\S]*onOpenBrowserStartPage\?\.\(\)/u
+  )
+})
+
+test('space switcher selects the picked project chat context after adding a root', () => {
+  const source = readFileSync(ChatSpaceSwitcherSourcePath, 'utf8')
+
+  assert.match(source, /const pickAndOpenProjectTarget = async \(\): Promise<void> => \{/u)
+  assert.match(source, /const targetPath = await pickAndAddRoot\(\)/u)
+  assert.match(source, /if \(!targetPath\) return/u)
+  assert.match(source, /selectProjectChatContext\(targetPath\)/u)
+  assert.match(
+    source,
+    /const pickAndOpenProjectTarget = async \(\): Promise<void> => \{[\s\S]*onCloseBrowserStartPage\?\.\(\)[\s\S]*selectWorkspaceRootAndLeaveBrowserSite\(targetPath\)/u
+  )
+  assert.match(source, /case 'add-project':[\s\S]*void pickAndOpenProjectTarget\(\)/u)
+})
+
+test('space switcher does not bind the current projection before switching project context', () => {
+  const source = readFileSync(ChatSpaceSwitcherSourcePath, 'utf8')
+
+  assert.doesNotMatch(source, /onBindActiveSessionProject/u)
+  assert.doesNotMatch(source, /bindActiveSessionProject/u)
+  assert.match(
+    source,
+    /const selectProjectChatContext = \(targetPath: string\): boolean =>\s*onSelectProjectWorkspaceContext\?\.\(targetPath\) \?\? true/u
+  )
+})
+
 test('space switcher menu exposes all roots, browser sites, and add project action', () => {
   const actions = resolveChatSpaceSwitcherMenuActions({
     t,

@@ -246,7 +246,7 @@ class ChatService {
   }
 
   /**
-   * 中止 session 级活跃执行；同 session 同时只允许一个 run。
+   * 中止指定 workspace context 的活跃执行；未指定 context 时按已知 scope 兜底。
    * 若存在活跃执行，立即向发起 abort 的窗口推送 aborted/end 流事件，避免 renderer 仅依赖 agent 收尾。
    */
   public handleAbort(window: Nullable<BrowserWindow>, payload: ChatAbortRequest): void {

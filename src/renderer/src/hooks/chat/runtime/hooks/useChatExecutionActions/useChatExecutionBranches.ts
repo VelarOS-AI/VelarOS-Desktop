@@ -14,7 +14,7 @@ import { readMessage, translateMessage } from '@/i18n'
 import {
   genId,
   getActiveSession,
-  updateSessionWorkspaceContextProjection,
+  updateSessionWorkspaceContext,
 } from '../../../state/session/chatSessionState'
 import {
   buildBranchName,
@@ -126,7 +126,7 @@ export function useChatExecutionBranches({
         })
 
         updateSession(sessionId, (current) => {
-          return updateSessionWorkspaceContextProjection(current, workspaceContextId, (contextSession) => {
+          return updateSessionWorkspaceContext(current, workspaceContextId, (contextSession) => {
             const next = createBranchFromSource(contextSession, sourceId, {
               id: branchId,
               name: branchName,
@@ -174,7 +174,7 @@ export function useChatExecutionBranches({
 
         // ② 把对话状态切到目标分支（活动字段 ← 目标归档状态）。
         updateSession(sessionId, (current) => {
-          return updateSessionWorkspaceContextProjection(current, workspaceContextId, (contextSession) => {
+          return updateSessionWorkspaceContext(current, workspaceContextId, (contextSession) => {
             const switched = switchToBranch(contextSession, branchId, {
               snapshot: leaveCapture.snapshot,
               checkpointId: leaveCapture.supported ? leaveCheckpointId : null,
@@ -195,7 +195,7 @@ export function useChatExecutionBranches({
     const session = getActiveSession(stateRef.current)
     const workspaceContextId = session.activeWorkspaceContextId
     updateSession(session.id, (current) =>
-      updateSessionWorkspaceContextProjection(current, workspaceContextId, (contextSession) =>
+      updateSessionWorkspaceContext(current, workspaceContextId, (contextSession) =>
         renameBranch(contextSession, branchId, name)
       )
     )
@@ -218,7 +218,7 @@ export function useChatExecutionBranches({
 
       const result = removeBranch(session, branchId)
       updateSession(sessionId, (current) =>
-        updateSessionWorkspaceContextProjection(current, workspaceContextId, () => result.session)
+        updateSessionWorkspaceContext(current, workspaceContextId, () => result.session)
       )
       // 清理该分支所有多根影子 ref（分支 tip / headSnapshot / 各检查点）。
       if (!result.evicted.isEmpty) {

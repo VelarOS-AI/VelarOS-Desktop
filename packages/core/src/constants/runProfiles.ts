@@ -110,7 +110,7 @@ const RunProfileDefinitions: Record<
       modelRequestPolicy: {
         temperature: 0.2,
         topP: 0.9,
-        maxOutputTokens: 16_384,
+        maxOutputTokens: 32_768,
       },
     },
     automaticToolCategories: [],

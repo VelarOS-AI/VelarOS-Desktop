@@ -572,8 +572,7 @@ class StreamConsumer {
     turnState: StreamConsumerTurnState
   ): StreamIdleReconnectNotifier {
     const delayMs = args.idleReconnectDelayMs ?? StreamIdleReconnectNoticeDelayMs
-    const emitRuntime = args.events.emitRuntime
-    if (!emitRuntime || delayMs <= 0) return {
+    if (!args.events.emitRuntime || delayMs <= 0) return {
       dispose: () => undefined,
       markChunkReceived: () => undefined,
     }
@@ -601,7 +600,7 @@ class StreamConsumer {
           attempt,
           delayMs,
         })
-        emitRuntime(ChatRuntimeEvents.reconnecting(attempt))
+        args.events.emitRuntime?.(ChatRuntimeEvents.reconnecting(attempt))
         schedule()
       }, {
         label: 'stream-idle-reconnect',
@@ -619,7 +618,7 @@ class StreamConsumer {
         idleNoticeActive = false
         schedule()
         if (shouldClearNotice) {
-          emitRuntime(ChatRuntimeEvents.phase('executing'))
+          args.events.emitRuntime?.(ChatRuntimeEvents.phase('executing'))
         }
       },
     }

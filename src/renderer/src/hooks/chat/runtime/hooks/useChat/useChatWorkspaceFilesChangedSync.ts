@@ -4,7 +4,7 @@ import type { Dispatch, SetStateAction } from 'react'
 import type { SystemWorkspaceFilesChangedEvent } from '@velaros/core/types'
 
 import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
-import { updateSessionWorkspaceContextProjection } from '@hooks/chat/state/session/chatSessionState'
+import { updateSessionWorkspaceContext } from '@hooks/chat/state/session/chatSessionState'
 import { useMemoizedFn } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'
 
@@ -34,7 +34,7 @@ export function applyWorkspaceFilesChangedToChatState(
 
     didChange = true
     return matchingContext
-      ? updateSessionWorkspaceContextProjection(session, matchingContext.id, bumpWorkspaceVersion)
+      ? updateSessionWorkspaceContext(session, matchingContext.id, bumpWorkspaceVersion)
       : bumpWorkspaceVersion(session)
   })
 

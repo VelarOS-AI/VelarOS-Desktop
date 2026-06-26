@@ -63,8 +63,8 @@ test('App shell delegates chat debug controls to the workspace stage boundary', 
   assert.match(appSource, /id=\{ChatWorkspaceStageTopBarControlsId\}/u)
   assert.match(appSource, /debugOpen:\s*chatDebugPanelOpen/u)
   assert.match(appSource, /onDebugOpenChange:\s*setChatDebugPanelOpen/u)
-  assert.match(appSource, /region="context"/u)
   assert.match(appSource, /region="actions"/u)
+  assert.doesNotMatch(appSource, /region="context"/u)
   assert.doesNotMatch(controlsSource, /DotsThree/u)
   assert.doesNotMatch(controlsSource, /BusinessCascadingMenu/u)
   assert.doesNotMatch(controlsSource, /ChatContextUsageIndicator/u)
@@ -77,6 +77,17 @@ test('App shell delegates chat debug controls to the workspace stage boundary', 
   assert.match(stageChromeSource, /debugFeaturesEnabled/u)
   assert.match(stageChromeSource, /WrenchIcon/u)
   assert.match(stageChromeSource, /onDebugOpenChange/u)
+})
+
+test('App shell does not mount the legacy top-left workspace context switcher', () => {
+  const appSource = readFileSync(AppSourcePath, 'utf8')
+  const controlsSource = readFileSync(ChatTopBarControlsSourcePath, 'utf8')
+
+  assert.doesNotMatch(appSource, /contextControl:/u)
+  assert.doesNotMatch(appSource, /contextControlLayout/u)
+  assert.doesNotMatch(appSource, /region="context"/u)
+  assert.doesNotMatch(controlsSource, /renderWorkspaceContextSwitcher/u)
+  assert.doesNotMatch(controlsSource, /LazyChatSessionBranchTopBarControl/u)
 })
 
 test('browser workspace keeps the debug panel toggle under stage control', () => {
@@ -102,7 +113,7 @@ test('App shell renders the workspace switcher as a persistent top-center dock',
   assert.match(appSource, /<TopBar[\s\S]*\/>[\s\S]*\{chatSpaceDock\}[\s\S]*<\/div>/u)
   assert.match(appSource, /region="dock"/u)
   assert.doesNotMatch(appSource, /<div className=\{styles\.pageTransitionRoot\}>\s*\{chatSpaceDock\}/u)
-  assert.match(controlsSource, /region:\s*'context'\s*\|\s*'actions'\s*\|\s*'dock'/u)
+  assert.match(controlsSource, /region:\s*'actions'\s*\|\s*'dock'/u)
   assert.match(controlsSource, /variant="dock"/u)
   assert.match(appStyles, /\.appHeaderLayer/u)
   assert.match(appStyles, /position:\s*relative/u)

@@ -6,6 +6,7 @@ import {
   ChatStreamConsumer,
   createChatStreamScopeKey,
   readChatStreamSourceSessionId,
+  readChatStreamWorkspaceContextId,
 } from '@velaros/core/chat-stream'
 import type { SerializedMessage, StreamDonePayload } from '@velaros/core/types'
 import { type TimerLease, TimerScope } from '@velaros/core/utils/TimerScope'
@@ -18,8 +19,6 @@ interface ChatStreamingStore {
   /** 每个 stream scope 的 IPC 消费侧状态（lifecycle + pending + applied sequence）。 */
   streamConsumers: Map<string, ChatStreamConsumer>
   streamSessions: Map<string, PendingStreamSessionState>
-  /** 主流启动时所属 workspace context；key 为 stream scope。 */
-  streamWorkspaceContextIds: Map<string, string>
   timers: TimerScope
 }
 
@@ -39,7 +38,6 @@ function createChatStreamingStore(): ChatStreamingStore {
     pendingClientRequests: new Map(),
     streamConsumers: new Map(),
     streamSessions: new Map(),
-    streamWorkspaceContextIds: new Map(),
     timers: new TimerScope({ name: 'chatStreamingStore' }),
   }
 }
@@ -53,10 +51,6 @@ function normalizeChatStreamingStore(candidate?: Partial<ChatStreamingStore>): C
     streamConsumers:
       candidate.streamConsumers instanceof Map ? candidate.streamConsumers : new Map(),
     streamSessions: candidate.streamSessions instanceof Map ? candidate.streamSessions : new Map(),
-    streamWorkspaceContextIds:
-      candidate.streamWorkspaceContextIds instanceof Map
-        ? candidate.streamWorkspaceContextIds
-        : new Map(),
     timers:
       candidate.timers instanceof TimerScope
         ? candidate.timers
@@ -86,15 +80,22 @@ export function readChatStreamSourceSessionIdFromScope(streamScopeId: string): s
   return readChatStreamSourceSessionId(streamScopeId)
 }
 
+/**
+ * 从 scope key 解析其所属 workspace context（无则 null）。
+ * contextId 始终编码在 scope key 里，是 stream→context 归属的唯一来源。
+ */
+export function readChatStreamWorkspaceContextIdFromScope(
+  streamScopeId: string
+): Nullable<string> {
+  return readChatStreamWorkspaceContextId(streamScopeId)
+}
+
 export function listChatStreamScopeIdsForSourceSession(sessionId: string): string[] {
   const keys = new Set<string>()
   for (const key of store.streamConsumers.keys()) {
     if (readChatStreamSourceSessionId(key) === sessionId) keys.add(key)
   }
   for (const key of store.streamSessions.keys()) {
-    if (readChatStreamSourceSessionId(key) === sessionId) keys.add(key)
-  }
-  for (const key of store.streamWorkspaceContextIds.keys()) {
     if (readChatStreamSourceSessionId(key) === sessionId) keys.add(key)
   }
   return [...keys]
@@ -111,15 +112,6 @@ export function getChatStreamConsumer(
     store.streamConsumers.set(streamScopeId, consumer)
   }
   return consumer
-}
-
-export function rememberChatStreamWorkspaceContext(
-  streamScopeId: string,
-  workspaceContextId?: LooseOptional<string>
-): void {
-  if (!isNonBlankString(workspaceContextId)) return
-
-  store.streamWorkspaceContextIds.set(streamScopeId, workspaceContextId.trim())
 }
 
 export function wasChatStreamUserAborted(

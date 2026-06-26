@@ -215,6 +215,15 @@ test('workspace checkpoint captures are limited to the active workspace context 
   assert.match(checkpointDiffSource, /rootPath:\s*completedSession\.projectRef/u)
 })
 
+test('send workspace preparation receives the active workspace context identity', () => {
+  const sendMessageSource = readFileSync(SendMessageSourcePath, 'utf8')
+
+  assert.match(sendMessageSource, /prepareWorkspaceForOutboundMessage\(sessionId,\s*\{/u)
+  assert.match(sendMessageSource, /activeWorkspaceContextRootPath:\s*currentSession\.projectRef/u)
+  assert.match(sendMessageSource, /activeWorkspaceContextSpace:\s*currentSession\.space/u)
+  assert.match(sendMessageSource, /workspaceRootApi:\s*rendererIpc\.workspace/u)
+})
+
 test('rewind memory cleanup is scoped to the active workspace context', () => {
   const stopRewindSource = readFileSync(StopRewindSourcePath, 'utf8')
 
@@ -224,7 +233,7 @@ test('rewind memory cleanup is scoped to the active workspace context', () => {
   )
 })
 
-test('rewind state mutation is scoped to the active workspace context projection', () => {
+test('rewind state mutation is scoped to the active workspace context', () => {
   const stopRewindSource = readFileSync(StopRewindSourcePath, 'utf8')
 
   assert.match(stopRewindSource, /rewindSessionWorkspaceContextBeforeMessage/u)
@@ -235,19 +244,19 @@ test('rewind state mutation is scoped to the active workspace context projection
   assert.doesNotMatch(stopRewindSource, /rewindSessionBeforeMessage\(/u)
 })
 
-test('checkpoint travel and branch mutations are scoped to the active workspace context projection', () => {
+test('checkpoint travel and branch mutations are scoped to the active workspace context', () => {
   const branchesSource = readFileSync(BranchesSourcePath, 'utf8')
   const checkpointTravelSource = readFileSync(CheckpointTravelSourcePath, 'utf8')
 
-  assert.match(checkpointTravelSource, /updateSessionWorkspaceContextProjection/u)
+  assert.match(checkpointTravelSource, /updateSessionWorkspaceContext/u)
   assert.match(
     checkpointTravelSource,
-    /updateSessionWorkspaceContextProjection\(\s*current,\s*workspaceContextId,/u
+    /updateSessionWorkspaceContext\(\s*current,\s*workspaceContextId,/u
   )
-  assert.match(branchesSource, /updateSessionWorkspaceContextProjection/u)
+  assert.match(branchesSource, /updateSessionWorkspaceContext/u)
   assert.match(
     branchesSource,
-    /updateSessionWorkspaceContextProjection\(\s*current,\s*workspaceContextId,/u
+    /updateSessionWorkspaceContext\(\s*current,\s*workspaceContextId,/u
   )
   assert.doesNotMatch(
     checkpointTravelSource,
@@ -259,7 +268,7 @@ test('checkpoint travel and branch mutations are scoped to the active workspace 
   )
 })
 
-test('interrupting a workspace context stream updates the source session projection', () => {
+test('interrupting a workspace context stream updates the source session workspace context', () => {
   const lifecycleSource = readFileSync(
     resolve(
       'src/renderer/src/hooks/chat/runtime/hooks/useChatStreaming/useChatStreamingLifecycle.ts'
@@ -274,7 +283,7 @@ test('interrupting a workspace context stream updates the source session project
   )
   assert.match(
     lifecycleSource,
-    /updateSessionWorkspaceContextProjection\(\s*sourceSession,\s*streamWorkspaceContextId,/u
+    /updateSessionWorkspaceContext\(\s*sourceSession,\s*streamWorkspaceContextId,/u
   )
   assert.match(
     lifecycleSource,
@@ -282,7 +291,7 @@ test('interrupting a workspace context stream updates the source session project
   )
   assert.match(
     lifecycleSource,
-    /const streamSession =[\s\S]*selectSessionWorkspaceContext\(session,\s*streamWorkspaceContextId\)/u
+    /const streamSession =[\s\S]*deriveSessionWorkspaceContextView\(session,\s*streamWorkspaceContextId\)/u
   )
   assert.match(
     lifecycleSource,
@@ -305,14 +314,19 @@ test('interrupting a source-session stream without workspace context marks the s
   )
 })
 
-test('stream events for workspace contexts update the source session projection', () => {
+test('stream events for workspace contexts update the source session workspace context', () => {
   const eventApplicatorsSource = readFileSync(StreamingEventApplicatorsSourcePath, 'utf8')
 
   assert.match(
     eventApplicatorsSource,
-    /updateSessionWorkspaceContextProjection\(\s*session,\s*streamWorkspaceContextId,/u
+    /updateSessionWorkspaceContext\(\s*session,\s*targetContextId,\s*updater\)/u
   )
-  assert.doesNotMatch(eventApplicatorsSource, /updateSession,\s*\n\s*\}\)/u)
+  // contextId 由 scope key 解析；无解析结果时回退 active context，绝不静默丢弃。
+  assert.match(
+    eventApplicatorsSource,
+    /readChatStreamWorkspaceContextIdFromScope\(streamScopeId\)/u
+  )
+  assert.doesNotMatch(eventApplicatorsSource, /if \(!streamWorkspaceContextId\) return\b/u)
 })
 
 test('chat streaming wires only text typing through the scoped stream updater', () => {
@@ -358,13 +372,16 @@ test('workspace checkpoint diff capture resolves source session from stream scop
   )
 })
 
-test('live stream listener remembers workspace context ownership from envelopes', () => {
+test('live stream listener encodes workspace context ownership into the scope key', () => {
   const listenSource = readFileSync(StreamingListenSourcePath, 'utf8')
 
+  // 归属直接编码进 scope key（sourceSessionId + sourceWorkspaceContextId），
+  // 不再依赖任何并行 Map 旁路记忆。
   assert.match(
     listenSource,
-    /rememberChatStreamWorkspaceContext\(streamScopeId,\s*sourceWorkspaceContextId\)/u
+    /getChatStreamScopeId\(sourceSessionId,\s*sourceWorkspaceContextId\)/u
   )
+  assert.doesNotMatch(listenSource, /rememberChatStreamWorkspaceContext/u)
 })
 
 test('session list item status includes inactive workspace context activity', () => {
@@ -376,12 +393,12 @@ test('session list item status includes inactive workspace context activity', ()
   assert.match(useChatSource, /isEmpty:\s*!\(sessionHasMessages \|\| contextHasMessages\)/u)
 })
 
-test('current chat context exposes the active workspace projection to the UI', () => {
+test('current chat context exposes the active workspace context view to the UI', () => {
   const useChatSource = readFileSync(UseChatIndexSourcePath, 'utf8')
 
   assert.match(
     useChatSource,
-    /const currentWorkspaceSession = useMemo\(\s*\(\) =>\s*selectSessionWorkspaceContext\(/u
+    /const currentWorkspaceSession = useMemo\(\s*\(\) =>\s*deriveSessionWorkspaceContextView\(/u
   )
   assert.match(useChatSource, /currentSession: currentWorkspaceSession/u)
   assert.match(useChatSource, /messages: currentWorkspaceSession\.messages/u)
@@ -400,7 +417,7 @@ test('sticky dock and context view mutations are scoped to the active workspace 
   assert.match(useChatSource, /const workspaceContextId = session\.activeWorkspaceContextId/u)
   assert.match(
     useChatSource,
-    /updateSessionWorkspaceContextProjection\(\s*current,\s*workspaceContextId,\s*\(contextSession\)/u
+    /updateSessionWorkspaceContext\(\s*current,\s*workspaceContextId,\s*\(contextSession\)/u
   )
   assert.doesNotMatch(
     useChatSource,

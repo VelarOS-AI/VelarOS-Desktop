@@ -13,7 +13,7 @@ import { readChatStreamSourceSessionIdFromScope } from '@hooks/chat/runtime/mode
 
 import {
   genId,
-  updateSessionWorkspaceContextProjection,
+  updateSessionWorkspaceContext,
 } from '../../../state/session/chatSessionState'
 import {
   applyWorkspaceCheckpointDiffToRunMarker,
@@ -35,7 +35,7 @@ function applyDiffState(
   diff: ChatMessageWorkspaceCheckpointDiff
 ): void {
   updateSession(sessionId, (session) =>
-    updateSessionWorkspaceContextProjection(session, workspaceContextId, (contextSession) =>
+    updateSessionWorkspaceContext(session, workspaceContextId, (contextSession) =>
       applyWorkspaceCheckpointDiffToRunMarker(contextSession, messageId, diff)
     )
   )

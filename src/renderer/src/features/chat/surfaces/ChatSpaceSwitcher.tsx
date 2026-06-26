@@ -42,8 +42,12 @@ interface ChatSpaceSwitcherProps {
   readOnly?: boolean
   variant?: 'topbar' | 'dock'
   browserStartPageActive?: boolean
-  onBindActiveSessionProject: (projectRef: string) => boolean
   onSelectProjectWorkspaceContext?: (projectRef: string) => boolean
+  onSelectBrowserWorkspaceContext?: (
+    url?: LooseOptional<string>,
+    contextId?: LooseOptional<string>
+  ) => boolean
+  onSelectSystemWorkspaceContext?: () => boolean
   onCloseBrowserStartPage?: () => void
   onOpenBrowserStartPage?: () => void
 }
@@ -87,8 +91,9 @@ export function ChatSpaceSwitcher({
   currentSession,
   refreshKey,
   browserStartPageActive = false,
-  onBindActiveSessionProject,
   onSelectProjectWorkspaceContext,
+  onSelectBrowserWorkspaceContext,
+  onSelectSystemWorkspaceContext,
   onCloseBrowserStartPage,
   onOpenBrowserStartPage,
   readOnly = false,
@@ -147,13 +152,28 @@ export function ChatSpaceSwitcher({
     ...menuActions.filter((action) => action.kind === 'browser-site'),
   ]
 
+  const selectProjectChatContext = (targetPath: string): boolean =>
+    onSelectProjectWorkspaceContext?.(targetPath) ?? true
+
+  const selectBrowserChatContext = (
+    url?: LooseOptional<string>,
+    contextId?: LooseOptional<string>
+  ): boolean => onSelectBrowserWorkspaceContext?.(url, contextId) ?? true
+
   const openProjectTarget = (targetPath: string): void => {
-    // 模型 A（§12.6 修正）：在当前会话内切换 activeRoot，不再跳转/新建会话。
-    // 首次进入项目时记录 projectRef（持久化用），之后切换由 activeRoot 驱动。
-    if (!currentSession.projectRef?.trim() && !onBindActiveSessionProject(targetPath)) return
-    onSelectProjectWorkspaceContext?.(targetPath)
+    if (!selectProjectChatContext(targetPath)) return
 
     void selectWorkspaceRootAndLeaveBrowserSite(targetPath).catch(() => undefined)
+  }
+
+  const pickAndOpenProjectTarget = async (): Promise<void> => {
+    const targetPath = await pickAndAddRoot()
+    if (!targetPath) return
+
+    if (!selectProjectChatContext(targetPath)) return
+
+    onCloseBrowserStartPage?.()
+    await selectWorkspaceRootAndLeaveBrowserSite(targetPath)
   }
 
   const switchSpace = (item: ChatSpaceSwitcherItem): void => {
@@ -162,6 +182,7 @@ export function ChatSpaceSwitcher({
     switch (item.space) {
       case WorkspaceSpaceKind.System:
         onCloseBrowserStartPage?.()
+        onSelectSystemWorkspaceContext?.()
         void setSystemWorkspaceActive()
         return
       case WorkspaceSpaceKind.Project:
@@ -170,6 +191,7 @@ export function ChatSpaceSwitcher({
         openProjectTarget(item.targetPath)
         return
       case WorkspaceSpaceKind.Browser:
+        if (!selectBrowserChatContext(item.targetUrl, item.targetContextId)) return
         if (!item.targetUrl) {
           onOpenBrowserStartPage?.()
           return
@@ -183,6 +205,7 @@ export function ChatSpaceSwitcher({
     switch (action.kind) {
       case 'system':
         onCloseBrowserStartPage?.()
+        onSelectSystemWorkspaceContext?.()
         void setSystemWorkspaceActive()
         return
       case 'project-root':
@@ -191,15 +214,17 @@ export function ChatSpaceSwitcher({
         openProjectTarget(action.targetPath)
         return
       case 'browser-start':
+        if (!selectBrowserChatContext()) return
         onOpenBrowserStartPage?.()
         return
       case 'browser-site':
         if (!action.targetUrl) return
+        if (!selectBrowserChatContext(action.targetUrl, action.targetContextId)) return
         void enterBrowserSite(action.targetUrl)
         return
       case 'add-project':
         // 模型 A（§12.6 修正）：把新项目挂载到当前会话并切过去，不再跳转/新建会话。
-        void pickAndAddRoot().catch(() => undefined)
+        void pickAndOpenProjectTarget().catch(() => undefined)
     }
   }
   const renderSegmentButton = (item: ChatSpaceSwitcherItem): ReactElement => {

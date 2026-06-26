@@ -24,6 +24,7 @@ import type {
   WorkspaceCheckpointSnapshot,
 } from '@velaros/core/types'
 import { resolveStoredChatSessionFields } from '@velaros/core/utils/resolveStoredChatSession'
+import { normalizeBrowserDisplayUrl } from '@utils/browser/browserAddress.utils'
 
 import type {
   ChatMessagePaging,
@@ -655,30 +656,17 @@ function normalizeWorkspaceContextSpace(value: unknown, fallback: WorkspaceSpace
   return fallback
 }
 
-function createWorkspaceContextFromSessionProjection(
-  session: ChatSession,
-  contextId: string
-): ChatWorkspaceContext {
-  return {
-    ...createWorkspaceContext({
-      id: contextId,
-      title: session.title || undefined,
-      space: session.space,
-      rootPath: session.projectRef,
-      goalMode: session.goalMode,
-      selectedProvider: session.selectedProvider,
-      selectedModel: session.selectedModel,
-      workspaceVersion: session.workspaceVersion,
-      createdAt: session.createdAt,
-      updatedAt: session.updatedAt,
-    }),
-    ...pickWorkspaceContextProjection(session),
-    title: session.title || 'Workspace',
-    space: session.space,
-    rootPath: session.projectRef,
-    createdAt: session.createdAt,
-    updatedAt: session.updatedAt,
-  }
+function normalizeBrowserWorkspaceContextUrl(value: unknown): Nullable<string> {
+  if (!isString(value)) return null
+  return toNullable(normalizeBrowserDisplayUrl(value))
+}
+
+function deriveBrowserWorkspaceContextTitle(browserSiteUrl: Nullable<string>): string {
+  if (!browserSiteUrl) return 'Browser'
+  const withoutProtocol = browserSiteUrl.replace(/^[a-z][a-z0-9+.-]*:\/\//iu, '')
+  const hostWithAuth = withoutProtocol.split(/[/?#]/u)[0]?.trim()
+  const host = hostWithAuth?.split('@').pop()?.split(':')[0]?.trim()
+  return host || 'Browser'
 }
 
 function normalizeStoredWorkspaceContexts(
@@ -688,76 +676,23 @@ function normalizeStoredWorkspaceContexts(
   activeWorkspaceContextId: string
   workspaceContexts: ChatWorkspaceContext[]
 } {
-  const activeWorkspaceContextId = (stored as { activeWorkspaceContextId: string }).activeWorkspaceContextId
-
   const rawContexts = isArray((stored as { workspaceContexts?: unknown }).workspaceContexts)
     ? ((stored as { workspaceContexts: unknown[] }).workspaceContexts)
     : []
-  const storedGoalMode = isTrue(stored.goalMode)
-  const storedWorkspaceVersion = isFiniteNumber(stored.workspaceVersion)
-    ? stored.workspaceVersion
-    : 0
-  const contextIdsWithDistinctWorkspaceVersion = new Set(
-    rawContexts
-      .filter(
-        (context): context is Record<string, unknown> =>
-          !!context &&
-          isObject(context) &&
-          isNonBlankString((context as Record<string, unknown>).id) &&
-          Object.hasOwn(context as Record<string, unknown>, 'workspaceVersion') &&
-          (isFiniteNumber((context as Record<string, unknown>).workspaceVersion)
-            ? ((context as Record<string, unknown>).workspaceVersion as number)
-            : 0) !== storedWorkspaceVersion
-      )
-      .map((context) => context.id as string)
-  )
-  const contextIdsWithDistinctGoalMode = new Set(
-    rawContexts
-      .filter(
-        (context): context is Record<string, unknown> =>
-          !!context &&
-          isObject(context) &&
-          isNonBlankString((context as Record<string, unknown>).id) &&
-          Object.hasOwn(context as Record<string, unknown>, 'goalMode') &&
-          isTrue((context as Record<string, unknown>).goalMode) !== storedGoalMode
-      )
-      .map((context) => context.id as string)
-  )
-  const storedSelectedProvider = normalizeStoredChatProvider(stored.selectedProvider)
-  const storedSelectedModel = trimmedStringOrEmpty(stored.selectedModel)
-  const contextIdsWithDistinctModelSelection = new Set(
-    rawContexts
-      .filter(
-        (context): context is Record<string, unknown> =>
-          !!context &&
-          isObject(context) &&
-          isNonBlankString((context as Record<string, unknown>).id) &&
-          (Object.hasOwn(context as Record<string, unknown>, 'selectedProvider') ||
-            Object.hasOwn(context as Record<string, unknown>, 'selectedModel')) &&
-          (normalizeStoredChatProvider((context as Record<string, unknown>).selectedProvider) !==
-            storedSelectedProvider ||
-            trimmedStringOrEmpty((context as Record<string, unknown>).selectedModel) !==
-              storedSelectedModel)
-      )
-      .map((context) => context.id as string)
-  )
   const workspaceContexts = rawContexts
     .map((context) => normalizeStoredWorkspaceContext(context, session))
     .filter((context): context is ChatWorkspaceContext => !!context)
-
-  const contexts = workspaceContexts.map((context) =>
-    context.id === activeWorkspaceContextId &&
-    !workspaceContextHasProjectionState(context) &&
-    !contextIdsWithDistinctWorkspaceVersion.has(context.id) &&
-    !contextIdsWithDistinctGoalMode.has(context.id) &&
-    !contextIdsWithDistinctModelSelection.has(context.id)
-      ? createWorkspaceContextFromSessionProjection(session, activeWorkspaceContextId)
-      : context
-  )
+  const storedActiveWorkspaceContextId =
+    (stored as { activeWorkspaceContextId?: unknown }).activeWorkspaceContextId
+  const activeWorkspaceContextId =
+    isNonBlankString(storedActiveWorkspaceContextId) &&
+    workspaceContexts.some((context) => context.id === storedActiveWorkspaceContextId.trim())
+      ? storedActiveWorkspaceContextId.trim()
+      : (workspaceContexts[0]?.id ?? '')
 
   return {
     activeWorkspaceContextId,
-    workspaceContexts: contexts,
+    workspaceContexts,
   }
 }
 
@@ -776,32 +711,6 @@ function hasIsolatedStoredWorkspaceContextMetadata(stored: StoredChatSession): b
   })
 }
 
-function workspaceContextHasProjectionState(context: ChatWorkspaceContext): boolean {
-  return (
-    !context.messages.isEmpty ||
-    isPresent(context.selectedProvider) ||
-    !context.selectedModel.trim().isBlank ||
-    isPresent(context.messagePaging) ||
-    !context.messageRunMarkers.isEmpty ||
-    context.isStreaming ||
-    context.runtime.status !== 'idle' ||
-    context.runtime.completedTurns > 0 ||
-    isPresent(context.runtime.lastRunStartedAt) ||
-    isPresent(context.runtime.lastRunFinishedAt) ||
-    isPresent(context.runtime.lastError) ||
-    isPresent(context.contextView) ||
-    !context.trace.isEmpty ||
-    !context.turnContexts.isEmpty ||
-    !context.debugNetworkTrace.isEmpty ||
-    !context.debugIpcTrace.isEmpty ||
-    isPresent(context.executionGraph) ||
-    !context.workerThreads.isEmpty ||
-    !context.crewAgentRuns.isEmpty ||
-    !context.checkpoints.checkpoints.isEmpty ||
-    isPresent(context.headSnapshot)
-  )
-}
-
 function normalizeStoredWorkspaceContext(
   value: unknown,
   session: ChatSession
@@ -818,20 +727,21 @@ function normalizeStoredWorkspaceContext(
   )
   const defaultContext = createWorkspaceContext({
     id: record.id,
-    title: isString(record.title) ? record.title : session.title,
-    space: normalizeWorkspaceContextSpace(record.space, session.space),
-    rootPath: normalizeProjectRef(record.rootPath) ?? session.projectRef,
-    goalMode: Object.hasOwn(record, 'goalMode') ? isTrue(record.goalMode) : session.goalMode,
+    title: optionalWhen(isString, record.title),
+    space: normalizeWorkspaceContextSpace(record.space, WorkspaceSpaceKind.Project),
+    rootPath: normalizeProjectRef(record.rootPath),
+    browserSiteUrl: normalizeBrowserWorkspaceContextUrl(record.browserSiteUrl),
+    goalMode: Object.hasOwn(record, 'goalMode') ? isTrue(record.goalMode) : false,
     workspaceVersion:
       Object.hasOwn(record, 'workspaceVersion') && isFiniteNumber(record.workspaceVersion)
         ? record.workspaceVersion
-        : session.workspaceVersion,
+        : 0,
     selectedProvider: Object.hasOwn(record, 'selectedProvider')
       ? normalizeStoredChatProvider(record.selectedProvider)
-      : session.selectedProvider,
+      : null,
     selectedModel: Object.hasOwn(record, 'selectedModel') && isString(record.selectedModel)
       ? record.selectedModel.trim()
-      : session.selectedModel,
+      : '',
     createdAt: isNumber(record.createdAt) ? record.createdAt : session.createdAt,
     updatedAt: isNumber(record.updatedAt) ? record.updatedAt : session.updatedAt,
   })
@@ -879,38 +789,68 @@ function normalizeStoredWorkspaceContext(
   }
 }
 
-function applyWorkspaceContextProjection(
+/**
+ * workspace context 与顶层 session 视图之间「同名逐字 round-trip」的字段清单——
+ * 单一真实来源。project（context→view）与 pick（view→context）两个方向都由它驱动，
+ * 机械保证两边永远全等，杜绝「某字段只加在一边、切换时悄悄丢失」的反复回归。
+ *
+ * 名称不一致或需派生的字段（space / projectRef↔rootPath / pureChatMode / goalMode 的
+ * System 覆盖 / title / updatedAt）不在此列，由各调用点显式处理。
+ */
+const WORKSPACE_CONTEXT_VIEW_FIELDS = [
+  'messages',
+  'messageRunMarkers',
+  'goalMode',
+  'selectedProvider',
+  'selectedModel',
+  'workspaceVersion',
+  'isStreaming',
+  'runtime',
+  'contextView',
+  'contextViewStore',
+  'trace',
+  'turnContexts',
+  'debugNetworkTrace',
+  'debugIpcTrace',
+  'executionGraph',
+  'workerThreads',
+  'crewAgentRuns',
+  'checkpoints',
+  'headSnapshot',
+  'branches',
+  'activeBranchId',
+  'workspaceSourceRoot',
+  'messagePaging',
+] as const satisfies ReadonlyArray<keyof ChatWorkspaceContext & keyof ChatSession>
+
+type WorkspaceContextStateFields = Pick<
+  ChatWorkspaceContext,
+  (typeof WORKSPACE_CONTEXT_VIEW_FIELDS)[number]
+>
+
+/** 从 session 视图或 context 中提取同名逐字字段（两个方向共用，保证对称）。 */
+function pickWorkspaceContextViewFields(
+  source: Pick<ChatSession, (typeof WORKSPACE_CONTEXT_VIEW_FIELDS)[number]>
+): WorkspaceContextStateFields {
+  const result = {} as Record<string, unknown>
+  for (const field of WORKSPACE_CONTEXT_VIEW_FIELDS) {
+    result[field] = source[field]
+  }
+  return result as WorkspaceContextStateFields
+}
+
+function applyWorkspaceContextView(
   session: ChatSession,
   context: ChatWorkspaceContext
 ): ChatSession {
   return {
     ...session,
-    goalMode: context.space === WorkspaceSpaceKind.System ? false : context.goalMode,
+    ...pickWorkspaceContextViewFields(context),
+    // 名称不一致 / 需派生的字段显式覆盖（须在 spread 之后）。
     space: context.space,
     pureChatMode: context.space === WorkspaceSpaceKind.System,
-    selectedProvider: context.selectedProvider,
-    selectedModel: context.selectedModel,
-    workspaceVersion: context.workspaceVersion,
+    goalMode: context.space === WorkspaceSpaceKind.System ? false : context.goalMode,
     projectRef: context.rootPath,
-    messages: context.messages,
-    messageRunMarkers: context.messageRunMarkers,
-    isStreaming: context.isStreaming,
-    runtime: context.runtime,
-    contextView: context.contextView,
-    contextViewStore: context.contextViewStore,
-    trace: context.trace,
-    turnContexts: context.turnContexts,
-    debugNetworkTrace: context.debugNetworkTrace,
-    debugIpcTrace: context.debugIpcTrace,
-    executionGraph: context.executionGraph,
-    workerThreads: context.workerThreads,
-    crewAgentRuns: context.crewAgentRuns,
-    checkpoints: context.checkpoints,
-    headSnapshot: context.headSnapshot,
-    branches: context.branches,
-    activeBranchId: context.activeBranchId,
-    workspaceSourceRoot: context.workspaceSourceRoot,
-    messagePaging: context.messagePaging,
   }
 }
 
@@ -1405,7 +1345,7 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
     ) ?? workspaceContextState.workspaceContexts[0]
 
   return activeWorkspaceContext
-    ? applyWorkspaceContextProjection(sessionWithWorkspaceContexts, activeWorkspaceContext)
+    ? applyWorkspaceContextView(sessionWithWorkspaceContexts, activeWorkspaceContext)
     : sessionWithWorkspaceContexts
 }
 
@@ -1459,91 +1399,37 @@ function pushTimeline(
   })
 }
 
-type WorkspaceContextProjectionFields = Pick<
-  ChatWorkspaceContext,
-  | 'messages'
-  | 'messageRunMarkers'
-  | 'goalMode'
-  | 'selectedProvider'
-  | 'selectedModel'
-  | 'workspaceVersion'
-  | 'isStreaming'
-  | 'runtime'
-  | 'contextView'
-  | 'contextViewStore'
-  | 'trace'
-  | 'turnContexts'
-  | 'debugNetworkTrace'
-  | 'debugIpcTrace'
-  | 'executionGraph'
-  | 'workerThreads'
-  | 'crewAgentRuns'
-  | 'checkpoints'
-  | 'headSnapshot'
-  | 'branches'
-  | 'activeBranchId'
-  | 'workspaceSourceRoot'
-  | 'messagePaging'
->
-
-function pickWorkspaceContextProjection(session: ChatSession): WorkspaceContextProjectionFields {
-  return {
-    goalMode: session.goalMode,
-    selectedProvider: session.selectedProvider,
-    selectedModel: session.selectedModel,
-    workspaceVersion: session.workspaceVersion,
-    messages: session.messages,
-    messageRunMarkers: session.messageRunMarkers,
-    isStreaming: session.isStreaming,
-    runtime: session.runtime,
-    contextView: session.contextView,
-    contextViewStore: session.contextViewStore,
-    trace: session.trace,
-    turnContexts: session.turnContexts,
-    debugNetworkTrace: session.debugNetworkTrace,
-    debugIpcTrace: session.debugIpcTrace,
-    executionGraph: session.executionGraph,
-    workerThreads: session.workerThreads,
-    crewAgentRuns: session.crewAgentRuns,
-    checkpoints: session.checkpoints,
-    headSnapshot: session.headSnapshot,
-    branches: session.branches,
-    activeBranchId: session.activeBranchId,
-    workspaceSourceRoot: session.workspaceSourceRoot,
-    messagePaging: session.messagePaging,
-  }
+function pickWorkspaceContextStateFromSessionView(session: ChatSession): WorkspaceContextStateFields {
+  return pickWorkspaceContextViewFields(session)
 }
 
-function normalizeWorkspaceContextsForSnapshot(session: ChatSession): ChatWorkspaceContext[] {
-  const existing = isArray(session.workspaceContexts) ? session.workspaceContexts : []
-  const activeWorkspaceContextId = isNonBlankString(session.activeWorkspaceContextId)
-    ? session.activeWorkspaceContextId
-    : null
-  const activeProjection = pickWorkspaceContextProjection(session)
+export function syncSessionActiveWorkspaceContext(session: ChatSession): ChatSession {
+  const activeWorkspaceContextId = session.activeWorkspaceContextId.trim()
+  if (activeWorkspaceContextId.isBlank) return session
 
-  return existing.map((context) =>
-    context.id === activeWorkspaceContextId
-      ? {
-          ...context,
-          title: context.title || session.title || 'Workspace',
-          space: session.space,
-          rootPath: session.projectRef ?? context.rootPath,
-          updatedAt: session.updatedAt,
-          ...activeProjection,
-        }
-      : context
+  const activeContext = session.workspaceContexts.find(
+    (context) => context.id === activeWorkspaceContextId
   )
-}
+  if (!activeContext) return session
+  // 仅当顶层视图确为更新的提交（updatedAt 推进过 active context）才回灌规范态：
+  // 真实写入一律走 updateSessionWorkspaceContext 并推进 updatedAt，因此该门控不会丢失
+  // 已提交改动；它同时保证「未推进 updatedAt 的陈旧顶层投影」不会在切换时覆盖 outgoing context。
+  if (session.updatedAt <= activeContext.updatedAt) return session
 
-function normalizeSessionForWorkspaceContextSnapshot(session: ChatSession): ChatSession {
-  const workspaceContexts = normalizeWorkspaceContextsForSnapshot(session)
-  const activeWorkspaceContextId =
-    workspaceContexts.find((context) => context.id === session.activeWorkspaceContextId)?.id ??
-    session.activeWorkspaceContextId
+  const syncedContext: ChatWorkspaceContext = {
+    ...activeContext,
+    title: activeContext.title || session.title || 'Workspace',
+    space: session.space,
+    rootPath: session.projectRef ?? activeContext.rootPath,
+    updatedAt: session.updatedAt,
+    ...pickWorkspaceContextStateFromSessionView(session),
+  }
+
   return {
     ...session,
-    activeWorkspaceContextId,
-    workspaceContexts,
+    workspaceContexts: session.workspaceContexts.map((context) =>
+      context.id === activeWorkspaceContextId ? syncedContext : context
+    ),
   }
 }
 
@@ -1554,13 +1440,32 @@ export function selectSessionWorkspaceContext(
   const normalizedContextId = contextId.trim()
   if (!normalizedContextId) return session
 
-  const synced = normalizeSessionForWorkspaceContextSnapshot(session)
+  const synced = syncSessionActiveWorkspaceContext(session)
   const target = synced.workspaceContexts.find((context) => context.id === normalizedContextId)
   if (!target) return synced
 
-  return applyWorkspaceContextProjection(
+  return applyWorkspaceContextView(
     {
       ...synced,
+      activeWorkspaceContextId: target.id,
+    },
+    target
+  )
+}
+
+export function deriveSessionWorkspaceContextView(
+  session: ChatSession,
+  contextId: string
+): ChatSession {
+  const normalizedContextId = contextId.trim()
+  if (!normalizedContextId) return session
+
+  const target = session.workspaceContexts.find((context) => context.id === normalizedContextId)
+  if (!target) return session
+
+  return applyWorkspaceContextView(
+    {
+      ...session,
       activeWorkspaceContextId: target.id,
     },
     target
@@ -1571,7 +1476,7 @@ export function canSelectSessionWorkspaceContext(session: ChatSession): boolean 
   return !!session
 }
 
-export function updateSessionWorkspaceContextProjection(
+export function updateSessionWorkspaceContext(
   session: ChatSession,
   contextId: string,
   updater: (session: ChatSession) => ChatSession
@@ -1579,40 +1484,40 @@ export function updateSessionWorkspaceContextProjection(
   const normalizedContextId = contextId.trim()
   if (!normalizedContextId) return session
 
-  const synced = normalizeSessionForWorkspaceContextSnapshot(session)
+  const synced = syncSessionActiveWorkspaceContext(session)
   const targetContext = synced.workspaceContexts.find(
     (context) => context.id === normalizedContextId
   )
   if (!targetContext) return synced
 
-  const targetProjection = applyWorkspaceContextProjection(
+  const targetView = applyWorkspaceContextView(
     {
       ...synced,
       activeWorkspaceContextId: targetContext.id,
     },
     targetContext
   )
-  const updatedProjection = updater(targetProjection)
+  const updatedView = updater(targetView)
   const updatedContext: ChatWorkspaceContext = {
     ...targetContext,
-    title: targetContext.title || updatedProjection.title || 'Workspace',
-    space: updatedProjection.space,
-    rootPath: updatedProjection.projectRef,
-    updatedAt: updatedProjection.updatedAt,
-    ...pickWorkspaceContextProjection(updatedProjection),
+    title: targetContext.title || updatedView.title || 'Workspace',
+    space: updatedView.space,
+    rootPath: updatedView.projectRef,
+    updatedAt: updatedView.updatedAt,
+    ...pickWorkspaceContextStateFromSessionView(updatedView),
   }
   const workspaceContexts = synced.workspaceContexts.map((context) =>
     context.id === targetContext.id ? updatedContext : context
   )
   const withUpdatedContext: ChatSession = {
     ...synced,
-    updatedAt: Math.max(synced.updatedAt, updatedProjection.updatedAt),
+    updatedAt: Math.max(synced.updatedAt, updatedView.updatedAt),
     workspaceContexts,
   }
 
   if (synced.activeWorkspaceContextId !== targetContext.id) return withUpdatedContext
 
-  return applyWorkspaceContextProjection(withUpdatedContext, updatedContext)
+  return applyWorkspaceContextView(withUpdatedContext, updatedContext)
 }
 
 export function rewindSessionWorkspaceContextBeforeMessage(
@@ -1622,7 +1527,7 @@ export function rewindSessionWorkspaceContextBeforeMessage(
   now: number = Date.now()
 ): Nullable<RewindSessionBeforeMessageResult> {
   const rewindResult: { current: Nullable<RewindSessionBeforeMessageResult> } = { current: null }
-  const nextSession = updateSessionWorkspaceContextProjection(session, contextId, (contextSession) => {
+  const nextSession = updateSessionWorkspaceContext(session, contextId, (contextSession) => {
     rewindResult.current = rewindSessionBeforeMessage(contextSession, messageId, now)
     return rewindResult.current?.session ?? contextSession
   })
@@ -1647,7 +1552,7 @@ export function selectOrCreateSessionProjectWorkspaceContext(
   const normalizedProjectRef = projectRef.trim()
   if (!normalizedProjectRef) return session
 
-  const synced = normalizeSessionForWorkspaceContextSnapshot(session)
+  const synced = syncSessionActiveWorkspaceContext(session)
   const existing = synced.workspaceContexts.find(
     (context) =>
       context.space === WorkspaceSpaceKind.Project &&
@@ -1671,7 +1576,102 @@ export function selectOrCreateSessionProjectWorkspaceContext(
   return selectSessionWorkspaceContext(sessionWithContext, target.id)
 }
 
-export { normalizeSessionForWorkspaceContextSnapshot as syncSessionActiveWorkspaceContext }
+export function selectOrCreateSessionSystemWorkspaceContext(session: ChatSession): ChatSession {
+  const synced = syncSessionActiveWorkspaceContext(session)
+  const existing = synced.workspaceContexts.find(
+    (context) => context.space === WorkspaceSpaceKind.System
+  )
+  const now = Date.now()
+  const target =
+    existing ??
+    createWorkspaceContext({
+      space: WorkspaceSpaceKind.System,
+      rootPath: null,
+      createdAt: now,
+      updatedAt: now,
+    })
+  const sessionWithContext = existing
+    ? synced
+    : {
+        ...synced,
+        workspaceContexts: [...synced.workspaceContexts, target],
+      }
+
+  return selectSessionWorkspaceContext(sessionWithContext, target.id)
+}
+
+export interface SelectOrCreateSessionBrowserWorkspaceContextOptions {
+  url?: LooseOptional<string>
+  forceNew?: boolean
+}
+
+function getBrowserWorkspaceContextTitle(browserSiteUrl: Nullable<string>): string {
+  return deriveBrowserWorkspaceContextTitle(browserSiteUrl)
+}
+
+export function selectOrCreateSessionBrowserWorkspaceContext(
+  session: ChatSession,
+  options: SelectOrCreateSessionBrowserWorkspaceContextOptions = {}
+): ChatSession {
+  const synced = syncSessionActiveWorkspaceContext(session)
+  const normalizedBrowserSiteUrl = normalizeBrowserWorkspaceContextUrl(options.url)
+  const matchingUrlContext = synced.workspaceContexts.find(
+    (context) =>
+      !options.forceNew &&
+      context.space === WorkspaceSpaceKind.Browser &&
+      normalizedBrowserSiteUrl &&
+      context.browserSiteUrl === normalizedBrowserSiteUrl
+  )
+  const activeEmptyBrowserContext = synced.workspaceContexts.find(
+    (context) =>
+      !options.forceNew &&
+      normalizedBrowserSiteUrl &&
+      context.id === synced.activeWorkspaceContextId &&
+      context.space === WorkspaceSpaceKind.Browser &&
+      !context.browserSiteUrl
+  )
+  const emptyBrowserContext = synced.workspaceContexts.find(
+    (context) =>
+      !options.forceNew &&
+      !normalizedBrowserSiteUrl &&
+      context.space === WorkspaceSpaceKind.Browser &&
+      !context.browserSiteUrl
+  )
+  const existing = matchingUrlContext ?? activeEmptyBrowserContext ?? emptyBrowserContext
+  const now = Date.now()
+  const target =
+    existing && normalizedBrowserSiteUrl && !existing.browserSiteUrl
+      ? {
+          ...existing,
+          title: existing.title === 'Browser'
+            ? getBrowserWorkspaceContextTitle(normalizedBrowserSiteUrl)
+            : existing.title,
+          browserSiteUrl: normalizedBrowserSiteUrl,
+          updatedAt: now,
+        }
+    : existing ??
+        createWorkspaceContext({
+          title: getBrowserWorkspaceContextTitle(normalizedBrowserSiteUrl),
+          space: WorkspaceSpaceKind.Browser,
+          rootPath: null,
+          browserSiteUrl: normalizedBrowserSiteUrl,
+          createdAt: now,
+          updatedAt: now,
+        })
+  const sessionWithContext = existing
+    ? {
+        ...synced,
+        workspaceContexts: synced.workspaceContexts.map((context) =>
+          context.id === target.id ? target : context
+        ),
+      }
+    : {
+        ...synced,
+        workspaceContexts: [...synced.workspaceContexts, target],
+      }
+
+  return selectSessionWorkspaceContext(sessionWithContext, target.id)
+}
 
 function stripHeadSnapshotMessages(value: unknown): unknown {
   if (!isObject(value)) return value
@@ -1746,7 +1746,7 @@ function collectWorkspaceContextWorkerThreads(session: ChatSession): Array<Recor
 export function serializeSessionForDiskSnapshot(
   session: ChatSession
 ): ChatSessionStateSaveSnapshot {
-  const normalizedSession = normalizeSessionForWorkspaceContextSnapshot(session)
+  const normalizedSession = syncSessionActiveWorkspaceContext(session)
   const stored = JSON.parse(serializeSessionForDisk(normalizedSession)) as Record<string, unknown>
   const timelines: ChatSessionStateTimelineSnapshot[] = []
   const activeBranchId = normalizedSession.activeBranchId || 'active'

@@ -94,3 +94,108 @@ test('space switcher menu only disables the active workspace and add-project dur
   assert.equal(actions.find((action) => action.kind === 'browser-site')?.disabled, false)
   assert.equal(actions.find((action) => action.kind === 'add-project')?.disabled, true)
 })
+
+test('space switcher menu exposes browser workspace contexts as addressable targets', () => {
+  const actions = resolveChatSpaceSwitcherMenuActions({
+    currentSession: {
+      id: 'session-a',
+      kind: 'chat',
+      projectRef: '/repo-a',
+      activeWorkspaceContextId: 'ctx-browser-docs',
+      workspaceContexts: [
+        {
+          id: 'ctx-system',
+          space: WorkspaceSpaceKind.System,
+          title: 'System',
+          rootPath: null,
+          browserSiteUrl: null,
+        },
+        {
+          id: 'ctx-browser-docs',
+          space: WorkspaceSpaceKind.Browser,
+          title: 'docs.example.com',
+          rootPath: null,
+          browserSiteUrl: 'https://docs.example.com/guide',
+        },
+        {
+          id: 'ctx-browser-app',
+          space: WorkspaceSpaceKind.Browser,
+          title: 'app.example.com',
+          rootPath: null,
+          browserSiteUrl: 'https://app.example.com/dashboard',
+        },
+      ],
+    },
+    workspace: {
+      ...workspace,
+      activeBrowserSiteContext: null,
+      browserSiteUrls: [],
+      isMutating: false,
+      isSystemWorkspaceActive: false,
+    },
+    t,
+  })
+
+  assert.deepEqual(
+    actions
+      .filter((action) => action.kind === 'browser-site')
+      .map((action) => [
+        action.targetContextId,
+        action.targetUrl,
+        action.active,
+        action.disabled,
+      ]),
+    [
+      ['ctx-browser-docs', 'https://docs.example.com/guide', true, true],
+      ['ctx-browser-app', 'https://app.example.com/dashboard', false, false],
+    ]
+  )
+})
+
+test('browser workspace context active state is keyed by context id instead of site host', () => {
+  const actions = resolveChatSpaceSwitcherMenuActions({
+    currentSession: {
+      id: 'session-a',
+      kind: 'chat',
+      projectRef: '/repo-a',
+      activeWorkspaceContextId: 'ctx-browser-guide',
+      workspaceContexts: [
+        {
+          id: 'ctx-browser-guide',
+          space: WorkspaceSpaceKind.Browser,
+          title: 'guide',
+          rootPath: null,
+          browserSiteUrl: 'https://docs.example.com/guide',
+        },
+        {
+          id: 'ctx-browser-api',
+          space: WorkspaceSpaceKind.Browser,
+          title: 'api',
+          rootPath: null,
+          browserSiteUrl: 'https://docs.example.com/api',
+        },
+      ],
+    },
+    workspace: {
+      ...workspace,
+      activeBrowserSiteContext: {
+        url: 'https://docs.example.com/guide',
+        workspaceRoot: '/browser-workspace',
+      },
+      browserSiteUrls: [],
+      isMutating: false,
+      isSystemWorkspaceActive: false,
+    },
+    t,
+  })
+
+  assert.deepEqual(
+    actions
+      .filter((action) => action.kind === 'browser-site')
+      .map((action) => [action.targetContextId, action.active, action.disabled]),
+    [
+      ['ctx-browser-guide', true, true],
+      ['ctx-browser-api', false, false],
+    ]
+  )
+})

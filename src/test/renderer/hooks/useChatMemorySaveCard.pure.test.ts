@@ -21,7 +21,7 @@ import {
 } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
 import {
   selectSessionWorkspaceContext,
-  updateSessionWorkspaceContextProjection,
+  updateSessionWorkspaceContext,
 } from '../../../renderer/src/hooks/chat/state/session/chatSessionState'
 
 function assistantMessage(id: string, text: string): ChatSession['messages'][number] {
@@ -104,7 +104,7 @@ test('memory save cards append only to the workspace context from the finished e
     messages: beta.messages,
   }
 
-  const updated = updateSessionWorkspaceContextProjection(session, 'ctx-alpha', (contextSession) =>
+  const updated = updateSessionWorkspaceContext(session, 'ctx-alpha', (contextSession) =>
     appendMemorySaveCardToSession(contextSession, finishedEvent())
   )
 

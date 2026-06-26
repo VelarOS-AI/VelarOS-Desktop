@@ -62,7 +62,7 @@ function loadToolCallBlockModule(): Promise<ToolCallBlockModule> {
   return toolCallBlockModulePromise
 }
 
-function preloadToolActivityRenderer(): Promise<void> {
+export function preloadToolActivityRenderer(): Promise<void> {
   return loadToolCallBlockModule().then(() => undefined)
 }
 

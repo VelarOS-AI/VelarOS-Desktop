@@ -1,10 +1,13 @@
 import { useEffect } from 'react'
 
+import type { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { Result } from '@velaros/core/result'
 import type { SystemOverview } from '@velaros/core/types'
 
 interface WorkspaceRootSyncApi {
   setActiveWorkspaceRoot: (sessionId: string, path: string) => Promise<Result<SystemOverview>>
+  setSystemWorkspaceActive?: (sessionId: string) => Promise<Result<SystemOverview>>
+  enterBrowserSite?: (sessionId: string, url: string) => Promise<Result<SystemOverview>>
 }
 
 export function useChatWorkspaceSessionSyncEffect(params: {
@@ -12,6 +15,8 @@ export function useChatWorkspaceSessionSyncEffect(params: {
   sessionId: string
   workspaceVersion: number
   activeWorkspaceContextRootPath?: LooseOptional<string>
+  activeWorkspaceContextBrowserSiteUrl?: LooseOptional<string>
+  activeWorkspaceContextSpace?: LooseOptional<WorkspaceSpaceKind>
   workspaceRootApi?: WorkspaceRootSyncApi
   ensureSessionWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
 }): void {
@@ -20,6 +25,8 @@ export function useChatWorkspaceSessionSyncEffect(params: {
     sessionId,
     workspaceVersion,
     activeWorkspaceContextRootPath,
+    activeWorkspaceContextBrowserSiteUrl,
+    activeWorkspaceContextSpace,
     workspaceRootApi,
     ensureSessionWorkspacePayloadsHydrated,
   } = params
@@ -35,6 +42,8 @@ export function useChatWorkspaceSessionSyncEffect(params: {
       void module.syncWorkspaceForActiveChatSession(sessionId, {
         ensureWorkspacePayloadsHydrated: ensureSessionWorkspacePayloadsHydrated,
         activeWorkspaceContextRootPath,
+        activeWorkspaceContextBrowserSiteUrl,
+        activeWorkspaceContextSpace,
         workspaceRootApi,
       })
     })
@@ -44,6 +53,8 @@ export function useChatWorkspaceSessionSyncEffect(params: {
     }
   }, [
     activeWorkspaceContextRootPath,
+    activeWorkspaceContextBrowserSiteUrl,
+    activeWorkspaceContextSpace,
     enabled,
     ensureSessionWorkspacePayloadsHydrated,
     sessionId,

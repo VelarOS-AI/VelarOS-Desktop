@@ -32,7 +32,7 @@ function message(id: string): ChatSession['messages'][number] {
   }
 }
 
-test('older message paging prepends into the active workspace context projection', () => {
+test('older message paging prepends into the active workspace context', () => {
   const base = createFreshSession({
     id: 'session-paging-context',
     createdAt: 100,

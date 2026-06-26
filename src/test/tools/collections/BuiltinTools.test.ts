@@ -214,6 +214,63 @@ test('update_plan is available only when plan prompt feature is enabled', () => 
   assert.equal(builtinTools.update_plan.isAvailable?.(createContext(['plan'])), true)
 })
 
+test('update_plan resolves lifecycle when every visible plan step is terminal', async () => {
+  const { artifacts, ctx } = createPlanToolTestContext()
+
+  const result = await builtinTools.update_plan.execute(
+    {
+      plan: [
+        { id: 'verify', step: '跑回归验证', status: 'failed' },
+        { id: 'cleanup', step: '清理无效路径', status: 'skipped' },
+      ],
+    },
+    ctx
+  )
+
+  assert.equal((result as any).activeContextStatus, 'completed')
+  assert.equal(artifacts[0]?.status, 'completed')
+})
+
+test('update_plan can run concurrently and complete multiple visible plan steps', async () => {
+  const { ctx, execution } = createPlanToolTestContext()
+
+  assert.equal(builtinTools.update_plan.isConcurrencySafe?.({} as any), true)
+
+  await builtinTools.update_plan.execute(
+    {
+      plan: [
+        { id: 'inspect', step: '核对当前实现', status: 'in_progress' },
+        { id: 'edit', step: '修改计划逻辑', status: 'pending' },
+        { id: 'verify', step: '跑回归验证', status: 'pending' },
+      ],
+    },
+    ctx
+  )
+
+  const result = await builtinTools.update_plan.execute(
+    {
+      complete_step: ['inspect', 'edit'],
+      evidence: [{ kind: 'manual', summary: '已人工核对两个步骤都完成' }],
+    },
+    ctx
+  )
+
+  assert.deepEqual(
+    execution.getCurrentPlan().map((step) => [step.id, step.status]),
+    [
+      ['inspect', 'completed'],
+      ['edit', 'completed'],
+      ['verify', 'in_progress'],
+    ]
+  )
+  assert.deepEqual(
+    (result as any).completedSteps.map((step: any) => step.id),
+    ['inspect', 'edit']
+  )
+  assert.equal((result as any).completedStep?.id, 'edit')
+  assert.equal((result as any).promotedStep?.id, 'verify')
+})
+
 test('update_plan complete_step advances the visible execution plan', async () => {
   const { artifacts, ctx, execution } = createPlanToolTestContext()
 

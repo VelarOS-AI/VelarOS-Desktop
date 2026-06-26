@@ -20,20 +20,20 @@ import type { ChatStreamingSessionRegistry } from './types'
 
 interface UseChatStreamingTypingFlushOptions {
   registry: ChatStreamingSessionRegistry
-  updateSession: (sessionId: string, updater: (session: ChatSession) => ChatSession) => void
-  onRunCompleted?: (sessionId: string, completedSession: ChatSession) => void
+  updateSession: (streamScopeId: string, updater: (session: ChatSession) => ChatSession) => void
+  onRunCompleted?: (streamScopeId: string, completedSession: ChatSession) => void
 }
 
 export interface ChatStreamingTypingFlushApi {
   applyTextDeltaToSession: (
-    sessionId: string,
+    streamScopeId: string,
     pending: PendingStreamSessionState,
     text: string
   ) => void
-  finalizePendingStop: (sessionId: string) => void
-  flushPendingTextDelta: (sessionId: string, immediate?: boolean) => void
+  finalizePendingStop: (streamScopeId: string) => void
+  flushPendingTextDelta: (streamScopeId: string, immediate?: boolean) => void
   /** 把一段正文增量应用到 session（htmlArtifact 感知）。供起搏器逐块吐字。 */
-  applyTextChunk: (sessionId: string, text: string) => void
+  applyTextChunk: (streamScopeId: string, text: string) => void
 }
 
 export function useChatStreamingTypingFlush({
@@ -45,36 +45,36 @@ export function useChatStreamingTypingFlush({
   const { getPendingStreamState, markSessionStreaming, clearPendingStreamState } = registry
 
   const applyTextDeltaToSession = useMemoizedFn(
-    (sessionId: string, pending: PendingStreamSessionState, text: string): void => {
+    (streamScopeId: string, pending: PendingStreamSessionState, text: string): void => {
       if (!text) return
 
       pending.emittedTextTail = appendStreamingMarkdownTextTail(pending.emittedTextTail, text)
-      updateSession(sessionId, (session) =>
+      updateSession(streamScopeId, (session) =>
         applyHtmlArtifactProtocolDeltaToSession(session, pending.htmlArtifactProtocolState, text)
       )
     }
   )
 
   const finalizeHtmlArtifactProtocol = useMemoizedFn(
-    (sessionId: string, pending: PendingStreamSessionState): void => {
-      updateSession(sessionId, (session) =>
+    (streamScopeId: string, pending: PendingStreamSessionState): void => {
+      updateSession(streamScopeId, (session) =>
         finalizeHtmlArtifactProtocolSession(session, pending.htmlArtifactProtocolState)
       )
     }
   )
 
-  const finalizePendingStop = useMemoizedFn((sessionId: string): void => {
-    const pending = s.streamSessions.get(sessionId)
+  const finalizePendingStop = useMemoizedFn((streamScopeId: string): void => {
+    const pending = s.streamSessions.get(streamScopeId)
     if (!pending) return
 
     if (pending.pendingMarkdownBlock && (pending.pendingDonePayload || pending.pendingStreamEnd)) {
-      applyTextDeltaToSession(sessionId, pending, pending.pendingMarkdownBlock.text)
+      applyTextDeltaToSession(streamScopeId, pending, pending.pendingMarkdownBlock.text)
       pending.pendingMarkdownBlock = null
     }
 
     if (pending.pendingTextDelta || pending.pendingMarkdownBlock) return
 
-    finalizeHtmlArtifactProtocol(sessionId, pending)
+    finalizeHtmlArtifactProtocol(streamScopeId, pending)
 
     const donePayload = pending.pendingDonePayload
     if (donePayload) {
@@ -82,7 +82,7 @@ export function useChatStreamingTypingFlush({
 
       let shouldStopStreaming = false
       let completedSession: Nullable<ChatSession> = null
-      updateSession(sessionId, (session) => {
+      updateSession(streamScopeId, (session) => {
         const result = applyStreamStateToSession(session, donePayload)
         shouldStopStreaming = !!result.shouldStopStreaming
         completedSession = result.session
@@ -90,12 +90,11 @@ export function useChatStreamingTypingFlush({
       })
 
       if (shouldStopStreaming) {
-        markSessionStreaming(sessionId, false)
-        clearPendingStreamState(sessionId)
+        markSessionStreaming(streamScopeId, false)
+        clearPendingStreamState(streamScopeId)
         if (completedSession) {
-          onRunCompleted?.(sessionId, completedSession)
+          onRunCompleted?.(streamScopeId, completedSession)
         }
-        s.streamWorkspaceContextIds.delete(sessionId)
       }
       return
     }
@@ -103,22 +102,21 @@ export function useChatStreamingTypingFlush({
     if (pending.pendingStreamEnd) {
       pending.pendingStreamEnd = false
       let completedSession: Nullable<ChatSession> = null
-      updateSession(sessionId, (session) => {
+      updateSession(streamScopeId, (session) => {
         completedSession = applyStreamEndToSession(session)
         return completedSession
       })
-      markSessionStreaming(sessionId, false)
-      clearPendingStreamState(sessionId)
+      markSessionStreaming(streamScopeId, false)
+      clearPendingStreamState(streamScopeId)
       if (completedSession) {
-        onRunCompleted?.(sessionId, completedSession)
+        onRunCompleted?.(streamScopeId, completedSession)
       }
-      s.streamWorkspaceContextIds.delete(sessionId)
     }
   })
 
   /** 一次性把 pending 文本全部释放到 session（终止 / replay / await / 起搏器 forceDrain 用）。 */
-  const flushPendingTextDelta = useMemoizedFn((sessionId: string, _immediate = true): void => {
-    const pending = getPendingStreamState(sessionId)
+  const flushPendingTextDelta = useMemoizedFn((streamScopeId: string, _immediate = true): void => {
+    const pending = getPendingStreamState(streamScopeId)
 
     if (isPresent(pending.textFlushFrame)) {
       pending.textFlushFrame.cancel()
@@ -137,14 +135,14 @@ export function useChatStreamingTypingFlush({
     pending.pendingTextDelta = result.pendingText
     pending.pendingMarkdownBlock = result.blockBuffer
     if (result.emitText) {
-      applyTextDeltaToSession(sessionId, pending, result.emitText)
+      applyTextDeltaToSession(streamScopeId, pending, result.emitText)
     }
   })
 
-  const applyTextChunk = useMemoizedFn((sessionId: string, text: string): void => {
+  const applyTextChunk = useMemoizedFn((streamScopeId: string, text: string): void => {
     if (!text) return
-    const pending = getPendingStreamState(sessionId)
-    applyTextDeltaToSession(sessionId, pending, text)
+    const pending = getPendingStreamState(streamScopeId)
+    applyTextDeltaToSession(streamScopeId, pending, text)
   })
 
   return {

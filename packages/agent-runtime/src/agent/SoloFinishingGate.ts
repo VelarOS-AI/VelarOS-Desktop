@@ -100,7 +100,7 @@ interface SoloExecutionPlanFinishingState {
 const RepeatedFinishingGateBlockLimit = 3
 
 function isExecutionPlanStepResolved(step: Pick<ExecutionTaskPlanStep, 'status'>): boolean {
-  return step.status === 'completed' || step.status === 'skipped'
+  return step.status === 'completed' || step.status === 'skipped' || step.status === 'failed'
 }
 
 function createSoloFinishingGateBlockTracker(): SoloFinishingGateBlockTracker {

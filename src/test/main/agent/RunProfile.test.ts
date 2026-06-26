@@ -740,7 +740,7 @@ test('run profiles act as full run profile presets', () => {
       requestPolicy: {
         temperature: 0.2,
         topP: 0.9,
-        maxOutputTokens: 16_384,
+        maxOutputTokens: 32_768,
       },
       autoCategories: [],
     }
@@ -763,7 +763,7 @@ test('run profiles act as full run profile presets', () => {
   assert.equal(RunProfileDefinitions.balanced.budget.maxToolCount, 160)
   assert.equal(RunProfileDefinitions.balanced.budget.maxSystemPromptChars, 220_000)
   assert.equal(RunProfileDefinitions.balanced.budget.maxToolSchemaChars, 360_000)
-  assert.equal(RunProfileDefinitions.balanced.defaults.modelRequestPolicy.maxOutputTokens, 16_384)
+  assert.equal(RunProfileDefinitions.balanced.defaults.modelRequestPolicy.maxOutputTokens, 32_768)
   assert.equal(RunProfileDefinitions.expanded.budget.maxToolCount, null)
   assert.equal(RunProfileDefinitions.expanded.budget.maxSystemPromptChars, null)
   assert.equal(RunProfileDefinitions.expanded.budget.maxToolSchemaChars, null)

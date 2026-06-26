@@ -49,6 +49,7 @@ test('PureChatExecutionService uses openPureChatStream without tools', async () 
   } = {
     turnContext: null,
   }
+  const runtimeEvents: ChatRuntimeEvent[] = []
   const service = new PureChatExecutionService(
     {
       runManagedExecution: async (
@@ -59,7 +60,7 @@ test('PureChatExecutionService uses openPureChatStream without tools', async () 
         await run({
           abortController: new AbortController(),
           events: {
-            emitRuntime: () => undefined,
+            emitRuntime: (event: ChatRuntimeEvent) => runtimeEvents.push(event),
             emitTextDelta: () => undefined,
             emitTurnContext: (payload: StreamTurnContextPayload) => {
               captured.turnContext = payload
@@ -145,6 +146,12 @@ test('PureChatExecutionService uses openPureChatStream without tools', async () 
   assert.ok(turnContext)
   assert.equal(turnContext.systemPrompt, capturedSystem)
   assert.equal(capturedWorkspaceContextId, 'ctx-pure')
+  assert.deepEqual(
+    runtimeEvents
+      .filter((event) => event.kind === 'phase')
+      .map((event) => event.teamPhase),
+    ['building-prompt', 'requesting-model']
+  )
 })
 
 test('PureChatExecutionService times out stalled model streams', async () => {

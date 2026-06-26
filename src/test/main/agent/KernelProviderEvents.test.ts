@@ -23,6 +23,9 @@ import {
   StreamConsumer,
 } from '@velaros/agent-runtime'
 import { AppError } from '@velaros/core/error'
+import type { AgentEvent } from '@velaros/core/types'
+
+import { ExecutionEventBus } from '../../../main/execution/Events'
 
 const passthroughSchema = {
   safeParse: (args: Record<string, unknown>) => ({
@@ -198,6 +201,52 @@ test('StreamConsumer mirrors provider stream chunks into ProviderTurnEventReduce
   assert.equal(snapshot.tools[0]?.toolCallId, 'tool-1')
   assert.equal(snapshot.tools[0]?.status, 'pending')
   assert.deepEqual(snapshot.usage, { inputTokens: 3, outputTokens: 4, totalTokens: 7 })
+})
+
+test('StreamConsumer keeps ExecutionEventBus runtime emitter bound after idle reconnect', async () => {
+  async function* fullStream() {
+    await new Promise((resolve) => setTimeout(resolve, 25))
+    yield { type: 'text-delta', text: 'resumed' } as any
+    yield { type: 'finish', finishReason: 'stop' } as any
+  }
+
+  const agentEvents: AgentEvent[] = []
+  const events = new ExecutionEventBus({
+    agent: (event) => agentEvents.push(event),
+  })
+  const consumer = new StreamConsumer({
+    get: () => undefined,
+    getDescriptor: () => null,
+    listAvailable: () => [],
+  } as any)
+
+  const content = await consumer.consumeAssistantStream(
+    fullStream(),
+    {
+      turn: 1,
+      hasToolUse: false,
+      accumulatedText: '',
+      hasVisibleOutput: false,
+    },
+    {
+      abortSignal: new AbortController().signal,
+      executor: {
+        enqueue: () => undefined,
+      },
+      events,
+      idleReconnectDelayMs: 5,
+      model: 'test-model',
+    } as any
+  )
+
+  const runtimeEvents = agentEvents.filter((event) => event.type === 'runtime')
+  assert.ok(runtimeEvents.some((event) => event.payload.kind === 'reconnecting'))
+  assert.ok(
+    runtimeEvents.some(
+      (event) => event.payload.kind === 'phase' && event.payload.teamPhase === 'executing'
+    )
+  )
+  assert.deepEqual(content, [{ type: 'text', text: 'resumed' }])
 })
 
 test('StreamConsumer records abnormal provider finish reasons on visible output', async () => {

@@ -61,7 +61,7 @@ test('app top bar does not render a session title before the workspace control',
   assert.doesNotMatch(styles, /topbar-session-title/u)
 })
 
-test('app top bar renders branch history as a single slot button', () => {
+test('app top bar no longer renders branch history in the top-left workspace slot', () => {
   const source = readRendererFile('App.tsx')
   const controls = readRendererFile('features/chat/surfaces/ChatTopBarControls.tsx')
   const control = readRendererFile('components/chat/ChatSessionBranchTopBarControl.tsx')
@@ -70,7 +70,8 @@ test('app top bar renders branch history as a single slot button', () => {
 
   assert.match(source, /LazyChatTopBarControls/u)
   assert.match(controls, /region === 'dock'[\s\S]*ChatSpaceSwitcher/u)
-  assert.match(controls, /topBarWorkspaceControls[\s\S]*ChatSessionBranchTopBarControl/u)
+  assert.doesNotMatch(controls, /topBarWorkspaceControls/u)
+  assert.doesNotMatch(controls, /ChatSessionBranchTopBarControl/u)
   assert.doesNotMatch(control, /TopBarControlFrame/u)
   assert.doesNotMatch(control, /TopBarControlMain/u)
   assert.doesNotMatch(control, /TopBarControlActionGroup/u)
@@ -103,7 +104,7 @@ test('app delegates chat top bar business controls to the chat surface boundary'
   assert.match(controls, /ChatSpaceSwitcher/u)
   assert.doesNotMatch(controls, /WorkspaceGitCommitControl/u)
   assert.doesNotMatch(controls, /WorkspaceSessionControl/u)
-  assert.match(controls, /ChatSessionBranchTopBarControl/u)
+  assert.doesNotMatch(controls, /ChatSessionBranchTopBarControl/u)
   assert.match(chatPage, /LazyChatWorkspaceStageChrome/u)
   assert.doesNotMatch(stageChrome, /WorkspaceGitCommitControl/u)
   assert.doesNotMatch(stageChrome, /openFullIde/u)

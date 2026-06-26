@@ -37,11 +37,11 @@ import { resolveThinkingTranslationClick } from '@utils/chat/thinkingTranslation
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
-import { saveSessionToDisk } from '../../../state/session/chatSessionDiskIO'
 import {
   applyExecutionFailureToSession,
   applyOptimisticUserMessageToSession,
 } from '../../../state/session/chatExecutionActions'
+import { saveSessionToDisk } from '../../../state/session/chatSessionDiskIO'
 import { shouldPersistChatSessionToDisk } from '../../../state/session/chatSessionPersistencePolicy.pure'
 import {
   appendTraceEvent,
@@ -50,10 +50,11 @@ import {
   genRunId,
   getActiveSession,
   makeTextBlock,
+  deriveSessionWorkspaceContextView,
   selectSessionWorkspaceContext,
   serializeMessages,
   sortSessions,
-  updateSessionWorkspaceContextProjection,
+  updateSessionWorkspaceContext,
 } from '../../../state/session/chatSessionState'
 import { useWorkspaceMutationLock } from '../workspaceMutationLock'
 
@@ -158,7 +159,7 @@ function useStableChatSessionListItems(sessions: readonly ChatSession[]): ChatSe
   return stableItemsRef.current
 }
 
-function listWorkspaceContextProjections(
+function listWorkspaceContextViews(
   session: ChatSession
 ): Array<{ workspaceContextId: string; session: ChatSession }> {
   const contextIds = session.workspaceContexts
@@ -167,7 +168,7 @@ function listWorkspaceContextProjections(
 
   return contextIds.map((workspaceContextId) => ({
     workspaceContextId,
-    session: selectSessionWorkspaceContext(session, workspaceContextId),
+    session: deriveSessionWorkspaceContextView(session, workspaceContextId),
   }))
 }
 
@@ -321,7 +322,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     const session = getActiveSession(stateRef.current)
     const workspaceContextId = session.activeWorkspaceContextId
     updateSession(session.id, (current) =>
-      updateSessionWorkspaceContextProjection(current, workspaceContextId, (contextSession) => ({
+      updateSessionWorkspaceContext(current, workspaceContextId, (contextSession) => ({
         ...contextSession,
         runtime: {
           ...contextSession.runtime,
@@ -345,7 +346,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       compactingScopeIdsRef.current.add(scopeId)
       const now = Date.now()
       updateSession(sessionId, (session) =>
-        updateSessionWorkspaceContextProjection(session, workspaceContextId, (contextSession) => ({
+        updateSessionWorkspaceContext(session, workspaceContextId, (contextSession) => ({
           ...contextSession,
           runtime: {
             ...contextSession.runtime,
@@ -366,7 +367,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
         await ensureSessionWorkspacePayloadsHydrated(sessionId)
         const sourceSession = stateRef.current.sessions.find((entry) => entry.id === sessionId)
         const session = sourceSession
-          ? selectSessionWorkspaceContext(sourceSession, workspaceContextId)
+          ? deriveSessionWorkspaceContextView(sourceSession, workspaceContextId)
           : null
         if (!session || session.messages.isEmpty) {
           throw new RendererError('当前会话没有可压缩的上下文。')
@@ -411,7 +412,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
         const finishedAt = Date.now()
         updateSession(sessionId, (session) =>
-          updateSessionWorkspaceContextProjection(session, workspaceContextId, (current) => {
+          updateSessionWorkspaceContext(session, workspaceContextId, (current) => {
             const nextSession: ChatSession = {
               ...current,
               contextView: view,
@@ -464,7 +465,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
           error: message,
         })
         updateSession(sessionId, (session) =>
-          updateSessionWorkspaceContextProjection(session, workspaceContextId, (contextSession) => ({
+          updateSessionWorkspaceContext(session, workspaceContextId, (contextSession) => ({
             ...contextSession,
             runtime: {
               ...contextSession.runtime,
@@ -494,7 +495,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
     if (session.isStreaming || ACTIVE_CHAT_RUN_STATUSES.has(session.runtime.status)) {
       updateSession(session.id, (current) =>
-        updateSessionWorkspaceContextProjection(current, workspaceContextId, (contextSession) => ({
+        updateSessionWorkspaceContext(current, workspaceContextId, (contextSession) => ({
           ...contextSession,
           runtime: {
             ...contextSession.runtime,
@@ -527,7 +528,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     if (blocker) {
       const workspaceContextId = session.activeWorkspaceContextId
       updateSession(session.id, (current) =>
-        updateSessionWorkspaceContextProjection(current, workspaceContextId, (contextSession) => ({
+        updateSessionWorkspaceContext(current, workspaceContextId, (contextSession) => ({
           ...contextSession,
           trace: appendTraceEvent(
             contextSession.trace,
@@ -542,7 +543,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
     const workspaceContextId = session.activeWorkspaceContextId
     updateSession(session.id, (current) =>
-      updateSessionWorkspaceContextProjection(current, workspaceContextId, (contextSession) => ({
+      updateSessionWorkspaceContext(current, workspaceContextId, (contextSession) => ({
         ...contextSession,
         updatedAt: Date.now(),
         contextView: view,
@@ -569,7 +570,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     updateSession(event.input.sessionId, (session) => {
       const workspaceContextId = event.input.workspaceContextId?.trim()
       if (workspaceContextId)
-        return updateSessionWorkspaceContextProjection(session, workspaceContextId, (contextSession) =>
+        return updateSessionWorkspaceContext(session, workspaceContextId, (contextSession) =>
           appendMemorySaveCardToSession(contextSession, event)
         )
 
@@ -584,7 +585,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
     if (!autoMemoryHydratedRef.current) {
       for (const sourceSession of state.sessions) {
-        for (const { session } of listWorkspaceContextProjections(sourceSession)) {
+        for (const { session } of listWorkspaceContextViews(sourceSession)) {
           const plan = buildAutoMemoryRequestPlan(session)
           if (plan) {
             autoMemoryAttemptedKeysRef.current.add(plan.key)
@@ -596,7 +597,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     }
 
     for (const sourceSession of state.sessions) {
-      for (const { session } of listWorkspaceContextProjections(sourceSession)) {
+      for (const { session } of listWorkspaceContextViews(sourceSession)) {
         const plan = buildAutoMemoryRequestPlan(session)
         if (!plan || autoMemoryAttemptedKeysRef.current.has(plan.key)) {
           continue
@@ -640,7 +641,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   const workspaceMutationLock = useWorkspaceMutationLock(locale)
 
   const {
-    streamingRef,
     pendingClientRequestRef,
     prepareSessionStreamStart,
     interruptActiveStream,
@@ -680,7 +680,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
             updatedAt: Date.now(),
           })
           if (workspaceContextId?.trim()) {
-            const nextSession = updateSessionWorkspaceContextProjection(
+            const nextSession = updateSessionWorkspaceContext(
               session,
               workspaceContextId,
               applySnapshot
@@ -738,7 +738,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
     const workspaceContextId =
       event.workspaceContextId?.trim() || sourceSession.activeWorkspaceContextId
-    const targetSession = selectSessionWorkspaceContext(sourceSession, workspaceContextId)
+    const targetSession = deriveSessionWorkspaceContextView(sourceSession, workspaceContextId)
     const runId = genRunId()
     const timestamp = event.timestamp || Date.now()
     const userMessage: ChatMessage = {
@@ -757,12 +757,12 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
     prepareSessionStreamStart(event.sessionId, {
       htmlArtifactProtocolEnabled: false,
-      workspaceContextId: workspaceContextId,
+      workspaceContextId,
     })
     markSessionStreaming(streamScopeId, true)
     setPendingClientRequest(streamScopeId, requestPayload)
     updateSession(event.sessionId, (session) =>
-      updateSessionWorkspaceContextProjection(session, workspaceContextId, (contextSession) =>
+      updateSessionWorkspaceContext(session, workspaceContextId, (contextSession) =>
         applyOptimisticUserMessageToSession(contextSession, userMessage)
       )
     )
@@ -786,7 +786,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
         markSessionStreaming(streamScopeId, false)
         discardSessionStreamState(streamScopeId)
         updateSession(event.sessionId, (session) =>
-          updateSessionWorkspaceContextProjection(session, workspaceContextId, (contextSession) =>
+          updateSessionWorkspaceContext(session, workspaceContextId, (contextSession) =>
             applyExecutionFailureToSession(contextSession, message)
           )
         )
@@ -836,7 +836,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       if (clickResolution.kind === 'show-original' || clickResolution.kind === 'show-cached') {
         let nextSessionForDisk: Nullable<ChatSession> = null
         updateSession(session.id, (current) => {
-          const nextSession = updateSessionWorkspaceContextProjection(
+          const nextSession = updateSessionWorkspaceContext(
             current,
             workspaceContextId,
             (contextSession) =>
@@ -884,7 +884,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
       let nextSessionForDisk: Nullable<ChatSession> = null
       updateSession(session.id, (current) => {
-        const nextSession = updateSessionWorkspaceContextProjection(
+        const nextSession = updateSessionWorkspaceContext(
           current,
           workspaceContextId,
           (contextSession) =>
@@ -985,9 +985,18 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   const currentSession = getActiveSession(state)
   const currentWorkspaceSession = useMemo(
     () =>
-      selectSessionWorkspaceContext(
+      deriveSessionWorkspaceContextView(
         currentSession,
         currentSession.activeWorkspaceContextId
+      ),
+    [currentSession]
+  )
+  const currentWorkspaceContext = useMemo(
+    () =>
+      toNullable(
+        currentSession.workspaceContexts.find(
+          (context) => context.id === currentSession.activeWorkspaceContextId
+        )
       ),
     [currentSession]
   )
@@ -1012,8 +1021,8 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   useChatQueuedSubmissionDrainEffect({
     nextQueuedSubmission,
     currentSessionId: currentSession.id,
-    runtimeStatus: currentSession.runtime.status,
-    contextCompactionStatus: currentSession.runtime.contextCompaction.status,
+    runtimeStatus: currentWorkspaceSession.runtime.status,
+    contextCompactionStatus: currentWorkspaceSession.runtime.contextCompaction.status,
     activeWorkspaceContextStreamActive: isSessionStreaming(activeWorkspaceContextStreamScopeId),
     sendMessageRef,
     queueDrainVersion,
@@ -1034,7 +1043,9 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     enabled: isDiskSessionHydrated,
     sessionId: currentSession.id,
     workspaceVersion: currentSession.workspaceVersion,
-    activeWorkspaceContextRootPath: currentSession.projectRef,
+    activeWorkspaceContextRootPath: currentWorkspaceSession.projectRef,
+    activeWorkspaceContextBrowserSiteUrl: currentWorkspaceContext?.browserSiteUrl,
+    activeWorkspaceContextSpace: currentWorkspaceSession.space,
     workspaceRootApi: rendererIpc.workspace,
     ensureSessionWorkspacePayloadsHydrated,
   })
@@ -1045,7 +1056,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
   useEffect(() => {
     for (const sourceSession of state.sessions) {
-      for (const { session, workspaceContextId } of listWorkspaceContextProjections(sourceSession)) {
+      for (const { session, workspaceContextId } of listWorkspaceContextViews(sourceSession)) {
       if (
         (session.runtime.contextCompaction.status !== 'pending-after-run' &&
           session.runtime.contextCompaction.status !== 'auto-armed') ||
@@ -1065,7 +1076,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       }
 
       updateSession(session.id, (current) =>
-        updateSessionWorkspaceContextProjection(current, workspaceContextId, (contextSession) => ({
+        updateSessionWorkspaceContext(current, workspaceContextId, (contextSession) => ({
           ...contextSession,
           runtime: {
             ...contextSession.runtime,
@@ -1086,7 +1097,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
   useEffect(() => {
     for (const sourceSession of state.sessions) {
-      for (const { session, workspaceContextId } of listWorkspaceContextProjections(sourceSession)) {
+      for (const { session, workspaceContextId } of listWorkspaceContextViews(sourceSession)) {
       const compactionStatus = session.runtime.contextCompaction.status
       if (
         compactionStatus === 'pending-after-run' ||
@@ -1123,7 +1134,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
       if (session.isStreaming || ACTIVE_CHAT_RUN_STATUSES.has(session.runtime.status)) {
         updateSession(session.id, (current) =>
-          updateSessionWorkspaceContextProjection(current, workspaceContextId, (contextSession) => ({
+          updateSessionWorkspaceContext(current, workspaceContextId, (contextSession) => ({
             ...contextSession,
             runtime: {
               ...contextSession.runtime,
@@ -1218,6 +1229,10 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       selectActiveSessionWorkspaceContext: sessionActions.selectActiveSessionWorkspaceContext,
       selectOrCreateActiveSessionProjectWorkspaceContext:
         sessionActions.selectOrCreateActiveSessionProjectWorkspaceContext,
+      selectOrCreateActiveSessionBrowserWorkspaceContext:
+        sessionActions.selectOrCreateActiveSessionBrowserWorkspaceContext,
+      selectOrCreateActiveSessionSystemWorkspaceContext:
+        sessionActions.selectOrCreateActiveSessionSystemWorkspaceContext,
       bindActiveSessionProject: sessionActions.bindActiveSessionProject,
       setSessionGoalMode: sessionActions.setSessionGoalMode,
       setSessionPureChatMode: sessionActions.setSessionPureChatMode,
@@ -1232,7 +1247,9 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       sessionActions.ensureSessionKind,
       sessionActions.renameSession,
       sessionActions.selectActiveSessionWorkspaceContext,
+      sessionActions.selectOrCreateActiveSessionBrowserWorkspaceContext,
       sessionActions.selectOrCreateActiveSessionProjectWorkspaceContext,
+      sessionActions.selectOrCreateActiveSessionSystemWorkspaceContext,
       sessionActions.selectSession,
       sessionActions.setSessionGoalMode,
       sessionActions.setSessionModel,

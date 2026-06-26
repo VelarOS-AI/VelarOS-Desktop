@@ -16,6 +16,7 @@ import type {
   ChatSessionKind,
   ChatWorkspaceContext,
 } from '@hooks/chat'
+import { normalizeBrowserDisplayUrl } from '@utils/browser/browserAddress.utils'
 
 import { createCheckpointTimeline } from './conversationCheckpoints.pure'
 import { createMainBranch } from './sessionBranches.pure'
@@ -147,6 +148,7 @@ type WorkspaceContextRuntimeFields = Omit<
   | 'title'
   | 'space'
   | 'rootPath'
+  | 'browserSiteUrl'
   | 'goalMode'
   | 'selectedProvider'
   | 'selectedModel'
@@ -195,11 +197,20 @@ function deriveWorkspaceContextTitle(rootPath: Nullable<string>, fallback: strin
   return parts.at(-1) || fallback
 }
 
+function deriveBrowserWorkspaceContextTitle(browserSiteUrl: Nullable<string>): string {
+  if (!browserSiteUrl) return 'Browser'
+  const withoutProtocol = browserSiteUrl.replace(/^[a-z][a-z0-9+.-]*:\/\//iu, '')
+  const hostWithAuth = withoutProtocol.split(/[/?#]/u)[0]?.trim()
+  const host = hostWithAuth?.split('@').pop()?.split(':')[0]?.trim()
+  return host || 'Browser'
+}
+
 export interface CreateWorkspaceContextOptions {
   id?: string
   title?: string
   space?: WorkspaceSpaceKindValue
   rootPath?: LooseOptional<string>
+  browserSiteUrl?: LooseOptional<string>
   goalMode?: boolean
   selectedProvider?: LooseOptional<ChatProviderId>
   selectedModel?: string
@@ -213,6 +224,7 @@ export function createWorkspaceContext({
   title,
   space = WorkspaceSpaceKind.Project,
   rootPath = null,
+  browserSiteUrl = null,
   goalMode = false,
   selectedProvider = null,
   selectedModel = '',
@@ -221,11 +233,20 @@ export function createWorkspaceContext({
   updatedAt = createdAt,
 }: CreateWorkspaceContextOptions = {}): ChatWorkspaceContext {
   const normalizedRootPath = toNullable(rootPath?.trim())
+  const normalizedBrowserSiteUrl =
+    space === WorkspaceSpaceKind.Browser
+      ? toNullable(normalizeBrowserDisplayUrl(browserSiteUrl))
+      : null
   return {
     id,
-    title: title?.trim() || deriveWorkspaceContextTitle(normalizedRootPath, 'Workspace'),
+    title:
+      title?.trim() ||
+      (space === WorkspaceSpaceKind.Browser
+        ? deriveBrowserWorkspaceContextTitle(normalizedBrowserSiteUrl)
+        : deriveWorkspaceContextTitle(normalizedRootPath, 'Workspace')),
     space,
     rootPath: normalizedRootPath,
+    browserSiteUrl: normalizedBrowserSiteUrl,
     goalMode: space === WorkspaceSpaceKind.System ? false : goalMode,
     selectedProvider,
     selectedModel: selectedModel.trim(),
@@ -282,14 +303,14 @@ export function createSession(
     createdAt,
     updatedAt: createdAt,
   })
-  const activeWorkspaceProjection = createWorkspaceContextRuntimeFields(createdAt)
+  const activeWorkspaceFields = createWorkspaceContextRuntimeFields(createdAt)
 
   return {
     ...sessionIdentity,
     ...sessionConfiguration,
     activeWorkspaceContextId: activeWorkspaceContext.id,
     workspaceContexts: [activeWorkspaceContext],
-    ...activeWorkspaceProjection,
+    ...activeWorkspaceFields,
   }
 }
 

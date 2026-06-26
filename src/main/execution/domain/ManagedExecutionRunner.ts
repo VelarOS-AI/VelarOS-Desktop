@@ -134,7 +134,8 @@ class ManagedExecutionRunner {
       params.sourceSessionId,
       params.sourceWorkspaceContextId
     )
-    // TODO[主链路-21]: 同一 chat session 只保留一个活跃执行；新一轮消息会中断旧执行并复用同一 sourceSessionId。
+    // 同一 source scope 只保留一个活跃执行；scope 可细到 workspace context，
+    // 因此同一 chat session 的不同 workspace context 可以并行运行。
     const { abortController, generation, supersededExecutionId } = sourceSessionGuard.start(
       sourceScopeId,
       execution.id

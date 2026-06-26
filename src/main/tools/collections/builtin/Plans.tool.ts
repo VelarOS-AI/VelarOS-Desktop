@@ -15,13 +15,15 @@ import {
 import type { UpdatePlanInput } from './Plans'
 import {
   assertNoUnsignedPlanStepCompletions,
-  completePlanStep,
+  completePlanSteps,
   formatActivePlanContent,
   planLifecycleSchema,
   planStatusSchema,
   resolvePlanLifecycle,
   toUserPlanSteps,
 } from './Plans'
+
+const planStepRefSchema = z.union([z.string().trim().min(1).max(160), z.number().int().positive()])
 
 const planStepEvidenceSchema = z
   .object({
@@ -80,11 +82,15 @@ const updatePlan = defineVelaTool<UpdatePlanInput>({
   forbidden: ['不要为简单单步任务创建计划。'],
   usage: [
     '传完整 plan 列表，而不是增量 patch；可传 explanation 和 lifecycle。',
-    '完成单个步骤传 complete_step + evidence；host 会校验证据、标记该步骤 completed，并在没有进行中步骤时推进下一个 pending。',
+    '完成一个或多个步骤传 complete_step + evidence；complete_step 可为单个步骤引用或步骤引用数组；host 会校验证据、标记步骤 completed，并在没有进行中步骤时推进下一个 pending。',
   ],
   examples: [
     { plan: [{ step: "实现", status: "in_progress" }] },
     { complete_step: '实现', evidence: [{ kind: 'manual', summary: '已人工核对实现路径' }] },
+    {
+      complete_step: ['实现', '验证'],
+      evidence: [{ kind: 'manual', summary: '已人工核对两个步骤完成' }],
+    },
   ],
   notes: ['同一轮还要执行工具时，尽量同批发出。'],
   schema: z
@@ -149,11 +155,11 @@ const updatePlan = defineVelaTool<UpdatePlanInput>({
           })
         ),
       complete_step: z
-        .union([z.string().trim().min(1).max(160), z.number().int().positive()])
+        .union([planStepRefSchema, z.array(planStepRefSchema).min(1).max(12)])
         .optional()
         .describe(
           parameterDescription({
-            description: '要标记完成的步骤 id、标题或 1-based 序号。',
+            description: '要标记完成的一个或多个步骤 id、标题或 1-based 序号。',
           })
         ),
       evidence: z
@@ -182,7 +188,7 @@ const updatePlan = defineVelaTool<UpdatePlanInput>({
     }),
   permissions: [],
   isAvailable: (ctx) => ctx.codingSession.hasPromptFeatureAccess('plan'),
-  isConcurrencySafe: () => false,
+  isConcurrencySafe: () => true,
   execute: async (input, ctx) => {
     ctx.abortSignal.throwIfAborted()
     const execution = ctx.execution!
@@ -205,7 +211,7 @@ const updatePlan = defineVelaTool<UpdatePlanInput>({
       runtimeEvidence: ctx.runtimeEvidence?.list(),
     })
     const stepCompletion = isPresent(input.complete_step)
-      ? completePlanStep(previousUserPlan, input.complete_step)
+      ? completePlanSteps(previousUserPlan, input.complete_step)
       : null
     if (stepCompletion) {
       assertGoalStepHostEvidenceVerified(stepHostEvidence)
@@ -258,6 +264,7 @@ const updatePlan = defineVelaTool<UpdatePlanInput>({
       explanation: toNullable(input.explanation),
       plan,
       completedStep: toNullable(stepCompletion?.completedStep),
+      completedSteps: stepCompletion?.completedSteps ?? [],
       promotedStep: toNullable(stepCompletion?.promotedStep),
       allStepsResolved: toNullable(stepCompletion?.allStepsResolved),
       hostEvidenceStatus: stepHostEvidence.status,

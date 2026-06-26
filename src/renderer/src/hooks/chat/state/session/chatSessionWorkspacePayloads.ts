@@ -527,14 +527,14 @@ export function applyWorkspacePayloadSnapshotToSession(
     }
   }
 
-  const hydratedSessionProjection = hydrateScope(session)
+  const hydratedSessionView = hydrateScope(session)
   const workspaceContexts = isArray(session.workspaceContexts)
     ? session.workspaceContexts.map((context) => hydrateScope(context))
     : session.workspaceContexts
 
   return didChange
     ? {
-        ...hydratedSessionProjection,
+        ...hydratedSessionView,
         workspaceContexts,
       }
     : session

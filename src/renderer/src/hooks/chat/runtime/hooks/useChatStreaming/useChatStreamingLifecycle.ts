@@ -17,8 +17,8 @@ import type {
 import {
   appendTraceEvent,
   createTraceEvent,
-  selectSessionWorkspaceContext,
-  updateSessionWorkspaceContextProjection,
+  deriveSessionWorkspaceContextView,
+  updateSessionWorkspaceContext,
 } from '../../../state/session/chatSessionState'
 import {
   applyHtmlArtifactProtocolDeltaToSession,
@@ -75,7 +75,7 @@ export function useChatStreamingLifecycle({
       toNullable(session?.activeWorkspaceContextId?.trim() || null)
     const streamSession =
       session && streamWorkspaceContextId
-        ? selectSessionWorkspaceContext(session, streamWorkspaceContextId)
+        ? deriveSessionWorkspaceContextView(session, streamWorkspaceContextId)
         : null
     const hasActiveSourceRun =
       !!session &&
@@ -141,26 +141,23 @@ export function useChatStreamingLifecycle({
       getChatStreamConsumer(streamScopeId).markUserAborted()
       markSessionStreaming(streamScopeId, false)
       clearPendingStreamState(streamScopeId)
-      chatStreamingStore.streamWorkspaceContextIds.delete(streamScopeId)
       abortChatStream(sourceSessionId)
       return
     }
 
     updateSession(sourceSessionId, (sourceSession) => {
-      return updateSessionWorkspaceContextProjection(sourceSession, streamWorkspaceContextId, markAborted)
+      return updateSessionWorkspaceContext(sourceSession, streamWorkspaceContextId, markAborted)
     })
 
     getChatStreamConsumer(streamScopeId).markUserAborted()
     markSessionStreaming(streamScopeId, false)
     clearPendingStreamState(streamScopeId)
-    chatStreamingStore.streamWorkspaceContextIds.delete(streamScopeId)
     abortChatStream(sourceSessionId, streamWorkspaceContextId)
   })
 
   const discardSessionStreamState = useMemoizedFn((streamScopeId: string): void => {
     pacer.clearSession(streamScopeId)
     clearPendingStreamState(streamScopeId)
-    chatStreamingStore.streamWorkspaceContextIds.delete(streamScopeId)
     setPendingClientRequest(streamScopeId, null)
     getChatStreamConsumer(streamScopeId).resetToIdle()
     markSessionStreaming(streamScopeId, false)
@@ -173,13 +170,6 @@ export function useChatStreamingLifecycle({
     const streamScopeId = getChatStreamScopeId(sessionId, options.workspaceContextId)
     pacer.clearSession(streamScopeId)
     clearPendingStreamState(streamScopeId)
-    chatStreamingStore.streamWorkspaceContextIds.delete(streamScopeId)
-    if (isNonBlankString(options.workspaceContextId)) {
-      chatStreamingStore.streamWorkspaceContextIds.set(
-        streamScopeId,
-        options.workspaceContextId.trim()
-      )
-    }
     setPendingHtmlArtifactProtocolEnabled(
       getPendingStreamState(streamScopeId),
       !!options.htmlArtifactProtocolEnabled
@@ -211,9 +201,9 @@ export function useChatStreamingLifecycle({
         continue
       }
 
-      const targetSession = selectSessionWorkspaceContext(session, streamWorkspaceContextId)
+      const targetSession = deriveSessionWorkspaceContextView(session, streamWorkspaceContextId)
       const commitTargetSession = (nextTargetSession: ChatSession): void => {
-        sessions[sessionIndex] = updateSessionWorkspaceContextProjection(
+        sessions[sessionIndex] = updateSessionWorkspaceContext(
           session,
           streamWorkspaceContextId,
           () => nextTargetSession

@@ -13,19 +13,21 @@ import { fileURLToPath } from 'node:url'
 
 import { afterEach, beforeEach, test } from 'bun:test'
 
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import { Result } from '@velaros/core/result'
 import type { SystemOverview, WorkspaceRootEntry } from '@velaros/core/types'
 
+import {
+  prepareWorkspaceForOutboundMessage,
+  syncWorkspaceForActiveChatSession,
+  syncWorkspaceRootForSelectedWorkspaceContext,
+} from '../../../renderer/src/hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
 import {
   ensureSessionWorkspaceHydrated,
   loadPersistedSessionWorkspace,
   persistSessionWorkspace,
   toPersistedSessionWorkspace,
 } from '../../../renderer/src/hooks/workspace/sessionWorkspacePersistence'
-import {
-  syncWorkspaceForActiveChatSession,
-  syncWorkspaceRootForSelectedWorkspaceContext,
-} from '../../../renderer/src/hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
 
 // ─── localStorage fake ───────────────────────────────────────────────────────
 // sessionWorkspacePersistence 通过 window.localStorage 读写持久化数据。
@@ -58,6 +60,14 @@ const UseChatSessionActionsSourcePath = resolve(
 const UseChatIndexSourcePath = resolve(
   dirname(fileURLToPath(import.meta.url)),
   '../../../renderer/src/hooks/chat/runtime/hooks/useChat/index.tsx'
+)
+const ChatSessionWorkspaceBridgeSourcePath = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  '../../../renderer/src/hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge.ts'
+)
+const UseWorkspacePayloadHydrationSourcePath = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  '../../../renderer/src/hooks/chat/runtime/hooks/useChat/useWorkspacePayloadHydration.ts'
 )
 
 beforeEach(() => {
@@ -266,6 +276,7 @@ test('active chat session sync prefers the active workspace context root over st
   await syncWorkspaceForActiveChatSession('session-active-sync', {
     ensureWorkspacePayloadsHydrated: async () => undefined,
     activeWorkspaceContextRootPath: '/repo-beta',
+    activeWorkspaceContextSpace: WorkspaceSpaceKind.Project,
     workspaceRootApi: mockApi,
   })
 
@@ -273,17 +284,203 @@ test('active chat session sync prefers the active workspace context root over st
   assert.equal(loadPersistedSessionWorkspace('session-active-sync').activeRoot, '/repo-beta')
 })
 
+test('active system workspace context sync does not restore the persisted project root', async () => {
+  const overviewRef: {
+    current: SystemOverview
+    selectedRoots: string[]
+    systemActivations: string[]
+  } = {
+    current: {
+      providers: [],
+      workspaceRoots: [
+        createRoot('/repo-alpha', '/repo-alpha'),
+      ],
+      activeWorkspaceRoot: '/repo-alpha',
+      browserSiteContext: null,
+    } satisfies SystemOverview,
+    selectedRoots: [] as string[],
+    systemActivations: [] as string[],
+  }
+  const mockApi = {
+    setActiveWorkspaceRoot: async (sessionId: string, path: string) => {
+      overviewRef.selectedRoots.push(`${sessionId}:${path}`)
+      return Result.ok(overviewRef.current)
+    },
+    setSystemWorkspaceActive: async (sessionId: string) => {
+      overviewRef.systemActivations.push(sessionId)
+      overviewRef.current = {
+        ...overviewRef.current,
+        workspaceRoots: overviewRef.current.workspaceRoots.map((root) => ({
+          ...root,
+          active: false,
+        })),
+        activeWorkspaceRoot: null,
+      }
+      return Result.ok(overviewRef.current)
+    },
+  }
+
+  persistSessionWorkspace('session-system-sync', {
+    roots: ['/repo-alpha'],
+    activeRoot: '/repo-alpha',
+    browserSiteUrl: null,
+    browserSiteUrls: [],
+    browserNavigationHistory: [],
+    browserNavigationHistoryIndex: -1,
+  })
+
+  await syncWorkspaceForActiveChatSession('session-system-sync', {
+    ensureWorkspacePayloadsHydrated: async () => undefined,
+    activeWorkspaceContextRootPath: null,
+    activeWorkspaceContextSpace: WorkspaceSpaceKind.System,
+    workspaceRootApi: mockApi,
+  })
+
+  assert.deepEqual(overviewRef.systemActivations, ['session-system-sync'])
+  assert.deepEqual(overviewRef.selectedRoots, [])
+  assert.equal(loadPersistedSessionWorkspace('session-system-sync').activeRoot, null)
+})
+
+test('outbound prepare preserves the active system workspace instead of restoring a persisted project root', async () => {
+  const overviewRef: {
+    current: SystemOverview
+    selectedRoots: string[]
+    systemActivations: string[]
+  } = {
+    current: {
+      providers: [],
+      workspaceRoots: [
+        createRoot('/repo-alpha', '/repo-alpha'),
+      ],
+      activeWorkspaceRoot: '/repo-alpha',
+      browserSiteContext: null,
+    } satisfies SystemOverview,
+    selectedRoots: [],
+    systemActivations: [],
+  }
+  const mockApi = {
+    setActiveWorkspaceRoot: async (sessionId: string, path: string) => {
+      overviewRef.selectedRoots.push(`${sessionId}:${path}`)
+      return Result.ok(overviewRef.current)
+    },
+    setSystemWorkspaceActive: async (sessionId: string) => {
+      overviewRef.systemActivations.push(sessionId)
+      overviewRef.current = {
+        ...overviewRef.current,
+        workspaceRoots: overviewRef.current.workspaceRoots.map((root) => ({
+          ...root,
+          active: false,
+        })),
+        activeWorkspaceRoot: null,
+      }
+      return Result.ok(overviewRef.current)
+    },
+  }
+
+  persistSessionWorkspace('session-outbound-system', {
+    roots: ['/repo-alpha'],
+    activeRoot: '/repo-alpha',
+    browserSiteUrl: null,
+    browserSiteUrls: [],
+    browserNavigationHistory: [],
+    browserNavigationHistoryIndex: -1,
+  })
+
+  await prepareWorkspaceForOutboundMessage('session-outbound-system', {
+    ensureWorkspacePayloadsHydrated: async () => undefined,
+    activeWorkspaceContextRootPath: null,
+    activeWorkspaceContextSpace: WorkspaceSpaceKind.System,
+    workspaceRootApi: mockApi,
+  })
+
+  assert.deepEqual(overviewRef.systemActivations, ['session-outbound-system'])
+  assert.deepEqual(overviewRef.selectedRoots, [])
+  assert.equal(loadPersistedSessionWorkspace('session-outbound-system').activeRoot, null)
+})
+
+test('outbound prepare uses the active project context root without hydrating persisted workspace', async () => {
+  const overviewRef = {
+    current: {
+      providers: [],
+      workspaceRoots: [
+        createRoot('/repo-alpha', '/repo-alpha'),
+        createRoot('/repo-beta', '/repo-alpha'),
+      ],
+      activeWorkspaceRoot: '/repo-alpha',
+      browserSiteContext: null,
+    } satisfies SystemOverview,
+    selectedRoots: [] as string[],
+  }
+  const mockApi = {
+    setActiveWorkspaceRoot: async (sessionId: string, path: string) => {
+      overviewRef.selectedRoots.push(`${sessionId}:${path}`)
+      overviewRef.current = {
+        ...overviewRef.current,
+        workspaceRoots: overviewRef.current.workspaceRoots.map((root) => ({
+          ...root,
+          active: root.path === path,
+        })),
+        activeWorkspaceRoot: path,
+      }
+      return Result.ok(overviewRef.current)
+    },
+  }
+
+  persistSessionWorkspace('session-outbound-project', {
+    roots: ['/repo-alpha'],
+    activeRoot: '/repo-alpha',
+    browserSiteUrl: null,
+    browserSiteUrls: [],
+    browserNavigationHistory: [],
+    browserNavigationHistoryIndex: -1,
+  })
+
+  await prepareWorkspaceForOutboundMessage('session-outbound-project', {
+    ensureWorkspacePayloadsHydrated: async () => undefined,
+    activeWorkspaceContextRootPath: '/repo-beta',
+    activeWorkspaceContextSpace: WorkspaceSpaceKind.Project,
+    workspaceRootApi: mockApi,
+  })
+
+  assert.deepEqual(overviewRef.selectedRoots, ['session-outbound-project:/repo-beta'])
+  assert.equal(loadPersistedSessionWorkspace('session-outbound-project').activeRoot, '/repo-beta')
+})
+
+test('workspace context bridge no longer falls back to session-level persisted hydration', () => {
+  const bridgeSource = readFileSync(ChatSessionWorkspaceBridgeSourcePath, 'utf8')
+  const payloadHydrationSource = readFileSync(UseWorkspacePayloadHydrationSourcePath, 'utf8')
+
+  assert.doesNotMatch(bridgeSource, /ensureSessionWorkspaceHydratedWithIpc/u)
+  assert.doesNotMatch(bridgeSource, /hasPersistedSessionWorkspace/u)
+  assert.doesNotMatch(payloadHydrationSource, /useWorkspaceActiveSessionSyncEffect/u)
+})
+
 test('active workspace context selection invokes active-root synchronization', () => {
   const source = readFileSync(UseChatSessionActionsSourcePath, 'utf8')
 
   assert.match(source, /syncWorkspaceRootForSelectedWorkspaceContext/u)
   assert.match(source, /rendererIpc\.workspace/u)
-  assert.match(source, /targetContext\?\.rootPath/u)
+  assert.match(source, /targetContext\.rootPath/u)
+})
+
+test('active workspace context selection activates system contexts explicitly', () => {
+  const source = readFileSync(UseChatSessionActionsSourcePath, 'utf8')
+
+  assert.match(source, /syncSystemWorkspaceForSelectedWorkspaceContext/u)
+  assert.match(
+    source,
+    /targetContext\.space\s*===\s*WorkspaceSpaceKind\.System[\s\S]*syncSystemWorkspaceForSelectedWorkspaceContext\(\s*current\.id,\s*rendererIpc\.workspace\s*\)/u
+  )
+  assert.match(
+    source,
+    /if \(targetContext\)\s*\{[\s\S]*targetContext\.space\s*===\s*WorkspaceSpaceKind\.System[\s\S]*syncSystemWorkspaceForSelectedWorkspaceContext\(\s*sessionId,\s*rendererIpc\.workspace\s*\)/u
+  )
 })
 
 test('active session workspace sync receives the active workspace context root', () => {
   const source = readFileSync(UseChatIndexSourcePath, 'utf8')
 
-  assert.match(source, /activeWorkspaceContextRootPath:\s*currentSession\.projectRef/u)
+  assert.match(source, /activeWorkspaceContextRootPath:\s*currentWorkspaceSession\.projectRef/u)
+  assert.match(source, /activeWorkspaceContextSpace:\s*currentWorkspaceSession\.space/u)
   assert.match(source, /workspaceRootApi:\s*rendererIpc\.workspace/u)
 })

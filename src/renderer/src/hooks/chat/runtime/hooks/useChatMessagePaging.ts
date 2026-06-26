@@ -14,7 +14,7 @@ import { startTransition, useCallback, useEffect, useRef, useState } from 'react
 import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import {
   MESSAGE_LOAD_CHUNK,
-  updateSessionWorkspaceContextProjection,
+  updateSessionWorkspaceContext,
 } from '@hooks/chat/state/session/chatSessionState'
 import { useLatest } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'
@@ -80,7 +80,7 @@ export function applyOlderMessagesToWorkspaceContext(
   const workspaceContextId = input.workspaceContextId?.trim() || session.activeWorkspaceContextId.trim()
 
   return workspaceContextId
-    ? updateSessionWorkspaceContextProjection(session, workspaceContextId, prependOlderMessages)
+    ? updateSessionWorkspaceContext(session, workspaceContextId, prependOlderMessages)
     : prependOlderMessages(session)
 }
 

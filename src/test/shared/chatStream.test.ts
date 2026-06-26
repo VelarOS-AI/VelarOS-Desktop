@@ -14,6 +14,9 @@ import {
   ChatStreamConsumer,
   chatStreamProtocol,
   ChatStreamSessionLog,
+  createChatStreamScopeKey,
+  readChatStreamSourceSessionId,
+  readChatStreamWorkspaceContextId,
 } from '@velaros/core/chat-stream'
 import type { ChatStreamEvent, StreamStatePayload } from '@velaros/core/types'
 import {
@@ -25,6 +28,26 @@ const serializeError = (payload: Extract<StreamStatePayload, { kind: 'error' }>)
   code: payload.code ?? 'UNKNOWN',
   message: payload.message,
   ...(payload.context ? { context: payload.context } : {}),
+})
+
+// ─── Scope key ────────────────────────────────────────────────────────────────
+
+test('scope key round-trips session id and workspace context id', () => {
+  const scopeKey = createChatStreamScopeKey('session-1', 'ctx-A')
+  assert.equal(readChatStreamSourceSessionId(scopeKey), 'session-1')
+  assert.equal(readChatStreamWorkspaceContextId(scopeKey), 'ctx-A')
+})
+
+test('scope key without workspace context parses to null context', () => {
+  const scopeKey = createChatStreamScopeKey('session-1')
+  assert.equal(readChatStreamSourceSessionId(scopeKey), 'session-1')
+  assert.equal(readChatStreamWorkspaceContextId(scopeKey), null)
+})
+
+test('scope key blank workspace context is treated as no context', () => {
+  const scopeKey = createChatStreamScopeKey('session-1', '   ')
+  assert.equal(scopeKey, 'session-1')
+  assert.equal(readChatStreamWorkspaceContextId(scopeKey), null)
 })
 
 // ─── Protocol ───────────────────────────────────────────────────────────────

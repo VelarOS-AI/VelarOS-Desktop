@@ -27,10 +27,6 @@ import {
   useQueuedComposerDrafts,
 } from '@hooks/chat/composer/useQueuedComposerDrafts'
 import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
-import {
-  loadPersistedSessionWorkspace,
-  subscribeSessionWorkspaceChanged,
-} from '@hooks/workspace/sessionWorkspacePersistence'
 import { useWorkbenchChatActionBridge } from '@/features/workbench'
 
 import type { UseChatPageComposerSurfaceParams } from './composerSurfaceParams'
@@ -113,19 +109,8 @@ export function useChatPageComposerDraftQueueSubmission({
   const hasActiveRun = isStreaming || runtime.status === 'running'
   const hasDeferredQueuedMessages = queuedMessages.length > 0
   const canQueueComposerDraft = hasActiveRun && !isAwaitingInteraction
-  const [, setWorkspaceScopeRevision] = useState(0)
   const [pendingPreflightDecisionMessage, setPendingPreflightDecisionMessage] =
     useState<Nullable<ChatMessage>>(null)
-
-  useEffect(
-    () =>
-      subscribeSessionWorkspaceChanged((detail) => {
-        if (detail.sessionId !== currentSession.id) return
-
-        setWorkspaceScopeRevision((revision) => revision + 1)
-      }),
-    [currentSession.id]
-  )
 
   const handleComposerModelSelectionChange = useMemoizedFn(
     (provider: ChatProviderId, model: string): void => {
@@ -148,10 +133,7 @@ export function useChatPageComposerDraftQueueSubmission({
     skills,
   })
 
-  const activeProjectRoot =
-    currentSession.projectRef?.trim() ||
-    loadPersistedSessionWorkspace(currentSession.id).activeRoot?.trim() ||
-    null
+  const activeProjectRoot = currentSession.projectRef?.trim() || null
   const activeOrchestratorProjectKey =
     currentSession.space === WorkspaceSpaceKind.Project && !currentSession.pureChatMode
       ? activeProjectRoot?.trim() || currentSession.projectRef?.trim() || null

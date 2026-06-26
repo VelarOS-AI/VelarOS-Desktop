@@ -434,14 +434,14 @@ export function getLiveTraceSummary(
       return translateMessage(locale, 'trace.liveCompacting')
     case 'turn-context':
       return latest.turn
-        ? `${translateMessage(locale, 'trace.liveContext')} · ${translateMessage(
+        ? `${translateMessage(locale, 'status.phasePreparing')} · ${translateMessage(
             locale,
             'status.turn',
             {
               count: latest.turn,
             }
           )}`
-        : translateMessage(locale, 'trace.liveContext')
+        : translateMessage(locale, 'status.phasePreparing')
     case 'turn-start':
       return latest.turn
         ? `${translateMessage(locale, 'trace.liveProcessing')} · ${translateMessage(

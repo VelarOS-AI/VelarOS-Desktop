@@ -37,8 +37,8 @@ export function getWidgetCodeLanguage(widgetCode: string): string {
 
 function resolveWidgetBodyStyle(kind: HtmlArtifactContentKind): string {
   return kind === 'svg'
-    ? 'margin:0;width:100%;min-height:100%;background:transparent;color:var(--color-text-primary);'
-    : 'margin:0;padding:16px;font-family:var(--font-sans);background:transparent;color:var(--color-text-primary);'
+    ? 'margin:0;width:100%;min-height:100%;overscroll-behavior:contain;background:transparent;color:var(--color-text-primary);'
+    : 'margin:0;padding:16px;overscroll-behavior:contain;font-family:var(--font-sans);background:transparent;color:var(--color-text-primary);'
 }
 
 function buildWidgetDocumentOptions(widgetCode: string): HtmlArtifactDocumentOptions {

@@ -384,6 +384,7 @@ export interface ChatWorkspaceContext {
   title: string
   space: WorkspaceSpaceKind
   rootPath: Nullable<string>
+  browserSiteUrl: Nullable<string>
   goalMode: boolean
   selectedProvider: Nullable<ChatProviderId>
   selectedModel: string

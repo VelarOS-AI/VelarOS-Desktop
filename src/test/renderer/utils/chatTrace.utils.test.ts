@@ -129,9 +129,23 @@ test('latest trace turn activity summary gives turn-only events useful wording',
     'zh-CN'
   )
 
-  assert.equal(summary?.title, '第 3 轮：正在分析上下文并准备下一步')
+  assert.equal(summary?.title, '第 3 轮：思考中')
   assert.equal(summary?.detail, undefined)
   assert.equal(summary?.title.includes('turn-start'), false)
+})
+
+test('live trace summary folds request assembly into preparing', () => {
+  const contextReady = getLiveTraceSummary(
+    [createTraceEvent({ kind: 'turn-context', turn: 1 })],
+    'zh-CN'
+  )
+  const thinking = getLiveTraceSummary(
+    [createTraceEvent({ kind: 'turn-start', turn: 1 })],
+    'zh-CN'
+  )
+
+  assert.equal(contextReady, '准备中 · 第 1 轮')
+  assert.equal(thinking, '思考中 · 第 1 轮')
 })
 
 test('latest trace turn activity summary starts from the newest run', () => {

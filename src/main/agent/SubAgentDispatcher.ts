@@ -20,6 +20,7 @@ import {
   type TeamModelRouteResult,
   type WriteLeaseCoordinator,
 } from '@velaros/agent-runtime'
+import { createChatStreamScopeKey } from '@velaros/core/chat-stream'
 import {
   DefaultMaxConcurrentSubAgents,
   DefaultMaxSubAgentsPerExecution,
@@ -190,6 +191,24 @@ function normalizeResumeIdentityString(value: LooseOptional<string>): string {
   return value?.trim() ?? ''
 }
 
+/**
+ * 解析子智能体派发/清理共用的 executionKey。
+ *
+ * 优先用 execution.executionId；缺省时回退到「会话 + workspace context」scope key，
+ * 而非裸 sessionId——同一 chat session 的不同 workspace context 可以并行执行，
+ * 裸 sessionId 会让两个并行执行共享信号量/派发计数，并在一方收尾时误杀另一方的子 Agent。
+ * dispatch() 与 AgentRunner 的 clearExecution() 必须用同一函数，避免 key 漂移。
+ */
+function resolveSubAgentExecutionKey(args: {
+  executionId?: LooseOptional<string>
+  sessionId: string
+  workspaceContextId?: LooseOptional<string>
+}): string {
+  const executionId = args.executionId?.trim()
+  if (executionId) return executionId
+  return createChatStreamScopeKey(args.sessionId, args.workspaceContextId)
+}
+
 function sameStringSet(left: readonly string[], right: readonly string[]): boolean {
   if (left.length !== right.length) return false
   const rightSet = new Set(right)
@@ -252,7 +271,11 @@ class SubAgentDispatcher {
   }
 
   public async dispatch(request: SubAgentDispatchRequest): Promise<string> {
-    const executionKey = request.config.execution?.executionId ?? request.parentCtx.sessionId
+    const executionKey = resolveSubAgentExecutionKey({
+      executionId: request.config.execution?.executionId,
+      sessionId: request.parentCtx.sessionId,
+      workspaceContextId: request.config.workspaceContextId,
+    })
     const dispatchMode = request.input.mode ?? 'sync'
     const requestedThreadId = request.input.threadId?.trim()
 
@@ -366,10 +389,10 @@ class SubAgentDispatcher {
       this.dispatchCountByExecution.set(executionKey, used + 1)
     }
 
+    // 续跑时必须复用已有 session 的 threadId（existingSession 正是按 requestedThreadId 取出的），
+    // 否则后续 updateSession 会落到一个新生成、并不存在的 threadId 上。
     const threadId =
-      isResume && requestedThreadId?.startsWith('subagent:')
-        ? requestedThreadId
-        : `subagent:${randomUUID()}`
+      isResume && requestedThreadId ? requestedThreadId : `subagent:${randomUUID()}`
     const activationId = `${threadId}:activation:${randomUUID()}`
     const agentName = this.resolveAgentName(
       dispatchRequest.input.agentName ?? existingSession?.request.agent_name,
@@ -1302,7 +1325,11 @@ class SubAgentDispatcher {
     const isolatedSandbox = await parentSandbox.createChildSandbox({
       sourceRoot: parentSandbox.current.root,
       sessionId: parentCtx.sessionId,
-      ownerExecutionId: request.config.execution?.executionId ?? parentCtx.sessionId,
+      ownerExecutionId: resolveSubAgentExecutionKey({
+        executionId: request.config.execution?.executionId,
+        sessionId: parentCtx.sessionId,
+        workspaceContextId: request.config.workspaceContextId,
+      }),
       ownerAgentId: threadId,
       ownerTaskId: title,
       parentSandboxId: parentSandbox.current.id,
@@ -1764,5 +1791,5 @@ class SubAgentDispatcher {
   }
 }
 
-export { SubAgentDispatcher }
+export { resolveSubAgentExecutionKey, SubAgentDispatcher }
 export type { SubAgentDispatchRequest }

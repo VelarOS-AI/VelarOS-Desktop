@@ -95,6 +95,7 @@ class PureChatExecutionService {
             runtime.modelRequestOptions?.requestPolicy ??
             RunProfileDefinitions.tiny.defaults.modelRequestPolicy,
         }
+        events.emitRuntime(ChatRuntimeEvents.phase('building-prompt'))
         const systemPrompt = buildPureChatSystemPrompt(params.config.locale)
 
         events.emitTurnContext(

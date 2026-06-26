@@ -14,6 +14,14 @@ export type ChatSpaceSwitcherMenuActionKind =
   | 'browser-site'
   | 'add-project'
 
+export interface ChatSpaceSwitcherWorkspaceContextSummary {
+  id: string
+  space: WorkspaceSpaceKind
+  title: string
+  rootPath: Nullable<string>
+  browserSiteUrl: Nullable<string>
+}
+
 export interface ChatSpaceSwitcherItem {
   space: WorkspaceSpaceKind
   label: string
@@ -22,6 +30,7 @@ export interface ChatSpaceSwitcherItem {
   disabled: boolean
   targetPath?: string
   targetUrl?: string
+  targetContextId?: string
 }
 
 export interface ChatSpaceSwitcherMenuAction {
@@ -33,6 +42,7 @@ export interface ChatSpaceSwitcherMenuAction {
   disabled: boolean
   targetPath?: string
   targetUrl?: string
+  targetContextId?: string
 }
 
 export interface ChatSpaceSwitcherSessionContext {
@@ -43,6 +53,8 @@ export interface ChatSpaceSwitcherSessionContext {
    * 那些由真实 activeRoot 决定。仅用于无 activeRoot 时的项目段标签 fallback。
    */
   projectRef: Nullable<string>
+  activeWorkspaceContextId?: LooseOptional<string>
+  workspaceContexts?: ChatSpaceSwitcherWorkspaceContextSummary[]
   updatedAt?: number
 }
 
@@ -72,6 +84,53 @@ function normalizeProjectRef(projectRef: LooseOptional<string>): Nullable<string
   return normalized ? normalized : null
 }
 
+function getActiveWorkspaceContext(
+  currentSession?: LooseOptional<ChatSpaceSwitcherSessionContext>
+): Nullable<ChatSpaceSwitcherWorkspaceContextSummary> {
+  const activeContextId = currentSession?.activeWorkspaceContextId?.trim()
+  if (!activeContextId) return null
+
+  return toNullable(
+    currentSession?.workspaceContexts?.find((context) => context.id === activeContextId)
+  )
+}
+
+function listBrowserWorkspaceContexts(
+  currentSession?: LooseOptional<ChatSpaceSwitcherSessionContext>
+): ChatSpaceSwitcherWorkspaceContextSummary[] {
+  return (
+    currentSession?.workspaceContexts?.filter(
+      (context) => context.space === WorkspaceSpaceKind.Browser
+    ) ?? []
+  )
+}
+
+function pushBrowserSiteAction(
+  actions: ChatSpaceSwitcherMenuAction[],
+  input: {
+    activeBrowserUrl: Nullable<string>
+    activeWorkspaceContextId: Nullable<string>
+    context?: LooseOptional<ChatSpaceSwitcherWorkspaceContextSummary>
+    t: ResolveChatSpaceSwitcherItemsInput['t']
+    url: string
+  }
+): void {
+  const active = input.context?.id
+    ? input.context.id === input.activeWorkspaceContextId
+    : areBrowserSiteUrlsEquivalent(input.activeBrowserUrl, input.url)
+
+  actions.push({
+    kind: 'browser-site',
+    space: WorkspaceSpaceKind.Browser,
+    label: getBrowserWorkspaceLabel(input.url),
+    detail: input.t('workspace.browserSite'),
+    active,
+    disabled: active,
+    targetUrl: input.url,
+    targetContextId: input.context?.id,
+  })
+}
+
 export function resolveChatSpaceSwitcherItems({
   currentSession,
   t,
@@ -79,7 +138,13 @@ export function resolveChatSpaceSwitcherItems({
 }: ResolveChatSpaceSwitcherItemsInput): ChatSpaceSwitcherItem[] {
   const activeBrowserUrl = toNullable(workspace.activeBrowserSiteContext?.url)
   const isBrowserStartPageActive = !!workspace.isBrowserStartPageActive && !activeBrowserUrl
-  const isBrowserWorkspaceActive = !!activeBrowserUrl || isBrowserStartPageActive
+  const activeWorkspaceContext = getActiveWorkspaceContext(currentSession)
+  const activeBrowserWorkspaceContext =
+    activeWorkspaceContext?.space === WorkspaceSpaceKind.Browser
+      ? activeWorkspaceContext
+      : null
+  const isBrowserWorkspaceActive =
+    !!activeBrowserWorkspaceContext || !!activeBrowserUrl || isBrowserStartPageActive
   const currentProjectRef = normalizeProjectRef(currentSession?.projectRef)
   const boundProjectRoot = currentProjectRef
     ? toNullable(workspace.workspaceRoots.find((root) => root.path === currentProjectRef))
@@ -91,7 +156,10 @@ export function resolveChatSpaceSwitcherItems({
     activeProjectRoot ??
     boundProjectRoot ??
     toNullable(workspace.workspaceRoots.find((root) => root.source === 'project'))
-  const browserUrl = activeBrowserUrl ?? toNullable(workspace.browserSiteUrls[0])
+  const browserUrl =
+    activeBrowserWorkspaceContext?.browserSiteUrl ??
+    activeBrowserUrl ??
+    toNullable(workspace.browserSiteUrls[0])
   const projectLabel = projectRoot
     ? getWorkspaceRootDisplayName(projectRoot)
     : t('workspace.projectRoot')
@@ -122,17 +190,26 @@ export function resolveChatSpaceSwitcherItems({
       active: isBrowserWorkspaceActive,
       disabled: isBrowserWorkspaceActive,
       targetUrl: toOptional(browserUrl),
+      targetContextId: toOptional(activeBrowserWorkspaceContext?.id),
     },
   ]
 }
 
 export function resolveChatSpaceSwitcherMenuActions({
+  currentSession,
   t,
   workspace,
 }: ResolveChatSpaceSwitcherItemsInput): ChatSpaceSwitcherMenuAction[] {
   const activeBrowserUrl = toNullable(workspace.activeBrowserSiteContext?.url)
   const isBrowserStartPageActive = !!workspace.isBrowserStartPageActive && !activeBrowserUrl
-  const isBrowserWorkspaceActive = !!activeBrowserUrl || isBrowserStartPageActive
+  const activeWorkspaceContext = getActiveWorkspaceContext(currentSession)
+  const activeWorkspaceContextId = toNullable(currentSession?.activeWorkspaceContextId)
+  const activeBrowserWorkspaceContext =
+    activeWorkspaceContext?.space === WorkspaceSpaceKind.Browser
+      ? activeWorkspaceContext
+      : null
+  const isBrowserWorkspaceActive =
+    !!activeBrowserWorkspaceContext || !!activeBrowserUrl || isBrowserStartPageActive
   const projectRoots = workspace.workspaceRoots.filter((root) => root.source === 'project')
   const actions: ChatSpaceSwitcherMenuAction[] = [
     {
@@ -170,16 +247,32 @@ export function resolveChatSpaceSwitcherMenuActions({
     })
   }
 
+  const seenBrowserSiteKeys = new Set<string>()
+  listBrowserWorkspaceContexts(currentSession).forEach((context) => {
+    if (!context.browserSiteUrl) return
+    const key = context.browserSiteUrl.trim()
+    if (!key || seenBrowserSiteKeys.has(key)) return
+
+    seenBrowserSiteKeys.add(key)
+    pushBrowserSiteAction(actions, {
+      activeBrowserUrl,
+      activeWorkspaceContextId,
+      context,
+      t,
+      url: context.browserSiteUrl,
+    })
+  })
+
   workspace.browserSiteUrls.forEach((url) => {
-    const active = areBrowserSiteUrlsEquivalent(activeBrowserUrl, url)
-    actions.push({
-      kind: 'browser-site',
-      space: WorkspaceSpaceKind.Browser,
-      label: getBrowserWorkspaceLabel(url),
-      detail: t('workspace.browserSite'),
-      active,
-      disabled: active,
-      targetUrl: url,
+    const key = url.trim()
+    if (!key || seenBrowserSiteKeys.has(key)) return
+
+    seenBrowserSiteKeys.add(key)
+    pushBrowserSiteAction(actions, {
+      activeBrowserUrl,
+      activeWorkspaceContextId,
+      t,
+      url,
     })
   })
 

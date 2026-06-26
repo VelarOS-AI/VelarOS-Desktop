@@ -115,6 +115,7 @@ function ChatPage({
   })
   const handleExitBrowserWorkspace = useMemoizedFn(async (): Promise<void> => {
     onCloseBrowserStartPage?.()
+    workspace.selectOrCreateSystemWorkspaceContext()
     await workspace.setSystemWorkspaceActive()
   })
   const browserStageToolbarSlot = isBrowserLayoutActive ? (
@@ -161,6 +162,7 @@ function ChatPage({
 
     setRequestedWorkspacePath(path)
     setRequestedWorkspaceRootPath(projectRoot.path)
+    workspace.selectOrCreateProjectWorkspaceContext(projectRoot.path)
     if (workspace.activeProjectRootPath !== projectRoot.path) {
       await workspace.setActiveProjectRootPath(projectRoot.path)
     }

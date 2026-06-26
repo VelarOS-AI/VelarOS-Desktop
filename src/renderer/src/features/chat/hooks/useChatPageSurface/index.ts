@@ -36,9 +36,18 @@ export interface UseChatPageSurfaceResult {
     setActiveProjectRootPath: ReturnType<
       typeof useChatPageWorkspaceBrowserSlice
     >['setActiveRoot']
+    selectOrCreateProjectWorkspaceContext: ReturnType<
+      typeof useChat
+    >['selectOrCreateActiveSessionProjectWorkspaceContext']
+    selectOrCreateBrowserWorkspaceContext: ReturnType<
+      typeof useChat
+    >['selectOrCreateActiveSessionBrowserWorkspaceContext']
     setSystemWorkspaceActive: ReturnType<
       typeof useChatPageWorkspaceBrowserSlice
     >['setSystemWorkspaceActive']
+    selectOrCreateSystemWorkspaceContext: ReturnType<
+      typeof useChat
+    >['selectOrCreateActiveSessionSystemWorkspaceContext']
   }
   execution: {
     createSessionBranch: ReturnType<typeof useChat>['sessionBranchActions']['createSessionBranch']
@@ -81,6 +90,8 @@ export function useChatPageSurface({
     sessionId: chatContext.chatRuntime.currentSession.id,
     workspaceContextId: chatContext.chatRuntime.currentSession.activeWorkspaceContextId,
     workspaceRefreshKey: chatContext.workspaceRefreshKey,
+    selectOrCreateBrowserWorkspaceContext:
+      chatContext.chatRuntime.selectOrCreateActiveSessionBrowserWorkspaceContext,
   })
   const sessionVm = useChatPageSessionVmSlice({
     chat: chatContext,
@@ -112,7 +123,13 @@ export function useChatPageSurface({
         (root) => root.source === WorkspaceRootSource.Project
       ) ?? [],
       setActiveProjectRootPath: workspaceBrowser.setActiveRoot,
+      selectOrCreateProjectWorkspaceContext:
+        chatContext.chatRuntime.selectOrCreateActiveSessionProjectWorkspaceContext,
+      selectOrCreateBrowserWorkspaceContext:
+        chatContext.chatRuntime.selectOrCreateActiveSessionBrowserWorkspaceContext,
       setSystemWorkspaceActive: workspaceBrowser.setSystemWorkspaceActive,
+      selectOrCreateSystemWorkspaceContext:
+        chatContext.chatRuntime.selectOrCreateActiveSessionSystemWorkspaceContext,
     },
     execution: {
       createSessionBranch: chatContext.chatRuntime.sessionBranchActions.createSessionBranch,

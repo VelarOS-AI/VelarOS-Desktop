@@ -10,6 +10,7 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
+import { WorkspaceSpaceKind } from '@velaros/core/constants/workspaceSpaces'
 import type { ChatSessionContextView } from '@velaros/core/types'
 
 import {
@@ -34,12 +35,14 @@ import {
   getPersistableChatSessionsForDisk,
   restoreSessionFromDisk,
   selectOrCreateSessionProjectWorkspaceContext,
+  selectOrCreateSessionBrowserWorkspaceContext,
+  selectOrCreateSessionSystemWorkspaceContext,
+  deriveSessionWorkspaceContextView,
   selectSessionWorkspaceContext,
   serializeSessionForDisk,
   serializeSessionForDiskSnapshot,
   sessionHasPersistableConversation,
-  syncSessionActiveWorkspaceContext,
-  updateSessionWorkspaceContextProjection,
+  updateSessionWorkspaceContext,
 } from '../../../renderer/src/hooks/chat/state/session/chatSessionPersistence'
 
 function createCompactContextView(id: string, sessionId: string): ChatSessionContextView {
@@ -298,7 +301,7 @@ test('disk restore rejects snapshots without isolated workspace context metadata
   )
 })
 
-test('workspace context projection helpers do not synthesize missing contexts', () => {
+test('workspace context helpers do not synthesize missing contexts', () => {
   const base = createFreshSession({ id: 'workspace-missing-context', createdAt: 100 })
   const malformed: ChatSession = {
     ...base,
@@ -315,9 +318,8 @@ test('workspace context projection helpers do not synthesize missing contexts', 
   }
   let updaterCalled = false
 
-  const synced = syncSessionActiveWorkspaceContext(malformed)
   const selected = selectSessionWorkspaceContext(malformed, 'ctx-missing')
-  const updated = updateSessionWorkspaceContextProjection(malformed, 'ctx-missing', (session) => {
+  const updated = updateSessionWorkspaceContext(malformed, 'ctx-missing', (session) => {
     updaterCalled = true
     return {
       ...session,
@@ -325,14 +327,72 @@ test('workspace context projection helpers do not synthesize missing contexts', 
     }
   })
 
-  assert.deepEqual(synced.workspaceContexts, [])
   assert.deepEqual(selected.workspaceContexts, [])
   assert.deepEqual(updated.workspaceContexts, [])
   assert.equal(updated.messages[0]?.id, 'top-level-message')
   assert.equal(updaterCalled, false)
 })
 
-test('workspace context switching preserves the outgoing visible projection', () => {
+test('workspace context view derivation does not snapshot stale top-level state', () => {
+  const base = createFreshSession({
+    id: 'workspace-read-view-1',
+    createdAt: 100,
+    space: WorkspaceSpaceKind.System,
+    pureChatMode: true,
+  })
+  const template = base.workspaceContexts[0]
+  const staleProjectMessage: ChatSession['messages'][number] = {
+    id: 'stale-project-message',
+    role: 'user',
+    blocks: [makeTextBlock('stale project')],
+    timestamp: 130,
+  }
+  const systemMessage: ChatSession['messages'][number] = {
+    id: 'system-message',
+    role: 'assistant',
+    blocks: [makeTextBlock('system')],
+    timestamp: 140,
+  }
+  const projectMessage: ChatSession['messages'][number] = {
+    id: 'project-message',
+    role: 'assistant',
+    blocks: [makeTextBlock('project')],
+    timestamp: 150,
+  }
+  const session: ChatSession = {
+    ...base,
+    activeWorkspaceContextId: 'ctx-system',
+    messages: [staleProjectMessage],
+    workspaceContexts: [
+      {
+        ...template,
+        id: 'ctx-system',
+        title: 'system',
+        space: WorkspaceSpaceKind.System,
+        rootPath: null,
+        messages: [systemMessage],
+      },
+      {
+        ...template,
+        id: 'ctx-project',
+        title: 'project',
+        space: WorkspaceSpaceKind.Project,
+        rootPath: '/repo-alpha',
+        messages: [projectMessage],
+      },
+    ],
+  }
+
+  const readSystem = deriveSessionWorkspaceContextView(session, 'ctx-system')
+
+  assert.equal(readSystem.messages[0]?.id, 'system-message')
+  assert.equal(
+    readSystem.workspaceContexts.find((context) => context.id === 'ctx-system')?.messages[0]?.id,
+    'system-message'
+  )
+})
+
+test('workspace context switching does not snapshot outgoing top-level view', () => {
   const base = createFreshSession({
     id: 'workspace-switch-1',
     createdAt: 100,
@@ -380,7 +440,7 @@ test('workspace context switching preserves the outgoing visible projection', ()
   assert.equal(switched.activeWorkspaceContextId, 'ctx-beta')
   assert.equal(switched.projectRef, '/repo-beta')
   assert.equal(switched.messages[0]?.id, 'beta-visible-1')
-  assert.equal(alphaContext?.messages[0]?.id, 'alpha-live-1')
+  assert.deepEqual(alphaContext?.messages, [])
 })
 
 test('workspace context switching preserves model selection per context', () => {
@@ -402,6 +462,8 @@ test('workspace context switching preserves model selection per context', () => 
         id: 'ctx-alpha',
         title: 'alpha',
         rootPath: '/repo-alpha',
+        selectedProvider: null,
+        selectedModel: '',
       } as ChatSession['workspaceContexts'][number],
       {
         ...template,
@@ -419,8 +481,8 @@ test('workspace context switching preserves model selection per context', () => 
 
   assert.equal(switched.selectedProvider, 'anthropic')
   assert.equal(switched.selectedModel, 'claude-beta')
-  assert.equal(alphaContext?.selectedProvider, 'openai')
-  assert.equal(alphaContext?.selectedModel, 'gpt-alpha')
+  assert.equal(alphaContext?.selectedProvider, null)
+  assert.equal(alphaContext?.selectedModel, '')
 })
 
 test('disk restore preserves explicit default model selection inside workspace contexts', () => {
@@ -479,7 +541,7 @@ test('workspace context switching preserves goal mode per context', () => {
         id: 'ctx-alpha',
         title: 'alpha',
         rootPath: '/repo-alpha',
-        goalMode: true,
+        goalMode: false,
       } as ChatSession['workspaceContexts'][number],
       {
         ...template,
@@ -495,7 +557,7 @@ test('workspace context switching preserves goal mode per context', () => {
   const alphaContext = switched.workspaceContexts.find((context) => context.id === 'ctx-alpha')
 
   assert.equal(switched.goalMode, false)
-  assert.equal(alphaContext?.goalMode, true)
+  assert.equal(alphaContext?.goalMode, false)
 })
 
 test('disk restore preserves explicit default goal mode inside workspace contexts', () => {
@@ -550,7 +612,7 @@ test('workspace context switching preserves workspace version per context', () =
         id: 'ctx-alpha',
         title: 'alpha',
         rootPath: '/repo-alpha',
-        workspaceVersion: 3,
+        workspaceVersion: 1,
       } as ChatSession['workspaceContexts'][number],
       {
         ...template,
@@ -566,7 +628,7 @@ test('workspace context switching preserves workspace version per context', () =
   const alphaContext = switched.workspaceContexts.find((context) => context.id === 'ctx-alpha')
 
   assert.equal(switched.workspaceVersion, 7)
-  assert.equal(alphaContext?.workspaceVersion, 3)
+  assert.equal(alphaContext?.workspaceVersion, 1)
 })
 
 test('workspace context switching stays available while the visible session run is live', () => {
@@ -592,7 +654,7 @@ test('workspace context switching stays available while the visible session run 
   assert.equal(canSelectSessionWorkspaceContext(awaitingInput), true)
 })
 
-test('workspace context projection updates can target an inactive context', () => {
+test('workspace context updates can target an inactive context', () => {
   const base = createFreshSession({
     id: 'workspace-inactive-update-1',
     createdAt: 100,
@@ -640,7 +702,7 @@ test('workspace context projection updates can target an inactive context', () =
     ],
   }
 
-  const updated = updateSessionWorkspaceContextProjection(session, 'ctx-alpha', (alpha) => ({
+  const updated = updateSessionWorkspaceContext(session, 'ctx-alpha', (alpha) => ({
     ...alpha,
     isStreaming: true,
     messages: [...alpha.messages, alphaAssistant],
@@ -673,7 +735,70 @@ test('workspace context projection updates can target an inactive context', () =
   ])
 })
 
-test('workspace context projection stores compaction results without touching visible context', () => {
+test('workspace context update does not snapshot a stale top-level workspace shell', () => {
+  const base = createFreshSession({
+    id: 'workspace-stale-shell-update-1',
+    createdAt: 100,
+    space: WorkspaceSpaceKind.System,
+    pureChatMode: true,
+  })
+  const template = base.workspaceContexts[0]
+  const systemMessage: ChatSession['messages'][number] = {
+    id: 'system-existing-1',
+    role: 'user',
+    blocks: [makeTextBlock('system existing')],
+    timestamp: 110,
+  }
+  const projectMessage: ChatSession['messages'][number] = {
+    id: 'project-new-1',
+    role: 'user',
+    blocks: [makeTextBlock('project new')],
+    timestamp: 120,
+  }
+  const staleTopLevelSession: ChatSession = {
+    ...base,
+    activeWorkspaceContextId: 'ctx-project',
+    space: WorkspaceSpaceKind.System,
+    pureChatMode: true,
+    projectRef: null,
+    messages: [systemMessage],
+    workspaceContexts: [
+      {
+        ...template,
+        id: 'ctx-system',
+        title: 'system',
+        space: WorkspaceSpaceKind.System,
+        rootPath: null,
+        messages: [systemMessage],
+      },
+      {
+        ...template,
+        id: 'ctx-project',
+        title: 'project',
+        space: WorkspaceSpaceKind.Project,
+        rootPath: '/repo-alpha',
+        messages: [],
+      },
+    ],
+  }
+
+  const updated = updateSessionWorkspaceContext(
+    staleTopLevelSession,
+    'ctx-project',
+    (projectSession) => ({
+      ...projectSession,
+      messages: [...projectSession.messages, projectMessage],
+    })
+  )
+
+  const systemContext = updated.workspaceContexts.find((context) => context.id === 'ctx-system')
+  const projectContext = updated.workspaceContexts.find((context) => context.id === 'ctx-project')
+
+  assert.deepEqual(systemContext?.messages.map((message) => message.id), ['system-existing-1'])
+  assert.deepEqual(projectContext?.messages.map((message) => message.id), ['project-new-1'])
+})
+
+test('workspace context stores compaction results without touching visible context', () => {
   const base = createFreshSession({
     id: 'workspace-context-compaction-1',
     createdAt: 100,
@@ -716,7 +841,7 @@ test('workspace context projection stores compaction results without touching vi
   }
   const view = createCompactContextView('view-alpha', session.id)
 
-  const updated = updateSessionWorkspaceContextProjection(session, 'ctx-alpha', (alpha) => ({
+  const updated = updateSessionWorkspaceContext(session, 'ctx-alpha', (alpha) => ({
     ...alpha,
     contextView: view,
     contextViewStore: {
@@ -765,10 +890,14 @@ test('project workspace selection creates an isolated context per root', () => {
     blocks: [makeTextBlock('alpha project')],
     timestamp: 150,
   }
-  const alphaSession: ChatSession = {
-    ...base,
-    messages: [alphaMessage],
-  }
+  const alphaSession = updateSessionWorkspaceContext(
+    base,
+    base.activeWorkspaceContextId,
+    (contextSession) => ({
+      ...contextSession,
+      messages: [alphaMessage],
+    })
+  )
 
   const betaSession = selectOrCreateSessionProjectWorkspaceContext(alphaSession, '/repo-beta')
   const alphaContext = betaSession.workspaceContexts.find(
@@ -788,47 +917,318 @@ test('project workspace selection creates an isolated context per root', () => {
   assert.equal(backToAlpha.messages[0]?.id, 'alpha-project-1')
 })
 
-test('project session binding is restored from projectRef and legacy workspace root', () => {
+test('system workspace selection creates an isolated context and restores project content', () => {
+  const base = createFreshSession({
+    id: 'workspace-system-1',
+    createdAt: 100,
+    projectRef: '/repo-alpha',
+  })
+  const alphaMessage: ChatSession['messages'][number] = {
+    id: 'alpha-project-1',
+    role: 'user',
+    blocks: [makeTextBlock('alpha project')],
+    timestamp: 150,
+  }
+  const alphaSession = updateSessionWorkspaceContext(
+    base,
+    base.activeWorkspaceContextId,
+    (contextSession) => ({
+      ...contextSession,
+      messages: [alphaMessage],
+    })
+  )
+
+  const systemSession = selectOrCreateSessionSystemWorkspaceContext(alphaSession)
+  const alphaContext = systemSession.workspaceContexts.find(
+    (context) => context.rootPath === '/repo-alpha'
+  )
+  const systemContext = systemSession.workspaceContexts.find(
+    (context) => context.space === WorkspaceSpaceKind.System
+  )
+
+  assert.equal(systemSession.space, WorkspaceSpaceKind.System)
+  assert.equal(systemSession.projectRef, null)
+  assert.equal(systemSession.pureChatMode, true)
+  assert.equal(systemSession.goalMode, false)
+  assert.equal(systemSession.messages.length, 0)
+  assert.equal(alphaContext?.messages[0]?.id, 'alpha-project-1')
+  assert.ok(systemContext)
+
+  const backToAlpha = selectOrCreateSessionProjectWorkspaceContext(systemSession, '/repo-alpha')
+  assert.equal(backToAlpha.projectRef, '/repo-alpha')
+  assert.equal(backToAlpha.messages[0]?.id, 'alpha-project-1')
+})
+
+test('system workspace selection restores system messages after sending in project workspace', () => {
+  const base = createFreshSession({
+    id: 'workspace-system-project-roundtrip-1',
+    createdAt: 100,
+    space: WorkspaceSpaceKind.System,
+    pureChatMode: true,
+  })
+  const systemMessage: ChatSession['messages'][number] = {
+    id: 'system-user-1',
+    role: 'user',
+    blocks: [makeTextBlock('system asks first')],
+    timestamp: 150,
+  }
+  const systemSession = updateSessionWorkspaceContext(
+    base,
+    base.activeWorkspaceContextId,
+    (contextSession) => ({
+      ...contextSession,
+      messages: [systemMessage],
+    })
+  )
+
+  const projectSession = selectOrCreateSessionProjectWorkspaceContext(
+    systemSession,
+    '/repo-alpha'
+  )
+  const projectContextId = projectSession.activeWorkspaceContextId
+  const projectMessage: ChatSession['messages'][number] = {
+    id: 'project-user-1',
+    role: 'user',
+    blocks: [makeTextBlock('project asks second')],
+    timestamp: 200,
+  }
+  const projectAfterSend = updateSessionWorkspaceContext(
+    projectSession,
+    projectContextId,
+    (contextSession) => ({
+      ...contextSession,
+      messages: [...contextSession.messages, projectMessage],
+      updatedAt: 200,
+    })
+  )
+
+  const backToSystem = selectOrCreateSessionSystemWorkspaceContext(projectAfterSend)
+
+  assert.equal(backToSystem.space, WorkspaceSpaceKind.System)
+  assert.equal(backToSystem.projectRef, null)
+  assert.deepEqual(backToSystem.messages.map((message) => message.id), ['system-user-1'])
+
+  const projectContext = backToSystem.workspaceContexts.find(
+    (context) => context.id === projectContextId
+  )
+  assert.deepEqual(projectContext?.messages.map((message) => message.id), ['project-user-1'])
+})
+
+test('workspace switching snapshots active system view before leaving it', () => {
+  const base = createFreshSession({
+    id: 'workspace-system-active-view-snapshot',
+    createdAt: 100,
+    space: WorkspaceSpaceKind.System,
+    pureChatMode: true,
+  })
+  const activeSystemMessage: ChatSession['messages'][number] = {
+    id: 'system-active-view-only',
+    role: 'user',
+    blocks: [makeTextBlock('system view should survive switching')],
+    timestamp: 150,
+  }
+  const systemViewOnly: ChatSession = {
+    ...base,
+    messages: [activeSystemMessage],
+    updatedAt: 150,
+  }
+
+  const projectSession = selectOrCreateSessionProjectWorkspaceContext(
+    systemViewOnly,
+    '/repo-alpha'
+  )
+  const backToSystem = selectOrCreateSessionSystemWorkspaceContext(projectSession)
+
+  assert.equal(backToSystem.space, WorkspaceSpaceKind.System)
+  assert.deepEqual(backToSystem.messages.map((message) => message.id), [
+    'system-active-view-only',
+  ])
+})
+
+test('browser workspace selection creates an isolated context and restores system content', () => {
+  const base = createFreshSession({
+    id: 'workspace-browser-1',
+    createdAt: 100,
+    space: WorkspaceSpaceKind.System,
+    pureChatMode: true,
+  })
+  const systemMessage: ChatSession['messages'][number] = {
+    id: 'system-message-1',
+    role: 'user',
+    blocks: [makeTextBlock('system context')],
+    timestamp: 150,
+  }
+  const systemSession = updateSessionWorkspaceContext(
+    base,
+    base.activeWorkspaceContextId,
+    (contextSession) => ({
+      ...contextSession,
+      messages: [systemMessage],
+    })
+  )
+
+  const browserSession = selectOrCreateSessionBrowserWorkspaceContext(systemSession)
+  const systemContext = browserSession.workspaceContexts.find(
+    (context) => context.space === WorkspaceSpaceKind.System
+  )
+  const browserContext = browserSession.workspaceContexts.find(
+    (context) => context.space === WorkspaceSpaceKind.Browser
+  )
+
+  assert.equal(browserSession.space, WorkspaceSpaceKind.Browser)
+  assert.equal(browserSession.projectRef, null)
+  assert.equal(browserSession.pureChatMode, false)
+  assert.equal(browserSession.messages.length, 0)
+  assert.equal(systemContext?.messages[0]?.id, 'system-message-1')
+  assert.ok(browserContext)
+
+  const backToSystem = selectOrCreateSessionSystemWorkspaceContext(browserSession)
+  assert.equal(backToSystem.space, WorkspaceSpaceKind.System)
+  assert.equal(backToSystem.messages[0]?.id, 'system-message-1')
+})
+
+test('browser workspace selection creates one isolated context per browser page url', () => {
+  const base = createFreshSession({
+    id: 'workspace-browser-pages',
+    createdAt: 100,
+    space: WorkspaceSpaceKind.System,
+    pureChatMode: true,
+  })
+  const systemSession = updateSessionWorkspaceContext(
+    base,
+    base.activeWorkspaceContextId,
+    (contextSession) => ({
+      ...contextSession,
+      messages: [
+        {
+          id: 'system-message',
+          role: 'user',
+          blocks: [makeTextBlock('system context')],
+          timestamp: 150,
+        },
+      ],
+    })
+  )
+
+  const docsSession = selectOrCreateSessionBrowserWorkspaceContext(systemSession, {
+    url: 'https://docs.example.com/guide',
+  })
+  const docsContextId = docsSession.activeWorkspaceContextId
+  const docsMessage: ChatSession['messages'][number] = {
+    id: 'docs-message',
+    role: 'assistant',
+    blocks: [makeTextBlock('docs context')],
+    timestamp: 200,
+  }
+  const docsWithMessage = updateSessionWorkspaceContext(
+    docsSession,
+    docsContextId,
+    (contextSession) => ({
+      ...contextSession,
+      messages: [docsMessage],
+    })
+  )
+
+  const appSession = selectOrCreateSessionBrowserWorkspaceContext(docsWithMessage, {
+    url: 'https://app.example.com/dashboard',
+  })
+  const appContextId = appSession.activeWorkspaceContextId
+
+  assert.notEqual(appContextId, docsContextId)
+  assert.deepEqual(
+    appSession.workspaceContexts
+      .filter((context) => context.space === WorkspaceSpaceKind.Browser)
+      .map((context) => [context.browserSiteUrl, context.messages[0]?.id ?? null]),
+    [
+      ['https://docs.example.com/guide', 'docs-message'],
+      ['https://app.example.com/dashboard', null],
+    ]
+  )
+
+  const backToDocs = selectOrCreateSessionBrowserWorkspaceContext(appSession, {
+    url: 'https://docs.example.com/guide',
+  })
+
+  assert.equal(backToDocs.activeWorkspaceContextId, docsContextId)
+  assert.equal(backToDocs.messages[0]?.id, 'docs-message')
+})
+
+test('browser workspace url selection binds the active empty browser context', () => {
+  const systemSession = createFreshSession({
+    id: 'workspace-browser-start-bind',
+    createdAt: 100,
+    space: WorkspaceSpaceKind.System,
+    pureChatMode: true,
+  })
+  const browserStartSession = selectOrCreateSessionBrowserWorkspaceContext(systemSession)
+  const browserStartContextId = browserStartSession.activeWorkspaceContextId
+  const browserStartMessage: ChatSession['messages'][number] = {
+    id: 'browser-start-message',
+    role: 'user',
+    blocks: [makeTextBlock('open docs')],
+    timestamp: 200,
+  }
+
+  const browserStartWithMessage = updateSessionWorkspaceContext(
+    browserStartSession,
+    browserStartContextId,
+    (contextSession) => ({
+      ...contextSession,
+      messages: [browserStartMessage],
+    })
+  )
+  const docsSession = selectOrCreateSessionBrowserWorkspaceContext(browserStartWithMessage, {
+    url: 'https://docs.example.com/guide',
+  })
+
+  assert.equal(docsSession.activeWorkspaceContextId, browserStartContextId)
+  assert.equal(
+    docsSession.workspaceContexts.find((context) => context.id === browserStartContextId)
+      ?.browserSiteUrl,
+    'https://docs.example.com/guide'
+  )
+  assert.equal(docsSession.messages[0]?.id, 'browser-start-message')
+})
+
+test('project session binding is restored from workspace context metadata', () => {
   const explicitProject = restoreSessionFromDisk({
-    ...createFreshSession({ id: 'project-bound', createdAt: 100 }),
-    projectRef: '/repo-explicit',
-    workspaceSourceRoot: '/repo-legacy',
-    messages: [],
-  } as StoredChatSession)
-  const legacyProject = restoreSessionFromDisk({
-    ...createFreshSession({ id: 'project-legacy', createdAt: 100 }),
+    ...createFreshSession({ id: 'project-bound', createdAt: 100, projectRef: '/repo-context' }),
+    projectRef: '/repo-top-level',
     workspaceSourceRoot: '/repo-legacy',
     messages: [],
   } as StoredChatSession)
 
-  assert.equal(explicitProject.projectRef, '/repo-explicit')
-  assert.equal(legacyProject.projectRef, '/repo-legacy')
+  assert.equal(explicitProject.projectRef, '/repo-context')
   assert.equal(
     JSON.parse(serializeSessionForDisk(explicitProject)).projectRef,
-    '/repo-explicit'
+    '/repo-context'
   )
 })
 
-test('session space is restored from legacy pure chat sessions and explicit space wins', () => {
+test('session space is restored from workspace context metadata', () => {
   const legacyStored = {
-    ...createFreshSession({ id: 'legacy-system-space', createdAt: 100 }),
+    ...createFreshSession({
+      id: 'context-system-space',
+      createdAt: 100,
+      space: WorkspaceSpaceKind.System,
+      pureChatMode: true,
+    }),
     pureChatMode: true,
     messages: [],
   } as Partial<StoredChatSession>
-  delete legacyStored.space
   const legacySystem = restoreSessionFromDisk({
     ...legacyStored,
   } as StoredChatSession)
   const explicitProject = restoreSessionFromDisk({
-    ...createFreshSession({ id: 'explicit-project-space', createdAt: 100 }),
-    space: 'project',
+    ...createFreshSession({ id: 'context-project-space', createdAt: 100, projectRef: '/repo' }),
+    space: WorkspaceSpaceKind.System,
     pureChatMode: true,
     messages: [],
   } as StoredChatSession)
 
-  assert.equal(legacySystem.space, 'system')
+  assert.equal(legacySystem.space, WorkspaceSpaceKind.System)
   assert.equal(legacySystem.pureChatMode, true)
-  assert.equal(explicitProject.space, 'project')
+  assert.equal(explicitProject.space, WorkspaceSpaceKind.Project)
   assert.equal(explicitProject.pureChatMode, false)
 })
 
@@ -1016,9 +1416,7 @@ test('disk-restored running sessions clear stale streaming runtime state', () =>
 
 test('disk restore preserves crew agent runs and marks active orphan lanes interrupted', () => {
   const session = createSession('crew-restore-1', 100, 'balanced')
-  const storedPayload = {
-    ...session,
-    crewAgentRuns: [
+  const crewAgentRuns = [
       {
         runId: 'run-a',
         parentCrewSessionId: 'crew-restore-1',
@@ -1070,8 +1468,15 @@ test('disk restore preserves crew agent runs and marks active orphan lanes inter
         debugRef: 'chat-debug:crew-restore-1:workspace-lane:project-c',
         artifactRefs: [],
       },
-    ],
-  } as StoredChatSession & { crewAgentRuns: unknown[] }
+    ]
+  const storedPayload = updateSessionWorkspaceContext(
+    session,
+    session.activeWorkspaceContextId,
+    (contextSession) => ({
+      ...contextSession,
+      crewAgentRuns: crewAgentRuns as ChatSession['crewAgentRuns'],
+    })
+  ) as StoredChatSession & { crewAgentRuns: unknown[] }
 
   const restored = restoreSessionFromDisk(storedPayload) as ChatSession & {
     crewAgentRuns?: Array<{ runId: string; runStatus: string; lastEnvelopeStatus: Nullable<string> }>
@@ -1115,17 +1520,21 @@ test('disk restore preserves crew agent runs and marks active orphan lanes inter
 
 test('disk-restored awaiting-confirmation sessions preserve pending confirmation UI', () => {
   const session = createSession('confirm-1', 100, 'balanced')
-  const storedPayload: StoredChatSession = {
-    ...session,
-    isStreaming: false,
-    runtime: {
-      ...session.runtime,
+  const storedPayload = updateSessionWorkspaceContext(
+    session,
+    session.activeWorkspaceContextId,
+    (contextSession) => ({
+      ...contextSession,
+      isStreaming: false,
+      runtime: {
+        ...contextSession.runtime,
       status: 'awaiting-confirmation',
       teamPhase: 'waiting-confirmation',
       awaitingConfirmationExecutionId: 'execution-1',
       awaitingConfirmationMessage: 'Approve?',
-    },
-  }
+      },
+    })
+  )
 
   const restored = restoreSessionFromDisk(storedPayload)
 
@@ -1137,17 +1546,21 @@ test('disk-restored awaiting-confirmation sessions preserve pending confirmation
 
 test('disk-restored awaiting-input sessions preserve pending input UI', () => {
   const session = createSession('input-1', 100, 'balanced')
-  const storedPayload: StoredChatSession = {
-    ...session,
-    isStreaming: false,
-    runtime: {
-      ...session.runtime,
+  const storedPayload = updateSessionWorkspaceContext(
+    session,
+    session.activeWorkspaceContextId,
+    (contextSession) => ({
+      ...contextSession,
+      isStreaming: false,
+      runtime: {
+        ...contextSession.runtime,
       status: 'awaiting-input',
       teamPhase: 'waiting-confirmation',
       awaitingInputExecutionId: 'execution-2',
       awaitingInputQuestion: 'Which file should I edit?',
-    },
-  }
+      },
+    })
+  )
 
   const restored = restoreSessionFromDisk(storedPayload)
 
@@ -1159,11 +1572,15 @@ test('disk-restored awaiting-input sessions preserve pending input UI', () => {
 
 test('disk restore preserves complete runtime context usage estimates', () => {
   const session = createSession('estimate-complete-1', 100, 'balanced')
-  const restored = restoreSessionFromDisk({
-    ...session,
-    runtime: {
-      ...session.runtime,
-      lastContextUsageEstimate: {
+  const restored = restoreSessionFromDisk(
+    updateSessionWorkspaceContext(
+      session,
+      session.activeWorkspaceContextId,
+      (contextSession) => ({
+        ...contextSession,
+        runtime: {
+          ...contextSession.runtime,
+          lastContextUsageEstimate: {
         turn: 2,
         model: 'ultra',
         estimatedTokens: 147_644,
@@ -1201,8 +1618,10 @@ test('disk restore preserves complete runtime context usage estimates', () => {
         ],
         timestamp: 123,
       },
-    },
-  })
+        },
+      })
+    )
+  )
 
   assert.equal(restored.runtime.lastContextUsageEstimate?.source, 'provider-request-compiler')
   assert.equal(restored.runtime.lastContextUsageEstimate?.usableContextWindow, 180_000)
@@ -1310,9 +1729,13 @@ test('legacy run profile is ignored while goal mode survives disk serialization'
 
 test('worker thread logs survive session disk serialization', () => {
   const session = createSession('threaded-1', 100, 'balanced')
-  const serialized = serializeSessionForDisk({
-    ...session,
-    workerThreads: [
+  const serialized = serializeSessionForDisk(
+    updateSessionWorkspaceContext(
+      session,
+      session.activeWorkspaceContextId,
+      (contextSession) => ({
+        ...contextSession,
+        workerThreads: [
       {
         threadId: 'thread-1',
         taskId: 'task-1',
@@ -1335,8 +1758,10 @@ test('worker thread logs survive session disk serialization', () => {
         error: null,
         messages: [],
       },
-    ],
-  })
+        ],
+      })
+    )
+  )
 
   const restored = restoreSessionFromDisk(JSON.parse(serialized) as StoredChatSession)
 
@@ -1349,9 +1774,13 @@ test('worker thread logs survive session disk serialization', () => {
 
 test('all worker thread chat transcripts survive session disk serialization', () => {
   const session = createSession('threaded-transcripts-1', 100, 'balanced')
-  const serialized = serializeSessionForDisk({
-    ...session,
-    workerThreads: [
+  const serialized = serializeSessionForDisk(
+    updateSessionWorkspaceContext(
+      session,
+      session.activeWorkspaceContextId,
+      (contextSession) => ({
+        ...contextSession,
+        workerThreads: [
       {
         threadId: 'thread-1',
         taskId: 'task-1',
@@ -1422,8 +1851,10 @@ test('all worker thread chat transcripts survive session disk serialization', ()
           },
         ],
       },
-    ],
-  })
+        ],
+      })
+    )
+  )
 
   const restored = restoreSessionFromDisk(JSON.parse(serialized) as StoredChatSession)
 
@@ -1548,12 +1979,13 @@ test('session disk snapshot separates metadata from message timelines', () => {
     timestamp: 100,
   })
 
-  const snapshot = serializeSessionForDiskSnapshot({
-    ...session,
-    activeBranchId: 'branch-main',
-    messages: [message('active-1'), message('active-2')],
-    messagePaging: { loadedFromIndex: 70, totalCount: 72 },
-    workerThreads: [
+  const snapshot = serializeSessionForDiskSnapshot(
+    updateSessionWorkspaceContext(session, session.activeWorkspaceContextId, (contextSession) => ({
+      ...contextSession,
+      activeBranchId: 'branch-main',
+      messages: [message('active-1'), message('active-2')],
+      messagePaging: { loadedFromIndex: 70, totalCount: 72 },
+      workerThreads: [
       {
         threadId: 'thread-snapshot-1',
         taskId: 'task-1',
@@ -1617,8 +2049,9 @@ test('session disk snapshot separates metadata from message timelines', () => {
           workspaceCheckpointId: null,
         },
       },
-    ],
-  })
+      ],
+    }))
+  )
 
   const metadata = snapshot.session as any
   assert.deepEqual(metadata.messages, [])
@@ -1663,11 +2096,13 @@ test('disk restore preserves an already paged latest message window', () => {
     }
   })
 
-  const restored = restoreSessionFromDisk({
-    ...session,
-    messages,
-    messagePaging: { loadedFromIndex: 70, totalCount: 130 },
-  } as StoredChatSession)
+  const restored = restoreSessionFromDisk(
+    updateSessionWorkspaceContext(session, session.activeWorkspaceContextId, (contextSession) => ({
+      ...contextSession,
+      messages,
+      messagePaging: { loadedFromIndex: 70, totalCount: 130 },
+    })) as StoredChatSession
+  )
 
   assert.equal(restored.messages.length, 60)
   assert.equal(restored.messages[0]?.id, 'msg-70')

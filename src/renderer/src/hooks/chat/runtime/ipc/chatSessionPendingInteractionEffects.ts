@@ -13,9 +13,8 @@ import { rendererIpc } from '@/ipc'
 
 import type { ChatSession } from '../models/chatTypes'
 import {
-  selectSessionWorkspaceContext,
-  syncSessionActiveWorkspaceContext,
-  updateSessionWorkspaceContextProjection,
+  deriveSessionWorkspaceContextView,
+  updateSessionWorkspaceContext,
 } from '../../state/session/chatSessionPersistence'
 
 async function readPendingInteractionFromMain(
@@ -39,26 +38,26 @@ export async function reconcileSessionPendingInteractionWithMain(
 ): Promise<ChatSession> {
   if (session.workspaceContexts.isEmpty) return session
 
-  let next = syncSessionActiveWorkspaceContext(session)
+  let next = session
   const workspaceContextIds = next.workspaceContexts.map((context) => context.id)
   for (const workspaceContextId of workspaceContextIds) {
-    const projection = selectSessionWorkspaceContext(next, workspaceContextId)
-    if (!sessionNeedsPendingInteractionReconcile(projection)) continue
-    const reconciledProjection = await reconcilePendingInteractionProjectionWithMain(
-      projection,
+    const contextView = deriveSessionWorkspaceContextView(next, workspaceContextId)
+    if (!sessionNeedsPendingInteractionReconcile(contextView)) continue
+    const reconciledView = await reconcilePendingInteractionViewWithMain(
+      contextView,
       workspaceContextId
     )
-    next = updateSessionWorkspaceContextProjection(
+    next = updateSessionWorkspaceContext(
       next,
       workspaceContextId,
-      () => reconciledProjection
+      () => reconciledView
     )
   }
 
   return next
 }
 
-async function reconcilePendingInteractionProjectionWithMain(
+async function reconcilePendingInteractionViewWithMain(
   session: ChatSession,
   workspaceContextId?: LooseOptional<string>
 ): Promise<ChatSession> {

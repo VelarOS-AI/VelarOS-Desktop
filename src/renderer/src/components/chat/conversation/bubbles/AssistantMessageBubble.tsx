@@ -61,7 +61,10 @@ function createPlanAwareToolActivityExclusionPredicate(
   return (block) => {
     const isExcluded = isToolActivitySummaryExcludedToolCall(block)
 
-    if (block.toolName === 'update_plan') return latestPlanUpdateToolCallId ? block.toolCallId === latestPlanUpdateToolCallId : isExcluded
+    if (block.toolName === 'update_plan')
+      return latestPlanUpdateToolCallId
+        ? block.toolCallId === latestPlanUpdateToolCallId
+        : isExcluded
 
     return isExcluded
   }
@@ -98,6 +101,7 @@ export function AssistantMessageBubble({
   billingModel = null,
   runtimeCostContexts = EmptyRuntimeCostContexts,
   goalCompletionSummary = null,
+  activityLeadingElement = null,
   renderAfterToolCall,
   onOpenBrowserLink,
   onOpenFileChange,
@@ -132,6 +136,7 @@ export function AssistantMessageBubble({
   }>
   runtimeCostContexts?: ChatTurnContextSnapshot[]
   goalCompletionSummary?: LooseOptional<GoalCompletionActivitySummary>
+  activityLeadingElement?: LooseOptional<ReactElement>
   renderAfterToolCall?: (block: ToolCallBlockType) => Nullable<ReactNode>
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
@@ -244,7 +249,13 @@ export function AssistantMessageBubble({
   })
   const hasVisibleActionItems = hasActionItems && showGeneratedArtifacts
 
-  if (!hasRenderableContent && !hasVisibleActionItems && !showInlineNotice) return null
+  if (
+    !hasRenderableContent &&
+    !hasVisibleActionItems &&
+    !showInlineNotice &&
+    !activityLeadingElement
+  )
+    return null
 
   return (
     <div
@@ -272,6 +283,7 @@ export function AssistantMessageBubble({
             onTranslateThinkingBlock={onTranslateThinkingBlock}
             goalCompletionSummary={goalCompletionSummary}
             questionMessage={questionMessage}
+            activityLeadingElement={activityLeadingElement}
             activityTrailingElement={activityTrailingElement}
             renderAfterToolCall={renderAfterToolCall}
           />
@@ -292,10 +304,7 @@ export function AssistantMessageBubble({
           )}
 
           {showInlineNotice && (
-            <InlineRuntimeNotice
-              notice={inlineNotice}
-              runtimeSource={inlineNoticeRuntimeSource}
-            />
+            <InlineRuntimeNotice notice={inlineNotice} runtimeSource={inlineNoticeRuntimeSource} />
           )}
         </div>
         {showGeneratedArtifacts && (

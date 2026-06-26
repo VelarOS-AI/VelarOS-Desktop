@@ -71,6 +71,11 @@ export interface AssistantGeneratedArtifactsVisibilityOptions {
   runMarker?: LooseOptional<Pick<ChatMessageRunMarker, 'status'>>
 }
 
+export interface StreamingThinkingRevealGateOptions {
+  isStreaming: boolean
+  completedThinkingSegmentKeys: ReadonlySet<string>
+}
+
 export function shouldShowAssistantGeneratedArtifacts({
   isStreaming,
   runMarker,
@@ -494,6 +499,25 @@ export function getProcessedActivitySummaryBoundaryIndex(
   if (summaryTextIndex < 0) return -1
 
   return summaryTextIndex
+}
+
+export function getStreamingThinkingRevealGateSegmentLimit(
+  segments: MessageRenderSegment[],
+  options: StreamingThinkingRevealGateOptions
+): number {
+  if (!options.isStreaming) return segments.length
+
+  for (let index = 0; index < segments.length; index += 1) {
+    const segment = segments[index]
+    if (!segment || !messageSegmentIsThinking(segment)) continue
+    if (options.completedThinkingSegmentKeys.has(segment.key)) continue
+    if (!hasLaterMessageSegment(segments, index, messageRenderSegmentHasVisibleContent))
+      continue
+
+    return index + 1
+  }
+
+  return segments.length
 }
 
 export function hasStartedTextAfterSegment(

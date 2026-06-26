@@ -1,61 +1,10 @@
 @reference "../../../index.css";
 
-.topBarWorkspaceControls {
-  display: inline-flex;
-  min-width: 0;
-  align-items: center;
-  gap: 8px;
-}
-
 .spaceDockControls {
   display: inline-flex;
   width: 100%;
   min-width: 0;
   justify-content: center;
-}
-
-.contextSwitcher {
-  display: inline-flex;
-  max-width: min(38vw, 420px);
-  min-width: 0;
-  align-items: center;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid color-mix(in srgb, var(--foreground) 8%, transparent);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--background) 88%, var(--control-gray-bg));
-}
-
-.contextButton {
-  min-width: 0;
-  max-width: 142px;
-  padding-inline: 7px;
-  gap: 5px;
-  color: var(--foreground-secondary);
-}
-
-.contextButton[data-active='true'] {
-  color: var(--foreground);
-  background: color-mix(in srgb, var(--primary) 7%, var(--background));
-  box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--primary) 18%, transparent),
-    inset 0 -2px 0 color-mix(in srgb, var(--primary) 72%, transparent);
-}
-
-.contextLabel {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.contextRunDot {
-  width: 6px;
-  height: 6px;
-  flex: 0 0 auto;
-  border-radius: 999px;
-  background: var(--status-green);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--status-green) 18%, transparent);
 }
 
 .overflowButton {

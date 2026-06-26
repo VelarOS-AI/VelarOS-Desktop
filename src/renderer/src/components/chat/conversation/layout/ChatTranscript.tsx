@@ -70,6 +70,7 @@ export interface ChatTranscriptProps {
   }>
   getRuntimeCostContexts?: (message: ChatMessage) => ChatTurnContextSnapshot[]
   getGoalCompletionSummary?: (message: ChatMessage) => Nullable<GoalCompletionActivitySummary>
+  renderActivityLeadingElement?: (message: ChatMessage) => Nullable<ReactElement>
   renderBeforeMessage?: (message: ChatMessage) => Nullable<ReactNode>
   renderAfterMessage?: (message: ChatMessage) => Nullable<ReactNode>
   renderAfterToolCall?: (block: ToolCallBlockType) => Nullable<ReactNode>
@@ -116,6 +117,7 @@ function ChatTranscriptInner({
   billingModel,
   getRuntimeCostContexts,
   getGoalCompletionSummary,
+  renderActivityLeadingElement,
   renderBeforeMessage,
   renderAfterMessage,
   renderAfterToolCall,
@@ -160,6 +162,7 @@ function ChatTranscriptInner({
           billingModel={billingModel}
           runtimeCostContexts={getRuntimeCostContexts?.(message) ?? EmptyRuntimeCostContexts}
           goalCompletionSummary={toNullable(getGoalCompletionSummary?.(message))}
+          activityLeadingElement={renderActivityLeadingElement?.(message)}
           renderAfterToolCall={renderAfterToolCall}
           onOpenBrowserLink={onOpenBrowserLink}
           onOpenFileChange={onOpenFileChange}

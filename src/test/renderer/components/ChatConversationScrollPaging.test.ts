@@ -4,6 +4,8 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { test } from 'bun:test'
+import type { ChatMessage } from '@velaros/core/types'
+import type * as ChatTranscriptWindowModule from '../../../renderer/src/hooks/chat/conversation/useChatTranscriptWindow'
 
 import {
   findNextSectionTop,
@@ -41,6 +43,15 @@ const ScrollBehaviorUtilsSourcePath = resolve(
   '../../../renderer/src/utils/dom/scrollBehavior.utils.ts'
 )
 const PackageJsonPath = resolve(TestDir, '../../../../package.json')
+
+function createTranscriptMessages(count: number): ChatMessage[] {
+  return Array.from({ length: count }, (_, index) => ({
+    id: `message-${index}`,
+    role: index % 10 === 0 ? 'user' : 'assistant',
+    blocks: [],
+    timestamp: index,
+  }))
+}
 
 test('chat conversation older-message sentinel waits until initial bottom scroll settles', async () => {
   const module = await import(
@@ -132,6 +143,7 @@ test('chat transcript renders a windowed message slice instead of virtualizing',
   // pane 通过窗口 hook 喂入切片并保留导航 handle。
   assert.match(pane, /useChatTranscriptWindow/u)
   assert.match(pane, /messages=\{windowMessages\}/u)
+  assert.match(pane, /pinnedMessageId:\s*isStreaming \? streamingAssistantMessageId : null/u)
   assert.match(pane, /isWindowAtLoadedTop/u)
   assert.match(pane, /transcriptNavigationRef=\{transcriptNavigationRef\}/u)
   // 滚动容器由 ScrollArea/useScrollToBottom 拥有，transcript 不再接管虚拟滚动。
@@ -156,6 +168,40 @@ test('transcript window hook owns section-aligned navigation and older loading',
   // 已加载顶端才触发磁盘翻页。
   assert.match(windowHook, /isWindowAtLoadedTop/u)
   assert.match(windowHook, /onLoadOlderMessages/u)
+})
+
+test('transcript window keeps the active streaming message mounted while browsing older sections', async () => {
+  const module = (await import(
+    '../../../renderer/src/hooks/chat/conversation/useChatTranscriptWindow'
+  )) as typeof ChatTranscriptWindowModule & {
+    resolveChatTranscriptWindowMessages?: (input: {
+      messages: ReturnType<typeof createTranscriptMessages>
+      state: { followEnd: boolean; anchorIndex: number }
+      pinnedMessageId?: string
+    }) => ReturnType<typeof createTranscriptMessages>
+  }
+  const resolveChatTranscriptWindowMessages = module.resolveChatTranscriptWindowMessages
+
+  assert.equal(typeof resolveChatTranscriptWindowMessages, 'function')
+
+  const messages = createTranscriptMessages(100)
+  const anchoredWindow = resolveChatTranscriptWindowMessages!({
+    messages,
+    state: { followEnd: false, anchorIndex: 0 },
+  })
+  assert.equal(
+    anchoredWindow.some((message) => message.id === 'message-99'),
+    false
+  )
+
+  const pinnedWindow = resolveChatTranscriptWindowMessages!({
+    messages,
+    state: { followEnd: false, anchorIndex: 0 },
+    pinnedMessageId: 'message-99',
+  })
+
+  assert.equal(pinnedWindow[0]?.id, 'message-0')
+  assert.equal(pinnedWindow.at(-1)?.id, 'message-99')
 })
 
 test('chat scroll navigator consumes the transcript navigation handle', () => {

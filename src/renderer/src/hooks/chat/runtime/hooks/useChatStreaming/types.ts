@@ -32,6 +32,9 @@ export interface UseChatStreamingOptions {
   ) => void
 }
 
+// 命名约定：`streamScopeId` = session + workspaceContextId 的复合 scope key（见
+// createChatStreamScopeKey）；`sessionId` = 裸 source session id。下面凡按流式 scope
+// 寻址的方法一律用 streamScopeId，避免把两者混用——这正是历史上反复回归的根源。
 export interface UseChatStreamingReturn {
   streamingRef: { current: boolean }
   pendingClientRequestRef: { current: Nullable<SerializedMessage[]> }
@@ -40,28 +43,34 @@ export interface UseChatStreamingReturn {
     options?: PrepareSessionStreamStartOptions
   ) => void
   interruptActiveStream: (summary: string) => void
-  discardSessionStreamState: (sessionId: string) => void
-  flushSessionCache: (sessionId: string) => void
-  markSessionStreaming: (sessionId: string, streaming: boolean) => void
-  isSessionStreaming: (sessionId: string) => boolean
-  setPendingClientRequest: (sessionId: string, request: Nullable<SerializedMessage[]>) => void
+  discardSessionStreamState: (streamScopeId: string) => void
+  flushSessionCache: (sessionId: string, workspaceContextId?: LooseOptional<string>) => void
+  markSessionStreaming: (streamScopeId: string, streaming: boolean) => void
+  isSessionStreaming: (streamScopeId: string) => boolean
+  setPendingClientRequest: (
+    streamScopeId: string,
+    request: Nullable<SerializedMessage[]>
+  ) => void
   flushAllPendingText: () => void
 }
 
 export interface ChatStreamingSessionRegistry {
   getActiveSessionId: () => string
-  getSessionStreamWorkspaceContextId: (sessionId: string) => Nullable<string>
-  getSessionTextTail: (sessionId: string) => string
-  getPendingStreamState: (sessionId: string) => PendingStreamSessionState
-  isSessionStreaming: (sessionId: string) => boolean
-  isSessionAwaitingInteraction: (sessionId: string) => boolean
-  markSessionStreaming: (sessionId: string, streaming: boolean) => void
-  markSessionRecoveredStreaming: (sessionId: string) => void
-  acceptStreamSequence: (sessionId: string, sequence?: number) => boolean
-  cancelPendingTextFlush: (sessionId: string) => void
-  clearPendingStreamState: (sessionId: string) => void
-  getPendingClientRequest: (sessionId: string) => Nullable<SerializedMessage[]>
-  setPendingClientRequest: (sessionId: string, request: Nullable<SerializedMessage[]>) => void
+  getSessionStreamWorkspaceContextId: (streamScopeId: string) => Nullable<string>
+  getSessionTextTail: (streamScopeId: string) => string
+  getPendingStreamState: (streamScopeId: string) => PendingStreamSessionState
+  isSessionStreaming: (streamScopeId: string) => boolean
+  isSessionAwaitingInteraction: (streamScopeId: string) => boolean
+  markSessionStreaming: (streamScopeId: string, streaming: boolean) => void
+  markSessionRecoveredStreaming: (streamScopeId: string) => void
+  acceptStreamSequence: (streamScopeId: string, sequence?: number) => boolean
+  cancelPendingTextFlush: (streamScopeId: string) => void
+  clearPendingStreamState: (streamScopeId: string) => void
+  getPendingClientRequest: (streamScopeId: string) => Nullable<SerializedMessage[]>
+  setPendingClientRequest: (
+    streamScopeId: string,
+    request: Nullable<SerializedMessage[]>
+  ) => void
   streamingRef: { current: boolean }
   pendingClientRequestRef: { current: Nullable<SerializedMessage[]> }
 }

@@ -8,23 +8,8 @@
   @apply max-w-full;
 }
 
-.group:global(.velar-collapsible-block-frame) {
-  @apply w-full;
-  border-radius: var(--ui-radius-control);
-  background: transparent;
-}
-
-.group :global(.velar-collapsible-block-frame-header) {
-  min-height: 30px;
-  padding: 0 2px 6px;
-}
-
-.group :global(.velar-collapsible-block-frame-title) {
-  font-weight: 650;
-}
-
-.content {
-  @apply flex min-w-0 flex-col gap-2;
+.group {
+  @apply w-full min-w-0;
 }
 
 .cardList {

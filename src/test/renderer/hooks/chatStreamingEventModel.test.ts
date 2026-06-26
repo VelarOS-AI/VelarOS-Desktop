@@ -133,6 +133,17 @@ test('chat execution request carries workspace context routing metadata', () => 
   assert.match(source, /workspaceRoot:\s*currentSession\.projectRef\s*\|\|\s*undefined/u)
 })
 
+test('chat send derives its working session from the active workspace context view', () => {
+  const source = readFileSync(ChatExecutionSendMessagePath, 'utf8')
+
+  assert.match(source, /const sourceSession = getActiveSession\(stateRef\.current\)/u)
+  assert.match(
+    source,
+    /const currentSession = deriveSessionWorkspaceContextView\(\s*sourceSession,\s*activeWorkspaceContextId\s*\)/u
+  )
+  assert.doesNotMatch(source, /const currentSession = getActiveSession\(stateRef\.current\)/u)
+})
+
 test('confirmation resume marks the active workspace context stream as running', () => {
   const source = readFileSync(ChatExecutionResolveConfirmationPath, 'utf8')
 
@@ -148,23 +159,23 @@ test('confirmation resume marks the active workspace context stream as running',
   assert.doesNotMatch(source, /markSessionStreaming\(sessionId,\s*true\)/u)
 })
 
-test('send and confirmation state mutations write through the active workspace context projection', () => {
+test('send and confirmation state mutations write through the active workspace context view', () => {
   const sendSource = readFileSync(ChatExecutionSendMessagePath, 'utf8')
   const confirmationSource = readFileSync(ChatExecutionResolveConfirmationPath, 'utf8')
 
-  assert.match(sendSource, /updateSessionWorkspaceContextProjection/u)
+  assert.match(sendSource, /updateSessionWorkspaceContext/u)
   assert.match(
     sendSource,
-    /updateSessionWorkspaceContextProjection\(\s*session,\s*activeWorkspaceContextId,/u
+    /updateSessionWorkspaceContext\(\s*session,\s*activeWorkspaceContextId,/u
   )
   assert.match(
     sendSource,
-    /updateSessionWorkspaceContextProjection\(\s*current,\s*activeWorkspaceContextId,/u
+    /updateSessionWorkspaceContext\(\s*current,\s*activeWorkspaceContextId,/u
   )
-  assert.match(confirmationSource, /updateSessionWorkspaceContextProjection/u)
+  assert.match(confirmationSource, /updateSessionWorkspaceContext/u)
   assert.match(
     confirmationSource,
-    /updateSessionWorkspaceContextProjection\(\s*session,\s*workspaceContextId,/u
+    /updateSessionWorkspaceContext\(\s*session,\s*workspaceContextId,/u
   )
   assert.doesNotMatch(
     sendSource,
@@ -186,8 +197,9 @@ test('execution failure handling preserves workspace context stream scope', () =
   assert.doesNotMatch(confirmationSource, /handleExecutionFailureForSession\(sessionId,\s*error\)/u)
   assert.match(confirmationSource, /handleExecutionFailureForSession\(streamScopeId,\s*error\)/u)
   assert.match(handlerSource, /readChatStreamSourceSessionIdFromScope\(streamScopeId\)/u)
-  assert.match(handlerSource, /chatStreamingStore\.streamWorkspaceContextIds\.get\(streamScopeId\)/u)
-  assert.match(handlerSource, /updateSessionWorkspaceContextProjection/u)
+  // contextId 由 scope key 解析（不再依赖并行 Map）。
+  assert.match(handlerSource, /readChatStreamWorkspaceContextIdFromScope\(streamScopeId\)/u)
+  assert.match(handlerSource, /updateSessionWorkspaceContext/u)
 })
 
 test('dev branch initialization uses the active workspace context project root', () => {
@@ -236,6 +248,35 @@ test('stream state handlers do not fall back to mutating session-level state', (
   assert.doesNotMatch(lifecycleSource, /:\s*session\s*$/um)
   assert.doesNotMatch(lifecycleSource, /:\s*nextTargetSession\s*$/um)
   assert.doesNotMatch(failureHandlerSource, /:\s*applyExecutionFailureToSession\(session,\s*message\)/u)
+})
+
+test('workspace context switching flushes only the selected stream scope', () => {
+  const sessionActionsSource = readFileSync(
+    resolve('src/renderer/src/hooks/chat/runtime/hooks/useChatSessionActions.ts'),
+    'utf8'
+  )
+  const applicatorsSource = readFileSync(ChatStreamingEventApplicatorsPath, 'utf8')
+
+  assert.match(
+    applicatorsSource,
+    /const replayPendingLog = useMemoizedFn\(\(\s*sessionId: string,\s*workspaceContextId\?: LooseOptional<string>\s*\): void =>/u
+  )
+  assert.match(
+    sessionActionsSource,
+    /flushSessionCache\(current\.id,\s*normalizedContextId\)/u
+  )
+  assert.match(
+    sessionActionsSource,
+    /flushSessionCache\(current\.id,\s*targetContextId\)/u
+  )
+  assert.match(
+    sessionActionsSource,
+    /flushSessionCache\(sessionId,\s*normalizedWorkspaceContextId\)/u
+  )
+  assert.doesNotMatch(
+    sessionActionsSource,
+    /flushSessionCache\(sessionId\)\s*\n\s*if \(targetContext\)/u
+  )
 })
 
 test('stream event model does not sync resolved AirJelly internals into the session model', () => {

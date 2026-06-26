@@ -14,9 +14,10 @@ import {
   getChatStreamScopeId,
   isChatStreamActive,
   readChatStreamSourceSessionIdFromScope,
+  readChatStreamWorkspaceContextIdFromScope,
 } from '@hooks/chat/runtime/models/chatStreamingStore'
 import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
-import { updateSessionWorkspaceContextProjection } from '@hooks/chat/state/session/chatSessionState'
+import { updateSessionWorkspaceContext } from '@hooks/chat/state/session/chatSessionState'
 import { createHtmlArtifactProtocolStreamState } from '@hooks/chat/state/stream/chatHtmlArtifactProtocolState'
 
 import type { ChatStreamingSessionRegistry } from './types'
@@ -40,9 +41,10 @@ export function useChatStreamingSessionRegistry({
     return getChatStreamScopeId(activeSessionId, activeSession?.activeWorkspaceContextId)
   })
 
+  // contextId 编码在 scope key 内，直接解析即可——无需并行 Map，杜绝映射缺失/竞态导致的丢更新。
   const getSessionStreamWorkspaceContextId = useMemoizedFn(
     (streamScopeId: string): Nullable<string> =>
-      toNullable(s.streamWorkspaceContextIds.get(streamScopeId)?.trim() || null)
+      readChatStreamWorkspaceContextIdFromScope(streamScopeId)
   )
 
   const getSessionTextTail = useMemoizedFn((streamScopeId: string): string => {
@@ -141,7 +143,7 @@ export function useChatStreamingSessionRegistry({
         }
       }
 
-      return updateSessionWorkspaceContextProjection(
+      return updateSessionWorkspaceContext(
         session,
         streamWorkspaceContextId,
         updateRecoveredSession

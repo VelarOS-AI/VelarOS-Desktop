@@ -7,7 +7,7 @@ import {
 } from '@velaros/core/types'
 
 import { type ChatSession } from '@hooks/chat/runtime/models/chatTypes'
-import { updateSessionWorkspaceContextProjection } from '@hooks/chat/state/session/chatSessionState'
+import { updateSessionWorkspaceContext } from '@hooks/chat/state/session/chatSessionState'
 import { useMemoizedFn } from '@hooks/generic'
 
 import { PromptFeaturesEnabledEventName } from './pure'
@@ -74,7 +74,7 @@ export function useChatRuntimeModelSyncCallbacks(params: {
 
         const normalizedWorkspaceContextId = workspaceContextId?.trim()
         return normalizedWorkspaceContextId
-          ? updateSessionWorkspaceContextProjection(session, normalizedWorkspaceContextId, applyFallback)
+          ? updateSessionWorkspaceContext(session, normalizedWorkspaceContextId, applyFallback)
           : applyFallback(session)
       })
     }

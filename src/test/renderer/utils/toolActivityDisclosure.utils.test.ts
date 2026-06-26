@@ -55,6 +55,18 @@ test('assistant tool activity disclosures inherit the streaming running state', 
   assert.equal(streamingRunningProps.length, disclosureUsages.length)
 })
 
+test('assistant streaming preloads tool activity details before the first running tool appears', () => {
+  const segmentsSource = readFileSync(AssistantMessageSegmentsSourcePath, 'utf8')
+  const activitySource = readFileSync(MessageToolActivitySourcePath, 'utf8')
+
+  assert.match(activitySource, /export function preloadToolActivityRenderer/u)
+  assert.match(segmentsSource, /preloadToolActivityRenderer/u)
+  assert.match(
+    segmentsSource,
+    /useEffect\(\(\) => \{[\s\S]*if \(!isStreaming\) return[\s\S]*void preloadToolActivityRenderer\(\)[\s\S]*\}, \[isStreaming\]\)/u
+  )
+})
+
 test('assistant collapses completed streamed activity groups after execution leaves running state', () => {
   const segmentsSource = readFileSync(AssistantMessageSegmentsSourcePath, 'utf8')
 

@@ -129,7 +129,7 @@ test('session stream scope listing does not synthesize legacy session-level stre
   )
 })
 
-test('session list projections do not synthesize missing workspace contexts', () => {
+test('session list items do not synthesize missing workspace contexts', () => {
   const source = readFileSync(UseChatIndexSourcePath, 'utf8')
 
   assert.doesNotMatch(source, /contextIds\.isEmpty[\s\S]*activeWorkspaceContextId/u)
@@ -156,6 +156,21 @@ test('queued drain is blocked only by the active workspace context stream', () =
   assert.doesNotMatch(
     source,
     /sessionStreamActive:\s*isAnyChatStreamActiveForSourceSession\(currentSession\.id\)/u
+  )
+})
+
+test('queued drain reads the active workspace context runtime, not the source session runtime', () => {
+  const source = readFileSync(UseChatIndexSourcePath, 'utf8')
+
+  assert.match(source, /runtimeStatus:\s*currentWorkspaceSession\.runtime\.status/u)
+  assert.match(
+    source,
+    /contextCompactionStatus:\s*currentWorkspaceSession\.runtime\.contextCompaction\.status/u
+  )
+  assert.doesNotMatch(source, /runtimeStatus:\s*currentSession\.runtime\.status/u)
+  assert.doesNotMatch(
+    source,
+    /contextCompactionStatus:\s*currentSession\.runtime\.contextCompaction\.status/u
   )
 })
 

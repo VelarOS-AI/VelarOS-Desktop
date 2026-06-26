@@ -46,10 +46,18 @@ export function getPlanToolBlockExplanation(
 }
 
 export function arePlanToolStepsCompleted(steps: readonly PlanToolStepPreview[]): boolean {
-  return !steps.isEmpty && steps.every((step) => step.status === 'completed')
+  return !steps.isEmpty && steps.every((step) => isTerminalPlanStepStatus(step.status))
 }
 
-export function isPlanToolBlockComplete(block: Pick<ToolCallBlock, 'args' | 'result'>): boolean {
+export function hasFailedPlanToolStep(steps: readonly PlanToolStepPreview[]): boolean {
+  return steps.some((step) => step.status === 'failed')
+}
+
+export function isPlanToolBlockComplete(
+  block: Pick<ToolCallBlock, 'args' | 'result'> & Partial<Pick<ToolCallBlock, 'error'>>
+): boolean {
+  if (block.error) return true
+
   return arePlanToolStepsCompleted(getPlanToolBlockSteps(block))
 }
 
@@ -63,4 +71,8 @@ export function getPlanToolBlockSignature(
     .join('||')
 
   return [block.toolCallId, explanation, block.error ?? '', stepSignature].join('::')
+}
+
+function isTerminalPlanStepStatus(status: string): boolean {
+  return status === 'completed' || status === 'skipped' || status === 'failed'
 }

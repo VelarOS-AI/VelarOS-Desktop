@@ -13,7 +13,7 @@ import {
 } from '../../../state/session/chatExecutionActions'
 import {
   getActiveSession,
-  updateSessionWorkspaceContextProjection,
+  updateSessionWorkspaceContext,
 } from '../../../state/session/chatSessionState'
 import { reconcileSessionPendingInteractionWithMain } from '../../ipc/chatSessionPendingInteractionEffects'
 
@@ -61,7 +61,7 @@ export function useChatExecutionResolveConfirmation({
       if (reconciled.runtime.status !== 'awaiting-confirmation') {
         const notice = translateMessage(locale, 'chat.stalePendingInteraction')
         updateSession(sessionId, (session) =>
-          updateSessionWorkspaceContextProjection(session, workspaceContextId, (contextSession) =>
+          updateSessionWorkspaceContext(session, workspaceContextId, (contextSession) =>
             applyStalePendingInteractionNoticeToSession(contextSession, notice)
           )
         )
@@ -69,7 +69,7 @@ export function useChatExecutionResolveConfirmation({
       }
 
       updateSession(sessionId, (session) =>
-        updateSessionWorkspaceContextProjection(session, workspaceContextId, (contextSession) =>
+        updateSessionWorkspaceContext(session, workspaceContextId, (contextSession) =>
           applyConfirmationResolveToSession(contextSession)
         )
       )

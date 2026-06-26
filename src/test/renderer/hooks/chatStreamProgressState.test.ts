@@ -220,7 +220,7 @@ test('streaming finalization forwards completed runs to workspace checkpoint dif
   const typingFlushSource = readFileSync(ChatStreamingTypingFlushSourcePath, 'utf8')
 
   assert.match(streamingSource, /useChatWorkspaceCheckpointDiffCapture/u)
-  assert.match(typingFlushSource, /onRunCompleted\?\.\(sessionId, completedSession\)/u)
+  assert.match(typingFlushSource, /onRunCompleted\?\.\(streamScopeId, completedSession\)/u)
 })
 
 test('done event advances the latest checkpoint to the completed assistant reply boundary', () => {

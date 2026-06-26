@@ -233,3 +233,16 @@ test('show_widget renders outside processed activity disclosure wrappers', () =>
   assert.match(source, /isToolActivitySummaryExcludedToolCall/u)
   assert.match(source, /flushProcessedActivityDisclosure/u)
 })
+
+test('WidgetFrame traps wheel propagation inside the widget host', () => {
+  const frameSource = readFileSync(WidgetFramePath, 'utf8')
+  const htmlDocumentSource = readFileSync(WidgetHtmlDocumentPath, 'utf8')
+  const stylesSource = readFileSync(WidgetStylesPath, 'utf8')
+  const frameHostStyles = readCssBlock(stylesSource, '.frameHost')
+
+  assert.match(frameSource, /handleWheelCapture/u)
+  assert.match(frameSource, /event\.stopPropagation\(\)/u)
+  assert.match(frameSource, /onWheelCapture=\{handleWheelCapture\}/u)
+  assert.match(htmlDocumentSource, /overscroll-behavior:contain/u)
+  assert.match(frameHostStyles, /overscroll-behavior:\s*contain/u)
+})

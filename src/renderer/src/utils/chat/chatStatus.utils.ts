@@ -80,6 +80,19 @@ const TEAM_PHASE_LABEL_KEYS: Record<TeamExecutionPhase, MessageKey> = {
   completed: 'status.phaseCompleted',
 }
 
+const PRE_MODEL_PHASES = new Set<TeamExecutionPhase>([
+  'creating-task',
+  'collecting-context',
+  'preparing-tools',
+  'building-prompt',
+  'requesting-model',
+  'preparing',
+])
+
+function getInlineTeamPhaseLabelKey(phase: TeamExecutionPhase): MessageKey {
+  return PRE_MODEL_PHASES.has(phase) ? 'status.phasePreparing' : TEAM_PHASE_LABEL_KEYS[phase]
+}
+
 export function isContextCompactionVisible(
   runtime: ContextCompactionRuntime,
   now = Date.now()
@@ -242,7 +255,7 @@ function buildRunningInlineNoticeText(
   }
 
   appendPart(liveSummary)
-  appendPart(!liveSummary && runtime.teamPhase ? t(TEAM_PHASE_LABEL_KEYS[runtime.teamPhase]) : null)
+  appendPart(!liveSummary && runtime.teamPhase ? t(getInlineTeamPhaseLabelKey(runtime.teamPhase)) : null)
   appendPart(
     !liveSummary && runtime.activeTurn ? t('status.turn', { count: runtime.activeTurn }) : null
   )

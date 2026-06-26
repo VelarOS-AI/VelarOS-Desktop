@@ -9,7 +9,6 @@ import {
 import {
   getChatStreamConsumer,
   getChatStreamScopeId,
-  rememberChatStreamWorkspaceContext,
 } from '@hooks/chat/runtime/models/chatStreamingStore'
 
 import type { ChatStreamEventApplicator } from '../../effects/ChatStreamEventApplicator'
@@ -49,7 +48,6 @@ export function useChatStreamingListen({
       sequence,
     }: ChatStreamDeltaEnvelope) => {
       const streamScopeId = getChatStreamScopeId(sourceSessionId, sourceWorkspaceContextId)
-      rememberChatStreamWorkspaceContext(streamScopeId, sourceWorkspaceContextId)
       const consumer = getChatStreamConsumer(streamScopeId)
       const activeSessionId = getActiveSessionId()
 
@@ -92,7 +90,6 @@ export function useChatStreamingListen({
       sequence,
     }: ChatStreamEventEnvelope) => {
       const streamScopeId = getChatStreamScopeId(sourceSessionId, sourceWorkspaceContextId)
-      rememberChatStreamWorkspaceContext(streamScopeId, sourceWorkspaceContextId)
       const consumer = getChatStreamConsumer(streamScopeId)
       const activeSessionId = getActiveSessionId()
 

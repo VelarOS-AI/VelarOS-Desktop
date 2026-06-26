@@ -22,6 +22,7 @@ import {
   getProcessedActivityDisclosureLabel,
   getProcessedActivitySummaryBoundaryIndex,
   getStreamingTextSegmentKey,
+  getStreamingThinkingRevealGateSegmentLimit,
   getVisibleMessageBlocks,
   hasStartedTextAfterSegment,
   hasStartedThinkingAfterSegment,
@@ -46,9 +47,21 @@ const MessageBubbleRenderModelSourcePath = resolve(
   TestDir,
   '../../../renderer/src/components/chat/conversation/models/messageBubbleRenderModel.ts'
 )
+const MessageBubbleSourcePath = resolve(
+  TestDir,
+  '../../../renderer/src/components/chat/conversation/bubbles/MessageBubble.tsx'
+)
 const AssistantMessageSegmentsSourcePath = resolve(
   TestDir,
   '../../../renderer/src/components/chat/conversation/bubbles/AssistantMessageSegments.tsx'
+)
+const MessageContentBlockSourcePath = resolve(
+  TestDir,
+  '../../../renderer/src/components/chat/conversation/markdown/MessageContentBlock.tsx'
+)
+const MessageMarkdownBlocksSourcePath = resolve(
+  TestDir,
+  '../../../renderer/src/components/chat/conversation/markdown/MessageMarkdownBlocks.tsx'
 )
 
 function createToolBlock(
@@ -120,6 +133,40 @@ test('post-segment visibility checks scan without slice cloning', () => {
   assert.equal(hasStartedTextAfterSegment(messageSegments, 1), true)
   assert.equal(hasStartedThinkingAfterSegment(messageSegments, 0), false)
   assert.equal(/segments\.slice\(index \+ 1\)\.some/u.test(source), false)
+})
+
+test('message bubble memo keeps unrelated rows out of plan index churn', () => {
+  const source = readFileSync(MessageBubbleSourcePath, 'utf8')
+
+  assert.match(source, /function arePlanToolRenderPropsEqual/u)
+  assert.match(source, /hasPlanToolBlock/u)
+  assert.match(source, /arePlanToolRenderPropsEqual\(prev,\s*next\)/u)
+  assert.match(source, /function areToolVisibilityPropsEqual/u)
+  assert.match(source, /hasGoalToolBlock/u)
+  assert.match(source, /areToolVisibilityPropsEqual\(prev,\s*next\)/u)
+  assert.match(source, /function areToolSlotRenderPropsEqual/u)
+  assert.match(source, /hasWorkerThreadAnchorToolBlock/u)
+  assert.match(source, /areToolSlotRenderPropsEqual\(prev,\s*next\)/u)
+
+  const comparatorBody =
+    source.match(
+      /function areMessageBubblePropsEqual[\s\S]*?\n\}\n\nexport const MessageBubble/u
+    )?.[0] ?? ''
+
+  assert.doesNotMatch(
+    comparatorBody,
+    /prev\.planUpdateIndexByToolCallId === next\.planUpdateIndexByToolCallId/u
+  )
+  assert.doesNotMatch(
+    comparatorBody,
+    /prev\.latestPlanUpdateToolCallId === next\.latestPlanUpdateToolCallId/u
+  )
+  assert.doesNotMatch(comparatorBody, /prev\.hidePlanToolBlocks === next\.hidePlanToolBlocks/u)
+  assert.doesNotMatch(comparatorBody, /prev\.hideGoalToolBlocks === next\.hideGoalToolBlocks/u)
+  assert.doesNotMatch(
+    comparatorBody,
+    /prev\.renderAfterToolCall === next\.renderAfterToolCall/u
+  )
 })
 
 test('message render segments fold superseded plan updates and leave the latest plan visible', () => {
@@ -590,6 +637,61 @@ test('streaming messages do not use the final processed activity boundary signal
   const source = readFileSync(AssistantMessageSegmentsSourcePath, 'utf8')
 
   assert.doesNotMatch(source, /allowTrailingActivity:\s*isStreaming/u)
+})
+
+test('streaming thinking reveal gates later tool and text segments until it catches up', () => {
+  const messageSegments = buildMessageRenderSegments(
+    buildToolRenderSegments([
+      {
+        type: 'thinking',
+        text: '检查上下文。',
+      },
+      createToolBlock('read_file', 'read-1', { isRunning: true }),
+      {
+        type: 'text',
+        text: '我找到了相关文件。',
+      },
+    ])
+  )
+
+  assert.equal(
+    getStreamingThinkingRevealGateSegmentLimit(messageSegments, {
+      isStreaming: true,
+      completedThinkingSegmentKeys: new Set(),
+    }),
+    1
+  )
+  assert.equal(
+    getStreamingThinkingRevealGateSegmentLimit(messageSegments, {
+      isStreaming: true,
+      completedThinkingSegmentKeys: new Set(['thinking:0']),
+    }),
+    messageSegments.length
+  )
+  assert.equal(
+    getStreamingThinkingRevealGateSegmentLimit(messageSegments, {
+      isStreaming: false,
+      completedThinkingSegmentKeys: new Set(),
+    }),
+    messageSegments.length
+  )
+})
+
+test('assistant segment renderer wires streaming thinking reveal completion into the gate', () => {
+  const assistantSegmentsSource = readFileSync(AssistantMessageSegmentsSourcePath, 'utf8')
+  const contentBlockSource = readFileSync(MessageContentBlockSourcePath, 'utf8')
+  const markdownBlocksSource = readFileSync(MessageMarkdownBlocksSourcePath, 'utf8')
+
+  assert.match(assistantSegmentsSource, /getStreamingThinkingRevealGateSegmentLimit/u)
+  assert.match(assistantSegmentsSource, /completedStreamingThinkingSegmentKeys/u)
+  assert.match(assistantSegmentsSource, /visibleMessageRenderSegments/u)
+  assert.match(assistantSegmentsSource, /onStreamingThinkingRevealStateChange/u)
+  assert.match(
+    assistantSegmentsSource,
+    /if\s*\(isStreaming && messageSegmentStartsThinking\(segment\)\)\s*return false/u
+  )
+  assert.match(contentBlockSource, /onStreamingThinkingRevealStateChange/u)
+  assert.match(markdownBlocksSource, /visibleDisplayText === displayText/u)
 })
 
 test('processed activity boundary folds all prior content before the final summary', () => {

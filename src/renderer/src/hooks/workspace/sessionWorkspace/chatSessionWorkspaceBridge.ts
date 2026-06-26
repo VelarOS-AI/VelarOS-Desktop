@@ -2,20 +2,26 @@
  * 聊天侧「工作区」编排：把大 payload 恢复、主进程 roots 对齐、发送前项目发现预热
  * 收敛到少数入口，避免 useChat / sendMessage 各自拼一套顺序。
  */
-import { isProjectWorkspaceRootSource } from '@velaros/core/constants/workspaceSpaces'
+import {
+  isProjectWorkspaceRootSource,
+  WorkspaceSpaceKind,
+  type WorkspaceSpaceKind as WorkspaceSpaceKindValue,
+} from '@velaros/core/constants/workspaceSpaces'
 import { Result } from '@velaros/core/result'
 import type { SystemOverview } from '@velaros/core/types'
 
 import { rescanChatSessionProjectDiscovery } from '@hooks/chat/runtime/ipc/chatWorkspaceIpcEffects'
 
-import { ensureSessionWorkspaceHydratedWithIpc } from './hydrationIpc'
-import { hasPersistedSessionWorkspace } from './persistedWorkspace'
 import { persistSessionWorkspaceOverview } from './sessionSync'
 
 const log = Log.tag('chat-session-workspace-bridge')
 
 export interface ChatOutboundWorkspaceDeps {
   ensureWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
+  activeWorkspaceContextRootPath?: LooseOptional<string>
+  activeWorkspaceContextBrowserSiteUrl?: LooseOptional<string>
+  activeWorkspaceContextSpace?: LooseOptional<WorkspaceSpaceKindValue>
+  workspaceRootApi?: WorkspaceContextRootSelectionApi
 }
 
 export interface WorkspaceContextRootSelectionApi {
@@ -23,10 +29,19 @@ export interface WorkspaceContextRootSelectionApi {
     sessionId: string,
     path: string
   ) => Promise<ReturnType<typeof Result.ok<SystemOverview>>>
+  setSystemWorkspaceActive?: (
+    sessionId: string
+  ) => Promise<ReturnType<typeof Result.ok<SystemOverview>>>
+  enterBrowserSite?: (
+    sessionId: string,
+    url: string
+  ) => Promise<ReturnType<typeof Result.ok<SystemOverview>>>
 }
 
 export type ActiveChatSessionWorkspaceSyncInput = ChatOutboundWorkspaceDeps & {
   activeWorkspaceContextRootPath?: LooseOptional<string>
+  activeWorkspaceContextBrowserSiteUrl?: LooseOptional<string>
+  activeWorkspaceContextSpace?: LooseOptional<WorkspaceSpaceKindValue>
   workspaceRootApi?: WorkspaceContextRootSelectionApi
 }
 
@@ -58,7 +73,10 @@ async function preheatProjectDiscoveryForOutboundMessage(
     await rescanChatSessionProjectDiscovery(sessionId)
   } catch (error) {
     projectDiscoveryPreheatKeys.delete(sessionId)
-    throw error
+    log.debug('发送前项目发现预热失败，继续发送流程', {
+      sessionId,
+      error: String(error),
+    })
   }
 }
 
@@ -71,9 +89,35 @@ export async function prepareWorkspaceForOutboundMessage(
   deps: ChatOutboundWorkspaceDeps
 ): Promise<void> {
   await deps.ensureWorkspacePayloadsHydrated(sessionId)
-  if (hasPersistedSessionWorkspace(sessionId)) {
-    const overview = await ensureSessionWorkspaceHydratedWithIpc(sessionId)
-    await preheatProjectDiscoveryForOutboundMessage(sessionId, overview)
+
+  if (deps.activeWorkspaceContextSpace === WorkspaceSpaceKind.System) {
+    if (deps.workspaceRootApi) {
+      await syncSystemWorkspaceForSelectedWorkspaceContext(sessionId, deps.workspaceRootApi)
+    }
+    return
+  }
+
+  if (deps.activeWorkspaceContextSpace === WorkspaceSpaceKind.Browser) {
+    if (deps.workspaceRootApi) {
+      await syncBrowserWorkspaceForSelectedWorkspaceContext(
+        sessionId,
+        deps.activeWorkspaceContextBrowserSiteUrl,
+        deps.workspaceRootApi
+      )
+    }
+    return
+  }
+
+  const activeContextRootPath = deps.activeWorkspaceContextRootPath?.trim()
+  if (activeContextRootPath && deps.workspaceRootApi) {
+    const overview = await syncWorkspaceRootForSelectedWorkspaceContext(
+      sessionId,
+      activeContextRootPath,
+      deps.workspaceRootApi
+    )
+    if (overview) {
+      await preheatProjectDiscoveryForOutboundMessage(sessionId, overview)
+    }
   }
 }
 
@@ -89,15 +133,29 @@ export async function syncWorkspaceForActiveChatSession(
   try {
     await input.ensureWorkspacePayloadsHydrated(sessionId)
     const activeContextRootPath = input.activeWorkspaceContextRootPath?.trim()
+    if (input.activeWorkspaceContextSpace === WorkspaceSpaceKind.System) {
+      if (input.workspaceRootApi) {
+        await syncSystemWorkspaceForSelectedWorkspaceContext(sessionId, input.workspaceRootApi)
+      }
+      return
+    }
+    if (input.activeWorkspaceContextSpace === WorkspaceSpaceKind.Browser) {
+      if (input.workspaceRootApi) {
+        await syncBrowserWorkspaceForSelectedWorkspaceContext(
+          sessionId,
+          input.activeWorkspaceContextBrowserSiteUrl,
+          input.workspaceRootApi
+        )
+      }
+      return
+    }
     if (activeContextRootPath && input.workspaceRootApi) {
       await syncWorkspaceRootForSelectedWorkspaceContext(
         sessionId,
         activeContextRootPath,
         input.workspaceRootApi
       )
-      return
     }
-    await ensureSessionWorkspaceHydratedWithIpc(sessionId)
   } catch (error) {
     log.debug('同步活动聊天工作区失败，保持会话切换流程继续', {
       sessionId,
@@ -106,22 +164,65 @@ export async function syncWorkspaceForActiveChatSession(
   }
 }
 
+export async function syncBrowserWorkspaceForSelectedWorkspaceContext(
+  sessionId: string,
+  browserSiteUrl: LooseOptional<string>,
+  api: WorkspaceContextRootSelectionApi
+): Promise<Nullable<SystemOverview>> {
+  const normalizedBrowserSiteUrl = browserSiteUrl?.trim()
+  if (!normalizedBrowserSiteUrl || !api.enterBrowserSite) return null
+
+  try {
+    const overview = Result.unwrap(await api.enterBrowserSite(sessionId, normalizedBrowserSiteUrl))
+    persistSessionWorkspaceOverview(sessionId, overview)
+    return overview
+  } catch (error) {
+    log.debug('同步 browser workspace context 失败，保持 context 切换继续', {
+      sessionId,
+      browserSiteUrl: normalizedBrowserSiteUrl,
+      error: String(error),
+    })
+    return null
+  }
+}
+
+export async function syncSystemWorkspaceForSelectedWorkspaceContext(
+  sessionId: string,
+  api: WorkspaceContextRootSelectionApi
+): Promise<Nullable<SystemOverview>> {
+  if (!api.setSystemWorkspaceActive) return null
+
+  try {
+    const overview = Result.unwrap(await api.setSystemWorkspaceActive(sessionId))
+    persistSessionWorkspaceOverview(sessionId, overview)
+    return overview
+  } catch (error) {
+    log.debug('同步 system workspace context 失败，保持 context 切换继续', {
+      sessionId,
+      error: String(error),
+    })
+    return null
+  }
+}
+
 export async function syncWorkspaceRootForSelectedWorkspaceContext(
   sessionId: string,
   rootPath: LooseOptional<string>,
   api: WorkspaceContextRootSelectionApi
-): Promise<void> {
+): Promise<Nullable<SystemOverview>> {
   const normalizedRootPath = rootPath?.trim()
-  if (!normalizedRootPath) return
+  if (!normalizedRootPath) return null
 
   try {
     const overview = Result.unwrap(await api.setActiveWorkspaceRoot(sessionId, normalizedRootPath))
     persistSessionWorkspaceOverview(sessionId, overview)
+    return overview
   } catch (error) {
     log.debug('同步 workspace context active root 失败，保持 context 切换继续', {
       sessionId,
       rootPath: normalizedRootPath,
       error: String(error),
     })
+    return null
   }
 }

@@ -33,13 +33,12 @@ import {
 } from '@/config/pages.config'
 
 import { GlobalMessageProvider } from './contexts/GlobalMessageContext'
-import { ChatWorkspaceStageTopBarControlsId } from './features/chat/surfaces/chatTopBarControlsHost'
 import { scheduleChatConversationPanePreload } from './features/chat/hooks/useChatConversationPaneLazyLoad'
+import { ChatWorkspaceStageTopBarControlsId } from './features/chat/surfaces/chatTopBarControlsHost'
 import { useLayout } from './hooks/app/navigation/useLayout'
 import { useSearchParamValues } from './hooks/app/navigation/useSearchParamValues'
 import { useRendererPreferences } from './hooks/app/provider/AppConfigProvider'
 import { ChatProvider, useChat } from './hooks/chat/runtime/hooks/useChat'
-import { hasActiveWorkspaceCrewRun } from './hooks/chat/runtime/ipc/chatWorkspaceCrewProjection.pure'
 import type { ChatSession } from './hooks/chat/runtime/models/chatTypes'
 
 import styles from '@/styles/app/App.module.css'
@@ -157,12 +156,10 @@ function MainApp(): ReactElement {
   const {
     currentSession,
     conversationVersion,
-    isStreaming,
-    runtime,
     ensureSessionKind,
-    bindActiveSessionProject,
-    selectActiveSessionWorkspaceContext,
     selectOrCreateActiveSessionProjectWorkspaceContext,
+    selectOrCreateActiveSessionBrowserWorkspaceContext,
+    selectOrCreateActiveSessionSystemWorkspaceContext,
   } = useChat()
   const browserLayoutWasActiveRef = useRef(false)
   const previousPagePathRef = useRef(location.pathname)
@@ -225,8 +222,10 @@ function MainApp(): ReactElement {
     setChatDebugPanelOpen(true)
   }, [navigate, page, setChatDebugPanelOpen])
   const openBrowserStartPage = useCallback((): void => {
+    if (!selectOrCreateActiveSessionBrowserWorkspaceContext()) return
+
     setBrowserStartPageActive(true)
-  }, [])
+  }, [selectOrCreateActiveSessionBrowserWorkspaceContext])
   const closeBrowserStartPage = useCallback((): void => {
     setBrowserStartPageActive(false)
     setBrowserLayoutActive(false)
@@ -290,26 +289,21 @@ function MainApp(): ReactElement {
     requestedTabParam,
   ])
 
-  const isChatWorkspaceSwitchLocked =
-    isStreaming ||
-    runtime.status === 'running' ||
-    runtime.status === 'awaiting-confirmation' ||
-    runtime.status === 'awaiting-input'
   const hasStartedChatSession = hasSessionOrWorkspaceContextMessages(currentSession)
   const chatTopBarSession = isPageSessionKind(currentSession.kind)
     ? {
         id: currentSession.id,
         kind: currentSession.kind,
         projectRef: currentSession.projectRef,
-        workspaceVersion: currentSession.workspaceVersion,
         activeWorkspaceContextId: currentSession.activeWorkspaceContextId,
         workspaceContexts: currentSession.workspaceContexts.map((context) => ({
           id: context.id,
+          space: context.space,
           title: context.title,
           rootPath: context.rootPath,
-          isStreaming: context.isStreaming || hasActiveWorkspaceCrewRun(context.crewAgentRuns),
-          runtimeStatus: context.runtime.status,
+          browserSiteUrl: context.browserSiteUrl,
         })),
+        workspaceVersion: currentSession.workspaceVersion,
       }
     : null
 
@@ -322,15 +316,12 @@ function MainApp(): ReactElement {
       <LazyChatTopBarControls
         currentSession={chatTopBarSession!}
         enabled={isBrowserLayoutCapablePage}
-        isBrowserLayoutActive={isChatBrowserLayoutActive}
-        isChatPage={isBrowserLayoutCapablePage}
-        isWorkspaceSwitchLocked={isChatWorkspaceSwitchLocked}
         region="actions"
         showWorkspaceSwitcher={hasStartedChatSession}
         browserStartPageActive={effectiveBrowserStartPageActive}
-        onBindActiveSessionProject={bindActiveSessionProject}
-        onSelectWorkspaceContext={selectActiveSessionWorkspaceContext}
         onSelectProjectWorkspaceContext={selectOrCreateActiveSessionProjectWorkspaceContext}
+        onSelectBrowserWorkspaceContext={selectOrCreateActiveSessionBrowserWorkspaceContext}
+        onSelectSystemWorkspaceContext={selectOrCreateActiveSessionSystemWorkspaceContext}
         onCloseBrowserStartPage={closeBrowserStartPage}
         onOpenBrowserStartPage={optionalWhen(isBrowserLayoutCapablePage, openBrowserStartPage)}
       />
@@ -343,15 +334,12 @@ function MainApp(): ReactElement {
         <LazyChatTopBarControls
           currentSession={chatTopBarSession!}
           enabled={isBrowserLayoutCapablePage}
-          isBrowserLayoutActive={isChatBrowserLayoutActive}
-          isChatPage={isBrowserLayoutCapablePage}
-          isWorkspaceSwitchLocked={isChatWorkspaceSwitchLocked}
           region="dock"
           showWorkspaceSwitcher={hasStartedChatSession}
           browserStartPageActive={effectiveBrowserStartPageActive}
-          onBindActiveSessionProject={bindActiveSessionProject}
-          onSelectWorkspaceContext={selectActiveSessionWorkspaceContext}
           onSelectProjectWorkspaceContext={selectOrCreateActiveSessionProjectWorkspaceContext}
+          onSelectBrowserWorkspaceContext={selectOrCreateActiveSessionBrowserWorkspaceContext}
+          onSelectSystemWorkspaceContext={selectOrCreateActiveSessionSystemWorkspaceContext}
           onCloseBrowserStartPage={closeBrowserStartPage}
           onOpenBrowserStartPage={optionalWhen(isBrowserLayoutCapablePage, openBrowserStartPage)}
         />
@@ -370,32 +358,6 @@ function MainApp(): ReactElement {
   const appHeader = (
     <div className={styles.appHeaderLayer}>
       <TopBar
-        meta={{
-          contextControl: optionalWhen(
-            isBrowserLayoutCapablePage && !!chatTopBarSession,
-            <Suspense fallback={null}>
-              <LazyChatTopBarControls
-                currentSession={chatTopBarSession!}
-                enabled={isBrowserLayoutCapablePage}
-                isBrowserLayoutActive={isChatBrowserLayoutActive}
-                isChatPage={isBrowserLayoutCapablePage}
-                isWorkspaceSwitchLocked={isChatWorkspaceSwitchLocked}
-                region="context"
-                showWorkspaceSwitcher={hasStartedChatSession}
-                browserStartPageActive={effectiveBrowserStartPageActive}
-                onBindActiveSessionProject={bindActiveSessionProject}
-                onSelectWorkspaceContext={selectActiveSessionWorkspaceContext}
-                onSelectProjectWorkspaceContext={selectOrCreateActiveSessionProjectWorkspaceContext}
-                onCloseBrowserStartPage={closeBrowserStartPage}
-                onOpenBrowserStartPage={optionalWhen(
-                  isBrowserLayoutCapablePage,
-                  openBrowserStartPage
-                )}
-              />
-            </Suspense>
-          ),
-          contextControlLayout: isChatBrowserLayoutActive ? 'fill' : 'auto',
-        }}
         actions={{
           rightSlot: topBarRightSlot,
         }}

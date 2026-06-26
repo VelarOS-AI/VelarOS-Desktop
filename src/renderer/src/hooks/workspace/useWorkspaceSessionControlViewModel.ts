@@ -28,7 +28,7 @@ export interface UseWorkspaceSessionControlViewModelResult {
   flyoutWorkspace: WorkspaceSessionFlyoutWorkspaceState
   shouldRenderAddOnly: boolean
   pickProjectDirectory: () => Promise<Nullable<string>>
-  pickAndAddRoot: () => Promise<void>
+  pickAndAddRoot: () => Promise<Nullable<string>>
   enterBrowserSite: (url: string) => Promise<void>
   setSystemWorkspaceActive: () => Promise<void>
   selectWorkspaceRootAndLeaveBrowserSite: (path: string) => Promise<void>

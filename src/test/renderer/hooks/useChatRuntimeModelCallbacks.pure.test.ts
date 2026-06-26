@@ -17,7 +17,7 @@ import {
   createSession,
   createWorkspaceContext,
 } from '../../../renderer/src/hooks/chat/state/session/chatSessionFactories'
-import { updateSessionWorkspaceContextProjection } from '../../../renderer/src/hooks/chat/state/session/chatSessionState'
+import { updateSessionWorkspaceContext } from '../../../renderer/src/hooks/chat/state/session/chatSessionState'
 
 type RuntimeModel = NonNullable<StreamTurnContextPayload['roleRuntimeModel']>
 
@@ -47,7 +47,7 @@ test('runtime model fallback from an inactive workspace context does not update 
     },
   }
 
-  const next = updateSessionWorkspaceContextProjection(session, alpha.id, (contextSession) =>
+  const next = updateSessionWorkspaceContext(session, alpha.id, (contextSession) =>
     applyRuntimeModelFallbackToSession({
       session: contextSession,
       runtimeModel: createRuntimeModel({ provider: 'anthropic', model: 'claude-alpha-fallback' }),

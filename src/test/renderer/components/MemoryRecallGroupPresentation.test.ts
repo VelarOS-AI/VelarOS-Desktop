@@ -27,17 +27,20 @@ function readRule(styles: string, selector: string): string {
   return match.groups.body
 }
 
-test('memory recall group uses the light collapse frame and shared interaction card', () => {
+test('memory recall group uses the same disclosure row as processed activity', () => {
   const source = readRendererFile('components/chat/conversation/cards/MemoryRecallGroup.tsx')
   const styles = readRendererFile(
     'styles/components/chat/conversation/cards/MemoryRecallGroup.module.css'
   )
 
-  assert.match(source, /CollapsibleBlockFrame/u)
+  assert.match(source, /ToolActivityDisclosure/u)
   assert.match(source, /InteractionSuggestionCard/u)
-  assert.doesNotMatch(source, /Disclosure/u)
+  assert.match(source, /label=\{t\('chat\.recalledMemoryGroupLabel'/u)
+  assert.doesNotMatch(source, /CollapsibleBlockFrame/u)
+  assert.doesNotMatch(source, /<Disclosure/u)
   assert.doesNotMatch(source, /<article/u)
-  assert.match(styles, /\.group:global\(\.velar-collapsible-block-frame\)/u)
+  assert.doesNotMatch(styles, /\.group:global\(\.velar-collapsible-block-frame\)/u)
+  assert.match(styles, /\.group/u)
   assert.match(styles, /\.memoryCard:global\(\.velar-action-card\)/u)
 })
 
@@ -146,10 +149,27 @@ test('memory recall cards open a right-side detail tab without repeating the sou
 test('chat conversation renders recalled memories through the transcript flow', () => {
   const pane = readRendererFile('components/chat/conversation/layout/ChatConversationPane.tsx')
   const transcript = readRendererFile('components/chat/conversation/layout/ChatTranscript.tsx')
+  const bubble = readRendererFile('components/chat/conversation/bubbles/MessageBubble.tsx')
+  const assistantBubble = readRendererFile(
+    'components/chat/conversation/bubbles/AssistantMessageBubble.tsx'
+  )
+  const assistantSegments = readRendererFile(
+    'components/chat/conversation/bubbles/AssistantMessageSegments.tsx'
+  )
 
-  assert.match(pane, /renderBeforeMessage=\{renderRecalledMemoriesBeforeMessage\}/u)
+  assert.match(pane, /renderActivityLeadingElement=\{renderRecalledMemoriesActivityElement\}/u)
+  assert.doesNotMatch(pane, /renderBeforeMessage=\{renderRecalledMemoriesBeforeMessage\}/u)
   assert.doesNotMatch(pane, /latestRecalledMemories/u)
   assert.doesNotMatch(pane, /<MemoryRecallGroup memories=\{latestRecalledMemories\}/u)
-  assert.match(transcript, /renderBeforeMessage\?:/u)
-  assert.match(transcript, /\{beforeMessage\}\s*\{renderMessageItem\(message\)\}/u)
+  assert.match(transcript, /renderActivityLeadingElement\?:/u)
+  assert.match(
+    transcript,
+    /activityLeadingElement=\{renderActivityLeadingElement\?\.\(message\)\}/u
+  )
+  assert.match(bubble, /activityLeadingElement\?: LooseOptional<ReactElement>/u)
+  assert.match(assistantBubble, /activityLeadingElement = null/u)
+  assert.match(assistantBubble, /activityLeadingElement=\{activityLeadingElement\}/u)
+  assert.match(assistantSegments, /activityLeadingElement = null/u)
+  assert.match(assistantSegments, /activityLeadingElementRendered/u)
+  assert.match(assistantSegments, /segments\.push\(activityLeadingElement\)/u)
 })

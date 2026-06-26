@@ -259,10 +259,7 @@ export function ChatConversationPane({
     onLoadOlderMessages,
   } = objectAssemblySource524
 
-  const liveStatusResetKey = [
-    sessionId,
-    runtime.lastRunStartedAt ?? '',
-  ].join(':')
+  const liveStatusResetKey = [sessionId, runtime.lastRunStartedAt ?? ''].join(':')
   const displayedLiveTraceSummary = useQueuedLiveStatusText(
     liveTraceSummary,
     isStreaming || runtime.status === 'running',
@@ -338,6 +335,7 @@ export function ChatConversationPane({
     workspaceContextId: conversation.activeWorkspaceContextId,
     scrollRef,
     transcriptNavigationRef,
+    pinnedMessageId: isStreaming ? streamingAssistantMessageId : null,
     hasOlderMessages,
     onLoadOlderMessages,
   })
@@ -559,7 +557,7 @@ export function ChatConversationPane({
     },
     [renderWorkerThreadPanel, workerThreadPlacement]
   )
-  const renderRecalledMemoriesBeforeMessage = useCallback(
+  const renderRecalledMemoriesActivityElement = useCallback(
     (message: ChatMessage) => {
       const memories = recalledMemoryMap.get(message.id)
 
@@ -630,7 +628,7 @@ export function ChatConversationPane({
               billingModel={billingModel}
               getRuntimeCostContexts={getTranscriptRuntimeCostContexts}
               getGoalCompletionSummary={getTranscriptGoalCompletionSummary}
-              renderBeforeMessage={renderRecalledMemoriesBeforeMessage}
+              renderActivityLeadingElement={renderRecalledMemoriesActivityElement}
               renderAfterMessage={renderWorkerThreadsAfterMessage}
               renderAfterToolCall={renderWorkerThreadsAfterToolCall}
               onOpenBrowserLink={onOpenBrowserLink}

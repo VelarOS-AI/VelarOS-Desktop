@@ -6,6 +6,8 @@
  *   └─ useChatBrowserWorkspaceSurface   → useBrowserPageStage
  */
 
+import { useCallback } from 'react'
+
 import type { ChatBrowserWorkspaceSurfaceModel } from '@hooks/chat/browser/useChatBrowserWorkspaceSurface'
 import { useChatBrowserWorkspaceSurface } from '@hooks/chat/browser/useChatBrowserWorkspaceSurface'
 import { useSessionWorkspace } from '@hooks/workspace/useSessionWorkspace'
@@ -14,6 +16,10 @@ export interface UseChatPageWorkspaceBrowserSliceParams {
   sessionId: string
   workspaceContextId?: LooseOptional<string>
   workspaceRefreshKey: number
+  selectOrCreateBrowserWorkspaceContext?: (
+    url?: LooseOptional<string>,
+    contextId?: LooseOptional<string>
+  ) => boolean
 }
 
 export interface UseChatPageWorkspaceBrowserSliceResult {
@@ -29,6 +35,7 @@ export interface UseChatPageWorkspaceBrowserSliceResult {
 
 export function useChatPageWorkspaceBrowserSlice({
   sessionId,
+  selectOrCreateBrowserWorkspaceContext,
   workspaceContextId,
   workspaceRefreshKey,
 }: UseChatPageWorkspaceBrowserSliceParams): UseChatPageWorkspaceBrowserSliceResult {
@@ -41,10 +48,17 @@ export function useChatPageWorkspaceBrowserSlice({
     setActiveRoot,
     setSystemWorkspaceActive,
   } = useSessionWorkspace(sessionId, workspaceRefreshKey)
+  const enterBrowserWorkspaceSite = useCallback(
+    async (url: string): Promise<void> => {
+      selectOrCreateBrowserWorkspaceContext?.(url)
+      await enterBrowserSite(url)
+    },
+    [enterBrowserSite, selectOrCreateBrowserWorkspaceContext]
+  )
 
   const browserSurface = useChatBrowserWorkspaceSurface({
     browserContext: (toNullable(workspaceOverview?.browserSiteContext)),
-    enterBrowserSite,
+    enterBrowserSite: enterBrowserWorkspaceSite,
     leaveBrowserSite,
     persistedBrowserNavigationHistory: persistedWorkspace.browserNavigationHistory,
     persistedBrowserNavigationHistoryIndex: persistedWorkspace.browserNavigationHistoryIndex,
@@ -57,7 +71,7 @@ export function useChatPageWorkspaceBrowserSlice({
     workspaceOverview,
     persistedWorkspace,
     isWorkspaceMutating,
-    enterBrowserSite,
+    enterBrowserSite: enterBrowserWorkspaceSite,
     leaveBrowserSite,
     setActiveRoot,
     setSystemWorkspaceActive,

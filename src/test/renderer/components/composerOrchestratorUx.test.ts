@@ -77,10 +77,8 @@ test('composer scopes orchestrator mode to the active project workspace root', (
   const draftHook = readFileSync(UseChatComposerDraftStatePath, 'utf8')
 
   assert.match(surfaceHook, /WorkspaceSpaceKind\.Project/u)
-  assert.match(
-    surfaceHook,
-    /currentSession\.projectRef\?\.trim\(\)\s*\|\|\s*loadPersistedSessionWorkspace\(currentSession\.id\)\.activeRoot\?\.trim\(\)\s*\|\|\s*null/u
-  )
+  assert.doesNotMatch(surfaceHook, /loadPersistedSessionWorkspace/u)
+  assert.match(surfaceHook, /const activeProjectRoot = currentSession\.projectRef\?\.trim\(\) \|\| null/u)
   assert.match(surfaceHook, /orchestratorScopeKey:\s*activeOrchestratorProjectKey/u)
   assert.match(surfaceHook, /canUseOrchestrator\s*=\s*isPresent\(activeOrchestratorProjectKey\)/u)
   assert.match(draftHook, /orchestratorScopeKey/u)

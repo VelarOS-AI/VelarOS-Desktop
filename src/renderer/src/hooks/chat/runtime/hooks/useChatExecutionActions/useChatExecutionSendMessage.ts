@@ -36,6 +36,7 @@ import type {
   QueuedChatSubmission,
 } from '@hooks/chat/runtime/models/chatTypes'
 import { prepareWorkspaceForOutboundMessage } from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
+import { rendererIpc } from '@/ipc'
 
 import {
   applyAwaitingInputSubmitToSession,
@@ -48,8 +49,9 @@ import {
   genRunId,
   getActiveSession,
   makeTextBlock,
+  deriveSessionWorkspaceContextView,
   serializeMessages,
-  updateSessionWorkspaceContextProjection,
+  updateSessionWorkspaceContext,
 } from '../../../state/session/chatSessionState'
 import { forkSessionTimelineOnSend } from '../../../state/session/chatSessionTimeTravel.pure'
 import {
@@ -170,9 +172,13 @@ export function useChatExecutionSendMessage({
   runWorkspaceMutationQueued,
 }: UseChatExecutionSendMessageParams): (submission: ChatComposerSubmission) => Promise<void> {
   return useMemoizedFn(async (submission: ChatComposerSubmission): Promise<void> => {
-    const currentSession = getActiveSession(stateRef.current)
-    const sessionId = currentSession.id
-    const activeWorkspaceContextId = currentSession.activeWorkspaceContextId
+    const sourceSession = getActiveSession(stateRef.current)
+    const sessionId = sourceSession.id
+    const activeWorkspaceContextId = sourceSession.activeWorkspaceContextId
+    const currentSession = deriveSessionWorkspaceContextView(
+      sourceSession,
+      activeWorkspaceContextId
+    )
     const streamScopeId = getChatStreamScopeId(sessionId, activeWorkspaceContextId)
     const normalizedText = submission.displayText.trim()
     const sessionSpace = currentSession.space ?? WorkspaceSpaceKind.Project
@@ -197,7 +203,7 @@ export function useChatExecutionSendMessage({
     if (orphanStreamClaim) {
       discardSessionStreamState(streamScopeId)
       updateSession(sessionId, (session) =>
-        updateSessionWorkspaceContextProjection(
+        updateSessionWorkspaceContext(
           session,
           activeWorkspaceContextId,
           repairOrphanStreamingClaim
@@ -215,7 +221,7 @@ export function useChatExecutionSendMessage({
     if (streamClaimIsStale) {
       discardSessionStreamState(streamScopeId)
       updateSession(sessionId, (session) =>
-        updateSessionWorkspaceContextProjection(
+        updateSessionWorkspaceContext(
           session,
           activeWorkspaceContextId,
           clearInactiveStreamingFlag
@@ -252,7 +258,7 @@ export function useChatExecutionSendMessage({
           message: serializedGuidance,
         })
         updateSession(sessionId, (session) =>
-          updateSessionWorkspaceContextProjection(session, activeWorkspaceContextId, (contextSession) =>
+          updateSessionWorkspaceContext(session, activeWorkspaceContextId, (contextSession) =>
             applyGuidanceAcceptedToSession(contextSession, message)
           )
         )
@@ -287,7 +293,7 @@ export function useChatExecutionSendMessage({
       }
 
       updateSession(sessionId, (session) =>
-        updateSessionWorkspaceContextProjection(session, activeWorkspaceContextId, (contextSession) =>
+        updateSessionWorkspaceContext(session, activeWorkspaceContextId, (contextSession) =>
           applyAwaitingInputSubmitToSession(contextSession, userMessage)
         )
       )
@@ -326,14 +332,21 @@ export function useChatExecutionSendMessage({
     })
     markSessionStreaming(streamScopeId, true)
     updateSession(sessionId, (session) =>
-      updateSessionWorkspaceContextProjection(session, activeWorkspaceContextId, (contextSession) =>
+      updateSessionWorkspaceContext(session, activeWorkspaceContextId, (contextSession) =>
         applyOptimisticUserMessageToSession(contextSession, userMessage)
       )
     )
 
     try {
+      const activeWorkspaceContext = currentSession.workspaceContexts.find(
+        (context) => context.id === activeWorkspaceContextId
+      )
       await prepareWorkspaceForOutboundMessage(sessionId, {
         ensureWorkspacePayloadsHydrated: ensureSessionWorkspacePayloadsHydrated,
+        activeWorkspaceContextRootPath: currentSession.projectRef,
+        activeWorkspaceContextBrowserSiteUrl: activeWorkspaceContext?.browserSiteUrl,
+        activeWorkspaceContextSpace: currentSession.space,
+        workspaceRootApi: rendererIpc.workspace,
       })
     } catch (error) {
       handleExecutionFailureForSession(streamScopeId, error)
@@ -371,14 +384,14 @@ export function useChatExecutionSendMessage({
     }
 
     updateSession(sessionId, (session) =>
-      updateSessionWorkspaceContextProjection(session, activeWorkspaceContextId, (contextSession) =>
+      updateSessionWorkspaceContext(session, activeWorkspaceContextId, (contextSession) =>
         applySendStartToSession(contextSession, nextMessages, submission.summary)
       )
     )
     setPendingClientRequest(streamScopeId, requestPayload)
 
     updateSession(sessionId, (current) =>
-      updateSessionWorkspaceContextProjection(current, activeWorkspaceContextId, (session) => {
+      updateSessionWorkspaceContext(current, activeWorkspaceContextId, (session) => {
         // 文件快照是否可用（≥1 个 git 根）决定分支策略：可用时把被放弃的未来「非破坏」归档成新分支
         // （保留其多根工作区快照）；纯非 git 根会话分支整套关闭，退回破坏式 fork（丢弃旧未来并清理其
         // 快照），避免产生看不见、无法切入的分支。两条路径在「未时间旅行」时都为 no-op。

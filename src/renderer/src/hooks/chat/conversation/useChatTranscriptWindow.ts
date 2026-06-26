@@ -1,14 +1,13 @@
 /**
- * useChatTranscriptWindow — 节对齐渲染窗口 + 导航 handle
+ * 聊天转录窗口：按对话节切片渲染，并提供导航引用。
  *
- * 取代旧的整列表虚拟化：只把 visibleMessages 的一个「窗口」切片交给 ChatTranscript 全量渲染，
- * 窗口边界对齐 user 消息（section）。右侧 ChatScrollNavigator 通过 ChatTranscriptNavigationHandle
- * 驱动窗口：
- *   - 上一节/下一节：窗口内走 DOM 滚动；到达窗口边界时按 section 滑动窗口
- *   - 回顶：滑到已加载顶部；已在顶部且磁盘还有更旧消息时触发 onLoadOlderMessages
+ * 取代旧的整列表虚拟化：只把可见消息中的一个「窗口」切片交给转录区全量渲染，
+ * 窗口边界对齐用户消息。右侧滚动导航通过导航引用驱动窗口：
+ *   - 上一节/下一节：窗口内走页面节点滚动；到达窗口边界时按对话节滑动窗口
+ *   - 回顶：滑到已加载顶部；已在顶部且磁盘还有更旧消息时触发加载更旧消息
  *   - 到底：回到末尾窗口并重新跟随（流式贴底由 useScrollToBottom 负责）
  *
- * 流式「在底部才跟随」由 useScrollToBottom 在 DOM 层处理，本 hook 不重复实现。
+ * 流式「在底部才跟随」由滚动钩子在页面节点层处理，这里不重复实现。
  */
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
@@ -21,7 +20,7 @@ import {
   type SectionMetric,
 } from '@utils/dom/scrollBehavior.utils'
 
-/** 单窗口渲染的消息条数预算（按 section 边界向上取整，单个超大 section 仍整段渲染）。 */
+/** 单窗口渲染的消息条数预算（按对话节边界向上取整，单个超大对话节仍整段渲染）。 */
 const WindowMessageBudget = 60
 const SectionSnapThreshold = 12
 const ScrollEdgeThreshold = 8
@@ -32,6 +31,7 @@ interface UseChatTranscriptWindowOptions {
   workspaceContextId: string
   scrollRef: RefObject<Nullable<HTMLDivElement>>
   transcriptNavigationRef: RefObject<Nullable<ChatTranscriptNavigationHandle>>
+  pinnedMessageId?: LooseOptional<string>
   hasOlderMessages?: boolean
   onLoadOlderMessages?: () => void
 }
@@ -59,6 +59,11 @@ interface TranscriptWindowState {
 interface WindowRange {
   startIndex: number
   endIndex: number
+}
+
+export interface ChatTranscriptWindowAnchorState {
+  followEnd: boolean
+  anchorIndex: number
 }
 
 const InitialWindowState: TranscriptWindowState = { followEnd: true, anchorIndex: 0, nonce: 0 }
@@ -130,6 +135,54 @@ function deriveWindowRange(
   return { startIndex, endIndex }
 }
 
+function extendWindowRangeToIncludeMessage(
+  range: WindowRange,
+  messageIndex: number,
+  sectionStarts: number[]
+): WindowRange {
+  if (messageIndex < 0) return range
+  if (messageIndex >= range.startIndex && messageIndex < range.endIndex) return range
+
+  if (messageIndex < range.startIndex) {
+    return {
+      startIndex: snapToSectionStart(sectionStarts, messageIndex),
+      endIndex: range.endIndex,
+    }
+  }
+
+  return {
+    startIndex: range.startIndex,
+    endIndex: messageIndex + 1,
+  }
+}
+
+export function resolveChatTranscriptWindowMessages({
+  messages,
+  state,
+  pinnedMessageId,
+}: {
+  messages: ChatMessage[]
+  state: ChatTranscriptWindowAnchorState
+  pinnedMessageId?: LooseOptional<string>
+}): ChatMessage[] {
+  const sectionStarts = computeSectionStarts(messages)
+  const baseRange = deriveWindowRange(messages.length, sectionStarts, {
+    followEnd: state.followEnd,
+    anchorIndex: state.anchorIndex,
+    nonce: 0,
+  })
+  const pinnedMessageIndex = pinnedMessageId
+    ? messages.findIndex((message) => message.id === pinnedMessageId)
+    : -1
+  const range = extendWindowRangeToIncludeMessage(
+    baseRange,
+    pinnedMessageIndex,
+    sectionStarts
+  )
+
+  return messages.slice(range.startIndex, range.endIndex)
+}
+
 /** 当前已渲染窗口内的 user section 顶部位置（相对滚动容器）。 */
 function collectRenderedSectionTops(scrollEl: HTMLDivElement): SectionMetric[] {
   const containerTop = scrollEl.getBoundingClientRect().top
@@ -151,6 +204,7 @@ export function useChatTranscriptWindow({
   workspaceContextId,
   scrollRef,
   transcriptNavigationRef,
+  pinnedMessageId = null,
   hasOlderMessages = false,
   onLoadOlderMessages,
 }: UseChatTranscriptWindowOptions): UseChatTranscriptWindowReturn {
@@ -160,8 +214,15 @@ export function useChatTranscriptWindow({
 
   const sectionStarts = useMemo(() => computeSectionStarts(messages), [messages])
   const range = useMemo(
-    () => deriveWindowRange(messages.length, sectionStarts, state),
-    [messages.length, sectionStarts, state]
+    () => {
+      const baseRange = deriveWindowRange(messages.length, sectionStarts, state)
+      const pinnedMessageIndex = pinnedMessageId
+        ? messages.findIndex((message) => message.id === pinnedMessageId)
+        : -1
+
+      return extendWindowRangeToIncludeMessage(baseRange, pinnedMessageIndex, sectionStarts)
+    },
+    [messages, pinnedMessageId, sectionStarts, state]
   )
   const windowMessages = useMemo(
     () => messages.slice(range.startIndex, range.endIndex),
