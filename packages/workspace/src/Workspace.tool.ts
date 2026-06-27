@@ -47,8 +47,8 @@ const WorkspaceAgentToolSpecs: AgentToolSpec[] = [
     summary: '读取已定位文件内容并附带 snapshot.revision。',
     suitable: ['需要读取已定位文件的有界正文窗口。', '编辑前需要取得最新 revision。'],
     forbidden: ['不要用于路径发现或正文搜索。', '不要默认无界读取整文件。'],
-    usage: [C.boundedRead, '单文件读取也使用 paths: ["..."]。'],
-    examples: [{ paths: ['src/app.ts'], range: { startLine: 1, endLine: 120 }, maxBytes: 40000 }],
+    usage: [C.boundedRead, '读取单文件传 path: "..."，读取多个文件传 path: ["...", "..."]。'],
+    examples: [{ path: 'src/app.ts', range: { startLine: 1, endLine: 120 }, maxBytes: 40000 }],
     notes: ['结果统一返回 { count, files }，files 内每项是单文件 read 结果。', C.revisionGuard],
     schema: readInputSchema,
     execute: executeWorkspaceRead,
@@ -287,7 +287,7 @@ const WorkspaceAgentToolSpecs: AgentToolSpec[] = [
     examples: [
         {
           tasks: [
-            { id: 'read-a', op: { kind: 'read', input: { paths: ['src/a.ts'], maxBytes: 20000 } } },
+            { id: 'read-a', op: { kind: 'read', input: { path: 'src/a.ts', maxBytes: 20000 } } },
             {
               id: 'validate-a',
               dependsOn: ['read-a'],

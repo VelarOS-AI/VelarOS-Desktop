@@ -20,6 +20,14 @@ const MessageToolActivitySourcePath = resolve(
   TestDir,
   '../../../renderer/src/components/chat/conversation/tools/MessageToolActivity.tsx'
 )
+const MessageMarkdownBlocksSourcePath = resolve(
+  TestDir,
+  '../../../renderer/src/components/chat/conversation/markdown/MessageMarkdownBlocks.tsx'
+)
+const BrowserScreenshotGroupSourcePath = resolve(
+  TestDir,
+  '../../../renderer/src/components/chat/conversation/tools/BrowserScreenshotGroup.tsx'
+)
 
 test('tool activity disclosure owns running lifecycle state without a detached helper', () => {
   const activitySource = readFileSync(MessageToolActivitySourcePath, 'utf8')
@@ -83,4 +91,18 @@ test('assistant keeps completed tool activity groups behind disclosure rows', ()
     /shouldCollapseCompletedActivityGroups\s*=\s*!hasFinalSummaryText &&\s*!mountStreamingStateRef\.current\.hasStreamed/u
   )
   assert.doesNotMatch(segmentsSource, /shouldCollapseCompletedToolActivityGroups/u)
+})
+
+test('chat disclosure toggles suspend auto-scroll before resizing content', () => {
+  const activitySource = readFileSync(MessageToolActivitySourcePath, 'utf8')
+  const markdownSource = readFileSync(MessageMarkdownBlocksSourcePath, 'utf8')
+  const screenshotSource = readFileSync(BrowserScreenshotGroupSourcePath, 'utf8')
+
+  for (const source of [activitySource, markdownSource, screenshotSource]) {
+    assert.match(source, /AutoScrollSuspendEventName/u)
+    assert.match(
+      source,
+      /dispatchEvent\(\s*new Event\(AutoScrollSuspendEventName, \{ bubbles: true \}\)/u
+    )
+  }
 })

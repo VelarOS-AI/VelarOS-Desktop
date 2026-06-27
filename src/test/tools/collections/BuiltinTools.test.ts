@@ -813,7 +813,7 @@ test('call_tool_chain is registered as a builtin control tool', () => {
       {
         id: 'read-package',
         toolName: 'ws_read',
-        args: { paths: ['package.json'], maxChars: 20_000 },
+        args: { path: 'package.json', maxChars: 20_000 },
         timeoutMs: 1000,
       },
       {
@@ -855,6 +855,7 @@ test('active directive tools are registered as builtin session controls', () => 
 
 test('recall_context replaces storage-specific context retrieval tools', async () => {
   assert.ok(builtinTools.recall_context)
+  assert.equal(builtinTools.recall_context.outputInline, true)
   assert.equal('search_conversation_history' in builtinTools, false)
   assert.equal('read_evidence' in builtinTools, false)
   assert.equal('read_tool_payload' in builtinTools, false)
@@ -1886,7 +1887,7 @@ test('tool_reflect is registered as a hidden reflection proxy', () => {
 
   const parseResult = legacyBuiltinTools.tool_reflect.schema.safeParse({
     toolName: 'ws_read',
-    args: { paths: ['package.json'], maxChars: 20_000 },
+    args: { path: 'package.json', maxChars: 20_000 },
     timeoutMs: 10_000,
     reason: 'one-shot hidden tool call',
   })
@@ -4913,7 +4914,7 @@ test('tool_read returns authoritative inputSchema for reflect-eligible tools', a
         return {
           profileId: 'base',
           description: '读取工作区文件内容。',
-          schema: { type: 'object', properties: { paths: { type: 'array' } } },
+          schema: { type: 'object', properties: { path: { type: 'string' } } },
         }
       },
       listToolCategories: () => [
@@ -5016,7 +5017,7 @@ test('workspace inspect tool descriptions match desktop schemas', () => {
   const readDescription = workspaceInspectTools.ws_read.description
   assert.match(readDescription, /range、maxBytes、maxChars/)
   assert.match(readDescription, /allowUnbounded/)
-  assert.match(readDescription, /paths/)
+  assert.match(readDescription, /path/)
   assert.doesNotMatch(readDescription, /ranges/)
   assert.doesNotMatch(readDescription, /顶层 startLine/)
 })

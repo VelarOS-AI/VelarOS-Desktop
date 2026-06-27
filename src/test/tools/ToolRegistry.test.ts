@@ -547,7 +547,7 @@ test('ToolRegistry passes through non-structured provider descriptions at runtim
 test('ToolRegistry exposes provider-compatible read schemas while runtime validation keeps bounds', async () => {
   const registry = new ToolRegistry()
   const readLikeTool: VelaTool<{
-    paths: string[]
+    path: string | string[]
     range?: { startLine?: number; endLine?: number }
     maxBytes?: number
     maxChars?: number
@@ -555,7 +555,7 @@ test('ToolRegistry exposes provider-compatible read schemas while runtime valida
   }> = {
     description: createToolDescription('read-like tool'),
     schema: z.strictObject({
-      paths: z.array(z.string()).min(1),
+      path: z.union([z.array(z.string()).min(1), z.string()]),
       range: z.strictObject({
         startLine: z.number().optional(),
         endLine: z.number().optional(),
@@ -582,8 +582,8 @@ test('ToolRegistry exposes provider-compatible read schemas while runtime valida
   const jsonSchema = inputSchema.jsonSchema as Record<string, unknown>
 
   assertNoTopLevelCompositionSchema(jsonSchema)
-  assert.equal((await inputSchema.validate({ paths: ['a.ts'] })).success, false)
-  assert.equal((await inputSchema.validate({ paths: ['a.ts'], maxChars: 100 })).success, true)
+  assert.equal((await inputSchema.validate({ path: 'a.ts' })).success, false)
+  assert.equal((await inputSchema.validate({ path: ['a.ts'], maxChars: 100 })).success, true)
 })
 
 test('ToolRegistry exposes provider-compatible top-level discriminated union schemas', async () => {

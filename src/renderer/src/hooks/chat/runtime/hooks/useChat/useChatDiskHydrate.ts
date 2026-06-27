@@ -18,12 +18,6 @@ interface UseChatDiskHydrateOptions {
   initiallyHydrated?: boolean
 }
 
-function markStartupTiming(label: string): void {
-  if (!import.meta.env.DEV) return
-
-  performance.mark(`velaros:${label}`)
-}
-
 function selectMergedActiveSessionId(
   prev: ChatState,
   merged: ChatSession[],
@@ -55,14 +49,9 @@ export function useChatDiskHydrateEffect(
 
     const generation = startDiskSessionHydrate()
 
-    markStartupTiming('chat-disk-hydrate:start')
     void (async (): Promise<void> => {
       const startupState = await loadStartupSessionFromDisk(defaultRunStrategy)
       if (!isDiskSessionHydrateGenerationActive(generation)) return
-
-      markStartupTiming(
-        startupState ? 'chat-disk-hydrate:active-loaded' : 'chat-disk-hydrate:active-empty'
-      )
 
       if (startupState) {
         setState((prev) => {
@@ -81,13 +70,9 @@ export function useChatDiskHydrateEffect(
         })
       }
 
-      markStartupTiming('chat-disk-hydrate:all-start')
       const diskState = await loadAllSessionsFromDisk(defaultRunStrategy)
       if (!isDiskSessionHydrateGenerationActive(generation)) return
 
-      markStartupTiming(
-        diskState ? 'chat-disk-hydrate:all-loaded' : 'chat-disk-hydrate:all-empty'
-      )
       if (!diskState) return
 
       setState((prev) => {
@@ -106,7 +91,6 @@ export function useChatDiskHydrateEffect(
       })
       .finally(() => {
         completeDiskSessionHydrateIfActive(generation, () => {
-          markStartupTiming('chat-disk-hydrate:done')
           setIsHydrated(true)
         })
       })

@@ -53,10 +53,7 @@ function buildRuntimeToolCapabilityMap(snapshot: RuntimePromptSnapshot): string 
     )
   }
 
-  if (
-    hasRuntimeToolCategory(snapshot, 'browser') ||
-    hasPromptFeatureLabel(snapshot, 'Browser Use')
-  ) {
+  if (hasRuntimeToolCategory(snapshot, 'browser')) {
     lines.push(
       '8) browser：先进入或确认站点会话，再用页面状态/DOM/截图做 bounded inspect；一次只执行必要动作，动作后重新观察；页面结论保留 URL、selector/text/screenshot 等来源，不凭旧截图继续操作。'
     )

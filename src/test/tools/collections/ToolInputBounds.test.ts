@@ -370,21 +370,12 @@ test('ws_read external schema advertises bounded reads while runtime tolerates m
       path: 'src/index.ts',
       range: { endLine: 120 },
     }).success,
-    false
+    true
   )
 
   assert.equal(
     workspaceInspectTools.ws_read.schema.safeParse({
-      path: 'src/index.ts',
-      paths: ['a.ts'],
-      maxChars: 100,
-    }).success,
-    false
-  )
-
-  assert.equal(
-    workspaceInspectTools.ws_read.schema.safeParse({
-      paths: ['src/index.ts'],
+      path: ['src/index.ts'],
       range: { endLine: 120 },
     }).success,
     true
@@ -392,14 +383,14 @@ test('ws_read external schema advertises bounded reads while runtime tolerates m
 
   assert.equal(
     workspaceInspectTools.ws_read.schema.safeParse({
-      paths: ['src/index.ts'],
+      path: ['src/index.ts'],
     }).success,
     true
   )
 
   assert.equal(
     workspaceInspectTools.ws_read.schema.safeParse({
-      paths: ['src/index.ts'],
+      path: ['src/index.ts'],
       allowUnbounded: true,
     }).success,
     true
@@ -407,7 +398,7 @@ test('ws_read external schema advertises bounded reads while runtime tolerates m
 
   assert.equal(
     workspaceInspectTools.ws_read.schema.safeParse({
-      paths: ['src/index.ts'],
+      path: ['src/index.ts'],
       range: { startOffset: 1, endOffset: 20 },
       allowUnbounded: true,
     }).success,
@@ -416,7 +407,7 @@ test('ws_read external schema advertises bounded reads while runtime tolerates m
 
   assert.equal(
     workspaceInspectTools.ws_read.schema.safeParse({
-      paths: ['src/a.ts', 'src/b.ts'],
+      path: ['src/a.ts', 'src/b.ts'],
       baseRevision: 'rev-1',
       maxChars: 4000,
     }).success,
@@ -425,7 +416,7 @@ test('ws_read external schema advertises bounded reads while runtime tolerates m
 
   assert.equal(
     workspaceInspectTools.ws_read.schema.safeParse({
-      paths: ['src/a.ts', 'src/b.ts'],
+      path: ['src/a.ts', 'src/b.ts'],
       baseRevisions: {
         'src/a.ts': 'rev-a',
         'src/b.ts': 'rev-b',
@@ -437,10 +428,18 @@ test('ws_read external schema advertises bounded reads while runtime tolerates m
 
   assert.equal(
     workspaceInspectTools.ws_read.schema.safeParse({
-      paths: ['src/a.ts', 'src/b.ts'],
+      path: ['src/a.ts', 'src/b.ts'],
       maxChars: 4000,
     }).success,
     true
+  )
+
+  assert.equal(
+    workspaceInspectTools.ws_read.schema.safeParse({
+      paths: ['src/index.ts'],
+      maxChars: 4000,
+    }).success,
+    false
   )
 })
 
@@ -453,7 +452,7 @@ test('read tools keep external bounded schema but tolerate missing runtime bound
   assert.equal(hasJsonReadBoundRequirement(workspaceReadJsonSchema), true)
   assert.equal(
     workspaceInspectTools.ws_read.schema.safeParse({
-      paths: ['src/index.ts'],
+      path: 'src/index.ts',
     }).success,
     true
   )
@@ -512,7 +511,7 @@ test('ws_run_batch external schema has per-operation read structure', () => {
           id: 'read-new',
           op: {
             kind: 'read',
-            input: { paths: ['src/index.ts'], maxChars: 100 },
+            input: { path: 'src/index.ts', maxChars: 100 },
           },
         },
       ],
@@ -526,7 +525,7 @@ test('ws_run_batch external schema has per-operation read structure', () => {
           id: 'read-unbounded',
           op: {
             kind: 'read',
-            input: { paths: ['src/index.ts'] },
+            input: { path: 'src/index.ts' },
           },
         },
       ],
@@ -540,7 +539,7 @@ test('ws_run_batch external schema has per-operation read structure', () => {
           id: 'read-unbounded',
           op: {
             kind: 'read',
-            input: { paths: ['src/index.ts'], allowUnbounded: true },
+            input: { path: 'src/index.ts', allowUnbounded: true },
           },
         },
       ],
@@ -555,7 +554,7 @@ test('ws_run_batch external schema has per-operation read structure', () => {
           op: {
             kind: 'read',
             input: {
-              paths: ['src/index.ts'],
+              path: 'src/index.ts',
               range: { startOffset: 1, endOffset: 20 },
               allowUnbounded: true,
             },
@@ -573,7 +572,7 @@ test('ws_run_batch external schema has per-operation read structure', () => {
           op: {
             kind: 'read',
             input: {
-              paths: ['src/a.ts', 'src/b.ts'],
+              path: ['src/a.ts', 'src/b.ts'],
               baseRevisions: { 'src/a.ts': 'rev-a', 'src/b.ts': 'rev-b' },
               maxChars: 100,
             },
@@ -945,7 +944,7 @@ test('tool argument normalizer restores arrays without corrupting string fields'
   const normalized = validateToolArgsWithNormalization(
     workspaceInspectTools.ws_read.schema,
     {
-      paths: JSON.stringify(['src/a.ts', 'src/b.ts']),
+      path: JSON.stringify(['src/a.ts', 'src/b.ts']),
       maxChars: '4000',
       cwd: '123',
     }
@@ -953,7 +952,7 @@ test('tool argument normalizer restores arrays without corrupting string fields'
 
   assert.equal(normalized.success, true)
   if (normalized.success) {
-    assert.deepEqual(normalized.args.paths, ['src/a.ts', 'src/b.ts'])
+    assert.deepEqual(normalized.args.path, ['src/a.ts', 'src/b.ts'])
     assert.equal(normalized.args.maxChars, 4000)
     assert.equal(normalized.args.cwd, '123')
   }
@@ -1030,7 +1029,7 @@ test('tool argument normalizer restores object strings such as read ranges', () 
   const normalized = validateToolArgsWithNormalization(
     workspaceInspectTools.ws_read.schema,
     {
-      paths: ['src/app.ts'],
+      path: 'src/app.ts',
       range: JSON.stringify({ endLine: '120' }),
     }
   )

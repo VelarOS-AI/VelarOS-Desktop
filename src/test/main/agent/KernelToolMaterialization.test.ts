@@ -188,7 +188,7 @@ test('KernelToolResultMaterializer attaches local workspace instructions to ws_r
       sessionId: 'session-local-instructions',
       toolCallId: 'tool-read-local-instructions',
       toolName: WorkspaceKernelToolNames.read,
-      args: { paths: ['src/feature/component.ts'], maxChars: 1000 },
+      args: { path: 'src/feature/component.ts', maxChars: 1000 },
       result: readResult,
     })
 
@@ -224,7 +224,7 @@ test('KernelToolResultMaterializer expands local instruction imports and local o
       sessionId: 'session-local-instruction-imports',
       toolCallId: 'tool-read-local-instruction-imports',
       toolName: WorkspaceKernelToolNames.read,
-      args: { paths: ['src/feature/component.ts'], maxChars: 1000 },
+      args: { path: 'src/feature/component.ts', maxChars: 1000 },
       result: {
         rootPath,
         count: 1,
@@ -265,7 +265,7 @@ test('KernelToolResultMaterializer does not repeat already claimed local workspa
       sessionId: 'session-local-instructions',
       toolCallId: 'tool-read-first',
       toolName: WorkspaceKernelToolNames.read,
-      args: { paths: ['src/feature/a.ts'], maxChars: 1000 },
+      args: { path: 'src/feature/a.ts', maxChars: 1000 },
       result: {
         rootPath,
         count: 1,
@@ -276,7 +276,7 @@ test('KernelToolResultMaterializer does not repeat already claimed local workspa
       sessionId: 'session-local-instructions',
       toolCallId: 'tool-read-second',
       toolName: WorkspaceKernelToolNames.read,
-      args: { paths: ['src/feature/b.ts'], maxChars: 1000 },
+      args: { path: 'src/feature/b.ts', maxChars: 1000 },
       result: {
         rootPath,
         count: 1,
@@ -311,7 +311,7 @@ test('KernelToolResultMaterializer reattaches local workspace instructions for a
       localInstructionClaimScope: 'turn-1',
       toolCallId: 'tool-read-first-scope',
       toolName: WorkspaceKernelToolNames.read,
-      args: { paths: ['src/feature/a.ts'], maxChars: 1000 },
+      args: { path: 'src/feature/a.ts', maxChars: 1000 },
       result: readResult('src/feature/a.ts', 'rev-a'),
     })
     const secondSameScope = await materializer.materialize({
@@ -319,7 +319,7 @@ test('KernelToolResultMaterializer reattaches local workspace instructions for a
       localInstructionClaimScope: 'turn-1',
       toolCallId: 'tool-read-second-scope',
       toolName: WorkspaceKernelToolNames.read,
-      args: { paths: ['src/feature/b.ts'], maxChars: 1000 },
+      args: { path: 'src/feature/b.ts', maxChars: 1000 },
       result: readResult('src/feature/b.ts', 'rev-b'),
     })
     const thirdNewScope = await materializer.materialize({
@@ -327,7 +327,7 @@ test('KernelToolResultMaterializer reattaches local workspace instructions for a
       localInstructionClaimScope: 'turn-2',
       toolCallId: 'tool-read-third-scope',
       toolName: WorkspaceKernelToolNames.read,
-      args: { paths: ['src/feature/c.ts'], maxChars: 1000 },
+      args: { path: 'src/feature/c.ts', maxChars: 1000 },
       result: readResult('src/feature/c.ts', 'rev-c'),
     })
 
@@ -356,7 +356,7 @@ test('KernelToolResultMaterializer marks oversized local workspace instructions 
       sessionId: 'session-local-instructions-large',
       toolCallId: 'tool-read-large-local-instructions',
       toolName: WorkspaceKernelToolNames.read,
-      args: { paths: ['src/feature/large.ts'], maxChars: 1000 },
+      args: { path: 'src/feature/large.ts', maxChars: 1000 },
       result: {
         rootPath,
         count: 1,

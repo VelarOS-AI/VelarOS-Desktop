@@ -22,6 +22,9 @@ interface VelarHookCommandAdapters {
   getTranscript: (
     command: Extract<VelarHookCommand, { kind: 'get_transcript' }>
   ) => Promise<Record<string, unknown>>
+  getDebug: (
+    command: Extract<VelarHookCommand, { kind: 'get_debug' }>
+  ) => Promise<Record<string, unknown>>
 }
 
 class VelarHookCommandGateway {
@@ -85,6 +88,8 @@ class VelarHookCommandGateway {
         return this.adapters.getStatus(command)
       case 'get_transcript':
         return this.adapters.getTranscript(command)
+      case 'get_debug':
+        return this.adapters.getDebug(command)
     }
   }
 
@@ -99,6 +104,7 @@ class VelarHookCommandGateway {
       case 'abort_session':
       case 'get_status':
       case 'get_transcript':
+      case 'get_debug':
         return null
       default:
         return { code: 'INVALID_COMMAND', message: 'unsupported hook command.' }

@@ -94,15 +94,6 @@ const LazyWorkerThreadPanel = lazy(async () =>
   }))
 )
 
-const StartupTimingMarks = new Set<string>()
-
-function markStartupTiming(label: string): void {
-  if (!import.meta.env.DEV || StartupTimingMarks.has(label)) return
-
-  StartupTimingMarks.add(label)
-  performance.mark(`velaros:${label}`)
-}
-
 export interface ChatConversationState {
   sessionId: string
   activeWorkspaceContextId: string
@@ -228,7 +219,6 @@ export function ChatConversationPane({
   onDismissStickyDockItem,
   onResolvePreflightUserActionCard,
 }: ChatConversationPaneProps): ReactElement {
-  markStartupTiming('chat-conversation-pane:render')
   const { t } = useI18n()
   const objectAssemblySource524 = conversation
   const {

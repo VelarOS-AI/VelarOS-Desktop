@@ -18,16 +18,29 @@ function readRendererFile(relativePath: string): string {
   return readFileSync(resolve(RendererDir, relativePath), 'utf8')
 }
 
-test('ChatPage keeps startup surfaces direct and browser/debug-only controls dynamic', () => {
+test('ChatPage keeps heavy surfaces dynamic and lightweight browser controls static', () => {
   const source = readRendererFile('pages/ChatPage.tsx')
 
   assert.doesNotMatch(source, /from ['"]@\/features\/chat['"]/u)
-  assert.doesNotMatch(source, /from ['"]@components\/chat\//u)
   assert.doesNotMatch(source, /from ['"]@\/components\/chat\//u)
   assert.match(source, /from ['"]@\/features\/chat\/surfaces\/ChatBrowserStageSurface['"]/u)
   assert.match(source, /from ['"]@\/features\/chat\/surfaces\/ChatSessionPaneSurface['"]/u)
-  assert.match(source, /import\(['"]@components\/chat\/browser\/chrome\/BrowserElementPickerButton['"]\)/u)
-  assert.match(source, /import\(['"]@components\/chat\/browser\/chrome\/BrowserSaveRecipeStepButton['"]\)/u)
+  assert.match(
+    source,
+    /from ['"]@components\/chat\/browser\/chrome\/BrowserElementPickerButton['"]/u
+  )
+  assert.match(
+    source,
+    /from ['"]@components\/chat\/browser\/chrome\/BrowserSaveRecipeStepButton['"]/u
+  )
+  assert.doesNotMatch(
+    source,
+    /import\(['"]@components\/chat\/browser\/chrome\/BrowserElementPickerButton['"]\)/u
+  )
+  assert.doesNotMatch(
+    source,
+    /import\(['"]@components\/chat\/browser\/chrome\/BrowserSaveRecipeStepButton['"]\)/u
+  )
   assert.match(source, /import\(['"]@\/features\/chat\/surfaces\/ChatDebugPaneSurface['"]\)/u)
 })
 

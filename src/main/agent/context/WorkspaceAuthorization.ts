@@ -52,6 +52,17 @@ class WorkspaceAuthorization {
       rootPath
     )
 
+    // action='add'：只加入 root，绝不激活/切换、不改当前空间。激活只能走显式 workspace_switch_root。
+    // 这样系统工作区里 add_root 不会偷偷翻成项目工作区（否则项目工具就不再被隔离、能被换入），
+    // 也不会出现「系统空间 + 项目 active root」的双激活错位。
+    if (options.action === 'add') return this.buildWorkspaceAuthorizationDecision({
+        approved: true,
+        rootPath,
+        switched: false,
+        alreadyAuthorized: hasSwitchAuthorization,
+        message: '已加入工作区 root（未激活、未切换当前工作区）；如需进入该项目，请显式调用 workspace_switch_root。',
+      })
+
     // 已是当前激活根且不在 browser mode：短路成功，不再弹授权卡。
     if (wasActive && !browserModeActive) return this.buildWorkspaceAuthorizationDecision({
         approved: true,

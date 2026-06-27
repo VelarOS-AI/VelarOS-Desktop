@@ -9,6 +9,7 @@ import { ImagePreviewDialog } from '@velaros/ui/primitives/overlays/ImagePreview
 import { useChatToolRenderCapabilities } from '@hooks/chat/toolRender/chatToolRenderCapabilitiesContext'
 import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
 import { useImagePreviewDialogMessages } from '@hooks/ui/useImagePreviewDialogMessages'
+import { AutoScrollSuspendEventName } from '@utils/dom/scrollBehavior.utils'
 import { StyleUtils } from '@utils/style/style.utils'
 import { useI18n } from '@/i18n'
 
@@ -434,7 +435,12 @@ export const BrowserScreenshotGroup = memo(function BrowserScreenshotGroup({
         className={styles.toolActivityToggle}
         aria-expanded={expanded}
         title={label}
-        onClick={() => setExpanded((value) => !value)}
+        onClick={(event) => {
+          event.currentTarget.dispatchEvent(
+            new Event(AutoScrollSuspendEventName, { bubbles: true })
+          )
+          setExpanded((value) => !value)
+        }}
       >
         <span className={styles.toolActivityLabel}>{label}</span>
         {displayMode === 'model-debug' ? (

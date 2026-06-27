@@ -77,7 +77,7 @@ test('read tool and run_batch read task share executeWorkspaceRead aggregation s
     const kernel = await createWorkspace({ root })
     const ctx = createToolContext(root, kernel)
     const readInput = {
-      paths: ['src/demo.ts'],
+      path: 'src/demo.ts',
       range: { startLine: 1, endLine: 1 },
       maxChars: 500,
     }
@@ -104,14 +104,14 @@ test('read tool and run_batch read task share executeWorkspaceRead aggregation s
 
     const defaultBoundedRead = await executeWorkspaceRead(
       kernel,
-      { paths: ['src/large.txt'], allowUnbounded: true },
+      { path: 'src/large.txt', allowUnbounded: true },
       { rootPath: root }
     )
     assert.equal(defaultBoundedRead.files[0]?.content?.length, 500_000)
     assert.equal(defaultBoundedRead.files[0]?.truncated, true)
 
     const toolUnboundedRead = await workspaceKernelTools[wsTool.read].execute(
-      { paths: ['src/large.txt'], allowUnbounded: true },
+      { path: 'src/large.txt', allowUnbounded: true },
       ctx
     )
     assert.equal((toolUnboundedRead as typeof direct).files[0]?.content?.length, 500_000)

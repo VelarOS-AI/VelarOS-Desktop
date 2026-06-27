@@ -93,7 +93,7 @@ function schemaHasProperty(schema: JsonSchemaObject, propertyName: string): bool
 function isReadInputJsonSchema(schema: JsonSchemaObject): boolean {
   if (!isJsonSchemaObject(schema.properties)) return false
   return (
-    schemaHasProperty(schema, 'paths') &&
+    schemaHasProperty(schema, 'path') &&
     schemaHasProperty(schema, 'range') &&
     schemaHasProperty(schema, 'maxBytes') &&
     schemaHasProperty(schema, 'maxChars') &&
@@ -133,7 +133,7 @@ function addReadBoundJsonSchemaAnyOf(schema: JsonSchemaObject): JsonSchemaObject
  * 把“读取必须有上界”的运行时约束补进模型可见的参数结构。
  *
  * 额外校验不会自动出现在工具参数结构里；模型入口和宿主只看结构时，
- * 会误以为 `{ paths:["..."] }` 合法。这里按字段形态识别读取输入，
+ * 会误以为 `{ path:"..." }` 合法。这里按字段形态识别读取输入，
  * 追加等价的分支要求，并保持原有字段平铺形态。
  */
 function withReadBoundJsonSchemaConstraints(value: unknown): unknown {

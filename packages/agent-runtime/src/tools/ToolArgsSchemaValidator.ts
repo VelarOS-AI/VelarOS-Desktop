@@ -77,7 +77,7 @@ const ToolArgsRecoveryRules: Record<string, ToolArgsRecoveryRule> = {
     },
     nextActions: ({ issues }) => {
       const actions = [
-        'ws_read 必须传 paths，并用 range:{startLine,endLine}、maxChars、maxBytes 或 allowUnbounded:true 限界；单文件也用 paths 数组。',
+        'ws_read 必须传 path，并用 range:{startLine,endLine}、maxChars、maxBytes 或 allowUnbounded:true 限界；单文件传字符串，多个文件传字符串数组。',
       ]
 
       if (hasSchemaIssueText(issues, ['ranges', 'startline', 'endline'])) {

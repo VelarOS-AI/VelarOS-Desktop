@@ -211,7 +211,15 @@ function extractCapabilityTransactionIds(
 }
 
 function hasPathScope(args: Record<string, unknown>): boolean {
-  return isArray(args.paths) && args.paths.some((path) => isNonBlankString(path))
+  return hasNonBlankPathValue(args.path) || hasNonBlankPathArray(args.paths)
+}
+
+function hasNonBlankPathValue(value: unknown): boolean {
+  return isNonBlankString(value) || hasNonBlankPathArray(value)
+}
+
+function hasNonBlankPathArray(value: unknown): boolean {
+  return isArray(value) && value.some((path) => isNonBlankString(path))
 }
 
 function describeCapabilityReason(capabilities: ToolCapabilitySchema): string {
@@ -456,7 +464,7 @@ function resolveWorkspaceEffect(
 
   if (toolName === 'ws_validate') {
     const scopedTransactionIds = extractTransactionIds(args)
-    const hasPathScope = isArray(args.paths) && args.paths.some((path) => isNonBlankString(path))
+    const hasPathScope = hasNonBlankPathArray(args.paths)
     if (!scopedTransactionIds.isEmpty && !hasPathScope) return {
         effectKind: 'transaction_inspect',
         canReadArbitrarySource: false,

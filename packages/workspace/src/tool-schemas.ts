@@ -10,7 +10,7 @@
  */
 import { z } from 'zod'
 
-import { isNonBlankString, isNumber, isString } from '@velaros/core'
+import { isArray, isNonBlankString, isNumber, isString } from '@velaros/core'
 import { WorkspaceKernelToolNames as wsTool } from '@velaros/core/constants/workspaceToolNames'
 import { renderParameterDescription as parameterDescription } from '@velaros/core/utils/ToolDescription'
 
@@ -121,6 +121,14 @@ export const workspacePathItemSchema = z.string().describe(
   parameterDescription({
     description: '单个工作区相对路径。',
   })
+)
+function looksLikeJsonEncodedArrayString(value: string): boolean {
+  const trimmed = value.trim()
+  return trimmed.startsWith('[') && trimmed.endsWith(']')
+}
+const workspaceReadPathItemSchema = workspacePathItemSchema.refine(
+  (value) => !looksLikeJsonEncodedArrayString(value),
+  { message: '多个 path 请直接传数组，不要传 JSON 字符串数组。' }
 )
 export const globPatternItemSchema = z.string().describe(
   parameterDescription({
@@ -1020,10 +1028,13 @@ export const postconditionSchema = z.discriminatedUnion('type', [
   )
 function defineReadInputSchema(description: string) {
   return z.strictObject({
-    paths: z.array(workspacePathItemSchema).min(1).max(20).describe(
+    path: z.union([
+      z.array(workspacePathItemSchema).min(1).max(20),
+      workspaceReadPathItemSchema,
+    ]).describe(
       parameterDescription({
-        description: '要读取的工作区相对路径列表。',
-        usage: ['即使只读取一个文件，也传单元素数组。每个路径都会独立读取并返回 snapshot。'],
+        description: '要读取的工作区相对路径；可传单个路径字符串，也可传路径数组。',
+        usage: ['读取多个文件时传数组。每个路径都会独立读取并返回 snapshot。'],
       })
     ),
     range: readRangeSchema.optional().describe(
@@ -1034,7 +1045,7 @@ function defineReadInputSchema(description: string) {
     baseRevisions: z.record(z.string(), z.string()).optional().describe(
       parameterDescription({
         description: '调用方期望读取的文件 revision 映射。',
-        usage: ['键是 paths 中的工作区相对路径，值是该路径期望的 revision。'],
+        usage: ['键是 path 指定的工作区相对路径，值是该路径期望的 revision。'],
       })
     ),
     maxBytes: z.number().int().positive().max(5 * 1024 * 1024).optional().describe(
@@ -1067,12 +1078,13 @@ function defineReadInputSchema(description: string) {
         message: 'range.startLine 不能大于 range.endLine',
       })
     }
+    const paths = isString(value.path) ? [value.path] : isArray(value.path) ? value.path : []
     for (const path of Object.keys(value.baseRevisions ?? {})) {
-      if (!value.paths.includes(path)) {
+      if (!paths.includes(path)) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['baseRevisions', path],
-          message: 'baseRevisions 只能包含 paths 中的路径',
+          message: 'baseRevisions 只能包含 path 中的路径',
         })
       }
     }

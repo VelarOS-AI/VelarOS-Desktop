@@ -1,5 +1,6 @@
 import { type z } from 'zod'
 
+import { isString } from '@velaros/core'
 import type { ToolContractDescriptionSpec } from '@velaros/core/tool-contract'
 import {
   compactStructuredToolDescription,
@@ -19,7 +20,7 @@ export const CommitEditNoDefaultValidatorCheck = '__velaros_commit_edit_no_defau
 const DefaultAgentReadMaxChars = 500_000
 
 type AgentReadInput = Omit<ReadInput, 'path' | 'baseRevision'> & {
-  paths: string[]
+  path: string | string[]
   baseRevisions?: Record<string, string>
   allowUnbounded?: boolean
 }
@@ -70,7 +71,8 @@ export async function executeWorkspaceRead(
   input: AgentReadInput,
   options: ExecuteWorkspaceRunBatchOptions = {}
 ) {
-  const { paths, baseRevisions, allowUnbounded: _allowUnbounded, ...rest } = input
+  const { path, baseRevisions, allowUnbounded: _allowUnbounded, ...rest } = input
+  const paths = normalizeReadPaths(path)
   assertAgentReadBound(input)
   const readInput = input.allowUnbounded && !input.maxBytes && !input.maxChars
     ? { ...rest, maxChars: DefaultAgentReadMaxChars }
@@ -84,6 +86,10 @@ export async function executeWorkspaceRead(
   )
   const rootPath = options.rootPath ?? (await workspace.status()).root
   return { rootPath, count: files.length, files }
+}
+
+function normalizeReadPaths(path: string | string[]): string[] {
+  return isString(path) ? [path] : path
 }
 
 function assertAgentReadBound(input: AgentReadInput): void {
@@ -121,7 +127,7 @@ function normalizeAgentBatchTask(
       return {
         id,
         dependsOn,
-        resources: input.paths,
+        resources: normalizeReadPaths(input.path),
         op: {
           kind: 'custom',
           run: () => executeWorkspaceRead(workspace, input, options),

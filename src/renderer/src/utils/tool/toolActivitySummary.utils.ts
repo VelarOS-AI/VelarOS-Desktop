@@ -121,6 +121,7 @@ function collectExploredPaths(block: ToolCallBlock, target: Set<string>): void {
       return
     }
     addPath(target, readFirstString(asRecord(result?.snapshot)?.path, args?.path))
+    addPaths(target, readStringArray(args, 'path'))
     addPaths(target, readStringArray(args, 'paths'))
     return
   }

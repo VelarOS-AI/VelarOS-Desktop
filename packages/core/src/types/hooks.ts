@@ -20,6 +20,7 @@ export type VelarHookCommandKind =
   | 'provide_guidance'
   | 'get_status'
   | 'get_transcript'
+  | 'get_debug'
 
 export interface VelarHookEvent {
   id: string
@@ -87,12 +88,20 @@ export interface VelarHookGetTranscriptCommand extends VelarHookBaseCommand {
   limit?: number
 }
 
+/** 读取会话调试包（等价调试面板下载的 providerTurns），用于外部分析执行链路。 */
+export interface VelarHookGetDebugCommand extends VelarHookBaseCommand {
+  kind: 'get_debug'
+  /** 只取最近 N 轮 turnContext；省略取全部。 */
+  limit?: number
+}
+
 export type VelarHookCommand =
   | VelarHookSendTaskCommand
   | VelarHookAbortSessionCommand
   | VelarHookProvideGuidanceCommand
   | VelarHookGetStatusCommand
   | VelarHookGetTranscriptCommand
+  | VelarHookGetDebugCommand
 
 export interface VelarHookCommandResult {
   ok: boolean

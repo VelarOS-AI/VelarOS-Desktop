@@ -10,6 +10,7 @@ const recallContext = defineVelaTool<RecallContextInput>({
   role: 'inspect',
   category: 'general',
   summary: '统一找回本会话之前见过的上下文。',
+  outputInline: true,
   suitable: [
     '需要找回较早对话、压缩上下文、pinned evidence、历史工具 payload 或终端日志。',
     '看到动态上下文 handle、evidence id、tool call id 或 ctx-payload:* 引用后需要取回详情。',

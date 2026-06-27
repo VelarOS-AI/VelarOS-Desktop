@@ -1471,18 +1471,11 @@
   @apply inline-flex items-center justify-center outline-none transition-all;
   width: 0.95rem;
   height: 0.95rem;
+  margin-left: 0.25rem;
   vertical-align: text-bottom;
   border-radius: 999px;
   user-select: none;
   transform: translateY(1px);
-}
-
-.statusMarkerRow {
-  display: flex;
-  align-items: center;
-  width: fit-content;
-  margin-top: 0.35rem;
-  line-height: 1;
 }
 
 .statusMarker:focus-visible {

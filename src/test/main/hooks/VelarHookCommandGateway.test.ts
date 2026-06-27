@@ -25,6 +25,7 @@ test('VelarHookCommandGateway dispatches send_task through the supplied adapter 
     provideGuidance: async () => ({ delivered: true }),
     getStatus: async () => ({ running: false }),
     getTranscript: async () => ({ found: false }),
+    getDebug: async () => ({ found: false }),
   })
 
   const result = await gateway.execute({
@@ -58,6 +59,7 @@ test('VelarHookCommandGateway rejects invalid commands without calling adapters'
     provideGuidance: async () => ({ delivered: true }),
     getStatus: async () => ({ running: false }),
     getTranscript: async () => ({ found: false }),
+    getDebug: async () => ({ found: false }),
   })
 
   const result = await gateway.execute({

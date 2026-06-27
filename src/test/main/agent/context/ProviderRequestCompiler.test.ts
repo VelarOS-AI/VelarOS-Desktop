@@ -391,7 +391,7 @@ test('ProviderRequestCompiler fingerprints history tool calls missing from curre
             type: 'tool-call',
             toolCallId: 'call_1',
             toolName: 'ws_read',
-            input: { paths: ['package.json'] },
+            input: { path: 'package.json' },
           },
         ],
       },

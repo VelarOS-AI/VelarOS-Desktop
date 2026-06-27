@@ -76,7 +76,7 @@ const workspaceStatus = defineDesktopWorkspaceTool(wsTool.status, {
   execute: async ({ kernel }) => kernel.status(),
 })
 
-/** 统一的工作区读取工具：单文件读取也走 paths 数组。 */
+/** 统一的工作区读取工具：path 支持单个文件或文件数组。 */
 const workspaceRead = defineDesktopWorkspaceTool(
   wsTool.read,
   {
@@ -94,13 +94,13 @@ const workspaceRead = defineDesktopWorkspaceTool(
       action: wsTool.read,
       directory: true,
       revisionMismatchHints: true,
-      normalizeErrors: { extra: (input) => ({ paths: toOptional(input.paths) }) },
+      normalizeErrors: { extra: (input) => ({ path: toOptional(input.path) }) },
     },
     execute: async ({ input, ctx, kernel }) =>
       executeWorkspaceRead(
         kernel,
         {
-          paths: input.paths,
+          path: input.path,
           range: input.range,
           maxBytes: input.maxBytes,
           maxChars: input.maxChars,

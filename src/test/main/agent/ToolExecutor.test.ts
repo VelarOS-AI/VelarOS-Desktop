@@ -2390,7 +2390,7 @@ test('ToolExecutor gives schema recovery instructions for reflected validation f
     'tool_reflect',
     {
       toolName: 'ws_read',
-      args: { paths: ['.'], maxDepth: 2, maxChars: 8000 },
+      args: { path: '.', maxDepth: 2, maxChars: 8000 },
       timeoutMs: 15000,
       reason: '读取目录结构',
     },
@@ -2459,7 +2459,7 @@ test('ToolExecutor marks reflected schema failures for model diagnosis without t
     'tool_reflect',
     {
       toolName: 'ws_read',
-      args: { paths: ['.'], maxDepth: 2, maxChars: 8000 },
+      args: { path: '.', maxDepth: 2, maxChars: 8000 },
       timeoutMs: 15000,
       reason: '读取目录结构',
     },
@@ -2540,7 +2540,7 @@ test('ToolExecutor gives workspace field-specific schema recovery instructions',
     'read-1',
     'ws_read',
     {
-      paths: ['docs/a.md'],
+      path: 'docs/a.md',
       ranges: [{ path: 'docs/a.md', startLine: 1, endLine: 20 }],
       maxChars: 4000,
     },
@@ -3437,7 +3437,7 @@ test('OrchestratorRuntimeState lifecycle status gates tool execution', async () 
     await createToolExecutionPolicyStub(toolRegistry)
   )
 
-  executor.enqueue('tool-1', 'ws_read', { paths: ['a.ts'], maxChars: 1000 }, true)
+  executor.enqueue('tool-1', 'ws_read', { path: 'a.ts', maxChars: 1000 }, true)
   const results = await executor.collectAll()
 
   assert.match(results[0]?.error ?? '', /orchestrator status is paused/)

@@ -24,14 +24,6 @@ import {
 } from './chatConversationScrollPositionStore'
 
 const EmptyWorkspaceRoots: WorkspaceRootEntry[] = []
-const StartupTimingMarks = new Set<string>()
-
-function markStartupTiming(label: string): void {
-  if (!import.meta.env.DEV || StartupTimingMarks.has(label)) return
-
-  StartupTimingMarks.add(label)
-  performance.mark(`velaros:${label}`)
-}
 
 interface QueuedComposerDraftSummary {
   id: string
@@ -217,10 +209,6 @@ export function useChatConversationViewModel({
     ...conversationPaginationState,
   }
   const isLanding = messages.isEmpty && queuedMessages.isEmpty && !isStreaming
-
-  if (!isLanding) {
-    markStartupTiming('chat-conversation-view-model:has-content')
-  }
 
   return {
     conversationState,

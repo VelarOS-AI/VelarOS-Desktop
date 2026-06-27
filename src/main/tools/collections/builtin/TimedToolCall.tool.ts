@@ -58,7 +58,7 @@ const callToolChain = defineVelaTool<ToolChainInput>({
   usage: [
       '传 steps、defaultTimeoutMs、stopOnError；每个 step 包含 toolName、args、可选 timeoutMs。',
     ],
-  examples: [{ steps: [{ toolName: "ws_read", args: { paths: ["package.json"], maxChars: 20000 } }, { toolName: "ws_search", args: { query: "ToolExecutor" } }], defaultTimeoutMs: 10000 }],
+  examples: [{ steps: [{ toolName: "ws_read", args: { path: "package.json", maxChars: 20000 } }, { toolName: "ws_search", args: { query: "ToolExecutor" } }], defaultTimeoutMs: 10000 }],
   notes: ['这是受控串行执行入口；每个步骤仍会作为独立具体工具调用展示。'],
   schema: toolChainSchema,
   permissions: [],
@@ -99,7 +99,7 @@ const reflectToolCall = defineVelaTool<ReflectToolCallInput>({
   examples: [
     {
       toolName: 'ws_read',
-      args: { paths: ['package.json'], maxChars: 20_000 },
+      args: { path: 'package.json', maxChars: 20_000 },
       timeoutMs: 10_000,
       reason: '只需要一次读取，不值得 page-in 常驻',
     },

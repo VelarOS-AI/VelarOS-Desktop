@@ -71,7 +71,7 @@ test('OrchestratorReplayAudit executes allowed replay reads without ToolExecutor
   const result = await replayAudit.executeTool({
     toolCallId: 'replay-1',
     toolName: 'ws_read',
-    args: { paths: ['src/a.ts'], maxChars: 1000 },
+    args: { path: 'src/a.ts', maxChars: 1000 },
     toolContext: {
       abortSignal: new AbortController().signal,
       isBrowserModeActive: () => false,
@@ -256,7 +256,7 @@ test('OrchestratorReplayAudit turns evidence operations into compact capsules', 
       {
         id: 'read-target',
         tool: 'ws_read',
-        args: { paths: ['src/a.ts'], range: { startLine: 10, endLine: 20 }, maxChars: 1000 },
+        args: { path: 'src/a.ts', range: { startLine: 10, endLine: 20 }, maxChars: 1000 },
         purpose: '确认 targetThing 的返回值',
         expectedFact: 'expected fact',
       },
@@ -289,7 +289,7 @@ test('Evidence replay marks truncated capsules when expected facts fall outside 
   const operation = {
     id: 'read-large',
     tool: 'ws_read',
-    args: { paths: ['src/a.ts'], maxChars: 10 },
+    args: { path: 'src/a.ts', maxChars: 10 },
     expectedFact: 'needle at the end',
   }
   const output = {

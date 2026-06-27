@@ -227,6 +227,53 @@ test('ChatContextRetrievalService readToolPayload can return a selected JSON pat
   assert.equal(result.metadata?.jsonPathFound, true)
 })
 
+test('ChatContextRetrievalService readToolPayload accepts JSON paths without leading root marker', async () => {
+  const service = new ChatContextRetrievalService(
+    {
+      loadSessionPayloads: async () => ({
+        sessionId: 'session-1',
+        userMessages: {},
+        assistantMessages: {},
+        toolResults: {
+          'tool-1': {
+            serializedResult: JSON.stringify({
+              files: [
+                {
+                  snapshot: {
+                    content: '{"scripts":{"dev":"node scripts/devFast.mjs"}}',
+                    size: 54,
+                  },
+                },
+              ],
+              unrelated: 'do-not-return',
+            }),
+            displayResult: {},
+            toolCallId: 'tool-1',
+            toolName: 'ws_read',
+          },
+        },
+      }),
+    } as any,
+    {
+      loadSessionMessages: async () => [],
+    } as any
+  )
+
+  const result = await service.readToolPayload({
+    sessionId: 'session-1',
+    toolCallId: 'tool-1',
+    jsonPath: 'files[0].snapshot.content',
+    reason: 'Need selected file content',
+  })
+
+  assert.equal(result.found, true)
+  assert.match(result.content ?? '', /jsonPath: files\[0\]\.snapshot\.content/)
+  assert.match(result.content ?? '', /node scripts\/devFast\.mjs/)
+  assert.doesNotMatch(result.content ?? '', /do-not-return/)
+  assert.equal(result.metadata?.jsonPath, 'files[0].snapshot.content')
+  assert.equal(result.metadata?.jsonPathFound, true)
+})
+
 test('ChatContextRetrievalService scopes repeated retrieval warnings by execution', async () => {
   const service = new ChatContextRetrievalService(
     {

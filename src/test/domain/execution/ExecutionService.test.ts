@@ -116,7 +116,7 @@ test('ExecutionService mirrors structured agent events into the execution ledger
         events.emitToolStart({
           toolCallId: 'tool-1',
           toolName: 'ws_read',
-          args: { paths: ['src/main/index.ts'], maxChars: 20_000 },
+          args: { path: 'src/main/index.ts', maxChars: 20_000 },
         })
         events.emitToolDone({
           toolCallId: 'tool-1',
@@ -204,7 +204,7 @@ test('ExecutionService uses an injected execution store for managed execution ev
         events.emitToolStart({
           toolCallId: 'tool-retention',
           toolName: 'ws_read',
-          args: { paths: ['src/main/index.ts'] },
+          args: { path: 'src/main/index.ts' },
         })
         events.emitToolDone({
           toolCallId: 'tool-retention',

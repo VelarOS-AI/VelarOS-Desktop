@@ -7,6 +7,7 @@ import type {
   ChatSessionWorkspaceToolResultPayload,
   SerializedMessage,
 } from '@velaros/core/types'
+import { AppError } from '@velaros/core/error'
 
 import type { ChatPayloadStore } from '../../storage/chat/PayloadStore'
 import type { ChatStateStore } from '../../storage/chat/StateStore'
@@ -40,7 +41,7 @@ interface JsonPathSelection {
   reason?: string
 }
 
-function readJsonPathIdentifier(path: string, start: number): { key: string; next: number } | null {
+function readJsonPathIdentifier(path: string, start: number): Nullable<{ key: string; next: number }> {
   let index = start
   while (index < path.length && /[A-Za-z0-9_$]/.test(path[index]!)) {
     index += 1
@@ -51,7 +52,61 @@ function readJsonPathIdentifier(path: string, start: number): { key: string; nex
   return { key: path.slice(start, index), next: index }
 }
 
-function readJsonPathBracket(path: string, start: number): { segment: JsonPathSegment; next: number } | null {
+function readJsonPathQuotedKey(raw: string): Nullable<string> {
+  const inner = raw.slice(1, -1)
+  let value = ''
+  for (let index = 0; index < inner.length; index += 1) {
+    const char = inner[index]!
+    if (char !== '\\') {
+      value += char
+      continue
+    }
+
+    index += 1
+    const escaped = inner[index]
+    if (!escaped) return null
+    switch (escaped) {
+      case '"':
+      case '\\':
+      case '/': {
+        value += escaped
+        break
+      }
+      case 'b': {
+        value += '\b'
+        break
+      }
+      case 'f': {
+        value += '\f'
+        break
+      }
+      case 'n': {
+        value += '\n'
+        break
+      }
+      case 'r': {
+        value += '\r'
+        break
+      }
+      case 't': {
+        value += '\t'
+        break
+      }
+      case 'u': {
+        const hex = inner.slice(index + 1, index + 5)
+        if (!/^[0-9A-Fa-f]{4}$/.test(hex)) return null
+        value += String.fromCharCode(Number.parseInt(hex, 16))
+        index += 4
+        break
+      }
+      default:
+        return null
+    }
+  }
+  return value
+}
+
+function readJsonPathBracket(path: string, start: number): Nullable<{ segment: JsonPathSegment; next: number }> {
   const end = path.indexOf(']', start)
   if (end < 0) return null
 
@@ -59,12 +114,8 @@ function readJsonPathBracket(path: string, start: number): { segment: JsonPathSe
   if (/^\d+$/.test(raw)) return { segment: Number(raw), next: end + 1 }
 
   if (raw.startsWith('"') && raw.endsWith('"')) {
-    try {
-      const parsed = JSON.parse(raw)
-      return isString(parsed) ? { segment: parsed, next: end + 1 } : null
-    } catch {
-      return null
-    }
+    const parsed = readJsonPathQuotedKey(raw)
+    return isString(parsed) ? { segment: parsed, next: end + 1 } : null
   }
 
   return null
@@ -72,16 +123,21 @@ function readJsonPathBracket(path: string, start: number): { segment: JsonPathSe
 
 function parseJsonPath(path: string): Nullable<JsonPathSegment[]> {
   const trimmed = path.trim()
-  if (trimmed === '$') return []
-  if (!trimmed.startsWith('$')) return null
+  const normalized = trimmed.startsWith('$')
+    ? trimmed
+    : trimmed.startsWith('.') || trimmed.startsWith('[')
+      ? `$${trimmed}`
+      : `$.${trimmed}`
+  if (normalized === '$') return []
+  if (!normalized.startsWith('$')) return null
 
   const segments: JsonPathSegment[] = []
   let index = 1
 
-  while (index < trimmed.length) {
-    const char = trimmed[index]
+  while (index < normalized.length) {
+    const char = normalized[index]
     if (char === '.') {
-      const identifier = readJsonPathIdentifier(trimmed, index + 1)
+      const identifier = readJsonPathIdentifier(normalized, index + 1)
       if (!identifier) return null
       segments.push(identifier.key)
       index = identifier.next
@@ -89,7 +145,7 @@ function parseJsonPath(path: string): Nullable<JsonPathSegment[]> {
     }
 
     if (char === '[') {
-      const bracket = readJsonPathBracket(trimmed, index)
+      const bracket = readJsonPathBracket(normalized, index)
       if (!bracket) return null
       segments.push(bracket.segment)
       index = bracket.next
@@ -106,11 +162,11 @@ function selectJsonPath(serialized: string, path: string): JsonPathSelection {
   let root: unknown
   try {
     root = JSON.parse(serialized)
-  } catch {
+  } catch (error) {
     return {
       found: false,
       value: null,
-      reason: 'serializedResult is not valid JSON.',
+      reason: `serializedResult is not valid JSON: ${AppError.getMessage(error)}`,
     }
   }
 
@@ -124,7 +180,7 @@ function selectJsonPath(serialized: string, path: string): JsonPathSelection {
   let current = root
   for (const segment of segments) {
     if (isNumber(segment)) {
-      if (!Array.isArray(current) || segment >= current.length) return {
+      if (!isArray(current) || segment >= current.length) return {
           found: false,
           value: null,
           reason: `jsonPath segment [${segment}] was not found.`,
@@ -212,7 +268,7 @@ class ContextRetrievalPayloadReader {
     handleId: string
     retrievalScopeId: string
     maxChars: number
-    jsonPath?: Nullable<string>
+    jsonPath?: LooseOptional<string>
     repeated: boolean
     retrievalCount: number
   }): Promise<ChatContextRetrievedPayload> {
@@ -330,7 +386,7 @@ class ContextRetrievalPayloadReader {
         hash: toNullable(payload.hash),
         retrievalScopeId: input.retrievalScopeId,
         jsonPath,
-        jsonPathFound: jsonSelection?.found ?? false,
+        jsonPathFound: !!jsonSelection?.found,
         referencedLogs: logSnippets.map((snippet) => ({
           path: snippet.path,
           source: snippet.source,

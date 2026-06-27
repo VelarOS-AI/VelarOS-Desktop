@@ -40,7 +40,7 @@ test('parse machine tool call command', () => {
       'call',
       'ws_read',
       '--args-json',
-      '{"paths":["src/index.ts"],"maxBytes":4000}',
+      '{"path":"src/index.ts","maxBytes":4000}',
       '--json',
     ]),
     {
@@ -49,7 +49,7 @@ test('parse machine tool call command', () => {
       cwd: null,
       args: {
         toolName: 'ws_read',
-        argsJson: '{"paths":["src/index.ts"],"maxBytes":4000}',
+        argsJson: '{"path":"src/index.ts","maxBytes":4000}',
         argsFile: null,
       },
     }
@@ -452,7 +452,7 @@ test('runner calls a workspace agent tool', async () => {
     'call',
     'ws_read',
     '--args-json',
-    '{"paths":["src/index.ts"],"maxBytes":2000}',
+    '{"path":"src/index.ts","maxBytes":2000}',
   ], { cwd: root })
   assert.equal(result.exitCode, 0)
   const parsed = JSON.parse(result.text)
@@ -603,7 +603,7 @@ test('runner exercises inspect, evidence, workflow, and batch chains through CLI
       id: 'read-window',
       tool: 'ws_read',
       args: {
-        paths: ['src/large.txt'],
+        path: 'src/large.txt',
         range: { startLine: 8101, endLine: 8101 },
         maxBytes: 2000,
       },
@@ -660,7 +660,7 @@ test('runner exercises inspect, evidence, workflow, and batch chains through CLI
         op: {
           kind: 'read',
           input: {
-            paths: ['src/large.txt'],
+            path: 'src/large.txt',
             range: { startLine: 8101, endLine: 8101 },
             maxBytes: 2000,
           },
@@ -775,7 +775,7 @@ test('runner persists transactions across machine tool CLI invocations', async (
     'call',
     'ws_read',
     '--args-json',
-    '{"paths":[".velaros-workspace/state.json"],"maxBytes":1000}',
+    '{"path":".velaros-workspace/state.json","maxBytes":1000}',
   ], { cwd: root })
   assert.equal(stateRead.exitCode, 1)
   assert.equal(JSON.parse(stateRead.text).error.code, 'PERMISSION_DENIED')
@@ -790,7 +790,7 @@ test('runner treats CLI state cache write failures as non-fatal', async () => {
     'call',
     'ws_read',
     '--args-json',
-    '{"paths":["src/index.ts"],"maxBytes":2000}',
+    '{"path":"src/index.ts","maxBytes":2000}',
   ], { cwd: root })
 
   assert.equal(result.exitCode, 0, result.text)
@@ -817,7 +817,7 @@ test('runner ignores malformed CLI state cache payloads', async () => {
     'call',
     'ws_read',
     '--args-json',
-    '{"paths":["src/index.ts"],"maxBytes":2000}',
+    '{"path":"src/index.ts","maxBytes":2000}',
   ], { cwd: root })
 
   assert.equal(result.exitCode, 0, result.text)
@@ -843,7 +843,7 @@ test('runner exercises every built-in edit operation through CLI on large and mu
   assert.ok(stat.lineCount > 10_000)
 
   const read = await callWorkspaceTool(root, 'ws_read', {
-    paths: ['src/large.txt'],
+    path: 'src/large.txt',
     range: { startLine: 8000, endLine: 8005 },
     maxBytes: 2000,
   })
@@ -1146,7 +1146,7 @@ test('runner exercises every built-in edit operation through CLI on large and mu
       op: {
         kind: 'read',
         input: {
-          paths: ['src/large.txt'],
+          path: 'src/large.txt',
           range: { startLine: 7000 + index, endLine: 7000 + index },
           maxBytes: 2000,
         },
@@ -1210,7 +1210,7 @@ test('runner rejects non-object tool call JSON payloads', async () => {
 test('runner rejects inline and file tool call JSON payloads together', async () => {
   const root = await makeCliFixture()
   const argsPath = path.join(root, 'args.json')
-  await fs.writeFile(argsPath, '{"paths":["src/index.ts"],"maxBytes":2000}')
+  await fs.writeFile(argsPath, '{"path":"src/index.ts","maxBytes":2000}')
 
   const result = await runWorkspaceCli([
     'tools',
@@ -1233,7 +1233,7 @@ test('runner executes a sequential tools workflow', async () => {
     'tools',
     'workflow',
     '--steps-json',
-    '[{"id":"read","tool":"ws_read","args":{"paths":["src/index.ts"],"maxBytes":2000}}]',
+    '[{"id":"read","tool":"ws_read","args":{"path":"src/index.ts","maxBytes":2000}}]',
   ], { cwd: root })
   assert.equal(result.exitCode, 0)
   const parsed = JSON.parse(result.text)
@@ -1246,7 +1246,7 @@ test('runner executes machine tool calls and workflows from JSON files', async (
   const root = await makeCliFixture()
   const argsPath = path.join(root, 'read-args.json')
   await fs.writeFile(argsPath, JSON.stringify({
-    paths: ['src/index.ts'],
+    path: 'src/index.ts',
     maxBytes: 2000,
   }))
 
@@ -1267,7 +1267,7 @@ test('runner executes machine tool calls and workflows from JSON files', async (
     {
       id: 'read-index',
       tool: 'ws_read',
-      args: { paths: ['src/index.ts'], maxBytes: 2000 },
+      args: { path: 'src/index.ts', maxBytes: 2000 },
     },
     {
       id: 'resolve-return',

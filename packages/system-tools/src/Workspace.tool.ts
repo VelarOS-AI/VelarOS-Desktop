@@ -51,13 +51,13 @@ const workspaceRoots = defineSystemTool<{
 const workspaceAddRoot = defineSystemTool<{ path: string; reason?: string }>({
   name: 'workspace_add_root',
   role: 'control',
-  summary: '加入并激活项目 root。',
-  suitable: ['用户给出目录或缺 activeRoot。'],
-  forbidden: ['不要加入无关目录。'],
-  protocol: ['确认 path 后调用。'],
+  summary: '只把项目 root 加入会话（不激活、不切换工作区）。',
+  suitable: ['用户给出项目目录，先登记备用；进入该项目需另用 workspace_switch_root。'],
+  forbidden: ['不要加入无关目录；本工具不会激活/切换工作区，别指望调用后就能用项目工具。'],
+  protocol: ['确认 path 后调用；只登记 root，要进入项目再调用 workspace_switch_root。'],
   usage: ['path 必填；reason 可选。'],
   examples: [{ path: "/repo/app" }],
-  notes: ['成功后重读项目证据。'],
+  notes: ['只添加不激活：当前工作区不变；项目工具仍不暴露，直到显式切换进该项目。'],
   schema: z.object({
     path: z.string().min(1).describe(
       parameterDescription({
@@ -78,13 +78,13 @@ const workspaceAddRoot = defineSystemTool<{ path: string; reason?: string }>({
     workspace: { mutation: 'none' },
     concurrency: 'unsafe',
     phaseHints: ['Discovery'],
-    reason: 'add and activate a project workspace root',
+    reason: 'register a project workspace root without activating it',
   },
   execute: async ({ path, reason }, ctx) => {
     ctx.abortSignal.throwIfAborted()
     const authorization = await ctx.workspace.prepareWorkspaceSwitch(
       path,
-      reason?.trim() || `加入并切换到项目工作区：${path}`,
+      reason?.trim() || `加入项目 root（不激活、不切换）：${path}`,
       { action: 'add' }
     )
     const roots = authorization.approved

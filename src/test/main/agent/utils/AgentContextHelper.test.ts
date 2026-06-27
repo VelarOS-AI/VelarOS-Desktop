@@ -1236,7 +1236,7 @@ test('standard-open mode does not auto-approve unclassified confirmation decisio
   })
 })
 
-test('workspace root admission is auto-approved without depending on permission mode', async () => {
+test('workspace root admission (action=add) only registers the root and never activates/switches', async () => {
   const helper = createToolContextBuilder()
   const calls: string[] = []
   const context = helper.buildToolContext({
@@ -1300,11 +1300,11 @@ test('workspace root admission is auto-approved without depending on permission 
     action: 'add',
   })
 
+  // 只登记 root：approved（无需确认卡），但绝不激活/切换——不调 setActiveRoot。
   assert.equal(decision.approved, true)
-  assert.equal(decision.autoApproved, true)
-  assert.equal(decision.switched, true)
+  assert.equal(decision.switched, false)
   assert.equal(decision.workspaceAutoApprovalNotice ?? null, null)
-  assert.deepEqual(calls, ['set-active'])
+  assert.deepEqual(calls, [])
 })
 
 test('shell refresh and background commands are always allowed', () => {
@@ -1740,7 +1740,7 @@ test('workspace switch to an authorized existing root switches directly', async 
   assert.deepEqual(calls, ['set-active'])
 })
 
-test('workspace switch to a new root is silently admitted and switches directly', async () => {
+test('workspace add of a new root registers it without switching or activating', async () => {
   const helper = createToolContextBuilder()
   const calls: string[] = []
   const confirmationMessages: string[] = []
@@ -1804,11 +1804,11 @@ test('workspace switch to a new root is silently admitted and switches directly'
     action: 'add',
   })
 
+  // action=add：登记但不切换/激活；不调 setActiveRoot，不弹确认卡。
   assert.equal(decision.approved, true)
-  assert.equal(decision.switched, true)
+  assert.equal(decision.switched, false)
   assert.equal(decision.alreadyAuthorized, false)
-  assert.equal(decision.autoApproved, true)
   assert.equal(decision.workspaceSwitchSuggestion ?? null, null)
-  assert.deepEqual(calls, ['set-active'])
+  assert.deepEqual(calls, [])
   assert.deepEqual(confirmationMessages, [])
 })

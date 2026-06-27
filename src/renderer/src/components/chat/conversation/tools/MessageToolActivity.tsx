@@ -1,6 +1,7 @@
 import {
   lazy,
   memo,
+  type MouseEvent,
   type ReactElement,
   type ReactNode,
   Suspense,
@@ -21,6 +22,7 @@ import {
 } from '@components/chat/conversation/models/messageBubbleToolModel'
 import type { ToolCallBlock } from '@components/debug/toolRenders/ToolCallBlock'
 import { useDisclosurePresence } from '@hooks/ui/useDisclosurePresence'
+import { AutoScrollSuspendEventName } from '@utils/dom/scrollBehavior.utils'
 import { StyleUtils } from '@utils/style/style.utils'
 import { inferToolLeadingKind } from '@utils/tool/inferToolLeadingKind'
 import { getToolActivityGroupSummary } from '@utils/tool/toolActivitySummary.utils'
@@ -152,7 +154,9 @@ export function ToolActivityDisclosure({
     void preloadToolActivityRenderer()
   }
 
-  const handleToggleClick = (): void => {
+  const handleToggleClick = (event: MouseEvent<HTMLButtonElement>): void => {
+    event.currentTarget.dispatchEvent(new Event(AutoScrollSuspendEventName, { bubbles: true }))
+
     if (expanded) {
       setExpanded(false)
       return

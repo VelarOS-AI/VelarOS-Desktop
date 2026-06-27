@@ -280,6 +280,11 @@ function createVelarHookCommandGateway(
         sessionId: command.sessionId.trim(),
         limit: command.limit,
       }),
+    getDebug: async (command) =>
+      chatService.handleLoadSessionDebug({
+        sessionId: command.sessionId.trim(),
+        limit: command.limit,
+      }),
   })
 }
 

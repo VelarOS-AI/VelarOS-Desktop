@@ -15,6 +15,7 @@ Usage:
   node scripts/velar-hooks.mjs abort --session ID [--workspace-context ID] [reason]
   node scripts/velar-hooks.mjs status --session ID [--workspace-context ID]
   node scripts/velar-hooks.mjs transcript --session ID [--limit N]
+  node scripts/velar-hooks.mjs debug --session ID [--limit N]   # providerTurns（调试面板下载等价）
 
 Environment:
   VELAR_HOOKS_ENDPOINT_FILE  Endpoint JSON file path. Defaults to ${DefaultEndpointFile}
@@ -190,7 +191,8 @@ async function main() {
     return
   }
 
-  if (command === 'transcript') {
+  if (command === 'transcript' || command === 'debug') {
+    const kind = command === 'debug' ? 'get_debug' : 'get_transcript'
     const limitFlag = optionalFlag(flags, 'limit')
     const limit = limitFlag ? Number(limitFlag) : undefined
     console.log(
@@ -199,7 +201,7 @@ async function main() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            ...buildScopedCommand('get_transcript', flags),
+            ...buildScopedCommand(kind, flags),
             ...(Number.isFinite(limit) ? { limit } : {}),
           }),
         }),

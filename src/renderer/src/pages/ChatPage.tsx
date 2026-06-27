@@ -8,6 +8,8 @@ import { lazy, type ReactElement, Suspense, useEffect, useState } from 'react'
 
 import type { AgentDeveloperContext, AgentSurfaceId, RecalledMemoryTrace } from '@velaros/core/types'
 
+import { BrowserElementPickerButton } from '@components/chat/browser/chrome/BrowserElementPickerButton'
+import { BrowserSaveRecipeStepButton } from '@components/chat/browser/chrome/BrowserSaveRecipeStepButton'
 import { useMemoizedFn } from '@hooks/generic'
 import { findWorkspaceRootForPath } from '@utils/workspace/workspacePath.utils'
 import { useChatPageSurface } from '@/features/chat/hooks/useChatPageSurface'
@@ -19,16 +21,6 @@ import {
   EmptyChatWorkspaceStageFileActions,
 } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
 
-const LazyBrowserElementPickerButton = lazy(async () =>
-  import('@components/chat/browser/chrome/BrowserElementPickerButton').then((module) => ({
-    default: module.BrowserElementPickerButton,
-  }))
-)
-const LazyBrowserSaveRecipeStepButton = lazy(async () =>
-  import('@components/chat/browser/chrome/BrowserSaveRecipeStepButton').then((module) => ({
-    default: module.BrowserSaveRecipeStepButton,
-  }))
-)
 const LazyChatDebugPaneSurface = lazy(async () =>
   import('@/features/chat/surfaces/ChatDebugPaneSurface').then((module) => ({
     default: module.ChatDebugPaneSurface,
@@ -39,15 +31,6 @@ const LazyChatWorkspaceStageChrome = lazy(async () =>
     default: module.ChatWorkspaceStageChrome,
   }))
 )
-
-const StartupTimingMarks = new Set<string>()
-
-function markStartupTiming(label: string): void {
-  if (!import.meta.env.DEV || StartupTimingMarks.has(label)) return
-
-  StartupTimingMarks.add(label)
-  performance.mark(`velaros:${label}`)
-}
 
 interface ChatPageProps {
   conversationRefreshKey: number
@@ -76,7 +59,6 @@ function ChatPage({
   debugOpen = false,
   onDebugOpenChange,
 }: ChatPageProps): ReactElement {
-  markStartupTiming('chat-page:render')
   const { browser, composer, conversation, session, workspace, execution, debug } =
     useChatPageSurface({
       onOpenSettingsLocation,
@@ -102,9 +84,6 @@ function ChatPage({
       onCloseBrowserStartPage?.()
     }
   }, [browserStartPageActive, browserWorkspace.browserContext, onCloseBrowserStartPage])
-  if (!conversation.isLanding) {
-    markStartupTiming('chat-page:has-restored-content')
-  }
   const lastBrowserElementSelection = toNullable(
     composer.control.input.features?.browserElementSelections?.last
   )
@@ -119,18 +98,18 @@ function ChatPage({
     await workspace.setSystemWorkspaceActive()
   })
   const browserStageToolbarSlot = isBrowserLayoutActive ? (
-    <Suspense fallback={null}>
-      <LazyBrowserElementPickerButton
+    <>
+      <BrowserElementPickerButton
         stage={browserWorkspace.stage}
         disabled={execution.isWorkspaceMutating}
         onPicked={composer.addBrowserElementSelection}
       />
-      <LazyBrowserSaveRecipeStepButton
+      <BrowserSaveRecipeStepButton
         sessionId={session.id}
         selection={lastBrowserElementSelection}
         disabled={execution.isWorkspaceMutating}
       />
-    </Suspense>
+    </>
   ) : null
 
   const chatPaneVariant = isBrowserLayoutActive ? 'side' : 'default'

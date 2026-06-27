@@ -158,6 +158,27 @@ test('App shell prewarms the conversation pane without statically importing it',
   )
 })
 
+test('chat startup path does not keep performance mark debug hooks', () => {
+  const files = [
+    'App.tsx',
+    'runtime/appRuntimeLazy.ts',
+    'pages/ChatPage.tsx',
+    'features/chat/hooks/useChatConversationPaneLazyLoad.ts',
+    'components/chat/conversation/layout/ChatConversationPane.tsx',
+    'hooks/chat/conversation/useChatConversationViewModel.ts',
+    'hooks/chat/runtime/hooks/useChat/useChatDiskHydrate.ts',
+  ]
+  const violations = files.flatMap((relativePath) => {
+    const source = readFileSync(resolve(RendererDir, relativePath), 'utf8')
+
+    return /markStartupTiming|StartupTimingMarks|performance\.mark/u.test(source)
+      ? [relativePath]
+      : []
+  })
+
+  assert.deepEqual(violations, [])
+})
+
 test('ChatTranscript exposes stable DOM markers for restored message profiling', () => {
   const source = readFileSync(
     resolve(RendererDir, 'components/chat/conversation/layout/ChatTranscript.tsx'),
@@ -341,8 +362,7 @@ test('chat disk hydrate restores the active session before full history backfill
 
   assert.match(hydrateSource, /loadStartupSessionFromDisk/u)
   assert.match(hydrateSource, /loadAllSessionsFromDisk/u)
-  assert.match(hydrateSource, /chat-disk-hydrate:active-loaded/u)
-  assert.match(hydrateSource, /chat-disk-hydrate:all-loaded/u)
+  assert.doesNotMatch(hydrateSource, /chat-disk-hydrate:/u)
   assert.match(diskIoSource, /loadStartupSessionFromDisk/u)
   assert.match(diskIoSource, /rendererIpc\.chat\.loadStartupSessionState/u)
   assert.match(diskIoSource, /rendererIpc\.chat\.loadAllSessionStates/u)

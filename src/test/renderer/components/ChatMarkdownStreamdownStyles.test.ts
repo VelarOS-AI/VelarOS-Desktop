@@ -203,7 +203,7 @@ test('processed activity disclosure uses stable segment keys across streaming re
   )
 })
 
-test('assistant run status marker renders outside markdown syntax nodes', () => {
+test('assistant run status marker appends inline at the markdown tail', () => {
   const styles = readMessageBubbleStyles()
   const markdownSource = readMessageMarkdownBlocksSource()
   const markdownComponentsSource = readFileSync(
@@ -214,13 +214,17 @@ test('assistant run status marker renders outside markdown syntax nodes', () => 
     'utf8'
   )
 
-  assert.match(markdownSource, /className=\{styles\.statusMarkerRow\}/u)
-  assert.match(markdownSource, /<MessageStreamdown[\s\S]*\/>\s*\{tailMarkerNode/u)
-  assert.doesNotMatch(markdownComponentsSource, /TailMarkerEligibleTags/u)
-  assert.doesNotMatch(markdownComponentsSource, /tailUiSlotRef/u)
-  assert.doesNotMatch(markdownComponentsSource, /cloneElement\(tailNode/u)
-  assert.match(styles, /\.statusMarkerRow\s*\{[\s\S]*display\s*:\s*flex/u)
-  assert.match(styles, /\.statusMarkerRow\s*\{[\s\S]*align-items\s*:\s*center/u)
+  assert.match(markdownSource, /tailUiSlotRef/u)
+  assert.match(markdownSource, /optionalWhen\(tailMarker,\s*tailUiSlotRef\)/u)
+  assert.doesNotMatch(markdownSource, /statusMarkerRow/u)
+  assert.match(
+    markdownComponentsSource,
+    /const TailMarkerEligibleTags = \['p', 'li', 'h1', 'h2', 'h3', 'h4'\]/u
+  )
+  assert.match(markdownComponentsSource, /shouldDeferListItemTailMarkerToChild/u)
+  assert.match(markdownComponentsSource, /cloneElement\(tailNode/u)
+  assert.doesNotMatch(styles, /\.statusMarkerRow/u)
+  assert.match(styles, /\.statusMarker\s*\{[\s\S]*margin-left\s*:\s*0\.25rem/u)
 })
 
 test('chat markdown overrides Streamdown block nodes with compact local styling', () => {

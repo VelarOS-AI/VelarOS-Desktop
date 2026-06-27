@@ -97,7 +97,7 @@ function detectBrowserIntent(
       if (options.browserToolsRequestable) return {
           action: 'request-browser-plugin',
           targetUrl,
-          reason: '最近用户消息包含 URL 或域名，但 Browser Use 插件尚未加载。',
+          reason: '最近用户消息包含 URL 或域名，但当前不在浏览器工作区（浏览器是独立工作区，不是插件）。',
         }
 
       return null

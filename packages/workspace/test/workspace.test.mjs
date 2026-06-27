@@ -105,6 +105,10 @@ function hasJsonReadBoundRequirement(value) {
   return false
 }
 
+function findPathArraySchema(pathSchema) {
+  return pathSchema?.anyOf?.find((branch) => branch?.type === 'array')
+}
+
 function testRangeFromOffsets(content, startOffset, endOffset) {
   const beforeStart = content.slice(0, startOffset)
   const beforeEnd = content.slice(0, endOffset)
@@ -301,11 +305,11 @@ test('workspace tool execution adapters share schema parsing and runtime behavio
   assert.equal(mcpDescriptors.get(wsTool.prepareEdit).inputSchema.properties.operations.items.properties.operation.oneOf.length, 17)
 
   const agentRead = await agentTools.get(wsTool.read).execute({
-    paths: ['src/exec.ts'],
+    path: 'src/exec.ts',
     maxBytes: 1000,
   })
   const mcpRead = await mcp.callTool(wsTool.read, {
-    paths: ['src/exec.ts'],
+    path: 'src/exec.ts',
     maxBytes: 1000,
   })
   assert.equal(agentRead.files[0].content, mcpRead.files[0].content)
@@ -317,7 +321,7 @@ test('workspace tool execution adapters share schema parsing and runtime behavio
       op: {
         kind: 'read',
         input: {
-          paths: ['src/exec.ts'],
+          path: 'src/exec.ts',
           maxBytes: 1000,
         },
       },
@@ -333,20 +337,21 @@ test('workspace tool execution adapters share schema parsing and runtime behavio
         op: {
           kind: 'read',
           input: {
-            path: 'src/exec.ts',
+            paths: ['src/exec.ts'],
+            maxBytes: 1000,
           },
         },
       }],
     }),
-    /paths|expected array/i
+    /paths|Unrecognized/i
   )
 
   await assert.rejects(
-    () => agentTools.get(wsTool.read).execute({ paths: [123] }),
+    () => agentTools.get(wsTool.read).execute({ path: [123], maxBytes: 1000 }),
     /expected string/i
   )
   await assert.rejects(
-    () => mcp.callTool(wsTool.read, { paths: [123] }),
+    () => mcp.callTool(wsTool.read, { path: [123], maxBytes: 1000 }),
     /expected string/i
   )
 
@@ -512,15 +517,16 @@ test('workspace agent tools expose zod schemas and derived json schemas', async 
   const mcpTools = new Map(createMcpTools(workspace).map((tool) => [tool.name, tool]))
   const readDescriptor = mcpTools.get(wsTool.read)
   assert.equal(readDescriptor?.inputSchema?.type, 'object')
-  assert.equal(Object.hasOwn(readDescriptor?.inputSchema?.properties ?? {}, 'path'), false)
-  assert.equal(readDescriptor?.inputSchema?.properties?.paths?.type, 'array')
+  assert.equal(Object.hasOwn(readDescriptor?.inputSchema?.properties ?? {}, 'path'), true)
+  assert.equal(Object.hasOwn(readDescriptor?.inputSchema?.properties ?? {}, 'paths'), false)
+  assert.equal(findPathArraySchema(readDescriptor?.inputSchema?.properties?.path)?.type, 'array')
 
   assert.throws(() => readTool.schema.parse(null), /expected object/i)
   await assert.rejects(
-    () => readTool.execute({ paths: ['src/a.ts'], maxBytes: 1000, extra: true }),
+    () => readTool.execute({ path: 'src/a.ts', maxBytes: 1000, extra: true }),
     /extra|Unrecognized/i
   )
-  const result = await readTool.execute({ paths: ['src/a.ts'], maxBytes: 1000 })
+  const result = await readTool.execute({ path: 'src/a.ts', maxBytes: 1000 })
   assert.equal(result.files[0].snapshot.path, 'src/a.ts')
 })
 
@@ -531,7 +537,7 @@ test('workspace read honors maxChars from the generated schema', async () => {
   const workspace = await createWorkspace({ root })
   const tools = new Map(createAgentTools(workspace).map((tool) => [tool.name, tool]))
 
-  const result = await tools.get(wsTool.read).execute({ paths: ['src/a.ts'], maxChars: 3 })
+  const result = await tools.get(wsTool.read).execute({ path: 'src/a.ts', maxChars: 3 })
 
   assert.equal(result.files[0].content, 'abc')
   assert.equal(result.files[0].truncated, true)
@@ -847,37 +853,42 @@ test('workspace range read on oversized files does not compute full-file line co
   assert.equal(result.remainingLines, undefined)
 })
 
-test('workspace read agent tool requires paths only', async () => {
+test('workspace read agent tool requires path and accepts single or multiple files', async () => {
   const root = await tmp()
   await fs.writeFile(path.join(root, 'a.txt'), 'a\n')
+  await fs.writeFile(path.join(root, 'b.txt'), 'b\n')
   const workspace = await createWorkspace({ root })
   const tools = new Map(createAgentTools(workspace).map((tool) => [tool.name, tool]))
   const readTool = tools.get(wsTool.read)
 
   await assert.rejects(
     () => readTool.execute({}),
-    /paths|expected array/i
+    /path|required/i
   )
   await assert.rejects(
     () => readTool.execute({ path: 'a.txt' }),
-    /paths|expected array/i
-  )
-  await assert.rejects(
-    () => readTool.execute({ paths: ['a.txt'] }),
     /allowUnbounded|range|maxBytes|maxChars|无界/i
   )
   await assert.rejects(
     () =>
       readTool.execute({
-        paths: ['a.txt'],
+        path: 'a.txt',
         range: { startOffset: 1, endOffset: 2 },
         allowUnbounded: true,
       }),
     /startOffset|endOffset|Unrecognized/i
   )
 
-  const unbounded = await readTool.execute({ paths: ['a.txt'], allowUnbounded: true })
+  const unbounded = await readTool.execute({ path: 'a.txt', allowUnbounded: true })
   assert.equal(unbounded.files[0].content, 'a\n')
+
+  const multi = await readTool.execute({ path: ['a.txt', 'b.txt'], maxChars: 10 })
+  assert.deepEqual(multi.files.map((file) => file.snapshot.path), ['a.txt', 'b.txt'])
+
+  await assert.rejects(
+    () => readTool.execute({ paths: ['a.txt'], maxChars: 10 }),
+    /paths|Unrecognized/i
+  )
 })
 
 test('workspace read agent tool accepts per-path base revisions', async () => {
@@ -891,7 +902,7 @@ test('workspace read agent tool accepts per-path base revisions', async () => {
   const revB = (await workspace.read({ path: 'b.txt' })).snapshot.revision
 
   const result = await readTool.execute({
-    paths: ['a.txt', 'b.txt'],
+    path: ['a.txt', 'b.txt'],
     baseRevisions: { 'a.txt': revA, 'b.txt': revB },
     maxChars: 10,
   })
@@ -900,7 +911,7 @@ test('workspace read agent tool accepts per-path base revisions', async () => {
   await assert.rejects(
     () =>
       readTool.execute({
-        paths: ['a.txt', 'b.txt'],
+        path: ['a.txt', 'b.txt'],
         baseRevision: revA,
         maxChars: 10,
       }),
@@ -914,12 +925,13 @@ test('workspace agent tool input schemas describe model-facing parameters', asyn
   const tools = new Map(createMcpTools(workspace).map((tool) => [tool.name, tool]))
 
   const readSchema = tools.get(wsTool.read).inputSchema
-  assert.equal(Object.hasOwn(readSchema.properties, 'path'), false)
+  assert.equal(Object.hasOwn(readSchema.properties, 'path'), true)
+  assert.equal(Object.hasOwn(readSchema.properties, 'paths'), false)
   assert.equal(Object.hasOwn(readSchema.properties, 'baseRevision'), false)
   assert.ok(Object.hasOwn(readSchema.properties, 'baseRevisions'))
   assert.ok(Object.hasOwn(readSchema.properties, 'allowUnbounded'))
-  assert.match(readSchema.properties.paths.description, /描述：/)
-  assert.equal(readSchema.properties.paths.maxItems, 20)
+  assert.match(readSchema.properties.path.description, /描述：/)
+  assert.equal(findPathArraySchema(readSchema.properties.path)?.maxItems, 20)
   assert.match(readSchema.properties.range.description, /有界/)
   assert.equal(Object.hasOwn(readSchema.properties.range.properties, 'startOffset'), false)
   assert.match(readSchema.properties.maxBytes.description, /字节/)
@@ -1070,11 +1082,12 @@ test('workspace agent tool input schemas describe model-facing parameters', asyn
   )
   assert.deepEqual([...batchBranchByKind.keys()], ['read', 'search', 'resolve', 'prepare', 'apply', 'validate', 'rollback'])
   const batchReadInput = batchBranchByKind.get('read').properties.input
-  assert.equal(Object.hasOwn(batchReadInput.properties, 'path'), false)
-  assert.equal(batchReadInput.properties.paths.type, 'array')
-  assert.equal(batchReadInput.properties.paths.maxItems, 20)
+  assert.equal(Object.hasOwn(batchReadInput.properties, 'path'), true)
+  assert.equal(Object.hasOwn(batchReadInput.properties, 'paths'), false)
+  assert.equal(findPathArraySchema(batchReadInput.properties.path)?.type, 'array')
+  assert.equal(findPathArraySchema(batchReadInput.properties.path)?.maxItems, 20)
   assert.equal(Object.hasOwn(batchReadInput.properties.range.properties, 'startOffset'), false)
-  assert.match(batchReadInput.properties.paths.description, /路径列表/)
+  assert.match(batchReadInput.properties.path.description, /路径/)
   assert.match(batchReadInput.properties.maxChars.description, /字符数/)
   assert.equal(hasJsonReadBoundRequirement(batchReadInput), true)
   assert.match(batchBranchByKind.get('prepare').properties.input.properties.operations.description, /编辑 intent/)

@@ -603,6 +603,39 @@ class ChatService {
   }
 
   /**
+   * 读取会话调试包（外部调试 hook 用）：等价于调试面板「下载」按钮里的 providerTurns。
+   * 从磁盘权威源取出 turnContexts，每轮压缩为 rawRequest(发给模型的 provider messages +
+   * systemPrompt 概要) + rawResponse(assistantResponse) + 工具/分类遥测，长字符串截断控体积。
+   */
+  public async handleLoadSessionDebug(payload: {
+    sessionId: string
+    limit?: number
+  }): Promise<Record<string, unknown>> {
+    const sessionId = payload.sessionId.trim()
+    const entries = await this.sessionStateStore.loadAllSessions()
+    const entry = entries.find((candidate) => candidate.sessionId === sessionId)
+    if (!entry) return { found: false, sessionId }
+
+    let session: Record<string, unknown>
+    try {
+      session = JSON.parse(entry.data) as Record<string, unknown>
+    } catch {
+      return { found: false, sessionId, error: 'session_data_parse_failed' }
+    }
+
+    const turns = isArray(session.turnContexts) ? session.turnContexts : []
+    const limit = payload.limit && payload.limit > 0 ? payload.limit : turns.length
+    return {
+      found: true,
+      sessionId,
+      space: session.space,
+      turnCount: turns.length,
+      // turnContexts 若未随会话落盘则为空——此时需调试面板/round-trip，hook 会如实返回 0。
+      turns: turns.slice(-limit).map((turn) => compactHookDebugTurn(turn)),
+    }
+  }
+
+  /**
    * 读取会话转录（外部调试 hook 用）：从磁盘权威源取出 messages，压缩成
    * role/text/思考/工具调用(toolName+args)+截断后的工具结果，便于外部分析模型实际行为。
    */
@@ -834,6 +867,42 @@ function compactHookTranscriptBlock(block: unknown): Nullable<Record<string, unk
     }
   }
   return { kind: isString(type) ? type : 'block' }
+}
+
+function deepTruncateHookValue(value: unknown, maxStringChars: number, depth = 0): unknown {
+  if (isNonBlankString(value) || isString(value))
+    return (value as string).length > maxStringChars
+      ? `${(value as string).slice(0, maxStringChars)}…(+${(value as string).length - maxStringChars} chars)`
+      : value
+  if (depth >= 8) return '…(max depth)'
+  if (isArray(value)) {
+    const capped = value.slice(0, 200)
+    const out = capped.map((item) => deepTruncateHookValue(item, maxStringChars, depth + 1))
+    if (value.length > capped.length) out.push(`…(+${value.length - capped.length} items)`)
+    return out
+  }
+  if (isPlainObject(value))
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>).map(([key, item]) => [
+        key,
+        deepTruncateHookValue(item, maxStringChars, depth + 1),
+      ])
+    )
+  return value
+}
+
+function compactHookDebugTurn(turn: unknown): Record<string, unknown> {
+  const record = isPlainObject(turn) ? (turn as Record<string, unknown>) : {}
+  return {
+    turn: record.turn,
+    role: record.roleLabel ?? record.roleId,
+    model: record.roleRuntimeModel,
+    enabledToolCategories: record.enabledToolCategories,
+    allowedToolCount: isArray(record.allowedTools) ? record.allowedTools.length : undefined,
+    systemPromptChars: isString(record.systemPrompt) ? record.systemPrompt.length : undefined,
+    rawRequest: deepTruncateHookValue(record.messages, 6000),
+    rawResponse: deepTruncateHookValue(record.assistantResponse, 6000),
+  }
 }
 
 function compactHookTranscriptMessage(message: unknown): Record<string, unknown> {

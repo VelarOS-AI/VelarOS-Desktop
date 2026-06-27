@@ -32,6 +32,7 @@ test('VelarHookHttpServer requires a token and exposes events plus command execu
     provideGuidance: async () => ({ delivered: true }),
     getStatus: async () => ({ running: false }),
     getTranscript: async () => ({ found: false }),
+    getDebug: async () => ({ found: false }),
   })
   const server = new VelarHookHttpServer({
     runtime,

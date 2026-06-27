@@ -55,21 +55,8 @@ const LazyLightEditorPage = lazy(async () =>
 const LazyWorkbenchPage = lazy(async () => import('./pages/WorkbenchPage'))
 let chatPagePreload: Nullable<Promise<unknown>> = null
 
-const StartupTimingMarks = new Set<string>()
-
-function markStartupTiming(label: string): void {
-  if (!import.meta.env.DEV || StartupTimingMarks.has(label)) return
-
-  StartupTimingMarks.add(label)
-  performance.mark(`velaros:${label}`)
-}
-
 function preloadChatPageRoute(): Promise<unknown> {
-  markStartupTiming('chat-page-preload:start')
-  chatPagePreload ??= import('./pages/ChatPage').then((module) => {
-    markStartupTiming('chat-page-preload:done')
-    return module
-  })
+  chatPagePreload ??= import('./pages/ChatPage')
 
   return chatPagePreload
 }

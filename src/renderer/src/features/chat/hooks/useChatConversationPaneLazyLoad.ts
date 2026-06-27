@@ -18,22 +18,12 @@ type ChatConversationPaneComponent = typeof ChatConversationPane
 let loadedChatConversationPane: Nullable<ChatConversationPaneComponent> = null
 let chatConversationPanePreload: Nullable<Promise<ChatConversationPaneComponent>> = null
 const StartupIntroSelector = '.appStartupIntro'
-const StartupTimingMarks = new Set<string>()
-
-function markStartupTiming(label: string): void {
-  if (!import.meta.env.DEV || StartupTimingMarks.has(label)) return
-
-  StartupTimingMarks.add(label)
-  performance.mark(`velaros:${label}`)
-}
 
 function preloadChatConversationPane(): Promise<ChatConversationPaneComponent> {
   if (loadedChatConversationPane) return Promise.resolve(loadedChatConversationPane)
 
-  markStartupTiming('chat-conversation-pane-preload:start')
   chatConversationPanePreload ??= import('@components/chat/conversation/layout/ChatConversationPane').then(
     (module) => {
-      markStartupTiming('chat-conversation-pane-preload:done')
       loadedChatConversationPane = module.ChatConversationPane
       return module.ChatConversationPane
     }
@@ -45,7 +35,6 @@ function preloadChatConversationPane(): Promise<ChatConversationPaneComponent> {
 export function scheduleChatConversationPanePreload(): () => void {
   if (loadedChatConversationPane || chatConversationPanePreload) return () => {}
 
-  markStartupTiming('chat-conversation-pane-schedule:start')
   const timing = resolveChatConversationPanePreloadTiming()
   const runtime = globalThis as typeof globalThis & {
     cancelIdleCallback?: (handle: number) => void
@@ -66,7 +55,6 @@ export function scheduleChatConversationPanePreload(): () => void {
 
     if (runtime.requestIdleCallback && runtime.cancelIdleCallback) {
       const handle = runtime.requestIdleCallback(() => {
-        markStartupTiming('chat-conversation-pane-idle-fired')
         void preloadChatConversationPane()
       }, { timeout: timing.idleTimeoutMs })
 
@@ -75,7 +63,6 @@ export function scheduleChatConversationPanePreload(): () => void {
     }
 
     delayLease = timers.after(timing.fallbackDelayMs, () => {
-      markStartupTiming('chat-conversation-pane-fallback-fired')
       void preloadChatConversationPane()
     })
   }
@@ -92,7 +79,6 @@ export function scheduleChatConversationPanePreload(): () => void {
     if (cancelled) return
 
     if (!timing.waitForStartupIntro || !document.querySelector(StartupIntroSelector)) {
-      markStartupTiming('chat-conversation-pane-stable-window')
       scheduleAfterStableWindow()
       return
     }
@@ -131,13 +117,11 @@ export function useChatConversationPaneLazyLoad(
   useEffect(() => {
     if (!enabled || ChatConversationPaneComponent) return
 
-    markStartupTiming('chat-conversation-pane-hook:start')
     const generation = start()
     void preloadChatConversationPane()
       .then((component) => {
         if (!isActive(generation)) return
 
-        markStartupTiming('chat-conversation-pane-hook:ready')
         setChatConversationPaneComponent(() => component)
       })
       .finally(() => {
