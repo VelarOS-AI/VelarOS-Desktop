@@ -282,6 +282,8 @@ function AssistantMessageSegmentsInner({
   )
   const hasFinalSummaryText =
     shouldUseProcessedActivityBoundary && processedActivitySummaryBoundaryIndex > 0
+  const shouldAutoCollapseProcessedActivity =
+    !isStreaming && recentlyStreamingMessageIdRef.current === messageId
   const segmentSuffixStates = useMemo(
     () => buildMessageSegmentSuffixStates(visibleMessageRenderSegments),
     [visibleMessageRenderSegments]
@@ -401,7 +403,7 @@ function AssistantMessageSegmentsInner({
       segment.segments.map((childSegment) => renderToolRenderSegment(childSegment))
 
     return shouldRenderActivityGroupDisclosure(segment) ? (
-      <ToolActivityDisclosure key={segment.key} blocks={segment.blocks} defaultExpanded={true}>
+      <ToolActivityDisclosure key={segment.key} blocks={segment.blocks} defaultExpanded={isStreaming} isRunning={isStreaming}>
         {() => renderActivityGroupChildren()}
       </ToolActivityDisclosure>
     ) : (
@@ -471,10 +473,12 @@ function AssistantMessageSegmentsInner({
           <ToolActivityDisclosure
             key={`processed-activity:${key ?? renderedSegments.length}`}
             blocks={blocks}
+            autoCollapseOnMount={shouldAutoCollapseProcessedActivity}
             label={getProcessedActivityDisclosureLabel(blocks, locale, {
               goalCompletionSummary,
               responseDurationMs,
             })}
+            isRunning={false}
           >
             {() => renderSegments()}
           </ToolActivityDisclosure>
@@ -560,10 +564,12 @@ function AssistantMessageSegmentsInner({
             <ToolActivityDisclosure
               key={`processed-activity:${key ?? 'unknown'}`}
               blocks={blocks}
+              autoCollapseOnMount={shouldAutoCollapseProcessedActivity}
               label={getProcessedActivityDisclosureLabel(blocks, locale, {
                 goalCompletionSummary,
                 responseDurationMs,
               })}
+              isRunning={false}
             >
               {() => renderProcessedActivitySegments()}
             </ToolActivityDisclosure>

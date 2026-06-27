@@ -10,7 +10,7 @@ import assert from 'node:assert/strict'
 
 import { test } from 'bun:test'
 
-import type { ChatStreamEvent, StreamDonePayload } from '@velaros/core/types'
+import type { ChatStreamEvent } from '@velaros/core/types'
 
 import { ChatStreamEventApplicator } from '../../../renderer/src/hooks/chat/runtime/effects/ChatStreamEventApplicator'
 import { createPendingStreamSessionState } from '../../../renderer/src/hooks/chat/runtime/models/chatStreamingPendingState'
@@ -64,25 +64,20 @@ test('deferred live stream events do not force pending text to flush', () => {
   )
 })
 
-test('immediate live stream events keep forcing pending text before terminal state', () => {
-  let pendingDonePayload: Nullable<StreamDonePayload> = null
+test('backend done waits for transport end before finalizing a live stream', () => {
+  const pending = createPendingStreamSessionState()
   const forcedFlushes: string[] = []
+  const finalizedStops: string[] = []
   const applicator = new ChatStreamEventApplicator({
     clearPendingStreamState: () => {},
-    finalizePendingStop: () => {},
+    finalizePendingStop: (sessionId) => {
+      finalizedStops.push(sessionId)
+    },
     flushPendingTextDelta: (sessionId, immediate) => {
       if (immediate) forcedFlushes.push(sessionId)
     },
     getPendingClientRequest: () => null,
-    getPendingStreamState: () => ({
-      ...createPendingStreamSessionState(),
-      get pendingDonePayload() {
-        return pendingDonePayload
-      },
-      set pendingDonePayload(value) {
-        pendingDonePayload = value
-      },
-    }),
+    getPendingStreamState: () => pending,
     isSessionStreaming: () => true,
     locale: 'zh-CN',
     markSessionStreaming: () => {},
@@ -98,9 +93,17 @@ test('immediate live stream events keep forcing pending text before terminal sta
     },
   })
 
-  assert.deepEqual(forcedFlushes, ['session-a'])
-  assert.deepEqual(pendingDonePayload, {
+  assert.deepEqual(forcedFlushes, [])
+  assert.deepEqual(finalizedStops, [])
+  assert.deepEqual(pending.pendingDonePayload, {
     kind: 'done',
     message: 'done',
   })
+  assert.equal(pending.pendingStreamEnd, false)
+
+  applicator.applyLive('session-a', { type: 'end' })
+
+  assert.deepEqual(forcedFlushes, ['session-a'])
+  assert.equal(pending.pendingStreamEnd, true)
+  assert.deepEqual(finalizedStops, ['session-a'])
 })

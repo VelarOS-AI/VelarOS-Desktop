@@ -1001,26 +1001,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       const workspaceContextId = targetContext?.id ?? session.activeWorkspaceContextId
       const targetSession = deriveSessionWorkspaceContextView(session, workspaceContextId)
 
-      // 关键：发接力 run 前，必须先把后端项目根持久化激活到该工作区（与正常发消息同一条
-      // prepareWorkspaceForOutboundMessage 路径）。否则 run 会落在 system space，被工作区隔离
-      // 策略挡掉所有 ws_*/git_* 工具——agent page-in 了也调不出来，只能空转派子 agent。
-      try {
-        await prepareWorkspaceForOutboundMessage(session.id, {
-          ensureWorkspacePayloadsHydrated: ensureSessionWorkspacePayloadsHydrated,
-          activeWorkspaceContextRootPath: normalizedRef,
-          activeWorkspaceContextBrowserSiteUrl: targetContext?.browserSiteUrl,
-          activeWorkspaceContextSpace: WorkspaceSpaceKind.Project,
-          workspaceRootApi: rendererIpc.workspace,
-        })
-      } catch (error) {
-        log.error('workspace handoff prepare failed', {
-          error,
-          sessionId: session.id,
-          workspaceContextId,
-        })
-        return
-      }
-
       const runId = genRunId()
       const timestamp = Date.now()
       const userMessage: ChatMessage = {
@@ -1035,6 +1015,8 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       const requestPayload = serializeMessages([...targetSession.messages, userMessage])
       const streamScopeId = getChatStreamScopeId(session.id, workspaceContextId)
 
+      // 先把转交消息 + streaming 态落到目标 context，再做后端根激活的 async IPC。否则「切过去 →
+      // 等待激活完成」这段空窗里目标 context 还没消息，会渲染成中间的空态/落地页（用户看到的空态）。
       prepareSessionStreamStart(session.id, {
         htmlArtifactProtocolEnabled: false,
         workspaceContextId,
@@ -1046,6 +1028,34 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
           applyOptimisticUserMessageToSession(contextSession, userMessage)
         )
       )
+
+      // 关键：发接力 run 前，必须把后端项目根持久化激活到该工作区（与正常发消息同一条
+      // prepareWorkspaceForOutboundMessage 路径）。否则 run 会落在 system space，被工作区隔离
+      // 挡掉所有 ws_*/git_* 工具。失败则回滚上面的乐观消息 / streaming 态并提示错误。
+      try {
+        await prepareWorkspaceForOutboundMessage(session.id, {
+          ensureWorkspacePayloadsHydrated: ensureSessionWorkspacePayloadsHydrated,
+          activeWorkspaceContextRootPath: normalizedRef,
+          activeWorkspaceContextBrowserSiteUrl: targetContext?.browserSiteUrl,
+          activeWorkspaceContextSpace: WorkspaceSpaceKind.Project,
+          workspaceRootApi: rendererIpc.workspace,
+        })
+      } catch (error) {
+        log.error('workspace handoff prepare failed', {
+          error,
+          sessionId: session.id,
+          workspaceContextId,
+        })
+        setPendingClientRequest(streamScopeId, null)
+        markSessionStreaming(streamScopeId, false)
+        discardSessionStreamState(streamScopeId)
+        updateSession(session.id, (current) =>
+          updateSessionWorkspaceContext(current, workspaceContextId, (contextSession) =>
+            applyExecutionFailureToSession(contextSession, AppError.getMessage(error))
+          )
+        )
+        return
+      }
 
       void rendererIpc.chat
         .sendChat({

@@ -1,7 +1,7 @@
 /**
  * @test-meta
  * title: 工具调用折叠状态
- * summary: 渲染层 · 工具调用入口：验证工具调用发起时自动展开，处理完成后统一折叠，历史恢复保持初始折叠。
+ * summary: 渲染层 · 工具调用入口：验证工具调用发起时自动展开，处理完成后自动折叠，历史恢复保持初始折叠。
  * area: renderer
  */
 import assert from 'node:assert/strict'
@@ -58,14 +58,16 @@ test('assistant activity disclosure does not wire following content into delayed
   assert.doesNotMatch(segmentsSource, /hasFollowingContent=\{hasFollowingActivityContent\}/u)
 })
 
-test('assistant tool activity disclosures derive running state from tool blocks', () => {
+test('assistant live tool activity group stays expanded for the whole run via isStreaming', () => {
   const segmentsSource = readFileSync(AssistantMessageSegmentsSourcePath, 'utf8')
 
+  // 实时活动组用 isStreaming（整轮 run 级信号）驱动展开/收起：整轮执行期间稳定展开、不随单个工具
+  // 起止反复收展；run 结束（isStreaming=false）才折叠。重载历史 isStreaming=false → 默认折叠。
   assert.match(
     segmentsSource,
-    /<ToolActivityDisclosure\s+key=\{segment\.key\}\s+blocks=\{segment\.blocks\}\s+defaultExpanded=\{true\}\s*>/u
+    /<ToolActivityDisclosure[\s\S]*?key=\{segment\.key\}[\s\S]*?blocks=\{segment\.blocks\}[\s\S]*?defaultExpanded=\{isStreaming\}[\s\S]*?isRunning=\{isStreaming\}[\s\S]*?>/u
   )
-  assert.doesNotMatch(segmentsSource, /isRunning=\{isStreaming\}/u)
+  assert.doesNotMatch(segmentsSource, /defaultExpanded=\{true\}/u)
 })
 
 test('assistant streaming preloads tool activity details before the first running tool appears', () => {
@@ -101,6 +103,39 @@ test('assistant keeps running and completed tool activity groups behind disclosu
     /shouldCollapseCompletedActivityGroups\s*=\s*!hasFinalSummaryText &&\s*!mountStreamingStateRef\.current\.hasStreamed/u
   )
   assert.doesNotMatch(segmentsSource, /shouldCollapseCompletedToolActivityGroups/u)
+})
+
+test('processed activity disclosures ignore stale running tool flags', () => {
+  const segmentsSource = readFileSync(AssistantMessageSegmentsSourcePath, 'utf8')
+
+  const processedDisclosureCount = [
+    ...segmentsSource.matchAll(
+      /<ToolActivityDisclosure[\s\S]*?label=\{getProcessedActivityDisclosureLabel\([\s\S]*?\)\}[\s\S]*?isRunning=\{false\}[\s\S]*?>/gu
+    ),
+  ].length
+
+  assert.equal(processedDisclosureCount, 2)
+})
+
+test('processed activity disclosures animate the just-finished collapse without affecting restored history', () => {
+  const segmentsSource = readFileSync(AssistantMessageSegmentsSourcePath, 'utf8')
+  const activitySource = readFileSync(MessageToolActivitySourcePath, 'utf8')
+
+  assert.match(
+    segmentsSource,
+    /const shouldAutoCollapseProcessedActivity =\s*!isStreaming && recentlyStreamingMessageIdRef\.current === messageId/u
+  )
+  assert.match(
+    segmentsSource,
+    /autoCollapseOnMount=\{shouldAutoCollapseProcessedActivity\}/u
+  )
+  assert.match(activitySource, /autoCollapseOnMount/u)
+  // autoCollapseOnMount 不再参与初始展开：刚结束的「已处理」组直接初始折叠，不再「先展开再收起」闪一下。
+  assert.doesNotMatch(
+    activitySource,
+    /const shouldInitiallyExpand = defaultExpanded \|\| hasRunningTool \|\| autoCollapseOnMount/u
+  )
+  assert.match(activitySource, /const shouldInitiallyExpand = defaultExpanded \|\| hasRunningTool/u)
 })
 
 test('assistant keeps user interaction cards outside processed activity disclosure after handling', () => {

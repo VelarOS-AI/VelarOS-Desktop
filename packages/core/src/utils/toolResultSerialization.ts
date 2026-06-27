@@ -23,7 +23,9 @@ const ModelToolResultLimits: ToolResultCompactionLimits = {
   maxSerializedLength: ModelToolResultMaxSerializedLength,
   maxStringLength: 700,
   maxDepth: 8,
-  maxArrayItems: 12,
+  // 12 太激进：常见结果（35 条目录列表、20+ 搜索命中）会被截断成 12 条，且注入的 __truncatedItems
+  // 与工具自身 truncated:false 字段矛盾、误导模型。放宽到 50；总大小仍由 maxSerializedLength 兜底。
+  maxArrayItems: 50,
   preserveLargeContent: false,
 }
 

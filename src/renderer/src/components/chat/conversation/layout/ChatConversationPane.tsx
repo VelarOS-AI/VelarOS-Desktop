@@ -314,6 +314,14 @@ export function ChatConversationPane({
     billingModel,
     shouldRenderAwaitingInputCard,
   })
+  const isTranscriptRunActive = isStreaming || runtime.status === 'running'
+  const fallbackAssistantMessageId = optionalWhenLazy(
+    visibleMessages.last?.role === 'assistant',
+    () => visibleMessages.last!.id
+  )
+  const activeAssistantMessageId = isTranscriptRunActive
+    ? (streamingAssistantMessageId ?? fallbackAssistantMessageId)
+    : null
   const transcriptNavigationRef = useRef<Nullable<ChatTranscriptNavigationHandle>>(null)
   const { windowMessages, isWindowAtLoadedTop } = useChatTranscriptWindow({
     messages: visibleMessages,
@@ -321,7 +329,7 @@ export function ChatConversationPane({
     workspaceContextId: conversation.activeWorkspaceContextId,
     scrollRef,
     transcriptNavigationRef,
-    pinnedMessageId: isStreaming ? streamingAssistantMessageId : null,
+    pinnedMessageId: activeAssistantMessageId,
     hasOlderMessages,
     onLoadOlderMessages,
   })
@@ -365,9 +373,7 @@ export function ChatConversationPane({
     () => [activeDockGoalItemId, activeDockPlanItemId].filter(isPresent),
     [activeDockGoalItemId, activeDockPlanItemId]
   )
-  const inlineNoticeMessageId = isStreaming
-    ? streamingAssistantMessageId
-    : optionalWhenLazy(visibleMessages.last?.role === 'assistant', () => visibleMessages.last!.id)
+  const inlineNoticeMessageId = activeAssistantMessageId ?? fallbackAssistantMessageId
   const stickyDockItems = useMemo<SessionStickyDockItem[]>(() => {
     const dockItems: SessionStickyDockItem[] = []
 
@@ -466,8 +472,8 @@ export function ChatConversationPane({
     [guidedInputMessageIds]
   )
   const getTranscriptIsStreaming = useCallback(
-    (message: ChatMessage) => isStreaming && message.id === streamingAssistantMessageId,
-    [isStreaming, streamingAssistantMessageId]
+    (message: ChatMessage) => isTranscriptRunActive && message.id === activeAssistantMessageId,
+    [activeAssistantMessageId, isTranscriptRunActive]
   )
   const getTranscriptRunMarker = useCallback(
     (message: ChatMessage) => toNullable(messageRunMarkerMap.get(message.id)),

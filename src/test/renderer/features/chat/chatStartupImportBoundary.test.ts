@@ -217,6 +217,11 @@ test('restored transcript tool activity disclosures lazy-render collapsed conten
   assert.doesNotMatch(disclosureSource, /toolActivityDisclosure\.utils/u)
   assert.doesNotMatch(disclosureSource, /resolveToolActivityDisclosureLifecycle/u)
   assert.match(disclosureSource, /lastHasRunningToolRef/u)
+  assert.match(disclosureSource, /autoCollapseOnMount/u)
+  assert.match(
+    disclosureSource,
+    /if \(hasRunningTool\) \{[\s\S]*if \(!expanded\) setExpanded\(true\)[\s\S]*return/u
+  )
   assert.match(disclosureSource, /onPointerEnter=\{requestToolActivityContent\}/u)
   assert.match(disclosureSource, /onPointerDown=\{requestToolActivityContent\}/u)
   assert.match(disclosureSource, /onFocus=\{requestToolActivityContent\}/u)

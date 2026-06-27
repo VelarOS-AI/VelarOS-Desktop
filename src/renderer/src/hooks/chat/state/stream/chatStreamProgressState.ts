@@ -316,7 +316,6 @@ export function applyDoneState(
 
 export function applyStreamEndToSession(session: ChatSession): ChatSession {
   const finishedAt = Date.now()
-  const turnMeta = getRunMarkerTurnMeta(session, 'completed')
   const stoppedSession = createStoppedSession(session, {
     activeTurn: null,
     status: getCompletedRuntimeStatus(session),
@@ -324,15 +323,10 @@ export function applyStreamEndToSession(session: ChatSession): ChatSession {
     lastRunFinishedAt: session.runtime.lastRunFinishedAt ?? finishedAt,
   })
 
-  const completedSession =
-    stoppedSession.runtime.status === 'completed'
-      ? setLastAssistantMessageRunMarker(stoppedSession, 'completed', null, turnMeta)
-      : stoppedSession
-
   return {
-    ...completedSession,
-    checkpoints: advanceLatestCheckpointToMessageBoundary(completedSession.checkpoints, {
-      messageCount: completedSession.messages.length,
+    ...stoppedSession,
+    checkpoints: advanceLatestCheckpointToMessageBoundary(stoppedSession.checkpoints, {
+      messageCount: stoppedSession.messages.length,
       cutoffTimestamp: finishedAt,
     }),
   }

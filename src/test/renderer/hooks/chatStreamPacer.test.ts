@@ -213,6 +213,23 @@ test('a clean terminal smooth-drains the backlog over frames then finalizes', ()
   assert.deepEqual(h.applied, ['tool:tool-1', 'state:done'])
 })
 
+test('smooth-drains backend done and transport end as an ordered terminal pair', () => {
+  const h = createHarness()
+
+  h.pacer.enqueueText('s', 1, 'txt')
+  h.pacer.enqueueLiveEvent('s', 2, createDoneEvent())
+  h.pacer.enqueueLiveEvent('s', 3, { type: 'end' })
+
+  let frames = 0
+  while (h.host.frameCount > 0 && frames < 50) {
+    h.host.runFrame()
+    frames += 1
+  }
+
+  assert.equal(h.emittedText.join(''), 'txt')
+  assert.deepEqual(h.applied, ['state:done', 'end'])
+})
+
 test('force-drains a large text backlog in one frame during live streaming', () => {
   const h = createHarness()
 
@@ -278,6 +295,6 @@ test('orders FIFO blocks by sequence even when channels deliver out of order', (
 
 test('shouldApplyStreamEventImmediately flags terminal/blocking events only', () => {
   assert.equal(shouldApplyStreamEventImmediately(createToolEvent('tool-1')), false)
-  assert.equal(shouldApplyStreamEventImmediately(createDoneEvent()), true)
+  assert.equal(shouldApplyStreamEventImmediately(createDoneEvent()), false)
   assert.equal(shouldApplyStreamEventImmediately({ type: 'end' }), true)
 })

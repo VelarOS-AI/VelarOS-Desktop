@@ -7,6 +7,7 @@ export type MessageMarkdownHrefTarget =
 const WebLinkPattern = /^https?:\/\//i
 const ExternalNonWebLinkPattern = /^(mailto:|tel:)/i
 const FileUrlPattern = /^file:\/\//i
+const VersionLikePattern = /^v?\d+(?:\.\d+)+(?:[-+][0-9A-Za-z.-]+)?$/u
 const FileReferencePattern =
   /^(?!.*\s)(?!.*(?:&&|\|\||[;<>`]))(?:~[\\/]|\.{1,2}[\\/]|[A-Za-z]:[\\/]|[\\/])?[\w@.+~-]+(?:[\\/][\w@.+~-]+)*\.[A-Za-z0-9][A-Za-z0-9.-]{0,15}(?::\d+(?::\d+)?)?$/u
 
@@ -26,6 +27,7 @@ export function isMessageMarkdownFileReference(value: string): boolean {
     trimmed.isBlank ||
     WebLinkPattern.test(trimmed) ||
     ExternalNonWebLinkPattern.test(trimmed) ||
+    VersionLikePattern.test(stripFileReferenceLocation(trimmed)) ||
     /[(){}[\]]/u.test(trimmed) ||
     /(?:^|\s)(?:cd|node|npm|npx|pnpm|yarn|bun|python|python3|sh|bash|zsh|git)\s/u.test(trimmed)
   ) return false

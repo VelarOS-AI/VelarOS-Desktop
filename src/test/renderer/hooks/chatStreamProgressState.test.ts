@@ -26,7 +26,10 @@ import { applyDebugPayloadToSession } from '../../../renderer/src/hooks/chat/sta
 import {
   findLastAssistantMessage,
 } from '../../../renderer/src/hooks/chat/state/stream/chatStreamRuntime.shared'
-import { applyStreamStateToSession } from '../../../renderer/src/hooks/chat/state/stream/chatStreamRuntimeState'
+import {
+  applyStreamEndToSession,
+  applyStreamStateToSession,
+} from '../../../renderer/src/hooks/chat/state/stream/chatStreamRuntimeState'
 
 const TestDir = dirname(fileURLToPath(import.meta.url))
 const ChatStreamRuntimeSourcePath = resolve(
@@ -221,6 +224,14 @@ test('streaming finalization forwards completed runs to workspace checkpoint dif
 
   assert.match(streamingSource, /useChatWorkspaceCheckpointDiffCapture/u)
   assert.match(typingFlushSource, /onRunCompleted\?\.\(streamScopeId, completedSession\)/u)
+  assert.match(typingFlushSource, /if\s*\(!pending\.pendingStreamEnd\)\s*return/u)
+})
+
+test('transport end alone stops streaming without exposing a completed run marker', () => {
+  const result = applyStreamEndToSession(createRunningSession('session-transport-end-only'))
+
+  assert.equal(result.isStreaming, false)
+  assert.equal(result.messageRunMarkers.length, 0)
 })
 
 test('done event advances the latest checkpoint to the completed assistant reply boundary', () => {

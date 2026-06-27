@@ -102,6 +102,16 @@ function UserMessageBubbleInner({
       : message.handoffFromSpace === WorkspaceSpaceKind.Project
         ? t('workspaceSwitchSuggestion.handoffFromProject')
         : null
+  const statusLabel = handoffLabel ?? guidanceLabel
+  const statusIcon = handoffLabel ? (
+    <SignInIcon size={11} weight="bold" className={styles.guidedInputLabelIcon} />
+  ) : guidanceLabel ? (
+    <SignpostIcon
+      size={11}
+      weight={guidanceStatus === 'sent' ? 'fill' : 'regular'}
+      className={styles.guidedInputLabelIcon}
+    />
+  ) : null
   return (
     <div
       className={cx('root', 'user')}
@@ -117,12 +127,6 @@ function UserMessageBubbleInner({
               optionalWhenLazy(guidanceLabel || handoffLabel, () => 'userLeftMetaWithGuidance')
             )}
           >
-            {handoffLabel && (
-              <div className={styles.guidedInputLabel} title={handoffLabel}>
-                <SignInIcon size={11} weight="bold" className={styles.guidedInputLabelIcon} />
-                <Text>{handoffLabel}</Text>
-              </div>
-            )}
             {hasUserActions && (
               <div className={styles.userCopySlot}>
                 {canShowRewindAction && (
@@ -142,14 +146,10 @@ function UserMessageBubbleInner({
                 )}
               </div>
             )}
-            {guidanceLabel && (
-              <div className={styles.guidedInputLabel} title={guidanceLabel}>
-                <SignpostIcon
-                  size={11}
-                  weight={guidanceStatus === 'sent' ? 'fill' : 'regular'}
-                  className={styles.guidedInputLabelIcon}
-                />
-                <Text>{guidanceLabel}</Text>
+            {statusLabel && (
+              <div className={styles.guidedInputLabel} title={statusLabel}>
+                {statusIcon}
+                <Text>{statusLabel}</Text>
               </div>
             )}
           </div>

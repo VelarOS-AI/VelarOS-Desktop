@@ -143,7 +143,7 @@ export function shouldAutoScrollAfterContentResize({
     isNumber(previousScrollTop) &&
     isNumber(currentScrollTop) &&
     isBoolean(isNearBottom) &&
-    Math.abs(currentScrollTop - previousScrollTop) > movementTolerancePx &&
+    currentScrollTop < previousScrollTop - movementTolerancePx &&
     !isNearBottom
   ) return false
 
@@ -163,7 +163,7 @@ export function shouldStartImmediateAutoScroll({
     isNumber(previousScrollTop) &&
     isNumber(currentScrollTop) &&
     isBoolean(isNearBottom) &&
-    Math.abs(currentScrollTop - previousScrollTop) > movementTolerancePx &&
+    currentScrollTop < previousScrollTop - movementTolerancePx &&
     !isNearBottom
   ) return false
 
@@ -180,7 +180,7 @@ export function shouldCommitScheduledAutoScroll({
   if (!pinned) return false
 
   if (
-    Math.abs(currentScrollTop - scheduledScrollTop) > movementTolerancePx &&
+    currentScrollTop < scheduledScrollTop - movementTolerancePx &&
     !isNearBottom
   ) return false
 

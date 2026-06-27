@@ -47,8 +47,21 @@ test('message markdown only upgrades inline code that looks like a file referenc
   assert.equal(isMessageMarkdownFileReference('DefaultWindowSizes.test.ts'), true)
   assert.equal(isMessageMarkdownFileReference('src/main/bootstrap/WindowManager.ts:42'), true)
   assert.equal(isMessageMarkdownFileReference('ChatInput.module.css'), true)
+  assert.equal(isMessageMarkdownFileReference('0.1.0'), false)
+  assert.equal(isMessageMarkdownFileReference('v1.2.3-beta.1'), false)
   assert.equal(isMessageMarkdownFileReference('MainBootstrap'), false)
   assert.equal(isMessageMarkdownFileReference('prepare -> bind -> ready'), false)
   assert.equal(isMessageMarkdownFileReference('Log.dispose()'), false)
   assert.equal(isMessageMarkdownFileReference('https://example.com'), false)
+})
+
+test('message markdown does not classify version hrefs as workspace files', () => {
+  assert.deepEqual(resolveMessageMarkdownHrefTarget('0.1.0'), {
+    kind: 'passthrough',
+    href: '0.1.0',
+  })
+  assert.deepEqual(resolveMessageMarkdownHrefTarget('v1.2.3-beta.1'), {
+    kind: 'passthrough',
+    href: 'v1.2.3-beta.1',
+  })
 })

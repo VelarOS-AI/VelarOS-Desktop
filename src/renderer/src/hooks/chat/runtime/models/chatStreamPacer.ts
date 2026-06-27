@@ -20,7 +20,6 @@ import { getReasoningAppendText } from '../../state/stream/chatStreamTextState'
 import { resolveStreamPaceBudget, type StreamPaceTuning } from './streamPaceBudget'
 
 const ImmediateStreamStateKinds = new Set([
-  'done',
   'aborted',
   'awaiting-confirmation',
   'awaiting-input',
@@ -81,8 +80,8 @@ type PacerBlock = PacerTextBlock | PacerReasoningBlock | PacerEventBlock
 interface PacerSessionState {
   blocks: PacerBlock[]
   frame: Nullable<TimerLease>
-  /** 平滑收尾：挂起的终止事件（end/done）；积压逐帧吐完后才应用（finalize），避免一次性闪现。 */
-  pendingTerminal: Nullable<ChatStreamEvent>
+  /** 平滑收尾：挂起的终止事件（done/end）；积压逐帧吐完后才应用（finalize），避免一次性闪现。 */
+  pendingTerminals: ChatStreamEvent[]
   /** reasoning 不进 FIFO、立即应用；这里按 id 记录已登记原文用于增量去重。 */
   reasoningRawText: Map<string, string>
 }
@@ -147,7 +146,7 @@ export class ChatStreamPacer {
     // 而非立即强排空导致正文一次性闪现。
     if (isSmoothDrainTerminalEvent(event)) {
       const state = this.getSessionState(sessionId)
-      state.pendingTerminal = event
+      state.pendingTerminals.push(event)
       this.scheduleSession(sessionId, state)
       return
     }
@@ -298,14 +297,14 @@ export class ChatStreamPacer {
     }
 
     // 平滑收尾中（已收到 end/done）：连最后一个吐空的块也出队，直至队列排空再 finalize。
-    const draining = isPresent(state.pendingTerminal)
+    const draining = !state.pendingTerminals.isEmpty
     while (state.blocks.length > (draining ? 0 : 1) && blockIsDrained(state.blocks[0])) {
       state.blocks.shift()
     }
 
     if (state.blocks.isEmpty) {
       // 积压逐帧吐完 → 此刻才应用挂起的终止事件（finalize），正文不再一次性闪现。
-      this.applyPendingTerminal(sessionId, state)
+      this.applyPendingTerminals(sessionId, state)
       this.sessions.delete(sessionId)
       return
     }
@@ -324,7 +323,7 @@ export class ChatStreamPacer {
 
     if (budget.forceDrain) {
       this.flushAllBlocks(sessionId, state)
-      this.applyPendingTerminal(sessionId, state)
+      this.applyPendingTerminals(sessionId, state)
       this.sessions.delete(sessionId)
       return
     }
@@ -357,7 +356,7 @@ export class ChatStreamPacer {
       (block) => blockPendingCharCount(block) > 0 || (block.kind === 'event' && !block.events.isEmpty)
     )
     // 平滑收尾中即使队首已吐空也要继续排帧，下一帧出队收尾块并应用终止事件。
-    if (hasPending || isPresent(state.pendingTerminal)) {
+    if (hasPending || !state.pendingTerminals.isEmpty) {
       this.scheduleSession(sessionId, state)
       return
     }
@@ -369,17 +368,17 @@ export class ChatStreamPacer {
   private getSessionState(sessionId: string): PacerSessionState {
     let state = this.sessions.get(sessionId)
     if (!state) {
-      state = { blocks: [], frame: null, pendingTerminal: null, reasoningRawText: new Map() }
+      state = { blocks: [], frame: null, pendingTerminals: [], reasoningRawText: new Map() }
       this.sessions.set(sessionId, state)
     }
     return state
   }
 
-  private applyPendingTerminal(sessionId: string, state: PacerSessionState): void {
-    if (!state.pendingTerminal) return
-    const terminal = state.pendingTerminal
-    state.pendingTerminal = null
-    this.options.applyImmediateLiveEvent(sessionId, terminal)
+  private applyPendingTerminals(sessionId: string, state: PacerSessionState): void {
+    while (!state.pendingTerminals.isEmpty) {
+      const terminal = state.pendingTerminals.shift()
+      if (terminal) this.options.applyImmediateLiveEvent(sessionId, terminal)
+    }
   }
 
   private scheduleSession(sessionId: string, state: PacerSessionState): void {

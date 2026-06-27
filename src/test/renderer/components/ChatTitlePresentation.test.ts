@@ -228,6 +228,18 @@ test('message rewind dialog keeps file rollback choice scoped and concise', () =
   )
 })
 
+test('workspace handoff label uses the guided input status slot', () => {
+  const userBubble = readRendererFile('components/chat/conversation/bubbles/UserMessageBubble.tsx')
+  const copySlotIndex = userBubble.indexOf('styles.userCopySlot')
+  const statusRenderIndex = userBubble.indexOf('statusLabel &&')
+
+  assert.ok(copySlotIndex > 0)
+  assert.ok(statusRenderIndex > copySlotIndex)
+  assert.match(userBubble, /const statusLabel = handoffLabel \?\? guidanceLabel/u)
+  assert.match(userBubble, /const statusIcon = handoffLabel \?/u)
+  assert.match(userBubble, /<Text>\{statusLabel\}<\/Text>/u)
+})
+
 test('browser companion controls live in the browser stage toolbar', () => {
   const chatPage = readRendererFile('pages/ChatPage.tsx')
   const topBarControls = readRendererFile('features/chat/surfaces/ChatTopBarControls.tsx')

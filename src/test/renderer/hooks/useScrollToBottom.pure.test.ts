@@ -75,15 +75,27 @@ test('auto-scroll follows late assistant content growth only while pinned', () =
   assert.equal(shouldAutoScrollAfterContentResize({ pinned: false }), false)
 })
 
-test('auto-scroll resize unpins when the user moved before the resize observer runs', () => {
+test('auto-scroll resize unpins when the viewport moved upward before the resize observer runs', () => {
   assert.equal(
     shouldAutoScrollAfterContentResize({
       pinned: true,
-      previousScrollTop: 0,
-      currentScrollTop: 1400,
+      previousScrollTop: 2400,
+      currentScrollTop: 900,
       isNearBottom: false,
     }),
     false
+  )
+})
+
+test('auto-scroll resize keeps following browser scroll anchoring drift while pinned', () => {
+  assert.equal(
+    shouldAutoScrollAfterContentResize({
+      pinned: true,
+      previousScrollTop: 2400,
+      currentScrollTop: 2460,
+      isNearBottom: false,
+    }),
+    true
   )
 })
 
@@ -103,6 +115,18 @@ test('auto-scroll scheduled bottom frame is cancelled after the viewport moved a
       scheduledScrollTop: 2400,
       currentScrollTop: 2400,
       isNearBottom: true,
+    }),
+    true
+  )
+})
+
+test('auto-scroll scheduled bottom frame keeps following browser scroll anchoring drift while pinned', () => {
+  assert.equal(
+    shouldCommitScheduledAutoScroll({
+      pinned: true,
+      scheduledScrollTop: 2400,
+      currentScrollTop: 2460,
+      isNearBottom: false,
     }),
     true
   )
@@ -135,6 +159,18 @@ test('auto-scroll immediate layout pass is skipped after the viewport moved away
       previousScrollTop: 2400,
       currentScrollTop: 2400,
       isNearBottom: true,
+    }),
+    true
+  )
+})
+
+test('auto-scroll immediate layout pass keeps following browser scroll anchoring drift while pinned', () => {
+  assert.equal(
+    shouldStartImmediateAutoScroll({
+      pinned: true,
+      previousScrollTop: 2400,
+      currentScrollTop: 2460,
+      isNearBottom: false,
     }),
     true
   )

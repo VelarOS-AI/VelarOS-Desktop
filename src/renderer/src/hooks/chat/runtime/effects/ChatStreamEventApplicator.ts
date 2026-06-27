@@ -196,9 +196,11 @@ export class ChatStreamEventApplicator {
     if (flushFirst && !this.context.isSessionStreaming(sessionId)) return
 
     if (chatStreamProtocol.isDonePayload(payload)) {
-      this.context.flushPendingTextDelta(sessionId, true)
-      this.context.getPendingStreamState(sessionId).pendingDonePayload = payload
-      this.context.finalizePendingStop(sessionId)
+      const pending = this.context.getPendingStreamState(sessionId)
+      pending.pendingDonePayload = payload
+      if (pending.pendingStreamEnd) {
+        this.context.finalizePendingStop(sessionId)
+      }
       return
     }
 

@@ -83,12 +83,14 @@ type ToolActivityDisclosureChildren = ReactNode | (() => ReactNode)
 export function ToolActivityDisclosure({
   blocks,
   children,
+  autoCollapseOnMount = false,
   defaultExpanded = false,
   isRunning,
   label,
 }: {
   blocks?: ToolCallBlockType[]
   children: ReactNode | (() => ReactNode)
+  autoCollapseOnMount?: boolean
   defaultExpanded?: boolean
   isRunning?: boolean
   label?: string
@@ -96,12 +98,15 @@ export function ToolActivityDisclosure({
   const { t, locale } = useI18n()
   const activityBlocks = blocks ?? EmptyToolActivityBlocks
   const hasRunningTool = isRunning ?? activityBlocks.some((block) => block.isRunning)
+  // autoCollapseOnMount（刚结束流式的「已处理」组）不再参与初始展开：否则会先挂载成展开再收起，
+  // 视觉上就是「思考结束工具又自己展开了一下」。直接初始折叠，无闪烁。
   const shouldInitiallyExpand = defaultExpanded || hasRunningTool
   const [expanded, setExpanded] = useState(shouldInitiallyExpand)
   const [contentRequested, setContentRequested] = useState(shouldInitiallyExpand)
   const [contentLoadPending, setContentLoadPending] = useState(false)
   const mountedRef = useRef(true)
   const lastHasRunningToolRef = useRef(hasRunningTool)
+  const hasAutoCollapsedOnMountRef = useRef(false)
   const { mounted: isMounted, visible: isVisible } = useDisclosurePresence(expanded)
   const lazyChildren = isFunction(children) ? (children as () => ReactNode) : null
   const eagerChildren: ReactNode = lazyChildren ? null : (children as ReactNode)
@@ -124,22 +129,27 @@ export function ToolActivityDisclosure({
 
   useEffect(() => {
     const wasRunning = lastHasRunningToolRef.current
-
     lastHasRunningToolRef.current = hasRunningTool
 
+    // 运行中：默认展开，让用户看到当前正在执行的工具活动。
     if (hasRunningTool) {
       if (!expanded) setExpanded(true)
-
-      if (!contentRequested) {
-        setContentRequested(true)
-      }
+      if (!contentRequested) setContentRequested(true)
       return
     }
 
+    // 运行 → 已处理：自动折叠收起（之前的 WIP 误删了这段，导致执行完也一直摊开着）。
     if (wasRunning && expanded) {
       setExpanded(false)
     }
   }, [contentRequested, expanded, hasRunningTool])
+
+  useEffect(() => {
+    if (autoCollapseOnMount && !hasAutoCollapsedOnMountRef.current) {
+      hasAutoCollapsedOnMountRef.current = true
+      setExpanded(false)
+    }
+  }, [autoCollapseOnMount])
 
   useEffect(() => {
     if (contentRequested && contentIsLazy) {

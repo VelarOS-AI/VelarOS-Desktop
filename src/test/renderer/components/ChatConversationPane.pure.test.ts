@@ -7,6 +7,9 @@
 import '../../../shared/extensions'
 
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { test } from 'bun:test'
 
@@ -18,6 +21,12 @@ import {
   findLatestAssistantConversationMessage,
   findLatestConversationRecalledMemories,
 } from '../../../renderer/src/utils/chat/chatConversationScroll.utils'
+
+const TestDir = dirname(fileURLToPath(import.meta.url))
+const ChatConversationPaneSourcePath = resolve(
+  TestDir,
+  '../../../renderer/src/components/chat/conversation/layout/ChatConversationPane.tsx'
+)
 
 function createMessage(id: string, role: ChatMessage['role']): ChatMessage {
   return {
@@ -121,4 +130,24 @@ test('conversation pane maps recalled memories to the owning assistant response'
   assert.equal(recalledMemoryMap.get('assistant-1'), firstTurnMemory)
   assert.equal(recalledMemoryMap.get('assistant-2'), latestTurnMemory)
   assert.equal(recalledMemoryMap.has('user-1'), false)
+})
+
+test('conversation pane treats runtime running as transcript streaming', () => {
+  const paneSource = readFileSync(ChatConversationPaneSourcePath, 'utf8')
+
+  assert.match(
+    paneSource,
+    /const isTranscriptRunActive = isStreaming \|\| runtime\.status === 'running'/u
+  )
+  assert.match(paneSource, /const activeAssistantMessageId = isTranscriptRunActive/u)
+  assert.match(paneSource, /const fallbackAssistantMessageId = optionalWhenLazy/u)
+  assert.match(paneSource, /streamingAssistantMessageId \?\? fallbackAssistantMessageId/u)
+  assert.match(
+    paneSource,
+    /\(message: ChatMessage\) => isTranscriptRunActive && message\.id === activeAssistantMessageId/u
+  )
+  assert.doesNotMatch(
+    paneSource,
+    /\(message: ChatMessage\) => isStreaming && message\.id === streamingAssistantMessageId/u
+  )
 })

@@ -143,7 +143,7 @@ test('chat transcript renders a windowed message slice instead of virtualizing',
   // pane 通过窗口 hook 喂入切片并保留导航 handle。
   assert.match(pane, /useChatTranscriptWindow/u)
   assert.match(pane, /messages=\{windowMessages\}/u)
-  assert.match(pane, /pinnedMessageId:\s*isStreaming \? streamingAssistantMessageId : null/u)
+  assert.match(pane, /pinnedMessageId:\s*activeAssistantMessageId/u)
   assert.match(pane, /isWindowAtLoadedTop/u)
   assert.match(pane, /transcriptNavigationRef=\{transcriptNavigationRef\}/u)
   // 滚动容器由 ScrollArea/useScrollToBottom 拥有，transcript 不再接管虚拟滚动。

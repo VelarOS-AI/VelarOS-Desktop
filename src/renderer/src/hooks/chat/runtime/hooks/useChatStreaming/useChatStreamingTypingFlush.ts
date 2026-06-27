@@ -78,7 +78,10 @@ export function useChatStreamingTypingFlush({
 
     const donePayload = pending.pendingDonePayload
     if (donePayload) {
+      if (!pending.pendingStreamEnd) return
+
       pending.pendingDonePayload = null
+      pending.pendingStreamEnd = false
 
       let shouldStopStreaming = false
       let completedSession: Nullable<ChatSession> = null
